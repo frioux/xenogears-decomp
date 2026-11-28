@@ -798,33 +798,39 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800813E8);
 // Also tried this round, all measured, no better: unk50 moved after the ViewRotZ store (retail's
 // own store order) 89.98; the rot pair and the unk60/unk5C pair as chained assignments 91.65
 // (identical body) / 90.68 (all four chained).
-/*
 s32 func_80081470(s32 index) {
-    WorldMapSlot *pSlot = &g_WorldMapSlots[index];
     u8 *pScratch = (u8 *)0x1F800000;
     s16 *pRot;
-    s32 viewY;
+    WorldMapSlot *pSlot = &g_WorldMapSlots[index];
+    s32 angle;
     s32 diff;
-    s16 command;
     s32 shake;
 
-    command = pSlot->command;
-    switch (command) {
+    switch (pSlot->command) {
     case 1:
-        pSlot->state = 1;
-        pSlot->command = 0;
-        pRot = g_WorldMapCameraRotTable;
-        *(volatile s16 *)pRot = -0x80;
-        pSlot->unk50 = 0x980000;
-        *(volatile s16 *)&g_WorldMapViewRotationY = -0x200;
-        g_WorldMapViewRotationZ = 0;
-        pSlot->unk58 = pRot[0] << 12;
-        pSlot->unk54 = pRot[0] << 12;
-        viewY = g_WorldMapViewRotationY;
+        if (g_WorldMapViewRotationY) {
+            pRot = g_WorldMapCameraRotTable;
+            pSlot->state = 1;
+        } else {
+            pRot = g_WorldMapCameraRotTable;
+            pSlot->state = 1;
+        }
+        do {
+            pSlot->command = 0;
+            *(volatile s16 *)pRot = -0x80;
+        } while (0);
+        do {
+            *(volatile s16 *)&g_WorldMapViewRotationY = -0x200;
+            *(volatile u16 *)&g_WorldMapViewRotationZ = 0;
+            pSlot->unk50 = 0x980000;
+        } while (0);
+        angle = pRot[0] << 12;
+        *(volatile s32 *)&pSlot->unk58 = angle;
+        *(volatile s32 *)&pSlot->unk54 = angle;
         g_WorldMapCameraHeight = 0x980000;
-        viewY <<= 12;
-        pSlot->unk60 = viewY;
-        pSlot->unk5C = viewY;
+        angle = g_WorldMapViewRotationY << 12;
+        pSlot->unk60 = angle;
+        pSlot->unk5C = angle;
         break;
     case 2:
         break;
@@ -868,8 +874,7 @@ s32 func_80081470(s32 index) {
     D_8009BD42[0] = D_8009BD42[0] + shake;
     D_8009BD4A = D_8009BD4A + *(volatile u16 *)(pScratch + 0xA2);
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_80081470);
+}
 
 
 void WorldMapInitPolyFt4Prims(WorldMapEntry *pEntry, POLY_FT4 *pPrim, s32 count, s32 abr) {
