@@ -1219,6 +1219,7 @@ void BattleSpawnSpriteEntries(VECTOR *pSrc, s32 count) {
 // 'link |= 0x02000000;' grows the frame (134 insns / 540 bytes / 92.45), measured
 // in a previous round. Instruction multiset, call set, both loop shapes and the
 // gravity tail are retail's.
+// Round 551: un-parked, re-measured 98.71% / 528 bytes / 131 insns (retail's exact size); park note above is accurate. Tried this round and left in: the masked-address store written as a DIRECT cast deref '*(u32 *)((u32)(pTemplate + k) & 0xFFFFFF) = link | 0x02000000;' instead of a reassigned pLink pointer local - byte-identical to the park's form (same 98.71, same 24 lines), kept because it is the plainer source. Also measured: reversing the pXy0/pXy2 declaration order - no change. All 24 differing lines are ONE register pair flip (retail puts the +8 stsxy address and the 'or 0x02000000' result in a0; this body puts both in v0, and correspondingly puts the +32 stsxy address in a0 where retail has v0), plus one scheduler-placed pair in the third block (retail: 'and v1,v1,t3' before 'addiu a2,a2,36'; here the reverse). Not a source shape: a0 is dead at every one of those insns in this body too, so it is local-alloc's pick of the dying register, not a statement order. The permuter cannot parse the inline-asm GTE macros.
 /*
 void func_8007D918(u32 *pOt) {
     BattlePrimTemplate *pTemplate;
@@ -1271,20 +1272,17 @@ void func_8007D918(u32 *pOt) {
             pLink = (u32 *)((*(s32 *)(pScratch + 0xB0) >> 4) * 4 + (u32)pOt);
             link = *pLink;
             *pLink = (u32)(pTemplate + 0) & 0xFFFFFF;
-            pLink = (u32 *)((u32)(pTemplate + 0) & 0xFFFFFF);
-            *pLink = link | 0x02000000;
+            *(u32 *)((u32)(pTemplate + 0) & 0xFFFFFF) = link | 0x02000000;
             gte_stsz2(pScratch + 0xB0);
             pLink = (u32 *)((*(s32 *)(pScratch + 0xB0) >> 4) * 4 + (u32)pOt);
             link = *pLink;
             *pLink = (u32)(pTemplate + 1) & 0xFFFFFF;
-            pLink = (u32 *)((u32)(pTemplate + 1) & 0xFFFFFF);
-            *pLink = link | 0x02000000;
+            *(u32 *)((u32)(pTemplate + 1) & 0xFFFFFF) = link | 0x02000000;
             gte_stsz(pScratch + 0xB0);
             pLink = (u32 *)((*(s32 *)(pScratch + 0xB0) >> 4) * 4 + (u32)pOt);
             link = *pLink;
             *pLink = (u32)(pTemplate + 2) & 0xFFFFFF;
-            pLink = (u32 *)((u32)(pTemplate + 2) & 0xFFFFFF);
-            *pLink = link | 0x02000000;
+            *(u32 *)((u32)(pTemplate + 2) & 0xFFFFFF) = link | 0x02000000;
             pTemplate += 3;
         }
         y = pEntry->y + pEntry->vy;
@@ -1296,6 +1294,7 @@ void func_8007D918(u32 *pOt) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007D918);
+
 
 
 
