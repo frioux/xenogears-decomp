@@ -636,6 +636,14 @@ s32 WorldMapGetTilePlaneHeight(s32 x, s32 z) {
      first bgez) and then stores sw v0,0(s1), calling OuterProduct0 with move a1,s1 /
      ori a0,s1,0x10 / addiu s0,s1,D_1F800020; this body re-forms every scratch address
      with a fresh lui/at (about 10 instructions).
+     Round 551 read the whole .s: that is only true for the 0x0 word of each arm and
+     the OuterProduct0 arguments. Every OTHER scratch site in retail is the same
+     lui at,0x1F80 + sw/sh/lh at-displacement pair this body emits, including the four
+     height stores (0xA2/0xAA/0xB2/0xBA) and the height read-backs in the arms, so a
+     s32* pScratch pointer local is NOT what retail had - do not spend a body on it.
+     Retail's 9 live values really are x in s7, z in fp, pTile s6, xa/x1 s1, x0 s3,
+     za/z1 s0, z0 s2, angle s5, phase s4, with 16 bytes of frame left over; the four
+     heights are never locals.
    Tried and worse: heights read back from scratch in the arms 63.88 (gcc then keeps
    the 0xA2 address in a saved register instead of retail's fresh lui), a single
    shared height variable 66.24, s16 heights 67.35, the quads as a 2x2 loop 46.68
