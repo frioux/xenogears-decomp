@@ -732,72 +732,11 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800813E8);
 
 
 
-// Best: 89.94%, 620 bytes = retail's exact size, 155 instructions = retail's own.
-// The command switch, the clamp-and-ease chain, the WorldMapBuildPathFrame call and the rand tail
-// decode to retail's instructions. Four finds this round, all in the body below:
-// (1) the command switch needs THREE case labels: case 2 and case 3 with empty bodies root
-// cc1's balanced case tree at the middle value and reproduce retail's beq-2 / slti-3 /
-// bne-1 chain, where a two-label switch roots at 1 and emits one bne.
-// (2) g_WorldMapCameraRot is stored AND reloaded through a register in retail (lui a0,
-// addiu a0, sh 0(reg), then lh 0(reg)); the asm-label array alias plus a volatile store
-// gets that shape, where the scalar spelling emits the $at macro per use.
-// (3) the ViewRotationY reload must not fold: a volatile pointer store followed by a read
-// into one s32 local keeps retail's lui/lh/sll-12 pair and the two sw.
-// (4) the tail: u8 *pScratch = (u8 *)0x1F800000 gives retail's lui s1,0x1f80 with 0xA2
-// offsets, the scratchpad re-read has to be a volatile u16 load (retail re-reads it), and
-// D_8009BD42 as an array keeps its base in one register for the lhu plus sh pair.
-// Residues, all allocation: (a) the camRot address lands in $v1 where retail has $a0 and
-// the 0x980000 constant in $v0 where retail has $v1 - a pure tie, both pseudos have two
-// references; (b) the two lui of that constant sit four slots later than retail's; (c) sw
-// s1,20(sp) is this body's 6th instruction against retail's 2nd.
-// Tried and no better: a plain s16 *pRot with no alias (store through $at, 87.45); the
-// ((s16 *)&g_WorldMapCameraRot)[1] neighbour read for ViewRotationY (89.57, and cc1 sinks
-// the store below that load); the scalar plus a volatile read (lhu, same 620 bytes);
-// storing through the alias inline instead of through the local (identical body); a plain
-// read of ViewRotationY (folds, 616 bytes, 154 insns). Permuter 4 min -j2: base 1430 best
-// 814, and its find reuses pRot for ViewRotationY so unk58/unk54 would read the wrong
-// global - wrong code, rejected. Preset screen: cdk 80.46, gcc-2.6.0 compile-failed.
-// Best: 91.65%, 616 bytes against retail 620 / 155 insns - ONE INSTRUCTION SHORT (the
-// load-delay nop after the case-1 camRot reload), so it cannot link yet. Round 462
-// improved the note's 89.94 by fixing the ViewRotationY read and the register pair:
-// (1) the ViewRotationY reload must be a PLAIN symbol read of the s16, not a volatile
-// pointer read: a volatile HImode load is expanded as lhu + sll 16 + sra 4, three insns
-// where retail has lh + sll 12. The store itself stays volatile (a volatile cast on the
-// global) so it is not forwarded away and the reload survives. (2) `pSlot->unk50 = 0x980000;`
-// must be the arm's FIRST assignment (before the two view-angle stores): that makes the
-// 0x980000 constant live where v0 holds -0x200, so it takes retail's $v1 and the camRot
-// address falls to retail's $a0, and both 0x980000 stores share $v1 as retail does. With
-// the ang/late order the same body takes $v0/$v1 the wrong way round (89.94). (3) the
-// viewY read split as `viewY = g_WorldMapViewRotationY; ... viewY <<= 12;` keeps the lh
-// and moves the CameraHeight store next to it, 91.65.
-// Residual: sched2, not the C. Retail's arm is almost pure source order
-// (sw 0x50 / lh rot / nop / sll / sw 0x58 / sw 0x54 / lh ViewY / sw CameraHeight / sll /
-// sw 0x60 / sw 0x5C); this body hoists the ViewY load above the rot group and sinks the
-// rot lh below the CameraHeight store, which costs the load-delay nop (616 vs 620). Also
-// still ours: `sw s1,20(sp)` is the 5th prologue insn where retail has it 2nd.
-// Tried this round, all measured, no better: direct global stores instead of the position
-// locals in func_800813E8 (83.06); g_WorldMapViewRotation[0] (the 2-element asm-label
-// alias) for the ViewY read, which gives lh but lets sched2 hoist the load above the
-// volatile store (the store moves below its own load); a shared `s32 nHeight` for the two
-// 0x980000 stores (copy-propagated away, identical code); the CameraHeight store above
-// the viewY read; the two viewY stores as separate `g_WorldMapViewRotationY << 12`
-// expressions (cse merges them, 90.68). Preset screens stand from the earlier note: cdk
-// 80.46, gcc-2.6.0 does not compile.
-// Round 475 re-measured this body live at 91.65 / 616 bytes (154 insns, retail 155 / 620 - ONE
-// instruction short, so it cannot link). The missing instruction is retail's load-delay nop
-// after its rot reload: retail's case-1 arm is pure source order (sh rot / sh ViewY / sh ViewRotZ /
-// sw 0x50 / lh rot / nop / sll / sw 0x58 / sw 0x54 / lh ViewY / sw CameraHeight / sll / sw 0x60 /
-// sw 0x5C), while this body interleaves the ViewY chain into that slot and needs no nop.
-// NEW, and the trap of the round: reading the angle through the array alias
-// (viewY = g_WorldMapViewRotation[0], a distinct decl from g_WorldMapViewRotationY) scores 93.66
-// and reproduces retail's rot chain (reload right after the sw 0x50, ViewY lh after the rot stores)
-// but it is WRONG CODE - the alias read carries no dependence on the store, so the scheduler sinks
-// the ViewY store BELOW its own load and unk60/unk5C get the pre-store angle. Same with the
-// volatile store plus alias read (identical output). Do not port that shape, and expect the
-// permuter to find it.
-// Also tried this round, all measured, no better: unk50 moved after the ViewRotZ store (retail's
-// own store order) 89.98; the rot pair and the unk60/unk5C pair as chained assignments 91.65
-// (identical body) / 90.68 (all four chained).
+// Ported from the matched misc6_b twin WorldMapUpdateCameraSlot. Two spellings are
+// load-bearing: the do-block around the two view-angle stores and the slot's 0x50 store
+// (without it sched2 pulls the ViewRotationY load up over the rotation stores, 95.29% and
+// one instruction short), and the unk58/unk54 stores written volatile (a plain store lets
+// the same load into their delay slot, 94.48%). Retail's arm is otherwise source order.
 s32 func_80081470(s32 index) {
     u8 *pScratch = (u8 *)0x1F800000;
     s16 *pRot;
@@ -808,17 +747,10 @@ s32 func_80081470(s32 index) {
 
     switch (pSlot->command) {
     case 1:
-        if (g_WorldMapViewRotationY) {
-            pRot = g_WorldMapCameraRotTable;
-            pSlot->state = 1;
-        } else {
-            pRot = g_WorldMapCameraRotTable;
-            pSlot->state = 1;
-        }
-        do {
-            pSlot->command = 0;
-            *(volatile s16 *)pRot = -0x80;
-        } while (0);
+        pRot = g_WorldMapCameraRotTable;
+        pSlot->state = 1;
+        pSlot->command = 0;
+        *(volatile s16 *)pRot = -0x80;
         do {
             *(volatile s16 *)&g_WorldMapViewRotationY = -0x200;
             *(volatile u16 *)&g_WorldMapViewRotationZ = 0;
