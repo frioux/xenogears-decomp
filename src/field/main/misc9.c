@@ -295,32 +295,31 @@ s32 FieldCheckSpriteSlotFlag(s32 index) {
 
 extern RECT g_FieldSpriteSlotRects[5];
 
-// PARKED 77.35% this round (580 bytes, retail 668, 145 vs 164 insns; the
-//    77.38 body of r426 wrote pRect->x on the ARRAY walker, which is wrong code -
-//    the stores go to tim.prect, retail re-loads it from 0x1C before each of the
-//    four, so 77.35 is the honest spelling of the same shape).
-//    Shape now: four walking readers (pRect=&rects[0], pH=&rects[0].h,
-//    pW=&rects[0].w, pY=&rects[0].y) incremented at the outer bottom, slot as the
-//    index, the memcpy x as the INDEXED form g_FieldSpriteSlotRects[slot].x/4
-//    (retail re-forms its base inside the inner loop), prect stores into
-//    tim.prect. Prologue, the archive read, ReadTIM guard and the two HeapFrees
-//    all match.
-//    Residual: retail runs 19 insns longer because it keeps five addresses live
-//    at once (s3=&h, s4=(slot*8)+base+6 hoisted for the inner bound, s6=&y,
-//    s7=&y for the store, s2=&w) plus slot spilled at 0x38 and the &x walker
-//    spilled at 0x48, and it re-loads tim.prect each store; this cc1 cse-s the
-//    walkers into one base + displacements, which needs two callee-saved
-//    registers fewer (frame 0x68 vs retail 0x80).
-//    Tried this round: fully indexed body with stores to tim.prect (68.25, 148
-//    insns - that is r426's 68.25 result again), walkers+tim.prect (77.35, best),
-//    walkers writing pRect on the array (77.38, wrong code).
-//    Already ruled out by r426 and not retried: r426's variants (75.69 / 77.16 /
-//    73.18), try_flags --sweep over 2.6.0 / 2.7.2 / 2.7.2-cdk x -O1-3 x -G4/G8 x
-//    -mcpu 3000/r8000 (Default is the max), and there is no twin in the repo.
-//    Next idea for a later round: the 19-insn gap is register pressure, so force
-//    retail's extra live values - e.g. keep BOTH an s32 byte offset (slot*8,
-//    incremented by 8) and slot, and give the inner-loop x its own hoisted
-//    pointer read.
+// PARKED 77.37% (580 bytes, retail 668, 145 vs 164 insns). Prologue, the archive
+//    read, the ReadTIM guard and the two HeapFrees match. Body shape: one RECT*
+//    walker (pRect) plus three s16* walkers (pY, pW, pH) all advanced by 8 bytes
+//    per slot, the memcpy x as the INDEXED form g_FieldSpriteSlotRects[slot].x/4,
+//    the four stores into tim.prect. Fixed this round: the old park advanced
+//    pH/pW/pY with ++ (2 bytes) - wrong code; retail has addiu reg,reg,8 on every
+//    walker, so they are += 4.
+//    RESIDUAL, named: retail keeps EIGHT strength-reduced bases alive where this
+//    cc1 keeps four. Four are the tim.prect store addresses (base+0/2/4/6 plus
+//    slot*8); the other four are copies hoisted into the inner-loop preheader
+//    (s8 = &w, s7 = &y, s3 = &h, s4 = a fresh &h) because gcc cannot CSE an array
+//    expression across the inner loop. That pressure is why retail spills pImage
+//    to 0x30, the counter to 0x38 and the &x walker to 0x48 and runs 19 insns
+//    longer (frame 0x80 vs 0x60). Retail also re-forms lui/addiu
+//    %hi(g_FieldSpriteSlotRects) inside the inner loop for the x/4 term (the
+//    known fresh-lui/addiu-each-iteration idiom) where this cc1 uses a live IV.
+//    Tried this round: the array form in BOTH the inner loop and the stores
+//    (72.98, 150 insns: it does produce retail's four IV registers, but it CSEs
+//    the inner-loop copies, so it is short in the wrong place), and the hybrid
+//    array-stores + walker-reads (identical 72.98).
+//    Already ruled out, not retried: the try_flags sweep 2.6.0 / 2.7.2 /
+//    2.7.2-cdk x -O1-3 x -G4/G8 x -mcpu 3000/r8000 (Default is the max), the
+//    all-indexed body (68.25), stores written to the array walker (77.38, wrong
+//    code), and there is no twin in the repo.
+INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AB808);
 /*
 void func_800AB808(void) {
     TIM_IMAGE tim;
@@ -360,17 +359,17 @@ void func_800AB808(void) {
                 DrawSync(0);
             }
             pRect++;
-            pH++;
-            pW++;
-            pY++;
+            pH += 4;
+            pW += 4;
+            pY += 4;
             slot++;
         } while (slot < 5);
     }
 
     HeapFree(pFile);
     HeapFree(pImage);
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AB808);
+}
+*/
 
 
 typedef struct {
