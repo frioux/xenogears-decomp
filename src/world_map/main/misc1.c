@@ -1356,6 +1356,15 @@ extern u8 D_8009D198;
 // ('u32 nBase = (u32)&D_8009D198;' then '*(u32*)(nBase + 0x74)') - folds exactly like the
 // pointer form: 26.13%, 106 insns, and the forty stores still go out absolute. ccp sees
 // through the int cast, so no source spelling keeps a base register under 2.7.2.
+// ROUND 551 (redo lane): re-measured this body at 26.13% (424 vs retail 272 bytes, 106 vs 68
+// insns), unchanged. Decode refinement worth keeping: the region IS g_WorldMapQuadPrims
+// (0x8009D194), eight 0x24-byte sub-entries from 0x194. Each sub-entry holds u32 colours at
+// +4/+0xC/+0x14/+0x1C plus the packet LENGTH byte at +3 (value 8) and the prim CODE at +7
+// (0x38 = POLY_GT4) - so the +7 byte overlaps the +4 colour word's top byte, which is why
+// retail stores the word first (see the store order below). The ten $at stores are entry 0/1
+// fields; the forty base-register stores are entries 0..7. Both forms in one body is still the
+// blocker: no installed compiler (2.7.2, 2.6.0, 2.7.2-cdk - measured in rounds 399/412/426)
+// folds a constant base for the forty and keeps it absolute for the ten.
 /*
 void func_800736DC(void) {
     u8* p;
@@ -1409,10 +1418,8 @@ void func_800736DC(void) {
     p[0xDB] = 0x38;
     p[0xFB] = 8;
     p[0xFF] = 0x38;
-}
-*/
+}*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800736DC);
-
 
 extern u16 g_WorldMapViewRotationY;
 extern MATRIX g_WorldMapViewMatrix;
@@ -1595,6 +1602,18 @@ extern u16 D_8009C750[];
 // consequence of the fold shape; the four reloads need cc1 to believe the stores may alias
 // g_WorldMapPrimPacketIndex, which no source spelling reaches in 2.7.2. Preset screen this round:
 // 2.6.0 -O2 = 73.71 (cdk 53.20, -O3 79.63, -G0 79.63 as before).
+// ROUND 551 (redo lane): the chained-assignment lead recorded above is real but not sufficient -
+// 80.23% (736 vs retail 812 bytes, 184 vs 203 insns), up from 79.63. Writing each pair as one
+// statement (pUv[i*0x14] = pUv[i*0x14 + 0x28] = uv, four of them) gives retail's ADDRESSING
+// exactly: addiu tXX,t0,CONST then addu addr,scaled,tXX per store with no displacement, retail's
+// store order and grouping, and the four oris. The residual is now only WHO OWNS THE INDEX LOAD:
+// retail reloads g_WorldMapPrimPacketIndex once per pair (4 loads, each after the previous pair's
+// stores) and 2.7.2 loads it once and hoists that load above the scratchpad sh zero,4(at) as
+// well; i.e. 2.7.2's cse proves the u16 stores into D_8009C750 cannot alias the s32 index global
+// and retail's compiler does not. Reading it as *(volatile s32*)&g_WorldMapPrimPacketIndex per
+// statement does force the four reloads but overshoots (219 insns / 69.65% re-measured on the
+// chained body: it also blocks the loop and addPrim cse). Remaining 8-byte frame overshoot and
+// s-register rotation (s0/s3 vs s2/s3) ride on the same load.
 /*
 void func_80073B04(void) {
     WorldMapProjectionScratch* pScratch;
@@ -1610,14 +1629,10 @@ void func_80073B04(void) {
 
     uv = (g_WorldMapViewRotationY >> 2) & 0x7F;
     uvFlip = uv | 0x80;
-    D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 0x28] = uv;
-    D_8009C750[g_WorldMapPrimPacketIndex * 0x14] = uv;
-    D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 0x2C] = uvFlip;
-    D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 4] = uvFlip;
-    D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 0x30] = uv | 0x3F00;
-    D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 8] = uv | 0x3F00;
-    D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 0x34] = uvFlip | 0x3F00;
-    D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 0xC] = uvFlip | 0x3F00;
+    D_8009C750[g_WorldMapPrimPacketIndex * 0x14] = D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 0x28] = uv;
+    D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 4] = D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 0x2C] = uvFlip;
+    D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 8] = D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 0x30] = uv | 0x3F00;
+    D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 0xC] = D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 0x34] = uvFlip | 0x3F00;
     pScratch = (WorldMapProjectionScratch*)PSX_SCRATCH;
     *(u16*)0x1F800004 = 0;
     pScratch->viewRotation.vx = 0;
@@ -1645,9 +1660,9 @@ void func_80073B04(void) {
         addPrim(pOt, (P_TAG*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex + 2]);
         addPrim(pOt, (P_TAG*)&g_WorldMapTileDrawModes[0]);
     }
-}
-*/
+}*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80073B04);
+
 
 // The world map's two full-screen textured quads; the second is a copy of the first.
 extern POLY_FT4 g_WorldMapOverlayQuads[2];
