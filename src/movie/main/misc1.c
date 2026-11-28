@@ -568,6 +568,13 @@ void MovieInitDarkPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s3
 // source steps pointer makes 2.6.0 hoist the DURATIONS base into a register and
 // shift every colour pointer by one, so retail's `lui/addiu` steps group cannot
 // be a source statement in this register budget. The park below is the best body.
+// ROUND 551 (re-measured 98.67% / 912 bytes, no new best): the whole residual is
+// the SLOT of ONE giv: retail emits the `g_MovieDarkFadeSteps` base init and its
+// `+4` between the -1 pair (pColG/pTargetG) and the -2 pair (pColR/pTargetR), this
+// body emits both after the -2 pair - preheader and latch agree, so it is the giv
+// list order, not the code. Moving the two -2 assignments in the SOURCE (after the
+// setXY4 call instead of before it) leaves the diff byte-identical, so the insert
+// order does not follow preheader statement order; nothing source-level reaches it.
 INCLUDE_ASM("asm/movie/nonmatchings/main/misc1", func_80072F98);
 
 /* 98.67%, 912 bytes, retail's exact instruction multiset
