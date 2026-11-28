@@ -408,7 +408,10 @@ void WorldMapFreeMode4AreaNameString(void) {
    measurement); u8 factor locals 60.22. Not a preset question: gcc-2.6.0 58.52, and
    gcc-2.7.2-cdk does not compile the body.
    Next attempt: find the spelling loop.c refuses to hoist for an invariant product of
-   two registers that is used once in a nested conditional block. */
+   two registers that is used once in a nested conditional block.
+   Round 551: a `*(volatile u16*)pOut` destination (both arms, same 92-insn retail
+   stream) does NOT stop the hoist - the three pairs are still in the row loop, 89
+   insns / 360 bytes - so the pixel loop is not skipped because of a volatile access. */
 /*
 void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
     s32 i;
@@ -447,6 +450,7 @@ void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_800931D8);
+
 
 
 void WorldMapWrapPosition(WorldMapPos* p) {
