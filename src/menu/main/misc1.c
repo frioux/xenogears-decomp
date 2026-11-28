@@ -451,6 +451,8 @@ void MenuOverlayMain(void) {
    same 98.62% / 500 bytes. That round also closed the declaration-order axis - ALL SIX
    permutations of the three candidates among their declaration slots measure 98.62%, so
    pseudo numbering is not what hands out s0/s1/s2 here. Nothing else left to spell.
+   Re-measured round 551 (unparked, whole diff read): 98.62% / 500 bytes / 125 insns, the
+   same 52-line pure rotation, and the levers.md a-lreg-dump lever below is this very body.
    REACHABILITY, MEASURED (round 396) - read this before trying another spelling. `-da` on
    build/src/menu/main/misc1.c.i gives the pre-global-alloc lreg/flow dump, whose per-pseudo
    "Register N used X times across Y insns; ... Z bytes" lines are exactly the terms of gcc
