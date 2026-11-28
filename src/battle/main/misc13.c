@@ -1273,38 +1273,27 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
    hoisted-out-of-loop form has been measured), and keeping `a` alive by one extra
    use after loop2 so gcc cannot remask arg0. */
 
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
-/* PARKED 63.01%, 448 bytes / 112 insns (retail 456 = 114). Round 465 redo.
-   PROVEN DIAGNOSIS, new and measured: with the final `g_BattleActorCharIds[a]`
-   use REMOVED the same body compiles to retail's allocation exactly - pTable in
-   $a1, the volatile entry pointer in $a0 (both loads off it), ofsA $t0, ofsB $t1,
-   o $a2, i $a3, the base-first addu at every element site - 440 bytes, 65.52%
-   (with that use deleted the code is wrong; it is a diagnostic, not a candidate).
-   Adding the use back costs ONE register: gcc rematerialises `(u8)arg0`
-   (`andi v0,a0,0xff`, which it puts in the beqz delay slot) and keeps arg0 live
-   in $a0, so every other allocno sits one register higher (elem $a1, pTable $a2,
-   o $t0, ofsA $t1, ofsB $t2) while retail copies the masked value to $t2
-   (`andi v0,a0,0xff; addu t2,v0,zero`) and frees $a0. So the residual is NOT
-   "which pseudo wins $a1/$a2" (round 452 note) but "the masked arg0 has no
-   home"; the two instructions of the size gap are retail's `nop` in the beqz
-   delay slot plus that copy.
-   Round 465 measurements (all 448 bytes unless noted):
-   - a NAMED `u8 *pEntry` local for the first chain's two volatile reads: 63.01,
-     the best body, and the realistic spelling (retail reads $a0 twice); kept.
-   - `s32 a; a = arg0 & 0xFF;`: masks IN PLACE in $a0 (`andi a0,a0,0xff`), so $a0
-     stays blocked and the same cascade remains - dead.
-   - `o` dropped, stores spelled `D_800C48EC + i * 6`: retail's offset register
-     becomes a strength-reduced POINTER (`la` + `sh 0(v0)`), not the $at form -
-     dead, a named `o` is required.
-   - inline `(u8)arg1 * 0x1C` with no `b` local: part of the 63.01 body.
-   Do not redo (round 452): typed 0x140 + [recA][8][8] table 59.85, hoisted
-   `u8 *pParam` 43.58, non-volatile entry read 59.15, accumulator `o += 6` 60.72,
-   gcc-2.6.0 screen of the unit (it cannot switch), permuter 4 min (no find).
-   NEXT: the whole residual is one rematerialisation. Anything that stops gcc
-   recomputing arg0 & 0xFF - or an `-dl` allocator dump showing global_alloc
-   never allocates it - is the only thing left; the register order, the operand
-   orders and the byte shape all follow from it.
-
+// PARKED 63.01%, 448 bytes / 112 insns (retail 456 = 114). ROUND 551 redo, new and measured:
+//    - THE PARKED BODY WAS CALLING SlotRecordOffset OUT OF LINE: its 'static inline'
+//      definition sits BELOW this function, so cc1 took an implicit extern declaration
+//      (492 bytes / 123 insns / 56.65%). ofsB is now spelled inline as '(u8)arg1 * 0x1C'
+//      and the body re-measures 63.01 / 448 - the note below measured that body.
+//    - u8 parameters (func_800877E0(u8, u8), no 'a' local, both uses 'arg0'): 62.35, 448 -
+//      gcc masks $a0 in place at each use, same cascade.
+//    - 'u8 a = arg0;' as a declaration initialiser (mask moves before loop 1): 62.35, 448.
+//    - local declaration order ('u8 a' first): 63.01, identical object.
+//    PROVEN (round 465, still true): with the final 'g_BattleActorCharIds[a]' use deleted the
+//    allocation is retail's exactly; the residual is that 'a' gets no home - gcc folds the two
+//    uses back to (u8)arg0 and keeps $a0 live across loop 2, so entry $a1, table $a2, o $t0,
+//    ofsA $t1, ofsB $t2 where retail has entry $a0, table $a1, o $a2, ofsA $t0, ofsB $t1
+//    and 'a' in $t2 (andi v0,a0,0xff; addu t2,v0,zero). Retail's copy is the one instruction
+//    this body lacks; retail's nop in the loop-2 exit delay slot is where this body puts its
+//    remask. Nothing tried makes gcc keep 'a' in a register.
+//    Do not redo (rounds 452/465): typed 0x140 + [recA][8][8] table 59.85, hoisted 'u8 *pParam'
+//    43.58, non-volatile entry read 59.15, accumulator 'o += 6' 60.72, 's32 a; a = arg0 & 0xFF'
+//    (masks in place, same cascade), 'o' dropped (strength-reduced pointer), gcc-2.6.0 screen of
+//    the unit, permuter 4 min (PERMUTER_NONE).
+/*
 s32 func_800877E0(s32 arg0, s32 arg1) {
     s32 o;
     s32 i;
@@ -1322,7 +1311,7 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
     }
     a = arg0;
     ofsA = a * 0x1C;
-    ofsB = SlotRecordOffset(arg1);
+    ofsB = (u8)arg1 * 0x1C;
     *(u16 *)(D_800C48EC + 0) = *(u16 *)(D_800C3EBE + ofsA);
     *(u16 *)(D_800C48EE + 0) = *(u16 *)(D_800C3EC0 + ofsA);
     D_800C48F0[0] = 0;
@@ -1342,8 +1331,10 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
         res = 1;
     }
     return res;
-}
-*/
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
+
+
 
 
 
