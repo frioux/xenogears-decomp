@@ -840,6 +840,41 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_8009932C);
 //   (b) 'mask = xCur & 0xFFFF;' as a function-scope local assigned above the 'if' (to give the AND a global allocno with refs enough to outrank c): 86.65 / 276 bytes / 69 insns - gcc HOISTS the andi out of the loop body entirely, so the mask cannot be made global without moving the instruction;
 //   (c) 'xCur += 0x80' written after the two stores but before 'pPkt++'/'p++' (retail's emission order xCur,pPkt,p,ii): 96.12 / 11 rows - the four increments do NOT follow source order, they are sched1's, so that row rides on the same register question.
 //   Also read this round: levers a-block-local-constant-beats-the-global-in-place-or-because-local-alloc-runs-first (its round-560 conclusion is that local-alloc runs first and a per-arm BLOCK-LOCAL qty takes $v0 before the global OR result can, which is exactly this residual) and a-mask-result-named-into-a-later-redefined-local-moves-the-mask-constant (needs a later statement reading the rooted value; the join is the loop body's last block, so the handle does not exist here - its round-550 companion records the same dead end). Note for anyone retrying: objdiff CAN reach 100.00% here only if the four register rows close, because they are real encoding differences; the D_1F800008 row is the only reloc-only one, so check_bin.sh cannot rescue a 99.x park.
+// ROUND 567 CLOSING NOTE (was 99.20, re-measured 99.20 after un-parking and re-compiling the round-571 body):
+// 99.20% / 260 bytes = retail's exact size / 65-65 insns / 11 differing lines. Correct code.
+// THE RESIDUAL IS CLOSED - this is the -da/-dl/-dg proof, do not brief a further round on it.
+// cc1 -da -dl -dg on this unit's own build/src/world_map/main/misc16.c.i (gcc-2.7.2-psx, -O2 -G8):
+//   .lreg block 5 (the join: andi / or / sw) holds exactly TWO block-local qty's,
+//     'Register 120 used 8 times across 2 insns in block 5'  (the (xCur & 0xFFFF) mask) and
+//     'Register 121 used 8 times across 2 insns in block 5'  (the or's own output),
+//   with dispositions '120 in 2' and '121 in 2' - BOTH in $v0. local_alloc hands 120 the
+//   first free caller-saved register (120 and 121 tie on n_deaths 1 and n_refs 8, so the
+//   tie-break is the lower qty number, i.e. the mask) and combine_regs then TIED the or's
+//   output to the dying mask, which is why the or is emitted in place as op0.
+//   .greg prints '18 regs to allocate: 90 89 88 76 81 84 86 78 80 83 82 85 107 77 79 72 73 74'
+//   - the joined value c (allocno 90) is the FIRST allocno global_alloc processes, so it
+//   already has top priority - and 'conflicts: ... 90 107 2 29', i.e. hard reg 2 ($v0) is in
+//   its conflict set because the join block's local qty holds it ($v1 = 3 is NOT).
+// Retail's stream is the same 65 instructions with the mask in $v1 and c in $v0
+// (sll v0,v0,0x10 in the then arm, sra v0,v0,0x5 in the else arm, andi v1,a3,0xffff,
+// or v0,v0,v1). For the mask to take $v1, some other block-local value must be live ACROSS
+// the or in block 5, and block 5 contains no such third value in either body; every spelling
+// that adds one changes the instruction stream (the function-scope mask spelling below costs
+// 4). So retail's hand-out is not expressible by a body that emits these 65 instructions, and
+// objdiff cannot rescue it either: only one row (addiu t0,t0,%lo(D_1F800008), a real addiu 8)
+// is reloc-only, the other four rows are real encodings, so check_bin.sh cannot pass a 99.2
+// park - the function has to stay a stub.
+// MEASURED DEAD across rounds 564/566/571 and this one, all at retail's 260 bytes unless noted:
+//   function-scope mask computed above the if (the only way to make it a global allocno):
+//     86.65 / 276 / 69 - gcc hoists the andi and the block split costs 4 insns;
+//   'c |= xCur & 0xFFFF; pPkt->vxy = c;' (or-dest = the global): 98.28 / 25 rows, c stays $v1;
+//   operand order 'c | (xCur & 0xFFFF)': 99.05 / 13 rows; 'c = sum; c <<= 16;' (in-place shift,
+//     the shape that would give retail's in-place pair): 98.74 / 17 rows, in place on $v1;
+//   u32 c: byte-identical; xCur += 0x80 written first / after the stores: 95.97 / 96.12 (that
+//     row is sched1's, not source order); sum renamed: identical.
+// Preset grid closed: gcc-2.7.2-cdk 97.58, gcc-2.6.0 94.35, -O3 identical to -O2.
+// Four permuter runs total (the longest 8 min / 4432 iterations) found nothing; per this lane's
+// brief no fifth run was spent.
 /*
 void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     WorldMapMisc16Pkt* pPkt;
@@ -891,6 +926,7 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     func_8009980C(pSrc, p1, p2);
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80099708);
+
 
 
 
