@@ -1111,6 +1111,37 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
 //    Everything else is retail's and should not be re-derived: all six other arms, the queue-store
 //    split (cases 1/9 and 3 do not store), both BattleReleaseCharSlot paths, the +0x2E4 if/else shape,
 //    the three sprite ids and the two `(row / 2) * 4` buffer slots.
+// PARKED 99.20%, 2124 bytes / 531 insns (retail 2120 / 530; ONE instruction over). Round 553 redo.
+//    TWO SPURIOUS-SCALING BUGS found and fixed this round, worth 98.27 -> 99.20 and 99 -> 77 diff lines:
+//    g_BattleSlotTextBuffers is declared 'u_long *[3]', so the old body's 'g_BattleSlotTextBuffers + o'
+//    (alloc loop) and '(row / 2) * 4' (the three func_80086C88 buffer args) scaled BYTES by 4: the alloc
+//    loop wrote base+0/+16/+32 instead of retail's +0/+4/+8 and the calls got a pointer 4x too far.
+//    Retail's 'sll v0,v0,0x2' after the '/2' is the tell (this body had 'sll v0,v0,0x4'). The fixes are the
+//    byte-offset form '*(u_long **)((u8 *)g_BattleSlotTextBuffers + o)' and '&g_BattleSlotTextBuffers[row / 2]',
+//    which is the spelling the already-matched neighbours in this file use. Both are semantic bugs, not
+//    cosmetic: the old body heap-freed and passed garbage.
+//    MEASURED THIS ROUND (new):
+//    - 'i = 0;' hoisted above the 'if (queue[0x2E4] != 0)' with the loop opened 'for (; i < ...; i++)'
+//      (the note below's untried item; retail's move s1,zero DOES sit in that beqz delay slot): it fixes
+//      the slot so the delay-slot residual disappears, but the FRAME drops 0x48 -> 0x40 (saves start at
+//      0x18 not 0x20) and the body goes 99.16 / 119 lines. Worse; reverted.
+//    - permuter 3 min -j 2 from this body: PERMUTER_BETTER base=449 best=374, and the only edit was
+//      's32 result' -> 'short result'. Ported and measured: 99.08 / 79 lines (objdiff disagrees with the
+//      permuter's own metric here), so reverted. The permuter's higher-scoring body is NOT the closer one.
+//    RESIDUAL, all three reorg placement, instruction multiset unchanged (mine +1 net):
+//    1. the command loop's i = 0 ('move s1,zero') belongs in retail's 'beqz v0,.L8008715C' delay slot
+//       (the queue[0x2E4] test); here it lands after 'blez'. Any placement of the statement that reaches
+//       the slot also changes the frame - see the measurement above.
+//    2. the icon-1 ELSE arm's 'result = 1;' is emitted before the arg setup here and in retail's
+//       'jal func_80086C88' delay slot ('ori s5,zero,1'), costing the nop too. Writing it after the call
+//       was measured at 96.88 / 2136 in round 484.
+//    3. tail: retail is 'sb s4,0x2DC(v1); li s5,1; move v0,s5', this body 'li v0,1' - the s5 route needs
+//       gcc to not fold 'result = 1; return result;', which it does (byte-identical, round 484).
+//    Everything else in the body is retail's and should not be re-derived: the guard shape, all seven
+//    arms, the queue-store split, both BattleReleaseCharSlot paths, the '+0x2E4' if/else, the three sprite
+//    ids, the signed 'row / 2' at all three buffer sites, the s32 byte-offset o in the free loops.
+//    Dead already: gcc-2.6.0 screen of the unit, gcc-2.7.2-cdk 88.29, typed 0x140 + [recA][8][8] slot
+//    table 59.85, hoisted 'u8 *pParam' 43.58, non-volatile slot read 59.15, accumulator 'o += 6' 60.72.
 /*
 s32 func_80086F98(u8 arg0, u8 arg1) {
     s32 i;
@@ -1134,7 +1165,7 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
     if ((g_BattleCommandCharIndex[0] != 0 && g_BattleCommandCharIndex[0] - 1 >= arg0) ||
         g_BattleCommandQueue[0x2E7] != 0) {
         for (o = 0; o < 12; o += 4) {
-            *(void **)(g_BattleSlotTextBuffers + o) = BattleAllocTextBuffer(0x1E);
+            *(u_long **)((u8 *)g_BattleSlotTextBuffers + o) = BattleAllocTextBuffer(0x1E);
         }
         (g_BattleCommandQueue - -(g_BattleCommandQueue[0x2D6]))[0x2CC] = arg0;
         g_BattleCommandQueue[0x2D6] = g_BattleCommandQueue[0x2D6] + 1;
@@ -1186,12 +1217,12 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
                                                 i * 0x10 + 0x80, 0xD0 - row * 0x10);
                     g_BattleSpriteColumnWork[0x5D81] += v;
                     row = func_80086C88(arg1, row, i - 1, maskIdx,
-                                        (u_long **)(g_BattleSlotTextBuffers + (row / 2) * 4));
+                                        &g_BattleSlotTextBuffers[row / 2]);
                 }
             } else {
                 result = 1;
                 row = func_80086C88(arg1, row, i - 1, maskIdx,
-                                    (u_long **)(g_BattleSlotTextBuffers + (row / 2) * 4));
+                                    &g_BattleSlotTextBuffers[row / 2]);
             }
         }
         if (g_BattleCommandQueue[0x2E4] != 0 && result != 0) {
@@ -1225,7 +1256,7 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
                                         i * 0x10 + 0x84, 0xD0 - row * 0x10);
             result = 1;
             g_BattleSpriteColumnWork[0x5D81] += v;
-            row = func_80086C88(arg1, row, i, maskIdx, (u_long **)(g_BattleSlotTextBuffers + (row / 2) * 4));
+            row = func_80086C88(arg1, row, i, maskIdx, &g_BattleSlotTextBuffers[row / 2]);
         }
         if (g_BattleCommandCharIndex[0] != 4) {
             maskIdx = (arg0 + 1) * 3 + 2;
@@ -1241,7 +1272,7 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
                                         i * 0x10 + 0x88, 0xD0 - row * 0x10);
             result = 1;
             g_BattleSpriteColumnWork[0x5D81] += v;
-            func_80086C88(arg1, row, i, maskIdx, (u_long **)(g_BattleSlotTextBuffers + (row / 2) * 4));
+            func_80086C88(arg1, row, i, maskIdx, &g_BattleSlotTextBuffers[row / 2]);
         }
         g_BattleSpriteColumnWork[0x5D90] = g_BattlePrimStartIndex[0];
         g_BattleSpriteColumnWork[0x5D8F] = g_BattlePrimStartIndex[0];
@@ -1257,6 +1288,7 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
     return 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
+
 
 
 
