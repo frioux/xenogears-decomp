@@ -312,7 +312,44 @@ extern u8 D_800CEF23[];
    Measured dead ends this round, do not repeat: the ones upload as a duplicated-call if/else (359 insns / 1436 bytes, one
    insn short); removing `pTextRow` (361 insns); a pointer-biv HeapFree loop (94.51); named `pBuf` for both digit buffers
    (361 insns, 94.51); `arg0` directly instead of the `slotId` local (361 insns, 95.66); the else arm without the sumOff
-   pseudo (94.88). */
+   pseudo (94.88).
+   ROUND 566: 98.33% at retail's EXACT 1440 bytes / 360 insns, 10 differing lines in three pure reorg
+   groups (the 98.36% body from earlier in the same round is 359 insns / 1436 - one instruction SHORT of
+   retail, so it can never link, and objdiff's percentage is not monotone: that one shows 39 differing
+   lines at a higher number). Three source changes, all measured here:
+   1. `i = 0;` as the FIRST statement of EACH arm. cse then hoists one `move s1,zero` into the bnez delay
+      slot and each arm keeps its own `move s4,a0`, which is retail's shape. Written before the if it
+      lands in the jal BattleLoadActionRowGraphics delay slot instead (359 insns, 96.36); in the else
+      arm's for-init it costs the else arm its `move s4,a0` (97.33). Round 565's item 2 above was this,
+      one arm short.
+   2. the ones upload is a duplicated-call if/else as well as the tens upload, and only in combination
+      with item 3 does it fit: gcc cross-jumps the two BattleLoadImageAndSync calls and leaves
+      `addiu a0,sp,0x28` in the jal delay slot, where the ternary hoists `addiu s5,sp,40` out of the
+      loop and spends a `move a0,s5` in the slot. (Round 565 measured this form as one insn short on the
+      folded-else body; the insn it was short was the else arm's per-iteration `addu`.)
+   3. the row-value index needs its OWN pseudo in each arm (`off` in the then arm, `gearOff` in the else
+      arm). With one shared `off`, or with the `off = (sumOff = rowOff + slotOff)` pair this note used to
+      recommend, loop.c folds the else arm's row base into the slot base - `addiu s3,s5,840` in the
+      preheader plus `lbu D_800CEF23(s3)` in the body, where retail has `li s3,0x348` and a per-iteration
+      `addu v0,s3,s5`. That is the 359-insn body; 98.36% but unlinkable.
+   What is left is one systematic pass-order flip and one address tie, and neither responded to any probe:
+   the giv init `li s3,0x370` / `li s3,0x348` is emitted BEFORE the two hoisted base addresses
+   (`addiu s2,sp,152`, `addiu s0,sp,136`) in both arms where retail has it after, and the same flip puts
+   the third loop's `move s2,zero` before the hoisted `arg0 * 0x170` where retail has it after (three
+   sites, one mechanism); and the HeapFree loop base, where gcc picks sp+0x18 with `lw a0,48(s0)` and
+   retail picks sp+0x48 with `lw a0,0(s0)`.
+   Measured dead ends this round, do not repeat: the sum assigned back to `slotOff` (the permuter's best
+   candidate at base=458 best=385, 360 insns - WRONG CODE, it carries the sum across iterations so every
+   row after the first reads garbage, and it swaps s4/s5); pointer locals `pValues`/`pActive` assigned
+   above the for (363 insns, 97.22: they do give retail's preheader order but add a biv); the index
+   written inline as `X[rowOff + slotOff]` (363); dropping `bufOff` for `(u8 *)bufs + i * 4` or
+   `bufs[i]` (362, the third loop's `move s2,zero` does not move); `off`/`rowOff` as s32, the sum
+   statement before the store, `((void **)bufs)[i]`, a `pBuf` temp in the free loop, and the sum written
+   to a `sumOff` the body then reads (all byte-identical).
+   Presets re-screened on this body: 2.7.2 95.58, 2.7.2-cdk 84.05 - XenoBattle260 is right.
+*/
+
+/*
 void func_80091064(u8 arg0) {
     RECT nameRect;
     RECT tensRect;
@@ -331,7 +368,7 @@ void func_80091064(u8 arg0) {
     u32 slotOff;
     u32 rowOff;
     u32 off;
-    u32 sumOff;
+    u32 gearOff;
     u8 index;
     s32 i;
     u32 bufOff;
@@ -356,7 +393,7 @@ void func_80091064(u8 arg0) {
                     (u16)g_GameState.conditionRows[g_BattleActorCharIds[slotId]].characterConditionMask,
                     i) != 0) {
                 active[i] = 1;
-                off = (sumOff = rowOff + slotOff);
+                off = rowOff + slotOff;
                 values[i] = g_BattleCharacterRowValues[off];
             } else {
                 active[i] = 0;
@@ -372,8 +409,8 @@ void func_80091064(u8 arg0) {
                     (u16)g_GameState.conditionRows[g_BattleActorCharIds[slotId]].gearConditionMask,
                     i) != 0) {
                 active[i] = 1;
-                off = (sumOff = rowOff + slotOff);
-                values[i] = D_800CEF23[off];
+                gearOff = rowOff + slotOff;
+                values[i] = D_800CEF23[gearOff];
             } else {
                 active[i] = 0;
                 values[i] = 0;
@@ -441,7 +478,9 @@ void func_80091064(u8 arg0) {
     *(u16 *)(g_BattleGraphicsWork->pPacketPrims + 0x176) = g_SystemPalette1;
     g_BattleGraphicsWork->pPacketPrims[0x669] = 1;
     g_BattleDisplayState->unkB7 = 1;
-}
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80091064);
+
 
 
 
@@ -1283,6 +1322,7 @@ void BattleDrawActionRowIcons(u8 arg0, u8 arg1) {
     s32 row;
     s32 col;
     u32 off;
+    u32 gearOff;
 
     BattleSetPolyFT4Rect((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
                                      (((s32 *)g_BattlePrimStartIndex)[0] * 0x28 + 0x140)),
