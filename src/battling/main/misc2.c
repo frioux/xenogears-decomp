@@ -729,6 +729,7 @@ s32 BattleAccumulateGaugePoints(Actor *p0, s32 arg1, s32 arg2) {
    is a local-alloc hand-out, not a global priority quotient: no C spelling of the
    test moves it. Park stands. */
 // Round 540: un-parked and re-measured 99.91% / 432 bytes / 108 insns (retail's exact size); the single differing line is still 'lbu a2,1(s1)' (retail) against 'lbu v1,1(s1)' (ours) with the same 'ori v0,0x10' and the same 'bne'. New shape this round: a two-case 'switch (p1[1]) { case 0x10: ... default: ... }' instead of the if/else - byte-identical, 99.91. 'try_flags --opt -O3' does not even produce a comparable object (0.0) and '--gp -G0' fails to compile the body in this unit, so the preset is out. A SIXTH permuter run from this exact body (2185 iterations, base=best=10) found nothing. Diagnosis unchanged and now backed by three levers: this is the local-alloc hand-out of a dying single-use temp (levers 'a-twin-port-cannot-fix-a-load-tie' and 'a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register'), out of source reach. Park stands.
+// Round 563: un-parked and re-measured 99.91% / 432 bytes / 108 insns (retail's exact size and count); the only differing lines are still 'lbu a2,1(s1)' + 'bne a2,v0' (retail) against 'lbu v1,1(s1)' + 'bne v1,v0' (ours), same li v0,0x10, same delay slots. New shapes this round: a function-scope u32 local for the test (byte-identical, 99.91) on top of round 540's block-scope locals. A SEVENTH permuter run, 6 minutes at -j 2 from this exact body (2860 iterations, base=best=10) found nothing. Diagnosis unchanged and now re-confirmed against gcc 2.7.2's local-alloc 'regs_used_so_far' preference: a2 IS used earlier in retail's block (lh a2,6(s1)) yet our cc1 still hands this dying single-use 2-ref qty the first free register - out of source reach, not an unwritten body.
 /*
 void func_80073F34(Actor *p0, u8 *p1) {
     VECTOR vecA;
@@ -760,6 +761,7 @@ void func_80073F34(Actor *p0, u8 *p1) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80073F34);
+
 
 
 
