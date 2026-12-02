@@ -519,6 +519,11 @@ void FieldUpdateFrame(void) {
 // first compare without constant-folding it away.
 // Round 450 re-measure: un-parked the body above, still 96.67% / 120 bytes (retail's size). 's32 result = 0; ... return result;' on the guard path is 96.33% (worse: the zero return lands in $v0 but the compute rematerialises), so the new_var body stays the best.
 // Round 463 re-measured the if/else form (it IS retail's block shape: 'if (a != 1 || b != 0) result = 0; else result = ...; return result;' puts the 0 in the first bne delay slot exactly as retail does) but the guard's registers come out swapped: retail has the D_800ADBD0 load in $a0 and the constant 1 in $v1, this shape has the load in $v1 and the 1 in $v0 (96.33%, 120 bytes, 16 differing lines). 's32 mode = D_800ADBD0;' as a statement above the test is byte-identical to it, and the 'result = 0; if (a == 1 && b == 0) return -(...); return result;' two-return form costs an extra j (91.50 / 128 bytes). So the guard's allocation is the whole residual, not the exit-block shape.
+// Round 571: 's32 result = 0; if (bad) return result; return -(...);' keeps the tail exact but is
+// also 96.33 (gcc folds 'return result' to 'return 0', so $v0 is free for the guard again), and the
+// value=input/const=1 allocno order is fixed by which of the two is allocated first - it was never
+// reversed by any source shape. Parked at the best measured body.
+// 96.67%
 /*
 s32 func_80077E10(void) {
     int new_var;
@@ -529,6 +534,7 @@ s32 func_80077E10(void) {
     return -((FIELD_ACTORS[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) != 0);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077E10);
+
 
 
 
