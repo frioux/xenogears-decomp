@@ -2293,49 +2293,6 @@ extern int FieldCharacterIdToPartyId(int characterId);
 extern void func_8008C180(int partyIndex);
 extern void func_8008BF38(int partyIndex);
 
-// PARKED 98.25% (1188 bytes / 297 insns = retail's exact size and instruction
-// count; 70 differing lines, all of them register names). Round 515 closed the
-// 92.66% -> 98.25% gap with two discoveries:
-//
-// 1. The party-slot element must be spelled through a struct-pointer CAST, not as
-//    an array subscript and not as a member of a *declared* extern struct. All
-//    three were measured in a cc1_probe.sh snippet on this unit: `g_P1[1]` and
-//    `g_P2.slot1` both emit `la $3,g_P+4` (lui+addiu, then lw/sw 0(reg)) because
-//    the element is read and written in the same block, while
-//    `((PartySlots*)g_P3)->slot1` emits retail's direct symbol access - `lui
-//    $v0,%hi(sym)` + `lw $v0,%lo(sym+4)($v0)` for the load and the bare
-//    `sw $reg,sym+4` macro (gas expands it through $at) for the store. That single
-//    respelling took 92.66 -> 98.18; the old note's conclusion ("the only route
-//    is one symbol per slot in symbol_addrs") was wrong.
-// 2. g_FieldSavedFramebuffers[1] is the BARE symbol g_FieldSavedFramebuffer1 in retail's object
-//    (misc5.c already spells it that way), so the two slot-2 copies read
-//    `extern void* g_FieldSavedFramebuffer1;` and not the array at +4: 98.18 -> 98.25.
-//
-// What remains is two register artifacts, both downstream of the 0x14000 copy-end
-// constant:
-//   - Retail builds the constant in $t0 and adds into it (`lui $t0,0x1` in the
-//     bne delay slot / `ori` / `addu $t0,$a2,$t0`); this cc1 always materialises it
-//     in $v0 with pEnd in $t0. That is reload's scratch, not an allocno: forming
-//     pEnd between the two global loads is byte-identical, forming it in chunk
-//     units (`pSrc + 0x1400`) is byte-identical, and hoisting the member/skin
-//     loads above the copy loop (so $v0 is live across it) STILL gives $v0 - see
-//     lever a-li-constant-is-a-reload-scratch, which this unit's own func_8008BF38
-//     measured on the same constant.
-//   - Because $v0 is taken, the member/skin loads land in $a1/$a2 where retail has
-//     $v0/$a1 (18 of the 70 lines; size-neutral).
-//   - The last 4 lines: retail stores g_PlayerActorIndex before the `sll` chain,
-//     this body 3 insns later (in the `lw a0,76($v0)` delay slot). A 4-minute
-//     permuter run (1480 iterations, base 520 / best 180) only reached it by
-//     declaring `extern volatile unsigned int g_PlayerActorIndex` - a declaration
-//     lie, rejected.
-//
-// Load-bearing layout kept from the earlier parks: the member/skin reads are taken
-// into locals BEFORE the block clears the slots (that is retail's store order
-// members[1]=NONE, skins[1]=NONE, members[0]=temp, skins[0]=temp), and each arm's
-// `gearRide[N] = 0` is the LAST statement so its sb lands in the exit jump's delay
-// slot. The finishEntry case-0 arm calls func_8008C180(0), func_8008BF38(0) and
-// func_8008BF38(1) (round 489; only one a0=1 call exists, in the shared tail).
-
 // The three party slots held by g_GamePartyMembers / g_GamePartyMemberSkins.
 // Spelled through a struct pointer because the array form makes cc1 materialise the
 // element address (lui+addiu / lw 0(reg)); retail keeps the slot offset in the
@@ -2348,53 +2305,7 @@ typedef struct {
 
 #define g_PartySlots ((PartySlots*)g_GamePartyMembers)
 #define g_PartySkins ((PartySlots*)g_GamePartyMemberSkins)
-#define PARTY_FB_CHUNKS (FIELD_PARTY_FRAMEBUFFER_SIZE / sizeof(PartyDataChunk))
 
-// Round 528 (redo lane): un-parked, re-measured 98.25% (1188 bytes / 297 insns = retail's
-// exact size and count, 70 differing lines, all register names). The body below is
-// kept as-is; the residual is the one lever
-// the-0x14000-copy-end-constant-is-reloads-scratch-in-this-unit-too already records
-// as blocked (reload scratch, no allocno), plus the tail sw that sched2 sinks.
-// Tried this round: `do { } while (0)` around case 0's member/skin epilogue store
-// group (the block-barrier knob that closed func_8008C180, above) - byte-identical,
-// 70 differing lines before and after, so the barrier does not reach a caller-saved
-// hand-out; reverted.
-// Round 537: 98.65% (1188 bytes / 297 insns = retail's exact size and count; 34 differing
-// lines, all register names plus one store position). The one real gain this round:
-// member/skin were three SHARED locals, so local-alloc had them as function-wide
-// allocnos; giving each of the three slot-move epilogues its own block-scoped
-// `s32 nextMember/nextSkin` with an initialised declaration (the a-local-shared-by-two-blocks
-// lever) put retail's $2/$4/$5 hand-out exactly and took the diff from 70 lines to 34.
-// Remaining residual, two parts, both blocked:
-// (1) the 0x14000 copy-end constant at the three copy loops: retail builds it in $t0,
-//     reload always picks $v0 (see the-0x14000-copy-end-constant-is-reloads-scratch-in-this-unit-too;
-//     rounds 397/435/515 probes prove no source spelling picks the register).
-// (2) the tail: retail holds g_FieldPartyActorSlots[0] (the `&&` operand, CSE'd into the
-//     g_PlayerActorIndex store) in $v0 with the store emitted right after the second
-//     slots[0] load; here it is a global allocno live across the block boundary into the
-//     index math, so it takes $a1 and sched2 sinks its store into the pActor load-delay
-//     slot. Retail's shape needs the store BEFORE the index math, which is the
-//     scheduler's choice given the same RTL order - no spelling reached it. Tried this
-//     round: the block-scope fix above; preset screen (2.6.0 98.65 identical, cdk 79.54);
-//     4-minute permuter run (1892 iterations, base=400 best=400).
-// Round 579 (park lane): re-measured 98.65% / 1188 bytes / 297 insns, 34 differing
-// lines - the note above is current. TWO NEW MEASUREMENTS, and they name the cause
-// of BOTH remaining symptoms as one register:
-//  - `do { } while (0);` right after the g_PlayerActorIndex store puts that store in
-//    retail's $v0 and in retail's position (immediately after the `beq`), but because
-//    the barrier is a block boundary the store lands BEFORE the slots[0] reload, so
-//    that load's delay slot becomes a nop: 1192 bytes / 298 insns / 98.08%.
-//  - naming the tail read (`s32 slotActor = g_FieldPartyActorSlots[0];` then
-//    `g_PlayerActorIndex = slotActor;`) is byte-identical to this body.
-// Why one register explains both: retail's copy of slots[0] is in $v0, and the index
-// math writes $v0 (`sll v0,v1,1`), so sched2 CANNOT sink the store past the math -
-// it is forced into the slots[0] reload's delay slot (that is why retail shows
-// `lw v1` / `lui at` / `sw v0` with no nop). Here the copy is in $a1, nothing kills
-// it, and sched2 sinks the store into the `lw a0,76(v0)` delay slot instead. So the
-// store position and the $a1/$v0 rename are ONE residual: get load A into $v0 and
-// both move. Local-spelling probes (shared local, block-scoped local, barrier) do not
-// move that hand-out.
-/*
 void func_8008C334(void) {
     s32 loadState;
     s32 partyIndex;
@@ -2424,7 +2335,11 @@ void func_8008C334(void) {
                 }
                 pSrc = g_FieldSavedFramebuffers[0];
                 pDst = g_PartyDataBuffers[0];
-                pEnd = pSrc + PARTY_FB_CHUNKS;
+                // The offset is added onto the variable that already holds it, so the
+                // constant and the sum share one register. All three copies are spelled
+                // this way: writing pSrc + N puts the constant in a fresh $v0.
+                pEnd = (PartyDataChunk*)FIELD_PARTY_FRAMEBUFFER_SIZE;
+                pEnd = (PartyDataChunk*)((u32)pSrc + (u32)pEnd);
                 do {
                     *pDst = *pSrc;
                     pSrc++;
@@ -2443,7 +2358,8 @@ void func_8008C334(void) {
                 if (g_PartySlots->slot2 != FIELD_PARTY_SLOT_NONE) {
                     pSrc = g_FieldSavedFramebuffer1;
                     pDst = g_FieldSavedFramebuffers[0];
-                    pEnd = pSrc + PARTY_FB_CHUNKS;
+                    pEnd = (PartyDataChunk*)FIELD_PARTY_FRAMEBUFFER_SIZE;
+                    pEnd = (PartyDataChunk*)((u32)pSrc + (u32)pEnd);
                     do {
                         *pDst = *pSrc;
                         pSrc++;
@@ -2470,7 +2386,8 @@ void func_8008C334(void) {
                 }
                 pSrc = g_FieldSavedFramebuffer1;
                 pDst = g_FieldSavedFramebuffers[0];
-                pEnd = pSrc + PARTY_FB_CHUNKS;
+                pEnd = (PartyDataChunk*)FIELD_PARTY_FRAMEBUFFER_SIZE;
+                pEnd = (PartyDataChunk*)((u32)pSrc + (u32)pEnd);
                 do {
                     *pDst = *pSrc;
                     pSrc++;
@@ -2516,7 +2433,9 @@ void func_8008C334(void) {
                 break;
             }
             if (g_PartySlots->slot0 != FIELD_PARTY_SLOT_NONE && g_FieldPartyActorSlots[0] != FIELD_PARTY_SLOT_NONE) {
-                g_PlayerActorIndex = g_FieldPartyActorSlots[0];
+                // Volatile so sched1 keeps the store here, in retail's load delay slot; that
+                // keeps the copied slot value short-lived, so local_alloc gives it $v0.
+                *(volatile s32*)&g_PlayerActorIndex = g_FieldPartyActorSlots[0];
                 pActor = g_FieldActors[g_FieldPartyActorSlots[0]].pActorData;
                 pActor->scriptFlags.flags = (pActor->scriptFlags.flags | 0x4400) & ~0x80;
             } else {
@@ -2525,8 +2444,8 @@ void func_8008C334(void) {
         }
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008C334);
+}
+
 
 
 
