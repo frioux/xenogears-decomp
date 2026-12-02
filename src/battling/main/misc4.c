@@ -1459,6 +1459,24 @@ void BattleActorSetModelIndex9(Actor* p) {
    the rotations reachable from source. The seam is the caller-saved local-alloc pick,
    not a callee-saved pair, so none of the allocno-quotient levers apply.
 */
+// PARKED 99.86% (284 bytes = retail's 284, 71 insns = retail's 71; the old body above is 96.90).
+// NEW this round: a `do { r = rand(); } while (0)` block boundary around the rand() call is what
+// reproduces retail's `jal rand / nop / move s1,v0 / lw v1,4(s0)` order - the copy of the return value
+// can no longer be scheduled down past the p->y load - and with it x->$v0; 96.90 -> 99.86 in one edit.
+// RESIDUAL (the only one): the p->z load and its TargetZ store land in $a0, retail has $a1. Everything
+// else is exact: the rand delay slot, the $s1 copy position, y->$v1, x->$v0, rigYOffset->$v0, the frame
+// and all 71 instruction positions. The z register is local-alloc's first-free ascending pick (rigYOffset
+// already holds $v0, so the next free is $a0); retail's $a1 needs $a0 occupied in that block by something
+// the instruction stream does not contain, and no source spelling supplies it.
+// Measured dead on THIS body: TargetZ in its own do-while 97.68 / 288 (z sinks to $v0 in the next block);
+// PosY-only do-while with a plain TargetZ statement after it 97.01 / 288; the two statements swapped
+// inside the block 94.63 / 288; no do-while at all 92.31; an address-taken pointer local for p->z
+// 97.68 / 288; dropping the p->x pointer local now that the barrier sets the order 97.04 / 284 (so that
+// local is still load-bearing); nested/extra locals for z byte-identical or worse. Preset screen on this
+// body: -O3 99.86, gcc-2.7.2-cdk 99.86, gcc-2.6.0 91.31, so the unit's Default preset is right.
+// permute.sh 3 minutes: base=10 best=10, 1539 iterations, no lead. Do not re-brief below 99%.
+// The text that follows is the 99.86 body:
+/*
 void func_8007A768(Actor* p) {
     s32* new_var;
     ActorScript* pScript = p->pScript;
@@ -1479,7 +1497,9 @@ void func_8007A768(Actor* p) {
  do { g_BattleCameraPosY = y - g_BattleCameraRigYOffset; g_BattleCameraTargetZ = p->z; } while (0);
     g_BattleCameraPos = g_BattleCameraTarget + (((rcos(r) << 2) * g_BattleCameraRigRadius) >> 12);
     g_BattleCameraPosZ = g_BattleCameraTargetZ + (((rsin(r) << 2) * g_BattleCameraRigRadius) >> 12);
-}
+}*/
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_8007A768);
+
 
 
 void BattleResetScratchState(void) {
