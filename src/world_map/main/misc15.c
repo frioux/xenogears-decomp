@@ -4,6 +4,10 @@
 #include "psyq/libcd.h"
 #include "psyq/libgpu.h"
 
+#define WORLD_MAP_TILE_PRIM_BUFFER_SIZE 0x10000
+#define WORLD_MAP_TILE_PRIM_STRIDE 0x20
+#define WORLD_MAP_TILE_PRIM_COUNT (WORLD_MAP_TILE_PRIM_BUFFER_SIZE / WORLD_MAP_TILE_PRIM_STRIDE)
+
 typedef struct {
     /* 0x00 */ s16 state;
     /* 0x02 */ s16 stateTimer;
@@ -575,29 +579,8 @@ void WorldMapUpdateSlots(void) {
     }
 }
 
-// Best: 99.80% (204 bytes / 51 insns = retail's exact size and count). The only
-// two residual rows are the register holding the 0x10000 end offset: retail has
-// `lui t0,0x1` + `addu t0,a2,t0`, i.e. the constant shares pEnd's own $t0; this
-// body has `lui v0,0x1` + `addu t0,a2,v0`. Both loops, the delay slots and the
-// frame are instruction-identical.
-// What this body does carry and must be kept: the array-typed alias below, which
-// is what holds &g_WorldMapTilePrimBuffer in $s0 across the second HeapAlloc
-// (retail's `sw v0,0(s0)` + `lw v1,0(s0)`) and closed the old 82.47% wall. A
-// plain `&g_WorldMapTilePrimBuffer` (also through a `u8 **` local) folds back to
-// a bare symbol store plus a fresh `lui`/`lw` for the read.
-// Tried on top of this body, each re-measured at 99.80 / 204 bytes / 51 insns so
-// the tie does not move: `pEnd = &pSrc[0x1000];`, a named `u32 endOffset =
-// 0x10000;` local added to pSrc, and a block-scoped declaration-with-initialiser
-// for pSrc/pDst/pEnd. Tried earlier: pEnd from `(u8 *)pSrc + 0x10000` (identical
-// code), pEnd computed from the global before pSrc (208 bytes, 97.45), src/end
-// swapped in the copy loop (208 bytes, 97.35), pEnd declared before pSrc/pDst
-// (identical code, so the tie is not pseudo creation order).
-// THREE permuter runs: PERMUTER_NONE base=10 best=10 every time (1659, 2202, 2176
-// iterations). Presets: -O3 99.80, gcc-2.7.2-cdk does not compile, --gp -G0 88.53
-// (it also drops the matched WorldMapRefreshGrid to 97.21 and WorldMapStartCdRead
-// to 91.63), gcc-2.6.0 79.25 - so the unit's preset is right.
-// Verdict: the 0x10000 constant's local allocno register is the whole residual and
-// retail happens to share pEnd's $t0; no spelling of `pSrc + 0x1000` reaches it.
+// Resets both tile prim buffers for the whole runtime: they are allocated once
+// here and only ever read afterwards.
 extern u8 *g_WorldMapTilePrimBufferSlots[] __asm__("g_WorldMapTilePrimBuffer");
 void func_800978FC(void) {
     u8 **ppBuffer;
@@ -605,12 +588,12 @@ void func_800978FC(void) {
     u8 *pSlot;
     Misc15Block16 *pSrc;
     Misc15Block16 *pDst;
-    u32 nEnd;
+    mem_addr primBufferEnd;
     s32 i;
 
     ppBuffer = g_WorldMapTilePrimBufferSlots;
-    *ppBuffer = HeapAlloc(0x10000, 1);
-    g_WorldMapTilePrimBufferCopy = HeapAlloc(0x10000, 1);
+    *ppBuffer = HeapAlloc(WORLD_MAP_TILE_PRIM_BUFFER_SIZE, 1);
+    g_WorldMapTilePrimBufferCopy = HeapAlloc(WORLD_MAP_TILE_PRIM_BUFFER_SIZE, 1);
     pBuffer = *ppBuffer;
     pSlot = pBuffer;
     i = 0;
@@ -621,15 +604,17 @@ void func_800978FC(void) {
         pSlot[4] = 0x80;
         pSlot[5] = 0x80;
         pSlot[6] = 0x80;
-        pSlot += 0x20;
-    } while (i < 0x800);
+        pSlot += WORLD_MAP_TILE_PRIM_STRIDE;
+    } while (i < WORLD_MAP_TILE_PRIM_COUNT);
     pSrc = (Misc15Block16 *)g_WorldMapTilePrimBuffer;
     pDst = (Misc15Block16 *)g_WorldMapTilePrimBufferCopy;
-    nEnd = 0x10000;
-    nEnd += (u32)pSrc;
+    // The end address is built in place: retail keeps the constant and the sum in
+    // one register ($t0), which only an add onto the constant's own variable gives.
+    primBufferEnd = WORLD_MAP_TILE_PRIM_BUFFER_SIZE;
+    primBufferEnd += (mem_addr)pSrc;
     do {
         *pDst++ = *pSrc++;
-    } while ((u32)pSrc != nEnd);
+    } while ((mem_addr)pSrc != primBufferEnd);
 }
 
 extern void *LZSSHeapDecompress(void *pCompressedData, int flags);
