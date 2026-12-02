@@ -584,6 +584,11 @@ void WorldMapSyncGearRideActors(void) {
 // processed 2nd and takes $3, 79 16th and takes $4), and pLimit's 1.0 quotient against zone's 5.3 cannot be
 // lifted by a spelling: pLimit is 1 def + 1 use and zone has 8 refs, both pinned by retail's own instructions.
 // try_flags on this body: 2.6.0 96.21, 2.7.2-cdk 85.17, so the preset is right.
+// Round 556 re-measured the walk's SHAPE from the matched twin WorldMapSetLevelFileIndices (misc1), which
+// writes the same walk as 'if (arg1 >= pLimit[1]) { pLimit++; do { pLimit++; zone++; } while (arg1 >= *pLimit); }':
+// that body is byte-identical to this one (135 insns / 540 bytes / 97.59, the same 32 differing lines), which
+// pins the pre-loop addiu after the branch and leaves the residual exactly the zone/pLimit pair.
+// Also measured: pointer-increment walk 'while (arg1 >= *++pLimit) { zone++; }' 95.07 / 536 / 134 (loses the pre-loop addiu).
 // 
 // What DID close: (1) 'while (pCell[...])' anywhere in the pick loop is inverted by gcc; the goto scan (scanTile/foundTile) makes it a top test with a 'j' back edge and the 'a0 = a1' copy, and writing it on buf[i] (not a pointer) is what makes gcc strength-reduce i into a1. (2) pSrc = ... + 0x200 must be its own statement with the row offset added afterwards (row = zone << 4; pSrc += row), otherwise gcc folds (zone - 1) * 16 into +496 and drops the addiu -1.
 /*
