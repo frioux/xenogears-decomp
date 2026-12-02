@@ -711,44 +711,46 @@ void BattleUploadAndFreeImageResources(void) {
     HeapFree(g_BattleColorTintBase);
     HeapFree(g_BattleColorTintWork);
 }
-// Parked: 565 of retail's 569 instructions, 2260 bytes against 2276, objdiff 71.13%
-// under this unit's preset (gcc 2.6.0 -G0 --expand-div); frame 0x138 against retail's
-// 0x130. objdiff's fuzzy number is an alignment artifact on this body (it read 13.46%
-// for a 562-insn version); judge by instruction count, byte count and frame size.
-// THE BODY IS lib_gear/main/main func_801E1A14's (twin_for 1.000: the two objects are
-// the same 569 instructions, the other unit's park is the same task), ported with that
-// unit's one fix: nSegs declared u16 (16-bit unsigned) instead of s32 is worth +3
-// instructions and +12 bytes here (562 / 2248 -> 565 / 2260), because retail's nSegs
-// pick is `sltu $v0,$v1,$a3` (0x800A7590) and an s32 declaration compiles it to slt.
-// REMAINING 4 instructions / 16 bytes + the 8-byte frame, allocation only:
-// - the rowStep division. Retail runs the FULLY CHECKED signed form at 0x800A75B0:
-//   `div $zero,$v0,$a3` with both break 7 (divide by zero) and the `addiu at,-1 /
-//   bne / lui 0x8000 / bne / break 6` INT_MIN/-1 guard, and its divisor $a3 is the
-//   raw zero-extended `lhu` value with no mask. This compile emits only maspsx's
-//   break 7 plus an `andi 0xffff` on the divisor: the u16 declaration buys the sltu
-//   pick but then lets gcc fold the signed division into an unsigned one.
-// - measured: `rowStep = vSpan / (s16)nSegs;` restores 2 of those 4 instructions
-//   (567 insns, 2268 bytes) but needs a cast no 1998 programmer would write, so it is
-//   not the parked body; it is recorded here in case a later round wants the size.
-// - the frame: both sides spill exactly ONE parameter, but not the same one. Ours homes
-//   rowBase at 0x18 and re-reads texX/texY from their incoming 0x140/0x144 slots;
-//   retail homes numSections at 0x18 (one word copy in the prologue, `lw 0x14C` then
-//   `sw 0x18`, read back twice at the tail - lhu for the pEntry->numSections store, lw
-//   for the count test and the *0x10 allocation) and keeps rowBase in s6 with
-//   texX/texY/texZ in s0/s2/s3. Both sides save the same ten registers
-//   (ra,fp,s0-s7), so this is a permutation of which value spills, not a missing local;
-//   declaring a second local for numSections only moves the extra read, it does not
-//   free the slot.
-// Everything else agrees with retail: the five HeapAllocs and their sizes, the four
-// failure paths with their exact frees, the point loop's per-i SVECTOR re-reads, the
-// four SetPolyGT3 store orders, the uStep division's checks, the sltu nSegs pick and
-// the eight section clears.
-// Dead ends already measured on this body (do not redo): s32/unsigned parameter widths
-// for texX/texY/texZ (s32 with the (s16) narrowing inline is required; the s16 version
-// is 543 insns and a 0x138 frame), hoisted nV0/nV1 texture-row locals (collapses six
-// mults per j to two), `nRow = uRow + j` instead of a separate accumulator, and reading
-// pEntry->pVectors[i] per j. Permuter not run: 71% is below the STOP RULE exception and
-// the gap is spill and address-forming code, not a statement or operand shape.
+// Parked: 565 of retail's 569 instructions, 2260 bytes against 2276, frame 0x138 against
+// retail's 0x130; objdiff 71.13%, which is an alignment artifact on a body this size (a
+// 562-insn version read 13.46%) - judge by instruction count, byte count and frame size.
+// THE BODY IS lib_gear/main/main func_801E1A14's (twin_for 1.000: same 569 instructions,
+// that unit's park is the same task) plus its one fix: nSegs declared u16 instead of s32,
+// worth +3 instructions and +12 bytes, because retail's nSegs pick at 0x800A7590 is
+// 'sltu $v0,$v1,$a3' and an s32 declaration compiles it to slt.
+// REMAINING residual is allocation, in two places:
+// - WHICH parameter is homed. Ours homes rowBase at 0x18 and re-reads texX/texY/texZ from
+//   their incoming slots 0x148/0x14C; retail homes numSections at 0x18 (lw 0x14C then
+//   sw 0x18, read back twice at the tail: lhu for pEntry->numSections, lw for the count
+//   test and the *0x10 allocation) and keeps rowBase in $30 with texX/texY/texZ in
+//   s0/s2/s3. Both sides save the same ten registers (ra,fp,s0-s7), so this is a
+//   permutation of which value spills, not a missing local - and it is what costs the
+//   extra 'lw 0x18' per point-loop iteration and the two extra 'lw' in the vx/vy
+//   preheader, since our homed and incoming slots cannot hold narrowed copies.
+// - the locals region runs 8 bytes longer (our last spill 0x10C, retail's 0x104): ours
+//   keeps two more values live across SetPolyGT3 (12 spill/reload pairs around each of
+//   the four calls, retail 10).
+// The two divisions no longer differ (a stale claim in the previous note): measured in
+// this object at 0x172c and 0x17cc, both are already retail's fully checked signed form -
+// div + bnez + break 7 + li -1/bne/lui 0x8000/bne/break 6 + mflo. Leftover there is one
+// 'andi 0xffff' on the nSegs divisor and a reload of pCount[0] in the min's taken path
+// where retail emits 'addu $a3,$v1,$zero'.
+// Measured this round, all byte-identical to the parked body (565 / 2260), do not redo:
+// s16 locals texX16/texY16/texZ16 assigned once before the vx/vy loop, and the ternary
+// 'nSegs = pCount[0] < pCount[1] ? pCount[0] : pCount[1];'.
+// Dead ends already measured on this body: s32/unsigned parameter widths for texX/texY/
+// texZ (s32 with the (s16) narrowing inline is required; the s16 version is 543 insns and
+// a 0x138 frame), hoisted nV0/nV1 texture-row locals (collapses six mults per j to two),
+// 'nRow = uRow + j' instead of a separate accumulator, reading pEntry->pVectors[i] per j,
+// and 'rowStep = vSpan / (s16)nSegs;' (567 / 2268, needs a cast no 1998 programmer
+// would write).
+// UNTESTED LEAD for the home choice above: retail's tail reads numSections from the home
+// slot twice, once with lhu for the pEntry->numSections store and once with lw + sll/sra
+// for the 'blez' count test, i.e. it sign-extends a 16-bit value out of a 32-bit slot.
+// That reads like 's16 numSections' rather than s32, and a 16-bit declaration is the one
+// cheap way to change which parameter gcc decides to home. It was not scored: the tree
+// was already in matching mode (expected/ wiped) when it was tried, so only s32 is
+// measured here.
 /*
 void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
                    s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
@@ -939,6 +941,7 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A7064);
+
 
 
 
