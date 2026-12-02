@@ -210,9 +210,17 @@ extern u8 g_BattleGearRowValues[];
 // and BattleComputeActionAmount forces exactly that rate on a row whose actionFlags has 0x400.
 
 
-/* PARKED 94.89% (retail's EXACT 1440 bytes / 360 insns) under this unit's gcc 2.6.0
-   (XenoBattle260). Round 566 closed both of the two insns this note used to blame, and what is left
-   is a fused induction variable in the second scan arm plus reorg.
+/* PARKED 98.33% at retail's EXACT 1440 bytes / 360 insns under this unit's gcc 2.6.0
+   (XenoBattle260), 6 differing lines in ONE group. ROUND 567 closed the other group (the HeapFree
+   loop base) with a permuter find: `HeapFree((pBufs = bufs)[i]);` plus a `void **pBufs;` local emits
+   retail's `addiu s0,sp,72 / lw a0,0(s0)`, where `HeapFree(bufs[i])` folds the array base into
+   `addiu s0,sp,24 / lw a0,48(s0)`. What is left is one pass-order flip at three sites: the loop
+   accumulator inits `li s3,0x370` and `li s3,0x348` (the two scan arms) and `move s2,zero` (the third
+   loop's `bufOff = 0`) are emitted BEFORE the hoisted base addresses (`addiu s2,sp,152`,
+   `addiu s0,sp,136`) and before the `arg0 * 0x170` product, where retail emits all three AFTER.
+   Two permuter runs from this body (8 min / 2982 iters, then 5 min / 1861 iters) returned nothing
+   past base=180, so it is not a pseudo to invent; a lane needs a new mechanism, not a re-brief.
+   Round 566 below closed both of the two insns this note used to blame; its history is kept.
    ROUND 566, what got the insns and the saved set back (all ported into the body below):
    - `pTextRow = &g_BattleSlotBank14TextRows[arg0 * 0x170]; ... *pTextRow * 0x10 + i` inside the third
      loop's then-arm (the round-506 address-of-slot lever) kills loop.c's hoist of that base out of
@@ -360,6 +368,7 @@ void func_80091064(u8 arg0) {
     void *bufs[BATTLE_STATUS_ROW_COUNT];
     u8 active[BATTLE_STATUS_ROW_COUNT];
     u8 values[BATTLE_STATUS_ROW_COUNT];
+    void **pBufs;
     void *pBuf;
     u8 *pBufSlot;
     u8 *pStr;
@@ -470,7 +479,7 @@ void func_80091064(u8 arg0) {
     }
     BattleDrawCommandCellFrames(arg0);
     for (i = 0; i < BATTLE_STATUS_ROW_COUNT; i++) {
-        HeapFree(bufs[i]);
+        HeapFree((pBufs = bufs)[i]);
     }
     HeapFree(g_BattleTextWorkspace);
     BattleUpdateFrame();
@@ -480,6 +489,7 @@ void func_80091064(u8 arg0) {
     g_BattleDisplayState->unkB7 = 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80091064);
+
 
 
 
