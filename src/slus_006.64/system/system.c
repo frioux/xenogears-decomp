@@ -1157,6 +1157,14 @@ extern void func_80031798(void* pOt, void* pPrim);
 //   DELETES the tile's tag bits - wrong code, rejected, so no further permuter run.
 //   A `do { } while (0)` around only the two link stores (base `$a3`) measures 32
 //   differing lines but 96.66%: the whole mult window empties and reorg refills it.
+// - ROUND 554, TWO MORE SPELLINGS OF THE LINK, both below the pTileWord body: taking
+//   the OT mask's address from the tile pointer as well (`pTileWord[0] = ...` and
+//   `(u_long)pTileWord & 0xFFFFFF`) measures 98.50% / 1572 / 393 with 40 differing
+//   lines - the mask `lui` then lands AFTER `sw v0,84(a2)` (retail has it just
+//   before) and `t0` is lost to `a3` at the two row stores; the `.tag` store plus a
+//   named address local for the OT mask measures 98.03% / 1572 / 393 / 34 lines, so
+//   naming the address does not buy back what the tile POINTER local buys. The
+//   residual is unchanged: which instruction fills the `mult` window.
 // - A `do { } while (0)` AROUND ONLY THE LINK puts the base in `$a3` (retail's) but
 //   the block boundary also keeps the mask `lui/ori` and the address out of the mult
 //   window: one load-delay nop appears, 394 insns / 1576 bytes, 96.87%. Around all
@@ -1315,6 +1323,8 @@ void func_80034888(SystemString* pString, u_long* pOt, int context) {
     AddPrim(pOt, &pString->drawMode[0]);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034888);
+
+
 
 
 
