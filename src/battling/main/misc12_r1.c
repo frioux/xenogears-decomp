@@ -49,7 +49,7 @@ typedef struct {
 
 // Slot table entry, 0xF8 bytes, indexed by slot number: the draw environment
 // BattleInitDrawEnvs fills with SetDefDrawEnv, the display environment
-// func_80089330 fills with SetDefDispEnv (a copy of it goes to PutDispEnv), and
+// BattleConfigureScreenDisplays fills with SetDefDispEnv (a copy of it goes to PutDispEnv), and
 // the one-word root ordering table g_BattleRootOrderingTable points at. At +0x74
 // it carries the semi-transparent 16x16 sprite prim BattleInitSlotDrawEntry
 // initialises: tag with length 3 and code 0x7D (what setSprt16 does, plus the
@@ -73,7 +73,7 @@ typedef struct {
     /* 0x84 */ u8 unk84[0x4C];
     /* 0xD0 */ DR_AREA drawAreaMode;   // draw area, from drawEnv.clip
     /* 0xDC */ DR_MODE drawOffsetMode; // draw offset, from drawEnv.ofs
-    /* 0xE8 */ BattleTilePacket tile;  // the tile func_80089330 sets to the screen size
+    /* 0xE8 */ BattleTilePacket tile;  // the tile BattleConfigureScreenDisplays sets to the screen size
 } BattleEntry; // Size: 0xF8
 
 // Sprite set up by BattleInitSpritePrims: a drawing-area and a drawing-offset draw
@@ -169,7 +169,7 @@ extern void BattleSetSlotBit(void);
 extern s32 BattleTestSlotBit(s32 slot);
 extern void BattleAppendExtraQueueEntry(void);
 extern s32 BattleSetFlag10000IfAllSlotBitsSet(void);
-extern void func_80089330(s32, s32);
+extern void BattleConfigureScreenDisplays(s32, s32);
 extern void BattleInitDrawEnvs(s32, s32);
 extern BattleMisc12Obj* BattleResetObject(BattleMisc12Obj* p);
 extern void ModelSetScreenSize(s32, s32);
@@ -185,8 +185,7 @@ extern VECTOR g_BattleMatrixAxisZ;
 extern VECTOR g_BattleMatrixAxisX;
 
 
-/*
-void func_80089330(s32 w, s32 h) {
+void BattleConfigureScreenDisplays(s32 w, s32 h) {
     DISPENV* pDisp;
 
     if (h >= 0x101) {
@@ -228,7 +227,6 @@ void func_80089330(s32 w, s32 h) {
     D_8009A1C0.y = 0;
     D_8009A1C0.h = h;
     D_8009A2B8 = D_8009A1C0;
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc12_r1", func_80089330);
+}
 
 
