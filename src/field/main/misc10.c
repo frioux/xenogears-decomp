@@ -34,36 +34,42 @@ void FieldScriptAddInventoryItem(void) {
 }
 
 
-// PARKED 96.70%, 176 bytes / 44 insns (retail is 176 / 44 too). Registers are retail exactly: nItemId $s1, nIndex $s0, pIds $s2, pQuantities $s4, the constant -1 $s3, pointer $v1, loaded byte $a0, value $v0. The pQuantity pointer local is what holds the $s0/$s1 assignment; without it the same statements score 96.70 with $s0/$s1 mirrored.
-// Residual (2 things, both in the tail): (a) retail has ONE quantity store in a block reached by arm 1 j and by the else arm fall-through, with addiu v0,a0,1 in the j slot and a nop in the beqz slot; ours duplicates the sb into arm 1 and jumps PAST the shared block to the epilogue. (b) the else arm computes the ids address before the quantities address, retail the reverse.
-// This body is the per-arm spelling, which lever h-a-join-store-of-arms-that-store-different-values says is structurally WRONG: retail stores different values in the two arms, so the join store means the original had a value temp and ONE store below the if/else.
-// Measured this round on the honest shape (u_char nQuantity set in each arm, one pQuantities[nIndex] = nQuantity below the chain, else return): 90.41 with the allocator mirroring $s0/$s1; adding the pQuantity pointer local to arm 1 (and pQuantity in the else arm) restores retail registers exactly and gives 92.16 with the same duplicated tail; computing pQuantity before the ids store in the else arm gives 95.91 but the allocator keeps the quantity address in $a0.
-// Also measured earlier: both arms storing pQuantity[0] with a shared nQuantity (86.70); both arms pQuantity[0] of an expression (96.59); two pQuantities[nIndex] stores (96.70); pointer before/after the ids store (byte-identical). Presets: gcc-2.6.0 96.93, 2.7.2-cdk 96.70, -O3 does not compile.
-// UNTRIED LEAD: a label spelling. Retail j target has two predecessors (j plus fall-through), which is a goto-label tail rather than a cross-jump merge; lever c-a-switch-shared-tail-sits-at-a-label says that shape is source-level. Spell it as nQuantity = *pQuantity + 1; goto store; ... store: *pQuantities = nQuantity; - one diff run, not yet measured.
+INCLUDE_ASM("asm/field/nonmatchings/main/misc10", func_8009635C);
+// PARKED 92.16%, 176 bytes / 44 insns (retail is 176 / 44 too), retail's registers EXACTLY: nItemId $s1, nIndex $s0, pIds $s2, the -1 $s3, pQuantities $s4. This is the HONEST source shape (ONE store below the if/else, which is what retail's single `sb v0,0(v1)` reached by arm 1's `j` and arm 2's fall-through says the original was - levers d-a-shared-tail-store-needs-both-threads-identical and h-a-join-store-of-arms-that-store-different-values-is-one-source-store). Do NOT prefer the per-arm spelling that measures 96.70: it emits three `sb` against retail's two.
+// Residual, 8 differing lines, two constructs: (a) arm 1's tail - retail ends `beqz exit / nop / j JOIN / addiu v0,a0,1` with the store AT the label JOIN; ours puts the value in the beqz slot and a COPY of the store in the j slot, so arm 2's tail `sb` is duplicated and the j aims past it at the epilogue. (b) arm 2's two address computations come out in the other order: retail hoists the QUANTITY address into the beq delay slot (`addu v1,s4,s0`) and computes the ids address after, ours the reverse.
+// Measured this round, all at 176 bytes / 44 insns: this body 92.16; the same shape with `pQuantity = &pQuantities[nIndex];` BEFORE the ids store 95.91 but the allocator mirrors pIds/pQuantities (s2=quantities, s4=ids) and the quantity address lands in $a0 - that mirror is what buys the extra 3.75, not a structural difference; the goto-label spelling (nQuantity = *pQuantity + 1; goto store; ... store: *pQuantity = nQuantity;) is byte-identical to the 95.91 body, so the goto lead recorded in round 463 is CLOSED (reorg still copies the store into the j's delay slot); declaring pIds before pQuantities does not change the allocation.
+// Already measured in rounds 437/450/463 and not worth repeating: per-arm stores 96.70 (3 `sb`), both arms storing a shared nQuantity 86.70, pointer before/after the ids store byte-identical, presets gcc-2.6.0 96.93 / 2.7.2-cdk 96.70 / -O3 does not compile.
 /*
 void func_8009635C(u_int nItemId) {
     u_int nIndex;
     u_char* pQuantities;
     u_char* pIds;
     u_char* pQuantity;
+    u_char nQuantity;
 
     nIndex = FieldInventoryFindSlotById(nItemId);
     pQuantities = (u_char*)FieldInventoryGetQuantitiesArray(nItemId);
     pIds = (u_char*)FieldInventoryGetIdsArray(nItemId);
     if (nIndex != -1) {
         pQuantity = &pQuantities[nIndex];
-        if (*pQuantity < 99) {
-            *pQuantity = *pQuantity + 1;
+        if (*pQuantity >= MAX_ITEM_QUANTITY) {
+            goto done;
         }
+        nQuantity = *pQuantity + 1;
     } else {
         nIndex = FieldInventoryFindEmptySlotById(nItemId);
-        if (nIndex != -1) {
-            pIds[nIndex] = nItemId;
-            pQuantities[nIndex] = 1;
+        if (nIndex == -1) {
+            goto done;
         }
+        pIds[nIndex] = nItemId;
+        pQuantity = &pQuantities[nIndex];
+        nQuantity = 1;
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc10", func_8009635C);
+    *pQuantity = nQuantity;
+done:
+    ;
+}
+*/
 
 
 
