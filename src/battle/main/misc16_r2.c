@@ -533,6 +533,24 @@ void BattleDrawMenuCell(u8 arg0, u8 arg1, u8 arg2) {
 // loses retail's duplicated arm), gcc-2.6.0 -O1 (43.08%) and -O3 (68.62%, identical to
 // -O2). The 13-instruction hole is retail's duplicated palette store, which this cc1
 // always cross-jumps into the join.
+// PARKED 68.62% (544 bytes / 136 insns; retail 0x254 = 596 / 149). ROUND 552 re-measure of
+// the body below, unchanged: 68.62. Shape that is exact: the slti 104/-104/vofs 0x10 split,
+// pal surviving the join in a1, the (primIdx*0x28 + K) strides and the four
+// BattleSetPolyFT4Rect argument sets (u 0 / 0x78 / vofs / vofs|0x40, v = index narrowed to
+// u8 once, dx 0x60 then 0x10, dy 0x68), and the trailing lbu/sb of the prim index at 0x668.
+// THE 13-INSTRUCTION HOLE, re-diagnosed this round: retail STORES the palette word inside
+// BOTH arms (each arm loads pPacketPrims, forms primIdx*0x28 and does 'sh a1,0xE(v0)');
+// this cc1 keeps one palette load per arm but SINKS the address chain and the store into
+// the join, so each arm ends at 'j <.L800909F4>' with only its palette in flight - that is
+// jump optimisation merging the identical arm tails (the arms differ only in the palette
+// symbol, which is the arm's first instruction of the tail). Nothing in the source dodges
+// it: writing the store twice inline, a per-arm 'u16 *pSlot = ...; *pSlot = pal;' local, and
+// the single-store-after-the-if form (56.14) were all measured in earlier rounds.
+// ROUND 552 lead, measured and NOT available: '-fno-cross-jumping' (and the older
+// '-fno-cross-jump') are rejected by this cc1/maspsx pair - try_flags prints compile-failed
+// for both under 2.6.0 and 2.7.2 - so the merge cannot be turned off from a flag. gcc-2.7.2
+// scores 57.11 on this body. A different spelling that makes the two arm tails differ (or a
+// 2.6.0 build with cross-jumping off) is what this function needs.
 /*
 void func_8009093C(s32 arg0) {
     s32 index;
@@ -558,6 +576,7 @@ void func_8009093C(s32 arg0) {
     g_BattleGraphicsWork->pPacketPrims[0x668] = g_BattlePrimStartIndex[0];
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8009093C);
+
 
 
 void BattleStepAnimatedCursorPrim(s32 arg0, s32 arg1, s32 *pIndex, u8 *pCount) {
