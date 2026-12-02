@@ -466,7 +466,47 @@ s32 GfxProjectQuadBanks(Temp2RenderBlock* pBlock, SVECTOR* pFrom, SVECTOR* pTo,
 // narrows nothing and spills a 16-bit local to 0x10(sp)), THEN re-run the type
 // table above, because that 2-insn pair is what makes the narrow-type bodies
 // net negative.
-// PARKED 95.78% / 1092 bytes / 273 insns against retail 1096 / 274 (one insn short).\n\nWHAT CLOSED 87.77 -> 95.78 this round:\n1. uOffset pair closed (the old note's order of work): gcc 2.6.0 computes\n   (s16field % 64) in HImode whenever the dividend is the s16 COMPONENT_REF\n   (cc1_probe verified: every cast spelling still pairs). Reading the field\n   into an s32 local first (texColumn = pBlock->unk334; then use texColumn % 64)\n   keeps the % in SImode and drops the sll 16 / sra 16 pair. 92.24.\n2. u and width as s16 reproduce retail's move a0,v0 (width copy) and\n   move a3,v1 (u copy); height stays s32 (s16 height costs a narrowing pair\n   on rowEnd = rowStart + height, 275 insns one OVER). 92.58 -> 95.25.\n3. Permuter (4 runs: BETTER x3 base 1901->1679->1355->1123, then NONE):\n   ported rowEnd16 = (s16)rowEnd before the >= 0x140 break test, the\n   v0-store before the u1-store, and the dead-local routing that\n   reproduces BOTH SImode height copies: remainder = ((s16)width << 8) /\n   (span + 0x100); height = remainder; and in the clamp arm\n   remainder = 0x140 - rowStart; height = remainder; -> mflo copy\n   (move a0,a1) and clamp copy both present. 95.78.\n\nMEASURED DEAD this round (do not repeat): splitting the FIRST modulo\n(remainder = (s16)(left - half) then %= ) is 94.04 and regresses the first\ndiv's register; splitting the loop modulo (s16)(col + width) is 104-111\nDiffering lines vs 105 here at equal-or-worse fuzzy; routing the width clamp\nthrough quotient (95.72, regresses the first div) or half (byte-identical to\nplain); operand flips col+uOffset / col+width are byte-identical (gcc emits the\nnarrow operand first in these HImode-ish adds regardless of source order);\n(uOffset + col) spelling same.\n\nTHE ONE COUNT RESIDUAL (the missing instruction): retail's width-clamp copy\nmove a0,v0 after subu v0,v0,s3 at +0x228 - my compile assigns the clamp width\nstraight into its SImode home a2 (subu a2,v0,s3) so no copy. Everything else\nat 105 differing lines is register ties: mfhi a1 vs mfhi v1 (first modulo\nremainder pseudo); lh t1,820 vs lh v1,820 (the s32 % temp coalesced with the\nloop's texColumn pseudo - a FRESH s32 local is the untested variant); move\ns8,t3 two slots early (yTop = top, both statement positions measured); addu\nv1,t5,s3 and addu v0,a2,s3 operand orders; store-tail a0/a2/v0 rotation;\naddPrim's lw v0 vs lw v1 and/or rotation.\n\nNext lever candidates: a fresh s32 local for the % dividend (breaks the t1\ncoalesce, but changes the allocno count); the width-clamp copy is the\nsame dead-local-routing family but both dead locals are measured.
+// PARKED 95.78% / 1092 bytes / 273 insns against retail 1096 / 274 (one insn short).
+// 
+// WHAT CLOSED 87.77 -> 95.78 this round:
+// 1. uOffset pair closed (the old note's order of work): gcc 2.6.0 computes
+//    (s16field % 64) in HImode whenever the dividend is the s16 COMPONENT_REF
+//    (cc1_probe verified: every cast spelling still pairs). Reading the field
+//    into an s32 local first (texColumn = pBlock->unk334; then use texColumn % 64)
+//    keeps the % in SImode and drops the sll 16 / sra 16 pair. 92.24.
+// 2. u and width as s16 reproduce retail's move a0,v0 (width copy) and
+//    move a3,v1 (u copy); height stays s32 (s16 height costs a narrowing pair
+//    on rowEnd = rowStart + height, 275 insns one OVER). 92.58 -> 95.25.
+// 3. Permuter (4 runs: BETTER x3 base 1901->1679->1355->1123, then NONE):
+//    ported rowEnd16 = (s16)rowEnd before the >= 0x140 break test, the
+//    v0-store before the u1-store, and the dead-local routing that
+//    reproduces BOTH SImode height copies: remainder = ((s16)width << 8) /
+//    (span + 0x100); height = remainder; and in the clamp arm
+//    remainder = 0x140 - rowStart; height = remainder; -> mflo copy
+//    (move a0,a1) and clamp copy both present. 95.78.
+// 
+// MEASURED DEAD this round (do not repeat): splitting the FIRST modulo
+// (remainder = (s16)(left - half) then %= ) is 94.04 and regresses the first
+// div's register; splitting the loop modulo (s16)(col + width) is 104-111
+// Differing lines vs 105 here at equal-or-worse fuzzy; routing the width clamp
+// through quotient (95.72, regresses the first div) or half (byte-identical to
+// plain); operand flips col+uOffset / col+width are byte-identical (gcc emits the
+// narrow operand first in these HImode-ish adds regardless of source order);
+// (uOffset + col) spelling same.
+// 
+// THE ONE COUNT RESIDUAL (the missing instruction): retail's width-clamp copy
+// move a0,v0 after subu v0,v0,s3 at +0x228 - my compile assigns the clamp width
+// straight into its SImode home a2 (subu a2,v0,s3) so no copy. Everything else
+// at 105 differing lines is register ties: mfhi a1 vs mfhi v1 (first modulo
+// remainder pseudo); lh t1,820 vs lh v1,820 (the s32 % temp coalesced with the
+// loop's texColumn pseudo - a FRESH s32 local is the untested variant); move
+// s8,t3 two slots early (yTop = top, both statement positions measured); addu
+// v1,t5,s3 and addu v0,a2,s3 operand orders; store-tail a0/a2/v0 rotation;
+// addPrim's lw v0 vs lw v1 and/or rotation.
+// 
+// Next lever candidates: a fresh s32 local for the % dividend (breaks the t1
+// coalesce, but changes the allocno count); the width-clamp copy is the
+// same dead-local-routing family but both dead locals are measured.
 /*
 void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
                    u_long* pOT, s32 bank) {
