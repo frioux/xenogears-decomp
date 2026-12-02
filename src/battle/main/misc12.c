@@ -170,7 +170,7 @@ typedef struct {
 
 extern u8 g_BattleMenuEvent;
 extern void BattlePlaySoundIfEnabled(u8);
-extern u8 func_8008BED8(u8);
+extern u8 BattleRunTwoSlotCommandMenu(u8);
 extern void BattleActivateSelectedCommand(u8);
 extern u8 g_BattleLastMenuEvent;
 extern void BattleMarkSlotReleased(u8);
@@ -297,7 +297,7 @@ void BattleSetActorSlotMenuMode(u8 arg0) {
     case 4:
     case 6:
     case 7:
-        if (func_8008BED8(a) != 0) {
+        if (BattleRunTwoSlotCommandMenu(a) != 0) {
             BattleActivateSelectedCommand(a);
         } else {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x11;
@@ -516,7 +516,7 @@ void BattleAdvanceSlotMenuStateSubMode(u8 arg0) {
     case 4:
     case 6:
     case 7:
-        if (func_8008BED8(a) != 0) {
+        if (BattleRunTwoSlotCommandMenu(a) != 0) {
             BattleActivateSelectedCommand(a);
         } else {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x16;

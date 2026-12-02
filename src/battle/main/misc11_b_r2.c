@@ -95,7 +95,7 @@ extern void BattleSetupActorSlotDisplay(u8 arg0);
 extern void BattleEnsureTargetSlotInCandidateList(u8 arg0);
 extern void BattleInitPulseTrianglePrims(void);
 extern void BattleMarkSlotReleased(u8 arg0); 
-extern u8 func_8008BED8(u8 arg0);
+extern u8 BattleRunTwoSlotCommandMenu(u8 arg0);
 extern u8 BattleRunQueuedSlotCommands(u8 arg0);
 extern void BattleActivateSelectedCommand(u8 arg0);
 
@@ -229,7 +229,7 @@ void BattleAdvanceSlotMenuStateEventSubMode(u8 arg0) {
     case 4:
     case 6:
     case 7:
-        if (func_8008BED8(a) != 0) {
+        if (BattleRunTwoSlotCommandMenu(a) != 0) {
             BattleActivateSelectedCommand(a);
         } else {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 8;

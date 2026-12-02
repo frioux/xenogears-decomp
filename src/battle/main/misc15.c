@@ -662,7 +662,7 @@ extern void BattleDrawMenuCell(u8 arg0, u8 arg1, u8 arg2);
 extern void BattleDrawColumnSpriteCells(s32 arg0);
 extern void func_8009093C(s32 arg0);
 
-u8 func_8008BED8(u8 arg0) {
+u8 BattleRunTwoSlotCommandMenu(u8 arg0) {
     u8 i;
     u8 j;
     u8 prevI;

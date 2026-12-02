@@ -78,7 +78,7 @@ typedef struct {
     /* 0x8 */ u_long xy;
 } SystemCellPrim; // Size: 0xC
 
-void func_8001A6E8(u_long* pOt) {
+void SystemStepCellGrid(u_long* pOt) {
     s32 j;
     s32 i;
     s32 count;
