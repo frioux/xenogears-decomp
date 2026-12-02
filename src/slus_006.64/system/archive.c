@@ -550,6 +550,33 @@ int ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel) {
  * across the debug branch displaces a7 - it moves retail's lui/addiu pair out
  * of the slot before CdIntToPos, so it is only worth doing together with a way
  * to keep that pair in place.
+ *
+ * ROUND 552 (re-measured the body above: 94.47 / 948 / 237, unchanged).
+ * (1) CORRECTION to the note above: the no-copy body does NOT rematerialise the
+ * constant. Its 234-instruction compile carries ONE `li $16,1` (in $s0) used by
+ * both the g_ArchivePendingReadCount and the g_ArchiveCdDriveState store, the
+ * same single `li` retail has. Its 2 missing instructions are not the constant:
+ * they are the lhu/sh pair of the ONE stack arg cc1 promotes that retail spills.
+ * So the whole residual is the hand-out and nothing else: both compiles fit 9
+ * callee-saved registers, retail gives them to pStreamFile $s1, index $s2,
+ * nSections $s3, channel $s4, const-1 $s5, a4 $s6, a5 $s7, a6 $s8, pLoc $s0 and
+ * spills a7/a8/a9 to their home slots, while cc1 gives them to pStreamFile and
+ * pLoc SHARED in $s1 (their ranges are disjoint: pLoc is dead in the debug
+ * branch, which is the only place pFilePath lives), a4 $s6, a5 $s7, a6 $s8,
+ * a7 $s4, const-1 $s0 - i.e. cc1 colours pLoc into s1 and spends the freed
+ * register on a7. Both colourings are valid on the same conflict graph, so this
+ * is the allocator's greedy order (floor_log2(refs)*refs/live), not a missing
+ * statement: pLoc 3 refs, a7 2, yet a7's live range (entry to its 0x9FE4 store)
+ * is shorter than pLoc's (its def to the tail CdControlF).
+ * (2) The note's open lead is now measured and DEAD. Hoisting
+ * `pLoc = &g_ArchiveCdCurLocation;` to the top of the function: still 234 insns
+ * / 936 bytes, and 90.73 (worse than 94.02) - the lui/addiu pair moves out of
+ * the CdIntToPos delay-slot position as predicted, and it does NOT displace a7
+ * (s4 is still a7; pLoc goes on sharing $s1).
+ * (3) Permuter (4 min, -j 2): base 1005 -> best 680 in 1650 iterations, and the
+ * find is WRONG CODE - it moves `D_80059F34 = arg8;` into the debug branch's
+ * PCopen retry loop, deleting the store from the non-debug path (retail has
+ * exactly one `sh t0,D_80059F34`, in the main block). Rejected.
  */
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_80029EB0);
 
