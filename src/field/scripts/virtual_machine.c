@@ -347,6 +347,7 @@ extern u_char g_FieldPartyMoveInProgress;
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 
+// Round 558 screen: cdk 86.68, gcc-2.6.0 90.18, cdk -G0 78.94 - no other preset reproduces retail; the mask-hoist residual above is preset-independent.
 /*
 void func_800A2030(void) {
     int i;
@@ -557,6 +558,7 @@ extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
 // exactly the four t[1]/t[2] delta blocks (item 1 below), i.e. the delta load not reaching the
 // lw $a0,g_FieldActors load-delay slot; the 0x30-vs-0x40 frame is retail having 0x30 bytes of
 // locals this body does not need. Permuter: 3 runs on the 85.58 body (all PERMUTER_BETTER).
+// Round 558 screen (90.44 body): cdk 90.50 (best), gcc-2.6.0 76.86, cdk -G0 75.60 - the 3-instruction / 12-byte deficit above is preset-independent.
 /*
 void func_800A24C4(void) {
     int i;
@@ -703,6 +705,7 @@ typedef struct {
 // Tried and reverted: cdk preset 83.51, gcc-2.6.0 will not compile the unit, a separate pCurActor
 // variable for the arms, six declaration orders, a local `j`, the embedded-assignment temp in the
 // six CLUT statements (byte-identical), a non-volatile g_FieldActors (402 insns, hoists the base).
+// Round 558 screen (90.87 body): cdk 86.82, gcc-2.6.0 86.83 (it DOES compile now - the older '2.6.0 will not compile the unit' line above is stale), cdk -G0 72.93 - no preset switch reaches retail.
 /*
 void func_800A28D4(void) {
     ActorData* pActor;
@@ -1155,8 +1158,9 @@ void func_800A3474(void) {
 // the pair is not a quotient gap. The permuter CANNOT run on this body: its parser rejects
 // the __asm__ label declaration ("conversion to non-scalar type requested", base.c does not
 // compile; `permute.sh ... --minutes 0` reproduces it).
-/*
 extern s32 g_FieldNumActorsWords[] __asm__("g_FieldNumActors");
+// Round 558 screen (99.55 body): cdk 94.08, gcc-2.6.0 97.24, cdk -G0 77.91 - the blocks 2/3 register residual is preset-independent. The g_FieldNumActorsWords alias now sits at file scope above this note: park.py's un-park drops a declaration written inside the block.
+/*
 void func_800A3C8C(void) {
     int i;
     int nDiff;
@@ -1256,6 +1260,7 @@ INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A3C8C);
 // (2024), gcc-2.6.0 (98.88), gcc-2.7.2-cdk (compile fails). Seven earlier permuter runs
 // (3-12 min) empty, six of them from the 99.26 body.
 // ROUND 540 re-measure of this exact body: 99.94% / 2044 bytes / 511 insns both sides, 8 differing lines (the two residual tails below), unchanged since round 421. An eighth permuter run (--minutes 4 -j 2, 1482 iterations) on it is base=30 best=30, so the residual is not a register shuffle the permuter can find either. Two new measurements on the tail block: (1) the dead `nSaveSize = g_WorldMapSaveCursor - g_WorldMapSaveBlock;` assignment IS load-bearing and must stay - with it deleted sched2 sinks the cursor and block-base loads INTO the taken branch (bnez delay slot becomes nop) and the body is 513 insns / 2052 bytes / 98.17%, two instructions long; (2) the `nSystemMode` local is not needed - `if (g_FieldSystemMode == 0)` inline is byte-identical at 2044 / 511, so the parked body below drops that local. Residual 1 is the movstrsi alignment test at the tail: every other copy in this function prints (src, dst) as or v0,a2,a3 in BOTH objects, and only retail's tail copy prints the reverse (dst, src) with the same two registers in the same roles, so the operand order lives inside the builtin block-move expansion and no source spelling reaches it.
+// Round 558 screen (99.94 body): cdk 97.27, gcc-2.6.0 99.57, cdk -G0 82.89 - the movstrsi operand-order residual is preset-independent.
 /*
 void func_800A3F4C(void) {
     ActorData* pActorData;
