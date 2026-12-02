@@ -1386,6 +1386,18 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B5D0);
  *  - gcc-2.7.2-cdk -O2 -G8: 95.67 (worse, as in round 403).
  * Verdict: park. The two remaining rows are one sched2 ordering decision and one
  * reorg priority decision; nothing in the C reaches them.
+ *
+ * ROUND 551 measured the last untried direction on row 1 - a different loop SHAPE:
+ * the same scan written `i = 0; while (i < count) { entryIndex = qindex; qindex =
+ * entryIndex + 1; pCurrent = ...; if (qindex >= count) qindex = 0; if
+ * (pCurrent->state == 0) break; i++; }` is 97.93 / 732 bytes / 183 insns - the
+ * higher score, but four bytes short so it cannot link: the two-statement index
+ * lets the load coalesce straight into $s2 (`lw s2,%lo(qindex)`), so the copy is
+ * gone. That leaves row 1 exactly two reachable RTLs (copy with the add reading
+ * the load temp at 97.47 / 736, or no copy with the add reading $s2 at 97.93 /
+ * 732); retail's third combination, copy present AND the add reading it, needs the
+ * load temp live past the copy while the increment reads the copy, and no
+ * statement supplies a post-copy use of the load whose instructions retail lacks.
  */
 
 
