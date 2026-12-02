@@ -1406,7 +1406,7 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
     }
     return res;
 }
-}*/
+*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
 
 
