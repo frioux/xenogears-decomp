@@ -349,7 +349,6 @@ extern u8 g_BattleGearRowValues[];
    Presets re-screened on this body: 2.7.2 95.58, 2.7.2-cdk 84.05 - XenoBattle260 is right.
 */
 
-/*
 void func_80091064(u8 arg0) {
     RECT nameRect;
     RECT tensRect;
@@ -360,6 +359,7 @@ void func_80091064(u8 arg0) {
     void *bufs[BATTLE_STATUS_ROW_COUNT];
     u8 active[BATTLE_STATUS_ROW_COUNT];
     u8 values[BATTLE_STATUS_ROW_COUNT];
+    void **pBufs;
     void *pBuf;
     u8 *pBufSlot;
     u8 *pStr;
@@ -470,7 +470,7 @@ void func_80091064(u8 arg0) {
     }
     BattleDrawCommandCellFrames(arg0);
     for (i = 0; i < BATTLE_STATUS_ROW_COUNT; i++) {
-        HeapFree(bufs[i]);
+        HeapFree((pBufs = bufs)[i]);
     }
     HeapFree(g_BattleTextWorkspace);
     BattleUpdateFrame();
@@ -478,8 +478,7 @@ void func_80091064(u8 arg0) {
     *(u16 *)(g_BattleGraphicsWork->pPacketPrims + 0x176) = g_SystemPalette1;
     g_BattleGraphicsWork->pPacketPrims[0x669] = 1;
     g_BattleDisplayState->unkB7 = 1;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80091064);
+}
 
 
 
