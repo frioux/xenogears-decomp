@@ -2377,6 +2377,23 @@ typedef struct {
 //     scheduler's choice given the same RTL order - no spelling reached it. Tried this
 //     round: the block-scope fix above; preset screen (2.6.0 98.65 identical, cdk 79.54);
 //     4-minute permuter run (1892 iterations, base=400 best=400).
+// Round 579 (park lane): re-measured 98.65% / 1188 bytes / 297 insns, 34 differing
+// lines - the note above is current. TWO NEW MEASUREMENTS, and they name the cause
+// of BOTH remaining symptoms as one register:
+//  - `do { } while (0);` right after the g_PlayerActorIndex store puts that store in
+//    retail's $v0 and in retail's position (immediately after the `beq`), but because
+//    the barrier is a block boundary the store lands BEFORE the slots[0] reload, so
+//    that load's delay slot becomes a nop: 1192 bytes / 298 insns / 98.08%.
+//  - naming the tail read (`s32 slotActor = g_FieldPartyActorSlots[0];` then
+//    `g_PlayerActorIndex = slotActor;`) is byte-identical to this body.
+// Why one register explains both: retail's copy of slots[0] is in $v0, and the index
+// math writes $v0 (`sll v0,v1,1`), so sched2 CANNOT sink the store past the math -
+// it is forced into the slots[0] reload's delay slot (that is why retail shows
+// `lw v1` / `lui at` / `sw v0` with no nop). Here the copy is in $a1, nothing kills
+// it, and sched2 sinks the store into the `lw a0,76(v0)` delay slot instead. So the
+// store position and the $a1/$v0 rename are ONE residual: get load A into $v0 and
+// both move. Local-spelling probes (shared local, block-scoped local, barrier) do not
+// move that hand-out.
 /*
 void func_8008C334(void) {
     s32 loadState;
@@ -2510,6 +2527,8 @@ void func_8008C334(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008C334);
+
+
 
 
 
