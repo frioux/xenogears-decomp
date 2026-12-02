@@ -897,7 +897,7 @@ extern MATRIX D_800AFC30;
 extern s32 D_800AFC44;
 extern s32 D_800AFC48;
 extern s32 D_800AFC4C;
-extern MATRIX D_800AF85C;
+extern MATRIX g_FieldPreviousViewMatrix;
 extern s32 g_FieldCameraShakeOffset;
 extern s32 g_FieldCameraShakeOffsetY;
 extern s32 g_FieldCameraShakeOffsetZ;
@@ -998,10 +998,10 @@ void func_800739C0(void) {
 
     if (g_FieldSkipCounter != 0) {
         FieldMatrixLookAt(pView, &eye, &at, pUp);
-        D_800AF85C = *pView;
+        g_FieldPreviousViewMatrix = *pView;
     } else {
-        *pView = D_800AF85C;
-        FieldMatrixLookAt(&D_800AF85C, &eye, &at, pUp);
+        *pView = g_FieldPreviousViewMatrix;
+        FieldMatrixLookAt(&g_FieldPreviousViewMatrix, &eye, &at, pUp);
     }
 
     asm volatile("lui $t1, 0x1F80\n\tori $t1, $t1, 0x3FC\n\t"

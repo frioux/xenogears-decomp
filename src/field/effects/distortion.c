@@ -3,7 +3,7 @@
 #include "field/effects.h"
 #include "field/main.h"
 
-extern int D_800ADB24;
+extern int g_FieldDistortionBuffersAllocated;
 extern u_short D_800AEB24[30];
 
 /* buffer0/buffer1 and buffer2/buffer3 are the two render-context pages of the
@@ -26,12 +26,12 @@ void FieldDistortionSetTarget(int t1, int t2, int t3, int t4, int t5, int t6, in
 
 void FieldDistortionFree(void) {
     g_FieldEffects.distortion.isActive = 0;
-    if (D_800ADB24) {
+    if (g_FieldDistortionBuffersAllocated) {
         HeapFree(g_FieldEffects.distortion.buffer0);
         HeapFree(g_FieldEffects.distortion.buffer1);
         HeapFree(g_FieldEffects.distortion.buffer2);
         HeapFree(g_FieldEffects.distortion.buffer3);
-        D_800ADB24 = 0;
+        g_FieldDistortionBuffersAllocated = 0;
     }
 }
 
@@ -43,12 +43,12 @@ void FieldDistortionInitialize(int isResume) {
 
     g_FieldEffects.distortion.isActive = 1;
 
-    if (D_800ADB24 == 0) {
+    if (g_FieldDistortionBuffersAllocated == 0) {
         g_FieldEffects.distortion.buffer0 = HeapAlloc(0x180, 0);
         g_FieldEffects.distortion.buffer1 = HeapAlloc(0x180, 0);
         g_FieldEffects.distortion.buffer2 = HeapAlloc(0x3840, 0);
         g_FieldEffects.distortion.buffer3 = HeapAlloc(0x3840, 0);
-        D_800ADB24 = 1;
+        g_FieldDistortionBuffersAllocated = 1;
 
         offset = 0;
         for (i = 0; i < 17; i++) {

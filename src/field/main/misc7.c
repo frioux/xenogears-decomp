@@ -16,7 +16,7 @@ extern s32 g_PlayerActorIndex;
 // starts at 0x240.
 const char g_StrFieldDebugVariableFormat[0x14] = "DEB=%xh %d \n";
 
-extern SVECTOR D_800B21AE;
+extern SVECTOR g_FieldScreenShakeStep;
 extern u8 g_FieldScreenShakeMode;
 
 
@@ -346,9 +346,9 @@ void FieldScriptVMHandlerWalkToPosition(void) {
 void func_800984EC(void) {
     u_short* pIp;
 
-    D_800B21AE.vx = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(7));
-    D_800B21AE.vy = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(7));
-    D_800B21AE.vz = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(7));
+    g_FieldScreenShakeStep.vx = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(7));
+    g_FieldScreenShakeStep.vy = FieldScriptArgument2(3, SCRIPT_READ_U8_REL(7));
+    g_FieldScreenShakeStep.vz = FieldScriptArgument3(5, SCRIPT_READ_U8_REL(7));
     g_FieldScreenShakeMode |= 0x80;
     pIp = &g_FieldScriptVMCurActor->scriptInstructionPointer;
     *pIp += 8;

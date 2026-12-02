@@ -578,7 +578,7 @@ void BattleAdvanceSlotMenuStateSubMode(u8 arg0) {
         break;
     }
 }
-extern u8 D_800C48EA;
+extern u8 g_BattleExitState;
 extern s32 BattleResetRowIndexAndMaybeRefreshStats(u8);
 void BattleAdvanceSlotMenuStateRandom(u8 arg0) {
     u8 a;
@@ -589,7 +589,7 @@ void BattleAdvanceSlotMenuStateRandom(u8 arg0) {
     case 6:
     case 7:
         if (BattleResetRowIndexAndMaybeRefreshStats(((BattleActorSlots *)g_BattleCommandQueue)->actorIndex) != 0) {
-            D_800C48EA = 0x40;
+            g_BattleExitState = 0x40;
         }
         ((BattleActorSlots *)g_BattleCommandQueue)->eventHandled = 1;
         break;

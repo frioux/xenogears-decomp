@@ -10,7 +10,7 @@
 extern s32 g_FieldEntryRoutineFinished; // Is current actor a 2D actor (0) maybe?
 extern s32 g_FieldCurActorIndex;
 extern s8 g_FieldPartyMoveStepRan;
-extern s8 D_800B21CF[];
+extern s8 g_FieldPlayerWalkForced[];
 extern s32 g_FieldCameraSnapFrames[];
 extern s32 g_FieldSpriteUpdateIndex;
 extern s32 D_800B2364;
@@ -695,14 +695,14 @@ walking:
 }
 
 void FieldScriptVMSetFlag21CF(void) {
-    D_800B21CF[0] = 1;
+    g_FieldPlayerWalkForced[0] = 1;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
 void FieldScriptVMResetPartyMovement(void) {
     int i;
 
-    D_800B21CF[0] = 0;
+    g_FieldPlayerWalkForced[0] = 0;
     g_FieldPartyMoveInProgress[0] = 0;
     D_800B2368 = 0;
     D_800B2364 = 0;

@@ -405,7 +405,7 @@ void FieldAllocActorData(int actorIndex) {
 // MOV CHECK0-3); converting it needs them defined here as const char[0xC].
 extern s32 D_800C3910;
 extern s32 g_FieldActorModelPointerIndex;
-extern s32 D_800ADC0C;
+extern s32 g_FieldActorUpdateComplete;
 extern u_char g_FieldPartyMoveInProgress;
 extern s32 g_PlayerActorIndex;
 void func_800A2030(void);
@@ -429,8 +429,8 @@ void SpritePlayAnimation(int, int);
 
 /* 98.13% (315 insns / 1260 bytes vs retail 313 / 1252: two instructions too
    many). Everything structural matches - every branch, every call, both extra
-   loops, the five debug strings and the D_800ADC0C tail (retail materialises
-   the 1 in each of the three predecessors; a plain 'D_800ADC0C = 1;' does that
+   loops, the five debug strings and the g_FieldActorUpdateComplete tail (retail materialises
+   the 1 in each of the three predecessors; a plain 'g_FieldActorUpdateComplete = 1;' does that
    by itself). What is left is register assignment and two schedules:
    (1) first loop: retail keeps the count in a1 and the byte-offset biv in a0 and
        the actor-data pointer in v1; this body gets count a0 / biv v1 / actor v0-s0.
@@ -647,7 +647,7 @@ void func_8008110C(void) {
                 g_FieldActors[g_PlayerActorIndex].pActorData);
         }
     }
-    D_800ADC0C = 1;
+    g_FieldActorUpdateComplete = 1;
     func_800815F0();
     if (g_FieldSystemMode == 0) {
         func_80281B00(D_8006FC3C);
@@ -1552,8 +1552,8 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80082620);
 
 
 extern s32 g_FieldUpdatingActorIndex;
-extern s32 D_800ADB68;
-extern s32 D_800ADB98;
+extern s32 g_FieldPlayerInputEnabled;
+extern s32 g_FieldWalkOverrideActive;
 extern s32 g_FieldPartyActorSlots[];
 extern u16 g_FieldP1ButtonsPressed;
 int func_8008492C(ActorData* pActor);
@@ -1591,7 +1591,7 @@ void FieldUpdateActorMovement(int actorIndex, FieldActor* pFieldActor, ActorData
         return;
     }
     animationId = 1;
-    if ((pActor->scriptFlags.flags & 0x4000) && (g_FieldP1ButtonsPressed & 0x40) && D_800ADB68 == 1) {
+    if ((pActor->scriptFlags.flags & 0x4000) && (g_FieldP1ButtonsPressed & 0x40) && g_FieldPlayerInputEnabled == 1) {
         animationId = 2;
     }
     if (pActor->scriptFlags.flags & 0x1800) {
@@ -1658,7 +1658,7 @@ dispatch:
             }
         }
         if ((pActor->scriptFlags.flags & 0x41800) == 0 && pActor->canInteract == ACTOR_ID_INVALID &&
-            D_800ADB98 == 0) {
+            g_FieldWalkOverrideActive == 0) {
             result = FieldProbeWalkmeshSlideAlongWall(&pos, pActor, points, angle);
         } else {
             result = FieldProbeWalkmeshAtAngle(&pos, pActor, points, angle);
@@ -2179,8 +2179,8 @@ void FieldFreeScratchpad(int size);
 extern void func_800379C8(char* pFormat, ...);
 extern const char D_8006FC48[]; // "POLYCHECK %d\n"
 extern const char D_8006FC58[]; // "HITOFF\n"
-extern s32 D_800ADB94;
-extern s32 D_800ADB98;
+extern s32 g_FieldWalkOverrideY;
+extern s32 g_FieldWalkOverrideActive;
 extern void ControllerResetState(void);
 s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight,
                   VECTOR* pNormal);
@@ -2365,8 +2365,8 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
         pOther->flags |= 0x400000;
     }
 
-    if (D_800ADB98 != 0) {
-        nearest = D_800ADB94;
+    if (g_FieldWalkOverrideActive != 0) {
+        nearest = g_FieldWalkOverrideY;
         contact = 0;
         hitCount++;
     }
@@ -2402,7 +2402,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
 
 
 
-extern s32 D_800ADC0C;
+extern s32 g_FieldActorUpdateComplete;
 
 /* 96.01% (276 bytes / 69 insns = retail's exactly). Re-measured LIVE in round 461,
    so the number is not a stale object. Every check matches; the residual is three
@@ -2461,7 +2461,7 @@ int func_8008492C(ActorData* pActor) {
     if (pActor->curWalkmeshTriMaterial & 0x420000) {
         return -1;
     }
-    if (D_800ADB98 != 0) {
+    if (g_FieldWalkOverrideActive != 0) {
         return -1;
     }
     if (pActor->moveModified.vx != 0) {
@@ -2473,7 +2473,7 @@ int func_8008492C(ActorData* pActor) {
     if (pActor->moveModified.vz != 0) {
         return -1;
     }
-    if (D_800ADC0C != 1) {
+    if (g_FieldActorUpdateComplete != 1) {
         return -1;
     }
     if (pActor->canInteract != 0xFF) {
@@ -2503,8 +2503,8 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008492C);
 
 
 
-extern s32 D_800ADB98;
-extern u8 D_800B21CF;
+extern s32 g_FieldWalkOverrideActive;
+extern u8 g_FieldPlayerWalkForced;
 extern u16 g_FieldButtonPollMask;
 extern void func_800379C8(char* pFormat, ...);
 extern s32 func_8008492C(ActorData* pActor);
@@ -2549,7 +2549,7 @@ extern const char D_8006FC74[]; // "ERROR ID0 ACT=%d\n"
        the original source must have spelled the two blocks differently; the
        difference was not found (tried: order of the step.y block, position
        writes before/after, savedPos vs pActor fields).
-   (2) the D_800B21CF guard: retail is 'bne v1,v0,skip / nop / j ret / li v0,-1'
+   (2) the g_FieldPlayerWalkForced guard: retail is 'bne v1,v0,skip / nop / j ret / li v0,-1'
        (branch over an unconditional jump to the -1 return); ours is
        'beq v1,v0,ret / li v0,-1'. 2 instructions.
    (3) the two debug-goto paths share one jal (a0 = D_8006FC60 or
@@ -2681,7 +2681,7 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
     if (pActor->scriptFlags.flags & 0x10000) {
         return -1;
     }
-    if (!(actorIndex == g_PlayerActorIndex && D_800B21CF == 1) && pSprite->step.y == 0 &&
+    if (!(actorIndex == g_PlayerActorIndex && g_FieldPlayerWalkForced == 1) && pSprite->step.y == 0 &&
         func_8008492C(pActor) == 0 && pSprite->field_0x84 == ((s16*)&pActor->position)[3]) {
         return -1;
     }
@@ -2793,7 +2793,7 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
     } else {
         pActor->fallSpeed = 0;
     }
-    if (D_800ADB98 != 0) {
+    if (g_FieldWalkOverrideActive != 0) {
         if ((u32)arg4 < 2) {
             pSprite->field_0x84 = y;
         }

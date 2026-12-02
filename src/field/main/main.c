@@ -14,7 +14,7 @@
 extern int g_FrameDeltaTime;
 
 extern void ArchiveCdDataSync(int mode);
-extern s32 D_800ADBD0;
+extern s32 g_FieldWdsBankReloadPending;
 extern s32 g_PlayerActorIndex;
 extern s16 g_Unknown_800B2344;
 
@@ -521,7 +521,7 @@ void FieldUpdateFrame(void) {
 // 96.67% (permuter score 240): the early-return shape is right and the whole
 // tail (gcc 2.7.2 gives the original's negu in $v0) matches; only the first
 // two compares differ. The original allocates result=0 in $v0 at entry, the
-// literal 1 in $v1 and the D_800ADBD0 load in $a0, and keeps $v0=0 live across
+// literal 1 in $v1 and the g_FieldWdsBankReloadPending load in $a0, and keeps $v0=0 live across
 // the second bnez (whose delay slot is a nop, not the extra move v0,zero this
 // body emits). That means local-alloc saw the result pseudo live over the load;
 // gcc's sched2 only moves that move v0,zero down into the first bne delay slot.
@@ -543,7 +543,7 @@ void FieldUpdateFrame(void) {
 // shape family is exhausted, the next idea has to materialise the 0 before the
 // first compare without constant-folding it away.
 // Round 450 re-measure: un-parked the body above, still 96.67% / 120 bytes (retail's size). 's32 result = 0; ... return result;' on the guard path is 96.33% (worse: the zero return lands in $v0 but the compute rematerialises), so the new_var body stays the best.
-// Round 463 re-measured the if/else form (it IS retail's block shape: 'if (a != 1 || b != 0) result = 0; else result = ...; return result;' puts the 0 in the first bne delay slot exactly as retail does) but the guard's registers come out swapped: retail has the D_800ADBD0 load in $a0 and the constant 1 in $v1, this shape has the load in $v1 and the 1 in $v0 (96.33%, 120 bytes, 16 differing lines). 's32 mode = D_800ADBD0;' as a statement above the test is byte-identical to it, and the 'result = 0; if (a == 1 && b == 0) return -(...); return result;' two-return form costs an extra j (91.50 / 128 bytes). So the guard's allocation is the whole residual, not the exit-block shape.
+// Round 463 re-measured the if/else form (it IS retail's block shape: 'if (a != 1 || b != 0) result = 0; else result = ...; return result;' puts the 0 in the first bne delay slot exactly as retail does) but the guard's registers come out swapped: retail has the g_FieldWdsBankReloadPending load in $a0 and the constant 1 in $v1, this shape has the load in $v1 and the 1 in $v0 (96.33%, 120 bytes, 16 differing lines). 's32 mode = g_FieldWdsBankReloadPending;' as a statement above the test is byte-identical to it, and the 'result = 0; if (a == 1 && b == 0) return -(...); return result;' two-return form costs an extra j (91.50 / 128 bytes). So the guard's allocation is the whole residual, not the exit-block shape.
 // Round 571: 's32 result = 0; if (bad) return result; return -(...);' keeps the tail exact but is
 // also 96.33 (gcc folds 'return result' to 'return 0', so $v0 is free for the guard again), and the
 // value=input/const=1 allocno order is fixed by which of the two is allocated first - it was never
@@ -552,8 +552,8 @@ void FieldUpdateFrame(void) {
 /*
 s32 func_80077E10(void) {
     int new_var;
-    new_var = (D_800ADBD0 != 1) || (g_Unknown_800B2344 != 0);
-    if (D_800ADBD0 != 1 || g_Unknown_800B2344 != 0) {
+    new_var = (g_FieldWdsBankReloadPending != 1) || (g_Unknown_800B2344 != 0);
+    if (g_FieldWdsBankReloadPending != 1 || g_Unknown_800B2344 != 0) {
         return 0;
     }
     return -((FIELD_ACTORS[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) != 0);
@@ -620,8 +620,8 @@ extern s32 g_FieldScreenSetupDone;
 extern s32 g_SoundAudioManager;
 extern s32 g_GamePartyQueuedSkinKind;
 extern u8 g_FieldPlayerWalkmeshMaterial;
-extern u8 D_800ADB04;
-extern s32 D_800ADB68;
+extern u8 g_FieldSceneLoaded;
+extern s32 g_FieldPlayerInputEnabled;
 extern s32 g_GameAudioManagerVolumeRestorePending;
 
 extern void FieldUpdateDeltaTime(void);
@@ -742,7 +742,7 @@ void FieldMain(void) {
     }
     voiceBankLoaded = 0;
     FieldLoadSceneAndRun();
-    D_800ADB04 = 1;
+    g_FieldSceneLoaded = 1;
     for (;;) {
         if (ControllerGetType(0) == 0) {
             advanceState = g_SpuChannelMask;
@@ -789,7 +789,7 @@ void FieldMain(void) {
                 g_FieldInitialWdsBankIndex = g_GameRequestedWdsBankIndex;
             }
             FieldTextBoxFreeAll();
-            if (D_800ADBD0 == 1) {
+            if (g_FieldWdsBankReloadPending == 1) {
                 g_SoundEffectBankIndex = g_FieldWdsSoundEffectBankIndex;
                 g_FieldInitialWdsBankIndex = g_GameRequestedWdsBankIndex;
                 if (g_GameLoadedWdsBankIndex != g_FieldPendingWdsBankIndex) {
@@ -801,7 +801,7 @@ void FieldMain(void) {
                     g_GameRequestedWdsBankIndex = g_FieldPendingWdsBankIndex;
                     FieldStartWdsBankLoad(g_FieldPendingWdsBankIndex, 1);
                 }
-                D_800ADBD0 = 0;
+                g_FieldWdsBankReloadPending = 0;
                 g_GameAudioManagerVolumeRestorePending = 1;
             } else {
                 if (g_FieldMapNumChanged == 0) {
@@ -820,12 +820,12 @@ void FieldMain(void) {
             g_FieldPartyModelLoadState == 0xFF && g_FieldSpecialAnimLoadPending == 0 &&
             ArchiveLoadStagedFileIfChanged((g_GameSceneMapNum & 0xFFF) * 2, 0) == 0 &&
             ArchiveDataSync() == 0 && g_FieldEffects.fades[0].duration == 0) {
-            D_800ADB04 = 0;
+            g_FieldSceneLoaded = 0;
             FieldScriptSyncMemoryWithGameState();
             ArchiveCdDataSync(0);
             FieldUnloadSceneAndFade();
             ControllerResetState();
-            D_800ADB04 = 1;
+            g_FieldSceneLoaded = 1;
         }
         if (g_FieldCurRenderContextIndex == 1 && g_FieldEntryStateGate == 0 && func_80078BC8() == 0) {
             ArchiveCdDataSync(0);
@@ -881,7 +881,7 @@ void FieldMain(void) {
             if (!(g_FieldP1ButtonsPressed & 3)) {
                 walkmeshUpdateStarted = 0;
             }
-            if ((g_FieldP1ButtonsPressed & 1) && D_800ADB68 == 1 && (g_FieldP1ButtonsPressed & 2) &&
+            if ((g_FieldP1ButtonsPressed & 1) && g_FieldPlayerInputEnabled == 1 && (g_FieldP1ButtonsPressed & 2) &&
                 walkmeshUpdateStarted == 0) {
                 walkmeshUpdateStarted = 1;
                 FieldUpdatePlayerWalkmeshMaterial();
@@ -891,7 +891,7 @@ void FieldMain(void) {
                     func_800ACE90();
                 }
             }
-            if ((g_FieldButtonsPressedOnce & 0x100) && g_FieldMapTransitionGate == -1 && D_800ADB68 == 1) {
+            if ((g_FieldButtonsPressedOnce & 0x100) && g_FieldMapTransitionGate == -1 && g_FieldPlayerInputEnabled == 1) {
                 func_800ABA98();
             }
             if (g_FieldStreamSceneActive != 0 && g_FieldCurRenderContextIndex == 1) {
@@ -905,7 +905,7 @@ void FieldMain(void) {
                 g_FieldRequestCode = 0xFF;
             }
             if ((g_FieldButtonsPressedOnce & 0x10) && g_FieldRandomEncounterFlag == 0 &&
-                g_FieldRequestCode == 0xFF && D_800ADB68 == 1) {
+                g_FieldRequestCode == 0xFF && g_FieldPlayerInputEnabled == 1) {
                 g_FieldRequestCode = 0x80;
                 g_ShopIndex = g_FieldScriptShopIndex;
             }

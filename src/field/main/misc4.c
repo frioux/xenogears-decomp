@@ -404,8 +404,8 @@ extern s32 g_FieldRandomSkinSlots; // frames left before the table is regenerate
 extern u16 D_800B2270[];    // per-skin value handed to the field system
 extern s16 g_FieldPendingWdsBankIndex;
 extern u_char D_80065ADC[]; // per-skin selection weight
-extern u_char D_800ADB04;
-extern s32 D_800ADBD0;
+extern u_char g_FieldSceneLoaded;
+extern s32 g_FieldWdsBankReloadPending;
 extern u_char g_GameSelectedSkinIndex;
 extern u_char g_GameSelectedSkinLoadPending;
 extern void FieldRandomizeSkinSlots(void);
@@ -494,7 +494,7 @@ int FieldUpdateRandomSkinSelection(void) {
     if (g_FieldArchiveStreamActive == 1) {
         return;
     }
-    if (D_800ADB04 == 0) {
+    if (g_FieldSceneLoaded == 0) {
         return;
     }
     if (--g_FieldRandomSkinSlots == 0) {
@@ -541,7 +541,7 @@ foundSlot:
         LoadGameStateOverlay(2);
     }
     g_FieldMapChangeGate = 0;
-    D_800ADBD0 = 1;
+    g_FieldWdsBankReloadPending = 1;
     if (g_FieldSystemMode == 0) {
         func_80281204(i);
     }
@@ -1651,7 +1651,7 @@ int FieldGetWallEdgeDirection(s16 angle, SVECTOR* pPoints, VECTOR* pOut, s32 nFl
 }
 int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pOut, int nMode);
 int FieldGetWallEdgeDirection(s16 angle, SVECTOR* pPoints, VECTOR* pOut, s32 nFlags);
-extern s32 D_800ADB98;
+extern s32 g_FieldWalkOverrideActive;
 
 int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints, s16 angle) {
     VECTOR v;
@@ -1700,7 +1700,7 @@ int FieldProbeWalkmeshAtAngle(VECTOR* pVec, ActorData* pActor, SVECTOR* pPoints,
     }
     if (pActor->scriptFlags.flags & 0x40000) {
         out.vy = *(u_short*)&pActor->scriptYPos;
-    } else if ((out.vy << 16) < pActor->position.vy && D_800ADB98 == 0) {
+    } else if ((out.vy << 16) < pActor->position.vy && g_FieldWalkOverrideActive == 0) {
         return -1;
     }
     v.vy = (out.vy << 16) - pActor->position.vy;

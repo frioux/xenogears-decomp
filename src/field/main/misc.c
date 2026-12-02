@@ -181,7 +181,7 @@ void FieldScriptSetGearStateFlag(void) {
 extern s32 D_800C3A48;
 extern s32 D_800AF87C;
 extern RECT D_800AFC58[];
-extern s32 D_800ADBB4;
+extern s32 g_FieldScreenRestorePending;
 extern void func_80026F44(s32 count, s32 level, u16* pDst, u16* pSrc);
 
 // Captures or restores the screen region the script instruction describes: 0 grabs
@@ -259,7 +259,7 @@ void func_800871B0(void) {
         offset = FieldScriptVMGetArgument(2);
         func_80026F44(0x100, FieldScriptVMGetArgument(4), (u16*)(D_800AF87C + (offset << 9)),
                       (u16*)(D_800C3A48 + (offset << 9)));
-        D_800ADBB4 = 1;
+        g_FieldScreenRestorePending = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
         break;
     }
@@ -2181,7 +2181,7 @@ typedef struct {
 // spelling dead: naming the offset (`s32 endOffset = 0x14000;` then
 // `pEnd = (u8*)pSrc + endOffset;`) is folded straight back to the constant,
 // byte-identical. See the lever 'the-0x14000-copy-end-constant-is-reloads-scratch-
-// in-this-unit-too' (round 515) for the same wall measured on func_8008C334.
+// in-this-unit-too' (round 515) for the same wall measured on FieldScriptRemovePartyMemberSlot.
 /*
 void func_8008BF38(int partyIndex) {
     int characterId;
@@ -2306,7 +2306,7 @@ typedef struct {
 #define g_PartySlots ((PartySlots*)g_GamePartyMembers)
 #define g_PartySkins ((PartySlots*)g_GamePartyMemberSkins)
 
-void func_8008C334(void) {
+void FieldScriptRemovePartyMemberSlot(void) {
     s32 loadState;
     s32 partyIndex;
     PartyDataChunk* pSrc;

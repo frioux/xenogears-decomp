@@ -528,7 +528,7 @@ void SystemNop(void) {}
 
 extern u8 g_DebugPageIndex;
 extern s32* g_DebuggerState;
-extern u8 D_800C48EA;
+extern u8 g_BattleExitState;
 extern u8 D_800D3338;
 extern u8 g_GameResumeScene;
 extern u8 g_GameSelectedSkinLoadPending;
@@ -557,7 +557,7 @@ void GameSetUpDisplayAndChangeState(void) {
     SystemInitializeDisplayEnvironments();
     BattleRunScene();
 
-    if (D_800C48EA == 1 || D_800C48EA == 0x40 || D_800C48EA == 0x21) {
+    if (g_BattleExitState == 1 || g_BattleExitState == 0x40 || g_BattleExitState == 0x21) {
         if (D_800D3338 != 0) {
             gameState = 6;
         } else if (g_GameResumeScene == 0) {
@@ -570,7 +570,7 @@ void GameSetUpDisplayAndChangeState(void) {
             gameState = 2;
         }
         ChangeGameState(gameState);
-    } else if (D_800C48EA == 0x81) {
+    } else if (g_BattleExitState == 0x81) {
         GamePartySignalReinitialize();
         g_NextMapId = 0x1EA;
         g_NextMapRotationY = 0;

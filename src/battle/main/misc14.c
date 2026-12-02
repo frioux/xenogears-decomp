@@ -137,7 +137,7 @@ extern BattleUploadWork *g_BattleGraphicsWork;
 extern BattleUploadState *g_BattleDisplayState;
 extern u8 g_BattlePauseActive;
 extern BattlePrimPoolSlot *g_BattlePrimPool;
-extern u8 D_800C48EA;
+extern u8 g_BattleExitState;
 extern u8 g_BattleMenuEvent;
 extern s32 *g_DebuggerState;
 extern u16 g_C1ButtonStatePressedOnce;
@@ -581,7 +581,7 @@ void BattlePollMenuEvent(s32 arg0) {
     } while (waiting != 0);
 
     pEvent = &g_BattleMenuEventHistory;
-    pMenuExit = &D_800C48EA;
+    pMenuExit = &g_BattleExitState;
     pSlotState = &g_BattleWorkBlock[0].state.commandCounter;
     do {
         if (ControllerIsStateStackFull() != 0) {
@@ -816,7 +816,7 @@ void BattleUpdatePauseMenu(u8 arg0) {
                     if (*g_DebuggerState != -1) {
                         if ((g_C1ButtonStatePressedOnce & CTRL_BTN_L1) != 0) {
                             if ((g_C1ButtonStatePressedOnce & CTRL_BTN_R1) != 0) {
-                                D_800C48EA = muted;
+                                g_BattleExitState = muted;
                                 SoundEnableAllSpuChannels();
                                 g_SpuChannelMask = channelMask;
                                 g_BattlePauseActive = 0;

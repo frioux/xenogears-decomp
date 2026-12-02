@@ -83,7 +83,7 @@ extern void BattleQueueOneActorCommand(u8 arg0);
 extern void BattleSetSlotFlag15A1(u8 arg0);
 extern u8 g_BattleSlotDisplayInitialized;
 extern u8 g_BattleTargetSlot;
-extern u8 D_800C48EA;
+extern u8 g_BattleExitState;
 extern u8 D_800CCD38[];
 extern u8 g_BattleCharacterRowValues[];
 extern u8 g_BattleMenuEvent;
@@ -306,7 +306,7 @@ void BattleAdvanceSlotMenuStateEventRandom(u8 arg0) {
     case 6:
     case 7:
         if (BattleResetRowIndexAndMaybeRefreshStats(((BattleActorSlots *)g_BattleCommandQueue)->actorIndex) != 0) {
-            D_800C48EA = 0x40;
+            g_BattleExitState = 0x40;
         }
         ((BattleActorSlots *)g_BattleCommandQueue)->eventHandled = 1;
         break;

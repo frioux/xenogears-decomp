@@ -36,7 +36,7 @@ extern u16 g_FieldP1ButtonsReleased;
 extern s32 g_FieldRequestCode;
 extern s16 g_FieldTalkIdleFrames; // Frames the player has gone without moving while interacting
 extern s32 D_800ADB28;
-extern s32 D_800ADB68;
+extern s32 g_FieldPlayerInputEnabled;
 extern u16 D_800ADF68[]; // Camera-relative facing angle per d-pad direction
 extern u16 D_800ADF88[];
 // The four shorts at 0x800B2340 are one object (see field/party/stats.c).
@@ -695,7 +695,7 @@ void FieldScriptVMHandlerCheckActorInteraction(void) {
             if ((g_FieldP1ButtonsPressed >> 12) != 0) {
                 FieldUpdateRandomSkinSelection();
             }
-            D_800ADB68 = 1;
+            g_FieldPlayerInputEnabled = 1;
             if (g_FieldScriptVMCurActor->curWalkmeshTriMaterial & 0x400000) {
                 if (g_FieldScriptVMCurActor->prevPosition.x == ((s16*)&g_FieldScriptVMCurActor->position.vx)[1]
                     && g_FieldScriptVMCurActor->prevPosition.y == ((s16*)&g_FieldScriptVMCurActor->position.vy)[1]

@@ -62,10 +62,10 @@ typedef struct {
 } BattleCommandRecord; // Size: 0x48
 
 extern u8 g_BattleOverlayEnabled;
-extern u8 D_800C48EA;
+extern u8 g_BattleExitState;
 // The same byte again as an array: its decay is a real address value, so cc1 keeps
 // one `la` for the mode test and the write-back instead of a symbol access each.
-extern u8 D_800C48EA_bytes[] __asm__("D_800C48EA");
+extern u8 g_BattleExitState_bytes[] __asm__("g_BattleExitState");
 extern s32 *g_BattleAudioManager;
 extern BattleCommandQueueState *g_BattleCommandQueue;
 extern BattleWork *g_BattleDisplayState;
@@ -235,7 +235,7 @@ extern s32 g_BattleNextModeHeapBlock2;
 extern u8 D_800D2FC4;
 extern u8 g_BattleSelectedSkinRecord[];
 extern u8 D_8006F9DD;
-extern u8 D_800658DC[];
+extern u8 g_GameSkinRecords[];
 
 // What the battle reset copies a character's two limit words into: one 4-byte
 // pair per party slot.
@@ -298,7 +298,7 @@ void BattleFadeOutAudioIfOverlayIdle(void) {
     if (g_BattleOverlayEnabled != 0) {
         result = func_801E563C();
     }
-    if (result == 0 && D_800C48EA == 0x81) {
+    if (result == 0 && g_BattleExitState == 0x81) {
         SoundSetAudioManagerVolumeWithFade(g_BattleAudioManager, 0, 0xF0);
     }
 }
@@ -369,7 +369,7 @@ void BattleRunScene(void) {
         ArchiveReadFileToBuffer(6, (void *)0x80280000, 0, 0x80);
         ArchiveCdDataSync(0);
     }
-    memmove(g_BattleSelectedSkinRecord, D_800658DC + g_GameSelectedSkinIndex * 0x20, 0x20);
+    memmove(g_BattleSelectedSkinRecord, g_GameSkinRecords + g_GameSelectedSkinIndex * 0x20, 0x20);
     BattleLoadStage(g_SoundEffectBankIndex);
     func_8007252C();
     display = g_BattleStageDisplayId;
@@ -415,14 +415,14 @@ void BattleRunScene(void) {
         }
     }
 
-    while (D_800C48EA == 0 && D_800D2FC4 == 0) {
+    while (g_BattleExitState == 0 && D_800D2FC4 == 0) {
         if (g_BattleSceneRunning != 0) {
             func_800723E0();
         }
         BattleUpdateFrame();
     }
 
-    pFlags = D_800C48EA_bytes;
+    pFlags = g_BattleExitState_bytes;
     if ((*pFlags & 0xC0) == 0) {
         mode = 0;
     } else if ((*pFlags & 0x40) != 0) {
@@ -449,7 +449,7 @@ void BattleRunScene(void) {
                 i = 0;
                 *(u8 *)((u8 *)pPrimPool + 0x800) = 0;
                 pPoolFlags = (u16 *)g_BattlePrimPool;
-                pMenuEvent = D_800C48EA_bytes;
+                pMenuEvent = g_BattleExitState_bytes;
                 savedFlags = *pMenuEvent;
                 offset = 0;
                 *pMenuEvent = 0;
@@ -467,7 +467,7 @@ void BattleRunScene(void) {
                 } while (i < 3);
                 BattleFreeWdsEntry();
                 BattleSetOverlayArg(1);
-                D_800C48EA = savedFlags;
+                g_BattleExitState = savedFlags;
             }
         }
         break;
@@ -496,7 +496,7 @@ void BattleRunScene(void) {
         BattleUpdateFrame();
     }
     if (g_BattleOverlayEnabled == 0) {
-        if ((D_800C48EA & 0x40) == 0 && (D_8006F9DD & 8) == 0) {
+        if ((g_BattleExitState & 0x40) == 0 && (D_8006F9DD & 8) == 0) {
             BattleStartScreenFade(0x40, 2, 0x40, 0x40, 0x40);
         }
     }
@@ -645,7 +645,7 @@ void BattleWaitWhileStateIs8(void) {
 //    retail's sb zero,0(s0); the plain u8 extern folds the constant store into the
 //    symbol store (lui at,%hi / sb zero,%lo(at)) and the later la lands elsewhere.
 //    The clear loop then derives its biv from that same register, as retail does.
-//    81.13 -> 83.02. Same trick as D_800C48EA_bytes, 60 lines up.
+//    81.13 -> 83.02. Same trick as g_BattleExitState_bytes, 60 lines up.
 // 2. The countdown clear as a decreasing pointer: pClear = pFlags - 7;
 //    for (i = 4; i >= 0; i--) *pClear-- = 0;  gives retail's addiu x,s0,-7 plus
 //    addiu x,x,-1 in the back-edge delay slot; pFlags[i - 0xB] = 0 recomputes the
@@ -843,7 +843,7 @@ void func_80071B94(u8 arg0) {
     BattleLoadActorSlotAnimation(BattleFindMinValueOtherSlot(g_BattleCommandQueue->actorIndex));
     BattleClearCharRedrawFlags();
     func_8007252C();
-    if (D_800C48EA == 0) {
+    if (g_BattleExitState == 0) {
         BattleBeginActorStatAnimation(g_BattleCommandQueue->actorIndex);
     }
     func_8007252C();
@@ -1054,12 +1054,12 @@ void func_8007252C(void) {
         g_BattleStateFlags |= BattleSlotBitMask(slot);
     }
     if ((g_BattleStateFlags & 0x7F8) == 0) {
-        D_800C48EA = 1;
+        g_BattleExitState = 1;
     }
     if ((g_BattleStateFlags & 0x7) == 0) {
-        D_800C48EA = 0x81;
+        g_BattleExitState = 0x81;
     }
-    if (D_800C48EA != 0) {
+    if (g_BattleExitState != 0) {
         return;
     }
     mask = *(u16 *)&g_BattleStateFlags;

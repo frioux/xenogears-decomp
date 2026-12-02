@@ -354,7 +354,7 @@ void FieldScriptVMRun(int maxInstructionCount) {
 // volatile halves stay mutually exclusive (91.99 / 92.47 above). Stopped per the stop rule at 93.04.
 extern s32 g_FieldMode;
 extern s32 g_FieldActiveActorCount;
-extern s32 D_800ADB68;
+extern s32 g_FieldPlayerInputEnabled;
 extern s32 D_800C4268;
 extern u_char g_FieldPartyMoveInProgress;
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
@@ -378,7 +378,7 @@ void func_800A2030(void) {
     } else {
         nActorCount = g_FieldActiveActorCount;
     }
-    D_800ADB68 = 0;
+    g_FieldPlayerInputEnabled = 0;
     D_800C4268 = 0;
 
     for (i = 0; i < nActorCount; i++) {

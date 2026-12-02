@@ -116,7 +116,7 @@ extern s32 WorldMapGetTileHalfIndex(s32 arg0);
 extern s16 D_8009A3A0[];
 extern u16 D_8009B578[];
 extern u8* g_WorldMapTileGroupData[];
-extern u8 D_800658DC[];
+extern u8 g_GameSkinRecords[];
 extern u8 g_GameSelectedSkinIndex;
 
 extern WorldMapActor* g_WorldMapSlots;
@@ -644,7 +644,7 @@ s32 func_80075E7C(s32 arg0, s32 arg1) {
     foundTile:
         buf[i] = cell - 1;
     } while (pick > 0);
-    memcpy(D_800658DC, g_WorldMapTileGroupData[index], 0x200);
+    memcpy(g_GameSkinRecords, g_WorldMapTileGroupData[index], 0x200);
     g_GameSelectedSkinIndex = i;
     return 1;
 }*/
