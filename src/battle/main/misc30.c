@@ -506,6 +506,53 @@ void func_800B9284(SpriteData* pSprite, s32 code) {
 
 
 
+// 93.17%, 1580 bytes against retail's 1576, so ONE instruction long; the same body
+// with the 0xFE arm's stores left in x, y, z order is 92.01 and EXACTLY retail's
+// 1576 bytes.  Round 553 closed five spelling axes, in order of what they were worth:
+//
+// 1. Row reads go through BATTLE_COMMAND_ROW_AT, not BATTLE_COMMAND_ROW: the base
+//    must be plain &g_BattleStateWork with the field in the load displacement
+//    (lbu 0x17F, lhu 0x172, lbu 0x150).  BATTLE_COMMAND_ROW's +0x14E lands in the
+//    lui/addiu addend, flipping all three displacements, and costs the 0xFB arm an
+//    extra `addu v1,v1,-334` (76.27 -> 76.51).
+// 2. func_800BC460's real prototype is `void func_800BC460(u32 actorMask)` (misc31
+//    defines it); the u16 extern here forced an `andi a0,a0,0xffff` retail does not
+//    emit (78.75 -> 79.00).
+// 3. The default arm is `if (SpriteAnimPackageTestFlag8000(...) == 0) { if (code >=
+//    0x10) ... else ... } else { anim; mask }`.  Retail's `bnez v0,.L800B9A9C` is the
+//    INVERTED test, so the anim arm is laid out LAST and falls through into the tail;
+//    `if (test != 0) ... else if ... else ...` puts it first and costs 9.5 points
+//    (79.00 -> 88.47).
+// 4. `frames = code - 0x10;` then `frames += D_800C3630[mode];` as two statements:
+//    retail emits `addiu a1,s1,-16` before the index compute and keeps frames in a1,
+//    so the call needs its `addu a0,a1,zero`; one expression reassociates to
+//    `table[mode] - 16 + code` and is one instruction short (88.47 -> 89.71, exact size).
+// 5. The slot index is spelled A8-first, `(flags_0xA8 >> 30) | ((flags_0xAC.flags & 3)
+//    << 2)`, at all six sites: retail loads 0xA8 first everywhere and each spelling
+//    trades that load order against its `or` operand order (misc27 measured the same
+//    direction, 95.26 vs 94.61).  A8-first wins by 2.3 (89.71 -> 92.01).
+// 6. The 0xFE arm's stores are written x, z, y: that is what puts retail's
+//    `sh zero,0xA2(a0)` between the z load and the z store (92.01 -> 93.17).
+//
+// Residual, all of it register/schedule ties that -fschedule-insns owns:
+// - 0xFF arm: retail keeps 0xA8 in $a1 across both tests, loads 0xAC between them and
+//   has `lb a1,0xB0(s2)` AFTER the bnez with a nop in the delay slot; ours reuses $v1,
+//   loads 0xAC last and fills the delay slot with the load.
+// - default arm: retail's row base lands in $v1 and pAnimState (0x7C) is loaded before
+//   the lbu; ours is the other way round (a `SpriteDataI3* pAnimState` local measured
+//   identical, so it is not a spelling).
+// - `code >= 0x10`: retail hoists the D_800C3630 base (lui a0/addiu a0) above the index
+//   compute and keeps the 0x1C/0x11 animIds in $v0; ours materialises the base after
+//   the lbu into $v1 and the constants land in $t0.
+// - 0xFD/0xFC/0xFB arms: retail's `lui s0/s1,%hi(g_BattleCommandRowIndex)` and the
+//   SpriteSetCallback jal sit two instructions later than ours.
+// - tail: retail's `or v0,v0,v1` is AC-first where the A8-first spelling gives
+//   A8-first - the same load-order/or-operand trade as (5), unwinnable at both ends.
+// - head: the two `lui`s (g_BattleStateWork / g_BattleCommandRowIndex) are swapped.
+// Preset is settled: cdk -G0 (`$at`-free lui/addiu splits), and gcc 2.6.0 scores 76.91
+// on the sibling func_800B905C.  The jtbl operand against retail's jtbl_80070A48 is
+// expected in an owning unit.
+/*
 void func_800B9508(BattleActorSprite* pSprite) {
     BattleActorSprite* pTarget;
     SpriteData* pSlotSprite;
@@ -643,7 +690,9 @@ void func_800B9508(BattleActorSprite* pSprite) {
             g_BattleCommandRowIndex += 1;
             return;
     }
-}
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9508);
+
 
 
 void BattleApplyStateStep(void) {
