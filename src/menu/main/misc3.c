@@ -996,6 +996,8 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA480);
 // best 96.08% / 88 insns / 352 bytes = retail's exact size (XenoMenu260), 30 differing lines, up from 95.51. THE FIND: give case 0 its OWN MenuUnk2 pointer local (pMenuFirst) instead of sharing one pMenu across all three cases - a single pMenu pseudo is live in every case, so gcc hands it one register (a2) in all of them, while retail has a DIFFERENT register per case (a0 in case 0, a1 in case 1, v1 in case 2), i.e. a separate value per case. With the split, case 0 becomes instruction-identical. 95.51 -> 96.08 on the same byte count.
 // Residual, two things: (1) case 1 keeps pMenu in a2 and the D_801E9818 biv in a1 where retail is the mirror (a1/a2); the loop's instruction order and shape are already retail's, so this is a pure caller-saved allocator tie between the pMenu pseudo and the strength-reduced index pointer. Splitting case 1 onto its own pointer too (pMenuLast) gives a0 for pMenu and RE-BREAKS the loop shape (85 insns, 92.70), so the shared case1+2 pMenu is load-bearing. (2) case 2: reorg puts 'addiu a1,a1,-1' (i = a1 - 1) in the switch's beq delay slot where retail puts 'lui v0,0x8888' and does the addiu at the case head; the shared pMenu also takes a2 there instead of retail's v1.
 // Tried (all byte-identical): case 1 with D_801E9818[i] inline at both field uses instead of the j local; declaration order i/j swapped.
+// ROUND 582 re-measured 96.14% / 88 insns / 352 bytes (retail's exact size) under XenoMenu260, up from 96.08: the ONE find is the round-580 lever's companion on the case-2 arm - the TYPED subscript pMenu->cardStatus[i / MENU_CARD_SLOT_COUNT] replaces ((u8*)&pMenu->cardStatus[0])[i / MENU_CARD_SLOT_COUNT] and emits retail's base-FIRST addu v0,a2,v0 (the cast form is index-first), so case 2's arithmetic is now retail's instruction for instruction. Still raw in case 2: gcc puts the divide's lui v0,0x8888 at the case head and steals 'i = a1 - 1' into the dispatch delay slot, the exact mirror of retail; carrying the -1 inside the index expression (cardStatus[(a1 - 1) / MENU_CARD_SLOT_COUNT]) DOES move the lui into the slot and the addiu to the case head (retail's order) but then case 0/1 lose two instructions to a 'move a2,a1' + duplicated addiu (90 insns, 96.42% at 360 bytes).
+// Residual (a) case 1: pMenu in a2 and the strength-reduced &D_801E9818[i] in a1 where retail is the mirror (a1/a2), a pure caller-saved allocator tie - measured dead this round: statement order swapped inside the loop (j = D_801E9818[i] before the pMenu load, 96.00). Splitting case 1 onto its own pointer re-breaks the loop (85 insns, 92.70, round 581). (b) case 2 keeps menuUnk2 in a2 where retail has v1 and the sign register in v1 where retail has a0.
 /*
 void func_801CA5F0(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
@@ -1030,13 +1032,15 @@ void func_801CA5F0(s32 a0, s32 a1) {
     case 2:
         pMenu = g_Menu->menuUnk2;
         i = a1 - 1;
-        if (((u8*)&pMenu->cardStatus[0])[i / MENU_CARD_SLOT_COUNT] != 0 && i >= 0) {
+        if (pMenu->cardStatus[i / MENU_CARD_SLOT_COUNT] != 0 && i >= 0) {
             pMenu->selectedSlot = i;
         }
         break;
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA5F0);
+
+
 
 
 
@@ -1393,6 +1397,7 @@ void MenuApplySaveSlot(u32* pSrc) {
 // before it changes nothing (the barrier splits the region but the store is already first in the
 // new one), and the other plausible source order - the second `characterWindowBuilt = 0` AFTER
 // MenuLoadWindow2Text - is worse: 96.58% / 360 insns / 1440 bytes.
+// ROUND 582 re-measured this exact body: 98.86% / 361 insns / 1444 bytes against retail's 362 / 1448 under XenoMenu260 - the note's number is current, not stale. Two residuals, unchanged and both allocator/scheduler: (a) ONE instruction, and it is the 4 bytes that keep this body from linking - retail leaves the load-delay nop after 'lw v0,%lo(g_Menu)(v0)' (0x63F8/0x63FC) and stores result = 0 ('sb zero,0x58(sp)') at 0x6430 just before the jal, while this body's scheduler fills that slot with the same store; the arm is otherwise retail's instruction for instruction. (b) THE $s0/$s1 MIRROR: retail keeps noFd (-1, s0 at 0x65E8) and pData (reusing s0 at 0x665C, disjoint lives) in $s0 and retry in $s1, this body mirrors them (retry $s0, noFd/pData $s1). NEW DEAD END measured this round: local DECLARATION order does not move it - moving 'u8* pBuffer; u8* pData;' above 'u_char retry;' is byte-identical (107 differing lines both ways), as expected since cc1 numbers a local pseudo at its first assignment, so only the statement order could flip the pair and the -1 store must precede the open loop. Keep the earlier finds: block layout (cold islands at 0x65A4/0x65B4 before the happy path via 'if (MenuLoadWindow2Text(0x65,...) != 0) goto cardRead;'), the s32 noFd = -1 variable, the explicit 'pData = pBuffer + 0x100;' before the checksum arm, 'u_char sum', and MenuIsSlotUsable declared s32 at the call site. Two permuter runs on this body returned only wrong-code candidates (documented in round 542); do not re-run it.
 /*
 u_char func_801CB304(void) {
     char path[0x40];
@@ -1548,6 +1553,8 @@ u_char func_801CB304(void) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB304);
+
+
 
 
 
