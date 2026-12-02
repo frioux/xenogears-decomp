@@ -909,7 +909,23 @@ extern u8 ControllerStickToAnalogY(s32 buttonState);
    PERMUTER_NONE, and no `mem & const` spelling moves the mask's pseudo below the
    load's (see (1)). Parked at 99.54 rather than 99.50 because it is the closer
    instruction diff at the same size; keep the `enabled = p->flags;` line. */
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc3", func_80076884);
+// Round 570 re-measured 99.54 live (1972 bytes, 491 insns, the same 8-line hunk)
+// and measured the two shapes the round-568 note left open, both on this body:
+// (a) redefining the load local INSIDE the same block (`enabled &= ~0x20000;`
+//     `p->flags = enabled | ((g & 1) << 17);`) - semantically identical, and it does
+//     put the AND/OR destination in the load register like retail (`and s3,s3,v1 /
+//     or v0,s3,v0`), but gcc 2.7.2 gives a pseudo ONE live range and `enabled` is
+//     still live down in the stick arms, so the load stays in $s3: 99.54, 8 lines,
+//     no better.
+// (b) a fresh block-local load temp (`spinFlags = p->flags;`) - the moment the load
+//     enters the local pool it is allocated BEFORE the mask (expand births the lw
+//     pseudo first), so the mirror comes back the other way: `lw v1,0xD0 / lui
+//     a0,0xfffd / and v1,v1,a0`, 99.50, 12 lines.
+// A `spinMask = ~0x20000;` local placed ahead of the load to birth the mask first is
+// folded back into the AND by cprop, byte-identical to (b). So the mirror is not a
+// spelling question: the mask pseudo only exists once the `mem & const` is expanded,
+// which is after the load, and any earlier mask local is copy-propagated away. Third
+// permuter run on this body: 1024 iterations, base=90 best=90 (PERMUTER_NONE).
 /*
 s32 func_80076884(BattleActor* p) {
     u16 buttons;
@@ -1144,6 +1160,9 @@ s32 func_80076884(BattleActor* p) {
         }
     }
 }*/
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc3", func_80076884);
+
+
 
 
 
