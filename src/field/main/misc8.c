@@ -2564,6 +2564,63 @@ extern const char D_8006FC74[]; // "ERROR ID0 ACT=%d\n"
    NOTE for the next agent: the extern for this function must be 's32', not
    'void' - a void extern plus an s32 definition is a conflicting-type error and
    cc1 exits 33 with no score (that is what "not rebuilt" looks like). */
+/* PARKED R569 88.91% (2600 bytes / 650 insns against retail 2700 / 676). R569
+   closed four residuals of the R528 body, all measured, and fixed one semantic
+   error in it:
+   (1) THE GUARD WAS INVERTED. Retail BRANCHES TO THE RETURN -1 BLOCK WHEN
+       pActor->scriptFlags.flags & 0x10000 IS SET (bnez v0 at 0x80084AE4 to
+       .L80084B3C, which is j .L8008549C plus addiu v0,zero,-1). R528 had
+       'if (!(flags & 0x10000)) { ... return -1; }', i.e. the opposite. Written
+       as a separate early 'if (flags & 0x10000) return -1;' the region becomes
+       instruction-for-instruction retail's - this was R528 residual (2), which
+       was really this inversion. 86.05 -> 86.21, 648 -> 650 insns.
+   (2) THE TRIPLE SWAP IS A TWO-TEMP SWAP THAT STORES [k+1] FIRST. Retail loads
+       setHeights[k] then [k+1], and in the swap block stores the OLD [k] to
+       [k+1] before the OLD [k+1] to [k], with the next array's [k] loaded in
+       between. 'tmp = a[k]; a[k] = a[k+1]; a[k+1] = tmp;' stores the other way
+       round; 'tmp = a[k]; tmp2 = a[k+1]; a[k+1] = tmp; a[k] = tmp2;' is exactly
+       retail for all three arrays. 86.21 -> 87.04.
+   (3) THE finishWalk PROLOGUE BELONGS AT THE DEBUG-GOTO JOIN, NOT AT THE LABEL.
+       Retail puts 'if (actorIndex == g_PlayerActorIndex) g_FieldButtonPollMask
+       = 0xFFF;' and 'pActor->position.vy += pSprite->step.y;' at
+       0x80084F0C-0x80084F38, i.e. after the single shared func_800379C8 call
+       that both debug branches jump to (they select a0 = D_8006FC60 or
+       D_8006FC74 and share one jal), and that block ends with j .L80085398.
+       Spelling those two statements in BOTH debug branches before the goto
+       reproduces it; the finishWalk label then starts at the savedPos restore.
+       87.04 -> 88.46.
+   (4) position.vx/vz += moveModified.vx/vz: retail loads all four words, then
+       does both addus, then both stores. Reading the two addends into locals
+       first (tmp = pActor->moveModified.vx; tmp2 = ...vz; then +=) reproduces
+       it; the inline form interleaves load/add/store per statement.
+       88.46 -> 88.91.
+   REMAINING (26 insns, and 23 of them are ONE block): retail keeps TWO copies
+   of the last 10-instruction tail (pSprite->position x/y/z, the 92*actorIndex
+   chain, the transformMatrix t[1] store): the restore copy at
+   0x80084B08-0x80084B50 with the chain on s6, 'lh a0,0x26(s1)' and
+   'j .L80085454' with 'move a0,s6' in the delay slot, and the finishWalk copy
+   at 0x80084C08-0x80084C50 with 'move a0,s6' hoisted to 0x80084C24, the chain
+   on a0, 'lh a1,0x26(s1)' and a fall-through into the shared jal. The two are
+   rtx-identical EXCEPT in register assignment, which is what stops gcc from
+   cross-jumping them; ours has one merged copy (retail's finishWalk shape), so
+   the restore path jumps into it and its 23 instructions vanish. Reproducing
+   it needs a0 in one copy and s6 in the other, which is a regalloc side effect
+   of a0 already holding actorIndex for the jal in the finishWalk path; no
+   source spelling tried (block order, savedPos vs fields, posY vs a reload,
+   both statements in each branch, permuter) produces it.
+   Smaller residuals: the prologue 'addu s1,a3' sits in the delay slot of the
+   g_PlayerActorIndex compare in retail while ours copies pActor earlier and
+   lands it in s2 (a 1-instruction, whole-file register tie); the second loop's
+   'addiu'/'lh' order; one 'move' before the third loop; the posY preheader,
+   which retail reads with a single 'lh' where any assignment to a local costs
+   'lhu' + 'sll 16' + 'sra 16'; and g_FieldWalkmeshTriangles, which retail
+   reaches as 'lw v1,-0x30(v1)' off the g_FieldWalkmeshTriCount base while ours
+   re-forms the address through $at.
+   Preset screened in R432 (whole unit): Default is right (every other C
+   function 100.00); gcc-2.6.0 93.29, 2.7.2-cdk 93.99, -O3 90.1.
+   NOTE for the next agent: the extern for this function must be s32, not void
+   - a void extern plus an s32 definition is a conflicting-type error and cc1
+   exits 33 with no score (that is what "not rebuilt" looks like). */
 /*
 s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 arg4) {
     SpriteData* pSprite;
@@ -2578,6 +2635,7 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
     s32 nStep;
     u_int material;
     s32 tmp;
+    s32 tmp2;
     s32 i;
     s32 j;
     s32 k;
@@ -2593,11 +2651,12 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
     if (pActor->flags & 0x200000) {
         return -1;
     }
-    if (!(pActor->scriptFlags.flags & 0x10000)) {
-        if (!(actorIndex == g_PlayerActorIndex && D_800B21CF == 1) && pSprite->step.y == 0 &&
-            func_8008492C(pActor) == 0 && pSprite->field_0x84 == ((s16*)&pActor->position)[3]) {
-            return -1;
-        }
+    if (pActor->scriptFlags.flags & 0x10000) {
+        return -1;
+    }
+    if (!(actorIndex == g_PlayerActorIndex && D_800B21CF == 1) && pSprite->step.y == 0 &&
+        func_8008492C(pActor) == 0 && pSprite->field_0x84 == ((s16*)&pActor->position)[3]) {
+        return -1;
     }
     savedPos[0] = pActor->position.vx;
     savedPos[1] = pActor->position.vy;
@@ -2633,14 +2692,17 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         for (k = 0; k < 2; k++) {
             if (setHeights[k + 1] < setHeights[k]) {
                 tmp = setHeights[k];
-                setHeights[k] = setHeights[k + 1];
+                tmp2 = setHeights[k + 1];
                 setHeights[k + 1] = tmp;
+                setHeights[k] = tmp2;
                 tmp = setRanges[k];
-                setRanges[k] = setRanges[k + 1];
+                tmp2 = setRanges[k + 1];
                 setRanges[k + 1] = tmp;
+                setRanges[k] = tmp2;
                 tmp = setTris[k];
-                setTris[k] = setTris[k + 1];
+                tmp2 = setTris[k + 1];
                 setTris[k + 1] = tmp;
+                setTris[k] = tmp2;
             }
         }
     }
@@ -2673,16 +2735,26 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
             if (g_FieldSystemMode == 0) {
                 func_800379C8(D_8006FC60, actorIndex);
             }
+            if (actorIndex == g_PlayerActorIndex) {
+                g_FieldButtonPollMask = 0xFFF;
+            }
+            pActor->position.vy += pSprite->step.y;
             goto finishWalk;
         }
         if (material & 0x800000) {
             if (g_FieldSystemMode == 0) {
                 func_800379C8(D_8006FC74, actorIndex);
             }
+            if (actorIndex == g_PlayerActorIndex) {
+                g_FieldButtonPollMask = 0xFFF;
+            }
+            pActor->position.vy += pSprite->step.y;
             goto finishWalk;
         }
-        pActor->position.vx += pActor->moveModified.vx;
-        pActor->position.vz += pActor->moveModified.vz;
+        tmp = pActor->moveModified.vx;
+        tmp2 = pActor->moveModified.vz;
+        pActor->position.vx += tmp;
+        pActor->position.vz += tmp2;
         for (k = 0; k < g_FieldWalkmeshTriCount - 1; k++) {
             if (pActor->walkmeshId == setTris[k]) {
                 pSprite->field_0x84 = setHeights[k];
@@ -2782,10 +2854,6 @@ restorePosition:
     return 0;
 
 finishWalk:
-    if (actorIndex == g_PlayerActorIndex) {
-        g_FieldButtonPollMask = 0xFFF;
-    }
-    pActor->position.vy += pSprite->step.y;
     pActor->position.vx = savedPos[0];
     pActor->position.vz = savedPos[2];
     pActor->walkmeshId = savedWalkmeshId;
@@ -2810,7 +2878,8 @@ finishWalk:
     g_FieldActors[actorIndex].transformMatrix.t[1] = ((s16*)&pActor->position)[3];
     func_80081C54(actorIndex);
     return 0;
-}*/
+}
+*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80084A40);
 
 

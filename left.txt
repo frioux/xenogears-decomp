@@ -1,0 +1,748 @@
+    4204:	addiu	sp,sp,-256
+    4208:	sw	s6,240(sp)
+    420c:	move	s6,a0
+    4210:	sw	s7,244(sp)
+    4214:	move	s7,a1
+    4218:	sw	s1,220(sp)
+    421c:	sll	v0,s6,0x1
+    4220:	addu	v0,v0,s6
+    4224:	sll	v0,v0,0x3
+    4228:	subu	v0,v0,s6
+    422c:	lui	v1,0x0
+			422c: R_MIPS_HI16	g_FieldActors
+    4230:	lw	v1,0(v1)
+			4230: R_MIPS_LO16	g_FieldActors
+    4234:	lui	a1,0x0
+			4234: R_MIPS_HI16	g_PlayerActorIndex
+    4238:	lw	a1,0(a1)
+			4238: R_MIPS_LO16	g_PlayerActorIndex
+    423c:	sll	v0,v0,0x2
+    4240:	sw	ra,252(sp)
+    4244:	sw	s8,248(sp)
+    4248:	sw	s5,236(sp)
+    424c:	sw	s4,232(sp)
+    4250:	sw	s3,228(sp)
+    4254:	sw	s2,224(sp)
+    4258:	sw	s0,216(sp)
+    425c:	addu	v0,v0,v1
+    4260:	lw	s5,4(v0)
+    4264:	bne	s6,a1,4278 <func_80084A40+0x74>
+    4268:	move	s1,a3
+    426c:	li	v0,0xffff
+    4270:	lui	at,0x0
+			4270: R_MIPS_HI16	g_FieldButtonPollMask
+    4274:	sh	v0,0(at)
+			4274: R_MIPS_LO16	g_FieldButtonPollMask
+    4278:	lw	a0,0(s1)
+    427c:	lui	v0,0x100
+    4280:	and	v0,a0,v0
+    4284:	bnez	v0,4c60 <func_80084A40+0xa5c>
+    4288:	li	v0,-1
+    428c:	lw	v0,4(s1)
+    4290:	lui	v1,0x20
+    4294:	and	v0,v0,v1
+    4298:	bnez	v0,4c60 <func_80084A40+0xa5c>
+    429c:	li	v0,-1
+    42a0:	lui	v0,0x1
+    42a4:	and	v0,a0,v0
+    42a8:	bnez	v0,4300 <func_80084A40+0xfc>
+    42ac:	nop
+    42b0:	bne	s6,a1,42cc <func_80084A40+0xc8>
+    42b4:	li	v0,0x1
+    42b8:	lui	v1,0x0
+			42b8: R_MIPS_HI16	D_800B21CF
+    42bc:	lbu	v1,0(v1)
+			42bc: R_MIPS_LO16	D_800B21CF
+    42c0:	nop
+    42c4:	beq	v1,v0,4308 <func_80084A40+0x104>
+    42c8:	nop
+    42cc:	lw	v0,16(s5)
+    42d0:	nop
+    42d4:	bnez	v0,4308 <func_80084A40+0x104>
+    42d8:	nop
+    42dc:	jal	0 <FieldFreeActorData>
+			42dc: R_MIPS_26	func_8008492C
+    42e0:	move	a0,s1
+    42e4:	bnez	v0,4308 <func_80084A40+0x104>
+    42e8:	nop
+    42ec:	lh	v1,132(s5)
+    42f0:	lh	v0,38(s1)
+    42f4:	nop
+    42f8:	bne	v1,v0,4308 <func_80084A40+0x104>
+    42fc:	nop
+    4300:	j	4c60 <func_80084A40+0xa5c>
+			4300: R_MIPS_26	.text
+    4304:	li	v0,-1
+    4308:	lw	v0,32(s1)
+    430c:	move	s0,zero
+    4310:	sw	v0,144(sp)
+    4314:	lw	v0,36(s1)
+    4318:	move	a0,s1
+    431c:	sw	v0,148(sp)
+    4320:	lw	v0,40(s1)
+    4324:	addiu	v1,sp,24
+    4328:	sw	v0,152(sp)
+    432c:	lhu	s8,16(s1)
+    4330:	lhu	v0,8(a0)
+    4334:	addiu	a0,a0,2
+    4338:	addiu	s0,s0,1
+    433c:	sh	v0,136(v1)
+    4340:	slti	v0,s0,4
+    4344:	bnez	v0,4330 <func_80084A40+0x12c>
+    4348:	addiu	v1,v1,2
+    434c:	move	s0,zero
+    4350:	lui	a0,0x7fff
+    4354:	ori	a0,a0,0xffff
+    4358:	addiu	v1,sp,24
+    435c:	sw	s0,32(v1)
+    4360:	sw	a0,0(v1)
+    4364:	sw	a0,16(v1)
+    4368:	addiu	s0,s0,1
+    436c:	slti	v0,s0,4
+    4370:	bnez	v0,435c <func_80084A40+0x158>
+    4374:	addiu	v1,v1,4
+    4378:	lui	v0,0x0
+			4378: R_MIPS_HI16	g_FieldWalkmeshTriCount
+    437c:	lh	v0,0(v0)
+			437c: R_MIPS_LO16	g_FieldWalkmeshTriCount
+    4380:	nop
+    4384:	addiu	v0,v0,-1
+    4388:	blez	v0,43f0 <func_80084A40+0x1ec>
+    438c:	move	s4,zero
+    4390:	addiu	s3,sp,72
+    4394:	addiu	s2,sp,80
+    4398:	addiu	s0,sp,24
+    439c:	move	a0,s1
+    43a0:	move	a1,s4
+    43a4:	sll	v1,s4,0x2
+    43a8:	addiu	v0,sp,40
+    43ac:	addu	v0,v0,v1
+    43b0:	move	a2,s0
+    43b4:	move	a3,s2
+    43b8:	sw	s3,16(sp)
+    43bc:	jal	0 <FieldFreeActorData>
+			43bc: R_MIPS_26	func_8007D3D4
+    43c0:	sw	v0,20(sp)
+    43c4:	bnez	v0,43f0 <func_80084A40+0x1ec>
+    43c8:	nop
+    43cc:	addiu	s3,s3,2
+    43d0:	addiu	s2,s2,16
+    43d4:	lui	v0,0x0
+			43d4: R_MIPS_HI16	g_FieldWalkmeshTriCount
+    43d8:	lh	v0,0(v0)
+			43d8: R_MIPS_LO16	g_FieldWalkmeshTriCount
+    43dc:	addiu	s4,s4,1
+    43e0:	addiu	v0,v0,-1
+    43e4:	slt	v0,s4,v0
+    43e8:	bnez	v0,439c <func_80084A40+0x198>
+    43ec:	addiu	s0,s0,4
+    43f0:	lw	v0,4(s1)
+    43f4:	nop
+    43f8:	andi	v0,v0,0x1
+    43fc:	beqz	v0,4410 <func_80084A40+0x20c>
+    4400:	lui	v0,0x7fff
+    4404:	ori	v0,v0,0xffff
+    4408:	sw	v0,24(sp)
+    440c:	sw	v0,40(sp)
+    4410:	lw	v0,4(s1)
+    4414:	nop
+    4418:	andi	v0,v0,0x2
+    441c:	beqz	v0,4430 <func_80084A40+0x22c>
+    4420:	lui	v0,0x7fff
+    4424:	ori	v0,v0,0xffff
+    4428:	sw	v0,28(sp)
+    442c:	sw	v0,44(sp)
+    4430:	lw	v0,4(s1)
+    4434:	nop
+    4438:	andi	v0,v0,0x4
+    443c:	beqz	v0,4450 <func_80084A40+0x24c>
+    4440:	lui	v0,0x7fff
+    4444:	ori	v0,v0,0xffff
+    4448:	sw	v0,32(sp)
+    444c:	sw	v0,48(sp)
+    4450:	move	s0,zero
+    4454:	addiu	v0,sp,24
+    4458:	move	t1,v0
+    445c:	addiu	t3,sp,44
+    4460:	lh	v0,16(s1)
+    4464:	addiu	t2,sp,60
+    4468:	sll	v0,v0,0x2
+    446c:	addu	v0,v0,t1
+    4470:	lw	t4,0(v0)
+    4474:	move	t0,zero
+    4478:	move	a3,t2
+    447c:	move	a2,t3
+    4480:	move	v1,t1
+    4484:	lw	a0,0(v1)
+    4488:	lw	a1,4(v1)
+    448c:	nop
+    4490:	slt	v0,a1,a0
+    4494:	beqz	v0,44c4 <func_80084A40+0x2c0>
+    4498:	nop
+    449c:	lw	v0,16(v1)
+    44a0:	sw	a0,4(v1)
+    44a4:	sw	a1,0(v1)
+    44a8:	lw	a0,0(a2)
+    44ac:	sw	v0,0(a2)
+    44b0:	lw	v0,32(v1)
+    44b4:	sw	a0,16(v1)
+    44b8:	lw	a0,0(a3)
+    44bc:	sw	v0,0(a3)
+    44c0:	sw	a0,32(v1)
+    44c4:	addiu	a3,a3,4
+    44c8:	addiu	a2,a2,4
+    44cc:	addiu	t0,t0,1
+    44d0:	slti	v0,t0,2
+    44d4:	bnez	v0,4484 <func_80084A40+0x280>
+    44d8:	addiu	v1,v1,4
+    44dc:	addiu	s0,s0,1
+    44e0:	slti	v0,s0,2
+    44e4:	bnez	v0,4474 <func_80084A40+0x270>
+    44e8:	nop
+    44ec:	lui	a1,0x0
+			44ec: R_MIPS_HI16	g_FieldWalkmeshTriCount
+    44f0:	addiu	a1,a1,0
+			44f0: R_MIPS_LO16	g_FieldWalkmeshTriCount
+    44f4:	lh	v0,0(a1)
+    44f8:	nop
+    44fc:	addiu	v0,v0,-1
+    4500:	bne	s4,v0,4790 <func_80084A40+0x58c>
+    4504:	nop
+    4508:	blez	s4,4540 <func_80084A40+0x33c>
+    450c:	move	s0,zero
+    4510:	addiu	a0,sp,24
+    4514:	move	v1,s1
+    4518:	lhu	v0,48(a0)
+    451c:	addiu	a0,a0,2
+    4520:	addiu	s0,s0,1
+    4524:	sh	v0,8(v1)
+    4528:	lh	v0,0(a1)
+    452c:	nop
+    4530:	addiu	v0,v0,-1
+    4534:	slt	v0,s0,v0
+    4538:	bnez	v0,4518 <func_80084A40+0x314>
+    453c:	addiu	v1,v1,2
+    4540:	lh	a0,38(s1)
+    4544:	nop
+    4548:	slt	v0,a0,t4
+    454c:	bnez	v0,4568 <func_80084A40+0x364>
+    4550:	nop
+    4554:	lw	v0,0(s1)
+    4558:	nop
+    455c:	andi	v0,v0,0x1800
+    4560:	beqz	v0,45c4 <func_80084A40+0x3c0>
+    4564:	nop
+    4568:	lui	v0,0x0
+			4568: R_MIPS_HI16	g_FieldWalkmeshTriCount
+    456c:	lh	v0,0(v0)
+			456c: R_MIPS_LO16	g_FieldWalkmeshTriCount
+    4570:	nop
+    4574:	addiu	v0,v0,-1
+    4578:	blez	v0,4608 <func_80084A40+0x404>
+    457c:	move	s0,zero
+    4580:	move	a2,v0
+    4584:	addiu	a1,sp,24
+    4588:	move	v1,a1
+    458c:	lw	v0,0(v1)
+    4590:	nop
+    4594:	slt	v0,v0,a0
+    4598:	beqz	v0,45b8 <func_80084A40+0x3b4>
+    459c:	nop
+    45a0:	addiu	s0,s0,1
+    45a4:	slt	v0,s0,a2
+    45a8:	bnez	v0,4588 <func_80084A40+0x384>
+    45ac:	addiu	a1,v1,4
+    45b0:	j	4608 <func_80084A40+0x404>
+			45b0: R_MIPS_26	.text
+    45b4:	nop
+    45b8:	lw	v0,32(a1)
+    45bc:	j	4608 <func_80084A40+0x404>
+			45bc: R_MIPS_26	.text
+    45c0:	sh	v0,16(s1)
+    45c4:	lui	v0,0x0
+			45c4: R_MIPS_HI16	g_FieldWalkmeshTriCount
+    45c8:	lh	v0,0(v0)
+			45c8: R_MIPS_LO16	g_FieldWalkmeshTriCount
+    45cc:	nop
+    45d0:	addiu	v0,v0,-1
+    45d4:	blez	v0,4608 <func_80084A40+0x404>
+    45d8:	move	s0,zero
+    45dc:	lh	a1,16(s1)
+    45e0:	move	a0,v0
+    45e4:	addiu	v1,sp,24
+    45e8:	lw	v0,32(v1)
+    45ec:	nop
+    45f0:	beq	a1,v0,4608 <func_80084A40+0x404>
+    45f4:	nop
+    45f8:	addiu	s0,s0,1
+    45fc:	slt	v0,s0,a0
+    4600:	bnez	v0,45e8 <func_80084A40+0x3e4>
+    4604:	addiu	v1,v1,4
+    4608:	jal	0 <FieldFreeActorData>
+			4608: R_MIPS_26	FieldActorGetWalkmeshTriMaterial
+    460c:	move	a0,s1
+    4610:	andi	v0,v0,0x4
+    4614:	beqz	v0,4654 <func_80084A40+0x450>
+    4618:	nop
+    461c:	beqz	s0,4654 <func_80084A40+0x450>
+    4620:	nop
+    4624:	lui	v0,0x0
+			4624: R_MIPS_HI16	g_FieldWalkmeshTriCount
+    4628:	lh	v0,0(v0)
+			4628: R_MIPS_LO16	g_FieldWalkmeshTriCount
+    462c:	lh	v1,16(s1)
+    4630:	addiu	v0,v0,-1
+    4634:	slt	v0,v0,v1
+    4638:	bnez	v0,4654 <func_80084A40+0x450>
+    463c:	addiu	s0,s0,-1
+    4640:	sll	v0,s0,0x2
+    4644:	addu	v0,sp,v0
+    4648:	lw	v0,56(v0)
+    464c:	nop
+    4650:	sh	v0,16(s1)
+    4654:	jal	0 <FieldFreeActorData>
+			4654: R_MIPS_26	FieldActorGetWalkmeshTriMaterial
+    4658:	move	a0,s1
+    465c:	lw	v1,0(s1)
+    4660:	move	a1,v0
+    4664:	srl	v0,a1,0x5
+    4668:	srl	v1,v1,0x8
+    466c:	andi	v1,v1,0x7
+    4670:	and	v1,v1,v0
+    4674:	beqz	v1,46a0 <func_80084A40+0x49c>
+    4678:	lui	v0,0x80
+    467c:	lui	v0,0x0
+			467c: R_MIPS_HI16	g_FieldSystemMode
+    4680:	lw	v0,0(v0)
+			4680: R_MIPS_LO16	g_FieldSystemMode
+    4684:	nop
+    4688:	bnez	v0,46d0 <func_80084A40+0x4cc>
+    468c:	nop
+    4690:	lui	a0,0x0
+			4690: R_MIPS_HI16	D_8006FC60
+    4694:	addiu	a0,a0,0
+			4694: R_MIPS_LO16	D_8006FC60
+    4698:	j	46c8 <func_80084A40+0x4c4>
+			4698: R_MIPS_26	.text
+    469c:	nop
+    46a0:	and	v0,a1,v0
+    46a4:	beqz	v0,4710 <func_80084A40+0x50c>
+    46a8:	nop
+    46ac:	lui	v0,0x0
+			46ac: R_MIPS_HI16	g_FieldSystemMode
+    46b0:	lw	v0,0(v0)
+			46b0: R_MIPS_LO16	g_FieldSystemMode
+    46b4:	nop
+    46b8:	bnez	v0,46d0 <func_80084A40+0x4cc>
+    46bc:	nop
+    46c0:	lui	a0,0x0
+			46c0: R_MIPS_HI16	D_8006FC74
+    46c4:	addiu	a0,a0,0
+			46c4: R_MIPS_LO16	D_8006FC74
+    46c8:	jal	0 <FieldFreeActorData>
+			46c8: R_MIPS_26	func_800379C8
+    46cc:	move	a1,s6
+    46d0:	lui	v0,0x0
+			46d0: R_MIPS_HI16	g_PlayerActorIndex
+    46d4:	lw	v0,0(v0)
+			46d4: R_MIPS_LO16	g_PlayerActorIndex
+    46d8:	nop
+    46dc:	bne	s6,v0,46ec <func_80084A40+0x4e8>
+    46e0:	li	v0,0xfff
+    46e4:	lui	at,0x0
+			46e4: R_MIPS_HI16	g_FieldButtonPollMask
+    46e8:	sh	v0,0(at)
+			46e8: R_MIPS_LO16	g_FieldButtonPollMask
+    46ec:	lw	v0,36(s1)
+    46f0:	lw	v1,16(s5)
+    46f4:	nop
+    46f8:	addu	v0,v0,v1
+    46fc:	j	4b5c <func_80084A40+0x958>
+			46fc: R_MIPS_26	.text
+    4700:	sw	v0,36(s1)
+    4704:	lw	v0,0(v1)
+    4708:	j	4770 <func_80084A40+0x56c>
+			4708: R_MIPS_26	.text
+    470c:	sh	v0,132(s5)
+    4710:	lw	v0,32(s1)
+    4714:	lw	a0,48(s1)
+    4718:	lw	v1,40(s1)
+    471c:	lw	a1,56(s1)
+    4720:	addu	v0,v0,a0
+    4724:	addu	v1,v1,a1
+    4728:	sw	v0,32(s1)
+    472c:	sw	v1,40(s1)
+    4730:	lui	v0,0x0
+			4730: R_MIPS_HI16	g_FieldWalkmeshTriCount
+    4734:	lh	v0,0(v0)
+			4734: R_MIPS_LO16	g_FieldWalkmeshTriCount
+    4738:	nop
+    473c:	addiu	v0,v0,-1
+    4740:	blez	v0,4770 <func_80084A40+0x56c>
+    4744:	move	s0,zero
+    4748:	lh	a1,16(s1)
+    474c:	move	a0,v0
+    4750:	addiu	v1,sp,24
+    4754:	lw	v0,32(v1)
+    4758:	nop
+    475c:	beq	a1,v0,4704 <func_80084A40+0x500>
+    4760:	addiu	s0,s0,1
+    4764:	slt	v0,s0,a0
+    4768:	bnez	v0,4754 <func_80084A40+0x550>
+    476c:	addiu	v1,v1,4
+    4770:	addiu	a1,s1,80
+    4774:	lh	a0,16(s1)
+    4778:	addiu	v0,sp,80
+    477c:	sll	a0,a0,0x4
+    4780:	jal	0 <FieldFreeActorData>
+			4780: R_MIPS_26	VectorNormal
+    4784:	addu	a0,v0,a0
+    4788:	j	4794 <func_80084A40+0x590>
+			4788: R_MIPS_26	.text
+    478c:	nop
+    4790:	sw	zero,240(s1)
+    4794:	lui	v0,0x0
+			4794: R_MIPS_HI16	D_800ADB98
+    4798:	lw	v0,0(v0)
+			4798: R_MIPS_LO16	D_800ADB98
+    479c:	nop
+    47a0:	beqz	v0,47c4 <func_80084A40+0x5c0>
+    47a4:	nop
+    47a8:	lw	t5,272(sp)
+    47ac:	nop
+    47b0:	sltiu	v0,t5,2
+    47b4:	beqz	v0,47f8 <func_80084A40+0x5f4>
+    47b8:	nop
+    47bc:	j	47f8 <func_80084A40+0x5f4>
+			47bc: R_MIPS_26	.text
+    47c0:	sh	s7,132(s5)
+    47c4:	lw	t5,272(sp)
+    47c8:	nop
+    47cc:	beqz	t5,47f8 <func_80084A40+0x5f4>
+    47d0:	addiu	v1,s7,10
+    47d4:	lh	v0,132(s5)
+    47d8:	nop
+    47dc:	slt	v0,v0,v1
+    47e0:	beqz	v0,47ec <func_80084A40+0x5e8>
+    47e4:	li	v0,0xff
+    47e8:	sb	v0,116(s1)
+    47ec:	sll	v0,s7,0x10
+    47f0:	sh	s7,132(s5)
+    47f4:	sw	v0,36(s1)
+    47f8:	lw	v0,0(s1)
+    47fc:	lui	v1,0x4
+    4800:	and	v0,v0,v1
+    4804:	beqz	v0,4820 <func_80084A40+0x61c>
+    4808:	nop
+    480c:	lh	v0,236(s1)
+    4810:	nop
+    4814:	sll	v0,v0,0x10
+    4818:	sw	v0,36(s1)
+    481c:	sw	zero,16(s5)
+    4820:	lw	v0,36(s1)
+    4824:	lw	v1,16(s5)
+    4828:	move	a0,s1
+    482c:	addu	v0,v0,v1
+    4830:	jal	0 <FieldFreeActorData>
+			4830: R_MIPS_26	FieldActorGetWalkmeshTriMaterial
+    4834:	sw	v0,36(s1)
+    4838:	move	a1,v0
+    483c:	sll	v0,s8,0x10
+    4840:	lh	v1,16(s1)
+    4844:	sra	v0,v0,0x10
+    4848:	beq	v1,v0,4860 <func_80084A40+0x65c>
+    484c:	lui	v1,0xfbff
+    4850:	lw	v0,0(s1)
+    4854:	ori	v1,v1,0xffff
+    4858:	and	v0,v0,v1
+    485c:	sw	v0,0(s1)
+    4860:	lw	v0,0(s1)
+    4864:	lui	v1,0x400
+    4868:	and	v0,v0,v1
+    486c:	bnez	v0,48c8 <func_80084A40+0x6c4>
+    4870:	lui	v0,0x42
+    4874:	lh	a0,132(s5)
+    4878:	lh	v1,38(s1)
+    487c:	nop
+    4880:	slt	v0,v1,a0
+    4884:	beqz	v0,48c4 <func_80084A40+0x6c0>
+    4888:	nop
+    488c:	beq	a0,v1,48a8 <func_80084A40+0x6a4>
+    4890:	nop
+    4894:	lw	v0,16(s5)
+    4898:	lw	v1,28(s5)
+    489c:	nop
+    48a0:	addu	v0,v0,v1
+    48a4:	sw	v0,16(s5)
+    48a8:	lw	v0,0(s1)
+    48ac:	nop
+    48b0:	ori	v0,v0,0x1000
+    48b4:	sw	v0,0(s1)
+    48b8:	lw	v0,16(s5)
+    48bc:	j	490c <func_80084A40+0x708>
+			48bc: R_MIPS_26	.text
+    48c0:	sw	v0,240(s1)
+    48c4:	lui	v0,0x42
+    48c8:	and	v0,a1,v0
+    48cc:	bnez	v0,48d8 <func_80084A40+0x6d4>
+    48d0:	nop
+    48d4:	sw	zero,240(s1)
+    48d8:	lw	v0,16(s5)
+    48dc:	nop
+    48e0:	blez	v0,48ec <func_80084A40+0x6e8>
+    48e4:	lui	v1,0xffbf
+    48e8:	sw	zero,16(s5)
+    48ec:	lw	v0,0(s1)
+    48f0:	ori	v1,v1,0xefff
+    48f4:	and	v0,v0,v1
+    48f8:	sw	v0,0(s1)
+    48fc:	lh	v0,132(s5)
+    4900:	nop
+    4904:	sll	v0,v0,0x10
+    4908:	sw	v0,36(s1)
+    490c:	lui	v0,0xfbff
+    4910:	lw	v1,0(s1)
+    4914:	ori	v0,v0,0xffff
+    4918:	and	v1,v1,v0
+    491c:	sw	v1,0(s1)
+    4920:	lui	v0,0x0
+			4920: R_MIPS_HI16	g_FieldWalkmeshTriCount
+    4924:	lh	v0,0(v0)
+			4924: R_MIPS_LO16	g_FieldWalkmeshTriCount
+    4928:	nop
+    492c:	addiu	v0,v0,-1
+    4930:	blez	v0,4988 <func_80084A40+0x784>
+    4934:	move	s0,zero
+    4938:	lh	a2,38(s1)
+    493c:	move	a3,v0
+    4940:	addiu	a0,sp,24
+    4944:	lw	a1,0(a0)
+    4948:	nop
+    494c:	slt	v0,a1,a2
+    4950:	beqz	v0,4978 <func_80084A40+0x774>
+    4954:	nop
+    4958:	lhu	v0,26(s1)
+    495c:	lw	v1,16(a0)
+    4960:	subu	v0,a2,v0
+    4964:	slt	v0,v0,v1
+    4968:	beqz	v0,4978 <func_80084A40+0x774>
+    496c:	nop
+    4970:	bne	a1,v1,4988 <func_80084A40+0x784>
+    4974:	nop
+    4978:	addiu	s0,s0,1
+    497c:	slt	v0,s0,a3
+    4980:	bnez	v0,4944 <func_80084A40+0x740>
+    4984:	addiu	a0,a0,4
+    4988:	lui	a1,0x0
+			4988: R_MIPS_HI16	g_FieldWalkmeshTriCount
+    498c:	addiu	a1,a1,0
+			498c: R_MIPS_LO16	g_FieldWalkmeshTriCount
+    4990:	lh	v0,0(a1)
+    4994:	nop
+    4998:	addiu	v0,v0,-1
+    499c:	bne	s0,v0,4a80 <func_80084A40+0x87c>
+    49a0:	nop
+    49a4:	lh	v0,16(s1)
+    49a8:	nop
+    49ac:	sll	v1,v0,0x2
+    49b0:	sll	v0,v0,0x1
+    49b4:	addu	v0,v0,s1
+    49b8:	addu	v1,a1,v1
+    49bc:	lh	a0,8(v0)
+    49c0:	lw	v1,-48(v1)
+    49c4:	sll	v0,a0,0x3
+    49c8:	subu	v0,v0,a0
+    49cc:	sll	v0,v0,0x1
+    49d0:	addu	v0,v0,v1
+    49d4:	lb	v0,13(v0)
+    49d8:	nop
+    49dc:	sll	a1,v0,0x2
+    49e0:	bgez	a1,4a0c <func_80084A40+0x808>
+    49e4:	move	a0,s1
+    49e8:	lh	v0,38(s1)
+    49ec:	lhu	a0,26(s1)
+    49f0:	lh	v1,132(s5)
+    49f4:	subu	v0,v0,a0
+    49f8:	addu	v1,a1,v1
+    49fc:	slt	v0,v0,v1
+    4a00:	bnez	v0,4a84 <func_80084A40+0x880>
+    4a04:	move	s0,zero
+    4a08:	move	a0,s1
+    4a0c:	sll	v1,s6,0x1
+    4a10:	addu	v1,v1,s6
+    4a14:	lw	v0,32(s1)
+    4a18:	sll	v1,v1,0x3
+    4a1c:	sw	v0,0(s5)
+    4a20:	lw	v0,36(s1)
+    4a24:	subu	v1,v1,s6
+    4a28:	sw	v0,4(s5)
+    4a2c:	lw	v0,40(s1)
+    4a30:	sll	v1,v1,0x2
+    4a34:	sw	v0,8(s5)
+    4a38:	lui	v0,0x0
+			4a38: R_MIPS_HI16	g_FieldActors
+    4a3c:	lw	v0,0(v0)
+			4a3c: R_MIPS_LO16	g_FieldActors
+    4a40:	lh	a1,34(s1)
+    4a44:	addu	v0,v1,v0
+    4a48:	sw	a1,32(v0)
+    4a4c:	lui	v0,0x0
+			4a4c: R_MIPS_HI16	g_FieldActors
+    4a50:	lw	v0,0(v0)
+			4a50: R_MIPS_LO16	g_FieldActors
+    4a54:	lh	a1,38(s1)
+    4a58:	addu	v0,v1,v0
+    4a5c:	sw	a1,36(v0)
+    4a60:	lui	v0,0x0
+			4a60: R_MIPS_HI16	g_FieldActors
+    4a64:	lw	v0,0(v0)
+			4a64: R_MIPS_LO16	g_FieldActors
+    4a68:	lh	a1,42(s1)
+    4a6c:	addu	v1,v1,v0
+    4a70:	jal	0 <FieldFreeActorData>
+			4a70: R_MIPS_26	FieldActorGetWalkmeshTriMaterial
+    4a74:	sw	a1,40(v1)
+    4a78:	j	4b54 <func_80084A40+0x950>
+			4a78: R_MIPS_26	.text
+    4a7c:	sw	v0,20(s1)
+    4a80:	move	s0,zero
+    4a84:	lw	v0,144(sp)
+    4a88:	addiu	a0,sp,24
+    4a8c:	sw	v0,32(s1)
+    4a90:	lw	v0,152(sp)
+    4a94:	move	v1,s1
+    4a98:	sh	s8,16(s1)
+    4a9c:	sw	zero,240(s1)
+    4aa0:	sw	v0,40(s1)
+    4aa4:	lhu	v0,136(a0)
+    4aa8:	addiu	a0,a0,2
+    4aac:	addiu	s0,s0,1
+    4ab0:	sh	v0,8(v1)
+    4ab4:	slti	v0,s0,4
+    4ab8:	bnez	v0,4aa4 <func_80084A40+0x8a0>
+    4abc:	addiu	v1,v1,2
+    4ac0:	lh	v1,132(s5)
+    4ac4:	lh	v0,38(s1)
+    4ac8:	nop
+    4acc:	beq	v1,v0,4ae8 <func_80084A40+0x8e4>
+    4ad0:	nop
+    4ad4:	lw	v0,16(s5)
+    4ad8:	lw	v1,28(s5)
+    4adc:	nop
+    4ae0:	addu	v0,v0,v1
+    4ae4:	sw	v0,16(s5)
+    4ae8:	lw	v0,16(s5)
+    4aec:	nop
+    4af0:	bgez	v0,4b08 <func_80084A40+0x904>
+    4af4:	nop
+    4af8:	sw	zero,16(s5)
+    4afc:	lw	v0,148(sp)
+    4b00:	nop
+    4b04:	sw	v0,36(s1)
+    4b08:	lw	v0,32(s1)
+    4b0c:	nop
+    4b10:	sw	v0,0(s5)
+    4b14:	lw	v0,36(s1)
+    4b18:	nop
+    4b1c:	sw	v0,4(s5)
+    4b20:	lw	v0,40(s1)
+    4b24:	nop
+    4b28:	sw	v0,8(s5)
+    4b2c:	sll	v0,s6,0x1
+    4b30:	addu	v0,v0,s6
+    4b34:	sll	v0,v0,0x3
+    4b38:	subu	v0,v0,s6
+    4b3c:	sll	v0,v0,0x2
+    4b40:	lui	v1,0x0
+			4b40: R_MIPS_HI16	g_FieldActors
+    4b44:	lw	v1,0(v1)
+			4b44: R_MIPS_LO16	g_FieldActors
+    4b48:	lh	a0,38(s1)
+    4b4c:	addu	v0,v0,v1
+    4b50:	sw	a0,36(v0)
+    4b54:	j	4c54 <func_80084A40+0xa50>
+			4b54: R_MIPS_26	.text
+    4b58:	move	a0,s6
+    4b5c:	move	s0,zero
+    4b60:	lw	v0,144(sp)
+    4b64:	addiu	a0,sp,24
+    4b68:	sw	v0,32(s1)
+    4b6c:	lw	v0,152(sp)
+    4b70:	move	v1,s1
+    4b74:	sh	s8,16(s1)
+    4b78:	sw	zero,240(s1)
+    4b7c:	sw	v0,40(s1)
+    4b80:	lhu	v0,136(a0)
+    4b84:	addiu	a0,a0,2
+    4b88:	addiu	s0,s0,1
+    4b8c:	sh	v0,8(v1)
+    4b90:	slti	v0,s0,4
+    4b94:	bnez	v0,4b80 <func_80084A40+0x97c>
+    4b98:	addiu	v1,v1,2
+    4b9c:	lh	a0,132(s5)
+    4ba0:	lh	v1,38(s1)
+    4ba4:	nop
+    4ba8:	slt	v0,v1,a0
+    4bac:	beqz	v0,4bd4 <func_80084A40+0x9d0>
+    4bb0:	nop
+    4bb4:	beq	a0,v1,4c08 <func_80084A40+0xa04>
+    4bb8:	nop
+    4bbc:	lw	v0,16(s5)
+    4bc0:	lw	v1,28(s5)
+    4bc4:	nop
+    4bc8:	addu	v0,v0,v1
+    4bcc:	j	4c08 <func_80084A40+0xa04>
+			4bcc: R_MIPS_26	.text
+    4bd0:	sw	v0,16(s5)
+    4bd4:	lw	v0,16(s5)
+    4bd8:	nop
+    4bdc:	blez	v0,4be8 <func_80084A40+0x9e4>
+    4be0:	lui	v1,0xffbf
+    4be4:	sw	zero,16(s5)
+    4be8:	lw	v0,0(s1)
+    4bec:	ori	v1,v1,0xefff
+    4bf0:	and	v0,v0,v1
+    4bf4:	sw	v0,0(s1)
+    4bf8:	lh	v0,132(s5)
+    4bfc:	nop
+    4c00:	sll	v0,v0,0x10
+    4c04:	sw	v0,36(s1)
+    4c08:	lw	v0,32(s1)
+    4c0c:	nop
+    4c10:	sw	v0,0(s5)
+    4c14:	lw	v0,36(s1)
+    4c18:	nop
+    4c1c:	sw	v0,4(s5)
+    4c20:	lw	v0,40(s1)
+    4c24:	move	a0,s6
+    4c28:	sw	v0,8(s5)
+    4c2c:	sll	v0,a0,0x1
+    4c30:	addu	v0,v0,a0
+    4c34:	sll	v0,v0,0x3
+    4c38:	subu	v0,v0,a0
+    4c3c:	sll	v0,v0,0x2
+    4c40:	lui	v1,0x0
+			4c40: R_MIPS_HI16	g_FieldActors
+    4c44:	lw	v1,0(v1)
+			4c44: R_MIPS_LO16	g_FieldActors
+    4c48:	lh	a1,38(s1)
+    4c4c:	addu	v0,v0,v1
+    4c50:	sw	a1,36(v0)
+    4c54:	jal	0 <FieldFreeActorData>
+			4c54: R_MIPS_26	func_80081C54
+    4c58:	nop
+    4c5c:	move	v0,zero
+    4c60:	lw	ra,252(sp)
+    4c64:	lw	s8,248(sp)
+    4c68:	lw	s7,244(sp)
+    4c6c:	lw	s6,240(sp)
+    4c70:	lw	s5,236(sp)
+    4c74:	lw	s4,232(sp)
+    4c78:	lw	s3,228(sp)
+    4c7c:	lw	s2,224(sp)
+    4c80:	lw	s1,220(sp)
+    4c84:	lw	s0,216(sp)
+    4c88:	addiu	sp,sp,256
+    4c8c:	jr	ra
+    4c90:	nop
+
