@@ -687,6 +687,31 @@ void BattleSetBlockSlotCommand(u8 *pPool, s32 index, u8 unk2, u8 unk3, s16 x, s1
 // two more permuter passes on this body (4 min and 5 min, -j 2): the first is where `s16 frame`
 // comes from, the second (base=260 best=135) offered only `s32 newVar = orbitR;` feeding both
 // multiplies, measured 99.41 at 78 lines, i.e. no objdiff gain - rejected as a redundant local.
+// ROUND 567: 99.41% re-measured on the live body (retail's exact 2120 bytes / 528 insns, 76 differing
+// rows), and the ONE named residual below is confirmed a compiler bound: it cannot be spelled around.
+// NEW EVIDENCE THIS ROUND (both spellings measured, not guessed):
+//  - the SPLIT form 'orbitR = D_800C3B98 * rsin(D_800C3B94); orbitR /= 4096; orbitR = -orbitR;' emits
+//    retail's mflo s0 / bgez s0 but then 'move v0,s0 / addiu v0,s0,4095 / sra s0,v0,0xc' - cc1 2.6.0
+//    inserts the copy so the div's dest and source are DIFFERENT pseudos (99.33%, 2120 bytes).
+//  - negating the whole expression 'orbitR = -((D_800C3B98 * rsin(D_800C3B94)) / 4096);' folds the
+//    negation away entirely (no negu; the -q*rcos folds into the x update) - 99.41% but 78 rows.
+//  - 'orbitR = D_800C3B98 * rsin(D_800C3B94); orbitR = -(orbitR / 4096);' 99.32%, same copy plus the
+//    folded negation.
+//  - moving the 's16 height' declaration after pTween (the only semantic-neutral part of the second
+//    permuter candidate) is byte-identical, 99.41% unchanged.
+// ROUND 567 ran the two budgeted permuter passes (8 min -j 2 each): the first (base=260 best=202)
+// only moved 'orbitR = -orbitR;' BELOW the two multiplies that use it - wrong code, rejected; the
+// second (base=260 best=237) offered 'char orbitR' (truncates a value feeding two multiplies, the same
+// rejection as round 566) plus the inert height move above. So: CLOSED as a compiler bound, not a
+// spelling. The residual is the div's dest==src tie described below; everything else in the diff is
+// label names, jtbl vs .rodata and the typed-store reloc addends (link-identical, see SECOND EXCEPTION).
+// ROUND 567 (continued): the round-479 lever a-staged-multiply-then-divide-puts-mflo-in-the-variables-register
+// names 'orbitR = orbitR / 4096;' as the spelling that shifts in place; on THIS body it does not - it
+// measures 99.33% / 2120 bytes / 74 rows with 'move v0,s0 / addiu v0,s0,4095 / sra s0,v0,0xc', i.e.
+// cc1 emits a copy and the div's dest and source stay two pseudos, exactly as 'orbitR /= 4096' does.
+// Both split spellings keep the FUSED form's exact 2120 bytes only because a copy takes bgez's nop
+// slot. The fused spelling stays: 99.41% is the best measured, and it is what retail's sibling orbitY
+// block wants. That closes the four spelled routes to a dest==src tie; parked as a compiler bound.
 /*
 void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     u16 vec[3];
@@ -872,8 +897,6 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     D_800C3B8C = 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc25", func_800B026C);
-
-
 
 
 
