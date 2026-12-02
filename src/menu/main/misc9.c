@@ -1233,6 +1233,19 @@ void MenuSetUnk430PanelShading(u_char arg0) {
 // the same instructions. Same verdict as rounds 385/451 by arithmetic, not by taste.
 //
 // ROUND 478: re-measured the body below at 95.96% / 1940 bytes / 485 insns (retail's exact size) - UNCHANGED, and the instruction multiset is still identical, so every one of the 188 differing lines is a callee-saved register name. CLOSED THIS ROUND, with numbers: (1) -da/-dl/-dg dump on this body: 23 allocnos, processed 89 189 76 452 88 84 166 77 90 195 80 79 182 181 83 73 85 78 71 197 74 87 86; the five loop-live values are 80 'used 23 times across 298 insns; 1 bytes' -> $s1, 79 '18 / 251' -> $s2, 182 '16 / 233' -> $s3, 181 '16 / 234' -> $s4, 83 '7 / 75' -> $s5, i.e. 3087 / 2868 / 2746 / 2735 / 1866 by the priority quotient - exactly the hand-out, and refresh ($s1 under retail) is 4th. THE REAL SEAM IS NOT THE PRIORITY, IT IS THE TIE: pseudo 80 is arg2 AND group coalesced into one allocno (retail emits 'andi s3,s2,0xff', a real copy into a second register), so retail's own map needs a SIXTH cross-call value that our RTL does not have. (2) MEASURED the way to break that tie: '$s32 group' (SI vs QI, combine_regs refuses a cross-mode tie) does separate arg2 and group - but it costs ONE instruction (486 / 1944 bytes, 95.70%) because the SImode qty needs a truncating 'andi $16,$17,0xff' before the MenuBuildUnk430PanelColumns u_char argument, and gcc does not carry nonzero_bits for it across the block (same 486 with 'group = arg2 & 0xFF'), and the resulting map is a DIFFERENT permutation (arg0 lands in $s4, retail has it in $s0), 251 differing lines. (3) PRESET AXES CLOSED: -O3 95.96 / -G0 95.96 / gcc-2.7.2-cdk 84.55 (try_flags.sh), so the unit's 2.6.0 -O2 -G8 is right. (4) PROBE: spelling two of the three 'group != 2' tests as 'arg2 != 2' (same value, arg2 is u_char) makes arg2 loop-live and costs 4 instructions (489 / 1956 / 92.68%), which proves retail's three group tests really do read group. Next lane should attack the arg2/group coalescing itself (a source shape where the copy is not tied) rather than the ref/live arithmetic.
+// ROUND 581: re-un-parked and re-measured from the round-478 body: it had DECAYED to 95.84% /
+// 190 differing lines, because a later round retyped the file-scope MenuBuildEquipmentColumn
+// prototype to (u_char, s32, u_char) (that shape matches its own definition, 483 vs 482) and the
+// park was still calling it with the raw s32 arg1, so retail's 'andi a1,s6,0xff' at 0x18984 was
+// ours 'move a1,s6'. A block-scope u_char prototype is a conflicting-types ERROR here (cc1 exit
+// 33), so the mask is spelled through a local: 'column = arg1; MenuBuildEquipmentColumn(slot,
+// column, group);'. That restores 95.96% / 1940 bytes / 485 insns / 188 differing lines, i.e. the
+// historical best, with every remaining line a callee-saved register NAME (retail s1=refresh
+// s2=arg2->found s3=group s4=mask s5=slot; ours s1=group+arg2 s2=mask s3=refresh s4=slot
+// s5=found). New measurements this round, both at retail's exact 485 / 1940: a one-iteration
+// 'do { } while (0);' CODE_LABEL between 'group = arg2;' and MenuRenderFrame() changes nothing
+// (the a-one-iteration-do-while-splits-the-block lever does not reach this five-value rotation),
+// and the arg2/group tie stays unreachable, as rounds 385/451/465/478 established.
 /*
 void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
     MenuPointerCursors* pCursors;
@@ -1243,6 +1256,7 @@ void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
     u8 slot;
     u8 group;
     u8 found;
+    u8 column;
     s32 i;
     s32 charSlot;
     s32 flag;
@@ -1278,7 +1292,8 @@ void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
         MenuRenderFrame();
         if (refresh) {
             MenuBuildUnk430PanelColumns(slot, group);
-            MenuBuildEquipmentColumn(slot, arg1, group);
+            column = arg1;
+            MenuBuildEquipmentColumn(slot, column, group);
             MenuSetUnk430PanelShading(1);
             MenuBuildPartyCharacterPrims(group);
             refresh = 0;
@@ -1379,8 +1394,10 @@ void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
         g_MenuCharactersAllocated = 0;
     }
     MenuFreeWindow(2);
-}*/
+}
+*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DD790);
+
 
 
 
