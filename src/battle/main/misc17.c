@@ -220,7 +220,9 @@ extern u8 D_800CEF23[];
      BEFORE its deref; naming the index instead costs $s7 (89.48).
    - the SAME trick on the ones upload (`pOnesRect = &onesRect;` then pass pOnesRect) kills the second
      hoist, which had taken $s6 for the frame address `sp+40`: 361 -> 359 insns / 1436 bytes, but that
-     body is one insn SHORT of retail (retail really does save a 7th callee-saved register).
+     body is one insn SHORT of retail (retail really does save a 7th callee-saved register). ROUND 565
+     removed that local again: with change 3 below in place the position costs nothing, and the body is
+     back at retail's 360 insns / 1440 bytes.
    - the 7th register is the masked slot: `u32 slotId;` assigned `slotId = arg0;` as the first
      statement of EACH scan arm and used for that arm's slotOff product and for
      `g_BattleActorCharIds[slotId]` reproduces retail's `move s4,a0` preheader copy, its `andi 0xff`
@@ -288,7 +290,29 @@ extern u8 D_800CEF23[];
    has $s5 free and yet does NOT hoist the Bank14 base (its `lui at / addu at,at,s4 / lbu` is
    re-formed every iteration), while our compile only has a free $s6 because it declines to keep the
    masked slot in a register -- and loop.c spends it on that base. So neither residual frees the
-   register the other one needs, and a spelling that closed one would not move the second. */
+   register the other one needs, and a spelling that closed one would not move the second.
+   ROUND 565: 94.89 -> 97.33 with retail's exact 1440 bytes / 360 insns; four source changes, all measured here, closed
+   four of the round-564 groups:
+   1. `rowOff += 0x28` belongs in the for clause (`for (rowOff = 0x370; i < N; i++, rowOff += 0x28)`), not at the end of
+      the body: that is the whole latch order (retail has `addiu s3,s3,40` in the bnez delay slot and s2/s0/s1 in the
+      latch; from the body gcc emits s3 first and reorg then spends the delay slot on s0). 95.90 on its own.
+   2. `i = 0;` as its own statement above `slotId = arg0;` rather than in the for init: 96.04.
+   3. the tens upload is `if (index != 0) Load(&tensRect, digit) else Load(&tensRect, workspace)` - the call DUPLICATED in
+      both arms, NOT a conditional expression: gcc cross-jumps the two calls and leaves `addiu a0,sp,0x20` in the jal
+      delay slot the way retail has it, where the ternary form hoists the address into the beqz delay slot. 97.33.
+   4. the `pOnesRect` local is gone (`Load(&onesRect, cond ? ... : ...)`), which also killed the older residual the note
+      above calls #1: the Bank14 base is no longer hoisted into $s6 and that load is now retail's `addu at,at,s4` form.
+   What still differs (26 lines, five groups): the then-arm preheader order (retail's first arm insn is `move s1,zero` and
+   ours is `move s4,a0`; retail's `li s3,0x370` comes after the two `addiu`s, ours before); the else arm has no
+   `move s4,a0` (ours hoists one copy of the masked slot into the bnez delay slot, so retail's per-arm copy is short) and
+   folds the row base into the slot base (`addiu s3,s5,840` where retail has `li s3,0x348` plus a per-iteration
+   `addu v0,s3,s5`); `move s2,zero`'s slot in the third loop preheader; the ones upload, where retail keeps
+   `addiu a0,sp,0x28` in the jal delay slot and ours hoists the address into $s5 (`addiu s5,sp,40` plus `move a0,s5`);
+   and the HeapFree loop base (retail `addiu s0,sp,0x48` with display 0, ours `addiu s0,sp,0x18` with 48).
+   Measured dead ends this round, do not repeat: the ones upload as a duplicated-call if/else (359 insns / 1436 bytes, one
+   insn short); removing `pTextRow` (361 insns); a pointer-biv HeapFree loop (94.51); named `pBuf` for both digit buffers
+   (361 insns, 94.51); `arg0` directly instead of the `slotId` local (361 insns, 95.66); the else arm without the sumOff
+   pseudo (94.88). */
 /*
 void func_80091064(u8 arg0) {
     RECT nameRect;
@@ -304,7 +328,6 @@ void func_80091064(u8 arg0) {
     u8 *pBufSlot;
     u8 *pStr;
     u8 *pTextRow;
-    RECT *pOnesRect;
     u32 slotId;
     u32 slotOff;
     u32 rowOff;
@@ -326,10 +349,10 @@ void func_80091064(u8 arg0) {
     blankRect.h = 0xD;
     BattleLoadImageAndSync(&blankRect, g_BattleTextWorkspace);
     if (g_BattleSlotFlags[arg0 * 8] == 0) {
+        i = 0;
         slotId = arg0;
         slotOff = slotId * 0x5F0;
-        rowOff = 0x370;
-        for (i = 0; i < BATTLE_STATUS_ROW_COUNT; i++) {
+        for (rowOff = 0x370; i < BATTLE_STATUS_ROW_COUNT; i++, rowOff += 0x28) {
             if ((u16)BattleMaskHasStatusBit(
                     (u16)g_GameState.conditionRows[g_BattleActorCharIds[slotId]].characterConditionMask,
                     i) != 0) {
@@ -340,13 +363,11 @@ void func_80091064(u8 arg0) {
                 active[i] = 0;
                 values[i] = 0;
             }
-            rowOff += 0x28;
         }
     } else {
         slotId = arg0;
         slotOff = slotId * 0x690;
-        rowOff = 0x348;
-        for (i = 0; i < BATTLE_STATUS_ROW_COUNT; i++) {
+        for (i = 0, rowOff = 0x348; i < BATTLE_STATUS_ROW_COUNT; i++, rowOff += 0x28) {
             if ((u16)BattleMaskHasStatusBit(
                     (u16)g_GameState.conditionRows[g_BattleActorCharIds[slotId]].gearConditionMask,
                     i) != 0) {
@@ -357,7 +378,6 @@ void func_80091064(u8 arg0) {
                 active[i] = 0;
                 values[i] = 0;
             }
-            rowOff += 0x28;
         }
     }
     for (i = 0, bufOff = 0; i < BATTLE_STATUS_ROW_COUNT; i++, bufOff += 4) {
@@ -396,13 +416,16 @@ void func_80091064(u8 arg0) {
         tensRect.w = 6;
         tensRect.h = 0xD;
         index = values[i] / 10;
-        BattleLoadImageAndSync(&tensRect, index != 0 ? g_BattleDigitImageBuffers[index] : g_BattleTextWorkspace);
+        if (index != 0) {
+            BattleLoadImageAndSync(&tensRect, g_BattleDigitImageBuffers[index]);
+        } else {
+            BattleLoadImageAndSync(&tensRect, g_BattleTextWorkspace);
+        }
         onesRect.x = 0x3C2 + (i % 2) * 0x10;
         onesRect.y = 0x102 + (i / 2) * 0x10;
         onesRect.w = 6;
         onesRect.h = 0xD;
-        pOnesRect = &onesRect;
-        BattleLoadImageAndSync(pOnesRect, active[i] != 0 ? g_BattleDigitImageBuffers[values[i] % 10] : g_BattleTextWorkspace);
+        BattleLoadImageAndSync(&onesRect, active[i] != 0 ? g_BattleDigitImageBuffers[values[i] % 10] : g_BattleTextWorkspace);
     }
     BattleDrawCommandCellFrames(arg0);
     for (i = 0; i < BATTLE_STATUS_ROW_COUNT; i++) {
@@ -416,6 +439,7 @@ void func_80091064(u8 arg0) {
     g_BattleDisplayState->unkB7 = 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80091064);
+
 
 
 void BattleBuildSpriteColumn8(s32 arg0) {
