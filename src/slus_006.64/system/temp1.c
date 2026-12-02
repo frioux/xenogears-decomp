@@ -32,52 +32,37 @@ typedef struct {
 s32 g_SpritePendingClut;
 s32 g_AnimTimerTickCount;
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80022B2C);
-/* Best attempt: 96.25% (376 bytes / 94 insns; the original is 380 / 96). Instruction stream
-   and control flow agree; two residuals, and both are cc1/reorg emission order, not source:
-   (1) else block (.L80022C68): gcc emits the arg0 copy `addu a0,s0` BEFORE arg1's `lw
-   a1,16(s0)` in the RTL, so the third block starts with the copy and reorg's eager delay-slot
-   fill hoists it into the `bnez` at the top of the function. Retail's block starts with the
-   load (not delay-slot eligible), so retail keeps a `nop` there and re-forms the copy at
-   0x1346C. Measured: hoisting `speed = pSpriteData->step.y;` as the else body's first
-   statement compiles byte-identically (gcc folds it back), and so does declaring the else's
-   load in its own local; the arg expansion order does not change.
-   (2) bounce block (0x133E8): retail's quotient stays in the mflo register (`sra v1,v1,8`,
-   no copy), the `sw v1,16(s0)` is emitted before `bgez v1` and reorg leaves a `nop` in that
-   slot; every spelling here makes gcc copy the quotient into a fresh register
-   (`sra a1,v1,8`) and reorg then moves the store into the `bgez` delay slot (one instruction
-   fewer, no `nop`). A separate `bounce` local instead of reusing `speed` measured 95.99 with
-   the bounce in v0 and gravity in a0 (retail: bounce v1, gravity v0).
-   Tried: the preset is settled (2.6.0 / 2.7.2 / -O1..-O3 / -G4..-G8 sweep, best is the
-   current XenoGraphics preset), plus for (1) both the hoisted-load and the own-local spellings
-   and for (2) a separate local. lever.py: no lever for eager delay-slot fill from a branch
-   target. Not re-briefable as hand work; both need a way to control arg expansion order.
-   Re-measured 96.25% / 376 bytes this round; both residuals are reorg's eager delay-slot fill
-   (lever c-eager-fill-steals-the-targets-arg0-copy is this function). New data point: writing
-   the bounce as two statements (`speed = -step.y * mask; speed = speed / 256;`) so the quotient
-   could coalesce in place gives 94.43% / 380 bytes / 95 insns with an explicit `move v1,a1` -
-   the split costs a copy instead of saving one, so the div target and the mult result cannot be
-   made one register from source. This unit is compiled with -fschedule-insns AND
-   -fschedule-insns2 (see the options header in build/src/slus_006.64/system/temp1.c.s), so
-   statement order is not a lever for either residual.
-   Re-measured 96.25% / 376 bytes / 94 insns this round, unchanged, and one more spelling measured
-   dead: wrapping the else arm's two statements in an empty do-while (a block-splitting diagnostic,
-   see a-block-split-flips-a-caller-saved-pair) is byte-identical at 96.25 with the same 36 differing
-   lines, so residual (1) is not a basic-block artefact either. Park this class.
-   ROUND 558 un-park re-screen (no live score existed: park_sweep un-parks all seven bodies at
-   once and the file stops compiling): this body ALONE compiles clean and re-scores 96.25 / 376
-   bytes, so the note above still holds. Compiler screen, one compile each: cdk -O2 -G8 (unit
-   preset) 96.25, cdk -O2 -G0 96.25, gcc-2.7.2-psx 96.25, gcc-2.6.0 91.30, cdk -O3 does not compile
-   this file. No compiler reaches 100; the residual stays reorg's delay-slot fill in both arms.
 extern s32 SpriteScaleValue(SpriteData* pSpriteData, s32 value);
-extern void BattleActorUpdateGroundHeightAndTriangle(void);
+extern void func_800BA8F4(SpriteData* pSpriteData);
 
+// Best attempt 97.50% (384 bytes / 96 insns, retail's exact .size and count). TWO CORRECTIONS to the
+//    notes below. (a) The old "94 insns / 376 / original 380" reading was wrong: objdiff's byte figure
+//    is OUR symbol size and retail's .size here is 384 (96 insns), so every 380-byte body was one
+//    instruction SHORT and could never link - do not chase the 97.97% that the storless shape scores.
+//    (b) The old park's call `BattleActorUpdateGroundHeightAndTriangle()` is an undefined symbol in the
+//    slus link; the real name at 0x800BA8F4 for this binary is `func_800BA8F4(SpriteData*)`, and just
+//    spelling it that way is worth 96.25 -> 97.97 on the (unlinkable) 95-insn shape.
+//    NEW LEVER, this round's find: an empty-statement barrier `do { } while (0);` placed immediately
+//    after `pSpriteData->step.y = speed;` PINS the store before the `bgez`. Without it dbr steals the
+//    store into the branch's delay slot (one instruction fewer, 380 bytes, 97.97% and unlinkable);
+//    with it the store stays, the slot keeps retail's nop and the function is retail's exact 384 bytes.
+//    Residual after the barrier, 12 differing rows, both allocator/sched2 and not statement order:
+//    (1) cc1 shifts into a fresh register (`sra a1,v1,8`) where retail shifts the mult result in place
+//    (`sra v1,v1,8`), which also makes the compare `slt v0,a1,v0` against retail's `slt v1,v1,v0`.
+//    (2) the gravity load `lw v0,28(s0)` is scheduled after the store; retail has it as the first
+//    instruction of the .L80022BE8 block (before `sra`).
+//    Measured this round, all with the barrier, none better: a separate `bounce` local for the quotient
+//    97.29 / 384 (quotient v0, gravity a0); the embedded form `step.y = speed = <div>` byte-identical
+//    to the plain form; moving `gravity = pSpriteData->gravity;` above the store makes the barrier lose
+//    its effect entirely (back to the stolen slot, 380 bytes). lever c-a-nosched-probe says sched2 is
+//    the mover here; the barrier is the one lever that moved it.
+/*
 void func_80022B2C(SpriteData* pSpriteData) {
     s32 speed;
     s32 gravity;
 
     if (((*(u32*)((u8*)pSpriteData + 0x3C) >> 26) & 1) == 0) {
-        BattleActorUpdateGroundHeightAndTriangle();
+        func_800BA8F4(pSpriteData);
         speed = pSpriteData->step.y;
         if (speed > 0 && (s32)pSpriteData->gravity > 0) {
             if (*(s16*)((u8*)pSpriteData + 0x6) != pSpriteData->field_0x84) {
@@ -87,8 +72,9 @@ void func_80022B2C(SpriteData* pSpriteData) {
                     return;
                 }
                 pSpriteData->position.y = pSpriteData->field_0x84 << 16;
-                speed = -pSpriteData->step.y * (s32)(((u32)pSpriteData->flags_0xA8 >> 1) & 0x3FF) / 256;
-                pSpriteData->step.y = speed;
+                pSpriteData->step.y = speed = -pSpriteData->step.y * (s32)(((u32)pSpriteData->flags_0xA8 >> 1) & 0x3FF) / 256;
+                do {
+                } while (0);
                 gravity = (s32)pSpriteData->gravity;
                 if (speed < 0) {
                     speed = -speed;
@@ -112,8 +98,10 @@ void func_80022B2C(SpriteData* pSpriteData) {
         pSpriteData->position.y += SpriteScaleValue(pSpriteData, pSpriteData->step.y >> 4) << 4;
         pSpriteData->step.y += pSpriteData->gravity;
     }
-}
-*/
+}*/
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80022B2C);
+
+
 
 s32 SpriteScaleValue(SpriteData* pSpriteData, s32 value) {
     s32 scale = pSpriteData->field_0x3A;
