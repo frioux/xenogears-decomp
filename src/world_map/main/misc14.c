@@ -1187,6 +1187,14 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80095CD4);
 // unbounded-array extern, and the probe_example.c store-then-take shape; three
 // permuter runs from this body (1337+1273+1424 iterations, base=20 best=20 each).
 // The unit preset is right: 99.93 against cdk's 89.1.
+// Round 563 re-checks, all from the unparked body: 99.93% / 676 bytes / 169 insns, the
+// same single differing instruction (lui dest plus its addiu source); gcc-2.7.2-cdk -O2
+// 89.1 and -O3 58.61, so the cdk number above is not stale. THE ASSEMBLER IS RULED OUT
+// as the cause of the untied pair: tools/maspsx/aspsx/test_la.py records that every ASPSX
+// from 1.07 to 2.86 expands 'la $4,sym' TIED (lui $a0 / addiu $a0,$a0) and only 2.81+
+// turns it into a gp addiu, so the split had to come from cc1 and not from which
+// assembler ran. No fourth permuter run: levers.md o-untied-hi-lo-split-is says no source
+// shape exists for this residual, so a run can only repeat base=20 best=20.
 /*
 extern s32 WorldMapResolveStepAgainstTerrain();
 s32 func_80095CD4(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {

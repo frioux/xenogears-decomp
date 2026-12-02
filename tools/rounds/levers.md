@@ -2761,6 +2761,13 @@ try: preset psyq overlay
   would drop its relocation) lets cc1 hoist the address into a callee-saved register and costs
   2.4 points (97.50% at the same 676 bytes), so a mixed spelling inside one function can be
   load-bearing for the frame's register set even when the alternative looks more uniform.
+  Round 563 rules the ASSEMBLER out as the other half of that question: `tools/maspsx/aspsx/test_la.py`
+  records ASPSX 1.07 / 2.08 / 2.21 / 2.34 / 2.56 / 2.67 / 2.77 / 2.79 all expanding `la $4,sym` TIED
+  (`lui $a0,0x0` / `addiu $a0,$a0,0x0`) and only 2.81+ turning it into one `addiu $a0,$gp,0x0`, so no
+  aspsx version produces the untied pair either - it has to be cc1's RTL, which is why the cdk screen
+  is the only test that matters. The same lane re-measured the park at 99.93% / 676 bytes / 169 insns
+  with cdk at 89.1 (-O2) and 58.61 (-O3), i.e. the recorded cdk score was not stale, so no fourth
+  permuter run is worth making: base=20 best=20 three times is the settled result.
 - id: o-unit-whose-bodies-want | keywords: preset, psyq, typedef
   **A unit whose bodies want 2.6.0 can be SPLIT around a single 2.7.2 holdout** (round 314, `menu/misc7`): `tools/scripts/split_unit.py <unit> --to <fn> --preset Default` writes the N runs, the config ranges and the gears keys, then the head+tail go into the 2.6.0 preset and the holdout's run gets a per-file key on Default. The split itself must be byte-identical (`make check`) before any preset or C change. Two hand fixes are normally needed: `shared_decls` copies typedefs a chunk already carries (delete the prepended copy) and a typedef defined just before the following run is left out of that run (add it).
 - id: o-psy-q-sdk-functions | keywords: preset, psyq
