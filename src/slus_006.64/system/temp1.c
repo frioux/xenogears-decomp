@@ -859,53 +859,57 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023FD8);
 /* Best attempt: 85.83% (704 bytes / 176 insns; the original is 700 / 175). The body is
-   structurally right -- every load, store, mask and call is in place and in order -- and folding
-   the register names out of the two listings leaves 32 differing rows of 208: the residual is
-   register allocation plus the reload interleave it drags in, in three parts.
-   (1) pAnimFile wants s1 and jointTaskSize s0 (this C: the other way round), which renames s0/s1
-   in every later instruction and swaps the first and last prologue save. Both are live across
-   the same two calls and both enter through an arg register, so it is a global-alloc allocno
-   priority tie; a `taskSize` local for the 4th argument does not move it.
-   (2) retail keeps pSpriteData in t0 from `addiu t0,s0,0x38` to the end and reuses the dead s1
-   for pVramData (`lw s1,0x24(t0)`); this C uses a3 for the sprite pointer and t1 for pVramData,
-   and the pVramData load/store pair at 0x24 is the ONE extra instruction (704 vs 700 bytes).
-   (3) the 0x3C/0x40/0xA8/0xAC read-modify-write block: retail materialises 0x7FF80 and 0xFFFF in
-   the delay slot of the first beqz, this C loads them inline, and the two independent loads of
-   each pair are interleaved differently -- a consequence of (1)+(2)'s pressure, not of statement
-   order (the C statement order is already retail's).
-   Also: the 0x3D/0x8D byte copies, `flags` fold (0xA8 bits 30-31 <-> 0xAC bits 0-1) and the two
-   `field_0x7C` stores all match as written.
-   Tried earlier: indexed vs pointer table access, `(offset + base)` spelled as an int sum (this
-   is what fixed the addu operand order, 77.05 -> 85.83) and a `taskSize` local. The call to
-   func_80023468 passes ONE argument in retail (no `move a1,...` before the jal), which is why
-   func_80023468 is defined K&R above; with a prototype the call costs an extra `move`.
-   No permuter (85.83 is far below the 99% gate). Unparking needs `extern SpriteData*
-   D_800C3E1C;` (the g_IsBattle / g_GfxWorkListCapacity externs are already live above).
-   Re-measured 85.83% / 704 bytes / 176 insns this round after unpark - unchanged. New facts,
-   both measured here: (a) the INSTRUCTION MULTISET is identical - folding registers and
-   immediates leaves exactly ONE difference, ours has one extra `nop`, at the point where retail's
-   second mask materialisation (`ori a3,a3,(0x7FF80 & 0xFFFF)`) sits in the `lw v0,0x48(t1)`
-   load-delay slot and ours has a nop there with the `ori` three instructions later; every other
-   row is a register rename (our s0<->s1, a3 vs t0 for the pSpriteData pointer, t1 for pVramData
-   where retail reuses the dead s1, and the two 0x3C/0x40 read-modify-write chains emitted in the
-   other order). So the whole residual is callee-saved hand-out plus one slot - nothing is missing
-   from the source. (b) Preset ruled out with numbers on THIS body: cdk -O2 -G0 85.23, cdk -O3 78.83, gcc-2.6.0 compile-fails, so the unit's XenoGraphics cdk -O2 -G8 is best. The unit runs
-   with -fschedule-insns and -fschedule-insns2, so the two chain orders are the scheduler's.
-   Verdict: GIV_TIE, same class as func_80023804 / func_8002435C above.
-   Re-measured 85.83% / 704 bytes / 176 insns this round, unchanged. One more spelling measured dead:
-   `s32 size; size = jointTaskSize;` then passing `size` to AnimTaskCreate is byte-identical, so a
-   copy does not add the reference that would move the hand-out. Root cause narrowed by hand from the
-   -dl priority formula ((floor_log2(refs)+1)*refs*10000/(live*size)): the 2nd parameter has TWO RTL
-   references here (the offset-table load and AnimTaskCreate's 3rd argument), so it outranks the 4th
-   parameter's single reference and takes the first callee-saved register itself; retail's order is
-   what you get when the 2nd parameter reaches the RTL with ONE reference, and no C spelling consumes
-   pAnimFile once while still passing it to AnimTaskCreate. Same wall as
-   a-qiparam-size-one-pins-the-saved-pair. Also stale above: D_800C3E1C, g_IsBattle and
-   g_GfxWorkListCapacity are all declared live in this file.
-   ROUND 558 un-park re-screen: compiles clean alone, re-scores 85.83 / 704 bytes / 176 insns (one
-   instruction over retail). cdk -O2 -G0 85.23, gcc-2.7.2-psx 84.82, gcc-2.6.0 84.82; no compiler
-   reaches 100.
-
+      structurally right -- every load, store, mask and call is in place and in order -- and folding
+      the register names out of the two listings leaves 32 differing rows of 208: the residual is
+      register allocation plus the reload interleave it drags in, in three parts.
+      (1) pAnimFile wants s1 and jointTaskSize s0 (this C: the other way round), which renames s0/s1
+      in every later instruction and swaps the first and last prologue save. Both are live across
+      the same two calls and both enter through an arg register, so it is a global-alloc allocno
+      priority tie; a `taskSize` local for the 4th argument does not move it.
+      (2) retail keeps pSpriteData in t0 from `addiu t0,s0,0x38` to the end and reuses the dead s1
+      for pVramData (`lw s1,0x24(t0)`); this C uses a3 for the sprite pointer and t1 for pVramData,
+      and the pVramData load/store pair at 0x24 is the ONE extra instruction (704 vs 700 bytes).
+      (3) the 0x3C/0x40/0xA8/0xAC read-modify-write block: retail materialises 0x7FF80 and 0xFFFF in
+      the delay slot of the first beqz, this C loads them inline, and the two independent loads of
+      each pair are interleaved differently -- a consequence of (1)+(2)'s pressure, not of statement
+      order (the C statement order is already retail's).
+      Also: the 0x3D/0x8D byte copies, `flags` fold (0xA8 bits 30-31 <-> 0xAC bits 0-1) and the two
+      `field_0x7C` stores all match as written.
+      Tried earlier: indexed vs pointer table access, `(offset + base)` spelled as an int sum (this
+      is what fixed the addu operand order, 77.05 -> 85.83) and a `taskSize` local. The call to
+      func_80023468 passes ONE argument in retail (no `move a1,...` before the jal), which is why
+      func_80023468 is defined K&R above; with a prototype the call costs an extra `move`.
+      No permuter (85.83 is far below the 99% gate). Unparking needs `extern SpriteData*
+      D_800C3E1C;` (the g_IsBattle / g_GfxWorkListCapacity externs are already live above).
+      Re-measured 85.83% / 704 bytes / 176 insns this round after unpark - unchanged. New facts,
+      both measured here: (a) the INSTRUCTION MULTISET is identical - folding registers and
+      immediates leaves exactly ONE difference, ours has one extra `nop`, at the point where retail's
+      second mask materialisation (`ori a3,a3,(0x7FF80 & 0xFFFF)`) sits in the `lw v0,0x48(t1)`
+      load-delay slot and ours has a nop there with the `ori` three instructions later; every other
+      row is a register rename (our s0<->s1, a3 vs t0 for the pSpriteData pointer, t1 for pVramData
+      where retail reuses the dead s1, and the two 0x3C/0x40 read-modify-write chains emitted in the
+      other order). So the whole residual is callee-saved hand-out plus one slot - nothing is missing
+      from the source. (b) Preset ruled out with numbers on THIS body: cdk -O2 -G0 85.23, cdk -O3 78.83, gcc-2.6.0 compile-fails, so the unit's XenoGraphics cdk -O2 -G8 is best. The unit runs
+      with -fschedule-insns and -fschedule-insns2, so the two chain orders are the scheduler's.
+      Verdict: GIV_TIE, same class as func_80023804 / func_8002435C above.
+      Re-measured 85.83% / 704 bytes / 176 insns this round, unchanged. One more spelling measured dead:
+      `s32 size; size = jointTaskSize;` then passing `size` to AnimTaskCreate is byte-identical, so a
+      copy does not add the reference that would move the hand-out. Root cause narrowed by hand from the
+      -dl priority formula ((floor_log2(refs)+1)*refs*10000/(live*size)): the 2nd parameter has TWO RTL
+      references here (the offset-table load and AnimTaskCreate's 3rd argument), so it outranks the 4th
+      parameter's single reference and takes the first callee-saved register itself; retail's order is
+      what you get when the 2nd parameter reaches the RTL with ONE reference, and no C spelling consumes
+      pAnimFile once while still passing it to AnimTaskCreate. Same wall as
+      a-qiparam-size-one-pins-the-saved-pair. Also stale above: D_800C3E1C, g_IsBattle and
+      g_GfxWorkListCapacity are all declared live in this file.
+      ROUND 558 un-park re-screen: compiles clean alone, re-scores 85.83 / 704 bytes / 176 insns (one
+      instruction over retail). cdk -O2 -G0 85.23, gcc-2.7.2-psx 84.82, gcc-2.6.0 84.82; no compiler
+      reaches 100.
+   
+      ROUND 58x un-park re-screen: compiles clean as live C with the externs already above, re-scores
+      85.83% / 704 bytes / 176 insns, unchanged, so the note stands. The extra instruction is the
+      0x7FF80 `lui`/`ori` pair's nop, not the source; everything else is the s0/s1 hand-out. No
+      permuter (below the 99% gate).
 AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 jointTaskSize) {
     u8* pAnimationOffsets;
     void* pAnimEntry;
@@ -966,8 +970,9 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
     func_80023538(pSpriteData, pAnimEntry);
     func_80024730(pAnimTask);
     return pAnimTask;
-}
-*/
+}*/
+
+
 
 extern void SpriteAllocFromAnimFile(void* pAnimFile, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5);
 
