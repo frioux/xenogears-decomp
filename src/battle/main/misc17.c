@@ -399,6 +399,27 @@ extern u8 g_BattleGearRowValues[];
 //        body is emitted as a multiply with a nop in the latch (98.14%); `bufOff = 0` in the for-init is a source
 //        preheader insn, so it precedes the movables. Needs a shape whose bufOff init is a giv init (0, step 4)
 //        without spending a second byte-offset local.
+//    ROUND 578: re-measured 98.31% / 1440 bytes / 360 insns (retail's exact size), the same three groups.
+//    Four spellings measured, all dead ends - do not re-try these:
+//    1. THE GOTO-LOOP LEVER (round 577's field/misc8 closure) CANNOT APPLY TO THE THIRD LOOP: retail's latch
+//       is a FOR latch with `addiu s2,s2,4` rotated into the `bnez` delay slot, and a goto back edge gets no
+//       rotation (reorg fills its slot from the fall-through, i.e. from after the loop), so the latch shape is
+//       lost; worse, with no NOTE_INSN_LOOP_BEG loop.c never runs on the loop, and the `arg0 * 0x170` chain it
+//       currently hoists into the preheader would be recomputed every iteration (+6 insns per iteration).
+//    2. Hoisting that chain into a SOURCE statement between `i = 0` and `bufOff = 0` (`rowOff = arg0 * 0x170;`
+//       above the loop, `X[rowOff]` in the body) DOES give retail's group order (chain first, then
+//       `move s2,zero`), so the pass-order diagnosis in the round-568/573 notes is confirmed - but it costs a
+//       register: arg0 moves to $s7, the offset takes $s6, the zero-extension is re-materialised inside the
+//       loop instead of being shared, the loop-invariant 0xD takes $s3, and the frame goes to 208:
+//       95.56% / 1444 bytes / 361 insns. The ORDER is reachable; the allocation is not.
+//    3. An empty `do { } while (0);` between `active[i] = 1;` and the rowOff sum (the round-433 sched1 boundary
+//       lever) is a NO-OP here: byte-identical output, 98.31% at 360 insns. So the sum is not sched1-hoisted
+//       above the store; it is genuinely first in the then-arm's RTL block, and reorg's slot filler simply has
+//       nothing earlier to take. That closes the sched1 reading of group (a).
+//    4. The sum inline in the subscript (`g_BattleCharacterRowValues[off + slotOff]`, no `rowOff` local) is
+//       97.69% / 1452 bytes / 363 insns: the sum does land in $v0 exactly as retail has it, but the address
+//       then grows a base-register giv and the frame goes to 208 with arg0 in $s7 - the same tie as (2), so
+//       groups (a) and (b) are one register-pressure mechanism, not two.
 /*
 void func_80091064(u8 arg0) {
     RECT nameRect;
