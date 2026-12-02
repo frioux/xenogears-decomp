@@ -2113,30 +2113,28 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2434);
    `((u8*)&pFrame[2])[n]` spelling compile identically (same 259 insns / 1036
    bytes); the local is kept for readability. */
 
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2704);
-/* Round 427 (redo): re-measured 77.19% / 1036 bytes / 259 insns against
-   retail's 968 / 242, then found the surplus was a SPILL CASCADE, not the
-   allocno permutation the old note blamed:
-   - making the sprite walker the pSprites parameter itself (`pSprites++`, no
-     pSprite local) removed the second sprite register and took it to
-     80.86% / 996 bytes / 249 insns (the body below). pSprites was dead after
-     the preheader but gcc kept a copy in $s7 only to hand it to the cursor in
-     $s1 later; with one value the cursor coalesces, as retail's `addiu
-     s1,s1,116` then `-4(s1)`/`0(s1)` shows.
-   - assigning `flagA = flags & 1` AFTER the limit block (retail's own order)
-     was worth 77.19 -> 79.84 / 1012 / 253 by itself.
-   What is left is 7 instructions and one register short: retail spends its 9
-   callee-saved registers on pValues/sprite-cursor/pFrame/i/numB/numA/animFlags/
-   pTable/flagA, keeps endFrame in $fp and the hoisted constant 1 in a
-   caller-saved $a1 with a `sw/lw 0x48(sp)` pair around each BattleAllocBlock
-   call. Ours spends $s7 on the 1, so flagA is spilled to 0x38(sp) and reloaded
-   for its own test and for both `sb`s, and endFrame lives at 0x30(sp). Every
-   use of the 1 is a literal (inUse/doTransform/doRotate), so there is nothing
-   source-visible to demote it with.
-   Tried and measured on top of the body below: `s32 flagA` (same 79.84 at the
-   time), `u8 flagA` (80.44 / 1000 / 250), and the old `pSprite` local
-   (79.84). `u8 tag` is still the frame-grower (74.76) and the tag reload stays
-   `lw 0x88(sp)` where retail has `lbu`. */
+// Round 552 (redo): re-measured 80.86%, 996 bytes vs retail's 968 / 249 insns vs 242.
+// The guard form in the body is the measured winner: `if (pBlock != NULL) { if
+// (pBlock->tag == 0xFF) goto skip; } else { pBlock = BattleAllocBlock(pPool); }`
+// on BOTH halves. The other form (`if (pBlock == NULL) {alloc} else if (tag)
+// goto`), which is how retail lays the block out, measured 70.59% / 988 bytes /
+// 247 insns here, so do not "fix" it back. The same inversion was worth 10 points
+// on func_800A2434 in this unit (75.12 -> 85.01 there).
+// Residual is one spill cascade, and the evidence is the stack map: retail keeps
+// flagA in $fp and spills endFrame 0x38, countA 0x20, countB 0x28, limit 0x30,
+// pBytes 0x18; ours spills flagA to 0x38 itself, which pushes countA to 0x18,
+// limit to 0x28 and countB to 0x30 (frame size is still retail's 0x78, so only the
+// `sw/lw a3,56(sp)` pair plus one lost register show). Retail's 9 callee-saved
+// registers are pFrame/cursor/pValues/pTable/i/numA/numB/animFlags/flagA, and the
+// hoisted constant 1 rides in $a1 with a `sw/lw 0x48(sp)` pair around each
+// BattleAllocBlock call; ours cannot get the 1 out of a callee-saved register
+// because all three uses are literals (inUse/doTransform/doRotate) with nothing
+// source-visible to demote.
+// Tried and measured on this body: `u8 flagA` 80.44 / 1000 / 250, `u8 tag` 74.76
+// (frame 0x80). Verified retail's own strides so they are not the gap: pFrame
+// `addiu s2,s2,2` then `addiu s2,s2,4` (6 bytes a pass) and the pValues walk
+// `addiu s0,s0,2` per element, both already in the body.
+// lib_gear's identical func_801DFAC4 is parked at 79.40%. 
 /*
 s32 func_800A2704(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData* pData, u32 flags,
                   u32 tag) {
@@ -2262,8 +2260,10 @@ s32 func_800A2704(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData
         pSprites++;
     }
     return 0;
-}
-*/
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2704);
+
+
 
 void BattleFreeAllSpriteBlocks(BattleBlockPool* pPool, BattleSprite* pSprites) {
     BattleBlock* pBlock;
