@@ -375,6 +375,17 @@ int WorldMapInitActorScrollScale(int idx) {
 // volatile store may not fill the jal delay slot where retail keeps the 0xA0 store);
 // volatile on the case-5 rotation store; extern SVECTOR g_WorldMapPathFrame[] plus
 // WorldMapPos g_WorldMapCameraTarget[] (same score, broke WorldMapSnapCameraToPlayer).
+// REDO ROUND re-measured this body at 84.96% / 1068 bytes and adds four measurements:
+// gcc-2.6.0-psx 84.92 (so the 2.6.0 question is closed for this function); the m2c
+// draft's epilogue split (rand() % x into a local, its subtraction stored after the
+// PathFrame/D_8009BD48 updates) is 82.60% / 1072 bytes, i.e. one instruction too many,
+// so the park's single-expression spelling is right; the m2c draft's case-2 statement
+// order (CameraHeight before command/state, which is the order retail's own block shows)
+// compiles BYTE-IDENTICALLY to the park's order, so case 2's displaced zero-store pair is
+// not source order; and case 5 spelled with an explicit s16 temp instead of the pointer
+// local is byte-identical too. lever.py: sched1 and sched2 are both on in this preset, so a
+// displaced store is the scheduler's judgement given our RTL, and this park's -fno-schedule
+// probes (75.94 / 78.09) already showed retail's order is not the unscheduled RTL order either.
 /*
 int func_8007ADD4(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
