@@ -255,6 +255,10 @@ extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int 
 //    ('lui s4' + 'addiu s4,s4,-136' and a separate 'lui v0' + 'lw') because &count and &count-136
 //    are not CSE'd when only one spelling mentions pCount. So the base must be derived FROM the
 //    pCount register (as the parked body does) - which is what forces it before the test.
+// Round 571: re-measured 96.38 / 560 / 140 (the only linkable shape); the 96.62 preheader order
+// costs 4 bytes because the base and the cursor collapse into one 'addiu s2,s4,-136'. No new
+// spelling tried - the two halves of retail's preheader are exclusive from source, as noted above.
+// 96.38%
 /*
 void func_80077884(void) {
     int i;
@@ -306,6 +310,7 @@ void func_80077884(void) {
     ArchiveStartStreamQueue(D_800B2394, 0, 0);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077884);
+
 
 
 
