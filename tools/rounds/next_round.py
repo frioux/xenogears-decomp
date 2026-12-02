@@ -470,9 +470,17 @@ def plan(args, elig, round_no):
              "fresh": ["fresh"], "big": ["big"], "redo": ["redo"]}[args.kind]
     table = list(_mod("tools/scripts/preset_for.py").presets())
     want = args.lanes + args.queue
+    # A class share is only worth reserving for a class that has something to offer. With
+    # fresh/big/redo entirely in cooldown (round 581: 0 eligible in each, 127 parks across
+    # 70 units) the 0.35 park cap left 13 of 19 lane slots unused every round. Renormalise
+    # the shares over the classes that have eligible entries: one available class gets the
+    # whole round, all seven available give exactly the table's behaviour.
+    shares = {c: CLASS_SHARE.get(c, 1.0 - sum(CLASS_SHARE.values())) for c in kinds}
+    open_share = sum(v for c, v in shares.items() if any(s["cls"] == c for s in elig.values()))
     taken, used, tags, out = set(), set(), set(), []
     for cls in kinds:
-        cap = want if args.kind != "auto" or cls not in CLASS_SHARE else max(1, int(want * CLASS_SHARE[cls]))
+        share = shares[cls] / open_share if open_share else 1.0
+        cap = want if args.kind != "auto" or open_share == 0 else max(1, int(want * share))
         for _, unit, funcs in candidate_lanes(cls, elig):
             if len(out) >= want or sum(1 for o in out if o[2] == cls) >= cap:
                 break
