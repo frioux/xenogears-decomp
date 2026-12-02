@@ -886,6 +886,27 @@ void BattleBuildSlotGaugePrims(void) {
 //     after the clut store where retail hoists it before the index chain; arm B's clut folds the
 //     +6 into the displacement. Judge future attempts by the differing-line count, not the fuzzy
 //     percentage (95.46 vs 95.47 here is one register).
+// ROUND 583: un-parked, re-measured 95.47 percent at 2784 bytes / 696 insns (retail's exact
+// size), 134 differing lines - the same body and the same number as round 522. Park stays closed;
+// three measurements added, all against THIS body:
+// (6) THE HAND-OUT DIRECTION of the tie group is the wall, and it is visible in two data points:
+//     ours gives the group's FIRST-born allocno $t8 (this body: for-init order slot, flagsOff,
+//     actorOff -> flagsOff $t8, actorOff $t6; round 522's order slot, actorOff, flagsOff ->
+//     actorOff $t8), so an init permutation only decides WHICH pseudo takes $t8. Retail gives the
+//     LAST-born the LOWEST register (flagsOff $t5, actorOff $t6, pLimit $t7, magic $t8), i.e. the
+//     opposite scan direction; actorOff is the only member whose register is the same in both, which
+//     is why every permutation tried in rounds 488/501/522/583 lands at 134-136 lines and never
+//     below. Same story for the constants, where ours starts the walk one register high
+//     (0x1A $s1, 0x1E $s2, 0xC $s0) and retail starts at $s0.
+// (7) Presets re-screened on this body with try_flags.sh: gcc-2.7.2 94.44, gcc-2.7.2-cdk 84.65
+//     (round 488's 85.51 was a different body), so XenoLibrary / 2.6.0 is confirmed again.
+// (8) The other increment order, `actorOff += 0x1C, slot++, flagsOff += 8` (same last-increment
+//     slot), measures the same 134 differing lines but 95.42 instead of 95.47 - keep
+//     `slot++, actorOff += 0x1C, flagsOff += 8`, which is what the body below has.
+// (9) The first arm's one schedule difference is sched2, not statement order: retail stores
+//     width[slot] before loading g_BattlePrimStartIndex and builds the poly index below the
+//     mult/mfhi chain, ours hoists the prim-index load into the mult's hole. The source already
+//     has the store before the first prim store.
 /*
 void func_80075938(void) {
     s32 slot;
@@ -1017,6 +1038,8 @@ void func_80075938(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80075938);
+
+
 
 
 void BattleDrawFrameScreenMode1(void) {
