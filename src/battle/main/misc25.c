@@ -644,7 +644,6 @@ void BattleSetBlockSlotCommand(u8 *pPool, s32 index, u8 unk2, u8 unk3, s16 x, s1
 //      s0,v0,0xC`) where retail does it in place - the compound-assign spelling does
 //      not move it.
 //  (4) func_800B0B14's result takes $a1 where retail takes $a0 (one row).
-/*
 void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     u16 vec[3];
     s32 i;
@@ -663,7 +662,6 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     s16 rateX;
     s16 rateY;
     s16 rateZ;
-    s32 dy;
     s32 orbitY;
     s32 orbitR;
     BattleBlock *pBlock;
@@ -691,14 +689,13 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
                 if (pActor != NULL) {
                     pSprite = pActor->pSprites;
                     x = (u16)pSprite->pos[0];
-                    dy = (u16)pSprite->pos[1] - (u16)pBlock->targetY;
+                    y = (u16)pSprite->pos[1] - (u16)pBlock->targetY;
                     z = (u16)pSprite->pos[2];
                 } else {
                     x = D_800C3EBE[pBlock->targetX].x;
-                    dy = D_800C3EBE[pBlock->targetX].y - (u16)pBlock->targetY;
+                    y = D_800C3EBE[pBlock->targetX].y - (u16)pBlock->targetY;
                     z = D_800C3EBE[pBlock->targetX].z;
                 }
-                y = dy;
                 if (pTween->targetZ >= 0) {
                     pTarget = g_BattleActors[pTween->targetZ];
                     if (pTarget != NULL) {
@@ -829,8 +826,7 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
         }
     }
     D_800C3B8C = 0;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc25", func_800B026C);
+}
 
 
 
