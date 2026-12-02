@@ -317,7 +317,12 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800731F8);
    the whole story.
    Round 424: re-measured 98.75%/32 bytes (only `lw t0,0(a1)` vs `lw v0,0(a1)`);
    -O3 also 98.75. Below 99 so no permuter. The pick is local_alloc order
-   ($v0 before $t0 in REG_ALLOC_ORDER), out of source reach; see the note above. */
+   ($v0 before $t0 in REG_ALLOC_ORDER), out of source reach; see the note above.
+   Round 550: re-measured 98.75%/32 bytes / 8 insns, only `lw t0,0(a1)` vs `lw
+   v0,0(a1)`; three more shapes byte-identical (a `register u32 v` staged load,
+   a `volatile` word copy). The unit's preset is settled by levers.md
+   'o-281-is-not-an': 2.8.1 drops six matched functions to 61-96%, 2.6.0 to
+   96-99%, cdk compile-fails the unit. Local-alloc pick, no source reach. */
 /*
 void func_800732AC(u32 *p0, u32 *p1, s32 n) {
     n += (s32)p1;
