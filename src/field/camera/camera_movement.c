@@ -140,6 +140,20 @@ extern FieldSceneFlagsView g_SceneFlags __asm__("g_Scene");
    Re-measured (round 511): the parked body compiles and still reproduces 97.30 at
    240 bytes; the `goto bump;` label form between the case bodies (the shared-tail
    lever) measures 97.30 with an identical shape, and gcc 2.7.2-cdk 72.92.
+   Re-measured (round 551) and the residual is now PROVEN a pass the compiler does
+   not perform, not a source shape:
+   - retail is the PER-ARM source with the two bumps' common suffix merged: its
+     case-0 block is retail's own per-arm `lui v1,lw v1` (identical register and
+     position to our per-arm compile) followed by `j` into the tail's `lhu`, i.e.
+     cross-jumping deleted case 0's [lhu,nop,addiu,sh] and kept the load.
+   - our cc1 has cross-jumping (`do_cross_jump`/`find_cross_jump` in cc1's symbol
+     strings) but does not fire here: the per-arm body re-measured this round is
+     94.10 / 256 bytes / 64 insns with case 0's own [lhu,nop,addiu,j;sh] intact,
+     so nothing is merged even with both bumps compiling to the same registers.
+   - an UNUSED READ (`g_FieldScriptVMCurActor->scriptInstructionPointer;` as the
+     last statement of case 0, the only source shape that could leave the load
+     without its lhu) is deleted by dead-code elimination: 97.30 / 240 bytes,
+     byte-identical to the parked body.
 */
 /*
 void func_8008FC4C(void) {
