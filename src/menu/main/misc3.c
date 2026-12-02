@@ -1397,6 +1397,7 @@ void MenuApplySaveSlot(u32* pSrc) {
 // before it changes nothing (the barrier splits the region but the store is already first in the
 // new one), and the other plausible source order - the second `characterWindowBuilt = 0` AFTER
 // MenuLoadWindow2Text - is worse: 96.58% / 360 insns / 1440 bytes.
+// ROUND 582 re-measured this exact body: 98.86% / 361 insns / 1444 bytes against retail's 362 / 1448 under XenoMenu260 - the note's number is current, not stale. Two residuals, unchanged and both allocator/scheduler: (a) ONE instruction, and it is the 4 bytes that keep this body from linking - retail leaves the load-delay nop after 'lw v0,%lo(g_Menu)(v0)' (0x63F8/0x63FC) and stores result = 0 ('sb zero,0x58(sp)') at 0x6430 just before the jal, while this body's scheduler fills that slot with the same store; the arm is otherwise retail's instruction for instruction. (b) THE $s0/$s1 MIRROR: retail keeps noFd (-1, s0 at 0x65E8) and pData (reusing s0 at 0x665C, disjoint lives) in $s0 and retry in $s1, this body mirrors them (retry $s0, noFd/pData $s1). NEW DEAD END measured this round: local DECLARATION order does not move it - moving 'u8* pBuffer; u8* pData;' above 'u_char retry;' is byte-identical (107 differing lines both ways), as expected since cc1 numbers a local pseudo at its first assignment, so only the statement order could flip the pair and the -1 store must precede the open loop. Keep the earlier finds: block layout (cold islands at 0x65A4/0x65B4 before the happy path via 'if (MenuLoadWindow2Text(0x65,...) != 0) goto cardRead;'), the s32 noFd = -1 variable, the explicit 'pData = pBuffer + 0x100;' before the checksum arm, 'u_char sum', and MenuIsSlotUsable declared s32 at the call site. Two permuter runs on this body returned only wrong-code candidates (documented in round 542); do not re-run it.
 /*
 u_char func_801CB304(void) {
     char path[0x40];
@@ -1552,6 +1553,8 @@ u_char func_801CB304(void) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB304);
+
+
 
 
 
