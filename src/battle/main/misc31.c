@@ -287,6 +287,8 @@ void func_800BB350(u32 slot) {
     SpriteData *pSprite;
     u8 saved;
     s32 scale;
+    s32 dx;
+    s32 dy;
     pBase = g_BattleStateWork;
     if (*(SpriteData **)(pBase + slot * 4 + 0x8C8C) != NULL) {
         return;
@@ -786,42 +788,14 @@ void BattleBeginAnimTask(u8 *pEntry) {
 void BattleSetAnimTaskShort(s16 value) {
     D_800C3740 = value;
 }
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BC460);
-// PARK 78.89% at 1664 bytes against retail's 1604 (416 vs 401 insns). FRAME AND EVERY SLOT
-// NOW MATCH RETAIL EXACTLY: vars=232, args=16, regs=10/0, 0x120. Two residuals left, both
-// named below; the old 78.90 note's "24 bytes of unaccounted locals" is SOLVED.
-// THE SLOT RULE, measured with cc1_probe in this unit's compiler (do not re-derive):
-// gcc 2.7.2-cdk allocates an AGGREGATE local's slot at its DECLARATION, in declaration
-// order, but an address-taken SCALAR's slot lazily, at its first address-of, i.e. after
-// every aggregate slot handed out so far. An array or struct is an aggregate even at 4 or
-// 8 bytes: `long x[2]` declared between two aggregates lands mid-frame, `long x` lands at
-// the end. So retail's 0x78/0x7C are NOT two scalars: they are one 8-byte aggregate holding
-// RotTransPers's p and flag, declared between zeroVec and nearMatrix. With `long gteOut[2]`
-// in that spot and sxy as an 8-byte SVECTOR (it must be 8: with 4 the whole run below it
-// moves down by 4) the layout comes out on retail's offsets: total 0x10, groupA 0x20,
-// groupB 0x28, frameMatrix 0x30, projected 0x50, vertex 0x60, sxy 0x68, zeroVec 0x70,
-// gteOut 0x78/0x7C, nearMatrix 0x80, nearScreen 0xA0, nearVec 0xB0, farMatrix 0xB8,
-// farScreen 0xD8, farVec 0xE8, then the two reload spill slots (0xF0 holds &vertex) at
-// 0xF0/0xF4 and the save area at 0xF8. Do not go back to `long sxy` + `long p, flag`.
-// RESIDUAL 1, 15 instructions: each RotTransPers arm is 4 insns long. This body emits
-// `lhu 0x68; addiu -160; sll 16; sra 16` then `sll 18; sra 16; mult`, i.e. it sign-extends
-// the s16 field after the -= 160 and then truncates the *4 product; retail has only the
-// second conversion (`lhu; addiu; sll 18; sra 16; mult`). So retail's source never
-// materialises the s16 intermediate: the low 16 bits of `x - 160` are all either use needs.
-// Resume with the two assignments fused/ordered differently, e.g. keep the subtracted value
-// in an s32 local and write the SVECTOR fields from it, or `sxy.vx = (sxy.vx - 160) * 4`
-// spelled so both stores stay. Retail stores dx then dx*4 to 0x68, so both statements exist.
-// RESIDUAL 2, the far branch's output slot: retail writes and reads that ApplyMatrix result
-// at 0xA0 (the nearScreen slot) and leaves the 0xD8 slot farScreen dead; this body uses
-// farScreen for it. Using nearScreen instead measured 78.83 / 420 differing lines versus
-// 78.89 / 370 here, so re-test both once residual 1 is gone - it is one line each.
-// MEASURED, do not re-derive: the three RotMatrixZYX calls take (SVECTOR *)&D_800C3740 -
-// retail's relocation names D_800C3740, not g_BattleAnimSweepAngle (0x800C373C).
-// D_800C3CDC needs the (s32 *) store cast (the file's extern is u16 for BattleBeginAnimTask).
-// The 0x8C8C sprite-table reach: retail `ori t0,0,0x8C8C; addu v0,a1,t0; lw 0(v0)`, this
-// body `li $7,0x8000; addu; lw 0xC8C(v0)` - same address, one insn cheaper, not steerable
-// from the source (it is *(SpriteData **)(pSlotWork + 0x8C8C) either way).
-// Preset is right: 2.6.0 scores 74.63, -O3 57.54, -G8 does not compile.
+// PARK 87.66% - 1604 bytes and 401 instructions, BOTH IDENTICAL TO RETAIL (this round took it from 78.89 / 416 insns). Frame and every slot already matched; what is left is register allocation, a lh-vs-lhu width and store order.
+// FIXED THIS ROUND, all measured, do not undo:
+// 1. far branch: retail ends with sra (>> 14), NOT / 0x4000 (which emits the bgez/addiu rounding pair), and the scale is built in TWO statements: scale *= 2; then scale = scale * ReadGeomScreen() >> 14. One line both ways moves a sll onto the wrong operand and costs 4 insns.
+// 2. the RotTransPers radius: retail's mult operands are already the *4 values, so the source needs s32 dx/dy: dx = sxy.vx * 4; dy = sxy.vy * 4; sxy.vx = dx; sxy.vy = dy; radius = dx * dx + dy * dy. Writing sxy.vx *= 4 and then radius = sxy.vx * sxy.vx makes gcc materialise an extra sll 16 / sra 16 pair per component (14 insns over the two arms).
+// 3. the three slot-walk pointer pairs must be SEPARATE variables. gcc gives one register per variable and retail has a0/a1 in loop 1, t0/a3 in loop 2, s3/s4 in loop 3 (loop 3 is the only one with calls, hence the callee-saved pair). With one shared pRow/pSlotWork pair the whole function allocates into s-regs and drops to 84.17. Loop 1 and loop 2 may share (measured identical); loop 3 must not.
+// 4. there is NO pWork local: retail re-forms lui/addiu g_BattleStateWork in each loop region, so write (BattleSlotWorkRow *)g_BattleStateWork directly. A pWork copy costs a callee-saved register and spills actorMask (+4 bytes, 84.17 -> 86.26 when removed together with 3).
+// RESIDUAL, in size order: (a) global register permutation - retail keeps actorMask in s3 and pSprite in s0 (30 refs), this body uses s1/s2 and 21; (b) the three vertex stores are lh in retail and lhu here: retail promotes through an int, so try s32 locals or a wider assignment; (c) arms: retail sh's the *4 value in the beqz delay slot and interleaves the mults differently - pure scheduling, -fschedule-insns is on in this unit; (d) the tail (g_BattleAnimGroupStates stores) is ordered differently; (e) the 0x8C8C reach is ori t0,0x8C8C + addu in retail versus li 0x8000 + lw 0xC8C here, same insn count, not steerable; (f) retail writes the far ApplyMatrix result at 0xA0 (the nearScreen slot) and leaves 0xD8 dead; this body uses farScreen.
+// Preset confirmed right (2.6.0 74.63, -O3 57.54, -G8 does not compile).
 /*
 void func_800BC460(u32 actorMask) {
     VECTOR total;
@@ -839,7 +813,6 @@ void func_800BC460(u32 actorMask) {
     MATRIX farMatrix;
     VECTOR farScreen;
     SVECTOR farVec;
-    u8 *pWork;
     u8 *pSlotWork;
     BattleSlotWorkRow *pRow;
     SpriteData *pSprite;
@@ -857,14 +830,17 @@ void func_800BC460(u32 actorMask) {
     s32 distance;
     s32 radius;
     s32 scale;
+    s32 dx;
+    s32 dy;
+    BattleSlotWorkRow *pRowC;
+    u8 *pSlotWorkC;
 
     memset(&total, 0, sizeof(total));
     distance = 0;
     g_BattleAnimStateId = actorMask;
     spriteCount = 0;
-    pWork = g_BattleStateWork;
-    pRow = (BattleSlotWorkRow *)pWork;
-    pSlotWork = pWork;
+    pRow = (BattleSlotWorkRow *)g_BattleStateWork;
+    pSlotWork = g_BattleStateWork;
     for (i = 0, bit = actorMask; i != BATTLE_ACTOR_SLOT_COUNT; i++, bit >>= 1) {
         if ((bit & 1) != 0 && pRow->unk7 == 0) {
             pSprite = *(SpriteData **)(pSlotWork + 0x8C8C);
@@ -890,8 +866,8 @@ void func_800BC460(u32 actorMask) {
     maxZ = total.vz;
     minY = total.vy;
     maxY = total.vy;
-    pRow = (BattleSlotWorkRow *)pWork;
-    pSlotWork = pWork;
+    pRow = (BattleSlotWorkRow *)g_BattleStateWork;
+    pSlotWork = g_BattleStateWork;
     for (i = 0, bit = actorMask; i != BATTLE_ACTOR_SLOT_COUNT; i++, bit >>= 1) {
         if ((bit & 1) != 0 && pRow->unk7 == 0) {
             pSprite = *(SpriteData **)(pSlotWork + 0x8C8C);
@@ -942,11 +918,11 @@ void func_800BC460(u32 actorMask) {
     BattleBuildMatrixFromThreeVectors(&frameMatrix, &groupA, &groupB, &D_800C3730);
     SetRotMatrix(&frameMatrix);
     SetTransMatrix(&frameMatrix);
-    pRow = (BattleSlotWorkRow *)pWork;
-    pSlotWork = pWork;
+    pRowC = (BattleSlotWorkRow *)g_BattleStateWork;
+    pSlotWorkC = g_BattleStateWork;
     for (i = 0, bit = actorMask; i != BATTLE_ACTOR_SLOT_COUNT; i++, bit >>= 1) {
-        if ((bit & 1) != 0 && pRow->unk7 == 0) {
-            pActorSprite = *(BattleActorSprite **)(pSlotWork + 0x8C8C);
+        if ((bit & 1) != 0 && pRowC->unk7 == 0) {
+            pActorSprite = *(BattleActorSprite **)(pSlotWorkC + 0x8C8C);
             if (pActorSprite != NULL) {
                 vertex.vx = pActorSprite->position.xWhole;
                 vertex.vy = pActorSprite->position.yWhole;
@@ -954,28 +930,32 @@ void func_800BC460(u32 actorMask) {
                 RotTransPers(&vertex, (long *)&sxy, &gteOut[0], &gteOut[1]);
                 sxy.vx -= 160;
                 sxy.vy -= 164;
-                sxy.vx *= 4;
-                sxy.vy *= 4;
-                radius = sxy.vx * sxy.vx + sxy.vy * sxy.vy;
+                dx = sxy.vx * 4;
+                dy = sxy.vy * 4;
+                sxy.vx = dx;
+                sxy.vy = dy;
+                radius = dx * dx + dy * dy;
                 if (distance < radius) {
                     distance = radius;
                 }
-                if (pRow->unk8 != 0 && D_800C3688 == 0) {
+                if (pRowC->unk8 != 0 && D_800C3688 == 0) {
                     vertex.vy = pActorSprite->position.yWhole - pActorSprite->height;
                     RotTransPers(&vertex, (long *)&sxy, &gteOut[0], &gteOut[1]);
                     sxy.vx -= 160;
                     sxy.vy -= 164;
-                    sxy.vx *= 4;
-                    sxy.vy *= 4;
-                    radius = sxy.vx * sxy.vx + sxy.vy * sxy.vy;
+                    dx = sxy.vx * 4;
+                    dy = sxy.vy * 4;
+                    sxy.vx = dx;
+                    sxy.vy = dy;
+                    radius = dx * dx + dy * dy;
                     if (distance < radius) {
                         distance = radius;
                     }
                 }
             }
         }
-        pSlotWork += 4;
-        pRow++;
+        pSlotWorkC += 4;
+        pRowC++;
     }
     distance = SquareRoot0(distance);
     if (distance < BATTLE_ANIM_RADIUS_MAX) {
@@ -990,7 +970,8 @@ void func_800BC460(u32 actorMask) {
         groupA.vz = (u16)total.vz - (u16)((VECTOR *)&vertex)->vz;
     } else {
         scale = distance * 0x4000 / BATTLE_ANIM_RADIUS_MAX;
-        scale = scale * 2 * ReadGeomScreen() / 0x4000;
+        scale *= 2;
+        scale = scale * ReadGeomScreen() >> 14;
         *(s32 *)&D_800C3CDC = scale;
         RotMatrixZYX((SVECTOR *)&D_800C3740, &farMatrix);
         farVec.vx = 0;
@@ -1012,9 +993,10 @@ void func_800BC460(u32 actorMask) {
     pGroupStates[0] = groupB.vx;
     pGroupStates[1] = groupB.vy;
     pGroupStates[2] = groupB.vz;
-}
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BC460);
 
-*/
+
 void BattleSetAnimState4(void) {
     if (g_BattleAnimCommandsSuppressed == 0) {
         BattleSetAnimState(4);
