@@ -449,6 +449,23 @@ s32 GfxProjectQuadBanks(Temp2RenderBlock* pBlock, SVECTOR* pFrom, SVECTOR* pTo,
 // POLY_FT4 (the store set names its own fields); addPrim's lw/lw/and/or/sw pair is
 // libgs' macro; on earlier bodies gcc-2.7.2 is 66.10, 2.7.2-cdk 69.97, -O1 69.11,
 // -O3 74.87.
+// Round 552 redo lane: un-parked and re-measured live, still 87.77% / 1084
+// bytes / 271 insns against retail's 274 / 1096, so the numbers above stand.
+//
+// NEW THIS ROUND - the copies retail has that this body lacks ARE HImode
+// narrowing copies, and declaring the destinations narrow does produce them,
+// but every combination measured costs more than the copies pay for:
+//  - s16 u, s16 width, s16 height: 85.38% / 1104 bytes / 276 insns. All three
+//    missing copies appear here (move a3,v1 for u; move tN,v0 followed by
+//    sll 16 / sra 16 for height, exactly retail's shape), but the widening of
+//    the narrow locals in the compare path adds shifts retail does not have.
+//  - s16 u, s16 width, s32 height: 86.19% / 1092 / 273.
+//  - s32 u, s16 width, s32 height: 86.89% / 1080 / 270.
+// Order of work for the next attempt: close the uOffset narrowing first (this
+// body emits sll 16 / sra 16 on the "% 64" result before the sllv; retail
+// narrows nothing and spills a 16-bit local to 0x10(sp)), THEN re-run the type
+// table above, because that 2-insn pair is what makes the narrow-type bodies
+// net negative.
 /*
 void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
                    u_long* pOT, s32 bank) {
@@ -533,6 +550,7 @@ void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_r1", func_800278F8);
+
 
 
 
