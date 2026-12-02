@@ -1285,7 +1285,7 @@ extern void SoundSetCdVolumeWithFade(s32 targetVolume, s32 fadeFrames);
 extern void func_801D43B0(void);
 extern void func_80077AB4(void);
 extern void func_80077884(void);
-extern void func_80085788(void);
+extern void FieldLoadStreamSeds(void);
 
 void FieldRunStreamedSequence(void) {
     RECT rect;
@@ -1342,7 +1342,7 @@ void FieldRunStreamedSequence(void) {
     }
 
     HeapFree(pImage);
-    func_80085788();
+    FieldLoadStreamSeds();
     FieldInitTextRender();
     g_FieldStreamFramePending = 1;
     FieldRestoreFramebuffers();

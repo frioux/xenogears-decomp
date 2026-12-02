@@ -3025,7 +3025,7 @@ void FieldStopSedsPlayback(void) {
     }
 }
 
-void func_80085788(void) {
+void FieldLoadStreamSeds(void) {
     u_long scratch[2]; // unused: reproduces retail's 0x28 frame
     s16 streamId;
     s32 streamIndex;
