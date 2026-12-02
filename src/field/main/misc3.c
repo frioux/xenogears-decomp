@@ -949,24 +949,32 @@ typedef struct {
     /* 0x10 */ s32 unk10;
     /* 0x14 */ s32 unk14;
     /* 0x18 */ s32 unk18;
-    /* 0x1C */ u8 unk1C;
-    /* 0x1D */ u8 unk1D;
-    /* 0x1E */ u8 unk1E;
-    /* 0x1F */ u8 unk1F;
-    /* 0x20 */ u8 unk20;
-    /* 0x21 */ u8 unk21;
-    /* 0x22 */ u8 unk22;
-    /* 0x23 */ u8 unk23;
-    /* 0x24 */ u8 unk24;
-    /* 0x25 */ u8 unk25;
-    /* 0x26 */ u8 unk26;
-    /* 0x27 */ u8 unk27;
-    /* 0x28 */ s16 unk28;
-    /* 0x2A */ s16 unk2A;
-    /* 0x2C */ s16 unk2C;
-} FieldScreenEffectConfig; // Size: 0x2E
+    /* 0x1C */ s32 pad1C;
+} FieldScreenEffectConfig; // Size: 0x20
 
 extern FieldScreenEffectConfig g_FieldScreenEffectConfig;
+
+// The argument record at 0x800B00A0 (misc.c's FieldScriptSetParamsA0 fills it a
+// field at a time; 0x9C..0x9F is the hole between the two records)
+typedef struct {
+    /* 0x00 */ u8 unk0;
+    /* 0x01 */ u8 unk1;
+    /* 0x02 */ u8 unk2;
+    /* 0x03 */ u8 unk3;
+    /* 0x04 */ u8 unk4;
+    /* 0x05 */ u8 unk5;
+    /* 0x06 */ u8 unk6;
+    /* 0x07 */ u8 unk7;
+    /* 0x08 */ u8 unk8;
+    /* 0x09 */ u8 unk9;
+    /* 0x0A */ u8 unkA;
+    /* 0x0B */ u8 unkB;
+    /* 0x0C */ s16 unkC;
+    /* 0x0E */ s16 unkE;
+    /* 0x10 */ s16 unk10;
+} FieldScreenEffectParams; // Size: 0x12
+
+extern FieldScreenEffectParams g_FieldScreenEffectParams;
 
 extern MATRIX D_800AFC30;
 extern s32 D_800AFC44;
@@ -1085,6 +1093,43 @@ extern u8 g_FieldModelSlotScratch[];
 // gcc-2.7.2-cdk, 80.39 under gcc-2.6.0, 70.04 under cdk -G0. The current preset is
 // the best of the four, so the park is not a compiler mismatch - the residual is
 // retail's extra long-lived local ($s5), above.
+// ROUND 559 (un-parked, measured, re-parked): the structure note above about
+// 0x800B0080..0x800B00B1 being ONE object is WRONG. symbol_addrs already has
+// g_FieldScreenEffectParams = 0x800B00A0, and misc.c's FieldScriptSetParamsA0
+// walks exactly the fields retail's store list implies: bytes at +0,+1,+2,+4,+5,
+// +6,+8,+9,+A, s16 at +C,+E,+0x10, size 0x12. Retail's FieldLoad zeroes
+// params.unk9,8,6,5,4,2,1,0 (descending), then params.unk10/E/C, then
+// params.unkA = 0x20, and passes &g_FieldScreenEffectParams as the 10th argument
+// of func_8002709C (0x800B00A0; the old body passed config+0x1C = 0x9C, i.e. the
+// wrong four bytes). Correcting that (config ends at 0x1C, 4-byte hole, params
+// object) measures 81.16% / 3472 bytes / 868 instructions: the old park's exact
+// 3484 came from zeroing four bytes (0x9C..0x9F) retail never touches, so the
+// true source is THREE instructions short of retail and the missing ones are
+// real work, not register choice.
+// Census of what is left (871 lines, 3484 bytes, retail s0-s5 vs our s0-s4):
+//  - ~150 diff lines are RELOCATION SPELLING ONLY (byte-identical after linking):
+//    retail names a splat symbol per field (D_800B0082, 0x84, 0x86, ..., 0xA1..A9,
+//    D_800B0094/98, D_800B00AC/AE/B0) where we write one base + offset. objdiff
+//    counts them, diff_func's D_ folding cannot (our symbol is not a D_ name), so
+//    no realistic spelling of this block can move the percentage. In the config
+//    block retail also materialises base 0x800B0084 into s2 once and does three
+//    stores off it (sh 0(s2), sw 0xC(s2), sb 0x1C(s2)) - the only real shape
+//    difference there.
+//  - the register numbering differs BEFORE retail's $s5 is even live: retail's
+//    quad-loop i is $s4 and $s3 is free there, ours has i in $s3 (and the TIM
+//    loop mirrors it: retail s2=pTimData s3=count s4=i, ours s4=pTimData
+//    s2=count s3=i). So the residual is NOT "one missing long-lived local that
+//    $s5 held": allocno priority order differs from the head of the function, and
+//    the +8-byte frame is its consequence. That reframes the hunt - matching the
+//    head loops' register order is the prerequisite for the tail.
+//  - real shape residuals measured this round: the CLUT loop tests clutLoaded
+//    BEFORE loading texX/texY (retail loads 0, then 6, then 2, then tests); the
+//    spawn arm reads *pSpawn (j) before HeapAlloc where retail reads it after;
+//    the final actor loop swaps the i->$a0 copy and pSpawn's +2 between the j
+//    delay slot and the jal slot.
+// Current best body (more correct, 3 insns short) follows; the older variant that
+// matched retail's 871 exactly is the struct-less one described above - restore it
+// only if exact size matters more than the addresses written.
 /*
 void FieldLoad(void) {
     FieldActor* pActor;
@@ -1271,21 +1316,19 @@ void FieldLoad(void) {
     g_FieldBackgroundR = 0x1E;
     g_FieldScreenEffectConfig.unk4 = 0x140;
     g_FieldScreenEffectConfig.unkE = 0;
-    g_FieldScreenEffectConfig.unk27 = 0;
-    g_FieldScreenEffectConfig.unk26 = 0;
-    g_FieldScreenEffectConfig.unk24 = 0;
-    g_FieldScreenEffectConfig.unk23 = 0;
-    g_FieldScreenEffectConfig.unk22 = 0;
-    g_FieldScreenEffectConfig.unk20 = 0;
-    g_FieldScreenEffectConfig.unk1F = 0;
-    g_FieldScreenEffectConfig.unk1E = 0;
-    g_FieldScreenEffectConfig.unk1D = 0;
-    g_FieldScreenEffectConfig.unk1C = 0;
+    g_FieldScreenEffectParams.unk9 = 0;
+    g_FieldScreenEffectParams.unk8 = 0;
+    g_FieldScreenEffectParams.unk6 = 0;
+    g_FieldScreenEffectParams.unk5 = 0;
+    g_FieldScreenEffectParams.unk4 = 0;
+    g_FieldScreenEffectParams.unk2 = 0;
+    g_FieldScreenEffectParams.unk1 = 0;
+    g_FieldScreenEffectParams.unk0 = 0;
     g_FieldScreenEffectConfig.unk10 = 0;
     g_FieldScreenEffectConfig.unk18 = 0x1000;
-    g_FieldScreenEffectConfig.unk2C = 0;
-    g_FieldScreenEffectConfig.unk2A = 0;
-    g_FieldScreenEffectConfig.unk28 = 0;
+    g_FieldScreenEffectParams.unk10 = 0;
+    g_FieldScreenEffectParams.unkE = 0;
+    g_FieldScreenEffectParams.unkC = 0;
     g_FieldScreenEffectConfig.unkC = 0;
     g_FieldScreenEffectConfig.unkA = 0;
     g_FieldScreenEffectConfig.unk8 = 0;
@@ -1294,7 +1337,7 @@ void FieldLoad(void) {
     g_FieldScreenEffectConfig.unk0 = 0;
     g_FieldScreenEffectEnabled = 0;
     g_FieldScreenEffectConfig.unk14 = 0;
-    g_FieldScreenEffectConfig.unk25 = 0x20;
+    g_FieldScreenEffectParams.unkA = 0x20;
     g_FieldEntryRoutineFinished = 0;
 
     func_800A28D4();
@@ -1306,8 +1349,8 @@ void FieldLoad(void) {
     if (g_FieldScreenEffectEnabled != 0) {
         g_FieldScreenEffectData = func_8002709C(g_FieldScreenEffectConfig.unk0, g_FieldScreenEffectConfig.unk2, g_FieldScreenEffectConfig.unk4, g_FieldScreenEffectConfig.unk6,
                                                 g_FieldScreenEffectConfig.unk8, g_FieldScreenEffectConfig.unkA, g_FieldScreenEffectConfig.unkC, g_FieldScreenEffectConfig.unkE,
-                                                (VECTOR*)&g_FieldScreenEffectConfig.unk10, &g_FieldScreenEffectConfig.unk1C, g_FieldScreenEffectConfig.unk28,
-                                                g_FieldScreenEffectConfig.unk2A, g_FieldScreenEffectConfig.unk2C);
+                                                (VECTOR*)&g_FieldScreenEffectConfig.unk10, &g_FieldScreenEffectParams, g_FieldScreenEffectParams.unkC,
+                                                g_FieldScreenEffectParams.unkE, g_FieldScreenEffectParams.unk10);
     }
     HeapChangeCurrentUser(8, 0);
 
