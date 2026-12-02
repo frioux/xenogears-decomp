@@ -493,53 +493,62 @@ void MenuDrawStatTable(s32 arg0, u_char arg1, s32 arg2, s32 arg3) {
 // group (0 the character's own equipment, 1 and 2 the two gear panels), arg2 reads
 // the ids the panel itself holds instead of the live records, and arg3 takes the
 // names from the character's gear rather than the character.
-// PARKED best size: 2144 bytes / 536 insns = RETAIL'S EXACT SIZE, 226 differing lines, under
-// XenoMenu260 (gcc 2.6.0) - the body below, which spells the row dispatch as a `switch (i)`.
-// objdiff prints only 64.99% for it because the arms are laid out in a different order, so judge
-// this body by the byte count and the differing-line count, not the percentage (levers.md:
-// objdiff's fuzzy number is not monotone). The same body with the dispatch written as an
-// if/else-if chain measures 91.59% at 2140 bytes / 535 insns and 232 differing lines - one
-// instruction SHORT of retail, which is what makes the switch the better base.
-// FIXED this round (worth 90.50 -> 91.59 on the if-chain body, and it is why the switch body now
-// has retail's exact size): arg0 is a `u_char` PARAMETER, not `s32 arg0` masked with `& 0xFF` at
-// every use. A QI parameter makes gcc emit retail's prologue exactly - `sw s1 / move s1,a0 /
-// sw s4 / move s4,a1` at the very top, then `lui a1,%hi(g_Menu)` (a1 is free once arg1 has been
-// copied out) - where the s32 spelling left the parameter copy sunk to its first use, put
-// g_Menu in t0 and rotated every later callee-saved assignment by one (318 differing lines).
-// REMAINING residuals, all measured:
-// - the dispatch ORDER. Retail's loop head is `beqz s0 -> case 0` (out of line), then a SIGNED
-//   range test on i (`bltz s0` / `slti v0,s0,5` / `beqz v0` -> the loadImage chain), then
-//   `j <the i == 4 test>` with `li v0,4` in the delay slot. Our switch - case 0, case 4, default,
-//   with the case-4 arm falling through into default - gives the right branch direction and the
-//   right sizes (`beqz s0` / `li v0,4` / `beq s0,v0`) but no range test. A range test needs
-//   case labels for 1..3 as well, and a 5-case dense switch makes 2.6.0 emit a JUMP TABLE, which
-//   retail does not have (no `jr` anywhere in the stub), so the original is a switch this C
-//   cannot express yet. An if/else-if chain (`if (i == 0) ... else if (i == 4 && arg3 == 0) skip
-//   ...`) compiles to `bnez s0` (mirrored) and no range test.
-// - the callee-saved rotation: retail keeps TextureX base=$s6, Glyph base=$s5, the pExtraId
-//   cursor=$s4 (the register arg1's raw value vacates), arg1&0xff=$s7; ours gives Glyph=$s4,
-//   TextureX=$s5, arg1&0xff=$s6, cursor=$s7, i.e. the four rotate by one. The cursor's load is
-//   also hoisted into the loop-entry `beqz` delay slot where retail has a `nop` and loads it last
-//   in the preheader (`lw s4,0x40(sp)` after `move s1,zero`). Not yet read with -dl/-dg.
-// - the i == 4 arm: retail forms the poly address (`renderContext * 0x28 + panel + i * 0x80`)
-//   ONCE and stores tpage/clut/u/v through it, and its `addu` order is `addu a0,s1,a0` then
-//   `addu v0,v0,a0`; ours re-forms the address per store and swaps both operands. Same for the
-//   four vertex reads (`lbu a0,0(s5)` off the Glyph walker in retail).
-// - rowX: retail stores it with `sw` into 0x28(sp) (with 0x2C left empty, rowTableOfs at 0x30)
-//   and reloads with `lhu a1,0x28(sp)`; a u16 local gives `sh` (2 lines), a u32 local gives
-//   `lw`+`andi` and 2152 bytes / 538 insns. No spelling found for sw-store + lhu-load.
-// - `sw s1,0x50(sp)` (the masked arg0 the i == 4 arm re-reads) sits before the two table bases
-//   here and after them in retail.
-// - retail names the texture-X table D_801EA584 where this file calls it g_MenuNameTextureX:
-//   same address, so it costs 2 diff lines and no bytes.
-// Measured dead this round: `u_char rowGroup = arg1;` used everywhere instead of arg1 (byte
-// identical), `s32 arg0` (90.50), -O1 63.48, -O3 90.50, gcc 2.7.2 90.35, 2.7.2-cdk 80.65, and a
-// 4-minute permuter run (base 5420 -> best 4965) whose only find was the u_char arg0 parameter.
-// Ghidra/asm facts worth keeping: pEquipmentPanel is a 0x2AC buffer of 5 MenuString plus its own
-// id copies; g_MenuNameTextureX is s32[] (lw, stride 4); g_MenuGlyphSjisTable is read as u8 with
-// stride 4; D_801E9D88 is u16[][2] with stride 4; rect.x = 0x140 + ((i / 2) & 1) * 0x20 and
-// rect.y = 0x27 + (i / 4) * FONT_LETTER_HEIGHT; the polys of one MenuString start at 0x200 and
-// are 0x28 bytes each (u0 0xC, u1 0x14, u2 0x1C, u3 0x24, clut 0xE, tpage 0x16).
+// PARK 93.56% / 2140 bytes / 535 insns (retail 2144 / 536), 220 differing lines, under
+// XenoMenu260 (gcc 2.6.0). Body below = the row dispatch spelled as an if/else chain;
+// the switch spelling of the same body is 64.99% at retail's exact 2144 / 536 because
+// gcc lays the arms out in a different order (judge by the instruction diff, not the
+// percentage - levers.md: objdiff's fuzzy number is not monotone). Re-measured this
+// round from a clean un-park: the if-chain was 91.59 / 2140 / 535 / 232 lines, and
+// spelling the gear arm as `else if (arg1 == 0) { i == 1 ... } else { ...i - 1 }`
+// instead of `else if (arg1 != 0) {...} else if (i == 1) {...} else {...}` (same
+// semantics, and it puts the arms in retail's address order: accessor, i==1, i!=1,
+// then arg1!=0 out of line) bought 91.59 -> 93.56 and 232 -> 220 differing lines.
+// REMAINING residuals, all measured this round:
+// - the loop head. Retail: `beqz s0 -> case 0` (out of line) / `li v0,2` in the slot,
+//   then a SIGNED range test (`bltz s0` / `slti v0,s0,5` / `beqz v0` -> the tail), then
+//   `j <the i == 4 test>` with `li v0,4` in the slot. Ours: `bnez s0` (mirrored, no
+//   range test, 1 instruction short overall). That is gcc's sparse-switch tree and a
+//   5-case dense switch makes 2.6.0 emit a jump table, which retail does not have (no
+//   `jr` anywhere in the stub) - see the old note's analysis, unchanged.
+// - the callee-saved ROTATION, the largest remaining block (~40 lines): retail
+//   TextureX base=$s6, Glyph base=$s5, arg1&0xff=$s7, pExtraId cursor=$s4; ours
+//   Glyph=$s4, TextureX=$s5, arg1&0xff=$s6, pExtraId=$s7, i.e. retail's set rotated by
+//   one with the cursor moved from the front to the back. First -da -dl -dg read this
+//   round (cc1 2.6.0 -O2 -G8 on build/src/menu/main/misc8.c.i in the container):
+//   `26 regs to allocate: 360 89 87 638 640 132 86 217 71 90 461 439 137 215 85 84 82
+//   77 83 88 73 75 81 79 393 80`, dispositions `89 in 16` (i, 72 refs / 366 insns),
+//   `86 in 18` (pHeap, 24 / 371), `71 in 17`, `137 in 19` + `217 in 19`, `73 in 20`,
+//   `439 in 21`, `215 in 22`, and NOTHING in 23: our pExtraId is a loop-block-local
+//   pseudo that local-alloc hands $s7, where retail's came out of global-alloc in $s4
+//   by REUSING the register arg1's raw value vacates (`andi s7,s4,0xff` kills arg1
+//   before retail's `lw s4,0x40(sp)`). In our stream the cursor's `lw` is scheduled
+//   BEFORE that `andi` (reorg puts it in the loop-carried `beqz` slot where retail has
+//   a `nop`), so the two live ranges overlap and the reuse is impossible. Unresolved:
+//   how to make the def land after arg1's last use.
+// - the i == 4 arm's address arithmetic (~30 lines): retail forms `a0 = s1 + a0`
+//   (string offset + panel base, addu dst a0 operands s1,a0 -> INDEX first) and then
+//   `v0 = v0 + a0` (+ renderContext * 0x28), once, and stores tpage/clut/u/v through
+//   it; ours folds to `v0 = v0 + s1` then `a0 = a0 + v0` (base last). Same value,
+//   different association, so the C expression tree differs, not just the spelling.
+//   Retail's grouping is what `pString = &panel->strings[i]; pString->polys[ctx].uN`
+//   would give, but retail re-derives `panel + strOffset` after every store (a pointer
+//   store forces a g_Menu reload), so a pointer local is not it.
+// - rowX (u16, 0x28(sp)): retail stores it with `sw` and reads it back with `lhu`;
+//   `u16` gives `sh` (2 lines) and `u32` gives `lw` + `andi` at 2152 bytes / 538 insns
+//   (re-measured this round, 93.10%). No spelling found for sw-store + lhu-load.
+// - `sw s1,0x50(sp)` (the masked arg0 the i == 4 arm re-reads) sits after the two
+//   table bases here and before them in retail; retail names the texture-X table
+//   D_801EA584 where this file calls it g_MenuNameTextureX (same address, 2 lines).
+// Measured dead before this round (kept so it is not re-tried): `u_char rowGroup =
+// arg1;` everywhere (byte identical), `s32 arg0` (90.50), -O1 63.48, -O3 90.50,
+// gcc 2.7.2 90.35, 2.7.2-cdk 80.65, and a 4-minute permuter run (base 5420 -> best
+// 4965) whose only find was the u_char arg0 parameter.
+// Ghidra/asm facts worth keeping: pEquipmentPanel is a 0x2AC buffer of 5 MenuString plus
+// its own id copies; g_MenuNameTextureX is s32[] (lw, stride 4); g_MenuGlyphSjisTable is
+// read as u8 with stride 4; D_801E9D88 is u16[][2] with stride 4; rect.x = 0x140 +
+// ((i / 2) & 1) * 0x20 and rect.y = 0x27 + (i / 4) * FONT_LETTER_HEIGHT; the polys of one
+// MenuString start at 0x200 and are 0x28 bytes each (u0 0xC, u1 0x14, u2 0x1C, u3 0x24,
+// clut 0xE, tpage 0x16). The masked arg3 lives in $s3 in both, pHeap in $s2, i in $s0.
 /*
 void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     s32 rowCount;
@@ -583,8 +592,7 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     pHeap = HeapAlloc(0x3F6, 0);
     pExtraId = pExtraIds;
     for (i = 0; i < rowCount; i++) {
-        switch (i) {
-        case 0:
+        if (i == 0) {
             if (arg1 != 2) {
                 if (arg3 == 0) {
                     ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[0].width = SystemRenderStringEntry(GetWeaponName(pWeaponIds[0]), pHeap, 0x24, 0);
@@ -596,30 +604,26 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
             } else {
                 ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[0].width = SystemRenderStringEntry(GetGearWeaponName(pExtraIds[0]), pHeap, 0x24, 0);
             }
-            break;
-        case MENU_EQUIPMENT_ROW_COUNT - 1:
+        } else if (i == MENU_EQUIPMENT_ROW_COUNT - 1 && arg3 == 0) {
             // The character panel's fifth row is left empty.
-            if (arg3 == 0) {
-                break;
-            }
-            // falls through to the default arm
-        default:
+        } else {
             if (arg1 < 2) {
                 if (arg3 == 0) {
                     ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetAccessoryName(pAccessoryIds[i - 1]), pHeap, 0x24, i % 2);
-                } else if (arg1 != 0) {
-                    ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetGearAccessoryName(pAccessoryIds[i - 1]), pHeap, 0x24, i % 2);
-                } else if (i == 1) {
-                    ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetGearWeaponName(pWeaponIds[3]), pHeap, 0x24, 1);
+                } else if (arg1 == 0) {
+                    if (i == 1) {
+                        ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetGearWeaponName(pWeaponIds[3]), pHeap, 0x24, 1);
+                    } else {
+                        ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetGearAccessoryName(pAccessoryIds[i - 2]), pHeap, 0x24, i % 2);
+                    }
                 } else {
-                    ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetGearAccessoryName(pAccessoryIds[i - 2]), pHeap, 0x24, i % 2);
+                    ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetGearAccessoryName(pAccessoryIds[i - 1]), pHeap, 0x24, i % 2);
                 }
             } else if (arg3 == 0) {
                 ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetWeaponName(*pExtraId), pHeap, 0x24, i % 2);
             } else {
                 ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetGearWeaponName(*pExtraId), pHeap, 0x24, i % 2);
             }
-            break;
         }
         if (i & 1) {
             loadImage = 1;
@@ -666,6 +670,7 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     HeapFree(pHeap);
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc8", func_801D8EA4);
+
 
 
 
