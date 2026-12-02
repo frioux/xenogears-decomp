@@ -881,7 +881,18 @@ extern u8 ControllerStickToAnalogY(s32 buttonState);
    actor takes controller 1; a digital pad's sticks come straight from the axis
    globals, an analog one's from the button state. The four input ramps charge one
    direction at a time and decay the rest, and (right - left, up - down) becomes the
-   movement vector. */
+   movement vector.
+   Round 559 (redo lane) re-measured 99.50 live and tried three more spellings of
+   the (1) RMW: reusing the function's top-of-function `flags` local
+   (`flags = (flags & ~0x20000) | ...; p->flags = flags;`) reads 99.70% only
+   because gcc drops retail's reload of 0xD0 - 1968 bytes / 490 insns, 4 bytes
+   SHORT, so it can never link; `flags = p->flags;` above the same statement
+   keeps the reload and the size (99.48); `| ((g << 17) & 0x20000)` costs an
+   extra `lui 0x2 / and` (99.39, 1976). The reuse spelling that does bring
+   retail's `lw a0/and a0,a0,v1` pair back still lands the AND's result in $v1,
+   i.e. the nesting argued in (1) again, and no permuter leg is left on it (three
+   runs, all base == best). */
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc3", func_80076884);
 /*
 s32 func_80076884(BattleActor* p) {
     u16 buttons;
@@ -1115,7 +1126,6 @@ s32 func_80076884(BattleActor* p) {
         }
     }
 }*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc3", func_80076884);
 
 
 extern u8 g_BattleFacingUpdateEnabled;
