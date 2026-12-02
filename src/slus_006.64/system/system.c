@@ -712,6 +712,31 @@ void SystemStringSetCurrentData(SystemString* pString, void* pData) {
 //    `lbu v1,0x1(a1)` for the 0xF sub-opcode) and case 0x2's offset-1 read want one,
 //    so a pointer local is not the shape; the residual register tie in (c) above
 //    stays open.
+// ROUND 555, re-measured from the un-parked body: 512 insns / 2048 bytes, 87.82%
+// (retail 508 / 2032, frame 0x48 vs this body's 0x40). Everything in the round-445
+// and round-458 notes still holds; only the item below is new.
+// NEW, and it matched: the row block's index is its OWN s32 local, not the u16
+// `index` the script arms use. Retail loads the field with `lh` (0x246DC) and
+// keeps row in a3 with the index in t0; `u16 index = pString->charIndex` makes cc1
+// emit `lhu` and swap the two registers. A separate `s32 charIndex` reproduces
+// retail's load and roles and takes the whole row block to instruction-exact
+// (87.71 -> 87.82). The u16 `index` must stay for the script arms: case 0x5's
+// `sltiu` and its andi 0xffff depend on it.
+// TRIED THIS ROUND AND REJECTED:
+// - a `u8* pScript = pString->pCur` local at the loop head used ONLY for the
+//   opcode read and the 0xF sub-opcode read (retail holds pCur in a1 across the
+//   dispatch): no change at all, 87.82 / 512. gcc CSEs it back to the field.
+// - permuter, 4 min -j 2: base=7507 best=6527 PERMUTER_BETTER, but its edit moved
+//   case 0xF's `g_ControllerButtonMappings[pCur[2]]` read AFTER the `pCur += 2`
+//   store, i.e. it reads the wrong byte. Wrong code, not ported.
+// - cc1_probe with four spellings of the opcode read (unsigned-int:8 bitfield
+//   struct, plain byte struct, u8 pointer, bitfield through a byte-pointer cast):
+//   none emits the andi 0xFF + andi 0xFFFF pair. Round 458's verdict stands.
+// STILL OPEN: 4 instructions over. Retail has EIGHT jal sites to this body's SIX,
+// so its cross-jumping kept two GetStringEntry/SetCurrentData sites apart that
+// this body merges (case 0x5's bridge call and the number-glyph arms). That, the
+// 8-byte frame gap and the loop-head register tie are one problem: retail's source
+// had more live pseudos, which is why it spills two more vars and holds pCur in a1.
 /*
 void func_80033DF0(SystemString* pString) {
     s32 count;
@@ -722,6 +747,7 @@ void func_80033DF0(SystemString* pString) {
     u16 width;
     u16 opcode;
     s32 row;
+    s32 charIndex;
     void* pData;
 
     count = pString->unk69;
@@ -747,12 +773,12 @@ void func_80033DF0(SystemString* pString) {
         }
 
         row = pString->rowCount % (pString->maxChars + 1);
-        index = pString->charIndex;
-        pString->pChars[index].textureV = row / 2 * SYSTEM_GLYPH_STRIP_HEIGHT + pString->textureY;
-        pString->pChars[index].clut = (row & 1) ? g_SystemPalette2 : g_SystemPalette1;
-        pString->pChars[index].paletteIndex = row & 1;
-        pString->pChars[index].unk5B = row;
-        pString->pChars[index].imageRect.y = pString->textureY + row / 2 * SYSTEM_GLYPH_STRIP_HEIGHT;
+        charIndex = pString->charIndex;
+        pString->pChars[charIndex].textureV = row / 2 * SYSTEM_GLYPH_STRIP_HEIGHT + pString->textureY;
+        pString->pChars[charIndex].clut = (row & 1) ? g_SystemPalette2 : g_SystemPalette1;
+        pString->pChars[charIndex].paletteIndex = row & 1;
+        pString->pChars[charIndex].unk5B = row;
+        pString->pChars[charIndex].imageRect.y = pString->textureY + row / 2 * SYSTEM_GLYPH_STRIP_HEIGHT;
     }
 
     if (pString->waiting != 0) {
