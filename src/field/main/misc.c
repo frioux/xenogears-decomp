@@ -1987,6 +1987,16 @@ extern void FieldSnapPartyToPlayer(void);
 // Body kept as-is: the round-397/414 shape plus the in-place subexpression for the found
 // arm described at the end of the note above, which is what closed the addu coin flip to
 // 99.97 (14 -> 12 differing lines).
+// Round 563: 99.97% / 776 bytes / 194 insns / vars=32 / args=16 / 12 differing lines, all
+// six spill operands 8 high - unchanged, and the "address constant" guess round 428 left
+// open is now CLOSED by measurement: adding `s32* pMaxInstructionCount;` (declared last,
+// = &g_FieldScriptMaxInstructionCount before the loop, stored through in the epilogue so
+// it is live across every call) compiles back to the SAME 194 insns and the SAME
+// vars=32 with no fourth $sp slot - gcc folds the address into the store and never
+// creates a pseudo for it, so there is no alter_reg slot for reload to rematerialise.
+// permute.sh re-confirmed broken on this unit ("conversion to non-scalar type requested"
+// at two lines of the randomized temp), so no permuter run.
+// 99.97%: 776 bytes / 194 insns = retail exact both; the residual is ONE thing, the frame.
 /*
 void func_8008B978(int characterId) {
     FieldActor* pPrevFieldActor;
