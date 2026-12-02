@@ -271,7 +271,7 @@ s32 func_80088B40(s32 arg0) {
 
         pWalk = g_WorldMapSpriteSetIds;
         do {
-            WorldMapSetSpriteSetParent(0x45, *pWalk++);
+            WorldMapSetSpriteSetParent(WORLD_MAP_PLAYER_SCENE_LAYER, *pWalk++);
         } while (*pWalk != endId);
     }
     pGroup = g_WorldMapGroups;
@@ -283,7 +283,7 @@ s32 func_80088B40(s32 arg0) {
         pActor->y = 0;
         result = 1;
     } else {
-        pGroup[0x45].hidden = 1;
+        pGroup[WORLD_MAP_PLAYER_SCENE_LAYER].hidden = 1;
         if (g_WorldMapSpriteSetIds[0] != WORLD_MAP_SPRITE_SET_ID_END) {
             pIds = g_WorldMapSpriteSetIds;
             do {
@@ -293,7 +293,7 @@ s32 func_80088B40(s32 arg0) {
         }
         result = 3;
     }
-    pGroup += 0x45;
+    pGroup += WORLD_MAP_PLAYER_SCENE_LAYER;
     pGroup->pos.x = pActor->x >> 12;
     pGroup->pos.y = pActor->y >> 12;
     pGroup->pos.z = pActor->z >> 12;
