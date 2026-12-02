@@ -3106,7 +3106,7 @@ void func_80085788(void) {
         pTable = g_FieldSedsEntries;
         sentinel = 0xFFFF;
     scan:
-        pEntry = (FieldUnk800AE060*)(i * 4 + (u32)pTable);
+        pEntry = (FieldUnk800AE060*)(i * sizeof(FieldUnk800AE060) + (u32)pTable);
         while (1) {
             if (pEntry->frameOffset == sentinel) {
                 break;
