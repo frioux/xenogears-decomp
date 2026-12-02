@@ -108,6 +108,8 @@ extern s16 g_WorldMapCameraRot;
 // address of a struct-typed symbol survives gcc's `*&x` fold where the address of the
 // plain global does not, and case 4 of func_8007ADD4 keeps that address in a register.
 extern WorldMapPos g_WorldMapCameraTargetTriple __asm__("g_WorldMapCameraTarget");
+extern WorldMapPos g_WorldMapScrollTriple __asm__("g_WorldMapScrollX");
+extern WorldMapPos g_WorldMapScrollTargetTriple __asm__("g_WorldMapScrollTargetX");
 extern s16 g_WorldMapViewRotationY;
 extern s16 g_WorldMapViewRotationZ;
 // the two offsets accumulated by the random jitter below: [0] the path frame
@@ -412,11 +414,41 @@ int WorldMapSnapCameraToPlayer(int idx) {
 // `lh a0,2(s3)` (`((s16 *)pScratch)[1]`), not `pScratch[0] >> 16`. The honest form
 // measured worse in round 442 (69.91% / 1188 bytes with the rest also rewritten), so
 // the parked body is kept as it measured; fix it when the register shape is solved.
+// PARKED 81.96% (1172 bytes / 293 insns = retail's exact size and count). The body is
+// instruction-identical to retail except that retail keeps pPlayer in $s2 and
+// &g_WorldMapCameraTargetZ in $s1 where ours has them mirrored ($s1/$s2), plus the two
+// jump-table operands (retail names jtbl_8006FD58/jtbl_8006FD70, ours says .rodata+0x108
+// /+0x120 - those ARE retail's internal offsets, so the table layout is right now that
+// round 540 gave misc5_b a rodata range starting at 0x8006FC50). So this is a pure
+// global-alloc tie: pScrollZ($s0) > pPlayer($s1) > camZ($s2), retail wants
+// pScrollZ($s0) > camZ($s1) > pPlayer($s2).
+// WHAT CLOSED THE PREVIOUS 74.45%: (1) `&g_WorldMapCameraTargetTriple.z` /
+// `&g_WorldMapScrollTargetTriple.z` field addresses of struct-typed aliases give retail's
+// $s0/$s1 pairs, the 4th saved register and the 48-byte frame; the same for
+// g_WorldMapScrollZ, formed as &g_WorldMapScrollTriple.z, which is what puts the
+// accumulator in $a1 instead of $at. (2) `nTargetZ = *pScrollZ;` before
+// `*pScroll += pScratch[2];` hoists the target load into retail's slot before the addu
+// (removes both load-delay nops). (3) `nOffset = pPlayer->unk50;` shared by the
+// path-point index and the `& 0xFFF` interpolation argument removes a reload of unk50
+// (1176 -> 1172 bytes). (4) `g_WorldMapPathFrame[0].vx = ((s16 *)pScratch)[1];` - retail
+// emits `lh a0,2(s3)` there, not a shift of pScratch[0].
+// REMAINING RESIDUAL, exactly: the pPlayer/camZ hand-out above. Same 1172 bytes, so a
+// spelling that flips the pair closes the function (objdiff would read 100.00 then except
+// for the two jtbl operands, i.e. check_bin's JTBL case).
+// Measured and rejected this round: scalar `s32 *p = &g_WorldMapScrollTargetZ;` locals are
+// folded back to bare symbol refs (1184 bytes, the old 74.45-era shape); forming
+// `*pScroll` for g_WorldMapScrollZ without the nTargetZ temp leaves two nops (1184);
+// reading `pPlayer->unk50` twice instead of through nOffset costs the reload (1176).
 /*
 s32 func_8007C7D8(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
     WorldMapTrackPoint *pPoint;
     s32 *pScratch = (s32 *)PSX_SCRATCH; // interpolated position (16.16), then the wrap delta
+    s32 *pScrollZ;
+    s32 *pCamZ;
+    s32 *pScroll;
+    s32 nTargetZ;
+    s32 nOffset;
     s16 nCommand;
     s32 jitter;
 
@@ -471,13 +503,18 @@ s32 func_8007C7D8(s32 idx) {
         // fallthrough
     case 0:
     moveCamera:
+        pScrollZ = &g_WorldMapScrollTargetTriple.z;
+        pCamZ = &g_WorldMapCameraTargetTriple.z;
+        pScratch[2] = *pScrollZ - *pCamZ;
         pScratch[1] = 0;
         pScratch[0] = 0;
-        pScratch[2] = g_WorldMapScrollTargetZ - g_WorldMapCameraTargetZ;
         WorldMapWrapDelta(pScratch);
-        g_WorldMapScrollZ += pScratch[2];
-        g_WorldMapCameraTargetZ = g_WorldMapScrollTargetZ;
-        pPoint = &g_WorldMapCameraPathPoints[33 + (pPlayer->unk50 >> 12)];
+        pScroll = &g_WorldMapScrollTriple.z;
+        nTargetZ = *pScrollZ;
+        *pScroll += pScratch[2];
+        *pCamZ = nTargetZ;
+        nOffset = pPlayer->unk50;
+        pPoint = &g_WorldMapCameraPathPoints[33 + (nOffset >> 12)];
         break;
     case 3:
         pPlayer->unk7C = 0xF000;
@@ -502,14 +539,18 @@ s32 func_8007C7D8(s32 idx) {
         pPlayer->state = 1;
         goto moveCamera;
     case 6:
+        pScrollZ = &g_WorldMapScrollTargetTriple.z;
+        pCamZ = &g_WorldMapCameraTargetTriple.z;
+        pScratch[2] = *pScrollZ - *pCamZ;
         pScratch[1] = 0;
         pScratch[0] = 0;
-        pScratch[2] = g_WorldMapScrollTargetZ - g_WorldMapCameraTargetZ;
         WorldMapWrapDelta(pScratch);
-        g_WorldMapScrollZ += pScratch[2];
+        pScroll = &g_WorldMapScrollTriple.z;
+        nTargetZ = *pScrollZ;
+        *pScroll += pScratch[2];
         g_WorldMapCameraTarget = g_WorldMapScrollTargetX;
         g_WorldMapCameraTargetY = g_WorldMapScrollTargetY;
-        g_WorldMapCameraTargetZ = g_WorldMapScrollTargetZ;
+        *pCamZ = nTargetZ;
         pPlayer->unk50 += pPlayer->unk58;
         if (pPlayer->unk50 >= 0x4801) { // past the end of the walk
             pPlayer->unk58--;
@@ -517,20 +558,21 @@ s32 func_8007C7D8(s32 idx) {
                 pPlayer->unk58 = 0;
             }
         }
-        pPoint = &g_WorldMapCameraPathPoints[47 + (pPlayer->unk50 >> 12)];
+        nOffset = pPlayer->unk50;
+        pPoint = &g_WorldMapCameraPathPoints[47 + (nOffset >> 12)];
         break;
     default:
         goto skipPath;
     }
     if (pPoint[2].unk6 != -1) {
-        WorldMapInterpolateQuadraticVector(pPlayer->unk50 & 0xFFF, (s16 *)pPoint,
+        WorldMapInterpolateQuadraticVector(nOffset & 0xFFF, (s16 *)pPoint,
                                            (s16 *)&pPoint[1], (s16 *)&pPoint[2], pScratch);
         D_8009BD4C = 0;
         D_8009BD48 = 0;
         D_8009BD58 = 0;
         D_8009BD50 = 0;
         D_8009BD54 = -0x1000;
-        g_WorldMapPathFrame[0].vx = pScratch[0] >> 16;
+        g_WorldMapPathFrame[0].vx = ((s16 *)pScratch)[1];
         D_8009BD44 = -(pScratch[2] >> 16);
         D_8009BD4A = g_WorldMapCameraTargetY >> 12;
         D_8009BD42 = pScratch[1] >> 16;
@@ -540,10 +582,11 @@ s32 func_8007C7D8(s32 idx) {
 skipPath:
     jitter = rand() % (pPlayer->unk7C >> 12) - (pPlayer->unk7C >> 13);
     ((u16 *)pScratch)[0x51] = jitter;
-    D_8009BD42 += jitter;
+    D_8009BD42 += ((u16 *)pScratch)[0x51];
     D_8009BD4A += ((u16 *)pScratch)[0x51];
     return 1;
-}*/
+}
+*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5_b", func_8007C7D8);
 
 int WorldMapInitGroup4Actor(int idx) {
