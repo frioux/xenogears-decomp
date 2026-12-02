@@ -737,20 +737,44 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
 // Shipping mechanism 2 needs more live values in the source, not a header decision: 2.7.2
 // rejects an anonymous union, so _pad cannot sit beside a typed string member in the same
 // slot, and re-splitting it breaks text_box.c's TEXT_BOX_STRING macro.
-// Remaining, in order of size: (1) frame 104 vs retail's 112 with the same ten saved registers, and retail spills x (sh 0x28), top (sh 0x30) and dialogIndex (sw 0x38) and reloads top with lhu+sll/sra at five uses while this body keeps top in $fp - retail's source carried more live values than this one; (2) the four contiguous arg stores still derive from la g_FieldTextBoxes+136 instead of being flat; (3) the register assignment cascades (s2/s3, s6/s7 swapped, storage order of the args at SystemStringInit). Preset question closed (2.6.0 71.13, -O1 55.25, 2.7.2-cdk does not compile). twin_for.py: no twin.
-/*
-s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s32 height,
+// Preset question closed (2.6.0 71.13, -O1 55.25, 2.7.2-cdk does not compile). twin_for.py: no twin.
+// Round 553: 75.55%, 1788 bytes / 447 insns against retail's 1804 / 451, frame 0x70 (MATCHES), and
+// the ten save slots (0x48..0x6C), anchor 0x20, and dialogIndex 0x38 all on retail's offsets.
+// Two finds, both measured (differing lines 453 -> 409 on a body whose instruction count and byte
+// count are 4 / 16 short of retail, the closest any round has come):
+// 1. The `scriptFlags` word is NOT a local: retail loads `lw a1,0x12C(a0)` INSIDE each `(flags &
+//    0x402)` arm off the pActorData pointer it already holds in a0. Keeping the local hoists one
+//    load plus a 4-insn g_FieldActors re-derivation into each arm (measured: 437 insns / 1748
+//    bytes, and the insn count is what moved: 75.80 -> 75.51 at 447 / 1788).
+// 2. The missing 8 bytes of frame are a STACK SLOT, not a live value: the note below claimed
+//    "retail's source carried more live values", but retail's var area 0x20..0x3F is exactly four
+//    objects (anchor 0x20, x 0x28, top 0x30, dialogIndex 0x38) and this body has three. A dead
+//    `u_long unusedFrame[2]` declared LAST in the declaration list takes the slot, the frame goes
+//    0x68 -> retail's 0x70 with all ten saves on retail's offsets, and x moves 0x28 -> 0x30 (so
+//    the dead slot sits where retail has x; declaring it FIRST is worse: 417 differing lines
+//    against 409). The honest fix is a spilled `top` (retail reloads it with lhu+sll/sra at five
+//    uses), i.e. retail's allocator ran out of callee-saved registers and this one does not.
+// Measured dead this round: arg stores as typed `TEXT_BOX_STRING(i)->args[n]` / `->stringRef`
+// (the macro's value CSEs into one base register, 73.34 / 1752 / 438); a source `pActorData`
+// pointer local (matches retail's shared load in the portrait block instruction-for-instruction
+// but collapses 22 more address re-forms: 75.81 / 1700 / 425, i.e. 26 insns SHORT of retail, so
+// do not keep the pointer in a local).
+// Residual, one cause: retail re-forms `lui $at / addu $at,<i*0x498> / op %lo(sym+K)($at)` for
+// EVERY box access (the four arg stores at 0x88..0x98, 0x40C, 0x408, 0x416, 0x418, 0x412), this
+// body derives the later ones from the first base it formed. Next idea: a spelling of the four
+// contiguous arg stores that makes gcc emit a fresh flat address per store.
+/*s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s32 height,
                   s32 curActorIndex, s32 actorIndex, s32 mode, u32 flags, u32 faceFlags) {
     FieldTextBoxAnchor anchor;
     u32 dialogFlags;
     u32 upperFlags;
     u32 lowerFlags;
-    u_int scriptFlags;
     s32 inset;
     s32 value;
     s16 top;
     s32 i;
     s32 slot;
+    u_long unusedFrame[2];
 
     top = y - FIELD_TEXT_BOX_BORDER_WIDTH;
 
@@ -790,11 +814,12 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
     }
 
     if (g_FieldActors[curActorIndex].pActorData->faceId != 0xFF && !(flags & 0x2)) {
-        scriptFlags = ((ActorScriptFlagWord*)g_FieldActors[curActorIndex].pActorData)->scriptFlags;
         if (flags & 0x402) {
-            FieldTextBoxSetPortraitUV(textBoxIndex, (scriptFlags >> 1) & 0xE);
+            FieldTextBoxSetPortraitUV(textBoxIndex,
+                (((ActorScriptFlagWord*)g_FieldActors[curActorIndex].pActorData)->scriptFlags >> 1) & 0xE);
         } else {
-            FieldTextBoxSetPortraitUV(textBoxIndex, ((scriptFlags >> 1) & 0xE) | 1);
+            FieldTextBoxSetPortraitUV(textBoxIndex,
+                ((((ActorScriptFlagWord*)g_FieldActors[curActorIndex].pActorData)->scriptFlags >> 1) & 0xE) | 1);
         }
         g_FieldTextBoxes[textBoxIndex].portrait.shouldRenderPortrait = 1;
         g_FieldTextBoxes[textBoxIndex].portrait.portraitID =
