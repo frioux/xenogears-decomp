@@ -313,7 +313,6 @@ extern u8 D_800CEF23[];
    insn short); removing `pTextRow` (361 insns); a pointer-biv HeapFree loop (94.51); named `pBuf` for both digit buffers
    (361 insns, 94.51); `arg0` directly instead of the `slotId` local (361 insns, 95.66); the else arm without the sumOff
    pseudo (94.88). */
-/*
 void func_80091064(u8 arg0) {
     RECT nameRect;
     RECT tensRect;
@@ -365,9 +364,10 @@ void func_80091064(u8 arg0) {
             }
         }
     } else {
+        i = 0;
         slotId = arg0;
         slotOff = slotId * 0x690;
-        for (i = 0, rowOff = 0x348; i < BATTLE_STATUS_ROW_COUNT; i++, rowOff += 0x28) {
+        for (rowOff = 0x348; i < BATTLE_STATUS_ROW_COUNT; i++, rowOff += 0x28) {
             if ((u16)BattleMaskHasStatusBit(
                     (u16)g_GameState.conditionRows[g_BattleActorCharIds[slotId]].gearConditionMask,
                     i) != 0) {
@@ -425,7 +425,11 @@ void func_80091064(u8 arg0) {
         onesRect.y = 0x102 + (i / 2) * 0x10;
         onesRect.w = 6;
         onesRect.h = 0xD;
-        BattleLoadImageAndSync(&onesRect, active[i] != 0 ? g_BattleDigitImageBuffers[values[i] % 10] : g_BattleTextWorkspace);
+        if (active[i] != 0) {
+            BattleLoadImageAndSync(&onesRect, g_BattleDigitImageBuffers[values[i] % 10]);
+        } else {
+            BattleLoadImageAndSync(&onesRect, g_BattleTextWorkspace);
+        }
     }
     BattleDrawCommandCellFrames(arg0);
     for (i = 0; i < BATTLE_STATUS_ROW_COUNT; i++) {
@@ -437,8 +441,7 @@ void func_80091064(u8 arg0) {
     *(u16 *)(g_BattleGraphicsWork->pPacketPrims + 0x176) = g_SystemPalette1;
     g_BattleGraphicsWork->pPacketPrims[0x669] = 1;
     g_BattleDisplayState->unkB7 = 1;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80091064);
+}
 
 
 
