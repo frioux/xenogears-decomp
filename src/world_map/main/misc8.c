@@ -592,6 +592,16 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_8008390C);
 //   WorldMapBuildSpritePrims 97.46, WorldMapInitializeScene 85.56), -O3 96.48,
 //   -G0 86.46, gcc-2.6.0 does not compile. The unit preset is right.
 // measure: tools/scripts/diff_func.sh world_map/main/misc8 func_8008390C
+// Round 574 re-measured this body live: 96.48%, 244 bytes / 61 insns = retail's
+// exact, same 8 lines. Three shapes measured, all worse: the three position
+// temps split into px/py/pz (77.90 / 62 lines - the shared `v` is load-bearing);
+// retail's own store order (store 0x54 and 0x3C adjacent, angleZ read after
+// both) 93.03 / 58 lines; and that order plus a do { } while (0) barrier around
+// the angleZ read (lever h-an-empty-do-while-is-a-load-hoist-barrier) is
+// byte-identical to the unbarriered 93.03. So the 96.48 tie is confirmed closed
+// from the source side: residual 1 needs a lower-qty pseudo overlapping the
+// 0x960000's range (retail's angleZ qty must precede it), and every source
+// order that does that reallocates the whole body (residual 2's family).
 /*
 s32 func_8008390C(s32 arg0) {
     WorldMapActor *pActor = &g_WorldMapSlots[arg0];
@@ -638,6 +648,7 @@ s32 func_8008390C(s32 arg0) {
     return 1;
 }
 */
+
 
 
 // Best: 67.51 percent, 1380 bytes and 345 instructions against retail's 0x5E4
