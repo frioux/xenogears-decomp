@@ -109,9 +109,9 @@ typedef struct {
 
 extern s32 D_800C35C4[3]; // the offset ApplyMatrixLV rotates, its z jittered per sprite
 
-// ROUND 454 re-measure, this body with a `s32 rowNext = rowCoord + 0x10` local
-// used for v2 and for v1 in the pass != 0 arm: 72.39% / 1096 bytes / 274 insns
-// against retail's 275 / 1100 - the best body parked here, and the one below.
+// ROUND 454 (the previous body, superseded by the round 552 note below; its slot
+// map is still the one retail uses), with a `s32 rowNext = rowCoord + 0x10` local
+// used for v2 and for v1 in the pass != 0 arm: 72.39% / 1096 bytes / 274 insns.
 // RESIDUAL, NAMED: one register-allocation choice. Retail's innermost loop has
 // exactly ten live scalars (col, colCoord, i, pSprite, the poly byte offset,
 // pPoly, colCoord&0x3F, its +0x10, rowCoord+0x10, radius) for nine callee-saved
@@ -137,6 +137,37 @@ extern s32 D_800C35C4[3]; // the offset ApplyMatrixLV rotates, its z jittered pe
 // and breaks 20 of the 22 matched functions, -O3 gives 71.66 and breaks 7 - the
 // preset is right. Next lever: a source shape that makes gcc's allocator keep
 // `i` over `radius` (both have three refs in the inner loop).
+// ROUND 552 RE-MEASURE - this body is the best parked attempt: 79.03% / 1076 bytes
+// / 269 insns against retail's 275 / 1100, up from round 454's 72.39 / 1096 / 274.
+// What bought it: rowNext (= rowCoord + 0x10) is ASSIGNED JUST BEFORE THE POLY
+// LOOP, late in the col-loop body, not at the row head. At the row head gcc
+// strength-reduces it into its own memory induction variable (slot 0x6C, += 0x10
+// per row) and radius stays in $fp; assigned late it stays in a register and
+// radius is spilled to the 0x48 slot, which is retail's arrangement.
+// RESIDUAL, NAMED: cc1 spills colCoord to a stack home. Retail keeps colCoord in
+// $s7 and ALSO writes it to a slot at the top of the poly loop (a dead store at
+// 0x76B4) plus one word reload for GetTPage's third argument (0x7744), and it
+// re-derives rowNext per col iteration with `lw t0,rowCoord slot; addiu
+// s4,t0,0x10` where this body keeps it in a register: those instructions are 6 of
+// retail's 275 and, with colCoord's 4-byte slot, the frame's 8 bytes (this body
+// 0x98, retail 0xA0). Everything else is register naming one slot apart: retail
+// s0 pPoly, s1 colMask, s2 pSprite, s3 poly byte offset, s4 rowNext, s5
+// colMask+0x10, s6 i, s7 colCoord, fp col, radius in the 0x48 slot; this body s0
+// pPoly, s3 colMask, s5 colMask+0x10, s6 rowNext, s7 colCoord, col/i in fp/s8. So
+// the remaining 250 differing lines are renames of registers with the same roles.
+// Also measured this round on this body: rowNext assigned at the top of the
+// col-loop body (before the pass branch) 74.07 / 1084 / 271. Round 454 measured:
+// rowNext at the row head 72.39 / 1096 / 274; rowCoord+0x10 written inline at
+// both poly stores 71.49 / 1104 / 276; `volatile s32 radius` plus rowNext 73.97 /
+// 1080 / 270 (frame 0x98, 20 bytes short); three declaration permutations of the
+// sixteen s32 locals 71.49. Preset screened for the whole unit: gcc 2.6.0 gives
+// 63.64 here and -O3 71.66, and each breaks already-matched functions, so the
+// preset is right. Next lever: a source shape that gives colCoord a stack home
+// while it keeps $s7. Park.py unpark leaves the BattleEffectSprite typedef and
+// the D_800C35C4 extern above intact - they are outside the block.
+// Two bodies that sat here before round 454 (73.66 and 71.49) were WRONG CODE
+// (two rand() calls where retail makes one, the two pass constants swapped, the
+// two row z snapshots swapped) and their numbers are not comparable with this one.
 /*
 BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
     VECTOR vec;
@@ -173,7 +204,6 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
         zAcc0 = -0xD60;
         while (row != 0xE) {
             rowCoord = row << 4;
-            rowNext = rowCoord + 0x10;
             colCoord = 0;
             zRow0 = zAcc0;
             zRow1 = zAcc1;
@@ -209,6 +239,7 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
                 pSprite->unk8 = (rand() & 0xFF) - 0x7F;
                 pSprite->unkA = (rand() & 0xFF) - 0x7F;
                 pSprite->unkC = (rand() & 0x1FF) - 0xFF;
+                rowNext = rowCoord + 0x10;
                 for (i = 0; i != 2; i++) {
                     pPoly = &pSprite->polys[i];
                     SetPolyFT3(pPoly);
@@ -244,6 +275,7 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
     return pWork;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7424);
+
 
 
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7870);
