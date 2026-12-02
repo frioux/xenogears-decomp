@@ -189,7 +189,7 @@ extern void *GetWeaponName(s32);
 extern void BattleInitSlotGraphics(s32, u16, u16, u16, u16, u8, u8);
 extern void *GetStringEntryFromBank30(s32);
 extern u8 g_BattleCharacterRowValues[];
-extern u8 D_800CEF23[];
+extern u8 g_BattleGearRowValues[];
 
 // The largest amount the current action may deal; the tail of BattleComputeActionAmount clamps to it.
 
@@ -330,7 +330,7 @@ extern u8 D_800CEF23[];
    3. the row-value index needs its OWN pseudo in each arm (`off` in the then arm, `gearOff` in the else
       arm). With one shared `off`, or with the `off = (sumOff = rowOff + slotOff)` pair this note used to
       recommend, loop.c folds the else arm's row base into the slot base - `addiu s3,s5,840` in the
-      preheader plus `lbu D_800CEF23(s3)` in the body, where retail has `li s3,0x348` and a per-iteration
+      preheader plus `lbu g_BattleGearRowValues(s3)` in the body, where retail has `li s3,0x348` and a per-iteration
       `addu v0,s3,s5`. That is the 359-insn body; 98.36% but unlinkable.
    What is left is one systematic pass-order flip and one address tie, and neither responded to any probe:
    the giv init `li s3,0x370` / `li s3,0x348` is emitted BEFORE the two hoisted base addresses
@@ -410,7 +410,7 @@ void func_80091064(u8 arg0) {
                     i) != 0) {
                 active[i] = 1;
                 gearOff = rowOff + slotOff;
-                values[i] = D_800CEF23[gearOff];
+                values[i] = g_BattleGearRowValues[gearOff];
             } else {
                 active[i] = 0;
                 values[i] = 0;

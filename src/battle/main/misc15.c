@@ -148,7 +148,7 @@ extern u8 D_800CCD36[];
 // The count byte at offset 0x13 of each action row, which retail reaches through its own label
 // (the first row's, D_800CDD40 + 0x13 and D_800CEF10 + 0x13).
 extern u8 g_BattleCharacterRowValues[];
-extern u8 D_800CEF23[];
+extern u8 g_BattleGearRowValues[];
 extern u8 D_800CCD1C[];
 extern u8 g_BattleActorCharIds[];
 extern u8 g_BattleActionRows[];
@@ -375,7 +375,7 @@ u8 BattleTrySpendSlotActionBudget(u8 arg0, u8 arg1, u8 arg2) {
         bitIndex = arg1 + arg2 * 2;
         off = (arg2 * 2 + arg1 + 0x15) * sizeof(BattleActionRow) + arg0 * BATTLE_ACTION_BLOCK_SIZE;
         entry = ((BattleActionRow *)(g_BattleActionRows + off))->flags;
-        count = D_800CEF23[off];
+        count = g_BattleGearRowValues[off];
         if ((u16)BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].gearConditionMask, bitIndex) != 0) {
             inParty = 1;
         }
