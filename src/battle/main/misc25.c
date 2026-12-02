@@ -654,20 +654,31 @@ void BattleSetBlockSlotCommand(u8 *pPool, s32 index, u8 unk2, u8 unk3, s16 x, s1
 // v0,v1 / move s2,v0`). No mode change needed on `y`. A DEDICATED `s16 height` for
 // func_800B0B14's result (instead of reusing the switch arm's `rateX`) then closed the
 // $a0/$a1 mirror on the (s16) compare: 98.92 -> 98.95.
+// ROUND 565: 98.95 -> 99.03% (still retail's exact 2120 bytes / 528 insns) with ONE edit: the
+// rsin quotient is a single expression and the negation its own statement,
+// `orbitR = (D_800C3B98 * rsin(D_800C3B94)) / 4096; orbitR = -orbitR;` - see levers
+// a-split-division-adds-a-copy and e-an-in-place-negation-needs-two-statements.
 // REMAINING, both named and both allocator/scheduler, not spelling:
-//  (1) orbitY's /4096: cc1's signed-div-by-4096 expansion gives its temp $v0 (`bgez $16 /
-//      move $2,$16 / addu $2,$16,4095 / sra $16,$2,12`) where retail's temp IS the
-//      source/dest register, so retail reads `bgez s0 / nop / addiu s0,s0,4095` and its
-//      `sra s0,s0,0xc` lands in the rcos jal delay slot (ours has a nop there). The mult's
-//      mflo already lands in the same $s0 in both, so this is expand_divmod's temp allocno.
-//      MEASURED: `orbitY = mult; orbitY /= 4096;` as two statements 98.30%; the sibling
-//      orbitR divide is already in place (its mflo goes to $v0).
-//  (2) one sched2 row: retail's `subu v0,v0,t1` sits before the `sll a0,a0,0x10` pair, ours
-//      after it (case-0 stepX group).
+//  (1) RETAIL'S rsin BLOCK IS ONE PSEUDO FOR FOUR THINGS. Its instruction stream is `mult v1,v0 /
+//      mflo s0 / bgez s0 / nop / addiu s0,s0,0xFFF / [lui a0 / lh / jal rcos / sra s0,s0,0xc] /
+//      negu s0,s0`, i.e. the mult result, the divmod temp, the variable and the negation all
+//      live in $s0. cc1 2.6.0 ties divmod's temp either to its operand (fused bodies) or the
+//      operand to the variable (split bodies) but never both: fused 99.03 = `mflo v0 / bgez v0 /
+//      addiu v0,v0,4095 / sra s0,v0,0xc` (operand == temp in $v0, one sra copy into $s0);
+//      split 98.95 = `mflo s0 / move v0,s0 / addiu v0,s0,4095 / sra s0,v0,0xc`. The sibling
+//      orbitY block has the FUSED shape in retail too (`mflo v0 ... sra s4,v0,0xc`) and matches,
+//      so the fused spelling is the right one for this unit.
+//  (2) one sched2 row: retail's `subu v0,v0,t1` (case-0 stepX difference) sits before the
+//      `sll a0,a0,0x10 / sra a0,a0,0x10` narrowing of `frame`, ours after it. Case 1's
+//      equivalent (`subu v1,v1,a3` straight after the (s16) sext) matches, so it is placement.
 // The rest of the diff output is NOISE, not residual: label names (`.L800B0A30+0x48` vs
 // `func_800B026C+0x80c`), `jal` vs `jal\t`, jtbl_8007079C vs .rodata, and the typed store
 // reloc addends (D_800D3356 vs g_BattleSlotVectors+2) which link identically.
-// MEASURED: 3-minute permuter, 877 iterations, PERMUTER_NONE base=520 best=520, from this body.
+// MEASURED DEAD: split divide 98.95, `orbitR /= 4096` 98.95, a declared `s32` quotient local
+// 99.03 (the negu row diverges too: `sra v0,v0 / negu s0,v0`), a 3-minute permuter 877
+// iterations PERMUTER_NONE base=520 best=520, and an 8-minute 2-job run (2875 iterations,
+// PERMUTER_BETTER base=320 best=297) whose only edit was `s32 orbitR` -> `unsigned char
+// orbitR` - that truncates a value feeding two multiplies, wrong code, rejected.
 /*
 void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     u16 vec[3];
@@ -747,8 +758,7 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
             }
             if (slot == 8) {
                 orbitY = (D_800C3B98 * rcos(D_800C3B94)) / 4096;
-                orbitR = D_800C3B98 * rsin(D_800C3B94);
-                orbitR = orbitR / 4096;
+                orbitR = (D_800C3B98 * rsin(D_800C3B94)) / 4096;
                 orbitR = -orbitR;
                 x += (orbitR * rcos(D_800C3B90)) / 4096;
                 y += -orbitY - D_800C3B9C;
