@@ -1392,6 +1392,24 @@ extern u16 D_800917F4[];
 //    (retail) but run t5,t4,t2,t0,t3,t1,a3,a2, not retail t2,t1,a3,a2,t0,t5,t4,t3.
 //  - still settled: the body below is the best of the three (96.78); the 96.59
 //    gaugeMirror-u16-local and the preset screens from the earlier round stand.
+// ROUND 566 RE-MEASURE: 96.78 / 379 insns / 1516 bytes confirmed on the body below,
+// and one new shape measured dead - BOTH decrement reads as u16 locals declared at
+// the top of the function, read before the meter[0].SetRGBC pair (so their live
+// ranges span the whole block) and stored as `= v - 1` after the last SetXY3:
+// 96.77% / 379 insns / 1516 bytes, 70 differing lines against this body's 72. It is
+// the closest shape yet in STRUCTURE - sched1 hoists both loads to just below the
+// nine constant pairs (v1, a0), the nine meter words get retail's exact register SET
+// (a1,t0,t1,t2,t3,t4,t5,a2,a3, no v0/v1/a0), the 0x280000FF word gets retail's a1,
+// and the eleven packet stores come out in retail's exact order (740,744,748,752,
+// 756,sb763,764,768,772,776,780) - but the nine-word hand-out is a rotation of
+// retail's (a1,t5,t4,t2,t0,t3,t1,a3,a2 against a1,t2,t1,a3,a2,t0,t5,t4,t3) and the
+// three small constants collapse into one register (v0,v0,v0 against v0,v1,a0). That
+// collapse is the whole cascade: retail's v0 holds the 0x658 load, so 0x1E takes v1
+// and 5 takes a0. That body keeps BOTH reads live from the top, which occupies v1 and
+// a0, so the three small constants all share v0 and retail's split is unreachable;
+// any body that leaves the reads at their source position instead has sched1 sink or
+// hoist them out of it. No source spelling found that pins a block-local load between
+// two constant groups (same verdict as a-block-local-address-pair-is-one-rotation-step).
 /*
 void func_80085EC8(Misc10GaugeEnv* pEnv) {
     s32 i;
