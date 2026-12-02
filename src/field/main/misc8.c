@@ -3073,7 +3073,6 @@ void FieldStopSedsPlayback(void) {
    form, and -O3 / 2.6.0 / cdk all measured the same hoist.
 */
 // R576 RE-MEASURED the door: a GOTO outer loop (no loop.c on the outer, so nothing hoists the bound) gives retail's back edge EXACTLY - addiu v0,s1,1 / slt v0,a1,v0 / bnez - at retail's 264 bytes / 66 insns, 96.82%; its only residue is the outer-body head order (retail: lui/addiu a3, li a2, sll, addu; goto: lui/addiu a3, sll, addu, li a2 - the inner scan's hoisted 0xFFFF lands after the address sum) plus the addu order (pTable local = base-first addu v1,a3,v0 vs retail index-first addu v1,v0,a3). Fixing the addu order with the offset-first cast sum over a pTable local (pEntry = (T*)(i * sizeof(T) + (u32)pTable)) DOES give retail's addu v1,v0,a3, but the base materialisation then moved BEFORE the guard (90.91%). do-while+guard body (below) = 99.76, addu/li a2 right, latch wrong; permute.sh 4 min: PERMUTER_NONE base=20 best=20 (1849 iters, third run on this body). The two halves are one pass apart: move_movables on the OUTER loop is what hoists both the inner scan's li a2 and the latch's streamIndex+1, and retail has the first hoisted and the second not.
-/*
 void func_80085788(void) {
     u_long scratch[2];
     s16 streamId;
@@ -3081,7 +3080,9 @@ void func_80085788(void) {
     s32 fileIndex;
     s32 count;
     s32 i;
+    s32 sentinel;
     FieldUnk800AE060* pEntry;
+    FieldUnk800AE060* pTable;
     SoundFile* pSoundFile;
 
     streamId = g_FieldStreamId;
@@ -3102,22 +3103,26 @@ void func_80085788(void) {
     i = 0;
     count = 0;
     if (streamIndex + 1 > 0) {
-        do {
-            pEntry = &g_FieldSedsEntries[i];
-            while (1) {
-                if (pEntry->frameOffset == 0xFFFF) {
-                    break;
-                }
-                pEntry++;
-                i++;
+        pTable = g_FieldSedsEntries;
+        sentinel = 0xFFFF;
+    scan:
+        pEntry = (FieldUnk800AE060*)(i * 4 + (u32)pTable);
+        while (1) {
+            if (pEntry->frameOffset == sentinel) {
+                break;
             }
+            pEntry++;
             i++;
-            g_FieldSedsEntryIndex = i;
-            count++;
-        } while ((count - 1) < streamIndex);
+        }
+        i++;
+        g_FieldSedsEntryIndex = i;
+        count++;
+        if (count < streamIndex + 1) {
+            goto scan;
+        }
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80085788);
+}
+
 
 
 
