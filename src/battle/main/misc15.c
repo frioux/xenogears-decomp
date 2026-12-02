@@ -662,113 +662,6 @@ extern void BattleDrawMenuCell(u8 arg0, u8 arg1, u8 arg2);
 extern void BattleDrawColumnSpriteCells(s32 arg0);
 extern void func_8009093C(s32 arg0);
 
-/* Best: 99.42% (1156 bytes vs the original 1160). ONE instruction short and
-   identical instruction for instruction elsewhere (jump table at .rodata+0x18,
-   both switches 5,4,0,2,1,3 and 1,2,3,4, the 0x70 frame, every delay slot).
-   MISSING: `li s0,1` for the 7th argument of the two BattleInitSlotGraphics
-   calls. Retail materialises a fresh 1 into s0 even though pagePending already
-   holds 1 in s4, and gcc 2.6 reuses s4 (`sw s4,0x18(sp)`, no li), which also
-   moves the `sw s0,0x48(sp)` save three slots later and leaves the (u8)result
-   scratch in s1 where retail uses s0.
-   ROUND 392 re-measured: same body, same 1156 bytes, 99.42%.
-   The tie is SImode CONSTANT CSE, proved by mode rather than by spelling:
-   declaring pagePending `u8` makes the arg constant stop matching s4, and the
-   prologue then reproduces retail exactly (sw s0,72(sp) + li s0,1, sw s0,24(sp)
-   at both calls) - but a QI pagePending costs 2 instructions in the loop head
-   (`andi s0,s4,0xFF; beqz s0` for the `!= 0` test, and `page` recomputed as
-   `addiu s5,s0,-1`) = 1164 bytes. The same mode split is already visible in the
-   matched part: the byte store `g_BattleCursorScrollState = 2` gets its own
-   register (s7) next to result in s6. So the answer is NOT a spelling of the
-   literal: every s32 spelling of the value 1 (literal, u8 local, u16 local, an
-   s32 local declared before the calls, pagePending itself) measures 1156.
-   Presets screened on this body: 2.7.2-psx 99.39, 2.6.0 -O1 -G0 69.09,
-   2.6.0 -O3 -G0 93.16 (both -G8 variants fail to build through try_flags);
-   2.6.0 -O2 -G8 stays the best, so this is not a preset question.
-   Permuter (1323 iterations, -j2): base=178 best=163, and the only find hoists
-   `pagePending - 1` into a preheader local and reads it in the loop - WRONG
-   CODE: pagePending becomes 2 in the command arm, so that value is not loop
-   invariant. Rejected; the earlier run (439 iterations, base=178) found nothing.
-   ROUND 421 moved ONLY `pagePending = 1;` (not `page = 0;`) to just after
-   BattleInitPulseTrianglePrims: 1160 bytes = retail's EXACT size (98.52 by
-   objdiff, whose score drops on a displacement) and the ONLY residual left is
-   4 lines - the pair `sw s4,88(sp); li s4,1` sitting after `li a3,0x118`
-   instead of after `li s6,2`. Everything else, both `sw s0,24(sp)` stores, the
-   `sw ra`/`sw s1` order and the `(u8)result` scratch in s0, is identical. So
-   the byte count is reachable and the whole question is that pair's prologue
-   slot: with the assignment at the top the slot is right and the CSE fires
-   (1156), with it after the calls the CSE is broken and the slot is 4 late
-   (1160). Prologue order follows statement order here, so what is needed is a
-   const-1 that cse2 will not share with s4 while the statement stays after
-   `result = 2`.
-   Dead spellings measured earlier and not to be retried: moving the
-   pagePending/page initialisation after BattleInitPulseTrianglePrims (gives the
-   fresh li but moves the s4/s5 save pair out of the frame top, 97.17%), an s32
-   local for the 7th argument, `u8 sel` vs s32 sel, `u32 pagePending` (the
-   subtract stops CSEing: `addiu a1,s4,-1` + `addiu s5,s4,-1`, 98.77/1156).
-   The state arms are stores-before-increments: `g_BattleCursorScrollY = (j + 1) * 13;`
-   then `j++` is what reproduces retail per-arm `andi v1,(u8)j; addiu v1,v1,1`
-   plus the -1 shared by states 2 and 4.
-   ROUND 434 re-measured both ends of this and they are the ONLY two bodies:
-   the one below is still 99.42% / 1156 bytes, and moving ONLY `pagePending = 1;`
-   out of the init block to just after the second BattleInitSlotGraphics call
-   (before BattleInitPulseTrianglePrims) gives retail's EXACT 1160 bytes - both
-   calls' 7th arg then come from s0 with the `sw s0,72(sp)` / `li s0,1` pair and
-   the (u8)result scratch in s0 exactly as retail has them - and its SOLE
-   residual is the two-insn pair `sw s4,88(sp); li s4,1` landing after
-   `li a3,0x118`, immediately before the loop-invariant `sw s7,100; li s7,2`
-   pair, instead of after `li s6,2`: sched2 hoists it from its post-call RTL
-   position and drops it 5 slots late. Placing the statement back in the init
-   block tracks its source position exactly (permuter find this round: before
-   `prevJ = 0xFF` lands 4 slots early, before `prevI = 0xFF` 2 early, right
-   after `result = 2` is exact) but cse then substitutes s4 for every later SI
-   constant 1, which is the 1156 body. So what is left is ONE scheduler slot,
-   not the C: any spelling that keeps the assignment in the init block while
-   stopping cse from recording `s4 == 1` closes it. Measured this round and all
-   still 1156: `(u8)1` and `(u16)1` on pagePending, and a `u8 seekSlot = 1`
-   copy passed as the 7th argument (both the cast and the QI copy fold back to
-   SI const 1, and after the calls the same copy makes pagePending reuse it).
-   A 4-minute permuter run from the 1160 body (base 415 best 223) found only the
-   statement move above, i.e. the 1156 family again.
-   ROUND 447 re-measured from an unpark: the init-block body below is still
-   99.42% / 1156 bytes (one li s? short) and the pagePending-after-the-calls
-   body is 1160 bytes with the single displaced `sw s4,88(sp); li s4,1` pair.
-   NEW placement tried: `pagePending = 1;` between the two BattleInitSlotGraphics
-   calls compiles to the SAME 1160 body as after both (the pair still sits after
-   `li a3,0x118`, not after `li s6,2`), so every post-call position gives one
-   body. lever.py on the residual returns the round-407 finding (c-two-loads-hoist:
-   the pair's slot is the pre-reload scheduler's, unreachable from statement
-   order), and a 3-minute permuter run from this init-block body went
-   base=178 best=178 over 1472 iterations, i.e. it is a local optimum.
-   ROUND 460 re-measured both ends from fresh unpark: the init-block body below
-   is 99.42% / 1156 bytes (the missing `li s0,1` puts every later branch off by
-   one), and the pagePending-after-BattleInitPulseTrianglePrims body is
-   98.52% / 1160 bytes with the ONLY difference a 5-slot displacement of the
-   `sw s4,88(sp); li s4,1` pair past the `li a3,0x118` of the first call's
-   argument setup (every other line identical, jtbl operands aside). Nothing
-   else measured: levers.md c-two-loads-hoist-the already records this exact
-   residual from round 447 ("statement order is exhausted", do not re-permute),
-   ROUND 547 (audit pick) re-measured the body below from a fresh unpark: still
-   99.42% / 1156 bytes / 289 insns, one `li` short of retail's 1160 / 290, and the
-   whole residual is the `sw s0,72(sp); li s0,1` pair plus the two 7th-argument
-   stores, which retail feeds from s0 while this body feeds them from s4 (cse
-   substitutes pagePending's const-1). NEW measurement that names the cause: with
-   `u8 pagePending` instead of `s32`, cc1 reproduces retail's ENTIRE prologue
-   byte for byte - `sw s4,88; li s4,1` in slot 11 and `sw s0,72; li s0,1` after
-   `li v0,0x78`, with `sw s16,24(sp)` for both call arguments - i.e. the const-1
-   cse entry is PER MODE (see levers.md a-constant-cse-is-per-mode) and retail's
-   pagePending carries a QImode constant. That body is 98.83% / 1164 bytes / 291
-   insns: the 4 extra bytes are the QImode test at the loop head (`andi s0,s4,0xff`
-   before `beqz`) plus the u8 truncation of `page = pagePending - 1`, where retail
-   has a bare `beqz s4` and `addiu s0,s4,-1` in its delay slot - so retail's
-   pagePending holds a QI constant at the init and an unmasked word at the loop
-   head, and no single declaration gets both. Also measured and dead this round:
-   a `u8 slotFlag = 1;` local (assigned after primCount, passed as the 7th
-   argument of both calls) folds to SI const 1 and compiles BYTE-IDENTICALLY to
-   the body below (1156). Next lane: the gap is the QI-const trick applied to the
-   prologue only - look for a spelling where the calls' 1 and pagePending are
-   different modes without making the loop variable QImode.
-   so this is the pre-reload scheduler's slot, not the C. */
-/*
 u8 func_8008BED8(u8 arg0) {
     u8 i;
     u8 j;
@@ -776,8 +669,10 @@ u8 func_8008BED8(u8 arg0) {
     u8 prevJ;
     s32 prevY;
     u8 result;
-    s32 pagePending;
-    s32 page;
+    /* pagePending and page are bytes on purpose: typed as words, cse shares pagePending's
+       constant 1 with the 7th argument of the two calls and retail's `li s0,1` disappears. */
+    u8 pagePending;
+    u8 page;
     u8 redraw;
     s32 primIndex;
     u8 primCount;
@@ -909,8 +804,6 @@ u8 func_8008BED8(u8 arg0) {
     BattleFreeSlotBuffers(1);
     return result;
 }
-*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc15", func_8008BED8);
 
 void BattleFreeSlotPrims(u8 arg0) {
     g_BattleDisplayState->spriteColumnPending = g_BattleDisplayState->menuColumnPending = g_BattleDisplayState->cursorPending = 0;
