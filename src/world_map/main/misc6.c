@@ -852,6 +852,14 @@ int WorldMapUpdateSlotStateMachine(int index) {
 //    retail's order, so the alias is what buys a0/a1 for X/Y but costs the pActor
 //    register). Preset fully screened: 2.6.0 48.62, 2.7.2-cdk 92.03.
 //    PARKED - no spelling of this body moves the rotation.
+// 97.97% (148 bytes = retail's 37 insns), re-measured round 554. Body unchanged from round 420: the store tail and
+// every relocation are retail's exactly; the ONLY delta is the pActor register (retail $v1, ours $a2) and the
+// consequent posZ swap ($a2 / $v1) - all 24 differing lines are that one rotation, and the local-alloc priority
+// analysis in the long note above still stands. Round 554 added two negatives: a 'u32 pos[3]' array for the three
+// components forces a 16-byte frame and 43 insns (78.92) because the array is not kept in registers, and a third
+// 3-minute permuter run from this body (1520 iterations) came back base=75 best=75 - the rotation is a function of
+// the emitted instruction stream, so it is a priority inversion no spelling of this body moves. PARKED - do not
+// brief this rotation again without a -dl/-dg read of pseudo 73 vs 79.
 /*
 int func_8007E450(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
@@ -881,6 +889,7 @@ int func_8007E450(int index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc6", func_8007E450);
+
 
 
 
@@ -1717,6 +1726,7 @@ int WorldMapUpdateSlotActor(int index) {
    RTL never holds the return set at the head, which is the one thing retail needs.
 */
 // best 93.41% (164 bytes = retail's 41 insns, store order and every relocation retail's; residual is only the 'addiu v0,zero,3' position and the v1/a0 constant rotation it causes). Blocked by the levers.md entry h-a-return-constant-leads-the-store-group-only-in-retail: any 'return 3' set lands after the stores and cse deletes any constant local that would move it. Round 484 re-measured this live at 93.41 and added one negative: 'u8 nRet = 3' inside the do-block returned after it also measures 93.41 (folded back), so the per-mode cse escape does not apply here.
+// best 93.41% (164 bytes = retail's 41 insns; store order and every relocation retail's; residual is only the "addiu v0,zero,3" position and the v1/a0 constant rotation it causes). Round 554 re-measured the body live at 93.41 / 164 bytes / 41 insns and did no further work on it: levers.md h-a-return-constant-leads-the-store-group-only-in-retail closes every remaining axis (source order 24/24, do-block variants, volatile, u8 nRet, cse per-mode), two permuter runs from this body are base=best, and 93.41 is below the 99% permuter threshold. PARKED - needs a source-level value that survives cse holding 3, which no "return const" is.
 /*
 int func_8007FC8C(int index) {
     WorldMapRoot *pRoot = g_WorldMapGroups;
@@ -1736,6 +1746,7 @@ int func_8007FC8C(int index) {
     return 3;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc6", func_8007FC8C);
+
 
 
 
