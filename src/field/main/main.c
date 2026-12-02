@@ -258,6 +258,26 @@ extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int 
 // Round 571: re-measured 96.38 / 560 / 140 (the only linkable shape); the 96.62 preheader order
 // costs 4 bytes because the base and the cursor collapse into one 'addiu s2,s4,-136'. No new
 // spelling tried - the two halves of retail's preheader are exclusive from source, as noted above.
+// ROUND 578: re-measured 96.38 / 560 / 140, then tried the three shapes that move the base
+// derivation (retail has 'addiu s4,v1,-136' AFTER the blez, i.e. inside move_movables'
+// insertion region, so it cannot be a source preheader statement - lever
+// a-source-preheader-init-always-precedes-loop-cs-own-insertions). All three lose the loop
+// body that the parked body reproduces exactly, so the two halves are exclusive:
+//  (a) derivation moved INSIDE the loop body, test spelled 'g_FieldActorModelSlotCount[0]':
+//      PREHEADER ORDER IS RETAIL'S (lui v1 / addiu v1 / lw v0,0(v1) / blez / addiu s4,v1,-136 /
+//      move s2,s4) but 90.81 / 568 / 142 - the g_FieldActorModelSlotSpriteBuffers base is no
+//      longer strength-reduced (5 insns per iteration instead of retail's 'sw 0(s3)' +
+//      'addiu s3,s3,4') and the index byte-offset givs swap into s1/s0.
+//  (b) same with a 'pCount' local and the test 'pCount[0]': 90.44 / 560 / 140, 80 differing
+//      lines - reproduces round 463's number; the s2/s4 walker pair collapses.
+//  (c) 'if (pCount[0] != 0) { pSoundList = ...; for (...) }': gets the base's position right
+//      (addiu s4,v0,-136 after the load) but gcc keeps BOTH tests (beqz v1 AND blez v1), so
+//      92.70 / 576 / 144.
+// The one shape not measured: the same guard with the loop as a 'do { } while (++i < ...)',
+// which would put the `if` where retail's blez is and the latch test where retail's slt is -
+// but a do-while moves the index increment to the latch, and retail has it after the loop's
+// first 'lhu' (which (a) and (b) show is the half that breaks). Treat this as the same
+// exclusive-halves wall as field/main/misc8's preheader/latch park, not a spelling question.
 // 96.38%
 /*
 void func_80077884(void) {
