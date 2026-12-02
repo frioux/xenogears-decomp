@@ -339,6 +339,19 @@ void FieldScriptVMRun(int maxInstructionCount) {
 // NOTE the parked body below is a MEASUREMENT body: the raw spelling of the same clear,
 // `pActor->scriptFlags.flags &= ~0x1000000;`, is the honest one and scores 90.55. Nothing here is UB
 // (the volatile cast only forces a reload), but do not ship the cast as the recovered source.
+// Round 564 (redo lane): re-measured 93.04% / 636 bytes / 159 insns / 66 differing lines for the body
+// below; the honest `pActor->scriptFlags.flags &= ~0x1000000;` re-measured 90.55. New evidence retires the
+// "gcse" explanation in the older notes above: the two loads of 0x4C(a1) are merged by gcc 2's
+// extended-basic-block cse, not gcse - compiling this unit with -fno-gcse still emits the merged
+// `lw a1,76(a0)` used by the join and scores the same 90.55 / 93.04 (and costs the already-matched
+// FieldScriptVMHandlerConditionalJmp 99.94, so there is no preset that ships it), and
+// -fno-cse-follow-jumps leaves it merged too (plus drops FieldScriptVMHandlerReturn to 89.44 and
+// func_800A3474 to 98.84). Alias-set splitting does not force the reload either: the guard rewritten as
+// `*(u_int*)((u_char*)(*(void**)((u_char*)pFieldActor + 0x4C)) + 4) & 0x100000` scores the same 93.04
+// with the join still reading the guard's register, and `-fcse-skip-blocks=1` is not an option this cc1
+// accepts. Also measured dead: an `u_int nActorFlags = pFieldActor->pActorData->flags;` guard local
+// (90.55, folded back onto the same merged load). So only volatile separates the two loads, and the two
+// volatile halves stay mutually exclusive (91.99 / 92.47 above). Stopped per the stop rule at 93.04.
 extern s32 g_FieldMode;
 extern s32 g_FieldActiveActorCount;
 extern s32 D_800ADB68;
