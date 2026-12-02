@@ -71,6 +71,13 @@ void SystemIncrementCellNeighborCount(s32 arg0, s32 arg1) {
 
 extern int g_RenderContextIndex;
 
+typedef struct {
+    /* 0x0 */ u8 link[3]; // OT link address, written by AddPrim and preserved with the length byte
+    /* 0x3 */ u8 len;     // words that follow the tag
+    /* 0x4 */ u_long cmd;
+    /* 0x8 */ u_long xy;
+} SystemCellPrim; // Size: 0xC
+
 void func_8001A6E8(u_long* pOt) {
     s32 j;
     s32 i;
@@ -79,19 +86,19 @@ void func_8001A6E8(u_long* pOt) {
     int one;
     s32 rowOffset;
     s32 gridOffset;
-    u8* pPrim;
+    SystemCellPrim* pPrim;
 
-    pPrim = (u8*)g_SystemCellPrimBuffers[g_RenderContextIndex];
+    pPrim = (SystemCellPrim*)g_SystemCellPrimBuffers[g_RenderContextIndex];
     count = 0;
     for (i = 0, gridOffset = 0; i < SYSTEM_CELL_ROWS; i++, gridOffset += SYSTEM_CELL_COLUMNS) {
         rowOffset = gridOffset;
         for (j = 0; j < SYSTEM_CELL_COLUMNS; j++) {
             if (g_SystemCellGrid[rowOffset + j] != 0) {
-                *(u8*)(pPrim + 3) = 2;
-                *(u32*)(pPrim + 4) = 0x70280000;
-                *(u32*)(pPrim + 8) = (j << 3) | (i << 19);
+                pPrim->len = 2;
+                pPrim->cmd = 0x70280000;
+                pPrim->xy = (j << 3) | (i << 19);
                 AddPrim(pOt, pPrim);
-                pPrim += 0xC;
+                pPrim++;
                 count++;
                 SystemIncrementCellNeighborCount(i - 1, j - 1);
                 SystemIncrementCellNeighborCount(i - 1, j);
