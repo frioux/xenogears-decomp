@@ -2621,6 +2621,16 @@ extern const char D_8006FC74[]; // "ERROR ID0 ACT=%d\n"
    NOTE for the next agent: the extern for this function must be s32, not void
    - a void extern plus an s32 definition is a conflicting-type error and cc1
    exits 33 with no score (that is what "not rebuilt" looks like). */
+// PARKED R570 91.69% (2676 bytes / 669 insns against retail 2700 / 676). Two mechanisms closed this round, both measured:
+// (1) 88.91 -> 90.95: retail keeps TWO copies of the last ->16-instruction tail (pSprite->position x/y/z, the 92*actorIndex chain, the transformMatrix.t[1] store): the restorePosition copy at 0x80085344 (chain on s6, j .L80085490 with move a0,s6 in the slot) and the finishWalk copy at 0x80085444 (falls through, chain on a0, lh a1). The R569 body had ONE, because gcc cross-jumped them. BREAK THE CROSS-JUMP BY MAKING THE RESTORE COPY'S LAST STORE GO THROUGH A POINTER LOCAL ('FieldActor* pRestoreActor = &g_FieldActors[actorIndex]; pRestoreActor->transformMatrix.t[1] = ...;') while finishWalk keeps the plain subscript; that alone splits the block and the second copy reappears. Statements, position stores and call unchanged.
+// (2) 90.95 -> 91.69: the two 4-iteration loops (savedTriIds copy, setTris/setHeights/setRanges init) must NOT share 'i' with the g_FieldWalkmeshTriCount-1 loop. Retail's tri-loop counter is s4 and its 4-iteration counters are s0 (the same register its later walkmesh loops use); with one shared 'i' the two 4-loops took s1 and pushed pActor to s2, which rotated the ENTIRE function. Counting the 4-loops with 'k' freed s1 for pActor (retail's home, 'move s1,a3') and took differing lines from 561 to 373.
+// REMAINING (7 insns), in diff order:
+// (a) TRI-LOOP THREE-WAY ROTATION: ours i=/s2, setIndices base=/s4, setRanges base=/s3; retail i=/s4, setIndices=/s3, setRanges=/s2 (setHeights=/s0 in BOTH). A pure cycle among three adjacent callee-saved allocnos (all live across the func_8007D3D4 call), so per lever a-three-way-rotation-is-closed this is a quotient question, not a spelling one - the bases are 2-ref loop-invariants outranking a loop counter in retail, which a body emitting these instructions cannot reproduce.
+// (b) our prologue copies pActor at the top ('sw/move s1,a3' as insns 5-6) where retail puts 'move s1,a3' in the beqz/bne delay slot at 0x80084AB4 - 0 net bytes.
+// (c) the 'if (i > 0) {}' / 'for (k < count-1)' pair: we test the same count-1 value twice and emit a second 'blez', retail reloads g_FieldWalkmeshTriCount between them (0x80084DA4) - +1 insn for us.
+// (d) setTris[k-1] path: retail writes 'addiu s0,s0,-1; sll; addu; lw 56(v0)' (4), we write 'sll; addu; lw 52(v0)' (3) - retail keeps the decremented k.
+// (e) caller-saved naming only, no size: the bubble-sort swap body (retail loads heights[k] then [k+1] into a0/a1 and uses a2/a3 for the ranges/tris bivs; ours loads [k+1] first and uses a3/t0), the walkmesh search loops' a0/a1 pair, and 'andi v0,v0,0x7' vs 'andi v1,v1,0x7' at the material test.
+// Preset: unchanged from R432/R553 - Default is the unit's preset (every other C function 100.00); this function alone gcc-2.6.0 93.29, 2.7.2-cdk 93.99, -O3 90.1, and 2.6.0 drops seven already-matched unit functions, so no unit switch. Do not re-park without un-parking first (this body measures 91.69 live).
 /*
 s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 arg4) {
     SpriteData* pSprite;
@@ -2662,13 +2672,13 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
     savedPos[1] = pActor->position.vy;
     savedPos[2] = pActor->position.vz;
     savedWalkmeshId = pActor->walkmeshId;
-    for (i = 0; i < 4; i++) {
-        savedTriIds[i] = pActor->walkmeshTriIds[i];
+    for (k = 0; k < 4; k++) {
+        savedTriIds[k] = pActor->walkmeshTriIds[k];
     }
-    for (i = 0; i < 4; i++) {
-        setTris[i] = i;
-        setHeights[i] = 0x7FFFFFFF;
-        setRanges[i] = 0x7FFFFFFF;
+    for (k = 0; k < 4; k++) {
+        setTris[k] = k;
+        setHeights[k] = 0x7FFFFFFF;
+        setRanges[k] = 0x7FFFFFFF;
     }
     for (i = 0; i < g_FieldWalkmeshTriCount - 1; i++) {
         if (func_8007D3D4(pActor, i, &setHeights[i], &normals[i], &setIndices[i], &setRanges[i]) != 0) {
@@ -2849,7 +2859,10 @@ restorePosition:
     pSprite->position.x = pActor->position.vx;
     pSprite->position.y = pActor->position.vy;
     pSprite->position.z = pActor->position.vz;
-    g_FieldActors[actorIndex].transformMatrix.t[1] = ((s16*)&pActor->position)[3];
+    {
+        FieldActor* pRestoreActor = &g_FieldActors[actorIndex];
+        pRestoreActor->transformMatrix.t[1] = ((s16*)&pActor->position)[3];
+    }
     func_80081C54(actorIndex);
     return 0;
 
@@ -2878,9 +2891,9 @@ finishWalk:
     g_FieldActors[actorIndex].transformMatrix.t[1] = ((s16*)&pActor->position)[3];
     func_80081C54(actorIndex);
     return 0;
-}
-*/
+}*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80084A40);
+
 
 
 
