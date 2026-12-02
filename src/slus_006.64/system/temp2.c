@@ -1410,6 +1410,10 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_800263E4);
 // and the hoisted `lhu v1,104(sp)` of scale always lands at the top of the preheader, so the
 // preheader shape is a loop.c reorg artifact, not a source order.
 // Permuter, 3 min, 1317 iterations from this body: base 420 best 325, all candidates are declaration noise (new_var2 = (s16)pData->height, new_var = pPrim) - no lead.
+// Round 557 re-measured the parked body unchanged (97.55% / 688 bytes / 172 insns, 34 differing lines) and
+// closed the last spelling and preset legs: `x1 = x0 + nWidth;` is byte-identical (same 97.55 / 34 lines, it
+// only moves the mirrored addu into the flipX arm), and try_flags reads gcc-2.6.0 86.06, cdk -O3 97.55, and
+// cdk -G0 does not compile this unit - so the preset is right and the three residuals are ties, not shapes.
 /*
 s32 func_8002675C(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, u16 x, u16 y, u16 scale) {
