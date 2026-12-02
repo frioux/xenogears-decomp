@@ -206,7 +206,7 @@ typedef struct {
     /* 0x2   */ u16 status_flags;
     /* 0x4   */ u16 rampFlags; // one bit per running ramp
     /* 0x6   */ s8 elementIndex;
-    /* 0x7   */ s8 unk_0x07; // high byte of the word the SoundPlay* callers pass: 0x10 at a BGM start, 0x20/0x2C/0x80 for effects; the effect allocator only steals an element whose byte is < 0x21
+    /* 0x7   */ s8 requestFlags; // high byte of the flags word the SoundPlay* callers pass: 0x10 at a BGM start, 0x20/0x60/0x80 for effects; the effect allocator only steals an element whose byte is < 0x21
     /* 0x8   */ s32 soundId;
     /* 0xC   */ u32 startTick; // g_SoundTimerTickCounter at element start; voice allocation picks the lowest
     /* 0x10  */ u32 scriptStartIP; // pScriptIP's initial value, never updated after the element starts

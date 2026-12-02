@@ -2158,7 +2158,7 @@ s32 SoundAllocateSoundEffectElements(s32 soundId, s32 count) {
     pElement = &pManager->elements[index];
     if (activeMask & blockMask) {
         do {
-            if (pElement->startTick < bestTick && (u8)pElement->unk_0x07 < 0x21) {
+            if (pElement->startTick < bestTick && (u8)pElement->requestFlags < 0x21) {
                 bestTick = pElement->startTick;
                 bestIndex = index;
             }
@@ -2697,7 +2697,7 @@ void SoundInitializeAudioManager(AudioManager* manager) {
 // load, so v1 dies before the ip sum and the sum keeps v1; ours sinks 'sw v1,-0x28(s0)' to the END of the block
 // (past the fourteen zero stores), so v1 stays live, the ip sum lands in v0, the envelopes pointer is born late
 // and takes v1, and the zero-loop counter takes a0 instead of a1 (retail 'li a1,0x3' is in the flags-test delay
-// slot, ours 'li a0,0x3' in the same slot). Store order in the source already matches retail's (unk_0x07, then
+// slot, ours 'li a0,0x3' in the same slot). Store order in the source already matches retail's (requestFlags, then
 // elementIndex, then soundId) and the load is already early, so nothing in the source order moves it.
 // Measured dead on this body: a do { } while (0) around the whole cluster (94.22 / 62 lines - the caller-saved
 // two-way lever reaches this pair the WRONG way, lever a-dead-if-else-block-flips-a-two-way-callee-saved-hand-out),
@@ -2754,7 +2754,7 @@ void func_8003B424(AudioManager* pManager) {
 
             pElement->status_flags = 0x170;
             pElement->rampFlags = 0;
-            pElement->unk_0x07 = 0x10;
+            pElement->requestFlags = 0x10;
             pElement->elementIndex = i;
             pElement->soundId = *(u16*)(pSeqData + 0x10);
             pElement->octave = 0x3C;
@@ -2880,7 +2880,7 @@ void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
     do {
         pElement->soundId = soundId;
         pElement->startTick = g_SoundTimerTickCounter;
-        pElement->unk_0x07 = elementFlags;
+        pElement->requestFlags = elementFlags;
 
         if (*pScriptOffset != 0) {
             pManager->activeElementMask |= 1 << (u8)pElement->elementIndex;
