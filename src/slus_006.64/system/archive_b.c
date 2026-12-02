@@ -45,6 +45,17 @@ typedef s32 (*ArchiveCompareFn)(u8* pA, u8* pB);
    swallowed it the body did not compile and every percentage measured for it
    came from a stale object. Do not re-hunt this one as a hand job.
  */
+// ROUND 582 re-measured (un-parked, live, whole first diff read): 99.94 / 316 bytes /
+//   79 insns = retail exactly, one differing line, bnez v0,+0x74 (retail, the
+//   loop-head hazard nop) vs +0x78 (ours, the mult). lever.py names this:
+//   c-a-loop-label-lands-after - maspsx emits the mflo follower and its nop as one
+//   unit and appends the loop label afterwards, so the label always lands after the
+//   nop; no cc1 line order can swap them (re-read in 542). Preset and loop shapes
+//   were screened in 563; permuter floor is base=1 (its score counts exactly this
+//   one line) so no run was spent this round. The fix is a maspsx lane change
+//   (collect a following label before appending the hazard nop in
+//   _handle_mflo_mfhi next_next-is-mult branch), proven isolated in 563: one
+//   occurrence in the retail tree, one among 261 cc1 outputs. Do not re-brief.
 /*
 void func_80037878(u8* pData, s32 nCount, s32 nSize, ArchiveCompareFn pCompare) {
     u8* pTemp;
@@ -69,6 +80,8 @@ void func_80037878(u8* pData, s32 nCount, s32 nSize, ArchiveCompareFn pCompare) 
     HeapFree(pTemp);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_80037878);
+
+
 
 
 
