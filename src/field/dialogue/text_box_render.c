@@ -495,11 +495,28 @@ extern RECT D_800ADE9C[];
 // arrays plus a RECT pointer 61.54 / 1628 / 407; pRect plus a pHeight walker 61.89.
 // Presets: 2.6.0 66.33, -G0 63.05, 2.7.2-cdk and -O3 do not compile this unit (cc1 exit
 // 33 on another function).
-// NEXT HYPOTHESIS (untested): retail's numbered constants are hoisted into callee-saved
-// registers (s2=0x80, s3=0x8, s4=0xC0 live across calls) and five border addresses are
-// spilled to 0x20..0x40, so its allocator ran under more pressure than this body's -
-// which is what makes it rematerialise the anchor. A body that keeps the repeated 0x80 /
-// 0xC0 / 0x8 literals in named locals would test that.
+// PARKED round 634: 63.63%, 1780 bytes (retail 1952), 445 instructions (retail 488).
+// Body unchanged since round 554 and re-measured this round.
+// NAMED RESIDUAL, now diagnosed down to the instruction form: retail keeps index times 0x498 in s0
+// and its element base pseudo is sym+0xAC+index*0x498 (0xAC = background 0xC4 minus the 0x18
+// DR_MODE pair, an under-base every use adds to: +0x18, +0x24, +0x30, +0x50, +0xC8, +0x140), yet its
+// SCALAR stores do not use that base at all: each is the three-instruction maspsx expansion of a
+// store whose address is sym+field plus the s0 register (lui at,%hi(sym+off); addu at,at,s0;
+// sh %lo(sym+off)(at)). This body folds the element base once (at 0xC4) so every scalar store is
+// one instruction (s1 plus delta) and every block is two (addu base, addiu arg); retail spends
+// three and four. That folded-vs-unfolded pair is the whole 42-instruction, 172-byte deficit.
+// To match, gcc has to hold the base at 0xAC and still leave the stores unrelated to it; no
+// expression in this body produces 0xAC and gcc cancels any cast that tries to reintroduce it
+// (a local (u8*)&g_FieldTextBoxes[index] + 0xAC - 0xAC folds back to the element base).
+// Measured this round and dead: one FieldTextBox* pBox local for every access 58.04 / 1464 / 366;
+// named locals for the repeated 0x80 / 0xC0 / 0x8 (the previous note hypothesis, that retail runs
+// under more allocator pressure) 62.86 / 1784 / 446 - one instruction over the base body, so the
+// pressure hypothesis is dead.
+// Still valid from earlier rounds: per-sub-struct pointer locals 56.13; longhand 63.05 / 1784 / 446;
+// pRect plus a pHeight walker 61.89; walking pointers for the four border arrays plus a RECT pointer
+// 61.54 / 1628 / 407; plain &rect instead of pRect 63.05.
+// Presets: 2.6.0 66.33, -G0 63.05; 2.7.2-cdk and -O3 do not compile this unit (cc1 exit 33 on
+// another function).
 /*
 void FieldTextBoxInitializePrimitives(int index) {
     int i;
@@ -593,6 +610,7 @@ void FieldTextBoxInitializePrimitives(int index) {
     g_FieldTextBoxes[index].portrait.polys[1] = g_FieldTextBoxes[index].portrait.polys[0];
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitializePrimitives);
+
 
 
 
