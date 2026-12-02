@@ -610,9 +610,10 @@ void func_800B9508(BattleActorSprite* pSprite) {
                     .slotAnimIds[((pTarget->flags_0xAC.flags & 3) << 2) | (pTarget->flags_0xA8 >> 30)];
             if (SpriteAnimPackageTestFlag8000(((SpriteAnimPackage*)pSprite->pVramData)->pFrames) == 0) {
                 if (code >= 0x10) {
+                    frames = code - 0x10;
                     index = ((pSprite->flags_0xAC.flags & 3) << 2) | (pSprite->flags_0xA8 >> 30);
                     mode = ((BattleActorSlot*)g_BattleStateWork)[index].mode;
-                    frames = (code - 0x10) + D_800C3630[mode];
+                    frames += D_800C3630[mode];
                     pSprite->flags_0xAC.bytes.animId = (frames < D_800C3648[mode]) ? 0x1C : 0x11;
                     BattleActorWaitFramesWithCallback(frames, pSprite);
                     BattleSetPendingCommand(pSprite);
