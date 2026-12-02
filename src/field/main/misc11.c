@@ -517,7 +517,21 @@ void FieldSetGearModelAnimationForActor(int, int, FieldActor*);
 // so it simply takes whatever saved register is still free on its turn: 4th for us ($s3), last for
 // retail ($s7). Both halves of the residual are therefore one fact - where gcc puts pSpriteData in
 // that list - and nothing in the source moves it.
-// ROUND 570: re-measured 96.68% / 912 / 228 (retail 908 / 227) - note is current. The two residuals are ONE number, and the -dl data above pins the target: pSpriteData's priority quotient is floor_log2(refs)*refs*size/live, and with our 5 refs / 96 insns it is 0.417 (2*5/96*4) against arg1 0.219 (2*4/146*4), arg0 0.174, curX 0.148, curZ 0.145 - so pseudo 87 is processed 4th and takes the 4th free saved register (), rotating the other four. Retail's map (arg1 s3, arg0 s4, curX s5, curZ s6, pSpriteData s7) needs quotient 0.125, i.e. THREE refs at the same 96 insns, and retail's own stream shows where the two extra come from: its moveSpeed=0 store goes through the call's arg copy (`addu a0,s7` / `sw zero,24(a0)`), so pSpriteData is referenced only by the lw, the 0x80000 store and the copy, and the copy fills the lhu load-delay slot. So the single edit that would close both residuals is getting the arg copy emitted ABOVE the two dead stores (then the store base coalesces into it); every source copy of the pointer is copy-propagated away (round 509). Round 570 measured one more block shape: the one-iteration do-while around the ROTATION statements instead of around the two stores (so the stores and the call share a block) is 96.42% / 912 / 228, i.e. worse - the barrier belongs around the stores. Not permuted (below the 99% gate) and the dl dump says the rotation is not priority-ordered, so do not re-brief declaration order (round 509) or a source copy (round 509) again.
+// ROUND 570: re-measured 96.68% / 912 / 228 (retail 908 / 227) - the note above is current, and the -dl
+// data in it pins the target as ONE number. With the size-free quotient of levers.md
+// [a-global-allocno-priority-is] (floor_log2(refs)*refs/live), pseudo 87 pSpriteData is 2*5/96 = 0.104
+// against arg1 2*4/146 = 0.055, arg0 1*2/46 = 0.043, curX 0.037, curZ 0.036 - processed 4th, so it takes
+// the 4th free saved register ($s3) and rotates the other four. Retail's map (arg1 s3, arg0 s4, curX s5,
+// curZ s6, pSpriteData s7) needs <= 0.036, i.e. THREE refs at the same 96 insns, and retail's stream shows
+// where the two extra come from: its moveSpeed=0 store runs through the call's arg copy (`addu a0,s7` /
+// `sw zero,24(a0)`), so pSpriteData is referenced only by the lw, the 0x80000 store and that copy - and the
+// copy is what fills the lhu load-delay slot. So one edit would close both residuals at once: get the arg
+// copy emitted ABOVE the two dead stores, and the store's base coalesces into it. Every source copy of the
+// pointer is copy-propagated away (round 509), so the copy has to come from the call's own argument.
+// Round 570 also measured the one-iteration do-while around the ROTATION statements instead of around the
+// two stores (stores and call then share a block): 96.42% / 912 / 228, worse - the barrier belongs around
+// the stores. Not permuted (below the 99% gate); do not re-brief declaration order, a source copy of
+// pSpriteData, or the 2.6.0/cdk presets (all measured above).
 /*
 s32 func_80092894(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     FieldActor* pFieldActor;
