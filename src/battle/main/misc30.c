@@ -565,8 +565,8 @@ void func_800B9508(BattleActorSprite* pSprite) {
                 return;
             }
             pSprite->targetPosition.x = ((BattleActorSlot*)g_BattleStateWork)[g_BattleState->actorIndex].x;
-            pSprite->targetPosition.y = 0;
             pSprite->targetPosition.z = ((BattleActorSlot*)g_BattleStateWork)[g_BattleState->actorIndex].z;
+            pSprite->targetPosition.y = 0;
             SpritePlayAnimation(pSprite, 4);
             return;
         case 0xFD:
