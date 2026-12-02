@@ -1801,6 +1801,21 @@ extern ParticleShape D_800AF27C[];
 // the `_pad[0x58]` below reproduces it, so the prologue and every stack offset match. No dlabel
 // data in the stub (convertible.py: linkable), and nothing in this body depends on the pad.
 // Round 571 (fresh clone, re-measured live): still 96.58 / 512 bytes / 128 insns against retail 520 / 130. Nothing new tried on purpose: lever a-retail-recomputes-a-shift-the-sum-also-needs is this very function and closes it as a cc1 cse quantity gap (retail's subu ties the result to the SECOND operand's register so the shifted x0/y0 dies there and the sum re-forms it; one source occurrence per axis can never produce that). Preset -O1 61.76 (measured again this round).
+// Round 580 (fresh clone, un-parked and re-measured live, then re-parked): 96.58 / 512 bytes /
+// 128 insns against retail 520 / 130 - unchanged, and the residual is exactly the two missing
+// x0s/y0s recomputes: ours does sll a0,a0,0x4 (in place on the dying raw x0) plus one addu in
+// place, retail does sll a0,a1,0x4 into a FRESH register for the subu and a later sll a1,a1,0x4
+// for the sum. Everything else - the frame, the four lhu in a1..t0, the clamp argument list, the
+// two POLY_FT4 copies - is already retail instruction for instruction (34 differing lines, all
+// register names plus those 2 insns and the copy-loop bne target).
+// One sharpening of the round-466 quantity proof, which is what makes it terminal: reading the
+// registers off both bodies says retail has raw x0/y0 with TWO uses (its first shift writes a
+// fresh register, so the raw value stays live for the second shift and dies there in place) while
+// ours has raw x0/y0 with ONE use and the SHIFTED value as the 2-use qty. Six sll therefore needs
+// two source occurrences of x0 << 4 that cse must not merge, and cse merges identical trees inside
+// one basic block; no call, label or aliasing store sits between them in retail. lever
+// a-retail-recomputes-a-shift-the-sum-also-needs is this function and says not to probe spellings,
+// so none were probed this round either. Below 99% there is no permuter run.
 /*
 void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, int nTextureMode) {
     POLY_FT4* pPoly;
@@ -1849,6 +1864,7 @@ void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, 
     *pPolyNext = *pPoly;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc5", FieldInitializeParticlePrimitive);
+
 
 
 
