@@ -280,6 +280,8 @@ s32 WorldMapProbeCellEdgeZFromPosition(SVec* pPos, SVec* pAim, WorldMapProbe* pP
 // by mask value: 1, 2, 4, 5, 6, 8, 9, 10 - the Z_NEG arm belongs AFTER the two Z-positive corners.
 // The WorldMapProbe clip/cell fields and the WORLD_MAP_EDGE / WORLD_MAP_CELL defines above belong
 // to this body.
+// ROUND 553: 94.97 -> 95.13 at retail's EXACT 1868 bytes / 467 insns (was 1864 / 466, four bytes short and unlinkable). Two source finds: (a) the cell-fill order 'xTo, zTo, xFrom(cell0.vx), cell1.vx, cell1.vz, cell0.vz from pPos->z inline' is what buys retail's size, and (b) 'xFrom = (pProbe->cell[0].vx = pPos->x >> WORLD_MAP_CELL_SHIFT);' - an EMBEDDED ASSIGNMENT - restores retail's allocation (edges -> t0, state -> a2, 'li t0,2') and lifts 94.65 -> 95.13; without it the same exact-size body scores 94.65 with edges sharing a2. The zFrom local is gone (cell[0].vz reads pPos->z directly), which is also the realistic form. WHAT IS LEFT, and it is one scheduler position plus two ties: (1) retail's 'lw a1,0(s0) / nop / sra a1,0x13 / sh a1,160(at)' triple sits BEFORE the cell1 stores and its nop is the xFrom load hazard, while this body emits the triple after them and the hazard nop lands on the zFrom load + sh 164 - same count, exact same byte total; (2) the Z cell compare loads 172 then 164 where retail loads 164 then 172 (allocation tie, same slt pair); (3) the case 6 (X_NEG|Z_POS) tail still carries one extra ZFromPosition block, per the previous note. The other ~120 differing lines are label spellings ('j .L80095124' vs 'j <func+0x6c8>', jtbl_80070C50 vs .rodata) and are link-identical. PERMUTER round 553: base 1768 -> best 1224 in 4 minutes; its only portable edit was the embedded assignment above (kept), the rest were alias locals for pDir and pProbe->target (new_var/new_var2) that are not source a 1998 programmer writes - not ported. Earlier measurements still stand: gcc-2.7.2-cdk 78.07, gcc-2.6.0 will not compile, so XenoWorldMapDiv is the right preset; the switch needs an explicit 'case 0' (11-word table at jtbl_80070C50, mask order 1,2,4,5,6,8,9,10 with the Z_NEG arm after the two Z-positive corners) or cc1 emits a 10-word table and shifts jtbl_80070C80.
+/*
 s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     WorldMapProbe* pProbe = (WorldMapProbe*)0x1F800000;
     s32 xFrom;
@@ -440,7 +442,9 @@ s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     }
     pProbe->v = pProbe->target;
     return 1;
-}
+}*/
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80094A5C);
+
 
 
 
