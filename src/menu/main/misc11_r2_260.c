@@ -349,6 +349,13 @@ void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_c
    680 with j materialising in a call-clobbered register. Retail's s4 really is a
    giv (li s4,0xA98 then addiu s4,0x87C), so the park body is still the best.
 */
+// ROUND 551 (redo lane) un-parked this body, read the whole first diff and re-measured
+// 97.58 / 672 bytes / 168 insns, retail's exact size: the note is not stale and the
+// residual is still the SINGLE displaced pair sw s2,40(sp) / move s2,zero, which
+// retail emits last in its preheader group and we emit first. No new lever: the two
+// giv sub-expressions, the front-end biv init, the preheader-creation route
+// (do-while), presets (2.7.2, 2.7.2-cdk, -G0) and two permuter runs are all measured
+// dead above. Nothing else in the 168 instructions differs.
 /*
 void func_801E61B0(void) {
     s32 i;
