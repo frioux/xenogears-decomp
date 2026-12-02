@@ -27,6 +27,8 @@ extern void* g_PartyStreamDataPointers[];
 #define SYSTEM_CELL_ROWS 28
 #define SYSTEM_CELL_COLUMNS 40
 #define SYSTEM_CELL_COUNT (SYSTEM_CELL_ROWS * SYSTEM_CELL_COLUMNS)
+// Below this many live cells the grid is re-seeded at random.
+#define SYSTEM_CELL_MIN_LIVE_CELLS 20
 
 extern u8* g_SystemCellGrid;
 extern u8* g_SystemCellNeighborCounts;
@@ -69,47 +71,34 @@ void SystemIncrementCellNeighborCount(s32 arg0, s32 arg1) {
 
 extern int g_RenderContextIndex;
 
-/* Best: 98.51%, 253 insns, 1012 bytes = retail exact 0x3F4 (re-measured twice this round). The residual is a PURE
-   CALLEE-SAVED PERMUTATION, nothing else: every differing word is the same instruction with the same
-   operands, only retail i=$s4 / j=$s3 / pPrim+8=$s2 comes out here as i=$s3 / j=$s2 / pPrim+8=$s4 (the
-   save slots 52/56 swap with them). Frame, callee-saved set, spill slots (gridOffset 0x20, rowOffset
-   0x18, pOt 0x10) and count-in-$fp identical. PROVEN UNREACHABLE by the -da/-dl dump (round 433), which
-   the note asked for: cc1 -O2 -G8 -da/-dl on this body gives `21 regs to allocate: 150 115 73 74 161 80
-   230 79 ...` with 73 (j) 29 refs/52 insns, 74 (i) 33 refs/79, 79 (pPrim+8) 28 refs/95, so the
-   allocno_compare quotients are j ~8.9, i ~8.4, pPrim+8 ~4.7 and the hand-out is j=s2, i=s3, prim+8=s4.
-   Retail is the REVERSE (prim+8=s2, j=s3, i=s4), i.e. it needs a pseudo with half the quotient and twice
-   the live range to be processed first - lever a-global-allocno-priority-is' 2x/10x case, not the
-   near-tie case. Size is pinned (all three SI), the live length is the loop, and refs are a function of
-   the emitted code, so no spelling of this instruction stream reaches it. Already measured and dead: two
-   permuter runs (base 580 -> 375, then
-   nothing; closed 97.70 -> 98.51 on the `one = 1` y hint), refs-driven allocation, declaration order,
-   explicit i-minus-one/i-plus-one locals, a mask temp, and (this round) splitting the y update into
-   `y -= one; y += rand() % 3;` to make retail's `addiu a1,s4,-1` precede the rand call = 97.75%,
-   1016 bytes, frame 88 - worse, because the store to `y` needs a stack slot.
-*/
-/*
+typedef struct {
+    /* 0x0 */ u8 link[3]; // OT link address, written by AddPrim and preserved with the length byte
+    /* 0x3 */ u8 len;     // words that follow the tag
+    /* 0x4 */ u_long cmd;
+    /* 0x8 */ u_long xy;
+} SystemCellPrim; // Size: 0xC
+
 void func_8001A6E8(u_long* pOt) {
     s32 j;
     s32 i;
     s32 count;
-    int one; // register-allocation hint: the y decrement must not fold into the add
+    // the walk's -1 must stay in its own register; folded into the add it re-allocates the whole body
+    int one;
     s32 rowOffset;
     s32 gridOffset;
-    s32 x;
-    s32 y;
-    u8* pPrim;
+    SystemCellPrim* pPrim;
 
-    pPrim = (u8*)g_SystemCellPrimBuffers[g_RenderContextIndex];
+    pPrim = (SystemCellPrim*)g_SystemCellPrimBuffers[g_RenderContextIndex];
     count = 0;
-    for (i = 0, gridOffset = 0; i < 0x1C; i++, gridOffset += 0x28) {
+    for (i = 0, gridOffset = 0; i < SYSTEM_CELL_ROWS; i++, gridOffset += SYSTEM_CELL_COLUMNS) {
         rowOffset = gridOffset;
-        for (j = 0; j < 0x28; j++) {
+        for (j = 0; j < SYSTEM_CELL_COLUMNS; j++) {
             if (g_SystemCellGrid[rowOffset + j] != 0) {
-                *(u8*)(pPrim + 3) = 2;
-                *(u32*)(pPrim + 4) = 0x70280000;
-                *(u32*)(pPrim + 8) = (j << 3) | (i << 19);
+                pPrim->len = 2;
+                pPrim->cmd = 0x70280000;
+                pPrim->xy = (j << 3) | (i << 19);
                 AddPrim(pOt, pPrim);
-                pPrim += 0xC;
+                pPrim++;
                 count++;
                 SystemIncrementCellNeighborCount(i - 1, j - 1);
                 SystemIncrementCellNeighborCount(i - 1, j);
@@ -123,49 +112,48 @@ void func_8001A6E8(u_long* pOt) {
         }
     }
 
-    for (i = 0; i < 0x460; i++) {
+    for (i = 0; i < SYSTEM_CELL_COUNT; i++) {
         if (g_SystemCellNeighborCounts[i] != 2) {
             g_SystemCellGrid[i] = g_SystemCellNeighborCounts[i] == 3;
         }
         g_SystemCellNeighborCounts[i] = 0;
     }
 
-    if (count < 0x14) {
+    if (count < SYSTEM_CELL_MIN_LIVE_CELLS) {
         count = 0;
-        x = rand() % 0x1C;
-        y = rand() % 0x28;
+        i = rand() % SYSTEM_CELL_ROWS;
+        j = rand() % SYSTEM_CELL_COLUMNS;
         do {
-            x = x - 1 + rand() % 3;
-            y = y - (one = 1) + rand() % 3;
-            if (x < 0) {
-                x = 0x1C;
+            i = i - (one = 1) + rand() % 3;
+            j = j - (one = 1) + rand() % 3;
+            if (i < 0) {
+                i = SYSTEM_CELL_ROWS;
             }
-            if (x > 0x1C) {
-                x = 0;
+            if (i > SYSTEM_CELL_ROWS) {
+                i = 0;
             }
-            if (y < 0) {
-                y = 0x28;
+            if (j < 0) {
+                j = SYSTEM_CELL_COLUMNS;
             }
-            if (y > 0x28) {
-                y = 0;
+            if (j > SYSTEM_CELL_COLUMNS) {
+                j = 0;
             }
-            g_SystemCellGrid[x * 0x28 + y] = 1;
+            g_SystemCellGrid[i * SYSTEM_CELL_COLUMNS + j] = 1;
             count++;
-        } while (count < 0x14);
+        } while (count < SYSTEM_CELL_MIN_LIVE_CELLS);
     }
 
-    x = rand() % 0x1C;
-    y = rand() % 0x28;
-    SystemIncrementCellNeighborCount(x - 1, y - 1);
-    SystemIncrementCellNeighborCount(x - 1, y);
-    SystemIncrementCellNeighborCount(x - 1, y + 1);
-    SystemIncrementCellNeighborCount(x, y - 1);
-    SystemIncrementCellNeighborCount(x, y + 1);
-    SystemIncrementCellNeighborCount(x + 1, y - 1);
-    SystemIncrementCellNeighborCount(x + 1, y);
-    SystemIncrementCellNeighborCount(x + 1, y + 1);
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp3", func_8001A6E8);
+    i = rand() % SYSTEM_CELL_ROWS;
+    j = rand() % SYSTEM_CELL_COLUMNS;
+    SystemIncrementCellNeighborCount(i - 1, j - 1);
+    SystemIncrementCellNeighborCount(i - 1, j);
+    SystemIncrementCellNeighborCount(i - 1, j + 1);
+    SystemIncrementCellNeighborCount(i, j - 1);
+    SystemIncrementCellNeighborCount(i, j + 1);
+    SystemIncrementCellNeighborCount(i + 1, j - 1);
+    SystemIncrementCellNeighborCount(i + 1, j);
+    SystemIncrementCellNeighborCount(i + 1, j + 1);
+}
 
 
 
