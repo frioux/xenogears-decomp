@@ -3506,53 +3506,42 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
         pElement++;
     } while (--count != 0);
 }
-// 75.84% / 1440 bytes against retail's 1436 (ONE instruction long). Round 442 un-parked and
-// re-measured this body unchanged, so the number is live, and cc1_probe was used to settle the
-// two type questions below instead of guessing at them.
+// ROUND 553 re-park, best of this lane. 76.01% / 1440 bytes / 360 insns against retail's
+// 1436 / 359 (ONE instruction long), 246 differing lines. Un-parked, compiled clean, re-measured
+// (75.84 for this body without the width probe in item 2), so the number is live.
 // WHAT IS RIGHT: the element loop, the note path, the gate/duration arithmetic, the envelope reset
-// and the frame (0x48, s0-s8+ra, 32 bytes of locals) are instruction for instruction right.
-// (1) THE SCAN LOOP'S COMMAND VALUE IS TWO DIFFERENT TYPES IN RETAIL, and no one declaration of
-//     `cmd` gives both. Retail sign-extends once per iteration (`sll v1,a2,0x10` in the preheader
-//     .L8003C98C and the latch .L8003CA58 delay slots, `sra v1,v1,0x10` at the loop top) and runs
-//     the 0x90/0x80/0x81/0x99 equality chain on v1, while the `< 0x80` tests (`slti v0,a2,0x80`,
-//     SIGNED, on the bare lbu register) and the length-table index (`addiu v0,a2,-0x80 / sll v0,0x10
-//     / sra v0,0xe`) both work off that raw register. cc1_probe, four spellings, round 442:
-//       u8 cmd + `(s16)(cmd-0x80)` index: retail's 3-instruction index, but `< 0x80` becomes
-//         `andi 0xff` + `sltu` (retail has no andi and a signed compare); 75.02% in place.
-//       s16 cmd: signed compare plus the HImode value, but the index collapses to `addu / sll 2`;
-//         74.51% in place.
-//       int cmd, and int cmd with `(s16)cmd` in the chain: gcc folds the cast and compares the raw
-//         byte, so the `sll 16/sra 16` pair CANNOT come from a cast on a byte-range-known value -
-//         retail's dispatch value had an unknown range, i.e. it is probably not the lbu at all.
-// (2) THE +1 INSTRUCTION IS THE INLINED SCAN-LOOP BOTTOM, in the 0x90 arm: retail ends it
-//     `bnez s1,.L8003CA48` (one jump to the SHARED latch); ours inverts the test and inlines
-//     `lbu a2,0(s1) / slti / bnez` plus a copy of the 0x80 test behind it. `while (1) { if (cmd <
-//     0x80) break; ... }` removes the duplication but reorders every block (48.89%, 1396 bytes);
-//     the do-while keeps the layout. An explicit `continue` in the 0x90 arm compiles identically.
-// (3) BLOCK ORDER is the dominant residual (51 of the 82 differing mnemonic lines are pure register
-//     renames). Retail puts the handler block (.L8003C8A0), the clear-channel-bit block
-//     (.L8003C90C) and the 0x81/0x80 arms (.L8003C928/C93C) OUT OF LINE between the note path and
-//     .L8003C950, and points nothing at the epilogue at `sw s1,0x12(s0)` (it emits bnez + j +
-//     `addiu s0,s0,0x158` in the delay slot); ours inlines the arms into the scan loop and cse's
-//     the second active_flag load (`move s3,v1` where retail re-loads). No source shape tried
-//     reproduces retail's layout.
-// OTHER MEASURED-AND-REVERTED SPELLINGS (do not repeat): `u8 note` 75.02; selector advance moved
-// before the note add 75.53; `cmd == 0x80 || (cmd >= 0xB0 && cmd <= 0xB1)` merged 71.94 (gcc had
-// already merged the tails); `*(volatile u16 *)&pElement->active_flag` at the second read 75.67 /
-// 1444; `s16 handlerIndex = cmd - 0x80` local inside the else arm is identical to the cast.
-// NOT THE PRESET: gcc-2.7.2 scores 74.47 and breaks neighbours that already match under 2.6.0
-// (SoundEnableAllSpuChannels 92.73, SoundSetReverbModeWithAllocation 99.04, SoundSetCdVolumeWithFade
-// 98.46); gcc-2.7.2-cdk rejects the unit (cc1 exit 33). XenoLibrary/2.6.0 is right.
-// HEADER EVIDENCE, shared header so not applied: retail reads durationBias (0x60) with `lbu` then
-// `sll 24 / sra 24`, i.e. the source sign-extends an UNSIGNED byte; the header declares it s8 and we
-// emit a bare `lb`. Same shape at octave (0x66): retail `lbu 0x64(s0)`, header u16, ours `lhu`.
-// SEMANTIC NOTES on the body, read off the .s: the 0x80 / 0x81 / 0xB0-0xB1 arms set and clear 0x200
-// on ACTIVE_FLAG (0(s2), SOUND_CHANNEL_NTOE), not on status_flags; the script loop's continue test
-// is `active_flag & 0x500`; the `cmd < 0x80` mark at the end sets/clears 0x1000 on active_flag;
+// and the frame (0x48, s0-s8+ra) are instruction for instruction right.
+// NAMED RESIDUAL, TWO CAUSES: (a) BLOCK ORDER in the scan loop. Retail places the handler block
+// (.L8003C8A0), the clear-channel-mask block (.L8003C90C) and the 0x80/0x81 arms (.L8003C928/C93C)
+// OUT OF LINE between the note path and .L8003C950, and makes the 0x90 arm a TAKEN branch to the
+// shared latch (`bnez s1,.L8003CA48`); ours inlines those arms and re-emits the latch behind the
+// 0x90 test, and that duplication IS the +1 instruction. (b) CALLEE-SAVED HAND-OUT: retail
+// `li s7,1` / `li s8,0x90` and saves its parameters in the order s4(a0), s6(a2), s2(a1); ours has
+// the two constants and the two saves swapped, and 51 of the 246 differing lines are only that
+// rename. Declaration order of the locals, of the two `1`s (status_flags and envelope count) and of
+// the pScript assignment were tried in rounds 442/429 and do not move it.
+// NEW IN 553, do not re-derive:
+//  1. The scan value that the 0x90/0x80/0x81/0xB0/0x99/0x9A chain compares is HImode canonicalised
+//     from SImode - retail emits `sll v1,a2,0x10` in the loop tests' delay slots and
+//     `sra v1,v1,0x10` at the loop top - so it was NOT born as a u8 local. That closes the round-442
+//     `u8 cmd` / `s16 cmd` / `int cmd` question from the other side: no declaration of the script
+//     byte produces that pair (measured 75.02 / 74.51 / folded respectively).
+//  2. WIDTH PROBE, 0.17%: retail reads octave (0x66) with `lbu` although sound.h declares it u16,
+//     and durationBias (0x60) with `lbu` + `sll 24`/`sra 24` although sound.h declares it s8. The
+//     two cast reads in the body below are that probe, NOT a shipping spelling (75.84 -> 76.01).
+//     That is FIELD evidence for a header round, and worth almost nothing on this function.
+//  3. Preset is settled: gcc-2.7.2 74.47 and breaks already-matched neighbours, cdk rejects the
+//     unit (cc1 exit 33). twins: none (twin_for.py). No jtbl and no dlabel in this stub, so it is
+//     convertible once the C is right (convertible.py: no data owned).
+// MEASURED DEAD on this body, do not repeat: `while (1) { if (cmd < 0x80) break; ... }` 48.89
+// (reorders every block); `u8 note` 75.02; `u8 cmd` / `s16 cmd` 75.02 / 74.51; selector advance
+// moved before the note add 75.53; `cmd == 0x80 || (cmd >= 0xB0 && cmd <= 0xB1)` merged 71.94;
+// `*(volatile u16 *)&pElement->active_flag` at the second read 75.67; `s16 handlerIndex = cmd - 0x80`
+// inside the else arm is identical to the cast; an explicit `continue` in the 0x90 arm is identical.
+// The semantic notes from earlier rounds still hold: the 0x80/0x81/0xB0-0xB1 arms set and clear
+// 0x200 on ACTIVE_FLAG (element 0x0), not on status_flags; the script loop's continue test is
+// `active_flag & 0x500`; the `cmd < 0x80` mark at the end sets/clears 0x1000 on active_flag;
 // gateRatio is tested 0xF first and 0x10 second; the envelope loop reads flags once into a local.
-// twins: none (twin_for.py). m2c re-drafts the same block structure with raw types (round 429).
-// lever.py "fold the register names out of the two listings" reaches the same verdict: this is a
-// block-order wall, not a per-instruction one - the permuter cannot fix it either (75.84%).
 /*
 void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
     u8* pScript;
@@ -3589,7 +3578,7 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
                         pElement->status_flags |= SOUND_STATUS_VOLUME_CHANGE;
 
                         selector = *pScript;
-                        note = pElement->octave + g_SoundNoteTypePitchOffsets[selector];
+                        note = *(u8*)&pElement->octave + g_SoundNoteTypePitchOffsets[selector];
                         pElement->nextNote = note;
                         pScript++;
 
@@ -3682,7 +3671,7 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
                         pElement->active_flag &= ~0x1000;
                     }
 
-                    ticks = pElement->durationBias + pElement->fermataDuration;
+                    ticks = (s8)*(u8*)&pElement->durationBias + pElement->fermataDuration;
                     if ((s16)ticks <= 0) {
                         ticks = pElement->fermataDuration + ticks;
                         pElement->durationBias = pElement->durationBias + (u8)pElement->fermataDuration;
@@ -3745,11 +3734,9 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
         next = count - 1;
         count = next;
     } while ((s16)next != 0);
-
+}
 */
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003C6E8);
-
-
 
 void SoundSetElementPercussionTone(AudioManager* pAudioManager, AudioElement* pElement, u8 percussionIndex) {
     SoundPercussionTone* pTone;
