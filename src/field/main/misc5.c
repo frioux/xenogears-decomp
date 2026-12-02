@@ -1672,6 +1672,7 @@ void FieldUpdateSpriteSheetPrims(void) {
 // across the loop in a callee-saved register; *pPolyNext = *pPoly is the last statement and gives the
 // 2x unrolled 0x28-byte copy. Presets ruled out: gcc-2.6.0 85.46, gcc-2.7.2-cdk 83.45. Permuter round
 // 440 found only wrong code (it overwrote the quad counter) - rejected.
+// Round 571 (fresh clone, re-measured live): 85.19 / 784 bytes / 196 insns against retail 772 / 194. The 85.21 in the round-495 note is the D_800AEF16 spelling of the same body - identical code, the 0.02 is the reloc name only. Residual is single-caused and the diff is 154 lines of fallout from it: ours reduces the quad base to a pointer giv (extra addiu s1/s4/s2, 8 in the latch, no sll) where retail recomputes sll s2,3 twice per iteration and adds three bases off s7 = D_800AEF10, so the register set, the three stack stores sunk into case 0 and the loop-tail offsets all shift. -O1 61.76, and the round-495 note already rules out 2.6.0 (85.46) and cdk (83.45); its probe evidence says a plain nQuad * 4 index always gets a giv, so the next attempt has to explain why retail's recompute survives strength reduction, not restate the index. Best lead found this round: lever g-invariant-addend-keeps-mul (an invariant additive term in the index keeps the multiply alive because the giv becomes a sum of two induction quantities) - nobody has looked for the invariant addend retail's quad index would need (nQuad starts at 0 here, so it is not the obvious `+ start`).
 /*
 void func_800A8BA4(void) {
     POLY_FT4* pPoly;
@@ -1764,6 +1765,7 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc5", func_800A8BA4);
 
 
 
+
 // One rectangle (x0,y0,x1,y1) plus one texture rectangle (u0..v3) per shape.
 extern ParticleShape D_800AF27C[];
 
@@ -1798,6 +1800,7 @@ extern ParticleShape D_800AF27C[];
 // Frame: retail's 0x98 is 0x24 of o32 stack args plus ~0x5C of local storage nobody has explained;
 // the `_pad[0x58]` below reproduces it, so the prologue and every stack offset match. No dlabel
 // data in the stub (convertible.py: linkable), and nothing in this body depends on the pad.
+// Round 571 (fresh clone, re-measured live): still 96.58 / 512 bytes / 128 insns against retail 520 / 130. Nothing new tried on purpose: lever a-retail-recomputes-a-shift-the-sum-also-needs is this very function and closes it as a cc1 cse quantity gap (retail's subu ties the result to the SECOND operand's register so the shifted x0/y0 dies there and the sum re-forms it; one source occurrence per axis can never produce that). Preset -O1 61.76 (measured again this round).
 /*
 void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, int nTextureMode) {
     POLY_FT4* pPoly;
@@ -1846,6 +1849,7 @@ void FieldInitializeParticlePrimitive(ParticlePrimitive* pParticle, int nShape, 
     *pPolyNext = *pPoly;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc5", FieldInitializeParticlePrimitive);
+
 
 
 extern int g_FieldScreenImageStored;
