@@ -737,6 +737,24 @@ int WorldMapSyncGearRideActors(u32 entryIndex) {
 // the giv, and the giv cannot be removed without deleting one of the three j + 1 uses (or
 // making it a single-use body, which is not retail). Below 99%, so no permuter run; the two
 // earlier runs (base 112, base 1481) were PERMUTER_NONE.
+// func_80075D8C: parked at 96.43%, 1248 bytes / 312 insns (retail 1232 / 308).
+// Round 583 re-measured the honest body (init before the loop) a fourth time after un-parking:
+// 96.43%, 1248 bytes, 312 insns, and the residual is exactly the CLOSED lever
+// g-derived-giv-only-when-the-biv-init-is-outside: the derived s1 = j + 1 (two addiu s1,s0,1 at
+// the loop head, the second in the 0x4 test's beqz delay slot, move a0,s1 at the three j + 1 call
+// sites where retail recomputes addiu a0,s0,1, frame 0x50 with s0-s7 saved against retail's 0x48
+// with s0-s6) plus the register-renaming cascade it drags behind it (entry s1 to s2, hexMode s2 to
+// s3, showName s3 to s4, 1 s4 to s5, 0x5C s5 to s6, 0x1249 s6 to s7).
+// Re-measured this round: the honest body under gcc-2.7.2 with the unit's -G0 scores 95.11, so the
+// older note's "plain 2.7.2 98.5" is a -G8 number that does not apply to this unit and the 2.6.0
+// XenoMovie260G0 preset stands.
+// Why no source spelling exists: retail's back edge targets the WorldMapSyncGearRideActors block,
+// skipping the j = entry copy that sits in the 0x4 test's bnez delay slot, so the init is OUTSIDE
+// the loop - and the in-body spelling, which is the giv-free one, is 1236 bytes because the
+// 0x4 branch then targets the copy itself and reorg duplicates it. The cc1_probe in the lever
+// settles the rest: two uses of biv + const force the giv, one use keeps the add inline, and
+// retail needs three inline adds. Below 99%, so no permuter run (two earlier runs were
+// PERMUTER_NONE, base 112 and base 1481).
 /*
 void func_80075D8C(void) {
     s32 alignedIndex;
