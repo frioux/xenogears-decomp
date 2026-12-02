@@ -1901,64 +1901,49 @@ extern void SpriteSetCallback(SpriteData* pSpriteData, u_int (*pCallback)(Sprite
 extern void SpriteReallocFramesData(SpriteData* pSpriteData, s32 size);
 extern void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ);
 
-// 73.82% (1764 bytes against retail's 1776; 441 instructions against 444; frame 0x58
-// both). The body below is realistic per-statement `g_FieldActors[actorIndex]`, which
-// is what the reload pattern in the .s shows (retail reloads the volatile base and
-// pActorData for every statement, because every `sb`/`sw` kills those loads).
-// WHAT IS LEFT, and it is one register: retail keeps the `actorIndex * 0x5C` byte
-// offset in a CALLEE-SAVED register ($s2) and re-adds it to the freshly loaded base
-// per statement; gcc keeps ours in $a1 and re-forms the sll/addu/sll/subu/sll chain
-// per block. That is the whole of the 423-line diff: retail saves s0..s7+fp (10 words),
-// ours s0..s7 (9), so every value above $s0 is one register low. Screened dead:
-// gcc-2.7.2-cdk 66.64, gcc-2.6.0 73.61, -O3/-G0 no change.
-// MEASURED THIS ROUND (do not re-derive, all on this same body):
-//  - a source-level `s32 actorOffset = actorIndex * sizeof(FieldActor)` used by the
-//    whole body (raw `*(FieldActor*)((u8*)g_FieldActors + actorOffset)`): 75.06%,
-//    1692 bytes / 423 insns, and gcc then DOES use the 9th callee-saved register
-//    ($s1) plus $fp for the 7th parameter: the saved count and the frame become
-//    retail's exactly. So the wall is breakable; the spelling is not the answer.
-//  - the same offset local only from the top through SpriteReallocFramesData (the
-//    tail left per-statement): 76.98%, 1736 bytes / 434 insns, saved set and frame
-//    still retail's. What is left there is (a) a two-register swap - retail has
-//    spriteId=$s1 / offset=$s2, we get the mirror (global.c's refs/live-length
-//    quotient, see levers) - and (b) retail's reuse of the tested base in the two
-//    `if (spriteFlags & 1)` then-blocks (`lw a0,4(v1)`) where a volatile read must
-//    load again, worth 5 instructions per arm.
-//  - `g_FieldActors` declared non-volatile (include/field/actor.h) on the plain body:
-//    72.15%, 1468 bytes / 367 insns - gcc then CSEs the base across the statements and
-//    the reload pattern retail has disappears. The header's `volatile` is load-bearing
-//    (it IS slightly wrong: retail does reuse one load inside a block, `lw a0,4(v1)`
-//    off the base the `spriteFlags & 1` test just used, which no volatile body can
-//    emit - but the non-volatile body loses 77 instructions, so leave the header).
-//  Remaining tail residual (3 instructions, same in both spellings): retail loads
-//  pActorData and the s16 position half ONCE per component and stores that register
-//  into both transformMatrix.t[i] (0x20/0x24/0x28) and childMatrix.t[i]
-//  (0x40/0x44/0x48); ours re-loads the 0x4C pointer and redoes the `lh` for the second
-//  store, because the 32-bit store through pActor in between is alias-ambiguous with
-//  the pointer load.
-// NOTES ON THE DATA, checked one by one against the assembly: FieldActor+0x20..0x28
-// and +0x40..0x48 are transformMatrix.t[0..2] and childMatrix.t[0..2] (MATRIX::t is
-// at 0x14 of a MATRIX at 0xC / 0x2C, so NOT a `move` vector); ActorData::position
-// (0x20, VECTOR of longs) is read in 16.16 through `((s16*)&position)[1]/[3]/[5]`;
-// g_FieldScriptSpritesBuilt is its own global; the double `step.y = 0` store at
-// 0x10 IS in the original (0x10, 0xC, 0x10, 0x14), duplicated here on purpose.
-// 1. The `pActorData->pSpriteData = pSpriteData` store in the modelKind != 0 path
-//    comes BEFORE SpriteReallocFramesData: retail's `sw s0,4(v0)` sits in the jal
-//    delay slot, so the store executes first. Writing it after the call costs the
-//    whole 5-instruction index chain, re-formed after the call (441 -> 432 insns).
+// PARKED at 92.05%. History, so none of it is re-derived: the per-statement
+// `g_FieldActors[actorIndex]` body was 73.82% (1764 bytes / 441 insns); a source-level
+// `s32 actorOffset = actorIndex * sizeof(FieldActor)` used by the whole body is 75.06%
+// (1692 / 423) - that is the spelling the park uses, and it is what makes gcc spend the
+// 9th callee-saved register ($s2) and $fp for the 7th parameter so the saved set and
+// the 0x58 frame come out retail's exactly; the offset used only up to the last call of
+// the sprite-setup region was 76.98% (1736 / 434). Dropping `volatile` from
+// `g_FieldActors` (include/field/actor.h) is 72.15% / 367 insns - gcc then CSEs the base
+// across statements and the reload pattern retail has disappears, so the header's
+// volatile is load-bearing. Presets screened dead on this function: gcc-2.7.2-cdk 66.64,
+// gcc-2.6.0 73.61, -O3 and -G4 no change.
+// WHAT CLOSED THE GAP FROM 77.65 TO 92.05 (round 553): see the note under the stub.
+// WHAT IS STILL LEFT (6 instructions, 24 bytes), all of it in two shapes:
+//  (a) retail holds `texY` in $s0 and `texX` in $s5 where we get the mirror, and the
+//      head's `addu` for the actor base reads the offset first (retail `addu v1,s2,v1`);
+//      the cast-sum order is already retail's (`offset + (u32)g_FieldActors`) so this is
+//      a pure hand-out tie.
+//  (b) retail reads `transformMatrix.t[1]` (a WORD load at 0x24) at the head of the
+//      gravity block, BEFORE the four `step` stores, and keeps it in $v1 for the `sh`
+//      in the bnez delay slot; we read it after the stores and into $v0. Moving the
+//      `field_0x84` statement above `step.y = 0` in the source is the next thing to try,
+//      together with a barrier on the 0x24 read.
+// DATA, checked one by one against the assembly: FieldActor+0x20..0x28 and +0x40..0x48
+// are transformMatrix.t[0..2] and childMatrix.t[0..2] (MATRIX::t is at 0x14 of a MATRIX
+// at 0xC / 0x2C, so NOT a `move` vector); ActorData::position (0x20, VECTOR of longs) is
+// read in 16.16 through `((s16*)&position)[1]/[3]/[5]`; g_FieldScriptSpritesBuilt is its
+// own global; the double `step.y = 0` store at 0x10 IS in the original (0x10, 0xC, 0x10,
+// 0x14), duplicated here on purpose.
+// 1. The `pActor->pSpriteData = pSpriteData` store in the modelKind != 0 path comes
+//    BEFORE SpriteReallocFramesData: retail's `sw s0,4(v0)` sits in the jal delay slot.
 // 2. The tail re-assigns the actor pointer per matrix component (`pActor =
-//    &g_FieldActors[actorIndex]`), which is why retail reloads the volatile there.
-INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80076AC0);
-// 76.88% (1700 bytes against retail's 1776; 425 instructions against 444; frame 0x58 and the
-// saved set s0..s7+fp+ra are retail's exactly). Retail holds actorIndex * sizeof(FieldActor) in
-// a callee-saved register ($s2) for the whole first region and re-does only the one `addu` per
-// statement; gcc keeps the same value in a caller-saved scratch (a3, copied to s6 before the
-// calls) and re-forms the 5-instruction index chain after every call, and it fills retail's
-// load-delay nops with the re-formed address - that is the whole 19-instruction gap. The
-// source-level offset local is what makes gcc spend the 9th callee-saved register and $fp for
-// the 7th parameter (see the round notes above); without it the saved set is 9 words and the
-// score is 73.82%. Tried this round: per-statement `pActor = ...` locals (76.83), the inline
-// cast spelling (76.88), gcc-2.6.0 (75.05), gcc-2.7.2-cdk (68.11). No twin exists.
+//    &g_FieldActors[actorIndex]`), which is why retail reloads the volatile there, and
+//    each component reads pActorData and the s16 half ONCE and stores that register into
+//    both matrices - the parked body gets that with the chained assignment.
+// 92.05% (1752 bytes against retail's 1776; 438 insns against 444; frame 0x58 and the saved set s0..s7+fp are retail's exactly).
+// THE LEVER THAT MOVED IT 77.65 -> 92.05 IS AN EMPTY do { } while (0) BETWEEN THE STATEMENTS THAT RE-READ THE VOLATILE g_FieldActors.
+// Retail leaves a nop in every one of those load-delay slots (nothing below depends on the load); our compile was
+// filling each slot with the NEXT statement's lui/lw of g_FieldActors, which is legal because a volatile read may move
+// across a non-volatile store. A do-while is a block boundary, so the next read cannot be hoisted, the nop comes back
+// and the addressed register is the fresh one retail uses. Barriers now sit after the five head statements, between
+// the three position stores of the skins block, between the four statements of the 0xFF block and between the three
+// tail position stores; they are a scheduling device, NOT source - if this ever reaches 100% they have to be re-shaped
+// into whatever statement the original really had there.
 /*
 void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind, s32 clutIndex, s32 spriteVariant,
                    s32 skipAnimTick) {
@@ -1976,43 +1961,48 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
 
     actorOffset = actorIndex * (s32)sizeof(FieldActor);
 
-    ((FieldActor*)((u8*)g_FieldActors + actorOffset))->pActorData->spriteId = spriteId;
+    ((FieldActor*)(actorOffset + (u32)g_FieldActors))->pActorData->spriteId = spriteId;
+    do { } while (0);
 
-    ((FieldActor*)((u8*)g_FieldActors + actorOffset))->pActorData->spriteSource = spriteVariant;
+    ((FieldActor*)(actorOffset + (u32)g_FieldActors))->pActorData->spriteSource = spriteVariant;
+    do { } while (0);
 
-    pActor = (FieldActor*)((u8*)g_FieldActors + actorOffset);
+    pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
     pActorData = pActor->pActorData;
     pActorData->flags134 = (pActorData->flags134 & ~0xF) | (clutIndex & 0xF);
+    do { } while (0);
 
-    pActor = (FieldActor*)((u8*)g_FieldActors + actorOffset);
+    pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
     pActorData = pActor->pActorData;
     pActorData->flags130 = (pActorData->flags130 & 0xCFFFFFFF) | ((modelKind & 3) << 28);
+    do { } while (0);
 
-    pActor = (FieldActor*)((u8*)g_FieldActors + actorOffset);
+    pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
     pActorData = pActor->pActorData;
     pActorData->flags134 = (pActorData->flags134 & ~0x10) | ((skipAnimTick & 1) << 4);
+    do { } while (0);
 
     if (modelKind == 0) {
         texY = g_FieldSpritePlacements[spriteId].texY;
         texX = g_FieldSpritePlacements[spriteId].texX;
         if (clutIndex == 0) {
-            pActor = (FieldActor*)((u8*)g_FieldActors + actorOffset);
+            pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
             if (pActor->spriteFlags & 1) {
                 SpriteDestroy(pActor->pSpriteData);
             }
             pSpriteData = SpriteAllocFromAnimFile(pAnimFile, 0x100, (s16)(spriteId + 0x1E0), texX, texY, 0x40);
         } else {
-            pActor = (FieldActor*)((u8*)g_FieldActors + actorOffset);
+            pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
             if (pActor->spriteFlags & 1) {
                 SpriteDestroy(pActor->pSpriteData);
             }
             pSpriteData = SpriteAllocFromAnimFileWithClut(pAnimFile, clutIndex * 0x10 + 0x100, (s16)(spriteId + 0x1E0),
                                                           texX, texY, 0x40, clutIndex);
         }
-        pActor = (FieldActor*)((u8*)g_FieldActors + actorOffset);
+        pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
         pActor->pSpriteData = pSpriteData;
     } else {
-        pActor = (FieldActor*)((u8*)g_FieldActors + actorOffset);
+        pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
         if (pActor->spriteFlags & 1) {
             SpriteDestroy(pActor->pSpriteData);
         }
@@ -2023,7 +2013,8 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
             pSpriteData = SpriteAllocFromAnimFile(pAnimFile, 0x100, (s16)(spriteId + 0xE3), 0x2A0,
                                                   (s16)(spriteId * 0x40 + 0x100), 8);
         }
-        g_FieldActors[actorIndex].pSpriteData = pSpriteData;
+        pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
+        pActor->pSpriteData = pSpriteData;
         SpriteReallocFramesData(pSpriteData, 0x20);
     }
 
@@ -2036,8 +2027,11 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
 
     if (g_GamePartySkinsInitialized == 0) {
         pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;
+        do { } while (0);
         pSpriteData->position.y = g_FieldActors[actorIndex].pActorData->position.vy;
+        do { } while (0);
         pSpriteData->position.z = g_FieldActors[actorIndex].pActorData->position.vz;
+        do { } while (0);
         pSpriteData->step.y = 0;
         pSpriteData->step.x = 0;
         pSpriteData->step.y = 0;
@@ -2070,30 +2064,39 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
         if (((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC == 0xFF) {
             pActorData = g_FieldActors[actorIndex].pActorData;
             pActorData->animationOverride = 0xFF;
+            do { } while (0);
             pActorData->flags |= 0x1000000;
+            do { } while (0);
             pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;
+            do { } while (0);
             pSpriteData->position.y = g_FieldActors[actorIndex].pActorData->position.vy;
+            do { } while (0);
             pSpriteData->position.z = g_FieldActors[actorIndex].pActorData->position.vz;
         }
     }
 
     pActor = &g_FieldActors[actorIndex];
-    pActor->transformMatrix.t[0] = ((s16*)&pActor->pActorData->position)[1];
-    pActor->childMatrix.t[0] = ((s16*)&pActor->pActorData->position)[1];
+    pActor->childMatrix.t[0] = pActor->transformMatrix.t[0] = ((s16*)&pActor->pActorData->position)[1];
+    do { } while (0);
     pActor = &g_FieldActors[actorIndex];
-    pActor->transformMatrix.t[1] = ((s16*)&pActor->pActorData->position)[3];
-    pActor->childMatrix.t[1] = ((s16*)&pActor->pActorData->position)[3];
+    pActor->childMatrix.t[1] = pActor->transformMatrix.t[1] = ((s16*)&pActor->pActorData->position)[3];
+    do { } while (0);
     pActor = &g_FieldActors[actorIndex];
-    pActor->transformMatrix.t[2] = ((s16*)&pActor->pActorData->position)[5];
-    pActor->childMatrix.t[2] = ((s16*)&pActor->pActorData->position)[5];
+    pActor->childMatrix.t[2] = pActor->transformMatrix.t[2] = ((s16*)&pActor->pActorData->position)[5];
+    do { } while (0);
     pSpriteData->field_0x84 = g_FieldActors[actorIndex].transformMatrix.t[1];
+    do { } while (0);
     pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;
+    do { } while (0);
     pSpriteData->position.y = g_FieldActors[actorIndex].pActorData->position.vy;
+    do { } while (0);
     pSpriteData->position.z = g_FieldActors[actorIndex].pActorData->position.vz;
 
     g_FieldScriptSpritesBuilt++;
-}
-*/
+}*/
+INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80076AC0);
+
+
 
 
 
