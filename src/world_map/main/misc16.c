@@ -815,6 +815,26 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_8009932C);
 // at the join) and v0 is taken in each arm by the block-local `prod >> 20` temp, which shares v0 with c only
 // when the shift output is a LOCAL (retail's in-place sll). A spelling whose arm ends in a block-local value
 // that the join then consumes is the direction; three spellings that keep c as the arm's output all give v1.
+// ROUND 571 (park lane): NEW BEST 99.20% (was 99.05), 260 bytes = retail's exact size, 65/65 insns,
+// 11 differing lines (was 15). Correct code. WHAT CLOSED FOUR ROWS: giving the then arm a NAMED local for
+// `(s8)v << 3` (`sc = (s8)v << 3; c = ((prod >> 20) + sc) << 16;`) instead of reusing `c` for both
+// assignments. With `c` reused, cc1 writes the sign-extend shift out of place (`sll v0,v1,0x18 /
+// sra v1,v0,0x15`); with `sc` it is retail's in-place pair (`sll v1,v1,0x18 / sra v1,v1,0x15`), and
+// `sra v0,s1,0x14 / addu v0,v0,v1` then matches too. The `sum` local in the parked body is the same
+// temp under another name (measured identical, 99.20). Measured this round, all 260 bytes / 65 insns:
+// `prod = (prod >> 20) + sc; c = prod << 16;` 88.65 / 268 / 67 (extending prod's range re-ranks the
+// whole function); `pPkt->vxy = c | (xCur & 0xFFFF);` 99.05 / 13 rows (the or's destination ties to the
+// second operand, so this loses the mask row as well as c's); a fresh `sum` local (identical to the
+// single-expression form). Permuter, 8 min, 4432 iters: base=70 best=70, nothing.
+// REMAINING RESIDUAL, ONE value, unchanged in kind: retail's `c` is $v0 and this body's is $v1. Every
+// row still differing follows from it: the then arm's `sll v0,v0,0x10` (ours `sll v1,v0,0x10`), the else
+// arm's `sll v0,v1,0x18 / sra v0,v0,0x5` (ours both on $v1), the join's `andi v1,a3,0xffff` (ours $v0),
+// and the xCur increment two slots late. The probe (`cc1_probe.sh` on a standalone copy of the body,
+// which reproduces this residual exactly, ~10 s per spelling) shows the allocator will not tie a shift's
+// destination to its input: c is a global allocno, and with the join block's mask temp already holding
+// $v0 from local_alloc, global_alloc hands c $v1 in every spelling tried. Retail needs the mask temp on
+// $v1, which only happens if $v0 is already spoken for at local_alloc time.
+// 99.20% / 260 bytes = retail's exact size / 65-65 insns / 11 differing lines. NEW BEST this round (was 99.05). See the note above for the residual.
 /*
 void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     WorldMapMisc16Pkt* pPkt;
@@ -832,6 +852,8 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     s32 prod;
     u32 v;
     s32 c;
+    s32 sc;
+    s32 sum;
 
     pPkt = (WorldMapMisc16Pkt*)0x1F800000;
     p = pSrc;
@@ -849,8 +871,9 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
             if (v & 0x1000) {
                 sinVal = pTbl[idx & 0xFFF].sin;
                 prod = sinVal * iCol;
-                c = (s8)v << 3;
-                c = ((prod >> 20) + c) << 16;
+                sc = (s8)v << 3;
+                sum = (prod >> 20) + sc;
+                c = sum << 16;
             } else {
                 do { c = (s8)v << 19; } while (0);
             }
@@ -863,6 +886,7 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     func_8009980C(pSrc, p1, p2);
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80099708);
+
 
 
 
