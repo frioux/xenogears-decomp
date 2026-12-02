@@ -1509,10 +1509,18 @@ extern u16 g_SystemFontDummyGlyph[];
 // spare nops maspsx fills the freed load-delay slots with make the total
 // instruction count close.
 //   -O2 -G8 (unit)                       68.91   -O3  same   -O1  worse
-//   -O2 -G8 -fno-cse-skip-blocks         77.38  (408 insns on the older,
-//   pDest-only body) but the whole unit under that flag drops SystemStringInit
-//   to 99.66, SystemFormatNumberGlyphs to 99.82 and SystemRenderStringEntry to
-//   97.12, so it breaks three matched neighbours and cannot be a preset.
+//   -O2 -G8 -fno-cse-skip-blocks         78.02 on THIS body (392 cc1 insns, 1688
+//   bytes) and its andi histogram is 91, exactly retail's - the flag reproduces
+//   the recomputation, so the missing CSEs are retail's compile, not retail's C.
+//   Reducing the whole unit with it costs exactly ONE matched body: SystemStringInit
+//   99.66 (its 'addu a0,t0,v0 / sw a1,16(a0)' becomes 'addiu a0,v0,16 / sw a1,0(a0)').
+//   Every other matched function stays 100.00; SystemFormatNumberGlyphs 99.82 and
+//   SystemRenderStringEntry 97.12 are below 100 under the unit preset too and are
+//   unchanged by the flag. So this unit needs a c-range SPLIT (this function on a
+//   -fno-cse-skip-blocks preset), not a unit switch - an orchestrator decision.
+//   Body shapes measured under the flag as well: the four-pointer pBelow form
+//   (pRow2/pBelow/pAbove/pDest all advanced in the loop tail) is 63.75 there and
+//   60.77 under the unit preset, so (pDest + rowStride) inline stays.
 // Bodies measured against the assembly this round, all under the unit preset:
 //   pDest + (pDest +/- rowStride) + pRow2 pointer   68.91  403 insns  (this one)
 //   the same without pRow2 (pDest[1], pDest[2])     68.50  399
@@ -1520,6 +1528,7 @@ extern u16 g_SystemFontDummyGlyph[];
 //   extra givs for the pAbove[1]/pAbove[2] accesses, retail uses displacements
 //   pDest only, +/- rowStride re-formed per iteration 67.44 389 (previous round)
 // 2.6.0 scores 64.95 and 2.7.2-cdk 62.19 on this shape, so Default is right.
+// PARKED 68.91% under the unit preset (403 insns / 1612 bytes; retail 424 / 1696). See the note above for the body and its history; THIS PARK'S RESIDUAL IS NOT IN THE C: retail recomputes every glyph-bit test per group (andi histogram 91) and cc1 default 2.7.2 shares them (71). Round 562 measured retail's exact 91 andi, 392 cc1 insns and objdiff 78.02% (1688 bytes) on THIS SAME BODY compiled with -fno-cse-skip-blocks (screened out of band with a patched try_flags; make objdiff-config is not affected).
 /*
 void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int plane) {
     u16* pGlyph;
@@ -1547,6 +1556,7 @@ void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034FFC);
+
 
 
 
