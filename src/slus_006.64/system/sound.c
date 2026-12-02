@@ -2906,6 +2906,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
 // 94.72 vs 2.6.0's 96.74) and two permuter runs are PERMUTER_NONE (base 190 best 190).
 // Do not reopen without a new compiler.
 // Round 552: NEW BEST 97.81% (was 96.74%), retail's exact 748 bytes / 187 insns, 8 -> 6 differing lines. Cluster 4 CLOSED by writing pElement->sndId = pSoundFile->sndId; BEFORE pElement->pWds = (u32)pWds; - the load lbu v0,22(s2) then sits before the sw as retail has it (statement order, no byte change). Residual now 3 relocations in one block plus the shift fold: (1) srl v0,s8,0xf vs srl v0,v0,0x16 (combine merges (x>>7)>>15 into x>>22; two permuter runs PERMUTER_NONE); (2) the &pElement->voice_data addiu a0,s1,96 which retail places immediately before the envelope zeroing loop and this body hoists ~30 insns earlier; (3) the pan reload lhu t0,24(sp) which retail places at that same point. Measured dead earlier: -O1 67.76, -O3 compile-fails, cdk 94.57, 2.7.2 94.72.
+// Round 561: the shift fold (residual 1) IS closable, and the door is measured: combine folds (x>>7)>>15 into x>>22 only when the shift sits in an initializer or off a DIFFERENT variable; writing the product into volume and then shifting volume INTO ITSELF (volume = (s16)volume * volTable[i]; volume >>= 7;) keeps retail's srl v0,s8,0xf (cc1_probe on this unit's cc1 proves it, a2/b3 shapes). Measured in place: 95.79% / 748 / 187 - the fold closes but the extra definition of volume raises its allocno priority and permutes the top three callee-saved hand-out (volume s6, pWds s8, count s7 instead of retail's s8/s7/s6), 46 differing lines. The same split with an existing local as the product temp (value = mult; volume = value >> 7;) keeps the hand-out exactly and scores 96.34 / 16 lines, but the fold returns and the IP sum lands in v0 instead of v1. So residual 1 and the hand-out are ONE trade-off in global-alloc's ref-count sort, not two independent walls: the winning move is a spelling that gives volume a shift-in-place WITHOUT a second definition, or one that demotes volume's priority by one class in the split form. Residuals 2 and 3 (addiu a0,s1,96 hoisted, lhu t0,24(sp) sunk) are unchanged in every variant, so round 450's 'downstream of the fold' claim is wrong: they are independent sched2 placements.
 /*
 void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
     SoundFile* pSoundFile = g_SoundSedsLinkedList;
@@ -3009,6 +3010,7 @@ void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
     EnableEvent(g_unk_SoundEvent);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B644);
+
 
 
 
@@ -4904,6 +4906,7 @@ u8* SoundScriptNop5(u8* pScript, AudioManager* pAudioManager, AudioElement* pAud
    local into v0 as well - and presets are ruled out too (2.7.2 94.84, cdk 94.84,
    2.6.0 -O3 rejects the file).  Cause named: with one use of the incremented
    pointer, 2.6.0's allocator always coalesces the add into $v0. */
+// Round 561 re-measure (fresh object, un-parked): 95.31% / 124 bytes / 31 insns vs retail 32, exactly the shape the round-450 note names - no new axes found, cause unchanged (one use of the incremented pointer, so 2.6.0 coalesces the add into v0).
 /*
 u8* func_8003E360(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     u8 index = *pScript;
@@ -4918,6 +4921,7 @@ u8* func_8003E360(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     return pScript;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E360);
+
 
 
 void SoundResetEnvelope(AudioEnvelope* pEnvelope) {
