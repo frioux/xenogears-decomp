@@ -1774,3 +1774,4 @@ g_FieldSavedFramebuffer1 = 0x8005A41C;
 SystemStepCellGrid = 0x8001A6E8;
 g_GameSkinRecords = 0x800658DC;
 g_BattleExitState = 0x800C48EA; // type:s16 (battle overlay state read by slus temp3)
+g_FieldSkinSelectionWeights = 0x80065ADC;

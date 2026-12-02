@@ -3143,12 +3143,12 @@ void FieldScriptModifyActorFlags(void) {
 }
 
 // Fills values[0..count-1] with distinct random numbers in [0, unk4] and bumps
-// them by one, so 0xFFFF becomes 0. D_800B2298/D_800B229C are splat's split of
+// them by one, so 0xFFFF becomes 0. g_FieldRandomSkinSlotPeriod/D_800B229C are splat's split of
 // the same storage (see FieldScriptSetRandomSkinParams, the script handler that drives this).
 // The original reads unk4 and count through those two symbols with offset 0
 // while the array is based at g_FieldRandomSkinSlots + 0xC, so this C is one symbol name
 // apart from a 100% match (objdiff 99.26%, same instructions and bytes; the
-// relocations resolve to the same addresses). Declaring D_800B2298/D_800B229C
+// relocations resolve to the same addresses). Declaring g_FieldRandomSkinSlotPeriod/D_800B229C
 // as structs to fix the names instead makes gcc hoist D_800B229C's address out
 // of the branch in FieldScriptSetRandomSkinParams, because the two symbols no longer share an
 // alias set, and that function's bytes change.
@@ -3192,13 +3192,13 @@ retry:
     }
 }
 
-extern FieldScriptGlobalS32 D_800B2298;
+extern FieldScriptGlobalS32 g_FieldRandomSkinSlotPeriod;
 extern FieldScriptGlobalS32 D_800B229C;
 
 void FieldScriptSetRandomSkinParams(void) {
     int count;
 
-    D_800B2298.value = FieldScriptVMGetArgument(1);
+    g_FieldRandomSkinSlotPeriod.value = FieldScriptVMGetArgument(1);
     count = FieldScriptVMGetArgument(3);
     D_800B229C.value = count;
     if (count > FIELD_RANDOM_SKIN_SLOT_COUNT) {

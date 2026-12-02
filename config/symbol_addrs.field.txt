@@ -1153,3 +1153,5 @@ g_FieldScreenShakeOffsetY = 0x800B21C0;
 g_FieldScreenShakeOffsetZ = 0x800B21C4;
 g_FieldPlayerWalkForced = 0x800B21CF;
 FieldScriptRemovePartyMemberSlot = 0x8008C334;
+g_FieldRandomSkinSlotPeriod = 0x800B2298;
+g_FieldSkinWdsBankIndices = 0x800B2270;

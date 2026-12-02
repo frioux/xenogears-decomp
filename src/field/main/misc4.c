@@ -399,11 +399,11 @@ typedef struct {
 // skin
 #define FIELD_SKIN_COUNT 16
 
-extern FieldSkinTable D_800B2298;
+extern FieldSkinTable g_FieldRandomSkinSlotPeriod;
 extern s32 g_FieldRandomSkinSlots; // frames left before the table is regenerated
-extern u16 D_800B2270[];    // per-skin value handed to the field system
+extern u16 g_FieldSkinWdsBankIndices[];    // per-skin value handed to the field system
 extern s16 g_FieldPendingWdsBankIndex;
-extern u_char D_80065ADC[]; // per-skin selection weight
+extern u_char g_FieldSkinSelectionWeights[]; // per-skin selection weight
 extern u_char g_FieldSceneLoaded;
 extern s32 g_FieldWdsBankReloadPending;
 extern u_char g_GameSelectedSkinIndex;
@@ -419,13 +419,13 @@ extern s32 g_FieldArchiveStreamActive;
 extern s32 g_FieldSuppressStateChange;
 
 // Ages the slot table and, once a slot frees up, rolls a skin against
-// D_80065ADC's weights and switches the party to it.
+// g_FieldSkinSelectionWeights's weights and switches the party to it.
 // Best attempt: 81.59% (712 bytes; retail 684, 178 vs 171 insns).
 // What this body gets exactly right: the profile of eight gate checks, the
 // countdown (lui/lw + sw through $at, i.e. g_FieldRandomSkinSlots read as its own
 // absolute s32, NOT as a field of the table), loop 1 in full (walk pointer, count
 // re-read at -4 of the values base), the nTotal loop, the prefix-sum fill and the
-// tail from D_800B2270[i] to func_80281204. The whole "three symbols through one
+// tail from g_FieldSkinWdsBankIndices[i] to func_80281204. The whole "three symbols through one
 // base" rebase of the old note was NOT a giv problem: it is one struct, the
 // period at +0x0, count at +0x4 and values at +0x8 of the block at 0x800B2298,
 // and writing it as a struct reproduces retail's single s1 base and its
@@ -445,8 +445,8 @@ extern s32 g_FieldSuppressStateChange;
 // would scan on and re-roll after a skin was already chosen.
 // Best attempt: 92.85% (692 bytes; retail 684, 173 vs 171 insns).
 // The search loop is a GOTO, not a loop body: the original wrote
-//     for (i = 0; i < D_800B2298.count; i++)
-//         if (D_800B2298.values[i] == 0) goto foundSlot;
+//     for (i = 0; i < g_FieldRandomSkinSlotPeriod.count; i++)
+//         if (g_FieldRandomSkinSlotPeriod.values[i] == 0) goto foundSlot;
 //     return;
 // foundSlot: ...
 // which is what makes gcc lay the whole found-slot body OUT of line behind the
@@ -485,7 +485,7 @@ int FieldUpdateRandomSkinSelection(void) {
     if (g_GameWdsBankLoadState == -1) {
         return;
     }
-    if (D_800B2298.period == 0) {
+    if (g_FieldRandomSkinSlotPeriod.period == 0) {
         return;
     }
     if (g_FieldControl.isRandomEncountersEnabled == -1) {
@@ -500,20 +500,20 @@ int FieldUpdateRandomSkinSelection(void) {
     if (--g_FieldRandomSkinSlots == 0) {
         FieldRandomizeSkinSlots();
     }
-    for (i = 0; i < D_800B2298.count; i++) {
-        if (D_800B2298.values[i] != FIELD_RANDOM_SKIN_SLOT_EMPTY) {
-            D_800B2298.values[i]--;
+    for (i = 0; i < g_FieldRandomSkinSlotPeriod.count; i++) {
+        if (g_FieldRandomSkinSlotPeriod.values[i] != FIELD_RANDOM_SKIN_SLOT_EMPTY) {
+            g_FieldRandomSkinSlotPeriod.values[i]--;
         }
     }
-    for (i = 0; i < D_800B2298.count; i++) {
-        if (D_800B2298.values[i] == 0) {
-            D_800B2298.values[i] = FIELD_RANDOM_SKIN_SLOT_EMPTY;
+    for (i = 0; i < g_FieldRandomSkinSlotPeriod.count; i++) {
+        if (g_FieldRandomSkinSlotPeriod.values[i] == 0) {
+            g_FieldRandomSkinSlotPeriod.values[i] = FIELD_RANDOM_SKIN_SLOT_EMPTY;
             goto foundSlot;
         }
     }
     return;
 foundSlot:
-    pWeight = D_80065ADC;
+    pWeight = g_FieldSkinSelectionWeights;
     nTotal = 0;
     for (i = 0; i < FIELD_SKIN_COUNT; i++) {
         nTotal += pWeight[i];
@@ -536,7 +536,7 @@ foundSlot:
     }
     g_GameSelectedSkinIndex = i;
     g_GameSelectedSkinLoadPending = 0;
-    g_FieldPendingWdsBankIndex = D_800B2270[i];
+    g_FieldPendingWdsBankIndex = g_FieldSkinWdsBankIndices[i];
     if (g_FieldSuppressStateChange == 0) {
         LoadGameStateOverlay(2);
     }

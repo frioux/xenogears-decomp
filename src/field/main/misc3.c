@@ -558,7 +558,7 @@ extern s32 g_GamePartySkinsInitialized;
 extern s32 g_FieldPartyActorSlots[];
 extern s32 g_FieldPartyActorIndices[];
 extern u_short D_800B22DE[];
-extern s32 D_800B2298;
+extern s32 g_FieldRandomSkinSlotPeriod;
 extern s32 D_800B229C;
 extern s32 g_GfxOTDepthShift;
 extern MATRIX g_FieldPreviousViewMatrix;
@@ -786,7 +786,7 @@ void FieldResetState(void) {
     }
 
     D_800B229C = 0;
-    D_800B2298 = 0;
+    g_FieldRandomSkinSlotPeriod = 0;
     g_GfxOTDepthShift = 2;
 
     i = 0;
