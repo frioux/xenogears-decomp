@@ -308,6 +308,11 @@ void WorldMapDrawGridTiles(void) {
 // 404, gcc emits the duplicate init but three instructions worse). Removing the redundant
 // standalone x = 0 before the loops is byte-identical, so the body below is the shorter spelling.
 // Best: 93.98% (392 bytes = retail's exact size, 98/98 insns, identical multiset). Round 471 re-measured the park: unchanged. Lever read: a-a-near-miss-allocno-quotient says a 4% quotient gap is two instructions of live range; this pair is 1.88 (pVertex, 16 refs/34 insns) against 1.50 (x, 14 refs/28 insns), a 25% gap, and the round-442 -da/-dl dump already pins every term to retail's own instruction stream - park on the arithmetic, do not re-spell.
+// Round 560: 93.98 / 392 / 98 unchanged. Three more axes measured dead on this body, all byte-identical
+// at the same 46 differing lines: an explicit `x = 0;` at the top of the y loop with `for (; x < 4; x++)`
+// (loop.c normalises both spellings to one RTL), the unit flags with -gp -G0, and pVertex declared first
+// among the locals (the quotient gap, not the pseudo number, decides the hand-out). The duplicate x=0
+// retail shows in the outer back-edge slot is still unexplained.
 /*
 void func_800863E0(void) {
     WorldMapPathEntry* pPath;
@@ -611,6 +616,11 @@ void WorldMapBuildBasisMatrix(VECTOR* pVec, VECTOR* pWork, MATRIX* pMat) {
 // base live >= 27 - neither is a spelling: every one of these 189 instructions is already
 // retail's. Dump recipe: cc1 -O2 -G8 -da -dg on build/src/world_map/main/misc9.c.i, then
 // m.i.cse2 for the pseudo ids (139/147 are the two symbol_refs, 75 is the scratchpad).
+// Round 560: re-measured 97.30 / 756 / 189. The pPos DECLARATION-INITIALISER form (instead of the
+// assignment statement after pSlot) is byte-identical. Split of the 52 differing lines: about ten
+// are splat's addend spelling for g_WorldMapPlayerTrail (it names D_8009CD6C / D_8009CD70 where this
+// body says base+4 / base+8, the same linked bytes), the rest are the s2/s3 mirror plus the entry
+// block's prologue order (retail: addiu sp, sw s0 BEFORE the g_WorldMapLevelIndex load; ours after).
 /*
 s32 func_80087C6C(s32 index) {
     WorldMapPlayer* pSlot;
