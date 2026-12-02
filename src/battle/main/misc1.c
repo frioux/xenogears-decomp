@@ -1151,6 +1151,15 @@ void BattleAddPrimListToOT(POLY_FT4 *pPrim, s32 count, s32 primStart) {
 //      both let loop.c derive the doubled biv (frame 0x28, 6 saved regs) = 89.10.
 //    Conclusion: the load-delay-slot hoist is a wall in every spelling whose
 //    increment cannot be emitted after the test, so this stays parked.
+// ROUND 567 re-measure: un-parked and scored on the real unit: 95.62% / 348 bytes
+//    / 87 insns, retail 352 / 88 - unchanged, the park is honest and current.
+//    One new spelling, MEASURED DEAD: the b0 store wrapped in a one-iteration
+//    block (`do { pPrim[g + prim].b0 = 0; } while (0);`) compiles BYTE-IDENTICALLY
+//    (the barrier is folded away with no scheduler in this preset), so the
+//    reorg-hoist reading above stands. The remaining diff is exactly two rows:
+//    `addiu s2,s2,1` in the last chain's load-delay slot where retail has `nop`,
+//    and the b0 `sb` in the `bnez` slot where retail has `nop` + a `sb` before
+//    the `slt`.
 /*
 void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
     s32 i;
@@ -1471,6 +1480,15 @@ void BattleRenderActorValueDigits(s32 slot) {
 //    first if emits the TRUE arm first (bne to the else store) where retail emits
 //    the else arm first (beq to the shared TRUE store) - same instruction count,
 //    opposite arm layout.
+// ROUND 567 re-measure: un-parked and scored: 96.74% / 1316 bytes / 329 insns
+//    against retail's 1312 / 328 - one instruction long, unchanged, park current.
+//    The size residual is still only case 1's 9th argument: retail forms `0xC00`
+//    once (`ori s0,zero,0xC00` after the two base loads) and stores that
+//    callee-saved register into both calls' 0x20(sp) slots, while this cc1 emits
+//    `li t1,0xC00 / sw t1,32(sp)` per call; every other row is one of the three
+//    orderings above. Not retried this round: the round-455 note already measured
+//    the block-scope, pre-loop-invariant, s32 and u32 spellings byte-identical,
+//    so the constant's allocno is the wall (lever a-li-constant-is-a-reload-scratch).
 /*
 void func_80073538(void) {
     s32 actorOff;
