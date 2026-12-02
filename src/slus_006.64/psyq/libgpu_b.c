@@ -368,6 +368,26 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045B00);
    masked-x pseudo is numbered first), rewrites the trace to 73.71 because it also
    moves `andi v1,a1,0xfff` out of the bnez delay slot - the note's arm order is
    load-bearing. Parked as unreachable.*/
+// round 560 re-measured this body at 98.53% (68 bytes / 17 insns = retail's exact
+// size, 8 differing lines, the same mirrored register pair).
+// The -dg/-dl dump on this body with the unit's own preset (-O3 -G0) reads
+// "5 regs to allocate: 76 75 74 73 72" with dispositions "72 in 4  73 in 5
+// 74 in 4  75 in 3  76 in 2": the inter-arm OR result ret (76, 4 refs / 4 insns)
+// is the highest-priority allocno and takes $v0, fld (75, 8 / 16) takes $v1, and
+// code (74, HImode, 4 / 10) only reaches $a0 - retail's map needs code first.
+// NEW this round: local-alloc runs BEFORE global-alloc and the 0xE5000000
+// constant is a per-arm BLOCK-LOCAL pseudo, so it takes $v0 first and forces code
+// to $a0. The body that does make code the top allocno is the IN-PLACE one
+// (u_long code plus "code = code | 0xE5000000;"; the |= form is byte-identical):
+// it reads "4 regs to allocate: 74 75 73 72" (code 8 refs / 12 insns) and
+// reproduces retail's in-place or, but allocno 74 then carries "74
+// preferences: 4", a hard preference for $a0 that overrides the priority order -
+// 97.94% / 68 bytes / 10 differing lines. So the pin is an allocno PREFERENCE,
+// not the priority order the round-432 note blamed; the next body to try is one
+// whose code allocno carries no $a0 preference. Two wrong-code traps measured on
+// the way: u_short code with "code |= 0xE5000000" silently truncates the constant
+// away (15 insns / 60 bytes, 86.76 - never port it), and the in-place OR without
+// the two dead arms cross-jumps to 18 insns / 72 bytes (86.76).
 /*
 u_long func_80045BCC(int x, int y) {
     u_short code;
@@ -392,6 +412,7 @@ u_long func_80045BCC(int x, int y) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045BCC);
+
 
 
 u_long func_80045C10(RECT *tw) {
