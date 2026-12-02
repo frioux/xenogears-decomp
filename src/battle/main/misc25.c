@@ -712,6 +712,19 @@ void BattleSetBlockSlotCommand(u8 *pPool, s32 index, u8 unk2, u8 unk3, s16 x, s1
 // Both split spellings keep the FUSED form's exact 2120 bytes only because a copy takes bgez's nop
 // slot. The fused spelling stays: 99.41% is the best measured, and it is what retail's sibling orbitY
 // block wants. That closes the four spelled routes to a dest==src tie; parked as a compiler bound.
+// ROUND 573 (new-reader un-park): re-measured 99.41% at retail's exact 2120 bytes / 528 insns, 76 differing rows.
+// The residual is now proved from cc1's OWN output rather than inferred (build/src/battle/main/misc25.c.s, $L160/$L161):
+// cc1 emits 'mult $3,$2 / mflo $2 / bgez $2,$L161 / addu $2,$2,4095 / $L161: sra $16,$2,12', i.e. the sign bias is
+// ALWAYS in place on the divide's OPERAND pseudo and the shift ALWAYS writes the TARGET pseudo, so retail's
+// 'mflo s0 / bgez s0 / addiu s0,s0,4095 / sra s0,s0,0xC' needs operand == target == one register. The fused form
+// cannot give that (the product is expanded with a NULL target, so op0 is a fresh pseudo) and the staged form
+// 'orbitR = A * f(); orbitR = orbitR / 4096;' makes target == op0, which is the case cc1 answers with the copy.
+// NEW SPELLING MEASURED THIS ROUND (not in the rounds below): a SEPARATE product variable,
+// 'orbitRsin = D_800C3B98 * rsin(D_800C3B94); orbitR = orbitRsin / 4096;', is BYTE-IDENTICAL to the fused form
+// (99.41%, 2120 bytes, the same 76 rows) because a single-use temporary is copy-propagated before the divide is
+// expanded, so op0 is a fresh pseudo on that route too. Sixth permuter run on this body (3 min -j 2, 1102
+// iterations): PERMUTER_NONE base=260 best=260. Closure stands: the shape is not reachable from any source form
+// that keeps the mult result in a pseudo cc1 is willing to reuse as both operand and target.
 /*
 void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     u16 vec[3];
@@ -897,6 +910,7 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     D_800C3B8C = 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc25", func_800B026C);
+
 
 
 
