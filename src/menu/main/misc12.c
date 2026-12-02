@@ -174,6 +174,11 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E6CFC);
    first (the rule b-strength-reduce-giv-is-always-first measured); and the asm-label array alias
    that closed func_801E93A0's address residual - the base here is a FIELD of the global pointer
    g_Menu, not a symbol, so no alias applies. Treat this park as closed.
+   Round 553 (this tree): re-measured 88.75 / 608 / 152 on this body. One new dead end
+   measured: hoisting the two pre-loop zero stores into a pCounter pointer local (the twin
+   MenuDrawSlotResourceSprites idiom in menu/main/misc11_r2_b) is 88.62 / 608 / 152 - slightly
+   worse, so the inline paren form stays. The residual is still the mirrored addu operand order
+   in the loop bodies and where the prim-base pair lands.
 void func_801E6CFC(u8 index, u8* pEntry) {
     u8* pPrims;
     s32 primOffset;
@@ -1094,6 +1099,12 @@ void MenuReadPcFile(char* pName, char* pBuffer, int len) {
 // already matches retail's duplicate "addu v0,s0" pair. Earlier rounds (318/373/437/450)
 // cover the register-plan dead ends; round 463 re-measured gcc-2.7.2-psx at 98.39 on the
 // OLD body, not this one.
+// Round 553 (this tree): re-measured 98.39 / 768 / 192 on this body; the residual is
+// unchanged (retail's success block keeps "move s0,zero" where this build folds the 0 to
+// "move v0,zero" at the jump). One more dead end measured: passing result as the 4th
+// argument of the 0x18 ArchiveReadFileFromCdSector call (so the value is needed in a
+// register) is BYTE-IDENTICAL to the plain literal 0 - cc1 const-propagates the zero
+// through argument use as well. Park stays closed.
 /*
 s32 func_801E93A0(s32 disc) {
     MenuSectorHeader header;
