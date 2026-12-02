@@ -1414,6 +1414,22 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
 // two rotation quadruples of all five arms; `s32 shake`, not s16; `s16 request = pSlot->command
 // - 1; switch (request)` is this unit's lhu/addiu/sll/sra idiom. Permuter (4 min, on the older
 // body): NONE.
+// Round 553 redo: re-measured 80.07% / 1676 bytes / 419 insns against retail's 1672 / 418 - the
+// note above is accurate, not stale. The s0/s1 mirror is an ALLOCATOR LOCK-IN, read off cc1's
+// own -dg/-dl for this body: ';; 6 regs to allocate: 73 245 281 266 78 77' with dispositions
+// 73 in 16 (s0) / 78 in 17 (s1) / 77 in 18 (s2), i.e. 73 = pSlot is the TOP allocno (used 117
+// times across 346 insns - it references every emitted '(s1)' operand, so any body emitting
+// these 418 instructions ranks it first) and it therefore takes s0. Retail has pSlot in s1 with
+// pScrollTargetX (s0) handed out AFTER it, so an allocno that does not survive to the final code
+// had to occupy s0 in a block where pSlot is live: a local-alloc lock-in, not something this
+// instruction stream pins. Every other g_WorldMapSlots user in the overlay takes s0, so this
+// function is the overlay's exception. Measured dead this round, each preserving the instruction
+// stream: pScrollTargetX declared before pSlot 80.07 / 1676 (identical); do { } while (0) after
+// the pScrollTargetX assignment 79.63 / 1680 / 420 insns; -fno-schedule-insns2 (whole unit, cc1
+// plus maspsx by hand) 426 instructions and a different prologue save order, so the round-459
+// 'exact statement order when unscheduled' reading is NOT a usable preset - do not re-measure it.
+// What is left after mapping s0<->s1: sched2's constant hoists in cases 5/7/9/10 and the
+// CameraHeight store retail puts in the ViewRotationZ lh delay slot.
 /*
 s32 func_800828DC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -1636,5 +1652,6 @@ s32 func_800828DC(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800828DC);
+
 
 
