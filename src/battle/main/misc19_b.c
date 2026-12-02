@@ -11,6 +11,7 @@
 
 extern BattleWorkBlock* g_BattleCurWorkBlock;
 extern BattleTableEntry g_BattleWorkBlock[];
+extern u8 g_BattleSlotConditions[][0x170];
 extern BattleTableEntry* g_BattleActingSlot;
 
 extern int rand(void);
@@ -197,45 +198,36 @@ void BattleInitItemInventoryAndConditionMasks(void) {
     g_GameState.conditionRows[10].unk1B = 7;
 }
 
-// PARKED (97.59%, 536 bytes = retail's size). Body COMPILES.
-// Round 306: the two g_BattleSlotConditions reads are typed here as
-// g_BattleWorkBlock[i].state.flags (D_800CCD68 is g_BattleWorkBlock + 0x15A, i.e.
-// state.flags), and that variant is what reproduces retail's per-reference
-// lui $at / addu $at form; the byte-array spelling made gcc hoist the base out of the
-// loop and cost an instruction (that was the old 93.87% / 532-byte park). The second
-// *arg0 read needs the volatile-lvalue cast, or gcc CSEs it away where retail reloads
-// it after the mult; that is what brings the body to retail's 536 bytes.
-// Remaining, three allocator/md ties: retail keeps maxHp in $v1 and hp in $a1 (this
-// body the other way round, in both arms), retail's arg0 pointer is $s2 and limit $s0
-// (here $s0 and $s2), and retail's rand() % 100 reads mfhi $a0 and shifts in place
-// where 2.7.2 emits mfhi $t1 / sra $a0,$t1,5 -- the same md difference that keeps
-// BattleResetRowIndexAndMaybeRefreshStats and BattleSetSlotActionStateAndAmount off 100. Try_flags on this body: 97.81 under
-// gcc-2.6.0, 94.63 under 2.7.2-cdk. Measured this round: limit/flags/drop declaration
-// order (no change), max/cur assigned cur-first (worse - $a1 becomes an address base).
-// Round 397 re-measured live: 97.59% (536 bytes, 134 insns = retail's size), 97.81 under
-// gcc-2.6.0-psx (try_flags), matching the note below. The s0/s2 mirror is now PROVEN
-// unreachable by spelling via the -da dump (tools/gcc-2.7.2-psx/cc1, `-da` on the unit's
-// preprocessed file): the three callee-saved allocnos are arg0 (6 refs / 97 insns live,
-// priority 2*6/97*4 = 0.495), drop (3 / 25, 0.48) and limit (3 / 34, 0.353), so arg0 takes
-// $s0 and limit $s2; retail's limit=$s0 would need limit to outrank arg0, i.e. a 6-ref
-// pointer losing to a 3-ref constant, which no declaration order, width (`u8 drop` measured:
-// no change at all) or statement spelling reaches. The mfhi/mflo in-place read-backs are the
-// round-373-proven 2.7.2 md wall (mfhi t1 / sra a0,t1,5 vs retail's in-place pair), and
-// the loop's v1/a1 maxHp/hp mirror is the same allocator contest. Three independent
-// residuals, no preset closes the function, unit is mixed under 2.6.0: park is final.
-// Round 426: the count/index/pointer rotation is also an allocator-ORDER difference, not a
-// spelling one - retail assigns count=$a0, the i*0x170 temp=$a1, p=$a2 (allocno order),
-// while 2.7.2's priority sort hands the temp $a0, p $a1 and count $a2. Two more declaration
-// orders measured dead (i before count: identical 108 differing lines; max/cur hoisted to
-// function scope: identical), so the whole a-register rotation plus the s0/s2 mirror is the
-// 2.6.0-allocator family and the three mflo read-backs are the md wall. Park stays final.
-// Round 439 re-measured live: 97.55% with the body's slot pointer written as the realistic
-// &g_BattleCurWorkBlock->slots[i] (97.59% with the old (BattleTableEntry*)(i * 0x170 +
-// (u32)g_BattleCurWorkBlock) cast); both 536 bytes / 134 insns = retail's exact size, 108
-// differing lines, and the two spellings differ only in fuzzy noise. Swept the preset
-// matrix (try_flags --sweep: best 97.81 at gcc-2.6.0, 2.7.2 97.59, cdk 94.6), so no preset
-// closes it; lever a-whole-caller-saved-rotation-in-a-counting-loop already records this
-// exact function. Park refreshed, no C change.
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc19_b", func_8009B46C);
+
+// PARKED 97.70% (536 bytes = retail's size, 134 insns, 96 differing lines, all register names).
+// Round 556: the two slot-flag reads are now spelled with retail's OWN symbol,
+// g_BattleSlotConditions[i][0] (the extern sibling units misc18/misc19_r1 use), not
+// g_BattleWorkBlock[i].state.flags. That reproduces retail's per-reference
+// lui $at / addu $at / lbu 0($at) form AND retail's relocation (0x800CCE42, addend 0)
+// and is worth 97.55 -> 97.70 at the same size, 108 -> 96 differing lines. The round-306
+// note's claim that the g_BattleWorkBlock spelling was the one that reproduced the $at
+// form is superseded.
+// The second *arg0 read still needs the volatile-lvalue cast, or gcc CSEs it away where
+// retail reloads it after the mult; that is what brings the body to retail's 536 bytes.
+// Unit screen this round (try_flags --all --gcc gcc-2.6.0-psx) is still MIXED, so the
+// 2.6.0 preset is not available: BattleResetSlotEffectWords 99.64,
+// BattleDecrementGearPartUse 99.79, BattleInitItemInventoryAndConditionMasks 99.38,
+// BattleSetCommandCodeForSlotKindFlag 99.96 (only BattleResetActorStats and
+// BattleSetActorScaledHp stay 100.00); this body is 97.81 under 2.6.0 anyway, so no
+// preset closes it.
+// Remaining = three register-only residuals, each proven unreachable in an earlier round:
+// (1) the loop's caller-saved rotation - retail count=$a0, the i*0x170 temp=$a1, p=$a2;
+// ours temp=$a0, p=$a1, count=$a2. 2.6.0's allocno order vs 2.7.2's priority sort;
+// lever a-whole-caller-saved-rotation-in-a-counting-loop records this function.
+// (2) the tail's callee-saved mirror - retail limit=$s0 / drop=$s1 / arg0=$s2, ours
+// arg0=$s0 / drop=$s1 / limit=$s2. The -da dump gives arg0 6 refs / 97 insns live
+// (0.495) against limit 3 / 34 (0.353), so no declaration order or width moves it.
+// (3) the three mfhi/mflo read-backs - retail reads them in place, 2.7.2 writes a
+// reload scratch ($t1); lever a-27x-mflo-destination-is-a-reload-scratch-not-an-allocno.
+// Also measured dead: i before count, max/cur at function scope, max/cur assignment
+// order (cur first), u8 drop, and the (u32)g_BattleCurWorkBlock cast spelling (fixes only
+// the addu operand order). Preset sweep 2.7.2 97.59 / 2.6.0 97.81 / cdk 94.6. Park is final.
 /*
 void func_8009B46C(u16* arg0) {
     u8 count = 0;
@@ -248,7 +240,7 @@ void func_8009B46C(u16* arg0) {
         u32 cur;
 
         if (p->characterId == 0) {
-            if (g_BattleWorkBlock[i].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
+            if (g_BattleSlotConditions[i][0] & BATTLE_SLOT_GEAR_STATUS_FLAG) {
                 max = p->state.maxHp;
                 cur = p->state.hp;
             } else {
@@ -263,7 +255,7 @@ void func_8009B46C(u16* arg0) {
             }
         }
         if (p->characterId == 3) {
-            if (g_BattleWorkBlock[i].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
+            if (g_BattleSlotConditions[i][0] & BATTLE_SLOT_GEAR_STATUS_FLAG) {
                 max = pState->maxHp;
                 cur = pState->hp;
             } else {
@@ -296,7 +288,7 @@ void func_8009B46C(u16* arg0) {
         }
     }
 }*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc19_b", func_8009B46C);
+
 
 void BattleSetCommandCodeForSlotKindFlag(u8 arg0, u16 arg1) {
     switch (arg0) {
