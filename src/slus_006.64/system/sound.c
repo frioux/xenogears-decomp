@@ -1326,50 +1326,9 @@ void SoundSpuMemoryInitialize(void) {
 }
 
 
-// Attempt (94.58%, 256 bytes = retail's size). Residual, in the loop head only: retail
-// REMATERIALISES the array base every iteration (`lh v0,2(s1); lui %hi; addiu %lo; sll; addu`)
-// while gcc 2.6 hoists one copy into a2 in the preheader (`move a2,s0` plus a nop in the lh's
-// load-delay slot), and therefore also swaps the two callee-saved pointers (here address s1,
-// pPrevBlock s0; retail address s0, pPrevBlock s1). Tried, all 93-94.6%: an index local,
-// `(u8*)base + (i<<4)`, `new_var = pPrevBlock` used as the index (that one fixes the registers
-// but folds the base into s1, 244 bytes), a do/while round the loop body (93.25), declaration
-// order, and -O1/-O3/-G0/cdk screens (all worse). loop.c hoists the base here; the sibling
-// SoundSpuMemoryAllocateBlockFit shows the same hoist and matches, so the hoist itself is not
-// the blocker - retail's source must defeat it somehow.
-// Round 315 added, all still 94.58 or worse: `(u8*)g_SoundSpuMemoryBlocks + (idx << 4)` cast
-// form (identical to the subscript), local declaration order both ways (no change), the
-// while (1) { if (nextBlockIndex == 0) break; } form (84.06), a `short nextIndex` assigned in
-// the condition (82.58, kills retail's duplicated lh), and a 4-minute permuter run
-// (486 -> 355) whose only improvement is WRONG CODE - it hoists `short new_var =
-// pPrevBlock->nextBlockIndex;` above the loop and indexes with the fixed value, so the loop
-// would never advance. That candidate does say what gcc wants: a live short in a register.
-// ROUND 316 PROVED THE HOIST IS NOT SOURCE-CONTROLLABLE (nine spellings, cc1_probe.sh, every
-// one hoists the base into the preheader as `la $16` plus `move $6,$16` with a nop in the lh's
-// load-delay slot): `&Arr[i]`, `Arr + i`, `(u8*)Arr + (i << 4)`, `(u8*)Arr + i * sizeof(T)`,
-// `&Arr[(u8)i]`, a base local assigned inside the body, the same local live across the whole
-// function (that one only moves the copy into a callee-saved $19 and turns the addu
-// base-first, so it is worse), the unbounded-array extern vs the header's array declaration,
-// and gcc-2.7.2-cdk (`move $7,$16`, same hoist). Padding the loop body with 1/3/6/12 extra
-// global increments did not stop it either, so round 113's move_movables cost threshold is not
-// what we hit here: for a body this small the invariant is always moved. Searching every
-// matched function in all eleven binaries for an address formed inside a loop found exactly
-// one family where retail re-forms it (field/misc9 FieldInitScreenStripSprites), and there the
-// loop contains jal calls and the re-formed `la` sits in a block AFTER them, where cse2 cannot
-// forward the callee-saved copy; this loop has no call, so that route does not exist. Treat the
-// remaining delta as a compiler heuristic, not a missing spelling: the sibling
-// SoundSpuMemoryAllocateBlockFit hoists the same way and matches because retail does too, so
-// move_movables is running normally here and retail's own Fit object shows the identical
-// hoisted-copy shape (`addu t0,s0,zero` in its preheader). Whatever defeated the hoist in
-// Block's original source is therefore not how the base is spelled (nine measured above), so
-// it is the loop or its exits - that is the next lead, not another address spelling.
-//     // Allocates a block of SPU memory of the given size, returns the SPU address or 0 on failure.
-// Round 411: re-measured the un-parked body at 94.58% / 256 bytes with the residual below
-// unchanged (loop head only: the hoisted base and the s0/s1 swap). No new spelling attempted;
-// the nine measured in round 316 plus three permuter runs stand.
-// Round 446 re-measured the un-parked body: 94.58% / retail's exact 256 bytes / 64 insns, 40 differing lines, all one cause. One more dead spelling measured: pointer arithmetic on the struct type (`g_SoundSpuMemoryBlocks + pPrevBlock->nextBlockIndex`, no u8 cast) is byte-identical to the cast form, 94.58 / 256 / 64 - the 15th spelling. NEW READ of the two objects (this is why the spellings cannot move it): retail has NO register holding &Arr inside the loop, because its `la s1` IS pPrevBlock and pPrevBlock is overwritten by `move s1,a0`, so the loop head materialises the base with two insns (lui+addiu, in the lh load-delay slot); our body keeps &Arr in s0 at the loop head and loop.c snapshots it there with `move a2,s0` + a nop filler, i.e. one insn SHORTER per iteration than retail - and because that register is then reused for pPrevBlock the two callee-saved pointers swap (address s1 / pPrevBlock s0 vs retail's s0/s1) and every later s0/s1 reference mirrors with them. So the residual is move_movables' choice of the invariant's rtx class (symbol constant vs the REG_EQUAL register the preheader `la` left behind), not an address spelling; that also explains why the loop is 1 insn long per iteration and still 0 bytes off. Do not re-enter without a way to stop the preheader la from being the invariant.
-// Round 459: re-measured the un-parked body: 94.58% / retail's exact 256 bytes / 64 insns, 40 differing lines - the same one cause as round 446 (the invariant &g_SoundSpuMemoryBlocks is hoisted into a2 with a per-iteration 'move a2,s0' plus a nop in the lh's load-delay slot where retail re-forms it with lui+addiu, and because that copy references s0 the address/pPrevBlock pair mirrors: ours address s1 / pPrevBlock s0, retail s0/s1). One new spelling measured, byte-identical: reading the address back through pPrevBlock after the pointer update ('address = pPrevBlock->spuAddress + pPrevBlock->size;') is 94.58 / 256 / 64, the 16th. Do not re-enter without a way to stop the preheader la from becoming the loop's invariant: with the invariant hoisted, s0/s1 cannot mirror retail, so this is not a callee-saved quotient contest.
-// Round 472: re-measured the un-parked body at 94.58% / retail's exact 256 bytes / 64 insns / 40 differing lines - unchanged, the residual is still the loop head only (retail re-forms the base per iteration with lui+addiu in the lh load-delay slot and keeps address in s0 / pPrevBlock in s1, while gcc 2.6 hoists &g_SoundSpuMemoryBlocks into the loop head as 'move a2,s0' plus a nop filler and swaps the two callee-saved pointers). One more spelling measured this round: computing 'address' from the array itself ('g_SoundSpuMemoryBlocks[0].spuAddress + g_SoundSpuMemoryBlocks[0].size') before forming pPrevBlock - it disarranges the preheader (the three %lo loads and the la reorder, +2 insns of shuffling) so it was abandoned unscored and reverted; the preheader in retail is load-load-load, la, beqz with the addu in the delay slot, which the parked body already reproduces exactly. Standing conclusion from rounds 316/446/459: every spelling hoists (nine probed with cc1_probe.sh), so this is move_movables' invariant choice, not source. Do not re-enter without a way to stop the preheader la from becoming the loop's invariant.
-/*
+// The loop is a goto back edge rather than a `while`: with a NOTE_INSN_LOOP_BEG loop.c (gcc
+// 2.6.0) hoists &g_SoundSpuMemoryBlocks into the preheader and mirrors $s0/$s1; with a goto
+// it re-forms the base per iteration out of a lui/addiu pair, as retail does.
 int SoundSpuMemoryAllocateBlock(int size, int unkArg) {
     SoundSpuMemoryBlock* pPrevBlock;
     int address;
@@ -1379,13 +1338,17 @@ int SoundSpuMemoryAllocateBlock(int size, int unkArg) {
     pPrevBlock = &g_SoundSpuMemoryBlocks[0];
     address = pPrevBlock->spuAddress + pPrevBlock->size;
 
-    while (pPrevBlock->nextBlockIndex != 0) {
+    if (pPrevBlock->nextBlockIndex != 0) {
+scan:
         pBlock = (SoundSpuMemoryBlock *)((u8 *)g_SoundSpuMemoryBlocks + (pPrevBlock->nextBlockIndex << 4));
         if (pBlock->spuAddress - address >= size) {
             goto allocate;
         }
         pPrevBlock = pBlock;
         address = pBlock->spuAddress + pBlock->size;
+        if (pPrevBlock->nextBlockIndex != 0) {
+            goto scan;
+        }
     }
 
     if (SOUND_SPU_MEMORY_SIZE - address < size) {
@@ -1407,8 +1370,8 @@ allocate:
     pPrevBlock->nextBlockIndex = index;
 
     return address;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", SoundSpuMemoryAllocateBlock);
+}
+
 
 
 
