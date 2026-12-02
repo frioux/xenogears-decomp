@@ -1241,6 +1241,14 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800852C4);
    a-a-near-miss-allocno-quotient both read this as the arithmetic class: pScene
    needs live <= 326 insns or 16 refs (0.553 vs 0.552 is the actual margin, so ONE
    ref would do it) and both are pinned by retail's 732-instruction stream.
+   ROUND 554 (redo lane): re-measured 99.24% / 2928 bytes with the body live (un-parked
+   and read whole) and the residual is byte-for-byte the same mirror: pScene s3 vs
+   retail s2, the const-1 / ~1 / &g_BattleMatchCount chain s2 vs retail s3, and the
+   4-instruction earlier `lui s2,%hi(g_BattleMatchCount)` in the preheader. One probe
+   not in the list above: swapping the declarations of pScene and pArchive, which
+   renumbers the allocnos, leaves the percentage, the byte count and the pair
+   untouched - as the reachability proof predicts. Nothing new to lever, so it stays
+   parked.
 */
 
 void BattleCopyVertexOffsetAdd(u16* pSrc, u16* pDst) {
