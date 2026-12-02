@@ -509,12 +509,31 @@ void SpritePlayAnimation(int, int);
 // FieldScriptConfigureDefaultParticleBank 96.29, FieldScriptSoftReset 77.50), so the
 // unit stays Default - no preset lead. This function alone: -O3 90.1, -G0 98.13 (no
 // change), 2.7.2-cdk 93.99, 2.6.0 93.29. Do not reopen without a new lever.
+// PARKED R553 98.55% (315 insns / 1260 bytes vs retail 313 / 1252). Two new mechanisms this round (park was 98.13):
+// (1) LOOP 1's actor-data pointer MUST BE ITS OWN LOCAL, separate from the walker the later loops use - retail
+// keeps it in caller-saved v1 there and reaches s0 only where the value is live across the calls in loop 2, so
+// one shared pActor variable forces s0 in loop 1 and rotates count/biv with it (98.13 -> 98.45; loop 1's
+// registers then match retail exactly).
+// (2) ARM 3 (flags & 0x200000): building pCurActor with the OFFSET-TERM-FIRST cast sum
+// (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors) gives retail's offset-first addu a2,s3,a2 where
+// the typed &g_FieldActors[i] mirrors it (98.51); giving arm 3 its own actor-data local (pGearData, apart from
+// arm 2's pData) is worth 98.45 -> 98.51.
+// Residual is TWO load-delay nops: loop 1's addiu s2,s2,1 (retail fills the third lw v1,76(v0) slot and emits
+// the increment before the z group sh; ours emits it after the last sh) and the third loop's move s1,a1 (retail
+// forms the walker in an offset-first temp a1, reads status through it and copies into s1 in the beqz slot;
+// ours forms it in s1 base-first and leaves a nop).
+// Measured dead this round: the third loop's status test split onto g_FieldActors[i], and onto the same
+// offset-first cast sum with the pointer local also a cast sum - both 96.45 / 322 insns, the base load
+// duplicates (retail has ONE lui/lw g_FieldActors per iteration and two sums, i.e. a cse1 copy). Arm 2's
+// second-argument lh position is unchanged (see R432).
 /*
 void func_8008110C(void) {
     FieldActor* pFieldActor;
     FieldActor* pCurActor;
+    ActorData* pLoopActor;
     ActorData* pActor;
     ActorData* pData;
+    ActorData* pGearData;
     SpriteData* pSprite;
     int fieldActorCount;
     int i;
@@ -524,16 +543,16 @@ void func_8008110C(void) {
     fieldActorCount = g_FieldActiveActorCount;
     for (i = 0; i < fieldActorCount; i++) {
         do {
-            pActor = g_FieldActors[i].pActorData;
-            pActor->prevPosition.x = CONV_TO_GTE(pActor->position.vx);
+            pLoopActor = g_FieldActors[i].pActorData;
+            pLoopActor->prevPosition.x = CONV_TO_GTE(pLoopActor->position.vx);
         } while (0);
         do {
-            pActor = g_FieldActors[i].pActorData;
-            pActor->prevPosition.y = CONV_TO_GTE(pActor->position.vy);
+            pLoopActor = g_FieldActors[i].pActorData;
+            pLoopActor->prevPosition.y = CONV_TO_GTE(pLoopActor->position.vy);
         } while (0);
         do {
-            pActor = g_FieldActors[i].pActorData;
-            pActor->prevPosition.z = CONV_TO_GTE(pActor->position.vz);
+            pLoopActor = g_FieldActors[i].pActorData;
+            pLoopActor->prevPosition.z = CONV_TO_GTE(pLoopActor->position.vz);
         } while (0);
     }
     if (g_FieldSystemMode == 0) {
@@ -569,10 +588,10 @@ void func_8008110C(void) {
             }
         }
         if (pActor->flags & 0x200000) {
-            pData = g_FieldActors[i].pActorData;
-            if (pData->curAnimationId != pData->animationOverride) {
-                *(volatile s16*)&pData->curAnimationId = pData->animationOverride;
-                pCurActor = &g_FieldActors[i];
+            pGearData = g_FieldActors[i].pActorData;
+            if (pGearData->curAnimationId != pGearData->animationOverride) {
+                *(volatile s16*)&pGearData->curAnimationId = pGearData->animationOverride;
+                pCurActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);
                 FieldSetGearModelAnimationForActor(pCurActor->pSpriteData,
                     pCurActor->pActorData->animationOverride, pCurActor);
             }
@@ -626,6 +645,7 @@ void func_8008110C(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008110C);
+
 
 
 
