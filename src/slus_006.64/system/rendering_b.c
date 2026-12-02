@@ -69,45 +69,16 @@ SVEC2* SpriteNextVramSlot(SVEC2* pDest, s32 amount) {
 //    argument (load-bearing, 240 -> 244), inline vs named second-division store (load-bearing),
 //    source-order store shuffle, u8* pFrame declared first, cdk preset (97.12), and three
 //    permuter runs (the last two found only pure copies).
-/* Best attempt: 97.95% / 244 bytes - retail's EXACT .size (round 455). The body was
-   stuck one instruction SHORT at 240 bytes / 60 insns for three rounds; the missing
-   instruction is retail's LAZY load of the 5th (stack) argument, which cc1/dbr was
-   filling into the load-delay nop after `lhu v1,4(v0)` and keeping in a free
-   caller-saved register to the merge. TWO SPELLINGS TOGETHER FIXED IT, both
-   load-bearing, do not tidy them away:
-     1. ESCAPE THE STACK ARGUMENT: `ppOutZ = &pOutZ; **ppOutZ = value;` (levers.md
-        a-store-hoist-park-closes-when-the-escaped: taking the address of a 4-byte
-        stack parameter costs no frame slot and stops the hoist), 240 -> 244 bytes
-        and 94.67 at that point - the load now lands at retail's merge point with
-        `lw v1,0x10(sp)`.
-     2. NAME THE SECOND DIVISION'S RESULT: `value = pFrame[1] * scale / 0x1000;
-        **ppOutZ = value;` - with the store written inline the load goes back into
-        the mflo delay slot (`mflo / lw v1,0x10(sp) / bgez`); named, the stream is
-        retail's and the score is 97.95.
-   RESIDUAL, both pure allocator rotations on an otherwise instruction-identical
-   61-insn / 244-byte body: (a) pSpriteData t0 (retail a1), pFrame a1 (retail a0),
-   pFrames a0 in both but retail's final `addu a0,v0,a0` coalesces IN PLACE into
-   pFrames' register while ours allocates a1; the scale reads follow pSpriteData
-   (t0 vs a1). (b) the second division's product/pointer pair is mirrored (retail
-   product v1 + pointer v0, ours product v0 + pointer v1); divisions 1 and 3 match.
-   Measured this round and NOT better: `pZ = pOutZ; *pZ = ...` and
-   `**ppOutZ = value` with a `s32* pZ = *ppOutZ` local (both coalesce, 97.95
-   identical stream); the second division's value through a local WITHOUT the escape
-   (95.33, 240); the pOutZ store moved first in source order Z,Y,X (95.21, still one
-   early load - the hoist is not tied to the store's position); `u8* pFrame` declared
-   first among the locals (97.95, identical); a 3-minute permuter run (1550
-   iterations, base 125 best 70) offered only two pure copies
-   (`void* new_var = pPackage->pAnimations;` and a pFrame copy for the last store)
-   which compile to the identical stream, so its "better" was scoring noise - do not
-   re-port them.
-   Earlier rounds on the pre-escape body (all 240 bytes, all 95.33): 5th parameter as
-   a 4-byte aggregate; embedded assignment `*(pOutZLocal = pOutZ) = ...`; base-first
-   frame sum (95.16). Preset is not the answer: gcc-2.7.2-cdk 97.12 and cdk is ruled
-   out for the whole unit (SpriteDrawFrameKeepTop/Bottom drop to 88.57 under it).
-   NEXT LEVER: the two rotations above are one hand-out chain - retail's pFrame is
-   pFrames' own register, so getting the final sum to coalesce in place (a0) is
-   probably what also un-mirrors v0/v1. `mem_addr`-sum spellings of that statement
-   have all been measured (index-first is the right one).
+// Round 469 re-measured: 97.95% / 244 bytes (retail 244), 61 vs 61 insns, so the body below is
+//    still the best. Two more shapes measured this round, BOTH byte-identical to it (97.95 / 244),
+//    so neither is a lead: (1) the ppOutZ = &pOutZ escape line moved AFTER the second division's
+//    value = pFrame[1] * ... assignment (the mirrored product/pointer pair in residual (b) is
+//    not a source-order question); (2) both chain sums written as pointer += (pAnimations +=
+//    *(u16*)(pAnimations + 2), then pFrame = pAnimations + *(u16*)(pAnimations + 4)) - the
+//    in-place form changes nothing here either. The whole residual is still the ONE entry
+//    hand-out (pSpriteData t0 vs retail a1); next triage is the cc1 -da -dl local-alloc qty
+//    list, not another shape.
+/*
 void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ) {
     u8* pFrame;
     s32 index;
@@ -139,6 +110,7 @@ void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pO
     *pOutX = pFrame[2] * pSpriteData->scale / 0x1000;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F5BC);
+
 
 
 /* Best attempt: 96.50%. UPDATE: this C scores 97.12% under gcc-2.7.2-cdk-psx,
@@ -203,11 +175,16 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F5BC);
 //    the color load (97.12 / 160: color then takes a0 and i takes t1). Round 455 had already
 //    measured three per-iteration/coalesced copies dead at the same 97.38. Preset ruled out
 //    (cdk 97.12, and cdk breaks this units matched functions).
-/* Best attempt: 97.38% / 160 bytes (retail 160). Instruction stream is retail's, 40 vs 40; the whole residual is one allocator permutation of the same three values: retail param t1 / i t0 / pFrameData a0, ours param t0 / i a0 / pFrameData v1 (and hence the sll temp v1 vs a2). Round 455 re-measured the park unchanged and tried three more shapes, all byte-identical at 97.38: (a) a per-iteration copy 'SpriteFrameData* pFr = pFrameData;' - coalesced away; (b) a named 'SpriteAnimPackage* pPackage = pSpriteData->pVramData;' before the tex read - coalesced away; (c) see the note below for the srl/andi split (95.50). The tie is the local-alloc hand-out of a0/t0/v1 only: retail's pFrameData takes a0 (freed when flags dies) while ours takes v1 (freed by pBase at the very load, 'lw v1,48(v1)'). Two permuter runs from score 115 found no gain, cdk scores 97.12, so this is parked as an allocator wall rather than a spelling question.
-   Load-bearing permuter edits below, keep both: 'color = flags;' then
-   'texPageBits = (color >> 5) & 7;' (96.50 -> 97.38) and
-   'do { texPageBits--; } while (0);' (97.12 before the first).
-
+// Round 469 re-measured 97.38% / 160 bytes (retail 160), 40 vs 40 insns: body still the best.
+//    NEW MEASUREMENT: the two-statement shift (texPageBits = color >> 5; then texPageBits &= 7;)
+//    scores 95.50% / 164 bytes / 41 insns - it does give retail in-place srl a3,a0,5 / andi
+//    a3,a3,7 AND puts pFrameData in retail a0, but the pCurRenderFramesData load dest still
+//    coalesces into the dying base (`lw v1,48(v1)`) so cc1 inserts a `move a0,v1` in the loop
+//    preheader: one instruction too many. So both residuals are ONE blocker, the load-dest
+//    coalesce with the dead pBase register; every spelling that removes it also adds the copy.
+//    The next attempt should target that coalesce (keep pBase live past the load, or make the
+//    load dest a fresh pseudo), not the shift.
+/*
 void func_8001F6B0(SpriteData* pSpriteData) {
     SpriteFrameData* pFrameData;
     u32 flags;
@@ -239,6 +216,7 @@ void func_8001F6B0(SpriteData* pSpriteData) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F6B0);
+
 
 
 void SpriteApplyDirTransforms(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimPackage) {
