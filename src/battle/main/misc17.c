@@ -210,8 +210,32 @@ extern u8 D_800CEF23[];
 // and BattleComputeActionAmount forces exactly that rate on a row whose actionFlags has 0x400.
 
 
-/* PARKED 94.05% (1448 bytes / 362 insns against retail's 1440 / 360) under this unit's gcc 2.6.0
-   (XenoBattle260). Two insns left, and both are the same callee-saved register:
+/* PARKED 94.89% (retail's EXACT 1440 bytes / 360 insns) under this unit's gcc 2.6.0
+   (XenoBattle260). Round 566 closed both of the two insns this note used to blame, and what is left
+   is a fused induction variable in the second scan arm plus reorg.
+   ROUND 566, what got the insns and the saved set back (all ported into the body below):
+   - `pTextRow = &g_BattleSlotBank14TextRows[arg0 * 0x170]; ... *pTextRow * 0x10 + i` inside the third
+     loop's then-arm (the round-506 address-of-slot lever) kills loop.c's hoist of that base out of
+     the loop: 94.05 -> 95.29%, 1448 -> 1444 bytes. The address must be taken into a local ON THE LINE
+     BEFORE its deref; naming the index instead costs $s7 (89.48).
+   - the SAME trick on the ones upload (`pOnesRect = &onesRect;` then pass pOnesRect) kills the second
+     hoist, which had taken $s6 for the frame address `sp+40`: 361 -> 359 insns / 1436 bytes, but that
+     body is one insn SHORT of retail (retail really does save a 7th callee-saved register).
+   - the 7th register is the masked slot: `u32 slotId;` assigned `slotId = arg0;` as the first
+     statement of EACH scan arm and used for that arm's slotOff product and for
+     `g_BattleActorCharIds[slotId]` reproduces retail's `move s4,a0` preheader copy, its `andi 0xff`
+     only at the flags test, in the third loop's preheader and at the tail, and the whole 7-register
+     map (masked slot $s4, slotOff $s5, arg0 $s6) - 360 insns / 1440 bytes, retail's exact size.
+     It must NOT be a function-wide local: `u32 slot = arg0;` for every masked site is 91.86 / 1424 /
+     356 insns, because one register for the zero-extended slot deletes three of retail's masks.
+   What still differs (54 lines): in the ELSE arm gcc folds the row base into the slot base
+   (`addiu s3,s5,840`, then `addu at,at,s3`) where retail keeps `li s3,0x348` plus a per-iteration
+   `addu v0,s3,s5`; that is one insn shorter and is paid back by `addiu a2,sp,40` + `move a0,a2` at the
+   ones upload where retail has a bare `addiu a0,sp,40` in the jal slot. Everything else is reorg:
+   the `lui a0,0xcccc` / `addiu a0,sp,32` slot placement, `move s1,zero` vs `li s3,0x370` order, and
+   `addiu s3,s3,40` vs `addiu s0,s0,1` in the loop latch. Declaration order of slotId among
+   slotOff/rowOff/off/sumOff is byte-identical.
+   The two insns the previous note blamed, for the record, were the same callee-saved register:
    1. gcc hoists `&g_BattleSlotBank14TextRows[arg0 * 0x170]` into $s6 in the third loop's preheader
       (lui/addiu/addu there, `lbu a0,0(s6)` in the body) where retail re-forms it per iteration
       through $at (`lui $at,%hi(g_BattleSlotBank14TextRows) / addu $at,at,s4 / lbu a0,%lo(at)`). That is +1 insn
@@ -251,7 +275,20 @@ extern u8 D_800CEF23[];
      `i++, bufOff += 4` in the for-clause) rather than a plain `bufs[i]`, which makes loop.c derive
      a pointer biv off a neighbour local.
    Presets measured on this function: gcc-2.7.2 91.01, gcc-2.7.2-cdk 80.09, 2.6.0 with -G0 91.38,
-   so the unit's XenoBattle260 preset is right and no preset switch is owed here. */
+   and -O3 under 2.6.0 is byte-identical to -O2, so the unit's XenoBattle260 preset is right and no
+   preset switch is owed here.
+   Round 566 re-measured this body after un-parking (94.05%, 1448 bytes, 362 insns) and closed four
+   more axes: the declaration order of slotOff/rowOff/off/sumOff, and a named flag byte
+   (`u8 slotFlags = g_BattleSlotFlags[arg0 * 8];` feeding the first `if`), are each BYTE-IDENTICAL.
+   Worse: `u32 slot = arg0;` used at every masked site is 91.86 / 1424 bytes / 356 insns -- one
+   register for the zero-extended slot deletes both per-loop `andi`s and two more, so retail's three
+   separate masks in one body prove the parameter really is the u8 one masked per use; a
+   `do { } while (0);` around the third loop's bank if/else is 88.39.
+   The two remaining insns are ONE decision made in opposite directions: retail's third loop still
+   has $s5 free and yet does NOT hoist the Bank14 base (its `lui at / addu at,at,s4 / lbu` is
+   re-formed every iteration), while our compile only has a free $s6 because it declines to keep the
+   masked slot in a register -- and loop.c spends it on that base. So neither residual frees the
+   register the other one needs, and a spelling that closed one would not move the second. */
 /*
 void func_80091064(u8 arg0) {
     RECT nameRect;
@@ -266,9 +303,12 @@ void func_80091064(u8 arg0) {
     void *pBuf;
     u8 *pBufSlot;
     u8 *pStr;
-    u32 off;
-    u32 rowOff;
+    u8 *pTextRow;
+    RECT *pOnesRect;
+    u32 slotId;
     u32 slotOff;
+    u32 rowOff;
+    u32 off;
     u32 sumOff;
     u8 index;
     s32 i;
@@ -286,11 +326,12 @@ void func_80091064(u8 arg0) {
     blankRect.h = 0xD;
     BattleLoadImageAndSync(&blankRect, g_BattleTextWorkspace);
     if (g_BattleSlotFlags[arg0 * 8] == 0) {
-        slotOff = arg0 * 0x5F0;
+        slotId = arg0;
+        slotOff = slotId * 0x5F0;
         rowOff = 0x370;
         for (i = 0; i < BATTLE_STATUS_ROW_COUNT; i++) {
             if ((u16)BattleMaskHasStatusBit(
-                    (u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].characterConditionMask,
+                    (u16)g_GameState.conditionRows[g_BattleActorCharIds[slotId]].characterConditionMask,
                     i) != 0) {
                 active[i] = 1;
                 off = (sumOff = rowOff + slotOff);
@@ -302,11 +343,12 @@ void func_80091064(u8 arg0) {
             rowOff += 0x28;
         }
     } else {
-        slotOff = arg0 * 0x690;
+        slotId = arg0;
+        slotOff = slotId * 0x690;
         rowOff = 0x348;
         for (i = 0; i < BATTLE_STATUS_ROW_COUNT; i++) {
             if ((u16)BattleMaskHasStatusBit(
-                    (u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].gearConditionMask,
+                    (u16)g_GameState.conditionRows[g_BattleActorCharIds[slotId]].gearConditionMask,
                     i) != 0) {
                 active[i] = 1;
                 off = (sumOff = rowOff + slotOff);
@@ -330,7 +372,8 @@ void func_80091064(u8 arg0) {
         if (active[i] != 0) {
             pBufSlot = (u8 *)bufs + bufOff;
             if (g_BattleSlotFlags[arg0 * 8] == 0) {
-                pStr = GetStringEntryFromBank14(g_BattleSlotBank14TextRows[arg0 * 0x170] * 0x10 + i);
+                pTextRow = &g_BattleSlotBank14TextRows[arg0 * 0x170];
+                pStr = GetStringEntryFromBank14(*pTextRow * 0x10 + i);
             } else {
                 pStr = GetStringEntryFromBank30(g_BattleSlotTextIndex[arg0 * 0x170] * 0x10 + i);
             }
@@ -358,7 +401,8 @@ void func_80091064(u8 arg0) {
         onesRect.y = 0x102 + (i / 2) * 0x10;
         onesRect.w = 6;
         onesRect.h = 0xD;
-        BattleLoadImageAndSync(&onesRect, active[i] != 0 ? g_BattleDigitImageBuffers[values[i] % 10] : g_BattleTextWorkspace);
+        pOnesRect = &onesRect;
+        BattleLoadImageAndSync(pOnesRect, active[i] != 0 ? g_BattleDigitImageBuffers[values[i] % 10] : g_BattleTextWorkspace);
     }
     BattleDrawCommandCellFrames(arg0);
     for (i = 0; i < BATTLE_STATUS_ROW_COUNT; i++) {
@@ -370,9 +414,9 @@ void func_80091064(u8 arg0) {
     *(u16 *)(g_BattleGraphicsWork->pPacketPrims + 0x176) = g_SystemPalette1;
     g_BattleGraphicsWork->pPacketPrims[0x669] = 1;
     g_BattleDisplayState->unkB7 = 1;
-}
-*/
+}*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80091064);
+
 
 void BattleBuildSpriteColumn8(s32 arg0) {
     s32 i;
