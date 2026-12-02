@@ -1298,6 +1298,40 @@ typedef struct {
 // `pObject` reused by all three) = 95.46%, 806 differing lines - supplying
 // distinct pseudos makes the merge worse, so the shared `pObject` is the right
 // spelling and the `s6` copy is gcc's own.
+// R582 REDO lane: best 96.86% / 4908 bytes / 1226 insns against retail's 4888 /
+// 1222 (20 bytes and 4 instructions OVER; the R500 body was 4 under). Everything the
+// arms do is retail's; what is left is one allocator decision plus its copies.
+// New this round, each measured with diff_func.sh:
+// - CHANNEL HEADS: writing the three channels as
+//   'if (pJoint->pRotationObject != NULL) { pObject = (JointObject*)pJoint->pRotationObject;'
+//   (the field read twice: once for the test, once for the body) buys retail's
+//   'lw a1,0x6C(s1)' / 'beqz a1' / delay-slot 'addu s0,a1,zero' exactly, because it
+//   keeps two pseudos over one load - the same class as the pCursor double advance
+//   below. 95.66 -> 96.45. A single read (the R500 body) loads straight into s0.
+// - A 's16 turnAngle;' local holding 'pJoint->rotation.vy' from before the ratan2
+//   subtraction to the store ('pJoint->rotation.vy = turnAngle + angle;') buys
+//   retail's 'addu a1,v1,zero' copy (in the slti branch delay slot) and its
+//   'addu v0,a1,a0' add. 96.45 -> 96.77.
+// - The same local at the SECOND clamp site (rotation.vx inside the MOVE_BASE
+//   'if (opcode == MOVE_BASE)') takes it to 96.86 / 4908 / 1226, but it emits
+//   'sll v1,s4,0x10' / 'sra v1,v1,0x10' where retail RELOADS 'lh v1,0x50(s1)' after
+//   the two calls - so at that site the local is a 0.09% wash with the wrong shape;
+//   prefer the reloading spelling there and expect 96.77 / 4912.
+// Measured dead this round:
+// - parameter-as-cursor the R581 way (loop on pSkeleton itself, 'pSkeleton++', no
+//   pJoint local, all reads through it) on the 96.45 body: byte-identical 4876 /
+//   1218 and the same 95.66 - the pseudo was already merged, and retail's
+//   'addiu s1,a1,4' biased base comes out in BOTH spellings.
+// - re-reading the field after the switch ('pObject = (JointObject*)pJoint-
+//   >pRotationObject;' just before the tail's curFrame++) = 95.37 / 4900 / 1224:
+//   +2 insns per channel, so retail's ten 'addu s6,s0' are not a source pseudo.
+// Residual, one cause: retail spills objectType (a2) to 0x38(sp) and reloads it as
+// t3/t4 about nine times in the channel tails, and carries pObject in $s6 through
+// the vector arms (ten 'addu s6,s0' at block entries) so that $s0 is free for
+// maxStep ('addu s0,v0,v1' at 0x2230). Our body keeps objectType in $fp and pObject
+// stays in $s0, so neither the reloads nor the copies exist; the frame is 0xA0
+// against retail's 0xB8 with the same nine callee-saved registers. That is one
+// allocno hand-out, not a spelling - see the round-462 lever.
 /*
 s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
     s32 result;
@@ -1321,6 +1355,7 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
     s32 moveX;
     s32 moveY;
     s32 moveZ;
+    s16 turnAngle;
 
     result = 0;
     numChildren = pSkeleton->numChildren;
@@ -1329,8 +1364,8 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
     for (i = 0; i < numChildren; i++, pJoint++) {
 
         // Rotation channel
-        pObject = (JointObject*)pJoint->pRotationObject;
-        if (pObject != NULL) {
+        if (pJoint->pRotationObject != NULL) {
+            pObject = (JointObject*)pJoint->pRotationObject;
             opcode = pObject->opcode;
 
             switch (opcode & LIBGEAR_JOINT_OPCODE_MASK) {
@@ -1456,7 +1491,8 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
                 moveY = pObject->value.lerp.targetY - pJoint->translation.y;
                 moveZ = pObject->value.lerp.targetZ - pJoint->translation.z;
                 dist = SquareRoot0((moveX * moveX) + (moveY * moveY) + (moveZ * moveZ)) + 1;
-                angle = (ratan2(-moveX, -moveZ) - pJoint->rotation.vy) & LIBGEAR_ANGLE_MASK;
+                turnAngle = pJoint->rotation.vy;
+                angle = (ratan2(-moveX, -moveZ) - turnAngle) & LIBGEAR_ANGLE_MASK;
                 if (angle >= LIBGEAR_ANGLE_HALF_TURN) {
                     angle -= LIBGEAR_ANGLE_FULL_TURN;
                 }
@@ -1466,10 +1502,11 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
                 if ((angle < 0 ? -angle : angle) >= maxStep) {
                     angle = (angle < 0) ? -maxStep : maxStep;
                 }
-                pJoint->rotation.vy += angle;
+                pJoint->rotation.vy = turnAngle + angle;
                 if ((opcode & LIBGEAR_JOINT_OPCODE_MASK) == LIBGEAR_JOINT_OPCODE_MOVE_BASE) {
+                    turnAngle = pJoint->rotation.vx;
                     angle = (ratan2(moveY, SquareRoot0((moveX * moveX) + (moveZ * moveZ))) -
-                                pJoint->rotation.vx) &
+                                turnAngle) &
                         LIBGEAR_ANGLE_MASK;
                     if (angle >= LIBGEAR_ANGLE_HALF_TURN) {
                         angle -= LIBGEAR_ANGLE_FULL_TURN;
@@ -1477,7 +1514,7 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
                     if ((angle < 0 ? -angle : angle) >= maxStep) {
                         angle = (angle < 0) ? -maxStep : maxStep;
                     }
-                    pJoint->rotation.vx += angle;
+                    pJoint->rotation.vx = turnAngle + angle;
                 }
                 if (pObject->curFrame < LIBGEAR_JOINT_FRAME_ACCUMULATE_MAX) {
                     pObject->curFrame += pObject->endFrame;
@@ -1523,8 +1560,8 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
         }
 
         // Translation channel
-        pObject = (JointObject*)pJoint->pTranslationObject;
-        if (pObject != NULL) {
+        if (pJoint->pTranslationObject != NULL) {
+            pObject = (JointObject*)pJoint->pTranslationObject;
             opcode = pObject->opcode;
 
             switch (opcode & LIBGEAR_JOINT_OPCODE_MASK) {
@@ -1695,8 +1732,8 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
         }
 
         // Scale channel; it has no script form, so its opcode starts at the interpolation
-        pObject = (JointObject*)pJoint->pScaleObject;
-        if (pObject != NULL) {
+        if (pJoint->pScaleObject != NULL) {
+            pObject = (JointObject*)pJoint->pScaleObject;
             switch (pObject->opcode & LIBGEAR_JOINT_OPCODE_MASK) {
             case LIBGEAR_JOINT_OPCODE_INTERPOLATE:
                 frame = pObject->curFrame + 1;
@@ -1778,6 +1815,8 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
     return result;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DDBF8);
+
+
 
 
 
