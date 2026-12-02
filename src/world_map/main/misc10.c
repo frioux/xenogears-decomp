@@ -258,7 +258,7 @@ extern u16 g_WorldMapTrailCursor;
 // the top of the guard block) so it is not live at the guard test either and retail's separate
 // 'li v0,-1' for the guard survives (a function-scope `endId` reuses one register for both,
 // 83 insns, 93.45).
-s32 func_80088B40(s32 arg0) {
+s32 WorldMapPlaceSlotInSpriteSetLayer(s32 arg0) {
     WorldMapSceneLayer* pGroup;
     WorldMapPlayer* pActor;
     s16* pIds;
@@ -323,7 +323,7 @@ s32 WorldMapHideSpriteSetGroups(void) {
 // not a second local: with `pLayer = &pGroup[0x45];` cc1 folds 0x16A4 into the store
 // displacements (0x16AC/0x16B0/0x16B4) and the schedule loses retail's
 // 'addiu a1,a1,0x16A4'. The self-reassignment makes cse's equivalence for that register
-// circular, so the add survives. The same constraint is parked under func_80088B40.
+// circular, so the add survives. The same constraint is parked under WorldMapPlaceSlotInSpriteSetLayer.
 s32 WorldMapCopyActorPosToSpriteSetLayer(s32 arg0) {
     WorldMapPlayer* pActor;
     WorldMapSceneLayer* pGroup;
