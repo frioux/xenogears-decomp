@@ -1,0 +1,404 @@
+00000e54 <func_800BC460>:
+addiu	sp,sp,-288
+sw	a0,288(sp)
+addiu	a0,sp,16
+move	a1,zero
+li	a2,16
+sw	ra,284(sp)
+sw	s8,280(sp)
+sw	s7,276(sp)
+sw	s6,272(sp)
+sw	s5,268(sp)
+sw	s4,264(sp)
+sw	s3,260(sp)
+sw	s2,256(sp)
+sw	s1,252(sp)
+jal	0 <BattleUpdateActorSpriteDepth>
+sw	s0,248(sp)
+move	s5,zero
+lui	v0,0x0
+move	a2,s5
+move	s2,a2
+li	t1,0x8000
+lw	t7,288(sp)
+lhu	s1,288(sp)
+li	t0,11
+sw	t7,0(v0)
+lui	v0,0x0
+addiu	s3,v0,0
+move	a3,s3
+move	a0,s3
+andi	v0,s1,0x1
+beqz	v0,f34 <func_800BC460+0xe0>
+nop
+lbu	v0,7(a3)
+nop
+bnez	v0,f34 <func_800BC460+0xe0>
+addu	v0,a0,t1
+lw	a1,3212(v0)
+nop
+beqz	a1,f34 <func_800BC460+0xe0>
+nop
+addiu	a2,a2,1
+lw	v0,0(a1)
+lw	v1,16(sp)
+sra	v0,v0,0x1
+addu	v1,v1,v0
+sw	v1,16(sp)
+lw	v0,4(a1)
+lw	v1,20(sp)
+sra	v0,v0,0x1
+addu	v1,v1,v0
+sw	v1,20(sp)
+lw	v0,8(a1)
+lw	v1,24(sp)
+sra	v0,v0,0x1
+addu	v1,v1,v0
+sw	v1,24(sp)
+addiu	a0,a0,4
+addiu	a3,a3,28
+addiu	s2,s2,1
+andi	v0,s1,0xffff
+bne	s2,t0,ec8 <func_800BC460+0x74>
+srl	s1,v0,0x1
+beqz	a2,1468 <func_800BC460+0x614>
+move	t1,s3
+lw	v0,16(sp)
+nop
+div	zero,v0,a2
+mflo	v0
+lw	v1,24(sp)
+nop
+div	zero,v1,a2
+mflo	v1
+lw	a0,20(sp)
+nop
+div	zero,a0,a2
+mflo	a0
+move	t0,s3
+move	s2,zero
+li	t6,0x8000
+li	t5,11
+lhu	s1,288(sp)
+sll	v0,v0,0x1
+move	a3,v0
+move	t3,a3
+sw	a3,16(sp)
+sll	v1,v1,0x1
+move	t4,v1
+sw	v1,24(sp)
+sll	a0,a0,0x1
+move	a2,a0
+move	t2,a2
+sw	a2,20(sp)
+andi	v0,s1,0x1
+beqz	v0,105c <func_800BC460+0x208>
+nop
+lbu	v0,7(t1)
+nop
+bnez	v0,105c <func_800BC460+0x208>
+addu	v0,t0,t6
+lw	a1,3212(v0)
+nop
+beqz	a1,105c <func_800BC460+0x208>
+nop
+lw	a0,0(a1)
+nop
+slt	v0,t3,a0
+beqz	v0,1008 <func_800BC460+0x1b4>
+slt	v0,a0,a3
+move	t3,a0
+beqz	v0,1014 <func_800BC460+0x1c0>
+nop
+move	a3,a0
+lw	a0,8(a1)
+nop
+slt	v0,t4,a0
+beqz	v0,102c <func_800BC460+0x1d8>
+slt	v0,a0,v1
+move	t4,a0
+beqz	v0,1038 <func_800BC460+0x1e4>
+nop
+move	v1,a0
+lw	a0,4(a1)
+nop
+slt	v0,t2,a0
+beqz	v0,1050 <func_800BC460+0x1fc>
+slt	v0,a0,a2
+move	t2,a0
+beqz	v0,105c <func_800BC460+0x208>
+nop
+move	a2,a0
+addiu	t0,t0,4
+addiu	t1,t1,28
+addiu	s2,s2,1
+andi	v0,s1,0xffff
+bne	s2,t5,fc4 <func_800BC460+0x170>
+srl	s1,v0,0x1
+lui	a0,0x0
+addiu	a0,a0,0
+addiu	s0,sp,48
+move	a1,s0
+addu	a3,a3,t3
+srl	v0,a3,0x1f
+addu	v0,a3,v0
+sra	v0,v0,0x1
+addu	a2,a2,t2
+sw	v0,16(sp)
+srl	v0,a2,0x1f
+addu	v0,a2,v0
+sra	v0,v0,0x1
+addu	v1,v1,t4
+sw	v0,20(sp)
+srl	v0,v1,0x1f
+addu	v0,v1,v0
+sra	v0,v0,0x1
+sra	a3,a3,0x11
+sra	a2,a2,0x11
+sra	v1,v1,0x11
+sw	v0,24(sp)
+sw	a3,16(sp)
+sw	a2,20(sp)
+jal	0 <BattleUpdateActorSpriteDepth>
+sw	v1,24(sp)
+sh	zero,112(sp)
+jal	0 <BattleUpdateActorSpriteDepth>
+sh	zero,114(sp)
+move	a0,s0
+addiu	a1,sp,112
+addiu	a2,sp,80
+sll	v0,v0,0x3
+jal	0 <BattleUpdateActorSpriteDepth>
+sh	v0,116(sp)
+move	a0,s0
+addiu	a1,sp,32
+addiu	a2,sp,40
+lui	a3,0x0
+addiu	a3,a3,0
+move	s2,zero
+addiu	t7,sp,96
+addiu	s8,sp,104
+lhu	v0,16(sp)
+lhu	v1,20(sp)
+lhu	t0,24(sp)
+lhu	t1,80(sp)
+addiu	s7,sp,120
+sh	v0,32(sp)
+sh	v0,40(sp)
+subu	v0,v0,t1
+sh	v0,32(sp)
+lhu	v0,84(sp)
+lhu	t1,88(sp)
+addiu	s6,sp,124
+sw	t7,240(sp)
+sh	v1,34(sp)
+sh	t0,36(sp)
+sh	v1,42(sp)
+sh	t0,44(sp)
+addu	v1,v1,v0
+subu	t0,t0,t1
+sh	v1,34(sp)
+jal	0 <BattleUpdateActorSpriteDepth>
+sh	t0,36(sp)
+jal	0 <BattleUpdateActorSpriteDepth>
+move	a0,s0
+jal	0 <BattleUpdateActorSpriteDepth>
+move	a0,s0
+move	v0,s3
+move	s4,v0
+addiu	s3,s4,8
+lhu	s1,288(sp)
+nop
+andi	v0,s1,0x1
+beqz	v0,12f0 <func_800BC460+0x49c>
+nop
+lbu	v0,-1(s3)
+nop
+bnez	v0,12f0 <func_800BC460+0x49c>
+li	v0,0x8000
+addu	v0,s4,v0
+lw	s0,3212(v0)
+nop
+beqz	s0,12f0 <func_800BC460+0x49c>
+move	a1,s8
+lw	a0,240(sp)
+lhu	v0,2(s0)
+nop
+sh	v0,96(sp)
+lhu	v0,6(s0)
+move	a2,s7
+sh	v0,98(sp)
+lhu	v0,10(s0)
+move	a3,s6
+jal	0 <BattleUpdateActorSpriteDepth>
+sh	v0,100(sp)
+lhu	a0,104(sp)
+nop
+addiu	a0,a0,-160
+sll	v0,a0,0x10
+sra	a1,v0,0xe
+mult	a1,a1
+lhu	v1,106(sp)
+nop
+addiu	v1,v1,-164
+mflo	a2
+sll	v0,v1,0x10
+sra	v0,v0,0xe
+mult	v0,v0
+sh	a0,104(sp)
+sh	v1,106(sp)
+sh	a1,104(sp)
+sh	v0,106(sp)
+mflo	t0
+addu	v1,a2,t0
+slt	v0,s5,v1
+beqz	v0,1254 <func_800BC460+0x400>
+nop
+move	s5,v1
+lbu	v0,0(s3)
+nop
+beqz	v0,12f0 <func_800BC460+0x49c>
+lui	v0,0x0
+lbu	v0,0(v0)
+nop
+bnez	v0,12f0 <func_800BC460+0x49c>
+move	a1,s8
+move	a2,s7
+move	a3,s6
+lhu	v0,6(s0)
+lhu	v1,54(s0)
+lw	a0,240(sp)
+subu	v0,v0,v1
+jal	0 <BattleUpdateActorSpriteDepth>
+sh	v0,98(sp)
+lhu	a0,104(sp)
+nop
+addiu	a0,a0,-160
+sll	v0,a0,0x10
+sra	a1,v0,0xe
+mult	a1,a1
+lhu	v1,106(sp)
+nop
+addiu	v1,v1,-164
+mflo	a2
+sll	v0,v1,0x10
+sra	v0,v0,0xe
+mult	v0,v0
+sh	a0,104(sp)
+sh	v1,106(sp)
+sh	a1,104(sp)
+sh	v0,106(sp)
+mflo	t0
+addu	v1,a2,t0
+slt	v0,s5,v1
+beqz	v0,12f0 <func_800BC460+0x49c>
+nop
+move	s5,v1
+addiu	s4,s4,4
+addiu	s2,s2,1
+andi	v0,s1,0xffff
+srl	s1,v0,0x1
+li	v0,11
+bne	s2,v0,1198 <func_800BC460+0x344>
+addiu	s3,s3,28
+jal	0 <BattleUpdateActorSpriteDepth>
+move	a0,s5
+move	s5,v0
+slti	v0,s5,120
+beqz	v0,1380 <func_800BC460+0x52c>
+lui	a0,0x0
+addiu	a0,a0,0
+addiu	s0,sp,128
+jal	0 <BattleUpdateActorSpriteDepth>
+move	a1,s0
+sh	zero,176(sp)
+jal	0 <BattleUpdateActorSpriteDepth>
+sh	zero,178(sp)
+sll	v0,v0,0x1
+jal	0 <BattleUpdateActorSpriteDepth>
+sh	v0,180(sp)
+move	a0,s0
+addiu	a1,sp,176
+addiu	a2,sp,96
+lui	v1,0x0
+sll	v0,v0,0x1
+jal	0 <BattleUpdateActorSpriteDepth>
+sw	v0,0(v1)
+lhu	v0,16(sp)
+lhu	v1,96(sp)
+lhu	a0,100(sp)
+lhu	a1,104(sp)
+j	1404 <func_800BC460+0x5b0>
+subu	v0,v0,v1
+lui	v0,0x8888
+ori	v0,v0,0x8889
+sll	v1,s5,0xe
+mult	v1,v0
+mfhi	t7
+addu	v0,t7,v1
+sra	v0,v0,0x6
+sra	v1,v1,0x1f
+jal	0 <BattleUpdateActorSpriteDepth>
+subu	s1,v0,v1
+sll	v1,s1,0x1
+mult	v1,v0
+lui	a0,0x0
+addiu	a0,a0,0
+addiu	s0,sp,184
+move	a1,s0
+lui	v0,0x0
+mflo	t7
+sra	s1,t7,0xe
+jal	0 <BattleUpdateActorSpriteDepth>
+sw	s1,0(v0)
+move	a0,s0
+addiu	a1,sp,232
+addiu	a2,sp,216
+sh	zero,232(sp)
+sh	zero,234(sp)
+jal	0 <BattleUpdateActorSpriteDepth>
+sh	s1,236(sp)
+lhu	v0,16(sp)
+lhu	v1,216(sp)
+lhu	a0,220(sp)
+lhu	a1,224(sp)
+subu	v0,v0,v1
+sh	v0,32(sp)
+lhu	v0,20(sp)
+lhu	v1,24(sp)
+addu	v0,v0,a0
+subu	v1,v1,a1
+sh	v0,34(sp)
+sh	v1,36(sp)
+lui	a0,0x0
+lhu	a2,16(sp)
+lhu	a3,20(sp)
+lhu	t0,24(sp)
+lhu	a1,32(sp)
+lhu	v1,34(sp)
+addiu	v0,a0,0
+sh	a2,40(sp)
+sh	a3,42(sp)
+sh	t0,44(sp)
+sh	v1,2(v0)
+lhu	v1,36(sp)
+sh	a1,0(a0)
+sh	v1,4(v0)
+addiu	v0,v0,8
+sh	a2,0(v0)
+sh	a3,2(v0)
+sh	t0,4(v0)
+lw	ra,284(sp)
+lw	s8,280(sp)
+lw	s7,276(sp)
+lw	s6,272(sp)
+lw	s5,268(sp)
+lw	s4,264(sp)
+lw	s3,260(sp)
+lw	s2,256(sp)
+lw	s1,252(sp)
+lw	s0,248(sp)
+addiu	sp,sp,288
+jr	ra
+nop
+
