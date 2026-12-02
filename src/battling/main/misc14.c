@@ -502,6 +502,25 @@ typedef struct {
 // a copy between two callee-saved pseudos is merged by combine_regs, which is why the third move
 // is not source-reachable here (rounds 429/442/455 measured the neighbouring spellings).
 // Do not re-run the permuter: rounds 429/455 record that its randomizer fails on this body.
+// Round 566: re-measured 97.55 / 588 / 147 (retail 592 / 148) - the park is unchanged and still one copy short.
+// NEW and worth recording: the third copy IS reachable, just in the wrong register. Adding a
+// 'u32 base' local assigned from pScript in the loop-2 preheader ('base = (u32)pScript;', sums written
+// '(u8 *)(pSpec->value + base)') makes it a SEPARATE pseudo that combine_regs does not merge, giving
+// retail's THIRD copy and retail's EXACT size 592 bytes / 148 insns - but it lands in $a0 (its live
+// range crosses no call, so local-alloc hands it the first free caller-saved register; retail has it in
+// $s1) and the parm pseudo then lives to the preheader, so the whole callee-saved hand-out rotates
+// (pAnim s3->s2, pNodes s2->s1): 94.68%. Four positions measured this round on that lever:
+//  - 'base = (u32)pScript;' before HeapSetCurrentContentType: MERGED with the parm (588 / 147, 95.51);
+//  - 'base = (u32)pCfg;' between HeapSetCurrentContentType and HeapAlloc: MERGED (588 / 147, 95.51);
+//  - 'base = (u32)pCfg;' in the loop-2 preheader: merged the other way, 580 / 145, 94.80;
+//  - 'base = (u32)pScript;' in the loop-2 preheader: the 592 / 148 / 94.68 body above.
+// So a copy made BEFORE any call is merged into pCfg and one made AFTER all calls keeps a pseudo but
+// gets a caller-saved register: retail's $s1 copy from $s0 needs the source to be the pCfg pseudo AND
+// the destination to be live across the HeapAlloc, and that combination is merged by combine_regs
+// (measured: the between-the-calls position with source pCfg). Round 455's lever
+// e-a-second-copy-between-two-callee-saved-pseudos-cannot-exist stands, with the refinement that the
+// extra pseudo is reachable and only its REGISTER CLASS is out of reach.
+// Presets on the 97.55 body: already screened (2.6.0 does not compile it, cdk 93.91) - do not redo.
 /*
 void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
     Misc14AnimCfg *pCfg = (Misc14AnimCfg *)pScript;
@@ -587,6 +606,7 @@ void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
     BattleResetPartAnim(pAnim);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B13C);
+
 
 
 
