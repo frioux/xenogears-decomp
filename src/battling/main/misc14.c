@@ -808,6 +808,16 @@ s16 BattleInterpolateAngle(s32 arg0, s32 arg1, s32 arg2) {
 // into the shared epilogue - so no source shape makes both pairs jump-free.
 // Honest best stays 89.68 / 216 / 54; the residual is a compiler limitation. */
 // Round 519 redo: un-parked and re-measured. The two-arm park is still the best at 89.68 / 216 / 54 (retail 56 / 224) and is one dispatch pair short: retail duplicates the arm-first subu/addu into the rand arm bnez and j delay slots and keeps a separate addu before the plus body for the fall-through, while a single back test makes gcc merge the rand dispatch into the shared beqz through a j. Three fresh spellings measured and dead this round: (1) hoisting the diff comparison before the rand test, back = diff < 0x800 then if (diff == 0x800) back = rand() & 1, gives 88.61 / 212 / 53 and does put retail slti in the bne delay slot, but var moves from s0 to a0 and the delay-slot duplicates still do not appear; (2) var = arg0 - arg2 instead of var -= arg2 gives the same 88.61 / 212 / 53; (3) the short-circuit single condition, if ((diff == 0x800 && (rand() & 1)) || diff < 0x800), gives 84.73 / 240 / 60 - it does branch into both bodies from the rand arm, but gcc re-tests diff after rand and needs two more callee-saved registers (frame 0x28). The four-copy shapes re-measured at 76.30 / 268 / 67 as round 506 recorded. Best stays 89.68; stopping per the STOP rule.
+// Round 559 redo: re-measured the two-arm body at 89.68 / 216 / 54; it is still the best.
+// One new ordering measured and dead: four copies with the else arm written plus-first
+// ('else if (diff >= 0x800)') gives 65.71 / 280 / 70, and its .s shows WHY only one of the two
+// pairs ever merges - gcc 2.7.2's cross-jumping keeps a pair only when both copies LEAVE the
+// block the same way (both falling through into the shared epilogue), and branch layout can make
+// only ONE pair fall through because at each dispatch site one arm must jump to the join. In this
+// ordering the MINUS pair merged and the plus pair did not; in the round-506 ordering the plus
+// pair merged and the minus pair did not. Retail has BOTH pairs merged (2 bodies, 4 dispatch
+// computes), so no arm ordering reaches it. Preset on the same four-copy body: gcc-2.6.0 62.12
+// (unit's 2.7.2 gives 65.71), so it is not a preset either.
 /*
 s16 func_8008B650(s32 arg0, s32 arg1, s32 arg2) {
     s32 diff;
