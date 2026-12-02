@@ -631,33 +631,32 @@ void BattleStepAnimatedCursorPrim(s32 arg0, s32 arg1, s32 *pIndex, u8 *pCount) {
 // -G0, gcc-2.7.2 and 2.7.2-cdk (reallocates to nine callee-saved), per-block v/d locals,
 // reading the value inline with no `d` local, `sizeof(BattleCommandRow)`-strided u8 access.
 // NEXT: the single displaced `li a2,0xC6` is a permutation job, not a shape problem.
-/*
 void func_80090C44(u8 arg0) {
+    u16 *new_var;
+    u16 new_var2;
     u16 d;
 
-    d = D_800CCD1C[arg0].unk1C / 10;
+    new_var = &D_800CCD1C[arg0].unk1C;
+    d = (*new_var) / 10;
     if (d != 0) {
         BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
                                             (g_BattlePrimStartIndex[0] * 0x28 + 0x460)),
                                 0x104, 0xC6, (d * 8 + 0x78) & 0xF8, 0, 8);
     }
-    d = D_800CCD1C[arg0].unk1C % 10;
     BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
                                         (g_BattlePrimStartIndex[0] * 0x28 + 0x4B0)),
-                            0x10C, 0xC6, (d * 8 + 0x78) & 0xF8, 0, 8);
+                            0x10C, 0xC6, (u16)((D_800CCD1C[arg0].unk1C % 10) * 8 + 0x78) & 0xF8, 0, 8);
     d = D_800CCD1C[arg0].unk1E / 10;
     if (d != 0) {
+        new_var2 = (u16)(d * 8 + 0x78);
         BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
                                             (g_BattlePrimStartIndex[0] * 0x28 + 0x500)),
-                                0x11C, 0xC6, (u16)(d * 8 + 0x78) & 0xF8, 0, 8);
+                                0x11C, 0xC6, new_var2 & 0xF8, 0, 8);
     }
-    d = D_800CCD1C[arg0].unk1E % 10;
     BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
                                         (g_BattlePrimStartIndex[0] * 0x28 + 0x550)),
-                            0x124, 0xC6, (u16)(d * 8 + 0x78) & 0xF8, 0, 8);
+                            0x124, 0xC6, (u16)((D_800CCD1C[arg0].unk1E % 10) * 8 + 0x78) & 0xF8, 0, 8);
 }
-*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_80090C44);
 
 
 
