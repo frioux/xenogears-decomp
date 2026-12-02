@@ -241,6 +241,21 @@ void MenuComputeCharacterStats(MenuDressingRoom* pDressingRoom, u8 characterId);
 // ONE new measurement this round: 'result = 0' moved OUT of the 'if (refresh)' to the top of the loop body (retail's zeroing does execute unconditionally, in the beqz delay slot) measures 98.22% / 1068 / 267 with 54 differing lines: the store is then hoisted into the prologue and the pair ROTATES to result=$s2, refresh=$s3, so that is not the shape retail had. Reverted.
 // The rest of this round came from cc1's own dumps, which replace the note's estimate with numbers: -dg '20 regs to allocate: 76 74 123 179 87 82 81 77 83 73 84 131 80 75 ...' with -dl giving 87 (pItemId) 'used 5 times across 18 insns; pointer' = 2.22 and 81 (refresh) 'used 17 times across 144 insns; 1 bytes' = 0.47. The two are 4.7x apart and 87 is processed 5th against 81's 7th, so retail's (refresh=$s1, pItemId=$s2) hand-out needs 81 to clear 2.22 (refs >= 32, or a live range <= 30 insns on a QI pseudo that retail's own andi pins) or 87 to fall under 0.47 (a live range >= 85 insns for a 2-ref pointer that retail forms in the case-4 preheader). Neither is reachable by spelling: same verdict as lever a-two-init-near-tie-flips-one-pair-not-the-other, do not re-brief residual (a).
 // Also confirmed current: the operand-order half of residual (b) (cc1 always puts the 150 on the index side; k-gcc-26-folds-symbol-plus), and the preset screen (2.7.2 93.64, cdk 90.70, -G0 97.10, -O3 97.10 against 98.45).
+// ROUND 552: re-measured 98.45% / 1068 bytes / 267 insns (retail's exact size) - the note above is current,
+// and this round's cc1_probe adds the MECHANISM for residual (b) so it is not re-briefed again: the split
+// `la(sym+0x1F90)` + `addiu 150` needs the 150 added to a register, and cc1 2.6.0 only produces that when the
+// term it adds is a RUNTIME register, never a propagated constant. Probed in one snippet (menu/main/misc9,
+// unit flags 2.6.0 -O2 -G8): `g_GameState.itemQuantities[idOffset + idx]`, `(itemQuantities + idOffset)[idx]`
+// (this round's new spelling, diff 34 lines / 98.45 - byte-identical to the body below), a 2D
+// `((u_char (*)[150])itemQuantities)[1][idx]`, `u8* pQ = itemQuantities; *(pQ + 150 + idx)`, a
+// `typedef struct { u8 q[150]; u8 ids[150]; }` cast (`->ids[idx]`), an `extern u8 g_GS[] __asm__("g_GameState")`
+// alias at +8080, and `(u8*)(idx + (u32)(itemQuantities + idOffset))` ALL fold to the single bare macro
+// `sb $0,g_GameState+8230(idx)` (3 insns -> 96.76). The same cast-sum shape with a PARAMETER in place of the
+// constant (probe C3: `u8* pBase = (u8*)((u32)itemQuantities + idOffset); *(u8*)(idx + (u32)pBase) = 0;`) is the
+// one form that emits `la $2,g_GameState+8080` / `addu $5,$5,$2` / `addu $4,$4,$5` / `sb $0,0($4)` - i.e. retail's
+// base+offset+idx exactly - and it needs that second term to STAY a register, which a compile-time 150 is not.
+// So (b) is a non-fold cc1 only does for a runtime addend; the body below already recovers retail's 5 instructions
+// at the site with the add on the index side, and the remaining 34 differing lines are (a) plus two knock-ons.
 /*
 u8 func_801DB920(s32 arg0, s32 arg1) {
     MenuShopItem* pItem;
@@ -370,6 +385,7 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DB920);
+
 
 
 
