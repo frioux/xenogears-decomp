@@ -1042,6 +1042,7 @@ void func_80089C78(void) {
 //    The body compiles instruction-for-instruction identical, so there is nothing
 //    in it to move. See func_8008A5B8 below for the spellings measured this round.
 // */
+// Round 555: re-measured from a fresh unpark, 95.46% / 612 bytes / 153 insns - unchanged, and the only real residual is still the 12-line head described above (the rest of the diff is jtbl_800704E0 vs .rodata plus .L spelling). No new spelling was tried this round: the head is the documented body-dependent allocator WAR tie and the permuter has already run on it (base 535 best 535).
 /*
 s32 func_8008A2C8(s32 index) {
     WorldMapActor* pActor;
@@ -1118,6 +1119,7 @@ s32 func_8008A2C8(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_8008A2C8);
+
 
 
 
