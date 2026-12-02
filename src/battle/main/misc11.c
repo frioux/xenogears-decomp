@@ -580,6 +580,19 @@ void BattleResetActorDrawState(u8 arg0) {
 //       compare); the s32 v local is the closest reachable shape (round 526).
 // Preset leg closed: gcc-2.6.0 scores 96.34 here but drops BattleFindMinValueOtherSlot
 // to 99.69 and BattleSetActorFlag34 to 97.00; cdk 85.02 and breaks four. Stays Default.
+// PARKED 97.40% (2432 bytes = retail's EXACT size, 608 insns) - round 575.
+// NEW: the tail if (q[0x2E3]) block's three g_BattleSlotDisplayValue sites written
+// through a NAMED byte offset (i = arg0 * 8; then *(u8 *)(g_BattleSlotDisplayValue + i))
+// stop cc1 folding the sum into one hoisted base and emit retail's per-site
+// lui at,%hi / addu at,at,i / lbu|sb %lo(at) shape: 96.61 -> 97.40, 2420 -> 2432
+// bytes (retail's exact .size), 234 differing lines. That closed old residual (a)'s
+// address form; what the block still lacks is retail's FOURTH address form (its
+// sltiu reads memory again) - this body forwards the sb and emits andi v0,v0,0xff.
+// The same named-offset spelling on the tail LOOP's g_BattleSlotFlags read is
+// BYTE-IDENTICAL to the array form, so that loop still hoists &g_BattleSlotFlags[arg0*8]
+// into $s3 where retail re-forms it with $at (no free callee-saved register there).
+// Still open: the double lbu 0x3C of targetSlotId, the index-first addu v1,s1,v1,
+// and andi v0,s2,0xff + sll v0,v0,0x6 where retail reuses the masked $a1.
 /*
 void func_80080160(u8 arg0) {
     u8 gauge;
@@ -766,10 +779,11 @@ void func_80080160(u8 arg0) {
     ((BattleWork *)g_BattleDisplayState)->panelMode[arg0] = 0;
     ((BattleWork *)g_BattleDisplayState)->panelActive[arg0] = 0;
     if (g_BattleCommandQueue[0x2E3] != 0) {
-        g_BattleSlotDisplayValue[arg0 * 8] =
-            g_BattleSlotDisplayValue[arg0 * 8] + g_BattleCommandQueue[0x2D4];
-        if (g_BattleSlotDisplayValue[arg0 * 8] > 0x1C) {
-            g_BattleSlotDisplayValue[arg0 * 8] = 0x1C;
+        i = arg0 * 8;
+        *(u8 *)(g_BattleSlotDisplayValue + i) =
+            *(u8 *)(g_BattleSlotDisplayValue + i) + g_BattleCommandQueue[0x2D4];
+        if (*(u8 *)(g_BattleSlotDisplayValue + i) > 0x1C) {
+            *(u8 *)(g_BattleSlotDisplayValue + i) = 0x1C;
         }
     }
     g_BattleSoundEnabled = 0;
@@ -787,6 +801,8 @@ void func_80080160(u8 arg0) {
     D_800C4928 = 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_80080160);
+
+
 
 
 
