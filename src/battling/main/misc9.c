@@ -742,17 +742,29 @@ extern Battler9 g_BattleActor1;
 extern s32 BattleGetFloorHeightAtPosition(VECTOR* pPos, s32 fixHeights);
 
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc9", func_80083310);
-/* best 75.14% (0x3A4 bytes against the original's 0x38C). The body is
-   instruction-for-instruction the original's apart from two things.
-   (a) The camera target: retail reaches g_BattleCameraTarget through ONE callee-
-   saved base register for all nine accesses (lw 0x0/0x4/0x8(s1), sw 0x0/0x4/0x8(s1)),
-   i.e. gcc did NOT fold the +4/+8 displacements into the symbol. Every spelling
-   tried here folds two of the three (pTarget->vy becomes lui %hi(g_BattleCameraTarget+4)
-   plus lw %lo, +4 bytes each): a VECTOR* local, the global declared as a VECTOR with
-   member access, and an unbounded array extern all measure identically under
-   tools/scripts/cc1_probe.sh, so the original's base cannot have been a source
-   pointer holding a bare symbol address. That is 6 instructions of the 24-byte
-   excess.
+/* best 75.14% (0x3A4 bytes against the original's 0x38C), re-measured
+   un-parked this round: the body compiles, the number is current, not stale.
+   (a) THE RESIDUAL IS AN ASSEMBLER-LEVEL %hi REUSE, NOT A C SPELLING. Retail
+   reaches g_BattleCameraTarget through ONE callee-saved base register for all six
+   accesses (lw of 0x0/0x4/0x8 from s1, then sw of 0x4/0x0/0x8 to s1) after a
+   single lui + addiu pair, i.e. the zero-displacement access is the register
+   access and the +4/+8 ones are displacements off it. That is not reachable from
+   plain 2.7.2's cc1: measured with cc1_probe on this unit, a pointer local built
+   from the scalar, from an array-alias decay (a second declaration with an asm
+   label, misc4's trick for the zero-offset case - it does materialise the la, but
+   the +4/+8 accesses still fold), from a struct-typed global, a volatile pointer
+   and a word-array alias ALL emit the bare symbol MEM (lw $3,sym+4), which maspsx
+   expands with the destination as the base, 2 instructions each. Byte-identical
+   under -O3, -G8 and 2.6.0 as well. cdk's cc1 DOES keep the +4/+8 loads off the
+   register, but its address pair splits across two registers (lui %hi into one,
+   addiu %lo into another) where retail has the 2.7.2 la macro shape (addiu
+   reg,reg), and try_flags scores this body 72.93 under cdk, so the preset is not
+   the answer. A whole-struct copy of the target (old = *pTarget) gives retail's
+   exactly-shaped lw and sw displacements off one register, but cc1 spills the
+   aggregate to the stack in between (3 sw + 3 lw more), 9 instructions worse, so
+   it is not the source either. Conclusion: retail's ASPSX reused the register
+   holding a symbol's %hi for later same-symbol accesses with a non-zero addend,
+   and maspsx has no such mode - report ASSEMBLER_REUSE.
    (b) Register choice: retail keeps the two combatant pointers in s2/s1 and the
    interpolation scale in s0; this body gets s1/s0 and a3 for the scale, which
    shifts every later s-register by one (camPos lands in s0 in both).
@@ -765,6 +777,10 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc9", func_80083310);
    BattleMovePointInsideRadius the camera position is advanced by the clamped
    delta, and x goes through the pos pointer while z goes through the
    g_BattleCameraPosZ symbol, exactly as retail does.
+   The hunks left besides (a) are the s-register cascade it causes, the pos
+   statement order (this body forms pos.vy before rcos where retail forms it
+   between the rcos and rsin calls) and the final floor clamp (retail keeps the
+   height in s0, this body stores v0 through the stack slot).
 // Advance the opening battle camera by one frame. The transition countdown picks
 // the point on the segment between the two combatants the camera aims at; the
 // target moves a third of the way there per frame unless arg0 asks for the whole
