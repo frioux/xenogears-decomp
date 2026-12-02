@@ -411,7 +411,6 @@ int func_8007ADD4(s32 idx) {
         pPlayer->state = 0;
         g_WorldMapCameraHeight = 0x640000;
         g_WorldMapCameraRot = -0x1E0;
-        g_WorldMapCameraRot = -0x1E0;
         g_WorldMapViewRotationY = 0x480;
         g_WorldMapViewRotationZ = 0;
         break;
@@ -508,7 +507,6 @@ int func_8007ADD4(s32 idx) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5", func_8007ADD4);
-
 
 
 int WorldMapSetupGroup4And5ScaledPrims(int idx) {
