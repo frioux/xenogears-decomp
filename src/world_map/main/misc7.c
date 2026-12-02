@@ -388,6 +388,14 @@ void WorldMapSetPrimColors(POLY_FT4 *pPrim, s32 count, s32 a, s32 b, s32 c) {
 // Best: 94.87%, 156 bytes / 39 insns = retail's exact size; re-measured this round (round 471), compiles.
 // ONE residue: the first call's move a0,s0 sits 3 slots late (right after li v1,-2048; retail has it between the 0xFFF80000 lui and its pos.y sw).
 // Round 471 measured two new positions: a do-while barrier BETWEEN the pos.x and pos.y stores is byte-identical to the existing one below pos.y (94.87, same 2 lines), and declaring s32 z first (declaration order/pseudo numbers) is identical too. Presets screened (cdk 87.51, 2.6.0 87.15), permuter 1887 iterations NONE, five pArg/local shapes identical - this is sched2's ranking of the copy, park.
+// Best: 94.87%, 156 bytes / 39 insns = retail's exact size, compiles (re-measured round 576).
+// ONE residue: the first call's `move a0,s0` sits 4 slots late (right after `li v1,-2048`; retail has it
+// right after the 0xFFF80000 lui, one slot before the pos.y store). Everything else is retail's stream.
+// Round 576 re-read the diff row by row: the instruction multiset is identical and the ONLY delta is that
+// slot, i.e. retail's pos.y store was scheduled one cycle after its lui where this build puts it adjacent,
+// and the unrelated copy fills the gap. Prior measurements stand (do/while barrier below pos.y = 94.87,
+// none = 92.64, above = 89.74; five pArg/0xFFF80000-local shapes identical; permuter 1887 iters NONE;
+// preset screen cdk 87.51 / gcc-2.6.0 87.15). sched2 ranks the copy, park.
 /*
 s32 func_80080A28(s32 index) {
     WorldMapEntry *pGroup = g_WorldMapGroups;
@@ -408,6 +416,8 @@ s32 func_80080A28(s32 index) {
     return 3;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_80080A28);
+
+
 
 
 // The two GTE scale vectors the fade groups are scaled by, in the scratchpad. The
@@ -1339,6 +1349,26 @@ s32 WorldMapSetSlotScriptTable(s32 index) {
 // Also measured worse this round: one reused s32 angle local for both angles with the load after both
 // stores, 94.58 / 24 lines - the first lh moves to $a1 and the second chain to $a1/$v0.
 // See tools/rounds/levers.md a-store-order-spelling-cannot-move-the-loads-allocno.
+// Best: 96.42%, 240 bytes / 60 insns = retail's exact size, compiles (re-measured round 576).
+// Round 576 closed the last open axis with the multiset check the lever recommends
+// (objdiff-cli json, left vs right instruction counters on the same 61 rows): the ONLY
+// multiset delta is the 0x500000 constant's register - retail 'lui a1,0x50 / sw a1,92(v1) /
+// sw a1,g_WorldMapCameraHeight', ours the same three rows in $a0 - plus the one ROW position
+// of the unk3C store (retail sw v0,60(v1) BEFORE the ViewRotationZ lui+lh, ours after, which
+// is the same 8-line diff already recorded in round 471). Everything else, including all 60
+// bytes and the whole register map, is retail's.
+// Why the register cannot move: the two deltas are ONE fact. local-alloc reuses $a0 for the
+// constant because the Z-angle pseudo's live range does not reach it; the only spelling that
+// makes it reach (read Z before the CameraHeight store) puts the constant in $a1 exactly as
+// retail but leaves the lh at its source position - 89.90, measured in round 458. sched2 will
+// not sink that load, so the store position and the register are exclusive.
+// Re-measured dead this round: cameraHeight declared without an initialiser and assigned as a
+// statement right above the do-block (later RTL birth for the constant) = byte-identical 96.42,
+// the lui is placed at 2844 either way. Lever lookup 'regalloc caller-saved tie constant'
+// returns a-no-callee-saved-tie-has-no-dump: this function saves only ra, so the tie is between
+// block-local caller-saved quantities and -dl/-dg have nothing to report; the misc13 sibling is
+// parked on the same class at 98.21. Six earlier rounds, a 2056-iteration permuter run and the
+// preset screen (cdk 80.46, gcc-2.6.0 does not compile) all stand. Park.
 /*
 s32 func_800827EC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -1383,6 +1413,8 @@ s32 func_800827EC(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
+
+
 
 
 
