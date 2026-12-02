@@ -1160,6 +1160,7 @@ void func_800A3474(void) {
 // compile; `permute.sh ... --minutes 0` reproduces it).
 extern s32 g_FieldNumActorsWords[] __asm__("g_FieldNumActors");
 // Round 558 screen (99.55 body): cdk 94.08, gcc-2.6.0 97.24, cdk -G0 77.91 - the blocks 2/3 register residual is preset-independent. The g_FieldNumActorsWords alias now sits at file scope above this note: park.py's un-park drops a declaration written inside the block.
+// ROUND 559 PARK 99.60% at retail's exact 704 bytes / 176 insns (was 99.55, 26 differing lines -> 24): block 3's first test must read the flag through the ELEMENT (pSavedActor->pActorData->flags134), not through the shared pActorData local - that hands pActorData block 3's $v0 (the base-load register, retail's) and frees $a1/$a0. LEFT, two register swaps and nothing else: block 2 wants element $a0 / pActorData $a1 (this body has element $a1 / pActorData $a0, both pseudos 3 refs, pActorData's live range shorter, so it wins $a0 by quotient), block 3 wants element $a1 / cursor $a0 (this body element $a0 / cursor $a1). Round 559 measured with no change on the 99.60 body: pAnimActor as a SEPARATE variable for block 2's pActorData (identical 24 lines - CSE/copy-prop merges it), an empty do { } while (0); after block 3's last if (optimised away, identical), and the permuter again (permute.sh --minutes 0: 'conversion to non-scalar type requested' on the preprocessed unit, so this unit still cannot be permuted).
 /*
 void func_800A3C8C(void) {
     int i;
@@ -1202,10 +1203,9 @@ void func_800A3C8C(void) {
         }
 
         pSavedActor = (FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);
-        pActorData = pSavedActor->pActorData;
         pCursor = g_WorldMapSaveCursor;
         g_WorldMapSaveCursor = pCursor + 0x168;
-        if (pActorData->flags134 & 0x80) {
+        if (pSavedActor->pActorData->flags134 & 0x80) {
             g_WorldMapSaveCursor = pCursor + 0x174;
         }
         if (pSavedActor->pActorData->flags12C_0xD) {
@@ -1214,6 +1214,7 @@ void func_800A3C8C(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A3C8C);
+
 
 
 
