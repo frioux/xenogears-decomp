@@ -1125,6 +1125,25 @@ extern void func_8007920C(Actor*);
 //    With the three earlier runs and try_flags (cdk 99.96, 2.6.0 99.96) this class is
 //    closed; the residual is sched1 sinking the one-use frame-rate load whenever the
 //    scratch pseudo is not the chain.
+// Round 563 (permuter lane; re-measured 99.96% / 1068 bytes / 267 insns, the same 4
+// differing lines):
+//  - fifth permuter run from this exact body (6 minute, 2305 iterations):
+//    PERMUTER_NONE, base 10 best 10.
+//  - a FRESH in-place chain local (`flags = p1->flags & ~0x40; flags |= (g & 1) << 6;
+//    p1->flags = flags;`) does give the p1 chain retail's EXACT stream (lw v1,208(s1)
+//    / and v1,v1,a1 / or v1,v1,v0 / sw v1,208(s1)), so the chain half is reachable -
+//    but it sinks the frame-rate lbu down to just before the slot-index increment
+//    (into v0, and the early `move a0,s1` slides with it): 96.31%, 268 insns / 1072
+//    bytes.  Identical result when the slot index and the frame rate are read into
+//    `u8 slot` / `u8 rate` locals first and the same chain local is used, so the sink
+//    is not a statement-order or a use-count effect.
+//  - in-place `or` ON the shared local (`value = p1->flags & ~0x40; value |= ...;`)
+//    keeps the lbu at the top but coalesces the whole chain into the frame rate's a2
+//    (and, or and sw all a2): 99.93 / 1068 / 267, 6 differing lines.
+//  - conclusion: the pin and the chain register are the SAME knob.  The second def of
+//    `value` is the only spelling that keeps sched1 from sinking the load, and it is
+//    also what hands the chain a2.  lever.py's reused-scratch-merge lever is already
+//    what this body does; nothing in the regalloc/tie family applies beyond that.
 /*
 // The battle's frame update for the combatant pair: frame skipping, the state-slot
 // pair, the gauge/animation refresh, the input pass (one controller-pop state per
