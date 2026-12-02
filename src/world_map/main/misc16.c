@@ -786,6 +786,35 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_8009932C);
 // idx > ii > xCur > pPkt (ours: a3,t0,t1,t2) is FORCED, while retail needs xCur > pPkt > idx > ii, which
 // needs pPkt at 16+ refs and xCur at 16+ - i.e. a body whose instruction stream (and so its ref counts) is
 // not retail's. Every spelling that changes a ref count changes the size, and 260 is already retail's.
+// ROUND 564 (park lane): NEW BEST 99.05% (was 97.74), 260 bytes = retail's exact size, 65/65 insns,
+// 6 differing rows (one is the RELOC row `addiu t0,t0,%lo(D_1F800008)` = a real addiu 8). Correct code.
+// WHAT CLOSED THE FOUR-TEMP ROTATION (the residual every note above called unreachable): a one-iteration
+// `do { ... } while (0);` around the store group (vxy, vz, pPkt++, p++, xCur += 0x80) plus the `|`
+// operand order `(xCur & 0xFFFF) | c`. Those two alone give retail's mapping xCur=a3 pPkt=t0 idx=t1 ii=t2
+// AND retail's total order in the loop tail (pPkt, p, xCur, ii, bne, idx in the delay slot). The barrier
+// finds it through the permuter (base 145 -> best 70 with the barrier; ported by hand it is 99.05), so
+// the round-487 note's "arithmetically forced" verdict is CORRECTED: the quotient read was right about the
+// globals, but the four temps are re-ranked by the block boundary, not by their refs.
+// REMAINING RESIDUAL, one global allocno: c, the shade value, lands in v1 where retail has v0 - retail's
+// arms are fully in place (`sll v1,v1,0x18 / sra v1,v1,0x15` for (s8)v << 3, `sll v0,v0,0x10` on c,
+// `sra v0,v0,0x5` in the else arm, and the `andi` temp in v1) and every one of those five rows follows
+// from c=v0. Second row: the xCur increment is emitted two slots after retail's (ours pPkt,p,xCur,ii;
+// retail xCur,pPkt,p,ii) - both addius are independent in one block, so it is sched1 riding on the same
+// register question.
+// MEASURED THIS ROUND, all 65 insns / 260 bytes and correct code unless noted:
+//   do-while around the else arm too (permuter candidate 70) with `idx += (unsigned long)0x200`: 99.05
+//     and the cast is NOT needed - plain `idx += 0x200` is byte-identical;
+//   then-arm split into `c = (prod >> 20) + c; c <<= 16;`: 98.74 / 17 rows (the shift DOES go in place
+//     but on v1, so c is still v1);
+//   `c | (xCur & 0xFFFF)` (the pre-round spelling) inside the barrier body: 98.89 / 17 rows;
+//   `xCur += 0x80` written first inside the barrier body: 95.97 / 15 rows;
+//   `u32 c` instead of `s32 c`: byte-identical to the parked body (99.05), so the mode size is not the knob;
+//   the permuter's earlier non-shippable `if (pPkt) {same arm} else {same arm}` lead is superseded - the
+//     barrier reaches 99.05 without it.
+// NEXT HANDLE if anyone retries: give the c allocno v0. It is a global allocno (defined in the arms, used
+// at the join) and v0 is taken in each arm by the block-local `prod >> 20` temp, which shares v0 with c only
+// when the shift output is a LOCAL (retail's in-place sll). A spelling whose arm ends in a block-local value
+// that the join then consumes is the direction; three spellings that keep c as the arm's output all give v1.
 /*
 void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     WorldMapMisc16Pkt* pPkt;
@@ -823,13 +852,9 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
                 c = (s8)v << 3;
                 c = ((prod >> 20) + c) << 16;
             } else {
-                c = (s8)v << 19;
+                do { c = (s8)v << 19; } while (0);
             }
-            pPkt->vxy = c | (xCur & 0xFFFF);
-            pPkt->vz = y;
-            pPkt++;
-            p++;
-            xCur += 0x80;
+            do { pPkt->vxy = (xCur & 0xFFFF) | c; pPkt->vz = y; pPkt++; p++; xCur += 0x80; } while (0);
             idx += 0x200;
         }
         y -= 0x80;
@@ -838,6 +863,7 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     func_8009980C(pSrc, p1, p2);
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80099708);
+
 
 
 
