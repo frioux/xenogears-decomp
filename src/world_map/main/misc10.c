@@ -237,33 +237,27 @@ extern WorldMapTrail g_WorldMapTrail[];
 extern u16 g_WorldMapPlayerAngle;
 extern u16 g_WorldMapTrailCursor;
 
-// 97.62% (336 bytes = retail, 84 insns = retail): the whole body is retail's; the ONE
-//    remaining difference is the order of two preheader instructions - retail emits
-//    'li s1,-1' then 'move s0,a0', ours the reverse - and the body is 84 insns either way.
-//    THE EDIT THAT CLOSED THREE RESIDUALS (95.56 -> 97.62): the tail's layer pointer must
-//    be a STEP OF THE GROUP POINTER ITSELF - `pGroup += 0x45;` then `pGroup->pos.x = ...`
-//    - and not a second pointer local. With a second local (pLayer = &pGroup[0x45];
-//    pLayer->pos.x) cc1 folds 0x16A4 into the store displacements (0x16AC/0x16B0/0x16B4),
-//    leaves a nop where retail has 'addiu a1,a1,0x16A4', and the group base loses the
-//    allocator contest to the actor (a1/a2 mirrored) - 95.56. The self-reassignment makes
-//    cse's equivalence for that register circular, so the add is NOT folded, the layer
-//    value reuses the group's own register, and retail's 'addiu a1,a1,0x16A4' / 'sw
-//    v0,8(a1)' / 0xC / 0x10 appear verbatim. The same edit matched WorldMapCopyActorPosToSpriteSetLayer.
-//    THE GUARD/WALK SPLIT IS STILL load-bearing (89.25 -> 95.56): the first id loop must
-//    read its GUARD through the array and the WALK through a second, separately
-//    initialised pointer, exactly as the matched neighbour WorldMapHideSpriteSetGroups
-//    spells it. With the compact form (pIds = g_WorldMapSpriteSetIds; if (*pIds != END)
-//    ... *pIds++ ...) cse coalesces the base and the walk into ONE pseudo, so the base
-//    takes s0 and retail's duplicated 'sll v0,s2,0x7' on the loop backedge and the guard's
-//    'move s0,a0' both disappear (89.25).
-//    Measured dead for residual 2 this round, all at 84 insns or fewer: an `id` temp in
-//    the first while (82 insns - it also re-registers the SECOND id loop), the first loop
-//    as `while (*pWalk != END) { call(*pWalk); pWalk++; }` (byte-identical to the
-//    do-while), a `s32 endId = -1` local for the sentinel (83 insns, 93.45 - retail has
-//    the guard's own 'li v0,-1' separately, so the constant is spelled inline twice), the
-//    walk pointer initialised above the guard (83 insns, 92.98), and swapping the pGroup
-//    / pActor assignments (byte-identical at 95.56).
-/*
+// 100.00% (336 bytes, 84 insns). Two constraints are load-bearing:
+//  (1) the tail's layer pointer must be a STEP OF THE GROUP POINTER ITSELF - `pGroup += 0x45;`
+//      then `pGroup->pos.x = ...` - and not a second pointer local. With a second local
+//      (pLayer = &pGroup[0x45]; pLayer->pos.x) cc1 folds 0x16A4 into the store displacements
+//      (0x16AC/0x16B0/0x16B4), leaves a nop where retail has 'addiu a1,a1,0x16A4', and the
+//      group base loses the allocator contest to the actor (a1/a2 mirrored) - 95.56. The
+//      self-reassignment keeps cse's equivalence for that register circular, so the add
+//      survives. The same edit matched WorldMapCopyActorPosToSpriteSetLayer.
+//  (2) the first id loop must read its GUARD through the array and its WALK through a second,
+//      separately initialised pointer, as WorldMapHideSpriteSetGroups spells it. With the
+//      compact form (pIds = g_WorldMapSpriteSetIds; if (*pIds != END) ... *pIds++ ...) cse
+//      coalesces the base and the walk into ONE pseudo, so the base takes s0 and retail's
+//      duplicated 'sll v0,s2,0x7' on the loop backedge and the guard's 'move s0,a0' both
+//      disappear (89.25).
+// The 97.62% residual was the order of the walk loop's two preheader insns: retail hoists
+// 'li s1,-1' (the sentinel) BEFORE 'move s0,a0' (the walk pointer). loop.c appends a hoisted
+// invariant after the plain assignments of an existing preheader, so the sentinel has to be
+// an explicit statement ahead of the pointer init - as a BLOCK-SCOPED local (`s32 endId` at
+// the top of the guard block) so it is not live at the guard test either and retail's separate
+// 'li v0,-1' for the guard survives (a function-scope `endId` reuses one register for both,
+// 83 insns, 93.45).
 s32 func_80088B40(s32 arg0) {
     WorldMapSceneLayer* pGroup;
     WorldMapPlayer* pActor;
@@ -273,10 +267,12 @@ s32 func_80088B40(s32 arg0) {
     s32 result;
 
     if (g_WorldMapSpriteSetIds[0] != WORLD_MAP_SPRITE_SET_ID_END) {
+        s32 endId = WORLD_MAP_SPRITE_SET_ID_END;
+
         pWalk = g_WorldMapSpriteSetIds;
         do {
             WorldMapSetSpriteSetParent(0x45, *pWalk++);
-        } while (*pWalk != WORLD_MAP_SPRITE_SET_ID_END);
+        } while (*pWalk != endId);
     }
     pGroup = g_WorldMapGroups;
     pActor = &g_WorldMapSlots[arg0];
@@ -303,8 +299,6 @@ s32 func_80088B40(s32 arg0) {
     pGroup->pos.z = pActor->z >> 12;
     return result;
 }
-*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_80088B40);
 
 
 
