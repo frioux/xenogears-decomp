@@ -1118,6 +1118,21 @@ extern Quad D_800B0FEC[];
 // pUV[0..7] gives 78.04 / frame 0x48 (one saved register fewer, D_800ADE70
 // rematerialised per iteration) but loses retail's second ADE70 pointer, so the
 // body below (retail-shaped everywhere but the one giv) is the one parked.
+// Round 551 (redo, re-measured): 77.28% / 568 bytes / 142 insns, retail 560 / 140.
+// Round 551 added three measurements, none of them the residual: the quad-based copy
+// `pQuad->polys[1] = pQuad->polys[0];` and the reversed declaration order
+// (`pPoly, pQuad, i`) are BYTE-IDENTICAL to this body, and the matched neighbour
+// FieldInitShadowQuad's idiom (`POLY_FT4* pPoly2 = &pQuad->polys[1];` taken early,
+// copy as `*pPoly2 = *pPoly;`) is WORSE: 76.96 / 572 / 143.
+// Round 551 register census, the whole residual in one line: retail keeps NINE of
+// the ten loop values its own source must produce - i, quad(+0), poly(+0x20),
+// ADE30+0, ADE30+0xE, ADE70+0, ADE70+7 - plus the two table bases hoisted as
+// invariants (ADE30, ADE70), and it RECOMPUTES the block move's limit
+// `addiu t0,s1,32` every iteration. Our compile ranks the limit giv (quad+0x40)
+// above ADE70+7, so ADE70+7 spills to 0x28(sp) (2 lw + 1 sw per iteration, the 4
+// extra instructions) and every quad-relative store in the loop is re-based onto
+// quad+0x40 with negative displacements. The flip is in loop.c's giv benefit
+// ranking, not in the source spelling: both bodies offer the same 10 candidates.
 /*
 void func_8007A5C4(void) {
     int i;
