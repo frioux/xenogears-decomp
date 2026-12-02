@@ -667,6 +667,24 @@ extern void func_8009980C(u32* pSrc, u8* p1, u8* p2);
    loop, which is wrong code - rejected, do not port. */
 // 95.05% re-measured (988 bytes = retail's exact size, 247 insns, .frame 0x38, same ten saves, no spills). Correct code. NAMED RESIDUAL, three parts: (1) RELOC: retail's four copy-loop/matrix args name symbols (addiu v1,v1,%lo(D_1F800002), addiu s0,s2,%lo(D_1F800370), the four addiu a3,s2,%lo(D_1F800328/330/338/340)) where this body has the folded constant - same linked bytes. (2) the four volatile coord reads: the multiset and the STORE order are retail's (0x330,0x340,0x334,0x338,0x33C,0x344) but sched1 HOISTS the second 0x328 read up next to the first pair, so this body's loads are 812,808,808,[chain],812 where retail has 812,808,[chain...tileId],808,[pointer],812. (3) a rotation in that region: retail y0=a1 x0=a0 x1=v1 y1=v0 with the id chain in v1->v0; this body y0=a1 x0=a2 x1=a0 y1=v1 with the chain in v0->v1. MEASURED DEAD this round (both byte-identical to the 95.05 body, 247/247/76 lines): writing the x1/y1 reads ABOVE the pImg statement instead of below it, and reversing the declaration order of the four coords (pseudo numbering follows first use, not the declaration list). Together with the note below (chained stores, one-pScratch base) that closes every cheap axis on the two remaining differences; the hoist is sched1's, and levers a-refs-are-three-times / a-global-allocno-priority-is say a body that emits these 247 instructions ranks the qtys the same way.
 /* ROUND 474 RE-MEASUREMENT (identical to the note above): 95.05%, 988 bytes = retail's exact size, 247/247 insns, 76 differing lines. Apart from the four RELOC-only rows (retail names D_1F800002 / D_1F800370 / D_1F800328/330/338/340 where this body has the folded constant - same linked bytes) the residual is two things: sched1 hoisting this body's second volatile 0x328 read up next to the first pair, and a register rotation in the cell body. Two levers were looked up this round and both are dead ends here: a-block-split-flips-a-caller-saved-pair and a-do-while-around-a-store-makes-an-sched2-barrier both need an empty do-while barrier, which the lever itself says is not shippable source (and here it would have to fix the hoist AND the rotation in one edit), and a-second-assignment-to-the-losers-promotes-it has no free second assignment in this body (every coord is dead right after its two stores). One more row visible in the tail: retail emits the two loop increments (s4, s3) BEFORE the volatile re-read of 0x328 and this body emits them after it - the same sched1 hoist, not a second residual. */
+// ROUND 487 re-measure: 95.05% / 988 bytes / 247 insns / 76 differing lines, exactly as the note
+// above describes. `cc1 -da` on this unit's .i gives this function's allocno order
+// (171 188 294 298 293 297 84 75 286 76 72 73 78 77 74 135; dispositions 171=a1 188=s0 294/298=v1
+// 293/297=a0 84=s1 75=s2 286=s3 76=s4 72=s5 73=s6 78=s7 77=fp 135=v0) - the saved set is already
+// retail's, so the
+// residual is only the two v0/v1 caller-saved coords and sched1's placement of the colOrigin load
+// and the 0x328 re-read. Priority there is floor_log2(n_refs)*1000/live_length, which is the
+// handle to pull if anyone wants to move the v0/v1 pair; the sched1 rows are not source-order.
+// ROUND 555 (park lane) re-measured: 95.05% / 988 bytes / 247 insns / 76 differing lines, identical to the note above.
+// Verified this round instruction by instruction in the cell body: our four volatile scratchpad reads ARE retail's
+// four in retail's order (812, 808, 808, 812) and our six rect stores are retail's six in retail's order
+// (0x330, 0x340, 0x334, 0x338, 0x33C, 0x344) with retail's values (x0+0x400 twice, y0, x0, y0-0x400 twice).
+// The only two differences left are (a) the SEVEN reloc pairs below and (b) sched1 sinking the row/col index chain
+// below the second 0x808 read instead of between the two 808 reads, which also cross-assigns the coords (ours
+// x0->a2 from the first read and x1->a0 from the second; retail keeps x0->a0 and stores it in place, x1->v1).
+// (a) is PERMANENT: linker/undefined_syms_auto.world_map.txt defines D_1F800002 ... D_1F800340, so splat renders
+// retail's literal addiu/sh immediates as %lo relocs and this function's objdiff ceiling is below 100.00 - a
+// perfect body here prints MATCH with an equal byte count and has to be proved by check_bin.sh, not objdiff.
 /*
 void func_8009932C(u8* p0, u8* p1, WorldMapMisc16Struct* p) {
     u8* pScratch;
@@ -738,15 +756,8 @@ void func_8009932C(u8* p0, u8* p1, WorldMapMisc16Struct* p) {
         *(volatile u16*)(pScratch + 0x32C) -= 0x800;
     }
 }*/
-// ROUND 487 re-measure: 95.05% / 988 bytes / 247 insns / 76 differing lines, exactly as the note
-// above describes. `cc1 -da` on this unit's .i gives this function's allocno order
-// (171 188 294 298 293 297 84 75 286 76 72 73 78 77 74 135; dispositions 171=a1 188=s0 294/298=v1
-// 293/297=a0 84=s1 75=s2 286=s3 76=s4 72=s5 73=s6 78=s7 77=fp 135=v0) - the saved set is already
-// retail's, so the
-// residual is only the two v0/v1 caller-saved coords and sched1's placement of the colOrigin load
-// and the 0x328 re-read. Priority there is floor_log2(n_refs)*1000/live_length, which is the
-// handle to pull if anyone wants to move the v0/v1 pair; the sched1 rows are not source-order.
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_8009932C);
+
 
 
 
@@ -766,6 +777,14 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_8009932C);
 // order cannot move the mapping. The lone RELOC row (`addiu t0,t0,%lo(D_1F800008)`) is splat's
 // hi/lo inference on a real `addiu t0,t0,8` (word 0x25080008) - misc9's class - so a matching
 // body would read ~99.9% here and needs check_bin.sh, not objdiff 100.
+// ROUND 555 (park lane) re-measured: 97.74% / 260 bytes / 65 insns, identical to the note above.
+// Preset grid now CLOSED for this body: gcc-2.7.2-cdk 97.58, gcc-2.6.0 94.35, -O3 97.74 (= -O2), so the unit's
+// own flags win and this is not a compiler question. The rotation is arithmetically out of source reach, not
+// just unwritten: global.c's priority is floor_log2(n_refs)*1000/live_length; our four allocnos are all in the
+// same ref bucket (11/11/11/13 refs) with live lengths idx 28, ii 33, xCur 34, pPkt 46, so the order
+// idx > ii > xCur > pPkt (ours: a3,t0,t1,t2) is FORCED, while retail needs xCur > pPkt > idx > ii, which
+// needs pPkt at 16+ refs and xCur at 16+ - i.e. a body whose instruction stream (and so its ref counts) is
+// not retail's. Every spelling that changes a ref count changes the size, and 260 is already retail's.
 /*
 void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     WorldMapMisc16Pkt* pPkt;
@@ -818,6 +837,7 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     func_8009980C(pSrc, p1, p2);
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80099708);
+
 
 
 
