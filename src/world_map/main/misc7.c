@@ -702,6 +702,14 @@ s32 WorldMapUpdateSlotState(s32 index) {
 // is settled too. The two deltas stand: pSlot takes $a2 where retail has $v1 (its pseudo is
 // tied to the `lw g_WorldMapSlots` result, so one register decision moves posZ to $v1), and
 // retail's tail needs the return's `li v0,1` before the state store.
+// Round 556 re-measured this body live at 94.71 / 136 bytes / 34 insns and added three
+// measurements: (a) the three position loads moved BEFORE the rotation/shakeAmount stores
+// = 66.91 / 40 lines (sched2 does not restore retail's load order, so the do-block has to
+// keep them); (b) the x-load alias carried by a fresh `s32 x` local instead of posZ - the
+// spelling that gives posZ 3 refs, i.e. the ascending-n_refs class the misc6 lever names
+// for retail's a0/a1/a2 handout - = 93.24 with posZ in $a1 and $a2/$a1 swapped further;
+// (c) a 4-minute permuter run (2832 iterations) proposed only moving the command store out
+// of the do-block, measured at 92.21. The two deltas stand.
 /*
 s32 func_800813E8(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
