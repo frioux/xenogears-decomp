@@ -38,6 +38,16 @@ extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 extern u8 D_800CCD38[];
 extern u8 D_800CCD3A[];
+
+// One 0x170-byte battle slot row (D_800CCD1C): the two command-count words the menu
+// draws as digit pairs. battle/main/misc15 declares the same 0x170-byte row.
+typedef struct {
+    /* 0x000 */ u8 unk0[0x1C];
+    /* 0x01C */ u16 unk1C;
+    /* 0x01E */ u16 unk1E;
+    /* 0x020 */ u8 unk20[0x150];
+} BattleSlotCommandRow; // Size: 0x170
+extern BattleSlotCommandRow D_800CCD1C[];
 extern u8 g_BattleCommandCellPanelSprites;
 extern u8 D_800D2F7D;
 extern u8 D_800D2F7E;
@@ -593,81 +603,60 @@ void BattleStepAnimatedCursorPrim(s32 arg0, s32 arg1, s32 *pIndex, u8 *pCount) {
     g_BattleDisplayState->cursorPrimStart = ((u8 *)g_BattlePrimStartIndex)[0];
     *(volatile u8 *)&g_BattleDisplayState->cursorPending = 1;
 }
-// PARKED 77.70% (592 bytes / 148 insns; retail 0x238 = 568 / 142). Re-measured under
-// the unit's gcc-2.6.0 - the older 72.46 note here was measured under 2.7.2, before the
-// round-371 preset switch. Every block's shape and the
-// 'lui at,%hi(D_800CCD38); addu at,at,s0; lhu %lo(at)' address form are retail's, and the
-// divide/modulo magic, the four 0x28-stride prim bases and the argument order all match.
-// The residual is 6 excess instructions from ONE defect: gcc keeps a redundant second copy
-// of 'eo' in s4 ('move s4,s0' in block 1's beqz delay slot, 'addu at,at,s4' in block 4,
-// plus its save/restore). The other two are block 3/4 masking '& 0xF8' twice ('li s0,-8'
-// then 'and') when the u argument is the u8 conversion of an inline mask.
-// BEST ALTERNATIVE, measured 76.39% / 580 bytes / 145 insns: hoist 's32 u;
-// u = (d * 8 + 0x78) & 0xF8;' before each call. That drops both extra masks - only the s4
-// copy is left - and blocks 1 and 3 then read 'sll a3,v0,3 / addiu a3,a3,120 / andi
-// a3,a3,0xf8' exactly as retail. It scores 1.3 lower on diff alignment alone, so start any
-// further attempt from that form.
-// Tried and dead: the 2.7.2 body (72.46), distinct v/d/u locals per block (76.54, 145
-// insns, copy unchanged), 'u32 eo' (identical), cdk preset (compile-failed).
-// ROUND 412: the double mask IS reachable and the lever is (u16) on the sum - writing
-// `(u16)(d * 8 + 0x78) & 0xF8` at all four sites drops the surplus `li -8` + `and` pair
-// and takes the body to 145 insns / 580 bytes / 76.39% (from 148 / 592 / 77.70). It does
-// NOT drop the `move s4,s0` copy of eo, so 12 instructions of surplus remain in the
-// block-2..4 address chains (`lw t0,-24016(at)`/`addu a0,a0,t0` where retail orders the
-// pool load after the `sll` chain and adds through v0/v1). A cc1_probe of the four blocks
-// alone reproduces the same extra mask, so it is cc1's, not the surrounding body's.
-// ROUND 427 RE-MEASURE, new best 78.83% (580 bytes / 145 insns; retail 0x238 = 568 / 142),
-// up from the 77.70 park. GAINED: the round-412 lever applied to blocks 3 and 4 ONLY -
-// '(u16)(d * 8 + 0x78) & 0xF8' at the 0x11C and 0x124 sites - removes the surplus
-// 'li s0,-8' + 'and' pair there (the other two sites already had a single andi).
-// Residual, 3 instructions = 3.0%: gcc keeps a second copy of 'eo' in s4
-// ('move s4,s0' in block 1's beqz delay slot) and block 4 reads D_800CCD3A(s4) while
-// blocks 1-3 read (s0); with it come sw/lw s4 at 0x28/0x40. Retail keeps eo in s0 alone.
-// Tried this round and dead: block 1's single store after the if with 'vofs = 0' hoisted
-// (56.14 on the sibling, not retried here), -O1 (43.08 on the sibling).
-// PARKED 78.83% (580 bytes / 145 insns; retail 0x238 = 568 / 142). ROUND 552 re-measure from
-// scratch (un-parked, re-measured under gcc-2.6.0): still 78.83. The whole residual is ONE
-// defect: gcc keeps a second copy of eo in s4 ('move s4,s0' in block 1's beqz delay slot,
-// block 4 reads D_800CCD3A(s4) while blocks 1-3 read (s0), plus its sw/lw at 0x28/0x40).
-// With it come the s2/s3 swap of the constant 8 and &g_BattlePrimStartIndex and the
-// block-2..4 chains computing into v0 instead of a0 ('addiu a0,v0,K' vs 'addiu a0,a0,K').
-// Retail keeps eo in s0 alone. Everything else - the *0x170 chain, the 0xCCCCCCCD divide,
-// the mod's andi 0xffff, all four argument sets and the 0x460/0x4B0/0x500/0x550 strides - is exact.
-// ROUND 552 tried and dead: reading the value inline (no 'u16 v' local) - byte-identical 78.83,
-// so the v pseudo is not the cause; 'extern u16 D_800CCD38[]' + 'D_800CCD38[arg0 * 0xB8]'
-// (the misc13 one-symbol-per-field lever) - gcc hoists a full base pointer into s0/s4 and it
-// gets worse. Earlier rounds: -O1 43.08, -O3 == -O2, gcc-2.7.2 56.88/72.46, cdk compile-failed,
-// per-block v/d/u locals 76.54, 'u32 eo' identical. So the s4 copy is not reachable from the
-// source shape; a fresh idea (or a 2.6.0 allocator dump) is needed.
+// PARKED 98.17% (568 bytes / 142 insns = retail's EXACT size, unit gcc-2.6.0 -O2 -G8),
+// measured from scratch this round (un-parked and re-measured).
+// RESIDUAL: exactly ONE displaced instruction, in the third call's block (the 0x11C one).
+// Retail emits the y constant `li a2,0xC6` AFTER the u chain's `addiu a3,a3,0x78` and
+// BEFORE its `andi a3,a3,0xF8`; this body emits it in the second slot after the `beqz`
+// (right after the delay-slot `li a1,0x11C`), so it is 2 slots early. Blocks 1, 2 and 4
+// are instruction-for-instruction retail's and every other differing line is a register
+// name (retail 142 insns / 0x238 bytes, ours the same).
+// WHAT CLOSED 78.83 -> 98.17, both measured:
+// (1) the two digit words are FIELDS of the 0x170-byte slot row at D_800CCD1C
+//     (`D_800CCD1C[arg0].unk1C` / `.unk1E`) instead of `*(u16 *)(D_800CCD38 + eo)` and
+//     `D_800CCD3A + eo`: the byte-offset-in-a-local form makes cc1 keep a SECOND copy of
+//     `eo` in s4 (580 bytes / 145 insns, 5 callee-saved), the field form keeps one and is
+//     retail's 568 / 142 (78.83 -> 81.35 on that edit alone).
+// (2) the prim argument inlined as `g_BattleGraphicsWork->pPacketPrims +
+//     (g_BattlePrimStartIndex[0] * 0x28 + K)` with no `pBase`/`ofs` locals: that puts the
+//     address chain in a0 and the pool base in the jal delay slot, as retail has it
+//     (81.35 -> 98.17). The `ofs` local form leaves the chain in v0 with a following
+//     `addiu a0,v0,K` and moves the `li v0,0x8` into retail's chain slot.
+// Tried and dead this round: no `eo` local (the two reads CSE into a held
+// `D_800CCD38 + eo` pointer, 72.39); `D_800CCD38 + eo + 2` for the second pair instead of
+// the D_800CCD3A symbol (78.69, still the s4 copy); `s32 u = (d*8+0x78)&0xF8;` as a local
+// before each call (95.35); the `(u16)` cast dropped from the 0x11C block (95.21, +4
+// insns - the double mask); the `(u16)` cast added to blocks 1 and 2 as well (95.35).
+// Dead in earlier rounds on the old byte-offset body, not retried on this one: -O1/-O3,
+// -G0, gcc-2.7.2 and 2.7.2-cdk (reallocates to nine callee-saved), per-block v/d locals,
+// reading the value inline with no `d` local, `sizeof(BattleCommandRow)`-strided u8 access.
+// NEXT: the single displaced `li a2,0xC6` is a permutation job, not a shape problem.
 /*
 void func_80090C44(u8 arg0) {
-    u8 *pBase;
-    s32 eo;
-    s32 ofs;
     u16 d;
 
-    eo = arg0 * 0x170;
-    d = *(u16 *)(D_800CCD38 + eo) / 10;
+    d = D_800CCD1C[arg0].unk1C / 10;
     if (d != 0) {
-        pBase = g_BattleGraphicsWork->pPacketPrims;
-        ofs = g_BattlePrimStartIndex[0] * 0x28 + 0x460;
-        BattleSetPolyFT4RectH13((POLY_FT4 *)(ofs + (s32)pBase), 0x104, 0xC6, (d * 8 + 0x78) & 0xF8, 0, 8);
+        BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
+                                            (g_BattlePrimStartIndex[0] * 0x28 + 0x460)),
+                                0x104, 0xC6, (d * 8 + 0x78) & 0xF8, 0, 8);
     }
-    d = *(u16 *)(D_800CCD38 + eo) % 10;
-    pBase = g_BattleGraphicsWork->pPacketPrims;
-    ofs = g_BattlePrimStartIndex[0] * 0x28 + 0x4B0;
-    BattleSetPolyFT4RectH13((POLY_FT4 *)(ofs + (s32)pBase), 0x10C, 0xC6, (d * 8 + 0x78) & 0xF8, 0, 8);
-    d = *(u16 *)(D_800CCD3A + eo) / 10;
+    d = D_800CCD1C[arg0].unk1C % 10;
+    BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
+                                        (g_BattlePrimStartIndex[0] * 0x28 + 0x4B0)),
+                            0x10C, 0xC6, (d * 8 + 0x78) & 0xF8, 0, 8);
+    d = D_800CCD1C[arg0].unk1E / 10;
     if (d != 0) {
-        pBase = g_BattleGraphicsWork->pPacketPrims;
-        ofs = g_BattlePrimStartIndex[0] * 0x28 + 0x500;
-        BattleSetPolyFT4RectH13((POLY_FT4 *)(ofs + (s32)pBase), 0x11C, 0xC6, (u16)(d * 8 + 0x78) & 0xF8, 0, 8);
+        BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
+                                            (g_BattlePrimStartIndex[0] * 0x28 + 0x500)),
+                                0x11C, 0xC6, (u16)(d * 8 + 0x78) & 0xF8, 0, 8);
     }
-    d = *(u16 *)(D_800CCD3A + eo) % 10;
-    pBase = g_BattleGraphicsWork->pPacketPrims;
-    ofs = g_BattlePrimStartIndex[0] * 0x28 + 0x550;
-    BattleSetPolyFT4RectH13((POLY_FT4 *)(ofs + (s32)pBase), 0x124, 0xC6, (u16)(d * 8 + 0x78) & 0xF8, 0, 8);
-}*/
+    d = D_800CCD1C[arg0].unk1E % 10;
+    BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
+                                        (g_BattlePrimStartIndex[0] * 0x28 + 0x550)),
+                            0x124, 0xC6, (u16)(d * 8 + 0x78) & 0xF8, 0, 8);
+}
+*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_80090C44);
 
 
