@@ -304,6 +304,33 @@ extern s32 BattleUpdateFrame(void);
 //    Measured and rejected this round: hp/maxHp/unk4/unk6 declared s16 with plain reads at the
 //    lh sites and u16 casts at the lhu sites = 59.33% / 1184 bytes / 296 insns (bigger code,
 //    lower score). The u16 struct with the s16 pointer casts stays.
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
+// PARKED 71.61% (1164 bytes / 291 insns; retail 1196 / 299, 8 short). Round 561: un-parked the
+//    66.44 body, re-measured it, then took it to 71.61 in one measured step. The four arithmetic
+//    stores (case 2 hp and unkB8, case 3 unk4, case 11 unk90) and the 0x8000 flag word are now
+//    reached OFF THE ROWS POINTER rather than through the g_BattleCommandRows /
+//    g_BattleSlotEntriesBase symbols: pRows = g_BattleCommandRows, pSlot = (u8 *)pRows - 0x138,
+//    store at (pSlot + i * 0x170 + 0x8E84) (+0x8E88, +0x8F14, +0x8F3C for the other three),
+//    flag word at *(u16 *)((u8 *)pRows + 0x900). That reproduces retail's
+//    `lui at,0x1 / addu at,s4,at / sh -0x717C(at)` and its `lhu v1,0x900(s7)` exactly, leaving
+//    only the s-register name different. pMeter = &g_BattleSlotEntriesBase[0].unk90 read as
+//    pMeter[i * 0xB8] reproduces retail's `lui s6,%hi(D_800CCDC4)` pointer walked by 0x170.
+//    Residuals, largest first:
+//    1. Frame 0x48 with 9 saved registers against retail's 0x58 with 10. This body spends a saved
+//       register on `li s7,0x1` (the queue store's value, hoisted by loop.c) where retail re-forms
+//       `ori v1,zero,0x1` in the tail; rewriting the store as *(g_BattleCommandQueue + i + 0x2EB)
+//       measured 71.62 / 1164 bytes, i.e. the hoist is gcc's and the spelling does not move it.
+//    2. hp and unk4 are read `lh` in arms 0/5/7/8 and 1/9 but `lhu` in cases 2/3/10/11: the source
+//       had two typed aliases of the same word. `*(s16 *)&entry.hp` folds back to
+//       `lhu + sll 0x10 + sra 0x10`, so those sites cost 2 instructions each; declaring the
+//       fields s16 outright was measured at 59.33 / 1184 (bigger code, lower score).
+//    3. About 50 sites differ only by reloc name (g_BattleSlotEntriesBase + 2 against D_800CCD36).
+//       The linked bytes are identical, but objdiff scores the relocation, so 100.00 per cent here
+//       needs the per-word symbol spelling, and the 8 missing instructions are separate from that.
+//    Verified on the way (do not re-derive): the .rodata jump table is the unit's own, at the very
+//    start of its rodata range (config/battle.yaml [0x760, .rodata, main/misc13]), so a converted
+//    switch would emit it at +0 as well; the arm/queue-store split and the two ori 0x8000 chains
+//    are retail's.
 /*
 void func_80085618(u8 arg0) {
     s32 i;
@@ -312,13 +339,19 @@ void func_80085618(u8 arg0) {
     s32 c;
     s16 a;
     s16 d;
+    u16 *pRow;
     u16 *pRows;
-    s32 ofs;
+    u16 *pMeter;
     u8 *pRec;
+    u8 *pSlot;
+    s32 ofs;
 
     ofs = arg0 * 0x48;
-    pRows = (u16 *)((u8 *)g_BattleCommandRows + ofs);
-    pRec = (u8 *)g_BattleCommandRows - 0x130;
+    pRows = g_BattleCommandRows;
+    pRow = (u16 *)((u8 *)pRows + ofs);
+    pMeter = &g_BattleSlotEntriesBase[0].unk90;
+    pRec = (u8 *)pRows - 0x130;
+    pSlot = (u8 *)pRows - 0x138;
     for (i = 0; i < BATTLE_ACTIVE_SLOT_COUNT; i++) {
         if (g_BattleSlotEnabledFlags[i] == 0) {
             continue;
@@ -333,25 +366,25 @@ void func_80085618(u8 arg0) {
         case 7:
         case 8:
             a = *(s16 *)&g_BattleSlotEntriesBase[i].hp;
-            d = ((s16 *)pRows)[i];
-            if ((pRec[i * 0x1C] == 0)) {
+            d = ((s16 *)pRow)[i];
+            if (pRec[i * 0x1C] == 0) {
                 if (a - d > 0) {
                     *(s16 *)&g_BattleSlotEntriesBase[i].hp = a - d;
                 } else {
                     *(s16 *)&g_BattleSlotEntriesBase[i].hp = 0;
-                    *(u16 *)((u8 *)g_BattleCommandRows + 0x900) |= BattleSlotBitMask(i);
+                    *(u16 *)((u8 *)pRows + 0x900) |= BattleSlotBitMask(i);
                     g_BattleSlotEntriesBase[i].activeEffects[0].active |= 0x8000;
                     if (i >= BATTLE_CHAR_SLOT_COUNT) {
                         BattleReleaseCharSlot(i);
                     }
                 }
             } else {
-                c = g_BattleSlotEntriesBase[i].unkB8 - pRows[i];
+                c = g_BattleSlotEntriesBase[i].unkB8 - pRow[i];
                 if (c > 0) {
                     g_BattleSlotEntriesBase[i].unkB8 = c;
                 } else {
                     g_BattleSlotEntriesBase[i].unkB8 = 0;
-                    *(u16 *)((u8 *)g_BattleCommandRows + 0x900) |= BattleSlotBitMask(i);
+                    *(u16 *)((u8 *)pRows + 0x900) |= BattleSlotBitMask(i);
                     g_BattleSlotEntriesBase[i].unkD4 |= 0x8000;
                     g_BattleSlotEntriesBase[i].activeEffects[0].active |= 0x8000;
                     if (i >= BATTLE_CHAR_SLOT_COUNT) {
@@ -364,7 +397,7 @@ void func_80085618(u8 arg0) {
         case 1:
         case 9:
             a = *(s16 *)&g_BattleSlotEntriesBase[i].unk4;
-            d = ((s16 *)pRows)[i];
+            d = ((s16 *)pRow)[i];
             if (a - d > 0) {
                 *(s16 *)&g_BattleSlotEntriesBase[i].unk4 = a - d;
             } else {
@@ -373,14 +406,14 @@ void func_80085618(u8 arg0) {
             break;
         case 2:
             if ((pRec[i * 0x1C] != 0) && (g_BattleSlotCurveRunning == 0)) {
-                u = g_BattleSlotEntriesBase[i].unkB8 + pRows[i];
-                g_BattleSlotEntriesBase[i].unkB8 = u;
+                u = g_BattleSlotEntriesBase[i].unkB8 + pRow[i];
+                *(u32 *)(pSlot + i * 0x170 + 0x8F3C) = u;
                 if ((u32)g_BattleSlotEntriesBase[i].unkBC < u) {
                     g_BattleSlotEntriesBase[i].unkB8 = g_BattleSlotEntriesBase[i].unkBC;
                 }
             } else {
-                v = g_BattleSlotEntriesBase[i].hp + pRows[i];
-                g_BattleSlotEntriesBase[i].hp = v;
+                v = g_BattleSlotEntriesBase[i].hp + pRow[i];
+                *(u16 *)(pSlot + i * 0x170 + 0x8E84) = v;
                 if (g_BattleSlotEntriesBase[i].maxHp < v) {
                     g_BattleSlotEntriesBase[i].hp = g_BattleSlotEntriesBase[i].maxHp;
                 }
@@ -389,24 +422,24 @@ void func_80085618(u8 arg0) {
             break;
         case 3:
             if ((pRec[i * 0x1C] == 0) || (g_BattleSlotCurveRunning != 0)) {
-                v = g_BattleSlotEntriesBase[i].unk4 + pRows[i];
-                g_BattleSlotEntriesBase[i].unk4 = v;
+                v = g_BattleSlotEntriesBase[i].unk4 + pRow[i];
+                *(u16 *)(pSlot + i * 0x170 + 0x8E88) = v;
                 if (g_BattleSlotEntriesBase[i].unk6 < v) {
                     g_BattleSlotEntriesBase[i].unk4 = g_BattleSlotEntriesBase[i].unk6;
                 }
             }
             break;
         case 10:
-            if (g_BattleSlotEntriesBase[i].unk90 - pRows[i] > 0) {
-                g_BattleSlotEntriesBase[i].unk90 = g_BattleSlotEntriesBase[i].unk90 - pRows[i];
+            if (pMeter[i * 0xB8] - pRow[i] > 0) {
+                g_BattleSlotEntriesBase[i].unk90 = pMeter[i * 0xB8] - pRow[i];
             } else {
                 g_BattleSlotEntriesBase[i].unk90 = 0;
             }
             g_BattleCommandQueue[i + 0x2EB] = 1;
             break;
         case 11:
-            v = g_BattleSlotEntriesBase[i].unk90 + pRows[i];
-            g_BattleSlotEntriesBase[i].unk90 = v;
+            v = pMeter[i * 0xB8] + pRow[i];
+            *(u16 *)(pSlot + i * 0x170 + 0x8F14) = v;
             if (g_BattleSlotEntriesBase[i].unk92 < v) {
                 g_BattleSlotEntriesBase[i].unk90 = g_BattleSlotEntriesBase[i].unk92;
             }
@@ -414,9 +447,8 @@ void func_80085618(u8 arg0) {
             break;
         }
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
-
+}
+*/
 
 
 
