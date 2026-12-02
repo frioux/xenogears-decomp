@@ -673,6 +673,7 @@ done:
 // 95.45%, 424 bytes = retail's exact size (106 insns). Two residuals, both allocator-side: (1) the callee-saved pair is MIRRORED - retail holds arg1 in $s3 and r in $s4, this body the other way round (every use mirrors: srl/addu/subu/andi/addiu/return); (2) 'andi a1,s2,0xfffc' is scheduled one slot EARLY (retail groups the three argument masks after the three sll/subu chains).
 //     Round 482 re-measured 95.45 / 424 and took the -dl/-dg dump of the call-crossing set, which says the mirror is NOT a ref-count margin: the nine call-crossing pseudos are 74 (9 refs / 71 insns, SI, quotient 1.52 = arg1), 82 (4/28), 75 (4/45), 83 (3/22), 96 (3/39), 78 (3/50 ptr), 84 (2/17 = r), 72 (2/12 QI), 79 (2/27 QI); r sits 3.2x BELOW arg1 in the priority quotient, so the hand-out here is not the ascending quotient order the levers describe and no spelling of either value moves the pair. Do not spend another lane on it without a new allocator idea.
 //     Dead already (see rounds 465-471): q*0x78 into an s32 local then and 0xF8; a char holding the masked value hoisted above 'arg2 = arg2 + rows'; an 'n = arg1' live copy; 'r = arg1 - q*2'; arg1 % 2 inlined at both call sites; the three masks into s32 locals; r computed before q; six minutes of permuter (base 355 -> 260, both finds are the q*0x78 splits and do not transfer). Presets: gcc-2.6.0 99.23 (the unit cannot switch - BattleBeginActorStatAnimation 93.18, BattleReleaseCharSlot 92.28, four more at 99.1-99.8), gcc-2.7.2-cdk 89.0, -O3 compile-failed.
+// Round 582 re-measured 95.45 / 424 bytes / 106 insns (retail's exact size, unchanged; round 482's -dl/-dg read of the call-crossing set stands: r sits 3.2x BELOW arg1 in the priority quotient, so no spelling of either value moves the mirrored callee-saved pair, and residual (2) 'andi a1,s2,0xfffc' one slot early is sched2's argument-mask grouping). No new allocator idea this round - parked deliberately.
 /*
 s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     s32 y;
@@ -705,6 +706,8 @@ s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     return arg1 + 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086028);
+
+
 
 // 2488 bytes / 622 insns = retail's exact size and instruction count;
 // tools/scripts/check_bin.sh battle prints OK, so every byte is retail's.
