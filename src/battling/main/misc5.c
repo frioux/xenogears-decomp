@@ -682,13 +682,13 @@ at slots+0x72 in both, so that part is only a relocation addend difference. */
 // PARK 96.80% (round 538 re-measure: first output 96.80, 548 bytes / 137 insns = retail's exact size and count; differing lines are register NAMES only plus the position of the 'id = tick - 1' addiu).
 // Round 538 measured, all worse: the v byte stores written as four plain descending stores v3,v2,v1,v0 (retail's store order!) instead of 'pMotion->v0 = (pMotion->v3 = v)' -> 91.37 (548/137), so the embedded assignment shapes the schedule, not just the order; hoisting 'v = g_BattleDrawFlags; pSlot->drawFlags = v;' to the head of the creation block, store and all -> 91.35, THOUGH that variant is the only one that reproduces retail's tail-scan registers ('lui t2,%hi(slots); addiu t2' after the packet copy and 'addiu a1,t2,0x70', renamed lines 68 -> 52) and it pays for them with the drawFlags store 0x72 emitted before the x store; hoisting only the load ('v = g_BattleDrawFlags;' before the x store, store left after z) -> 95.19. So the retail schedule wants the drawFlags LOAD at the head of the block and its STORE third, which no one-spelling edit reaches: the permutation is of the whole caller-saved set (retail: drawFlags v1, vz a0, type t3, scan a1, base t2; ours: drawFlags a1, vz v1, type t5, scan t2, base t3).
 // Earlier rounds stand: 2.6.0 --all 82.29 and breaks seven matched neighbours, cdk no, -O3 no, -G0 no, statement-order hypotheses (z last, natural order) all measured dead.
+// PARK 96.76% (round 579), 548 bytes / 137 insns = retail's exact size and count, 20 differing lines. THE FIND: two source-order edits re-ranked the whole tail's caller-saved set. (1) replacing the 'id' local with an inline '(u16)(g_BattleEffectSpawnTick - 1)' in the final loop's condition took the diff from 68 to 32 lines (96.80 -> 96.54 by fuzzy pct; the pct is not monotone, the line count is) and gave retail's tail scan exactly (addiu a1,t2,112 / lbu -32(a1) / lw 8(a1) / sw t2,108(t0)); (2) reading 'pMotion->tpage = D_80092694;' BEFORE 'clutId = g_BattleEffectClutId;' (retail loads the tpage constant first) took it to 20 lines / 96.76. Both spellings load and store the same values to the same offsets as before, so the emitted multiset is unchanged. REMAINING, 3 items, all in the creation tail: (a) drawFlags sits in a0 and pVec->vz in v1 where retail has them swapped (v1/a0); (b) retail schedules 'sll v1,a3,0x1' up between 'sh v1,114' and 'sw a2,120', ours after the z store, and form 'sh a0,88' (z) after 'addiu v0,v0,-1' where ours stores z one slot earlier; (c) the v byte-pair group order: ours 37,13,29,21, retail 37,29,21,13. Measured dead this round: four plain descending v stores (92.39, 84 lines - the embedded assignment sets the schedule), and a 's32 z' local holding pVec->vz with the store moved after the unk70 store (byte-identical 20 lines, sched2 sinks the store regardless). First scan anchor is relocation-only (we name g_BattleEffectSlots+0x72, retail D_80092B4A, same linked bytes). Older rounds (500/529/538) recorded below: statement-order hypotheses, a dedicated drawFlags local (93.43), the direct g_BattleDrawFlags store (93.43), a do-while barrier (79.66), 2.6.0 82.29 (and it breaks seven matched neighbours), cdk no, -O3 no, -G0 no.
 /*
 void func_8007C880(s32 arg0, VECTOR *pVec, u32 arg2, s32 arg3) {
     BattleSlot *pSlot;
     BattleSlot *pEntry;
     SlotMotion *pMotion;
     u16 clutId;
-    u16 id;
     s32 u;
     s32 v;
     s32 i;
@@ -725,8 +725,8 @@ void func_8007C880(s32 arg0, VECTOR *pVec, u32 arg2, s32 arg3) {
     pMotion->v0 = (pMotion->v3 = v);
     pMotion->v2 = v;
     pMotion->v1 = v;
-    clutId = g_BattleEffectClutId;
     pMotion->tpage = D_80092694;
+    clutId = g_BattleEffectClutId;
     pMotion->code &= 0xFE;
     pMotion->clut = clutId;
     pSlot->packets[1] = *pMotion;
@@ -745,15 +745,16 @@ void func_8007C880(s32 arg0, VECTOR *pVec, u32 arg2, s32 arg3) {
     pSlot->unk70 = g_BattleEffectSpawnTick;
     pSlot->halfWidth = D_80091228[arg3];
 
-    id = g_BattleEffectSpawnTick - 1;
     pEntry = g_BattleEffectSlots;
     for (i = 0; i < 0x3C; i++, pEntry++) {
-        if (pEntry->active != 0 && pEntry->key == arg2 && pEntry != pSlot && pEntry->type == 1 && pEntry->unk70 == id) {
+        if (pEntry->active != 0 && pEntry->key == arg2 && pEntry != pSlot && pEntry->type == 1 && pEntry->unk70 == (u16)(g_BattleEffectSpawnTick - 1)) {
             pSlot->unk6C = (u32)pEntry;
         }
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007C880);
+
+
 
 
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007CAA4);
