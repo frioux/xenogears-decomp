@@ -1372,6 +1372,28 @@ typedef struct {
 // R461/R487/R510 blocks below for the measured variants, allocator dumps and permuter run).
 // Do not reopen without a new lever.
 
+// PARKED 97.16% (1436 bytes vs retail 1424; 359 vs 358 insns, one over so it
+// cannot link). Round 566 found the structural error the earlier parks had: the
+// triMaterial 0x8000 move arm belongs INSIDE the canInteract==0xFF block, not after
+// it. Retail guards it with the same 'bne v1,0xFF' that skips to the tracking block
+// (.L800828E0) and only re-tests canInteract at .L800828D0 for the second '!= 0xFF'
+// guard; with the arm outside, cc1 merges the two guards and the two 0x20000 arms'
+// delay slots fill differently (96.98 -> 97.16, 59 -> 55 differing lines).
+// Residuals left, all register allocation: (1) the 'lh v0,0x52(sp)' reload of
+// delta.vy where retail keeps the SImode difference in $a0 across the targetPosX/Z
+// loads and narrows it with 'sll a0,a0,16' / 'sra s0,a0,16' in the bnez delay slot
+// just before FieldGetActorDistance2D; (2) the g_FieldActors base lands in $a0 where
+// retail has $a1 (downstream of 1 - retail's $a0 is the SImode delta); (3) the
+// 0x400000 arm's 'lw vx / lhu rot / addu / sw / lw vz / ori / sh / addu / sw'
+// interleave is reorg, not statement order; (4) three branch targets shift +4 with
+// the surplus instruction.
+// Measured this round: 's16 deltaVy = delta.vy;' placed right after the delta.vz
+// store (i.e. where retail's 'sll a0,a0,16' sits) = 96.24 / 1448 / 362 with $s8 in
+// the prologue - the HImode value still needs a callee-saved register across the
+// distance call, exactly as R461/R487 recorded; and the 0x400000 arm written in
+// retail's literal order 'move.vx += stepX; rotation |= 0x8000; move.vz += stepZ;'
+// = 97.13 / 1436 (the rotation-first spelling in the park is better by 0.03).
+/*
 void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     IVEC3 moveVec;
     VECTOR normal;
@@ -1501,7 +1523,9 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
             pActor->moveSpeed << 8;
         g_FieldActorModelPointerIndex++;
     }
-}
+}*/
+INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80082620);
+
 
 
 
