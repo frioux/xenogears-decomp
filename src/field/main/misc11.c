@@ -517,6 +517,21 @@ void FieldSetGearModelAnimationForActor(int, int, FieldActor*);
 // so it simply takes whatever saved register is still free on its turn: 4th for us ($s3), last for
 // retail ($s7). Both halves of the residual are therefore one fact - where gcc puts pSpriteData in
 // that list - and nothing in the source moves it.
+// ROUND 570: re-measured 96.68% / 912 / 228 (retail 908 / 227) - the note above is current, and the -dl
+// data in it pins the target as ONE number. With the size-free quotient of levers.md
+// [a-global-allocno-priority-is] (floor_log2(refs)*refs/live), pseudo 87 pSpriteData is 2*5/96 = 0.104
+// against arg1 2*4/146 = 0.055, arg0 1*2/46 = 0.043, curX 0.037, curZ 0.036 - processed 4th, so it takes
+// the 4th free saved register ($s3) and rotates the other four. Retail's map (arg1 s3, arg0 s4, curX s5,
+// curZ s6, pSpriteData s7) needs <= 0.036, i.e. THREE refs at the same 96 insns, and retail's stream shows
+// where the two extra come from: its moveSpeed=0 store runs through the call's arg copy (`addu a0,s7` /
+// `sw zero,24(a0)`), so pSpriteData is referenced only by the lw, the 0x80000 store and that copy - and the
+// copy is what fills the lhu load-delay slot. So one edit would close both residuals at once: get the arg
+// copy emitted ABOVE the two dead stores, and the store's base coalesces into it. Every source copy of the
+// pointer is copy-propagated away (round 509), so the copy has to come from the call's own argument.
+// Round 570 also measured the one-iteration do-while around the ROTATION statements instead of around the
+// two stores (stores and call then share a block): 96.42% / 912 / 228, worse - the barrier belongs around
+// the stores. Not permuted (below the 99% gate); do not re-brief declaration order, a source copy of
+// pSpriteData, or the 2.6.0/cdk presets (all measured above).
 /*
 s32 func_80092894(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     FieldActor* pFieldActor;
@@ -615,6 +630,8 @@ walk:
     goto arrived;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc11", func_80092894);
+
+
 
 
 
@@ -1766,21 +1783,19 @@ void FieldScriptCheckActorOnScreen(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-// best 96.19% (172 bytes, retail 168 / 42 insns, mine 43); re-measured round 470: 96.19 again with the call inlined into the compare (no `arg` local), and 96.19 under gcc-2.6.0 too (try_flags --all --gcc gcc-2.6.0-psx, where the unit's matched neighbour func_800925A0 drops to 93.53, so the preset is not the answer); re-measured round 470: the same 96.19 twice more, with the call written inline in the compare (no `arg` local) as well: documented blocker, levers.md [c-a-call-argument-constant-folds-early-when-the-compare-load-sinks]. Instruction multiset is otherwise EXACT - the whole body, registers and branch layout match. Only residual: cc1 emits the second call's argument constant `li $4,2` NINE insns early (right after the second FieldScriptVMGetActorIndex call, before the sll chain), so reorg cannot steal it into the jal slot and the slot gets a nop = the one extra instruction. Retail has it adjacent to the jal, so its slot holds `ori a0,2`. Measured: (1) plain `arg = GetArgument(2); if (arg == pActor->walkmeshId)` -> 96.19; (2) hoisted `int walkmeshId = pActor->walkmeshId;` local -> compiles BYTE-IDENTICALLY (copy-propagated), 96.19 - so statement order of the load does not decide the li site; (3) `FieldActor* pFieldActor = &g_FieldActors[...]` pointer local -> addu operand order flips (95.71); (4) negated test with arms swapped -> byte-identical to (1), 96.19. gcc-2.7.2-cdk -O2 -G8 also 96.19 (try_flags). The matched neighbour FieldScriptCheckActorWalkmeshMaterial has THIS exact `jal; ori a0,2` slot, so the shape is reachable in this unit - the difference there is that the compared value (lbu through the triangle table) sits before the call rather than after it. Not permuted: below the 99% permuter gate.
+// best 96.19% (172 bytes, retail 168 / 42 insns, mine 43); re-measured round 470: 96.19 again with the call inlined into the compare (no `arg` local), and 96.19 under gcc-2.6.0 too (try_flags --all --gcc gcc-2.6.0-psx, where the unit's matched neighbour func_800925A0 drops to 93.53, so the preset is not the answer); re-measured round 470: the same 96.19 twice more, with the call written inline in the compare (no `arg` local) as well: documented blocker, levers.md [c-a-call-argument-constant-folds-early-when-the-compare-load-sinks]. Instruction multiset is otherwise EXACT - the whole body, registers and branch layout match. Only residual: cc1 emits the second call's argument constant `li $4,2` NINE insns early (right after the second FieldScriptVMGetActorIndex call, before the sll chain), so reorg cannot steal it into the jal slot and the slot gets a nop = the one extra instruction. Retail has it adjacent to the jal, so its slot holds `ori a0,2`. Measured: (1) plain `arg = GetArgument(2); if (arg == pActor->walkmeshId)` -> 96.19; (2) hoisted `int walkmeshId = pActor->walkmeshId;` local -> compiles BYTE-IDENTICALLY (copy-propagated), 96.19 - so statement order of the load does not decide the li site; (3) `FieldActor* pFieldActor = &g_FieldActors[...]` pointer local -> addu operand order flips (95.71); (4) negated test with arms swapped -> byte-identical to (1), 96.19. gcc-2.7.2-cdk -O2 -G8 also 96.19 (try_flags). The matched neighbour FieldScriptCheckActorWalkmeshMaterial has THIS exact `jal; ori a0,2` slot, so the shape is reachable in this unit - the difference there is that the compared value (lbu through the triangle table) sits before the call rather than after it. Not permuted: below the 99% permuter gate. Round 570 added the twin spelling (the neighbours' shared-tail shape: `if (GetArgument(2) == pActor->walkmeshId) { ... += 6; return; }` then one `= GetInstructionArgument(4)` after the if) - the tail cross-jumps into retail's single store exactly, and it is 96.19 / 172 / 43 with the SAME displaced `li $4,2`, so the twin form is not the lever either; parked in that form.
 /*
 void func_80095CC4(void) {
     ActorData* pActor;
 
     if (FieldScriptVMGetActorIndex(1) != ACTOR_ID_INVALID) {
         pActor = g_FieldActors[FieldScriptVMGetActorIndex(1)].pActorData;
-        if (FieldScriptVMGetArgument(2) != pActor->walkmeshId) {
-            g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptVMGetInstructionArgument(4);
-        } else {
+        if (FieldScriptVMGetArgument(2) == pActor->walkmeshId) {
             g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
+            return;
         }
-    } else {
-        g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptVMGetInstructionArgument(4);
     }
+    g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptVMGetInstructionArgument(4);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc11", func_80095CC4);
 
