@@ -275,50 +275,37 @@ extern void func_800BEE2C(s32 arg0, s32 arg1, s32 arg2);
 extern void func_800B9284(SpriteData* pSprite, s32 code);
 extern u16 D_800D39E4;
 
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B905C);
-/* 97.48%, 508 bytes = retail's exact size, 127 instructions both sides.  Two
-   finds this round, both driven by the source:
-   1. the six u16 copies at the end are a POINTER WALK from element 4, the same
-      idiom misc31's matched code uses (`pStates = g_BattleAnimGroupStates + 4;`
-      then `pStates[0..2]`): that is retail's `addiu v0,v0,0x8` before the 0/2/4
-      loads.  Spelling the three destinations as
-      `g_BattleAnimGroupStates[4]/[5]/[6]` costs that instruction (96.61%, 512
-      bytes, one too long).
-   2. `less = x < pSlot->x;` hoisted ABOVE the `if (x != pSlot->x || z !=
-      pSlot->z)` and used as the arm's test puts retail's `slt` in the `bne`
-      delay slot and lands retail's exact 508 bytes.
-   Left over, register names only, instruction for instruction:
-   - retail keeps x in $a2 for the +-0x50 arithmetic and a COPY in $a1 for the
-     compares (`move a1,a2`), and the slt result in $v0, so the slot-z load
-     clobbers it and retail REFILLS the beq delay slot with a second `slt`; ours
-     keeps the result in $a2 and emits a nop there;
-   - in each of the three key blocks retail's `or` DESTINATION is the 0xAC word
-     register (`or v1,v1,v0` / `or v0,v0,v1`) where ours is the 0xA8 word one,
-     i.e. an in-place or over an AC-left expression -- that spelling puts the AC
-     load first and measures 89.73%;
-   - the x/0x50 block still has retail's layout (bne to the non-equal body, beq
-     to the equal one) and the z store needs an s32 local (an s16 store value
-     makes gcc use lhu, retail lh).
-   Tried this round: reading the field twice (`less = ...xWhole < pSlot->x;` then
-   `x = ...xWhole;`) to force retail's copy -- 94.28% / 516 bytes; AC-left keys at
-   all three sites 89.73%; the mask through two key locals in retail's emission
-   order 91.32%.  Earlier: s16 vs s32 for x and z, `&&` vs `||`, nested if vs
-   else-if, one expression vs index locals, and a 4-minute permuter run
-   (base=1388, best=1188) whose only usable find was the z hoist kept below.
-   Round 452 re-measured 97.48 / 508 and closed three more axes: gcc-2.6.0 is
-   76.91, so the preset question is shut for this function too; a `s32 slotX =
-   pSlot->x` local used by both compares folds back byte-identically; and a
-   second mirror local for x, narrow or wide, is deleted by copy propagation, so
-   retail's `move a1,a2` needs the value in two pseudos and one load cannot give
-   that.
-   Round 465 re-measured 97.48 / 508 bytes / 127 insns and closed one more
-   spelling: the target key hoisted into its own `s32 targetKey` local (retail's
-   emission order, the sprite side left inline) measures 92.71%, so the fully
-   inline nesting this body uses is the right shape.  A `-dl` dump of the live
-   body shows the mask and x/slot-x temporaries are all block-local quantities of
-   2 refs / 2 insns with one death each (`Register 95..98, 101, 105`), i.e. the
-   mirrored pairs have no term of the priority quotient to separate them, so the
-   a2-versus-a1/a0 hand-out of x and `less` is not a spelling - park on it.
+// 97.48%, 508 bytes = retail's exact size, 127 instructions both sides.
+// Find this round: `u16 mask;`, not s32.  Retail zero-extends the mask at BOTH
+// func_800BC460 calls (`andi a0,s2,0xffff`), which is a halfword local handed to the
+// u32 parameter that misc31 defines; the s32 local was simply missing the truncation
+// (96.54 -> 97.48).
+// Kept from earlier rounds, all source-driven:
+// 1. the six u16 copies at the end are a POINTER WALK from element 4
+//    (`pStates = g_BattleAnimGroupStates + 4;` then `pStates[0..2]`), which is retail's
+//    `addiu v0,v0,0x8` before the 0/2/4 loads.
+// 2. `less = x < pSlot->x;` hoisted ABOVE the `if (x != pSlot->x || z != pSlot->z)` and
+//    used as the arm's test: that is retail's `slt` in the `bne` delay slot and the
+//    exact 508 bytes.
+// Two residuals, both register names only, instruction for instruction:
+// - the three key blocks.  Retail loads 0xA8 FIRST and still uses the 0xAC register as
+//   the `or` destination (`or v1,v1,v0`, `or v0,v0,v1`).  A8-left source keeps that load
+//   order and puts the `or` in the 0xA8 register; AC-left source (re-measured this round
+//   with the u16 mask: 92.74%) gives retail's `or` destination at all three sites but
+//   flips the load order, because gcc expands the commutative `ior` operands in source
+//   order and -fschedule-insns does not move a load across the pair.  Retail's
+//   combination needs the 0xA8 part in a pre-computed pseudo; the two-key-locals form
+//   for it measured 91.32% in an earlier round.
+// - x.  Retail loads x into $a2 and keeps a COPY in $a1 for the two compares
+//   (`move a1,a2`), with the `slt` result in $v0, so the slot-z `lhu` clobbers it and
+//   retail REFILLS the `beq` delay slot with a second `slt`; ours keeps x in $a1, the
+//   `slt` result in $a2 and emits a nop there.  A second local for x, narrow or wide, is
+//   deleted by copy propagation (a second read of the field measures 94.28% / 516
+//   bytes), so retail's pair needs two pseudos this source cannot introduce.
+// Closed axes, do not re-run: gcc-2.6.0 is 76.91 (preset shut); s16 vs s32 for x and z
+// (the z store needs the s32 local or gcc uses lhu where retail has lh); `&&` vs `||`,
+// nested if vs else-if, one expression vs index locals, declaration reorders, and a
+// 4-minute permuter run (base=1388, best=1188).
 /*
 void func_800B905C(void) {
     BattleActorSprite* pSprite;
@@ -326,7 +313,7 @@ void func_800B905C(void) {
     BattleActorSlot* pSlot;
     u8* pBase;
     s32 index;
-    s32 mask;
+    u16 mask;
     s32 x;
     s32 z;
     u16* pStates;
@@ -375,8 +362,10 @@ void func_800B905C(void) {
     }
     BattleLoadArchiveEntryFile();
     func_800B9508(pSprite);
-}
-*/
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B905C);
+
+
 
 
 void BattleIncrementStateTimer(void) {
@@ -387,57 +376,40 @@ void BattleIncrementStateTimer(void) {
     }
 }
 
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9284);
-/* 96.61%, 644 bytes -- retail's exact size, 169 instructions both sides, and the
-   instruction ORDER is now identical in all eight arms.  The only remaining
-   difference, in each of the seven arms that build the slot address, is which of
-   two registers gcc picks: retail materialises the base into $v1 and the slot
-   index root into $a0 (`lui v1,%hi(g_BattleStateWork) / lui v0,%hi(g_BattleCommandRowIndex) /
-   lw a0,%lo(g_BattleCommandRowIndex)(v0) / addiu v1,v1,%lo(g_BattleStateWork) / sll v0,a0,3 /
-   addu v0,v0,a0 / sll v0,v0,3 / addu v0,v0,v1`), ours swaps those two ($a0 base,
-   $v1 root) -- a GIV/allocator tie, not a shape error.  Two levers that DID move
-   things and are kept here: the base in its own pointer local assigned per arm
-   (`pBase = g_BattleStateWork;` then `pSlot = pBase + g_BattleCommandRowIndex * 0x48;`) fixes the
-   emission ORDER (a plain one-statement form materialises the base after the
-   index load and comes out 660 bytes / 79.10%), and the 0xF3 arm's operand load
-   split into `id` (instead of `g_BattleActorSlotDoneMask |= *(u16 *)(pSlot + 0x172);` inline)
-   fixes that arm's lhu order.  Tried and worse: one-statement `pSlot = g_BattleStateWork
-   + slot * 0x48`, `pSlot = (u8 *)((mem_addr)g_BattleStateWork + g_BattleCommandRowIndex * 0x48)`
-   (664 bytes), `pSlot +=`, `&pBase[idx]`, index-first operand order, declaration
-   reorders, and three permuter runs (their closest candidates, which split
-   `D_800C3623 = 1` through a temp, measure WORSE under objdiff than this body).
-   Round 176 re-measured 96.61% and re-tried: an `s32 slot` index local (87.79%, it
-   moves the index load above the base materialisation), the index-first sum
-   `idx * 0x48 + pBase` (96.61%), declaring pBase before pSlot (96.61%) and the
-   0xF3 arm's RMW written inline again (96.40%).  The 388-byte/0xF3 arm also
-   differs in ORDER: retail's `lui a1,%hi(g_BattleActorSlotDoneMask)` is hoisted to the top of the
-   arm and its `lhu` of the global precedes the slot `lhu`.
-   Round 439 re-measured 96.61% (644 bytes, retail's size) and closed the preset
-   axis with `try_flags.sh --sweep`: cdk -G4/-G8 (all -O levels) 89.09, 2.7.2-psx
-   -G0 76.38, so -G0 cdk is right.  Why the pair cannot be spelled: local-alloc
-   orders block-local quantities by deaths/refs and then shorter live_length
-   first.  In this arm the base is 1 death / 3 refs (lui, addiu, the final addu)
-   live over 8 insns and the slot index is 1 death / 3 refs live over 4, so the
-   INDEX is processed first and takes $v1 in every body that emits these
-   instructions -- retail's base-in-$v1 needs the base to outrank it, which needs
-   either a 4th index use or a 2-ref base, and both change the instruction count.
-   Round 452 re-measured 96.61 / 644 and closed two more axes: a `u16 id` local
-   (the load is a lhu) is 95.99, so the s32 id stays; and the BATTLE_COMMAND_ROW
-   form the neighbouring stubs use cannot say what this body says - retail reads
-   the same +0x172 word as `lbu` in the 0xFA/0xF8 arms and as `lhu` in
-   0xF7/0xF5/0xF4/0xF3, so the source went through a byte pointer (a u16 row
-   field would make every one of those reads lhu).
-   Round 465 re-measured 96.61 / 644 bytes / 161 insns and read the block-local
-   `-dl` lines for an address-building arm: the base's `%hi` pseudo is `used 2
-   times across 8 insns` and the row index `used 3 times across 4`, i.e. 1 death /
-   2 refs against 1 death / 3 refs.  local-alloc's n_deaths/n_refs ranks the BASE
-   first there while floor_log2(refs)*refs/live_length ranks the INDEX first, so
-   the two readings of the priority disagree and neither makes the retail pairing
-   provable from the source - the rank these eight instructions actually get is
-   the one that measures the mirror, and that is the whole residual in all seven
-   address-building arms (the 0xF3 arm's extra early `lui` is
-   -fschedule-insns).
-*/
+// 96.61%, 644 bytes = retail's exact size, 169 instructions both sides, and the
+// instruction ORDER is identical in all eight arms.  Every arm that builds the slot
+// address differs in exactly one thing: which of two registers gcc hands the base and
+// the slot index.  Retail materialises the base into $v1 and the index root into $a0
+// (lui v1,%hi(g_BattleStateWork) / lui v0,%hi(g_BattleCommandRowIndex) / lw a0,%lo(...)(v0) /
+// addiu v1,v1,%lo(g_BattleStateWork) / sll v0,a0,3 / addu v0,v0,a0 / sll v0,v0,3 /
+// addu v0,v0,v1), ours swaps the pair ($a0 base, $v1 index).  The knock-on is the
+// 0xF5/0xF4 arms' `lhu v0,370(v0)` (the id lands in retail's $v0, in place, where ours
+// needs a fresh $a2) and the 0xF3 arm's `lui a1,%hi(g_BattleActorSlotDoneMask)` hoisted
+// above the `sb` with its mask `lhu` before the id `lhu`.
+// Why it is not reachable: gcc's REG_ALLOC_ORDER hands $a0 to the FIRST block-local
+// quantity it processes, so retail's pair means the INDEX was processed first and the
+// base last.  QTY_CMP_PRI gives both `1 + 1 + 1 + floor_log2(refs)` with one death each
+// (base: %hi, %lo and the final addu; index: %hi, the load, sll, addu, sll), i.e. a tie
+// that qty numbering breaks - re-derived from the -dl dump in round 465 and not source
+// reachable.  A base with no death in the block (QTY_CMP_PRI's `n_deaths > 0` term)
+// would rank it last, but the only way to keep it live past the arm is to hoist it
+// above the switch, and retail materialises it inside every arm.
+// Two levers that DID move things and are kept: the base in its own pointer local
+// assigned per arm, which fixes the emission ORDER (the plain one-statement form
+// materialises the base after the index load: 660 bytes / 79.10%), and the 0xF3 arm's
+// operand in an `id` local, which fixes that arm's `lhu` order.
+// Measured dead, do not re-run: one-statement `pSlot = g_BattleStateWork + slot * 0x48`
+// (660 / 79.10), `(u8 *)((mem_addr)g_BattleStateWork + ...)` (664), `pSlot +=`,
+// `&pBase[idx]`, the index-first sum `idx * 0x48 + pBase` (96.61), declaring pBase
+// before pSlot (96.61), an `s32 slot` index local (87.79 - it moves the index load above
+// the base materialisation), a `u16 id` local (95.99, the load is a lhu), the 0xF3 arm's
+// RMW written inline (96.40), declaration reorders, and three permuter runs (their best
+// candidates split `D_800C3623 = 1` through a temp and measure WORSE).  Presets are shut:
+// cdk -G4/-G8 at every -O level is 89.09 and 2.7.2-psx -G0 is 76.38; cdk -G0 is right.
+// The 0xFA/0xF8 arms read the same +0x172 word as `lbu` while 0xF7/0xF5/0xF4/0xF3 read it
+// as `lhu`, so the source went through a byte pointer: a u16 row field would make every
+// one of those reads lhu.  The jtbl operand against retail's jtbl_80070A28 is expected in
+// an owning unit.
 /*
 void func_800B9284(SpriteData* pSprite, s32 code) {
     u8 *pSlot;
@@ -500,8 +472,10 @@ void func_800B9284(SpriteData* pSprite, s32 code) {
             g_BattleActorSlotDoneMask |= id;
             break;
     }
-}
-*/
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9284);
+
+
 
 
 
