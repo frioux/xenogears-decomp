@@ -11,6 +11,12 @@
 #define WORLD_MAP_SCREEN_VRAM_X 0x2C0
 #define WORLD_MAP_SCREEN_VRAM_Y 0x100
 
+// the fade the mode initialisers play before the map is drawn: this many frames of
+// WorldMapDrawFadeFrames, lifting the shade by WORLD_MAP_INIT_FADE_COLOR_STEP each frame
+// (same defines as misc6.c)
+#define WORLD_MAP_INIT_FADE_FRAMES 64
+#define WORLD_MAP_INIT_FADE_COLOR_STEP 4
+
 // the archive directory this overlay's files are read through (same define as misc4.c)
 #define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
 
@@ -488,7 +494,7 @@ void WorldMapInitializeMode(void) {
     rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, WORLD_MAP_SCREEN_VRAM_X, WORLD_MAP_SCREEN_VRAM_Y);
     DrawSync(0);
-    WorldMapDrawFadeFrames(0x40, 0, 4, 2);
+    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP, 2);
     while (ArchiveDataSync() >= 3) {
     }
     WorldMapDecompressMapTables();
@@ -751,7 +757,7 @@ void WorldMapInitializeModeWithSound(void) {
     rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, WORLD_MAP_SCREEN_VRAM_X, WORLD_MAP_SCREEN_VRAM_Y);
     DrawSync(0);
-    WorldMapDrawFadeFrames(0x40, 0, 4, 1);
+    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP, 1);
     while (ArchiveDataSync() >= 3) {
     }
     WorldMapDecompressMapData();
