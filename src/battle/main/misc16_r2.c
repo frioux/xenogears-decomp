@@ -606,41 +606,51 @@ void BattleStepAnimatedCursorPrim(s32 arg0, s32 arg1, s32 *pIndex, u8 *pCount) {
 // blocks 1-3 read (s0); with it come sw/lw s4 at 0x28/0x40. Retail keeps eo in s0 alone.
 // Tried this round and dead: block 1's single store after the if with 'vofs = 0' hoisted
 // (56.14 on the sibling, not retried here), -O1 (43.08 on the sibling).
+// PARKED 78.83% (580 bytes / 145 insns; retail 0x238 = 568 / 142). ROUND 552 re-measure from
+// scratch (un-parked, re-measured under gcc-2.6.0): still 78.83. The whole residual is ONE
+// defect: gcc keeps a second copy of eo in s4 ('move s4,s0' in block 1's beqz delay slot,
+// block 4 reads D_800CCD3A(s4) while blocks 1-3 read (s0), plus its sw/lw at 0x28/0x40).
+// With it come the s2/s3 swap of the constant 8 and &g_BattlePrimStartIndex and the
+// block-2..4 chains computing into v0 instead of a0 ('addiu a0,v0,K' vs 'addiu a0,a0,K').
+// Retail keeps eo in s0 alone. Everything else - the *0x170 chain, the 0xCCCCCCCD divide,
+// the mod's andi 0xffff, all four argument sets and the 0x460/0x4B0/0x500/0x550 strides - is exact.
+// ROUND 552 tried and dead: reading the value inline (no 'u16 v' local) - byte-identical 78.83,
+// so the v pseudo is not the cause; 'extern u16 D_800CCD38[]' + 'D_800CCD38[arg0 * 0xB8]'
+// (the misc13 one-symbol-per-field lever) - gcc hoists a full base pointer into s0/s4 and it
+// gets worse. Earlier rounds: -O1 43.08, -O3 == -O2, gcc-2.7.2 56.88/72.46, cdk compile-failed,
+// per-block v/d/u locals 76.54, 'u32 eo' identical. So the s4 copy is not reachable from the
+// source shape; a fresh idea (or a 2.6.0 allocator dump) is needed.
 /*
 void func_80090C44(u8 arg0) {
     u8 *pBase;
     s32 eo;
     s32 ofs;
-    u16 v;
     u16 d;
 
     eo = arg0 * 0x170;
-    v = *(u16 *)(D_800CCD38 + eo);
-    d = v / 10;
+    d = *(u16 *)(D_800CCD38 + eo) / 10;
     if (d != 0) {
         pBase = g_BattleGraphicsWork->pPacketPrims;
         ofs = g_BattlePrimStartIndex[0] * 0x28 + 0x460;
         BattleSetPolyFT4RectH13((POLY_FT4 *)(ofs + (s32)pBase), 0x104, 0xC6, (d * 8 + 0x78) & 0xF8, 0, 8);
     }
-    v = *(u16 *)(D_800CCD38 + eo);
-    d = v % 10;
+    d = *(u16 *)(D_800CCD38 + eo) % 10;
     pBase = g_BattleGraphicsWork->pPacketPrims;
     ofs = g_BattlePrimStartIndex[0] * 0x28 + 0x4B0;
     BattleSetPolyFT4RectH13((POLY_FT4 *)(ofs + (s32)pBase), 0x10C, 0xC6, (d * 8 + 0x78) & 0xF8, 0, 8);
-    v = *(u16 *)(D_800CCD3A + eo);
-    d = v / 10;
+    d = *(u16 *)(D_800CCD3A + eo) / 10;
     if (d != 0) {
         pBase = g_BattleGraphicsWork->pPacketPrims;
         ofs = g_BattlePrimStartIndex[0] * 0x28 + 0x500;
         BattleSetPolyFT4RectH13((POLY_FT4 *)(ofs + (s32)pBase), 0x11C, 0xC6, (u16)(d * 8 + 0x78) & 0xF8, 0, 8);
     }
-    v = *(u16 *)(D_800CCD3A + eo);
-    d = v % 10;
+    d = *(u16 *)(D_800CCD3A + eo) % 10;
     pBase = g_BattleGraphicsWork->pPacketPrims;
     ofs = g_BattlePrimStartIndex[0] * 0x28 + 0x550;
     BattleSetPolyFT4RectH13((POLY_FT4 *)(ofs + (s32)pBase), 0x124, 0xC6, (u16)(d * 8 + 0x78) & 0xF8, 0, 8);
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_80090C44);
+
 
 
 
