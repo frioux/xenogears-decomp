@@ -260,9 +260,35 @@ void WorldMapFreeAreaNameString(void) {
 // 21 scalar stores really are through the absolute D_8009D2Bx symbols (retail uses lui at
 // + store per site, never a base register), so a typed WorldMapPrim field spelling of them
 // would change the code - leave them as symbols.
+// best 98.05% (480 bytes = retail 480, 120 insns both). The alias below is an
+// ARRAY-typed declaration carrying retail s own symbol name:
+//   extern u16 g_WorldMapMode4AreaNamePanelFlags[] __asm__("g_WorldMapAreaNamePanelFlags");
+// That single line replaces the old plan (a second symbol_addrs name for 0x8009D4A8, which
+// left 2 relocation-name rows that objdiff could never match): the array type per
+// DECLARATION still gives the base-register shape retail has (lui v0 + lhu v0,%lo(v0))
+// while the relocation says g_WorldMapAreaNamePanelFlags, so at 98.05 the 16 differing
+// rows are ALL li placement and none are a name. Do not flip this unit s own scalar
+// declaration (line 145) instead: that takes matched WorldMapInitAreaNameString from
+// 100.00 to 86.14, because that function s retail really re-forms the address twice.
+// Residual: retail hoists each constant exactly ONE STORE PAIR early (li t0,0x98 five
+// insns above its stores, li v1,0x128 above the 0x70 pair, li v0,0xB4 above the 0x128
+// pair, li v1,0x80 above the 0x98 pair, li t0,0xFF above the 0xB4 pair) and so needs
+// v0/v1/t0 where we reuse v0/v1/v2. Our store order already IS retail s. That is a
+// scheduling shape, not a spelling: every statement order that puts the li s in retail s
+// order also emits the stores in source order (whole 0x98 pair before the 0x70 pair =
+// 95.76), so the li order and the store order cannot both be expressed from source.
+// Measured statement orders, all 480 bytes / 120 insns: C2,C0,CA,C8,D8,D0 (below) 98.05
+// with the alias; C0,C2,CA,C8,D8,D0 97.93; C2,CA,C0,C8,D8,D0 96.26; C2,C0,D0,CA,C8,D8
+// 97.58; 0xB4 pair moved up beside C0 97.64; scalar declaration 91.17 for the same
+// statements. Presets: 2.6.0 91.17 (five matched functions in the unit drop to
+// 99.4-99.9), 2.7.2-cdk 91.17, -fschedule-insns on the unit .i leaves the li order
+// unchanged. The 21 scalar stores really are through the absolute D_8009D2Bx symbols
+// (lui at + store per site, never a base register), so a typed WorldMapPrim field
+// spelling of them would change the code - leave them as symbols. The tail is a
+// 0x28-byte struct copy (D_8009D2B8[1] = D_8009D2B8[0];).
 /*
 s32 func_80092DF8(void) {
-    extern u16 g_WorldMapMode4AreaNamePanelFlags[];
+    extern u16 g_WorldMapMode4AreaNamePanelFlags[] __asm__("g_WorldMapAreaNamePanelFlags");
     u16 flags;
 
     g_WorldMapMode4AreaId = WORLD_MAP_AREA_NONE;
@@ -299,6 +325,7 @@ s32 func_80092DF8(void) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80092DF8);
+
 
 // best: 99.58% (472 bytes = retail's 472; 118 instructions = retail's 118). The whole
 // body is instruction-identical; retail's tail keeps 0xFFFFFF in $a1 and
@@ -818,35 +845,38 @@ s32 WorldMapGetTileShapeAxisDirection(WorldMapPos* p, WorldMapPos* pPos, WorldMa
     }
     return 1;
 }
-/* best: 98.21% (112 bytes, original 112; 28 insns both). Instruction sequence, size,
-   mult/mflo placement and the branches are identical; 16 differing rows are all one
-   mirror. Retail ties each difference's dest to its MINUEND (`lw v0,0(a0)`, `subu
-   v0,v0,v1`, and for the z pair it reuses dx's dead $v0 for the load so the subu is in
-   place again, mflo a2/v1); this build ties dest to the SUBTRAHEND (`lw v1,0(a0)`, `subu
-   v0,v1,v0`) and gives the z pair a FRESH $v0 with p0->z in the dead $a0 (`subu
-   v0,a0,v1`, mflo a3/v0). Same six registers, permuted.
-   Tried here and earlier, all measured at 112 bytes / 28 insns unless noted:
-   single-expression sums 72.86, separate sqx+sqz locals 79.46, six declaration orders
-   of {dx,dz,sum}, one reused `d` local, split statements (`d = p0->x; d -= p1->x;`)
-   91.79. Preset: gcc-2.7.2-cdk scores the SAME 98.21 (an allocator tie, not a compiler
-   one); gcc-2.6.0 refuses to compile the body. A 4-minute permuter run (2193
-   iterations, base 50 best 30) found only a semantically identical duplicated negu.
-   Measured this round: `u32 sum` (same allocno size, the lever's allocno_size axis) is
-   byte-identical to `s32 sum` at 98.21 - the sum's mode is not part of the contest.
-   This is the local-alloc qty_compare class in tools/rounds/levers.md
-   (a-global-allocno-priority-is / a-lreg-dump-gives-the): there is no callee-saved
-   register in play at all, so the -dl/-da dump has nothing to decide - the contest is
-   between two 1-ref dying quantities inside one block. Do not hand-iterate it.
-   Round 433 measured the split/in-place family (all 112 bytes / 28 insns unless
-   noted): `dx = p0->x; dx -= p1->x;` alone is 91.79 (cc1 hoists one sra into the
-   bgez delay slot and duplicates it); the same split plus `dx >>= 12; sum = dx*dx;`
-   is 95.00 - it DOES give retail's subu tie (dest = the minuend's register) and
-   retail's bgez/nop/negu/sra/mult chain exactly, but the load/dest pair moves to
-   $v1 (retail $v0) and the z half to $a0/$v0, so the mirror only relocates; and
-   writing the difference as `p1->x - p0->x` (identical under the abs) costs a
-   `move a2,a0` parameter copy, 116 bytes / 29 insns, 94.29. So the constant form's
-   mirrored tie and the in-place form's mirrored register pair are exclusive and the
-   98.21 constant form above stays the best.
+// best: 98.21% (112 bytes, original 112; 28 insns both). Instruction sequence, size,
+// mult/mflo placement and the branches are identical; 16 differing rows are all one
+// mirror. Retail ties each difference dest to its MINUEND (lw v0,0(a0); subu v0,v0,v1,
+// and for the z pair it reuses dx s dead $v0 for the load so the subu is in place
+// again, mflo a2/v1); this build ties dest to the SUBTRAHEND (lw v1,0(a0); subu
+// v0,v1,v0) and gives the z pair a FRESH $v0 with p0->z in the dead $a0 (subu
+// v0,a0,v1, mflo a3/v0). Same six registers, permuted.
+// Tried here and earlier, all measured at 112 bytes / 28 insns unless noted:
+// single-expression sums 72.86, separate sqx+sqz locals 79.46, six declaration orders
+// of {dx,dz,sum}, one reused d local, split statements (d = p0->x; d -= p1->x;)
+// 91.79. Preset: gcc-2.7.2-cdk scores the SAME 98.21 (an allocator tie, not a compiler
+// one); gcc-2.6.0 refuses to compile the body. A 4-minute permuter run (2193
+// iterations, base 50 best 30) found only a semantically identical duplicated negu.
+// u32 sum is byte-identical to s32 sum at 98.21 - the sum mode is not part of it.
+// This is the local-alloc qty_compare class in tools/rounds/levers.md
+// (a-global-allocno-priority-is / a-lreg-dump-gives-the): there is no callee-saved
+// register in play at all, so the -dl/-da dump has nothing to decide - the contest is
+// between two 1-ref dying quantities inside one block. Do not hand-iterate it.
+// The split/in-place family: dx = p0->x; dx -= p1->x; alone is 91.79 (cc1 hoists one
+// sra into the bgez delay slot and duplicates it); the same split plus dx >>= 12;
+// sum = dx*dx; is 95.00 - it DOES give retail s subu tie and retail s bgez/nop/negu/
+// sra/mult chain exactly, but the load/dest pair moves to $v1 (retail $v0) and the z
+// half to $a0/$v0, so the mirror only relocates; and writing the difference as
+// p1->x - p0->x (identical under the abs) costs a move a2,a0 parameter copy,
+// 116 bytes / 29 insns, 94.29. So the constant form mirrored tie and the in-place
+// form mirrored register pair are exclusive.
+// Round 553 added two: the IN-PLACE split of the Z axis only (dz = p0->z;
+// dz -= p1->z;) is 95.00 with the x axis still mirrored and the z chain put in place;
+// and the embedded assignment in each condition (if ((dx = p0->x - p1->x) < 0)...)
+// is byte-identical to the body below at 98.21. So no per-axis split reaches the
+// mirror: it is one whole-function allocation decision.
+/*
 s32 func_80094154(WorldMapPos* p0, WorldMapPos* p1) {
     s32 dx;
     s32 dz;
@@ -863,9 +893,9 @@ s32 func_80094154(WorldMapPos* p0, WorldMapPos* p1) {
     }
     sum += (dz >> 12) * (dz >> 12);
     return SquareRoot0(sum);
-}
-*/
+}*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80094154);
+
 void WorldMapBuildDirectionFromPositions(WorldMapPos* p0, WorldMapPos* p1, s32* pVector, s16* pAngle) {
     s32 dx;
     s32 dz;
