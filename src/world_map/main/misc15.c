@@ -599,14 +599,13 @@ void WorldMapUpdateSlots(void) {
 // Verdict: the 0x10000 constant's local allocno register is the whole residual and
 // retail happens to share pEnd's $t0; no spelling of `pSrc + 0x1000` reaches it.
 extern u8 *g_WorldMapTilePrimBufferSlots[] __asm__("g_WorldMapTilePrimBuffer");
-/*
 void func_800978FC(void) {
     u8 **ppBuffer;
     u8 *pBuffer;
     u8 *pSlot;
     Misc15Block16 *pSrc;
     Misc15Block16 *pDst;
-    Misc15Block16 *pEnd;
+    u32 nEnd;
     s32 i;
 
     ppBuffer = g_WorldMapTilePrimBufferSlots;
@@ -626,12 +625,12 @@ void func_800978FC(void) {
     } while (i < 0x800);
     pSrc = (Misc15Block16 *)g_WorldMapTilePrimBuffer;
     pDst = (Misc15Block16 *)g_WorldMapTilePrimBufferCopy;
-    pEnd = pSrc + 0x1000;
+    nEnd = 0x10000;
+    nEnd += (u32)pSrc;
     do {
         *pDst++ = *pSrc++;
-    } while (pSrc != pEnd);
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc15", func_800978FC);
+    } while ((u32)pSrc != nEnd);
+}
 
 extern void *LZSSHeapDecompress(void *pCompressedData, int flags);
 extern void ModelLoadTextureBlock(void *pBlock);
