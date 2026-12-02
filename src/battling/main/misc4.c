@@ -1476,6 +1476,27 @@ void BattleActorSetModelIndex9(Actor* p) {
 // body: -O3 99.86, gcc-2.7.2-cdk 99.86, gcc-2.6.0 91.31, so the unit's Default preset is right.
 // permute.sh 3 minutes: base=10 best=10, 1539 iterations, no lead. Do not re-brief below 99%.
 // The text that follows is the 99.86 body:
+// ROUND 575 (parked; best 99.86% / 284 bytes = retail's exact size, 71 insns = retail's, 4 differing
+// lines): the ONLY residual is (b) from the 96.90 note - the p->z load and its TargetZ store land in $a0
+// where retail has $a1. Every other instruction, the frame and the save order are exact.
+// New this round: a self-contained REPLICA of this body (the same locals and statements, the four globals
+// and the four callees declared extern, compiled with tools/scripts/cc1_probe.sh - ~10 s a run instead of
+// a full diff) reproduces the exact 71-instruction stream and the same $a0, so the pick is a property of
+// this source and can be probed cheaply. Probes measured on the replica:
+//  (1) an extra live value between the two stores ("t = g_C2ButtonState;" above the z load) gives t=$v0
+//      and z=$v1, so the hand-out IS ascending-first-free at the z qty's turn;
+//  (2) a second load/store pair after the z store takes $v0, i.e. $a0 is free again one statement later -
+//      no long-lived quantity holds it;
+//  (3) "if (1) { ... }" in place of the do-while gives retail's $a1 on the z pair but loses the store
+//      order (y=$v0, rigY=$v1, x=$a2, Target stored after PosY): the two halves stay mutually exclusive,
+//      as the 96.90 note concluded from the other side;
+//  (4) byte-identical to this body ($a0), i.e. no change: a do-while around the four script-field loads,
+//      a do-while around the y/x/Target group, a do-while around the tail Pos/PosZ pair, and "if (1)"
+//      wrapped around the existing do-while.
+// Fifth permuter run on this body (6 min, -j 2, 3420 iterations): PERMUTER_NONE base=10 best=10.
+// VERDICT (closed): retail's $a1 needs a quantity occupying $a0 across the z pair that this source cannot
+// keep alive - the only writer of $a0 in the region is the "li $4,0x200" for SetGeomScreen, dead 40 insns
+// earlier - and every body that reaches $a1 buys it with the PosY/Target store order. Do not re-brief.
 /*
 void func_8007A768(Actor* p) {
     s32* new_var;
