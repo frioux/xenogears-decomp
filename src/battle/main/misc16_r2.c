@@ -603,14 +603,10 @@ void BattleStepAnimatedCursorPrim(s32 arg0, s32 arg1, s32 *pIndex, u8 *pCount) {
     g_BattleDisplayState->cursorPrimStart = ((u8 *)g_BattlePrimStartIndex)[0];
     *(volatile u8 *)&g_BattleDisplayState->cursorPending = 1;
 }
-// Matched at 568 bytes / 142 insns (retail's exact size) under the unit's gcc 2.6.0.
-// Four draws of one 0x170-byte slot row's two command-count words: the tens digit at
-// x 0x104/0x11C, drawn only when it is non-zero, then the ones digit at 0x10C/0x124.
-// The two `% 10` blocks keep the digit in the argument expression instead of a `d`
-// local: a store to a reused u16 local makes local-alloc give the remainder's `subu`
-// the subtrahend's register (`subu v0,a3,v0`) where retail writes it in place
-// (`subu a3,a3,v0`), 99.58% against MATCH. The `(u16)` casts are retail's `andi
-// 0xffff`, in the block that formats its digit through a u16 local as well.
+// The two ones-digit blocks keep the digit in the argument expression instead of a `d`
+// local: storing it in the reused u16 local makes local-alloc put the remainder's `subu`
+// in the subtrahend's register (`subu v0,a3,v0`) where retail keeps it in place
+// (`subu a3,a3,v0`). The `(u16)` casts are retail's `andi 0xffff`.
 void func_80090C44(u8 arg0) {
     u16 u;
     u16 d;
