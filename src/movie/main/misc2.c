@@ -147,41 +147,40 @@ void MovieClearFrameBuffer(void) {
     DrawSync(0);
 }
 
-// func_80074BA4: parked at 96.91%, 1532 bytes (retail 1528, 382 insns - mine is ONE
-// instruction over). The body below is retail instruction-for-instruction except for
-// the four items listed here; each was measured, not guessed.
-//  1. The magic compare 0x160. Retail materialises it INSIDE each scan loop
-//     ('lhu v1,0(s1); ori v0,zero,0x160; bne v1,v0'), mine has gcc's loop.c hoist it
-//     into a callee-saved register in the loop preheader ('li s5,0x160' / 'li s6,0x160'),
-//     which costs the load-delay nop at both sites (+8 bytes). This is the size loss.
-//     Tried: the `nScan = nSize + 1; if (magic == 0x160) nScan = ...` order (which is
-//     retail's, the addiu sits in the bne delay slot) and the if/else order (which gets
-//     the placement right but adds a 'j' over the then-arm, +12). Not tried: anything
-//     that makes the constant loop-variant.
-//  2. The CD path's second found-check is missing retail's duplicated `sltu` in the bne
-//     delay slot: retail's bne targets the fallback's `beqz v0` (with the compare
-//     computed in the delay slot) and the other entry re-loads and re-computes at
-//     0x50A4; mine targets the re-load block, so no delay-slot copy (-4 bytes).
-//  3. s6/s7 are swapped: retail has nBest in s6 and nSectorSize in s7, mine the other
-//     way round. Moving nBest's declaration before/after nSectorSize did not change it.
-//  4. Retail's scan preheader loads nHeaderSkip BEFORE it forms the buffer address
-//     (`lw t0,0x20(sp); addiu v0,sp,0x18`), so reorg cannot fill the blez delay slot;
-//     mine forms the address first and it gets stolen (`addiu v0,sp,0x18` in the slot,
-//     retail has nop). Same size, different insn.
-// Also cosmetic: the CD scan loop reads the header through sp-relative offsets in retail
-// ('lhu v1,0x18(sp)') and through s1 in mine.
-// The two `MovieFileHeader` edits this needed are kept: unk4 split into u16 unk4/unk6
-// (retail reads 0x4 and 0x6 as lhu) and unk8 renamed frameIndex (compared against the
-// frame being sought); `frameIndex` is declared volatile because retail re-loads it at
-// every two-predecessor join (0x4D64, 0x4E30, 0x4FDC, 0x50A4) and a plain field is CSE'd.
-// Next lever worth a try: the permuter from this exact body.
-INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80074BA4);
+// func_80074BA4: parked at 96.91%, 1532 bytes, 383 insns against retail's 1528 / 382.
+// Retail instruction-for-instruction except for the items below; each was measured.
+//  1. The magic compare. Retail materialises 0x160 INSIDE each scan loop ('lhu
+//     v1,0(s1); ori v0,zero,0x160; bne v1,v0', the ori filling the load-delay slot);
+//     this body has one 'li' hoisted into a callee-saved register per loop preheader
+//     ('li s5,0x160', 'li s6,0x160') = +2 insns and a nop where retail's ori sits.
+//     MEASURED, and this is why the function cannot be spelled into a match: a 12-line
+//     probe (one loop, two calls, 'if (pHeader->magic == 0x160)') hoists the constant
+//     into a call-saved register under gcc 2.6.0, 2.7.2 AND 2.7.2-cdk
+//     (tools/scripts/cc1_probe.sh), as do the local-first, inverted if/else and
+//     inline-cast spellings. Retail's in-loop 'li' is a local-alloc/reload artifact:
+//     under its pressure the constant was rematerialised after each call instead of
+//     living in a saved register, so no source shape reaches it.
+//  2. The CD path's second found-check is missing retail's duplicated 'sltu' in the
+//     bne delay slot (retail's bne targets the fallback's 'beqz' with the compare
+//     computed in the slot; this body targets the reload block). That -1 insn and
+//     item 1's +2 are the whole +1 over retail: fixing 2 alone makes it +2.
+//  3. s6/s7 are swapped: retail has nBest in s6 and nSectorSize in s7, this build the
+//     other way round (declaration order does not move it).
+//  4. Retail's scan preheader loads nHeaderSkip before forming the buffer address, so
+//     reorg cannot fill the blez delay slot; this body forms the address first and it
+//     gets stolen (same size).
+// Also measured on this body, all worse or equal: the CD path reading the header
+// through inline casts of buffer, the way retail's sp-relative 'lhu v1,0x18(sp)' reads
+// do (92.68%, 377 insns - the casts drop five materialisations but rotate the whole
+// allocation); -O3 (96.91, identical); gcc 2.7.2 (94.65); gcc 2.7.2-cdk -G0 (90.57).
+// The preset is right.
+// The two MovieFileHeader edits this body needs are kept: unk4 split into u16
+// unk4/unk6 (retail reads 0x4 and 0x6 as lhu) and unk8 renamed frameIndex (compared
+// against the frame being sought); frameIndex is volatile because retail re-loads it
+// at every two-predecessor join (0x4D64, 0x4E30, 0x4FDC, 0x50A4) and a plain field
+// is CSE'd. Next lever: the permuter from this exact body, only if the lane is
+// reopened for that.
 /*
-// Returns the stream position of frame nFrame in the file the current archive section
-// selects: 0 for the first frame, -1 when the frame is not in the file. Retail looks for
-// the frame twice - at a frame-size estimate and at a second one 8/7 of the way along -
-// then scans forward from the best candidate, so the whole search appears once for the
-// host-file (debug) path and once for the CD path.
 s32 func_80074BA4(s32 nFrame) {
     u8 buffer[0x1000];
     MovieFileHeader* pHeader;
@@ -344,8 +343,10 @@ s32 func_80074BA4(s32 nFrame) {
         }
         return nSize;
     }
-}
-*/
+}*/
+INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80074BA4);
+
+
 
 // Non-void so the size-check early-outs leave v0 = the slt result, which is what
 // retail returns on that edge; `return result` needs a li v0,-1 and 4 extra bytes.
