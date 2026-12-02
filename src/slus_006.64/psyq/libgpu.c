@@ -525,10 +525,17 @@ int StoreImage(RECT *rect, u_long *p) {
 // (identical 95.69), reversing the store order (87.33), src/size/packet words in locals, an
 // empty do while(0) after the size store (80.76, 48 insns), a volatile size store (73.55), and a
 // 4-minute permuter run (best candidate = the 91.84 shape).
+// RE-MEASURED 95.69% (196 bytes, 49 insns = retail's exactly); the residual is the same one
+// described above. levers.md c-a-displaced-pointer-load-pair (round 452) already probed cc1
+// with both -fno-schedule flags: the non-scheduled stream is 0x08 then 0x18 with a reordered
+// prologue, so the two states bracket retail and neither is reachable -- do not re-measure it.
+// Two more measurements: the call spelled with no pSys local (g_GpuSysFuncs->unk08(
+// g_GpuSysFuncs->unk18, ...)) is byte-identical 95.69; giving pPacket a DECLARATION INITIALISER
+// (u_long *pPacket = &D_80056980;) drops to 79.59% / 200 bytes / 50 insns because the address
+// then stays in s3 across the CheckPrim call (frame 0x28).
 /*
 int MoveImage(RECT *rect, int x, int y) {
     u_long *pPacket;
-    GpuSysFuncs *pSys;
 
     CheckPrim(D_800191A4, (u_long*)rect);
 
@@ -537,14 +544,11 @@ int MoveImage(RECT *rect, int x, int y) {
 
     pPacket = &D_80056980;
     *pPacket = *(u_long*)&rect->x;
-    pSys = g_GpuSysFuncs;
     D_80056984 = (y << 16) | (x & 0xFFFF);
     D_80056988 = *(u_long*)&rect->w;
-    return pSys->unk08(pSys->unk18, pPacket - 2, 0x14, 0);
-}
-*/
+    return g_GpuSysFuncs->unk08(g_GpuSysFuncs->unk18, pPacket - 2, 0x14, 0);
+}*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu", MoveImage);
-
 
 
 u_long* ClearOTag(u_long *ot, int n) {
