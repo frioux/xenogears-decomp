@@ -835,6 +835,11 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_8009932C);
 // $v0 from local_alloc, global_alloc hands c $v1 in every spelling tried. Retail needs the mask temp on
 // $v1, which only happens if $v0 is already spoken for at local_alloc time.
 // 99.20% / 260 bytes = retail's exact size / 65-65 insns / 11 differing lines. NEW BEST this round (was 99.05). See the note above for the residual.
+// ROUND 566 (park lane) re-measured: 99.20% / 260 bytes = retail's exact size / 65-65 insns / 11 differing lines, exactly as the round-571 note says. Correct code. Three new scored runs, all worse, plus one 3-minute permuter run (1213 iters, base=60 best=60, nothing):
+//   (a) making the OR result the global c ('c |= xCur & 0xFFFF;' then 'pPkt->vxy = c;', which is the round-560/lever shape for 'a block-local constant beats the global in-place or'): 98.28 / 25 rows - c STAYS in $v1 and the xCur/idx pair rotates into t1/a3, so the OR-result-in-place route does not reach v0 either (the AND temp still takes it in local_alloc, which runs first);
+//   (b) 'mask = xCur & 0xFFFF;' as a function-scope local assigned above the 'if' (to give the AND a global allocno with refs enough to outrank c): 86.65 / 276 bytes / 69 insns - gcc HOISTS the andi out of the loop body entirely, so the mask cannot be made global without moving the instruction;
+//   (c) 'xCur += 0x80' written after the two stores but before 'pPkt++'/'p++' (retail's emission order xCur,pPkt,p,ii): 96.12 / 11 rows - the four increments do NOT follow source order, they are sched1's, so that row rides on the same register question.
+//   Also read this round: levers a-block-local-constant-beats-the-global-in-place-or-because-local-alloc-runs-first (its round-560 conclusion is that local-alloc runs first and a per-arm BLOCK-LOCAL qty takes $v0 before the global OR result can, which is exactly this residual) and a-mask-result-named-into-a-later-redefined-local-moves-the-mask-constant (needs a later statement reading the rooted value; the join is the loop body's last block, so the handle does not exist here - its round-550 companion records the same dead end). Note for anyone retrying: objdiff CAN reach 100.00% here only if the four register rows close, because they are real encoding differences; the D_1F800008 row is the only reloc-only one, so check_bin.sh cannot rescue a 99.x park.
 /*
 void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     WorldMapMisc16Pkt* pPkt;
@@ -886,6 +891,7 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     func_8009980C(pSrc, p1, p2);
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80099708);
+
 
 
 
