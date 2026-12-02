@@ -1428,6 +1428,17 @@ void BattleActorSetModelIndex9(Actor* p) {
    call's delay slot and the following load is what reorg/sched picks instead, and no
    source order changes it), and (b) is the a0-vs-v0/a1 local-alloc pick that the
    do-while grouping and the address-taken p->x are already the best combination for.
+   ROUND 559 re-measure of the same 96.90 body: 284 bytes = retail's exact size, 71 vs 71
+   insns, residual identical. Three new probes, all dead: (1) hoisting "new_var = &p->x"
+   into the declaration is byte-identical 96.90; (2) loading p->y through its own
+   address-taken pointer ("pY = &p->y; y = *pY;") is byte-identical 96.90 - cc1 folds it,
+   so the p->x trick does not generalise; (3) naming BOTH loads in s32 locals (x, z) is
+   89.28 / 280 bytes and REUSES $s0 for the rand result (it breaks the callee-saved
+   hand-out), and (4) swapping the two statements inside the do-while (TargetZ first) is
+   91.68 / 288 bytes / 72 insns with y=$a0, x=$v1, z=$v0 - i.e. the whole caller-saved
+   set rotates with the statement order but retail's y=$v1 / x=$v0 / z=$a1 is not one of
+   the rotations reachable from source. The seam is the caller-saved local-alloc pick,
+   not a callee-saved pair, so none of the allocno-quotient levers apply.
 */
 /*
 void func_8007A768(Actor* p) {
