@@ -1497,6 +1497,15 @@ void BattleActorSetModelIndex9(Actor* p) {
 // VERDICT (closed): retail's $a1 needs a quantity occupying $a0 across the z pair that this source cannot
 // keep alive - the only writer of $a0 in the region is the "li $4,0x200" for SetGeomScreen, dead 40 insns
 // earlier - and every body that reaches $a1 buys it with the PosY/Target store order. Do not re-brief.
+// ROUND 577 NEW-READER probes on the round-569 closure, both no better (the eight noted variants were not
+// re-run):
+//  (1) "if (1) { PosY; TargetZ; }" in place of the do-while around the store pair ALONE: 92.31% / 284 bytes /
+//      71 insns. It does give retail's $a1 on the z pair, but the group rotates (y=$v0, rigY=$v1, x=$a2, and
+//      the Target store sinks after PosY) - the same mutual exclusion round 575 probe (3) measured;
+//  (2) the z read spelled through an array view of the position block, "((s32*)&p->x)[2]", so its pseudo is
+//      born from a different expression: BYTE-IDENTICAL 99.86 / 284 / 71, still $a0. The (s16*) spelling in
+//      the brief would emit lh where retail has lw, so it was not measured.
+// Park stays at 99.86% = retail's exact 284 bytes / 71 insns, the single $a0-vs-$a1 caller-saved pick.
 /*
 void func_8007A768(Actor* p) {
     s32* new_var;
@@ -1520,6 +1529,8 @@ void func_8007A768(Actor* p) {
     g_BattleCameraPosZ = g_BattleCameraTargetZ + (((rsin(r) << 2) * g_BattleCameraRigRadius) >> 12);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_8007A768);
+
+
 
 
 
