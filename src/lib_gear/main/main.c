@@ -2929,9 +2929,9 @@ s16 LibGearInterpolateFallClamped(s16 a, s16 b, s16 c) {
 // pair is the shape to attack next: the spill and the narrow copy are reachable separately, never
 // together, from the two tests.
 /*
-Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* pRows, u16 x0, u16 y0,
-                     u16 colour0, u16 x1, u16 y1, u16 colour1, u16 x, u16 y, u32 argWidth, u32 argHeight,
-                     u16 angleStep, u16 divisor, u16 offset, s16 (*pInterpolate)(u_short, s16, s16)) {
+Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* pRows, s16 x0, s16 y0,
+                     s16 colour0, s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth, u32 argHeight,
+                     s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(u_short, s16, s16)) {
     u32 width = argWidth;
     u32 height = argHeight;
     u16 w = width;
@@ -3737,6 +3737,7 @@ s16 (*LibGearGetInterpolationFunc(s32 type))(s16, s16, s16) {
 // FIRST (so the -1 home is created ahead of the 0x3C/0x5C/0x39 triplet) gives li@0 but puts the
 // 0x1E store at slot 8 as well - two displaced stores, and sched2 does not sink that store into
 // the jr delay slot. Retail's (li@0, sh 0x98@14) stays out of reach.
+// Round 556 re-measured 94.87% / 156 bytes / 39 insns (retail's exact size, ONE displaced store).
 /*
 void func_801E3534(Model* pModel, s32 arg1, u32 arg2, u32 arg3) {
     s16 negOne = -1;
@@ -3777,8 +3778,6 @@ void func_801E3534(Model* pModel, s32 arg1, u32 arg2, u32 arg3) {
     pModel->unk1E = negOne;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E3534);
-
-
 
 void LibGearSetAnimation(Model* pModel, Model* pSource, s32 arg2, s32 arg3) {
     if ((pModel != NULL) && (pSource != NULL)) {
@@ -4085,9 +4084,9 @@ typedef struct {
 } ModelScriptCommand; // Size: 0x1C
 
 
-Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* pRows, u16 x0, u16 y0,
-                     u16 colour0, u16 x1, u16 y1, u16 colour1, u16 x, u16 y, u32 argWidth, u32 argHeight,
-                     u16 angleStep, u16 divisor, u16 offset, s16 (*pInterpolate)(u_short, s16, s16));
+Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* pRows, s16 x0, s16 y0,
+                     s16 colour0, s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth, u32 argHeight,
+                     s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(u_short, s16, s16));
 // objdiff 97.61%, 378 instructions and 1512 bytes = retail exactly, frame 0x88 =
 // retail. The body's shape is settled and nothing below changes an instruction count;
 // three named residuals are left:
@@ -4131,6 +4130,13 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
 //   mirrored ($s0/$s1 swapped at every site), because the extra pseudo takes a
 //   callee-saved register. So the copy cannot be added without re-allocating the function;
 //   (a) is not reachable by sourcing.
+// Round 556: the func_801E0A00 declaration above had drifted to u16 for x0/y0/colour0/x1/y1/
+// colour1/x/y and u16 for angleStep/divisor/offset, so un-parking this body measured 94.66% /
+// 1488 bytes / 372 insns - six missing sll-sra sign-extension pairs at the call. Retail
+// sign-extends all nine of them and loads 0x16/0x18/0x1A with lh, so those parameters are
+// s16; with s16 the body is back to 97.61% / 1512 bytes / 378 insns = retail exactly.
+// Residuals unchanged (a,b,c above). Re-tested this round: a local 'pScale = D_801E8644;' for
+// the three stores is byte-identical (156 differing lines), so (b) is not the base's spelling.
 /*
 void func_801E5D44(Model* pModel, s32 arg1, s32 arg2) {
     ModelScriptCommand* pCmd;
