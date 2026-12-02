@@ -1821,6 +1821,14 @@ INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DDBF8);
 // where retail has it but still on a2 with flags in a3 (retail: cursor a1,
 // flags a2, blockType t0), so residual (1) is confirmed a register tie and not
 // a statement order. No new lever found; do not re-try load order.
+// R562: re-measured from the park 96.81%, 420 bytes / 105 insns = retail's
+// exact size, 50 differing lines. Confirmed the class rather than re-spelling it:
+// our compile also emits the cursor add at slot 3 (addiu a2,a1,24 before the
+// first lh) where retail has it in the bnez delay slot, i.e. the hand-out and
+// the add's position are one delta. levers.md
+// a-parameter-home-register-is-abandoned-when-its-block-sets-it says park it.
+// Also measured byte-identical this round: rotFrame/transFrame written as
+// declaration initialisers (u16 rotFrame = 0;) instead of two statements.
 /*
 void func_801DEF10(ModelJoint* pSkeleton, KeyframeBlock* pBlock) {
     u16 rotFrame;
@@ -1953,6 +1961,16 @@ INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DEF10);
 // unlinkable); `u16 numFrames` in the signature = 93.67 / 1164 / 291, frame
 // 0x84. No spelling gives word stores with halfword reads, so the local stays
 // s32 and the register tie of the note above is the whole residual.
+// R562: re-measured from the park 95.40%, 1144 bytes / 286 insns = retail's
+// exact size, 168 differing lines - unchanged. The residual is the same closed
+// class as func_801DEF10 (levers.md
+// a-parameter-home-register-is-abandoned-when-its-block-sets-it): retail's
+// move s1,a2 plus in-place addiu s1,s1,0x18 is one pseudo; every body emits
+// addiu s2,a2,24 and the whole saved set rotates (x takes s1).
+// New this round: x/y/z declared per-arm (block scope, so each arm has its own
+// allocnos) measures WORSE at 94.98% / 1144 bytes / 286 insns, 194 lines -
+// shortening their live ranges does not promote the cursor. Below 99%, so no
+// permuter run; park and do not re-spell.
 /*
 s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s32 numFrames,
                   s32 absolute, s32 unk6, s32 type) {
@@ -2120,6 +2138,7 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
     return count;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF0B4);
+
 
 
 
