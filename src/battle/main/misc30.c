@@ -258,7 +258,7 @@ extern void BattleSetAnimTaskShort(s32 arg0);
 extern void BattleLoadActorArchiveFile(BattleActorSprite* pSprite);
 extern SpriteData* BattleSetCurrentActorSprite(s32 actorIndex);
 extern void func_800BF3E8(BattleActorSprite* pSprite);
-extern void func_800BC460(u16 mask);
+extern void func_800BC460(u32 actorMask);
 extern void BattleLoadArchiveEntryFile(void);
 extern void func_800B9508(BattleActorSprite* pSprite);
 extern void SpriteSetCallback(BattleActorSprite* pSprite, void* pCallback);
@@ -506,34 +506,6 @@ void func_800B9284(SpriteData* pSprite, s32 code) {
 
 
 
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9508);
-/* 76.27%, 1568 bytes against retail's 1576, so TWO instructions short.  The head,
-   the 13-entry dispatch and the 0xFE/F9/F3..FA arms are instruction-identical; the
-   ROW TYPING is the lever that moved this body from 72.11 to 76.27: the command
-   rows are 0x48-byte elements that start at +0x14E of g_BattleStateWork, so
-   BATTLE_COMMAND_ROW(i) puts the +0x14E into the load DISPLACEMENT (retail's
-   `lhu 0x172(base+idx*0x48)`) instead of folding it into the symbol
-   (`addiu base,370` + `lhu 0`), and `((BattleActorSlot*)g_BattleStateWork)[i].x`
-   gives retail's `lhu 0xE` where `g_BattleStateWork + i*0x1C + 0xE` folds.
-   Residuals, in order of size:
-   1. the 0xFF arm: retail keeps flags_0xA8 in $a1 across both tests and
-      materialises g_BattleStateWork with `lui a0/addiu` for the slot-0x07 probe;
-      ours reloads 0xAC after the tests and reaches the slot base through $s3.
-   2. the default arm: retail loads pTarget (0x74(s2)) BEFORE D_800C3626 = 0 and
-      keeps pSprite->pAnimState in $a0 across the slotAnimIds store; ours emits the
-      two index computations in the other order and reads the slot mode through a
-      different base (lbu -328(v0) against retail's lbu 6(base)).
-   3. the 0xFD/0xFC/0xFB arms each re-materialise g_BattleStateWork into a
-      caller-saved register (retail a1/v1/a0); with one pBase local gcc keeps it in
-      $s3 for every arm, which is one instruction short per arm.
-   Tried: u8* pBase assigned per arm (74.63%, keeps the base in $s3 and the arms
-   lose retail's fresh lui/addiu); the struct indexed as a stride-0x180 array
-   (76.41%, right displacements, wrong stride); pBase written in the arms instead
-   of the global (69-74%); the 0xFB heap tail through one pSprite->pBase local
-   (kept, it is what gives retail's single `lw a0,0x20(s2)` for both stores); and
-   a SpriteTexCoordPair struct copy for the +0xE tex pair (kept, it is what gives
-   retail's lwl/lwr/swl/swr instead of a misaligned lw/sw). */
-/*
 void func_800B9508(BattleActorSprite* pSprite) {
     BattleActorSprite* pTarget;
     SpriteData* pSlotSprite;
@@ -548,7 +520,7 @@ void func_800B9508(BattleActorSprite* pSprite) {
         D_800C3614 = D_800C3614 - 1;
         return;
     }
-    code = BATTLE_COMMAND_ROW(g_BattleCommandRowIndex)->command;
+    code = BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).command;
     switch (code) {
         case 0xF3:
         case 0xF4:
@@ -599,7 +571,7 @@ void func_800B9508(BattleActorSprite* pSprite) {
             return;
         case 0xFD:
             g_BattleState->pendingAction = 1;
-            if (BATTLE_COMMAND_ROW(g_BattleCommandRowIndex)->param == 0) {
+            if (BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).param == 0) {
                 g_BattleState->pendingAction = 0;
                 BattleSetActorTargetFromPathPosition((SpriteData*)pSprite);
                 SpriteSetCallback(pSprite, BattleApplyStateStep);
@@ -609,13 +581,13 @@ void func_800B9508(BattleActorSprite* pSprite) {
         case 0xFC:
             SpriteSetCallback(pSprite, NULL);
             g_BattleState->pendingAction = 1;
-            SpriteSetFieldB0((SpriteData*)pSprite, BATTLE_COMMAND_ROW(g_BattleCommandRowIndex)->param);
+            SpriteSetFieldB0((SpriteData*)pSprite, BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).param);
             g_BattleCommandRowIndex += 1;
             return;
         case 0xFB:
             SpriteSetCallback(pSprite, NULL);
             g_BattleState->pendingAction = 1;
-            index = BATTLE_COMMAND_ROW(g_BattleCommandRowIndex)->param;
+            index = BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).param;
             pSlotSprite = ((BattleSlotTables*)g_BattleStateWork)->slotSprites[index];
             pSprite->pVramData = pSlotSprite->pVramData;
             *(SpriteTexCoordPair*)&pSprite->pAnimState->texX =
@@ -633,8 +605,9 @@ void func_800B9508(BattleActorSprite* pSprite) {
             D_800C3626 = 0;
             BattleSetSpriteTemplate(pSprite);
             SpriteSetCallback(pSprite, BattleApplyStateStep);
-            index = ((pTarget->flags_0xAC.flags & 3) << 2) | (pTarget->flags_0xA8 >> 30);
-            pSprite->pAnimState->field_0x8 = BATTLE_COMMAND_ROW(g_BattleCommandRowIndex)->slotAnimIds[index];
+            pSprite->pAnimState->field_0x8 =
+                BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex)
+                    .slotAnimIds[((pTarget->flags_0xAC.flags & 3) << 2) | (pTarget->flags_0xA8 >> 30)];
             if (SpriteAnimPackageTestFlag8000(((SpriteAnimPackage*)pSprite->pVramData)->pFrames) != 0) {
                 SpritePlayAnimation(pSprite, code);
                 index = ((pSprite->flags_0xAC.flags & 3) << 2) | (pSprite->flags_0xA8 >> 30);
@@ -668,7 +641,7 @@ void func_800B9508(BattleActorSprite* pSprite) {
             return;
     }
 }
-*/
+
 
 void BattleApplyStateStep(void) {
     g_BattleState->pendingAction = 1;
