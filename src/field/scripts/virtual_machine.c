@@ -1171,9 +1171,14 @@ void func_800A3474(void) {
 // the pair is not a quotient gap. The permuter CANNOT run on this body: its parser rejects
 // the __asm__ label declaration ("conversion to non-scalar type requested", base.c does not
 // compile; `permute.sh ... --minutes 0` reproduces it).
-extern s32 g_FieldNumActorsWords[] __asm__("g_FieldNumActors");
 // Round 558 screen (99.55 body): cdk 94.08, gcc-2.6.0 97.24, cdk -G0 77.91 - the blocks 2/3 register residual is preset-independent. The g_FieldNumActorsWords alias now sits at file scope above this note: park.py's un-park drops a declaration written inside the block.
 // ROUND 559 PARK 99.60% at retail's exact 704 bytes / 176 insns (was 99.55, 26 differing lines -> 24): block 3's first test must read the flag through the ELEMENT (pSavedActor->pActorData->flags134), not through the shared pActorData local - that hands pActorData block 3's $v0 (the base-load register, retail's) and frees $a1/$a0. LEFT, two register swaps and nothing else: block 2 wants element $a0 / pActorData $a1 (this body has element $a1 / pActorData $a0, both pseudos 3 refs, pActorData's live range shorter, so it wins $a0 by quotient), block 3 wants element $a1 / cursor $a0 (this body element $a0 / cursor $a1). Round 559 measured with no change on the 99.60 body: pAnimActor as a SEPARATE variable for block 2's pActorData (identical 24 lines - CSE/copy-prop merges it), an empty do { } while (0); after block 3's last if (optimised away, identical), and the permuter again (permute.sh --minutes 0: 'conversion to non-scalar type requested' on the preprocessed unit, so this unit still cannot be permuted).
+extern s32 g_FieldNumActorsWords[] __asm__("g_FieldNumActors");
+// ROUND 574 PARK 99.60% at retail's exact 704 bytes / 176 insns, 24 differing lines = the same two caller-saved swaps round 559 named (block 2 wants element $a0 / pActorData $a1, this body has element $a1 / pActorData $a0; block 3 wants element $a1 / cursor $a0, this body has element $a0 / cursor $a1). Re-measured this round, three new facts:
+//  (1) the alias is required and the round-559 aside 'not &g_FieldNumActors (that folds)' was the wrong reason: the &-form does NOT go gp-relative, it FOLDS the -0xB8 into the memcpy destination ('lui a3,%hi; addiu a3,a3,-0xB8') and rematerialises the byte store through $at, so the $a0 base register retail keeps across the memcpy setup is gone (4 extra differing lines in block 1).
+//  (2) spelling the three element addresses as &g_FieldActors[i] costs the addu OPERAND ORDER ('addu a1,v0,s1' base-first against retail's index-first 'addu a0,s1,v0'): 99.49% / same 704 bytes / same 24 lines. The cast form (i * sizeof(FieldActor) + (s32)g_FieldActors) is what produces retail's index-first addu.
+//  (3) block 3 with pCursor = g_WorldMapSaveCursor read BEFORE the element is byte-identical (sched2 restores retail's stream), so pseudo birth order is not the knob for the cursor swap.
+// The permuter is still unusable on this unit: permute.sh --minutes 0 reproduces 'conversion to non-scalar type requested' three times from the permuter's own re-print of the body (the source itself compiles), so no permuter run on func_800A3C8C is possible.
 /*
 void func_800A3C8C(void) {
     int i;
@@ -1227,6 +1232,7 @@ void func_800A3C8C(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A3C8C);
+
 
 
 
