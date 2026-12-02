@@ -3476,12 +3476,14 @@ typedef struct {
 //                        s16 lead is dead.
 //   576 / 2304 / 0x138 - pEntry->pVectors[i] in both loops instead of the local, 60.55%:
 //                        gcc reloads the field per inner iteration.
-//   567 / 2268 / 0x138 - rowStep = vSpan / (s16)nSegs, objdiff 12.72 but 350 verbatim
-//                        lines and 2 of the 4 instructions back (gcc narrows the divisor
-//                        to s16). Rejected as the park only because no 1998 programmer
-//                        writes that cast: START FROM THIS BODY if a natural spelling of
-//                        a signed 16-bit divisor shows up, it is the closest by every
-//                        count that matters.
+//   567 / 2268 / 0x138 - rowStep = vSpan / (s16)nSegs, objdiff 12.72 and 350 verbatim
+//                        lines: DEAD END, checked against the .s - it buys its 2 extra
+//                        instructions by narrowing the divisor (sll/sra), and retail's
+//                        divisor is the raw zero-extended lhu with no mask and no
+//                        narrowing (0x5F60 div zero,v0,a3). What this body really has to
+//                        lose is its own 'andi v0,t4,0xffff' on that same divisor, i.e.
+//                        the misc23 park's leftover, and no spelling of that mask has
+//                        closed the last four instructions yet.
 // Not a preset question: the div-guard shape is this unit's own (2.6.0 + --expand-div)
 // and both checked divisions (break 7, li -1/bne/lui 0x8000/bne/break 6) are present in
 // the 565 body already; the same body stalls identically in battle/main/misc23.
