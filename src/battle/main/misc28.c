@@ -252,6 +252,26 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc28", func_800B65B0);
    Preset screened as well: gcc-2.6.0 -G0 scores 95.47 here and drops
    BattleActorFaceTarget to 76.34; gcc-2.7.2 -G0 scores 98.00 and drops the same
    function, so XenoBattleTailCdk0 is the right preset for the unit.
+   Round 553 re-confirmed 98.03 / 600 / 150 with this body and measured four more
+   spellings, none a new best:
+   - the magnitude test written `if (delta < 0) mag = -mag;` (reading the source
+     instead of the copy) in both blocks: 98.03, byte-identical - combine folds
+     the two tests, so the polarity of the test is not the handle.
+   - the clamp arm as `if (delta < 0) turn = -rate; else turn = rate;` in both
+     blocks: 98.03, byte-identical to `turn = rate; if (delta < 0) ...` (cc1
+     canonicalises the two), so the `negu $a3,$a3` against retail's
+     `negu $a3,$a1` is not an arm-order question either.
+   - __builtin_abs(delta) in the Y block only, z left on the do-while body:
+     96.50 / 600 / 150 - y really does get retail's bgez/move/negu-in-place
+     triple, but the magnitude takes $a0 and sched1 sinks rate's `sll` past the
+     bgez (retail has `sll $a1,$v0,2` first), which costs more than the shape
+     wins.
+   - __builtin_abs(delta) in the Z block only: 97.17 / 596 / 149 - retail's z
+     magnitude pair appears (move $v0,$a3 / negu $v0,$v0) but the `sh` of the y
+     result merges into the beqz slot and the body is one instruction short.
+   So the builtin buys the shape in whichever single block it is applied to and
+   always pays for it elsewhere; the do-while body's shared `mag` stays the
+   ceiling.
 void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
     SVECTOR rot;
     SVECTOR curRot;
