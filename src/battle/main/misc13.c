@@ -1445,6 +1445,26 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
 // hoisted u8 *pParam 43.58, all-non-volatile entry reads 59.15, accumulator o += 6
 // 60.72, s32 a = arg0 & 0xFF (masks in place), u8 parameters (byte-identical), gcc 2.6.0
 // unit screen, permuter 4 min (PERMUTER_NONE).
+// ROUND 570 re-measured all four bodies and closed the seam between the two halves. The
+// residual is a TRADE, not a missing lever: retail wants BOTH the per-site record-base
+// re-forming (`lui at,%hi(g_BattleSlotRecords) / addu at,at,t0 / lbu %lo(at)`, six sites)
+// AND the preheader `move t2,v0` that keeps the masked arg0 for the final test.
+// - the round-471 `__asm__` alias split (gcc objects each with <=2 in-loop uses) does NOT
+//   transfer here: 3 aliases (2 uses each) 72.68 / 452 bytes / 113 insns and 6 aliases
+//   (1 use each, so `extern u8 g_BattleSlotRecordsB..F[] __asm__(...)`) 73.25 / 460 / 115,
+//   both worse than this body. cc1 hoists `la` per alias plus the invariant sums
+//   (`addu t4,t1,t3` in the preheader, three la's and three addu's), the six sites become
+//   `lbu 0(tN)` off t2..t7, and the loop counter, o and res all move.
+// - the round-560 named-offset body (u8 a; s32 ofsA = a * 0x1C; s32 ofsB = (u8)arg1 * 0x1C;)
+//   re-measured at 64.98 / 448 / 112 and DOES give retail's six $at sites, because a named
+//   offset keeps the sum inside the MEM operand. Its whole 2-instruction deficit is the two
+//   variable-home copies retail keeps and cc1 coalesces: `move t2,v0` (masked arg0) and
+//   `move t0,v0` (ofsA). So the inline index buys t2 and loses the base; the named offset
+//   does the reverse. Next lane: something that gives the offset its own home AND keeps
+//   `a`/ofsA off the coalescing path - not another alias count.
+// - measured dead on the named-offset body: `volatile` on the two later record reads (to
+//   stop cc1 sharing the loaded record across the three sites where retail re-loads at all
+//   six) 56.75 / 452 / 113.
 /*
 s32 func_800877E0(s32 arg0, s32 arg1) {
     s32 o;
