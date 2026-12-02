@@ -669,6 +669,17 @@ extern void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode
 // or temporary-count question either. The 3 missing instructions are all the same
 // spill: two reloads of the table and retail's `move s0,a1` pAnim chain.
 // Do not re-route this function without a cc1 whose spill choice differs.
+// Round 564 redo: re-measured 92.87 / 580 / 145 (retail 592 / 148), unchanged. Two spellings
+// measured dead this round, keep the park: (1) the two findings above COMBINED - retail's inner
+// arithmetic `pModelData + (pDesc[i].modelIndex * 0x38 + 0x10)` with pScripts declared first -
+// is 91.16 / 580 / 145 and spills TWO values (pModelData to 0x10(sp), pNode to 0x18(sp)) against
+// retail's two (pNode 0x10, pScripts 0x18), so the arithmetic half costs a spill slot and the
+// declaration order is irrelevant (as round 510 measured); (2) splitting the HeapAlloc result
+// into a `void *pBuffer` plus `pAnim = pBuffer` to force retail's `move s0,a1` chain is 91.72 /
+// 576 / 144 - gcc coalesces the two pseudos and one instruction disappears the other way. The
+// residual stays what round 523 named: retail gave the callee-saved register to pModelData
+// (3 refs, one of them in loop 1) and kept pScripts (7 refs) in memory, and no source shape
+// flips that.
 /*
 Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
     u8 *pModelData = (u8 *)pBlock->pModelData;
