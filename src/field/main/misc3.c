@@ -134,6 +134,10 @@ extern s16 D_800AFB08;
 // into the third light's block (the barrier is what pins them, and with it the
 // increment cannot reach the jal slot). Also dead: `pData += 4` for the same statement
 // (2 too many bytes, addiu +8, otherwise 98.45). Park on the tie.
+// Compiler screen: 98.45 under Default and under gcc-2.7.2-cdk (identical body,
+// -G8), 93.66 under gcc-2.6.0, 81.90 under cdk -G0 - the residual `li a0,0x2`
+// hoisted above the third light's block is the same gcc 2.7.2 scheduling wall in
+// every preset, so this park is not a compiler mismatch.
 /*
 void func_8006FDEC(s16* pData) {
     FieldLight* pLights;
@@ -1076,6 +1080,11 @@ extern u8 g_FieldModelSlotScratch[];
 // 90s; everything else in the body is already retail's instruction multiset.
 // The .rodata const has to be commented out while FieldLoad is a stub (see above),
 // so restoring it is the first step of any unpark.
+// Compiler screen (round 558): with the const restored the body compiles clean at
+// retail's exact 871 insns / 3484 bytes and scores 80.99 Default, 74.37 under
+// gcc-2.7.2-cdk, 80.39 under gcc-2.6.0, 70.04 under cdk -G0. The current preset is
+// the best of the four, so the park is not a compiler mismatch - the residual is
+// retail's extra long-lived local ($s5), above.
 /*
 void FieldLoad(void) {
     FieldActor* pActor;
