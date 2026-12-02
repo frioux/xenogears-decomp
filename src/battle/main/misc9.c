@@ -18,6 +18,10 @@ typedef struct {
 #define BATTLE_SLOT_TEST_IN_USE 1
 #define BATTLE_SLOT_TEST_NOT_IN_USE 2
 
+// Capacity of the candidate buffer the pick handlers below fill with slot indexes: one byte
+// per non-party actor slot, which is what the loops that start at MAX_PARTY_MEMBERS walk.
+#define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS)
+
 // One of the 0x1C-byte per-slot tag records at g_BattleSlotRecords: tag at +0, the slot's
 // character at +2, flag byte at +3 (the byte BattleSetSlotRecordByteAndRelease writes), the
 // slot's position at +0xA (D_800C3EBE is this +0xA, as in src/battle/main/misc8.c).
@@ -61,7 +65,7 @@ extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 extern u16 BattleSlotBitMask(u8 arg0);
 
 void BattlePickSlotFromOperatorWord(u8 **arg0, s32 arg1) {
-    u8 buf[8];
+    u8 buf[BATTLE_OTHER_SLOT_COUNT];
     s32 i = 0;
     s16 last;
     s32 count = 0;
@@ -93,7 +97,7 @@ void BattlePickSlotFromOperatorWord(u8 **arg0, s32 arg1) {
     }
 }
 void BattlePickActorSlotFromOperatorWord(u8 **arg0, s32 arg1) {
-    u8 buf[8];
+    u8 buf[BATTLE_OTHER_SLOT_COUNT];
     s32 count = 0;
     s32 i = MAX_PARTY_MEMBERS;
     s16 last;
@@ -127,7 +131,7 @@ void BattlePickActorSlotFromOperatorWord(u8 **arg0, s32 arg1) {
 
 
 void BattlePickPartySlotFromOperatorWordWithFlag(u8 **arg0, s32 arg1) {
-    u8 buf[8];
+    u8 buf[BATTLE_OTHER_SLOT_COUNT];
     s32 i = 0;
     s16 last;
     s32 count = 0;
@@ -166,7 +170,7 @@ void BattlePickPartySlotFromOperatorWordWithFlag(u8 **arg0, s32 arg1) {
 
 
 void BattlePickSlotFromOperatorWordFlagged(u8 **arg0, s32 arg1) {
-    u8 buf[8];
+    u8 buf[BATTLE_OTHER_SLOT_COUNT];
     s32 i = MAX_PARTY_MEMBERS;
     s16 last;
     s32 count = 0;
@@ -204,7 +208,7 @@ void BattlePickSlotFromOperatorWordFlagged(u8 **arg0, s32 arg1) {
 }
 
 void BattlePickPartySlotFromOperatorWordTag1(u8 **arg0, s32 arg1) {
-    u8 buf[8];
+    u8 buf[BATTLE_OTHER_SLOT_COUNT];
     s32 i = 0;
     s16 last;
     s32 count = 0;
@@ -238,7 +242,7 @@ void BattlePickPartySlotFromOperatorWordTag1(u8 **arg0, s32 arg1) {
 
 
 void BattlePickPartySlotFromOperatorWordWithFlagTag1(u8 **arg0, s32 arg1) {
-    u8 buf[8];
+    u8 buf[BATTLE_OTHER_SLOT_COUNT];
     s32 i = 0;
     s16 last;
     s32 count = 0;
@@ -297,7 +301,7 @@ void BattleStoreCharSlotFlagMask(BattleCommand **ppCmd, u8 arg1) {
     u16 *pRegs;
 
     // the slot table is walked downwards from its third record
-    for (i = 2; i >= 0; i--) {
+    for (i = MAX_PARTY_MEMBERS - 1; i >= 0; i--) {
         if ((u8)BattleSlotFlagsC000Clear((u8)i) != 0) {
             switch ((*ppCmd)->operand2) {
             case BATTLE_SLOT_TEST_IN_USE:
