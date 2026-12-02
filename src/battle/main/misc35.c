@@ -536,6 +536,27 @@ typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 //    "(flags & 3) - 1"), and cc1 -dL names this as the only movable in the loop.
 //    Ghidra agrees on the shape (size 0xe7c, frame 0x88, no return value, one
 //    argument), so the prototype is not what costs the 8 bytes.
+//  - redo lane (r554-b35) un-parked and re-measured the same body: 67.82% / 3700
+//    bytes / 925 insns against retail's 3708 / 927. Two preset rows the round-435
+//    grid never covered, both MEASURED: gcc-2.6.0 -O2 -G0 = 59.46 (that sweep had
+//    2.6.0 only at -G4/-G8) and cdk -O3 -G0 = 67.82, i.e. identical to -O2, so the
+//    unit preset is still the best row of the whole grid. Nothing new was tried on
+//    the const-1 sites: rounds 435/461 closed the spellings, and no spelling of a
+//    constant changes its mode.
+//    WHOLE-STREAM STRUCTURE CHECK (new, so nobody re-derives it by hand): folding
+//    register names and diffing all 1214 instruction lines of both objects leaves
+//    257 non-equal blocks, and they are ONE cause. Retail's loop preheader is
+//    'bnez $v0,.L800C201C' with a bare 'nop' in the delay slot - reorg had nothing
+//    to fill - while ours holds 'li s7,1' there; s5 and s6 are swapped at every one
+//    of their uses from the first arm on, and the frame follows (ours 9 saves at
+//    0x60-0x80, retail's 8 at 0x68-0x84, both $sp,136). So there is no second,
+//    independent residual to attack while the hoist stands: the 2 insns / 8 bytes
+//    of .text and the whole register cascade are the same one instruction.
+//    The only genuine per-arm shape rows left are schedule/statement order around
+//    three arms (0x9A keeps &mtx in s0 across both matrix calls, retail takes the
+//    extra 'lhu 0x9E' before the 0xA8 update, and the 0x9D arm's bnez/sb order),
+//    and this unit runs with -fschedule-insns/-insns2 on, so source order cannot
+//    produce them. PARKED.
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C11CC);
 /*
 void func_800C11CC(SpriteData *pSpriteData) {
