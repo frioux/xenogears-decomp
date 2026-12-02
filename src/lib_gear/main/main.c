@@ -2238,6 +2238,35 @@ int LibGearFreeJointObject(Temp4* pList, Temp3* pObject) {
 // Tried: u8 type (frame 0x50, 73.57), a separate pJoint cursor (74.31), 0xFFFF
 // and 0xFF compared against rematerialised constants, declaration-order and
 // (u16)/s16 cast variations on endFrame/numRotFrames.
+// objdiff 74.39%, 720 bytes and 180 instructions: retail's exact size and count.
+// Every instruction of the loop is present; what is left is a callee-saved
+// permutation: retail keeps pSkeleton in $s0 (advanced as the joint cursor) and
+// pBlock in $s1 (advanced to the keyframe cursor), ours gives pBlock $s0 and
+// pSkeleton $s5, and flag1/0xFF/frame rotate (retail s6/s7/fp, ours 0xFF=s6,
+// frame=s7, flag1=fp). Four live ranges agree: s2=i, s3=pVertexData, s4=pList,
+// s1=pKeyframe.
+// Shapes that got here and that the next attempt should keep: `s32 type` (a u8
+// parameter makes gcc copy it to a fresh slot and the frame grows; s32 keeps
+// retail's 0x48 frame and count at 0x10(sp)), no pJoint local (advance pSkeleton
+// itself), a pOpcode local = (u8*)&pKeyframe[2] live across both calls (this is
+// what takes the fifth callee-saved register in retail), and
+// JointObject::value.step.pScript/pCursor as two statements for retail's
+// sw 0x4 / sw 0x8 order.
+// Tried: u8 type (frame 0x50, 73.57), a separate pJoint cursor (74.31), 0xFFFF
+// and 0xFF compared against rematerialised constants, declaration-order and
+// (u16)/s16 cast variations on endFrame/numRotFrames.
+// Round 552 (redo) re-measured 74.39 and re-tried with the twin's numbers:
+//   s32 flag1              -> 74.11% / 716 bytes / 179 insns: one instruction
+//     SHORT, so flag1 has to stay u8 even though retail shows no `andi 0xff`
+//     (retail instead spends two nops around the type-0xFF test that the u8
+//     narrowing pays for; the sizes only balance with the andi in place).
+//   u8 type                -> 73.65% / 724 / 181 (the frame grows, as the battle
+//     twin recorded, even though retail really does `lbu 0x58(sp)`).
+//   two-pseudo pObject (a pLoaded local copied in, which is the
+//     `addu $v1,$v0,$zero` retail has in the beqz delay slot)
+//                          -> 74.42% / 720 / 180, i.e. the copy is NOT the pivot.
+// The battle twin func_800A2434 (identical asm, same 2.6.0+expand-div preset)
+// stalls at 75.10%, so this is a two-binary dead end, not a missing lever.
 /*
 s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s32 flags, s32 type) {
     u16 numRotFrames;
@@ -2346,6 +2375,7 @@ s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
     return 0;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF7F4);
+
 
 
 // objdiff 79.40%, 996 bytes against retail's 968. Every one of retail's 242
