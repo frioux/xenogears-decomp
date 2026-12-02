@@ -343,7 +343,11 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045B00);
    Round 432: the allocno quotient settles it -- `code` is HImode (size 2), 3
    refs over ~7 insns = 0.86, the 0xE5000000 constant SImode, 2 refs over 2 = 4.0,
    a 4.6x margin that needs 6 refs or a 3-insn live range, i.e. instructions
-   retail does not have. Parked as unreachable.*/
+   retail does not have. Re-measured 98.53 (68 bytes, 8 differing lines); the one
+   unmeasured allocno-order shape, `code` assigned BEFORE `fld` in each arm (so the
+   masked-x pseudo is numbered first), rewrites the trace to 73.71 because it also
+   moves `andi v1,a1,0xfff` out of the bnez delay slot - the note's arm order is
+   load-bearing. Parked as unreachable.*/
 /*
 u_long func_80045BCC(int x, int y) {
     u_short code;
