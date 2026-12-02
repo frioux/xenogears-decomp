@@ -189,6 +189,14 @@ Tried and measured, do not repeat: the old base-first `g_BattleGraphicsWork + of
 // Re-measured this round at 201 insns / 804 bytes = retail's exact size and instruction count, frame 0x30, saves ra+s0-s4 exact: 89.56%, 92 differing lines, all register allocation in loops 3 and 6 as described above.
 // Preset screen (new this round, closes that leg): gcc-2.7.2-cdk-psx 81.86 and gcc-2.7.2-psx does not compile the unit's own body, so the XenoLibrary 2.6.0 preset is right and the residual is not a compiler-version artefact.
 // Also measured this round, no change: reversing the declaration order of i/off/off2/off3/p/pOT at the top of the body is byte-identical (89.56, same 92 lines), so allocno creation here follows statement order, not declaration order - do not spend a pass on that. Below 99% no permuter run is allowed, so this park is closed unless a lane gets the loop-3/loop-6 allocno assignment from another lever.
+// Permuter run this round (4 min, -j 2): base score 1990 -> best 1478 with a body that wraps loops 2-6 in
+// a do/while(0) and adds a dead `u8 newVar` (`newVar = off += 0xC80;` before the actorSprite block, then
+// `for (i = 0, off = 0x3A88; i < 3; i++, newVar)`), which measures 91.30% but 800 bytes / 200 insns
+// against retail's 804 / 201: one instruction short, so it cannot link. Rejected; the 804-byte body is
+// the one to iterate from. The candidate's allocation change (92 -> 79 differing lines) comes from the
+// statement unit, not from newVar's value, so if this function is reopened, start from the do/while(0)
+// grouping and find the missing instruction (loop 6's address prints `sll a1,0x2` + `addiu v0,1856`
+// where retail has the single `addiu a1,1856`).
 /*
 void func_80073B64(void) {
     s32 i;
@@ -1166,6 +1174,21 @@ call (identical 97.94 / 724). Two earlier sessions ran 4-minute permuter runs fr
 // residual (retail's li a1,1 in the loop-back delay slot vs this body's hoisted copy) is the
 // same 4 bytes. Recorded unreachable from any spelling under gcc 2.6.0 / 2.7.2 / 2.7.2-cdk
 // (round 398 probe).
+// 97.94%, 724 bytes / 181 insns against retail 728 / 182 (re-measured this round after unpark; unchanged).
+// The single missing instruction is retail's SECOND count*2 shift, one blocker not two:
+// retail computes j = idx*2 inside the 2nd func_80025FA8 argument setup (sll s0,s0,1 mid
+// arg stores, at idx's death point) and then emits count*2 twice - once in the 'j .L80076908'
+// delay slot at loop entry and once at the loop bottom (sll v0,v0,1 before slt). This body
+// emits the j init in the 'j' delay slot and the entry jumps INTO the bottom's sll, so the
+// two count*2 computations CSE into one; retail's li a1,1 in the loop-back delay slot vs
+// this body's copy in the preheader is the same 4 bytes.
+// Tried this round, all identical 97.94 / 724: explicit if(j<count*2){do{...}while(...)}
+// preheader (gcc 2.6.0 collapses it back to the for form). Prior rounds, do not repeat:
+// j = idx*2 as its own statement before the call (95.63, takes s0 early and pushes the state
+// pointer into t0), mem_addr + *(s32 *) primStart (95.90), off inlined into the call (identical),
+// and two 4-minute permuter runs (worthless). Lever [g-rotated-entry-j-to-bottom-test] records
+// the rotated shape as unreachable from any spelling under gcc 2.6.0 / 2.7.2 / 2.7.2-cdk
+// (round 398 cc1_probe.sh).
 /*
 void func_80076710(s32 slot) {
     u16 v[8];
@@ -1227,6 +1250,7 @@ void func_80076710(s32 slot) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80076710);
+
 void BattleLoadImageAndSync(RECT *pRect, u_long *pData) {
     LoadImage(pRect, pData);
     DrawSync(0);
