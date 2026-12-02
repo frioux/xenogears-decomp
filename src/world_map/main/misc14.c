@@ -241,46 +241,44 @@ s32 WorldMapProbeCellEdgeZFromPosition(SVec* pPos, SVec* pAim, WorldMapProbe* pP
 #define WORLD_MAP_CELL_MASK 0xFFF80000
 #define WORLD_MAP_CELL_SHIFT 19
 
-// best: 79.24% (mine 1876 bytes / 469 insns vs retail's 1896). The score is 3.3 points below the note this park carried (82.51) and the body is the CLOSER one: retail's jump table at 0x80070C50 has 11 entries starting at mask 0 (0, 3 and 7 point at the tail .L80095124), so the switch needs an explicit `case 0` - without it cc1 biases the table by -1 (addiu + sltiu <10) and emits 10 words, i.e. 40 bytes against retail's 44, which puts misc14's second table jtbl_80070C80 (owned by the func_80095414 stub) at 0x1188 instead of 0x1190 and shifts the whole overlay. With case 0 the dispatch is retail's: sltiu <11, sll, 11-word table ending at 0x118C (the next table's .align 3 pads it to 0x1190). Case order is by mask value: 1, 2, 4, 5, 6, 8, 9, 10 - the Z_NEG arm (.L80094BD0) belongs AFTER the two Z-positive corners. What is left: (1) edges lands in $a2 and state in $v1; retail has edges in $t0 and state in $a2, so retail's state=0 is in the first compare's delay slot (addu a2,zero,zero) and mine sinks it into the jr's slot. Measured no change: declaration order (state before edges), edges=0 as a declaration initialiser instead of a statement, edges=0 placed before the cell stores. (2) mine is 15 instructions short, and about 11 of them are retail's leftover load-delay nops that this compiler FILLS (maspsx #nop slots), plus the four corner arms' clip computation re-scheduled (same ops, near.z/far.z order swapped). Presets measured on this body: gcc-2.7.2-cdk 77.21, gcc-2.6.0 81.86, -G0 82.51 (identical with the old 10-word table), -O3 does not compile. The WorldMapProbe clip/cell fields and the WORLD_MAP_EDGE / WORLD_MAP_CELL defines above belong to this body.
-// best: 94.97% (1864 bytes / 466 insns against retail's 1868 / 467). The 4-byte gap is ONE
-// instruction, retail's prologue load-delay nop: retail has 'lw a1,0(s0); nop; sra a1,a1,0x13;
-// lui at; sh a1,160(at)' (cell[0].vx) while every spelling here lets the scheduler put
-// 'lw v0,8(s0)' in that slot and sink the cell[0].vx store after the 'slt'.
-// ROUND 550: 79.24 -> 94.97, three source finds, all keepers.
-//  (a) 's32 state = 0;' as a DECLARATION INITIALISER, not a statement (80.00). That one change
-//      moves state from $v1 to $a2 and edges from $a2 to $t0 - retail's allocation, 'move a2,zero'
-//      in the first compare's delay slot and 'li t0,2' - and it also buys retail's 'mflo $9'
-//      (retail's $8 is held by edges). 's32 state;' plus 'state = 0;' before the switch gives 79.24.
-//  (b) the multi-call corner arms need an EXPLICIT early return, 'if (state != 0) return state;'
-//      between the two calls, instead of 'if (state == 0) state = other();'. With the if-form gcc
-//      threads each arm's exit straight to the epilogue and pays a 'move v0,a2' at all EIGHT
-//      sites (1896 bytes, seven too many); with the return the call result is still in $v0, so
-//      retail's 'bnez a2,<epilogue>' needs no copy (1864 bytes). Worth 80 -> 94.97.
-//  (c) the arms' five clip statements are in the order near.x, near.z, far.x, far.z, clip[1]
-//      (a 120-permutation sweep: 92.73 as the best of the size-1896 shapes); after (b) all four
-//      corner arms are instruction-identical to retail.
-// WHAT IS LEFT, three scheduler decisions (the other ~150 differing lines are label and reloc
-// spellings: 'j .L80095124' vs 'j <func>' and the jtbl/.rodata operand, both link-identical):
-//  1. the prologue nop above, i.e. the whole 4-byte gap.
-//  2. the Z cell compare: retail loads cell[0].vz then cell[1].vz and tests 'slt v1,a0' first,
-//     this body loads them in the other order and tests 'slt a0,v1' first - same branch, same
-//     target, same count.
-//  3. case 6 (X_NEG|Z_POS) ends with one extra ZFromPosition call block after the shared
-//     XFromPosition tail while being one instruction shorter overall in that region.
-// MEASURED THIS ROUND, all no-change or worse: cell statement order xFrom,xTo,zTo,zFrom (94.97),
-// retail's cell store order cell0.vx/cell1.vx/cell1.vz/cell0.vz (94.97), clip[1] first (76.63 at
-// retail's exact 1868 bytes - size right, arms broken), nClip declared first (79.24), edges
-// declared first (79.24), state=0 moved before the x compare (80.00), four delta locals for the
-// clip differences (80.05, 1820 bytes).
-// PRESETS re-screened on the 94.97 body: gcc-2.7.2-cdk 78.07, gcc-2.6.0 will not compile, so the
-// unit preset (XenoWorldMapDiv) is right.
-// STILL TRUE from earlier rounds: retail's jump table at 0x80070C50 has 11 entries starting at
-// mask 0, so the switch needs an explicit 'case 0' (without it cc1 biases the table by -1 and
-// emits 40 bytes instead of 44, which shifts jtbl_80070C80 and the whole overlay). Case order is
-// by mask value: 1, 2, 4, 5, 6, 8, 9, 10 - the Z_NEG arm belongs AFTER the two Z-positive corners.
-// The WorldMapProbe clip/cell fields and the WORLD_MAP_EDGE / WORLD_MAP_CELL defines above belong
-// to this body.
-// ROUND 553: 94.97 -> 95.13 at retail's EXACT 1868 bytes / 467 insns (was 1864 / 466, four bytes short and unlinkable). Two source finds: (a) the cell-fill order 'xTo, zTo, xFrom(cell0.vx), cell1.vx, cell1.vz, cell0.vz from pPos->z inline' is what buys retail's size, and (b) 'xFrom = (pProbe->cell[0].vx = pPos->x >> WORLD_MAP_CELL_SHIFT);' - an EMBEDDED ASSIGNMENT - restores retail's allocation (edges -> t0, state -> a2, 'li t0,2') and lifts 94.65 -> 95.13; without it the same exact-size body scores 94.65 with edges sharing a2. The zFrom local is gone (cell[0].vz reads pPos->z directly), which is also the realistic form. WHAT IS LEFT, and it is one scheduler position plus two ties: (1) retail's 'lw a1,0(s0) / nop / sra a1,0x13 / sh a1,160(at)' triple sits BEFORE the cell1 stores and its nop is the xFrom load hazard, while this body emits the triple after them and the hazard nop lands on the zFrom load + sh 164 - same count, exact same byte total; (2) the Z cell compare loads 172 then 164 where retail loads 164 then 172 (allocation tie, same slt pair); (3) the case 6 (X_NEG|Z_POS) tail still carries one extra ZFromPosition block, per the previous note. The other ~120 differing lines are label spellings ('j .L80095124' vs 'j <func+0x6c8>', jtbl_80070C50 vs .rodata) and are link-identical. PERMUTER round 553: base 1768 -> best 1224 in 4 minutes; its only portable edit was the embedded assignment above (kept), the rest were alias locals for pDir and pProbe->target (new_var/new_var2) that are not source a 1998 programmer writes - not ported. Earlier measurements still stand: gcc-2.7.2-cdk 78.07, gcc-2.6.0 will not compile, so XenoWorldMapDiv is the right preset; the switch needs an explicit 'case 0' (11-word table at jtbl_80070C50, mask order 1,2,4,5,6,8,9,10 with the Z_NEG arm after the two Z-positive corners) or cc1 emits a 10-word table and shifts jtbl_80070C80.
+// best: 98.62% (1868 bytes = retail's EXACT size, 467 insns). One scheduler position,
+// 5 instructions, no size effect.
+// ROUND 562: 95.13 -> 98.62 from ONE source find: the case ORDER of the switch. gcc lays
+// the case bodies out in SOURCE order, and retail's body order in memory is the jump
+// table's 1, 4, 8, 5, 6, 9, 10 (.L80094B90, .L80094BB0, .L80094BD0, .L80094BF0,
+// .L80094D4C, .L80094E84, .L80094FD8) - i.e. X_POS, Z_POS, Z_NEG, then the four corners.
+// So 'case WORLD_MAP_EDGE_Z_NEG' is written directly after 'case WORLD_MAP_EDGE_Z_POS',
+// NOT after the two Z-positive corners: with it last-but-one the corner region came out
+// 20 instructions apart (95.13, 1868 bytes). The case VALUES in the source therefore read
+// 0, 1, 2, 4, 8, 5, 6, 9, 10; only the order differs, the table is still indexed by mask.
+// Second find, worth 0.04: spell the Z cell compare with '>' and cell[0] first -
+// 'if (cell[0].vz > cell[1].vz) Z_NEG else if (cell[1].vz > cell[0].vz) Z_POS' - which is
+// the only form that loads cell[0].vz (0xA4) before cell[1].vz (0xAC) AND tests
+// 'slt v1,a0' first, as retail does; the '<' form is 98.58 and differs in only those four.
+// WHAT IS LEFT, one sched2 decision: retail's cell[0].vx block
+// 'lw a1,0(s0) / nop / sra a1,0x13 / lui at / sh a1,0xA0(at)' + 'lw v0,8(s0)' sits BEFORE
+// the cell[1] stores; this body sinks those five after 'sh v1,0xAC(at)'. Measured NO
+// CHANGE (all 98.62 / 1868 bytes): the embedded assignment 'xFrom = (cell[0].vx = ...)'
+// against two statements, the cell fill reordered so cell[0].vx comes first in source, an
+// empty 'do{}while(0)' barrier after it (1872 bytes, worse), and a 4-minute permuter run on
+// this exact body (PERMUTER_NONE, base 305 best 305, 1002 iterations). It is sched2's rank
+// for that store's short dependency chain, not source order, so retail's order is not
+// askable for.
+// The other ~118 differing lines are label/reloc spellings and are LINK-IDENTICAL:
+// 'jtbl_80070C50' vs '.rodata', 'j .L80095124' vs 'j func_80094A5C+0x6c8' for the shared
+// tail, and retail's 'addiu s0,s1,%lo(D_1F800010)' for '&pProbe->target' against this
+// body's 'addiu s0,s1,16' (a base+offset WITH a symbol reloc is not spellable in C; see
+// func_80095CD4's note for the same residual).
+// KEPT FROM EARLIER ROUNDS, all still true and all load-bearing for the byte count: an
+// explicit 'case 0' (otherwise cc1 biases the table by -1, emits 40 bytes instead of 44
+// and moves jtbl_80070C80 from 0x1190, shifting the whole overlay); every corner arm ends
+// its two-call sequence with the explicit early return 'if (state != 0) return state;'
+// (the if-form pays a 'move v0,a2' at all eight sites); each arm's clip statements run
+// near.x, near.z, far.x, far.z, clip[1]; the cell fill order is xTo, zTo, cell[0].vx,
+// cell[1].vx, cell[1].vz, cell[0].vz with cell[0].vz reading pPos->z inline. The
+// WorldMapProbe clip/cell fields and the WORLD_MAP_EDGE / WORLD_MAP_CELL defines above
+// belong to this body. Presets re-screened many rounds: gcc-2.7.2-cdk 78.07, gcc-2.6.0
+// will not compile, -G0 82.51 - XenoWorldMapDiv is right.
 /*
 s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     WorldMapProbe* pProbe = (WorldMapProbe*)0x1F800000;
@@ -295,7 +293,8 @@ s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     pProbe->target.z = pPos->z + ((pDir->z * scale) >> 12);
     xTo = pProbe->target.x >> WORLD_MAP_CELL_SHIFT;
     zTo = pProbe->target.z >> WORLD_MAP_CELL_SHIFT;
-    xFrom = (pProbe->cell[0].vx = pPos->x >> WORLD_MAP_CELL_SHIFT);
+    pProbe->cell[0].vx = pPos->x >> WORLD_MAP_CELL_SHIFT;
+    xFrom = pProbe->cell[0].vx;
     pProbe->cell[1].vx = xTo;
     pProbe->cell[1].vz = zTo;
     pProbe->cell[0].vz = pPos->z >> WORLD_MAP_CELL_SHIFT;
@@ -304,9 +303,9 @@ s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     } else if (xFrom < xTo) {
         edges = WORLD_MAP_EDGE_X_POS;
     }
-    if (pProbe->cell[1].vz < pProbe->cell[0].vz) {
+    if (pProbe->cell[0].vz > pProbe->cell[1].vz) {
         edges |= WORLD_MAP_EDGE_Z_NEG;
-    } else if (pProbe->cell[0].vz < pProbe->cell[1].vz) {
+    } else if (pProbe->cell[1].vz > pProbe->cell[0].vz) {
         edges |= WORLD_MAP_EDGE_Z_POS;
     }
     switch (edges) {
@@ -320,6 +319,9 @@ s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
         break;
     case WORLD_MAP_EDGE_Z_POS:
         state = WorldMapProbeCellEdgeZFromReference(pPos, pDir, pProbe, kind);
+        break;
+    case WORLD_MAP_EDGE_Z_NEG:
+        state = WorldMapProbeCellEdgeZFromPosition(pPos, pDir, pProbe, kind);
         break;
     case WORLD_MAP_EDGE_X_POS | WORLD_MAP_EDGE_Z_POS:
         pProbe->v.x = (pPos->x & WORLD_MAP_CELL_MASK) + WORLD_MAP_CELL_SIZE;
@@ -374,9 +376,6 @@ s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
         } else {
             state = WorldMapProbeCellEdgeXFromPosition(pPos, pDir, pProbe, kind);
         }
-        break;
-    case WORLD_MAP_EDGE_Z_NEG:
-        state = WorldMapProbeCellEdgeZFromPosition(pPos, pDir, pProbe, kind);
         break;
     case WORLD_MAP_EDGE_X_POS | WORLD_MAP_EDGE_Z_NEG:
         pProbe->v.x = (pPos->x & WORLD_MAP_CELL_MASK) + WORLD_MAP_CELL_SIZE;
@@ -444,6 +443,7 @@ s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80094A5C);
+
 
 
 
