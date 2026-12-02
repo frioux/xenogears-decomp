@@ -608,33 +608,35 @@ void func_800B9508(BattleActorSprite* pSprite) {
             pSprite->pAnimState->field_0x8 =
                 BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex)
                     .slotAnimIds[((pTarget->flags_0xAC.flags & 3) << 2) | (pTarget->flags_0xA8 >> 30)];
-            if (SpriteAnimPackageTestFlag8000(((SpriteAnimPackage*)pSprite->pVramData)->pFrames) != 0) {
+            if (SpriteAnimPackageTestFlag8000(((SpriteAnimPackage*)pSprite->pVramData)->pFrames) == 0) {
+                if (code >= 0x10) {
+                    index = ((pSprite->flags_0xAC.flags & 3) << 2) | (pSprite->flags_0xA8 >> 30);
+                    mode = ((BattleActorSlot*)g_BattleStateWork)[index].mode;
+                    frames = (code - 0x10) + D_800C3630[mode];
+                    pSprite->flags_0xAC.bytes.animId = (frames < D_800C3648[mode]) ? 0x1C : 0x11;
+                    BattleActorWaitFramesWithCallback(frames, pSprite);
+                    BattleSetPendingCommand(pSprite);
+                } else {
+                    if (g_BattleSedsLoaded == 0) {
+                        if (g_BattleActorArchiveBuffer != NULL) {
+                            BattleWaitArchiveSync();
+                            pSprite->pSedsFile = BattleLoadSoundSeds();
+                            SpriteSetSpecialAnimFile((SpriteData*)pSprite, g_BattleActorArchiveBuffer);
+                        }
+                    }
+                    index = ((pSprite->flags_0xAC.flags & 3) << 2) | (pSprite->flags_0xA8 >> 30);
+                    if (g_BattleState->initialActorIndex == index) {
+                        SpritePlayAnimation(pSprite, ~code);
+                    } else {
+                        SpritePlayAnimation(pSprite, code);
+                    }
+                }
+            } else {
                 SpritePlayAnimation(pSprite, code);
                 index = ((pSprite->flags_0xAC.flags & 3) << 2) | (pSprite->flags_0xA8 >> 30);
                 mode = ((pSprite->pTargetEntitySprite->flags_0xAC.flags & 3) << 2) |
                        (pSprite->pTargetEntitySprite->flags_0xA8 >> 30);
                 func_800BC460((1 << index) | (1 << mode));
-            } else if (code >= 0x10) {
-                index = ((pSprite->flags_0xAC.flags & 3) << 2) | (pSprite->flags_0xA8 >> 30);
-                mode = ((BattleActorSlot*)g_BattleStateWork)[index].mode;
-                frames = (code - 0x10) + D_800C3630[mode];
-                pSprite->flags_0xAC.bytes.animId = (frames < D_800C3648[mode]) ? 0x1C : 0x11;
-                BattleActorWaitFramesWithCallback(frames, pSprite);
-                BattleSetPendingCommand(pSprite);
-            } else {
-                if (g_BattleSedsLoaded == 0) {
-                    if (g_BattleActorArchiveBuffer != NULL) {
-                        BattleWaitArchiveSync();
-                        pSprite->pSedsFile = BattleLoadSoundSeds();
-                        SpriteSetSpecialAnimFile((SpriteData*)pSprite, g_BattleActorArchiveBuffer);
-                    }
-                }
-                index = ((pSprite->flags_0xAC.flags & 3) << 2) | (pSprite->flags_0xA8 >> 30);
-                if (g_BattleState->initialActorIndex == index) {
-                    SpritePlayAnimation(pSprite, ~code);
-                } else {
-                    SpritePlayAnimation(pSprite, code);
-                }
             }
             g_BattleState->pendingAction = 0;
             g_BattleCommandRowIndex += 1;
