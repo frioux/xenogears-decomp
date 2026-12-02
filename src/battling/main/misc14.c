@@ -485,68 +485,23 @@ typedef struct {
     /* 0x18 */ Misc14PartDesc *pPartDescs;
 } Misc14EntryList; // Size: 0x1C
 
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B13C);
-
-/* Best attempt: objdiff 97.42%, 588 bytes against retail's 592 - ONE instruction
-   short, so it cannot link as it stands. Structure is settled and everything
-   else is exact: the six-arm switch in each loop IS cross-jumped by 2.7.2 into
-   retail's two shared store blocks (pValue then isAngle 1 for the rotation
-   cases, 0 for the source-position cases), and the two jump tables land at +0
-   and +0x18 of this unit's rodata range [0xBF8, .rodata, main/misc14] in
-   address order, first table at +0, so this is the whole switch family of the
-   unit in one function.
-   Load-bearing spellings, keep them:
-   - the parameter is the raw script/base pointer and pCfg is cast from it: the
-     counts are re-read as `lh 4(s0)` / `lh 6(s0)` every iteration, and the
-     additions go through the second copy in s1;
-   - `pTrack` is computed BEFORE the entry loop and held across it (retail keeps
-     it in t2 and uses it as the track cursor later); reloading
-     `pAnim->pTracks` after the loop costs an instruction and a register (96.20);
-   - `pAnim->pEntries = pEntry;` before the pTracks computation (source order is
-     the store order: sw 4(s3) then sw 8(s3));
-   Residual, one instruction: retail's entry copy chain is
-   `move t1,a0 / move s0,t1 / ... / move s1,s0` (the copy of the script base is
-   materialised AFTER the two calls, chained off the pCfg register), ours is
-   `move s1,a0 / move s0,s1` at entry - one move fewer. Tried and measured:
-   a `u8 *pBase = pScript;` local initialised at entry (95.37, coalesced into
-   one register and the s-register set shifted), the same local assigned after
-   the HeapAlloc (92.54, gcc gives it t4 because no call separates it from its
-   use), the parameter typed Misc14AnimCfg* with `u8 *pScript = (u8 *)pCfg;`
-   (95.11, coalesced), and both C operand orders for the two `addu`s (gcc
-   normalises them: retail has value-first `addu v1,v1,s1`, we always get
-   `addu v1,s1,v1`). The permuter could not run on this body at all - its
-   randomizer fails with 'conversion to non-scalar type requested' before the
-   first iteration.
-   Round 429 dead ends: writing the `pCfg = (Misc14AnimCfg *)pScript;` assignment
-   at its first use instead of in the declaration is bit-identical (97.42); the
-   parameter typed Misc14AnimCfg* with the loop-2 base spelled `(u8 *)pCfg`
-   inline is 93.84 / 576; a third base local assigned between the HeapAlloc and
-   the pAnim->pEntries store is still 92.54 (the register set shifts: pAnim
-   moves to $s2). So the third copy retail has between them is not reachable by
-   declaring the base a second time.
-   Round 442: re-measured the park body at 97.42 / 588 bytes (the note's number is
-   current) and measured the one shape the note's 92.54 line left open - the
-   chained form `u8 *pBase = pScript; Misc14AnimCfg *pCfg = (Misc14AnimCfg *)
-   pBase; ... pBase = (u8 *)pCfg;` after the HeapAlloc, sums written off pBase.
-   gcc 2.7.2's copy propagation deletes the intermediate (`move s0,a0` only, no
-   `move t1,a0` and no `move s1,s0`) and, because pScript's pseudo then dies at
-   entry, the whole callee-saved set rotates: pAnim $s3 -> $s2, pNodes $s2 ->
-   $s1, frame 0x38 -> 0x30, 92.54 / 580 bytes. So the three-copy chain retail
-   shows is a front-end artifact of the original source, not a spelling: two
-   pseudos for the base cannot both survive copy propagation here. twin_for.py
-   reports no twin for this function.
-   Round 455 (three more scored runs, all 97.42 / 588, no new best): placed the
-   `pBase = (u8 *)pCfg;` copy BETWEEN HeapAlloc and `pAnim->pEntries = pEntry`
-   (retail's exact emission slot) - combine_regs still merged it and moved the
-   surviving cast copy to entry, output byte-identical to the park; wrote the two
-   loop-2 sums value-first (`pSpec->value + pBase`) - gcc still emits
-   `addu v1,s1,v1`, so retail's `addu v1,v1,s1` is not reachable from operand
-   order; and wrote them as `&pScript[pSpec->value]` - byte-identical again. The
-   mechanism is now clear: a cast copy survives only when its source is the
-   CALL-CLOBBERED hard register a0 (that is the `move s1,a0` we have, and the
-   `move s0,s1` after it), while retail's third copy is between two callee-saved
-   pseudos and combine_regs always merges that one. Re-run the permuter only if a
-   body without the `(Misc14AnimCfg *)` cast can be found. */
+// Best attempt: objdiff 97.55%, 588 bytes / 147 insns against retail's 592 / 148 - still ONE
+// instruction short (retail's redundant entry copy chain), so it cannot link as it stands.
+// Round 557: the two loop-2 sums now use retail's operand order. The cast sum with the OFFSET
+// TERM FIRST, `(u8 *)(pSpec->value + (u32)pScript)`, emits retail's `addu v1,v1,s1` and
+// `addu v0,v0,s1` at both sites and takes the park 97.42 -> 97.55; plain
+// `pScript + pSpec->value` and `&pScript[...]` stay base-first. That is the
+// c-cast-sum-with-the-offset-term-first lever reaching a PARAMETER-HELD u8*, not just a global
+// pointer or a struct member - keep the cast sum.
+// Residual is only the entry copy chain. Retail: `move t1,a0` then `move s0,t1` (pCfg born from a
+// scratch just before the jal) then `move s1,s0` (the byte pointer born AFTER HeapAlloc); ours:
+// `move s1,a0` at entry and `move s0,s1` before the jal - one move fewer. Two more shapes measured
+// dead this round: parameter typed Misc14AnimCfg* with the loop-2 sum cast inline off pCfg is
+// 93.91 / 576 (the parameter dies at entry and the saved set rotates, pAnim s3 -> s2), and
+// parameter typed u8* with the sum cast off pCfg is 94.03 / 576. With the parked parameter shape
+// a copy between two callee-saved pseudos is merged by combine_regs, which is why the third move
+// is not source-reachable here (rounds 429/442/455 measured the neighbouring spellings).
+// Do not re-run the permuter: rounds 429/455 record that its randomizer fails on this body.
 /*
 void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
     Misc14AnimCfg *pCfg = (Misc14AnimCfg *)pScript;
@@ -598,8 +553,8 @@ void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
     }
     for (i = 0; i < pCfg->trackCount; i++) {
         pPart = pNodes[pSpec->nodeIndex];
-        pTrack->pScript = pScript + pSpec->value;
-        pTrack->pScriptStart = pScript + pSpec->value;
+        pTrack->pScript = (u8 *)(pSpec->value + (u32)pScript);
+        pTrack->pScriptStart = (u8 *)(pSpec->value + (u32)pScript);
         switch (pSpec->channel & 0x7F) {
         case 3:
             pTrack->pValue = (u16 *)&pPart->rotation.vx;
@@ -630,8 +585,10 @@ void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
         pSpec++;
     }
     BattleResetPartAnim(pAnim);
-}
-*/
+}*/
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B13C);
+
+
 
 
 extern u32 ModelResolvePointers(void *pModel);
@@ -1023,41 +980,26 @@ void BattleFreeWorkBuffer(void *pMem) {
     HeapFree(pMem);
 }
 
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
-
-/* Best attempt: objdiff 94.29% (same under gcc-2.6.0, gcc-2.7.2-cdk and -O1/-O3).
-   Only the temporaries differ: the original loads into $t0/$t1, gcc into
-   $v0/$v1; the instruction sequence and both symbols are identical. A struct
-   pointer, an 8-byte struct copy (70.71%, it also bases the second load off one
-   symbol) and a 2-minute permuter run (nothing better) all leave the allocation
-   alone. Its sibling func_8008BB1C has the same $t0-against-$v0 tie, so both are
-   one allocator question, not two. Probed with cc1_probe.sh (round 331): two
-   separate locals, a u32* destination, a (long long) struct copy, a non-void
-   return type, a dead re-read and volatile sources all put the temps in $2/$3
-   under 2.7.2, 2.6.0 and 2.7.2-cdk, so the $t0/$t1 choice is not reachable from
-   source with these compilers.
-   Round 429: re-measured 94.29 / 28 bytes (retail's exact size), tried -G0
-   (94.29, so the access mode is not the mechanism) and the deferred-assignment
-   and local-temp shapes again. New evidence for the orchestrator: this and its
-   sibling func_8008BB1C are the ONLY two functions in the whole unit whose
-   original uses $t0/$t1 (grep for 'lui $t0' in asm/battling/nonmatchings/main/
-   misc14/), and both are the same two-word copy idiom. The body is one basic
-   block with no calls, so local-alloc (not global_alloc) hands the two load
-   QTYs the first free registers, and every compiler in tools/ starts that scan
-   at $2; retail's lands at $8. So this looks like a compiler-build trait
-   (REG_ALLOC_ORDER / scan start), not a spelling - it needs a different cc1,
-   not a different body.
-   Round 442: un-parked, re-measured 94.29 / 28 bytes / 7 insns (note current),
-   re-parked; twin_for.py reports no twin.
-   Round 455: un-parked and re-measured once more, 94.29 / 28 bytes / 7 insns,
-   diff unchanged (only $t0/$t1 against $v0/$v1, both relocations identical), so
-   the note is current and the wall is the cc1 register-scan start. */
+// Best attempt: objdiff 94.29%, 28 bytes / 7 insns = retail's exact size; ONLY the two load temps
+// differ (retail $t0/$t1, ours $v0/$v1). The instruction sequence, both symbols and the store
+// displacements are identical.
+// The wall is named and closed: this is a leaf, call-free, single-block body, so the two load QTYs
+// never reach global_alloc and local-alloc's register scan hands them the first free register -
+// every cc1 under tools/ starts that scan at $2, retail's landed at $8. Already measured dead:
+// -G0, gcc-2.6.0, gcc-2.7.2-cdk, -O1, -O3, an 8-byte struct copy (70.71 - it also bases the second
+// load off one symbol), a struct pointer, a cc1_probe sweep (two separate locals, a u32* destination,
+// a long long copy, a non-void return, a dead re-read, volatile sources) and a 2-minute permuter run.
+// Its sibling func_8008BB1C has the same $t0-against-$v0 tie with the store direction reversed, so
+// the two are one compiler trait, not two spelling questions. twin_for.py: no twin.
+// Round 557: un-parked and re-measured 94.29 / 28 bytes / 7 insns, unchanged; re-parked.
 /*
 void func_8008BB00(Misc14Entry *pDst) {
     pDst->unk0 = D_80096D88;
     pDst->color = D_80096D8C;
-}
-*/
+}*/
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
+
+
 
 // Best attempt: objdiff 97.50%, 32 bytes = retail's exact 8 instructions; ONLY the reused
 // load temp differs (retail keeps it in $t0, ours in $v0). The lever
