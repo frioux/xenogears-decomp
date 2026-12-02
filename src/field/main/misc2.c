@@ -1340,6 +1340,12 @@ typedef struct {
 // body-copy form. NOTE for the next lane: residual 2 (the tail's $a3/$t1 mask rotation) CANNOT be
 // the cause of residual 1 - loop optimization runs before register allocation, so the two are
 // independent, and BOTH would have to be closed to reach 100.
+// Round 581 lane: re-measured 97.44% / 1432 bytes / 358 insns against retail's 357 - the note above
+// is not stale, and nothing on it was re-tried. lever.py on 'movable copy hoist loop' returns
+// g-movable-copy-hoist-is-context-not-spelling, whose measured body IS this function: the movables
+// call is loop.c's and runs before regalloc, so residual 2 cannot feed residual 1 and no spelling of
+// loop 3 reaches the body-copy form. Below 99%, so no permuter pass is owed (permute.sh cannot parse
+// this body in any case). Do not un-park this one without a new idea about loop.c.
 /*
 void func_80074108(void) {
     MATRIX matProj; // 0x10: projection matrix, t[2] holds the screen distance
