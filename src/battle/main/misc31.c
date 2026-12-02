@@ -261,7 +261,13 @@ void BattleFreeActorSpriteTask(u8 *pEntry) {
 // only a strictly greater shift priority or a strictly smaller word priority reorders them, and
 // the one lever for the latter - lengthening the word's live range past the two NULL stores and
 // the sb - is what every measured spelling already contains. Park again; closed.
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB350);
+// R553 re-measured 98.10% at 496 bytes / 124 insns (un-parked, whole first output read): the
+// residual is exactly the word/shift mirror of R473, no drift. One new probe: the whole-function
+// preset screen under -O3 scores the same 98.10 (gcc-2.7.2-cdk -O3 -G0), so this is not an
+// optimisation-level question - and the 114 instructions that already match pin the compiler.
+// No new spelling and no permuter run (a 3-minute run from this body is already recorded, and
+// 98.10 is under the 99% permuter gate). Closed.
+
 /*
 void func_800BB350(u32 slot) {
     u8 *pBase;
@@ -312,6 +318,9 @@ void func_800BB350(u32 slot) {
     pSprite->flags_0xA8 = (pSprite->flags_0xA8 & 0x3FFFFFFF) | (slot << 30);
     pSprite->flags_0xAC.flags = (pSprite->flags_0xAC.flags & ~3) | ((slot >> 2) & 3);
 }*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB350);
+
+
 
 void BattleSpawnActorSlot(BattleAnimWorkTask *pTask) {
     s32 i;
