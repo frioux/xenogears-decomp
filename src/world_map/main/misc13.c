@@ -260,9 +260,35 @@ void WorldMapFreeAreaNameString(void) {
 // 21 scalar stores really are through the absolute D_8009D2Bx symbols (retail uses lui at
 // + store per site, never a base register), so a typed WorldMapPrim field spelling of them
 // would change the code - leave them as symbols.
+// best 98.05% (480 bytes = retail 480, 120 insns both). The alias below is an
+// ARRAY-typed declaration carrying retail s own symbol name:
+//   extern u16 g_WorldMapMode4AreaNamePanelFlags[] __asm__("g_WorldMapAreaNamePanelFlags");
+// That single line replaces the old plan (a second symbol_addrs name for 0x8009D4A8, which
+// left 2 relocation-name rows that objdiff could never match): the array type per
+// DECLARATION still gives the base-register shape retail has (lui v0 + lhu v0,%lo(v0))
+// while the relocation says g_WorldMapAreaNamePanelFlags, so at 98.05 the 16 differing
+// rows are ALL li placement and none are a name. Do not flip this unit s own scalar
+// declaration (line 145) instead: that takes matched WorldMapInitAreaNameString from
+// 100.00 to 86.14, because that function s retail really re-forms the address twice.
+// Residual: retail hoists each constant exactly ONE STORE PAIR early (li t0,0x98 five
+// insns above its stores, li v1,0x128 above the 0x70 pair, li v0,0xB4 above the 0x128
+// pair, li v1,0x80 above the 0x98 pair, li t0,0xFF above the 0xB4 pair) and so needs
+// v0/v1/t0 where we reuse v0/v1/v2. Our store order already IS retail s. That is a
+// scheduling shape, not a spelling: every statement order that puts the li s in retail s
+// order also emits the stores in source order (whole 0x98 pair before the 0x70 pair =
+// 95.76), so the li order and the store order cannot both be expressed from source.
+// Measured statement orders, all 480 bytes / 120 insns: C2,C0,CA,C8,D8,D0 (below) 98.05
+// with the alias; C0,C2,CA,C8,D8,D0 97.93; C2,CA,C0,C8,D8,D0 96.26; C2,C0,D0,CA,C8,D8
+// 97.58; 0xB4 pair moved up beside C0 97.64; scalar declaration 91.17 for the same
+// statements. Presets: 2.6.0 91.17 (five matched functions in the unit drop to
+// 99.4-99.9), 2.7.2-cdk 91.17, -fschedule-insns on the unit .i leaves the li order
+// unchanged. The 21 scalar stores really are through the absolute D_8009D2Bx symbols
+// (lui at + store per site, never a base register), so a typed WorldMapPrim field
+// spelling of them would change the code - leave them as symbols. The tail is a
+// 0x28-byte struct copy (D_8009D2B8[1] = D_8009D2B8[0];).
 /*
 s32 func_80092DF8(void) {
-    extern u16 g_WorldMapMode4AreaNamePanelFlags[];
+    extern u16 g_WorldMapMode4AreaNamePanelFlags[] __asm__("g_WorldMapAreaNamePanelFlags");
     u16 flags;
 
     g_WorldMapMode4AreaId = WORLD_MAP_AREA_NONE;
@@ -299,6 +325,7 @@ s32 func_80092DF8(void) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80092DF8);
+
 
 // best: 99.58% (472 bytes = retail's 472; 118 instructions = retail's 118). The whole
 // body is instruction-identical; retail's tail keeps 0xFFFFFF in $a1 and
