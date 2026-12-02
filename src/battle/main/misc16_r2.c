@@ -603,36 +603,12 @@ void BattleStepAnimatedCursorPrim(s32 arg0, s32 arg1, s32 *pIndex, u8 *pCount) {
     g_BattleDisplayState->cursorPrimStart = ((u8 *)g_BattlePrimStartIndex)[0];
     *(volatile u8 *)&g_BattleDisplayState->cursorPending = 1;
 }
-// PARKED 98.17% (568 bytes / 142 insns = retail's EXACT size, unit gcc-2.6.0 -O2 -G8),
-// measured from scratch this round (un-parked and re-measured).
-// RESIDUAL: exactly ONE displaced instruction, in the third call's block (the 0x11C one).
-// Retail emits the y constant `li a2,0xC6` AFTER the u chain's `addiu a3,a3,0x78` and
-// BEFORE its `andi a3,a3,0xF8`; this body emits it in the second slot after the `beqz`
-// (right after the delay-slot `li a1,0x11C`), so it is 2 slots early. Blocks 1, 2 and 4
-// are instruction-for-instruction retail's and every other differing line is a register
-// name (retail 142 insns / 0x238 bytes, ours the same).
-// WHAT CLOSED 78.83 -> 98.17, both measured:
-// (1) the two digit words are FIELDS of the 0x170-byte slot row at D_800CCD1C
-//     (`D_800CCD1C[arg0].unk1C` / `.unk1E`) instead of `*(u16 *)(D_800CCD38 + eo)` and
-//     `D_800CCD3A + eo`: the byte-offset-in-a-local form makes cc1 keep a SECOND copy of
-//     `eo` in s4 (580 bytes / 145 insns, 5 callee-saved), the field form keeps one and is
-//     retail's 568 / 142 (78.83 -> 81.35 on that edit alone).
-// (2) the prim argument inlined as `g_BattleGraphicsWork->pPacketPrims +
-//     (g_BattlePrimStartIndex[0] * 0x28 + K)` with no `pBase`/`ofs` locals: that puts the
-//     address chain in a0 and the pool base in the jal delay slot, as retail has it
-//     (81.35 -> 98.17). The `ofs` local form leaves the chain in v0 with a following
-//     `addiu a0,v0,K` and moves the `li v0,0x8` into retail's chain slot.
-// Tried and dead this round: no `eo` local (the two reads CSE into a held
-// `D_800CCD38 + eo` pointer, 72.39); `D_800CCD38 + eo + 2` for the second pair instead of
-// the D_800CCD3A symbol (78.69, still the s4 copy); `s32 u = (d*8+0x78)&0xF8;` as a local
-// before each call (95.35); the `(u16)` cast dropped from the 0x11C block (95.21, +4
-// insns - the double mask); the `(u16)` cast added to blocks 1 and 2 as well (95.35).
-// Dead in earlier rounds on the old byte-offset body, not retried on this one: -O1/-O3,
-// -G0, gcc-2.7.2 and 2.7.2-cdk (reallocates to nine callee-saved), per-block v/d locals,
-// reading the value inline with no `d` local, `sizeof(BattleCommandRow)`-strided u8 access.
-// NEXT: the single displaced `li a2,0xC6` is a permutation job, not a shape problem.
-/*
+// The two ones-digit blocks keep the digit in the argument expression instead of a `d`
+// local: storing it in the reused u16 local makes local-alloc put the remainder's `subu`
+// in the subtrahend's register (`subu v0,a3,v0`) where retail keeps it in place
+// (`subu a3,a3,v0`). The `(u16)` casts are retail's `andi 0xffff`.
 void func_80090C44(u8 arg0) {
+    u16 u;
     u16 d;
 
     d = D_800CCD1C[arg0].unk1C / 10;
@@ -641,23 +617,20 @@ void func_80090C44(u8 arg0) {
                                             (g_BattlePrimStartIndex[0] * 0x28 + 0x460)),
                                 0x104, 0xC6, (d * 8 + 0x78) & 0xF8, 0, 8);
     }
-    d = D_800CCD1C[arg0].unk1C % 10;
     BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
                                         (g_BattlePrimStartIndex[0] * 0x28 + 0x4B0)),
-                            0x10C, 0xC6, (d * 8 + 0x78) & 0xF8, 0, 8);
+                            0x10C, 0xC6, (u16)((D_800CCD1C[arg0].unk1C % 10) * 8 + 0x78) & 0xF8, 0, 8);
     d = D_800CCD1C[arg0].unk1E / 10;
     if (d != 0) {
+        u = (u16)(d * 8 + 0x78);
         BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
                                             (g_BattlePrimStartIndex[0] * 0x28 + 0x500)),
-                                0x11C, 0xC6, (u16)(d * 8 + 0x78) & 0xF8, 0, 8);
+                                0x11C, 0xC6, u & 0xF8, 0, 8);
     }
-    d = D_800CCD1C[arg0].unk1E % 10;
     BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
                                         (g_BattlePrimStartIndex[0] * 0x28 + 0x550)),
-                            0x124, 0xC6, (u16)(d * 8 + 0x78) & 0xF8, 0, 8);
+                            0x124, 0xC6, (u16)((D_800CCD1C[arg0].unk1E % 10) * 8 + 0x78) & 0xF8, 0, 8);
 }
-*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_80090C44);
 
 
 
