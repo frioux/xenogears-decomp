@@ -10,6 +10,9 @@
 // the projection's own distance, over it the distance is scaled by radius / this.
 #define BATTLE_ANIM_RADIUS_MAX 120
 
+// Where the render/pad state block starts inside g_BattleStateWork.
+#define BATTLE_RENDER_STATE_OFFSET 0x8000
+
 // The 0x20-byte timer work-list task BattleQueueActorSlotTask and BattleAnimTaskAllocArchiveEntry
 // queue (TimerWorkListAllocateTask payload 4): a work-list entry followed by the
 // 4-byte payload they carry - a pointer for one, an archive index for the other.
@@ -111,6 +114,15 @@ typedef struct {
 } BattleAnimFrame; // Size: 0x20
 
 extern BattleAnimFrame g_BattleAnimFrame;
+
+// The battle work block g_BattleStateWork + 0x8000 starts (misc29's BattleRenderState);
+// only the two words this function feeds the draw call are carried here.
+typedef struct {
+    /* 0x000 */ u8 unk0[0xC54];
+    /* 0xC54 */ s32 unkC54;
+    /* 0xC58 */ u8 unkC58[0x2C];
+    /* 0xC84 */ s32 unkC84;
+} BattleDrawState; // Size: 0xC88
 
 // The three actor-slot spawn positions the slot allocator hands out, one pair each.
 typedef struct {
@@ -261,7 +273,13 @@ void BattleFreeActorSpriteTask(u8 *pEntry) {
 // only a strictly greater shift priority or a strictly smaller word priority reorders them, and
 // the one lever for the latter - lengthening the word's live range past the two NULL stores and
 // the sb - is what every measured spelling already contains. Park again; closed.
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB350);
+// R553 re-measured 98.10% at 496 bytes / 124 insns (un-parked, whole first output read): the
+// residual is exactly the word/shift mirror of R473, no drift. One new probe: the whole-function
+// preset screen under -O3 scores the same 98.10 (gcc-2.7.2-cdk -O3 -G0), so this is not an
+// optimisation-level question - and the 114 instructions that already match pin the compiler.
+// No new spelling and no permuter run (a 3-minute run from this body is already recorded, and
+// 98.10 is under the 99% permuter gate). Closed.
+
 /*
 void func_800BB350(u32 slot) {
     u8 *pBase;
@@ -312,6 +330,9 @@ void func_800BB350(u32 slot) {
     pSprite->flags_0xA8 = (pSprite->flags_0xA8 & 0x3FFFFFFF) | (slot << 30);
     pSprite->flags_0xAC.flags = (pSprite->flags_0xAC.flags & ~3) | ((slot >> 2) & 3);
 }*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB350);
+
+
 
 void BattleSpawnActorSlot(BattleAnimWorkTask *pTask) {
     s32 i;
@@ -445,11 +466,21 @@ void BattleBuildMatrixFromThreeVectors(MATRIX *pMatrix, SVECTOR *pA, SVECTOR *pB
 // (`u8 *pSlotWork = g_BattleStateWork; pSlotWork += 0x8000;`) compiles to the
 // IDENTICAL body (84.11, 228 bytes), so a-declaration-with-initialiser-in-the-loop
 // does not reach a base-vs-constant tie either.
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB9D4);
+// R553 NEW BEST 89.98% at retail's 228 bytes / 57 insns (was 84.11): typing the block the way misc29 does
+// pays. pStateBase = g_BattleStateWork (u8*), then pState = (BattleDrawState *)(pStateBase + 0x8000)
+// with the struct's two words read as fields - the two-step keeps the addu (the one-expression
+// (BattleDrawState *)(g_BattleStateWork + 0x8000) folds the offset into the la's addend: 220 bytes,
+// 55 insns, 86.65) and the typed loads reproduce retail's straddling positions. Also measured this
+// round: 0x8000 + (u32)pStateBase is byte-identical to base-first (gcc canonicalises the operands),
+// and that is the whole residual now - retail has base->$v1, li 0x8000->$v0 all four instructions
+// after the two argument moves, ours base->$v0, li->$v1 with li v0,4096/sw 0x1C hoisted to the top
+// of the block; primIndex takes the dying base register in both. Same creation-order tie the note
+// above describes, and gcc cannot be made to expand the constant before the address.
 /*
 void func_800BB9D4(void) {
     s32 *pViewTrans;
-    u8 *pWork;
+    u8 *pStateBase;
+    BattleDrawState *pState;
     s32 depth;
     s32 primIndex;
 
@@ -460,14 +491,15 @@ void func_800BB9D4(void) {
     pViewTrans[0xE] += g_BattleDrawScaleX.vy;
     pViewTrans[0xF] += g_BattleDrawScaleX.vz;
     if (g_BattleSlotDrawSuppressed == 0) {
-        pWork = g_BattleStateWork;
-        pWork += 0x8000;
-        depth = *(s32 *)(pWork + 0xC54);
-        primIndex = *(s32 *)(pWork + 0xC84);
+        pStateBase = g_BattleStateWork;
+        pState = (BattleDrawState *)(pStateBase + BATTLE_RENDER_STATE_OFFSET);
+        depth = pState->unkC54;
+        primIndex = pState->unkC84;
         func_800A4654(&g_BattleViewMatrix, NULL, NULL, depth, primIndex, &g_BattleSlotVectors,
                       &g_BattleSlotVectorsB, 0x1000);
     }
 }*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB9D4);
 
 // The animation-task tick's state half: the switch fills the two group positions for
 // the current state, the depth-cued block nudges the slot vectors along the gap, and the
