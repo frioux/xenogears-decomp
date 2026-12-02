@@ -3460,6 +3460,33 @@ typedef struct {
 // sltu pick, and the tail's eight section clears.
 // Permuter not run: 71% is below the STOP RULE exception and the gap is spill and
 // address-forming code, not a statement or operand shape.
+// Round 554 re-measured from the un-parked body (565 / 2260 / frame 0x138, objdiff 71.13,
+// 326 verbatim lines) and closed three more axes. The residual is one question - which
+// values get a callee-saved register. Retail's ten saves hold texX s0, pCur s1, texY s2,
+// texZ s3, pPoints s4, scale s5, rowBase s6, pPointData s7, pPoint fp and ra, and it
+// spills only pEntry (0x10) and numSections (0x18), re-forming pEntry->pVectors into a
+// scratch register once per loop; this body spills pEntry AND rowBase (0x18), re-reads
+// texX/texY from their incoming slots at each use (lw+nop+sll where retail has sll of a
+// live s0), and spends the freed register keeping a pVectors local live across calls.
+// Measured (retail 569 / 2276 / 0x130):
+//   565 / 2260 / 0x138 - this body, 71.13%.
+//   565 / 2260 / 0x138 - s16 numSections, 70.38%: no frame and no allocation change, and
+//                        retail homes it with a WORD copy (lw from the incoming slot, sw to
+//                        0x18), so the parameter is 32-bit - the misc23 park's untested
+//                        s16 lead is dead.
+//   576 / 2304 / 0x138 - pEntry->pVectors[i] in both loops instead of the local, 60.55%:
+//                        gcc reloads the field per inner iteration.
+//   567 / 2268 / 0x138 - rowStep = vSpan / (s16)nSegs, objdiff 12.72 and 350 verbatim
+//                        lines: DEAD END, checked against the .s - it buys its 2 extra
+//                        instructions by narrowing the divisor (sll/sra), and retail's
+//                        divisor is the raw zero-extended lhu with no mask and no
+//                        narrowing (0x5F60 div zero,v0,a3). What this body really has to
+//                        lose is its own 'andi v0,t4,0xffff' on that same divisor, i.e.
+//                        the misc23 park's leftover, and no spelling of that mask has
+//                        closed the last four instructions yet.
+// Not a preset question: the div-guard shape is this unit's own (2.6.0 + --expand-div)
+// and both checked divisions (break 7, li -1/bne/lui 0x8000/bne/break 6) are present in
+// the 565 body already; the same body stalls identically in battle/main/misc23.
 /*
 void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
     s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0, u8 green0,
