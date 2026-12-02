@@ -81,7 +81,21 @@ extern s32 g_FieldPartyActorSlots[];
    sum (`pCurActorData = g_FieldScriptVMCurActor;`) compiles byte-identically to the
    cur-first body (97.96): gcc CSEs the global and schedules it to its single use.
    The whole 4-byte gap is retail's nop after `lw s0`, which exists only because
-   retail's cur-pointer load sits above the `addu`; no C statement order emits it. */
+   retail's cur-pointer load sits above the `addu`; no C statement order emits it.
+   ROUND 552 re-measured both spellings from the un-parked body: cur-first 97.96 and
+   target-first 97.72, both 1076 bytes / 269 insns against retail's 1080, so the gap
+   is ONE 4-byte load-delay nop. It is now pinned to one construct: retail's object
+   holds the CUR pointer's address load ABOVE the `addu v1,v1,a0` (`lui a1,%hi` /
+   `lw a1,%lo` between `lw a0,g_FieldActors` and the addu) and its value use LAST
+   (`lhu a0,0x1E(a1)` after `lhu v0,0x1E(s0)`), so `lw s0` has nothing to fill its
+   slot. In the target-first build cc1 puts the whole pair after `lw $16,76($3)` and
+   the address `lui` is what fills the slot (build/src/field/main/misc12.c.s shows
+   the same order, so this is cc1, not gas reorg); in the cur-first build the cur
+   `lhu` fills it. gcc-2.7.2-cdk with this target-first body is 96.50, so an address
+   hoist split out of the load is not a preset difference either. No scheduling
+   switch is available to try: Default is -O2 -G8 and build.ninja carries no
+   -fschedule-insns, so the round-408 -fno-schedule-insns test only proved the OFF
+   direction, and 2.6.0 (95.27) / cdk (96.74-96.50) are both worse. Left parked. */
 /*
 int func_80099AC0(int arg0) {
     FieldActor* pFieldActor;
