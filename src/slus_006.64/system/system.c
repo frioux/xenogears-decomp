@@ -1326,10 +1326,6 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034888);
 
 
 
-
-
-
-
 // Primitive code of the free-size textured rects a rendered row's sprites are
 #define SYSTEM_STRING_RECT_CODE 0x64
 
