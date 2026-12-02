@@ -198,6 +198,17 @@ u_long DrawMode(int dfe, int dtd, u_short tpage) {
 //    permuter runs on the identical sibling body (base=25 best=25) found nothing.
 //    func_80045B00 is this body with 0xE4000000 and the same 8 lines, so a fix here
 //    fixes both.
+// round 559 re-measured this body (99.51%, 204 bytes / 51 insns = retail's exact
+// size, 8 differing lines = the masked-x/$a0 pair) and closed four more axes:
+// hoisting the 12-bit mask above the test (`fld = y & 0xFFF;` + plain if/else, no
+// dead duplicate arm) 97.94 - it rotates the clamp's $a2/$a3; the single-expression
+// `return code | 0xE3000000 | fld;` 99.41; `ret = fld | 0xE3000000; return code |
+// ret;` 99.41; a fourth permuter run (1681 iterations, base=25 best=25) nothing. A
+// -dl/-dg/-da dump of this body confirms the mechanism above: "12 regs to
+// allocate: 79 93 77 88 102 78 ...", "77 conflicts: 77 78 2 29", "77
+// preferences: 4" - allocno 77 IS the masked x, it prefers $a0 so it takes it, and
+// the block-local 0xE3000000 (125/126) then gets the free $v0. Retail is the
+// mirror.
 /*
 u_long func_80045A34(s16 x, s16 y) {
     u_long ret;
@@ -223,6 +234,7 @@ u_long func_80045A34(s16 x, s16 y) {
     return fld | ret;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045A34);
+
 
 
 /* best: 99.51% (204 bytes / 51 insns = retail's exact size; every instruction is
@@ -279,6 +291,13 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045A34);
 //    code + the dead duplicate arm = this 99.51; prefix form / in-place or / cmd
 //    local / single-expression spellings all worse (99.31, 91.76, 88.82); three
 //    permuter runs, base=25 best=25.
+// round 559 re-measured this body: 99.51%, 204 bytes / 51 insns = retail's exact
+// size, the same 8 differing lines as func_80045A34 (masked x in $a0, 0xE4000000 in
+// $v0; retail the mirror). The four extra axes measured this round - 12-bit mask
+// hoisted above the test 97.94, single-expression return 99.41, `ret = fld | const`
+// 99.41, fourth permuter run base=25 best=25 - all apply here unchanged, so see the
+// func_80045A34 note above for the dump evidence (allocno 77 = masked x, "77
+// preferences: 4" for $a0).
 /*
 u_long func_80045B00(s16 x, s16 y) {
     u_long ret;
@@ -304,6 +323,7 @@ u_long func_80045B00(s16 x, s16 y) {
     return fld | ret;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045B00);
+
 
 
 
