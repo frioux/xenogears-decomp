@@ -2905,6 +2905,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
 // -O2 is the only level. Preset already ruled out in round 437 (cdk 94.57, 2.7.2
 // 94.72 vs 2.6.0's 96.74) and two permuter runs are PERMUTER_NONE (base 190 best 190).
 // Do not reopen without a new compiler.
+// Round 552: NEW BEST 97.81% (was 96.74%), retail's exact 748 bytes / 187 insns, 8 -> 6 differing lines. Cluster 4 CLOSED by writing pElement->sndId = pSoundFile->sndId; BEFORE pElement->pWds = (u32)pWds; - the load lbu v0,22(s2) then sits before the sw as retail has it (statement order, no byte change). Residual now 3 relocations in one block plus the shift fold: (1) srl v0,s8,0xf vs srl v0,v0,0x16 (combine merges (x>>7)>>15 into x>>22; two permuter runs PERMUTER_NONE); (2) the &pElement->voice_data addiu a0,s1,96 which retail places immediately before the envelope zeroing loop and this body hoists ~30 insns earlier; (3) the pan reload lhu t0,24(sp) which retail places at that same point. Measured dead earlier: -O1 67.76, -O3 compile-fails, cdk 94.57, 2.7.2 94.72.
 /*
 void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
     SoundFile* pSoundFile = g_SoundSedsLinkedList;
@@ -2986,8 +2987,8 @@ void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
                 pElement->envelopes[i].flags = 0;
             }
 
-            pElement->pWds = (u32)pWds;
             pElement->sndId = pSoundFile->sndId;
+            pElement->pWds = (u32)pWds;
             if (pWds != NULL) {
                 SoundApplyToneToElement(0, pElement);
             }
@@ -3008,6 +3009,7 @@ void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
     EnableEvent(g_unk_SoundEvent);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B644);
+
 
 
 void SoundFreeAudioManagerBackups(AudioManager* pManager) {
@@ -5199,6 +5201,7 @@ two instructions retail does not have, so this is a proof and not a tie - do not
 */
 // Round 446 re-measured the un-parked body: 98.51% at retail's exact 604 bytes / 151 insns, 72 differing lines, unchanged. Nothing new attempted: round 433's -dg/-dl dumps prove the t0/t1 mirror is not a local-alloc tie but a global-alloc refs/live quotient with both counts pinned by the instruction stream (pVoice 8 refs/96 insns, counter 13/95; flipping needs 14 or 8, i.e. two instructions retail does not have). Do not re-enter without a new allocator axis.
 // Round 459: re-measured 98.51% / retail's exact 604 bytes / 151 insns (72 differing lines, unchanged). Two NEW axes measured, both worse: (1) the counter declared u16 instead of s32 does NOT shrink its allocno mode size, because i is only ever used in promoted SI contexts, so the pseudo stays SI and pays an extra extension insn: 96.36% / 608 bytes / 152 insns, same t0/t1 mirror - this is the exception to a-qiparam-size-one-pins-the-saved-pair, a promoted local cannot be given a smaller allocno_size. (2) sharing one pSpu variable pre- and post-loop (pSpu = g_pSoundSpuRegisters; pVoice = pSpu->_rxx.voice; ... pSpu = g_pSoundSpuRegisters;) costs the coalesce: 97.85% / 608 bytes / 152 insns. So round 446's arithmetic stands: pVoice needs 14 refs (or the counter <= 7) with both pinned by the instruction stream.
+// Round 552 re-measure: 98.51% at retail's exact 604 bytes / 151 insns, the same single t0/t1 mirror. One NEW axis measured and worse: writing every voice access off the loop-invariant global (pSpu->_rxx.voice[i], no pVoice local, no pointer increment) is 95.23% / 592 bytes / 148 insns, three instructions short - the indexed form loses the a2 giv and a mask arm. Park stands.
 /*
 void func_8003E900(void) {
     SpuUnion* pSpu;
@@ -5294,6 +5297,7 @@ void func_8003E900(void) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E900);
+
 
 
 void SoundApplyPendingKeyOff(void) {
