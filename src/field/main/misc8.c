@@ -2994,6 +2994,9 @@ typedef struct {
 
 extern FieldUnk800AE060 g_FieldSedsEntries[];
 
+// Archive file id of stream 0's SEDS file; stream N's file is this + N.
+#define FIELD_STREAM_SEDS_FILE_ID 0x115
+
 void FieldAdvanceSedsSequence(void) {
     u_short* pDuration;
     u_short* pValue;
@@ -3022,66 +3025,16 @@ void FieldStopSedsPlayback(void) {
     }
 }
 
-/* 99.76% (264 bytes / 66 insns = retail's exact size; ONE instruction differs).
-   R526 rewrote this from the R499 body (93.00) to retail's head: `streamIndex`
-   is now an s32 copy of the s16 global, so gcc emits the `move s1,s0` retail
-   has, and fileIndex's addiu stays after the ArchiveSetIndex call. Three edits
-   did it: (a) `u_long scratch[2]` declared first - retail's frame is 0x28 with
-   saves at 0x18/0x1C/0x20 and NO $sp access below 0x18 anywhere in the stub, so
-   those 8 bytes are an expand-time array local (lever j-an-unused-local-array-is;
-   it took the frame 0x20 -> 0x28 and every save onto retail's slot);
-   (b) the loop spelled `count = 0; if (streamIndex + 1 > 0) { do { ...;
-   count++; } while ((count - 1) < streamIndex); }` - an explicit guard plus the
-   minus-one test is the only spelling measured that keeps retail's
-   two-instruction guard AND stops loop.c hoisting the bound; (c) the inner scan
-   unchanged.
-   THE RESIDUAL is the back-edge comparison alone: retail `addiu v0,s1,1` then
-   `slt v0,a1,v0`, ours `addiu v0,a1,-1` then `slt v0,v0,s1` - same two insns,
-   only which operand carries the constant. Every spelling that writes
-   `count < streamIndex + 1` (for loop, do-while, with or without the guard)
-   lets cse/loop.c hoist `addiu s0,s1,1` into the preheader, which also rotates
-   the head back. Measured this round: `count < streamIndex + 1` 93.00 (252
-   bytes), `count <= streamIndex` 94.88 (256, head right but the guard
-   degenerates to `bltz s1`), `(count - 1) < streamIndex` without the dead array
-   97.21 (260), this body 99.76 (264). try_flags this round on the
-   `streamIndex + 1` body: gcc-2.6.0 92.91, gcc-2.7.2-cdk 92.77, and 2.6.0 also
-   drops already-matched neighbours (FieldAllocActorData 86.62,
-   FieldUpdateActorMovement 96.54), so this is not a preset question.
-   permute.sh 4 min from this body: PERMUTER_NONE base=20 best=20.
-   R535: the residual is loop.c HOISTING `streamIndex + 1`, and a goto loop
-   (which gets no NOTE_INSN_LOOP_BEG, so loop.c never runs) reproduces retail's
-   back edge exactly - `addiu v0,s1,1` / `slt v0,a1,v0` / `bnez` - at 96.82%
-   (264 bytes, 66 insns). Same source, same two-line test: `if (streamIndex + 1
-   > 0) { pTable = g_FieldSedsEntries; scan: pEntry = i + pTable; while (1) {
-   if (pEntry->frameOffset == 0xFFFF) break; pEntry++; i++; } i++;
-   g_FieldSedsEntryIndex = i; count++; if (count < streamIndex + 1) goto scan; }`
-   (the `pTable` local is needed because nothing hoists the base without loop.c).
-   What it costs is the OTHER half of loop.c: retail's loop is strength-reduced
-   (`sll v0,a0,2` in the preheader and in the latch delay slot, the head is only
-   `addu v1,v0,a3`), while the goto body re-forms `sll`+addr at the top. So
-   100.00 needs loop.c's hoisting/strength reduction for the base and the
-   0xFFFF sentinel AND no hoist for `streamIndex + 1` - contradictory in 2.7.2,
-   which is why every spelling of the test (`count < streamIndex + 1`,
-   `streamIndex + 1 > count`, `count <= streamIndex`, for-loop, do-while, with
-   and without the explicit guard) collapses to the same 252-byte 63-insn body
-   with `addiu s0,s1,1` shared between the guard and the latch; the bare
-   `for (count = 0; count < streamIndex + 1; count++)` form is worst (92.91) - it
-   also pushes the frame to 0x30 for an extra spill.
-   Earlier rounds (bare for-loop body at 93.00): gcc copy-propagated the s16/s32
-   pair in every spelling tried (s16+s32, (s32)/(u16) casts, both s16), the
-   redundant `move s1,s0` only appears with the `<=` / minus-one comparison
-   form, and -O3 / 2.6.0 / cdk all measured the same hoist.
-*/
-// R576 RE-MEASURED the door: a GOTO outer loop (no loop.c on the outer, so nothing hoists the bound) gives retail's back edge EXACTLY - addiu v0,s1,1 / slt v0,a1,v0 / bnez - at retail's 264 bytes / 66 insns, 96.82%; its only residue is the outer-body head order (retail: lui/addiu a3, li a2, sll, addu; goto: lui/addiu a3, sll, addu, li a2 - the inner scan's hoisted 0xFFFF lands after the address sum) plus the addu order (pTable local = base-first addu v1,a3,v0 vs retail index-first addu v1,v0,a3). Fixing the addu order with the offset-first cast sum over a pTable local (pEntry = (T*)(i * sizeof(T) + (u32)pTable)) DOES give retail's addu v1,v0,a3, but the base materialisation then moved BEFORE the guard (90.91%). do-while+guard body (below) = 99.76, addu/li a2 right, latch wrong; permute.sh 4 min: PERMUTER_NONE base=20 best=20 (1849 iters, third run on this body). The two halves are one pass apart: move_movables on the OUTER loop is what hoists both the inner scan's li a2 and the latch's streamIndex+1, and retail has the first hoisted and the second not.
-/*
 void func_80085788(void) {
-    u_long scratch[2];
+    u_long scratch[2]; // unused: reproduces retail's 0x28 frame
     s16 streamId;
     s32 streamIndex;
     s32 fileIndex;
     s32 count;
     s32 i;
+    s32 sentinel;
     FieldUnk800AE060* pEntry;
+    FieldUnk800AE060* pTable;
     SoundFile* pSoundFile;
 
     streamId = g_FieldStreamId;
@@ -3091,7 +3044,7 @@ void func_80085788(void) {
     streamIndex = streamId;
     SoundStopAllElements();
     ArchiveSetIndex(ARCHIVE_DIR_FIELD_WDS, 0);
-    fileIndex = streamIndex + 0x115;
+    fileIndex = streamIndex + FIELD_STREAM_SEDS_FILE_ID;
     pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(fileIndex), 1);
     g_FieldSedsFile = pSoundFile;
     ArchiveReadFileToBuffer(fileIndex, pSoundFile, 0, 0x80);
@@ -3102,22 +3055,26 @@ void func_80085788(void) {
     i = 0;
     count = 0;
     if (streamIndex + 1 > 0) {
-        do {
-            pEntry = &g_FieldSedsEntries[i];
-            while (1) {
-                if (pEntry->frameOffset == 0xFFFF) {
-                    break;
-                }
-                pEntry++;
-                i++;
+        pTable = g_FieldSedsEntries;
+        sentinel = 0xFFFF;
+    scan:
+        pEntry = (FieldUnk800AE060*)(i * sizeof(FieldUnk800AE060) + (u32)pTable);
+        while (1) {
+            if (pEntry->frameOffset == sentinel) {
+                break;
             }
+            pEntry++;
             i++;
-            g_FieldSedsEntryIndex = i;
-            count++;
-        } while ((count - 1) < streamIndex);
+        }
+        i++;
+        g_FieldSedsEntryIndex = i;
+        count++;
+        if (count < streamIndex + 1) {
+            goto scan;
+        }
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80085788);
+}
+
 
 
 
