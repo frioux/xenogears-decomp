@@ -72,7 +72,7 @@ typedef struct {
 extern void WorldMapInitGfxEnv(void);
 extern void WorldMapDrawFadeFrames(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
 extern void WorldMapLoadTextureClut(void);
-extern void func_800978FC(void);
+extern void WorldMapInitTilePrimBuffers(void);
 extern void WorldMapInitPrimTemplateBuffers(void);
 extern void WorldMapAllocSemiTransPrimBuffers(void);
 extern void WorldMapAllocSpritePrimBuffers(void);
@@ -523,7 +523,7 @@ void WorldMapExitMenuMode(void) {
     DrawSync(0);
     HeapFree(g_WorldMapSavedVramTexture);
     HeapFree(g_WorldMapSavedVramStrip);
-    func_800978FC();
+    WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocSemiTransPrimBuffers();
     WorldMapAllocSpritePrimBuffers();

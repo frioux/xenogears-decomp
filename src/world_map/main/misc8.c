@@ -267,7 +267,7 @@ extern void WorldMapInitSpriteGroupTables(void);
 extern void SoundAddSedsEntry(void *);
 extern int ArchiveSetIndex(int, int);
 extern void WorldMapAddSlot(void *, void *);
-extern void func_800978FC(void);
+extern void WorldMapInitTilePrimBuffers(void);
 extern void WorldMapInitPrimTemplateBuffers(void);
 extern void WorldMapAllocSemiTransPrimBuffers(void);
 extern void WorldMapInitRandomTimers(void);
@@ -501,7 +501,7 @@ void WorldMapInitializeScene(void) {
     WorldMapAddSlot((void *)func_8008390C, (void *)func_80083A00);
     WorldMapAddSlot((void *)WorldMapSetActorPosition, (void *)WorldMapUpdateSlotSpriteGroups);
     WorldMapAddSlot((void *)WorldMapEnterNop, (void *)WorldMapUpdateFrameWithParticles);
-    func_800978FC();
+    WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocSemiTransPrimBuffers();
     WorldMapInitRandomTimers();

@@ -206,7 +206,7 @@ extern s32 WorldMapGetQueuedLoadCount(void);
 extern void WorldMapUpdateLoadQueue(void);
 extern s32 Vsync(s32 arg0);
 extern void WorldMapAddSlot(void *p0, void *p1);
-extern void func_800978FC(void);
+extern void WorldMapInitTilePrimBuffers(void);
 extern void WorldMapInitPrimTemplateBuffers(void);
 extern void WorldMapAllocSemiTransPrimBuffers(void);
 extern void WorldMapInitRandomTimers(void);
@@ -902,7 +902,7 @@ void WorldMapInitializeModeWithGroupActors(void) {
     WorldMapAddSlot((void *)WorldMapInitGroup13Actor, pScratch);
     WorldMapAddSlot((void *)WorldMapInitGroup16Actor, (void *)WorldMapUpdateGroup16Actor);
     WorldMapAddSlot((void *)WorldMapEnterNop, (void *)WorldMapUpdateFrameWithParticles);
-    func_800978FC();
+    WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocSemiTransPrimBuffers();
     WorldMapInitRandomTimers();

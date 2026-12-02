@@ -455,7 +455,7 @@ extern void WorldMapInitSpriteGroupTables(void);
 extern void SoundAddSedsEntry(void* pSeds);
 extern s32 ArchiveSetIndex(s32 arg0, s32 arg1);
 extern void WorldMapAddSlot(void* p0, void* p1);
-extern void func_800978FC(void);
+extern void WorldMapInitTilePrimBuffers(void);
 extern void WorldMapInitPrimTemplateBuffers(void);
 extern void WorldMapAllocSemiTransPrimBuffers(void);
 extern void WorldMapInitRandomTimers(void);
@@ -525,7 +525,7 @@ void WorldMapInitializeMode(void) {
     WorldMapAddSlot((void*)func_8007756C, (void*)WorldMapUpdateFrameWithScrollInput);
     WorldMapAddSlot((void*)WorldMapInitSlotAngleStep8, (void*)WorldMapUpdateSlotRotationMatrices);
     WorldMapAddSlot((void*)WorldMapModeInitNop, (void*)WorldMapUpdateFrameWithSlotProjection);
-    func_800978FC();
+    WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocSemiTransPrimBuffers();
     WorldMapAllocSpritePrimBuffers();
@@ -790,7 +790,7 @@ void WorldMapInitializeModeWithSound(void) {
     WorldMapAddSlot((void*)WorldMapResetActorSlotWithSound, (void*)func_80077E68);
     WorldMapAddSlot((void*)WorldMapInitActorAtScrollPosition, (void*)WorldMapUpdateActorScrollAndGroupRotations);
     WorldMapAddSlot((void*)WorldMapEnterNop, (void*)WorldMapUpdateFrameWithParticles);
-    func_800978FC();
+    WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocSemiTransPrimBuffers();
 }

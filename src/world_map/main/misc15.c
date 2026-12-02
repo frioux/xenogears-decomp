@@ -582,7 +582,7 @@ void WorldMapUpdateSlots(void) {
 // Resets both tile prim buffers for the whole runtime: they are allocated once
 // here and only ever read afterwards.
 extern u8 *g_WorldMapTilePrimBufferSlots[] __asm__("g_WorldMapTilePrimBuffer");
-void func_800978FC(void) {
+void WorldMapInitTilePrimBuffers(void) {
     u8 **ppBuffer;
     u8 *pBuffer;
     u8 *pSlot;

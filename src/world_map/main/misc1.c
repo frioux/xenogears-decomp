@@ -650,7 +650,7 @@ extern void* SoundCreateAudioManagerOnHeap(void* pFile);
 extern void SoundPlayAudioManager(void* pManager, s32 volume, s32 arg2);
 extern void SoundReloadAudioManagerSamples(void* pManager, s32 volume, s32 arg2);
 extern void WorldMapInitSpriteGroupSprites(s32 arg0, s32 arg1, s32 arg2);
-extern void func_800978FC(void);
+extern void WorldMapInitTilePrimBuffers(void);
 extern void WorldMapInitPrimTemplateBuffers(void);
 extern void WorldMapAllocSemiTransPrimBuffers(void);
 extern void WorldMapAllocSpritePrimBuffers(void);
@@ -876,7 +876,7 @@ void func_80072238(void) {
         WorldMapInitSpriteGroupSprites(0xE, 0, 0);
         g_FieldPlayerWalkmeshMaterial = 1;
     }
-    func_800978FC();
+    WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocSemiTransPrimBuffers();
     WorldMapAllocSpritePrimBuffers();

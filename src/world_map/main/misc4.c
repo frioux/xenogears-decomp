@@ -286,7 +286,7 @@ extern s32 WorldMapInitActorRotationMatrix(s32);
 extern s32 WorldMapUpdateActorTerrainHeight(s32);
 extern void WorldMapModeInitFadeRect(void);
 extern void func_800925A0(void);
-extern void func_800978FC(void);
+extern void WorldMapInitTilePrimBuffers(void);
 extern void WorldMapInitPrimTemplateBuffers(void);
 extern void WorldMapAllocSemiTransPrimBuffers(void);
 extern void WorldMapInitRandomTimers(void);
@@ -673,7 +673,7 @@ void WorldMapInitializeModeWithTerrainActors(void) {
     WorldMapAddSlot(WorldMapReturnThree, WorldMapUpdateObjectAPosition);
     WorldMapAddSlot(WorldMapInitActorRotationMatrix, WorldMapUpdateActorTerrainHeight);
     WorldMapAddSlot(WorldMapEnterNop, WorldMapUpdateFrameWithParticles);
-    func_800978FC();
+    WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocSemiTransPrimBuffers();
     WorldMapInitRandomTimers();
@@ -1396,7 +1396,7 @@ void WorldMapInitializeModeWithScaledGroups(void) {
     WorldMapAddSlot(WorldMapInitReturnThree, WorldMapActivateSpriteGroup9Timed);
     WorldMapAddSlot(WorldMapInitGroup0Actor, WorldMapUpdateGroup0Actor);
     WorldMapAddSlot(WorldMapEnterNop, WorldMapUpdateFrameWithParticles);
-    func_800978FC();
+    WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocSemiTransPrimBuffers();
     WorldMapInitRandomTimers();

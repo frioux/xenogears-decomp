@@ -267,7 +267,7 @@ extern void *g_WorldMapSoundBankBuffer;
 extern u8 g_SoundBankLoadBuffer[];
 extern void *SoundCreateAudioManagerOnHeap(void *pBankBuffer);
 extern void WorldMapAddSlot(WorldMapSlotFunc pInit, WorldMapSlotFunc pUpdate);
-extern void func_800978FC(void);
+extern void WorldMapInitTilePrimBuffers(void);
 extern void WorldMapInitPrimTemplateBuffers(void);
 extern void WorldMapAllocSemiTransPrimBuffers(void);
 extern void WorldMapAllocSpritePrimBuffers(void);
@@ -535,7 +535,7 @@ void WorldMapInitializeFadeMode(void) {
     WorldMapAddSlot(WorldMapInitFadePrims, WorldMapUpdateFadeQuads);
     WorldMapAddSlot(WorldMapResetSlotColorFade, WorldMapFillFadeTable);
     WorldMapAddSlot(WorldMapEnterNop, WorldMapUpdateFrameWithParticles);
-    func_800978FC();
+    WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocSemiTransPrimBuffers();
     WorldMapInitRandomTimers();
@@ -1225,7 +1225,7 @@ void WorldMapInitializeScriptMode(void) {
     WorldMapAddSlot(pSpriteSetInit, pSpriteSetUpdate);
     WorldMapAddSlot(WorldMapReturnSuccess, WorldMapWaitForQueueDrain);
     WorldMapAddSlot(WorldMapInitNop, WorldMapUpdateFrame);
-    func_800978FC();
+    WorldMapInitTilePrimBuffers();
     WorldMapInitPrimTemplateBuffers();
     WorldMapAllocSemiTransPrimBuffers();
     WorldMapAllocSpritePrimBuffers();
