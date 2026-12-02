@@ -1834,6 +1834,15 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A9FF0);
    (asm/lib_gear/matchings/main/main/LibGearFreeModel.s, 0x801E8104/0x801E816C),
    so the pattern is reachable in that function's pseudo numbering, not in this
    one's.
+   Round 563 (re-un-parked and re-measured, not stale): 99.90 again, 204/204 insns,
+   816 bytes = retail's exact size. A third permuter run (2303 iterations,
+   base=20 best=20, PERMUTER_NONE) agrees with the other two. New evidence that
+   the residual is the function's pseudo numbering and not the construct: an
+   isolated cc1_probe snippet with just the two-arm shape (range test, pSprites
+   test, FreeAll/ByTag/HeapFree, calls kept) emits the dying-base reuse at BOTH
+   sites - "lw $2,0($16) / lw $2,4($3) / beq $2,$0" - under this same cc1, so no
+   amount of respelling the site can hand that compare qty $a1; it was decided
+   earlier in the function. Park on this shape.
 */
 /*
 void func_800A9FF0(s32 arg0) {
