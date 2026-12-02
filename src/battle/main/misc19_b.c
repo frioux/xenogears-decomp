@@ -198,41 +198,36 @@ void BattleInitItemInventoryAndConditionMasks(void) {
     g_GameState.conditionRows[10].unk1B = 7;
 }
 
-// PARKED 97.74% (536 bytes = retail's size, 134 insns, 94 differing lines, all register names).
-// Round 565: the loop pointer is now spelled index-first,
-// (BattleTableEntry*)(i * sizeof(BattleTableEntry) + (u32)g_BattleCurWorkBlock), which
-// reproduces retail's 'addu a2,a1,v1' operand order (base-first &g_BattleCurWorkBlock->slots[i]
-// gives 'addu v1,v1,v0') and moves 97.70 -> 97.74 at the same 536 bytes. This supersedes the
-// round-556 note's 'the cast spelling fixes only the addu operand order' (it is worth 0.04).
-// Re-measured this round on THIS body: 2.7.2 97.74 / 2.6.0 97.96 / 2.7.2-cdk 94.63, so no
-// preset closes it - 2.6.0 does fix the mflo scratch (lever
-// f-a-27x-mflo-destination-is-a-reload-scratch-not-an-allocno) and still sits 2.0 out.
-// The rest is the round-556 note, still accurate:
-// Round 556: the two slot-flag reads are now spelled with retail's OWN symbol,
-// g_BattleSlotConditions[i][0] (the extern sibling units misc18/misc19_r1 use), not
-// g_BattleWorkBlock[i].state.flags. That reproduces retail's per-reference
-// lui $at / addu $at / lbu 0($at) form AND retail's relocation (0x800CCE42, addend 0)
-// and is worth 97.55 -> 97.70 at the same size, 108 -> 96 differing lines. The round-306
-// note's claim that the g_BattleWorkBlock spelling was the one that reproduced the $at
-// form is superseded.
-// The second *arg0 read still needs the volatile-lvalue cast, or gcc CSEs it away where
-// retail reloads it after the mult; that is what brings the body to retail's 536 bytes.
-// Unit screen (round 556, try_flags --all --gcc gcc-2.6.0-psx) is still MIXED, so the
-// 2.6.0 preset is not available: BattleResetSlotEffectWords 99.64,
-// BattleDecrementGearPartUse 99.79, BattleInitItemInventoryAndConditionMasks 99.38,
-// BattleSetCommandCodeForSlotKindFlag 99.96 (only BattleResetActorStats and
-// BattleSetActorScaledHp stay 100.00); this body is 97.96 under 2.6.0 anyway.
-// Remaining = three register-only residuals, each proven unreachable in an earlier round:
-// (1) the loop's caller-saved rotation - retail count=$a0, the i*0x170 temp=$a1, p=$a2;
-// ours temp=$a0, p=$a1, count=$a2. 2.6.0's allocno order vs 2.7.2's priority sort;
-// lever a-whole-caller-saved-rotation-in-a-counting-loop records this function.
-// (2) the tail's callee-saved mirror - retail limit=$s0 / drop=$s1 / arg0=$s2, ours
-// arg0=$s0 / drop=$s1 / limit=$s2. The -da dump gives arg0 6 refs / 97 insns live
-// (0.495) against limit 3 / 34 (0.353), so no declaration order or width moves it.
-// (3) the three mfhi/mflo read-backs - retail reads them in place, 2.7.2 writes a
-// reload scratch ($t1); lever a-27x-mflo-destination-is-a-reload-scratch-not-an-allocno.
-// Also measured dead: i before count, max/cur at function scope, max/cur assignment
-// order (cur first), u8 drop.
+// PARKED 97.74% (536 bytes = retail's size, 134 insns, 96 differing lines, every one a
+// register name). Residual = three allocator placements, each already closed either by
+// arithmetic on retail's own stream or by a measured probe:
+// (1) the loop's caller-saved rotation - retail count=$a0, temp i*0x170=$a1, p=$a2;
+// ours temp=$a0, p=$a1, count=$a2. temp and p are block-local (local-alloc hands them
+// out in its scan order) and count is loop-carried (global-alloc), so the rotation is
+// local-alloc's scan start, not a priority quotient a spelling can move; lever
+// a-whole-caller-saved-rotation-in-a-counting-loop records this function.
+// (2) the tail's callee-saved mirror - retail limit=$s0 / drop=$s1 / arg0=$s2; ours
+// arg0=$s0 / drop=$s1 / limit=$s2. -dl gives arg0 6 refs over 97 insns (0.495) against
+// limit 3 over 34 (0.353); retail's order needs limit two references higher (two more
+// instructions than retail's 536 bytes) or arg0's live range under 61 of its 97.
+// (3) the three mfhi/mflo read-backs - retail reads them in place (mflo v1), 2.7.2
+// writes a reload scratch (mflo t1); lever
+// a-27x-mflo-destination-is-a-reload-scratch-not-an-allocno.
+// Measured dead over rounds 426/556/565/576, do not repeat: i declared before count;
+// max/cur hoisted to function scope; max/cur assignment order (cur first); u8 drop;
+// base-first &g_BattleCurWorkBlock->slots[i] (97.70 - it also loses retail's
+// addu a2,a1,v1 operand order) against the index-first cast kept below (97.74); the two
+// flag reads as g_BattleWorkBlock[i].state.flags (97.55 - loses retail's
+// lui $at / addu $at form) against the g_BattleSlotConditions[i][0] extern the sibling
+// units misc18/misc19_r1 use (kept); an empty do-while barrier at the top of the
+// function re-ranks block-locals only and cannot reach a loop-carried counter.
+// The second *arg0 read needs the volatile-lvalue cast or gcc CSEs it away and the body
+// comes out 4 bytes short of retail. Preset: this body scores 2.7.2 97.74 / 2.6.0 97.96
+// / 2.7.2-cdk 94.63, and the unit screen under 2.6.0 is MIXED (BattleResetSlotEffectWords
+// 99.64, BattleDecrementGearPartUse 99.79, BattleInitItemInventoryAndConditionMasks
+// 99.38, BattleSetCommandCodeForSlotKindFlag 99.96, only BattleResetActorStats and
+// BattleSetActorScaledHp stay 100.00), so the preset switch that would fix (3) is not
+// available for this file. Round 576 re-measured all of the above: unchanged.
 /*
 void func_8009B46C(u16* arg0) {
     u8 count = 0;
@@ -294,6 +289,7 @@ void func_8009B46C(u16* arg0) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc19_b", func_8009B46C);
+
 
 
 
