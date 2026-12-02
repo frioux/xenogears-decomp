@@ -891,7 +891,24 @@ extern u8 ControllerStickToAnalogY(s32 buttonState);
    extra `lui 0x2 / and` (99.39, 1976). The reuse spelling that does bring
    retail's `lw a0/and a0,a0,v1` pair back still lands the AND's result in $v1,
    i.e. the nesting argued in (1) again, and no permuter leg is left on it (three
-   runs, all base == best). */
+   runs, all base == best).
+   ROUND 561 closed half of (1) with the round-548 lever, in this function's form:
+   naming the flags LOAD into a local that is redefined later (`enabled = p->flags;`
+   above the RMW - `enabled` is unconditionally reassigned in both arms of the
+   `p->flags & 0x100` test below, so the value is dead and the program is unchanged)
+   pushes the mask constant OUT of $a0 into $v1, i.e. retail's `lui v1,0xfffd /
+   ori v1,v1,0xffff / and a0,a0,v1` pair appears, 99.50 -> 99.54% and 12 -> 8
+   differing lines at retail's exact 1972 bytes / 491 insns (found by a 4-minute
+   permuter run, 1483 iterations, base=110 best=90). It does NOT close the block:
+   the named load's next definition is past the released-check calls, so global-alloc
+   keeps it in $s3 and retail's two block-locals become `lw s3,208(s0) / and v1,s3,v1 /
+   or v1,v1,v0 / sw v1,208(s0)`, the store landing one slot before `lw v1,252(s0)`.
+   The two halves of (1) are mutually exclusive by construction: the mask needs the
+   load NOT block-local in that block, and the load's $a0 needs it block-local. A
+   second permuter run from this body (997 iterations, base=90 best=90) is
+   PERMUTER_NONE, and no `mem & const` spelling moves the mask's pseudo below the
+   load's (see (1)). Parked at 99.54 rather than 99.50 because it is the closer
+   instruction diff at the same size; keep the `enabled = p->flags;` line. */
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc3", func_80076884);
 /*
 s32 func_80076884(BattleActor* p) {
@@ -945,7 +962,8 @@ s32 func_80076884(BattleActor* p) {
         } else {
             p->facingOffset = p->sideBaseAngle;
         }
-        p->flags = (p->flags & ~0x20000) | ((g_BattleCameraSpinDirection & 1) << 17);
+        enabled = p->flags;
+        p->flags = (enabled & ~0x20000) | ((g_BattleCameraSpinDirection & 1) << 17);
         p->facingAngle += BATTLE_ANGLE_HALF_TURN;
         p->angleOffset += BATTLE_ANGLE_HALF_TURN;
     }
@@ -1126,6 +1144,7 @@ s32 func_80076884(BattleActor* p) {
         }
     }
 }*/
+
 
 
 extern u8 g_BattleFacingUpdateEnabled;
