@@ -251,7 +251,20 @@ extern u8 D_800CEF23[];
      `i++, bufOff += 4` in the for-clause) rather than a plain `bufs[i]`, which makes loop.c derive
      a pointer biv off a neighbour local.
    Presets measured on this function: gcc-2.7.2 91.01, gcc-2.7.2-cdk 80.09, 2.6.0 with -G0 91.38,
-   so the unit's XenoBattle260 preset is right and no preset switch is owed here. */
+   and -O3 under 2.6.0 is byte-identical to -O2, so the unit's XenoBattle260 preset is right and no
+   preset switch is owed here.
+   Round 566 re-measured this body after un-parking (94.05%, 1448 bytes, 362 insns) and closed four
+   more axes: the declaration order of slotOff/rowOff/off/sumOff, and a named flag byte
+   (`u8 slotFlags = g_BattleSlotFlags[arg0 * 8];` feeding the first `if`), are each BYTE-IDENTICAL.
+   Worse: `u32 slot = arg0;` used at every masked site is 91.86 / 1424 bytes / 356 insns -- one
+   register for the zero-extended slot deletes both per-loop `andi`s and two more, so retail's three
+   separate masks in one body prove the parameter really is the u8 one masked per use; a
+   `do { } while (0);` around the third loop's bank if/else is 88.39.
+   The two remaining insns are ONE decision made in opposite directions: retail's third loop still
+   has $s5 free and yet does NOT hoist the Bank14 base (its `lui at / addu at,at,s4 / lbu` is
+   re-formed every iteration), while our compile only has a free $s6 because it declines to keep the
+   masked slot in a register -- and loop.c spends it on that base. So neither residual frees the
+   register the other one needs, and a spelling that closed one would not move the second. */
 /*
 void func_80091064(u8 arg0) {
     RECT nameRect;
