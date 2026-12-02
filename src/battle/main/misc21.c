@@ -1452,6 +1452,23 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
 */
 
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A1B50);
+/* 99.33% (420 bytes / 105 insns = retail's exact size, 6 differing lines). Round 581: TYPE THE
+   FRAME CURSOR AS THE PARAMETER ITSELF - `void func_800A1B50(BattleSprite*, s16* pFrame)` with the
+   four header reads spelled `((BattleAnimData*)pFrame)->countA` and `pFrame += 12;` - and the
+   parameter's own register becomes the cursor, so gcc emits retail's in-place `addiu a1,a1,24` in
+   the bnez delay slot and the whole prologue matches. 97.90 -> 99.33. That is the same trick that
+   took the twin func_800A1CF4 below from 94.60 to 95.38, and it is NOT one of the spellings the
+   round-462/472 notes measured: they all kept the parameter for the header reads and derived a
+   separate cursor (`pFrame = (s16*)(pData + 1)`, `pData++`, `pBlock++`), which cc1 folds back onto
+   the parameter and then cannot increment in place. Residual, exactly two lines:
+   1. the unk06 temp is allocated $v0 where retail uses $t0 (retail's $t0 is reused as `i`), so the
+     `lh`/`bnez` pair differ in register only. Measured: dropping the unk06 local and testing
+     `((BattleAnimData*)pFrame)->unk06 == 0` inline gives `lhu v0,6(a1)` (the u16 struct field, so
+     the `lh` is lost) at the same 420 bytes - keep the `s16 unk06` local.
+   2. retail's dead `andi v0,t3,0xffff` duplicated into the loop-head bnez delay slot where we emit
+     `nop` (the last insn retail has and we do not; every other insn is a multiset match).
+   Permuter not run this round (lane clock); the two residuals are a single caller-saved hand-out
+   plus its delay-slot fill, which is what a permuter run should attack from THIS body.
 /*
    `andi` is the only non-multiset insn). The remaining delta is register
    identity: pFrame sits in $v1 where retail coalesces it into $a1 (the pData
@@ -1541,8 +1558,7 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A1B50);
    its-block-sets-it, closed in round 462 on this function's identical lib_gear twin
    func_801DEF10 - park the class, do not spell at it. Residual is exactly those two things.
 
-void func_800A1B50(BattleSprite* pSprites, BattleAnimData* pData) {
-    s16* pFrame;
+void func_800A1B50(BattleSprite* pSprites, s16* pFrame) {
     BattleSprite* pSprite;
     BattleBlock* pBlock;
     u16 numA;
@@ -1560,12 +1576,12 @@ void func_800A1B50(BattleSprite* pSprites, BattleAnimData* pData) {
 
     numA = 0;
     numB = 0;
-    unk06 = pData->unk06;
+    unk06 = ((BattleAnimData*)pFrame)->unk06;
     skipFirst = unk06 == 0;
-    countA = pData->countA;
-    countB = pData->countB;
-    animFlags = pData->flags;
-    pFrame = (s16*)(pData + 1);
+    countA = ((BattleAnimData*)pFrame)->countA;
+    countB = ((BattleAnimData*)pFrame)->countB;
+    animFlags = ((BattleAnimData*)pFrame)->flags;
+    pFrame += 12;
     if (skipFirst) {
         v2 = countA + 1;
         pFrame += v2 * 3;
@@ -1607,9 +1623,26 @@ void func_800A1B50(BattleSprite* pSprites, BattleAnimData* pData) {
         }
     }
 }
-// Round 459: re-measured, still 97.90 percent / 420 bytes = retail's 420 / 105 insns. Residual is exactly two things: (a) the pFrame-vs-countA+1-temp register swap - retail addiu a1,a1,24 in the bnez delay slot (pFrame coalesced onto the pData parameter register) with the skip temp in v1; ours puts pFrame in v1 and the temp in a1, an exact swap of the same two registers, all other insns equal; (b) retail's dead duplicated 'andi v0,t3,0xffff' in the loop-head bnez delay slot where we emit nop. Rounds 63-446 already ruled out every statement order, pointer spelling, width (s16/u16/s32 sweep), pData++ forms and two permuter runs (555/555, 360/360); the round-446 allocno dump shows pFrame handled third after pseudos 75/150 and handed v1. Nothing hand-editable is left; this needs a different allocator, not a spelling.
 */
+
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A1CF4);
+/* 95.38% (1148 bytes / 287 insns against retail's 1144 / 286; the +4 is the `nop` below). Round 581:
+   the same parameter-as-cursor spelling as func_800A1B50 above - `s16* pFrame` instead of
+   `BattleAnimData* pData` plus a derived cursor - makes the frame cursor a CALLEE-SAVED value with
+   retail's in-place `addiu s4,s4,24`, so the prologue skeleton is retail's: `move s4,a2` then the
+   four header loads through the cursor and the increment in place. 94.60 -> 95.38. The previous body
+   (parameter kept for the reads, `pFrame = (s16*)(pData + 1);`) measured 94.60% at retail's EXACT
+   1144 bytes / 286 insns, so it is the one that could link; this one is 4 bytes over and cannot.
+   Residual (unchanged in kind, now measured from the better body):
+   1. the callee-saved hand-out is still permuted - retail pPool=$s7 pFrame=$s1 temps=$s2/$s3/$s4
+     absolute=$s5 i=$s6 0xFF=$s8, ours pPool=$s5 pFrame=$s4 temps=$s1/$s2/$s3 absolute=$s7 (and the
+     prologue save order follows it);
+   2. the `lhu t0,12(s4)` load delay is a `nop` where retail fills it with `lh s6,6(s1)` - retail's
+     unk06 temp lands in $s6 (reused later as `i`), ours in $v0, i.e. residual 1 again;
+   3. the block-selection skeleton: retail holds the queued block in `$a0` (`lw v0,0(s0)` /
+     `beqz v0,ALLOC` / `move a0,v0` in the delay slot / `lbu v0,3(a0)` / `beq v0,s8,DONE` / `j INIT`),
+     ours keeps it in `$a1` and loses the delay-slot copy, which is the missing instruction.
+   4. `lbu 0x8C(sp)` / `lbu 0x90(sp)` / `lhu 0x10(sp)` narrow stack-arg reloads still come out `lw`.
 /* 86.05% (1136 bytes vs retail's 1144; the structure below is CONFIRMED - every call,
    branch and store of retail has a counterpart, and every branch target in our compile is
    one of retail's own targets). What is left is two things: an allocno permutation and a
@@ -1695,11 +1728,10 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A1CF4);
    allocnos - a 3x gap on terms retail's own instruction stream pins, so read that dump before
    trying another spelling. Residual 2 stays the narrow stack-argument reloads (retail
    lbu 0x8C(sp) / lbu 0x90(sp) / lhu 0x10(sp), ours lw): blocked lever j-a-narrow-stack-argument-is.
-s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData* pData, u32 frames,
+s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u32 frames,
                   u32 absolute, u32 blockFlags, u32 tag) {
     BattleBlock* pBlock;
     BattleSprite* pSprite;
-    s16* pFrame;
     u16 countA;
     u16 numA;
     u16 countB;
@@ -1707,6 +1739,7 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData
     u16 numSprites;
     u16 animFlags;
     s16 unk06;
+    s32 skipFirst;
     s32 v0;
     s32 v1;
     s32 v2;
@@ -1719,12 +1752,13 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData
     numB = 0;
     absolute &= 1;
     blockFlags &= 1;
-    countA = pData->countA;
-    unk06 = pData->unk06;
-    countB = pData->countB;
-    animFlags = pData->flags;
-    pFrame = (s16*)(pData + 1);
-    if (unk06 == 0) {
+    countA = ((BattleAnimData*)pFrame)->countA;
+    unk06 = ((BattleAnimData*)pFrame)->unk06;
+    skipFirst = unk06 == 0;
+    countB = ((BattleAnimData*)pFrame)->countB;
+    animFlags = ((BattleAnimData*)pFrame)->flags;
+    pFrame += 12;
+    if (skipFirst) {
         pFrame += (countA + 1) * 3;
     }
     numSprites = pSprites->count - 1;
