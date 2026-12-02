@@ -5,40 +5,45 @@
 
 typedef s32 (*ArchiveCompareFn)(u8* pA, u8* pB);
 
-/* PARKED 99.94 (round 542, un-parked and re-measured LIVE, whole first diff
+/* PARKED 99.94 (round 563, un-parked and re-measured LIVE, whole first diff
    read): 316 bytes / 79 insns = retail's exact size and an identical
-   instruction STREAM. The one differing line is a real 4-BYTE BRANCH
-   DISPLACEMENT, not a label name: the inner loop's back edge is `bnez v0,+0x74`
-   in retail (the mflo hazard nop at the loop head) and `+0x78` here (the
-   `mult s2,s3`), so the bytes differ and check_bin can never pass - this is not
-   an objdiff artifact.
-   MECHANISM re-verified against the maspsx source: cc1 emits
-     mult $20,$18 / mflo $8 / addu $17,$8,$22 / $L8: / mult $18,$19
-   and in `_handle_mflo_mfhi`'s next_next-is-mult branch
-   (tools/maspsx/maspsx/__init__.py) the follower is appended together with its
-   nop (`res.extend([expand_move(inst), "nop  # DEBUG..."])`) while the
-   collected `$L8:` line is appended only on the NEXT while-iteration, so the
-   hazard nop always lands before the label. Retail's assembler used the
-   opposite convention (maspsx itself emits label-then-nop in its other handler,
-   _handle_nop_before_next_instruction), so only a maspsx change closes this,
-   which is out of bounds for a unit. See lever c-a-loop-label-lands-after.
+   instruction STREAM. The only differing line is a real 4-byte BRANCH
+   DISPLACEMENT: the inner loop's back edge targets the loop-head hazard nop in
+   retail (bnez v0,+0x74) and the loop-head mult here (+0x78), so the bytes
+   differ and check_bin can never pass - not an objdiff artifact.
+   MECHANISM proved at the artifact level this round. cc1's own output
+   build/src/slus_006.64/system/archive_b.c.s lines 79-85 is
+     mult $20,$18 / mflo $8 / #nop / #nop / addu $17,$8,$22 / $L8: / mult $18,$19
+   and in maspsx `_handle_mflo_mfhi`'s next_next-is-mult branch
+   (tools/maspsx/maspsx/__init__.py, res.extend([expand_move(inst), "nop ..."]))
+   the follower and its nop are appended as one unit, so the collected $L8: line
+   falls into the generic `elif not inst.startswith("#")` append on the NEXT
+   while-iteration and the nop always precedes the label. maspsx's OTHER handler
+   `_handle_nop_before_next_instruction` (same file, the is_label(label) branch)
+   does the opposite - label then nop - which is what retail's assembler did
+   here. Uniqueness check, so the fix is provably isolated: this is the ONLY
+   label-then-nop-then-mult site in the whole retail asm tree, and the ONLY
+   label-directly-before-mult-after-mflo site among the repo's 261 cc1 outputs.
+   So one maspsx change (collect a following label before appending the nop in
+   the mflo branch) closes it and cannot move another unit's bytes; tools/maspsx
+   is off limits for a unit, so the fix belongs to a lane allowed to touch it.
    The label has exactly three reachable positions: after the nop (this body,
-   99.94), at the addu (wrong back edge, 4 bytes the other way), before the nops
-   (the next-is-mult branch, which emits TWO nops and costs 8 bytes).
+   99.94), at the addu (back edge wrong the other way), before both nops (the
+   next-is-mult branch, TWO nops, +8 bytes).
    SCREENED: Default (2.7.2 -O2 -G8) 99.94, -O3 99.94, -G0 99.94, 2.7.2-cdk
-   95.59 (with and without -G0), 2.6.0 93.54 - the preset is right and no
-   version reaches it.
+   95.59 (with and without -G0), 2.6.0 93.54 - preset is right, no version
+   reaches it.
    Loop shapes measured, each with this same single difference: for(;;)+break,
    for(j=i;j<nCount;j++), an empty do/while at the loop head. Worse: a do/while
-   around the three memcpys (95.29%/312), if/else+continue (81.78%), a pRow
-   pointer local (97.15%). Permuter 503 and 841 iterations, base=1 best=1 both -
-   its score is dominated by branch-label renaming, so it cannot see this.
+   around the three memcpys (95.29/312), if/else+continue (81.78), a pRow
+   pointer local (97.15%). Permuter 503 and 841 iterations in earlier rounds,
+   base=1 best=1 both - and 1 IS the floor, since the score counts exactly this
+   one differing line, so a further run cannot find anything; none run in 563.
    The body IS a selection sort: pCompare picks the extreme element of
-   [i,nCount) and three memcpys rotate it into slot i through a HeapAlloc'd
-   temp.
+   [i,nCount) and three memcpys rotate it into slot i through a HeapAlloc'd temp.
    The typedef must stay LIVE C above the stub, not inside the park: while a park
-   had swallowed it the body did not compile and every percentage measured for
-   it came from a stale object. Do not re-hunt this one.
+   swallowed it the body did not compile and every percentage measured for it
+   came from a stale object. Do not re-hunt this one as a hand job.
  */
 /*
 void func_80037878(u8* pData, s32 nCount, s32 nSize, ArchiveCompareFn pCompare) {
@@ -64,6 +69,7 @@ void func_80037878(u8* pData, s32 nCount, s32 nSize, ArchiveCompareFn pCompare) 
     HeapFree(pTemp);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_80037878);
+
 
 
 
