@@ -874,6 +874,7 @@ extern void BattleStepEffectColorFadeFromBase(Misc32Task *pTask);
 // both arm store addresses fold onto $a0 (reload reuses the value the argument copy
 // left there) where retail bases them on $s0, and the copy sits 1st in the arm
 // instead of 3rd.
+// REDO ROUND 556 re-measured 91.60% / 100 bytes / 25 insns (retail's size): the only residual is the two arm store bases ($a0 here, retail's $s0) and the argument copy sitting 1st in the arm instead of retail's 3rd. NEW measurement: wrapping the flags update AND the call in do{...}while(0) (the timer store left outside) splits the block the other way - the sw AND the lbu then come out on $s0 (retail's base) but the sb still folds to $a0 because it is the jal's delay-slot fill and must share the jal's block: 75.60%. So both halves of the residual are the one combine_regs decision, and every spelling that defeats it either moves the sb out of the delay slot or needs a second saved register (round 116: 70.36%). The permuter already ran on this body in round 516 (base=70 best=70, PERMUTER_NONE); parked.
 /*
 void func_800BDC14(Misc32Task *pTask) {
     s32 nextTimer;
@@ -887,6 +888,7 @@ void func_800BDC14(Misc32Task *pTask) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc32", func_800BDC14);
+
 
 
 
