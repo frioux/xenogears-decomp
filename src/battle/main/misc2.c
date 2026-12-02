@@ -189,6 +189,14 @@ Tried and measured, do not repeat: the old base-first `g_BattleGraphicsWork + of
 // Re-measured this round at 201 insns / 804 bytes = retail's exact size and instruction count, frame 0x30, saves ra+s0-s4 exact: 89.56%, 92 differing lines, all register allocation in loops 3 and 6 as described above.
 // Preset screen (new this round, closes that leg): gcc-2.7.2-cdk-psx 81.86 and gcc-2.7.2-psx does not compile the unit's own body, so the XenoLibrary 2.6.0 preset is right and the residual is not a compiler-version artefact.
 // Also measured this round, no change: reversing the declaration order of i/off/off2/off3/p/pOT at the top of the body is byte-identical (89.56, same 92 lines), so allocno creation here follows statement order, not declaration order - do not spend a pass on that. Below 99% no permuter run is allowed, so this park is closed unless a lane gets the loop-3/loop-6 allocno assignment from another lever.
+// Permuter run this round (4 min, -j 2): base score 1990 -> best 1478 with a body that wraps loops 2-6 in
+// a do/while(0) and adds a dead `u8 newVar` (`newVar = off += 0xC80;` before the actorSprite block, then
+// `for (i = 0, off = 0x3A88; i < 3; i++, newVar)`), which measures 91.30% but 800 bytes / 200 insns
+// against retail's 804 / 201: one instruction short, so it cannot link. Rejected; the 804-byte body is
+// the one to iterate from. The candidate's allocation change (92 -> 79 differing lines) comes from the
+// statement unit, not from newVar's value, so if this function is reopened, start from the do/while(0)
+// grouping and find the missing instruction (loop 6's address prints `sll a1,0x2` + `addiu v0,1856`
+// where retail has the single `addiu a1,1856`).
 /*
 void func_80073B64(void) {
     s32 i;
