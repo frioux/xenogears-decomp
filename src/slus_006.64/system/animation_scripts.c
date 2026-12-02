@@ -410,6 +410,19 @@ void SpriteSetAnimFile(SpriteData* pSprite, SpriteAnimPackageFileHeader* pAnimPa
 // its flag-word-through-a-temp form is the 60.69 (l). No new best after five scored runs, so the
 // park stands: the five missing instructions are the entry copy into a3 and the two case-arm
 // moves, which need retail's a1-in-place parity chain.
+// ROUND 552 (redo): re-measured 74.33% (668 bytes, 167 insns; retail 688/172) - unchanged and still
+// the five missing copies. New data points, each measured on its own:
+//  (p) preset screen, no compiler fixed it: plain 2.7.2 -O2 73.40, gcc-2.7.2-cdk -O1 63.08,
+//      cdk -O2 with -G0 74.33 (identical - this function touches no gp symbol), so cdk -O2 is
+//      the ceiling and the unit is not mixed.
+//  (q) one permuter run on this body: PERMUTER_BETTER base=4164 best=3510 in 4 minutes, and its
+//      only edit is a temp for the case-2 >=5 arm (pEntry = pAnimation + index * 2, loaded and
+//      added through the temp). Ported and re-measured: 74.33% / 668 / 167 - gcc coalesces the
+//      temp away, so that 'find' is a permuter-metric artefact, not a code change. Do not run
+//      the permuter here again; it has nothing to bite on (the gap is 5 copies, not a shuffle).
+// Conclusion stands: our build reuses a dead call-clobbered temp where retail allocates a fresh
+// register (case-0 move v1,a2; the case-1 a3+a0 and case-2 a0+a3 pairs; the entry id copy into
+// a3), and no source statement puts that live value back.
 /*
 void func_800223B0(SpriteData* pSpriteData, s32 animId) {
     s32 prevGroup;
@@ -496,6 +509,7 @@ void func_800223B0(SpriteData* pSpriteData, s32 animId) {
     *(u32*)((u8*)pSpriteData + 0x3C) = field0x3C;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/animation_scripts", func_800223B0);
+
 
 
 
