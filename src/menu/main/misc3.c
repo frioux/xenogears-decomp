@@ -609,6 +609,29 @@ s32 MenuFindFirstValidSlot(s32 a0) {
 // (see its note) does not transfer here, so read this triple as a quotient-closed
 // caller-saved contest: retail hands a0/a1/a2 out in the order {store value, pMenu,
 // table biv} and this build in the order {pMenu, table biv, store value}.
+// Best attempt: 97.47% (736 bytes / 184 insns = retail's exact size and count; 28 differing lines,
+// all of them in case 1 phase 2) - up from 96.74.
+// Two fixes this round, both in case 2, which is now instruction-identical:
+//   * the card array read is the TYPED field 'g_Menu->menuUnk2->cardStatus[...]', not
+//     '((u8*)&...->cardStatus[0])[...]': the cast spelling makes gcc emit
+//     'addu v0,v0,a2' (index first) where retail has 'addu v0,a2,v0' (base first).
+//   * the +3 is inside the index expression, 'cardStatus[(a1 + 3) / 15]', with 'i = a1 + 3;'
+//     as the first statement of the if body. That makes the magic-constant 'lui v0,0x8888'
+//     the first insn of the case-2 block, so reorg pulls IT into the case-2 dispatch delay
+//     slot (retail) instead of 'addiu a1,a1,3'.
+// NAMED RESIDUAL 1 (26 of the 28 lines): case 1 phase 2's caller-saved triple is rotated.
+// Retail: {store value i+1 -> a0, pMenu -> a1, table biv -> a2}; this build {pMenu -> a0,
+// biv -> a1, value -> a2}. The loops are retail's line for line with a0/a1/a2 rotated, so
+// it is an allocation order tie, not a shape one. Phase 1 of the same case gets a0/a1/a2
+// exactly, and so does case 0, so it is the second (two-load) test that decides the pair.
+// Tried previously and dead: pMenu local vs inline (77.27/83.27), a second block-scoped
+// pointer for phase 2 only (96.55), per-case variable split (transfers to func_801CA480
+// but not here), gcc-2.7.2-cdk (74.56), retail's own i-3 parameterization (92.84/84.65).
+// Tried this round and dead: local declaration order (s32 i; s32 j; MenuUnk2* pMenu; = same
+// 28 lines).
+// NAMED RESIDUAL 2 (2 lines): case 0's phase-2 hit block ('j .L801CA1CC; sw v0,0x4F7C(a0)')
+// is emitted after case 2 here (bne target +0x2a8, retail +0x258) instead of between the
+// case-1 and case-2 blocks. Block placement only; both blocks are byte-identical.
 /*
 void func_801C9EF4(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
@@ -672,8 +695,8 @@ void func_801C9EF4(s32 a0, s32 a1) {
         }
         break;
     case 2:
-        i = a1 + 3;
-        if (((u8*)&g_Menu->menuUnk2->cardStatus[0])[i / 15] != 0) {
+        if (g_Menu->menuUnk2->cardStatus[(a1 + 3) / 15] != 0) {
+            i = a1 + 3;
             if (i < 0x1E) {
                 g_Menu->menuUnk2->selectedSlot = i;
             } else {
@@ -689,6 +712,8 @@ void func_801C9EF4(s32 a0, s32 a1) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C9EF4);
+
+
 
 
 /* Best attempt: 83.27% (668 bytes vs retail's 684). Structure is settled: each case
