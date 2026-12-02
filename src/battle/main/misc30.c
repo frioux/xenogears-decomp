@@ -543,7 +543,7 @@ void func_800B9508(BattleActorSprite* pSprite) {
                 if (((pSprite->flags_0xA8 >> 28) & 3) != 0) {
                     return;
                 }
-                mode = ((pSprite->flags_0xAC.flags & 3) << 2) | (pSprite->flags_0xA8 >> 30);
+                mode = (pSprite->flags_0xA8 >> 30) | ((pSprite->flags_0xAC.flags & 3) << 2);
                 if (((BattleActorSlot*)g_BattleStateWork)[mode].flags != 0) {
                     return;
                 }
@@ -607,11 +607,11 @@ void func_800B9508(BattleActorSprite* pSprite) {
             SpriteSetCallback(pSprite, BattleApplyStateStep);
             pSprite->pAnimState->field_0x8 =
                 BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex)
-                    .slotAnimIds[((pTarget->flags_0xAC.flags & 3) << 2) | (pTarget->flags_0xA8 >> 30)];
+                    .slotAnimIds[(pTarget->flags_0xA8 >> 30) | ((pTarget->flags_0xAC.flags & 3) << 2)];
             if (SpriteAnimPackageTestFlag8000(((SpriteAnimPackage*)pSprite->pVramData)->pFrames) == 0) {
                 if (code >= 0x10) {
                     frames = code - 0x10;
-                    index = ((pSprite->flags_0xAC.flags & 3) << 2) | (pSprite->flags_0xA8 >> 30);
+                    index = (pSprite->flags_0xA8 >> 30) | ((pSprite->flags_0xAC.flags & 3) << 2);
                     mode = ((BattleActorSlot*)g_BattleStateWork)[index].mode;
                     frames += D_800C3630[mode];
                     pSprite->flags_0xAC.bytes.animId = (frames < D_800C3648[mode]) ? 0x1C : 0x11;
@@ -625,7 +625,7 @@ void func_800B9508(BattleActorSprite* pSprite) {
                             SpriteSetSpecialAnimFile((SpriteData*)pSprite, g_BattleActorArchiveBuffer);
                         }
                     }
-                    index = ((pSprite->flags_0xAC.flags & 3) << 2) | (pSprite->flags_0xA8 >> 30);
+                    index = (pSprite->flags_0xA8 >> 30) | ((pSprite->flags_0xAC.flags & 3) << 2);
                     if (g_BattleState->initialActorIndex == index) {
                         SpritePlayAnimation(pSprite, ~code);
                     } else {
@@ -634,9 +634,9 @@ void func_800B9508(BattleActorSprite* pSprite) {
                 }
             } else {
                 SpritePlayAnimation(pSprite, code);
-                index = ((pSprite->flags_0xAC.flags & 3) << 2) | (pSprite->flags_0xA8 >> 30);
-                mode = ((pSprite->pTargetEntitySprite->flags_0xAC.flags & 3) << 2) |
-                       (pSprite->pTargetEntitySprite->flags_0xA8 >> 30);
+                index = (pSprite->flags_0xA8 >> 30) | ((pSprite->flags_0xAC.flags & 3) << 2);
+                mode = (pSprite->pTargetEntitySprite->flags_0xA8 >> 30) |
+                       ((pSprite->pTargetEntitySprite->flags_0xAC.flags & 3) << 2);
                 func_800BC460((1 << index) | (1 << mode));
             }
             g_BattleState->pendingAction = 0;
