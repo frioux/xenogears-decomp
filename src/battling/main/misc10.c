@@ -617,6 +617,42 @@ void BattleActorCreateRotatedPart(Misc10Actor* pActor) {
 // retail position (before typeFlags = 0); 97.37 = pActions read into a local before
 // the pModelScriptOffsets store (permuter find), which makes the pPartTimings
 // load/store adjacent as retail has it.
+// ROUND 583 (redo lane, no C change): re-measured 97.37% / retail's exact 840 bytes
+// with the body live, then ran THIS body's -dl/-dg dump (gcc-2.7.2-psx cc1 on
+// build/src/battling/main/misc10.c.i, unit flags -O2 -G8) and it closes the one
+// question the note above left open, WHY pNode takes $s0: local-alloc decides it, and
+// its live length cannot be moved.
+//   lreg:  "Register 77 used 3 times across 10 insns in block 3; crosses 2 calls"
+//          (77 = pNode; 72 = pActor, 41 refs/107 insns/9 calls; 73 = pData, 10/168/14;
+//          74 = arg2, 7/161/14).
+//   greg:  "12 regs to allocate: 85 83 82 72 86 84 81 109 80 73 76 74", dispositions
+//          "72 in 17  73 in 18  74 in 19 ... 77 in 16" - i.e. 77 already holds $s0
+//          before global-alloc starts, so pActor (72) is pushed to $s1 and pData to
+//          $s2 (retail: pActor $s0, pNode $s1, pData $s2). Every $s0/$s1 line in the
+//          diff and the prologue save order follow from this single hand-out.
+//   Why a GLOBAL pNode would be retail's map: at 3 refs / 10 insns global-alloc would
+//   process it well before 73 (7142) and 74 (3478) and hand it the first callee-saved
+//   register free after pActor's, i.e. $s1 - exactly retail. So the whole function
+//   reduces to "make pNode cross a basic block", and the only reference that can move
+//   is the 0x5C store (the note above already measured that at 95.02 / 852 bytes, 12
+//   bytes too big, so it is not the answer either).
+//   MEASURED THIS LANE: moving `pActor->pModelLink = pNode;` from after the append to
+//   after `pActor->typeFlags = 0;` (the end of block 3) grows the quantity to
+//   "3 times across 11 insns in block 3" and it STAYS local-alloc'd (77 still in $16),
+//   so live-length growth is not the lever either - local-alloc hands a hard register
+//   to essentially every in-block quantity that crosses calls here (block 3's 2-ref
+//   quantities 96/98/99/100/108/110 all get one too). Also measured: the
+//   pModelLink store moved to the end of block 3 (this lane) is the only shape that
+//   changes 77's live length, and it changes the percentage for the worse.
+//   THE REMAINING THREE RESIDUALS ARE ALL THE SAME CLASS, one allocno pair each, and
+//   all are downstream of the same hand-out: (a) the loop's pRow/i (a0/a1 ours, a1/a0
+//   retail), (b) the 0x16x0x16 copy loop's pDst/row and pRead/col (a1/a2 and a0/v1
+//   ours, a2/a1 and v1/a0 retail - four quantities that all tie at 3 refs, so their
+//   order is qty NUMBER, i.e. the original's declaration order), (c) the
+//   pVisiblePartIndices `addu v0,v1,v0` vs retail's `addu v0,v0,v1` (pseudo-number
+//   canonicalisation of a PLUS; seven spellings measured dead in an earlier round).
+//   Nothing here is a spelling gap on this body; do not re-measure the four items
+//   above.
 /*
 void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     RECT rect;
@@ -727,6 +763,8 @@ void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     LoadImage(&rect, (u_long*)(pData->pImage + 0x3E4));
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_80084C88);
+
+
 
 
 
