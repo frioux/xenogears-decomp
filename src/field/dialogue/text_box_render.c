@@ -419,8 +419,9 @@ extern u8 D_800594D5;
 extern u8 D_800594D6;
 extern RECT D_800ADE9C[];
 
-// PARKED 63.05% (re-measured round 458): 1784 bytes against retail 1952, 446
-// instructions against 488. The structure is not missing a block:
+// Round 458 census (best body then was 63.05%: 1784 bytes against retail 1952,
+// 446 instructions against 488; the round-554 note below has the current best).
+// The structure is not missing a block:
 // tools/scripts/m2c_draft.sh produces the same statement order, and m2c reads the
 // same anchor (g_FieldTextBoxes->_pad[0x4A], i.e. symbol plus 0xAC), so what is
 // left is allocation.
@@ -463,10 +464,34 @@ extern RECT D_800ADE9C[];
 // SetSprt/setRGB0 but write w/clut/u/v/h/x/y through the full
 // g_FieldTextBoxes[index].continueArrow.sprites[0].field expression, and see
 // whether each store then rebuilds at instead of using pointer plus offset.
+// PARKED round 554: 63.63%, 1780 bytes (retail 1952), 445 instructions (retail 488).
+// NAMED RESIDUAL: the box base. gcc CSEs it here - 'la $18,g_FieldTextBoxes+0xC4' plus
+// $16 = index*0x498 - and every block is then two instructions (addu $16,$18,off;
+// addu $16,$23,$16). Retail keeps ONLY the scaled index in s0, re-forms
+// 'lui/addiu g_FieldTextBoxes+0xAC' after each call (two instructions) and writes each
+// single-use scalar field with 'lui $at,%hi(sym+off); addu $at,$at,$s0;
+// sh %lo(sym+off)($at)' (three instructions). The at-form is what a single-use store
+// compiles to, so retail's compile did not keep the box base in a register; two
+// instructions per block plus two per scalar store is the whole 42-instruction, 172-byte
+// deficit. Retail's anchor constant is sym+0xAC = box+0xAC, i.e. 0x18 BELOW background
+// (0xC4) and its first use is 'addiu a0,s1,0x18'; no source expression in this body
+// produces 0xAC, so retail formed the element pseudo from a 0xAC constant.
+// Round 554 measured: RECT* pRect = &rect used for all six SetDrawMode args 63.63 /
+// 1780 / 445 (this body, best); plain &rect 63.05 / 1784 / 446.
+// Dead earlier: pointer locals per sub-struct 56.13; walking pointers for all four border
+// arrays plus a RECT pointer 61.54 / 1628 / 407; pRect plus a pHeight walker 61.89.
+// Presets: 2.6.0 66.33, -G0 63.05, 2.7.2-cdk and -O3 do not compile this unit (cc1 exit
+// 33 on another function).
+// NEXT HYPOTHESIS (untested): retail's numbered constants are hoisted into callee-saved
+// registers (s2=0x80, s3=0x8, s4=0xC0 live across calls) and five border addresses are
+// spilled to 0x20..0x40, so its allocator ran under more pressure than this body's -
+// which is what makes it rematerialise the anchor. A body that keeps the repeated 0x80 /
+// 0xC0 / 0x8 literals in named locals would test that.
 /*
 void FieldTextBoxInitializePrimitives(int index) {
     int i;
     RECT rect;
+    RECT* pRect = &rect;
 
     // Background
     SetDrawMode(&g_FieldTextBoxes[index].background.drawModes[0], NULL, 0,
@@ -485,9 +510,9 @@ void FieldTextBoxInitializePrimitives(int index) {
     rect.w = g_FieldContinueArrowFrameRects[0].w;
     rect.h = g_FieldContinueArrowFrameRects[0].h;
     SetDrawMode(&g_FieldTextBoxes[index].continueArrow.drawModes[0], NULL, 0,
-                GetTPage(0, 0, 0x298, 0x1C0), &rect);
+                GetTPage(0, 0, 0x298, 0x1C0), pRect);
     SetDrawMode(&g_FieldTextBoxes[index].continueArrow.drawModes[1], NULL, 0,
-                GetTPage(0, 0, 0x298, 0x1C0), &rect);
+                GetTPage(0, 0, 0x298, 0x1C0), pRect);
     SetSprt(&g_FieldTextBoxes[index].continueArrow.sprites[0]);
     setRGB0(&g_FieldTextBoxes[index].continueArrow.sprites[0], 0x80, 0x80, 0x80);
     g_FieldTextBoxes[index].continueArrow.sprites[0].w = 0xC;
@@ -504,9 +529,9 @@ void FieldTextBoxInitializePrimitives(int index) {
     rect.w = g_FieldCursorFrameRects[0].w;
     rect.h = g_FieldCursorFrameRects[0].h;
     SetDrawMode(&g_FieldTextBoxes[index].cursor.drawModes[0], NULL, 0,
-                GetTPage(0, 0, 0x288, 0x1C0), &rect);
+                GetTPage(0, 0, 0x288, 0x1C0), pRect);
     SetDrawMode(&g_FieldTextBoxes[index].cursor.drawModes[1], NULL, 0,
-                GetTPage(0, 0, 0x288, 0x1C0), &rect);
+                GetTPage(0, 0, 0x288, 0x1C0), pRect);
     SetSprt(&g_FieldTextBoxes[index].cursor.sprites[0]);
     setRGB0(&g_FieldTextBoxes[index].cursor.sprites[0], 0x80, 0x80, 0x80);
     g_FieldTextBoxes[index].cursor.sprites[0].h = 0xC;
@@ -524,9 +549,9 @@ void FieldTextBoxInitializePrimitives(int index) {
         rect.w = D_800ADE9C[i].w;
         rect.h = D_800ADE9C[i].h;
         SetDrawMode(&g_FieldTextBoxes[index].borders.drawModes1[i], NULL, 0,
-                    GetTPage(0, 2, 0x280, 0x1F0), &rect);
+                    GetTPage(0, 2, 0x280, 0x1F0), pRect);
         SetDrawMode(&g_FieldTextBoxes[index].borders.drawModes2[i], NULL, 0,
-                    GetTPage(0, 2, 0x280, 0x1F0), &rect);
+                    GetTPage(0, 2, 0x280, 0x1F0), pRect);
         SetSprt(&g_FieldTextBoxes[index].borders.sprites1[i]);
         setRGB0(&g_FieldTextBoxes[index].borders.sprites1[i], 0x80, 0x80, 0x80);
         g_FieldTextBoxes[index].borders.sprites1[i].clut = GetClut(0x100, 0xF4);
@@ -545,9 +570,9 @@ void FieldTextBoxInitializePrimitives(int index) {
     rect.h = 0xFF;
     rect.w = 0xFF;
     SetDrawMode(&g_FieldTextBoxes[index].portrait.drawModes[0], NULL, 0,
-                GetTPage(1, 0, 0x2C0, 0x100), &rect);
+                GetTPage(1, 0, 0x2C0, 0x100), pRect);
     SetDrawMode(&g_FieldTextBoxes[index].portrait.drawModes[1], NULL, 0,
-                GetTPage(1, 0, 0x2C0, 0x100), &rect);
+                GetTPage(1, 0, 0x2C0, 0x100), pRect);
     SetPolyFT4(&g_FieldTextBoxes[index].portrait.polys[0]);
     setRGB0(&g_FieldTextBoxes[index].portrait.polys[0], 0x80, 0x80, 0x80);
     g_FieldTextBoxes[index].portrait.polys[0].clut = GetClut(0, 0xE0);
@@ -555,6 +580,7 @@ void FieldTextBoxInitializePrimitives(int index) {
     g_FieldTextBoxes[index].portrait.polys[1] = g_FieldTextBoxes[index].portrait.polys[0];
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitializePrimitives);
+
 
 
 
