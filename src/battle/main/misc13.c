@@ -1111,7 +1111,6 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
 //    Everything else is retail's and should not be re-derived: all six other arms, the queue-store
 //    split (cases 1/9 and 3 do not store), both BattleReleaseCharSlot paths, the +0x2E4 if/else shape,
 //    the three sprite ids and the two `(row / 2) * 4` buffer slots.
-/*
 s32 func_80086F98(u8 arg0, u8 arg1) {
     s32 i;
     u8 maskIdx;
@@ -1134,7 +1133,7 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
     if ((g_BattleCommandCharIndex[0] != 0 && g_BattleCommandCharIndex[0] - 1 >= arg0) ||
         g_BattleCommandQueue[0x2E7] != 0) {
         for (o = 0; o < 12; o += 4) {
-            *(void **)(g_BattleSlotTextBuffers + o) = BattleAllocTextBuffer(0x1E);
+            *(u_long **)((u8 *)g_BattleSlotTextBuffers + o) = BattleAllocTextBuffer(0x1E);
         }
         (g_BattleCommandQueue - -(g_BattleCommandQueue[0x2D6]))[0x2CC] = arg0;
         g_BattleCommandQueue[0x2D6] = g_BattleCommandQueue[0x2D6] + 1;
@@ -1186,12 +1185,12 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
                                                 i * 0x10 + 0x80, 0xD0 - row * 0x10);
                     g_BattleSpriteColumnWork[0x5D81] += v;
                     row = func_80086C88(arg1, row, i - 1, maskIdx,
-                                        (u_long **)(g_BattleSlotTextBuffers + (row / 2) * 4));
+                                        &g_BattleSlotTextBuffers[row / 2]);
                 }
             } else {
                 result = 1;
                 row = func_80086C88(arg1, row, i - 1, maskIdx,
-                                    (u_long **)(g_BattleSlotTextBuffers + (row / 2) * 4));
+                                    &g_BattleSlotTextBuffers[row / 2]);
             }
         }
         if (g_BattleCommandQueue[0x2E4] != 0 && result != 0) {
@@ -1225,7 +1224,7 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
                                         i * 0x10 + 0x84, 0xD0 - row * 0x10);
             result = 1;
             g_BattleSpriteColumnWork[0x5D81] += v;
-            row = func_80086C88(arg1, row, i, maskIdx, (u_long **)(g_BattleSlotTextBuffers + (row / 2) * 4));
+            row = func_80086C88(arg1, row, i, maskIdx, &g_BattleSlotTextBuffers[row / 2]);
         }
         if (g_BattleCommandCharIndex[0] != 4) {
             maskIdx = (arg0 + 1) * 3 + 2;
@@ -1241,7 +1240,7 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
                                         i * 0x10 + 0x88, 0xD0 - row * 0x10);
             result = 1;
             g_BattleSpriteColumnWork[0x5D81] += v;
-            func_80086C88(arg1, row, i, maskIdx, (u_long **)(g_BattleSlotTextBuffers + (row / 2) * 4));
+            func_80086C88(arg1, row, i, maskIdx, &g_BattleSlotTextBuffers[row / 2]);
         }
         g_BattleSpriteColumnWork[0x5D90] = g_BattlePrimStartIndex[0];
         g_BattleSpriteColumnWork[0x5D8F] = g_BattlePrimStartIndex[0];
@@ -1255,8 +1254,7 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
     }
     g_BattleCommandQueue[0x2DC] = arg0;
     return 1;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
+}
 
 
 
