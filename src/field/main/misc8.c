@@ -1914,6 +1914,60 @@ extern MATRIX D_800AFC30;
    store/free/return 0; 75.91 -> 78.75 refX/refZ are int, not u16; 78.75 -> 83.18
    the parent block must be emitted AFTER the rotate block (so the switch is
    `switch (flags12C_0 & 3)` with cases 1,2,3 and `default: goto parent`). */
+/* R567 95.35% (451 insns / 1804 bytes = retail's EXACT size, 60 differing
+   lines; the park was 90.12 / 1816 / 454). FOUR edits, each measured, each
+   load-bearing:
+   (1) 90.12 -> 91.98 and the rotate block becomes retail's instruction stream:
+   `do { } while (0);` after each of the three `workMatrix.t[k] =
+   g_FieldActors[actorIndex].transformMatrix.t[k]` copies. This is lever
+   h-a-barrier-per-volatile-reload-puts-the-load-delay-nops-back: g_FieldActors
+   is `FieldActor* volatile`, so each read reloads, and without the blocks cc1
+   fills each reload's delay slot with the NEXT statement's `lui`/`lw` of the
+   same global - retail's three base-load `nop`s only exist because its
+   statements could not cross. Cost: +4 insns elsewhere (the parent tail then
+   rematerialised the slot offset).
+   (2) the parent tail's offset remat (retail `addu a1,a1,s1` against this body's
+   five-instruction `sll/addu/sll/subu/sll` recompute from actorIndex) is NOT
+   cse-across-a-join to be fixable by spelling: the join block has two
+   predecessors, so cse1 flushes its table. It is a LOCAL: `s32 slotOffset =
+   actorIndex * sizeof(FieldActor);` assigned at the head of the parent block and
+   used at both later sites keeps the value in $s1 across the join exactly as
+   retail does (91.98 -> 92.24, 454 -> 450).
+   (3) 92.24 -> 93.91 and retail's exact size: retail reads the g_FieldActors
+   base ONCE per parent arm and uses it for both `g_FieldActors[actorIndex]` and
+   `g_FieldActors[parentActorId]` (`addu v0,s1,a1` then `addu a1,a1,v0`), so the
+   if-arm needs one volatile read, not two. A local `FieldActor* pSlots =
+   g_FieldActors;` inside the arm, indexed `&pSlots[pSlots[actorIndex]
+   .pActorData->parentActorId].childMatrix`, gives that (the first spelling tried
+   here, `pSlot[pSlot->...]`, is WRONG CODE - it indexes off the actor slot
+   instead of the array base and only ties because the base is reused).
+   (4) 93.91 -> 95.35 and the dispatch becomes retail's: the switch index is the
+   2-bit bitfield `pActorData->flags12C_0`, so `switch (pActorData->flags12C_0)`
+   is the source; the redundant `& 3` makes cc1 copy the index for the case-3
+   test (`move a1,v1` in the first beq's delay slot) and that copy then steals
+   $a1 for the whole function (pActorData lands in a2, the parent head's addu
+   mirrors). Removing it fixed the dispatch AND case 2's value register.
+   Plus one barrier in case 3 only: `do { } while (0);` after `rotation.vy = 0;`
+   restores the base-load `nop` there (without it the body is 1 insn short at
+   450; with the same barrier in case 2 it is 1 insn over at 452).
+   RESIDUAL (60 lines, 20 of them branch offsets, all register/order):
+   (a) case 2's `sh zero,0xb4` is emitted with the other zero store instead of
+   after the pActorData load (retail: sh 0xb0 / chain / sh 0xb4 / j / sh vy).
+   Case 3 is exact, so this is case 2's own schedule; a barrier after
+   `rotation.vx = 0` is the one untried position.
+   (b) the rotate block's `addiu a0,s2,-0x6c` (CompMatrix's g_Scene argument)
+   sits 3 slots late, after the t[2] base load instead of in the t[1] load slot.
+   (c) the parent head's base `lui/lw g_FieldActors` + `sll s1,v0,2` are hoisted
+   above the six zero stores; a barrier after the six measured 92.90 (worse).
+   (d) the parent if-arm builds `addiu s0,s3,0x60` / `addiu a0,s3,0x80` where
+   retail reuses $s0 for 0x80 then 0x60 (`addu a0,s0,zero`), so ours spends $s1.
+   (e) the parent tail's addu is offset-first here and base-first in retail; the
+   `(u8*)g_FieldActors + slotOffset` spelling flips it (62 lines, same size).
+   Measured dead this round: `switch` on an int local (93.70 / 450), no `& 3`
+   plus no case-2 barrier and no case-3 barrier (94.54 / 450 / 127). Presets were
+   screened in R441/R432: cdk 69.55, gcc 2.6.0 70.98, -O3 75.58, Default -O2 is
+   right, and 2.6.0 drops seven already-matched unit functions.
+*/
 /*
 s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight, VECTOR* pNormal) {
     FieldPolyCheckScratch* pScratch;
@@ -1921,6 +1975,9 @@ s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int 
     FieldActor** ppActorSlots;
     ActorData* pActorData;
     MATRIX* pSourceMatrix;
+    FieldActor* pSlot;
+    FieldActor* pSlots;
+    s32 slotOffset;
     u32 command;
     int numPrimitives;
     int i;
@@ -1932,7 +1989,7 @@ s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int 
     pScratch->pVertices = ((SVECTOR**)pBounds->unk8)[0];
     pScratch->sxyRef = (refX << 16) + refZ;
     pActorData = g_FieldActors[actorIndex].pActorData;
-    switch (pActorData->flags12C_0 & 3) {
+    switch (pActorData->flags12C_0) {
     case 1:
         pScratch->rotation.vx = pActorData->hideModeParam;
         pScratch->rotation.vy = 0;
@@ -1946,6 +2003,8 @@ s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int 
     case 3:
         pScratch->rotation.vx = 0;
         pScratch->rotation.vy = 0;
+        do {
+        } while (0);
         pScratch->rotation.vz = g_FieldActors[actorIndex].pActorData->hideModeParam;
         break;
     default:
@@ -1956,7 +2015,11 @@ rotate:
     ppActorSlots = (FieldActor**)((u8*)&g_Scene + 0x180);
     MulMatrix2(&(*ppActorSlots)[actorIndex].transformMatrix, &pScratch->workMatrix);
     pScratch->workMatrix.t[0] = g_FieldActors[actorIndex].transformMatrix.t[0];
+    do {
+    } while (0);
     pScratch->workMatrix.t[1] = g_FieldActors[actorIndex].transformMatrix.t[1];
+    do {
+    } while (0);
     pScratch->workMatrix.t[2] = g_FieldActors[actorIndex].transformMatrix.t[2];
     CompMatrix(&g_Scene.worldRotationMatrix, &pScratch->workMatrix, &pScratch->screenMatrix);
     goto setMatrices;
@@ -1967,17 +2030,20 @@ parent:
     pScratch->parentMatrix.t[2] = 0;
     pScratch->parentMatrix.t[1] = 0;
     pScratch->parentMatrix.t[0] = 0;
+    slotOffset = actorIndex * sizeof(FieldActor);
+    pSlot = (FieldActor*)(slotOffset + (u32)g_FieldActors);
     pSourceMatrix = &pScratch->parentMatrix;
-    if (g_FieldActors[actorIndex].pActorData->parentActorId != ACTOR_ID_INVALID) {
+    if (pSlot->pActorData->parentActorId != ACTOR_ID_INVALID) {
         CompMatrix(&g_Scene.worldRotationMatrix, &D_800AFC30, pSourceMatrix);
         pSourceMatrix = &pScratch->workMatrix;
+        pSlots = g_FieldActors;
         CompMatrix(&pScratch->parentMatrix,
-            &g_FieldActors[g_FieldActors[actorIndex].pActorData->parentActorId].childMatrix,
-            pSourceMatrix);
+            &pSlots[pSlots[actorIndex].pActorData->parentActorId].childMatrix, pSourceMatrix);
     } else {
         CompMatrix(&g_Scene.worldRotationMatrix, &D_800AFC30, pSourceMatrix);
     }
-    CompMatrix(pSourceMatrix, &g_FieldActors[actorIndex].transformMatrix, &pScratch->screenMatrix);
+    pSlot = (FieldActor*)(slotOffset + (u32)g_FieldActors);
+    CompMatrix(pSourceMatrix, &pSlot->transformMatrix, &pScratch->screenMatrix);
 setMatrices:
     SetRotMatrix(&pScratch->screenMatrix);
     SetTransMatrix(&pScratch->screenMatrix);
@@ -2056,7 +2122,8 @@ setMatrices:
     *pHeight = pScratch->minHeight;
     FieldFreeScratchpad(sizeof(FieldPolyCheckScratch));
     return 0;
-}*/
+}
+*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80083288);
 
 
