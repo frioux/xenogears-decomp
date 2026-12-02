@@ -466,6 +466,7 @@ s32 GfxProjectQuadBanks(Temp2RenderBlock* pBlock, SVECTOR* pFrom, SVECTOR* pTo,
 // narrows nothing and spills a 16-bit local to 0x10(sp)), THEN re-run the type
 // table above, because that 2-insn pair is what makes the narrow-type bodies
 // net negative.
+// PARKED 95.78% / 1092 bytes / 273 insns against retail 1096 / 274 (one insn short).\n\nWHAT CLOSED 87.77 -> 95.78 this round:\n1. uOffset pair closed (the old note's order of work): gcc 2.6.0 computes\n   (s16field % 64) in HImode whenever the dividend is the s16 COMPONENT_REF\n   (cc1_probe verified: every cast spelling still pairs). Reading the field\n   into an s32 local first (texColumn = pBlock->unk334; then use texColumn % 64)\n   keeps the % in SImode and drops the sll 16 / sra 16 pair. 92.24.\n2. u and width as s16 reproduce retail's move a0,v0 (width copy) and\n   move a3,v1 (u copy); height stays s32 (s16 height costs a narrowing pair\n   on rowEnd = rowStart + height, 275 insns one OVER). 92.58 -> 95.25.\n3. Permuter (4 runs: BETTER x3 base 1901->1679->1355->1123, then NONE):\n   ported rowEnd16 = (s16)rowEnd before the >= 0x140 break test, the\n   v0-store before the u1-store, and the dead-local routing that\n   reproduces BOTH SImode height copies: remainder = ((s16)width << 8) /\n   (span + 0x100); height = remainder; and in the clamp arm\n   remainder = 0x140 - rowStart; height = remainder; -> mflo copy\n   (move a0,a1) and clamp copy both present. 95.78.\n\nMEASURED DEAD this round (do not repeat): splitting the FIRST modulo\n(remainder = (s16)(left - half) then %= ) is 94.04 and regresses the first\ndiv's register; splitting the loop modulo (s16)(col + width) is 104-111\nDiffering lines vs 105 here at equal-or-worse fuzzy; routing the width clamp\nthrough quotient (95.72, regresses the first div) or half (byte-identical to\nplain); operand flips col+uOffset / col+width are byte-identical (gcc emits the\nnarrow operand first in these HImode-ish adds regardless of source order);\n(uOffset + col) spelling same.\n\nTHE ONE COUNT RESIDUAL (the missing instruction): retail's width-clamp copy\nmove a0,v0 after subu v0,v0,s3 at +0x228 - my compile assigns the clamp width\nstraight into its SImode home a2 (subu a2,v0,s3) so no copy. Everything else\nat 105 differing lines is register ties: mfhi a1 vs mfhi v1 (first modulo\nremainder pseudo); lh t1,820 vs lh v1,820 (the s32 % temp coalesced with the\nloop's texColumn pseudo - a FRESH s32 local is the untested variant); move\ns8,t3 two slots early (yTop = top, both statement positions measured); addu\nv1,t5,s3 and addu v0,a2,s3 operand orders; store-tail a0/a2/v0 rotation;\naddPrim's lw v0 vs lw v1 and/or rotation.\n\nNext lever candidates: a fresh s32 local for the % dividend (breaks the t1\ncoalesce, but changes the allocno count); the width-clamp copy is the\nsame dead-local-routing family but both dead locals are measured.
 /*
 void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
                    u_long* pOT, s32 bank) {
@@ -477,14 +478,15 @@ void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
     u16 rows;
     s32 rowStart;
     s32 rowEnd;
-    s32 u;
-    s32 width;
+    s16 u;
+    s16 width;
     s32 height;
     s32 texColumn;
     s32 i;
     s32 yTop;
     s32 col16;
     u16 uOffset;
+    s16 rowEnd16;
 
     quotient = (pBlock->unk328 << 8) / (span + 0x100);
     half = (0x140 - quotient) / 2;
@@ -504,7 +506,8 @@ void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
     if ((s16)rows <= 0) {
         return;
     }
-    uOffset = (pBlock->unk334 % 64) << (2 - pBlock->unk338);
+    texColumn = pBlock->unk334;
+    uOffset = (texColumn % 64) << (2 - pBlock->unk338);
     yTop = top;
     for (i = 0; i < 8; i++) {
         col16 = (s16)col;
@@ -514,9 +517,11 @@ void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
         if (pBlock->unk328 < col16 + (s16)width) {
             width = (u16)pBlock->unk328 - col;
         }
-        height = ((s16)width << 8) / (span + 0x100);
+        remainder = ((s16)width << 8) / (span + 0x100);
+        height = remainder;
         if ((s16)rowStart + (s16)height >= 0x141) {
-            height = 0x140 - rowStart;
+            remainder = 0x140 - rowStart;
+            height = remainder;
             width = ((s16)height * (span + 0x100)) / 256;
         }
         remainder = (s16)(col + width) % pBlock->unk328;
@@ -530,8 +535,8 @@ void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
         pPrim->u0 = u;
         pPrim->y0 = top - rows;
         pPrim->y1 = top - rows;
-        pPrim->u1 = width + u - 1;
         pPrim->v0 = pBlock->unk33A;
+        pPrim->u1 = width + u - 1;
         pPrim->u2 = u;
         pPrim->v1 = pBlock->unk33A;
         pPrim->u3 = width + u - 1;
@@ -542,7 +547,8 @@ void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
                                 (s16)texColumn / 64 * 64,
                                 pBlock->unk336 / 256 * 256);
         addPrim(pOT, pPrim);
-        if ((s16)rowEnd >= 0x140) {
+        rowEnd16 = (s16)rowEnd;
+        if (rowEnd16 >= 0x140) {
             break;
         }
         rowStart = rowEnd;
@@ -550,6 +556,7 @@ void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_r1", func_800278F8);
+
 
 
 
