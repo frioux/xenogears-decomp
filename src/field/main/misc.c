@@ -1712,6 +1712,14 @@ void FieldScriptSetCameraRotation(void) {
 // identical at 98.06. So the barrier lever does not reach a THREE-way rotation.
 // See also 'a call-argument constant folds early' and the -G8 rematerialise
 // lever; do not re-hunt this one.
+// Round 553 (park lane): re-measured 98.06%, 177 insns / 708 bytes (retail 176 /
+// 0x2C0), 75 differing lines, and three more negatives. The three pointer
+// declarations permuted (pPrev/pCur/pData and back) are byte-identical, so the
+// hand-out is not sensitive to pseudo numbering here either (same verdict as the
+// 2.6.0 body in 'a-lreg-dump-gives-the'). A named `s32 argIndex` for the 1/3 call
+// arguments is byte-identical too, so the hoisted `li a0,1` does NOT follow from
+// the pointer ranking. `s16 du/dv` is WRONG code shape: 93.62%, 101 lines (the
+// sll/sra pair comes from the short return type, not from the locals).
 /*
 void func_8008B5D4(void) {
     FieldActorModelData* pModel;
@@ -2156,6 +2164,14 @@ typedef struct {
 // $v0 (dead at the bne) so reorg fills the delay slot; retail has `li 0x14000`
 // in $t0 and a nop. No new spelling attempted - the lever records ten.
 // Round 435: re-measured 97.81% (580 bytes, retail 584 - one instruction short, so it cannot link). Two more spellings dead: pEnd formed from the global load BEFORE pSrc (pEnd = (u8*)g_FieldSavedFramebuffers[i] + 0x14000) shifts the whole set - pSrc takes $v0, the index $a2, the constant $v1 - and reaches retail's 146 insns / 584 bytes at 96.58%, i.e. the size is reachable and the colour is not; and pEnd between the two global loads is byte-identical to this park. Same wall as recorded: the 0x14000 constant's register is reload/allocator-chosen.
+// Round 553 (park lane): re-measured 97.81%, 145 insns / 580 bytes, 15 differing
+// lines, and the residual is exactly two rows: retail's `nop` in the `bne` delay
+// slot with `lui t0,0x1 / ori t0,t0,0x4000` after it, against our `lui v0,0x1`
+// STOLEN INTO the delay slot and a lone `ori v0,v0,0x4000` later. One more
+// spelling dead: naming the offset (`s32 endOffset = 0x14000;` then
+// `pEnd = (u8*)pSrc + endOffset;`) is folded straight back to the constant,
+// byte-identical. See the lever 'the-0x14000-copy-end-constant-is-reloads-scratch-
+// in-this-unit-too' (round 515) for the same wall measured on func_8008C334.
 /*
 void func_8008BF38(int partyIndex) {
     int characterId;
