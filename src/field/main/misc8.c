@@ -2630,7 +2630,8 @@ extern const char D_8006FC74[]; // "ERROR ID0 ACT=%d\n"
 // (c) the 'if (i > 0) {}' / 'for (k < count-1)' pair: we test the same count-1 value twice and emit a second 'blez', retail reloads g_FieldWalkmeshTriCount between them (0x80084DA4) - +1 insn for us.
 // (d) setTris[k-1] path: retail writes 'addiu s0,s0,-1; sll; addu; lw 56(v0)' (4), we write 'sll; addu; lw 52(v0)' (3) - retail keeps the decremented k.
 // (e) caller-saved naming only, no size: the bubble-sort swap body (retail loads heights[k] then [k+1] into a0/a1 and uses a2/a3 for the ranges/tris bivs; ours loads [k+1] first and uses a3/t0), the walkmesh search loops' a0/a1 pair, and 'andi v0,v0,0x7' vs 'andi v1,v1,0x7' at the material test.
-// Preset: unchanged from R432/R553 - Default is the unit's preset (every other C function 100.00); this function alone gcc-2.6.0 93.29, 2.7.2-cdk 93.99, -O3 90.1, and 2.6.0 drops seven already-matched unit functions, so no unit switch. Do not re-park without un-parking first (this body measures 91.69 live).
+// Preset: unchanged from R432/R553 - Default is the unit's preset (every other C function 100.00); this function alone gcc-2.6.0 93.29, 2.7.2-cdk 93.99, -O3 90.1, and 2.6.0 drops seven already-matched unit functions, so no unit switch. Do not re-park without un-parking first (this body measured 91.69 live in R570, 91.84 in R571).
+// PARKED R571 91.84% (2680 bytes / 670 insns against retail 2700 / 676), was 91.69. (d) CLOSED: the setTris[k-1] path - writing 'k--; pActor->walkmeshId = setTris[k];' (not 'setTris[k - 1]') makes retail's 'addiu s0,s0,-1; sll; addu; lw 0x38' reappear instead of our folded 'sll; addu; lw 52' (91.69 -> 91.84, differing lines 373 -> 350). k is dead there (both later loops reassign it). Measured dead this round: the ids-copy loop bound as a narrow s16 local ('posY = g_FieldWalkmeshTriCount - 1; for (k = 0; k < posY; k++)') = 91.72 / 673 - it forces 'sll 16 / sra 16' and does NOT remove the duplicate blez; the duplicate blez survives every spelling because cc1 fills the 'bne i,count-1' slot with a COPY of the following 'blez i', and the bound is cprop'd to i so the in-loop 'lh g_FieldWalkmeshTriCount' retail has cannot be spelled. Remaining residuals (a)-(c),(e) of the R570 note are unchanged: the tri-loop three-way rotation (ours i=s2 bases s4/s3 vs retail i=s4 bases s3/s2 - both compiles make i the highest-priority allocno and they disagree on the register scan direction, so no source change moves it), the prologue 'move s1,a3' slot, and the duplicate blez.
 /*
 s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 arg4) {
     SpriteData* pSprite;
@@ -2738,7 +2739,8 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         }
         if ((FieldActorGetWalkmeshTriMaterial(pActor) & 4) && k != 0 &&
             pActor->walkmeshId <= g_FieldWalkmeshTriCount - 1) {
-            pActor->walkmeshId = setTris[k - 1];
+            k--;
+            pActor->walkmeshId = setTris[k];
         }
         material = FieldActorGetWalkmeshTriMaterial(pActor);
         if (((pActor->scriptFlags.flags >> 8) & 7) & (material >> 5)) {
@@ -2893,6 +2895,7 @@ finishWalk:
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80084A40);
+
 
 
 
