@@ -357,6 +357,28 @@ extern u8 g_BattleGearRowValues[];
    Presets re-screened on this body: 2.7.2 95.58, 2.7.2-cdk 84.05 - XenoBattle260 is right.
 */
 
+//    ROUND 568: re-measured 98.33% at retail's exact 1440 bytes / 360 insns (the same six differing rows). The
+//    residual is ONE pass-order mechanism and it is now proven from a cc1 dump of the loop pass (`cc1 -da`,
+//    misc17.c.i.loop): the three constant accumulator initialisations are SOURCE-level preheader insns here and
+//    land BEFORE loop.c's own insertions, where retail emits them inside that inserted region. In the then-arm
+//    loop (insns 114..217 of the dump) the source order is insn 95 `i = 0`, insns 97..112 the slotOff chain and
+//    `rowOff = 880`, and loop.c then inserts the two hoisted array-base invariants (reg 118 = fp+136, reg 122 =
+//    fp+152, moved to insn 1050/1051 by move_movables) and the strength-reduced giv copies (insn 1063 396 = 122,
+//    insn 1069 397 = 118) immediately before NOTE_INSN_LOOP_BEG (insn 114). Every inserted insn therefore follows
+//    `li s3,0x370`; retail's order (addiu s2, addiu s0, li s3) IS that inserted region's order, i.e. in retail the
+//    row accumulator's initialisation is emitted by loop.c rather than sitting in the source preheader. The same
+//    pass explains the third loop's `move s2,zero`, which precedes the six-insn slotOff invariant group that
+//    loop.c moves to insns 1021..1026.
+//    Round 568 probes, all measured: `rowOff = 0x370` / `0x348` as their own statements above the for instead of
+//    in its init clause (byte-identical); source-level pointer bases (`pValues = values; pActive = active;`) with
+//    the increments in the arms (361 insns, 98.01: the then arm then gets its own `addiu s0,s0,1` in the j delay
+//    slot); the same with the increments after the if/else (362 insns, 1448 bytes, 97.30: the two extra locals push
+//    the frame to 208 and make gcc hoist `li s6,1`, so arg0 moves to s7). Pointer bases DO reproduce retail's
+//    preheader order, but they cost a register or an increment; with the arrays indexed by `i` - the only shape
+//    that keeps the frame at 200 bytes and the body exact - loop.c always inserts after the source init. Earlier
+//    rounds measured the indexed-pointer variant (363 insns, 97.22) and two permuter sweeps (2982 + 1861 variants)
+//    with nothing found. Closing this needs a compiler whose loop pass emits the biv initialisation inside the
+//    inserted region; no C spelling reaches it.
 /*
 void func_80091064(u8 arg0) {
     RECT nameRect;
@@ -489,6 +511,7 @@ void func_80091064(u8 arg0) {
     g_BattleDisplayState->unkB7 = 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80091064);
+
 
 
 
