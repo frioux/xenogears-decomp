@@ -280,11 +280,9 @@ s32 WorldMapProbeCellEdgeZFromPosition(SVec* pPos, SVec* pAim, WorldMapProbe* pP
 // by mask value: 1, 2, 4, 5, 6, 8, 9, 10 - the Z_NEG arm belongs AFTER the two Z-positive corners.
 // The WorldMapProbe clip/cell fields and the WORLD_MAP_EDGE / WORLD_MAP_CELL defines above belong
 // to this body.
-/*
 s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     WorldMapProbe* pProbe = (WorldMapProbe*)0x1F800000;
     s32 xFrom;
-    s32 zFrom;
     s32 xTo;
     s32 zTo;
     s32 state = 0;
@@ -293,14 +291,12 @@ s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
 
     pProbe->target.x = pPos->x + ((pDir->x * scale) >> 12);
     pProbe->target.z = pPos->z + ((pDir->z * scale) >> 12);
-    xFrom = pPos->x >> WORLD_MAP_CELL_SHIFT;
-    zFrom = pPos->z >> WORLD_MAP_CELL_SHIFT;
     xTo = pProbe->target.x >> WORLD_MAP_CELL_SHIFT;
     zTo = pProbe->target.z >> WORLD_MAP_CELL_SHIFT;
-    pProbe->cell[0].vx = xFrom;
-    pProbe->cell[0].vz = zFrom;
+    xFrom = (pProbe->cell[0].vx = pPos->x >> WORLD_MAP_CELL_SHIFT);
     pProbe->cell[1].vx = xTo;
     pProbe->cell[1].vz = zTo;
+    pProbe->cell[0].vz = pPos->z >> WORLD_MAP_CELL_SHIFT;
     if (xTo < xFrom) {
         edges = WORLD_MAP_EDGE_X_NEG;
     } else if (xFrom < xTo) {
@@ -444,8 +440,7 @@ s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     }
     pProbe->v = pProbe->target;
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80094A5C);
+}
 
 
 
