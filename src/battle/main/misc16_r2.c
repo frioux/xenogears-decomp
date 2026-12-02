@@ -607,7 +607,7 @@ void BattleStepAnimatedCursorPrim(s32 arg0, s32 arg1, s32 *pIndex, u8 *pCount) {
 // local: storing it in the reused u16 local makes local-alloc put the remainder's `subu`
 // in the subtrahend's register (`subu v0,a3,v0`) where retail keeps it in place
 // (`subu a3,a3,v0`). The `(u16)` casts are retail's `andi 0xffff`.
-void func_80090C44(u8 arg0) {
+void BattleDrawSlotNumberDigits(u8 arg0) {
     u16 u;
     u16 d;
 
@@ -659,7 +659,7 @@ void BattleDrawCommandCellFrames(u8 arg0) {
         pal = g_SystemPalette1;
     }
     *(u16 *)(pRec + 0x41E) = pal;
-    func_80090C44(arg0);
+    BattleDrawSlotNumberDigits(arg0);
     BattleDrawSpritePackage(0x71, (s32)(g_BattleGraphicsWork->pPacketPrims + 0x5A0), 0x118, 0xD1);
     ((BattleMenuPrims *)g_BattleGraphicsWork->pPacketPrims)->numberPrimStart = ((u8 *)g_BattlePrimStartIndex)[0];
 }
