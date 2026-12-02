@@ -2905,6 +2905,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
 // -O2 is the only level. Preset already ruled out in round 437 (cdk 94.57, 2.7.2
 // 94.72 vs 2.6.0's 96.74) and two permuter runs are PERMUTER_NONE (base 190 best 190).
 // Do not reopen without a new compiler.
+// Round 552: NEW BEST 97.81% (was 96.74%), retail's exact 748 bytes / 187 insns, 8 -> 6 differing lines. Cluster 4 CLOSED by writing pElement->sndId = pSoundFile->sndId; BEFORE pElement->pWds = (u32)pWds; - the load lbu v0,22(s2) then sits before the sw as retail has it (statement order, no byte change). Residual now 3 relocations in one block plus the shift fold: (1) srl v0,s8,0xf vs srl v0,v0,0x16 (combine merges (x>>7)>>15 into x>>22; two permuter runs PERMUTER_NONE); (2) the &pElement->voice_data addiu a0,s1,96 which retail places immediately before the envelope zeroing loop and this body hoists ~30 insns earlier; (3) the pan reload lhu t0,24(sp) which retail places at that same point. Measured dead earlier: -O1 67.76, -O3 compile-fails, cdk 94.57, 2.7.2 94.72.
 /*
 void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
     SoundFile* pSoundFile = g_SoundSedsLinkedList;
@@ -2986,8 +2987,8 @@ void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
                 pElement->envelopes[i].flags = 0;
             }
 
-            pElement->pWds = (u32)pWds;
             pElement->sndId = pSoundFile->sndId;
+            pElement->pWds = (u32)pWds;
             if (pWds != NULL) {
                 SoundApplyToneToElement(0, pElement);
             }
@@ -3008,6 +3009,7 @@ void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
     EnableEvent(g_unk_SoundEvent);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B644);
+
 
 
 void SoundFreeAudioManagerBackups(AudioManager* pManager) {
