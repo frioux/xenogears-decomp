@@ -1333,25 +1333,39 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
    hoisted-out-of-loop form has been measured), and keeping `a` alive by one extra
    use after loop2 so gcc cannot remask arg0. */
 
-// PARKED 63.01%, 448 bytes / 112 insns (retail 456 = 114). ROUND 551 redo, new and measured:
-//    - THE PARKED BODY WAS CALLING SlotRecordOffset OUT OF LINE: its 'static inline'
-//      definition sits BELOW this function, so cc1 took an implicit extern declaration
-//      (492 bytes / 123 insns / 56.65%). ofsB is now spelled inline as '(u8)arg1 * 0x1C'
-//      and the body re-measures 63.01 / 448 - the note below measured that body.
-//    - u8 parameters (func_800877E0(u8, u8), no 'a' local, both uses 'arg0'): 62.35, 448 -
-//      gcc masks $a0 in place at each use, same cascade.
-//    - 'u8 a = arg0;' as a declaration initialiser (mask moves before loop 1): 62.35, 448.
-//    - local declaration order ('u8 a' first): 63.01, identical object.
-//    PROVEN (round 465, still true): with the final 'g_BattleActorCharIds[a]' use deleted the
-//    allocation is retail's exactly; the residual is that 'a' gets no home - gcc folds the two
-//    uses back to (u8)arg0 and keeps $a0 live across loop 2, so entry $a1, table $a2, o $t0,
-//    ofsA $t1, ofsB $t2 where retail has entry $a0, table $a1, o $a2, ofsA $t0, ofsB $t1
-//    and 'a' in $t2 (andi v0,a0,0xff; addu t2,v0,zero). Retail's copy is the one instruction
-//    this body lacks; retail's nop in the loop-2 exit delay slot is where this body puts its
-//    remask. Nothing tried makes gcc keep 'a' in a register.
-//    Do not redo (rounds 452/465): typed 0x140 + [recA][8][8] table 59.85, hoisted 'u8 *pParam'
-//    43.58, non-volatile entry read 59.15, accumulator 'o += 6' 60.72, 's32 a; a = arg0 & 0xFF'
-//    (masks in place, same cascade), 'o' dropped (strength-reduced pointer), gcc-2.6.0 screen of
+// PARKED 64.98%, 448 bytes / 112 insns (retail 456 = 114). ROUND 560 redo; the round-551
+// note this replaces measured the previous body at 63.01.
+//    WHAT ROUND 560 ADDED (+1.97): the loop-2 entry address keeps retail's `addiu v0,v0,320`
+//    + `addu a0,v0,a3` pair (instead of cc1 folding 0x140 into the index's `addiu v1,a3,320`)
+//    only when the pointer local holds the BASE - `pEntry = table + recA*0x40 + recB*8 + 0x140`
+//    - and the loop index is added at each load (`*(u8 *)(pEntry + i)`,
+//    `*(volatile u8 *)(pEntry + i)`). With the index inside pEntry's initialiser cc1 groups
+//    0x140 with i (63.01 / 448); with the index out here it groups 0x140 with the base and
+//    emits retail's two instructions.
+//    Also new: the FIRST of the two entry loads must be the non-volatile one and the second
+//    volatile, in that order. Both volatile -> cc1 puts `andi v0,v0,0xff` in front of the
+//    compare (63.93); both non-volatile -> cse merges the two loads into one, the compare
+//    block loses a load and the body is 440 bytes (61.96). First non-volatile + second
+//    volatile is retail's exact `lbu v1,0(a0); li v0,0xff; beq v1,v0` / `lbu v0,0(a0)` pair.
+//    THE TWO MISSING INSTRUCTIONS ARE THE TWO COPIES retail has and this body does not:
+//    `addu t2,v0,zero` (the masked arg0 gets a home) and `addu t0,v0,zero` (retail's ofsA
+//    multiply chain ends `sll v0,v0,2` and is then copied, where this body ends
+//    `sll t1,v0,2` into the variable's own register). Everything else is the hand-out shift
+//    the round-551 note describes: the loop-2 g_BattleSlotParamTable pseudo takes $a2, so
+//    `o` loses $a2 and moves to $t0, ofsA/ofsB to $t1/$t2, res to $t5 where retail has
+//    o $a2, ofsA $t0, ofsB $t1, res $t3. Loop 1's `o` DOES keep $a2 in this body
+//    (`move a2,zero`, `addiu a2,a2,6`), so the contest is only the table pointer against
+//    `o` inside loop 2 - lead for the next round.
+//    STILL UNTRIED: a per-site `u8 *pTable = g_BattleSlotParamTable;` local at each of the
+//    four sites (only the hoisted-out-of-loop form has been measured, 43.58); a third use of
+//    `a` between loop 2 and the test; and the unit's `-da`/`-dl`/`-dg` dumps (recipe under
+//    levers.md `a-global-allocno-priority-is`) for the table-pointer/o pair before any
+//    further spelling. u8 parameters re-measured on THIS body: byte-identical (64.98 / 448),
+//    so the parameter types are not the axis either.
+//    Do not redo (rounds 452/465/551): typed 0x140 + [recA][8][8] table 59.85, hoisted
+//    'u8 *pParam' 43.58, all-non-volatile entry reads 59.15, accumulator 'o += 6' 60.72,
+//    's32 a; a = arg0 & 0xFF' (masks in place, same cascade), 'o' dropped (strength-reduced
+//    pointer), '(a = arg0) * 0x1C' embedded assignment (identical object), gcc-2.6.0 screen of
 //    the unit, permuter 4 min (PERMUTER_NONE).
 /*
 s32 func_800877E0(s32 arg0, s32 arg1) {
@@ -1377,12 +1391,12 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
     D_800C48F0[0] = 0;
     for (i = 1; i < 8; i++) {
         o = i * 6;
-        pEntry = g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 0x40 + g_BattleSlotRecords[ofsB] * 8 + 0x140 + i;
-        if (*(volatile u8 *)pEntry == 0xFF) {
+        pEntry = g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 0x40 + g_BattleSlotRecords[ofsB] * 8 + 0x140;
+        if (*(u8 *)(pEntry + i) == 0xFF) {
             break;
         }
         *(u16 *)(D_800C48EC + o) =
-            *(u16 *)(g_BattleSlotParamTable + ((*(volatile u8 *)pEntry & 7) << 5));
+            *(u16 *)(g_BattleSlotParamTable + ((*(volatile u8 *)(pEntry + i) & 7) << 5));
         *(u16 *)(D_800C48EE + o) =
             *(u16 *)(g_BattleSlotParamTable + ((*(volatile u8 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 0x40 + g_BattleSlotRecords[ofsB] * 8 + 0x140 + i) & 7) << 5) + 2);
         D_800C48F0[o] = *(volatile u8 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 0x40 + g_BattleSlotRecords[ofsB] * 8 + 0x140 + i) & 0x80;
@@ -1391,7 +1405,8 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
         res = 1;
     }
     return res;
-}*/
+}
+*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
 
 
