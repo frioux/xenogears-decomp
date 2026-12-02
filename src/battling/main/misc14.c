@@ -1020,6 +1020,10 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
 // -O1 and -O3, an 8-byte struct copy (70.71), a struct pointer, a cc1_probe spelling sweep and a
 // 2-minute permuter run. Retail's $8 temp is its compiler's REG_ALLOC_ORDER, not a spelling.
 // Round 508: un-parked and re-measured, 97.50 / 32 bytes / 8 insns, unchanged; no twin.
+// Round 560: re-measured 97.50 / 32 bytes / 8 insns. New dead spelling: the two assignments
+// written without the shared local ('D_80096D88 = pSrc->unk0; D_80096D8C = pSrc->color;') hoists
+// both loads and splits them into $v0/$v1 at 73.12 / 32 bytes - so the single reused pseudo is
+// what keeps retail's one-temp-then-both-stores order. Only $8 instead of $2 is left.
 /*
 void func_8008BB1C(Misc14Entry *pSrc) {
     u32 value;
@@ -1029,6 +1033,7 @@ void func_8008BB1C(Misc14Entry *pSrc) {
     value = pSrc->color;
     D_80096D8C = value;
 }*/
+
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB1C);
 
 
