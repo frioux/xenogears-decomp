@@ -79,12 +79,13 @@ u_int FieldPopActorScriptWorkWord(void) {
     return ((u_int*)pActor->pScriptWorkWords)[g_FieldModelScriptWordIndex++];
 }
 
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80080A74);
 
 extern s16 g_FieldWalkmeshTriCount;
 extern s32 D_800AFB44[];
 extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern int rand(void);
+
+INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80080A74);
 
 /* 82.88% (1228 bytes against retail's 1232, 307 insns against 308; frame 0xA0
    and the saved set s0-s6+ra are retail's exactly). Round 428 raised this from
@@ -194,10 +195,10 @@ void func_80080A74(int actorIndex) {
     pActor->modelAnimation = -1;
 
     pActor->flags12C_0x10 = 0;
+    pActor->flags12C_0x12 = 0;
     pActor->flags130 &= ~0xFF80000;
     pActor->flags130 &= ~0x1FF;
     pActor->flags130 &= ~0x7FE00;
-    pActor->flags12C_0x12 = 0;
 
     for (i = 0; i < ACTOR_MAX_NUM_SCRIPTS; i++) {
         pActor->scripts[i].currentIP = 0xFFFF;
@@ -286,6 +287,63 @@ void func_80080A74(int actorIndex) {
     } while (0);
 }
 */
+
+/* ROUND 552 redo lane (fresh measurement of the round-441 park below).
+   PARKED BEST 84.01% - 304 insns / 1216 bytes against retail's 308 / 1232, 190
+   differing lines. The live body above is that one; the three bodies measured this
+   round, all from the same 82.88 base, differ only in the two flag statements and
+   in how the curTriNormal triple is spelled:
+   | body | flags12C_0x10/0x12 vs the three flags130 ANDs | triple | score | bytes | lines |
+   |  B   | the two bitfield writes ADJACENT, then the 3 ANDs | cast  | 84.01 | 1216 | 190 |
+   |  A   | parked order (0x10, 3 ANDs, 0x12)                | cast  | 83.39 | 1224 | 152 |
+   |  C   | parked order                                     | subscr| 83.17 | 1228 | 157 |
+   |  D   | 0x130 AND first, then 0x10, then the other two    | cast  | 82.48 | 1232 | 168 |
+   B is parked because it scores highest (the redo rule), and it is the first body
+   measured at retail's 0x130 shape: ONE `lw 304` + three `and` + ONE `sw 304`
+   (retail 93/95/96/99/100). Its cost is that the two 0x12C bitfield writes merge
+   into one load/one store where retail splits them (retail 92/94/97/98/101/102 =
+   load/and/store/RELOAD/and/store), which is 2 of the 4 instructions B is short.
+   If a later lane wants the byte count instead of the score, C is 4 bytes short at
+   157 lines; D is the only body measured at retail's exact size (1232 / 308) and
+   shows that the three knobs are independent: D's `flags130` gets TWO store/reload
+   pairs. Retail needs BOTH the 0x12C split AND the single 0x130 chain, and only the
+   parked statement order (A) produces the split, so A is probably the original
+   source order and B trades it away for the scheduler's 0x130 shape.
+   REMAINING RESIDUAL, all named:
+   (1) TWO INSTRUCTIONS of the curTriNormal triple. Retail re-derives the address
+   THREE times (`lh v1,16(s0); sll; addu; lw 0(v1)` then `lh v0,16(s0); sll; addu;
+   lw 4(v0)` then again for `lw 8(v0)`), i.e. it reloads `pActor->walkmeshId` after
+   each `pActor->curTriNormal.*` store, and it carries the two load-delay `nop`s
+   (retail 252/253 and 257/258). Ours derives the address once and reuses it, so
+   the chain is 4 instructions and both nops short; the `(VECTOR*)(id*16 + normals)`
+   cast (body B/A) or the plain `normals[pActor->walkmeshId]` subscript (C) does not
+   change that - the reload needs gcc to believe the curTriNormal store aliases
+   walkmeshId, and no spelling tried makes it. The round-428 do-while recipe around
+   the triple was measured in round 441 at 1240 / 82.80, i.e. it frees $a0 but
+   re-reads walkmeshId twice more - 8 bytes too MANY.
+   (2) The final `flags12C` store and the walkmesh loop's counter init are swapped
+   against retail: retail is `... and v1,v1,v0 / sw v1,300 / lui+lh
+   g_FieldWalkmeshTriCount / nop / addiu / blez` with `move s3,zero` in the blez
+   slot; ours hoists the triCount load four slots, puts `sw a0,300` in the blez slot
+   and emits `move s3,zero` right after `rand` (154). That is the sched1
+   loop-init-in-a-branch-slot class (round 473), not a statement position.
+   (3) The prologue mask constants are mirrored: retail a2 = 0xFFFCFFFF / a1 =
+   0xF007FFFF / t6 = 0xFF / t7 = 0x3C0000, ours the other way round in every pair,
+   and the script-loop constant group is displaced (retail t5/t4/t3 = 0xFFFCFFFF /
+   0xFFBFFFFF / 0xFE7FFFFF, ours t4/t3 and 0xFFFCFFFF into t6). Pure allocator
+   numbering: the same source order produces both.
+   (4) The walkmesh loop keeps one walking pointer less: ours computes
+   `s1 = normals + i*16` inside the loop (`sll v1,s3,0x4 / addu s1,v0,v1`) where
+   retail pre-sets `move s1,s2` and bumps `addiu s1,s1,16`, and ours folds
+   `&points[i]` to `addiu s2,sp,88` + offsets 0/2/4 where retail keeps s2 = sp+24
+   (normals base) and offsets 64/66/68. Net instruction count identical.
+   Preset already screened in round 441: cdk 69.55, gcc 2.6.0 70.98, Default -O3
+   75.58, so Default -O2 is right.
+   Permuter: four runs before this round (last from the 82.88 body, base 3818 ->
+   3413 PERMUTER_BETTER, find not portable). Not re-run this round because the body
+   is at 84.01 with a NAMED structural residual rather than a register tie.
+*/
+
 
 
 
