@@ -650,6 +650,24 @@ void MenuFreeGearScreenBuffers(void) {
    calls is coalesced and byte-identical (99.66). A fourth permuter run is
    base=145 best=145 over 1541 iterations in 241 s, the same score as the three
    earlier ones.
+
+   Round 553 (redo lane) re-measured (99.66 / 1812 / 453, whole first diff read:
+   every differing line is the s1/s2 swap or a switch label) and read the dumps
+   again on this body, which CORRECTS the margin above: `allocno_size` is not in
+   the sort (lever an-allocno-sorts-on-refs-times-log-refs-over-live-with-no-size-term,
+   measured on this compiler), so the key is floor_log2(refs)*refs/live and the
+   gap is 3.4x, not 13.7x: slot 5*40/290 = 0.690, lastSlot 3*15/224 = 0.201,
+   stringSet 3*12/300 = 0.120, GearStringIdTable 2*7/606 = 0.023. The -dg
+   dispositions `75 in 17  72 in 18  74 in 19  96 in 20  73 in 21  71 in 22
+   209 in 23  91 in 30` are strictly monotone in that key, and $s0 goes to a
+   block-local 82 from local-alloc, so the whole hand-out is explained by it and
+   the mirror is a single inversion (retail swaps adjacent positions 8 and 9).
+   Retail therefore needs lastSlot's live range under 65 insns (it is 224 and
+   crosses 19 calls) or slot's refs at 15 or fewer (they are 40, and 31 - one
+   floor_log2 step down - still reads 0.428 > 0.201); both are pinned by these
+   453 instructions, so the pair stays closed, now with the right arithmetic.
+   No fifth permuter run: the body is byte-identical to the one round 483 ran it
+   on (base=145 best=145 four times over).
 */
 /*
 u8 func_801E23CC(void) {
