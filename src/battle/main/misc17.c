@@ -379,6 +379,26 @@ extern u8 g_BattleGearRowValues[];
 //    rounds measured the indexed-pointer variant (363 insns, 97.22) and two permuter sweeps (2982 + 1861 variants)
 //    with nothing found. Closing this needs a compiler whose loop pass emits the biv initialisation inside the
 //    inserted region; no C spelling reaches it.
+//    ROUND 573: 98.31% at retail's EXACT 1440 bytes / 360 insns, THREE groups left (was six rows at 98.33).
+//    ROUND 568's closure is REFUTED: the preheader order IS reachable, because an initialisation that loop.c
+//    records as a giv lands AFTER the movable array-base hoists. This body writes the row accumulator as
+//    `off = i * 0x28 + 0x370; rowOff = off + slotOff; values[i] = g_BattleCharacterRowValues[rowOff];` and now
+//    emits BOTH arms' preheaders exactly (addiu s2, addiu s0, li s3,0x370) where the old `rowOff = 0x370`
+//    source variable put `li s3` first. Second proof of the mechanism: leaving the 0x370 in the body
+//    (`X[i * 0x28 + 0x370 + slotOff]`) makes the giv init `move s3,zero`, which also lands after the hoists
+//    (98.51%, but 362 insns / 1448 bytes, so it cannot link).
+//    What is left, two unrelated ties:
+//    (a) the sum instruction: ours is `addu v1,s3,s5` pulled into the beqz delay slot; retail keeps
+//        `li v0,0x1` in the slot and runs `addu v0,s3,s5` after the `sb`. The SAME body with the sum inline in
+//        the subscript (`X[off + slotOff]`) puts the sum exactly where retail has it, in v0 (96.79%), but then
+//        loop.c hoists `&g_BattleCharacterRowValues[0]` into a register, arg0 moves to s7 and the frame to 208.
+//        The embedded form `X[rowOff = off + slotOff]` is byte-identical to the two-statement form. So the axis
+//        left is a sum register that the delay-slot filler declines to take.
+//    (b) third loop: `move s2,zero` before the six-insn slotOff invariant group where retail has it after.
+//        `((void **)bufs)[i]` derives a pointer biv and pushes the frame to 208 (96.66%); `bufOff = i * 4;` in the
+//        body is emitted as a multiply with a nop in the latch (98.14%); `bufOff = 0` in the for-init is a source
+//        preheader insn, so it precedes the movables. Needs a shape whose bufOff init is a giv init (0, step 4)
+//        without spending a second byte-offset local.
 /*
 void func_80091064(u8 arg0) {
     RECT nameRect;
@@ -419,13 +439,14 @@ void func_80091064(u8 arg0) {
         i = 0;
         slotId = arg0;
         slotOff = slotId * 0x5F0;
-        for (rowOff = 0x370; i < BATTLE_STATUS_ROW_COUNT; i++, rowOff += 0x28) {
+        for (; i < BATTLE_STATUS_ROW_COUNT; i++) {
             if ((u16)BattleMaskHasStatusBit(
                     (u16)g_GameState.conditionRows[g_BattleActorCharIds[slotId]].characterConditionMask,
                     i) != 0) {
                 active[i] = 1;
-                off = rowOff + slotOff;
-                values[i] = g_BattleCharacterRowValues[off];
+                off = i * 0x28 + 0x370;
+                rowOff = off + slotOff;
+                values[i] = g_BattleCharacterRowValues[rowOff];
             } else {
                 active[i] = 0;
                 values[i] = 0;
@@ -435,13 +456,14 @@ void func_80091064(u8 arg0) {
         i = 0;
         slotId = arg0;
         slotOff = slotId * 0x690;
-        for (rowOff = 0x348; i < BATTLE_STATUS_ROW_COUNT; i++, rowOff += 0x28) {
+        for (; i < BATTLE_STATUS_ROW_COUNT; i++) {
             if ((u16)BattleMaskHasStatusBit(
                     (u16)g_GameState.conditionRows[g_BattleActorCharIds[slotId]].gearConditionMask,
                     i) != 0) {
                 active[i] = 1;
-                gearOff = rowOff + slotOff;
-                values[i] = g_BattleGearRowValues[gearOff];
+                gearOff = i * 0x28 + 0x348;
+                rowOff = gearOff + slotOff;
+                values[i] = g_BattleGearRowValues[rowOff];
             } else {
                 active[i] = 0;
                 values[i] = 0;
@@ -511,6 +533,7 @@ void func_80091064(u8 arg0) {
     g_BattleDisplayState->unkB7 = 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80091064);
+
 
 
 
