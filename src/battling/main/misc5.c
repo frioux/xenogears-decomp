@@ -145,12 +145,12 @@ extern VECTOR g_BattleViewOrigin;
 // one particle's position, its per-frame movement and its remaining frames.
 typedef struct {
     /* 0x0 */ u16 x;
-    /* 0x2 */ u16 y;
-    /* 0x4 */ u16 z;
+    /* 0x2 */ s16 y;
+    /* 0x4 */ s16 z;
     /* 0x6 */ s16 life; // 0 marks a free entry; counts down every frame
     /* 0x8 */ s8 vx; // per-frame step added to x
     /* 0x9 */ s8 vz; // per-frame step added to z
-    /* 0xA */ u16 vy; // added to y every frame and itself gains 2: gravity
+    /* 0xA */ s16 vy; // added to y every frame and itself gains 2: gravity
 } BattleSpriteSlot; // Size: 0xC
 
 // 0x10-byte primitive template BattleInitSpriteBuffers allocates at g_BattleSpritePrimBuffers/g_BattleSpritePrimBufferCopy:
@@ -1219,6 +1219,7 @@ void BattleSpawnSpriteEntries(VECTOR *pSrc, s32 count) {
 // 'link |= 0x02000000;' grows the frame (134 insns / 540 bytes / 92.45), measured
 // in a previous round. Instruction multiset, call set, both loop shapes and the
 // gravity tail are retail's.
+// Round 551: un-parked, re-measured 98.71% / 528 bytes / 131 insns (retail's exact size); park note above is accurate. Tried this round and left in: the masked-address store written as a DIRECT cast deref '*(u32 *)((u32)(pTemplate + k) & 0xFFFFFF) = link | 0x02000000;' instead of a reassigned pLink pointer local - byte-identical to the park's form (same 98.71, same 24 lines), kept because it is the plainer source. Also measured: reversing the pXy0/pXy2 declaration order - no change. All 24 differing lines are ONE register pair flip (retail puts the +8 stsxy address and the 'or 0x02000000' result in a0; this body puts both in v0, and correspondingly puts the +32 stsxy address in a0 where retail has v0), plus one scheduler-placed pair in the third block (retail: 'and v1,v1,t3' before 'addiu a2,a2,36'; here the reverse). Not a source shape: a0 is dead at every one of those insns in this body too, so it is local-alloc's pick of the dying register, not a statement order. The permuter cannot parse the inline-asm GTE macros.
 /*
 void func_8007D918(u32 *pOt) {
     BattlePrimTemplate *pTemplate;
@@ -1271,20 +1272,17 @@ void func_8007D918(u32 *pOt) {
             pLink = (u32 *)((*(s32 *)(pScratch + 0xB0) >> 4) * 4 + (u32)pOt);
             link = *pLink;
             *pLink = (u32)(pTemplate + 0) & 0xFFFFFF;
-            pLink = (u32 *)((u32)(pTemplate + 0) & 0xFFFFFF);
-            *pLink = link | 0x02000000;
+            *(u32 *)((u32)(pTemplate + 0) & 0xFFFFFF) = link | 0x02000000;
             gte_stsz2(pScratch + 0xB0);
             pLink = (u32 *)((*(s32 *)(pScratch + 0xB0) >> 4) * 4 + (u32)pOt);
             link = *pLink;
             *pLink = (u32)(pTemplate + 1) & 0xFFFFFF;
-            pLink = (u32 *)((u32)(pTemplate + 1) & 0xFFFFFF);
-            *pLink = link | 0x02000000;
+            *(u32 *)((u32)(pTemplate + 1) & 0xFFFFFF) = link | 0x02000000;
             gte_stsz(pScratch + 0xB0);
             pLink = (u32 *)((*(s32 *)(pScratch + 0xB0) >> 4) * 4 + (u32)pOt);
             link = *pLink;
             *pLink = (u32)(pTemplate + 2) & 0xFFFFFF;
-            pLink = (u32 *)((u32)(pTemplate + 2) & 0xFFFFFF);
-            *pLink = link | 0x02000000;
+            *(u32 *)((u32)(pTemplate + 2) & 0xFFFFFF) = link | 0x02000000;
             pTemplate += 3;
         }
         y = pEntry->y + pEntry->vy;
@@ -1296,6 +1294,7 @@ void func_8007D918(u32 *pOt) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007D918);
+
 
 
 
@@ -1371,6 +1370,7 @@ void BattleInitSpriteBuffers(void) {
 // PARK 80.47% (round 538 re-measure of the un-parked body: 932 bytes / 233 insns against retail's 940 / 235, so it still cannot link; whole first output read, no compile errors).
 // Round 538 analysis of retail's loop, for whoever picks this up: retail keeps TWO induction registers into the same 0xC table, s7 = slot base (loaded once in the BattleVectorLength delay slot) and s1 = s7 + 2, both advanced by 0xC; x is stored through s7 and every other field through s1 at offsets 0/2/4/6/7/8 (y/z/life/vx/vz/vy). That is a giv pair at base+0 and base+2 - the C form that produces it must take &pSlot->y somewhere, which this body does not, so the +2 giv (2 of retail's 4 loop-tail/head instructions) is not reachable by rewriting the field accesses alone. The indexing form ('pSlot = &((BattleSpriteSlot *)g_BattleSpriteSlots)[i]' inside the loop) is what keeps dy/2 in the loop and is worth ~1.6 points over the pointer walk, which does hit retail's 940 / 235 but scores 78.83.
 // Residual (c) from the older notes is REAL, not a display artifact: retail's .s has 'addiu $v0,$zero,-0x4' / '-0x10' (opcode 0x2402) where this body's 'pSlot->vy = -4' / 'pSlot->y = -0x10' reach maspsx's 'li' as 0xFFFC / 0xFFF0 and expand to 'ori' (0x3402) - same value, different word - so those constants want a signed s16 spelling (the pointer-walk body gained 78.83 -> 79.08 from exactly that on one of the two sites).
+// Round 551: re-measured 80.91% (up from 80.47), still 932 bytes / 233 insns against retail's 940 / 235. Whole first output read, no compile errors. THE FIX THIS ROUND: BattleSpriteSlot y, z and vy are SIGNED - retail reaches both negative stores as 'addiu v0,zero,-0x4' and '-0x10' (signed li) where this body emitted the ori-expanded 0xFFFC / 0xFFF0, and gcc then also computes '1 - rand() % (dy/2)' as 'li 1 / subu' instead of retail's 'negu / addiu'. With y/z/vy as s16 those constants and stores now match; +0.44 points and the field comments are honest (a particle y that goes negative and a vy that gains 2). Residuals, re-read: (a) the missing second induction register, still the whole size deficit - retail keeps s7 = slot base and s1 = s7 + 2 and advances both, this body keeps one register and addresses at 0/2/4/6/8/9/10 where retail has -2/0/2/4/6/7/8; that is one preheader 'addiu s1,s7,2' plus one tail 'addiu s1,s1,12' = exactly the 2 missing insns. The pointer-walk form DOES reach 940/235 but scores 78.83 because it lets the loop optimiser hoist dy/2 into a sp+0x40 spill; the indexing form is what keeps the 'srl/addu/sra' + 'div' in the loop where retail has it, so the two cannot be had from one body by rewriting the field accesses. (b) the dy >= 9 arm: retail calls rand() FIRST and stores life after it ('lhu a2,0x30(sp)' after 'mfhi'), this body stores life before the call (in the jal delay slot); with life = count written after the rand() expression that arm should fall in - not tried. (c) the two norm loads are merged. (d) '1 - rand() % (dy/2)' still 'li 1 / subu' vs retail 'negu / addiu'. (e) the x/z spawn sums fold the -0x10 after the % 32 where retail hoists 'addiu a1,v0,-0x10' into the bgez delay slot. Not a preset question (2.6.0 / cdk / -G0 / -O3 all measured worse in earlier rounds). The permuter is not allowed below 99%.
 /*
 void func_8007DC74(VECTOR *pA, VECTOR *pB) {
     VECTOR vec;
