@@ -1393,6 +1393,20 @@ typedef struct {
 // distance call, exactly as R461/R487 recorded; and the 0x400000 arm written in
 // retail's literal order 'move.vx += stepX; rotation |= 0x8000; move.vz += stepZ;'
 // = 97.13 / 1436 (the rotation-first spelling in the park is better by 0.03).
+// PARKED R575 97.16% (1436 bytes / 359 insns vs retail 1432 / 358: ONE instruction
+// over, so it cannot link). Unparked and re-measured this round: the note below is
+// exact. Re-tried one new placement for the surplus 'lh v0,0x52(sp)': a 's16 dy'
+// assigned just before the 'if (!(rotation.vx & 0x8000))' guard (so the reload
+// sits where retail's 'sra s0,a0,0x10' fills the bnez delay slot) = 95.64 / 1452 /
+// 363 with $s8 in the prologue - the value then crosses FieldGetActorDistance2D,
+// needs a NINTH callee-saved register, and the register-pressure spill costs four
+// instructions. Consistent with lever
+// j-a-call-crossing-narrow-delta-always-costs-a-new-saved-register: this body uses
+// all eight ($s0 angle, $s1 distance, $s2 pActor, $s3 stepZ, $s4-$s7 target/pos/
+// actorIndex) exactly as retail does, so the only register retail's delta.vy can
+// ride is $s0, which retail chains out of the dead stepX - and global-alloc cannot
+// join two non-adjacent live ranges. Allocator tie; do not reopen without a new
+// lever.
 /*
 void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     IVEC3 moveVec;
@@ -1525,6 +1539,8 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80082620);
+
+
 
 
 
