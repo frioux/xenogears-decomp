@@ -826,6 +826,9 @@ void BattleInitSpriteRectTable(void) {
 //    Dead ends measured this round, do not repeat: `x1 = x0 + 0x34; x1 += grow;` 83.94% / 512 / 128 (the
 //    allocator collapses and shade moves to a1), `color = x0 + 0x34; x1 = color + grow;` 78.43% / 512 / 128,
 //    and the parameter-reassignment shape (`shade += 0x40` inside the arm) 504 bytes / 126.
+//    Round 581: splitting the folding subtraction into two statements (`color = color - 0x40;
+//    half = color >> 4;`) is byte-identical to the one-expression form (96.42 / 504 / 126), so the
+//    fold is cse's value table following the copy through the entry block, not a statement shape.
 /*
 void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
     BattleSprite* pSprite;
