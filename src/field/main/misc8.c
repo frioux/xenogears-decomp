@@ -526,6 +526,15 @@ void SpritePlayAnimation(int, int);
 // offset-first cast sum with the pointer local also a cast sum - both 96.45 / 322 insns, the base load
 // duplicates (retail has ONE lui/lw g_FieldActors per iteration and two sums, i.e. a cse1 copy). Arm 2's
 // second-argument lh position is unchanged (see R432).
+// R562: re-measured LIVE, 98.55% / 1260 bytes / 315 insns against retail's 1252 / 313 - the two surplus
+// insns are exactly the two nops above, nothing else moved. Two more spellings measured dead: (a) the third
+// loop's status test re-written as `if (!(g_FieldActors[i].status & 0xF00)) continue;` BEFORE
+// `pFieldActor = &g_FieldActors[i];` - 96.45 / 1288 / 322, the g_FieldActors base load duplicates because
+// cse1 will not share the address sum across the `continue`'s branch; (b) loop 1 with the three do-while(0)
+// wrappers dropped (six plain statements) - 95.20 / 1232 / 308, cc1 folds the three pActorData groups back
+// together. So both rows are reorg/local_alloc, not a statement-order tie: retail's `move s1,a1` is a copy
+// of a caller-saved sum temp into the loop-live pFieldActor, and gcc computes the sum straight into $s1
+// here, which deletes the insn the beqz slot is filled from.
 /*
 void func_8008110C(void) {
     FieldActor* pFieldActor;
@@ -643,7 +652,8 @@ void func_8008110C(void) {
     if (g_FieldSystemMode == 0) {
         func_80281B00(D_8006FC3C);
     }
-}*/
+}
+*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008110C);
 
 
@@ -2310,6 +2320,11 @@ extern s32 D_800ADC0C;
 // `s32 result = 0;` before the flags&4 test puts the second flags load in retail's
 // $v1 but allocates result to $a1 (86.74/280/70). There is no source ordering lever
 // for reorg's delay-slot fill, so this park stays at 96.01%.
+// R562: re-measured LIVE from this body under Default, 96.01% / 276 bytes / 69 insns
+// (retail's exact size and insn count), unchanged since R462. No retry of the R448/R461
+// shapes: the residual is a reorg block-order tie (retail's out-of-line -1 block sits
+// after the j where ours is the branch's next block and gets stolen into the slot), and
+// the 1588-iteration permuter run from this body found nothing.
 /*
 int func_8008492C(ActorData* pActor) {
     ActorData* new_var;
@@ -2354,6 +2369,7 @@ int func_8008492C(ActorData* pActor) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008492C);
+
 
 
 
