@@ -737,12 +737,31 @@ void SystemStringSetCurrentData(SystemString* pString, void* pData) {
 // this body merges (case 0x5's bridge call and the number-glyph arms). That, the
 // 8-byte frame gap and the loop-head register tie are one problem: retail's source
 // had more live pseudos, which is why it spills two more vars and holds pCur in a1.
+// ROUND 556, re-measured from the un-parked body: 512 insns / 2048 bytes, 87.82%
+// (matches round 555). Then ONE new finding, which closed:
+// FIXED, and it matched: firstByte and secondByte are u16 locals, not s32. Retail
+// masks both at the SystemGetGlyphWidth use site (0x34500: andi s2,a3,0xffff,
+// andi s1,a1,0xffff); s32 locals emit NO mask, which is what the round-555 body was
+// missing there (87.82 -> 88.84, 512 -> 513 insns, 2052 bytes). It also brings the
+// glyph arms to retail shape (move s1,a1 / move s2,a1 for secondByte/firstByte).
+// Note the two masks are the SAME construct as the still-open opcode pair
+// (andi 0xff then andi 0xffff) and the case-0xF mapping index (andi v0,a3,0xffff
+// before the g_ControllerButtonMappings read): retail masks EVERY u16 use, so one
+// cause covers all of them and the five spellings probed in rounds 458/555 never
+// reached it.
+// TRIED AND REJECTED THIS ROUND: pString->pCur = (u8*)pString->pCur + advance
+// (swapped C operands, for retail 0x3457C addu v0,s5,v0): identical 88.84 / 513
+// insns / 2052 bytes, no change at all.
+// PARKED AT THE STOP RULE: 3 scored runs this round, best 88.84, 5 instructions and
+// 20 bytes over with retail frame 0x48 vs 0x40. Everything in the round-445/458/555
+// notes below still holds; the gap is the same one problem (retail source had more
+// live u16 pseudos, so it spills two more vars and keeps pCur in a1).
 /*
 void func_80033DF0(SystemString* pString) {
     s32 count;
     u16 index;
-    s32 firstByte;
-    s32 secondByte;
+    u16 firstByte;
+    u16 secondByte;
     s32 advance;
     u16 width;
     u16 opcode;
@@ -997,6 +1016,7 @@ void func_80033DF0(SystemString* pString) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80033DF0);
+
 
 
 void SystemStringClearStateFlags(SystemString* pString) {
