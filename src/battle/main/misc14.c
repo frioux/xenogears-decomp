@@ -226,6 +226,7 @@ void BattleStepTwoAxisInterpolation(void) {
 // (2) LERP BLOCK: reading BOTH fractions into locals before the two 0x5D9C/0x5D9E stores is the only 302-insn spelling, but it pays 'move a0,v0' in the FracX bgez delay slot where retail has a nop, loads FracY right after FracX where retail loads it after StartX's lhu, and puts 'sra v1,v1,8' after that lhu where retail puts it before. Writing the fractions inline in each store (which interleaves like retail) and reading fracY between the two stores are both 1216 bytes / 304 insns (two unfilled nops).
 // (3) GRID PREHEADER order: this body emits lui $s5, move $s1, move $s4, lui $s3, move $s2 where retail emits move $s1, lui $s5, move $s4, move $s2, lui $s3 - two independent-instruction swaps from sched2; sy's initializer precedes the for in every spelling, so source order cannot reach it.
 // Permuter, two 4-minute runs (-j 2): base=1379 both times, best=940 then best=1087 and neither is portable. Run 1's only edit was 'new_var = fracX / 0x100;' - the named-division temp already measured at 1216 bytes / 304 insns / 96.52, a wrong-size candidate, rejected. Run 2's was deleting the pointer's initializer and assigning it just before the 0x5D97 store, i.e. the three 0x5D94/0x5D93/0x5D95 dereferences would read an uninitialised local - wrong code, rejected. Presets measured on this body: gcc-2.7.2 96.18, 2.6.0 -G0 96.37 (identical), 2.6.0 -O3 and cdk do not compile; cdk was already known to drop matched neighbours (98.75 / 79.93), so 2.6.0 is right.
+// Round 560: re-measured 96.37% / 1208 bytes / 302 insns = retail's exact size, so all three residuals below are still current, not stale. lever.py lookups on the two shapes here ("delay-slot nop move copy extra load hoist inline store order") return only the cse/re-form offset levers (rounds 482/490/507/521/533), which are about a duplicated offset expression, not about a pointer-initializer placement or a sched2 swap; none applies. Residual (1) stays a definition-placement/allocator conflict (retail $s0, this body $s2) whose three alternative placements all fold to 1216/304, and (2)/(3) are count-neutral reorg swaps in a preset that is already the only one that keeps the matched neighbours./*
 /*
 void func_80088B80(void) {
     s32 i;
@@ -291,6 +292,7 @@ void func_80088B80(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc14", func_80088B80);
+
 
 
 
@@ -447,6 +449,7 @@ void BattleBuildGrey80BlendSpriteColumn2(void) {
 }
 // Best attempt: objdiff 97.23% at retail's exact 520 bytes / 130 insns. One residual class: at all three BattleDrawSpritePackage call sites the base sits in $a1, the count lbu in $v1 and the offset chain in $v0, where retail has base $v1 / count $v0 / chain $a1 -- a caller-saved rotation, instruction stream otherwise identical. Structural findings that landed: second loop's pitch += 0x80000 belongs INSIDE its if, loop 1's at the join. Round 500 re-measured 97.23 and added: the rotation IS allocator-order sensitive -- writing an explicit i = 0; before the 0x5D8B store (retail has move s0,zero there) rotates the two CALLEE-saved regs instead (i -> $s1, pitch -> $s0) and drops to 96.95, so retail's early i=0 is real but reaching it costs the s0/s1 pair; one 4-minute permuter run (1704 iterations) found nothing (base=360 best=360). Previously tried and byte-identical: off as u32, count local, base local, both operand orders of the arg sum, pWork local, inline offset, outer cast grouping, pitch increment inside/outside the if, for vs while, truncation probes (truncating after loop 1 allocates loop 1 exactly retail's way).
 // Best attempt: objdiff 97.23% at retail's exact 520 bytes / 130 insns. One residual class: at all three BattleDrawSpritePackage call sites the base sits in $a1, the count lbu in $v1 and the offset chain in $v0, where retail has base $v1 / count $v0 / chain $a1 -- a caller-saved rotation, instruction stream otherwise identical. Round 500 re-measured 97.23: the rotation IS allocator-order sensitive (an explicit early i = 0; rotates the callee-saved pair instead, 96.95) and one 4-minute permuter run found nothing (1704 iters, base=360 best=360). Round 501: the pointer-arithmetic spelling of the arg, (s32)(g_BattleSpriteColumnWork + off), is byte-identical to the int sum (97.23, 520). Previously tried and byte-identical: off as u32, count local, base local, both operand orders of the arg sum, pWork local, inline offset, outer cast grouping, pitch increment inside/outside the if, for vs while, truncation probes.
+// Round 560: re-measured 97.23% / 520 bytes / 130 insns (retail's exact size) before re-parking. Residual is unchanged: the caller-saved 3-way rotation at all three BattleDrawSpritePackage sites (mine work->$a1, count->$v1, chain->$v0; retail work->$v1, count->$v0, chain->$a1), instruction stream identical. lever.py lookup on this symptom returns two entries, both measured NEGATIVE for a caller-saved rotation: round 487 says a do-while/dead-if tail barrier flips a TWO-way callee-saved hand-out but 'a THREE-way rotation does not respond to it', and round 523 measured the do-while barrier on a caller-saved pair in a 2.6.0 unit going the wrong way (94.99 -> 94.22). The rotation is a single global-alloc hand-out decided for the whole function, which is why the earlier truncation probe made loop 1 exact: the priority of a later pseudo is what displaces it, and every spelling that would raise the work-pointer pseudo's ref count emits an instruction. Previously tried and byte-identical (rounds 500-501): off as u32, count local, base local, both operand orders of the arg sum, pWork local, inline offset, outer cast grouping, pointer-arithmetic arg, pitch increment in/out of the if, for vs while; explicit early i = 0 gives 96.95 (rotates the callee-saved pair); one 4-minute permuter run found nothing (1704 iters, base=360 best=360).
 /*
 void func_800898F0(u8 arg0) {
     s32 i = 0;
@@ -479,6 +482,7 @@ void func_800898F0(u8 arg0) {
     g_BattleSpriteColumnWork[0x5D8C] = g_BattlePrimStartIndex;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc14", func_800898F0);
+
 
 
 
