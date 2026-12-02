@@ -1459,7 +1459,6 @@ void BattleActorSetModelIndex9(Actor* p) {
    the rotations reachable from source. The seam is the caller-saved local-alloc pick,
    not a callee-saved pair, so none of the allocno-quotient levers apply.
 */
-/*
 void func_8007A768(Actor* p) {
     s32* new_var;
     ActorScript* pScript = p->pScript;
@@ -1471,7 +1470,7 @@ void func_8007A768(Actor* p) {
     g_BattleCameraRigYOffset = pScript->cameraYOffset;
     g_BattleCameraRigRadius = pScript->cameraRadius;
     SetGeomScreen(0x200);
-    r = rand();
+    do { r = rand(); } while (0);
     y = p->y;
     g_BattleCameraTargetY = y;
     new_var = &p->x;
@@ -1480,8 +1479,7 @@ void func_8007A768(Actor* p) {
  do { g_BattleCameraPosY = y - g_BattleCameraRigYOffset; g_BattleCameraTargetZ = p->z; } while (0);
     g_BattleCameraPos = g_BattleCameraTarget + (((rcos(r) << 2) * g_BattleCameraRigRadius) >> 12);
     g_BattleCameraPosZ = g_BattleCameraTargetZ + (((rsin(r) << 2) * g_BattleCameraRigRadius) >> 12);
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_8007A768);
+}
 
 
 void BattleResetScratchState(void) {
