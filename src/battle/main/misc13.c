@@ -1738,6 +1738,7 @@ static inline s32 SlotRecordOffset(s32 slot) {
 //   Measured dead this round: the raw arrays instead of BattleSlotRecordByte at the compare
 //   (base hoist, 92.02), 'ofs = (u8)arg1 * 0x1C' with the compare inline (95.99, no
 //   re-form), sel as 'u8' derived only in one arm (95.66/95.99 family).
+// Round 582 re-measured 95.83 / 732 / 183 (unchanged best). NEW, all measured on the ladder: (1) a 'u8 spread = (arg0 >= 3) * 8;' local computed before the test, with either a '? :' or a two-arm if/else assigning sel from it, makes cc1 IF-CONVERT the ladder to branchless 'sltiu/sltiu/negu/and' and drops to 94.51 / 716 / 179 - so any spelling whose arm is a register COPY loses the branch. (2) 'sel = 0;' before a single-arm 'if (arg1 < 3) sel = (arg0 >= 3) * 8;' gives retail's ladder shape with NO extra jump ('beqz' + 'move v1,zero' in the delay slot, the value straight into v1) at 92.79 / 716 / 179 - the branch and the delay-slot fill are right but the ofs1 re-form is 4 insns short, because the value lands straight in sel's register where retail has it in a temp ($v1) and copies 'move a0,v1'. Retail's ladder is therefore value-into-a-TEMP, then test, then two moves, and no spelling of sel alone produces all three.
 /*
 void func_80087EDC(u8 arg0, u8 arg1) {
     s32 ofs;
@@ -1778,6 +1779,8 @@ void func_80087EDC(u8 arg0, u8 arg1) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80087EDC);
+
+
 
 
 
