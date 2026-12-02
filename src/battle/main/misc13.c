@@ -279,6 +279,31 @@ extern s32 BattleUpdateFrame(void);
 //    `((u8 *)g_BattleSlotRecords + 4)[i * 0x1C]` scoring identical (1136 bytes, 65.51) to
 //    `g_BattleSlotRecords[i * 0x1C + 4]`, which is kept because gcc already walks that
 //    pointer by 0x1C. */
+// PARKED 66.44% (1136 bytes / 284 insns; retail 1196 / 299, 15 short). Round 551 redo:
+//    un-parked, re-measured 65.63, then 65.63 -> 66.44 by reaching the record byte off the
+//    rows symbol: `u8 *pRec = (u8 *)g_BattleCommandRows - 0x130; ... pRec[i * 0x1C]`
+//    (g_BattleSlotRecords = rows - 0x134). That now emits retail's own `addu $19,$3,-304`,
+//    so retail's s5 IS source-reachable; the base still lands in v1 (call-clobbered,
+//    rematerialised after every jal) instead of retail's s7.
+//    CORRECTION to the 60.72 note above: "one symbol per per-slot field" is WRONG, it is a
+//    splat naming artifact - expected/asm/battle/main/misc13.s.o is splat's reassembly of the
+//    linked overlay, so every referenced address gets its own name (R_MIPS_HI16 D_800CCD36 is
+//    the same bytes as g_BattleSlotEntriesBase+2). The "12 unreachable instructions / no
+//    symbol spelling reproduces them" conclusion is therefore invalid.
+//    Addresses (symbol_addrs): rows 0x800C3FE8, records 0x800C3EB4, flag mask 0x800C48E8 =
+//    rows+0x900, entries base 0x800CCD34 (+0x30 = g_BattleSlotEntries), D_800CCDC4 =
+//    base+0x90. Retail keeps s7 = rows and addresses ALL of these relative to it: s5 =
+//    s7-0x130, s4 = s7-0x138, `0x900(s7)`, and the four far stores at s4+0x8E84/+0x8E88/
+//    +0x8F14/+0x8F3C (= base+0, +4, +0x90, +0xB8 of slot i). gcc cannot fold two distinct
+//    symbols into one base+constant, so the 1998 source reached rows, the record table AND
+//    the flag mask through ONE object - a single battle-state struct. NEXT ROUND: declare
+//    that struct (rows member at 0x800C3FE8, records at -0x134, flag mask at +0x900, slot
+//    entries at +0x8E84) and spell the four stores off the base pointer; that is the only
+//    route to retail's `lui at,0x1 / addu at,s4,at / sh -0x717C(at)` and to the 10-register
+//    frame.
+//    Measured and rejected this round: hp/maxHp/unk4/unk6 declared s16 with plain reads at the
+//    lh sites and u16 casts at the lhu sites = 59.33% / 1184 bytes / 296 insns (bigger code,
+//    lower score). The u16 struct with the s16 pointer casts stays.
 /*
 void func_80085618(u8 arg0) {
     s32 i;
@@ -289,9 +314,11 @@ void func_80085618(u8 arg0) {
     s16 d;
     u16 *pRows;
     s32 ofs;
+    u8 *pRec;
 
     ofs = arg0 * 0x48;
     pRows = (u16 *)((u8 *)g_BattleCommandRows + ofs);
+    pRec = (u8 *)g_BattleCommandRows - 0x130;
     for (i = 0; i < BATTLE_ACTIVE_SLOT_COUNT; i++) {
         if (g_BattleSlotEnabledFlags[i] == 0) {
             continue;
@@ -307,7 +334,7 @@ void func_80085618(u8 arg0) {
         case 8:
             a = *(s16 *)&g_BattleSlotEntriesBase[i].hp;
             d = ((s16 *)pRows)[i];
-            if ((g_BattleSlotRecords[i * 0x1C + 4] == 0)) {
+            if ((pRec[i * 0x1C] == 0)) {
                 if (a - d > 0) {
                     *(s16 *)&g_BattleSlotEntriesBase[i].hp = a - d;
                 } else {
@@ -345,7 +372,7 @@ void func_80085618(u8 arg0) {
             }
             break;
         case 2:
-            if ((g_BattleSlotRecords[i * 0x1C + 4] != 0) && (g_BattleSlotCurveRunning == 0)) {
+            if ((pRec[i * 0x1C] != 0) && (g_BattleSlotCurveRunning == 0)) {
                 u = g_BattleSlotEntriesBase[i].unkB8 + pRows[i];
                 g_BattleSlotEntriesBase[i].unkB8 = u;
                 if ((u32)g_BattleSlotEntriesBase[i].unkBC < u) {
@@ -361,7 +388,7 @@ void func_80085618(u8 arg0) {
             g_BattleCommandQueue[i + 0x2EB] = 1;
             break;
         case 3:
-            if ((g_BattleSlotRecords[i * 0x1C + 4] == 0) || (g_BattleSlotCurveRunning != 0)) {
+            if ((pRec[i * 0x1C] == 0) || (g_BattleSlotCurveRunning != 0)) {
                 v = g_BattleSlotEntriesBase[i].unk4 + pRows[i];
                 g_BattleSlotEntriesBase[i].unk4 = v;
                 if (g_BattleSlotEntriesBase[i].unk6 < v) {
@@ -389,6 +416,7 @@ void func_80085618(u8 arg0) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
+
 
 
 
