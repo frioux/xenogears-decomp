@@ -644,6 +644,31 @@ void BattleSetBlockSlotCommand(u8 *pPool, s32 index, u8 unk2, u8 unk3, s16 x, s1
 //      s0,v0,0xC`) where retail does it in place - the compound-assign spelling does
 //      not move it.
 //  (4) func_800B0B14's result takes $a1 where retail takes $a0 (one row).
+// ROUND 564: 96.96 -> 98.95% at retail's exact 2120 bytes / 528 insns, 82 -> 76 differing lines
+// (and only TWO real residuals left, named at the end). THE EDIT THAT PAID (98.92): the
+// (kind & 0xF) < 2 arm assigns the u16 `y` DIRECTLY in each arm (no shared `dy` temp and no
+// `y = dy` join). That single change closed the whole mirrored $a0/$v1 caller-saved pair the
+// round-512/524 notes left open, in BOTH arms (retail `lhu a0,12(s5) / lhu v1,96(v0) /
+// subu v1,v1,a0` exactly), AND removed the extra copy hop at the join: a shared temp costs a
+// second `move` (`u16 dy` measures 98.73% / 2124 = one instruction over, `subu v1.. / move
+// v0,v1 / move s2,v0`). No mode change needed on `y`. A DEDICATED `s16 height` for
+// func_800B0B14's result (instead of reusing the switch arm's `rateX`) then closed the
+// $a0/$a1 mirror on the (s16) compare: 98.92 -> 98.95.
+// REMAINING, both named and both allocator/scheduler, not spelling:
+//  (1) orbitY's /4096: cc1's signed-div-by-4096 expansion gives its temp $v0 (`bgez $16 /
+//      move $2,$16 / addu $2,$16,4095 / sra $16,$2,12`) where retail's temp IS the
+//      source/dest register, so retail reads `bgez s0 / nop / addiu s0,s0,4095` and its
+//      `sra s0,s0,0xc` lands in the rcos jal delay slot (ours has a nop there). The mult's
+//      mflo already lands in the same $s0 in both, so this is expand_divmod's temp allocno.
+//      MEASURED: `orbitY = mult; orbitY /= 4096;` as two statements 98.30%; the sibling
+//      orbitR divide is already in place (its mflo goes to $v0).
+//  (2) one sched2 row: retail's `subu v0,v0,t1` sits before the `sll a0,a0,0x10` pair, ours
+//      after it (case-0 stepX group).
+// The rest of the diff output is NOISE, not residual: label names (`.L800B0A30+0x48` vs
+// `func_800B026C+0x80c`), `jal` vs `jal\t`, jtbl_8007079C vs .rodata, and the typed store
+// reloc addends (D_800D3356 vs g_BattleSlotVectors+2) which link identically.
+// MEASURED: 3-minute permuter, 877 iterations, PERMUTER_NONE base=520 best=520, from this body.
+/*
 void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     u16 vec[3];
     s32 i;
@@ -662,6 +687,7 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     s16 rateX;
     s16 rateY;
     s16 rateZ;
+    s16 height;
     s32 orbitY;
     s32 orbitR;
     BattleBlock *pBlock;
@@ -734,9 +760,9 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
                     x = vec[0];
                     z = vec[2];
                 }
-                rateX = func_800B0B14(arg3);
-                if ((s16)y > (s16)rateX) {
-                    y = rateX;
+                height = func_800B0B14(arg3);
+                if ((s16)y > (s16)height) {
+                    y = height;
                 }
             }
             if (D_800C3B8C != 0 && slot >= 7) {
@@ -826,7 +852,9 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
         }
     }
     D_800C3B8C = 0;
-}
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc25", func_800B026C);
+
 
 
 
