@@ -347,7 +347,7 @@ function fnList(u) {
     let name = el('span', null, f[0]);
     if (u.src) {
       name = el('a', null, f[0]);
-      name.href = D.repo + '/blob/' + D.commit + '/' + u.src + (f[3] ? '#L' + f[3] : '');
+      name.href = D.repo + '/blob/main/' + u.src + (f[3] ? '#L' + f[3] : '');
       name.target = '_blank'; name.rel = 'noopener';
       if (!f[3]) name.title = 'definition not found; links to the file';
     }

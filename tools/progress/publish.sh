@@ -7,7 +7,10 @@ report="${1:-build/progress.json}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 report="$(cd "$(dirname "$report")" && pwd)/$(basename "$report")"
 url="$(git remote get-url origin)"
-sha="$(git rev-parse HEAD)"
+# Stamp the newest commit that is on origin/main, so the site's commit links
+# resolve even when HEAD has not been pushed yet.
+git fetch --quiet origin main || true
+sha="$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)"
 short="${sha:0:7}"
 
 tmp="$(mktemp -d)"
