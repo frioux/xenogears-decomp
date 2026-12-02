@@ -744,6 +744,13 @@ void BattleUploadAndFreeImageResources(void) {
 // 'nRow = uRow + j' instead of a separate accumulator, reading pEntry->pVectors[i] per j,
 // and 'rowStep = vSpan / (s16)nSegs;' (567 / 2268, needs a cast no 1998 programmer
 // would write).
+// UNTESTED LEAD for the home choice above: retail's tail reads numSections from the home
+// slot twice, once with lhu for the pEntry->numSections store and once with lw + sll/sra
+// for the 'blez' count test, i.e. it sign-extends a 16-bit value out of a 32-bit slot.
+// That reads like 's16 numSections' rather than s32, and a 16-bit declaration is the one
+// cheap way to change which parameter gcc decides to home. It was not scored: the tree
+// was already in matching mode (expected/ wiped) when it was tried, so only s32 is
+// measured here.
 /*
 void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
                    s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
