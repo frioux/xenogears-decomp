@@ -1372,7 +1372,6 @@ typedef struct {
 // R461/R487/R510 blocks below for the measured variants, allocator dumps and permuter run).
 // Do not reopen without a new lever.
 
-/*
 void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     IVEC3 moveVec;
     VECTOR normal;
@@ -1456,11 +1455,11 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
                 pActor->move.vx += stepX;
                 pActor->move.vz += stepZ;
             }
-        }
-        if (triMaterial & 0x8000) {
-            pActor->move.vx += moveVec.x;
-            pActor->move.vy += moveVec.y;
-            pActor->move.vz += moveVec.z;
+            if (triMaterial & 0x8000) {
+                pActor->move.vx += moveVec.x;
+                pActor->move.vy += moveVec.y;
+                pActor->move.vz += moveVec.z;
+            }
         }
     }
 
@@ -1502,8 +1501,7 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
             pActor->moveSpeed << 8;
         g_FieldActorModelPointerIndex++;
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80082620);
+}
 
 
 
