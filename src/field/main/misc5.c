@@ -1673,13 +1673,38 @@ void FieldUpdateSpriteSheetPrims(void) {
 // 2x unrolled 0x28-byte copy. Presets ruled out: gcc-2.6.0 85.46, gcc-2.7.2-cdk 83.45. Permuter round
 // 440 found only wrong code (it overwrote the quad counter) - rejected.
 // Round 571 (fresh clone, re-measured live): 85.19 / 784 bytes / 196 insns against retail 772 / 194. The 85.21 in the round-495 note is the D_800AEF16 spelling of the same body - identical code, the 0.02 is the reloc name only. Residual is single-caused and the diff is 154 lines of fallout from it: ours reduces the quad base to a pointer giv (extra addiu s1/s4/s2, 8 in the latch, no sll) where retail recomputes sll s2,3 twice per iteration and adds three bases off s7 = D_800AEF10, so the register set, the three stack stores sunk into case 0 and the loop-tail offsets all shift. -O1 61.76, and the round-495 note already rules out 2.6.0 (85.46) and cdk (83.45); its probe evidence says a plain nQuad * 4 index always gets a giv, so the next attempt has to explain why retail's recompute survives strength reduction, not restate the index. Best lead found this round: lever g-invariant-addend-keeps-mul (an invariant additive term in the index keeps the multiply alive because the giv becomes a sum of two induction quantities) - nobody has looked for the invariant addend retail's quad index would need (nQuad starts at 0 here, so it is not the obvious `+ start`).
+// Round 582 (fresh clone): old body re-measured live at 85.19 / 784 / 196, unchanged. m2c_draft printed
+// the same structure it always had (`var_s2 * 8 + &D_800AEF16`), so there was nothing to port.
+// THE MULT GIV IS DODGED AFTER ALL - lever g-qimode-index-blocks-the-mult-giv does apply here, and the
+// round-495 note's "circularity" is only about spellings that keep nQuad an s32: declaring the counter
+// `u8 nQuad` (or `s16 nQuad`, same score and size) makes loop.c refuse the `nQuad * 4` mult giv, and the
+// diff's address shapes become retail's own: `sll a2,s2,0x3` + three `addu` off the quad base, then
+// `sll v1,v1,0x3` + three `addu` off D_800AEB6C, `lhu a3,-4`. 85.19 -> 86.51 percent, 796 bytes / 199
+// insns against retail 772 / 194 (was 784 / 196). The body below is that one. Its residual is the price
+// of the kill - `andi a2,s2,0xff` before the sll, which retail does not have (so retail's counter is not
+// a narrow type) - plus ~4 more insns of fallout (the D_800AEB6A read still goes through $at rather than
+// retail's `addu v0,v0,t3`, and the three case-0 stack stores are not sunk). Next attempt starts HERE and
+// has to kill the giv without the andi: a copy of the counter at ONE index site only (levers
+// a-loaded-byte-in-its-own-local-breaks-an-index-cse / g-power-of-2-mult-giv...) is the untested form.
+// -fno-strength-reduce DIAGNOSTIC (throwaway build.ninja edit, restored): the givs go and the quad shapes
+// are retail's, but the poly pointer's own `i * 0x28` giv goes too, so the body is 84.48 / 780 / 195;
+// with a source byte-offset accumulator for the polys (`nPolyOffset += sizeof(POLY_FT4)`) it is 87.07 /
+// 788 / 197. NOT SHIPPABLE as a preset: under the flag 10 of this unit's 35 matched C functions drop
+// below 100 (FieldZoomFadeEffectInitialize 63.57, FieldZoomFadeEffectUpdate 77.20,
+// FieldInitializeParticlePrimitives 84.18, FieldZoomFadeEffectSetPolygonColor 85.71,
+// FieldUpdateSpriteSheetPrims 86.71, FieldSaveFramebuffers 88.50, FieldSetVRAMTextureSemiTrans 90.62,
+// FieldImageConvert24BitTo15Bit 91.76, FieldAddParticlePrims 95.79, FieldUnloadSceneAndFade 99.98), so
+// PRESET_NO_STRENGTH_REDUCE is dead for field/main/misc5 - do not propose it again on this unit.
+// The body keeps a byte-offset accumulator for the two poly pointers (identical code to
+// `&g_FieldSpritePolys[0][i]` under the unit flags, 85.21 vs 85.19, and load-bearing under the flag), so
+// it is ROUGH at those two lines: the honest spelling is the array subscript.
 /*
 void func_800A8BA4(void) {
     POLY_FT4* pPoly;
     POLY_FT4* pPolyNext;
     u_short* pRect;
     int i;
-    int nQuad;
+    u8 nQuad;
     int nRect;
     int nX;
     int nY;
@@ -1688,6 +1713,7 @@ void func_800A8BA4(void) {
     int nSrcX;
     int nSrcY;
     int nABR;
+    int nPolyOffset;
 
     FieldLoadSpriteSheetTIM();
     nABR = 0;
@@ -1697,10 +1723,11 @@ void func_800A8BA4(void) {
     g_FieldSpritePolysCopy = HeapAlloc(FIELD_SPRITE_POLY_COUNT * sizeof(POLY_FT4), 0);
 
     nQuad = 0;
+    nPolyOffset = 0;
     pRect = D_800AEB6C;
     for (i = 0; i < FIELD_SPRITE_POLY_COUNT; i++) {
-        pPoly = &g_FieldSpritePolys[0][i];
-        pPolyNext = (POLY_FT4*)g_FieldSpritePolysCopy + i;
+        pPoly = (POLY_FT4*)((u8*)g_FieldSpritePolys[0] + nPolyOffset);
+        pPolyNext = (POLY_FT4*)((u8*)g_FieldSpritePolysCopy + nPolyOffset);
         SetPolyFT4(pPoly);
 
         pPoly->r0 = 0x80;
@@ -1755,11 +1782,14 @@ void func_800A8BA4(void) {
             break;
         }
         *pPolyNext = *pPoly;
+        nPolyOffset += sizeof(POLY_FT4);
         nQuad++;
     }
     g_FieldSpritePrimsAllocated = 1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc5", func_800A8BA4);
+
+
 
 
 
