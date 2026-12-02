@@ -1967,6 +1967,30 @@ extern MATRIX D_800AFC30;
    plus no case-2 barrier and no case-3 barrier (94.54 / 450 / 127). Presets were
    screened in R441/R432: cdk 69.55, gcc 2.6.0 70.98, -O3 75.58, Default -O2 is
    right, and 2.6.0 drops seven already-matched unit functions.
+   R568, four more variants measured on the 95.35 body, all dead:
+   (f) `ppActorSlots = &g_FieldActors;` - retail's own base symbol for $s2 - is
+   92.79 / 451 / 330 lines: the `%hi(g_FieldActors)` form appears, but then
+   `g_Scene+0x114` can no longer be derived as s2-0x6C and the whole hand-out
+   rotates. So the residual `lui s2,%hi(g_Scene) / addiu s2,s2,384` against
+   retail's `%hi(g_FieldActors)` is a RELOCATION SPELLING difference, not code:
+   g_FieldActors sits at g_Scene+0x180, both name 0x800AFB10 and link to the same
+   bytes. Do not chase it.
+   (g) an empty do-while after case 2's `rotation.vx = 0` (and, measured
+   separately, after `rotation.vz = 0`) is 95.71 / 452 / 113: the score rises but
+   the body is one instruction over retail and the registers rotate - unlinkable.
+   (h) `(FieldActor*)((u32)g_FieldActors + slotOffset)` (base-first) at the parent
+   TAIL gives retail's `addu a1,a1,s1` and costs two lines elsewhere (95.34 / 62);
+   at the parent HEAD it changes no instruction shape (95.33 / 60).
+   (i) PARKED BODY IS NOW 95.42 / 451 / 1804 / 60 lines: `pScratch->minHeight`
+   moved in front of `pCmd` (sibling of the misc7 lever: a constant's register and
+   materialisation point follow the position of its FIRST use in the source), worth
+   +0.07 and no instruction. Measured beside it on the same body and worse:
+   `minHeight` then `pVertices` then `pCmd` = 95.10 / 452 / 127 lines. The
+   constant still lands in `$v1` where retail has `$a0`, and the three
+   pBounds/refX/refZ loads interleave differently, so the head row is not closed.
+   What is left is 60 lines, 20 of them branch offsets; each survivor is a
+   register number or a two-slot schedule (retail's `addiu a0,s2,-0x6C` fills the
+   `lw v0,36(v0)` load slot where this body has a nop and the addiu later).
 */
 /*
 s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight, VECTOR* pNormal) {
@@ -1984,8 +2008,8 @@ s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int 
     int j;
 
     pScratch = (FieldPolyCheckScratch*)FieldAllocScratchpad(sizeof(FieldPolyCheckScratch));
-    pCmd = (FieldModelCommandWord*)pBounds->pCommands;
     pScratch->minHeight = FIELD_POLY_HEIGHT_NONE;
+    pCmd = (FieldModelCommandWord*)pBounds->pCommands;
     pScratch->pVertices = ((SVECTOR**)pBounds->unk8)[0];
     pScratch->sxyRef = (refX << 16) + refZ;
     pActorData = g_FieldActors[actorIndex].pActorData;
