@@ -227,7 +227,7 @@ extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 // The battle animation script interpreter: `mode` selects the opcode, which mostly
 // moves one value in or out of the sprite and its anim script state. 0 is not an
 // opcode; 1..0x6B are. A 107-case switch, almost every case two to six instructions.
-// 95.28% (4084 bytes / 1021 insns against retail's 4056 / 1014).
+// 96.17% (4048 bytes / 1012 insns against retail's 4056 / 1014).
 // THE FRAME IS SOLVED (round 506): retail's 0x68 frame with vecA at 0x38 is a DEAD 0x28-byte
 // array local declared before vecA - `u_long scratch[10];`, never referenced, still gets a slot
 // at expand time (levers.md [j-an-unused-local-array-is]). The frame becomes 0x68, vecA/vecB land
@@ -235,14 +235,20 @@ extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 // instruction-identical, and 965 differing lines drop to 921. Only the size of the dead array
 // matters (0x28 = 40 bytes, rounded to 8 like every addressable local); its position must be
 // before vecA. This is the largest frame that lever has closed (previous rounds closed 8/16/24).
-// WHERE THE 28 SURPLUS BYTES GO, measured on the objdiff instruction diff: case 6 (mode 6) does
-// NOT cross-jump into case 7's shared tail the way retail does. Retail is 'lui v0,%hi(D_800C3E1C);
-// lw v1,%lo(...); j .L800B4E08' with the slot-index tail emitted ONCE at case 7 (.L800B4E04:
-// lw v1,0x74(s1) falls into it), so retail spends 4 instructions there and this body spends 13
-// (+9). Both spellings of case 6 (through a pAnimSprite local, and D_800C3E1C inline) leave the
-// two copies unmerged, and the rest of the body is 2 instructions SHORT of retail (case 52's
-// duplicate sw plus one more), i.e. 13-4=+9 against -2: cross-jumping is the whole size delta.
-// THE SLOT-INDEX MACRO IS A TWO-WAY SCHEDULER TIE, MEASURED. BATTLE_SCRIPT_SLOT_INDEX as (flags_0xA8 >> 30) | ((flags_0xAC.flags & 3) << 2) is what this park holds: 95.26% / 4084 bytes / 1021 insns. The mirrored order ((flags_0xAC.flags & 3) << 2) | (flags_0xA8 >> 30) scores 94.61% / 4048 bytes / 1012 insns (8 bytes SHORT of retail, fewest differing lines). Retail loads 0xA8 (0x168) FIRST and yet has the 0xAC half as the FIRST operand of the or (or a0,a0,v0); each spelling matches one and misses the other at all six sites, so the load order is post-reload scheduling (this preset has -fschedule-insns and -insns2), not the expression. A statement-expression accumulator - open brace, u32 i = AC << 2, i |= A8 >> 30, i, close brace - matches retail's or operand order at every site but scores 93.18% / 4060 bytes / 1015 insns; applied to case 98 ALONE it reproduces retail's or a0,a0,v0 exactly while the two loads then order opposite.
+// WHERE THE 28 SURPLUS BYTES WENT, and it is CLOSED (round 583): case 6 (mode 6) did NOT cross-jump
+// into case 7's shared tail the way retail does. Retail is 'lui v0,%hi(D_800C3E1C); lw v1,%lo(...);
+// j .L800B4E08' with the slot-index tail emitted ONCE at case 7 (.L800B4E04: lw v1,0x74(s1) falls
+// into it), so retail spends 4 instructions there and the old body spent 13 (+9). Duplicating the
+// tail in both arms (either spelling, through a pAnimSprite local or D_800C3E1C inline) never made
+// cc1 merge the two copies. Writing the tail ONCE at a label inside case 7's arm, with case 6
+// assigning pAnimSprite and `goto animTask`, reproduces retail's block for block - it is the
+// [c-a-switch-shared-tail-sits-at-a-label] lever - and costs exactly the 9 instructions: 4084
+// bytes / 1021 insns at 95.28% -> 4048 / 1012 at 96.17%, against retail's 4056 / 1014.
+// WHAT IS LEFT is 8 bytes (2 instructions) SHORT plus register-level rows: case 52 owns one of the
+// two stores retail emits for one assignment (sw v0,0x1C(s1) of the multiplicand before mflo, then
+// sw t1,0x1C(s1) of the product - a gcc expand_mult artifact, 4 spellings tried) and one more
+// instruction is missing elsewhere and NOT yet located. Nothing here can link at 4048, so park.
+// THE SLOT-INDEX MACRO IS A TWO-WAY SCHEDULER TIE, MEASURED. BATTLE_SCRIPT_SLOT_INDEX as (flags_0xA8 >> 30) | ((flags_0xAC.flags & 3) << 2) is what this park holds. Every number in this paragraph was measured on the PRE-goto body (95.26% / 4084 bytes / 1021 insns); the shared-tail goto above now costs 4048 / 1012, so the mirrored order is owed a re-measure. The mirrored order ((flags_0xAC.flags & 3) << 2) | (flags_0xA8 >> 30) scores 94.61% / 4048 bytes / 1012 insns (8 bytes SHORT of retail, fewest differing lines). Retail loads 0xA8 (0x168) FIRST and yet has the 0xAC half as the FIRST operand of the or (or a0,a0,v0); each spelling matches one and misses the other at all six sites, so the load order is post-reload scheduling (this preset has -fschedule-insns and -insns2), not the expression. A statement-expression accumulator - open brace, u32 i = AC << 2, i |= A8 >> 30, i, close brace - matches retail's or operand order at every site but scores 93.18% / 4060 bytes / 1015 insns; applied to case 98 ALONE it reproduces retail's or a0,a0,v0 exactly while the two loads then order opposite.
 // CASE 97 FIXED THIS ROUND: the s16 position halves must be read through an s32 local (targetX = xWhole + value, then field_0xA0 = targetX, likewise targetZ for field_0xA4). Stored straight into the 16-bit field, gcc narrows the loads to lhu; retail has lh 2(a2) and lh 0xA(a2). Took the arm from 6 differing instructions to 3, and the 3 left are allocator: retail stores through a0 after move a0,s1 where this body uses s1, and retail has a nop between lh and addu.
 // CASE 52 owns retail's missing store: retail has BOTH sw v0,0x1C(s1) (the multiplicand, before mflo) and sw t1,0x1C(s1) (the product) for one assignment - a gcc expand_mult artifact no source spelling reaches (4 spellings tried).
 // CASE 96: retail reads flags_0xAC with lw where every spelling here gets lbu (only the low two bits reach the use, so gcc narrows). Same value, different instruction.
@@ -721,13 +727,14 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         BattleSetSpriteDrawWorkCallback(pSpriteData, pArgs);
         break;
     case 6:
-        BattleBeginAnimTask(1 << BATTLE_SCRIPT_SLOT_INDEX(D_800C3E1C));
-        break;
+        pAnimSprite = D_800C3E1C;
+        goto animTask;
     case 85:
         BattleBeginAnimTask((1 << BATTLE_SCRIPT_SLOT_INDEX(D_800C3E1C)) | g_BattleActorSlotMask);
         break;
     case 7:
         pAnimSprite = pSpriteData->pTargetEntitySprite;
+    animTask:
         BattleBeginAnimTask(1 << BATTLE_SCRIPT_SLOT_INDEX(pAnimSprite));
         break;
     case 101:
@@ -745,8 +752,6 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         break;
     }
 }*/
-
-
 
 // Uploads the current frame's texture and CLUT into the sprite's own slots: the
 // 8x8 tile at the frame descriptor's texture-page rectangle goes to (0x3F0,0x1F0)
