@@ -78,9 +78,14 @@ def unpark(text, name, asm_line):
             continue
         body = body.rstrip(" \t") + "\n"
         if m.end() <= inc and filler_only(text[m.end():inc]):
-            return nl(text[:m.start()]) + body + text[end:]
+            # keep the note/filler that sat between the park block and the stub: it
+            # is the body's evidence (two lanes reported losing it, rounds 567/574)
+            return (nl(text[:m.start()]) + body + text[m.end():inc] + text[end:])
         if m.start() >= end and filler_only(text[end:m.start()]):
-            return nl(text[:inc]) + body + text[m.end():]
+            # keep the `//` note that sat between the stub and the body block: it is
+            # the park's evidence (two lanes reported losing it, rounds 567/574)
+            return (nl(text[:inc]) + body + text[end:m.start()]
+                    + text[m.end():])
     return None
 
 
