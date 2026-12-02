@@ -3743,6 +3743,18 @@ extern void FieldStartWdsBankLoad(int, int);
 // condition itself (g_FieldScriptVMStopFlag = stream == 1 || loadState == -1)
 // re-tests both globals and lands at 87.00% / 372 bytes / 93 insns. The
 // preset screen was already run (2.7.2 92.24, cdk 92.24, 2.6.0 92.24).
+// Round 579: two more shapes measured on this body. A volatile cast on the first
+// store (*(volatile s32 *)&g_FieldScriptVMStopFlag = 1) is BYTE-IDENTICAL to the
+// plain store - 320 bytes / 92.24% - so the merge is not jumped over by a
+// volatile attribute. The two-return form (store+return for the gate arm, then
+// `if (stream == 1 || loadState == -1) { stop = 1; return; }`, body, `+= 3;`)
+// DOES split the stores into two blocks - the first keeps `sw $v0` + j, the
+// second is `sw $v1` + j - but gcc emits the second block BEFORE the body, so
+// it pays a j+nop: 344 bytes / 86 insns / 90.82%. That is the same 1-instruction
+// gap round 489 reported, and the residual is now named exactly: retail's second
+// store block sits AFTER the body and falls through into the epilogue, which is
+// the else-tail position, and every spelling that reaches that position
+// cross-jumps the two stores into one.
 /*
 void func_8008F7B8(void) {
     int characterId = FieldScriptVMGetArgument(1);
@@ -3771,9 +3783,11 @@ void func_8008F7B8(void) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
         return;
     }
-    g_FieldScriptVMStopFlag = (s32)1;
+    g_FieldScriptVMStopFlag = 1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008F7B8);
+
+
 
 
 
