@@ -698,6 +698,24 @@ extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
 // srl/andi/srl/andi) 95.66, worse than the parked nested '(flags >> 2) >> 1' form which gcc CSEs
 // into the same two shifts but pairs; the 0xBE 0x3C load after the two lbus 93.50 / 796 = note (p).
 // 100.00% needs retail's tail order with a mask life of 15 and a loop.c that does not hoist it.
+// ROUND 583 (redo): re-measured 95.81% (788 bytes, 197 insns = retail's exact size and count,
+// same s0-s5+ra / 0x30 frame). New precision on what is left: the 0xBE arm's BODY ORDER is
+// already retail's (`and a0,a0,a2` after `or s0,v1,v0`); its only differences are the register
+// rotation that the tail's AND position causes downstream (flags_0xAC in a2 vs retail a0, the
+// transform word likewise) plus `lw a1,60(s1)` two slots earlier, so the tail AND is the single
+// root cause. Two new dead ends, each measured on its own:
+//  (r) flip XOR operands swapped, bit 2 first (`((flags>>2)&1) ^ (((flags>>2)>>1)&1)`): 95.61 / 788.
+//      The nested-form ordering is load-bearing (gcc then emits srl 2 / srl 3 reversed from
+//      retail's srl 3 / srl 2 and pairs the andis differently).
+//  (s) the 0x3C read inlined at its use (one statement, single-use load, no early local):
+//      94.56 / 796 / 199 - the transform word's AND then keeps -9 alive long enough for loop.c
+//      and the body spills; the separate `transformFlags = ...0x3C.flags;` local is required.
+// WHY THIS IS ARITHMETIC, NOT A SPELLING: retail's tail puts the mask AND 3rd and reuses that
+// register in the count==0 block 13 insns later, so the constant's two uses are ~15 apart no
+// matter how the source is written; loop.c hoists at life >= 8 for insn_count 180 (round 495's
+// -dL dump), i.e. retail's order needs a loop of >375 RTL insns, twice this one. The only source
+// escape is one load per use (the 0xFFFE07FF mechanism), which gives the count==0 block its own
+// lui/ori: 796 bytes, 2 over retail, so it cannot link either. The park is the ceiling.
 /*
 void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
     u8* pBytecode;
