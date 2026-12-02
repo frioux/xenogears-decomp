@@ -64,6 +64,11 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80022B2C);
    dead: wrapping the else arm's two statements in an empty do-while (a block-splitting diagnostic,
    see a-block-split-flips-a-caller-saved-pair) is byte-identical at 96.25 with the same 36 differing
    lines, so residual (1) is not a basic-block artefact either. Park this class.
+   ROUND 558 un-park re-screen (no live score existed: park_sweep un-parks all seven bodies at
+   once and the file stops compiling): this body ALONE compiles clean and re-scores 96.25 / 376
+   bytes, so the note above still holds. Compiler screen, one compile each: cdk -O2 -G8 (unit
+   preset) 96.25, cdk -O2 -G0 96.25, gcc-2.7.2-psx 96.25, gcc-2.6.0 91.30, cdk -O3 does not compile
+   this file. No compiler reaches 100; the residual stays reorg's delay-slot fill in both arms.
 extern s32 SpriteScaleValue(SpriteData* pSpriteData, s32 value);
 extern void BattleActorUpdateGroundHeightAndTriangle(void);
 
@@ -469,6 +474,9 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023538);
    96.45 and breaks matched neighbours (SpriteApplyMovementStep 98.46, SpriteComputeAngleFromPoints
    81.05, AnimTaskCreate 88.14), so the preset is not the cause and the unit cannot be switched.
    Verdict: GIV_TIE - retail's flags word dies in place at the `andi`, ours gets a second pseudo.
+   ROUND 558 un-park re-screen: compiles clean alone, re-scores 99.89 / 716 bytes / 178 insns (the
+   same six-line andi/li residual). cdk -O2 -G0 98.69, gcc-2.7.2-psx 97.54, gcc-2.6.0 96.45, so no
+   compiler hands this function the in-place andi; cdk -O2 -G8 stays the best preset.
 void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
     SpriteDataI1* pBase;
     SpriteDataI1* pSpriteBase;
@@ -605,6 +613,9 @@ void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
 // Presets: cdk -G0 96.54, gcc-2.6.0-psx 74.94, gcc-2.7.2-psx 77.18, cdk -O3 does not compile, so
 // XenoGraphics cdk -O2 -G8 is right. Permuter four runs (1309, 1001, 1342 and this round 4-minute
 // 1338 iterations): base 70 best 70 every time. Verdict: GIV_TIE, do not re-brief as a hand job.
+// ROUND 558 un-park re-screen: compiles clean alone, re-scores 99.10 / 312 bytes (same mirrored
+// v0/v1 mask-word pair). cdk -O2 -G0 96.54, gcc-2.7.2-psx 77.18, gcc-2.6.0 74.94, cdk -O3 does not
+// compile; the preset screen above stands and no compiler closes the tie.
 /*
 void func_80023804(SpriteData* pSpriteData) {
     u32* pFlagsA8;
@@ -765,6 +776,9 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023B84);
 // Verdict: GIV_TIE, not a spelling problem - lever a-dead-load-emitted-but's prescription ("find the
 // call that consumed it") has no candidate here, and a source use of the loaded value reintroduces
 // an instruction retail does not have. The three externs the body needs are already live above it.
+// ROUND 558 un-park re-screen: compiles clean alone, re-scores 85.47 / 1100 bytes / 275 insns (the
+// missing eighth callee-saved register). cdk -O2 -G0 84.35, gcc-2.7.2-psx 82.87, gcc-2.6.0 82.87;
+// no compiler allocates the extra s-register, so the tie is not a preset.
 /*
 // Fills a fresh AnimTask's sprite from an existing one; the work-list counter is saved and
 // restored around the body because AnimTaskCreate adds work-list entries.
@@ -900,6 +914,9 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023FD8);
    pAnimFile once while still passing it to AnimTaskCreate. Same wall as
    a-qiparam-size-one-pins-the-saved-pair. Also stale above: D_800C3E1C, g_IsBattle and
    g_GfxWorkListCapacity are all declared live in this file.
+   ROUND 558 un-park re-screen: compiles clean alone, re-scores 85.83 / 704 bytes / 176 insns (one
+   instruction over retail). cdk -O2 -G0 85.23, gcc-2.7.2-psx 84.82, gcc-2.6.0 84.82; no compiler
+   reaches 100.
 
 AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 jointTaskSize) {
     u8* pAnimationOffsets;
@@ -1010,6 +1027,9 @@ void SpriteInitFromAnimFileWithClut(SpriteData* pSpriteData, void* pAnimFile, s1
 // do-while around the 0x3C read-modify-write 90.71 (the barrier also hoists the g_IsBattle load above the
 // 0x3C read, rotating (a)'s whole block). Fifth permuter run, from the 99.19 honest base this time:
 // 3 min / 1041 iterations, base=90 best=90, no find.
+// ROUND 558 un-park re-screen: compiles clean alone, re-scores 99.63 / 456 bytes / 114 insns (the
+// same prologue (b) + header (c) residuals). cdk -O2 -G0 96.30, gcc-2.7.2-psx 95.41, gcc-2.6.0
+// 95.41; no compiler closes either residual, so the preset is confirmed.
 /*
 SpriteData* func_8002435C(SpriteData* pSpriteData, void* pAnimFile, s16 arg2, s16 arg3, s16 arg4,
                           s16 arg5, s16 arg6) {
@@ -1134,6 +1154,10 @@ void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId) {
 //    (408 bytes / 102 insns) but the scheduler hoists it above the `or`: 80.86%.
 // Header: spelling it as two statements (`animType = field >> 13; animType &= 0xF;`) is
 // what produces retail's `srl s1,v0,13 / andi s1,s1,0xf`.
+// ROUND 558 un-park re-screen: this body does NOT compile as parked - the four decls below are inside
+// the block, so they have to be taken with it (they are what makes the unpark compile at all). With
+// them live it scores 82.67 / 400 bytes / 100 insns. cdk -O2 -G0 82.67, gcc-2.7.2-psx 59.52,
+// gcc-2.6.0 59.52; no compiler reaches 100.
 /*
 extern void func_800BC158(AnimTask* pAnimTask);
 extern void SpriteSetTaskHandler(WorkListEntry* pTask, s32 animType);
