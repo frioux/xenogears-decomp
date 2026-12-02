@@ -176,6 +176,11 @@ void MenuLoadUnkDE0Strings(void) {
    changed, dispatches g_Menu->input (1 up, 3 down, 4 confirm, 5 cancel) and tears the
    panel down on exit. Returns whether the screen completed normally.
 */
+// PARK 97.18 percent (1296 bytes = retail's exact size, 324 = 324 insns), round 553, XenoMenu260 (gcc 2.6.0). The whole loop shell, every call, constant, store and the 0x48 frame are retail's; two residuals left.
+// (1) SOLVED THIS ROUND, keep it: the choice site. Retail emits a real branch there (beq v0,s5, then ori a0,7 in its delay slot, addu a0,zero on the fall-through); every value-shaped spelling - goal local 'choice = 7; if (g_MenuOverlayIndex != 2) choice = 0;', the if-else, the ternary passed to the call, a u_char local, and a one-case switch with default - folds to xori/sltiu/negu/andi 7 and gives 322 insns / 1288 bytes / 95.67. The TWO-CALL form 'if (g_MenuOverlayIndex == 2) MenuSetSubMenuChoicePrims(7); else MenuSetSubMenuChoicePrims(0);' is not if-convertible, and it is what produces retail's 324 insns, the 0x48 frame AND the $s5 hoist of the constant 2 (three in-loop register uses: the switch root, this site, the input case-4 test).
+// (2) RESIDUAL, the switch on g_MenuOverlayIndex (cases 0 and 2): retail's tree roots at case 2 (beq v1,s5, then a signed range guard slti v0,v1,3 / beqz, then bnez v1 to exclude 1). This body roots at the LOWEST case (beqz v0 to case 0, then li v0,2 / beq). Both are 6 instructions. Measured dead this round: source case order 2-first (root stays 0, 322 insns, 96.57) and empty 'case 1:' plus 'case 3:' labels (gcc roots at 1, 330 insns, 96.74), so gcc 2.6.0 roots a two-node switch at its lowest value and no case set that roots at 2 was found.
+// (3) RESIDUAL, the callee-saved hand-out is a clean four-rotation of retail's: this body gives const-1 to s1, stringSet to s2, firstRun to s3, result to s4; retail has result s1, const-1 s2, stringSet s3, firstRun s4. Every other differing line is a register name downstream of that. The const-1 pseudo has four refs (three cardStatus/isPanel stores plus the input case-1 compare) over a long range and result has five refs over the whole 324-insn body, so their global-alloc quotients are within about three percent - a near tie, worth a permuter pass rather than more hand spelling.
+// NEXT: the permuter (structure is settled and the size is retail's), then the hand-out read with -dl if it does not find it. Do NOT go back to the one-call choice spelling: it is worth 8 bytes, 2 insns and 2.5 points.
 /*
 s32 func_801D9F98(s32 arg0, s32 arg1) {
     s32 result;
@@ -244,11 +249,11 @@ s32 func_801D9F98(s32 arg0, s32 arg1) {
         if (g_Menu->subMenuChoice != g_Menu->subMenuPrevChoice) {
             MenuSetRowQuadVertices(6, g_Menu->unkDE0, D_801EA542, g_MenuPanelRowXOffsets,
                                    g_Menu->pManager->shouldRenderStringsDE0, g_Menu->subMenuChoice, 7, 0);
-            choice = 7;
-            if (g_MenuOverlayIndex != 2) {
-                choice = 0;
+            if (g_MenuOverlayIndex == 2) {
+                MenuSetSubMenuChoicePrims(7);
+            } else {
+                MenuSetSubMenuChoicePrims(0);
             }
-            MenuSetSubMenuChoicePrims(choice);
             g_Menu->subMenuPrevChoice = g_Menu->subMenuChoice;
         }
         switch (g_Menu->input) {
@@ -294,6 +299,7 @@ s32 func_801D9F98(s32 arg0, s32 arg1) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc8_r2", func_801D9F98);
+
 
 
 
