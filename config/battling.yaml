@@ -89,6 +89,8 @@ segments:
       - [0x14F74, c, main/misc10]
       - [0x17578, c, main/misc11]
       - [0x18E50, c, main/misc12]
+      - [0x19840, c, main/misc12_r1]
+      - [0x19A44, c, main/misc12_r2]
       - [0x1A26C, c, main/misc13]
       - [0x1AB28, c, main/misc14]
       - [0x1C114, c, main/misc15]

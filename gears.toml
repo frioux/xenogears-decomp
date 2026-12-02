@@ -557,3 +557,16 @@ build_variables = {
     maspsx_flags = "--dont-expand-li --use-comm-section --run-assembler"
 }
 paths = [ "{binary}/system/work_list." ]
+
+# battling/main/misc12 is mixed (round 554): func_80089330's parked body is
+# instruction-identical under gcc-2.6.0 -G0 (99.53, only relocation naming differs)
+# while BattleSetMatrixFromPoints 100.00 -> 91.63, BattleBuildScaledMatrixFromVectors
+# 98.99 -> 94.71 and BattleSetScaleMatrix 99.86 -> 97.85 there, so that one function
+# is split out as main/misc12_r1 and the rest of the unit stays on XenoBattlingNoGp.
+[[build_preset]]
+name = "XenoBattling260NoGp"
+build_variables = {
+    gcc = "gcc-2.6.0-psx",
+    gp_flag = "-G0"
+}
+paths = [ "battling/main/misc12_r1." ]

@@ -65,6 +65,33 @@ def addresses(unit):
     return addr
 
 
+def decl_blocks(src):
+    """Yield each top-level #define / typedef block of src as text."""
+    lines = src.splitlines(True)
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if line.startswith("#define"):
+            block = [line]
+            i += 1
+            while block[-1].rstrip().endswith("\\") and i < len(lines):
+                block.append(lines[i])
+                i += 1
+            yield "".join(block)
+            continue
+        if line.startswith("typedef"):
+            depth = line.count("{") - line.count("}")
+            block = [line]
+            i += 1
+            while i < len(lines) and not (depth <= 0 and block[-1].rstrip().endswith(";")):
+                depth += lines[i].count("{") - lines[i].count("}")
+                block.append(lines[i])
+                i += 1
+            yield "".join(block)
+            continue
+        i += 1
+
+
 def shared_decls(src):
     """Typedef blocks and #defines, which any run split off mid-file may still need.
 
@@ -198,7 +225,14 @@ def main():
         if open_at >= 0 and body.find("*/", open_at) < 0:
             pending, body = body[open_at:], body[:open_at]
         if i > 0:
-            body = shared_decls(src) + "\n" + body
+            # A typedef or #define the header already carries must not be repeated:
+            # identical repetition is legal C89 but these units redeclare a struct
+            # with a different body, which is `conflicting types` (round 554,
+            # battling/main/misc12_r1).
+            shared = shared_decls(src)
+            for blk in decl_blocks(header):
+                shared = shared.replace(blk, "", 1)
+            body = shared + "\n" + body
         body = re.sub(r'(INCLUDE_ASM\(\s*")asm/[^"]*(")', lambda m: m.group(1) + asm_dir + m.group(2), body)
         edits.append((fname, header + body))
         edits[-1] = (fname, edits[-1][1], names, needs_new, off(names[0]))
