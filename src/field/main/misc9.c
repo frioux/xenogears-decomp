@@ -736,6 +736,12 @@ extern s32 g_FieldTextRenderPrimBlocks;
    barrier (one empty barrier after each constant group) collapses the group to
    71.92 / 1332 bytes / 333 insns - cc1 merges the stores across the barriers -
    so the barrier family is closed for this body, not just the whole-group form.
+   Round 555: re-un-parked and re-measured a fifth time on today's externs;
+   97.89 / 1520 bytes / 380 insns, 230 vs 230 differing lines of which every
+   row but `li $v1,0x280` is the relocation spelling. Lever
+   c-displaced-li-inside names this function and says park, do not permute, and
+   97.89 is below the 99% permuter threshold, so no run this round. No new
+   handle: closed.
 /*
 void func_800AC3AC(void) {
     FieldTextRowPrims* pRow;
