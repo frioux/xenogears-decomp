@@ -540,7 +540,6 @@ void MenuDrawStatTable(s32 arg0, u_char arg1, s32 arg2, s32 arg3) {
 // stride 4; D_801E9D88 is u16[][2] with stride 4; rect.x = 0x140 + ((i / 2) & 1) * 0x20 and
 // rect.y = 0x27 + (i / 4) * FONT_LETTER_HEIGHT; the polys of one MenuString start at 0x200 and
 // are 0x28 bytes each (u0 0xC, u1 0x14, u2 0x1C, u3 0x24, clut 0xE, tpage 0x16).
-/*
 void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     s32 rowCount;
     u16 rowX;
@@ -583,8 +582,7 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     pHeap = HeapAlloc(0x3F6, 0);
     pExtraId = pExtraIds;
     for (i = 0; i < rowCount; i++) {
-        switch (i) {
-        case 0:
+        if (i == 0) {
             if (arg1 != 2) {
                 if (arg3 == 0) {
                     ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[0].width = SystemRenderStringEntry(GetWeaponName(pWeaponIds[0]), pHeap, 0x24, 0);
@@ -596,14 +594,9 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
             } else {
                 ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[0].width = SystemRenderStringEntry(GetGearWeaponName(pExtraIds[0]), pHeap, 0x24, 0);
             }
-            break;
-        case MENU_EQUIPMENT_ROW_COUNT - 1:
+        } else if (i == MENU_EQUIPMENT_ROW_COUNT - 1 && arg3 == 0) {
             // The character panel's fifth row is left empty.
-            if (arg3 == 0) {
-                break;
-            }
-            // falls through to the default arm
-        default:
+        } else {
             if (arg1 < 2) {
                 if (arg3 == 0) {
                     ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetAccessoryName(pAccessoryIds[i - 1]), pHeap, 0x24, i % 2);
@@ -619,7 +612,6 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
             } else {
                 ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = SystemRenderStringEntry(GetGearWeaponName(*pExtraId), pHeap, 0x24, i % 2);
             }
-            break;
         }
         if (i & 1) {
             loadImage = 1;
@@ -664,8 +656,7 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->renderContext = g_Menu->renderContext;
     g_Menu->pManager->shouldRenderPanel[1] = 1;
     HeapFree(pHeap);
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc8", func_801D8EA4);
+}
 
 
 
