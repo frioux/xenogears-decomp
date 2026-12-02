@@ -86,10 +86,22 @@ void func_8007DCF8(int index, u_long* pOt, int ctx) {
 // go through a RECT* local assigned in the body, which keeps that base
 // recomputed per iteration and shared with the SetDrawMode argument; the two
 // draw modes are &D_800B1DF4[0][i] / [1][i] on the [2][0x10] array.
+// Round 555 (re-measured, unchanged): 97.80 / 588 / 147. The one surplus instruction
+// is the preheader `la`: gcc emits lui v0,%hi(D_800AFC84) / addiu v0,%lo / move s2,v0,
+// while retail's hi/lo pair lands in s2 itself (lui s2 / addiu s2) and only the derived
+// giv follows (addiu s3,s2,-4, which this body already gets right). The invariant symbol
+// pseudo in front of the loop is a preheader-only value, so the allocator hands it $v0
+// and the giv init has to copy; retail's compile had no separate `same` pseudo for the
+// base. Measured this round: the same store order with direct subscripts
+// `D_800AFC84[i*4-2]` / `D_800AFC84[i*4]` and no pClip is 97.46 / 588 / 147 - the copy is
+// still there, and gcc then anchors the family at D_800AFC84-4, so the anchor symbol is
+// pClip's doing but the copy survives both spellings; declaring pClip above pRect instead
+// of below it is byte-identical to this body. So the residual is which pseudo holds the
+// invariant, not the source expression.
 // Next idea if this is picked up again: get the +0 giv recorded as a DEST_ADDR
 // giv (first address in the body a store at the +4 symbol) without changing the
 // store order, or find a DEST_REG spelling whose init cc1 emits as a bare set.
-INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitialize);
+// PARKED 97.80% (round 555, see the note above): 588 bytes against retail's 584, 147 insns against 146.
 /*
 void FieldTextBoxInitialize(void) {
     int i;
@@ -133,8 +145,9 @@ void FieldTextBoxInitialize(void) {
         SetDrawMode(&g_FieldTextBoxes[i].drawModes[0], NULL, 0, GetTPage(0, 0, 0x300, 0x100), &rect);
         SetDrawMode(&g_FieldTextBoxes[i].drawModes[1], NULL, 0, GetTPage(0, 0, 0x300, 0x100), &rect);
     }
-}
-*/
+}*/
+INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitialize);
+
 
 // _pad[0x4A] is possibly a RECT?
 void FieldTextBoxSetRect(int index, int arg1, int arg2, int arg3, s32 arg4) {
