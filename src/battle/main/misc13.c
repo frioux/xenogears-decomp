@@ -1160,6 +1160,17 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
 //    - permuter 3 min -j 2 from this body: PERMUTER_BETTER base=449 best=374, and the only edit was
 //      's32 result' -> 'short result'. Ported and measured: 99.08 / 79 lines (objdiff disagrees with the
 //      permuter's own metric here), so reverted. The permuter's higher-scoring body is NOT the closer one.
+//    ROUND 562 RE-MEASURE (un-parked and re-scored first: 99.20 / 2124 / 531, the note's number
+//    is current), two new data points on residual 1, both on the loop-2 preheader:
+//    - `i = 0;` as its own statement between the if (queue[0x2E4]) block and the three
+//      g_BattleSpriteColumnWork zero stores, loop opened `for (; i < ...; i++)`: BYTE-IDENTICAL
+//      (2124 / 531), cc1 sinks the init back under the blez. So statement POSITION is not this
+//      function's lever either, which confirms the levers.md row from this unit's func_800861D0.
+//    - `i = 0;` hoisted ABOVE the `if (queue[0x2E4] != 0)`: the move does take retail's
+//      `beqz v0,.L8008715C` slot, but two regressions come with it - the loop's entry test
+//      degrades from retail's `blez v0` to `slt v0,s1,v0` + `beqz`, and the frame falls
+//      0x48 -> 0x40 (retail's two dead stack words behind the 0x20 save area disappear), 99.16.
+//      So the cached body's extra 8 frame bytes are tied to the init sitting under the blez.
 //    RESIDUAL, all three reorg placement, instruction multiset unchanged (mine +1 net):
 //    1. the command loop's i = 0 ('move s1,zero') belongs in retail's 'beqz v0,.L8008715C' delay slot
 //       (the queue[0x2E4] test); here it lands after 'blez'. Any placement of the statement that reaches
@@ -1320,6 +1331,7 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
     return 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
+
 
 
 
