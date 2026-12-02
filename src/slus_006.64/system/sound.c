@@ -2675,6 +2675,11 @@ void SoundInitializeAudioManager(AudioManager* manager) {
 // 'pElement->active_flag = (bit & mute) ? 0x421 : 0x401;' (bit first) gives retail's 'and v0,v0,v1' instead of
 // 'and v1,v1,v0', 94.99 -> 95.14. Do not re-enter below the soundId value's live range: it needs the store
 // adjacent to its load, and every source-order knob for that is measured out.
+// Round 583 re-measured the un-parked body: 95.14% / retail's exact 544 bytes / 136 insns / 24 differing
+// lines, the same one cause. One new measurement, byte-identical: a `do { pElement->soundId = ...; } while (0);`
+// around the load+store pair alone (2.6.0 keeps the label, round 523) does not pin it - consistent with
+// h-a-do-while-wrap-helps-by-presence-not-granularity, i.e. the sink is sched2's and the barrier's granularity
+// is not a knob. Do not re-enter without a way to make the store keep its source position.
 /*
 void func_8003B424(AudioManager* pManager) {
     s32 count = pManager->elementCount;
