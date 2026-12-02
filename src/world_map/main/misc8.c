@@ -741,6 +741,37 @@ s32 func_8008390C(s32 arg0) {
 //   double read ((s16)g_WorldMapViewRotationY) << 12 in both stores gives lh, sll 12, sw, sw.
 // - the do { } while (0) after the dirY store in arms 0-3 is worth 0.99: 66.52 without, 67.51 with.
 // Both switch tables live in this unit's rodata range, so judge any attempt with check_bin.sh.
+// Re-measured and improved (round 556): best is now 69.12 percent, 1396 bytes, 349 insns
+// (retail 0x5E4 = 1508 bytes / 377). The whole 1.61 came from the SECOND switch, which
+// was previously written with only its two real cases: retail's table has SEVEN entries
+// indexed directly by state (sltiu v1,7 and no addiu -1), so the source switch spans
+// state 0..6 and the five idle states carry an empty case group. With only case 1 and
+// case 5 the body compiles to a li/beq/li/beq chain and loses the table entirely
+// (67.51, 1380 bytes). Fixed as:
+//     switch (pActor->state) {
+//     case 0: case 2: case 3: case 4: case 6: break;
+//     case 1: ... case 5: ...
+// which now emits retail's sltiu 7 / sll / lui at,jtbl / lw / jr exactly, and leaves
+// word 6 of the table as the only table difference (the trailing 0x00000000 pad word
+// jtbl_800704A8 carries is still a JTBL_LAYOUT risk if this function is ever converted).
+// Closed this round, one scored run each - do not repeat:
+// - a local "s32 *pScrollX" for case 2's scroll update (the axis the old note left
+//   untried): IDENTICAL object, 69.12 / 353 diff lines. cc1 rematerialises the address.
+// - swapping the command = 0 and redStep = C statements in all six arms (the
+//   a-store-order-chooses-the-li-hoist lever): 68.81 - only the pair's INTERNAL order
+//   follows the source, its position is still sunk to slots 10-11 by sched2, so that
+//   lever does not reach a group that sinks as a whole.
+// - try_flags.sh --opt -O3: 69.12, byte-identical.
+// - the volatile-Z spelling, re-measured on top of the table fix: symmetric with the Y
+//   store (*(volatile s16 *)&g_WorldMapViewRotationZ = 0;) it puts retail's lh Z /
+//   sll 12 / sw 88 / sw 64 quadruple back in every arm -> 1480 bytes / 370 insns /
+//   364 diff lines / 68.02 percent. That body's instruction MULTISET is retail's and it
+//   is only 7 insns short of 377 (the parked body below is 28 short), but objdiff scores
+//   it 1.10 LOWER, so the higher score is parked here. Whoever defeats the sched2
+//   residual should start from the volatile-Z spelling, not from this body.
+// The named residual is unchanged and is pure dbr_schedule: the sh zero,4(s0) /
+// sw C,92(s0) pair (command, redStep) is sunk from source slots 2-3 to 10-11 in every
+// arm, and the per-arm g_WorldMapCameraHeight store is hoisted above the Z load.
 /*
 s32 func_80083A00(s32 arg0) {
     u8 *pScratch = (u8 *)PSX_SCRATCH;
@@ -882,6 +913,12 @@ s32 func_80083A00(s32 arg0) {
                       (u16 *)&g_WorldMapCameraRot);
     }
     switch (pActor->state) {
+    case 0:
+    case 2:
+    case 3:
+    case 4:
+    case 6:
+        break;
     case 1:
         pActor->red = WorldMapApproachValue(pActor->red, -0x400000, -0x8000);
         pActor->green = WorldMapApproachValue(pActor->green, 0, -0x8000);
@@ -900,7 +937,8 @@ s32 func_80083A00(s32 arg0) {
     D_8009BD42 += shake;
     D_8009BD4A += *(u16 *)(pScratch + 0xA2);
     return 1;
-}*/
+}
+*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_80083A00);
 
 
