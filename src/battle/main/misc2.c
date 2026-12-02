@@ -1166,6 +1166,21 @@ call (identical 97.94 / 724). Two earlier sessions ran 4-minute permuter runs fr
 // residual (retail's li a1,1 in the loop-back delay slot vs this body's hoisted copy) is the
 // same 4 bytes. Recorded unreachable from any spelling under gcc 2.6.0 / 2.7.2 / 2.7.2-cdk
 // (round 398 probe).
+// 97.94%, 724 bytes / 181 insns against retail 728 / 182 (re-measured this round after unpark; unchanged).
+// The single missing instruction is retail's SECOND count*2 shift, one blocker not two:
+// retail computes j = idx*2 inside the 2nd func_80025FA8 argument setup (sll s0,s0,1 mid
+// arg stores, at idx's death point) and then emits count*2 twice - once in the 'j .L80076908'
+// delay slot at loop entry and once at the loop bottom (sll v0,v0,1 before slt). This body
+// emits the j init in the 'j' delay slot and the entry jumps INTO the bottom's sll, so the
+// two count*2 computations CSE into one; retail's li a1,1 in the loop-back delay slot vs
+// this body's copy in the preheader is the same 4 bytes.
+// Tried this round, all identical 97.94 / 724: explicit if(j<count*2){do{...}while(...)}
+// preheader (gcc 2.6.0 collapses it back to the for form). Prior rounds, do not repeat:
+// j = idx*2 as its own statement before the call (95.63, takes s0 early and pushes the state
+// pointer into t0), mem_addr + *(s32 *) primStart (95.90), off inlined into the call (identical),
+// and two 4-minute permuter runs (worthless). Lever [g-rotated-entry-j-to-bottom-test] records
+// the rotated shape as unreachable from any spelling under gcc 2.6.0 / 2.7.2 / 2.7.2-cdk
+// (round 398 cc1_probe.sh).
 /*
 void func_80076710(s32 slot) {
     u16 v[8];
@@ -1227,6 +1242,7 @@ void func_80076710(s32 slot) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80076710);
+
 void BattleLoadImageAndSync(RECT *pRect, u_long *pData) {
     LoadImage(pRect, pData);
     DrawSync(0);
