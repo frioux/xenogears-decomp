@@ -575,26 +575,30 @@ void WorldMapUpdateSlots(void) {
     }
 }
 
-// Best: 99.80% (204 bytes / 51 insns = retail's exact size and count).
-// The one residual is a REGISTER TIE on the pEnd constant: retail holds 0x10000
-// in $t0 and adds it in place (`lui t0,0x1` ... `addu t0,a2,t0`), this body gets
-// `lui v0,0x1` ... `addu t0,a2,v0`, i.e. the constant pseudo and the addu output
-// do not share a register. Everything else is instruction-identical.
-// What closed the old 82.47% wall (s0 = &g_WorldMapTilePrimBuffer held across the
-// second HeapAlloc, retail's `sw v0,0(s0)` + `lw v1,0(s0)`): the array-typed
-// alias below. A plain `&g_WorldMapTilePrimBuffer` (also via a `u8 **` local)
-// folds back to a bare symbol store plus a fresh `lui`/`lw` for the read.
-// Tried on top of the 99.80 body, all no better: pEnd from `(u8 *)pSrc + 0x10000`
-// (identical code), pEnd computed from the global before pSrc (208 bytes,
-// 97.45), src/end swapped in the copy loop (208 bytes, 97.35), declaring pEnd
-// before pSrc/pDst (identical code - so the tie is not pseudo creation order),
-// and TWO permuter runs (PERMUTER_NONE base=10 best=10, 1659 and 2202
-// iterations). Retail's `lui t0,0x1` is the register ALLOCATOR reusing pEnd's
-// own $t0 for the constant temp; no spelling of `pSrc + 0x1000` reaches it.
-// try_flags (pre-alias, parked shape): --gp -G0 88.53 but it drops the matched
-// WorldMapRefreshGrid to 97.21 and WorldMapStartCdRead to 91.63; gcc 2.6.0 79.25.
+// Best: 99.80% (204 bytes / 51 insns = retail's exact size and count). The only
+// two residual rows are the register holding the 0x10000 end offset: retail has
+// `lui t0,0x1` + `addu t0,a2,t0`, i.e. the constant shares pEnd's own $t0; this
+// body has `lui v0,0x1` + `addu t0,a2,v0`. Both loops, the delay slots and the
+// frame are instruction-identical.
+// What this body does carry and must be kept: the array-typed alias below, which
+// is what holds &g_WorldMapTilePrimBuffer in $s0 across the second HeapAlloc
+// (retail's `sw v0,0(s0)` + `lw v1,0(s0)`) and closed the old 82.47% wall. A
+// plain `&g_WorldMapTilePrimBuffer` (also through a `u8 **` local) folds back to
+// a bare symbol store plus a fresh `lui`/`lw` for the read.
+// Tried on top of this body, each re-measured at 99.80 / 204 bytes / 51 insns so
+// the tie does not move: `pEnd = &pSrc[0x1000];`, a named `u32 endOffset =
+// 0x10000;` local added to pSrc, and a block-scoped declaration-with-initialiser
+// for pSrc/pDst/pEnd. Tried earlier: pEnd from `(u8 *)pSrc + 0x10000` (identical
+// code), pEnd computed from the global before pSrc (208 bytes, 97.45), src/end
+// swapped in the copy loop (208 bytes, 97.35), pEnd declared before pSrc/pDst
+// (identical code, so the tie is not pseudo creation order).
+// THREE permuter runs: PERMUTER_NONE base=10 best=10 every time (1659, 2202, 2176
+// iterations). Presets: -O3 99.80, gcc-2.7.2-cdk does not compile, --gp -G0 88.53
+// (it also drops the matched WorldMapRefreshGrid to 97.21 and WorldMapStartCdRead
+// to 91.63), gcc-2.6.0 79.25 - so the unit's preset is right.
+// Verdict: the 0x10000 constant's local allocno register is the whole residual and
+// retail happens to share pEnd's $t0; no spelling of `pSrc + 0x1000` reaches it.
 extern u8 *g_WorldMapTilePrimBufferSlots[] __asm__("g_WorldMapTilePrimBuffer");
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc15", func_800978FC);
 /*
 void func_800978FC(void) {
     u8 **ppBuffer;
@@ -626,9 +630,8 @@ void func_800978FC(void) {
     do {
         *pDst++ = *pSrc++;
     } while (pSrc != pEnd);
-}
-*/
-
+}*/
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc15", func_800978FC);
 
 extern void *LZSSHeapDecompress(void *pCompressedData, int flags);
 extern void ModelLoadTextureBlock(void *pBlock);
