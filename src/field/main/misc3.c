@@ -116,6 +116,24 @@ extern s16 D_800AFB08;
 // do-while barrier wrapping the copies AND the call (byte-identical). Round 471's four
 // skip-position variants (95.24 / 97.26 x3) stand. Not a preset question (round 471:
 // gcc-2.7.2-cdk 98.45, 2.6.0 93.66).
+// Round 552 re-measured 98.45% / 668 bytes (retail 672 / 168 insns, this body 167) and
+// corrected the -fno-schedule-insns claim above: build.ninja's cc1 arguments line does
+// not list the sched flags but BOTH are on at -O2 (each changes the output), and
+// -fno-schedule-insns is not retail - it rebuilds the frame as 48 bytes with s0-s4 saved
+// (mask 0x801f) against retail's 40 / 0x8007. -fno-schedule-insns2 keeps the frame and
+// only sinks `addu $5,$17,352`, so the residual survives it too. The real shape of the
+// block: gcc emits the `li $4,2` AFTER the `jal` (delay-slot fill) and `addu $5` before
+// it, so only a schedule that puts the constant above the 22-insn copy lets the copy
+// take a2/a3 and the copy's $4 load is what blocks it (WAW) - circular, as noted.
+// New variants measured dead this round, both aimed at making the third light's own
+// `pData++` disappear from the lhu load-delay slot (retail has a nop there):
+// third colour read as `pData[0]` with the advance as a separate `pData += 2` statement
+// after the copy barrier -> 97.26 / 668 / 167, the increment lands immediately BEFORE
+// the jal (never in it) and `addu $5,$17,352` falls into the lhu load-delay slot
+// instead; the same without the barrier -> 95.24 / 668 / 167, the copy loads float up
+// into the third light's block (the barrier is what pins them, and with it the
+// increment cannot reach the jal slot). Also dead: `pData += 4` for the same statement
+// (2 too many bytes, addiu +8, otherwise 98.45). Park on the tie.
 /*
 void func_8006FDEC(s16* pData) {
     FieldLight* pLights;
@@ -193,6 +211,7 @@ void func_8006FDEC(s16* pData) {
     SetTransMatrix(&g_Scene.worldToScreenMatrix);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc3", func_8006FDEC);
+
 
 
 
