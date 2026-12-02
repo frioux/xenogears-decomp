@@ -492,6 +492,13 @@ extern void BattleCaptureTimerCount(void);
 // The instruction count cannot be reconciled either: the parked body is one short, and
 // retail's dead preheader load (lui v0 / lw v0) plus a volatile read costing
 // lui+addiu+lw lands one OVER; every measured combination is 203 or 205, never 204.
+// ROUND 435 re-measure: unchanged at 96.84% / 812 bytes / 203 insns against retail's 816 / 204.
+// One new measured shape of the same wall: holding the mask in a SOURCE POINTER
+// (pMask = &g_SpuChannelMask before the loop, *pMask at both loop uses) does reach retail's
+// 204 insns, but the address then has to live across the calls, so it costs a FIFTH
+// callee-saved register (s4 save/restore) and 93.98% / 812 bytes / 65 differing lines. Any
+// spelling that keeps both loop loads alive needs a register retail does not spend, which is
+// why the direct -G0 lui+lw form is the only one that fits and cse then merges the two reads.
 /*
 void func_80088E90(void) {
     DISPENV disp;
@@ -623,6 +630,14 @@ void BattleSetScaleMatrix(s32 w, s32 h) {
 // Also measured round 434: the untyped spelling (separate D_8009A1C3/1C4/1C8/1CA/1CC/1CE
 // externs instead of the BattleTilePacket) is 81.40% under 2.6.0 and fails to compile
 // under the unit flags, so the typed tile stores plus the D_8009A2B8 copy are the body.
+// ROUND 435 re-measure: unchanged 97.91% at 508 bytes / 127 insns against retail's 516 / 129;
+// the residual is retail's two `addu v0,sN,zero` before the sh stores of the tile's w and h,
+// and (u16) casts on those two stores measure byte-identically. Full-unit try_flags.sh screen
+// under gcc-2.6.0-psx -O2 -G0: this body 99.53 (instruction-identical, reloc naming only -
+// round 434), BattleSetFlag10000 and eight other matched functions stay 100.00, but
+// BattleSetScaleMatrix 99.86 -> 97.85, BattleBuildScaledMatrixFromVectors 98.99 -> 94.71 and
+// BattleSetMatrixFromPoints 100.00 -> 91.63, so the unit still cannot switch wholesale and
+// the fix stays the split named above (this function's range as its own 2.6.0 file).
 /*
 void func_80089330(s32 w, s32 h) {
     DISPENV* pDisp;
