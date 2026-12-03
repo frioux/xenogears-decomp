@@ -447,6 +447,17 @@ extern s32 BattleRunBattleEndCommand(s32 mode);
 */
 // 95.40% (1684 bytes against retail's 1704, 421 insns against 426); see the block above for
 // the five named 1-2 insn residuals and the spellings measured dead.
+// re-measured round 583: 95.40% / 1684 bytes / 421 insns (retail 1704 / 426), byte-identical
+// to the round-509 park. New spelling measured dead: the case 2/3 arm written
+// `pActor = &g_BattleActorN; g_BattleScriptCursor++; D_80092894 = pActor;` (retail's
+// statement order, the cursor increment between the address and the store) is
+// byte-identical, the la still landing straight in $s0 with no temp+copy.
+// NEW EVIDENCE on residual (a)/(d): the 'retail refuses to fill the beqz slot with an
+// insn that writes the tested register' rule is NOT a build ceiling - a scan of the 4533
+// matched .s under asm/*/matchings finds 1020 sites of exactly `branch; nop; <insn
+// writing the tested reg>` (e.g. battle/misc5 BattleSlotFlagsC000Clear's
+// `bnez v0; nop; sll v0,a0,1`), so cc1 leaves that nop in other contexts and the three
+// missing nops here are still a source/scheduling question, not a compiler difference.
 /*
 void func_8007107C(void) {
     BattleState* pActor;
