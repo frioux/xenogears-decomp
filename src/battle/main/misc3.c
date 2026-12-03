@@ -249,7 +249,7 @@ void BattleSetPolyFT4Rect(POLY_FT4 *p, s16 x, s16 y, u8 u, u8 v, s16 dx, s16 dy)
     p->u3 = u + dx;
     p->v3 = v + dy;
 }
-// 92.31% (344 bytes / 86 insns against retail's 332 / 83, XenoBattle260 = gcc 2.6.0). Residual: strength_reduce creates a giv of the repeated store address (the clut store at +0xE) - retail's frame is 0x28 with 5 saved regs and a per-iteration 'addu v1,s0,zero', this compile hoists 'addiu s0,s1,0xE', keeps a 6th saved reg (s5) and a 0x30 frame. The same body with -fno-strength-reduce is retail's exact shape (frame 0x28, 5 regs, 'sh $2,14($16)'), so the residual is the pass, not the C. Round 489 re-measured at 92.31 and added three shapes that change nothing: typed POLY_FT4 *pPrim = (POLY_FT4 *)p for the tpage/clut stores (this park's body), the palette choice as a ternary (gcc folds it back to the if/else CFG, identical code) and the plain u8* body. try_flags: 2.7.2 92.31, cdk compile-failed, -O1 82.36, -O3 compile-failed.
+// 92.31% (344 bytes / 86 insns against retail's 332 / 83, XenoBattle260 = gcc 2.6.0). Residual: strength_reduce creates a giv of the repeated store address (the clut store at +0xE) - retail's frame is 0x28 with 5 saved regs and a per-iteration 'addu v1,s0,zero', this compile hoists 'addiu s0,s1,0xE', keeps a 6th saved reg (s5) and a 0x30 frame. See lever a-repeated-store-address-in-a-do-while-is-a-strength_reduce-giv. Round 489 tried the typed POLY_FT4 *pPrim stores, the ternary palette choice and the plain u8* body (all identical). Round 630 re-measured live at 92.31 and closed the preset leg with cc1_probe (all -O2 -fno-strength-reduce, -G8): the plain body and the typed body with 'pPrim = (POLY_FT4 *)p' moved below the switch both give retail's frame 0x28 / 5 saves / 'sh 2,14(16)' at 82 insns - one SHORT, because the biv copy coalesces into $16; the typed body with pPrim assigned at the top of the loop keeps the copy but its live range crosses GetTPage, so it takes a 6th callee-saved register and a 0x30 frame (86 insns). No C reaches retail's 83 / 332, so PRESET_NO_STRENGTH_REDUCE buys nothing here. Also measured: a '*(volatile u16 *)&pPrim->clut' store in both arms kills the giv but spills (87.94 / 89 insns), and assigning pPrim below the switch on the unit's own flags is BYTE-IDENTICAL to this body (cse unifies the two pointers). try_flags: 2.7.2 92.31, cdk compile-failed, -O1 82.36, -O3 compile-failed. Closed.
 /*
 void func_80076D58(u8 *pInfo, u8 flag, u8 mode) {
     POLY_FT4 *pPrim;
@@ -287,6 +287,8 @@ void func_80076D58(u8 *pInfo, u8 flag, u8 mode) {
     } while ((s32)p < (s32)pInfo + 0x50);
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc3", func_80076D58);
+
+
 
 
 void BattleLoadActionRowGraphics(void) {
