@@ -187,6 +187,11 @@ void MenuLoadUnkDE0Strings(void) {
 // That tree difference is also the cause of residual (3): retail's extra guard block changes the block frequencies, hence the allocno priorities, hence the whole s1..s4 hand-out (this body gives const-1 s1, stringSet s2, firstRun s3, result s4; retail result s1, const-1 s2, stringSet s3, firstRun s4 - a clean rotation, and the const-1/stringSet/firstRun relative order is identical in both, only result moved).
 // SECOND PERMUTER RUN this round (1430 iterations, -j2, 4 min): base=786 best=681, and the best candidate was 'if (g_Menu || g_Menu->pManager) result = 0; else result = 0;' at the case-5 site - identical arms, reads g_Menu twice, semantically a no-op that only perturbs the block frequencies. Rejected as nonsense, not ported; it confirms the hand-out is frequency-fragile rather than source-controlled.
 // NEXT (if anyone picks this up): the case set of that switch is the open question, not the spelling. Everything else in the body - the choice site's two-call negated form, every call, constant, store and the 0x48 frame - is retail's.
+// PARK 99.65 percent (1296 bytes = retail's exact size, 324 = 324 insns), round 601 redo lane, XenoMenu260 (gcc 2.6.0): up from 97.98, and the SWITCH TREE IS SOLVED (residual 2 above is closed with the body as it stands). 53 -> 38 differing lines, every one of them a callee-saved register NAME.
+// THE FIX, and it is the lever i-a-two-leaf-switch-always-roots-at-its-lower-value-in-all-three-compilers that lever.py surfaces from round 411: the stringSet switch has a THIRD case label whose arm is empty (here 'case 3: break;' - any value above 2 gives the same bytes, the value itself emits no instruction because its body is the switch's default). Three case nodes make the balancer's middle index (n-1)/2 = 1, i.e. the node for 2, so retail's tree falls out exactly: 'beq v1,s5 -> case2' with 'slti v0,v1,3' in the slot, the guard 'beqz v0 -> end' (x <= node.high selects the left subtree), then the left leaf 'bnez v1 -> end' with 'addu a0,zero,zero' in its slot, and the empty third node emitting nothing - nop slot included. Probe: tools/scripts/cc1_probe.sh menu/main/misc8_r2 snippet.c with a standalone copy of this switch emits that identical 4-test chain once the empty case is added, and roots at the LOWER leaf with or without an explicit default *without* it.
+// RESIDUAL, the only one left: the callee-saved hand-out is a rotation of retail's - this body gives const-1 s1, stringSet s2, firstRun s3, result s4; retail result s1, const-1 s2, stringSet s3, firstRun s4. The relative order of const-1/stringSet/firstRun is identical in both; only result moved, from last to first. With the CFG now retail's, both compiles emit the same 'ori s0,1 / ori s4,1 / ori s1,1' sequence of constant assignments in the prologue and differ only in which register each value gets, so this is the global-alloc priority order, not a statement placement.
+// Measured dead this round on the 99.65 body: a 'do { } while (0);' style barrier - spelled as a nested if/else with identical arms around the tail 'result = 0;' - changes nothing (still 38 lines, 99.65).
+// The permuter (third run, 3 min from this body, base=110 best=25) found only 'if (g_Menu->pManager || g_Menu) { result = 0; } else { result = 0; }' at that same tail site: identical arms, no store removed, so it is admittedly correct code and only perturbs the CFG the allocator sees; it was NOT ported because it is not source a programmer wrote and it needs a check_bin to prove the bytes, and the lane hit its clock. THAT is the thing to try next (or the equivalent readable barrier), then a -dl/-dg hand-out read if it does not close.
 /*
 s32 func_801D9F98(s32 arg0, s32 arg1) {
     s32 result;
@@ -225,6 +230,8 @@ s32 func_801D9F98(s32 arg0, s32 arg1) {
                 break;
             case 2:
                 stringSet = 7;
+                break;
+            case 3:
                 break;
             }
             func_801E86C8(stringSet);
@@ -305,6 +312,8 @@ s32 func_801D9F98(s32 arg0, s32 arg1) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc8_r2", func_801D9F98);
+
+
 
 
 
