@@ -1154,6 +1154,14 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B2F0);
  * (local_alloc tie; call-argument constant beating a store-only constant). Do not
  * re-hunt them; a different loop SHAPE is the only untried direction on row 1.
  *
+ * Round 591 tried the one spelling whose increment would READ the copy, the
+ * embedded assignment `g_ArchiveStreamQueueIndex = (entryIndex =
+ * g_ArchiveStreamQueueIndex) + 1;`: 97.93 / 732 bytes / 183 insns. The front end
+ * does make the add read `entryIndex`, but the copy's source then has that one use
+ * and local_alloc coalesces the load straight into `$s2` (`lw s2,%lo(q)`), i.e. it
+ * lands on the two-statement form and not on retail's third combination. Row 1 is
+ * closed in all three configurations reachable from C.
+ *
  * void func_8002B2F0(u_char status) {
  *     int entryIndex;
  *     ArchiveStreamFileSectionHeader* pCurrent;
