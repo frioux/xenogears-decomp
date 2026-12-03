@@ -1495,6 +1495,20 @@ void BattleRenderActorValueDigits(s32 slot) {
 //    orderings above. Not retried this round: the round-455 note already measured
 //    the block-scope, pre-loop-invariant, s32 and u32 spellings byte-identical,
 //    so the constant's allocno is the wall (lever a-li-constant-is-a-reload-scratch).
+// ROUND 610 re-measure: un-parked and scored: 96.74% / 1316 bytes / 329 insns
+//    against retail's 1312 / 328 - one instruction long, unchanged, so the park is
+//    current and the size residual is still ONLY case 1's 9th argument. PRESET
+//    SCREEN (first time for this stub): 2.6.0 -O2 is the best of gcc 2.7.2 and
+//    2.7.2-cdk, which confirms the note's claim that the preset is right. No new
+//    spelling tried: levers a-block-scope-constant-is-already-in-the-preheader and
+//    a-li-constant-is-a-reload-scratch already prove by compile that every placing
+//    of 0xC00 (block scope, pre-loop invariant, literal, s16/s32/u32) is identical,
+//    and loop.c hoists the constant's pseudo to the preheader, where it loses the
+//    callee-saved register to the seven loop invariants and is rematerialised per
+//    call. The other three residuals stay orderings (prologue save pair order,
+//    case 1's argument-load order, case 3's two stores in the opposite arms -
+//    re-read this round as retail's `beq`/`j` with `sb 204` in the jump slot
+//    against this body's `bne`/`j` with `sb 116` there), so none pays the 4 bytes.
 /*
 void func_80073538(void) {
     s32 actorOff;
