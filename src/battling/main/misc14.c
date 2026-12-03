@@ -789,95 +789,45 @@ s16 BattleInterpolateAngle(s32 arg0, s32 arg1, s32 arg2) {
     return value;
 }
 
-/* Parked: best objdiff 89.68%, 216 bytes / 54 insns against retail's 224 / 56, so
-// the body is two instructions SHORT and can never link whatever it scores.
-// Structure and both clamp tests are exact (back = rand() & 1 at diff == 0x800,
-// back = diff < 0x800 otherwise; minus arm keeps while newdiff <= 0x800, plus arm
-// keeps while newdiff >= 0x800). The residual is the DISPATCH, two instructions:
-// retail tests the arm selector at BOTH of its predecessors - the rand path ends
-// 'andi v0,v0,1 / bnez v0,minus / subu v0,s0,s2 / j plus / addu v0,s0,s2', and the
-// diff<0x800 path ends 'beqz v0,plus / subu v0,s0,s2' with the minus arm as
-// fall-through - so each site carries its own arm-operand compute. A single
-// 'if (back) ... else ...' makes gcc merge the test at the join (one j, one beq with
-// subu in its delay slot), which is the 2 instructions we are short.
-// Measured rounds 478 and 491, nothing better than 89.68:
-//  - the four-copy source, 'if (diff == 0x800) { if (rand() & 1) minus else plus }
-//    else if (diff != 0) { if (diff < 0x800) minus else plus }' with the two minus
-//    copies and the two plus copies textually identical: 68.09 / 268 bytes /
-//    67 insns (62.54 with the pairs in the other order). gcc 2.7.2's cross-jumping
-//    merges the plus pair but NOT the minus pair, so it never reaches retail's
-//    two-dispatch / two-body shape. Same body under gcc-2.7.2-cdk (-O2 -G8) 62.54
-//    and gcc-2.6.0 55.02, so this is not the preset.
-//  - round 491: the same four copies written with explicit assigns ('var = arg0 -
-//    arg2' / 'var = arg0 + arg2') instead of '-=' / '+=': 76.30 / 268 / 67, and the
-//    generated .s shows WHY one pair never merges - the plus copies became ONE block
-//    at its own label with the compute inside, while both minus copies were emitted
-//    verbatim (compute hoisted into each branch delay slot, then 12 identical insns
-//    ending 'j epilogue'). Same body under gcc-2.7.2 -O3 -G8: 76.3, so not an -O
-//    level question either (try_flags).
-//  - 'else if (back == 0)' re-testing the selector: gcc cprops it away (back is
-//    known 0 on the else edge) and emits bytes identical to the plain if/else,
-//    89.68 / 216 / 54. So the 93.25 / 220 "dead else-if re-testing back" recorded
-//    in an earlier round was some other spelling; it is not reachable from
-//    'back == 0' or 'back'.
-// The two clamp constants differing (slti 0x801 on the minus arm, slti 0x800 on the
-// plus arm) is the evidence that the arms were written out twice in the original
-// source; the missing piece is the merge of BOTH pairs, which gcc 2.7.2 only does
-// once (tools/rounds/levers.md i-a-four-copy-arm-pair-merges-once). twin_for.py: no
-// twin. Do not re-try the four-copy shapes without a compiler that merges both
-// pairs.
-// Round 506 re-measured both four-copy spellings in this note: '-=' / '+=' and the
-// explicit assigns BOTH give 76.30 / 268 / 67 (the 68.09 recorded above did not
-// reproduce; 76.30 is the four-copy number for either spelling), and the emitted .s
-// names the wall: the plus pair merges into one body at its own label while the two
-// minus copies stay verbatim even though they are instruction-identical and both end
-// in the SAME 'j $L88' - gcc 2.7.2's cross-jumping accepts the pair whose last insn
-// is a plain fall-through and rejects the pair whose last insn is a jump. Arm order
-// inside a site does not change which pair merges (reordering site 1 to
-// 'if (!(rand() & 1)) plus else minus' also gives 76.30 / 268 / 67). The minus body's
-// tail jump is intrinsic - it is the clamp-set path, and only one arm can fall through
-// into the shared epilogue - so no source shape makes both pairs jump-free.
-// Honest best stays 89.68 / 216 / 54; the residual is a compiler limitation. */
-// Round 519 redo: un-parked and re-measured. The two-arm park is still the best at 89.68 / 216 / 54 (retail 56 / 224) and is one dispatch pair short: retail duplicates the arm-first subu/addu into the rand arm bnez and j delay slots and keeps a separate addu before the plus body for the fall-through, while a single back test makes gcc merge the rand dispatch into the shared beqz through a j. Three fresh spellings measured and dead this round: (1) hoisting the diff comparison before the rand test, back = diff < 0x800 then if (diff == 0x800) back = rand() & 1, gives 88.61 / 212 / 53 and does put retail slti in the bne delay slot, but var moves from s0 to a0 and the delay-slot duplicates still do not appear; (2) var = arg0 - arg2 instead of var -= arg2 gives the same 88.61 / 212 / 53; (3) the short-circuit single condition, if ((diff == 0x800 && (rand() & 1)) || diff < 0x800), gives 84.73 / 240 / 60 - it does branch into both bodies from the rand arm, but gcc re-tests diff after rand and needs two more callee-saved registers (frame 0x28). The four-copy shapes re-measured at 76.30 / 268 / 67 as round 506 recorded. Best stays 89.68; stopping per the STOP rule.
-// Round 559 redo: re-measured the two-arm body at 89.68 / 216 / 54; it is still the best.
-// One new ordering measured and dead: four copies with the else arm written plus-first
-// ('else if (diff >= 0x800)') gives 65.71 / 280 / 70, and its .s shows WHY only one of the two
-// pairs ever merges - gcc 2.7.2's cross-jumping keeps a pair only when both copies LEAVE the
-// block the same way (both falling through into the shared epilogue), and branch layout can make
-// only ONE pair fall through because at each dispatch site one arm must jump to the join. In this
-// ordering the MINUS pair merged and the plus pair did not; in the round-506 ordering the plus
-// pair merged and the minus pair did not. Retail has BOTH pairs merged (2 bodies, 4 dispatch
-// computes), so no arm ordering reaches it. Preset on the same four-copy body: gcc-2.6.0 62.12
-// (unit's 2.7.2 gives 65.71), so it is not a preset either.
-/*
+// Steps the 12-bit angle arg0 toward arg1 by arg2, taking the direction from the
+// signed delta and randomising the exact half-turn tie; a step that would pass the
+// target clamps to it. The two step bodies are shared by both dispatches (retail
+// inlines the step compute at all four sites), so the arms are jumped to rather
+// than repeated: gcc 2.7.2 cross-jumps only one of two duplicated arm pairs.
 s16 func_8008B650(s32 arg0, s32 arg1, s32 arg2) {
     s32 diff;
-    s32 back;
+    s16 ang = arg1;
     s16 var;
 
     var = arg0;
     diff = (arg0 - arg1) & 0xFFF;
     if (diff != 0) {
         if (diff == 0x800) {
-            back = rand() & 1;
-        } else {
-            back = diff < 0x800;
-        }
-        if (back) {
-            var -= arg2;
-            if ((((s16)var - (s16)arg1) & 0xFFF) > 0x800) {
-                var = arg1;
+            if (rand() & 1) {
+                goto minus;
             }
-        } else {
-            var += arg2;
-            if ((((s16)var - (s16)arg1) & 0xFFF) < 0x800) {
-                var = arg1;
-            }
+            goto plus;
         }
+        if (diff < 0x800) {
+            goto minus;
+        }
+        goto plus;
+    minus:
+        var -= arg2;
+        if (((var - ang) & 0xFFF) > 0x800) {
+            var = ang;
+        }
+        goto done;
+    plus:
+        var += arg2;
+        if (((var - ang) & 0xFFF) < 0x800) {
+            var = ang;
+        }
+    done:;
     }
     return var;
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B650);
+}
+
 
 
 
