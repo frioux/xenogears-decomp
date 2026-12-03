@@ -570,7 +570,12 @@ void MenuDrawStatTable(s32 arg0, u_char arg1, s32 arg2, s32 arg3) {
 // `for (i = 0, pExtraId = pExtraIds; ...)` (byte-identical - the front end hoists the
 // init), and the older `u_char rowGroup = arg1;`, `s32 arg0`, -O1/-O3, 2.7.2, 2.7.2-cdk.
 // Also still open: rowX is `u16` so the two stores are `sh` where retail has `sw`, while the
-// call reads it with retail's `lhu`; `s32 rowX` gives `sw` + `lw`/`andi` (+3 insns, 94.16%).
+// call reads it with retail's `lhu`; `s32 rowX` gives `sw` + `lw`/`andi` (+3 insns, 94.16%),
+// and `u32 rowX` + `(u16)rowX` at the call buys retail's two `sw` stores but turns the read into
+// `lw t0,40(sp)` + `andi` (538 / 98.48%): the store width and the load width cannot be fixed
+// independently, so the u16 body stays. Round 611 also measured, for the cursor's block:
+// `if (rowCount > 0) { pExtraId = pExtraIds; for (i = 0; ...) }` puts the init after a guard but
+// gcc keeps its own as well (537 insns, 98.26%).
 /*
 void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     s32 rowCount;
