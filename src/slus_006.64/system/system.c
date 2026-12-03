@@ -1243,6 +1243,26 @@ extern void func_80031798(void* pOt, void* pPrim);
 //   buffer pop needs `pNode = pString->pBufferStack;` first; the unk6A block needs
 //   the second `unk69` store; the frame is 0x80; loop 2's width clamp must stay an
 //   if/else (a ternary costs 0.99%).
+// - ROUND 598 RE-ATTACKED THE "cse hands the mem the pointer's register" CLAIM BY
+//   FORCING THE STRUCT BASE TO STAY LIVE: three more bodies, all 98.03% / 1572 / 393
+//   with 34 differing lines, so the claim holds. (a) both tag accesses typed
+//   (`pString->clearTile[context].tag`, no pointer local) and (b) the same with
+//   `pTileWord` assigned after setXY0Fast and used only by the OT mask both put the
+//   load at retail's base+offset shape (`lw v1,72(a1)`) but place the tag LOAD after
+//   the `lui 0xff00` instead of in the mult window, and rotate the a-register map one
+//   step (base a1, addr a0, mask a3, word v1 against retail's a3, a1, a2, a0). A
+//   pointer whose only consumer is the mask does not hoist the address computation
+//   either - sched still places `addiu a0,a0,72` / `addu a0,s0,a0` after the mult
+//   window, so keeping the base live buys nothing.
+// - MECHANISM (why the two halves really are one trade): the load's placement is
+//   decided by whether its ADDRESS is a fresh pseudo. With `pTileWord` the address
+//   chain `addiu a1,a1,72` / `addu a1,s0,a1` is defined inside the mult window and
+//   the load lands right after it (retail's slots); with the folded base+0x48
+//   operand the address is free, sched places the load as late as possible (right
+//   before the and/or chain), AND the allocator gives that late word `$v1`, which
+//   `mult v1,v0` reads - so even a hoist is then illegal. Retail has base+0x48 with
+//   its word in `$a0`, i.e. both at once; no body reached it, and a 3-minute
+//   permuter from the 99.97 body was already flat (base=20 best=20).
 // PARKED 99.97% / 1572 bytes / 393 insns (retail's exact size, count and register map): the only residual is the tile word's addressing form, 0(a1) here against retail's 72(a3).
 /*
 void func_80034888(SystemString* pString, u_long* pOt, int context) {
@@ -1389,6 +1409,8 @@ void func_80034888(SystemString* pString, u_long* pOt, int context) {
     AddPrim(pOt, &pString->drawMode[0]);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034888);
+
+
 
 
 
