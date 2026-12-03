@@ -873,6 +873,7 @@ void BattleSetActorDirectionMatrix(SpriteData* pSpriteData, s32 index, MATRIX* p
 // The y/z base at +4 with the y access at -2 is gcc's own base choice for that pair
 // (it anchors on &vz); the only difference left is which pseudo keeps $a1. Below
 // 99%, so no permuter run.
+// Round 627 addendum (all measured live this round, XenoBattleTailCdk0): the residual is NOT reachable by adding a pseudo or by a block boundary. (a) the park's own body re-measured 94.64 / 220 B / 55 insns; (b) the x store written as the subscript 'pOut[i].vx = x' instead of the pX pointer (i++) is 91.00 / 220 (same mirror, stores also sink below the i++), the y/z pair as subscripts 'pOut[i].vy/vz' with pX as the walker is 90.29 / 220 (gcc emits the copy for the +4 base - 'move a3,a1' - and still keeps the identity on $a1); (c) an empty 'do {} while (0);' between the two pointer inits is deleted before local-alloc (byte-identical 94.64); (d) pYz assigned before the guards with pX after is the known 96.45 / 216 B shape (+4 folds into the first guard's delay slot, $a1 never copied); (e) preset confirmed: gcc-2.6.0 73.07, plain gcc-2.7.2 with --gp -G0 compile-fails. The mechanism is named now: with -fschedule-insns the '+4' addiu reaches local-alloc BEFORE the identity copy, so combine_regs coalesces the identity onto $a1 (its source dies at the addiu) and the +4 base gets the fresh register; retail needs the copy first, which no source order survives because sched1 runs before local-alloc. Below 99%, so no permuter run.
 /*
 void func_800B50D4(SpriteData* pSpriteData, SVECTOR* pOut) {
     s16* pX;
@@ -913,6 +914,8 @@ void func_800B50D4(SpriteData* pSpriteData, SVECTOR* pOut) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B50D4);
+
+
 
 
 
