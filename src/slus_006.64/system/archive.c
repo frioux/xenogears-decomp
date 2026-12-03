@@ -625,9 +625,31 @@ int ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel) {
 //  * for the other. Retail's map needs const-1 dedicated ($s5) and pLoc on the $s0
 //  * spare; on this body cc1 does the opposite (const-1 on $s0, pLoc on $s1), and
 //  * both colourings are the same 9 registers. PARKED; no permuter run (94 < 99).
+// ROUND 627 (unparked the body below and re-measured: 94.47 / 948 / 237 / 101
+// differing lines - unchanged, so nothing in the note above is stale).
+// (1) -G is not the knob: try_flags.sh --gp -G0 reads 94.47 on this same body,
+//     byte-identical, so 2.7.2 is not losing it to its small-data setting. (cdk
+//     87.91 and 2.6.0 95.06 were screened in rounds 433/595; the unit cannot
+//     switch to 2.6.0 because ArchiveReadFile drops to 99.93 under it.)
+// (2) Read off the 948-byte compile (register map $16-$23 = s0-s7, $30 = fp):
+//     there is exactly ONE "li $16,1" - emitted at the pendingReadCount store -
+//     and it feeds both that store and the tail CdDriveState store, so const-1 is
+//     one pseudo in $s0; $s0 is then reused inside the debug branch for i
+//     ("addu s0,zero,zero") and nClose. That is the same live-across-a-dead-end-
+//     branch sharing retail does with pLoc, so the two bodies give the two values
+//     the same role and the residual is only WHICH of them takes $s0.
+// (3) The compiled prologue promotes a4,a5,a8 and spills a6 to 0x10, a7 to 0x18,
+//     a9 to 0x20; retail promotes a4,a5,a6 and spills a7 to 0x10, a8 to 0x18, a9
+//     to 0x20. Both spend the same 8 numbered registers (mine: pStreamFile,
+//     nSections, index, nIndex, a8, channel, a4, a5), so this is not a count and
+//     not the slot assignment, it is the set. Dropping the one-use "s32 nIndex"
+//     copy hands the freed register to a7, not to const-1 (234 / 936, round 552),
+//     and that is what closes the route: on any body that keeps the copies this
+//     one needs, const-1's quotient never clears a stack arg's.
+// PARKED; no permuter run (94.47 is below the 99% bar, and round 552's 4-minute
+// run on this body returned only a wrong-code edit that deleted the D_80059F34
+// store from the non-debug path).
 /*
- * BEST BODY (94.47%, 948 bytes, 237 insns) - un-park to re-measure.
- *
 int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4, u16 arg5, u16 arg6, u16 arg7, u16 arg8, u16 arg9) {
     s16 i;
     s16 nClose;
@@ -735,9 +757,12 @@ int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4
     g_ArchiveCdReadStartCount += 1;
     CdControlF(CdlSetloc, (void*)pLoc);
     return 0;
-}
- */
+}*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_80029EB0);
+
+
+
+
 
 int* ArchiveAllocStreamFile(int numEntries, int allocMode) {
     int* pStreamFile;
