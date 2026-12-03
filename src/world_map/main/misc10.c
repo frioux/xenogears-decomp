@@ -12,6 +12,10 @@ extern void* g_WorldMapPrimTemplateBufferCopy;
 extern s16 g_WorldMapSpriteSetIds[];
 
 extern void* g_WorldMapPartyActorAnimFile0;
+// 0x8009CD34 is word 0 of the per-party-actor anim file set table (0x8009CD38/0x8009CD3C follow
+// it). The element spelling is load-bearing: read as a scalar the 6-argument call's index shift
+// takes $v0 instead of retail's $v1 and a stack-argument store sinks in front of it (76.69%).
+extern void* g_WorldMapPartyActorAnimFileSets[] __asm__("g_WorldMapPartyActorAnimFile0");
 
 extern void HeapFree(void* pMem);
 extern void* SpriteAllocFromAnimFile(void* pArg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5);
@@ -181,6 +185,14 @@ typedef struct {
 typedef struct {
     /* 0x000 */ WorldMapSprite sprites[WORLD_MAP_SPRITES_PER_GROUP];
 } WorldMapSpriteGroup; // Size: 0x2A0
+
+// The sprite object SpriteAllocFromAnimFile returns (SpriteData in include/field/actor.h).
+// Only the flag word this unit clears as a whole word is named: that header spells 0x3C as
+// bitfields, which cannot express the read-modify-write.
+typedef struct {
+    /* 0x00 */ undefined32 unk00[15]; // 0x00..0x3B
+    /* 0x3C */ u32 flags;
+} WorldMapActorSprite; // Size: 0x40, see include/field/actor.h
 
 // Same layouts as misc5.c, which declares them locally too.
 typedef struct {
@@ -1123,18 +1135,21 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_8008A2C8);
 
 
 
-// 76.69% (140 bytes = retail, 35 insns = retail), RE-MEASURED ROUND 550 from a fresh unpark: same 6 differing lines, everything from 'move a0,v0' on byte-identical. Residual = lever h-stack-arg-store-sink-is-a-war-tie, not a spelling: retail 'sll v1,a0,0x7' at insn 3 and 'sw v0,20(sp)' at insn 15 (past 'sw ra,28(sp)'); ours 'li v0,0x40 / sw v0,20(sp) / sll v0,a0,0x7' at 5-7 and 'addu s0,s0,v0' in the jal slot. The shift temp in v0 is a WAR on the li v0,0x40 feeding the 6th stack argument, so sched2 must emit that store before the shift; the register hand-out is what has to change and no source order reaches it. Same family already parked: misc11 WorldMapInitCharacterSlotSprite and WorldMapInitCharacter2SlotSprite (93.37), this unit's func_8008A5B8 (92.63) and func_8008A2C8 (95.46). Measured dead in earlier rounds: (u8*)g_WorldMapSlots + arg0*0x80, (WorldMapActor*)g_WorldMapSlots + arg0, a separate s32 offset local, &g_WorldMapSlots[arg0], typed pSprite-flags twin spelling (misc11_b WorldMapInitPartyActorSprite2 is the matched same-head twin), gcc 2.6.0 76.09, cdk 76.69, 2.7.2 -O3 76.69, -fschedule-insns probe identical, 4-minute permuter base 535 best 535. m2c_draft this round reproduces the same head. Park, do not re-spell.
-/*
+// 100.00%. The only residual the 76.69% park had was the head's allocation: retail hoists
+// `sll v1,a0,0x7` to insn 3 and sinks the sixth stack argument's store past `sw ra` (the
+// h-stack-arg-store-sink-is-a-war-tie family). Reading the anim file as an array ELEMENT
+// (g_WorldMapPartyActorAnimFileSets[0]) instead of a scalar is what flips it, as in
+// misc11.c's g_WorldMapCharacterAnimFileSets - no source order reaches it.
 s32 func_8008A52C(s32 arg0) {
     WorldMapPlayer* pActor = &g_WorldMapSlots[arg0];
 
-    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFile0, 0x100, 0x1E0, 0x140, 0x100, 0x40);
+    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], 0x100, 0x1E0, 0x140, 0x100, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
     SpriteSetScale(pActor->pSprite, 0x1800);
-    *(u32*)((u8*)pActor->pSprite + 0x3C) &= ~4;
+    ((WorldMapActorSprite*)pActor->pSprite)->flags &= ~4;
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_8008A52C);
+}
+
 
 
 /* 92.63% (372 bytes, retail 372): 93 vs 93 insns and, after the loop-preheader
