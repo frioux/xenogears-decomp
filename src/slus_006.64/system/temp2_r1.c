@@ -27,45 +27,52 @@ typedef struct {
     s16 unk34A;        // 0x34A
 } Temp2RenderBlock; // Size: 0x34C
 
-// PARKED 91.74% / 808 bytes / 202 insns = retail's exact size and count (round 628 redo lane).
-// Everything is now right except the register/frame layout, and the two leaps this
-// round that got here from the old 80.74 note (that note's preset claim, XenoGraphicsDiv
-// / 2.7.2-cdk, was wrong: this unit is XenoGraphicsLibrary = gcc 2.6.0 -O2 -G8):
-//  1. the pBlock->unk330 store is ONE ternary, not an if/else:
-//       pBlock->unk330 = (pVec->vz < 0) ? -arg8 : arg8;
-//     With the if/else (either arm order) the compile is 203 insns / 812 bytes and
-//     never allocates arg2->s7 / arg3->s8; the ternary is worth 88.99 -> 91.74.
-//  2. the width/height stores are written WIDTH FIRST (unk334 = width; unk336 =
-//     height;) even though retail stores 0x336 before 0x334; that statement order is
+// PARKED 98.46% / 812 bytes / 203 insns against retail's 808 / 202 (round 628 redo lane).
+// The old 80.74% note was stale twice over: its preset claim (XenoGraphicsDiv, gcc
+// 2.7.2-cdk) is wrong - this unit is XenoGraphicsLibrary, gcc 2.6.0 -O2 -G8 - and the
+// body it described is not the body below. Un-parked and re-measured live at 85.92%,
+// then these four steps took it to 98.46:
+//   1. width/height stores written WIDTH FIRST (unk334 = width; then unk336 =
+//     height;) - retail's asm stores 0x336 before 0x334, but this statement order is
 //     what gets arg8's spill out of s7 and arg2/arg3 into s7/s8: 88.99 -> 90.34.
-//     Retail's emitted store order comes back on its own.
-//  3. the pColors block is if/else with ONE return after it (jump optimisation
-//     duplicates the `move v0,s4` into both arms, which is retail's two copies);
-//     writing `if (pColors == NULL) { unk344 = 0; return pBlock; }` instead gives
-//     204 insns and the inverted `bnez s2`: 86.22 -> 88.99.
-// THE 107 DIFFERING LINES THAT ARE LEFT, all one cause: gcc spills arg7 and arg8 to
-// NEW frame slots (0x78 HImode, 0x80 SImode) instead of leaving them in their incoming
-// homes (retail's lhu v1,0xB8(sp) / lw v1,0xBC(sp) at the use sites). That adds 8+8
-// bytes of frame (0xB0 against retail's 0xA0) and shifts every saved-register offset by
-// 0x10. Only register left over: retail s0 = height / s1 = pVec, this body s0 = pVec /
-// s1 = height; everything else (s2 pColors, s3 arg11, s4 pBlock, s5 arg12, s6 arg13,
-// s7 arg2, s8 arg3) matches.
-// MEASURED DEAD this round (do not repeat; all with the ternary in place): 4 statement
-// orders of the width/height/arg7/%256 group (0x336 first is 90.37, %256 before the
-// arg7 store is 89.95 at 804 bytes, arg7 first is 91.04); if/else instead of the
-// ternary in either arm order (88.47 / 88.69); a `s32 offset = arg8` local around
-// the ternary (88.99); `volatile u16 arg7` - the permuter's own best candidate,
-// 84.67;
-// moving the unk340 store after the arg11..13 stores (86.92, the permuter's other two
-// candidates were dead copies of pBlock/pColors).
-// Permuter: 1 run, 4 min, 1140 iterations, base 1573 -> 720, and its winning edit is
-// the volatile one above, so it found no shippable change.
-// Next lever candidates: the home-reuse question (why alter_reg makes a new slot for a
-// spilled PARM here) - a spelling that keeps arg7/arg8 out of the allocator entirely,
-// or an extra allocno that pushes them out of the register set.
+//   2. the pBlock->unk330 store is an if/else with the POSITIVE arm first
+//     (if (pVec->vz >= 0) unk330 = arg8; else unk330 = -arg8;): 88.99 -> 91.74.
+//     The ternary (vz < 0) ? -arg8 : arg8 is 95.61 with s32 arg7, and
+//     (vz >= 0) ? arg8 : -arg8 is 98.28 - same arm order, one insn worse.
+//   3. the pColors block is if/else with ONE return after it (jump optimisation
+//     duplicates the move v0,s4 into both arms, which is retail's two copies);
+//     if (pColors == NULL) { unk344 = 0; return pBlock; } instead gives 204 insns
+//     and the inverted bnez s2: 86.22 -> 88.99.
+//   4. arg7 declared s32 instead of u16: 91.74 -> 98.46. This is the
+//     a-qi-parameter-used-after lever - as u16, cc1 copies the param into a fresh
+//     frame slot (lhu t0,0xC8(sp) / sh t0,0x78(sp) / lhu t0,0x78(sp)) instead of
+//     reading the incoming home, and the frame is 0xB0 against retail's 0xA0 with
+//     every save shifted by 0x10. As s32 the copy disappears and every register
+//     (s0 height, s1 pVec, s2 pColors, s3 arg11, s4 pBlock, s5 arg12, s6 arg13,
+//     s7 arg2, s8 arg3) and the whole frame match retail.
+// WHAT IS LEFT (31 differing lines, +4 bytes, +1 insn), three items:
+//   - the width reload: retail lhu v1,0x70(sp) (reloads the SImode spill slot with
+//     a HImode load) where this body does lw v1,0x70(sp) + nop + sh, which is the
+//     one extra instruction. Same story for arg7: retail lhu v1,0xB8(sp), this body
+//     lw v1,0xB8(sp) - that one is neutral in count and comes from the s32 width.
+//     Tried dead: pBlock->unk334 = (u16)width; (byte-identical).
+//   - the 0x336/0x334 store order in the emitted code (mine 0x334 first).
+//   - the FT4 loop counter takes s1 here, s3 in retail (s3's arg11 is dead by then
+//     in both).
+// MEASURED DEAD this round (do not repeat): 4 statement orders of the
+// width/height/arg7/%256 group (0x336 first 90.37, %256 before the arg7 store 89.95
+// at 804 bytes, arg7 first 91.04); s32 offset local around the 0x330 ternary 88.99;
+// volatile u16 arg7 84.67 (the permuter's own best candidate); moving the unk340
+// store after the arg11..13 stores 86.92; arg7 s16/u16 with the positive-first if/else
+// 90.34 (128 differing lines - back to the param copy).
+// Permuter: one 4-minute run on the 88.99 body, 1140 iterations, base 1573 -> 720,
+// winner is the volatile edit above, so nothing shippable. NOT yet run on this 98.46
+// body.
+// Next candidate: get the width/arg7 reloads to HImode without reintroducing the
+// param copy - i.e. a spelling where the spilled value is HImode at the reload.
 /*
 void* func_8002709C(s32 width, s32 height, s32 arg2, s32 arg3, s32 clutX,
-                    s32 clutY, u16 arg7, s32 arg8, VECTOR* pVec, u8* pColors,
+                    s32 clutY, s32 arg7, s32 arg8, VECTOR* pVec, u8* pColors,
                     u16 arg11, u16 arg12, u16 arg13) {
     DRAWENV env;
     Temp2RenderBlock* pBlock;
@@ -86,7 +93,11 @@ void* func_8002709C(s32 width, s32 height, s32 arg2, s32 arg3, s32 clutX,
     pBlock->unk346 = arg11;
     pBlock->unk348 = arg12;
     pBlock->unk34A = arg13;
-    pBlock->unk330 = (pVec->vz < 0) ? -arg8 : arg8;
+    if (pVec->vz >= 0) {
+        pBlock->unk330 = arg8;
+    } else {
+        pBlock->unk330 = -arg8;
+    }
     pBlock->unk334 = width;
     pBlock->unk336 = height;
     pBlock->unk338 = arg7;
