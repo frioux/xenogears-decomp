@@ -572,6 +572,24 @@ extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
 // lw $a0,g_FieldActors load-delay slot; the 0x30-vs-0x40 frame is retail having 0x30 bytes of
 // locals this body does not need. Permuter: 3 runs on the 85.58 body (all PERMUTER_BETTER).
 // Round 558 screen (90.44 body): cdk 90.50 (best), gcc-2.6.0 76.86, cdk -G0 75.60 - the 3-instruction / 12-byte deficit above is preset-independent.
+// ROUND 5xx: re-measured the live body at 90.44% / 604 bytes / 151 insns (retail 592 / 148) - unchanged,
+// so this park is still the best. Two more spellings measured dead on it, byte-identical:
+// an empty do { } while (0); BETWEEN the three updates (loop-optimised away before the
+// scheduler ever sees it) and the delta read with the volatile cast dropped
+// (*(s32*)(pShake - 0x12) instead of *(volatile s32*)), so volatility is not the tie.
+// The four t[1]/t[2] blocks are now READ OFF cc1's own .s instead of guessed: the two t[0]
+// blocks match because the preceding branch starts a new EBB there, so sched2 slots the
+// delta load straight into the lw $4,%lo(g_FieldActors) load delay
+// (lw $4,g_FieldActors / lw $3,-22($6) / addu / lw $2,32($4) / #nop / addu / sw = retail).
+// In t[1]/t[2] the same update is a continuation of the block that ends with the previous
+// sw, and 2.7.2's scheduler compares memory refs with no alias information
+// (true_dependence takes no alias set), so the delta load cannot be scheduled above that
+// store and stays after the field load, one slot too late:
+// lw $4,g_FieldActors / #nop / addu / lw $2,36($4) / lw $3,-18($6) / #nop / addu / sw
+// = 9 insns against retail's 8, i.e. exactly the 4 instructions / 12 bytes that separate
+// 604 from 592. It is a scheduler tie, not a spelling: a separate delta local in RTL
+// position (after the store, before the t[1] lui) measured 612/153 in ROUND 505 above,
+// because sched2 keeps it there instead of sinking the two slots retail has it in.
 /*
 void func_800A24C4(void) {
     int i;
@@ -621,7 +639,6 @@ void func_800A24C4(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A24C4);
-
 
 extern s32 g_GamePartySkinsInitialized;
 extern s32 g_FieldActiveActorCount;
