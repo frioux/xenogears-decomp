@@ -1125,52 +1125,33 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA480);
 
 
 
-// Best attempt: 84.72% (348 bytes vs retail's 352 = 88 insns). Case 0 is EXACT.
-// Residual, measured this round: (1) case 1 - retail keeps a SEPARATE induction
-// register for the store value (a0 = i, index = i + 1) with a non-inverted loop
-// ending "j test / addiu a0,a0,-1 / bltz / j loop", and RELOADS g_Menu->menuUnk2
-// (lw ...,812(a3)) at the top of every iteration while g_Menu itself stays in a3;
-// this compile hoists menuUnk2 out of the loop and recomputes the store value
-// (addiu a1,a1,-1 / addiu a2,a1,-1) the way its own case 0 does. All four siblings
-// (func_801CA480, func_801CA1D4, func_801C9EF4) have the same case-1 shape, so one
-// fix should move all four. (2) case 2 - retail puts lui v0,0x88888889 in the
-// dispatch delay slot and addiu a1,a1,-1 inside the body; this compile does the
-// reverse, which is the one missing instruction.
-// Tried this round: case 1 as "for (i = a1-1; i >= 0; i--) { j = D_801E9818[i+1]; ... selectedSlot = i; }"
-// (retail's own parameterization: 86 insns, 83.92% - induction right, but gcc
-// inverts the loop so the "j test" block is gone); case 1 with continue and with
-// nested if (identical output); case 2 with the inline cast form instead of the
-// pFlags local (84.60 against 84.72). Preset screened: 2.6.0 -O2/-O3 84.60, -O1
-// 61.64, 2.7.2 -O3 81.59, 2.7.2-cdk -O2/-O3 81.59, so 2.6.0 is right.
-// Next lever: make the menuUnk2 load non-hoistable in SOURCE ORDER (retail cannot
-// reuse it across the branch because the break block stores through *menuUnk2), or
-// find a spelling gcc 2.6 leaves un-inverted.
-// Best attempt: 95.51% (352 bytes = retail's exact size, 88 = 88 insns, 48 differing lines).
-// 84.72 -> 95.51 this round by PORTING THE func_801CA480 LEVER (its park, 95.71) instead of
-// writing from the disassembly: case 1 as a non-inverted while whose fail arm is 'i--; continue;'
-// with pMenu read INSIDE the loop and the store/break after it, so the store block sits in the
-// loop's linear instruction range and the 'lw 0x32C(g_Menu)' stays non-hoistable; case 0 keeps
-// the plain descending for; case 2 reads menuUnk2 into the shared pMenu local. Also swapped the
-// raw 0xFF for MENU_SLOT_NONE and 15 for MENU_CARD_SLOT_COUNT (no byte change).
-// Residual, and it is one thing: a caller-saved a1/a2 mirror, not a callee-saved pair. Retail's
-// case 0 loads pMenu into the register the dead g_Menu pointer just vacated (a0); case 1 keeps
-// pMenu in a1 and the table biv in a2. This build puts pMenu in a2 (case 0/case 2 through it) so
-// the table biv takes a1 and the 0xFF constant is pushed to t0; 48 of the 48 differing lines are
-// that mirror, and case 2 additionally has the 'addiu a1,a1,-1' stolen into the beq delay slot
-// where retail has 'lui v0,0x8888'. func_801CA480 has the identical residual at 95.71 (its own
-// park note says neither declaration order nor a second pointer moves it), so one spelling that
-// flips the pair closes both.
-// Tried this round: case 2 with an explicit 'j = i / MENU_CARD_SLOT_COUNT' local read before the
-// pMenu load (absorbed, byte-identical at 95.51). Preset already screened by the previous note
-// (2.6.0 -O2 is right: -O3 84.60, -O1 61.64, 2.7.2 -O3 81.59, cdk -O2/-O3 81.59).
-// best 96.08% / 88 insns / 352 bytes = retail's exact size (XenoMenu260), 30 differing lines, up from 95.51. THE FIND: give case 0 its OWN MenuUnk2 pointer local (pMenuFirst) instead of sharing one pMenu across all three cases - a single pMenu pseudo is live in every case, so gcc hands it one register (a2) in all of them, while retail has a DIFFERENT register per case (a0 in case 0, a1 in case 1, v1 in case 2), i.e. a separate value per case. With the split, case 0 becomes instruction-identical. 95.51 -> 96.08 on the same byte count.
-// Residual, two things: (1) case 1 keeps pMenu in a2 and the D_801E9818 biv in a1 where retail is the mirror (a1/a2); the loop's instruction order and shape are already retail's, so this is a pure caller-saved allocator tie between the pMenu pseudo and the strength-reduced index pointer. Splitting case 1 onto its own pointer too (pMenuLast) gives a0 for pMenu and RE-BREAKS the loop shape (85 insns, 92.70), so the shared case1+2 pMenu is load-bearing. (2) case 2: reorg puts 'addiu a1,a1,-1' (i = a1 - 1) in the switch's beq delay slot where retail puts 'lui v0,0x8888' and does the addiu at the case head; the shared pMenu also takes a2 there instead of retail's v1.
-// Tried (all byte-identical): case 1 with D_801E9818[i] inline at both field uses instead of the j local; declaration order i/j swapped.
-// ROUND 582 re-measured 96.14% / 88 insns / 352 bytes (retail's exact size) under XenoMenu260, up from 96.08: the ONE find is the round-580 lever's companion on the case-2 arm - the TYPED subscript pMenu->cardStatus[i / MENU_CARD_SLOT_COUNT] replaces ((u8*)&pMenu->cardStatus[0])[i / MENU_CARD_SLOT_COUNT] and emits retail's base-FIRST addu v0,a2,v0 (the cast form is index-first), so case 2's arithmetic is now retail's instruction for instruction. Still raw in case 2: gcc puts the divide's lui v0,0x8888 at the case head and steals 'i = a1 - 1' into the dispatch delay slot, the exact mirror of retail; carrying the -1 inside the index expression (cardStatus[(a1 - 1) / MENU_CARD_SLOT_COUNT]) DOES move the lui into the slot and the addiu to the case head (retail's order) but then case 0/1 lose two instructions to a 'move a2,a1' + duplicated addiu (90 insns, 96.42% at 360 bytes).
-// Residual (a) case 1: pMenu in a2 and the strength-reduced &D_801E9818[i] in a1 where retail is the mirror (a1/a2), a pure caller-saved allocator tie - measured dead this round: statement order swapped inside the loop (j = D_801E9818[i] before the pMenu load, 96.00). Splitting case 1 onto its own pointer re-breaks the loop (85 insns, 92.70, round 581). (b) case 2 keeps menuUnk2 in a2 where retail has v1 and the sign register in v1 where retail has a0.
-// ROUND 606 re-measured 96.14% / 88 insns / 352 bytes = retail's exact size (XenoMenu260). Residual unchanged: a caller-saved mirror in case 1 (retail pMenu=a1 + &D_801E9818[i]=a2; this build a1/a2 mirrored) plus case 2's dispatch delay slot ('lui v0,0x8888' in retail, 'addiu a1,a1,-1' here) and menuUnk2 in a2 vs retail's v1. Measured dead this round: 4-minute permuter run, PERMUTER_NONE base=200 best=200, 1713 iterations (no candidate moved the pair). Read lever.py's 'a-flag-defaulted...' and 'a-dead-if-else-block...' entries: the caller-saved barrier lever is explicitly not direction-controlled, so not worth a re-measure here. Do not re-try: pMenuLast split (92.70), declaration order (byte-identical), statement swap (96.00), (a1-1) inside the index (96.42 / 360 bytes).
-/*
-void func_801CA5F0(s32 a0, s32 a1) {
+/* Best attempt: 96.14% (352 bytes / 88 insns = retail's EXACT size and instruction count) under
+   XenoMenu260 (gcc-2.6.0). Residual is one caller-saved mirror plus one delay slot:
+   (a) case 1 keeps pMenu in a2 and the strength-reduced &D_801E9818[i] biv in a1 where retail is
+       the mirror (pMenu a1, biv a2). The loop's instruction order and shape are already retail's,
+       so this is a pure caller-saved allocator tie. The shared case1+2 pMenu pseudo is
+       LOAD-BEARING: splitting case 1 onto its own pointer gives pMenu a0 and re-breaks the loop
+       (85 insns, 92.70), and splitting CASE 2 onto its own pointer does the same - measured round
+       616 at 85 insns / 340 bytes / 92.82, where case 1's separate 'j end; sw 20348' store block
+       cross-jumps away. Case 0's own pMenuFirst pointer is what made case 0 instruction-exact
+       (95.51 -> 96.08), and the typed subscript pMenu->cardStatus[i / MENU_CARD_SLOT_COUNT] is
+       what made case 2's arithmetic exact (96.08 -> 96.14).
+   (b) case 2: reorg steals 'i = a1 - 1' into the switch's beq delay slot where retail has the
+       divide constant's 'lui v0,0x8888' and does the addiu at the case head.
+   Measured dead across rounds 580-616: pMenuLast split for case 1 (92.70) and for case 2 (92.82);
+   declaration order (byte-identical); the loop's two statement orders swapped (96.00); the -1
+   carried inside the index expression, cardStatus[(a1 - 1) / MENU_CARD_SLOT_COUNT] (it does move
+   the lui into the slot but costs cases 0/1 two insns: 90 / 360 / 96.42); j = D_801E9818[i]
+   inlined at both field uses (byte-identical); retail's own parameterisation i = a1 - 1 with
+   index i + 1 (86 insns, 83.92 - gcc inverts the loop and loses the separate test block); a
+   4-minute permuter run (PERMUTER_NONE base=200 best=200, 1713 iterations). Preset is right
+   (2.6.0 -O2; -O3 84.60, -O1 61.64, 2.7.2 -O3 81.59, cdk -O2/-O3 81.59). The siblings
+   func_801C9EF4, func_801CA1D4 and func_801CA480 carry the same case-1 and case-2 shapes - read
+   func_801CA480's park, whose round-609 cc1 allocno dump proves the analogous pair unreachable
+   at retail's byte count. */
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA5F0);
+
+/*void func_801CA5F0(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
     MenuUnk2* pMenuFirst;
     s32 j;
@@ -1208,8 +1189,9 @@ void func_801CA5F0(s32 a0, s32 a1) {
         }
         break;
     }
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA5F0);
+}
+*/
+
 
 
 
@@ -1426,44 +1408,60 @@ void MenuSetCellGridPanelState(u_char mode) {
     }
 }
 
-/* Best attempt: 89.15% (268 bytes, 66 insns) under XenoMenu260 (gcc-2.6.0); 86.42% under
-   Default (2.7.2). Every instruction of both loops, the decode call and the copy-back is
-   retail's except the odd-byte base &g_GameState + 1: retail's `lui %hi(g_GameState+1)` /
-   `addiu %lo(...)` pair sits at the TOP OF THE OUTER LOOP BODY and lands in the
-   call-clobbered $t0 (4 saves, 280 bytes), while this build folds it to `addiu $s2,$s0,1`
-   in the PROLOGUE off the strength-reduced row pointer $s0 and keeps it across the
-   SystemDecodeGlyphCodesN call (5 saves, the fifth being $s4; 268 bytes, and the odd
-   address becomes `addu v1,v0,s2` where retail has `addu v1,v0,t0`).
-   Mechanism, i.e. why this is not a missing spelling: loop.c refuses to hoist a `high`
-   insn, so retail's lui/addiu pair could never leave the loop; the pair turns into a
-   hoistable plain addiu only when a register already holds &g_GameState, and the even
-   read's LSR pointer ($s0 = &gs + offset, which retail's own `move a1,s0` /
-   `addiu a1,a1,2` walk proves existed) always provides one - a later cse/combine pass then
-   folds symbol+1 into s0+1. Measured on this body: `pOdd = (u8*)&g_GameState + 1` read as
-   pOdd[offset + j] and the indexed `((u8*)&g_GameState)[offset + j + 1]` are byte-identical
-   (both fold to s2 = s0 + 1); pointer locals for the row / both reads, -O3 (87.02), cdk (cc1
-   rejects this body), 2.7.2 (86.42).
-   TWIN: slus_006.64/system/temp3_b func_8001B970 is the same loop skeleton (that unit
-   loads the string bank first, then runs this loop with 0xF as the terminator instead of 0)
-   and parks at 86.53% on the SAME fifth save - see the lever
-   g-which-four-invariants-are-hoisted, whose .s also shows retail rematerialising
-   `lui/addu %lo(g_GameState + 0x1)` per row. Whoever closes one closes both. */
-// Best attempt: 87.02% (268 bytes, 67 insns) under XenoMenu260 (gcc-2.6.0) against retail's 264 bytes / 66 insns; 86.42% under Default (2.7.2), 87.02 -O3. Re-measured this round: the note that read 89.15% was measured on a body whose odd base was not folded, and it is not reproducible - this is the honest number for the body below.
-//    The residual is ONE hoisted invariant and the fifth save it costs. Retail rematerialises the odd byte's base as lui %hi(g_GameState + 0x1) / addiu %lo(...) into the call-clobbered $t0 at the TOP OF EVERY ROW BODY; the compile folds symbol+1 onto $s0 (which holds &g_GameState in the prologue) into 'addiu $s2,s0,1', hoists it out of the loop, and that pseudo takes a fifth callee-saved register: retail's invariant set is $s0 = pRow, $s1 = offset, $s2 = inBuf + 1, $s3 = inBuf (4 saves, 0x58 frame, ra at 0x50), ours is those plus $s4 = inBuf and $s2 = base + 1 (5 saves, ra at 0x54). Everything else in the body is retail's instruction for instruction, including both induction variables, the j/2 svr/sra pair, the inner loop's double lbu of each byte and the copy-back walk.
-//    Measured dead this round: odd index as j + offset + 1 (86.86), odd read via &g_GameState.strings (byte-identical), u8 *pOdd = (u8*)&g_GameState + 1 assigned as the FIRST statement of the row body and read as pOdd[offset + j] (86.94, still folded, so cse2 after loop.c is folding it and not the source spelling - same verdict as the lever g-which-four-invariants-are-hoisted reached on the twin temp3_b func_8001B970). A 3-minute permuter run (1271 iterations, base 801 best 555) won only by moving 'pEntry = g_GameState.strings;' into the break arm, where it is DEAD and leaves pEntry uninitialised in the loop: wrong code, rejected, do not port it. The twin (slus_006.64/system/temp3_b func_8001B970) parks on the same seam at 89.50, so whoever closes one closes both.
-/*
-void func_801CB184(void) {
+/* Best attempt: 87.03% (272 bytes, 68 insns) under XenoMenu260 (gcc-2.6.0) against retail's
+   264 / 66. The old body without the goto measures 87.02 / 268 / 67. THE FIND: the named
+   residual of every earlier round is source-controllable after all. The odd byte's base is
+   `lui %hi(g_GameState + 0x1)` / `addiu %lo(...)` in retail, rematerialised at the TOP OF
+   EVERY ROW in the call-clobbered $t0; a plain `addiu` is hoistable where a `high` insn is
+   not, so gcc 2.6 counted the pair as `symbol+1` folded onto the register that already holds
+   &g_GameState (the strength-reduced row pointer), hoisted it, and it took a fifth callee-saved
+   register. Spelling the ROW loop with a goto back edge - `offset = 0; if (offset < 0x26C) {
+   row: ...; offset += 0x14; if (offset < 0x26C) goto row; }` - keeps loop.c off it: the
+   lui/addiu pair now sits in the row body in $t0 exactly as retail has it, and the frame drops
+   to retail's 0x58. levers.md g-which-four-invariants-are-hoisted, round 584 found this on the
+   twin first.
+   NAMED RESIDUAL, all of what is left: outBuf's address is live across the SystemDecodeGlyphCodesN
+   call, so global-alloc puts it in a callee-saved register, where retail rematerialises it twice
+   per row (`addiu a1,sp,40` before the jal, `addiu a0,sp,40` again for the copy-back). Saves are
+   therefore $s0 outBuf, $s1 offset, $s2 row base, $s3 inBuf+1, $s4 inBuf against retail's four
+   ($s0 row base, $s1 offset, $s2 inBuf+1, $s3 inBuf), i.e. +2 = the $s4 save/restore pair.
+   Everything else is retail instruction for instruction, including both induction variables, the
+   double lbu of each byte, the j::2 srl/sra pair and the copy-back walk, modulo caller-saved
+   naming (retail's j is a0, this keeps it in a1). Measured this round, all with the goto:
+   - the two inBuf stores as pIn[j] / pIn[j + 1] on ONE anchored pointer (`u8* pIn = inBuf;`, disp
+     1 off the giv, no second pointer) = 86.17 / 252 / 63 with 4 saves: retail really does have two
+     hoisted inBuf pointers, so this is 3 insns SHORT.
+   - the plain inBuf[j] / inBuf[j + 1] index pair = 79.70 / 248 / 62: gcc then rematerialises all
+     three addresses per row (retail's treatment of outBuf) but loses the inBuf pair as well.
+   - `pOut = outBuf;` after the call, read as pOut[j] in the copy-back = byte-identical to this
+     body (copy-propagated), so the outBuf slot is not reachable through a second pointer.
+   Measured dead in earlier rounds: odd index as j + offset + 1 (86.86), odd read via
+   &g_GameState.strings (byte-identical), a pOdd pointer local as the row body's first statement
+   (86.94), and a permuter run whose only win moved pEntry's assignment into the break arm, where
+   it is dead and uninitialised - wrong code, do not port. Preset is right (2.6.0 -O2 87.0, -O3
+   87.02, 2.7.2 86.42, cdk rejects the body).
+   TWIN: slus_006.64/system/temp3_b func_8001B970 is the same skeleton (terminator 0xF instead of
+   0) and parks on the same outBuf-versus-inBuf slot tie. Whoever closes one closes both. */
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB184);
+
+/*void func_801CB184(void) {
     u8 inBuf[0x14];
     u8 outBuf[0x14];
+    u8* pIn;
+    u8* pInOdd;
     StringEntry* pEntry;
     s32 offset;
     s32 j;
 
+    pIn = inBuf;
+    pInOdd = inBuf + 1;
     pEntry = g_GameState.strings;
-    for (offset = 0; offset < 0x26C; offset += 0x14) {
+    offset = 0;
+    if (offset < 0x26C) {
+    row:
         for (j = 0; j < 0x14; j += 2) {
-            inBuf[j] = ((u8*)pEntry)[j];
-            inBuf[j + 1] = ((u8*)&g_GameState)[offset + j + 1];
+            pIn[j] = ((u8*)pEntry)[j];
+            pInOdd[j] = ((u8*)&g_GameState)[offset + j + 1];
             if (((u8*)pEntry)[j] == 0 && ((u8*)&g_GameState)[offset + j + 1] == 0) {
                 break;
             }
@@ -1473,9 +1471,14 @@ void func_801CB184(void) {
             ((u8*)pEntry)[j] = outBuf[j];
         }
         pEntry++;
+        offset += 0x14;
+        if (offset < 0x26C) {
+            goto row;
+        }
     }
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB184);
+}
+*/
+
 
 
 
