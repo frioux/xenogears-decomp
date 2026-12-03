@@ -286,6 +286,23 @@ void WorldMapFreeAreaNameString(void) {
 // (lui at + store per site, never a base register), so a typed WorldMapPrim field
 // spelling of them would change the code - leave them as symbols. The tail is a
 // 0x28-byte struct copy (D_8009D2B8[1] = D_8009D2B8[0];).
+// Round 601 re-measured: 98.05 (480 bytes = retail 480, 120 insns both), 16 differing
+// rows, ALL of them li placement - the store order, the constant registers' roles and
+// the tail copy are retail's. What the sequence says: retail's source store order IS the
+// store order (no store reordering), but each li is issued before the PREVIOUS group's
+// stores (0x98 in t0 ten insns before its first store), i.e. retail's cc1 hoisted the
+// loads and this one emits each li immediately before its own store. Nothing reachable
+// from statement order: the li order and the store order are the same permutation, so any
+// source that hoists a li also moves its store. Scheduling is the only pass that
+// separates them, and both -fschedule-insns and -fschedule-insns2 (measured this round
+// with the unit's own cc1 on the unit .i, raw cc1 stream, no maspsx) leave the li/store
+// order byte-for-byte unchanged, so no flag on this compiler separates them either.
+// The 21 absolute stores are ONE POLY_FT4 at D_8009D2B8 (r,g,b at 0xBC-0xBE, code by
+// SetSemiTrans, x0/y0 0xC0/0xC2, u0/v0 0xC4/0xC5, clut 0xC6, x1/y1 0xC8/0xCA, u1/v1
+// 0xCC/0xCD, tpage 0xCE, x2/y2 0xD0/0xD2, u2/v2 0xD4/0xD5, x3/y3 0xD8/0xDA, u3/v3
+// 0xDC/0xDD) with the quad (0x98,0x70) (0x128,0x70) (0x98,0xB4) (0x128,0xB4) and uv
+// (0x80,0) (0xFF,0) (0x80,0x3F) (0xFF,0x3F), then copied over packet [1] for double
+// buffering. Field names are not in the object; a name round can use that layout.
 /*
 s32 func_80092DF8(void) {
     extern u16 g_WorldMapMode4AreaNamePanelFlags[] __asm__("g_WorldMapAreaNamePanelFlags");
@@ -325,6 +342,8 @@ s32 func_80092DF8(void) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80092DF8);
+
+
 
 
 // best: 99.58% (472 bytes = retail's 472; 118 instructions = retail's 118). The whole
