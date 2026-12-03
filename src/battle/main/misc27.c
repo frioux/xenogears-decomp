@@ -357,6 +357,15 @@ extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 // 'lui v1 / lw v1' g_DebugTable load (4 rows), and the jtbl operand (2 rows, benign - the linker
 // resolves it). The permuter ran three times on this body (base 1953 -> 1738 -> 1558 -> NONE, ~940
 // iterations each); it found (2) and nothing else.
+// ROUND 631 ADDENDUM: the two g_BattleStateWork slot addresses are now spelled the realistic way,
+// '&((BattleScriptActorSlot*)g_BattleStateWork)[BATTLE_SCRIPT_SLOT_INDEX(pSpriteData)]' (cases 97 and 86)
+// instead of the byte-offset cast 'g_BattleStateWork + index * sizeof(BattleScriptActorSlot)'. Measured
+// BYTE-IDENTICAL (845 rows / 98.60 pct / 4056 bytes both ways), so a later round inherits the typed form
+// with no matching work owed; nothing else about the address shape moves.
+// The remaining case-97 residual is unchanged and is the address PAIR's schedule, not its spelling:
+// retail splits it (lui in the bgez delay slot, addiu %lo after the label), and every spelling here emits
+// the pair adjacent - late inline, above the mflo as a pointer local (96.83/4048), or identical as a
+// scaled-index local. Do not retry the local family on it.
 /*
 void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     u_long scratch[10];
@@ -422,8 +431,7 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         pAnimSprite = pSpriteData->pTargetEntitySprite;
         pSpriteData->position.y = (pSpriteData->groundY - 1) << 16;
         value = (s8)pArgs[0] * pSpriteData->scale / 0x1000;
-        pSlot = (BattleScriptActorSlot*)(g_BattleStateWork +
-                                         BATTLE_SCRIPT_SLOT_INDEX(pAnimSprite) * sizeof(BattleScriptActorSlot));
+        pSlot = &((BattleScriptActorSlot*)g_BattleStateWork)[BATTLE_SCRIPT_SLOT_INDEX(pAnimSprite)];
         if (((BattleSpriteState*)pAnimSprite)->position.xWhole == pSlot->x) {
             if (!(((u32)pSpriteData->flags_0xAC.flags >> 2) & 1)) {
                 value = -value;
@@ -458,8 +466,7 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         break;
     case 86:
         if (g_BattleActorArchiveReady != 0) {
-            pSlot = (BattleScriptActorSlot*)(g_BattleStateWork +
-                                             BATTLE_SCRIPT_SLOT_INDEX(pSpriteData) * sizeof(BattleScriptActorSlot));
+            pSlot = &((BattleScriptActorSlot*)g_BattleStateWork)[BATTLE_SCRIPT_SLOT_INDEX(pSpriteData)];
             value = pSlot->unk6;
             if (value == 9) {
                 value = 2;
@@ -866,6 +873,8 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B3F04);
+
+
 
 
 
