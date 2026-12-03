@@ -1540,6 +1540,26 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
 // base cached in a register (87.85%, 384 bytes), so two uses of one fresh address are
 // already enough to make cc1 materialise it. Only two distinct linker symbols at
 // 0x800B2264 would break the cse, which no C spelling can produce without defining data.
+// Round 629 re-measured. THE ADDRESS CSE IS BREAKABLE AFTER ALL: giving each count access its
+// OWN extern declaration of the same symbol (__asm__ alias, five of them) makes cc1 emit retail's
+// four bare 'lui v0,%hi / lw v0,%lo(v0)' pairs, 92.58 -> 95.76% at 400 bytes / 100 insns (retail
+// 396 / 99). The one extra instruction is a load-delay nop after read1: retail fills that slot with
+// 'lui a1,0xffff' (the 0xFFFF1FFF byte-clear mask), ours emits the mask 5 insns later in the
+// flags12C group, so maspsx must insert a nop. Remaining diff after the fix is only that: the
+// flags12C group's order (retail: read3, then 'lui a0,%hi(CurActor); lw a0'; ours: CurActor first,
+// and the mask lui+ori adjacent) plus a0/a1 for CurActor. Measured this round and worse/reverted:
+// hoisting read3 into its own 'nSlot = g_SlotCountC[0];' statement before the flags store (95.35,
+// 25 differing lines - it moves the CurActor load before read3 but the mask still comes late).
+// Five alias decls is not shippable source (a 1998 programmer had one variable), so the honest
+// read is: the four accesses are retail's, the last instruction needs the mask constant
+// materialised before the archive store, which no spelling of these four statements produces.
+// The parked body needs these five declarations of ONE symbol (that is what breaks the
+// address cse); they live here so the live file has only the honest single extern.
+// extern s32 g_SlotCountA[] __asm__("g_FieldActorModelSlotCount");
+// extern s32 g_SlotCountB[] __asm__("g_FieldActorModelSlotCount");
+// extern s32 g_SlotCountC[] __asm__("g_FieldActorModelSlotCount");
+// extern s32 g_SlotCountD[] __asm__("g_FieldActorModelSlotCount");
+// extern s32 g_SlotCountE[] __asm__("g_FieldActorModelSlotCount");
 /*
 void func_800A1364(void) {
     int arg;
@@ -1558,19 +1578,21 @@ void func_800A1364(void) {
     g_FieldScriptVMCurActor->flags |= 0x2000;
     g_FieldScriptVMCurActor->flags &= ~0x800;
     do {
-        g_FieldActorModelSlotArchiveBase[g_FieldActorModelSlotCount[0]] = arg;
+        g_FieldActorModelSlotArchiveBase[g_SlotCountA[0]] = arg;
     } while (0);
     do {
-        g_FieldActorModelSpriteRow[g_FieldActorModelSlotCount[0]] = 0;
+        g_FieldActorModelSpriteRow[g_SlotCountB[0]] = 0;
     } while (0);
     do {
-        g_FieldScriptVMCurActor->flags12C_0xE = g_FieldActorModelSlotCount[0] & 7;
+        g_FieldScriptVMCurActor->flags12C_0xE = g_SlotCountC[0] & 7;
     } while (0);
     do {
-        g_FieldActorModelSlotCount[0]++;
+        g_SlotCountE[0] = g_SlotCountD[0] + 1;
     } while (0);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_800A1364);
+
+
 
 void FieldScriptVMHandlerSetActorModelFromSpriteIndexWithFlags(void) {
     int arg;
