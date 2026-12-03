@@ -335,6 +335,28 @@ void BattleSetSlotConditionActionValue(void) {
 // our combiner widened it to SI when it folded the u8 truncation away. NEXT PROBE: make the elem2 pseudo
 // QI without adding an instruction (a use that pins QImode), not another declaration-order spelling.
 // This body: 912 bytes = retail's exact 0x390, 227 vs 227 insns, 84 differing lines, all register names.
+// ROUND 598 -dg AND -dl ON THIS EXACT BODY (dump: 2.6.0 cc1 -O2 -G8 -da -dl -dg on the unit .i): the round-583 NEXT PROBE above is DEAD, there IS NO SIZE TERM in local-alloc's priority sort (round-526 lever), so making elem2 QI cannot move it. Proof in one line: with a size term elem2 (203: 5 refs / 16 insns / 4 bytes) would score 2.5 and be processed FIRST, but the dump processes it FOURTH, so its quotient is 2*5/16 = 0.625 against m's 2*7/35 = 0.4.
+//    THIS ROUND'S DUMP - order 220 82 85 203 180 193 83 78 81 76 86 71 77 72 80 74 79 73,
+//    dispositions 71 t4  72 a1  73 a2  74 t5  76 t2  77 a0  78 v1  79 t6  80 t0  81 t1  82 v1
+//    83 t0  85 a3  86 t3  180 a0  193 a0  203 v1  220 a0. NINE already sit in retail registers
+//    (pA t4, pB a1, pFlag a2, bitAtk t5, weak t6, hitA t0, mul a3, mul2 t3, pair v1). The five that
+//    differ are ONE chain off elem2 taking v1: elem2 v1 (retail t2), m t0 (v1), hitB t1 (t0),
+//    elemAtk t2 (t1), elemDef a0 (t2).
+//    WHAT WOULD PASS elem2: m needs a quotient above 0.625. At 7 refs its live range would have to
+//    drop under 22 insns, and retail's own stream pins 35 (OR def to the last andi v1,#8 in the
+//    second if block); the floor_log2 step at 8 refs gives 3*8/35 = 0.686, i.e. ONE MORE REFERENCE
+//    to m, which is an instruction this body has no room for (both are 227 - retail's exact count).
+//    MEASURED DEAD THIS ROUND: m = A; m |= B; in both arms (the round-524 two-step that adds a ref
+//    for free elsewhere) 93.32 / 116 differing lines; a do { } while (0); barrier between the
+//    m-elem2 group and the first if (elemAtk and elem2) BYTE-IDENTICAL 93.85 / 84 lines. Also noted
+//    for whoever returns: this body carries one instruction retail does not (andi v0,t2,0xff after
+//    elemAtk = pair - the QI truncation of a value gcc proves under 16 in retail) and is one short
+//    elsewhere, so the two cancel in the size.
+//    STILL DEAD from earlier rounds: elemDef u16 93.30, elemDef int 93.30, hitA int 93.39 / 908
+//    bytes, weak s32 93.80, hitB s32 93.80, mul s32 88.56, elem2 s32 229 insns, hitA+hitB one
+//    variable 93.82, pair u8 92.62, m u8 88.06, one pair-as-m variable 93.10, mask dropped 92.99,
+//    permuter 4 min 1830 -> 1570 (ports to 93.83 / 228 insns). Preset is right: 2.6.0, with 2.7.2
+//    89.81, cdk 85.73, -G0 identical, -O3 identical, -O1 78.43.
 /*
 void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     u8 bitAtk;
@@ -458,6 +480,8 @@ void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc18", func_80096494);
+
+
 
 
 
