@@ -466,6 +466,17 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
 //    start of its rodata range (config/battle.yaml [0x760, .rodata, main/misc13]), so a converted
 //    switch would emit it at +0 as well; the arm/queue-store split and the two ori 0x8000 chains
 //    are retail's.
+// ROUND 590 (measured, both rejected): (1) the briefed cross-jump lever, the five
+//    `g_BattleCommandQueue[i + 0x2EB] = 1;` sites rewritten as `goto slotQueued;` with ONE store at
+//    a label at the loop bottom, DOES land retail's single merged store block and drops the
+//    `li s7,0x1` hoist (frame still 0x48, 9 saved), but measures 71.01 / 1152 bytes / 288 insns -
+//    three instructions FURTHER from retail's 1196/299 than this body, so the duplicated stores
+//    were not the deficit. (2) the signed arm loads spelled as a genuine s16 lvalue,
+//    `((s16 *)g_BattleSlotEntriesBase)[i * 0xB8]` (+ `[... + 2]` for unk4), compiles to
+//    BYTE-IDENTICAL code to the `*(s16 *)&entry.hp` casts: 71.01 / 1152, no measurement
+//    change. gcc folds the s16 view back into a `lhu` of the u16 struct field plus an
+//    `sll 0x10 / sra 0x10` pair, so the 2-instruction surcharge per signed site is not reachable
+//    from the C side without declaring the field s16 outright (measured 59.33 in round 551).
 
 
 
