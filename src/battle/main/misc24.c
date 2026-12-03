@@ -231,6 +231,14 @@ s16 (*BattleGetAngleOffsetFunction(s32 arg0))(s16 angle, s16 divisor, s16 base) 
 // this round (lever a-address-taken-pointer-can-never: an addressable local can never
 // reach a register, and the entry-block initialiser that does reach slot 0 is already
 // this body), and three levers name this exact function and say park.
+// Round 627 re-measure (park.py unpark, full diff read): 94.87% / 156 bytes / 39 vs 39
+// insns, unchanged - `li v1,-1` at slot 0, `sh v1,152` at slot 8 where retail has 14
+// (after the five `sw` and the `sb 0x2B`). The honest store order re-reads 74.36 with
+// the store right and the home at slot 5, i.e. the two bodies are the two halves of
+// retail's schedule and no single source order gets both; three levers
+// (c-displaced-li-inside, h-no-way-to-home-a, h-constant-home-hoist-is-capped-at-nine-insns)
+// name this function and say park, twin func_801E3534 is on the same wall, 2 permuter
+// runs and 4 presets already screened. Stopped per the STOP RULE / belt on the levers.
 /*
 void func_800AA898(BattleActor *pActor, s32 arg1, s32 arg2, s32 arg3) {
     s16 negOne = -1;
@@ -271,6 +279,8 @@ void func_800AA898(BattleActor *pActor, s32 arg1, s32 arg2, s32 arg3) {
     pActor->groundTriangleIndex = negOne;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc24", func_800AA898);
+
+
 
 // Appends one command byte to the actor's pending command queue, or, when the
 // queue is empty, seeds the actor's current command from the source actor's
