@@ -886,36 +886,38 @@ s32 BattleRunQueuedSlotCommands(u8 arg0) {
 }
 
 
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc15", func_8008C81C);
-/* Best: 80.20% (1204 bytes against the original's 1200, 301 against 300 instructions).
-   The whole shape is transcribed and every block is present in retail's order (5, 4, 0, 1,
-   2, 3 then the 6/7/9/10 group, the switch table at .rodata+0, both call sites of
-   BattleInitSlotGraphics, the wait on rectExpandDone[0]/[1], and `return result - 1`), so what
-   is left is register assignment plus the frame:
-   1. FRAME: retail's is 0x90, this body's 0x80. Retail's local area is 0x48 bytes and holds
-      FIVE 8-byte arrays at 0x20/0x28/0x30/0x38/0x40, but only three of them are read (cmdIdx
-      at 0x20 by func_80092784, cmdCost at 0x30 by func_80092784 and the pick arm, the backup
-      array at 0x40 by the backspace arm) and only one is written-through (0x28, cleared by a
-      pointer loop and never read again). Nothing writes 0x38 at all, so that slot is a gcc
-      dead slot no source spelling reproduces: giving cellQueued 16 bytes instead of 8 moves
-      cmdCost to 0x38 and measures 80.22, i.e. the offsets are not where the score is. Retail
-      also has three 4-byte slots at 0x54/0x5C/0x64 that nothing in the object references.
-   2. One extra saved register: this body hoists `sp+0x30` (the cmdCost base) into $s0 for the
-      whole while loop, retail re-forms it with `addiu v0,sp,0x30` per arm. That shift moves
-      arg0 to $s1 (retail $s0), remaining to $s5 ($s6), picked $s6 ($s7) and result $s7 (fp),
-      and it is why every register in the tail differs.
-   3. Structurally the case-4 arm costs one extra instruction: retail falls INTO the confirm
-      block from `bne v0,s1` and jumps over the empty-queue `result = 2`, this body jumps to
-      the result = 2 block instead (+4 bytes, 301 vs 300).
-   The dead cellQueued clear loop is in the body because retail has it (a pointer loop
-   `while (p < end) *p++ = 0;` over 8 bytes; a plain indexed loop compiles to gcc's downward
-   clear instead). */
+/* Best: 81.17% (1196 bytes against the original's 1200, 299 instructions against 300).
+//    Structure, block order in the switch (5 then 4), the 11-word jump table with the default at
+//    entry 8, both BattleInitSlotGraphics sites and the wait on rectExpandDone[0]/[1] are retail's.
+//    Two source facts this round:
+//    - the head's stores must come in retail's order (result, cursor, dirty, picked, then the
+//      fill loop), not the park's old (cursor, picked, result, dirty): 80.20 -> 80.87.
+//    - the case-4 arm must read the cost through a pointer local (`pCost = &cmdCost[cursor]`,
+//      then `*pCost`): with `cmdCost[cursor]` spelled inline, loop.c's move_movables hoists the
+//      sp+0x30 base into a callee-saved register for the whole loop where retail re-forms it with
+//      addiu per arm; the pointer local keeps the address non-invariant and the arm becomes
+//      retail's (80.87 -> 81.17).
+//    Measured and rejected this round, do not repeat:
+//    - the round-583 goto back edge (`if (result == 0) { menuLoop: ...; if (result == 0) goto
+//      menuLoop; }`): it does stop the hoist (no NOTE_INSN_LOOP_BEG, so loop.c never runs) and the
+//      arm comes out retail's, but `result` is then spilled and tested with lw/bne where retail
+//      tests fp, so the latch, the exit and BattleInitPulseTrianglePrims' delay slot all differ:
+//      71.77% / 1212 bytes / 303 insns both ways (it also turns the dead cellQueued clear into
+//      gcc's downward loop instead of retail's upward pointer walk).
+//    - `volatile u8 dirty`: 81.34 (+0.17), so retail's spilled dirty (lbu/sb at 0x58) does not on
+//      its own cascade into retail's register map.
+//    - a `u8 pad[8]` fifth local between cmdCost and backup, written in the fill loop: it does
+//      reproduce retail's exact local layout (primIndex 0x48, primCount 0x4C, arg0 0x50, backup
+//      0x40, frame 0x90) but the extra stores cost more than the offsets buy: 80.56 / 1208.
+//    What is left is the allocator plus gcc's frame. Retail is fp=result, s6=remaining, s7=picked,
+//    arg0 in s0, with `dirty` in memory at 0x58, and its local area is 0x48 bytes: besides the five
+//    8-byte arrays it has slots at 0x38, 0x54, 0x5C and 0x64 that nothing in the object writes or
+//    reads. This body is fp=dirty, s6=picked, s7=result with dirty in a register, so every
+//    instruction after the prologue names a different register. A slot whose stores the compiler
+//    deleted cannot be typed from source, and no measured spelling moves `dirty` to memory.
+//    (An earlier round also measured `cellQueued` given 16 bytes instead of 8: 80.22, which moves
+//    cmdCost onto the 0x38 dead slot - that is the wrong half of the layout, so do not retry it.) */
 /*
-// The four-slot command menu's entry phase: it reads the acting slot's action rows to build the
-// list of commands the player may still use (and what each costs), then lets the player queue up
-// to BATTLE_COMBO_STEP_MAX of them while the running total fits the slot's budget
-// (g_BattleSlotDisplayValue). The last cell of the eight confirms, menu event 5 takes the last
-// pick back. Returns 1 once the target selection ran, 0 if it was cancelled.
 u8 func_8008C81C(u8 arg0) {
     u8 cmdIdx[8];
     u8 cellQueued[8];
@@ -931,11 +933,12 @@ u8 func_8008C81C(u8 arg0) {
     s32 result;
     s32 i;
     s32 k;
+    u8 *pCost;
 
-    cursor = 0;
-    picked = 0;
     result = 0;
+    cursor = 0;
     dirty = 1;
+    picked = 0;
     remaining = g_BattleSlotDisplayValue[arg0 * 8];
     primIndex = 4;
     primCount = 0;
@@ -1004,13 +1007,14 @@ u8 func_8008C81C(u8 arg0) {
                     result = 2;
                 }
             } else if (picked != BATTLE_COMBO_STEP_MAX) {
-                if (cmdIdx[cursor] != BATTLE_COMMAND_NONE && remaining >= cmdCost[cursor]) {
+                pCost = &cmdCost[cursor];
+                if (cmdIdx[cursor] != BATTLE_COMMAND_NONE && remaining >= *pCost) {
                     g_BattleCommandQueue->unk2C4[picked] = cmdIdx[cursor];
                     D_800C3DE0[picked] = cursor;
-                    backup[picked] = cmdCost[cursor];
+                    backup[picked] = *pCost;
                     picked++;
                     dirty = 1;
-                    remaining -= cmdCost[cursor];
+                    remaining -= *pCost;
                 }
             }
             break;
@@ -1044,8 +1048,9 @@ u8 func_8008C81C(u8 arg0) {
         }
     }
     return result - 1;
-}
-*/
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc15", func_8008C81C);
+
 void BattleClearPrimFlagsThreeSlots(u8 arg0) {
     g_BattleDisplayState->spriteColumnPending = g_BattleDisplayState->menuColumnPending = g_BattleDisplayState->cursorPending = 0;
     g_BattleDisplayState->primFlags[0] = g_BattleDisplayState->primFlags[1] = g_BattleDisplayState->primFlags[2] = 0;
