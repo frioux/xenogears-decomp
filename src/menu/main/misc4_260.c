@@ -562,6 +562,17 @@ void MenuAddUnk5StringPrims(void) {
 //    asm/menu/data/246A4.data.s so it only needs an extern; the three colour bytes read
 //    g_Menu+0x4D4 through a u8* cast (retail lbu); the AddPrim offsets must be written
 //    as &pData[ctx * N + K] so the addiu lands before the addu.
+// ROUND 592 re-measured 98.89% / 608 bytes against retail's 612 / 153 insns against 154,
+//    unchanged from the note above. Ten cc1_probe.sh variants on this unit's own flags,
+//    each aimed at the duplicated conversion, all measured DEAD - do not re-run them:
+//    the park shape (1 andi at the join), the test as `valid == 0`, explicit (u8) casts at
+//    BOTH the assignment and the test, an s32 hit temp assigned in the arm, if/else with
+//    both arms assigning, an s32 copy of the flag made after the join, `valid & 0xFF` at
+//    the test (all 1 andi at the join), a test inside the arm PLUS the join test (two
+//    beqz, the round-550 96.94 shape), and an s32 flag with (u8) casts on both
+//    assignments (no mask at all, as recorded above). So on this cc1 the per-predecessor
+//    extension is not reachable from any C spelling of one flag with one test, which is
+//    why this park stands rather than another permuter run.
 // */
 /*
 void func_801CF37C(void) {
@@ -602,6 +613,7 @@ void func_801CF37C(void) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc4_260", func_801CF37C);
+
 
 
 
