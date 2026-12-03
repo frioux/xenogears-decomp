@@ -970,6 +970,40 @@ typedef struct {
     /* 0x12 */ s16 endFrame;
 } JointObject; // Size: 0x14
 
+// Parked body: 97.43% / 4888 bytes / 1221 insns against retail's 4888 / 1222 - the
+// SIZE IS RETAIL'S EXACTLY and the one missing instruction is one of retail's ten
+// `addu s6,s0` pObject copies. (The same body without the second clamp site's reload
+// measures 97.50% / 4892 / 1223; that number is higher and its instruction list is
+// one worse, so this is the body kept - objdiff's fuzzy score is not monotone.)
+// Round 592: start is the R582 body lib_gear/main/main parks for func_801DDBF8
+// (twin_for.py ratio 1.000 - the same function, so the two lanes measure one body);
+// substitutions Temp4* pList -> BattleBlockPool* pPool and
+// LibGearFreeJointObject(pList, (Temp3*)pObject) -> BattleFreeBlock(pPool,
+// (BattleBlock*)pObject). New this round, each measured with diff_func.sh:
+// - BOTH `(angle < 0 ? -angle : angle) >= maxStep` clamps are retail's THREE-ARM
+//   form, `if ((angle < 0 ? -angle : angle) < maxStep) vy = turnAngle + angle;
+//   else if (angle >= 0) vy = turnAngle + maxStep; else vy = turnAngle - maxStep;`
+//   - retail adds turnAngle inside EACH arm (`addu v0,a1,a0` / `addu v0,a1,s0` /
+//   `subu v0,a1,s0`), so the clamp is not a phi. 96.86 -> 97.50, and it removes the
+//   two `nop`+`negu` pairs the twin listed as its residual 3.
+// - the SECOND clamp site (rotation.vx, inside MOVE_BASE) must NOT hold the angle in
+//   the `turnAngle` local: retail re-reads it with `lh v1,0x50(s1)` AFTER the two
+//   calls, so the body reads pJoint->rotation.vx inline at all three arms. Costs the
+//   0.07% the twin predicted and buys retail's exact 4888 bytes (97.50 -> 97.43).
+// Residual, one allocator decision: retail saves all nine callee-saved registers
+// (s0-s7, fp), spills objectType (a2) to 0x38(sp) and reloads it as t3/t4 at nine
+// sites while carrying pObject in BOTH $s0 and $s6 (ten `addu s6,s0` at arm entries),
+// so its frame is 0xB8; this body keeps objectType in $fp and pObject in $s0 only, so
+// it is 0xA8 and exactly one instruction short. That is one allocno hand-out, not a
+// spelling: the twin measured parameter-as-cursor, three per-channel pointer locals, a
+// re-read of the field after the switch, and declaration order, all dead, and its R582
+// permuter found only a per-arm pObject copy (4912 bytes, over). Third residual, 3
+// instructions: the rotation channel's literal high byte is `lbu`+`sll 24`+`sra 16`
+// here against retail's `lb`+`sll 8` (combine folds the sign-extend into the shift
+// because the target is s16). Measured dead: `((s8*)pCursor)[1]`, `pCursor[1]` into the
+// s8 local, and swapping the `|` operands - all byte-identical to the shipped text.
+// Preset note: this unit compiles with the same cc1 (gcc 2.6.0) as lib_gear/main/main,
+// so the twin's percentages port exactly.
 /*
 s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
     s32 result;
@@ -993,6 +1027,7 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
     s32 moveX;
     s32 moveY;
     s32 moveZ;
+    s16 turnAngle;
 
     result = 0;
     numChildren = pSkeleton->numChildren;
@@ -1001,8 +1036,8 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
     for (i = 0; i < numChildren; i++, pJoint++) {
 
         // Rotation channel
-        pObject = (JointObject*)pJoint->pRotationObject;
-        if (pObject != NULL) {
+        if (pJoint->pRotationObject != NULL) {
+            pObject = (JointObject*)pJoint->pRotationObject;
             opcode = pObject->opcode;
 
             switch (opcode & LIBGEAR_JOINT_OPCODE_MASK) {
@@ -1035,7 +1070,7 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                         pObject->value.step.pCursor++;
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
-                        delta = *(s8*)(pCursor + 1);
+                        delta = pCursor[1];
                         pJoint->rotation.vx = low | (delta << 8);
                     }
                 }
@@ -1048,7 +1083,7 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                         pObject->value.step.pCursor++;
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
-                        delta = *(s8*)(pCursor + 1);
+                        delta = pCursor[1];
                         pJoint->rotation.vy = low | (delta << 8);
                     }
                 }
@@ -1061,7 +1096,7 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                         pObject->value.step.pCursor++;
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
-                        delta = *(s8*)(pCursor + 1);
+                        delta = pCursor[1];
                         pJoint->rotation.vz = low | (delta << 8);
                     }
                 }
@@ -1128,17 +1163,21 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                 moveY = pObject->value.lerp.targetY - pJoint->translation.y;
                 moveZ = pObject->value.lerp.targetZ - pJoint->translation.z;
                 dist = SquareRoot0((moveX * moveX) + (moveY * moveY) + (moveZ * moveZ)) + 1;
-                angle = (ratan2(-moveX, -moveZ) - pJoint->rotation.vy) & LIBGEAR_ANGLE_MASK;
+                turnAngle = pJoint->rotation.vy;
+                angle = (ratan2(-moveX, -moveZ) - turnAngle) & LIBGEAR_ANGLE_MASK;
                 if (angle >= LIBGEAR_ANGLE_HALF_TURN) {
                     angle -= LIBGEAR_ANGLE_FULL_TURN;
                 }
                 maxStep = pObject->value.lerp.startY +
                     ((dist + pObject->curFrame) * pObject->value.lerp.startZ) /
                         pObject->value.lerp.startX;
-                if ((angle < 0 ? -angle : angle) >= maxStep) {
-                    angle = (angle < 0) ? -maxStep : maxStep;
+                if ((angle < 0 ? -angle : angle) < maxStep) {
+                    pJoint->rotation.vy = turnAngle + angle;
+                } else if (angle >= 0) {
+                    pJoint->rotation.vy = turnAngle + maxStep;
+                } else {
+                    pJoint->rotation.vy = turnAngle - maxStep;
                 }
-                pJoint->rotation.vy += angle;
                 if ((opcode & LIBGEAR_JOINT_OPCODE_MASK) == LIBGEAR_JOINT_OPCODE_MOVE_BASE) {
                     angle = (ratan2(moveY, SquareRoot0((moveX * moveX) + (moveZ * moveZ))) -
                                 pJoint->rotation.vx) &
@@ -1146,10 +1185,13 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                     if (angle >= LIBGEAR_ANGLE_HALF_TURN) {
                         angle -= LIBGEAR_ANGLE_FULL_TURN;
                     }
-                    if ((angle < 0 ? -angle : angle) >= maxStep) {
-                        angle = (angle < 0) ? -maxStep : maxStep;
+                    if ((angle < 0 ? -angle : angle) < maxStep) {
+                        pJoint->rotation.vx = pJoint->rotation.vx + angle;
+                    } else if (angle >= 0) {
+                        pJoint->rotation.vx = pJoint->rotation.vx + maxStep;
+                    } else {
+                        pJoint->rotation.vx = pJoint->rotation.vx - maxStep;
                     }
-                    pJoint->rotation.vx += angle;
                 }
                 if (pObject->curFrame < LIBGEAR_JOINT_FRAME_ACCUMULATE_MAX) {
                     pObject->curFrame += pObject->endFrame;
@@ -1195,8 +1237,8 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
         }
 
         // Translation channel
-        pObject = (JointObject*)pJoint->pTranslationObject;
-        if (pObject != NULL) {
+        if (pJoint->pTranslationObject != NULL) {
+            pObject = (JointObject*)pJoint->pTranslationObject;
             opcode = pObject->opcode;
 
             switch (opcode & LIBGEAR_JOINT_OPCODE_MASK) {
@@ -1367,8 +1409,8 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
         }
 
         // Scale channel; it has no script form, so its opcode starts at the interpolation
-        pObject = (JointObject*)pJoint->pScaleObject;
-        if (pObject != NULL) {
+        if (pJoint->pScaleObject != NULL) {
+            pObject = (JointObject*)pJoint->pScaleObject;
             switch (pObject->opcode & LIBGEAR_JOINT_OPCODE_MASK) {
             case LIBGEAR_JOINT_OPCODE_INTERPOLATE:
                 frame = pObject->curFrame + 1;
