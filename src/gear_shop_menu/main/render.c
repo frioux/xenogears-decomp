@@ -1659,6 +1659,19 @@ void GearShopMenuBuildGearPartNameGraphics(u8 itemType) {
 // (j-a-second-source-pseudo-of-a-parameter-buys, round 550) naming this function: a stack
 // address the allocator is free to fold needs the pRect-anchored cast, which trades the
 // size for the 0x1000 hoist. No new measurement from this lane.
+// ROUND 592: re-measured this body unchanged - 98.91% / 2528 / 632 against retail's 2532 / 633, so
+// the digit-loop anchor is still the whole size residual. Two new measurements, and they close it:
+// (i) WHY THE TWIN DOES NOT TRANSFER: the matched neighbour GearShopMenuRenderSellItemRows keeps
+// &sp20 in a callee-saved register ('addiu $fp,$sp,0x20' at entry, then 'addiu $a1,$fp,0x10'), so a
+// pRect-derived giv base is free there; here pRect is spilled, so the same base must be loaded.
+// (ii) THE CAST BODY'S LOSS IS NOT REGISTER PRESSURE: the pRect-cast divisor is instruction-exact at
+// the anchor and loses only the constant, 'ori t1,0x1000' x3 where retail has one 'ori s2,0x1000' and
+// three 'sw s2,0x18(sp)' (97.50 / 2544 / 636). $s2 is DEAD from the second setRECT onward in that body
+// ('$18' holds only 0x28), and hoisting a 'u32 polyColor = 0x1000' local outside the outer loop still
+// rematerialises ('li t1,0x1000' x3) - so it is gcse refusing the merge, not an allocator shortage.
+// The two bodies are two independent allocator outcomes (-2 insns anchor vs +2 insns constant) and no
+// spelling of the loop reaches 633, so this stays a stub. Do not re-derive; the remaining (a) tie is
+// the five 'addu a0,v0,v1' sites, unchanged and equally unreachable from this loop's C.
 /*
 s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
     RECT rect;
