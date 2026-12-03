@@ -1513,16 +1513,19 @@ extern u16 g_SystemFontDummyGlyph[];
         (pDest + rowStride)[1] &= CLEAR_PIXELS;                                      \
         (pDest + rowStride)[2] &= CLEAR_PIXELS;                                      \
         word = *pGlyph++;                                                            \
+        do { } while (0);                                                              \
         mask = (word & 0x80) ? (0x222 << SHIFT) : 0;                                 \
         if (word & 0x40) mask |= (0x2220 << SHIFT);                                  \
         if (word & 0x20) mask |= (0x2200 << SHIFT);                                  \
         if (word & 0x10) mask |= (0x2000 << SHIFT);                                  \
         pAbove[0] |= mask;                                                           \
         (pDest + rowStride)[0] |= mask;                                              \
+        do { } while (0);                                                              \
         mask = (word & 0x80) ? (0x212 << SHIFT) : 0;                                 \
         if (word & 0x40) mask |= (0x2120 << SHIFT);                                  \
         if (word & 0x20) mask |= (0x1200 << SHIFT);                                  \
         pDest[0] |= ((word & 0x10) ? (0x2000 << SHIFT) : 0) | mask;                                                            \
+        do { } while (0);                                                              \
         mask = (word & 0x08) ? (0x222 << SHIFT)                                      \
                              : ((word & 0x10) ? (0x22 << SHIFT)                      \
                                               : ((word >> (4 - SHIFT)) & (2 << SHIFT))); \
@@ -1531,12 +1534,14 @@ extern u16 g_SystemFontDummyGlyph[];
         if (word & 0x01) mask |= (0x2000 << SHIFT);                                  \
         pAbove[1] |= mask;                                                           \
         (pDest + rowStride)[1] |= mask;                                              \
+        do { } while (0);                                                              \
         mask = (word >> (4 - SHIFT)) & (2 << SHIFT);                                 \
         if (word & 0x10) mask |= (0x21 << SHIFT);                                    \
         if (word & 0x08) mask |= (0x212 << SHIFT);                                   \
         if (word & 0x04) mask |= (0x2120 << SHIFT);                                  \
         if (word & 0x02) mask |= (0x1200 << SHIFT);                                  \
         pRow2[-1] |= ((word & 0x01) ? (0x2000 << SHIFT) : 0) | mask;                                                            \
+        do { } while (0);                                                              \
         mask = (word & 0x8000) ? (0x222 << SHIFT)                                    \
                                : ((word & 0x01) ? (0x22 << SHIFT)                    \
                                                 : ((word << SHIFT) & (2 << SHIFT))); \
@@ -1545,6 +1550,7 @@ extern u16 g_SystemFontDummyGlyph[];
         if (word & 0x1000) mask |= (0x2000 << SHIFT);                                \
         pAbove[2] |= mask;                                                           \
         (pDest + rowStride)[2] |= mask;                                              \
+        do { } while (0);                                                              \
         mask = (word << SHIFT) & (2 << SHIFT);                                       \
         if (word & 0x01) mask |= (0x21 << SHIFT);                                    \
         if (word & 0x8000) mask |= (0x212 << SHIFT);                                 \
@@ -1557,7 +1563,8 @@ extern u16 g_SystemFontDummyGlyph[];
 // bitmap row over the row above and the row below it. pDest points one row into
 // the buffer, rowStride is the buffer's row width in pixels and plane picks
 // which of the two glyph sets of the page the pixels belong to.
-// PARKED 68.91% (403 insns / 1612 bytes; retail 424 / 1696). Every operation and
+// PARKED (body below with its barriers: 69.57%, 406 insns / 1624 bytes; retail
+// 424 / 1696). Every operation and
 // block/arm order is retail's, and the body now carries retail's pointer
 // induction variables: pDest, (pDest + rowStride), pAbove = pDest - rowStride
 // and pRow2 = pDest + 2 (retail's a2 / t1 / t2 / t3, all four advanced by the
@@ -1569,7 +1576,7 @@ extern u16 g_SystemFontDummyGlyph[];
 // 0x1000 in the above[2]/below[2] group and again in the pRow2[0] group. This
 // compile shares the (word & bit) result between the two groups: the andi
 // histogram is 71 against retail's 91 (0x40/0x20/0x80 twice against four times,
-// 0x8/0x2/0x1 six against eight), with 2 sltu and 2 negu missing, and the 22
+// 0x8/0x2/0x1 six against eight), with 2 sltu and 2 negu missing, and the 25
 // spare nops maspsx fills the freed load-delay slots with make the total
 // instruction count close.
 //   -O2 -G8 (unit)                       68.91   -O3  same   -O1  worse
@@ -1586,13 +1593,29 @@ extern u16 g_SystemFontDummyGlyph[];
 //   (pRow2/pBelow/pAbove/pDest all advanced in the loop tail) is 63.75 there and
 //   60.77 under the unit preset, so (pDest + rowStride) inline stays.
 // Bodies measured against the assembly this round, all under the unit preset:
-//   pDest + (pDest +/- rowStride) + pRow2 pointer   68.91  403 insns  (this one)
+//   pDest + (pDest +/- rowStride) + pRow2 pointer   69.57  406 insns  (this one,
+//                                                   with the six barriers)
+//   the same body, no barriers                      68.91  403
 //   the same without pRow2 (pDest[1], pDest[2])     68.50  399
 //   all four pointers as source variables           62.89  413 - gcc splits
 //   extra givs for the pAbove[1]/pAbove[2] accesses, retail uses displacements
 //   pDest only, +/- rowStride re-formed per iteration 67.44 389 (previous round)
 // 2.6.0 scores 64.95 and 2.7.2-cdk 62.19 on this shape, so Default is right.
-// PARKED 68.91% under the unit preset (403 insns / 1612 bytes; retail 424 / 1696). See the note above for the body and its history; THIS PARK'S RESIDUAL IS NOT IN THE C: retail recomputes every glyph-bit test per group (andi histogram 91) and cc1 default 2.7.2 shares them (71). Round 562 measured retail's exact 91 andi, 392 cc1 insns and objdiff 78.02% (1688 bytes) on THIS SAME BODY compiled with -fno-cse-skip-blocks (screened out of band with a patched try_flags; make objdiff-config is not affected).
+// PARKED 69.57% (406 insns / 1624 bytes; retail 424 / 1696); the same body without
+// the six barriers is 68.91 (403 / 1612). Opcode histogram re-counted this round
+// against retail's object: andi 71 vs 91, nop 41 vs 16, addu 35 vs 23, or 24 vs 18,
+// sll 18 vs 14, bnez 18 vs 12, j 12 vs 7, addiu 7 vs 11, sltu/negu 2 vs 4, and the
+// load/store counts are exact (lhu 38, sh 36, subu 7, srl 4, slti 2, sra 2, bne 2).
+// So every remaining difference is the cross-block CSE of the (word & bit) tests
+// plus the register pressure it frees; no store, load or arm order is off.
+// The barrier lever: six 'do { } while (0);', one before each mask group, is worth
+// +0.66 (571 differing lines from 640). Barriers after each 'if (word & b) mask |= c;'
+// instead measure 68.91, i.e. nothing. The barriers are a lever, not retail's source.
+// The group ORDER cannot be changed to break the CSE: the six groups' stores
+// interleave (above, below, current per word) and gcc keeps store order.
+// Still unreachable, so this needs a compiler flag, not more shapes: retail's exact
+// andi histogram 91 appears under -fno-cse-skip-blocks (round 562: 78.02% on this
+// body), which no source shape reproduces.
 /*
 void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int plane) {
     u16* pGlyph;
@@ -1620,6 +1643,8 @@ void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034FFC);
+
+
 
 
 
