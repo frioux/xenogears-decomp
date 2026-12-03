@@ -753,6 +753,29 @@ extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
 // priority 4.8), 94 (0x3C word, 6 / 14 = 3.43), 151 (const -9, 3 / 20 = 0.6), yet the final
 // dispositions are 93 in $a0, 94 in $a2, 151 in $a1 - the constant is allocated AHEAD of the
 // higher-priority 0x3C word, so the quotient does not decide this pair.
+// ROUND 590 (redo): re-measured the round-589 body at retail's exact 788 bytes / 197 insns and took
+// the diff from 14 to 12 differing lines with ONE statement move: the 0xBE arm's
+// `pSpriteData->flags_0xAC.flags = flipFlags;` now sits AFTER the 0x3C store, so the flip word's
+// store lands in the beq delay slot exactly as retail has it (`beq v0,a1` / `sw a0,172(s1)`) instead
+// of the 0x3C word's store.
+// WHAT IS LEFT (12 lines, one mirrored register pair): retail holds the forced -9 mask in $a2 and the
+// 0x3C word in $a1, ours the mask in $a1 and the word in $a2. The word's register is load-bearing for
+// the rest: retail's store must precede `andi a1,s0,0x1ff` (it owns $a1) while ours can float into the
+// delay slot, so the 0x3C load also sits two slots early and the two stores swap. The 0xAC word ($a0),
+// the XOR operands, the value in $s0 and every other instruction match.
+// Measured this round, each on its own (788 bytes / 197 insns unless noted):
+//  (t) the 0xAC store moved below the 0x3C store: 12 differing lines, 97.82% - NEW BEST, kept.
+//  (u) the 0x3C mask as its own statement (`transformFlags &= ~BIT;` then `transformFlags |= ...`)
+//      instead of one compound expression: the mask DOES land in retail's $a2, but the pair then swaps
+//      the other way (flip word $a1, 0x3C word $a0): 20 lines.
+//  (v) (u) plus the flip computation folded into ONE compound expression: 194 insns / 776 bytes,
+//      57 lines - the mask's two ANDs collapse into a shift chain.
+//  (w) the 0x3C load and its mask emitted FIRST, before the 0xAC word: 42 lines, pBytecode rotates
+//      out of $a3 into $a2, the same failure the notes above record.
+//  (x) the XOR bits in their own `flipBits` local: 42 lines, same pBytecode rotation.
+// So the pair is an allocator contest between the mask constant (3 refs / 20 insns) and the 0x3C word
+// (6 / 14), and the two spellings that pin one side break the other. It is NOT another shared-variable
+// split of the round-589 kind: flipFlags, transformFlags and value each already live in one register.
 /*
 void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
     u8* pBytecode;
@@ -826,11 +849,11 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
                 value = pBytecode[1] | (pBytecode[2] << 8);
                 flipFlags &= ~ANIM_SCRIPT_FLIP_BIT;
                 flipFlags |= ((u32)value >> 6) & ANIM_SCRIPT_FLIP_BIT;
-                pSpriteData->flags_0xAC.flags = flipFlags;
                 transformFlags = ((SpriteTransformFlagsView*)pSpriteData)->flags_0x3C.flags;
                 transformFlags = (transformFlags & ~ANIM_SCRIPT_FLIP_BIT) |
                                  ((((flipFlags >> 3) & 1) ^ ((flipFlags >> 2) & 1)) << 3);
                 ((SpriteTransformFlagsView*)pSpriteData)->flags_0x3C.flags = transformFlags;
+                pSpriteData->flags_0xAC.flags = flipFlags;
                 transformFlags = pSpriteData->curSpriteFrame;
                 if ((u16)transformFlags != (value & 0x1FF)) {
                     SpriteAnimFrameListSetFrame(pSpriteData, value & 0x1FF);
@@ -872,6 +895,8 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/animation_scripts", func_80022660);
+
+
 
 
 
