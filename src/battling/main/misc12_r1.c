@@ -149,7 +149,6 @@ extern BattleEntry g_BattleDrawBuffers[];
 
 extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 extern void func_8004546C(void* pDrmode, void* pRect);
-extern void func_80045534(void* pDrmode, RECT* pRect);
 
 extern u8 D_8009A134[];
 extern u16 D_8009A13C;

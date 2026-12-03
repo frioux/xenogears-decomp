@@ -82,7 +82,7 @@ void SetDrawMode(DR_MODE *p, int dfe, int dtd, int tpage, RECT *tw) {
     *(u_long*)&p->code[1] = func_80045C10(tw);
 }
 
-void func_80045534(DR_ENV *drEnv, DRAWENV *env) {
+void SetDrawEnv(DR_ENV *drEnv, DRAWENV *env) {
     DR_ENV *p = drEnv;
     RECT rect;
     int n;

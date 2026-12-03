@@ -61,21 +61,21 @@ extern char g_StrTmdPrimFormat[]; // "\tprim=%08X, nprim=%d\n"
 /* The primitive type names the mapped-primitive switch prints when the graph
    debug level is 2 ("L" = per-vertex normal index). */
 extern char g_StrPrimF3L[]; // "F3L "
-extern char D_80019340[]; // "G3L "
-extern char D_80019348[]; // "FT3L "
-extern char D_80019350[]; // "GT3L "
-extern char D_80019358[]; // "F3 "
-extern char D_8001935C[]; // "G3 "
-extern char D_80019360[]; // "FT3 "
-extern char D_80019368[]; // "GT3 "
-extern char D_80019370[]; // "F4L "
-extern char D_80019378[]; // "G4L "
-extern char D_80019380[]; // "FT4L "
-extern char D_80019388[]; // "GT4L "
-extern char D_80019390[]; // "F4 "
-extern char D_80019394[]; // "G4 "
-extern char D_80019398[]; // "FT4 "
-extern char D_800193A0[]; // "GT4 "
+extern char g_StrPrimG3L[]; // "G3L "
+extern char g_StrPrimFT3L[]; // "FT3L "
+extern char g_StrPrimGT3L[]; // "GT3L "
+extern char g_StrPrimF3[]; // "F3 "
+extern char g_StrPrimG3[]; // "G3 "
+extern char g_StrPrimFT3[]; // "FT3 "
+extern char g_StrPrimGT3[]; // "GT3 "
+extern char g_StrPrimF4L[]; // "F4L "
+extern char g_StrPrimG4L[]; // "G4L "
+extern char g_StrPrimFT4L[]; // "FT4L "
+extern char g_StrPrimGT4L[]; // "GT4L "
+extern char g_StrPrimF4[]; // "F4 "
+extern char g_StrPrimG4[]; // "G4 "
+extern char g_StrPrimFT4[]; // "FT4 "
+extern char g_StrPrimGT4[]; // "GT4 "
 extern char g_StrPrimUnsupportedFmt[]; // "unsupported type (%08x)\n"
 
 extern int Vsync(int mode);
@@ -592,7 +592,7 @@ int func_800477D0(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x30000406:
     case 0x30020406:
         if (GetGraphDebug() == 2)
-            printf(D_80019340); // "G3L "
+            printf(g_StrPrimG3L); // "G3L "
         pObj->colors[0].r = pPrim->bytes[0x4];
         pObj->colors[0].g = pPrim->bytes[0x5];
         pObj->colors[0].b = pPrim->bytes[0x6];
@@ -612,7 +612,7 @@ int func_800477D0(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x24000507:
     case 0x24020507:
         if (GetGraphDebug() == 2)
-            printf(D_80019348); // "FT3L "
+            printf(g_StrPrimFT3L); // "FT3L "
         pObj->unk14 = pPrim->shorts[0x5];
         pObj->unk16 = pPrim->shorts[0x3];
         pObj->unk18[0] = pPrim->bytes[0x4];
@@ -631,7 +631,7 @@ int func_800477D0(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x34000609:
     case 0x34020609:
         if (GetGraphDebug() == 2)
-            printf(D_80019350); // "GT3L "
+            printf(g_StrPrimGT3L); // "GT3L "
         pObj->unk14 = pPrim->shorts[0x5];
         pObj->unk16 = pPrim->shorts[0x3];
         pObj->unk18[0] = pPrim->bytes[0x4];
@@ -650,7 +650,7 @@ int func_800477D0(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x21010304:
     case 0x21030304:
         if (GetGraphDebug() == 2)
-            printf(D_80019358); // "F3 "
+            printf(g_StrPrimF3); // "F3 "
         pObj->colors[0].r = pPrim->bytes[0x4];
         pObj->colors[0].g = pPrim->bytes[0x5];
         pObj->colors[0].b = pPrim->bytes[0x6];
@@ -667,7 +667,7 @@ int func_800477D0(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x31010506:
     case 0x31030506:
         if (GetGraphDebug() == 2)
-            printf(D_8001935C); // "G3 "
+            printf(g_StrPrimG3); // "G3 "
         pObj->colors[0].r = pPrim->bytes[0x4];
         pObj->colors[0].g = pPrim->bytes[0x5];
         pObj->colors[0].b = pPrim->bytes[0x6];
@@ -684,7 +684,7 @@ int func_800477D0(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x25010607:
     case 0x25030607:
         if (GetGraphDebug() == 2)
-            printf(D_80019360); // "FT3 "
+            printf(g_StrPrimFT3); // "FT3 "
         pObj->unk14 = pPrim->shorts[0x5];
         pObj->unk16 = pPrim->shorts[0x3];
         pObj->unk18[0] = pPrim->bytes[0x4];
@@ -709,7 +709,7 @@ int func_800477D0(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x35010809:
     case 0x35030809:
         if (GetGraphDebug() == 2)
-            printf(D_80019368); // "GT3 "
+            printf(g_StrPrimGT3); // "GT3 "
         pObj->unk14 = pPrim->shorts[0x5];
         pObj->unk16 = pPrim->shorts[0x3];
         pObj->unk18[0] = pPrim->bytes[0x4];
@@ -734,7 +734,7 @@ int func_800477D0(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x28000405:
     case 0x28020405:
         if (GetGraphDebug() == 2)
-            printf(D_80019370); // "F4L "
+            printf(g_StrPrimF4L); // "F4L "
         pObj->colors[0].r = pPrim->bytes[0x4];
         pObj->colors[0].g = pPrim->bytes[0x5];
         pObj->colors[0].b = pPrim->bytes[0x6];
@@ -759,7 +759,7 @@ int func_800477D0(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x38000508:
     case 0x38020508:
         if (GetGraphDebug() == 2)
-            printf(D_80019378); // "G4L "
+            printf(g_StrPrimG4L); // "G4L "
         pObj->colors[0].r = pPrim->bytes[0x4];
         pObj->colors[0].g = pPrim->bytes[0x5];
         pObj->colors[0].b = pPrim->bytes[0x6];
@@ -784,7 +784,7 @@ int func_800477D0(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x2C000709:
     case 0x2C020709:
         if (GetGraphDebug() == 2)
-            printf(D_80019380); // "FT4L "
+            printf(g_StrPrimFT4L); // "FT4L "
         pObj->unk14 = pPrim->shorts[0x5];
         pObj->unk16 = pPrim->shorts[0x3];
         pObj->unk18[0] = pPrim->bytes[0x4];
@@ -807,7 +807,7 @@ int func_800477D0(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x3C00080C:
     case 0x3C02080C:
         if (GetGraphDebug() == 2)
-            printf(D_80019388); // "GT4L "
+            printf(g_StrPrimGT4L); // "GT4L "
         pObj->unk14 = pPrim->shorts[0x5];
         pObj->unk16 = pPrim->shorts[0x3];
         pObj->unk18[0] = pPrim->bytes[0x4];
@@ -830,7 +830,7 @@ int func_800477D0(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x29010305:
     case 0x29030305:
         if (GetGraphDebug() == 2)
-            printf(D_80019390); // "F4 "
+            printf(g_StrPrimF4); // "F4 "
         pObj->colors[0].r = pPrim->bytes[0x4];
         pObj->colors[0].g = pPrim->bytes[0x5];
         pObj->colors[0].b = pPrim->bytes[0x6];
@@ -851,7 +851,7 @@ int func_800477D0(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x39010608:
     case 0x39030608:
         if (GetGraphDebug() == 2)
-            printf(D_80019394); // "G4 "
+            printf(g_StrPrimG4); // "G4 "
         pObj->colors[0].r = pPrim->bytes[0x4];
         pObj->colors[0].g = pPrim->bytes[0x5];
         pObj->colors[0].b = pPrim->bytes[0x6];
@@ -872,7 +872,7 @@ int func_800477D0(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x2D010709:
     case 0x2D030709:
         if (GetGraphDebug() == 2)
-            printf(D_80019398); // "FT4 "
+            printf(g_StrPrimFT4); // "FT4 "
         pObj->unk14 = pPrim->shorts[0x5];
         pObj->unk16 = pPrim->shorts[0x3];
         pObj->unk18[0] = pPrim->bytes[0x4];
@@ -903,7 +903,7 @@ int func_800477D0(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     case 0x3D010A0C:
     case 0x3D030A0C:
         if (GetGraphDebug() == 2)
-            printf(D_800193A0); // "GT4 "
+            printf(g_StrPrimGT4); // "GT4 "
         pObj->unk14 = pPrim->shorts[0x5];
         pObj->unk16 = pPrim->shorts[0x3];
         pObj->unk18[0] = pPrim->bytes[0x4];

@@ -149,7 +149,6 @@ extern BattleEntry g_BattleDrawBuffers[];
 
 extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 extern void func_8004546C(void* pDrmode, void* pRect);
-extern void func_80045534(void* pDrmode, RECT* pRect);
 
 extern u8 D_8009A134[];
 extern u16 D_8009A13C;
@@ -209,8 +208,8 @@ void BattleInitDrawEnvs(s32 w, s32 h) {
     tpage = GetTPage(0, 2, 0x280, 0);
     g_BattleDrawBuffers[1].drawEnv.tpage = tpage;
     g_BattleDrawBuffers[0].drawEnv.tpage = tpage;
-    func_80045534(&g_BattleDrawBuffers[0].drawEnv.dr_env, &g_BattleDrawBuffers[0].drawEnv.clip);
-    func_80045534(&g_BattleDrawBuffers[1].drawEnv.dr_env, &g_BattleDrawBuffers[1].drawEnv.clip);
+    SetDrawEnv(&g_BattleDrawBuffers[0].drawEnv.dr_env, &g_BattleDrawBuffers[0].drawEnv.clip);
+    SetDrawEnv(&g_BattleDrawBuffers[1].drawEnv.dr_env, &g_BattleDrawBuffers[1].drawEnv.clip);
     SetDrawArea(&g_BattleDrawBuffers[0].drawAreaMode, &g_BattleDrawBuffers[0].drawEnv.clip);
     SetDrawArea(&g_BattleDrawBuffers[1].drawAreaMode, &g_BattleDrawBuffers[1].drawEnv.clip);
     func_8004546C(&g_BattleDrawBuffers[0].drawOffsetMode, (RECT*)&g_BattleDrawBuffers[0].drawEnv.ofs);
