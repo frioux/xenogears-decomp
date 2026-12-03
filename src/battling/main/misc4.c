@@ -1687,6 +1687,11 @@ extern void func_8007A768(Actor* p);
 // Also tried the tail as a call argument, func_8007A768(g_BattleResultSide != 0 ? &g_BattleActor0 : &g_BattleActor1) - byte-identical 88.89, so the argument pseudo coalesces the same way. lever.py's regalloc entries all describe CALLEE-saved pairs under global-alloc; this is one caller-saved pseudo inside a single basic block (local-alloc), so no lever applies. Do not re-brief without a -da/-dl dump of the local-alloc priorities.
 // ROUND 500: re-measured 88.89% / 472 bytes / 118 insns (retail 472 / 117), unchanged. No new best; the park below is the four-round body and every lead in the note under it is measured dead.
 // 
+// ROUND 609: NEW BEST 96.45% / 468 bytes / 117 insns = retail's EXACT size and insn count; 6 differing lines, ALL in the final select.
+//    What the 96.45 body does differently (three things, all measured): the 'pActor = &g_BattleActor0;' statement sits BETWEEN copy 1 and copy 2 (that is what moves retail's lui/addiu of g_BattleActor0 to its position right before copy 2; placed at the top of the function instead the address crosses the SetGeomScreen call and lands in $s0 for 92.90% / 476 / 119, and with no such statement at all the body is the old 88.89%), and the select after copy 8 is default-then-override ('if (side == 0) pActor = &g_BattleActor1;' with pActor already &g_BattleActor0), which is what makes retail's bnez.
+//    Residual, named: retail's selected pointer IS in $a0 ('move a0,a3' fills the bnez delay slot, 'move a0,t0' is the arm, 'nop' in the jal slot); this body coalesces pActor with the &g_BattleActor0 pseudo in $a3, so the same two moves come out as 'move a3,t0' plus 'move a0,a3' in the jal delay slot. An explicit if/else with both arms, and copy 8 reading '*pActor' instead of '&g_BattleActor0', are both byte-identical to this body (6 lines), so neither breaks the coalescing.
+//    Evidence that nothing else is wrong: with the select moved above copy 8 (block order deliberately wrong, 81.45%) instructions 1..127 are identical to retail, so every copy and every address register is reproducible; the whole residual is those 4 tail insns.
+//    Also measured this round: -fschedule-insns does not hoist the g_BattleResultSide load above copy 8 in a cc1 probe, so retail's early load is source order, not the scheduler.
 /*
 void func_8007AC3C(void) {
     Actor* pActor;
@@ -1695,6 +1700,7 @@ void func_8007AC3C(void) {
     g_BattleMotionSpeedScale = 0x100;
     SetGeomScreen(0x200);
     *(VECTOR*)&g_BattleActor1 = *(VECTOR*)&g_BattleSavedPositions;
+    pActor = &g_BattleActor0;
     *(VECTOR*)&g_BattleActor0 = *(VECTOR*)&D_80092A44;
     *(VECTOR*)&D_80099068 = *(VECTOR*)&D_80092A54;
     *(VECTOR*)&D_8009794C = *(VECTOR*)&D_80092A64;
@@ -1702,13 +1708,16 @@ void func_8007AC3C(void) {
     *(VECTOR*)&D_8009796C = *(VECTOR*)&D_8009794C;
     *(VECTOR*)&D_80098798 = *(VECTOR*)&g_BattleActor1;
     *(VECTOR*)&D_8009707C = *(VECTOR*)&g_BattleActor0;
-    pActor = &g_BattleActor1;
-    if (g_BattleResultSide != 0) {
+    if (g_BattleResultSide == 0) {
+        pActor = &g_BattleActor1;
+    } else {
         pActor = &g_BattleActor0;
     }
     func_8007A768(pActor);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_8007AC3C);
+
+
 
 
 
