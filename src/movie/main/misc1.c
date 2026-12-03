@@ -575,9 +575,19 @@ void MovieInitDarkPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s3
 // list order, not the code. Moving the two -2 assignments in the SOURCE (after the
 // setXY4 call instead of before it) leaves the diff byte-identical, so the insert
 // order does not follow preheader statement order; nothing source-level reaches it.
-INCLUDE_ASM("asm/movie/nonmatchings/main/misc1", func_80072F98);
-
-/* 98.67%, 912 bytes, retail's exact instruction multiset
+// ROUND 596 (un-parked, re-measured live: 98.67% / 912 bytes / 226 insns, retail's
+// exact multiset; 4 scored shapes, no new best): residual unchanged - the
+// g_MovieDarkFadeSteps giv init AND its latch +4 sit LAST in mine where retail has
+// them between the -1 pair (pColG/pTargetG) and the -2 pair (pColR/pTargetR); the
+// remaining head lines (D_80076F8E vs g_MovieDarkColours+2) are the same linked
+// bytes, a symbol-naming artifact of the expected object, not a residual. Two NEW
+// negatives this round, both byte-identical to the park: a `do { } while (0);`
+// barrier between the -1 and the -2 assignments, and deriving the -2 pair from the
+// -1 pair (pColR = pColG - 1, which folds back to addiu s7,s5,-2). Below 99%, so
+// no permuter run. Only the six-source-biv body reproduces retail's three sum
+// re-reads, and that body cannot carry the steps giv; the typed body has retail's
+// order but CSEs the re-reads. Both halves are exclusive - closed.
+/*
 void func_80072F98(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h) {
     s32 i;
     s32 r;
@@ -655,8 +665,11 @@ void func_80072F98(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h)
 
     pPoly1->tag = (pPoly1->tag & 0xFF000000) | (pPoly0->tag & 0xFFFFFF);
     pPoly0->tag = (pPoly0->tag & 0xFF000000) | ((u32)pPoly1 & 0xFFFFFF);
-}
-*/
+}*/
+INCLUDE_ASM("asm/movie/nonmatchings/main/misc1", func_80072F98);
+
+
+
 
 
 void MovieInitGlowPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h) {
