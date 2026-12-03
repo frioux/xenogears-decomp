@@ -188,90 +188,98 @@ void BattleActorFaceTarget(BattleSpriteState *pActor) {
     func_800223B0(pActor, angle);
 }
 
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc28", func_800B65B0);
-/* 98.03% at the original's exact 600 bytes / 150 instructions (re-measured).
-   Two residuals, both register-choice ties, neither a size difference:
-   1) the magnitude: retail is bgez $v1 / move $v0,$v1 / negu $v0,$v0, ours is
-      move $v0,$v1 / negu $v0,$v1, i.e. it negates the source instead of the
-      copy. Lever a-ternary-abs-over-a (world_map/misc12 func_80090FB4) parks at
-      the same 98.03 on this same shape and could not close it either.
-   2) the z block: retail truncates the angle difference into its own $v0 and
-      copies it twice (move $a3,$v0 for the turn, move $v1,$v0 for the
-      magnitude); ours folds the sra into $a3, so the three quantities collapse
-      to two.
-   Measured this round, y block left as it is and z varied:
-   - z as three plain statements: 97.47, the magnitude took $a0 and the delta
-     still folded into $a3.
-   - z with the magnitude first and turn = delta after it: 95.85, the delta
-     moved to $a0 in BOTH blocks (one pseudo, two defs) and a load nop appeared.
-   - z with its own deltaZ/magZ locals: 92.87 / 596 bytes. That DOES give the z
-     block the y block's shape (delta in $v1, magnitude coalesced with it, the
-     turn copy in the beqz slot) and is one instruction short of retail's third
-     quantity. So a shared delta conflicts the two blocks while a split one
-     makes gcc drop the magnitude copy; both keep residual 1.
-   Earlier: plain form in either block (98.03 only when y is plain and z is an
-   embedded assignment in a do-while magnitude block), a separate delta temp
-   for the (u16) subtraction, turn=delta before/after the magnitude,
-   delta = turn, two do-while blocks, a pointer local to vec (98.70 but 596
-   bytes, one instruction short), and three permuter runs (2063 -> 641 -> 296).
-   Round 419 re-measured this body at the same 98.03 / 600 bytes and tried the
-   two abs levers:
-   - __builtin_abs(delta) shared by both blocks: 95.50 / 596 bytes / 149 insns.
-     It DOES give retail's per-block abs shape (bgez $v1 / move rd,$v1 /
-     negu rd,rd, where this body has negu rd,$v1), but reorg then hoists the
-     rate sll past the bgez and the body is one instruction short.
-   - per-site locals deltaY/deltaZ/magY/magZ/turnY/turnZ with __builtin_abs:
-     95.29 / 604 / 151. Both abs shapes are retail's and the z copy
-     move $v1,$v0 survives, but rate lands in $a0 (retail $a1), the y turn in
-     $a1 (retail $a3), and sched1 inserts two load nops where retail has none.
-   - plain turn = delta; mag = delta; (turn before the magnitude, plain
-     statements, no do-while) in BOTH blocks: 93.70 / 604 / 151 - one pseudo for
-     both blocks' delta makes gcc copy it twice.
-   So the abs shapes want __builtin_abs while the size and the rate/turn
-   registers want this do-while body; no one spelling has both, and the unit
-   runs -fschedule-insns, so the z block's two load nops are the scheduler.
-   Retail's y delta in $v1 against its z delta in $v0 does say the original had
-   two delta locals (one pseudo per variable), but every split spelling measured
-   here or earlier loses either a register or a byte.
-   Round 434 re-measured at 98.03 / 600 / 150 and re-ran the abs levers with the
-   per-site-local recipe of d-an-abs-needs-one-local-per-site (shared delta,
-   magY/magZ). All three keep retail's 600 bytes / 150 insns:
-   - magY/magZ = __builtin_abs(delta), shared delta: 93.32. This DOES give
-     retail's per-block abs shape in BOTH blocks (bgez / move v0,X / negu v0,v0)
-     but the delta pseudo then lands in $a0 in BOTH blocks (retail has $v1 in y
-     and $v0 in z) and the z block's turn/mag copies collapse with it; the
-     builtin also takes $v0 for both sites, so the per-site locals did not split
-     them here the way they do on world_map/misc12.
-   - magY/magZ = delta with if (mag < 0) mag = -mag: 92.92, the three copies
-     collapse and the second block's curRot.vy reload moves above the store.
-   - the same per-site pair behind the do-while barrier: 95.85, delta back in
-     $a0 in both blocks (the barrier does not restore the winning body's $v1
-     once mag has two pseudos).
-   So the 98.03 body's SHARED single `mag` is what holds delta in retail's $v1;
-   every split of it costs the y block more than it can win in the z block.
-   Preset screened as well: gcc-2.6.0 -G0 scores 95.47 here and drops
-   BattleActorFaceTarget to 76.34; gcc-2.7.2 -G0 scores 98.00 and drops the same
-   function, so XenoBattleTailCdk0 is the right preset for the unit.
-   Round 553 re-confirmed 98.03 / 600 / 150 with this body and measured four more
-   spellings, none a new best:
-   - the magnitude test written `if (delta < 0) mag = -mag;` (reading the source
-     instead of the copy) in both blocks: 98.03, byte-identical - combine folds
-     the two tests, so the polarity of the test is not the handle.
-   - the clamp arm as `if (delta < 0) turn = -rate; else turn = rate;` in both
-     blocks: 98.03, byte-identical to `turn = rate; if (delta < 0) ...` (cc1
-     canonicalises the two), so the `negu $a3,$a3` against retail's
-     `negu $a3,$a1` is not an arm-order question either.
-   - __builtin_abs(delta) in the Y block only, z left on the do-while body:
-     96.50 / 600 / 150 - y really does get retail's bgez/move/negu-in-place
-     triple, but the magnitude takes $a0 and sched1 sinks rate's `sll` past the
-     bgez (retail has `sll $a1,$v0,2` first), which costs more than the shape
-     wins.
-   - __builtin_abs(delta) in the Z block only: 97.17 / 596 / 149 - retail's z
-     magnitude pair appears (move $v0,$a3 / negu $v0,$v0) but the `sh` of the y
-     result merges into the beqz slot and the body is one instruction short.
-   So the builtin buys the shape in whichever single block it is applied to and
-   always pays for it elsewhere; the do-while body's shared `mag` stays the
-   ceiling.
+//  98.03% at the original's exact 600 bytes / 150 instructions (re-measured).
+//    Two residuals, both register-choice ties, neither a size difference:
+//    1) the magnitude: retail is bgez $v1 / move $v0,$v1 / negu $v0,$v0, ours is
+//       move $v0,$v1 / negu $v0,$v1, i.e. it negates the source instead of the
+//       copy. Lever a-ternary-abs-over-a (world_map/misc12 func_80090FB4) parks at
+//       the same 98.03 on this same shape and could not close it either.
+//    2) the z block: retail truncates the angle difference into its own $v0 and
+//       copies it twice (move $a3,$v0 for the turn, move $v1,$v0 for the
+//       magnitude); ours folds the sra into $a3, so the three quantities collapse
+//       to two.
+//    Measured this round, y block left as it is and z varied:
+//    - z as three plain statements: 97.47, the magnitude took $a0 and the delta
+//      still folded into $a3.
+//    - z with the magnitude first and turn = delta after it: 95.85, the delta
+//      moved to $a0 in BOTH blocks (one pseudo, two defs) and a load nop appeared.
+//    - z with its own deltaZ/magZ locals: 92.87 / 596 bytes. That DOES give the z
+//      block the y block's shape (delta in $v1, magnitude coalesced with it, the
+//      turn copy in the beqz slot) and is one instruction short of retail's third
+//      quantity. So a shared delta conflicts the two blocks while a split one
+//      makes gcc drop the magnitude copy; both keep residual 1.
+//    Earlier: plain form in either block (98.03 only when y is plain and z is an
+//    embedded assignment in a do-while magnitude block), a separate delta temp
+//    for the (u16) subtraction, turn=delta before/after the magnitude,
+//    delta = turn, two do-while blocks, a pointer local to vec (98.70 but 596
+//    bytes, one instruction short), and three permuter runs (2063 -> 641 -> 296).
+//    Round 419 re-measured this body at the same 98.03 / 600 bytes and tried the
+//    two abs levers:
+//    - __builtin_abs(delta) shared by both blocks: 95.50 / 596 bytes / 149 insns.
+//      It DOES give retail's per-block abs shape (bgez $v1 / move rd,$v1 /
+//      negu rd,rd, where this body has negu rd,$v1), but reorg then hoists the
+//      rate sll past the bgez and the body is one instruction short.
+//    - per-site locals deltaY/deltaZ/magY/magZ/turnY/turnZ with __builtin_abs:
+//      95.29 / 604 / 151. Both abs shapes are retail's and the z copy
+//      move $v1,$v0 survives, but rate lands in $a0 (retail $a1), the y turn in
+//      $a1 (retail $a3), and sched1 inserts two load nops where retail has none.
+//    - plain turn = delta; mag = delta; (turn before the magnitude, plain
+//      statements, no do-while) in BOTH blocks: 93.70 / 604 / 151 - one pseudo for
+//      both blocks' delta makes gcc copy it twice.
+//    So the abs shapes want __builtin_abs while the size and the rate/turn
+//    registers want this do-while body; no one spelling has both, and the unit
+//    runs -fschedule-insns, so the z block's two load nops are the scheduler.
+//    Retail's y delta in $v1 against its z delta in $v0 does say the original had
+//    two delta locals (one pseudo per variable), but every split spelling measured
+//    here or earlier loses either a register or a byte.
+//    Round 434 re-measured at 98.03 / 600 / 150 and re-ran the abs levers with the
+//    per-site-local recipe of d-an-abs-needs-one-local-per-site (shared delta,
+//    magY/magZ). All three keep retail's 600 bytes / 150 insns:
+//    - magY/magZ = __builtin_abs(delta), shared delta: 93.32. This DOES give
+//      retail's per-block abs shape in BOTH blocks (bgez / move v0,X / negu v0,v0)
+//      but the delta pseudo then lands in $a0 in BOTH blocks (retail has $v1 in y
+//      and $v0 in z) and the z block's turn/mag copies collapse with it; the
+//      builtin also takes $v0 for both sites, so the per-site locals did not split
+//      them here the way they do on world_map/misc12.
+//    - magY/magZ = delta with if (mag < 0) mag = -mag: 92.92, the three copies
+//      collapse and the second block's curRot.vy reload moves above the store.
+//    - the same per-site pair behind the do-while barrier: 95.85, delta back in
+//      $a0 in both blocks (the barrier does not restore the winning body's $v1
+//      once mag has two pseudos).
+//    So the 98.03 body's SHARED single `mag` is what holds delta in retail's $v1;
+//    every split of it costs the y block more than it can win in the z block.
+//    Preset screened as well: gcc-2.6.0 -G0 scores 95.47 here and drops
+//    BattleActorFaceTarget to 76.34; gcc-2.7.2 -G0 scores 98.00 and drops the same
+//    function, so XenoBattleTailCdk0 is the right preset for the unit.
+//    Round 553 re-confirmed 98.03 / 600 / 150 with this body and measured four more
+//    spellings, none a new best:
+//    - the magnitude test written `if (delta < 0) mag = -mag;` (reading the source
+//      instead of the copy) in both blocks: 98.03, byte-identical - combine folds
+//      the two tests, so the polarity of the test is not the handle.
+//    - the clamp arm as `if (delta < 0) turn = -rate; else turn = rate;` in both
+//      blocks: 98.03, byte-identical to `turn = rate; if (delta < 0) ...` (cc1
+//      canonicalises the two), so the `negu $a3,$a3` against retail's
+//      `negu $a3,$a1` is not an arm-order question either.
+//    - __builtin_abs(delta) in the Y block only, z left on the do-while body:
+//      96.50 / 600 / 150 - y really does get retail's bgez/move/negu-in-place
+//      triple, but the magnitude takes $a0 and sched1 sinks rate's `sll` past the
+//      bgez (retail has `sll $a1,$v0,2` first), which costs more than the shape
+//      wins.
+//    - __builtin_abs(delta) in the Z block only: 97.17 / 596 / 149 - retail's z
+//      magnitude pair appears (move $v0,$a3 / negu $v0,$v0) but the `sh` of the y
+//      result merges into the beqz slot and the body is one instruction short.
+//    So the builtin buys the shape in whichever single block it is applied to and
+//    always pays for it elsewhere; the do-while body's shared `mag` stays the
+//    ceiling.
+//    Round 6xx (this lane): a third-ish permuter run (1379 iterations, base=296
+//    best=198) found only keeping &vec in a pointer local live across the z block
+//    and using it for both SpriteSetSVec and ApplyMatrix; hand-ported it compiles
+//    byte-identically to this body (98.03 / 600 / 150), so that gain was the
+//    permuter's own scoring, not code. Also measured: s16 deltaY/deltaZ locals
+//    (split per axis, shared mag) are 90.30 / 596 bytes / 149 insns - the explicit
+//    (u16 sub << 20) >> 20 casts are what give retail's sll/sra 0x14 pair, so the
+//    delta has to stay s32.
+/*
 void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
     SVECTOR rot;
     SVECTOR curRot;
@@ -348,8 +356,10 @@ void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
     pSprite->step.x = out.vx << 7;
     pSprite->step.y = out.vy << 7;
     pSprite->step.z = out.vz << 7;
-}
-*/
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc28", func_800B65B0);
+
+
 void BattleActorSetDirectionTowardPosition(BattleSpriteState *pSprite) {
     SVECTOR rot;
     VECTOR diff;
