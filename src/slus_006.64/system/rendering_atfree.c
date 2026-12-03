@@ -1043,6 +1043,7 @@ s32 SpriteAnimPackageGetFrameCount(u16* pFlags) {
 // moved above the spriteFlags read so all four shifts precede it. So the flags
 // position is confirmed dead in BOTH directions and the flip block's nop is a reorg
 // artifact of the branch-slot steal, not statement order.
+// Round 585 re-measured 93.85% / 848 bytes (212 insns against retail's 211, 144 differing lines) under XenoRenderingAtfree, and named the last instruction: the 0x00FFFFFF materialization. Our body in-places the texX decrement, so the texX if's two delay slots have no real instruction to hold and sched2/reorg puts the const there (beqz slot lui a0,0xff, bgez slot ori a0,a0,0xffff) AND leaves a second pair at the join, where retail fills those slots with its temp-and-copy pair (addiu v0,a1,-1 / move a1,v0) and forms the const once. Measured no-op this round, full scored run, byte-identical: 'texX--; if (texX < 0)' for 'if (--texX < 0)'. The three-way s5/s6/s7 rotation stays parked on the -dg arithmetic in the round-496 note.
 /*
 void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
@@ -1186,6 +1187,8 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE8
 
 
 
+
+
 // Best attempt: 91.22% (864 bytes; retail is 860 = 215 instructions, ONE over).
 //    Round 457, measured under XenoRenderingAtfree (cdk -G0).
 //    The body is a verified transcription; the loop shape, both flip arms, the clip
@@ -1232,6 +1235,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE8
 //   the clip block to `clip >>= n`).
 // Preset screened this round, so do not retry it: gcc-2.7.2 88.77, gcc-2.6.0 90.87,
 // cdk -O3 91.34 - this body under cdk -O2 is the best of the four.
+// Round 585 re-measured 91.34% / 860 bytes = retail's EXACT 215 instructions, 207 differing lines, and confirmed the residual is allocation only (same opcodes, same offsets, same relocations; only register names differ). The two rotations are the ones the round-496 -da -dl -dg read closed: retail is z=$s5 pSpriteData=$s6 i=$s7 and height=$s0 clip=$s1 pPrim=$s2, this body hands both trios out in the reverse (priority) order, and no body emitting these 215 instructions ranks them retail's way (z needs an 8th reference, height's live range 15 insns shorter; both pinned by retail's own latch lbu, preheader sllv and uv-block height test). Preset screened before: 2.7.2 88.77, 2.6.0 90.87, cdk -O3 91.34. Do not re-derive; a match here needs one instruction MORE than retail emits.
 /*
 void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
@@ -1375,6 +1379,8 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001F1D4);
+
+
 
 
 
