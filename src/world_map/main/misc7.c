@@ -276,7 +276,7 @@ extern s32 WorldMapModeInitFadeRect(s32 index);
 extern s32 func_800925A0(s32 index);
 extern s32 WorldMapBeginSlotAnimFrame(s32 index);
 extern s32 WorldMapUpdateSlotState(s32 index);
-extern s32 func_800813E8(s32 index);
+extern s32 WorldMapInitCameraTargetSlotAtPlayerPosition(s32 index);
 extern s32 func_80081470(s32 index);
 extern s32 WorldMapInitGroupSlotAtPlayerPosition(s32 index);
 extern s32 WorldMapUpdateSlotColorFade(s32 index);
@@ -539,7 +539,7 @@ void WorldMapInitializeFadeMode(void) {
     SoundPlayAudioManager(g_SoundAudioManager, SPU_VOL_MAX, 0);
     WorldMapAddSlot(WorldMapModeInitFadeRect, func_800925A0);
     WorldMapAddSlot(WorldMapBeginSlotAnimFrame, WorldMapUpdateSlotState);
-    WorldMapAddSlot(func_800813E8, func_80081470);
+    WorldMapAddSlot(WorldMapInitCameraTargetSlotAtPlayerPosition, func_80081470);
     WorldMapAddSlot(WorldMapInitGroupSlotAtPlayerPosition, WorldMapUpdateSlotColorFade);
     WorldMapAddSlot(WorldMapInitScaledGroupSlot, WorldMapUpdateSlotColorFadeFast);
     WorldMapAddSlot(WorldMapInitFadePrims, WorldMapUpdateFadeQuads);
@@ -665,7 +665,7 @@ s32 WorldMapUpdateSlotState(s32 index) {
 // 65.74%), and the x load must be the plain field read - `&g_WorldMapPlayerPosition` re-forms
 // the address with lui/addiu because a Vec3 is not one scalar object, costing an instruction
 // (96.62%).
-s32 func_800813E8(s32 index) {
+s32 WorldMapInitCameraTargetSlotAtPlayerPosition(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
     u32 posX;
     u32 posY;

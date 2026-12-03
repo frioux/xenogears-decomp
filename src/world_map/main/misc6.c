@@ -286,7 +286,7 @@ extern void WorldMapModeInitFadeRect(void);
 extern void func_800925A0(void);
 extern int WorldMapSetActorScriptTables(int);
 extern int WorldMapUpdateSlotStateMachine(int);
-extern int func_8007E450(int);
+extern int WorldMapInitScrollCameraAtPlayerPosition(int);
 extern int WorldMapScrollCameraActor(int);
 extern int WorldMapInitGroup1Actor(int);
 extern int func_8007EE34(int);
@@ -544,7 +544,7 @@ void func_8007D918(void) {
     SoundPlayAudioManager(g_SoundAudioManager, SPU_VOL_MAX, 0);
     WorldMapAddSlot(WorldMapModeInitFadeRect, func_800925A0);
     WorldMapAddSlot(WorldMapSetActorScriptTables, WorldMapUpdateSlotStateMachine);
-    WorldMapAddSlot(func_8007E450, WorldMapScrollCameraActor);
+    WorldMapAddSlot(WorldMapInitScrollCameraAtPlayerPosition, WorldMapScrollCameraActor);
     WorldMapAddSlot(WorldMapInitGroup1Actor, func_8007EE34);
     WorldMapAddSlot(WorldMapInitSlotActor, WorldMapUpdateSlotActor);
     WorldMapAddSlot(WorldMapInitSlotActor, WorldMapUpdateSlotActor);
@@ -758,7 +758,7 @@ int WorldMapUpdateSlotStateMachine(int index) {
     return 1;
 }
 
-int func_8007E450(int index) {
+int WorldMapInitScrollCameraAtPlayerPosition(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
     u32 posX;
     u32 posY;
