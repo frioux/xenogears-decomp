@@ -1629,6 +1629,26 @@ extern u16 D_8009C750[];
 // instruction and no second `lw g_WorldMapPrimPacketIndex`, so the barrier moves statements but
 // cannot break the cse that keeps the single index load. Body below is still the 80.23% one.
 // best 80.23% (736 vs 812 bytes, 184 vs 203 insns): see note above.
+// ROUND 628 (redo lane, was 80.23, re-measured live at 80.23 first): body below is 80.34% -
+// 808 bytes / 202 insns against retail's 812 / 203. THE INDEX LOAD IS SOLVED and the uv block now
+// has retail's shape: four `lw g_WorldMapPrimPacketIndex`, four sll/addu/sll recomputes, and per
+// store `addiu t0,CONST; addu addr,scaled,that; sh` with no displacement. The mechanism: the
+// per-statement volatile read above overshoots (8 loads) only because the CHAINED statement names
+// the index twice, so read it once per pair into a temp - `nIdx = *(volatile s32*)&
+// g_WorldMapPrimPacketIndex;` followed by the chained store gives exactly one load and one scaled
+// recompute per pair. The same trick applies to the second `lhu g_WorldMapViewRotationY` (retail
+// re-reads it after the uv stores; 2.7.2 cse's it otherwise).
+// REMAINING, all in the prologue: (1) retail copies the uv value per pair (`move a2,a3` then two
+// `sh a2,`, `move a2,t1` then two `sh a2,`) where this body stores t0/t1 directly - 2 insns, and
+// with them the whole register rotation (retail uv in a3, uvFlip in t1; ours t0/t1/t2);
+// (2) the volatile re-read re-forms the rotationY address (`lui v0,%hi`) where retail keeps it in
+// t2 across the block - 1 insn. That is the 1-insn/4-byte gap.
+// ALSO MEASURED this round, do not re-derive: (a) the same body WITHOUT the volatile rotationY read
+// = 80.63%, 199 insns / 796 bytes (one index load per pair but the rotY read cse'd, and one
+// instruction SHORT); (b) the eight stores as eight separate statements (same volatile temp per
+// pair) = 83.49%, 204 insns / 816 bytes - a HIGHER fuzzy score but structurally farther: it folds
+// the +0x50 base into a second symbol (D_8009C7A0), emits one `lui $at; addu $at,$at,v0` store and
+// grows the frame to 72, so objdiff's percentage is not monotone here.
 /*
 void func_80073B04(void) {
     WorldMapProjectionScratch* pScratch;
@@ -1641,17 +1661,22 @@ void func_80073B04(void) {
     s32 nOffset;
     u16 uv;
     u16 uvFlip;
+    s32 nIdx;
 
     uv = (g_WorldMapViewRotationY >> 2) & 0x7F;
     uvFlip = uv | 0x80;
-    D_8009C750[g_WorldMapPrimPacketIndex * 0x14] = D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 0x28] = uv;
-    D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 4] = D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 0x2C] = uvFlip;
-    D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 8] = D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 0x30] = uv | 0x3F00;
-    D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 0xC] = D_8009C750[g_WorldMapPrimPacketIndex * 0x14 + 0x34] = uvFlip | 0x3F00;
+    nIdx = *(volatile s32*)&g_WorldMapPrimPacketIndex;
+    D_8009C750[nIdx * 0x14] = D_8009C750[nIdx * 0x14 + 0x28] = uv;
+    nIdx = *(volatile s32*)&g_WorldMapPrimPacketIndex;
+    D_8009C750[nIdx * 0x14 + 4] = D_8009C750[nIdx * 0x14 + 0x2C] = uvFlip;
+    nIdx = *(volatile s32*)&g_WorldMapPrimPacketIndex;
+    D_8009C750[nIdx * 0x14 + 8] = D_8009C750[nIdx * 0x14 + 0x30] = uv | 0x3F00;
+    nIdx = *(volatile s32*)&g_WorldMapPrimPacketIndex;
+    D_8009C750[nIdx * 0x14 + 0xC] = D_8009C750[nIdx * 0x14 + 0x34] = uvFlip | 0x3F00;
     pScratch = (WorldMapProjectionScratch*)PSX_SCRATCH;
     *(u16*)0x1F800004 = 0;
     pScratch->viewRotation.vx = 0;
-    *(u16*)0x1F800002 = g_WorldMapViewRotationY;
+    *(u16*)0x1F800002 = *(volatile u16*)&g_WorldMapViewRotationY;
     RotMatrixYXZ(&pScratch->viewRotation, (MATRIX*)0x1F800038);
     *(s32*)0x1F800054 = 0;
     *(s32*)0x1F800050 = 0;
@@ -1677,6 +1702,8 @@ void func_80073B04(void) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80073B04);
+
+
 
 
 
