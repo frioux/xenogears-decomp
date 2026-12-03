@@ -1095,6 +1095,16 @@ s32 WorldMapModeUpdateCameraPath(s32 idx) {
 // quotient-closed: nX would need 8 refs (3 instructions retail does not have) or a
 // 15-insn live range. Re-parked unchanged.
 // ROUND 583 re-measured the documented body at 94.16% / 572 bytes / 143 insns = retail's exact size; every one of the 63 differing lines is the s3/s4/s5 rotation (retail nX=s3, nBest=s4, i=s5; body nBest=s3, i=s4, nX=s5). Nothing new tried this round beyond confirming the size: the -dl quotients recorded above still read nX 5 refs / 31 insns against nBest 12 / 56, so nX would need 8 refs (3 instructions retail does not have) to overtake - park on the arithmetic. Also checked and NOT applicable: the array-decay alias that moved the sibling WorldMapModeUpdateCameraPath this round (its g_WorldMapCameraRot sites) has no counterpart here - this body's only global addresses are the 0x1F800000 constants and g_WorldMapPathPointHeights, which already live in registers.
+// ROUND 627 re-measured from a clean unpark: 94.16% / 572 bytes / 143 insns = retail's exact
+// size, 63 differing lines, all of them the documented s3/s4/s5 rotation. Two more spellings
+// measured BYTE-IDENTICAL to this body (so the schedule is stable, not one variant of many):
+// the nX and nY statements swapped, and `nBest = 0;` moved below the `*pIn` store. The
+// residual is also not the load/mask detail the instruction diff shows next to the rotation
+// (retail's PathFrame loads into $v1 and D_8009BD44 into $v0 with the 0xFFF80000 lui late in
+// $v0 used twice; this body loads PathFrame into $v0, D_8009BD44 into $v1 and takes the mask
+// in $t0 early) - that is the same hand-out, and the alternative quotients are unreachable:
+// the tie-break puts nBest (12 refs) first and nX (5 refs) last, and nX would need 13 refs to
+// overtake nBest at equal floor_log2, or 31 to cross a step on its own. Park stays.
 /*
 s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs) {
     s32 *pTrack;
@@ -1157,6 +1167,8 @@ s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs) {
     return i;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_80091FF8);
+
+
 
 
 
