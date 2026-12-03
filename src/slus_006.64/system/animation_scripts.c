@@ -718,8 +718,8 @@ extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
 // lui/ori: 796 bytes, 2 over retail, so it cannot link either. The park is the ceiling.
 // ROUND 588: goto back edge (no NOTE_INSN_LOOP_BEG, so loop.c never hoists) closed the whole
 // hoist half of the round-495 wall: 95.81 -> 98.25% at retail's exact 788 bytes / 197 insns,
-// saves s0-s5 + ra, frame 0x30. The step and tail's mask AND is now 3rd as retail has it
-// (mask 0xF03FFFFF materialised in-loop, never in the prologue), the flip XOR is retail's
+// saves s0-s5 + ra, frame 0x30. The 0x80 branch's tail now ANDs the mask 3rd as retail has it
+// (0xF03FFFFF materialised in-loop, never in the prologue), the flip XOR is retail's
 // srl 3 / andi / srl 2 / andi / xor, and pBytecode is back in a3. Two permuter finds kept:
 //  - the single-expression `transformFlags = count << 22;` (the old two-statement form leaves a
 //    `move v1,a1` behind once the constant no longer hoists),
