@@ -849,35 +849,40 @@ s16 BattleInterpolateAngle(s32 arg0, s32 arg1, s32 arg2) {
 // pair merged and the minus pair did not. Retail has BOTH pairs merged (2 bodies, 4 dispatch
 // computes), so no arm ordering reaches it. Preset on the same four-copy body: gcc-2.6.0 62.12
 // (unit's 2.7.2 gives 65.71), so it is not a preset either.
-/*
 s16 func_8008B650(s32 arg0, s32 arg1, s32 arg2) {
     s32 diff;
-    s32 back;
+    s16 ang = arg1;
     s16 var;
 
     var = arg0;
     diff = (arg0 - arg1) & 0xFFF;
     if (diff != 0) {
         if (diff == 0x800) {
-            back = rand() & 1;
-        } else {
-            back = diff < 0x800;
-        }
-        if (back) {
-            var -= arg2;
-            if ((((s16)var - (s16)arg1) & 0xFFF) > 0x800) {
-                var = arg1;
+            if (rand() & 1) {
+                goto minus;
             }
-        } else {
-            var += arg2;
-            if ((((s16)var - (s16)arg1) & 0xFFF) < 0x800) {
-                var = arg1;
-            }
+            goto plus;
         }
+        if (diff < 0x800) {
+            goto minus;
+        }
+        goto plus;
+    minus:
+        var -= arg2;
+        if (((var - ang) & 0xFFF) > 0x800) {
+            var = ang;
+        }
+        goto done;
+    plus:
+        var += arg2;
+        if (((var - ang) & 0xFFF) < 0x800) {
+            var = ang;
+        }
+    done:;
     }
     return var;
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B650);
+}
+
 
 
 
