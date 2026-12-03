@@ -1532,46 +1532,47 @@ extern u16 g_SystemFontDummyGlyph[];
         mask = (word & 0x80) ? (0x222 << SHIFT) : 0;                                 \
         if (word & 0x40) mask |= (0x2220 << SHIFT);                                  \
         if (word & 0x20) mask |= (0x2200 << SHIFT);                                  \
-        if (word & 0x10) mask |= (0x2000 << SHIFT);                                  \
+        mask = (word & 0x10) ? (mask | (0x2000 << SHIFT)) : mask;                    \
         pAbove[0] |= mask;                                                           \
         (pDest + rowStride)[0] |= mask;                                              \
         do { } while (0);                                                              \
-        mask = (word & 0x80) ? (0x212 << SHIFT) : 0;                                 \
-        if (word & 0x40) mask |= (0x2120 << SHIFT);                                  \
-        if (word & 0x20) mask |= (0x1200 << SHIFT);                                  \
-        pDest[0] |= ((word & 0x10) ? (0x2000 << SHIFT) : 0) | mask;                                                            \
+        bitsW = word;                                                                \
+        mask = (bitsW & 0x80) ? (0x212 << SHIFT) : 0;                                 \
+        if (bitsW & 0x40) mask |= (0x2120 << SHIFT);                                  \
+        if (bitsW & 0x20) mask |= (0x1200 << SHIFT);                                  \
+        pDest[0] |= ((bitsW & 0x10) ? (0x2000 << SHIFT) : 0) | mask;                                                            \
         do { } while (0);                                                              \
         mask = (word & 0x08) ? (0x222 << SHIFT)                                      \
                              : ((word & 0x10) ? (0x22 << SHIFT)                      \
                                               : ((word >> (4 - SHIFT)) & (2 << SHIFT))); \
         if (word & 0x04) mask |= (0x2220 << SHIFT);                                  \
         if (word & 0x02) mask |= (0x2200 << SHIFT);                                  \
-        if (word & 0x01) mask |= (0x2000 << SHIFT);                                  \
+        mask = (word & 0x01) ? (mask | (0x2000 << SHIFT)) : mask;                    \
         pAbove[1] |= mask;                                                           \
         (pDest + rowStride)[1] |= mask;                                              \
         do { } while (0);                                                              \
-        mask = (word >> (4 - SHIFT)) & (2 << SHIFT);                                 \
-        if (word & 0x10) mask |= (0x21 << SHIFT);                                    \
-        if (word & 0x08) mask |= (0x212 << SHIFT);                                   \
-        if (word & 0x04) mask |= (0x2120 << SHIFT);                                  \
-        if (word & 0x02) mask |= (0x1200 << SHIFT);                                  \
-        pRow2[-1] |= ((word & 0x01) ? (0x2000 << SHIFT) : 0) | mask;                                                            \
+        mask = (bitsW >> (4 - SHIFT)) & (2 << SHIFT);                                 \
+        if (bitsW & 0x10) mask |= (0x21 << SHIFT);                                    \
+        if (bitsW & 0x08) mask |= (0x212 << SHIFT);                                   \
+        if (bitsW & 0x04) mask |= (0x2120 << SHIFT);                                  \
+        if (bitsW & 0x02) mask |= (0x1200 << SHIFT);                                  \
+        pRow2[-1] |= ((bitsW & 0x01) ? (0x2000 << SHIFT) : 0) | mask;                                                            \
         do { } while (0);                                                              \
         mask = (word & 0x8000) ? (0x222 << SHIFT)                                    \
                                : ((word & 0x01) ? (0x22 << SHIFT)                    \
                                                 : ((word << SHIFT) & (2 << SHIFT))); \
         if (word & 0x4000) mask |= (0x2220 << SHIFT);                                \
         if (word & 0x2000) mask |= (0x2200 << SHIFT);                                \
-        if (word & 0x1000) mask |= (0x2000 << SHIFT);                                \
+        mask = (word & 0x1000) ? (mask | (0x2000 << SHIFT)) : mask;                  \
         pAbove[2] |= mask;                                                           \
         (pDest + rowStride)[2] |= mask;                                              \
         do { } while (0);                                                              \
-        mask = (word << SHIFT) & (2 << SHIFT);                                       \
-        if (word & 0x01) mask |= (0x21 << SHIFT);                                    \
-        if (word & 0x8000) mask |= (0x212 << SHIFT);                                 \
-        if (word & 0x4000) mask |= (0x2120 << SHIFT);                                \
-        if (word & 0x2000) mask |= (0x1200 << SHIFT);                                \
-        pRow2[0] |= ((word & 0x1000) ? (0x2000 << SHIFT) : 0) | mask;                                                            \
+        mask = (bitsW << SHIFT) & (2 << SHIFT);                                       \
+        if (bitsW & 0x01) mask |= (0x21 << SHIFT);                                    \
+        if (bitsW & 0x8000) mask |= (0x212 << SHIFT);                                 \
+        if (bitsW & 0x4000) mask |= (0x2120 << SHIFT);                                \
+        if (bitsW & 0x2000) mask |= (0x1200 << SHIFT);                                \
+        pRow2[0] |= ((bitsW & 0x1000) ? (0x2000 << SHIFT) : 0) | mask;                                                            \
     }
 
 // Draw one glyph bitmap into a rendered row's pixel buffer, spreading each
@@ -1631,12 +1632,36 @@ extern u16 g_SystemFontDummyGlyph[];
 // Still unreachable, so this needs a compiler flag, not more shapes: retail's exact
 // andi histogram 91 appears under -fno-cse-skip-blocks (round 562: 78.02% on this
 // body), which no source shape reproduces.
+// PARKED 78.04% (429 insns / 1716 bytes; retail 424 / 1696) - up from 69.57 this round.
+// THE CROSS-BLOCK CSE IS BEATEN FROM SOURCE, no compiler flag needed. The old note here
+// said only volatile or a clobber could stop cc1 sharing the six redunant bit tests; the
+// handle is CSE's per-MODE keying (levers a-constant-cse-is-per-mode and
+// n-a-duplicated-bit-test-needs-a-different-rtl-spelling): the odd mask groups test the
+// u16 local 'word' (HImode), the even ones test 'bitsW = word', a u32 local (SImode).
+// The andi histogram goes to retail's (the two groups are no longer one pseudo), the
+// zero-extension of a value that came from an lhu is free, and the score went
+// 69.57 -> 72.51 with the G2 group alone -> 78.04 with G2/G4/G6, 406 -> 422 -> 429 insns
+// (retail 424). Rewriting the three 'if (word & 0x2000-bit) mask |= C;' as assignments
+// from a ternary is code-identical (gcc canonicalises them).
+// Residual (5 insns over), all giv/scheduling, no store or load count off:
+//  - two extra givs off pDest: 'addiu t5,pAbove+4' and 'addiu t6,pDest+2' where retail
+//    uses displacements 0x2/0x4 off t2/t1 (tried: n/a this round)
+//  - retail recomputes rowStride*2 with two 'sll 1' where this body folds the sign
+//    extension into 'sra 0xf'
+//  - the pre-loop clear order is 4,0,2 in retail and 0,4,2 here; the SAME source
+//    statements give 0,4,2 in-loop in retail too, so that is sched1, not source order
+//  - 'move t0,a0' is after the 5th-argument load here and before it in retail
+// Previous measurements (same body family, unit preset): pDest+(pDest+/-rowStride)+pRow2
+// 69.57; no barriers 68.91; without pRow2 68.50; all four pointers as source variables
+// 62.89; 2.6.0 64.95; cdk 62.19. -fno-cse-skip-blocks reproduces retail's andi count but
+// is not needed now that the mode split does it.
 /*
 void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int plane) {
     u16* pGlyph;
     u16* pRow2;
     u16* pAbove;
     u16 word;
+    u32 bitsW;
     int mask;
     int i;
 
@@ -1658,6 +1683,8 @@ void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034FFC);
+
+
 
 
 
