@@ -1159,7 +1159,7 @@ s32 WorldMapInitPartyActorSlotSprite(s32 arg0) {
 // 92.63% however the slot address is written - see g_WorldMapPartyActorAnimFileSets), and
 // `nAngle` read into a local BEFORE the field-store group, which is what puts the
 // +0x1824 load after the WorldMapGetTilePlaneHeight call (inline, it is 91.24%).
-s32 func_8008A5B8(s32 arg0) {
+s32 WorldMapInitPartyActorSlotFromSavedState(s32 arg0) {
     WorldMapPlayer* pActor;
     WorldMapTrail* pTrail;
     s32 i;
