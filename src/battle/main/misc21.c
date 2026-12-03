@@ -1580,109 +1580,27 @@ s32 BattleApplySpriteAnimFrame(BattleSprite* pSprites, s16* pFrame) {
 
 
 
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A1CF4);
-/* 95.38% (1148 bytes / 287 insns against retail's 1144 / 286; the +4 is the `nop` below). Round 581:
-   the same parameter-as-cursor spelling as BattleApplySpriteAnimFrame above - `s16* pFrame` instead of
-   `BattleAnimData* pData` plus a derived cursor - makes the frame cursor a CALLEE-SAVED value with
-   retail's in-place `addiu s4,s4,24`, so the prologue skeleton is retail's: `move s4,a2` then the
-   four header loads through the cursor and the increment in place. 94.60 -> 95.38. The previous body
-   (parameter kept for the reads, `pFrame = (s16*)(pData + 1);`) measured 94.60% at retail's EXACT
-   1144 bytes / 286 insns, so it is the one that could link; this one is 4 bytes over and cannot.
-   Residual (unchanged in kind, now measured from the better body):
-   1. the callee-saved hand-out is still permuted - retail pPool=$s7 pFrame=$s1 temps=$s2/$s3/$s4
-     absolute=$s5 i=$s6 0xFF=$s8, ours pPool=$s5 pFrame=$s4 temps=$s1/$s2/$s3 absolute=$s7 (and the
-     prologue save order follows it);
-   2. the `lhu t0,12(s4)` load delay is a `nop` where retail fills it with `lh s6,6(s1)` - retail's
-     unk06 temp lands in $s6 (reused later as `i`), ours in $v0, i.e. residual 1 again;
-   3. the block-selection skeleton: retail holds the queued block in `$a0` (`lw v0,0(s0)` /
-     `beqz v0,ALLOC` / `move a0,v0` in the delay slot / `lbu v0,3(a0)` / `beq v0,s8,DONE` / `j INIT`),
-     ours keeps it in `$a1` and loses the delay-slot copy, which is the missing instruction.
-   4. `lbu 0x8C(sp)` / `lbu 0x90(sp)` / `lhu 0x10(sp)` narrow stack-arg reloads still come out `lw`.
-/* 86.05% (1136 bytes vs retail's 1144; the structure below is CONFIRMED - every call,
-   branch and store of retail has a counterpart, and every branch target in our compile is
-   one of retail's own targets). What is left is two things: an allocno permutation and a
-   2-instruction skeleton difference.
-   FUNCTION (decoded, keep it): walks sprites 1..count-1 and queues one rot tween block
-   (p70) and one pos tween block (p74) per sprite from a 6-byte-per-sprite frame record
-   (three s16 per half). Half rot: skips when its anim flag bit is set, when its counter
-   reached countA/countB, or when all three frame values already equal the sprite's; else it
-   takes/reuses the sprite's block (alloc if the slot is empty, skip entirely when the queued
-   block's tag is the 0xFF marker), fills inUse/flags/opcode/tag, unk4/6/8 = the sprite's
-   current rot (or pos), unkA/C/E = the wrapped delta (pos half: delta, or the target itself
-   when the "absolute" flag is set), unk10 = 0, unk12 = frames; otherwise it FREES the queued
-   block. That free tail is the same block reached from all four of retail's edges.
-   Deltas left, in order of how many instructions they cost:
-   1. ALLOCNO PERMUTATION (most of the remaining score). Retail: pPool=$s7, pFrame=$s1,
-      v0/v1/v2=$s2/$s3/$s4, absolute=$s5, i=$s6, 0xFF=$s8. Ours: pPool=$s5, pFrame=$s4,
-      v0/v1/v2=$s1/$s2/$s3, absolute=$s6, i=$s7, 0xFF=$s8 (walker $s0 in both). So retail
-      ranks pFrame ABOVE the three temps and pPool above everything except $s8; ours ranks the
-      temps above pFrame. Every source shape tried (permuter included) keeps that order.
-   2. Our reloads of the three stack arguments are WORD loads where retail narrows them:
-      retail `lbu 0x8C(sp)` / `lbu 0x90(sp)` / `lhu 0x10(sp)` at both init sites and both
-      unk12 stores, ours `lw` (6 opcodes, same instruction count). Declaring blockFlags/tag
-      u8 instead of u32 costs a 16-byte frame (gcc makes a register copy of the stack arg),
-      so u32 is right - the narrow RELOAD is what we cannot reproduce.
-   3. Two instructions short: retail's block selection is `lw v0,-4(s0); beqz v0,ALLOC;
-      addu a0,v0,zero` (the copy in the delay slot) then `lbu v0,3(a0); beq v0,fp,DONE` then
-      `j INIT`, and the shared INIT starts `beqz a0,FREE` - i.e. the free tail is the ELSE of
-      the init test, so an alloc failure goes to it. Written as one
-      `if (pBlock != NULL && pBlock->tag != 0xFF)` we lose that edge and the delay-slot copy.
-   Facts this round established (each cost time, keep them):
-   - gcc 2.6.0 assigns STACK SLOTS IN DECLARATION ORDER: retail's slots are frames 0x10,
-     countA 0x18, numA 0x20, countB 0x28, numB 0x30, numSprites 0x38, animFlags 0x40, so the
-     source declared countA, numA, countB, numB, numSprites, animFlags in exactly that order.
-     With that order our frame is retail's 0x78 and the slot offsets all line up.
-   - The free tail must be written TWICE in the source (inner else + outer else); gcc merges
-     the two identical copies into retail's one block. A `changed`/`active` flag does NOT
-     work - it leaves a `move a0,zero` in the delay slot of retail's own branch, and a
-     `pBlock = NULL` fallback does the same.
-   - `frames` is a WORD parameter with `if (frames == 0) frames = 1;` - a ternary gives a
-     branch, and u16 gives `sh`/`lhu` at entry instead of retail's two `sw`.
-   - the rot half wraps its delta (`& 0xFFF`, `if (>= 0x800) -= 0x1000`) and then adds the
-     absolute angle back when the flag is set (i.e. the wrapped-delta store happens first,
-     unconditionally); the pos half has a plain if/else instead and no wrap. pSprite->pos[]
-     is compared with `lw` but subtracted from with `lhu` - that narrowing is what the natural
-     `pBlock->targetX = v0 - pSprite->pos[0];` gives.
-   - the whole loop is `pSprite++` at the TOP of the body off one `pSprite = pSprites;`
-     (`addiu s0,s0,0x7C` lands in the first test's delay slot) and `for (i = 0; i < n; i++)`
-     with n a u16 local gives retail's `lhu/blez/move` entry test and `slt` tail.
-   permuter: 1653 iterations / 4 min, base 4756 -> 4450; the only "improvement" it found
-   deletes the tag-0xFF guard (semantically wrong - do not port) plus copying `frames` into
-   a temp before the pos-half unk12 store.
-   Round 185 (park repair): still compiles, 86.05% / 1136 bytes vs retail's 1144 -
-   the note is accurate as written.
-   Round 459: 94.60 percent / 1144 bytes / 286 insns = retail's exact size (was 86.05 / 1136 / 284).
-   Two structural fixes this round, both kept:
-   1. The block selection tests the QUEUED block's tag BEFORE the allocation call: the alloc is the
-      NULL else and one shared 'if (pBlock != NULL) INIT else FREE' follows it, the tag-0xFF edge
-      going to a rotDone/posDone label and an alloc failure into the free tail. That reproduces
-      retail's lw / beqz->ALLOC / move / lbu / beq->DONE / j INIT / beqz->FREE skeleton (86.05 -> 92.92).
-   2. The init block stores inUse, flags, opcode, tag in that order, which lets the 'absolute + 3'
-      addiu fill the flags load-delay and drops the extra nop (92.92 -> 94.60, retail's 1144 bytes).
-   What is left is exactly the allocno permutation: retail pPool=s7 pFrame=s1 temps=s2/s3/s4
-   absolute=s5 i=s6 0xFF=s8, ours pPool=s5 pFrame=s4 temps=s1/s2/s3 absolute=s7 i=s8 0xFF=s6 - the
-   three temps outrank pFrame in our compile and retail ranks pFrame first. Permuter on this body
-   (3 min, 485 iterations): base 3146 best 3096, and its only improvement deletes the
-   'v1 = (v1 - pSprite->rot[1]) & 0xFFF' assignment (wrong code, NOT ported). The narrow reloads
-   (retail lbu 0x8C/0x90(sp) against our lw) are the blocked lever j-a-narrow-stack-argument and now
-   cost no instructions, since the store order above fills the load-delay.
-   Round 472: re-measured 94.60 percent / 1144 bytes / 286 insns = retail's exact size, unchanged.
-   The residual is ONE class, not a spelling: retail reads its four header fields THROUGH the
-   callee-saved cursor (lhu t0,12(s1) / lhu t0,14(s1) / lh v0,6(s1) / lhu t0,4(s1), then
-   addiu s1,s1,24), our body reads them through the $a2 parameter and forms addiu s4,a2,24, so the
-   whole callee-saved set rotates with it (the walker stays in $s0 as retail has it, but pPool
-   s7/s5, pFrame s1/s4, the three rot temps s2-s4/s1-s3, absolute s5/s7, i s6/s8, 0xFF s8/s6) and
-   the prologue save/load order is mirrored with it. That is the class lever
-   a-parameter-home-register-is-abandoned-when-its-block-sets-it: round 462 proved every spelling of
-   the copy dead on this function's identical lib_gear twin func_801DF0B4 (a copy of the parameter,
-   pHeader = pBlock with the loads through it, pHeader++, pBlock++, (s16 *)(pBlock + 1)) - cc1 2.6.0
-   substitutes the parameter into the loads, so nothing is left to be callee-saved. This round also
-   dumped -da/-dl/-dg with the unit's own cc1 (gcc-2.6.0-psx, -O2 -G8 on build/src/.../misc21.c.i):
-   22 allocnos, and the dispositions hand the cursor $s4 while a pseudo whose live range is 25 insns
-   carries 4 refs, against 3.70 and 10.86 (floor_log2(refs)*refs*size/live) for the two long pointer
-   allocnos - a 3x gap on terms retail's own instruction stream pins, so read that dump before
-   trying another spelling. Residual 2 stays the narrow stack-argument reloads (retail
-   lbu 0x8C(sp) / lbu 0x90(sp) / lhu 0x10(sp), ours lw): blocked lever j-a-narrow-stack-argument-is.
+/* 95.94% - 1144 bytes / 286 insns = retail's EXACT size (the round-459..581 park was 95.38% at
+//    1148/287, so it could never link; this one can). Round 612, four edits off that park, each measured:
+//    1. the unk06 read lands in `i` itself (`i = (s16)((BattleAnimData*)pFrame)->unk06;` then
+//       `skipFirst = i == 0;`, retail's `lh s6,6(s1)` / `bnez s6` / later `move s6,zero`) instead of a
+//       separate `s16 unk06` local: 95.38 -> 95.73 and the body drops to retail's 286 insns (the `lh`
+//       fills the `lhu t0,12` load slot, so the surplus `nop` is gone).
+//    2. the `(s16)` cast on that read (`lhu` -> retail's `lh`): 95.73 -> 95.91.
+//    3. the 0xFF sentinel in a `u32 freeTag` local used by all four tag compares (retail's one
+//       `li s8,0xff`): 95.91 -> 95.94. It wins $s8 exactly as retail's constant does.
+//    RESIDUAL: one allocno cascade, now measured precisely. Retail's hand-out is
+//    freeTag=$s8 pPool=$s7 i=$s6 absolute=$s5 temp2=$s4 temp1=$s3 temp0=$s2 pFrame=$s1; ours is
+//    freeTag=$s8 i=$s7 absolute=$s6 pPool=$s5 pFrame=$s4 temp2=$s3 temp1=$s2 temp0=$s1 - i.e. the top
+//    register agrees and everything below is one step high because pPool ranks 4th instead of 2nd and
+//    pFrame 5th instead of 8th (the two inversions are the whole residual; the instruction stream,
+//    branches, calls and frame are retail's). Per lever a-global-allocno-priority-is this is the
+//    quotient-contest class and the round-472 -da/-dl/-dg dump on this body's predecessor showed a 3x
+//    margin, so it is not one spelling away. Also still `lw` where retail narrows the stack-argument
+//    reloads (`lbu 0x8C(sp)` / `lbu 0x90(sp)` / `lhu 0x10(sp)`) - blocked lever
+//    j-a-narrow-stack-argument-is (a u8 declaration costs a 16-byte frame).
+//    NOT sprayed at this round: the permuter (the brief gates it on 99%+). */
+/*
 s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u32 frames,
                   u32 absolute, u32 blockFlags, u32 tag) {
     BattleBlock* pBlock;
@@ -1693,7 +1611,7 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
     u16 numB;
     u16 numSprites;
     u16 animFlags;
-    s16 unk06;
+    u32 freeTag;
     s32 skipFirst;
     s32 v0;
     s32 v1;
@@ -1707,9 +1625,10 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
     numB = 0;
     absolute &= 1;
     blockFlags &= 1;
+    freeTag = 0xFF;
     countA = ((BattleAnimData*)pFrame)->countA;
-    unk06 = ((BattleAnimData*)pFrame)->unk06;
-    skipFirst = unk06 == 0;
+    i = (s16)((BattleAnimData*)pFrame)->unk06;
+    skipFirst = i == 0;
     countB = ((BattleAnimData*)pFrame)->countB;
     animFlags = ((BattleAnimData*)pFrame)->flags;
     pFrame += 12;
@@ -1728,7 +1647,7 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
             if (pSprite->rot[0] != v0 || pSprite->rot[1] != v1 || pSprite->rot[2] != v2) {
                 pBlock = pSprite->p70;
                 if (pBlock != NULL) {
-                    if (pBlock->tag == 0xFF) {
+                    if (pBlock->tag == freeTag) {
                         goto rotDone;
                     }
                 } else {
@@ -1795,7 +1714,7 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
             if (pSprite->pos[0] != v0 || pSprite->pos[1] != v1 || pSprite->pos[2] != v2) {
                 pBlock = pSprite->p74;
                 if (pBlock != NULL) {
-                    if (pBlock->tag == 0xFF) {
+                    if (pBlock->tag == freeTag) {
                         goto posDone;
                     }
                 } else {
@@ -1845,8 +1764,10 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
     posDone:;
     }
     return numSprites;
-}
-*/
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A1CF4);
+
+
 
 void BattleFreeSpriteBlocksByFlags(BattleBlockPool* pPool, BattleSprite* pSprites, s32 index, u32 flags) {
     BattleSprite* pSprite;
