@@ -2695,6 +2695,21 @@ void SoundInitializeAudioManager(AudioManager* manager) {
 // 'addiu a0,s1,96' at cluster position 4, folds back into the same stream at 95.13 (the base is still the late
 // $v1); and a do{}while(0) around the cluster's FIRST HALF only (status_flags..soundId) is 94.55 / 48 lines and
 // mirrors the callee-saved pair (i $s3 / voice $s5), so the barrier is not direction-controlled on either half.
+// Round 627 NEW BEST BODY (up from 24 differing lines): 544 bytes / 136 insns = retail's exact size, 12 differing
+// lines (objdiff fuzzy 94.00, LOWER than the old body's 95.14 and the closer body by the lever
+// a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step's rule - read the line count and the retail
+// map, not the percentage). Found by a 3-minute permuter run (base=525 best=400) from the old 24-line body: reading
+// the script offset into a u16 local ('scriptOffset = *pScriptOffset;' placed between the durationBias and detune
+// zero stores) and summing it ('ip = scriptOffset + (u32)pSeqData;') reproduces retail's LOOP BASE/COUNTER pair
+// ('addiu a0,s1,96' + 'li a1,0x3', i.e. the envelope pointer in $a0 and the count in $a1) and keeps retail's
+// 'sw v1,-40' + 'lhu v1,0(s3)' adjacency. Semantics are unchanged - nothing writes *pScriptOffset in the interval -
+// and retail's own stream loads the offset early, so the local is likely the typed source. Residual, all one
+// schedule: retail hoists 'lhu v1,16(s8)' + 'addiu a0,s1,96' to cluster positions 3-4 (ours keeps the soundId load at
+// its source position and the store+load pair sits 8 slots late at the end of the zero run), plus the ip sum's
+// operand order ('addu v1,s8,v1' vs 'addu v1,v1,s8', unmoved by writing 'scriptOffset + (u32)pSeqData').
+// Measured dead on this body: moving the same local to the top of the cluster (30 lines / 94.90) and up to
+// 'aliveBits |= bit' (135 insns / 540 bytes / 40 lines); earlier rounds already closed barriers, typed-struct
+// spelling, the pEnvelopes local, declaration orders and the preset screen.
 /*
 void func_8003B424(AudioManager* pManager) {
     s32 count = pManager->elementCount;
@@ -2702,6 +2717,7 @@ void func_8003B424(AudioManager* pManager) {
     AudioElement* pElement;
     u16* pScriptOffset;
     SoundWDSEntry* pWds;
+    u16 scriptOffset;
     u32 ip;
     u32 aliveBits;
     s32 bit;
@@ -2751,6 +2767,7 @@ void func_8003B424(AudioManager* pManager) {
             pElement->unk_0x22 = 0;
             pElement->fermataDuration = 0;
             pElement->durationBias = 0;
+            scriptOffset = *pScriptOffset;
             pElement->detune = 0;
             pElement->currentNote = 0;
             pElement->pan = 0x4000;
@@ -2761,7 +2778,7 @@ void func_8003B424(AudioManager* pManager) {
             pElement->voice_data.unkC = 0;
             pElement->voice_data.unkE = 0;
             pElement->activeEnvelopeMask = 0;
-            ip = (u32)pSeqData + *pScriptOffset;
+            ip = scriptOffset + (u32)pSeqData;
             pElement->scriptStartIP = ip;
             pElement->pScriptIP = ip;
 
@@ -2791,6 +2808,8 @@ void func_8003B424(AudioManager* pManager) {
     pManager->activeElementMask = aliveBits;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
+
+
 
 
 
