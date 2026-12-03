@@ -620,6 +620,19 @@ s32 WorldMapExitMode(void) {
 //    load above the CameraHeight store and the li v1,120 and pathFrame la down, 26 lines), and
 //    moving the x statement above `g_WorldMapRotationMatrixValid = 0;` is BYTE-IDENTICAL to the
 //    97.57 body. Four scored runs this round, no new best: parking at 97.57.
+//    Redo lane: the ONE lever this note listed as untried - an empty `do { } while (0);` BETWEEN the
+//    target-triple's loads and its stores - is now measured dead in both shapes. Loads x,Y,Z into
+//    locals, barrier, stores Z,Y,x: 85.58 (the barrier re-ranks the whole head - the slots base
+//    lui/lw hoists above `sll a0,a0,7`, `li v1,120` and the pathFrame la sink below the loads).
+//    Same with the stores in retail's own x,Y,Z order: 83.44, and the CameraTarget la and the height
+//    load land on the wrong side of the boundary too. The boundary also changes the store law:
+//    across it the a1 store comes out (S1,S3,S2) of the source order instead of the barrierless
+//    (S3,S1,S2) rotation, so both shapes still leave the x store one slot late. One more non-mover:
+//    `g_WorldMapRotationMatrixValid = 0;` moved from before the triple to AFTER it is
+//    BYTE-IDENTICAL (97.57), so even a fourth adjacent symbol store does not displace the a1 store.
+//    A 3-minute permuter run from the 97.57 body (1591 iters, base=215 best=200) found only an
+//    extern type change (s32[] -> short[]), which touches every other function using the name and
+//    is not a match: rejected. The residual is sched2's placement of ONE store; parked at 97.57.
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc3", func_8007756C);
 /*
 s32 func_8007756C(s32 arg0) {
@@ -646,6 +659,7 @@ s32 func_8007756C(s32 arg0) {
     return 1;
 }
 */
+
 
 
 
