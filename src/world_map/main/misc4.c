@@ -375,6 +375,14 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80077E68);
 //   (stack) argument, as misc5's caller does. The jump table is at the START of this unit's
 //   .rodata range and its 8th word is the .align 3 pad before jtbl_8006FB60, so the C switch
 //   has to emit exactly 7 entries for the layout to hold (it does).
+// ROUND 583 probe: both schedulers are ON and load-bearing, so these three residuals are
+//   sched output, not source order. Recompiling the unit's own .i with the unit's cc1/flags
+//   plus one extra flag: as built 94.16 / 1060 bytes; -fno-schedule-insns2 86.07 / 1064;
+//   -fno-schedule-insns 73.40 / 1108; both off 63.15 / 1120. Retail's final order is only
+//   reachable through sched1+sched2, i.e. it is their choice given a near-identical stream.
+// ROUND 583 also measured: 'pPoint = (WorldMapPathPoint *)((u8 *)g_WorldMapCameraPathPoints
+//   + (grid << 3))' is BYTE-IDENTICAL to '&g_WorldMapCameraPathPoints[grid]' (the base
+//   pseudo, not the index term, picks up the addu's register either way).
 /*
 s32 func_80077E68(s32 index) {
     WorldMapActor *p;
