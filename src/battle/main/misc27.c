@@ -227,7 +227,30 @@ extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 // The battle animation script interpreter: `mode` selects the opcode, which mostly
 // moves one value in or out of the sprite and its anim script state. 0 is not an
 // opcode; 1..0x6B are. A 107-case switch, almost every case two to six instructions.
-// 96.17% (4048 bytes / 1012 insns against retail's 4056 / 1014).
+// 96.63% at RETAIL'S EXACT SIZE: 4056 bytes / 1014 insns (round 621). Both of the two
+// instructions this body was short are now written, and the arm that owns each one is
+// instruction-identical to retail:
+//   (1) case 106 was a source-ORDER question, not a scheduler wall. Retail's
+//       `sb g_BattleAudioFadeStarted` sits in the JAL delay slot, and sched2 cannot move a
+//       store across a call, so the source must set the flag BEFORE the call. Written that
+//       way (`FrameDrawSuppressed = 1; FadeStarted = 0; SoundSetAudioManagerVolumeWithFade(...)`)
+//       the arm becomes retail's 12 instructions exactly, +1 insn.
+//   (2) case 52 needed the multiplicand stored in a separate statement: `value <<= 5;
+//       gravity = value; gravity = value * ((ticks + 1) * (ticks + 1));`. cse does NOT
+//       delete the dead first store here, so retail's `mult / sw mulcand / mflo / sw product`
+//       pair comes out verbatim, +1 insn. The single-expression spelling cannot emit it.
+// Both arms stay as written below; nothing else in the file moved with them.
+// REMAINING RESIDUAL IS ALLOCATOR + the two documented ties, 65 left-only against 65
+// right-only instruction rows out of 1014 (net zero: no arm is missing or has a spare
+// instruction). The one shape the note below had not named: at the three sites where the
+// slot index also forms a base address (`g_BattleStateWork + idx * 0x1C`), retail hoists
+// `lui %hi(g_BattleStateWork)` into the `bgez` division-fixup delay slot and the `addiu %lo`
+// immediately after it, so the base lands in a0 and the bgez slot is not a nop; this body
+// forms the pair at the `addu` and gets v0 for it. That is not a source-order effect:
+// hoisting case 97's pSlot statement above its `value` computation measures 4044 bytes /
+// 1011 insns at 95.69% (worse, and 12 bytes short). The mirrored slot-index order was
+// re-measured at this size for the record: 95.08% at the same 4056 / 1014, so the order
+// this park holds (0xA8 half first) stays.
 // THE FRAME IS SOLVED (round 506): retail's 0x68 frame with vecA at 0x38 is a DEAD 0x28-byte
 // array local declared before vecA - `u_long scratch[10];`, never referenced, still gets a slot
 // at expand time (levers.md [j-an-unused-local-array-is]). The frame becomes 0x68, vecA/vecB land
@@ -275,7 +298,6 @@ extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 // between lh and addu; case 96 reads flags_0xAC with lw where every spelling gets lbu; the
 // slot-index or operand order at six sites and addu destination at two; case 23 keeps one
 // extra move a1,a0).
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B3F04);
 /*
 void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     u_long scratch[10];
@@ -299,8 +321,8 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         break;
     case 106:
         g_BattleFrameDrawSuppressed = 1;
-        SoundSetAudioManagerVolumeWithFade(g_BattleAudioManager, 0, 0x78);
         g_BattleAudioFadeStarted = 0;
+        SoundSetAudioManagerVolumeWithFade(g_BattleAudioManager, 0, 0x78);
         break;
     case 105:
         if (((u32)pSpriteData->flags_0xB0.flags >> 10) & 1) {
@@ -493,7 +515,9 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         break;
     case 52:
         value = (s8)pArgs[0] * 2 * pSpriteData->field_0x82 / 0x1000;
-        pSpriteData->gravity = (value << 5) * ((g_AnimScriptExtraTicks + 1) * (g_AnimScriptExtraTicks + 1));
+        value <<= 5;
+        pSpriteData->gravity = value;
+        pSpriteData->gravity = value * ((g_AnimScriptExtraTicks + 1) * (g_AnimScriptExtraTicks + 1));
         break;
     case 51:
         if (pSpriteData->pDefaultAnimFile != NULL) {
@@ -773,6 +797,7 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         break;
     }
 }*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B3F04);
 
 // Uploads the current frame's texture and CLUT into the sprite's own slots: the
 // 8x8 tile at the frame descriptor's texture-page rectangle goes to (0x3F0,0x1F0)
