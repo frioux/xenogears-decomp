@@ -1333,6 +1333,10 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092B74);
 // `started` are the mirrored pair, and the slot pointer is two positions low).
 // (e) the ones-digit tail `subu a0,a0,v0 / andi a0,a0,0xffff / sll a0,a0,2`
 // reuses retail's `a0`; this body's is `v0`.
+// ROUND 614, best 95.30% (1224 bytes against retail's 1228, 306 insns against 307, 87 differing lines, down from 103).
+// NEW FIND, real: the two digit computations carry no value temporaries - 'digit = *pCur / divisors[j];' and 'onesDigit = *pValue % 10;'. The old body's 'u32 value' read twice is 95.14 / 103 lines: it hijacks the divu operands (a0/v0) and the whole ones-digit tail. With the dereferences inline the divu/mflo pair and the subu/andi/sll tail are instruction-identical.
+// Also measured WORSE: pId/pValue as declaration initialisers (91.88 / 1216 / 304); pValue declared before pId (95.28 / 1224 / 99). Preset re-screened on this body: 2.7.2 95.22, cdk 83.52, 2.6.0 -G0 95.30, so 2.6.0 -O2 -G8 stays right.
+// REMAINING, named: (1) the param-to-s-reg mapping is mirrored - retail s0=arg0, s1=arg2, s2=arg1 and spills them to 0x68/0x70/0x78 in that order, this body s0=arg1, s2=arg0, so arg0 lives at 0x78 and every reload of it differs; i and started are mirrored with it (retail i=s6, started=s5); (2) the missing 4 bytes is one nop - retail's tileRect preheader reads 'lhu t1,0x80(sp); nop; sh t1,0x3A(sp)' with 'addiu a0,sp,0x38' formed before it, this body forms a0 in that slot, so it is an instruction short and can never link; (3) slot 0x80 is written with sw in the prologue, read lhu twice, and RMW'd with lw/sw at the loop tail - two views of one slot that no single local gives (the u16 y with y += 0x10 version is 83.10); (4) the pBufs plus i address is formed before the BattleAllocTextBuffer call here and after it in retail; (5) the final g_BattlePrimStartIndex block is a v0/v1 tie. Permuter: four runs in earlier rounds (5255 down to 1482, and that last candidate cached a pointer and was wrong code).
 /*
 void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     RECT glyphRect;
@@ -1348,7 +1352,6 @@ void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     u8 *pSlotText;
     u16 *pCur;
     u16 *pValue;
-    u32 value;
     u8 started;
     u8 digit;
     u16 onesDigit;
@@ -1399,8 +1402,7 @@ void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
             tensRect.y = i * 16 + 0x102;
             tensRect.w = 6;
             tensRect.h = 0xD;
-            value = *pCur;
-            digit = value / divisors[j];
+            digit = *pCur / divisors[j];
             if (digit != 0 || started != 0) {
                 BattleLoadImageAndSync(&tensRect, g_BattleDigitImageBuffers[digit]);
                 started = 1;
@@ -1414,8 +1416,7 @@ void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
         onesRect.w = 6;
         onesRect.h = 0xD;
         if (*pId != 0xFF) {
-            value = *pValue;
-            onesDigit = value % 10;
+            onesDigit = *pValue % 10;
             BattleLoadImageAndSync(&onesRect, g_BattleDigitImageBuffers[onesDigit]);
         } else {
             BattleLoadImageAndSync(&onesRect, g_BattleTextWorkspace);
@@ -1439,6 +1440,8 @@ void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     g_BattleDisplayState->unkB7 = 4;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_800930AC);
+
+
 
 
 
