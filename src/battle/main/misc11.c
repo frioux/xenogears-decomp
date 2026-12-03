@@ -106,6 +106,9 @@ extern void BattleActivateSelectedCommand(u8 arg0);
 extern u8 g_BattleTaskListBusy;
 extern u8 g_BattleMenuEventHistory;
 extern u8 g_BattleSlotDisplayValue[];
+// Second name for the same bytes: the tail block's test re-reads the value it just
+// stored, which cse forwards unless the load names a different object.
+extern u8 g_BattleSlotDisplayValueRead[] __asm__("g_BattleSlotDisplayValue");
 extern u8 g_BattleSlotStatusRows[];
 extern u16 g_BattleSlotEntries[];
 extern u16 g_BattleSlotDisplayValues[];
@@ -593,6 +596,33 @@ void BattleResetActorDrawState(u8 arg0) {
 // into $s3 where retail re-forms it with $at (no free callee-saved register there).
 // Still open: the double lbu 0x3C of targetSlotId, the index-first addu v1,s1,v1,
 // and andi v0,s2,0xff + sll v0,v0,0x6 where retail reuses the masked $a1.
+// PARKED 97.99% (2444 bytes / 611 insns against retail 0x984 = 2436 / 609). Round 615.
+// TWO FACTS THE EARLIER NOTES GOT WRONG, both re-measured this round:
+//   (1) retail is NOT 0x980: 'mips-linux-gnu-nm -S expected/asm/battle/main/misc11.s.o'
+//       prints '00000580 00000984 T func_80080160'. The round-575 body was 0x980,
+//       i.e. 4 bytes / one instruction SHORT, so no spelling of it could ever link.
+//   (2) the tail 'if (q[0x2E3])' block is no longer a hole: it is now instruction-
+//       identical to retail (0x874..0x8c8 here against retail's 0xdf4..0xe40,
+//       including the third $at formation and the re-read after the store).
+// THE MISSING INSTRUCTION WAS A RELOAD, AND 'volatile' ON THE CLAMP'S LOAD PRODUCES
+// IT IN RETAIL'S ORDER: 'if (*(volatile u8 *)(g_BattleSlotDisplayValue + i) > 0x1C)'.
+// 97.40 -> 97.99, 2432 -> 2444 bytes. A plain read is forwarded by cse to the stored
+// value + 'andi 0xff' (that shape is 4 bytes short); an __asm__-labelled alias array
+// read (the g_BattleTargetSlotRead lever) does re-read but lets gcc HOIST the load
+// ABOVE the store, because two distinct objects may not alias - 2436 bytes, retail's
+// exact size, 96.53% and WRONG semantics (it compares the pre-store value); a pointer
+// local for the store plus a symbol read of the compare gives retail's compare block
+// but one 'lui/addiu' too many - 2440 bytes / 610 insns / 97.41. Measured and
+// rejected: 'A[i] += q[0x2D4]' is byte-identical to 'A[i] = A[i] + q[0x2D4]'.
+// STILL OPEN, 2 instructions over: (a) the tail block's masked arg0 is computed TWICE
+// ('andi s0,s2,0xff' in the bnez delay slot + again after it) where retail fills the
+// EARLIER 'beqz' delay slot with the same andi and reuses $s0 for both calls - a
+// reorg slot-filling hand-out (mine fills that slot with 'sll a1,v1,0x3'); (b) the
+// g_BattleSlotFlags base is still hoisted into $s3 across the tail loop where retail
+// re-forms it through $at, and both bodies have exactly the same callee-saved set
+// (s0..s3) live there, so it is not the register-pressure story the older notes tell.
+// Unchanged residuals from round 575: the double lbu of targetSlotId, and
+// 'andi v0,s2,0xff + sll v0,v0,0x6' where retail reuses the value masked into $a1.
 /*
 void func_80080160(u8 arg0) {
     u8 gauge;
@@ -780,10 +810,9 @@ void func_80080160(u8 arg0) {
     ((BattleWork *)g_BattleDisplayState)->panelActive[arg0] = 0;
     if (g_BattleCommandQueue[0x2E3] != 0) {
         i = arg0 * 8;
-        *(u8 *)(g_BattleSlotDisplayValue + i) =
-            *(u8 *)(g_BattleSlotDisplayValue + i) + g_BattleCommandQueue[0x2D4];
-        if (*(u8 *)(g_BattleSlotDisplayValue + i) > 0x1C) {
-            *(u8 *)(g_BattleSlotDisplayValue + i) = 0x1C;
+        g_BattleSlotDisplayValue[i] += g_BattleCommandQueue[0x2D4];
+        if (*(volatile u8 *)(g_BattleSlotDisplayValue + i) > 0x1C) {
+            g_BattleSlotDisplayValue[i] = 0x1C;
         }
     }
     g_BattleSoundEnabled = 0;
@@ -801,6 +830,8 @@ void func_80080160(u8 arg0) {
     D_800C4928 = 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_80080160);
+
+
 
 
 
