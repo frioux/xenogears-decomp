@@ -120,7 +120,7 @@ void BattleExecuteActionRow(void) {
         mask <<= 1;
     } while (g_BattleCurSlotIndex < BATTLE_ACTOR_SLOT_COUNT);
     if (g_BattleActingSlot->characterId == 4) {
-        func_8009E788();
+        BattleDecrementGearPartCounts();
     }
     BattleSaveScriptCommandOperands();
 }
@@ -829,7 +829,7 @@ void BattleApplyGearWeaponRecord(u8 arg0) {
         }
     }
 }
-void func_8009E788(void) {
+void BattleDecrementGearPartCounts(void) {
     s32 weaponId;
 
     switch (g_BattleCurWorkBlock->rowIndex) {
