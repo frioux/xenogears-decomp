@@ -875,6 +875,19 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_8009932C);
 // Preset grid closed: gcc-2.7.2-cdk 97.58, gcc-2.6.0 94.35, -O3 identical to -O2.
 // Four permuter runs total (the longest 8 min / 4432 iterations) found nothing; per this lane's
 // brief no fifth run was spent.
+// ROUND 584 (park lane) re-measured: 99.20% / 260 bytes = retail's exact size / 65-65 insns / 11 differing lines, unchanged from round 571.
+// Correct code. Three of the four real rows are the join block's hand-out (retail: mask in $v1, joined c in $v0, or in place on c;
+// this body: mask in $v0, c in $v1, or in place on the mask) plus the xCur increment sched1 rides on them; the fourth is reloc-only.
+// NEW READING this round (why the hand-out is not a spelling): local_alloc hands the FIRST free caller-saved register to the join
+// block's lowest qty, which is always the (xCur & 0xFFFF) mask because expand births an operator's operands before its output -
+// so the mask takes $v0 in every body whose mask is BLOCK-LOCAL, and .greg then puts hard reg 2 in c's conflict set (round 567's
+// dump). Retail's hand-out (mask $v1, c $v0) is what global_alloc produces when BOTH values are global allocnos: c is the first
+// allocno processed and takes $v0, the mask takes $v1. Making the mask global needs it live ACROSS a block boundary, and every
+// correct form that does that moves the andi out of the join (round 566: function-scope mask 86.65 / 276 bytes / 69 insns) or
+// emits a second andi. A goto back edge (round 583 lever) does not apply here: nothing in this loop is re-formed per iteration
+// in retail - pTbl, the shade phase and the -1 sentinel are all preheader-hoisted in both bodies, and loop.c's choice is not what
+// differs. Four permuter runs from this body already report NONE (last: 8 min / 4432 iters / base 70 best 70), preset grid closed
+// (cdk 97.58, 2.6.0 94.35, -O3 = -O2), so per the lane brief no fifth run was spent. Park is honest.
 /*
 void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     WorldMapMisc16Pkt* pPkt;
@@ -926,6 +939,8 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     func_8009980C(pSrc, p1, p2);
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80099708);
+
+
 
 
 
