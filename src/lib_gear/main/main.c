@@ -5240,6 +5240,38 @@ void SoundAddSedsEntry(void* pEntry);
 extern ModelFileHeader* g_LibGearModelFile;
 extern s32 g_LibGearMeshSlot;
 
+// Round 606: 96.22 -> 98.35% (2280 bytes / 570 insns = retail's exact SIZE, 20 differing
+// lines, all of them statement placement). Two findings, both structural, and both retire the
+// "allocator wall" conclusion of rounds 589-591:
+// (1) ONE POINTER VARIABLE. Retail's resource-record reads and its material cursor are the same
+// pseudo, so the header fields are indexed through the cursor (a ModelResource* cast of pCur)
+// and the cursor advance is `pCur += 10` - one `addiu s2,s2,0x14` in place, no second register,
+// which merges the whole buffer view into ONE allocno whose reference count is why that chain
+// wins $s2. That alone fixed the entire callee-saved map (pResource-chain $s2, pModel $s3,
+// pArchive $s4, pMeshSource $s5, pModelFile $s6) - 96.22 -> 97.78 with 369 -> 75 differing
+// lines. A real source bug fell out of it: the material-section loop's first store is the
+// SVECTOR pad slot (+0x6, the section's joint), not Temp9Section::y (+0xA).
+// (2) THE FLAG REUSES THE POLY LOOP COUNTER `i` (s32), and that is what reproduces retail's
+// sext. `i = 0/1` in the if/else, `i` passed to func_8002DDE4 (s16 parameter, so the value is
+// truncated through a HI subreg) and `i` reused by the `for (i = 0; i < 2; i++)` poly loop
+// below: the allocno then spans the region and gets the SAVED register $s4 that pArchive
+// vacates, and gcc no longer proves the joined value is 0/1, so the argument keeps retail's
+// `sll a1,s4,16 / sra a1,a1,16` instead of folding to `move a1,v0`. That was the missing
+// instruction: 2276/569 -> 2280/570, i.e. this body is now retail's exact size. A FRESH s32
+// local does not work (gcc coalesces the value straight into a1, 96.91), and reusing pPool
+// works but rotates pArchive to $s1 (97.10).
+// RESIDUAL, four statement placements, no size or register difference left: (a) retail's
+// `pCur += 10` sits INSIDE the numModelListEntries test (beqz + nop, then addiu s2,s2,20) while
+// this body runs it before the test (addiu in the beqz slot) - moving it inside the if measured
+// 98.53 but +4 bytes (571 insns, 2284), so the moved form cannot link; (b) the pWadTable reload
+// (lw 136(sp)) and (c) the `move a0,s1` for the material call sit a few instructions later in
+// retail; (d) retail merges the last cursor read with the post-call pCur++ into one
+// `addiu s2,s2,4` and spends the freed slot on the `nop` after `lbu 0x10D(s3)`, where this body
+// keeps two +2 adds and puts `addiu s4,s4,1` (i++) in that slot. Round 606 measured dead: s16
+// u16/u8 types for the flag, dropping all (s16) casts at the call (byte-identical - keep it,
+// the extern's s16 params do the conversion), pResource++/pCur=(u16*)pResource as two
+// statements (identical, no coalesce: the single variable is what merges them).
+
 // Builds a gear model from its archive entry into g_LibGearModels[modelIndex].
 // offsetX..offsetW shift the material records' texture coordinates, and
 // pPosition, when given, places the root joint.
@@ -5329,7 +5361,6 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     s32 i;
     s32 j;
     s32 count;
-    u16 isFlat;
     u16 flatBits;
     u16 resourceFlags;
 
@@ -5365,18 +5396,18 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     }
 
     pWadTable = pArchive->pWadTable;
-    pResource = (ModelResource*)pWadTable[1];
+    pCur = (u16*)pWadTable[1];
     pMeshSource = pArchive->pMeshSource;
     pDataStart = (u8*)pArchive->pModelFile;
     pJointEntries = pArchive->pJointEntries;
     size = (u8*)pJointEntries - pDataStart;
     g_LibGearModels[modelIndex] = pModel;
 
-    pModel->height = pResource->height;
-    pModel->width = pResource->width;
-    pModel->depth = pResource->depth;
-    pModel->commands[0] = pResource->command;
-    resourceFlags = pResource->flags;
+    pModel->height = ((ModelResource*)pCur)->height;
+    pModel->width = ((ModelResource*)pCur)->width;
+    pModel->depth = ((ModelResource*)pCur)->depth;
+    pModel->commands[0] = ((ModelResource*)pCur)->command;
+    resourceFlags = ((ModelResource*)pCur)->flags;
     pModel->flags = resourceFlags;
     if (resourceFlags & 0x200) {
         func_80030988(2, 2, 0x40, 0x40);
@@ -5384,13 +5415,13 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
 
     if (!(flags & 1)) {
         if (flags & 0x40) {
-            isFlat = 0;
+            i = 0;
         } else {
             flatBits = pModel->flags & 0x4;
-            isFlat = 1;
-            isFlat = flatBits < isFlat;
+            i = 1;
+            i = flatBits < (u16)i;
         }
-        func_8002DDE4(pMeshSource, (s16)isFlat, (s16)offsetX, (s16)offsetY, (s16)isFlat, (s16)offsetZ, (s16)offsetW);
+        func_8002DDE4(pMeshSource, i, offsetX, offsetY, i, offsetZ, offsetW);
 
         g_LibGearModelFile = HeapAlloc(size, 1);
         memcpy(g_LibGearModelFile, pDataStart, size);
@@ -5458,10 +5489,10 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
         );
     }
 
-    pModel->scale = pResource->scale;
-    pModel->numColorEntries = pResource->numColorEntries;
+    pModel->scale = ((ModelResource*)pCur)->scale;
+    pModel->numColorEntries = ((ModelResource*)pCur)->numColorEntries;
     LibGearAllocateColorEntries(pModel);
-    pModel->numTextures = pResource->numTextures;
+    pModel->numTextures = ((ModelResource*)pCur)->numTextures;
 
     if (pModel->numTextures != 0) {
         pModel->pTextures = HeapAlloc(pModel->numTextures * sizeof(Temp8), 0x0);
@@ -5473,8 +5504,8 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
         }
     }
 
-    pModel->numModelListEntries = pResource->numModelListEntries;
-    pCur = (u16*)(pResource + 1);
+    pModel->numModelListEntries = ((ModelResource*)pCur)->numModelListEntries;
+    pCur += 10;
 
     if (pModel->numModelListEntries != 0) {
         pModel->pModelListEntries = HeapAlloc(pModel->numModelListEntries * sizeof(Temp9), 0x0);
@@ -5510,7 +5541,7 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
             pCur++;
 
             for (j = 0; j < count; j++) {
-                pEntry->pSections[j].y = *pCur++;
+                pEntry->pSections[j].vector.pad = *pCur++;
                 pEntry->pSections[j].unkE = *pCur++;
                 pEntry->pSections[j].vector.vx = *pCur++;
                 pEntry->pSections[j].vector.vy = *pCur++;
@@ -5548,6 +5579,10 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     }
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E742C);
+
+
+
+
 
 
 
