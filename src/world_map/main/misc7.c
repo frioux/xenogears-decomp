@@ -1421,6 +1421,10 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
 // 'exact statement order when unscheduled' reading is NOT a usable preset - do not re-measure it.
 // What is left after mapping s0<->s1: sched2's constant hoists in cases 5/7/9/10 and the
 // CameraHeight store retail puts in the ViewRotationZ lh delay slot.
+// Round 623 redo: re-measured live, 80.07% / 1676 bytes / 419 insns (retail 1672 / 418); this body is still the best known and the note above is accurate.
+// NEW this round, the mechanism behind the s0/s1 mirror is located: retail's $s0 is a local_alloc pseudo whose three uses (lw / sw / move into a0) sit in case 11's block across two jals, i.e. retail's source formed the scroll-target pointer INSIDE case 11 and local_alloc took $s0 for it, which then forces pSlot to $s1 and the 0x1F800000 constant to $s2. Assigning pScrollTargetX inside case 11 measures 76.56% / 1680 bytes / 420 insns both at the arm head and immediately before its first use, and the generated .s shows why: gcc rematerialises all three uses (lw $4,sym, sw $2,sym, la $4,sym) instead of holding a saved register, so local_alloc never takes $s0 and pSlot keeps it. A C pointer local assigned from &global is rematerialisable to this cc1; retail's $s0 must come from a pseudo it could not rematerialise. So the s0/s1 swap is not reachable by moving the assignment, and every other residual (which block each per-arm constant is materialised in, which register holds it) follows from the mirrored pseudo numbers.
+// Preset screen this round: cdk 76.32, gcc-2.6.0 80.25, -O3 fails to compile - the unit preset is right.
+// The 4-byte size gap is one instruction: retail's sched2 fills the case 5/7/9 ViewRotationY load delay slot with the Z constant's lui (mine emits nop there and materialises that constant at the arm end), so the size gap and the sched residue are the same fact.
 /*
 s32 func_800828DC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -1643,6 +1647,8 @@ s32 func_800828DC(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800828DC);
+
+
 
 
 
