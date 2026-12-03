@@ -1174,13 +1174,13 @@ void GearShopMenuRenderSellItemRows(s32 scrollOffset, u8* pItemIds, u8* pItemTyp
             g_Menu->pShop->strItemNames[i].renderContext = g_Menu->renderContext;
             g_Menu->pShop->shouldRenderItemRows[i] = 1;
             if (pItemSellQtys[scrollOffset + i]) {
-                g_Menu->pShop->inventoryPrimCounts[i] += func_8002675C(g_Menu->resources, 0xE5, g_Menu->pShop->polysShopInventory[i * 4], g_Menu->renderContext, 0xB4, 0x36 + FONT_LETTER_HEIGHT * i, 0x1000U);
+                g_Menu->pShop->inventoryPrimCounts[i] += func_8002675C(g_Menu->resources, 0xE5, g_Menu->pShop->polysShopInventory[i * 4], g_Menu->renderContext, 0xB4, 0x36 + FONT_LETTER_HEIGHT * i, polyColor);
                 tensDigit = pItemSellQtys[scrollOffset + i] / 10;
                 if (tensDigit) {
                     g_Menu->pShop->inventoryPrimCounts[i] += func_8002675C(g_Menu->resources, tensDigit, &g_Menu->pShop->polysShopInventory[i * 4][g_Menu->pShop->inventoryPrimCounts[i] * 2], g_Menu->renderContext, 0xBC, 0x36 + FONT_LETTER_HEIGHT * i, polyColor);
                 }
                 onesDigit = pItemSellQtys[scrollOffset + i] % 10;
-                g_Menu->pShop->inventoryPrimCounts[i] += func_8002675C(g_Menu->resources, onesDigit, &g_Menu->pShop->polysShopInventory[i * 4][g_Menu->pShop->inventoryPrimCounts[i] * 2], g_Menu->renderContext, 0xC4, 0x36 + FONT_LETTER_HEIGHT * i, 0x1000U);
+                g_Menu->pShop->inventoryPrimCounts[i] += func_8002675C(g_Menu->resources, onesDigit, &g_Menu->pShop->polysShopInventory[i * 4][g_Menu->pShop->inventoryPrimCounts[i] * 2], g_Menu->renderContext, 0xC4, 0x36 + FONT_LETTER_HEIGHT * i, polyColor);
                 g_Menu->pShop->inventoryRenderCtxs[i] = g_Menu->renderContext;
             }
         } else {
@@ -1672,6 +1672,26 @@ void GearShopMenuBuildGearPartNameGraphics(u8 itemType) {
 // The two bodies are two independent allocator outcomes (-2 insns anchor vs +2 insns constant) and no
 // spelling of the loop reaches 633, so this stays a stub. Do not re-derive; the remaining (a) tie is
 // the five 'addu a0,v0,v1' sites, unchanged and equally unreachable from this loop's C.
+// ROUND 593: THE SIZE RESIDUAL IS CLOSED. The brief's idea works, but not by passing the colour to a
+// call (no call at those sites takes it): give the 0x1000 a DEFINITION inside the block it is used in -
+// 'u32 polyColor = 0x1000;' as the first statement of the 'if (curItemQuantities[...])' block, used by
+// all three func_8002675C calls - TOGETHER WITH the pRect-cast divisor. That body measures
+// 99.41% / 2532 bytes / 633 insns = retail's exact size (object .text 34732 = expected), against the
+// plain body's 98.91 / 2528 / 632 and the cast body's 97.50 / 2544 / 636. Why: the cast body's ONLY
+// count loss was the three 'ori t1,0x1000' (indices 487/522/557) where retail has one
+// 'ori s2,0x1000' (484) and three 'sw s2,0x18(sp)' (488/525/561); a block-local definition makes gcc
+// keep that one pseudo live across the three calls (s2), so the anchor and the shared constant now
+// coexist. Dropping the 'U' suffix changes nothing (2544 / 97.50 in the cast body), and it is NOT a
+// register shortage: the cast body's inventory block has an identical register census to retail and a
+// spare callee-saved register (fp dead there).
+// WHAT IS LEFT is allocation only, and it is small. check_bin.sh gear_shop_menu now reports the
+// overlay at its EXACT retail size (83968 bytes) with 36 differing bytes, ALL inside this function
+// (0xDBE4..0xDEF6) - every other byte of the overlay links identical, so the rodata/jtbl layout of
+// the converted unit is right. The residual is (a) the five 'addu a0,v0,v1' element-address sites
+// (ours 'addu v0,v0,v1' + the mirrored pair 'lw v1,0x450(a2)' / 'lhu v0,4(v0)'), and (b) at 0xDBE4
+// 'move s4,zero' one slot later than retail's inside the preheader init group. Re-measure with
+// 'tools/scripts/check_bin.sh gear_shop_menu', not diff_func.sh: objdiff reads 99.41 because the
+// switch operand names '.rodata' where retail names 'jtbl_801C5068' (same address).
 /*
 s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
     RECT rect;
@@ -1756,11 +1776,11 @@ s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
             }
             didRounding = FALSE;
             for (j = 4, k = 0; j > 0; k++, j--) {
-                quotient = value / places[j];
+                quotient = value / ((s32*)((u8*)pRect + 0x28))[j];
                 if (quotient || didRounding) {
                     ((u8*)pRect)[8 + k * 2] = quotient + 0x10;
                     didRounding = TRUE;
-                    value -= (quotient * places[j]);
+                    value -= (quotient * ((s32*)((u8*)pRect + 0x28))[j]);
                 } else {
                     ((u8*)pRect)[8 + k * 2] = 0xC3;
                 }
@@ -1781,13 +1801,14 @@ s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
             g_Menu->pShop->strItemNames[i].renderContext = g_Menu->renderContext;
             g_Menu->pShop->shouldRenderItemRows[i] = 1;
             if (g_Menu->pShop->curItemQuantities[scrollOffset + i]) {
-                g_Menu->pShop->inventoryPrimCounts[i] += func_8002675C(g_Menu->resources, 0xF1, g_Menu->pShop->polysShopInventory[i * 4], g_Menu->renderContext, 0xB4, 0x36 + FONT_LETTER_HEIGHT * i, 0x1000U);
+                u32 polyColor = 0x1000;
+                g_Menu->pShop->inventoryPrimCounts[i] += func_8002675C(g_Menu->resources, 0xF1, g_Menu->pShop->polysShopInventory[i * 4], g_Menu->renderContext, 0xB4, 0x36 + FONT_LETTER_HEIGHT * i, polyColor);
                 tensDigit = g_Menu->pShop->curItemQuantities[scrollOffset + i] / 10;
                 if (tensDigit) {
-                    g_Menu->pShop->inventoryPrimCounts[i] += func_8002675C(g_Menu->resources, tensDigit, &g_Menu->pShop->polysShopInventory[i * 4][g_Menu->pShop->inventoryPrimCounts[i] * 2], g_Menu->renderContext, 0xBC, 0x36 + FONT_LETTER_HEIGHT * i, 0x1000U);
+                    g_Menu->pShop->inventoryPrimCounts[i] += func_8002675C(g_Menu->resources, tensDigit, &g_Menu->pShop->polysShopInventory[i * 4][g_Menu->pShop->inventoryPrimCounts[i] * 2], g_Menu->renderContext, 0xBC, 0x36 + FONT_LETTER_HEIGHT * i, polyColor);
                 }
                 onesDigit = g_Menu->pShop->curItemQuantities[scrollOffset + i] % 10;
-                g_Menu->pShop->inventoryPrimCounts[i] += func_8002675C(g_Menu->resources, onesDigit, &g_Menu->pShop->polysShopInventory[i * 4][g_Menu->pShop->inventoryPrimCounts[i] * 2], g_Menu->renderContext, 0xC4, 0x36 + FONT_LETTER_HEIGHT * i, 0x1000U);
+                g_Menu->pShop->inventoryPrimCounts[i] += func_8002675C(g_Menu->resources, onesDigit, &g_Menu->pShop->polysShopInventory[i * 4][g_Menu->pShop->inventoryPrimCounts[i] * 2], g_Menu->renderContext, 0xC4, 0x36 + FONT_LETTER_HEIGHT * i, polyColor);
                 g_Menu->pShop->inventoryRenderCtxs[i] = g_Menu->renderContext;
             }
         } else {
@@ -1799,6 +1820,8 @@ s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
     return sellPrice;
 }*/
 INCLUDE_ASM("asm/gear_shop_menu/nonmatchings/main/render", func_801D2B74);
+
+
 
 
 
