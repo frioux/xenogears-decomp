@@ -221,57 +221,50 @@ void func_801E6CFC(u8 index, u8* pEntry) {
     }
 }
 */
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E6F5C);
-/* Best: 88.60% at 600 bytes, which IS retail's size (0x21F5C..0x221B4).
-   The same body as func_801E6CFC above, with the MP half's own constants:
-   pEntry[index+0x10] / pEntry[index+0x13] are lbu, counters 0x130C/0x130D, tables
-   D_801EA03C/40/44/48, poly offsets 0x6E0/0x780, digits[7+i]. The digit load must be
-   written (pEntry + index)[0x10] (round 313): that is retail's base-first
-   "addu s5,v1"; pEntry[index + 0x10] gives the mirrored addu and 88.47%.
-   This body's register plan IS retail's - s0 = i (move s0,zero in the prologue),
-   s1 = the slot offset (gcc CSEs all four index * 0x87C into it), s2 = the masked
-   index (move s2,v1 in the jal delay slot), s3 = n, s4 = the raw index param - and so
-   is its instruction count. What is left is FOUR mirrored "addu"s plus where the
-   prim-base pair lands:
-   - every counter address: retail has base-first "addu a0,a2,s1" (pre-call) and
-     "addu a0,a0,s1" (after it); this body emits "addu a0,s1,a0" at all four sites.
-     The briefs' answer for base-first - keep the offset in a source VARIABLE - does
-     work (slot = index * MENU_SLOT_PRIM_STRIDE, then all four addus come out
-     base-first), but it costs the register plan: 73.43% / 588 bytes, with the masked
-     index taking s0, i deferring into the jal delay slot and the prim offset taking
-     a saved register (s3/s4). Round 321 re-derived that from scratch: the var
-     variants score 73.43, 76.25, 67.48 and 71.63 with several prim spellings.
-   - the prim base: retail emits "addiu v0,s1,2712 / addu v0,v0,a2" in the MIDDLE of
-     the block (after the x and 0x1000 stack stores); this body puts the pair at the
-     head of the block, so reorg steals the addiu into the beq delay slot (retail's
-     slot holds the start of the x chain, "sll v0,s2,0x2"). Any primOffset/pPrims
-     local puts it there; inlining the whole prim expression instead (six spellings,
-     including the (u32) cast, the u8 deref form and the "slot + 0xA98" grouping)
-     either keeps the same order or loses 15-20 points. Reading the counter into a u8
-     local before the prim statements is byte-identical to this body (gcc CSEs it),
-     so the evaluation order is the compiler's own, not the statement order's.
-   Two 4-minute permuter runs from this body and from the round-321 variant found only
-   new_var temporaries and one nonsense edit that reuses primOffset as a constant
-   (base 1150 -> 1050, not a match). This looks like the same class as func_801E6CFC's
-   tail: the source shape is right and the addu operand order is decided by the
-   allocator, not by the C.
-   Round 373 re-measured: 88.60% at 600 bytes, with the SAME ten differing
-   instructions as the twin (five per half: "addu v1,s1,v1" for retail's
-   "addu v1,v1,s1"; the base load in a0 for retail's a2, so "addu t1,a2,a0" +
-   "addu a2,t1,a2" for retail's "addu a0,a2,s1" + "addu a2,v0,a2"; and
-   "addu a0,s1,a0" for "addu a0,a0,s1"). MENU_MP_DIGIT_COUNT is 2 (header) and
-   MENU_MAX_DIGITS - MENU_MP_DIGIT_COUNT gives retail's digits[7 + i] - verified
-   against the .s (lbu 0x323, slti 2). An 'inline the whole prim expression' body
-   (no primOffset/pPrims locals) is 88.44% at 584, 16 bytes short, so the locals
-   stay.
-   Round 501 (this tree): re-measured 88.60 / 600 / 150 on this body and took no
-   other shot: every spelling the note lists below was already measured here. Closed.
-   Round 488 (this tree): re-measured 88.60 / 600 / 150. Lever
-   c-cast-sum-with-the-offset-term-first-flips-a-global-pointer-base does NOT
-   transfer: spelling the counter store as an offset-first cast sum,
-   *(u8*)(index * MENU_SLOT_PRIM_STRIDE + (u32)g_Menu->pPrimBuffer + 0x130C) = 0,
-   is BYTE-IDENTICAL to the paren form (the slot offset is a strength-reduced
-   invariant, so it comes first regardless, exactly as round 463 says). Closed.
+// Best: 88.60% at 600 bytes, which IS retail's size (0x21F5C..0x221B4), 150 insns.
+// The same body as func_801E6CFC above, with the MP half's own constants:
+// pEntry[index+0x10] / pEntry[index+0x13] are lbu, counters 0x130C/0x130D, tables
+// D_801EA03C/40/44/48, poly offsets 0x6E0/0x780, digits[7+i]. The digit load must be
+// written (pEntry + index)[0x10] (round 313): that is retail's base-first
+// addu s5,v1; pEntry[index + 0x10] gives the mirrored addu and 88.47%.
+// This body's register plan IS retail's - s0 = i, s1 = the slot offset (gcc CSEs every
+// index * 0x87C into it), s2 = the masked index, s3 = n, s4 = the raw index - and so
+// is its instruction count. The residual is ten instructions, five per half:
+// (a) four mirrored counter addresses: retail "addu a0,a2,s1" before the call and
+//     "addu a0,a0,s1" after it, this body "addu a0,s1,a0" and "addu v1,s1,v1";
+// (b) the pPrimBuffer load takes a0 where retail has a2, so the prim base reads
+//     "addiu a2,s1,2712 / addu t1,a2,a0 / addu a2,t1,a2" where retail has
+//     "addiu v0,s1,2712 / addu v0,v0,a2 / addu a2,v0,a2" - the same instructions;
+// (c) that prim-base pair sits at the HEAD of the if body (retail has it after the x
+//     and 0x1000 stack stores), so the y load (D_801EA040) comes out before the x
+//     store instead of after it.
+// Measured dead ends, do not re-spend runs (all in this tree unless a round says so):
+// - the slot offset in a source VARIABLE does give the base-first addus but loses the
+//   whole register plan: 73.43 / 588, plus 76.25, 71.04, 70.93 and 67.48 for variants.
+// - inlining the whole prim expression (no primOffset / pPrims locals), six spellings
+//   including the (u32) cast and the "slot + 0xA98" grouping: 88.44 / 584 (16 bytes
+//   short) down to -15..-20 points; (POLY_FT4*) (u8*) (primOffset + (u32)pPrimBuffer)
+//   + ... is 82.95 / 608 with 68 differing lines.
+// - embedded-assignment temps for the counter read and the prim base: 82.70 / 612;
+//   the full twin shape (plus continue and a pCounter variable): 82.57 / 612; a
+//   pCounter pointer local for the two pre-loop zero stores: 88.62 / 608.
+// - the double-negated offset, (u8*)pPrimBuffer - -(index * MENU_SLOT_PRIM_STRIDE):
+//   80.13 / 624, because the shared index turns the negation into a negu per site
+//   (lever b-the-double-negation-that-buys-base-first-costs-negu-when-the-index-is-shared).
+// - the offset-first cast sum for the counter stores is BYTE-IDENTICAL (round 488), and
+//   so is reading the counter into a u8 local before the prim statements.
+// - ROUND 632: writing all six counter sites as an ARRAY SUBSCRIPT over the product,
+//   ((u8*)g_Menu->pPrimBuffer)[index * MENU_SLOT_PRIM_STRIDE + 0x130C], is
+//   BYTE-IDENTICAL to the paren form - the legitimiser canonicalises it (lever
+//   a-addu-index-first-is-the-legitimiser), so residual (a) is not a parenthesis
+//   question and the MEM base cannot be flipped from C.
+// - preset screened round 450: gcc-2.7.2-psx 85.20, 2.7.2-cdk will not compile this
+//   unit, so XenoMenu260 is right and the unit needs no split.
+// - two 4-minute permuter runs from this body and from a variant found only new_var
+//   temporaries and one nonsense constant reuse (base 1150 -> 1050), so this is not a
+//   random-edit problem. Treat the park as closed: the source shape is right and the
+//   operand order is the allocator's.
+/*
 void func_801E6F5C(u8 index, u8* pEntry) {
     u8* pPrims;
     s32 primOffset;
@@ -307,8 +300,10 @@ void func_801E6F5C(u8 index, u8* pEntry) {
             n++;
         }
     }
-}
-*/
+}*/
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E6F5C);
+
+
 
 void MenuLoadSlotCharacterNameTexture(s32 index, u8* pEntry, s32 arg2) {
     RECT rect;
