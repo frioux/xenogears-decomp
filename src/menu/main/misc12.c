@@ -179,6 +179,11 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E6CFC);
    MenuDrawSlotResourceSprites idiom in menu/main/misc11_r2_b) is 88.62 / 608 / 152 - slightly
    worse, so the inline paren form stays. The residual is still the mirrored addu operand order
    in the loop bodies and where the prim-base pair lands.
+   Round 599 (this tree): re-measured 88.75 / 608 / 152 on this body. One new spelling measured:
+   keeping the primOffset local but inlining the prim base at the argument,
+   (POLY_FT4*)((u8*)(primOffset + (u32)g_Menu->pPrimBuffer) + ...), is 82.95 / 608 / 152 with 68
+   differing lines - the base does move into the middle of the argument evaluation, but the whole
+   counter/prim register plan collapses, so BOTH locals stay. Park closed.
 void func_801E6CFC(u8 index, u8* pEntry) {
     u8* pPrims;
     s32 primOffset;
