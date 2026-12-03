@@ -547,6 +547,15 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3E98);
      order, so keep it.
    - Presets for the residual: gcc 2.7.2-cdk 86.68; plain 2.7.2 cannot
      compile this unit's C.
+   ROUND 617: re-measured this body live: 90.65% / 1040 / 260 (retail 1028 /
+   257), the note is live. The equal path's `move v0,s1` cannot be bought from
+   the compare order: the early-return form `if (frame == prevFrame) return
+   prevFrame;` and its reversed spelling `if (prevFrame == frame) ...` both
+   invert retail's branch (`bne s1,v0,<body>` + `j <epilogue>` + the `move` in
+   the delay slot) and both land on 259 / 1036 / 90.63 - the fold goes v0 -> s1
+   either way, so the layout is gcc's block ordering, not the operand order.
+   `pArg->prevFrame = frame;` is byte-identical to `= level;` here (1040 / 260 /
+   90.65), so the store's source is not where the surplus sits.
 s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
     BattleMisc22Image *pSource;
     BattleMisc22Rect srcRect;
