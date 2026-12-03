@@ -959,6 +959,20 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA1D4);
 // order suggests - retail's case-2 block starts with the `lui v0,0x8888` of the divide) measures
 // 96.25 / 376 / 94 / 82 differing lines: 4 instructions OVER retail, because the inline index is
 // recomputed at each of the three uses (`addiu v0,a3,1` three times). Judge it dead by the size.
+// ROUND 589: shared-pseudo body re-measured 95.76 / 368 / 92 (48 lines) and the per-case split
+// 93.13 / 356 / 89 (49 lines); both notes hold. The split's 3-insn gap now has a NAMED cause and
+// it is NOT the load order the note above proposed: with the split, case 0 and case 1 STILL get
+// the same pair (pMenu a0, value a2), so their two hit blocks cross-jump into ONE tail block
+// ('j end / sw a2,20348(a0)' targeted by both `bne`s); case 1's store leaves the loop, its continue
+// arm folds into the loop's bottom test and retail's `j test` / `addiu value,value,1` + separate
+// test block disappear. Retail's case 1 is {value a0, pMenu a1, biv a2} and this build's is
+// {pMenu a0, biv a1, value a2}, so only a DIFFERENT hand-out for case 1 can stop the merge.
+// Measured dead this round on the split body: putting `j = D_801E9820[i];` BEFORE the pMenu load in
+// case 1's body is BYTE-IDENTICAL (356 / 89 / 93.13) - sched2 picks the loop's two-load order, so
+// the brief's "the load order is the whole job" reading is not reachable from source order; an
+// explicit `s32 next = i + 1; while (next < 0x1E) { ... i++; next++; ... }` = 91.99 / 352 / 88
+// (value is still a2, and the loop loses one more insn); two separate `continue` arms (one per
+// test) = 80.22 / 376 / 94.
 /*
 void func_801CA480(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
@@ -999,6 +1013,8 @@ void func_801CA480(s32 a0, s32 a1) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA480);
+
+
 
 
 
