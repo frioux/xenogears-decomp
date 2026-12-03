@@ -517,6 +517,29 @@ extern RECT D_800ADE9C[];
 // 61.54 / 1628 / 407; plain &rect instead of pRect 63.05.
 // Presets: 2.6.0 66.33, -G0 63.05; 2.7.2-cdk and -O3 do not compile this unit (cc1 exit 33 on
 // another function).
+// PARKED round 604: 63.63%, 1780 / 1952 bytes, 445 / 488 instructions - body unchanged, re-measured.
+// THE 0xAC ANCHOR IS REACHABLE, and this is how: an explicit u_char* under-base
+//   u_char *pPrim = (u_char *)&g_FieldTextBoxes[index] + 0xAC;
+// compiles to exactly retail's shape (proved with cc1_probe.sh on this unit):
+//   la $17,g_FieldTextBoxes+172 (0xAC) ... addu $17,$16,$17 with $16 = index*0x498,
+//   then 'addu $4,$17,24' for background.drawModes[0] and 'addu $4,$17,36' for [1],
+//   and the direct-indexed scalar stores still come out in retail's three-instruction
+//   form 'sh $2,g_FieldTextBoxes+1008($16)' (assembler expands it through $at).
+// So the recipe for the next round is: keep every pointer argument as
+// (TYPE *)(pPrim + delta) with delta = absolute_offset - 0xAC, and keep every scalar
+// field store spelled g_FieldTextBoxes[index].<field> = v (never through a pointer,
+// never through pPrim, or gcc folds it and the at-triple disappears).
+// The deltas that the retail object shows: background.drawModes[0] 0x18, [1] 0x24,
+// tiles[0] 0x30, tiles[1] 0x40; borders.drawModes1[0] 0x50, drawModes2[0] 0xC8,
+// sprites1[0] 0x140, sprites2[0] 0x208; cursor 0x2D0 (drawModes 0x2D8 / 0x2E4,
+// sprites[0] 0x2F0, sprites[1] 0x304); continueArrow 0x318 (drawModes 0x31C / 0x328,
+// sprites[0] 0x334, sprites[1] 0x348); portrait 0x380 (drawModes 0x384 / 0x390,
+// polys[0] 0x398, polys[1] 0x3C0). Retail also starts two of its later pointers from
+// sym+0x1EC (the border sprite base that is still live in a register) instead of from
+// sym+0xAC, so a couple of group deltas there read 0x240 / 0x258 / 0x280 off 0x1EC.
+// Probe answer worth keeping: '(u_char *)&box.background.drawModes[0] - 0x18' does NOT
+// work - gcc cancels the -0x18 against the +0x18 of the first use and the base comes
+// back out as sym+0xC4.
 /*
 void FieldTextBoxInitializePrimitives(int index) {
     int i;
