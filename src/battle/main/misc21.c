@@ -1928,8 +1928,36 @@ s32 BattleFreeBlock(BattleBlockPool* pPool, BattleBlock* pBlock) {
     pBlock->inUse = 0;
     return index;
 }
-/* Round 552 (redo): 85.01%, 728 bytes vs retail's 720 / 182 insns vs 180.
-//    Two real findings on top of the 75.12% body, both kept here:
+/* Round 583: 95.83%, 712 bytes vs retail's 720 / 178 insns vs 180 (the body in
+// git at f7591945c's parent measured 94.33% at retail's EXACT 720/180 - it is the
+// same body without the tableOffset temp; keep it in mind as the linkable shape).
+//    Five changes this round, each measured (85.01 -> 90.47 -> 92.35 -> 94.33 -> 95.83),
+//    ported from lib_gear's closed twin func_801DF7F4:
+//    1. `flags &= 1;` ON THE PARAMETER, not a flagA local: retail masks it in place
+//       (`andi s6,s6,0x1`, s6 = a3) and the whole callee-saved hand-out follows.
+//    2. the inverted NULL test with TWO pseudos (`pLoaded` tested, `pBlock` filled):
+//       retail's `lw v0,-4(s0)` / `beqz` / `addu v1,v0,zero` join copy.
+//    3. the 3rd parameter IS the frame cursor (`u16* pFrame`, header read through
+//       ((BattleAnimData*)pFrame)), so retail's `addiu s1,s1,0x18` is in place and
+//       the prologue/header block (`lhu 6(s1)`, `lhu 0xC(s1)`, `lhu 0xA(s0)`, ...)
+//       now matches retail instruction for instruction. There are no C callers.
+//    4. `pBlock->opcode = pBytes[n];` BEFORE `pBlock->tag = tag;` - that one swap
+//       put our fill block at retail's size (182 -> 180 insns, 728 -> 720 bytes).
+//    5. `tableOffset = pFrame[0];` into a temp before the curFrame/endFrame stores
+//       (found by the permuter, 1430 -> 1104; semantics unchanged) - retail's
+//       `lhu v0,0(s1)` sits between the tag/opcode stores and the two `sh`.
+//    Residual, ONE class, both halves: retail reads the 5th (stack) argument with
+//    `lbu t0,0x58(sp)` and needs a delay-slot `nop`; `u32 tag` gives `lw` (no nop,
+//    gcc fills the slot with the opcode lbu) and that is exactly the 2 instructions
+//    / 8 bytes we are short. `u8 tag` makes gcc copy the argument to a fresh stack
+//    slot: 724/181 at 91.73%, and a `u8 tagByte = tag;` local 728/182 at 93.12%, so
+//    both are measured dead ends. Everything else - prologue, saved set ($s0-$s8,
+//    $fp ordering), loop tail, both free tails, the frame size 0x48 and the only
+//    spilled local (`limit` at 0x10(sp)) - is retail's.
+//    The free tails still read the queued block into $a1 where retail's fill uses
+//    $v1 (retail's two arms got different registers; ours coalesced both onto $a1).
+//    Two findings from the older body, still true:
+//    1. BUG in every version before round 552:
 //    1. BUG in every earlier version of this body: the loop tail was
 //       `pFrame += 3` on a u16*, i.e. +6 bytes after the +2 of the p70 half, so
 //       8 bytes a pass where retail advances 6 (`addiu s1,s1,2` then `+0x4`).
@@ -1954,6 +1982,8 @@ s32 BattleFreeBlock(BattleBlockPool* pPool, BattleBlock* pBlock) {
 //       flagA=s8, 0xFF=s6, endFrame=s7, and pSprites keeps a second register
 //       ($s5) alive across the preheader where retail walks s0 itself.
 //    lib_gear's identical func_801DF7F4 is parked too. */
+// Round 583: 95.83%, 712 bytes vs retail's 720 / 178 insns vs 180 (prior body: 94.33% at retail's exact 720/180).
+/*
 s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, u32 tag) {
     BattleBlock* pBlock;
     BattleBlock* pLoaded;
@@ -2062,7 +2092,9 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
         pSprites++;
     }
     return 0;
-}
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2434);
+
 
 
 
