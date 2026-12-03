@@ -1935,6 +1935,21 @@ void MenuCreateListWindow(u_char arg0, u_char arg1) {
 // downstream of it - retail reloads `page` twice in the render loop and keeps it in $s2 across the
 // filter loop (a memory-allocated pseudo with loop.c hoisting its reload), ours has a register free
 // for it ($s7) precisely because our body is 14 instructions smaller.
+// ROUND 627 re-measured 95.01% / 2768 bytes / 692 vs 706 insns (unchanged) and closed residual A
+// with a slot-by-slot comparison rather than a guess. The two objects' sp-offset histograms are
+// IDENTICAL over the whole function: rect/digitCodes/text at 0x18/0x20/0x28 (both sides' only
+// address-ofs are addiu $r,$sp,24/32/40), the same 14 spill slots 0x30..0x98 with the same access
+// count per slot, and the same 6 stores to page at 0x50. The ONE difference is page's reads: retail
+// has 3 (one before the scan loop, then one INSIDE each render-loop arm at .L801DED94/.L801DEDC4),
+// ours has 2 (the same pre-scan read plus one load hoisted into $s7 for the whole render loop).
+// Retail's frame is therefore exactly ours plus 8 bytes between its last spill slot and its save
+// area (ours saves 0xA0..0xC4, retail 0xA8..0xCC, incoming arg4 at 0xD8 vs 0xE0) with NOTHING at
+// 0xA0 - and P2 showed a named local gets the lowest free offset at expand time (its dead pad took
+// 0x30), so an object ABOVE the 14 spills can only be a 15th spill that reload allocated and then
+// deleted: a pressure artifact of the 6 render-loop instructions and 8 cross-jumped id-check
+// instructions we are short, i.e. residual A is downstream of B/C and no declaration can reach it.
+// Retail's ori $v0,0x5 in the bnez delay slot of the arg4 test (one 5 shared by both arms) is what
+// our single page != 5 already produces. Body stays parked.
 /*
 s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     RECT rect;
@@ -2161,6 +2176,8 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     return count;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DE5CC);
+
+
 
 
 
