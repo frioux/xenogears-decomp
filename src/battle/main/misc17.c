@@ -1137,110 +1137,10 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092784);
 
 
 
-/* 89.40% (1256 bytes against retail's 1336, 314 insns vs 334), frame 0x30 = retail's, four
-//    callee-saved against retail's five. Re-measured this round by un-parking and diffing.
-//    WON THIS ROUND (two levers worth having in levers.md):
-//    1. THE HEAD AND BOTH PACKAGES ARE NOW INSTRUCTION-IDENTICAL. The digit split is
-//       `u8 tens = arg1 / 10; digits[0] = tens; digits[1] = arg1 - tens * 10;` - one scalar
-//       local. `arg1 % 10` puts the multiply on the ANDI'd copy of the quotient, and a bare
-//       `arg1 - digits[0] * 10` makes cc1 RELOAD the element (`lbu v1,16(sp)`); only the
-//       scalar gives retail's `sb q,16(sp)` / `andi v0,v0,0xff` / sll-addu-sll / `subu
-//       a1,a1,v1` with arg1 RAW on the left.
-//    2. Tail index: the per-store read of g_BattlePrimStartIndex has to be a volatile
-//       LVALUE. A `volatile s32 *pPrimIndex` local scores 89.40 but pays one shared `la`
-//       (a1) plus 16 `lw 0(a1)`, i.e. 14 instructions short of retail's 16
-//       `lui v1,%hi / lw v1,%lo(v1)`. MEASURED DEAD: the same volatile cast spelled inline at
-//       all 16 sites (identical - cc1 cse's the ADDRESS of a volatile MEM into one la); a
-//       second symbol g_BattlePrimIndexWord at 0x800CCB34 declared plain s32 (cse folds all
-//       16 reads into ONE: 65.97%, 1044 bytes, 261 insns); the same second symbol declared
-//       volatile (this one DOES give retail's exact per-store lui+lw and 324 insns, but
-//       sched2 then interleaves two store groups at a time - load,load,chain,chain,store,store
-//       - for 70.71%, where retail's tail is in strict source order). So the last 16
-//       instructions need a per-store two-instruction reload that sched2 leaves in order:
-//       volatile is the only spelling that re-reads, and it reorders.
-//    3. `n` as a second induction variable (`for (i = 0, n = -1; i < 7; i++, n++)` with
-//       D_800C3DE1[n]): reproduces retail's `li s2,-1` and its `addiu s2,s2,1` in the bnez
-//       delay slot plus the un-folded D_800C3DE1 reloc, but costs a sixth callee-saved
-//       register (frame 0x38 against retail's 0x30) and measures 88.92%. Without it the -1
-//       folds into the reloc (D_800C3DE0) and that read's addu takes s0.
-//    4. The latch: retail re-materialises the pitch per iteration (`lui v0,0x20; addu s3,s3,v0;
-//       addu s1,s1,v0`, 3 insns) where this body hoists 0x200000 into a callee-saved register
-//       (1 insn). Same one-register story as (3): retail spends its five slots on i, x1, x2,
-//       n and arg1 and rematerialises the constant.
-//    Residual, all named: 16 (the tail index reads above), 2 (the folded D_800C3DE1 / -1 pair),
-//    2 (the hoisted pitch), 1 (the queue byte index gives `addu v0,s0,v0` where retail is
-//    base-first `addu v0,v0,s0`, and `move s0,zero` sits in the beqz delay slot in retail and
-//    later here). */
-// 93.92% (1336 bytes, 334 insns = EXACTLY retail's size and count), frame 0x38 against retail's 0x30.
-//    WON THIS ROUND (89.40 -> 93.92, size now exact): the tail's 16 stores reproduce retail's
-//    per-store lui %hi/lw %lo reload of the packet index AND its serial order when (a) the index
-//    comes from a second volatile s32 extern at the same address 0x800CCB34 (g_BattlePrimIndexWord,
-//    declared in this file only: splat rejects a second name at one address) and (b) the pool is written through a 'volatile
-//    BattlePacketPool *'. Measured: a volatile POINTER local gives one hoisted la plus 16 lw 0(a1)
-//    (89.40); a plain non-volatile symbol read is cse'd to ONE load (67.26); without the volatile
-//    pool sched2 hoists the next volatile read above the previous store and interleaves two chains
-//    (330 insns, 95.05, order right only inside each chain). So volatile store = scheduling
-//    barrier, volatile symbol read = the per-store reload.
-//    Loop: two counters (for (i = 0, n = -1; i < 7; i++, n++), D_800C3DE1[n]) give retail's
-//    li s2,-1 plus addiu s2,s2,1 in the bnez delay slot and keep the reloc at D_800C3DE1 unfolded;
-//    without n the -1 folds into the addend (%hi(D_800C3DE1-0x1)) and the bytes differ.
-//    RESIDUAL, named: the pitch 0x200000 is hoisted into $s4 where retail rematerialises
-//    lui v0,0x20 in the latch (+1 insn) and that hoist is the sixth callee-saved (retail is
-//    s0=i, s1=x1, s2=n, s3=x2, s4=arg1 and nothing else, so arg1 takes $s5 and the frame is 0x38).
-//    Measured dead: swapping the two increments, the 0x200000 decimal spelling (both 93.9x, still
-//    hoisted); dropping n (frame 0x30, 330 insns, 95.05, but the D_800C3DE1 addend folds). Also
-//    left: 16 addu v1,v1,v0 where retail is addu v0,v0,v1 (addu operand order lever, untried);
-//    the queue byte gives addu v0,s0,v0 for retail's base-first addu v0,v0,s0 (1); retail re-reads
-//    g_BattleGraphicsWork for the final sb 0x66F (2, tied to the register count); the tail's
-//    li a2,0x80 / andi a1,s4,0xff sit after the two sb's here instead of before (ordering); and
-//    the reloc NAME differs on all 16 stores (g_BattlePrimIndexWord vs g_BattlePrimStartIndex at
-//    one address), so a perfect body still needs check_bin.sh, not objdiff.
-//    RAW: g_BattleCommandQueue[i + 0x2C4] indexes a byte 0x2C4 into a BattleCommandQueueState
-//    (misc1.c defines that struct in its own .c; a header move would fix the spelling).
-// ROUND 583: re-measured 93.92% / 1336 bytes / 334 insns (retail's exact size), frame 0x38 against retail's 0x30.
-// The whole residual is the pitch: retail rematerialises lui v0,0x20 per iteration in the add pair, this body
-//    hoists 0x200000 into $s4, which pushes arg1 from $s4 to $s5, makes the frame 0x38, and produces the 16 addu
-//    v1,v1,v0 tail operand orders and the two tail li orders as side effects. Two mechanisms measured dead this
-//    round, both still hoisting the constant:
-// 1. (0x2A << 16) + i * (0x20 << 16) written inline at both call sites (no accumulator): gcc 2.6.0 does NOT
-//    strength-reduce a multiply by a power of two, it emits sll s1,s0,0x15 + lui + addu + sra per iteration -
-//    92.12% / 1320 bytes / 330 insns. So retail's add pair is a front-end += accumulator, not a giv.
-// 2. the two += split into the two blocks (x1's add before the if, x2's after) so each constant has ONE use:
-//    still hoisted - 92.99% / 1332 / 333.
-// move_movables runs before strength_reduce, so a front-end accumulator's invariant constant is always a movable
-//    WHILE THE LOOP HAS A LOOP NOTE - round 629 closed it by writing the scan as a goto back edge instead (see the
-//    note below); the pressure-artifact reading above was wrong.
-/* PARKED 96.52% at retail's EXACT 1336 bytes / 334 insns, 142 differing lines in TWO groups
-//    (round 629). ROUND 629 closed the whole loop residual (93.92 -> 96.52) with the round-583
-//    GOTO-BACK-EDGE lever: the pitch constant 0x200000 was loop.c's movable into $s4 (a sixth
-//    callee-saved register, frame 0x38, arg1 pushed to $s5); spelling the seven-iteration cell scan
-//    as `i = 0; x2 = 0x1A << 16; n = -1; x1 = 0x2A << 16; cell: ... i++; n++; if (i < 7) goto cell;`
-//    leaves no loop note, so move_movables never runs and the latch rematerialises retail's
-//    `lui v0,0x20 / addu s3,s3,v0 / addu s1,s1,v0`. The frame is retail's 0x30 and the saved set is
-//    retail's five (s0 = i, s1 = x1, s2 = n, s3 = x2, s4 = arg1). The declaration order matters:
-//    i, x2, n, x1 is the only order that puts `move s0,zero` in the first beqz's delay slot and
-//    `li s2,-1` before `lui s1,0x2a`.
-//    Also won this round: `((u8 *)g_BattleCommandQueue + i)[0x2C4]` (base-first tree) gives retail's
-//    `addu v0,v0,s0`, where `g_BattleCommandQueue[i + 0x2C4]` gives `addu v0,s0,v0`; and the last
-//    store written through the GLOBAL (`g_BattleGraphicsWork->pPacketPrims[0x66F] = 1;`) instead of
-//    the pWork local, which is what makes gcc reload the global after the volatile store - the two
-//    instructions this body was short (332 -> 334).
-//    WHAT IS LEFT, both named:
-//    1. 16 store sites: retail is `addu v0,v0,v1` (index register as the destination, pool base as
-//       the source), this body `addu v1,v1,v0` with the same two values and the same ten-instruction
-//       shape. A commutative-add allocation tie - the index and the base both die at the add. Spelled
-//       as `pool->gouraudQuads[idx]` (base-first tree). Not tried: the index-first C tree
-//       idx * 0x24 + (u8 *)pool + 0x5F8, which needs the volatile pool for the per-store reload.
-//    2. One ordering hunk at the tail head: retail has `li a2,0x80`, `li a3,0x34` and
-//       `andi a1,s4,0xff` BEFORE the two `sb`s and loads g_BattleGraphicsWork AFTER the prim index
-//       load; this body emits all four a few slots later. Moving `x = arg1 * 4 + 0x80;` above the two
-//       stores is byte-identical (measured this round), so the position is not source-order
-//       controllable here.
-//    The 32 lines of R_MIPS_* reloc difference are the documented alias: the tail reads the packet
-//    cursor through g_BattlePrimIndexWord (a volatile s32 alias of g_BattlePrimStartIndex declared in
-//    this file only, because splat rejects a second name at 0x800CCB34). The linked bytes are
-//    identical, so this body needs check_bin.sh rather than objdiff once group 1 closes.
-//    RAW: g_BattleCommandQueue is indexed 0x2C4 bytes in (misc1.c owns that struct). */
+// PARKED 99.52% / 1336 bytes / 334 insns = retail's exact size and count, and the instruction stream is IDENTICAL (objdump -dr of both objects with the reloc lines excluded diffs empty). The only residual is the reloc NAME on the 16 tail stores: retail names g_BattlePrimStartIndex, this body reads the packet cursor through g_BattlePrimIndexWord, its volatile alias at the same address 0x800CCB34. THAT ALIAS CANNOT LINK: splat emits a symbol into linker/undefined_syms_auto.battle.txt only when a .s references it, so the alias is dropped even with allow_duplicated:True added to both lines in config/symbol_addrs.battle.txt (tried; the file regenerated without it) and make build dies on an undefined reference. So the body is re-parked instead of left live.
+// The body below is that 99.52 body. To finish it: give the alias a real undefined_syms entry, or find a cursor spelling that makes cc1 re-form lui/lw per store through g_BattlePrimStartIndex itself.
+// Measured dead on this body: a volatile word read through the array (94.24% / 1272 bytes / 318 insns - cc1 keeps the array base in t2 for the two lbu's and reuses it for all 16 loads, losing 16 instructions) and a plain word read (69.82% / 1040 / 260 - one load for all 16 stores).
+// What WON this round, 93.92 -> 99.52 in three steps: (1) the 16 stores spelled (idx + array)->field, not array[idx].field - pointer-plus-index builds the index-first add tree, which is what makes cc1 hand retail's addu v0,v0,v1; (2) pWork = g_BattleGraphicsWork; and x = arg1 * 4 + 0x80; placed AFTER the two display-state sb's - that step alone is 97.48 -> 99.52, because retail materialises li a2,0x80 / li a3,0x34 at the block head and loads $a0 in the index load's delay slot; (3) nothing else - POLY_F4 is 0x18 bytes, so flatQuads\[2\] already has retail's stride (LINE_F4 is 0x1C and measures 95.81, do not 'fix' it).
 /*
 void func_80092B74(u8 arg0, u8 arg1) {
     BattleGraphicsWork *pWork;
@@ -1289,46 +1189,48 @@ drawSlotCell:
         goto drawSlotCell;
     }
 cellsDone:
-    pWork = g_BattleGraphicsWork;
     g_BattleDisplayState->spriteColumnPrimStart = g_BattlePrimStartIndex[0];
     g_BattleDisplayState->spriteColumnPending = 1;
     x = arg1 * 4 + 0x80;
+    pWork = g_BattleGraphicsWork;
     idx = g_BattlePrimIndexWord;
-    ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads[idx].x0 = 0x80;
+    (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads)->x0 = 0x80;
     idx = g_BattlePrimIndexWord;
-    ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads[idx].y0 = 0x34;
+    (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads)->y0 = 0x34;
     idx = g_BattlePrimIndexWord;
-    ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads[idx].x1 = x;
+    (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads)->x1 = x;
     idx = g_BattlePrimIndexWord;
-    ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads[idx].y1 = 0x34;
+    (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads)->y1 = 0x34;
     idx = g_BattlePrimIndexWord;
-    ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads[idx].x2 = 0x80;
+    (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads)->x2 = 0x80;
     idx = g_BattlePrimIndexWord;
-    ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads[idx].y2 = 0x3C;
+    (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads)->y2 = 0x3C;
     idx = g_BattlePrimIndexWord;
-    ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads[idx].x3 = x;
+    (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads)->x3 = x;
     idx = g_BattlePrimIndexWord;
-    ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads[idx].y3 = 0x3C;
+    (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads)->y3 = 0x3C;
     idx = g_BattlePrimIndexWord;
-    ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads[idx].x0 = x;
+    (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads)->x0 = x;
     idx = g_BattlePrimIndexWord;
-    ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads[idx].y0 = 0x34;
+    (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads)->y0 = 0x34;
     idx = g_BattlePrimIndexWord;
-    ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads[idx].x1 = 0xF0;
+    (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads)->x1 = 0xF0;
     idx = g_BattlePrimIndexWord;
-    ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads[idx].y1 = 0x34;
+    (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads)->y1 = 0x34;
     idx = g_BattlePrimIndexWord;
-    ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads[idx].x2 = x;
+    (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads)->x2 = x;
     idx = g_BattlePrimIndexWord;
-    ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads[idx].y2 = 0x3C;
+    (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads)->y2 = 0x3C;
     idx = g_BattlePrimIndexWord;
-    ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads[idx].x3 = 0xF0;
+    (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads)->x3 = 0xF0;
     idx = g_BattlePrimIndexWord;
-    ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads[idx].y3 = 0x3C;
+    (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads)->y3 = 0x3C;
     pWork->pPacketPrims[0x66C] = g_BattlePrimStartIndex[0];
     g_BattleGraphicsWork->pPacketPrims[0x66F] = 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092B74);
+
+
 
 
 
