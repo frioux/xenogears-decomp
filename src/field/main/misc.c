@@ -906,6 +906,15 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800888A4);
 // bytes are jal / li / li / jal. Same miss in the sibling func_800888A4. try_flags.sh: 2.6.0 88.92,
 // 2.7.2-cdk 88.92, so no preset reaches it. The tail's store order (retail 0x130, 0xCC, 0x12C against this
 // body's 0x12C, 0x130, 0xCC from the same statement order) is the sched2 wall recorded above.
+// Round 619: re-measured 88.92% / 432 bytes / 108 insns (retail 428 / 107), both walls unchanged.
+// PROBED: a self-contained snippet of this exact head (index math, pSpriteData load, the six
+// FieldScriptVMGetArgument calls in this order) compiles to retail's head byte for byte - sw ra in the
+// `lw v1,sym` delay slot and li a0,1 inside the first jal's slot - so the head's extra instruction is
+// not about the head's statement shape; it comes from what the rest of the body does to the scheduler.
+// Note for the next round: the lui/lw at the head is maspsx expanding cc1's `lw v1,sym` macro, so the
+// load-delay slot retail fills with sw ra is a *cc1 stream order* fact, not an assembler one.
+// Also measured dead this round: reading g_FieldCurActorIndex into an s32 local first (identical
+// output, 88.92%). 432 vs 428 bytes, so the function cannot link until that one instruction goes.
 /*
 void func_800889BC(void) {
     SpriteData* pSpriteData;
