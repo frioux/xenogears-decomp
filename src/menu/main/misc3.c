@@ -782,6 +782,20 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C9EF4);
 // func_801CA5F0's case-split lever does nothing here; declaration order of pMenu/i/j in three
 // orders byte-identical; case 0 phase 2 as pointer-first gives 70 rows / 94.47% (fixes pMenu's
 // register but loses retail's `sll v1,a1,2` dispatch slot in case 0 phase 1).
+// Best attempt: 94.80% (684 bytes / 171 insns = retail's EXACT size and count), up from 94.74:
+// the TYPED subscript g_Menu->menuUnk2->cardStatus[i / MENU_CARD_SLOT_COUNT] replaces the
+// (u8*)&...cardStatus[0] cast and emits retail's base-FIRST addu v0,v1,v0 in case 2 (the cast
+// form is index-first) - the same lever that closed func_801CA480's case 2 this round.
+// NOTE the parked body is the 684-byte one; an older 676-byte / 169-insn body scores 95.61 on
+// objdiff's fuzzy number but merges two of retail's six 'sw 0x4F7C' sites, so it can never link.
+// NAMED RESIDUAL, unchanged in class from the notes above: (1) case 0 phase 2 - retail loads
+// menuUnk2 in place over the dead g_Menu register ('lw v1,812(v0)' after 'lw v0,g_Menu') and puts
+// its 'move a0,v1' AFTER both bltz compares; this build takes v0 for menuUnk2, v1 for selectedSlot
+// and steals the move into the bltz delay slot (measured: pointer-first spelling 94.47); (2) case 1
+// - the same a0/a2 mirror as func_801CA480 plus its dispatch delay slot ('lui v0,0x8888' in retail,
+// 'addiu a1,a1,-3' here); (3) case 2's exit store 'j end; sw v0,20348(a0)' block is anchored one
+// block later than retail's. All three are the shared-pMenu-pseudo hand-out that func_801CA480's
+// park note works through - read that note before retrying them.
 /*
 void func_801CA1D4(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
@@ -845,7 +859,7 @@ void func_801CA1D4(s32 a0, s32 a1) {
         break;
     case 2:
         i = a1 - 3;
-        if (((u8*)&g_Menu->menuUnk2->cardStatus[0])[i / MENU_CARD_SLOT_COUNT] != 0) {
+        if (g_Menu->menuUnk2->cardStatus[i / MENU_CARD_SLOT_COUNT] != 0) {
             if (i >= 0) {
                 g_Menu->menuUnk2->selectedSlot = i;
             } else {
@@ -861,6 +875,8 @@ void func_801CA1D4(s32 a0, s32 a1) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA1D4);
+
+
 
 
 // Best attempt: 95.71% (368 bytes = retail's exact size, 92 = 92 insns; 48 differing
