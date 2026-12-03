@@ -1044,6 +1044,9 @@ extern u_short g_FieldP1ButtonsReleased;
 // direct cast in both loops 89.45 / 1452 / 363; that plus pString in the order loop
 // 92.06 / 1468 / 367; pString in the order loop with pBuffer through pString
 // 90.40 / 1440 / 360 (0x60 frame); the round-505 baseline 91.62 / 1420 / 355.
+// PARKED 95.91% (round 587 re-measured, unchanged from round 531): 1452 bytes against retail's 1448, 363 instructions against 362, frame 0x58 (matches). The one surplus instruction is in the ORDER loop's draw block: retail keeps the prim address in $a2 (addu a2,s0,a3 / addu a2,a2,s7, the pOt store in the jal delay slot, then move a2,s2 at the END), so its $t0 is free to hold the 0xff000000 mask across both ands and is reused for the base re-form; this body puts the prim address in $t0 and copies i into $a2 at the top of the block, so $t1 has to carry the mask AND the re-formed base and the mask is re-materialised (lui t1,0xff00, +4 bytes). The nine other diff rows are the t0/t1 numbering that follows. Everything else - both GetTPage/SetDrawMode pairs, the latches, the 4-box loops, the eight stores and their order - is instruction-identical.
+// Round 587 measured, both new: naming the addPrim argument alone (u_long* pDrawMode used by addPrim, the masked value still written as its own full address expression) is 92.55 / 1424 / 356 - the named local makes gcc coalesce the address pseudo with the masked value, so six instructions vanish (same failure as the round-531 (a) variant which also reused it for the mask); and hoisting the masked value into a u_long primAddr local assigned AFTER the addPrim line is BYTE-IDENTICAL to this body (95.91 / 1452 / 363), so the store order does not decide the register.
+// Diagnosis unchanged: this is the local allocator handing $a2 to the i copy instead of to the prim address. Giving the prim address a2 would free $t0 for the mask and close the whole function; the round-531 (b) variant (primAddr local assigned BEFORE addPrim) does reach retail's exact 1448 / 362 but hoists ctx*12 into the bnez delay slot (92.72).
 /*
 void func_8008004C(u_long* pOt, int ctx) {
     s32 order[4];
@@ -1147,6 +1150,8 @@ void func_8008004C(u_long* pOt, int ctx) {
     addPrim(pOt, (u_long*)&D_800B1DF4[g_FieldCurRenderContextIndex][0]);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8008004C);
+
+
 
 
 
