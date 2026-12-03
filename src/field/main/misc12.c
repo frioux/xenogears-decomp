@@ -28,74 +28,42 @@ extern s32 g_FieldPartyActorSlots[];
 // that follows an index through it; read the pointer through a plain lvalue instead.
 #define FIELD_ACTORS (*((FieldActor**)(void*)&g_FieldActors))
 
-/* 97.96% (1076 bytes, retail 1080 - ONE instruction short). Parked attempt.
-   The switch dispatch is not the residual: gcc already emits retail's three-insn
-   form `lui at,%hi(tbl); addu at,at,v0; lw v0,%lo(tbl)(at)`, differing only in the
-   table symbol (the objdiff jump-table exception). The whole residual is the
-   load-delay `nop` after `lw s0,0x4C(v1)` in the case 2 arm, and it is a
-   SCHEDULING placement, not a source order. Retail's arm is: index scaling, then
-   `lui a0,%hi(g_FieldActors); lw a0; lui a1,%hi(g_FieldScriptVMCurActor); lw a1;
-   addu v1,v1,a0; lw s0,0x4C(v1); nop; lhu v0,0x1E(s0); lhu a0,0x1E(a1)` - the two
-   pointer loads ADJACENT and the base load deferred below the index's last `sll`.
-   Every build measured here loads the base BEFORE that `sll` and the cur-actor
-   pointer AFTER `lw s0`, so gas has a free slot and no nop is emitted (4 bytes
-   short, so the jump-table exception cannot carry it either).
-   ROUND 408 measurements: cur-first body (below) 97.96; target-first
-   `pTargetActor->solidRange + g_FieldScriptVMCurActor->solidRange` 97.72 (its two
-   `lhu` order and the addu operand order DO match retail, the two pointer loads
-   are still displaced); FIELD_ACTORS non-volatile lvalue + target-first 97.72, so
-   the volatile read is not what pins the schedule. The unit's own cc1 on the
-   built .i with -fno-schedule-insns AND -fno-schedule-insns2 emits the SAME order
-   (base load first, cur load right after `lw s0`), so no sched1/sched2 flag
-   reaches it either. Presets: 2.6.0-psx 95.27, 2.7.2-cdk-psx 96.74 (it too emits
-   the cur load after `lw s0`), -O3 does not compile this unit. Unit stays Default:
-   under cdk 8 matched neighbours fall (FieldSceneStartDIPInterpolation 49.82,
-   FieldScriptSetSceneScaleInterpolation 84.06, FieldScriptVMWaitWhileSceneFlagSet
-   90.24, FieldScriptSetCurActorRotationTowardPartySlot 90.41, FieldGetCameraDirection
-   98.75), under 2.6.0 five do (FieldScriptVMWriteCurCharacterID 82.00,
-   FieldScriptPlayAnimationAndClearFlag16 84.29, FieldScriptVMHandlerGetActorDirection
-   85.00, FieldScriptSetSceneDIPInterpolation 89.09, FieldScriptSetCurActorRotationTowardActor
-   94.63). Earlier rounds tried operand order, u16 range locals, block-scoped
-   pointer locals, an element-pointer local, a sum temp, x/z assigned first,
-   do/while(0) around the arm, volatile reads, and THREE decomp-permuter runs.
-   What got it this far: a local pointer for the shared tail (the original keeps it
-   in call-clobbered a2 and re-reads the global after FieldGetVec2Angle and in the
-   arrival arm, so those statements must name g_FieldScriptVMCurActor directly) and
-   separate block-scoped rotation variables per arm.
-   ROUND 429 re-measured from the un-parked body: 97.96% (1076 bytes) stands. Two
-   spellings the above did not cover. Target-first written as
-   `(FIELD_ACTORS + FieldScriptVMGetActorIndex(1))->pActorData` with
-   `pTargetActor->solidRange + g_FieldScriptVMCurActor->solidRange` gives 97.72 at
-   the same 1076 bytes: its lhu pair and addu operand order DO reach retail's, the
-   two pointer loads still do not, so the base load stays above the index's last
-   `sll`. And making the cur-actor read volatile
-   through a cast pointer does NOT pin that load ahead of `lw s0` - it is still
-   sunk into the load-delay slot - so the placement belongs to the scheduler and
-   is not reachable from source order.
-   REDO LANE re-measure: 97.96% / 1076 bytes stands, and the two spellings this round
-   re-tried change nothing structural. Operands reversed to
-   `pTargetActor->solidRange + g_FieldScriptVMCurActor->solidRange` gives 97.72: its
-   lhu pair and `addu a0` operands then DO match retail's, but the cur-pointer load
-   still sinks below `lw s0,0x4C(v1)` and fills that load-delay slot, so the arm is
-   still one instruction short. A pointer local for the cur actor assigned before the
-   sum (`pCurActorData = g_FieldScriptVMCurActor;`) compiles byte-identically to the
-   cur-first body (97.96): gcc CSEs the global and schedules it to its single use.
-   The whole 4-byte gap is retail's nop after `lw s0`, which exists only because
-   retail's cur-pointer load sits above the `addu`; no C statement order emits it.
-   ROUND 552 re-measured both spellings from the un-parked body: cur-first 97.96 and
-   target-first 97.72, both 1076 bytes / 269 insns against retail's 1080, so the gap
-   is ONE 4-byte load-delay nop. It is now pinned to one construct: retail's object
-   holds the CUR pointer's address load ABOVE the `addu v1,v1,a0` (`lui a1,%hi` /
-   `lw a1,%lo` between `lw a0,g_FieldActors` and the addu) and its value use LAST
-   (`lhu a0,0x1E(a1)` after `lhu v0,0x1E(s0)`), so `lw s0` has nothing to fill its
-   slot. In the target-first build cc1 puts the whole pair after `lw $16,76($3)` and
-   the address `lui` is what fills the slot (build/src/field/main/misc12.c.s shows
-   the same order, so this is cc1, not gas reorg); in the cur-first build the cur
-   `lhu` fills it. gcc-2.7.2-cdk with this target-first body is 96.50, so an address
-   hoist split out of the load is not a preset difference either. No scheduling
-   switch is available to try: Default is -O2 -G8 and build.ninja carries no
-   -fschedule-insns, so the round-408 -fno-schedule-insns test only proved the OFF
-   direction, and 2.6.0 (95.27) / cdk (96.74-96.50) are both worse. Left parked. */
+/* 98.11% / 1080 bytes (retail 1080 EXACT) / 270 insns. Parked attempt.
+   FIELD ROUND 601 - the 97.96% / 1076-byte wall of rounds 408-552 was ONE missing
+   instruction, and the round-408 "scheduling, not source order" conclusion was
+   right only about the *residual*: an empty `do { } while (0);` BETWEEN the
+   `pTargetActor = ...` statement and the radius call (a block boundary, the
+   h-empty-do-while lever) buys that instruction and lands retail's exact 1080
+   bytes. Without it cc1 schedules the cur-actor pointer load into the load-delay
+   slot of `lw s0,0x4C(v1)` and the arm is 4 bytes short (unlinkable, 97.96).
+   WHAT IS LEFT is 6 rows inside the case-2 arm's single basic block, all one
+   permutation: retail loads BOTH addresses before the `addu v1,v1,a0` and keeps
+   the last index `sll v1,v1,0x2` first of the group, so its slot filler is a nop
+   after `lw s0` and its lhu pair reads target-then-cur (`lhu v0,30(s0)`,
+   `lhu a0,30(a1)`, `addu a0,v0,a0`); this body loads g_FieldActors one slot
+   EARLY (above that sll), sinks the cur load below `lw s0` (so the nop lands
+   after the CUR load) and reads the lhu pair cur-then-target. Same instruction
+   multiset, same 1080 bytes, same callee-saved map.
+   MEASURED THIS ROUND, none better: target-first operand order + barrier
+   97.20% / 1084 (adds a second nop); FIELD_ACTORS() lvalue instead of the plain
+   volatile global - byte-identical 98.11; `s16 targetRange = pTargetActor->solidRange;`
+   before the barrier with the sum over the local 97.37% / 1080; decomp-permuter
+   4 min / -j2 PERMUTER_BETTER base=505 best=407 whose only change is DELETING the
+   barrier (i.e. the 1076-byte unlinkable body) - rejected, the barrier is the
+   instruction. Earlier rounds (re-read, not repeated): pointer locals for
+   cur/element, a sum temp, x/z assigned first, a barrier AROUND the arm,
+   volatile casts, -fno-schedule-insns both ways, 2.6.0-psx 95.27,
+   2.7.2-cdk 96.74/96.50, three permuter runs on the 1076-byte body.
+   tools/rounds/levers.md carries this wall as
+   c-a-second-operands-address-load-hoisted-above-the-first-operands-addu-is-not-source-reachable;
+   the residual is sched2's within-block placement of two independent address
+   loads, and both operand orders give it mirrored.
+   What got it this far: a local pointer for the shared tail (the original keeps
+   it in call-clobbered a2 and re-reads the global after FieldGetVec2Angle and in
+   the arrival arm, so those statements name g_FieldScriptVMCurActor directly) and
+   separate block-scoped rotation variables per arm. */
+INCLUDE_ASM("asm/field/nonmatchings/main/misc12", func_80099AC0);
+
 /*
 int func_80099AC0(int arg0) {
     FieldActor* pFieldActor;
@@ -137,6 +105,7 @@ int func_80099AC0(int arg0) {
             return 0;
         }
         pTargetActor = g_FieldActors[FieldScriptVMGetActorIndex(1)].pActorData;
+        do { } while (0);
         radius = FieldGetVec1Magnitude(g_FieldScriptVMCurActor->solidRange + pTargetActor->solidRange);
         x = CONV_TO_GTE(pTargetActor->position.vx);
         z = CONV_TO_GTE(pTargetActor->position.vz);
@@ -197,8 +166,10 @@ int func_80099AC0(int arg0) {
     g_FieldScriptVMCurActor->rotation.vx = rotation;
     g_FieldScriptVMCurActor->rotation.vy = rotation;
     return -1;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc12", func_80099AC0);
+}
+*/
+
+
 
 void FieldScriptVMWriteCurCharacterID(void) {
     FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), g_FieldScriptVMCurActor->characterId);
