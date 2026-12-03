@@ -623,6 +623,33 @@ void BattleResetActorDrawState(u8 arg0) {
 // (s0..s3) live there, so it is not the register-pressure story the older notes tell.
 // Unchanged residuals from round 575: the double lbu of targetSlotId, and
 // 'andi v0,s2,0xff + sll v0,v0,0x6' where retail reuses the value masked into $a1.
+// PARKED 98.10% (2444 bytes / 611 insns against retail 0x984 = 2436 / 609). Round 624.
+// NEW BEST, and it names where the surplus lives: the three tail calls take a MASKED
+// s32 local ('s32 slot;' assigned 'slot = arg0;' between the panelActive store and the
+// 'if (q[0x2E3])' test) instead of arg0. 97.99 -> 98.10 with the same 2444 bytes, and it
+// REMOVED the round-615 duplicate 'andi s0,s2,0xff' (levers a-merged-tail-duplicated-
+// into-the-previous-unconditional-jumps-slot: reorg copied the merge block's first insn
+// into the bnez clamp's delay slot, so that park could never reach 2436). Measured on the
+// way: 'u8 slot' (not s32) is 98.05 / 2448, because the u8 local makes gcc copy arg0 into
+// a temporary ('addu a0,s2,zero' in the beqz slot) and then MASK TWICE from it; an s32
+// local holding the already-masked value is the shape that keeps retail's single extension.
+// 'slot = arg0 & 0xFF' and 'slot = arg0;' are byte-identical, so the plain assignment stays.
+// A named u16 pointer local for the mask table ('pMask = D_800C3234;' before the loop,
+// '& pMask[i]') is BYTE-IDENTICAL to the array form - gcc folds it back, so the loop's
+// a1/a2 swap (retail a1 = table, a2 = i; this body the mirror) is not reachable that way.
+// Remaining surplus, now exactly TWO instructions, each named:
+//   (a) +1: the charId == 4 block still recomputes the extension ('andi v0,s2,0xff' before
+//       'sll v0,v0,6') where retail reuses the a1 it masked in the charId == 7 bne delay
+//       slot ('sll v0,a1,6'). Buying it needs the masked value live in a caller-saved
+//       register across both blocks; 'slot' is callee-saved and is assigned after them, so
+//       the only C route is a second local assigned before the charId == 7 test - untested.
+//   (b) +1 net: the tail loop still hoists '&g_BattleSlotFlags[arg0 * 8]' into $s3
+//       ('lui s3 / addiu s3', 2 insns) where retail re-forms it through $at per access
+//       (1 insn); the named-byte-offset spelling is byte-identical (round 575), so this is
+//       an allocator hand-out: the body has $s3 free there, retail does not.
+//   Offset with the opposite sign and unchanged: retail's double 'lbu 0x3c' of targetSlotId
+//   (this body hands it to one lbu via the s32 v local).
+// Left a stub: 2 instructions over retail's .size, so no spelling of this body can link.
 /*
 void func_80080160(u8 arg0) {
     u8 gauge;
@@ -630,6 +657,7 @@ void func_80080160(u8 arg0) {
     s32 i;
     s32 rowOffset;
     u8 *pQueue;
+    s32 slot;
     s32 v;
 
     g_BattleCommandQueue[0x2EA] = 1;
@@ -808,6 +836,7 @@ void func_80080160(u8 arg0) {
     g_BattleDisplayState[0xAF] = 0;
     ((BattleWork *)g_BattleDisplayState)->panelMode[arg0] = 0;
     ((BattleWork *)g_BattleDisplayState)->panelActive[arg0] = 0;
+    slot = arg0;
     if (g_BattleCommandQueue[0x2E3] != 0) {
         i = arg0 * 8;
         g_BattleSlotDisplayValue[i] += g_BattleCommandQueue[0x2D4];
@@ -816,12 +845,12 @@ void func_80080160(u8 arg0) {
         }
     }
     g_BattleSoundEnabled = 0;
-    BattleNoOpCallback(arg0, 0x100);
+    BattleNoOpCallback(slot, 0x100);
     if (g_BattleCommandQueue[0x2DE] != 0 || g_BattleExitState != 0) {
         BattleFreeStringTableAE();
         BattleFreeStringTable96();
-        BattleResetActorDrawState(arg0);
-        BattleReleaseEffectSlotIfChar4(arg0);
+        BattleResetActorDrawState(slot);
+        BattleReleaseEffectSlotIfChar4(slot);
     }
     // g_BattleSlotDisplayValues is the 11 u16 before the countdown timers; retail
     // forms one base off the timers symbol (read at -0x16) rather than two.
@@ -830,6 +859,8 @@ void func_80080160(u8 arg0) {
     D_800C4928 = 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_80080160);
+
+
 
 
 
