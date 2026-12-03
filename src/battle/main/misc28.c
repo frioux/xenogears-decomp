@@ -279,6 +279,26 @@ void BattleActorFaceTarget(BattleSpriteState *pActor) {
 //    (split per axis, shared mag) are 90.30 / 596 bytes / 149 insns - the explicit
 //    (u16 sub << 20) >> 20 casts are what give retail's sll/sra 0x14 pair, so the
 //    delta has to stay s32.
+//    Round 6xx REDO lane: re-unparked and re-measured at 98.03 / 600 bytes / 150
+//    insns with this body, and one fresh spelling family tried - __builtin_abs
+//    BEHIND the do-while barrier (round 419's failure blamed reorg hoisting the
+//    rate sll past the bgez, so the barrier was the obvious candidate): both blocks
+//    `do { mag = __builtin_abs(delta); } while (0);` is 97.13 / 596 bytes / 149
+//    insns. The barrier does keep `sll a1,v0,2` ahead of the bgez, so the builtin
+//    now gives retail's abs triple in BOTH blocks (bgez / move rd,X / negu rd,rd),
+//    but the abs expansion introduces its own pseudo: delta's home moves to $a0 in
+//    the y block and to $a3 (turn's register) in the z block, which deletes the z
+//    turn copy `move a3,v0` and costs the byte. `mag = __builtin_abs(mag);` after
+//    the do-while copy is BYTE-IDENTICAL to the delta form (copy-propagation folds
+//    them), so the builtin's extra pseudo is unavoidable. Combined with 553's
+//    per-block results, __builtin_abs cannot be paid for anywhere in this body.
+//    The base body keeps retail's delta homes ($v1 in y, $v0 in z) and all copies
+//    at retail's exact size; what is left is pure operand choice in the abs
+//    (negu v0,v1 against negu v0,v0; negu a3,a3 against negu a3,a1) plus the z
+//    block's v0/v1 swap, i.e. the same 98.03 wall as world_map/misc12
+//    func_80090FB4 (lever a-ternary-abs-over-a), and a fourth permuter run
+//    (1390 iterations, base=296 best=198) reproduces last round's &vec pointer
+//    local, which hand-ports byte-identically.
 /*
 void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
     SVECTOR rot;
@@ -358,6 +378,7 @@ void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
     pSprite->step.z = out.vz << 7;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc28", func_800B65B0);
+
 
 
 void BattleActorSetDirectionTowardPosition(BattleSpriteState *pSprite) {
