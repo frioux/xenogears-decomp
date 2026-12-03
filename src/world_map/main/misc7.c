@@ -746,7 +746,29 @@ s32 func_800813E8(s32 index) {
     pSlot->state = 0;
     return 1;
 }*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800813E8);
+s32 func_800813E8(s32 index) {
+    WorldMapSlot *pSlot = &g_WorldMapSlots[index];
+    u32 posX;
+    u32 posY;
+    u32 posZ;
+
+    g_WorldMapRotationMatrixValid = 0;
+    *(volatile u32 *)&pSlot->shakeAmount = 0x1000;
+    posX = g_WorldMapPlayerPosition.x;
+    posY = *(volatile u32 *)&g_WorldMapPlayerPositionY;
+    posZ = *(volatile u32 *)&g_WorldMapPlayerPositionZ;
+    do { } while (0);
+    g_WorldMapFadeLevel = 0x78;
+    g_WorldMapCameraTarget = posX;
+    g_WorldMapScrollTargetX = posX;
+    g_WorldMapCameraTargetY = posY;
+    g_WorldMapScrollTargetY = posY;
+    g_WorldMapCameraTargetZ = posZ;
+    g_WorldMapScrollTargetZ = posZ;
+    *(volatile s16 *)&pSlot->command = 1;
+    pSlot->state = 0;
+    return 1;
+}
 
 
 
