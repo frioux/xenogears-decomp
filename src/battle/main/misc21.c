@@ -1004,6 +1004,16 @@ typedef struct {
 // s8 local, and swapping the `|` operands - all byte-identical to the shipped text.
 // Preset note: this unit compiles with the same cc1 (gcc 2.6.0) as lib_gear/main/main,
 // so the twin's percentages port exactly.
+// Round 593: un-parked this body, re-measured 97.43% / 4888 bytes / 1221 insns = retail's
+// exact 4888 / 1222 (one nop stands where retail's tenth `addu s6,s0` copy is), then ran the
+// permuter on it (4 min, -j2, 1000 iterations): PERMUTER_BETTER 4926 -> 4546, and its one
+// substantive edit is CORRECT code - the scale channel's tail re-reads `pObject->opcode & 0xF`
+// where the rotation/translation channels keep their `opcode` local, so `opcode = pObject->opcode;`
+// before that switch and `(opcode & MASK)` in its tail is the symmetric spelling (opcode is not
+// written by any scale arm). Ported and measured: 97.75% (higher) but 4880 bytes / 1219 insns -
+// TWO instructions SHORT of retail, so it cannot link; rejected and this exact-size body kept.
+// Frame is 0xB0 here against retail's 0xB8 and the four parameter homes come out a0/a2/a3/a1
+// against retail's a0/a1/a2/a3, i.e. the same allocno hand-out that the residual below describes.
 /*
 s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
     s32 result;
