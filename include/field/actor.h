@@ -292,7 +292,7 @@ typedef struct {
     /* 0x68 */ SVEC prevPosition;
     /* 0x6E  */ u_short stuckFrameCount; // Frames run without moving; gives up at 0x41
     /* 0x70  */ u_short hideModeParam; // Argument of the set-hide-mode script instruction
-    /* 0x72  */ u_short curYPos;
+    /* 0x72  */ s_short curYPos; // retail reads it with lh (signed) in field/main/misc6 func_8009E574's tail
     /* 0x74  */ u_char canInteract;
     /* 0x75  */ u_char parentActorId;
     /* 0x76  */ u_short moveSpeed;

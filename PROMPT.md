@@ -151,7 +151,11 @@ reached 84 KB and the tracker 1 MB.
 ### Reading the yield
 
 Every third round, read `python3 tools/rounds/next_round.py --stats` and the last three
-rows. Per class, over its last 20 lanes: under 0.1 matches per lane means that class is
+rows. **Rounds 617-623 measured the two bands apart:** 23 lanes on 96%+ parks produced one
+match, while four hand-built `redo` lanes on the lowest-percentage long-idle parks
+(80-86%) produced no match but moved 7.5 points and two mechanisms. So about one round in
+three should be hand-built with `--brief-file` on the low band (`redo` procedure: re-measure,
+fresh `m2c_draft.sh`, `twin_for.py`) rather than taken from the planner's 99%-first sort. Per class, over its last 20 lanes: under 0.1 matches per lane means that class is
 at its floor for now - pass `--kind` to the planner to leave it out for ten rounds and
 say so. Never run a round with no matching lanes while any class has eligible entries.
 When every class is exhausted or cooling down, run `big` lanes: they are slow but they
