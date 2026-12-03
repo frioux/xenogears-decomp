@@ -478,6 +478,14 @@ void BattleBuildMatrixFromThreeVectors(MATRIX *pMatrix, SVECTOR *pA, SVECTOR *pB
 // after the two argument moves, ours base->$v0, li->$v1 with li v0,4096/sw 0x1C hoisted to the top
 // of the block; primIndex takes the dying base register in both. Same creation-order tie the note
 // above describes, and gcc cannot be made to expand the constant before the address.
+// R587 re-measured 89.98% at retail's exact 228 bytes / 57 insns on the current body. Two new
+// spellings measured dead this round: the early-return shape (if (g_BattleSlotDrawSuppressed != 0)
+// return; with the tail at function scope) compiles to the identical object, 89.98; and the preset
+// is confirmed right by try_flags.sh - cdk -G0 89.98 (unit preset), cdk -O1 38.05, cdk -O2 -G8 46.12,
+// cdk -O3 rejects the body, plain 2.7.2 -O2 -G0 43.32, 2.6.0 44.68. The residual is unchanged and is
+// two things: the base-vs-0x8000 register mirror (retail base->v1 / li 0x8000->v0, ours the mirror),
+// and the li 0x1000 + sw 0x1C pair, which sched1 hoists to the top of the tail block where retail keeps
+// it after the second load. Load multiset, argument multiset, frame and byte count are all retail's.
 /*
 void func_800BB9D4(void) {
     s32 *pViewTrans;
@@ -502,6 +510,8 @@ void func_800BB9D4(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB9D4);
+
+
 
 // The animation-task tick's state half: the switch fills the two group positions for
 // the current state, the depth-cued block nudges the slot vectors along the gap, and the
