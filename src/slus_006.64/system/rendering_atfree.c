@@ -284,6 +284,10 @@ typedef struct {
 //  - the third is the work-buffer store: retail is `lui s0,%hi(g_GfxCurWorkBuffer) / lw s0,0(s0)` then `lui at,%hi / sw v0,0(at)` (2 insns for the store), ours reuses the load's base (`sw $2,%lo(g_GfxCurWorkBuffer)($3)`, 1 insn). Note the note's (b) (third %hi in the corner block) must be balanced by one instruction ours has that retail does not; that is where the old 'three short' reading came from.
 // So 377 = 374 + 2 copies + 1 at-re-form, and the copies are a local-alloc coalescing choice: ours merges drawTileX into tileX only because tileX dies at its own `subu $6,$0,$6` (the arm reads the SOURCE, as retail's `negu a0,a2` does), i.e. the source is live past the copy point for width/height and gcc still copied those two - the tie is per-pseudo, not per-spelling.
 // Measured this round, a full scored run, byte-identical (92.59 / 1496 / 290 differing lines): declaring the four draw* locals AFTER width/height instead of before (pseudo order), so declaration order is not the tie-breaker either. No new lever; nothing ported.
+// PARK round 632 re-measured under XenoRenderingAtfree (cdk -G0): 92.59% / 1496 bytes / 374 insns (retail 1508 / 377). The round-497 and round-586 notes above are the current account; these are the two new measurements.
+// - THE FRAME HOLE IS REAL AND REPRODUCIBLE, and worth almost nothing (diagnostic only): retail-s vars region is 72 bytes with 12 DEAD bytes at 0x50-0x5B between rot (0x48) and z (0x5C). Declaring an unused addressable 12-byte local between rot and z makes this body-s frame retail-s exact 0x98 (vars=72) and puts the ten saved-register slots at retail-s 0x70-0x9C, instruction for instruction - and scores only 92.67%, because the frame is 18 lines out of 377. It is dead code, so it was not kept. Conclusion: retail-s source did have a 12-byte addressable object before z/flag (the round-497 note-s "three lost spill slots", or a local of the sibling-s kind), it explains the frame and the saved set, and it is not the score.
+// - MEASURED DEAD this round: the four copies as ternaries (drawWidth = ((spriteFlags >> 3) and 1) ? -width : width; same for drawTileX, drawHeight, drawTileY) 90.05 / 1504 / 376 - one instruction gained, three points lost, reverted.
+// - Everything else is the round-497 list unchanged: the two missing draw copies, the element-0 %hi re-form, the g_GfxCurWorkBuffer $at re-form, the prim-block lbu order, the sb-visible delay slot. No new lever in sight, and the copies are pure local-alloc coalescing: do not re-run the permuter (four runs in round 348, everything past 3802 was wrong code).
 /*
 void func_8001E3D8(SpriteData* pSpriteData, void* pArg) {
     SpriteFrameData* pFrameData;
@@ -470,6 +474,8 @@ void func_8001E3D8(SpriteData* pSpriteData, void* pArg) {
     } while (++i != ((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E3D8);
+
+
 
 
 
