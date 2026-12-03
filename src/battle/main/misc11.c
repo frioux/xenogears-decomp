@@ -362,6 +362,7 @@ void BattleAllocDrawBuffer(void) {
 
 // Round 490: re-measured 91.24% / 468 bytes / 117 insns (unchanged). One new datum: `u8 digits` measures 90.09% / 476 / 119, so the digits counter stays s32. The named blocker is unchanged: the mfhi result is spilled to t3 (global_alloc "Spilling reg 11") where retail has v0, because retail completes the third 0xFF store before the mfhi.
 // Round 505: re-measured 91.24% / 468 bytes / 117 insns == retail's count. New datum: moving 'n = v / 100' ABOVE the three 0xFF stores gives byte-identical output (cc1 normalises the order), so the split 'retail sb t2,10(v0) before mfhi' cannot be bought with source order - it is sched2/reorg choosing ours: fill the lw delay slot with 'move a0,zero' and put the sb in the beqz slot. Parked.
+// Round 629: re-measured 91.24% / 468 bytes / 117 insns (== retail's count). Two new datum, both no help: the source byte written as 'D_800D2C0C[i*2-4]' is byte-identical to '[(i-2)*2]' (91.24), and the three 0xFF stores as a chained 'p[8]=p[9]=p[10]=0xFF' through a pEntry local drops to 79.96% / 432 bytes / 108 insns (it merges/reshapes the stores), so the three separate statements are load-bearing. Named residual unchanged: mfhi lands in t3 (spill slot, global_alloc 'Spilling reg 11') where retail has v0, so ours puts the third sb in the beqz delay slot and retail puts 'move a0,zero' there; every downstream register mirror follows. Not a source-order question (cc1 normalises it, round 505) and not a preset (cdk 93.74).
 /*
 void func_8007FF14(u8 arg0) {
     s32 i;
@@ -947,6 +948,7 @@ void BattleSetActorFlag34(u8 index) {
 //   (b) THE MASK THE INNER TEST COMPARES AGAINST IS AN `s32` LOCAL MASKED ONCE IN THE PREHEADER: `s32 target;` + `target = arg0 & 0xFF;` before the do/do gives retail`s `andi s0,s3,0xff` in the preheader and `beq v0,s0`; a `u8 target` is coalesced to arg0 and re-masks at the use (`andi v0,s2,0xff` inside the loop, 305 insns), and no local at all 305. 89.97 -> 90.08 with the insn count 306 = retail.
 // Open residual, 118 differing lines, all allocation/scheduling. Read it as ONE tie, not many: the random-loop preheader has three loop-live values (&buf, the 0xFF digit, the masked target) and retail hands them s1/s2/s0 while ours hands them s0/s1/s2 - a cyclic 3-rotation of pseudos that are each referenced once, so the quotient `floor_log2(refs)*refs/live_length` ties and the hand-out falls to processing order; the s0/s1/s2 sites all follow from it. Second residual is the trailing wait loop, where ours hoists the 0x2DB test into an entry test and jumps back to the body from the g_BattleExitState test while retail keeps one three-test block at the bottom. Smaller leftovers measured: `li v1,0xff` / `li s0,0xa` order in the fill-loop setup, `move s0,zero` out of the beqz delay slot, and the BattleRollActorActionCondition argument chain (retail loads the queue into v0, ours into a2).
 // Round 505: re-measured 90.08% / 1224 bytes / 306 insns (== retail's count, unchanged). Three new measurements, all worse - do not repeat: (1) dropping the pQueue local for plain g_BattleCommandQueue[...] gives 312 insns / 90.04% (six extra lui/lw base reloads), so pQueue is load-bearing; (2) the fill loop as for(i=0;i<0xB;i++){slot=i;...} loses retail's move s1,s0 copy and its addiu in the beqz slot - 89.63%; (3) the tail wait loop as for(;;)+three breaks gives 309 / 88.77%, so the && chain is the right spelling. Named residual unchanged: the queue base load is hoisted across the BattleSlotBitMask call (retail reloads after it and uses the pre-call base for the 60(v0) read).
+// Round 629: 90.08 -> 90.15% / 1224 bytes / 306 insns (retail's exact size), 118 -> 116 differing lines, with one edit: the fill-loop preheader as 'i = 0; pBuf = buf;' instead of 'pBuf = buf; i = 0;' (retail's 'move s0,zero' precedes 'addiu s2,sp,24'). New datum, do not repeat: an empty 'do { } while (0);' barrier after the random-target do/do is 307 insns / 89.74% / 145 lines (it does not re-rank the trio, it adds a branch). Residual unchanged and read as ONE hand-out: the FILL loop's trio already lands retail's way (i=s0, slot=s1, pBuf=s2) but the random-target loop's trio is rotated (retail buf=s1, 0xFF=s2, target=s0; ours buf=s0, 0xFF=s1, target=s2), i.e. the second group re-uses the first group's vacated registers in the other order - lever a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step applies, park on the arithmetic. Plus two reorg items: our 'addiu s0,s0,1' (slot = i++) is emitted before the BattlePairTargetable call where retail puts it in the beqz delay slot, and the trailing wait loop still hoists the 0x2DB test into an entry test.
 /*
 void func_80080C94(u8 arg0) {
     u8 info[8];
@@ -970,8 +972,8 @@ void func_80080C94(u8 arg0) {
     BattleClearSlotFlag15A1(arg0);
     BattleRollActorActionCondition(arg0, info, g_BattleCommandQueue + arg0 * 0x40 + 0x2A);
     if (info[0] == 1 || info[0] == 2) {
-        pBuf = buf;
         i = 0;
+        pBuf = buf;
         while (i < 0xB) {
             slot = i++;
             if (BattlePairTargetable(arg0, slot) != 0) {
