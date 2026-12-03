@@ -154,6 +154,9 @@ typedef struct {
 extern WorldMapActor *g_WorldMapSlots;
 extern WorldMapRoot *g_WorldMapGroups;
 extern u8 g_WorldMapPlayerPosition[];
+// Scalar alias, same reason as g_WorldMapCameraRotScalar: an array base keeps the
+// address in a register, where the scalar folds to one lui/lw off the symbol.
+extern s32 g_WorldMapPlayerPositionScalar __asm__("g_WorldMapPlayerPosition");
 extern u32 g_WorldMapPlayerPositionY;
 extern u32 g_WorldMapPlayerPositionZ;
 extern u16 g_WorldMapScriptStateIds[];
@@ -755,112 +758,6 @@ int WorldMapUpdateSlotStateMachine(int index) {
     return 1;
 }
 
-/* 97.97% (148 bytes = retail's 37 insns), round 311. The store tail is now
-   retail's exactly, down to `li v0,1` before `sh zero,0x20(v1)` and
-   `sw zero,0x50(v1)` in the jr delay slot. The lever is the one measured on the
-   twin WorldMapInitCameraTargetsAtPlayerPosition below: the command store belongs INSIDE the do-block as
-   its last statement, not after the block - that is what keeps `li v0,1` alive
-   in v0 across the six target stores while the `sh v0,4(v1)` stays at the
-   store's own position.
-   The only remaining delta is the register rotation: retail keeps pActor in v1
-   with the three player-position values in a0/a1/a2, ours takes a2 for pActor
-   and v1/a0/a1 for the values. Reading g_WorldMapPlayerPositionZ inline at both
-   stores, reading all three inline, and loading posZ just before its stores all
-   leave pActor in a2, so it is an allocator tie, not a spelling.
-   Round 333 re-measured 97.97 (148 bytes) and killed the remaining spellings
-   for the rotation: `pActor` declared after the three value locals, a two
-   statement `pActor = &g_WorldMapSlots[index];` instead of the declaration
-   initialiser, and s32 instead of u32 values all measure 97.97 unchanged, while
-   dropping the posZ alias costs the load order (96.62 - the alias is
-   load-bearing, keep it). A 4-minute permuter run from this body (2502
-   iterations, base=75 best=75) found nothing - the second run on it. The delta
-   is one register swap (pActor v1 <-> posZ a2) over an otherwise byte-identical
-   stream, i.e. local-alloc's tie-break. Parked.
-*/
-/* 97.97% (148 bytes = retail's 37 insns), round 311. The store tail is now
-   retail's exactly, down to `li v0,1` before `sh zero,0x20(v1)` and
-   `sw zero,0x50(v1)` in the jr delay slot. The lever is the one measured on the
-   twin WorldMapInitCameraTargetsAtPlayerPosition below: the command store belongs INSIDE the do-block as
-   its last statement, not after the block - that is what keeps `li v0,1` alive
-   in v0 across the six target stores while the `sh v0,4(v1)` stays at the
-   store's own position.
-   The only remaining delta is the register rotation: retail keeps pActor in v1
-   with the three player-position values in a0/a1/a2, ours takes a2 for pActor
-   and v1/a0/a1 for the values. Reading g_WorldMapPlayerPositionZ inline at both
-   stores, reading all three inline, and loading posZ just before its stores all
-   leave pActor in a2, so it is an allocator tie, not a spelling.
-   Round 333 re-measured 97.97 (148 bytes) and killed the remaining spellings
-   for the rotation: `pActor` declared after the three value locals, a two
-   statement `pActor = &g_WorldMapSlots[index];` instead of the declaration
-   initialiser, and s32 instead of u32 values all measure 97.97 unchanged, while
-   dropping the posZ alias costs the load order (96.62 - the alias is
-   load-bearing, keep it). A 4-minute permuter run from this body (2502
-   iterations, base=75 best=75) found nothing - the second run on it. The delta
-   is one register swap (pActor v1 <-> posZ a2) over an otherwise byte-identical
-   stream, i.e. local-alloc's tie-break. Parked.
-*/
-/* Round 397: the -da dump (tools/gcc-2.7.2-psx/cc1 ... -da on the preprocessed
-   unit) proves the residual is not reachable by spelling. pActor's pseudo is
-   TIED to the `lw g_WorldMapSlots` result by the two-address `addu`
-   (addsi3 operand 0 tied to operand 1), so the one real decision is which hard
-   register that load result gets: local-alloc's find_free_reg, processing
-   pseudos in ascending pseudo-number order, hands it `$a2` where retail has
-   `$v1`, and it only avoided `$a0` because the `index` parameter still holds it
-   at the load's birth. Every other pseudo (X/$a0, Y/$a1, the constants/$v0)
-   lands as retail does. The dump's hard-reg set is 2 3 4 5 6 with pActor =
-   10 refs over 20 insns in `$a2`, i.e. one find_free_reg class-order choice.
-   Preset is ruled out for this body: 2.6.0 48.62, 2.7.2-cdk 92.03 against
-   2.7.2's 97.97 (try_flags.sh). Round 397 also measured the three value locals
-   declared Z,Y,X (97.97, unchanged) and the chained
-   `posX = posZ = *(u32 *)g_WorldMapPlayerPosition;` (97.97, unchanged).
-   The percent and byte count are stale-safe: re-measured 97.97 / 148 bytes.
-
-   ROUND 420 re-measured 97.97 (148 bytes) and read the -dl dispositions for this
-   body (cpp -DSKIP_ASM, then tools/gcc-2.7.2-psx/cc1 with the unit flags plus
-   -da -dl): `73 in 6  75 in 4  76 in 6  77 in 4  78 in 5  79 in 3`, with
-   `Hard regs used: 2 3 4 5 6`, `Registers live at start: 4 29 30` and NO
-   `N regs to allocate` line - global-alloc never runs for this single-block
-   function, so the hand-out is local-alloc's alone. 73 is pActor (the
-   `reg/v:SI` plus of the g_WorldMapSlots load 76 and the `index << 7` 75, tied
-   to 76 by addsi3), 77/78/79 are posX/posY/posZ (loads at insns 35/38/41), and
-   the pair that differs is 73<->79: 73 is used 7 times over 20 insns, 79 10
-   times over 18 insns, so the ascending-n_refs hand-out (the 0x1000 constant 80
-   first, then 73, then 77/78/79) IS retail's $v1/$a0/$a1/$a2, and our compile
-   allocated 79 before 73 instead - a quantity-set difference from posZ's extra
-   REG_DEP_ANTI refs, not a spelling of this body. Shapes re-measured this round:
-   the three values as initialised declarations inside the do-block (96.62, posX
-   takes $v1), the chained
-   `g_WorldMapScrollTargetX = g_WorldMapCameraTarget[0] = *(u32 *)g_WorldMapPlayerPosition;`
-   form for all three (85.68 - it also moves the FadeLevel store above the
-   loads), and the body without the posZ alias (96.62).
-*/
-// 97.97% (148 bytes = retail's 37 insns), round 434. Body unchanged from round 420:
-//    the store tail is retail's exactly; the ONLY delta is the pActor register
-//    (retail $v1, ours $a2) and the consequent posZ swap ($a2 / $v1). All 24
-//    differing lines are that one rotation. The -da/-dl analysis in the old note
-//    below (73 = pActor tied to the slots load, 79 = posZ, local-alloc handout)
-//    still stands: the value locals are always allocated before the pointer, in
-//    every spelling measured.
-//    Round 434 measured four new shapes, none better: the same body WITHOUT the
-//    do-block (36.03 - the command store's li sinks and the tail loses retail's
-//    delay slot, so the do-block is load-bearing); pActor replaced by
-//    'g_WorldMapSlots[index].field' at every site, no pointer local (80.41 - cse
-//    keeps one add but the load lands in v0 and the sll moves after it); the whole
-//    statement list inside the do-block with the declaration outside (71.16 - the
-//    slots load sinks into the block); the plain 'posX = *(u32 *)g_WorldMapPlayerPosition;'
-//    without the posZ alias (96.62 - posX/posY then take v1/a0 and the loads keep
-//    retail's order, so the alias is what buys a0/a1 for X/Y but costs the pActor
-//    register). Preset fully screened: 2.6.0 48.62, 2.7.2-cdk 92.03.
-//    PARKED - no spelling of this body moves the rotation.
-// 97.97% (148 bytes = retail's 37 insns), re-measured round 554. Body unchanged from round 420: the store tail and
-// every relocation are retail's exactly; the ONLY delta is the pActor register (retail $v1, ours $a2) and the
-// consequent posZ swap ($a2 / $v1) - all 24 differing lines are that one rotation, and the local-alloc priority
-// analysis in the long note above still stands. Round 554 added two negatives: a 'u32 pos[3]' array for the three
-// components forces a 16-byte frame and 43 insns (78.92) because the array is not kept in registers, and a third
-// 3-minute permuter run from this body (1520 iterations) came back base=75 best=75 - the rotation is a function of
-// the emitted instruction stream, so it is a priority inversion no spelling of this body moves. PARKED - do not
-// brief this rotation again without a -dl/-dg read of pseudo 73 vs 79.
-/*
 int func_8007E450(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
     u32 posX;
@@ -868,27 +765,25 @@ int func_8007E450(int index) {
     u32 posZ;
 
     g_WorldMapRotationMatrixValid = 0;
-    pActor->unk7C = 0x1000;
+    *(volatile u32 *)&pActor->unk7C = 0x1000;
+    posX = *(volatile u32 *)&g_WorldMapPlayerPositionScalar;
+    posY = *(volatile u32 *)&g_WorldMapPlayerPositionY;
+    posZ = *(volatile u32 *)&g_WorldMapPlayerPositionZ;
     do {
-        posZ = *(u32 *)g_WorldMapPlayerPosition;
-        posX = posZ;
-        posY = g_WorldMapPlayerPositionY;
-        posZ = g_WorldMapPlayerPositionZ;
-        g_WorldMapFadeLevel = 0x78;
-        g_WorldMapCameraTarget[0] = posX;
-        g_WorldMapScrollTargetX = posX;
-        g_WorldMapCameraTargetY = posY;
-        g_WorldMapScrollTargetY = posY;
-        g_WorldMapCameraTargetZ = posZ;
-        g_WorldMapScrollTargetZ = posZ;
-        pActor->command = 1;
     } while (0);
+    g_WorldMapFadeLevel = 0x78;
+    g_WorldMapCameraTarget[0] = posX;
+    *(volatile u32 *)&g_WorldMapScrollTargetX = posX;
+    *(volatile s32 *)&g_WorldMapCameraTargetY = posY;
+    *(volatile u32 *)&g_WorldMapScrollTargetY = posY;
+    *(volatile s32 *)&g_WorldMapCameraTargetZ = posZ;
+    *(volatile u32 *)&g_WorldMapScrollTargetZ = posZ;
+    *(volatile s16 *)&pActor->command = 1;
     pActor->pStateFrames = (void *)0x40;
     pActor->state = 0;
     pActor->stateIndex = 0;
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc6", func_8007E450);
+}
 
 
 
