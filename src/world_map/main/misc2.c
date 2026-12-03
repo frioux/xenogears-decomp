@@ -591,6 +591,9 @@ void WorldMapSyncGearRideActors(void) {
 // Also measured: pointer-increment walk 'while (arg1 >= *++pLimit) { zone++; }' 95.07 / 536 / 134 (loses the pre-loop addiu).
 // 
 // What DID close: (1) 'while (pCell[...])' anywhere in the pick loop is inverted by gcc; the goto scan (scanTile/foundTile) makes it a top test with a 'j' back edge and the 'a0 = a1' copy, and writing it on buf[i] (not a pointer) is what makes gcc strength-reduce i into a1. (2) pSrc = ... + 0x200 must be its own statement with the row offset added afterwards (row = zone << 4; pSrc += row), otherwise gcc folds (zone - 1) * 16 into +496 and drops the addiu -1.
+// Round 605: the typed-pointer variant (u8* pSrc/pDst/pEnd) measures 97.19 / 540 / 135 with the same 32 register
+// lines and emits sltu at the latch where retail has slt, i.e. the original compared INTEGERS - keep the s32 spelling
+// below, it is the one that emits retail's slt.
 /*
 s32 func_80075E7C(s32 arg0, s32 arg1) {
     u8 buf[0x10];
@@ -649,6 +652,8 @@ s32 func_80075E7C(s32 arg0, s32 arg1) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc2", func_80075E7C);
+
+
 
 
 
