@@ -450,6 +450,7 @@ void BattleBuildGrey80BlendSpriteColumn2(void) {
         BattleSetPrimGrey80BlendAdd((u8*)((off2 = (i * 2 + g_BattleSpriteColumnWork[0x5D8A]) * 0x28 + 0x51E0) + (s32)g_BattleSpriteColumnWork));
     }
 }
+
 void func_800898F0(u8 arg0) {
     s32 i = 0;
     s32 pitch = 0x20 << 16;
@@ -482,13 +483,6 @@ void func_800898F0(u8 arg0) {
     }
     g_BattleSpriteColumnWork[0x5D8C] = g_BattlePrimStartIndex;
 }
-
-
-
-
-
-
-
 
 void BattleBuildSpritePrimLists(void) {
     BattleDrawSlotSpriteColumns();
