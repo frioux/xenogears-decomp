@@ -700,6 +700,9 @@ extern void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode
 // residual stays what round 523 named: retail gave the callee-saved register to pModelData
 // (3 refs, one of them in loop 1) and kept pScripts (7 refs) in memory, and no source shape
 // flips that.
+// Round 578 redo, NEW BEST 93.14 / 580 / 145 (retail 592 / 148; was 92.87). The one lever that moved it is lever 1, a BLOCK BOUNDARY: wrap the BattleSetNodeModelPart call in the first loop as "do { BattleSetNodeModelPart(pPart, pModelPart); } while (0);" (found by a 4-minute permuter run, base 918 -> 893 on its own metric, 93.14 / 580 / 145 confirmed here). It does not touch the spill residual; it fixes the OTHER hunk: retail's 'move s0,v0' (the BattleCreateModelPart result) comes BEFORE 'move a0,s1', and the barrier is what puts it there. Keep it.
+// Still open, unchanged from the note above: the spill pair. Ours keeps pScripts in $s5 and spills the loop-invariant 'pModelData + 0x10' (addiu in the preheader, 0x18(sp)); retail spills pScripts to 0x18(sp) and keeps the model base in $s4, adding 0x10 per iteration. Spellings measured against that this round, all worse: base named as a local in both the typed (ModelFileHeader::modelParts) and u8* forms, 92.23 / 576 / 144 (the named base itself becomes the 0x10(sp) spill and the body loses an instruction); the full permuter-best body of this run (base taken through '&pModelData', a u16* position local, 2*(2*count)) is 90.24 / 596 / 149 in objdiff even though the permuter scored it 867 - its metric and objdiff's fuzzy % disagree on that shape, and the '&local' construct is not source a programmer would write, so it was rejected.
+// The function has 11 long-lived values for 9 callee-saved registers and two must spill; retail's pick is pScripts + pNode and no spelling yet makes gcc pick the same pair.
 /*
 Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
     u8 *pModelData = (u8 *)pBlock->pModelData;
@@ -729,7 +732,7 @@ Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
         pNodes[i] = pPart;
         if (pDesc[i].modelIndex != -1) {
             pModelPart = BattleCreateModelPart();
-            BattleSetNodeModelPart(pPart, pModelPart);
+            do { BattleSetNodeModelPart(pPart, pModelPart); } while (0);
             BattleAttachModelPart(pModelPart, (ModelPart *)(pModelData - (-((pDesc[i].modelIndex * 0x38) - -0x10))));
         }
         if (pDesc[i].parent == -1) {
@@ -761,6 +764,10 @@ Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
     return pNode;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B38C);
+
+
+
+
 
 
 
