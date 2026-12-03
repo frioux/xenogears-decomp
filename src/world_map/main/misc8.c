@@ -653,6 +653,30 @@ s32 func_8008390C(s32 arg0) {
 
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_80083A00);
 
+// ROUND 612 (best yet: RETAIL'S EXACT SIZE, 0x5E4 = 1508 bytes / 377 insns; objdiff 77.89 percent, 273 differing lines).
+// The 77.89 is the NON-MONOTONE score, not the state: the previous best score
+// (80.36 / 1428 bytes / 357 insns) is 20 instructions SHORT and can never link, so
+// this body is the one to continue from. Two edits reach it from that folded body:
+//   1. every arm stores the view Z through a VOLATILE lvalue
+//      (*(volatile s16 *)&g_WorldMapViewRotationZ = 0;  plain read after it), which
+//      restores retail's per-arm  lui/lh Z / sll 12 / sw 88 / sw 64 quadruple
+//      (the plain store folds to sw zero and costs 18 insns)   [1504 / 376]
+//   2. the g_WorldMapCameraHeight store moves from before blue to AFTER dirZ in
+//      arms 0-3 (arms 4/5 already had it late)                 [1508 / 377 = retail]
+// Edit 2 needs edit 1: with the folded Z there is no lh, so there is no load-delay
+// slot for the cameraHeight store and the same move measures 74.36 / 271 lines.
+// Edit 1+2 is exactly retail's source order; retail fills the Z load's delay
+// slot with the cameraHeight store (lh / lui at / sw v1 / sll / sw / sw), this
+// compiler emits lh / nop / sll / sw / sw / sw instead - ONE nop per arm, and it is
+// the whole remaining family: pure dbr_schedule. Measured on the new body and
+// rejected this round, do not repeat:
+// - the cameraHeight store left in the old position (before blue) with volatile Z:
+//   77.95 / 1504 / 376 (see the older notes below for that whole axis).
+// The older notes below keep their measured numbers but describe the PREVIOUS
+// folded-Z body, not this one (the barriers they name are still load-bearing).
+// measure: tools/scripts/diff_func.sh world_map/main/misc8 func_80083A00
+
+// ---- older notes, measured on the previous folded-Z body ----
 // ROUND 601 (best: 80.36 percent, 1428 bytes / 357 insns against retail's 0x5E4
 // = 1508 bytes / 377; 217 differing lines, down from 353). The 11.24 points all came
 // from LEVER (1), BLOCK BOUNDARIES, in this order - each line is one scored run:
@@ -818,6 +842,7 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_80083A00);
 // The named residual is unchanged and is pure dbr_schedule: the sh zero,4(s0) /
 // sw C,92(s0) pair (command, redStep) is sunk from source slots 2-3 to 10-11 in every
 // arm, and the per-arm g_WorldMapCameraHeight store is hoisted above the Z load.
+
 /*
 s32 func_80083A00(s32 arg0) {
     u8 *pScratch = (u8 *)PSX_SCRATCH;
@@ -834,16 +859,16 @@ s32 func_80083A00(s32 arg0) {
         do { } while (0);
         g_WorldMapCameraRot = -0x20;
         *(volatile s16 *)&g_WorldMapViewRotationY = 0x400;
-        g_WorldMapViewRotationZ = 0;
+        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
         pActor->red = -0x20000;
         pActor->dirX = -0x20000;
         do { } while (0);
         pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
         pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
         do { } while (0);
-        g_WorldMapCameraHeight = 0x960000;
         pActor->blue = g_WorldMapViewRotationZ << 12;
         pActor->dirZ = g_WorldMapViewRotationZ << 12;
+        g_WorldMapCameraHeight = 0x960000;
         break;
     case 1:
         pActor->state = 2;
@@ -852,16 +877,16 @@ s32 func_80083A00(s32 arg0) {
         do { } while (0);
         g_WorldMapCameraRot = 0x40;
         *(volatile s16 *)&g_WorldMapViewRotationY = 0x1A0;
-        g_WorldMapViewRotationZ = 0;
+        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
         pActor->red = 0x40000;
         pActor->dirX = 0x40000;
         do { } while (0);
         pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
         pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
         do { } while (0);
-        g_WorldMapCameraHeight = 0x180000;
         pActor->blue = g_WorldMapViewRotationZ << 12;
         pActor->dirZ = g_WorldMapViewRotationZ << 12;
+        g_WorldMapCameraHeight = 0x180000;
         g_WorldMapCameraTargetY = -0xA0000;
         g_WorldMapScrollTargetY = -0xA0000;
         pActor->y = -0xA0000;
@@ -874,16 +899,16 @@ s32 func_80083A00(s32 arg0) {
         do { } while (0);
         g_WorldMapCameraRot = -0x2A0;
         *(volatile s16 *)&g_WorldMapViewRotationY = 0x6A0;
-        g_WorldMapViewRotationZ = 0;
+        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
         pActor->red = -0x2A0000;
         pActor->dirX = -0x2A0000;
         do { } while (0);
         pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
         pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
         do { } while (0);
-        g_WorldMapCameraHeight = 0x120000;
         pActor->blue = g_WorldMapViewRotationZ << 12;
         pActor->dirZ = g_WorldMapViewRotationZ << 12;
+        g_WorldMapCameraHeight = 0x120000;
         g_WorldMapCameraTarget = 0x1700000;
         g_WorldMapScrollTargetX = 0x1700000;
         pActor->x = 0x1700000;
@@ -896,16 +921,16 @@ s32 func_80083A00(s32 arg0) {
         do { } while (0);
         g_WorldMapCameraRot = -0x10;
         *(volatile s16 *)&g_WorldMapViewRotationY = 0xA50;
-        g_WorldMapViewRotationZ = 0;
+        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
         pActor->red = -0x10000;
         pActor->dirX = -0x10000;
         do { } while (0);
         pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
         pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
         do { } while (0);
-        g_WorldMapCameraHeight = 0x180000;
         pActor->blue = g_WorldMapViewRotationZ << 12;
         pActor->dirZ = g_WorldMapViewRotationZ << 12;
+        g_WorldMapCameraHeight = 0x180000;
         g_WorldMapCameraTarget = 0x1800000;
         g_WorldMapScrollTargetX = 0x1800000;
         pActor->x = 0x1800000;
@@ -926,7 +951,7 @@ s32 func_80083A00(s32 arg0) {
         do { } while (0);
         g_WorldMapCameraRot = -0x100;
         *(volatile s16 *)&g_WorldMapViewRotationY = 0x670;
-        g_WorldMapViewRotationZ = 0;
+        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
         pActor->red = -0x100000;
         pActor->dirX = -0x100000;
         do { } while (0);
@@ -952,7 +977,7 @@ s32 func_80083A00(s32 arg0) {
         do { } while (0);
         g_WorldMapCameraRot = -0x80;
         *(volatile s16 *)&g_WorldMapViewRotationY = 0xA70;
-        g_WorldMapViewRotationZ = 0;
+        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
         pActor->red = -0x80000;
         pActor->dirX = -0x80000;
         do { } while (0);
@@ -1001,8 +1026,9 @@ s32 func_80083A00(s32 arg0) {
     D_8009BD42 += shake;
     D_8009BD4A += *(u16 *)(pScratch + 0xA2);
     return 1;
-}
-*/
+}*/
+
+
 
 
 
