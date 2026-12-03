@@ -1080,6 +1080,7 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA1D4);
 // 96.30 / 368 / 92 / 30 lines: it pulls retail's lui v0,0x8888 out of the case-2 dispatch delay slot
 // and leaves addiu a1,a1,1 after the mult, so the inline-index form is load-bearing. Nothing else in
 // the note above changed.
+// ROUND 627 (redo lane): un-parked, re-measured from source 99.13% / 368 bytes / 92 insns = retail's EXACT size and count, 26 differing lines - the allocno 73/74 pair described above, unchanged. lever.py a-global-allocno-priority-is settles it: 73 (pMenu, 3*9/21 = 1.29) needs 10 refs or live <= 19 insns and 74 (SR table biv, 3*15/32 = 1.41) needs 7 refs or live >= 36, and every one of those numbers is a function of the emitted code, which this body already matches instruction for instruction - so no spelling that keeps 368 bytes moves the pair. No fourth permuter run (three flat: 1249 / 1592 / 1338 iterations, all base=80 best=80).
 /*
 void func_801CA480(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
@@ -1121,6 +1122,8 @@ void func_801CA480(s32 a0, s32 a1) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA480);
+
+
 
 
 
