@@ -3978,6 +3978,11 @@ s16 (*LibGearGetInterpolationFunc(s32 type))(s16, s16, s16) {
 // 0x1E store at slot 8 as well - two displaced stores, and sched2 does not sink that store into
 // the jr delay slot. Retail's (li@0, sh 0x98@14) stays out of reach.
 // Round 556 re-measured 94.87% / 156 bytes / 39 insns (retail's exact size, ONE displaced store).
+// Round 605 re-measure: unparked, full diff read - 94.87% / 156 bytes / 39 vs 39 insns, ONE displaced insn
+// (sh v1,152 at slot 8 here, slot 14 in retail). Constant homes li v1,-1@0 and li v0,1@7 are already retail's
+// slots; only the 0x98 store's sink differs. Sibling func_800AA898 (battle/main/misc24) is the same 39 insns on
+// the same 94.87 wall from the other binary. Levers name it (h-no-way-to-home-a, h-constant-home-hoist capped at 9);
+// not reparked differently - no new spelling attempted, the front position and the swept source positions 0..10 stand.
 /*
 void func_801E3534(Model* pModel, s32 arg1, u32 arg2, u32 arg3) {
     s16 negOne = -1;
@@ -4018,6 +4023,8 @@ void func_801E3534(Model* pModel, s32 arg1, u32 arg2, u32 arg3) {
     pModel->unk1E = negOne;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E3534);
+
+
 
 void LibGearSetAnimation(Model* pModel, Model* pSource, s32 arg2, s32 arg3) {
     if ((pModel != NULL) && (pSource != NULL)) {
@@ -4382,6 +4389,13 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
 // s16; with s16 the body is back to 97.61% / 1512 bytes / 378 insns = retail exactly.
 // Residuals unchanged (a,b,c above). Re-tested this round: a local 'pScale = D_801E8644;' for
 // the three stores is byte-identical (156 differing lines), so (b) is not the base's spelling.
+// Round 605 re-measure (unparked, whole first diff read): 97.61% / 1512 bytes / 378 vs 378 insns; the 394 in the
+// MISMATCH header is 16 label lines the original listing counts. Residuals (a),(b),(c) unchanged. New observation this
+// round, worth recording for anyone who revisits: the multiset of non-branch mnemonics is identical apart from (a)'s
+// four move a1,s0 and the a1-vs-s0 field reads, i.e. gcc's regalloc here differs wholesale rather than at one site:
+// retail keeps pCmd in s0 and the arm copy in a1 (and in case 8 a copy in s6 with s0 reused for the loop index i),
+// this build coalesces both copies into one pseudo. So (a) is not a statement-order fix; the whole function's register
+// assignment has to move with it. No spelling attempted (all three residuals already measured exhaustively); reparked.
 /*
 void func_801E5D44(Model* pModel, s32 arg1, s32 arg2) {
     ModelScriptCommand* pCmd;
@@ -4539,6 +4553,8 @@ void func_801E5D44(Model* pModel, s32 arg1, s32 arg2) {
     pModel->pScriptCursor = pModel->pScriptStart;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E5D44);
+
+
 
 void LibGearStopAnimationScript(Model* pModel) {
     pModel->frame = LIBGEAR_SCRIPT_FRAME_STOPPED;
