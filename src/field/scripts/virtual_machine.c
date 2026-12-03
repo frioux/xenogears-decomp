@@ -666,6 +666,13 @@ typedef struct {
 // variable for the arms, six declaration orders, a local `j`, the embedded-assignment temp in the
 // six CLUT statements (byte-identical), a non-volatile g_FieldActors (402 insns, hoists the base).
 // Round 558 screen (90.87 body): cdk 86.82, gcc-2.6.0 86.83 (it DOES compile now - the older '2.6.0 will not compile the unit' line above is stale), cdk -G0 72.93 - no preset switch reaches retail.
+// Round 630 re-measure: still 90.87 / 1744 bytes. Assigning `ppFieldActors = (FieldActor**)&g_FieldActors;`
+// inside EVERY `for` (instead of once before the first) is WORSE: 90.30, 201 differing lines - gcc hoists
+// it to one preheader anyway, so residual (2) is not the assignment's position. New evidence for loop 3:
+// retail loads the blob as `lw a2,12(s2)` off the `&g_FieldActors` base (0x800AFB10 + 0xC = 0x800AFB1C,
+// g_FieldSpriteData: the two globals share a %hi page), so retail's base register is live across the
+// whole else branch and reused for both. Ours re-forms `lui %hi(g_FieldSpriteData)` - the residual is
+// that base's liveness, not the address expression; nothing in C reaches it.
 /*
 void func_800A28D4(void) {
     ActorData* pActor;
