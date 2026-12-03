@@ -1294,6 +1294,28 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092B74);
 // before the loop and reads slot 0 forever: WRONG CODE, rejected.
 // */
 // ROUND 585 re-measured the 92.77 body live: 1212 bytes / 303 insns, unchanged, and its frame/slot layout is confirmed right. The 16-byte deficit is now NAMED: retail spills the arg2 pointer to 0x70 and RELOADS it three times per i-iteration (j-loop preheader, ones-digit arm, loop tail) while this body keeps it in s5 and reloads nothing; arg1 (0x78) is reloaded three times by BOTH. Also measured (new, worse): the parameters used DIRECTLY as pointer incarnations (`*arg2`, `*arg1`, `arg1++`, `arg2++`, no pId/pValue/pCur locals) = frame 0xA8 against retail's 0xB0, because cc1 then spills the incoming $a1 (`sw a1,104(sp)`) instead of giving it a callee-saved home; retail's prologue copies all three params into s-registers first, so the locals (or something that behaves like them) are required. So the residual is one allocator decision: retail keeps its parameter homes in MEMORY (spilled pseudo, reloaded per use) while this body keeps them in callee-saved registers.
+// ROUND 601 re-measured this body: 1224 bytes (retail 1228) / 306 insns (307) /
+// 103 differing lines / 95.14% - up from 92.77, two source finds, both real:
+// (1) the ones-digit arm reads `*pValue`, NOT `*pCur` (retail reloads the
+// pointer from slot 0x70 there: `lw t1,0x70(sp); lhu a0,0(t1)`; with pCur it
+// keeps the j-loop's register copy and loses 2 instructions - 93.45);
+// (2) `pCur = pValue;` belongs at the j-loop PREHEADER (after secondRect's
+// BattleLoadImageAndSync), not at the top of the i-body: retail's `lw s4,0x70(sp)`
+// sits there. Both together: 92.77 -> 95.14 in two edits. Also measured, real
+// but tiny: the loop tail increments pValue BEFORE pId (118 -> 114 differing
+// lines on its own).
+// REMAINING (all named, in size order): (a) the pBufs slot address
+// (`addiu a0,sp,0x50; sll; addu`) is formed BEFORE the alloc call's `move a0,v0`
+// here; retail forms it after bzero's two argument moves, so its 3 instructions
+// sit one block later; (b) the y induction written `sw` in the prologue and read
+// `lhu` twice - this body reads `lw` (see e-a-slot-written-word-and-read-halfword:
+// two views of one slot, probably not reachable from a single local); (c) the
+// `li v0,0x3C0` of the j-loop preheader; (d) a saved-register rotation, not one
+// pair: retail has slot-ptr s3 / j s2 / tens-x s3 / pCur s4 / started s5 / i s6,
+// this body slot-ptr s0 / j s2 / pCur s4 / i s5 / started s6 (so `i` and
+// `started` are the mirrored pair, and the slot pointer is two positions low).
+// (e) the ones-digit tail `subu a0,a0,v0 / andi a0,a0,0xffff / sll a0,a0,2`
+// reuses retail's `a0`; this body's is `v0`.
 /*
 void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     RECT glyphRect;
@@ -1331,7 +1353,6 @@ void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     pId = arg1;
     pValue = arg2;
     for (i = 0; i < 4; i++) {
-        pCur = pValue;
         *(pSlot = pBufs + i) = BattleAllocTextBuffer(0x1B);
         bzero(*pSlot, 0x30C);
         tileRect.x = 0x380;
@@ -1355,6 +1376,7 @@ void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
         secondRect.w = 0x1B;
         secondRect.h = 0x10;
         BattleLoadImageAndSync(&secondRect, g_BattleTextWorkspace);
+        pCur = pValue;
         for (j = 0; j < 3; j++) {
             tensRect.x = 0x3C0 + j * 2;
             tensRect.y = i * 16 + 0x102;
@@ -1375,14 +1397,14 @@ void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
         onesRect.w = 6;
         onesRect.h = 0xD;
         if (*pId != 0xFF) {
-            value = *pCur;
+            value = *pValue;
             onesDigit = value % 10;
             BattleLoadImageAndSync(&onesRect, g_BattleDigitImageBuffers[onesDigit]);
         } else {
             BattleLoadImageAndSync(&onesRect, g_BattleTextWorkspace);
         }
-        pId++;
         pValue++;
+        pId++;
     }
     pSlot = pBufs;
     for (i = 0; i < 4; i++) {
@@ -1400,6 +1422,7 @@ void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     g_BattleDisplayState->unkB7 = 4;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_800930AC);
+
 
 
 
