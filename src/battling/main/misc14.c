@@ -521,6 +521,17 @@ typedef struct {
 // e-a-second-copy-between-two-callee-saved-pseudos-cannot-exist stands, with the refinement that the
 // extra pseudo is reachable and only its REGISTER CLASS is out of reach.
 // Presets on the 97.55 body: already screened (2.6.0 does not compile it, cdk 93.91) - do not redo.
+// Round 606: the copy's position in retail is NOT the loop-2 preheader - it is one statement after the
+// HeapAlloc return ('addu $a2,$v0,$zero' / 'addu $s1,$s0,$zero' / 'sw $a2,0x4($s3)'), i.e. between
+// 'pEntry = HeapAlloc(...);' and 'pAnim->pEntries = pEntry;'. Measured there this round, both sources:
+// 'base = (u32)pScript;' and 'base = (u32)pCfg;' both 92.61 / 580 / 145 - both MERGE into the source
+// pseudo, so position was not the blocker either (six positions now). The same listing also shows why
+// retail can hold two pseudos for one value at all: its PARM pseudo dies at loop 1's preheader
+// ('addiu $t1,$s0,0x8' reuses $t1) and every later config read is $s0, so retail's source really does
+// carry a second variable - provably equal to $s0 yet uncoalesced, which this cc1 will not do.
+// Unit-preset screen this round (try_flags --all --gcc gcc-2.6.0-psx): BattleRenderActorModel 98.72,
+// BattleCompactOrderingTable 98.65, BattleRelocateBlockPointers 86.26, BattleCreateWorkBlock 95.44, so
+// misc14 is NOT a 2.6.0 unit and Default stands.
 /*
 void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
     Misc14AnimCfg *pCfg = (Misc14AnimCfg *)pScript;
