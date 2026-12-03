@@ -503,6 +503,7 @@ extern s32 WorldMapSubmitFileLoads(void);
 //    pointless while the instruction stream is exact.
 // */
 // ROUND 557 re-measure (park lane): 97.46% / 1644 bytes (retail's exact size) / 411 insns / 138 differing lines, identical to every note above; un-parked, diffed and re-parked unchanged. NEW evidence this round from cc1 -da -dumpbase: the walk index is pseudo 78 with '78 preferences: 2' - gcc gives it a hard-reg preference for $v0, the only preferred allocno in the second half, and its conflict set does NOT contain 16, so $s0 is free and it is the preference (not the conflicts) that pins $v0. Verified instruction by instruction: the second corner loop (file-load path) is instruction-identical to retail apart from registers (both re-form the tileIds address per iteration as lui at, addu at,at,v0, lh reg,lo(at)); the only NON-register delta left is the first corner loop (CD path), where our body hoists the g_WorldMapGridTileIds base into s6 (lui+addiu in the preheader, addu inside) and retail re-forms it through $at per iteration. Two scored runs this round, no new best, STOP RULE. NEXT handle: the $v0 preference on pseudo 78 (in gcc 2.7.2 a hard-reg preference comes from a copy between the pseudo and a hard register; nothing in this body visibly copies $2, so the source shape that creates it is the thing to find) plus that first-loop address hoist.
+// ROUND 607 re-measure (park lane): 97.46% / 1644 bytes (retail's exact size) / 411 insns / 138 differing lines, unchanged. One fresh -dl/-dg read CLOSES the $v0-preference handle from round 557: `.lreg` prints `Register 78 used 20 times across 24 insns; dies in 4 places` with NO `in block N`, so 78 is a GLOBAL allocno (not a local-alloc qty) - and its conflict set is only pseudos plus $sp/$29 and $64/$65/$66, i.e. it has ZERO conflicts with $2-$7, so nothing forces it out of a caller-saved register and the $2 preference decides. That inverts the retail reading: retail's index sits in $s0 BECAUSE at its `li` sites all six caller-saved registers are taken by conflicting allocnos, ours has none of those conflicts, so the knob is a conflict-set difference and not the preference itself. The whole hand-out is otherwise monotone and `Spilling reg 8` is the same single $t0 spill the note above records. Two scored runs, no new best, STOP RULE; below 99% so no permuter.
 /*
 void func_80098CC0(void) {
     s32 cell;
@@ -632,6 +633,7 @@ void func_80098CC0(void) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80098CC0);
+
 
 
 
