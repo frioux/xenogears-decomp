@@ -1455,6 +1455,31 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_800263E4);
 // closed the last spelling and preset legs: `x1 = x0 + nWidth;` is byte-identical (same 97.55 / 34 lines, it
 // only moves the mirrored addu into the flipX arm), and try_flags reads gcc-2.6.0 86.06, cdk -O3 97.55, and
 // cdk -G0 does not compile this unit - so the preset is right and the three residuals are ties, not shapes.
+// Best 97.55% (688 bytes = retail's, 172 insns = retail's, 34 differing lines).
+// Three residuals, all ties, none reachable from the declarator or the operand order:
+// (1) head: the loop-invariant 'lhu v1,104(sp)' of scale sits at position 2 in our preheader
+//     where retail has it at position 10 (after 'lh v0,0(v0)' of the count), and our localY
+//     store lands in the beqz delay slot where retail has a nop. One basic block, so sched1
+//     orders it; moving the u16 localY copy anywhere in the source is byte-identical.
+// (2) mflo hand-out: retail v1/a1/v1/v0 for the four quotients, ours a0/v1/a0/v0 (same sra/srl
+//     choice, so the types are right: nX s32, nY u16, nWidth s32, nHeight u16).
+// (3) x1: retail 'addu v1,s2,v0' and 'addu a0,s2,v1' (nWidth first) in both flip arms, ours
+//     mirror them. The y pair is exact.
+// Round 605 measured TWO new negatives on the parked body (u16 x0/x1):
+//   - nWidth declared u32: byte-identical (97.55, 34 lines) - the width operand's type is not
+//     what canonicalises the plus.
+//   - x0/x1 declared s32: ALSO byte-identical (97.55, 34 lines); the note's older 's32 x0/x1 =
+//     97.26 / 54 lines' was measured on a different body and is stale. So neither x0/x1's type
+//     nor writing x0 + nWidth instead of nWidth + x0 moves the operand order: gcc swaps at tree
+//     level whatever the source says.
+//   - lever.py addu levers (embedded assignment, pointer-local base, giv-first) all describe a
+//     POINTER plus an offset; this residual is a sum of two SSA ints used by 'sh', and none of
+//     them names a spelling for it.
+// Already measured by earlier rounds (do not repeat): s32 x0/x1 on the older body 97.26;
+// one-iteration do-while before the count test 94.97 (sched1 hoists scale even higher);
+// localY assignment moved after the pDirent store, byte-identical; x1 = x0 + nWidth,
+// byte-identical; gcc-2.6.0 86.06, cdk -O3 97.55, cdk -G0 does not compile this unit (preset
+// right); permuter 3 min / 1317 iters base 420 best 325, declaration noise only.
 /*
 s32 func_8002675C(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, u16 x, u16 y, u16 scale) {
@@ -1552,9 +1577,10 @@ s32 func_8002675C(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
         }
     }
     return pDirent->count;
-}
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_8002675C);
+
+
 
 
 
