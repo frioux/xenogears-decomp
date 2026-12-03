@@ -1273,10 +1273,8 @@ void ResourceHelperGetTexCoords(MenuResourceDirectory *dir, u32 index,
 // Signature is fixed by the callers (shop_menu, member_change_menu,
 // gear_shop_menu): (dir, index, pPrims, context, x, y, scale, mirrorX,
 // mirrorY), mirrorY=1 for the bottom scroll-bar ornament.
+// Round 557: 81.59 -> 83.23% / 836 bytes / 209 insns (retail 888 / 222, frame 104 against retail's 112) by PORTING RETAIL'S OWN SHAPE from the .s: four shadow values (u16 dX, s32 dY, s32 dWidth, s32 dHeight) copied at each quotient's def (dX = nX; dY = nY; dWidth = nWidth; dHeight = nHeight;) with the mirror arms negating the ORIGINALS into the shadows (dWidth = -nWidth; dX = -nX; / dY = -nY; dHeight = -nHeight;) and the fill reading only the shadows - retail's stream has exactly that (addu s7,fp,zero / addu s3,s6,zero in the bgez delay slots, lhu s4,0x3C(sp) for dX, addu s2,s5,zero in the SetPolyFT4 slot, then negu s3,s6 / negu s4,t0 / negu s7,fp / negu s2,s5, and the corner fill uses s4/s3/s7/s2 while the originals stay live only for the negu). So the note's 'seven quotient pseudos' reading is confirmed and costs 12 of the 13 missing instructions. WHAT IS STILL MISSING (next lane's first move, named): retail WALKS BOTH POINTERS instead of indexing - it keeps pDirent->data in 0x3C? no: i in 0x34(sp), a record-byte offset in 0x40(sp) incremented by 28 (addiu t0,t0,28) and the quad walker in 0x44(sp) incremented by 80 (2 * sizeof(POLY_FT4)), plus scaleVal in 0x38(sp) and context in 0x44/0x68 - i.e. the source is 'pData = pDirent->data; pPrim = pPrims + context; for (i = 0; i != pDirent->count; i++) { ... pData++; pPrim += 2; }' and NOT 'pData = &pDirent->data[i]; pPrim = pPrims + i * 2 + context;' (our body re-derives both from i, so it needs the sll/addu multiply chain retail does not have). Rewriting the loop to pointer-walk is the next 13 instructions.
 /*
-// Builds one textured quad per record of the dirent, scaled by scale and
-// mirrored on either axis when asked to; u/v shrink by one texel when the quad
-// comes out flipped so the last column/row is not sampled.
 s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, u16 x, u16 y, u16 scale, u8 mirrorX, u8 mirrorY) {
     u16 localX = x;
@@ -1291,6 +1289,10 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
     s32 nY;
     s32 nWidth;
     s32 nHeight;
+    u16 dX;
+    s32 dY;
+    s32 dWidth;
+    s32 dHeight;
     u16 u;
     u16 v;
     u16 width;
@@ -1308,9 +1310,13 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
             pPrim = pPrims + i * 2 + context;
 
             nX = (s16)pData->x * scaleVal / 4096;
+            dX = nX;
             nY = (s16)pData->y * scaleVal / 4096;
+            dY = nY;
             nWidth = (s16)pData->width * scaleVal / 4096;
+            dWidth = nWidth;
             nHeight = (s16)pData->height * scaleVal / 4096;
+            dHeight = nHeight;
 
             SetPolyFT4(pPrim);
             SetSemiTrans(pPrim, 0);
@@ -1320,12 +1326,12 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
             pPrim->clut = GetClut(pData->clutX, pData->clutY);
 
             if (mirrorLocalX) {
-                nWidth = -nWidth;
-                nX = -nX;
+                dWidth = -nWidth;
+                dX = -nX;
             }
             if (mirrorLocalY) {
-                nY = -nY;
-                nHeight = -nHeight;
+                dY = -nY;
+                dHeight = -nHeight;
             }
 
             u = pData->u;
@@ -1334,15 +1340,15 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
             height = pData->height;
 
             if (!pData->flipX) {
-                x0 = localX + nX;
-                x1 = x0 + nWidth;
+                x0 = localX + dX;
+                x1 = dWidth + x0;
                 pPrim->x0 = x0;
                 pPrim->x1 = x1;
                 pPrim->x2 = x0;
                 pPrim->x3 = x1;
             } else {
-                x1 = localX + nX;
-                x0 = x1 + nWidth;
+                x1 = localX + dX;
+                x0 = dWidth + x1;
                 pPrim->x0 = x0;
                 pPrim->x1 = x1;
                 pPrim->x2 = x0;
@@ -1350,15 +1356,15 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
             }
 
             if (!pData->flipY) {
-                y0 = localY + nY;
-                y1 = y0 + nHeight;
+                y0 = localY + dY;
+                y1 = dHeight + y0;
                 pPrim->y0 = y0;
                 pPrim->y1 = y0;
                 pPrim->y2 = y1;
                 pPrim->y3 = y1;
             } else {
-                y1 = localY + nY;
-                y0 = y1 + nHeight;
+                y1 = localY + dY;
+                y0 = dHeight + y1;
                 pPrim->y0 = y0;
                 pPrim->y1 = y0;
                 pPrim->y2 = y1;
@@ -1393,6 +1399,8 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
     return pDirent->count;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_800263E4);
+
+
 
 
 
