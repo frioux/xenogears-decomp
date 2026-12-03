@@ -902,6 +902,21 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC3AC);
 //    = 78.98 / 512 / 128 (the extra temp makes it worse). What has to go is ONE of the two
 //    sprite walkers (t1 and t2 are the same address in retail, so the source's addPrim `p`
 //    is two expressions there) - that is the next thing to try, not another header order.
+//    ROUND 596 (redo lane, four scored bodies, none a new best): the park above re-measures
+//    live at 80.70 / 512 / 128 with the frame (subu sp,8 / sw s0 / lw s0). (1) GOTO BACK EDGE
+//    on the outer loop (lever a-goto-back-edge): 68.98 / 500 bytes / 125 insns - it does
+//    delete the frame and $s0 and reaches retail's exact instruction count, but with no
+//    NOTE_INSN_LOOP_BEG nothing hoists, so ctx*0x50, ((ctx+1)&1)*0x50 and the context
+//    pointer are re-formed per iteration (13 more insns inside the body) and every register
+//    moves. Not one edit from 100 - the hoisting is worth more than the frame. (2) one
+//    induction variable (`u8* pBlocks` + `(FieldTextRowPrims*)(pBlocks + i)` at all six
+//    sites): 79.51 / 504 / 126, no frame, but cc1 rewrites the test as a pointer compare
+//    (`addiu v0,t8,4096 / slt v0,t2,v0`) where retail has `slti v0,t8,0x1000`, and the
+//    store base is still walked. (3) pRow/pMode pointers for the two addPrim args and the
+//    y0 group left array-spelled (removing one of the two sprite expressions, which is what
+//    the round-585 note asks for): 72.92 / 492 / 123 - the frame comes back. So the walker
+//    count is not the free variable the round-585 note hoped; the frame is decided by
+//    whether the four y0 stores are biv-based, and only the goto form declines that.
 /*
 void func_800AC99C(void) {
     int ctx;
