@@ -650,6 +650,30 @@ void WorldMapClearGroupEntryFlag(s32 groupIndex) {
 //   (b) retail s colour/count/colorStep loads sit at the top of the same block as the sums, ours sit after the barrier;
 //   (c) the s16 test: retail emits sll v0 / sra a1 / blez a1, we fold to blez on the sll result.
 // Tried and measured this round: no barrier (55.53), barrier after the loads (74.61), count/colour loads before the sums (74.17), count store up next to the sums (72.45), u32 flags (75.74). Both bodies are branch-for-branch and store-for-store identical to retail, so this is not structural; earlier rounds already screened 2.6.0 (53.82) and cdk (compile error) and ran the permuter twice.
+// RE-MEASURE THIS ROUND (this is the parked body; the history above is kept for the attempts it records).
+// 79.72% (452 bytes / 113 insns against retail 456 / 114) - the best this function has scored, from
+// 76.18. THE FINDING IS STATEMENT ORDER, not a barrier: retail's arm runs sums -> count decrement ->
+// colour maths -> scale adds -> clamps -> colour store -> x/y/z/vel stores, i.e. the count is decremented
+// in place (`pEntry->trailFlags.status.count--`, lhu/addiu/sh at retail insns 15/16/25) and NOT staged in
+// a `count` local and stored as `count - 1` at the arm's tail, which is what the 76.18 body did. Writing
+// retail's order with ONE `do {} while (0)` between the six sums and the count decrement is 79.72; the
+// same body without the barrier sinks the sums and is 57.77 (444 / 111).
+// THE EXACT-SIZE VARIANT, worth a permuter round: moving that barrier one statement DOWN (after the count
+// decrement) compiles to retail's exact 456 bytes / 114 insns at 72.45% with fewer differing lines (174
+// against 177) - the better base if a round wants a body that can actually link. Both bodies carry every
+// one of retail's stores, branches and jump-free arms; objdiff's percentage just is not monotone between them.
+// RESIDUALS (2), both named:
+//  (a) THE LOOP TEST, retail's `sll v0,a1,0x10 / sra a1,v0,0x10 / blez a1` against every body's
+//      `sll v0,v1,0x10 / blez v0` - a compare against 0 of a sign-extend that cc1 folds. Measured this
+//      round: `s16 count = flags; if (count > 0)` (a named HImode local, per the s16-local lever) is
+//      BYTE-IDENTICAL to the bare `(s16)flags > 0` here, so the pair does not come back from a
+//      declaration; retail's value must have had another use, and there is none in the arm.
+//  (b) ALLOCATION: retail keeps the six sums in t3-t8 and the loop counter in s0 (its only saved
+//      register). Every body here gives one sum s0 - the barrier is what makes a sum live across the
+//      clamp blocks and take it - and the counter lands in t5 (or t8), which is the whole 1-instruction delta.
+// NOTE for whoever converts this: WorldMapEmitSpriteTrailEntries ENDS WITH A CALL to func_80089580, so
+// this stub is a known caller-shortening hazard - a conversion must be proved with check_bin.sh world_map.
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_80089580);
 /*
 void func_80089580(void) {
     WorldMapTrailEntry* pEntry;
@@ -662,7 +686,6 @@ void func_80089580(void) {
     s32 nvelX;
     s32 nvelY;
     s32 nvelZ;
-    u16 count;
     s32 color;
     s32 step;
     s32 r;
@@ -682,7 +705,7 @@ void func_80089580(void) {
                 nvelZ = pEntry->velZ + pEntry->accelZ;
                 do {
                 } while (0);
-                count = pEntry->trailFlags.status.count;
+                pEntry->trailFlags.status.count--;
                 color = pEntry->color;
                 step = pEntry->colorStep;
                 r = (color & 0xFF) + (s8)step;
@@ -715,7 +738,6 @@ void func_80089580(void) {
                 pEntry->velX = nvelX;
                 pEntry->velY = nvelY;
                 pEntry->velZ = nvelZ;
-                pEntry->trailFlags.status.count = count - 1;
             } else {
                 pSprite = &((WorldMapSprite*)g_WorldMapSpriteGroups)[pEntry->spriteIndex];
                 pSprite->count--;
@@ -726,12 +748,6 @@ void func_80089580(void) {
         pEntry++;
     }
 }*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_80089580);
-
-
-
-
-
 
 /* 99.89% (1328 bytes / 332 insns = retail, all instructions identical). The only
    residual is the scratchpad address form: retail's expected object spells the four
