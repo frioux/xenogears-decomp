@@ -1277,6 +1277,19 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80072F38);
    earlier one otherwise; measured on both layouts: 1028 bytes with the chains one
    after another). Tried: pointer-biv loops, a do-while over pointers, a u8 blank
    local for 0xFF, digits stored inline vs held to the end.
+   ROUND (re-measure) correction to the body below: retail stores all ELEVEN
+   digit ids in one run at the end, in the order slot[0], slot[1], max[0], max[1],
+   stat[0], stat[1], stat[2], stat[3], slot[2] (hp units), max[2], stat[4] - it has
+   NO mid-chain `g_BattleStatDigitSpriteIds[2/3] = scaledDigit2/3` stores, which
+   cost this body three instructions. Moving them there and spelling the max ids
+   as D_800D2D58[0..2] (that base is g_BattleSceneResources+4, so the relocation
+   folds) measures 78.59% at 267 insns against retail's 274, and names the real
+   residual: gcc 2.6.0 DELETES two of the four interleaved `D_800D3018 =
+   scaledValue` stores (retail keeps all four, as with hp and max), and it
+   rematerialises both division magics per use instead of holding 0x51EB851F in s0
+   and 0x66666667 in s1 across the chain. Statement order is not the lever: 2.6.0's
+   scheduler reorders the eleven sb stores away from the C order, so retail's own
+   store order cannot be reproduced from the source.
 s32 func_80072F38(s32 slot, u8 arg1) {
     s16 hp;
     s16 maxHp;
