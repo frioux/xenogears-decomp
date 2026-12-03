@@ -176,6 +176,33 @@ void MenuFreeUnk438Panel(void) {
 // order permutation (byte-identical), and a second permuter run from the 99.13 body
 // (PERMUTER_NONE, base=65 best=65, 1242 iterations), so the i/t1-pWeight/t2 tie is
 // not reachable from source by spelling or by the permuter.
+// objdiff 99.13% (round 632 re-measured from this body: 300 bytes / 75 insns = retail's
+// exact size, 18 differing lines = 9 instructions, every one a register name or the
+// final addu's operand order).
+// Round 632 read the -dl/-da/-dg dumps this note had left UNREAD. They close the pair by
+// arithmetic: 12 allocnos, processing order 84 85 129 77 73 78 76 80 75 71 79 81,
+// dispositions 71 in 3  73 in 5  75 in 10  76 in 8  77 in 6  78 in 7  79 in 5  80 in 9
+// 81 in 11. The loop counter i is pseudo 75 'used 5 times across 54 insns' (2*5/54 =
+// 0.185) and pWeight is pseudo 80 'used 4 times across 38 insns; pointer' (2*4/38 =
+// 0.21), so pWeight is processed two places earlier and takes $t1 where retail keeps it
+// in $t2. The flip needs i at 6 refs (one extra instruction, i.e. 304 bytes) or a live
+// range of 47 insns or less, or pWeight live for 44 insns or more; all three are pinned
+// by retail's own instruction stream, which is why two permuter runs came back flat -
+// read this as a closed allocno pair, not a missing spelling.
+// The final addu's operand order is a SECOND allocator tie, not source order: `value =
+// *(u16*)(iByte + ((u8*)pCharTable + row * 0xE));` compiles byte-identically to the
+// shipped body (verified from cc1 directly, no diff run spent), because local-alloc ties
+// the add's result to the sum temp through the commutative constraint and prints `addu
+// v0,v0,a0` against retail's `addu a0,a0,v0`.
+// Measured and reverted this round: a one-iteration `do { ... } while (0);` around the
+// loop body DOES flip i/pWeight into retail's $t1/$t2, but it rotates total and charId
+// the other way ($a3/$t0 to $t0/$a3, which is the lbu plus both charId*0x110 chains and
+// the two total adds) for 9 -> 16 differing instructions. Moving `i = 0;` down below the
+// pWeight init leaves i in $t2 and moves the `move t1,zero` out of retail's prologue
+// position, so neither is a keep.
+// Recipe for the dumps: cpp the unit with -DSKIP_ASM into build/, then
+// tools/gcc-2.6.0-psx/cc1 with the unit's cc_flags plus -O2 -G8 -da -dl -dg; the dumps
+// land beside the object as <input>.greg/.lreg.
 /*
 u32 func_801E1418(u8 slot, u8 index) {
     int i;
@@ -234,6 +261,8 @@ row:
     return total / count;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E1418);
+
+
 
 
 
