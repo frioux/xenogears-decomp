@@ -1137,18 +1137,11 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092784);
 
 
 
-// The two display-state bytes are stored BEFORE pWork and x are read, and both come after them
-// in retail's schedule: that ordering is what puts retail's `lui a0,%hi(g_BattleGraphicsWork)`
-// in the packet index load's delay slot and the two `li` constants at the block head. Moving
-// either line above the stores is worth the tail (measured, 97.48 -> 99.52).
-// The 16 stores are spelled `(idx + array)->field` rather than `array[idx].field` because
-// pointer-plus-index builds the index-first add tree, which is what makes cc1 hand retail's
-// `addu v0,v0,v1` (the base-first tree gives `addu v1,v1,v0`).
-// The pool is written through a per-store `(volatile BattlePacketPool *)` cast on purpose: a
-// pointer local gives one shared `la` plus 16 `lw` (14 instructions short for a body that keeps the reload).
-// objdiff reads 99.52 here only because the tail re-reads the packet cursor through
-// g_BattlePrimIndexWord: the volatile alias of g_BattlePrimStartIndex declared below, since
-// splat rejects a second name at 0x800CCB34. The linked bytes are identical (check_bin.sh).
+// PARKED 99.52% / 1336 bytes / 334 insns = retail's exact size and count, and the instruction stream is IDENTICAL (objdump -dr of both objects with the reloc lines excluded diffs empty). The only residual is the reloc NAME on the 16 tail stores: retail names g_BattlePrimStartIndex, this body reads the packet cursor through g_BattlePrimIndexWord, its volatile alias at the same address 0x800CCB34. THAT ALIAS CANNOT LINK: splat emits a symbol into linker/undefined_syms_auto.battle.txt only when a .s references it, so the alias is dropped even with allow_duplicated:True added to both lines in config/symbol_addrs.battle.txt (tried; the file regenerated without it) and make build dies on an undefined reference. So the body is re-parked instead of left live.
+// The body below is that 99.52 body. To finish it: give the alias a real undefined_syms entry, or find a cursor spelling that makes cc1 re-form lui/lw per store through g_BattlePrimStartIndex itself.
+// Measured dead on this body: a volatile word read through the array (94.24% / 1272 bytes / 318 insns - cc1 keeps the array base in t2 for the two lbu's and reuses it for all 16 loads, losing 16 instructions) and a plain word read (69.82% / 1040 / 260 - one load for all 16 stores).
+// What WON this round, 93.92 -> 99.52 in three steps: (1) the 16 stores spelled (idx + array)->field, not array[idx].field - pointer-plus-index builds the index-first add tree, which is what makes cc1 hand retail's addu v0,v0,v1; (2) pWork = g_BattleGraphicsWork; and x = arg1 * 4 + 0x80; placed AFTER the two display-state sb's - that step alone is 97.48 -> 99.52, because retail materialises li a2,0x80 / li a3,0x34 at the block head and loads $a0 in the index load's delay slot; (3) nothing else - POLY_F4 is 0x18 bytes, so flatQuads\[2\] already has retail's stride (LINE_F4 is 0x1C and measures 95.81, do not 'fix' it).
+/*
 void func_80092B74(u8 arg0, u8 arg1) {
     BattleGraphicsWork *pWork;
     u8 digits[2];
@@ -1234,7 +1227,9 @@ cellsDone:
     (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads)->y3 = 0x3C;
     pWork->pPacketPrims[0x66C] = g_BattlePrimStartIndex[0];
     g_BattleGraphicsWork->pPacketPrims[0x66F] = 1;
-}
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092B74);
+
 
 
 
