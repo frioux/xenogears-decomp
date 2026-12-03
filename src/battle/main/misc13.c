@@ -1029,7 +1029,22 @@ u8 BattleCheckActorCommandAvailable(s32 arg0, u8 arg1) {
    exit test. Everything else that differs follows from that: this body keeps the
    strength-reduced rects[count] base in s0 and bumps it by 8, retail has no BIV and
    re-forms sp+24+count*8 each iteration, so the saved-register order is a symptom of
-   the BIV rather than a second bug. Nothing new was tried this round. */
+   the BIV rather than a second bug. Nothing new was tried this round.
+   ROUND 597 (redo lane, re-measured 87.15 / 784 / 196 = retail's size first, three
+   new bodies, all worse):
+   - `RECT rects[5]` with the header at rects[0] and the digits at rects[count + 1] -
+     the spelling retail's own store base implies (its stores sit at 8/0xA/0xC/0xE off
+     sp+0x18+count*8, i.e. &rects[1]) - still 81.88 / 796 / 199: `&rects[0]` spills to
+     0x48 (retail's count slot) and count promotes into s6.
+   - goto-latch digit loop (`if (i < 4) { digit: ...; i++; if (i < 4) goto digit; }`,
+     no NOTE_INSN_LOOP_BEG): 84.04 / 772 / 193. It does give retail's $at form at both
+     g_BattleDigitImageBuffers sites and at the ids load, but with nothing hoisted count
+     loses its 0x48 home (frame 0x70 against retail's 0x78) and the cursor/bound go too.
+   - named byte offset (`s32 rectOfs = count * 8;` then `*(s16 *)((u8 *)rects +
+     rectOfs + k)` at the four stores and `(RECT *)((u8 *)rects + rectOfs)` at the
+     call, the round-575 straight-line lever): 80.17 / 800 / 200 - four separate
+     `addiu v0,sp,0x1E; addu v0,v0,a1` per iteration instead of one shared base, so the
+     lever does NOT transfer to a stack array indexed by a live giv. */
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086C88);
 /*
 s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
