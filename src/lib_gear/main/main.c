@@ -5341,7 +5341,25 @@ extern s32 g_LibGearMeshSlot;
 // 95.23; the same intermediate inside the arm instead is coalesced straight back to 96.22),
 // dropping the two (s16) casts at the call (byte-identical), default-before-if vs both arms
 // assigned (369 vs 371 differing lines). Preset ruled out for this body: gcc-2.7.2 94.98,
-// 2.7.2-cdk 86.9, -O3 compile-failed.
+// Round 615 re-measure of the body below, unparked and unchanged: 98.35 percent, 2280 bytes,
+// 570 insns = retail's exact size, 20 differing lines. So the "4 bytes short / allocator" note
+// above is stale: the isFlat block and the callee-saved map now emit retail's instructions and
+// EVERY remaining difference is instruction PLACEMENT with an identical instruction multiset:
+// (1) preheader: retail has beqz + nop then addiu s2,s2,0x14; ours puts that addiu in the
+//     beqz delay slot;
+// (2) ours loads pWad (lw s6,0x88(sp)) three insns early, right after HeapAlloc returns;
+//     retail sinks it past the blez, just before the loop head;
+// (3) loop tail: retail emits addiu s6,s6,4 / addiu s4,s4,1 / addiu s0,s0,36 / reload bound /
+//     slt; ours emits the giv and the bound reload before addiu s4,s4,1;
+// (4) pModel->modelSlot = modelIndex reloads with lw + nop from 0x50(sp); retail uses lbu
+//     (a byte reload after the modelIndex < MAX_MODELS guard).
+// (1) and (4) are COUPLED and net to zero bytes: fixing the delay slot alone gives 569 insns
+// and fixing the byte reload alone 571, so neither can be scored into a linkable body on its
+// own. Measured dead this round, all on the same body: gcc-2.6.0 -O3 79.18 (2688 bytes),
+// -O2 -fschedule-insns 37.2, -fno-delayed-branch 31.9, -fno-schedule-insns2 32.4 (the unit
+// preset's -O2 is the only near one), permuter 4 min / 1325 iterations / base 803 with no
+// better candidate, and the loop rewritten as while (i < n) with i++ between pWad++ and
+// pEntry++ 98.66 but 571 insns / 2284 bytes, which cannot link.
 /*
 void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive* pArchive, u16 offsetX, u16 offsetY, u16 offsetZ, u16 offsetW, SVECTOR* pPosition) {
     Model* pModel;
