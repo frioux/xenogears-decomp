@@ -771,58 +771,7 @@ void BattleFreeSoundSeds(void) {
         g_BattleSedsLoaded = 0;
     }
 }
-/*
-PARKED 85.91 percent at retail's exact 264 bytes / 66 instructions, the best of four
-   spellings measured this round and every register right (pLast in s0, pState in a1,
-   the reload in a0). Residual is three sched1/allocator interleaves, not source order:
-   retail hoists the %hi(g_BattleStateWork) lui above the %hi(g_BattleCommandRowIndex)
-   one and keeps 0x14E in the load's DISPLACEMENT (addiu v1,v1,%lo only), while this
-   body folds the offset into the addiu (addiu v1,v1,334 + lhu 0(v0)) and orders the
-   mask store before the second load; retail gives the jal delay slot to that sh and
-   puts move a2,s1 up with the saves; and this body hands pState a0 instead of a1 and
-   stores 0x74(a0) above the two flag loads. This unit runs -fschedule-insns, so
-   statement order does not move those (a do-while grouping measured 85.82, and two
-   4-minute permuter runs from this body found only reorderings, base 970 best 810 and
-   base 1020 best 815).
-   MEASURED (round 437, all 264 bytes / 66 insns unless noted): a pointer local for the
-   row, pWork = g_BattleStateWork + g_BattleCommandRowIndex * 0x48 then
-   *(u16 *)(pWork + 0x14E), DOES reproduce retail's displacement form (addiu v1,v1,%lo
-   with lhu 334(v0)) but it moves the index multiply into v1 off v0, gives pState a0
-   and hoists the reload: 76.32. The same pointer local with the plain global read
-   g_BattleState->pTargetSprite = g_BattleActorList drops the second g_BattleActorList
-   load entirely (63 insns / 252 bytes, 71.50) and puts the table address in s0, so the
-   volatile lvalue at the read is load-bearing. The volatile cast is the only spelling
-   that emits the reload (rounds 411 and 424 agree).
-   The mask is g_BattleStateWork + g_BattleCommandRowIndex * 0x48 + 0x14E, i.e.
-   D_800C3FB8 + 0x46; D_800C3FB8 is not in config/symbol_addrs.battle.txt, so keep the
-   base spelling and keep the offset inside the expression.
-*/
-// PARKED 93.38 percent fuzzy (96.39 with the two stores below the pState ones) at retail's
-//    exact 264 bytes / 66 instructions. Round 550 closed the constant fold that cost this
-//    park its first 11 points, with the pair of levers named below; two residuals are left
-//    and both are sched1/allocator, not source: (1) retail loads g_BattleState into a1 and
-//    the reloaded g_BattleActorList into a0, this body the other way round (a0/v0), and
-//    (2) retail's reload `lw a0,%lo(g_BattleActorList)` sits AFTER the two 0x74 stores
-//    while sched1 hoists this body's volatile load above them (statement order does not
-//    move it: writing the two stores first measured the same hoist, 93.38).
-//    CLOSED, round 550 (was 85.91): the mask read used to fold 0x14E into the symbol's %lo
-//    (`addiu v1,v1,334` + `lhu 0(v0)`); retail keeps it in the load displacement
-//    (`addiu v1,v1,%lo` + `lhu 334(v0)`). The spelling that reproduces it is the PAIR of
-//    levers k-a-member-lvalue-keeps-the-offset-out-of-the-lo16 and
-//    struct-a-base-local-keeps-a-large-offset-unfolded: a base local `pBase = g_BattleStateWork;`
-//    plus the mask reached as a MEMBER lvalue of the cast row pointer,
-//    `((BattleCommandQueueRow *)(pBase + g_BattleCommandRowIndex * 0x48))->slotMask`
-//    (BattleCommandQueueRow pins the mask at 0x14E, i.e. the row's 0x46 seen from the work
-//    base). The base local is what also reproduces retail's lui order: %hi(g_BattleStateWork)
-//    first, %hi(g_BattleCommandRowIndex) second. 85.91 -> 96.39 on that change alone; the
-//    member lvalue without the base local is still 96.09 and the base local without it folds.
-//    MEASURED, all 264 bytes / 66 insns: a u8 *pRow = g_BattleStateWork + i * 0x48 then
-//    *(u16 *)(pRow + 0x14E) also unfolds but flips the multiply into v1 and the base into v0
-//    -> 73.30; dropping the volatile cast lets cc1 CSE the reload away (63 insns, 79.08);
-//    the park's own store order scores 96.39 fuzzy against this 93.38 because objdiff is not
-//    monotone - by instruction diff this body has 4 differing lines against that one's 5.
-//    A 4-minute permuter run from the 96.39 body found nothing (base=250 best=250, 2137
-//    iterations); two earlier runs from the 85.91 body likewise (base 970/1020).
+
 void func_800BF3E8(BattleActorSprite *p) {
     BattleActorSprite *pLast;
     BattleActorSprite *pFirst;
