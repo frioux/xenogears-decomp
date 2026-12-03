@@ -454,7 +454,7 @@ extern s32 BattleRunBattleEndCommand(s32 mode);
 // byte-identical, the la still landing straight in $s0 with no temp+copy.
 // NEW EVIDENCE on residual (a)/(d): the 'retail refuses to fill the beqz slot with an
 // insn that writes the tested register' rule is NOT a build ceiling - a scan of the 4533
-// matched .s under asm/*/matchings finds 1020 sites of exactly `branch; nop; <insn
+// matched .s under asm/<bin>/matchings finds 1020 sites of exactly `branch; nop; <insn
 // writing the tested reg>` (e.g. battle/misc5 BattleSlotFlagsC000Clear's
 // `bnez v0; nop; sll v0,a0,1`), so cc1 leaves that nop in other contexts and the three
 // missing nops here are still a source/scheduling question, not a compiler difference.
@@ -478,6 +478,22 @@ extern s32 BattleRunBattleEndCommand(s32 mode);
 // branch-target annotation, is identical: 426 insns, same multiset, same registers
 // elsewhere. Tried on the swap: a dedicated 's32 gaugeValue = 1;' block local in case 29
 // is byte-identical to the shared 'value = 1;' body.
+// ROUND 631 - THE SWAP IS STRUCTURAL, NOT A STATEMENT ORDER (cc1 -dl/-dg dump of this exact
+// body): the constant is a SOURCE VARIABLE, so the RTL carries it as '(reg/v:SI 3 v1)' with
+// one def pre-branch and a use in EACH arm, i.e. a GLOBAL allocno; the pointer load is
+// '(reg:SI 2 v0)', used only inside the taken block, i.e. a block-LOCAL qty. local-alloc runs
+// BEFORE global-alloc, so the load takes $v0 (the first caller-saved) whatever the source says
+// and the variable can only be given $v1. Retail needs it the other way round (const $v0,
+// pointer $v1), which needs the constant block-local in the taken arm while still serving the
+// else arm - unreachable. Measured dead this round, both at 1708 bytes:
+//   - 'value = 1;' inside the taken arm + literal 1 in the else (each arm its own const):
+//     99.69; the else `li` gets $v0 but the taken arm still reads 'li $3,1 / lw $2';
+//   - literal 1 in BOTH arms: 98.35 - -O2 gcse merges the two literals into one shared pseudo
+//     and homes it in $s3 ('sh $19,180(...)'), the 0x30 frame the older note recorded.
+// Permuter on the honest body: PERMUTER_NONE base=25 best=25, 937 iterations, 3 min.
+// Tooling note: a `//` note containing 'asm/' + '*' + '/matchings' makes permute.py's comment
+// stripper eat everything down to the next real star-slash, so it reported "neither defined
+// nor INCLUDE_ASM'd" while this body was live; the star was removed from that note.
 /*
 int func_8007107C(void) {
     BattleState* pActor;
