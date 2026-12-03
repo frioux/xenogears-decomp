@@ -922,6 +922,30 @@ void BattleBuildSlotGaugePrims(void) {
 //     width[slot] before loading g_BattlePrimStartIndex and builds the poly index below the
 //     mult/mfhi chain, ours hoists the prim-index load into the mult's hole. The source already
 //     has the store before the first prim store.
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80075938);
+// ROUND 601 (redo lane): un-parked and re-measured 95.47 percent / 2784 bytes / 696 insns =
+// retail's exact size, 134 differing lines (54 diff rows, all but three a register NAME). Two
+// measured and one diagnostic, all against the body below:
+// (a) DEAD: an empty `do { } while (0);` between `g_BattleDisplayState->unk82 = 0;` and the `for`
+//     is byte-identical (95.47 / 134 lines). The 2.6.0 block barrier that closed battle/misc33 and
+//     world_map/misc6 has nothing to split here - the for-init already starts a block.
+// (b) DEAD: `for (slot = 0, actorOff = 0, flagsOff = 0; ...)` = 95.46 / 136 lines. Re-confirms
+//     round 522 on this body: the for-init order flagsOff-first is the one to keep.
+// (c) THE DIAGNOSTIC THAT CLOSES THE HAND-OUT: the caller-saved hand-out is the exact REVERSE of
+//     the preheader's def order. Retail's own preheader emits magic(0x68DB8BAD) at insn 2,
+//     pLimit(timerBase-0xB) at 12, actorOff's `move t6,zero` at 13, flagsOff's `move t5,zero` at
+//     15, and its hand-out is t5 flagsOff / t6 actorOff / t7 pLimit / t8 magic - a clean
+//     reversal. Ours emits the two source inits at preheader positions 2-3 and the loop.c
+//     invariants after them (magic 5, pLimit 13), so our IVs can never be born last: every
+//     for-init permutation moves WHICH of the two takes t8 and none can put flagsOff after magic.
+//     The only shape whose IV inits are born from strength_reduce instead of the source is already
+//     measured dead on the instruction count (rounds 501b/522(4): 693 insns, 3 short). Same
+//     reading for the 0x1A/0x1E/0xC set: their source birth order IS retail's emission order and
+//     the hand-out is a 3-cycle of it (qsort tie, all three 2-ref), i.e. not reachable from C.
+// (d) The three non-register rows, all at retail's size: arm B's clut store folds the +6 into the
+//     displacement where retail adds it to the index, and the panelActive address chain plus the
+//     `sll a2,t1,2` / `li v0,0x7` pair sit in each other's delay slots (reorg). Won't move the
+//     hand-out.
 /*
 void func_80075938(void) {
     s32 slot;
@@ -1052,7 +1076,7 @@ void func_80075938(void) {
         }
     }
 }*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80075938);
+
 
 
 
