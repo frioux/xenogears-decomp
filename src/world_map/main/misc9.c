@@ -313,6 +313,12 @@ void WorldMapDrawGridTiles(void) {
 // (loop.c normalises both spellings to one RTL), the unit flags with -gp -G0, and pVertex declared first
 // among the locals (the quotient gap, not the pseudo number, decides the hand-out). The duplicate x=0
 // retail shows in the outer back-edge slot is still unexplained.
+// Round 607 re-measured: 93.98 / 392 bytes / 98 insns, the same 46-line s2/s3 mirror (retail
+// pVertex s3 + x s2, this body the reverse). Two more axes measured dead: `yoff = y << 11` moved to
+// the outer-loop top (where retail emits sll s6,s4,0xb) is WORSE at 91.94 / 392 and also loses the
+// addiu s1,pVertex+4 slot, and wrapping the pVertex load in `do { } while (0)` for a block boundary
+// is 89.85 / 52 lines. Park on the quotient arithmetic: pVertex 16 refs / 34 insns (1.88) has to
+// fall to 15 refs (1.32) to lose s2, and retail's own instruction stream pins all 16.
 /*
 void func_800863E0(void) {
     WorldMapPathEntry* pPath;
@@ -621,6 +627,15 @@ void WorldMapBuildBasisMatrix(VECTOR* pVec, VECTOR* pWork, MATRIX* pMat) {
 // are splat's addend spelling for g_WorldMapPlayerTrail (it names D_8009CD6C / D_8009CD70 where this
 // body says base+4 / base+8, the same linked bytes), the rest are the s2/s3 mirror plus the entry
 // block's prologue order (retail: addiu sp, sw s0 BEFORE the g_WorldMapLevelIndex load; ours after).
+// Round 607 re-measured: 97.30 / 756 bytes / 189 insns, unchanged - the residual is the ADJACENT
+// allocno pair (retail pPos s2 + g_WorldMapWaypointTileZ base s3, this body the mirror) plus about six
+// rows of splat naming that link identically (the two trail reads: retail names D_8009CD70 /
+// D_8009CD6C, i.e. trailbase+8 and trailbase+4+k*8, where this body spells
+// g_WorldMapPlayerTrail[1].x / [k].z - the same object bytes). One more axis measured dead this round:
+// wrapping the three post-dist statements (pPos->x / tileZ / pPos->z) in do { } while (0) for a block
+// boundary is 93.20 / 752 and loses an instruction, so the pair does not answer the round-487
+// block-boundary lever either. The -dl terms are pinned by retail's own stream (pPos 17 refs / 182
+// insns = 1.49 against the Z base 5 / 20 = 2.00), so park.
 /*
 s32 func_80087C6C(s32 index) {
     WorldMapPlayer* pSlot;
@@ -687,8 +702,7 @@ s32 func_80087C6C(s32 index) {
         pSlot->dirY = 0;
     }
     return 1;
-}
-*/
+}*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_80087C6C);
 s32 WorldMapSetSceneSpriteSetParents(void) {
     s32 value = g_WorldMapLevelGroupIds[g_WorldMapLevelIndex];
