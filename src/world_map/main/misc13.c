@@ -889,6 +889,14 @@ s32 WorldMapGetTileShapeAxisDirection(WorldMapPos* p, WorldMapPos* pPos, WorldMa
 // and the embedded assignment in each condition (if ((dx = p0->x - p1->x) < 0)...)
 // is byte-identical to the body below at 98.21. So no per-axis split reaches the
 // mirror: it is one whole-function allocation decision.
+// Round 601 re-measured: 98.21 (112 bytes, 28 insns). New shapes tried and measured:
+// in-place split on BOTH axes (dx = p0->x; dx -= p1->x;) 91.79 (duplicate sra in the
+// bgez slot); 'dx >>= 12; sum = dx*dx;' split 68.21 / 116 bytes / 29 insns (a2,a0 copy);
+// ternary abs -dx : dx 92.86 (adds move v0,v1 in the slot). None beat the constant form,
+// so the mi+mirror stands: retail ties each subu dest to its MINUEND (lw v0,0(a0);
+// subu v0,v0,v1), this build ties the x axis to the SUBTRAHEND and gives the z axis a
+// fresh dest from a0. One whole-function allocation decision, see levers.md
+// qty_compare / a-lreg-dump-gives-the.
 /*
 s32 func_80094154(WorldMapPos* p0, WorldMapPos* p1) {
     s32 dx;
@@ -908,6 +916,8 @@ s32 func_80094154(WorldMapPos* p0, WorldMapPos* p1) {
     return SquareRoot0(sum);
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80094154);
+
+
 
 void WorldMapBuildDirectionFromPositions(WorldMapPos* p0, WorldMapPos* p1, s32* pVector, s16* pAngle) {
     s32 dx;
