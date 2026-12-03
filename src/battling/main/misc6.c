@@ -748,6 +748,13 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EE68);
 //    locals at all (`D_80092874[i].requiredProgress`, `&D_80091964[i]`) - one and the same 51-insn stream, the la still
 //    hoisted first; the 90.10 -> 90.45 is the reloc rows only. gcc-2.6.0 gives the identical 90.45, cdk 77.49, -G0
 //    does not compile. The indexed body is kept because it is the realistic form (two typed tables, no casts).
+// re-measured 90.45% (204 bytes, 51 insns) this round; four runs, no new best. The explicit pointer-walk body
+//    (`pFilter = D_80092874; pRecord = D_80091964;` before the loop, `pFilter++`/`pRecord++` in the body) does move the
+//    la OFF the front of the entry block but rotates the hand-out instead - record la first, then `move i,zero`, the
+//    filter `lw`, then `move a3,v0`, with a0/a1/a2 = filter/i/record: 89.71%. The comma-init form
+//    (`for (i = 0, pFilter = D_80092874, pRecord = D_80091964; i < 0x31; i++, pFilter++, pRecord++)`, the round-453
+//    preheader lever) gives back the indexed body's stream exactly at 89.86%. So the source order of the initialisers
+//    does not decide the la/lw pair (round 480's finding), and the parked indexed body stays the best at 90.45%.
 /*
 void func_8007EEE8(s32 arg) {
     s32 i;
@@ -769,6 +776,8 @@ void func_8007EEE8(s32 arg) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EEE8);
+
+
 
 
 
