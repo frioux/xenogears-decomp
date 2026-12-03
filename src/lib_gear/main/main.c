@@ -2051,6 +2051,28 @@ s32 LibGearApplyKeyframeFrame(ModelJoint* pSkeleton, s16* pFrame) {
 // allocnos) measures WORSE at 94.98% / 1144 bytes / 286 insns, 194 lines -
 // shortening their live ranges does not promote the cursor. Below 99%, so no
 // permuter run; park and do not re-spell.
+// R616 (this round): 97.33%, 1144 bytes = retail's exact size, 286 insns, 108 differing lines (was 95.40 / 168).
+// TWO CLOSED LEVERS FOUND, both worth applying to the battle twin func_800A1CF4:
+// 1. Assign the keyframe cursor FIRST, at the top of the function, and read the
+//    four block-header fields THROUGH it ((KeyframeBlock*)pKeyframe), then
+//    'pKeyframe += 12;'. That is what puts the cursor in s1 with x/y/z in
+//    s2/s3/s4 as retail has it (95.40 -> 96.94). Every prior spelling assigned
+//    the cursor after the header reads and lost s1 to x; the difference is the
+//    cursor's live range starting in the entry block. Body with the parameter
+//    retyped 's16* pBlock': byte-identical, so the parameter type is not it.
+// 2. Carry the block type test in the LOOP COUNTER 'i' ('i = (s16)type;
+//    skipFirst = i == 0;', the idiom already matched in LibGearApplyKeyframeFrame)
+//    instead of its own blockType local: that is what gives retail's 'lh s6,6(s1)'
+//    (blockType in a callee-saved register, reused as the counter) and removes the
+//    'nop' load-delay slot the separate local cost (96.94 -> 97.33, 1148 -> 1144
+//    bytes). Order matters too: the type load goes BEFORE numRotFrames or gcc puts
+//    'sh t0,24(sp)' in the delay slot and the function is one instruction long.
+// Residual (three constructs, all register/width): (a) 'lh s6,6(s1)' - retail reads
+// the type with a SIGNED halfword, our KeyframeBlock field is u16 so we get 'lhu';
+// (b) pObject in the create arm is a0 in retail ('lw v0,-4(s0); beqz; move a0,v0')
+// and a1 in ours (so 100 of the 108 lines are the a0/a1 rename); (c) 'lhu t0,16(sp)'
+// at endFrame against our 'lw'. try_flags: cdk 89.28, -O3 fails to compile; unit
+// preset is not the question. Not at 99%, so no permuter run.
 /*
 s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s32 numFrames,
                   s32 absolute, s32 unk6, s32 type) {
@@ -2062,7 +2084,7 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
     u16 transFrame;
     u16 count;
     u16 blockFlags;
-    s16 blockType;
+    s32 skipFirst;
     s16* pKeyframe;
     ModelJoint* pJoint;
     int i;
@@ -2070,6 +2092,7 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
     int y;
     int z;
 
+    pKeyframe = (s16*)pBlock;
     frame = numFrames;
     if (frame == 0) {
         frame = 1;
@@ -2079,14 +2102,15 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
 
     unk6 &= 0x1;
 
-    numRotFrames = pBlock->numRotFrames;
-    blockType = pBlock->type;
-    numTransFrames = pBlock->numTransFrames;
+    i = ((KeyframeBlock*)pKeyframe)->type;
+    skipFirst = i == 0;
+    numRotFrames = ((KeyframeBlock*)pKeyframe)->numRotFrames;
+    numTransFrames = ((KeyframeBlock*)pKeyframe)->numTransFrames;
     absolute &= 0x1;
-    blockFlags = pBlock->flags;
-    pKeyframe = pBlock->keyframes;
+    blockFlags = ((KeyframeBlock*)pKeyframe)->flags;
+    pKeyframe += 12;
 
-    if (blockType == 0) {
+    if (skipFirst) {
         pKeyframe += (numRotFrames + 1) * 3;
     }
 
@@ -2218,6 +2242,8 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
     return count;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF0B4);
+
+
 
 
 
