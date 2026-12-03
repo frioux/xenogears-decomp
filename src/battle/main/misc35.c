@@ -611,7 +611,22 @@ typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 //    structural rows the plain `while` could never fix, but it does not make the
 //    body matchable by hand, and the permuter's wrong-code candidates on the
 //    67.82 body (two runs, rounds 435/461) mean a third run on this body is not
-//    the next lever either. PARKED.
+//    the next lever either.
+//  - r603-b35 redo lane: re-measured this body (68.97% / 3688 bytes / 922 insns
+//    against retail's 3708 / 927) and CROSS-CHECKED it against m2c's own
+//    instruction-order-faithful transcription of the whole stub
+//    (m2c_draft.sh battle/main/misc35 func_800C11CC, 523 lines): m2c's switch has
+//    the same 124 case values, the same frames/wait-timer block, the same
+//    lh/lhu reads and the same tails, so the 5-instruction deficit is NOT a
+//    missing statement - it is retail's three extra const-1 materialisations,
+//    the 0x9D first-store-per-branch shape and our one extra move in 0xCA
+//    (move a2,v0; move a1,a2 against retail's single move a1,v0), all of which
+//    are scheduler/allocator rows. One NEW lever was measured on the exact body:
+//    a `do { } while (0);` scheduling barrier between 0xE3's
+//    flags_0xAC.bytes[3] store and the func_80023538 call (the row where retail
+//    has that store in the jal delay slot and we hoist it three insns) scores
+//    68.70% / 3688 / 920 - worse, so the barrier is not the lever here and the
+//    body below stays the best one. PARKED.
 /*
 void func_800C11CC(SpriteData *pSpriteData) {
     u8 *pArgs;
@@ -1063,5 +1078,7 @@ animLoopScan:
 animLoopDone:
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C11CC);
+
+
 
 
