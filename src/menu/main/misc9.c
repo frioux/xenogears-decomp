@@ -637,6 +637,35 @@ void MenuFitInventoryWindowToItems(void) {
 // MEASURED, the band is REAL: needsOpen = needsOpen - 1 in place of needsOpen = 0 PLUS needsOpen = 1 moved to just before the loop gives 7 refs / 164 = 0.0854 and the dispositions flip to 71 in 22 / 72 in 21, retail's exact pair, with every other s-register unchanged - so the residual is refs, not a compiler wall. Both halves of that spelling are unshippable on their own: the extra USE is what buys the ref, and with the init left in the prologue it also stretches the live range to 176, which misses at 0.0795 vs 0.0795; and moving the init down takes retail's ori s5,zero,1 out of the prologue (97.91).
 // Also measured dead this round: s32 needsOpen with if ((u8)needsOpen) (99.60 - cc1 folds the cast to a bare move v0,s6 since the range is known 0..1, so retail's andi disappears), u8 needsOpen = 1 as a declaration initialiser (byte-identical, refs 5 / live 153 / same dispositions), and a 4-minute permuter run (1725 iterations, base=25 best=25, RESULT PERMUTER_NONE, the third clean miss on this function).
 // CONCLUSION unchanged: needsOpen needs one more reference and retail's own stream has exactly three mentions of it - init store, andi load, clear store - with the clear a move-from-zero in the MenuStartOpenAnimation delay slot. Do not re-brief residual (a) without a new idea for a reference that emits no instruction.
+// ROUND 631: re-parked at BEST 99.84% / 896 bytes / 224 insns = retail's exact size and insn
+// count; the residual is exactly FIVE BYTES, all the mirrored (active, needsOpen) pair, and this
+// round proved that from the LINKED BINARY rather than from objdiff: with this body converted,
+// check_bin.sh menu fails and culprit.sh menu prints
+//   func_801DBE54   5 bytes  0x801DBF46-0x801DC15E
+//   -- 5 differing byte(s) in 1 symbol(s)
+// i.e. five single-byte register-field differences and NOTHING ELSE - no other function's bytes
+// move and the unit's [0xFC, .rodata, main/misc9] range is untouched. The five sites: needsOpen's
+// 'andi v0,s5,0xff' in the if(needsOpen) test, its 'move s5,zero' clear (sunk in the
+// MenuStartOpenAnimation slot in both bodies), active's 'move s6,zero' in case 5, and active's
+// 'andi v0,s6,0xff' TWICE (the loop test plus the copy reorg duplicates into the dispatch beqz's
+// delay slot). Everything else in the function is already retail's.
+// AND THE PAIR CLAIM IS WRONG: this function does NOT need func_801DDF24 converted with it.
+// Because the other two tables stay asm-owned, C-rodata-before-asm-rodata puts THIS body's C
+// table at +0x00, then jtbl_801C512C at +0x30 and jtbl_801C515C at +0x60, exactly retail's
+// tiling - the culprit.sh run above is the proof (0 bytes differ outside this function). It is
+// func_801DDF24 that cannot land alone; this one can, the moment it reaches 100.00.
+// MEASURED DEAD THIS ROUND: an empty 'do { } while (0)' at the end of case 9's arm (the
+// block-boundary lever a-dead-if-else-block-flips-a-two-way-callee-saved-hand-out) is inert -
+// 99.84 / 896 / same five bytes, pair unmoved; and a 3-minute permuter run is the FOURTH clean
+// miss on this body (base=25 best=25, 1183 iterations).
+// WHY THE PAIR CANNOT FLIP FROM SOURCE, as arithmetic on this exact body: the hand-out follows
+// floor_log2(refs)*refs/live, active = 2*7*10000/175 = 800 and needsOpen = 2*5*10000/153 = 653,
+// so needsOpen wins only at 7 refs (915, the count round 540 measured to flip the dispositions)
+// or with a live range under 125 insns against its 153. The live range spans the prologue init to
+// the in-loop test and cannot shrink, and every spelling that adds a reference emits a different
+// instruction ('needsOpen - 1' becomes addiu where retail has addu-from-zero). One extra
+// measurement for whoever does close it: with the pair flipped the init order must ALSO read
+// 'active = 1; needsOpen = 1;' so the prologue keeps retail's s6-then-s5 save order.
 /*
 s32 func_801DBE54(void) {
     u8 active;
@@ -774,6 +803,8 @@ s32 func_801DBE54(void) {
     return 1;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DBE54);
+
+
 
 
 
@@ -1660,6 +1691,25 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DD790);
 // .L targets), and the whole 0x90-byte range shifts content. func_801DBE54 (parked 93.91) has to
 // land in the SAME change, in that address order, proven with check_bin.sh menu; at 93.91 it cannot,
 // so this body is worth nothing alone even at 100.00.
+// ROUND 631: un-parked, re-measured 94.87% / 888 bytes (= retail's exact size) / 170 differing
+// lines, so the note below is still current; re-parked unchanged, no new spelling tried and none
+// worth trying - see the ORDERING fact, which outranks the C.
+// ORDERING (measured this round, and it makes this function the wrong end of the pair to work):
+// func_801DDF24 is the one that CANNOT be committed alone. With it converted, and
+// func_801DBE54 still a stub, this unit's C .rodata holds a single table and it lands at
+// +0x00 of [0xFC, .rodata, main/misc9] where retail has func_801DBE54's jtbl_801C50FC.
+// The reverse is fine: converting func_801DBE54 (its park is 99.84%, five bytes of mirrored
+// register pair) and leaving THIS one a stub was proven layout-exact with check_bin.sh menu +
+// culprit.sh menu - 0 bytes differ outside func_801DBE54, so jtbl_801C512C stays at +0x30 from
+// its own asm. So the dependency runs func_801DBE54 -> func_801DDF24, never back: do not brief
+// this function again until func_801DBE54 has landed.
+// Residual, seen first-hand this round: ours spills BOTH u8 flags (0x30 and 0x38) and hoists the
+// window calls' const 1 into $s7 (retail rematerialises it as four 'ori t0,1'), and $s5 carries
+// kind*4 where retail has it in $s7 - so the frame is 112 against retail's 104. That single
+// 9th-register decision is the whole rotation; levers.md
+// a-shared-const-argument-outranks-a-three-ref-byte-flag has the -da -dg dump closing the
+// const-1 side (allocno 102, REG_EQUIV, loop.c hoists it), and 20+ spellings plus two permuter
+// runs are recorded in the notes below.
 /*
 void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     u8 active;
@@ -1758,6 +1808,8 @@ void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     MenuFreeArrowCursor(0);
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DDF24);
+
+
 
 
 
