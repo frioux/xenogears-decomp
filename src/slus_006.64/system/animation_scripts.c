@@ -535,118 +535,6 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/animation_scripts", func_800223
 
 
 
-// Run Sprite Animation VM
-// Commands below 0x80 are timing/frame commands and every command below 0x40 adds
-// (command & 0xF) + 1 to animScriptWaitTimer; the rest are control opcodes, whose default
-// path advances pSpriteBytecode by g_AnimScriptCommandLengths[command]. The loop then bumps
-// the script index and, when that wraps to 0, decrements it once more.
-//
-// Best: 42.73% (808 bytes; retail is 788). The structure is right and the dispatch, the
-// three cross-jumped frame-command tails, the duplicated `ticks = (code & 0xF) + 1` and the
-// wrap-to-zero index decrement all come out as retail has them. The whole residual is ONE
-// thing: gcc hoists the two loop-invariant constants (0xF03FFFFF for the index and the -9
-// of the 0xBE flip-bit clear) into callee-saved registers, so the saved set is s0-s8 against
-// retail's s0-s5 and the frame is 0x38 instead of 0x30; every register then shifts.
-// Retail re-materialises 0xF03FFFFF with lui/ori inside the iteration and keeps it in a
-// call-clobbered register, and reaches it from the *stored* word in the count == 0 arm
-// (srl $v0,$a1,22), which is the "re-read the field after the store" idiom. Measured:
-// the plain whole-word mask form is 40.32% (808 bytes) and writing the 0xBE flip through a
-// union bitfield (as system/temp1.c does for the same word) is 42.73% at the same size, so
-// the axis is register pressure, not shape. Untried: a spelling that stops loop.c hoisting
-// a const_int -- none is known in this repo (AGENTS.md records the same wall for hoisted
-// symbol_refs).
-//
-// Facts for the next attempt: 197 instructions, frame 0x30, saves s0-s5+ra. The dispatch
-// over >= 0x80 is a comparison tree, so it wants `switch (code)` on a u8 local; the case set
-// is 0x80/0x81/0x82 -> return, 0x86/0x87/0x97 -> shared arm that returns when
-// pBytecode == pEnd and otherwise advances by the length table, 0xB3 -> index RMW from
-// (s8)pBytecode[1] & 0x3F, 0xBE -> frame/flip/wait command (see below), 0xE2 -> a subroutine
-// CALL: it pushes the return address (pBytecode + 3, a 24-bit pointer, which is why the
-// callee is AnimScriptStackPushU24) and jumps by the signed 16-bit offset made of
-// pBytecode[1] + ((s8)pBytecode[2] << 8). 0xBE reads a u16 operand pBytecode[1] |
-// pBytecode[2] << 8: bit 9 -> flags_0xAC bit 3 (flip), bits 0..8 compared against
-// curSpriteFrame (unsigned load) to decide the SpriteAnimFrameListSetFrame call, bits 11..14 add to
-// animScriptWaitTimer. The wait-timer increment is in a local the frame commands assign, so
-// the control-opcode path adds the previous command's value, as retail does; a
-// `(s16)value >> 11` spelling is needed for retail's sra in the 0xBE timer term.
-// Best: 72.61% (820 bytes; retail is 788, frame 0x38 against retail's 0x30). What closed the
-// gap from the round-319 park's 42.73, each measured on its own:
-//  - the two advance statements must read pSpriteData->pSpriteBytecode (the field) and not the
-//    pBytecode local. The local is live across the frame commands' calls, so it takes a
-//    callee-saved register; reading the field lets gcc keep it in the call-clobbered a3 and
-//    reload it after each call, which is retail's shape. Worth most of the gain on its own.
-//  - the index-bump tail belongs INSIDE the `if (code < 0x80)` block, ending in `continue`:
-//    retail's block order is loop head, frame commands, tail (with its `j` back to the head),
-//    and only then the switch, which is what the `continue` produces.
-//  - 0x86, 0x87 and 0x97 need SEPARATE case bodies. Retail's decision tree has 0x87 as its root
-//    node and 0x86 as a separate node, which only happens when the case labels differ (gcc
-//    merges adjacent values that share one label into a range node); the three identical blocks
-//    are then cross-jumped into retail's single .L80022920.
-//  - the 0xE2 offset is the signed 16-bit word: (s16)(pBytecode[2] << 8) gives retail's
-//    lbu/sll 24/sra 16, where (s8)pBytecode[2] << 8 gives lb/sll 8.
-// WHAT IS LEFT IS ONE THING: we save 8 registers (s0-s7 + ra, frame 0x38) against retail's 6
-// (s0-s5 + ra, frame 0x30), and the two extra are the loop-invariant constants -9 (the two
-// `and`s of the 0xBE arm) and 0xF03FFFFF (the tail and the count == 0 block). loop.c hoists a
-// constant load whose pseudo has more than one use in the loop, and it goes to a callee-saved
-// register; no source spelling stops it: cc1_probe.sh on a 20-line replica keeps the `li` in the
-// preheader under 2.7.2-cdk, 2.7.2 and 2.6.0, and the preset sweep ranks the unit's own cdk -O2
-// first (plain 2.7.2 -O2 70.45, cdk -O3 67.92, 2.6.0 -O3 66.37, -O1 about 50). The one observed
-// exception is the point to work from: 0xFFFE07FF is NOT hoisted, because its two uses sit in
-// blocks that do not dominate each other, so cse gives each block its own single-use load - and
-// retail materialises it twice, separately, for the same reason. A spelling that gives the -9
-// and 0xF03FFFFF pseudos one use each while still emitting retail's single materialisation (or a
-// preset that skips loop.c invariant motion) is the whole remaining job.
-// Best: 91.20% (788 bytes = retail's exact size, retail's exact register set: s0-s5 + ra,
-// frame 0x30). Round 330 closed 72.61 -> 91.20 and found the two levers that decide whether
-// loop.c hoists a loop-invariant constant (it hoists iff
-// (loop_has_call ? 1 : 2) * (1 + n_non_fixed_regs) * savings * m->lifetime >= insn_count,
-// with savings = the number of loads of that value, lifetime = the luid span between its first
-// and last use, insn_count = the loop's RTL insn count - 187 here; cc1 -dL prints the numbers
-// as "Insn N: regno R (life L), move-insn savings S moved/not desirable", see the loop dump
-// recipe in the file history):
-//  - shorten the SPAN between a constant's first and last use. -9 (the two `& ~8`s) was hoisted
-//    at life 14-16 through the s16 value path and at life 7 with its two ANDs 6 insns apart;
-//    reading the 0x3C word into a local before the 0xAC update drops it to life 6 = not hoisted.
-//  - 0xF03FFFFF was hoisted at life 7 with `(flags & MASK) | (count << 22)` as one expression;
-//    hoisting `count << 22` into its own local first puts the mask's use later, life 6, not
-//    hoisted. That is the ONLY reason the tail reads that way - it costs retail's `and`-first
-//    order in the tail block (the last ordering difference besides the 0xBE arm's).
-// Also settled this round: `value` is s32 (an s16/u16 local is hoisted again: 88.61%, 796);
-// the case-body source order must be 0xB3 AFTER 0xE2 and 0x86/0x87/0x97 LAST (retail's block
-// order is BE, E2, B3, merged-86/87/97-check, length advance; any other order costs 4-8 bytes
-// and 10-14 points); the flip bit must be an unfolded `((f >> 3) & 1) ^ ((f >> 2) & 1)` - gcc
-// folds it to `(f << 1 & 8 ^ newBit3)` (3 insns) if the 0x3C clear is written early enough to
-// let it see that bit 3 of the new word is the flip value; `%hi/%lo` pairs for
-// g_AnimScriptCommandLengths stay unhoisted in both compiles.
-// Best: 94.23% (788 bytes = retail's exact size). Round 331 took 91.20 -> 94.23 with six
-// permuter finds, each ported and re-measured; they are the five odd-looking statements below
-// (all load-bearing, do not tidy):
-//  - `pArg = &pBytecode[1]` at the head of the loop and `*pArg` in the 0xE2 arm: retail reads
-//    pBytecode[1] twice through TWO address registers (`lbu v0,1(a1)` and `lbu s0,1(a3)`), which
-//    only a second address value produces (91.20 -> 92.50).
-//  - `((value >> 11) & 0xF)`, no `(s16)` cast: retail's `sra` is NOT reachable - every spelling
-//    that makes value signed costs a sign-extend pair (s16 local 796 bytes, `(s16)` cast 796);
-//    gcc also folds `(value >> 11) & 0xF` back to `srl`+`andi` whatever the mask is written as.
-//    Retail's sra comes from a source shape this compiler does not have (92.50 -> 92.83).
-//  - `transformFlags = count; transformFlags <<= 22;` as two statements (92.83 -> 93.02).
-//  - `((flags >> 2) >> 1) & 1` for the flip XOR's bit 3 (93.02 -> 93.29).
-//  - `value = (flags & MASK) | transformFlags;` then `pSpriteData->flags_0xA8 = value;` - the
-//    tail's result reuses the 0xBE arm's dead `value` local (93.29 -> 94.23). A NEW local here
-//    costs a frame slot and does not match.
-// WHAT IS LEFT is register naming only, except one ordering difference: retail's tail block
-// computes `and a1,v0,a2` (flags & 0xF03FFFFF) as the SECOND instruction after the load, ours
-// puts the same `and` after the `sll`. Retail's source therefore ANDed the mask EARLY
-// (`transformFlags = flags & MASK;` first) and updated the wait timer afterwards - but that
-// spelling lengthens the mask's luid span to ~12 and loop.c hoists it into a sixth saved
-// register (89.30%, 796 bytes). So the two levers conflict; the anti-hoist shape is kept.
-// Everything else at 94.23 is the same instructions with different register names: head
-// `addiu a1,a3,1` vs ours a0, tail mask a2 vs a3, 0xBE arm -9 in a2 vs a0, and the delay-slot
-// position of `sw pSpriteBytecode` (retail one instruction later, in the second beqz's slot).
-// Tried and dead: swapping the two 0xBE stores (776 bytes, worse), `(*pSpriteData).f` spelling
-// (identical), reusing a `mem_addr`/`u8*` local for pBytecode+3 before the switch (the
-// permuter scores it 740 vs 865 but it does NOT reproduce in the real build - 94.23 either way).
-// Five permuter runs on this body found only the six edits above; nothing better since.
-
 // SpriteData's 0x3C flag word: the shared header only splits bits 20-31 into fields,
 // so the flip bit this VM mirrors the animation flags into sits inside its 20-bit
 // field_0x3C_0 (the same view system/temp1.c declares for the word).
@@ -679,145 +567,12 @@ extern u8 g_AnimScriptCommandLengths[]; // instruction length per opcode
 extern void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, s32 frame);
 extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
 
-// ROUND 482: re-measured 95.81% (788 bytes = retail's exact size, 197 insns, saves s0-s5 + ra,
-// frame 0x30). The prelude (typedefs, ANIM_SCRIPT_* defines, externs) is now OUTSIDE this block on
-// purpose: a park.py round-trip eats everything in the block except the body, and the round-469 note
-// was measured against a body that had lost it and therefore never compiled.
-// Two new measurements this round, both dead ends - the residual is unchanged and is exactly the
-// round-469 one (retail's tail-block AND of 0xF03FFFFF sits 3rd, ours 10th after the sll; everything
-// else is register naming):
-//  (p) moving the 0xBE arm's 0x3C load AFTER the flags_0xAC store (to try to reproduce retail's
-//      lbu/lbu/lw a1,60 order): 93.50 / 796 / 199 - it lengthens the FLIP mask -9's life and loop.c
-//      then hoists -9 into a sixth saved register (li s5,-9 in the prologue, and a1,a1,s5 /
-//      a0,a0,s5 in the arm). So the round-469 note's 'the extra register is 0xF03FFFFF' is only half
-//      the story: -9 is the other loop-invariant, and its life is decided by where the 0x3C read sits.
-//  (q) the early-AND tail with -9's life left exactly as in the 95.81 body ('newFlags = flags & MASK'
-//      as the block's first statement after the flags load, 'newFlags |= transformFlags' after the
-//      sll): 796 / 199, this time with lui s5,0xf03f / ori s5,s5,0xffff in the PROLOGUE. So both
-//      constants hoist when their own first use moves early enough, and the late-AND shape in the
-//      parked body is the only 788-byte one. Confirms the round-469 conclusion from the other side.
-// UNTRIED and probably the only remaining angle: retail materialises BOTH constants inside the loop
-// with two uses each and hoists neither, while our compile hoists whichever one gets a long enough
-// life - i.e. retail's source had some shape that keeps the loop's RTL insn_count above the loop.c
-// threshold (see the round-330 formula note above) even with an early AND. Nothing in the body has
-// been found that raises insn_count without changing an instruction.
-// ROUND 495: re-measured 95.81% (788 bytes = retail's exact size, 197 insns, saves s0-s5 + ra, frame
-// 0x30) - unchanged from round 482. The residual is still only the tail block: retail computes
-// 'and a1,v0,a2' (flags & 0xF03FFFFF) as the 3rd instruction after the loads, ours as the 10th
-// (after the sll); everything else in the function is register naming downstream of that one.
-// NEW HARD EVIDENCE that it is a compiler wall, not a spelling (cc1 -dL on the retail-shaped tail,
-// i.e. the mask AND before the srl): the loop dump says 'Loop from 14 to 454: 180 real insns' and
-// 'Insn 158: regno 129 (life 15), move-insn savings 1 moved to 465'. loop.c hoists iff
-// 25 * savings * life >= insn_count, so with insn_count = 180 any constant with life >= 8 is
-// hoisted. Retail's instruction order puts the mask's two uses ~15 insns apart (tail AND ->
-// count == 0 AND), so it is always hoisted for us; the parked body only escapes because its AND
-// sits after the sll (life <= 7). Measured AND positions: after the flags load 93.42 (796, mask
-// in s5 and s6 taken from the scriptIndex argument), between the count and the sll 93.42 (796,
-// same hoist), after the sll (this body) 95.81 (788, in-loop). Preset sweep on the retail-shaped
-// body: unit cdk -O2 93.42, plain 2.7.2 87.78, 2.6.0 87.60, and the unit's already-matched
-// functions break under both alternatives, so the preset is not the cause. Also measured:
-// '((flags >> 3) & 1) ^ ((flags >> 2) & 1)' for the flip XOR (retail's interleaved
-// srl/andi/srl/andi) 95.66, worse than the parked nested '(flags >> 2) >> 1' form which gcc CSEs
-// into the same two shifts but pairs; the 0xBE 0x3C load after the two lbus 93.50 / 796 = note (p).
-// 100.00% needs retail's tail order with a mask life of 15 and a loop.c that does not hoist it.
-// ROUND 583 (redo): re-measured 95.81% (788 bytes, 197 insns = retail's exact size and count,
-// same s0-s5+ra / 0x30 frame). New precision on what is left: the 0xBE arm's BODY ORDER is
-// already retail's (`and a0,a0,a2` after `or s0,v1,v0`); its only differences are the register
-// rotation that the tail's AND position causes downstream (flags_0xAC in a2 vs retail a0, the
-// transform word likewise) plus `lw a1,60(s1)` two slots earlier, so the tail AND is the single
-// root cause. Two new dead ends, each measured on its own:
-//  (r) flip XOR operands swapped, bit 2 first (`((flags>>2)&1) ^ (((flags>>2)>>1)&1)`): 95.61 / 788.
-//      The nested-form ordering is load-bearing (gcc then emits srl 2 / srl 3 reversed from
-//      retail's srl 3 / srl 2 and pairs the andis differently).
-//  (s) the 0x3C read inlined at its use (one statement, single-use load, no early local):
-//      94.56 / 796 / 199 - the transform word's AND then keeps -9 alive long enough for loop.c
-//      and the body spills; the separate `transformFlags = ...0x3C.flags;` local is required.
-// WHY THIS IS ARITHMETIC, NOT A SPELLING: retail's tail puts the mask AND 3rd and reuses that
-// register in the count==0 block 13 insns later, so the constant's two uses are ~15 apart no
-// matter how the source is written; loop.c hoists at life >= 8 for insn_count 180 (round 495's
-// -dL dump), i.e. retail's order needs a loop of >375 RTL insns, twice this one. The only source
-// escape is one load per use (the 0xFFFE07FF mechanism), which gives the count==0 block its own
-// lui/ori: 796 bytes, 2 over retail, so it cannot link either. The park is the ceiling.
-// ROUND 588: goto back edge (no NOTE_INSN_LOOP_BEG, so loop.c never hoists) closed the whole
-// hoist half of the round-495 wall: 95.81 -> 98.25% at retail's exact 788 bytes / 197 insns,
-// saves s0-s5 + ra, frame 0x30. The 0x80 branch's tail now ANDs the mask 3rd as retail has it
-// (0xF03FFFFF materialised in-loop, never in the prologue), the flip XOR is retail's
-// srl 3 / andi / srl 2 / andi / xor, and pBytecode is back in a3. Two permuter finds kept:
-//  - the single-expression `transformFlags = count << 22;` (the old two-statement form leaves a
-//    `move v1,a1` behind once the constant no longer hoists),
-//  - `transformFlags = pSpriteData->curSpriteFrame;` before the 0xBE arm's frame compare: a
-//    fresh local instead scores 98.06 and re-rotating pBytecode out of a3 (allocation ties move
-//    with the pseudo-reg count).
-// WHAT IS LEFT is one register rotation inside two basic blocks, nothing else: retail holds the
-// tail's `flags` in v0 and `newFlags` in a1 (`and a1,v0,a2`, `sll a0,v0,22`), ours a2 and a0
-// (`and a0,a2,a3`, `sll a1,v0,22`); downstream the 0xBE arm's -9 mask lands in a0 vs retail a2
-// and its 0x3C load two slots earlier. Four hand shapes measured this round, all worse or equal:
-// timer-first tail 98.25 (identical), tail result through the dead `value` local 97.31, `frame`
-// local 98.06, and permuter run #2 from this body PERMUTER_NONE base=205 best=205 (1825 iters).
-// ROUND 589: split the two variables that were shared between the two paths below and the tail
-// block is now IDENTICAL to retail; 14 differing lines (was 40) at retail's exact 788 bytes /
-// 197 insns, whole tail block closed. objdiff reads 97.78 against the old body's 98.25 because
-// its fuzzy score is not monotone (14 vs 40 differing lines) - judge by the instruction diff.
-// WHAT CLOSED IT: `flags` was ONE C variable used both for the 0xA8 word in the tail and for the
-// 0xAC word in the 0xBE arm, so gcc made it a single global allocno ($a2) with two live ranges.
-// Retail has DIFFERENT registers for the two uses ($v0 in the tail, $a0 in the 0xBE arm), which
-// one pseudo can never have: retail's source had two variables there. Same for transformFlags
-// (the tail's count<<22 shift result vs the 0x3C word) - split into countOffset / flipFlags, both
-// become block-local and land in retail's registers ($a0 shift result, $a1 0x3C word).
-// WHAT IS LEFT is one mirrored pair inside the 0xBE arm: the forced -9 constant and the 0x3C
-// word swap $a1/$a2 (ours const $a1 / word $a2, retail word $a1 / const $a2), plus the 0x3C
-// load two slots early and the two store positions that follow from it.
-// Dead ends measured on this body: (a) reusing `flags` for the counter
-// (`flags = (COUNTER(flags)+1) & MASK`) 95.56 / 788, re-schedules the whole tail block;
-// (b) the 0x3C read moved below the flipFlags store - byte-identical to this body;
-// (c) the 0x3C read named into its own `frameFlags` - 96.47, re-rotates pBytecode out of $a3.
-// -dl on this body: the 0xBE block's local quantities are 93 (0xAC word, 8 refs / 20 insns,
-// priority 4.8), 94 (0x3C word, 6 / 14 = 3.43), 151 (const -9, 3 / 20 = 0.6), yet the final
-// dispositions are 93 in $a0, 94 in $a2, 151 in $a1 - the constant is allocated AHEAD of the
-// higher-priority 0x3C word, so the quotient does not decide this pair.
-// ROUND 590 (redo): re-measured the round-589 body at retail's exact 788 bytes / 197 insns and took
-// the diff from 14 to 12 differing lines with ONE statement move: the 0xBE arm's
-// `pSpriteData->flags_0xAC.flags = flipFlags;` now sits AFTER the 0x3C store, so the flip word's
-// store lands in the beq delay slot exactly as retail has it (`beq v0,a1` / `sw a0,172(s1)`) instead
-// of the 0x3C word's store.
-// WHAT IS LEFT (12 lines, one mirrored register pair): retail holds the forced -9 mask in $a2 and the
-// 0x3C word in $a1, ours the mask in $a1 and the word in $a2. The word's register is load-bearing for
-// the rest: retail's store must precede `andi a1,s0,0x1ff` (it owns $a1) while ours can float into the
-// delay slot, so the 0x3C load also sits two slots early and the two stores swap. The 0xAC word ($a0),
-// the XOR operands, the value in $s0 and every other instruction match.
-// Measured this round, each on its own (788 bytes / 197 insns unless noted):
-//  (t) the 0xAC store moved below the 0x3C store: 12 differing lines, 97.82% - NEW BEST, kept.
-//  (u) the 0x3C mask as its own statement (`transformFlags &= ~BIT;` then `transformFlags |= ...`)
-//      instead of one compound expression: the mask DOES land in retail's $a2, but the pair then swaps
-//      the other way (flip word $a1, 0x3C word $a0): 20 lines.
-//  (v) (u) plus the flip computation folded into ONE compound expression: 194 insns / 776 bytes,
-//      57 lines - the mask's two ANDs collapse into a shift chain.
-//  (w) the 0x3C load and its mask emitted FIRST, before the 0xAC word: 42 lines, pBytecode rotates
-//      out of $a3 into $a2, the same failure the notes above record.
-//  (x) the XOR bits in their own `flipBits` local: 42 lines, same pBytecode rotation.
-// So the pair is an allocator contest between the mask constant (3 refs / 20 insns) and the 0x3C word
-// (6 / 14), and the two spellings that pin one side break the other. It is NOT another shared-variable
-// split of the round-589 kind: flipFlags, transformFlags and value each already live in one register.
-// ROUND 590b: one 3-minute permuter run on the (t) body found PERMUTER_BETTER base=425 best=70, whose
-// only edit is the EMBEDDED-ASSIGNMENT form of the 0x3C store
-// (`transformFlags = (p->flags_0x3C.flags = (transformFlags & ~8) | xor)`, the flip store still after it).
-// Ported and re-measured: 99.69% by objdiff but 20 differing lines - the mask lands in retail's $a2 and
-// the pair then swaps the OTHER way (flip word $a1, word $a0). The fuzzy percentage prefers it and the
-// instruction diff does not, so it was rejected and this body kept (12 lines). Same reason for the two
-// combinations measured after it: the embedded 0x3C store with the flip store moved back into its own
-// embedded assignment is 16 lines; embedding BOTH stores is 42 lines and rotates pBytecode into $a2.
-// Bottom line stands: the -9 mask and the 0x3C word are one allocator contest, each spelling that pins
-// one of the two pins the other; 12 differing lines / retail's exact 788 bytes and 197 insns.
-// ROUND 603 (redo): re-measured 97.82% (788 bytes / 197 insns = retail's exact size and count, saves
-// s0-s5+ra, frame 0x30) at 12 differing lines - the round-590 (t) body, unchanged. Two new data points:
-//  (y) the (u) mask-split shape re-measured: 98.70% but 20 differing lines - the split gives the 0x3C word
-//      $a0 and the -9 mask $a2 (= retail's mask), i.e. the two WORDS mirror the other way and the two
-//      stores swap. objdiff's fuzzy score prefers it, the instruction diff does not; (t) stays the body.
-//  (z) the flip clear moved AFTER the 0x3C load in the source (to change which value is born first, per
-//      the refs/qty-order lever): byte-identical to this body - the 'li -9' hoist is reorg's, not source's.
-// Park stands: ONE register ($a1) is contested between the -9 constant (3 refs) and the 0x3C word
-// (6 refs) and no spelling measured in rounds 413-603 puts the word in $a1; (u) shows raising the word's
-// refs to tie the flip word only moves it to $a0.
+// Run Sprite Animation VM: executes animation bytecode commands for one sprite until the
+// script pointer comes back to pEnd with the same script index. Commands below 0x80 are
+// timing/frame commands and every command below 0x40 adds (command & 0xF) + 1 to
+// animScriptWaitTimer; the rest are control opcodes, whose default path advances
+// pSpriteBytecode by g_AnimScriptCommandLengths[command]. The loop then bumps the script index
+// and, when that wraps to 0, decrements it once more.
 void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
     u8* pBytecode;
     u8* pArg;
@@ -891,12 +646,13 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
                 flipFlags &= ~ANIM_SCRIPT_FLIP_BIT;
                 flipFlags |= ((u32)value >> 6) & ANIM_SCRIPT_FLIP_BIT;
                 transformFlags = ((SpriteTransformFlagsView*)pSpriteData)->flags_0x3C.flags;
-                transformFlags = (((SpriteTransformFlagsView*)pSpriteData)->flags_0x3C.flags =
-                                     (transformFlags & ~ANIM_SCRIPT_FLIP_BIT) |
-                                     ((((flipFlags >> 3) & 1) ^ ((flipFlags >> 2) & 1)) << 3));
+                ((SpriteTransformFlagsView*)pSpriteData)->flags_0x3C.flags =
+                    (transformFlags & ~ANIM_SCRIPT_FLIP_BIT) |
+                    ((((flipFlags >> 3) & 1) ^ ((flipFlags >> 2) & 1)) << 3);
                 pSpriteData->flags_0xAC.flags = flipFlags;
-                transformFlags = (flipFlags = pSpriteData->curSpriteFrame);
-                if ((u16)transformFlags != (value & 0x1FF)) {
+                // the frame compare reuses the flip word's dead local; a fresh local re-rotates $a3
+                flipFlags = pSpriteData->curSpriteFrame;
+                if ((u16)flipFlags != (value & 0x1FF)) {
                     SpriteAnimFrameListSetFrame(pSpriteData, value & 0x1FF);
                 }
                 pSpriteData->animScriptWaitTimer += ((value >> 11) & 0xF) + 1;
