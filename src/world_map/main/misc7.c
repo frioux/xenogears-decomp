@@ -658,94 +658,13 @@ s32 WorldMapUpdateSlotState(s32 index) {
     }
     return 1;
 }
-// Best: 94.71%, 136 bytes = retail's exact size (round 398). Ported from the misc6 twin
-// WorldMapInitCameraTargetsAtPlayerPosition's park: the command store must be the LAST statement INSIDE the do-block,
-// which keeps the li v0,1 six instructions above its sh v0,4 and the six target stores in
-// source order, and the posZ alias load fixes the x/y/z load order. Two deltas left, both
-// the allocator tie proved with a -da dump on that twin in round 397: (1) the register
-// rotation - retail keeps pSlot in v1 with z in a2, this body takes a2 for pSlot and v1
-// for z (pSlot is TIED to the lw g_WorldMapSlots result by the addu, so find_free_reg
-// picks the register); (2) the reorg tail - retail emits sh v0,4 / li v0,1 / jr ra /
-// sh zero,0x20, this body sh v0,4 / sh zero,0x20 / jr ra / li v0,1. Two permuter runs on
-// the twin (identical body) found nothing. Preset screen: cdk 34.09 on the plain body.
-// Round 462 re-measured this body live at 94.71 / 136 bytes (34 insns) and tried the
-// one remaining cheap axis: writing the six targets as direct reads of the three position
-// globals (no posX/posY/posZ locals, which is the shape that fixes the load order in the
-// twin) rotates the rotation the OTHER way (x v1, y a0, z a1) and rates 83.06 - do not
-// retry. The two deltas above stand: the pSlot/posZ pair is one local-alloc tie (posZ wins
-// the lower register because its live range is short), and the tail needs retail RTL order
-// li-then-sh, which no source order produces (a store can only follow the return constant
-// if it is emitted after the return value).
-// Round 475 re-measured this body live at 94.71 / 136 bytes (34 insns) and tried four more
-// shapes, none a new best: (a) the slot-state store moved inside the do-block (identical
-// body); (b) posX/posY/posZ declared first and pSlot assigned after them (identical body -
-// the a2/v1 tie is not pseudo order); (c) posX = g_WorldMapPlayerPosition.x directly, no
-// posZ round-trip (x v1, y a0, z a1, 91.x - the round-trip is what makes the three loads
-// land in a0/a1/a2). The two deltas stand: the pSlot/z register tie and retail's
-// li-then-sh reorg tail.
-// Round 475: also tried return (pSlot->state = 0, 1) to keep the return constant out of the
-// delay-slot candidate list - identical body, so reorg's choice is not the comma form.
-// Round 488 re-measured live at 94.71 / 136 bytes / 34 insns (same two deltas) and tried the
-// loop-extent axis, which nobody had walked: retail's order would need the six target stores and
-// the command store to be the loop body and everything else outside it. (a) pSlot declared
-// INSIDE the do-block (all statements inside, state store last) = 33.50, 78 lines: with the
-// pointer in the loop, loop.c hoists the fade level's `li v0,120` to the preheader and it lands
-// at slot 1 instead of 13, and the whole schedule scatters. (b) the same body with the do-block
-// starting AFTER the fade-level store (loop = six stores + command) = 65.74, 36 lines: the posY
-// and posZ loads are loop-invariant and loop.c hoists both above the rotation-matrix store, so
-// the loads cannot be inside any loop - retail's schedule is one straight-line block and the
-// command's `li v0,1` at slot 15 is sched2's, not loop hoisting. (c) `g_WorldMapSlots + index`
-// instead of `&g_WorldMapSlots[index]` is byte-identical (94.71); keep the indexed form.
-// The two deltas stand: pSlot lands in $a2 because it is global-alloc'd across the do-block while
-// posZ takes $v1 in the earlier local pass, and retail's tail needs the return's `li` to precede
-// the state store in RTL, which no reachable statement order gives.
-// Round 516 re-measured this body live at 94.71 / 136 bytes / 34 insns and walked the
-// data-spelling axis (the unit declares g_WorldMapPlayerPosition as a Vec3, so the Y/Z loads
-// can name its fields): (a) posX/.y/.z off the one struct = 92.65 / 34 insns with the extra
-// `lui v1` grouping - the .x load drops out of a3-first order and the rotation moves, so the
-// three separate Y/Z symbols are the right spelling; (b) the loads and the six target stores
-// interleaved one value at a time (short live ranges) = 83.06, the "other rotation"
-// x v1 / y a0 / z a1; (c) the pointer local formed AFTER a raw `g_WorldMapSlots[index]
-// .shakeAmount` store, to put the 0x1000 constant's pseudo before the address pseudo (the RTL
-// birth order retail's li-at-slot-3 hint suggests) = 75.59 with pSlot in a0 - cse re-forms the
-// address and the rotation goes wrong. -O3 94.71, -G0 rejects the unit's flags, so the preset
-// is settled too. The two deltas stand: pSlot takes $a2 where retail has $v1 (its pseudo is
-// tied to the `lw g_WorldMapSlots` result, so one register decision moves posZ to $v1), and
-// retail's tail needs the return's `li v0,1` before the state store.
-// Round 556 re-measured this body live at 94.71 / 136 bytes / 34 insns and added three
-// measurements: (a) the three position loads moved BEFORE the rotation/shakeAmount stores
-// = 66.91 / 40 lines (sched2 does not restore retail's load order, so the do-block has to
-// keep them); (b) the x-load alias carried by a fresh `s32 x` local instead of posZ - the
-// spelling that gives posZ 3 refs, i.e. the ascending-n_refs class the misc6 lever names
-// for retail's a0/a1/a2 handout - = 93.24 with posZ in $a1 and $a2/$a1 swapped further;
-// (c) a 4-minute permuter run (2832 iterations) proposed only moving the command store out
-// of the do-block, measured at 92.21. The two deltas stand.
-/*
-s32 func_800813E8(s32 index) {
-    WorldMapSlot *pSlot = &g_WorldMapSlots[index];
-    s32 posX;
-    s32 posY;
-    s32 posZ;
-
-    g_WorldMapRotationMatrixValid = 0;
-    pSlot->shakeAmount = 0x1000;
-    do {
-        posZ = g_WorldMapPlayerPosition.x;
-        posX = posZ;
-        posY = g_WorldMapPlayerPositionY;
-        posZ = g_WorldMapPlayerPositionZ;
-        g_WorldMapFadeLevel = 0x78;
-        g_WorldMapCameraTarget = posX;
-        g_WorldMapScrollTargetX = posX;
-        g_WorldMapCameraTargetY = posY;
-        g_WorldMapScrollTargetY = posY;
-        g_WorldMapCameraTargetZ = posZ;
-        g_WorldMapScrollTargetZ = posZ;
-        pSlot->command = 1;
-    } while (0);
-    pSlot->state = 0;
-    return 1;
-}*/
+// Ported from the matched misc6_b twin WorldMapInitCameraTargetsAtPlayerPosition (identical
+// instruction stream). Three spellings are load-bearing: the posY/posZ loads, the slot's
+// shakeAmount store and its command store must be volatile (a plain command store lets sched2
+// sink it after the return constant, 88.24%; dropping all of them reorders the whole group,
+// 65.74%), and the x load must be the plain field read - `&g_WorldMapPlayerPosition` re-forms
+// the address with lui/addiu because a Vec3 is not one scalar object, costing an instruction
+// (96.62%).
 s32 func_800813E8(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
     u32 posX;
