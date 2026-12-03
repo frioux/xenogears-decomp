@@ -711,49 +711,34 @@ void BattleUploadAndFreeImageResources(void) {
     HeapFree(g_BattleColorTintBase);
     HeapFree(g_BattleColorTintWork);
 }
-// Parked: 565 of retail's 569 instructions, 2260 bytes against 2276, frame 0x138 against
-// retail's 0x130; objdiff 71.13%, which is an alignment artifact on a body this size (a
-// 562-insn version read 13.46%) - judge by instruction count, byte count and frame size.
+// Parked, re-measured this round: 567 of retail's 569 instructions, 2268 bytes against
+// 2276, frame 0x140 against retail's 0x130; objdiff 72.07%, which is an alignment artifact
+// on a body this size - judge by instruction count, byte count and frame size.
 // THE BODY IS lib_gear/main/main func_801E1A14's (twin_for 1.000: same 569 instructions,
-// that unit's park is the same task) plus its one fix: nSegs declared u16 instead of s32,
-// worth +3 instructions and +12 bytes, because retail's nSegs pick at 0x800A7590 is
-// 'sltu $v0,$v1,$a3' and an s32 declaration compiles it to slt.
-// REMAINING residual is allocation, in two places:
-// - WHICH parameter is homed. Ours homes rowBase at 0x18 and re-reads texX/texY/texZ from
-//   their incoming slots 0x148/0x14C; retail homes numSections at 0x18 (lw 0x14C then
-//   sw 0x18, read back twice at the tail: lhu for pEntry->numSections, lw for the count
-//   test and the *0x10 allocation) and keeps rowBase in $30 with texX/texY/texZ in
-//   s0/s2/s3. Both sides save the same ten registers (ra,fp,s0-s7), so this is a
-//   permutation of which value spills, not a missing local - and it is what costs the
-//   extra 'lw 0x18' per point-loop iteration and the two extra 'lw' in the vx/vy
-//   preheader, since our homed and incoming slots cannot hold narrowed copies.
-// - the locals region runs 8 bytes longer (our last spill 0x10C, retail's 0x104): ours
-//   keeps two more values live across SetPolyGT3 (12 spill/reload pairs around each of
-//   the four calls, retail 10).
-// The two divisions no longer differ (a stale claim in the previous note): measured in
-// this object at 0x172c and 0x17cc, both are already retail's fully checked signed form -
-// div + bnez + break 7 + li -1/bne/lui 0x8000/bne/break 6 + mflo. Leftover there is one
-// 'andi 0xffff' on the nSegs divisor and a reload of pCount[0] in the min's taken path
-// where retail emits 'addu $a3,$v1,$zero'.
-// Measured this round, all byte-identical to the parked body (565 / 2260), do not redo:
-// s16 locals texX16/texY16/texZ16 assigned once before the vx/vy loop, and the ternary
-// 'nSegs = pCount[0] < pCount[1] ? pCount[0] : pCount[1];'.
-// Dead ends already measured on this body: s32/unsigned parameter widths for texX/texY/
-// texZ (s32 with the (s16) narrowing inline is required; the s16 version is 543 insns and
-// a 0x138 frame), hoisted nV0/nV1 texture-row locals (collapses six mults per j to two),
-// 'nRow = uRow + j' instead of a separate accumulator, reading pEntry->pVectors[i] per j,
-// and 'rowStep = vSpan / (s16)nSegs;' (567 / 2268, needs a cast no 1998 programmer
-// would write).
-// UNTESTED LEAD for the home choice above: retail's tail reads numSections from the home
-// slot twice, once with lhu for the pEntry->numSections store and once with lw + sll/sra
-// for the 'blez' count test, i.e. it sign-extends a 16-bit value out of a 32-bit slot.
-// That reads like 's16 numSections' rather than s32, and a 16-bit declaration is the one
-// cheap way to change which parameter gcc decides to home. It was not scored: the tree
-// was already in matching mode (expected/ wiped) when it was tried, so only s32 is
-// measured here.
+// that unit has the same park).
+// NEW THIS ROUND and kept, because it is the closer of the two: numSections declared s16
+// instead of s32 (565 to 567 instructions, 2260 to 2268 bytes, frame 0x138 to 0x140,
+// objdiff 71.13 to 72.07). The retail evidence for s16 is the tail, where numSections is
+// read twice out of its home slot: lhu 0x18(sp) then sh for pEntry->numSections, and
+// lw 0x18(sp) then sll/sra 16 for the blez count test - an HImode value in a word slot.
+// That home slot is there with either declaration (0x20 here, 0x18 in retail), so the s16
+// change does not move WHICH value is spilled, it only lowers the instruction count.
+// REMAINING residual is allocation. Retail keeps pCur/pData/pIndex/&pPoints[i]/scale/
+// rowBase/pSegments/pPointData in s0-s7+fp across the trail loop and spills only
+// numSections; ours spills rowBase as well (home 0x18, nine lw per j iteration plus the
+// two extra lw in the vx preheader) and keeps one more value live across SetPolyGT3 (11
+// sw/lw pairs around each of the four calls against retail's 8). Both sides save the same
+// ten registers (ra,fp,s0-s7), and the two accumulators in this body are exactly the
+// nRow-in-memory-plus-a-walker shape retail compiles, so this is not a missing local.
+// Dead ends already measured on this body, do not redo: s32 numSections (565/2260, frame
+// 0x138); s16 parameter widths for texX/texY/texZ (s32 with the (s16) narrowing inline is
+// required; the s16 version is 543 insns and a 0x138 frame); s16 locals texX16/texY16/
+// texZ16 assigned once before the vx/vy loop; the ternary min for nSegs; hoisted nV0/nV1
+// texture-row locals (collapses six mults per j to two); nRow = uRow + j instead of a
+// separate accumulator; reading pEntry->pVectors[i] per j; rowStep = vSpan / (s16)nSegs.
 /*
 void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
-                   s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
+                   s16 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
                    u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1) {
     SVECTOR *pVectors;
     Misc23TrailPoint **pPoints;
@@ -944,7 +929,6 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A7064);
 
 
 
-
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A7948);
 
 void BattleFreeModelListEntryBuffers(Misc23Block *pBlock) {
@@ -1039,7 +1023,7 @@ extern u8 D_800C3EB7[];
 extern void ResolveArchiveEntryPointers(u32 *);
 extern void func_80030988(s16, s16, s32, s32);
 extern void func_8002DDE4(void *, s16, s16, s16, s16, s16, s16);
-extern void func_800A7064(Misc23Block *, u16 *, s32, s32, s32, s32, s32, s32, s16, s16, s16, s16, s16, s16, u8,
+extern void func_800A7064(Misc23Block *, u16 *, s32, s32, s32, s32, s32, s16, s16, s16, s16, s16, s16, s16, u8,
                           u8, u8, u8, u8, u8);
 extern void func_800AA898(BattleActor *, u8 *, void *, void *);
 extern BattleModelPartList *BattleInitializeMesh(u8 *, BattleModelPartList *);
