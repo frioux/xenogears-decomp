@@ -668,7 +668,7 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007C280);
 // The type-1 (line quad) slot's creation: retail materialises the 1 for `active` through a
 // local of its own (a plain `pSlot->active = 1;` re-ranks the whole tail's caller-saved
 // set and costs 3.2 points) and reads g_BattleDrawFlags straight into the store.
-void func_8007C880(s32 arg0, VECTOR *pVec, u32 arg2, s32 arg3) {
+void BattleEffectAddLineSlot(s32 arg0, VECTOR *pVec, u32 arg2, s32 arg3) {
     BattleSlot *pSlot;
     BattleSlot *pEntry;
     SlotMotion *pMotion;
@@ -768,7 +768,7 @@ s32 BattleEffectPackKey(s32 a0, s32 a1, s32 a2, s32 a3) {
    probe form) gives 84.53% / 143 insns / 572 bytes. The real fix is a union over
    0x6C..0x73 holding a beam view (0x6C u16 drawFlags, 0x6E pad, 0x70 u32 key)
    beside the line view the struct has now (0x6C u32 unk6C, 0x70 u16 unk70,
-   0x72 s16 drawFlags); func_8007C880's asm really does touch 0x72/0x78, so the
+   0x72 s16 drawFlags); BattleEffectAddLineSlot's asm really does touch 0x72/0x78, so the
    two views cannot both be plain fields. Do the union first, then re-measure.
    RESIDUAL after the widths: the block between the pPos stores and the
    packets[1] struct copy. Retail fills the load-delay slots of the
@@ -826,7 +826,7 @@ s32 BattleEffectPackKey(s32 a0, s32 a1, s32 a2, s32 a3) {
 // union over 0x6C..0x73 that both views need (line: u32 partner, u16 spawnTick, s16
 // drawFlags; beam: s16 drawFlags, u16 pad6E, u32 key) is still not written.
 // PARK 90.81% (round 501 measure reproduced round 529), 564 bytes / 141 insns = retail's exact size and count. Round 529 re-measured the two shapes the note left open and both are dead: moving 'pSlot->unk6A = g_BattleEffectSpawnTick; pSlot->unk68 = pVec->vz;' down to retail's store position (after 'pSlot->unk60 = 0;') reads 86.91% / 48 differing lines, i.e. it takes the loads down with it - the loads must stay above the u byte-pair group while the stores sit below the v group, which no source order expresses. RESIDUAL, unchanged and now fully named: (1) retail computes arg0*4 into v1 ('sll v1,a0,0x2', arg0 still live) and loads g_BattleEffectSpawnTick into a0, ours computes it into a0 ('sll a0,a0,0x2') and puts spawnTick in v1, so the addu operands swap with it; (2) that frees retail's delay slot after 'lw v0,0(a2)' for 'addiu t1,t0,40' (pMotion = &packets[0]) where ours emits the sll, and retail forms 'addiu t2,t0,32' after the clutY lbu where ours emits 'sw a3,112' and 'move a2,t0'; (3) our 0x6A/0x68 stores land between the u and v byte groups, retail's after the v group. First scan's anchor is relocation-only (we name g_BattleEffectSlots+0x6C, retail names D_80092B44, same linked bytes). Preset screens from the earlier rounds stand (2.6.0 84.5x, cdk does not compile the body, -G0 no change, -O3 cc1 rejects).
-// PARK 90.81% (round 619 re-measure: 564 bytes / 141 insns = retail's exact size, 36 differing lines; whole first output read, no compile errors). Round 619 measured and dead: the func_8007C880 find does NOT transfer - writing the active store through a local ("v = 1; pSlot->active = v;") reads 89.11% / 52 lines at the same 564/141, so the caller-saved re-ranking that closed C880 is specific to that body. Residual is unchanged from round 529 and is the load/store interleaving after the pPos stores: arg0*4 in a0 vs retail v1 (and spawnTick then in v1 vs a0, so the addu operands swap), retail fills the lw 0(a2) delay slot with addiu t1,t0,40 (pMotion) where we emit the sll and forms addiu t2,t0,32 after the clutY lbu where we emit sw a3,112 + move a2,t0, and our 0x6A/0x68 stores land between the u and v byte groups where retail's are after. First scan anchor is relocation-only (we name g_BattleEffectSlots+0x6C, retail D_80092B44, same linked bytes).
+// PARK 90.81% (round 619 re-measure: 564 bytes / 141 insns = retail's exact size, 36 differing lines; whole first output read, no compile errors). Round 619 measured and dead: the BattleEffectAddLineSlot find does NOT transfer - writing the active store through a local ("v = 1; pSlot->active = v;") reads 89.11% / 52 lines at the same 564/141, so the caller-saved re-ranking that closed C880 is specific to that body. Residual is unchanged from round 529 and is the load/store interleaving after the pPos stores: arg0*4 in a0 vs retail v1 (and spawnTick then in v1 vs a0, so the addu operands swap), retail fills the lw 0(a2) delay slot with addiu t1,t0,40 (pMotion) where we emit the sll and forms addiu t2,t0,32 after the clutY lbu where we emit sw a3,112 + move a2,t0, and our 0x6A/0x68 stores land between the u and v byte groups where retail's are after. First scan anchor is relocation-only (we name g_BattleEffectSlots+0x6C, retail D_80092B44, same linked bytes).
 /*
 void func_8007CD44(s32 arg0, VECTOR *pPos, VECTOR *pVec, u32 arg3) {
     BattleSlot *pSlot = g_BattleEffectSlots;

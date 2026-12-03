@@ -778,7 +778,7 @@ void func_80073F34(Actor *p0, u8 *p1) {
     }
     BattleEffectSetColor(&p0->effectColor);
     if (p1[1] >= 0x20) {
-        func_8007C880((p0->flags >> 27) & 1, &vecA, r, p1[1] - 0x20);
+        BattleEffectAddLineSlot((p0->flags >> 27) & 1, &vecA, r, p1[1] - 0x20);
     } else {
         BattleEffectAddSlotFromVector(&vecA, p1[1]);
     }
@@ -805,7 +805,7 @@ typedef struct {
 extern BattleSlotGauge g_BattleSlotGauges[];
 extern s32 BattleEffectPackKey(s32, u8, s16, s32);
 extern void func_8007CD44(s32, void *, void *, s32);
-extern void func_8007C880(s32, void *, s32, s32);
+extern void BattleEffectAddLineSlot(s32, void *, s32, s32);
 extern void BattleEffectAddSlotFromVector(void *, s32);
 extern void BattleResetMessageQueue(Actor *);
 
@@ -894,7 +894,7 @@ void func_800740E4(Actor *pActor, u8 *p1, s32 arg2) {
     if (p1[2] == p1[3] && *(s16 *)(p1 + 4) == *(s16 *)(p1 + 6)) {
         BattleTransformEntryVertex(pActor, p1[2], *(s16 *)(p1 + 4), &vecA);
         if (((u8 *)pActor->pActionEntry)[2] != 0 && (p1[1] & 0x40) == 0) {
-            func_8007C880(BATTLE_ACTOR_SIDE(pActor), &vecA, key, 0);
+            BattleEffectAddLineSlot(BATTLE_ACTOR_SIDE(pActor), &vecA, key, 0);
         }
         vecB = vecA;
         single = 1;
