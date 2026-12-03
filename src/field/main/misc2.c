@@ -308,6 +308,11 @@ extern VECTOR g_CameraEye;
 // store exactly like the plain pointer. That closes the loaded-value class for a local
 // (the only remaining source form is a real global pointer datum, which this unit
 // cannot add), so do not spend another lane on pointer shapes here.
+// ROUND 630 re-measure on this tree: 91.81% / 408 bytes / 102 insns vs retail 103 - unchanged.
+// lever a-address-taken-pointer-can-never lists every route on this body as measured
+// dead (plain local, register local, dead parameter, mem_addr parameter, second launder
+// read-back, literal 0x800AF984 address, preset sweep) - retail's callee-saved constant
+// base needs a base loaded from a global pointer datum, which this unit cannot add.
 /*
 void func_8007254C(void) {
     u_char* pCam = (u_char*)&g_CamInterpolation;
@@ -375,6 +380,8 @@ void func_8007254C(void) {
     *(s16*)(pCam - 0x24) = 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_8007254C);
+
+
 
 
 
