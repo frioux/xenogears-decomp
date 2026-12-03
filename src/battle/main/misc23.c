@@ -623,6 +623,12 @@ extern void func_80026F44(s32, s32, void *, void *);
 //   pointer a whole record (wrong code: the first iteration would read pRec+5) and the
 //   other is a base-address temp at the third BattleApplyColorTint. Rejected unsampled.
 // ROUND 628 redo: re-measured LIVE at 96.00% / 1196 bytes / 299 insns against retail's 1200 / 300 (the note below is current, not stale). The lone residual is the ONE missing load-delay nop in func_80025D4C's argument gather: retail has 'nop' after the Green 'lb' AND after the Blue 'lb' because its 'mult' sits right after the RED 'lb' (Red's load is issued after both 'lh D_800D2D2C / D_800C3EA8'); this compile's sched1 hoists the Red 'lb' to the top of the block, so 'mult' takes the Green slot and only Blue keeps its nop. Everything else (frame 0x50, saved set, s1/s4/s5 constants, all 11 call sites) is retail's.\n
+// ROUND 631 re-measured LIVE at 96.00% / 1196 bytes / 299 insns against retail's 1200 / 300, same two residuals: the s2 'i = 0' copy one slot later than retail's, and the lone missing load-delay nop in func_80025D4C's argument gather.
+// NEW evidence this round, every spelling measured and byte-identical to the 96.00% body, so the gather order is NOT reachable from source:
+// - 's32 count; count = D_800D2D2C * D_800C3EA8;' as a statement before the call: cse folds the single-use local back into the call, the .s is unchanged.
+// - 'u8 *pImage = D_800D3608;' passed for the three image arguments: folds to the bare global, .s unchanged.
+// - cc1_probe of the gather in isolation with -fno-schedule-insns still prints the STACK arguments (Red, Green, Blue, mode, weight) BEFORE the register-argument materialisation, so retail's 'lw a1 / lh / lh / lb Red' order is expand_call's, not sched1's: no flag and no local reaches it.
+// - permute.sh 3 min -j 2: PERMUTER_BETTER base=915 best=240, but the winner is a dead statement ('new_var = *pMode;' placed before the first case label, which no switch path executes) that also grows the saved set: 98.21% with 83 differing lines and a different frame. Rejected as wrong code.
 /*
 void func_800A6AE8(void) {
     u8 *pFlag;
@@ -694,6 +700,8 @@ void func_800A6AE8(void) {
     LoadImage(&g_BattleImageRect, D_800D3608);
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A6AE8);
+
+
 
 
 
