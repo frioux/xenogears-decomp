@@ -59,6 +59,13 @@ extern void func_80089580(void);
 // slot: 64 world units, in 12.12 fixed point.
 #define WORLD_MAP_ACTOR_POS_HEIGHT_OFFSET 0x40000
 
+// The slot machine states these enter and update handlers hand back, each as the slot's next
+// state: WorldMapUpdateSlots (misc15.c) switches on them, and the level slot tables pair an
+// enter handler with an update handler. State 1 runs the slot's update handler every frame;
+// state 3 does nothing further, which is what the no-op pair WorldMapReturnThreeA/B returns.
+#define WORLD_MAP_SLOT_STATE_UPDATE 1
+#define WORLD_MAP_SLOT_STATE_IDLE 3
+
 // Bits of WorldMapSprite.flags, tested by WorldMapEmitSpriteTrailEntries.
 #define WORLD_MAP_SPRITE_FLAG_ACTIVE 0x80 // the slot is in use; cleared once the life timer runs out
 #define WORLD_MAP_SPRITE_FLAG_LIFE_TIMER 0x10 // the lifeTimer pair counts down and clears ACTIVE at zero
@@ -293,7 +300,7 @@ s32 WorldMapPlaceSlotInSpriteSetLayer(s32 arg0) {
         pActor->x = 0x2000000;
         pActor->z = 0x4120000;
         pActor->y = 0;
-        result = 1;
+        result = WORLD_MAP_SLOT_STATE_UPDATE;
     } else {
         pGroup[WORLD_MAP_PLAYER_SCENE_LAYER].hidden = 1;
         if (g_WorldMapSpriteSetIds[0] != WORLD_MAP_SPRITE_SET_ID_END) {
@@ -303,7 +310,7 @@ s32 WorldMapPlaceSlotInSpriteSetLayer(s32 arg0) {
                 pGroup[id].hidden = 1;
             } while (*pIds != WORLD_MAP_SPRITE_SET_ID_END);
         }
-        result = 3;
+        result = WORLD_MAP_SLOT_STATE_IDLE;
     }
     pGroup += WORLD_MAP_PLAYER_SCENE_LAYER;
     pGroup->pos.x = pActor->x >> 12;
@@ -328,7 +335,7 @@ s32 WorldMapHideSpriteSetGroups(void) {
             g_WorldMapGroups[id].hidden = 1;
         } while (*pIds != WORLD_MAP_SPRITE_SET_ID_END);
     }
-    return 3;
+    return WORLD_MAP_SLOT_STATE_IDLE;
 }
 
 // 100.00%. The layer pointer MUST be a step of the group pointer itself (pGroup += 0x45),
@@ -348,7 +355,7 @@ s32 WorldMapCopyActorPosToSpriteSetLayer(s32 arg0) {
         pGroup->pos.y = pActor->y >> 12;
         pGroup->pos.z = pActor->z >> 12;
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 
@@ -361,12 +368,12 @@ s32 WorldMapSetActorPosFromSpriteSetWithHeightOffset(s32 slotIndex) {
     pPlayer->x = pLayer->pos.x << 12;
     pPlayer->y = (pLayer->pos.y << 12) + WORLD_MAP_ACTOR_POS_HEIGHT_OFFSET;
     pPlayer->z = pLayer->pos.z << 12;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapQueueZoneEntryHeight60(s32 slotIndex) {
     WorldMapQueueZoneEntry(slotIndex, &g_WorldMapSlots[slotIndex].x, 0x68, 0x60);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapSetActorPosFromSpriteSet75(s32 slotIndex) {
@@ -378,12 +385,12 @@ s32 WorldMapSetActorPosFromSpriteSet75(s32 slotIndex) {
     pPlayer->x = pLayer->pos.x << 12;
     pPlayer->y = pLayer->pos.y << 12;
     pPlayer->z = pLayer->pos.z << 12;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapQueueZoneEntryHeight1A6(s32 slotIndex) {
     WorldMapQueueZoneEntry(slotIndex, &g_WorldMapSlots[slotIndex].x, 0x10C, 0x1A6);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapSetActorPosFromSpriteSet(s32 slotIndex) {
@@ -395,20 +402,20 @@ s32 WorldMapSetActorPosFromSpriteSet(s32 slotIndex) {
     pPlayer->x = pLayer->pos.x << 12;
     pPlayer->y = pLayer->pos.y << 12;
     pPlayer->z = pLayer->pos.z << 12;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapQueueZoneEntryHeight392(s32 slotIndex) {
     WorldMapQueueZoneEntry(slotIndex, &g_WorldMapSlots[slotIndex].x, 0xC9, 0x392);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapReturnThreeA(void) {
-    return 3;
+    return WORLD_MAP_SLOT_STATE_IDLE;
 }
 
 s32 WorldMapReturnThreeB(void) {
-    return 3;
+    return WORLD_MAP_SLOT_STATE_IDLE;
 }
 
 void WorldMapInitSpriteGroupTables(void) {
@@ -1183,7 +1190,7 @@ s32 WorldMapInitPartyActorSlotSprite(s32 arg0) {
     SpritePlayAnimation(pActor->pSprite, 0);
     SpriteSetScale(pActor->pSprite, 0x1800);
     ((WorldMapActorSprite*)pActor->pSprite)->flags &= ~4;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 
