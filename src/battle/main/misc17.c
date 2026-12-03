@@ -1358,6 +1358,10 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092B74);
 // NEW FIND, real: the two digit computations carry no value temporaries - 'digit = *pCur / divisors[j];' and 'onesDigit = *pValue % 10;'. The old body's 'u32 value' read twice is 95.14 / 103 lines: it hijacks the divu operands (a0/v0) and the whole ones-digit tail. With the dereferences inline the divu/mflo pair and the subu/andi/sll tail are instruction-identical.
 // Also measured WORSE: pId/pValue as declaration initialisers (91.88 / 1216 / 304); pValue declared before pId (95.28 / 1224 / 99). Preset re-screened on this body: 2.7.2 95.22, cdk 83.52, 2.6.0 -G0 95.30, so 2.6.0 -O2 -G8 stays right.
 // REMAINING, named: (1) the param-to-s-reg mapping is mirrored - retail s0=arg0, s1=arg2, s2=arg1 and spills them to 0x68/0x70/0x78 in that order, this body s0=arg1, s2=arg0, so arg0 lives at 0x78 and every reload of it differs; i and started are mirrored with it (retail i=s6, started=s5); (2) the missing 4 bytes is one nop - retail's tileRect preheader reads 'lhu t1,0x80(sp); nop; sh t1,0x3A(sp)' with 'addiu a0,sp,0x38' formed before it, this body forms a0 in that slot, so it is an instruction short and can never link; (3) slot 0x80 is written with sw in the prologue, read lhu twice, and RMW'd with lw/sw at the loop tail - two views of one slot that no single local gives (the u16 y with y += 0x10 version is 83.10); (4) the pBufs plus i address is formed before the BattleAllocTextBuffer call here and after it in retail; (5) the final g_BattlePrimStartIndex block is a v0/v1 tie. Permuter: four runs in earlier rounds (5255 down to 1482, and that last candidate cached a pointer and was wrong code).
+// ROUND 627 re-measured this body live: 95.30% / 1224 bytes / 306 insns against retail's 1228 / 307 - unchanged, and the 4-byte deficit is still the single nop.
+// NEW, measured dead: the bzero/alloc pair written as one embedded assignment in the call argument ('pSlot = pBufs + i; bzero(*pSlot = BattleAllocTextBuffer(0x1B), 0x30C);') is BYTE-IDENTICAL to the two-statement form (95.29 / 87 lines) - the pBufs+i address is still formed at the block head, before 'move a0,v0', where retail forms it after 'li a1,0x30c'.
+// Sharpened reading of residual (2): retail's tileRect preheader begins 'addiu a0,sp,0x38 / lui a1 / lw a1 / li 0x380 / sh 0x38(sp) / lhu t1,0x80(sp) / nop', i.e. its RTL materialises the RECT address BEFORE the field stores are emitted, so reorg has nothing to steal into the load's delay slot; every sp-relative spelling (this body's included) leaves the address to the call's argument setup, which reorg pulls into that slot - hence 306 insns and no link. Nothing that keeps the sp-relative stores can move it.
+
 /*
 void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     RECT glyphRect;
@@ -1461,6 +1465,8 @@ void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     g_BattleDisplayState->unkB7 = 4;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_800930AC);
+
+
 
 
 
