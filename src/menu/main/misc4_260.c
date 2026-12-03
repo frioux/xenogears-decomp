@@ -378,7 +378,7 @@ void MenuAddUnk358Prims(void) {
 //    88.90.
 // */
 // 99.79% (764 bytes = retail's exact size, 191 insns both, 12 differing lines, TWO sites). ROUND 630 BREAKTHROUGH: the 90-91% park was a STRENGTH-REDUCTION question, and the answer is in tools/rounds/levers.md's a-goto-loop entry - write the loop as i = 0 / loop: ... i++ / if (i < 7) goto loop; so the body has no NOTE_INSN_LOOP_BEG and loop.c never runs. That kills both shift givs for free (retail has plain sll a0,s0,0x5 / sll a1,s0,0x7), keeps retail's 191 insns and needs no per-file flag. THREE more edits were needed to get to 99.79: (1) the verts/prim base+offset sums must be POINTER arithmetic - (u8*)g_Menu->unk35C + (i * 0x20 + 0x31E0), not ((i * 0x20 + 0x31E0) + (u32)g_Menu->unk35C) - because fold-const reassociates an int sum and hands the constant to the BASE (base+const then addu), where a pointer sum keeps retail's index+const then addu (95.88 -> 98.98 with the two POLY_FT4 prim sums converted too); (2) 's32 i = 0;' must be the FIRST declaration - it puts retail's sw s0 / move s0,zero first in the prologue (91.68 -> 99.79 for that one edit; declaring i without an initialiser and writing i = 0 after the offset initialisers saves s0 LAST). RESIDUAL (12 lines, register only, size exact): retail computes the whole verts sum chain IN PLACE in the call's $a0 (sll a0,s0,0x5 / addiu a0,a0,0x31E0 / addu a0,a0,v1) where this body gives the int sum a temp $v0 and does addu a0,v0,v1, at both verts sites. Has to be the local pVerts pseudo: gcc expands a call-argument expression in place and CSEs it, so the untried spelling is inlining the address into the FIRST RotTransPers4 argument instead of assigning pVerts = ... beforehand. Everything else - prologue save order, register hand-out s0=i/s3=offset0/s2=0x2030/s1=0x2228, both jal slots, the latch - is already retail's.
-void func_801CE860(void) {
+void MenuAddUnk35CTransformedPrims(void) {
     s32 i = 0;
     s32 offset0 = 0;
     s32 offset1 = 0x2030;
@@ -446,7 +446,7 @@ void MenuAddUnk35CPrims(void) {
     if (g_Menu->pManager->shouldRenderUnk35C) {
         pData = (u8*)g_Menu->unk35C;
         MenuRenderTransformedQuads(pData[0x32F3], (SVECTOR*)(pData + 0x2420), (POLY_FT4*)pData, pData[0x32F1]);
-        func_801CE860();
+        MenuAddUnk35CTransformedPrims();
     }
 }
 // Equipment panel block (g_Menu->pEquipmentPanel, 0x2AC bytes, allocated in misc10):
