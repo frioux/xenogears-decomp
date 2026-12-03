@@ -1908,44 +1908,52 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBA4C);
 
 
 
-// PARKED 88.70% (2340 bytes vs retail's 2376, 585 insns vs 594, frame 0xE8 vs 0x100).
+// PARKED 88.91% (2348 bytes vs retail's 2376, 587 insns vs 594, frame 0xE8 vs 0x100).
 // The card-slot SAVE routine: it copies the selected record from the card the slot lives on to
 // the OTHER card, one 0x200 block at a time, writing to that card's D_801C50B8 temp name and
 // then renaming it to prefix+gameSerialCode+chunkDigit.
-// FIXED THIS LANE (85.54 -> 88.70, +32 bytes, +8 insns): the happy arm of the 0x38 window text
-// re-forms the record-index chain THREE times in retail and holds no local for it, and its
-// strcpy(path, prefix) comes FIRST (strcpy 0x706C, chain 0x7074, strcat 0x70C8, erase 0x70D0,
-// chain again 0x70D8 for chunks[rec].index). Writing strcpy first and inlining
-// menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[menuUnk2->selectedSlot]] at the strcat and the
-// chunks[].index site (no recordIndex local there) produced retail's three separate chains.
-// Also kept: the init order chunkIndex, ready, repeat, arg0, result - retail emits the stores in
-// exactly that order (0xD0, 0xC0, 0xB0, 0xA8, 0xC8) - worth 0 bytes but it is retail's order.
-// NAMED RESIDUALS:
-// (a) MENU_SLOT_NONE in a register. Retail loads 0xFF ONCE into $fp (= $s8) at 0x6DE0 and uses it
-//     at all six NONE sites to the end (bne at 0x6E84, beq at 0x703C, sw 0x7180, sw 0x71D4,
-//     sb 0x71E0, sb 0x71FC); this body rematerialises `li a3,0xff` at each site and spends $s8 on
-//     `repeat` instead. Tried and MEASURED: a source local `u_char none = MENU_SLOT_NONE` used at
-//     all six sites (cse constant-propagates it, bytes identical). Not reached: any spelling that
-//     makes gcc 2.6.0 give a CONST_INT a callee-saved register.
+// FIXED THIS LANE (88.70 -> 88.91, +8 bytes, +2 insns): the free chunk the copy targets is a
+// SECOND variable, not a reuse of chunkIndex. Retail keeps MenuFindFreeChunkIndex's result in
+// $s6 (used twice: chunkDigit[0] = free + 0x30 at 0x7210 and func_801CA8C0(free) at 0x7358),
+// while the record's own chunk index goes to the 0xD0 stack slot (lbu a3,0xD0 for the call's
+// arg1 at 0x71F4) - so `freeChunk = MenuFindFreeChunkIndex(card, chunkIndex);` with the later
+// uses off freeChunk spills chunkIndex like retail. One value spanning the call as both input
+// and output (the previous spelling, `chunkIndex = MenuFindFreeChunkIndex(card, chunkIndex)`)
+// pins it in a saved register and cascades through the whole hand-out.
+// FIXED IN AN EARLIER LANE (85.54 -> 88.70): the happy arm of the 0x38 window text re-forms the
+// record-index chain THREE times in retail and holds no local for it, and its strcpy(path,
+// prefix) comes FIRST (strcpy 0x706C, chain 0x7074, strcat 0x70C8, erase 0x70D0, chain again
+// 0x70D8 for chunks[rec].index). Writing strcpy first and inlining
+// slotRecordIndexes[g_MenuCardSlotOrder[menuUnk2->selectedSlot]] at the strcat and the
+// chunks[].index site (no recordIndex local there) gave retail's three separate chains.
+// Also kept: the init order chunkIndex, ready, repeat, arg0, result - retail emits those stores
+// in exactly that order (0xD0, 0xC0, 0xB0, 0xA8, 0xC8); worth 0 bytes but it is retail's order.
+// NAMED RESIDUALS (one cause):
+// (a) MENU_SLOT_NONE in a register. Retail loads 0xFF ONCE into $fp at 0x6DE0 (the loop
+//     preheader, just after the MenuResetSlotSelection jal) and uses it at all six NONE sites to
+//     the end (bne 0x6E84, beq 0x703C, sw 0x7180, sw 0x71D4, sb 0x71E0, sb 0x71FC); this body
+//     rematerialises `li a3,0xff` at each site. All six are plain MENU_SLOT_NONE literals in the
+//     source - it is loop.c hoisting one constant load and sharing the register, so the lever is
+//     the allocator's choice, not a spelling. Tried and MEASURED: a source local
+//     `u_char none = MENU_SLOT_NONE` used at all six sites (cse constant-propagates it, bytes
+//     identical). Not reached: any spelling that makes gcc 2.6.0 give a CONST_INT a callee-saved
+//     register.
 // (b) The spill set, which follows from (a). Retail spills SIX scalars - arg0 0xA8, repeat 0xB0,
-//     fileFd 0xB8, ready 0xC0, result 0xC8, chunkIndex 0xD0 - in exactly this body's declaration
-//     order; this body spills FOUR (arg0 0xA0, fileFd 0xA8, ready 0xB0, result 0xB8) because it
-//     keeps repeat in $s8 and chunkIndex in $s7. Retail reloads chunkIndex from the stack for the
-//     MenuFindFreeChunkIndex argument (lbu a3,0xD0 at 0x71F4); this body passes $s7. Frame 0xE8 vs
-//     0x100 and 9 instructions short, all of it spill traffic. The register map otherwise differs
-//     only by rotation: retail s4 pBuffer s5 card s6 chunkIndex s7 &path, this body s4 &path
-//     s5 pBuffer s6 card s7 chunkIndex.
+//     fileFd 0xB8, ready 0xC0, result 0xC8, chunkIndex 0xD0 - in this body's declaration order;
+//     this body spills FOUR (arg0 0xA0, ready 0xA8, result 0xB0, chunkIndex 0xB8) and keeps
+//     repeat in $s7. Frame 0xE8 vs 0x100 and 7 instructions short, all of it spill traffic plus
+//     the six rematerialised `li`s. The register map otherwise differs only by rotation: retail
+//     s4 pBuffer s5 card s6 freeChunk s7 &path, this body s4 &path s5 freeChunk s6 card.
 // (c) The copy-loop failure arm (close(fileFd); strcpy(path,prefix); strcat(path,D_801C50B8);
 //     erase(path); goto freeBuffer) is emitted ONCE in retail at 0x73C0, i.e. between the
-//     header-write retry loop and HeapAlloc, and its only entry is the BACKWARD branch at 0x7490;
-//     its tail `j 0x752C` shares the erase(path) that the rename exhaust falls into. This body
-//     emits the arm in place inside the copy loop, so it has six erase calls to retail's five.
-//     No C shape found that produces the out-of-line shared block (the preceding block ends with
-//     `j freeWindow`, so the block has no fall-through predecessor and cannot be reached except
-//     by a backward goto the source would not contain).
-// Presets re-measured in the previous lane and still standing: 2.6.0 -O1 70.6, -O3 51.9, 2.7.2
+//     header-write retry loop and HeapAlloc, and its only entry is the BACKWARD branch at
+//     0x7490; its tail `j 0x752C` shares the erase(path) that the rename exhaust falls into.
+//     This body emits the arm in place inside the copy loop, so it has six erase calls to
+//     retail's five. No C shape found that produces the out-of-line shared block (the preceding
+//     block ends with `j freeWindow`, so the block has no fall-through predecessor).
+// Presets re-measured in an earlier lane and still standing: 2.6.0 -O1 70.6, -O3 51.9, 2.7.2
 // -O2 78.1, 2.7.2 -O3 51.8, 2.7.2-cdk 76.1 - the unit's 2.6.0 -O2 is right. Permuter not run:
-// 88% is below the 99 gate and the residual is a register/spill decision, not statement order.
+// below the 99 gate and the residual is a register/spill decision, not statement order.
 /*
 u_char func_801CBD90(u_char a0) {
     char newPath[0x40];
@@ -1958,6 +1966,7 @@ u_char func_801CBD90(u_char a0) {
     u_char ready;
     u_char result;
     u_char chunkIndex;
+    u_char freeChunk;
     u_char card;
     u_char ok;
     u_char retry;
@@ -2057,8 +2066,8 @@ u_char func_801CBD90(u_char a0) {
             g_Menu->menuUnk2->previousSelectedSlot = MENU_SLOT_NONE;
             g_Menu->menuUnk2->previousCardSlotCounts[0] = MENU_SLOT_NONE;
             g_Menu->menuUnk2->previousCardSlotCounts[1] = MENU_SLOT_NONE;
-            chunkIndex = MenuFindFreeChunkIndex(card, chunkIndex);
-            chunkDigit[0] = chunkIndex + 0x30;
+            freeChunk = MenuFindFreeChunkIndex(card, chunkIndex);
+            chunkDigit[0] = freeChunk + 0x30;
             chunkDigit[1] = 0;
             strcpy(newPath, (char*)&prefix);
             strcpy(path, (char*)&prefix);
@@ -2109,7 +2118,7 @@ u_char func_801CBD90(u_char a0) {
             if (fd == 0) {
                 goto freeWindow;
             }
-            func_801CA8C0(chunkIndex);
+            func_801CA8C0(freeChunk);
             retry = 3;
             while (1) {
                 if (write(fd, g_Menu->menuUnk2->saveFileMagic, 0x100) == -1) {
@@ -2218,6 +2227,8 @@ u_char func_801CBD90(u_char a0) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBD90);
+
+
 
 
 
