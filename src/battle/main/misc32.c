@@ -770,111 +770,29 @@ void BattleStepEffectColorFadeFromBase(Misc32Task *pTask) {
 extern void TimerWorkListSetTaskCallback(void *pTask, void *pCallback);
 extern void BattleStepEffectColorFadeFromBase(Misc32Task *pTask);
 
-// 91.60%: COMPILES (parked body below). `nextTimer` is worth +8.2 (it stops gcc
-// folding 0x10 into the branch); the rest of the block is retail's, per the diff.
-// CAUSE (round 115, from the cc1 -da dumps: misc32.flow vs misc32.lreg): the
-// argument copy `(set (reg 4 a0) (reg 80))` is the parameter's LAST use, so
-// local-alloc's combine_regs merges reg 80 into $a0, rewrites the two stores to
-// `sw v1,136(a0)` / `sb v0,131(a0)` and reorders the block to put the copy first.
-// Retail's own object proves combine_regs did not fire there: its `move $a0,$s0`
-// sits at block position 3, before its `sw v1,136(s0)`, so $a0 is defined before
-// those stores and they still use $s0. The lever is therefore a shape in which the
-// parameter is still live when the copy is scanned, or one whose stores reach the
-// base via a pseudo combine_regs cannot merge into $a0.
-// Tried (all 91.60 or worse): a `u8 flags` temp, both store orders, the whole block
-// in do{...}while(0) (55.56), the call alone in do{...}while(0) (67.40), a `pEffect`
-// alias for the call argument (cse folds it), an alias for the stores, u8 pointer,
-// offset casts, a callback local, indexed forms, and a 3-min permuter run.
-// Round 116: moving the flags STORE after the call (compute the byte into a `u8
-// flags` local before it, `pTask->color.channels.flags = flags;` after it) DOES defeat
-// combine_regs - the parameter then stays in a saved register with a real
-// `move a0,sN` argument copy - but the flag byte then lives across the call and
-// needs a SECOND saved register (0x20 frame, 108 bytes, 70.36%). Wrapping only the
-// timer store in do{...}while(0), the lever that closed BattleStepEffectPosition
-// next door, reproduces that function's shape instead (store straight after the
-// bgez, so reorg steals the load-delay nop: 96 bytes, 68.96%). A 4-min permuter run
-// from the 91.60 body: base=70 best=70, 1645 iterations, nothing. Retail's object
-// has the same instruction multiset as the 91.60 body; the only differences are
-// $a0 vs $s0 on the sw/sb and the position of the move, i.e. a local-alloc choice.
-// Round 185 re-measured: 91.60% / 100 bytes with the nextTimer local (91.40% without
-// it), so the diagnosis below stands. Dropping the local moves retail's `move a0,s0`
-// one slot later but does not change $a0-vs-$s0 on the three store bases: retail's
-// timer/flags base is the call-saved copy $s0 while gcc merges the call's argument
-// pseudo into it and stores through $a0. The instruction ORDER is already retail's.
-// Round 405 re-measured, four more shapes, all <= 91.60 (100 bytes = retail's):
-// a `pEffect = pTask;` alias for the three stores (identical 91.60 code, gcc
-// coalesces the alias), `&pTask->timerEntry` as the call's first argument (timerEntry
-// is at 0, folded back), the call FIRST in the block then the two stores (86.60:
-// s0 becomes the store base but the jal lands before the stores), and a
-// do{...}while(0) around the flag store (67.00) or around both stores (55.56,
-// 96 bytes). The residual is one local-alloc choice: the store base shares $a0
-// with the call's argument copy. Retail's own RTL kept the argument copy in the
-// middle of the block (pre-reload sched-insns hoisted it there), so $s0 still had
-// uses after it and combine_regs did not fire; every spelling here puts the copy
-// last, s0 dies there and the stores are rewritten to $a0.
-// REDO LANE, two new measurements (both 100 bytes = retail's): (1) moving the timer
-// reset AFTER the call in source does keep every store base on $s0 and lands the flag
-// `sb` in the jal delay slot, but scores 81.60 - so the residual is the store BASE
-// ($a0 vs $s0) and not the order; and the timer store then stays after the call,
-// because pre-reload sched-insns will not move an independent store across a jal, so
-// "retail typed the reset last" is ruled out. (2) preset screen: gcc-2.6.0-psx 76.76,
-// gcc-2.7.2-psx under the unit flags compile-failed - not a preset question.
-// ROUND 437 re-measured the park (91.60%, 100 bytes = retail's) and found the
-// mechanism, which no earlier round named: local-alloc gives the store ADDRESS
-// pseudo $a0 because $a0 is where the argument copy lands, so one `move a0,s0`
-// serves both the two stores and the call; when the call's argument is instead a
-// value the compiler must compute, $a0 does not hold pTask at local-alloc time and
-// the store addresses FOLD back into the $s0 offset form retail has. Measured it
-// with the argument read back out of the task's own entry
-// (`pEffect->timerEntry.unk4`, equal to pTask here because BattleInitNumberSpriteTask
-// stores pTask there): both stores on $s0 and 97.60% at retail's 100 bytes - but
-// retail has `move a0,s0` there, not `lw a0,4(s0)`, so that body is not the
-// original and was rejected. Other round-437 measurements, all 91.60% / 100 bytes
-// and byte-identical to the parked body: the flags store through a
-// `u8 *pFlags = (u8 *)pTask + 0x83;` (the address folds into the $s0 offset for the
-// lbu and into the $a0 base for the sb), passing the `pEffect` alias itself as the
-// call's first argument, and a `do { pTask->timer = nextTimer; } while (0)` around
-// the timer store with the flags store before it (that one is 49.16: the barrier
-// drags the constant into the load-delay slot and moves the whole arm).
-// ROUND 477 (this round) CONFIRMED the merge is the whole residual and measured the one
-// construct that flips it: an EMPTY `do { } while (0);` between the flags update and the
-// call is a basic-block boundary, so local-alloc has no copy in that block and both store
-// bases land on $s0 with a real `move a0,s0` at retail's 100 bytes - but the block split
-// then gives the scheduler a different block, so the a1 address pair splits around the jal
-// and the sb leaves the delay slot: 67.40%. So the shape that yields $s0 bases and the
-// shape that yields retail's schedule are the same block, where the pseudo dies at the
-// argument copy. Also measured byte-identical to the 91.60 body: a `void *pArg` parameter
-// with a `pTask = (Misc32Task *)pArg;` local and the call passing pArg (cse folds the
-// cast, so the copy is free while the same value is live at the call), and a dead store to a
-// never-read `Misc32Task *pKeep;` after the call (deleted before local-alloc, so it does
-// NOT keep the pseudo alive). A park note that says "retail kept the argument copy in the
-// middle of the block" is right about the emission and wrong about the handle: the copy's
-// position is a consequence of combine_regs, not a schedule that can be re-ordered.
-// ROUND 490: three more measurements, none a new best. The `nextTimer` local is load-bearing:
-// writing the literal `pTask->timer = 0x10;` inside the arm gives 91.40 and folds the colour
-// `lbu` into $a0 as well as the two stores (the pre-if constant keeps the load on $s0).
-// Swapping the two arm statements (colour first, timer second) is byte-identical to that, so
-// source statement order is inert here, as sched-insns implies. Diff shape at 91.60 is exactly
-// one displaced insn: retail has `move a0,s0` 3rd in the arm (after `lui a1`) and both stores
-// on $s0, this build schedules the same `move a0,s0` 1st in the arm and combines the two
-// store addresses into $a0.
-// ROUND 504 re-measured 91.60% (100 bytes = retail's) and added two measurements.
-// An EMPTY do { } while (0); BETWEEN the two stores (after the timer reset, before the
-// flags update) puts the timer store AND the flags lbu on $s0 - retail's base - at
-// retail's 100 bytes, but the flags sb still folds to $a0, the timer constant moves to
-// $v0 and the arg copy lands after addiu a1: 75.60%. So combine_regs folds per basic
-// block, and the flags store cannot escape $a0 while it shares the jal's block, which
-// the jal delay slot requires it to. Opt screening: -O3 91.6, -O1 66.52, so this is not
-// an opt-level or preset question either (2.6.0 was already 76.76).
-// ROUND 516 re-measured 91.60% (100 bytes = retail's) and ran the permuter:
-// 2830 iterations, base=70 best=70 PERMUTER_NONE, so no spelling in this body's
-// neighbourhood closes it. Also measured byte-identical to the parked body: a
-// 'u8 *pArg = (u8 *)pTask;' local passed as the call's first argument (the cast
-// coalesces, so it is free and changes nothing). Residual unchanged from round 504:
-// both arm store addresses fold onto $a0 (reload reuses the value the argument copy
-// left there) where retail bases them on $s0, and the copy sits 1st in the arm
-// instead of 3rd.
-// REDO ROUND 556 re-measured 91.60% / 100 bytes / 25 insns (retail's size): the only residual is the two arm store bases ($a0 here, retail's $s0) and the argument copy sitting 1st in the arm instead of retail's 3rd. NEW measurement: wrapping the flags update AND the call in do{...}while(0) (the timer store left outside) splits the block the other way - the sw AND the lbu then come out on $s0 (retail's base) but the sb still folds to $a0 because it is the jal's delay-slot fill and must share the jal's block: 75.60%. So both halves of the residual are the one combine_regs decision, and every spelling that defeats it either moves the sb out of the delay slot or needs a second saved register (round 116: 70.36%). The permuter already ran on this body in round 516 (base=70 best=70, PERMUTER_NONE); parked.
+// 91.60% / 100 bytes / 25 insns = retail's exact size (re-measured round 617). Named residual (one
+// local-alloc choice, not a schedule): retail is 'bgez / sw v0,136(s0)' then 'li v1,16 / lui a1 /
+// addu a0,s0 / lbu v0,131(s0) / addiu a1 / sw v1,136(s0) / ori / andi / jal / sb v0,131(s0)', so both
+// arm stores are based on the parameter's own $s0 and the argument copy is 3rd; this body puts the
+// 'move a0,s0' 1st and bases both stores on $a0. Cause: pTask's last use in the arm block IS the
+// argument copy (the store addresses are separate pseudo<t>+const quantities), so local-alloc's
+// combine_regs ties the parameter to $a0 and rewrites the block. Full history: levers.md
+// a-displaced-argument-copy-is-a-combine_regs-symptom-not-a-scheduling-knob, plus rounds 115, 116,
+// 422, 437, 477, 490, 504, 516.
+// The expression is certainly the original: ori 0x2 followed by andi 0xFE can only come from
+// '(flags | 2) & 0xFE' (a bitfield write would clear with 0xFD, and '& 0xFE | 2' emits the andi first).
+// Tried, one line each, all <= 91.60 at retail's byte count or worse: literal 0x10 in the arm (91.40,
+// folds the colour lbu into a0 too); arm statements swapped (byte-identical); u8 flags temp / both
+// store orders / offset casts / indexed forms / pointer locals for either store (fold back, 91.60);
+// callback local (91.60); do-while around the whole block (55.56), the call alone (67.40), the timer
+// store alone (49.16), the flags store before the call (75.60) - each yields $s0 bases but loses the
+// jal delay slot's sb or the addiu a1 pairing; flags store after the call with the byte in a local
+// (70.36: the byte crosses the call and needs a second saved register); pEffect / void* pArg aliases
+// for the call argument (cse folds, byte-identical); dead store after the call (deleted before
+// local-alloc). Presets: -O3 91.60, -O1 66.52, gcc-2.6.0 76.76, plain gcc-2.7.2 76.76 (round 617),
+// so it is not a preset question. Permuter twice (rounds 516, 490-era): base=70 best=70 PERMUTER_NONE.
+// The one spelling that reaches 97.60 - reading the pointer back out of pTask->timerEntry.unk4 as the
+// call argument - is NOT the original code (retail has 'move a0,s0', not a load).
 /*
 void func_800BDC14(Misc32Task *pTask) {
     s32 nextTimer;
@@ -888,6 +806,8 @@ void func_800BDC14(Misc32Task *pTask) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc32", func_800BDC14);
+
+
 
 
 
