@@ -1646,6 +1646,19 @@ void GearShopMenuBuildGearPartNameGraphics(u8 itemType) {
 // spelling of 'places[j]' can prefer one base over the other: it is the same size-vs-allocation
 // trade lever.py records as j-a-constant-address-pseudo-cannot-be-made-to-spill, and the pRect-cast
 // spelling that does buy the 2532 bytes pays 12 for it (97.50, above).
+// ROUND 591: re-measured the body below unchanged - 98.91% / 2528 bytes / 632 insns
+// against retail's 2532 / 633 (object .text 0x87a8 vs expected 0x87ac), so conversion is
+// still 4 bytes short and cannot link; it stays a stub. Checked the one thing the earlier
+// rounds had no measurement for: the MATCHED neighbour GearShopMenuRenderSellItemRows (this
+// file) is the same original shape (pRect + places[] + the same digit loop) and it also
+// folds the divisor base straight from sp ('addu $5,$sp,0x30'), so being a 100.00 twin of
+// the loop does not carry retail's 'lw t1,0x78(sp); addiu a1,t1,0x10' anchor. Its one other
+// difference from this park, 'pRect = &sp20' assigned INSIDE the row loop, leaves pRect a
+// rematerialised 'addu sp,0x20' there because that body has no pressure; this one spills it,
+// so it is not portable. levers.md already carries the counter-example
+// (j-a-second-source-pseudo-of-a-parameter-buys, round 550) naming this function: a stack
+// address the allocator is free to fold needs the pRect-anchored cast, which trades the
+// size for the 0x1000 hoist. No new measurement from this lane.
 /*
 s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
     RECT rect;
@@ -1773,6 +1786,8 @@ s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
     return sellPrice;
 }*/
 INCLUDE_ASM("asm/gear_shop_menu/nonmatchings/main/render", func_801D2B74);
+
+
 
 
 
