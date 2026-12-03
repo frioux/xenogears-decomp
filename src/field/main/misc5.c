@@ -1704,6 +1704,7 @@ void FieldUpdateSpriteSheetPrims(void) {
 // Residual 2, D_800AEB6A[nRect] goes through $at instead of retail's lui/addiu into t3 + addu reused across all four rect reads. Reading y off the shared pRect base instead (pRect[nRect - 1]) scores 93.72 but is 764 bytes, 8 short, so it cannot be retail's spelling.
 // Residual 3, three register swaps with no instruction difference: the flags base vs the x/y/rect base (retail s8/s7, ours s7/s6) and polycopy vs the rect table (retail s6/s5, ours s5/s6), plus a0/v1 and t0/t1 in the quad and rect loads.
 // No dlabel data in the stub (convertible.py: linkable). Presets: 2.6.0 85.46 and cdk 83.45 were measured on the OLD body; the only preset question left is whether any compiler emits retail's sll without the andi, and the g-qimode lever says no.
+// ROUND 630 (fresh clone): un-parked and re-measured live at 92.01 / 772 bytes (size-exact), unchanged. Three measured attempts this round, all aimed at residual 1+2 (the two andi from the u8 counter, and D_800AEB6A's $at form): (a) pRectY pointer local for the y read (`pRectY = D_800AEB6A; nSrcY = pRectY[nRect];`) - NO CHANGE, 92.01 identical code: gcc 2.7.2 folds symbol+reg back into its symbolic addressing mode, so a pointer local can never produce retail's la-into-t3, the address has to reach the add as an opaque integer value, which is ROUGH; (b) int nQuad plus two base pointer locals pQuadRect = &g_FieldSpriteSheetQuads[-2] / pQuadFlags = &g_FieldSpriteSheetQuads[1] (retail's s7/s8 pair) - 87.05 / 732 bytes / 183 insns, the mult giv comes back exactly as the 90.55 measurement said; (c) u8 nQuad plus the same two base locals - 91.41 / 764 / 191, i.e. the base-pointer pair alone COSTS 2 insns, so the park's single g_FieldSpriteSheetQuads spelling is the better one. NEW STRUCTURAL FACT: retail's rect block is 19 insns (sll, THREE addu off the w base for the three reads, lui+addiu la into t3, 3 lhu, sll, three addu off the w base, addu idx+base for y, 4 lhu) against our 17 - retail does NOT CSE its three identical `addu s5+v0` and its y base is a full la used as a value, so the last 2 insns of the size are unreachable from any typing of the reads; combined with the 2 andi that is why this body cannot be closed by spelling (measured, not assumed).
 /*
 void func_800A8BA4(void) {
     POLY_FT4* pPoly;
@@ -1794,6 +1795,8 @@ void func_800A8BA4(void) {
     g_FieldSpritePrimsAllocated = 1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc5", func_800A8BA4);
+
+
 
 
 
