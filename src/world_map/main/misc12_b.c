@@ -59,6 +59,9 @@ extern s32 g_WorldMapQueuedCharacterCount;
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
 extern s32 g_WorldMapCameraHeight;
 extern s16 g_WorldMapCameraRot;
+// Array-decay alias: a pRot local off the scalar symbol folds to a bare mem operand,
+// while the array form keeps the address in a register as retail's a3.
+extern s16 g_WorldMapCameraRotArr[] __asm__("g_WorldMapCameraRot");
 extern s16 g_WorldMapViewRotationZ[];
 extern s16 g_WorldMapPlayerAngle;
 extern u32 g_WorldMapScrollTargetX[];
@@ -917,6 +920,7 @@ s32 WorldMapModeInitActorAngleSets(s32 idx) {
 // Field types this body proved: command/state/stateTimer s16 (lh, slti, sh), unk54/unk60
 // s32 (blez, sra), pCameraPathHeights s16* and 0x64 s32 (the angle track pointer), both
 // indexed by the path point.
+// ROUND 583 re-measured 91.99 -> 93.27 (976 bytes / 244 insns against retail's 992 / 248, FOUR short, 88 differing lines): the park's stated blocker was wrong - g_WorldMapCameraRot is a per-file extern in THIS file (line 61), not a shared header, so the round-474/497 array-decay alias applies: 'extern s16 g_WorldMapCameraRotArr[] __asm__("g_WorldMapCameraRot");' + 'pRot = g_WorldMapCameraRotArr;' at both sites is what puts the address in a register the way retail's 'lui/addiu a3' does. Left: the body is now 4 instructions SHORT, so it cannot link; the two visible halves are (a) the shared tail's const 1: retail 'li v0,1 / sw v0,80(s0)', ours 'sw s2,80(s0)' (cse'd with nRet's 1), and (b) state-1's 'sw a0,80(s0)' plus a 'lw v1,80(s0)' reload where retail stores after 'sh zero,34(s0)' with no reload. A further round should move nRet's '= 1' below the switch so the constant is not shared, then re-count bytes.
 /*
 s32 func_80091C18(s32 idx) {
     WorldMapPlayer *pPlayer;
@@ -1013,7 +1017,7 @@ s32 func_80091C18(s32 idx) {
             }
             g_WorldMapCameraRot = pPlayer->unk60 >> 12;
         }
-        pRot = &g_WorldMapCameraRot;
+        pRot = g_WorldMapCameraRotArr;
         if ((pPlayer->unk54 == g_WorldMapCameraHeight) & (pPlayer->unk58 == *pRot)) {
             pPlayer->state = 0;
         }
@@ -1025,7 +1029,7 @@ s32 func_80091C18(s32 idx) {
         D_8009BD48.vy = g_WorldMapCameraTargetY >> 12;
         break;
     case 3:
-        pRot = &g_WorldMapCameraRot;
+        pRot = g_WorldMapCameraRotArr;
         if (pPlayer->unk58 != *pRot) {
             *pRot += 2;
         }
@@ -1036,6 +1040,8 @@ s32 func_80091C18(s32 idx) {
     return nRet;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_80091C18);
+
+
 
 
 
@@ -1099,6 +1105,7 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_80091C18);
 // callee-saved swapped rotation', 'do-while block barrier') name a three-way rotation
 // quotient-closed: nX would need 8 refs (3 instructions retail does not have) or a
 // 15-insn live range. Re-parked unchanged.
+// ROUND 583 re-measured the documented body at 94.16% / 572 bytes / 143 insns = retail's exact size; every one of the 63 differing lines is the s3/s4/s5 rotation (retail nX=s3, nBest=s4, i=s5; body nBest=s3, i=s4, nX=s5). Nothing new tried this round beyond confirming the size: the -dl quotients recorded above still read nX 5 refs / 31 insns against nBest 12 / 56, so nX would need 8 refs (3 instructions retail does not have) to overtake - park on the arithmetic. Also checked and NOT applicable: the array-decay alias that moved the sibling func_80091C18 this round (its g_WorldMapCameraRot sites) has no counterpart here - this body's only global addresses are the 0x1F800000 constants and g_WorldMapPathPointHeights, which already live in registers.
 /*
 s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs) {
     s32 *pTrack;
@@ -1161,6 +1168,8 @@ s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs) {
     return i;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_80091FF8);
+
+
 
 
 
