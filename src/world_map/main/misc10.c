@@ -635,7 +635,7 @@ void WorldMapClearGroupEntryFlag(s32 groupIndex) {
     }
 }
 
-// 59.86% (444 bytes / 111 insns against retail's 456 / 114). Best of FIVE bodies measured (round 550 re-measured this one at 59.86 first, then four new ones below), so it stays the park. Structure is right: the flags word is loaded once and split (>>16 into the outer beqz, (s16)flags into the blez), the r/g/b chain is
+// HISTORY, superseded by the 64.13 note below: 59.86% (444 / 111 against retail's 456 / 114) was the best of FIVE bodies measured in round 550. Structure is right: the flags word is loaded once and split (>>16 into the outer beqz, (s16)flags into the blez), the r/g/b chain is
 //    r = (color & 0xFF) + (s8)step; g = ((color >> 8) & 0xFF) + (s8)(step >> 8); b = ((color >> 16) & 0xFF) + (s8)(step >> 16);
 //    and the scale, clamp and else arms all appear in retail's order. ROUND 550 MEASURED FOUR MORE BODIES (all with a local read twice, no UB):
 //    (1) plain compound assignments in retail's STORE order (count--, scaleX, scaleY, color block, then x/y/z/velX/velY/velZ +=) = 57.76% but 114 insns / 456 bytes = RETAIL'S EXACT SIZE. This is the most valuable fact of the round: the exact-size form is reachable, and it is the better permuter base because the 3-instruction deficit of this body (2 frame + 1 sra) can never score 0.
@@ -643,6 +643,26 @@ void WorldMapClearGroupEntryFlag(s32 groupIndex) {
 //    (3) same as (1) with the physics statements FIRST = 47.06 / 456 / 114.
 //    (4) same as (2) with the clamps wrapped in do {} while (0) = byte-identical to (2), so the clamp blocks were already barriers.
 //    THE REMAINING GAP (all of it, 139 differing lines, no structural difference): retail hoists ALL arm loads to the head of the entry block (x,y,z,velX,velY,velZ,color,count,colorStep,accelX,accelZ at insns 1-11, adds at 13-16) and keeps the six pos/vel stores to the block after the clamps, where this body sinks each load to its own add. Retail's two consequences: the six sums stay live across four branch blocks, which is what pushes the loop counter into s0 (addiu sp,-0x10 / sw s0,8(sp) = the 2 missing frame insns), and gcc emits retail's separate s16 conversion (sll v0,a1,0x10 / sra a1,v0,0x10 / blez a1) where this body's (s16)flags > 0 folds to blez on the sll result (the 1 missing instruction). No source order tested reaches the hoist; sched2 sinks a load whose only use is outside the block regardless of where the statement sits. Next lead: a construct that gives the six sums an in-block use in the arm's entry block (or a preset screen - this body has never been screened against 2.6.0 / cdk0).
+// 64.13% (452 bytes / 113 insns against retail 456 / 114), up from 59.86 / 444 / 111.
+// THE HEAD-REGISTER-PRESSURE LEVER IS THE WHOLE FINDING: retail keeps twelve values live across
+// the four clamp blocks (six pos/vel sums, the colour word, count, colourStep, the entry pointer,
+// the walk pointer and the loop counter), which is what pushes the counter into s0 - so the frame
+// (`addiu sp,-0x10` / `sw s0,0x8(sp)`) and the whole allocation follow the VALUE COUNT, not the
+// statement order. Two reads the tail statements had were hoisted into the arm head by permute.sh
+// and each one bought instructions back (59.86 -> 60.18 -> 64.13):
+//   (1) `u16 count = pEntry->trailFlags.status.count;` read in the arm (retail's lhu 0x0(a2) is in
+//       the entry block at insn 15, its sh at insn 27) and only decremented at the tail, and
+//   (2) `accelX = pEntry->accelX;` read at the head (retail's lw 0x24(a2) at insn 17).
+// Both are plain reads, so both are honest; the `u16 count` and `s32 accelX` locals are
+// load-bearing, not debris.
+// REMAINING RESIDUAL (1 instruction / 4 bytes): retail materialises the inner test as
+// `sll v0,a1,0x10 / sra a1,v0,0x10 / blez a1`; every body here folds the s16 conversion into
+// `blez` on the sll result. Also ours takes t4 for the entry pointer where retail uses t9.
+// NEXT LEAD (untried): the same hoist on accelY (retail's lw 0x28(a2) at insn 24) and accelZ
+// (retail's lw 0x2c(a2) at insn 18) - retail reads accelZ at the head too, so a third head read
+// may buy the missing instruction back. Preset screened: gcc 2.6.0 53.82 on the 59.86 body,
+// cdk compile-failed, so the preset is right. permute.sh works on this body (two runs,
+// base 4174 -> 3594 -> 3238) - keep using it, it is what found both head reads.
 /*
 void func_80089580(void) {
     WorldMapTrailEntry* pEntry;
@@ -654,6 +674,8 @@ void func_80089580(void) {
     s32 velX;
     s32 velY;
     s32 velZ;
+    u16 count;
+    s32 accelX;
     s32 color;
     s32 step;
     s32 r;
@@ -666,6 +688,7 @@ void func_80089580(void) {
             if ((s16)pEntry->trailFlags.flags > 0) {
                 x = pEntry->x;
                 y = pEntry->y;
+                accelX = pEntry->accelX;
                 z = pEntry->z;
                 velX = pEntry->velX;
                 velY = pEntry->velY;
@@ -689,6 +712,7 @@ void func_80089580(void) {
                 if (g >= 0x100) {
                     g = 0xFF;
                 }
+                count = pEntry->trailFlags.status.count;
                 if (b < 0) {
                     b = 0;
                 }
@@ -699,10 +723,10 @@ void func_80089580(void) {
                 pEntry->x = x + velX;
                 pEntry->y = y + velY;
                 pEntry->z = z + velZ;
-                pEntry->velX = velX + pEntry->accelX;
+                pEntry->velX = velX + accelX;
                 pEntry->velY = velY + pEntry->accelY;
                 pEntry->velZ = velZ + pEntry->accelZ;
-                pEntry->trailFlags.status.count = pEntry->trailFlags.status.count - 1;
+                pEntry->trailFlags.status.count = count - 1;
             } else {
                 pSprite = &((WorldMapSprite*)g_WorldMapSpriteGroups)[pEntry->spriteIndex];
                 pSprite->count--;
@@ -714,6 +738,8 @@ void func_80089580(void) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_80089580);
+
+
 
 
 /* 99.89% (1328 bytes / 332 insns = retail, all instructions identical). The only
