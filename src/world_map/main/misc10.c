@@ -675,15 +675,16 @@ void WorldMapClearGroupEntryFlag(s32 groupIndex) {
 // this stub is a known caller-shortening hazard - a conversion must be proved with check_bin.sh world_map.
 // 82.21% (452 bytes / 113 insns against retail 456 / 114) - new best this lane, up from 79.72.
 // FINDING: THE SIX SUMS' SOURCE ORDER IS LOAD-BEARING. Retail's adds run nx, nz, nvelX, nvelZ, ny, nvelY
-// (x/velX, z/velZ, velX/accelX, velZ/accelZ, y/velY, velY/accelY) i.e. the y pair is emitted LAST; writing
-// them in that order (with the other four in any order) is 82.17-82.21 where x,y,z,velX,velY,velZ source
-// order is 79.72. The do-while barrier after the sums is then no longer load-bearing (same score without it).
+// (x/velX, z/velZ, velX/accelX, velZ/accelZ, y/velY, velY/accelY), i.e. the y pair is emitted LAST; this
+// body writes them in that order (vx,vz,x,z,y,vy) and scores 82.17-82.21 where x,y,z,velX,velY,velZ source
+// order is 79.72. With this order the do-while barrier after the sums is no longer load-bearing (the same
+// 82.17 without it) but it is kept because it is in the measured body.
 // RESIDUAL: 1 instruction / 4 bytes - retail keeps the separate s16 sign-extension of the low half of
-// flags (`sll v0,a1,0x10 / sra a1,v0,0x10 / blez a1`); every body here folds it to `sll / blez` on the
-// shifted value (same trade as the 79.72 note, unresolved). Everything else is register naming + the order
-// of the count/colour/scale loads, which sched2 hoists above the adds in retail and below them here.
-// Also measured this lane: gcc-2.7.2-cdk 79.69, -G0 79.72, -O3 79.72, gcc 2.6.0 58.47 (preset is right);
-// the compound-assignment form (`pEntry->x += pEntry->velX`) reaches retail's exact 456 / 114 at 69.44.
+// flags (sll v0,a1,0x10 / sra a1,v0,0x10 / blez a1); every body here folds it to sll / blez on the shifted
+// value (unresolved, see the 79.72 note). The rest is register naming plus the order of the count/colour/
+// scale loads, which sched2 hoists above the adds in retail and leaves below them here.
+// Measured this lane: gcc-2.7.2-cdk 79.69, -G0 79.72, -O3 79.72, gcc 2.6.0 58.47 (preset is right); the
+// compound-assignment form (pEntry->x += pEntry->velX) reaches retail's exact 456 / 114 at 69.44.
 /*
 void func_80089580(void) {
     WorldMapTrailEntry* pEntry;
@@ -713,8 +714,6 @@ void func_80089580(void) {
                 nz = pEntry->z + pEntry->velZ;
                 ny = pEntry->y + pEntry->velY;
                 nvelY = pEntry->velY + pEntry->accelY;
-                do {
-                } while (0);
                 do {
                 } while (0);
                 pEntry->trailFlags.status.count--;
@@ -761,6 +760,8 @@ void func_80089580(void) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_80089580);
+
+
 
 
 
