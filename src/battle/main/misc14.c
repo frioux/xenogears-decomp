@@ -450,10 +450,6 @@ void BattleBuildGrey80BlendSpriteColumn2(void) {
         BattleSetPrimGrey80BlendAdd((u8*)((off2 = (i * 2 + g_BattleSpriteColumnWork[0x5D8A]) * 0x28 + 0x51E0) + (s32)g_BattleSpriteColumnWork));
     }
 }
-// Best attempt: objdiff 97.23% at retail's exact 520 bytes / 130 insns. One residual class: at all three BattleDrawSpritePackage call sites the base sits in $a1, the count lbu in $v1 and the offset chain in $v0, where retail has base $v1 / count $v0 / chain $a1 -- a caller-saved rotation, instruction stream otherwise identical. Structural findings that landed: second loop's pitch += 0x80000 belongs INSIDE its if, loop 1's at the join. Round 500 re-measured 97.23 and added: the rotation IS allocator-order sensitive -- writing an explicit i = 0; before the 0x5D8B store (retail has move s0,zero there) rotates the two CALLEE-saved regs instead (i -> $s1, pitch -> $s0) and drops to 96.95, so retail's early i=0 is real but reaching it costs the s0/s1 pair; one 4-minute permuter run (1704 iterations) found nothing (base=360 best=360). Previously tried and byte-identical: off as u32, count local, base local, both operand orders of the arg sum, pWork local, inline offset, outer cast grouping, pitch increment inside/outside the if, for vs while, truncation probes (truncating after loop 1 allocates loop 1 exactly retail's way).
-// Best attempt: objdiff 97.23% at retail's exact 520 bytes / 130 insns. One residual class: at all three BattleDrawSpritePackage call sites the base sits in $a1, the count lbu in $v1 and the offset chain in $v0, where retail has base $v1 / count $v0 / chain $a1 -- a caller-saved rotation, instruction stream otherwise identical. Round 500 re-measured 97.23: the rotation IS allocator-order sensitive (an explicit early i = 0; rotates the callee-saved pair instead, 96.95) and one 4-minute permuter run found nothing (1704 iters, base=360 best=360). Round 501: the pointer-arithmetic spelling of the arg, (s32)(off + (s32)g_BattleSpriteColumnWork), is byte-identical to the int sum (97.23, 520). Previously tried and byte-identical: off as u32, count local, base local, both operand orders of the arg sum, pWork local, inline offset, outer cast grouping, pitch increment inside/outside the if, for vs while, truncation probes.
-// Round 560: re-measured 97.23% / 520 bytes / 130 insns (retail's exact size) before re-parking. Residual is unchanged: the caller-saved 3-way rotation at all three BattleDrawSpritePackage sites (mine work->$a1, count->$v1, chain->$v0; retail work->$v1, count->$v0, chain->$a1), instruction stream identical. lever.py lookup on this symptom returns two entries, both measured NEGATIVE for a caller-saved rotation: round 487 says a do-while/dead-if tail barrier flips a TWO-way callee-saved hand-out but 'a THREE-way rotation does not respond to it', and round 523 measured the do-while barrier on a caller-saved pair in a 2.6.0 unit going the wrong way (94.99 -> 94.22). The rotation is a single global-alloc hand-out decided for the whole function, which is why the earlier truncation probe made loop 1 exact: the priority of a later pseudo is what displaces it, and every spelling that would raise the work-pointer pseudo's ref count emits an instruction. Previously tried and byte-identical (rounds 500-501): off as u32, count local, base local, both operand orders of the arg sum, pWork local, inline offset, outer cast grouping, pointer-arithmetic arg, pitch increment in/out of the if, for vs while; explicit early i = 0 gives 96.95 (rotates the callee-saved pair); one 4-minute permuter run found nothing (1704 iters, base=360 best=360).
-// NEW BEST 98.15% at retail's exact 520 bytes / 130 insns (was 97.23). CLOSED this round: the two-instruction swap around the second loop's setup. Retail has 'move s0,zero' (i = 0) BEFORE the sb of g_BattlePrimStartIndex and 'lui s1,0x48' (pitch = 0x48 << 16) in the BattleParseNumberToDigits jal delay slot. Writing 'i = 0;' as its own statement BETWEEN the parse call and 'pitch = 0x48 << 16' (with 'for (; i < 4; i++)') reproduces both: the earlier round-500 attempt put i = 0 before the 0x5D8B store, which is what rotated the callee-saved pair (i -> s1, pitch -> s0, 96.95). With i = 0 after the parse both callee-saved registers stay retail's. REMAINING (only residual, 48 differing lines, all one class): at all three BattleDrawSpritePackage sites the caller-saved trio rotates -- mine work->a1 base, count->v1, chain->v0; retail work->v1, count->v0, chain->a1, with retail's 'addu a1,a1,v1' (chain accumulated IN the argument register) against mine 'addu a1,v0,a1'. Instruction stream otherwise identical. Measured this round, all byte-identical at 98.15 / 130: the s32 count local, the pointer-arithmetic arg '(s32)(g_BattleSpriteColumnWork + off)' at all three sites (round-501 finding reconfirmed). Previously dead: off as u32, base local, both operand orders of the arg sum, pWork local, inline offset, outer cast grouping, pitch increment in/out of the if, for vs while, truncation probes; one 4-minute permuter run found nothing (1704 iters, base=360 best=360); lever.py has no entry for a three-way caller-saved rotation (round 487 measured the do-while barrier as ineffective on a three-way, round 523 as negative on a caller-saved pair in a 2.6.0 unit).
 void func_800898F0(u8 arg0) {
     s32 i = 0;
     s32 pitch = 0x20 << 16;
@@ -462,9 +458,9 @@ void func_800898F0(u8 arg0) {
     BattleParseNumberToDigits(*(u16*)(D_800CCDC4 + arg0 * 0x170));
     while (i < 4) {
         s32 slot = g_BattleValueDigitSpriteIds[i++];
-        if (slot != 0xFF) {
+        if (slot != BATTLE_VALUE_DIGIT_NONE) {
             s32 off = g_BattleSpriteColumnWork[0x5D7C] * 0x50 + 0x5280;
-            g_BattleSpriteColumnWork[0x5D7C] += BattleDrawSpritePackage(slot + 0x92, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0xCC);
+            g_BattleSpriteColumnWork[0x5D7C] += BattleDrawSpritePackage(slot + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0xCC);
         }
         pitch += 0x80000;
     }
@@ -474,9 +470,9 @@ void func_800898F0(u8 arg0) {
     i = 0;
     pitch = 0x48 << 16;
     for (; i < 4; i++) {
-        if (g_BattleValueDigitSpriteIds[i] != 0xFF) {
+        if (g_BattleValueDigitSpriteIds[i] != BATTLE_VALUE_DIGIT_NONE) {
             s32 off = g_BattleSpriteColumnWork[0x5D7D] * 0x50 + 0x53C0;
-            g_BattleSpriteColumnWork[0x5D7D] += BattleDrawSpritePackage(g_BattleValueDigitSpriteIds[i] + 0x92, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0xCC);
+            g_BattleSpriteColumnWork[0x5D7D] += BattleDrawSpritePackage(g_BattleValueDigitSpriteIds[i] + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0xCC);
             pitch += 0x80000;
         }
     }
