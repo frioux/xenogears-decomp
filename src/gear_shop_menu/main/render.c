@@ -1694,6 +1694,35 @@ void GearShopMenuBuildGearPartNameGraphics(u8 itemType) {
 // 'move s4,zero' one slot later than retail's inside the preheader init group. Re-measure with
 // 'tools/scripts/check_bin.sh gear_shop_menu', not diff_func.sh: objdiff reads 99.41 because the
 // switch operand names '.rodata' where retail names 'jtbl_801C5068' (same address).
+// ROUND 594: 99.76% / 2532 bytes / 633 insns (retail's exact size), 88 differing instruction rows.
+// TWO source edits this round:
+// (i) THE PREHEADER 'move s4,zero' SLOT IS CLOSED by moving the loop counter's initialiser to its
+// own statement BETWEEN the HeapAlloc and 'pRect = &rect;' - 'i = 0;' there, then 'for (; i < 8; i++)'.
+// The in-clause form emits it one slot late ('move s7,v0' / 'addiu t1,sp,0x20' / 'move s4,zero'),
+// the between-statements form gives retail's 'move s7,v0' / 'move s4,zero' / 'addiu t1,sp,0x20'.
+// That edit alone took 99.45 -> 99.76. (It is NOT the preheader being source-ordered in general: the
+// 'places[]'/'sp28' init group below it is sched2's.)
+// (ii) The ARMOR sellPrice site gets the element-pointer local ('pArmor = &...pGearArmor[armorId];
+// sellPrice = pArmor->price >> 1;', reusing the local the arm already has for the shop item): that
+// site's five-row residual collapses to TWO rows, 99.41 -> 99.45. See below for why it stops there.
+// WHAT IS LEFT is 5 'addu a0,v0,v1' element-address destinations plus ONE operand order, all
+// allocator. RETAIL'S DESTINATION IS A FRESH REGISTER 'a0' ('addu a0,v0,v1' / 'lhu v1,4(a0)' /
+// 'lw a0,0x4648(v0)' - a0 is reused 2 instructions later), i.e. the sum coalesces with NEITHER
+// operand. The pointer-local lever (b-element-pointer-local-lever) flips the destination from the
+// index pseudo (our 'addu v0,v0,v1') to the base pseudo (our 'addu v1,v0,v1'), not to a fresh one, so
+// it cannot reach a0 in this body - that is the whole residual, 5 sites x 2 rows + the accessory
+// value site's order ('addu v1,v0,v1' retail against our 'addu v1,v1,v0').
+// Measured DEAD this round, each byte-identical at 2532 / 633 unless noted: a dedicated local
+// ('GearFrame* pEquippedFrame') for the frame sellPrice site (byte-identical - the local POPULATION is
+// not the knob, only its reuse pattern); naming the equipped id in a 'u8' local before the pointer
+// (byte-identical); the double-negated accessory address ('(GearAccessory*)((u8*)pGearAccessories -
+// -(id * sizeof(GearAccessory)))', the c-a-double-negated-offset form: 99.38 / 100 rows);
+// 'i = 0;' BEFORE 'pWorkspace = HeapAlloc(...)' (99.45, the slot comes back).
+// A 4-minute permuter run from the 99.45 body: PERMUTER_BETTER base=195 best=180, and the candidate is
+// WRONG CODE - it drops pEquippedFrame and reuses the 'GearAccessory *pAccessory' local for the
+// GearFrame address, so 'pAccessory->price' reads offset 4 where retail reads 0xA (the score ignores
+// the immediate). Rejected. A second, 3-minute run from the 99.76 body: PERMUTER_NONE base=135
+// best=135 (1025 iters).
 /*
 s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
     RECT rect;
@@ -1718,6 +1747,7 @@ s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
     GearArmor* pArmor;
     GearFrame* pFrame;
     GearEngine* pEngine;
+    GearAccessory* pAccessory;
 
     places[0] = 1;
     places[1] = 10;
@@ -1726,9 +1756,10 @@ s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
     places[4] = 10000;
 
     pWorkspace = HeapAlloc(MENU_STRING_IMAGE_BUFFER_SIZE, 0);
+    i = 0;
     pRect = &rect;
 
-    for (i = 0; i < 8; i++) {
+    for (; i < 8; i++) {
         pItemAffordable[i] = 0;
         bzero(sp28, 0xE);
         g_Menu->pShop->inventoryPrimCounts[i] = 0;
@@ -1736,7 +1767,8 @@ s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
             itemType = g_Menu->shopItemTypes[scrollOffset + i];
             switch (itemType) {
                 case ITEM_TYPE_GEAR_ARMOR:
-                    sellPrice = g_Menu->pDressingRoom->pGearArmor[g_GameState.gears[g_gearShopCurrentGearId].armorId].price >> 1;
+                    pArmor = &g_Menu->pDressingRoom->pGearArmor[g_GameState.gears[g_gearShopCurrentGearId].armorId];
+                    sellPrice = pArmor->price >> 1;
                     g_Menu->pShop->strItemNames[i].width = SystemRenderStringEntry(GetStringEntry(g_Menu->pShop->pGearArmorNames, g_Menu->shopItemIDs[scrollOffset + i]), pWorkspace, 0x24, 0);
                     pArmor = &g_Menu->pDressingRoom->pGearArmor[g_Menu->shopItemIDs[scrollOffset + i]];
                     value = pArmor->price;
@@ -1767,7 +1799,8 @@ s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
                     break;
                 case ITEM_TYPE_GEAR_ACCESSORY:
                     g_Menu->pShop->strItemNames[i].width = SystemRenderStringEntry(GetGearAccessoryName(g_Menu->shopItemIDs[scrollOffset + i]), pWorkspace, 0x24, 0);
-                    value = g_Menu->pDressingRoom->pGearAccessories[g_Menu->shopItemIDs[scrollOffset + i]].price;
+                    pAccessory = &g_Menu->pDressingRoom->pGearAccessories[g_Menu->shopItemIDs[scrollOffset + i]];
+                    value = pAccessory->price;
                     price = value;
                     equipFlags = -1;
                     break;
@@ -1821,8 +1854,10 @@ s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
 
     HeapFree(pWorkspace);
     return sellPrice;
-}*/
+}
+*/
 INCLUDE_ASM("asm/gear_shop_menu/nonmatchings/main/render", func_801D2B74);
+
 
 
 
