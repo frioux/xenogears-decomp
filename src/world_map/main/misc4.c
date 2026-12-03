@@ -11,11 +11,21 @@
 #define WORLD_MAP_SCREEN_VRAM_X 0x2C0
 #define WORLD_MAP_SCREEN_VRAM_Y 0x100
 
+// the fade the mode initialisers play before the map is drawn: this many frames of
+// WorldMapDrawFadeFrames, lifting the shade by WORLD_MAP_INIT_FADE_COLOR_STEP each frame
+// (same defines as misc3.c and misc6.c)
+#define WORLD_MAP_INIT_FADE_FRAMES 64
+#define WORLD_MAP_INIT_FADE_COLOR_STEP 4
+
 // the archive directory this overlay's files are read through
 #define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
 
 // the grid angle advances by this step every rendered frame (same define as misc1.c)
 #define WORLD_MAP_GRID_ANGLE_STEP 64
+
+// an angle is a 4096-step turn counter; sums of angles are wrapped back into it.
+// Owned by include/main/game.h (identical value); this unit does not include it.
+#define WORLD_MAP_ANGLE_MASK 0xFFF
 
 // a POLY_FT4's packet length in words past its tag (same define as misc10.c)
 #define WORLD_MAP_PRIM_TAG_LEN 9
@@ -24,6 +34,13 @@
 // all three of the template's colour channels to (same defines as misc10.c and misc7.c)
 #define WORLD_MAP_PRIM_CODE_POLY_FT4 0x2C
 #define WORLD_MAP_SHADE_NEUTRAL 0x80
+
+// the VRAM page and clut WorldMapSetupPrimTemplates points its prims at (same defines as
+// misc10.c)
+#define WORLD_MAP_PRIM_TPAGE_X 0x340
+#define WORLD_MAP_PRIM_TPAGE_Y 0x100
+#define WORLD_MAP_PRIM_CLUT_X 0x100
+#define WORLD_MAP_PRIM_CLUT_Y 0x1FF
 
 // the sprite groups this unit's slot handlers draw and deactivate:
 // WorldMapUpdateSpriteGroup9Position drives group 9 and resets its state timer to
@@ -34,6 +51,13 @@
 #define WORLD_MAP_SPRITE_GROUP11 11
 #define WORLD_MAP_SPRITE_GROUP12 12
 #define WORLD_MAP_ACTOR_TIMER_FRAMES 96
+
+// The states every slot handler in this unit hands back as the slot's next state;
+// WorldMapUpdateSlots (misc15.c) stores it and runs the update handler every frame while it
+// is 1. State 3 does nothing further, which is what the no-op handlers return (same defines
+// as misc10.c).
+#define WORLD_MAP_SLOT_STATE_UPDATE 1
+#define WORLD_MAP_SLOT_STATE_IDLE 3
 
 // the scratchpad SVECTOR the sprite-group draw calls read
 #define WORLD_MAP_TILE_POS ((SVECTOR *)0x1F8000A0)
@@ -334,7 +358,7 @@ s32 WorldMapResetActorSlotWithSound(s32 index) {
     g_WorldMapRotationMatrixValid = 1;
     SoundPlaySoundEffectOnFreePair((((u16 *)q)[0xA] << 16) | 0xA4);
     p->stateTimer = 0x18;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80077E68);
 // 94.16%, 1060 bytes = retail's exact size, 265 insns; no twin (twin_for.py). Structure is
@@ -532,7 +556,7 @@ s32 WorldMapInitActorAtScrollPosition(s32 index) {
     pSlot[0x14] = 0;
     pSlot[0x19] = 0x50;
     *(WorldMapPos4 *)&g_WorldMapCameraTarget = *(WorldMapPos4 *)&p->x;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 // The matrix copies go through one entry pointer per group: gcc merges four assignments to a
 // single variable into one allocno that outlives each copy run, and the run bases then lose $v0.
@@ -549,9 +573,9 @@ s32 WorldMapUpdateActorScrollAndGroupRotations(s32 index) {
     WORLD_MAP_WORK_POS->z = p->z >> 12;
     ((WorldMapEntry *)g_WorldMapGroups)[0].pos = *WORLD_MAP_WORK_POS;
     *(WorldMapPos4 *)&g_WorldMapCameraTarget = *(WorldMapPos4 *)&p->x;
-    p->unk50 = (p->unk50 + p->unk54) & 0xFFF;
-    p->unk58 = (p->unk58 + p->unk5C) & 0xFFF;
-    p->unk60 = (p->unk60 + p->unk64) & 0xFFF;
+    p->unk50 = (p->unk50 + p->unk54) & WORLD_MAP_ANGLE_MASK;
+    p->unk58 = (p->unk58 + p->unk5C) & WORLD_MAP_ANGLE_MASK;
+    p->unk60 = (p->unk60 + p->unk64) & WORLD_MAP_ANGLE_MASK;
     // the four RotMatrixYXZ source vectors, in scratchpad: 0xA0/A8/B0 are Y rotations,
     // 0xB8 a Z rotation
     pRot = WORLD_MAP_TILE_POS;
@@ -596,11 +620,11 @@ s32 WorldMapUpdateActorScrollAndGroupRotations(s32 index) {
         pEntries[11].matrix = pEntries[9].matrix;
         pEntries[7].matrix = pEntries[11].matrix;
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapEnterNop(void) {
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 s32 WorldMapUpdateFrameWithParticles(void) {
@@ -627,7 +651,7 @@ s32 WorldMapUpdateFrameWithParticles(void) {
     func_80073B04();
     func_800737EC();
     func_80086798();
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 void WorldMapInitializeModeWithTerrainActors(void) {
     RECT rect;
@@ -639,7 +663,7 @@ void WorldMapInitializeModeWithTerrainActors(void) {
     rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, WORLD_MAP_SCREEN_VRAM_X, WORLD_MAP_SCREEN_VRAM_Y);
     DrawSync(0);
-    WorldMapDrawFadeFrames(0x40, 0, 4, 2);
+    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP, 2);
     while (ArchiveDataSync() >= 3) {
     }
     WorldMapDecompressMapData();
@@ -737,7 +761,7 @@ s32 WorldMapInitActorSlotTimer40(s32 index) {
     } while (0);
     p->stateTimer = timer;
     p->scaleStep = 0;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80078EA4);
 /* 85.84%, 1592 bytes; retail is 1588. Full decode, and the CALLEE-SAVED SET, the
@@ -964,7 +988,7 @@ s32 WorldMapInitActorRotationMatrix(s32 index) {
     s->entry16.rot.vy = 0x780;
     s->entry16.rot.vz = 0;
     RotMatrixYXZ(&s->entry16.rot, &s->entry16.matrix);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 s32 WorldMapUpdateActorTerrainHeight(s32 index) {
     WorldMapActor *p;
@@ -979,7 +1003,7 @@ s32 WorldMapUpdateActorTerrainHeight(s32 index) {
     g_WorldMapGroups->entry16.pos.x = p->x >> 12;
     g_WorldMapGroups->entry16.pos.y = p->y >> 12;
     g_WorldMapGroups->entry16.pos.z = p->z >> 12;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 s32 WorldMapInitActorAtScrollPositionWithSound(s32 index) {
     WorldMapActor *p;
@@ -1017,7 +1041,7 @@ s32 WorldMapInitActorAtScrollPositionWithSound(s32 index) {
     s->rot.vy = 0;
     s->rot.vz = -0x40;
     SoundPlaySoundEffectOnFreePair((q[0xA] << 16) | 0x36);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 s32 func_80079778(s32 index) {
     WorldMapActor *p;
@@ -1138,9 +1162,9 @@ s32 func_80079778(s32 index) {
         pMat[0].pos.z = p->z >> 12;
     }
     *(WorldMapPos4 *)&g_WorldMapCameraTarget = *(WorldMapPos4 *)&p->x;
-    p->unk50 = (p->unk50 + p->unk54) & 0xFFF;
-    p->unk58 = (p->unk58 + p->unk5C) & 0xFFF;
-    p->unk60 = (p->unk60 + p->unk64) & 0xFFF;
+    p->unk50 = (p->unk50 + p->unk54) & WORLD_MAP_ANGLE_MASK;
+    p->unk58 = (p->unk58 + p->unk5C) & WORLD_MAP_ANGLE_MASK;
+    p->unk60 = (p->unk60 + p->unk64) & WORLD_MAP_ANGLE_MASK;
     *(s16 *)(pScratch + 0x0B4) = 0;
     *(s16 *)(pScratch + 0x0B0) = 0;
     *(s16 *)(pScratch + 0x0AC) = 0;
@@ -1185,7 +1209,7 @@ s32 func_80079778(s32 index) {
     }
     RotMatrixYXZ(&((WorldMapEntry *)g_WorldMapGroups)[0].rot, pMtx);
     ((WorldMapEntry *)g_WorldMapGroups)[0].matrix = *(MATRIX *)(pScratch + 0x0F0);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 
@@ -1195,8 +1219,8 @@ void WorldMapSetupPrimTemplates(WorldMapEntry *pEntry, POLY_FT4 *pPrim, s32 coun
     for (i = 0; i < count; i++) {
         setlen(pPrim, WORLD_MAP_PRIM_TAG_LEN);
         pPrim->code = WORLD_MAP_PRIM_CODE_POLY_FT4;
-        pPrim->tpage = GetTPage(1, 3, 0x340, 0x100);
-        pPrim->clut = GetClut(0x100, 0x1FF);
+        pPrim->tpage = GetTPage(1, 3, WORLD_MAP_PRIM_TPAGE_X, WORLD_MAP_PRIM_TPAGE_Y);
+        pPrim->clut = GetClut(WORLD_MAP_PRIM_CLUT_X, WORLD_MAP_PRIM_CLUT_Y);
         pPrim->r0 = WORLD_MAP_SHADE_NEUTRAL;
         pPrim->g0 = WORLD_MAP_SHADE_NEUTRAL;
         setSemiTrans(pPrim, 1);
@@ -1217,7 +1241,7 @@ s32 WorldMapSetupGroup14And15Prims(s32 index) {
                   g_WorldMapGroups->entry14.pModel->polyCount);
     WorldMapSetupPrimTemplates(&g_WorldMapGroups->entry15, g_WorldMapGroups->entry15.pPackets[0],
                   g_WorldMapGroups->entry15.pModel->polyCount);
-    return 3;
+    return WORLD_MAP_SLOT_STATE_IDLE;
 }
 s32 WorldMapUpdateGroup14And15Scale(s32 index) {
     WorldMapEntry *pEntry;
@@ -1232,7 +1256,7 @@ s32 WorldMapUpdateGroup14And15Scale(s32 index) {
     pEntry = (WorldMapEntry *)g_WorldMapGroups;
     pScratch = (u32 *)PSX_SCRATCH;
     p = g_WorldMapSlots + index;
-    result = 1;
+    result = WORLD_MAP_SLOT_STATE_UPDATE;
     pEntry[14].pos = pEntry[0].pos;
     pEntry[15].pos = pEntry[14].pos;
     p->scaleAngle += WORLD_MAP_SCALE_ANGLE_STEP;
@@ -1240,7 +1264,7 @@ s32 WorldMapUpdateGroup14And15Scale(s32 index) {
         p->scale = (p->scale + WORLD_MAP_SCALE_STEP) & 0x7FFF;
     }
     if (p->scale >= WORLD_MAP_ACTOR_SCALE_MAX) {
-        result = 3;
+        result = WORLD_MAP_SLOT_STATE_IDLE;
         p->command = 0;
         p->scale = 0;
         p->scaleAngle = 0;
@@ -1270,7 +1294,7 @@ s32 WorldMapSetActorTimer60(s32 index) {
 
     p = g_WorldMapSlots + index;
     p->stateTimer = WORLD_MAP_ACTOR_TIMER_FRAMES;
-    return 3;
+    return WORLD_MAP_SLOT_STATE_IDLE;
 }
 
 // retail's twin: misc5.c's WorldMapActivateSpriteGroup9Timed. The s16 timer local and the
@@ -1280,7 +1304,7 @@ s32 WorldMapUpdateSpriteGroup9Position(s32 index) {
     WorldMapActor *p;
     WorldMapState *s;
     s16 timer;
-    s32 result = 1;
+    s32 result = WORLD_MAP_SLOT_STATE_UPDATE;
 
     p = g_WorldMapSlots + index;
     if (p->command == 1) {
@@ -1303,7 +1327,7 @@ s32 WorldMapUpdateSpriteGroup9Position(s32 index) {
         p->stateTimer = WORLD_MAP_ACTOR_TIMER_FRAMES;
         *(WorldMapPos4 *)&p->x = g_WorldMapPlayerPosition;
         WorldMapDeactivateSpriteGroup(WORLD_MAP_SPRITE_GROUP9);
-        result = 3;
+        result = WORLD_MAP_SLOT_STATE_IDLE;
     }
     return result;
 }
@@ -1311,7 +1335,7 @@ s32 WorldMapUpdateSpriteGroup9Position(s32 index) {
 
 
 s32 WorldMapReturnThree(void) {
-    return 3;
+    return WORLD_MAP_SLOT_STATE_IDLE;
 }
 
 s32 WorldMapUpdateObjectAPosition(s32 index) {
@@ -1327,7 +1351,7 @@ s32 WorldMapUpdateObjectAPosition(s32 index) {
     pScratch->vy = s->y;
     pScratch->vz = s->z;
     WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP10, pScratch, 0);
-    return 3;
+    return WORLD_MAP_SLOT_STATE_IDLE;
 }
 
 /* 92.11%: a `s16 *dst = (s16 *)((u8 *)PSX_SCRATCH + 0xA0)` local (rather than
@@ -1362,7 +1386,7 @@ void WorldMapInitializeModeWithScaledGroups(void) {
     rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, WORLD_MAP_SCREEN_VRAM_X, WORLD_MAP_SCREEN_VRAM_Y);
     DrawSync(0);
-    WorldMapDrawFadeFrames(0x40, 0, 4, 2);
+    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP, 2);
     while (ArchiveDataSync() >= 3) {
     }
     WorldMapDecompressMapData();
@@ -1442,5 +1466,5 @@ s32 WorldMapStartActorScript(s32 index) {
     p->unk50 = 0;
     p->state = g_WorldMapSlotStateIds;
     p->stateTimer = g_WorldMapSlotStateFrames[p->unk50];
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
