@@ -299,6 +299,23 @@ void BattleActorFaceTarget(BattleSpriteState *pActor) {
 //    func_80090FB4 (lever a-ternary-abs-over-a), and a fourth permuter run
 //    (1390 iterations, base=296 best=198) reproduces last round's &vec pointer
 //    local, which hand-ports byte-identically.
+//    Round 6xx (this lane, REDO): re-measured 98.03 / 600 bytes / 150 insns with
+//    this body and measured three fresh spellings, none a new best:
+//    - the magnitude as a ternary, `mag = (delta < 0) ? -delta : delta;`, in BOTH
+//      blocks: 94.83 / 600 / 150. Still `negu rd,delta` (the source, not the copy),
+//      and the ternary's own `move a0,v1` replaces the delay-slot copy.
+//    - the clamp as a ternary, `turn = (delta < 0) ? -rate : rate;`, in both
+//      blocks: BYTE-IDENTICAL to the if-form (98.03, same 30 rows), so cc1
+//      canonicalises the two and `negu a3,a3` against retail's `negu a3,a1` is not
+//      an arm-shape question.
+//    - a SECOND s32 delta local for the z block only (delta2, `mag` still shared):
+//      97.73 / 600 / 150, 42 rows. It shows exactly what the in-place negu needs:
+//      with delta2 homed in $a0 the Y block's magnitude DOES come out as retail's
+//      `negu v1,v1` (mag holding a register of its own), but mag's home then
+//      leaves delta's $v1 and every turn copy in both blocks moves with it. So one
+//      shared `mag` is what buys delta's $v1 in y, and the z block's delta home
+//      ($a3 here against retail's $v0) is the same single-pseudo trade seen from
+//      the other end - the two cannot both be had.
 /*
 void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
     SVECTOR rot;
@@ -378,6 +395,7 @@ void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
     pSprite->step.z = out.vz << 7;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc28", func_800B65B0);
+
 
 
 
