@@ -1529,6 +1529,16 @@ extern void ResolveArchiveEntryPointers(u32 *);
 extern void func_8002DDE4(void *, s16, s16, s16, s16, s16, s16);
 extern void func_800A8BF0(s32, u16, Misc23PartBuffer *, Misc23ModelBuffer *, s16, s16, s16, s16, s16 *);
 
+// ROUND 628 (redo): re-measured LIVE at 93.58% / 688 / 172 - the note is current and
+// the body compiles. Two more blockers measured dead this round, both aimed at the biv:
+// - the goto-loop form (the loop.c lever: 'i = 0; if (i < count) { scan: ...; i++; if (i
+//   < count) goto scan; }' so no NOTE_INSN_LOOP_BEG exists and loop.c cannot hoist or
+//   strength-reduce) loses the loop ROTATION as well: 85.91% / 712 / 178, test at both
+//   ends, arg2/arg3 halfword spills and the whole register map reshuffled.
+// - 'do { slotIndex = (arg0 << 1) + (i + 0xD); slot = slotIndex; } while (0);' (the
+//   per-statement barrier) compiles BYTE-IDENTICALLY to the un-barriered body.
+// The size gap is the biv on 'slot' ('addiu s0,s0,1' per iteration where retail re-forms
+// it), which needs the recompute AND this body's register hand-out at once.
 // 93.58% at 688 bytes / 172 insns against retail's 692 / 173 (unit preset gcc 2.6.0).
 // 4 BYTES SHORT - not shippable as it stands, but the body below is one instruction
 // from retail and its register map is retail's except pData/count, which are swapped
@@ -1627,6 +1637,8 @@ void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
     HeapFree(g_BattleArchiveEntry->pBuffer1);
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A979C);
+
+
 
 
 
