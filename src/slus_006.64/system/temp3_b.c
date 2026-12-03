@@ -135,13 +135,40 @@ u8 g_MenuSavedMainMenuChoice;
 //    NOTE for the next agent: two of this round's early measurements were of bodies that had lost 'pRow += 0x14;' in
 //      an edit; the 85.37 and 89.92 numbers above are the corrected re-runs. Un-park and re-measure before trusting any
 //      percentage in this comment.
+// ROUND 584: best 91.57%, 404 bytes, 101 insns (retail 412 / 103). THE ROUND-583 GOTO LEVER CLOSES THIS PARK'S
+//    NAMED RESIDUAL. Spelling the OUTER row loop as `i = 0; if (i < 0x26C) { row: ...; i += 0x14; if (i < 0x26C) goto row; }`
+//    leaves no NOTE_INSN_LOOP_BEG, so loop.c never hoists `&g_GameState + 1` out of the row: retail's per-row
+//    `lui t1,%hi(g_GameState+1)` / `addiu t1,t1,%lo` + `li t0,0xf` rematerialisation now appears, where all twelve
+//    spellings recorded above kept it as a hoisted `addiu s2,s1,1` plus the fifth save pair. That freed slot is what
+//    lets the inBuf pair stay callee-saved: `pIn = inBuf;` before the row loop is the anchor, and spelling the odd
+//    destination as `pIn[j + 1]` (disp 1 on the pIn giv) instead of a second pointer local is worth another save.
+//    New residual, exactly 2 instructions, both of them retail's SEPARATE inBuf + 1 pointer: retail hoists
+//    `addiu s2,sp,17` next to `addiu s3,sp,16` in the outer preheader, copies it into the scan loop per row
+//    (`move a2,s2`), stores the odd byte at `sb v0,0(a2)` and advances it with `addiu a2,a2,2` in the increment
+//    block - 1 hoist + 1 increment that the disp-1 spelling does not need. Giving it back its own register
+//    (`pInOdd = inBuf + 1;` and `pInOdd[j] = ...`) reproduces retail's row preheader instruction for instruction
+//    but then outBuf's address takes the freed callee-saved slot (s0) where retail rematerialises it twice per row
+//    (`addiu a1,sp,40` as the call argument, `addiu a0,sp,40` after it): 90.09% / 424 / 106, three over retail.
+//    So the whole remaining gap is ONE callee-saved slot: retail has i, pRow, inBuf, inBuf+1 and remats outBuf;
+//    no body measured this round has both.
+//    Measured dead this round, each one edit from the body below: the INNER scan as a goto back edge
+//    (`j = 0; if (j < 0x14) { scan: ...; j += 2; if (j < 0x14) goto scan; }`) - the hoist SURVIVES (the outer
+//    loop's pass makes it) and the even read also loses its strength reduction (`addiu v0,sp,16 / addu v0,v0,a3`
+//    per iteration), 87.43 / 396 / 99; the row copy as `for (k = 0; k < 0x14; k++) pRow[k] = outBuf[k];` and as
+//    `pOut = outBuf; do { *pDst++ = *pOut++; } while (...)` - both byte-identical to the body below, so outBuf's
+//    register is not decided by the copy's spelling. The volume-zeroing loop reads $v1 in every body here where
+//    retail has $a3 (downstream of the save set); the inner `bne` delay slot holds a nop where retail fills it
+//    with `addiu a0,a0,2`.
+//    NEXT (untried): free exactly one callee-saved slot while keeping the second inBuf pointer - the candidate is
+//    the copy loop's destination (`pDst = pRow` walking, or `outBuf[k]`), which is what took the slot in the
+//    pInOdd bodies; and re-screen the presets on the goto shape, since the sym+1 hoist no longer masks them.
 /*
 void func_8001B970(void) {
     u8 inBuf[0x14];
     u8 outBuf[0x14];
     u8* pRow;
-    u8* pOut;
     u8* pDst;
+    u8* pIn;
     void* pBuffer;
     int i;
     int j;
@@ -157,11 +184,14 @@ void func_8001B970(void) {
     HeapFree(pBuffer);
 
     pRow = (u8*)&g_GameState;
-    for (i = 0; i < 0x26C; i += 0x14) {
+    pIn = inBuf;
+    i = 0;
+    if (i < 0x26C) {
+    row:
         rowOffset = i;
         for (j = 0; j < 0x14; j += 2) {
-            inBuf[j] = pRow[j];
-            inBuf[j + 1] = ((u8*)&g_GameState + rowOffset + 1)[j];
+            pIn[j] = pRow[j];
+            pIn[j + 1] = ((u8*)&g_GameState + rowOffset + 1)[j];
             if (pRow[j] == 0xF && ((u8*)&g_GameState + rowOffset + 1)[j] == 0) {
                 break;
             }
@@ -173,6 +203,10 @@ void func_8001B970(void) {
             *pDst++ = outBuf[k++];
         } while ((int)pDst < (int)(pRow + 0x14));
         pRow += 0x14;
+        i += 0x14;
+        if (i < 0x26C) {
+            goto row;
+        }
     }
 
     for (j = 19; j >= 0; j--) {
@@ -182,6 +216,8 @@ void func_8001B970(void) {
     g_GameResumeScene = 0;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp3_b", func_8001B970);
+
+
 
 
 
