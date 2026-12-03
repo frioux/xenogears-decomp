@@ -659,6 +659,17 @@ extern long FieldGetVec2Magnitude(long, long);
 // try_flags.sh, all on this same body: 2.6.0 94.43, 2.7.2-cdk 95.33, 2.7.2-cdk -G0 84.6, 2.7.2 -G0 97.99,
 // 2.7.2 -O3 97.99 -> Default -O2 -G8 stays the best, so the park is not a preset question. A store-through-
 // local ('value = func_8007B1C4(...); ...walkmeshTriIds[walkmesh] = value;') scores 97.85, same size.
+// ROUND 602: the block-boundary lever bites here. Wrapping ONLY the walkmesh-loop's STORE in a
+// 'do { ... } while (0);' body pulls the 'sh v0,8(v1)' back out of the loop-bottom branch delay slot
+// into the body exactly as retail has it (retail: sh in body, 'addu a2,s1,zero' in the slot), and the
+// loop-carried points-pointer increment 'addu s0,s0,8' takes the slot instead: 97.99 -> 98.99%,
+// 1896 bytes / 474 insns (retail 1900 / 475), 137 differing lines, frame 0xC0 exact. So the sh
+// POSITION was a statement-block question after all, not an allocator consequence - and the one
+// instruction still missing is the SAME one the earlier rounds named: the 'a2 = walkmesh' copy sits at
+// the loop HEAD in our RTL and retail has it in the latch (preheader + back-edge slot), i.e. loop.c
+// reduces it to a mult-1/add-0 giv in retail only. A do-while around the CALL alone with the result in
+// a local is 97.44 / 155 lines (worse: it rotates the whole arg setup). The s2/s3 frameCount<->arg3 tie
+// follows from the missing instruction.
 /*
 void func_80099214(void) {
     VECTOR normals[4];
@@ -734,10 +745,12 @@ walk:
     case 3:
         if (SCRIPT_READ_U8_REL(1) == 0xF) {
             for (walkmesh = 0; walkmesh < g_FieldWalkmeshTriCount - 1; walkmesh++) {
-                g_FieldScriptVMCurActor->walkmeshTriIds[walkmesh] = func_8007B1C4(
-                    ((s16*)&g_FieldScriptVMCurActor->position)[1],
-                    ((s16*)&g_FieldScriptVMCurActor->position)[5],
-                    walkmesh, &points[walkmesh], &normals[walkmesh]);
+                do {
+                    g_FieldScriptVMCurActor->walkmeshTriIds[walkmesh] = func_8007B1C4(
+                        ((s16*)&g_FieldScriptVMCurActor->position)[1],
+                        ((s16*)&g_FieldScriptVMCurActor->position)[5],
+                        walkmesh, &points[walkmesh], &normals[walkmesh]);
+                } while (0);
             }
             g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x10000;
             g_FieldScriptVMCurActor->flags &= ~0x200000;
@@ -788,6 +801,8 @@ walk:
     g_FieldScriptVMStopFlag = 1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc7", func_80099214);
+
+
 
 
 
