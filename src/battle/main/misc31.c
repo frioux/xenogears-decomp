@@ -279,6 +279,14 @@ void BattleFreeActorSpriteTask(u8 *pEntry) {
 // optimisation-level question - and the 114 instructions that already match pin the compiler.
 // No new spelling and no permuter run (a 3-minute run from this body is already recorded, and
 // 98.10 is under the 99% permuter gate). Closed.
+// R601 re-measured 98.10% at 496 bytes / 124 insns (un-parked, whole first output read): no drift,
+// the residual is the word/shift mirror named above and no new spelling was measured. One
+// correction to the record: the R460 cross-check is WRONG - system/temp1's func_80023B84 is not a
+// matched function but an 85.47% park, and both occurrences of this one-expression statement in
+// temp1.c (lines 819 and 954) sit inside its comment block, so it is not evidence about retail's
+// register order. The priority arithmetic in R473 (word 3 refs / 3 insns against shift 2 refs /
+// 2 insns, quotient 1.0 both, so creation order decides and the load is expanded first) stands on
+// its own. Closed.
 
 /*
 void func_800BB350(u32 slot) {
