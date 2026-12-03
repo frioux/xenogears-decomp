@@ -159,6 +159,30 @@ void SpriteEnsureDirTransforms(SpriteData* pSpriteData) {
 //    also in a REGISTER across the loop (one sw at 0x14, one lw, 4 accesses total), which no
 //    expand-time decl slot of a value re-assigned in the loop reproduces. Do not re-run the
 //    volatile probe; it is measured above.
+// 93.04% (1440 bytes; retail 1452, 360 vs 363 insns, frame 0x78 vars=64 vs retail 0x68 vars=48).
+//      ROUND 5xx (this round): un-parked and re-measured the 92.72 body (reproducible),
+//      then found ONE real construct no earlier note had: the clut arm's
+//      '((pOwner->field_0xA8 & 1) == 1)' compare was FOLDED to a bare truth test by cc1
+//      (our 'nop / beqz v0' against retail's 'li v1,1 / bne v0,v1'), because gcc knows
+//      the masked value is 0/1. Hoisting it into an s32 local BEFORE the if
+//      ('clutMode = pOwner->flags_0xA8 & 1; if (clutMode == 1 && ...)') removes the fold
+//      and reproduces retail's 'li v1,1' + 'bne' exactly: 92.72 -> 93.04%, differing
+//      lines 319 -> 317, same 1440 bytes / 360 insns / frame 0x78. Kept (the local is
+//      free: no new stack slot, retail's  is the 1).
+//      MEASURED THIS ROUND, do not redo:
+//      - '(s16)(pClutPair[1] & 0x100) >> 4' and the same cast at the pAnimPackage->tex.y
+//        site: retail emits 'andi / sll 0x10 / sra 0x14' where we emit 'andi / srl 4'
+//        (retail's is a HImode sign-extended >> 4, ours an unsigned shift of a known
+//        0/0x100 value; the bytes differ, the value does not) - casting BOTH sites is
+//        92.64% and still 360 insns.
+//      - the same via a 's16 clutBit = pClutPair[1] & 0x100;' local: 92.64%, identical.
+//        So the two missing 'sll 0x10 / sra 0x14' pairs are not reachable by a cast on
+//        either side; the HImode source value (not the shift) is what gcc would need.
+//      REMAINING (unchanged from rounds 415/530/539, all measured): the SPILL SLOTS
+//      (ours 8-apart 8-byte, retail's mixed 4-apart decl slots + 8-apart spills, which
+//      only 'volatile' reproduces - and volatile re-loads and drops to 82.53%), and the
+//      3 remaining instructions (retail's two 'sll 0x10/sra 0x14' pairs above plus one
+//      more, unlocalised). 12 bytes short of retail's 1452.
 /*
 void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimPackage) {
     u32 i;
@@ -187,6 +211,7 @@ void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimP
     s16 rotZ;
     SpriteData* pOwner;
     s32 scaled36;
+    s32 clutMode;
 
     pFrames = pAnimPackage->pFrames;
     pBlock = (u8*)((mem_addr)((u16*)pFrames)[index] + (mem_addr)pFrames);
@@ -274,7 +299,8 @@ void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimP
                 pFrameData[i].texPage = GetTPage(spriteFlags & 1, (s16)tpageMode, pTexEntry->x, pTexEntry->y);
                 pFrameData[i].clutID = GetClut((spriteFlags >> 1) & 0xF0, ((spriteFlags >> 9) & 0xF) + 0x1CC);
             } else {
-                if (((pOwner->flags_0xA8 & 1) == 1) &&
+                clutMode = pOwner->flags_0xA8 & 1;
+                if ((clutMode == 1) &&
                     (pClutPair = *(u16**)((u8*)pOwner->field_0x7C + 0x18)) != 0) {
                     pClutPair = (u16*)((mem_addr)pClutPair + ((spriteFlags << 1) & 0x1C));
                     texX = (pClutPair[0] & 0x3F) >> 2;
@@ -318,6 +344,8 @@ void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimP
     pSpriteData->field_0x40 = (pSpriteData->field_0x40 & ~0xFC) | ((i & 0x3F) << 2);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001D53C);
+
+
 
 
 
