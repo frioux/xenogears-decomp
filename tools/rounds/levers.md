@@ -4140,3 +4140,17 @@ try: regalloc dead load null test volatile pointer-to-pointer permuter tie
 ## appendix: reading a caller-saved rotation off the preheader's def order, round 601
 - id: a-caller-saved-hand-out-is-the-reverse-of-the-preheader-def-order | keywords: regalloc, caller-saved, rotation, preheader, birth, order, t5, t6, t7, t8
   **A ROTATED CALLER-SAVED SET THAT SURVIVES EVERY FOR-INIT PERMUTATION CAN BE CLOSED FROM THE `.s` ALONE: THE HAND-OUT IS THE REVERSE OF THE PREHEADER'S DEF ORDER, SO READ RETAIL'S DEF ORDER OFF ITS OWN PREHEADER AND REVERSE IT TO GET THE BIRTH ORDER THE SOURCE WOULD NEED** (round 601, battle/main/misc2 func_80075938, XenoLibrary = gcc-2.6.0 `-O2 -G8`, parked 95.47% / 2784 bytes / 696 insns = retail's exact size, 54 diff rows of which 51 are a register name). Retail's preheader defines magic(0x68DB8BAD) at insn 2, pLimit(timerBase-0xB) at 12, actorOff's `move t6,zero` at 13, flagsOff's `move t5,zero` at 15, and hands out `t5 flagsOff / t6 actorOff / t7 pLimit / t8 magic` - a clean reversal; this body emits its two source IV inits at preheader positions 2-3 and the loop.c invariants after them (magic 5, pLimit 13), so its IVs can never be born last and the rotation is unreachable from any for-init order (both orders measured here: `flagsOff, actorOff` 95.47 / 134 rows, `actorOff, flagsOff` 95.46 / 136). Two dead spellings recorded on this body for the same reason: an empty `do { } while (0);` between the pre-loop store and the `for` is byte-identical (there is already a block boundary there), and the only shape whose IV inits come from strength_reduce instead of the source is 3 instructions short (rounds 501b/522(4)). Apply the reading twice before parking: a callee-saved set whose order is the SAME as its source birth order (here the three 0x1A/0x1E/0xC constants) is a qsort tie among equal-priority pseudos, i.e. not spellable either, whereas one that is a rotation of it is the case above.
+
+## appendix: the incoming-argument base is `frame_size + the .frame args= field`, round 603
+- id: incoming-args-start-at-frame-size-plus-outgoing-args-not-at-frame-size | keywords: signature, prototype, arguments, frame, args, stack, offset, probe
+  **A CALLEE'S FIRST STACK ARGUMENT IS AT `$sp + frame_size + outgoing_args_size` (the `.frame ... args=N` field, 16 for any
+  function that makes ordinary calls), NOT AT `$sp + frame_size`: reading retail's stack-argument offsets off the prologue
+  without that 0x10 makes a 20-argument function look like a 24-argument one whose first four arguments nothing reads** (round
+  603, lib_gear/main/main func_801E1A14, XenoLibraryDiv = gcc-2.6.0 `--expand-div`; the untouched prologue reads words at
+  0x140/0x144/0x148/0x14C and 16-bit values at 0x150-0x164 and bytes at 0x168-0x17C, which only resolves to texX/texY/texZ/
+  numSections = args 5-8, the six s16 = args 9-14 and the six colours = args 15-20 once the base is 0x130 + 0x10; nothing
+  reads 0x130-0x13C because those slots are the outgoing-argument area, and the caller's stores at 0x10..0x4C line up exactly).
+  Probe before touching a prototype: the caller's own outgoing `sw`s give the argument count directly (`0x10..0x4C` = 16 slots =
+  20 args), and a value retail copies into its home slot with `lw`/`sw` is 32-bit while `lhu`/`sh` means 16-bit - that pair is
+  also what settles a `s16 numSections` lead taken from a sibling unit's park (here it is `lw`/`sw`, i.e. s32, and declaring it
+  s16 measured 70.38 against 71.13%).
