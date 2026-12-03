@@ -932,10 +932,11 @@ void BattleResetActorCommandSlots(void) {
 // *pCurrent reload (`andi v1,v1,0xff` reuses the stored value, as retail does). Also
 // tried and worse: `i++; if (i == 0xB) i = 0; *pCurrent = i;` for the tail (79.51,
 // 352 bytes), the old post-loop fixup form (77.55), -G0 / 2.7.2 / cdk presets.
+// ROUND 630: 84.57% / 340 bytes / 85 insns (was 81.43 / 356 / 89 with 'u8 targetSlot').
 /*
 void func_800723E0(void) {
     u8 *pCurrent;
-    u8 targetSlot;
+    s32 targetSlot;
     s32 i;
 
     if (g_BattlePendingSlotMask == 0) {
@@ -969,6 +970,8 @@ void func_800723E0(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_800723E0);
+
+
 
 
 
