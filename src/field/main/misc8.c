@@ -987,42 +987,16 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800815F0);
    spelling, plus reorg's two unfilled delay slots (retail's frame addiu in the
    bne slot, `move a3,zero` in the bnez slot).
 */
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80081C54);
-
-/* R597 redo lane. Best measured body is BELOW at 93.17% (768 bytes / 192 insns
-   against retail 776 / 194). It is the R499 body plus two permuter finds, all
-   three measured on objdiff:
-   (1) 92.99 -> 92.58/93.17 lever, SHARED PSEUDO: a SECOND pointer to the same
-       cursor, `pIndexTail = g_FieldSpriteUpdateIndex;` assigned between the
-       step.y and step.z stores and used only by the final read-modify-write,
-       moves the cursor address's birth and the value temps (95 differing lines
-       but a lower permuter cost than the single-pointer body).
-   (2) 92.58 -> 93.17: `int i;` in the declaration block with `i = 0;` as a
-       statement just before the walkmeshTriMaterial group instead of
-       `int i = 0;` at the top (70 differing lines, 193 -> 192 insns).
-   Also measured this round, and they are the useful negative results:
-   (a) The R499 body with the loop spelled `g_FieldSpriteUpdateIndex[0]` inline
-       (no pLoopIndex decay at all) compiles to the SAME object as R499
-       (92.99 / 772): the cursor address register is born at the FIRST array-form
-       use, i.e. at the step.x group, in every array-form spelling. That birth
-       point is the whole residual - retail's first SIX index reads are the
-       absolute `lui v1,%hi / lw v1,%lo(v1)` macro (2 insns each) and its
-       address register is born only at the rotation group (a0), with loop.c
-       copying it to t1 before the walkmeshTriIds loop.
-   (b) The only body found that reaches retail's EXACT size (194 insns / 776
-       bytes) reads the first six cursor values through a scalar spelling of the
-       same word - `extern volatile s32 g_FieldSpriteUpdateIndexSlot
-       __asm__("g_FieldSpriteUpdateIndex");` for the six step/normal groups plus
-       a pointer for the tail - and then scores 89.91, because with a register
-       free early the value temps take a0 (`lw a0,12(a2)` in the index load's
-       delay slot) where retail keeps v1 and a nop. THAT body is the one to
-       permute next: correct size and correct instruction mix, only the value
-       temporaries' registers wrong. (An earlier attempt with the pointer used
-       from the rotation group on and NO array-form use at all folded the
-       pointer back to absolute loads - 90.41 / 764.)
-   (c) Nothing here is a preset lead: the unit is Default and 2.6.0 / cdk drop
-       seven already-matched neighbours (screened R432).
-   PARK TEXT MUST STAY `*`-SLASH FREE: every offset below is written //. */
+// R612 re-measured this body LIVE: 93.17% / 768 bytes / 192 insns against retail 776 / 194
+// (unchanged). New reading of the two missing insns: retail's first THREE index reads are the
+// direct-absolute macro form (lui v1,%hi + lw v1,%lo(v1), 2 insns each, no address register)
+// and its index register is only born at the rotation group, where it is la a0 (lui+addiu) and
+// then reused as lw v1,0(a0); this body takes the address once at the top (la a0) so every
+// later read is 1 insn. So the count gap is the direct-absolute spelling, i.e. note (b)'s
+// scalar spelling, which is 194/776 at 89.91 for register reasons. Second residual, new this
+// round: retail's 'addiu sp,sp,-24' sits in the bne a0,v0 DELAY SLOT (its frame is the IVEC3
+// unused[2] hack and nothing touches sp), while this body puts it first and leaves a nop in
+// that slot - same insn count, placement only. Permuter not run (below 99%).
 /*
 void func_80081C54(int actorIndex) {
     FieldActor* pFieldActor = &g_FieldActors[actorIndex];
@@ -1067,8 +1041,45 @@ void func_80081C54(int actorIndex) {
     D_800B14F0[g_FieldSpriteUpdateIndex[0]].walkmeshId = pActor->walkmeshId;
     D_800C3910 = 0;
     pIndexTail[0] = (pIndexTail[0] - 1) & 0x1F;
-}
-*/
+}*/
+INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80081C54);
+
+
+/* R597 redo lane. Best measured body is BELOW at 93.17% (768 bytes / 192 insns
+   against retail 776 / 194). It is the R499 body plus two permuter finds, all
+   three measured on objdiff:
+   (1) 92.99 -> 92.58/93.17 lever, SHARED PSEUDO: a SECOND pointer to the same
+       cursor, `pIndexTail = g_FieldSpriteUpdateIndex;` assigned between the
+       step.y and step.z stores and used only by the final read-modify-write,
+       moves the cursor address's birth and the value temps (95 differing lines
+       but a lower permuter cost than the single-pointer body).
+   (2) 92.58 -> 93.17: `int i;` in the declaration block with `i = 0;` as a
+       statement just before the walkmeshTriMaterial group instead of
+       `int i = 0;` at the top (70 differing lines, 193 -> 192 insns).
+   Also measured this round, and they are the useful negative results:
+   (a) The R499 body with the loop spelled `g_FieldSpriteUpdateIndex[0]` inline
+       (no pLoopIndex decay at all) compiles to the SAME object as R499
+       (92.99 / 772): the cursor address register is born at the FIRST array-form
+       use, i.e. at the step.x group, in every array-form spelling. That birth
+       point is the whole residual - retail's first SIX index reads are the
+       absolute `lui v1,%hi / lw v1,%lo(v1)` macro (2 insns each) and its
+       address register is born only at the rotation group (a0), with loop.c
+       copying it to t1 before the walkmeshTriIds loop.
+   (b) The only body found that reaches retail's EXACT size (194 insns / 776
+       bytes) reads the first six cursor values through a scalar spelling of the
+       same word - `extern volatile s32 g_FieldSpriteUpdateIndexSlot
+       __asm__("g_FieldSpriteUpdateIndex");` for the six step/normal groups plus
+       a pointer for the tail - and then scores 89.91, because with a register
+       free early the value temps take a0 (`lw a0,12(a2)` in the index load's
+       delay slot) where retail keeps v1 and a nop. THAT body is the one to
+       permute next: correct size and correct instruction mix, only the value
+       temporaries' registers wrong. (An earlier attempt with the pointer used
+       from the rotation group on and NO array-form use at all folded the
+       pointer back to absolute loads - 90.41 / 764.)
+   (c) Nothing here is a preset lead: the unit is Default and 2.6.0 / cdk drop
+       seven already-matched neighbours (screened R432).
+   PARK TEXT MUST STAY `*`-SLASH FREE: every offset below is written //. */
+
 
 
 
@@ -2523,6 +2534,10 @@ extern s32 g_FieldActorUpdateComplete;
 // shapes: the residual is a reorg block-order tie (retail's out-of-line -1 block sits
 // after the j where ours is the branch's next block and gets stolen into the slot), and
 // the 1588-iteration permuter run from this body found nothing.
+// R612 re-measured the honest body (no new_var, else-return-0) LIVE at 91.16% / 276 bytes / 69
+// insns: its beqz flags&2 slot IS retail's nop, but cc1 then hoists li v0,1 ABOVE the lh
+// (retail: lh / li / beq / nop) and the tail still gives the zero block after the j. So the a1
+// copy is what pins the li/lh order; the park stays at 96.01.
 /*
 int func_8008492C(ActorData* pActor) {
     ActorData* new_var;
@@ -2567,6 +2582,8 @@ int func_8008492C(ActorData* pActor) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008492C);
+
+
 
 
 
