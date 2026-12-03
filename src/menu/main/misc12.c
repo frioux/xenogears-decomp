@@ -1111,6 +1111,7 @@ void MenuReadPcFile(char* pName, char* pBuffer, int len) {
 // register) is BYTE-IDENTICAL to the plain literal 0 - cc1 const-propagates the zero
 // through argument use as well. Park stays closed.
 // Round 599 (this tree): re-measured 98.39 / 768 / 192 on this body, unchanged. Three residual clusters, not two: (a) the 0x15 query's pStat address load still comes BEFORE move a1,zero where retail has the argument first; (b) at the 0x18 read, retail has move a3,zero before the lui/lw of g_ArchiveTable, ours after; (c) the missing move s0,zero (the whole 4-byte gap). (a) one new spelling measured this round: the embedded assignment as the third argument, ret = CdControlB(0x15, 0, pStat = g_MenuCdStatusTable) - gcc still emits la s0 before move a1,zero, same 98.39 / 768 / 192, so the store's position is not source-order controlled. (c) also re-tested as an embedded assignment in the 5th argument of the read (... , 0, result = 0): byte-identical, cc1 const-propagates the zero and deletes the store. Park stays closed.
+// Round 601 (this tree): re-measured 98.39 / 768 / 192. The missing instruction is now PROVEN to be a cse fold that no source shape can avoid in this control flow: the store comes back whenever the success block's return sits at a merge label - deleting the success path's own 'return result' and keeping only the merged one after the ifs is 96.81 / 764 / 191 with retail's store present ('move s0,zero') - but that shape loses retail's OWN 'j epilogue plus duplicated move v0,s0' pair (2 instructions), so it can never be retail. Hoisting the four calls below the fail return behind a 'goto readDisc' label measures the same 96.81 / 764 / 191 (jump1 threads the goto away before cse, so no boundary survives), and an early-return chain ('if (tag != magic) return result; result = 3; if (...) return result; result = 0; calls; return result;') is 96.87 / 760 / 190 with 26 differing lines. So both halves of retail's tail - the 'li s0,0' and the 'j' with its duplicate copy - cannot coexist under cc1 2.6.0: the store survives only at a label, and the label costs the pair. try_flags --sweep on this body: 2.6.0 -O2 -G8 (unit preset) 98.39, 2.7.2 -O2 98.39, cdk -O2 94.55, every other row 88.02 or lower, so no preset wins either.
 /*
 s32 func_801E93A0(s32 disc) {
     MenuSectorHeader header;
@@ -1186,7 +1187,3 @@ s32 func_801E93A0(s32 disc) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E93A0);
-
-
-
-
