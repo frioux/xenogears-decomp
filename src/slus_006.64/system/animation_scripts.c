@@ -791,7 +791,8 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
                 transformFlags = (transformFlags & ~ANIM_SCRIPT_FLIP_BIT) |
                                  ((((flags >> 3) & 1) ^ ((flags >> 2) & 1)) << 3);
                 ((SpriteTransformFlagsView*)pSpriteData)->flags_0x3C.flags = transformFlags;
-                if ((u16)pSpriteData->curSpriteFrame != (value & 0x1FF)) {
+                transformFlags = pSpriteData->curSpriteFrame;
+                if ((u16)transformFlags != (value & 0x1FF)) {
                     SpriteAnimFrameListSetFrame(pSpriteData, value & 0x1FF);
                 }
                 pSpriteData->animScriptWaitTimer += ((value >> 11) & 0xF) + 1;
