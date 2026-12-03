@@ -1207,9 +1207,40 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092784);
 //    92.12% / 1320 bytes / 330 insns. So retail's add pair is a front-end += accumulator, not a giv.
 // 2. the two += split into the two blocks (x1's add before the if, x2's after) so each constant has ONE use:
 //    still hoisted - 92.99% / 1332 / 333.
-// move_movables runs before strength_reduce, so a front-end accumulator's invariant constant is always a movable;
-//    only register pressure can make reload rematerialise it instead, so this is the pressure-artifact class in
-//    levers.md (a-loop-invariant-compare-constant-that-retail-materialises-inside-the-loop), not a spelling.
+// move_movables runs before strength_reduce, so a front-end accumulator's invariant constant is always a movable
+//    WHILE THE LOOP HAS A LOOP NOTE - round 629 closed it by writing the scan as a goto back edge instead (see the
+//    note below); the pressure-artifact reading above was wrong.
+/* PARKED 96.52% at retail's EXACT 1336 bytes / 334 insns, 142 differing lines in TWO groups
+//    (round 629). ROUND 629 closed the whole loop residual (93.92 -> 96.52) with the round-583
+//    GOTO-BACK-EDGE lever: the pitch constant 0x200000 was loop.c's movable into $s4 (a sixth
+//    callee-saved register, frame 0x38, arg1 pushed to $s5); spelling the seven-iteration cell scan
+//    as `i = 0; x2 = 0x1A << 16; n = -1; x1 = 0x2A << 16; cell: ... i++; n++; if (i < 7) goto cell;`
+//    leaves no loop note, so move_movables never runs and the latch rematerialises retail's
+//    `lui v0,0x20 / addu s3,s3,v0 / addu s1,s1,v0`. The frame is retail's 0x30 and the saved set is
+//    retail's five (s0 = i, s1 = x1, s2 = n, s3 = x2, s4 = arg1). The declaration order matters:
+//    i, x2, n, x1 is the only order that puts `move s0,zero` in the first beqz's delay slot and
+//    `li s2,-1` before `lui s1,0x2a`.
+//    Also won this round: `((u8 *)g_BattleCommandQueue + i)[0x2C4]` (base-first tree) gives retail's
+//    `addu v0,v0,s0`, where `g_BattleCommandQueue[i + 0x2C4]` gives `addu v0,s0,v0`; and the last
+//    store written through the GLOBAL (`g_BattleGraphicsWork->pPacketPrims[0x66F] = 1;`) instead of
+//    the pWork local, which is what makes gcc reload the global after the volatile store - the two
+//    instructions this body was short (332 -> 334).
+//    WHAT IS LEFT, both named:
+//    1. 16 store sites: retail is `addu v0,v0,v1` (index register as the destination, pool base as
+//       the source), this body `addu v1,v1,v0` with the same two values and the same ten-instruction
+//       shape. A commutative-add allocation tie - the index and the base both die at the add. Spelled
+//       as `pool->gouraudQuads[idx]` (base-first tree). Not tried: the index-first C tree
+//       idx * 0x24 + (u8 *)pool + 0x5F8, which needs the volatile pool for the per-store reload.
+//    2. One ordering hunk at the tail head: retail has `li a2,0x80`, `li a3,0x34` and
+//       `andi a1,s4,0xff` BEFORE the two `sb`s and loads g_BattleGraphicsWork AFTER the prim index
+//       load; this body emits all four a few slots later. Moving `x = arg1 * 4 + 0x80;` above the two
+//       stores is byte-identical (measured this round), so the position is not source-order
+//       controllable here.
+//    The 32 lines of R_MIPS_* reloc difference are the documented alias: the tail reads the packet
+//    cursor through g_BattlePrimIndexWord (a volatile s32 alias of g_BattlePrimStartIndex declared in
+//    this file only, because splat rejects a second name at 0x800CCB34). The linked bytes are
+//    identical, so this body needs check_bin.sh rather than objdiff once group 1 closes.
+//    RAW: g_BattleCommandQueue is indexed 0x2C4 bytes in (misc1.c owns that struct). */
 /*
 void func_80092B74(u8 arg0, u8 arg1) {
     BattleGraphicsWork *pWork;
@@ -1234,23 +1265,30 @@ void func_80092B74(u8 arg0, u8 arg1) {
         (u8 *)g_BattleGraphicsWork + 0xBA8 + g_BattleDisplayState->spriteColumnPackageCount * 0x50, 0x5E, 0x38);
     // x1/x2 are pixel positions kept left-justified by 16, the shape BattleDrawSpritePackage's
     // rows use in this overlay (battle/main/misc14 keeps its pitch the same way).
+    i = 0;
     x2 = 0x1A << 16;
+    n = -1;
     x1 = 0x2A << 16;
-    for (i = 0, n = -1; i < 7; i++, n++) {
-        if (g_BattleCommandQueue[i + 0x2C4] == 0xFF) {
-            break;
-        }
-        g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(D_800C3DE1[n] + 0x39,
-            (u8 *)g_BattleGraphicsWork + 0xBA8 + g_BattleDisplayState->spriteColumnPackageCount * 0x50, x1 >> 16,
-            0x4A);
-        if (i != 0) {
-            g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(0xA,
-                (u8 *)g_BattleGraphicsWork + 0xBA8 + g_BattleDisplayState->spriteColumnPackageCount * 0x50,
-                x2 >> 16, 0x4A);
-        }
-        x2 += 0x20 << 16;
-        x1 += 0x20 << 16;
+drawSlotCell:
+    if (((u8 *)g_BattleCommandQueue + i)[0x2C4] == 0xFF) {
+        goto cellsDone;
     }
+    g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(D_800C3DE1[n] + 0x39,
+        (u8 *)g_BattleGraphicsWork + 0xBA8 + g_BattleDisplayState->spriteColumnPackageCount * 0x50, x1 >> 16,
+        0x4A);
+    if (i != 0) {
+        g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(0xA,
+            (u8 *)g_BattleGraphicsWork + 0xBA8 + g_BattleDisplayState->spriteColumnPackageCount * 0x50,
+            x2 >> 16, 0x4A);
+    }
+    x2 += 0x20 << 16;
+    x1 += 0x20 << 16;
+    i++;
+    n++;
+    if (i < 7) {
+        goto drawSlotCell;
+    }
+cellsDone:
     pWork = g_BattleGraphicsWork;
     g_BattleDisplayState->spriteColumnPrimStart = g_BattlePrimStartIndex[0];
     g_BattleDisplayState->spriteColumnPending = 1;
@@ -1288,9 +1326,11 @@ void func_80092B74(u8 arg0, u8 arg1) {
     idx = g_BattlePrimIndexWord;
     ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads[idx].y3 = 0x3C;
     pWork->pPacketPrims[0x66C] = g_BattlePrimStartIndex[0];
-    pWork->pPacketPrims[0x66F] = 1;
+    g_BattleGraphicsWork->pPacketPrims[0x66F] = 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092B74);
+
+
 
 
 
