@@ -1947,47 +1947,48 @@ INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DDBF8);
 // a-parameter-home-register-is-abandoned-when-its-block-sets-it says park it.
 // Also measured byte-identical this round: rotFrame/transFrame written as
 // declaration initialisers (u16 rotFrame = 0;) instead of two statements.
-/*
-void func_801DEF10(ModelJoint* pSkeleton, KeyframeBlock* pBlock) {
+s32 func_801DEF10(ModelJoint* pSkeleton, s16* pFrame) {
+    ModelJoint* pJoint;
+    Temp3* pObject;
     u16 rotFrame;
     u16 transFrame;
-    s16 blockType;
-    s32 skipFirst;
     u16 numRotFrames;
     u16 numTransFrames;
     u16 flags;
-    s16* pKeyframe;
     u16 count;
-    int i;
-    int x;
-    int y;
-    int z;
-    ModelJoint* pJoint;
+    s32 skipFirst;
+    s32 i;
+    s32 x;
+    s32 y;
+    s32 z;
+    s32 stride;
+    KeyframeBlock* pKeyframes;
 
+    pKeyframes = (KeyframeBlock*)pFrame;
     rotFrame = 0;
     transFrame = 0;
-    blockType = pBlock->type;
-    skipFirst = blockType == 0;
-    numRotFrames = pBlock->numRotFrames;
-    numTransFrames = pBlock->numTransFrames;
-    flags = pBlock->flags;
-    pKeyframe = (s16*)(pBlock + 1);
+    i = (s16)pKeyframes->type;
+    skipFirst = i == 0;
+    numRotFrames = pKeyframes->numRotFrames;
+    numTransFrames = pKeyframes->numTransFrames;
+    flags = pKeyframes->flags;
+    pFrame += sizeof(KeyframeBlock) / 2;
     if (skipFirst) {
-        pKeyframe += (numRotFrames + 1) * 3;
+        stride = numRotFrames + 1;
+        pFrame += stride * 3;
     }
-
     count = pSkeleton->numChildren - 1;
     pJoint = pSkeleton;
     for (i = 0; i < count; i++) {
         pJoint++;
-
         if (!(flags & 0x1) && rotFrame < numRotFrames) {
-            x = *pKeyframe++;
-            y = *pKeyframe++;
-            z = *pKeyframe++;
+            x = *pFrame++;
+            y = *pFrame++;
+            z = *pFrame++;
             rotFrame++;
             if (pJoint->rotation.vx != x || pJoint->rotation.vy != y || pJoint->rotation.vz != z) {
-                if (pJoint->pRotationObject == 0 || pJoint->pRotationObject->type != 0xFF) {
+                pObject = pJoint->pRotationObject;
+                if (pObject == NULL || pObject->type != LIBGEAR_JOINT_OBJECT_TYPE_NONE) {
                     pJoint->rotation.vx = x;
                     pJoint->rotation.vy = y;
                     pJoint->rotation.vz = z;
@@ -1996,14 +1997,14 @@ void func_801DEF10(ModelJoint* pSkeleton, KeyframeBlock* pBlock) {
                 }
             }
         }
-
         if (!(flags & 0x2) && transFrame < numTransFrames) {
-            x = *pKeyframe++;
-            y = *pKeyframe++;
-            z = *pKeyframe++;
+            x = *pFrame++;
+            y = *pFrame++;
+            z = *pFrame++;
             transFrame++;
             if (pJoint->translation.x != x || pJoint->translation.y != y || pJoint->translation.z != z) {
-                if (pJoint->pTranslationObject == 0 || pJoint->pTranslationObject->type != 0xFF) {
+                pObject = pJoint->pTranslationObject;
+                if (pObject == NULL || pObject->type != LIBGEAR_JOINT_OBJECT_TYPE_NONE) {
                     pJoint->translation.x = x;
                     pJoint->translation.y = y;
                     pJoint->translation.z = z;
@@ -2012,8 +2013,8 @@ void func_801DEF10(ModelJoint* pSkeleton, KeyframeBlock* pBlock) {
             }
         }
     }
-}*/
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DEF10);
+    return count;
+}
 
 
 
