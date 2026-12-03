@@ -392,6 +392,13 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045B00);
 // the way: u_short code with "code |= 0xE5000000" silently truncates the constant
 // away (15 insns / 60 bytes, 86.76 - never port it), and the in-place OR without
 // the two dead arms cross-jumps to 18 insns / 72 bytes (86.76).
+// round 601 re-measured 98.53% (68 bytes / 17 insns = retail's exact size, 8 differing lines, same mirrored pair).
+// New shapes measured this round, both worse: the constant made non-block-local with a
+// 'u_long cmd = 0xE5000000;' at the top and 'ret = code | cmd;' -> 83.24% (the lui moves into the
+// bnez delay slot as 'lui a2,0xe500', losing the slot's 'andi v1,a1,0xfff' fill and the join or);
+// the dead tail test reading x instead of y -> 85.00% (same slot loss, fld's whole hand-out moves to $a1).
+// So the block-local constant is load-bearing and the residual stands as the round-560 note describes.
+
 /*
 u_long func_80045BCC(int x, int y) {
     u_short code;
@@ -416,6 +423,8 @@ u_long func_80045BCC(int x, int y) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045BCC);
+
+
 
 
 
