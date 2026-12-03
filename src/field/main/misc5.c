@@ -1698,6 +1698,12 @@ void FieldUpdateSpriteSheetPrims(void) {
 // The body keeps a byte-offset accumulator for the two poly pointers (identical code to
 // `&g_FieldSpritePolys[0][i]` under the unit flags, 85.21 vs 85.19, and load-bearing under the flag), so
 // it is ROUGH at those two lines: the honest spelling is the array subscript.
+// PARKED 92.01% - 772 bytes / 193 insns against retail's 772 / 194: SIZE-EXACT, and the loop latch, the eight vertex stores, the clamp argument list and both switch shapes now match retail instruction for instruction (the remaining 135 differing lines are register names plus the three residuals below).
+// ROUND 583 FOUND THE PARK WAS WRONG CODE in its last two clamp arms: retail's shared tail stores a2 into 0x10(sp), and a2 is the SAME register as its second argument, so every arm passes the UV rect as (u0, v0, u1, v0, u0, v1, u1, v1) - cases 2 and 3 pass nSrcY + nH - 1 as the fifth argument where the old body passed nSrcY - 1. With that fixed, gcc full-cross-jumps all four arms into retail's single 5-store tail. Also moved nQuad++ before nPolyOffset += sizeof(POLY_FT4) so the lattice order is retail's (its addiu s1,s1,40 is the bnez delay slot). 86.51 -> 92.01. Lesson: check a park's argument list against the shared tail's register reuse before trusting its percentage.
+// Residual 1, two andi on the quad index: the price of the u8 nQuad that lever g-qimode-index-blocks-the-mult-giv uses to stop the mult giv. Retail has NEITHER the andi NOR an sltiu test, so per that lever's own judge rule retail's counter was not narrow, and the honest s32 body pays the giv (measured 90.55 / 760 / 190, three addiu sN,sN,8 pointer givs and no sll).
+// Residual 2, D_800AEB6A[nRect] goes through $at instead of retail's lui/addiu into t3 + addu reused across all four rect reads. Reading y off the shared pRect base instead (pRect[nRect - 1]) scores 93.72 but is 764 bytes, 8 short, so it cannot be retail's spelling.
+// Residual 3, three register swaps with no instruction difference: the flags base vs the x/y/rect base (retail s8/s7, ours s7/s6) and polycopy vs the rect table (retail s6/s5, ours s5/s6), plus a0/v1 and t0/t1 in the quad and rect loads.
+// No dlabel data in the stub (convertible.py: linkable). Presets: 2.6.0 85.46 and cdk 83.45 were measured on the OLD body; the only preset question left is whether any compiler emits retail's sll without the andi, and the g-qimode lever says no.
 /*
 void func_800A8BA4(void) {
     POLY_FT4* pPoly;
@@ -1773,21 +1779,23 @@ void func_800A8BA4(void) {
                 nSrcX + nW - 1, nSrcY + nH, nSrcX - 1, nSrcY + nH);
             break;
         case 2:
-            FieldClampPolyFT4UVs(pPoly, nSrcX, nSrcY + nH - 1, nSrcX + nW, nSrcY - 1,
-                nSrcX, nSrcY + nH - 1, nSrcX + nW, nSrcY - 1);
+            FieldClampPolyFT4UVs(pPoly, nSrcX, nSrcY + nH - 1, nSrcX + nW, nSrcY + nH - 1,
+                nSrcX, nSrcY - 1, nSrcX + nW, nSrcY - 1);
             break;
         case 3:
-            FieldClampPolyFT4UVs(pPoly, nSrcX + nW - 1, nSrcY + nH - 1, nSrcX - 1, nSrcY - 1,
-                nSrcX + nW - 1, nSrcY + nH - 1, nSrcX - 1, nSrcY - 1);
+            FieldClampPolyFT4UVs(pPoly, nSrcX + nW - 1, nSrcY + nH - 1, nSrcX - 1, nSrcY + nH - 1,
+                nSrcX + nW - 1, nSrcY - 1, nSrcX - 1, nSrcY - 1);
             break;
         }
         *pPolyNext = *pPoly;
-        nPolyOffset += sizeof(POLY_FT4);
         nQuad++;
+        nPolyOffset += sizeof(POLY_FT4);
     }
     g_FieldSpritePrimsAllocated = 1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc5", func_800A8BA4);
+
+
 
 
 
