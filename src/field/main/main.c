@@ -439,6 +439,20 @@ extern FieldActorModelSlots g_FieldModelSlotScratch;
 //   cdk -G0 60.94. Byte-offset casts for both sprite uses and the id store: identical to the
 //   index form. A named `offset = i * 4;` over the three addresses: 67.56 / 448 / 112. A source
 //   biv `offset = 0; offset += 4;`: 71.36 at retail's 428 / 107. Do not redo those.
+// 93.37% (428 bytes / 107 insns, retail's exact size) - re-measured unchanged this round.
+// ROUND 589 closed the frame-a placement question from both ends, which is the proof it is sched2:
+//  - 'nRow++' FUSED into the effects index ('g_FieldEffects[0xEB + nRow++]', pData++ kept as a
+//    statement) DOES give retail's 'addiu s4,s4,1' right after the 'lbu' - row a's first
+//    instruction - but it pays with 'move a0,s3'/'move a1,zero' sinking out of the block head into
+//    that same slot: 90.94 / 428 / 107, 22 differing lines. The two compete for ONE scheduler slot,
+//    so the park's end (arg copies at the head, s4 in the jal slot) and this end are exclusive.
+//  - fusing '*pData++' as well is 87.22 / 428 / 107: 'lw a2,0(s6)' + its increment are lifted above
+//    'move a0,s3' and 'move a1,zero' lands in the jal delay slot.
+//  - the animId base written as the offset-first cast sum '*(s32*)(i * 4 + (u32)((u8*)pSlots + 0x20))'
+//    is 89.97 / 436 / 109 - the same walker as the '[...]' and '((s32*)((u8*)pSlots + 0x20))[i]'
+//    spellings, so that dead list covers the cast-sum form too; retail's 'addiu v1,s7,32' cannot be
+//    bought that way. The symbolic 'g_FieldModelSlotScratch.animationIds[i]' stays (3 insns through
+//    '$at', retail's 3 through a register).
 /*
 void func_80077AB4(void) {
     FieldActorModelSlots* pSlots;
@@ -486,6 +500,7 @@ void func_80077AB4(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077AB4);
+
 
 void FieldLoadAndCreateObjectModels(void) {
     func_80077884();
