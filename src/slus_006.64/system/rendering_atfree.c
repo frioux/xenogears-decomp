@@ -1076,6 +1076,25 @@ s32 SpriteAnimPackageGetFrameCount(u16* pFlags) {
 // position is confirmed dead in BOTH directions and the flip block's nop is a reorg
 // artifact of the branch-slot steal, not statement order.
 // Round 585 re-measured 93.85% / 848 bytes (212 insns against retail's 211, 144 differing lines) under XenoRenderingAtfree, and named the last instruction: the 0x00FFFFFF materialization. Our body in-places the texX decrement, so the texX if's two delay slots have no real instruction to hold and sched2/reorg puts the const there (beqz slot lui a0,0xff, bgez slot ori a0,a0,0xffff) AND leaves a second pair at the join, where retail fills those slots with its temp-and-copy pair (addiu v0,a1,-1 / move a1,v0) and forms the const once. Measured no-op this round, full scored run, byte-identical: 'texX--; if (texX < 0)' for 'if (--texX < 0)'. The three-way s5/s6/s7 rotation stays parked on the -dg arithmetic in the round-496 note.
+// Round 630: 93.76% / 844 bytes = retail's 211 instructions (the round-457 body was
+// 93.85 / 848, one over). The texX block is now instruction-identical to retail's
+// up to ONE SWAPPED PAIR and the shape that gets retail's temp-and-copy is found: the
+// decrement must go through a SECOND local that is set twice, else gcc coalesces it
+// and emits the in-place `addiu a1,a1,-1` retail does not have. Measured, one scored
+// run each: (a) `if (--texX < 0)`, `texX--; if (texX < 0)` and a temp form
+// `prev = texX - 1; if (prev >= 0) texX = prev; else {texX = 0; width--;}` ALL
+// coalesce in place -> 93.85 / 848 (confirms round 585). (b) `prev = texX - 1;
+// if (prev < 0) {prev = 0; width--;} texX = prev;` -> retail's addiu v0,a1,-1 /
+// bgez v0 / (slot) move a1,v0, but the join copy survives as a SECOND move a1,v0:
+// 94.21 / 848, 212 insns. (c) KEPT (the body below): `prev = texX - 1;
+// if (prev >= 0) texX = prev; else {width--; prev = 0; texX = prev;}` -> 844 bytes,
+// codes as retail's order with `addiu a2,a2,-1` and `move a1,zero` SWAPPED;
+// reordering those two statements in C is a measured no-op (scheduler, not source).
+// So the texX residual is one statement ORDER, not a missing construct. The rest is
+// the round-457/483/496/585 set: the flags load's delay slot (we leave a nop, retail
+// puts tileY's sllv there), the work-buffer store (retail re-forms the address
+// through $at, one instruction LONGER than our base reuse), and the $s5/$s6/$s7
+// rotation closed by the round-496 -da -dl -dg arithmetic.
 /*
 void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
@@ -1091,6 +1110,7 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     s32 tileY;
     s32 height;
     s32 texX;
+    s32 texXPrev;
     s32 texY;
     s32 texHeight;
     s32 clip;
@@ -1197,9 +1217,13 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
         texX = pFrameData[i].texX;
         width = pFrameData[i].width;
         if (pPrim->x3 < pPrim->x0) {
-            if (--texX < 0) {
-                texX = 0;
+            texXPrev = texX - 1;
+            if (texXPrev >= 0) {
+                texX = texXPrev;
+            } else {
                 width--;
+                texXPrev = 0;
+                texX = texXPrev;
             }
         }
         pPrim->u1 = texX + width;
