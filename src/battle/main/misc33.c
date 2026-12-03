@@ -823,13 +823,14 @@ PARKED 85.91 percent at retail's exact 264 bytes / 66 instructions, the best of 
 //    monotone - by instruction diff this body has 4 differing lines against that one's 5.
 //    A 4-minute permuter run from the 96.39 body found nothing (base=250 best=250, 2137
 //    iterations); two earlier runs from the 85.91 body likewise (base 970/1020).
-/*
 void func_800BF3E8(BattleActorSprite *p) {
-    BattleMisc33State *pState;
     BattleActorSprite *pLast;
+    BattleActorSprite *pFirst;
+    BattleMisc33State *pState;
     u8 *pBase;
     s16 count;
     u32 dir;
+    u32 partKey;
 
     pBase = g_BattleStateWork;
     g_BattleActorSlotMask = ((BattleCommandQueueRow *)(pBase + g_BattleCommandRowIndex * 0x48))->slotMask;
@@ -842,13 +843,17 @@ void func_800BF3E8(BattleActorSprite *p) {
     pState = g_BattleState;
     p->pTargetSprite = pLast;
     pLast->pTargetSprite = p;
-    pState->pTargetSprite = *(BattleActorSprite *volatile *)&g_BattleActorList;
+    do { } while (0);
+    pFirst = *(BattleActorSprite *volatile *)&g_BattleActorList;
     dir = pLast->flags_0xA8 >> 30;
-    pState->partKey = ((pLast->flags.word & 3) << 2) | dir;
+    partKey = ((pLast->flags.word & 3) << 2) | dir;
+    do { } while (0);
+    pState->pTargetSprite = pFirst;
+    pState->partKey = partKey;
     func_800223B0(p, BattleAngleToPoint(p, p->pTargetSprite));
     if (pLast->flags.sbytes[3] != 0x15) {
         func_800223B0(pLast, BattleAngleToPoint(p->pTargetSprite, p));
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc33", func_800BF3E8);
+}
+
 
