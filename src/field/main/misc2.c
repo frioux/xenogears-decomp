@@ -1959,10 +1959,14 @@ extern void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, 
 // the three position stores of the skins block, between the four statements of the 0xFF block and between the three
 // tail position stores; they are a scheduling device, NOT source - if this ever reaches 100% they have to be re-shaped
 // into whatever statement the original really had there.
-// ROUND 617: 92.05 -> 94.91% (1748 bytes / 437 insns against retail's 1776 / 444), 211 differing lines,
-// from two edits. (1) The skins block's `field_0x84 = t[1]` moved ABOVE the four `step` stores is
-// 92.05 -> 94.88 - exactly what the previous note said to try next; retail reads t[1] first and keeps
-// it in $v1 for the `sh` in the bnez delay slot. (2) The three tail matrix statements spelled
+// ROUND 617: 92.05 -> 96.04% (1768 bytes / 442 insns against retail's 1776 / 444), 211 -> 164 differing
+// lines, from three edits. (1) The 0xFF block's two actor-data statements written as FULL expressions,
+// re-reading `g_FieldActors[actorIndex].pActorData` in each one instead of sharing a `pActorData`
+// local, is 94.91 -> 96.04 (+5 insns): retail has TWO `lw 76(v0)` there, one per statement, which is
+// the same per-statement volatile re-read idiom as the head. (2) The skins block's
+// `field_0x84 = t[1]` moved ABOVE the four `step` stores is 92.05 -> 94.88 - exactly what the previous
+// note said to try next; retail reads t[1] first and keeps it in $v1 for the `sh` in the bnez delay
+// slot. (3) The three tail matrix statements spelled
 // `(FieldActor*)(actorIndex * (s32)sizeof(FieldActor) + (u32)g_FieldActors)` instead of
 // `&g_FieldActors[actorIndex]` gives retail's offset-first `addu` and 94.88 -> 94.91. Using the
 // hoisted `actorOffset` local there instead is 92.69 / 192 lines: fewer lines but the wrong registers,
@@ -1971,11 +1975,16 @@ extern void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, 
 // cast form) before each SpriteAllocFromAnimFile - byte-identical, gcc folds it back to the call site,
 // so retail's `sll v0,s1,0x6` in the bne delay slot plus `addiu s0,v0,256` at the top of BOTH
 // modelKind arms is a scheduling difference, not a local.
-// WHAT IS STILL LEFT (7 instructions, 28 bytes): register ties only, no structure. The 0xFF block's
-// offset/data pair ($a0/$a1 against retail's $v1/$a0) and the join block's ($v1 + $a2 against
-// retail's $a0 + $v0) are a MIRROR of each other; the head's five statements use $a2/$a1 where
-// retail uses $v0/$a0; texX/texY are swapped ($s0/$s5); and field_0xC is read `lh` where retail has
-// `lhu` (SpriteDataI3.field_0xC is `s16` in include/field/actor.h - a `u16` would be retail's width).
+// WHAT IS STILL LEFT (2 instructions, 8 bytes), all register ties, no structure left:
+//  (a) the head's three read-modify-write statements compute the actor base into $a2 where retail
+//      absorbs the dying base register (`addu v0,s2,v0`); offsets and data pointers already agree;
+//  (b) the join block's offset is $a0 in retail and $v1 here, with the mirror in the 0xFF block, and
+//      its sum is $v0 in retail and $a2 here (the same dying-base absorption as (a));
+//  (c) texX/texY are swapped ($s0/$s5); (d) `field_0xC` is read `lh` where retail has `lhu`
+//      (SpriteDataI3.field_0xC is `s16` in include/field/actor.h - a `u16` would be retail's width);
+//  (e) retail hoists `spriteId * 0x40 + 0x100` to the TOP of both modelKind arms (`sll v0,s1,0x6` in
+//      the bne delay slot plus `addiu s0,v0,256`), ours computes it at the call - scheduling, no local
+//      spelling reaches it (measured).
 /*
 void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind, s32 clutIndex, s32 spriteVariant,
                    s32 skipAnimTick) {
@@ -2094,10 +2103,9 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
         AnimScriptTick(pSpriteData);
         TimerWorkListUpdate();
         if (((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC == 0xFF) {
-            pActorData = g_FieldActors[actorIndex].pActorData;
-            pActorData->animationOverride = 0xFF;
+            g_FieldActors[actorIndex].pActorData->animationOverride = 0xFF;
             do { } while (0);
-            pActorData->flags |= 0x1000000;
+            g_FieldActors[actorIndex].pActorData->flags |= 0x1000000;
             do { } while (0);
             pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;
             do { } while (0);
@@ -2127,6 +2135,8 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
     g_FieldScriptSpritesBuilt++;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80076AC0);
+
+
 
 
 
