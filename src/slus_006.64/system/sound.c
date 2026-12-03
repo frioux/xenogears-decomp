@@ -4345,6 +4345,7 @@ u8* SoundScriptSetTriangleEnvelope0(u8* pScript, AudioManager* pAudioManager, Au
 // call and at both post-call sites) re-measures 88.40% / 50 differing lines with element pushed to
 // $s2 and index to $s1 - i.e. the body that does emit retail's 'andi a2,s3,0xf' + 'move s3,a2'
 // triple pays element's register for it. Below 99, no permuter run.
+// Round 629 re-measured the un-parked body: 90.52% / 268 bytes (retail's exact size) / 67 insns / 30 differing lines, the volume-$s3 / mode-$s2 mirror of the E04C body. Same family, same named residual, and round 629's own -da -dl -dg read on func_8003E04C pins it: volume's quotient (3846) is under mode's (4666) and retail's stream fixes both ref and live-length counts, so no spelling moves the pair; below 99%, no permuter run.
 /*
 u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     s16 velocity = pScript[0];
@@ -4378,6 +4379,8 @@ u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     return pScript + 3;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003D9A4);
+
+
 
 
 
@@ -4744,6 +4747,24 @@ u8* SoundScriptSetTriangleEnvelope2(u8* pScript, AudioManager* pAudioManager, Au
 // 0x2, target 1) are the same retail body; both parks predate this in-place-mask form, so port
 // this one to them first - it is byte-identical in shape apart from the index/target/mask.
 // Round 585 re-measured 92.95% / 244 bytes / 61 insns / 26 differing lines (retail's exact size) and re-measured the rival split body with a 'u32 index' instead of 's32 index': byte-identical to the recorded s32 split (93.66% / 61 insns / 48 differing lines, element $s2), so the index's width is not the handle on the 'preferences: 17' that pushes the element pointer off $s1. try_flags on this body: gcc-2.7.2 94.18 but two already-matched neighbours in this unit fall to 96.32 / 84.61 under it, so the unit stays 2.6.0-pinned.
+// Round 629 measured both bodies again and read THIS body's own -da -dl -dg (gcc-2.6.0, -O2 -G8):
+// in-place 92.95% / 244 bytes / 61 insns / 26 differing lines (retail's exact size, retail's prologue
+// save order, element $s1); the split 'index' body 93.66% / 61 insns at 48 differing lines with the
+// element pointer pushed to $s2 (worse instruction diff, so the in-place body stays the park).
+// Quotients (floor_log2(refs)*refs/live_length), the hand-out order `83 91 73 74 71 75 78`:
+// element 73 3*12/40 = 9000 -> $s1, mode 78 2*7/30 = 4666 -> $s2, volume 74 2*5/26 = 3846 -> $s3,
+// pScript 71 2*5/42 = 2380 -> $s4. Retail wants volume $s2 / mode $s3, i.e. volume's quotient above
+// 4666 (7 refs at 26 insns = 5384, or a live range of 21 insns) or mode's below 3846 (5 refs =
+// 3333, or 37 insns). Retail's own stream pins BOTH: volume's five mentions are lbu / move v0 /
+// addu / move back / sh 298 and mode's seven are the lbu plus the in-place mask, the call arg and
+// two post-call reads, so neither count is reachable and no spelling adds one.
+// NEW cause for the split body (round 629): its 'index' pseudo is LOCAL-alloc'd into $s1 - the first
+// free callee-saved once the flags chain takes $s0 - which is why $s1 appears in element's conflict
+// list and the highest-quotient allocno lands in $s2. Round 526 read the same fact from the other
+// side ('78 preferences: 17'); it is a local-alloc claim on $s1, not a global-alloc preference, so
+// the split body cannot reach retail's map either. try_flags on this body (round 585): 2.7.2 94.18,
+// cdk 42.0, but this unit is 2.6.0-pinned (SoundScriptSetTriangleEnvelope1 96.32 and
+// SoundScriptSetCurrentEnvelopeDelta 84.61 under 2.7.2). Parked: 92.95%.
 /*
 u8* func_8003E04C(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     short volume = pScript[0];
@@ -4776,6 +4797,7 @@ u8* func_8003E04C(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     return pScript + 3;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E04C);
+
 
 
 
