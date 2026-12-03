@@ -716,7 +716,6 @@ extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
 // -dL dump), i.e. retail's order needs a loop of >375 RTL insns, twice this one. The only source
 // escape is one load per use (the 0xFFFE07FF mechanism), which gives the count==0 block its own
 // lui/ori: 796 bytes, 2 over retail, so it cannot link either. The park is the ceiling.
-/*
 void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
     u8* pBytecode;
     u8* pArg;
@@ -730,7 +729,8 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
     u32 transformFlags;
     s32 value;
 
-    while (1) {
+    {
+    dispatch:
         pBytecode = pSpriteData->pSpriteBytecode;
         if (pBytecode == pEnd &&
             ANIM_SCRIPT_COUNTER(pSpriteData->flags_0xA8, ANIM_SCRIPT_SCRIPT_INDEX_SHIFT) == scriptIndex) {
@@ -759,13 +759,12 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
                 ticks = (code & 0xF) + 1;
             }
             flags = pSpriteData->flags_0xA8;
+            newFlags = flags & ANIM_SCRIPT_SCRIPT_INDEX_MASK;
             count = (ANIM_SCRIPT_COUNTER(flags, ANIM_SCRIPT_SCRIPT_INDEX_SHIFT) + 1) &
                     ANIM_SCRIPT_COUNTER_MASK;
-            pSpriteData->animScriptWaitTimer += ticks;
-            transformFlags = count;
-            transformFlags = transformFlags << ANIM_SCRIPT_SCRIPT_INDEX_SHIFT;
-            newFlags = flags & ANIM_SCRIPT_SCRIPT_INDEX_MASK;
+            transformFlags = count << ANIM_SCRIPT_SCRIPT_INDEX_SHIFT;
             newFlags |= transformFlags;
+            pSpriteData->animScriptWaitTimer += ticks;
             pSpriteData->flags_0xA8 = newFlags;
             if (count == 0) {
                 pSpriteData->flags_0xA8 =
@@ -774,7 +773,7 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
                       ANIM_SCRIPT_COUNTER_MASK)
                      << ANIM_SCRIPT_SCRIPT_INDEX_SHIFT);
             }
-            continue;
+            goto dispatch;
         }
         {
             switch (code) {
@@ -790,7 +789,7 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
                 flags |= ((u32)value >> 6) & ANIM_SCRIPT_FLIP_BIT;
                 pSpriteData->flags_0xAC.flags = flags;
                 transformFlags = (transformFlags & ~ANIM_SCRIPT_FLIP_BIT) |
-                                 (((((flags >> 2) >> 1) & 1) ^ ((flags >> 2) & 1)) << 3);
+                                 ((((flags >> 3) & 1) ^ ((flags >> 2) & 1)) << 3);
                 ((SpriteTransformFlagsView*)pSpriteData)->flags_0x3C.flags = transformFlags;
                 if ((u16)pSpriteData->curSpriteFrame != (value & 0x1FF)) {
                     SpriteAnimFrameListSetFrame(pSpriteData, value & 0x1FF);
@@ -802,7 +801,7 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
                 offset = *pArg + (s16)(pArg[1] << 8);
                 AnimScriptStackPushU24(pSpriteData, (mem_addr)(pBytecode + 3));
                 pSpriteData->pSpriteBytecode = (u8*)pSpriteData->pSpriteBytecode + (s16)offset;
-                continue;
+                goto dispatch;
             case 0xB3:
                 counterMask = ANIM_SCRIPT_COUNTER_MASK;
                 pSpriteData->flags_0xA8 = (pSpriteData->flags_0xA8 & ANIM_SCRIPT_FRAME_COUNTER_MASK) |
@@ -827,11 +826,11 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
             }
             pSpriteData->pSpriteBytecode =
                 (u8*)pSpriteData->pSpriteBytecode + g_AnimScriptCommandLengths[code];
-            continue;
+            goto dispatch;
         }
     }
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/animation_scripts", func_80022660);
+}
+
 
 
 
