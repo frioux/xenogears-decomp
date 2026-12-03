@@ -5,6 +5,10 @@
 
 #define WORLD_MAP_ANGLE_QUARTER_TURN 0x400
 #define WORLD_MAP_ANGLE_HALF_TURN 0x800
+// The camera-height ramp of the path modes clamps its per-frame step to these and snaps to
+// the target once the step falls below the arrive value (func_80091C18 state 1).
+#define WORLD_MAP_CAMERA_RAMP_MAX 0x40000
+#define WORLD_MAP_CAMERA_RAMP_ARRIVE 0x40
 
 // The area record g_WorldMapAreaRect points at: the layout src/world_map/main/misc14 walks.
 typedef struct {
@@ -888,56 +892,21 @@ s32 WorldMapModeInitActorAngleSets(s32 idx) {
     }
     return 1;
 }
-// best: 91.99%, 988 bytes / 247 insns against retail's 992 / 248 (one instruction
-// SHORT; round 502). Round 489's corrections stand: the angle track lives at 0x64
-// ('pPlayer->unk64 = (s32)g_WorldMapCameraPathAngles*' and 'pPath = (s16 *)pPlayer->unk64'),
-// the struct has no pCameraPathAngles member, and the command-switch arm order
-// 14, 17, 9, 10 is worth 13 points (block emission order is the lever in that switch).
-// ROUND 502 CLOSED THE CAMERA-HEIGHT RAMP (87.81 -> 91.99): name the two loaded values
-// ('nTarget = pPlayer->unk54; nHeight = g_WorldMapCameraHeight;') and spell the step as a
-// CLAMP followed by a shift - 'if (nDelta > 0x40000) nDelta = 0x40000; nStep = nDelta >> 3;'
-// - instead of an if/else on '0x40000 >> 3'. Retail's 'lui v1,0x40000 / sra v1,v1,3' is
-// those two statements (clamp, then shift), NOT a folded constant; with the locals the
-// whole ramp region becomes instruction-identical (both arms, the addu in the beqz delay
-// slot, the shared store) and the two reloads of unk54/g_WorldMapCameraHeight disappear.
-// Measured dead the same round: moving 'pPlayer->command = 0;' above the
-// pCameraPathHeights store in the case 9/10 arms is WORSE (91.73 / 996 / 249) - the two
-// heights stores are cross-jumped into the shared tail exactly as written here.
-// LEFT, in the order the diff shows it:
-// - g_WorldMapCameraRot is read and written through a register in retail at three sites
-//   (state-1 tail 'lh a0,0(a3)' + a3 passed to WorldMapBuildPathFrame, case 3 'lh v1,0(a3)' and
-//   'sh v0,0(a3)'), while a 's16 *pRot = &g_WorldMapCameraRot;' local folds to a bare
-//   mem ref and re-forms the address at the call (+3 instructions here). That is lever
-//   'a-pointer-local-to-a-scalar-global-always-folds': the address only survives if the
-//   SYMBOL is declared as a struct field, and g_WorldMapCameraRot lives in a shared
-//   header - an orchestrator decision, not a spelling.
-// - the shared command tail: retail 'li v0,1 / sw v0,80(s0)' where this body reuses the
-//   nRet=1 register ('sw s2,80(s0)'); the store's constant is cse'd with nRet's s2 here
-//   and was not in retail.
-// - state 0 keeps retail's statement order but sched2 hoists the unk50 store above the
-//   two 'sh' stores and reloads it immediately (retail reloads it after the heights load
-//   and indexes pPath with the reloaded value). No source order tried moves it.
-// Field types this body proved: command/state/stateTimer s16 (lh, slti, sh), unk54/unk60
-// s32 (blez, sra), pCameraPathHeights s16* and 0x64 s32 (the angle track pointer), both
-// indexed by the path point.
-// ROUND 583 re-measured 91.99 -> 93.27 (976 bytes / 244 insns against retail's 992 / 248, FOUR short, 88 differing lines): the park's stated blocker was wrong - g_WorldMapCameraRot is a per-file extern in THIS file (line 61), not a shared header, so the round-474/497 array-decay alias applies: 'extern s16 g_WorldMapCameraRotArr[] __asm__("g_WorldMapCameraRot");' + 'pRot = g_WorldMapCameraRotArr;' at both sites is what puts the address in a register the way retail's 'lui/addiu a3' does. Left: the body is now 4 instructions SHORT, so it cannot link; the two visible halves are (a) the shared tail's const 1: retail 'li v0,1 / sw v0,80(s0)', ours 'sw s2,80(s0)' (cse'd with nRet's 1), and (b) state-1's 'sw a0,80(s0)' plus a 'lw v1,80(s0)' reload where retail stores after 'sh zero,34(s0)' with no reload. A further round should move nRet's '= 1' below the switch so the constant is not shared, then re-count bytes.
-// ROUND 601 did exactly that and pinned where the 4 missing instructions are: ONE 'li v0,1' plus
-// THREE maspsx load-delay nops, and each variant of the constant fix trades one for the other:
-//   nRet = 1 moved to the END of the function        -> 968 / 242 / 93.12 (loses the top 'li s2,1')
-//   nRet = 1 after the command switch                -> 976 / 244 / 92.06 (the arm gets its
-//        'li v0,1 / sw v0,80(s0)', but the state switch then compares 'li s2,1; beq v1,s2')
-//   explicit 'pathStart:' label shared by cases 9/10 -> 968 / 242 / 90.48 (different block shape)
-//   'do{}while(0);' between 'stateTimer = 0' and 'unk50 = nPoint'
-//                                                    -> 976 / 244 / 92.66 (moves the 'sll v0,a0,2'
-//        and the unk50 store into retail's order, but not the register swap below)
-// Unchanged by all of them: the state-0 tail's two live values carry retail's registers the other
-// way round - retail loads g_WorldMapPathPointHeights[nPoint] into v1 and the re-read unk50 index
-// into v0 ('lw v1,0(at) / lw v0,80(s0) / nop / sll v0,v0,1 / addu v0,v0,s1 / sw v1,84(s0)'),
-// ours is exactly reversed, which is also why our copy has no load-delay nops (nothing waits on a
-// load). So the 4 instructions are the constant-1 cse tie plus this pair's allocator tie; no
-// source spelling found moves either without breaking the other. Any next handle: split the two
-// live values into separate temporaries so the refs x live-length order flips.
-/*
+// MATCHED (round 610): 992 bytes / 248 insns = retail's exact size. objdiff reads 99.92%
+// because the D_8009BD48 fields below are typed (SVECTOR .vy/.vz = the D_8009BD4A/D_8009BD4C
+// addresses splat names), an addend-only relocation; diff_func prints MATCH.
+// Three levers closed it, each measured from a 93.27 / 976 / 244 body:
+// - the command-switch arms assign `command = 0` BEFORE the pCameraPathHeights store, which is
+//   what cross-jumps the two arms' `sw v0,0x68(s0)` + `if (unk50 == 0)` tail into one copy
+//   (the other order puts `sw v0,104(s0)` in the `j` delay slot and measures 94.64 at best).
+// - the empty `do { } while (0);` between the unk58 and unk60 statements in state 0 (see the
+//   comment there): retail's two load-delay nops in that tail are 3 of the 4 missing insns.
+// - `u16 nRet` (not s32): the fourth missing instruction is retail's fresh `li v0,1` before
+//   `sw v0,0x50(s0)` in the shared command tail. With an s32 nRet, gcc 2.7.2 substitutes the
+//   register already holding that 1 (`sw s2,0x50(s0)`), which is a 988-byte body that cannot
+//   link. Any 16-bit type for the result defeats the substitution; a permuter run found it.
+// Field types the body proves: command/state/stateTimer s16, unk54/unk58/unk60 s32, the angle
+// track at 0x64 s32 (cast at its two uses) and pCameraPathHeights s16*.
 s32 func_80091C18(s32 idx) {
     WorldMapPlayer *pPlayer;
     s16 *pPath;
@@ -947,10 +916,10 @@ s32 func_80091C18(s32 idx) {
     s32 nStep;
     s32 nTarget;
     s32 nHeight;
-    s32 nRet;
+    u16 nRet;
 
-    pPlayer = g_WorldMapSlots + idx;
     nRet = 1;
+    pPlayer = g_WorldMapSlots + idx;
     switch (pPlayer->command) {
     case 14:
         pPlayer->command = 0;
@@ -965,16 +934,16 @@ s32 func_80091C18(s32 idx) {
         break;
     case 9:
         pPlayer->unk64 = (s32)g_WorldMapCameraPathAnglesMode7;
-        pPlayer->pCameraPathHeights = g_WorldMapCameraPathHeightsMode7;
         pPlayer->command = 0;
+        pPlayer->pCameraPathHeights = g_WorldMapCameraPathHeightsMode7;
         if (pPlayer->unk50 == 0) {
             pPlayer->unk50 = 1;
         }
         break;
     case 10:
         pPlayer->unk64 = (s32)g_WorldMapCameraPathAnglesModes1To5;
-        pPlayer->pCameraPathHeights = g_WorldMapCameraPathHeightsModes1To5;
         pPlayer->command = 0;
+        pPlayer->pCameraPathHeights = g_WorldMapCameraPathHeightsModes1To5;
         if (pPlayer->unk50 == 0) {
             pPlayer->unk50 = 1;
         }
@@ -990,6 +959,10 @@ s32 func_80091C18(s32 idx) {
             pPlayer->unk50 = nPoint;
             pPlayer->unk54 = g_WorldMapPathPointHeights[nPoint];
             pPlayer->unk58 = pPath[pPlayer->unk50];
+            // scheduling barrier: without it sched2 hoists the camera-angle load above the
+            // pPath read and the body loses the two load-delay nops retail has.
+            do {
+            } while (0);
             pPlayer->unk60 = g_WorldMapCameraRot << 12;
         }
         WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
@@ -1009,11 +982,11 @@ s32 func_80091C18(s32 idx) {
         if (nTarget != nHeight) {
             nDelta = nTarget - nHeight;
             if (nDelta > 0) {
-                if (nDelta > 0x40000) {
-                    nDelta = 0x40000;
+                if (nDelta > WORLD_MAP_CAMERA_RAMP_MAX) {
+                    nDelta = WORLD_MAP_CAMERA_RAMP_MAX;
                 }
                 nStep = nDelta >> 3;
-                if (nStep < 0x40) {
+                if (nStep < WORLD_MAP_CAMERA_RAMP_ARRIVE) {
                     g_WorldMapCameraHeight = nTarget;
                 } else {
                     g_WorldMapCameraHeight = nHeight + nStep;
@@ -1054,8 +1027,8 @@ s32 func_80091C18(s32 idx) {
     }
     pPlayer->stateTimer++;
     return nRet;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_80091C18);
+}
+
 
 
 
