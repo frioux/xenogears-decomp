@@ -1507,6 +1507,26 @@ extern u16 D_800917F4[];
 // any body that leaves the reads at their source position instead has sched1 sink or
 // hoist them out of it. No source spelling found that pins a block-local load between
 // two constant groups (same verdict as a-block-local-address-pair-is-one-rotation-step).
+// PARKED 96.78%, retail's EXACT 1516 bytes / 379 insns (re-measured this round, unchanged).
+// NEW THIS ROUND, the residual is now QUANTIFIED AS A PURE SCAN-START OFFSET: this body's nine meter
+// constant words come out in retail's EXACT internal order but two registers low - ours
+// v1,t0,a3,a1,a0,a2,t3,t2,t1 against retail's a1,t2,t1,a3,a2,t0,t5,t4,t3, i.e. every one of the nine is
+// retail's register minus exactly 2 (a uniform +2 shift over all nine, no other difference in the block).
+// So the hand-out ORDER is already right and the ONLY thing missing is that three registers (v0,v1,a0) are
+// held by live values when local-alloc scans block 6's qtys in retail: the two gaugeMirror[1] reads plus the
+// 0x1E/0x5 groups fill v0,v1,a0 there and only v0,v1 here. The complementary body (both reads named into u16
+// locals at their source positions, stores at the end) DOES get the scan start right - its nine words are
+// a1,t5,t4,t2,t0,t3,t1,a3,a2, the same SET 5..13 retail has, first register a1 exactly - but rotates the
+// internal order, so the start and the order are coupled through those reads' live ranges (sched1 places
+// them; the two shapes are 96.78 / 96.77, one line apart).
+// MEASURED THIS ROUND, 379 insns / 1516 bytes: reading the two halves through volatile
+// ('mirrorY0 = *(volatile u16*)&pEnv->gaugeMirror[1].y0;' at the source position of each '--', both stores
+// at the tail) is 96.77% and does NOT pin them - sched1 hoists even a volatile load to the block head
+// (leaving only the addiu/sh at the tail), giving the second shape above exactly. So volatile is not the
+// pin the sched1-free-body lever suggests, for a block-local load.
+// CLASS: a-block-local-address-pair-is-one-rotation-step / local-alloc block-local qty scan; the knob that
+// would close it is the number of registers the four short-lived values hold when the nine constants are
+// scanned, and every source form tried moves the order with it. Do not re-brief the volatile spelling.
 /*
 void func_80085EC8(Misc10GaugeEnv* pEnv) {
     s32 i;
@@ -1662,6 +1682,8 @@ void func_80085EC8(Misc10GaugeEnv* pEnv) {
     Misc10SetXY3(&pEnv->meter[3], 0x136, 0x48);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_80085EC8);
+
+
 
 
 
