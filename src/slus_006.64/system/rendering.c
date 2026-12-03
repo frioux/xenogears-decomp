@@ -183,6 +183,13 @@ void SpriteEnsureDirTransforms(SpriteData* pSpriteData) {
 //      only 'volatile' reproduces - and volatile re-loads and drops to 82.53%), and the
 //      3 remaining instructions (retail's two 'sll 0x10/sra 0x14' pairs above plus one
 //      more, unlocalised). 12 bytes short of retail's 1452.
+// Round 630: un-parked and re-measured the best body LIVE: 93.04% / 1440 bytes / 360 insns
+//    (retail 1452 / 363), so the number is reproducible. Residual unchanged and the round-430/491/530/539
+//    lists are exhaustive; nothing new was tried here beyond re-confirming the measurement. The 12-byte gap
+//    is retail's two 'andi 0x100 / sll 0x10 / sra 0x14' HImode sign-extend pairs (this body gets
+//    'andi / srl 4' at both texPage sites - gcc knows the masked value is 0/0x100 so it skips the
+//    extension; the (s16) cast and the s16-local spellings were measured at 92.64 in an earlier round)
+//    plus the 0x78-vs-0x68 frame whose 8-apart slots cascades the whole s-register map one place off.
 /*
 void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimPackage) {
     u32 i;
@@ -344,6 +351,8 @@ void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimP
     pSpriteData->field_0x40 = (pSpriteData->field_0x40 & ~0xFC) | ((i & 0x3F) << 2);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001D53C);
+
+
 
 
 
