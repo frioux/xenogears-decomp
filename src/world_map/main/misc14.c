@@ -279,6 +279,7 @@ s32 WorldMapProbeCellEdgeZFromPosition(SVec* pPos, SVec* pAim, WorldMapProbe* pP
 // WorldMapProbe clip/cell fields and the WORLD_MAP_EDGE / WORLD_MAP_CELL defines above
 // belong to this body. Presets re-screened many rounds: gcc-2.7.2-cdk 78.07, gcc-2.6.0
 // will not compile, -G0 82.51 - XenoWorldMapDiv is right.
+// best 99.81% (1868 bytes = retail's exact size, 467 insns). Residual: ONE caller-saved swap - retail keeps xTo (target.x >> 19) in a0 and xFrom (pPos->x >> 19) in a1, this body mirrors them; every instruction, its order, the store stream and the frame are retail's. ROUND 570 found the cell fill ORDER - cell[0].vx, cell[0].vz, cell[1].vx, cell[1].vz, i.e. each cell's vx/vz paired - which took 98.62 to 99.81; cell[1].vx before cell[0].vz is 98.62. Measured dead on this body at 1868 bytes: declaration order of xFrom/xTo; the read-back of cell[0].vx placed right after its store vs after all four stores (byte-identical); zTo/xTo assignment order swapped; computing xFrom from pPos->x directly (99.48 / 1876); no xFrom local, the shift inlined into both compares (98.15 / 1876); and a 4-minute permuter run (PERMUTER_NONE, base 80 best 80, 1368 iterations). A no-schedule RTL dump shows xTo's shift emitted before xFrom's with xTo in a0 there, so the pair is find_free_reg lookahead, not source order. The rest of the diff is label/reloc spelling and LINK-IDENTICAL: jtbl_80070C50 vs .rodata, j .L80095124 vs j func_80094A5C+0x6c8, retail's addiu s0,s1,%lo(D_1F800010) vs addiu s0,s1,16.
 /*
 s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     WorldMapProbe* pProbe = (WorldMapProbe*)0x1F800000;
@@ -294,10 +295,10 @@ s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     xTo = pProbe->target.x >> WORLD_MAP_CELL_SHIFT;
     zTo = pProbe->target.z >> WORLD_MAP_CELL_SHIFT;
     pProbe->cell[0].vx = pPos->x >> WORLD_MAP_CELL_SHIFT;
-    xFrom = pProbe->cell[0].vx;
+    pProbe->cell[0].vz = pPos->z >> WORLD_MAP_CELL_SHIFT;
     pProbe->cell[1].vx = xTo;
     pProbe->cell[1].vz = zTo;
-    pProbe->cell[0].vz = pPos->z >> WORLD_MAP_CELL_SHIFT;
+    xFrom = pProbe->cell[0].vx;
     if (xTo < xFrom) {
         edges = WORLD_MAP_EDGE_X_NEG;
     } else if (xFrom < xTo) {
@@ -443,6 +444,8 @@ s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80094A5C);
+
+
 
 
 
