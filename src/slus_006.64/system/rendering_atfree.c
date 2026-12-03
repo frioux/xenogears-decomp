@@ -647,6 +647,15 @@ void func_8001E3D8(SpriteData* pSpriteData, void* pArg) {
 //   one address register then serves both accesses).
 // - `extern void* volatile g_GfxCurWorkBuffer;`: byte-identical, the store still
 //   reuses the load's address register, so the missing `lui at` is allocation.
+// Round 583: re-measured 94.07% / 1176 bytes / 294 insns (retail 1196 / 299), i.e.
+// the round-506 park is current - the body below is unchanged and its note is not stale.
+// The 5 missing instructions are still the four draw copies plus the g_GfxCurWorkBuffer
+// lui-at re-form. Residual looked up in levers.md (words: move copy missing extra) before
+// any spelling: d-repeated-base-i-stride and a-preheader-copy-needs-the-earlier-loop-scratch
+// both say a copy survives only while its SOURCE stays live past the copy point, and
+// retail's own negu t0,t1 kills t1 there (nothing reads width/height/tileX/tileY after the
+// flip block), so no honest source makes the four copies live - the same conclusion rounds
+// 349-497 reached by measurement. Nothing new measured this round, so nothing to port.
 /*
 void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
     MATRIX mat;
@@ -784,6 +793,8 @@ void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E9BC);
+
+
 
 
 s32 SpriteAnimPackageTestFlag8000(u8* pFlags) {
