@@ -1965,6 +1965,7 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
     u8* pTable;
     u8* pBytes;
     mem_addr pValue;
+    u16 tableOffset;
     s32 i;
 
     if (((BattleAnimData*)pFrame)->unk06 != 0) {
@@ -2009,9 +2010,10 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
                 pBlock->flags = flags;
                 pBlock->opcode = pBytes[0];
                 pBlock->tag = tag;
+                tableOffset = pFrame[0];
                 pBlock->curFrame = 0;
                 pBlock->endFrame = endFrame;
-                pValue = (mem_addr)(pTable + pFrame[0]);
+                pValue = (mem_addr)(pTable + tableOffset);
                 *(u32*)&pBlock->startX = pValue;
                 *(u32*)&pBlock->startZ = pValue;
                 pSprites->p70 = pBlock;
@@ -2040,9 +2042,10 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
                 pBlock->flags = flags;
                 pBlock->opcode = pBytes[1];
                 pBlock->tag = tag;
+                tableOffset = pFrame[0];
                 pBlock->curFrame = 0;
                 pBlock->endFrame = endFrame;
-                pValue = (mem_addr)(pTable + pFrame[0]);
+                pValue = (mem_addr)(pTable + tableOffset);
                 *(u32*)&pBlock->startX = pValue;
                 *(u32*)&pBlock->startZ = pValue;
                 pSprites->p74 = pBlock;
