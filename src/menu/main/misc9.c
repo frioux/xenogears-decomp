@@ -1607,6 +1607,30 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DD790);
 //   [0xFC, .rodata, main/misc9] range, so func_801DBE54 (owner of +0x00, parked at 93.91)
 //   has to be converted in the same change and the pair proven with check_bin.sh menu.
 // ROUND 525: un-parked and re-measured 94.87% / 888 bytes / 222 insns = retail's exact size (still the round-499 best, 170 differing lines), so that note stands and the residual is its one tie. ONE new measurement: 'register u8 needsOpen' compiles BYTE-IDENTICALLY (same prologue, same 0x38 spill, same 112 frame), so REG_USERVAR_P does not enter this compiler's allocno priority - the register keyword is not a handle on the tie. The tie's value set is now complete and has no tenth member to drop: retail's loop holds 8 live values (col, slot, arg2, prevCol, prevSlot, kind*4, mode=4, needsOpen) plus s0 as the scratch loop-test mask, and it keeps arg2 UNMASKED in s3 ('andi a2,s3,0xff' at each callee), so kind and arg2 are both live and none of the eight merges; ours holds the same eight plus the hoisted const-1, which is the ninth, and pays for it with a FOURTH local slot (kind spills to 0x40 against retail's 0x38, needsOpen takes 0x38) and the 112 frame. Confirmed again this round that this stub still cannot be committed even at 100%: all three of the unit's rodata tables are asm-owned (+0x00 func_801DBE54 jtbl_801C50FC, +0x30 jtbl_801C512C here, +0x60 func_801E05D0 jtbl_801C515C), and three C tables of 0x2C + .align 3 land at retail's +0x00/+0x30/+0x60 only if all three are converted in one change, proven with check_bin.sh menu.
+// ROUND 584: re-parked, BEST 94.87% / 888 bytes = retail's exact size, 170 differing lines.
+// GAINED THIS ROUND, and it frees this body from the shared prototype: the file-scope
+// MenuBuildEquipmentColumn is (u_char, s32, u_char) since round 581 (func_801DD790's park needs
+// that shape), which silently cost this function 0.19 (94.68, retail's andi a1 lost at the call
+// site). A block-scope u_char cannot re-declare it (conflicting types, cc1 exit 33), so the mask
+// is spelled through a local: 'column = col; MenuBuildEquipmentColumn(slot, column, arg2);'.
+// That restores retail's 'andi a1,s1,0xff' and 94.87 / 888. Do NOT fix this by retyping the
+// file-scope prototype - round 581 needs it s32.
+// ONE new measurement, dead: swapping the first two inits ('needsOpen = 1; active = 1;' instead of
+// 'active = 1; needsOpen = 1;') is BYTE-IDENTICAL (94.87 / 888 / 170 lines), so the
+// active-vs-needsOpen spill choice is not reachable from init order either - retail spills active
+// to 0x30 and keeps needsOpen in s5, ours spills needsOpen to 0x38 and keeps active in a register,
+// and the register the const-1 steals is what decides it (lever
+// a-shared-const-argument-outranks-a-three-ref-byte-flag, whose -da -dg dump closed the
+// const side: allocno 102 is '(set (reg:SI ) (const_int 1))' with REG_EQUIV and loop.c hoists
+// it anyway).
+// JTBL BLOCKER RE-CONFIRMED FROM THE CONFIG, not from the old note: config/menu.yaml has
+// [0xFC, .rodata, main/misc9] and the three stubs' tables tile it exactly - jtbl_801C50FC at
+// 0xFC (func_801DBE54), jtbl_801C512C at 0x12C (this one), jtbl_801C515C at 0x15C
+// (func_801E05D0), 12 words each = 0x30, total 0x90. C .rodata lands before asm .rodata, so
+// converting this stub alone moves its table to +0x00 and swaps it with func_801DBE54's
+// different .L targets: check_bin fails with every function at 100.00%. This function is
+// therefore WORTH NOTHING ALONE even at 100.00%: it and func_801DBE54 (parked 93.91) must be
+// converted in ONE change, in that address order, and proven with check_bin.sh menu.
 /*
 void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     u8 active;
@@ -1617,6 +1641,7 @@ void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     u8 prevSlot;
     u8 kind;
     s32 mode;
+    u_char column;
 
     active = 1;
     needsOpen = 1;
@@ -1637,7 +1662,8 @@ void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
         }
         MenuBuildArrowCursorPrim(col, 0, 2, 0);
         if (col != prevCol) {
-            MenuBuildEquipmentColumn(slot, col, arg2);
+            column = col;
+            MenuBuildEquipmentColumn(slot, column, arg2);
             prevCol = col;
         }
         if (needsOpen) {
@@ -1703,6 +1729,8 @@ void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     MenuFreeArrowCursor(0);
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DDF24);
+
+
 
 
 
