@@ -3965,3 +3965,22 @@ try: regalloc dead load null test volatile pointer-to-pointer permuter tie
 
 - id: a-spilled-pointer-giv-base-costs-the-constants-saved-register | keywords: regalloc, giv, base, spill, lw, addiu, constant, rematerialise, gcse
   **WHEN RETAIL ANCHORS A LOCAL ARRAY'S GIV BASE ON A SPILLED POINTER (`lw t1,0x78(sp)` + `addiu a1,t1,0x10` + `lw v0,0x28(a1)`) AND YOUR COMPILE FOLDS THE SAME ADDRESS OFF `$sp` (`addiu a1,sp,0x30`, equivalent because `&rect` sits at sp+0x20), THE ONLY SPELLING THAT MOVES THE ANCHOR ONTO THE POINTER IS A CAST/POINTER VIEW OF THE ARRAY THROUGH THAT POINTER (`((s32*)((u8*)pRect + 0x28))[j]`) - and in that body the LOSS IS NOT REGISTER PRESSURE, IT IS gcse NOT MERGING THE CONSTANT** (round 592, gear_shop_menu/main/render func_801D2B74, XenoLibrary = gcc-2.6.0, the last stub of the overlay; the parked plain-array body is 98.91% / 2528 bytes / 632 insns against retail's 2532 / 633, and the cast body reproduces retail's three-instruction anchor EXACTLY at 97.50% / 2544 / 636, whose whole extra cost is `ori t1,0x1000` x3 where retail has one `ori s2,0x1000` + three `sw s2,0x18(sp)`). Two facts to reuse before parking a body of this shape: (1) the matched neighbour GearShopMenuRenderSellItemRows (same file, same digit loop, same `RECT`+`int places[5]`) gets the pointer-derived base for free because retail keeps `&sp20` in a CALLEE-SAVED register there (`addiu $fp,$sp,0x20` at entry), so a 100.00 twin transfers the loop's source but NOT the anchor when the pointer is spilled instead; (2) in the cast body `$s2` is dead from the second `setRECT` onward (`$18` holds only 0x28) and a `u32 polyColor = 0x1000` local hoisted outside the outer loop still rematerialises to `li t1,0x1000` x3 - i.e. the constant's three uses are in three basic blocks and gcse will not share them, so `-dg`/`-dl` register-shortage reasoning does not apply to this class. The two bodies are two independent allocator outcomes (-2 insns anchor vs +2 insns constant); no spelling of one loop reaches retail's size from both, so park with both measurements quoted.
+
+## appendix: a u8 flag's extension at a two-pred merge cannot be duplicated from C, round 592
+    [a-u8-flag-extension-at-a-two-pred-merge-stays-at-the-merge]
+    keywords: andi, 0xff, narrow, extension, cse, merge, join, flag, u8, duplicate, park
+  **RETAIL SOMETIMES CARRIES THE `andi v0,v1,0xff` CONVERSION OF A `u8` FLAG IN BOTH PREDECESSORS AND
+  TESTS THE EXTENDED VALUE AT THE MERGE; gcc 2.6.0 PUTS ONE CONVERSION AT THE MERGE, AND TEN SPELLINGS
+  OF THE FLAG DO NOT MOVE IT** (round 592, menu/main/misc4_260 func_801CF37C, XenoMenu260 = gcc-2.6.0
+  `-O2 -G8`, parked 98.89% / 608 bytes / 153 insns against retail's 612 / 154). The body is
+  `valid = TRUE; if (character == 0xFF) valid = i == g_MenuCardSlotOrder[sel]; if (!valid) continue;`
+  in a 0x20-iteration loop; retail's else-block ends with `ori v1,1` in the first `bne`'s delay slot and an
+  `andi v0,v1,0xff` in the second `bne`'s, the 0xFF arm ends `sltiu v0,v0,1 / addu v1,v0,zero /
+  andi v0,v1,0xff`, and the merge label holds only `beqz v0`. Measured with `cc1_probe.sh` on the unit's
+  own flags, one snippet per spelling: the park shape, the test as `valid == 0`, `(u8)` casts at both the
+  assignment and the test, an `s32` hit temp in the arm, if/else with both arms assigning, an `s32` copy of
+  the flag made after the join, `valid & 0xFF` at the test - ALL one `andi` at the join; a test inside the
+  arm PLUS the join test - two `beqz` to one label (the 96.94 shape); an `s32` flag with `(u8)` casts on
+  both assignments - no mask at all (cc1 then keeps the known-nonzero value). The duplicate is therefore
+  not a C-spelling question here: judge such a park by the instruction count (one short = unlinkable) and
+  stop after the probe, not after a permuter run.
