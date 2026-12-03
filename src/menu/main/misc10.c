@@ -310,6 +310,14 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E1544);
    80.32%, 1424 bytes, 356 insns against retail's 353, so 3 instructions long. Tried and no better: if/else-if for
    the mode test (76.28%), the two char* store spellings (80.85%/1448 and
    71.72%/1428), and gcc-2.6.0 is the unit's preset already.
+   Round 628: re-measured LIVE after an unpark - 80.32%, 1424 bytes, 356 insns
+   against retail's 353, so the note is accurate and not stale; the residual is
+   unchanged (the 16 base-first prim-store addresses plus the 3 extra instructions).
+   The one handle this note had not tried is the round-391/round-553
+   embedded-assignment lever: a throwaway temp written INSIDE the address expression
+   (pBase = (u8*)g_Menu->unk438 + (rowOffset = slot * 0x80) + 0x680;) is the spelling
+   that flips an addu to base-first where every plain form folds it index-first.
+   16 stores to re-spell, not attempted for time.
 void func_801E1544(u8 slot, u8 mode, u8* pWorkspace, u32 value) {
     u8 digitCodes[8];
     u8 text[8];
