@@ -1723,6 +1723,26 @@ void GearShopMenuBuildGearPartNameGraphics(u8 itemType) {
 // GearFrame address, so 'pAccessory->price' reads offset 4 where retail reads 0xA (the score ignores
 // the immediate). Rejected. A second, 3-minute run from the 99.76 body: PERMUTER_NONE base=135
 // best=135 (1025 iters).
+// ROUND 598 re-measure (park lane): 99.76% / 2532 bytes = retail's exact size, 15 diff hunks of which
+// 6 carry registers (the other 9 are branch labels and the jtbl operand). PRESET CONFIRMED, do not
+// re-screen: try_flags.sh gives gcc-2.7.2-cdk 93.32 and gcc-2.7.2 97.38 against the unit's gcc-2.6.0
+// 99.76, so this is a 2.6.0 body and XenoLibrary is right for the file.
+// THE RESIDUAL IS ONE REGISTER PER POINTER LOCAL, not six independent ties. Retail's destination is
+// consistent per arm (pArmor -> a0 at BOTH armor sites, pFrame -> a0 at BOTH frame sites, pEngine -> v1
+// at BOTH engine sites) and so is ours (pArmor -> v1 both, pFrame -> v0 both); at the armor/frame sites
+// retail's a0 is the register the just-died gearId (sellPrice site) or pDressingRoom (value site) pseudo
+// held, i.e. local-alloc reused a THIRD dying register where ours reuses the base operand. The operand
+// order is already retail's at 5 of the 6.
+// MEASURED THIS ROUND: the ENGINE value site is the one mirrored order (retail index-first
+// addu v1,v0,v1, ours base-first addu v1,v1,v0) and its double-negation spelling is load-bearing for the
+// byte count - 'pEngine = &g_Menu->pDressingRoom->pGearEngines[itemId]' is 98.51% / 2520 bytes, 12 bytes
+// SHORT (it changes 3 more instructions, not just the operand), so the subscript form that gives the
+// neighbouring arms index-first cannot be used here.
+// SO: re-spelling an address expression trades the operand order against instruction count; only a
+// hand-out change can close the four armor/frame sites, and every spelling that changes the local
+// population measured byte-identical (see the round-594 dead list). Two permuter runs (4 min and 3 min)
+// found nothing, so treat this as a closed park unless a probe shows how to keep a site's sum from
+// coalescing with its base operand.
 /*
 s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
     RECT rect;
@@ -1854,19 +1874,8 @@ s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
 
     HeapFree(pWorkspace);
     return sellPrice;
-}
-*/
+}*/
 INCLUDE_ASM("asm/gear_shop_menu/nonmatchings/main/render", func_801D2B74);
-
-
-
-
-
-
-
-
-
-
 
 
 void GearShopMenuComputeEquipStatDelta(s32* pDelta, s8* pIsImprovement, u8 itemId, u8 itemType, u8 characterId) {
