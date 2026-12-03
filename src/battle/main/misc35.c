@@ -464,8 +464,12 @@ typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 
 
 
-// 67.82% (3700 bytes against retail's 3708; frame 0x88 and every local slot
-// exact: vec 0x18, mtx 0x20, out 0x40, pointA 0x50, pointB 0x58). The arm set is
+// 68.97% (3688 bytes against retail's 3708) with the loop rewritten as a
+// goto pair (see the round-589 bullet at the end of this note): that removes the
+// const-1 hoist and with it retail's preheader (bnez + nop) and its 8-register
+// saved set. The 67.82% body it replaced was a plain `while`: frame 0x88 and
+// every local slot exact: vec 0x18, mtx 0x20, out 0x40, pointA 0x50, pointB 0x58.
+// The arm set is
 // transcribed against the jump table's 124 case values and every call site
 // matches. WHAT IS LEFT IS ONE THING: we save 9 registers (s0-s7 + ra), retail
 // saves 8 (s0-s6 + ra), and the leftover is exactly the constant 1 that cse/loop
@@ -574,7 +578,40 @@ typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 //    extra 'lhu 0x9E' before the 0xA8 update, and the 0x9D arm's bnez/sb order),
 //    and this unit runs with -fschedule-insns/-insns2 on, so source order cannot
 //    produce them. PARKED.
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C11CC);
+//  - round 589 (THE GOTO BACK EDGE WORKS FOR THE HOIST, and that is why this body
+//    is the parked one): replacing the `while` with `if (waitTimer) goto done;`
+//    + label + body + `if (waitTimer) goto top;` (every `continue` becomes the
+//    same goto) leaves no LOOP_BEG note, so loop.c has nothing to hoist and the
+//    'li $s7,1' disappears: 67.82 -> 68.97 measured, and the preheader, the
+//    branch-target delay slot and the saved set all become retail's (bnez+nop up
+//    top, 8 saves s0-s6+ra). Cost: 925 -> 922 insns, 3700 -> 3688 bytes, i.e.
+//    the loop's other strength reductions were NOT lost (nothing else moved out)
+//    - the 3 lost instructions are retail's const-1 sites that we now no longer
+//    materialise at all, and they are the last 12 bytes of the 20-byte deficit.
+//    Remaining, all re-measured on this body:
+//    - frame 0x80 vs retail's 0x88 and 3688 vs 3708 bytes: 8 of the 20 bytes are
+//      retail's 8 UNUSED stack bytes at 0x60-0x67 (retail spends 0x10..0x67 on
+//      vars - vec 0x18, mtx 0x20, out 0x40, pointA 0x50, pointB 0x58 and then
+//      nothing at 0x60 - plus 0x20 of saves at 0x68-0x87; ours is args 0x18 +
+//      vars 0x48 + saves, so args and every referenced slot already agree). A dead
+//      local cannot be written in honest C, and no spelling of the referenced
+//      locals moves that high-water mark.
+//    - $s5/$s6 are swapped against retail from the first arm on (retail: code in
+//      s5, frames in s6) and survive the goto rewrite unchanged; swapping the
+//      declaration order of `code` and `frames` measured NO change at all
+//      (68.97 both ways), so it is the allocator's own order.
+//    - the wait-timer arm keeps `count` in a saved register (s0) where retail
+//      keeps it in v0 and reuses it for the `bnez`; retail also does the
+//      `and v1,a1,0xf03fffff` in the branch delay slot after the sh, i.e. it
+//      shares the flags temp. With -fschedule-insns that is not statement order.
+//    - 0xCB/0xCA: retail resolves pArgs+word into s0 and reads all its bytes
+//      through it; ours reuses s1 (pArgs's own register). Same one-register
+//      cascade.
+//    Honest negative recorded: the goto rewrite pays +1.15% and fixes the two
+//    structural rows the plain `while` could never fix, but it does not make the
+//    body matchable by hand, and the permuter's wrong-code candidates on the
+//    67.82 body (two runs, rounds 435/461) mean a third run on this body is not
+//    the next lever either. PARKED.
 /*
 void func_800C11CC(SpriteData *pSpriteData) {
     u8 *pArgs;
@@ -595,7 +632,11 @@ void func_800C11CC(SpriteData *pSpriteData) {
     u32 flags;
     u32 mask;
 
-    while (pSpriteData->animScriptWaitTimer == 0) {
+    if (pSpriteData->animScriptWaitTimer != 0) {
+        goto animLoopDone;
+    }
+animLoopScan:
+    {
         code = *(u8 *)pSpriteData->pSpriteBytecode;
         pArgs = (u8 *)pSpriteData->pSpriteBytecode + 1;
         if (code < 0x80) {
@@ -826,7 +867,7 @@ void func_800C11CC(SpriteData *pSpriteData) {
             if (count != 0) {
                 pSpriteData->pSpriteBytecode =
                     (u8 *)pSpriteData->pSpriteBytecode + SCRIPT_JUMP_AT(pArgs);
-                continue;
+                goto animLoopScan;
             }
             break;
         case 0xF3:
@@ -893,16 +934,16 @@ void func_800C11CC(SpriteData *pSpriteData) {
         case 0xE2:
             AnimScriptStackPushU24(pSpriteData, (s32)pSpriteData->pSpriteBytecode + 3);
             pSpriteData->pSpriteBytecode = (u8 *)pSpriteData->pSpriteBytecode + SCRIPT_JUMP_AT(pArgs);
-            continue;
+            goto animLoopScan;
         case 0x85:
             pSpriteData->pSpriteBytecode = (void *)(((u32)pSpriteData->pSpriteBytecode & 0xFF000000) |
                                                     AnimScriptStackPopU24(pSpriteData));
-            continue;
+            goto animLoopScan;
         case 0xFA:
             if (*(u8 *)AnimScriptResolveVariablePointer(pSpriteData, pArgs) != 0) {
                 pSpriteData->pSpriteBytecode =
                     (u8 *)pSpriteData->pSpriteBytecode + ((s16)(pArgs[2] << 8) | pArgs[1]);
-                continue;
+                goto animLoopScan;
             }
             break;
         case 0xD4:
@@ -910,7 +951,7 @@ void func_800C11CC(SpriteData *pSpriteData) {
             if (pSpriteData->field_0x68 != NULL) {
                 ((SpriteScriptCallback)pSpriteData->field_0x68)(pSpriteData);
             }
-            continue;
+            goto animLoopScan;
         case 0x86:
             if (((BattleSpriteState *)pSpriteData)->step.y < 0) {
                 pSpriteData->animScriptWaitTimer = 1;
@@ -984,12 +1025,12 @@ void func_800C11CC(SpriteData *pSpriteData) {
                 AnimScriptStackPushU8(pSpriteData, count - 1);
                 pSpriteData->pSpriteBytecode =
                     (u8 *)pSpriteData->pSpriteBytecode + SCRIPT_JUMP_AT(pArgs);
-                continue;
+                goto animLoopScan;
             }
             break;
         case 0xE1:
             pSpriteData->pSpriteBytecode = (u8 *)pSpriteData->pSpriteBytecode + SCRIPT_JUMP_AT(pArgs);
-            continue;
+            goto animLoopScan;
         case 0xA7:
             pSpriteData->pSpriteBytecode = (u8 *)pSpriteData->pSpriteBytecode + g_AnimScriptCommandLengths[code];
             if (pArgs[0] & 0x80) {
@@ -1016,5 +1057,11 @@ void func_800C11CC(SpriteData *pSpriteData) {
         }
         pSpriteData->pSpriteBytecode = (u8 *)pSpriteData->pSpriteBytecode + g_AnimScriptCommandLengths[code];
     }
-}
-*/
+    if (pSpriteData->animScriptWaitTimer == 0) {
+        goto animLoopScan;
+    }
+animLoopDone:
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C11CC);
+
+
