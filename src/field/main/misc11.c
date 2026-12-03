@@ -532,6 +532,12 @@ void FieldSetGearModelAnimationForActor(int, int, FieldActor*);
 // two stores (stores and call then share a block): 96.42% / 912 / 228, worse - the barrier belongs around
 // the stores. Not permuted (below the 99% gate); do not re-brief declaration order, a source copy of
 // pSpriteData, or the 2.6.0/cdk presets (all measured above).
+// ROUND 611: re-measured 96.68% / 912 / 228 (retail 908 / 227), unchanged. Measured dead here: reading
+// both g_FieldActors sites through a NON-VOLATILE __asm__ alias (the lever that closed func_80095CC4 two
+// functions down) - byte-identical 96.68 / 912 / 228, so the volatile load is not what decides where the
+// call's `addu a0,s7` copy is emitted. The residual is unchanged: pSpriteData takes $s3 (4th saved)
+// where retail has $s7 (last), and its moveSpeed=0 store goes through $s3 instead of retail's
+// `move a0,s7` + `sw zero,0x18(a0)`.
 /*
 s32 func_80092894(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     FieldActor* pFieldActor;
