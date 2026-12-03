@@ -553,6 +553,7 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9284);
 // `mode = (ac & 3) << 2; mode |= a8 >> 30;` (93.10, 1584 bytes), a `+ mode` slot
 // pointer (no change) and a do-while(0) barrier before the mode statement (no change).
 // ROUND 614: 94.75%, 1576 bytes = retail's EXACT size for the first time (the long-standing '+4 bytes / one instruction long' is gone). The find: a typed slot-table pointer local in the 0xFF arm - 'BattleActorSlot* pSlots; pSlots = (BattleActorSlot*)g_BattleStateWork;' declared and assigned BEFORE the flags_0xA8>>28 test, with the subscript 'pSlots[mode].flags'. That single local moved the base's lui/addiu above the flags load and closed the byte gap (94.63 / 1580 -> 94.75 / 1576). With the assignment AFTER the test instead it is back to 94.63 / 1580, so the position of that statement is what carries the +0.12 and the exact size. Tried this round with no change (94.75, 1576, 394 insns each - keep the simplest): a 's16* pStepTable = D_800C3630' local hoisted at the top of the code>=0x10 arm, and a 'do{}while(0); ac = pSprite->flags_0xAC.flags;' split before the mode expression. Tried and worse: AC-left '((flags_0xAC.flags & 3) << 2) | (flags_0xA8 >> 30)' at the 0xFF site only = 94.72 / 1576; moving the pSlots assignment after the test = 94.63 / 1580. Residual, now ordering-only at equal size (all six clusters are register mirrors or adjacent-instruction swaps): (1) 0xFF arm - retail loads 0xAC into $v1 and fills the load delay with 'srl v0,a1,0x1e' where ours shifts 0xA8 in place first and takes a nop, and retail materialises the base after the bnez (ours before the flags load, which is what buys the byte); (2) 0xFB arm 'lhu v0,370(v0)' vs ours '$a2'; (3) default-arm tail 'or v0,v0,a0 / addu v1,v1,v0' vs ours '$a0'; (4) code>=0x10 arm - retail hoists the D_800C3630 base above the flags loads, ours emits it after the lbu; (5) archive-buffer arm - retail 'move s0,s1' then $s1 for the buffer, ours $s0 for both; (6) the initialActorIndex compare and the func_800BC460 mask block are $v0/$a2/$a3 mirrors. Preset remains cdk -G0; the jtbl operand against retail's jtbl_80070A48 is expected in an owning unit. SEE THE FOUR EARLIER NOTE BLOCKS BELOW FOR THE CLOSED AXES (0xFE arm store order x/z/y, the animId if/else vs ternary, the row-read macro, the two-statement frames sum, A8-first at all six sites) - do not re-run those.
+// ROUND 627 (redo lane): 98.60%, 1576 bytes (retail's exact size), 394 insns both sides - 94.75 -> 98.60 on ONE axis the note below missed: THE SLOT-INDEX IS NOT A NAMED LOCAL. Every site used to be 'index = (flags_0xA8 >> 30) | ((flags_0xAC.flags & 3) << 2);' and a named s32 local is a GLOBAL allocno, so the 'or' never coalesced with a dying operand and retail's whole downstream register map was lost. Inlining the expression at the use (six sites) makes the or result a block-local qty and it coalesces onto the AC-side temp exactly as retail has it: slotAnimIds[...], the two '(1 << ...)' mask operands, 'pSlots[...].flags' and the row subscript in the code>=0x10 arm. Probe order: inline at the code>=0x10 arm alone 94.78 (its 'or v1,v1,v0' closed), then the 0xFF arm 94.82, then the initialActorIndex compare 94.85, then the func_800BC460 mask pair 97.66. Moving the 'pSlots = (BattleActorSlot*)g_BattleStateWork;' assignment BELOW the flags_0xA8>>28 test is now worth +0.94 (97.66 -> 98.60; the old note measured it at 94.63 on the pre-inline body, so that line was stale). All six index sites stay A8-first: AC-first at all six re-measured 95.04 on this body. RESIDUAL is 29 real lines, all pure register mirrors: (1) 0xFF arm keeps flags_0xA8 in $a1 and the AC load in $v1 where ours is the reverse; (2) archive arm 'move s0,s1' then the buffer address in $s1, ours $s0 the other way; (3) the code>=0x10 arm's two flag loads are v0/v1-swapped; (4) the slotAnimIds site and the two mask sites keep the or on the A8 side (retail: AC side) - the three sites where the result feeds a displacement rather than another register.
 /*
 void func_800B9508(BattleActorSprite* pSprite) {
     BattleActorSprite* pTarget;
@@ -590,12 +591,11 @@ void func_800B9508(BattleActorSprite* pSprite) {
             if (func_800C0314() == 0) {
                 BattleActorSlot* pSlots;
 
-                pSlots = (BattleActorSlot*)g_BattleStateWork;
                 if (((pSprite->flags_0xA8 >> 28) & 3) != 0) {
                     return;
                 }
-                mode = (pSprite->flags_0xA8 >> 30) | ((pSprite->flags_0xAC.flags & 3) << 2);
-                if (pSlots[mode].flags != 0) {
+                pSlots = (BattleActorSlot*)g_BattleStateWork;
+                if (pSlots[(pSprite->flags_0xA8 >> 30) | ((pSprite->flags_0xAC.flags & 3) << 2)].flags != 0) {
                     return;
                 }
                 SpritePlayAnimation(pSprite, pSprite->animId);
@@ -662,8 +662,9 @@ void func_800B9508(BattleActorSprite* pSprite) {
             if (SpriteAnimPackageTestFlag8000(((SpriteAnimPackage*)pSprite->pVramData)->pFrames) == 0) {
                 if (code >= 0x10) {
                     frames = code - 0x10;
-                    index = (pSprite->flags_0xA8 >> 30) | ((pSprite->flags_0xAC.flags & 3) << 2);
-                    mode = ((BattleActorSlot*)g_BattleStateWork)[index].mode;
+                    mode = ((BattleActorSlot*)g_BattleStateWork)[(pSprite->flags_0xA8 >> 30) |
+                                                                 ((pSprite->flags_0xAC.flags & 3) << 2)]
+                               .mode;
                     frames += D_800C3630[mode];
                     if (frames < D_800C3648[mode]) {
                         pSprite->flags_0xAC.bytes.animId = 0x1C;
@@ -680,8 +681,8 @@ void func_800B9508(BattleActorSprite* pSprite) {
                             SpriteSetSpecialAnimFile((SpriteData*)pSprite, g_BattleActorArchiveBuffer);
                         }
                     }
-                    index = (pSprite->flags_0xA8 >> 30) | ((pSprite->flags_0xAC.flags & 3) << 2);
-                    if (g_BattleState->initialActorIndex == index) {
+                    if (g_BattleState->initialActorIndex ==
+                        ((pSprite->flags_0xA8 >> 30) | ((pSprite->flags_0xAC.flags & 3) << 2))) {
                         SpritePlayAnimation(pSprite, ~code);
                     } else {
                         SpritePlayAnimation(pSprite, code);
@@ -689,10 +690,10 @@ void func_800B9508(BattleActorSprite* pSprite) {
                 }
             } else {
                 SpritePlayAnimation(pSprite, code);
-                index = (pSprite->flags_0xA8 >> 30) | ((pSprite->flags_0xAC.flags & 3) << 2);
-                mode = (pSprite->pTargetEntitySprite->flags_0xA8 >> 30) |
-                       ((pSprite->pTargetEntitySprite->flags_0xAC.flags & 3) << 2);
-                func_800BC460((1 << index) | (1 << mode));
+                func_800BC460(
+                    (1 << ((pSprite->flags_0xA8 >> 30) | ((pSprite->flags_0xAC.flags & 3) << 2))) |
+                    (1 << ((pSprite->pTargetEntitySprite->flags_0xA8 >> 30) |
+                           ((pSprite->pTargetEntitySprite->flags_0xAC.flags & 3) << 2))));
             }
             g_BattleState->pendingAction = 0;
             g_BattleCommandRowIndex += 1;
@@ -700,6 +701,8 @@ void func_800B9508(BattleActorSprite* pSprite) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9508);
+
+
 
 
 
