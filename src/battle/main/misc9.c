@@ -280,17 +280,17 @@ void BattlePickPartySlotFromOperatorWordWithFlagTag1(u8 **arg0, s32 arg1) {
 }
 
 void BattleSetSlotRecordByteAndRelease(BattleCommand **ppCmd, s32 arg1) {
-    s32 idx = (arg1 & 0xFF) + 3;
+    s32 idx = (arg1 & 0xFF) + MAX_PARTY_MEMBERS;
 
     g_BattleSlotRecords[idx].flags = (*ppCmd)->operand1;
     if ((*ppCmd)->operand1 & 0x80) {
-        func_80087EDC((u8)(arg1 + 3), (u8)(arg1 + 3));
+        func_80087EDC((u8)(arg1 + MAX_PARTY_MEMBERS), (u8)(arg1 + MAX_PARTY_MEMBERS));
     } else {
-        BattleReleaseCharSlot((u8)(arg1 + 3));
+        BattleReleaseCharSlot((u8)(arg1 + MAX_PARTY_MEMBERS));
     }
 }
 void BattleWordRegSetSlotBitMask(BattleCommand **ppCmd, s32 arg1) {
-    u16 value = BattleSlotBitMask((arg1 + 3) & 0xFF);
+    u16 value = BattleSlotBitMask((arg1 + MAX_PARTY_MEMBERS) & 0xFF);
     u16 *pRegs = g_BattleSlotRegs[arg1 & 0xFF].wordRegs;
 
     pRegs[(*ppCmd)->operand1] = value;
