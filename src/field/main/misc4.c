@@ -2141,12 +2141,19 @@ int FieldSetRangeByDelta(int* pCur, int* pNext, int n) {
 //     Not tried before and measured this round: 's32 flagsA/flagsB' temps for the material-flag test (retail puts the 'andi' on the scriptFlags side) - 93.57 / 226 lines, worse; revert. Same residual as before: gcc folds the mask onto the nFlags operand (4 lines).
 //     WHAT IS STILL MISSING besides the spills: (a) the early exit - retail is 'bne s0,-1,body' over an out-of-line 'j epilogue / li v0,-1', cc1 cross-jumps the branch straight to the tail's 'li v0,-1' (-2 insns); (b) the fail path - retail keeps 'j .L8007CA30 / addiu s0,-1' as a block placed BEFORE the loop body, cc1 emits the same two instructions inline after the flag tests; (c) the prologue register scratch - retail copies both pointers ('move t1,a0 / move t0,a1') and later reloads pPos->vz/pVec->vz while this body keeps pPos live in a1; (d) the mask side of the material-flag test.
 //     KEEP: case 6 as NormalClip(vC,nRef,nPos) < 0 -> n1 else n2 (retail bgez's to the n2 arm); the nMode tail as 'if (nMode == -1) return 0; ... return 0;'; posX/posZ locals read BEFORE the pRef stores (that is what removes cc1's lh 2(pPos)/lh 10(pPos) narrowing of the nPos halves).
+// Round 616 un-parked this body (it needs 's32 posX; s32 posZ;' restored - the stored text did not declare them) and re-measured 93.65% / 1692 bytes / 423 insns / 218 differing lines, i.e. the note's own number, so nothing above is stale.
+// Two probes measured this round, both dead:
+//   (a) moving the dead 'u_long unusedFrame[2]' from after 'VECTOR normal' to LAST in the declaration list is byte-identical (93.65 / 1692 / 423 / 218) - the expand-time object takes 0x28 from any position, as levers.md j-an-expand-time-slot-is-always-the-lowest says.
+//   (b) one MORE value live across the three NormalClip calls (a live copy of the 5th parameter: SVECTOR* pOut = pRef;, used for the three pRef stores, the nRef expression and the FieldGetTrianglePlaneHeight argument) does NOT create the sixth spill slot: 92.59 / 1696 bytes / 424 insns / 265 lines. So the phantom at 0x50 is not simply 'retail has one more live value'.
+// CORRECTION to the note above: the uniform -8 slot shift is NOT the whole residual. Without the dead local the same body is 250 differing lines at frame 0x78, so the shift is worth ~32 lines and the remaining ~186 are the branch/register/scheduler items (early exit, fail block placement, mask side of the material test, prologue scratch) that no frame fix touches. Closing the phantom alone would not close this function.
 /*
 int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pRef, int nMode) {
     FieldWalkmeshTriangleRecord* pTri;
     FieldWalkmeshVertexRecord* pVerts;
     VECTOR normal;
     u_long unusedFrame[2];  // dead: retail's frame is 8 bytes bigger than any store in it
+    s32 posX;
+    s32 posZ;
     s32 nSavedTri;
     s32 nFlagMask;
     s32 nPos;
@@ -2287,6 +2294,8 @@ int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     return -1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007C694);
+
+
 
 
 
