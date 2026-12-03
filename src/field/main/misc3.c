@@ -138,6 +138,27 @@ extern s16 D_800AFB08;
 // -G8), 93.66 under gcc-2.6.0, 81.90 under cdk -G0 - the residual `li a0,0x2`
 // hoisted above the third light's block is the same gcc 2.7.2 scheduling wall in
 // every preset, so this park is not a compiler mismatch.
+// Round 597 (redo lane) re-measured the park body at 98.45% / 668 / 167 and closed the
+// BLOCK-BOUNDARY axis on it. What the stream needs is BOTH halves at once: a0 held by
+// the constant across the 20-insn copy (so the copy loads take v0/v1/a2/a3) AND the copy
+// group scheduled BELOW the third colour's `sll`/`lui`/`sh`. Every barrier position that
+// pins the copies also frees a0, and every body that blocks a0 lets the copies float up:
+// (1) plain `pLights[1] = pLights[0]; pLights[2] = pLights[0];` with NO barrier -> 95.24
+//     / 668 / 167. This is the closest structurally: the `li a0,0x2` IS hoisted to the
+//     block head and the skip IS in the jal slot, and the only residual is that sched2
+//     moves all ten copy insns above the last colour's `sll`/`sh` (copy loads in
+//     v1/a2/a3/t0 because v0 still holds the colour), i.e. 43 differing lines.
+// (2) empty `do { } while (0);` between the colour store and the copies, copies + call in
+//     the one block -> 97.26 / 668 / 167 (23 lines) with or without the `pData++` before
+//     the copies: a0 free again (copy loads v0/v1/a0/a2), skip in the lhu slot.
+// (3) the colour store moved INSIDE the barrier together with the copies and the call ->
+//     94.88 / 668 / 167 (45 lines): the li does hoist and a0 stays blocked (v1/a2/a3/t0),
+//     but the copies then float above the sll/sh from inside the same block.
+// So the pin and the register are exclusive through the barrier, and (1) is the one body
+// worth a fresh idea: something other than a block boundary that keeps the copy group
+// below the colour store (a scheduling dependency, not a label). Not the permuter
+// (round 479: PERMUTER_NONE base=260 best=260) and not a preset (screen above).
+// Round 597 (redo): 98.45% / 668 bytes (retail 672 / 168 insns, this body 167).
 /*
 void func_8006FDEC(s16* pData) {
     FieldLight* pLights;
@@ -215,6 +236,8 @@ void func_8006FDEC(s16* pData) {
     SetTransMatrix(&g_Scene.worldToScreenMatrix);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc3", func_8006FDEC);
+
+
 
 
 
