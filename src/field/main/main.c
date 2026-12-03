@@ -102,6 +102,11 @@ extern FieldUITextureRect D_800ADC44[];
 // with the four adds, base's ref count only reaches about 8 (priority 3*8/76 = 0.32) against pX's
 // 2*7/34 = 0.41, so base would still land 5th - retail's own six-register hand-out is not predicted by
 // the refs/live formula either, i.e. residual 1 is not a ref-count question. Park stands.
+// ROUND 620 re-measure: unparked and diffed, still 88.91% / 432 bytes / 108 insns against retail's 428 / 107 (111 vs 108 instructions, 59 differing lines) - the number above is current, and the FULL diff of this body says the residual is exactly the two items the notes already name plus nothing else:
+// - the 3 missing adds: this body has ONE 'addu v1,s5,s1' and reads y/clutX/clutY/clutWidth off it ('lh a2,2' / 'lh a3,4' / 'lh v0,6' / 'lh v0,8' all (v1)), where retail has 'addu v0,s2,s0' / 'addu v1,s2,s0' / 'addu a0,s2,s0' / 'addu t0,s2,s0' with one 2/4/6/8 disp off each. The source structure matches retail's three-walker shape exactly (pX at +0, base+offset for the middle four, pHeight at +0xA, pEntry), so the adds are the only structural gap.
+// - the 6-register hand-out is a full MIRROR, not a rotation: retail base=s2 pX=s3 pHeight=s4 offset=s0 pEntry=s1 i=s5; this body base=s5 pX=s2 pHeight=s3 offset=s1 pEntry=s0 i=s4. Read the -dl numbers in the note above before spending a spelling on it.
+// - the RECT tail differs only in scheduling: retail emits 'li v0,0xFB' before 'sh zero,0(a0)' and this body fills the loop's bnez slot with 'li v0,0xFB'; retail's dead 'addiu s1,s1,-4' in the StoreImage delay slot has no C.
+// No new spelling tried this round; the four-adds lever (levers.md, 'a-duplicated-source-level-sum-is-folded-before-loop-c-sees-it') is settled on this function.
 /*
 void FieldLoadUITextures(void) {
     u8* pBase;
@@ -149,6 +154,8 @@ void FieldLoadUITextures(void) {
     HeapFree(g_GameUITextureFileBuffer);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", FieldLoadUITextures);
+
+
 
 
 
@@ -641,6 +648,10 @@ void FieldUpdateFrame(void) {
 // value=input/const=1 allocno order is fixed by which of the two is allocated first - it was never
 // reversed by any source shape. Parked at the best measured body.
 // 96.67%
+// ROUND 620 re-measured 96.67% / 120 bytes / 30 insns (best; unchanged). Three untried shapes, none a new best:
+// - single-exit 's32 result; result = 0; nested ifs; result = tern; return result;' with '? -1 : 0' = 96.00% / 120 bytes, 20 differing lines, BUT it is the only body that reproduces retail's DELAY SLOTS exactly ('move v0,zero' in the first bne slot and 'nop' in the second bnez slot, against this park's second 'move v0,zero'); its whole allocation is rotated one place (guards in v1/v0, result in a0 against retail's result v0, guards a0/v1) and the arm costs 'negu a0,v0 / move v0,a0'. Same body with '-(...)' instead of the ternary = 96.00% / 20 lines with the extra second move back.
+// - the same with 'return <tern>' in the arm (direct return, so the tail lands in v0 exactly): 91.50% / 128 bytes / 32 insns, a second exit and its 'j'.
+// So the source is a single-exit result local whose arm is a TERNARY, and the residual is that cc1 gives result the LAST of v0/v1/a0 instead of the first. For the next lane: the 6-register rotation question here is a caller-saved one, so the 'written into the else arm' direction of the levers.md entry 'a-flag-defaulted-before-an-ifelse-vs-set-in-both-arms' is the untested axis (the ternary park defaults before the if; putting 'result = 0' in an else arm is the other spelling).
 /*
 s32 func_80077E10(void) {
     int new_var;
@@ -651,6 +662,8 @@ s32 func_80077E10(void) {
     return -((FIELD_ACTORS[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) != 0);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077E10);
+
+
 
 
 
