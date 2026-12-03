@@ -2688,6 +2688,13 @@ void SoundInitializeAudioManager(AudioManager* manager) {
 // around the load+store pair alone (2.6.0 keeps the label, round 523) does not pin it - consistent with
 // h-a-do-while-wrap-helps-by-presence-not-granularity, i.e. the sink is sched2's and the barrier's granularity
 // is not a knob. Do not re-enter without a way to make the store keep its source position.
+// Round 627 re-measured the un-parked body: 95.14% / 544 bytes / 136 insns / 24 differing lines, the same one
+// cause, and closed three more axes on it: the typed-struct spelling of the soundId load
+// ('((SoundSeqHeader*)pSeqData)->unk10', round 496's sched2-re-rank lever) is byte-identical at 95.14; an
+// 'AudioEnvelope* pEnvelopes = pElement->envelopes;' local for the zero loop, aimed at retail's EARLY
+// 'addiu a0,s1,96' at cluster position 4, folds back into the same stream at 95.13 (the base is still the late
+// $v1); and a do{}while(0) around the cluster's FIRST HALF only (status_flags..soundId) is 94.55 / 48 lines and
+// mirrors the callee-saved pair (i $s3 / voice $s5), so the barrier is not direction-controlled on either half.
 /*
 void func_8003B424(AudioManager* pManager) {
     s32 count = pManager->elementCount;
@@ -2784,6 +2791,8 @@ void func_8003B424(AudioManager* pManager) {
     pManager->activeElementMask = aliveBits;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
+
+
 
 
 
