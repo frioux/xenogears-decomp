@@ -363,7 +363,7 @@ typedef struct {
 
 extern FieldActorModelSlots g_FieldModelSlotScratch;
 
-// PARKED 93.37% (428 bytes / 107 insns = retail's EXACT size, frame 0x58, saves s0-s7 + ra) - round 588.
+// PARKED 93.38% (428 bytes / 107 insns = retail's EXACT size, frame 0x58, saves s0-s7 + ra) - round 598.
 // THIS ROUND FOUND THE LOOP'S ENTRY STRUCTURE, worth 84.59 -> 93.37 with no change to the loop body's
 // instruction set. Retail's four walker initialisations (lui s6 %hi(dataBuffers), lui s5 0xfc,
 // li s4 0xfc, addiu s7,s0,-120) and `move s2,s7` sit AFTER the loop's entry `blez`, not in the
@@ -453,6 +453,19 @@ extern FieldActorModelSlots g_FieldModelSlotScratch;
 //    spellings, so that dead list covers the cast-sum form too; retail's 'addiu v1,s7,32' cannot be
 //    bought that way. The symbolic 'g_FieldModelSlotScratch.animationIds[i]' stays (3 insns through
 //    '$at', retail's 3 through a register).
+// ROUND 598: swept the `do { } while (0);` BLOCK-BOUNDARY CLASS one statement at a time (the one axis
+// the notes above had never tried alone). It is DEAD here in every position, and the reason is
+// mechanical: a barrier pins the argument-setup value across it and costs a saved register, so the
+// frame goes 0x58 -> 0x64 (444 bytes). Positions and scores: after the sprite-base assignment 71.22,
+// after the call 83.08, after `pData++` 83.35, after `nRow++` 84.69, after HeapFree 83.42, after
+// `clut += 0x10000` 89.96 / 424 (4 bytes SHORT, so unlinkable). The same register cost kills hoisting
+// the effects byte into a source local read before the call (`nEffectsOffset`): 71.96 / 444 / 111.
+// One marginal new best, and it is what this park now holds: `nRow++` MOVED TO THE END of the loop
+// body (after `i++`) scores 93.38 with the same 20 differing lines - it only swaps the s4 and s6
+// increments between the two `jal` delay slots (ours: `addiu s2,s2,8` in the func_801E742C slot then
+// `addiu s4,s4,1` in the HeapFree slot; retail: s6 then s3, with s4's increment at the loop head).
+// So the three early instructions (s4++, `sw s2,32(sp)`, s2+=8) are still unfixed and this is the same
+// wall: pure sched2 placement plus the `$at` vs register spelling of the animationIds base, not source.
 /*
 void func_80077AB4(void) {
     FieldActorModelSlots* pSlots;
@@ -488,12 +501,12 @@ void func_80077AB4(void) {
                               (s16)(0x240 - ((i + ((u8*)&g_FieldEffects)[0xEB + nRow]) << 6)), 0x100, 0,
                               clut >> 16, pVector);
                 pData++;
-                nRow++;
                 HeapFree((void*)*pSpriteBuf);
                 g_FieldModelSlotScratch.animationIds[i] =
                     *(s16*)((u8*)g_FieldActorModelPointers[i] + 0x1C);
                 clut += 0x10000;
                 i++;
+                nRow++;
             } while (i < pSlots->slotCount);
         }
         HeapChangeCurrentUser(8, NULL);
