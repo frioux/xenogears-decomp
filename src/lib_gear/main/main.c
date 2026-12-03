@@ -3752,6 +3752,22 @@ typedef struct {
 // Not a preset question: the div-guard shape is this unit's own (2.6.0 + --expand-div)
 // and both checked divisions (break 7, li -1/bne/lui 0x8000/bne/break 6) are present in
 // the 565 body already; the same body stalls identically in battle/main/misc23.
+// Round 603 re-measured this park from the un-parked body under the unit preset: 565 of
+// retail's 569 instructions, 2260 bytes against 2276, frame 0x138 against 0x130, objdiff
+// 71.13% - identical to the round-554 numbers, so the note above still describes the best
+// body. Nothing this round beat it.
+// SIGNATURE IS NOT THE PROBLEM (checked and closed): retail's incoming-argument base is
+// frame_size + 0x10 (its .frame args=16), so its word reads at 0x140/0x144/0x148/0x14C
+// are texX/texY/texZ/numSections = args 5-8, its six u16 reads at 0x150-0x164 are
+// tileX/tileY/uSpan/vSpan/clutX/clutY = args 9-14, and its six u8 reads at 0x168-0x17C
+// are the colour args 15-20: exactly the prototype this body has. The apparent 'four
+// unused arguments' (nothing reads 0x130-0x13C) is that 0x10 offset, not a wider
+// signature - do not widen the prototype.
+// numSections is 32-bit: retail copies its incoming slot to the home slot with lw/sw
+// (0x14C -> 0x18), not lhu/sh, so the sibling battle/main/misc23 park's 's16 numSections'
+// gain (565 -> 567 there) does not reproduce here (measured 70.38% with no frame or
+// allocation change, see above).
+// The residual stays what the note above names: which values get the ten saved registers.
 /*
 void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
     s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0, u8 green0,
@@ -3944,9 +3960,6 @@ void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s
     }
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E1A14);
-
-
-
 
 
 
