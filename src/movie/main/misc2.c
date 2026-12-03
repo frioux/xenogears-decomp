@@ -978,6 +978,7 @@ typedef struct {
 // Frame/locals (measured, reusable): one 0x2A0 local (MovieRenderLocals) at sp+0x38 puts clearRect on 0xC8 and moveRect on 0x2D0; Vsync is int Vsync(int); g_MovieVerticalOffset is stored 32-bit and read lhu twice; D_800773A0 is lw in (0xF0-x)/2 and lh as the argument; `(u16)(*(u16*)&g_MovieVerticalOffset + 0xF0)` is the +0xF0 argument (retail's andi 0xffff proves the sum stays narrow); the tail is ONE return with `if (g_MoviePrevDrawBufferIndex == 0) { ...tail... } return 0;`, which reproduces retail's bnez-with-move-v0-zero slot.
 // Preset is right: 2.6.0 (unit) 94.35, gcc-2.7.2-psx 84.49, gcc-2.7.2-cdk-psx compile-failed. No twin (twin_for.py).
 // RESIDUAL 1 re-measured (round 543): the tell is now proven - a loop.c-hoisted INVARIANT or a strength-reduced GIV init lands AFTER the for-condition's hoisted divide, a plain source statement lands BEFORE it. Retail's pointer/counter inits are after, so they are not source statements before the loop; but every giv spelling that puts them there costs more than it wins. Measured: (a) `nFrames = nRate / 10;` before the three inits, loop bound `i < nFrames` = 275 insns / 93.95% (the divide folds to `subu s6,v0,v1`); (b) the two pointer inits moved INSIDE the loop body (loop.c hoists them; semantics unchanged since they are only ever initialised once) = 274 insns / 93.70%, and only nCounter's `li` stays misplaced; (c) `g_MovieFrameStamps[i * 2]` / `D_800773BC[i * 2]` indexing with nCounter as the guard alone = 277 insns / 93.44%, BUT its preheader shows the right order - `blez v0 / move i / move nFrames / move s1,s8` - because the giv init is a copy of a base gcc CSEs out of the OUTER loop into s8, which is the one extra insn (and it stops strength-reducing the second array, which falls back to `lui at / addu at,at,v0 / sw v1,0(at)`). So retail's plain `lui+addiu %lo` with no shared base is a hand pointer; the mechanism that would place it after the divide is the one that also adds the s8 copy. Declaration order of i/nCounter/locals: byte-identical 94.35 (not a knob).
+// ROUND 584 re-measure: un-parked and re-scored the round-543 body unchanged - 94.35%, 276 vs 276 insns, 1104 bytes = retail's exact size, 66 differing lines, all of them the two init-placement residuals below. No edits made this round and no repark note changes: the two levers (a-divide-in-a-for-condition-hoists-with-a-copy-into-the-count, g-biv-init-and-latch-move-together) already name this function with the measured negatives, and both residuals are compiler init placement, not spelling.
 /*
 s32 func_80076488(void) {
     MovieRenderLocals locals;
@@ -1085,6 +1086,8 @@ s32 func_80076488(void) {
     return 0;
 }*/
 INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80076488);
+
+
 
 
 void MovieRequestFrame(u16 arg0, s32 arg1, u16 arg2) {
