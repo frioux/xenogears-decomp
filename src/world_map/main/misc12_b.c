@@ -921,6 +921,22 @@ s32 WorldMapModeInitActorAngleSets(s32 idx) {
 // s32 (blez, sra), pCameraPathHeights s16* and 0x64 s32 (the angle track pointer), both
 // indexed by the path point.
 // ROUND 583 re-measured 91.99 -> 93.27 (976 bytes / 244 insns against retail's 992 / 248, FOUR short, 88 differing lines): the park's stated blocker was wrong - g_WorldMapCameraRot is a per-file extern in THIS file (line 61), not a shared header, so the round-474/497 array-decay alias applies: 'extern s16 g_WorldMapCameraRotArr[] __asm__("g_WorldMapCameraRot");' + 'pRot = g_WorldMapCameraRotArr;' at both sites is what puts the address in a register the way retail's 'lui/addiu a3' does. Left: the body is now 4 instructions SHORT, so it cannot link; the two visible halves are (a) the shared tail's const 1: retail 'li v0,1 / sw v0,80(s0)', ours 'sw s2,80(s0)' (cse'd with nRet's 1), and (b) state-1's 'sw a0,80(s0)' plus a 'lw v1,80(s0)' reload where retail stores after 'sh zero,34(s0)' with no reload. A further round should move nRet's '= 1' below the switch so the constant is not shared, then re-count bytes.
+// ROUND 601 did exactly that and pinned where the 4 missing instructions are: ONE 'li v0,1' plus
+// THREE maspsx load-delay nops, and each variant of the constant fix trades one for the other:
+//   nRet = 1 moved to the END of the function        -> 968 / 242 / 93.12 (loses the top 'li s2,1')
+//   nRet = 1 after the command switch                -> 976 / 244 / 92.06 (the arm gets its
+//        'li v0,1 / sw v0,80(s0)', but the state switch then compares 'li s2,1; beq v1,s2')
+//   explicit 'pathStart:' label shared by cases 9/10 -> 968 / 242 / 90.48 (different block shape)
+//   'do{}while(0);' between 'stateTimer = 0' and 'unk50 = nPoint'
+//                                                    -> 976 / 244 / 92.66 (moves the 'sll v0,a0,2'
+//        and the unk50 store into retail's order, but not the register swap below)
+// Unchanged by all of them: the state-0 tail's two live values carry retail's registers the other
+// way round - retail loads g_WorldMapPathPointHeights[nPoint] into v1 and the re-read unk50 index
+// into v0 ('lw v1,0(at) / lw v0,80(s0) / nop / sll v0,v0,1 / addu v0,v0,s1 / sw v1,84(s0)'),
+// ours is exactly reversed, which is also why our copy has no load-delay nops (nothing waits on a
+// load). So the 4 instructions are the constant-1 cse tie plus this pair's allocator tie; no
+// source spelling found moves either without breaking the other. Any next handle: split the two
+// live values into separate temporaries so the refs x live-length order flips.
 /*
 s32 func_80091C18(s32 idx) {
     WorldMapPlayer *pPlayer;
