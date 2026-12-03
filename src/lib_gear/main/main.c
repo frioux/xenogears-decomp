@@ -1377,6 +1377,28 @@ typedef struct {
 // slot' and R496's default-copy, both work through a copy that ADDS a slot, and
 // retail here wants 16 unused bytes, not a used one); a 3-minute permuter run was
 // not spent because the body is below the 99% threshold.
+// R602: 97.42% / 4880 bytes / 1219 insns against retail's 4888 / 1222 (8 bytes and 3 instructions SHORT; the R592 body was 4892 / 1 over at 97.50).
+// The three surplus instructions are GONE and they were exactly the literal-path
+// high-byte sites: retail's 'lb 0x2(v1)' + 'sll 0x8' needs the OR to be done in a
+// 32-bit value, so the s16 rotation target must not narrow the shift operand.
+// Writing 'literal = low | (delta << 8); pJoint->rotation.vX = literal;' through a
+// shared 's32 literal;' local reproduces retail at all three sites (the translation
+// channel always matched because its destination is 32-bit). Measured dead on the
+// same body: 's16 literal' (back to lbu + sll 24 + sra 16), the inline form
+// (97.50 / 4892 / 1223, the R592 park).
+// What is left is now EXACTLY the three documented residuals and nothing else:
+// (1) retail's three 'move s6,s0' (ten sites over the function, three inside the
+//     STEP/MOVE_BASE arms' 'j' delay slots): pObject is copied to $s6 whenever an
+//     arm needs $s0 for a division result, which is register pressure our body does
+//     not have - R521 measured separate per-channel pointer locals as worse (95.46),
+//     R582 re-reading the field per channel costs 2 insns per channel, so 1219 + the
+//     3 copies = retail's 1222 exactly and no unexplained instruction remains.
+// (2) the four incoming arg home slots are assigned a0,a2,a3,a1 here against retail's
+//     ABI order a0,a1,a2,a3 (round-593 appendix in levers.md: every secondary
+//     reload offset in the body follows from it, one fact, not a register tie).
+// (3) the frame is 0xA8 against retail's 0xB8; the highest slot either body touches
+//     is 0x50, so retail's surplus is a backend reservation the C cannot name.
+// Both (2) and (3) have no known spelling; park on them.
 /*
 s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
     s32 result;
@@ -1401,6 +1423,7 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
     s32 moveY;
     s32 moveZ;
     s16 turnAngle;
+    s32 literal;
 
     result = 0;
     numChildren = pSkeleton->numChildren;
@@ -1444,7 +1467,8 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
                         delta = *(s8*)(pCursor + 1);
-                        pJoint->rotation.vx = low | (delta << 8);
+                        literal = low | (delta << 8);
+                        pJoint->rotation.vx = literal;
                     }
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
@@ -1457,7 +1481,8 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
                         delta = *(s8*)(pCursor + 1);
-                        pJoint->rotation.vy = low | (delta << 8);
+                        literal = low | (delta << 8);
+                        pJoint->rotation.vy = literal;
                     }
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
@@ -1470,7 +1495,8 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
                         delta = *(s8*)(pCursor + 1);
-                        pJoint->rotation.vz = low | (delta << 8);
+                        literal = low | (delta << 8);
+                        pJoint->rotation.vz = literal;
                     }
                 }
                 break;
@@ -1866,6 +1892,8 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
     return result;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DDBF8);
+
+
 
 
 
