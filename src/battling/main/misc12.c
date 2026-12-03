@@ -250,6 +250,10 @@ s32 BattleSetFlag10000IfAllSlotBitsSet(void) {
 // four dead stores (168 bytes / 42 insns, 73.13%), and a volatile u32* keeps all
 // five stores (184 bytes) but coalesces the whole chain into one register
 // (64.43%).
+// ROUND 610 re-measure: confirmed 86.96% at retail's exact 184 bytes / 46 insns. The only
+// residual is the four-store cluster's position, which lever.py h-sched2 shows is sched2's
+// choice, not the source's.
+
 /*
 void func_80088A40(void) {
     BattleOptionBits* pFlags;
@@ -265,8 +269,6 @@ void func_80088A40(void) {
     pFlags->difficultyLevel = g_BattleDifficultyLevel & 7;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088A40);
-
-
 
 void BattleApplyOptionWord(void) {
     u32 flags;
@@ -498,6 +500,10 @@ extern void BattleCaptureTimerCount(void);
 // callee-saved register (s4 save/restore) and 93.98% / 812 bytes / 65 differing lines. Any
 // spelling that keeps both loop loads alive needs a register retail does not spend, which is
 // why the direct -G0 lui+lw form is the only one that fits and cse then merges the two reads.
+// ROUND 610 re-measure: unchanged at 96.84% / 812 bytes / 203 insns against retail's 816 / 204.
+// New measured negatives this round, both complete compiles of this exact body:
+// - gcc-2.7.2-cdk-psx -G0 scores 47.91 (the unit is not a cdk unit) and gcc-2.6.0-psx -G0 scores
+//   96.84, identical to the unit flags, so the store/load residual is not a preset question.
 /*
 void func_80088E90(void) {
     DISPENV disp;
@@ -562,7 +568,6 @@ void func_80088E90(void) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088E90);
-
 
 void* BattleLoadArchiveEntry(s32 entryIndex) {
     void* pBuffer;
