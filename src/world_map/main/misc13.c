@@ -413,32 +413,35 @@ void WorldMapFreeMode4AreaNameString(void) {
     SystemStringFree(g_WorldMapMode4AreaNameString);
 }
 
-/* best: 65.59% (356 bytes vs retail 380 = 92 insns; ours 87). ONE residual: loop.c
-   hoists the three invariant products fr*t / fg*t / fb*t out of the pixel loop into
-   the row loop (a mult + mflo pair before the pixel-loop head for each), 3 mult +
-   3 mflo = exactly the 24 missing bytes; retail recomputes them per pixel. Everything
-   else is retail's: the four lhu re-reads of *pIn, the three sb stores into a 3-byte
-   u8 rgb[3] local (that is what kills the cse'd load and forces the re-reads - the
-   rgb values themselves come back from the register cse recorded for the store, there
-   is no lbu from the stack), srl ...15 (so t/s are u32; an s32 spelling emits sra),
-   bnez with no andi (so the zero test reads *pIn, not a u16 local), pIn reset per row
-   from pSrc while pOut is carried across both loops, and 0x1000 materialised in the
-   row loop.
-   The 69.59% / 316 byte / 79 insn body parked here before round 427 scores higher on
-   objdiff's alignment metric but is 30 bytes FURTHER from retail and lacks the reload
-   and sb structure; it is in git at commit 95f975b4 if a later lane wants to compare.
-   Tried and measured on the reload body: pFactors[k] inline in the pixel loop 65.81
-   (368 bytes, 90 insns - the products stay in the loop because a memory load is not
-   hoistable, but three lbu appear); the products as three statements into a u32
-   accumulator 65.59, byte-identical; t*fr operand order 65.59; u8* vs u16* parameters
-   65.59 (keep u8*, it is what misc8/misc15 declare); s32 fr/fg/fb locals 61.69 (older
-   measurement); u8 factor locals 60.22. Not a preset question: gcc-2.6.0 58.52, and
-   gcc-2.7.2-cdk does not compile the body.
-   Next attempt: find the spelling loop.c refuses to hoist for an invariant product of
-   two registers that is used once in a nested conditional block.
-   Round 551: a `*(volatile u16*)pOut` destination (both arms, same 92-insn retail
-   stream) does NOT stop the hoist - the three pairs are still in the row loop, 89
-   insns / 360 bytes - so the pixel loop is not skipped because of a volatile access. */
+/* best 92.23% (380 bytes = retail's 380; 92 instructions = retail's 92; frame 40 and
+   the saved set s0-s4 identical). What closed 65.59 -> 92.23, all measured:
+   - The pixel loop is a GOTO loop: `j = 0; if (j < 0x100) { scan: ...; j++; if (j <
+     0x100) goto scan; }`. Without a LOOP_BEG note loop.c no longer hoists the three
+     invariant products fr*t / fg*t / fb*t into the row loop, which was the whole
+     24-byte / 6-insn gap. 65.59 -> 87.76.
+   - `full = 0x1000;` is its own local assigned before the outer loop and the weight is
+     `s = full - t` inside it: loop.c hoists the constant into the preheader and
+     global-alloc gives it callee-saved s2 (`li s2,4096` / `subu t3,s2,t1`), retail's
+     shape. As the literal `0x1000 - t` it stays a per-row caller-saved `li v0,4096`
+     (87.92). 87.76 -> 92.11.
+   - Loop increments written j++, pIn++, pOut++ (retail's order). 92.11 -> 92.23.
+   Residual is one whole-function register mirror, not a spelling: retail keeps i in t7,
+   j in t4 and pOut in t5 (its prologue `move t5,a1` survives) and so has a1/t6/t2/t0/
+   v1/s4 free for the three product pairs and the OR accumulator; this body coalesces
+   pOut into the a1 parameter and shifts everything (i=t5, j=t3, t=t0, s=t2, fg=a0,
+   accumulator=v1). Retail also fills the last lhu's load delay with `srl a1,a1,0xf`
+   where this body emits a nop - that nop plus retail's extra `move` is why the sizes
+   agree. Retail's OR order (mask, R, G, B) IS this body's.
+   Tried, all still 380 bytes / 92 insns / 92.23: the OR chain into a named `u16 out`
+   local; pOut assigned before the factor loads instead of after; `s = t; s = full - s;`;
+   `u16*` vs `u8*` parameters. Permuter 4 min -j 2: PERMUTER_BETTER base=881 best=602,
+   but its candidate reuses the `full` variable for the blue channel inside the loop (a
+   second row would then compute s from blue), so it is wrong code - rejected.
+   Not a preset question: gcc-2.7.2-cdk 72.72, -G0 92.23 (same body).
+   Earlier rounds' measurements on the pre-goto bodies: pFactors[k] inline in the pixel
+   loop 65.81, products into a u32 accumulator 65.59, t*fr order 65.59, s32 fr/fg/fb
+   locals 61.69, u8 factor locals 60.22, volatile destination 65.59 with the hoist still
+   present, gcc-2.6.0 58.52, gcc-2.7.2-cdk did not compile them. */
 /*
 void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
     s32 i;
@@ -451,16 +454,20 @@ void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
     u8 rgb[3];
     u16* pIn;
     u16* pOut;
+    u32 full;
 
+    full = 0x1000;
     fr = pFactors[0];
     fg = pFactors[1];
     fb = pFactors[2];
     pOut = (u16*)pDst;
     for (i = 0; i < count; i++) {
         t = (i << 12) / count;
-        s = 0x1000 - t;
+        s = full - t;
         pIn = (u16*)pSrc;
-        for (j = 0; j < 0x100; j++) {
+        j = 0;
+        if (j < 0x100) {
+        scan:
             if (*pIn == 0) {
                 *pOut = *pIn;
             } else {
@@ -471,12 +478,16 @@ void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
                         (((rgb[1] * s + fg * t) >> 15) << 5) |
                         (((rgb[2] * s + fb * t) >> 15) << 10);
             }
+            j++;
             pIn++;
             pOut++;
+            if (j < 0x100) goto scan;
         }
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_800931D8);
+
+
 
 
 
