@@ -551,7 +551,7 @@ extern s32 g_FieldScriptCounter;
 extern s32 g_FieldStreamReadyFlag;
 extern s32 g_FieldScriptRoutineRunning;
 extern s32 g_FieldRequestCode;
-extern s16 D_800AF93A;
+extern s16 g_CamInterpolationRate;
 extern s16 g_FieldScriptRenderContextIndex;
 extern void* g_FieldScriptMemoryArray[] __asm__("g_FieldScriptMemory");
 extern s16 g_FieldScriptRenderContextIndexSlots[] __asm__("g_FieldScriptRenderContextIndex");
@@ -744,7 +744,7 @@ void FieldResetState(void) {
         pSlot[i] = fillValue;
     }
 
-    D_800AF93A = 0x1000;
+    g_CamInterpolationRate = 0x1000;
     g_FieldFadeIsWhite = 1;
     pIndex = g_FieldScriptRenderContextIndexSlots;
     *pIndex = 0x720;

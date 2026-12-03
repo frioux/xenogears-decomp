@@ -2161,7 +2161,7 @@ typedef struct {
     u32 w0, w1, w2, w3;
 } PartyDataChunk; // Size: 0x10
 
-void func_8008BF38(int partyIndex) {
+void FieldPartyShiftSlotDown(int partyIndex) {
     int characterId;
     ActorData* pActor;
     void* pSprite;
@@ -2270,7 +2270,7 @@ void func_8008C180(int partyIndex) {
 
 extern int FieldCharacterIdToPartyId(int characterId);
 extern void func_8008C180(int partyIndex);
-extern void func_8008BF38(int partyIndex);
+extern void FieldPartyShiftSlotDown(int partyIndex);
 
 // The three party slots held by g_GamePartyMembers / g_GamePartyMemberSkins.
 // Spelled through a struct pointer because the array form makes cc1 materialise the
@@ -2397,14 +2397,14 @@ void FieldScriptRemovePartyMemberSlot(void) {
                 g_pGameState->gearRide[1] = g_pGameState->gearRide[2];
                 g_pGameState->gearRide[2] = 0;
                 func_8008C180(0);
-                func_8008BF38(0);
-                func_8008BF38(1);
+                FieldPartyShiftSlotDown(0);
+                FieldPartyShiftSlotDown(1);
                 break;
             case 1:
                 g_pGameState->gearRide[1] = g_pGameState->gearRide[2];
                 g_pGameState->gearRide[2] = 0;
                 func_8008C180(1);
-                func_8008BF38(1);
+                FieldPartyShiftSlotDown(1);
                 break;
             case 2:
                 g_pGameState->gearRide[2] = 0;

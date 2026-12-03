@@ -21,9 +21,9 @@ typedef struct {
     /* 0x0 */ u8 kind[16];
 } WorldMapTileKindRow; // Size: 0x10
 
-// One 0x28-byte world map primitive packet at D_8009D2B8. The first word is the
+// One 0x28-byte world map primitive packet at g_WorldMapAreaNamePanelPrim. The first word is the
 // display-list tag (its top byte is the packet length, set by the assembler's
-// setlen); the rest is written field by field through the D_8009D2B8+ offsets.
+// setlen); the rest is written field by field through the g_WorldMapAreaNamePanelPrim+ offsets.
 typedef struct {
     /* 0x00 */ u32 tag;
     /* 0x04 */ u8 unk4[0x24];
@@ -121,7 +121,7 @@ extern int rsin(int a);
 
 // The world map frame render context g_WorldMapRenderContext points at: partial view of the
 // two ordering table heads it fills each frame (the same view misc4.c and misc7.c
-// declare); a head's first word is the packet this unit's D_8009D2B8 entry links in.
+// declare); a head's first word is the packet this unit's g_WorldMapAreaNamePanelPrim entry links in.
 typedef struct {
     /* 0x00 */ u8 unk0[0x70];
     /* 0x70 */ WorldMapPrim *pOt[2];
@@ -156,7 +156,7 @@ extern WorldMapRenderContext* g_WorldMapRenderContext;
 extern u8* g_WorldMapStringTable;
 extern s32 g_WorldMapPrimPacketIndex;
 extern s16 g_WorldMapMode4AreaId;
-extern WorldMapPrim D_8009D2B8[];
+extern WorldMapPrim g_WorldMapAreaNamePanelPrim[];
 extern u8 D_8009BDCC;
 extern u16 D_8009D2C0;
 extern u16 D_8009D2C2;
@@ -256,7 +256,7 @@ void WorldMapFreeAreaNameString(void) {
 // only reachable through the declaration (levers.md k-unbounded-array-extern-global).
 // Presets: 2.6.0 91.17 (and five matched functions drop to 99.4-99.9), 2.7.2-cdk 91.17
 // (most matched functions 84-100), -fschedule-insns on the unit .i leaves the li order
-// unchanged. The tail is a 0x28-byte struct copy (D_8009D2B8[1] = D_8009D2B8[0];) and the
+// unchanged. The tail is a 0x28-byte struct copy (g_WorldMapAreaNamePanelPrim[1] = g_WorldMapAreaNamePanelPrim[0];) and the
 // 21 scalar stores really are through the absolute D_8009D2Bx symbols (retail uses lui at
 // + store per site, never a base register), so a typed WorldMapPrim field spelling of them
 // would change the code - leave them as symbols.
@@ -285,7 +285,7 @@ void WorldMapFreeAreaNameString(void) {
 // unchanged. The 21 scalar stores really are through the absolute D_8009D2Bx symbols
 // (lui at + store per site, never a base register), so a typed WorldMapPrim field
 // spelling of them would change the code - leave them as symbols. The tail is a
-// 0x28-byte struct copy (D_8009D2B8[1] = D_8009D2B8[0];).
+// 0x28-byte struct copy (g_WorldMapAreaNamePanelPrim[1] = g_WorldMapAreaNamePanelPrim[0];).
 // Round 601 re-measured: 98.05 (480 bytes = retail 480, 120 insns both), 16 differing
 // rows, ALL of them li placement - the store order, the constant registers' roles and
 // the tail copy are retail's. What the sequence says: retail's source store order IS the
@@ -297,7 +297,7 @@ void WorldMapFreeAreaNameString(void) {
 // separates them, and both -fschedule-insns and -fschedule-insns2 (measured this round
 // with the unit's own cc1 on the unit .i, raw cc1 stream, no maspsx) leave the li/store
 // order byte-for-byte unchanged, so no flag on this compiler separates them either.
-// The 21 absolute stores are ONE POLY_FT4 at D_8009D2B8 (r,g,b at 0xBC-0xBE, code by
+// The 21 absolute stores are ONE POLY_FT4 at g_WorldMapAreaNamePanelPrim (r,g,b at 0xBC-0xBE, code by
 // SetSemiTrans, x0/y0 0xC0/0xC2, u0/v0 0xC4/0xC5, clut 0xC6, x1/y1 0xC8/0xCA, u1/v1
 // 0xCC/0xCD, tpage 0xCE, x2/y2 0xD0/0xD2, u2/v2 0xD4/0xD5, x3/y3 0xD8/0xDA, u3/v3
 // 0xDC/0xDD) with the quad (0x98,0x70) (0x128,0x70) (0x98,0xB4) (0x128,0xB4) and uv
@@ -337,8 +337,8 @@ s32 func_80092DF8(void) {
     D_8009D2BE = 0x80;
     D_8009D2CE = GetTPage(0, 0, 0x380, 0x100);
     D_8009D2C6 = GetClut(0x130, 0x1E4);
-    SetSemiTrans(D_8009D2B8, 1);
-    D_8009D2B8[1] = D_8009D2B8[0];
+    SetSemiTrans(g_WorldMapAreaNamePanelPrim, 1);
+    g_WorldMapAreaNamePanelPrim[1] = g_WorldMapAreaNamePanelPrim[0];
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80092DF8);
@@ -414,7 +414,7 @@ s32 func_80092FD8(s32 index) {
     }
     func_80034888(g_WorldMapMode4AreaNameString, (u32)g_WorldMapRenderContext->pOt[0], (u32)g_WorldMapPrimPacketIndex);
     if (pSlot->state == WORLD_MAP_SLOT_STATE_NAMED) {
-        pPrims = D_8009D2B8;
+        pPrims = g_WorldMapAreaNamePanelPrim;
         pPrim = &pPrims[g_WorldMapPrimPacketIndex];
         tag = pPrim->tag;
         tag = (tag & 0xFF000000) | (g_WorldMapRenderContext->pOt[0]->tag & 0xFFFFFF);
