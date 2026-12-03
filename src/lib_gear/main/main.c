@@ -5295,127 +5295,50 @@ void SoundAddSedsEntry(void* pEntry);
 extern ModelFileHeader* g_LibGearModelFile;
 extern s32 g_LibGearMeshSlot;
 
-// Round 606: 96.22 -> 98.35% (2280 bytes / 570 insns = retail's exact SIZE, 20 differing
-// lines, all of them statement placement). Two findings, both structural, and both retire the
-// "allocator wall" conclusion of rounds 589-591:
-// (1) ONE POINTER VARIABLE. Retail's resource-record reads and its material cursor are the same
-// pseudo, so the header fields are indexed through the cursor (a ModelResource* cast of pCur)
-// and the cursor advance is `pCur += 10` - one `addiu s2,s2,0x14` in place, no second register,
-// which merges the whole buffer view into ONE allocno whose reference count is why that chain
-// wins $s2. That alone fixed the entire callee-saved map (pResource-chain $s2, pModel $s3,
-// pArchive $s4, pMeshSource $s5, pModelFile $s6) - 96.22 -> 97.78 with 369 -> 75 differing
-// lines. A real source bug fell out of it: the material-section loop's first store is the
-// SVECTOR pad slot (+0x6, the section's joint), not Temp9Section::y (+0xA).
-// (2) THE FLAG REUSES THE POLY LOOP COUNTER `i` (s32), and that is what reproduces retail's
-// sext. `i = 0/1` in the if/else, `i` passed to func_8002DDE4 (s16 parameter, so the value is
-// truncated through a HI subreg) and `i` reused by the `for (i = 0; i < 2; i++)` poly loop
-// below: the allocno then spans the region and gets the SAVED register $s4 that pArchive
-// vacates, and gcc no longer proves the joined value is 0/1, so the argument keeps retail's
-// `sll a1,s4,16 / sra a1,a1,16` instead of folding to `move a1,v0`. That was the missing
-// instruction: 2276/569 -> 2280/570, i.e. this body is now retail's exact size. A FRESH s32
-// local does not work (gcc coalesces the value straight into a1, 96.91), and reusing pPool
-// works but rotates pArchive to $s1 (97.10).
-// RESIDUAL, four statement placements, no size or register difference left: (a) retail's
-// `pCur += 10` sits INSIDE the numModelListEntries test (beqz + nop, then addiu s2,s2,20) while
-// this body runs it before the test (addiu in the beqz slot) - moving it inside the if measured
-// 98.53 but +4 bytes (571 insns, 2284), so the moved form cannot link; (b) the pWadTable reload
-// (lw 136(sp)) and (c) the `move a0,s1` for the material call sit a few instructions later in
-// retail; (d) retail merges the last cursor read with the post-call pCur++ into one
-// `addiu s2,s2,4` and spends the freed slot on the `nop` after `lbu 0x10D(s3)`, where this body
-// keeps two +2 adds and puts `addiu s4,s4,1` (i++) in that slot. Round 606 measured dead: s16
-// u16/u8 types for the flag, dropping all (s16) casts at the call (byte-identical - keep it,
-// the extern's s16 params do the conversion), pResource++/pCur=(u16*)pResource as two
-// statements (identical, no coalesce: the single variable is what merges them).
-
 // Builds a gear model from its archive entry into g_LibGearModels[modelIndex].
 // offsetX..offsetW shift the material records' texture coordinates, and
 // pPosition, when given, places the root joint.
-// Parked at 95.76% (objdiff: 2276 bytes against retail 2280, 569 insns against
-// 570). Wins this round: (1) the 14th argument of func_801E1A14 is (s16)offsetW,
-// not offsetY - giving offsetW its fourth use makes gcc SPILL it to retail's 0x80
-// slot (frame 200 -> 208, callee-saved set then identical), 90.47 -> 92.31;
-// (2) g_LibGearModelFile is assigned straight from HeapAlloc (no local copy) and
-// pWad walks the table base with pWad[2], 92.31 -> 94.08; (3) the joint-pool
-// address is a local live across both calls, the pool block binds pAnimTables
-// before storing pSoundBank1 (one pSource load, not two), and the tail if/else is
-// negated so the realloc arm is the fallthrough, 94.08 -> 95.76.
-// RESIDUAL, three named constructs: (a) isFlat's flag test - retail has
-// andi v0,v0,0x4 / sltiu s4,v0,1 and sign-extends the result for the argument,
-// mine gets the bit-test fold srl v0,v0,0x2 / xori v0,v0,0x1 / andi a1,0x1 and a
-// shorter argument tail; this is the one missing instruction; (b) the pWadTable
-// load and the pEntry copy are hoisted a few instructions above where retail has
-// them; (c) retail leaves a nop in the delay slot of the numModelListEntries beqz
-// where mine puts the following addiu. Tried: == 0 vs ! for isFlat (same fold),
-// the pool address inline vs in a local, the pSource if/else both ways, indexed
-// vs pointer material loops.
-// Round 589 re-measured this body at 95.76% (2276 / 569, retail 2280 / 570) and the
-// three residuals are one: retail keeps isFlat in a SAVED register ($s4: its default
-// addu s4,zero,zero sits in the bnez delay slot, the test is andi+sltiu, and the
-// (s16) cast sign-extends out of s4 through sll/sra into a1), while mine computes the
-// value inline into a1 in 3 instructions. A saved register spent on that block-local
-// shifts the whole callee-saved hand-out by one: retail pResource=$s2 pModel=$s3
-// pArchive=$s4 pMeshSource=$s5 pModelFile=$s6 against mine pModel=$s2 pArchive=$s3
-// pMeshSource=$s4 pModelFile=$s5 pResource=$s6, i.e. pResource comes LAST although
-// retail's own stream gives it fewer references than pModel, so that map is not
-// monotone in global-alloc's ref quotient and no body emitting these instructions
-// reproduces it. Measured dead this round: isFlat as u16 (95.62, same fold, same 569),
-// (flags & 0x4) == 0 (byte-identical), (flags & 0x4) ? 0 : 1 (byte-identical),
-// pResource declared first among the locals (byte-identical - 2.6.0 does not order by
-// declaration). A 4-minute permuter run (1533 iterations, base=2573 best=2188) found
-// only moving pCur++ from before the section loop to after it, which is WRONG CODE:
-// retail's jal slot holds addiu $s2,0x4, the coalesced last-u8-read +2 plus the skip.
-// Next axis if anyone retries: a spelling that makes isFlat a saved-register global
-// allocno (its range ends at the func_8002DDE4 call), not the register names.
-// Round 591 named the MECHANISM of (b): gcc keeps pResource and pCur as two allocnos, and
-// pCur (many refs, short-ish range) wins $s0 while pResource (10 refs, long range) gets the
-// LAST saved register $s6, so the whole map is one off. Retail's single `addiu $s2,$s2,0x14`
-// in place means its pResource/pCur are ONE allocno (regmove coalescing of
-// `pCur = pResource + 1`), which is why retail's chain wins $s2. Measured dead: writing the
-// advance as `pCur = (u16*)++pResource;` so regmove sees `(set pCur (plus pResource 20))` with
-// pResource dead there - byte-identical 96.22 / 2276 / 569, gcc still emits
-// `addu $16,$22,20` and leaves $22 live-shaped; so regmove declines the plus form here and
-// no source spelling of that one statement reaches retail's map.
-// Round 590: 95.76 -> 96.22 (2276 bytes, 569 insns; 373 -> 369 differing lines) - the isFlat
-// block now has retail's own instruction shapes (andi + sltiu, 0 default in the bnez delay
-// slot), which the park above gave up on. Spell it with the destination a HALFWORD local and
-// the compare taken against the destination itself: u16 isFlat, and
-//   if (flags & 0x40) isFlat = 0; else { isFlat = 1; isFlat = (pModel->flags & 0x4) < isFlat; }
-// while !(pModel->flags & 0x4), == 0, < 1 and ? 0 : 1 each fold to srl/xori/andi (95.62 /
-// 95.88 with s16). The self-compare is what blocks the fold, per levers
-// d-combine-folds-mask-eq-zero and a-halfword-destination-defeats-the-fold.
-// RESIDUAL after that, both allocator, so this body is 4 bytes short and cannot link:
-// (a) retail's sll a1,s4,16 / sra a1,a1,16 - the (s16)isFlat cast - is unreachable: gcc knows
-// the value joined from both arms is 0/1 and emits move $5,$2 instead (lever
-// e-a-sign-extend-pair-implied-by-casts: retail's sext proves ITS range was unknown, i.e. its
-// value did not come from a comparison gcc could bound);
-// (b) the callee-saved map is one off because retail coalesces pResource into pCur IN PLACE
-// (addiu $s2,$s2,0x14 at 0xB9F0, the last pResource use) and gives that chain $s2, while this
-// body gives pResource $s6 and pCur $s0, so pModel..pModelFile all shift one register.
-// Measured dead this round: a u16 flatBits halfword intermediate for the mask read (570 insns
-// / 2280 bytes = retail's exact size, but the andi hoists above the bnez and objdiff falls to
-// 95.23; the same intermediate inside the arm instead is coalesced straight back to 96.22),
-// dropping the two (s16) casts at the call (byte-identical), default-before-if vs both arms
-// assigned (369 vs 371 differing lines). Preset ruled out for this body: gcc-2.7.2 94.98,
-// Round 615 re-measure of the body below, unparked and unchanged: 98.35 percent, 2280 bytes,
-// 570 insns = retail's exact size, 20 differing lines. So the "4 bytes short / allocator" note
-// above is stale: the isFlat block and the callee-saved map now emit retail's instructions and
-// EVERY remaining difference is instruction PLACEMENT with an identical instruction multiset:
-// (1) preheader: retail has beqz + nop then addiu s2,s2,0x14; ours puts that addiu in the
-//     beqz delay slot;
-// (2) ours loads pWad (lw s6,0x88(sp)) three insns early, right after HeapAlloc returns;
-//     retail sinks it past the blez, just before the loop head;
-// (3) loop tail: retail emits addiu s6,s6,4 / addiu s4,s4,1 / addiu s0,s0,36 / reload bound /
-//     slt; ours emits the giv and the bound reload before addiu s4,s4,1;
-// (4) pModel->modelSlot = modelIndex reloads with lw + nop from 0x50(sp); retail uses lbu
-//     (a byte reload after the modelIndex < MAX_MODELS guard).
-// (1) and (4) are COUPLED and net to zero bytes: fixing the delay slot alone gives 569 insns
-// and fixing the byte reload alone 571, so neither can be scored into a linkable body on its
-// own. Measured dead this round, all on the same body: gcc-2.6.0 -O3 79.18 (2688 bytes),
-// -O2 -fschedule-insns 37.2, -fno-delayed-branch 31.9, -fno-schedule-insns2 32.4 (the unit
-// preset's -O2 is the only near one), permuter 4 min / 1325 iterations / base 803 with no
-// better candidate, and the loop rewritten as while (i < n) with i++ between pWad++ and
-// pEntry++ 98.66 but 571 insns / 2284 bytes, which cannot link.
+// Round 624 (redo lane): 98.35 -> 99.11%, 2284 bytes / 571 insns against retail's 2280 / 570,
+// 15 differing lines -> 2 real residuals. Everything else in this body is retail's instruction
+// stream, its register map and its frame (208 bytes). Two findings:
+// (1) THE TAIL SKIP IS ONE `pCur += 2`, NOT A SEVENTH POST-INCREMENT. Retail's func_801E1A14 jal
+//     delay slot holds a single `addiu s2,s2,4` - the last u8 argument's own +2 coalesced with
+//     the 2-byte skip after the call. Writing the sixth u8 read as `*(u8*)pCur` (no ++) and then
+//     `pCur += 2;` after the call makes gcc emit exactly that one addiu; six `*pCur++` reads plus
+//     a separate `pCur++;` give TWO `addiu s2,s2,2` (one before the arg store, one in the slot)
+//     and that single extra instruction was the whole difference there. 98.54 -> 99.11.
+// (2) THE MATERIAL LOOP IS `i++` BETWEEN `pWad++` AND `pEntry++` (a while, not a for). Retail's
+//     loop tail is addiu s6,s6,4 / addiu s4,s4,1 / addiu s0,s0,36 / lbu bound / nop / slt; with
+//     a `for (i = 0; i < n; i++)` and the two pointer increments in the body the giv bump lands
+//     BEFORE i++ and the lbu's load-delay nop disappears (569/2276 at 98.54). Feeding i++ in
+//     source order between the two gives retail's tail instruction for instruction.
+// (3) `pCur += 10` must be the FIRST statement INSIDE the numModelListEntries test: retail has
+//     beqz + nop + addiu s2,s2,0x14 where the pre-test spelling fills the delay slot with the
+//     addiu (that variant is 570 insns = retail's size, 98.54%, but pays for the missing nop
+//     with 4 fewer bytes than this body needs - see RESIDUAL (b)).
+// RESIDUAL, two constructs, and this body is 4 bytes OVER retail so it cannot link as it stands:
+// (a) THE MISSING -4 BYTES: pModel->modelSlot = modelIndex reloads the modelIndex spill as a
+//     WORD, `lw t0,0x50(sp)` + load-delay `nop`, where retail has one `lbu t0,0x50(sp)`. The
+//     slot is an SI spill (prologue `sw $a0,0x50(sp)`) so retail's QI reload out of it means its
+//     RTL still had a subreg at reload time (the same `lbu`-from-a-word-slot that
+//     BattleStepScreenFade gets for `u8field = u8field - s32var`, battle/main/misc26, where the
+//     QI promotion comes from arithmetic on the loaded value). A plain variable assignment, a
+//     `(u8)` cast and a `u8 local` all reload in SI: the u8 local is coalesced away and the cast
+//     is byte-identical. Measured dead this round. Moving the store FIRST in source gets rid of
+//     the nop and the store order wrong (569/2276) - not a lead, the two byte stores lose
+//     retail's 0x22/0x34/0x20 order. Taking the address of the parameter (`*(u8*)&modelIndex`)
+//     does emit lbu but forces modelIndex to a real byte slot and re-lays the WHOLE frame
+//     (200 bytes, 98.37) - that is how we know the mode is a reload decision, not source.
+// (b) the pWad reload `lw s6,0x88(sp)` sits at the top of the preheader block (right after
+//     HeapAlloc returns) where retail has it three instructions later, after the
+//     pModelListEntries store and the pEntry + 0x18 giv: our source statement `pWad = pWadTable`
+//     is before the loop and retail's load is loop.c's preheader hoist, so the two blocks differ
+//     by where the copy was written. Same instruction count, so it costs bytes nothing.
+// Older measurements, still true: gcc-2.6.0 -O3 79.18, -O2 -fschedule-insns 37.2,
+// -fno-delayed-branch 31.9, -fno-schedule-insns2 32.4, gcc-2.7.2 94.98, permuter 4 min / 1325
+// iterations / base 803 with no candidate better than this structure.
 /*
+
 void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive* pArchive, u16 offsetX, u16 offsetY, u16 offsetZ, u16 offsetW, SVECTOR* pPosition) {
     Model* pModel;
     ModelResource* pResource;
@@ -5578,14 +5501,15 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     }
 
     pModel->numModelListEntries = ((ModelResource*)pCur)->numModelListEntries;
-    pCur += 10;
 
     if (pModel->numModelListEntries != 0) {
+        pCur += 10;
         pModel->pModelListEntries = HeapAlloc(pModel->numModelListEntries * sizeof(Temp9), 0x0);
 
         pEntry = pModel->pModelListEntries;
         pWad = pWadTable;
-        for (i = 0; i < pModel->numModelListEntries; i++) {
+        i = 0;
+        while (i < pModel->numModelListEntries) {
             count = (s16)pCur[0x11];
             pEntry->jointIndex = *pCur++;
 
@@ -5609,9 +5533,9 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
                 *(u8*)pCur++,
                 *(u8*)pCur++,
                 *(u8*)pCur++,
-                *(u8*)pCur++
+                *(u8*)pCur
             );
-            pCur++;
+            pCur += 2;
 
             for (j = 0; j < count; j++) {
                 pEntry->pSections[j].vector.pad = *pCur++;
@@ -5621,6 +5545,7 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
                 pEntry->pSections[j].vector.vz = *pCur++;
             }
             pWad++;
+            i++;
             pEntry++;
         }
     }
@@ -5650,8 +5575,10 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     } else {
         pModel->pModelFile = NULL;
     }
-}*/
+}
+*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E742C);
+
 
 
 
