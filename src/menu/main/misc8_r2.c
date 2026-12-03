@@ -466,6 +466,11 @@ void MenuFreeUnk42CPanel(void) {
 //    not shippable and trades the biv for spills). Not worth a run and not measured: a source-level
 //    's32 rowBase = arg0 * 2;' before the loop or hoisted row pointers - the first just re-creates the preheader
 //    sll gcc already emits as the giv init, the second drops the in-loop sll retail has.
+// PARK 94.84 percent (996 vs retail 1004 bytes, 249 vs 251 insns), round 607 lane, XenoMenu260 (gcc 2.6.0): unparked, rebuilt and re-measured this round, so the number and the body are current.
+// RESIDUAL, one cause: the INDEX GIV. Retail recomputes the index twice per iteration - sll v0,s6,0x1 / addu v1,v0,s2 at 0x15620 and sll s1,s6,0x1 / addu s1,s1,s2 at 0x156C8 - while gcc 2.6.0 strength-reduces 'arg0 * 2 + i' into a biv (sll s4,s0,0x1 in the preheader, addiu s4,s4,0x1 in the latch delay slot). That biv is exactly the 2 insns / 8 bytes this body is short, and it rotates the whole callee-saved hand-out with it (arg0 in s0 vs retail s6, pWorkspace s6 vs s5, 0x800 in s5 vs s4) plus retail's prologue save order (retail saves s6 first because arg0 is moved into it, then s8..s0 descending). Every other differing line is a register name downstream of that; the /10 magic in the lw delay slot, all four andi 0xfff8 and the four rows[i] argument addus are already retail's.
+// TRIED THIS ROUND, each re-measured at 94.84 / 249 insns / 106 differing lines, so no change: (a) inlining the quad x argument as (u16)((i % 2) * 0x88 + 0x28) and (u16)((i % 2) * 0x88 + 0x90) instead of the 'x' local - the one unmeasured spelling for the emission ORDER of the i%2 and i/2 chains; cc1 still finalises (i / 2) * 0x10 | 0xE into s1 before the i%2 chain into s0, the mirror of retail, so the order is the allocator's, not the argument order. (b) a 's32 y' local assigned before x - identical. Both reverted.
+// CONFIRMED THIS ROUND: try_flags.sh gcc-2.7.2-psx scores 97.37 on this same body, which is the evidence that this function is 2.7.2 code sitting in a 2.6.0 unit (2.7.2 recomputes the index and hands out retail's s6/s3/s4/s1 saved set). Its residual is a different three - one surplus nop after lw v1,1068(v1) where retail puts the lui of the /10 magic (that nop is 1008 vs retail 1004 bytes), four mirrored addu a0,a0,s3 against retail addu a0,s3,a0, and andi a1,a1,0xfff8 one instruction early - and the round-406 note above records a 1447-iteration permuter run that moved none of them, so a per-file preset split does not close it either.
+// NEXT: no shippable spelling is known. Lever c-a-derived-giv-biv-that-decline-does-not-buy-the-match names this exact shape a park (undoing the reduction needs -fno-strength-reduce, which is not shippable), so this body is the best available.
 /*
 void func_801DA5BC(s32 arg0) {
     u8 digitCodes[4];
@@ -532,6 +537,8 @@ void func_801DA5BC(s32 arg0) {
     g_Menu->pManager->shouldRenderUnk42C = 1;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc8_r2", func_801DA5BC);
+
+
 
 
 
