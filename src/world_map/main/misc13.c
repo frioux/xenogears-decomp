@@ -655,7 +655,9 @@ s32 WorldMapGetTilePlaneHeight(s32 x, s32 z) {
     WorldMapInterpolatePlaneHeight(&a, &b, &c);
     return a.y << 3;
 }
-/* best: 71.71% (RE-MEASURED round 427 from this exact text: 1080 bytes vs retail 1072
+/* Round 597 re-measured this body un-parked: 71.71%, 1080 bytes / 270 insns against
+   retail's 1072 / 268 - the round-427 numbers still stand, no shape below improved them.
+   best: 71.71% (RE-MEASURED round 427 from this exact text: 1080 bytes vs retail 1072
    = 268 insns; ours 270). Structure is right: same 8 rcos calls in the same order,
    same multiply/shift chain, same four scratch stores at 0xA2/0xAA/0xB2/0xBA, same
    four sum arms, same GTE pair, same interpolate call. The earlier 71.82 note could
