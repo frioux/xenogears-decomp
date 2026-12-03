@@ -147,75 +147,48 @@ void MenuFreeUnk438Panel(void) {
     MenuLoadResourceSet(4 | MENU_PANEL_FREE_OFFSET);
     HeapFree(g_Menu->unk438);
 }
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E1418);
-/* objdiff 81.47% (296 bytes = retail's size; the residual is one register rotation
-   plus two scheduler/loop.c placements). Averages a character's 7 stat rows into a
-   percentage: pct per row = weight * 100 / value, summed and divided by count.
-   Settled: charId = g_Menu->pManager->currentCharacterIDs[slot]; weight = *pWeight++
-   with pWeight = g_GameState.characters[charId].statWeights (0xA4 stride, the row
-   table's stride is 0x110); value = pRow[i] with pRow = pTable + charId * 0x110 +
-   index * 0xE and pTable = *(u16 **)((u8 *)g_Menu->unk438 + 0x2578); total/count
-   are u32, the loop counter a signed int (retail ends the loop with slti); the
-   weight != 0 test comes first in the source (retail branches over it into the
-   else-if value != 0 block) and writing `if (weight == 0)` first costs 7 points.
-
-   Round 378, each measured with diff_func from the body below:
-   - ARM ORDER: `if (pct >= 100) total += 100; else total += pct;` (a permuter find)
-     is 81.47 where `if (pct < 100) total += pct; ...` is 75.47 - retail branches
-     INTO the += pct arm (`bnez v0,.L1508`).
-   - `i = 0;` as its own statement before `count = 0;` with an empty for-init
-     (`for (; i < 7; i++)`) reproduces retail's `move t1,zero` / `move a2,zero` order.
-   - NOT the fix: splitting the row base into two statements (pRow = pTable +
-     charId*0x110; pRow = pRow + index*0xE) measures 81.60 with MORE differing
-     instructions, so objdiff's number is not monotone here; the flat sum, the
-     ternary and an inline base are all 66-75; the hoisted pRow is the best shape.
-   - Other shapes measured identical (99.6 of the instructions are in place, so
-     every one of these re-rolls the register file): moving the count test, the
-     do-while wrapper an earlier permuter found, reordering the declarations.
-   Remaining three residuals: (1) gcc materialises g_Menu in $a1 and so copies the
-   `index` param to $t2 at entry, while retail copies `slot` to $v1 (`move v1,a0`)
-   because it loads g_Menu into $a0; the whole file then rotates (ours total $a3 /
-   pWeight $t0 / weight $a1, retail total $t0 / pWeight $t2 / weight $v1);
-   (2) ours hoists `li 0xffff` out of the loop into $t3, retail materialises it
-   inside the loop before `beq a0,v0`; (3) ours bumps pWeight (`addiu t0,t0,2`)
-   right after the weight load, retail in the loop tail's bnez delay slot.
-   Permuter (3 runs from this body, base=1538 -> 1353) proposes reusing the dead
-   `value` local for charId (`value = pManager->currentCharacterIDs[slot]; pWeight =
-   g_GameState.characters[value].statWeights;`); not applied here because it reads as
-   a different value - measure it first.
-
-   Round 534, and this closes the question: retail's LOOP IS UN-HOISTED AND
-   UN-STRENGTH-REDUCED, which no C spelling of the row address reproduces. Retail
-   keeps t3 = pTable live and rebuilds `pTable + charId*0x110` (sll 4/addu/sll 4)
-   AND `index*0xE` (sll 3/subu/sll 1) inside the loop, adding `i*2` (sll a0,t1,1)
-   to them; it hoists only the pTable LOAD. Every gcc emits the hoisted base plus a
-   walking row pointer (`addiu a0,a0,2` where retail has `addiu t2,t2,2` for the
-   weight pointer), which is one instruction SHORT of retail's 300 bytes (0x12C,
-   ghidra-confirmed) - so this park is 296 bytes and can never link, whatever it
-   scores. Measured this round, all three 296 bytes / 74 insns:
-   - fully inline byte index `*(u16*)((u8*)pTable + charId*0x110 + index*0xE + i*2)`
-     in the loop: 72.31 (gcc hoists the invariant halves and still strength-reduces
-     i*2 into the walking pointer `addiu v1,v1,2`);
-   - the typed form `pRows[index].values[i]` with `u16 values[7]` and
-     `pRows = (MenuStatRow*)((u8*)pTable + charId*0x110)`: 81.47, same as the pRow
-     park, so the expression shape does not reach it;
-   - preheader-load register-pressure theory dead: the preset is not the cause
-     either - tools/scripts/try_flags.sh gives 81.47 under gcc-2.7.2 and 81.40 under
-     gcc-2.7.2-cdk against 81.47 under the unit's 2.6.0, i.e. all three hoist.
-   Residual to attack if anyone retries: retail's skipped loop.c pass, then the
-   register triple rotation above.
-*/
+// objdiff 99.13% / 300 bytes / 75 insns = retail's exact size (round 628 rewrite; the
+// old park was 81.47% at 296 bytes, i.e. one instruction SHORT, so it could never
+// link). The residual is now a pure register swap: retail keeps the loop counter i in
+// $t1 and the weight pointer in $t2, this body the reverse (18 differing lines, every
+// other instruction, the frame and the call-free register set exact).
+// What closed 81.47 -> 99.13, each measured with diff_func.sh:
+// 1. THE LOOP MUST BE A BACKWARD GOTO, not a for/while: retail rebuilds
+//    pTable + charId*0x110 and index*0xE inside the loop and hoists only the pTable
+//    LOAD, i.e. loop.c never ran on it (see the levers entry on this function). With
+//    `row:` + `if (i < 7) goto row;` the rebuild appears, the size reaches retail's
+//    300 (the for-loop body is 296), but the two address chains come out in the wrong
+//    order and the base lands in the second addu operand: 79.13.
+// 2. pCharTable = (u16*)((u8*)pTable + charId * 0x110); as its OWN statement inside
+//    the loop, then value = *(u16*)((u8*)pCharTable + row * 0xE + iByte): the charId
+//    chain is emitted first and the base-first addu comes out right (88.07 -> 95.47).
+//    Folding it back into one expression (byte-pointer or u16-pointer spelling) is
+//    byte-identical to each other and 88.07.
+// 3. iByte = i * 2; as its own statement above pCharTable puts the scale at the loop
+//    top where retail has it (sll a0,t1,1 before the chains): 95.47 -> 99.13. The
+//    permuter found this one from the 95.47 body (base 330 -> 80).
+// 4. u32 charId (not u8) and u32 row = index (not u8 index used directly) remove two
+//    andi's: with u8 charId gcc emits andi on every use of charId in the loop, and
+//    with `u8 row` the index mask stays inside the loop instead of the preheader's
+//    andi a1,a1,0xff, which is 4 bytes long at retail's size.
+// Measured dead on this body, all 300 bytes: `weight = *pWeight++;` at the loop top
+// (sched2 hoists the weight load above both chains, 93.67), every local-declaration
+// order permutation (byte-identical), and a second permuter run from the 99.13 body
+// (PERMUTER_NONE, base=65 best=65, 1242 iterations), so the i/t1-pWeight/t2 tie is
+// not reachable from source by spelling or by the permuter.
 /*
 u32 func_801E1418(u8 slot, u8 index) {
-    u8 charId;
-    u16* pWeight;
-    u16* pRow;
-    u16* pTable;
-    u32 weight;
-    u32 value;
+    int i;
     u32 total;
     u32 count;
-    int i;
+    u32 charId;
+    u32 row;
+    u16* pWeight;
+    u16* pTable;
+    u16* pCharTable;
+    u32 iByte;
+    u32 weight;
+    u32 value;
     u32 pct;
 
     total = 0;
@@ -224,37 +197,45 @@ u32 func_801E1418(u8 slot, u8 index) {
     }
     i = 0;
     count = 0;
+    row = index;
     charId = g_Menu->pManager->currentCharacterIDs[slot];
     pWeight = g_GameState.characters[charId].statWeights;
     pTable = *(u16**)((u8*)g_Menu->unk438 + 0x2578);
-    pRow = (u16*)((u8*)pTable + charId * 0x110 + index * 0xE);
-    for (; i < 7; i++) {
-        weight = *pWeight++;
-        value = pRow[i];
-        if (weight != 0) {
-            if (value != 0) {
-                if (value == 0xFFFF) {
-                    count++;
+row:
+    iByte = i * 2;
+    pCharTable = (u16*)((u8*)pTable + charId * 0x110);
+    value = *(u16*)((u8*)pCharTable + row * 0xE + iByte);
+    weight = *pWeight;
+    if (weight != 0) {
+        if (value != 0) {
+            if (value == 0xFFFF) {
+                count++;
+            } else {
+                pct = weight * 100 / value;
+                if (pct >= 100) {
+                    total += 100;
                 } else {
-                    pct = weight * 100 / value;
-                    if (pct >= 100) {
-                        total += 100;
-                    } else {
-                        total += pct;
-                    }
-                    count++;
+                    total += pct;
                 }
+                count++;
             }
-        } else if (value != 0) {
-            count++;
         }
+    } else if (value != 0) {
+        count++;
+    }
+    i++;
+    pWeight++;
+    if (i < 7) {
+        goto row;
     }
     if (count == 0) {
         return 0;
     }
     return total / count;
-}
-*/
+}*/
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E1418);
+
+
 
 // The 0x25C0-byte block g_Menu->unk438 points at, as far as this unit reaches:
 // one record per dressing-room row (13 of them), each with the MenuString for its
