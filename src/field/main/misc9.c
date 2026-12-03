@@ -331,6 +331,24 @@ extern RECT g_FieldSpriteSlotRects[5];
 //    Already ruled out, not retried: the try_flags sweep 2.6.0 / 2.7.2 / 2.7.2-cdk
 //    x -O1-3 x -G4/G8 x -mcpu 3000/r8000 (Default is the max), the stores written to
 //    the array walker (77.38, wrong code), and there is no twin in the repo.
+//    ROUND 596 (redo lane, re-measured live, NOT stale): 77.37 / 580 bytes / 145 insns
+//    against retail 668 / 164, frame 0x60 against retail's 0x80. The array-spelled inner
+//    bound re-measured 75.68 / 596 / 149 again. Fresh reading of the .s localises the whole
+//    19-insn deficit to ONE decision - WHICH REGISTER HOLDS THE TABLE BASE: retail's
+//    preheader chains the three s16 walkers off &rects[0].h itself (`lui/addiu %hi/%lo
+//    D_800AF5C6`, `move s3,v0`, `addiu s8,v0,-2`, `addiu s7,s3,-4`) and keeps pRect
+//    (`&rects[0]`) in MEMORY at 0x48, advancing it with lw/addiu/sw in the outer tail;
+//    this build makes pRect's value THE base (s5 = &rects[0]) and folds the other three
+//    into `+2/+4/+6` displacements, so the four walkers stop being four registers. That
+//    costs retail's two loop.c movable preheader COPIES (s2 = copy of &w, s6 = copy of
+//    &y, both read inside the inner loop while the originals advance in the outer tail),
+//    and with them the pressure that makes retail spill the slot counter to 0x38 and
+//    `slot*8` to 0x50 around the memcpy. So the next lane's question is not a spelling of
+//    the body but how to keep pRect out of the shared base: candidates are dropping the
+//    pRect variable in favour of walking `g_FieldSpriteSlotRects[slot]` (measuring what
+//    replaces retail's `lhu 0(t0)`), or declaring the x walker as a RECT* whose address is
+//    re-loaded each slot. Everything else about the body (field assignment x/y/w/h in the
+//    RECT array, the two `*pW` loads, the (y+j)*0x50 src and the w/4 dst step) is settled.
 /*
 void func_800AB808(void) {
     TIM_IMAGE tim;
