@@ -1507,8 +1507,7 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
 //    Residual, now ONE line: retail's dead `andi v0,t3,0xffff` duplicated into the loop-back bnez delay slot where we emit `nop` - the only non-multiset insn left. It is a reorg slot fill; the addiu/andi/slt order already matches retail's and no statement order moves it.
 //    Round 581 facts that still hold: the frame cursor IS the parameter (`s16* pFrame`, header reads via `((BattleAnimData*)pFrame)->...`, `pFrame += 12;`), which is what makes the in-place `addiu a1,a1,24` in the bnez delay slot legal; the (countA+1)*3 advance MUST go through a temp (`v2`); the sprite pointer is pre-incremented at the top of the body; there is no `if (limit <= 0) return;`; records are read with `*pFrame++` (stride 2); the widths are retail's (u16 counts/flags, s32 rot temps - round 195 swept all of them).
 //    Permuter, round 582 (3 min, 1301 iterations, base=210 best=175): the only better candidate moved `pSprite->doTransform = 1;` out of both arms to the end of the loop body - WRONG CODE, rejected. The rather older note's allocator analysis (pFrame vs the rot temps) plus its two permuter runs (555/555, 360/360) are subsumed: the round-581 prologue is retail's exactly.
-/*
-void func_800A1B50(BattleSprite* pSprites, s16* pFrame) {
+s32 func_800A1B50(BattleSprite* pSprites, s16* pFrame) {
     BattleSprite* pSprite;
     BattleBlock* pBlock;
     u16 numA;
@@ -1571,8 +1570,9 @@ void func_800A1B50(BattleSprite* pSprites, s16* pFrame) {
             }
         }
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A1B50);
+    return numSprites;
+}
+
 
 
 
