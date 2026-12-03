@@ -1645,6 +1645,21 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DD790);
 // different .L targets: check_bin fails with every function at 100.00%. This function is
 // therefore WORTH NOTHING ALONE even at 100.00%: it and func_801DBE54 (parked 93.91) must be
 // converted in ONE change, in that address order, and proven with check_bin.sh menu.
+// ROUND 629: re-parked unchanged, BEST 94.87% / 888 bytes / 222 insns = retail's exact size,
+// 170 differing lines (the round-499 body below, still the best ever measured).
+// ONE new measurement, dead: 's32 width' holding the 0x18 window width, assigned at the top of the
+// if (needsOpen) block and passed to the 3rd and 4th MenuCreateWindow - BYTE-IDENTICAL to the two
+// literals (94.87 / 888 / 170 lines), so that const is the same REG_EQUIV rematerialisation from a
+// variable as from a literal; only the const-1 side of the tie is left and round 446's -da -dg dump
+// closed it (allocno 102 '(set (reg:SI ) (const_int 1))' with REG_EQUIV, loop.c hoists it, 4 refs
+// against the 3-ref u8 flag). Lever: a-shared-const-argument-outranks-a-three-ref-byte-flag.
+// BLOCKER RE-CONFIRMED FROM THE OBJECT, not from config/menu.yaml: with this function converted,
+// build/src/menu/main/misc9.c.o has exactly ONE .rodata object (0x2C bytes, this switch's table) -
+// no other function of the unit emits a C table - so compiling it alone puts jtbl_801C512C at +0x00
+// of the [0xFC, .rodata, main/misc9] range where retail has func_801DBE54's jtbl_801C50FC (different
+// .L targets), and the whole 0x90-byte range shifts content. func_801DBE54 (parked 93.91) has to
+// land in the SAME change, in that address order, proven with check_bin.sh menu; at 93.91 it cannot,
+// so this body is worth nothing alone even at 100.00.
 /*
 void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     u8 active;
@@ -1743,7 +1758,6 @@ void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     MenuFreeArrowCursor(0);
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DDF24);
-
 
 
 
