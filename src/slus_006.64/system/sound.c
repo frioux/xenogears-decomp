@@ -4851,6 +4851,7 @@ u8* SoundScriptNop5(u8* pScript, AudioManager* pAudioManager, AudioElement* pAud
    2.6.0 -O3 rejects the file).  Cause named: with one use of the incremented
    pointer, 2.6.0's allocator always coalesces the add into $v0. */
 // Round 561 re-measure (fresh object, un-parked): 95.31% / 124 bytes / 31 insns vs retail 32, exactly the shape the round-450 note names - no new axes found, cause unchanged (one use of the incremented pointer, so 2.6.0 coalesces the add into v0).
+// Round 612 re-measure (fresh object, un-parked): 95.31% / 124 bytes / 31 insns vs retail 32 - the round-450 residual exactly, no drift. One new spelling measured dead this round: 'return pScript++ + 1;' with mask/store on their own lines (semantically identical to pScript += 1; return pScript) = 93.84% / 31 insns, it also rotates the s-block (pScript s2, elements s1). Remaining cause unchanged and confirmed: the incremented pointer has one use, so 2.6.0's flow pass coalesces the add into v0, and retail's 'addiu s1,s1,1 ... move v0,s1' needs a second use of s1 that retail's 32 instructions do not contain. Do not re-permute (two runs, best 150).
 /*
 u8* func_8003E360(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     u8 index = *pScript;
@@ -4865,6 +4866,8 @@ u8* func_8003E360(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     return pScript;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E360);
+
+
 
 
 
