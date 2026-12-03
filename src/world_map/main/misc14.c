@@ -279,7 +279,6 @@ s32 WorldMapProbeCellEdgeZFromPosition(SVec* pPos, SVec* pAim, WorldMapProbe* pP
 // WorldMapProbe clip/cell fields and the WORLD_MAP_EDGE / WORLD_MAP_CELL defines above
 // belong to this body. Presets re-screened many rounds: gcc-2.7.2-cdk 78.07, gcc-2.6.0
 // will not compile, -G0 82.51 - XenoWorldMapDiv is right.
-/*
 s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     WorldMapProbe* pProbe = (WorldMapProbe*)0x1F800000;
     s32 xFrom;
@@ -295,9 +294,9 @@ s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     zTo = pProbe->target.z >> WORLD_MAP_CELL_SHIFT;
     pProbe->cell[0].vx = pPos->x >> WORLD_MAP_CELL_SHIFT;
     xFrom = pProbe->cell[0].vx;
+    pProbe->cell[0].vz = pPos->z >> WORLD_MAP_CELL_SHIFT;
     pProbe->cell[1].vx = xTo;
     pProbe->cell[1].vz = zTo;
-    pProbe->cell[0].vz = pPos->z >> WORLD_MAP_CELL_SHIFT;
     if (xTo < xFrom) {
         edges = WORLD_MAP_EDGE_X_NEG;
     } else if (xFrom < xTo) {
@@ -441,8 +440,8 @@ s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     }
     pProbe->v = pProbe->target;
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80094A5C);
+}
+
 
 
 
