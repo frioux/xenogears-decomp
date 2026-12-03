@@ -306,6 +306,10 @@ extern u16 D_800D39E4;
 // (the z store needs the s32 local or gcc uses lhu where retail has lh); `&&` vs `||`,
 // nested if vs else-if, one expression vs index locals, declaration reorders, and a
 // 4-minute permuter run (base=1388, best=1188).
+// ROUND 606: re-measured from an un-park, unchanged at 97.48% / 508 bytes / 127 insns, the two
+// residuals exactly as itemised above.  The x pair is ONE artefact seen from both ends, not two
+// knobs: retail's `move a1,a2` plus the duplicated `slt` are what fill the two slots our body
+// spends on nops.  Nothing re-tried.
 /*
 void func_800B905C(void) {
     BattleActorSprite* pSprite;
@@ -410,6 +414,11 @@ void BattleIncrementStateTimer(void) {
 // as `lhu`, so the source went through a byte pointer: a u16 row field would make every
 // one of those reads lhu.  The jtbl operand against retail's jtbl_80070A28 is expected in
 // an owning unit.
+// ROUND 606: re-measured from an un-park: 96.61% / 644 bytes / 161 instructions, the base/index
+// pair swapped in all eight arms as described above.  Do not read a source order off the
+// materialisation: retail's F5/F4 arms emit the base `addiu` BEFORE the index `lw` and still
+// give the base $v1, which is sched1's order, not the allocno priority (round 465's -dl dump
+// settled that as a tie).  Nothing re-tried.
 /*
 void func_800B9284(SpriteData* pSprite, s32 code) {
     u8 *pSlot;
