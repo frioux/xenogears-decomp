@@ -1218,14 +1218,13 @@ s32 WorldMapInitPartyActorSlotSprite(s32 arg0) {
 //    literal, so `li v0,64` still dies at insn 9 and the base still takes `v0`) -
 //    which also kills the theory that retail's base is `v1` because `v0` is busy.
 // */
-/*
 s32 func_8008A5B8(s32 arg0) {
     WorldMapPlayer* pActor;
     WorldMapTrail* pTrail;
     s32 i;
 
     pActor = &g_WorldMapSlots[arg0];
-    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFile0, 0x100, 0x1E0, 0x140, 0x100, 0x40);
+    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], 0x100, 0x1E0, 0x140, 0x100, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
     SpriteSetScale(pActor->pSprite, 0x1800);
     *(u32*)((u8*)pActor->pSprite + 0x3C) &= ~4;
@@ -1251,8 +1250,8 @@ s32 func_8008A5B8(s32 arg0) {
     g_WorldMapScrollTargetX = *(WorldMapVec*)&pActor->x;
     g_WorldMapPlayerAngle = pActor->angle;
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_8008A5B8);
+}
+
 
 
 
