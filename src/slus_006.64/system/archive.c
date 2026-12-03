@@ -1361,6 +1361,22 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B2F0);
  *    slot's content is decided by where the constant is *materialised*, and no
  *    placement is both in the slot and out of a callee-saved register.
  *
+ * ROUND 632 re-measured the parked body (97.47 / 736 / 184, unchanged) and closed
+ * three more spellings, all correct code:
+ *  - `entryIndex = g_ArchiveStreamQueueIndex;` + `if (++g_ArchiveStreamQueueIndex
+ *    >= count)` (the load, then the pCurrent sum, then a pre-increment of the
+ *    GLOBAL): 97.93 / 732 / 183 - cse folds the pre-increment's read back onto the
+ *    load pseudo, so it degenerates to the no-copy shape, not to retail's third
+ *    combination.
+ *  - ArchiveStreamLoadSection's own matched found-block spelling (volatile state
+ *    store + `u16 nSectionId` local + `pCurrent->id = nSectionId;` +
+ *    `g_ArchiveStreamNextSectionId = nSectionId + 1;`): 94.50 / 732 / 183. The
+ *    volatile store blocks the second `lhu` that retail re-reads, so a shared scan
+ *    loop does NOT imply a shared found-block: these two bodies need the plain
+ *    state store plus the two volatile id reads.
+ *  - preset screen `try_flags.sh ... func_8002B2F0 --gp -G0`: 94.29, so this unit's
+ *    -G8 is right.
+ *
  * void func_8002B2F0(u_char status) {
  *     int entryIndex;
  *     ArchiveStreamFileSectionHeader* pCurrent;
