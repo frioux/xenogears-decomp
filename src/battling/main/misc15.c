@@ -242,6 +242,14 @@ void BattleProjectShadowVerts(RenderRecord* pRecord, u8* pDst) {
 // So retail's single bottom test is reached by refusal of the entry duplication, which no
 // source shape reaches while keeping the fold of `count - 1 == -1` into `beqz count`
 // (the fold is what keeps this body down to one extra test instead of three insns).
+// Round 583: the whole preheader can be brought to retail's order - `i = *(u16*)(pData + 6);`
+// first, then a `pNode = *(u8**)(pData + 0x10);` local, the other stores, and `i--` as the
+// last statement before the loop - and that DOES give retail's frame 32/0 (the 8 dead local
+// bytes go away), but the entry then becomes copy_loop_headers' full `li -1 / sw cursor / beq`
+// copy of the header: 88.55% / 236 / 59 insns. Dropping the `pNode` local from that shape
+// re-measures the note's 91.13 case exactly. So retail's frame and its folded two-insn entry
+// are mutually exclusive from C, which is the same threading pass as the bottom test: the
+// frame is a consequence of the duplication, not a separate residual. (4 runs, no new best.)
 // The first parameter is u8* on purpose: written as WorkData* pData with
 // pData->nodeCount / pNodes / polyCount the same body measures 90.49 at the same 228
 // bytes, because the typed load changes the preheader DAG. BattleQueueNodePrims (the
