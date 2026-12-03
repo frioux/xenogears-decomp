@@ -4500,6 +4500,12 @@ u8* SoundScriptSetTriangleEnvelope1(u8* pScript, AudioManager* pAudioManager, Au
 // lines and a mirrored prologue. That preference, not the quota, is the remaining lead. `u8 index`
 // instead of `s32 index` moves mode to s0 (worse).
 // Round 585 re-measured 92.95% / 244 bytes / 61 insns / 26 differing lines (retail's exact size) and closed three more axes, all byte-identical: naming the shifted note ('s32 pitch = note << 24;' ahead of the rateMask statement), an empty do{ }while(0) between the volume sum and the rateMask statement (so a block boundary cannot steer the bgez delay slot into retail's 'sll a0,a0,0x18'), and both at once. try_flags on this body: gcc-2.7.2 94.18, gcc-2.7.2-cdk 42.0, but the unit is 2.6.0-pinned (under 2.7.2 SoundScriptSetTriangleEnvelope1 falls to 96.32 and SoundScriptSetCurrentEnvelopeDelta to 84.61), so there is no preset lead.
+// Round 627 re-measured the un-parked in-place body: 92.95% / retail's exact 244 bytes / 61 insns / 26 differing
+// lines, the volume-s2/mode-s3 mirror, i.e. round 585's number exactly. No new axis attempted: lever
+// a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step (read on this family in rounds
+// 497/512/526) pins it - volume needs a floor_log2 step (7 refs) and retail's own five mentions fix it at 5,
+// while mode's 7 refs / 30 insns outrank it; the split 'index' body that fixes the quota order coalesces index
+// back onto mode's register.
 /*
 u8* func_8003DD24(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     short volume = pScript[0];
@@ -4532,6 +4538,8 @@ u8* func_8003DD24(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     return pScript + 3;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003DD24);
+
+
 
 
 
