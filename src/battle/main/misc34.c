@@ -525,6 +525,28 @@ void BattleCreateSlotAnimationTask(SpriteData *pActor, s32 arg1) {
 //      indexed by i): 86.03% / 1240 / 310, 337 differing lines - the same numbers already recorded
 //      above, so the phase-4 base remat is confirmed as the only cheap size win and it costs ratio.
 // Residual is the (a)-(d) allocator contest above, not a spelling; parked at 86.17%.
+// ROUND 628 low-band redo: un-parked and re-measured LIVE at 86.17% / 1248 bytes / 312 insns, so the stored number
+// is real (retail: 1228 / 307). twin_for: no twin. m2c_draft agrees with this body's four phases, both walkers per
+// phase and the three switches, so the STRUCTURE was never what is missing.
+// ONE CHANGE THIS ROUND WAS WORTH THE WHOLE PARK: the phase-2 distance test written with its two absolute differences
+// named as locals (`dx = BATTLE_ABS_DIFF(...); dz = BATTLE_ABS_DIFF(...); if (dx >= 9 || dz >= 9)`) instead of inline in
+// the `||`. Inline, gcc DISTRIBUTES the second comparison (`bltz` / `slti`+`beqz` / `j`+`addiu s1,s1,28`) and the body
+// pays 5 instructions: 1248 / 312 and an extra block in the loop latch. Named, both diamonds take retail's join shape
+// (`bgez` + `slti` / `subu` / `slti` then ONE `bnez`) and the body is retail's EXACT 1228 bytes / 307 insns for
+// 85.50% - 0.67 points lower on objdiff but the first body of this function that can ever link, and the diff is now a
+// pure callee-saved permutation rather than a permutation plus 5 stray instructions. That is the body parked here; the
+// 86.17 / 1248 / 312 variant is one line away (inline the two differences back into the `||`).
+// Residual map now: retail pSlot=s2 walker=s3 pSprite=s1 anim-temp=s0, this body pSlot=s3 walker=s2 anim-temp=s1
+// pSprite=s0 - the two pairs s0/s1 and s2/s3 are mirrored, s4=i, s5=bitmask-hi, s6=animIds, s7=jtbl1, fp=base all
+// already retail's. Plus three cse/anchor artifacts: phase 2 bases the slot off pSlot+16 (`addiu s1,s2,16`, then
+// lbu -8 / lhu -2 / lhu 0) where retail anchors at +0 in s0; phase 4 does the same at pSlot+7 (`addiu s6,a2,7`) and
+// re-forms the base `lui a2 / addiu a2 / addu v0,v0,a2` per iteration where retail keeps fp; and phase 4 hoists
+// jtbl_80070B50 into s8 where retail re-forms it in t0 per iteration.
+// Measured dead this round on the 85.50 body: the two walker inits swapped (`pSpriteSlots` first) is BYTE-IDENTICAL
+// (85.50 / 1228 / 307), and `do { } while (0);` between them is 83.36%. Earlier rounds already measured the index form,
+// distinct walker locals per loop (85.90 on the 1248 body), the (u8*)g_BattleStateWork+0x8C8C table pointer (86.03),
+// both polarity forms of the && test (byte-identical), -O3 46.64 / -O1 73.53 / 2.6.0 does not compile, and a 4-minute
+// permuter run on the older body. Not permuter-eligible below 99%.
 /*
 void func_800BFE48(void) {
     BattleActorSlot *pSlot;
@@ -533,6 +555,8 @@ void func_800BFE48(void) {
     u8 *pSpriteSlots;
     BattleSpriteSlots *pSprites;
     s32 anim;
+    s32 dx;
+    s32 dz;
     s32 i;
     s32 bit;
     u16 oldBits;
@@ -572,8 +596,9 @@ void func_800BFE48(void) {
             pSprite = *(SpriteData **)(pSpriteSlots + 0x8C8C);
             if (pSprite != NULL && BattleGetActorConditionCode(i) != 8 &&
                 (s8)pSprite->flags_0xAC.bytes[3] != 0x15) {
-                if (BATTLE_ABS_DIFF(((BattleSpriteState *)pSprite)->position.xWhole - pSlot->x) >= 9 ||
-                    BATTLE_ABS_DIFF(((BattleSpriteState *)pSprite)->position.zWhole - pSlot->z) >= 9) {
+                dx = BATTLE_ABS_DIFF(((BattleSpriteState *)pSprite)->position.xWhole - pSlot->x);
+                dz = BATTLE_ABS_DIFF(((BattleSpriteState *)pSprite)->position.zWhole - pSlot->z);
+                if (dx >= 9 || dz >= 9) {
                     pSprite->flags_0xAC.flags |= 0x40;
                     ((BattleSpriteState *)pSprite)->targetPosition.x = pSlot->x;
                     ((BattleSpriteState *)pSprite)->targetPosition.y = 0;
@@ -679,6 +704,8 @@ void func_800BFE48(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800BFE48);
+
+
 
 
 
