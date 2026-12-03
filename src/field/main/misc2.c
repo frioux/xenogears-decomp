@@ -299,6 +299,15 @@ extern VECTOR g_CameraEye;
 //     caller-saved register, so no callee-saved base ever forms. Retail's bytes contain
 //     no second addiu off $s0, so the extra value use cannot be source-visible: this
 //     reads as a frontend constant-folding blocker, not a spelling to find.
+// ROUND 587 re-measure: 91.81% / 408 bytes / 102 vs retail 103 insns - unchanged.
+// NEW SPELLING MEASURED DEAD: a third local `u_char* pCam2 = *pCamRef;` read back
+// through the address-taken launder, so that the base used by every store would be a
+// pseudo whose VALUE gcc cannot know - the one class round 439 left untried - scores
+// 60.95% / 524 bytes / 131 insns. 2.7.2's cse tracks the memory equivalence of the
+// launder's slot, sees the constant in it, and folds pCam2 back into disp($at) per
+// store exactly like the plain pointer. That closes the loaded-value class for a local
+// (the only remaining source form is a real global pointer datum, which this unit
+// cannot add), so do not spend another lane on pointer shapes here.
 /*
 void func_8007254C(void) {
     u_char* pCam = (u_char*)&g_CamInterpolation;
