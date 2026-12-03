@@ -295,31 +295,42 @@ s32 FieldCheckSpriteSlotFlag(s32 index) {
 
 extern RECT g_FieldSpriteSlotRects[5];
 
-// PARKED 77.37% (580 bytes, retail 668, 145 vs 164 insns). Prologue, the archive
-//    read, the ReadTIM guard and the two HeapFrees match. Body shape: one RECT*
-//    walker (pRect) plus three s16* walkers (pY, pW, pH) all advanced by 8 bytes
-//    per slot, the memcpy x as the INDEXED form g_FieldSpriteSlotRects[slot].x/4,
-//    the four stores into tim.prect. Fixed this round: the old park advanced
-//    pH/pW/pY with ++ (2 bytes) - wrong code; retail has addiu reg,reg,8 on every
-//    walker, so they are += 4.
-//    RESIDUAL, named: retail keeps EIGHT strength-reduced bases alive where this
-//    cc1 keeps four. Four are the tim.prect store addresses (base+0/2/4/6 plus
-//    slot*8); the other four are copies hoisted into the inner-loop preheader
-//    (s8 = &w, s7 = &y, s3 = &h, s4 = a fresh &h) because gcc cannot CSE an array
-//    expression across the inner loop. That pressure is why retail spills pImage
-//    to 0x30, the counter to 0x38 and the &x walker to 0x48 and runs 19 insns
-//    longer (frame 0x80 vs 0x60). Retail also re-forms lui/addiu
-//    %hi(g_FieldSpriteSlotRects) inside the inner loop for the x/4 term (the
-//    known fresh-lui/addiu-each-iteration idiom) where this cc1 uses a live IV.
-//    Tried this round: the array form in BOTH the inner loop and the stores
-//    (72.98, 150 insns: it does produce retail's four IV registers, but it CSEs
-//    the inner-loop copies, so it is short in the wrong place), and the hybrid
-//    array-stores + walker-reads (identical 72.98).
-//    Already ruled out, not retried: the try_flags sweep 2.6.0 / 2.7.2 /
-//    2.7.2-cdk x -O1-3 x -G4/G8 x -mcpu 3000/r8000 (Default is the max), the
-//    all-indexed body (68.25), stores written to the array walker (77.38, wrong
-//    code), and there is no twin in the repo.
-INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AB808);
+// PARKED 77.37% (580 bytes, retail 668; 145 vs 164 insns, frame 0x60 vs 0x80,
+//    9 saved regs vs retail's 10 - retail also reaches $fp). Prologue, the archive
+//    read, the ReadTIM guard, the inner-loop float arithmetic and the two HeapFrees
+//    match. Best body: one RECT* walker (pRect) plus three s16* walkers (pY, pW, pH)
+//    advanced += 4 per slot, memcpy's x term as the indexed
+//    g_FieldSpriteSlotRects[slot].x / 4.
+//    RESIDUAL, named: retail carries ~13 live values where this cc1 carries 9 - it
+//    spills pFile (0x28), pImage (0x30), the slot counter (0x38, whose increment
+//    lands in the back-edge delay slot), the &x walker (0x48) and a saved slot*8
+//    (0x50), and it uses $fp. Its inner loop reads y and w through preheader copies
+//    of the y/w givs (s6 = copy of s7, s2 = copy of fp), reads the bound `h` through
+//    a fresh base+6+slot*8 address (s4) that it reloads after the memcpy, and
+//    re-forms lui/addiu %hi(g_FieldSpriteSlotRects) every inner iteration for the
+//    x/4 term (the known fresh-lui/addiu-each-iteration idiom). The store block does
+//    use all four givs (base+0 out of 0x48, +2 s7, +4 fp, +6 s3), so retail's stores
+//    look array-spelled; this cc1 cannot be made to keep both the array givs and the
+//    inner-loop copies at once.
+//    Measured THIS round, live (not stale): array form everywhere (givs on all four
+//    fields, single `slot` index, == the old "all-indexed" number) 68.25%, 148
+//    insns, 592 bytes - it reproduces retail's giv INIT exactly (+6 then -2/-4, the
+//    +0 giv is the one spilled) but keeps all four givs in registers, so its inner
+//    loop re-forms every address through $at and it never spills; walker stores with
+//    an array-spelled inner bound 75.68%, 149 insns; array stores with pY/pW pointer
+//    locals for the inner loop 67.04%, 151 insns. The goto-back-edge lever was
+//    considered and does not apply here (the inner loop already keeps its own $at
+//    reloads; the missing instructions are spills, not a hoist).
+//    lever.py, run on this residual, ranks two entries: round 575 (a NAMED BYTE OFFSET
+//    local keeps an index sum inside the MEM operand where the typed index folds into
+//    one hoisted base - the candidate spelling for the x/4 term) and this unit's own
+//    round 585 on func_800AC99C, which found that the extra walker "cannot be declined
+//    from the source when its base is already a biv" - i.e. the same wall. Try the
+//    named-offset x spelling first next round; it can only move the x/4 address, not
+//    the 19-instruction spill deficit.
+//    Already ruled out, not retried: the try_flags sweep 2.6.0 / 2.7.2 / 2.7.2-cdk
+//    x -O1-3 x -G4/G8 x -mcpu 3000/r8000 (Default is the max), the stores written to
+//    the array walker (77.38, wrong code), and there is no twin in the repo.
 /*
 void func_800AB808(void) {
     TIM_IMAGE tim;
@@ -368,8 +379,10 @@ void func_800AB808(void) {
 
     HeapFree(pFile);
     HeapFree(pImage);
-}
-*/
+}*/
+INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AB808);
+
+
 
 
 typedef struct {
