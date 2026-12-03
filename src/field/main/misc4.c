@@ -744,10 +744,26 @@ extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
 
 // Loads everything a field map needs: the palette and stream data, the frame
 // buffer it was entered from, the render contexts and the party skin data
-// PARKED 90.03% (2644 bytes / 661 insns; retail 2680 / 670) - measured, compiles.
+// PARKED 91.46% (2632 bytes / 658 insns; retail 2680 / 670) - measured, compiles.
 // Frame 0x78 with fp+s0-s7+ra, the prologue/epilogue, every call and branch is
-// retail's. The residual is two things, both spread over the whole body:
-//  1. HOW AN ABSOLUTE ADDRESS IS REACHED. Retail holds &g_FieldColorFillRect in
+// retail's. The residual is three things, both spread over the whole body:
+//  0. ROUND 617 SOLVED THE RECT-ADDRESS SHAPE (90.03 -> 91.46 in two steps):
+//     a scalar `&g_FieldColorFillRect` is a rematerialisable constant, so cse
+//     never had a register to fold the offset-0 store into. The array-typed
+//     asm-label alias `extern RECT g_FieldColorFillRectAddr[]
+//     __asm__("g_FieldColorFillRect");` (lever a-an-asm-label-array-extern)
+//     plus `pRect = g_FieldColorFillRectAddr;` AND `pRect->x = ...` for the
+//     offset-0 field (y/w/h stay on the plain global decl) reproduces retail
+//     instruction for instruction: `lui sN / addiu sN / li v0 / sh v0,0(sN)`
+//     then `lui $at` for +2/+4/+6 and `move a0,sN` for the call. Measured
+//     dead on the same body: the alias with the stores left ALL on the plain
+//     decl folds pRect back to the symbol (2644 bytes, 89.97 - the pseudo has
+//     no use before the call so nothing is materialised early).
+//     `nSize = (nStreamSize & 0xFFFFFF) + 0xFFE3AFF8` (the spilled local, not a
+//     reload of g_FieldStreamDataSize) is now also in: 91.28 -> 91.46, and it
+//     is what makes the else arm `lw t0,slot / and / addu` like retail's.
+//  1. SOLVED round 617 - see 0 above. HOW AN ABSOLUTE ADDRESS IS REACHED. Retail
+//     holds &g_FieldColorFillRect in
 //     $s0 across four MoveImage/LoadImage calls and stores x through `0(s0)` while
 //     y/w/h go through the assembler's `lui $at` pair; the compile re-forms a
 //     `lui $at` for EVERY store and for every &-argument (+~1 insn per block).
@@ -769,6 +785,11 @@ extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
 // score exactly (all 100.00 except FieldUpdateRandomSkinSelection 99.83 under
 // unit flags too), so the unit is a clean -G0 candidate - but even -G0 does not
 // close this function; gcc-2.7.2-cdk 83.37, cdk -G0 74.26.
+//  - The remaining stack-shape residual: retail spills ONLY nStreamSize
+//    (0x48) and keeps pStreamBuffer in $s7 (`move s7,v0` / `sw s7,44(sp)`);
+//    this body spills nStreamSize to 0x40 and shares 0x48 between the palette
+//    size temp and pStreamBuffer, so retail's 0x40/0x44/0x4C are never touched
+//    here. One spilled pseudo too many, and its slot is one word low.
 // TRIED, one line each (newest round first):
 //  - Store order vs the `la`: in retail the `la &g_FieldColorFillRect` sits at
 //    the TOP of each rect block, before the four field stores (that is what buys
@@ -805,6 +826,8 @@ extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
 // free slot at 0x48 lands on retail's nStreamSize. Retail's 0x40/0x44/0x4C are
 // never referenced (12 unaccounted bytes), so that slot is not a missing object,
 // just a different allocation.
+// best 91.46% / 2632 bytes / 658 insns (retail 2680 / 670): strip-loop walker count + one spilled pseudo.
+/*
 void func_800799D4(void) {
     RECT rect;
     StreamDataQueueEntry queue[4];
@@ -850,7 +873,7 @@ void func_800799D4(void) {
     if (g_FieldSuppressStateChange == 1) {
         nSize = ArchiveDecodeAlignedSize((g_FieldRequestCode + 5) & FIELD_REQUEST_CODE_MASK);
     } else {
-        nSize = (g_FieldStreamDataSize & 0xFFFFFF) + 0xFFE3AFF8;
+        nSize = (nStreamSize & 0xFFFFFF) + 0xFFE3AFF8;
     }
     pStreamBuffer = HeapAlloc(nSize, 1);
 
@@ -1057,7 +1080,9 @@ void func_800799D4(void) {
     g_FieldRequestCode = 0xFF;
     FieldLoadFont();
     g_FieldPendingRequestCount = 0;
-}
+}*/
+INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_800799D4);
+
 
 
 
