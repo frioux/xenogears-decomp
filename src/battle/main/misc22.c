@@ -992,6 +992,22 @@ typedef struct {
 // permute.sh cannot parse the body at all (the gte_ inline asm macros are a syntax error
 // for its C parser), gcc-2.7.2 scores 89.50 on it, and the
 // earlier rounds' 8-byte screen-pos record and (x + 0xFF) >> 8 spellings are still worse.
+// ROUND 632 read the -da/-dl/-dg dumps for this body for the first time (recipe: cpp flags
+// from build.ninja, then tools/gcc-2.6.0-psx/cc1 with the unit's cc_flags plus -O2 -G8
+// -da -dl -dg on build/src/battle/main/misc22.c.i, dumping into a directory INSIDE the repo
+// because colima does not share /tmp): pArg is pseudo 71, "used 45 times across 531 insns",
+// disposition "71 in 18" ($s2); the two addPrim mask constants land "101 in 17" ($s1) and
+// "105 in 19"/"81 in 19" ($s3). Three facts follow, and they correct the note above rather
+// than extend it: (1) the hand-out is NOT monotone in floor_log2(refs)*refs/live here - 101
+// reads 7 refs / 148 insns = 0.142 and takes $s1 while pArg reads 0.42 and takes $s2 - so
+// the quotient paragraph above cannot be quoted as the cause, the order comes from the
+// conflict clusters (the constant is split into per-region allocnos: 101 7/148, 105 5/278,
+// 81 4/27, 499 8/44) and not from the two-term key; (2) pArg is still 3.3x above every mask
+// allocno, and retail's map (0x00FFFFFF $s1, 0xFF000000 $s2, pArg $s3) needs pArg BELOW a
+// 0.05-0.14 allocno, which no body emitting these 619 instructions does; (3) so the knob is
+// not a spelling but the cluster structure, i.e. how many regions cse splits the constant
+// into - and that is fixed by the addPrim sites, which are retail's own. Parked here: the
+// register pair is the whole remaining diff and this lane found no handle on it.
 // body below measured 90.76% / 2492 bytes; see the note above.
 /*
 void func_800A4DB8(BattleMisc22RenderData *pArg, SVECTOR *pFrom, SVECTOR *pTo, MATRIX *pMatrix,
