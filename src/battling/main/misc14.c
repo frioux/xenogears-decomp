@@ -1016,6 +1016,11 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
 // written without the shared local ('D_80096D88 = pSrc->unk0; D_80096D8C = pSrc->color;') hoists
 // both loads and splits them into $v0/$v1 at 73.12 / 32 bytes - so the single reused pseudo is
 // what keeps retail's one-temp-then-both-stores order. Only $8 instead of $2 is left.
+// Round 606: the $t0 is the REGION's author, not a preset - this tail is handwritten debug code:
+// the next glabel func_8008BB3C carries splat's '/* Handwritten function */' marker and dumps the
+// whole register file to D_80096D88, and its sibling func_8008BB00 puts the ADDRESS and the value
+// both in $t0 ('lui $t0,%hi(D_80096D88)' / 'lw $t0,%lo(D_80096D88)($t0)'), which no cc1 in tools/
+// emits. So the lever's 'suspect the unit preset' branch does not apply and neither does a probe.
 /*
 void func_8008BB1C(Misc14Entry *pSrc) {
     u32 value;
@@ -1025,8 +1030,10 @@ void func_8008BB1C(Misc14Entry *pSrc) {
     value = pSrc->color;
     D_80096D8C = value;
 }*/
-
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB1C);
+
+
+
 
 
 
