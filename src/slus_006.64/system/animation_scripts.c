@@ -808,6 +808,16 @@ extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
 // embedded assignment is 16 lines; embedding BOTH stores is 42 lines and rotates pBytecode into $a2.
 // Bottom line stands: the -9 mask and the 0x3C word are one allocator contest, each spelling that pins
 // one of the two pins the other; 12 differing lines / retail's exact 788 bytes and 197 insns.
+// ROUND 603 (redo): re-measured 97.82% (788 bytes / 197 insns = retail's exact size and count, saves
+// s0-s5+ra, frame 0x30) at 12 differing lines - the round-590 (t) body, unchanged. Two new data points:
+//  (y) the (u) mask-split shape re-measured: 98.70% but 20 differing lines - the split gives the 0x3C word
+//      $a0 and the -9 mask $a2 (= retail's mask), i.e. the two WORDS mirror the other way and the two
+//      stores swap. objdiff's fuzzy score prefers it, the instruction diff does not; (t) stays the body.
+//  (z) the flip clear moved AFTER the 0x3C load in the source (to change which value is born first, per
+//      the refs/qty-order lever): byte-identical to this body - the 'li -9' hoist is reorg's, not source's.
+// Park stands: ONE register ($a1) is contested between the -9 constant (3 refs) and the 0x3C word
+// (6 refs) and no spelling measured in rounds 413-603 puts the word in $a1; (u) shows raising the word's
+// refs to tie the flip word only moves it to $a0.
 /*
 void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
     u8* pBytecode;
@@ -927,6 +937,8 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/animation_scripts", func_80022660);
+
+
 
 
 
