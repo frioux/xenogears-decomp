@@ -689,10 +689,39 @@ void ArchiveConsolidateStreamFileEntry(int sectionIndex) {
 //  * Presets on this body: 2.6.0 (unit) 90.18.
 //  * Variants this round: all four sites goto fail 90.05 (152 lines), the two
 //  * pScratch sites goto fail 90.18 (best, this body), old body 86.08.
+//  * Best: 90.67% - 1324 bytes / 331 instructions = retail's EXACT size and count
+//  * (was 90.18 / 1324 / 331, 140 -> 84 differing lines, and the two loops' register
+//  * swap is gone: this body's map is retail's).
+//  *
+//  * THE FIND (round 587): the tail's found-section pointer was written back into
+//  * `pSection`, which made pSection live from the scan loop to the very end of the
+//  * function; giving the tail its own `pFound` local shortened it and the whole
+//  * callee-saved hand-out fell into retail's order - i=s1 and pSection=s2, which is
+//  * the "SWAPPED, proven unreachable" residual every earlier note on this function
+//  * carried. pFound takes s0, reusing dead pScratch, exactly as retail does.
+//  *
+//  * Residual (named), 84 differing lines, NO register-name diffs left; what remains
+//  * is scheduling/statement placement inside four blocks:
+//  *  - pScratch's sum: retail `addu v0,s4,v0` then `move s0,v0`, this compile
+//  *    `addu s0,s4,v0`. Tried this round: the global store written as the sum again
+//  *    instead of `(s32)pScratch` (byte-identical, 84 lines).
+//  *  - the debug header reads: retail loads `lhu v0,8(s0)` BEFORE the
+//  *    g_ArchiveDebugStreamBlockCount store, this compile after it.
+//  *  - pSection->id: retail fills the `lhu v0,4(s2)` load slot with `sh v1,2(s2)`,
+//  *    this compile emits that store one statement earlier and leaves a nop.
+//  *  - the arm-1 success path: retail's second g_ArchiveStreamNextSectionId load
+//  *    plus `addiu v1,v1,1` sit before the payload address computation, this
+//  *    compile's after the g_ArchiveDebugStreamPayload store.
+//  * Presets on this body: 2.6.0 (unit) 90.67.
+//  * Dead in earlier rounds on this body: declaration-order swaps of i/pSection, the
+//  * scan loop spelled g_ArchiveStreamSections[i].size, the queue arm writing
+//  * g_ArchiveStreamQueueIndex directly instead of through i, id-store reorderings
+//  * around nRemaining, all four sites `goto fail`, a shared seek label.
 /*
 s32 func_80028F30(s32* pDataOut, s32* pSectionOut) {
     s32 i;
     ArchiveStreamFileSectionHeader* pSection;
+    ArchiveStreamFileSectionHeader* pFound;
     ArchiveStreamFileSectionHeader* pHeaders;
     u8* pData;
     u8* pScratch;
@@ -742,7 +771,7 @@ s32 func_80028F30(s32* pDataOut, s32* pSectionOut) {
         }
 
         pScratch = (u8*)(nOffset + g_ArchiveStreamWritePointer);
-        g_ArchiveDebugStreamSector = (s32)pScratch;
+        g_ArchiveDebugStreamSector = nOffset + g_ArchiveStreamWritePointer;
         PCread(g_ArchiveDebugFileHandle, pScratch, ARCHIVE_DEBUG_BLOCK_HEADER_SIZE);
         g_ArchiveDebugStreamBlockCount = *(u16*)(pScratch + 6);
         D_8005A4B8 = *(u16*)(pScratch + 8);
@@ -821,17 +850,19 @@ search:
         return 1;
     }
 
-    pSection = (ArchiveStreamFileSectionHeader*)(pData + i * CD_SECTOR_SIZE);
-    *pSectionOut = (s32)pSection;
-    *pDataOut = (s32)((u8*)pSection + pSection->unk2 * ARCHIVE_DEBUG_BLOCK_HEADER_SIZE);
-    if (ArchiveCheckStreamFileSectionStates(i, pSection->unk2, ARCHIVE_STREAM_FILE_READY) != 0) {
+    pFound = (ArchiveStreamFileSectionHeader*)(pData + i * CD_SECTOR_SIZE);
+    *pSectionOut = (s32)pFound;
+    *pDataOut = (s32)((u8*)pFound + pFound->unk2 * ARCHIVE_DEBUG_BLOCK_HEADER_SIZE);
+    if (ArchiveCheckStreamFileSectionStates(i, pFound->unk2, ARCHIVE_STREAM_FILE_READY) != 0) {
         return 1;
     }
 
-    g_ArchiveStreamReadSectionId += pSection->unk2;
+    g_ArchiveStreamReadSectionId += pFound->unk2;
     return 0;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/libarchive", func_80028F30);
+
+
 
 
 
