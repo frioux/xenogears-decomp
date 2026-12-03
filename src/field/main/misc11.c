@@ -533,7 +533,7 @@ void FieldSetGearModelAnimationForActor(int, int, FieldActor*);
 // the stores. Not permuted (below the 99% gate); do not re-brief declaration order, a source copy of
 // pSpriteData, or the 2.6.0/cdk presets (all measured above).
 // ROUND 611: re-measured 96.68% / 912 / 228 (retail 908 / 227), unchanged. Measured dead here: reading
-// both g_FieldActors sites through a NON-VOLATILE __asm__ alias (the lever that closed func_80095CC4 two
+// both g_FieldActors sites through a NON-VOLATILE __asm__ alias (the lever that closed FieldScriptCheckActorWalkmeshId two
 // functions down) - byte-identical 96.68 / 912 / 228, so the volatile load is not what decides where the
 // call's `addu a0,s7` copy is emitted. The residual is unchanged: pSpriteData takes $s3 (4th saved)
 // where retail has $s7 (last), and its moveSpeed=0 store goes through $s3 instead of retail's
@@ -1793,7 +1793,7 @@ void FieldScriptCheckActorOnScreen(void) {
 // constant argument load, which leaves a nop in the jal delay slot
 extern FieldActor* g_FieldActorTable __asm__("g_FieldActors");
 
-void func_80095CC4(void) {
+void FieldScriptCheckActorWalkmeshId(void) {
     ActorData* pActor;
 
     if (FieldScriptVMGetActorIndex(1) != ACTOR_ID_INVALID) {
