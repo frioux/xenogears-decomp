@@ -1025,7 +1025,7 @@ void func_80089C78(void) {
 // Two volatile casts are load-bearing: the s16 store of `angle` makes gcc re-read it with
 // `lh` for drawAngle, and the s32 store of x in case 1-3 stops gcc sinking it below the
 // g_WorldMapPlayerPositionZ load.
-s32 func_8008A2C8(s32 index) {
+s32 WorldMapInitPartyActorSlotTrail(s32 index) {
     WorldMapPlayer* pActor;
     WorldMapTrail* pTrail;
     s32 i;
@@ -1152,7 +1152,7 @@ s32 WorldMapInitPartyActorSlotSprite(s32 arg0) {
 //    two-statement form put them the other way round (that hunk of the diff is gone);
 //    (b) the park's `void* pSprite` temp is dropped - retail stores the call result
 //    straight into 0x4C.
-//    RESIDUAL (see func_8008A2C8 below for the full note - same head): retail puts the
+//    RESIDUAL (see WorldMapInitPartyActorSlotTrail below for the full note - same head): retail puts the
 //    index shift in the THIRD-ARGUMENT register (`sll a2,a0,0x7` at insn 3), loads the
 //    base into a temp `v1` and does `addu s0,v1,a2` before the jal so that
 //    `addiu a2,zero,0x1E0` fills the delay slot; our cc1 shifts into `v1` at insn 6,

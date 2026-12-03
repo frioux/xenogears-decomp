@@ -351,7 +351,7 @@ void SpriteSetAnimFile(SpriteData* pSprite, SpriteAnimPackageFileHeader* pAnimPa
    ((s16)animId + 0x600) >> 10 & 3, index 3 uses entry 1 (anim + 6) and sets bit 2; case 2
    index = ((s16)animId + 0x500) >> 9 & 7, 5..7 remapped as (index - 5) ^ 3; cases 1/2 write
    flags_0xA8 = (flags & 0xFFF1FFFF) | ((index & 7) << 17); the group-changed tail saves
-   animScriptWaitTimer around func_80022660(pSpriteData, old pSpriteBytecode, flags >> 22 & 0x3F)
+   animScriptWaitTimer around SpriteAnimScriptRunCommands(pSpriteData, old pSpriteBytecode, flags >> 22 & 0x3F)
    and the function ends by mirroring flags_0xAC bit 3 ^ bit 2 into bit 3 of the word at 0x3C. */
 
 // REDO (round 413): un-parked, re-measured 74.09% (668 bytes, 167 insns); retail is 688/172,
@@ -520,7 +520,7 @@ void func_800223B0(SpriteData* pSpriteData, s32 animId) {
         scriptIndex = ((u32)pSpriteData->flags_0xA8 >> 22) & 0x3F;
         pSpriteData->flags_0xA8 = (pSpriteData->flags_0xA8 | 0x1F800) & 0xF03FFFFF;
         pSpriteData->pSpriteBytecode = (u32)(pAnimation + 2) + *(u16*)(pAnimation + 2);
-        func_80022660(pSpriteData, pOldBytecode, scriptIndex);
+        SpriteAnimScriptRunCommands(pSpriteData, pOldBytecode, scriptIndex);
         pSpriteData->animScriptWaitTimer = waitTimer;
     }
     field0x3C = (*(u32*)((u8*)pSpriteData + 0x3C) & ~8) |
@@ -563,6 +563,11 @@ typedef struct {
 // The transform's flip bit mirrors the two animation flip bits: set when they differ.
 #define ANIM_SCRIPT_FLIP_BIT 8
 
+// Control opcodes of the animation bytecode, each named from what its arm below does.
+#define ANIM_SCRIPT_CMD_SET_FRAME 0xBE        // sets curSpriteFrame and the flip bits
+#define ANIM_SCRIPT_CMD_CALL 0xE2             // subroutine call through AnimScriptStackPushU24
+#define ANIM_SCRIPT_CMD_SET_SCRIPT_INDEX 0xB3 // writes flags_0xA8's script-index field
+
 extern u8 g_AnimScriptCommandLengths[]; // instruction length per opcode
 extern void SpriteAnimFrameListSetFrame(SpriteData* pSpriteData, s32 frame);
 extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
@@ -573,7 +578,7 @@ extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
 // animScriptWaitTimer; the rest are control opcodes, whose default path advances
 // pSpriteBytecode by g_AnimScriptCommandLengths[command]. The loop then bumps the script index
 // and, when that wraps to 0, decrements it once more.
-void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
+void SpriteAnimScriptRunCommands(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
     u8* pBytecode;
     u8* pArg;
     u8 code;
@@ -640,7 +645,7 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
             case 0x81:
             case 0x82:
                 return;
-            case 0xBE:
+            case ANIM_SCRIPT_CMD_SET_FRAME:
                 flipFlags = pSpriteData->flags_0xAC.flags;
                 value = pBytecode[1] | (pBytecode[2] << 8);
                 flipFlags &= ~ANIM_SCRIPT_FLIP_BIT;
@@ -657,13 +662,13 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
                 }
                 pSpriteData->animScriptWaitTimer += ((value >> 11) & 0xF) + 1;
                 break;
-            case 0xE2:
+            case ANIM_SCRIPT_CMD_CALL:
                 // subroutine call: push the return address, jump by the signed 16-bit offset
                 offset = *pArg + (s16)(pArg[1] << 8);
                 AnimScriptStackPushU24(pSpriteData, (mem_addr)(pBytecode + 3));
                 pSpriteData->pSpriteBytecode = (u8*)pSpriteData->pSpriteBytecode + (s16)offset;
                 goto dispatch;
-            case 0xB3:
+            case ANIM_SCRIPT_CMD_SET_SCRIPT_INDEX:
                 counterMask = ANIM_SCRIPT_COUNTER_MASK;
                 pSpriteData->flags_0xA8 = (pSpriteData->flags_0xA8 & ANIM_SCRIPT_FRAME_COUNTER_MASK) |
                                           ((((s8)pBytecode[1]) & counterMask)
