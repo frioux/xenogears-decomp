@@ -102,6 +102,19 @@ void func_8007DCF8(int index, u_long* pOt, int ctx) {
 // giv (first address in the body a store at the +4 symbol) without changing the
 // store order, or find a DEST_REG spelling whose init cc1 emits as a bare set.
 // PARKED 97.80% (round 555, see the note above): 588 bytes against retail's 584, 147 insns against 146.
+// Round 605 (re-measured 97.80 / 588 / 147, unchanged). Three store-address spellings
+// tried, all dead, so the surplus copy is not a spelling of the clip stores:
+// (a) a second pointer local for the -4 store (pClipPrev = &D_800AFC84[i*4-2], both
+// clip stores through pointers, so the loop holds NO symbolic mem ref of D_800AFC84)
+// is BYTE-IDENTICAL to this body - the pseudo cse2 folds into the copy is not created
+// by the in-loop subscript; (b) pClip[-2] / pClip[0] (one giv, displacement) is
+// 92.05 / 576 / 144 and rotates the D_800B1DF4 pair to s3, so the -4 giv is real
+// (matches round 534); (c) pClipPrev = pClip - 2 in the body folds to (b) exactly.
+// New datum for the next attempt: retail DOES pay this copy on the OTHER pair in the
+// same preheader (lui v0,%hi(D_800B1DF4) / addiu v0 / addiu s5,v0,192 / move s4,v0),
+// so gcc's preheader temp is coalesced into the anchor register for the AFC84 pair
+// only - the temp has one fewer use there. That use count, not the C expression, is
+// the quantity to attack.
 /*
 void FieldTextBoxInitialize(void) {
     int i;
