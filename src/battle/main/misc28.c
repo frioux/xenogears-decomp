@@ -316,6 +316,26 @@ void BattleActorFaceTarget(BattleSpriteState *pActor) {
 //      shared `mag` is what buys delta's $v1 in y, and the z block's delta home
 //      ($a3 here against retail's $v0) is the same single-pseudo trade seen from
 //      the other end - the two cannot both be had.
+//    Round 629 (redo lane): re-measured 98.03 / 600 / 150 with this body, then
+//    dropped the `mag` variable entirely and passed the builtin as the TEST
+//    operand, `if (__builtin_abs(delta) > rate)` - that is a different set of
+//    pseudos from `mag = __builtin_abs(delta)`, and it is the closest any
+//    spelling has come:
+//    - both blocks, shared delta: 97.10 / 596 / 149. Retail's abs triple in BOTH
+//      blocks AND the z block's delta home is retail's $v0; but delta's home is
+//      $a3 in both blocks (retail: $v1 in y), so the y block's `move a3,v1`
+//      (turn = delta) becomes `move a0,a3` (a copy of delta for the sign test,
+//      because turn took delta's register) - the mirrored register pair, and one
+//      instruction short.
+//    - the same with a per-block deltaY/deltaZ: 97.27 / 596 / 149, 27 differing
+//      lines. The y pair is then exactly retail's shape with the two registers
+//      swapped (delta $a3 + copy `move v1,a3` for the test, against retail's
+//      delta $v1 + copy `move a3,v1` for turn). Swapping the declarations of turn
+//      and the deltas does not move it (byte-identical).
+//    So the no-mag builtin body fixes the abs operand AND the z delta home and
+//    loses only the y delta/turn priority contest plus one byte; the shared-mag
+//    body keeps the homes and the size and loses the negu operand. Parked on the
+//    shared-mag body because it is retail's exact 600 bytes / 150 insns.
 /*
 void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
     SVECTOR rot;
