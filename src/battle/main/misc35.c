@@ -288,6 +288,23 @@ void BattleFreeWdsEntry(void) {
 //  loop.c hoisted the constant, and no spelling of this loop test reaches it; the items the
 //  note above already lists stay measured dead.
 // 94.34% (400 bytes / 100 insns against retail's 404 / 101): the switch, the wait loop with its break, the WDS store shape and 9 saves are exact; the residual is the preheader's invariant choice PLUS an 8-byte frame the struct arguments cost.
+// ROUND r583-b35 (redo lane): re-measured this body at 94.34% / 400 / 100 - the note above is
+// current. THE FRAME HALF IS NOW CLOSED BY MEASUREMENT AND IT IS A COMPILER RESIDUAL, NOT A
+// SPELLING. Spelling the same four field stores into one `SVEC2 sv[2]` local and passing sv[0],
+// sv[1] measures 94.50% / 400 / 100 with retail's EXACT frame (`$sp,80`, args= 24, vars= 16, the
+// 9 saves at 0x28) and its prologue/epilogue - so the 8 bytes of THIS body are precisely the
+// two-struct argument temp, and nothing else is missing from the frame. Two struct LOCALS passed
+// as two struct ARGUMENTS report `vars= 24` under cdk, 2.7.2 AND 2.6.0 (cc1_probe.sh), while
+// vars= 16 needs the two values to be elements of one object, which puts the second struct on
+// 0x1C/0x1E instead of retail's 0x20/0x22 (4 sh/lhu operands off, 39 differing lines against this
+// body's 71). Two separate 8-byte slots with no temp is therefore not reachable from source under
+// any compiler in the tree: retail's build allocated no argument temp. Also measured on the exact
+// frame this round: the direct `g_BattleWdsEntry = SoundLoadWdsFile(...)` spelling is 94.02% / 392
+// / 98 (frame 0x48, 8 saves, BOTH %hi re-formed in the loop), so the pointer-to-global local stays.
+// What that leaves as the whole residual of this body is the preheader invariant choice - retail
+// hoists lui %hi(g_BattleWdsEntry) and stores through %lo, this body forms the full address
+// (2 insns) and hoists %hi(g_DebugTable) instead - which is the 1-instruction / 4-byte deficit and
+// the one extra saved register, unchanged by the frame fix.
 /*
 SoundFile *func_800C0FAC(SoundArchiveBuffer *pBuffer) {
     SoundFile *pSeds;
