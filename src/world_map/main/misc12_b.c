@@ -6,7 +6,7 @@
 #define WORLD_MAP_ANGLE_QUARTER_TURN 0x400
 #define WORLD_MAP_ANGLE_HALF_TURN 0x800
 // The camera-height ramp of the path modes clamps its per-frame step to these and snaps to
-// the target once the step falls below the arrive value (func_80091C18 state 1).
+// the target once the step falls below the arrive value (WorldMapModeUpdateCameraPath state 1).
 #define WORLD_MAP_CAMERA_RAMP_MAX 0x40000
 #define WORLD_MAP_CAMERA_RAMP_ARRIVE 0x40
 
@@ -907,7 +907,7 @@ s32 WorldMapModeInitActorAngleSets(s32 idx) {
 //   link. Any 16-bit type for the result defeats the substitution; a permuter run found it.
 // Field types the body proves: command/state/stateTimer s16, unk54/unk58/unk60 s32, the angle
 // track at 0x64 s32 (cast at its two uses) and pCameraPathHeights s16*.
-s32 func_80091C18(s32 idx) {
+s32 WorldMapModeUpdateCameraPath(s32 idx) {
     WorldMapPlayer *pPlayer;
     s16 *pPath;
     s16 *pRot;
@@ -1094,7 +1094,7 @@ s32 func_80091C18(s32 idx) {
 // callee-saved swapped rotation', 'do-while block barrier') name a three-way rotation
 // quotient-closed: nX would need 8 refs (3 instructions retail does not have) or a
 // 15-insn live range. Re-parked unchanged.
-// ROUND 583 re-measured the documented body at 94.16% / 572 bytes / 143 insns = retail's exact size; every one of the 63 differing lines is the s3/s4/s5 rotation (retail nX=s3, nBest=s4, i=s5; body nBest=s3, i=s4, nX=s5). Nothing new tried this round beyond confirming the size: the -dl quotients recorded above still read nX 5 refs / 31 insns against nBest 12 / 56, so nX would need 8 refs (3 instructions retail does not have) to overtake - park on the arithmetic. Also checked and NOT applicable: the array-decay alias that moved the sibling func_80091C18 this round (its g_WorldMapCameraRot sites) has no counterpart here - this body's only global addresses are the 0x1F800000 constants and g_WorldMapPathPointHeights, which already live in registers.
+// ROUND 583 re-measured the documented body at 94.16% / 572 bytes / 143 insns = retail's exact size; every one of the 63 differing lines is the s3/s4/s5 rotation (retail nX=s3, nBest=s4, i=s5; body nBest=s3, i=s4, nX=s5). Nothing new tried this round beyond confirming the size: the -dl quotients recorded above still read nX 5 refs / 31 insns against nBest 12 / 56, so nX would need 8 refs (3 instructions retail does not have) to overtake - park on the arithmetic. Also checked and NOT applicable: the array-decay alias that moved the sibling WorldMapModeUpdateCameraPath this round (its g_WorldMapCameraRot sites) has no counterpart here - this body's only global addresses are the 0x1F800000 constants and g_WorldMapPathPointHeights, which already live in registers.
 /*
 s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs) {
     s32 *pTrack;
