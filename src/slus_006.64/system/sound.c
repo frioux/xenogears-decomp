@@ -3440,6 +3440,17 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 // moved before the note add 75.53; `cmd == 0x80 || (cmd >= 0xB0 && cmd <= 0xB1)` merged 71.94;
 // `*(volatile u16 *)&pElement->active_flag` at the second read 75.67; `s16 handlerIndex = cmd - 0x80`
 // inside the else arm is identical to the cast; an explicit `continue` in the 0x90 arm is identical.
+// ROUND 601 re-measured this body live: 76.01% / 1440 bytes / 360 insns (the note below is current).
+// NEW, do not re-derive: the HImode canonicalisation of the scan value is UNREACHABLE from any
+// spelling of a byte read into a local. `s16 cmd` (74.94) makes gcc move the value and compare the
+// MOVE (`slti v0,v1,128`), so the raw `slti v0,a2,128` test retail has comes out wrong and still no
+// `sll 16`/`sra 16`; `(s16)cmd` on each chain compare folds away completely (74.08, no extension
+// emitted). gcc 2.6.0's nonzero_bits knows an `lbu` result is < 0x100, so every cast of it folds -
+// retail's chain value must be an HImode pseudo gcc cannot bound. `tools/scripts/cc1_probe.sh`
+// confirms the fold on a standalone loop in ~10 s, so this is a compiler-side wall, not a spelling.
+// Also measured: a goto-shaped scan loop (`scan:`/`goto scanLatch`/`if (c) goto scan`, the loop.c
+// no-hoist spelling) gives 73.47% / 345 insns - gcc drops the duplicated latch but loses the shared
+// 0x80/0x81 arms' placement, so the do-while below stays.
 // The semantic notes from earlier rounds still hold: the 0x80/0x81/0xB0-0xB1 arms set and clear
 // 0x200 on ACTIVE_FLAG (element 0x0), not on status_flags; the script loop's continue test is
 // `active_flag & 0x500`; the `cmd < 0x80` mark at the end sets/clears 0x1000 on active_flag;
