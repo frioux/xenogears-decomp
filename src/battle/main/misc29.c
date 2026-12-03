@@ -209,6 +209,58 @@ extern s32 D_800C35C4[3]; // the offset ApplyMatrixLV rotates, its z jittered pe
 // rand() calls where retail makes one, the pass constants swapped, the z snapshots
 // swapped). park.py unpark leaves the BattleEffectSprite typedef and the
 // D_800C35C4 extern above intact - they are outside the block.
+// ROUND 601 RE-MEASURE (this is the best body): 90.96% / 1100 bytes / 275 insns
+// against retail's 275 / 1100 - it is now EXACTLY retail's size, so nothing here is
+// a missing or extra instruction; the whole residual is register naming plus one
+// scheduled block. Up from round 561's 84.11 / 1108 / 277. What bought the 6.8
+// points, all source-visible, all worth keeping in any retry:
+//  1. BOTH row-head pass arms must be written unk10, unk14, unk18 (round 561 had
+//     unk10, unk18, unk14). As unk10/unk14/unk18 the `lw t1,0x5C(sp)` z-snapshot
+//     load is no longer adjacent to its own store, which removes retail's-missing
+//     load-delay nop in the pass != 0 arm.
+//  2. In the poly loop's pass != 0 arm, `pPoly->v0 = rowCoord;` goes SECOND -
+//     between u0 and u1 - not last. That hoists the `lbu t1,0x54(sp)` off its
+//     store and removes the second load-delay nop. (Retail's own emission order is
+//     u0, [lbu], u1, v1, u2, v2, v0; putting the v0 assignment second in the C is
+//     what reproduces it.) 1+2 together: 277/1108 -> 275/1100.
+//  3. pSprite's address is `(u8 *)pWork + blockOffset + (rowBytes + col * 0x7C)`.
+//     Retail's tree is ((pWork + blockOffset) + ...) so pWork+blockOffset must be
+//     the left operand; the fully-parenthesised `(blockOffset + rowBytes + col*0x7C)`
+//     gives 87.57 and the plain left-assoc form (no inner parens) 80.08.
+//  4. The row head reads `col = 0; colCoord = col;` before zRow0/zRow1, not
+//     `colCoord = 0;` with `col = 0;` last (88.53 -> 88.58).
+//  5. The angle jitters are FOLDED INTO the variables, then copied to the SVECTOR:
+//     `angle += rand() % 1024; scale += rand() % 64; angles.vz = angle;
+//     angles.vy = scale;` - 88.58 -> 90.96, the single biggest jump this round.
+//     The one-expression spelling (`angles.vz = angle + rand() % 1024;`) makes gcc
+//     consume the value immediately and store angles.vz in the next jal's delay slot.
+// RESIDUAL, NAMED, what the remaining 112 differing lines are:
+//  a) a pure register-name permutation, two pairs swapped: retail pSprite $s2 /
+//     colMask $s1 and rowNext $s4 / colMask+0x10 $s5; this body pSprite $s1 /
+//     colMask $s2 and colMask+0x10 $s4 / rowNext $s5. Every other role matches
+//     (polyOffset $s3, i $s6, colCoord $s7, col $s8, radius in the 0x48 slot, pWork
+//     in the arg slot at 0xA0, and the whole retail slot map 0x48/0x4C/0x50/0x54/
+//     0x58/0x5C/0x60/0x64/0x68/0x6C/0x70). So it is the allocator's ordering
+//     tie-break between the col-loop's live scalars, not a spelling of an address.
+//  b) the ratan2/rand/angles block: retail copies `rand()` into $a0 for the `%1024`
+//     (`move v1,v0; move a0,v1; bgez; addiu a0,v1,0x3FF; sra v0,a0,0xa`) and defers
+//     all three `sh` of `angles` to immediately before RotMatrixZYX with the vz
+//     store in the jal delay slot. This body reuses $v0 for both `%` paths (so the
+//     `sra` lands in the bgez delay slot) and stores angles.vx early. Same size,
+//     different schedule.
+// PERMUTER (4 min, -j 2, from the 88.58 body): PERMUTER_BETTER 2911 -> 2653 was
+// `4 * (31 * col)` for `col * 0x7C` (byte-identical code, no change) + a
+// `do { } while (0);` barrier after `D_800C35C4[2] = -0x1F40000;` (no change) +
+// `i = (dist << 11) / radius; scale = i - 0x20;`. That last one ALONE compiles to
+// 1096 bytes / 274 insns - four bytes SHORT of retail - so it is a size loss, not a
+// find, and was rejected. Do not re-run the permuter expecting more from it.
+// Earlier history, still true: rowNext assigned LATE (just before the poly loop, not
+// at the row head) is what keeps radius in the 0x48 slot; the preset is right (gcc
+// 2.6.0 gives 63.64 here and breaks 20 of the unit's 22 matches, -O3 gives 71.66 and
+// breaks 7); the two bodies before round 454 were WRONG CODE (two rand() calls where
+// retail makes one, the pass constants swapped, the z snapshots swapped).
+// park.py unpark leaves the BattleEffectSprite typedef and the D_800C35C4 extern
+// above intact - they are outside the block.
 /*
 BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
     VECTOR vec;
@@ -246,23 +298,23 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
         zAcc0 = -0xD60;
         while (row != 0xE) {
             rowCoord = row << 4;
-            colCoord = 0;
+            col = 0;
+            colCoord = col;
             zRow0 = zAcc0;
             zRow1 = zAcc1;
-            col = 0;
             while (col != 0x14) {
-                pSprite = (BattleEffectSprite *)((u8 *)pWork + (blockOffset + rowBytes + col * 0x7C));
+                pSprite = (BattleEffectSprite *)((u8 *)pWork + blockOffset + (rowBytes + col * 0x7C));
                 pSprite->x = 0;
                 pSprite->y = 0;
                 pSprite->z = 0;
                 if (pass == 0) {
                     pSprite->unk10 = (colCoord - 0x9B) << 5;
-                    pSprite->unk18 = 0x4000;
                     pSprite->unk14 = zRow0;
+                    pSprite->unk18 = 0x4000;
                 } else {
                     pSprite->unk10 = (colCoord - 0x95) << 5;
-                    pSprite->unk18 = 0x4000;
                     pSprite->unk14 = zRow1;
+                    pSprite->unk18 = 0x4000;
                 }
                 D_800C35C4[2] = -0x1F40000;
                 D_800C35C4[2] += -(rand() % 1000) << 16;
@@ -273,8 +325,10 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
                 angle = ratan2(pSprite->unk14, pSprite->unk10) + 0x600;
                 scale = (dist << 11) / radius - 0x20;
                 angles.vx = 0;
-                angles.vz = angle + rand() % 1024;
-                angles.vy = scale + rand() % 64;
+                angle += rand() % 1024;
+                scale += rand() % 64;
+                angles.vz = angle;
+                angles.vy = scale;
                 RotMatrixZYX(&angles, &matrix);
                 ApplyMatrixLV(&matrix, (VECTOR *)D_800C35C4, (VECTOR *)pSprite->unk68);
                 pSprite->unk78 = 0x70800 - ((rand() % 1600) << 8);
@@ -301,11 +355,11 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
                         pPoly->v1 = rowCoord;
                     } else {
                         pPoly->u0 = (colCoord & 0x3F) + 0x10;
+                        pPoly->v0 = rowCoord;
                         pPoly->u1 = (colCoord & 0x3F) + 0x10;
                         pPoly->v1 = rowNext;
                         pPoly->u2 = colCoord & 0x3F;
                         pPoly->v2 = rowNext;
-                        pPoly->v0 = rowCoord;
                     }
                 }
                 colCoord += 0x10;
@@ -323,8 +377,6 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
 }
 */
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7424);
-
-
 
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7870);
 void BattleClearFlagD2FDC(void) {
