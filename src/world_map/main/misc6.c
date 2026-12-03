@@ -1619,6 +1619,7 @@ int WorldMapUpdateSlotActor(int index) {
 */
 // best 93.41% (164 bytes = retail's 41 insns, store order and every relocation retail's; residual is only the 'addiu v0,zero,3' position and the v1/a0 constant rotation it causes). Blocked by the levers.md entry h-a-return-constant-leads-the-store-group-only-in-retail: any 'return 3' set lands after the stores and cse deletes any constant local that would move it. Round 484 re-measured this live at 93.41 and added one negative: 'u8 nRet = 3' inside the do-block returned after it also measures 93.41 (folded back), so the per-mode cse escape does not apply here.
 // best 93.41% (164 bytes = retail's 41 insns; store order and every relocation retail's; residual is only the "addiu v0,zero,3" position and the v1/a0 constant rotation it causes). Round 554 re-measured the body live at 93.41 / 164 bytes / 41 insns and did no further work on it: levers.md h-a-return-constant-leads-the-store-group-only-in-retail closes every remaining axis (source order 24/24, do-block variants, volatile, u8 nRet, cse per-mode), two permuter runs from this body are base=best, and 93.41 is below the 99% permuter threshold. PARKED - needs a source-level value that survives cse holding 3, which no "return const" is.
+// best 93.41% (164 bytes = retail's 41 insns; store order and every relocation retail's; the only residual is the "addiu v0,zero,3" position and the v1/a0 rotation it causes). Round 600 re-measured live at 93.41 / 164 bytes / 41 insns and closed the PRESET axis with two scores nobody had taken: -O3 is also 93.41 and gcc-2.7.2-cdk -G0 is 82.8, so the compiler version is not the residual. Retail's whole block is register-shifted by one (its v1 where mine uses v0, its a0 where mine uses v1) because retail holds the return's 3 in $v0 from the block head; the note above records the probe matrix (12 bodies x 2.7.2/2.6.0 at -O1/-O2/-O3, 24 source orders, volatile, u8 nRet) that fails to reach a v0-held constant through cse. PARKED at the entry h-a-return-constant-leads-the-store-group-only-in-retail.
 /*
 int func_8007FC8C(int index) {
     WorldMapRoot *pRoot = g_WorldMapGroups;
@@ -1638,6 +1639,8 @@ int func_8007FC8C(int index) {
     return 3;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc6", func_8007FC8C);
+
+
 
 
 
