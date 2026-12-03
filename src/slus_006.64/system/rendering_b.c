@@ -78,6 +78,7 @@ SVEC2* SpriteNextVramSlot(SVEC2* pDest, s32 amount) {
 //    in-place form changes nothing here either. The whole residual is still the ONE entry
 //    hand-out (pSpriteData t0 vs retail a1); next triage is the cc1 -da -dl local-alloc qty
 //    list, not another shape.
+// Round 470 re-measured 97.95% / 244 bytes (retail 244), 61 vs 61 insns: body below is still the best. NEW this round, the last cheap axis is closed too: writing both chains BASE-FIRST ((u8*)(pAnimations + *(u16*)(pAnimations + 2))) instead of offset-first is BYTE-IDENTICAL at 97.95, so the addu operand order (retail dst = the dying OFFSET pseudo, ours = the BASE) is not a source-order question - SSA canonicalises the operands. See the levers.md entry a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register, which parks this function.
 /*
 void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ) {
     u8* pFrame;
@@ -110,6 +111,8 @@ void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pO
     *pOutX = pFrame[2] * pSpriteData->scale / 0x1000;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F5BC);
+
+
 
 
 
@@ -184,6 +187,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F5BC);
 //    coalesce with the dead pBase register; every spelling that removes it also adds the copy.
 //    The next attempt should target that coalesce (keep pBase live past the load, or make the
 //    load dest a fresh pseudo), not the shift.
+// Round 470 re-measured 97.38% / 160 bytes (retail 160), 40 vs 40 insns: body still the best. NEW this round, closes the last combination: the two-statement shift (texPageBits = color >> 5; texPageBits &= 7;) PLUS a named SpriteDataI1* pBase local measures 95.50 / 164 with retail in-place srl a3,a0,5 / andi a3,a3,7 and pFrameData in a0, but the loop preheader still gains 'move a0,v1' because the pCurRenderFramesData load dest coalesces onto the dead pBase register - identical to the two-statement run without pBase (round 469), so the copy is not a source-order question. See the levers.md entry a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register.
 /*
 void func_8001F6B0(SpriteData* pSpriteData) {
     SpriteFrameData* pFrameData;
@@ -216,6 +220,8 @@ void func_8001F6B0(SpriteData* pSpriteData) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F6B0);
+
+
 
 
 
