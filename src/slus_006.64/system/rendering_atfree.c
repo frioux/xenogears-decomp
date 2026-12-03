@@ -1244,6 +1244,11 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE8
 // Preset screened this round, so do not retry it: gcc-2.7.2 88.77, gcc-2.6.0 90.87,
 // cdk -O3 91.34 - this body under cdk -O2 is the best of the four.
 // Round 585 re-measured 91.34% / 860 bytes = retail's EXACT 215 instructions, 207 differing lines, and confirmed the residual is allocation only (same opcodes, same offsets, same relocations; only register names differ). The two rotations are the ones the round-496 -da -dl -dg read closed: retail is z=$s5 pSpriteData=$s6 i=$s7 and height=$s0 clip=$s1 pPrim=$s2, this body hands both trios out in the reverse (priority) order, and no body emitting these 215 instructions ranks them retail's way (z needs an 8th reference, height's live range 15 insns shorter; both pinned by retail's own latch lbu, preheader sllv and uv-block height test). Preset screened before: 2.7.2 88.77, 2.6.0 90.87, cdk -O3 91.34. Do not re-derive; a match here needs one instruction MORE than retail emits.
+// Round 617: 91.76% (up from 91.34), 860 bytes = retail's exact 215 instructions, 191 differing lines (was 207); every remaining line is a register name.
+// FIX THAT LANDED: give the post-call phase its own locals - texWidth for the re-read pFrameData[i].width (width-- becomes texWidth--) and shift for the post-call (field_0x40 >> 8) and 0x1F. One pseudo per role instead of reusing width and n across the RotAverage4 call: 91.34 -> 91.76 at the same register map, so the tail temporaries' live ranges move the scheduling even when the callee-saved hand-out is fixed.
+// MEASURED AND REJECTED (both 214 instructions / 856 bytes, one SHORT of retail, so unusable): inlining the entry shift into z's initializer, and giving the loop's shift its own local distinct from the entry n. The 215th instruction this body has comes from n being the SAME variable at entry and inside the loop (live across the preheader); split it and the count drops to 214.
+// WHERE RETAIL'S 215TH INSTRUCTION IS: the work-buffer store. Retail's loop start is lui s2,%hi(g_GfxCurWorkBuffer) / lw s2,%lo(...)(s2) / addiu v0,s2,0x28 / lui at,%hi(g_GfxCurWorkBuffer) / sw v0,%lo(...)(at) - it re-forms the address through $at instead of reusing the base, because its cc1 did not CSE the load's and the store's address. This body emits sw v0,%lo(...)($3) through the base cc1 kept (one instruction shorter there) and spends its 215th in the flip block instead (the tileY shift fills the beqz delay slot where retail has the second srl 3C,4). A match needs both halves at once; no spelling tried here makes cc1 drop the address CSE under -G0.
+// RESIDUAL MAP (unchanged, closed by the round-496 -da -dl -dg read, re-measured round 585 and 617): retail height=s0 clip=s1 pPrim=s2 z=s5 pSpriteData=s6 i=s7; this body clip=s0 pPrim=s1 height=s2 pSpriteData=s5 i=s6 z=s7. height needs its live range 15 insns shorter and z an 8th reference; both pinned by retail's own stream. Preset screened: 2.7.2 88.77, 2.6.0 90.87, cdk -O3 91.34.
 /*
 void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
@@ -1261,6 +1266,8 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     s32 texX;
     s32 texY;
     s32 texHeight;
+    s32 texWidth;
+    s32 shift;
     s32 clip;
     u32 spriteFlags;
     s32 yMin;
@@ -1357,8 +1364,8 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
             &g_BattleSpriteQuadCorners[3], (long*)&pPrim->x0, (long*)&pPrim->x1, (long*)&pPrim->x3,
             (long*)&pPrim->x2, &zDepth, &flag);
 
-        n = (pSpriteData->field_0x40 >> 8) & 0x1F;
-        clip >>= n;
+        shift = (pSpriteData->field_0x40 >> 8) & 0x1F;
+        clip >>= shift;
         texHeight = pFrameData[i].height;
         if (height > 0) {
             texY = pFrameData[i].texY + clip;
@@ -1367,15 +1374,15 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
         }
         texHeight -= clip;
         texX = pFrameData[i].texX;
-        width = pFrameData[i].width;
+        texWidth = pFrameData[i].width;
         if (pPrim->x3 < pPrim->x0) {
             if (--texX < 0) {
                 texX = 0;
-                width--;
+                texWidth--;
             }
         }
-        pPrim->u1 = texX + width;
-        pPrim->u3 = texX + width;
+        pPrim->u1 = texX + texWidth;
+        pPrim->u3 = texX + texWidth;
         pPrim->v0 = texY;
         pPrim->v1 = texY;
         pPrim->u0 = texX;
@@ -1387,6 +1394,8 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001F1D4);
+
+
 
 
 
