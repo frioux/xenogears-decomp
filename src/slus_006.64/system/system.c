@@ -1156,14 +1156,31 @@ void SystemStringClearLineOffset(SystemString* pString) {
 extern void func_80031798(void* pOt, void* pPrim);
 
 
-// 98.99%, 1572 bytes / 393 instructions - retail's EXACT size and instruction count.
-// The residual is ONE four-instruction scheduling swap in the clear-tile tail, same
-// instruction multiset: retail hoists the tile-word load (`lw a0,72(a3)`) into the
-// `mult` latency window and materialises 0xFF000000 after the or chain (`lui
-// v1,0xff00`, just before `sw v0,84(a3)`); this body schedules the `lui a1,0xff00`
-// into the window and loads the word (`lw v1,0(a0)`) after the or chain. Two
-// permuter runs (525 -> 485 on its own metric, no objdiff gain) found no better
-// schedule; the second find measured 98.75 here and was rejected.
+// 99.97%, 1572 bytes / 393 instructions - retail's EXACT size, instruction count,
+// schedule AND register map. The residual is TWO instructions that differ only in
+// their addressing form: retail reads and writes the tile word as `lw/sw a0,72(a3)`
+// (base `a3` = pString + context*0x10, the array's 0x48 folded into the
+// displacement), where this body goes through the `pTileWord` local and so gets
+// `lw/sw a0,0(a1)` (a1 = the same address, materialised).
+// - ROUND 597: READING THE TILE WORD THROUGH THE POINTER BETWEEN THE TWO set*Fast
+//   CALLS IS THE SCHEDULE FIX, and it also hands back retail's register map (offset
+//   a1, mask a2, base a3, word a0, 0xFF000000 v1): `pTileWord = (u_long*)&
+//   pString->clearTile[context]; setXY0Fast(...); tag = *pTileWord; setWHFast(...);
+//   *pTileWord = (tag & 0xFF000000) | (*(u_long*)pOt & 0xFFFFFF);` measures 98.03 ->
+//   99.97 with 34 -> 4 differing lines. BOTH the load and the store have to go
+//   through the pointer: pointer load + typed store is 99.87 / 18 lines with the base
+//   in `$a2`, typed load + pointer store 98.65 / 34. The cost is the addressing form
+//   above - cse gives the mem the pointer's register where retail kept base+offset
+//   and used the materialised address only for the OT mask. Every spelling that keeps
+//   base+offset (`pString->clearTile[context].tag`, a `mem_addr` local holding the
+//   mask's address, `pTileWord[0]`) drops the schedule back to 98.0x, so the two
+//   halves are one trade-off, not two residuals. Permuter from the 99.97 body, 3 min
+//   / 1985 iterations: base=20 best=20, nothing found.
+// - THE 98.99 BODY THIS REPLACED (pTileWord assigned first, the tag read only inside
+//   the store statement) put the `lui 0xff00` in the `mult` window and the word load
+//   (`lw v1,0(a0)`) after the or chain, 34 differing lines; two earlier permuter runs
+//   (525 -> 485 on its own metric, no objdiff gain) found no better schedule and the
+//   second find measured 98.75, rejected.
 // - THE 2-INSTRUCTION GAP THAT HELD THIS AT 97.26 IS CLOSED BY AN EMPTY
 //   `do { } while (0);` BETWEEN THE unk69 STORE AND THE `if (flags & 0x40)` TEST: the
 //   loop note is a basic-block boundary, so sched2 can no longer steal the flags
@@ -1226,10 +1243,12 @@ extern void func_80031798(void* pOt, void* pPrim);
 //   buffer pop needs `pNode = pString->pBufferStack;` first; the unk6A block needs
 //   the second `unk69` store; the frame is 0x80; loop 2's width clamp must stay an
 //   if/else (a ternary costs 0.99%).
+// PARKED 99.97% / 1572 bytes / 393 insns (retail's exact size, count and register map): the only residual is the tile word's addressing form, 0(a1) here against retail's 72(a3).
 /*
 void func_80034888(SystemString* pString, u_long* pOt, int context) {
     SystemStringNode* pNode;
     u_long* pTileWord;
+    u_long tag;
     int i;
     int row;
 
@@ -1356,12 +1375,13 @@ void func_80034888(SystemString* pString, u_long* pOt, int context) {
     }
 
     if (!(pString->flags & SYSTEM_STRING_FLAG_PERSISTENT)) {
+        pTileWord = (u_long*)&pString->clearTile[context];
         setXY0Fast(&pString->clearTile[context], pString->x - SYSTEM_STRING_CLEAR_MARGIN_X,
                    pString->y - SYSTEM_STRING_CLEAR_MARGIN_Y);
+        tag = *pTileWord;
         setWHFast(&pString->clearTile[context], (pString->maxWidth | 1) * 4 + SYSTEM_STRING_CLEAR_PAD_WIDTH,
                   pString->maxChars * pString->lineHeight + SYSTEM_STRING_CLEAR_PAD_HEIGHT);
-        pTileWord = (u_long*)&pString->clearTile[context];
-        *(u_long*)&pString->clearTile[context] = (*pTileWord & 0xFF000000) | (*(u_long*)pOt & 0xFFFFFF);
+        *pTileWord = (tag & 0xFF000000) | (*(u_long*)pOt & 0xFFFFFF);
         *(u_long*)pOt = (*(u_long*)pOt & 0xFF000000) | ((u_long)&pString->clearTile[context] & 0xFFFFFF);
     }
 
@@ -1369,6 +1389,8 @@ void func_80034888(SystemString* pString, u_long* pOt, int context) {
     AddPrim(pOt, &pString->drawMode[0]);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034888);
+
+
 
 
 
