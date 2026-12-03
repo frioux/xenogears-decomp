@@ -1517,13 +1517,12 @@ extern u16 g_SystemFontDummyGlyph[];
     pDest[1] &= CLEAR_PIXELS;                                                        \
     pDest[2] &= CLEAR_PIXELS;                                                        \
     pDest += rowStride;                                                              \
-    pRow2 = pDest + 2;                                                               \
     pAbove = pDest - rowStride;                                                      \
     pDest[0] &= CLEAR_PIXELS;                                                        \
     pDest[1] &= CLEAR_PIXELS;                                                        \
     pDest[2] &= CLEAR_PIXELS;                                                        \
     for (i = 0; i < SYSTEM_FONT_GLYPH_ROW_COUNT;                                     \
-         i++, pRow2 += rowStride, pAbove += rowStride, pDest += rowStride) {         \
+         i++, pAbove += rowStride, pDest += rowStride) {                             \
         (pDest + rowStride)[0] &= CLEAR_PIXELS;                                      \
         (pDest + rowStride)[1] &= CLEAR_PIXELS;                                      \
         (pDest + rowStride)[2] &= CLEAR_PIXELS;                                      \
@@ -1556,7 +1555,7 @@ extern u16 g_SystemFontDummyGlyph[];
         if (bitsW & 0x08) mask |= (0x212 << SHIFT);                                   \
         if (bitsW & 0x04) mask |= (0x2120 << SHIFT);                                  \
         if (bitsW & 0x02) mask |= (0x1200 << SHIFT);                                  \
-        pRow2[-1] |= ((bitsW & 0x01) ? (0x2000 << SHIFT) : 0) | mask;                                                            \
+        pDest[1] |= ((bitsW & 0x01) ? (0x2000 << SHIFT) : 0) | mask;                                                            \
         do { } while (0);                                                              \
         mask = (word & 0x8000) ? (0x222 << SHIFT)                                    \
                                : ((word & 0x01) ? (0x22 << SHIFT)                    \
@@ -1572,7 +1571,7 @@ extern u16 g_SystemFontDummyGlyph[];
         if (bitsW & 0x8000) mask |= (0x212 << SHIFT);                                 \
         if (bitsW & 0x4000) mask |= (0x2120 << SHIFT);                                \
         if (bitsW & 0x2000) mask |= (0x1200 << SHIFT);                                \
-        pRow2[0] |= ((bitsW & 0x1000) ? (0x2000 << SHIFT) : 0) | mask;                                                            \
+        pDest[2] |= ((bitsW & 0x1000) ? (0x2000 << SHIFT) : 0) | mask;                                                            \
     }
 
 // Draw one glyph bitmap into a rendered row's pixel buffer, spreading each
@@ -1655,10 +1654,37 @@ extern u16 g_SystemFontDummyGlyph[];
 // 69.57; no barriers 68.91; without pRow2 68.50; all four pointers as source variables
 // 62.89; 2.6.0 64.95; cdk 62.19. -fno-cse-skip-blocks reproduces retail's andi count but
 // is not needed now that the mode split does it.
+// PARKED 78.28% (425 insns / 1700 bytes; retail 424 / 1696) - up from 69.57 this round.
+// THE CROSS-BLOCK CSE IS BEATEN FROM SOURCE, no compiler flag needed. The old note said
+// only volatile or a clobber could stop cc1 sharing the six redundant bit tests; the
+// handle is CSE's per-MODE keying (levers a-constant-cse-is-per-mode and
+// n-a-duplicated-bit-test-needs-a-different-rtl-spelling): the odd mask groups test the
+// u16 local 'word' (HImode), the even ones test 'bitsW = word', a u32 local (SImode).
+// The andi histogram then reaches retail's, the zero-extension of a value that came from
+// an lhu is free, and the score went 69.57 -> 72.51 with the G2 group alone -> 78.04 with
+// G2/G4/G6 -> 78.28 with the middle row's words 2/1 written as pDest[2]/pDest[1] and the
+// pRow2 pointer dropped. Insns 406 -> 422 -> 429 -> 425 (retail 424), bytes 1624 -> 1700
+// (retail 1696). Writing the three 'if (word & 0x2000-bit) mask |= C;' as assignments from
+// a ternary is code-identical (gcc canonicalises them), so they are left as statements.
+// RESIDUAL IS NOW TWO SCHEDULING/GIV LINES, not structure:
+//  - 'addiu t3,pAbove+4' - a giv for pAbove[2], where retail uses the displacement
+//    0x4(); every access, the store counts and the loop shape are retail's otherwise
+//  - retail re-forms rowStride*2 with two 'sll 1' after its 'sll a3,16 / sra 16' where this
+//    body folds the pair into 'sra 0xf'; that is the one instruction of the 425 vs 424
+//  - pre-loop clear order is 4,0,2 in retail and 0,4,2 here, but the SAME statements give
+//    0,4,2 in-loop in retail, so it is sched1 and not source order
+//  - 'move t0,a0' sits after the 5th-argument load here, before it in retail
+// NEXT on this function: try '(pDest - rowStride)[0..2]' spellings to kill the pAbove giv
+// (the note's 67.44 measurement predates the mode split, so re-measure it), and try a
+// 's32 stride = rowStride' local to keep the two 'sll 1's. Permuter never run on this
+// body; it is a candidate once the giv is gone.
+// Previous measurements (same body family, unit preset): 69.57 without the mode split,
+// 68.91 without the barriers, 68.50 without pRow2, 62.89 all four pointers as source
+// variables, 2.6.0 64.95, cdk 62.19. -fno-cse-skip-blocks reproduces retail's andi count
+// but is no longer needed.
 /*
 void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int plane) {
     u16* pGlyph;
-    u16* pRow2;
     u16* pAbove;
     u16 word;
     u32 bitsW;
@@ -1683,6 +1709,8 @@ void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034FFC);
+
+
 
 
 
