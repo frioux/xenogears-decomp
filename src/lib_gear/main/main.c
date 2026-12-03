@@ -1908,7 +1908,7 @@ INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DDBF8);
 // battle/main/misc21's BattleApplySpriteAnimFrame: the s32 return and the
 // single `i` carrying the block's type test are what make retail's epilogue
 // (`andi v0,count,0xFFFF` in the loop's back-edge delay slot) come out.
-s32 func_801DEF10(ModelJoint* pSkeleton, s16* pFrame) {
+s32 LibGearApplyKeyframeFrame(ModelJoint* pSkeleton, s16* pFrame) {
     ModelJoint* pJoint;
     Temp3* pObject;
     u16 rotFrame;
@@ -1980,11 +1980,11 @@ s32 func_801DEF10(ModelJoint* pSkeleton, s16* pFrame) {
 
 
 // R449 additions to the note below, all measured this round:
-// - The keyframe-pointer tie is the SAME mechanism that blocks func_801DEF10 in
+// - The keyframe-pointer tie is the SAME mechanism that blocks LibGearApplyKeyframeFrame in
 //   this unit: retail coalesces the cursor onto the pBlock parameter register
 //   (in-place 'addiu s1,s1,0x18'), the compile always allocates a fresh
 //   register (here s2) because the add's input is still live at its def. Four
-//   spellings on func_801DEF10 measured byte-identical (a fresh a2 there):
+//   spellings on LibGearApplyKeyframeFrame measured byte-identical (a fresh a2 there):
 //   '(s16*)pBlock + 12', 'p = (s16*)pBlock; p += 12;' (copy-prop folds the two
 //   back into one add of a new pseudo), 'pBlock = (KeyframeBlock*)((s16*)pBlock
 //   + 12); pKeyframe = pBlock;', and pBlock->keyframes. So gcc 2.6 does not
@@ -2043,7 +2043,7 @@ s32 func_801DEF10(ModelJoint* pSkeleton, s16* pFrame) {
 // s32 and the register tie of the note above is the whole residual.
 // R562: re-measured from the park 95.40%, 1144 bytes / 286 insns = retail's
 // exact size, 168 differing lines - unchanged. The residual is the same closed
-// class as func_801DEF10 (levers.md
+// class as LibGearApplyKeyframeFrame (levers.md
 // a-parameter-home-register-is-abandoned-when-its-block-sets-it): retail's
 // move s1,a2 plus in-place addiu s1,s1,0x18 is one pseudo; every body emits
 // addiu s2,a2,24 and the whole saved set rotates (x takes s1).
@@ -2458,7 +2458,7 @@ s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
 
     if (pBlock->type != 0) {
         LibGearReleaseSkeletonObjects(pList, pSkeleton);
-        func_801DEF10(pSkeleton, pBlock);
+        LibGearApplyKeyframeFrame(pSkeleton, pBlock);
         return 1;
     }
 
@@ -2643,7 +2643,7 @@ s32 func_801DFAC4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
 
     if (pBlock->type != 0) {
         LibGearReleaseSkeletonObjects(pList, pSkeleton);
-        func_801DEF10(pSkeleton, pBlock);
+        LibGearApplyKeyframeFrame(pSkeleton, pBlock);
         return 1;
     }
 

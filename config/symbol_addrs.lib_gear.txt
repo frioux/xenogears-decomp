@@ -82,3 +82,4 @@ LibGearTransferJointRenderFlags = 0x801E6668;
 LibGearResolveModelSlot = 0x801E6830;
 LibGearFreeJointAndChildren = 0x801E6578;
 LibGearQueueJointTransformCommand = 0x801E6974;
+LibGearApplyKeyframeFrame = 0x801DEF10;
