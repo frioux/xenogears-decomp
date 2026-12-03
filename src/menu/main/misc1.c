@@ -476,6 +476,16 @@ void MenuOverlayMain(void) {
    Load-bearing: the scan shape above, lineCountDelta, the `cardPollMode = 0` store, and pInfo
    for the two tail stores (inline g_Menu->menuUnk2 there is 93.02% at 520 bytes, 5 insns too
    many).
+   Re-measured round 596 (unparked, whole diff read): 98.62% / 500 bytes = retail's / 125 vs 125
+   insns, the same 52-line pure s0/s1/s2 rotation (retail pBuffer=s0, i=s1, lineCount=s2; ours
+   i=s0, lineCount=s1, pBuffer=s2). The `do { } while (0);` barrier between ArchiveCdDataSync and
+   the scan's `if (lineCount)` is BYTE-IDENTICAL (optimised away, 98.62 / 500 / 125): all three
+   contested pseudos are live across the HeapAlloc/ArchiveRead/HeapFree calls, so they are
+   global-alloc's and no block boundary re-ranks them - the barrier family only moves block-local
+   pseudos. Why the rotation is a cycle and not one inversion: i must lose s0 to pBuffer AND
+   pBuffer must beat i, whose quotient is 10.9x (i 38 refs / 70 insns against pBuffer 6 / 42), so
+   pBuffer would need 32 references - 26 more instructions than retail emits. Park on the
+   arithmetic; do not re-brief this function for allocation.
 */
 /*
 void func_801C6400(void) {
