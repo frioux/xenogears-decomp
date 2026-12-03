@@ -380,35 +380,35 @@ extern s16 D_8009C814;
 extern s16 D_8009C816;
 extern s16 D_8009C818;
 
-// Best: 83.39%. Every call and its arguments match (three VectorNormal /
-// OuterProduct12 pairs on the scratchpad frames, the nine halfword stores into
-// g_WorldMapViewMatrix..D_8009C818, the negated SVECTOR, the matrix copy and
-// ApplyMatrix/TransMatrix). What differs is cc1's scheduling of the nine 32-bit
-// loads against the nine halfword stores: retail batches all nine lw before the
-// first sh and keeps the three lhu/negu/sh of the SVECTOR after them, while this
-// compile keeps the store order but interleaves the SVECTOR negates into the load
-// sequence and needs two extra temporaries (t4/t5). Not a type or frame problem:
-// loading all nine words into s32 locals before the first store (round 40) gives
-// the same 83.39%, and gcc-2.7.2-cdk drops it to 39.61%.
-// Best: 83.39% (504 bytes / 126 insns; retail 508 / 127, frame 0x20 = retail's).
-// Re-measured this round from the parked body at this unit's preset: unchanged.
-// -O3 is identical (83.39), cdk 39.61 (already in the note below).
-// THE RESIDUAL IS ONE SCHEDULING DECISION, not a type or a call: cc1 emits the three
-// SVECTOR negates (0x1F800040) BEFORE the nine halfword stores of
-// g_WorldMapViewMatrix, retail emits them AFTER. Consequences, all downstream of that
-// one move: retail's 'lui a1,0x1F800030' lands before the third 'lh' pair (filling the
-// slot, so retail needs a real 'nop' at 0x27890 where this body has the lui), retail
-// reuses a1 for the 0x1F800018 load and only forms a1=0x1F800040 at 0x278B8 after the
-// stores, while this body forms a1=0x1F800040 up front, which blocks a1 and costs the
-// two extra temporaries t4/t5 (the 127-vs-126 instruction gap).
-// TRIED THIS ROUND, all no change: the parked nine-s32-locals shape (83.39), a
-// 'SVECTOR *pVec' local for the negates and the ApplyMatrix argument (83.39).
-// Earlier rounds: -O3, gcc-2.7.2-cdk (39.61). The register/load-order swaps inside the
-// three subtraction pairs also come from that same schedule (retail loads p->x before
-// p->targetX in each pair).
+// Best: 96.17% (508 bytes / 127 insns = retail's exact size and instruction count).
+// THE FIX THAT GOT HERE: an empty `do { } while (0);` BETWEEN the nine halfword
+// stores and the three SVECTOR negates is a scheduling boundary that stops sched1
+// hoisting the negates up into the nine matrix loads (83.39 -> 96.17, 504 -> 508
+// bytes = retail's size). The older note that called this "one scheduling decision,
+// not source" predates that barrier lever. Two other barrier positions are worse:
+// before the fill 82.24 (the a0 below does hoist to the fill block's top, but the
+// negates interleave into the loads again), before the fill plus after the stores
+// 95.69.
+// RESIDUAL: retail holds $a0 across the whole fill for the 0x1F800048 that
+// ApplyMatrix's first argument needs (it forms `lui a0,0x1F80 / ori a0,a0,0x48` at
+// the top of the fill block), so the nine load temps run v0,v1,a1..t3; here a0 is
+// free there and they run v0,a0,a1..t2,v1 - everything else is exact (all nine lw
+// before all nine sh, the three lhu/negu/sh with literal %lo(0x1F800040) stores, the
+// 9-word matrix copy through 0x1F800048, both jal delay slots).
+// Also still differing: each of the three input `lh` pairs is emitted
+// targetX-then-x here and x-then-targetX in retail, in every spelling measured.
+// Tried this round, all no better: pScratch = (MATRIX *)0x1F800048 assigned before
+// the fill and used twice (copy propagation puts the `la` back after the stores);
+// the negates moved before the fill 86.74; m0 = 0x1F800040 so the negates go through
+// a typed pointer (96.06 -> 96.17); a VECTOR *pVec for the 0x1F800020 frame (same
+// edit); two 4-minute permuter runs (base 465 -> 380 -> 365, their load-order and
+// temp-copy edits are in this body). Earlier rounds: -O3 and gcc-2.7.2-cdk (39.61).
+// Best: 96.17% (508 bytes / 127 insns = retail's exact size and count).
 /*
 void func_80097244(Misc15Frame *p) {
     MATRIX *pMtx;
+    MATRIX *pScratch;
+    VECTOR *pVec;
     s32 m0;
     s32 m1;
     s32 m2;
@@ -426,14 +426,17 @@ void func_80097244(Misc15Frame *p) {
     OuterProduct12((VECTOR *)0x1F800030, &p->upAxis, (VECTOR *)0x1F800000);
     VectorNormal((VECTOR *)0x1F800000, (VECTOR *)0x1F800010);
     OuterProduct12((VECTOR *)0x1F800030, (VECTOR *)0x1F800010, (VECTOR *)0x1F800000);
-    VectorNormal((VECTOR *)0x1F800000, (VECTOR *)0x1F800020);
+    pVec = (VECTOR *)0x1F800020;
+    VectorNormal((VECTOR *)0x1F800000, pVec);
+    pScratch = (MATRIX *)0x1F800048;
     pMtx = &g_WorldMapViewMatrix;
     m0 = ((VECTOR *)0x1F800010)->vx;
     m1 = ((VECTOR *)0x1F800010)->vy;
+    m8 = pVec->vz;
     m2 = ((VECTOR *)0x1F800010)->vz;
-    m3 = ((VECTOR *)0x1F800020)->vx;
-    m4 = ((VECTOR *)0x1F800020)->vy;
-    m5 = ((VECTOR *)0x1F800020)->vz;
+    m3 = pVec->vx;
+    m4 = pVec->vy;
+    m5 = m8;
     m6 = ((VECTOR *)0x1F800030)->vx;
     m7 = ((VECTOR *)0x1F800030)->vy;
     m8 = ((VECTOR *)0x1F800030)->vz;
@@ -446,14 +449,19 @@ void func_80097244(Misc15Frame *p) {
     D_8009C814 = m6;
     D_8009C816 = m7;
     D_8009C818 = m8;
-    ((SVECTOR *)0x1F800040)->vx = -(u16)p->x;
-    ((SVECTOR *)0x1F800040)->vy = -(u16)p->y;
-    ((SVECTOR *)0x1F800040)->vz = -(u16)p->z;
-    *(MATRIX *)0x1F800048 = *pMtx;
-    ApplyMatrix((MATRIX *)0x1F800048, (SVECTOR *)0x1F800040, (VECTOR *)0x1F800000);
+    m0 = 0x1F800040;
+    do {
+    } while (0);
+    ((SVECTOR *)m0)->vx = -(u16)p->x;
+    ((SVECTOR *)m0)->vy = -(u16)p->y;
+    ((SVECTOR *)m0)->vz = -(u16)p->z;
+    *pScratch = *pMtx;
+    ApplyMatrix(pScratch, (SVECTOR *)m0, (VECTOR *)0x1F800000);
     TransMatrix(pMtx, (VECTOR *)0x1F800000);
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc15", func_80097244);
+
+
 
 
 void WorldMapBuildRotationMatrix(Misc15Rot *p) {
