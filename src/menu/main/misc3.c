@@ -909,6 +909,25 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA1D4);
 // measured on the split body: case 1 as a non-inverted `!= 0xFF && hasGameSave != 0`
 // is 85.27% / 364 bytes / 91 insns, worse.
 
+// Best attempt: 95.76% (368 bytes = retail's exact size, 92 = 92 insns), up from 95.71:
+// the TYPED subscript pMenu->cardStatus[i / MENU_CARD_SLOT_COUNT] (was a (u8*)&...cast)
+// emits retail's base-FIRST addu v0,a2,v0 in case 2 - same lever as func_801CA5F0 (round 582).
+// NAMED RESIDUAL: one register rotation, and it is a single root: the ONE shared pMenu pseudo
+// spans all three cases, so global-alloc gives it a2 everywhere, while retail's per-case values
+// sit in a0 (case 0, loaded in place over the dead g_Menu reg), a1 (case 1) and v1 (case 2, also
+// in place). Cases 0 and 2 want a BLOCK-LOCAL pointer each; case 1 wants a loop-live one - which
+// is exactly the per-case split, so retail's source IS the split.
+// MEASURED THIS ROUND: the per-case split (pMenuFirst/pMenuLast) puts cases 0 and 2
+// INSTRUCTION-IDENTICAL (incl. the store sw a2,20348(a0) / sw a1,20348(v1)) but case 1 drops to
+// 3 insns short at 356 bytes / 89 insns / 93.13%: with its own allocno gcc emits the D_801E9820
+// load BEFORE the in-loop 'lw 812(a3)', and lays the loop's bottom test inline in the continue arm
+// (addiu val,val,1 / slti / beqz / j top) instead of retail's separate 'j test; addiu val,val,1' +
+// hit block + test block. So the split body is 3 insns short but only ONE layout decision away.
+// Also measured on the split body: case 1 as an explicit 'if (i+1 < 0x1E) do {...} while (i+1<0x1E)'
+// is BYTE-IDENTICAL to the while form (89/356/93.13), so the rotation is not source-order reachable.
+// Levers left for a later round: get case 1's own-allocno body to emit the pMenu load first (a
+// sched2 swap) - the load order is the only instruction-order difference and it is what the loop
+// layout follows.
 /*
 void func_801CA480(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
@@ -942,13 +961,14 @@ void func_801CA480(s32 a0, s32 a1) {
     case 2:
         pMenu = g_Menu->menuUnk2;
         i = a1 + 1;
-        if (((u8*)&pMenu->cardStatus[0])[i / 15] != 0 && i < 0x1E) {
+        if (pMenu->cardStatus[i / MENU_CARD_SLOT_COUNT] != 0 && i < 0x1E) {
             pMenu->selectedSlot = i;
         }
         break;
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA480);
+
 
 
 
