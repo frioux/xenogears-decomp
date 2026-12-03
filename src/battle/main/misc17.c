@@ -420,6 +420,10 @@ extern u8 g_BattleGearRowValues[];
 //       97.69% / 1452 bytes / 363 insns: the sum does land in $v0 exactly as retail has it, but the address
 //       then grows a base-register giv and the frame goes to 208 with arg0 in $s7 - the same tie as (2), so
 //       groups (a) and (b) are one register-pressure mechanism, not two.
+//    ROUND 613: re-measured 98.31% / 360 insns / 1440 bytes - the same three groups, unchanged. The then-arm
+//    inline sum was re-measured on THIS body: 97.69% / 1452 bytes / 363 insns, because the symbol base
+//    becomes a register giv (lui s6,%hi(g_BattleCharacterRowValues)) and arg0 moves to s7 with a 208-byte
+//    frame - the base-giv reading confirmed a second time. No untried axis is left on either group.
 /*
 void func_80091064(u8 arg0) {
     RECT nameRect;
