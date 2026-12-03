@@ -89,6 +89,18 @@ extern void func_800BA8F4(SpriteData* pSpriteData);
 //    (byte-identical), permuter 4 min -j 2 (base=70 best=70 from the 97.81 body). Also measured dead:
 //    loading gravity before the store, with or without a barrier between the two, makes reorg steal
 //    the store into the bgez delay slot (95 insns / 380 bytes, unlinkable).
+// Redo lane re-measure: still 99.90% (384 bytes / 96 insns = retail's exact .size and count), 4 differing
+//    lines = the single `slt` tie (retail `slt v1,v1,v0` / `beqz v1`, ours `slt v0,v1,v0` / `beqz v0`).
+//    Measured dead this round on this exact body: `__builtin_abs(bounce)` / `__builtin_abs(gravity)` for the
+//    two corrections (BYTE-IDENTICAL - so lever a-one-statement-abs-takes-the-first-operands-register, which
+//    buys the first operands's register for a `subu`, does NOT transfer to a compare pseudo); the compare's
+//    result stored in an `s32 stop;` local then tested (byte-identical); 3-minute permuter -j 2 (base=10
+//    best=10, 1319 iterations). Preset screen says the tie is not a compiler version: 2.6.0 95.47,
+//    2.7.2 (non-cdk) 99.90, cdk -G0 99.90, cdk -O3 99.90 - all at 384 bytes.
+//    Read this as the local_alloc tie class (levers: a-two-use-sum-does-not-tie, b-swapping-a-compare-...) and
+//    park it: the remaining difference is which of two equally-dying inputs the compare result reuses.
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80022B2C);
+
 /*
     void func_80022B2C(SpriteData* pSpriteData) {
         s32 gravity;
@@ -132,7 +144,7 @@ extern void func_800BA8F4(SpriteData* pSpriteData);
         }
     }
 */
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80022B2C);
+
 
 s32 SpriteScaleValue(SpriteData* pSpriteData, s32 value) {
     s32 scale = pSpriteData->field_0x3A;
