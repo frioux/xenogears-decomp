@@ -289,7 +289,7 @@ void FieldScriptVMRun(int maxInstructionCount) {
 // 'if (g_FieldPartyMoveInProgress != 0)' there puts the load at the branch instead.
 // Round 41: 'u_char bSlotLocked = g_FieldPartyMoveInProgress;' before the three stores does put the lbu
 // there (its 'beqz' delay slot then takes the 0xF), and the loop header must spell
-// 'pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);' - that is
+// 'pFieldActor = (volatile FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);' - that is
 // what makes the original's index-first 'addu a1,s1,v0' come out.  90.49 -> 90.55%.  What
 // is left is the register swap of the two loop temps: retail keeps pFieldActor in $a1 and
 // pActor in $a0, gcc puts pFieldActor in $a0 and pActor in $a1 (and reloads pActorData
@@ -366,15 +366,15 @@ extern FieldActor* g_FieldScriptVMCurFieldActor;
 // (2) THE ~0x1000000 MASK HOIST IS A BLOCK BOUNDARY, and it is separate from the merged 0x4C load. With the flags read in its own statement and an empty `do { } while (0);` between the read and the write, the join's `lui 0xfeff` is NOT duplicated into both gate-chain delay slots any more: it stays inside the join block right after the pointer load, which is retail's placement (hit 95.62% / 632 / 158 / 77 lines). Its price is a `move a1,a0` copy the allocator inserts for the RMW's pointer pseudo. THIS BODY computes the mask before the barrier instead (`nScriptFlags &= ~0x1000000; do { } while (0); pActor->scriptFlags.flags = nScriptFlags;`), which scores higher (96.57 / 628 / 157) precisely because the mask goes back into the delay slots (two `lui` for retail's two nops+one in-block lui = 2 vs 3 insns) and the copy disappears. So: 95.62 has retail's instruction placement but one extra move, 96.57 has retail's insn sequence in the join but the mask in the slots; neither reaches retail's 159 / 636.
 // Also measured this round with the new arm (all dead): volatile ActorData join + barrier 95.28 / 632; volatile FieldActor guard (which DOES give retail's dead-temp guard load `lw v0,0x4C(a1) / lw v0,0x4(a0)` and a separate join load) + barrier 94.78 / 640 / 160; volatile guard with the plain join 94.52 / 632; volatile join only, no barrier 95.56 / 628.
 // STILL OPEN, and it is the whole remaining gap: the join's `lw a0,0x4C(a1)` (retail) versus our reused guard pointer, i.e. one eliminated load, plus the register mirror that follows from it (retail pFieldActor $a1 / pActor $a0, ours the reverse). Every previous round's evidence on that (gcse, cse-follow-jumps, alias-set splitting, guard locals) is in the notes above and was not contradicted this round.
-/*
 void func_800A2030(void) {
     int i;
     int j;
     int nActorCount;
     int nMinPriority;
     u_short nInstructionPointer;
-    FieldActor* pFieldActor;
     ActorData* pActor;
+    ActorData* pArmActor;
+    volatile FieldActor* pFieldActor;
     u_char bSlotLocked;
     u_int nScriptFlags;
 
@@ -387,7 +387,7 @@ void func_800A2030(void) {
     D_800C4268 = 0;
 
     for (i = 0; i < nActorCount; i++) {
-        pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);
+        pFieldActor = (volatile FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);
         if (!(pFieldActor->status & 0xF00)) {
             continue;
         }
@@ -430,10 +430,10 @@ void func_800A2030(void) {
 
         if (nMinPriority == 0xF) {
             nInstructionPointer = FieldScriptGetBytecodeOffset(i, 1);
-            pActor = g_FieldScriptVMCurActor;
-            pActor->scripts[0].currentIP = nInstructionPointer;
-            pActor->curScriptIndex = 0;
-            pActor->scripts[0].flags_0x12 = 7;
+            pArmActor = g_FieldScriptVMCurActor;
+            pArmActor->scripts[0].currentIP = nInstructionPointer;
+            pArmActor->curScriptIndex = 0;
+            pArmActor->scripts[0].flags_0x12 = 7;
         }
 
         nInstructionPointer = g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].currentIP;
@@ -447,8 +447,8 @@ void func_800A2030(void) {
     next_actor:
         ;
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A2030);
+}
+
 
 
 
