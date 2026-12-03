@@ -494,13 +494,10 @@ void BattleBuildMatrixFromThreeVectors(MATRIX *pMatrix, SVECTOR *pA, SVECTOR *pB
 // two things: the base-vs-0x8000 register mirror (retail base->v1 / li 0x8000->v0, ours the mirror),
 // and the li 0x1000 + sw 0x1C pair, which sched1 hoists to the top of the tail block where retail keeps
 // it after the second load. Load multiset, argument multiset, frame and byte count are all retail's.
-/*
 void func_800BB9D4(void) {
     s32 *pViewTrans;
     u8 *pStateBase;
     BattleDrawState *pState;
-    s32 depth;
-    s32 primIndex;
 
     BattleBuildMatrixFromThreeVectors(&g_BattleViewMatrix, &g_BattleSlotVectors, &g_BattleSlotVectorsB,
                                       &D_800C3730);
@@ -511,13 +508,11 @@ void func_800BB9D4(void) {
     if (g_BattleSlotDrawSuppressed == 0) {
         pStateBase = g_BattleStateWork;
         pState = (BattleDrawState *)(pStateBase + BATTLE_RENDER_STATE_OFFSET);
-        depth = pState->unkC54;
-        primIndex = pState->unkC84;
-        func_800A4654(&g_BattleViewMatrix, NULL, NULL, depth, primIndex, &g_BattleSlotVectors,
-                      &g_BattleSlotVectorsB, 0x1000);
+        func_800A4654(&g_BattleViewMatrix, NULL, NULL, pState->unkC54, pState->unkC84,
+                      &g_BattleSlotVectors, &g_BattleSlotVectorsB, 0x1000);
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB9D4);
+}
+
 
 
 
