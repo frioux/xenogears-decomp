@@ -662,6 +662,16 @@ void BattleActorCreateRotatedPart(Misc10Actor* pActor) {
 //     declaration permutations there.
 //  2. Preset screen (the note never ran one): gcc-2.6.0 -O2 -G8 scores 96.13, gcc-2.7.2-cdk
 //     94.04, Default 97.37 - so this is not a PRESET_* unit candidate for this function.
+//  3. The levers.md DO-WHILE BARRIER (rounds 564/604: an empty `do { } while (0);` makes a
+//     block boundary and re-ranks allocation at no byte cost) does NOT carry here, because
+//     it cannot sit between a call and that call's own argument setup. Three placements
+//     measured: directly after the func_8008B38C call (pNode's birth) = 97.37 / 840, byte
+//     and register identical to the body below (jump_optimize deletes the boundary);
+//     between the BattleAppendListEntry call and the pModelLink store = 96.47 / 840, which
+//     also drags that store into the call's delay slot; between the pObject store and the
+//     call = 95.49 / 840, which breaks the pObject delay slot. pNode stays in $s0 in all
+//     three, so the only way left to move it off local-alloc is a live range crossing a
+//     block without touching that call pair, which this instruction stream does not have.
 // Verified .rodata: the C switch now emits exactly retail's jtbl_800701C0 (40 words, same
 // per-index bodies, 0xA0 bytes, at the unit range start 0x6D0 with func_800852C4's
 // jtbl_80070260 following it in asm), so the case grouping fixed in round 583 is correct
