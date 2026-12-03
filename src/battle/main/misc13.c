@@ -703,6 +703,20 @@ done:
 //     Round 482 re-measured 95.45 / 424 and took the -dl/-dg dump of the call-crossing set, which says the mirror is NOT a ref-count margin: the nine call-crossing pseudos are 74 (9 refs / 71 insns, SI, quotient 1.52 = arg1), 82 (4/28), 75 (4/45), 83 (3/22), 96 (3/39), 78 (3/50 ptr), 84 (2/17 = r), 72 (2/12 QI), 79 (2/27 QI); r sits 3.2x BELOW arg1 in the priority quotient, so the hand-out here is not the ascending quotient order the levers describe and no spelling of either value moves the pair. Do not spend another lane on it without a new allocator idea.
 //     Dead already (see rounds 465-471): q*0x78 into an s32 local then and 0xF8; a char holding the masked value hoisted above 'arg2 = arg2 + rows'; an 'n = arg1' live copy; 'r = arg1 - q*2'; arg1 % 2 inlined at both call sites; the three masks into s32 locals; r computed before q; six minutes of permuter (base 355 -> 260, both finds are the q*0x78 splits and do not transfer). Presets: gcc-2.6.0 99.23 (the unit cannot switch - BattleBeginActorStatAnimation 93.18, BattleReleaseCharSlot 92.28, four more at 99.1-99.8), gcc-2.7.2-cdk 89.0, -O3 compile-failed.
 // Round 582 re-measured 95.45 / 424 bytes / 106 insns (retail's exact size, unchanged; round 482's -dl/-dg read of the call-crossing set stands: r sits 3.2x BELOW arg1 in the priority quotient, so no spelling of either value moves the mirrored callee-saved pair, and residual (2) 'andi a1,s2,0xfffc' one slot early is sched2's argument-mask grouping). No new allocator idea this round - parked deliberately.
+// ROUND 626: un-parked and re-measured 95.45 / 424 / 106 (best unchanged). Four new spellings, all measured:
+//   1. 'r = arg1 - q * 2;' in place of 'r = arg1 % 2' - the arithmetic form of retail's own
+//      'sll s4,s0,1 / subu s4,s3,s4' pair, with no %-expansion in the tree: BYTE-IDENTICAL, same
+//      95.45 / 424 / 32 differing lines, so the mod expansion is not what holds the pair.
+//   2. the sibling func_80086C88's spelling of the two arg1 products - named 'quad = arg1 * 4;' and
+//      'ofs = arg1 * 0x50;' locals with '(y + quad) & 0xFFFC' and the func_80076D58 offset off 'ofs':
+//      BYTE-IDENTICAL again (95.45 / 424). Two more allocnos do not re-rank arg1 against r.
+//   3. the one-iteration 'do { } while (0);' barrier that flipped supposedly-closed pairs in rounds
+//      482 and 612 is FALSIFIED here at BOTH candidate seams: wrapped around the 'LoadImage(&rect, *arg4);'
+//      statement (immediately after r's last use) 91.23 / 424 / 52 lines, and it also rotates $s6/$s7;
+//      wrapped around the 'len = SystemRenderStringEntry(...)' statement 90.77 / 424 / 98 lines, where the
+//      label rotates the WHOLE saved set (arg1 to $s5, arg0 and q down one). Neither barrier is a knob on
+//      this pair, so the mirror is not a block-structure question either.
+//   Nothing left in the spelling space for residual (1); do not re-brief without a new allocator idea.
 /*
 s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     s32 y;
