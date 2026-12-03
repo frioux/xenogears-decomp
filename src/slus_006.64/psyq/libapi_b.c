@@ -7,35 +7,40 @@ extern long D_80062644;
 extern int DMACallback(int id, void (*pCallbackFn)());
 extern void _SendPAD();
 
-/* Best 97.80% (40 bytes = retail 40, 10 insns both; two residuals, both
-   hand-asm facts, re-measured and re-probed this round):
+/* Best 97.80% (40 bytes = retail 40, 10 insns both; both residuals are hand-asm
+   facts, re-measured and re-probed again this round):
    - the call target sits in $t1 where cc1 puts $v0; the only differing rows are
      the %hi/%lo pair on g_PadSendHook and the `jalr`.  Retail's `lui $t1` then
      `lw $t1,%lo($t1)` is maspsx's at-free expansion, which ties the %hi base to
      the load's destination, so retail's source register really was $t1 - and
      $t1 is the outlier here: 75 of the 88 indirect calls already matched in
-     slus_006.64 use $v0.  13 spellings measured (direct call, hook local, cast
-     from u_long, array element, struct member, pointer-to-pointer, volatile,
-     `int (*hook)()`, `int _SendPAD` returning the call, -O1, -O2, gcc 2.6.0,
-     2.7.2-cdk) all give $v0; permuter 4872 iterations base=20 best=20.
-   - `sw $ra,0x14($sp)` in a 0x18 frame, where cc1 puts it at 0x10.  cc1 anchors
-     the register save block directly above the outgoing-args area, so ra's slot
-     is args+vars and retail's 20 needs args+vars=20.  args=20 is unreachable
-     because outgoing args round to 8 (cc1_probe: a 5-argument prototyped call
-     reports args=24), and vars is quantised to 0 or 8 - on this unit's own flags
-     `u_long t[1]` and a 4-byte struct optimise to vars 0, while `u_char t[4]`,
-     `u_char t[5]`, `u_short t[2]` and `u_long t[2]` all report vars 8, so there
-     is no vars=4 spelling.  gcc 2.6.0 and 2.7.2-cdk emit the same 0x18 frame
-     with ra at 0x10, so it is not a compiler-version residual either.
+     slus_006.64 use $v0.  cc1_probe on eight spellings this round (direct call,
+     returned call, hook local, u_long cast, struct member, local-array argument,
+     plus the 13 of earlier rounds incl. -O1, -O2, gcc 2.6.0, 2.7.2-cdk) all emit
+     `lw $2,g_PadSendHook`; permuter 4872 iterations base=20 best=20.
+   - `sw $ra,0x14($sp)` in a 0x18 frame, where cc1 puts it at 0x10.  cc1's own
+     .frame line for the bare body reads `vars= 0, regs= 1/0, args= 16, extra= 0`
+     and the save block sits directly above args+vars, so retail's 0x14 needs
+     args+vars=20.  Re-measured this round: a 4-byte stack object quantises vars
+     to 8, not 4 (`u_char b[4]; b[0]=0;` gives `vars= 8, args= 16`, i.e. a 0x20
+     frame with ra at 0x18; passing b to the call gives the same 0x20), and
+     args=20 is unreachable because outgoing args round to 8 (a 5-argument
+     prototyped call reports args=24), so there is no vars=4 and no args=20
+     spelling; gcc 2.6.0 and 2.7.2-cdk emit the same 0x18 frame with ra at 0x10,
+     so it is not a compiler-version residual either.
    Both neighbours (func_80040BA4, _remove_ChgclrPAD) are hand-patched asm, an
    explicit `lui $t1` base is that style, and 0x10-0x13 of retail's frame hold no
-   access at all: treat this stub as asm-origin. */
+   access at all: treat this stub as asm-origin (levers.md
+   'a-bare-j-tail-call-thunk' is the same class - retail hand asm that no cc1 in
+   tools/ reproduces). */
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_b", _SendPAD);
 /*
 void _SendPAD(void) {
     (*g_PadSendHook)();
 }*/
+
+
 
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_b", func_80040BA4);
