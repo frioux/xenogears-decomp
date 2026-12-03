@@ -5067,6 +5067,24 @@ extern s32 g_LibGearMeshSlot;
 // where mine puts the following addiu. Tried: == 0 vs ! for isFlat (same fold),
 // the pool address inline vs in a local, the pSource if/else both ways, indexed
 // vs pointer material loops.
+// Round 589 re-measured this body at 95.76% (2276 / 569, retail 2280 / 570) and the
+// three residuals are one: retail keeps isFlat in a SAVED register ($s4: its default
+// addu s4,zero,zero sits in the bnez delay slot, the test is andi+sltiu, and the
+// (s16) cast sign-extends out of s4 through sll/sra into a1), while mine computes the
+// value inline into a1 in 3 instructions. A saved register spent on that block-local
+// shifts the whole callee-saved hand-out by one: retail pResource=$s2 pModel=$s3
+// pArchive=$s4 pMeshSource=$s5 pModelFile=$s6 against mine pModel=$s2 pArchive=$s3
+// pMeshSource=$s4 pModelFile=$s5 pResource=$s6, i.e. pResource comes LAST although
+// retail's own stream gives it fewer references than pModel, so that map is not
+// monotone in global-alloc's ref quotient and no body emitting these instructions
+// reproduces it. Measured dead this round: isFlat as u16 (95.62, same fold, same 569),
+// (flags & 0x4) == 0 (byte-identical), (flags & 0x4) ? 0 : 1 (byte-identical),
+// pResource declared first among the locals (byte-identical - 2.6.0 does not order by
+// declaration). A 4-minute permuter run (1533 iterations, base=2573 best=2188) found
+// only moving pCur++ from before the section loop to after it, which is WRONG CODE:
+// retail's jal slot holds addiu $s2,0x4, the coalesced last-u8-read +2 plus the skip.
+// Next axis if anyone retries: a spelling that makes isFlat a saved-register global
+// allocno (its range ends at the func_8002DDE4 call), not the register names.
 /*
 void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive* pArchive, u16 offsetX, u16 offsetY, u16 offsetZ, u16 offsetW, SVECTOR* pPosition) {
     Model* pModel;
@@ -5301,6 +5319,8 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     }
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E742C);
+
+
 
 
 
