@@ -319,6 +319,22 @@ void BattleSetSlotConditionActionValue(void) {
 //    live lengths and ref counts are pinned by retail own instruction stream (its `andi 0xff` keeps
 //    hitA/hitB QI, so the mode-size term cannot be widened either - that is what elemDef SI and hitA SI
 //    just confirmed). No declaration order, width or operand order moves it.
+// ROUND 583: the -dg DUMP IS TAKEN ON THIS BODY (first time for this function) and it turns the
+// residual into ONE allocno inversion instead of a mirrored tail. 18 global allocnos, processing order
+//   220 82 85 203 180 193 83 78 81 76 86 71 77 72 80 74 79 73
+// dispositions 71 t4  72 a1  73 a2  74 t5  76 t2  77 a0  78 v1  79 t6  80 t0  81 t1  82 v1  83 t0
+//              85 a3  86 t3  180 a0  193 a0  203 v1  220 a0
+// pA(71), pB(72), pFlag(73), bitAtk(74), pair(78), weak(79), hitA(80), mul(85), mul2(86) ALREADY sit in
+// retail's registers. CORRECTION to the prose above: hitA is $t0 here, exactly as in retail, so the note's
+// 'ours has hitA=t1' reading is stale. The five that differ follow from one value: elem2 is allocno 203
+// (5 refs / 16 insns / SI, i.e. the combiner's int temp for (m & 0xF00) >> 8) and it is processed FOURTH
+// (priority 2*5*4/16 = 2.5) so it takes $v1; retail gives elem2 $t2 and $v1 to m. Because elem2 lives
+// across m's uses, elem2-in-v1 is what forces m(83) to $t0, hitB(81) to $t1, elemAtk(76) to $t2 and
+// elemDef(77) to $a0. Priority of m(83, 7 refs / 35 insns / HI) is 2*7*2/35 = 0.8, so m outranks elem2
+// only if elem2's allocno is QI (2*5*1/16 = 0.625) - i.e. retail's elem2 really is an 8-bit quantity and
+// our combiner widened it to SI when it folded the u8 truncation away. NEXT PROBE: make the elem2 pseudo
+// QI without adding an instruction (a use that pins QImode), not another declaration-order spelling.
+// This body: 912 bytes = retail's exact 0x390, 227 vs 227 insns, 84 differing lines, all register names.
 /*
 void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     u8 bitAtk;
@@ -442,6 +458,8 @@ void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc18", func_80096494);
+
+
 
 
 void BattleRollPercentAndSetState38(void) {
