@@ -423,6 +423,24 @@ void SpriteSetAnimFile(SpriteData* pSprite, SpriteAnimPackageFileHeader* pAnimPa
 // Conclusion stands: our build reuses a dead call-clobbered temp where retail allocates a fresh
 // register (case-0 move v1,a2; the case-1 a3+a0 and case-2 a0+a3 pairs; the entry id copy into
 // a3), and no source statement puts that live value back.
+// ROUND 597 (redo): re-measured the parked body at 74.33% (668 / 167; retail 688 / 172). Two new
+// measurements, each on its own:
+//  (r) the sum's C operand order flipped to value-first (`*(u16*)(p) + (u32)(p)`) in all four
+//      field_0x54 assignments: 65.17 / 708 / 177 - retail's `addu a0,a0,a2` (loaded u16 first) is a
+//      codegen consequence, not the source order; pointer-first is right.
+//  (s) the loaded u16 through ONE `s32 frameOffset` local in the case-0 arm and both <N arms, so the
+//      load is not adjacent to its use: 75.17 / 664 / 166 - a new BEST percentage (+0.84), and it
+//      removes two of the three load-delay nops that retail fills with other work, but that leaves
+//      the body six instructions short of retail instead of five, so it still cannot link. This is
+//      the parked body: a future lane wants the smaller shape, and the missing copies (not this)
+//      are what a match needs.
+// The residual is the whole-function allocation divergence, unchanged: retail's copy at entry is
+// $a3 and its parity chain runs IN PLACE in $a1 (so animId is dead after the `sh a1,0x80`), and
+// every later arm lands in $a0-$a3, while every spelling here either keeps animId live in $a1 for
+// the case-1/2 chains or coalesces the copy into it and puts parity in $v0 - all four argument
+// registers then shift and the arms take $v0/$v1 temporaries. Two facts say the parameter is s32
+// with explicit (s16) casts, not s16 (the `sh` of the raw value precedes the sll/sra pair, so the
+// param is not treated as sign-extended), which is why an s16 parameter was not measured.
 /*
 void func_800223B0(SpriteData* pSpriteData, s32 animId) {
     s32 prevGroup;
@@ -433,6 +451,7 @@ void func_800223B0(SpriteData* pSpriteData, s32 animId) {
     s32 newVar;
     u8* pAnimation;
     s16 waitTimer;
+    s32 frameOffset;
     s32 scriptIndex;
     void* pOldBytecode;
 
@@ -459,19 +478,21 @@ void func_800223B0(SpriteData* pSpriteData, s32 animId) {
         pAnimation = pSpriteData->pCurAnimation;
         pSpriteData->flags_0xA8 &= 0xFFF1FFFF;
         pSpriteData->field_0x5C = (u32)(pAnimation + 6);
-        pSpriteData->field_0x54 = (u32)(pAnimation + 4) + *(u16*)(pAnimation + 4);
+        frameOffset = *(u16*)(pAnimation + 4);
+        pSpriteData->field_0x54 = (u32)(pAnimation + 4) + frameOffset;
         break;
     case 1:
         index = (((s16)animId + 0x600) >> 10) & 0x3;
         if (index < 3) {
             pAnimation = pSpriteData->pCurAnimation;
             pSpriteData->flags_0xAC.flags &= ~4;
-            pSpriteData->field_0x54 =
-                (u32)(pAnimation + (index * 2 + 4)) + *(u16*)(pAnimation + (index * 2 + 4));
+            frameOffset = *(u16*)(pAnimation + (index * 2 + 4));
+            pSpriteData->field_0x54 = (u32)(pAnimation + (index * 2 + 4)) + frameOffset;
         } else {
             pAnimation = pSpriteData->pCurAnimation;
             pSpriteData->flags_0xAC.flags |= 4;
-            pSpriteData->field_0x54 = (u32)(pAnimation + 6) + *(u16*)(pAnimation + 6);
+            frameOffset = *(u16*)(pAnimation + 6);
+            pSpriteData->field_0x54 = (u32)(pAnimation + 6) + frameOffset;
         }
         pSpriteData->flags_0xA8 = (pSpriteData->flags_0xA8 & 0xFFF1FFFF) | ((index & 0x7) << 17);
         break;
@@ -480,8 +501,8 @@ void func_800223B0(SpriteData* pSpriteData, s32 animId) {
         if (index < 5) {
             pAnimation = pSpriteData->pCurAnimation;
             pSpriteData->flags_0xAC.flags &= ~4;
-            pSpriteData->field_0x54 =
-                (u32)(pAnimation + (index * 2 + 4)) + *(u16*)(pAnimation + (index * 2 + 4));
+            frameOffset = *(u16*)(pAnimation + (index * 2 + 4));
+            pSpriteData->field_0x54 = (u32)(pAnimation + (index * 2 + 4)) + frameOffset;
         } else {
             index = (index - 5) ^ 0x3;
             pAnimation = pSpriteData->pCurAnimation;
@@ -509,6 +530,7 @@ void func_800223B0(SpriteData* pSpriteData, s32 animId) {
     *(u32*)((u8*)pSpriteData + 0x3C) = field0x3C;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/animation_scripts", func_800223B0);
+
 
 
 
