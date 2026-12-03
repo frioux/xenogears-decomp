@@ -819,13 +819,26 @@ void FieldScriptInitializeParticleSystemByActorIndex(void) {
 // costs two instructions), the 0xFFFCFFFF mask as a second DImode local 78.81 / 296, an (s32) cast at
 // the mask use 87.19 / 284 (identical). NEXT: skip a1 for pCurActor, or find a SImode spelling that
 // reproduces the flip.
+// Round 617: re-measured the two shapes already in the note: the DImode base is 87.19 / 284 bytes
+// (ONE instruction over retail's 280 - its dead high word 'li v1,-1' - so it can never link), the
+// plain SImode body is 79.41 / 280 / 70 insns, retail's exact size and instruction multiset.
+// Two more spellings measured on the SImode body, both 280 bytes / 70 insns and still only a
+// reorder: reading flags130 through a local and writing the 0x12C group whole-word
+// '(u_int*)pCurActor)[0x4B] = ((u_int*)pCurActor)[0x4B] & 0xFFFCFFFF | 0x10000' (79.56, the body
+// parked below - it is retail's own statement order, 0x130 before 0x12C) and the same with the two
+// statements swapped back (79.41). So the tail's residual is confirmed sched2-only: retail loads
+// 0x130 then 0x12C into v1/a0, ANDs both, materialises 0x10000 and the lhu between the two ANDs and
+// the two stores, and stores 0x130 first; our block finishes each group's ALU chain before starting
+// the next group's load whatever the statement order. The other half of the residual is register
+// naming: retail keeps the actor in a2 (a0 free for 0xF003FFFF, a1 for 0xFFFCFFFF then 0x10000),
+// ours puts the actor in a0/a1. Park: SImode 280-byte body below, best linkable 79.56.
 /*
 void func_800888A4(void) {
     SpriteData* pSpriteData;
     ActorData* pCurActor;
     int type;
     int value;
-    long long new_var;
+    int flags130;
 
     pSpriteData = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
     do {
@@ -833,16 +846,17 @@ void func_800888A4(void) {
         value = ((FieldScriptVMGetArgument(1) >> 4) << 8) + FieldScriptVMGetArgument(3);
     } while (0);
     SpriteAllocClutRect(pSpriteData, 2, 0);
-    new_var = ~0x1FF;
     ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[2] = type << 6;
     pCurActor = g_FieldScriptVMCurActor;
     ((u_int*)pCurActor)[0x4B] = (((u_int*)pCurActor)[0x4B] & 0xF003FFFF) | (type << 24);
     ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[3] = value;
-    pCurActor->flags130 = (pCurActor->flags130 & (s32)new_var) | (value & 0x1FF);
-    pCurActor->flags12C_0x10 = 1;
+    flags130 = pCurActor->flags130;
+    ((u_int*)pCurActor)[0x4B] = (((u_int*)pCurActor)[0x4B] & 0xFFFCFFFF) | 0x10000;
+    pCurActor->flags130 = (flags130 & ~0x1FF) | (value & 0x1FF);
     pCurActor->scriptInstructionPointer += 5;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800888A4);
+
 
 
 
@@ -3355,6 +3369,16 @@ void FieldStreamStartImage(void) {
 // no copies at all); retail's "destructive mask BEFORE the raw store" ordering is
 // what no statement order produces. cdk 89.74, 2.6.0 86.97 (preset is right).
 // Round 435: re-measured 94.74% (480 bytes, retail 484 - still one instruction short). One more spelling dead: s32 value with the type mask written BEFORE the raw store (retail's own instruction order) measures 476 bytes, 31 differing lines - gcc folds the copy and puts the store back under the flags mask. cc1_probe.sh on the isolated sequence (call, raw sh, flags mask/sw, type andi, switch chain) gives our $2/$3 shape under three statement orders, so the missing move v1,v0 needs the call-result pseudo to be allocated away from $v0, which no statement order in this block does.
+// Round 617: re-measured the u16 park 94.74 / 480 (retail 484, ONE instruction short) and tried the
+// one order the earlier rounds left open - an SImode value with the raw store LAST, i.e. after BOTH
+// masks, so value's live range spans them. It is 90.16 / 476, the same body as the 'type first'
+// order: cc1 emits the two masks non-destructively into a fresh register ('andi v1,v0,0xc0' /
+// 'andi v1,v0,0xf') and the raw store from the untouched call result, so no copy and one instruction
+// fewer. Retail's 'move v1,v0' + destructive 'andi v0,v0,0xf' + 'andi v1,v1,0xc0' needs cc1 to
+// allocate the mask ON TOP of the call result while the raw store still reads a copy, which it will
+// not do while value is live after the mask - in every placement tried (rounds 322/323/420/435/462
+// and this one) it prefers the non-destructive mask. Preset screened by earlier rounds: 2.6.0 86.97,
+// cdk 89.74, -O3 94.74. Park: u16 body below at 94.74 / 480.
 /*
 void func_8008EC30(void) {
     u16 value;
@@ -3409,6 +3433,7 @@ void func_8008EC30(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008EC30);
+
 
 
 void FieldStreamStartImageFromScript(void) {
