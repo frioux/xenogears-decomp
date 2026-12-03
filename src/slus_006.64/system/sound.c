@@ -4278,6 +4278,18 @@ u8* SoundScriptSetTriangleEnvelope0(u8* pScript, AudioManager* pAudioManager, Au
 // the fix is velocity ahead of masked mode, i.e. velocity's allocno quotient above mode's.
 // Measured this round, all 268 bytes / 67 insns: 's32 mode' byte-identical, 'velocity += ...'
 // byte-identical, mode declared first and assigned late 87.66% / 32 lines. Below 99, no permuter run.
+// Round 587 re-measured the in-place 'mode &= 0xF' body at 90.52% / 268 bytes / 67 insns / 30
+// differing lines (retail's exact size). Residual unchanged and single: velocity and masked mode
+// are MIRRORED (retail velocity $s2 / mode $s3; this body velocity $s3 / mode $s2), with element
+// $s1, flags $s0 and pScript $s4 all retail's. Read as a -dl quotient, velocity is 6 refs / 33
+// insns against masked mode 7 refs / 25: velocity needs a live range of 21 insns or fewer (its lbu
+// def and the 'sh s2,234(s1)' reload pin 33) or an eighth reference (one instruction retail does
+// not have), so the pair closes on the arithmetic. Newly measured this round, all 268 bytes / 67
+// insns: 's32 rateMask = mode & 0x10; mode &= 0xF; flags = (rateMask == 0) * 2;' is byte-identical
+// to the in-place flags line, and the separate-'index' body ('index = mode & 0xF;' used at the
+// call and at both post-call sites) re-measures 88.40% / 50 differing lines with element pushed to
+// $s2 and index to $s1 - i.e. the body that does emit retail's 'andi a2,s3,0xf' + 'move s3,a2'
+// triple pays element's register for it. Below 99, no permuter run.
 /*
 u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     s16 velocity = pScript[0];
