@@ -1160,6 +1160,11 @@ void BattleAddPrimListToOT(POLY_FT4 *pPrim, s32 count, s32 primStart) {
 //    `addiu s2,s2,1` in the last chain's load-delay slot where retail has `nop`,
 //    and the b0 `sb` in the `bnez` slot where retail has `nop` + a `sb` before
 //    the `slt`.
+// ROUND 610 re-measure: 95.62% / 348 bytes / 87 insns, unchanged. PRESET SCREEN
+//    OF THIS BODY (first time for this stub): gcc 2.7.2 89.26, 2.7.2-cdk 88.04,
+//    2.6.0 -O1 80.93 (loses the sll strength reduction; -O1 does not just turn
+//    reorg off), so 2.6.0 -O2 is the right preset and the residual really is the
+//    two reorg steals named above.
 /*
 void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
     s32 i;
@@ -1180,6 +1185,7 @@ void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
 }
 */
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80072938);
+
 
 
 
