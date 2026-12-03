@@ -70,6 +70,28 @@ typedef struct {
 // body.
 // Next candidate: get the width/arg7 reloads to HImode without reintroducing the
 // param copy - i.e. a spelling where the spilled value is HImode at the reload.
+// PARKED 98.46% / 812 bytes / 203 insns against retail 808 / 202 (round 631 lane, re-measured
+// live - not a stale number). Body below is the round-628 98.46 body. Unit preset is
+// XenoGraphicsLibrary = gcc 2.6.0 -O2 -G8.
+// THREE RESIDUALS. (1) the width reload: retail `lhu v1,0x70(sp)` where this body emits
+// `lw v1,0x70(sp)` + load-delay `nop` + `sh` - that nop is the one extra instruction and the
+// +4 bytes. (2) the emitted 0x334/0x336 store order (retail stores 0x336 first). (3) the
+// FT4 loop counter takes s1 here, s3 in retail (arg11 in s3 is dead by then in both).
+// THE RELOAD IS A reg_equiv_mem QUESTION, measured this round: cc1 2.6.0 emits `lhu` from
+// that slot only for a USER VARIABLE in memory, never for a global-alloc spill. Proofs:
+// `u16 width` parameter does give `lhu v1,0x70(sp)` but the value is first copied into a
+// fresh HImode slot (`sh a0,0x70(sp)`) and all nine stack args are then hoisted into
+// callee-saved registers - frame 0xC0, 208 insns, 88.21%; `*(u16 *)&width` also gives the
+// `lhu` but the frame becomes 0x98 and the whole hand-out moves (about 88 differing lines).
+// Retail has frame 0xA0 with a pure `sw a0,0x70(sp)` spill read as HImode, so its source
+// kept width in stack memory in a way no plain `pBlock->unk334 = width;` reaches.
+// MEASURED DEAD this round, do not repeat: 0x336-before-0x334 store order 97.13% at the
+// same 812 bytes (the two `sh` then match retail but the `lw` + nop remain); `(u16)width`
+// cast byte-identical 98.46; unk334 declared u16 instead of s16 byte-identical 98.46.
+// PRESETS, do not re-screen: 2.7.2 -O2 -G8 99.01 but GfxProjectQuadBanks falls to 94.61 so
+// this is not a 2.7.2 unit; 2.7.2-cdk 91.17; 2.6.0 -G0 98.46; 2.6.0 -O3 98.46.
+// Permuter: the one 4-minute run was on the older 88.99 body (1140 iterations, only a
+// volatile edit, not shippable). None on this 98.46 body, it is below the 99% bar.
 /*
 void* func_8002709C(s32 width, s32 height, s32 arg2, s32 arg3, s32 clutX,
                     s32 clutY, s32 arg7, s32 arg8, VECTOR* pVec, u8* pColors,
