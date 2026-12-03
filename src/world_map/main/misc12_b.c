@@ -1381,6 +1381,23 @@ extern DR_TPAGE g_WorldMapFadeTpageArr[] __asm__("g_WorldMapFadeTpage");
 //   its single edit - an empty 'do { } while (0);' before the state switch - compiles
 //   BYTE-IDENTICALLY to this body in the real build (gcc deletes the label), so the
 //   improvement is an artefact of its own text metric; nothing to port. Do not re-run it.
+// best: 93.82% (objdiff, round 584), 1592 bytes / 398 insns / 297 differing lines
+//   against retail 1604 / 401, XenoWorldMap.  Previous park (the explicit
+//   setaddr pair) was 93.72 / 1592 / 309 - see the block above for the whole history.
+//   ROUND 584 gained the 0.10 by spelling the two links with the SDK macro instead of
+//   the hand-written masks: 'addPrim(pCtx->pOt[0], pPrim);' and
+//   'addPrim(pCtx->pOt[0], pTpage);' (P_TAG's 24-bit bitfield addr emits retail's
+//   lw/and/and/or/sw group).  Residual is unchanged and is the documented allocator tie:
+//   retail keeps pCtx in $a1 and the masks in $a2/$a3 with pPrim in $v1, we keep the
+//   0xFFFFFF mask in $a0, pPrim in $a3, pCtx in $t1 - and since pCtx in $t1 frees
+//   the register retail's load-delay nop waits on, reorg fills that slot with the tpage
+//   address: the 3 missing instructions are those 3 nops.
+//   Also measured this round: the prim base pointer in a local
+//   ('pPrims = g_WorldMapFadePrims; pPrim = &pPrims[idx];') scores 94.03% at 1584
+//   bytes / 396 insns - a HIGHER percentage and a WORSE body, because the hoisted base
+//   then survives the twelve colour stores and retail's per-store 'lui at,%hi' is lost
+//   for the last one; 'g_WorldMapFadePrims + idx' instead of '&g_WorldMapFadePrims[idx]'
+//   is byte-identical to this body.
 /*
 s32 func_800925A0(s32 idx) {
     // retail's frame is 0xE0 with only ra/s0/s1 saved: it reserves 0xC0 of stack that no
@@ -1427,11 +1444,9 @@ s32 func_800925A0(s32 idx) {
         g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].b3 = *(volatile s32 *)&pPlayer->unk50;
         pCtx = g_WorldMapRenderContext;
         pPrim = &g_WorldMapFadePrims[g_WorldMapPrimPacketIndex];
-        pPrim->tag = (pPrim->tag & 0xFF000000) | (*(u32 *)pCtx->pOt[0] & 0xFFFFFF);
-        *(u32 *)pCtx->pOt[0] = (*(u32 *)pCtx->pOt[0] & 0xFF000000) | ((u32)pPrim & 0xFFFFFF);
+        addPrim(pCtx->pOt[0], pPrim);
         pTpage = g_WorldMapFadeTpageArr;
-        pTpage->tag = (pTpage->tag & 0xFF000000) | (*(u32 *)pCtx->pOt[0] & 0xFFFFFF);
-        *(u32 *)pCtx->pOt[0] = (*(u32 *)pCtx->pOt[0] & 0xFF000000) | ((u32)pTpage & 0xFFFFFF);
+        addPrim(pCtx->pOt[0], pTpage);
         pPlayer->unk50 -= g_WorldMapDrawMode;
         if (pPlayer->unk50 < 0) {
             nRet = 3;
@@ -1454,11 +1469,9 @@ s32 func_800925A0(s32 idx) {
         g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].b3 = *(volatile s32 *)&pPlayer->unk50;
         pCtx = g_WorldMapRenderContext;
         pPrim = &g_WorldMapFadePrims[g_WorldMapPrimPacketIndex];
-        pPrim->tag = (pPrim->tag & 0xFF000000) | (*(u32 *)pCtx->pOt[0] & 0xFFFFFF);
-        *(u32 *)pCtx->pOt[0] = (*(u32 *)pCtx->pOt[0] & 0xFF000000) | ((u32)pPrim & 0xFFFFFF);
+        addPrim(pCtx->pOt[0], pPrim);
         pTpage = g_WorldMapFadeTpageArr;
-        pTpage->tag = (pTpage->tag & 0xFF000000) | (*(u32 *)pCtx->pOt[0] & 0xFFFFFF);
-        *(u32 *)pCtx->pOt[0] = (*(u32 *)pCtx->pOt[0] & 0xFF000000) | ((u32)pTpage & 0xFFFFFF);
+        addPrim(pCtx->pOt[0], pTpage);
         pPlayer->unk50 += g_WorldMapDrawMode;
         if (pPlayer->unk50 >= WORLD_MAP_FADE_LEVEL_MAX) {
             pPlayer->unk50 = WORLD_MAP_FADE_LEVEL_MAX;
@@ -1476,6 +1489,8 @@ updateTimer:
     return nRet;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_800925A0);
+
+
 
 
 
