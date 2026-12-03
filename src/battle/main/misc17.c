@@ -1652,6 +1652,18 @@ void BattleDrawCharStatusIfMaskUnset(u8 arg0, u8 arg1) {
 //    the counts base spelled three ways cc1 spills the SAME derived pointer into two slots
 //    (0x78 and 0x80) plus an extra lw/sw pair. Untried: a source value that is live across the
 //    two calls in the preheader and is NOT an address of a local.
+//    ROUND 630: retail's own RECT order (nameRect declared first, so its slot is 0x20 and
+//    tensRect's 0x28) is 87.21%, 1596 bytes, 399 insns, frame 0xC0 - declaring nameRect first
+//    makes cc1 spill the ADDRESSES of three rects (addiu t1,sp,40 / sw; addiu t1,sp,32 / sw;
+//    addiu t1,sp,104 / sw), so the 0x20/0x28 slot swap is not reachable by declaration order and
+//    the 92.10 body keeps tensRect at 0x20 on purpose.
+//    The whole 28-byte / 7-insn deficit IS the countOfs spill traffic retail has (sw $zero,0x80
+//    in the preheader; lw 0x80 + sw 0x78 per row; lw/addiu/sw 0x80 at the tail; lw 0x80 in the
+//    tensRect block): this body strength-reduces counts+countOfs into a walking pointer
+//    ($s8 += 2), which is exactly the register retail spends on the spill. Spill choice is
+//    priority-driven, not declaration-order-driven: rowY gets 0x70 here although textY is
+//    declared first, so reordering the scalars is a no-op - the next round must change WHICH
+//    values are live (ref counts), not their order.
 /*
 void func_80093B08(u8 arg0) {
     RECT tensRect;
@@ -1769,6 +1781,8 @@ void func_80093B08(u8 arg0) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80093B08);
+
+
 
 
 
