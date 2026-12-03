@@ -2103,9 +2103,10 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2434);
 // `addiu s2,s2,2` then `addiu s2,s2,4` (6 bytes a pass) and the pValues walk
 // `addiu s0,s0,2` per element, both already in the body.
 // lib_gear's identical func_801DFAC4 is parked at 79.40%. 
+// Round 617: 84.24%, 980 bytes vs retail's 968 / 245 insns vs 242 (was 80.86 at 996/249): the 5th parameter is a byte, not a word - see func_800A2434's note; a 1-byte struct parm gives retail's 'lbu t0,0x88(sp)' where 'u32 tag' gave 'lw'.
 /*
 s32 func_800A2704(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData* pData, u32 flags,
-                  u32 tag) {
+                  BattleTagArg tagArg) {
     BattleBlock* pBlock;
     u16 countA;
     u16 numA;
@@ -2230,6 +2231,8 @@ s32 func_800A2704(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData
     return 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2704);
+
+
 
 
 
