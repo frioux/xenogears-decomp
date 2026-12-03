@@ -605,6 +605,17 @@ void MenuAddUnk5StringPrims(void) {
 //    asm/menu/data/246A4.data.s so it needs only an extern; the three colour bytes
 //    read g_Menu+0x4D4 through a u8* cast (retail lbu); the AddPrim offsets must be
 //    written &pData[ctx * N + K] so the addiu lands before the addu.
+// ROUND 594 measured the round-593 untried lead and it is DEAD, and it corrects the mechanism:
+//    `u8 none; none = 0xFF; ... character == none` is 94.38% / 616 bytes / 154 insns (frame
+//    0x48: 0xFF lands in $s3 with its own save, so +4 bytes over retail's 612 and the body
+//    cannot link either).  Worse, the else edge STILL materialises `li v0,0x1` into the second
+//    bne delay slot and jumps straight to the shared `beqz`, with no `andi` on that edge, and
+//    the arm loses its own `move v1,v0; andi` (its andi works on v0 in place).  So the
+//    known-nonzero value that suppresses the merge-block QI extension is `valid`'s ELSE
+//    value (the constant 1), not the 0xFF compare operand the round-593 note blamed; making
+//    the operand unfoldable only costs the register.  With the else value a constant, no
+//    spelling of the flag/test can reach retail's two-predecessor extension (ten probes,
+//    round 550/592), so this park stands at 98.89% / 608 vs retail 612.
 /*
 void func_801CF37C(void) {
     s32 i;
@@ -644,6 +655,8 @@ void func_801CF37C(void) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc4_260", func_801CF37C);
+
+
 
 
 
