@@ -246,14 +246,35 @@ extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 // bytes / 1021 insns at 95.28% -> 4048 / 1012 at 96.17%, against retail's 4056 / 1014.
 // WHAT IS LEFT is 8 bytes (2 instructions) SHORT plus register-level rows: case 52 owns one of the
 // two stores retail emits for one assignment (sw v0,0x1C(s1) of the multiplicand before mflo, then
-// sw t1,0x1C(s1) of the product - a gcc expand_mult artifact, 4 spellings tried) and one more
-// instruction is missing elsewhere and NOT yet located. Nothing here can link at 4048, so park.
+// sw t1,0x1C(s1) of the product - a gcc expand_mult artifact, 4 spellings tried) and the second
+// was located by an objdiff instruction alignment - it is case 106's epilogue delay slot; both are
+// named in the note directly above the parked body. Nothing here can link at 4048, so park.
 // THE SLOT-INDEX MACRO IS A TWO-WAY SCHEDULER TIE, MEASURED. BATTLE_SCRIPT_SLOT_INDEX as (flags_0xA8 >> 30) | ((flags_0xAC.flags & 3) << 2) is what this park holds. Every number in this paragraph was measured on the PRE-goto body (95.26% / 4084 bytes / 1021 insns); the shared-tail goto above now costs 4048 / 1012, so the mirrored order is owed a re-measure. The mirrored order ((flags_0xAC.flags & 3) << 2) | (flags_0xA8 >> 30) scores 94.61% / 4048 bytes / 1012 insns (8 bytes SHORT of retail, fewest differing lines). Retail loads 0xA8 (0x168) FIRST and yet has the 0xAC half as the FIRST operand of the or (or a0,a0,v0); each spelling matches one and misses the other at all six sites, so the load order is post-reload scheduling (this preset has -fschedule-insns and -insns2), not the expression. A statement-expression accumulator - open brace, u32 i = AC << 2, i |= A8 >> 30, i, close brace - matches retail's or operand order at every site but scores 93.18% / 4060 bytes / 1015 insns; applied to case 98 ALONE it reproduces retail's or a0,a0,v0 exactly while the two loads then order opposite.
 // CASE 97 FIXED THIS ROUND: the s16 position halves must be read through an s32 local (targetX = xWhole + value, then field_0xA0 = targetX, likewise targetZ for field_0xA4). Stored straight into the 16-bit field, gcc narrows the loads to lhu; retail has lh 2(a2) and lh 0xA(a2). Took the arm from 6 differing instructions to 3, and the 3 left are allocator: retail stores through a0 after move a0,s1 where this body uses s1, and retail has a nop between lh and addu.
 // CASE 52 owns retail's missing store: retail has BOTH sw v0,0x1C(s1) (the multiplicand, before mflo) and sw t1,0x1C(s1) (the product) for one assignment - a gcc expand_mult artifact no source spelling reaches (4 spellings tried).
 // CASE 96: retail reads flags_0xAC with lw where every spelling here gets lbu (only the low two bits reach the use, so gcc narrows). Same value, different instruction.
 // REGISTER-LEVEL ONLY (same instructions, different registers): case 23 keeps one extra move a1,a0; cases 40, 68, 69, 77, 78, 79, 82, 86 and 98 hold the same values in different registers.
 // Established earlier and still true: vecA/vecB are VECTOR, case 100 sets flags_0xB0 bit 0x200, case 97 divides by 0x1000 with div, case 48 re-forms the direction-transform address per access, g_BattleActorSlotMask is u16, the sound calls pack id | (bank << 16).
+// 96.17 pct / 4048 bytes / 1012 insns against retail's 4056 / 1014: 8 bytes SHORT, and
+// BOTH missing instructions are now LOCATED by objdiff's instruction alignment (16 left-only
+// rows vs 14 right-only, net 2; every other insert/delete pair is a pure register rename):
+//   (1) case 106's epilogue tail. Retail emits sb FrameDraw / lui fade / li a2,120 / jal /
+//       sb fade (jal slot) / j / nop; this body emits li a2,120 / jal / sb FrameDraw (jal
+//       slot) / lui fade / j / sb fade (j slot). Same three statements, same registers, one
+//       instruction fewer: sched2 has a free move for the epilogue j's delay slot here and
+//       retail does not (its fade store is already pinned in the jal slot). XenoBattleTailCdk0
+//       runs -fschedule-insns/-insns2, so statement order is not the lever.
+//   (2) case 52: between mult v0,t1 and mflo t1 retail stores the MULTIPLICAND sw v0,0x1C(s1),
+//       then the product sw t1,0x1C(s1) in the j delay slot. Two stores to the same word with
+//       no intervening load, which one C statement cannot produce (4 spellings tried earlier).
+//       Note the first store's value is exactly the pre-multiply (v1/4096)<<5, i.e. retail's
+//       source plausibly wrote that value to the field before multiplying it - cse does not
+//       delete the dead first store, so a two-statement spelling is the untried direction.
+// Both sites are 4 bytes each, so the body cannot link until both close. Other measured
+// residuals are register-level only (case 97 stores through a0 after move a0,s1 and has a nop
+// between lh and addu; case 96 reads flags_0xAC with lw where every spelling gets lbu; the
+// slot-index or operand order at six sites and addu destination at two; case 23 keeps one
+// extra move a1,a0).
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B3F04);
 /*
 void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
