@@ -770,6 +770,21 @@ extern s32 g_FieldTextRenderPrimBlocks;
    c-displaced-li-inside names this function and says park, do not permute, and
    97.89 is below the 99% permuter threshold, so no run this round. No new
    handle: closed.
+   Round 603: re-measured live, 97.89 / 1520 bytes / 380 insns, and filtering the
+   relocation rows out of the diff leaves exactly ONE non-relocation row
+   (`li $v1,0x280`). Also confirmed the transcribed order is the source's: POLY_GT4
+   is 0x34 bytes with r0 at +0 (top quad base 0x800AF78C), so the XY group's emitted
+   order is plain field order (x0,y0,x1,y1,x2,y2,x3,y3 per quad) - retail's source
+   order and its schedule are the same, so nothing was re-sorted.
+   NEW, and it closes the local-variable door: a const-valued local cannot be the
+   early home. `s32 right;` assigned 0x280 at the head of the store group and AGAIN
+   just before the XY group (two defs), with the four x stores spelled `= right`,
+   measures the same 97.89 / 1520 / 380 with the def in the same late slot: cse folds
+   the const into each store and rematerialises one home at the first use. A one-def
+   local is copy-propagated away entirely (measured earlier rounds). So retail's
+   early `ori` cannot come from an extra statement in the source - only from the
+   scheduler's input, and no spelling in this toolchain moves it. Do not un-park
+   this one again.
 /*
 void func_800AC3AC(void) {
     FieldTextRowPrims* pRow;
