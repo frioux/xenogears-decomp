@@ -3,213 +3,6 @@
 #include "system/animation.h"
 #include "psyq/inline_c.h"
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_r1", func_8002709C);
-/* Best parked version 80.74% (808 bytes, retail's exact size).
-Re-measured this round under the unit's own preset (XenoGraphicsDiv, gcc
-2.7.2-cdk): un-parked, filled in the block typedef below (the parked copy had
-its fields in // comments, so it did not compile), and it scores 80.74% at the
-original's exact 808 bytes - so the fills, the loop bounds and the call set
-are all right and only the register/frame layout is left, as the note below
-says.
-Two traps this cost, worth knowing before the next attempt:
-1. THE PARK BLOCK CANNOT CONTAIN A STAR-SLASH. The first un-park declared the
-   fields with psyq-style inline offset comments, whose own terminators close
-   the enclosing park comment: the body then reads as live C and maspsx reports
-   'symbol already defined'. The fields below therefore keep their offsets as
-   trailing // comments, which also means the struct compiles as soon as the
-   block is un-parked (the previously parked copy had its fields commented out
-   and did not compile at all).
-2. permute.py died on that same broken text ('Syntax error in base.c' at the
-   star-slash) before it ever reached the body, so the permuter has NOT
-   actually been tried on this function - with the block fixed above it is the
-   obvious next step for a body that is register/frame layout only.
-
-Parked at 80.74%, 808 bytes (the original's exact size), first body written
-from the derivation below - so the fills, the six loops' bounds and the call
-set are all right. What is left is register allocation only:
-  retail frame 0xA0 with the width spill at 0x70, saved regs s0 = height,
-  s1 = pVec, s2 = pColors, s3 = arg11, s5 = arg12, s6 = arg13, s7 = arg2,
-  fp = arg3, and clutX/clutY NOT hoisted (reloaded from 0xB0/0xB4 inside the
-  FT4 loop); this body spills arg2/arg3 to the outgoing-arg area instead,
-  hoists clutY into a saved register and puts the width spill at 0x98, so the
-  prologue and every stack offset are +8 from retail's.
-Also note the parameter types the .s proves: width and height are s32 (a0 is
-spilled with sw, height gets the plain `bgez` + addiu 0xFF of a 32-bit signed
-%256 - an s16 height makes gcc emit sll/sra first), arg7/arg11/arg12/arg13 are
-u16 (lhu) and pVec is read with lhu at 0/4/8 for the colour halves but lw at 8
-for the `vz < 0` test, so pVec->vz is both.
-
-// Block func_8002709C allocates: the prims GfxProjectQuadBanks fills, then the
-// draw state it copies in.
-
-typedef struct {
-    POLY_FT4 ft4[16];  // 0x000
-    POLY_F4 f4[4];     // 0x280
-    POLY_G4 g4[2];     // 0x2E0
-    s32 unk328;        // 0x328
-    s32 unk32C;        // 0x32C
-    s32 unk330;        // 0x330
-    u16 width;         // 0x334
-    u16 height;        // 0x336
-    u16 unk338;        // 0x338
-    u16 unk33A;        // 0x33A
-    u16 vx;            // 0x33C
-    u16 vy;            // 0x33E
-    u16 vz;            // 0x340
-    u16 unk342;        // 0x342
-    u16 unk344;        // 0x344
-    u16 unk346;        // 0x346
-    u16 unk348;        // 0x348
-    u16 unk34A;        // 0x34A
-} Temp2FillBlock; // Size: 0x34C
-
-void* func_8002709C(s32 width, s32 height, s32 arg2, s32 arg3, s32 clutX,
-                    s32 clutY, u16 arg7, s32 arg8, VECTOR* pVec, u8* pColors,
-                    u16 arg11, u16 arg12, u16 arg13) {
-    DRAWENV env;
-    Temp2FillBlock* pBlock;
-    s32 i;
-    s32 j;
-
-    HeapChangeCurrentUser(4, 0);
-    pBlock = HeapAlloc(sizeof(Temp2FillBlock), 0);
-    if (pBlock == NULL) {
-        return NULL;
-    }
-    GetDrawEnv(&env);
-    pBlock->unk328 = arg2;
-    pBlock->unk32C = arg3;
-    pBlock->vx = pVec->vx;
-    pBlock->vy = pVec->vy;
-    pBlock->vz = pVec->vz;
-    pBlock->unk346 = arg11;
-    pBlock->unk348 = arg12;
-    pBlock->unk34A = arg13;
-    if (pVec->vz < 0) {
-        pBlock->unk330 = -arg8;
-    } else {
-        pBlock->unk330 = arg8;
-    }
-    pBlock->height = height;
-    pBlock->width = width;
-    pBlock->unk338 = arg7;
-    pBlock->unk33A = height % 256;
-    for (i = 0; i < 16; i++) {
-        SetPolyFT4(&pBlock->ft4[i]);
-        SetShadeTex(&pBlock->ft4[i], 1);
-        pBlock->ft4[i].clut = GetClut(clutX, clutY);
-    }
-    if (pColors == NULL) {
-        pBlock->unk344 = 0;
-        return pBlock;
-    }
-    pBlock->unk344 = 1;
-    for (j = 0; j < 2; j++) {
-        SetPolyF4(&pBlock->f4[j]);
-        pBlock->f4[j].r0 = pColors[0];
-        pBlock->f4[j].g0 = pColors[1];
-        pBlock->f4[j].b0 = pColors[2];
-        pBlock->f4[j].x0 = 0;
-        pBlock->f4[j].y0 = 0;
-        pBlock->f4[j].x1 = 0x140;
-        pBlock->f4[j].y1 = 0;
-        pBlock->f4[j].x2 = 0;
-        pBlock->f4[j].x3 = 0x140;
-    }
-    pColors += 4;
-    for (j = 0; j < 2; j++) {
-        pBlock->g4[j].r0 = pColors[0];
-        pBlock->g4[j].g0 = pColors[1];
-        pBlock->g4[j].b0 = pColors[2];
-        pBlock->g4[j].r1 = pColors[0];
-        pBlock->g4[j].g1 = pColors[1];
-        pBlock->g4[j].b1 = pColors[2];
-        pColors += 4;
-        pBlock->g4[j].r2 = pColors[0];
-        pBlock->g4[j].g2 = pColors[1];
-        pBlock->g4[j].b2 = pColors[2];
-        pBlock->g4[j].r3 = pColors[0];
-        pBlock->g4[j].g3 = pColors[1];
-        pBlock->g4[j].b3 = pColors[2];
-        pColors -= 4;
-        SetPolyG4(&pBlock->g4[j]);
-        pBlock->g4[j].x0 = 0;
-        pBlock->g4[j].x1 = 0x140;
-        pBlock->g4[j].x2 = 0;
-        pBlock->g4[j].x3 = 0x140;
-    }
-    pColors += 4;
-    for (j = 2; j < 4; j++) {
-        SetPolyF4(&pBlock->f4[j]);
-        pBlock->f4[j].r0 = pColors[0];
-        pBlock->f4[j].g0 = pColors[1];
-        pBlock->f4[j].b0 = pColors[2];
-        pBlock->f4[j].x0 = 0;
-        pBlock->f4[j].x1 = 0x140;
-        pBlock->f4[j].x2 = 0;
-        pBlock->f4[j].y2 = 0xF0;
-        pBlock->f4[j].x3 = 0x140;
-        pBlock->f4[j].y3 = 0xF0;
-    }
-    return pBlock;
-}
-*/
-
-/*
-Derivation kept from the previous round; every offset below is taken
-straight from the .s.
-worker does not have to re-read 202 instructions. Every offset below is taken
-straight from the .s.
-
-Signature: 13 parameters. The only caller, func_80071828 in field/main/misc3,
-sets stack slots 0x10..0x30 before the jal, i.e. args 5..13.
-  a0 u16 width, a1 s16 height (a1 is stored with sh and used in the signed
-  modulo below, so it is s16), a2 s32 at 0x328, a3 s32 at 0x32C,
-  arg5/arg6 clutX/clutY (reloaded inside the FT4 loop, so GetClut is called
-  there), arg7 u16 at 0x338, arg8 s32 negated when pVec->vz is negative,
-  arg9 VECTOR* pVec (u16 read at 0, 4, 8 and the s32 at 8 tests < 0),
-  arg10 u8* pColors, arg11/arg12/arg13 u16 at 0x346/0x348/0x34A.
-
-Block returned by HeapAlloc(0x34C, 0) after HeapChangeCurrentUser(4, 0):
-  0x000 POLY_FT4[16] (0x28 each), 0x280 POLY_F4[4] (0x18 each),
-  0x2E0 POLY_G4[2] (0x24 each, the interleaved psyq layout),
-  then s32 0x328, s32 0x32C, s32 0x330, u16 0x334 width, 0x336 height,
-  0x338 arg7, 0x33A height mod 256 (signed: cdk emits the +0xFF fixup),
-  0x33C/0x33E/0x340 the low halves of pVec vx/vy/vz, 0x344 flag,
-  0x346/0x348/0x34A arg11..13. HeapAlloc(0x34C) is the frame check.
-
-Statement order the asm shows: HeapChangeCurrentUser(4, 0); HeapAlloc;
-if NULL return NULL; GetDrawEnv(&env) with a DRAWENV local at 0x10(sp)
-(that is the whole 0xA0 frame); then 0x328, 0x32C, 0x33C, 0x33E, 0x340,
-0x346, 0x348, 0x34A; then 0x330 = (pVec->vz < 0) ? -arg8 : arg8; then 0x334,
-0x336, 0x338 and 0x33A; then the FT4 loop; then the pColors block.
-
-pColors block: 0x344 = pColors ? 1 : 0. Then
-  (a) two POLY_F4 at 0x280: SetPolyF4, r0/g0/b0 = pColors[0..2],
-      x0=0, y0=0, x1=0x140, y1=0, x2=0, x3=0x140 - note y2 and y3 are NOT
-      written here.
-      then pColors += 4.
-  (b) two POLY_G4 at 0x2E0: SetPolyG4, r0/g0/b0 = pColors[0..2],
-      r1/g1/b1 = pColors[0..2], r2/g2/b2 = pColors[4..6],
-      r3/g3/b3 = pColors[4..6], x0=0, x1=0x140, x2=0, x3=0x140.
-      (the asm does addiu s2,s2,4 halfway and addiu s2,s2,-4 at the end of
-      the iteration, net zero, then advances it by 4 after the loop; reading
-      pColors[4..6] without the add/re-add is semantically identical but
-      will not reproduce the two addius.)
-      then pColors += 4.
-  (c) two POLY_F4 at 0x2B0 (f4[2] and f4[3]): SetPolyF4, r0/g0/b0 =
-      pColors[0..2], x0=0, x1=0x140, x2=0, y2=0xF0, x3=0x140, y3=0xF0 -
-      here y0 and y1 are NOT written.
-Returns the block pointer.
-
-Why it is not written yet: the fills are six or eight byte/short stores per
-primitive interleaved with three lbu loads, and the base register gcc picks
-differs per block (s0 = base + i*0x28, base + i*0x18, base + i*0x24,
-base + 0x30 + i*0x18), so the per-primitive statement set has to be written
-EXACTLY as the original for the instruction order to come out. Start from the
-fills above, diff, and only then chase the pColors add/re-add shape.
-*/
-
 // The render block func_8002709C allocates: sixteen textured quads, the flat and
 // Gouraud rows GfxProjectQuadBanks fills (one bank of each per screen context), then
 // the draw state the quads are sized from.
@@ -233,6 +26,134 @@ typedef struct {
     s16 unk348;        // 0x348
     s16 unk34A;        // 0x34A
 } Temp2RenderBlock; // Size: 0x34C
+
+// PARKED 91.74% / 808 bytes / 202 insns = retail's exact size and count (round 628 redo lane).
+// Everything is now right except the register/frame layout, and the two leaps this
+// round that got here from the old 80.74 note (that note's preset claim, XenoGraphicsDiv
+// / 2.7.2-cdk, was wrong: this unit is XenoGraphicsLibrary = gcc 2.6.0 -O2 -G8):
+//  1. the pBlock->unk330 store is ONE ternary, not an if/else:
+//       pBlock->unk330 = (pVec->vz < 0) ? -arg8 : arg8;
+//     With the if/else (either arm order) the compile is 203 insns / 812 bytes and
+//     never allocates arg2->s7 / arg3->s8; the ternary is worth 88.99 -> 91.74.
+//  2. the width/height stores are written WIDTH FIRST (unk334 = width; unk336 =
+//     height;) even though retail stores 0x336 before 0x334; that statement order is
+//     what gets arg8's spill out of s7 and arg2/arg3 into s7/s8: 88.99 -> 90.34.
+//     Retail's emitted store order comes back on its own.
+//  3. the pColors block is if/else with ONE return after it (jump optimisation
+//     duplicates the `move v0,s4` into both arms, which is retail's two copies);
+//     writing `if (pColors == NULL) { unk344 = 0; return pBlock; }` instead gives
+//     204 insns and the inverted `bnez s2`: 86.22 -> 88.99.
+// THE 107 DIFFERING LINES THAT ARE LEFT, all one cause: gcc spills arg7 and arg8 to
+// NEW frame slots (0x78 HImode, 0x80 SImode) instead of leaving them in their incoming
+// homes (retail's lhu v1,0xB8(sp) / lw v1,0xBC(sp) at the use sites). That adds 8+8
+// bytes of frame (0xB0 against retail's 0xA0) and shifts every saved-register offset by
+// 0x10. Only register left over: retail s0 = height / s1 = pVec, this body s0 = pVec /
+// s1 = height; everything else (s2 pColors, s3 arg11, s4 pBlock, s5 arg12, s6 arg13,
+// s7 arg2, s8 arg3) matches.
+// MEASURED DEAD this round (do not repeat; all with the ternary in place): 4 statement
+// orders of the width/height/arg7/%256 group (0x336 first is 90.37, %256 before the
+// arg7 store is 89.95 at 804 bytes, arg7 first is 91.04); if/else instead of the
+// ternary in either arm order (88.47 / 88.69); a `s32 offset = arg8` local around
+// the ternary (88.99); `volatile u16 arg7` - the permuter's own best candidate,
+// 84.67;
+// moving the unk340 store after the arg11..13 stores (86.92, the permuter's other two
+// candidates were dead copies of pBlock/pColors).
+// Permuter: 1 run, 4 min, 1140 iterations, base 1573 -> 720, and its winning edit is
+// the volatile one above, so it found no shippable change.
+// Next lever candidates: the home-reuse question (why alter_reg makes a new slot for a
+// spilled PARM here) - a spelling that keeps arg7/arg8 out of the allocator entirely,
+// or an extra allocno that pushes them out of the register set.
+/*
+void* func_8002709C(s32 width, s32 height, s32 arg2, s32 arg3, s32 clutX,
+                    s32 clutY, u16 arg7, s32 arg8, VECTOR* pVec, u8* pColors,
+                    u16 arg11, u16 arg12, u16 arg13) {
+    DRAWENV env;
+    Temp2RenderBlock* pBlock;
+    s32 i;
+    s32 j;
+
+    HeapChangeCurrentUser(4, 0);
+    pBlock = HeapAlloc(sizeof(Temp2RenderBlock), 0);
+    if (pBlock == NULL) {
+        return NULL;
+    }
+    GetDrawEnv(&env);
+    pBlock->unk328 = arg2;
+    pBlock->unk32C = arg3;
+    pBlock->unk33C = pVec->vx;
+    pBlock->unk33E = pVec->vy;
+    pBlock->unk340 = pVec->vz;
+    pBlock->unk346 = arg11;
+    pBlock->unk348 = arg12;
+    pBlock->unk34A = arg13;
+    pBlock->unk330 = (pVec->vz < 0) ? -arg8 : arg8;
+    pBlock->unk334 = width;
+    pBlock->unk336 = height;
+    pBlock->unk338 = arg7;
+    pBlock->unk33A = height % 256;
+    for (i = 0; i < 16; i++) {
+        SetPolyFT4(&pBlock->ft4[i]);
+        SetShadeTex(&pBlock->ft4[i], 1);
+        pBlock->ft4[i].clut = GetClut(clutX, clutY);
+    }
+    if (pColors != NULL) {
+        pBlock->unk344 = 1;
+        for (j = 0; j < 2; j++) {
+            SetPolyF4(&pBlock->f4[j]);
+            pBlock->f4[j].r0 = pColors[0];
+            pBlock->f4[j].g0 = pColors[1];
+            pBlock->f4[j].b0 = pColors[2];
+            pBlock->f4[j].x0 = 0;
+            pBlock->f4[j].y0 = 0;
+            pBlock->f4[j].x1 = 0x140;
+            pBlock->f4[j].y1 = 0;
+            pBlock->f4[j].x2 = 0;
+            pBlock->f4[j].x3 = 0x140;
+        }
+        pColors += 4;
+        for (j = 0; j < 2; j++) {
+            pBlock->g4[j].r0 = pColors[0];
+            pBlock->g4[j].g0 = pColors[1];
+            pBlock->g4[j].b0 = pColors[2];
+            pBlock->g4[j].r1 = pColors[0];
+            pBlock->g4[j].g1 = pColors[1];
+            pBlock->g4[j].b1 = pColors[2];
+            pColors += 4;
+            pBlock->g4[j].r2 = pColors[0];
+            pBlock->g4[j].g2 = pColors[1];
+            pBlock->g4[j].b2 = pColors[2];
+            pBlock->g4[j].r3 = pColors[0];
+            pBlock->g4[j].g3 = pColors[1];
+            pBlock->g4[j].b3 = pColors[2];
+            pColors -= 4;
+            SetPolyG4(&pBlock->g4[j]);
+            pBlock->g4[j].x0 = 0;
+            pBlock->g4[j].x1 = 0x140;
+            pBlock->g4[j].x2 = 0;
+            pBlock->g4[j].x3 = 0x140;
+        }
+        pColors += 4;
+        for (j = 2; j < 4; j++) {
+            SetPolyF4(&pBlock->f4[j]);
+            pBlock->f4[j].r0 = pColors[0];
+            pBlock->f4[j].g0 = pColors[1];
+            pBlock->f4[j].b0 = pColors[2];
+            pBlock->f4[j].x0 = 0;
+            pBlock->f4[j].x1 = 0x140;
+            pBlock->f4[j].x2 = 0;
+            pBlock->f4[j].y2 = 0xF0;
+            pBlock->f4[j].x3 = 0x140;
+            pBlock->f4[j].y3 = 0xF0;
+        }
+    } else {
+        pBlock->unk344 = 0;
+    }
+    return pBlock;
+}*/
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_r1", func_8002709C);
+
+
+
 
 extern void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
                           u_long* pOT, s32 bank);
