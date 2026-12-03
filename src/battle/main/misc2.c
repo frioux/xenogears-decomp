@@ -212,6 +212,9 @@ Tried and measured, do not repeat: the old base-first `g_BattleGraphicsWork + of
 // base-first gfx spelling 89.43; typed BattleWork fields instead of casts (identical); 4-min permuter run
 // found 91.30% / 800 bytes / 200 insns (one insn short = unlinkable, rejected). The last loop's
 // 'pOT = g_BattleCurOT' local is load-bearing: it is what buys retail's lui/addiu s4 hoist.
+// 89.56% measured again this lane (804 bytes / 201 insns = retail exactly, 92 differing lines): the park body below is the best spelling found so far.
+// NEW THIS LANE (measured, closes the 'where does the loop-invariant constant go' leg): retail adds the constant to the INDEX register in loops 1 and 6 ('addiu a1,a1,2312' with a1 = idx<<4, then 'addu a1,a1,v0' = +gfx in the jal slot) while this body adds it to the gfx register ('addiu a1,a1,2312' with a1 = gfx, then 'addu a1,v1,a1'). The add order DOES follow the source tree - spelling the same address as '(... + gfx) + 0x908' (constant LAST) moves the addiu into the jal delay slot and drops the diff to 74 differing lines - but gcc folds '(idx*0x10 + 0x908) + gfx' into '(gfx + 0x908) + idx' for every spelling of that tree, so retail's form is unreachable from an integer sum here. Measured byte-identical to the baseline: const-first, const-second, '(u8 *)(idx*0x10 + 0x908) + (s32)gfx' (pointer-last), and all 11 '(u32)g_BattleGraphicsWork' casts changed to '(s32)' - the cast's signedness is not what drives the fold.
+// NEXT LANE'S LEAD that survives: the 74-line 'constant last' variant is the one to build on; its loop 3/loop 6 s-register ties are unchanged (off=s1 vs retail's off3=s2 in loop 3), so the tie is NOT a consequence of the constant placement - attack the tie itself (retail gives the q(0)-initialised accumulator the LOWER register in both loops even though its ref count is equal, so gcc 2.6's priority here is not n_refs alone).
 /*
 void func_80073B64(void) {
     s32 i;
@@ -282,6 +285,8 @@ void func_80073B64(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80073B64);
+
+
 
 
 
