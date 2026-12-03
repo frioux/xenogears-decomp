@@ -491,58 +491,51 @@ void BattleClearFlagC6(void) {
     g_BattleDisplayState->pulseTriangleActive = 0;
 }
 
-// PARKED, best 95.56% (1820 bytes / 455 insns against retail's 1816 / 454; the four
-// bytes are one load-delay nop, so the C cannot link until retail's slot holds a
-// store). Stages the battle's tile atlas: stores the four sub-images of
-// g_BattleGraphicsWork->subImages into the four VRAM rows they are drawn from, asks
-// the sprite archive for the texel parameters of the four tile textures, and points
-// the display state's rect table and draw modes at them.
+// PARKED, best 96.76% (1820 bytes / 455 insns against retail's 1816 / 454; the four
+// bytes are one load-delay nop, so the C cannot link until retail's slot holds what
+// it holds). Stages the battle's tile atlas: the four sub-images of
+// g_BattleGraphicsWork are stored into the four VRAM rows they are drawn from, the
+// sprite archive is asked for the texel parameters of the four tile textures, and
+// the display state's six RECTs and four draw modes are pointed at them.
 //
-// Everything from the 16 StoreImage calls to the end of the function is byte-exact:
-// the four sub-image base registers (s6/s1/s2/s0 = gfx + 0x8970/0x8FA0/0x95D0/0x9C00,
-// each with its 0x18C/0x318/0x4A4 row offsets), the four ResourceHelperGetTexCoords
-// blocks with their six out-pointers, the display state's six RECTs, and the four
-// GetTPage+SetDrawMode pairs (calls 1-2 pass the rect after the page rect as tw,
-// calls 3-4 pass the page rect itself).
+// Everything from the 16 StoreImage calls to the end of the function is byte-exact
+// (the four sub-image base registers, the four ResourceHelperGetTexCoords blocks
+// with their six out-pointers, the six RECTs, the four GetTPage+SetDrawMode pairs),
+// and so is the whole head block since the lever below. What is left is ONE
+// scheduling tie in the pRects[1..5] block: this unit's cc1 hoists the 0x10 that
+// sizes pRects[2].h two slots above retail's copy and moves pRects[2]'s two constant
+// stores above the andi/sll of pRects[2].x, which leaves a nop where retail has none
+// and shifts the block's three other delay-slot nops. Retail's group order (x, then
+// w, h, then y) already IS the source order; sched2 does not keep it.
 //
-// What is left is ORDER in the two straight-line blocks at the head. This unit's
-// cc1 2.6.0 SCHEDULES those blocks: it fills retail's load-delay slots with the
-// neighbouring w/h constant stores and keeps retail's two store constants in the
-// prologue, where this body sinks li v0,0xC6 to its first use and pays a nop after
-// two texPageY loads instead of after the pc[3]/pc[4]/pc[5] texPageX loads. Two
-// separate ties, both allocator/scheduler class; per-rect x,w,h,y (x,w,y,h for rect
-// 4) statement order already IS retail's emitted store order.
+// LEVER THAT CLOSED THE HEAD BLOCK (95.56 -> 96.76): that block stores two constants
+// (1 for x/h, 0xC6 for w) and retail holds them in DIFFERENT registers, so sched1 can
+// hoist both ori's into the save sequence. Written as eight x/h stores followed by
+// four w stores, cc1 gives both constants one register, the second ori is then stuck
+// below the last use of the first, and the clutY load loses its slot above the w
+// stores. Interleaving per rect (x, h, w, then the next rect) makes the two pseudos'
+// live ranges OVERLAP, so the allocator splits them and the whole head block matches
+// byte for byte. The shared-pseudo lever in reverse: two constants in one register
+// want their uses interleaved.
 //
-// Levers already measured, all from a live body, best last:
-//   - a do-while(0) block around each rect's x assignment and around the w/h/y trio
-//     pins the group order and the allocator's registers (pRects in v1, pPageCoords
-//     in a1 as retail has them): 92.19 -> 92.83, 97 -> 61 differing lines; it is
-//     what the body below is built on. One block per STATEMENT instead of per group
-//     is identical, so only the group boundary is a lever.
-//   - the two texPageY stores moved above pRects[1].x: 92.83 -> 95.56 (retail's
-//     rect-block store order is tiles[1].texPageX, tiles[2].texPageX, then the two
-//     texPageY, then r1..r5, and sched2 follows store source order here).
-//   - byte-identical, i.e. dead: a 'u16 rowUnit = 1' + 'u16 rowHalfwords = 0xC6'
-//     local pair (cc1 rematerialises both), a s32 rowHalfwords local, the four w
-//     stores moved after the four y stores, and a wrap around every statement.
-//   - worse: hoisting the pPageCoords view to the top with the image pointers and
-//     dropping the second one 91.91 / 1832 / 458; rect1/rect4 orders x,w,h,y and
-//     x,w,y,h re-layered 91.96; blocks around rect0 plus the tiles texPageX/texPageY
-//     stores 91.74 / 92.20.
-//   - compilers: --sweep 2.6.0 -O2/-O3 x -G4/-G8 95.56 (best), 2.7.2 95.16, cdk -G8
-//     72.85, cdk -G0 63.92. The scheduler probe (this unit's own .i through cc1 with
-//     -fno-schedule-insns 78.92, -fno-schedule-insns2 79.61, both 54.74) says retail
-//     IS scheduled; re-adding -fschedule-insns on top of -O2 changes nothing (95.56),
-//     so sched1 is already on and is not the missing piece. permute.sh cannot start:
-//     its randomizer re-emits this body with an invalid deref ('invalid type argument
-//     of unary *', two adjacent lines near the SetDrawMode tail), base never compiles.
+// Levers measured dead since: the w group moved first (95.54), the y group moved
+// above w (95.56, byte-identical), pRects[1] reordered to retail's emitted x,w,h,y
+// (96.20), and the do-while(0) group barriers dropped from the pRects block (96.76,
+// byte-identical: they are dead now that the head block no longer perturbs the
+// schedule). Earlier rounds measured and discarded: a u16 rowUnit/rowHalfwords local
+// pair, a s32 rowHalfwords local, the four w stores moved after the four y stores, a
+// wrap around every statement, hoisting the pPageCoords view with the image pointers,
+// rect1/rect4 x,w,h,y and x,w,y,h re-layering, blocks around rect0 and around the
+// tiles texPageX/texPageY stores, and compilers 2.7.2 (95.16), cdk -G8 (72.85),
+// cdk -G0 (63.92), -O3/-G4/-G8 sweeps (95.56 best). The scheduler probe (this unit's
+// own .i through cc1) says retail IS scheduled. permute.sh cannot start on this body:
+// its randomizer re-emits it with an invalid deref near the SetDrawMode tail.
 //
-// Struct facts it establishes: the upload rects' y values are pc[0].clutY - 1, clutY,
+// Struct facts it establishes: the upload rects' y values are clutY - 1, clutY,
 // clutY - 2, clutY - 3; every read the rect table makes of the tile records is 16-bit
 // (lhu) while GetTPage reads the same words as s32 (hence the BattleTilePageCoords
 // view at the top of this file); the four DR_MODE packets sit at gfx + 0x8908, 0xC
 // apart, inside what battle_work.h still calls unk6417.
-
 /*
 void func_80077990(void) {
     BattleGraphicsWork *pGfx;
@@ -563,15 +556,15 @@ void func_80077990(void) {
     // the last four rows above the CLUT block
     pGfx->uploadRect[0].x = 1;
     pGfx->uploadRect[0].h = 1;
+    pGfx->uploadRect[0].w = BATTLE_SUB_IMAGE_ROW_HALFWORDS;
     pGfx->uploadRect[1].x = 1;
     pGfx->uploadRect[1].h = 1;
+    pGfx->uploadRect[1].w = BATTLE_SUB_IMAGE_ROW_HALFWORDS;
     pGfx->uploadRect[2].x = 1;
     pGfx->uploadRect[2].h = 1;
+    pGfx->uploadRect[2].w = BATTLE_SUB_IMAGE_ROW_HALFWORDS;
     pGfx->uploadRect[3].x = 1;
     pGfx->uploadRect[3].h = 1;
-    pGfx->uploadRect[0].w = BATTLE_SUB_IMAGE_ROW_HALFWORDS;
-    pGfx->uploadRect[1].w = BATTLE_SUB_IMAGE_ROW_HALFWORDS;
-    pGfx->uploadRect[2].w = BATTLE_SUB_IMAGE_ROW_HALFWORDS;
     pGfx->uploadRect[3].w = BATTLE_SUB_IMAGE_ROW_HALFWORDS;
     pPageCoords = (BattleTilePageCoords *)pGfx->tiles;
     pGfx->uploadRect[0].y = pPageCoords[0].clutY - 1;
@@ -630,25 +623,19 @@ void func_80077990(void) {
     pRects[1].y = pPageCoords[0].texPageY;
     pRects[1].w = BATTLE_TEX_PAGE_SIZE;
     pRects[1].h = BATTLE_TEX_PAGE_SIZE;
-    do { pRects[2].x = (pPageCoords[1].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2; } while (0);
-    do {
-        pRects[2].w = 8;
-        pRects[2].h = 0x10;
-        pRects[2].y = pPageCoords[1].texPageY;
-    } while (0);
-    do { pRects[3].x = (pPageCoords[2].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2; } while (0);
-    do {
-        pRects[3].w = 8;
-        pRects[3].h = 0x10;
-        pRects[3].y = pPageCoords[2].texPageY;
-    } while (0);
-    do { pRects[4].x = (pPageCoords[3].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2 + 0xE; } while (0);
-    do {
-        pRects[4].w = 0x10;
-        pRects[4].y = pPageCoords[3].texPageY;
-        pRects[4].h = 8;
-    } while (0);
-    do { pRects[5].x = (pPageCoords[4].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2 + 0xE; } while (0);
+    pRects[2].x = (pPageCoords[1].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2;
+    pRects[2].w = 8;
+    pRects[2].h = 0x10;
+    pRects[2].y = pPageCoords[1].texPageY;
+    pRects[3].x = (pPageCoords[2].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2;
+    pRects[3].w = 8;
+    pRects[3].h = 0x10;
+    pRects[3].y = pPageCoords[2].texPageY;
+    pRects[4].x = (pPageCoords[3].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2 + 0xE;
+    pRects[4].w = 0x10;
+    pRects[4].y = pPageCoords[3].texPageY;
+    pRects[4].h = 8;
+    pRects[5].x = (pPageCoords[4].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2 + 0xE;
     do {
         pRects[5].w = 0x10;
         pRects[5].h = 8;
@@ -675,8 +662,11 @@ void func_80077990(void) {
                          g_BattleGraphicsWork->tiles[0].texPageX,
                          g_BattleGraphicsWork->tiles[0].texPageY),
                 g_BattleDisplayState->texWindowRects);
-}*/
+}
+*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc3", func_80077990);
+
+
 
 
 /* Prior findings for BattleInitTextSlotPrims (now MATCHED at 100.00%): retail walks two
