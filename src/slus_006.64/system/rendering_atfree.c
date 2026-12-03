@@ -219,8 +219,6 @@ typedef struct {
 */
 
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E3D8);
-
 /* Best attempt (round 497): 92.59% (1496 bytes; retail is 1508 = 377 insns,
    this body 374 = THREE short). Round 497 found four more wins on top of the
    round-486 body (88.72 -> 92.59), each measured on its own:
@@ -279,6 +277,13 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E3D
    that explains it, and the hole means retail's allocator needed and then lost
    three spill slots - consistent with its three extra instructions.
 */
+
+// PARK re-measured round 586 under XenoRenderingAtfree (cdk -G0): 92.59% / 1496 bytes / 374 insns (retail 1508 / 377). The round-497 note above is current and its dead-list still holds; this round only corrects its accounting.
+// WHY EXACTLY THREE SHORT, counted from the two instruction streams (not guessed):
+//  - ours keeps TWO draw copies, retail FOUR: ours has `move $8,$7` (drawWidth, after the width shift) and `move $9,$4` (drawHeight, in the FIRST beqz delay slot, where retail puts `addu v1,a3,zero`). Retail additionally has `addu a0,a2,zero` (drawTileX) right after the tileX shift and `addu v1,a3,zero` (drawTileY) in the first beqz slot. So (a) is 2 instructions, not 3.
+//  - the third is the work-buffer store: retail is `lui s0,%hi(g_GfxCurWorkBuffer) / lw s0,0(s0)` then `lui at,%hi / sw v0,0(at)` (2 insns for the store), ours reuses the load's base (`sw $2,%lo(g_GfxCurWorkBuffer)($3)`, 1 insn). Note the note's (b) (third %hi in the corner block) must be balanced by one instruction ours has that retail does not; that is where the old 'three short' reading came from.
+// So 377 = 374 + 2 copies + 1 at-re-form, and the copies are a local-alloc coalescing choice: ours merges drawTileX into tileX only because tileX dies at its own `subu $6,$0,$6` (the arm reads the SOURCE, as retail's `negu a0,a2` does), i.e. the source is live past the copy point for width/height and gcc still copied those two - the tie is per-pseudo, not per-spelling.
+// Measured this round, a full scored run, byte-identical (92.59 / 1496 / 290 differing lines): declaring the four draw* locals AFTER width/height instead of before (pseudo order), so declaration order is not the tie-breaker either. No new lever; nothing ported.
 /*
 void func_8001E3D8(SpriteData* pSpriteData, void* pArg) {
     SpriteFrameData* pFrameData;
@@ -463,8 +468,11 @@ void func_8001E3D8(SpriteData* pSpriteData, void* pArg) {
             addPrim((u_long*)pArg, pPrim);
         }
     } while (++i != ((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2);
-}
-*/
+}*/
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E3D8);
+
+
+
 
 
 
