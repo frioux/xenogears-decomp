@@ -92,7 +92,7 @@ typedef struct {
     /* 0x6C */ u32 unk6C;
     /* 0x70 */ u16 unk70;
     /* 0x72 */ s16 drawFlags; // g_BattleDrawFlags at creation, to spot a duplicate in the same pass
-    /* 0x74 */ s32 halfWidth; // perpendicular offset of the quad's two sides, D_80091228[effect]
+    /* 0x74 */ s32 halfWidth; // perpendicular offset of the quad's two sides, g_BattleEffectHalfWidths[effect]
     /* 0x78 */ u32 key; // BattleEffectPackKey of the pair, so the second vertex finds the first
 } BattleSlot; // Size: 0x7C
 
@@ -129,9 +129,9 @@ extern u16 g_BattleEffectClutPalette[];
 extern u16 D_800926AA;
 extern u16 D_800926AC;
 extern u16 D_800926AE;
-extern u16 D_80092694;
+extern u16 g_BattleEffectTpage;
 extern u16 g_BattleEffectClutId;
-extern s16 D_80091228[];
+extern s16 g_BattleEffectHalfWidths[];
 extern u16 g_BattleEffectFrameCluts[];
 
 // CLUT x (0x80092698) and y (0x8009269C). BattleEffectUploadClut reads each of them as a
@@ -190,13 +190,13 @@ typedef struct {
 
 // The palette banks the sprite sheet's TIMs carry, shifted by the third TIM's
 // rectangle y (the per-effect brightness offset).
-extern u8 D_800911D8[];
-extern u8 D_800911E8[];
-extern u8 D_800911F8[];
-extern u8 D_80091208[];
-extern u8 D_80091218[];
+extern u8 g_BattleEffectFrameU1[];
+extern u8 g_BattleEffectFrameV1[];
+extern u8 g_BattleEffectFrameU2[];
+extern u8 g_BattleEffectFrameV2[];
+extern u8 g_BattleEffectFrameV4[];
 extern u8 g_BattleEffectFrameU[];
-extern u8 D_800947F4[];
+extern u8 g_BattleEffectFrameV[];
 extern u16 D_80094800[];
 extern u16 D_80092678;
 extern u16 D_8009267C;
@@ -274,12 +274,12 @@ void BattleEffectInitTextures(BattleEffectTimArchive *pTim) {
     s32 i;
 
     // The sheet's palette is still the unshifted one until the first TIM fills it.
-    shift = D_800911E8[0] == 0;
+    shift = g_BattleEffectFrameV1[0] == 0;
     for (i = 0; i < 12; i++) {
         OpenTIM(pTim->frameTims[i]);
         ReadTIM(&tim);
         g_BattleEffectFrameU[i] = *(u8 *)&tim.prect->x << 2;
-        D_800947F4[i] = *(u16 *)&tim.prect->y;
+        g_BattleEffectFrameV[i] = *(u16 *)&tim.prect->y;
         D_80094800[i] = GetClut(tim.crect->x, tim.crect->y);
         LoadImage(tim.crect, tim.caddr);
         LoadImage(tim.prect, tim.paddr);
@@ -287,7 +287,7 @@ void BattleEffectInitTextures(BattleEffectTimArchive *pTim) {
 
     pAction = &g_BattleEffectActions[0];
     pAction->pFrameU = g_BattleEffectFrameU;
-    pAction->pFrameV = D_800947F4;
+    pAction->pFrameV = g_BattleEffectFrameV;
     pAction->uSize = 0x26;
     pAction->vSize = 0x26;
     pAction->clut = 0;
@@ -306,14 +306,14 @@ void BattleEffectInitTextures(BattleEffectTimArchive *pTim) {
     }
     if (shift) {
         for (i = 0; i < 0x10; i++) {
-            D_800911E8[i] += *(u8 *)&tim.prect->y;
+            g_BattleEffectFrameV1[i] += *(u8 *)&tim.prect->y;
         }
     }
     LoadImage(tim.crect, tim.caddr);
     LoadImage(tim.prect, tim.paddr);
     pAction = &g_BattleEffectActions[1];
-    pAction->pFrameU = D_800911D8;
-    pAction->pFrameV = D_800911E8;
+    pAction->pFrameU = g_BattleEffectFrameU1;
+    pAction->pFrameV = g_BattleEffectFrameV1;
     pAction->uSize = 0x1F;
     pAction->vSize = 0x1F;
     pAction->clut = GetClut(tim.crect->x, tim.crect->y);
@@ -332,14 +332,14 @@ void BattleEffectInitTextures(BattleEffectTimArchive *pTim) {
     }
     if (shift) {
         for (i = 0; i < 0xC; i++) {
-            D_80091208[i] += *(u8 *)&tim.prect->y;
+            g_BattleEffectFrameV2[i] += *(u8 *)&tim.prect->y;
         }
     }
     LoadImage(tim.crect, tim.caddr);
     LoadImage(tim.prect, tim.paddr);
     pAction = &g_BattleEffectActions[2];
-    pAction->pFrameU = D_800911F8;
-    pAction->pFrameV = D_80091208;
+    pAction->pFrameU = g_BattleEffectFrameU2;
+    pAction->pFrameV = g_BattleEffectFrameV2;
     pAction->uSize = 0xF;
     pAction->vSize = 0xF;
     pAction->clut = GetClut(tim.crect->x, tim.crect->y);
@@ -356,14 +356,14 @@ void BattleEffectInitTextures(BattleEffectTimArchive *pTim) {
     ReadTIM(&tim);
     if (shift) {
         for (i = 0; i < 0x10; i++) {
-            D_80091218[i] += *(u8 *)&tim.prect->y;
+            g_BattleEffectFrameV4[i] += *(u8 *)&tim.prect->y;
         }
     }
     LoadImage(tim.crect, tim.caddr);
     LoadImage(tim.prect, tim.paddr);
     pAction = &g_BattleEffectActions[4];
-    pAction->pFrameU = D_800911F8;
-    pAction->pFrameV = D_80091218;
+    pAction->pFrameU = g_BattleEffectFrameU2;
+    pAction->pFrameV = g_BattleEffectFrameV4;
     pAction->uSize = 0xF;
     pAction->vSize = 0xF;
     pAction->clut = GetClut(tim.crect->x, tim.crect->y);
@@ -407,7 +407,7 @@ void BattleEffectInitTextures(BattleEffectTimArchive *pTim) {
     D_80092688 = ((u16 *)tim.prect)[0] << 2 & 0xFF;
     D_8009268C = *(u8 *)&tim.prect->y;
     D_80092690 = GetClut(tim.crect->x, tim.crect->y);
-    D_80092694 = GetTPage(0, 1, tim.prect->x, tim.prect->y);
+    g_BattleEffectTpage = GetTPage(0, 1, tim.prect->x, tim.prect->y);
     g_BattleEffectSpawnTick = 0x8000;
     *(u16 *)g_BattleEffectClutX = tim.crect->x;
     *(u16 *)g_BattleEffectClutY = tim.crect->y + 1;
@@ -710,7 +710,7 @@ void BattleEffectAddLineSlot(s32 arg0, VECTOR *pVec, u32 arg2, s32 arg3) {
     pMotion->v2 = v;
     pMotion->v1 = v;
     pMotion->v0 = v;
-    pMotion->tpage = D_80092694;
+    pMotion->tpage = g_BattleEffectTpage;
     clutId = g_BattleEffectClutId;
     pMotion->code &= 0xFE;
     pMotion->clut = clutId;
@@ -728,7 +728,7 @@ void BattleEffectAddLineSlot(s32 arg0, VECTOR *pVec, u32 arg2, s32 arg3) {
     pSlot->key = arg2;
     pSlot->unk6C = 0;
     pSlot->unk70 = g_BattleEffectSpawnTick;
-    pSlot->halfWidth = D_80091228[arg3];
+    pSlot->halfWidth = g_BattleEffectHalfWidths[arg3];
 
     pEntry = g_BattleEffectSlots;
     for (i = 0; i < 0x3C; i++, pEntry++) {
@@ -772,7 +772,7 @@ s32 BattleEffectPackKey(s32 a0, s32 a1, s32 a2, s32 a3) {
    two views cannot both be plain fields. Do the union first, then re-measure.
    RESIDUAL after the widths: the block between the pPos stores and the
    packets[1] struct copy. Retail fills the load-delay slots of the
-   g_BattleEffectClutX, g_BattleEffectClutY, D_80092694 and
+   g_BattleEffectClutX, g_BattleEffectClutY, g_BattleEffectTpage and
    g_BattleEffectSpawnTick loads with the next load or with the u/v store pairs
    and spreads the move a2,t0, addiu t1,t0,40 and addiu t2,t0,32 address setups
    through the block; ours emits a nop after each of those loads and pairs each
@@ -791,7 +791,7 @@ s32 BattleEffectPackKey(s32 a0, s32 a1, s32 a2, s32 a3) {
 // g_BattleEffectSlots+0x6C where retail names D_80092B44 (same linked bytes).
 // REMAINING, entirely the tail's load/store interleaving: retail front-loads the
 // value setup - addiu t1,t0,40 right after 'lw v0,0(a2)', then lw v1,4(a2),
-// lw a1,8(a2) (pVec->vz), lw a0,g_BattleEffectSpawnTick and lhu D_80092694 all
+// lw a1,8(a2) (pVec->vz), lw a0,g_BattleEffectSpawnTick and lhu g_BattleEffectTpage all
 // ABOVE the u/v byte-pair groups, plus 'move a2,t0' and 'sw a3,112' before them -
 // while our body pairs each load with the store that uses it. Measured dead this
 // round: hoisting 'pSlot->unk6A = g_BattleEffectSpawnTick; pSlot->unk68 = pVec->vz;'
@@ -885,7 +885,7 @@ void func_8007CD44(s32 arg0, VECTOR *pPos, VECTOR *pVec, u32 arg3) {
 
     *(u32 *)&pSlot->unk70 = arg3;
     pSlot->unk60 = 0;
-    pMotion->tpage = D_80092694;
+    pMotion->tpage = g_BattleEffectTpage;
     pMotion->code &= 0xFE;
     pMotion->clut = g_BattleEffectClutId;
     pSlot->packets[1] = *pMotion;
