@@ -574,6 +574,37 @@ void MenuAddUnk5StringPrims(void) {
 //    extension is not reachable from any C spelling of one flag with one test, which is
 //    why this park stands rather than another permuter run.
 // */
+// 98.89% (608 vs retail 612 bytes, 153 vs 154 insns), same under -O2/-O3 and 2.7.2.
+//    ROUND 593 names the mechanism, which is upstream of scheduling: our cc1 THREADS the
+//    else path test away.  Its CFG is [0xFF arm: ... andi v0,v1,0xff] falling into a
+//    SHARED [beqz v0], and the second bne jumps straight to that beqz because on the
+//    else edge the branch operand v0 still holds the ori v0,zero,0xff compare constant,
+//    which constant propagation knows is nonzero - so the else edge needs no extension
+//    and the merge block holds only the branch.  Retail merge block was
+//    [andi v0,v1,0xff; beqz v0] and reorg split it: the andi went into the second bne
+//    delay slot and a COPY was placed at the end of the fall-through predecessor (the
+//    0xFF arm, after move v1,v0) - which is exactly retail duplicate.  The missing
+//    instruction therefore needs the extension to be un-movable from the merge block,
+//    i.e. the else path flag value must not be the constant 1; retail own
+//    ori v1,zero,1 says it was, so the two compilers differ in the known-nonzero
+//    threading, not in the source.  One probe left, NOT yet measured: keep the 0xFF
+//    from being known nonzero with a local (u8 none = 0xFF; test character == none) -
+//    it costs an lbu/li where retail has li v0,0xff, so it can only help if the
+//    duplicated andi arrives with it.
+//    Ten cc1_probe.sh spellings aimed at the duplicate already measured DEAD (round
+//    550/592, do not re-run): park shape, valid == 0 test, (u8) casts at assignment
+//    and test, s32 hit temp in the arm, if/else with both arms assigning, s32 copy
+//    after the join, valid & 0xFF at the test, arm test plus join test (96.94), s32
+//    flag.  Also dead: || form 95.51, ternary 95.64, else-branch assignment 96.03,
+//    u32 offset local per AddPrim 95.10, offset+pData order 96.78, -O1 75.79,
+//    2.7.2-cdk compile-fails, permute.sh 3 min base=314 best=314.  The "tail inside
+//    every arm" lever (battle/misc20) cannot apply: both arms would then end in their
+//    own beqz (the 96.94 shape) because the arm test is a branch, not a fallthrough.
+//    612 bytes needed, so the body can never link at 608 and it stays parked.
+//    Facts that still hold: g_MenuCardSlotOrder is the overlay dlabel table in
+//    asm/menu/data/246A4.data.s so it needs only an extern; the three colour bytes
+//    read g_Menu+0x4D4 through a u8* cast (retail lbu); the AddPrim offsets must be
+//    written &pData[ctx * N + K] so the addiu lands before the addu.
 /*
 void func_801CF37C(void) {
     s32 i;
@@ -613,6 +644,8 @@ void func_801CF37C(void) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc4_260", func_801CF37C);
+
+
 
 
 
