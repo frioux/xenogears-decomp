@@ -944,6 +944,21 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA1D4);
 // Levers left for a later round: get case 1's own-allocno body to emit the pMenu load first (a
 // sched2 swap) - the load order is the only instruction-order difference and it is what the loop
 // layout follows.
+// ROUND 588 re-measured all of the above from source and they hold: the shared-pseudo body is
+// 95.76 / 368 / 92, the per-case split 93.13 / 356 / 89. Two cheap splits of the split body's
+// case-1 residual, both dead:
+//   * `for (i = a1; i + 1 < 0x1E; i++) { ... if (two-test) continue; ... }` = 85.38 / 364 / 91:
+//     the for-increment gives the loop a second `addiu value,value,1` chain (3 copies of it) and
+//     rotates pMenu to a3, so the while form is load-bearing.
+//   * an empty `do { } while (0);` between `i++;` and `continue;` (the levers.md block-boundary
+//     barrier, h-an-empty-do-while-is-a-load-hoist-barrier) is BYTE-IDENTICAL to the barrierless
+//     split body, 93.13 / 356 / 89 / 49 lines: the hit/test merge is not a block-boundary question,
+//     so the 3 missing insns are not reachable with that lever.
+// Also dead on the 95.76 body, and worth knowing because its FUZZY SCORE RISES: case 2 with no `i`
+// local (`cardStatus[(a1 + 1) / MENU_CARD_SLOT_COUNT]`, which is the spelling retail's own block
+// order suggests - retail's case-2 block starts with the `lui v0,0x8888` of the divide) measures
+// 96.25 / 376 / 94 / 82 differing lines: 4 instructions OVER retail, because the inline index is
+// recomputed at each of the three uses (`addiu v0,a3,1` three times). Judge it dead by the size.
 /*
 void func_801CA480(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
