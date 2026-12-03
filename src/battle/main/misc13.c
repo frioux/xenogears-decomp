@@ -77,9 +77,9 @@ typedef struct {
 // and the five active-effect words from +0x30. The rest of the entry is
 // BattleSlotEntry in src/battle/main/misc8.c.
 typedef struct {
-    /* 0x000 */ u16 hp;
+    /* 0x000 */ s16 hp;
     /* 0x002 */ u16 maxHp;
-    /* 0x004 */ u16 unk4;
+    /* 0x004 */ s16 unk4;
     /* 0x006 */ u16 unk6;
     /* 0x008 */ u8 unk8[0x28];
     /* 0x030 */ BattleSlotEffectFlags activeEffects[5];
@@ -321,6 +321,35 @@ extern s32 BattleUpdateFrame(void);
 // 10 - both facts are downstream of the missing cross-jump. Next lane: spell the arms so the stores
 // are jump.c-identical (they already are textually, so try 'continue'-free single-store shapes), or
 // take the s16-field question and this one together, since the arm bodies are what differ.
+// PARKED 74.97%, 1192 bytes / 298 insns (retail 1196 / 299: ONE instruction short). Frame is
+// 0x58 with 10 saved words, i.e. retail's exactly. Round 630 redo, measured steps from the
+// 71.61 body:
+// 1. 71.61 -> 70.73 (rejected): moving the row load inside each pRec branch alone.
+// 2. 71.61 -> 73.42: declaring BattleSlotStatEntry.hp and .unk4 as s16 (retail reads exactly
+//    those two words with 'lh' in arms 0/5/7/8 and 1/9 and 'lhu' in cases 2/3/10/11, so the
+//    unsigned sites now cast: *(u16 *)&entry.hp) AND moving the row load into each pRec
+//    branch (retail's arm A loads lh v1,0(s3) and its arm B re-loads lhu v1,0(s3)). The frame
+//    goes from 0x48/9 saved to retail's 0x58/10. Round 551's rejection of s16 was because it
+//    also made maxHp and unk6 signed; only hp and unk4 are signed in retail.
+// 3. 73.42 -> 74.97: the difference into a s32 temp, 'c = a - d; if (c > 0) field = c;' instead
+//    of 'if (a - d > 0) field = a - d;'. THIS IS THE LEVER, and it is gcc 2.7.2 behaviour, not
+//    the allocator: for a TRUNCATING store gcc replaces the operands of the stored expression
+//    with ZERO-EXTENDED HImode views, so the direct spelling emits FOUR loads in each signed
+//    arm (lhu+lh of the field, lh+lhu of the row = 2 extra symbol-relative loads, 6 insns at 3
+//    each) where retail keeps the sign-extended values in registers ('move a1,v0 / move a0,v1 /
+//    subu v0,a1,a0'). The SImode temp forces one subu of the sign-extended values and drops
+//    1220 -> 1192 bytes.
+// Residual (1 instruction, and ~45 reloc names): retail's arm bodies are 3 insns bigger than
+// this one (it re-materialises the address for the store and recomputes the difference), so the
+// deficit lives in the tail (retail re-forms 'ori v1,zero,1' inside the merged queue store,
+// this body hoists it as 'li $23,1'). Closing the 45 reloc-name sites needs the per-word
+// symbol spelling (objdump names them D_800CCD36/D_800CCD38/D_800CCDEC/D_800CCDF0/D_800CCE08,
+// one addend each) - NOT attempted, but with the size now within 4 bytes it no longer needs any
+// instruction change, so it is the cheapest remaining route to a MATCH.
+// Verified while decoding, do not re-derive: the four 'far stores' at pSlot + i*0x170 + 0x8E84 /
+// +0x8E88 / +0x8F14 / +0x8F3C ARE entriesBase[i].hp / .unk4 / .unk90 / .unkB8 (pSlot =
+// g_BattleCommandRows - 0x138, and rows + 0x8D4C is entriesBase), so those stores carry no
+// relocation in retail's object and are already reproduced.
 /*
 void func_80085618(u8 arg0) {
     s32 i;
@@ -355,13 +384,14 @@ void func_80085618(u8 arg0) {
         case 5:
         case 7:
         case 8:
-            a = *(s16 *)&g_BattleSlotEntriesBase[i].hp;
-            d = ((s16 *)pRow)[i];
             if (pRec[i * 0x1C] == 0) {
-                if (a - d > 0) {
-                    *(s16 *)&g_BattleSlotEntriesBase[i].hp = a - d;
+                a = g_BattleSlotEntriesBase[i].hp;
+                d = ((s16 *)pRow)[i];
+                c = a - d;
+                if (c > 0) {
+                    g_BattleSlotEntriesBase[i].hp = c;
                 } else {
-                    *(s16 *)&g_BattleSlotEntriesBase[i].hp = 0;
+                    g_BattleSlotEntriesBase[i].hp = 0;
                     *(u16 *)((u8 *)pRows + 0x900) |= BattleSlotBitMask(i);
                     g_BattleSlotEntriesBase[i].activeEffects[0].active |= 0x8000;
                     if (i >= BATTLE_CHAR_SLOT_COUNT) {
@@ -386,12 +416,13 @@ void func_80085618(u8 arg0) {
             break;
         case 1:
         case 9:
-            a = *(s16 *)&g_BattleSlotEntriesBase[i].unk4;
+            a = g_BattleSlotEntriesBase[i].unk4;
             d = ((s16 *)pRow)[i];
-            if (a - d > 0) {
-                *(s16 *)&g_BattleSlotEntriesBase[i].unk4 = a - d;
+            c = a - d;
+            if (c > 0) {
+                g_BattleSlotEntriesBase[i].unk4 = c;
             } else {
-                *(s16 *)&g_BattleSlotEntriesBase[i].unk4 = 0;
+                g_BattleSlotEntriesBase[i].unk4 = 0;
             }
             break;
         case 2:
@@ -402,7 +433,7 @@ void func_80085618(u8 arg0) {
                     g_BattleSlotEntriesBase[i].unkB8 = g_BattleSlotEntriesBase[i].unkBC;
                 }
             } else {
-                v = g_BattleSlotEntriesBase[i].hp + pRow[i];
+                v = *(u16 *)&g_BattleSlotEntriesBase[i].hp + pRow[i];
                 *(u16 *)(pSlot + i * 0x170 + 0x8E84) = v;
                 if (g_BattleSlotEntriesBase[i].maxHp < v) {
                     g_BattleSlotEntriesBase[i].hp = g_BattleSlotEntriesBase[i].maxHp;
@@ -412,7 +443,7 @@ void func_80085618(u8 arg0) {
             break;
         case 3:
             if ((pRec[i * 0x1C] == 0) || (g_BattleSlotCurveRunning != 0)) {
-                v = g_BattleSlotEntriesBase[i].unk4 + pRow[i];
+                v = *(u16 *)&g_BattleSlotEntriesBase[i].unk4 + pRow[i];
                 *(u16 *)(pSlot + i * 0x170 + 0x8E88) = v;
                 if (g_BattleSlotEntriesBase[i].unk6 < v) {
                     g_BattleSlotEntriesBase[i].unk4 = g_BattleSlotEntriesBase[i].unk6;
@@ -439,6 +470,8 @@ void func_80085618(u8 arg0) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
+
+
 
 // PARKED 71.61% (1164 bytes / 291 insns; retail 1196 / 299, 8 short). Round 561: un-parked the
 //    66.44 body, re-measured it, then took it to 71.61 in one measured step. The four arithmetic
