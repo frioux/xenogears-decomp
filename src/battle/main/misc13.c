@@ -304,33 +304,23 @@ extern s32 BattleUpdateFrame(void);
 //    Measured and rejected this round: hp/maxHp/unk4/unk6 declared s16 with plain reads at the
 //    lh sites and u16 casts at the lhu sites = 59.33% / 1184 bytes / 296 insns (bigger code,
 //    lower score). The u16 struct with the s16 pointer casts stays.
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
-// PARKED 71.61% (1164 bytes / 291 insns; retail 1196 / 299, 8 short). Round 561: un-parked the
-//    66.44 body, re-measured it, then took it to 71.61 in one measured step. The four arithmetic
-//    stores (case 2 hp and unkB8, case 3 unk4, case 11 unk90) and the 0x8000 flag word are now
-//    reached OFF THE ROWS POINTER rather than through the g_BattleCommandRows /
-//    g_BattleSlotEntriesBase symbols: pRows = g_BattleCommandRows, pSlot = (u8 *)pRows - 0x138,
-//    store at (pSlot + i * 0x170 + 0x8E84) (+0x8E88, +0x8F14, +0x8F3C for the other three),
-//    flag word at *(u16 *)((u8 *)pRows + 0x900). That reproduces retail's
-//    `lui at,0x1 / addu at,s4,at / sh -0x717C(at)` and its `lhu v1,0x900(s7)` exactly, leaving
-//    only the s-register name different. pMeter = &g_BattleSlotEntriesBase[0].unk90 read as
-//    pMeter[i * 0xB8] reproduces retail's `lui s6,%hi(D_800CCDC4)` pointer walked by 0x170.
-//    Residuals, largest first:
-//    1. Frame 0x48 with 9 saved registers against retail's 0x58 with 10. This body spends a saved
-//       register on `li s7,0x1` (the queue store's value, hoisted by loop.c) where retail re-forms
-//       `ori v1,zero,0x1` in the tail; rewriting the store as *(g_BattleCommandQueue + i + 0x2EB)
-//       measured 71.62 / 1164 bytes, i.e. the hoist is gcc's and the spelling does not move it.
-//    2. hp and unk4 are read `lh` in arms 0/5/7/8 and 1/9 but `lhu` in cases 2/3/10/11: the source
-//       had two typed aliases of the same word. `*(s16 *)&entry.hp` folds back to
-//       `lhu + sll 0x10 + sra 0x10`, so those sites cost 2 instructions each; declaring the
-//       fields s16 outright was measured at 59.33 / 1184 (bigger code, lower score).
-//    3. About 50 sites differ only by reloc name (g_BattleSlotEntriesBase + 2 against D_800CCD36).
-//       The linked bytes are identical, but objdiff scores the relocation, so 100.00 per cent here
-//       needs the per-word symbol spelling, and the 8 missing instructions are separate from that.
-//    Verified on the way (do not re-derive): the .rodata jump table is the unit's own, at the very
-//    start of its rodata range (config/battle.yaml [0x760, .rodata, main/misc13]), so a converted
-//    switch would emit it at +0 as well; the arm/queue-store split and the two ori 0x8000 chains
-//    are retail's.
+// ROUND 588: re-measured this body at 71.61 / 1164 bytes / 291 insns (retail 313 insns as disassembled,
+// .size 0x4AC). No new best; the note's two residuals stand and one of them is now smaller than it
+// looked: MOST of the 459 differing lines are RELOC NAMES, not instructions - retail names
+// g_BattleSlotEntries / D_800CCDC4 / D_800CCDEC / D_800CCDF0 / D_800CCD36 per word where this body
+// spells them g_BattleSlotEntriesBase + 0/48/184/188/212/2304, the same bytes under the overlay's
+// absolute undefined_syms (SECOND-EXCEPTION class, so those sites cost zero instructions).
+// The real instruction deficit is the arm bodies, not the addressing: every s16 site costs 2 extra
+// instructions because the field is u16 here and the s16 view folds to 'lhu + sll 0x10 + sra 0x10'
+// where retail has a bare 'lh' (case 0/5/7/8 alone: 5 insns here against retail's 3).
+// THE li-s7-0x1 HOIST IS A CROSS-JUMP QUESTION, NOT A LOOP.C ONE: retail's five
+// 'g_BattleCommandQueue[i + 0x2EB] = 1;' tails are merged by jump.c into ONE block at the loop bottom
+// (.L80085A5C: lw queue / ori v1,zero,0x1 / addu / sb), which is why the constant is re-formed there
+// and costs no saved register. This body keeps the five stores separate, so loop.c hoists the 1 into
+// $s7 (li s7,0x1 in the prologue) and the frame is 0x48 with 9 saved words against retail's 0x58 with
+// 10 - both facts are downstream of the missing cross-jump. Next lane: spell the arms so the stores
+// are jump.c-identical (they already are textually, so try 'continue'-free single-store shapes), or
+// take the s16-field question and this one together, since the arm bodies are what differ.
 /*
 void func_80085618(u8 arg0) {
     s32 i;
@@ -447,8 +437,36 @@ void func_80085618(u8 arg0) {
             break;
         }
     }
-}
-*/
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
+
+// PARKED 71.61% (1164 bytes / 291 insns; retail 1196 / 299, 8 short). Round 561: un-parked the
+//    66.44 body, re-measured it, then took it to 71.61 in one measured step. The four arithmetic
+//    stores (case 2 hp and unkB8, case 3 unk4, case 11 unk90) and the 0x8000 flag word are now
+//    reached OFF THE ROWS POINTER rather than through the g_BattleCommandRows /
+//    g_BattleSlotEntriesBase symbols: pRows = g_BattleCommandRows, pSlot = (u8 *)pRows - 0x138,
+//    store at (pSlot + i * 0x170 + 0x8E84) (+0x8E88, +0x8F14, +0x8F3C for the other three),
+//    flag word at *(u16 *)((u8 *)pRows + 0x900). That reproduces retail's
+//    `lui at,0x1 / addu at,s4,at / sh -0x717C(at)` and its `lhu v1,0x900(s7)` exactly, leaving
+//    only the s-register name different. pMeter = &g_BattleSlotEntriesBase[0].unk90 read as
+//    pMeter[i * 0xB8] reproduces retail's `lui s6,%hi(D_800CCDC4)` pointer walked by 0x170.
+//    Residuals, largest first:
+//    1. Frame 0x48 with 9 saved registers against retail's 0x58 with 10. This body spends a saved
+//       register on `li s7,0x1` (the queue store's value, hoisted by loop.c) where retail re-forms
+//       `ori v1,zero,0x1` in the tail; rewriting the store as *(g_BattleCommandQueue + i + 0x2EB)
+//       measured 71.62 / 1164 bytes, i.e. the hoist is gcc's and the spelling does not move it.
+//    2. hp and unk4 are read `lh` in arms 0/5/7/8 and 1/9 but `lhu` in cases 2/3/10/11: the source
+//       had two typed aliases of the same word. `*(s16 *)&entry.hp` folds back to
+//       `lhu + sll 0x10 + sra 0x10`, so those sites cost 2 instructions each; declaring the
+//       fields s16 outright was measured at 59.33 / 1184 (bigger code, lower score).
+//    3. About 50 sites differ only by reloc name (g_BattleSlotEntriesBase + 2 against D_800CCD36).
+//       The linked bytes are identical, but objdiff scores the relocation, so 100.00 per cent here
+//       needs the per-word symbol spelling, and the 8 missing instructions are separate from that.
+//    Verified on the way (do not re-derive): the .rodata jump table is the unit's own, at the very
+//    start of its rodata range (config/battle.yaml [0x760, .rodata, main/misc13]), so a converted
+//    switch would emit it at +0 as well; the arm/queue-store split and the two ori 0x8000 chains
+//    are retail's.
+
 
 
 
@@ -1468,6 +1486,18 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
 // - measured dead on the named-offset body: `volatile` on the two later record reads (to
 //   stop cc1 sharing the loaded record across the three sites where retail re-loads at all
 //   six) 56.75 / 452 / 113.
+// ROUND 588: the goto-back-edge lever (levers.md a-goto-loop-has-no-loop-note-so-loop-c-never-runs)
+// was tried on loop 2 and is FALSIFIED here: spelling it 'i = 1; if (i < 8) { row: ...; i++; if (i < 8)
+// goto row; }' with a 'goto done' for the 0xFF break measures 64.68 / 448 bytes / 112 insns. It does drop loop.c's
+// preheader hoist, but that is not what this function's 8 missing instructions are: with no
+// NOTE_INSN_LOOP_BEG the i * 6 giv is recomputed per iteration (sll/addu/sll where retail has one
+// 'addiu a2,a2,6' in the latch slot), and the SIX record-base re-forms do not come back either -
+// cse/gcse still materialises la g_BattleSlotRecords ONCE per iteration in the same basic block
+// (lui/addiu into a1 plus two addu) and the six legs stay 'lbu 0(tN)'. So the six $at sites are a
+// cse address-splitting decision, not a loop.c hoist, and the goto trades 8 instructions for the giv.
+// Also measured: routing the pEntry reads through the file's BattleSlotRecordByte helper is a REAL
+// call here (jal BattleSlotRecordByte, 49.82 / 508 / 127) because its definition sits below this
+// function, so it cannot be inlined - do not retry it from this position in the file.
 /*
 s32 func_800877E0(s32 arg0, s32 arg1) {
     s32 o;
@@ -1504,6 +1534,8 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
     return res;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
+
+
 
 
 
