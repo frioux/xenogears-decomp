@@ -616,6 +616,28 @@ void BattleDrawMenuCell(u8 arg0, u8 arg1, u8 arg2) {
 // no -fcross-jumping at all). A volatile-qualified arm store does not stop it either.
 // Still dead (measured earlier rounds, unchanged): single store after the if (56-73%), per-arm 'u16
 // *pSlot' local, 'do{}while(0)' barrier between the stores, s32* pPrim reader, 2.7.2, 2.7.2-cdk.
+// PARKED 90.85% at retail's EXACT size (596 bytes / 149 insns), XenoBattle260 = gcc-2.6.0 -O2 -G8 (also 90.85 at -O3).
+// NAMED RESIDUAL (4 spots, all one class): the index global's ADDRESS FORM inside the arms plus the
+// destination register of the final 'addu'. Retail reads it as 'lui a2,%hi; addiu a2,%lo; lw v0,0(a2)'
+// and reloads with 'lw v1,0(a2)' after the store (the address stays live across the 'sh'), so idx lands
+// in v0, the product in v1 and the prim base coalesces with the PRIMS register (v0 in the arms, v1 in the
+// join). Our bare 'g_BattlePrimStartIndex[0]' makes maspsx expand 'lui v1,%hi; lw v1' (v1 = both address
+// and value), so idx lands in v1, the product in v0, and every final 'addu' takes the product as its
+// destination. Same in the join ('addu v0,v0,v1; sh a1,94(v0)' against retail's 'addu v1,v1,v0; sh a1,94(v1)').
+// MEASURED THIS ROUND, all dead (each byte-identical or worse): function-wide 's32 *pPrimIndex = g_BattlePrimStartIndex;'
+// used at all seven sites (77.40%, 572 bytes / 143 insns - the pointer live across the calls makes the
+// arms keep their own prims chain and the join collapses), the typed-array spelling
+// '((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0]].clut = pal;' (BYTE-IDENTICAL
+// to the byte-pointer form, 90.85 - the 0x28 stride is sizeof(POLY_FT4) but gcc canonicalises both to the
+// same RTL), '*(&g_BattlePrimStartIndex[0])' in both arm stores (BYTE-IDENTICAL, so the earlier park note's
+// 'la+lw form probe-confirmed' does NOT survive in this body), pal assigned through the store's value
+// ('= (pal = g_SystemPalette1)', the permuter's best candidate - BYTE-IDENTICAL), -O3 (90.85).
+// Permuter: 4 min / 2352 iterations, base=1240 best=770 and the 770 candidate ports to identical code.
+// The remaining difference is cc1 prematerialising the absolute address of g_BattlePrimStartIndex instead
+// of holding it, i.e. a pre-RA address-form tie, not a scheduling or statement-order one.
+// Earlier rounds' dead list (still valid): single store after the if (56-73%), per-arm 'u16 *pSlot' local,
+// 'do{}while(0)' barrier, s32* pPrim reader, gcc-2.7.2 (57.11), gcc-2.7.2-cdk (46.21), and every
+// -fno-thread-jumps/-fno-cross-jumping spelling (rejected by this cc1).
 /*
 void func_8009093C(s32 arg0) {
     s32 index;
@@ -642,6 +664,8 @@ void func_8009093C(s32 arg0) {
     g_BattleGraphicsWork->pPacketPrims[0x668] = g_BattlePrimStartIndex[0];
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8009093C);
+
+
 
 
 
