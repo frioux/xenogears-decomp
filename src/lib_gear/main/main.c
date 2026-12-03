@@ -3264,6 +3264,17 @@ INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E0A00);
 // 'pTexture->prevFrame = (u16)level;' - both byte-identical to the parked body; the pointer
 // form of loop 2 ('pSrcRow = ... ; dstAddr = ...; *(u16*)(...) = *pSrcRow;') 257 / 91.31.
 /*
+// Round 585 (park repair + one new measurement): un-parked the round-508 body and
+// re-measured it as-is: 93.34% / 1032 bytes / 258 insns (retail 1028 / 257), so the note's
+// number is live, not stale. Preset screened with try_flags --sweep: gcc-2.6.0 -O2 (the
+// unit's own preset) 93.34 is the best cell of the whole sweep - 2.7.2 91.16, 2.7.2-cdk
+// 88.21, -O1 62.4, -G4/-G8 and -mcpu=3000/r8000 all identical - so the preset is right and
+// this residual is source shaping only. NEW: 's32 func_801E1258' return type (with the
+// extern at the top of the file changed to match, and 'u16 prevFrame' kept) is 261 / 1044 /
+// 89.89 and WORSE - it does free the equal path's nop (retail's shape) but folds that exit to
+// 'move v0,s1' + a 'j' and pushes the two frame exits through 'move v0,s1', +3 net. So the
+// equal-path nop cannot be bought from the return type; retail's '.L801E163C' sign-extension
+// pair is reached only by the frame exits, and its beq goes straight to the epilogue.
 s16 func_801E1258(Temp8* pTexture, s32 frameStep) {
     Temp8* pSource;
     RECT srcRect;
@@ -3382,6 +3393,7 @@ s16 func_801E1258(Temp8* pTexture, s32 frameStep) {
 }
 */
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E1258);
+
 
 
 
