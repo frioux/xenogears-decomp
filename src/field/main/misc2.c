@@ -1985,6 +1985,23 @@ extern void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, 
 //  (e) retail hoists `spriteId * 0x40 + 0x100` to the TOP of both modelKind arms (`sll v0,s1,0x6` in
 //      the bne delay slot plus `addiu s0,v0,256`), ours computes it at the call - scheduling, no local
 //      spelling reaches it (measured).
+// ROUND 627: 96.04 -> 96.24% (1768 bytes / 442 insns against retail's 1776 / 444, 150 differing lines).
+// The three head read-modify-write statements (and the two spriteId/spriteSource stores) written
+// INDEXED - g_FieldActors[actorIndex].pActorData->flags134 - instead of through
+// (FieldActor*)(actorOffset + (u32)g_FieldActors) is 96.04 -> 96.24: it is also the realistic spelling.
+// Reading SpriteDataI3.field_0xC through *(u_short*)&...->field_0xC (the unit's own idiom, misc.c) instead
+// of the s16 field gives retail's `lhu` and 96.04 -> 96.17. Measured dead: swapping the texX/texY
+// declaration order (162 lines, same score); `pActor = &g_FieldActors[actorIndex]` for the five arm
+// pointers (92.99 / 449, gcc rematerialises the base instead of absorbing the dying one).
+// WHAT IS LEFT (2 instructions, 8 bytes): retail keeps the modelKind 1/2 arms' `spriteId * 0x40 + 0x100`
+// in the arms (`sll v0,s1,6` in the bne delay slot plus `addiu s0,v0,256` at the top of BOTH arms) while
+// this body has gcc CSE it into the shared call tail (`sll+addiu` once), which also moves the `move a0,s4`
+// out of the arms into the delay slot - one cause, both missing instructions. Measured dead: the
+// expression spelled `0x100 + spriteId * 0x40` in the second arm (still merged); `u16 clutY` initialised
+// at the top of the else block (440 insns, 96.36 - one MORE short); `s16 clutY` assigned in each arm
+// (442, 96.17, merged). Remaining register ties with no structure behind them: texX/texY land in
+// $s0/$s5 swapped, the arm pointers use $a2 where retail absorbs the dying base into $v0/$v1, and the
+// 0xFF block's base is $v1 here against retail's $a0.
 /*
 void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind, s32 clutIndex, s32 spriteVariant,
                    s32 skipAnimTick) {
@@ -1992,8 +2009,8 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
     ActorData* pActorData;
     SpriteData* pSpriteData;
     s32 actorOffset;
-    u16 texX;
     u16 texY;
+    u16 texX;
     s32 frameWidth;
     s32 frameHeight;
     s32 frameDepth;
@@ -2002,24 +2019,21 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
 
     actorOffset = actorIndex * (s32)sizeof(FieldActor);
 
-    ((FieldActor*)(actorOffset + (u32)g_FieldActors))->pActorData->spriteId = spriteId;
+    g_FieldActors[actorIndex].pActorData->spriteId = spriteId;
     do { } while (0);
 
-    ((FieldActor*)(actorOffset + (u32)g_FieldActors))->pActorData->spriteSource = spriteVariant;
+    g_FieldActors[actorIndex].pActorData->spriteSource = spriteVariant;
     do { } while (0);
 
-    pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
-    pActorData = pActor->pActorData;
+    pActorData = g_FieldActors[actorIndex].pActorData;
     pActorData->flags134 = (pActorData->flags134 & ~0xF) | (clutIndex & 0xF);
     do { } while (0);
 
-    pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
-    pActorData = pActor->pActorData;
+    pActorData = g_FieldActors[actorIndex].pActorData;
     pActorData->flags130 = (pActorData->flags130 & 0xCFFFFFFF) | ((modelKind & 3) << 28);
     do { } while (0);
 
-    pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
-    pActorData = pActor->pActorData;
+    pActorData = g_FieldActors[actorIndex].pActorData;
     pActorData->flags134 = (pActorData->flags134 & ~0x10) | ((skipAnimTick & 1) << 4);
     do { } while (0);
 
@@ -2102,7 +2116,7 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
     if (skipAnimTick == 0) {
         AnimScriptTick(pSpriteData);
         TimerWorkListUpdate();
-        if (((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC == 0xFF) {
+        if (*(u_short*)&((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC == 0xFF) {
             g_FieldActors[actorIndex].pActorData->animationOverride = 0xFF;
             do { } while (0);
             g_FieldActors[actorIndex].pActorData->flags |= 0x1000000;
@@ -2133,8 +2147,10 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
     pSpriteData->position.z = g_FieldActors[actorIndex].pActorData->position.vz;
 
     g_FieldScriptSpritesBuilt++;
+}
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80076AC0);
+
 
 
 
