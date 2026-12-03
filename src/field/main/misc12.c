@@ -61,9 +61,16 @@ extern s32 g_FieldPartyActorSlots[];
    What got it this far: a local pointer for the shared tail (the original keeps
    it in call-clobbered a2 and re-reads the global after FieldGetVec2Angle and in
    the arrival arm, so those statements name g_FieldScriptVMCurActor directly) and
-   separate block-scoped rotation variables per arm. */
-INCLUDE_ASM("asm/field/nonmatchings/main/misc12", func_80099AC0);
-
+   separate block-scoped rotation variables per arm.
+   FIELD ROUND 610 re-measured the barrier body live: still 98.11 / 1080 / 270 with
+   the same 6-row residual, and four more spellings are dead - a `pCurActor =
+   g_FieldScriptVMCurActor;` line BEFORE the pTargetActor statement is 97.74 / 1076
+   (the pointer then lives across the second FieldScriptVMGetActorIndex call and
+   takes s1, and the cur load lands above the jal), the same line AFTER it is 97.72 /
+   1076 (gcc coalesces the single use away), splitting the index into a `slot` local
+   so the cur read can sit between the call and the table access is 97.72 / 1076
+   (chain unchanged, cur load still below `lw s0`), and presets on the barrier body
+   are unchanged: 2.6.0 95.27, cdk 96.89, -O3 98.11, -G0 98.11. */
 /*
 int func_80099AC0(int arg0) {
     FieldActor* pFieldActor;
@@ -166,10 +173,8 @@ int func_80099AC0(int arg0) {
     g_FieldScriptVMCurActor->rotation.vx = rotation;
     g_FieldScriptVMCurActor->rotation.vy = rotation;
     return -1;
-}
-*/
-
-
+}*/
+INCLUDE_ASM("asm/field/nonmatchings/main/misc12", func_80099AC0);
 
 void FieldScriptVMWriteCurCharacterID(void) {
     FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), g_FieldScriptVMCurActor->characterId);
