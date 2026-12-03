@@ -738,6 +738,10 @@ extern void FieldScriptRunFirstActorRoutine3(void);
 extern void GamePartySyncSkinData(void);
 extern void GamePartySyncStreamedData(void);
 
+// The array form makes the rect's address a value the allocator can keep in a
+// callee-saved register across the MoveImage calls, as retail does.
+extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
+
 // Loads everything a field map needs: the palette and stream data, the frame
 // buffer it was entered from, the render contexts and the party skin data
 // PARKED 90.03% (2644 bytes / 661 insns; retail 2680 / 670) - measured, compiles.
@@ -801,7 +805,6 @@ extern void GamePartySyncStreamedData(void);
 // free slot at 0x48 lands on retail's nStreamSize. Retail's 0x40/0x44/0x4C are
 // never referenced (12 unaccounted bytes), so that slot is not a missing object,
 // just a different allocation.
-/*
 void func_800799D4(void) {
     RECT rect;
     StreamDataQueueEntry queue[4];
@@ -816,6 +819,7 @@ void func_800799D4(void) {
     void* pSkinData;
     ScreenStripCorner* pSrcCorner;
     ScreenStripCorner* pDstCorner;
+    RECT* pRect;
     int i;
 
     if (g_FieldRequestCode == FIELD_REQUEST_RANDOM_ENCOUNTER && g_FieldRandomEncounterFlag != 0) {
@@ -879,22 +883,24 @@ void func_800799D4(void) {
     FieldMoveImageAndSync(0x40, 0x100, 0x3C0, 0x100, 0x300, 0);
     FieldMoveImageAndSync(0x40, 0x100, 0x2C0, 0x100, 0x280, 0);
 
-    g_FieldColorFillRect.x = 0x2C0;
+    pRect = g_FieldColorFillRectAddr;
+    pRect->x = 0x2C0;
     g_FieldColorFillRect.y = 0x100;
     g_FieldColorFillRect.w = SCREEN_WIDTH;
     g_FieldColorFillRect.h = SCREEN_HEIGHT;
     FieldCopyScreenToFadeTexture();
-    MoveImage(&g_FieldColorFillRect, 0, 0x100);
+    MoveImage(pRect, 0, 0x100);
     DrawSync(0);
     for (i = 0; i < 0x20; i++) {
         FieldRenderColorFill(i);
     }
     FieldRenderSync();
-    g_FieldColorFillRect.x = 0;
+    pRect = g_FieldColorFillRectAddr;
+    pRect->x = 0;
     g_FieldColorFillRect.y = 0;
     FieldSwapRenderContext();
     FontFree();
-    MoveImage(&g_FieldColorFillRect, 0, 0xE0);
+    MoveImage(pRect, 0, 0xE0);
     FieldRenderSync();
 
     ArchiveCdDataSync(0);
@@ -933,16 +939,17 @@ void func_800799D4(void) {
     }
 
     FieldRenderSync();
-    g_FieldColorFillRect.x = 0;
+    pRect = g_FieldColorFillRectAddr;
+    pRect->x = 0;
     g_FieldColorFillRect.y = 0xE0;
     g_FieldColorFillRect.w = SCREEN_WIDTH;
     g_FieldColorFillRect.h = SCREEN_HEIGHT;
-    MoveImage(&g_FieldColorFillRect, 0x140, 0);
+    MoveImage(pRect, 0x140, 0);
     FieldRenderSync();
-    g_FieldColorFillRect.x = 0x140;
+    pRect->x = 0x140;
     g_FieldColorFillRect.y = 0;
-    MoveImage(&g_FieldColorFillRect, 0, 0);
-    MoveImage(&g_FieldColorFillRect, 0, 0x100);
+    MoveImage(pRect, 0, 0);
+    MoveImage(pRect, 0, 0x100);
     FieldRenderSync();
     PutDispEnv(&g_FieldCurRenderContext->dispEnv);
     PutDrawEnv(g_FieldCurRenderContext);
@@ -1050,8 +1057,8 @@ void func_800799D4(void) {
     g_FieldRequestCode = 0xFF;
     FieldLoadFont();
     g_FieldPendingRequestCount = 0;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_800799D4);
+}
+
 
 
 
