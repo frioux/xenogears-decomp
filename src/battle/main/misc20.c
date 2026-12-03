@@ -829,7 +829,56 @@ void BattleApplyGearWeaponRecord(u8 arg0) {
         }
     }
 }
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc20", func_8009E788);
+void func_8009E788(void) {
+    s32 weaponId;
+
+    switch (g_BattleCurWorkBlock->rowIndex) {
+    case 0:
+        weaponId = g_BattleTargetSlotState->extraWeaponIds[0];
+        if (((u8 *)&g_GameState.unk22B6)[weaponId] != 0) {
+            ((u8 *)&g_GameState.unk22B6)[weaponId] = ((u8 *)&g_GameState.unk22B6)[weaponId] + 0xFF;
+        }
+        break;
+    case 3:
+    case 4:
+    case 5:
+    case 6:
+    case 7:
+    case 8:
+    case 9:
+    case 10:
+    case 11:
+    case 12:
+    case 13:
+    case 14:
+        weaponId = g_BattleTargetSlotState->extraWeaponIds[0];
+        if (((u8 *)&g_GameState.unk22B6)[weaponId] != 0) {
+            ((u8 *)&g_GameState.unk22B6)[weaponId] = ((u8 *)&g_GameState.unk22B6)[weaponId] + 0xFF;
+        }
+        weaponId = g_BattleTargetSlotState->extraWeaponIds[3];
+        if (((u8 *)&g_GameState.unk22B6)[weaponId] != 0) {
+            ((u8 *)&g_GameState.unk22B6)[weaponId] = ((u8 *)&g_GameState.unk22B6)[weaponId] + 0xFF;
+        }
+        break;
+    case 15:
+        weaponId = g_BattleTargetSlotState->extraWeaponIds[0];
+        if (((u8 *)&g_GameState.unk22B6)[weaponId] != 0) {
+            ((u8 *)&g_GameState.unk22B6)[weaponId] = ((u8 *)&g_GameState.unk22B6)[weaponId] + 0xFF;
+        }
+        break;
+    case 2:
+    case 17:
+        weaponId = g_BattleTargetSlotState->extraWeaponIds[3];
+        if (((u8 *)&g_GameState.unk22B6)[weaponId] != 0) {
+            ((u8 *)&g_GameState.unk22B6)[weaponId] = ((u8 *)&g_GameState.unk22B6)[weaponId] + 0xFF;
+        }
+        break;
+    case 1:
+    case 16:
+    default:
+        return;
+    }
+}
 // Best honest body 89.11% (200 bytes / 50 insns against retail's 224 / 56). Everything but ONE
 // block matches: retail keeps two byte-identical copies of the "idx = extraWeaponIds[0]" arm
 // (case 0 at .L8009E7C0 and case 15 at .L8009E814, both lui/lw/nop/lbu v1,4/j tail/nop), and

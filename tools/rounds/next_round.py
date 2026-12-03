@@ -153,6 +153,14 @@ def owns_tables(binary, unit):
 
 
 def is_finished(unit, func):
+    """Units whose stubs must never be briefed: they cannot become C."""
+    # Round 586 re-measured func_80037878 live and proved it a maspsx label-order limit:
+    # 79/79 insns and 316 bytes instruction-identical at 99.94, the only difference the
+    # back-edge displacement from maspsx appending cc1's loop label AFTER the mflo hazard
+    # nop. tools/maspsx is off limits and three lanes had already been spent, so it must
+    # stop being offered (it was still appearing in redo lanes three rounds later).
+    if (unit, func) == ("slus_006.64/system/archive_b", "func_80037878"):
+        return True
     tail = "/".join(unit.split("/")[-2:])
     if unit == "slus_006.64/system/model" or (tail.startswith("psyq/") and tail[5:] in (
             "libgte", "libgte_b", "libapi", "libapi_2", "libapi_3", "libcard", "libcard_b")):
