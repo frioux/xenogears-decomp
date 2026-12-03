@@ -665,6 +665,7 @@ gp loads; that reorder is what puts pPrim in s1 instead of s3.
 // so the note is current. Also measured: 's32 xOffset' instead of u16 - byte-identical (the load is still
 // lhu and xOffset still takes s3), so the callee-saved swap is not reachable from the type either.
 // Round 530 re-measured the parked body: 89.78% / 464 bytes / 116 insns, 69 differing lines - the note is current. No new spelling tried: the residual is the documented pPrim/xOffset callee-saved mirror (SI pseudo with ~8 refs outranks the HI 2-ref xOffset, so retail's s1=xOffset/s3=pPrim is against the allocno quotient) plus the second residual that rides on it (ours emits lh, nop, subu, lhu where retail emits lh, lhu, subu, because the lhu of pPrim->x0 is the only load without an in-block consumer). Per levers.md the allocno quotient ranks the two ~15x apart and both live ranges are pinned by retail's own stream, so no body emitting these instructions ranks them retail's way. Preset screen (cdk 89.57, 2.6.0 88.37, 2.7.2 88.24) already done; kept cdk.
+// Round 557: re-measured 89.78% / 464 bytes / 116 insns (retail 460 / 115), 69 differing lines. The residual is ONE allocator inversion, now read off cc1 -da/-dl/-dg on this exact body (gcc-2.7.2-cdk, -O2 -G8): the four callee-saved hand-out is 134 -> $s0 (pMatrix, 3 refs / 14 insns), 83 -> $s1 (pPrim, 14 refs / 60 insns, crosses 3 calls), 81 -> $s2 (pSpriteData, 10 / 81, crosses 4 calls), 87 -> $s3 (xOffset, 2 refs / 22 insns, 2 bytes), i.e. retail's order 134, 87, 81, 83 needs xOffset (priority 1*2*2/22 = 0.18, or 1*2/22 = 0.09 on the no-size key) to overtake BOTH pPrim (3*14*4/60 = 2.80) and pSpriteData (3*10*4/81 = 1.48) - a 7.7x-15x gap on terms retail's own stream pins (xOffset is one def + one use, pPrim's 14 refs are the lw/addiu/a3 base and the tail's tail-through-a1). The one difference in retail's RTL that could shrink pPrim's ref count is the tail running through a1: retail has 'addu a1,s3,zero' at 0x10C and does every tail store through a1, ours copies late ('move a1,s1' just before 'sw v0,4(a1)'), so retail's pPrim allocno may be lighter - but the copy is gcc's own copy-propagation of the AddPrim argument, not a source construct, and no spelling of the tail reaches it. The second residual (ours lh,nop,subu,lhu where retail emits lh,lhu,subu) is sched2 riding on that same map. Preset screen already done (2.6.0 88.37, 2.7.2 88.24, cdk 89.78).
 /*
 void func_80025544(WorkListEntry* pTask) {
     SpriteData* pSpriteData;
@@ -737,6 +738,8 @@ void func_80025544(WorkListEntry* pTask) {
     AddPrim(&g_GfxCurOT[nOTOffset], pPrimTPage);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025544);
+
+
 
 
 
