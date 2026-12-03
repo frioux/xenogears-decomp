@@ -228,6 +228,7 @@ void BattleInitItemInventoryAndConditionMasks(void) {
 // 99.38, BattleSetCommandCodeForSlotKindFlag 99.96, only BattleResetActorStats and
 // BattleSetActorScaledHp stay 100.00), so the preset switch that would fix (3) is not
 // available for this file. Round 576 re-measured all of the above: unchanged.
+// Re-measured round 614: 97.74% / 536 bytes / 134 insns, unchanged. The 2.6.0 screen settles the preset question - under gcc-2.6.0 this body reads 97.96 and the unit is MIXED (BattleResetSlotEffectWords 99.64, BattleDecrementGearPartUse 99.79, BattleInitItemInventoryAndConditionMasks 99.38, BattleSetCommandCodeForSlotKindFlag 99.96; only BattleResetActorStats and BattleSetActorScaledHp stay 100.00), so the switch that would fix the mflo read-backs buys 0.22 here and no match.
 /*
 void func_8009B46C(u16* arg0) {
     u8 count = 0;
@@ -289,6 +290,8 @@ void func_8009B46C(u16* arg0) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc19_b", func_8009B46C);
+
+
 
 
 
