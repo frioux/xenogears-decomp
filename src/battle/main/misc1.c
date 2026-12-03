@@ -932,10 +932,11 @@ void BattleResetActorCommandSlots(void) {
 // *pCurrent reload (`andi v1,v1,0xff` reuses the stored value, as retail does). Also
 // tried and worse: `i++; if (i == 0xB) i = 0; *pCurrent = i;` for the tail (79.51,
 // 352 bytes), the old post-loop fixup form (77.55), -G0 / 2.7.2 / cdk presets.
+// ROUND 630: 84.57% / 340 bytes / 85 insns (was 81.43 / 356 / 89 with 'u8 targetSlot').
 /*
 void func_800723E0(void) {
     u8 *pCurrent;
-    u8 targetSlot;
+    s32 targetSlot;
     s32 i;
 
     if (g_BattlePendingSlotMask == 0) {
@@ -969,6 +970,8 @@ void func_800723E0(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_800723E0);
+
+
 
 
 
@@ -1007,6 +1010,7 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_800723E0);
 // `BattleSlotBitMask(i)` out of the branches - a call retail does not make on the
 // continue paths, so wrong code.
 // ROUND 544: 93.84% at retail's EXACT size (908 bytes / 227 insns, s0-s6 + ra, 0x30 frame). Both previous residuals are CLOSED: (a) the 7th callee-saved register is the u8 `slot` local live across the BattleMaskHasSlotBit call - `slot = i;` after the enabled test + both arms and the merged |= call passing `slot`; (b) the volatile mask read is gone (`mask = *(u16 *)&g_BattleStateFlags;`). The only residual left is a TWO-WAY CALLEE-SAVED TIE between slot and i for s0/s1 (retail slot=s0, i=s1; ours the mirror) and its consequence: gcc keeps `slot` as an untruncated SI copy (`move s0,s1`) and re-derives `andi a1/a0,s0,0xff` at each use where retail truncates once (`andi s0,s1,0xff`) and reuses it with `move a0/a1,s0`. Range folding: cc1 knows i is 3..10 so `(u8)i` needs no truncation - that is why the QI pseudo cannot be reached by casting. PROBED: declaring `u8 slot` first/last makes no difference (byte-identical); a 3-minute permuter run (base 1655) returned only a DEAD `if (g_BattleSlotEntries) {A} else {A}` around the loop-3 `mask &= BattleSlotBitMaskInverted(i);`, which flips the tie (s0=slot, s1=i, 94.68% / 908 / 227, 66 differing lines against this body's 126) - an allocator nudge, not shippable source; a realistic spelling with the same effect was not found. Note D_800D2DCF/D_800D2DE7 are spelled through the typed array with a `3(at)` addend (same linked bytes). Residue: 126 differing lines, all register renames except the andi/move placement.
+// ROUND 630: re-measured on the live unit: 93.84% / 908 bytes / 227 insns = retail's exact size and count, 126 differing lines, all register names. The s0/s1 tie is between `i` (retail s1, ours s0) and the loop-1 i*0x170 biv (retail s0, ours s1); retail's loop 2 then reuses s0 for the u8 `slot` copy while ours has to use s1. Nothing new swept this round.
 /*
 void func_8007252C(void) {
     s32 i;
@@ -1078,6 +1082,8 @@ void func_8007252C(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_8007252C);
+
+
 
 
 
