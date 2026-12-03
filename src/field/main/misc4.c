@@ -89,7 +89,32 @@ extern s32 g_FieldScreenImageStored;
 extern s32 g_FieldSpecialAnimLoadPending;
 extern s32 g_FieldPartyModelLoadState;
 
+// Round 587: unparked and re-measured both live shapes - 90.68% / 144 bytes / 36 insns (the if-else-if chain, body below) and 87.57% / 148 bytes / 37 insns (single nResult = -1 after the call + one && chain), so both notes above are accurate and neither links.
+//    NEW DIAGNOSIS: retail's single 'addiu v0,zero,-1' sits in the DELAY SLOT of guard 2's bnez, so it is executed only on guard 2's taken path; guards 3, 4 and 5 branch to the same epilogue with nop slots, i.e. on those three failing paths v0 still holds the ArchiveDataSync result (0). No well-formed C returns -1 on those paths, so the shape is a reorg/allocator artefact (branch-target duplicate) that the source cannot reach: do not spend another lane on the -1 CSE. The only C-expressible piece left is forcing nResult into v0 ahead of nSyncStatus, and the allocator gives v0 to the pseudo born at the call in every shape measured.
+/*
+int func_80078BC8(void) {
+    int nSyncStatus;
+    int nResult;
+
+    if (g_FieldArchiveStreamActive != 0) {
+        return -1;
+    }
+    nSyncStatus = ArchiveDataSync();
+    if (nSyncStatus != 0) {
+        nResult = -1;
+    } else if (g_GameWdsBankLoadState != 0) {
+        nResult = -1;
+    } else if (g_FieldSpecialAnimLoadPending != 0) {
+        nResult = -1;
+    } else if (g_FieldScreenImageStored != 0) {
+        nResult = -1;
+    } else {
+        nResult = -(g_FieldPartyModelLoadState != 0xFF);
+    }
+    return nResult;
+}*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
+
 /* Best attempt: 90.68% (144 bytes; the original is 148 / 37 insns). The original
    loads `li v0,-1` ONCE, in the delay slot of the second guard's bnez, and the
    three later guards jump to the epilogue with nop slots, i.e. one -1 definition
@@ -116,29 +141,7 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
    the copy of the call result to $v1). Swapping the two locals' declaration order
    changes nothing, and letting the success path `return -(last)` directly drops
    back to 79.73% / 144 bytes with the first guard's -1 no longer inlined. */
-/* Best attempt:
-int func_80078BC8(void) {
-    int nSyncStatus;
-    int nResult;
 
-    if (g_FieldArchiveStreamActive != 0) {
-        return -1;
-    }
-    nSyncStatus = ArchiveDataSync();
-    if (nSyncStatus != 0) {
-        nResult = -1;
-    } else if (g_GameWdsBankLoadState != 0) {
-        nResult = -1;
-    } else if (g_FieldSpecialAnimLoadPending != 0) {
-        nResult = -1;
-    } else if (g_FieldScreenImageStored != 0) {
-        nResult = -1;
-    } else {
-        nResult = -(g_FieldPartyModelLoadState != 0xFF);
-    }
-    return nResult;
-}
-*/
 
 
 extern s16 g_Unknown_800B2344;
