@@ -1255,7 +1255,9 @@ extern void func_80031798(void* pOt, void* pPrim);
 //   either - sched still places `addiu a0,a0,72` / `addu a0,s0,a0` after the mult
 //   window, so keeping the base live buys nothing.
 // - MECHANISM (why the two halves really are one trade): the load's placement is
-//   decided by whether its ADDRESS is a fresh pseudo. With `pTileWord` the address
+//   decided by whether its ADDRESS is a fresh pseudo. With the tile pointer local
+//   (`pTileWord` then, `pTile` in the parked body - the typing changes nothing here)
+//   the address
 //   chain `addiu a1,a1,72` / `addu a1,s0,a1` is defined inside the mult window and
 //   the load lands right after it (retail's slots); with the folded base+0x48
 //   operand the address is free, sched places the load as late as possible (right
@@ -1263,11 +1265,24 @@ extern void func_80031798(void* pOt, void* pPrim);
 //   `mult v1,v0` reads - so even a hoist is then illegal. Retail has base+0x48 with
 //   its word in `$a0`, i.e. both at once; no body reached it, and a 3-minute
 //   permuter from the 99.97 body was already flat (base=20 best=20).
+// - ROUND 608: THE PARKED BODY IS NOW A TYPED SPELLING - `SystemStringTile* pTile`
+//   in place of the `u_long* pTileWord` cast - and it measures the SAME 99.97% / 1572
+//   bytes / 393 insns with the same 4 differing lines, so the cast bought nothing and
+//   is gone. Re-measured from this spelling: the FULLY typed body (no pointer local,
+//   `pString->clearTile[context].tag` for both the load and the store, the mask's
+//   address re-formed) is 98.02% / 1572 / 393 with 34 differing lines - retail's
+//   `72(a3)` addressing WITH the a-register map mirrored one step (base a1, addr a0,
+//   mask a3, 0xff00 a2 against retail's a3, a1, a2, v1) and the tag load sunk below
+//   the `or v0,v0,v1` chain, i.e. the same trade-off the note above records, not a
+//   new residual. Preset screens on the parked body: gcc-2.7.2-cdk 95.81, `-O3`
+//   99.97 (the -O2 body exactly), `-G0` compile-failed, so the preset is not it.
+//   Permuter from THIS body, 3 min / 1192 iterations: base=20 best=20, flat (the
+//   pTileWord body was flat too, over 1985 iterations).
 // PARKED 99.97% / 1572 bytes / 393 insns (retail's exact size, count and register map): the only residual is the tile word's addressing form, 0(a1) here against retail's 72(a3).
 /*
 void func_80034888(SystemString* pString, u_long* pOt, int context) {
     SystemStringNode* pNode;
-    u_long* pTileWord;
+    SystemStringTile* pTile;
     u_long tag;
     int i;
     int row;
@@ -1395,14 +1410,14 @@ void func_80034888(SystemString* pString, u_long* pOt, int context) {
     }
 
     if (!(pString->flags & SYSTEM_STRING_FLAG_PERSISTENT)) {
-        pTileWord = (u_long*)&pString->clearTile[context];
+        pTile = &pString->clearTile[context];
         setXY0Fast(&pString->clearTile[context], pString->x - SYSTEM_STRING_CLEAR_MARGIN_X,
                    pString->y - SYSTEM_STRING_CLEAR_MARGIN_Y);
-        tag = *pTileWord;
+        tag = pTile->tag;
         setWHFast(&pString->clearTile[context], (pString->maxWidth | 1) * 4 + SYSTEM_STRING_CLEAR_PAD_WIDTH,
                   pString->maxChars * pString->lineHeight + SYSTEM_STRING_CLEAR_PAD_HEIGHT);
-        *pTileWord = (tag & 0xFF000000) | (*(u_long*)pOt & 0xFFFFFF);
-        *(u_long*)pOt = (*(u_long*)pOt & 0xFF000000) | ((u_long)&pString->clearTile[context] & 0xFFFFFF);
+        pTile->tag = (tag & 0xFF000000) | (*(u_long*)pOt & 0xFFFFFF);
+        *(u_long*)pOt = (*(u_long*)pOt & 0xFF000000) | ((u_long)pTile & 0xFFFFFF);
     }
 
     pString->flags &= ~SYSTEM_STRING_FLAG_PALETTE_DOUBLE;
