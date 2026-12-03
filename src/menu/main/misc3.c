@@ -973,6 +973,30 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA1D4);
 // explicit `s32 next = i + 1; while (next < 0x1E) { ... i++; next++; ... }` = 91.99 / 352 / 88
 // (value is still a2, and the loop loses one more insn); two separate `continue` arms (one per
 // test) = 80.22 / 376 / 94.
+// Best attempt: 96.30% (368 bytes = retail's exact size, 92 = 92 insns; 30 differing lines), up from 95.76.
+// THE FIND THIS ROUND: case 0 must NOT share the pointer local with cases 1 and 2. Taking case 0 off the shared
+// 'MenuUnk2* pMenu' (either as its own block-scoped pointer, or - byte-identical - as an inline
+// g_Menu->menuUnk2 read at its two uses) makes case 0 INSTRUCTION-IDENTICAL: retail's dispatch-slot
+// 'addiu a2,a1,1', its in-place 'lw a0,812(a0)', 'li a3,0xff' and 'sw a2,20348(a0)' all come back. One pMenu
+// across all three cases is 95.76; this body is 96.30. So retail's per-case registers are at least partly the
+// split, as the round-539 note said - but only case 0's half of it.
+// Also measured (all XenoMenu260 = 2.6.0 -O2):
+//   * case 2 with NO pointer local (g_Menu->menuUnk2 inline at both uses) = 93.13 / 356 bytes / 89 insns: case 2
+//     becomes instruction-identical (lw v1,812(v1) in place over the dead g_Menu reg, sign in a0,
+//     sw a1,20348(v1)) but case 1's store then merges with case 0's (both sw value a2,20348(pMenu a0)), the hit
+//     block leaves the loop and 'j test / addiu value,value,1' disappear - the round-589 cross-jump exactly.
+//     That is why case 2 must keep the shared pointer in this body.
+//   * case 1 with its own pointer pseudo AND its own 'value' counter (value = a1 + 1; while (value < 0x1E)) =
+//     91.99 / 352 / 88: the counter loses retail's loop-inversion 'move a0,v1' copy and the arm folds. So case
+//     1's a0 value induction comes from the 'i + 1' spelling, not from a counter local.
+//   * presets on this body: 2.7.2 94.39, 2.7.2-cdk 93.36, 2.6.0 -O3 96.30 (identical to -O2). No switch.
+// NAMED RESIDUAL: (1) case 1's pMenu/biv pair is swapped - retail {value a0, pMenu a1, biv a2}, this build
+// {value a0, pMenu a2, biv a1}; the a0 value induction is retail's and only the pMenu<->biv contest remains,
+// not reachable by statement order (byte-identical) or a second pseudo (measured dead rounds 588/589 and above).
+// (2) case 2's dispatch delay slot holds 'addiu a1,a1,1' here against retail's 'lui v0,0x8888' (this build's
+// case-2 block is [addiu, lui, ori, mult], retail's [lui, ori, addiu, mult]) and its pMenu sits in a2 against
+// retail's v1 - both are the shared-pseudo hand-out, and the one spelling that fixes them (inline case 2) breaks
+// case 1, so 96.30 is the best trade found.
 /*
 void func_801CA480(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
@@ -982,10 +1006,9 @@ void func_801CA480(s32 a0, s32 a1) {
     switch (a0) {
     case 0:
         for (i = a1; i + 1 < 0x1E; i++) {
-            pMenu = g_Menu->menuUnk2;
             j = D_801E9820[i];
-            if (pMenu->slotRecordIndexes[j] != 0xFF) {
-                pMenu->selectedSlot = i + 1;
+            if (g_Menu->menuUnk2->slotRecordIndexes[j] != MENU_SLOT_NONE) {
+                g_Menu->menuUnk2->selectedSlot = i + 1;
                 break;
             }
         }
@@ -995,7 +1018,7 @@ void func_801CA480(s32 a0, s32 a1) {
         while (i + 1 < 0x1E) {
             pMenu = g_Menu->menuUnk2;
             j = D_801E9820[i];
-            if (pMenu->slotRecordIndexes[j] == 0xFF || pMenu->slotHasGameSave[j] == 0) {
+            if (pMenu->slotRecordIndexes[j] == MENU_SLOT_NONE || pMenu->slotHasGameSave[j] == 0) {
                 i++;
                 continue;
             }
@@ -1013,6 +1036,10 @@ void func_801CA480(s32 a0, s32 a1) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA480);
+
+
+
+
 
 
 
