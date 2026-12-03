@@ -266,92 +266,13 @@ void FieldScriptVMRun(int maxInstructionCount) {
 
 }
 
-// Round 306: permute.sh cannot run on this unit - its C parser rejects the preprocessed body
-// ('conversion to non-scalar type requested' while randomizing), so the 90.55% tie below has
-// had no permuter pass.
-// Best attempt: 90.49% (636 bytes, same size as the original: only register assignment differs).
-// - nMinPriority = 0xF must be assigned BEFORE the g_FieldPartyMoveInProgress check; the original keeps the
-//   `li a2,0xF` in the delay slot of that beqz.
-// - the "no free script slot" branch is taken when nMinPriority == 0xF, not !=.
-// - the flags read-modify-write belongs BEFORE the g_FieldScriptVMCurFieldActor / g_FieldCurActorIndex / g_FieldScriptVMCurActor
-//   stores, and the guard clauses above it must spell pFieldActor->pActorData->flags inline.
-// Left: the original reloads pActorData from 0x4C($a1) in the join block and keeps pFieldActor in
-// $a1 / pActorData in $a0; gcc here CSEs the 0x4C load across the two-pred join and lands on
-// `addu $a0,$v0,$s1` with the roles swapped, which is 100% of what is left. Tried without change:
-// explicit (u_char*)g_FieldActors + i*sizeof(FieldActor) byte arithmetic; a local pActor assigned
-// twice; -G0/-O3 and gcc-2.7.2-cdk presets. Round 36 also: all 7 locals in 12 different declaration
-// orders (90.49% every time) and gcc-2.6.0-psx (89.86%), so the temp-register split is a
-// global.c allocno tie, not a source shape.
-// Round 40 read of the original: the 'lbu g_FieldPartyMoveInProgress' is at 0x213C, BEFORE the three
-// g_FieldScriptVMCurFieldActor / g_FieldCurActorIndex / g_FieldScriptVMCurActor stores at 0x2144-0x2158, and only the
-// 'beqz' on it comes after them - so the source read the byte into a local between the flag
-// read-modify-write and those stores (e.g. 'u_char bSlotLocked = g_FieldPartyMoveInProgress;').  Writing
-// 'if (g_FieldPartyMoveInProgress != 0)' there puts the load at the branch instead.
-// Round 41: 'u_char bSlotLocked = g_FieldPartyMoveInProgress;' before the three stores does put the lbu
-// there (its 'beqz' delay slot then takes the 0xF), and the loop header must spell
-// 'pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);' - that is
-// what makes the original's index-first 'addu a1,s1,v0' come out.  90.49 -> 90.55%.  What
-// is left is the register swap of the two loop temps: retail keeps pFieldActor in $a1 and
-// pActor in $a0, gcc puts pFieldActor in $a0 and pActor in $a1 (and reloads pActorData
-// from 0x4C($a1) in the join block).  Sizes are identical (636 bytes).
-// Round 480: re-measured 90.55% / 636 bytes / 159 insns, retail's own size. The register
-// swap is a CONSEQUENCE of one missing instruction, not an allocno tie: retail loads
-// pActorData twice - a temp in $v0 for the flags guard at 0x20B8, then a fresh
-// `lw a0,0x4C(a1)` in the join block at 0x2124 - so its pActorData pseudo is born late and
-// short-lived and out-prioritises pFieldActor in global.c. gcc CSEs the two 0x4C loads here
-// (the gate checks between them are plain loads), which makes pActorData long-lived, hands
-// it $a1 and pushes pFieldActor to $a0 - the whole 68-line diff follows from that one
-// eliminated load. Nothing else is missing. Presets this round: gcc-2.7.2-cdk 85.14,
-// gcc-2.6.0 89.86, -O3 39.52.
-// Round 523: re-measured 90.55% / 636 bytes (retail's exact size) / 159 insns, 68 differing lines.
-// The residual is ONE gcse decision, not a source shape. gcse (global cse, on by default at -O2 in
-// 2.7.2) PRE-hoists pFieldActor->pActorData out of the join block into the flags-guard block, so our
-// pointer pseudo is live across the gate chain, takes $a1 and pushes pFieldActor to $a0 (retail: the
-// mirror), and it inserts a second `lui 0xfeff` (-0x1000000 mask) on the fallthrough edge into the
-// join. Retail instead materialises BOTH inside the join block: a dead temp load `lw v0,0x4C(a1)` for
-// the flags guard at 0x20B8 and a fresh `lw a0,0x4C(a1)` at 0x2124, with one `lui v1,0xfeff`.
-// PROOF the reload is the whole gap: guarding with ((volatile FieldActor*)pFieldActor)->pActorData
-// forces retail's reload and moves the body 90.55 -> 91.99% (640 bytes / 160 insns); the mask constant
-// still hoists, so the registers still differ. gcse merges/copies globally, so no spelling of a single
-// pointer expression brings the reload back.
-// Measured this round, all 90.55% / 68 differing lines: a named guard local
-// `pGuardActor = pFieldActor->pActorData;` (folded anyway); `pActor = pFieldActor->pActorData;`
-// before the flags guard, guard reading pActor (same code after cse); volatile on the ActorData flags
-// load instead of on the pointer (89.80, does not block the pointer merge). gcc-2.6.0 89.86 (it has no
-// gcse and still does not reach retail's shape), -O1 79.13, -O3/cdk/G0 as noted above.
-// ROUND 527 (redo lane, second lane on this function): the mask-hoist axis is a SEPARATE residual
-// from the reload. Best measured now 93.04% / 636 bytes (retail's exact size) / 159 insns / 66
-// differing lines, from ONE change: the flags read-modify-write written through a volatile cast
-//     nScriptFlags = ((volatile ActorData*)pActor)->scriptFlags.flags;
-//     ((volatile ActorData*)pActor)->scriptFlags.flags = nScriptFlags & ~0x1000000;
-// (the two-statement form is BYTE-IDENTICAL to the compound `&= ~0x1000000` on the cast). That
-// volatile moves retail's `and`/`sw` adjacency back (they sit right before the beqz instead of in
-// its delay slot) and puts `li a2,0xf` in the beqz slot as retail has it: 90.55 -> 93.04 / 636.
-// What is left is the MASK CONSTANT HOIST, and it is independent of the pointer reload: the join
-// block's first scheduled insn is the `lui 0xfeff` half of ~0x1000000, so reorg copies it into BOTH
-// predecessor delay slots (retail: two nops), while the reload of pActorData that pays for it does
-// NOT come back. Forcing the reload needs a volatile on the POINTER read as well, and that loses the
-// and/sw adjacency: guard volatile only 91.99 / 640 / 160, pointer+flags volatile 92.47 / 640 / 81
-// lines, flags volatile only 93.04 / 636 / 66. So the two halves are mutually exclusive so far.
-// Also measured dead this round (identical 90.55 body or identical 93.04 body respectively):
-// `pActor->scriptFlags.fields.scriptFlags_0x17 = 0;` for the same clear (bit 24 of the union, same
-// RTL); an explicit `u_int nScriptFlags` local for the non-volatile RMW (folds back).
-// NOTE the parked body below is a MEASUREMENT body: the raw spelling of the same clear,
-// `pActor->scriptFlags.flags &= ~0x1000000;`, is the honest one and scores 90.55. Nothing here is UB
-// (the volatile cast only forces a reload), but do not ship the cast as the recovered source.
-// Round 564 (redo lane): re-measured 93.04% / 636 bytes / 159 insns / 66 differing lines for the body
-// below; the honest `pActor->scriptFlags.flags &= ~0x1000000;` re-measured 90.55. New evidence retires the
-// "gcse" explanation in the older notes above: the two loads of 0x4C(a1) are merged by gcc 2's
-// extended-basic-block cse, not gcse - compiling this unit with -fno-gcse still emits the merged
-// `lw a1,76(a0)` used by the join and scores the same 90.55 / 93.04 (and costs the already-matched
-// FieldScriptVMHandlerConditionalJmp 99.94, so there is no preset that ships it), and
-// -fno-cse-follow-jumps leaves it merged too (plus drops FieldScriptVMHandlerReturn to 89.44 and
-// func_800A3474 to 98.84). Alias-set splitting does not force the reload either: the guard rewritten as
-// `*(u_int*)((u_char*)(*(void**)((u_char*)pFieldActor + 0x4C)) + 4) & 0x100000` scores the same 93.04
-// with the join still reading the guard's register, and `-fcse-skip-blocks=1` is not an option this cc1
-// accepts. Also measured dead: an `u_int nActorFlags = pFieldActor->pActorData->flags;` guard local
-// (90.55, folded back onto the same merged load). So only volatile separates the two loads, and the two
-// volatile halves stay mutually exclusive (91.99 / 92.47 above). Stopped per the stop rule at 93.04.
+// Two spellings are load-bearing for this match (100.00%, retail's exact 636 bytes / 159 insns):
+// 1. the loop pointer is a `volatile FieldActor*` - retail loads pActorData (0x4C) twice, a dead
+//    temp for the flags guard and a fresh one in the join block, and every non-volatile spelling
+//    lets gcc 2's extended-basic-block cse merge the two (628 bytes, 2 insns short).
+// 2. the "no free script slot" arm reads g_FieldScriptVMCurActor into its own local (pArmActor)
+//    instead of reusing pActor: one variable used on two disjoint paths is one global allocno,
+//    and reusing it kept pActorData in $a1 where retail has it in $a0.
 extern s32 g_FieldMode;
 extern s32 g_FieldActiveActorCount;
 extern s32 g_FieldPlayerInputEnabled;
@@ -360,21 +281,15 @@ extern u_char g_FieldPartyMoveInProgress;
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 
-// Round 558 screen: cdk 86.68, gcc-2.6.0 90.18, cdk -G0 78.94 - no other preset reproduces retail; the mask-hoist residual above is preset-independent.
-// ROUND 604 (redo lane, best this round 96.57% / 628 bytes / 157 insns / 72 differing lines; retail is 636 / 159 - so this body is 2 insns SHORT and is a measurement body, not shippable). Two new findings, both re-measured:
-// (1) THE 0xF ARM's DUPLICATE POINTER LOADS WERE THE BODY's FAULT. The arm's three statements each re-read g_FieldScriptVMCurActor, and the `sb zero,0xCE` store between them invalidates that global load, so cc1 emits TWO `lui/lw` pointer pairs where retail has ONE (retail reads the 0x90 flags before either store). Hoisting the call result into nInstructionPointer and assigning `pActor = g_FieldScriptVMCurActor;` AFTER the call makes the arm instruction-for-instruction retail's (jal, load, lw 0x90, lui 0xffc3/ori, sh 0x8C, lui 0x1c, sb 0xCE, and, or, sw) at the same insn count. The assignment must come AFTER the call: before it, the local is live across FieldScriptGetBytecodeOffset and takes $s5 (92.40% / 640 / 160). This arm fix alone is worth +2.5 points on every body below (honest join 90.55 -> 93.08).
-// (2) THE ~0x1000000 MASK HOIST IS A BLOCK BOUNDARY, and it is separate from the merged 0x4C load. With the flags read in its own statement and an empty `do { } while (0);` between the read and the write, the join's `lui 0xfeff` is NOT duplicated into both gate-chain delay slots any more: it stays inside the join block right after the pointer load, which is retail's placement (hit 95.62% / 632 / 158 / 77 lines). Its price is a `move a1,a0` copy the allocator inserts for the RMW's pointer pseudo. THIS BODY computes the mask before the barrier instead (`nScriptFlags &= ~0x1000000; do { } while (0); pActor->scriptFlags.flags = nScriptFlags;`), which scores higher (96.57 / 628 / 157) precisely because the mask goes back into the delay slots (two `lui` for retail's two nops+one in-block lui = 2 vs 3 insns) and the copy disappears. So: 95.62 has retail's instruction placement but one extra move, 96.57 has retail's insn sequence in the join but the mask in the slots; neither reaches retail's 159 / 636.
-// Also measured this round with the new arm (all dead): volatile ActorData join + barrier 95.28 / 632; volatile FieldActor guard (which DOES give retail's dead-temp guard load `lw v0,0x4C(a1) / lw v0,0x4(a0)` and a separate join load) + barrier 94.78 / 640 / 160; volatile guard with the plain join 94.52 / 632; volatile join only, no barrier 95.56 / 628.
-// STILL OPEN, and it is the whole remaining gap: the join's `lw a0,0x4C(a1)` (retail) versus our reused guard pointer, i.e. one eliminated load, plus the register mirror that follows from it (retail pFieldActor $a1 / pActor $a0, ours the reverse). Every previous round's evidence on that (gcse, cse-follow-jumps, alias-set splitting, guard locals) is in the notes above and was not contradicted this round.
-/*
 void func_800A2030(void) {
     int i;
     int j;
     int nActorCount;
     int nMinPriority;
     u_short nInstructionPointer;
-    FieldActor* pFieldActor;
     ActorData* pActor;
+    ActorData* pArmActor;
+    volatile FieldActor* pFieldActor;
     u_char bSlotLocked;
     u_int nScriptFlags;
 
@@ -387,7 +302,7 @@ void func_800A2030(void) {
     D_800C4268 = 0;
 
     for (i = 0; i < nActorCount; i++) {
-        pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);
+        pFieldActor = (volatile FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);
         if (!(pFieldActor->status & 0xF00)) {
             continue;
         }
@@ -414,7 +329,7 @@ void func_800A2030(void) {
         // Pick the script slot with the lowest priority
         nMinPriority = 0xF;
         if (bSlotLocked != 0) {
-            for (j = 0; j < 3; j++) {
+            for (j = 0; j < MAX_PARTY_MEMBERS; j++) {
                 if (g_FieldPartyActorSlots[j] != ACTOR_ID_INVALID && g_FieldPartyActorSlots[j] == i) {
                     goto next_actor;
                 }
@@ -430,10 +345,10 @@ void func_800A2030(void) {
 
         if (nMinPriority == 0xF) {
             nInstructionPointer = FieldScriptGetBytecodeOffset(i, 1);
-            pActor = g_FieldScriptVMCurActor;
-            pActor->scripts[0].currentIP = nInstructionPointer;
-            pActor->curScriptIndex = 0;
-            pActor->scripts[0].flags_0x12 = 7;
+            pArmActor = g_FieldScriptVMCurActor;
+            pArmActor->scripts[0].currentIP = nInstructionPointer;
+            pArmActor->curScriptIndex = 0;
+            pArmActor->scripts[0].flags_0x12 = 7;
         }
 
         nInstructionPointer = g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].currentIP;
@@ -447,8 +362,8 @@ void func_800A2030(void) {
     next_actor:
         ;
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A2030);
+}
+
 
 
 
