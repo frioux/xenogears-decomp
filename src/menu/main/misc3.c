@@ -1065,6 +1065,21 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA1D4);
 //     quotient wanted) but gcc hoists the whole address computation ABOVE the 'slti 0x1E' guard and the counter loses
 //     retail's loop-inversion 'addiu v1,a1,1' + 'move a0,v1' copy, so it is not one whole instruction away.
 //   * permuter, 3 min / 1592 iterations: PERMUTER_NONE base=80 best=80 (the second run on this body, both flat).
+// ROUND 618: re-measured 99.13 / 368 bytes / 92 insns (retail's exact size and count, 26 differing
+// lines) - the note above holds unchanged and the body is clean C (every local initialised on the path
+// that reads it). THIRD 3-minute permuter run on this body: PERMUTER_NONE base=80 best=80, 1338
+// iterations; three flat runs now, so the permuter is exhausted here.
+// Both halves of the residual are the pair the round-609 cc1 dump pins (see levers.md
+// an-exact-refs-and-live-tie / a-three-way-rotation): case 1's pMenu (allocno 73, 9 refs / 21 insns,
+// quotient 1.29) against loop.c's strength-reduced table biv (74, 15 / 32, 1.41), and case 2's
+// hand-out downstream of that same pseudo. The one spelling that fixes case 2 (inline
+// g_Menu->menuUnk2 in both uses) shortens pMenu to case 1 alone, which hands it a0 - case 0's
+// register - so the two hit stores cross-jump; measured 93.13 / 356 / 89.
+// MEASURED THIS ROUND on the 99.13 body: case 2 with the increment hoisted above the pointer load
+// (i = a1 + 1; pMenu = g_Menu->menuUnk2; if (pMenu->cardStatus[i / MENU_CARD_SLOT_COUNT] != 0)) =
+// 96.30 / 368 / 92 / 30 lines: it pulls retail's lui v0,0x8888 out of the case-2 dispatch delay slot
+// and leaves addiu a1,a1,1 after the mult, so the inline-index form is load-bearing. Nothing else in
+// the note above changed.
 /*
 void func_801CA480(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
