@@ -5049,22 +5049,24 @@ extern s32 g_LibGearMeshSlot;
 // Builds a gear model from its archive entry into g_LibGearModels[modelIndex].
 // offsetX..offsetW shift the material records' texture coordinates, and
 // pPosition, when given, places the root joint.
-// Parked at 90.47% (objdiff: 2264 bytes against retail 2280, 566 insns
-// against 570). Three measured wins this round, all kept: (1) the material loop
-// must walk RUNNING POINTERS (pEntry++ / pWad++ / a pSections base advanced by
-// 0x24), not index pModel->pModelListEntries[i] - the indexed form reloads the
-// array base five times per point and was 83.39 -> 86.21; (2) if/else arms are
-// written NEGATED (if (!(flags & 0x40)) { if (pModel->flags & 4) B else C } else
-// A) so gcc branches on the true condition and leaves the then-block out of line,
-// sharing the two zero-filled LibGearInitializeSkeleton argument tails - that
-// closed the whole skeleton region and went 86.21 -> 90.47; (3) same negation
-// already applied to the texture-offset if at 0x90/0x92/0x94/0x96.
-// RESIDUAL, one named cause: allocator tie. Mine keeps offsetW in $s7 and spills
-// only offsetX/Y/Z to 0x68/0x70/0x78, where retail reloads all four from
-// 0x68/0x70/0x78/0x80; that also costs the pWadTable slot at 0x88 and the 8-frame
-// bytes (200 against 208), and shifts the whole callee-saved set by one
-// (mine $s2=pModel, retail $s3=pModel). Tried: flipping the pModelSource
-// if/else, declaring the four offsets as locals, indexed vs pointer loop forms.
+// Parked at 95.76% (objdiff: 2276 bytes against retail 2280, 569 insns against
+// 570). Wins this round: (1) the 14th argument of func_801E1A14 is (s16)offsetW,
+// not offsetY - giving offsetW its fourth use makes gcc SPILL it to retail's 0x80
+// slot (frame 200 -> 208, callee-saved set then identical), 90.47 -> 92.31;
+// (2) g_LibGearModelFile is assigned straight from HeapAlloc (no local copy) and
+// pWad walks the table base with pWad[2], 92.31 -> 94.08; (3) the joint-pool
+// address is a local live across both calls, the pool block binds pAnimTables
+// before storing pSoundBank1 (one pSource load, not two), and the tail if/else is
+// negated so the realloc arm is the fallthrough, 94.08 -> 95.76.
+// RESIDUAL, three named constructs: (a) isFlat's flag test - retail has
+// andi v0,v0,0x4 / sltiu s4,v0,1 and sign-extends the result for the argument,
+// mine gets the bit-test fold srl v0,v0,0x2 / xori v0,v0,0x1 / andi a1,0x1 and a
+// shorter argument tail; this is the one missing instruction; (b) the pWadTable
+// load and the pEntry copy are hoisted a few instructions above where retail has
+// them; (c) retail leaves a nop in the delay slot of the numModelListEntries beqz
+// where mine puts the following addiu. Tried: == 0 vs ! for isFlat (same fold),
+// the pool address inline vs in a local, the pSource if/else both ways, indexed
+// vs pointer material loops.
 /*
 void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive* pArchive, u16 offsetX, u16 offsetY, u16 offsetZ, u16 offsetW, SVECTOR* pPosition) {
     Model* pModel;
@@ -5077,6 +5079,7 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     ModelJointEntry* pJointEntries;
     u32* pWadTable;
     u16* pCur;
+    s32 pPool;
     Temp9* pEntry;
     u32* pWad;
     s32 size;
@@ -5138,13 +5141,12 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     if (!(flags & 1)) {
         isFlat = 0;
         if (!(flags & 0x40)) {
-            isFlat = (pModel->flags & 0x4) == 0;
+            isFlat = !(pModel->flags & 0x4);
         }
         func_8002DDE4(pMeshSource, (s16)isFlat, (s16)offsetX, (s16)offsetY, (s16)isFlat, (s16)offsetZ, (s16)offsetW);
 
-        pModelFile = HeapAlloc(size, 1);
-        g_LibGearModelFile = pModelFile;
-        memcpy(pModelFile, pDataStart, size);
+        g_LibGearModelFile = HeapAlloc(size, 1);
+        memcpy(g_LibGearModelFile, pDataStart, size);
 
         g_LibGearMeshSlot = 0;
         while (g_LibGearMeshSlot < MAX_MODEL_MESHES) {
@@ -5231,14 +5233,14 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
         pModel->pModelListEntries = HeapAlloc(pModel->numModelListEntries * sizeof(Temp9), 0x0);
 
         pEntry = pModel->pModelListEntries;
-        pWad = pWadTable + 2;
+        pWad = pWadTable;
         for (i = 0; i < pModel->numModelListEntries; i++) {
             count = (s16)pCur[0x11];
             pEntry->jointIndex = *pCur++;
 
             func_801E1A14(
                 pEntry,
-                (void*)*pWad,
+                (void*)pWad[2],
                 *(s16*)pCur++,
                 *(s16*)pCur++,
                 *(s16*)pCur++,
@@ -5250,7 +5252,7 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
                 *(s16*)pCur++,
                 *(s16*)pCur++,
                 (s16)(offsetZ + *pCur++),
-                (s16)offsetY,
+                (s16)offsetW,
                 *(u8*)pCur++,
                 *(u8*)pCur++,
                 *(u8*)pCur++,
@@ -5277,14 +5279,14 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     pModel->modelSlot = modelIndex;
 
     if (!(flags & 0x40)) {
+        pPool = (s32)&g_LibGearJointObjectPool;
+        pAnimTables = pSource->pAnimTables;
         pModel->pSoundBank1 = pSource->pSoundBank;
-        func_801E3534(pModel, (s32)&g_LibGearJointObjectPool, (u32)&pSource->pAnimTables[2], pSource->pAnimTables[1]);
-        LibGearSetAnimation(pModel, pModel, (s32)&g_LibGearJointObjectPool, 0);
+        func_801E3534(pModel, pPool, (u32)&pAnimTables[2], pAnimTables[1]);
+        LibGearSetAnimation(pModel, pModel, pPool, 0);
     }
 
-    if (flags & 2) {
-        pModel->pModelFile = NULL;
-    } else {
+    if (!(flags & 2)) {
         ModelFileTrimHeapBlock(g_LibGearModelFile);
         ModelUnresolvePointers(g_LibGearModelFile);
         size = (s32)HeapGetNextBlockHeader((HeapBlock*)g_LibGearModelFile);
@@ -5294,9 +5296,13 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
         LibGearFreeModelMesh(pModel->pMesh, 0);
         LibGearInitializeMesh(pModelFile, pModel->pMesh);
         pModel->pModelFile = pModelFile;
+    } else {
+        pModel->pModelFile = NULL;
     }
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E742C);
+
+
 
 
 
