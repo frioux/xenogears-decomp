@@ -577,8 +577,146 @@ int ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel) {
  * find is WRONG CODE - it moves `D_80059F34 = arg8;` into the debug branch's
  * PCopen retry loop, deleting the store from the non-debug path (retail has
  * exactly one `sh t0,D_80059F34`, in the main block). Rejected.
+ *
+ * ROUND 595 (re-measured the best body below: 94.47 / 948 / 237, unchanged, so
+ * nothing in it is stale). NEW FACT the earlier rounds did not have - the live
+ * register map, read off the body's own .s ($16=$s0 .. $23=$s7, $30=$fp):
+ *   retail   s1=pStreamFile s2=index s3=nSections s4=channel s5=const-1
+ *            s6=a4 s7=a5 s8=a6   s0 = i / pLoc / nClose (the spare, reused)
+ *   compiled s1=pStreamFile+pLoc s2=nSections s3=index s4=nIndex s5=a8
+ *            s6=channel s7=a4 s8=a5   s0 = i / nClose / const-1 (the spare)
+ * Both fit EIGHT dedicated registers plus the s0 spare, so the residual is not a
+ * count, it is which value owns the spare: retail's s0 hosts pLoc, the compiled
+ * s0 hosts const-1. Whichever wins s0 pushes the other into a numbered register
+ * and the six D_80059Fxx stores cascade from there. Two measurements this round:
+ *  - the `s32 nIndex` copy is what occupies s4 and pushes channel to s6; drop it
+ *    and the freed register goes to a7 instead (234 / 936, round 552), so the
+ *    copy trades a4/a5/a8 for a4/a5/a6/a7 rather than reaching retail's set.
+ *  - retail's `li $s5,1` sits ~6 stores BEFORE its first use (0x29FBC against
+ *    the store at 0x2A00C), so cc1 hoists the const-1 def when the pseudo is
+ *    born earlier in the source. Moving `g_ArchivePendingReadCount = 1;` to the
+ *    FIRST statement of the do-block reproduces that hoist and scores
+ *    95.31 / 948 / 237 at the same 101 differing lines - but retail's store
+ *    ORDER is what pays for it (retail stores pending-count fifth), so that body
+ *    is a diagnostic, not a candidate. const-1 lands in s0 either way.
+ * Preset is not the lever (round 433: cdk 87.91, 2.6.0 95.06 and the unit's
+ * matched functions break under 2.6.0). PARKED: the hand-out is a two-allocno
+ * swap (const-1 <-> a7) inside retail's own register map.
  */
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_80029EB0);
+
+/*
+ * BEST BODY (94.47%, 948 bytes, 237 insns) - un-park to re-measure.
+ *
+int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4, u16 arg5, u16 arg6, u16 arg7, u16 arg8, u16 arg9) {
+    s16 i;
+    s16 nClose;
+    char* pFilePath;
+    u32 nSections;
+    s32 nIndex;
+    CdlLOC* pLoc;
+
+    if (pStreamFile == NULL) {
+        return -4;
+    }
+
+    nSections = pStreamFile[0];
+
+    if (nSections < 2) {
+        return -4;
+    }
+
+    if (index <= 0) {
+        return -3;
+    }
+
+    if (ArchiveDecodeSize(index) <= 0) {
+        return -3;
+    }
+
+    ArchiveCdDataSync(0);
+    g_ArchiveHeaderOffsetBase = g_CurArchiveOffset;
+    nIndex = index;
+    for (i = 0; i < 3; i++) {
+        ((s32*)&g_ArchiveSectorLocation)[i] = 0;
+    }
+
+    ArchiveChangeStreamingFile(pStreamFile);
+    g_ArchiveCurEntryIndex = index;
+    g_ArchiveCurFileSector = ArchiveDecodeSector(nIndex);
+    g_ArchiveCurFileSize = ArchiveDecodeAlignedSize(index);
+
+    g_ArchiveStreamWritePointer = (s8*)((u8*)pStreamFile + (nSections * sizeof(ArchiveStreamFileSectionHeader)) + STREAM_FILE_HEADER_SIZE);
+    D_80059F30 = arg7;
+    do {
+    g_ArchiveStreamSections = (ArchiveStreamFileSectionHeader*)(pStreamFile + 1);
+    D_80059F34 = arg8;
+    g_ArchivePendingReadCount = 1;
+    g_ArchiveCdChannel = channel & 0xFFFF;
+    g_ArchiveStreamQueueIndex = 0;
+    g_ArchiveStreamSectionCount = nSections;
+    g_ArchiveStreamNextSectionId = 0;
+    g_ArchiveStreamCurSectionId = 0;
+    g_ArchiveStreamQueue = NULL;
+    g_ArchiveStreamStopFlag = 0;
+    g_ArchiveReadRetryCount = 0;
+    D_80059F24 = arg4;
+    D_80059F28 = arg5;
+    D_80059F2C = arg6;
+    g_ArchiveImageBlocksLeft = 0;
+    g_ArchiveImageRectX = 0;
+    g_ArchiveImageRectY = 0;
+    g_ArchiveImageRectW = 0;
+    g_ArchiveImageChunkHeights = NULL;
+    g_ArchiveImageChunksLeft = 0;
+    D_80059F38 = arg9;
+    ArchiveClearStreamFileSections();
+    } while (0);
+
+    pLoc = &g_ArchiveCdCurLocation;
+    CdIntToPos(g_ArchiveCurFileSector, pLoc);
+
+    if (g_ArchiveDebugTable) {
+        pFilePath = ArchiveGetFilePath(index);
+
+        for (i = 0; i < RETRY_COUNT; i++) {
+            g_ArchiveStreamFileHandle = PCopen(pFilePath, 0, 0);
+            if (g_ArchiveStreamFileHandle == -1)
+                GfxDrawArchiveReadRetry(i, 0xFF, 0, 0);
+            else
+                break;
+        }
+
+        do {
+            ArchiveStreamLoadSection(0, 0);
+            ArchiveImageStreamProcessSector(0, 0);
+        } while (g_ArchivePendingReadCount > 0);
+
+        do {
+            nClose = PCclose(g_ArchiveStreamFileHandle);
+            if (nClose == 0)
+                break;
+            GfxDrawArchiveReadRetry(nClose, 0, 0, 0xFF);
+        } while (++nClose < RETRY_COUNT);
+
+        if (nClose != 0) {
+            return -6;
+        }
+
+        g_ArchivePendingReadCount = 0;
+        g_ArchiveCurFileSize = 0;
+        return 0;
+    }
+
+    g_ArchiveCdDriveState = ARCHIVE_CD_DRIVE_READ_SECTOR;
+    CdDataCallback(&ArchiveImageStreamSectorCallback);
+    CdSyncCallback(&ArchiveCdDriveCommandHandler);
+    CdReadyCallback(&func_8002B5D0);
+    g_ArchiveCdReadStartCount += 1;
+    CdControlF(CdlSetloc, (void*)pLoc);
+    return 0;
+}
+ */
 
 int* ArchiveAllocStreamFile(int numEntries, int allocMode) {
     int* pStreamFile;
