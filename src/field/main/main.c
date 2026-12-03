@@ -363,34 +363,44 @@ typedef struct {
 
 extern FieldActorModelSlots g_FieldModelSlotScratch;
 
-// PARKED 84.59% (416 bytes / 104 insns; retail 428 / 107) - round 559 redo lane. This closed the old
-// 76.49 body's structural residual and the frame/saved set are now retail's exactly (s1..s7 + ra,
-// frame 0x58). Three changes did it:
-//  1. THE ANIMATION-ID STORE IS A SYMBOL, NOT A pSlots FIELD. `pSlots->animationIds[i]` is reduced by
-//     loop.c to a second address walker (move sN,pSlots / sw v0,32(sN) / addiu sN,sN,4), which costs
-//     a whole callee-saved register and shifts the hand-out up by one (s8, frame 0x5C). Spelling it
-//     through the struct SYMBOL - `g_FieldModelSlotScratch.animationIds[i]`, the extern that
-//     src/field/main/misc6.c's FieldScriptVMHandlerUpdateActorModelSlot already uses for the same
-//     field - makes it a symbolic site, loop.c declines, and the store costs 3 instructions as
-//     retail's does. It trades retail's `addiu v1,s7,32` for `lui at,%hi(sym+32)`; both are 3 insns.
-//  2. `func_801E742C(i, 0, *pData, ...)` plus a following `pData++;` STATEMENT (not `*pData++` inside
-//     the call): the split leaves the increment for the jal delay slot as retail has it, and it is
-//     worth 78.35 -> 84.59 on its own.
-//  3. `pVector = &pSlots->vectors[i];` used for both the three zero stores and the 9th argument is
-//     what puts `move s2,s7` in the preheader and `sw s2,32(sp)` before the call; the older body
-//     passed `&pSlots->vectors[i]` to the call and lost retail's walker.
-// REMAINING RESIDUAL, named - the 12 bytes / 3 insns the body is short:
-//  a. the animId base pair above: `addiu v1,s7,32 / addu s1,s1,v1 / sw v0,0(s1)` in retail against
-//     `lui at,%hi(sym+32) / addu at,at,s1 / sw v0,32(at)`. The non-symbolic spelling cannot be kept
-//     unreduced (see 1), so this is a $at-against-register tie, not a spelling left to try.
-//  b. `sw s2,32(sp)` (the 9th argument), `addiu s4,s4,1` (nRow++) and `addiu s2,s2,8` sit early in
-//     retail's body, right after the effects row load; here they are mid-body.
-//  c. the four callee-saved initialisations (lui s6 %hi(dataBuffers), lui s5 0xfc, li s4 0xfc,
-//     addiu s7,s0,-120) and `move s3,zero`: retail keeps all of them in the loop preheader after the
-//     blez, and i = 0 lands in its FIRST jal delay slot; this body has them in the two jal slots and
-//     the SetBackColor slot.
-//  d. `addu v1,s3,v1` (retail, i first) against `addu v1,v1,s3`, although the C already writes
-//     `i + ((u8*)&g_FieldEffects)[0xEB + nRow]`.
+// PARKED 93.37% (428 bytes / 107 insns = retail's EXACT size, frame 0x58, saves s0-s7 + ra) - round 588.
+// THIS ROUND FOUND THE LOOP'S ENTRY STRUCTURE, worth 84.59 -> 93.37 with no change to the loop body's
+// instruction set. Retail's four walker initialisations (lui s6 %hi(dataBuffers), lui s5 0xfc,
+// li s4 0xfc, addiu s7,s0,-120) and `move s2,s7` sit AFTER the loop's entry `blez`, not in the
+// straight-line block above it: with them written as plain statements before a `for`, reorg pulls them
+// up into the four `jal` delay slots of the caller block (which then costs 3 nops retail has and the
+// body ends 12 bytes short). The shape that emits retail's order is a GUARD ON THE COUNT WORD with the
+// walkers inside it and a do-while for the loop:
+//     i = 0;                              <- retail's `move s3,zero` in the first jal slot
+//     if (pCount[0] > 0) {                <- retail's `lw v0,0(s0)` / `blez`
+//         pSlots = (FieldActorModelSlots*)((u8*)pCount - 0x78);
+//         pData = ...; clut = 0xFC0000; nRow = 0xFC;
+//         do { ...; i++; } while (i < pSlots->slotCount);
+//     }
+// The guard MUST test pCount[0] (the same word as the bound, so retail's `lw v0,0(s0)` is reused) and
+// pSlots must be formed INSIDE it - testing `pSlots->slotCount` needs pSlots first, which puts its
+// `addiu s7,s0,-120` back in a jal slot. A `for` inside the guard leaves a SECOND entry test
+// (`slt`/`beqz` after the blez, 90.15%); the do-while has no entry test of its own, so it gives the
+// single `blez` + the latch `lw 120(s7)/slt/bnez` retail has. Measured and worse: the same body with
+// `for (; i < n; i++)` 90.15 / 428, and the pre-guard body 84.59 / 416.
+// THE FRAME: retail's saves start at 0x30 where ours started at 0x28 - 8 bytes of locals below the
+// save block. A never-referenced `u_long unusedFrame[2];` in the declaration list takes them
+// (lever j-an-unused-local-array-is, which was found on this unit's FieldMain); 93.19 -> 93.37 and 60
+// differing lines -> 20.
+// REMAINING RESIDUAL, named - 20 differing lines, all in the loop body, and it is SCHEDULING, not
+// source order (a source local for the effects byte with `nRow++` right after it is BYTE-IDENTICAL):
+//  a. retail puts `addiu s4,s4,1` (nRow++), `sw s2,32(sp)` (the 9th argument) and `addiu s2,s2,8`
+//     right after the effects row's `lbu`, and `addiu s6,s6,4` / `addiu s3,s3,1` in the two jal delay
+//     slots; this body has them later (s4 in the first jal slot, s2 in the HeapFree slot, s6 after it).
+//  b. the animation-id store: retail `addiu v1,s7,32 / addu s1,s1,v1 / sw v0,0(s1)`; the SYMBOL
+//     spelling here is `lui at,%hi(g_FieldModelSlotScratch) / addu at,at,s1 / sw v0,32(at)` - same
+//     3 insns. Re-measured with the new loop: `pSlots->animationIds[i]` 89.94 / 436 / 109 (loop.c
+//     walker) and `((s32*)((u8*)pSlots + 0x20))[i]` 89.97 / 436 / 109, so the non-symbolic form still
+//     cannot be kept unreduced.
+//  c. `addu v1,s3,v1` (retail, i first) against `addu v1,v1,s3`; swapping the C's operand order
+//     (`effects + i`) is byte-identical, so this is not the expression order.
+// The older measurements below still stand; anything above the round-588 line that contradicts this
+// (the 84.59 numbers, the `frame 0x5C` hand-out of the 559 body) is superseded.
 // Everything below this line is round 550 or earlier and was not re-measured in round 559; it is
 // kept because it lists spellings that are already dead.
 // ROUND 550 PARKED 76.49% (424 bytes / 106 insns) - the superseded body, for its measurements.
@@ -429,7 +439,6 @@ extern FieldActorModelSlots g_FieldModelSlotScratch;
 //   cdk -G0 60.94. Byte-offset casts for both sprite uses and the id store: identical to the
 //   index form. A named `offset = i * 4;` over the three addresses: 67.56 / 448 / 112. A source
 //   biv `offset = 0; offset += 4;`: 71.36 at retail's 428 / 107. Do not redo those.
-INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077AB4);
 /*
 void func_80077AB4(void) {
     FieldActorModelSlots* pSlots;
@@ -440,6 +449,7 @@ void func_80077AB4(void) {
     s32 i;
     s32 clut;
     s32 nRow;
+    u_long unusedFrame[2];
 
     pCount = g_FieldActorModelSlotCount;
     if (pCount[0] != 0) {
@@ -448,30 +458,34 @@ void func_80077AB4(void) {
         func_801E738C(g_FieldGearObjectCapacity);
         D_801E8644 = (s32*)((u8*)pCount - 0x28);
         SetBackColor(g_FieldBackgroundR, g_FieldBackgroundG, g_FieldBackgroundB);
-        pSlots = (FieldActorModelSlots*)((u8*)pCount - 0x78);
-        pData = g_FieldActorModelSlotDataBuffers;
-        clut = 0xFC0000;
-        nRow = 0xFC;
-        for (i = 0; i < pSlots->slotCount; i++) {
-            pVector = &pSlots->vectors[i];
-            pVector->vx = 0;
-            pVector->vy = 0;
-            pVector->vz = 0;
-            pSpriteBuf = &g_FieldActorModelSlotSpriteBuffers[i];
-            func_801E742C(i, 0, *pData, *pSpriteBuf,
-                          (s16)(0x240 - ((i + ((u8*)&g_FieldEffects)[0xEB + nRow]) << 6)), 0x100, 0,
-                          clut >> 16, pVector);
-            pData++;
-            nRow++;
-            HeapFree((void*)*pSpriteBuf);
-            g_FieldModelSlotScratch.animationIds[i] =
-                *(s16*)((u8*)g_FieldActorModelPointers[i] + 0x1C);
-            clut += 0x10000;
+        i = 0;
+        if (pCount[0] > 0) {
+            pSlots = (FieldActorModelSlots*)((u8*)pCount - 0x78);
+            pData = g_FieldActorModelSlotDataBuffers;
+            clut = 0xFC0000;
+            nRow = 0xFC;
+            do {
+                pVector = &pSlots->vectors[i];
+                pVector->vx = 0;
+                pVector->vy = 0;
+                pVector->vz = 0;
+                pSpriteBuf = &g_FieldActorModelSlotSpriteBuffers[i];
+                func_801E742C(i, 0, *pData, *pSpriteBuf,
+                              (s16)(0x240 - ((i + ((u8*)&g_FieldEffects)[0xEB + nRow]) << 6)), 0x100, 0,
+                              clut >> 16, pVector);
+                pData++;
+                nRow++;
+                HeapFree((void*)*pSpriteBuf);
+                g_FieldModelSlotScratch.animationIds[i] =
+                    *(s16*)((u8*)g_FieldActorModelPointers[i] + 0x1C);
+                clut += 0x10000;
+                i++;
+            } while (i < pSlots->slotCount);
         }
         HeapChangeCurrentUser(8, NULL);
     }
-}
-*/
+}*/
+INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077AB4);
 
 void FieldLoadAndCreateObjectModels(void) {
     func_80077884();
