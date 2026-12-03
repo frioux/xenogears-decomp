@@ -14,8 +14,8 @@ extern u32 g_BattleCurrentOrderingTable;
 extern s32 g_GfxOTDepthShift;
 extern s32 g_ModelRenderTestFlags;
 extern s32 g_BattlePendingDisplayWork;
-extern s32 D_80096D88;
-extern s32 D_80096D8C;
+extern s32 g_BattleDebugSavedSp;
+extern s32 g_BattleDebugSavedArg;
 extern s32 g_BattleEntryColorChanged;
 extern u8 *g_BattleRootOrderingTable;
 extern RECT *g_BattleDrawSlot;
@@ -1007,11 +1007,11 @@ void BattleFreeWorkBuffer(void *pMem) {
 // Its sibling func_8008BB1C has the same $t0-against-$v0 tie with the store direction reversed, so
 // the two are one compiler trait, not two spelling questions. twin_for.py: no twin.
 // Round 557: un-parked and re-measured 94.29 / 28 bytes / 7 insns, unchanged; re-parked.
-// Round 614: re-measured 94.29 / 28 bytes / 7 insns (only $t0/$t1 vs $v0/$v1), and confirmed in-tree that the handwritten claim is literal: asm/battling/nonmatchings/main/misc14/func_8008BB3C.s line 1 is splat's '/* Handwritten function */' and that routine's first two stores are $sp -> D_80096D88 and $a0 -> D_80096D8C, i.e. these two globals are a hand-written register/stack dump's scratch words. func_8008BB00 and its sibling func_8008BB1C are hand-written code, not cc1 output, so the register choice is the region author's and no spelling reaches it. Closed; do not give this pair another lane.
+// Round 614: re-measured 94.29 / 28 bytes / 7 insns (only $t0/$t1 vs $v0/$v1), and confirmed in-tree that the handwritten claim is literal: asm/battling/nonmatchings/main/misc14/func_8008BB3C.s line 1 is splat's '/* Handwritten function */' and that routine's first two stores are $sp -> g_BattleDebugSavedSp and $a0 -> g_BattleDebugSavedArg, i.e. these two globals are a hand-written register/stack dump's scratch words. func_8008BB00 and its sibling func_8008BB1C are hand-written code, not cc1 output, so the register choice is the region author's and no spelling reaches it. Closed; do not give this pair another lane.
 /*
 void func_8008BB00(Misc14Entry *pDst) {
-    pDst->unk0 = D_80096D88;
-    pDst->color = D_80096D8C;
+    pDst->unk0 = g_BattleDebugSavedSp;
+    pDst->color = g_BattleDebugSavedArg;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
 
@@ -1027,22 +1027,22 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
 // 2-minute permuter run. Retail's $8 temp is its compiler's REG_ALLOC_ORDER, not a spelling.
 // Round 508: un-parked and re-measured, 97.50 / 32 bytes / 8 insns, unchanged; no twin.
 // Round 560: re-measured 97.50 / 32 bytes / 8 insns. New dead spelling: the two assignments
-// written without the shared local ('D_80096D88 = pSrc->unk0; D_80096D8C = pSrc->color;') hoists
+// written without the shared local ('g_BattleDebugSavedSp = pSrc->unk0; g_BattleDebugSavedArg = pSrc->color;') hoists
 // both loads and splits them into $v0/$v1 at 73.12 / 32 bytes - so the single reused pseudo is
 // what keeps retail's one-temp-then-both-stores order. Only $8 instead of $2 is left.
 // Round 606: the $t0 is the REGION's author, not a preset - this tail is handwritten debug code:
 // the next glabel func_8008BB3C carries splat's '/* Handwritten function */' marker and dumps the
-// whole register file to D_80096D88, and its sibling func_8008BB00 puts the ADDRESS and the value
-// both in $t0 ('lui $t0,%hi(D_80096D88)' / 'lw $t0,%lo(D_80096D88)($t0)'), which no cc1 in tools/
+// whole register file to g_BattleDebugSavedSp, and its sibling func_8008BB00 puts the ADDRESS and the value
+// both in $t0 ('lui $t0,%hi(g_BattleDebugSavedSp)' / 'lw $t0,%lo(g_BattleDebugSavedSp)($t0)'), which no cc1 in tools/
 // emits. So the lever's 'suspect the unit preset' branch does not apply and neither does a probe.
 /*
 void func_8008BB1C(Misc14Entry *pSrc) {
     u32 value;
 
     value = pSrc->unk0;
-    D_80096D88 = value;
+    g_BattleDebugSavedSp = value;
     value = pSrc->color;
-    D_80096D8C = value;
+    g_BattleDebugSavedArg = value;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB1C);
 

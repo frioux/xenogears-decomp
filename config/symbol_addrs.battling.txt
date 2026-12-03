@@ -816,3 +816,5 @@ g_BattleTutorialScriptEntryPoints = 0x8009105C;
 g_BattleSpritePrimTemplates = 0x800926C0;
 g_BattleTexturePrim = 0x8009A14C;
 g_BattleTexturePrimCopy = 0x8009A244;
+g_BattleDebugSavedSp = 0x80096D88;
+g_BattleDebugSavedArg = 0x80096D8C;
