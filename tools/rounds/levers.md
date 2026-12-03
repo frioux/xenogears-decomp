@@ -832,8 +832,19 @@ try: addu operand index-first base-first
   biv `$a2`), and block-scoping the case-1 pMenu inside the `while` body is byte-identical to the
   case-scoped form. So the read is: retail's case 1 = (own counter `$a0`, pMenu `$a1`, biv `$a2`) and gcc
   2.6 can only be made to give two of the three at once; the instruction the split bodies lose is the
-  inversion copy, so judge these bodies by byte count (368 = reachable, 364/356 = not) and keep the
-  shared-pseudo 96.30 park.
+  ROUND 609 put `-dl`/`-dg` on the 99.13 body and turned "mirrored tie" into a 9% margin with all four knobs
+  pinned: the contest is only allocno 73 (pMenu, "used 9 times across 21 insns; pointer") against allocno 74
+  (the SR table biv, "15 times across 32 insns"), processed `75 101 132 71 74 73` so the counter 71 takes
+  `$a0`, the biv `$a1` and pMenu `$a2`, strictly monotone in floor_log2(refs)*refs/live (73 = 3*9/21 = 1.29
+  against 74 = 3*15/32 = 1.41). The flip needs 73 at 10 refs or 19 insns live, or 74 at 7 refs or 36 insns
+  live - and since this body already reproduces retail's 92 instructions exactly, every one of those four
+  numbers is fixed by the stream, so a 9% margin is no more reachable than a 3x one when the stream is
+  already right; read the numbers before spending a spelling. Two cheap spellings also died on it: swapping
+  the loop body's two loads (`j = ...` before `pMenu = ...`) reorders the emitted stream (99.00/368/92 - so
+  statement order IS source-visible here, unlike the do-while-barrier test that read "sched2 owns it"), and a
+  hand-written biv (`s32* pSlotIndex = D_801E9820 + a1;` / `j = *pSlotIndex;` / `pSlotIndex++;`) does hand
+  the biv `$a3` as the quotient wants but hoists the address computation above the `slti 0x1E` guard and
+  loses retail's inversion copy: 89.12/368/92.
 
 - id: a-chained-assignment-in-a-repeated-store-group-is-load-bearing-for-the-caller-saved-hand-out | keywords: regalloc, caller-saved, rotated, chained, embedded, assignment, repeated, store, group
   **WHEN A GROUP OF IDENTICAL STORES TO CONSECUTIVE FIELDS IS THE ONLY RESIDUAL OF A 96% PARK, ONE CHAINED (EMBEDDED) ASSIGNMENT INSIDE THE GROUP IS THE KNOB FOR THE WHOLE FUNCTION'S CALLER-SAVED COLORING - the plain-looking statement-per-store form of the same bytes scores 5.4 points LOWER and the local count/declaration order moves nothing** (round 529, battling/main/misc5 func_8007C880, Default = gcc-2.7.2 `-O2 -G8`, 548 bytes / 137 insns = retail's exact instruction count and size, parked 96.80%). The four CLUT-V byte stores `pMotion->v0 = (pMotion->v3 = v); pMotion->v2 = v; pMotion->v1 = v;` measure 96.80 with the tail's register map otherwise one permutation off retail; writing them as four plain statements in the diff's own `v3,v2,v1,v0` order is 91.37% at the same 137 insns (the emitted order is v3,v0,v2,v1, so the chain changes the store order too - check that against the `.s` before porting), and reordering the two halves of the creation block (the slot's own field stores first, then the motion strip) is 61.00% / 556 bytes / 139 insns, so the two groups' relative order is settled by the same body. Two more measured-dead forms on the same body: a dedicated `s32 drawFlags;` for a value the park reads into an already-dead local (93.43) and the direct `pSlot->drawFlags = g_BattleDrawFlags;` (93.43), i.e. reusing the dead local is worth 3.4 points, so a park note that says "the global read into the dead local" is recording the same class of finding. Read it as: for a group of stores of one value, measure the chain and the dead-local reuse BEFORE concluding the residual is the allocator, because both re-rank every tail pseudo while emitting the same instruction multiset.

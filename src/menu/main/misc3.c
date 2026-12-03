@@ -1046,6 +1046,25 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA1D4);
 // pseudo span it and lose the ranking) - yet shortening it hands it a0 and destroys case 1. A per-case
 // variable set is what retail's registers say, and it is 3 insns short; the shared pseudo is the best
 // trade. Everything earlier in this note still holds.
+// ROUND 609: re-measured 99.13 / 368 bytes / 92 insns (retail's exact size and count; 26 differing lines). The note above holds.
+// NEW EVIDENCE, from the cc1 dumps (-dl and -dg on build/.dump.i, the recipe in levers.md): the whole residual is the
+// contest between allocno 73 and allocno 74, and it is a 9 percent margin, not a fixed tie. 73 is pMenu, 'used 9 times
+// across 21 insns; dies in 2 places; pointer'; 74 is loop.c's strength-reduced table biv, 'used 15 times across 32
+// insns'. The -dg processing order is '75 101 132 71 74 73 ...', i.e. 71 (the i+1 counter) takes a0, 74 takes a1 and 73
+// takes a2 - monotone in floor_log2(refs)*refs/live: 73 = 3*9/21 = 1.29 against 74 = 3*15/32 = 1.41. The flip needs one
+// of: 73 at 10 refs (3*10/21 = 1.43), 73 live in 19 insns or fewer (27/19 = 1.42), or 74 at 7 refs or 36 insns live -
+// every one of those four numbers is pinned by retail's own instruction stream, which this body already reproduces
+// exactly, so the pair is unreachable from source while the byte count stays 368.
+// MEASURED DEAD THIS ROUND, on the 99.13 body:
+//   * swapping the loop body's two loads ('j = D_801E9820[i];' before 'pMenu = g_Menu->menuUnk2;') = 99.00 / 368 / 92,
+//     and it DOES reorder the stream ('lw v0,0(a1)' before 'lw a2,812(a3)'), so the statement order is source-visible
+//     here - the earlier 'sched2 owns that pair' reading came from a do-while barrier test and does not survive a plain
+//     statement swap. Retail has the pMenu load first, so keep pMenu first.
+//   * a hand-written table walk instead of the SR biv ('s32* pSlotIndex = D_801E9820 + a1;' then 'j = *pSlotIndex;' and
+//     'pSlotIndex++;' in the continue arm) = 89.12 / 368 / 92 / 52 lines: it does give the biv a3 (fewer refs, as the
+//     quotient wanted) but gcc hoists the whole address computation ABOVE the 'slti 0x1E' guard and the counter loses
+//     retail's loop-inversion 'addiu v1,a1,1' + 'move a0,v1' copy, so it is not one whole instruction away.
+//   * permuter, 3 min / 1592 iterations: PERMUTER_NONE base=80 best=80 (the second run on this body, both flat).
 /*
 void func_801CA480(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
@@ -1087,6 +1106,8 @@ void func_801CA480(s32 a0, s32 a1) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA480);
+
+
 
 
 
