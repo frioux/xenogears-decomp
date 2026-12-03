@@ -2388,6 +2388,9 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007CD80);
 //    (a) the argument spills are ordered differently: retail issues sw a1,32(sp) AFTER the nine saves and ours BEFORE them, and retail then loads position.vx, moveModified.vx, position.vz, moveModified.vz as one contiguous group into a1, v1, a3, a0 and adds position-first (addu v1,a1,v1) where ours loads position.vx into v1, moveModified.vz into v0, i.e. ours already loses the 4-load group at the first reload. So the lever to try is a reload-order one, not a register one.
 //    (b) ours emits sh zero,26(sp) (out.vy = 0) and sw zero,64(sp) (nFlagMask = 0) in the ENTRY block; retail's out.vy = 0 store does not exist at all and nFlagMask's store is later, so retail's out.vy is probably never written by source (the struct local is only used for its vx/vz words), which would also free the 26(sp) slot the narrow-lh residual keeps pointing at.
 //    Frame (0x78 vs retail 0x80), the (pActor->position.vx >> 16) << 16 narrow reload and the third moveModified polarity test are unchanged from the note above: all three were measured twice already and the phantom 0x50 slot is not source-reachable.
+// Round 632 (this lane) re-measured the body below: 86.66% / 1092 bytes / 273 insns = retail's EXACT size, 178 differing lines. Residuals (a) (the four-load group and the addu order) and (b) (the out.vy/nFlagMask entry-block stores) are unchanged and still untried as a group.
+// Round 632 MEASURED (b)'s first half: deleting 'out.vy = 0;' from the body is 87.78% / 1072 bytes / 268 insns - i.e. retail's out.vy store DOES exist in source somewhere and is worth 20 bytes (one sh plus the frame/save shift it drags), so the size-exact body must keep it; (b)'s guess that out.vy is never written is WRONG, do not delete that line again.
+// Frame 0x78 against retail's 0x80, the narrow (pActor->position.vx >> 16) << 16 reload and the third moveModified polarity test are as noted above; all three measured twice before.
 /*
 s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex, s32* pYMax) {
     FieldWalkmeshTriangleRecord* pTri;
@@ -2510,6 +2513,8 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007D3D4);
+
+
 
 /* Best attempt: 86.66%, 1092 bytes = retail's EXACT size, and every block is in
    retail's order: the three NCLIP tests, the eight-arm switch (each arm's
