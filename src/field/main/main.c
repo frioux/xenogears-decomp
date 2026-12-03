@@ -197,6 +197,42 @@ extern void FieldWaitForArchiveSync(void);
 extern void FieldMoveStoredImageToHeap(int nHeapType);
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int arg2);
 
+// ROUND 612 PARKED 99.00% (560 bytes / 140 insns = retail's EXACT size and frame 0x38,
+// syntax saves at retail's 0x20..0x34) - everything matches except ONE thing: the $s1/$s2
+// MIRROR of `i` and the entries cursor (`i` in $s2, `lhu/lh 0(s1)` on the cursor; retail
+// has `i` in $s1 and `move s2,s4` + `lhu 0(s2)`). 32 differing lines, all that mirror.
+// THAT SAID, THIS BODY CLOSED THE PREHEADER ORDER THE ROUND-450..598 NOTES CALLED EXCLUSIVE,
+// with three edits that are each independently load-bearing (keep all three):
+//  1. the loop is a GUARD ON THE COUNT WORD + a `do { } while (i < count)` (not `for`), so
+//     the entry test is the guard's `blez` and the latch is retail's `lw 0x88(s4)/slt/bnez`
+//     - one test instead of 578(c)'s two (that was 92.70/576/144);
+//  2. `pSoundList = (FieldSoundList*)((u8*)pCount - 0x88)` assigned INSIDE the guard, so its
+//     `addiu s4,v1,-136` is emitted AFTER the blez. 95.89 alone;
+//  3. the slot-buffer table is a SOURCE POINTER (`pSpriteBufs = g_FieldActorModelSlotSprite-
+//     Buffers; ... *pSpriteBufs++ = (s32)pBuffer;`) instead of `g_...[i]`: as an index the
+//     base is a loop.c giv and its `lui s3/addiu s3` is emitted with the other hoists, i.e.
+//     AFTER `addiu s4`; as a source pointer it is a statement and comes FIRST, which is
+//     retail's order (blez / move i / lui s3 / addiu s3 / addiu s4 / move cursor / li s0,8).
+//     That edit alone is 95.99 -> 99.00.
+//  4. `u_long unusedFrame[4];` FIRST in the declaration list - the do-while body's frame is
+//     0x28 with the saves at 0x10..0x24, retail's is 0x38 with them at 0x20..0x34, i.e. 16
+//     dead bytes of locals (lever j-an-unused-local-array-is). Without it EVERY prologue and
+//     epilogue row differs.
+// THE REMAINING MIRROR IS CLOSED ON THE ALLOCATOR'S ARITHMETIC - do not spend spellings on it.
+// cc1 -da/-dl/-dg on this body (Default flags) reads `;; 10 regs to allocate: 77 171 174 170
+// 173 72 75 76 74 73` with dispositions `171 in 16 (s0)` / `170 in 17 (s1)` / `173 in 17` /
+// `174 in 16` / `72 in 18 (s2)` / `76 in 19 (s3)` / `74 in 20 (s4)`. Pseudo 72 is `i`:
+// `used 16 times across 56 insns`, quotient floor_log2(16)*16/56 = 1.143. Pseudos 170/173 are
+// the two loops' entries cursors (marked `pointer`): `used 9 times across 21 insns` each,
+// 3*9/21 = 1.286, so the cursor outranks `i` and takes the first free callee-saved ($s1) in
+// ANY body that emits these 140 instructions. Retail needs `i` first, i.e. a live range under
+// 50 insns or 32 refs - both pinned by the stream (i is `move s1,zero` at the preheader and
+// `sll v1,s1,4` in the tail). Measured dead this round: `i = 0;` moved inside the first guard
+// (the dump is unchanged AND gcc threads the first guard's bail-out past the second loop
+// because `i` is then undefined on that path - 98.96 and UB, not shippable), and a 3-minute
+// permuter run (base=100 best=100, 1143 iterations).
+// A permuter candidate or a spelling that moves the mirror must keep the guard/do-while shape
+// and the pSpriteBufs pointer; those three edits are what the preheader order rests on.
 // Round 450 re-measure: 96.38% at retail's exact 560 bytes / 140 insns. Everything matches
 // except BOTH loop preheaders: retail emits 'lui v1,hi(count)' / 'addiu v1,v1,lo(count)' /
 // 'lw v0,0(v1)' / ... / 'addiu s4,v1,-136', ours emits the same four instructions as
@@ -278,13 +314,15 @@ extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int 
 // but a do-while moves the index increment to the latch, and retail has it after the loop's
 // first 'lhu' (which (a) and (b) show is the half that breaks). Treat this as the same
 // exclusive-halves wall as field/main/misc8's preheader/latch park, not a spelling question.
-// 96.38%
+// 99.00% (round 612: guard+do-while, pSpriteBufs pointer, unusedFrame - see note at the top)
 /*
 void func_80077884(void) {
+    u_long unusedFrame[4];
     int i;
     int nStreamSize;
     FieldSoundList* pSoundList;
     s32* pCount;
+    s32* pSpriteBufs;
     void* pBuffer;
 
     if (g_FieldActorModelSlotCount[0] == 0) {
@@ -304,21 +342,31 @@ void func_80077884(void) {
     FieldMoveStoredImageToHeap(1);
 
     pCount = g_FieldActorModelSlotCount;
-    pSoundList = (FieldSoundList*)((u8*)pCount - 0x88);
-    for (i = 0; i < ((s32*)((u8*)pSoundList + 0x88))[0]; i++) {
-        D_800B2394[i * 2 + 1].archiveIndex = pSoundList->entries[i] + 0x6BB;
-        pBuffer = HeapAlloc(ArchiveDecodeAlignedSize((s16)pSoundList->entries[i] + 0x6BB), 1);
-        g_FieldActorModelSlotSpriteBuffers[i] = (s32)pBuffer;
-        D_800B2394[i * 2 + 1].pData = pBuffer;
+    i = 0;
+    if (pCount[0] > 0) {
+        pSpriteBufs = g_FieldActorModelSlotSpriteBuffers;
+        pSoundList = (FieldSoundList*)((u8*)pCount - 0x88);
+        do {
+            D_800B2394[i * 2 + 1].archiveIndex = pSoundList->entries[i] + 0x6BB;
+            pBuffer = HeapAlloc(ArchiveDecodeAlignedSize((s16)pSoundList->entries[i] + 0x6BB), 1);
+            *pSpriteBufs++ = (s32)pBuffer;
+            D_800B2394[i * 2 + 1].pData = pBuffer;
+            i++;
+        } while (i < ((s32*)((u8*)pSoundList + 0x88))[0]);
     }
 
     pCount = g_FieldActorModelSlotCount;
-    pSoundList = (FieldSoundList*)((u8*)pCount - 0x88);
-    for (i = 0; i < ((s32*)((u8*)pSoundList + 0x88))[0]; i++) {
-        D_800B2394[i * 2].archiveIndex = pSoundList->entries[i] + 0x6BA;
-        pBuffer = HeapAlloc(ArchiveDecodeAlignedSize((s16)pSoundList->entries[i] + 0x6BA), 0);
-        g_FieldActorModelSlotDataBuffers[i] = (s32)pBuffer;
-        D_800B2394[i * 2].pData = pBuffer;
+    i = 0;
+    if (pCount[0] > 0) {
+        pSpriteBufs = g_FieldActorModelSlotDataBuffers;
+        pSoundList = (FieldSoundList*)((u8*)pCount - 0x88);
+        do {
+            D_800B2394[i * 2].archiveIndex = pSoundList->entries[i] + 0x6BA;
+            pBuffer = HeapAlloc(ArchiveDecodeAlignedSize((s16)pSoundList->entries[i] + 0x6BA), 0);
+            *pSpriteBufs++ = (s32)pBuffer;
+            D_800B2394[i * 2].pData = pBuffer;
+            i++;
+        } while (i < ((s32*)((u8*)pSoundList + 0x88))[0]);
     }
 
     D_800B2394[i * 2].archiveIndex = 0x6B9;
@@ -330,6 +378,8 @@ void func_80077884(void) {
     ArchiveStartStreamQueue(D_800B2394, 0, 0);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077884);
+
+
 
 
 
