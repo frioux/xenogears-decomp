@@ -118,7 +118,7 @@ typedef struct {
 // The battle actor slot a sprite occupies: flags_0xA8 holds the high bits of the
 // index, flags_0xAC the low two.
 #define BATTLE_SCRIPT_SLOT_INDEX(pSpriteData)                                                    \
-    (((u32)(pSpriteData)->flags_0xA8 >> 30) | (((u32)(pSpriteData)->flags_0xAC.flags & 3) << 2))
+    (((u32)(pSpriteData)->flags_0xA8 >> 30) | (((u32)(pSpriteData)->flags_0xAC.flags & 3) * 4))
 
 // One SVECTOR per trail corner: the direction-transform table, the corner array and the
 // segment count BattleEmitTrailSegments draws are all this long.
@@ -324,6 +324,39 @@ extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 // 86) puts the `lui` above the mflo instead of in the branch delay slot and loses 4 bytes -
 // 96.83% / 4048, worse than the body here. The preset for this function is confirmed cdk -G0:
 // try_flags gives 84.18 under 2.7.2 and 83.34 under 2.6.0.
+// ROUND 631: 98.60 pct / retail's exact 4056 bytes / 1014 insns under XenoBattleTailCdk0, 845 differing lines.
+// THREE CLOSED THIS ROUND, all one spelling each.
+// (1) THE SLOT-INDEX MACRO'S SCALE IS A MULTIPLY, NOT A SHIFT: '((flags_0xAC.flags & 3) * 4)' where the
+// old macro had '<< 2'. cc1's combine narrows a word load whose masked value is stored back to a byte
+// (levers.md [e-a-shift-and-let-combine]), so '<< 2' emitted 'lbu 0xAC(s1)' at case 96 where retail has
+// 'lw' - the multiply goes through expand_mult and keeps the word load (98.14 -> 98.34, same 4056 bytes).
+// This is exactly the round-475 TIM lever, one load width up.
+// (2) case 23's scale local is 's16', NOT 's32' (permuter, then confirmed by hand): with s32 the factor
+// takes a0, the arm's second 'mflo' also wants a0 for its product, and cc1 pays a 'move a1,a0' in the
+// bgez delay slot; s16 makes the factor a1 from the start, which is retail's 'sll a1,v0,0x2' plus a
+// plain 'nop' slot, and the three mults then read a1 as retail does (98.34 -> 98.42, 5 rows).
+// (3) case 65's two '1 << BATTLE_SCRIPT_SLOT_INDEX(...)' operands are SWAPPED (D_800C3E1C first):
+// retail loads D_800C3E1C into v0 with the base still live in a2, and the swap is what makes cc1 emit
+// that in-place 'lw v0,0(a2)' instead of 'lui v0' + 'lw v0,0(v0)' (98.42 -> 98.60). Same instruction
+// count; a commutative-or reorder, so no semantic change.
+// ALSO CLOSED, case 48: the second assignment is written through 'pSpriteData->pBase' on BOTH sides
+// ('pSpriteData->pBase->offsetX = ((BattleDirectionTransform*)pSpriteData->pBase->pDirTransforms)[...]')
+// instead of the pBase local on the left - retail reloads 0x20(s1) into a0 and uses that one register for
+// the load and the store; with the local on the left cc1 kept the old value in a0 and reloaded into v1.
+// MEASURED AND DEAD THIS ROUND: a 'slotOffset' local for case 97's scaled index (byte-identical - copy
+// propagation merges it back), turning case 23's local into a DEDICATED 'turnScale' (byte-identical to
+// 'scale', so the arm's variable was never shared), sharing 'stepSpeed' with case 23 (887 rows / 98.30,
+// worse - the round-630 rule that the six load-order sites need their own local), and the MIRRORED
+// slot-index operand order (96.79 pct on this body: retail wants A8 first even though its 'or' destination
+// is the AC half).
+// WHAT IS LEFT is allocator/scheduler only, at retail's exact size: case 97 (~14 rows - retail hoists
+// 'lui a0,%hi(g_BattleStateWork)' into the bgez delay slot and splits the pair, 'addiu a0,a0,%lo' after
+// the label; every spelling tried puts the pair together, late (inline) or above the mflo (pointer local,
+// 96.83/4048)), case 86 (~6 rows, the same address shape), case 96 (~8 rows, a register mirror), case 85
+// (~8 rows, the or/address registers), case 65 + the animTask tail (~15 rows), case 10/11's in-place
+// 'lui v1 / lw v1' g_DebugTable load (4 rows), and the jtbl operand (2 rows, benign - the linker
+// resolves it). The permuter ran three times on this body (base 1953 -> 1738 -> 1558 -> NONE, ~940
+// iterations each); it found (2) and nothing else.
 /*
 void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     u_long scratch[10];
@@ -335,7 +368,7 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     BattleSoundBank* pBank;
     VECTOR vecA;
     VECTOR vecB;
-    s32 scale;
+    s16 scale;
     s32 stepSpeed;
     s32 gravityStep;
     s32 value;
@@ -566,7 +599,7 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
                 if (pBase->pDirTransforms != NULL) {
                     pBase->offsetY =
                         ((BattleDirectionTransform*)pSpriteData->pBase->pDirTransforms)[pArgs[0]].translationY;
-                    pBase->offsetX =
+                    pSpriteData->pBase->offsetX =
                         ((BattleDirectionTransform*)pSpriteData->pBase->pDirTransforms)[pArgs[0]].translationX;
                 }
             }
@@ -821,8 +854,8 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         BattleBeginAnimTask(g_BattleActorSlotMask);
         break;
     case 65:
-        BattleBeginAnimTask((1 << BATTLE_SCRIPT_SLOT_INDEX((SpriteData*)pSpriteData->pTargetEntitySprite)) |
-                            (1 << BATTLE_SCRIPT_SLOT_INDEX(D_800C3E1C)));
+        BattleBeginAnimTask((1 << BATTLE_SCRIPT_SLOT_INDEX(D_800C3E1C)) |
+                            (1 << BATTLE_SCRIPT_SLOT_INDEX((SpriteData*)pSpriteData->pTargetEntitySprite)));
         break;
     case 8:
         pSpriteData->field_0x40 |= 0x80000;
@@ -833,6 +866,8 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B3F04);
+
+
 
 
 
