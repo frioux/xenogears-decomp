@@ -5240,6 +5240,32 @@ void SoundAddSedsEntry(void* pEntry);
 extern ModelFileHeader* g_LibGearModelFile;
 extern s32 g_LibGearMeshSlot;
 
+// Round 606: 96.22 -> 97.78 (2276 bytes / 569 insns; 369 -> 75 differing lines) and the
+// callee-saved map is now EXACT (pResource-chain $s2, pModel $s3, pArchive $s4, pMeshSource
+// $s5, pModelFile $s6), which retires the "no source spelling reproduces retail's map"
+// conclusion of round 591: the map was never an allocator wall, it was ONE POINTER VARIABLE.
+// Retail's resource-record reads and its material cursor are the same pseudo, so the header
+// reads index the cursor (pCur[..] through a ModelResource* cast) and the cursor advance is
+// `pCur += 10` - one addiu in place, no second register, and the whole buffer view carries
+// pResource's reference count into one allocno, which is why that chain wins $s2.
+// A real source bug fell out of this: the material-section loop's first store is the SVECTOR
+// pad slot (+0x6, the section's joint), not Temp9Section::y (+0xA).
+// RESIDUAL, one instruction (569 against 570, 2276 against 2280, so this body cannot link):
+// retail's isFlat argument is a genuine sext - `sll a1,s4,16 / sra a1,a1,16` out of a SAVED
+// register - where this body proves the value is 0/1 and emits `move a1,v0` with isFlat in
+// $v0. Every spelling that keeps retail's andi+sltiu shapes (u16 or s16 destination,
+// self-compare, if/else vs init+conditional, casts or none - the extern declares s16 params,
+// so the prototype's own conversion produces them) folds the sext; the six-step sign-extension
+// only survives when gcc does not know the value joined from both arms is 0/1, i.e. when the
+// assignment truncates through a HI subreg (round 590's mechanism). Round 606 measured dead:
+// s16 isFlat (byte-identical), dropping all (s16) casts at the call (byte-identical - keep it,
+// it is the realistic form), pResource++/pCur=(u16*)pResource as two statements (identical, no
+// coalesce: the single variable is the only thing that merges them).
+// Also still off, all ordering that follows the missing instruction: the pWadTable reload and
+// the move of arg0 into the material-call's register sit later in retail, retail merges the
+// last cursor read with the post-call pCur++ into one `addiu s2,s2,4`, and it reads the offsetW
+// stack slot with lbu where this body loads a word.
+
 // Builds a gear model from its archive entry into g_LibGearModels[modelIndex].
 // offsetX..offsetW shift the material records' texture coordinates, and
 // pPosition, when given, places the root joint.
@@ -5329,7 +5355,7 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     s32 i;
     s32 j;
     s32 count;
-    u16 isFlat;
+    s16 isFlat;
     u16 flatBits;
     u16 resourceFlags;
 
@@ -5365,18 +5391,18 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     }
 
     pWadTable = pArchive->pWadTable;
-    pResource = (ModelResource*)pWadTable[1];
+    pCur = (u16*)pWadTable[1];
     pMeshSource = pArchive->pMeshSource;
     pDataStart = (u8*)pArchive->pModelFile;
     pJointEntries = pArchive->pJointEntries;
     size = (u8*)pJointEntries - pDataStart;
     g_LibGearModels[modelIndex] = pModel;
 
-    pModel->height = pResource->height;
-    pModel->width = pResource->width;
-    pModel->depth = pResource->depth;
-    pModel->commands[0] = pResource->command;
-    resourceFlags = pResource->flags;
+    pModel->height = ((ModelResource*)pCur)->height;
+    pModel->width = ((ModelResource*)pCur)->width;
+    pModel->depth = ((ModelResource*)pCur)->depth;
+    pModel->commands[0] = ((ModelResource*)pCur)->command;
+    resourceFlags = ((ModelResource*)pCur)->flags;
     pModel->flags = resourceFlags;
     if (resourceFlags & 0x200) {
         func_80030988(2, 2, 0x40, 0x40);
@@ -5388,9 +5414,9 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
         } else {
             flatBits = pModel->flags & 0x4;
             isFlat = 1;
-            isFlat = flatBits < isFlat;
+            isFlat = flatBits < (u16)isFlat;
         }
-        func_8002DDE4(pMeshSource, (s16)isFlat, (s16)offsetX, (s16)offsetY, (s16)isFlat, (s16)offsetZ, (s16)offsetW);
+        func_8002DDE4(pMeshSource, isFlat, offsetX, offsetY, isFlat, offsetZ, offsetW);
 
         g_LibGearModelFile = HeapAlloc(size, 1);
         memcpy(g_LibGearModelFile, pDataStart, size);
@@ -5458,10 +5484,10 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
         );
     }
 
-    pModel->scale = pResource->scale;
-    pModel->numColorEntries = pResource->numColorEntries;
+    pModel->scale = ((ModelResource*)pCur)->scale;
+    pModel->numColorEntries = ((ModelResource*)pCur)->numColorEntries;
     LibGearAllocateColorEntries(pModel);
-    pModel->numTextures = pResource->numTextures;
+    pModel->numTextures = ((ModelResource*)pCur)->numTextures;
 
     if (pModel->numTextures != 0) {
         pModel->pTextures = HeapAlloc(pModel->numTextures * sizeof(Temp8), 0x0);
@@ -5473,8 +5499,8 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
         }
     }
 
-    pModel->numModelListEntries = pResource->numModelListEntries;
-    pCur = (u16*)(pResource + 1);
+    pModel->numModelListEntries = ((ModelResource*)pCur)->numModelListEntries;
+    pCur += 10;
 
     if (pModel->numModelListEntries != 0) {
         pModel->pModelListEntries = HeapAlloc(pModel->numModelListEntries * sizeof(Temp9), 0x0);
@@ -5510,7 +5536,7 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
             pCur++;
 
             for (j = 0; j < count; j++) {
-                pEntry->pSections[j].y = *pCur++;
+                pEntry->pSections[j].vector.pad = *pCur++;
                 pEntry->pSections[j].unkE = *pCur++;
                 pEntry->pSections[j].vector.vx = *pCur++;
                 pEntry->pSections[j].vector.vy = *pCur++;
@@ -5548,6 +5574,8 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     }
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E742C);
+
+
 
 
 
