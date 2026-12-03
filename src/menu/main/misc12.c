@@ -179,6 +179,11 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E6CFC);
    MenuDrawSlotResourceSprites idiom in menu/main/misc11_r2_b) is 88.62 / 608 / 152 - slightly
    worse, so the inline paren form stays. The residual is still the mirrored addu operand order
    in the loop bodies and where the prim-base pair lands.
+   Round 599 (this tree): re-measured 88.75 / 608 / 152 on this body. One new spelling measured:
+   keeping the primOffset local but inlining the prim base at the argument,
+   (POLY_FT4*)((u8*)(primOffset + (u32)g_Menu->pPrimBuffer) + ...), is 82.95 / 608 / 152 with 68
+   differing lines - the base does move into the middle of the argument evaluation, but the whole
+   counter/prim register plan collapses, so BOTH locals stay. Park closed.
 void func_801E6CFC(u8 index, u8* pEntry) {
     u8* pPrims;
     s32 primOffset;
@@ -1105,6 +1110,7 @@ void MenuReadPcFile(char* pName, char* pBuffer, int len) {
 // argument of the 0x18 ArchiveReadFileFromCdSector call (so the value is needed in a
 // register) is BYTE-IDENTICAL to the plain literal 0 - cc1 const-propagates the zero
 // through argument use as well. Park stays closed.
+// Round 599 (this tree): re-measured 98.39 / 768 / 192 on this body, unchanged. Three residual clusters, not two: (a) the 0x15 query's pStat address load still comes BEFORE move a1,zero where retail has the argument first; (b) at the 0x18 read, retail has move a3,zero before the lui/lw of g_ArchiveTable, ours after; (c) the missing move s0,zero (the whole 4-byte gap). (a) one new spelling measured this round: the embedded assignment as the third argument, ret = CdControlB(0x15, 0, pStat = g_MenuCdStatusTable) - gcc still emits la s0 before move a1,zero, same 98.39 / 768 / 192, so the store's position is not source-order controlled. (c) also re-tested as an embedded assignment in the 5th argument of the read (... , 0, result = 0): byte-identical, cc1 const-propagates the zero and deletes the store. Park stays closed.
 /*
 s32 func_801E93A0(s32 disc) {
     MenuSectorHeader header;
@@ -1180,5 +1186,7 @@ s32 func_801E93A0(s32 disc) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E93A0);
+
+
 
 
