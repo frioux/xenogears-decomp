@@ -1019,59 +1019,12 @@ void func_80089C78(void) {
         }
     }
 }*/
-/* 95.46% (612 bytes, retail 612): every instruction and every branch matches - the
-//    switch, its cross-jumped case 4-6 / case 7 body, the 32-entry trail copy and the
-//    0x1820 tail - and the ONLY differing lines outside the prologue are the label
-//    spellings (retail names jtbl_800704E0, this unit owns its table, so diff_func
-//    prints .rodata; the .L branch targets are named in retail and function+offset
-//    here). So a prologue fix converts this function outright.
-//    RESIDUAL - the shared head of this unit's three slot init functions
-//    (func_8008A5B8, WorldMapInitPartyActorSlotSprite, this one): retail emits
-//    `addiu a1,0x100 / sll a2,a0,0x7 / li v0,0x100 / sw v0,0x10(sp) / li v0,0x40 /
-//    lui a0(anim) / lui v1(g_WorldMapSlots) / li a3,0x140 / sw ra / sw s0 /
-//    sw v0,0x14(sp) / addu s0,v1,a2 / jal / addiu a2,zero,0x1E0`, i.e. the index
-//    shift sits in the THIRD-ARGUMENT register at insn 3 and the base in a temp v1,
-//    which pushes `li a2,0x1E0` into the jal delay slot. Our cc1 shifts into v1
-//    (insn 6), loads the base into v0 and leaves the addu in the slot. Causality runs
-//    from the register choice: sll and li a2 are both a2 in retail, so the constant
-//    cannot be scheduled before the addu. Everything from `move a0,v0` on is
-//    byte-identical.
-//    The shift position is source-independent: misc11_b WorldMapInitPartyActorSprite2
-//    (matched, same 6-line head, XenoWorldMap) compiles to `sll v1` at insn 3 with
-//    the base loaded straight into s0 and the addu in the slot, and this unit's
-//    WorldMapInitPartyActorSlotSprite retail is the same shape - so retail's a2 here is a per-function
-//    allocator outcome, not a different spelling.
-//    Measured identical at 95.46 this round (round 452 line): the park's
-//    (u8*)g_WorldMapSlots + index * 0x80, "(WorldMapActor*)g_WorldMapSlots + index",
-//    a separate s32 offset local, and &g_WorldMapSlots[index]. Older measurements:
-//    cdk -O2 71.79, gcc 2.7.2 -O3 95.46, a 4-minute permuter run base 535 best 535.
-//    Two VOLATILE casts below are load-bearing, not debris:
-//    (1) the s16 store of `angle` is what makes gcc re-read it with `lh` for
-//    drawAngle (retail: sh 0x48, lh 0x48, sw 0x5C); without it gcc folds the re-read
-//    into sll/sra and the function comes out 4 bytes short.
-//    (2) the s32 store of x in the case 1-3 body stops gcc sinking that store below
-//    the g_WorldMapPlayerPositionZ load, giving retail's lw/nop/sw order.
-//    The head reads g_GameState.fieldScriptMemory[0]/[1] (0x1930/0x1932), not
-//    worldMapPosX/PosZ, while the tail writes 0x1820/0x1822.
-//    Round 468 re-measured 95.46% / 612 bytes / 153 insns: the jtbl/.L label
-//    spellings plus the same 12-line head, nothing else. Compiling this unit's own
-//    .i with the unit's cc1 plus -fschedule-insns (a diagnostic, not a preset flag)
-//    gives the identical 95.46 and the same `sll $3` / base `$2` in cc1's own
-//    output, so sched1 is not what decides the head's registers; register
-//    assignment runs before sched2, so the store placement is a consequence.
-//    Round 481 re-measured 95.46% / 612 bytes and closed the remaining question
-//    about the head: it is BODY-DEPENDENT, not a fixed per-function tie. Cutting
-//    this body down to the alloc call alone moves the base to `s0` (coalesced into
-//    the sum) and the shift to `v0`, while the full body gives base `v0` / shift
-//    `v1`; retail wants base `v1` / shift `a2`. The mechanism is visible in the
-//    same probe: retail's base is `v1` only because `v0` still holds the `li v0,64`
-//    of the sixth stack argument when the base is loaded (retail stores it at insn
-//    14, we store it at insn 9), and that store's position is a sched2 consequence
-//    of the register set, so cause and effect cannot be separated from source.
-//    The body compiles instruction-for-instruction identical, so there is nothing
-//    in it to move. See func_8008A5B8 below for the spellings measured this round.
-// */
-// Round 555: re-measured from a fresh unpark, 95.46% / 612 bytes / 153 insns - unchanged, and the only real residual is still the 12-line head described above (the rest of the diff is jtbl_800704E0 vs .rodata plus .L spelling). No new spelling was tried this round: the head is the documented body-dependent allocator WAR tie and the permuter has already run on it (base 535 best 535).
+// 100.00% (612 bytes, retail 612). The head's register contest (retail's `sll a2` /
+// base `v1` against the scalar spelling's `sll v0` / base `v0`) is decided by reading the
+// anim file as an ARRAY ELEMENT - see g_WorldMapPartyActorAnimFileSets' comment above.
+// Two volatile casts are load-bearing: the s16 store of `angle` makes gcc re-read it with
+// `lh` for drawAngle, and the s32 store of x in case 1-3 stops gcc sinking it below the
+// g_WorldMapPlayerPositionZ load.
 s32 func_8008A2C8(s32 index) {
     WorldMapPlayer* pActor;
     WorldMapTrail* pTrail;
