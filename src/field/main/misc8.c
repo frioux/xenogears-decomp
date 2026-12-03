@@ -1458,6 +1458,31 @@ typedef struct {
 // ride is $s0, which retail chains out of the dead stepX - and global-alloc cannot
 // join two non-adjacent live ranges. Allocator tie; do not reopen without a new
 // lever.
+// PARKED R615 97.16% (1436 bytes / 359 insns vs retail 1432 / 358) - unparked and
+// re-measured LIVE, unchanged from R566/R575. Three carrier spellings measured this
+// round; none is better, but one changes what this function is waiting on:
+// (A) 's16 dy' assigned at the delta.y site and used in the angle = 96.24 / 1448 / 362
+//     with $s8 in the prologue - the R461/R510 result, reproduced on the R566 body.
+// (B) a FRESH 's32 dyCarrier' local = 96.63 / 1440 / 360: the carrier lands in $s7 and
+//     pushes actorIndex to $s8, so an SImode carrier is two instructions cheaper than
+//     an HImode one and still costs a saved word.
+// (C) the carrier REUSING the 'angle' variable (angle = target.y - track.y; delta.vy =
+//     angle; then '... - angle - 0x800') = 96.01 / 1432 / 358 - RETAIL'S EXACT SIZE, so
+//     358 insns is reachable - but it costs 174 differing lines, because with a carrier
+//     in the body cc1 narrows the whole difference to HImode ('lh a0,82(v0)' where
+//     retail has 'lhu v0,82(v0)' then 'sll a0,a0,0x10' then 'sra s0,a0,0x10') and the
+//     register map permutes to pActor $s1 / triMaterial $s2 / distance $s0 / angle $s2.
+// WHAT THIS SETTLES: the register that frees up is chosen by allocno priority, not by
+// the source variable. (B) leaves $s0 (dead stepX) and $s1 (dead triMaterial) both
+// unused inside the carrier's range yet still hands the carrier $s7; (C) gets the
+// carrier into $s2 only because def'ing 'angle' early reshuffles the priority order.
+// So retail's $s0-out-of-stepX cannot be requested from C, and gcc 2.7.2 -O2 will not
+// share the carrier with the angle allocno it dies in (lever
+// j-a-call-crossing-narrow-delta-always-costs-a-new-saved-register). Do not reopen
+// without a global-alloc control, e.g. a compiler whose REG_ALLOC_ORDER or priority
+// differs - this is now a compiler question, not a C question.
+// Unchanged residuals: the 0x400000 arm's vx/rotation/vz interleave is reorg, and the
+// surplus instruction makes the g_FieldActors base land in $a0 where retail has $a1.
 /*
 void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     IVEC3 moveVec;
@@ -1590,7 +1615,6 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80082620);
-
 
 
 
