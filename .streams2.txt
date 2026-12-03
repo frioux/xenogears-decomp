@@ -1,0 +1,1053 @@
+=== expected/asm/battle/main/misc30.s.o
+addiu	sp,sp,-40
+sw	s2,24(sp)
+move	s2,a0
+lui	a0,0x0
+4b8: R_MIPS_HI16	D_800C3614
+lh	v0,0(a0)
+4bc: R_MIPS_LO16	D_800C3614
+lhu	v1,0(a0)
+4c0: R_MIPS_LO16	D_800C3614
+sw	ra,36(sp)
+sw	s4,32(sp)
+sw	s3,28(sp)
+sw	s1,20(sp)
+beqz	v0,<func_800B9508+0x3c>
+sw	s0,16(sp)
+addiu	v0,v1,-1
+j <.L800B9814+0x2f8>
+4e0: R_MIPS_26	.text
+sh	v0,0(a0)
+4e4: R_MIPS_LO16	D_800C3614
+lui	v0,0x0
+4e8: R_MIPS_HI16	g_BattleStateWork
+lui	s4,0x0
+4ec: R_MIPS_HI16	g_BattleCommandRowIndex
+lw	v1,0(s4)
+4f0: R_MIPS_LO16	g_BattleCommandRowIndex
+addiu	s3,v0,0
+4f4: R_MIPS_LO16	g_BattleStateWork
+sll	v0,v1,0x3
+addu	v0,v0,v1
+sll	v0,v0,0x3
+addu	v0,v0,s3
+lbu	s1,383(v0)
+nop
+addiu	v1,s1,-243
+sltiu	v0,v1,13
+beqz	v0,<.L800B9814+0xe0>
+lui	v0,0x0
+51c: R_MIPS_HI16	jtbl_80070A48
+addiu	v0,v0,0
+520: R_MIPS_LO16	jtbl_80070A48
+sll	v1,v1,0x2
+addu	v1,v1,v0
+lw	v0,0(v1)
+nop
+jr	v0
+nop
+
+0000053c <.L800B9598>:
+move	a0,s2
+jal	
+540: R_MIPS_26	func_800B9284
+move	a1,s1
+j <.L800B9814+0x2e8>
+548: R_MIPS_26	.text
+lui	v1,0x0
+54c: R_MIPS_HI16	g_BattleCommandRowIndex
+
+00000550 <.L800B95AC>:
+move	a0,s2
+jal	
+554: R_MIPS_26	SpritePlayAnimation
+li	a1,5
+jal	
+55c: R_MIPS_26	BattleBeginAnimTask
+move	a0,zero
+j <.L800B9814+0x2f8>
+564: R_MIPS_26	.text
+nop
+
+0000056c <.L800B95C8>:
+move	a0,s2
+jal	
+570: R_MIPS_26	SpriteSetCallback
+move	a1,zero
+lui	v0,0x0
+578: R_MIPS_HI16	g_BattleState
+lw	v1,0(v0)
+57c: R_MIPS_LO16	g_BattleState
+li	v0,1
+jal	
+584: R_MIPS_26	func_800C0314
+sb	v0,72(v1)
+bnez	v0,<.L800B9654+0x4>
+lui	s0,0x0
+590: R_MIPS_HI16	g_BattleState
+lw	a1,168(s2)
+nop
+srl	v0,a1,0x1c
+andi	v0,v0,0x3
+bnez	v0,<.L800B9814+0x2f8>
+lui	a0,0x0
+5a8: R_MIPS_HI16	g_BattleStateWork
+addiu	a0,a0,0
+5ac: R_MIPS_LO16	g_BattleStateWork
+lw	v1,172(s2)
+srl	v0,a1,0x1e
+andi	v1,v1,0x3
+sll	v1,v1,0x2
+or	v1,v1,v0
+sll	v0,v1,0x3
+subu	v0,v0,v1
+sll	v0,v0,0x2
+addu	v0,v0,a0
+lbu	v0,7(v0)
+nop
+bnez	v0,<.L800B9814+0x2f8>
+nop
+lb	a1,176(s2)
+jal	
+5e8: R_MIPS_26	SpritePlayAnimation
+move	a0,s2
+j <.L800B9814+0x2f8>
+5f0: R_MIPS_26	.text
+nop
+
+000005f8 <.L800B9654>:
+lui	s0,0x0
+5f8: R_MIPS_HI16	g_BattleState
+lw	v0,0(s0)
+5fc: R_MIPS_LO16	g_BattleState
+nop
+sb	zero,72(v0)
+lw	v0,0(s0)
+608: R_MIPS_LO16	g_BattleState
+nop
+lw	a0,32(v0)
+jal	
+614: R_MIPS_26	BattleSetCurrentActorSprite
+nop
+move	s2,v0
+jal	
+620: R_MIPS_26	BattleCollectRowActorsAndLinkTarget
+move	a0,s2
+move	a0,s2
+lui	a1,0x0
+62c: R_MIPS_HI16	BattleApplyStateStep
+jal	
+630: R_MIPS_26	SpriteSetCallback
+addiu	a1,a1,0
+634: R_MIPS_LO16	BattleApplyStateStep
+jal	
+638: R_MIPS_26	BattleSetStateStep
+li	a0,5
+lw	v0,0(s0)
+640: R_MIPS_LO16	g_BattleState
+lui	v1,0x0
+644: R_MIPS_HI16	g_BattleStateWork
+lw	a0,36(v0)
+addiu	v1,v1,0
+64c: R_MIPS_LO16	g_BattleStateWork
+sll	v0,a0,0x3
+subu	v0,v0,a0
+sll	v0,v0,0x2
+addu	a0,v0,v1
+lh	v1,2(s2)
+lhu	v0,14(a0)
+nop
+bne	v1,v0,<.L800B9654+0xa0>
+lui	v0,0x0
+670: R_MIPS_HI16	g_BattleState
+lh	v1,10(s2)
+lhu	v0,16(a0)
+nop
+bne	v1,v0,<.L800B9654+0xa0>
+lui	v0,0x0
+684: R_MIPS_HI16	g_BattleState
+jal	
+688: R_MIPS_26	BattleApplyStateStep
+move	a0,s2
+j <.L800B9814+0x2f8>
+690: R_MIPS_26	.text
+nop
+lw	a0,0(v0)
+698: R_MIPS_LO16	g_BattleState
+lui	a1,0x0
+69c: R_MIPS_HI16	g_BattleStateWork
+lw	v1,36(a0)
+addiu	a1,a1,0
+6a4: R_MIPS_LO16	g_BattleStateWork
+sll	v0,v1,0x3
+subu	v0,v0,v1
+sll	v0,v0,0x2
+addu	v0,v0,a1
+lhu	v0,14(v0)
+nop
+sh	v0,160(s2)
+lw	v1,36(a0)
+move	a0,s2
+sll	v0,v1,0x3
+subu	v0,v0,v1
+sll	v0,v0,0x2
+addu	v0,v0,a1
+lhu	v0,16(v0)
+li	a1,4
+sh	zero,162(a0)
+jal	
+6e8: R_MIPS_26	SpritePlayAnimation
+sh	v0,164(a0)
+j <.L800B9814+0x2f8>
+6f0: R_MIPS_26	.text
+nop
+
+000006f8 <.L800B9754>:
+lui	a1,0x0
+6f8: R_MIPS_HI16	g_BattleState
+li	v0,1
+lw	v1,0(a1)
+700: R_MIPS_LO16	g_BattleState
+lui	s0,0x0
+704: R_MIPS_HI16	g_BattleCommandRowIndex
+sb	v0,72(v1)
+lui	v1,0x0
+70c: R_MIPS_HI16	g_BattleStateWork
+lw	a0,0(s0)
+710: R_MIPS_LO16	g_BattleCommandRowIndex
+addiu	v1,v1,0
+714: R_MIPS_LO16	g_BattleStateWork
+sll	v0,a0,0x3
+addu	v0,v0,a0
+sll	v0,v0,0x3
+addu	v0,v0,v1
+lhu	v0,370(v0)
+nop
+bnez	v0,<.L800B97B8+0x48>
+move	a0,s2
+lw	v0,0(a1)
+738: R_MIPS_LO16	g_BattleState
+jal	
+73c: R_MIPS_26	BattleSetActorTargetFromPathPosition
+sb	zero,72(v0)
+move	a0,s2
+lui	a1,0x0
+748: R_MIPS_HI16	BattleApplyStateStep
+jal	
+74c: R_MIPS_26	SpriteSetCallback
+addiu	a1,a1,0
+750: R_MIPS_LO16	BattleApplyStateStep
+j <.L800B97B8+0x48>
+754: R_MIPS_26	.text
+nop
+
+0000075c <.L800B97B8>:
+move	a0,s2
+move	a1,zero
+lui	v0,0x0
+764: R_MIPS_HI16	g_BattleState
+lw	v1,0(v0)
+768: R_MIPS_LO16	g_BattleState
+li	v0,1
+jal	
+770: R_MIPS_26	SpriteSetCallback
+sb	v0,72(v1)
+lui	v1,0x0
+778: R_MIPS_HI16	g_BattleStateWork
+lui	s0,0x0
+77c: R_MIPS_HI16	g_BattleCommandRowIndex
+lw	a0,0(s0)
+780: R_MIPS_LO16	g_BattleCommandRowIndex
+addiu	v1,v1,0
+784: R_MIPS_LO16	g_BattleStateWork
+sll	v0,a0,0x3
+addu	v0,v0,a0
+sll	v0,v0,0x3
+addu	v0,v0,v1
+lhu	a1,370(v0)
+jal	
+79c: R_MIPS_26	SpriteSetFieldB0
+move	a0,s2
+lw	v0,0(s0)
+7a4: R_MIPS_LO16	g_BattleCommandRowIndex
+nop
+addiu	v0,v0,1
+j <.L800B9814+0x2f8>
+7b0: R_MIPS_26	.text
+sw	v0,0(s0)
+7b4: R_MIPS_LO16	g_BattleCommandRowIndex
+
+000007b8 <.L800B9814>:
+move	a0,s2
+move	a1,zero
+lui	v0,0x0
+7c0: R_MIPS_HI16	g_BattleState
+lw	v1,0(v0)
+7c4: R_MIPS_LO16	g_BattleState
+li	v0,1
+jal	
+7cc: R_MIPS_26	SpriteSetCallback
+sb	v0,72(v1)
+lui	v1,0x0
+7d4: R_MIPS_HI16	g_BattleStateWork
+lui	s1,0x0
+7d8: R_MIPS_HI16	g_BattleCommandRowIndex
+lw	a0,0(s1)
+7dc: R_MIPS_LO16	g_BattleCommandRowIndex
+addiu	v1,v1,0
+7e0: R_MIPS_LO16	g_BattleStateWork
+sll	v0,a0,0x3
+addu	v0,v0,a0
+sll	v0,v0,0x3
+addu	v0,v0,v1
+lhu	v0,370(v0)
+nop
+sll	v0,v0,0x2
+addu	v0,v0,v1
+li	v1,0x8c8c
+addu	v0,v0,v1
+lw	s0,0(v0)
+lw	v1,124(s2)
+lw	v0,36(s0)
+nop
+sw	v0,36(s2)
+lw	v0,124(s0)
+nop
+lwl	a0,17(v0)
+lwr	a0,14(v0)
+nop
+swl	a0,17(v1)
+swr	a0,14(v1)
+lui	v1,0x4000
+lw	v0,60(s2)
+lw	a0,32(s2)
+or	v0,v0,v1
+sw	v0,60(s2)
+lw	a0,44(a0)
+jal	
+854: R_MIPS_26	HeapFree
+nop
+lw	v0,32(s0)
+nop
+lw	a0,44(v0)
+jal	
+868: R_MIPS_26	HeapGetNextBlockHeader
+nop
+move	a0,v0
+jal	
+874: R_MIPS_26	HeapAlloc
+move	a1,zero
+lw	v1,0(s1)
+87c: R_MIPS_LO16	g_BattleCommandRowIndex
+lw	a0,32(s2)
+addiu	v1,v1,1
+sw	v0,44(a0)
+sw	v0,48(a0)
+j <.L800B9814+0x2f8>
+890: R_MIPS_26	.text
+sw	v1,0(s1)
+894: R_MIPS_LO16	g_BattleCommandRowIndex
+move	a0,s2
+lw	s0,116(s2)
+lui	v0,0x0
+8a0: R_MIPS_HI16	D_800C3626
+jal	
+8a4: R_MIPS_26	BattleSetSpriteTemplate
+sh	zero,0(v0)
+8a8: R_MIPS_LO16	D_800C3626
+move	a0,s2
+lui	a1,0x0
+8b0: R_MIPS_HI16	BattleApplyStateStep
+jal	
+8b4: R_MIPS_26	SpriteSetCallback
+addiu	a1,a1,0
+8b8: R_MIPS_LO16	BattleApplyStateStep
+lw	v0,0(s4)
+8bc: R_MIPS_LO16	g_BattleCommandRowIndex
+nop
+sll	v1,v0,0x3
+addu	v1,v1,v0
+sll	v1,v1,0x3
+addu	v1,v1,s3
+lw	a0,168(s0)
+lw	v0,172(s0)
+srl	a0,a0,0x1e
+andi	v0,v0,0x3
+sll	v0,v0,0x2
+or	v0,v0,a0
+addu	v1,v1,v0
+lw	a0,124(s2)
+lbu	v0,336(v1)
+nop
+sw	v0,8(a0)
+lw	v0,36(s2)
+nop
+lw	a0,0(v0)
+jal	
+90c: R_MIPS_26	SpriteAnimPackageTestFlag8000
+nop
+bnez	v0,<.L800B9814+0x288>
+move	a0,s2
+slti	v0,s1,16
+bnez	v0,<.L800B9814+0x1f8>
+lui	v0,0x0
+924: R_MIPS_HI16	g_BattleSedsLoaded
+addiu	a1,s1,-16
+lui	a0,0x0
+92c: R_MIPS_HI16	D_800C3630
+addiu	a0,a0,0
+930: R_MIPS_LO16	D_800C3630
+lw	v0,168(s2)
+lw	v1,172(s2)
+srl	v0,v0,0x1e
+andi	v1,v1,0x3
+sll	v1,v1,0x2
+or	v1,v1,v0
+sll	v0,v1,0x3
+subu	v0,v0,v1
+sll	v0,v0,0x2
+addu	v0,v0,s3
+lbu	v1,6(v0)
+lui	v0,0x0
+960: R_MIPS_HI16	D_800C3648
+addiu	v0,v0,0
+964: R_MIPS_LO16	D_800C3648
+sll	v1,v1,0x1
+addu	a0,v1,a0
+addu	v1,v1,v0
+lh	a0,0(a0)
+lh	v0,0(v1)
+addu	a1,a1,a0
+slt	v0,a1,v0
+bnez	v0,<.L800B9814+0x1d8>
+li	v0,28
+li	v0,17
+sb	v0,175(s2)
+move	a0,a1
+jal	
+998: R_MIPS_26	BattleActorWaitFramesWithCallback
+move	a1,s2
+jal	
+9a0: R_MIPS_26	BattleSetPendingCommand
+move	a0,s2
+j <.L800B9814+0x2dc>
+9a8: R_MIPS_26	.text
+lui	v0,0x0
+9ac: R_MIPS_HI16	g_BattleState
+lbu	v0,0(v0)
+9b0: R_MIPS_LO16	g_BattleSedsLoaded
+nop
+bnez	v0,<.L800B9814+0x23c>
+move	s0,s1
+lui	s1,0x0
+9c0: R_MIPS_HI16	g_BattleActorArchiveBuffer
+lw	v0,0(s1)
+9c4: R_MIPS_LO16	g_BattleActorArchiveBuffer
+nop
+beqz	v0,<.L800B9814+0x240>
+lui	a0,0x0
+9d0: R_MIPS_HI16	g_BattleState
+jal	
+9d4: R_MIPS_26	BattleWaitArchiveSync
+nop
+jal	
+9dc: R_MIPS_26	BattleLoadSoundSeds
+nop
+lw	a1,0(s1)
+9e4: R_MIPS_LO16	g_BattleActorArchiveBuffer
+move	a0,s2
+jal	
+9ec: R_MIPS_26	SpriteSetSpecialAnimFile
+sw	v0,80(s2)
+lui	a0,0x0
+9f4: R_MIPS_HI16	g_BattleState
+lw	v1,168(s2)
+lw	v0,172(s2)
+lw	a0,0(a0)
+a00: R_MIPS_LO16	g_BattleState
+srl	v1,v1,0x1e
+andi	v0,v0,0x3
+sll	v0,v0,0x2
+lw	a0,32(a0)
+or	v0,v0,v1
+bne	a0,v0,<.L800B9814+0x278>
+move	a0,s2
+jal	
+a20: R_MIPS_26	SpritePlayAnimation
+nor	a1,zero,s0
+j <.L800B9814+0x2dc>
+a28: R_MIPS_26	.text
+lui	v0,0x0
+a2c: R_MIPS_HI16	g_BattleState
+jal	
+a30: R_MIPS_26	SpritePlayAnimation
+move	a1,s0
+j <.L800B9814+0x2dc>
+a38: R_MIPS_26	.text
+lui	v0,0x0
+a3c: R_MIPS_HI16	g_BattleState
+jal	
+a40: R_MIPS_26	SpritePlayAnimation
+move	a1,s1
+li	a1,1
+lw	v0,168(s2)
+lw	a0,172(s2)
+srl	v0,v0,0x1e
+andi	a0,a0,0x3
+sll	a0,a0,0x2
+or	a0,a0,v0
+lw	v0,116(s2)
+sllv	a0,a1,a0
+lw	v1,168(v0)
+lw	v0,172(v0)
+srl	v1,v1,0x1e
+andi	v0,v0,0x3
+sll	v0,v0,0x2
+or	v0,v0,v1
+sllv	a1,a1,v0
+jal	
+a88: R_MIPS_26	func_800BC460
+or	a0,a0,a1
+lui	v0,0x0
+a90: R_MIPS_HI16	g_BattleState
+lw	v0,0(v0)
+a94: R_MIPS_LO16	g_BattleState
+lui	v1,0x0
+a98: R_MIPS_HI16	g_BattleCommandRowIndex
+sb	zero,72(v0)
+lw	v0,0(v1)
+aa0: R_MIPS_LO16	g_BattleCommandRowIndex
+nop
+addiu	v0,v0,1
+sw	v0,0(v1)
+aac: R_MIPS_LO16	g_BattleCommandRowIndex
+lw	ra,36(sp)
+lw	s4,32(sp)
+lw	s3,28(sp)
+lw	s2,24(sp)
+lw	s1,20(sp)
+lw	s0,16(sp)
+addiu	sp,sp,40
+jr	ra
+nop
+
+=== build/src/battle/main/misc30.c.o
+addiu	sp,sp,-40
+sw	s2,24(sp)
+move	s2,a0
+lui	a0,0x0
+38: R_MIPS_HI16	D_800C3614
+lh	v0,0(a0)
+3c: R_MIPS_LO16	D_800C3614
+lhu	v1,0(a0)
+40: R_MIPS_LO16	D_800C3614
+sw	ra,36(sp)
+sw	s4,32(sp)
+sw	s3,28(sp)
+sw	s1,20(sp)
+beqz	v0,<func_800B9508+0x3c>
+sw	s0,16(sp)
+addiu	v0,v1,-1
+j <func_800B9508+0x604>
+60: R_MIPS_26	.text
+sh	v0,0(a0)
+64: R_MIPS_LO16	D_800C3614
+lui	s4,0x0
+68: R_MIPS_HI16	g_BattleCommandRowIndex
+lui	v0,0x0
+6c: R_MIPS_HI16	g_BattleStateWork
+lw	v1,0(s4)
+70: R_MIPS_LO16	g_BattleCommandRowIndex
+addiu	s3,v0,0
+74: R_MIPS_LO16	g_BattleStateWork
+sll	v0,v1,0x3
+addu	v0,v0,v1
+sll	v0,v0,0x3
+addu	v0,v0,s3
+lbu	s1,383(v0)
+nop
+addiu	v1,s1,-243
+sltiu	v0,v1,13
+beqz	v0,<func_800B9508+0x3ec>
+lui	v0,0x0
+9c: R_MIPS_HI16	.rodata
+addiu	v0,v0,0
+a0: R_MIPS_LO16	.rodata
+sll	v1,v1,0x2
+addu	v1,v1,v0
+lw	v0,0(v1)
+nop
+jr	v0
+nop
+move	a0,s2
+jal	
+c0: R_MIPS_26	func_800B9284
+move	a1,s1
+j <func_800B9508+0x5f4>
+c8: R_MIPS_26	.text
+lui	v1,0x0
+cc: R_MIPS_HI16	g_BattleCommandRowIndex
+move	a0,s2
+jal	
+d4: R_MIPS_26	SpritePlayAnimation
+li	a1,5
+jal	
+dc: R_MIPS_26	BattleBeginAnimTask
+move	a0,zero
+j <func_800B9508+0x604>
+e4: R_MIPS_26	.text
+nop
+move	a0,s2
+jal	
+f0: R_MIPS_26	SpriteSetCallback
+move	a1,zero
+lui	v0,0x0
+f8: R_MIPS_HI16	g_BattleState
+lw	v1,0(v0)
+fc: R_MIPS_LO16	g_BattleState
+li	v0,1
+jal	
+104: R_MIPS_26	func_800C0314
+sb	v0,72(v1)
+bnez	v0,<func_800B9508+0x150>
+lui	s0,0x0
+110: R_MIPS_HI16	g_BattleState
+lui	v0,0x0
+114: R_MIPS_HI16	g_BattleStateWork
+lw	v1,168(s2)
+addiu	a0,v0,0
+11c: R_MIPS_LO16	g_BattleStateWork
+srl	v0,v1,0x1c
+andi	v0,v0,0x3
+bnez	v0,<func_800B9508+0x604>
+srl	v1,v1,0x1e
+lw	v0,172(s2)
+nop
+andi	v0,v0,0x3
+sll	v0,v0,0x2
+or	a3,v1,v0
+sll	v0,a3,0x3
+subu	v0,v0,a3
+sll	v0,v0,0x2
+addu	v0,v0,a0
+lbu	v0,7(v0)
+nop
+bnez	v0,<func_800B9508+0x604>
+nop
+lb	a1,176(s2)
+jal	
+168: R_MIPS_26	SpritePlayAnimation
+move	a0,s2
+j <func_800B9508+0x604>
+170: R_MIPS_26	.text
+nop
+lui	s0,0x0
+178: R_MIPS_HI16	g_BattleState
+lw	v0,0(s0)
+17c: R_MIPS_LO16	g_BattleState
+nop
+sb	zero,72(v0)
+lw	v0,0(s0)
+188: R_MIPS_LO16	g_BattleState
+nop
+lw	a0,32(v0)
+jal	
+194: R_MIPS_26	BattleSetCurrentActorSprite
+nop
+move	s2,v0
+jal	
+1a0: R_MIPS_26	BattleCollectRowActorsAndLinkTarget
+move	a0,s2
+move	a0,s2
+lui	a1,0x0
+1ac: R_MIPS_HI16	BattleApplyStateStep
+jal	
+1b0: R_MIPS_26	SpriteSetCallback
+addiu	a1,a1,0
+1b4: R_MIPS_LO16	BattleApplyStateStep
+jal	
+1b8: R_MIPS_26	BattleSetStateStep
+li	a0,5
+lw	v0,0(s0)
+1c0: R_MIPS_LO16	g_BattleState
+lui	v1,0x0
+1c4: R_MIPS_HI16	g_BattleStateWork
+lw	a0,36(v0)
+addiu	v1,v1,0
+1cc: R_MIPS_LO16	g_BattleStateWork
+sll	v0,a0,0x3
+subu	v0,v0,a0
+sll	v0,v0,0x2
+addu	a0,v0,v1
+lh	v1,2(s2)
+lhu	v0,14(a0)
+nop
+bne	v1,v0,<func_800B9508+0x1ec>
+lui	v0,0x0
+1f0: R_MIPS_HI16	g_BattleState
+lh	v1,10(s2)
+lhu	v0,16(a0)
+nop
+bne	v1,v0,<func_800B9508+0x1ec>
+lui	v0,0x0
+204: R_MIPS_HI16	g_BattleState
+jal	
+208: R_MIPS_26	BattleApplyStateStep
+move	a0,s2
+j <func_800B9508+0x604>
+210: R_MIPS_26	.text
+nop
+lw	a0,0(v0)
+218: R_MIPS_LO16	g_BattleState
+lui	a1,0x0
+21c: R_MIPS_HI16	g_BattleStateWork
+lw	v1,36(a0)
+addiu	a1,a1,0
+224: R_MIPS_LO16	g_BattleStateWork
+sll	v0,v1,0x3
+subu	v0,v0,v1
+sll	v0,v0,0x2
+addu	v0,v0,a1
+lhu	v0,14(v0)
+nop
+sh	v0,160(s2)
+lw	v1,36(a0)
+move	a0,s2
+sll	v0,v1,0x3
+subu	v0,v0,v1
+sll	v0,v0,0x2
+addu	v0,v0,a1
+lhu	v0,16(v0)
+li	a1,4
+sh	zero,162(a0)
+jal	
+268: R_MIPS_26	SpritePlayAnimation
+sh	v0,164(a0)
+j <func_800B9508+0x604>
+270: R_MIPS_26	.text
+nop
+lui	a1,0x0
+278: R_MIPS_HI16	g_BattleState
+li	v0,1
+lw	v1,0(a1)
+280: R_MIPS_LO16	g_BattleState
+lui	s0,0x0
+284: R_MIPS_HI16	g_BattleCommandRowIndex
+sb	v0,72(v1)
+lui	v1,0x0
+28c: R_MIPS_HI16	g_BattleStateWork
+lw	a0,0(s0)
+290: R_MIPS_LO16	g_BattleCommandRowIndex
+addiu	v1,v1,0
+294: R_MIPS_LO16	g_BattleStateWork
+sll	v0,a0,0x3
+addu	v0,v0,a0
+sll	v0,v0,0x3
+addu	v0,v0,v1
+lhu	v0,370(v0)
+nop
+bnez	v0,<func_800B9508+0x2f8>
+move	a0,s2
+lw	v0,0(a1)
+2b8: R_MIPS_LO16	g_BattleState
+jal	
+2bc: R_MIPS_26	BattleSetActorTargetFromPathPosition
+sb	zero,72(v0)
+move	a0,s2
+lui	a1,0x0
+2c8: R_MIPS_HI16	BattleApplyStateStep
+jal	
+2cc: R_MIPS_26	SpriteSetCallback
+addiu	a1,a1,0
+2d0: R_MIPS_LO16	BattleApplyStateStep
+j <func_800B9508+0x2f8>
+2d4: R_MIPS_26	.text
+nop
+move	a0,s2
+move	a1,zero
+lui	v0,0x0
+2e4: R_MIPS_HI16	g_BattleState
+lw	v1,0(v0)
+2e8: R_MIPS_LO16	g_BattleState
+li	v0,1
+jal	
+2f0: R_MIPS_26	SpriteSetCallback
+sb	v0,72(v1)
+lui	s0,0x0
+2f8: R_MIPS_HI16	g_BattleCommandRowIndex
+lui	v1,0x0
+2fc: R_MIPS_HI16	g_BattleStateWork
+lw	a0,0(s0)
+300: R_MIPS_LO16	g_BattleCommandRowIndex
+addiu	v1,v1,0
+304: R_MIPS_LO16	g_BattleStateWork
+sll	v0,a0,0x3
+addu	v0,v0,a0
+sll	v0,v0,0x3
+addu	v0,v0,v1
+lhu	a1,370(v0)
+jal	
+31c: R_MIPS_26	SpriteSetFieldB0
+move	a0,s2
+lw	v0,0(s0)
+324: R_MIPS_LO16	g_BattleCommandRowIndex
+nop
+addiu	v0,v0,1
+j <func_800B9508+0x604>
+330: R_MIPS_26	.text
+sw	v0,0(s0)
+334: R_MIPS_LO16	g_BattleCommandRowIndex
+move	a0,s2
+move	a1,zero
+lui	v0,0x0
+340: R_MIPS_HI16	g_BattleState
+lw	v1,0(v0)
+344: R_MIPS_LO16	g_BattleState
+li	v0,1
+jal	
+34c: R_MIPS_26	SpriteSetCallback
+sb	v0,72(v1)
+lui	s1,0x0
+354: R_MIPS_HI16	g_BattleCommandRowIndex
+lui	v1,0x0
+358: R_MIPS_HI16	g_BattleStateWork
+lw	a0,0(s1)
+35c: R_MIPS_LO16	g_BattleCommandRowIndex
+addiu	v1,v1,0
+360: R_MIPS_LO16	g_BattleStateWork
+sll	v0,a0,0x3
+addu	v0,v0,a0
+sll	v0,v0,0x3
+addu	v0,v0,v1
+lhu	a2,370(v0)
+nop
+sll	v0,a2,0x2
+addu	v0,v0,v1
+li	v1,0x8c8c
+addu	v0,v0,v1
+lw	s0,0(v0)
+lw	v1,124(s2)
+lw	v0,36(s0)
+nop
+sw	v0,36(s2)
+lw	v0,124(s0)
+nop
+lwl	a0,17(v0)
+lwr	a0,14(v0)
+nop
+swl	a0,17(v1)
+swr	a0,14(v1)
+lui	v1,0x4000
+lw	v0,60(s2)
+lw	a0,32(s2)
+or	v0,v0,v1
+sw	v0,60(s2)
+lw	a0,44(a0)
+jal	
+3d4: R_MIPS_26	HeapFree
+nop
+lw	v0,32(s0)
+nop
+lw	a0,44(v0)
+jal	
+3e8: R_MIPS_26	HeapGetNextBlockHeader
+nop
+move	a0,v0
+jal	
+3f4: R_MIPS_26	HeapAlloc
+move	a1,zero
+lw	v1,0(s1)
+3fc: R_MIPS_LO16	g_BattleCommandRowIndex
+lw	a0,32(s2)
+addiu	v1,v1,1
+sw	v0,44(a0)
+sw	v0,48(a0)
+j <func_800B9508+0x604>
+410: R_MIPS_26	.text
+sw	v1,0(s1)
+414: R_MIPS_LO16	g_BattleCommandRowIndex
+move	a0,s2
+lw	s0,116(s2)
+lui	v0,0x0
+420: R_MIPS_HI16	D_800C3626
+jal	
+424: R_MIPS_26	BattleSetSpriteTemplate
+sh	zero,0(v0)
+428: R_MIPS_LO16	D_800C3626
+move	a0,s2
+lui	a1,0x0
+430: R_MIPS_HI16	BattleApplyStateStep
+jal	
+434: R_MIPS_26	SpriteSetCallback
+addiu	a1,a1,0
+438: R_MIPS_LO16	BattleApplyStateStep
+lw	v0,0(s4)
+43c: R_MIPS_LO16	g_BattleCommandRowIndex
+nop
+sll	v1,v0,0x3
+addu	v1,v1,v0
+sll	v1,v1,0x3
+addu	v1,v1,s3
+lw	a0,168(s0)
+lw	v0,172(s0)
+srl	a0,a0,0x1e
+andi	v0,v0,0x3
+sll	v0,v0,0x2
+or	a0,a0,v0
+addu	v1,v1,a0
+lw	a0,124(s2)
+lbu	v0,336(v1)
+nop
+sw	v0,8(a0)
+lw	v0,36(s2)
+nop
+lw	a0,0(v0)
+jal	
+48c: R_MIPS_26	SpriteAnimPackageTestFlag8000
+nop
+bnez	v0,<func_800B9508+0x594>
+move	a0,s2
+slti	v0,s1,16
+bnez	v0,<func_800B9508+0x504>
+lui	v0,0x0
+4a4: R_MIPS_HI16	g_BattleSedsLoaded
+addiu	a1,s1,-16
+lw	v1,168(s2)
+lw	v0,172(s2)
+srl	v1,v1,0x1e
+andi	v0,v0,0x3
+sll	v0,v0,0x2
+or	a2,v1,v0
+sll	v0,a2,0x3
+subu	v0,v0,a2
+sll	v0,v0,0x2
+addu	v0,v0,s3
+lui	v1,0x0
+4d4: R_MIPS_HI16	D_800C3630
+addiu	v1,v1,0
+4d8: R_MIPS_LO16	D_800C3630
+lbu	a3,6(v0)
+lui	v0,0x0
+4e0: R_MIPS_HI16	D_800C3648
+addiu	v0,v0,0
+4e4: R_MIPS_LO16	D_800C3648
+sll	a0,a3,0x1
+addu	v1,a0,v1
+addu	a0,a0,v0
+lh	v1,0(v1)
+lh	v0,0(a0)
+addu	a1,a1,v1
+slt	v0,a1,v0
+bnez	v0,<func_800B9508+0x4e4>
+li	v0,28
+li	v0,17
+sb	v0,175(s2)
+move	a0,a1
+jal	
+518: R_MIPS_26	BattleActorWaitFramesWithCallback
+move	a1,s2
+jal	
+520: R_MIPS_26	BattleSetPendingCommand
+move	a0,s2
+j <func_800B9508+0x5e8>
+528: R_MIPS_26	.text
+lui	v0,0x0
+52c: R_MIPS_HI16	g_BattleState
+lbu	v0,0(v0)
+530: R_MIPS_LO16	g_BattleSedsLoaded
+nop
+bnez	v0,<func_800B9508+0x54c>
+lui	v0,0x0
+53c: R_MIPS_HI16	g_BattleState
+lui	s0,0x0
+540: R_MIPS_HI16	g_BattleActorArchiveBuffer
+lw	v0,0(s0)
+544: R_MIPS_LO16	g_BattleActorArchiveBuffer
+nop
+beqz	v0,<func_800B9508+0x54c>
+lui	v0,0x0
+550: R_MIPS_HI16	g_BattleState
+jal	
+554: R_MIPS_26	BattleWaitArchiveSync
+nop
+jal	
+55c: R_MIPS_26	BattleLoadSoundSeds
+nop
+lw	a1,0(s0)
+564: R_MIPS_LO16	g_BattleActorArchiveBuffer
+move	a0,s2
+jal	
+56c: R_MIPS_26	SpriteSetSpecialAnimFile
+sw	v0,80(s2)
+lui	v0,0x0
+574: R_MIPS_HI16	g_BattleState
+lw	a0,168(s2)
+lw	v1,172(s2)
+lw	v0,0(v0)
+580: R_MIPS_LO16	g_BattleState
+srl	a0,a0,0x1e
+andi	v1,v1,0x3
+sll	v1,v1,0x2
+lw	v0,32(v0)
+or	a2,a0,v1
+bne	v0,a2,<func_800B9508+0x584>
+move	a0,s2
+jal	
+5a0: R_MIPS_26	SpritePlayAnimation
+nor	a1,zero,s1
+j <func_800B9508+0x5e8>
+5a8: R_MIPS_26	.text
+lui	v0,0x0
+5ac: R_MIPS_HI16	g_BattleState
+jal	
+5b0: R_MIPS_26	SpritePlayAnimation
+move	a1,s1
+j <func_800B9508+0x5e8>
+5b8: R_MIPS_26	.text
+lui	v0,0x0
+5bc: R_MIPS_HI16	g_BattleState
+jal	
+5c0: R_MIPS_26	SpritePlayAnimation
+move	a1,s1
+lw	v1,168(s2)
+lw	v0,172(s2)
+lw	a0,116(s2)
+srl	v1,v1,0x1e
+andi	v0,v0,0x3
+sll	v0,v0,0x2
+or	a2,v1,v0
+lw	v1,168(a0)
+lw	v0,172(a0)
+li	a0,1
+srl	v1,v1,0x1e
+andi	v0,v0,0x3
+sll	v0,v0,0x2
+or	a3,v1,v0
+sllv	v0,a0,a2
+sllv	a0,a0,a3
+jal	
+608: R_MIPS_26	func_800BC460
+or	a0,v0,a0
+lui	v0,0x0
+610: R_MIPS_HI16	g_BattleState
+lw	v0,0(v0)
+614: R_MIPS_LO16	g_BattleState
+lui	v1,0x0
+618: R_MIPS_HI16	g_BattleCommandRowIndex
+sb	zero,72(v0)
+lw	v0,0(v1)
+620: R_MIPS_LO16	g_BattleCommandRowIndex
+nop
+addiu	v0,v0,1
+sw	v0,0(v1)
+62c: R_MIPS_LO16	g_BattleCommandRowIndex
+lw	ra,36(sp)
+lw	s4,32(sp)
+lw	s3,28(sp)
+lw	s2,24(sp)
+lw	s1,20(sp)
+lw	s0,16(sp)
+addiu	sp,sp,40
+jr	ra
+nop
+
