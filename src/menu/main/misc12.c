@@ -426,89 +426,42 @@ void MenuUpdateCharacterWindow(s32 arg0, u_char arg1) {
         g_Menu->pManager->characterWindowBuilt = 1;
     }
 }
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E78C8);
-// Triage r111: BUILDS now (the externs at the top of the file: u8 D_801EA8C4[0x20], RECT D_801EA8E4, RECT D_801EA8EC, s32 g_MenuCardSlotTotals[]). Real score of this body: 84.42%, 948 bytes.
-/* Best: 84.42% (948 vs 904 bytes), first full shape. Decoded: a 0x20-byte CLUT
-   (16 entries) is memmoved out of MenuUnk2ImageChunk.pad0[0x60] into the buffer at
-   D_801EA8C4 and uploaded with LoadImage to the RECT at D_801EA8EC
-   (x = index*0x10, y = index/0x10 + 0x1C1, w = 0x10, h = 1); then three 0x80-byte
-   texture blocks are uploaded to the RECT at D_801EA8E4
-   (x = index*4 + 0x140 - (index/0x10)*0x40, y = i*0x20 + (index/0x10)*0x10 + 0x80,
-   w = 4, h = 0x10), and finally the chunk's type byte (chunks[index].pad0[2],
-   values 0x11/0x12/0x13) selects six 32-bit UV words in menuUnk2->records[index]
-   (those six words live inside MenuUnk2Record.unk0, hence the indexed form),
-   chunks[index].pad0[3] is added to g_MenuCardSlotTotals[index/0x10], and
-   records[index].unk58 is cleared when the type was unexpected.
-   What is still wrong, in retail's order of appearance:
-   - retail materialises &D_801EA8E4 (offset 0) in s0, derives s7 = s0+2 and uses
-     a0 = s7-2 for the loop LoadImage; this shape materialises s7 (= D_801EA8E4+2)
-     and derives offset 0 instead, so every plain D_801EA8E4.y/x store re-forms its
-     address with lui at (11 instructions of overrun). Tried: plain struct stores,
-     a RECT pointer local for the base, and the pos/neg offset swapped.
-   - retail keeps the D_801EA8C4 buffer address in s1 across the memmove so the
-     LoadImage argument is a plain move; this shape reloads it with la.
-   - the x expression must be written index*4 + 0x140 - (index/0x10)*0x40 to get
-     retail's addiu v0,v0,-0x140 then subu (the other association emits addiu +320).
-   - shouldClear = 1 must be the FIRST statement (retail emits li s6,1 in the
-     prologue, before the rect stores).
-   Round 488 (this tree): re-measured 84.42% / 948 / 237. Retail's 904 / 226 comes
-   from three things this body still misses, all measured:
-   - retail folds BOTH D_801EA8E4.x / D_801EA8EC.x stores into a live pointer
-     register ("sh v0,0(s0)"), keeps s7 = s0+2 for the loop's .y store (so the
-     loop pays ONE "addiu a0,s7,-2" instead of a lui/addiu or $at per iteration)
-     and passes "move a0,s0" to the first LoadImage. A cc1_probe replica proves
-     gcc 2.6.0 AND 2.7.2 NEVER substitute a register for a constant symbol store
-     address (probe_rect.c: pRect = &D_801EA8E4; pRect->x = ... still emits
-     "sh $2,D_801EA8E4", with or without a live la of the same symbol), so
-     retail's address expression was not a compile-time constant and no spelling
-     of a static global reaches 0(s0). Pointer locals (RECT* pRect + pTexture for
-     the two LoadImage args) do hoist the la but leave the .x stores on $at and
-     measure 948 / 237 again at 80.44%.
-   - retail precomputes the 0x80 UV base ONCE (s0 = s1 + 0x80 in the loop) and the
-     three switch arms reuse it; this body recomputes "+0x80" inside each arm
-     (+3 instructions). Writing the loop value as the parenthesised
-     i * 0x20 + ((index / 0x10) * 0x10 + 0x80) does not hoist it either
-     (956 / 239, 80.65%).
-   - retail keeps 8 saved registers (frame 0x38, s0-s7); this body needs 7
-     (frame 0x30), which cascades the whole allocation (index lands in s0 here,
-     s2 in retail). Preset is not the cause: 2.7.2-psx 80.35, 2.7.2-cdk 79.11,
-     2.6.0 (unit flags) 80.44 on the probe body, so XenoMenu260 is right.
-   Round 501 (this tree): re-measured 84.42 / 948 / 237, then three more spellings of
-   the rect .x stores, all dead: (a) one RECT* pRect for both .x stores and the
-   LoadImage argument folds straight back to the plain symbol store plus a la, byte
-   identical at 948 / 237; (b) the loop value written i * 0x20 + ((index / 0x10) * 0x10
-   + 0x80) is 83.75 / 956 / 239, gcc strength-reducing i * 0x20 into a running
-   accumulator; (c) a named local uvBase = (index / 0x10) * 0x10 + 0x80 shared by the
-   loop and all six arm stores DOES close the three per-arm recomputes (234 insns) but
-   rotates the whole plan - index leaves s1, a further saved register appears - and
-   measures 78.99 / 936. The objdump opcode histogram vs retail is +6 lui, +2 lw,
-   +2 addiu, +3 nop for -1 move, -1 sw: that is the lui/lw pair per switch arm (retail
-   keeps g_Menu in a1 across the switch and reloads only 0x32C(a1)) plus the la of
-   D_801EA8EC where retail passes its already-live s0. Park closed.
-/*
-extern u8 D_801EA8C4[0x20];
-extern RECT D_801EA8E4;
-extern RECT D_801EA8EC;
-extern s32 g_MenuCardSlotTotals[];
+// Scratch upload block at 0x801EA8C0: the CLUT a save chunk's icon is copied into
+// and the RECTs it and the chunk's texture blocks are uploaded to.
+typedef struct {
+    /* 0x00 */ u8 glyphIsDoubleByte;
+    /* 0x01 */ u8 pad1[3];
+    /* 0x04 */ u8 clut[0x20];
+    /* 0x24 */ RECT textureRect;
+    /* 0x2C */ RECT clutRect;
+} MenuGlyphUpload; // Size: 0x34
+
+extern MenuGlyphUpload g_MenuGlyphUpload __asm__("g_MenuGlyphIsDoubleByte");
 
 void func_801E78C8(s32 index) {
+    RECT* pTextureRect;
+    RECT* pClutRect;
+    u8* pClut;
     s32 i;
     u_char shouldClear;
 
     shouldClear = 1;
-    D_801EA8E4.x = index * 4 + 0x140 - (index / 0x10) * 0x40;
-    D_801EA8E4.w = 4;
-    D_801EA8E4.h = 0x10;
-    D_801EA8EC.x = index * 0x10;
-    D_801EA8EC.y = index / 0x10 + 0x1C1;
-    D_801EA8EC.w = 0x10;
-    D_801EA8EC.h = 1;
-    memmove(D_801EA8C4, &g_Menu->menuUnk2->chunks[index].pad0[0x60], 0x20);
-    LoadImage(&D_801EA8EC, (u_long*)D_801EA8C4);
+    pTextureRect = &g_MenuGlyphUpload.textureRect;
+    pClutRect = &g_MenuGlyphUpload.clutRect;
+    pClut = g_MenuGlyphUpload.clut;
+    pTextureRect->x = index * 4 + 0x140 - (index / 0x10) * 0x40;
+    g_MenuGlyphUpload.textureRect.w = 4;
+    g_MenuGlyphUpload.textureRect.h = 0x10;
+    pClutRect->x = index * 0x10;
+    pClutRect->y = index / 0x10 + 0x1C1;
+    g_MenuGlyphUpload.clutRect.w = 0x10;
+    g_MenuGlyphUpload.clutRect.h = 1;
+    memmove(pClut, &g_Menu->menuUnk2->chunks[index].pad0[0x60], 0x20);
+    LoadImage(pClutRect, (u_long*)pClut);
     DrawSync(0);
     for (i = 0; i < 3; i++) {
-        D_801EA8E4.y = i * 0x20 + (index / 0x10) * 0x10 + 0x80;
-        LoadImage(&D_801EA8E4, (u_long*)&g_Menu->menuUnk2->chunks[index].pad0[0x80 + i * 0x80]);
+        pTextureRect->y = i * 0x20 + (index / 0x10) * 0x10 + 0x80;
+        LoadImage(pTextureRect, (u_long*)&g_Menu->menuUnk2->chunks[index].pad0[0x80 + i * 0x80]);
         DrawSync(0);
     }
     switch (g_Menu->menuUnk2->chunks[index].pad0[2]) {
@@ -545,7 +498,8 @@ void func_801E78C8(s32 index) {
         g_Menu->menuUnk2->records[index].unk58 = 0;
     }
 }
-*/
+// Triage r111: BUILDS now (the externs at the top of the file: u8 D_801EA8C4[0x20], RECT D_801EA8E4, RECT D_801EA8EC, s32 g_MenuCardSlotTotals[]). Real score of this body: 84.42%, 948 bytes.
+
 static inline void MenuSetSystemPalette(void* pPrim, u8 flag) {
     POLY_FT4* pPoly = pPrim;
     pPoly->clut = flag ? g_SystemPalette2 : g_SystemPalette1;
