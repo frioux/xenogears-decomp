@@ -507,6 +507,15 @@ s32 GfxProjectQuadBanks(Temp2RenderBlock* pBlock, SVECTOR* pFrom, SVECTOR* pTo,
 // Next lever candidates: a fresh s32 local for the % dividend (breaks the t1
 // coalesce, but changes the allocno count); the width-clamp copy is the
 // same dead-local-routing family but both dead locals are measured.
+// Round 613 redo lane: un-parked and re-measured at 95.78% / 1092 bytes / 273 insns
+// (retail 1096 / 274), so the parked number stands. Three new shapes measured dead,
+// all byte-identical to the park (95.78 / 1092 / 273): a fresh s32 clampWidth local for
+// the width clamp (folded by copy propagation), the same as s16 (folded too), and a
+// fresh s32 'dividend' local for the first modulo (folded; it does not break the
+// mfhi a1 vs mfhi v1 tie either). The one-count residual is unchanged: retail keeps
+// width in $a0 (set-hard copy move a0,v0 in the clamp arm, u1/u3 summed in $a0) where
+// this body homes it in $a2, and that single home difference produces the missing
+// move. Lever lookup (mask/RMW sink, allocator-tie) found no applicable knob.
 /*
 void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
                    u_long* pOT, s32 bank) {
@@ -596,6 +605,8 @@ void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_r1", func_800278F8);
+
+
 
 
 
