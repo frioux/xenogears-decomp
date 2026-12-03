@@ -1873,6 +1873,11 @@ extern u_char g_FieldPartyMoveInProgress;
 // the same on the old tail (92.77, 1900), no pad at all (94.07, 219 lines). Older notes
 // measured nPos last (93.14, 1924) and the pre-round-498 tail. Not run: the permuter -
 // the lane rule gates it at 99% and no random edit can add a stack slot.
+// Round 614 un-parked this body and re-measured it: 94.08% / 1916 bytes / 211 differing
+// lines, i.e. the park's own number, so it is still the best shape known. Preset screened
+// on it as well: gcc 2.6.0 94.04, gcc 2.7.2-cdk 85.42 - the missing eighth spill slot at
+// 0x60 is not a compiler-version residual either, and an expand-era pad can only be tried
+// with every matched function of the unit staying at 100.0 (not measured: the unit is Default).
 // ROUGH: the `goto` and the dead `unusedFrame` array are match-only spellings.
 /*
 int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pOut, int nMode, s32* pFlags) {
