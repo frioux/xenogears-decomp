@@ -590,6 +590,32 @@ void BattleDrawMenuCell(u8 arg0, u8 arg1, u8 arg2) {
 // NEXT: a cc1 whose jump pass does not merge identical arm tails (retail's Psy-Q 2.6.0 build looks
 // like it). Retail's remaining per-site shape (lw idx, lw gw, ..., lw prims BEFORE the last sll,
 // addiu K, sw, jal, addu) also differs only in the scheduling of the prims load.
+// PARKED 90.85% at retail's EXACT size (596 bytes / 149 insns), unit gcc-2.6.0 -O2 -G8.
+// ROUND 605 FOUND THE REAL SOURCE SHAPE, which the five earlier notes below missed: the 0x5E palette
+// store is written INSIDE BOTH if-arms too (four stores in the source: 0xE and 0x5E in each arm), not
+// once after the if. That is what produces retail's duplicated per-arm chain (the 52-byte hole the
+// 73.72 park blamed on cross-jumping) - no cc1 flag is involved. And 'vofs = 0;' belongs BEFORE the
+// if, not in the else arm: retail's 'move s4,zero' sits in the entry block, so the else arm has no
+// store there and maspsx supplies the load-delay nop after its last 'lw' (that nop is retail's 149th
+// insn). With both, the body compiles to retail's exact 596 bytes / 149 insns in address order.
+// RESIDUAL, two parts, both in the per-arm palette-store block.
+// (1) ADDRESS FORM: retail holds &g_BattlePrimStartIndex in a2 per arm ('lui a2,%hi; addiu a2,%lo;
+//     lw v0,0(a2)' then 'lw v1,0(a2)' for the second store); a plain 'g_BattlePrimStartIndex[0]'
+//     makes cc1 emit a bare 'lw ,sym' per read (maspsx: lui+lw), same 4 insns per arm but the value
+//     lands in the address register. MEASURED: spelling the read '*(&g_BattlePrimStartIndex[0])'
+//     DOES produce retail's la+lw 0(a2) form (probe-confirmed) but scores 87.81% / 620 bytes here
+//     because the two arms then allocate the idx-address/gw pair MIRRORED (A: a0/a1, B: a1/a0), which
+//     shortens the final pass's tail merge by 6 insns (the arms keep chain2's head).
+// (2) With the folded form the chain's roles mirror: ours idx value in v1 / product v0 / base v1,
+//     retail idx v0 / product v1 / base v0. (1) and (2) are the same qty tie.
+// MECHANISM, measured this round (supersedes the older 'needs a cc1 without cross-jumping' notes):
+// gcc 2.6.0's LAST jump pass (post global-alloc, .jump2; order rtl/jump/cse/loop/cse2/flow/sched/lreg/
+// greg/sched2/jump2) merges the identical arm tails. It does it in 2.6.0, 2.7.2 AND 2.7.2-cdk alike,
+// at -O1/-O2/-O3, and no flag turns it off (-fno-thread-jumps, -fno-cse-follow-jumps,
+// -fno-delayed-branch, -fno-expensive-optimizations all measured: identical 149/596; these cc1s have
+// no -fcross-jumping at all). A volatile-qualified arm store does not stop it either.
+// Still dead (measured earlier rounds, unchanged): single store after the if (56-73%), per-arm 'u16
+// *pSlot' local, 'do{}while(0)' barrier between the stores, s32* pPrim reader, 2.7.2, 2.7.2-cdk.
 /*
 void func_8009093C(s32 arg0) {
     s32 index;
@@ -597,17 +623,18 @@ void func_8009093C(s32 arg0) {
     u16 pal;
 
     index = arg0;
+    vofs = 0;
     if (index >= 0x68) {
         index -= 0x68;
         vofs = 0x10;
         pal = g_SystemPalette2;
         *(u16 *)(g_BattleGraphicsWork->pPacketPrims + g_BattlePrimStartIndex[0] * 0x28 + 0xE) = pal;
+        *(u16 *)(g_BattleGraphicsWork->pPacketPrims + g_BattlePrimStartIndex[0] * 0x28 + 0x5E) = pal;
     } else {
-        vofs = 0;
         pal = g_SystemPalette1;
         *(u16 *)(g_BattleGraphicsWork->pPacketPrims + g_BattlePrimStartIndex[0] * 0x28 + 0xE) = pal;
+        *(u16 *)(g_BattleGraphicsWork->pPacketPrims + g_BattlePrimStartIndex[0] * 0x28 + 0x5E) = pal;
     }
-    *(u16 *)(g_BattleGraphicsWork->pPacketPrims + g_BattlePrimStartIndex[0] * 0x28 + 0x5E) = pal;
     BattleSetPolyFT4Rect((POLY_FT4 *)((u8 *)g_BattleGraphicsWork->pPacketPrims + g_BattlePrimStartIndex[0] * 0x28), 0x30, 0x60, 0, index, 0x60, 0x68);
     BattleSetPolyFT4Rect((POLY_FT4 *)((u8 *)g_BattleGraphicsWork->pPacketPrims + (g_BattlePrimStartIndex[0] * 0x28 + 0x50)), 0xB4, 0x60, 0x78, index, 0x60, 0x68);
     BattleSetPolyFT4Rect((POLY_FT4 *)((u8 *)g_BattleGraphicsWork->pPacketPrims + (g_BattlePrimStartIndex[0] * 0x28 + 0xA0)), 0x98, 0x60, vofs, index, 0x10, 0x68);
@@ -615,6 +642,8 @@ void func_8009093C(s32 arg0) {
     g_BattleGraphicsWork->pPacketPrims[0x668] = g_BattlePrimStartIndex[0];
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8009093C);
+
+
 
 
 
