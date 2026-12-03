@@ -4078,3 +4078,24 @@ try: regalloc dead load null test volatile pointer-to-pointer permuter tie
 
 - id: a-do-while-0-between-statements-of-a-call-setup-buys-a-saved-register-and-444-bytes | keywords: barrier, do-while, block boundary, frame, stack, prologue, spill, saved register, argument, sched2, placement
   **AN EMPTY `do { } while (0);` IS NOT FREE INSIDE A LOOP WHOSE BODY IS ONE CALL WITH A LARGE STACK-ARGUMENT SETUP: it pins the argument-setup values that sched2 was free to interleave, so the register allocator needs a callee-saved register for one of them and the frame grows 0x58 -> 0x64 (retail 428 bytes / 107 insns -> 444 / 111)** (round 598, field/main/main func_80077AB4, Default = gcc-2.7.2-psx `-O2 -G8`, parked 93.38% = retail's exact size). Six barrier positions swept one at a time in the do-while body, all below the 93.37% base: after the sprite-base assignment 71.22, after the call 83.08, after `pData++` 83.35, after `nRow++` 84.69, after `HeapFree` 83.42, after `clut += 0x10000` 89.96 / 424 (4 bytes SHORT, so unlinkable). Hoisting the byte that the call's 5th argument reads into a source local before the call is the same 444 / 111 (71.96). So when the residual is THREE sched2-placed instructions in a call's argument setup (an index increment, a stack-argument store and a giv increment that retail emits at the head of the block), the barrier class cannot reach it - check the frame size in the first run of each barrier variant and abandon the class at the first 444. One real (if marginal) 0.01% find from the sweep: moving an index increment to the END of the loop body, after the i++ latch statement, swaps the two increments that fill the two `jal` delay slots (93.37 -> 93.38) without changing the frame.
+
+## appendix: a byte command's HImode sign-extension is unreachable from any local, round 601
+    [a-byte-command-sign-extended-to-himode-cannot-be-spelled-from-an-lbu-local]
+    keywords: sll, sra, sign-extend, himode, s16, cast, lbu, narrow, extension, command, probe, park
+  **RETAIL SOMETIMES COMPARES A SCRIPT BYTE AS AN `s16` VALUE — `sll v1,a2,0x10` in the branch delay
+  slots plus `sra v1,v1,0x10` once per iteration, and the handler index as `sll 0x10`/`sra 0xe` — AND
+  NO SPELLING OF A BYTE READ INTO A LOCAL PRODUCES IT WITH gcc 2.6.0: `nonzero_bits` knows an `lbu`
+  result is below 0x100, so every `(s16)`/`(s8)` cast OF THAT VALUE folds away.** (round 601,
+  slus_006.64/system/sound func_8003C6E8, XenoLibrary = gcc-2.6.0 `-O2 -G8`, parked 76.01% / 1440
+  bytes / 360 insns against retail's 1436 / 359; the chain tests 0x90/0x80/0x81/(0xB0-0xB1)/0x99/0x9A
+  and the first loop's pre-test all read the same `lbu a2`, but only the chain and the handler index
+  use the extended value, so retail's two uses are two source expressions). Measured on the real body:
+  `s32 cmd` (the park) 76.01% with every compare on the raw register; `s16 cmd` 74.94% and it compares
+  a MOVE (`move v1,a2 / slti v0,v1,128`) — the raw test retail has comes out wrong AND the pair still
+  does not appear; `(s16)cmd` on each chain compare 74.08%, folded, no extension emitted at all.
+  `tools/scripts/cc1_probe.sh slus_006.64/system/sound <snippet>` confirms it on a standalone loop in
+  ~10 s (three functions, one per spelling: `s16 cmd` no extension, `u16 cmd` `andi 0xffff`, `s32 cmd`
+  none), so this is the mirror of the round-592 `andi`-at-the-join wall and belongs to the compiler,
+  not to the C: retail's value must be an HImode pseudo whose range gcc cannot bound (a store/load or a
+  call boundary), which an `lbu` local never is. Probe first, then park and quote the probe; a lane
+  that hunts a declaration for this pair is hunting nothing.
