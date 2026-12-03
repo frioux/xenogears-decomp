@@ -1878,6 +1878,21 @@ void MenuCreateListWindow(u_char arg0, u_char arg1) {
 // stack argument 8 low) plus the two id-check blocks retail keeps duplicated (14 of the 706 insns);
 // everything else in the diff is register naming. The body must stay parked - it is 14 insns and
 // 56 bytes SHORT of retail, so converting it would move the overlay.
+// ROUND 583 re-measured 95.01% / 2768 bytes / 692 insns and LOCALISED the 14 missing instructions,
+// which the note above had only counted. jal-delimited segments, retail - ours: 261-2 (pre-first-jal),
+// 36-4 and 38-4 (the two MenuAndBitMaskLsbFirst32 arms), 23-1 (to HeapAlloc), 6-2 (page reload before
+// GetAccessoryName, residual B below), 43-1 (to SystemRenderStringEntry). The 8 in the 32-bit arms are
+// ONE cause: jump.c CROSS-JUMPS the 4-instruction `flag = 1` tail in our object and retail keeps the
+// copies. Ours: `lbu v0,0(s3) / j 0x1dcc / sltiu v0,v0,50` in both page-0 arms, landing on the char
+// arm's `beqz v0,<DEC60> / andi v0,s0,0xff / j <DEC5C> / li s0,1`, and the same merge on the 1-4 pair
+// (`j 0x1e3c`); retail duplicates all four tails instead (its only sharing is the `ori s0,zero,1` at
+// .L801DEC58, reached by branch). Both objects emit the same four `sltiu ...,0x32`, so this is not a
+// missing or extra test - the arms are the same code and cc1 merged a tail retail left alone. To
+// recover them the tails would have to differ in a register or an instruction, which retail does not
+// have, so this stays a jump.c extent residual and NOT a spelling: do not re-brief it. Residual (B) is
+// downstream of it - retail reloads `page` twice in the render loop and keeps it in $s2 across the
+// filter loop (a memory-allocated pseudo with loop.c hoisting its reload), ours has a register free
+// for it ($s7) precisely because our body is 14 instructions smaller.
 /*
 s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     RECT rect;
