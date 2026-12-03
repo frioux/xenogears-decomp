@@ -178,8 +178,16 @@ void MovieClearFrameBuffer(void) {
 // unk4/unk6 (retail reads 0x4 and 0x6 as lhu) and unk8 renamed frameIndex (compared
 // against the frame being sought); frameIndex is volatile because retail re-loads it
 // at every two-predecessor join (0x4D64, 0x4E30, 0x4FDC, 0x50A4) and a plain field
-// is CSE'd. Next lever: the permuter from this exact body, only if the lane is
-// reopened for that.
+// is CSE'd.
+// Re-verified by un-parking and re-measuring: still 96.91% / 1532 bytes / 383 insns
+// with the same 121 differing lines, and nBest/nSectorSize declared in either order
+// gives the same body. Item 1's mechanism is rematerialisation: retail keeps 0x160 in
+// a caller-saved register inside both loops, so its constant pseudo was spilled and
+// reload recomputed it per use; only register pressure reaches that, and this body's
+// saved set (s0-s7, fp) and its two spilled locals (nHeaderSize 0x1018, nHeaderSkip
+// 0x1020) are already identical to retail's. Item 3's extra 'addiu v0,sp,24' is the
+// same reorg artifact. Next lever: the permuter from this exact body, only if the lane
+// is reopened for that.
 /*
 s32 func_80074BA4(s32 nFrame) {
     u8 buffer[0x1000];
