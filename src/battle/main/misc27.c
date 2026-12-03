@@ -298,6 +298,32 @@ extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 // between lh and addu; case 96 reads flags_0xAC with lw where every spelling gets lbu; the
 // slot-index or operand order at six sites and addu destination at two; case 23 keeps one
 // extra move a1,a0).
+// best 98.14 pct / 4056 bytes / 1014 insns (retail's exact size) under XenoBattleTailCdk0; see the round-630 note above.
+// ROUND 630 RE-MEASURED THE PARK AND CLOSED TWO GROUPS. The note above measured STALE at
+// 96.17 / 4048 / 1012; the body it holds is really 96.63% / 4056 bytes / 1014 insns, i.e.
+// retail's exact size. The load-order family (the six `step.x/z/y = ((s8)pArgs[0] * 0x10 *
+// field_0x82) / 0x1000 << N` arms and case 52) was TWO mirrors, not one: retail loads
+// `lb v0,0(s0)` (the argument) BEFORE `lh v1,0x82(s1)` and then scales IN PLACE (`sll v0,v0,4`).
+// Inline, sched1 hoists the field load above the scale and local-alloc hands the argument the
+// second register; naming the scaled argument in its own local (`stepSpeed = (s8)pArgs[0] * 0x10;`
+// then `stepSpeed * field_0x82`) reproduces retail's load order AND the in-place sll at all six
+// sites - 97.87%. The local must be SEPARATE from `scale` (case 12's variable): one C variable
+// used on two disjoint arms is one global allocno, so sharing `scale` costs `sll a0,v0,4` there;
+// a dedicated `stepSpeed` scores 97.90 and closes the group completely. Splitting the argument
+// from its scale (`scale = (s8)pArgs[0]; scale * 0x10 * field`) is 96.68 - the shift then gets
+// a register of its own. Case 52 takes the same treatment with a local of its own
+// (`gravityStep`, and `stepSpeed = (s8)pArgs[0] * 2`): 98.14% / 4056 / 1014, 857 differing lines.
+// WHAT IS LEFT is register or scheduling: case 97 (~20 rows: retail puts `lui a0,%hi(
+// g_BattleStateWork)` in the bgez delay slot and forms the address in a0 before the index chain)
+// and case 86 (~8 rows, the same address shape against v1); cases 65/7/101/8 (~20 rows, the
+// D_800C3E1C slot-index chain); case 10/11's in-place `lui v1 / lw v1` g_DebugTable load (4 rows);
+// case 96/98's `or` operand order (2 rows, the measured two-way tie); case 48 (2 rows); case 12
+// (4 rows, it wants scale in a1); and the jtbl operand (2 rows, benign - the linker resolves it).
+// MEASURED THIS ROUND AND DEAD: hoisting the base into a pointer local before the value
+// computation (`pWorkData = g_BattleStateWork;` then `pWorkData + index * 0x1C`, in cases 97 and
+// 86) puts the `lui` above the mflo instead of in the branch delay slot and loses 4 bytes -
+// 96.83% / 4048, worse than the body here. The preset for this function is confirmed cdk -G0:
+// try_flags gives 84.18 under 2.7.2 and 83.34 under 2.6.0.
 /*
 void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     u_long scratch[10];
@@ -310,6 +336,8 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     VECTOR vecA;
     VECTOR vecB;
     s32 scale;
+    s32 stepSpeed;
+    s32 gravityStep;
     s32 value;
     s32 targetX;
     s32 targetZ;
@@ -514,10 +542,11 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         g_BattleActorArchiveLoadPending = 1;
         break;
     case 52:
-        value = (s8)pArgs[0] * 2 * pSpriteData->field_0x82 / 0x1000;
-        value <<= 5;
-        pSpriteData->gravity = value;
-        pSpriteData->gravity = value * ((g_AnimScriptExtraTicks + 1) * (g_AnimScriptExtraTicks + 1));
+        stepSpeed = (s8)pArgs[0] * 2;
+        gravityStep = stepSpeed * pSpriteData->field_0x82 / 0x1000;
+        gravityStep <<= 5;
+        pSpriteData->gravity = gravityStep;
+        pSpriteData->gravity = gravityStep * ((g_AnimScriptExtraTicks + 1) * (g_AnimScriptExtraTicks + 1));
         break;
     case 51:
         if (pSpriteData->pDefaultAnimFile != NULL) {
@@ -556,22 +585,28 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         BattleScriptPlaySpriteAnimation(pSpriteData, pArgs);
         break;
     case 40:
-        pSpriteData->step.x = ((s8)pArgs[0] * 0x10 * pSpriteData->field_0x82) / 0x1000 << 8;
+        stepSpeed = (s8)pArgs[0] * 0x10;
+        pSpriteData->step.x = stepSpeed * pSpriteData->field_0x82 / 0x1000 << 8;
         break;
     case 41:
-        pSpriteData->step.x += ((s8)pArgs[0] * 0x10 * pSpriteData->field_0x82) / 0x1000 << 8;
+        stepSpeed = (s8)pArgs[0] * 0x10;
+        pSpriteData->step.x += stepSpeed * pSpriteData->field_0x82 / 0x1000 << 8;
         break;
     case 33:
-        pSpriteData->step.z = ((s8)pArgs[0] * 0x10 * pSpriteData->field_0x82) / 0x1000 << 12;
+        stepSpeed = (s8)pArgs[0] * 0x10;
+        pSpriteData->step.z = stepSpeed * pSpriteData->field_0x82 / 0x1000 << 12;
         break;
     case 34:
-        pSpriteData->step.z += ((s8)pArgs[0] * 0x10 * pSpriteData->field_0x82) / 0x1000 << 8;
+        stepSpeed = (s8)pArgs[0] * 0x10;
+        pSpriteData->step.z += stepSpeed * pSpriteData->field_0x82 / 0x1000 << 8;
         break;
     case 42:
-        pSpriteData->step.y = ((s8)pArgs[0] * 0x10 * pSpriteData->field_0x82) / 0x1000 << 12;
+        stepSpeed = (s8)pArgs[0] * 0x10;
+        pSpriteData->step.y = stepSpeed * pSpriteData->field_0x82 / 0x1000 << 12;
         break;
     case 43:
-        pSpriteData->step.y += ((s8)pArgs[0] * 0x10 * pSpriteData->field_0x82) / 0x1000 << 8;
+        stepSpeed = (s8)pArgs[0] * 0x10;
+        pSpriteData->step.y += stepSpeed * pSpriteData->field_0x82 / 0x1000 << 8;
         break;
     case 31:
         BATTLE_SCRIPT_FLAGS(pSpriteData) &= ~0x4000000;
@@ -798,6 +833,8 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B3F04);
+
+
 
 // Uploads the current frame's texture and CLUT into the sprite's own slots: the
 // 8x8 tile at the frame descriptor's texture-page rectangle goes to (0x3F0,0x1F0)
