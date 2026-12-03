@@ -723,8 +723,8 @@ extern void* g_PartyDataBuffers[MAX_PARTY_MEMBERS];
 extern u_char g_FieldDisableActorRender;
 extern u_long* g_MenuGfxEnvOtBuffer0[2];
 extern u16 D_8006BE2C[MAX_PARTY_MEMBERS];
-extern ScreenStripCorner D_800ADCB0[FIELD_FRAMEBUFFER_STRIP_COUNT];
-extern ScreenStripCorner D_800ADCC8[FIELD_FRAMEBUFFER_STRIP_COUNT];
+extern u16 D_800ADCB0[FIELD_FRAMEBUFFER_STRIP_COUNT * 2];
+extern s16 D_800ADCC8[FIELD_FRAMEBUFFER_STRIP_COUNT * 2];
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 arg1, s32 arg2);
 extern int ArchiveDecodeAlignedSize(u32 entryIndex);
 extern void ArchiveReadFileToBuffer(s32 fileIndex, void* pBuffer, u32 arg2, u32 flags);
@@ -744,9 +744,36 @@ extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
 
 // Loads everything a field map needs: the palette and stream data, the frame
 // buffer it was entered from, the render contexts and the party skin data
-// PARKED 91.46% (2632 bytes / 658 insns; retail 2680 / 670) - measured, compiles.
-// Frame 0x78 with fp+s0-s7+ra, the prologue/epilogue, every call and branch is
-// retail's. The residual is three things, both spread over the whole body:
+// PARKED 95.44% (2676 bytes / 669 insns; retail 2680 / 670) - measured, compiles.
+// Frame 0x78, fp+s0-s7+ra, the prologue/epilogue, every call and branch is
+// retail's, and only ONE instruction (4 bytes) is missing. Round 630 solved the
+// last two structural residuals:
+//  0a. THE STRIP LOOPS ARE FOUR WALKERS, and they come from reading the two
+//     tables as u16/s16 arrays of x,y pairs indexed `[i * 2]` / `[i * 2 + 1]`
+//     (91.46 -> 95.36 on its own): gcc then strength-reduces each field
+//     reference into its own induction variable, exactly retail's s0/s1 =
+//     the +0/+2 pair of D_800ADCB0 and s3/s4 = the pair of D_800ADCC8, all
+//     four +4 per iteration with 8 preheader insns. A `ScreenStripCorner*`
+//     walker pair gives one base per table with 0/2 offsets (4 preheader
+//     insns, 2 fewer per iteration) - that was the whole of the old 91.46.
+//  0b. THE STREAM QUEUE IS FIVE ENTRIES, NOT FOUR (frame 0x70 -> 0x78): a local
+//     aggregate whose address is taken reserves its full size, so `queue[5]`
+//     (0x28 bytes at 0x20..0x47) puts the nStreamSize spill at retail's 0x48
+//     and leaves retail's never-written 0x40/0x44/0x4C to the unused fifth
+//     entry. With `queue[4]` the spill lands at 0x40 and the frame is 0x70.
+// LAST INSTRUCTION: retail's palette `jal HeapAlloc` has an unfilled `nop`
+// delay slot, its if-arm ends `move a0,v0 / j / li a1,1`, and its else-arm
+// computes straight into a0 with `li a1,1` mid-arm. This body sinks
+// `move a0,v0` into the `j` delay slot and `li a1,1` into the HeapAlloc delay
+// slot instead: same insns, one `nop` fewer. A reorg tie, not a construct.
+// Measured and rejected this round: `queue[0].archiveIndex = 1` moved before
+// the queue[2]/queue[3] zeroing (95.36 -> 95.41, kept, but retail's store is
+// sunk into the ArchiveDecodeAlignedSize delay slot and the constant reused
+// from `li v0,1`, this body rematerialises `li v1,1`), and swapping the
+// pStreamBuffer / pQueueBackup declarations (no effect: retail has
+// pQueueBackup in $fp and pStreamBuffer in $s7, this body the other way round;
+// the rect address also takes $s1 where the two pre-fade blocks in retail use
+// $s0).
 //  0. ROUND 617 SOLVED THE RECT-ADDRESS SHAPE (90.03 -> 91.46 in two steps):
 //     a scalar `&g_FieldColorFillRect` is a rematerialisable constant, so cse
 //     never had a register to fold the offset-0 store into. The array-typed
@@ -770,11 +797,7 @@ extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
 //     After reload gcc's CSE only merges an address that matches a register
 //     EXACTLY, and a `sh $v0,sym+2` MEM has no base register - hence the mix in
 //     retail and its absence here.
-//  2. The two strip loops: retail strength-reduces each field reference into its
-//     own walker (s0/s1 = the +0/+2 pair of D_800ADCB0, s3/s4 the pair of
-//     D_800ADCC8, +4 per iteration, 8 preheader insns); gcc gives one base per
-//     table with 0/2 offsets (4 preheader insns, 2 fewer per iteration). Both
-//     loads are already u16-for-rect / s16-for-the-call like retail's.
+//  2. SOLVED round 630 - see 0a above (the two strip loops are four walkers).
 // Also link-identical but objdiff-visible (reloc names only, SECOND EXCEPTION):
 //     g_FieldColorFillTiles[1] relocates as tiles+0x10 where retail names
 //     D_800AFE64; g_MenuGfxEnvOtBuffer0[1] as +4 where retail names D_8005A4B0;
@@ -821,21 +844,18 @@ extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
 //  - rect/queue declaration order: what put the locals at retail's 0x18/0x20.
 //  - `void* pQueueBackup = NULL` (prologue `move fp,zero`): part of the 88.90.
 //  - nRequestCode local before the last request-code test: frame 0x70 -> 0x78.
-// OPEN: nStreamSize sits at 0x40 where retail uses 0x48, and pStreamBuffer is
-// spilled to the stack where retail keeps it in $s7 - if that spill is fixed, the
-// free slot at 0x48 lands on retail's nStreamSize. Retail's 0x40/0x44/0x4C are
-// never referenced (12 unaccounted bytes), so that slot is not a missing object,
-// just a different allocation.
-// best 91.46% / 2632 bytes / 658 insns (retail 2680 / 670): strip-loop walker count + one spilled pseudo.
+// SOLVED round 630: the nStreamSize slot at 0x40 and the 12 unaccounted bytes
+// at 0x40/0x44/0x4C were the stream queue's fifth entry - see 0b above.
+// best 95.44% (2676 bytes / 669 insns; retail 2680 / 670).
 /*
 void func_800799D4(void) {
     RECT rect;
-    StreamDataQueueEntry queue[4];
+    StreamDataQueueEntry queue[5];
     s32 nSize;
     s32 nRequestCode;
     s32 nStreamSize;
-    void* pQueueBackup = NULL;
     void* pStreamBuffer;
+    void* pQueueBackup = NULL;
     void* pPalette;
     void* pImageA;
     void* pImageB;
@@ -877,13 +897,13 @@ void func_800799D4(void) {
     }
     pStreamBuffer = HeapAlloc(nSize, 1);
 
+    queue[0].archiveIndex = 1;
     queue[2].archiveIndex = 0;
     queue[2].pData = NULL;
     queue[3].archiveIndex = 0;
     queue[3].pData = NULL;
     pPalette = HeapAlloc(ArchiveDecodeAlignedSize(1), 1);
     g_MenuResourcesFile = pPalette;
-    queue[0].archiveIndex = 1;
     queue[0].pData = pPalette;
     queue[1].archiveIndex = (g_FieldRequestCode & FIELD_REQUEST_CODE_MASK) + 5;
     queue[1].pData = pStreamBuffer;
@@ -897,10 +917,10 @@ void func_800799D4(void) {
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     rect.w = 0x40;
     rect.h = 0x20;
-    for (i = 0, pSrcCorner = D_800ADCB0, pDstCorner = D_800ADCC8; i < FIELD_FRAMEBUFFER_STRIP_COUNT; i++, pSrcCorner++, pDstCorner++) {
-        rect.x = pSrcCorner->x;
-        rect.y = pSrcCorner->y;
-        MoveImage(&rect, pDstCorner->x, pDstCorner->y);
+    for (i = 0; i < FIELD_FRAMEBUFFER_STRIP_COUNT; i++) {
+        rect.x = D_800ADCB0[i * 2];
+        rect.y = D_800ADCB0[i * 2 + 1];
+        MoveImage(&rect, D_800ADCC8[i * 2], D_800ADCC8[i * 2 + 1]);
         DrawSync(0);
     }
     FieldMoveImageAndSync(0x40, 0x100, 0x3C0, 0x100, 0x300, 0);
@@ -996,12 +1016,12 @@ void func_800799D4(void) {
     StoreImage(&rect, pImageB);
     DrawSync(0);
 
-    for (i = 0, pSrcCorner = D_800ADCB0, pDstCorner = D_800ADCC8; i < FIELD_FRAMEBUFFER_STRIP_COUNT; i++, pSrcCorner++, pDstCorner++) {
+    for (i = 0; i < FIELD_FRAMEBUFFER_STRIP_COUNT; i++) {
         rect.w = 0x40;
         rect.h = 0x20;
-        rect.x = pSrcCorner->x;
-        rect.y = pSrcCorner->y;
-        MoveImage(&rect, pDstCorner->x, pDstCorner->y);
+        rect.x = D_800ADCB0[i * 2];
+        rect.y = D_800ADCB0[i * 2 + 1];
+        MoveImage(&rect, D_800ADCC8[i * 2], D_800ADCC8[i * 2 + 1]);
         DrawSync(0);
     }
 
@@ -1082,6 +1102,8 @@ void func_800799D4(void) {
     g_FieldPendingRequestCount = 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_800799D4);
+
+
 
 
 
