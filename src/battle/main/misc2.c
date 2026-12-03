@@ -663,6 +663,19 @@ void BattleAddPrimAndRenderObject(void) {
 // Untouched this round: the two 'addu s0-first' operand orders and the prologue save order, which the round-510
 // note already measures as inseparable from the duplicate 'andi' residual (74.45 when steered). Not permuted -
 // the redo-lane rule allows a permuter run only at 99% or better.
+// Round 587 (redo lane) re-measured the round-523 body: 89.74% / 352 bytes / 88 insns, 27 differing lines - nothing went stale.
+// NEW, and it corrects the round-523 (b) diagnosis: cc1's cse DOES fold a register multiply in the fall-through arm of
+// 'bnez i' (tools/scripts/cc1_probe.sh on a replica of this loop emits 'bne $3,$0,$L7' then 'lbu $2,0(base)' for the
+// i == 0 arm - the fold is record_jump_equiv, and it survives the volatile qualifier on the arrays). Measured in-body:
+// guard 'if (i == 0)' + arm A's three off sites on 'i * 0x60' gives retail's 'bnez s1' AND retail's bare
+// 'lbu $2,0(base)' reads, but 86.56% / 360 / 90, because the arm-A address is then loop-invariant and loop.c hoists
+// 'la g_BattleTextSlotFlags' into a callee-saved register (+save+restore) where retail forms it with 'lui %hi' twice.
+// So the fold is reachable and its price is the base hoist, not the multiply: that body under gcc-2.7.2 is 80.99 and
+// under 2.7.2-cdk 62.87 (try_flags.sh), so 2.6.0 stands. Still one instruction over: the shared call tail's 'andi
+// a1,a1,0xffff' is stolen into arm A's j delay slot (reorg fill) where retail's slot holds 'addu a0,a0,s2'.
+// Also closed by levers.md this round, do not re-spend: the double negation on the two 'addu s0'-order sites
+// ('[c-the-negation-does-not-survive-a-loop-index]' - the offset is the loop's own accumulator, so it buys a negative
+// step accumulator and an extra instruction).
 /*
 void func_8007500C(void) {
     s32 i;
@@ -694,6 +707,8 @@ void func_8007500C(void) {
     } while (i < 8);
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_8007500C);
+
+
 
 
 
