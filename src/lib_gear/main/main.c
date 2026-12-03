@@ -1350,6 +1350,33 @@ typedef struct {
 // likely ORs into an s32, not straight into the u16 field; (2) the allocator
 // hand-out below, unchanged (retail $s5 = result, $s6 = pObject copy in the
 // vector arms; ours $s6 = result, pObject stays in $s0).
+// R593 (re-measured from this park, 97.50 / 4892 confirmed): the old note's reading
+// of residual (2) is wrong in one detail and the wrongness is the useful part.
+// Our body does NOT keep objectType in a register - it spills it exactly as retail
+// does and reloads 'lw $t2,0x30(sp)' / 'lw $t3,0x30(sp)' (retail 'lw $t3,0x38(sp)' /
+// 'lw $t4,0x38(sp)'), so the spill decision is the same and the reload registers are
+// off by one because the ARG HOME SLOTS are assigned in a different order:
+//   retail a0@0x28 a1@0x30 a2@0x38 a3@0x40   (plain ABI order)
+//   ours   a0@0x28 a2@0x30 a3@0x38 a1@0x40   (a 3-cycle: a1 is given the last slot)
+// Every secondary offset follows from that one fact - the vector arm reads the
+// matrix base as 'lw $t4,0x30(sp)' in retail (pSkeleton, a1's home) and
+// 'lw $11,64(sp)' here, and scale as 0x40 in retail against 0x38 here; the
+// instruction stream around them is identical. So residual (2) is one stack-slot
+// assignment, not a callee-saved hand-out, and the $s5/$s6 rotation above is a
+// second, separate one.
+// The frame is 16 bytes short (0xA8 against retail's 0xB8) and it is NOT a named
+// local: the highest sp slot either body touches is 0x50 (numChildren), and
+// retail's 0x54..0x8C is unused padding before the saves at 0x90. Both reserve the
+// same 16-byte outgoing-arg area (vec sits at 0x10, out at 0x18 in both).
+// Residual (1) re-counted off the .s: 3 sites of 'lbu 0x2(v1) / sll 0x18 / sra 0x10'
+// against retail's 'lb 0x2(v1) / nop / sll 0x8' - 3 surplus instructions, and the
+// whole function is only 1 instruction over retail (4892 vs 4888 bytes), so 2
+// instructions are missing elsewhere in the stream and (1) alone cannot balance it.
+// Not tried this round: the arg-home order (no spelling known to move it - the two
+// levers that touch it, R400's 'u8 parameter read after a call is copied to a fresh
+// slot' and R496's default-copy, both work through a copy that ADDS a slot, and
+// retail here wants 16 unused bytes, not a used one); a 3-minute permuter run was
+// not spent because the body is below the 99% threshold.
 /*
 s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
     s32 result;
