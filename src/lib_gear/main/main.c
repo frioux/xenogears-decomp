@@ -4396,6 +4396,9 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
 // retail keeps pCmd in s0 and the arm copy in a1 (and in case 8 a copy in s6 with s0 reused for the loop index i),
 // this build coalesces both copies into one pseudo. So (a) is not a statement-order fix; the whole function's register
 // assignment has to move with it. No spelling attempted (all three residuals already measured exhaustively); reparked.
+// Levers that name this exact wall: e-a-second-copy-between-two-callee-saved-pseudos-cannot-exist and
+// e-a-copy-whose-source-is-a-param-is-reachable - (a) is the "both ends callee-saved without being merged" case, so
+// read those two before briefing this function again.
 /*
 void func_801E5D44(Model* pModel, s32 arg1, s32 arg2) {
     ModelScriptCommand* pCmd;
