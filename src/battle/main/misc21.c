@@ -1657,7 +1657,7 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
                     pBlock->inUse = 1;
                     pBlock->flags = blockFlags;
                     pBlock->opcode = absolute + 3;
-                    pBlock->tag = tag;
+                    pBlock->tag = tagArg.tag;
                     pBlock->startX = pSprite->rot[0];
                     pBlock->startY = pSprite->rot[1];
                     pBlock->startZ = pSprite->rot[2];
@@ -1724,7 +1724,7 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
                     pBlock->inUse = 1;
                     pBlock->flags = blockFlags;
                     pBlock->opcode = absolute + 3;
-                    pBlock->tag = tag;
+                    pBlock->tag = tagArg.tag;
                     pBlock->startX = pSprite->pos[0];
                     pBlock->startY = pSprite->pos[1];
                     pBlock->startZ = pSprite->pos[2];
@@ -1866,7 +1866,7 @@ s32 BattleFreeBlock(BattleBlockPool* pPool, BattleBlock* pBlock) {
 //       ((BattleAnimData*)pFrame)), so retail's `addiu s1,s1,0x18` is in place and
 //       the prologue/header block (`lhu 6(s1)`, `lhu 0xC(s1)`, `lhu 0xA(s0)`, ...)
 //       now matches retail instruction for instruction. There are no C callers.
-//    4. `pBlock->opcode = pBytes[n];` BEFORE `pBlock->tag = tag;` - that one swap
+//    4. `pBlock->opcode = pBytes[n];` BEFORE `pBlock->tag = tagArg.tag;` - that one swap
 //       put our fill block at retail's size (182 -> 180 insns, 728 -> 720 bytes).
 //    5. `tableOffset = pFrame[0];` into a temp before the curFrame/endFrame stores
 //       (found by the permuter, 1430 -> 1104; semantics unchanged) - retail's
@@ -1908,8 +1908,30 @@ s32 BattleFreeBlock(BattleBlockPool* pPool, BattleBlock* pBlock) {
 //       ($s5) alive across the preheader where retail walks s0 itself.
 //    lib_gear's identical func_801DF7F4 is parked too. */
 // Round 583: 95.83%, 712 bytes vs retail's 720 / 178 insns vs 180 (prior body: 94.33% at retail's exact 720/180).
+typedef struct {
+    u8 tag;
+} BattleTagArg;
+
+// Round 617: 97.81%, 712 bytes vs retail's 720 / 178 insns vs 180 (was 95.83 with a `u32 tag`).
+//    The lever is the TYPE of the 5th parameter. `u32 tag` compiles to
+//    `lw t0,0x58(sp)` where retail has `lbu t0,0x58(sp)`, and a plain `u8 tag`
+//    makes cc1 2.6.0 give the byte parm a pseudo that it hoists into the entry
+//    block and spills (frame 0x50, 716/179, 95.67) - so the byte has to arrive as
+//    a 1-byte STRUCT (BattleTagArg above): a BLK-mode memory parm gets no pseudo,
+//    and `lbu t0,0x58(sp)` then matches retail at retail's own frame 0x48.
+//    Still not a match: both halves are 1 instruction / 4 bytes short. Retail
+//    schedules `lbu v0,0(s5)` (opcode) BEFORE `lbu t0,0x58(sp)` (tag) and leaves
+//    the tag load's delay slot empty (maspsx nop); we emit the two loads the
+//    other way round and fill that slot with the opcode lbu. Writing the tag
+//    store first in C is 728/182, 95.71. Two more residuals, measured:
+//    the fill arm reads `move a1,v0` / `sb ...,(a1)` where retail uses `$v1` for
+//    the fill and `$a1` only for the free tail, and `addu v0,v0,s3` where retail
+//    has `addu v0,s3,v0` - `&pTable[tableOffset]` and `tableOffset +
+//    (u32)pTable` are both byte-identical to `pTable + tableOffset` here.
+//    Everything else (frame, saved set, preheader, both free tails, loop tail) is
+//    retail's instruction for instruction.
 /*
-s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, u32 tag) {
+s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, BattleTagArg tagArg) {
     BattleBlock* pBlock;
     BattleBlock* pLoaded;
     u16 countA;
@@ -1964,7 +1986,7 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
                 pBlock->inUse = 1;
                 pBlock->flags = flags;
                 pBlock->opcode = pBytes[0];
-                pBlock->tag = tag;
+                pBlock->tag = tagArg.tag;
                 tableOffset = pFrame[0];
                 pBlock->curFrame = 0;
                 pBlock->endFrame = endFrame;
@@ -1996,7 +2018,7 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
                 pBlock->inUse = 1;
                 pBlock->flags = flags;
                 pBlock->opcode = pBytes[1];
-                pBlock->tag = tag;
+                pBlock->tag = tagArg.tag;
                 tableOffset = pFrame[0];
                 pBlock->curFrame = 0;
                 pBlock->endFrame = endFrame;
@@ -2019,6 +2041,8 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
     return 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2434);
+
+
 
 
 
@@ -2148,8 +2172,8 @@ s32 func_800A2704(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData
             if (pBlock != NULL) {
                 pBlock->inUse = 1;
                 pBlock->flags = flagA;
-                pBlock->tag = tag;
                 pBlock->opcode = pBytes[0];
+                pBlock->tag = tagArg.tag;
                 pBlock->curFrame = 0;
                 pBlock->endFrame = endFrame;
                 pValue = (mem_addr)(pTable + pFrame[0]);
@@ -2184,8 +2208,8 @@ s32 func_800A2704(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData
             if (pBlock != NULL) {
                 pBlock->inUse = 1;
                 pBlock->flags = flagA;
-                pBlock->tag = tag;
                 pBlock->opcode = pBytes[1];
+                pBlock->tag = tagArg.tag;
                 pBlock->curFrame = 0;
                 pBlock->endFrame = endFrame;
                 pValue = (mem_addr)(pTable + pFrame[0]);
