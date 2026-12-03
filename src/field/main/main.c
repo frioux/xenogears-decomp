@@ -279,12 +279,13 @@ extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int 
 // first 'lhu' (which (a) and (b) show is the half that breaks). Treat this as the same
 // exclusive-halves wall as field/main/misc8's preheader/latch park, not a spelling question.
 // 96.38%
-/*
 void func_80077884(void) {
+    u_long unusedFrame[4];
     int i;
     int nStreamSize;
     FieldSoundList* pSoundList;
     s32* pCount;
+    s32* pSpriteBufs;
     void* pBuffer;
 
     if (g_FieldActorModelSlotCount[0] == 0) {
@@ -304,21 +305,31 @@ void func_80077884(void) {
     FieldMoveStoredImageToHeap(1);
 
     pCount = g_FieldActorModelSlotCount;
-    pSoundList = (FieldSoundList*)((u8*)pCount - 0x88);
-    for (i = 0; i < ((s32*)((u8*)pSoundList + 0x88))[0]; i++) {
-        D_800B2394[i * 2 + 1].archiveIndex = pSoundList->entries[i] + 0x6BB;
-        pBuffer = HeapAlloc(ArchiveDecodeAlignedSize((s16)pSoundList->entries[i] + 0x6BB), 1);
-        g_FieldActorModelSlotSpriteBuffers[i] = (s32)pBuffer;
-        D_800B2394[i * 2 + 1].pData = pBuffer;
+    i = 0;
+    if (pCount[0] > 0) {
+        pSpriteBufs = g_FieldActorModelSlotSpriteBuffers;
+        pSoundList = (FieldSoundList*)((u8*)pCount - 0x88);
+        do {
+            D_800B2394[i * 2 + 1].archiveIndex = pSoundList->entries[i] + 0x6BB;
+            pBuffer = HeapAlloc(ArchiveDecodeAlignedSize((s16)pSoundList->entries[i] + 0x6BB), 1);
+            *pSpriteBufs++ = (s32)pBuffer;
+            D_800B2394[i * 2 + 1].pData = pBuffer;
+            i++;
+        } while (i < ((s32*)((u8*)pSoundList + 0x88))[0]);
     }
 
     pCount = g_FieldActorModelSlotCount;
-    pSoundList = (FieldSoundList*)((u8*)pCount - 0x88);
-    for (i = 0; i < ((s32*)((u8*)pSoundList + 0x88))[0]; i++) {
-        D_800B2394[i * 2].archiveIndex = pSoundList->entries[i] + 0x6BA;
-        pBuffer = HeapAlloc(ArchiveDecodeAlignedSize((s16)pSoundList->entries[i] + 0x6BA), 0);
-        g_FieldActorModelSlotDataBuffers[i] = (s32)pBuffer;
-        D_800B2394[i * 2].pData = pBuffer;
+    i = 0;
+    if (pCount[0] > 0) {
+        pSpriteBufs = g_FieldActorModelSlotDataBuffers;
+        pSoundList = (FieldSoundList*)((u8*)pCount - 0x88);
+        do {
+            D_800B2394[i * 2].archiveIndex = pSoundList->entries[i] + 0x6BA;
+            pBuffer = HeapAlloc(ArchiveDecodeAlignedSize((s16)pSoundList->entries[i] + 0x6BA), 0);
+            *pSpriteBufs++ = (s32)pBuffer;
+            D_800B2394[i * 2].pData = pBuffer;
+            i++;
+        } while (i < ((s32*)((u8*)pSoundList + 0x88))[0]);
     }
 
     D_800B2394[i * 2].archiveIndex = 0x6B9;
@@ -328,8 +339,8 @@ void func_80077884(void) {
 
     FieldWaitForArchiveSync();
     ArchiveStartStreamQueue(D_800B2394, 0, 0);
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077884);
+}
+
 
 
 
