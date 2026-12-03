@@ -224,6 +224,13 @@ s16 (*BattleGetAngleOffsetFunction(s32 arg0))(s16 angle, s16 divisor, s16 base) 
 // h-no-way-to-home-a / h-constant-home-hoist-is-capped all describe this function
 // and say park, not permute. Body kept: this one (94.87, two differing lines).
 // twin_for: no twin. Sibling func_801E3534 (lib_gear/main/main) is this exact function, byte-for-byte the same 39 insns, and sits on the same wall at 94.87 with 2 permuter runs and 4 presets already screened there.
+// Round 583 re-measure (park.py unpark, full diff read): 94.87% / 156 bytes / 39 vs 39
+// insns, one displaced insn - `li v1,-1` at slot 0 as retail, its `sh v1,152` at slot
+// 8 where retail has 14. Unchanged; the honest store order still reads 74.36 with the
+// home at slot 5. No new spelling attempted: the address-taken/cse door was screened
+// this round (lever a-address-taken-pointer-can-never: an addressable local can never
+// reach a register, and the entry-block initialiser that does reach slot 0 is already
+// this body), and three levers name this exact function and say park.
 /*
 void func_800AA898(BattleActor *pActor, s32 arg1, s32 arg2, s32 arg3) {
     s16 negOne = -1;
