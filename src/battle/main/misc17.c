@@ -1025,6 +1025,24 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092298);
 //    saved registers), which C cannot express here. The frame and the glyph tail are one axis:
 //    reload spills at the i!=7 tens site only because that arm carries one live value MORE than
 //    the i==7 arm (its arg1 is still live there), and the glyph arm's shape sets the pressure.
+// 94.33% (1020 bytes / 255 insns against retail's 1008 / 252), frame 0x98 against retail's 0x90.
+// NEW BEST this round, up from 91.86 / 996 / 249. WON (+2.47): the glyph blit is TWO source call
+// sites, one per arm, and the i==7 arm's destination is pBufs[7] (a stack read, retail's
+// lw a1,92(sp)) and its rect literals are 0x39E / 0x132. That is what stops cc1's cross_jump
+// from merging the w/h stores and the jal: with one shared site passing *pSlot plus the
+// computed rect values, the common suffix ran y,w,h,jal and the body lost 3 instructions
+// (115 -> 101 differing lines). So retail's source is the duplicated form, and the
+// i==7 arm's literals are the values (i%2)*0x1E+0x380 / (i/2)*16+0x102 happen to have at i==7.
+// STILL OPEN, unchanged and the whole remaining 12 bytes: the &tensRect hoist. This body's
+// then-arm blit reloads the hoisted address (preheader addiu t0,sp,24 / sw t0,104(sp), +8 frame,
+// then lw a0,104(sp)) where retail rematerialises addiu a0,sp,0x18 at BOTH sites (in the jal
+// delay slots); the i==7 arm already rematerialises here, so the two sites differ only in
+// pressure. Rounds 438/493/545 measured dead: a pointer local (copy-propagated), a single
+// tens blit site (244 insns), &onesRect-1 and every other cast of the address (cse1 folds
+// them all to (plus sp 24)), gcc -O1/2.7.2/2.7.2-cdk (55/82/74 on this body).
+// Cheap residual left, cosmetic only: the pBufs slot address is index-first
+// (addiu v1,sp,64 / sll v0,s1,2 / addu s0,v1,v0) where retail is base-first, and the
+// li t0,0x1e of both glyph arms is li v0,0x1e here.
 /*
 void func_80092784(u8 arg0, u8 *arg1, u8 *arg2) {
     RECT glyphRect;
@@ -1067,14 +1085,15 @@ void func_80092784(u8 arg0, u8 *arg1, u8 *arg2) {
             glyphRect.y = (i / 2) * 16 + 0x102;
             glyphRect.w = 0x1E;
             glyphRect.h = 0xD;
+            BattleLoadImageAndSync(&glyphRect, *pSlot);
         } else {
-            SystemRenderStringEntry(GetStringEntryFromBank12(0xA), pBufs[i], 0x1B, 0);
-            glyphRect.x = (i % 2) * 0x1E + 0x380;
-            glyphRect.y = (i / 2) * 16 + 0x102;
+            SystemRenderStringEntry(GetStringEntryFromBank12(0xA), pBufs[7], 0x1B, 0);
+            glyphRect.x = 0x39E;
+            glyphRect.y = 0x132;
             glyphRect.w = 0x1E;
             glyphRect.h = 0xD;
+            BattleLoadImageAndSync(&glyphRect, pBufs[7]);
         }
-        BattleLoadImageAndSync(&glyphRect, *pSlot);
 nextTile:
         if ((i & 1) == 0) {
             secondRect.x = 0x3C0;
@@ -1113,6 +1132,8 @@ nextTile:
     BattleDrawSlotStatusPanel();
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092784);
+
+
 
 
 
