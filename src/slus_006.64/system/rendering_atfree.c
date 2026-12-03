@@ -664,6 +664,28 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E3D
 // retail's own negu t0,t1 kills t1 there (nothing reads width/height/tileX/tileY after the
 // flip block), so no honest source makes the four copies live - the same conclusion rounds
 // 349-497 reached by measurement. Nothing new measured this round, so nothing to port.
+// Round 629: re-measured 94.07% / 1176 bytes / 294 insns (retail 1196 / 299) - the body
+// below is current. The five missing instructions are still the four draw copies plus the
+// `lui at` re-form of g_GfxCurWorkBuffer. New measurements, so the next lane does not
+// repeat them:
+// - NOT A PRESET (screened this round with try_flags.sh): plain gcc-2.7.2 = 86.86,
+//   gcc-2.6.0 does not compile the body, cdk -O3 = 94.07 (same as cdk -O2 here, unlike
+//   the sibling). So the copies are not a compiler-version question either.
+// - `s32 size = count * sizeof(POLY_FT4);` as its own statement before the work-buffer
+//   check (the sibling func_8001E3D8's +0.03 lever): BYTE-IDENTICAL 94.07 / 1176, the
+//   `lui %hi(g_GfxCurWorkBuffer)` still lands above the `lbu` of count.
+// - The `lui at` half now has a mechanism, and it is the same liveness story as the
+//   copies: cse gives the load and the store ONE address pseudo, so that pseudo is live
+//   across `lw s0` and the load cannot coalesce the base into its own destination
+//   (`lw s0,0(v1)` here, retail's `lw s0,0(s0)`), and the store then reuses the register
+//   (`sw v0,0(v1)`). Retail's `lui at` + `sw %lo` is the NON-shared bare-MEM store, i.e.
+//   retail's two accesses are not one cse'd address at all - that is why reading the
+//   global twice (measured) or making it volatile (measured) changes nothing: cse folds
+//   both spellings back onto the one pseudo.
+// - What remains after those five are two sched2 orderings with no source handle: the
+//   preheader `lui` sits one slot above the `lbu` of count (retail: below it), and the
+//   uv block loads `lbu 6(s1)` before `lbu 4(s1)` where retail is 4 then 6 (8 lines,
+//   same instruction count). Three scored runs this round, no new best.
 /*
 void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
     MATRIX mat;
@@ -801,6 +823,8 @@ void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E9BC);
+
+
 
 
 
