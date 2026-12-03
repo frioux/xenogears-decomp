@@ -1232,6 +1232,24 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
 //    ids, the signed 'row / 2' at all three buffer sites, the s32 byte-offset o in the free loops.
 //    Dead already: gcc-2.6.0 screen of the unit, gcc-2.7.2-cdk 88.29, typed 0x140 + [recA][8][8] slot
 //    table 59.85, hoisted 'u8 *pParam' 43.58, non-volatile slot read 59.15, accumulator 'o += 6' 60.72.
+// PARKED 99.20%, 2124 bytes / 531 insns (retail 2120 / 530; ONE instruction over). ROUND 602 redo.
+//    The round-562 note above is current: re-measured at 99.20 / 2124 / 531 before any edit and the
+//    three residuals are all reorg/delay-slot placement with an unchanged instruction multiset.
+//    NEW MEASUREMENTS this round, all on this exact body:
+//    - 'i = 0;' hoisted above the 'if (queue[0x2E4] != 0)' with the loop opened 'for (; i < ...; i++)':
+//      it DOES put retail's 'move s1,zero' in the 'beqz queue[0x2E4]' delay slot at 0x80087100, but the
+//      loop entry test degrades from retail's 'blez v0' to 'slt v0,s1,v0' + 'beqz v0' AND the frame
+//      drops 0x48 -> 0x40 (saves from 0x18, args area 0x18): 99.16 / 2124 / 531. Worse; reverted.
+//    - the same hoist while ALSO keeping the loop opened 'for (i = 0; ...)': cc1 deletes the redundant
+//      preheader init and keeps the slt entry test, so it is byte-identical to the hoist-only body
+//      (99.16 / 119 differing lines). The 'blez' and the beqz-slot placement cannot both be had.
+//    - the tail written 'result = 1; return result;' (retail's 'ori s5,zero,1' + 'addu v0,s5,zero') is
+//      BYTE-IDENTICAL to 'return 1;' (2124 / 531): gcc knows the value and folds, so residual 3 is not
+//      reachable from this source either.
+//    All three residuals stay open, each re-confirmed this round rather than inherited: 1) the loop
+//    init's slot and the frame are ONE trade, 2) the icon-1 else arm's 'result = 1' position is not
+//    source-controlled (96.88 when swapped), 3) the tail constant goes through v0 because its value is
+//    known. Do not retry without a new mechanism for reorg's eager-fill choice at 0x80087100.
 /*
 s32 func_80086F98(u8 arg0, u8 arg1) {
     s32 i;
@@ -1378,6 +1396,8 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
     return 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
+
+
 
 
 
