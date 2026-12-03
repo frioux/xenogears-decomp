@@ -1691,6 +1691,25 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DD790);
 // .L targets), and the whole 0x90-byte range shifts content. func_801DBE54 (parked 93.91) has to
 // land in the SAME change, in that address order, proven with check_bin.sh menu; at 93.91 it cannot,
 // so this body is worth nothing alone even at 100.00.
+// ROUND 631: un-parked, re-measured 94.87% / 888 bytes (= retail's exact size) / 170 differing
+// lines, so the note below is still current; re-parked unchanged, no new spelling tried and none
+// worth trying - see the ORDERING fact, which outranks the C.
+// ORDERING (measured this round, and it makes this function the wrong end of the pair to work):
+// func_801DDF24 is the one that CANNOT be committed alone. With it converted, and
+// func_801DBE54 still a stub, this unit's C .rodata holds a single table and it lands at
+// +0x00 of [0xFC, .rodata, main/misc9] where retail has func_801DBE54's jtbl_801C50FC.
+// The reverse is fine: converting func_801DBE54 (its park is 99.84%, five bytes of mirrored
+// register pair) and leaving THIS one a stub was proven layout-exact with check_bin.sh menu +
+// culprit.sh menu - 0 bytes differ outside func_801DBE54, so jtbl_801C512C stays at +0x30 from
+// its own asm. So the dependency runs func_801DBE54 -> func_801DDF24, never back: do not brief
+// this function again until func_801DBE54 has landed.
+// Residual, seen first-hand this round: ours spills BOTH u8 flags (0x30 and 0x38) and hoists the
+// window calls' const 1 into $s7 (retail rematerialises it as four 'ori t0,1'), and $s5 carries
+// kind*4 where retail has it in $s7 - so the frame is 112 against retail's 104. That single
+// 9th-register decision is the whole rotation; levers.md
+// a-shared-const-argument-outranks-a-three-ref-byte-flag has the -da -dg dump closing the
+// const-1 side (allocno 102, REG_EQUIV, loop.c hoists it), and 20+ spellings plus two permuter
+// runs are recorded in the notes below.
 /*
 void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     u8 active;
@@ -1789,6 +1808,8 @@ void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     MenuFreeArrowCursor(0);
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DDF24);
+
+
 
 
 
