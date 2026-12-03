@@ -99,51 +99,49 @@ extern void func_800BA8F4(SpriteData* pSpriteData);
 //    2.7.2 (non-cdk) 99.90, cdk -G0 99.90, cdk -O3 99.90 - all at 384 bytes.
 //    Read this as the local_alloc tie class (levers: a-two-use-sum-does-not-tie, b-swapping-a-compare-...) and
 //    park it: the remaining difference is which of two equally-dying inputs the compare result reuses.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80022B2C);
+void func_80022B2C(SpriteData* pSpriteData) {
+    s32 gravity;
+    s32 bounce;
 
-/*
-    void func_80022B2C(SpriteData* pSpriteData) {
-        s32 gravity;
-        s32 bounce;
-
-        if (((*(u32*)((u8*)pSpriteData + 0x3C) >> 26) & 1) == 0) {
-            func_800BA8F4(pSpriteData);
-            if (pSpriteData->step.y > 0 && (s32)pSpriteData->gravity > 0) {
-                if (*(s16*)((u8*)pSpriteData + 0x6) != pSpriteData->field_0x84) {
-                    pSpriteData->position.y += SpriteScaleValue(pSpriteData, pSpriteData->step.y >> 4) << 4;
-                    if ((pSpriteData->position.y >> 16) < pSpriteData->field_0x84) {
-                        pSpriteData->step.y += pSpriteData->gravity;
-                        return;
-                    }
-                    pSpriteData->position.y = pSpriteData->field_0x84 << 16;
-                    bounce = pSpriteData->step.y;
-                    bounce = -bounce * (s32)(((u32)pSpriteData->flags_0xA8 >> 1) & 0x3FF) / 256;
-                    *(volatile s32*)&pSpriteData->step.y = bounce;
-                    gravity = (s32)pSpriteData->gravity;
-                    if (bounce < 0) {
-                        bounce = -bounce;
-                    }
-                    if (gravity < 0) {
-                        gravity = -gravity;
-                    }
-                    if (bounce < gravity) {
-                        pSpriteData->step.y = 0;
-                    }
+    if (((g_SpriteFlags0x3C(pSpriteData).flags >> 26) & 1) == 0) {
+        func_800BA8F4(pSpriteData);
+        if (pSpriteData->step.y > 0 && (s32)pSpriteData->gravity > 0) {
+            if (((s16*)&pSpriteData->position)[3] != pSpriteData->field_0x84) {
+                pSpriteData->position.y += SpriteScaleValue(pSpriteData, pSpriteData->step.y >> 4) << 4;
+                if ((pSpriteData->position.y >> 16) < pSpriteData->field_0x84) {
+                    pSpriteData->step.y += pSpriteData->gravity;
                     return;
+                }
+                pSpriteData->position.y = pSpriteData->field_0x84 << 16;
+                bounce = pSpriteData->step.y;
+                bounce = -bounce * (s32)(((u32)pSpriteData->flags_0xA8 >> 1) & 0x3FF) / 256;
+                *(volatile s32*)&pSpriteData->step.y = bounce;
+                gravity = (s32)pSpriteData->gravity;
+                if (bounce < 0) {
+                    bounce = -bounce;
+                }
+                if (gravity < 0) {
+                    gravity = -gravity;
+                }
+                bounce = bounce < gravity;
+                if (bounce) {
+                    pSpriteData->step.y = 0;
                 }
                 return;
             }
-            pSpriteData->position.y += SpriteScaleValue(pSpriteData, pSpriteData->step.y >> 4) << 4;
-            if ((pSpriteData->position.y >> 16) >= pSpriteData->field_0x84) {
-                pSpriteData->position.y = pSpriteData->field_0x84 << 16;
-            }
-            pSpriteData->step.y += pSpriteData->gravity;
-        } else {
-            pSpriteData->position.y += SpriteScaleValue(pSpriteData, pSpriteData->step.y >> 4) << 4;
-            pSpriteData->step.y += pSpriteData->gravity;
+            return;
         }
+        pSpriteData->position.y += SpriteScaleValue(pSpriteData, pSpriteData->step.y >> 4) << 4;
+        if ((pSpriteData->position.y >> 16) >= pSpriteData->field_0x84) {
+            pSpriteData->position.y = pSpriteData->field_0x84 << 16;
+        }
+        pSpriteData->step.y += pSpriteData->gravity;
+    } else {
+        pSpriteData->position.y += SpriteScaleValue(pSpriteData, pSpriteData->step.y >> 4) << 4;
+        pSpriteData->step.y += pSpriteData->gravity;
     }
-*/
+}
+
 
 
 s32 SpriteScaleValue(SpriteData* pSpriteData, s32 value) {
