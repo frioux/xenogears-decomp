@@ -2688,6 +2688,28 @@ void SoundInitializeAudioManager(AudioManager* manager) {
 // around the load+store pair alone (2.6.0 keeps the label, round 523) does not pin it - consistent with
 // h-a-do-while-wrap-helps-by-presence-not-granularity, i.e. the sink is sched2's and the barrier's granularity
 // is not a knob. Do not re-enter without a way to make the store keep its source position.
+// Round 627 re-measured the un-parked body: 95.14% / 544 bytes / 136 insns / 24 differing lines, the same one
+// cause, and closed three more axes on it: the typed-struct spelling of the soundId load
+// ('((SoundSeqHeader*)pSeqData)->unk10', round 496's sched2-re-rank lever) is byte-identical at 95.14; an
+// 'AudioEnvelope* pEnvelopes = pElement->envelopes;' local for the zero loop, aimed at retail's EARLY
+// 'addiu a0,s1,96' at cluster position 4, folds back into the same stream at 95.13 (the base is still the late
+// $v1); and a do{}while(0) around the cluster's FIRST HALF only (status_flags..soundId) is 94.55 / 48 lines and
+// mirrors the callee-saved pair (i $s3 / voice $s5), so the barrier is not direction-controlled on either half.
+// Round 627 NEW BEST BODY (up from 24 differing lines): 544 bytes / 136 insns = retail's exact size, 12 differing
+// lines (objdiff fuzzy 94.00, LOWER than the old body's 95.14 and the closer body by the lever
+// a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step's rule - read the line count and the retail
+// map, not the percentage). Found by a 3-minute permuter run (base=525 best=400) from the old 24-line body: reading
+// the script offset into a u16 local ('scriptOffset = *pScriptOffset;' placed between the durationBias and detune
+// zero stores) and summing it ('ip = scriptOffset + (u32)pSeqData;') reproduces retail's LOOP BASE/COUNTER pair
+// ('addiu a0,s1,96' + 'li a1,0x3', i.e. the envelope pointer in $a0 and the count in $a1) and keeps retail's
+// 'sw v1,-40' + 'lhu v1,0(s3)' adjacency. Semantics are unchanged - nothing writes *pScriptOffset in the interval -
+// and retail's own stream loads the offset early, so the local is likely the typed source. Residual, all one
+// schedule: retail hoists 'lhu v1,16(s8)' + 'addiu a0,s1,96' to cluster positions 3-4 (ours keeps the soundId load at
+// its source position and the store+load pair sits 8 slots late at the end of the zero run), plus the ip sum's
+// operand order ('addu v1,s8,v1' vs 'addu v1,v1,s8', unmoved by writing 'scriptOffset + (u32)pSeqData').
+// Measured dead on this body: moving the same local to the top of the cluster (30 lines / 94.90) and up to
+// 'aliveBits |= bit' (135 insns / 540 bytes / 40 lines); earlier rounds already closed barriers, typed-struct
+// spelling, the pEnvelopes local, declaration orders and the preset screen.
 /*
 void func_8003B424(AudioManager* pManager) {
     s32 count = pManager->elementCount;
@@ -2695,6 +2717,7 @@ void func_8003B424(AudioManager* pManager) {
     AudioElement* pElement;
     u16* pScriptOffset;
     SoundWDSEntry* pWds;
+    u16 scriptOffset;
     u32 ip;
     u32 aliveBits;
     s32 bit;
@@ -2744,6 +2767,7 @@ void func_8003B424(AudioManager* pManager) {
             pElement->unk_0x22 = 0;
             pElement->fermataDuration = 0;
             pElement->durationBias = 0;
+            scriptOffset = *pScriptOffset;
             pElement->detune = 0;
             pElement->currentNote = 0;
             pElement->pan = 0x4000;
@@ -2754,7 +2778,7 @@ void func_8003B424(AudioManager* pManager) {
             pElement->voice_data.unkC = 0;
             pElement->voice_data.unkE = 0;
             pElement->activeEnvelopeMask = 0;
-            ip = (u32)pSeqData + *pScriptOffset;
+            ip = scriptOffset + (u32)pSeqData;
             pElement->scriptStartIP = ip;
             pElement->pScriptIP = ip;
 
@@ -2784,6 +2808,10 @@ void func_8003B424(AudioManager* pManager) {
     pManager->activeElementMask = aliveBits;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
+
+
+
+
 
 
 
@@ -4500,6 +4528,12 @@ u8* SoundScriptSetTriangleEnvelope1(u8* pScript, AudioManager* pAudioManager, Au
 // lines and a mirrored prologue. That preference, not the quota, is the remaining lead. `u8 index`
 // instead of `s32 index` moves mode to s0 (worse).
 // Round 585 re-measured 92.95% / 244 bytes / 61 insns / 26 differing lines (retail's exact size) and closed three more axes, all byte-identical: naming the shifted note ('s32 pitch = note << 24;' ahead of the rateMask statement), an empty do{ }while(0) between the volume sum and the rateMask statement (so a block boundary cannot steer the bgez delay slot into retail's 'sll a0,a0,0x18'), and both at once. try_flags on this body: gcc-2.7.2 94.18, gcc-2.7.2-cdk 42.0, but the unit is 2.6.0-pinned (under 2.7.2 SoundScriptSetTriangleEnvelope1 falls to 96.32 and SoundScriptSetCurrentEnvelopeDelta to 84.61), so there is no preset lead.
+// Round 627 re-measured the un-parked in-place body: 92.95% / retail's exact 244 bytes / 61 insns / 26 differing
+// lines, the volume-s2/mode-s3 mirror, i.e. round 585's number exactly. No new axis attempted: lever
+// a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step (read on this family in rounds
+// 497/512/526) pins it - volume needs a floor_log2 step (7 refs) and retail's own five mentions fix it at 5,
+// while mode's 7 refs / 30 insns outrank it; the split 'index' body that fixes the quota order coalesces index
+// back onto mode's register.
 /*
 u8* func_8003DD24(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     short volume = pScript[0];
@@ -4532,6 +4566,8 @@ u8* func_8003DD24(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     return pScript + 3;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003DD24);
+
+
 
 
 
