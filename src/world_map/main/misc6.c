@@ -785,9 +785,6 @@ int func_8007E450(int index) {
     return 1;
 }
 
-
-
-
 // Retail updates all three components of the camera target as one vector here, and the
 // shared base is what keeps the Y/Z loads below the X store (spelled as separate scalars
 // the scheduler hoists the Z group above it, 97.56%); the volatile stores pin the state
