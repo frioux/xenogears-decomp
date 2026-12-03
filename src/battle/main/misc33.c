@@ -47,7 +47,7 @@ typedef struct {
     /* 0xA4 */ u16 targetY;
     /* 0xA6 */ u8 unkA6[0x2];
     /* 0xA8 */ u32 flags_0xA8; // the flag word SpriteData (include/field/actor.h) and every battle unit spell flags_0xA8; this unit shifts out its top two bits as the sprite's animation direction
-    // func_800BF3E8 reads byte 3 as a signed byte (\`lb 0xAF\`), so the 0xAC word and
+    // BattleCollectRowActorsAndLinkTarget reads byte 3 as a signed byte (\`lb 0xAF\`), so the 0xAC word and
     // the 0xAF byte are one storage read at two widths.
     /* 0xAC */ union {
         /* 0xAC */ u32 word;
@@ -772,7 +772,7 @@ void BattleFreeSoundSeds(void) {
     }
 }
 
-void func_800BF3E8(BattleActorSprite *p) {
+void BattleCollectRowActorsAndLinkTarget(BattleActorSprite *p) {
     BattleActorSprite *pLast;
     BattleActorSprite *pFirst;
     BattleMisc33State *pState;

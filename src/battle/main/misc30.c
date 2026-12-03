@@ -257,7 +257,7 @@ extern void BattleLoadSoundWdsFile(void);
 extern void BattleSetAnimTaskShort(s32 arg0);
 extern void BattleLoadActorArchiveFile(BattleActorSprite* pSprite);
 extern SpriteData* BattleSetCurrentActorSprite(s32 actorIndex);
-extern void func_800BF3E8(BattleActorSprite* pSprite);
+extern void BattleCollectRowActorsAndLinkTarget(BattleActorSprite* pSprite);
 extern void func_800BC460(u32 actorMask);
 extern void BattleLoadArchiveEntryFile(void);
 extern void func_800B9508(BattleActorSprite* pSprite);
@@ -322,7 +322,7 @@ void func_800B905C(void) {
     pBase = g_BattleStateWork;
     BattleSetCurrentActorSprite(pBase[g_BattleCommandRowIndex * 0x48 + 0x15B]);
     pSprite = (BattleActorSprite*)g_BattleState->pCurSprite;
-    func_800BF3E8(pSprite);
+    BattleCollectRowActorsAndLinkTarget(pSprite);
     if (pBase[0xA78] != 0) {
         pTarget = pSprite->pTargetEntitySprite;
         pTarget->flags_0xAC.flags |= 0x40;
@@ -575,7 +575,7 @@ void func_800B9508(BattleActorSprite* pSprite) {
         case 0xFE:
             g_BattleState->pendingAction = 0;
             pSprite = (BattleActorSprite*)BattleSetCurrentActorSprite(g_BattleState->initialActorIndex);
-            func_800BF3E8(pSprite);
+            BattleCollectRowActorsAndLinkTarget(pSprite);
             SpriteSetCallback(pSprite, BattleApplyStateStep);
             BattleSetStateStep(5);
             if (pSprite->position.parts.xWhole ==
@@ -749,7 +749,7 @@ void func_800B9C78(void) {
     index = pBase[g_BattleCommandRowIndex * 0x48 + 0x15B];
     BattleSetCurrentActorSprite(index);
     pCurSprite = g_BattleState->pCurSprite;
-    func_800BF3E8((BattleActorSprite*)pCurSprite);
+    BattleCollectRowActorsAndLinkTarget((BattleActorSprite*)pCurSprite);
     index = g_BattleState->actorIndex;
     offset = 0x8C8C;
     pSprite = *(BattleActorSprite**)(pBase + index * 4 + offset);

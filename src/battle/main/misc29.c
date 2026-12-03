@@ -987,7 +987,7 @@ extern void BattleSetStateStep(s32 arg0);
 extern void BattleApplyStateStep(void);
 extern void BattleSetActorTargetFromPathPosition(SpriteData *pSprite);
 extern void BattleLoadActorArchiveFile(SpriteData *pSprite);
-extern void func_800BF3E8(SpriteData *pSprite);
+extern void BattleCollectRowActorsAndLinkTarget(SpriteData *pSprite);
 extern BattleUnitState *BattleCreateState(void);
 extern SpriteData *BattleSetCurrentActorSprite(s32 actorIndex);
 
@@ -1020,7 +1020,7 @@ void BattleInitActorSlotAnimation(s32 arg0, s32 slot, s32 arg2, s32 arg3) {
     g_BattleState = pState;
     pState->savedActorSlot = arg3;
     pState->initialActorIndex = slot;
-    func_800BF3E8(BattleSetCurrentActorSprite(slot));
+    BattleCollectRowActorsAndLinkTarget(BattleSetCurrentActorSprite(slot));
     g_BattleActorAnimationIndex = 0;
     pSprite = g_BattleState->pSprite;
     if (((BattleActorSlot *)g_BattleStateWork)[slot].inUse == 0) {

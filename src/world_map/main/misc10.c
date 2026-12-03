@@ -1035,7 +1035,7 @@ void func_80089C78(void) {
 //    prints .rodata; the .L branch targets are named in retail and function+offset
 //    here). So a prologue fix converts this function outright.
 //    RESIDUAL - the shared head of this unit's three slot init functions
-//    (func_8008A5B8, func_8008A52C, this one): retail emits
+//    (func_8008A5B8, WorldMapInitPartyActorSlotSprite, this one): retail emits
 //    `addiu a1,0x100 / sll a2,a0,0x7 / li v0,0x100 / sw v0,0x10(sp) / li v0,0x40 /
 //    lui a0(anim) / lui v1(g_WorldMapSlots) / li a3,0x140 / sw ra / sw s0 /
 //    sw v0,0x14(sp) / addu s0,v1,a2 / jal / addiu a2,zero,0x1E0`, i.e. the index
@@ -1048,7 +1048,7 @@ void func_80089C78(void) {
 //    The shift position is source-independent: misc11_b WorldMapInitPartyActorSprite2
 //    (matched, same 6-line head, XenoWorldMap) compiles to `sll v1` at insn 3 with
 //    the base loaded straight into s0 and the addu in the slot, and this unit's
-//    func_8008A52C retail is the same shape - so retail's a2 here is a per-function
+//    WorldMapInitPartyActorSlotSprite retail is the same shape - so retail's a2 here is a per-function
 //    allocator outcome, not a different spelling.
 //    Measured identical at 95.46 this round (round 452 line): the park's
 //    (u8*)g_WorldMapSlots + index * 0x80, "(WorldMapActor*)g_WorldMapSlots + index",
@@ -1166,7 +1166,7 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_8008A2C8);
 // h-stack-arg-store-sink-is-a-war-tie family). Reading the anim file as an array ELEMENT
 // (g_WorldMapPartyActorAnimFileSets[0]) instead of a scalar is what flips it, as in
 // misc11.c's g_WorldMapCharacterAnimFileSets - no source order reaches it.
-s32 func_8008A52C(s32 arg0) {
+s32 WorldMapInitPartyActorSlotSprite(s32 arg0) {
     WorldMapPlayer* pActor = &g_WorldMapSlots[arg0];
 
     pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], 0x100, 0x1E0, 0x140, 0x100, 0x40);
@@ -1195,7 +1195,7 @@ s32 func_8008A52C(s32 arg0) {
 //    are both a2 in retail, so li a2 cannot be scheduled before the addu. The same head
 //    compiles to retail's own shape in misc11_b WorldMapInitPartyActorSprite2
 //    (matched: `sll v1` at insn 3, base into s0, addu in the slot) and in
-//    func_8008A52C next door (retail `sll v1`), so this is a per-function allocator
+//    WorldMapInitPartyActorSlotSprite next door (retail `sll v1`), so this is a per-function allocator
 //    contest, not a spelling: index shift address-formation, a separate `s32`
 //    offset local, an initialiser, and the loop merge were all measured.
 // */
@@ -1219,7 +1219,7 @@ s32 func_8008A52C(s32 arg0) {
 //    slotOffset)" with a named offset local, and &g_WorldMapSlots[arg0]. The same head
 //    compiles to retail's own shape in misc11_b WorldMapInitPartyActorSprite2 (matched,
 //    `sll v1` at insn 3, base straight into s0, addu in the slot) and in this unit's
-//    func_8008A52C retail, so a2 is a per-function allocator outcome.
+//    WorldMapInitPartyActorSlotSprite retail, so a2 is a per-function allocator outcome.
 //    Round 468 re-measured 92.63% / 372 bytes / 93 insns / 12 differing lines and
 //    closed two more spellings, both identical at 92.63: plain
 //    `pActor = &g_WorldMapSlots[arg0];` (no offset local) and the anim file in a

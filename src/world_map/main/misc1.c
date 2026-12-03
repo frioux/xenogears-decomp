@@ -660,7 +660,7 @@ extern void WorldMapSetSlotEnterHandler(WorldMapSlotHandler pHandler, s32 index)
 extern void WorldMapAddSlot(WorldMapSlotHandler pEnterHandler, WorldMapSlotHandler pUpdateHandler);
 
 extern s32 WorldMapModeInitFadeRect();
-extern s32 func_8008A52C();
+extern s32 WorldMapInitPartyActorSlotSprite();
 extern s32 WorldMapModeInitCharacterSprite1();
 extern s32 WorldMapModeInitCharacterSprite2();
 extern s32 WorldMapModeInitPartyActor0();
@@ -837,7 +837,7 @@ void func_80072238(void) {
         break;
     case 1:
         WorldMapSetSlotEnterHandler(WorldMapModeInitFadeRect, 0);
-        WorldMapSetSlotEnterHandler(func_8008A52C, 1);
+        WorldMapSetSlotEnterHandler(WorldMapInitPartyActorSlotSprite, 1);
         WorldMapSetSlotEnterHandler(WorldMapModeInitCharacterSprite1, 2);
         WorldMapSetSlotEnterHandler(WorldMapModeInitCharacterSprite2, 3);
         WorldMapSetSlotEnterHandler(WorldMapModeInitPartyActor0, 4);
