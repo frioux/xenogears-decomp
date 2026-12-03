@@ -256,6 +256,18 @@ void MenuComputeCharacterStats(MenuDressingRoom* pDressingRoom, u8 characterId);
 // base+offset+idx exactly - and it needs that second term to STAY a register, which a compile-time 150 is not.
 // So (b) is a non-fold cc1 only does for a runtime addend; the body below already recovers retail's 5 instructions
 // at the site with the add on the index side, and the remaining 34 differing lines are (a) plus two knock-ons.
+// ROUND 597: re-measured 98.45% / 1068 bytes / 267 insns (retail's exact size); the note above is current.
+// Four new spellings measured, all no better:
+//   - the id clear with MAX_INVENTORY_ITEMS written inline in place of the idOffset local: 97.19 / 1064 / 266.
+//     So the local IS what keeps the 5th instruction: as a local the 150 stays out of the symbol addend, inline it folds.
+//   - a parenthesized index sum, *(quantities + (idOffset + idx)): 98.07 / 1072 / 268.
+//   - the commutative *(idx + (quantities + idOffset)), which is exactly retail's plus(idx, plus(sym,150)) TREE:
+//     BYTE-IDENTICAL to the body below (98.45 / 1068 / 267, same 34 lines). cc1 canonicalizes both to (idx+150)+sym,
+//     so residual (b)'s addu operand order is not reachable through the C tree either - the tree is not the knob.
+//   - pItemId = NULL; as the function's first statement, to lengthen its live range and flip the (a) pair: byte-identical
+//     (the dead init is eliminated and the allocno's live_length does not move).
+// Both residuals are closed: (a) refresh/pItemId is a 4.7x quotient gap, (b) needs a runtime addend. No permuter run
+// (below the 99% threshold). Do not re-brief this function.
 /*
 u8 func_801DB920(s32 arg0, s32 arg1) {
     MenuShopItem* pItem;
@@ -385,6 +397,8 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DB920);
+
+
 
 
 
