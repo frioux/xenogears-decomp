@@ -305,7 +305,7 @@ extern void WorldMapUpdateFadeGroups(void);
 extern int WorldMapUpdateSlotActorScriptState(int);
 extern void WorldMapStartSlot(s32, s32);
 extern void SoundPlaySoundEffectOnFreePair(s32);
-extern int func_80080578(int);
+extern int WorldMapInitCameraTargetsAtPlayerPosition(int);
 extern int WorldMapUpdateCameraSlot(int);
 extern int WorldMapInitActorScript(int);
 extern s16 g_WorldMapCameraRot[];
@@ -758,7 +758,7 @@ int WorldMapUpdateSlotStateMachine(int index) {
 /* 97.97% (148 bytes = retail's 37 insns), round 311. The store tail is now
    retail's exactly, down to `li v0,1` before `sh zero,0x20(v1)` and
    `sw zero,0x50(v1)` in the jr delay slot. The lever is the one measured on the
-   twin func_80080578 below: the command store belongs INSIDE the do-block as
+   twin WorldMapInitCameraTargetsAtPlayerPosition below: the command store belongs INSIDE the do-block as
    its last statement, not after the block - that is what keeps `li v0,1` alive
    in v0 across the six target stores while the `sh v0,4(v1)` stays at the
    store's own position.
@@ -780,7 +780,7 @@ int WorldMapUpdateSlotStateMachine(int index) {
 /* 97.97% (148 bytes = retail's 37 insns), round 311. The store tail is now
    retail's exactly, down to `li v0,1` before `sh zero,0x20(v1)` and
    `sw zero,0x50(v1)` in the jr delay slot. The lever is the one measured on the
-   twin func_80080578 below: the command store belongs INSIDE the do-block as
+   twin WorldMapInitCameraTargetsAtPlayerPosition below: the command store belongs INSIDE the do-block as
    its last statement, not after the block - that is what keeps `li v0,1` alive
    in v0 across the six target stores while the `sh v0,4(v1)` stays at the
    store's own position.
@@ -1853,7 +1853,7 @@ void WorldMapInitializeModeWithActors(void) {
     } while (WorldMapGetQueuedLoadCount() > 0);
     WorldMapAddSlot(WorldMapModeInitFadeRect, func_800925A0);
     WorldMapAddSlot(WorldMapInitActorScript, WorldMapUpdateSlotActorScriptState);
-    WorldMapAddSlot(func_80080578, WorldMapUpdateCameraSlot);
+    WorldMapAddSlot(WorldMapInitCameraTargetsAtPlayerPosition, WorldMapUpdateCameraSlot);
     WorldMapAddSlot(WorldMapInitSlotAtScrollPosition, WorldMapInitSpriteGroupsAtSlotPosition);
     WorldMapAddSlot(func_80080A28, WorldMapUpdateFadeGroups);
     WorldMapAddSlot(WorldMapInitNop, WorldMapUpdateFrame);

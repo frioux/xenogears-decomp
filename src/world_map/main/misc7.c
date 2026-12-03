@@ -659,7 +659,7 @@ s32 WorldMapUpdateSlotState(s32 index) {
     return 1;
 }
 // Best: 94.71%, 136 bytes = retail's exact size (round 398). Ported from the misc6 twin
-// func_80080578's park: the command store must be the LAST statement INSIDE the do-block,
+// WorldMapInitCameraTargetsAtPlayerPosition's park: the command store must be the LAST statement INSIDE the do-block,
 // which keeps the li v0,1 six instructions above its sh v0,4 and the six target stores in
 // source order, and the posZ alias load fixes the x/y/z load order. Two deltas left, both
 // the allocator tie proved with a -da dump on that twin in round 397: (1) the register

@@ -128,7 +128,7 @@ int WorldMapUpdateSlotActorScriptState(int index) {
     }
     return 1;
 }
-int func_80080578(int index) {
+int WorldMapInitCameraTargetsAtPlayerPosition(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
     u32 posX;
     u32 posY;

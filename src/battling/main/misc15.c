@@ -169,7 +169,7 @@ extern u8 g_BattleDrawBufferIndex;
 extern u_long* g_BattleCurrentOrderingTable;
 extern void* g_pCurModelPacket;
 extern void* g_pCurModelVertices;
-extern void* D_80059568;
+extern void* g_BattleCurOrderingTableCursor;
 extern s32 g_BattleFramePolyCount;
 extern void* g_BattlePacketNodeCursor;
 extern void func_8008BD70(u8* pData, void* pPacket, void* pUnk, void* pVertices);
@@ -263,7 +263,7 @@ void func_8008BD70(u8* pData, void* pPacket, void* pUnk, void* pVertices) {
     g_BattlePacketNodeCursor = *(void**)(pData + 0x10);
     g_BattleFramePolyCount += *(u16*)(pData + 4);
     g_pCurModelPacket = pPacket;
-    D_80059568 = pUnk;
+    g_BattleCurOrderingTableCursor = pUnk;
     g_pCurModelVertices = pVertices;
     while (i != -1) {
         pNode = g_BattlePacketNodeCursor;
