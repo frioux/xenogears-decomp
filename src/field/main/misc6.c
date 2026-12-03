@@ -321,25 +321,29 @@ extern s16 g_FieldWalkmeshTriCount;
 extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
 
-// PARKED 80.25%: 656 bytes / 164 insns against retail 664 / 167, instruction multiset
-// identical. No twin; m2c agrees; presets ruled out (2.6.0 77.34, 2.7.2-cdk 79.80,
-// Default 80.25). Structure is settled, the residual is local-alloc: retail keeps five
-// values live in the tail (pActor $a1, normals base $a0 - later reused for idx*92 -
-// pair base $v0), this build needs a sixth ($t0: "addu t0,v1,v0" where retail has
-// "addu v0,a0,v0") and, with that extra value in flight, hoists the
-// g_FieldCurActorIndex load early and fills the three load-delay nops retail leaves -
-// so the register rotation and the 3-insn size gap are the same residual.
-// The per-pair FieldActor* local is required: the same six stores written through the
-// plain subscript (g_FieldActors[g_FieldCurActorIndex].transformMatrix.t[0] = ...)
-// score 82.77 but 700 bytes / 175 insns, because with no local the volatile base is
-// reloaded per STORE (8 loads) where retail does one per PAIR (3). It does prove the
-// idx*92 chain CSEs into one register across all three pairs, as retail has it.
-// Also measured dead: per-pair &g_FieldActors[idx] 80.22; no pActor local at all
-// (g_FieldScriptVMCurActor-> throughout) byte-identical to this body; pointer-local
-// do-while loop over &points[i] 77.55; two declaration reorders byte-identical.
-// The t[1] pair needs points[walkmeshId].vy in ONE s16 local - retail reads it once
-// and stores it twice, and an inline second read costs 7 instructions because the
-// store through the pair base invalidates the stack load.
+// PARKED 82.04%: 656 bytes / 164 insns against retail 664 / 167, presets ruled out
+// (2.6.0 77.34, 2.7.2-cdk 79.80, Default best). Residual is one register: retail
+// runs pActor in $a1 and the normals base in $a0 (reused for idx*92 once the normals
+// reads are done); this build keeps pActor in $a0 and the normals base in $a1, so
+// every addu in the tail is base-first where retail is index-first and the pair base
+// needs an extra register.
+// TWO MEASURED FINDS, both kept in this body:
+// 1. An empty do{}while(0) BETWEEN the three curTriNormal stores and the matrix
+//    stores (a block boundary, not a grouping) moved the normals base from $a2 to
+//    $a1 and brought the instruction count from 167-vs-164 to 167-vs-167: 80.25 ->
+//    81.28. The same barrier placed between the pActor load and the normals reads is
+//    worse (76.43, pActor lands in $v1).
+// 2. One pFieldActor local shared by the t[1] and t[2] pairs (retail loads the
+//    g_FieldActors base TWICE in the tail, this body now also twice; before it was
+//    three): 81.28 -> 82.04.
+// The t[1]/t[2] stores come out in the order t[2], t[1] because gcc sinks the
+// points[walkmeshId].vy load past the first pair.
+// Also measured dead earlier: no pActor local (byte-identical); per-pair
+// &g_FieldActors[idx] 80.22; plain subscript 82.77 but 700 bytes / 175 insns; pointer
+// do-while loop over &points[i] 77.55; presets 77.34 / 79.80; m2c draft agrees with
+// this structure. The tail curYPos = ((s16*)&position)[3] comes out lhu where retail
+// has lh; the header declares curYPos u_short, so a signed short there is the
+// untested candidate (shared header, not changed here).
 /*
 void func_8009E574(s32 nX, s32 nY) {
     VECTOR normals[4];
@@ -360,6 +364,8 @@ void func_8009E574(s32 nX, s32 nY) {
     pActor->curTriNormal.vx = normals[pActor->walkmeshId].vx;
     pActor->curTriNormal.vy = normals[pActor->walkmeshId].vy;
     pActor->curTriNormal.vz = normals[pActor->walkmeshId].vz;
+    do {
+    } while (0);
     offset = g_FieldCurActorIndex * sizeof(FieldActor);
     pFieldActor = (FieldActor*)(offset + (s32)g_FieldActors);
     pFieldActor->transformMatrix.t[0] = nX;
@@ -368,7 +374,6 @@ void func_8009E574(s32 nX, s32 nY) {
     pFieldActor = (FieldActor*)(offset + (s32)g_FieldActors);
     pFieldActor->transformMatrix.t[1] = nWalkY;
     pFieldActor->childMatrix.t[1] = nWalkY;
-    pFieldActor = (FieldActor*)(offset + (s32)g_FieldActors);
     pFieldActor->transformMatrix.t[2] = nY;
     pFieldActor->childMatrix.t[2] = nY;
     pSprite->field_0x84 = points[pActor->walkmeshId].vy;
@@ -400,6 +405,8 @@ void func_8009E574(s32 nX, s32 nY) {
     pActor->scriptFlags.flags = (pActor->scriptFlags.flags & ~0x40000) | 0x400000;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009E574);
+
+
 
 
 
