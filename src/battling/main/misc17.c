@@ -165,7 +165,7 @@ extern u8 g_BattleSoundTableType9[];
 extern void BattleQueueMessage(BattleActor*, s32);
 extern void BattleTryQueueMessage5(BattleActor*, BattleWork*);
 extern void BattleAcquireSoundSlot(u8*, u32, u8*, u32);
-extern s32 func_8008B650(s32, s16, s16);
+extern s32 BattleStepAngleToward(s32, s16, s16);
 extern void SoundStopAllElements(void);
 extern u32 SoundGetActiveElementMask(u32);
 extern void SoundStopElementsByIndex(u8);
@@ -572,7 +572,7 @@ void BattleUpdateActorApproach(BattleActor* pActor, s16 arg1, s16 arg2) {
             }
         }
     }
-    pActor->angle = func_8008B650(pActor->angle, arg1, 0x40);
+    pActor->angle = BattleStepAngleToward(pActor->angle, arg1, 0x40);
     pActor->facingOffset = 0;
 }
 void BattleCheckStateAndSetDelay60(BattleActor* pActor, BattleWork* pWork) {

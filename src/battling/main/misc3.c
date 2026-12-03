@@ -1486,7 +1486,7 @@ void BattleActorSetFlag80000(BattleActor* p) {
 extern s32 BattleEffectAddSlotFromVector(Vec4* pVec, s32 action);
 extern void func_8008ED6C(u8* p, s32 idx);
 extern void BattlePlayActorSoundPair(u8* p, s32 idx, void* pData, s32 flags);
-extern s32 func_8008B650(s32 value, s32 max, s32 step);
+extern s32 BattleStepAngleToward(s32 value, s32 max, s32 step);
 extern s32 BattleAccumulateGaugePoints(BattleActor* p, s32 points, s32 mode);
 extern u8 g_BattleCameraLerpFrames;
 
@@ -1619,7 +1619,7 @@ void BattleUpdateActorState(BattleActor* p) {
             BattleActorSetFlag80000(p);
             break;
         }
-        p->angleOffset = func_8008B650(p->angleOffset, p->targetAngle, 0x100);
+        p->angleOffset = BattleStepAngleToward(p->angleOffset, p->targetAngle, 0x100);
         break;
     case 1:
         p->animSpeedBonus = p->distance * p->moveSpeed / 4096;
@@ -1636,7 +1636,7 @@ void BattleUpdateActorState(BattleActor* p) {
             BattleActorSetFlag80000(p);
             break;
         }
-        p->angleOffset = func_8008B650(p->angleOffset, p->targetAngle, 0x100);
+        p->angleOffset = BattleStepAngleToward(p->angleOffset, p->targetAngle, 0x100);
         if ((p->flags & 0x60000000) == 0x20000000 && !(p->typeFlags & 2)) {
             p->flags &= ~0x8000;
         }
@@ -1692,7 +1692,7 @@ void BattleActorApplyCenterPosition(BattleActor* p) {
 
 extern s32 g_BattleAiTargetDistance;
 extern u8 g_BattleOptionOn;
-extern s32 func_8008B650(s32 value, s32 max, s32 step);
+extern s32 BattleStepAngleToward(s32 value, s32 max, s32 step);
 extern u8 g_BattleCameraLerpFrames;
 
 /* 89.19%: every call, both lerp limiter paths, the actionPhase==4 reset, the 0x40000
@@ -1733,7 +1733,7 @@ void BattleActorUpdateVelocity(BattleActor* p) {
         if (p->angleOffset != 0) {
             p->facingAngle = target;
         } else {
-            p->facingAngle = func_8008B650(p->facingAngle, target, 0x100);
+            p->facingAngle = BattleStepAngleToward(p->facingAngle, target, 0x100);
         }
         if (g_BattleCameraLerpFrames >= 5) {
             g_BattleCameraLerpFrames = 4;
@@ -1743,7 +1743,7 @@ void BattleActorUpdateVelocity(BattleActor* p) {
             if (p->angleOffset != 0) {
                 p->facingAngle = target;
             } else {
-                p->facingAngle = func_8008B650(p->facingAngle, target, 0x100);
+                p->facingAngle = BattleStepAngleToward(p->facingAngle, target, 0x100);
             }
         }
         if (g_BattleCameraLerpFrames >= 3) {
