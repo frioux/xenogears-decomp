@@ -988,6 +988,42 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800815F0);
    spelling, plus reorg's two unfilled delay slots (retail's frame addiu in the
    bne slot, `move a3,zero` in the bnez slot).
 */
+INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80081C54);
+
+/* R597 redo lane. Best measured body is BELOW at 93.17% (768 bytes / 192 insns
+   against retail 776 / 194). It is the R499 body plus two permuter finds, all
+   three measured on objdiff:
+   (1) 92.99 -> 92.58/93.17 lever, SHARED PSEUDO: a SECOND pointer to the same
+       cursor, `pIndexTail = g_FieldSpriteUpdateIndex;` assigned between the
+       step.y and step.z stores and used only by the final read-modify-write,
+       moves the cursor address's birth and the value temps (95 differing lines
+       but a lower permuter cost than the single-pointer body).
+   (2) 92.58 -> 93.17: `int i;` in the declaration block with `i = 0;` as a
+       statement just before the walkmeshTriMaterial group instead of
+       `int i = 0;` at the top (70 differing lines, 193 -> 192 insns).
+   Also measured this round, and they are the useful negative results:
+   (a) The R499 body with the loop spelled `g_FieldSpriteUpdateIndex[0]` inline
+       (no pLoopIndex decay at all) compiles to the SAME object as R499
+       (92.99 / 772): the cursor address register is born at the FIRST array-form
+       use, i.e. at the step.x group, in every array-form spelling. That birth
+       point is the whole residual - retail's first SIX index reads are the
+       absolute `lui v1,%hi / lw v1,%lo(v1)` macro (2 insns each) and its
+       address register is born only at the rotation group (a0), with loop.c
+       copying it to t1 before the walkmeshTriIds loop.
+   (b) The only body found that reaches retail's EXACT size (194 insns / 776
+       bytes) reads the first six cursor values through a scalar spelling of the
+       same word - `extern volatile s32 g_FieldSpriteUpdateIndexSlot
+       __asm__("g_FieldSpriteUpdateIndex");` for the six step/normal groups plus
+       a pointer for the tail - and then scores 89.91, because with a register
+       free early the value temps take a0 (`lw a0,12(a2)` in the index load's
+       delay slot) where retail keeps v1 and a nop. THAT body is the one to
+       permute next: correct size and correct instruction mix, only the value
+       temporaries' registers wrong. (An earlier attempt with the pointer used
+       from the rotation group on and NO array-form use at all folded the
+       pointer back to absolute loads - 90.41 / 764.)
+   (c) Nothing here is a preset lead: the unit is Default and 2.6.0 / cdk drop
+       seven already-matched neighbours (screened R432).
+   PARK TEXT MUST STAY `*`-SLASH FREE: every offset below is written //. */
 /*
 void func_80081C54(int actorIndex) {
     FieldActor* pFieldActor = &g_FieldActors[actorIndex];
@@ -997,7 +1033,8 @@ void func_80081C54(int actorIndex) {
     u8* pRingNormal;
     volatile s32* pLoopIndex;
     IVEC3 unused[2];
-    int i = 0;
+    int i;
+    volatile s32* pIndexTail;
 
     if (actorIndex != g_PlayerActorIndex) {
         return;
@@ -1007,6 +1044,7 @@ void func_80081C54(int actorIndex) {
     }
     D_800B14F0[g_FieldSpriteUpdateIndex[0]].step.x = pSprite->step.x;
     D_800B14F0[g_FieldSpriteUpdateIndex[0]].step.y = pSprite->step.y;
+    pIndexTail = g_FieldSpriteUpdateIndex;
     D_800B14F0[g_FieldSpriteUpdateIndex[0]].step.z = pSprite->step.z;
     pRingStep = (u8*)&D_800B14F0[0].step;
     pRingNormal = pRingStep + 0x10;
@@ -1019,6 +1057,7 @@ void func_80081C54(int actorIndex) {
     D_800B14F0[g_FieldSpriteUpdateIndex[0]].positionY = ((s16*)&pActor->position)[3];
     D_800B14F0[g_FieldSpriteUpdateIndex[0]].positionZ = ((s16*)&pActor->position)[5];
     D_800B14F0[g_FieldSpriteUpdateIndex[0]].animationId = pActor->curAnimationId;
+    i = 0;
     D_800B14F0[g_FieldSpriteUpdateIndex[0]].walkmeshTriMaterial = pActor->curWalkmeshTriMaterial;
     D_800B14F0[g_FieldSpriteUpdateIndex[0]].scriptFlags = pActor->scriptFlags.flags;
     D_800B14F0[g_FieldSpriteUpdateIndex[0]].flags = pActor->flags;
@@ -1028,9 +1067,11 @@ void func_80081C54(int actorIndex) {
     }
     D_800B14F0[g_FieldSpriteUpdateIndex[0]].walkmeshId = pActor->walkmeshId;
     D_800C3910 = 0;
-    g_FieldSpriteUpdateIndex[0] = (g_FieldSpriteUpdateIndex[0] - 1) & 0x1F;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80081C54);
+    pIndexTail[0] = (pIndexTail[0] - 1) & 0x1F;
+}
+*/
+
+
 
 int FieldActorTestMaterialScriptMask(ActorData* pActor) {
     u_int actorType = (pActor->scriptFlags.flags >> 9) & 3;
