@@ -436,6 +436,22 @@ void MenuFreeUnk42CPanel(void) {
 //    iterations, base 715 unchanged), so the split path is not a register shuffle either and a
 //    per-file preset split would buy 2.5 points and still not a match.
 //    Presets measured dead earlier: 2.7.2-cdk 92.96, -O1 59.62, -O3 94.65, -G0 identical.
+// PARK 94.84% (996 vs retail 1004 bytes, 249 vs 251 insns), round 583, re-measured from the live body under XenoMenu260.
+//    The body is the round-442/461 typed one and the number has not moved. Round 583 added ONE measurement,
+//    aimed at the only open lever: the u8-counter giv kill. Declaring the loop counter 'u8 i' DOES kill the
+//    index giv (g-qimode-index-blocks-the-mult-giv, round-582 correction) but every use then pays its own
+//    andi 0xff: 82.52% / 1000 bytes / 250 insns, so the narrow counter proves the mechanism and is not a
+//    spelling. Everything else here is one cause: loop.c turns 'arg0 * 2 + i' into a giv (sll s4,s0,0x1 in
+//    the preheader, addiu s4,s4,0x1 in the latch), which costs the two per-iteration sll+addu pairs retail
+//    spends at 0x15620 / 0x156C8 (the 2 insns / 8 bytes this body is short) and rotates the callee-saved
+//    hand-out with it (arg0 s0 vs retail s6, pWorkspace s6 vs s5, 0x800 s5 vs s4, and the i/2 vs i%2 chains
+//    swap s0/v0 against s1/s0). Not part of the residual: the &g_GameState+0x2026 base is re-formed twice
+//    inside the loop by BOTH compiles, and the /10 magic, all four &rows[i] argument addus, the andi a1,0xfff8
+//    position and the x/y evaluation order are already retail's. Lever c-a-derived-giv-biv-that-decline-does-
+//    not-buy-the-match names this shape a park (gcc 2.6.0 only recomputes under -fno-strength-reduce, which is
+//    not shippable and trades the biv for spills). Not worth a run and not measured: a source-level
+//    's32 rowBase = arg0 * 2;' before the loop or hoisted row pointers - the first just re-creates the preheader
+//    sll gcc already emits as the giv init, the second drops the in-loop sll retail has.
 /*
 void func_801DA5BC(s32 arg0) {
     u8 digitCodes[4];
