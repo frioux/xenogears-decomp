@@ -855,6 +855,19 @@ void BattleDrawSlotStatusPanel(void) {
 //   addend, and the only invariant term available (the columns pointer, or a constant)
 //   changes the address FORM - a 0x40($s2) displacement or a folded symbol - not just
 //   the multiply, so both were rejected unmeasured on the .s evidence.
+// ROUND 608: unparked and re-measured, unchanged at 96.97% / 1260 bytes / 315 insns
+// (retail's exact size), 50 differing lines, every one of them in the third loop. The
+// residual restated from the fresh diff: this body's giv is a BYTE-OFFSET accumulator
+// (`move s0,zero` in the preheader, `addiu s0,s0,4` in the latch) and BOTH table addresses
+// ride it (`addu at,at,s0`), where retail keeps `i` in $s0, a &D_800C33C4[0] POINTER biv in
+// $s2 (`lh 0(s2)`, latch `addiu s2,s2,4`) and recomputes `sll v0,s0,2` for the heights. So
+// retail's loop has two derived quantities and no mult giv, this one has one mult giv and
+// no pointer biv - the same register budget spent differently, which is why every pointer
+// spelling measured so far only rotates the names. Judged against the
+// g-qimode-index-blocks-the-mult-giv rule: retail's index carries neither an andi nor an
+// sltiu test, so it is a plain s32 counter and the unreduced multiply is not
+// source-reachable. No new lever was available to measure; the spellings listed above for
+// rounds 405, 430, 443 and 561 stand, and no permuter run applies (below 99%).
 /*
 void func_80092298(u8 arg0, u8 *arg1) {
     s32 i;
