@@ -663,19 +663,25 @@ void WorldMapClearGroupEntryFlag(s32 groupIndex) {
 // may buy the missing instruction back. Preset screened: gcc 2.6.0 53.82 on the 59.86 body,
 // cdk compile-failed, so the preset is right. permute.sh works on this body (two runs,
 // base 4174 -> 3594 -> 3238) - keep using it, it is what found both head reads.
+// 76.18% (460 bytes / 115 insns against retail 456 / 114), up from 64.13. A scheduling barrier is the whole finding: without it sched2 SINKS the six pos/vel sums below the colour maths (444 bytes / 111 insns, 55.53%), while retail keeps them at the top of the arm. An empty do-while between the sums and the colour block pins them there (55.53 -> 76.18 in one edit; the same barrier after the loads instead, or before them, is 74.6/74.2). Two more measured details: `s32 flags` (not u32) is required for retail sra on the >>16 test, and moving the count store up next to the sums gives retail exact size/frame (456/114, one saved reg) but scores lower, 72.45.
+// REMAINING RESIDUAL (all allocator/scheduler, the C is semantically retail s):
+//   (a) two of the six sums land in s0/s1 (retail uses t6/t7/t8 and keeps the loop counter in s0), so we save one more callee register than retail and are one insn long;
+//   (b) retail s colour/count/colorStep loads sit at the top of the same block as the sums, ours sit after the barrier;
+//   (c) the s16 test: retail emits sll v0 / sra a1 / blez a1, we fold to blez on the sll result.
+// Tried and measured this round: no barrier (55.53), barrier after the loads (74.61), count/colour loads before the sums (74.17), count store up next to the sums (72.45), u32 flags (75.74). Both bodies are branch-for-branch and store-for-store identical to retail, so this is not structural; earlier rounds already screened 2.6.0 (53.82) and cdk (compile error) and ran the permuter twice.
 /*
 void func_80089580(void) {
     WorldMapTrailEntry* pEntry;
     WorldMapSprite* pSprite;
     s32 i;
-    s32 x;
-    s32 y;
-    s32 z;
-    s32 velX;
-    s32 velY;
-    s32 velZ;
+    s32 flags;
+    s32 nx;
+    s32 ny;
+    s32 nz;
+    s32 nvelX;
+    s32 nvelY;
+    s32 nvelZ;
     u16 count;
-    s32 accelX;
     s32 color;
     s32 step;
     s32 r;
@@ -684,15 +690,18 @@ void func_80089580(void) {
 
     pEntry = g_WorldMapTrailEntries;
     for (i = WORLD_MAP_TRAIL_ENTRY_COUNT - 1; i != -1; i--) {
-        if ((pEntry->trailFlags.flags >> 16) != 0) {
-            if ((s16)pEntry->trailFlags.flags > 0) {
-                x = pEntry->x;
-                y = pEntry->y;
-                accelX = pEntry->accelX;
-                z = pEntry->z;
-                velX = pEntry->velX;
-                velY = pEntry->velY;
-                velZ = pEntry->velZ;
+        flags = pEntry->trailFlags.flags;
+        if ((flags >> 16) != 0) {
+            if ((s16)flags > 0) {
+                nx = pEntry->x + pEntry->velX;
+                ny = pEntry->y + pEntry->velY;
+                nz = pEntry->z + pEntry->velZ;
+                nvelX = pEntry->velX + pEntry->accelX;
+                nvelY = pEntry->velY + pEntry->accelY;
+                nvelZ = pEntry->velZ + pEntry->accelZ;
+                do {
+                } while (0);
+                count = pEntry->trailFlags.status.count;
                 color = pEntry->color;
                 step = pEntry->colorStep;
                 r = (color & 0xFF) + (s8)step;
@@ -712,7 +721,6 @@ void func_80089580(void) {
                 if (g >= 0x100) {
                     g = 0xFF;
                 }
-                count = pEntry->trailFlags.status.count;
                 if (b < 0) {
                     b = 0;
                 }
@@ -720,12 +728,12 @@ void func_80089580(void) {
                     b = 0xFF;
                 }
                 pEntry->color = (color & 0xFF000000) | (b << 16) | (g << 8) | r;
-                pEntry->x = x + velX;
-                pEntry->y = y + velY;
-                pEntry->z = z + velZ;
-                pEntry->velX = velX + accelX;
-                pEntry->velY = velY + pEntry->accelY;
-                pEntry->velZ = velZ + pEntry->accelZ;
+                pEntry->x = nx;
+                pEntry->y = ny;
+                pEntry->z = nz;
+                pEntry->velX = nvelX;
+                pEntry->velY = nvelY;
+                pEntry->velZ = nvelZ;
                 pEntry->trailFlags.status.count = count - 1;
             } else {
                 pSprite = &((WorldMapSprite*)g_WorldMapSpriteGroups)[pEntry->spriteIndex];
@@ -738,6 +746,8 @@ void func_80089580(void) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_80089580);
+
+
 
 
 
