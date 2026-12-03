@@ -818,7 +818,6 @@ extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
 // Park stands: ONE register ($a1) is contested between the -9 constant (3 refs) and the 0x3C word
 // (6 refs) and no spelling measured in rounds 413-603 puts the word in $a1; (u) shows raising the word's
 // refs to tie the flip word only moves it to $a0.
-/*
 void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
     u8* pBytecode;
     u8* pArg;
@@ -892,11 +891,11 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
                 flipFlags &= ~ANIM_SCRIPT_FLIP_BIT;
                 flipFlags |= ((u32)value >> 6) & ANIM_SCRIPT_FLIP_BIT;
                 transformFlags = ((SpriteTransformFlagsView*)pSpriteData)->flags_0x3C.flags;
-                transformFlags = (transformFlags & ~ANIM_SCRIPT_FLIP_BIT) |
-                                 ((((flipFlags >> 3) & 1) ^ ((flipFlags >> 2) & 1)) << 3);
-                ((SpriteTransformFlagsView*)pSpriteData)->flags_0x3C.flags = transformFlags;
+                transformFlags = (((SpriteTransformFlagsView*)pSpriteData)->flags_0x3C.flags =
+                                     (transformFlags & ~ANIM_SCRIPT_FLIP_BIT) |
+                                     ((((flipFlags >> 3) & 1) ^ ((flipFlags >> 2) & 1)) << 3));
                 pSpriteData->flags_0xAC.flags = flipFlags;
-                transformFlags = pSpriteData->curSpriteFrame;
+                transformFlags = (flipFlags = pSpriteData->curSpriteFrame);
                 if ((u16)transformFlags != (value & 0x1FF)) {
                     SpriteAnimFrameListSetFrame(pSpriteData, value & 0x1FF);
                 }
@@ -935,8 +934,8 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
             goto dispatch;
         }
     }
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/animation_scripts", func_80022660);
+}
+
 
 
 
