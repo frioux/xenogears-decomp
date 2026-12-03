@@ -322,6 +322,11 @@ extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, int arg1, int 
 // first 'lhu' (which (a) and (b) show is the half that breaks). Treat this as the same
 // exclusive-halves wall as field/main/misc8's preheader/latch park, not a spelling question.
 // 99.00% (round 612: guard+do-while, pSpriteBufs pointer, unusedFrame - see note at the top)
+// ROUND 621 re-measure: unparked, 99.00% / 560 bytes / 140 insns = retail's exact size, 32 differing lines that are all the $s1/$s2 mirror of i and the entries giv. Four more axes closed this round, all against the parked body:
+//  the entries cursor AS AN EXPLICIT SOURCE POINTER (a 'u16* pEntry' local, '*pEntry' / '(s16)*pEntry' / 'pEntry++', increment last in the body) is 98.64 / 560 / 140 / 48 lines: the source pointer is a STRONGER allocno than loop.c's giv, so it takes $s0 and pushes the i*16 byte-offset biv into the global contest ($s1), i.e. it adds a third competitor instead of lowering the cursor's rank. Declaring that pEntry at the top of the function (one pseudo shared by both loops, which is retail's own 'move s2,s4' reuse) is BYTE-IDENTICAL to the local declaration - the spice is the pointer, not its scope.
+//  a one-iteration 'do { } while (0);' between the guard's 'pSoundList =' and the loop (the round-482 label-barrier lever): byte-identical to the 99.00 body, no label effect here.
+//  fifth permuter run on the parked body: PERMUTER_NONE base=100 best=100, 1398 iterations, 181 s (previous run also base=100).
+// So the round-612 arithmetic stands: i is 4*16/56 = 1.143 against the cursor's 3*9/21 = 1.286, and every spelling that lowers the cursor's rank also changes which pseudo owns the giv. Park stands at 99.00.
 /*
 void func_80077884(void) {
     u_long unusedFrame[4];
@@ -385,6 +390,8 @@ void func_80077884(void) {
     ArchiveStartStreamQueue(D_800B2394, 0, 0);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077884);
+
+
 
 
 
