@@ -2553,11 +2553,22 @@ void MenuReturnWeaponToInventory(u_char arg0, u_char arg1) {
     }
 }
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801E05D0);
+
 /* Best: 98.88%, 2468 bytes (retail 2472), 617 vs 618 insns - 4 bytes short, so
    PARKED. Everything in the body below is retail's: the prologue save order, all
    three redraw guards, both switches with retail's case-body order (outer: 5, 4,
    0/2, 1, 3, 9, 10; inner: 5, 4, 1, 3), the eight setXYWH stores with their
    reloaded `g_Menu->pCursors`, and every call argument.
+   ROUND 594: re-measured, 98.88 / 2468 / 617 under gcc-2.6.0 is current. The
+   residual is sched2, not gas: cc1's own output (build/src/menu/main/misc9.c.s:5018)
+   already has `li $16,1` between `lw $2,g_Menu` and `lw $2,828($2)`, so the
+   `li` is scheduled into the load-use hole inside cc1 and maspsx then has nothing
+   to pad. NEW SPELLING measured dead this round: wrapping the assignment itself in
+   its own loop block (`do { closeList = 1; } while (0);`, as opposed to the
+   barrier BETWEEN the two statements the earlier rounds tried) is BYTE-IDENTICAL
+   to the plain body - 98.88 / 2468 / 617 - so the loop note does not pin the `li`
+   either. With no dependency to hang it on, no source order reaches retail's
+   position for that constant.
    THE ONE MISSING INSTRUCTION IS A GAS LOAD-DELAY `nop`, and it is a scheduler
    tie, not a structure error: in the inner switch's shared tail retail keeps
    `lui v0,g_Menu / lw v0,0(v0) / nop / lw v0,0x33C(v0)` (a load-use hole gas
