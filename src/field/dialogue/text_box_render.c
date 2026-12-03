@@ -820,7 +820,24 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
 // EVERY box access (the four arg stores at 0x88..0x98, 0x40C, 0x408, 0x416, 0x418, 0x412), this
 // body derives the later ones from the first base it formed. Next idea: a spelling of the four
 // contiguous arg stores that makes gcc emit a fresh flat address per store.
-/*s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s32 height,
+// Round 601 (re-do lane), re-measured unchanged: 75.55 / 1788 / 447 against retail's 1804 / 451,
+// frame 0x70 and all ten save slots on retail's offsets. The cause of the 409 differing lines is
+// ONE pseudo, not many, so the whole function follows if it is freed: retail's callee-saved map is
+// s1=textBoxIndex, s2=height, s3=flags|lower, s4=curActorIndex, s5=textBoxIndex copy (dies at the
+// D_800ADF54 index), s6=x and s7=top reloaded from the two sh slots, fp=width; this body spends
+// s1 on the box-base symbol (la $17,g_FieldTextBoxes+136 from the four contiguous arg stores, then
+// cse's fold_rtx re-expresses the later box stores as $17+0x68/$17+0x90 and the string base as a
+// second la $17,g_FieldTextBoxes+24 where retail has la $a0,sym+24 into a register that dies at
+// the SystemStringInit call). With s1 gone textBoxIndex takes s1, height s2 and width can hold fp,
+// which pushes top into its sh slot: retail's exact map. Measured this round, both no better:
+// the array-element spelling ((s32*)_pad)[0x1C..0x1F] for the four arg stores is byte-identical
+// (75.55 / 1788 / 447 - gcc normalises the index), and an empty do{}while(0) barrier between the
+// first and second arg store is worse (75.40, 413 differing lines). Preset re-closed with
+// try_flags.sh: -O3 65.17, -G0 65.17, Default stands. So the lever is still "stop cse from putting
+// a symbolic address in a register", which the contiguous-arg-store cluster triggers first.
+// PARKED 78.69% (round 601): 1796 bytes against retail's 1804, 449 insns against 451, frame 0x70 and vars=40 = retail's. New lever found: a local copy of width (`s32 boxWidth = width;` used at all four width sites) puts width in $fp exactly as retail, 75.55 -> 78.65, and dropping the dead `u_long unusedFrame[2]` the old body needed keeps the frame at 0x70 (78.69). Top and x now both sit in spilled halfword slots like retail. Residual is still the box-base symbol in $s1.
+/*
+s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s32 height,
                   s32 curActorIndex, s32 actorIndex, s32 mode, u32 flags, u32 faceFlags) {
     FieldTextBoxAnchor anchor;
     u32 dialogFlags;
@@ -831,8 +848,9 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
     s16 top;
     s32 i;
     s32 slot;
-    u_long unusedFrame[2];
+    s32 boxWidth;
 
+    boxWidth = width;
     top = y - FIELD_TEXT_BOX_BORDER_WIDTH;
 
     dialogFlags = g_FieldActors[curActorIndex].pActorData->dialogFlags;
@@ -864,7 +882,7 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
         anchor.x = FIELD_TEXT_BOX_CENTER_X;
         anchor.y = top + 0x20;
     } else if (mode == 3) {
-        anchor.x = x + FIELD_TEXT_BOX_BORDER_WIDTH + width * 2;
+        anchor.x = x + FIELD_TEXT_BOX_BORDER_WIDTH + boxWidth * 2;
         anchor.y = top + FIELD_TEXT_BOX_BORDER_WIDTH + height * 7;
     } else {
         FieldProjectActorPointToScreen(actorIndex, &anchor.x, &anchor.y, -0x40);
@@ -887,7 +905,7 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
     }
 
     g_FieldTextBoxes[textBoxIndex].cursor.visibility = -1;
-    FieldTextBoxSetRect(textBoxIndex, x, top, width * FIELD_TEXT_BOX_CHAR_WIDTH + FIELD_TEXT_BOX_BORDER_WIDTH * 2,
+    FieldTextBoxSetRect(textBoxIndex, x, top, boxWidth * FIELD_TEXT_BOX_CHAR_WIDTH + FIELD_TEXT_BOX_BORDER_WIDTH * 2,
                         height * FIELD_TEXT_BOX_LINE_HEIGHT + FIELD_TEXT_BOX_BORDER_WIDTH * 2);
 
     inset = 0;
@@ -896,7 +914,7 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
     }
     SystemStringInit(TEXT_BOX_STRING(textBoxIndex), D_800ADF54[textBoxIndex].vramX,
                      D_800ADF54[textBoxIndex].vramY, x + FIELD_TEXT_BOX_BORDER_WIDTH + inset,
-                     top + FIELD_TEXT_BOX_BORDER_WIDTH, width, height);
+                     top + FIELD_TEXT_BOX_BORDER_WIDTH, boxWidth, height);
 
     if (flags & 0x400) {
         g_FieldTextBoxes[textBoxIndex].flags |= 0x20;
@@ -915,7 +933,7 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
     }
 
     g_FieldTextBoxes[textBoxIndex].positionOffsetX =
-        (anchor.x - (width * 2 + FIELD_TEXT_BOX_BORDER_WIDTH) - x) << 16;
+        (anchor.x - (boxWidth * 2 + FIELD_TEXT_BOX_BORDER_WIDTH) - x) << 16;
     g_FieldTextBoxes[textBoxIndex].positionOffsetY =
         (anchor.y - (height * 7 + FIELD_TEXT_BOX_BORDER_WIDTH) - top) << 16;
 
@@ -939,6 +957,8 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007F8DC);
+
+
 
 void FieldTextBoxFreeAll(void) {
     int i;
