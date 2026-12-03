@@ -205,7 +205,16 @@ it guesses at story purpose; a wrong name is worse than a placeholder.
   417-418: 18 non-psyq `func_` defs left, and the D_-densest files return only
   `DATA_INTERIOR` because their `D_` sit in parked bodies), so before briefing a file count
   its `D_` occurrences in comment-stripped C (the strip `raw_lines.py` uses) and skip the
-  file when that count is under ~5.
+  file when that count is under ~5. The untapped half is the **psyq** pool (34 `func_`
+  definitions in `psyq/libgpu_b`, `libgpu_c`, `libapi`, `libapi_b`, `libgte`): an
+  instruction-word signature match against the Psy-Q objects in `~/xw/psyq-sigs` names the
+  SDK export exactly (round 602: `SetDrawEnv` at 134/134 words, plus 15 `g_StrPrim*` debug
+  strings). Two rules the round learned: the SDK's unexported statics have no name in any
+  dump (`NAME_UNKNOWN`, do not invent one), and an SDK name that is a function-like MACRO in
+  `include/psyq/` (`_get_tw`) or whose header prototype's parameter types differ from the
+  body's (`SetDrawOffset(DR_OFFSET*, u_short*)` against `(DR_MODE*, RECT*)`) cannot be put
+  on a definition; the rename also has to delete every stale `extern <old address>` of that
+  function in other units, or it is a conflicting-types error.
 - Hoisting a constant reported from two files into the header that owns the struct is
   yours, with no clones out; do not add an include to a file that does not have it.
 - Names are applied only while no clones are out, with the three commands in "The
