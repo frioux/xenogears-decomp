@@ -191,66 +191,92 @@ extern u_long* D_800ADB14;
 extern s32 g_FieldPortraitSlotCursor; // which portrait slot the next allocation starts from
 
 // https://decomp.me/scratch/tL6mE
-INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box", func_8009C154);
-/* 81.50% (940 of 960 bytes; the structure is complete and in address order,
-   every call, branch and store is in the right place, and the only missing
-   instructions are the ADDRESS ADDS of the two FieldLoadTIMWithClut calls:
-   retail builds `base + i * 0x10` from the table pointer THREE times for the
-   first call (addu v0,s1,s0 / addu v1,s1,s0 / addu t0,s1,s0, loaded at 2/4/6)
-   and four times for the second, plus one walking pointer (s4 = s1, advanced
-   by 0x10) for the first argument of each call, where this body gets ONE addu
-   and reads all four fields off it. `D_800AEAE4[i].x` (a symbolic base) instead
-   gives four `lui $at` macro pairs, i.e. four extra instructions, so the
-   pointer-local form is the closer of the two. Tried: struct array indexed,
-   pointer local indexed (this one), pointer walker for the first field plus
-   indexed for the rest (79.83%, 956 bytes - right size, worse allocation: gcc
-   ran out of s0-s7 and used s8), and the embedded-assignment form
-   (pRect = &pRects[i])->field three times (CSEd back to one addu). gcc 2.7.2
-   CSEs the sum here; retail did not. This is the same shape that holds
-   field/main/main.c FieldLoadUITextures at 87.32%, so it is a known wall in
-   this repo - the rest of the function is ready to un-park if it is solved.
-   Not a preset problem: gcc-2.7.2-cdk scores 65.16 on this function.
-   Round 202 re-measured the wall and ruled out: the symbolic array form
-   (D_800AEAE4[i].field, no pointer local) 77.27% / 1000 bytes, because gcc then
-   reaches the table through a lui $at + addu $at,at,index pair per use instead
-   of a base register; an unbounded extern array plus &D_800AEAE4[0] (same
-   81.50%); a mem_addr base and the (u8*)pRects + i * 0x10 + K cast spelling
-   (both the same 81.50%); the source-level walker for all eight fields 79.08% /
-   956 bytes (spills to s8); walker for .x with the rest indexed 79.79% / 956;
-   pRects assigned from &D_800AEAE4[0] inside the loop 82.47% / 928 bytes (the
-   constant 2 stops being hoisted, but it is still a single walker). Presets on
-   this body: -O3 81.5, -O1 62.2, gcc-2.6.0 82.47 (its matched neighbours drop
-   to 98.93 and 78.82, so it cannot be a unit switch), cdk 69.0.
-   Mechanism: retail keeps the table base in a loop register s1 AND a walker
-   s4 = s1 for the offset-0 field, and gives every offset-2/4/6/8/A/C/E field
-   its own addu reg,s1,s0; this gcc always combines those givs into the walker,
-   which also frees the register it then spends hoisting the constant 2. Same
-   wall as field/main/main.c FieldLoadUITextures (87.32%).
-   Round 374 re-measured 81.50 (940 of 960) and added one fact about WHERE the
-   three addu come from: retail's `sll $s0,$s2,4` (i * 0x10) is CSEd into ONE
-   register and the three `addu reg,s1,s0` in each call are created AFTER cse,
-   by loop.c's emit_iv_add_mult - it decided the sum `pRects + i * 0x10` is not
-   worth a register (short live range, big loop body) and recomputed it at every
-   use, while this gcc keeps it. So the source cannot spell them: the walker
-   form (pRect->x for the first field only) was re-measured at 79.71 / 956
-   bytes, which is the note's 79.79 - it buys the walker (s4 = s1, +0x10 in the
-   loop tail) but the other three fields still read off one register, and it
-   costs the s8 spill. Nothing else to try from source short of loop.c's
-   register-benefit model, so it stays a park.
-   Round 534: re-measured 81.50 (940 of 960) and -G0 81.50 (so the table base is
-   a pointer either way, not a gp question). The 20 missing bytes are NOT the two
-   calls alone: retail also re-forms &D_800AE1E0 + 1 as `addu a0,s1,s0` off a
-   `base + 1` register where this body reads `lbu a1,1(s0)` off the pEntries
-   pointer, and spells every D_800B00C8 store through `lui $at`, while this body
-   keeps that base in a register and hands it to ArchiveStartStreamQueue as
-   `move a0,s2`. So the whole residual is ONE phenomenon: this cc1 keeps bases in
-   registers that retail's rebuilds (7 addu + the walker's init for the two
-   calls, 1 for the pEntries re-form, the rest around the D_800B00C8 and
-   D_800AE1E0 bases). Same class as field/main/main.c FieldLoadUITextures;
-   levers.md a-duplicated-source-level-sum-is-folded-before-loop-c-sees-it
-   (round 530) proved -fno-rerun-cse-after-loop and -fno-strength-reduce both
-   leave that sibling byte-identical, i.e. source-unreachable.
-*/
+// 82.47% (928 of 960 bytes) - the parked body. Two bodies are measured and the
+//    larger number is parked; the 81.50% / 940-byte body is the one whose residual
+//    is only the address adds, and it is described in full below.
+//    Round 628 (redo lane) re-measured 81.50 live and then measured four spellings:
+//    (a) symbolic D_800AEAE4[i] for the seven offset-2..E fields plus a walking
+//    pointer for .x, i.e. exactly what m2c re-derives from the dataflow: 74.16% /
+//    1012 bytes - the symbolic base is NOT hoisted, every site is
+//    lui $at / addu $at,at,reg, four extra instructions; (b) the same but the seven
+//    fields off a pointer local: 79.79% / 956 bytes, and the object shows why - gcc
+//    folded pRects[i] ONTO the walker (lh 2(s16) where s16 is the walking copy), so
+//    the walker swallows all eight fields and not one addu survives;
+//    (c) two __asm__-aliased declarations of D_800AEAE4 (the round-471 alias lever)
+//    with the walker on one and the indexed reads on the other: 79.70% but retail's
+//    EXACT 960 bytes, and still one biv - the alias stops cse, not loop.c's
+//    reduction, so the seven sites still walk; (d) a named byte offset
+//    `s32 rectOfs = i * 0x10;` with the cast sum `((FieldPortraitTIMRect*)((u8*)pRects
+//    + rectOfs))->field` re-spelled in full at all seven sites (the round-575 /
+//    round-475 idiom): 80.90% / 968 bytes, and the object still shows ONE walking
+//    register - the named offset only defeats the reduction in STRAIGHT-LINE code,
+//    exactly as the round-575 addendum says. So the residual is loop.c: retail's
+//    loop did not reduce `base + i*16 + K` at ANY of the seven sites (it recomputes
+//    sll $s0,$s2,4 once per iteration and then addu per site) while keeping a
+//    separate walking copy s4 for .x, and this gcc reduces every one of them into a
+//    single biv. Retail's loop also declines to hoist the constant 2 (it is
+//    materialised in the bne delay slot) where this one hoists it into a 9th
+//    callee-saved register, i.e. retail's loop.c looks resource-limited: the same
+//    saturation that makes (b) cost the s8 spill and that the 82.47% body buys back
+//    by re-forming pRects inside the loop. Nothing left that source can say.
+//    81.50% (940 of 960 bytes - see the round-628 entry at the end for the parked body, which is 82.47%; the structure is complete and in address order,
+//    every call, branch and store is in the right place, and the only missing
+//    instructions are the ADDRESS ADDS of the two FieldLoadTIMWithClut calls:
+//    retail builds `base + i * 0x10` from the table pointer THREE times for the
+//    first call (addu v0,s1,s0 / addu v1,s1,s0 / addu t0,s1,s0, loaded at 2/4/6)
+//    and four times for the second, plus one walking pointer (s4 = s1, advanced
+//    by 0x10) for the first argument of each call, where this body gets ONE addu
+//    and reads all four fields off it. `D_800AEAE4[i].x` (a symbolic base) instead
+//    gives four `lui $at` macro pairs, i.e. four extra instructions, so the
+//    pointer-local form is the closer of the two. Tried: struct array indexed,
+//    pointer local indexed (this one), pointer walker for the first field plus
+//    indexed for the rest (79.83%, 956 bytes - right size, worse allocation: gcc
+//    ran out of s0-s7 and used s8), and the embedded-assignment form
+//    (pRect = &pRects[i])->field three times (CSEd back to one addu). gcc 2.7.2
+//    CSEs the sum here; retail did not. This is the same shape that holds
+//    field/main/main.c FieldLoadUITextures at 87.32%, so it is a known wall in
+//    this repo - the rest of the function is ready to un-park if it is solved.
+//    Not a preset problem: gcc-2.7.2-cdk scores 65.16 on this function.
+//    Round 202 re-measured the wall and ruled out: the symbolic array form
+//    (D_800AEAE4[i].field, no pointer local) 77.27% / 1000 bytes, because gcc then
+//    reaches the table through a lui $at + addu $at,at,index pair per use instead
+//    of a base register; an unbounded extern array plus &D_800AEAE4[0] (same
+//    81.50%); a mem_addr base and the (u8*)pRects + i * 0x10 + K cast spelling
+//    (both the same 81.50%); the source-level walker for all eight fields 79.08% /
+//    956 bytes (spills to s8); walker for .x with the rest indexed 79.79% / 956;
+//    pRects assigned from &D_800AEAE4[0] inside the loop 82.47% / 928 bytes (the
+//    constant 2 stops being hoisted, but it is still a single walker). Presets on
+//    this body: -O3 81.5, -O1 62.2, gcc-2.6.0 82.47 (its matched neighbours drop
+//    to 98.93 and 78.82, so it cannot be a unit switch), cdk 69.0.
+//    Mechanism: retail keeps the table base in a loop register s1 AND a walker
+//    s4 = s1 for the offset-0 field, and gives every offset-2/4/6/8/A/C/E field
+//    its own addu reg,s1,s0; this gcc always combines those givs into the walker,
+//    which also frees the register it then spends hoisting the constant 2. Same
+//    wall as field/main/main.c FieldLoadUITextures (87.32%).
+//    Round 374 re-measured 81.50 (940 of 960) and added one fact about WHERE the
+//    three addu come from: retail's `sll $s0,$s2,4` (i * 0x10) is CSEd into ONE
+//    register and the three `addu reg,s1,s0` in each call are created AFTER cse,
+//    by loop.c's emit_iv_add_mult - it decided the sum `pRects + i * 0x10` is not
+//    worth a register (short live range, big loop body) and recomputed it at every
+//    use, while this gcc keeps it. So the source cannot spell them: the walker
+//    form (pRect->x for the first field only) was re-measured at 79.71 / 956
+//    bytes, which is the note's 79.79 - it buys the walker (s4 = s1, +0x10 in the
+//    loop tail) but the other three fields still read off one register, and it
+//    costs the s8 spill. Nothing else to try from source short of loop.c's
+//    register-benefit model, so it stays a park.
+//    Round 534: re-measured 81.50 (940 of 960) and -G0 81.50 (so the table base is
+//    a pointer either way, not a gp question). The 20 missing bytes are NOT the two
+//    calls alone: retail also re-forms &D_800AE1E0 + 1 as `addu a0,s1,s0` off a
+//    `base + 1` register where this body reads `lbu a1,1(s0)` off the pEntries
+//    pointer, and spells every D_800B00C8 store through `lui $at`, while this body
+//    keeps that base in a register and hands it to ArchiveStartStreamQueue as
+//    `move a0,s2`. So the whole residual is ONE phenomenon: this cc1 keeps bases in
+//    registers that retail's rebuilds (7 addu + the walker's init for the two
+//    calls, 1 for the pEntries re-form, the rest around the D_800B00C8 and
+//    D_800AE1E0 bases). Same class as field/main/main.c FieldLoadUITextures;
+//    levers.md a-duplicated-source-level-sum-is-folded-before-loop-c-sees-it
+//    (round 530) proved -fno-rerun-cse-after-loop and -fno-strength-reduce both
+//    leave that sibling byte-identical, i.e. source-unreachable.
 /*
 s32 func_8009C154(s32 faceId) {
     FieldPortraitTIMRect* pRects;
@@ -262,8 +288,8 @@ s32 func_8009C154(s32 faceId) {
     int found;
     int i;
 
-    pRects = D_800AEAE4;
     for (i = 0; i < 3; i++) {
+        pRects = &D_800AEAE4[0];
         if (g_FieldPortraitSlots[i].state == 1) {
             if (ArchiveCdDataSync(1) != 0) {
                 return -1;
@@ -341,8 +367,8 @@ s32 func_8009C154(s32 faceId) {
     D_800B00C8[requestIndex].pBuffer = NULL;
     ArchiveStartStreamQueue(D_800B00C8, 0, 0);
     return -1;
-}
-*/
+}*/
+INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box", func_8009C154);
 
 // Check if there is a portrait w/ targetId that's free to use?
 int FieldTextBoxCheckPortraitIdAvailable(int targetId) {
