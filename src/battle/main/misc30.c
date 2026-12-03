@@ -480,7 +480,7 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9284);
 
 
 
-// 93.17%, 1580 bytes against retail's 1576, so ONE instruction long; the same body
+// Round 553: 93.17%, 1580 bytes against retail's 1576, so ONE instruction long; the same body
 // with the 0xFE arm's stores left in x, y, z order is 92.01 and EXACTLY retail's
 // 1576 bytes.  Round 553 closed five spelling axes, in order of what they were worth:
 //
@@ -526,6 +526,26 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9284);
 // Preset is settled: cdk -G0 (`$at`-free lui/addiu splits), and gcc 2.6.0 scores 76.91
 // on the sibling func_800B905C.  The jtbl operand against retail's jtbl_80070A48 is
 // expected in an owning unit.
+//
+// ROUND 601: 94.63% (was 93.17), 1580 bytes against retail's 1576, so ONE instruction
+// long.  Two source-order finds this round, each measured on its own:
+// 6. The animId pick is `if (frames < D_800C3648[mode]) { animId = 0x1C; } else {
+//    animId = 0x11; }`, NOT the `? :` form.  Retail has `bnez v0,.L800B99EC` with
+//    `addiu v0,zero,0x1C` in the branch delay slot and v0 reused for the value; the
+//    ternary emits the INVERTED `beqz` with both values in $t0 (93.17 -> 93.36).
+// 7. The 0xFC and 0xFB arms write `g_BattleState->pendingAction = 1;` BEFORE
+//    `SpriteSetCallback(pSprite, NULL);`.  Retail sets the call's arguments and the
+//    BattleState load up first and then puts the `sb v0,0x48(v1)` in the jal's delay
+//    slot; the reverse order emits the jal immediately with `addu a1,zero,zero` in
+//    its slot and the store after the call (93.36 -> 94.63).
+// The one remaining BYTE is the 0xFF arm's AC load: retail hoists the
+// g_BattleStateWork lui/addiu above `lw v1,0xAC(s2)` and fills that load's delay slot
+// with `srl v0,a1,30`, while we emit the shift in the bnez delay slot and take a nop
+// after the AC load.  Tried and rejected this round, each alone: AC-first spelling at
+// all six sites (90.87), at the 0xFF site only (93.14), at the tail func_800BC460
+// site only (94.48), at the slotAnimIds site only (93.98), the two-statement
+// `mode = (ac & 3) << 2; mode |= a8 >> 30;` (93.10, 1584 bytes), a `+ mode` slot
+// pointer (no change) and a do-while(0) barrier before the mode statement (no change).
 /*
 void func_800B9508(BattleActorSprite* pSprite) {
     BattleActorSprite* pTarget;
@@ -600,14 +620,14 @@ void func_800B9508(BattleActorSprite* pSprite) {
             g_BattleCommandRowIndex += 1;
             return;
         case 0xFC:
-            SpriteSetCallback(pSprite, NULL);
             g_BattleState->pendingAction = 1;
+            SpriteSetCallback(pSprite, NULL);
             SpriteSetFieldB0((SpriteData*)pSprite, BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).param);
             g_BattleCommandRowIndex += 1;
             return;
         case 0xFB:
-            SpriteSetCallback(pSprite, NULL);
             g_BattleState->pendingAction = 1;
+            SpriteSetCallback(pSprite, NULL);
             index = BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).param;
             pSlotSprite = ((BattleSlotTables*)g_BattleStateWork)->slotSprites[index];
             pSprite->pVramData = pSlotSprite->pVramData;
@@ -635,7 +655,11 @@ void func_800B9508(BattleActorSprite* pSprite) {
                     index = (pSprite->flags_0xA8 >> 30) | ((pSprite->flags_0xAC.flags & 3) << 2);
                     mode = ((BattleActorSlot*)g_BattleStateWork)[index].mode;
                     frames += D_800C3630[mode];
-                    pSprite->flags_0xAC.bytes.animId = (frames < D_800C3648[mode]) ? 0x1C : 0x11;
+                    if (frames < D_800C3648[mode]) {
+                        pSprite->flags_0xAC.bytes.animId = 0x1C;
+                    } else {
+                        pSprite->flags_0xAC.bytes.animId = 0x11;
+                    }
                     BattleActorWaitFramesWithCallback(frames, pSprite);
                     BattleSetPendingCommand(pSprite);
                 } else {
@@ -666,6 +690,8 @@ void func_800B9508(BattleActorSprite* pSprite) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9508);
+
+
 
 
 
