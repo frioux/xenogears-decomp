@@ -2467,14 +2467,21 @@ int LibGearFreeJointObject(Temp4* pList, Temp3* pObject) {
 //    first, pointers first, pLoaded before pObject, pVertex first): the emitted
 //    code is identical every time.
 //  - permuter, 3 minutes / 1182 iterations: base 997, best 997, nothing.
+// gcc 2.6.0 gives a byte parameter a pseudo it hoists into the entry block and
+// spills; a 1-byte struct parameter stays in memory, so `type` is read in place.
+typedef struct {
+    u8 type;
+} JointObjectTypeArg;
+
+// objdiff 96.84%, 720 bytes / 180 insns == retail's exact size and count (park it replaces read 92.88). Three changes got there, all ported from the byte-identical battle twin func_800A2434 / levers.md: (1) the 5th parameter is a 1-BYTE STRUCT (JointObjectTypeArg), which is the only spelling that gives retail's 'lbu t0,0x58(sp)' at retail's own frame 0x48 - 's32 type' gives 'lw' and a plain 'u8 type' makes cc1 hoist a pseudo and grow the frame; (2) the 3rd parameter is the keyframe CURSOR ('u16* pFrame', header read through '(KeyframeBlock*)pFrame'), which produces retail's in-place 'addiu s1,s1,0x18' and frees pBlock's register so pSkeleton lands in s0 as retail has it; (3) the cursor must be u16*, not s16* - with s16* the test 'pFrame[0] != 0xFFFF' is always true, gcc deletes both else arms and the body reads 143 insns / 572 bytes. Residual is ONE class, both fills: the two opcode/type loads and the fill arm's register ($a1 here, retail $v1). Measured, all with the parked body as the base: both fills opcode-then-type 97.92% / 712 / 178 (every fill 4 insns, 8 bytes SHORT of retail, unlinkable); both type-then-opcode 96.81 / 720 / 180; 'u8 opcode = pBytes[n]; pObject->type = typeArg.type; pObject->opcode = opcode;' folds back to the 97.92 shape / 712 / 178; the parked body mixes the two orders (fill 1 opcode-then-type, fill 2 type-then-opcode) and is the only combination that keeps 720/180. Retail's two fills are IDENTICAL, 5 insns each ('lbu opcode; lbu type; nop; sb type; sb opcode'), while gcc 2.6.0 emits 4 (loads hoisted, type load first) or 8 (sequential, two nops) for every statement order tried, so an identical pair cannot total retail's 10 - the hoisted-plus-nop shape is the missing construct. battle/main/misc21 func_800A2434 is the same function byte for byte and is parked at 97.81 / 712 / 178 on the same residual, so this is one shared blocker.
 /*
-s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s32 flags, s32 type) {
+s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame, s32 flags, JointObjectTypeArg typeArg) {
+    KeyframeBlock* pKeyframes;
     u16 count;
     u16 limit;
     u16 numTransFrames;
     u16 endFrame;
     u16 blockFlags;
-    u16* pKeyframe;
     u8* pVertexBase;
     u8* pBytes;
     JointObject* pObject;
@@ -2482,37 +2489,38 @@ s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
     u8* pVertex;
     s32 i;
 
-    if (pBlock->type != 0) {
+    pKeyframes = (KeyframeBlock*)pFrame;
+    if (pKeyframes->type != 0) {
         LibGearReleaseSkeletonObjects(pList, pSkeleton);
-        LibGearApplyKeyframeFrame(pSkeleton, pBlock);
+        LibGearApplyKeyframeFrame(pSkeleton, (s16*)pFrame);
         return 1;
     }
 
     flags &= 0x1;
-    count = pBlock->numRotFrames;
+    count = pKeyframes->numRotFrames;
     limit = pSkeleton->numChildren;
-    numTransFrames = pBlock->numTransFrames;
+    numTransFrames = pKeyframes->numTransFrames;
     if (count + 1 < limit) {
         limit = count + 1;
     }
-    endFrame = pBlock->endFrame;
+    endFrame = pKeyframes->endFrame;
     if (flags == 0) {
         endFrame--;
     }
-    blockFlags = pBlock->flags;
+    blockFlags = pKeyframes->flags;
 
-    pKeyframe = pBlock->keyframes;
-    pVertexBase = (u8*)pKeyframe + (count + 1) * 6;
-    if (!(blockFlags & 0x1)) {
+    pFrame += sizeof(KeyframeBlock) / sizeof(*pFrame);
+    pVertexBase = (u8*)pFrame + (count + 1) * 6;
+    if (!(blockFlags & LIBGEAR_KEYFRAME_NO_ROTATION)) {
         pVertexBase += count * 6;
     }
-    if (!(blockFlags & 0x2)) {
+    if (!(blockFlags & LIBGEAR_KEYFRAME_NO_TRANSLATION)) {
         pVertexBase += numTransFrames * 6;
     }
 
     for (i = 0; i < limit; i++) {
-        pBytes = (u8*)pKeyframe + 4;
-        if (pKeyframe[0] != LIBGEAR_JOINT_INDEX_NONE) {
+        pBytes = (u8*)pFrame + 4;
+        if (pFrame[0] != LIBGEAR_JOINT_INDEX_NONE) {
             pLoaded = (JointObject*)pSkeleton->pRotationObject;
             if (pLoaded != NULL) {
                 pObject = pLoaded;
@@ -2526,8 +2534,8 @@ s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
                 pObject->inUse = 1;
                 pObject->loops = flags;
                 pObject->opcode = pBytes[0];
-                pObject->type = type;
-                pVertex = pVertexBase + pKeyframe[0];
+                pObject->type = typeArg.type;
+                pVertex = pVertexBase + pFrame[0];
                 pObject->curFrame = 0;
                 pObject->endFrame = endFrame;
                 pObject->value.step.pScript = pVertex;
@@ -2542,8 +2550,8 @@ s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
             }
         }
     nextRotation:
-        pKeyframe++;
-        if (pKeyframe[0] != LIBGEAR_JOINT_INDEX_NONE) {
+        pFrame++;
+        if (pFrame[0] != LIBGEAR_JOINT_INDEX_NONE) {
             pLoaded = (JointObject*)pSkeleton->pTranslationObject;
             if (pLoaded != NULL) {
                 pObject = pLoaded;
@@ -2556,9 +2564,9 @@ s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
             if (pObject != NULL) {
                 pObject->inUse = 1;
                 pObject->loops = flags;
-                pObject->type = type;
+                pObject->type = typeArg.type;
                 pObject->opcode = pBytes[1];
-                pVertex = pVertexBase + pKeyframe[0];
+                pVertex = pVertexBase + pFrame[0];
                 pObject->curFrame = 0;
                 pObject->endFrame = endFrame;
                 pObject->value.step.pScript = pVertex;
@@ -2573,13 +2581,15 @@ s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
             }
         }
     nextTranslation:
-        pKeyframe += 2;
+        pFrame += 2;
         pSkeleton++;
     }
 
     return 0;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF7F4);
+
+
 
 
 
@@ -3475,18 +3485,9 @@ INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E0A00);
 // second 'lhu v0,24(s0)'); a u16 'newFrame' local assigned at entry from level, and
 // 'pTexture->prevFrame = (u16)level;' - both byte-identical to the parked body; the pointer
 // form of loop 2 ('pSrcRow = ... ; dstAddr = ...; *(u16*)(...) = *pSrcRow;') 257 / 91.31.
+// Round 629 re-measured: 93.34% / 1032 bytes / 258 insns stays the best score (retail 1028 / 257), and the exact-size alternative below is confirmed at 91.31% / 1028 / 257 / 138 differing lines by splitting the loop-2 source expression into its own statement ('pSrcRow = (u16*)pTexture->pRows + 3 * (srcRect.y + y) + (srcRect.x + x); *(u16*)(...) = *pSrcRow;'). Its residuals, read off the diff: (i) the equal-path exit, retail's 'beq s1,v0 / nop' against our 'beq s1,v0 / sll v0,v0,0x10' (the same one-instruction fold the notes above measure dead three ways); (ii) 'lw t1,0(s0)' against our 'lw t0,0(s0)', i.e. the caller-saved hand-out rotated one slot (retail t1=pSource, t2=pResultPixels, t3=pSource->pPixels, t0=y, a3=x); (iii) the entry's 'sll v0,s2,0x10' against our 'sll v0,v0,0x10', a copy-propagation difference with no size cost. Nothing new measured this round; keep the 93.34 body because it is the recorded score and the exact-size body scores 2 points lower for the same blocker set.
+// Round 585 (park repair + one new measurement): un-parked the round-508 body and re-measured it as-is, so the note's number is live, not stale. Preset screened with try_flags --sweep: gcc-2.6.0 -O2 (the unit's own preset) 93.34 is the best cell of the whole sweep - 2.7.2 91.16, 2.7.2-cdk 88.21, -O1 62.4, -G4/-G8 and -mcpu=3000/r8000 all identical - so the preset is right and this residual is source shaping only. Measured: 's32 func_801E1258' return type is 261 / 1044 / 89.89 and WORSE - it does free the equal path's nop (retail's shape) but folds that exit to 'move v0,s1' + a 'j' and pushes the two frame exits through 'move v0,s1', +3 net. So the equal-path nop cannot be bought from the return type; retail's '.L801E163C' sign-extension pair is reached only by the frame exits, and its beq goes straight to the epilogue.
 /*
-// Round 585 (park repair + one new measurement): un-parked the round-508 body and
-// re-measured it as-is: 93.34% / 1032 bytes / 258 insns (retail 1028 / 257), so the note's
-// number is live, not stale. Preset screened with try_flags --sweep: gcc-2.6.0 -O2 (the
-// unit's own preset) 93.34 is the best cell of the whole sweep - 2.7.2 91.16, 2.7.2-cdk
-// 88.21, -O1 62.4, -G4/-G8 and -mcpu=3000/r8000 all identical - so the preset is right and
-// this residual is source shaping only. NEW: 's32 func_801E1258' return type (with the
-// extern at the top of the file changed to match, and 'u16 prevFrame' kept) is 261 / 1044 /
-// 89.89 and WORSE - it does free the equal path's nop (retail's shape) but folds that exit to
-// 'move v0,s1' + a 'j' and pushes the two frame exits through 'move v0,s1', +3 net. So the
-// equal-path nop cannot be bought from the return type; retail's '.L801E163C' sign-extension
-// pair is reached only by the frame exits, and its beq goes straight to the epilogue.
 s16 func_801E1258(Temp8* pTexture, s32 frameStep) {
     Temp8* pSource;
     RECT srcRect;
@@ -3602,9 +3603,10 @@ s16 func_801E1258(Temp8* pTexture, s32 frameStep) {
     }
 
     return prevFrame;
-}
-*/
+}*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E1258);
+
+
 
 
 
