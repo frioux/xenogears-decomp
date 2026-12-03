@@ -540,6 +540,7 @@ s32 WorldMapSetActorParams(s32 arg0) {
 }
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_8008390C);
 
+
 // Best: 96.48%, 61 insns, 244 bytes = retail's exact size; 8 differing lines.
 // Residual 1: the 0x960000 both stores share sits in $a0 here and in $a1 in
 // retail. Residual 2: retail emits sw v0,84 then sw v0,60 then lui a0 for the
@@ -602,6 +603,24 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_8008390C);
 // from the source side: residual 1 needs a lower-qty pseudo overlapping the
 // 0x960000's range (retail's angleZ qty must precede it), and every source
 // order that does that reallocates the whole body (residual 2's family).
+// Round 612 re-measured the body live (96.48, 244 bytes / 61 insns) and tried
+// four more shapes, all worse - do not repeat:
+// - both Y stores merged into one chained assignment
+//   (*(s32 *)(p + 0x54) = *(s32 *)(p + 0x3C) = v << 12;) so the angleZ read
+//   sits after both: 93.00, 60 differing lines. Store order comes out 60 before
+//   84 and the whole body moves to the $a1 family - the same family the two-
+//   statement retail order hits (93.03), so the chaining itself is not the fix.
+// - volatile angleZ read with retail's order: 90.89, 62 insns / 248 bytes. The
+//   volatile load DOES get retail's 84/60/lui/lh order, but the cast read comes
+//   out lhu + sll 16 / sra 4 instead of lh + sll 12 and the body reallocates
+//   (actor pointer $a1, constant $v1).
+// - the constant written as two 0x960000 literals instead of a cameraHeight
+//   local: 93.18. -ffunction-cse still merges them into ONE pseudo, but it is
+//   born at the FIRST USE (after `sh zero,32(v1)`) instead of at the source
+//   assignment, so the lui moves a row and the score drops.
+// - u32 angleZ read through a volatile s16 cast in the good body's position:
+//   same 62-insn lhu/sll16/sra4 family as above, 90.89.
+// The tie is unchanged: $a0 for the constant, one row for the angleZ load.
 /*
 s32 func_8008390C(s32 arg0) {
     WorldMapActor *pActor = &g_WorldMapSlots[arg0];
@@ -648,6 +667,7 @@ s32 func_8008390C(s32 arg0) {
     return 1;
 }
 */
+
 
 
 
