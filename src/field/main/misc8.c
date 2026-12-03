@@ -2109,6 +2109,17 @@ extern MATRIX D_800AFC30;
 //    Head is still a pure reorder (lui v1,0x7fff/ori adjacent and the minHeight store
 //    first, where retail splits lui a0 off right after the jal, stores minHeight after
 //    the pVertices load in $a0); (a) of the older note is closed.
+// R616 re-park: same body, 96.22% / 1808 bytes / 452 insns against retail 1804/451; the one extra
+// instruction is the same rotate-block nop R607 left. WHY it cannot fill (measured from
+// build/src/field/main/misc8.c.s this round): retail's CompMatrix a0 setup fills the slot after the t1
+// value load, and reorg cannot pull it up from the call setup because the t2 statement's 'lw
+// $2,g_FieldActors' DEFINES $2 and stops the forward scan. So the a0 setup must be emitted between the t1
+// store and the t2 base load, i.e. from a statement there that cc1 will not copy-propagate. Measured this
+// round on this body: (1) 'pSourceMatrix = &g_Scene.worldRotationMatrix;' between the t1 barrier and the t2
+// statement = 96.22 / 452 / 111 lines, copy-propagated, byte-identical; (2) the same statement with the t1
+// barrier removed = 94.54 / 1800 / 123 (it also hoists the t2 base load into $3); (3)
+// CompMatrix((MATRIX*)((u8*)ppActorSlots - 0x6C), ...) in the rotate block = 96.22 / 452 / 111,
+// instruction-identical, and it is unreal C so it was dropped. Do not re-run these three.
 /*
 s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight, VECTOR* pNormal) {
     FieldPolyCheckScratch* pScratch;
