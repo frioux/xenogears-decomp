@@ -530,6 +530,20 @@ extern FieldActorModelSlots g_FieldModelSlotScratch;
 // `addiu s4,s4,1` in the HeapFree slot; retail: s6 then s3, with s4's increment at the loop head).
 // So the three early instructions (s4++, `sw s2,32(sp)`, s2+=8) are still unfixed and this is the same
 // wall: pure sched2 placement plus the `$at` vs register spelling of the animationIds base, not source.
+// ROUND 630 re-measure: 93.38% / 428 bytes / 107 insns, unchanged, the same 20 differing lines (same
+// three items). Two more spellings measured against this body, both worse, and they close the
+// animationIds base from the POINTER side as well as the cast side:
+//  - a LOOP-INVARIANT pointer local (`pAnimIds = pSlots->animationIds;` then `pAnimIds[i] = ...`):
+//    89.04 / 436 / 109. loop.c strength-reduces it into its own walker (`addiu s4,s0,-88` in the
+//    preheader, `addiu s4,s4,4` in the latch slot) and that extra induction register costs a saved
+//    word (s8, frame 0x5C), so the `$at` symbol form stays the best spelling. Same walker the
+//    `pSlots->animationIds[i]` / cast forms already gave (89.94 / 89.97): not a pointer-vs-symbol tie.
+//  - the effects byte in a source local read right before the call with `nRow++;` after it (retail's
+//    statement order): 91.04 / 428 / 107. It DOES give retail's `addiu s4,s4,1` right after the
+//    `lbu`, but the arg copies sink out of the block head (`move a0,s3` lands in that slot and
+//    `move a1,zero` in the func_801E742C delay slot) - round 589's fused-index result reached from the
+//    local side, so the two ends really are exclusive and the park's end (a0/a1 at the head) is the
+//    best available. The 20 lines are sched2 placement, not source.
 /*
 void func_80077AB4(void) {
     FieldActorModelSlots* pSlots;
