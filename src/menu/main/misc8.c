@@ -40,6 +40,7 @@ extern u8 g_MenuSoundModeStringIds[];
 extern u8 g_MenuGlyphSjisTable[]; // Glyph id of each character's name strip
 extern u16 D_801E9D88[][2]; // Y offset of each equipment row of the equipment panel
 extern s32 g_MenuNameTextureX[];
+extern s32 D_801EA584[]; // name-strip texture X of the equipment rows
 extern u8 g_MenuSubMenuRowXOffsets[];
 extern s32 g_MenuShoulderButtonIconTexIds[]; // String IDs of the menu scroll bar textures
 extern s32 g_MenuStatRowLabelOffsetX[]; // X offset of each stat row of the stat table
@@ -539,6 +540,37 @@ void MenuDrawStatTable(s32 arg0, u_char arg1, s32 arg2, s32 arg3) {
 // ((i / 2) & 1) * 0x20 and rect.y = 0x27 + (i / 4) * FONT_LETTER_HEIGHT; the polys of one
 // MenuString start at 0x200 and are 0x28 bytes each (u0 0xC, u1 0x14, u2 0x1C, u3 0x24,
 // clut 0xE, tpage 0x16). The masked arg3 lives in $s3 in both, pHeap in $s2, i in $s0.
+// PARK 98.93% / 2140 bytes / 535 insns (retail 2144 / 536), 111 differing lines, under
+// XenoMenu260 (gcc 2.6.0). Round 602 redo: 94.61 -> 98.93 with THREE finds, all measured.
+// (1) THE PALETTE `?:` (94.61 -> 97.45, -35 differing lines, -8 insns): retail computes the
+// clut store's ADDRESS BEFORE the palette branch and puts `addu v1,v1,a0` in the `beqz`
+// delay slot, which only a conditional expression on the RIGHT of the assignment does -
+// `p->clut = ((cond) ? g_SystemPalette2 : g_SystemPalette1);`. The `if/else` + separate
+// store body leaves the whole address (lui/lw/spill reload, 12 insns) in the fall-through
+// block after the branch.
+// (2) THE TWO POLY INDEX SUMS ARE TWO DIFFERENT SPELLINGS (97.45 -> 97.99 -> 98.93). Retail
+// sums the ROW first (`addu a0,s1,a0` = i*0x80 + panel, then `addu v0,v0,a0` for
+// renderContext*0x28) for the eight u/v stores, and the typed `strings[i].polys[rc].X`
+// subscript sums the two scaled indices first (`addu v0,v0,s1 / addu a0,a0,v0`). The
+// offset-term-first cast sum (lever c-cast-sum-with-the-offset-term-first, measure
+// `(POLY_FT4*)(renderContext*sizeof(POLY_FT4) + (u32)(panel->strings + i)))->X`) gives
+// retail's pair at all eight. tpage and clut must KEEP the typed subscript: their index is
+// the constant 0x200 (gcc folds i*128 for the known i==4), and there fold reassociates to
+// retail's base-last `addu a0,a0,v1` instead - the cast sum costs those two stores.
+// (3) D_801EA584, NOT g_MenuNameTextureX: retail's relocation names 0x801EA584, the 3-word
+// name-strip texture-X table after g_MenuNameTextureX (asm/menu/data agree; misc6.c already
+// declares `extern s32 D_801EA584[]`). The u0..u3 sources are D_801EA584[arg0]*4.
+// REMAINING, one residual: the callee-saved ROTATION plus the instruction it costs. Retail
+// preheader emits `[nop][beqz][move s2,v0][andi s7,s4,0xff][andi s1,s1,0xff][base s6][base
+// s5][sw s1,0x50(sp)][move s1,zero][lw s4,0x40(sp)]` - the cursor's load is LAST and takes
+// the register arg1's raw value vacated. Ours emits `[lw s7,64(sp)][beqz]...[andi s6]...
+// [addu s4][move s1,zero]`: the cursor's def is hoisted into the load-delay slot of
+// `lw t0,32(sp)` (filling retail's `nop`, hence 535 vs 536), so it takes $s7 and every other
+// hand-out rotates down one ($s4/s5 vs retail's $s5/$s6). Measured dead on this round:
+// `for (i = 0, pExtraId = pExtraIds; ...)` (byte-identical - the front end hoists the
+// init), and the older `u_char rowGroup = arg1;`, `s32 arg0`, -O1/-O3, 2.7.2, 2.7.2-cdk.
+// Also still open: rowX is `u16` so the two stores are `sh` where retail has `sw`, while the
+// call reads it with retail's `lhu`; `s32 rowX` gives `sw` + `lw`/`andi` (+3 insns, 94.16%).
 /*
 void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     s32 rowCount;
@@ -580,8 +612,7 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
         pAccessoryIds = ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->accessoryIds;
     }
     pHeap = HeapAlloc(0x3F6, 0);
-    pExtraId = pExtraIds;
-    for (i = 0; i < rowCount; i++) {
+    for (i = 0, pExtraId = pExtraIds; i < rowCount; i++) {
         switch (i) {
         case 0:
             if (arg1 != 2) {
@@ -639,20 +670,16 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
         MenuSetStringPrimitives(&((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i], i, 0xC, 0);
         if (i == MENU_EQUIPMENT_ROW_COUNT - 1 && arg3 == 0) {
             ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].tpage = GetTPage(0, 0, 0x180, 0);
-            if ((g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId + 0xB) & 1) {
-                palette = g_SystemPalette2;
-            } else {
-                palette = g_SystemPalette1;
-            }
-            ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].clut = palette;
-            ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].u0 = g_MenuNameTextureX[arg0] * 4;
-            ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].v0 = g_MenuGlyphSjisTable[arg0 * 4];
-            ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].u1 = g_MenuNameTextureX[arg0] * 4 + 0x60;
-            ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].v1 = g_MenuGlyphSjisTable[arg0 * 4];
-            ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].u2 = g_MenuNameTextureX[arg0] * 4;
-            ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].v2 = g_MenuGlyphSjisTable[arg0 * 4] + FONT_LETTER_HEIGHT;
-            ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].u3 = g_MenuNameTextureX[arg0] * 4 + 0x60;
-            ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].v3 = g_MenuGlyphSjisTable[arg0 * 4] + FONT_LETTER_HEIGHT;
+            ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].polys[g_Menu->renderContext].clut =
+                ((g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId + 0xB) & 1) ? g_SystemPalette2 : g_SystemPalette1;
+            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->u0 = D_801EA584[arg0] * 4;
+            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->v0 = g_MenuGlyphSjisTable[arg0 * 4];
+            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->u1 = D_801EA584[arg0] * 4 + 0x60;
+            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->v1 = g_MenuGlyphSjisTable[arg0 * 4];
+            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->u2 = D_801EA584[arg0] * 4;
+            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->v2 = g_MenuGlyphSjisTable[arg0 * 4] + FONT_LETTER_HEIGHT;
+            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->u3 = D_801EA584[arg0] * 4 + 0x60;
+            ((POLY_FT4*)(g_Menu->renderContext * sizeof(POLY_FT4) + (u32)(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings + i)))->v3 = g_MenuGlyphSjisTable[arg0 * 4] + FONT_LETTER_HEIGHT;
             ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].width = 0x60;
         }
         MenuSetQuadVertices(((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->strings[i].vertices, rowX,
@@ -666,6 +693,8 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     HeapFree(pHeap);
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc8", func_801D8EA4);
+
+
 
 
 
