@@ -16,6 +16,9 @@
 // the half-turn window behind the actor's facing; BattleTryQueueMessage5 refuses
 // while it is set.
 #define BATTLE_ACTOR_FLAG_FACING_AWAY 0x1000000
+// flags bit 17: the camera spin direction this actor's facing is already turned for,
+// compared with g_BattleCameraSpinDirection and set from it below (func_80076884).
+#define BATTLE_ACTOR_FLAG_SPIN_DIR 0x20000
 // flags bits 20-22: the vertical direction of the step the actor is taking. It is
 // cleared and re-set to one of the two directions when BattleUpdateActorMovement
 // picks the step model for the goal it walks to, and cleared on the frame after.
@@ -829,103 +832,10 @@ extern s32 ControllerGetType(s32 controllerIndex);
 extern u8 ControllerStickToAnalogX(s32 buttonState);
 extern u8 ControllerStickToAnalogY(s32 buttonState);
 
-/* 99.50% (1972 bytes = retail's exact size, 491 vs 491 instructions, 12 differing
-   lines, ONE hunk). The single residual is a register-name tie; nothing
-   structural is left.
-   (1) 12 lines, the flags read-modify-write of 0xD0: retail has the mask in $v1
-   and the flags word in $a0 and its `lw` of 0x648/0xFC land before
-   `sw $a0,0xD0`; this body has the pair the other way round ($a0 mask, $v1
-   flags), so its store sinks below those loads. That it is a regno question is
-   PROVEN by the -dl dump (cc1 -dl on build/src/battling/main/misc3.c.i): the
-   `and`'s constant operand is pseudo 117, created AFTER the flags load's pseudo
-   115, because expand forces the constant only once the mem is expanded, and
-   local-alloc allocates in regno order - so the load takes the first free
-   register ($3) and the mask $4. Retail's mirror needs the mask to carry the
-   LOWER regno, which the expander cannot produce for `flags & const`.
-   Measured, all identical to this body or worse: a single-use `u32 newFlags =
-   p->flags;` and a single-use `u32 clearSpin = ~0x20000;` local (both folded
-   back into the constant by copy propagation); splitting the AND into a local
-   (`newFlags = p->flags & ~0x20000; p->flags = newFlags | ...;`, round 431 -
-   byte-identical at 99.43, the AND result coalesces the same way); the constant
-   written first as `(~0x20000 & p->flags)` (gcc canonicalises commutative
-   operands); the same `flags` variable reassigned before the RMW (one pseudo
-   for the whole function, so BOTH live ranges land in $4: 99.41, 30 lines); an
-   explicit spinBit local (98.86); the two `+= BATTLE_ANGLE_HALF_TURN` moved
-   above the RMW (the schedule collapses, worse).
-   The proof is stronger than regno order alone, because the two live ranges are
-   NESTED: the mask pseudo (116) is born at insn 190 and dies at 191, the flags
-   load (114) at 188..191, so 116 lives strictly inside 114 - and 114, allocated
-   first, takes the lowest free preferred register. Retail's mirror therefore
-   needs the MASK born before the load, which `mem & const` cannot produce.
-   (2) CLOSED by `diff = __builtin_abs((direction & 0xFFF) - ((ratan2(...) +
-   0x400) & 0xFFF));` - the two-statement `if (diff < 0) diff = -diff;` gives
-   `subu v0,v1,v0` (diff shares the SECOND operand's register), the one-
-   statement abs gives retail's in-place `subu v1,v1,v0` and 99.50% (was 99.43).
-   Measured dead on the same 5 lines: a pad-angle local 98.99, `diff = direction
-   & 0xFFF; diff -= ...` 98.81 (36 lines, diff becomes callee-saved), a
-   `s32 dirMasked = direction & 0xFFF;` first-operand local byte-identical to
-   the 99.43 body (copy propagation folds it back).
-   Permuter from this body: 784 iterations (round ~415) and 1181 iterations
-   (round 431), both base 145 best 145 - two runs agree, nothing left there.
-   Preset screen on this body (round 431): gcc-2.7.2-cdk 98.38, gcc-2.6.0 97.88,
-   Default 99.43, so the unit preset is right and this is not a cdk scheduling
-   case. Audited at 99.50 (round 547): re-measured, both sizes retail's, the
-   `-dl`/`.rtl` dumps taken on this body confirm residual (1)'s nesting.
-   Keep these two spellings, they closed the previous 97.34 park: `limit =
-   __builtin_abs(x)` inside the x < 0 arms (a ternary folds to a bare negu and
-   loses retail's move+negu pair) and `p->distance = distance;` hoisted out of
-   its if (retail stores distance unconditionally, in the beqz delay slot).
-   Round 549 re-measured 99.50 (1972 bytes, 491 insns, the same single 12-line hunk)
-   and a THIRD permuter run (1034 iterations, base 110 best 110) agrees with the two
-   earlier ones, so (1) is the whole gap. The controller the actor reads: player 2's
-   actor takes controller 1; a digital pad's sticks come straight from the axis
-   globals, an analog one's from the button state. The four input ramps charge one
-   direction at a time and decay the rest, and (right - left, up - down) becomes the
-   movement vector.
-   Round 559 (redo lane) re-measured 99.50 live and tried three more spellings of
-   the (1) RMW: reusing the function's top-of-function `flags` local
-   (`flags = (flags & ~0x20000) | ...; p->flags = flags;`) reads 99.70% only
-   because gcc drops retail's reload of 0xD0 - 1968 bytes / 490 insns, 4 bytes
-   SHORT, so it can never link; `flags = p->flags;` above the same statement
-   keeps the reload and the size (99.48); `| ((g << 17) & 0x20000)` costs an
-   extra `lui 0x2 / and` (99.39, 1976). The reuse spelling that does bring
-   retail's `lw a0/and a0,a0,v1` pair back still lands the AND's result in $v1,
-   i.e. the nesting argued in (1) again, and no permuter leg is left on it (three
-   runs, all base == best).
-   ROUND 561 closed half of (1) with the round-548 lever, in this function's form:
-   naming the flags LOAD into a local that is redefined later (`enabled = p->flags;`
-   above the RMW - `enabled` is unconditionally reassigned in both arms of the
-   `p->flags & 0x100` test below, so the value is dead and the program is unchanged)
-   pushes the mask constant OUT of $a0 into $v1, i.e. retail's `lui v1,0xfffd /
-   ori v1,v1,0xffff / and a0,a0,v1` pair appears, 99.50 -> 99.54% and 12 -> 8
-   differing lines at retail's exact 1972 bytes / 491 insns (found by a 4-minute
-   permuter run, 1483 iterations, base=110 best=90). It does NOT close the block:
-   the named load's next definition is past the released-check calls, so global-alloc
-   keeps it in $s3 and retail's two block-locals become `lw s3,208(s0) / and v1,s3,v1 /
-   or v1,v1,v0 / sw v1,208(s0)`, the store landing one slot before `lw v1,252(s0)`.
-   The two halves of (1) are mutually exclusive by construction: the mask needs the
-   load NOT block-local in that block, and the load's $a0 needs it block-local. A
-   second permuter run from this body (997 iterations, base=90 best=90) is
-   PERMUTER_NONE, and no `mem & const` spelling moves the mask's pseudo below the
-   load's (see (1)). Parked at 99.54 rather than 99.50 because it is the closer
-   instruction diff at the same size; keep the `enabled = p->flags;` line. */
-// Round 570 re-measured 99.54 live (1972 bytes, 491 insns, the same 8-line hunk)
-// and measured the two shapes the round-568 note left open, both on this body:
-// (a) redefining the load local INSIDE the same block (`enabled &= ~0x20000;`
-//     `p->flags = enabled | ((g & 1) << 17);`) - semantically identical, and it does
-//     put the AND/OR destination in the load register like retail (`and s3,s3,v1 /
-//     or v0,s3,v0`), but gcc 2.7.2 gives a pseudo ONE live range and `enabled` is
-//     still live down in the stick arms, so the load stays in $s3: 99.54, 8 lines,
-//     no better.
-// (b) a fresh block-local load temp (`spinFlags = p->flags;`) - the moment the load
-//     enters the local pool it is allocated BEFORE the mask (expand births the lw
-//     pseudo first), so the mirror comes back the other way: `lw v1,0xD0 / lui
-//     a0,0xfffd / and v1,v1,a0`, 99.50, 12 lines.
-// A `spinMask = ~0x20000;` local placed ahead of the load to birth the mask first is
-// folded back into the AND by cprop, byte-identical to (b). So the mirror is not a
-// spelling question: the mask pseudo only exists once the `mem & const` is expanded,
-// which is after the load, and any earlier mask local is copy-propagated away. Third
-// permuter run on this body: 1024 iterations, base=90 best=90 (PERMUTER_NONE).
+/* The spin-direction switch reads p->flags into a FRESH local and stores it only
+   after the two angle updates. Written as a read-modify-write in place, or through
+   the function's own `flags` local, gcc drops retail's reload of 0xD0 (4 bytes
+   short) or swaps the registers of the mask and the loaded word. */
 s32 func_80076884(BattleActor* p) {
     u16 buttons;
     u16 released;
@@ -979,7 +889,7 @@ s32 func_80076884(BattleActor* p) {
             p->facingOffset = p->sideBaseAngle;
         }
         spinFlags = p->flags;
-        spinFlags &= ~0x20000;
+        spinFlags &= ~BATTLE_ACTOR_FLAG_SPIN_DIR;
         spinFlags |= (g_BattleCameraSpinDirection & 1) << 17;
         p->facingAngle += BATTLE_ANGLE_HALF_TURN;
         p->angleOffset += BATTLE_ANGLE_HALF_TURN;
