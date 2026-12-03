@@ -1468,6 +1468,18 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
 // - measured dead on the named-offset body: `volatile` on the two later record reads (to
 //   stop cc1 sharing the loaded record across the three sites where retail re-loads at all
 //   six) 56.75 / 452 / 113.
+// ROUND 588: the goto-back-edge lever (levers.md a-goto-loop-has-no-loop-note-so-loop-c-never-runs)
+// was tried on loop 2 and is FALSIFIED here: spelling it 'i = 1; if (i < 8) { row: ...; i++; if (i < 8)
+// goto row; }' with a 'goto done' for the 0xFF break measures 64.68 / 448 bytes / 112 insns. It does drop loop.c's
+// preheader hoist, but that is not what this function's 8 missing instructions are: with no
+// NOTE_INSN_LOOP_BEG the i * 6 giv is recomputed per iteration (sll/addu/sll where retail has one
+// 'addiu a2,a2,6' in the latch slot), and the SIX record-base re-forms do not come back either -
+// cse/gcse still materialises la g_BattleSlotRecords ONCE per iteration in the same basic block
+// (lui/addiu into a1 plus two addu) and the six legs stay 'lbu 0(tN)'. So the six $at sites are a
+// cse address-splitting decision, not a loop.c hoist, and the goto trades 8 instructions for the giv.
+// Also measured: routing the pEntry reads through the file's BattleSlotRecordByte helper is a REAL
+// call here (jal BattleSlotRecordByte, 49.82 / 508 / 127) because its definition sits below this
+// function, so it cannot be inlined - do not retry it from this position in the file.
 /*
 s32 func_800877E0(s32 arg0, s32 arg1) {
     s32 o;
@@ -1504,6 +1516,8 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
     return res;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
+
+
 
 
 
