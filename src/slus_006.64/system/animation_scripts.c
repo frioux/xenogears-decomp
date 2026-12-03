@@ -776,6 +776,16 @@ extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
 // So the pair is an allocator contest between the mask constant (3 refs / 20 insns) and the 0x3C word
 // (6 / 14), and the two spellings that pin one side break the other. It is NOT another shared-variable
 // split of the round-589 kind: flipFlags, transformFlags and value each already live in one register.
+// ROUND 590b: one 3-minute permuter run on the (t) body found PERMUTER_BETTER base=425 best=70, whose
+// only edit is the EMBEDDED-ASSIGNMENT form of the 0x3C store
+// (`transformFlags = (p->flags_0x3C.flags = (transformFlags & ~8) | xor)`, the flip store still after it).
+// Ported and re-measured: 99.69% by objdiff but 20 differing lines - the mask lands in retail's $a2 and
+// the pair then swaps the OTHER way (flip word $a1, word $a0). The fuzzy percentage prefers it and the
+// instruction diff does not, so it was rejected and this body kept (12 lines). Same reason for the two
+// combinations measured after it: the embedded 0x3C store with the flip store moved back into its own
+// embedded assignment is 16 lines; embedding BOTH stores is 42 lines and rotates pBytecode into $a2.
+// Bottom line stands: the -9 mask and the 0x3C word are one allocator contest, each spelling that pins
+// one of the two pins the other; 12 differing lines / retail's exact 788 bytes and 197 insns.
 /*
 void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
     u8* pBytecode;
@@ -895,6 +905,8 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/animation_scripts", func_80022660);
+
+
 
 
 
