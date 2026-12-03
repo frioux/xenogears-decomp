@@ -738,12 +738,32 @@ extern void FieldScriptRunFirstActorRoutine3(void);
 extern void GamePartySyncSkinData(void);
 extern void GamePartySyncStreamedData(void);
 
+// The array form makes the rect's address a value the allocator can keep in a
+// callee-saved register across the MoveImage calls, as retail does.
+extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
+
 // Loads everything a field map needs: the palette and stream data, the frame
 // buffer it was entered from, the render contexts and the party skin data
-// PARKED 90.03% (2644 bytes / 661 insns; retail 2680 / 670) - measured, compiles.
+// PARKED 91.46% (2632 bytes / 658 insns; retail 2680 / 670) - measured, compiles.
 // Frame 0x78 with fp+s0-s7+ra, the prologue/epilogue, every call and branch is
-// retail's. The residual is two things, both spread over the whole body:
-//  1. HOW AN ABSOLUTE ADDRESS IS REACHED. Retail holds &g_FieldColorFillRect in
+// retail's. The residual is three things, both spread over the whole body:
+//  0. ROUND 617 SOLVED THE RECT-ADDRESS SHAPE (90.03 -> 91.46 in two steps):
+//     a scalar `&g_FieldColorFillRect` is a rematerialisable constant, so cse
+//     never had a register to fold the offset-0 store into. The array-typed
+//     asm-label alias `extern RECT g_FieldColorFillRectAddr[]
+//     __asm__("g_FieldColorFillRect");` (lever a-an-asm-label-array-extern)
+//     plus `pRect = g_FieldColorFillRectAddr;` AND `pRect->x = ...` for the
+//     offset-0 field (y/w/h stay on the plain global decl) reproduces retail
+//     instruction for instruction: `lui sN / addiu sN / li v0 / sh v0,0(sN)`
+//     then `lui $at` for +2/+4/+6 and `move a0,sN` for the call. Measured
+//     dead on the same body: the alias with the stores left ALL on the plain
+//     decl folds pRect back to the symbol (2644 bytes, 89.97 - the pseudo has
+//     no use before the call so nothing is materialised early).
+//     `nSize = (nStreamSize & 0xFFFFFF) + 0xFFE3AFF8` (the spilled local, not a
+//     reload of g_FieldStreamDataSize) is now also in: 91.28 -> 91.46, and it
+//     is what makes the else arm `lw t0,slot / and / addu` like retail's.
+//  1. SOLVED round 617 - see 0 above. HOW AN ABSOLUTE ADDRESS IS REACHED. Retail
+//     holds &g_FieldColorFillRect in
 //     $s0 across four MoveImage/LoadImage calls and stores x through `0(s0)` while
 //     y/w/h go through the assembler's `lui $at` pair; the compile re-forms a
 //     `lui $at` for EVERY store and for every &-argument (+~1 insn per block).
@@ -765,6 +785,11 @@ extern void GamePartySyncStreamedData(void);
 // score exactly (all 100.00 except FieldUpdateRandomSkinSelection 99.83 under
 // unit flags too), so the unit is a clean -G0 candidate - but even -G0 does not
 // close this function; gcc-2.7.2-cdk 83.37, cdk -G0 74.26.
+//  - The remaining stack-shape residual: retail spills ONLY nStreamSize
+//    (0x48) and keeps pStreamBuffer in $s7 (`move s7,v0` / `sw s7,44(sp)`);
+//    this body spills nStreamSize to 0x40 and shares 0x48 between the palette
+//    size temp and pStreamBuffer, so retail's 0x40/0x44/0x4C are never touched
+//    here. One spilled pseudo too many, and its slot is one word low.
 // TRIED, one line each (newest round first):
 //  - Store order vs the `la`: in retail the `la &g_FieldColorFillRect` sits at
 //    the TOP of each rect block, before the four field stores (that is what buys
@@ -801,6 +826,7 @@ extern void GamePartySyncStreamedData(void);
 // free slot at 0x48 lands on retail's nStreamSize. Retail's 0x40/0x44/0x4C are
 // never referenced (12 unaccounted bytes), so that slot is not a missing object,
 // just a different allocation.
+// best 91.46% / 2632 bytes / 658 insns (retail 2680 / 670): strip-loop walker count + one spilled pseudo.
 /*
 void func_800799D4(void) {
     RECT rect;
@@ -816,6 +842,7 @@ void func_800799D4(void) {
     void* pSkinData;
     ScreenStripCorner* pSrcCorner;
     ScreenStripCorner* pDstCorner;
+    RECT* pRect;
     int i;
 
     if (g_FieldRequestCode == FIELD_REQUEST_RANDOM_ENCOUNTER && g_FieldRandomEncounterFlag != 0) {
@@ -846,7 +873,7 @@ void func_800799D4(void) {
     if (g_FieldSuppressStateChange == 1) {
         nSize = ArchiveDecodeAlignedSize((g_FieldRequestCode + 5) & FIELD_REQUEST_CODE_MASK);
     } else {
-        nSize = (g_FieldStreamDataSize & 0xFFFFFF) + 0xFFE3AFF8;
+        nSize = (nStreamSize & 0xFFFFFF) + 0xFFE3AFF8;
     }
     pStreamBuffer = HeapAlloc(nSize, 1);
 
@@ -879,22 +906,24 @@ void func_800799D4(void) {
     FieldMoveImageAndSync(0x40, 0x100, 0x3C0, 0x100, 0x300, 0);
     FieldMoveImageAndSync(0x40, 0x100, 0x2C0, 0x100, 0x280, 0);
 
-    g_FieldColorFillRect.x = 0x2C0;
+    pRect = g_FieldColorFillRectAddr;
+    pRect->x = 0x2C0;
     g_FieldColorFillRect.y = 0x100;
     g_FieldColorFillRect.w = SCREEN_WIDTH;
     g_FieldColorFillRect.h = SCREEN_HEIGHT;
     FieldCopyScreenToFadeTexture();
-    MoveImage(&g_FieldColorFillRect, 0, 0x100);
+    MoveImage(pRect, 0, 0x100);
     DrawSync(0);
     for (i = 0; i < 0x20; i++) {
         FieldRenderColorFill(i);
     }
     FieldRenderSync();
-    g_FieldColorFillRect.x = 0;
+    pRect = g_FieldColorFillRectAddr;
+    pRect->x = 0;
     g_FieldColorFillRect.y = 0;
     FieldSwapRenderContext();
     FontFree();
-    MoveImage(&g_FieldColorFillRect, 0, 0xE0);
+    MoveImage(pRect, 0, 0xE0);
     FieldRenderSync();
 
     ArchiveCdDataSync(0);
@@ -933,16 +962,17 @@ void func_800799D4(void) {
     }
 
     FieldRenderSync();
-    g_FieldColorFillRect.x = 0;
+    pRect = g_FieldColorFillRectAddr;
+    pRect->x = 0;
     g_FieldColorFillRect.y = 0xE0;
     g_FieldColorFillRect.w = SCREEN_WIDTH;
     g_FieldColorFillRect.h = SCREEN_HEIGHT;
-    MoveImage(&g_FieldColorFillRect, 0x140, 0);
+    MoveImage(pRect, 0x140, 0);
     FieldRenderSync();
-    g_FieldColorFillRect.x = 0x140;
+    pRect->x = 0x140;
     g_FieldColorFillRect.y = 0;
-    MoveImage(&g_FieldColorFillRect, 0, 0);
-    MoveImage(&g_FieldColorFillRect, 0, 0x100);
+    MoveImage(pRect, 0, 0);
+    MoveImage(pRect, 0, 0x100);
     FieldRenderSync();
     PutDispEnv(&g_FieldCurRenderContext->dispEnv);
     PutDrawEnv(g_FieldCurRenderContext);
@@ -1052,6 +1082,8 @@ void func_800799D4(void) {
     g_FieldPendingRequestCount = 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_800799D4);
+
+
 
 
 
