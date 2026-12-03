@@ -56,6 +56,22 @@ extern void func_800BA8F4(SpriteData* pSpriteData);
 //    to the plain form; moving `gravity = pSpriteData->gravity;` above the store makes the barrier lose
 //    its effect entirely (back to the stolen slot, 380 bytes). lever c-a-nosched-probe says sched2 is
 //    the mover here; the barrier is the one lever that moved it.
+// Round 606 re-measured 97.50% (384 bytes / 96 insns, retail's exact .size and count). Residual is
+//    ONE register tie, 12 rows, and it is a two-sided constraint: retail needs the sign-correction
+//    `addiu v1,v1,255` IN PLACE (dividend dies) AND the following `sra v1,v1,8` to land in that same
+//    v1. Measured this round, all with the do{}while(0) barrier that pins the store before the bgez:
+//    - single expression assigned to `speed` (hard-tied to a1 by the earlier `lw a1,16(s0)`):
+//      97.50 / 384, correction in place, sra destination a1.
+//    - single expression assigned to a FRESH `bounce` local then stored: 97.29 / 384, correction in
+//      place but destination v0 (`sra v0,v1,8`), gravity then a0.
+//    - two statements `bounce = product; bounce = bounce / 256;`: 96.04 / 388 (97 insns), destination
+//      correct (`sra v1,v0,8`) but gcc copies the dividend first (`move v0,v1; addiu v0,v1,255`).
+//    - dropping the `speed` local so the compare re-reads step.y: 93.07 / 392 (98 insns).
+//    Conclusion: gcc 2.7.2-cdk will not put the division result in the dying dividend register when the
+//    source names a variable for it; every spelling that fixes the destination costs the in-place
+//    correction (`move`) and every spelling that keeps the correction in place picks a fresh
+//    destination. Not statement order: the two-instruction displacement above is sched2 hoisting the
+//    gravity load (`lw v0,28(s0)`) above the sra, which follows from the register choice.
 /*
 void func_80022B2C(SpriteData* pSpriteData) {
     s32 speed;
@@ -100,6 +116,8 @@ void func_80022B2C(SpriteData* pSpriteData) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80022B2C);
+
+
 
 
 
