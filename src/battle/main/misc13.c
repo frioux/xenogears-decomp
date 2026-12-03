@@ -1544,10 +1544,42 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
 // Also measured: routing the pEntry reads through the file's BattleSlotRecordByte helper is a REAL
 // call here (jal BattleSlotRecordByte, 49.82 / 508 / 127) because its definition sits below this
 // function, so it cannot be inlined - do not retry it from this position in the file.
+// ROUND 609 re-measured every body of this park and kept this one.
+//    THIS BODY IS THE CLOSEST OF THE THREE ON INSTRUCTION SHAPE, not on objdiff's fuzzy number:
+//    it is the only one that reproduces retail's six `lui at,%hi(g_BattleSlotRecords)` /
+//    `addu at,at,t0` / `lbu %lo(at)` record-byte address re-forms, and it is 2 insns short.
+//    Also MEASURED this round: the old index-inline body (`g_BattleSlotRecords[(u8)arg0 * 0x1C]`,
+//    no named offsets) reads 78.16% / 424 / 106 - 8 insns short, and it loses all six $at sites
+//    because cc1 folds sym+ofs into one hoisted pointer, so its higher percentage is register
+//    luck, not a closer body; `s32 a = arg0 & 0xFF` instead of `u8 a` is 67.71% / 444 / 111 (the
+//    truncation then stays in $a0 across the loop, one insn where retail has andi plus a copy).
+//    NAMED RESIDUAL: retail spends THREE registers on loop 2's invariants - t0 = ofsA, t1 = ofsB
+//    (the named `* 0x1C` offsets, which is what keeps the sum inside the MEM operand and so
+//    produces the $at sites) and t2 = the masked arg0 kept for the final g_BattleActorCharIds
+//    test - where this body spends two (t1 = ofsA, t2 = ofsB) and re-derives (u8)arg0 after the
+//    loop. The two missing instructions ARE the variable-home copies that go with that third live
+//    value: `move t2,v0` (masked arg0) and `move t0,v0` (ofsA). With them retail's allocator hands
+//    loop 2 a1 = g_BattleSlotParamTable, a2 = o, a3 = i, t3 = res; this body gets a2 = table,
+//    t0 = o, t5 = res, and the addu operand order at the `+ i` term flips with it
+//    (`addu v0,v0,a3` retail, `addu v0,a3,v0` here).
+//    Tried this round, in order: old body re-measured 78.16 / 424 / 106; named ofsA/ofsB + `u8 a`
+//    64.98 / 448 / 112 (this body); same with `s32 a = arg0 & 0xFF` 67.71 / 444 / 111. Earlier
+//    rounds, do not redo: cdk preset 53.28 (and it drops six matched functions of the unit), gcc
+//    2.6.0 unit screen, 4-minute permuter PERMUTER_NONE, __asm__ alias splits of
+//    g_BattleSlotRecords at 3 and 6 aliases (72.68 / 73.25), goto-back-edge loop spelling 64.68,
+//    volatile on the later record reads 56.75, BattleSlotRecordByte routed (a real jal from this
+//    position in the file, 49.82).
+//    NEXT HANDLE: a spelling that makes the truncated arg0 a loop-invariant local WITHOUT losing
+//    the copy - a u8 or s32 local at both uses is copy-propagated back to arg0 (andi twice, one
+//    insn short); the two static inline slot helpers of this file sit BELOW this function, so
+//    neither inlines from here.
 /*
 s32 func_800877E0(s32 arg0, s32 arg1) {
     s32 o;
     s32 i;
+    s32 ofsA;
+    s32 ofsB;
+    u8 a;
     u8 *pEntry;
     s32 res;
 
@@ -1557,29 +1589,34 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
         *(u16 *)(D_800C48EC + o) = 0xFFFF;
         *(u16 *)(D_800C48EE + o) = 0xFFFF;
     }
-    *(u16 *)(D_800C48EC + 0) = *(u16 *)(D_800C3EBE + (u8)arg0 * 0x1C);
-    *(u16 *)(D_800C48EE + 0) = *(u16 *)(D_800C3EC0 + (u8)arg0 * 0x1C);
+    a = arg0;
+    ofsA = a * 0x1C;
+    ofsB = (u8)arg1 * 0x1C;
+    *(u16 *)(D_800C48EC + 0) = *(u16 *)(D_800C3EBE + ofsA);
+    *(u16 *)(D_800C48EE + 0) = *(u16 *)(D_800C3EC0 + ofsA);
     D_800C48F0[0] = 0;
     for (i = 1; i < 8; i++) {
         o = i * 6;
-        pEntry = g_BattleSlotParamTable + g_BattleSlotRecords[(u8)arg0 * 0x1C] * 0x40 +
-                 g_BattleSlotRecords[(u8)arg1 * 0x1C] * 8 + 0x140;
+        pEntry = g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 0x40 +
+                 g_BattleSlotRecords[ofsB] * 8 + 0x140;
         if (*(u8 *)(pEntry + i) == 0xFF) {
             break;
         }
         *(u16 *)(D_800C48EC + o) = *(u16 *)(g_BattleSlotParamTable + ((*(volatile u8 *)(pEntry + i) & 7) << 5));
         *(u16 *)(D_800C48EE + o) = *(u16 *)(g_BattleSlotParamTable +
-            ((*(volatile u8 *)(g_BattleSlotParamTable + g_BattleSlotRecords[(u8)arg0 * 0x1C] * 0x40 +
-                               g_BattleSlotRecords[(u8)arg1 * 0x1C] * 8 + 0x140 + i) & 7) << 5) + 2);
-        D_800C48F0[o] = *(volatile u8 *)(g_BattleSlotParamTable + g_BattleSlotRecords[(u8)arg0 * 0x1C] * 0x40 +
-                                        g_BattleSlotRecords[(u8)arg1 * 0x1C] * 8 + 0x140 + i) & 0x80;
+            ((*(volatile u8 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 0x40 +
+                               g_BattleSlotRecords[ofsB] * 8 + 0x140 + i) & 7) << 5) + 2);
+        D_800C48F0[o] = *(volatile u8 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 0x40 +
+                                        g_BattleSlotRecords[ofsB] * 8 + 0x140 + i) & 0x80;
     }
-    if (g_BattleActorCharIds[(u8)arg0] == 4) {
+    if (g_BattleActorCharIds[a] == 4) {
         res = 1;
     }
     return res;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
+
+
 
 
 
