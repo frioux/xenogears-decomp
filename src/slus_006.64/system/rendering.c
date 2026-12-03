@@ -684,6 +684,28 @@ extern u8 g_GfxSpritesUseBaseMatrix;
 //    = spriteData s1, pMat s3, xOffset s0, yOffset s2, plus retail's nop after the
 //    second t[] load (this body has no free slot to fill).
 // PARK 91.05% (332 bytes; retail 336, 83 vs 84 insns). Round 491 re-measured the\n//    two open axes and closed both: a mid-block birth of pMat (assignment after the\n//    flags test, before the scale math) measures 86.18% with FOUR separate lui/addiu\n//    formations - cse propagates the symbol constant out of the pseudo in every block\n//    whenever the set is not in the entry block, so only the declaration-initializer\n//    keeps it a register, and that makes it the longest-lived pseudo and hence s3.\n//    Preset screens on this body: gcc-2.6.0 91.05 (identical allocation), cdk 89.36,\n//    -O3 does not compile. Not a compiler-version question.\n//    Residual unchanged: retail = spriteData s0, pMat s1, xOffset s2, yOffset s3;\n//    this body = spriteData s1, pMat s3, xOffset s0, yOffset s2. pMat must lose s3,\n//    which needs its birth mid-block (cse refuses) or a shorter live range than the\n//    offset temps (it is live from the prologue, necessarily).\n
+// 91.05% (332 bytes; retail 336, 83 vs 84 insns). ROUND 5xx: un-parked, re-measured 91.05% (reproducible), and closed ONE more axis:
+//    spelling the matrix pointer as a byte-offset cast
+//    'pMatrix = (MATRIX*)((u8*)pSpriteData->pBase + 0xC);' is BYTE-IDENTICAL to
+//    '&pSpriteData->pBase->transformMatrix' (91.05 / 332 / 83, same 81 lines), so
+//    cc1 folds '&base->field' and the explicit addiu shape either way - the matrix
+//    pointer's +0xC is not a spelling question.
+//    Residual, unchanged and now precisely two facts:
+//    - retail emits 'lw s0,0x20(s0) / addiu s0,s0,0xC' after ApplyMatrix and stores
+//      t[0..2] at 0x14/0x18/0x1C(s0); this body folds the +0xC into the three
+//      displacements (0x20/0x24/0x28) - that addiu is one of the two missing
+//      instructions, and no spelling of the pointer keeps it (measured above).
+//    - retail's 'lw v0,0x18(s1) / lw v1,0x1C(sp) / nop / addu' has a load-delay hole
+//      after the second t[] load; ours has no free slot to fill, so that nop is the
+//      other one. Together they are the whole 84-vs-83 / 336-vs-332 gap.
+//    - register ranking is the visible symptom of the same thing: retail
+//      spriteData s0 / pMat s1 / xOffset s2 / yOffset s3, ours s1 / s3 / s0 / s2.
+//    Already measured, do not redo: mid-block birth of pMat 86.02-86.18,
+//    'ApplyMatrix(&g_GfxBaseMatrix, ...)' 86.02, pMatrix before the call 88.15,
+//    pBase local live across the call 79.11 / 344, do-while(0) 81.98, one-expression
+//    shift 89.13, declaration order byte-identical (rounds 478/491/505), two
+//    4-minute permuter runs with only wrong-code candidates, 2.6.0 91.05, cdk 89.36,
+//    -O3 does not compile. No permuter run this round: the body is below 99%.
 /*
 void func_8001E148(SpriteData* pSpriteData) {
     MATRIX* pMat = &g_GfxBaseMatrix;
@@ -723,6 +745,8 @@ void func_8001E148(SpriteData* pSpriteData) {
     SetTransMatrix(pMatrix);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001E148);
+
+
 
 
 
