@@ -420,21 +420,28 @@ extern s32 g_GameSceneMapNum;
 extern u16 g_FieldButtonsPressedOnce;
 extern void func_800AB808();
 
-// BEST 93.34% (608 bytes, retail 668 = 160 insns; this body 152, frame 0x38). One named
-//    residual: retail keeps the table BASE in s2 and index*0x20 in s1 live across the calls
-//    and re-forms `addu reg,s2,s1` at each of SEVEN uses (itemId before the call, the five
-//    field loads after it, unk1C after HeapFree); cc1 here CSEs base+index*0x20 into one
+// BEST 93.34% (608 bytes, retail 668 = 160 insns; this body 152, frame 0x38 = retail 0x40). One
+//    named residual: retail keeps the table BASE in s2 and index*0x20 in s1 live across the
+//    calls and re-forms `addu reg,s2,s1` at each of SEVEN uses (itemId before the call, the
+//    five field loads after it, unk1C after HeapFree); cc1 here CSEs base+index*0x20 into one
 //    pseudo (s1), drops the base, and so runs 8 insns / 60 bytes short - the missing s3
 //    save/restore pair plus six addu. Five sums in ONE straight-line block is not something
 //    this cc1 does: it shares them, so retail's object was NOT built from five
-//    `pTable[index].field` reads through one base register. Re-measured on this body
-//    (round 585): bare-symbol form everywhere = `$at` macros inside the scan loop, worse;
-//    gcc-2.6.0 = 93.34 identical and 2.7.2-cdk = 93.18, so it is not a preset. The round-575
-//    NAMED-BYTE-OFFSET lever does not reach it (the base here is a loop.c-hoisted REGISTER,
-//    not a symbol_ref, and the typed index is already one shared add). Field-load order
-//    (0x4,0x8,0xC,0x14,0x18) and the four overlay stores before the rect sh stores are
-//    settled. Tried earlier: element-pointer local, while instead of do-while (-2.37),
-//    a full gcc x -O x -G x -mcpu sweep.
+//    `pTable[index].field` reads through one base register.
+//    ROUND 629 measured the last untried split of that: the scan loop through the pTable
+//    local (which already reproduces retail's loop exactly) with the SEVEN tail accesses
+//    spelled through the bare global g_FieldMapSpriteTable[index] = 86.41% / 656 bytes / 164
+//    insns, i.e. WORSE - cc1 then expands each sum with `lui $at`/`addu $at` macros and never
+//    hoists the base into a callee-saved register at all, so the base's LIVE RANGE is not the
+//    handle (making it span the calls does not buy s2); the six unmerged addu are, and no
+//    source spelling of one table index produces them in this cc1.
+//    Also measured (round 585): bare-symbol form everywhere = $at macros inside the scan
+//    loop, worse; gcc-2.6.0 = 93.34 identical and 2.7.2-cdk = 93.18, so it is not a preset.
+//    The round-575 NAMED-BYTE-OFFSET lever does not reach it (the base here is a
+//    loop.c-hoisted REGISTER, not a symbol_ref, and the typed index is already one shared
+//    add). Field-load order (0x4,0x8,0xC,0x14,0x18) and the four overlay stores before the
+//    rect sh stores are settled. Tried earlier: element-pointer local, while instead of
+//    do-while (-2.37), a full gcc x -O x -G x -mcpu sweep.
 /*
 void func_800ABA98(void) {
     RECT rect;
@@ -513,6 +520,8 @@ void func_800ABA98(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800ABA98);
+
+
 
 
 
