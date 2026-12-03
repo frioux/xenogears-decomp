@@ -1,1 +1,4 @@
 * text=auto
+# levers.md is append-only: every round appends whole sections, so a conflicting
+# merge is always "both sides added a section" - concatenate, never choose.
+tools/rounds/levers.md merge=union
