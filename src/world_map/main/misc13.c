@@ -303,6 +303,27 @@ void WorldMapFreeAreaNameString(void) {
 // 0xDC/0xDD) with the quad (0x98,0x70) (0x128,0x70) (0x98,0xB4) (0x128,0xB4) and uv
 // (0x80,0) (0xFF,0) (0x80,0x3F) (0xFF,0x3F), then copied over packet [1] for double
 // buffering. Field names are not in the object; a name round can use that layout.
+// Round 610 re-measured: 98.05% (480 bytes = retail's 480, 120 insns both), 16 differing
+// rows, ALL of them li placement - retail hoists the 0x98 li five insns above its first
+// store (li t0,0x98 sits before the 0x2C store) and we hoist it four (li v1,0x98 right
+// after the li v0,0x70), which then rotates the three constants through t0/v0/v1. The
+// emitted STORE order is retail's in both, so nothing below the li's is in question.
+// Measured this round, all rejected:
+//  - permuter run 1 (4 min / 1772 iters): base=240 best=225 by moving 'D_8009D2C2 = 0x70;'
+//    above the 0x2C store -> 97.96% / 480 / 120, 12 differing rows, but sched2 then emits
+//    the 0x128 store PAIR BEFORE the 0x70 pair (retail has 0x70, 0x128), i.e. it trades a
+//    li row for retail's store order and is worse. Run 2 from that body: PERMUTER_NONE
+//    (2178 iterations, base=225 best=225). So the permuter's local optimum is off-retail.
+//  - a 'u16 x0 = 0x98;' local used at BOTH 0x98 stores (defined after the 0x2C store, the
+//    position retail's li occupies): byte-identical to the body above, 98.05 / 480 / 120.
+//    gcc folds a constant local back into each store, so a named local cannot move a li.
+//  - writing the 0x98 pair (C0, D0) AFTER the 0x128 pair, i.e. retail's EMITTED store
+//    order as the source order: 93.34% / 484 bytes / 121 insns, and the 0x98 value goes
+//    callee-saved (sw s1,36(sp), frame 0x30) because its two uses are then far apart. So
+//    retail's source order is the one below, not the emitted order.
+// Conclusion: the residual is ONE sched2 hoist position (the 0x98 li landing before vs
+// after the previous store's lui/sb pair) with an identical instruction stream otherwise;
+// no source order, constant local, or permuter edit reaches it. Park.
 /*
 s32 func_80092DF8(void) {
     extern u16 g_WorldMapMode4AreaNamePanelFlags[] __asm__("g_WorldMapAreaNamePanelFlags");
@@ -342,6 +363,8 @@ s32 func_80092DF8(void) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80092DF8);
+
+
 
 
 
@@ -916,6 +939,14 @@ s32 WorldMapGetTileShapeAxisDirection(WorldMapPos* p, WorldMapPos* pPos, WorldMa
 // subu v0,v0,v1), this build ties the x axis to the SUBTRAHEND and gives the z axis a
 // fresh dest from a0. One whole-function allocation decision, see levers.md
 // qty_compare / a-lreg-dump-gives-the.
+// Round 610 re-measured: 98.21% (112 bytes = retail's 112; 28 insns both). Retried this
+// round: both diffs up front then both abs then both sums = 54.11% / 100 bytes / 25 insns
+// (cross-jumps the two axes), so the structure above stands. Residual unchanged: retail
+// ties each subu dest to its MINUEND (lw v0,0(a0); subu v0,v0,v1, and for z it reuses the
+// dead v0 for the load), this build ties x to the SUBTRAHEND (lw v1,0(a0); subu v0,v1,v0)
+// and gives z a fresh v0 with p0->z in the dead a0. Caller-saved qty_compare tie inside
+// one block, see levers.md qty_compare / a-lreg-dump-gives-the; permuter already run
+// twice on it (nothing). Do not hand-iterate.
 /*
 s32 func_80094154(WorldMapPos* p0, WorldMapPos* p1) {
     s32 dx;
@@ -935,6 +966,8 @@ s32 func_80094154(WorldMapPos* p0, WorldMapPos* p1) {
     return SquareRoot0(sum);
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80094154);
+
+
 
 
 
