@@ -294,8 +294,7 @@ s16 BattleCountdownOffsetByAngle(s16 angle, s16 divisor, s16 base) {
 extern void *HeapAlloc(u_int allocSize, u_int allocFlags);
 extern void HeapChangeCurrentUser(u_int userTag, char **pContentTypes);
 
-// best 89.33% (2100 bytes / 525 insns; retail 2136 = 0x858 / 534). REWRITTEN from the lib_gear/main/main func_801E0A00 sibling park (same 19-param function, 534 insns there): 81.30 -> 89.33. The gains were (a) u16 w = width; u16 h = height; as NARROW WORKING COPIES of the two s32 stack args with every narrow use going through (s16)w / (s16)h (mult, loop bounds, HeapAlloc sizes, pixel += (s16)w), which is what puts w in s3 and h in s2 as retail has them, (b) the early isLoaded exit RETURNS NULL (retail has 'addu v0,zero,zero' in the bnez delay slot), (c) switch (modeSel) with case 0/1 and 4/5 grouped and NO default, (d) the flat colour as (((red & 0x3F) << 10) + ((areaY & 0x1F) << 5)) | (areaX & 0x1F) with + then |, (e) pRows[(s16)areaY0 + row].pixels[(s16)areaX0 + col] with the (s16) casts hoisted per row, (f) switch (((s16)rectY + row) % 3). WHAT IS LEFT, unchanged from the lib_gear lane's finding: the frame is 0xE8 here vs retail 0x108 and retail has THREE extra spill slots - 0x20 = the mode word (retail sh s4,0x20(sp), re-read as lbu for the mode byte store and lhu for the switch), 0x78 = the WIDE width and 0x80 = the WIDE height, which gcc spills only while the two '== 0' default tests keep the wide values live; retail then tests them 16-bit (lw 0x78(sp) / sll 16 / bnez). Our body narrows them at entry and tests the narrow copy, so the two homes disappear. Also ours costs an extra callee-saved save (11 vs retail's 10). MEASURED THIS ROUND: 'if ((s16)width == 0) w = 0x100;' + same for height (the wide tested, one home restored) 89.29 / 540 insns / 2160 bytes - the byte count moves TOWARD retail's 534 but the percentage is a hair worse, so the 16-bit test shape is NOT the missing 9 instructions on its own. NEXT: find the source shape that spills the WIDE width/height while keeping them 16-bit-tested - the lib_gear lane's untried lead was explicit narrow locals refreshed after w = half * 2. No *.rodata/data in this stub.
-// best 89.33% (2100 bytes / 525 insns; retail 2136 = 0x858 / 534). Round 544 re-measured the parked body unchanged at 89.33 / 525 / 394 differing lines, then MEASURED the only lead the round-535 lib_gear note left: the WIDE zero test in THIS unit ('if (width == 0) w = 0x100;' / 'if (height == 0)') gives 88.87 / 538 insns / 2152 bytes / 351 differing lines - the 0x78/0x80 word homes DO appear (sw t6,120 / 112, frame 0xF8 vs retail 0x108) and the differing-line count drops 394 -> 351, but gcc then PROMOTES the narrow copies ('lw t6,104(sp); move s3,t6' where retail has 'lhu s3,120(sp)'), so w/h lose their 16-bit identity and +13 insns appear: the trade the lib_gear lane described reproduces exactly here, spill and narrow copy still not reachable together. New evidence from cc1_probe.sh (battle/main/misc22, /tmp/probe/wh*.c): with 19 params and a call in between, EVERY source spelling that keeps w/h narrow emits 'lhu' straight from the incoming arg slot and an 'andi/beqz' test (u16 and s32 width/height params, explicit s32 locals, (u16) casts - all identical), so the retail 'sw t6,0x78' home is NOT a source construct: it is gcc spilling the SImode-promoted param value under the 11-register pressure of the 19-argument prologue, and the 'lhu s3,0x78' is the HImode truncation of that spill. The residual is therefore allocator pressure, not a test shape: attack it by changing what is live across the HeapChangeCurrentUser call, not by another spelling of the two tests. No *.rodata/data in this stub.
+// best 90.22% (2116 bytes / 529 insns; retail 2136 = 0x858 / 534). Body inherited from the lib_gear/main/main func_801E0A00 sibling park (same 19-param function, 534 insns there) and is structurally retail-exact: same call set/order, same 10 callee-saved registers (mask 0xc0ff0000 both sides), the case-1 fill blocks using 'row * w + col' with a mult and the case-2 blocks a running pixel accumulator incremented in the outer back-edge slot (the asymmetry retail has), one mult-by-0x55555556 per row for the '% 3' colour pick. ROUND 618 FIND (new best 89.33 -> 90.22, 525 -> 529 insns): the narrow mode copy must be DECLARED FIRST AND INITIALISED FROM THE PARAMETER - 'u16 modeSel = mode;' as the first declaration, 'pArg->mode = modeSel;', and the later 'modeSel = mode;' statement DELETED. Written that way the value is live across the HeapChangeCurrentUser call and gcc gives it a stack home ('sh s4,0x70(sp)', re-read at both uses), which is retail's 'sh s4,0x20(sp)' / 'lbu t6,0x20(sp)' / 'lhu v1,0x20(sp)' shape; assigning it AFTER the call (the old park) leaves it in s4 and the whole store+reload disappears. NAMED RESIDUAL, still allocator: retail additionally homes pRows (0x30, 'lw t6,0x30(sp)' once per row), the WIDE width (0x78) and the WIDE height (0x80), and its mode home sits at the parameter's own slot position 0x20 where ours takes the last spill slot 0x70 - 5 instructions and 20 bytes. MEASURED THIS ROUND on this body: 'u16'/'s16'-cast zero tests are byte-identical to 'w == 0' (90.22 / 529), the WIDE test 'if (width == 0) w = 0x100;' + same for height 89.82 / 2168 / 542 - it does create the 0x78/0x80 homes but then promotes the narrow copies ('lw t6,104(sp); move s3,t6' against retail's 'lhu s3,120(sp)'), so the spill and the 16-bit identity are still not reachable together. Preset screens on this body: 2.6.0 -O2 (unit) 89.33/90.22, gcc-2.7.2 85.62, gcc-2.7.2-cdk 82.53, 2.6.0 -G0 identical to unit, 2.6.0 -O1 64.52, -O3 compile-fails - the unit preset is right and no compiler version closes it. Reached the STOP RULE here. No *.rodata/data in this stub.
 /*
 BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, s32 mode, s32 effects,
                                  BattleMisc22ImageRow *pRows, u16 areaX0, u16 areaY0, u16 red0,
@@ -303,11 +302,11 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, s32 mod
                                  s32 width, s32 height, s16 angleStep, s16 divisor, s16 offset,
                                  s32 (*pInterpolate)(u16 angle, s16 divisor, s16 offset)) {
     RECT rect;
+    u16 modeSel = mode;
     u16 w = width;
     u16 h = height;
     u16 mask;
     u16 colour;
-    u16 modeSel;
     int half;
     int row;
     int col;
@@ -323,7 +322,7 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, s32 mod
 
     pArg->isLoaded = 1;
     pArg->unk11 = 0;
-    pArg->mode = mode;
+    pArg->mode = modeSel;
     pArg->pSource = pSource;
     pArg->angle = 0;
     pArg->prevFrame = 0xFFFF;
@@ -346,8 +345,6 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, s32 mod
     if (h == 0) {
         h = 0x100;
     }
-
-    modeSel = mode;
 
     switch (modeSel) {
     case 0:
