@@ -1425,22 +1425,26 @@ int SoundSpuMemoryAllocateBlockFit(int size) {
     return allocAddress;
 }
 
-// PARKED round 564: 98.82% / 296 bytes / 74 insns = retail's exact size and instruction stream; the residual is
-// ONE mirrored callee-saved pair, retail pPrevBlock=$s0 / address=$s1 against this body's swap (30 differing
-// lines, all of them that pair). Read the pair off the quotients before re-entering: -dl gives address 8 refs /
-// 43 insns = 2.233 against pPrevBlock 8 / 44 = 2.180 (a 2.4% near-miss), so the flip needs pPrevBlock at 9 refs
-// or a live range of <= 42 - and both ends of pPrevBlock's range are pinned by retail's own stream (def = the
-// prologue lui/addiu, last use = the 'sh a1,2(s0)' in the j delay slot), as are address's ('move s1,a1' and
-// 'move v0,s1'). Tried and dead on this body, all at 296 bytes / 74 insns: freeAddress read off
-// 'g_SoundSpuMemoryBlocks[0].spuAddress + .size' instead of the pPrevBlock deref (byte-identical - cc1 folds both
-// to the same four abs-symbol insns), do { ... } while (0) around the insert group and an empty do-while between
-// the loop and the alloc test (both byte-identical: a label is not a barrier for a GLOBAL live range), all four
-// values as plain assignments in retail's emission order (98.82), nSpace declared first (97.30, pair retail's but
-// 'move a2,zero' 3 insns early), declaration-only nSpace (98.22, nSpace displaced to a1), 'int startAddress =
-// address;' (92.91), separate ifs (87-90.51), pPrevBlock declared after the global read (87.91 / 300 / 75: pair
-// retail's but 'addiu s0,v0,-4' plus an extra 'addiu v0,v0,4', i.e. the flip costs 4 bytes). Preset is not the
-// question: gcc-2.7.2 -O2 -G8 reproduces this map exactly and 2.7.2-cdk is 91.08. A 3-minute permuter run from
-// this body reached base=85 best=60 and its only find was the spelling below, so do not permute it again.
+// PARKED round 604 re-measure (unchanged since 564): 98.82% / 296 bytes / 74 insns = retail's exact size and
+// instruction stream; the residual is ONE mirrored callee-saved pair, retail pPrevBlock=$s0 / address=$s1
+// against this body's swap (30 differing lines, all of them that pair). The pair is a documented ceiling, and
+// round 604 added the argument from retail's own operands: -dl reads address 8 refs / 43 insns = 2.233 against
+// pPrevBlock 8 refs / 44 insns = 2.180, and the emitted operands rank them the same way (s1 has 7 register
+// operands - def move + addu a3 + two slt + slt a1 + sw 4(a0) + the return move - against s0's 6: def lui/addiu
+// + addu t0 + lh + def addu s0,a0 + lhu + sh), so retail hands $s0 to the LOSER of both quotient terms. Both ends
+// of each range are pinned by retail's own stream (pPrevBlock: def = prologue lui/addiu, last use = the
+// 'sh a1,2(s0)' in the j delay slot; address: 'move s1,a1' and 'move v0,s1'), so the flip would need 9 refs or a
+// <= 42-insn range, i.e. an instruction that is not in the stream. Tried and dead on this body, all at 296 bytes
+// / 74 insns: freeAddress read off 'g_SoundSpuMemoryBlocks[0].spuAddress + .size' instead of the pPrevBlock deref
+// (byte-identical - cc1 folds both to the same four abs-symbol insns), do { ... } while (0) around the insert
+// group and an empty do-while between the loop and the alloc test (both byte-identical: a label is not a
+// barrier for a GLOBAL live range), all four values as plain assignments in retail's emission order (98.82),
+// nSpace declared first (97.30, pair retail's but 'move a2,zero' 3 insns early), declaration-only nSpace (98.22,
+// nSpace displaced to a1), 'int startAddress = address;' (92.91), separate ifs (87-90.51), pPrevBlock defined
+// after the global read (87.91 / 300 / 75: pair retail's but 'addiu s0,v0,-4' plus an extra 'addiu v0,v0,4',
+// i.e. the flip costs 4 bytes). Preset is not the question: gcc-2.7.2 -O2 -G8 reproduces this map exactly and
+// 2.7.2-cdk is 91.08. A 3-minute permuter run from this body reached base=85 best=60 and its only find was the
+// spelling below, so do not permute it again.
 // The ONLY body that flips the pair (97.16, 2 differing lines) declares 'int nSpace;' uninitialised and zeroes it
 // as the loop body's first statement - UB on the path where the while test fails at once, and retail's own stream
 // proves its zero is pre-loop (the 'move a2,zero' sits four insns before 'beqz v0,.L80039644'), so it is not
@@ -1488,6 +1492,10 @@ int SoundSpuMemoryAllocateBlockAtAddress(int size, int address, int unkArg) {
     return address;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", SoundSpuMemoryAllocateBlockAtAddress);
+
+
+
+
 
 
 
