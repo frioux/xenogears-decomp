@@ -212,7 +212,7 @@ typedef struct {
     /* 0x7C */ void* field_0x7C;
     /* 0x80 */ s16 field_0x80;
     /* 0x82 */ s16 field_0x82;
-    /* 0x84 */ s16 field_0x84;
+    /* 0x84 */ s16 groundY; // the y the sprite settles/bounces against: position.y is clamped to groundY << 16
     /* 0x86 */ s16 allocatedDataSize;
     /* 0x88 */ void* field_0x88;
     /* 0x8C */ u8 stackIndex;

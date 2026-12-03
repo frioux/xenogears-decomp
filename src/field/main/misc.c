@@ -2726,13 +2726,13 @@ static inline void CopySpriteFieldS32(int dstId, int srcId, u32 byteOffset) {
 }
 
 // Retail copies this field with `lhu`/`sh`, so it reads unsigned even though
-// SpriteData::field_0x84 is declared s16.
+// SpriteData::groundY is declared s16.
 static inline void CopySpriteField0x84(int dstId, int srcId) {
     FieldActor* actors = g_FieldActors;
     SpriteData* dst = actors[dstId].pSpriteData;
     SpriteData* src = actors[srcId].pSpriteData;
 
-    *(u16*)&dst->field_0x84 = *(u16*)&src->field_0x84;
+    *(u16*)&dst->groundY = *(u16*)&src->groundY;
 }
 
 // Same runtime-offset cursor as CopySpriteFieldS32 (the offset names a word of

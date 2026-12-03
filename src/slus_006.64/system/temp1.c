@@ -99,20 +99,20 @@ extern void func_800BA8F4(SpriteData* pSpriteData);
 //    2.7.2 (non-cdk) 99.90, cdk -G0 99.90, cdk -O3 99.90 - all at 384 bytes.
 //    Read this as the local_alloc tie class (levers: a-two-use-sum-does-not-tie, b-swapping-a-compare-...) and
 //    park it: the remaining difference is which of two equally-dying inputs the compare result reuses.
-void func_80022B2C(SpriteData* pSpriteData) {
+void SpriteApplyVerticalStep(SpriteData* pSpriteData) {
     s32 gravity;
     s32 bounce;
 
     if (((g_SpriteFlags0x3C(pSpriteData).flags >> 26) & 1) == 0) {
         func_800BA8F4(pSpriteData);
         if (pSpriteData->step.y > 0 && (s32)pSpriteData->gravity > 0) {
-            if (((s16*)&pSpriteData->position)[3] != pSpriteData->field_0x84) {
+            if (((s16*)&pSpriteData->position)[3] != pSpriteData->groundY) {
                 pSpriteData->position.y += SpriteScaleValue(pSpriteData, pSpriteData->step.y >> 4) << 4;
-                if ((pSpriteData->position.y >> 16) < pSpriteData->field_0x84) {
+                if ((pSpriteData->position.y >> 16) < pSpriteData->groundY) {
                     pSpriteData->step.y += pSpriteData->gravity;
                     return;
                 }
-                pSpriteData->position.y = pSpriteData->field_0x84 << 16;
+                pSpriteData->position.y = pSpriteData->groundY << 16;
                 bounce = pSpriteData->step.y;
                 bounce = -bounce * (s32)(((u32)pSpriteData->flags_0xA8 >> 1) & 0x3FF) / 256;
                 *(volatile s32*)&pSpriteData->step.y = bounce;
@@ -132,8 +132,8 @@ void func_80022B2C(SpriteData* pSpriteData) {
             return;
         }
         pSpriteData->position.y += SpriteScaleValue(pSpriteData, pSpriteData->step.y >> 4) << 4;
-        if ((pSpriteData->position.y >> 16) >= pSpriteData->field_0x84) {
-            pSpriteData->position.y = pSpriteData->field_0x84 << 16;
+        if ((pSpriteData->position.y >> 16) >= pSpriteData->groundY) {
+            pSpriteData->position.y = pSpriteData->groundY << 16;
         }
         pSpriteData->step.y += pSpriteData->gravity;
     } else {
@@ -159,7 +159,7 @@ s32 SpriteScaleValue(SpriteData* pSpriteData, s32 value) {
 void SpriteApplyMovementStep(SpriteData* pSpriteData) {
     pSpriteData->position.x += SpriteScaleValue(pSpriteData, pSpriteData->step.x >> 4) << 4;
     pSpriteData->position.z += SpriteScaleValue(pSpriteData, pSpriteData->step.z >> 4) << 4;
-    func_80022B2C(pSpriteData);
+    SpriteApplyVerticalStep(pSpriteData);
 }
 
 // non-prototype on purpose: the second argument is a frame index, not in the header's prototype
@@ -682,7 +682,7 @@ void func_80023804(SpriteData* pSpriteData) {
     pSpriteData->field_0x68 = NULL;
     pSpriteData->field_0x80 = 0;
     pSpriteData->stackIndex = 0x10;
-    pSpriteData->field_0x84 = 0;
+    pSpriteData->groundY = 0;
     pSpriteData->field_0x6C = NULL;
     pSpriteData->field_0x50 = 0;
 }*/

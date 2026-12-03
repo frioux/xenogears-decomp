@@ -376,7 +376,7 @@ void func_8009E574(s32 nX, s32 nY) {
     pFieldActor->childMatrix.t[1] = nWalkY;
     pFieldActor->transformMatrix.t[2] = nY;
     pFieldActor->childMatrix.t[2] = nY;
-    pSprite->field_0x84 = points[pActor->walkmeshId].vy;
+    pSprite->groundY = points[pActor->walkmeshId].vy;
     pActor->position.vx = nX << 16;
     pActor->position.vz = nY << 16;
     pActor->position.vy = points[pActor->walkmeshId].vy << 16;
@@ -1316,7 +1316,7 @@ void FieldActorApplyPositionTransform(void) {
     pSpriteData->step.y = 0;
 
     curY = ((u16*)pPosition)[3];
-    pSpriteData->field_0x84 = curY;
+    pSpriteData->groundY = curY;
     pActor->curYPos = curY;
 }
 

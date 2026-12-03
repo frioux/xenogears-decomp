@@ -108,7 +108,7 @@ typedef struct BattleActorSprite {
     /* 0x7C */ SpriteDataI3* pAnimState; // the sprite's animation state record
     /* 0x80 */ s16 field_0x80;
     /* 0x82 */ s16 field_0x82;
-    /* 0x84 */ s16 field_0x84;
+    /* 0x84 */ s16 groundY;
     /* 0x86 */ u8 unk86[0x2];
     /* 0x88 */ u8 unk88[0x16];
     /* 0x9E */ s16 animScriptWaitTimer;
@@ -234,7 +234,7 @@ void BattleActorTickAnimScript(AnimTask* pTask);
 void BattleActorDrawProjected(AnimTask* pTask);
 void BattleFreeActorAnimTask(AnimTask* pTask);
 extern void SpriteSetDirection(BattleActorSprite* pSprite, s16 arg1);
-extern void func_80022B2C(BattleActorSprite* pSprite);
+extern void SpriteApplyVerticalStep(BattleActorSprite* pSprite);
 extern s32 BattleAngleToPoint(BattleActorSprite* p0, BattleActorSprite* p1);
 extern void func_800223B0(BattleActorSprite* pSprite, s16 arg1);
 extern void BattleSetStateStep(s32 arg0);
@@ -1143,7 +1143,7 @@ void BattleActorUpdateFallMotion(BattleActorSprite* pSprite) {
         pSprite->step.y += num / divisor;
     }
     BattleActorSetStepFromAngle(pSprite, angle);
-    func_80022B2C(pSprite);
+    SpriteApplyVerticalStep(pSprite);
 }
 void BattleActorUpdateGroundHeightAndTriangle(BattleActorSprite* pSprite) {
     s16 vec[3];
@@ -1162,7 +1162,7 @@ void BattleActorUpdateGroundHeightAndTriangle(BattleActorSprite* pSprite) {
         index = BattleFindTriangleContainingPoint(vec);
     }
     BattleProjectPointOntoIndexedTriangle(vec, index, out);
-    pSprite->field_0x84 = vec[1];
+    pSprite->groundY = vec[1];
     pSprite->field_0x78 = index;
 }
 // The two unused slots keep the caller's argument area at retail's offsets.

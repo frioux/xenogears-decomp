@@ -702,7 +702,7 @@ void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
     scale.vz = 0;
     ScaleMatrixL(&mat, &scale);
 
-    vec.vy = pSpriteData->field_0x84;
+    vec.vy = pSpriteData->groundY;
     ApplyMatrix(&g_GfxBaseMatrix, &vec, &vecResult);
     mat.t[0] += vecResult.vx;
     mat.t[1] += vecResult.vy;

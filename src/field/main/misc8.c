@@ -817,7 +817,7 @@ void func_800815F0(void) {
                 pActorData->flags &= ~0x1000;
                 if (!(pActorData->curWalkmeshTriMaterial & 0x420000)) {
                     if (D_800C3910 == -1) {
-                        if (pSpriteData->field_0x84 == ((s16*)&pActorData->position)[3]) {
+                        if (pSpriteData->groundY == ((s16*)&pActorData->position)[3]) {
                             if (pActorData->curAnimationId == 6) {
                                 pActorData->flags |= 0x1000;
                                 continue;
@@ -893,7 +893,7 @@ void func_800815F0(void) {
             positionZ = pFieldActor->transformMatrix.t[2] << 16;
             pSpriteData->position.z = positionZ;
             pActorData->position.vz = positionZ;
-            pSpriteData->field_0x84 = D_800B14F0[g_FieldSpriteUpdateIndex[partyId]].spriteField84;
+            pSpriteData->groundY = D_800B14F0[g_FieldSpriteUpdateIndex[partyId]].spriteField84;
             pActorData->rotation.vx = pActorData->rotation.vy = D_800B14F0[g_FieldSpriteUpdateIndex[partyId]].rotation;
             g_FieldSpriteUpdateIndex[partyId] = (g_FieldSpriteUpdateIndex[partyId] - 1) & 0x1F;
         }
@@ -1025,7 +1025,7 @@ void func_80081C54(int actorIndex) {
     *(s32*)(pRingNormal + 4 + g_FieldSpriteUpdateIndex[0] * 0x48) = pActor->curTriNormal.vy;
     *(s32*)(pRingNormal + 8 + g_FieldSpriteUpdateIndex[0] * 0x48) = pActor->curTriNormal.vz;
     D_800B14F0[g_FieldSpriteUpdateIndex[0]].rotation = pActor->rotation.vy & 0xFFF;
-    D_800B14F0[g_FieldSpriteUpdateIndex[0]].spriteField84 = pSprite->field_0x84;
+    D_800B14F0[g_FieldSpriteUpdateIndex[0]].spriteField84 = pSprite->groundY;
     D_800B14F0[g_FieldSpriteUpdateIndex[0]].positionX = ((s16*)&pActor->position)[1];
     D_800B14F0[g_FieldSpriteUpdateIndex[0]].positionY = ((s16*)&pActor->position)[3];
     D_800B14F0[g_FieldSpriteUpdateIndex[0]].positionZ = ((s16*)&pActor->position)[5];
@@ -1762,7 +1762,7 @@ tail:
     pActor->flags &= ~0x1000;
     if (pActor->scriptFlags.flags & 0x800) {
         if (g_Unknown_800B2344 == 0) {
-            if (((s16*)&pSprite->position)[3] != pSprite->field_0x84) {
+            if (((s16*)&pSprite->position)[3] != pSprite->groundY) {
                 if (animationId == 2) {
                     pSprite->moveSpeed = pSprite->field_0x82 * 0x60;
                 } else {
@@ -2803,7 +2803,7 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         return -1;
     }
     if (!(actorIndex == g_PlayerActorIndex && g_FieldPlayerWalkForced == 1) && pSprite->step.y == 0 &&
-        func_8008492C(pActor) == 0 && pSprite->field_0x84 == ((s16*)&pActor->position)[3]) {
+        func_8008492C(pActor) == 0 && pSprite->groundY == ((s16*)&pActor->position)[3]) {
         return -1;
     }
     savedPos[0] = pActor->position.vx;
@@ -2906,7 +2906,7 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         pActor->position.vz += tmp2;
         for (k = 0; k < g_FieldWalkmeshTriCount - 1; k++) {
             if (pActor->walkmeshId == setTris[k]) {
-                pSprite->field_0x84 = setHeights[k];
+                pSprite->groundY = setHeights[k];
                 break;
             }
         }
@@ -2916,13 +2916,13 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
     }
     if (g_FieldWalkOverrideActive != 0) {
         if ((u32)arg4 < 2) {
-            pSprite->field_0x84 = y;
+            pSprite->groundY = y;
         }
     } else if (arg4 != 0) {
-        if (pSprite->field_0x84 < y + 0xA) {
+        if (pSprite->groundY < y + 0xA) {
             pActor->canInteract = 0xFF;
         }
-        pSprite->field_0x84 = y;
+        pSprite->groundY = y;
         pActor->position.vy = y << 16;
     }
     if (pActor->scriptFlags.flags & 0x40000) {
@@ -2935,8 +2935,8 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         pActor->scriptFlags.flags &= ~0x4000000;
     }
     if (!(pActor->scriptFlags.flags & 0x4000000) &&
-        pSprite->field_0x84 > ((s16*)&pActor->position)[3]) {
-        if (pSprite->field_0x84 != ((s16*)&pActor->position)[3]) {
+        pSprite->groundY > ((s16*)&pActor->position)[3]) {
+        if (pSprite->groundY != ((s16*)&pActor->position)[3]) {
             pSprite->step.y += pSprite->gravity;
         }
         pActor->scriptFlags.flags |= 0x1000;
@@ -2949,7 +2949,7 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
             pSprite->step.y = 0;
         }
         pActor->scriptFlags.flags &= ~0x401000;
-        pActor->position.vy = pSprite->field_0x84 << 16;
+        pActor->position.vy = pSprite->groundY << 16;
     }
     pActor->scriptFlags.flags &= ~0x4000000;
     posY = ((s16*)&pActor->position)[3];
@@ -2967,7 +2967,7 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
                         .stepHeight *
                 4;
         if ((nStep < 0) &&
-            !((((s16*)&pActor->position)[3] - pActor->height) < (pSprite->field_0x84 + nStep))) {
+            !((((s16*)&pActor->position)[3] - pActor->height) < (pSprite->groundY + nStep))) {
             goto restorePosition;
         }
         pSprite->position.x = pActor->position.vx;
@@ -2988,7 +2988,7 @@ restorePosition:
     for (k = 0; k < 4; k++) {
         pActor->walkmeshTriIds[k] = savedTriIds[k];
     }
-    if (pSprite->field_0x84 != ((s16*)&pActor->position)[3]) {
+    if (pSprite->groundY != ((s16*)&pActor->position)[3]) {
         pSprite->step.y += pSprite->gravity;
     }
     if (pSprite->step.y < 0) {
@@ -3013,8 +3013,8 @@ finishWalk:
     for (k = 0; k < 4; k++) {
         pActor->walkmeshTriIds[k] = savedTriIds[k];
     }
-    if (((s16*)&pActor->position)[3] < pSprite->field_0x84) {
-        if (pSprite->field_0x84 != ((s16*)&pActor->position)[3]) {
+    if (((s16*)&pActor->position)[3] < pSprite->groundY) {
+        if (pSprite->groundY != ((s16*)&pActor->position)[3]) {
             pSprite->step.y += pSprite->gravity;
         }
     } else {
@@ -3022,7 +3022,7 @@ finishWalk:
             pSprite->step.y = 0;
         }
         pActor->scriptFlags.flags &= ~0x40001000;
-        pActor->position.vy = pSprite->field_0x84 << 16;
+        pActor->position.vy = pSprite->groundY << 16;
     }
     pSprite->position.x = pActor->position.vx;
     pSprite->position.y = pActor->position.vy;

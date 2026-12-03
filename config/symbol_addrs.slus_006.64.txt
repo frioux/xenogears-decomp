@@ -1792,3 +1792,4 @@ g_StrPrimG4 = 0x80019394;
 g_StrPrimFT4 = 0x80019398;
 g_StrPrimGT4 = 0x800193A0;
 SpriteAnimScriptRunCommands = 0x80022660;
+SpriteApplyVerticalStep = 0x80022B2C;

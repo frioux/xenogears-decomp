@@ -173,7 +173,10 @@ routes through OpenRouter, which is out of credits.
 
 **Measured (rounds 397-399, 50 re-briefed lanes): `glm 14 lanes / 4 matches`, `flash 36
 lanes / 9 matches` - the same rate, but ALL FOUR 45-minute timeouts in those rounds were
-glm lanes and flash had none.** glm reads and reasons more per turn, so on a fixed lane
+glm lanes and flash had none. Round 625 is the counter-example that makes the deliberate
+single lane worth its time: one glm lane on `system/temp1` func_80022B2C (99.90, one
+`local_alloc` tie, three flash lanes and a permuter already flat) matched in 40 minutes by
+reading the `-dl` dump and assigning the compare into the dying operand's own local.** glm reads and reasons more per turn, so on a fixed lane
 budget it lands the same matches with a third of the throughput. Do not set the override
 by default. It is still worth a deliberate second opinion on ONE park that flash has
 failed three times: give that lane the override and no queue behind it, so the timeout

@@ -1837,7 +1837,7 @@ void func_800764B4(u_long* pOtBase, s32 renderContextIndex) {
         actorMatrix.m[2][1] = opVec.vy;
         actorMatrix.m[2][2] = opVec.vz;
         actorMatrix.t[0] = pActor->transformMatrix.t[0];
-        actorMatrix.t[1] = ((SpriteData*)pActor->pSpriteData)->field_0x84;
+        actorMatrix.t[1] = ((SpriteData*)pActor->pSpriteData)->groundY;
         actorMatrix.t[2] = pActor->transformMatrix.t[2];
 
         gte_SetRotMatrixRows_gpr(&g_Scene.worldToScreenMatrix);
@@ -1936,7 +1936,7 @@ extern void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, 
 //  (b) retail reads `transformMatrix.t[1]` (a WORD load at 0x24) at the head of the
 //      gravity block, BEFORE the four `step` stores, and keeps it in $v1 for the `sh`
 //      in the bnez delay slot; we read it after the stores and into $v0. Moving the
-//      `field_0x84` statement above `step.y = 0` in the source is the next thing to try,
+//      `groundY` statement above `step.y = 0` in the source is the next thing to try,
 //      together with a barrier on the 0x24 read.
 // DATA, checked one by one against the assembly: FieldActor+0x20..0x28 and +0x40..0x48
 // are transformMatrix.t[0..2] and childMatrix.t[0..2] (MATRIX::t is at 0x14 of a MATRIX
@@ -1964,7 +1964,7 @@ extern void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, 
 // re-reading `g_FieldActors[actorIndex].pActorData` in each one instead of sharing a `pActorData`
 // local, is 94.91 -> 96.04 (+5 insns): retail has TWO `lw 76(v0)` there, one per statement, which is
 // the same per-statement volatile re-read idiom as the head. (2) The skins block's
-// `field_0x84 = t[1]` moved ABOVE the four `step` stores is 92.05 -> 94.88 - exactly what the previous
+// `groundY = t[1]` moved ABOVE the four `step` stores is 92.05 -> 94.88 - exactly what the previous
 // note said to try next; retail reads t[1] first and keeps it in $v1 for the `sh` in the bnez delay
 // slot. (3) The three tail matrix statements spelled
 // `(FieldActor*)(actorIndex * (s32)sizeof(FieldActor) + (u32)g_FieldActors)` instead of
@@ -2073,7 +2073,7 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
         do { } while (0);
         pSpriteData->position.z = g_FieldActors[actorIndex].pActorData->position.vz;
         do { } while (0);
-        pSpriteData->field_0x84 = g_FieldActors[actorIndex].transformMatrix.t[1];
+        pSpriteData->groundY = g_FieldActors[actorIndex].transformMatrix.t[1];
         pSpriteData->step.y = 0;
         pSpriteData->step.x = 0;
         pSpriteData->step.y = 0;
@@ -2124,7 +2124,7 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
     pActor = (FieldActor*)(actorIndex * (s32)sizeof(FieldActor) + (u32)g_FieldActors);
     pActor->childMatrix.t[2] = pActor->transformMatrix.t[2] = ((s16*)&pActor->pActorData->position)[5];
     do { } while (0);
-    pSpriteData->field_0x84 = g_FieldActors[actorIndex].transformMatrix.t[1];
+    pSpriteData->groundY = g_FieldActors[actorIndex].transformMatrix.t[1];
     do { } while (0);
     pSpriteData->position.x = g_FieldActors[actorIndex].pActorData->position.vx;
     do { } while (0);

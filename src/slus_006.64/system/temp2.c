@@ -218,7 +218,7 @@ dispatch:
             }
             break;
         case 0x87:
-            if ((s16)(pSpriteData->position.y >> 16) < pSpriteData->field_0x84) {
+            if ((s16)(pSpriteData->position.y >> 16) < pSpriteData->groundY) {
                 pSpriteData->animScriptWaitTimer = 1;
                 return;
             }

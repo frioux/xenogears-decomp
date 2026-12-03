@@ -771,7 +771,7 @@ animLoopScan:
             break;
         case 0xC2:
             pTarget = pSpriteData->pTargetEntitySprite;
-            pSpriteData->position.y = (pSpriteData->field_0x84 - 1) << 16;
+            pSpriteData->position.y = (pSpriteData->groundY - 1) << 16;
             offset = (s8)pArgs[0] * pSpriteData->scale / 4096;
             if ((((u32)pSpriteData->flags_0xAC.flags >> 2) & 1) == 0) {
                 offset = -offset;
@@ -783,7 +783,7 @@ animLoopScan:
             break;
         case 0x97:
             pTarget = pSpriteData->pTargetEntitySprite;
-            if (((BattleSpriteState *)pSpriteData)->position.yWhole < pSpriteData->field_0x84) {
+            if (((BattleSpriteState *)pSpriteData)->position.yWhole < pSpriteData->groundY) {
                 pSpriteData->animScriptWaitTimer = 1;
                 return;
             }
@@ -974,7 +974,7 @@ animLoopScan:
             }
             break;
         case 0x87:
-            if (((BattleSpriteState *)pSpriteData)->position.yWhole < pSpriteData->field_0x84) {
+            if (((BattleSpriteState *)pSpriteData)->position.yWhole < pSpriteData->groundY) {
                 pSpriteData->animScriptWaitTimer = 1;
                 return;
             }

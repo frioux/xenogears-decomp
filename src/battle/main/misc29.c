@@ -1169,7 +1169,7 @@ void BattleActorInitSpriteFromSlot(void) {
         pSprite->position.x = pTable[g_BattleState->actorIndex].x << 16;
         pSprite->position.z = pTable[g_BattleState->actorIndex].z << 16;
         BattleActorUpdateGroundHeightAndTriangle(pSprite);
-        pSprite->position.y = pSprite->field_0x84 << 16;
+        pSprite->position.y = pSprite->groundY << 16;
         SpritePlayAnimation(pSprite, (s8)pSprite->flags_0xB0.bytes[0]);
         SpriteSetCallback(pSprite, NULL);
     }

@@ -359,7 +359,7 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         break;
     case 97:
         pAnimSprite = pSpriteData->pTargetEntitySprite;
-        pSpriteData->position.y = (pSpriteData->field_0x84 - 1) << 16;
+        pSpriteData->position.y = (pSpriteData->groundY - 1) << 16;
         value = (s8)pArgs[0] * pSpriteData->scale / 0x1000;
         pSlot = (BattleScriptActorSlot*)(g_BattleStateWork +
                                          BATTLE_SCRIPT_SLOT_INDEX(pAnimSprite) * sizeof(BattleScriptActorSlot));
