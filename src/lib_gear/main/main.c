@@ -2648,6 +2648,34 @@ INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF7F4);
 // at -0x20/-0x1E/-0x1C, the `lh`+`sw` translation copy at -0x18/-0x14/-0x10,
 // `sb $a1,-0x70/-0x6F` for doTransform/doRotate sharing the constant 1 with
 // inUse, and the `pData += 3` skip in each else arm.
+// REDO round: re-measured 83.20% / 1016 bytes / 254 insns (old note said 80.21). Two new measurements this round:
+// - porting the sibling func_801DF7F4 park's last lever (pVertex = pVertexBase + pKeyframe[0]
+//   moved BEFORE the curFrame/endFrame stores, in BOTH fills) kills retail's load-delay nops
+//   after lhu pKeyframe[0]: 83.20 -> 85.89% / 1016 / 254, 166 -> 150 differing lines. That is
+//   the body below.
+// - advancing the pSkeleton PARAMETER as the joint cursor instead of a pJoint local (retail's
+//   addiu s1,s1,0x74 / addiu s1,s1,0x7C shape) measures 85.10% / 996 bytes / 249 insns, i.e.
+//   +7 instructions instead of +12 but a lower score (its joint store offsets come out 0x70/0x74
+//   where retail has -4/0 off a +0x74 base, and pBlock/pSkeleton swap s1/s2).
+// Residual is ONE allocator choice. Every arm, the two 6-byte keyframe walkers, the
+// andi 0x1 / sltu channel guards, the lhu+sh rotation and lh+sw translation copies, the
+// pKeyframe[0] sentinel merge and the hoisted constant 1 are retail's. The loop holds 8
+// long-lived values (pData, joint slot, pKeyframe, i, rotFrame, transFrame, blockFlags,
+// pVertexBase) and two contenders for the 9th callee-saved register (s0-s7+fp):
+// the flags parameter and the hoisted constant 1. Retail keeps FLAGS in $fp and saves the
+// 1 in $a1 around both LibGearAllocJointObject calls (sw/lw 0x48(sp), 2 insns each);
+// gcc 2.6.0 here keeps the 1 in $s7 and spills flags to 0x18(sp), which costs a lw+nop
+// in each fill and the whole preheader schedule (that is the 12 extra insns).
+// Why our listing differs: retail's flags load lhu s6,4(s2) is pBlock's LAST use, followed
+// by the in-place addiu s2,s2,0x18 that coalesces pKeyframe with pBlock; ours schedules
+// lhu s6,4(s1) after addiu s2,s1,24, so gcc keeps pBlock and pKeyframe in two registers.
+// Tried this round, none of it flips the tie: s16* pKeyframe (type-exact for the tie), the
+// pVertex order above, in-place pSkeleton. Older rounds already measured: u8/s32 type,
+// flag1 as s32/u8/u32 local, declaration orders, a pFrameData/pOpcode local (frame grows
+// to 0x80), the chained pScript/pCursor assignment, and a 4-minute permuter run (1754 iters,
+// base 5790 -> 5260, only new_var splits). 2.7.2-cdk screens at 74.89%, so not a preset.
+// The battle sibling func_800A2704 (asm-identical) sits at 84.24%, so this is a two-binary
+// allocator dead end, not a missing lever.
 /*
 s32 func_801DFAC4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s32 flags, s32 type) {
     u16 numRotFrames;
@@ -2726,9 +2754,9 @@ s32 func_801DFAC4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
                 pObject->loops = flags;
                 pObject->opcode = pBytes[0];
                 pObject->type = type;
+                pVertex = pVertexBase + pKeyframe[0];
                 pObject->curFrame = 0;
                 pObject->endFrame = endFrame;
-                pVertex = pVertexBase + pKeyframe[0];
                 pObject->value.step.pScript = pVertex;
                 pObject->value.step.pCursor = pVertex;
                 pJoint->pRotationObject = (Temp3*)pObject;
@@ -2766,9 +2794,9 @@ s32 func_801DFAC4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
                 pObject->loops = flags;
                 pObject->opcode = pBytes[1];
                 pObject->type = type;
+                pVertex = pVertexBase + pKeyframe[0];
                 pObject->curFrame = 0;
                 pObject->endFrame = endFrame;
-                pVertex = pVertexBase + pKeyframe[0];
                 pObject->value.step.pScript = pVertex;
                 pObject->value.step.pCursor = pVertex;
                 pJoint->pTranslationObject = (Temp3*)pObject;
@@ -2786,9 +2814,10 @@ s32 func_801DFAC4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
     }
 
     return 0;
-}
-*/
+}*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DFAC4);
+
+
 
 void LibGearReleaseSkeletonObjects(Temp4* pList, ModelJoint* pSkeleton) {
     int i;
