@@ -389,26 +389,21 @@ extern s32 g_GameSceneMapNum;
 extern u16 g_FieldButtonsPressedOnce;
 extern void func_800AB808();
 
-// BEST 93.34% (608 bytes, retail 668, 152 vs 160 insns). Fixed this round: the five
-//    table reads must be one group in STRUCT OFFSET ORDER (0x4, 0x8, 0xC, 0x14, 0x18)
-//    and the four g_FieldScreenOverlay* stores must come BEFORE the rect stores -
-//    retail loads all five fields before the rect sh stores, and the archiveIndex
-//    (0xC) load is hoisted to that group, not left at the HeapAlloc. That single
-//    reorder is 87.23 -> 93.34 (the loads then match retail one-for-one, and
-//    archiveIndex += 0x7FB stays where retail addiu s0,s0,0x7FB is).
-//    Residual, ONE decision by the allocator: retail keeps the table BASE in s2 and
-//    the scaled index in s1 live across the calls and re-forms addu reg,s2,s1 at
-//    each of the seven uses (5 in the group, 1 for itemId, 1 for unk1C after
-//    HeapFree), which costs one extra callee-saved register (s3 for pImage, frame
-//    0x40). This cc1 cse-s base+index*0x20 into ONE pseudo, keeps it in s1 and
-//    drops the base to a1, so the body is 8 insns short and 60 bytes under retail:
-//    6 adds + the sw/lw s3 pair. Tried: pTable[index] with pTable a local pointer
-//    (best), the bare-symbol form everywhere (75.74, $at macros), an element
-//    pointer local (worse), while instead of do-while (-2.37). Presets not the
-//    question: 2.6.0, -G0, 2.7.2-cdk and a full gcc x -O x -G x -mcpu sweep all
-//    land at or below this body (82.61 peak on the earlier one). Next idea if
-//    anyone retries: force the sum pseudo to be rematerialised rather than
-//    allocated (more callee-saved pressure), which is what retail did.
+// BEST 93.34% (608 bytes, retail 668 = 160 insns; this body 152, frame 0x38). One named
+//    residual: retail keeps the table BASE in s2 and index*0x20 in s1 live across the calls
+//    and re-forms `addu reg,s2,s1` at each of SEVEN uses (itemId before the call, the five
+//    field loads after it, unk1C after HeapFree); cc1 here CSEs base+index*0x20 into one
+//    pseudo (s1), drops the base, and so runs 8 insns / 60 bytes short - the missing s3
+//    save/restore pair plus six addu. Five sums in ONE straight-line block is not something
+//    this cc1 does: it shares them, so retail's object was NOT built from five
+//    `pTable[index].field` reads through one base register. Re-measured on this body
+//    (round 585): bare-symbol form everywhere = `$at` macros inside the scan loop, worse;
+//    gcc-2.6.0 = 93.34 identical and 2.7.2-cdk = 93.18, so it is not a preset. The round-575
+//    NAMED-BYTE-OFFSET lever does not reach it (the base here is a loop.c-hoisted REGISTER,
+//    not a symbol_ref, and the typed index is already one shared add). Field-load order
+//    (0x4,0x8,0xC,0x14,0x18) and the four overlay stores before the rect sh stores are
+//    settled. Tried earlier: element-pointer local, while instead of do-while (-2.37),
+//    a full gcc x -O x -G x -mcpu sweep.
 /*
 void func_800ABA98(void) {
     RECT rect;
@@ -487,6 +482,8 @@ void func_800ABA98(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800ABA98);
+
+
 
 
 
