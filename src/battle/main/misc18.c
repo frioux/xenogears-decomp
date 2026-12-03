@@ -357,6 +357,23 @@ void BattleSetSlotConditionActionValue(void) {
 //    variable 93.82, pair u8 92.62, m u8 88.06, one pair-as-m variable 93.10, mask dropped 92.99,
 //    permuter 4 min 1830 -> 1570 (ports to 93.83 / 228 insns). Preset is right: 2.6.0, with 2.7.2
 //    89.81, cdk 85.73, -G0 identical, -O3 identical, -O1 78.43.
+// best 93.85% (round 609 re-measure: 912 bytes = retail exact 0x390, 227 vs 227 insns, 84 differing lines).
+// ROUND 609: the round-583/598 body re-measured unchanged under XenoBattle260, and the residual is still the
+// one allocno chain off elem2 (elem2 v1 / m t0 / hitB t1 / elemAtk t2 / elemDef a0, retail elem2 t2 / m v1 /
+// hitB t0 / elemAtk t1 / elemDef t2). NEW MEASUREMENTS this round, all with the unit preset:
+// - block splitting does NOT reach the tie: a do { } while (0); barrier at six positions (after the elemDef
+//   read, after pair >>= 12, before the first if (elemAtk & elem2), after hitB = 0, before mask = elem2 << 8,
+//   before mul = 10) is BYTE-IDENTICAL every time - 93.85 / 84 lines. Lever b-block-barrier is closed here.
+// - switch case order in the source (2,1,4,8 / 2,1,8,4 / 1,2,8,4) is BYTE-IDENTICAL; gcc sorts the case
+//   nodes, so the switch-layout difference in the diff is a downstream effect, not a source order.
+// - SOURCE SIGNAL, unexploited: retail has no andi 0xff on weak, on hitB or after elemAtk = pair, so those
+//   three are not QI in retail, but making weak+hitB int only moves 93.85 -> 93.74 / 92 lines (still 227
+//   insns) and pair u8 is 92.51, so the truncations are not the pivot.
+// - other widths this round: mul2 int 92.05, mul2 u16 and mul2 s8 byte-identical to u8 (width invisible),
+//   hitA int 93.39 / 908 bytes, bitAtk int 83.29, pair int 93.68, mask u32 identical, weak+hitB int with
+//   mask u32 / mul2 u16 / a (u16) cast on the shift all 93.74.
+// Do not spend another spelling here: the -dl/-dg dumps below plus 9 permuter runs (PERMUTER_NONE) pin the
+// rank pair, and this round shows neither a block boundary nor a case order moves it either.
 /*
 void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     u8 bitAtk;
@@ -480,6 +497,8 @@ void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc18", func_80096494);
+
+
 
 
 
