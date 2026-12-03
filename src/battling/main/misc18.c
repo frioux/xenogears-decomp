@@ -160,7 +160,7 @@ typedef struct BattleActor {
     /* 0x0CA */ s16 moveTimer;
     // The 12-bit facing this actor's side starts from (the round reset stores 0x400
     // for one side and -0x400 for the other) and the offset every facing it computes
-    // takes from it: func_80076884 reads one and writes the other.
+    // takes from it: BattleUpdateActorMoveInput reads one and writes the other.
     /* 0x0CC */ s16 sideBaseAngle;
     /* 0x0CE */ s16 facingOffset;
     /* 0x0D0 */ u32 flags;

@@ -1155,3 +1155,4 @@ g_BattleSlotBank14TextRows = 0x800CCD3E;
 g_BattleCharacterRowValues = 0x800CDD53;
 g_BattleSkipStringBank = 0x800D39F0;
 g_BattleGearRowValues = 0x800CEF23;
+g_BattleSpriteColumnIds = 0x800C33B4;

@@ -12,12 +12,12 @@
 // flags bit 12: set by every modelIndex assignment in this unit, so the bit is the
 // actor's "picked a new model" mark.
 #define BATTLE_ACTOR_FLAG_MODEL_CHANGE 0x1000
-// flags bit 24: func_80076884 keeps it set while the input direction points into
+// flags bit 24: BattleUpdateActorMoveInput keeps it set while the input direction points into
 // the half-turn window behind the actor's facing; BattleTryQueueMessage5 refuses
 // while it is set.
 #define BATTLE_ACTOR_FLAG_FACING_AWAY 0x1000000
 // flags bit 17: the camera spin direction this actor's facing is already turned for,
-// compared with g_BattleCameraSpinDirection and set from it below (func_80076884).
+// compared with g_BattleCameraSpinDirection and set from it below (BattleUpdateActorMoveInput).
 #define BATTLE_ACTOR_FLAG_SPIN_DIR 0x20000
 // flags bits 20-22: the vertical direction of the step the actor is taking. It is
 // cleared and re-set to one of the two directions when BattleUpdateActorMovement
@@ -164,7 +164,7 @@ typedef struct BattleActor {
     /* 0x007C */ void* pPartTimings;
     /* 0x0080 */ u8* pActionEntries;
     /* 0x0084 */ u8* pActionEntry;
-    // Ramped 0..0x100 deflection of one input direction each: func_80076884
+    // Ramped 0..0x100 deflection of one input direction each: BattleUpdateActorMoveInput
     // charges the direction a 0xF000 flag bit or the stick axis selects and
     // decays the other three; (right - left, up - down) give distance and
     // targetAngle.
@@ -172,7 +172,7 @@ typedef struct BattleActor {
     /* 0x008C */ s32 inputUp;
     /* 0x0090 */ s32 inputRight;
     /* 0x0094 */ s32 inputDown;
-    // Per-frame charge and decay applied to those four ramps (func_80076884).
+    // Per-frame charge and decay applied to those four ramps (BattleUpdateActorMoveInput).
     /* 0x0098 */ s32 inputRampStep;
     /* 0x009C */ s32 inputDecayStep;
     /* 0x00A0 */ u8 unkA0[0x8];
@@ -202,7 +202,7 @@ typedef struct BattleActor {
     // A 12-bit angle pair: facingOffset is always derived from sideBaseAngle (its
     // negated value when the camera spin direction flips, itself otherwise, or
     // sideBaseAngle + 0x800 in misc4's round reset, which sets sideBaseAngle to
-    // -0x400/0x400 for the two sides) and func_80076884 adds facingOffset to the
+    // -0x400/0x400 for the two sides) and BattleUpdateActorMoveInput adds facingOffset to the
     // facings it computes.
     /* 0x00CC */ u16 sideBaseAngle;
     /* 0x00CE */ s16 facingOffset;
@@ -836,7 +836,7 @@ extern u8 ControllerStickToAnalogY(s32 buttonState);
    after the two angle updates. Written as a read-modify-write in place, or through
    the function's own `flags` local, gcc drops retail's reload of 0xD0 (4 bytes
    short) or swaps the registers of the mask and the loaded word. */
-s32 func_80076884(BattleActor* p) {
+s32 BattleUpdateActorMoveInput(BattleActor* p) {
     u16 buttons;
     u16 released;
     u8 stickX;

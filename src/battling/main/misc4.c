@@ -331,7 +331,7 @@ struct Actor {
     // one combatant and -0x400 for the other (misc3's sideBaseAngle).
     /* 0x0CC */ s16 sideBaseAngle;
     // Offset added to every facing this actor computes; derived from sideBaseAngle
-    // by func_80076884 and set to sideBaseAngle + 0x800 by the reset below.
+    // by BattleUpdateActorMoveInput and set to sideBaseAngle + 0x800 by the reset below.
     /* 0x0CE */ s16 facingOffset;
     /* 0x0D0 */ u32 flags;
     /* 0x0D4 */ u32 stateFlags;
@@ -410,7 +410,7 @@ struct Actor {
     // (misc2 BattleAccumulateGaugePoints, BattleSetResultCode).
     /* 0x1654 */ s32 gaugeLevelsMode1;
     /* 0x1658 */ s32 gaugeLevelsMode2;
-    // Counters func_80076884 bumps as it queues messages: message12Count for each
+    // Counters BattleUpdateActorMoveInput bumps as it queues messages: message12Count for each
     // message 1 or 2, message3Count for each message 3.
     /* 0x165C */ s32 message3Count;
     /* 0x1660 */ s32 message12Count;
@@ -1030,7 +1030,7 @@ extern s32 ControllerIsStateStackFull(void);
 extern void ControllerResetState(void);
 extern s32 ControllerPopState(void);
 extern s32 ControllerGetType(s32);
-extern void func_80076884(Actor*);
+extern void BattleUpdateActorMoveInput(Actor*);
 extern void BattleUpdateRoundOverState(Actor*, Actor*);
 extern void BattleUpdateActorStatus(Actor*);
 extern void BattleUpdateActorState(Actor*);
@@ -1210,8 +1210,8 @@ void func_80079DF0(Actor* p1, Actor* p2) {
 skipFacing:
                     ;
                 }
-                func_80076884(p1);
-                func_80076884(p2);
+                BattleUpdateActorMoveInput(p1);
+                BattleUpdateActorMoveInput(p2);
             }
         }
     } else {

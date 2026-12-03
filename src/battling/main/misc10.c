@@ -273,7 +273,7 @@ typedef struct {
     /* 0x07C */ u8* pPartTimings;
     /* 0x080 */ Misc10ActionSlot* pActions;
     /* 0x084 */ u8* pActionEntry; // the entry the move in progress selected (src/battling/main/misc4.c)
-    // Ramped 0..0x100 deflection of one input direction each: misc3's func_80076884
+    // Ramped 0..0x100 deflection of one input direction each: misc3's BattleUpdateActorMoveInput
     // charges the direction the input selects and decays the other three.
     /* 0x088 */ s32 inputLeft;
     /* 0x08C */ s32 inputUp;
