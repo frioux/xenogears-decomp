@@ -1426,44 +1426,60 @@ void MenuSetCellGridPanelState(u_char mode) {
     }
 }
 
-/* Best attempt: 89.15% (268 bytes, 66 insns) under XenoMenu260 (gcc-2.6.0); 86.42% under
-   Default (2.7.2). Every instruction of both loops, the decode call and the copy-back is
-   retail's except the odd-byte base &g_GameState + 1: retail's `lui %hi(g_GameState+1)` /
-   `addiu %lo(...)` pair sits at the TOP OF THE OUTER LOOP BODY and lands in the
-   call-clobbered $t0 (4 saves, 280 bytes), while this build folds it to `addiu $s2,$s0,1`
-   in the PROLOGUE off the strength-reduced row pointer $s0 and keeps it across the
-   SystemDecodeGlyphCodesN call (5 saves, the fifth being $s4; 268 bytes, and the odd
-   address becomes `addu v1,v0,s2` where retail has `addu v1,v0,t0`).
-   Mechanism, i.e. why this is not a missing spelling: loop.c refuses to hoist a `high`
-   insn, so retail's lui/addiu pair could never leave the loop; the pair turns into a
-   hoistable plain addiu only when a register already holds &g_GameState, and the even
-   read's LSR pointer ($s0 = &gs + offset, which retail's own `move a1,s0` /
-   `addiu a1,a1,2` walk proves existed) always provides one - a later cse/combine pass then
-   folds symbol+1 into s0+1. Measured on this body: `pOdd = (u8*)&g_GameState + 1` read as
-   pOdd[offset + j] and the indexed `((u8*)&g_GameState)[offset + j + 1]` are byte-identical
-   (both fold to s2 = s0 + 1); pointer locals for the row / both reads, -O3 (87.02), cdk (cc1
-   rejects this body), 2.7.2 (86.42).
-   TWIN: slus_006.64/system/temp3_b func_8001B970 is the same loop skeleton (that unit
-   loads the string bank first, then runs this loop with 0xF as the terminator instead of 0)
-   and parks at 86.53% on the SAME fifth save - see the lever
-   g-which-four-invariants-are-hoisted, whose .s also shows retail rematerialising
-   `lui/addu %lo(g_GameState + 0x1)` per row. Whoever closes one closes both. */
-// Best attempt: 87.02% (268 bytes, 67 insns) under XenoMenu260 (gcc-2.6.0) against retail's 264 bytes / 66 insns; 86.42% under Default (2.7.2), 87.02 -O3. Re-measured this round: the note that read 89.15% was measured on a body whose odd base was not folded, and it is not reproducible - this is the honest number for the body below.
-//    The residual is ONE hoisted invariant and the fifth save it costs. Retail rematerialises the odd byte's base as lui %hi(g_GameState + 0x1) / addiu %lo(...) into the call-clobbered $t0 at the TOP OF EVERY ROW BODY; the compile folds symbol+1 onto $s0 (which holds &g_GameState in the prologue) into 'addiu $s2,s0,1', hoists it out of the loop, and that pseudo takes a fifth callee-saved register: retail's invariant set is $s0 = pRow, $s1 = offset, $s2 = inBuf + 1, $s3 = inBuf (4 saves, 0x58 frame, ra at 0x50), ours is those plus $s4 = inBuf and $s2 = base + 1 (5 saves, ra at 0x54). Everything else in the body is retail's instruction for instruction, including both induction variables, the j/2 svr/sra pair, the inner loop's double lbu of each byte and the copy-back walk.
-//    Measured dead this round: odd index as j + offset + 1 (86.86), odd read via &g_GameState.strings (byte-identical), u8 *pOdd = (u8*)&g_GameState + 1 assigned as the FIRST statement of the row body and read as pOdd[offset + j] (86.94, still folded, so cse2 after loop.c is folding it and not the source spelling - same verdict as the lever g-which-four-invariants-are-hoisted reached on the twin temp3_b func_8001B970). A 3-minute permuter run (1271 iterations, base 801 best 555) won only by moving 'pEntry = g_GameState.strings;' into the break arm, where it is DEAD and leaves pEntry uninitialised in the loop: wrong code, rejected, do not port it. The twin (slus_006.64/system/temp3_b func_8001B970) parks on the same seam at 89.50, so whoever closes one closes both.
-/*
-void func_801CB184(void) {
+/* Best attempt: 87.03% (272 bytes, 68 insns) under XenoMenu260 (gcc-2.6.0) against retail's
+   264 / 66. The old body without the goto measures 87.02 / 268 / 67. THE FIND: the named
+   residual of every earlier round is source-controllable after all. The odd byte's base is
+   `lui %hi(g_GameState + 0x1)` / `addiu %lo(...)` in retail, rematerialised at the TOP OF
+   EVERY ROW in the call-clobbered $t0; a plain `addiu` is hoistable where a `high` insn is
+   not, so gcc 2.6 counted the pair as `symbol+1` folded onto the register that already holds
+   &g_GameState (the strength-reduced row pointer), hoisted it, and it took a fifth callee-saved
+   register. Spelling the ROW loop with a goto back edge - `offset = 0; if (offset < 0x26C) {
+   row: ...; offset += 0x14; if (offset < 0x26C) goto row; }` - keeps loop.c off it: the
+   lui/addiu pair now sits in the row body in $t0 exactly as retail has it, and the frame drops
+   to retail's 0x58. levers.md g-which-four-invariants-are-hoisted, round 584 found this on the
+   twin first.
+   NAMED RESIDUAL, all of what is left: outBuf's address is live across the SystemDecodeGlyphCodesN
+   call, so global-alloc puts it in a callee-saved register, where retail rematerialises it twice
+   per row (`addiu a1,sp,40` before the jal, `addiu a0,sp,40` again for the copy-back). Saves are
+   therefore $s0 outBuf, $s1 offset, $s2 row base, $s3 inBuf+1, $s4 inBuf against retail's four
+   ($s0 row base, $s1 offset, $s2 inBuf+1, $s3 inBuf), i.e. +2 = the $s4 save/restore pair.
+   Everything else is retail instruction for instruction, including both induction variables, the
+   double lbu of each byte, the j::2 srl/sra pair and the copy-back walk, modulo caller-saved
+   naming (retail's j is a0, this keeps it in a1). Measured this round, all with the goto:
+   - the two inBuf stores as pIn[j] / pIn[j + 1] on ONE anchored pointer (`u8* pIn = inBuf;`, disp
+     1 off the giv, no second pointer) = 86.17 / 252 / 63 with 4 saves: retail really does have two
+     hoisted inBuf pointers, so this is 3 insns SHORT.
+   - the plain inBuf[j] / inBuf[j + 1] index pair = 79.70 / 248 / 62: gcc then rematerialises all
+     three addresses per row (retail's treatment of outBuf) but loses the inBuf pair as well.
+   - `pOut = outBuf;` after the call, read as pOut[j] in the copy-back = byte-identical to this
+     body (copy-propagated), so the outBuf slot is not reachable through a second pointer.
+   Measured dead in earlier rounds: odd index as j + offset + 1 (86.86), odd read via
+   &g_GameState.strings (byte-identical), a pOdd pointer local as the row body's first statement
+   (86.94), and a permuter run whose only win moved pEntry's assignment into the break arm, where
+   it is dead and uninitialised - wrong code, do not port. Preset is right (2.6.0 -O2 87.0, -O3
+   87.02, 2.7.2 86.42, cdk rejects the body).
+   TWIN: slus_006.64/system/temp3_b func_8001B970 is the same skeleton (terminator 0xF instead of
+   0) and parks on the same outBuf-versus-inBuf slot tie. Whoever closes one closes both. */
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB184);
+
+/*void func_801CB184(void) {
     u8 inBuf[0x14];
     u8 outBuf[0x14];
+    u8* pIn;
+    u8* pInOdd;
     StringEntry* pEntry;
     s32 offset;
     s32 j;
 
+    pIn = inBuf;
+    pInOdd = inBuf + 1;
     pEntry = g_GameState.strings;
-    for (offset = 0; offset < 0x26C; offset += 0x14) {
+    offset = 0;
+    if (offset < 0x26C) {
+    row:
         for (j = 0; j < 0x14; j += 2) {
-            inBuf[j] = ((u8*)pEntry)[j];
-            inBuf[j + 1] = ((u8*)&g_GameState)[offset + j + 1];
+            pIn[j] = ((u8*)pEntry)[j];
+            pInOdd[j] = ((u8*)&g_GameState)[offset + j + 1];
             if (((u8*)pEntry)[j] == 0 && ((u8*)&g_GameState)[offset + j + 1] == 0) {
                 break;
             }
@@ -1473,9 +1489,14 @@ void func_801CB184(void) {
             ((u8*)pEntry)[j] = outBuf[j];
         }
         pEntry++;
+        offset += 0x14;
+        if (offset < 0x26C) {
+            goto row;
+        }
     }
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB184);
+}
+*/
+
 
 
 
