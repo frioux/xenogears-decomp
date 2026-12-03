@@ -845,7 +845,362 @@ s32 BattleCheckModeOver(void) {
 
 
 
+/* 99.41% objdiff (was 99.24), retail's exact 2928 bytes. ROUND 603 (redo lane):
+   CLOSED THE `state = 2` DEF POSITION, the one statement position the earlier notes
+   never moved ACROSS the `if (g_BattleTransitionFlag == 1)` block. `state = 2;` sits
+   AFTER that block, not before it, so the constant 1 is the reinit block's FIRST
+   materialised constant: mine now emits `ori sN,zero,1` in the same BattleFreeNodeTree
+   delay slot as retail (0x855EC) and `ori s0,zero,2` in the first bne's slot (0x8566C)
+   exactly as retail does - 99.24 -> 99.41, 109 -> 105 differing lines, byte count
+   unchanged. Everything else in the body is instruction-identical to retail.
+
+   RESIDUAL, unchanged by that fix: pScene is $s3 here and $s2 in retail, and the
+   const-1 (then -2, then &g_BattleMatchCount) chain is $s2 here and $s3 in retail.
+   `-dl` on THIS body: pseudo 72 pScene 15 refs / 463 insns = 3888; pseudo 122 the
+   const 1 4 refs / 60 insns = 5333, so 122 outranks it by 1.37x and takes $s2 first.
+   The flip needs 122 at 3 refs (2000, a floor_log2 step) or a live range over 82 insns;
+   122's 4 refs are its def plus retail's own bne 0x85668, beq 0x856F8 and
+   `sw $s3,%lo(g_BattleMode)` 0x8574C, i.e. pinned by the instruction stream, and
+   pScene's 15 refs are likewise retail's. Preset axis was closed in round 447
+   (2.6.0 99.24 same map, cdk 91.22, -G0 99.24); four permuter runs found nothing
+   usable. Parked on that arithmetic; the earlier notes below still apply.
+*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800852C4);
+
+/*
+
+s32 func_800852C4(void) {
+    void* pScene;
+    Misc10ArchiveHeader* pArchive;
+    Misc10Resource* pRes;
+    u8* pMatchCount;
+    u8* pBuf;
+    u8* pAudioBlock;
+    s32 state;
+    s32 idleTimer;
+    s32 idleCount;
+    u8 count;
+
+    g_BattleDebugFlags = 0;
+    g_BattleControlFlags |= BATTLE_CONTROL_FLAG_USER;
+    g_BattleGridCells = HeapAlloc(BATTLE_GRID_CELLS_SIZE, 0);
+    pScene = BattleCreateLightGroup(BattleCreateOrderingTablePair(BATTLE_ORDERING_TABLE_SIZE));
+    ModelPartResolvePointers(g_BattleRotatedPartModel);
+    pRes = D_800917C0;
+    BattleAllocResourceBuffer(&pRes[0], 0);
+    BattleAllocResourceBuffer(&pRes[1], 0);
+    BattleAllocResourceBuffer(&pRes[2], 1);
+    BattleAllocResourceBuffer(&pRes[3], 1);
+    BattleAllocResourceBuffer(&pRes[4], 1);
+    ArchiveStartStreamQueue(pRes, 0, 0);
+    g_BattleSedsEntryId = D_800917C0[1].buffer;
+    pAudioBlock = (u8*)D_800917C0[0].buffer;
+    BattleSetScreenResolution(0x140, 0xDA);
+    BattleClearLineSlots();
+    func_80030988(1, 1, 0x40, 0x40);
+    g_BattleEffectImageActive = NULL;
+    ControllerSetFrameCallback(BattleUpdateEffectImage);
+    FontLoadClut(0x7FFF, 0x8000);
+    SystemTransferPaletteToVRAM(0x140, 0xFF);
+    BattleInitTextLists();
+    BattleInitOptionDefaults();
+    BattleEffectClearResourcePointers();
+    D_800927B8 = NULL;
+    g_BattleSlotEntryBuffers[0] = NULL;
+    g_BattleActor0Node = NULL;
+    g_BattleActor1Node = NULL;
+    BattleFreeScreenBuffer(1);
+    ArchiveCdDataSync(0);
+    SoundAddSedsEntry(g_BattleSedsEntryId);
+    if (g_BattleAudioManagerEnabled == 0) {
+        goto sharedAudioManager;
+    }
+    g_BattlingAudioManager = SoundCreateAudioManagerOnHeap(pAudioBlock);
+    SoundPlayAudioManager(g_BattlingAudioManager, 0x7F, 0);
+    goto audioManagerReady;
+
+screenRelease:
+    g_C1ButtonStateReleased = 0;
+    g_C1ButtonStatePressedOnce = 0;
+    BattleSetBothSidesUser();
+    g_BattleFrameWaitCount = 0;
+    BattleSetScreenTileBlack();
+    func_8008BC04();
+    goto reinit;
+
+sharedAudioManager:
+    g_BattlingAudioManager = g_SoundAudioManager;
+
+audioManagerReady:
+    LZSSDecompress((void*)D_800917C0[3].buffer, g_BattleGridCells);
+    HeapFree((void*)D_800917C0[3].buffer);
+    func_80081ECC();
+    pArchive = LZSSHeapDecompress((void*)D_800917C0[2].buffer, 0);
+    HeapFree((void*)D_800917C0[2].buffer);
+    ResolveArchiveEntryPointers(pArchive);
+    g_BattleMessageStringTable = pArchive->pMessageStrings;
+    D_80092874 = pArchive->pActionRows;
+    func_8007EEE8(g_BattleTransitionFlag == 1);
+    pArchive = LZSSHeapDecompress((void*)D_800917C0[4].buffer, 1);
+    HeapFree((void*)D_800917C0[4].buffer);
+    ResolveArchiveEntryPointers(pArchive);
+    func_80082C4C((u8*)pArchive);
+    BattleEffectInitTextures(pArchive);
+    BattleLoadTextTimImages(pArchive);
+    BattlingLoadTextureArchive(pArchive);
+    func_800868E0((Misc10TextureArchive*)pArchive);
+    BattleLoadTextureTimAndPrims((u8*)pArchive);
+    HeapFree(pArchive);
+    BattleInitSpriteRectTable();
+    BattleInitMessageWindow();
+    func_8008BC04();
+    g_BattleMultiplyNodeMatrices = 0;
+
+reinit:
+    HeapFreeAllDelayedBlocks();
+    idleTimer = BATTLE_IDLE_TIMEOUT;
+    BattleFreeNodeTree(g_BattleActor1Node);
+    BattleFreeNodeTree(g_BattleActor0Node);
+    HeapFreeAllDelayedBlocks();
+    BattleInitTextWindow();
+    g_BattleEffectFrameTimer = 0xFF;
+    g_BattleEffectImageActive = NULL;
+    BattleEffectInitResources();
+    BattleResetState();
+    SystemStringReset(g_BattleMessageWindow);
+    g_BattleScreenMode = -1;
+    g_BattleFacingUpdateEnabled = 0;
+    g_BattleStageLightIndex = 0;
+    if (g_BattleTransitionFlag == 1) {
+        g_BattleFrameWaitCount = 0;
+        state = 0;
+        goto runLoop;
+    }
+    state = 2;
+    if (g_BattleTransitionFlag == state) {
+        g_BattleFacingUpdateEnabled = 1;
+        g_BattleOptionOn = 0;
+    }
+    g_BattleDifficultyLevel = g_BattleRequestedDifficultyLevel;
+    g_BattleMatchCount = g_BattleRequestedMatchCount;
+    g_BattleTransitionFlag = 0;
+    BattleFreeTextArchive();
+    D_80092798 = D_8005061E;
+    D_8009279C = D_8005061F;
+    g_BattlePlayer1ComControlled = 0;
+    switch (g_BattleRequestedMode) {
+    case 0:
+        g_BattlePlayer2ComControlled = 1;
+        BattleSetScreenMode(1);
+        g_BattleMode = 1;
+        BattleLoadSelectionTextures(D_80092798, D_8009279C);
+        if (D_8009279C == 5) {
+            g_BattleStageLightIndex = 1;
+        }
+        break;
+    case 1:
+        g_BattlePlayer2ComControlled = 1;
+        BattleSetScreenMode(1);
+        g_BattleMode = 4;
+        break;
+    case 2:
+        g_BattlePlayer2ComControlled = 0;
+        BattleSetScreenMode(7);
+        g_BattleMode = 5;
+        BattleInitTutorialMessage();
+        break;
+    }
+    BattleLoadSlotEntry(0, D_80092798);
+    state = 1;
+    BattleLoadSlotEntry(1, D_8009279C);
+    g_BattleStateAdvanceRequested = 0;
+    g_BattleFrameWaitCount = 2;
+
+runLoop:
+    if (BattleCheckModeOver()) {
+        ArchiveCdDataSync(0);
+        state = 10;
+    }
+    while (state != 10) {
+        if ((g_C1ButtonState & ~1) != 0 || (g_C2ButtonState & ~1) != 0) {
+            idleTimer = BATTLE_IDLE_TIMEOUT;
+        }
+        if ((g_C1ButtonState & 1) != 0 && BattleIsDefaultTextList() != 0) {
+            idleCount++;
+            if (idleCount == BATTLE_IDLE_HOLD_COUNT) {
+                idleTimer = 0;
+            }
+        } else {
+            idleCount = 0;
+        }
+        if (idleTimer != 0) {
+            idleTimer--;
+        } else if (g_BattleEffectFrameTimer != 0) {
+            BattleReloadSlotEntries();
+            g_BattleEffectFrameTimer = 0;
+            ArchiveCdDataSync(0);
+            BattleSetBothSidesCom();
+            goto done;
+        }
+        func_80084A40(pScene);
+        switch (state) {
+        case 0:
+            BattleUpdateTextWindow();
+            if (g_BattleStateAdvanceRequested != 0) {
+                g_BattleFrameWaitCount = 2;
+                state = 1;
+            }
+            if ((g_BattleDrawFlags & 1) != 0) {
+                func_8008E120();
+            }
+            break;
+        case 1:
+            ControllerMergeStates();
+            if (BattleCheckModeOver() == 0) {
+                func_8008E120();
+                func_8007F258(g_BattleRootOrderingTable, 0);
+            }
+            if (ArchiveCdDataSync(1) == 0) {
+                state = 10;
+            }
+            break;
+        }
+        BattleQueueActorPrims((Misc10Actor*)pScene);
+        func_8008BC04();
+    }
+
+done:
+    g_BattleFrameWaitCount = 0;
+    if (BattleCheckModeOver()) {
+        g_BattleEffectFrameTimer = 0;
+        g_BattleEffectImageActive = NULL;
+        BattleEffectFreeResources();
+        BattleFreeTextArchive();
+    }
+    pBuf = LZSSHeapDecompress(g_BattleSlotEntryBuffers[0], 0);
+    HeapFree(g_BattleSlotEntryBuffers[0]);
+    g_BattleSlotEntryBuffers[0] = pBuf;
+    BattleDrawEffectFrame();
+    pBuf = LZSSHeapDecompress(D_800927B8, 0);
+    HeapFree(D_800927B8);
+    D_800927B8 = pBuf;
+    BattleDrawEffectFrame();
+    func_80084C88(&g_BattleActor1, (Misc10Block*)g_BattleSlotEntryBuffers[0], 0);
+    BattleDrawEffectFrame();
+    func_80084C88(&g_BattleActor0, (Misc10Block*)D_800927B8, 1);
+    BattleDrawEffectFrame();
+    BattleEffectUploadClut(&g_BattleActor1.effectColorR, &g_BattleActor0.effectColorR);
+    BattleSetScreenTileGrey();
+    if (g_BattleEffectFrameTimer != 0) {
+        g_BattleEffectImageActive = (u8*)1;
+        SoundSetAudioManagerMasterVolumeWithFade(g_BattlingAudioManager, 0x158, 0);
+        g_BattleMotionSpeedScale = 0x200;
+    }
+    g_BattleResultSide = 2;
+
+newRound:
+    BattleResetForNextRound();
+    g_BattleActor1.position.x = 0x3E80;
+    g_BattleSceneOriginYMirror = 0;
+    g_BattleSceneOriginZ = 0x3F80;
+    g_BattleActor0.position.x = 0x4080;
+    g_BattleSceneOriginY = 0;
+    D_80097018 = 0x3F80;
+    pMatchCount = &g_BattleMatchCount;
+    for (;;) {
+        FontSetColor(0, 0xFF, 0);
+        g_BattleFrameWaitCount = 2;
+        g_BattleFloorOutlineArc = 0;
+        g_BattleSavedScreenMode = g_BattleScreenMode;
+        BattleUpdateEffectTimer();
+        func_80034888(g_BattleMessageWindow, g_BattleRootOrderingTable, g_BattleDrawBufferIndex);
+        switch (g_BattleSavedScreenMode) {
+        case 1:
+            func_80079DF0(&g_BattleActor1, &g_BattleActor0);
+            SetGeomScreen(0xC0);
+            if (g_BattleScreenMode == 1) {
+                func_800796B8(&g_BattleActor1, &g_BattleActor0);
+            }
+            goto commonDraw;
+        case 6:
+            func_80072858(pScene);
+            break;
+        case 7:
+            BattleUpdateTutorialScreen();
+            SetGeomScreen(0xC0);
+            BattleRenderCameraFrame(pScene);
+            if (g_BattleScreenMode == 3) {
+                g_BattleFrameWaitCount = 0;
+                func_8008BC04();
+                goto case3;
+            }
+            break;
+        case 4:
+            SetGeomScreen(0x800);
+            BattleUpdateCombatantPair(&g_BattleActor1, &g_BattleActor0);
+            if (g_BattleScreenMode != 8) {
+                func_80083310(1);
+                g_BattleFloorOutlineArc = 1;
+            }
+            goto commonDraw;
+        case 8:
+            SetGeomScreen(0x200);
+            BattleUpdateCombatantPairTransition(&g_BattleActor1, &g_BattleActor0);
+        commonDraw:
+            BattleRenderCameraFrame(pScene);
+            break;
+        case 0:
+            BattleUpdateTextWindow();
+            BattleClearAndQueueActorPrims(pScene);
+            g_BattleFrameWaitCount = 0;
+            break;
+        case 5:
+            ControllerMergeStates();
+            if (g_C1ButtonStateReleased != 0) {
+                goto screenRelease;
+            }
+            func_80079DF0(&g_BattleActor1, &g_BattleActor0);
+            SetGeomScreen(0xC0);
+            func_800796B8(&g_BattleActor1, &g_BattleActor0);
+            BattleRenderLightGroupFrame(pScene);
+            break;
+        case3:
+        case 3:
+            if (g_BattleTransitionFlag == 0) {
+                BattleReturnToMainLoop();
+            }
+            BattleSetScreenTileBlack();
+            goto reinit;
+        case 2:
+            count = *pMatchCount;
+            if (count == 0) {
+                goto romMatchOver;
+            }
+            if (g_BattleCombatant1DownCount == count) {
+                count = pMatchCount[-2];
+            } else if (g_BattleCombatant0DownCount == count) {
+                count = pMatchCount[-1];
+            } else {
+                goto romMatchOver;
+            }
+            if (count != 0) {
+                goto case3;
+            }
+            BattleSetScreenMode(6);
+            break;
+        romMatchOver:
+            BattleSetScreenMode(1);
+            goto newRound;
+        }
+        FontSetPositionsByOffsetClamped(0x9E, 0);
+        FontSetColor(0xFF, 0xFF, 0);
+        func_8008BC04();
+    }
+
+}
+*/
+
+
 
 /* 99.24% objdiff, retail's exact 2928 bytes. This is the battle scene's init and
    frame loop; its jtbl_80070260 switch on g_BattleSavedScreenMode is the table this
@@ -921,335 +1276,6 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800852C4);
    pScene/constant pair; the one thing that did move a pair was the pAudioBlock
    split above.
 
-   s32 func_800852C4(void) {
-       void* pScene;
-       Misc10ArchiveHeader* pArchive;
-       Misc10Resource* pRes;
-       u8* pMatchCount;
-       u8* pBuf;
-       u8* pAudioBlock;
-       s32 state;
-       s32 idleTimer;
-       s32 idleCount;
-       u8 count;
-
-       g_BattleDebugFlags = 0;
-       g_BattleControlFlags |= BATTLE_CONTROL_FLAG_USER;
-       g_BattleGridCells = HeapAlloc(BATTLE_GRID_CELLS_SIZE, 0);
-       pScene = BattleCreateLightGroup(BattleCreateOrderingTablePair(BATTLE_ORDERING_TABLE_SIZE));
-       ModelPartResolvePointers(g_BattleRotatedPartModel);
-       pRes = D_800917C0;
-       BattleAllocResourceBuffer(&pRes[0], 0);
-       BattleAllocResourceBuffer(&pRes[1], 0);
-       BattleAllocResourceBuffer(&pRes[2], 1);
-       BattleAllocResourceBuffer(&pRes[3], 1);
-       BattleAllocResourceBuffer(&pRes[4], 1);
-       ArchiveStartStreamQueue(pRes, 0, 0);
-       g_BattleSedsEntryId = D_800917C0[1].buffer;
-       pAudioBlock = (u8*)D_800917C0[0].buffer;
-       BattleSetScreenResolution(0x140, 0xDA);
-       BattleClearLineSlots();
-       func_80030988(1, 1, 0x40, 0x40);
-       g_BattleEffectImageActive = NULL;
-       ControllerSetFrameCallback(BattleUpdateEffectImage);
-       FontLoadClut(0x7FFF, 0x8000);
-       SystemTransferPaletteToVRAM(0x140, 0xFF);
-       BattleInitTextLists();
-       BattleInitOptionDefaults();
-       BattleEffectClearResourcePointers();
-       D_800927B8 = NULL;
-       g_BattleSlotEntryBuffers[0] = NULL;
-       g_BattleActor0Node = NULL;
-       g_BattleActor1Node = NULL;
-       BattleFreeScreenBuffer(1);
-       ArchiveCdDataSync(0);
-       SoundAddSedsEntry(g_BattleSedsEntryId);
-       if (g_BattleAudioManagerEnabled == 0) {
-           goto sharedAudioManager;
-       }
-       g_BattlingAudioManager = SoundCreateAudioManagerOnHeap(pAudioBlock);
-       SoundPlayAudioManager(g_BattlingAudioManager, 0x7F, 0);
-       goto audioManagerReady;
-
-   screenRelease:
-       g_C1ButtonStateReleased = 0;
-       g_C1ButtonStatePressedOnce = 0;
-       BattleSetBothSidesUser();
-       g_BattleFrameWaitCount = 0;
-       BattleSetScreenTileBlack();
-       func_8008BC04();
-       goto reinit;
-
-   sharedAudioManager:
-       g_BattlingAudioManager = g_SoundAudioManager;
-
-   audioManagerReady:
-       LZSSDecompress((void*)D_800917C0[3].buffer, g_BattleGridCells);
-       HeapFree((void*)D_800917C0[3].buffer);
-       func_80081ECC();
-       pArchive = LZSSHeapDecompress((void*)D_800917C0[2].buffer, 0);
-       HeapFree((void*)D_800917C0[2].buffer);
-       ResolveArchiveEntryPointers(pArchive);
-       g_BattleMessageStringTable = pArchive->pMessageStrings;
-       D_80092874 = pArchive->pActionRows;
-       func_8007EEE8(g_BattleTransitionFlag == 1);
-       pArchive = LZSSHeapDecompress((void*)D_800917C0[4].buffer, 1);
-       HeapFree((void*)D_800917C0[4].buffer);
-       ResolveArchiveEntryPointers(pArchive);
-       func_80082C4C((u8*)pArchive);
-       BattleEffectInitTextures(pArchive);
-       BattleLoadTextTimImages(pArchive);
-       BattlingLoadTextureArchive(pArchive);
-       func_800868E0((Misc10TextureArchive*)pArchive);
-       BattleLoadTextureTimAndPrims((u8*)pArchive);
-       HeapFree(pArchive);
-       BattleInitSpriteRectTable();
-       BattleInitMessageWindow();
-       func_8008BC04();
-       g_BattleMultiplyNodeMatrices = 0;
-
-   reinit:
-       HeapFreeAllDelayedBlocks();
-       idleTimer = BATTLE_IDLE_TIMEOUT;
-       BattleFreeNodeTree(g_BattleActor1Node);
-       BattleFreeNodeTree(g_BattleActor0Node);
-       HeapFreeAllDelayedBlocks();
-       BattleInitTextWindow();
-       g_BattleEffectFrameTimer = 0xFF;
-       g_BattleEffectImageActive = NULL;
-       BattleEffectInitResources();
-       BattleResetState();
-       SystemStringReset(g_BattleMessageWindow);
-       g_BattleScreenMode = -1;
-       state = 2;
-       g_BattleFacingUpdateEnabled = 0;
-       g_BattleStageLightIndex = 0;
-       if (g_BattleTransitionFlag == 1) {
-           g_BattleFrameWaitCount = 0;
-           state = 0;
-           goto runLoop;
-       }
-       if (g_BattleTransitionFlag == state) {
-           g_BattleFacingUpdateEnabled = 1;
-           g_BattleOptionOn = 0;
-       }
-       g_BattleDifficultyLevel = g_BattleRequestedDifficultyLevel;
-       g_BattleMatchCount = g_BattleRequestedMatchCount;
-       g_BattleTransitionFlag = 0;
-       BattleFreeTextArchive();
-       D_80092798 = D_8005061E;
-       D_8009279C = D_8005061F;
-       g_BattlePlayer1ComControlled = 0;
-       switch (g_BattleRequestedMode) {
-       case 0:
-           g_BattlePlayer2ComControlled = 1;
-           BattleSetScreenMode(1);
-           g_BattleMode = 1;
-           BattleLoadSelectionTextures(D_80092798, D_8009279C);
-           if (D_8009279C == 5) {
-               g_BattleStageLightIndex = 1;
-           }
-           break;
-       case 1:
-           g_BattlePlayer2ComControlled = 1;
-           BattleSetScreenMode(1);
-           g_BattleMode = 4;
-           break;
-       case 2:
-           g_BattlePlayer2ComControlled = 0;
-           BattleSetScreenMode(7);
-           g_BattleMode = 5;
-           BattleInitTutorialMessage();
-           break;
-       }
-       BattleLoadSlotEntry(0, D_80092798);
-       state = 1;
-       BattleLoadSlotEntry(1, D_8009279C);
-       g_BattleStateAdvanceRequested = 0;
-       g_BattleFrameWaitCount = 2;
-
-   runLoop:
-       if (BattleCheckModeOver()) {
-           ArchiveCdDataSync(0);
-           state = 10;
-       }
-       while (state != 10) {
-           if ((g_C1ButtonState & ~1) != 0 || (g_C2ButtonState & ~1) != 0) {
-               idleTimer = BATTLE_IDLE_TIMEOUT;
-           }
-           if ((g_C1ButtonState & 1) != 0 && BattleIsDefaultTextList() != 0) {
-               idleCount++;
-               if (idleCount == BATTLE_IDLE_HOLD_COUNT) {
-                   idleTimer = 0;
-               }
-           } else {
-               idleCount = 0;
-           }
-           if (idleTimer != 0) {
-               idleTimer--;
-           } else if (g_BattleEffectFrameTimer != 0) {
-               BattleReloadSlotEntries();
-               g_BattleEffectFrameTimer = 0;
-               ArchiveCdDataSync(0);
-               BattleSetBothSidesCom();
-               goto done;
-           }
-           func_80084A40(pScene);
-           switch (state) {
-           case 0:
-               BattleUpdateTextWindow();
-               if (g_BattleStateAdvanceRequested != 0) {
-                   g_BattleFrameWaitCount = 2;
-                   state = 1;
-               }
-               if ((g_BattleDrawFlags & 1) != 0) {
-                   func_8008E120();
-               }
-               break;
-           case 1:
-               ControllerMergeStates();
-               if (BattleCheckModeOver() == 0) {
-                   func_8008E120();
-                   func_8007F258(g_BattleRootOrderingTable, 0);
-               }
-               if (ArchiveCdDataSync(1) == 0) {
-                   state = 10;
-               }
-               break;
-           }
-           BattleQueueActorPrims((Misc10Actor*)pScene);
-           func_8008BC04();
-       }
-
-   done:
-       g_BattleFrameWaitCount = 0;
-       if (BattleCheckModeOver()) {
-           g_BattleEffectFrameTimer = 0;
-           g_BattleEffectImageActive = NULL;
-           BattleEffectFreeResources();
-           BattleFreeTextArchive();
-       }
-       pBuf = LZSSHeapDecompress(g_BattleSlotEntryBuffers[0], 0);
-       HeapFree(g_BattleSlotEntryBuffers[0]);
-       g_BattleSlotEntryBuffers[0] = pBuf;
-       BattleDrawEffectFrame();
-       pBuf = LZSSHeapDecompress(D_800927B8, 0);
-       HeapFree(D_800927B8);
-       D_800927B8 = pBuf;
-       BattleDrawEffectFrame();
-       func_80084C88(&g_BattleActor1, (Misc10Block*)g_BattleSlotEntryBuffers[0], 0);
-       BattleDrawEffectFrame();
-       func_80084C88(&g_BattleActor0, (Misc10Block*)D_800927B8, 1);
-       BattleDrawEffectFrame();
-       BattleEffectUploadClut(&g_BattleActor1.effectColorR, &g_BattleActor0.effectColorR);
-       BattleSetScreenTileGrey();
-       if (g_BattleEffectFrameTimer != 0) {
-           g_BattleEffectImageActive = (u8*)1;
-           SoundSetAudioManagerMasterVolumeWithFade(g_BattlingAudioManager, 0x158, 0);
-           g_BattleMotionSpeedScale = 0x200;
-       }
-       g_BattleResultSide = 2;
-
-   newRound:
-       BattleResetForNextRound();
-       g_BattleActor1.position.x = 0x3E80;
-       g_BattleSceneOriginYMirror = 0;
-       g_BattleSceneOriginZ = 0x3F80;
-       g_BattleActor0.position.x = 0x4080;
-       g_BattleSceneOriginY = 0;
-       D_80097018 = 0x3F80;
-       pMatchCount = &g_BattleMatchCount;
-       for (;;) {
-           FontSetColor(0, 0xFF, 0);
-           g_BattleFrameWaitCount = 2;
-           g_BattleFloorOutlineArc = 0;
-           g_BattleSavedScreenMode = g_BattleScreenMode;
-           BattleUpdateEffectTimer();
-           func_80034888(g_BattleMessageWindow, g_BattleRootOrderingTable, g_BattleDrawBufferIndex);
-           switch (g_BattleSavedScreenMode) {
-           case 1:
-               func_80079DF0(&g_BattleActor1, &g_BattleActor0);
-               SetGeomScreen(0xC0);
-               if (g_BattleScreenMode == 1) {
-                   func_800796B8(&g_BattleActor1, &g_BattleActor0);
-               }
-               goto commonDraw;
-           case 6:
-               func_80072858(pScene);
-               break;
-           case 7:
-               BattleUpdateTutorialScreen();
-               SetGeomScreen(0xC0);
-               BattleRenderCameraFrame(pScene);
-               if (g_BattleScreenMode == 3) {
-                   g_BattleFrameWaitCount = 0;
-                   func_8008BC04();
-                   goto case3;
-               }
-               break;
-           case 4:
-               SetGeomScreen(0x800);
-               BattleUpdateCombatantPair(&g_BattleActor1, &g_BattleActor0);
-               if (g_BattleScreenMode != 8) {
-                   func_80083310(1);
-                   g_BattleFloorOutlineArc = 1;
-               }
-               goto commonDraw;
-           case 8:
-               SetGeomScreen(0x200);
-               BattleUpdateCombatantPairTransition(&g_BattleActor1, &g_BattleActor0);
-           commonDraw:
-               BattleRenderCameraFrame(pScene);
-               break;
-           case 0:
-               BattleUpdateTextWindow();
-               BattleClearAndQueueActorPrims(pScene);
-               g_BattleFrameWaitCount = 0;
-               break;
-           case 5:
-               ControllerMergeStates();
-               if (g_C1ButtonStateReleased != 0) {
-                   goto screenRelease;
-               }
-               func_80079DF0(&g_BattleActor1, &g_BattleActor0);
-               SetGeomScreen(0xC0);
-               func_800796B8(&g_BattleActor1, &g_BattleActor0);
-               BattleRenderLightGroupFrame(pScene);
-               break;
-           case3:
-           case 3:
-               if (g_BattleTransitionFlag == 0) {
-                   BattleReturnToMainLoop();
-               }
-               BattleSetScreenTileBlack();
-               goto reinit;
-           case 2:
-               count = *pMatchCount;
-               if (count == 0) {
-                   goto romMatchOver;
-               }
-               if (g_BattleCombatant1DownCount == count) {
-                   count = pMatchCount[-2];
-               } else if (g_BattleCombatant0DownCount == count) {
-                   count = pMatchCount[-1];
-               } else {
-                   goto romMatchOver;
-               }
-               if (count != 0) {
-                   goto case3;
-               }
-               BattleSetScreenMode(6);
-               break;
-           romMatchOver:
-               BattleSetScreenMode(1);
-               goto newRound;
-           }
-           FontSetPositionsByOffsetClamped(0x9E, 0);
-           FontSetColor(0xFF, 0xFF, 0);
-           func_8008BC04();
-       }
-
-   }
    ROUND 447 (redo lane, no change to the body): re-measured 99.24% / 2928 bytes
    with the body live, and CLOSED THE PRESET AXIS, which the old note never did:
    try_flags.sh gives gcc-2.6.0 99.24 (identical allocation), gcc-2.7.2-cdk 91.22,
