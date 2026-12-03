@@ -700,6 +700,13 @@ extern void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode
 // residual stays what round 523 named: retail gave the callee-saved register to pModelData
 // (3 refs, one of them in loop 1) and kept pScripts (7 refs) in memory, and no source shape
 // flips that.
+// Round 578 redo: un-parked and re-measured the 92.87 / 580 / 145 body (retail 592 / 148), identical diff. Two new spellings on the one open axis (which of the two long-lived pointers spills), both WORSE, so this park stands:
+//   - naming retail's hoisted base as a local, "ModelPart *pModelParts = pModelData->modelParts;" with "&pModelParts[pDesc[i].modelIndex]" (ModelFileHeader is already in include/system/model.h, modelParts[0] at 0x10), is 92.23 / 576 / 144: the base is then born at entry, lands in 0x10(sp) and pNode moves to 0x18(sp), one instruction short;
+//   - the same base named as "u8 *pModelParts = pModelData + 0x10" with "(ModelPart *)(pModelParts + pDesc[i].modelIndex * 0x38)" is byte-identical to that, 92.23 / 576 / 144, so the type is not the axis.
+//   - What the two runs pin down: the function has exactly 11 long-lived values for 9 callee-saved registers, so two must spill, and retail's pair is pScripts (0x18) + pNode (0x10) with the model base kept in s4 - which is why retail adds 0x10 per iteration ("addiu a1,a1,16") instead of folding it. Every spelling that gives the folded base a name makes the base itself the spill. The 92.87 permuter body is the only shape measured that keeps the prologue, loop 1 and the tail byte-exact, so it stays. Prior note above stands: do not re-route without a cc1 whose spill choice differs.
+// Round 578 redo, NEW BEST 93.14 / 580 / 145 (retail 592 / 148; was 92.87). The one lever that moved it is lever 1, a BLOCK BOUNDARY: wrap the BattleSetNodeModelPart call in the first loop as "do { BattleSetNodeModelPart(pPart, pModelPart); } while (0);" (found by a 4-minute permuter run, base 918 -> 893 on its own metric, 93.14 / 580 / 145 confirmed here). It does not touch the spill residual; it fixes the OTHER hunk: retail's 'move s0,v0' (the BattleCreateModelPart result) comes BEFORE 'move a0,s1', and the barrier is what puts it there. Keep it.
+// Still open, unchanged from the note above: the spill pair. Ours keeps pScripts in $s5 and spills the loop-invariant 'pModelData + 0x10' (addiu in the preheader, 0x18(sp)); retail spills pScripts to 0x18(sp) and keeps the model base in $s4, adding 0x10 per iteration. Spellings measured against that this round, all worse: base named as a local in both the typed (ModelFileHeader::modelParts) and u8* forms, 92.23 / 576 / 144 (the named base itself becomes the 0x10(sp) spill and the body loses an instruction); the full permuter-best body of this run (base taken through '&pModelData', a u16* position local, 2*(2*count)) is 90.24 / 596 / 149 in objdiff even though the permuter scored it 867 - its metric and objdiff's fuzzy % disagree on that shape, and the '&local' construct is not source a programmer would write, so it was rejected.
+// The function has 11 long-lived values for 9 callee-saved registers and two must spill; retail's pick is pScripts + pNode and no spelling yet makes gcc pick the same pair.
 /*
 Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
     u8 *pModelData = (u8 *)pBlock->pModelData;
@@ -729,7 +736,7 @@ Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
         pNodes[i] = pPart;
         if (pDesc[i].modelIndex != -1) {
             pModelPart = BattleCreateModelPart();
-            BattleSetNodeModelPart(pPart, pModelPart);
+            do { BattleSetNodeModelPart(pPart, pModelPart); } while (0);
             BattleAttachModelPart(pModelPart, (ModelPart *)(pModelData - (-((pDesc[i].modelIndex * 0x38) - -0x10))));
         }
         if (pDesc[i].parent == -1) {
@@ -761,6 +768,10 @@ Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
     return pNode;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B38C);
+
+
+
+
 
 
 
