@@ -618,6 +618,15 @@ void BattleStoreSlotPositions(BattleQuad *p0, BattleQuad *p1, s32 arg2, u8 *p3, 
 //    global allocno handed $v1 by REG_ALLOC_ORDER, and no source shape hands it the
 //    dying parameter's $a1. Already measured by a five-spelling cc1 probe, two
 //    permuter runs, and 2.6.0 / 2.7.2-cdk / -O3 / -G0 (97-98). Not re-dialled.
+// Round 599 (REDO lane, un-parked and re-measured): 98.61% / 72 bytes / 18 insns,
+// retail exact size and count; the four rows are the pair already named above - retail
+// addu a1,v1,a1 / slti v1,a1,4097 with the sum in the dying parameter $a1, ours
+// addu v1,v1,a1 / slti v0,v1,4097. Re-measured this round: the parameter-first
+// declaration-initialised sum (t = arg1 + (s16)p0->gaugePoints) is 97.78% / 72 bytes /
+// 10 rows, lh $v0 and sum $v1 - the distinct-pseudo form round 438 (a) measured, so the
+// coalesced 98.61 body is the best spelling this cc1 reaches and the residual stays the
+// allocator hand-out, not a structure error. Not re-dialled further; below 99 so no
+// permuter run (two already done above).
 /*
 s32 func_80073DE4(Actor *p0, s32 arg1) {
     s32 t;
@@ -630,6 +639,8 @@ s32 func_80073DE4(Actor *p0, s32 arg1) {
     return 1;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80073DE4);
+
+
 
 
 
