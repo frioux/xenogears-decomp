@@ -1135,6 +1135,16 @@ void WorldMapDrawFadeFrames(s32 count, s32 color, s32 colorStep, s32 abr) {
 //    NEW, and it closes the compiler route: 'strings tools/gcc-2.7.2-psx/cc1 | grep -i jumping' lists only cse-follow-jumps and thread-jumps, i.e. gcc 2.7.2 does not register -fcross-jumping either (round 550 established the same for 2.6.0 and for -fno-thread-jumps), so no preset, cc1 flag or compiler under tools/ can produce retail's duplicate arm. Do not reopen this stub without a compiler from outside this tree.
 //    Also: this stub owns the unit's jtbl_8006FB0C dlabel, so convertible.py counts it data-owning - converting it is a whole-unit rodata job, not a stub conversion.
 // Round 583 measured another shape: case 4 spelled 'goto setMode7;' with the label at the head of case 3's arm (the lever a-duplicated-tail-cross-jumped-by-gcc-allocates-its-registers-differently, which shares a duplicated block through a label) - still 144 bytes / 36 insns / 93.68%, gcc threads the goto back into the same block, so the label does not survive either.
+// Round 629: re-measured the live body at 93.68% / 144 bytes / 36 insns (unchanged). NEW measurement:
+//    an empty `do { } while (0);` after case 4's assignment - the block-boundary barrier that pins stores
+//    in levers h-an-empty-do-while / c-a-switch-shared-tail-sits-at-a-label - does NOT break this merge
+//    (still 144 / 36 with the labels printed as '$L114: $L115:'), so the identical-block merge is not
+//    reachable through a note. Also corrected: convertible.py reports this stub OK (5 convertible of 5),
+//    so the earlier claim that its dlabel blocks conversion is stale. Where the table goes is not a
+//    blocker either: cc1 emits a switch's table INLINE at the tablejump ('.rdata', '.align 3', the .words,
+//    then '.text'), i.e. in function-address order exactly like the asm includes, so a C table here lands
+//    at the unit rodata range's +0x18 (jtbl_8006FAF4 owns +0, the C WorldMapSetPositionFromState table
+//    +0x30) and 5 words + the 4-byte align pad tile [0x4,0x50) exactly.
 /*
 void func_80073300(void) {
     s32 nMode;
@@ -1167,6 +1177,8 @@ void func_80073300(void) {
     g_WorldMapMode = nMode;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80073300);
+
+
 
 
 
