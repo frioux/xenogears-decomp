@@ -698,8 +698,21 @@ void BattleAddPrimAndRenderObject(void) {
 // Also closed by levers.md this round, do not re-spend: the double negation on the two 'addu s0'-order sites
 // ('[c-the-negation-does-not-survive-a-loop-index]' - the offset is the loop's own accumulator, so it buys a negative
 // step accumulator and an extra instruction).
-/*
-void func_8007500C(void) {
+// Round 628 (redo lane) re-measured 89.74% / 352 bytes / 88 insns (27 differing lines) - nothing stale - and closed two
+// more spellings. (1) The levers.md reorg block-parity knob (an empty 'do { } while (0);' at the end of arm A) is
+// BYTE-IDENTICAL to this body: 27 lines, 89.74. (2) cc1 2.6.0's own .s (build/src/battle/main/misc2.c.s) shows WHY the
+// surplus andi exists and it is not the arm split: the CROSS-JUMPED join block here is only 'jal / sw v0,0x14(sp)', with
+// arm B owning its own 'andi $5,$5,0xffff' as its last insn, and reorg then takes that insn eagerly as a COPY for arm A's
+// 'j' delay slot (so the mask is executed once per path but occupies two instructions). Retail's join block is
+// 'andi / jal / sw' with ONE andi shared by both paths and arm A's slot holding its own 'addu a0,a0,s2' - i.e. retail's
+// cross-jumper merged the truncation into the shared tail and its reorg could then MOVE the arm's own last insn into the
+// slot. So the residual is a cross-jump/merge extent difference, not the mask count, and a spelling that gets the merge
+// to swallow the andi is what closes this park; the two 'addu <s0 first>' operand orders and the prologue save order are
+// behind it, as the round-510/523 notes say.
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_8007500C);
+
+/* 89.74% / 352 bytes / 88 insns (retail 344 / 87).
+
     s32 i;
     s32 off;
     s32 x;
@@ -727,8 +740,9 @@ void func_8007500C(void) {
         i++;
         off += 0x60;
     } while (i < 8);
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_8007500C);
+}
+*/
+
 
 
 
