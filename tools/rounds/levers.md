@@ -3948,3 +3948,22 @@ try: regalloc dead load null test volatile pointer-to-pointer permuter tie
   And the animation-id base written as the offset-first cast sum `*(s32*)(i * 4 + (u32)((u8*)pSlots + 0x20))`
   is 89.97 / 436 / 109 - the SAME walker as `[...]` and `((s32*)((u8*)pSlots + 0x20))[i]`, so the dead list in
   that park covers the cast-sum form too; retail's `addiu v1,s7,32` is not purchasable. Park stands at 93.37.
+
+## appendix: a u8 flag's extension at a two-pred merge cannot be duplicated from C, round 592
+    [a-u8-flag-extension-at-a-two-pred-merge-stays-at-the-merge]
+    keywords: andi, 0xff, narrow, extension, cse, merge, join, flag, u8, duplicate, park
+  **RETAIL SOMETIMES CARRIES THE `andi v0,v1,0xff` CONVERSION OF A `u8` FLAG IN BOTH PREDECESSORS AND
+  TESTS THE EXTENDED VALUE AT THE MERGE; gcc 2.6.0 PUTS ONE CONVERSION AT THE MERGE, AND TEN SPELLINGS
+  OF THE FLAG DO NOT MOVE IT** (round 592, menu/main/misc4_260 func_801CF37C, XenoMenu260 = gcc-2.6.0
+  `-O2 -G8`, parked 98.89% / 608 bytes / 153 insns against retail's 612 / 154). The body is
+  `valid = TRUE; if (character == 0xFF) valid = i == g_MenuCardSlotOrder[sel]; if (!valid) continue;`
+  in a 0x20-iteration loop; retail's else-block ends with `ori v1,1` in the first `bne`'s delay slot and an
+  `andi v0,v1,0xff` in the second `bne`'s, the 0xFF arm ends `sltiu v0,v0,1 / addu v1,v0,zero /
+  andi v0,v1,0xff`, and the merge label holds only `beqz v0`. Measured with `cc1_probe.sh` on the unit's
+  own flags, one snippet per spelling: the park shape, the test as `valid == 0`, `(u8)` casts at both the
+  assignment and the test, an `s32` hit temp in the arm, if/else with both arms assigning, an `s32` copy of
+  the flag made after the join, `valid & 0xFF` at the test - ALL one `andi` at the join; a test inside the
+  arm PLUS the join test - two `beqz` to one label (the 96.94 shape); an `s32` flag with `(u8)` casts on
+  both assignments - no mask at all (cc1 then keeps the known-nonzero value). The duplicate is therefore
+  not a C-spelling question here: judge such a park by the instruction count (one short = unlinkable) and
+  stop after the probe, not after a permuter run.
