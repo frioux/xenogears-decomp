@@ -162,6 +162,30 @@ u8 g_MenuSavedMainMenuChoice;
 //    NEXT (untried): free exactly one callee-saved slot while keeping the second inBuf pointer - the candidate is
 //    the copy loop's destination (`pDst = pRow` walking, or `outBuf[k]`), which is what took the slot in the
 //    pInOdd bodies; and re-screen the presets on the goto shape, since the sym+1 hoist no longer masks them.
+// ROUND 630: presets re-screened, and the pInOdd slot attacked. Everything below measured on the goto shape above.
+//    PRESETS (tools/scripts/try_flags.sh, --all for the unit): cdk 87.35, gcc 2.6.0 92.98, Default 91.57. 2.6.0 is
+//    NOT usable: under it the unit's matched GameStartSelectedSkinLoad drops to 99.13 and SoundLoadAndPlaySedsBank to
+//    99.31 (ArchiveLoadStreamedFilePair and GameRandomByteRange stay 100), so presets are not this park's answer.
+//    pInOdd restored (`pIn = inBuf; pInOdd = inBuf + 1;` with `pInOdd[j] = ...`) is 91.46%, 416 bytes, 104 insns:
+//    gcc keeps &outBuf in $s0 AND adds a fifth save ($s4 for inBuf) instead of rematting &outBuf, and only then is
+//    retail's row preheader reproduced instruction for instruction (modulo the shifted s-numbers). Measured twice,
+//    once with the row copy as `for (k = 0; k < 0x14; k++) pRow[k] = outBuf[k];` and once as pDst/outBuf[k]: BYTE
+//    IDENTICAL, so the copy's spelling still does not decide outBuf's register (round 462 (c) confirmed again).
+//    The short-lived post-call copy source (`pOut = outBuf;` then `*pDst++ = *pOut++;`, so the copy's base needs
+//    only a caller-saved register) is byte-identical to that too: gcc hoists &outBuf once for the call argument and
+//    the copy shares the pseudo, so the double remat of `addiu a1,sp,40` / `addiu a0,sp,40` retail has is out of
+//    reach from this direction. Declaring outBuf a u16 array to split those two accesses by mode only grows the
+//    frame (0x58 -> 0x68) and leaves the register shape unchanged.
+//    BEST NEW SHAPE: pInOdd kept and the EVEN destination written INDEXED (`inBuf[j] = pRow[j];`), 90.95%, 404
+//    bytes, 101 insns. With inBuf gone as a pseudo the four candidates {&outBuf, pRow, i, inBuf+1} all get a
+//    register and no fifth save appears, and the volume-zeroing loop then reads $a3 and $a3 -= 1 exactly as retail
+//    does - the only body measured in five rounds that gets that loop right. What it pays is the even destination's
+//    base: `addiu a1,sp,16` per row where retail has `move a1,s3`, plus retail's second `addiu s3,sp,16` hoist.
+//    So the trade is now exact: inBuf must be a callee-saved POINTER (retail's $s3) yet &outBuf must not get one,
+//    and 2.7.2 gives the second anyway whenever the first exists. NEXT: break the CSE between the call's &outBuf and
+//    the copy loop's source without a pointer local (untried: pass `outBuf` to the decode call as `(u8*)outBuf`
+//    and read the copy source as `((u8*)&outBuf[0])[k]`), or accept the indexed-even-destination body and win back
+//    the two instructions elsewhere.
 /*
 void func_8001B970(void) {
     u8 inBuf[0x14];
