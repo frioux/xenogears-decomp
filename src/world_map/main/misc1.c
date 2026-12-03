@@ -1369,6 +1369,10 @@ extern u8 D_8009D198;
 // fields; the forty base-register stores are entries 0..7. Both forms in one body is still the
 // blocker: no installed compiler (2.7.2, 2.6.0, 2.7.2-cdk - measured in rounds 399/412/426)
 // folds a constant base for the forty and keeps it absolute for the ten.
+// ROUND 596 (redo lane): re-measured this body at 26.13% (unchanged); unit -O3 also 26.13, and
+// 2.7.2-cdk cannot even compile the UNIT (cc1 exit 33: declarations after statements elsewhere in
+// misc1.c), so the 90.34% cdk reading is a cc1-probe number, not a buildable preset.
+// best 26.13% under the unit preset (424 vs retail 272 bytes, 106 vs 68 insns; cdk probe 90.34%): see note above.
 /*
 void func_800736DC(void) {
     u8* p;
@@ -1424,6 +1428,8 @@ void func_800736DC(void) {
     p[0xFF] = 0x38;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800736DC);
+
+
 
 extern u16 g_WorldMapViewRotationY;
 extern MATRIX g_WorldMapViewMatrix;
@@ -1618,6 +1624,11 @@ extern u16 D_8009C750[];
 // statement does force the four reloads but overshoots (219 insns / 69.65% re-measured on the
 // chained body: it also blocks the loop and addPrim cse). Remaining 8-byte frame overshoot and
 // s-register rotation (s0/s3 vs s2/s3) ride on the same load.
+// ROUND 596 (redo lane): the BLOCK-BOUNDARY lever (an empty `do { } while (0);` between each of
+// the four chained uv statements) does not reach it: 74.09%, 740 bytes, 185 insns - one extra
+// instruction and no second `lw g_WorldMapPrimPacketIndex`, so the barrier moves statements but
+// cannot break the cse that keeps the single index load. Body below is still the 80.23% one.
+// best 80.23% (736 vs 812 bytes, 184 vs 203 insns): see note above.
 /*
 void func_80073B04(void) {
     WorldMapProjectionScratch* pScratch;
@@ -1666,6 +1677,8 @@ void func_80073B04(void) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80073B04);
+
+
 
 
 // The world map's two full-screen textured quads; the second is a copy of the first.
