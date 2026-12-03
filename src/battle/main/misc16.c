@@ -345,13 +345,34 @@ typedef struct {
 extern BattleTileRecord *D_800C2F4C[];
 extern u8 *D_800C3000[];
 
-// PARKED 92.54% at retail's exact 1692 bytes / 423 instructions (was 89.96 at 1688 / 422).
-// The 192 differing lines left are register names, not shapes: the entry i-loop's index and
-// cursor come out a1/a2 mirrored with its two `addu` index-first where retail's are
-// base-first, `first` gets its own s0 so the j-loop needs a `move s1,s0` retail has no
-// instruction for, and the callee-saved hand-out is rotated against retail's
-// s5 = prim-start address, s3 = &listIndex, s4 = record biv, s0 = r*8, s1 = j.
-// WHAT CLOSED THE 8-BYTE FRAME THIS ROUND (both edits together are the parked body):
+// PARKED 94.18% at 1696 bytes / 424 instructions against retail's 1692 / 423 (the previous
+// park was 92.54 at retail's exact size). The parked body is instruction-for-instruction
+// retail's except for ONE extra instruction: retail's loop-top `sll s0,s4,0x1` (the record
+// offset, formed from an iv that steps by 4) has no counterpart, and the `slti cmd,0x4000`
+// sits in the entry `beq`'s delay slot where retail has it just before the loop head. The
+// other 183 differing lines are the rotated callee-saved hand-out: retail is
+// s5 = &g_BattlePrimStartIndex, s3/s6 = &listIndex (two stack-slot copies), fp = &codes,
+// s7 = i*2, s0 = &listIndex[i] (re-formed per record), s2 = level, s1 = j = first (retail
+// writes `sll s1,t0,1` straight into the j register), s4 = record iv stepping by 4 and
+// doubled at both uses.
+// CLOSED THIS ROUND (both are in the parked body):
+// - the record's shade is read from D_800C2F4C[codes[i]][r].shade at each of its four sites
+//   instead of through a `u32 shade` local: retail has TWO `lhu 6(s0)` (one feeding the
+//   level, one the 0x2000 test) and the local gives one. 92.54 -> 92.90 at retail's exact
+//   1692 / 423, 192 -> 186 differing lines.
+// - the queue row read is `(g_BattleCommandQueue + rowOffset)[cmd & 0xFF]` and the store
+//   target `(g_BattleCommandQueue + (cmd & 3))[0x2C0]`: the plain subscripts
+//   `[rowOffset + (cmd & 0xFF)]` / `[0x2C0 + (cmd & 3)]` add the index first and come out
+//   `addu v0,a0,t1` / `addu a1,a1,v1` where retail adds the base first
+//   (`addu v0,v1,t1` / `addu v1,v1,a1`). 92.90 -> 94.18, differing lines 186 -> 183, at the
+//   cost of 4 bytes / 1 instruction. The row read alone (store target left as
+//   `[0x2C0 + (cmd & 3)]`) is 94.09 at 1700 / 425 and needs a `move a0,a1` for cmd, so both
+//   sites have to be in the pointer form together.
+// MEASURED WORSE THIS ROUND (do not redo): dropping the `first` local AND the
+// `if (first < packageCounts*2)` wrapper so both arms read `for (j = count * 2; ...)`: 90.65
+// at 1668 / 417 - the wrapper is 6 instructions of retail's own stream (retail's j-loop entry
+// test is preceded by the arm's own compare), so it is retail's shape.
+// WHAT CLOSED THE 8-BYTE FRAME (earlier round; both edits are in the parked body):
 // - the else arm's three ->r0/g0/b0 = 0x80 stores go through a `u8 grey` local assigned
 //   `grey = 0x80;` in that arm. As literals cc1 hoisted the constant to the entry block,
 //   where it lived across the BattleDrawSpritePackage call and spilled to 0x48(sp), making
@@ -363,11 +384,11 @@ extern u8 *D_800C3000[];
 //   the call arguments, then re-forms lui/lw per store. Spelling all six sites through the
 //   pointer is 92.01 at 1676 / 419, the split is 92.54 at retail's 1692 / 423, so the old
 //   note's "j-loop instruction-identical" held only for the first two uses.
-// MEASURED WORSE THIS ROUND (do not redo): `first = count * 2;` after the packageCounts
+// MEASURED WORSE (earlier round, do not redo): `first = count * 2;` after the packageCounts
 // update (the honest order, retail's sll in the jal slot): 91.13 at 1696 / 424; `j = first;`
 // plus `for (; j < ...; j += 2)` in both arms: 92.17 at 1668 / 417.
 // STILL STANDING (do not re-measure): re-fetching D_800C2F4C at every use (a cached
-// BattleTileRecord *pRecords is 78.35 at 1720); cmd s32, shade u32, action u32; the record
+// BattleTileRecord *pRecords is 78.35 at 1720); cmd s32, action u32; the record
 // offset r*1 with addiu +8 versus retail's r*4 plus sll (same eight bytes); the explicit
 // pointer cursors over listIndex/codes (78.82 at 1540 / 385).
 // MEASURED WORSE (round 549, do not redo): dropping the j copy by running the `level != 0`
@@ -376,7 +397,7 @@ extern u8 *D_800C3000[];
 // copy is retail's too. Swapping the two statements of the entry i-copy loop (codes before
 // listIndex): 91.91 at 1692 / 200 differing lines. The permuter cannot explore the register
 // rotation at all: its C parser rejects this body (wrong type argument to unary plus in its
-// own base.c), so the remaining 192 lines are a hand-tie.
+// own base.c), so the remaining differing lines are a hand-tie.
 /*
 s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
     u16 listIndex[2];
@@ -385,7 +406,6 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
     u8 **pTableEntry;
     s32 cmd;
     u32 action;
-    u32 shade;
     s32 count;
     s32 level;
     s32 first;
@@ -412,8 +432,8 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
         }
         for (r = 0, cmd = D_800C2F4C[codes[i]][0].cmd; cmd != 0xFFFF; r++, cmd = D_800C2F4C[codes[i]][r].cmd) {
             if (cmd >= 0x4000) {
-                g_BattleCommandQueue[0x2C0 + (cmd & 3)] = g_BattleCommandQueue[rowOffset + (cmd & 0xFF)];
-                action = g_BattleCommandQueue[rowOffset + (cmd & 0xFF)];
+                (g_BattleCommandQueue + (cmd & 3))[0x2C0] = (g_BattleCommandQueue + rowOffset)[cmd & 0xFF];
+                action = (g_BattleCommandQueue + rowOffset)[cmd & 0xFF];
                 if (action == 0xFF) {
                     continue;
                 }
@@ -427,12 +447,11 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
                 (u8 *)(listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE + g_BattleGraphicsWork) +
                     count * sizeof(BattleSpritePackage),
                 D_800C2F4C[codes[i]][r].x, D_800C2F4C[codes[i]][r].y);
-            shade = D_800C2F4C[codes[i]][r].shade;
-            level = (shade & 0xFF) >> 1;
-            if (shade >= 0x2000) {
+            level = (D_800C2F4C[codes[i]][r].shade & 0xFF) >> 1;
+            if (D_800C2F4C[codes[i]][r].shade >= 0x2000) {
                 level = 0x10;
-                if (((u16 *)(g_BattleCommandQueue + rowOffset + 0x1C))[shade & 0xF] == 0) {
-                    level = (shade & 0xF0) >> 1;
+                if (((u16 *)(g_BattleCommandQueue + rowOffset + 0x1C))[D_800C2F4C[codes[i]][r].shade & 0xF] == 0) {
+                    level = (D_800C2F4C[codes[i]][r].shade & 0xF0) >> 1;
                 }
             }
             if (level != 0) {
@@ -478,6 +497,8 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
     return g_BattlePrimStartIndex;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008D598);
+
+
 
 
 
