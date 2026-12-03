@@ -1600,6 +1600,32 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
 // 113 insns / 67.93%, but the loop-2 compare gains an `andi v1,a1,0xff` and the nops move, so the
 // two preheader copies are paid for elsewhere. `u8 a, b;` with named ofsA/ofsB: same 64.98 / 448 /
 // 112 as the kept body.
+// PARKED 69.50% / 448 bytes / 112 insns (retail 456 / 114). NAMED RESIDUAL: the two
+// variable-home copies retail has and cc1 coalesces - `move t2,v0` (masked arg0 kept for
+// the tail `g_BattleActorCharIds[a]`) and `move t0,v0` (ofsA). WHY retail keeps the mask:
+// its loop 2 uses $a0 for `pEntry + i` (`addu a0,v0,a3`), so arg0's register is clobbered
+// in the loop and cc1 cannot re-derive `(u8)arg0` after it. In this body $a0 is free
+// precisely BECAUSE the masked value is not live (t2 falls to ofsB), so pEntry+i lands in
+// $a1, arg0 is re-masked in the loop's exit-branch delay slot, and the body comes out 2
+// insns short - a circle nothing in the source breaks: every spelling that keeps a named
+// ofsA/ofsB gets retail's six `lui at,%hi(g_BattleSlotRecords)/addu at,at,t0/lbu %lo(at)`
+// re-forms but loses the copies, and every index-inline spelling keeps `a` live but loses
+// the $at re-forms.
+// Measured this round (round 629, redo lane; all 448 / 112 unless noted):
+// - stored body re-measured: 64.98 (round 609/618 notes hold).
+// - `do { } while (0);` after `a = arg0;` and after `ofsA = ...`: 65.99 - the barriers are
+//   the only thing that moved the number, and they moved it by pinning the preheader.
+// - + a third barrier after `ofsB = ...`: 69.50 / 118 differing lines (THIS BODY).
+// - + a barrier after `D_800C48F0[0] = 0;`: 66.65.
+// - in-loop barriers (after the pEntry construction, after the `0xFF` test): neutral 69.50.
+// - record reads spelled inline with no pEntry local and no volatile: 62.83 / 436 / 109 -
+//   cc1 then CSEs the three constructions together and drops three loads.
+// NEXT HANDLE: $a0 used inside loop 2 for `pEntry + i` while ofsA stays a named offset.
+// Do not redo (rounds 452/465/551/560/570/588/609/618): cdk and 2.6.0 unit screens (cdk
+// drops six already-matched functions of the unit), permuter 4 min PERMUTER_NONE, __asm__
+// alias splits of g_BattleSlotRecords at 3 and 6 aliases, goto-back-edge loop spelling,
+// volatile on the later record reads, BattleSlotRecordByte routed (a real jal from here).
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
 /*
 s32 func_800877E0(s32 arg0, s32 arg1) {
     s32 o;
@@ -1617,8 +1643,11 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
         *(u16 *)(D_800C48EE + o) = 0xFFFF;
     }
     a = arg0;
+    do { } while (0);
     ofsA = a * 0x1C;
+    do { } while (0);
     ofsB = (u8)arg1 * 0x1C;
+    do { } while (0);
     *(u16 *)(D_800C48EC + 0) = *(u16 *)(D_800C3EBE + ofsA);
     *(u16 *)(D_800C48EE + 0) = *(u16 *)(D_800C3EC0 + ofsA);
     D_800C48F0[0] = 0;
@@ -1640,8 +1669,9 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
         res = 1;
     }
     return res;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
+}
+*/
+
 
 
 
