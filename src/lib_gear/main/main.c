@@ -2558,21 +2558,56 @@ INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF7F4);
 // bytes / 254 insns, and with u8 type 79.33% / 1020 / 255; both are worse
 // than the 996 / 249 above, and s32 type also spills flag1 to 56(sp) where
 // retail keeps it in $fp, so the body below stays as measured.
+// objdiff 83.20%, 1016 bytes / 254 insns against retail's 968 / 242. The park
+// this replaces read 79.40% / 996 / 249, so it is +3.8 points at 5 instructions
+// more; advancing pSkeleton in place instead of keeping a pJoint cursor measures
+// 81.98% / 1004 / 251 (closer in size, lower score).
+// The three changes carried over from func_801DF7F4 (all confirmed here too):
+// - `flags &= 0x1` ON THE PARAMETER, not a flag1 local: retail masks it in place,
+//   `andi $fp,$fp,0x1` at 0x3B2C, and $fp is the flags parameter itself.
+// - the INVERTED NULL test plus a two-pseudo pointer: retail tests `lw v0,-4(s1)`
+//   then copies `addu $a0,$v0,$zero` in the beqz delay slot and fills through
+//   $a0, exactly like the sibling.
+// - `pObject->opcode = pBytes[0]` BEFORE `pObject->type = type`, which is what
+//   puts retail's two loads (lbu opcode, lbu type) adjacent with one nop.
+// What is left, in the order it costs:
+// a. retail's frame is 0x78 with FIVE memory-resident values and a spilled pList
+//    (`sw $a0,0x10(sp)` at entry, reloaded at 0x10(sp) for every
+//    LibGearAllocJointObject call), pBytes at 0x18(sp), numRotFrames 0x20(sp),
+//    numTransFrames 0x28(sp), limit 0x30(sp), endFrame 0x38(sp), and the hoisted
+//    constant 1 in $a1 spilled to 0x48(sp) around the alloc call. The body here
+//    keeps more of those in registers, so the frame grows and the register set
+//    shifts; this is where the 12 extra instructions are.
+// b. `type` is a byte in retail (`lbu t0,0x88(sp)`, its incoming home, no copy);
+//    `s32 type` reads `lw`, `u8 type` makes gcc copy the parameter to a fresh
+//    slot (measured 79.33 / 1020 / 255 on the older body).
+// c. retail's joint cursor is the pSkeleton register itself: `addiu s1,a1,zero`,
+//    `addiu s1,s1,0x74` before the loop and `addiu s1,s1,0x7C` per iteration,
+//    with the object fields reached as -0x4(s1)/0x0(s1). A pJoint local costs a
+//    second register; advancing the parameter costs the in-place coalescing.
+// d. endFrame is read out of its stack slot for each fill (`lhu t0,0x38(sp)`),
+//    i.e. it is a memory variable, not a register one.
+// The channels themselves match retail arm for arm: the `andi 0x1`/`sltu` guard
+// (`sltu`, so both counters are u16), the `lhu`+`sh` rotation copy into the joint
+// at -0x20/-0x1E/-0x1C, the `lh`+`sw` translation copy at -0x18/-0x14/-0x10,
+// `sb $a1,-0x70/-0x6F` for doTransform/doRotate sharing the constant 1 with
+// inUse, and the `pData += 3` skip in each else arm.
 /*
-s32 func_801DFAC4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s32 flags, u8 type) {
+s32 func_801DFAC4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s32 flags, s32 type) {
     u16 numRotFrames;
     u16 numTransFrames;
     u16 count;
-    u16 frame;
+    u16 endFrame;
     u16 rotFrame;
     u16 transFrame;
     u16 blockFlags;
-    u8 flag1;
     u16* pKeyframe;
     u16* pData;
+    u8* pBytes;
     u8* pVertexBase;
-    u32 pVertex;
-    Temp3* pObject;
+    u8* pVertex;
+    JointObject* pObject;
+    JointObject* pLoaded;
     ModelJoint* pJoint;
     s32 i;
 
@@ -2582,7 +2617,7 @@ s32 func_801DFAC4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
         return 1;
     }
 
-    flag1 = flags & 0x1;
+    flags &= 0x1;
     numRotFrames = pBlock->numRotFrames;
     rotFrame = 0;
     count = pSkeleton->numChildren;
@@ -2591,14 +2626,13 @@ s32 func_801DFAC4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
     }
     numTransFrames = pBlock->numTransFrames;
     transFrame = 0;
-
-    frame = pBlock->endFrame;
-    if (flag1 == 0) {
-        frame--;
+    endFrame = pBlock->endFrame;
+    if (flags == 0) {
+        endFrame--;
     }
-
     blockFlags = pBlock->flags;
-    pKeyframe = (u16*)pBlock->keyframes;
+
+    pKeyframe = pBlock->keyframes;
     pData = pKeyframe + (numRotFrames + 1) * 3;
     pVertexBase = (u8*)pData;
     if (!(blockFlags & 0x1)) {
@@ -2610,17 +2644,19 @@ s32 func_801DFAC4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
 
     pJoint = pSkeleton;
     for (i = 0; i < count; i++) {
-        if (pKeyframe[0] != 0xFFFF) {
-            pObject = pJoint->pRotationObject;
-            if (pObject != NULL) {
-                if (pObject->type == 0xFF) {
-                    goto skipRot;
+        pBytes = (u8*)pKeyframe + 4;
+        if (pKeyframe[0] != LIBGEAR_JOINT_INDEX_NONE) {
+            pLoaded = (JointObject*)pJoint->pRotationObject;
+            if (pLoaded != NULL) {
+                pObject = pLoaded;
+                if (pObject->type == LIBGEAR_JOINT_OBJECT_TYPE_NONE) {
+                    goto skipRotation;
                 }
             } else {
-                pObject = LibGearAllocJointObject(pList);
+                pObject = (JointObject*)LibGearAllocJointObject(pList);
             }
 
-            if (!(blockFlags & 0x1) && i != 0 && (u16)rotFrame < numRotFrames) {
+            if (!(blockFlags & 0x1) && i != 0 && rotFrame < numRotFrames) {
                 pJoint->rotation.vx = *pData++;
                 pJoint->rotation.vy = *pData++;
                 pJoint->rotation.vz = *pData++;
@@ -2631,37 +2667,37 @@ s32 func_801DFAC4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
 
             if (pObject != NULL) {
                 pObject->inUse = 1;
-                pObject->loops = flag1;
+                pObject->loops = flags;
+                pObject->opcode = pBytes[0];
                 pObject->type = type;
-                pObject->opcode = ((u8*)&pKeyframe[2])[0];
                 pObject->curFrame = 0;
-                pObject->endFrame = frame;
-                pVertex = (u32)(pVertexBase + pKeyframe[0]);
-                *(u32*)&pObject->startX = pVertex;
-                *(u32*)&pObject->startZ = pVertex;
-                pJoint->pRotationObject = pObject;
+                pObject->endFrame = endFrame;
+                pVertex = pVertexBase + pKeyframe[0];
+                pObject->value.step.pScript = pVertex;
+                pObject->value.step.pCursor = pVertex;
+                pJoint->pRotationObject = (Temp3*)pObject;
             }
         } else {
-        skipRot:
-            if (!(blockFlags & 0x1) && i != 0 && (u16)rotFrame < numRotFrames) {
+        skipRotation:
+            if (!(blockFlags & 0x1) && i != 0 && rotFrame < numRotFrames) {
                 pData += 3;
                 rotFrame++;
             }
         }
 
         pKeyframe++;
-
-        if (pKeyframe[0] != 0xFFFF) {
-            pObject = pJoint->pTranslationObject;
-            if (pObject != NULL) {
-                if (pObject->type == 0xFF) {
-                    goto skipTrans;
+        if (pKeyframe[0] != LIBGEAR_JOINT_INDEX_NONE) {
+            pLoaded = (JointObject*)pJoint->pTranslationObject;
+            if (pLoaded != NULL) {
+                pObject = pLoaded;
+                if (pObject->type == LIBGEAR_JOINT_OBJECT_TYPE_NONE) {
+                    goto skipTranslation;
                 }
             } else {
-                pObject = LibGearAllocJointObject(pList);
+                pObject = (JointObject*)LibGearAllocJointObject(pList);
             }
 
-            if (!(blockFlags & 0x2) && i != 0 && (u16)transFrame < numTransFrames) {
+            if (!(blockFlags & 0x2) && i != 0 && transFrame < numTransFrames) {
                 pJoint->translation.x = *(s16*)pData++;
                 pJoint->translation.y = *(s16*)pData++;
                 pJoint->translation.z = *(s16*)pData++;
@@ -2671,19 +2707,19 @@ s32 func_801DFAC4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
 
             if (pObject != NULL) {
                 pObject->inUse = 1;
-                pObject->loops = flag1;
+                pObject->loops = flags;
+                pObject->opcode = pBytes[1];
                 pObject->type = type;
-                pObject->opcode = ((u8*)&pKeyframe[2])[1];
                 pObject->curFrame = 0;
-                pObject->endFrame = frame;
-                pVertex = (u32)(pVertexBase + pKeyframe[0]);
-                *(u32*)&pObject->startX = pVertex;
-                *(u32*)&pObject->startZ = pVertex;
-                pJoint->pTranslationObject = pObject;
+                pObject->endFrame = endFrame;
+                pVertex = pVertexBase + pKeyframe[0];
+                pObject->value.step.pScript = pVertex;
+                pObject->value.step.pCursor = pVertex;
+                pJoint->pTranslationObject = (Temp3*)pObject;
             }
         } else {
-        skipTrans:
-            if (!(blockFlags & 0x2) && i != 0 && (u16)transFrame < numTransFrames) {
+        skipTranslation:
+            if (!(blockFlags & 0x2) && i != 0 && transFrame < numTransFrames) {
                 pData += 3;
                 transFrame++;
             }
