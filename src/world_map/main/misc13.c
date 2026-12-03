@@ -916,6 +916,14 @@ s32 WorldMapGetTileShapeAxisDirection(WorldMapPos* p, WorldMapPos* pPos, WorldMa
 // subu v0,v0,v1), this build ties the x axis to the SUBTRAHEND and gives the z axis a
 // fresh dest from a0. One whole-function allocation decision, see levers.md
 // qty_compare / a-lreg-dump-gives-the.
+// Round 610 re-measured: 98.21% (112 bytes = retail's 112; 28 insns both). Retried this
+// round: both diffs up front then both abs then both sums = 54.11% / 100 bytes / 25 insns
+// (cross-jumps the two axes), so the structure above stands. Residual unchanged: retail
+// ties each subu dest to its MINUEND (lw v0,0(a0); subu v0,v0,v1, and for z it reuses the
+// dead v0 for the load), this build ties x to the SUBTRAHEND (lw v1,0(a0); subu v0,v1,v0)
+// and gives z a fresh v0 with p0->z in the dead a0. Caller-saved qty_compare tie inside
+// one block, see levers.md qty_compare / a-lreg-dump-gives-the; permuter already run
+// twice on it (nothing). Do not hand-iterate.
 /*
 s32 func_80094154(WorldMapPos* p0, WorldMapPos* p1) {
     s32 dx;
@@ -935,6 +943,8 @@ s32 func_80094154(WorldMapPos* p0, WorldMapPos* p1) {
     return SquareRoot0(sum);
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80094154);
+
+
 
 
 
