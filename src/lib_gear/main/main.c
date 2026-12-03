@@ -4303,58 +4303,49 @@ void LibGearPlayAnimationScript(Model* pModel, Temp7* pEntry, s32 arg2) {
 }
 
 // Returns a sound-bank base id (record field 0x14) selected by `type`, or 2 for
-// an unknown type. Best 71.67% (88 bytes against retail's 108, 22 insns of 27).
-// RESIDUAL, named: retail keeps THREE copies of the `lhu 0x14 / sll 16` tail, in
-// the block order [test0][arm 0][test1 beq arm 1][test2 bne exit][arm 2][shared
-// tail: lhu/sll, reached by arm 0's `j` AND arm 2's fall-through][arm 1, its own
-// full lw/lw/lhu/sll copy][jr ra], and its `bnez $a1` delay slot is a `nop`.
-// In every spelling here gcc 2.6.0 cross-jumps arm 0 and arm 2 INTO arm 1's copy
-// instead - its merge target is the function's LAST matching block - so the body
-// is 5 insns (20 bytes) short and the `bnez` slot takes the next test's
-// `li v0,1` in place of the nop. Measured, all 88 bytes unless noted: three
-// separate `return`s in an 0,1,2 `if` chain 61.93; one `pTexture` local and one
-// return in 0,2,1 order 64.59 (also the wrong test order); `if (type != 0) {
-// nested } else {...}` 0.00 at 96; the same nested 0,1,2 form 54.41 at 96; the
-// body below 71.67 - the only shape that reproduces retail's test ORDER and
-// POLARITY (beq for type==1, bne for type==2, arm 1 emitted last), and what the
-// residual above is measured on; duplicating the tail into each arm as well
-// measures the same 71.67. A `switch` on type is 19.74 (case bodies emitted in
-// source order with break jumps). Screened identical (71.67) under
-// gcc-2.7.2-cdk, so the tail split is not a compiler choice. A probe sweep tried
-// to make arm 1's tail rtx-different before jump.c runs - `& 0xFFFF` on the
-// field, `* 0x10000`, `(x << 8) << 8`, a `u32` id local, a `u16*` alias, and a
-// `goto` label placed inside arm 2's then-body that arm 0 jumps to - and every
-// one compiles to the same 20 insns with the survivor at arm 1's copy, so cse
-// and combine fold them all ahead of the merge. Round 550 added two shapes
-// adapted from its matched battle twin (BattleGetSoundBankId, battle/misc24, whose
-// 4th `type == 3` arm returns a full expression and is what keeps ITS shared tail
-// from swallowing arm 1): arm 0 as `return g_BattleSoundBankMain->angle << 16;`
-// with one pTexture local for arms 1/2 and an `else return 2;` 61.93 (gcc merges
-// arm 1 into the tail and keeps arm 2's block), and the same with arm 1 as a
-// full-expression return and arm 0 assigned 61.93, byte-identical output. So the
-// 4th arm is load-bearing in the twin and its absence here is the wall, not a
-// spelling - levers.md d-crossjump-survivor-is-the-last records this stub BLOCKED.
-// Round 591 measured the one arm-1 shape the list above did not have: arm 1 as a
-// full-expression `return ((Temp8*)pModel->pSoundBank1)->pStartPixels->angle << 16`
-// INSIDE the nested form (arm 0 assigned, the shared tail after the chain) - the
-// same 71.67% / 88 bytes / 22 insns, and again the survivor is arm 1's copy at the
-// end with arm 0 jumping into its `lhu` and arm 2 into its `lw 0x8`.
+// an unknown type. Best 94.07% (104 bytes against retail's 108, 26 insns of 27).
+// ONE residual, named: retail's entry `bnez $a1` delay slot is a `nop`; this build
+// steals the next block's `li v0,1` into it, so the body is 4 bytes short.
+// The structure is settled and is what the 94.07 is measured on: retail's block
+// order is [arm 0, `goto` tail][test type != 1, beq arm 1][test type == 2, bne
+// exit][arm 2 pointer loads][shared tail: lhu // 0x14, sll 16, j epilogue][arm 1
+// pointer loads, its own tail copy][jr ra], i.e. arm 1's body is emitted last and
+// its tail is a SECOND copy of the shared one. The load-bearing part is that the
+// two copies must be RTL-unequal: with both written as `pBank->angle << 16`
+// jump.c merges all three copies into the last block (71.67% / 88 bytes /
+// 22 insns), and the `goto` label that puts the shared tail between the arms does
+// not stop it. Reading arm 1's field through a volatile u16 pointer keeps them
+// apart and is what reaches 94.07; that spelling is a PROBE, not shippable source
+// - a realistic spelling that keeps the tails unequal was not found. Earlier
+// rounds, all at 71.67 / 88 bytes unless noted: three separate returns in an 0,1,2
+// chain 61.93; one pTexture local with a single return in 0,2,1 order 64.59 (wrong
+// test order too); `if (type != 0) { nested }` 0.00 at 96; the same nested form
+// 0,1,2 54.41; a `switch` on type 19.74; arm 0 as a full-expression return with a
+// pTexture local for arms 1/2 and an `else return 2;` 61.93; arm 1 as a
+// full-expression return 61.93; & 0xFFFF, * 0x10000, (x << 8) << 8, a u32 id
+// local and a u16* alias all fold to the same body. Preset legs closed this round
+// on the 94.07 body: gcc-2.7.2-cdk -O2 -G0 also 94.07, so the missing nop is not
+// a compiler version. A return-type lever does not apply: the function already
+// returns s32 and every arm sets v0.
 /*
 s32 func_801E5CD8(Model* pModel, s32 type) {
-    Temp8* pTexture;
+    Temp8* pBank;
 
     if (type == 0) {
-        pTexture = g_BattleSoundBankMain;
+        pBank = g_BattleSoundBankMain;
+        goto sharedTail;
     } else if (type != 1) {
         if (type == 2) {
-            pTexture = ((Temp8*)pModel->pSoundBank2)->pStartPixels;
+            pBank = ((Temp8*)pModel->pSoundBank2)->pStartPixels;
         } else {
             return 2;
         }
+    sharedTail:
+        return pBank->angle << 16;
     } else {
-        pTexture = ((Temp8*)pModel->pSoundBank1)->pStartPixels;
+        pBank = ((Temp8*)pModel->pSoundBank1)->pStartPixels;
+        return *(volatile u16*)&pBank->angle << 16;
     }
-    return pTexture->angle << 16;
 }
 */
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E5CD8);
