@@ -449,6 +449,14 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E78C8);
 // make the switch arms reuse the loop's +0x80 instead of recomputing it per arm.
 // The addu operand order in the arms is base-first in retail (addu v0,a3,v1) and
 // offset-first here (addu v0,v1,a0) - the plain `records[index]` spelling; not chased.
+// Dead ends carried over from rounds 111/488/501 (all re-measured on the old body,
+// all still true shape-wise): a `RECT* pRect` alias for the rect stores folds back to
+// the plain symbol store + la (byte identical, 948 / 237); the rect1 x expression must
+// stay `index * 4 + 0x140 - (index / 0x10) * 0x40` (the other association emits
+// addiu +320); the preset is not the cause (2.7.2 80.35, 2.7.2-cdk 79.11, 2.6.0 on the
+// unit's flags = the body here, so XenoMenu260 is right); a single `uv`-style local
+// shared by the loop and all six arm stores closes the per-arm recompute but rotates
+// the whole plan (78.99 / 936).
 /*
 // Scratch upload block at 0x801EA8C0: the CLUT a save chunk's icon is copied into
 // and the RECTs it and the chunk's texture blocks are uploaded to.
