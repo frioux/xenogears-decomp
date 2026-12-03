@@ -1635,6 +1635,9 @@ Round 427 corrected the mechanism above with a 15-variant `cc1_probe` on a stand
 
 ## division mfhi/mflo
 
+- id: an-abs-difference-squared-twice-is-a-ternary-assigned-to-the-sum | keywords: mult, mflo, abs, subu, bgez, ternary, square, distance
+  **A SECOND `mult` IN EACH `bgez` ARM WITH THE `mflo` IN THE ASSIGNMENT'S OWN TARGET IS AN `x < 0 ? (b - a) * (b - a) : x * x` TERNARY, NOT AN `if (x < 0) x = -x;` - and it is what puts the FIRST product's `mflo` immediately after its arm (`dist = <ternary>` makes the product land in dist's register, which is live across the next axis) while the SECOND gets a scratch addend register (`dist += <ternary>`)** (round 630, battle/main/misc12 func_80084854, XenoBattle260 = gcc-2.6.0: 91.30% / 556 bytes / 139 insns -> 94.88% / 552 / 138 = retail's exact size, 51 -> 12 differing lines, with the two axes sharing one pair of u16 locals and one difference local). Retail is `subu v1,a0,v0 / bgez v1,L / mult v1,v1 / subu v0,v0,a0 / mult v0,v0 / L: mflo a0` twice; the `if (d < 0) d = b - a;` spelling emits the same two `subu`s but cc1 DEFERS the first `mflo` past the whole next axis' load cluster (+1 instruction), and `if (d < 0) d = -d;` emits `negu` and costs another. Sharing the locals across the two axes is safe here (the shared pair is what gives the register roles) as long as the second axis' index is read through a separate byte local, or cc1 CSEs the two axes into one index triple and the body comes up 5 instructions short (83.33%).
+
 symptoms: div/mfhi/mflo or mult/srl sequence differs
 try: div mfhi mflo mult
 - id: a-mult-and-mflo-separated-by-a-whole-intervening-block-is-a-staged-product-not-the-scheduler | keywords: mult, mflo, gap, scheduler, staged, temporary, latitude, park

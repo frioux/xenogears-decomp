@@ -1163,39 +1163,35 @@ u8 BattleBuildTargetCandidateList(u8 arg0) {
     return g_BattleTargetCandidates[0];
 }
 
-// 91.30%: 556 bytes / 139 insns against retail's 548 / 137 (the old park here was 87.82 / 536).
-//    Round 490 closed the old residual 1, the second axis' index re-form: give the candidate
-//    byte its own local. `slot = *p;` placed between the dx block and `dist = dx * dx`, with
-//    the x axis reading `D_800C3EBE[slot].x`, is a different tree from the y axis' `*p`, so cc1
-//    stops CSE-ing the multiply across the `if (dx < 0)` join and emits retail's lbu / nop /
-//    sll / subu / sll. The permuter found it (1360 -> 1200 on its own metric) and the same edit
-//    is what a programmer would write: one read of the candidate's slot.
-//    With the two loaded u16 values in locals (`a`, `b`, `if (dx < 0) dx = b - a;`) the y arm
-//    is retail's shape as well: subu / bgez / mult in the delay slot / reversed subu / mult,
-//    i.e. no negu.
-//    Measured and rejected: `slot` used for BOTH axes (86.87 - cc1 merges the two index trees
-//    again); the a/b locals on the x axis as well (87.38 at 138 insns / 552 bytes: retail's
-//    instruction count, but the allocator then gives the y product another register and the
-//    permuter scores it 1260 against this body's 1200); `result = slot` (91.01, retail reloads
-//    with lbu s5,0(s1)); `-dx` kept on both axes (91.01, emits negu). A second permuter run's
-//    only candidate hoisted `result = *p;` above the switch, which drops the dist-below-best
-//    guard, so it is wrong code and was rejected.
-//    What is left: (a) retail materialises the y product with mflo a0 right after the y arm and
-//    this body defers it past the x loads, which costs one nop (+4 bytes); (b) the y loads land
-//    in v1 where retail has v0, so the reversed subu reads subu v0,v1,a0 instead of
-//    subu v0,v0,a0; (c) sltu against retail's slt on the loop test - cc1_probe.sh shows cc1
-//    2.6.0 emits sltu for a pointer comparison, so retail's signed test cannot be spelled from
-//    the pointer loop without a cast; (d) the prologue emits the la s1 group before the
-//    arg0-derived invariants where retail has it after them. The preset is right: gcc 2.7.2
-//    scores 86.62 on this body against 2.6.0's 91.30 (the unit's XenoBattle260).
-//    Round 504 re-measured it and closed nothing, but narrowed three of the four: the x axis written
-//    as ONE named self value plus an inline candidate read (`b = D_800C3EBE[arg0].x; dy =
-//    D_800C3EBE[slot].x - b; if (dy < 0) dy = b - D_800C3EBE[slot].x;`) compiles BYTE-IDENTICALLY
-//    to the a/b-on-both-axes form (87.38, 552 bytes / 138 insns), so the second local is not the
-//    residual; dropping `slot` and reading `*p` inline on both axes is 83.33 / 532 bytes / 133
-//    insns, five instructions short - `slot` is load-bearing. cc1's own .s
-//    (build/src/battle/main/misc12.c.s, BEFORE maspsx) already emits the y product's `mflo` after
-//    the x load cluster, so (a) is cc1's ordering, not a maspsx hazard-nop artifact.
+// 94.88%: 552 bytes / 138 insns = retail's exact size, 12 differing lines (the park this
+//    replaces was 91.30 / 556 / 139; the one before it 87.82 / 536).
+//    THE SHAPE THAT CLOSED THE DISTANCE BLOCK is the ternary square, written once per axis over
+//    one shared pair of u16 locals and one shared difference local:
+//      dy = a - b; dist = dy < 0 ? (b - a) * (b - a) : dy * dy;
+//      slot = *p; a = D_800C3EBE[slot].x; b = D_800C3EBE[arg0].x;
+//      dx = a - b; dist += dx < 0 ? (b - a) * (b - a) : dx * dx;
+//    Two mults per axis with the mflo in the ASSIGNMENT's own target is the tell: `dist = <that
+//    ternary>` gives retail's mult / subu / mult / mflo a0 with the y product in a0 (it is dist's
+//    register and it is live across the x axis, which is why the x axis' candidate load lands in
+//    a1 and not a0), while `dist += <that ternary>` gives the x product `mflo v0` as an addend
+//    temp. The `if (d < 0) d = -d;` spellings emit negu instead, and `if (d < 0) d = b - a;` makes
+//    cc1 defer the y mflo past the whole x load cluster. `slot = *p;` is still load-bearing
+//    (round 490): read through the shared a/b pair, both axes CSE to ONE lbu plus one index
+//    triple and the body comes out 133 insns.
+//    Measured and rejected on the way: one shared difference local for both axes, 83.33 / 532 /
+//    133; per-axis u16 locals with `dist = dy*dy;` before the x axis, 83.33 at the same bytes;
+//    per-axis locals with the x axis spelled `if (dx < 0) dx = e - c;`, 87.38 / 552 / 138; a
+//    `for (;;)` loop with `if (!(p < D_800C3E9B)) break;` at the bottom, 93.43 - the increment
+//    drops into the bnez delay slot instead of sitting after the lbu.
+//    WHAT IS LEFT, 12 lines:
+//    (1) the prologue emits the la s1 group right after `move s5,a0` where retail has it after
+//    `andi s2,a1,0xff`. The four callee-saved inits carry the same registers and the same values
+//    on both sides, so this is the order in which cc1 emits the source init against the three
+//    loop.c-hoisted invariants (andi s4, the s3 slot offset, andi s2), not an allocation
+//    question. Spelling those invariants in the source needs a pointer local, which loses
+//    retail's `lui at / addu at,at,s3` addressing.
+//    (2) sltu against retail's slt on the pointer loop test: cc1 2.6.0 emits sltu for a pointer
+//    comparison, so retail's signed test cannot be spelled from a u8 pointer walk.
 /*
 u8 func_80084854(u8 arg0, u8 arg1) {
     u8 *p;
@@ -1246,17 +1242,13 @@ u8 func_80084854(u8 arg0, u8 arg1) {
             if (flag != 0) {
                 a = D_800C3EBE[*p].y;
                 b = D_800C3EBE[arg0].y;
-                dx = a - b;
-                if (dx < 0) {
-                    dx = b - a;
-                }
+                dy = a - b;
+                dist = dy < 0 ? (b - a) * (b - a) : dy * dy;
                 slot = *p;
-                dist = dx * dx;
-                dy = D_800C3EBE[slot].x - D_800C3EBE[arg0].x;
-                if (dy < 0) {
-                    dy = -dy;
-                }
-                dist += dy * dy;
+                a = D_800C3EBE[slot].x;
+                b = D_800C3EBE[arg0].x;
+                dx = a - b;
+                dist += dx < 0 ? (b - a) * (b - a) : dx * dx;
                 if (dist < best) {
                     best = dist;
                     result = *p;
@@ -1267,6 +1259,7 @@ u8 func_80084854(u8 arg0, u8 arg1) {
     return result;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc12", func_80084854);
+
 
 
 
