@@ -2048,6 +2048,32 @@ extern MATRIX D_800AFC30;
    register number or a two-slot schedule (retail's `addiu a0,s2,-0x6C` fills the
    `lw v0,36(v0)` load slot where this body has a nop and the addiu later).
 */
+// R607 park: 96.22% / 1808 bytes / 452 insns = retail 1804/451 PLUS ONE (unlinkable until the nop below is filled).
+//    NEW LEVER, measured this round: case 2's arm is now INSTRUCTION-EXACT
+//    (sh vx / lui+lw g_FieldActors / nop / addu / lw / nop / lhu / sh vz / j / sh vy).
+//    What produced it: retail's global reload sits BETWEEN the two zero stores, which
+//    no straight-line statement order emits because cc1 emits the whole vy chain before
+//    the stores. An empty do-while between `rotation.vx = 0` and the vy statement is a
+//    block boundary that keeps the reload from being hoisted above the vx store:
+//    `vx = 0; do { } while (0); vy = g_FieldActors[...].hideModeParam; vz = 0;`.
+//    (Source order vx,vz,vy scores 95.87/1804/451 - retail's exact size - with case 2's
+//    two zero stores in the wrong place; vx,vy,vz WITHOUT the barrier is 95.42/1804/451.
+//    So the barrier is the load-barrier lever h-an-empty-do-while applied to a GLOBAL
+//    RELOAD, not to a following test.)
+//    THE ONE SURVIVING INSTRUCTION: the rotate block. Retail's t[1] group is
+//    `lw v0,36(v0) / addiu a0,s2,-0x6C / sw v0,120(s3)` - the CompMatrix a0 (=
+//    &g_Scene.worldRotationMatrix, derived as s2-0x6C off &g_FieldActors) fills that
+//    load-delay slot. Our body puts the same addiu in the t[2] base-load slot instead
+//    and leaves a nop after the t[1] value load => 452. Everything else in the rotate
+//    block, the head, the two loops and the tail is unchanged from 95.87.
+//    Measured dead this round (all on the body above): pSourceMatrix = &g_Scene.worldRotationMatrix
+//    as its own statement before the t[1] store is copy-propagated (byte-identical);
+//    the same with a barrier after it; dropping the barrier between t[1] and t[2] is
+//    94.54/1800/450 (one SHORT); an s16 temp local for the case-2 hideModeParam is
+//    byte-identical to the inline expression.
+//    Head is still a pure reorder (lui v1,0x7fff/ori adjacent and the minHeight store
+//    first, where retail splits lui a0 off right after the jal, stores minHeight after
+//    the pVertices load in $a0); (a) of the older note is closed.
 /*
 s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight, VECTOR* pNormal) {
     FieldPolyCheckScratch* pScratch;
@@ -2077,8 +2103,10 @@ s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int 
         goto rotate;
     case 2:
         pScratch->rotation.vx = 0;
-        pScratch->rotation.vz = 0;
+        do {
+        } while (0);
         pScratch->rotation.vy = g_FieldActors[actorIndex].pActorData->hideModeParam;
+        pScratch->rotation.vz = 0;
         goto rotate;
     case 3:
         pScratch->rotation.vx = 0;
@@ -2202,9 +2230,10 @@ setMatrices:
     *pHeight = pScratch->minHeight;
     FieldFreeScratchpad(sizeof(FieldPolyCheckScratch));
     return 0;
-}
-*/
+}*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80083288);
+
+
 
 
 
