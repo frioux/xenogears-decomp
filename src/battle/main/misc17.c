@@ -1159,6 +1159,19 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092784);
 //    one address), so a perfect body still needs check_bin.sh, not objdiff.
 //    RAW: g_BattleCommandQueue[i + 0x2C4] indexes a byte 0x2C4 into a BattleCommandQueueState
 //    (misc1.c defines that struct in its own .c; a header move would fix the spelling).
+// ROUND 583: re-measured 93.92% / 1336 bytes / 334 insns (retail's exact size), frame 0x38 against retail's 0x30.
+// The whole residual is the pitch: retail rematerialises lui v0,0x20 per iteration in the add pair, this body
+//    hoists 0x200000 into $s4, which pushes arg1 from $s4 to $s5, makes the frame 0x38, and produces the 16 addu
+//    v1,v1,v0 tail operand orders and the two tail li orders as side effects. Two mechanisms measured dead this
+//    round, both still hoisting the constant:
+// 1. (0x2A << 16) + i * (0x20 << 16) written inline at both call sites (no accumulator): gcc 2.6.0 does NOT
+//    strength-reduce a multiply by a power of two, it emits sll s1,s0,0x15 + lui + addu + sra per iteration -
+//    92.12% / 1320 bytes / 330 insns. So retail's add pair is a front-end += accumulator, not a giv.
+// 2. the two += split into the two blocks (x1's add before the if, x2's after) so each constant has ONE use:
+//    still hoisted - 92.99% / 1332 / 333.
+// move_movables runs before strength_reduce, so a front-end accumulator's invariant constant is always a movable;
+//    only register pressure can make reload rematerialise it instead, so this is the pressure-artifact class in
+//    levers.md (a-loop-invariant-compare-constant-that-retail-materialises-inside-the-loop), not a spelling.
 /*
 void func_80092B74(u8 arg0, u8 arg1) {
     BattleGraphicsWork *pWork;
