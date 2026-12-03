@@ -699,6 +699,34 @@ void BattleSetTextColor(s32 arg) {
 //    a QI local in the ELSE arm separates the arms' constants and gives retail's 128 bytes / 32 insns but 93.59%, because
 //    reorg then hoists the IF arm's materialisation into the delay slot and leaves the else arm's in its block (the mirror
 //    of retail). Store order blue/red/green and the arm order are insensitive. THE MISSING INSTRUCTION is a THIRD 0xFF materialisation: retail has li v0 in the branch delay slot for the ELSE arm, a separate li v0 for sb blue inside the if arm, and li v1 as the subtraction base; ours shares one constant across the arms so the delay-slot li also serves the if arm's store. The two arms each owned a 0xFF object in the original, which no single-source-constant body reproduces: gcc merges a literal 0xFF with a white local for a QI store.
+// best 96.88% / 124 bytes / 31 insns, four spellings re-measured this round (retail is 128 / 32, so it cannot link).
+//    NAMED RESIDUAL: ONE MISSING `li v0,0xff`, and it is a count of SOURCE OBJECTS, not a spelling. Retail has
+//    THREE 0xFF materialisations - the else arm's in the beqz delay slot (v0), blue's own inside the if arm right
+//    before `sb v0,blue` (v0), and the subtraction base (v1, at the subu) - while ours has TWO: the entry local
+//    `white`'s ori (stolen into the delay slot by reorg) serves BOTH the else arm and the blue store, and white is
+//    then reloaded into v1 as the subu base. Nothing clobbers v0 between the branch and the blue store, so retail's
+//    blue li cannot be a reload of the delay-slot value: the original had a second 0xFF object in the if arm, and
+//    gcc folds a literal 0xFF into the white local's live register for a QI store (cse), which is why it merges.
+//    Measured this round on the same body, everything else kept exact:
+//       blue literal 0xFF and both subtractions literal: 75.47% / 124 / 31 - cc1 narrows `0xFF - x` for a u8 store
+//         to `nor v0,zero,v0` and sinks the plain mask load below the volatile one;
+//       blue literal 0xFF, subtractions `white - ...`: 87.66% / 124 / 31 - the blue li does land at retail's
+//         position but takes v1, and the subu base's copy then REUSES that v1 (still that one li short); the plain
+//         mask read is also hoisted above the volatile one, so the two loads are no longer adjacent;
+//       `u8 white = 0xFF;` at entry with blue = white: 83.59% / 120 / 30;
+//       blue literal 0xFF plus an SI intermediate for each colour (`color = 0xFF - channelMask * 20;` then
+//         `g_BattleTextRed = color;`, the SI step defeating the `nor` fold): 87.19% / 124 / 31 - and this is the
+//         closest shape measured: retail's `li v0,0xff` at the blue store DOES appear, and the only remaining
+//         insertion is the subu base, which then reuses the else arm's constant (the allocator hands it $a1,
+//         which nothing clobbers) instead of retail's separate `li v1,0xff` (retail's else constant sits in $v0
+//         and the if path's blue store plus sll chain destroy it, forcing the reload). So the last 4 bytes are
+//         the register the ELSE arm's 0xFF gets: $v0 (with a paid reload) in retail, $a1 (reused) here.
+//    Earlier rounds, insensitive (do not re-spend): store order blue/red/green, arm order, declaration order,
+//    `volatile` or an `__asm__` alias on the second mask read (pins the load below the store), plain/plain (76.72,
+//    one load, one mul chain), and a QI local in the ELSE arm (retail's 128 / 32 but 93.59, because reorg then
+//    steals the IF arm's li into the delay slot - the mirror of retail). The mixed spelling (volatile first read
+//    pinned at its statement, plain second read free to hoist above the blue store) is the only shape that makes
+//    the two mask loads adjacent in retail's v1-then-a0 order, so it stays.
 /*
 void func_8007EE68(s32 arg) {
     s32 white = 0xFF;
@@ -717,6 +745,8 @@ void func_8007EE68(s32 arg) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EE68);
+
+
 
 
 
@@ -755,6 +785,24 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EE68);
 //    (`for (i = 0, pFilter = D_80092874, pRecord = D_80091964; i < 0x31; i++, pFilter++, pRecord++)`, the round-453
 //    preheader lever) gives back the indexed body's stream exactly at 89.86%. So the source order of the initialisers
 //    does not decide the la/lw pair (round 480's finding), and the parked indexed body stays the best at 90.45%.
+// best 90.45% / 204 bytes = retail's EXACT size / 51 insns (re-measured this round from the indexed body).
+//    NAMED RESIDUAL: ONE cause behind all 18 differing rows - the loop's two cursors have their $a0/$a1 ROLES
+//    SWAPPED. Retail keeps the FILTER cursor in $a1 (`lh v0,4(a1)`, walked by `addiu a1,a1,32`) and the record
+//    base in $a0 (`sw a0,0(v0)`, walked by `addiu a0,a0,12`); ours is the exact mirror (`lh v0,4(a0)`,
+//    `addiu a0,a0,32`, `sw a1,0(v0)`, `addiu a1,a1,12`), and the entry block follows the same swap: ours emits
+//    `lui/addiu a1` (the `la` of the record base) before `lui/lw a0` (the filter pointer load) and puts
+//    `move a3,v0` after both address computations where retail has it right after the jal.
+//    This is lever an-symbol-address-is-always-hoisted-above-the-load-in-the-preheader (round 480, this exact
+//    function): cc1 ALWAYS emits the `la` of a symbol address first and hands the first-created pseudo $a1, so
+//    retail's reverse pair cannot be typed from C. Measured dead on this body in earlier rounds (all 90.10-90.45
+//    at 204 / 51 with the identical stream): which initialiser is written first, either declaration order, the
+//    address initialiser moved below the two global stores, `g_BattleEntries = pQueue = HeapAlloc(...)` as one
+//    chained statement, and the explicit pointer-walk body (89.71 - the `la` does leave the front of the block,
+//    but the hand-out rotates the other way: record la, then `move i,zero`, then the filter `lw`). A comma-init
+//    `for` preheader (round 453 lever) gives 89.86. gcc-2.6.0 is the identical 90.45, cdk 77.49, -G0 does not
+//    compile. The indexed body is kept because it is the realistic form (two typed tables, no casts).
+//    Free knob worth keeping: `i = 0;` above the HeapAlloc call makes the counter live across the call and costs
+//    a callee-saved register (77.63 / 212 / 52), so the counter is initialised after the call.
 /*
 void func_8007EEE8(s32 arg) {
     s32 i;
@@ -776,6 +824,8 @@ void func_8007EEE8(s32 arg) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EEE8);
+
+
 
 
 
