@@ -1954,40 +1954,37 @@ s32 BattleFreeBlock(BattleBlockPool* pPool, BattleBlock* pBlock) {
 //       flagA=s8, 0xFF=s6, endFrame=s7, and pSprites keeps a second register
 //       ($s5) alive across the preheader where retail walks s0 itself.
 //    lib_gear's identical func_801DF7F4 is parked too. */
-/*
-s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData* pData, u32 flags,
-                  u32 tag) {
+s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, u32 tag) {
     BattleBlock* pBlock;
+    BattleBlock* pLoaded;
     u16 countA;
     u16 limit;
     u16 countB;
     u16 animFlags;
     u16 endFrame;
-    u16* pFrame;
     u8* pTable;
     u8* pBytes;
-    u32 flagA;
     mem_addr pValue;
     s32 i;
 
-    if (pData->unk06 != 0) {
+    if (((BattleAnimData*)pFrame)->unk06 != 0) {
         BattleFreeAllSpriteBlocks(pPool, pSprites);
-        func_800A1B50(pSprites, pData);
+        func_800A1B50(pSprites, pFrame);
         return 1;
     }
-    flagA = flags & 1;
-    countA = pData->countA;
+    flags &= 1;
+    countA = ((BattleAnimData*)pFrame)->countA;
     limit = pSprites->count;
-    countB = pData->countB;
+    countB = ((BattleAnimData*)pFrame)->countB;
     if (countA + 1 < limit) {
         limit = countA + 1;
     }
-    endFrame = *(u16*)((u8*)pData + 2);
-    if (flagA == 0) {
+    endFrame = *(u16*)((u8*)pFrame + 2);
+    if (flags == 0) {
         endFrame--;
     }
-    animFlags = pData->flags;
-    pFrame = (u16*)((u8*)pData + 0x18);
+    animFlags = ((BattleAnimData*)pFrame)->flags;
+    pFrame += 12;
     pTable = (u8*)pFrame + (countA + 1) * 6;
     if (!(animFlags & 1)) {
         pTable += countA * 6;
@@ -1998,8 +1995,9 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData
     for (i = 0; i < limit; i++) {
         pBytes = (u8*)pFrame + 4;
         if (pFrame[0] != 0xFFFF) {
-            pBlock = pSprites->p70;
-            if (pBlock != NULL) {
+            pLoaded = pSprites->p70;
+            if (pLoaded != NULL) {
+                pBlock = pLoaded;
                 if (pBlock->tag == 0xFF) {
                     goto next1;
                 }
@@ -2008,9 +2006,9 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData
             }
             if (pBlock != NULL) {
                 pBlock->inUse = 1;
-                pBlock->flags = flagA;
-                pBlock->tag = tag;
+                pBlock->flags = flags;
                 pBlock->opcode = pBytes[0];
+                pBlock->tag = tag;
                 pBlock->curFrame = 0;
                 pBlock->endFrame = endFrame;
                 pValue = (mem_addr)(pTable + pFrame[0]);
@@ -2028,8 +2026,9 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData
     next1:
         pFrame++;
         if (pFrame[0] != 0xFFFF) {
-            pBlock = pSprites->p74;
-            if (pBlock != NULL) {
+            pLoaded = pSprites->p74;
+            if (pLoaded != NULL) {
+                pBlock = pLoaded;
                 if (pBlock->tag == 0xFF) {
                     goto next2;
                 }
@@ -2038,9 +2037,9 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData
             }
             if (pBlock != NULL) {
                 pBlock->inUse = 1;
-                pBlock->flags = flagA;
-                pBlock->tag = tag;
+                pBlock->flags = flags;
                 pBlock->opcode = pBytes[1];
+                pBlock->tag = tag;
                 pBlock->curFrame = 0;
                 pBlock->endFrame = endFrame;
                 pValue = (mem_addr)(pTable + pFrame[0]);
@@ -2060,8 +2059,8 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData
         pSprites++;
     }
     return 0;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2434);
+}
+
 
 
 
