@@ -2284,77 +2284,11 @@ void FieldFreeScratchpad(int size) {
 
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007CD80);
 
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007D3D4);
-/* Best attempt: 86.66%, 1092 bytes = retail's EXACT size, and every block is in
-   retail's order: the three NCLIP tests, the eight-arm switch (each arm's
-   neighbour field, cases 3/5/6 calling NormalClip(vB|vA|vC, nRef, nPos)), the
-   loop tail's `i == 0x20` exhaustion test, the plane-height call, the shared
-   0x7FFFFFFF "not steppable" arm reached from both material-flag copies, and the
-   single `*pY = nY; FieldSetRangeByDelta(pY, pYMax, nStep);` join whose store
-   retail keeps in the jal's delay slot.
-   WHAT IS MEASURED AND STILL WRONG:
-   1. frame 0x78 against retail's 0x80: retail has an 8-byte local slot at
-      0x50..0x57 that NOTHING in the function references (the whole .s touches
-      0x18,0x1A,0x1C,0x20,0x28,0x30,0x38,0x40,0x48,0x90,0x94 and no other sp
-      offset), i.e. the original source held one more in-memory local than the
-      code uses - the sibling func_8007BEF4/func_8007C694 parks carry the same
-      8-byte gap. A dead SCALAR leftover (`nSavedTri = nTri;`) allocates no slot
-      (gcc keeps it in a register and drops the copy), but levers.md
-      j-an-unused-local-array-is says an ARRAY local takes its slot at expand
-      time: a dead 8-byte array (or a second SVECTOR) is the next thing to try.
-   2. `(pActor->position.vx >> 16) << 16` comes out as `lh 0x22(a0); sll 16`
-      (combine narrows it) where retail keeps the full word loaded for the x sum
-      and does `sra 16; sll 16`. Identical residual to func_8007BEF4's note.
-   3. prologue: retail issues all four position/moveModified loads before the
-      first store to `out`; here gcc stores out.vx first, and a store to an
-      addressable local blocks the CSE of the later pos.vz/mod.vz loads.
-   4. the third moveModified test compiles to `beqz` where retail's three tests
-      are all `bnez` (arm layout only, same instruction count).
-   NOT to be undone: case 6 must be written `< 0 -> n1 else n2` (that is the
-   polarity retail's `bgez n2` branch and its n1-before-n2 block order show);
-   writing it `>= 0 -> n2 else n1` inverts the branch and swaps the two shared
-   neighbour blocks. An earlier body that duplicated `*pY = out.vy;
-   FieldSetRangeByDelta(...)` in both arms measured 89.29% but only 1080 bytes
-   (12 short of retail, so it could never link) because gcc merged the two
-   copies; the nY-local shape above is the one that reproduces retail's tail.
-   Permuter: 4 min, base=2598 best=2353 - the only real edit was hoisting the
-   pVerts load above nTri, which measured 86.16% / 1096 bytes on port (worse);
-   the rest of the candidate was `if (1) {}` noise.
-   Round 487, item 1 measured (unparked, re-scored 86.66% / 1092 bytes, 160
-   differing lines on the shape below): retail's frame is 0x80 = vars 0x40
-   (eight 8-byte slots at 0x18..0x57) + the ten saves at 0x58..0x7C, and the
-   slots are out 0x18, nSetIndex 0x20, pY 0x28, pNormal 0x30, pVerts 0x38,
-   nFlagMask 0x40, nPos 0x48, then 0x50..0x57 with no access at all; the 5th and
-   6th parameters are read at 0x90/0x94, i.e. frame 0x80 + 0x10. A dead
-   `u_long unusedFrame[2]` does close the frame to 0x80 and puts the saves and
-   the 0x90/0x94 argument reads on retail's exact offsets, but an expand-time
-   object takes the FIRST var slot: the array lands at 0x20 and pushes all six
-   spill slots +8 (still 86.66%, 160 differing lines). So the phantom has to be
-   a reload-era spill slot ABOVE the six spills, which levers.md
-   j-an-expand-time-slot-is-always-the-lowest says is not source-reachable from
-   a body of this shape - the same conclusion j-a-small-aggregate-mid-list has.
-   Round 487, item 3 measured: moving `nPos = ...` above `nFlagMask = 0;` (retail
-   computes nPos's two halves right after nRef but stores it after out.vy) is
-   86.59%, and it does not restore retail's full-word `sra 16 / sll 16` for the x
-   half - our compile still reloads it narrow as `lh 0x22(fp)`, because the store
-   to out.vx has already killed the loaded word.
-   Round 500: the body had been parked WITHOUT its 's32 nSavedTri;' line, so it
-   could not compile and the 86.66% above came from a stale object. Re-measured
-   with the declaration: 86.66% / 1092 bytes / 273 insns (retail 273 insns /
-   1092 bytes - the byte count IS retail's), 178 differing lines. The dead
-   `u_long unusedFrame[2]` was also tried as the FIRST declaration, not only as a
-   mid-list one: it lands at 0x20 in either position (an expand-time object takes
-   the lowest slot regardless of declaration order), which does close the frame to
-   retail's 0x80 but pushes a1/a2/a3 from 0x20/0x28/0x30 to 0x28/0x30/0x38;
-   differing lines 178 -> 160, score still 86.66%. So the phantom slot at 0x50 is
-   a reload-era slot above the six spills on both positions, as the two levers
-   above say. Not re-run: the still-undiagnosed bulk of the 160 lines (items 2 and
-   3: the narrow `lh 0x22(fp)` x half and the prologue load/store interleave). */
+// Round 587: unparked and re-measured exactly as the note above records - 86.66%, 1092 bytes (retail's own size), 178 differing lines, so nothing above is stale. Two residuals named straight off the head of the diff, both inside item 3 (the prologue interleave), and both LEFT UNTRIED so the next lane does not re-derive them:
+//    (a) the argument spills are ordered differently: retail issues sw a1,32(sp) AFTER the nine saves and ours BEFORE them, and retail then loads position.vx, moveModified.vx, position.vz, moveModified.vz as one contiguous group into a1, v1, a3, a0 and adds position-first (addu v1,a1,v1) where ours loads position.vx into v1, moveModified.vz into v0, i.e. ours already loses the 4-load group at the first reload. So the lever to try is a reload-order one, not a register one.
+//    (b) ours emits sh zero,26(sp) (out.vy = 0) and sw zero,64(sp) (nFlagMask = 0) in the ENTRY block; retail's out.vy = 0 store does not exist at all and nFlagMask's store is later, so retail's out.vy is probably never written by source (the struct local is only used for its vx/vz words), which would also free the 26(sp) slot the narrow-lh residual keeps pointing at.
+//    Frame (0x78 vs retail 0x80), the (pActor->position.vx >> 16) << 16 narrow reload and the third moveModified polarity test are unchanged from the note above: all three were measured twice already and the phantom 0x50 slot is not source-reachable.
 /*
-// Height of the walkmesh set nSetIndex under the point the actor's next step
-// reaches: walks the triangle graph from the actor's current triangle until the
-// point is inside one, then reports that triangle, the plane height there and
-// the range the actor may be lifted through
 s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex, s32* pYMax) {
     FieldWalkmeshTriangleRecord* pTri;
     FieldWalkmeshVertexRecord* pVerts;
@@ -2474,9 +2408,75 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     *pY = nY;
     FieldSetRangeByDelta(pY, pYMax, nStep);
     return 0;
-}
+}*/
+INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007D3D4);
 
-*/
+/* Best attempt: 86.66%, 1092 bytes = retail's EXACT size, and every block is in
+   retail's order: the three NCLIP tests, the eight-arm switch (each arm's
+   neighbour field, cases 3/5/6 calling NormalClip(vB|vA|vC, nRef, nPos)), the
+   loop tail's `i == 0x20` exhaustion test, the plane-height call, the shared
+   0x7FFFFFFF "not steppable" arm reached from both material-flag copies, and the
+   single `*pY = nY; FieldSetRangeByDelta(pY, pYMax, nStep);` join whose store
+   retail keeps in the jal's delay slot.
+   WHAT IS MEASURED AND STILL WRONG:
+   1. frame 0x78 against retail's 0x80: retail has an 8-byte local slot at
+      0x50..0x57 that NOTHING in the function references (the whole .s touches
+      0x18,0x1A,0x1C,0x20,0x28,0x30,0x38,0x40,0x48,0x90,0x94 and no other sp
+      offset), i.e. the original source held one more in-memory local than the
+      code uses - the sibling func_8007BEF4/func_8007C694 parks carry the same
+      8-byte gap. A dead SCALAR leftover (`nSavedTri = nTri;`) allocates no slot
+      (gcc keeps it in a register and drops the copy), but levers.md
+      j-an-unused-local-array-is says an ARRAY local takes its slot at expand
+      time: a dead 8-byte array (or a second SVECTOR) is the next thing to try.
+   2. `(pActor->position.vx >> 16) << 16` comes out as `lh 0x22(a0); sll 16`
+      (combine narrows it) where retail keeps the full word loaded for the x sum
+      and does `sra 16; sll 16`. Identical residual to func_8007BEF4's note.
+   3. prologue: retail issues all four position/moveModified loads before the
+      first store to `out`; here gcc stores out.vx first, and a store to an
+      addressable local blocks the CSE of the later pos.vz/mod.vz loads.
+   4. the third moveModified test compiles to `beqz` where retail's three tests
+      are all `bnez` (arm layout only, same instruction count).
+   NOT to be undone: case 6 must be written `< 0 -> n1 else n2` (that is the
+   polarity retail's `bgez n2` branch and its n1-before-n2 block order show);
+   writing it `>= 0 -> n2 else n1` inverts the branch and swaps the two shared
+   neighbour blocks. An earlier body that duplicated `*pY = out.vy;
+   FieldSetRangeByDelta(...)` in both arms measured 89.29% but only 1080 bytes
+   (12 short of retail, so it could never link) because gcc merged the two
+   copies; the nY-local shape above is the one that reproduces retail's tail.
+   Permuter: 4 min, base=2598 best=2353 - the only real edit was hoisting the
+   pVerts load above nTri, which measured 86.16% / 1096 bytes on port (worse);
+   the rest of the candidate was `if (1) {}` noise.
+   Round 487, item 1 measured (unparked, re-scored 86.66% / 1092 bytes, 160
+   differing lines on the shape below): retail's frame is 0x80 = vars 0x40
+   (eight 8-byte slots at 0x18..0x57) + the ten saves at 0x58..0x7C, and the
+   slots are out 0x18, nSetIndex 0x20, pY 0x28, pNormal 0x30, pVerts 0x38,
+   nFlagMask 0x40, nPos 0x48, then 0x50..0x57 with no access at all; the 5th and
+   6th parameters are read at 0x90/0x94, i.e. frame 0x80 + 0x10. A dead
+   `u_long unusedFrame[2]` does close the frame to 0x80 and puts the saves and
+   the 0x90/0x94 argument reads on retail's exact offsets, but an expand-time
+   object takes the FIRST var slot: the array lands at 0x20 and pushes all six
+   spill slots +8 (still 86.66%, 160 differing lines). So the phantom has to be
+   a reload-era spill slot ABOVE the six spills, which levers.md
+   j-an-expand-time-slot-is-always-the-lowest says is not source-reachable from
+   a body of this shape - the same conclusion j-a-small-aggregate-mid-list has.
+   Round 487, item 3 measured: moving `nPos = ...` above `nFlagMask = 0;` (retail
+   computes nPos's two halves right after nRef but stores it after out.vy) is
+   86.59%, and it does not restore retail's full-word `sra 16 / sll 16` for the x
+   half - our compile still reloads it narrow as `lh 0x22(fp)`, because the store
+   to out.vx has already killed the loaded word.
+   Round 500: the body had been parked WITHOUT its 's32 nSavedTri;' line, so it
+   could not compile and the 86.66% above came from a stale object. Re-measured
+   with the declaration: 86.66% / 1092 bytes / 273 insns (retail 273 insns /
+   1092 bytes - the byte count IS retail's), 178 differing lines. The dead
+   `u_long unusedFrame[2]` was also tried as the FIRST declaration, not only as a
+   mid-list one: it lands at 0x20 in either position (an expand-time object takes
+   the lowest slot regardless of declaration order), which does close the frame to
+   retail's 0x80 but pushes a1/a2/a3 from 0x20/0x28/0x30 to 0x28/0x30/0x38;
+   differing lines 178 -> 160, score still 86.66%. So the phantom slot at 0x50 is
+   a reload-era slot above the six spills on both positions, as the two levers
+   above say. Not re-run: the still-undiagnosed bulk of the 160 lines (items 2 and
+   3: the narrow `lh 0x22(fp)` x half and the prologue load/store interleave). */
+
 
 int FieldGetDominantComponent(int x, int y, int z);
 
