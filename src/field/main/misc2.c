@@ -1959,6 +1959,23 @@ extern void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, 
 // the three position stores of the skins block, between the four statements of the 0xFF block and between the three
 // tail position stores; they are a scheduling device, NOT source - if this ever reaches 100% they have to be re-shaped
 // into whatever statement the original really had there.
+// ROUND 617: 92.05 -> 94.91% (1748 bytes / 437 insns against retail's 1776 / 444), 211 differing lines,
+// from two edits. (1) The skins block's `field_0x84 = t[1]` moved ABOVE the four `step` stores is
+// 92.05 -> 94.88 - exactly what the previous note said to try next; retail reads t[1] first and keeps
+// it in $v1 for the `sh` in the bnez delay slot. (2) The three tail matrix statements spelled
+// `(FieldActor*)(actorIndex * (s32)sizeof(FieldActor) + (u32)g_FieldActors)` instead of
+// `&g_FieldActors[actorIndex]` gives retail's offset-first `addu` and 94.88 -> 94.91. Using the
+// hoisted `actorOffset` local there instead is 92.69 / 192 lines: fewer lines but the wrong registers,
+// because retail RECOMPUTES the offset from $s3 in that block ($a0) rather than reusing $s2.
+// Measured dead on this body: an arm-local `s16 clutY = spriteId * 0x40 + 0x100;` (and the `s32` plus
+// cast form) before each SpriteAllocFromAnimFile - byte-identical, gcc folds it back to the call site,
+// so retail's `sll v0,s1,0x6` in the bne delay slot plus `addiu s0,v0,256` at the top of BOTH
+// modelKind arms is a scheduling difference, not a local.
+// WHAT IS STILL LEFT (7 instructions, 28 bytes): register ties only, no structure. The 0xFF block's
+// offset/data pair ($a0/$a1 against retail's $v1/$a0) and the join block's ($v1 + $a2 against
+// retail's $a0 + $v0) are a MIRROR of each other; the head's five statements use $a2/$a1 where
+// retail uses $v0/$a0; texX/texY are swapped ($s0/$s5); and field_0xC is read `lh` where retail has
+// `lhu` (SpriteDataI3.field_0xC is `s16` in include/field/actor.h - a `u16` would be retail's width).
 /*
 void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind, s32 clutIndex, s32 spriteVariant,
                    s32 skipAnimTick) {
@@ -2047,12 +2064,12 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
         do { } while (0);
         pSpriteData->position.z = g_FieldActors[actorIndex].pActorData->position.vz;
         do { } while (0);
+        pSpriteData->field_0x84 = g_FieldActors[actorIndex].transformMatrix.t[1];
         pSpriteData->step.y = 0;
         pSpriteData->step.x = 0;
         pSpriteData->step.y = 0;
         pSpriteData->step.z = 0;
         pSpriteData->gravity = 0x10000;
-        pSpriteData->field_0x84 = g_FieldActors[actorIndex].transformMatrix.t[1];
         if (modelKind == 0) {
             pActorData = g_FieldActors[actorIndex].pActorData;
             pActorData->height = frameHeight * 2;
@@ -2090,13 +2107,13 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
         }
     }
 
-    pActor = &g_FieldActors[actorIndex];
+    pActor = (FieldActor*)(actorIndex * (s32)sizeof(FieldActor) + (u32)g_FieldActors);
     pActor->childMatrix.t[0] = pActor->transformMatrix.t[0] = ((s16*)&pActor->pActorData->position)[1];
     do { } while (0);
-    pActor = &g_FieldActors[actorIndex];
+    pActor = (FieldActor*)(actorIndex * (s32)sizeof(FieldActor) + (u32)g_FieldActors);
     pActor->childMatrix.t[1] = pActor->transformMatrix.t[1] = ((s16*)&pActor->pActorData->position)[3];
     do { } while (0);
-    pActor = &g_FieldActors[actorIndex];
+    pActor = (FieldActor*)(actorIndex * (s32)sizeof(FieldActor) + (u32)g_FieldActors);
     pActor->childMatrix.t[2] = pActor->transformMatrix.t[2] = ((s16*)&pActor->pActorData->position)[5];
     do { } while (0);
     pSpriteData->field_0x84 = g_FieldActors[actorIndex].transformMatrix.t[1];
@@ -2110,6 +2127,8 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
     g_FieldScriptSpritesBuilt++;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80076AC0);
+
+
 
 
 
