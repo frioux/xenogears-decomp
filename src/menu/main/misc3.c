@@ -997,6 +997,22 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA1D4);
 // case-2 block is [addiu, lui, ori, mult], retail's [lui, ori, addiu, mult]) and its pMenu sits in a2 against
 // retail's v1 - both are the shared-pseudo hand-out, and the one spelling that fixes them (inline case 2) breaks
 // case 1, so 96.30 is the best trade found.
+// ROUND 591 re-measured 96.30 / 368 / 92 from source (30 differing lines; the note above holds).
+// The named next step (split case 2 too) was measured and it goes the WRONG WAY alone: with its own
+// block-scoped pointer case 2 becomes instruction-identical (lw v1,812(v1) in place, sign in a0,
+// sw a1,20348(v1)) but case 1's store cross-jumps with case 0's exactly as predicted - 93.13 / 356 / 89,
+// 49 differing lines: the block leaves the loop and retail's separate 'j test' + 'addiu value,value,1' go.
+// NEW FIND worth a later round: giving case 1 its OWN counter variable (block-scoped 's32 value = a1 + 1;',
+// the value retail's hit store writes, distinct from case 0's 'i') instead of the shared 'i' DOES put that
+// counter in retail's a0 and the table biv in retail's a2, so the per-case registers are real - but the
+// body is 91 insns: retail's loop-inversion copy 'addiu v1,a1,1' + 'move a0,v1' is gone and the biv init
+// uses the counter where retail uses the raw parameter (sll v0,a0,2 against retail's sll v0,a1,2), while
+// pMenu lands in a2 against retail's a1. With case 2 split that body is 95.25 / 364 / 91; with the counter
+// shared with case 0's 'i' it is also 95.25 / 364 / 91 but with the other pair right (counter a1, pMenu a0,
+// biv a2). Block-scoping pMenu inside the while body is BYTE-IDENTICAL to the case-scoped form.
+// So of retail's case-1 triple (value a0, pMenu a1, biv a2) the best body here holds two of the three, and
+// which two depends on whether case 1's counter is shared with case 0; the missing instruction is loop.c's
+// inversion copy, which no spelling tried so far re-creates.
 /*
 void func_801CA480(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
@@ -1036,6 +1052,8 @@ void func_801CA480(s32 a0, s32 a1) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA480);
+
+
 
 
 
