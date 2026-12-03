@@ -130,11 +130,14 @@ extern volatile u32 D_80050618[3];
 // pseudo moves to $v1, never to $t0 - `move $2,$4 / la $3,A / sw $2,0($3)` - so
 // local-alloc walks {2,3,...} in order and no 5-instruction shape can reach $8.
 // Retail's $t0 is its compiler's hand-out, not a spelling.
+// PARKED 96.00 (ROUND 595 redo lane, un-parked, live body, whole first diff read): 20 bytes / 5 insns = retail's exact size and instruction stream; the ONE differing line is the base register - retail lui/addiu $t0 then sw $a0,0($t0), ours the same three through $v0. twin_for: no twin. m2c_draft emits exactly this body. New this round: 2.7.2 -O1 also 96.00, -O0 0.00, -Os compile-failed, so every opt level gives $v0. Priors stand: 2.6.0 96.00, 2.7.2-cdk -G0 77.80, 2.8.1 77.80, permuter 5643 iterations base=20 best=20, ten cc1_probe spellings all la $2, and forcing $2 busy moves it to $v1 and never to $8 - local-alloc walks 2,3,... so no 5-insn shape reaches $t0. The very next glabel (func_800379C8) is a hand-written j thunk, so this tail of the module is probably hand-written asm as well. Compiler/assembler ceiling, not a source question: do not re-brief as a hand job.
 /*
 void func_800379B4(u32 value) {
     *D_80050618 = value;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_800379B4);
+
+
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_800379C8);
 /* PARKED 0%. Retail is 8 bytes: `j FontPrintf` + `nop` - the disc word at 0x281C8
    is 0x0800DC03 (opcode 2, target 0x8003700C), no frame and a0 untouched, i.e. a
