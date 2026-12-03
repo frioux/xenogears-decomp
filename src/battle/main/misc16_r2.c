@@ -567,6 +567,29 @@ void BattleDrawMenuCell(u8 arg0, u8 arg1, u8 arg2) {
 // for both under 2.6.0 and 2.7.2 - so the merge cannot be turned off from a flag. gcc-2.7.2
 // scores 57.11 on this body. A different spelling that makes the two arm tails differ (or a
 // 2.6.0 build with cross-jumping off) is what this function needs.
+// PARKED 73.72% (544 bytes / 136 insns; retail's 0x254 = 596 bytes / 149 insns). Re-measured
+// from scratch under the unit's gcc-2.6.0 this round; the old park was 68.62 at the same size.
+// BEST BODY IS BELOW. What is exact now: the slti 104 / -104 / vofs 0x10 split, pal live in one
+// register across the join, all four BattleSetPolyFT4Rect argument sets, the trailing lbu/sb at
+// +0x668, and the CALL-SITE chains. The chains only came out right when each prim pointer was
+// written base-first through a byte pointer:
+//     (POLY_FT4 *)((u8 *)pPrims + (idx * 0x28 + K))      retail: sll/addu/sll, addiu K, addu base in the jal slot
+// not  (POLY_FT4 *)(idx * 0x28 + (s32)pPrims)           -> gcc folds K onto the base (addiu v0,v0,K)
+// not  (POLY_FT4 *)(pPrims + idx * 0x28 + K)            -> addiu K lands in the jal delay slot (68.62)
+// THE 52-BYTE HOLE IS ONE THING: retail keeps the whole palette store inside BOTH if-arms (each arm
+// re-forms &g_BattlePrimStartIndex, loads pPrims and does sh a1,14(v0), then reloads the index);
+// this cc1's jump pass moves that identical 13-instruction arm tail into the join, leaving each arm
+// with a DEAD 'lw $4,g_BattlePrimStartIndex'. The two arms are textually identical in RTL apart
+// from the palette symbol, so no source spelling stops it: measured and dead this round and before -
+// store written twice inline, per-arm 'u16 *pSlot' local, a 'do { } while (0);' block barrier
+// between the two stores (identical 544/68.62 -> no RTL, no effect), the single store after the if
+// (56.14), 's32 *pPrim = g_BattlePrimStartIndex' at every site (532 bytes). -fno-cross-jumping /
+// -fno-cross-jump are rejected by this cc1, so the merge cannot be turned off from a flag; gcc-2.7.2
+// scores 57.11 on the old body, gcc-2.7.2-cdk 46.21 (this round, this body), so it is not a preset
+// question either. This is the same cross-jump that func_80090310's note hit.
+// NEXT: a cc1 whose jump pass does not merge identical arm tails (retail's Psy-Q 2.6.0 build looks
+// like it). Retail's remaining per-site shape (lw idx, lw gw, ..., lw prims BEFORE the last sll,
+// addiu K, sw, jal, addu) also differs only in the scheduling of the prims load.
 /*
 void func_8009093C(s32 arg0) {
     s32 index;
@@ -585,13 +608,15 @@ void func_8009093C(s32 arg0) {
         *(u16 *)(g_BattleGraphicsWork->pPacketPrims + g_BattlePrimStartIndex[0] * 0x28 + 0xE) = pal;
     }
     *(u16 *)(g_BattleGraphicsWork->pPacketPrims + g_BattlePrimStartIndex[0] * 0x28 + 0x5E) = pal;
-    BattleSetPolyFT4Rect((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims + g_BattlePrimStartIndex[0] * 0x28), 0x30, 0x60, 0, index, 0x60, 0x68);
-    BattleSetPolyFT4Rect((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims + g_BattlePrimStartIndex[0] * 0x28 + 0x50), 0xB4, 0x60, 0x78, index, 0x60, 0x68);
-    BattleSetPolyFT4Rect((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims + g_BattlePrimStartIndex[0] * 0x28 + 0xA0), 0x98, 0x60, vofs, index, 0x10, 0x68);
-    BattleSetPolyFT4Rect((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims + g_BattlePrimStartIndex[0] * 0x28 + 0xF0), 0x11C, 0x60, vofs | 0x40, index, 0x10, 0x68);
+    BattleSetPolyFT4Rect((POLY_FT4 *)((u8 *)g_BattleGraphicsWork->pPacketPrims + g_BattlePrimStartIndex[0] * 0x28), 0x30, 0x60, 0, index, 0x60, 0x68);
+    BattleSetPolyFT4Rect((POLY_FT4 *)((u8 *)g_BattleGraphicsWork->pPacketPrims + (g_BattlePrimStartIndex[0] * 0x28 + 0x50)), 0xB4, 0x60, 0x78, index, 0x60, 0x68);
+    BattleSetPolyFT4Rect((POLY_FT4 *)((u8 *)g_BattleGraphicsWork->pPacketPrims + (g_BattlePrimStartIndex[0] * 0x28 + 0xA0)), 0x98, 0x60, vofs, index, 0x10, 0x68);
+    BattleSetPolyFT4Rect((POLY_FT4 *)((u8 *)g_BattleGraphicsWork->pPacketPrims + (g_BattlePrimStartIndex[0] * 0x28 + 0xF0)), 0x11C, 0x60, vofs | 0x40, index, 0x10, 0x68);
     g_BattleGraphicsWork->pPacketPrims[0x668] = g_BattlePrimStartIndex[0];
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8009093C);
+
+
 
 
 
