@@ -668,6 +668,24 @@ void MenuFreeGearScreenBuffers(void) {
    453 instructions, so the pair stays closed, now with the right arithmetic.
    No fifth permuter run: the body is byte-identical to the one round 483 ran it
    on (base=145 best=145 four times over).
+
+   ROUND 602 (redo lane) proved the priority formula from the dump's own output and
+   then ran the fifth permuter anyway. -dg lists this function's 16 candidates as
+   `208 244 273 113 207 262 148 75 72 74 96 73 71 209 91 90`, which is
+   floor_log2(refs) times refs over live_length, descending, exactly: 208 12/9,
+   244 12/9, 273 6/4, 113 12/13, 207 12/18, 262 6/6, 148 6/9, 75 = 5x40/290 = 0.690,
+   72 = 3x15/224 = 0.201, 74 = 3x12/300 = 0.120, 96 = 3x13/604 = 0.0646, 73 = 0.0329,
+   71 = 0.0322, 209 = 0.0233, 91 = 0.0231, 90 = 0.0164. The size term is absent, and
+   the dump proves it directly: 96 is SI with 13 refs over 604 insns and lands BELOW
+   74, QI with 12 over 300, where a x4 on the SI mode would put 96 at 0.258 - above
+   both 72 and 74. So the margin really is 0.690 against 0.201, and exchanging the
+   pair needs lastSlot at 32 references (it has 15) or a live_length under 65 insns
+   (it is 224 and it is the loop), or slot at 15 references (it has 40) or a live
+   length over 995 (the function is 453 instructions, about 700 RTL insns). All four
+   are pinned by retail's own instruction stream, so the pair is closed on arithmetic
+   rather than on a missing spelling. Fifth permuter run, same body as rounds
+   483/546: PERMUTER_NONE base=145 best=145, 1067 iterations in 181 s. Re-measured
+   un-parked first: 99.66 percent, 1812 bytes, 453 insns.
 */
 /*
 u8 func_801E23CC(void) {
