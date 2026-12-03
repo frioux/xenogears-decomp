@@ -1190,7 +1190,7 @@ s32 func_8008A5B8(s32 arg0) {
     }
     g_WorldMapScrollTargetX = *(WorldMapVec*)&pActor->x;
     g_WorldMapPlayerAngle = pActor->angle;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 
