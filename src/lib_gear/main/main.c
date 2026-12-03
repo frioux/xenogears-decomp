@@ -3485,18 +3485,9 @@ INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E0A00);
 // second 'lhu v0,24(s0)'); a u16 'newFrame' local assigned at entry from level, and
 // 'pTexture->prevFrame = (u16)level;' - both byte-identical to the parked body; the pointer
 // form of loop 2 ('pSrcRow = ... ; dstAddr = ...; *(u16*)(...) = *pSrcRow;') 257 / 91.31.
+// Round 629 re-measured: 93.34% / 1032 bytes / 258 insns stays the best score (retail 1028 / 257), and the exact-size alternative below is confirmed at 91.31% / 1028 / 257 / 138 differing lines by splitting the loop-2 source expression into its own statement ('pSrcRow = (u16*)pTexture->pRows + 3 * (srcRect.y + y) + (srcRect.x + x); *(u16*)(...) = *pSrcRow;'). Its residuals, read off the diff: (i) the equal-path exit, retail's 'beq s1,v0 / nop' against our 'beq s1,v0 / sll v0,v0,0x10' (the same one-instruction fold the notes above measure dead three ways); (ii) 'lw t1,0(s0)' against our 'lw t0,0(s0)', i.e. the caller-saved hand-out rotated one slot (retail t1=pSource, t2=pResultPixels, t3=pSource->pPixels, t0=y, a3=x); (iii) the entry's 'sll v0,s2,0x10' against our 'sll v0,v0,0x10', a copy-propagation difference with no size cost. Nothing new measured this round; keep the 93.34 body because it is the recorded score and the exact-size body scores 2 points lower for the same blocker set.
+// Round 585 (park repair + one new measurement): un-parked the round-508 body and re-measured it as-is, so the note's number is live, not stale. Preset screened with try_flags --sweep: gcc-2.6.0 -O2 (the unit's own preset) 93.34 is the best cell of the whole sweep - 2.7.2 91.16, 2.7.2-cdk 88.21, -O1 62.4, -G4/-G8 and -mcpu=3000/r8000 all identical - so the preset is right and this residual is source shaping only. Measured: 's32 func_801E1258' return type is 261 / 1044 / 89.89 and WORSE - it does free the equal path's nop (retail's shape) but folds that exit to 'move v0,s1' + a 'j' and pushes the two frame exits through 'move v0,s1', +3 net. So the equal-path nop cannot be bought from the return type; retail's '.L801E163C' sign-extension pair is reached only by the frame exits, and its beq goes straight to the epilogue.
 /*
-// Round 585 (park repair + one new measurement): un-parked the round-508 body and
-// re-measured it as-is: 93.34% / 1032 bytes / 258 insns (retail 1028 / 257), so the note's
-// number is live, not stale. Preset screened with try_flags --sweep: gcc-2.6.0 -O2 (the
-// unit's own preset) 93.34 is the best cell of the whole sweep - 2.7.2 91.16, 2.7.2-cdk
-// 88.21, -O1 62.4, -G4/-G8 and -mcpu=3000/r8000 all identical - so the preset is right and
-// this residual is source shaping only. NEW: 's32 func_801E1258' return type (with the
-// extern at the top of the file changed to match, and 'u16 prevFrame' kept) is 261 / 1044 /
-// 89.89 and WORSE - it does free the equal path's nop (retail's shape) but folds that exit to
-// 'move v0,s1' + a 'j' and pushes the two frame exits through 'move v0,s1', +3 net. So the
-// equal-path nop cannot be bought from the return type; retail's '.L801E163C' sign-extension
-// pair is reached only by the frame exits, and its beq goes straight to the epilogue.
 s16 func_801E1258(Temp8* pTexture, s32 frameStep) {
     Temp8* pSource;
     RECT srcRect;
@@ -3612,9 +3603,10 @@ s16 func_801E1258(Temp8* pTexture, s32 frameStep) {
     }
 
     return prevFrame;
-}
-*/
+}*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E1258);
+
+
 
 
 
