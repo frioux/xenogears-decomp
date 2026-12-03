@@ -4087,3 +4087,24 @@ try: regalloc dead load null test volatile pointer-to-pointer permuter tie
 
 - id: an-li-per-store-run-is-not-hoistable-and-schedule-flags-are-inert | keywords: li, constant, hoist, store, absolute, scheduling, sched2, flag, prompt, order
   **WHEN THE ONLY DIFFERENCE IN A RUN OF `li`+ABSOLUTE-SYMBOL-STORES IS THAT RETAIL PUTS EACH `li` ONE STORE-PAIR EARLIER THAN YOU, NO FLAG ON THIS COMPILER SEPARATES THEM: cc1 2.7.2 emits `li X` and its symbolic-address store as an adjacent pair from statement order, and both `-fschedule-insns2` and `-fschedule-insns -fschedule-insns2` leave the whole run byte-for-byte unchanged** (round 601, world_map/main/misc13 func_80092DF8, XenoWorldMapDiv = gcc-2.7.2-psx `--dont-expand-li`: parked 98.05% / 480 bytes = retail's, 120 insns both, 16 differing rows, all `li`). Measured directly with the unit's own cc1 on the unit `.i` (raw cc1 stream, so maspsx is out of the picture): the li/store order is identical with and without the scheduler flags, which is why the prior `-fschedule-insns` measurement was not a bad experiment. The source cannot express it either - the run's li ORDER and STORE ORDER are the same permutation, so any source that hoists a constant also moves its store (the one order that does put retail's lis in retail's order emits the stores in source order: 95.76 against 98.05). Retail's own store order IS its source order here, so its cc1 reordered a load past a store, which no 2.7.2 we have does. Park at 98.05 rather than hunting statement orders.
+
+## appendix: a byte command's HImode sign-extension is unreachable from any local, round 601
+    [a-byte-command-sign-extended-to-himode-cannot-be-spelled-from-an-lbu-local]
+    keywords: sll, sra, sign-extend, himode, s16, cast, lbu, narrow, extension, command, probe, park
+  **RETAIL SOMETIMES COMPARES A SCRIPT BYTE AS AN `s16` VALUE — `sll v1,a2,0x10` in the branch delay
+  slots plus `sra v1,v1,0x10` once per iteration, and the handler index as `sll 0x10`/`sra 0xe` — AND
+  NO SPELLING OF A BYTE READ INTO A LOCAL PRODUCES IT WITH gcc 2.6.0: `nonzero_bits` knows an `lbu`
+  result is below 0x100, so every `(s16)`/`(s8)` cast OF THAT VALUE folds away.** (round 601,
+  slus_006.64/system/sound func_8003C6E8, XenoLibrary = gcc-2.6.0 `-O2 -G8`, parked 76.01% / 1440
+  bytes / 360 insns against retail's 1436 / 359; the chain tests 0x90/0x80/0x81/(0xB0-0xB1)/0x99/0x9A
+  and the first loop's pre-test all read the same `lbu a2`, but only the chain and the handler index
+  use the extended value, so retail's two uses are two source expressions). Measured on the real body:
+  `s32 cmd` (the park) 76.01% with every compare on the raw register; `s16 cmd` 74.94% and it compares
+  a MOVE (`move v1,a2 / slti v0,v1,128`) — the raw test retail has comes out wrong AND the pair still
+  does not appear; `(s16)cmd` on each chain compare 74.08%, folded, no extension emitted at all.
+  `tools/scripts/cc1_probe.sh slus_006.64/system/sound <snippet>` confirms it on a standalone loop in
+  ~10 s (three functions, one per spelling: `s16 cmd` no extension, `u16 cmd` `andi 0xffff`, `s32 cmd`
+  none), so this is the mirror of the round-592 `andi`-at-the-join wall and belongs to the compiler,
+  not to the C: retail's value must be an HImode pseudo whose range gcc cannot bound (a store/load or a
+  call boundary), which an `lbu` local never is. Probe first, then park and quote the probe; a lane
+  that hunts a declaration for this pair is hunting nothing.
