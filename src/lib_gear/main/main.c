@@ -4100,6 +4100,11 @@ void LibGearPlayAnimationScript(Model* pModel, Temp7* pEntry, s32 arg2) {
 // full-expression return and arm 0 assigned 61.93, byte-identical output. So the
 // 4th arm is load-bearing in the twin and its absence here is the wall, not a
 // spelling - levers.md d-crossjump-survivor-is-the-last records this stub BLOCKED.
+// Round 591 measured the one arm-1 shape the list above did not have: arm 1 as a
+// full-expression `return ((Temp8*)pModel->pSoundBank1)->pStartPixels->angle << 16`
+// INSIDE the nested form (arm 0 assigned, the shared tail after the chain) - the
+// same 71.67% / 88 bytes / 22 insns, and again the survivor is arm 1's copy at the
+// end with arm 0 jumping into its `lhu` and arm 2 into its `lw 0x8`.
 /*
 s32 func_801E5CD8(Model* pModel, s32 type) {
     Temp8* pTexture;
@@ -5085,6 +5090,15 @@ extern s32 g_LibGearMeshSlot;
 // retail's jal slot holds addiu $s2,0x4, the coalesced last-u8-read +2 plus the skip.
 // Next axis if anyone retries: a spelling that makes isFlat a saved-register global
 // allocno (its range ends at the func_8002DDE4 call), not the register names.
+// Round 591 named the MECHANISM of (b): gcc keeps pResource and pCur as two allocnos, and
+// pCur (many refs, short-ish range) wins $s0 while pResource (10 refs, long range) gets the
+// LAST saved register $s6, so the whole map is one off. Retail's single `addiu $s2,$s2,0x14`
+// in place means its pResource/pCur are ONE allocno (regmove coalescing of
+// `pCur = pResource + 1`), which is why retail's chain wins $s2. Measured dead: writing the
+// advance as `pCur = (u16*)++pResource;` so regmove sees `(set pCur (plus pResource 20))` with
+// pResource dead there - byte-identical 96.22 / 2276 / 569, gcc still emits
+// `addu $16,$22,20` and leaves $22 live-shaped; so regmove declines the plus form here and
+// no source spelling of that one statement reaches retail's map.
 // Round 590: 95.76 -> 96.22 (2276 bytes, 569 insns; 373 -> 369 differing lines) - the isFlat
 // block now has retail's own instruction shapes (andi + sltiu, 0 default in the bnez delay
 // slot), which the park above gave up on. Spell it with the destination a HALFWORD local and
