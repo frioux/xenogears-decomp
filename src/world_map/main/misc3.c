@@ -625,9 +625,9 @@ s32 WorldMapExitMode(void) {
 //    locals, barrier, stores Z,Y,x: 85.58 (the barrier re-ranks the whole head - the slots base
 //    lui/lw hoists above `sll a0,a0,7`, `li v1,120` and the pathFrame la sink below the loads).
 //    Same with the stores in retail's own x,Y,Z order: 83.44, and the CameraTarget la and the height
-//    load land on the wrong side of the boundary too. The boundary also changes the store law:
-//    across it the a1 store comes out (S1,S3,S2) of the source order instead of the barrierless
-//    (S3,S1,S2) rotation, so both shapes still leave the x store one slot late. One more non-mover:
+//    load land on the wrong side of the boundary too. The boundary does NOT change the store law:
+//    both shapes still emit Z, x, Y (source order Z,Y,x and x,Y,Z respectively), so the x store is
+//    still one slot late and the barrier only re-ranks what surrounds the triple. One more non-mover:
 //    `g_WorldMapRotationMatrixValid = 0;` moved from before the triple to AFTER it is
 //    BYTE-IDENTICAL (97.57), so even a fourth adjacent symbol store does not displace the a1 store.
 //    A 3-minute permuter run from the 97.57 body (1591 iters, base=215 best=200) found only an
