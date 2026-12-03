@@ -945,6 +945,17 @@ extern u16 D_800D3360;
 // before dx (which is retail's *load* order) scores 87.11% / 616 bytes / 154 insns, so the
 // body's dx-first statement order is the right one and retail's vy-before-vx loads are cc1's
 // expansion order, not the source's.
+// ROUND 616: re-measured after un-parking (96.47% / 612 bytes / 153 insns vs retail 604 / 151),
+// unchanged, and the residual is still exactly the two `lh/lhu 2($s5)` sites.
+// NEW, measured with cc1_probe.sh: the ONE spelling that makes 2.6.0 keep the base register for a
+// NON-ZERO offset is an address that ESCAPES AS A VALUE TO A CALL - `ProbeTake(&p->vy)` prints
+// `la $17,g_BattleSlotVectors` / `lh $2,2($17)` / `lhu $2,0($17)`, retail's shape. The escape
+// is load-bearing: the same escape that only feeds loads (`pVy = &pVectors->vy; ... *pVy`) is
+// copy-propagated away and compiles BYTE-IDENTICAL to this body (612, re-measured). This function
+// has no call to launder the address through, and an escape that survived would still be 608
+// against retail's 604, so the door is closed on both sides. Volatile does not help either:
+// `volatile V *p` still prints `lhu $2,g_A+2` at the +2 site and `V *volatile p` spills the
+// pointer to the stack.
 /*
 s16 func_800B0B14(s32 index) {
     u8 work[0x10];
@@ -988,9 +999,10 @@ s16 func_800B0B14(s32 index) {
         vec[1] = D_800C3544;
     }
     return vec[1];
-}
-*/
+}*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc25", func_800B0B14);
+
+
 
 extern s32 BattleGetActorHeight(s32 index);
 extern s32 BattleGetActorRadius(s32 index);
