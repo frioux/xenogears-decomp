@@ -380,30 +380,31 @@ extern s16 D_8009C814;
 extern s16 D_8009C816;
 extern s16 D_8009C818;
 
-// Best: 96.17% (508 bytes / 127 insns = retail's exact size and instruction count).
-// THE FIX THAT GOT HERE: an empty `do { } while (0);` BETWEEN the nine halfword
-// stores and the three SVECTOR negates is a scheduling boundary that stops sched1
-// hoisting the negates up into the nine matrix loads (83.39 -> 96.17, 504 -> 508
-// bytes = retail's size). The older note that called this "one scheduling decision,
-// not source" predates that barrier lever. Two other barrier positions are worse:
-// before the fill 82.24 (the a0 below does hoist to the fill block's top, but the
-// negates interleave into the loads again), before the fill plus after the stores
-// 95.69.
-// RESIDUAL: retail holds $a0 across the whole fill for the 0x1F800048 that
-// ApplyMatrix's first argument needs (it forms `lui a0,0x1F80 / ori a0,a0,0x48` at
-// the top of the fill block), so the nine load temps run v0,v1,a1..t3; here a0 is
-// free there and they run v0,a0,a1..t2,v1 - everything else is exact (all nine lw
-// before all nine sh, the three lhu/negu/sh with literal %lo(0x1F800040) stores, the
-// 9-word matrix copy through 0x1F800048, both jal delay slots).
-// Also still differing: each of the three input `lh` pairs is emitted
-// targetX-then-x here and x-then-targetX in retail, in every spelling measured.
-// Tried this round, all no better: pScratch = (MATRIX *)0x1F800048 assigned before
-// the fill and used twice (copy propagation puts the `la` back after the stores);
-// the negates moved before the fill 86.74; m0 = 0x1F800040 so the negates go through
-// a typed pointer (96.06 -> 96.17); a VECTOR *pVec for the 0x1F800020 frame (same
-// edit); two 4-minute permuter runs (base 465 -> 380 -> 365, their load-order and
-// temp-copy edits are in this body). Earlier rounds: -O3 and gcc-2.7.2-cdk (39.61).
-// Best: 96.17% (508 bytes / 127 insns = retail's exact size and count).
+// Best: 96.17% (508 bytes / 127 insns = retail exact size and count).
+// THE FIX THAT GOT HERE: an empty do { } while (0); BETWEEN the nine halfword stores
+// and the three SVECTOR negates is a scheduling boundary that stops sched1 hoisting
+// the negates into the nine matrix loads (83.39 -> 96.17, 504 -> 508 bytes = retail
+// size). Two other barrier positions are worse: before the fill 82.24, before the fill
+// plus after the stores 95.69.
+// RESIDUAL (single allocator/emission decision): retail forms the 0x1F800048 that
+// ApplyMatrix needs as its first argument BEFORE the nine loads (lui a0,0x1F80 /
+// ori a0,a0,0x48 at the top of the fill block), so a0 is live across the fill and the
+// nine load temps run v0,v1,a1..t3; here that pair is emitted after the stores, a0 is
+// free during the fill and takes the second load, and the run is v0,a0,a1..t2,v1
+// (t3 free instead). Everything else is exact: all nine lw before all nine sh, the
+// three lhu/negu/sh with literal %lo(0x1F800040) stores, the two 0x1F800048 forms
+// (arg + copy base), the 9-word *pScratch = *pMtx copy, both jal delay slots.
+// Also differing and tied to the same choice: each of the three input lh pairs is
+// emitted targetX-then-x here and x-then-targetX in retail.
+// Measured, no better (this round): both 0x1F800048 uses written as literal casts
+// instead of the pScratch local - byte-identical to the local form (96.17, same 22
+// differing lines), i.e. cc1 still places the call-argument constant after the copy.
+// Earlier rounds: pScratch = (MATRIX *)0x1F800048 assigned before the fill and used
+// twice (copy propagation puts the la back after the stores); the negates moved before
+// the fill 86.74; m0 = 0x1F800040 so the negates go through a typed pointer 96.06/96.17;
+// a VECTOR *pVec for the 0x1F800020 frame (same); -O3 and gcc-2.7.2-cdk 39.61; two
+// 4-minute permuter runs (base 465 -> 380 -> 365, their load-order and temp-copy edits
+// are in this body).
 /*
 void func_80097244(Misc15Frame *p) {
     MATRIX *pMtx;
@@ -460,6 +461,8 @@ void func_80097244(Misc15Frame *p) {
     TransMatrix(pMtx, (VECTOR *)0x1F800000);
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc15", func_80097244);
+
+
 
 
 
