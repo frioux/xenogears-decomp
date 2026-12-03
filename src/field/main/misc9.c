@@ -950,6 +950,39 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC3AC);
 //    the round-585 note asks for): 72.92 / 492 / 123 - the frame comes back. So the walker
 //    count is not the free variable the round-585 note hoped; the frame is decided by
 //    whether the four y0 stores are biv-based, and only the goto form declines that.
+// BEST-SHAPE 80.70% (512 bytes, retail 500 = 125 insns; this body is 128) - re-measured
+//    LIVE in round 597 with the same body, so the number is not stale:
+//    `unpark` then diff_func = 80.70 / 512 / 128, frame subu sp,8 + sw/lw s0.
+//    THE RESIDUAL IS ONE VALUE LIVE ACROSS THE INNER LOOP. Retail holds NINE values
+//    across the j loop: t0 = g_FieldCurRenderContext (the ot3 base), t2 = the sprite
+//    ot-address walker, a2 = the drMode walker, t4 = 0xFFFFFF, t7 = 0xFF000000,
+//    t5 = pBlock, t6 = 0x50*ctx, t8 = the byte counter, t9 = 0x50*((ctx+1)&1).
+//    This body holds TEN: it adds one because cc1 AUTO-INCREMENTS the four y0 stores'
+//    base - `addu t3,t5,t8` in the outer head and `addiu t3,t3,0x100` in the outer
+//    tail, so the base stays live through the whole inner loop - where retail forms
+//    that base per iteration (`addu v1,t5,t6`, right after the y0 load) and lets it
+//    die after the four `sh v0,0x6A/0x7E/0x92/0xA6(v1)`. The tenth value is what
+//    costs the frame: the other-ctx offset 0x50*((ctx+1)&1), which retail keeps in
+//    t9, spills to s0 here. Everything else (the two addPrim expansions in the
+//    preheader, the j loop's three walkers, the 3*ctx*0x10 drMode init, the
+//    (y0-1)&0xFF, the slti 0x1000 / addiu 0x100 counter) is instruction for
+//    instruction what retail has; only which register each value sits in differs.
+//    MEASURED DEAD (do not retry): this body's shape is the max under Default;
+//    try_flags 2.7.2-cdk -O2 -G8 = 60.32 (round 597); 2.6.0 / 2.7.2 / -O1..-O3 /
+//    -G4/-G8 / -mcpu 3000|r8000 were swept in earlier rounds (round 585);
+//    `SPRT* pRow = pBlock->sprites[ctx]` then pRow[k].y0 = y: 78.98; pRow/pMode
+//    pointers for the two addPrim args with the y0 group array-spelled: 72.92;
+//    goto back-edge on the outer loop: 68.98 (125 insns / 500 bytes, no frame, but
+//    with no NOTE_INSN_LOOP_BEG nothing hoists and 13 insns move into the body);
+//    one u8* induction variable + pointer-compare test: 79.51 (126 insns);
+//    y load plus ONE store inside the j loop: 81.27 / 130 (5 insns out);
+//    short y / u_char y: byte-identical; ctx ^ 1 for the other index: 74.50;
+//    the two addPrim poly args as rows of g_FieldTextGradientTopQuads[2][2].
+//    NEXT: the only untried axes left are (a) getting cse1 to stop merging the four
+//    stores' base so loop.c sees one use instead of four (every pointer-local
+//    spelling of that was worse), and (b) precomputing the two 0x50*ctx offsets in
+//    the source before the loop under the goto form, which needs a raw cast and so
+//    was not tried. No twin in the repo.
 /*
 void func_800AC99C(void) {
     int ctx;
@@ -978,6 +1011,8 @@ void func_800AC99C(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC99C);
+
+
 
 
 
