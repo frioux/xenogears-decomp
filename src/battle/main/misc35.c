@@ -305,14 +305,28 @@ void BattleFreeWdsEntry(void) {
 // hoists lui %hi(g_BattleWdsEntry) and stores through %lo, this body forms the full address
 // (2 insns) and hoists %hi(g_DebugTable) instead - which is the 1-instruction / 4-byte deficit and
 // the one extra saved register, unchanged by the frame fix.
+// ROUND r629-b35: re-measured both spellings of the two struct arguments, and the frame and the call operands cannot be had together (lever j-two-4-byte-struct-arguments-cost-8-phantom-vars-bytes).
+// - the parked body, SVEC2 sv[2] passed as sv[0]/sv[1]: 94.50% / 400 bytes / 100 insns (retail 404 / 101).
+// It has retail's EXACT frame and prologue/epilogue ($sp,80, vars= 16, the 9 saves at 0x28), so the
+// whole residual there is the preheader below plus 4 operands: sv[1] lands on 0x1C/0x1E where retail
+// has 0x20/0x22 (39 differing lines).
+// - two separate locals, SVEC2 tex; SVEC2 clut; DECLARED FIRST (above the pointer locals): 94.34% /
+// 400 / 100. The declaration order is what puts the slots on retail's 0x18/0x1A + 0x20/0x22 and makes
+// the entire default arm exact, but the 8 phantom argument-temp bytes keep vars= 24 and the frame at
+// $sp,88 (71 differing lines). Declared in the original order (pointers first) the same body puts the
+// slots 4 apart (0x18/0x1C) and is 8 operands off instead of 4.
+// - identical in both: the preheader residual is 1 instruction / 4 bytes plus one saved register.
+// Retail hoists lui %hi(g_BattleWdsEntry) and stores through %lo(s7) with a DEAD lui s5,0xffff beside
+// it; this body forms the full address in s7 (2 insns) and hoists %hi(g_DebugTable) into s6 instead,
+// so retail materialises the debug load with lui+lw in the inner loop where we use the hoisted s6.
+// Every source shape for that choice is already measured dead in the notes above.
 /*
 SoundFile *func_800C0FAC(SoundArchiveBuffer *pBuffer) {
+    SVEC2 sv[2];
     SoundFile *pSeds;
     SoundFile *pChunk;
     SoundWDSEntry **pWdsSlot;
     s32 *pEntry;
-    SVEC2 tex;
-    SVEC2 clut;
     s32 i;
 
     pSeds = NULL;
@@ -342,11 +356,11 @@ SoundFile *func_800C0FAC(SoundArchiveBuffer *pBuffer) {
             }
             break;
         default:
-            tex.x = 0x380;
-            tex.y = 0x100;
-            clut.x = 0;
-            clut.y = 0x1F4;
-            SpriteSetupAnimPackage(&g_SpriteAnimPackageDirs6, (SpriteAnimPackageFileHeader *)pChunk, tex, clut, 0);
+            sv[0].x = 0x380;
+            sv[0].y = 0x100;
+            sv[1].x = 0;
+            sv[1].y = 0x1F4;
+            SpriteSetupAnimPackage(&g_SpriteAnimPackageDirs6, (SpriteAnimPackageFileHeader *)pChunk, sv[0], sv[1], 0);
             break;
         }
         i--;
@@ -355,6 +369,8 @@ SoundFile *func_800C0FAC(SoundArchiveBuffer *pBuffer) {
     return pSeds;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C0FAC);
+
+
 
 
 
