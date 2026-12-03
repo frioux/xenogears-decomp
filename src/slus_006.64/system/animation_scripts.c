@@ -716,6 +716,23 @@ extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
 // -dL dump), i.e. retail's order needs a loop of >375 RTL insns, twice this one. The only source
 // escape is one load per use (the 0xFFFE07FF mechanism), which gives the count==0 block its own
 // lui/ori: 796 bytes, 2 over retail, so it cannot link either. The park is the ceiling.
+// ROUND 588: goto back edge (no NOTE_INSN_LOOP_BEG, so loop.c never hoists) closed the whole
+// hoist half of the round-495 wall: 95.81 -> 98.25% at retail's exact 788 bytes / 197 insns,
+// saves s0-s5 + ra, frame 0x30. The step and tail's mask AND is now 3rd as retail has it
+// (mask 0xF03FFFFF materialised in-loop, never in the prologue), the flip XOR is retail's
+// srl 3 / andi / srl 2 / andi / xor, and pBytecode is back in a3. Two permuter finds kept:
+//  - the single-expression `transformFlags = count << 22;` (the old two-statement form leaves a
+//    `move v1,a1` behind once the constant no longer hoists),
+//  - `transformFlags = pSpriteData->curSpriteFrame;` before the 0xBE arm's frame compare: a
+//    fresh local instead scores 98.06 and re-rotating pBytecode out of a3 (allocation ties move
+//    with the pseudo-reg count).
+// WHAT IS LEFT is one register rotation inside two basic blocks, nothing else: retail holds the
+// tail's `flags` in v0 and `newFlags` in a1 (`and a1,v0,a2`, `sll a0,v0,22`), ours a2 and a0
+// (`and a0,a2,a3`, `sll a1,v0,22`); downstream the 0xBE arm's -9 mask lands in a0 vs retail a2
+// and its 0x3C load two slots earlier. Four hand shapes measured this round, all worse or equal:
+// timer-first tail 98.25 (identical), tail result through the dead `value` local 97.31, `frame`
+// local 98.06, and permuter run #2 from this body PERMUTER_NONE base=205 best=205 (1825 iters).
+/*
 void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
     u8* pBytecode;
     u8* pArg;
@@ -831,6 +848,8 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
         }
     }
 }
+*/
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/animation_scripts", func_80022660);
 
 
 
