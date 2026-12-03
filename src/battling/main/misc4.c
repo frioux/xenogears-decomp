@@ -589,6 +589,7 @@ void BattleActorResetUnk15D8(UnkStruct1* p) {
 //   a u32 stateFlags local for the two RMWs (83.12 / 772 - store early, two short);
 //   flags statements separated with facingOffset AND the local (195/780, 81.43).
 //   permute.sh 4 min: base=2205 best=1720, and the best candidate was the do/while.
+// ROUND 618: re-measured the round-525 body unchanged at 81.43% / 780 bytes / 195 insns = retail's EXACT size. One more shape measured: moving 'p->facingOffset = p->sideBaseAngle + 0x800;' AFTER the two flags statements (so cse merges them into retail's single lw/2 or/single sw pair, which the .s at 0x902C-0x9050 really is - round 525's note claiming retail has two RMWs there is WRONG) measures 83.12% / 772 bytes / 193 insns: 2 insns SHORT of retail, so it can never link and round 500's 772 entry is confirmed from the other side. The 2 missing insns are the load-delay nops retail pays after 'lw v1,0xD0' in the five gauge-slot stores, which this unit's sched2 fills by sinking the 0x1654 zero-store block and the D_8009264E sb into them. So the size and the stream are the same knob: with the flags statements adjacent the body is 2 short, with facingOffset between them it is exactly 195 but pays a second lw/sw for the flags word. Do not re-measure either without a scheduling probe.
 /*
 void func_80078F00(Actor* p) {
     ActorPart* pPart;
@@ -686,6 +687,8 @@ void func_80078F00(Actor* p) {
     p->stateFlags &= ~0x40;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_80078F00);
+
+
 
 
 
