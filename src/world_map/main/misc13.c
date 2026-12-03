@@ -502,6 +502,9 @@ void WorldMapFreeMode4AreaNameString(void) {
    locals 61.69, u8 factor locals 60.22, volatile destination 65.59 with the hoist still
    present, gcc-2.6.0 58.52, gcc-2.7.2-cdk did not compile them. */
 // best 92.23% (380 bytes = retail's 380, 92 insns = retail's 92, frame 40, saved set s0-s4 identical); residual is a whole-function allocator mirror, see the long note above.
+// best 92.71% (380 bytes = retail 380, 92 insns both, frame 40, saved set s0-s4). New this round: wrapping the pixel else-arm in `do { ... } while (0);` (a block boundary that emits nothing) beats the 92.23 body by 0.48 at the same size, 90 -> 76 differing lines: the mult results then land in t6/t5/t4/t2/t0 where the plain body had t8/t7/t6/t4/t1, i.e. it is the right AXIS (block structure, not declaration order) but the mapping is still one register short of retail. NB the barrier is not shippable-looking C, only a probe.
+// Measured this round, all 380 bytes / 92 insns unless said: the destination as the incrementing PARAMETER (`pDst += 2;` with `*(u16*)pDst`, no pOut local) 92.23, byte-identical to the pOut-local body - so the `move t5,a1` is not a lost parm copy, the allocator keeps the pointer in a1 either way; named r/g/b sums (`r = (rgb[0]*s+fr*t)>>15;` etc, store `| r | g | b`) 84.47 / 364 bytes / 88 insns (it hoists the whole chain and loses a mult); the barrier around only the three rgb lines 71.28 / 404 / 96 - BUT it is the one edit seen to move the pointer OUT of a1 (`sh a1,0(t7)`, pOut in t7, a1 free for the R sum, retail pattern) at the cost of 4 insns, because the split block re-loads *pIn; a barrier that keeps 92 insns and still frees a1 has not been found.
+// Residual (unchanged in kind): a1/pOut vs t5/pOut. Retail has pOut in t5 (a parm copy at entry), i in t7, j in t4 and a1 free for the fr*t mflo and the R sum; this body has pOut in a1, i in t8, j in t7 and the four mflo results one t-register up (t5/t4/t2/t0 against a1/t2/t0/v1), plus the unfilled `lhu v1,0(a3)` slot that retail fills with `srl a1,a1,0xf`. A global_alloc hand-out of the pointer, then local_alloc inside the pixel block; below 99 so no permuter run under the lane rule, and the earlier permuter runs on the 92.23 body found nothing usable.
 /*
 void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
     s32 i;
@@ -531,12 +534,14 @@ void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
             if (*pIn == 0) {
                 *pOut = *pIn;
             } else {
-                rgb[0] = (*pIn & 0x1F) << 3;
-                rgb[1] = (*pIn >> 2) & 0xF8;
-                rgb[2] = (*pIn >> 7) & 0xF8;
-                *pOut = (*pIn & 0x8000) | ((rgb[0] * s + fr * t) >> 15) |
-                        (((rgb[1] * s + fg * t) >> 15) << 5) |
-                        (((rgb[2] * s + fb * t) >> 15) << 10);
+                do {
+                    rgb[0] = (*pIn & 0x1F) << 3;
+                    rgb[1] = (*pIn >> 2) & 0xF8;
+                    rgb[2] = (*pIn >> 7) & 0xF8;
+                    *pOut = (*pIn & 0x8000) | ((rgb[0] * s + fr * t) >> 15) |
+                            (((rgb[1] * s + fg * t) >> 15) << 5) |
+                            (((rgb[2] * s + fb * t) >> 15) << 10);
+                } while (0);
             }
             j++;
             pIn++;
@@ -546,6 +551,8 @@ void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_800931D8);
+
+
 
 
 
