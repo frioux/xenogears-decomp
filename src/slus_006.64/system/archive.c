@@ -603,8 +603,28 @@ int ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel) {
  * matched functions break under 2.6.0). PARKED: the hand-out is a two-allocno
  * swap (const-1 <-> a7) inside retail's own register map.
  */
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_80029EB0);
-
+//  * ROUND 614 re-measured the body below: 94.47 / 948 / 237, 101 differing lines,
+//  * unchanged, so the note above is not stale. Three further bodies this round, all
+//  * built on the fact that the compiled map spends TWO registers on the entry index
+//  * ($s3 = index, $s4 = nIndex, the one-use copy the best body keeps as an
+//  * allocator knob) while retail spends one ($s2 = index, copied from $a0 in the
+//  * prologue):
+//  *   - nIndex used by all three Decode calls + g_ArchiveCurEntryIndex +
+//  *     ArchiveGetFilePath, i.e. index dies at the copy: 94.40 / 948 / 237 / 103
+//  *     lines (worse; the single pseudo still will not coalesce away the copy).
+//  *   - nIndex assigned at the TOP of the function (before the entry checks) and
+//  *     used everywhere: 94.19 / 948 / 237 / 107 lines - retail's own prologue copy
+//  *     shape, but it lengthens the index allocno and loses more than it buys.
+//  *   - pLoc = &g_ArchiveCdCurLocation hoisted out of the slot before CdIntToPos to
+//  *     just after g_ArchiveHeaderOffsetBase (the untested-with-copy combination of
+//  *     round 552's hoist): 94.47 / 948 / 237 / 101 lines, byte-identical to the
+//  *     body below - the pair it was meant to break (pLoc sharing $s1 with the dead
+//  *     pStreamFile) survives the earlier def, so the hoist is free and useless.
+//  * So the wasted index register is NOT the residual: dropping it moves the hand-out
+//  * to retail's a4..a7 (234 / 936, round 552) and the copy only trades one arg set
+//  * for the other. Retail's map needs const-1 dedicated ($s5) and pLoc on the $s0
+//  * spare; on this body cc1 does the opposite (const-1 on $s0, pLoc on $s1), and
+//  * both colourings are the same 9 registers. PARKED; no permuter run (94 < 99).
 /*
  * BEST BODY (94.47%, 948 bytes, 237 insns) - un-park to re-measure.
  *
@@ -717,6 +737,7 @@ int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4
     return 0;
 }
  */
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_80029EB0);
 
 int* ArchiveAllocStreamFile(int numEntries, int allocMode) {
     int* pStreamFile;
