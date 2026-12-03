@@ -717,6 +717,26 @@ void ArchiveConsolidateStreamFileEntry(int sectionIndex) {
 //  * scan loop spelled g_ArchiveStreamSections[i].size, the queue arm writing
 //  * g_ArchiveStreamQueueIndex directly instead of through i, id-store reorderings
 //  * around nRemaining, all four sites `goto fail`, a shared seek label.
+//  *
+//  * Round 617 re-measured this body unchanged: 90.67% / 1324 bytes / 331 insns
+//  * (retail's exact size), 84 differing lines, so the note above still stands.
+//  * The queue arm's index value is the last open seam and it is NOT the shared
+//  * `i`: retail never touches s1 on that path, it keeps the increment in v0 and
+//  * stores that same v0. Both spellings that remove `i` from the arm measure
+//  * WORSE, and for the same reason - the value then needs a third caller-saved
+//  * temp and sched1 hoists the arm's three global loads to the block head:
+//  *  - `pSection = g_ArchiveStreamSections + ++g_ArchiveStreamQueueIndex;`
+//  *    90.61 / 1324 / 331, 88 differing lines, value in a3;
+//  *  - a fresh short-lived `s32 nQueueIndex = g_ArchiveStreamQueueIndex + 1;`
+//  *    (so the pseudo cannot take i's s1) 90.61 / 1324 / 331, the same 88-line
+//  *    shape as the pre-increment body.
+//  * Retail's own arm order (lw queueIndex, lw sections, addiu, sll, addu s2,
+//  * lhu nextId, ori a2, sw queueIndex, ori v0,3, sh state, lw handle, lhu nextId,
+//  * lh sectionCount, addiu, sh id, lw sector, sll, sh nextId, jal, addu a1,a1,v1)
+//  * keeps those loads next to their uses; with `i` this build already hoists
+//  * them, without `i` it hoists them further, so the residual is sched1's
+//  * hoisting amount at this pseudo count and not statement order. Do not re-brief
+//  * the queue-arm index family without a c-regalloc lever for the hoist.
 /*
 s32 func_80028F30(s32* pDataOut, s32* pSectionOut) {
     s32 i;
