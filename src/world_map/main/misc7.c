@@ -396,6 +396,12 @@ void WorldMapSetPrimColors(POLY_FT4 *pPrim, s32 count, s32 a, s32 b, s32 c) {
 // and the unrelated copy fills the gap. Prior measurements stand (do/while barrier below pos.y = 94.87,
 // none = 92.64, above = 89.74; five pArg/0xFFF80000-local shapes identical; permuter 1887 iters NONE;
 // preset screen cdk 87.51 / gcc-2.6.0 87.15). sched2 ranks the copy, park.
+// Round 601 (re-measured live, 94.87% / 156 bytes / 39 insns = retail's exact, 2 differing
+// lines = the copy alone): `pGroup = g_WorldMapGroups;` as a statement right after the
+// declaration is byte-identical; assigning it AFTER the pos stores (so the load is not the
+// function's first) is 76.79 / 40 lines, so the pGroup load order is retail's and fixed.
+// A volatile pos.y store (meant to pin the store ahead of the Z load without the do/while)
+// is 94.36 / 6 lines. Both refute the two remaining "move the source statement" routes.
 /*
 s32 func_80080A28(s32 index) {
     WorldMapEntry *pGroup = g_WorldMapGroups;
@@ -1310,6 +1316,10 @@ s32 WorldMapSetSlotScriptTable(s32 index) {
 // block-local caller-saved quantities and -dl/-dg have nothing to report; the misc13 sibling is
 // parked on the same class at 98.21. Six earlier rounds, a 2056-iteration permuter run and the
 // preset screen (cdk 80.46, gcc-2.6.0 does not compile) all stand. Park.
+// Round 601 re-measured live: 96.42 / 240 bytes / 60 insns, 8 differing lines, the same two
+// residues. New: a volatile store on the 0x3C field (meant to pin `sw v0,60(v1)` ahead of the
+// ViewRotationZ lui+lh, i.e. residue (b)) compiles BYTE-IDENTICALLY to the plain store - sched2
+// still sinks it past the load, so (b) is not reachable through volatility either.
 /*
 s32 func_800827EC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
