@@ -732,6 +732,27 @@ extern void SpriteSetFrameFromAnimIndex(SpriteData* pSpriteData);
 // and its 0x3C load two slots earlier. Four hand shapes measured this round, all worse or equal:
 // timer-first tail 98.25 (identical), tail result through the dead `value` local 97.31, `frame`
 // local 98.06, and permuter run #2 from this body PERMUTER_NONE base=205 best=205 (1825 iters).
+// ROUND 589: split the two variables that were shared between the two paths below and the tail
+// block is now IDENTICAL to retail; 14 differing lines (was 40) at retail's exact 788 bytes /
+// 197 insns, whole tail block closed. objdiff reads 97.78 against the old body's 98.25 because
+// its fuzzy score is not monotone (14 vs 40 differing lines) - judge by the instruction diff.
+// WHAT CLOSED IT: `flags` was ONE C variable used both for the 0xA8 word in the tail and for the
+// 0xAC word in the 0xBE arm, so gcc made it a single global allocno ($a2) with two live ranges.
+// Retail has DIFFERENT registers for the two uses ($v0 in the tail, $a0 in the 0xBE arm), which
+// one pseudo can never have: retail's source had two variables there. Same for transformFlags
+// (the tail's count<<22 shift result vs the 0x3C word) - split into countOffset / flipFlags, both
+// become block-local and land in retail's registers ($a0 shift result, $a1 0x3C word).
+// WHAT IS LEFT is one mirrored pair inside the 0xBE arm: the forced -9 constant and the 0x3C
+// word swap $a1/$a2 (ours const $a1 / word $a2, retail word $a1 / const $a2), plus the 0x3C
+// load two slots early and the two store positions that follow from it.
+// Dead ends measured on this body: (a) reusing `flags` for the counter
+// (`flags = (COUNTER(flags)+1) & MASK`) 95.56 / 788, re-schedules the whole tail block;
+// (b) the 0x3C read moved below the flipFlags store - byte-identical to this body;
+// (c) the 0x3C read named into its own `frameFlags` - 96.47, re-rotates pBytecode out of $a3.
+// -dl on this body: the 0xBE block's local quantities are 93 (0xAC word, 8 refs / 20 insns,
+// priority 4.8), 94 (0x3C word, 6 / 14 = 3.43), 151 (const -9, 3 / 20 = 0.6), yet the final
+// dispositions are 93 in $a0, 94 in $a2, 151 in $a1 - the constant is allocated AHEAD of the
+// higher-priority 0x3C word, so the quotient does not decide this pair.
 /*
 void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
     u8* pBytecode;
@@ -743,6 +764,8 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
     u32 flags;
     s32 counterMask;
     u32 newFlags;
+    u32 countOffset;
+    u32 flipFlags;
     u32 transformFlags;
     s32 value;
 
@@ -779,8 +802,8 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
             newFlags = flags & ANIM_SCRIPT_SCRIPT_INDEX_MASK;
             count = (ANIM_SCRIPT_COUNTER(flags, ANIM_SCRIPT_SCRIPT_INDEX_SHIFT) + 1) &
                     ANIM_SCRIPT_COUNTER_MASK;
-            transformFlags = count << ANIM_SCRIPT_SCRIPT_INDEX_SHIFT;
-            newFlags |= transformFlags;
+            countOffset = count << ANIM_SCRIPT_SCRIPT_INDEX_SHIFT;
+            newFlags |= countOffset;
             pSpriteData->animScriptWaitTimer += ticks;
             pSpriteData->flags_0xA8 = newFlags;
             if (count == 0) {
@@ -799,14 +822,14 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
             case 0x82:
                 return;
             case 0xBE:
-                flags = pSpriteData->flags_0xAC.flags;
+                flipFlags = pSpriteData->flags_0xAC.flags;
                 value = pBytecode[1] | (pBytecode[2] << 8);
+                flipFlags &= ~ANIM_SCRIPT_FLIP_BIT;
+                flipFlags |= ((u32)value >> 6) & ANIM_SCRIPT_FLIP_BIT;
+                pSpriteData->flags_0xAC.flags = flipFlags;
                 transformFlags = ((SpriteTransformFlagsView*)pSpriteData)->flags_0x3C.flags;
-                flags &= ~ANIM_SCRIPT_FLIP_BIT;
-                flags |= ((u32)value >> 6) & ANIM_SCRIPT_FLIP_BIT;
-                pSpriteData->flags_0xAC.flags = flags;
                 transformFlags = (transformFlags & ~ANIM_SCRIPT_FLIP_BIT) |
-                                 ((((flags >> 3) & 1) ^ ((flags >> 2) & 1)) << 3);
+                                 ((((flipFlags >> 3) & 1) ^ ((flipFlags >> 2) & 1)) << 3);
                 ((SpriteTransformFlagsView*)pSpriteData)->flags_0x3C.flags = transformFlags;
                 transformFlags = pSpriteData->curSpriteFrame;
                 if ((u16)transformFlags != (value & 0x1FF)) {
@@ -847,9 +870,10 @@ void func_80022660(SpriteData* pSpriteData, u8* pEnd, s32 scriptIndex) {
             goto dispatch;
         }
     }
-}
-*/
+}*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/animation_scripts", func_80022660);
+
+
 
 
 
