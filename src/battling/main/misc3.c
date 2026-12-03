@@ -926,7 +926,6 @@ extern u8 ControllerStickToAnalogY(s32 buttonState);
 // spelling question: the mask pseudo only exists once the `mem & const` is expanded,
 // which is after the load, and any earlier mask local is copy-propagated away. Third
 // permuter run on this body: 1024 iterations, base=90 best=90 (PERMUTER_NONE).
-/*
 s32 func_80076884(BattleActor* p) {
     u16 buttons;
     u16 released;
@@ -944,6 +943,7 @@ s32 func_80076884(BattleActor* p) {
     s32 limit;
     s32 diff;
     u32 flags;
+    u32 spinFlags;
 
     if (p->flags & BATTLE_ACTOR_FLAG_PLAYER2) {
         analog = (u32)(ControllerGetType(1) - CONTROLLER_TYPE_ANALOG_PAD) < 2;
@@ -978,10 +978,12 @@ s32 func_80076884(BattleActor* p) {
         } else {
             p->facingOffset = p->sideBaseAngle;
         }
-        enabled = p->flags;
-        p->flags = (enabled & ~0x20000) | ((g_BattleCameraSpinDirection & 1) << 17);
+        spinFlags = p->flags;
+        spinFlags &= ~0x20000;
+        spinFlags |= (g_BattleCameraSpinDirection & 1) << 17;
         p->facingAngle += BATTLE_ANGLE_HALF_TURN;
         p->angleOffset += BATTLE_ANGLE_HALF_TURN;
+        p->flags = spinFlags;
     }
     if (released & CTRL_BTN_TRIANGLE) {
         BattleQueueMessage(p, 1);
@@ -1159,8 +1161,8 @@ s32 func_80076884(BattleActor* p) {
             p->flags |= 0x80000;
         }
     }
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc3", func_80076884);
+}
+
 
 
 
