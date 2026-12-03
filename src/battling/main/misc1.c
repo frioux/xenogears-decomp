@@ -458,8 +458,7 @@ extern s32 BattleRunBattleEndCommand(s32 mode);
 // writing the tested reg>` (e.g. battle/misc5 BattleSlotFlagsC000Clear's
 // `bnez v0; nop; sll v0,a0,1`), so cc1 leaves that nop in other contexts and the three
 // missing nops here are still a source/scheduling question, not a compiler difference.
-/*
-void func_8007107C(void) {
+int func_8007107C(void) {
     BattleState* pActor;
     u8* pScript;
     s32 angle;
@@ -487,13 +486,11 @@ void func_8007107C(void) {
             g_BattleScriptCursor += 2;
             break;
         case 2:
-            pActor = &g_BattleActor1;
-            D_80092894 = pActor;
+            pActor = D_80092894 = &g_BattleActor1;
             g_BattleScriptCursor++;
             break;
         case 3:
-            pActor = &g_BattleActor0;
-            D_80092894 = pActor;
+            pActor = D_80092894 = &g_BattleActor0;
             g_BattleScriptCursor++;
             break;
         case 4:
@@ -600,10 +597,10 @@ void func_8007107C(void) {
             g_BattleScriptWait = ((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0];
             return;
         case 18:
-            value = g_BattleScriptCursor;
-            g_BattleScriptCursor = value + 1;
-            g_BattleMessageIndex = ((u8*)value)[BATTLE_SCRIPT_OPERAND0];
-            g_BattleScriptCursor = value + 2;
+            pScript = g_BattleScriptCursor;
+            g_BattleScriptCursor = pScript + 1;
+            g_BattleMessageIndex = pScript[BATTLE_SCRIPT_OPERAND0];
+            g_BattleScriptCursor = pScript + 2;
             break;
         case 19:
             SystemStringClearStateFlags(&g_BattleMessageWindow);
@@ -618,11 +615,10 @@ void func_8007107C(void) {
             g_BattleScriptCursor++;
             break;
         case 21:
-            pScript = g_BattleScriptCursor;
-            g_BattleWindowTargetX = pScript[BATTLE_SCRIPT_OPERAND0] << 1;
+            g_BattleWindowTargetX = ((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0] << 1;
+            g_BattleWindowTargetY = ((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND1];
             g_BattleWindowPrimsEnabled = 1;
-            g_BattleWindowTargetY = pScript[BATTLE_SCRIPT_OPERAND1];
-            g_BattleScriptCursor = pScript + 3;
+            g_BattleScriptCursor += 3;
             break;
         case 22:
             BattleRunBattleEndCommand(((u8*)g_BattleScriptCursor)[BATTLE_SCRIPT_OPERAND0]);
@@ -715,8 +711,8 @@ void func_8007107C(void) {
         }
         continue;
     }
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc1", func_8007107C);
+}
+
 
 
 
@@ -1149,7 +1145,7 @@ extern void SystemStringPushBuffer(void* pString, u8* pEntry);
 extern void BattleDrawEffectTile(u8* p0, s32 color, s32 flag);
 extern void BattleClearScreen(s32 arg);
 extern void BattleReturnToMainLoop(void);
-extern void func_8007107C(void);
+extern int func_8007107C(void);
 extern void BattlePlaceEffectByMode(s32 mode);
 
 /* Steps the battle display state machine for the current frame: plays the effect
