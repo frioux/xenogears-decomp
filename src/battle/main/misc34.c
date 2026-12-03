@@ -753,6 +753,17 @@ extern void BattleWaitAndFreeActorBuffers(void);
 //     BYTE-IDENTICAL with the same processing order, i.e. this cc1's allocno weight is word-based and the mode
 //     width cannot move a hand-out. What moved it was the pWaitSprite split above.
 // (c) Below 99%: no permuter run. Preset screened earlier and confirmed right: -O3 75.47, -O1 67.68, 2.6.0 56.72.
+// ROUND 629 re-measured the stored body LIVE: 98.55% / 592 bytes / 148 insns = retail's exact size, 48
+// differing lines (the earlier '91.74' in the brief is the AC-first spelling, re-confirmed below).
+// NEW measurement this round, the comma-sequenced scratch local: `#define BATTLE_SLOT_INDEX(p)\
+// (slotHigh = (u32)(p)->flags_0xA8 >> 30, (((p)->flags_0xAC.flags & 3) << 2) | slotHigh)` gives retail's
+// `or` DESTINATION (the AC-side register, `or v0,v0,a1`) at all four sites - the one shape out of three
+// that does - but it costs one instruction (149 vs retail 148: an extra load-delay nop after
+// `lw s0,0(a0)`) and the score drops to 94.78%, so the destination and the size are exclusive from source
+// and the A8-first inline macro (98.55) stays the best body. Confirmed again: the AC-first swap is 91.74 /
+// 60 lines. Remaining residual is therefore still (a) the or-destination/register permutation at the four
+// sites and (b) the second wait-loop guard's branch register (retail `beqz s2` = count, this body
+// `beqz s1` = i; `count == 0` is deleted by the jump optimizer and was already measured at 146 insns).
 /*
 s32 func_800C0314(void) {
     SpriteData *slots[BATTLE_SLOT_COUNT];
@@ -816,6 +827,8 @@ s32 func_800C0314(void) {
     return count;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0314);
+
+
 
 
 
