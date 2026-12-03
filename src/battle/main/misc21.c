@@ -1503,10 +1503,11 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
 }
 */
 
-// 99.43% (420 bytes / 105 insns = retail's exact size, 2 differing lines). Round 582 CLOSED residual 1 (the unk06 temp's register) by reading the s16 header field into the LOOP COUNTER itself - `i = (s16)((BattleAnimData*)pFrame)->unk06;` then `skipFirst = i == 0;` and `for (i = 0; ...)` - which makes one pseudo spanning both uses, so cc1 emits retail's `lh t0,6(a1)` / `bnez t0` and reuses $t0 for the counter (99.33 -> 99.43). Supporting evidence that retail shares the variable: the sibling func_800A1CF4 below has the same read landing in $s6, which is its `i` (a block-local temp would get a caller-saved register). A plain `s16 unk06` local is a separate pseudo and local_alloc hands it $v0. The `(s16)` cast is load-bearing: the struct field is u16 (retail's func_800A2434 reads it `lhu`), and without the cast the load is `lhu` and the line stays wrong.
-//    Residual, now ONE line: retail's dead `andi v0,t3,0xffff` duplicated into the loop-back bnez delay slot where we emit `nop` - the only non-multiset insn left. It is a reorg slot fill; the addiu/andi/slt order already matches retail's and no statement order moves it.
-//    Round 581 facts that still hold: the frame cursor IS the parameter (`s16* pFrame`, header reads via `((BattleAnimData*)pFrame)->...`, `pFrame += 12;`), which is what makes the in-place `addiu a1,a1,24` in the bnez delay slot legal; the (countA+1)*3 advance MUST go through a temp (`v2`); the sprite pointer is pre-incremented at the top of the body; there is no `if (limit <= 0) return;`; records are read with `*pFrame++` (stride 2); the widths are retail's (u16 counts/flags, s32 rot temps - round 195 swept all of them).
-//    Permuter, round 582 (3 min, 1301 iterations, base=210 best=175): the only better candidate moved `pSprite->doTransform = 1;` out of both arms to the end of the loop body - WRONG CODE, rejected. The rather older note's allocator analysis (pFrame vs the rot temps) plus its two permuter runs (555/555, 360/360) are subsumed: the round-581 prologue is retail's exactly.
+// Three load-bearing shapes: `i` carries the unk06 read (`i = (s16)pHeader->unk06;
+// skipFirst = i == 0;`) so one pseudo spans both uses and the loop counter reuses its
+// register; the (s16) cast is needed because unk06 is a u16 field; and the s32 return
+// is what emits the epilogue's `andi v0,t3,0xFFFF`, which reorg pulls into the loop's
+// back-edge delay slot (it is dead on the looping path, so nothing else reproduces it).
 s32 func_800A1B50(BattleSprite* pSprites, s16* pFrame) {
     BattleSprite* pSprite;
     BattleBlock* pBlock;
@@ -1518,53 +1519,56 @@ s32 func_800A1B50(BattleSprite* pSprites, s16* pFrame) {
     u16 numSprites;
     s32 skipFirst;
     s32 i;
-    s32 v0;
-    s32 v1;
-    s32 v2;
+    s32 x;
+    s32 y;
+    s32 z;
+    s32 stride;
+    BattleAnimData* pHeader;
 
+    pHeader = (BattleAnimData*)pFrame;
     numA = 0;
     numB = 0;
-    i = (s16)((BattleAnimData*)pFrame)->unk06;
+    i = (s16)pHeader->unk06;
     skipFirst = i == 0;
-    countA = ((BattleAnimData*)pFrame)->countA;
-    countB = ((BattleAnimData*)pFrame)->countB;
-    animFlags = ((BattleAnimData*)pFrame)->flags;
+    countA = pHeader->countA;
+    countB = pHeader->countB;
+    animFlags = pHeader->flags;
     pFrame += 12;
     if (skipFirst) {
-        v2 = countA + 1;
-        pFrame += v2 * 3;
+        stride = countA + 1;
+        pFrame += stride * 3;
     }
     numSprites = pSprites->count - 1;
     pSprite = pSprites;
     for (i = 0; i < numSprites; i++) {
         pSprite++;
         if (!(animFlags & 1) && numA < countA) {
-            v0 = *pFrame++;
-            v1 = *pFrame++;
-            v2 = *pFrame++;
+            x = *pFrame++;
+            y = *pFrame++;
+            z = *pFrame++;
             numA++;
-            if (pSprite->rot[0] != v0 || pSprite->rot[1] != v1 || pSprite->rot[2] != v2) {
+            if (pSprite->rot[0] != x || pSprite->rot[1] != y || pSprite->rot[2] != z) {
                 pBlock = pSprite->p70;
                 if (pBlock == NULL || pBlock->tag != 0xFF) {
-                    pSprite->rot[0] = v0;
-                    pSprite->rot[1] = v1;
-                    pSprite->rot[2] = v2;
+                    pSprite->rot[0] = x;
+                    pSprite->rot[1] = y;
+                    pSprite->rot[2] = z;
                     pSprite->doTransform = 1;
                     pSprite->doRotate = 1;
                 }
             }
         }
         if (!(animFlags & 2) && numB < countB) {
-            v0 = *pFrame++;
-            v1 = *pFrame++;
-            v2 = *pFrame++;
+            x = *pFrame++;
+            y = *pFrame++;
+            z = *pFrame++;
             numB++;
-            if (pSprite->pos[0] != v0 || pSprite->pos[1] != v1 || pSprite->pos[2] != v2) {
+            if (pSprite->pos[0] != x || pSprite->pos[1] != y || pSprite->pos[2] != z) {
                 pBlock = pSprite->p74;
                 if (pBlock == NULL || pBlock->tag != 0xFF) {
-                    pSprite->pos[0] = v0;
-                    pSprite->pos[1] = v1;
-                    pSprite->pos[2] = v2;
+                    pSprite->pos[0] = x;
+                    pSprite->pos[1] = y;
+                    pSprite->pos[2] = z;
                     pSprite->doTransform = 1;
                 }
             }
