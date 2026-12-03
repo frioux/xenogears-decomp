@@ -5085,6 +5085,28 @@ extern s32 g_LibGearMeshSlot;
 // retail's jal slot holds addiu $s2,0x4, the coalesced last-u8-read +2 plus the skip.
 // Next axis if anyone retries: a spelling that makes isFlat a saved-register global
 // allocno (its range ends at the func_8002DDE4 call), not the register names.
+// Round 590: 95.76 -> 96.22 (2276 bytes, 569 insns; 373 -> 369 differing lines) - the isFlat
+// block now has retail's own instruction shapes (andi + sltiu, 0 default in the bnez delay
+// slot), which the park above gave up on. Spell it with the destination a HALFWORD local and
+// the compare taken against the destination itself: u16 isFlat, and
+//   if (flags & 0x40) isFlat = 0; else { isFlat = 1; isFlat = (pModel->flags & 0x4) < isFlat; }
+// while !(pModel->flags & 0x4), == 0, < 1 and ? 0 : 1 each fold to srl/xori/andi (95.62 /
+// 95.88 with s16). The self-compare is what blocks the fold, per levers
+// d-combine-folds-mask-eq-zero and a-halfword-destination-defeats-the-fold.
+// RESIDUAL after that, both allocator, so this body is 4 bytes short and cannot link:
+// (a) retail's sll a1,s4,16 / sra a1,a1,16 - the (s16)isFlat cast - is unreachable: gcc knows
+// the value joined from both arms is 0/1 and emits move $5,$2 instead (lever
+// e-a-sign-extend-pair-implied-by-casts: retail's sext proves ITS range was unknown, i.e. its
+// value did not come from a comparison gcc could bound);
+// (b) the callee-saved map is one off because retail coalesces pResource into pCur IN PLACE
+// (addiu $s2,$s2,0x14 at 0xB9F0, the last pResource use) and gives that chain $s2, while this
+// body gives pResource $s6 and pCur $s0, so pModel..pModelFile all shift one register.
+// Measured dead this round: a u16 flatBits halfword intermediate for the mask read (570 insns
+// / 2280 bytes = retail's exact size, but the andi hoists above the bnez and objdiff falls to
+// 95.23; the same intermediate inside the arm instead is coalesced straight back to 96.22),
+// dropping the two (s16) casts at the call (byte-identical), default-before-if vs both arms
+// assigned (369 vs 371 differing lines). Preset ruled out for this body: gcc-2.7.2 94.98,
+// 2.7.2-cdk 86.9, -O3 compile-failed.
 /*
 void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive* pArchive, u16 offsetX, u16 offsetY, u16 offsetZ, u16 offsetW, SVECTOR* pPosition) {
     Model* pModel;
@@ -5104,7 +5126,8 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     s32 i;
     s32 j;
     s32 count;
-    s32 isFlat;
+    u16 isFlat;
+    u16 flatBits;
     u16 resourceFlags;
 
     HeapChangeCurrentUser(HEAP_USER_MASA, HEAP_CONTENT_NULL);
@@ -5157,9 +5180,12 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     }
 
     if (!(flags & 1)) {
-        isFlat = 0;
-        if (!(flags & 0x40)) {
-            isFlat = !(pModel->flags & 0x4);
+        if (flags & 0x40) {
+            isFlat = 0;
+        } else {
+            flatBits = pModel->flags & 0x4;
+            isFlat = 1;
+            isFlat = flatBits < isFlat;
         }
         func_8002DDE4(pMeshSource, (s16)isFlat, (s16)offsetX, (s16)offsetY, (s16)isFlat, (s16)offsetZ, (s16)offsetW);
 
@@ -5319,6 +5345,8 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     }
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E742C);
+
+
 
 
 
