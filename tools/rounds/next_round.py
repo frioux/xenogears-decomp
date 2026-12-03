@@ -486,11 +486,10 @@ def plan(args, elig, round_no):
     shares = {c: CLASS_SHARE.get(c, 1.0 - sum(CLASS_SHARE.values())) for c in kinds}
     open_share = sum(v for c, v in shares.items() if any(s["cls"] == c for s in elig.values()))
     taken, used, tags, out = set(), set(), set(), []
-    for cls in kinds:
-        share = shares[cls] / open_share if open_share else 1.0
-        cap = want if args.kind != "auto" or open_share == 0 else max(1, int(want * share))
+
+    def add(cls, cap):
         for _, unit, funcs in candidate_lanes(cls, elig):
-            if len(out) >= want or sum(1 for o in out if o[2] == cls) >= cap:
+            if len(out) >= want or (cap is not None and sum(1 for o in out if o[2] == cls) >= cap):
                 break
             if unit in taken:
                 continue
@@ -501,6 +500,17 @@ def plan(args, elig, round_no):
             taken.add(unit)
             tag = make_tag(unit, round_no, tags)
             out.append((worker(unit, tag, funcs, cls, table), tag, cls, funcs))
+
+    for cls in kinds:
+        share = shares[cls] / open_share if open_share else 1.0
+        add(cls, want if args.kind != "auto" or open_share == 0 else max(1, int(want * share)))
+    # A share caps a class but does not reserve its slots: a class with fewer eligible
+    # entries than its share leaves the round short (round 626: redo's one eligible entry
+    # held 11 of 18 slots and the launch went out six lanes wide). Fill from whatever is
+    # still eligible, in CLASS_ORDER.
+    if len(out) < want:
+        for cls in kinds:
+            add(cls, None)
     return out
 
 
