@@ -1293,6 +1293,7 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092B74);
 // produced pCur) -> 1482, and the 1482 candidate caches "new_var = &(*pValue)"
 // before the loop and reads slot 0 forever: WRONG CODE, rejected.
 // */
+// ROUND 585 re-measured the 92.77 body live: 1212 bytes / 303 insns, unchanged, and its frame/slot layout is confirmed right. The 16-byte deficit is now NAMED: retail spills the arg2 pointer to 0x70 and RELOADS it three times per i-iteration (j-loop preheader, ones-digit arm, loop tail) while this body keeps it in s5 and reloads nothing; arg1 (0x78) is reloaded three times by BOTH. Also measured (new, worse): the parameters used DIRECTLY as pointer incarnations (`*arg2`, `*arg1`, `arg1++`, `arg2++`, no pId/pValue/pCur locals) = frame 0xA8 against retail's 0xB0, because cc1 then spills the incoming $a1 (`sw a1,104(sp)`) instead of giving it a callee-saved home; retail's prologue copies all three params into s-registers first, so the locals (or something that behaves like them) are required. So the residual is one allocator decision: retail keeps its parameter homes in MEMORY (spilled pseudo, reloaded per use) while this body keeps them in callee-saved registers.
 /*
 void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     RECT glyphRect;
@@ -1399,6 +1400,8 @@ void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     g_BattleDisplayState->unkB7 = 4;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_800930AC);
+
+
 
 
 
