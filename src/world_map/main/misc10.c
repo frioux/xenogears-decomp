@@ -1154,81 +1154,21 @@ s32 WorldMapInitPartyActorSlotSprite(s32 arg0) {
 
 
 
-/* 92.63% (372 bytes, retail 372): 93 vs 93 insns and, after the loop-preheader
-//    fix, the WHOLE body matches - the only differing lines are the prologue.
-//    FIX FOUND THIS ROUND: the trail loop init has to be ONE comma statement
-//    (`for (i = 0, pTrail = g_WorldMapTrail; ...)`), not `pTrail = g_WorldMapTrail;`
-//    followed by the for: retail emits `move a3,zero` (i = 0) BEFORE the lui/addiu of
-//    g_WorldMapTrail, and the two-statement form put them the other way round
-//    (90.48 -> 92.63). Also un-parked a `void* pSprite` temp (retail stores the call
-//    result straight into 0x4C) and the initialiser/pointer-cast/offset-local forms of
-//    the slot address, all measured identical at 92.63.
-//    RESIDUAL: retail puts the index shift in the THIRD-ARGUMENT register
-//    (`sll a2,a0,0x7` at insn 3), loads the base into a temp `v1` and does
-//    `addu s0,v1,a2` before the jal, so `addiu a2,zero,0x1E0` can fill the delay
-//    slot; our cc1 shifts into `v1` at insn 6, loads the base into `v0` and leaves the
-//    addu in the slot. Causality runs from the register choice: the sll and the li a2
-//    are both a2 in retail, so li a2 cannot be scheduled before the addu. The same head
-//    compiles to retail's own shape in misc11_b WorldMapInitPartyActorSprite2
-//    (matched: `sll v1` at insn 3, base into s0, addu in the slot) and in
-//    WorldMapInitPartyActorSlotSprite next door (retail `sll v1`), so this is a per-function allocator
-//    contest, not a spelling: index shift address-formation, a separate `s32`
-//    offset local, an initialiser, and the loop merge were all measured.
-// */
-/* 92.63% (372 bytes, retail 372): 93 vs 93 insns. The body is exact - the ONLY
-//    differing lines are the prologue.
-//    THIS ROUND (measured together, 90.48 -> 92.63): (a) the trail loop init is ONE
-//    comma statement, `for (i = 0, pTrail = g_WorldMapTrail; i < 0x20; i++, pTrail++)`,
-//    where the park had `pTrail = g_WorldMapTrail;` followed by the `for`: retail emits
-//    `move a3,zero` (i = 0) BEFORE the lui/addiu of g_WorldMapTrail and the
-//    two-statement form put them the other way round (that hunk of the diff is gone);
-//    (b) the park's `void* pSprite` temp is dropped - retail stores the call result
-//    straight into 0x4C.
-//    RESIDUAL (see WorldMapInitPartyActorSlotTrail below for the full note - same head): retail puts the
-//    index shift in the THIRD-ARGUMENT register (`sll a2,a0,0x7` at insn 3), loads the
-//    base into a temp `v1` and does `addu s0,v1,a2` before the jal so that
-//    `addiu a2,zero,0x1E0` fills the delay slot; our cc1 shifts into `v1` at insn 6,
-//    loads the base into `v0` and leaves the addu in the slot. The sll and the li a2 are
-//    both a2 in retail, so the constant cannot be scheduled before the addu - the
-//    register choice is the cause, not a consequence. Measured identical at 92.63: an
-//    initialiser form of the slot pointer, "(WorldMapPlayer*)((u8*)g_WorldMapSlots +
-//    slotOffset)" with a named offset local, and &g_WorldMapSlots[arg0]. The same head
-//    compiles to retail's own shape in misc11_b WorldMapInitPartyActorSprite2 (matched,
-//    `sll v1` at insn 3, base straight into s0, addu in the slot) and in this unit's
-//    WorldMapInitPartyActorSlotSprite retail, so a2 is a per-function allocator outcome.
-//    Round 468 re-measured 92.63% / 372 bytes / 93 insns / 12 differing lines and
-//    closed two more spellings, both identical at 92.63: plain
-//    `pActor = &g_WorldMapSlots[arg0];` (no offset local) and the anim file in a
-//    named `void* pAnimFile` local before the pointer (pseudo numbering does not
-//    move the contest). The park keeps the &g_WorldMapSlots[arg0] form.
-//    Round 481: four more scored runs, all 92.63% / 372 bytes / 93 insns.
-//    The head is BODY-DEPENDENT (probe: truncating this body to the alloc call and
-//    `return 1` gives shift `v0` and base `s0` coalesced into the sum, the full
-//    body gives shift `v1` / base `v0`, retail wants shift `a2` / base `v1`), so it
-//    is not a standalone top-block tie - but this body compiles
-//    instruction-for-instruction identical to retail from `move a0,v0` on, so it
-//    holds no handle. Retail's base is `v1` only because `v0` still holds the sixth
-//    stack argument's `li v0,64` when the base is loaded (retail stores it at insn
-//    14, we at insn 9), and which of the two is cause cannot be told apart from
-//    the source: the store's position is a sched2 consequence of the register set.
-//    Closed this round, all identical at 92.63: `pActor = g_WorldMapSlots + arg0;`
-//    (pointer arithmetic, no subscript) with the anim file inline in the call, the
-//    `void* pAnimFile` local placed AFTER the pointer instead of before, and a named
-//    `s32 size` local holding the sixth argument's 0x40 (copy-propagated back to the
-//    literal, so `li v0,64` still dies at insn 9 and the base still takes `v0`) -
-//    which also kills the theory that retail's base is `v1` because `v0` is busy.
-// */
-/*
+// 100.00% (372 bytes, retail 372). Two spellings are load-bearing: the anim file read as
+// an ARRAY ELEMENT (retail's `sll a2` and base `v1`; the scalar spelling tops out at
+// 92.63% however the slot address is written - see g_WorldMapPartyActorAnimFileSets), and
+// `nAngle` read into a local BEFORE the field-store group, which is what puts the
+// +0x1824 load after the WorldMapGetTilePlaneHeight call (inline, it is 91.24%).
 s32 func_8008A5B8(s32 arg0) {
     WorldMapPlayer* pActor;
     WorldMapTrail* pTrail;
     s32 i;
 
     pActor = &g_WorldMapSlots[arg0];
-    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFile0, 0x100, 0x1E0, 0x140, 0x100, 0x40);
+    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], 0x100, 0x1E0, 0x140, 0x100, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
     SpriteSetScale(pActor->pSprite, 0x1800);
-    *(u32*)((u8*)pActor->pSprite + 0x3C) &= ~4;
+    ((WorldMapActorSprite*)pActor->pSprite)->flags &= ~4;
     pActor->x = g_GameState.worldMapPosX << 12;
     pActor->z = g_GameState.worldMapPosZ << 12;
     pActor->y = WorldMapGetTilePlaneHeight(pActor->x, pActor->z);
@@ -1250,9 +1190,9 @@ s32 func_8008A5B8(s32 arg0) {
     }
     g_WorldMapScrollTargetX = *(WorldMapVec*)&pActor->x;
     g_WorldMapPlayerAngle = pActor->angle;
-    return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_8008A5B8);
+    return WORLD_MAP_SLOT_STATE_UPDATE;
+}
+
 
 
 
