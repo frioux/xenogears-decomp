@@ -1332,6 +1332,24 @@ typedef struct {
 // stays in $s0, so neither the reloads nor the copies exist; the frame is 0xA0
 // against retail's 0xB8 with the same nine callee-saved registers. That is one
 // allocno hand-out, not a spelling - see the round-462 lever.
+// R592: 97.50% / 4892 bytes / 1222 insns (retail 4888 / 1222, 4 bytes over).
+// The clamp was NOT an allocator tie - the body had the clamp folded into a
+// variable and retail does not. Writing 'if (|angle| < maxStep) { vy = turnAngle
+// + angle; } else if (angle < 0) { vy = turnAngle - maxStep; } else { vy =
+// turnAngle + maxStep; }' (store repeated in every arm, i.e. the add NOT hoisted
+// out of the clamp) bought +0.64% and 16 bytes at BOTH clamp sites: retail's
+// 'bnez' takes the unclamped arm with the add in the branch delay slot, and the
+// two clamp arms each carry their own add. 96.86 -> 97.50, 4908 -> 4892, and the
+// instruction count is now retail's exactly. Folding the clamp back into
+// 'angle = (angle < 0) ? -maxStep : maxStep;' restores the 4908-byte shape.
+// Measured dead this round: 's16 delta' (the literal path's high byte local) =
+// 95.26 / 4956 / 1238.
+// What is left: (1) the literal path's high byte, retail 'lb' + 'sll 8' vs ours
+// 'lbu' + 'sll 24' + 'sra 16', 3 sites = exactly the 4 surplus bytes - retail's
+// sign-extended load means its '|=' keeps the 32-bit high bits, so the source
+// likely ORs into an s32, not straight into the u16 field; (2) the allocator
+// hand-out below, unchanged (retail $s5 = result, $s6 = pObject copy in the
+// vector arms; ours $s6 = result, pObject stays in $s0).
 /*
 s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
     s32 result;
@@ -1499,10 +1517,13 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
                 maxStep = pObject->value.lerp.startY +
                     ((dist + pObject->curFrame) * pObject->value.lerp.startZ) /
                         pObject->value.lerp.startX;
-                if ((angle < 0 ? -angle : angle) >= maxStep) {
-                    angle = (angle < 0) ? -maxStep : maxStep;
+                if ((angle < 0 ? -angle : angle) < maxStep) {
+                    pJoint->rotation.vy = turnAngle + angle;
+                } else if (angle < 0) {
+                    pJoint->rotation.vy = turnAngle - maxStep;
+                } else {
+                    pJoint->rotation.vy = turnAngle + maxStep;
                 }
-                pJoint->rotation.vy = turnAngle + angle;
                 if ((opcode & LIBGEAR_JOINT_OPCODE_MASK) == LIBGEAR_JOINT_OPCODE_MOVE_BASE) {
                     turnAngle = pJoint->rotation.vx;
                     angle = (ratan2(moveY, SquareRoot0((moveX * moveX) + (moveZ * moveZ))) -
@@ -1511,10 +1532,13 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
                     if (angle >= LIBGEAR_ANGLE_HALF_TURN) {
                         angle -= LIBGEAR_ANGLE_FULL_TURN;
                     }
-                    if ((angle < 0 ? -angle : angle) >= maxStep) {
-                        angle = (angle < 0) ? -maxStep : maxStep;
+                    if ((angle < 0 ? -angle : angle) < maxStep) {
+                        pJoint->rotation.vx = turnAngle + angle;
+                    } else if (angle < 0) {
+                        pJoint->rotation.vx = turnAngle - maxStep;
+                    } else {
+                        pJoint->rotation.vx = turnAngle + maxStep;
                     }
-                    pJoint->rotation.vx = turnAngle + angle;
                 }
                 if (pObject->curFrame < LIBGEAR_JOINT_FRAME_ACCUMULATE_MAX) {
                     pObject->curFrame += pObject->endFrame;
