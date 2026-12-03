@@ -1873,6 +1873,19 @@ extern void MenuSaveSlotWriteGameState(MenuSaveSlotHeader* pSlot);
 // $s0/$s1 pair does NOT flip. So neither end of that quotient is reachable from the source;
 // the walker needs 12 refs (it has 11) or live_length <= 34 (it has 36).
 // Re-measured again (round 457 redo lane): un-parked, compiled, scored 96.29% / 836 bytes / 209 insns - unchanged, the body in the note above is the best one. Do not un-park again without a NEW idea for the walker's allocno quotient: the ~4% margin (2393 vs 2291) needs the walker's live_length <= 34 or 12 refs, and its def is a dependency-free la that loop.c hoists to the head of the preheader (both source positions measured identical), so statement order cannot move it.
+// ROUND 620 re-measured 96.29% / 836 bytes / 209 insns (retail's exact size and count). The ENTIRE diff is the
+// $s0/$s1 rename (48 rows): retail keeps the text walker pText in $s0 and the loop index i in $s1, this body mirrors
+// them. NEW THIS ROUND, and it corrects the old note: the loop PREHEADER is instruction-identical to retail's, so the
+// ~4-insn live-length gap the note claimed ('retail forms the walker address in the fifth slot, ours in the first') does
+// NOT exist in the emission - the walker's live_length is 36 on both sides and only its refs/live QUOTIENT ordering
+// differs, i.e. the pivot is an RTL ref that cse folds and the .s cannot show. Two spellings measured this round:
+//   * an empty 'do { } while (0);' between the three header stores and 'pText = (u8*)g_GameState.strings;' (a block
+//     boundary meant to stop sched2 hoisting the la) is BYTE-IDENTICAL - the empty block is optimized away. Dead.
+//   * a SEPARATE per-loop counter for the text loop ('s32 k; for (k = 0; k < 0x1F; k++)', the char loop keeping i) is
+//     95.93% / 836 / 209 with 68 rows: the walker DOES take retail's $s0 (the whole point) but k then lands in $s2, so
+//     the freed $s1 goes to another loop-live pseudo (the &outBuf giv in retail's $s2), trading one mirror for another.
+//     That is the one shape that reaches retail's walker register, so a later lane's job is to get the text-loop counter
+//     back onto the char-loop counter's $s1 (retail re-defines $s1 for both loops: 'addu s1,zero,zero' twice).
 /*
 void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
     u8 inBuf[0x14];
@@ -1924,6 +1937,8 @@ void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
     func_801CB184();
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBA4C);
+
+
 
 
 // PARKED 88.70% (2340 bytes vs retail's 2376, 585 insns vs 594, frame 0xE8 vs 0x100).
