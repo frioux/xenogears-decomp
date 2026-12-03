@@ -719,7 +719,7 @@ extern int func_80086F98(u8, u8);
 extern u32 BattleCheckActorCommandAvailable(u8, u8);
 extern void BattleAppendCommandRecord(u8);
 extern void BattleAdvanceCommandStep(u8, u8);
-extern void func_800898F0(u8);
+extern void BattleDrawSlotValueDigitColumns(u8);
 // 97.53% (1708 bytes = retail's; 427 insns = retail's 427). Residual: the saved-register
 // hand-out is a permutation of retail's, plus one base register in the cost read.
 // WHAT CLOSED THE GAP FROM 87.90 (the number this park carried for several rounds): the
@@ -932,7 +932,7 @@ u32 func_80083948(u8 arg0) {
             BattleAdvanceCommandStep(arg0, index);
             g_BattleSlotEntries[arg0].counter =
                 g_BattleSlotEntries[arg0].counter - g_BattleCommandCost[((BattleActorSlots *)g_BattleCommandQueue)->commandCostIndex];
-            func_800898F0(arg0);
+            BattleDrawSlotValueDigitColumns(arg0);
             ((BattleActorSlots *)g_BattleCommandQueue)->unk2E7 = ((BattleActorSlots *)g_BattleCommandQueue)->unk2E7 + 1;
         } else {
             g_BattleSoundEnabled = 1;

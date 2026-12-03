@@ -62,7 +62,7 @@ extern void BattleClearSlotFlagsIfChar4(u8 arg0, u8 arg1);
 extern u8 D_800D2C0C[];
 extern void func_8009A2D4(u8 arg0);
 extern void BattleBuildSpritePrimLists(u8 arg0);
-extern void func_800898F0(u8 arg0);
+extern void BattleDrawSlotValueDigitColumns(u8 arg0);
 extern void BattleUpdateFrame(void);
 extern u8 BattlePairTargetable(u8 arg0, u8 arg1);
 extern void BattleClearSlotFlag15A1(u8 arg0);

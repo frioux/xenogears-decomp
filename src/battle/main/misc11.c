@@ -65,7 +65,7 @@ extern void BattleClearSlotFlagsIfChar4(u8 arg0, u8 arg1);
 extern u8 D_800D2C0C[];
 extern void func_8009A2D4(u8 arg0);
 extern void BattleBuildSpritePrimLists(u8 arg0);
-extern void func_800898F0(u8 arg0);
+extern void BattleDrawSlotValueDigitColumns(u8 arg0);
 extern void BattleUpdateFrame(void);
 extern u8 BattlePairTargetable(u8 arg0, u8 arg1);
 extern void BattleClearSlotFlag15A1(u8 arg0);
@@ -394,7 +394,7 @@ void func_8007FF14(u8 arg0) {
     if (g_BattleActorCharIds[arg0] != 7) {
         BattleBuildSpritePrimLists(arg0);
         BattleUpdateFrame();
-        func_800898F0(arg0);
+        BattleDrawSlotValueDigitColumns(arg0);
         BattleUpdateFrame();
         g_BattleDisplayState[0xAD] = 1;
         g_BattleDisplayState[0xC7] = 1;
