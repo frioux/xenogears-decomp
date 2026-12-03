@@ -849,6 +849,11 @@ s16 BattleInterpolateAngle(s32 arg0, s32 arg1, s32 arg2) {
 // pair merged and the minus pair did not. Retail has BOTH pairs merged (2 bodies, 4 dispatch
 // computes), so no arm ordering reaches it. Preset on the same four-copy body: gcc-2.6.0 62.12
 // (unit's 2.7.2 gives 65.71), so it is not a preset either.
+// Steps the 12-bit angle arg0 toward arg1 by arg2, taking the direction from the
+// signed delta and randomising the exact half-turn tie; a step that would pass the
+// target clamps to it. The two step bodies are shared by both dispatches (retail
+// inlines the step compute at all four sites), so the arms are jumped to rather
+// than repeated: gcc 2.7.2 cross-jumps only one of two duplicated arm pairs.
 s16 func_8008B650(s32 arg0, s32 arg1, s32 arg2) {
     s32 diff;
     s16 ang = arg1;
