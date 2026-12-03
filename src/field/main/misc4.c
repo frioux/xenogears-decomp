@@ -1817,41 +1817,45 @@ storeback:
 extern u_int* g_FieldWalkmeshMaterialFlags;
 extern u_char g_FieldPartyMoveInProgress;
 
-// Best attempt: 92.80% (1916 bytes, retail's exact size, 479 insns each). Everything from
-// the loop head down is instruction-identical: the loop body, the eight-arm switch and its
-// jump table, the three shared arm tails, the material-flag re-read, the three failure
-// tests, the loop tail, both FieldGetTrianglePlaneHeight call sites and all three
-// crossed-edge copies. Round 498 fixed three things the older notes had wrong:
-// 1. nSavedTri was READ BUT NEVER ASSIGNED (UB in the fail switch). `nSavedTri = nTri;` at
-//    the loop head restores retail's `sw s0,0x38(sp)`.
-// 2. the tail was written inverted (`if (nTri == -1 || i == 0x20) { switch; return -1; }`),
-//    which made gcc duplicate the epilogue - 1924 bytes. Written the other way round
-//    (`if (nTri != -1 && i != 0x20) { if (nMode != -1) { call } return 0; }`, then the nClip
-//    switch, then `return -1` falling into the epilogue) the body hits retail's 1916 bytes.
-// 3. the spill-slot order is source-declaration order: declaring nSavedTri, nFlagMask, nPos,
-//    i, nStop first gives retail's 0x38/0x40/0x48/0x50/0x58, confirmed by the per-offset
-//    access counts 4,4,4,5,3.
-// WHAT IS LEFT:
-// a. THE FRAME, and it is the whole residual: retail is 0x90, saves at 0x68..0x8C, stack
-//    args read at 0xA0/0xA4/0xA8; this body is 0x88, saves 0x60..0x84, args 0x98/0x9C/0xA0.
-//    The 8 bytes are a SIXTH reload spill at 0x60..0x67 that nothing in retail's .s reads
-//    (its only sp accesses are 0x10,0x18,0x28,0x30,0x38,0x40,0x48,0x50,0x58), so the slot
-//    is allocated and never used. An expand-time local cannot produce it: it lands at 0x28
-//    and pushes all five real spills +8. Every save/restore line, both stack-arg reads and
-//    most branch displacements follow from that one slot.
-// b. prologue: retail keeps the full word of pPos->vz (`lw a3,8(pPos)` then `sra a3`) for
-//    nPos's z half because that load is shared with the (pPos->vz + pVec->vz) sum. With
-//    nPos written first - needed for the x half's `sra/sll` and worth 2 insns, i.e. the
-//    1916-byte shape - cc1 narrows the z half to `lh 10(pPos)`. Writing nPos last scores
-//    93.14% but is 1924 bytes, so it could never link; the exact-size shape was kept.
-// Tried and measured this round: nPos last (93.14, 1924); the older declaration order
-// (92.77, same 1916). Not tried: the permuter - the lane rule gates it at 99% and no random
-// edit can add a stack slot.
+// Best attempt: 94.08% (1916 bytes = retail's exact size, 211 differing lines). Round 586
+// found the two instructions the old 92.80 body was short of and closed the frame:
+// 1. EARLY EXIT: retail branches FORWARD from its `beq s0,-1` to the ONE `li v0,-1` that
+//    sits just before the epilogue and that the nClip tail also falls into. Written as
+//    `if (nTri == -1) return -1;` cc1 emits an out-of-line `j epilogue / li v0,-1`
+//    instead. `if (nTri == -1) goto returnMinusOne;` with the label on the final
+//    `return -1;` reproduces retail's shared block: 1908 bytes, 93.54.
+// 2. nMode TAIL: retail has TWO copies of `j epilogue / move v0,zero`; `if (nMode != -1)
+//    { call } return 0;` emits one. `if (nMode == -1) return 0; call; return 0;` emits
+//    both and is exactly the 8 bytes (1) was missing: retail's 1916 and 94.08. The two
+//    edits belong together - either alone is 8 bytes off in opposite directions.
+// 3. FRAME: `u_long unusedFrame[2]` declared after the one address-taken VECTOR takes the
+//    lowest free var slot and moves the frame 0x88 -> 0x90, all ten saves to 0x68..0x8C
+//    and the three incoming stack-arg reads to 0xA0/0xA4/0xA8, all retail's exact
+//    offsets (92.81 against 92.80 on the old shape; 211 differing lines against 219 now).
+//    Its cost is below and it is worth the run only because of the saves/args.
+// WHAT IS LEFT, and it is one thing: retail's phantom 8 bytes of var area are the SLOT
+// ABOVE its last spill (0x60..0x67, never read or written anywhere in its .s), while an
+// expand-era slot always takes the LOWEST free offset - so the pad lands at 0x28 and
+// pushes pPos/pActor/nSavedTri/nFlagMask/nPos/i/nStop one slot up (0x30..0x60 against
+// retail's 0x28..0x58). Every remaining difference in the loop, the material-flag re-read
+// and the loop tail is that shift; a reload-era pad cannot be requested from source (see
+// tools/rounds/levers.md j-a-dead-aggregate-never-pads-the-top-of-the-frame).
+// Secondary residuals: (a) prologue - retail keeps pPos->vz's full word for nPos's low
+// half and re-loads both vz halves for the pOut->vz store, cc1 narrows to `lh 10(pPos)`;
+// (b) retail's nStop block stores 1 once per path where cc1 stores 0 and then 1;
+// (c) retail places the `j .L8007C364 / addiu s0,-1` fail block before the loop head,
+// cc1 emits it after the nClip tail.
+// Measured this round on the 1916-byte shape: posX/posZ locals for nPos (92.82, 1900),
+// the same on the old tail (92.77, 1900), no pad at all (94.07, 219 lines). Older notes
+// measured nPos last (93.14, 1924) and the pre-round-498 tail. Not run: the permuter -
+// the lane rule gates it at 99% and no random edit can add a stack slot.
+// ROUGH: the `goto` and the dead `unusedFrame` array are match-only spellings.
 /*
 int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pOut, int nMode, s32* pFlags) {
     FieldWalkmeshTriangleRecord* pTri;
     FieldWalkmeshVertexRecord* pVerts;
     VECTOR normal;
+    u_long unusedFrame[2];
     s32 nSavedTri;
     s32 nFlagMask;
     s32 nPos;
@@ -1869,7 +1873,7 @@ int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     pTri = g_FieldWalkmeshTriangles[pActor->walkmeshId];
     pVerts = g_FieldWalkmeshVertices[pActor->walkmeshId];
     if (nTri == -1) {
-        return -1;
+        goto returnMinusOne;
     }
 
     nPos = ((pPos->vx >> 16) << 16) + (pPos->vz >> 16);
@@ -1972,9 +1976,10 @@ int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     }
 
     if (nTri != -1 && i != 0x20) {
-        if (nMode != -1) {
-            FieldGetTrianglePlaneHeight(&pVerts[pTri[nTri].v0], &pVerts[pTri[nTri].v1], &pVerts[pTri[nTri].v2], pOut, &normal);
+        if (nMode == -1) {
+            return 0;
         }
+        FieldGetTrianglePlaneHeight(&pVerts[pTri[nTri].v0], &pVerts[pTri[nTri].v1], &pVerts[pTri[nTri].v2], pOut, &normal);
         return 0;
     }
 
@@ -2004,9 +2009,12 @@ int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
         pPoints[1].vz = pVerts[pTri[nSavedTri].v0].vz;
         break;
     }
+returnMinusOne:
     return -1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007BEF4);
+
+
 
 
 
@@ -2120,8 +2128,6 @@ int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     s32 vA;
     s32 vB;
     s32 vC;
-    s32 posX;
-    s32 posZ;
     u_int nFlags;
 
     nTri = pActor->walkmeshTriIds[pActor->walkmeshId];
