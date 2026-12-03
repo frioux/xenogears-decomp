@@ -609,6 +609,18 @@ s32 WorldMapExitMode(void) {
 //    re-ranks the whole head: slots base and the pathFrame la move too). That is the third measured
 //    cost of a barrier here, after the 88.04 of the one between the CameraHeight and ViewRotationZ
 //    stores. Not worth a fourth: the residual stands at one swapped pair, 91/93 insns identical.
+//    Round 585 answered the source-order question instead of the pair: THE THREE LOADS TRACK THE
+//    SOURCE STATEMENT ORDER EXACTLY (source x,Z,Y gives loads x,Z,Y with the Y and Z symbol pairs
+//    swapped, stores Y,x,Z), so retail's load order x,Y,Z proves its statements were written x,Y,Z
+//    and its store order x,Z,Y is sched2's placement of the a1 store alone - reordering the source
+//    cannot reach it, because the rotation law always emits the LAST statement's store first, and
+//    an x statement last puts the x LOAD in the jal delay slot (91.87 measured: nTargetX assigned
+//    first then stored last, the local is copy-propagated and the load re-forms late). Also
+//    measured: an `s32 *pTarget` local for the target base is 86.02 (it drags the g_WorldMapSlots
+//    load above the CameraHeight store and the li v1,120 and pathFrame la down, 26 lines), and
+//    moving the x statement above `g_WorldMapRotationMatrixValid = 0;` is BYTE-IDENTICAL to the
+//    97.57 body. Four scored runs this round, no new best: parking at 97.57.
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc3", func_8007756C);
 /*
 s32 func_8007756C(s32 arg0) {
     u8 *pSlot = (u8 *)g_WorldMapSlots + (arg0 << 7);
@@ -634,7 +646,7 @@ s32 func_8007756C(s32 arg0) {
     return 1;
 }
 */
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc3", func_8007756C);
+
 
 
 
