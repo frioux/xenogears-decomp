@@ -1527,45 +1527,39 @@ extern u16 g_SystemFontDummyGlyph[];
         (pDest + rowStride)[1] &= CLEAR_PIXELS;                                      \
         (pDest + rowStride)[2] &= CLEAR_PIXELS;                                      \
         word = *pGlyph++;                                                            \
-        do { } while (0);                                                              \
         mask = (word & 0x80) ? (0x222 << SHIFT) : 0;                                 \
         if (word & 0x40) mask |= (0x2220 << SHIFT);                                  \
         if (word & 0x20) mask |= (0x2200 << SHIFT);                                  \
-        mask = (word & 0x10) ? (mask | (0x2000 << SHIFT)) : mask;                    \
-        pAbove[0] |= mask;                                                           \
-        (pDest + rowStride)[0] |= mask;                                              \
-        do { } while (0);                                                              \
+        bits = (word & 0x10) ? (mask | (0x2000 << SHIFT)) : mask;                    \
+        pAbove[0] |= bits;                                                           \
+        (pDest + rowStride)[0] |= bits;                                              \
         bitsW = word;                                                                \
         mask = (bitsW & 0x80) ? (0x212 << SHIFT) : 0;                                 \
         if (bitsW & 0x40) mask |= (0x2120 << SHIFT);                                  \
         if (bitsW & 0x20) mask |= (0x1200 << SHIFT);                                  \
         pDest[0] |= ((bitsW & 0x10) ? (0x2000 << SHIFT) : 0) | mask;                                                            \
-        do { } while (0);                                                              \
         mask = (word & 0x08) ? (0x222 << SHIFT)                                      \
                              : ((word & 0x10) ? (0x22 << SHIFT)                      \
                                               : ((word >> (4 - SHIFT)) & (2 << SHIFT))); \
         if (word & 0x04) mask |= (0x2220 << SHIFT);                                  \
         if (word & 0x02) mask |= (0x2200 << SHIFT);                                  \
-        mask = (word & 0x01) ? (mask | (0x2000 << SHIFT)) : mask;                    \
-        pAbove[1] |= mask;                                                           \
-        (pDest + rowStride)[1] |= mask;                                              \
-        do { } while (0);                                                              \
+        bits = (word & 0x01) ? (mask | (0x2000 << SHIFT)) : mask;                    \
+        pAbove[1] |= bits;                                                           \
+        (pDest + rowStride)[1] |= bits;                                              \
         mask = (bitsW >> (4 - SHIFT)) & (2 << SHIFT);                                 \
         if (bitsW & 0x10) mask |= (0x21 << SHIFT);                                    \
         if (bitsW & 0x08) mask |= (0x212 << SHIFT);                                   \
         if (bitsW & 0x04) mask |= (0x2120 << SHIFT);                                  \
         if (bitsW & 0x02) mask |= (0x1200 << SHIFT);                                  \
         pDest[1] |= ((bitsW & 0x01) ? (0x2000 << SHIFT) : 0) | mask;                                                            \
-        do { } while (0);                                                              \
         mask = (word & 0x8000) ? (0x222 << SHIFT)                                    \
                                : ((word & 0x01) ? (0x22 << SHIFT)                    \
                                                 : ((word << SHIFT) & (2 << SHIFT))); \
         if (word & 0x4000) mask |= (0x2220 << SHIFT);                                \
         if (word & 0x2000) mask |= (0x2200 << SHIFT);                                \
-        mask = (word & 0x1000) ? (mask | (0x2000 << SHIFT)) : mask;                  \
-        pAbove[2] |= mask;                                                           \
-        (pDest + rowStride)[2] |= mask;                                              \
-        do { } while (0);                                                              \
+        bits = (word & 0x1000) ? (mask | (0x2000 << SHIFT)) : mask;                  \
+        pAbove[2] |= bits;                                                           \
+        (pDest + rowStride)[2] |= bits;                                              \
         mask = (bitsW << SHIFT) & (2 << SHIFT);                                       \
         if (bitsW & 0x01) mask |= (0x21 << SHIFT);                                    \
         if (bitsW & 0x8000) mask |= (0x212 << SHIFT);                                 \
@@ -1682,6 +1676,34 @@ extern u16 g_SystemFontDummyGlyph[];
 // 68.91 without the barriers, 68.50 without pRow2, 62.89 all four pointers as source
 // variables, 2.6.0 64.95, cdk 62.19. -fno-cse-skip-blocks reproduces retail's andi count
 // but is no longer needed.
+// PARKED 82.70% (418 insns / 1672 bytes; retail 424 / 1696) - re-measured this round
+// under the unit preset, best of six bodies. The mode split below (odd mask groups test
+// the u16 'word', even ones the u32 copy 'bitsW') still reproduces retail's andi histogram
+// (91), and each group's last bit now goes through a SEPARATE 'bits' local, which is what
+// gives retail's 'ori a1,v1,0x2000 / move a1,v1' copy instead of an in-place ori: that
+// alone took the differing lines from 375 to 343 at the same size.
+// BUILT AND MEASURED THIS ROUND, none matching:
+//   no barriers + mode split + bits        82.70%  418/1672  <-- this body
+//   no barriers + plain body + bits, under -fno-cse-skip-blocks  82.72%  418/1672
+//     (that pair is the evidence for the flag: with the flag the andi count is EXACTLY
+//      retail's 91 and 'word' still sits in the wrong register, so the flag is not the wall)
+//   mode split + bits, six 'do { } while (0);' barriers   77.09%  425/1700
+//   plain body (no mode split) + bits, unit flags         69.83%  402/1608
+//   plain body + bits + barriers, -fno-cse-skip-blocks    77.07%  423/1692
+// THE SIX 'do { } while (0);' BARRIERS COST SEVEN INSTRUCTIONS: every one of them lands a
+// nop in a branch delay slot, which is why the barrier bodies read 425/1700 and the
+// barrier-free ones 418/1672. Retail fills those slots, so the barriers are wrong here even
+// though the note below recommends them.
+// THE RESIDUAL IS ONE EXTRA POINTER IV. Retail runs the loop with FOUR advancing pointers
+// (a2 pDest, t1 below, t2 pAbove, t3 pDest+4) and reaches pAbove[1]/pAbove[2] as 2(t2)/4(t2);
+// every body here gets a FIFTH, pAbove+4 ('addiu t4,t5,4'), so the allocator pushes 'word'
+// out of t0 into a3 and i/stride from t5/t4 to t7/t6. Kill that giv and the register set is
+// retail's. Tried and measured worse or equal: all four pointers as source variables (62.89),
+// pDest+/-rowStride re-formed per iteration (67.44), pRow2 dropped, no barriers, the flag.
+// ALSO STILL OFF: retail keeps the two 'sll 1' of rowStride*2 (this body folds them into one
+// 'sll a3,16 / sra 0xf'), the pre-loop clear stores 4,0,2 in retail and 0,4,2 here, and
+// 'move t0,a0' precedes the 5th-argument load in retail.
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034FFC);
 /*
 void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int plane) {
     u16* pGlyph;
@@ -1689,6 +1711,7 @@ void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int
     u16 word;
     u32 bitsW;
     int mask;
+    int bits;
     int i;
 
     if (firstByte == 0) {
@@ -1707,8 +1730,9 @@ void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int
     } else {
         SYSTEM_FONT_DRAW_GLYPH_SET(2, SYSTEM_FONT_PLANE1_CLEAR)
     }
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034FFC);
+}
+*/
+
 
 
 
