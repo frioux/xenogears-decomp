@@ -555,6 +555,7 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9284);
 // site only (94.48), at the slotAnimIds site only (93.98), the two-statement
 // `mode = (ac & 3) << 2; mode |= a8 >> 30;` (93.10, 1584 bytes), a `+ mode` slot
 // pointer (no change) and a do-while(0) barrier before the mode statement (no change).
+// ROUND 614: 94.75%, 1576 bytes = retail's EXACT size for the first time (the long-standing '+4 bytes / one instruction long' is gone). The find: a typed slot-table pointer local in the 0xFF arm - 'BattleActorSlot* pSlots; pSlots = (BattleActorSlot*)g_BattleStateWork;' declared and assigned BEFORE the flags_0xA8>>28 test, with the subscript 'pSlots[mode].flags'. That single local moved the base's lui/addiu above the flags load and closed the byte gap (94.63 / 1580 -> 94.75 / 1576). With the assignment AFTER the test instead it is back to 94.63 / 1580, so the position of that statement is what carries the +0.12 and the exact size. Tried this round with no change (94.75, 1576, 394 insns each - keep the simplest): a 's16* pStepTable = D_800C3630' local hoisted at the top of the code>=0x10 arm, and a 'do{}while(0); ac = pSprite->flags_0xAC.flags;' split before the mode expression. Tried and worse: AC-left '((flags_0xAC.flags & 3) << 2) | (flags_0xA8 >> 30)' at the 0xFF site only = 94.72 / 1576; moving the pSlots assignment after the test = 94.63 / 1580. Residual, now ordering-only at equal size (all six clusters are register mirrors or adjacent-instruction swaps): (1) 0xFF arm - retail loads 0xAC into $v1 and fills the load delay with 'srl v0,a1,0x1e' where ours shifts 0xA8 in place first and takes a nop, and retail materialises the base after the bnez (ours before the flags load, which is what buys the byte); (2) 0xFB arm 'lhu v0,370(v0)' vs ours '$a2'; (3) default-arm tail 'or v0,v0,a0 / addu v1,v1,v0' vs ours '$a0'; (4) code>=0x10 arm - retail hoists the D_800C3630 base above the flags loads, ours emits it after the lbu; (5) archive-buffer arm - retail 'move s0,s1' then $s1 for the buffer, ours $s0 for both; (6) the initialActorIndex compare and the func_800BC460 mask block are $v0/$a2/$a3 mirrors. Preset remains cdk -G0; the jtbl operand against retail's jtbl_80070A48 is expected in an owning unit. SEE THE FOUR EARLIER NOTE BLOCKS BELOW FOR THE CLOSED AXES (0xFE arm store order x/z/y, the animId if/else vs ternary, the row-read macro, the two-statement frames sum, A8-first at all six sites) - do not re-run those.
 /*
 void func_800B9508(BattleActorSprite* pSprite) {
     BattleActorSprite* pTarget;
@@ -590,11 +591,14 @@ void func_800B9508(BattleActorSprite* pSprite) {
             SpriteSetCallback(pSprite, NULL);
             g_BattleState->pendingAction = 1;
             if (func_800C0314() == 0) {
+                BattleActorSlot* pSlots;
+
+                pSlots = (BattleActorSlot*)g_BattleStateWork;
                 if (((pSprite->flags_0xA8 >> 28) & 3) != 0) {
                     return;
                 }
                 mode = (pSprite->flags_0xA8 >> 30) | ((pSprite->flags_0xAC.flags & 3) << 2);
-                if (((BattleActorSlot*)g_BattleStateWork)[mode].flags != 0) {
+                if (pSlots[mode].flags != 0) {
                     return;
                 }
                 SpritePlayAnimation(pSprite, pSprite->animId);
@@ -699,6 +703,8 @@ void func_800B9508(BattleActorSprite* pSprite) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9508);
+
+
 
 
 
