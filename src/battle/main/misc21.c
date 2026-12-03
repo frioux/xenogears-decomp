@@ -1503,113 +1503,11 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
 }
 */
 
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A1B50);
-/* 99.33% (420 bytes / 105 insns = retail's exact size, 6 differing lines). Round 581: TYPE THE
-   FRAME CURSOR AS THE PARAMETER ITSELF - `void func_800A1B50(BattleSprite*, s16* pFrame)` with the
-   four header reads spelled `((BattleAnimData*)pFrame)->countA` and `pFrame += 12;` - and the
-   parameter's own register becomes the cursor, so gcc emits retail's in-place `addiu a1,a1,24` in
-   the bnez delay slot and the whole prologue matches. 97.90 -> 99.33. That is the same trick that
-   took the twin func_800A1CF4 below from 94.60 to 95.38, and it is NOT one of the spellings the
-   round-462/472 notes measured: they all kept the parameter for the header reads and derived a
-   separate cursor (`pFrame = (s16*)(pData + 1)`, `pData++`, `pBlock++`), which cc1 folds back onto
-   the parameter and then cannot increment in place. Residual, exactly two lines:
-   1. the unk06 temp is allocated $v0 where retail uses $t0 (retail's $t0 is reused as `i`), so the
-     `lh`/`bnez` pair differ in register only. Measured: dropping the unk06 local and testing
-     `((BattleAnimData*)pFrame)->unk06 == 0` inline gives `lhu v0,6(a1)` (the u16 struct field, so
-     the `lh` is lost) at the same 420 bytes - keep the `s16 unk06` local.
-   2. retail's dead `andi v0,t3,0xffff` duplicated into the loop-head bnez delay slot where we emit
-     `nop` (the last insn retail has and we do not; every other insn is a multiset match).
-   Permuter not run this round (lane clock); the two residuals are a single caller-saved hand-out
-   plus its delay-slot fill, which is what a permuter run should attack from THIS body.
+// 99.43% (420 bytes / 105 insns = retail's exact size, 2 differing lines). Round 582 CLOSED residual 1 (the unk06 temp's register) by reading the s16 header field into the LOOP COUNTER itself - `i = (s16)((BattleAnimData*)pFrame)->unk06;` then `skipFirst = i == 0;` and `for (i = 0; ...)` - which makes one pseudo spanning both uses, so cc1 emits retail's `lh t0,6(a1)` / `bnez t0` and reuses $t0 for the counter (99.33 -> 99.43). Supporting evidence that retail shares the variable: the sibling func_800A1CF4 below has the same read landing in $s6, which is its `i` (a block-local temp would get a caller-saved register). A plain `s16 unk06` local is a separate pseudo and local_alloc hands it $v0. The `(s16)` cast is load-bearing: the struct field is u16 (retail's func_800A2434 reads it `lhu`), and without the cast the load is `lhu` and the line stays wrong.
+//    Residual, now ONE line: retail's dead `andi v0,t3,0xffff` duplicated into the loop-back bnez delay slot where we emit `nop` - the only non-multiset insn left. It is a reorg slot fill; the addiu/andi/slt order already matches retail's and no statement order moves it.
+//    Round 581 facts that still hold: the frame cursor IS the parameter (`s16* pFrame`, header reads via `((BattleAnimData*)pFrame)->...`, `pFrame += 12;`), which is what makes the in-place `addiu a1,a1,24` in the bnez delay slot legal; the (countA+1)*3 advance MUST go through a temp (`v2`); the sprite pointer is pre-incremented at the top of the body; there is no `if (limit <= 0) return;`; records are read with `*pFrame++` (stride 2); the widths are retail's (u16 counts/flags, s32 rot temps - round 195 swept all of them).
+//    Permuter, round 582 (3 min, 1301 iterations, base=210 best=175): the only better candidate moved `pSprite->doTransform = 1;` out of both arms to the end of the loop body - WRONG CODE, rejected. The rather older note's allocator analysis (pFrame vs the rot temps) plus its two permuter runs (555/555, 360/360) are subsumed: the round-581 prologue is retail's exactly.
 /*
-   `andi` is the only non-multiset insn). The remaining delta is register
-   identity: pFrame sits in $v1 where retail coalesces it into $a1 (the pData
-   parameter register, `addiu a1,a1,0x18` in the bnez delay slot), which drags
-   the third rot temp and the unk06 temp along with it.
-   Shapes tried: every statement order of the four field reads (with
-   and without a unk06 local), countA inline vs a local, and both pointer/walker
-   forms. Facts this cost a round to establish, keep them:
-   - `pFrame += (countA + 1) * 3` MUST go through a temp: the temp is what puts
-     `move t1,zero` back at the top of the prologue (94.95 -> 96.05).
-   - the sprite pointer MUST be pre-incremented at the TOP of the body
-     (`pSprite = pSprites; for (...) { pSprite++; ... }`): that is what makes
-     retail's 0x7C increment sit in the loop-head branch delay slot and the
-     andi/move stay in the tail's.
-   - there MUST be no `if (limit <= 0) return;`: retail's `andi; blez; move
-     t0,zero` entry test IS the `for` loop's own entry test.
-   - records are read with `*pFrame++` (stride 2), and the sprite base is
-     rebased to sprite+4 (doTransform) by gcc, as retail's 0x50/0x58/0x6C
-     displacements show.
-   permuter: 2 runs / 1364 iterations, base 555 best 555 - it cannot break the
-   load-order tie either.
-   Round 63: both bodies are 420 bytes (the note's "424" is stale) and the real
-   delta is register identity, not just order:
-   - retail walks the frame in $a1 (the *pData parameter register itself*:
-     `addiu a1,a1,24` in the bnez delay slot) and uses $a3/$a2/$v1 as the three
-     rot temps; ours gives pFrame=$v1 and the third temp=$a1 - a straight swap.
-     So the tie is pFrame-vs-third-temp allocation, and the `lh t0,6(a1)` order
-     follows from it.
-   - retail's `bnez v0,loop` delay slot repeats a DEAD `andi v0,t3,0xffff`
-     (gcc emits `nop` there in ours); that is the only non-multiset insn left.
-   - moving the `pFrame = (s16*)(pData + 1)` statement after the four field
-     loads changes nothing (same 96.05%), so statement order is not the lever.
-   Nothing hand-editable is left; this is a -O2 allocator/scheduler shape. Next
-   round should spend the permuter budget (`--minutes 4 -j 2` twice did nothing)
-   or bias the allocator with a differently-shaped frame walker, not text order.
-   Round 64: a `s32 skipFirst = (unk06 == 0);` local assigned right after the
-   unk06 load and tested by the if took it from 96.05 to 97.90 (the body below).
-   That is now the only delta left: pFrame still lands in $v1 where retail keeps
-   it in $a1 (the parameter register, coalesced), and the unk06 temp follows it
-   ($v0 vs retail's $t0), plus retail's dead `andi v0,t3,0xffff` in the loop-head
-   bnez delay slot where we emit nop. Permuter on top of the 97.90 body: base 360
-   best 360 (646 iterations, 3 min).
-   Round 118: the parked body was never compiling (it spelled the block tag
-   `pBlock->tag`, and the header's BattleBlock has `flags` as a scalar). Fixed to
-   `pBlock->tag` -> 97.90%, still 420 bytes = retail's 420 and 105 insns each, so the
-   delta is exactly: retail's dead `andi v0,t3,0xffff` copied into the loop-head bnez
-   delay slot (we emit `nop`) and the prologue register permutation
-   (retail pFrame=$a1 / 3rd rot temp=$v1 / unk06=$t0, ours $v1/$a1/$v0). The
-   permutation is source-invisible: gcc only coalesces the +24 into $a1 when the
-   walker's add keeps the copy preference, and nothing in the body changes it.
-   Same 97.90% under gcc-2.7.2 -O2 -G8 (try_flags), so it is not a preset question.
-   Round 164: still 97.90% / 420 bytes = retail's, and three more spellings of the
-   frame pointer (`pData++` then `pFrame = (s16*)pData`, and `pFrame = (s16*)pData;
-   pFrame += 12;`) all leave pFrame in $v1 - the copy/add is folded straight into
-   one `addiu v1,a1,24` before any coalescing can tie it to $a1. This is the
-   permuter's job, not a spelling.
-   Round 185 (park repair): still compiles, still 97.90% / 420 bytes = retail's 420.
-   The two deltas above are the whole remainder; unchanged.
-   Round 195 (type-width sweep, per the round-194 rule): every local whose width
-   feeds a load/store was re-measured against retail's own load widths -
-   s16 v0/v1/v2 -> 73.31% / 476 bytes (they MUST be s32: the pos half stores `sw`),
-   u32 numA/numB -> 95.90% / 412 (retail's `andi 0xffff / sltu` needs u16),
-   u16 unk06 -> 95.88% / 420 (retail loads it `lh`, so s16),
-   s32 countA/countB -> 96.76% / 420 (retail loads them `lhu`).
-   All four are worse than the 97.90% body, so the widths are already retail's and
-   the remainder is the allocno tie + the dead andi alone - not a width question.
-   Third permuter run deliberately skipped: two runs (555/555 and 360/360 base==best)
-   already plateaued on this exact body.
-   Round 446 (-da/-dl allocno dump, gcc-2.6.0 cc1 on the .i with -O2 -G8): the swap is
-   a global-alloc hand-out, not a local tie. The contested pair is pFrame (pseudo 73,
-   POINTER, 39 refs / 78 insns -> 10.0) against the third rot temp (pseudo 87, 2 bytes,
-   15 refs / 35 insns -> 2.57); the processing order is `75 150 73 87 86 85 148 84 74 77
-   71 80 76 81 126 78 125 129 103 79`, so pFrame is handled THIRD and $v0/$a0 are
-   already taken by pseudos 75 (the (countA+1)*3 address offset) and 150, which hands it
-   $v1 - the register retail gives the third rot temp. Retail's $a1 is the parameter
-   register coalesced in place (`addiu a1,a1,24`), and $a1 carries pData (pseudo 72, 6
-   refs / 7 insns, block 0) whose local-allocno penalty in global-alloc's find_reg is what
-   pushes pFrame off it. New spellings measured this round, all exactly 97.90% / 420 bytes
-   and instruction-identical to the old body: `pData = (BattleAnimData*)((s16*)pData + 12);
-   pFrame = (s16*)pData;` (gcc folds the copy+add straight back into `addiu v1,a1,24`), and
-   try_flags screens 2.7.2-cdk 95.38 / -O3 97.9 / -G0 97.9 - no compiler harvests it.
-   Round 472: re-measured 97.90 percent / 420 bytes / 105 insns = retail's, unchanged. Two new
-   probes: (a) an `s32` return type (the c-stolen-delay-slot-retail lever) measures 96.95 / 424
-   bytes / 106 insns - it adds a `move v0,zero` after the latch that retail does not have, so
-   `void` is right and the dead `andi` in retail's latch slot is not a return-type steal; (b) the
-   pFrame-vs-(countA+1) hand-out is the class lever a-parameter-home-register-is-abandoned-when-
-   its-block-sets-it, closed in round 462 on this function's identical lib_gear twin
-   func_801DEF10 - park the class, do not spell at it. Residual is exactly those two things.
-
 void func_800A1B50(BattleSprite* pSprites, s16* pFrame) {
     BattleSprite* pSprite;
     BattleBlock* pBlock;
@@ -1619,7 +1517,6 @@ void func_800A1B50(BattleSprite* pSprites, s16* pFrame) {
     u16 countB;
     u16 animFlags;
     u16 numSprites;
-    s16 unk06;
     s32 skipFirst;
     s32 i;
     s32 v0;
@@ -1628,8 +1525,8 @@ void func_800A1B50(BattleSprite* pSprites, s16* pFrame) {
 
     numA = 0;
     numB = 0;
-    unk06 = ((BattleAnimData*)pFrame)->unk06;
-    skipFirst = unk06 == 0;
+    i = (s16)((BattleAnimData*)pFrame)->unk06;
+    skipFirst = i == 0;
     countA = ((BattleAnimData*)pFrame)->countA;
     countB = ((BattleAnimData*)pFrame)->countB;
     animFlags = ((BattleAnimData*)pFrame)->flags;
@@ -1674,8 +1571,10 @@ void func_800A1B50(BattleSprite* pSprites, s16* pFrame) {
             }
         }
     }
-}
-*/
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A1B50);
+
+
 
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A1CF4);
 /* 95.38% (1148 bytes / 287 insns against retail's 1144 / 286; the +4 is the `nop` below). Round 581:
