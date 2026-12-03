@@ -356,6 +356,21 @@ void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_c
 // giv sub-expressions, the front-end biv init, the preheader-creation route
 // (do-while), presets (2.7.2, 2.7.2-cdk, -G0) and two permuter runs are all measured
 // dead above. Nothing else in the 168 instructions differs.
+// ROUND 596 (redo lane) re-measured 97.58 / 672 / 168 from this body - the single
+// displaced pair sw s2,40(sp) / move s2,zero, nothing else - and added two negative
+// datapoints. (1) The class block-boundary lever: an empty `do { } while (0);`
+// between `j = 0;` and `offset = 0;`, with the loop head left as `for (; ...)`, is
+// BYTE-IDENTICAL to the for-init comma (97.58, same pair), so the preheader's
+// emission order does not follow a source block boundary here. (2) offset as a
+// body-top giv with the exit test on it (`for (j = 0; ; j++) { offset = j *
+// MENU_SLOT_PRIM_STRIDE; if (offset >= 0x1974) break; ... }`) is 95.02 / 668 / 167:
+// loop.c DOES convert the test to retail's `slti s2,6516` and DOES create the
+// +0x87C giv, but combine_givs then relates primOffset to it, so retail's separate
+// `li s4,0xA98` + `addiu s4,s4,0x87C` accumulator becomes an in-loop
+// `addiu s5,s2,2712` and the func_8002675C `addiu v0,s2,0xA98` disappears - the
+// same collapse round 452 measured from the for-init side, now from the test side.
+// Both halves of retail's preheader therefore remain exclusive: the park body is
+// the best reachable body.
 /*
 void func_801E61B0(void) {
     s32 i;
