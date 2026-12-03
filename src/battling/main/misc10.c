@@ -865,10 +865,156 @@ s32 BattleCheckModeOver(void) {
    (2.6.0 99.24 same map, cdk 91.22, -G0 99.24); four permuter runs found nothing
    usable. Parked on that arithmetic; the earlier notes below still apply.
 */
+
+/* 99.24% objdiff, retail's exact 2928 bytes. This is the battle scene's init and
+   frame loop; its jtbl_80070260 switch on g_BattleSavedScreenMode is the table this
+   stub owns. The body below is a complete transcription, instruction-identical to
+   retail except for ONE register pair (RESIDUAL below).
+
+   FIXED THIS ROUND: the block the audio manager is created on
+   (D_800917C0[0].buffer) is its own variable (pAudioBlock), not the pBuf the two
+   LZSS results are assigned to. With one pBuf covering both lifetimes gcc gave the
+   early block s1 and pushed the D_800917C0 base out of s0; as two variables the
+   early one takes s0 exactly as retail does (retail: lui s0,%hi(D_800917C4) ...
+   addu s1,v0 for the LZSS result), and the body went 99.19 -> 99.24. Splitting
+   either LZSS result off, or the archive pointer, is worse (99.13 / 99.14), so
+   those are one variable each in the original too.
+
+   FIXED EARLIER, each one a source shape:
+   - The frame loop's `if (state == 0) ... else if (state == 1) ...` is a
+     `switch (state)` with case 0 and case 1. gcc 2.7.2 puts both tests up front
+     (beqz / li v0,1 / beq / nop / j / nop) and both arms out of line; that is
+     retail's 6-instruction dispatch and the two instructions the if/else-if body
+     was short.
+   - The g_BattleRequestedMode switch lists its cases in ASCENDING order (0, 1, 2). Case
+     bodies come out in source order and retail's are at +0x464 (0), +0x4b8 (1) and
+     +0x4e0 (2); listing 1, 2, 0 puts case 0 out of line and costs 4 instructions.
+   - `state = 1;` sits BETWEEN the two BattleLoadSlotEntry calls. With it before
+     both, reorg duplicates `li s0,1` into the four jump delay slots and leaves
+     `addu a0,zero,zero` for the jal; retail has the argument in the jump slots and
+     `ori s0,zero,1` in the jal's slot, so the state store is the first instruction
+     after the first call.
+   - `g_BattleEffectImageActive = NULL;` comes BEFORE
+     ControllerSetFrameCallback(BattleUpdateEffectImage), not after.
+   - `count` is u8, not s32 (it is loaded through a u8 pointer).
+   - pActor1/pActor0 are NOT locals: the two actor addresses appear inline
+     (`g_BattleActor1.position.x = 0x3E80;`, `func_80079DF0(&g_BattleActor1,
+     &g_BattleActor0)`), and gcc then keeps them in s1/s0 across the whole loop.
+
+   RESIDUAL, one allocno pair and the li order it implies, no size difference:
+   pScene is s3 here and s2 in retail, and the chain that holds the constant 1, the
+   ~1 mask and &g_BattleMatchCount is s2 here and s3 in retail - the same two
+   allocnos swapped. Retail's `ori s3,zero,1` also lands at the top of the reinit
+   block (0x855EC, in BattleFreeNodeTree's delay slot) where this body emits
+   `ori s0,zero,2` (state = 2) and keeps the 1 until two calls later; the two `li`
+   positions are tied to the same pair.
+   WHY NO SPELLING REACHES IT (round 434: -da/-dg dump of THIS body, cc1 2.7.2-psx
+   with the unit's flags). The mirror is not decided by the two allocnos' own
+   priorities - the contest is won by a THIRD, short-lived one. Pseudo 72 = pScene,
+   15 refs / 463 insns (quotient 0.39); pseudo 122 = the const_int 1 that feeds the
+   `g_BattleTransitionFlag == 1` bne, 4 refs / 58 insns (0.55); pseudo 75 =
+   pMatchCount, 7 refs / 240 insns (0.23). The dump's processing order is "18 regs to
+   allocate: 81 230 240 73 76 143 121 78 79 122 132 208 207 72 155 77 75 80" and its
+   dispositions read "122 in 18 ... 72 in 19 ... 75 in 18", i.e. 122 takes $s2 before
+   72's turn and pushes pScene to $s3, and 75 then takes the $s2 that 122 released -
+   retail's pair exactly, mirrored. Nothing in the source moves 122's quotient: its
+   four refs are the def, the bne, the g_BattleTransitionFlag = 1 store and the
+   REG_EQUAL. So only a different allocno set flips it (the pAudioBlock split above
+   did move a pair, which is the one handle that has worked here).
+   MEASURED, all at 2928 bytes unless noted. Round 434 on this body: state = 2 before
+   g_BattleScreenMode = -1 99.24; state = 2 after the facing/stage stores 99.24; the
+   facing/stage stores swapped 99.21; a u8 `transition` local feeding both
+   g_BattleTransitionFlag tests 99.24 (identical code). On the 99.19 body (one pBuf):
+   pMatchCount inlined as &g_BattleMatchCount 98.87 (2932); typed Misc10Actor*
+   pScene 99.19; pScene declared last 99.19; state = 2 moved after the facing/stage
+   stores 99.19; pMatchCount born early 98.70 (2932); `& 0xFFFE` instead of `& ~1`
+   98.36 (2916); a temp for BattleCreateOrderingTablePair's result - same code. Two
+   permuter runs (10 min: 3929 -> 665; 7 min: 665 -> 580) found nothing usable, so
+   do not spend another one; round 434 ran a third on this body (3 min, base 620
+   best 535) and its best candidate merged `state` into `idleTimer`, i.e. wrong code.
+   On THIS body: pRes folded into D_800917C0[i] 99.24 (neutral, so pRes is the
+   original's variable), the second LZSS result as its own variable 99.13, the
+   first LZSS result as its own variable 99.13 (so both are pBuf), the second
+   archive as its own variable 99.19 (so both are pArchive), idleCount += 1 99.24,
+   a second pScene alias for the draw arms 98.80 (2936). Nothing tried moves the
+   pScene/constant pair; the one thing that did move a pair was the pAudioBlock
+   split above.
+
+   ROUND 447 (redo lane, no change to the body): re-measured 99.24% / 2928 bytes
+   with the body live, and CLOSED THE PRESET AXIS, which the old note never did:
+   try_flags.sh gives gcc-2.6.0 99.24 (identical allocation), gcc-2.7.2-cdk 91.22,
+   plain -G0 99.24, and -O3 / cdk with -G0 do not compile. So the mirrored pair is
+   not a compiler-version question and no preset switch fixes it; every already
+   matched function in the unit is Default 100.00, so there is nothing to report.
+   THE MARGIN IS NOW ARITHMETIC rather than a guess: the -da numbers fit
+   floor_log2(refs) * refs * size / live_length exactly (pScene 3*15*4/463 = 0.389,
+   the const_int 1 2*4*4/58 = 0.552, pMatchCount 2*7*4/240 = 0.233), so pScene
+   overtakes 122 only at refs >= 16 (floor_log2 jumps to 4, giving 0.553) or at
+   live_length <= 326 insns, and 122 falls behind only past a live range of 82
+   insns. pScene is created at the top of the function and last used in the case 5
+   arm, and every term on 122 is a def, a branch, a store and a REG_EQUAL, so all
+   three are pinned by retail's own instruction stream: one more reference to
+   pScene would be one instruction more than retail's 2928 bytes. This is a
+   reachability proof, not a spelling gap - do not permute this function again.
+   ONE HONEST CAVEAT, found this round: idleCount is read UNINITIALISED (idleCount++
+   with no prior store on the runLoop path) and retail does the same thing - $s4 is
+   saved in the frame and never defined anywhere before the addiu s4,s4,1 at
+   0x85884 - so the UB read is what the original has; initialising the counter costs
+   the extra instruction and 2932 bytes.
+   ROUND 460 (redo lane): re-measured 99.24% / 2928 bytes unparked, and it is still
+   the same mirror. A fourth permuter run (102 iterations in 3 min, base 620) came
+   back best 535 - the same wrong-code merge of `state` into `idleTimer` that round
+   434 rejected - so the permuter is now exhausted on this body too, not just the
+   spellings. tools/scripts/lever.py's a-global-allocno-priority-is and
+   a-a-near-miss-allocno-quotient both read this as the arithmetic class: pScene
+   needs live <= 326 insns or 16 refs (0.553 vs 0.552 is the actual margin, so ONE
+   ref would do it) and both are pinned by retail's 732-instruction stream.
+   ROUND 554 (redo lane): re-measured 99.24% / 2928 bytes with the body live (un-parked
+   and read whole) and the residual is byte-for-byte the same mirror: pScene s3 vs
+   retail s2, the const-1 / ~1 / &g_BattleMatchCount chain s2 vs retail s3, and the
+   4-instruction earlier `lui s2,%hi(g_BattleMatchCount)` in the preheader. One probe
+   not in the list above: swapping the declarations of pScene and pArchive, which
+   renumbers the allocnos, leaves the percentage, the byte count and the pair
+   untouched - as the reachability proof predicts. Nothing new to lever, so it stays
+   parked.
+*/
+
+/* ROUND 612 (redo lane): 99.41 -> 99.53%, retail's exact 2928 bytes, 105 -> 69
+   differing lines. The pScene / const-1 allocno mirror this park argued was
+   arithmetically unreachable FLIPPED, and the reachability arithmetic was not
+   what fixed it: a one-iteration `do { ... } while (0);` barrier around case 7's
+   four statements of the g_BattleSavedScreenMode switch (BattleUpdateTutorialScreen,
+   SetGeomScreen(0xC0), BattleRenderCameraFrame(pScene), the `g_BattleScreenMode == 3`
+   exit) changed the allocno COUNT in that block and the hand-out moved with it -
+   pScene to $s2, the const-1 chain (and its -2 and &g_BattleMatchCount) to $s3,
+   both retail's. This is the round-548 lever (a barrier moves a third allocno that
+   holds the contested register), not a quotient argument: read the earlier notes
+   below as history only, the -dl proof they carry was measuring the WRONG body.
+   A 3-minute permuter run found the barrier (base 355 best 265, 1093 iterations);
+   its companion edit on the same candidate, `(float) 0` for the second
+   BattleAllocResourceBuffer argument, is wrong-code noise and was NOT ported.
+
+   RESIDUAL (all that is left): the two hoisted preheader insns that form
+   &g_BattleMatchCount with `lui s3,%hi` + `addiu s3,%lo` land IMMEDIATELY after
+   BattleResetForNextRound's jal here, where retail emits them four slots later,
+   after the two actor address computations (`... addiu v0,%lo(g_BattleActor0)` /
+   `move s0,v0` / then `lui s3`). Four differing lines, byte count unchanged at
+   2928. Everything else in the diff is label spelling: the original's `j .text` /
+   `.L80085xxx` targets versus this object's `j <func+0xNNN>` local labels and
+   `jtbl_80070260` versus `.rodata` for the switch's table - objdiff artifacts, not
+   bytes.
+   MEASURED THIS ROUND on the barrier body, all 2928 bytes / 99.53 / 69 lines:
+   `pMatchCount = &g_BattleMatchCount;` moved after `g_BattleActor0.position.x` -
+   no change; moved into the loop as its first statement - no change (so the
+   position of the DEF in the preheader is not a source-order knob: it is where
+   loop.c hoists the invariant); `u8* pMatchCount;` declared last among the locals
+   instead of fourth - no change. Round 603's 99.41 body was re-measured first this
+   round (99.41 / 2928), so the barrier is the only delta.
+*/
+
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800852C4);
 
 /*
-
 s32 func_800852C4(void) {
     void* pScene;
     Misc10ArchiveHeader* pArchive;
@@ -1126,14 +1272,16 @@ newRound:
             func_80072858(pScene);
             break;
         case 7:
-            BattleUpdateTutorialScreen();
-            SetGeomScreen(0xC0);
-            BattleRenderCameraFrame(pScene);
-            if (g_BattleScreenMode == 3) {
-                g_BattleFrameWaitCount = 0;
-                func_8008BC04();
-                goto case3;
-            }
+            do {
+                BattleUpdateTutorialScreen();
+                SetGeomScreen(0xC0);
+                BattleRenderCameraFrame(pScene);
+                if (g_BattleScreenMode == 3) {
+                    g_BattleFrameWaitCount = 0;
+                    func_8008BC04();
+                    goto case3;
+                }
+            } while (0);
             break;
         case 4:
             SetGeomScreen(0x800);
@@ -1198,121 +1346,6 @@ newRound:
     }
 
 }
-*/
-
-
-
-/* 99.24% objdiff, retail's exact 2928 bytes. This is the battle scene's init and
-   frame loop; its jtbl_80070260 switch on g_BattleSavedScreenMode is the table this
-   stub owns. The body below is a complete transcription, instruction-identical to
-   retail except for ONE register pair (RESIDUAL below).
-
-   FIXED THIS ROUND: the block the audio manager is created on
-   (D_800917C0[0].buffer) is its own variable (pAudioBlock), not the pBuf the two
-   LZSS results are assigned to. With one pBuf covering both lifetimes gcc gave the
-   early block s1 and pushed the D_800917C0 base out of s0; as two variables the
-   early one takes s0 exactly as retail does (retail: lui s0,%hi(D_800917C4) ...
-   addu s1,v0 for the LZSS result), and the body went 99.19 -> 99.24. Splitting
-   either LZSS result off, or the archive pointer, is worse (99.13 / 99.14), so
-   those are one variable each in the original too.
-
-   FIXED EARLIER, each one a source shape:
-   - The frame loop's `if (state == 0) ... else if (state == 1) ...` is a
-     `switch (state)` with case 0 and case 1. gcc 2.7.2 puts both tests up front
-     (beqz / li v0,1 / beq / nop / j / nop) and both arms out of line; that is
-     retail's 6-instruction dispatch and the two instructions the if/else-if body
-     was short.
-   - The g_BattleRequestedMode switch lists its cases in ASCENDING order (0, 1, 2). Case
-     bodies come out in source order and retail's are at +0x464 (0), +0x4b8 (1) and
-     +0x4e0 (2); listing 1, 2, 0 puts case 0 out of line and costs 4 instructions.
-   - `state = 1;` sits BETWEEN the two BattleLoadSlotEntry calls. With it before
-     both, reorg duplicates `li s0,1` into the four jump delay slots and leaves
-     `addu a0,zero,zero` for the jal; retail has the argument in the jump slots and
-     `ori s0,zero,1` in the jal's slot, so the state store is the first instruction
-     after the first call.
-   - `g_BattleEffectImageActive = NULL;` comes BEFORE
-     ControllerSetFrameCallback(BattleUpdateEffectImage), not after.
-   - `count` is u8, not s32 (it is loaded through a u8 pointer).
-   - pActor1/pActor0 are NOT locals: the two actor addresses appear inline
-     (`g_BattleActor1.position.x = 0x3E80;`, `func_80079DF0(&g_BattleActor1,
-     &g_BattleActor0)`), and gcc then keeps them in s1/s0 across the whole loop.
-
-   RESIDUAL, one allocno pair and the li order it implies, no size difference:
-   pScene is s3 here and s2 in retail, and the chain that holds the constant 1, the
-   ~1 mask and &g_BattleMatchCount is s2 here and s3 in retail - the same two
-   allocnos swapped. Retail's `ori s3,zero,1` also lands at the top of the reinit
-   block (0x855EC, in BattleFreeNodeTree's delay slot) where this body emits
-   `ori s0,zero,2` (state = 2) and keeps the 1 until two calls later; the two `li`
-   positions are tied to the same pair.
-   WHY NO SPELLING REACHES IT (round 434: -da/-dg dump of THIS body, cc1 2.7.2-psx
-   with the unit's flags). The mirror is not decided by the two allocnos' own
-   priorities - the contest is won by a THIRD, short-lived one. Pseudo 72 = pScene,
-   15 refs / 463 insns (quotient 0.39); pseudo 122 = the const_int 1 that feeds the
-   `g_BattleTransitionFlag == 1` bne, 4 refs / 58 insns (0.55); pseudo 75 =
-   pMatchCount, 7 refs / 240 insns (0.23). The dump's processing order is "18 regs to
-   allocate: 81 230 240 73 76 143 121 78 79 122 132 208 207 72 155 77 75 80" and its
-   dispositions read "122 in 18 ... 72 in 19 ... 75 in 18", i.e. 122 takes $s2 before
-   72's turn and pushes pScene to $s3, and 75 then takes the $s2 that 122 released -
-   retail's pair exactly, mirrored. Nothing in the source moves 122's quotient: its
-   four refs are the def, the bne, the g_BattleTransitionFlag = 1 store and the
-   REG_EQUAL. So only a different allocno set flips it (the pAudioBlock split above
-   did move a pair, which is the one handle that has worked here).
-   MEASURED, all at 2928 bytes unless noted. Round 434 on this body: state = 2 before
-   g_BattleScreenMode = -1 99.24; state = 2 after the facing/stage stores 99.24; the
-   facing/stage stores swapped 99.21; a u8 `transition` local feeding both
-   g_BattleTransitionFlag tests 99.24 (identical code). On the 99.19 body (one pBuf):
-   pMatchCount inlined as &g_BattleMatchCount 98.87 (2932); typed Misc10Actor*
-   pScene 99.19; pScene declared last 99.19; state = 2 moved after the facing/stage
-   stores 99.19; pMatchCount born early 98.70 (2932); `& 0xFFFE` instead of `& ~1`
-   98.36 (2916); a temp for BattleCreateOrderingTablePair's result - same code. Two
-   permuter runs (10 min: 3929 -> 665; 7 min: 665 -> 580) found nothing usable, so
-   do not spend another one; round 434 ran a third on this body (3 min, base 620
-   best 535) and its best candidate merged `state` into `idleTimer`, i.e. wrong code.
-   On THIS body: pRes folded into D_800917C0[i] 99.24 (neutral, so pRes is the
-   original's variable), the second LZSS result as its own variable 99.13, the
-   first LZSS result as its own variable 99.13 (so both are pBuf), the second
-   archive as its own variable 99.19 (so both are pArchive), idleCount += 1 99.24,
-   a second pScene alias for the draw arms 98.80 (2936). Nothing tried moves the
-   pScene/constant pair; the one thing that did move a pair was the pAudioBlock
-   split above.
-
-   ROUND 447 (redo lane, no change to the body): re-measured 99.24% / 2928 bytes
-   with the body live, and CLOSED THE PRESET AXIS, which the old note never did:
-   try_flags.sh gives gcc-2.6.0 99.24 (identical allocation), gcc-2.7.2-cdk 91.22,
-   plain -G0 99.24, and -O3 / cdk with -G0 do not compile. So the mirrored pair is
-   not a compiler-version question and no preset switch fixes it; every already
-   matched function in the unit is Default 100.00, so there is nothing to report.
-   THE MARGIN IS NOW ARITHMETIC rather than a guess: the -da numbers fit
-   floor_log2(refs) * refs * size / live_length exactly (pScene 3*15*4/463 = 0.389,
-   the const_int 1 2*4*4/58 = 0.552, pMatchCount 2*7*4/240 = 0.233), so pScene
-   overtakes 122 only at refs >= 16 (floor_log2 jumps to 4, giving 0.553) or at
-   live_length <= 326 insns, and 122 falls behind only past a live range of 82
-   insns. pScene is created at the top of the function and last used in the case 5
-   arm, and every term on 122 is a def, a branch, a store and a REG_EQUAL, so all
-   three are pinned by retail's own instruction stream: one more reference to
-   pScene would be one instruction more than retail's 2928 bytes. This is a
-   reachability proof, not a spelling gap - do not permute this function again.
-   ONE HONEST CAVEAT, found this round: idleCount is read UNINITIALISED (idleCount++
-   with no prior store on the runLoop path) and retail does the same thing - $s4 is
-   saved in the frame and never defined anywhere before the addiu s4,s4,1 at
-   0x85884 - so the UB read is what the original has; initialising the counter costs
-   the extra instruction and 2932 bytes.
-   ROUND 460 (redo lane): re-measured 99.24% / 2928 bytes unparked, and it is still
-   the same mirror. A fourth permuter run (102 iterations in 3 min, base 620) came
-   back best 535 - the same wrong-code merge of `state` into `idleTimer` that round
-   434 rejected - so the permuter is now exhausted on this body too, not just the
-   spellings. tools/scripts/lever.py's a-global-allocno-priority-is and
-   a-a-near-miss-allocno-quotient both read this as the arithmetic class: pScene
-   needs live <= 326 insns or 16 refs (0.553 vs 0.552 is the actual margin, so ONE
-   ref would do it) and both are pinned by retail's 732-instruction stream.
-   ROUND 554 (redo lane): re-measured 99.24% / 2928 bytes with the body live (un-parked
-   and read whole) and the residual is byte-for-byte the same mirror: pScene s3 vs
-   retail s2, the const-1 / ~1 / &g_BattleMatchCount chain s2 vs retail s3, and the
-   4-instruction earlier `lui s2,%hi(g_BattleMatchCount)` in the preheader. One probe
-   not in the list above: swapping the declarations of pScene and pArchive, which
-   renumbers the allocnos, leaves the percentage, the byte count and the pair
-   untouched - as the reachability proof predicts. Nothing new to lever, so it stays
-   parked.
 */
 
 void BattleCopyVertexOffsetAdd(u16* pSrc, u16* pDst) {
