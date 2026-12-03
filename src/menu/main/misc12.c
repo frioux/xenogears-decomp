@@ -530,8 +530,6 @@ void func_801E78C8(s32 index) {
 }
 
 */
-// Triage r111: BUILDS now (the externs at the top of the file: u8 D_801EA8C4[0x20], RECT D_801EA8E4, RECT D_801EA8EC, s32 g_MenuCardSlotTotals[]). Real score of this body: 84.42%, 948 bytes.
-/ Triage r111: BUILDS now (the externs at the top of the file: u8 D_801EA8C4[0x20], RECT D_801EA8E4, RECT D_801EA8EC, s32 g_MenuCardSlotTotals[]). Real score of this body: 84.42%, 948 bytes.
 
 static inline void MenuSetSystemPalette(void* pPrim, u8 flag) {
     POLY_FT4* pPoly = pPrim;
