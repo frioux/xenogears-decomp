@@ -4460,8 +4460,8 @@ u8* SoundScriptSetTriangleEnvelope1(u8* pScript, AudioManager* pAudioManager, Au
 // coalescing with index) and pushes element to s2: 93.66% / 244 bytes / 61 insns but 48 differing
 // lines and a mirrored prologue. That preference, not the quota, is the remaining lead. `u8 index`
 // instead of `s32 index` moves mode to s0 (worse).
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003DD24);
-/*  92.95% / 244 bytes / 61 insns / 26 differing lines, retail's exact prologue save order:
+// Round 585 re-measured 92.95% / 244 bytes / 61 insns / 26 differing lines (retail's exact size) and closed three more axes, all byte-identical: naming the shifted note ('s32 pitch = note << 24;' ahead of the rateMask statement), an empty do{ }while(0) between the volume sum and the rateMask statement (so a block boundary cannot steer the bgez delay slot into retail's 'sll a0,a0,0x18'), and both at once. try_flags on this body: gcc-2.7.2 94.18, gcc-2.7.2-cdk 42.0, but the unit is 2.6.0-pinned (under 2.7.2 SoundScriptSetTriangleEnvelope1 falls to 96.32 and SoundScriptSetCurrentEnvelopeDelta to 84.61), so there is no preset lead.
+/*
 u8* func_8003DD24(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     short volume = pScript[0];
     s32 note = (s8)pScript[1];
@@ -4491,8 +4491,10 @@ u8* func_8003DD24(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     }
 
     return pScript + 3;
-}
-*/
+}*/
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003DD24);
+
+
 
 
 u8* SoundScriptSetEnvelope1Rate(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
@@ -4666,6 +4668,7 @@ u8* SoundScriptSetTriangleEnvelope2(u8* pScript, AudioManager* pAudioManager, Au
 // FAMILY: func_8003D9A4 (envelopes[0], mask 0x1, target 0) and func_8003DD24 (envelopes[1], mask
 // 0x2, target 1) are the same retail body; both parks predate this in-place-mask form, so port
 // this one to them first - it is byte-identical in shape apart from the index/target/mask.
+// Round 585 re-measured 92.95% / 244 bytes / 61 insns / 26 differing lines (retail's exact size) and re-measured the rival split body with a 'u32 index' instead of 's32 index': byte-identical to the recorded s32 split (93.66% / 61 insns / 48 differing lines, element $s2), so the index's width is not the handle on the 'preferences: 17' that pushes the element pointer off $s1. try_flags on this body: gcc-2.7.2 94.18 but two already-matched neighbours in this unit fall to 96.32 / 84.61 under it, so the unit stays 2.6.0-pinned.
 /*
 u8* func_8003E04C(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     short volume = pScript[0];
@@ -4698,6 +4701,8 @@ u8* func_8003E04C(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     return pScript + 3;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E04C);
+
+
 
 
 u8* SoundScriptSetUnkCEAndUnk136(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
