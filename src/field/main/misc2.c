@@ -1681,7 +1681,7 @@ void FieldRenderFrame(void) {
     RECT rect;
 
     FieldPollControllers();
-    func_800A2030();
+    FieldScriptRunActorRoutines();
     FieldTextBoxUpdate();
     func_8008004C(g_FieldCurRenderContext->ot3, g_FieldCurRenderContextIndex);
     DrawSync(0);

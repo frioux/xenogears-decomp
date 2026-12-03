@@ -1161,3 +1161,4 @@ g_FieldCameraDollyFrameCounter = 0x800ADBB0;
 g_StrFieldGearFrameTag = 0x8006FB1C;
 g_StrFieldCharFrameTag = 0x8006FB28;
 FieldScriptCheckActorWalkmeshId = 0x80095CC4;
+FieldScriptRunActorRoutines = 0x800A2030;

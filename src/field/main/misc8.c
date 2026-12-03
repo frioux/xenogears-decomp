@@ -408,7 +408,7 @@ extern s32 g_FieldActorModelPointerIndex;
 extern s32 g_FieldActorUpdateComplete;
 extern u_char g_FieldPartyMoveInProgress;
 extern s32 g_PlayerActorIndex;
-void func_800A2030(void);
+void FieldScriptRunActorRoutines(void);
 void func_80281B00(const char* pName);
 // the five strings this stub owns in .rodata (0x11C, misc8's range); the body
 // below needs them declared, and converting the stub means defining them here
@@ -549,7 +549,7 @@ void func_8008110C(void) {
     int i;
 
     D_800C3910 = -1;
-    func_800A2030();
+    FieldScriptRunActorRoutines();
     fieldActorCount = g_FieldActiveActorCount;
     for (i = 0; i < fieldActorCount; i++) {
         do {

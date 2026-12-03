@@ -26,6 +26,11 @@ extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"
 #define SCRIPT_VAR_PARTY_MEMBER_2 0x40
 #define SCRIPT_VAR_PARTY_MEMBER_3 0x42
 
+// ActorData::flags bit 20: the actor is excluded from the routine pass entirely.
+#define ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE 0x100000
+// A script slot's flags_0x12 when it holds no priority yet.
+#define ACTOR_SCRIPT_PRIORITY_NONE 0xF
+
 // Store instruction pointer + 5 on stack
 void FieldScriptVMHandlerCallScript(void) {
     if (g_FieldScriptVMCurActor->flags12C_0x6 != SCRIPT_MAX_STACK_SIZE) {
@@ -281,7 +286,7 @@ extern u_char g_FieldPartyMoveInProgress;
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 extern FieldActor* g_FieldScriptVMCurFieldActor;
 
-void func_800A2030(void) {
+void FieldScriptRunActorRoutines(void) {
     int i;
     int j;
     int nActorCount;
@@ -307,7 +312,7 @@ void func_800A2030(void) {
             continue;
         }
 
-        if (pFieldActor->pActorData->flags & 0x100000) {
+        if (pFieldActor->pActorData->flags & ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE) {
             continue;
         }
 
@@ -327,7 +332,7 @@ void func_800A2030(void) {
         g_FieldScriptVMCurActor = pActor;
 
         // Pick the script slot with the lowest priority
-        nMinPriority = 0xF;
+        nMinPriority = ACTOR_SCRIPT_PRIORITY_NONE;
         if (bSlotLocked != 0) {
             for (j = 0; j < MAX_PARTY_MEMBERS; j++) {
                 if (g_FieldPartyActorSlots[j] != ACTOR_ID_INVALID && g_FieldPartyActorSlots[j] == i) {
