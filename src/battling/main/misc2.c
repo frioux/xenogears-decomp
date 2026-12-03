@@ -323,6 +323,18 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800731F8);
    a `volatile` word copy). The unit's preset is settled by levers.md
    'o-281-is-not-an': 2.8.1 drops six matched functions to 61-96%, 2.6.0 to
    96-99%, cdk compile-fails the unit. Local-alloc pick, no source reach. */
+// Round 595: re-measured 98.75% / 32 bytes / 8 insns (retail's exact size and
+// count); the only rows are still the load temp: retail `lw t0,0(a1)` +
+// `sw t0,0(a0)`, ours `$v0`. Closed the remaining "unspelled" question with
+// ONE cc1_probe.sh census on the unit's own cc1 (gcc-2.7.2-psx -O2 -G8): ten
+// spellings of this 8-instruction loop - s32 and u32 counts, u32, s32, u16 and
+// Word (4-byte struct) pointer parameters, a struct copy through a value local,
+// p0[0] = p1[0] with an index-arithmetic guard, an `&p1[n]` end pointer
+// (which adds the sll) and a while form - and EVERY one emits `lw $2,0($5)`.
+// The hand-out is local_alloc's first free caller-saved register
+// (REG_ALLOC_ORDER starts at $v0), retail's $t0 is a compiler-version
+// difference: the class levers.md 'o-281-is-not-an' already closes for this
+// unit. No permuter run (below 99%).
 /*
 void func_800732AC(u32 *p0, u32 *p1, s32 n) {
     n += (s32)p1;
@@ -331,7 +343,7 @@ void func_800732AC(u32 *p0, u32 *p1, s32 n) {
         p1++;
         p0++;
     } while ((s32)p1 != n);
-} */
+}*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800732AC);
 
 extern BattleEffect *BattleEffectCreateWorkKind(s32, s32);
