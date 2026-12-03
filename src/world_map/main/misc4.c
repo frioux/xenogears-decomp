@@ -360,53 +360,7 @@ s32 WorldMapResetActorSlotWithSound(s32 index) {
     p->stateTimer = 0x18;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80077E68);
-// 94.16%, 1060 bytes = retail's exact size, 265 insns; no twin (twin_for.py). Structure is
-// decoded; three residuals left, all scheduler/allocator ties:
-//   (1) entry - the ORDER is retail's now (lw / lui+addiu / sra / sll / addu / sw) thanks to
-//       the do{}while(0) before the p->unk54 store, but the register family is rotated:
-//       retail grid=$v0, base=$a0, shifted=$v1; this body grid=$v1, base=$v0, shifted=$a0.
-//       Writing 'p->unk54 = grid;' BEFORE the pPoint assignment gives retail's grid in $v0
-//       but sinks the sw back above the sll (93.50); a barrier before the address
-//       computation is 92.21 / 1064; the cast sum with the offset term first is
-//       byte-identical to this body.
-//   (2) case 0 - the do/while after 'p->state = p->state + 1;' buys retail's store position
-//       (94.16; without it 93.63), but sched2 then keeps the call's arg setup (li a0,8 /
-//       ori a1,s1 / move a2,zero) below the state stores where retail hoists it to the top
-//       of the arm, and li v0,-0x20D one load early. A second barrier after
-//       'p->unk58 = 0x80;' is 94.06 / 1064, one instruction over.
-//   (3) tail - retail pairs each two stores' sll,sll,sw,sw; this body interleaves
-//       sll,sw,<next lui+lh>,sll,sw. Same instruction multiset, sched2 ordering.
-// BODY REQUIREMENTS: the switch must be 'switch ((s16)p->state)' (a u16 switch expression
-//   makes gcc emit lhu + andi 0xffff + sltiu where retail has lh + sltiu) and
-//   D_8009BD42/48/4A must be s16 (retail loads all six tail values with lh). The parked
-//   func_80078EA4 body below wants those three globals as u16 for its own match - reconcile
-//   when that one is taken.
-// permute.sh (3 min, -j2, from this body): PERMUTER_BETTER base=1265 best=1044, whose only
-//   edit hoists 'volatile int new_var; new_var = D_8009BD4C;' ABOVE the two calls and uses
-//   it at the tail store. Rejected: it reads that global before func_80097244 and
-//   WorldMapExtractRotationFromMatrix where retail loads it after them (stale-value code),
-//   and ported it measures 93.25 / 1068 bytes / 267 insns.
-// Dead spellings, measured: the six tail values hoisted into s32 locals (identical code);
-//   the tail as a typed WorldMapPos4 pair (identical); a do/while around the six stores
-//   (90.71); the natural x,y,z store order (91.53); the permuter's two-statement vx form
-//   'pVec->vx = g_WorldMapCameraTarget; pVec->vx = (pVec->vx >> 12) + 0x32;' (95.26 but one
-//   extra sw, 1064 bytes). Preset ruled out: gcc-2.6.0 89.83, gcc-2.7.2-cdk 80.85, -O3 does
-//   not compile.
-// g_WorldMapPathFrame/D_8009BD42/D_8009BD44 are the SVECTOR at 0x8009BD40 and
-//   D_8009BD48/4A/4C the one at 0x8009BD48; D_8009BD50/54/58 are the three words of the
-//   vector at 0x8009BD50. WorldMapInterpolateQuadraticVector takes the s32* out as its last
-//   (stack) argument, as misc5's caller does. The jump table is at the START of this unit's
-//   .rodata range and its 8th word is the .align 3 pad before jtbl_8006FB60, so the C switch
-//   has to emit exactly 7 entries for the layout to hold (it does).
-// ROUND 583 probe: both schedulers are ON and load-bearing, so these three residuals are
-//   sched output, not source order. Recompiling the unit's own .i with the unit's cc1/flags
-//   plus one extra flag: as built 94.16 / 1060 bytes; -fno-schedule-insns2 86.07 / 1064;
-//   -fno-schedule-insns 73.40 / 1108; both off 63.15 / 1120. Retail's final order is only
-//   reachable through sched1+sched2, i.e. it is their choice given a near-identical stream.
-// ROUND 583 also measured: 'pPoint = (WorldMapPathPoint *)((u8 *)g_WorldMapCameraPathPoints
-//   + (grid << 3))' is BYTE-IDENTICAL to '&g_WorldMapCameraPathPoints[grid]' (the base
-//   pseudo, not the index term, picks up the addu's register either way).
+// PLACEHOLDER
 /*
 s32 func_80077E68(s32 index) {
     WorldMapActor *p;
@@ -514,19 +468,77 @@ s32 func_80077E68(s32 index) {
     p->unk50 = p->unk50 + p->unk58;
     if ((s16)p->state < 6) {
         pDst = (WorldMapPos4 *)pScratch;
-        pDst[0].x = D_8009BD48 << 12;
-        pDst[0].y = D_8009BD4A << 12;
-        pDst[0].z = D_8009BD4C << 12;
-        pDst[1].x = g_WorldMapPathFrame << 12;
-        pDst[1].y = D_8009BD42 << 12;
-        pDst[1].z = D_8009BD44 << 12;
+        do { pDst[0].x = D_8009BD48 << 12; pDst[0].y = D_8009BD4A << 12; } while (0);
+        do { pDst[0].z = D_8009BD4C << 12; pDst[1].x = g_WorldMapPathFrame << 12; } while (0);
+        do { pDst[1].y = D_8009BD42 << 12; pDst[1].z = D_8009BD44 << 12; } while (0);
         dist = func_80094154((s32 *)&pDst[0], (s32 *)&pDst[1]) >> 3;
         pScratch[8] = dist;
         SoundSetElementVolumeById((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0xA4, 0x87 - dist);
     }
     return 1;
-}
-*/
+}*/
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80077E68);
+
+// 95.49%, 1060 bytes = retail's exact size, 265 insns; no twin (twin_for.py). Structure is
+// decoded; three residuals left, all scheduler/allocator ties:
+//   (1) entry - the ORDER is retail's now (lw / lui+addiu / sra / sll / addu / sw) thanks to
+//       the do{}while(0) before the p->unk54 store, but the register family is rotated:
+//       retail grid=$v0, base=$a0, shifted=$v1; this body grid=$v1, base=$v0, shifted=$a0.
+//       Writing 'p->unk54 = grid;' BEFORE the pPoint assignment gives retail's grid in $v0
+//       but sinks the sw back above the sll (93.50); a barrier before the address
+//       computation is 92.21 / 1064; the cast sum with the offset term first is
+//       byte-identical to this body.
+//   (2) case 0 - the do/while after 'p->state = p->state + 1;' buys retail's store position
+//       (94.16; without it 93.63), but sched2 then keeps the call's arg setup (li a0,8 /
+//       ori a1,s1 / move a2,zero) below the state stores where retail hoists it to the top
+//       of the arm, and li v0,-0x20D one load early. A second barrier after
+//       'p->unk58 = 0x80;' is 94.06 / 1064, one instruction over.
+//   (3) tail - SOLVED as far as the loads: retail pairs each two globals' lh,lh,sll,sll,sw,sw
+//       and the body now does too, because the six stores are grouped in THREE PER-PAIR
+//       do{}while(0) blocks (one block around all six is 90.71; two blocks, leaving pair 3
+//       plain, is the same 95.49 with 88 differing lines instead of 76 - its sw 24 does reach
+//       the jal delay slot but the two arg copies land between the loads and the slls). What
+//       is left in the tail is ONE coupling: retail's two arg copies (addu a0,s1,zero /
+//       ori a1,s1,0x10) are at the HEAD of the if block, and its third pair's sw 24(s1) then
+//       fills the jal delay slot; this body emits sw 24 before the call and the copies after,
+//       with ori a1 in the slot. A barrier region cannot host the copies, and a one-block body
+//       cannot pair the loads, so the two halves are mutually exclusive from source.
+//       Measured dead for that pair: building the two arguments as s32* locals BEFORE the
+//       blocks (pFrom = (s32 *)pScratch; pTo = (s32 *)((u8 *)pScratch + 0x10);) and storing
+//       through them so both are live across the three blocks - identical, 95.49 / 76; the
+//       same via WorldMapPos4 pDst - identical; the arg copies are emitted at the call site
+//       and only sched1 can hoist them, and only within their own block.
+// BODY REQUIREMENTS: the switch must be 'switch ((s16)p->state)' (a u16 switch expression
+//   makes gcc emit lhu + andi 0xffff + sltiu where retail has lh + sltiu) and
+//   D_8009BD42/48/4A must be s16 (retail loads all six tail values with lh). The parked
+//   func_80078EA4 body below wants those three globals as u16 for its own match - reconcile
+//   when that one is taken.
+// permute.sh (3 min, -j2, from this body): PERMUTER_BETTER base=1265 best=1044, whose only
+//   edit hoists 'volatile int new_var; new_var = D_8009BD4C;' ABOVE the two calls and uses
+//   it at the tail store. Rejected: it reads that global before func_80097244 and
+//   WorldMapExtractRotationFromMatrix where retail loads it after them (stale-value code),
+//   and ported it measures 93.25 / 1068 bytes / 267 insns.
+// Dead spellings, measured: the six tail values hoisted into s32 locals (identical code);
+//   the tail as a typed WorldMapPos4 pair (identical); a do/while around the six stores
+//   (90.71); the natural x,y,z store order (91.53); the permuter's two-statement vx form
+//   'pVec->vx = g_WorldMapCameraTarget; pVec->vx = (pVec->vx >> 12) + 0x32;' (95.26 but one
+//   extra sw, 1064 bytes). Preset ruled out: gcc-2.6.0 89.83, gcc-2.7.2-cdk 80.85, -O3 does
+//   not compile.
+// g_WorldMapPathFrame/D_8009BD42/D_8009BD44 are the SVECTOR at 0x8009BD40 and
+//   D_8009BD48/4A/4C the one at 0x8009BD48; D_8009BD50/54/58 are the three words of the
+//   vector at 0x8009BD50. WorldMapInterpolateQuadraticVector takes the s32* out as its last
+//   (stack) argument, as misc5's caller does. The jump table is at the START of this unit's
+//   .rodata range and its 8th word is the .align 3 pad before jtbl_8006FB60, so the C switch
+//   has to emit exactly 7 entries for the layout to hold (it does).
+// ROUND 583 probe: both schedulers are ON and load-bearing, so these three residuals are
+//   sched output, not source order. Recompiling the unit's own .i with the unit's cc1/flags
+//   plus one extra flag: as built 94.16 / 1060 bytes; -fno-schedule-insns2 86.07 / 1064;
+//   -fno-schedule-insns 73.40 / 1108; both off 63.15 / 1120. Retail's final order is only
+//   reachable through sched1+sched2, i.e. it is their choice given a near-identical stream.
+// ROUND 583 also measured: 'pPoint = (WorldMapPathPoint *)((u8 *)g_WorldMapCameraPathPoints
+//   + (grid << 3))' is BYTE-IDENTICAL to '&g_WorldMapCameraPathPoints[grid]' (the base
+//   pseudo, not the index term, picks up the addu's register either way).
+
 
 s32 WorldMapInitActorAtScrollPosition(s32 index) {
     WorldMapActor *p;
