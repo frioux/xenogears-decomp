@@ -496,6 +496,30 @@ def plan(args, elig, round_no):
     return out
 
 
+def load_brief(path):
+    """A hand-built round: same shape as the args object brief.js takes.
+
+    Targeted rounds (a lever-to-park scan, a pair conversion, a seam that only one
+    function has) cannot be expressed by the class ordering, and planning them by
+    hand meant their stubs never reached lane-history, so they kept no cooldown and
+    the planner could re-offer them immediately. This lets such a round still run
+    through the planner: it is recorded like any other, and its tags come out of the
+    one place that knows how tags are made.
+    """
+    obj = json.load(open(path))
+    lanes = []
+    for w in obj.get("workers", []) + obj.get("queue", []):
+        tag = os.path.basename(os.path.dirname(w["tree"]))
+        if tag.startswith("r-"):
+            tag = tag[2:]
+        cls = w.get("cls", "park")
+        funcs = [{"func": f, "pct": None, "insns": 0} for f in w["funcs"]]
+        lanes.append((w, tag, cls, funcs))
+    if not lanes:
+        sys.exit("brief file %s has no lanes" % path)
+    return obj, lanes
+
+
 def record(path, round_no, lanes):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     now = int(time.time())
@@ -537,6 +561,7 @@ def main():
     ap.add_argument("--queue", type=int, default=6)
     ap.add_argument("--round", type=int)
     ap.add_argument("--kind", choices=["auto", "twin", "park", "fresh", "big", "redo"], default="auto")
+    ap.add_argument("--brief-file", help="a hand-built round instead of the planner's picks: a JSON file in brief.js's args shape ({workers, queue}); recorded like any planned round so its stubs get a cooldown")
     ap.add_argument("--max-bytes", type=int, default=16000,
                     help="drop queue entries from the end until the args JSON fits (default 16000)")
     ap.add_argument("--json", action="store_true", help="print only the JSON object")
@@ -556,20 +581,28 @@ def main():
     if args.stats:
         print(stats(stubs, elig))
         return
-    lanes = plan(args, elig, round_no)
-    if not lanes:
-        sys.exit("nothing eligible for --kind %s" % args.kind)
-    workers = [l[0] for l in lanes[:args.lanes]]
-    queue = [l[0] for l in lanes[args.lanes:]]
-    obj = {"round": "r%d" % round_no, "workers": workers}
-    if queue:
-        obj["queue"] = queue
-    while queue and len(json.dumps(obj, separators=(",", ":"))) > args.max_bytes:
-        queue.pop()
-        lanes.pop()
-        if not queue:
-            del obj["queue"]
-        print("# args over --max-bytes %d: dropped a queue entry, %d queued" % (args.max_bytes, len(queue)), file=sys.stderr)
+    if args.brief_file:
+        obj, lanes = load_brief(args.brief_file)
+        workers = obj.get("workers", [])
+        queue = obj.get("queue", [])
+    else:
+        lanes = plan(args, elig, round_no)
+        if not lanes:
+            sys.exit("nothing eligible for --kind %s" % args.kind)
+        workers = [l[0] for l in lanes[:args.lanes]]
+        queue = [l[0] for l in lanes[args.lanes:]]
+        obj = {"round": "r%d" % round_no, "workers": workers}
+        if queue:
+            obj["queue"] = queue
+        while queue and len(json.dumps(obj, separators=(",", ":"))) > args.max_bytes:
+            queue.pop()
+            lanes.pop()
+            if not queue:
+                del obj["queue"]
+            print("# args over --max-bytes %d: dropped a queue entry, %d queued" % (args.max_bytes, len(queue)), file=sys.stderr)
+    if not workers:
+        sys.exit("no worker lanes for round %d" % round_no)
+    obj["round"] = "r%d" % round_no
     tags = [l[1] for l in lanes]
     deep = max(w["minutes"] for w in workers)
     # Every lane drains the queue, so the round's deadline is the worst case of the whole
