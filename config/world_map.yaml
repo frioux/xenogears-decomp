@@ -69,7 +69,10 @@ segments:
       - [0x98C, .rodata, main/misc8]
       - [0x9D8, .rodata, main/misc8_b]
       - [0x9EC, rodata]
+      # Round 612: misc10's only table (func_8008A2C8's jtbl_800704E0) is 13 case
+      # words plus a trailing zero word that no `switch` emits - the carve supplies it.
       - [0x9F0, .rodata, main/misc10]
+      - [0xA24, rodata]
       - [0xA28, .rodata, main/misc11]
       # Round 451: the four stub tables of the misc11 tail tile [0xCBC, 0xDE0); that
       # range's start parity (4 mod 8) is what puts jtbl_800707AC at internal +0.
