@@ -665,6 +665,7 @@ gp loads; that reorder is what puts pPrim in s1 instead of s3.
 // so the note is current. Also measured: 's32 xOffset' instead of u16 - byte-identical (the load is still
 // lhu and xOffset still takes s3), so the callee-saved swap is not reachable from the type either.
 // Round 530 re-measured the parked body: 89.78% / 464 bytes / 116 insns, 69 differing lines - the note is current. No new spelling tried: the residual is the documented pPrim/xOffset callee-saved mirror (SI pseudo with ~8 refs outranks the HI 2-ref xOffset, so retail's s1=xOffset/s3=pPrim is against the allocno quotient) plus the second residual that rides on it (ours emits lh, nop, subu, lhu where retail emits lh, lhu, subu, because the lhu of pPrim->x0 is the only load without an in-block consumer). Per levers.md the allocno quotient ranks the two ~15x apart and both live ranges are pinned by retail's own stream, so no body emitting these instructions ranks them retail's way. Preset screen (cdk 89.57, 2.6.0 88.37, 2.7.2 88.24) already done; kept cdk.
+// Round 557: re-measured 89.78% / 464 bytes / 116 insns (retail 460 / 115), 69 differing lines. The residual is ONE allocator inversion, now read off cc1 -da/-dl/-dg on this exact body (gcc-2.7.2-cdk, -O2 -G8): the four callee-saved hand-out is 134 -> $s0 (pMatrix, 3 refs / 14 insns), 83 -> $s1 (pPrim, 14 refs / 60 insns, crosses 3 calls), 81 -> $s2 (pSpriteData, 10 / 81, crosses 4 calls), 87 -> $s3 (xOffset, 2 refs / 22 insns, 2 bytes), i.e. retail's order 134, 87, 81, 83 needs xOffset (priority 1*2*2/22 = 0.18, or 1*2/22 = 0.09 on the no-size key) to overtake BOTH pPrim (3*14*4/60 = 2.80) and pSpriteData (3*10*4/81 = 1.48) - a 7.7x-15x gap on terms retail's own stream pins (xOffset is one def + one use, pPrim's 14 refs are the lw/addiu/a3 base and the tail's tail-through-a1). The one difference in retail's RTL that could shrink pPrim's ref count is the tail running through a1: retail has 'addu a1,s3,zero' at 0x10C and does every tail store through a1, ours copies late ('move a1,s1' just before 'sw v0,4(a1)'), so retail's pPrim allocno may be lighter - but the copy is gcc's own copy-propagation of the AddPrim argument, not a source construct, and no spelling of the tail reaches it. The second residual (ours lh,nop,subu,lhu where retail emits lh,lhu,subu) is sched2 riding on that same map. Preset screen already done (2.6.0 88.37, 2.7.2 88.24, cdk 89.78).
 /*
 void func_80025544(WorkListEntry* pTask) {
     SpriteData* pSpriteData;
@@ -737,6 +738,8 @@ void func_80025544(WorkListEntry* pTask) {
     AddPrim(&g_GfxCurOT[nOTOffset], pPrimTPage);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025544);
+
+
 
 
 
@@ -1270,10 +1273,8 @@ void ResourceHelperGetTexCoords(MenuResourceDirectory *dir, u32 index,
 // Signature is fixed by the callers (shop_menu, member_change_menu,
 // gear_shop_menu): (dir, index, pPrims, context, x, y, scale, mirrorX,
 // mirrorY), mirrorY=1 for the bottom scroll-bar ornament.
+// Round 557: 81.59 -> 83.23% / 836 bytes / 209 insns (retail 888 / 222, frame 104 against retail's 112) by PORTING RETAIL'S OWN SHAPE from the .s: four shadow values (u16 dX, s32 dY, s32 dWidth, s32 dHeight) copied at each quotient's def (dX = nX; dY = nY; dWidth = nWidth; dHeight = nHeight;) with the mirror arms negating the ORIGINALS into the shadows (dWidth = -nWidth; dX = -nX; / dY = -nY; dHeight = -nHeight;) and the fill reading only the shadows - retail's stream has exactly that (addu s7,fp,zero / addu s3,s6,zero in the bgez delay slots, lhu s4,0x3C(sp) for dX, addu s2,s5,zero in the SetPolyFT4 slot, then negu s3,s6 / negu s4,t0 / negu s7,fp / negu s2,s5, and the corner fill uses s4/s3/s7/s2 while the originals stay live only for the negu). So the note's 'seven quotient pseudos' reading is confirmed and costs 12 of the 13 missing instructions. WHAT IS STILL MISSING (next lane's first move, named): retail WALKS BOTH POINTERS instead of indexing - it keeps pDirent->data in 0x3C? no: i in 0x34(sp), a record-byte offset in 0x40(sp) incremented by 28 (addiu t0,t0,28) and the quad walker in 0x44(sp) incremented by 80 (2 * sizeof(POLY_FT4)), plus scaleVal in 0x38(sp) and context in 0x44/0x68 - i.e. the source is 'pData = pDirent->data; pPrim = pPrims + context; for (i = 0; i != pDirent->count; i++) { ... pData++; pPrim += 2; }' and NOT 'pData = &pDirent->data[i]; pPrim = pPrims + i * 2 + context;' (our body re-derives both from i, so it needs the sll/addu multiply chain retail does not have). Rewriting the loop to pointer-walk is the next 13 instructions.
 /*
-// Builds one textured quad per record of the dirent, scaled by scale and
-// mirrored on either axis when asked to; u/v shrink by one texel when the quad
-// comes out flipped so the last column/row is not sampled.
 s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, u16 x, u16 y, u16 scale, u8 mirrorX, u8 mirrorY) {
     u16 localX = x;
@@ -1288,6 +1289,10 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
     s32 nY;
     s32 nWidth;
     s32 nHeight;
+    u16 dX;
+    s32 dY;
+    s32 dWidth;
+    s32 dHeight;
     u16 u;
     u16 v;
     u16 width;
@@ -1305,9 +1310,13 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
             pPrim = pPrims + i * 2 + context;
 
             nX = (s16)pData->x * scaleVal / 4096;
+            dX = nX;
             nY = (s16)pData->y * scaleVal / 4096;
+            dY = nY;
             nWidth = (s16)pData->width * scaleVal / 4096;
+            dWidth = nWidth;
             nHeight = (s16)pData->height * scaleVal / 4096;
+            dHeight = nHeight;
 
             SetPolyFT4(pPrim);
             SetSemiTrans(pPrim, 0);
@@ -1317,12 +1326,12 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
             pPrim->clut = GetClut(pData->clutX, pData->clutY);
 
             if (mirrorLocalX) {
-                nWidth = -nWidth;
-                nX = -nX;
+                dWidth = -nWidth;
+                dX = -nX;
             }
             if (mirrorLocalY) {
-                nY = -nY;
-                nHeight = -nHeight;
+                dY = -nY;
+                dHeight = -nHeight;
             }
 
             u = pData->u;
@@ -1331,15 +1340,15 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
             height = pData->height;
 
             if (!pData->flipX) {
-                x0 = localX + nX;
-                x1 = x0 + nWidth;
+                x0 = localX + dX;
+                x1 = dWidth + x0;
                 pPrim->x0 = x0;
                 pPrim->x1 = x1;
                 pPrim->x2 = x0;
                 pPrim->x3 = x1;
             } else {
-                x1 = localX + nX;
-                x0 = x1 + nWidth;
+                x1 = localX + dX;
+                x0 = dWidth + x1;
                 pPrim->x0 = x0;
                 pPrim->x1 = x1;
                 pPrim->x2 = x0;
@@ -1347,15 +1356,15 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
             }
 
             if (!pData->flipY) {
-                y0 = localY + nY;
-                y1 = y0 + nHeight;
+                y0 = localY + dY;
+                y1 = dHeight + y0;
                 pPrim->y0 = y0;
                 pPrim->y1 = y0;
                 pPrim->y2 = y1;
                 pPrim->y3 = y1;
             } else {
-                y1 = localY + nY;
-                y0 = y1 + nHeight;
+                y1 = localY + dY;
+                y0 = dHeight + y1;
                 pPrim->y0 = y0;
                 pPrim->y1 = y0;
                 pPrim->y2 = y1;
@@ -1390,6 +1399,8 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
     return pDirent->count;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_800263E4);
+
+
 
 
 
