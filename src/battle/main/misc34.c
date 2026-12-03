@@ -847,11 +847,23 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0314);
 // declaration orders, a typed SpriteData ** walker, and a 4-minute permuter run (base=1405 best=800,
 // whose best edits read a pointer that never advances - wrong code, rejected). Presets screened:
 // 2.7.2 83.33, cdk -O3 86.15 - the preset is right. Below 99% no permuter run. Do not retry the above.
+// ROUND 629: 92.67% / 384 bytes / 96 insns = retail's exact size (was 92.65). NEW THIS ROUND: the
+// 0x8C8C sprite reach through an intermediate address statement (`pSpriteEntry = pSpriteSlot + 0x8C8C;
+// pSprite = *(SpriteData **)pSpriteEntry;`) makes cc1 materialise the constant WHOLE - `li v0,0x8c8c /
+// addu v0,s4,v0 / lw s1,0(v0)`, retail's three instructions - where every inline spelling splits it into
+// `li v0,0x8000 / lw s1,3212(v0)`. Same instruction count, +0.02 points, so the old note's 'documented-
+// not-steerable split' is steerable after all: any >16-bit pointer offset needs its own statement.
+// REMAINING residual (unchanged, and it is the whole rest of the diff): pSlot and pSpriteSlot hold the same
+// value at the rescan label, so cse gives them ONE register and materialises pSlot as a BIASED pointer
+// (`addiu s3,s4,7`, then lbu 1(s3)/lbu 0(s3)) where retail emits `move s2,fp / move s4,s2` and reads
+// 8(s2)/7(s2). That tie also mirrors s2/s3 (i/pSlot) and moves the jtbl base s7 out of the prologue.
+// Re-measured dead this round: `pSpriteSlot = pBase;` (byte-identical to `(u8 *)pSlot`).
 /*
 void func_800C0564(void) {
     u8 *pBase;
     BattleActorSlot *pSlot;
     u8 *pSpriteSlot;
+    u8 *pSpriteEntry;
     SpriteData *pSprite;
     s32 i;
     u8 needsWait;
@@ -863,7 +875,8 @@ rescan:
     pSlot = (BattleActorSlot *)pBase;
     pSpriteSlot = (u8 *)pSlot;
     do {
-            pSprite = *(SpriteData **)(pSpriteSlot + 0x8C8C);
+            pSpriteEntry = pSpriteSlot + 0x8C8C;
+            pSprite = *(SpriteData **)pSpriteEntry;
             if (pSprite != NULL) {
                 if (pSlot->inUse != 0) {
                     if (pSprite->pSpriteBytecode != NULL) {
@@ -904,6 +917,8 @@ rescan:
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0564);
+
+
 
 
 s32 BattleComputeVectorDistance(VECTOR *pVec0, VECTOR *pVec1) {
