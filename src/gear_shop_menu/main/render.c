@@ -1674,8 +1674,10 @@ void GearShopMenuBuildGearPartNameGraphics(u8 itemType) {
 // the five 'addu a0,v0,v1' sites, unchanged and equally unreachable from this loop's C.
 // ROUND 593: THE SIZE RESIDUAL IS CLOSED. The brief's idea works, but not by passing the colour to a
 // call (no call at those sites takes it): give the 0x1000 a DEFINITION inside the block it is used in -
-// 'u32 polyColor = 0x1000;' as the first statement of the 'if (curItemQuantities[...])' block, used by
-// all three func_8002675C calls - TOGETHER WITH the pRect-cast divisor. That body measures
+// 'u32 polyColor;' with the other locals, 'polyColor = 0x1000;' as the first statement of the
+// 'if (curItemQuantities[...])' block (the matched twin GearShopMenuRenderSellItemRows spells the same
+// local the same way, only assigning it before its 'if'), used by all three func_8002675C calls -
+// TOGETHER WITH the pRect-cast divisor. That body measures
 // 99.41% / 2532 bytes / 633 insns = retail's exact size (object .text 34732 = expected), against the
 // plain body's 98.91 / 2528 / 632 and the cast body's 97.50 / 2544 / 636. Why: the cast body's ONLY
 // count loss was the three 'ori t1,0x1000' (indices 487/522/557) where retail has one
@@ -1698,6 +1700,7 @@ s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
     u8 sp28[0xE];
     u8 sp38[0xE];
     int places[5]; // sp48
+    u32 polyColor;
     s32 quotient;
     u8 didRounding;
     u32 equipFlags;
@@ -1801,7 +1804,7 @@ s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
             g_Menu->pShop->strItemNames[i].renderContext = g_Menu->renderContext;
             g_Menu->pShop->shouldRenderItemRows[i] = 1;
             if (g_Menu->pShop->curItemQuantities[scrollOffset + i]) {
-                u32 polyColor = 0x1000;
+                polyColor = 0x1000;
                 g_Menu->pShop->inventoryPrimCounts[i] += func_8002675C(g_Menu->resources, 0xF1, g_Menu->pShop->polysShopInventory[i * 4], g_Menu->renderContext, 0xB4, 0x36 + FONT_LETTER_HEIGHT * i, polyColor);
                 tensDigit = g_Menu->pShop->curItemQuantities[scrollOffset + i] / 10;
                 if (tensDigit) {
@@ -1820,6 +1823,8 @@ s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
     return sellPrice;
 }*/
 INCLUDE_ASM("asm/gear_shop_menu/nonmatchings/main/render", func_801D2B74);
+
+
 
 
 
