@@ -876,6 +876,19 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC3AC);
 //    (recompute it per outer iteration) so it never competes with the counter for
 //    a t-reg - the cost is 2 insns per outer iteration, i.e. only worth it if the
 //    loop is peeled, so probably a dead end too.
+//    ROUND 585 addendum - the live-value count above is wrong, and this is the real
+//    named residual: retail's inner loop has THREE loop.c walkers (t1 = j*0x14 byte
+//    offset, t2 = the addPrim sprite address, a2 = the drMode row) and recomputes the
+//    four y0 store bases per OUTER iteration (`addu v1,t5,t6` in the loop head), while
+//    this body adds a FOURTH walker for them ($11 = pBlock + ctx*0x50, `addu $11,$11,0x100`
+//    in the outer tail) plus one extra outer increment. That is the register the
+//    ((ctx+1)&1) offset loses to $s0, i.e. the 3-insn surplus is one giv too many, not a
+//    tie. loop.c adds it because pBlock is already a biv and ctx*0x50 is invariant, so no
+//    source spelling asks for retail's per-iteration sum. Measured this round: `SPRT* pRow
+//    = pBlock->sprites[ctx];` then `pRow[0..3].y0 = y` with the addPrim sites unchanged
+//    = 78.98 / 512 / 128 (the extra temp makes it worse). What has to go is ONE of the two
+//    sprite walkers (t1 and t2 are the same address in retail, so the source's addPrim `p`
+//    is two expressions there) - that is the next thing to try, not another header order.
 /*
 void func_800AC99C(void) {
     int ctx;
