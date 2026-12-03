@@ -445,48 +445,34 @@ void MenuOverlayMain(void) {
     }
     MenuFinalizeMenuData();
 }
-/* Best: 98.62% (500 bytes = retail's exact size, 125 insns), instruction-identical except
-   the three saved-register NAMES: retail pBuffer=s0, i=s1, lineCount=s2 against gcc's
-   i=s0, lineCount=s1, pBuffer=s2. Re-measured round 419 (unparked, whole diff read):
-   same 98.62% / 500 bytes. That round also closed the declaration-order axis - ALL SIX
-   permutations of the three candidates among their declaration slots measure 98.62%, so
-   pseudo numbering is not what hands out s0/s1/s2 here. Nothing else left to spell.
-   Re-measured round 551 (unparked, whole diff read): 98.62% / 500 bytes / 125 insns, the
-   same 52-line pure rotation, and the levers.md a-lreg-dump lever below is this very body.
-   REACHABILITY, MEASURED (round 396) - read this before trying another spelling. `-da` on
-   build/src/menu/main/misc1.c.i gives the pre-global-alloc lreg/flow dump, whose per-pseudo
-   "Register N used X times across Y insns; ... Z bytes" lines are exactly the terms of gcc
-   2.6.0 flow.c's allocno priority floor_log2(refs) * refs / live_length * size, and the greg
-   dump prints the resulting order ("11 regs to allocate: 119 72 73 142 146 74 71 ...") with
-   pseudo 72 (i), 74 (lineCount), 71 (pBuffer) going to s0, s1, s2. The numbers: i = 5*38/70*4
-   = 108570, lineCount = 3*8/34*2 = 14117, pBuffer = 2*6/42*4 = 11428. Retail needs pBuffer to
-   outrank an 38-reference pseudo while holding 6, so no spelling of this body reaches it
-   (same conclusion as levers.md a-global-allocno-priority-is, menu/main/misc10).
-   Fixed on the way: the `cardPollMode = 0` store was missing (5 insns, 90.45 -> 94.45), the
-   newline scan must read `if (c != 0x0A) { i++; continue; }` (newline block out of line after
-   the `j` to the loop top), and the 0xFFFF needs a local (lineCountDelta) or `li a0,0xa` and
-   `li a1,0xffff` swap order (98.53).
-   Tried for the rotation, all measured: declaration orders (4), a named `u8 c = pBuffer[i]`
-   temp in the scan (98.62, the pseudo count does not move the three-way order), separate scan
-   index (96.75), separate init counter (96.75, the counter falls to v1), lineCount u32/s32
-   (97.82), s16 (97.66), i u32 (97.74), s16 (73.26), lineCountDelta u32 (98.62), s16 (97.62),
-   u8 (98.05), j u32 (98.14), s16 (86.49), u8 (92.73), a `u8 *pBuffer = NULL;` initializer
-   (98.62), `i = i + 2`, `!= 10`, `pBuffer + i`, `if (lineCount)`, `(u8 *)(pBuffer + i)` (all
-   98.62), gcc 2.7.2 (98.62), -O3 (98.62), cdk (94.69), permuter 3x4min (stuck at 170).
-   Load-bearing: the scan shape above, lineCountDelta, the `cardPollMode = 0` store, and pInfo
-   for the two tail stores (inline g_Menu->menuUnk2 there is 93.02% at 520 bytes, 5 insns too
-   many).
-   Re-measured round 596 (unparked, whole diff read): 98.62% / 500 bytes = retail's / 125 vs 125
-   insns, the same 52-line pure s0/s1/s2 rotation (retail pBuffer=s0, i=s1, lineCount=s2; ours
-   i=s0, lineCount=s1, pBuffer=s2). The `do { } while (0);` barrier between ArchiveCdDataSync and
-   the scan's `if (lineCount)` is BYTE-IDENTICAL (optimised away, 98.62 / 500 / 125): all three
-   contested pseudos are live across the HeapAlloc/ArchiveRead/HeapFree calls, so they are
-   global-alloc's and no block boundary re-ranks them - the barrier family only moves block-local
-   pseudos. Why the rotation is a cycle and not one inversion: i must lose s0 to pBuffer AND
-   pBuffer must beat i, whose quotient is 10.9x (i 38 refs / 70 insns against pBuffer 6 / 42), so
-   pBuffer would need 32 references - 26 more instructions than retail emits. Park on the
-   arithmetic; do not re-brief this function for allocation.
+/* Best 98.62% / 500 bytes = retail's exact size, 125 insns: the whole body is
+   instruction-identical and the only residual is the three saved-register NAMES (retail
+   pBuffer=s0, i=s1, lineCount=s2; ours i=s0, lineCount=s1, pBuffer=s2). PROVEN UNREACHABLE
+   by spelling (round 605, unparked and re-measured with the whole diff read; same numbers as
+   rounds 396/419/551/596). The -dg hand-out for this body is
+   "11 regs to allocate: 119 72 73 142 146 74 71 124 75 94 113", strictly monotone in
+   floor_log2(refs) * refs / live_length, and the -dl lines give the three candidates as
+   i (pseudo 72) 38 refs / 70 insns = 2.71, lineCount (74) 8 / 34 = 0.71 and pBuffer (71)
+   6 refs / 42 insns = 0.29 (same order with the allocno_size term included). Every spelling
+   that emits these 125 instructions reproduces those three ref/live pairs exactly, so the
+   trio ranks the same way each time and the flip is out of reach: pBuffer needs 29
+   references (floor_log2(r) * r > 114 against its 6, i.e. 23 more uses) or i a live range
+   over 665 insns in a 125-insn function. tools/rounds/levers.md a-lreg-dump-gives-the is
+   this very body, and the empty-do-while barrier family cannot help because all three
+   pseudos are live across the HeapAlloc / ArchiveReadFileToBuffer / HeapFree calls.
+   Tried, all 98.62% / 500 bytes / 125 insns unless noted: declaration orders (all six), a
+   named u8 c = pBuffer[i] scan temp, separate scan index (96.75), separate init counter
+   (96.75), the empty do-while barrier between ArchiveCdDataSync and the scan's if, lineCount
+   u32/s32 (97.82) s16 (97.66), i u32 (97.74) s16 (73.26), lineCountDelta u32/s16/u8
+   (98.62/97.62/98.05), j u32/s16/u8 (98.14/86.49/92.73), a u8 *pBuffer = NULL initializer,
+   i = i + 2, != 10, pBuffer + i, if (lineCount), (u8 *)(pBuffer + i), gcc 2.7.2 (98.62),
+   -O3 (98.62), cdk (94.69), permuter 3x4min (stuck at 170).
+   Load-bearing on the way: the cardPollMode = 0 store (it was missing, 5 insns), the scan
+   reading if (c != 0x0A) with the newline block out of line, lineCountDelta as a local
+   (otherwise li a0,0xa / li a1,0xffff swap order), and pInfo for the two tail stores (inline
+   g_Menu->menuUnk2 there is 93.02% at 520 bytes, 5 insns too many). Park on the arithmetic.
 */
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc1", func_801C6400);
 /*
 void func_801C6400(void) {
     u8* pBuffer;
@@ -543,8 +529,6 @@ void func_801C6400(void) {
     HeapFree(pBuffer);
 }
 */
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc1", func_801C6400);
-
 #define FIELD_TEX_COUNT(_i) ((_i) * 6) + 0
 #define FIELD_TEX_PAGE(_i)  ((_i) * 6) + 1
 #define FIELD_CLUT_X(_i)    ((_i) * 6) + 2
