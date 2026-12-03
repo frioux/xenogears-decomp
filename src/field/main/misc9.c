@@ -321,6 +321,13 @@ extern RECT g_FieldSpriteSlotRects[5];
 //    locals for the inner loop 67.04%, 151 insns. The goto-back-edge lever was
 //    considered and does not apply here (the inner loop already keeps its own $at
 //    reloads; the missing instructions are spills, not a hoist).
+//    lever.py, run on this residual, ranks two entries: round 575 (a NAMED BYTE OFFSET
+//    local keeps an index sum inside the MEM operand where the typed index folds into
+//    one hoisted base - the candidate spelling for the x/4 term) and this unit's own
+//    round 585 on func_800AC99C, which found that the extra walker "cannot be declined
+//    from the source when its base is already a biv" - i.e. the same wall. Try the
+//    named-offset x spelling first next round; it can only move the x/4 address, not
+//    the 19-instruction spill deficit.
 //    Already ruled out, not retried: the try_flags sweep 2.6.0 / 2.7.2 / 2.7.2-cdk
 //    x -O1-3 x -G4/G8 x -mcpu 3000/r8000 (Default is the max), the stores written to
 //    the array walker (77.38, wrong code), and there is no twin in the repo.
