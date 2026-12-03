@@ -1012,8 +1012,26 @@ s32 BattleCheckModeOver(void) {
    round (99.41 / 2928), so the barrier is the only delta.
 */
 
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800852C4);
-
+// ROUND 613 (redo lane): re-measured 99.53 / 2928 bytes (retail exact) after un-parking and reading the first
+//    diff whole; the residual is NOT the pScene/const-1 mirror (round 612 fixed that and it holds) - it is the
+//    INSERTION ORDER of the loop.c-hoisted invariants at this block head. Three invariants are hoisted to the top of
+//    the block that holds BattleResetForNextRound()...pMatchCount, retail in the order
+//    [&g_BattleActor1 -> s1, &g_BattleActor0 -> s0, &g_BattleMatchCount -> s3] and this body as
+//    [&g_BattleMatchCount -> s3, &g_BattleActor1 -> s1, &g_BattleActor0 -> s0]: the same 732 insns, the same bytes,
+//    four slots reordered. NOTE the block is inside the loop, not a preheader: the `goto newRound` back edge from the
+//    switch's romMatchOver arm re-enters it, which is why its own address constants are hoistable at all.
+//    MEASURED THIS ROUND (all with the barrier body live):
+//    - `u8* pMatchCount = &g_BattleMatchCount;` as an initialiser instead of an assignment: 99.02 / 2932 (+1 insn), worse.
+//    - `do { ... } while (0);` around the six preheader stores (actor1.x, YMirror, Z, actor0.x, Y, D_80097018):
+//      98.57 / 2928. The barrier stops the two actor-address hoists (the stores then go through a0/a1 locals) and the
+//      s3 def returns to its source position after the stores - proof that all three defs are hoisted invariants and
+//      that pushing s3 later in the source cannot work while the actor addrs stay hoisted.
+//    - explicit `Misc10Actor* pActor1/pActor0` locals for the two preheader actor stores: no change at all
+//      (99.53 / 2928, identical 4-slot reorder) - gcc folds the locals back, so hoist order is not a source-order knob.
+//    - permuter, 3 min, 1032 iterations: base 265 best 265 (NONE). 265 is the same optimum round 612 found, so the
+//      permuter is exhausted on this body; the residual needs an edit that changes the hoist order, not a local tweak.
+//    Everything else in the 69 differing lines is label spelling (jtbl_80070260 vs .rodata, .L80085xxx vs func+0xNNN).
+//    Preset axis is closed by round 447 (2.6.0 99.24, cdk 91.22, -G0 99.24, -O3 does not compile).
 /*
 s32 func_800852C4(void) {
     void* pScene;
@@ -1345,8 +1363,8 @@ newRound:
         func_8008BC04();
     }
 
-}
-*/
+}*/
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800852C4);
 
 void BattleCopyVertexOffsetAdd(u16* pSrc, u16* pDst) {
     pDst[0] = pSrc[0] + 0x18;
