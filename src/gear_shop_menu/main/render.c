@@ -1743,6 +1743,16 @@ void GearShopMenuBuildGearPartNameGraphics(u8 itemType) {
 // population measured byte-identical (see the round-594 dead list). Two permuter runs (4 min and 3 min)
 // found nothing, so treat this as a closed park unless a probe shows how to keep a site's sum from
 // coalescing with its base operand.
+// ROUND 599 (park lane): re-measured unchanged - 99.76% / 2532 bytes / 633 insns = retail's exact size,
+// 88 differing rows, so nothing here moved and the park stands. The permuter's third run from this body
+// is PERMUTER_NONE base=135 best=135 (970 iters). TWO new spellings measured dead, and they are one
+// finding: the value-site pointer local's IDENTITY across the two sites of an arm is load-bearing.
+// Inlining the armor/frame value+equipFlags reads as double subscripts (no local) and giving the value
+// site its own block-scoped local ('GearArmor* pItem' per arm, the lever
+// a-local-shared-by-two-blocks-is-one-global-allocno fix) both measure 99.72 / 2532 / 96 rows - i.e.
+// the shared pArmor/pFrame local is worth 8 rows (0.04), and the split does NOT reach retail's fresh
+// 'addu a0'. Residual unchanged: 5 'addu a0,v0,v1' destinations (ours coalesced with an operand) plus
+// the engine value site's operand order.
 /*
 s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
     RECT rect;
