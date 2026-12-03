@@ -1162,6 +1162,21 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B2F0);
  * lands on the two-statement form and not on retail's third combination. Row 1 is
  * closed in all three configurations reachable from C.
  *
+ * Round 592 added two negative results, both at 736 bytes / 184 insns:
+ *  - CSE'ing the load into the `pCurrent` base instead of reading `entryIndex`
+ *    (`pCurrent = (ArchiveStreamFileSectionHeader*)(g_ArchiveStreamQueueIndex *
+ *    sizeof(...) + base); g_ArchiveStreamQueueIndex = entryIndex + 1;`) gives the
+ *    load temp a second use and still coalesces: 97.93 / 732 / 183. It is not the
+ *    missing second use.
+ *  - Row 2: a source local holding the state value (`u16 nLoadedState = 1;` before
+ *    `pLoc = ...`) DOES put the right instruction in the delay slot, `li s0,0x1`
+ *    (retail: `li v0,0x1`), but the local then crosses the CdGetSector/CdPosToInt
+ *    calls so it costs a callee-saved register and the state store moves after the
+ *    write-pointer load: 96.71. Born inside the found block instead, cc1 folds it
+ *    back to the literal and the body is byte-identical to the park's 97.47. So the
+ *    slot's content is decided by where the constant is *materialised*, and no
+ *    placement is both in the slot and out of a callee-saved register.
+ *
  * void func_8002B2F0(u_char status) {
  *     int entryIndex;
  *     ArchiveStreamFileSectionHeader* pCurrent;
