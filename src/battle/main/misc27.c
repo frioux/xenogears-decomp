@@ -806,22 +806,27 @@ void BattleSetActorDirectionMatrix(SpriteData* pSpriteData, s32 index, MATRIX* p
     pMatrix->t[2] = pSpriteData->pBase->transformMatrix.t[2];
     SetMulMatrix(pMatrix, &pSpriteData->pBase->transformMatrix);
 }
-// PARKED 94.64% at retail's exact 220 bytes / 55 insns (XenoBattleTailCdk0). The only
-// residual is the two induction pointers' REGISTER HAND-OUT: retail is 'move t0,a1'
-// (x base = a copy of pOut) in the FIRST guard's delay slot plus 'addiu a1,a1,4' in
-// the preheader (y/z base = pOut + 4), i.e. the +4 lands on the parameter's register.
-// Every spelling gets the MIRROR (x base coalesced onto $a1, y/z base
-// 'addiu t0,a1,4'), which cc1 prefers because the bare copy is one instruction
-// cheaper. levers.md [e-a-derived-base-beats-a-copy-of-the-parameter] lists the
-// seven dead spellings; re-measured this round on the honest body:
-//  - pX = (s16*)pOut; pYz = (s16*)pOut + 2;      (this body) 94.64, 55 insns / 220 B
-//  - both pointers assigned BEFORE the three guards:      96.45% but 54 insns / 216 B
-//    (the addiu folds into the guard's delay slot and $a1 is never copied, so it
-//    cannot link at retail's size) - matches levers.md's note.
-//  An older park body ('pYz = (s16*)pOut; pX = pYz - 2;') read 95.27 but is WRONG
-//  CODE - it walks x at pOut-4+8i and y at -2 (retail writes x at pOut+8i, y +2,
-//  z +4), i.e. it stores before the array, so its 95.27 is not a better answer.
-//  Below 99%, so no permuter run.
+// PARKED 94.64% at retail's exact 220 bytes / 55 insns (XenoBattleTailCdk0). The
+// single residual is the two induction pointers' REGISTER HAND-OUT: retail is
+// 'addu t0,a1,zero' (x base = a copy of pOut) hoisted into the FIRST guard's delay
+// slot plus 'addiu a1,a1,4' in the preheader (y/z base = pOut + 4, in the
+// parameter's own register), and every spelling gets the MIRROR (x base coalesced
+// onto $a1, y/z base 'addiu t0,a1,4') because coalescing the bare copy is one
+// instruction cheaper.
+// Measured on the honest body, all at 220 B / 55 insns / 94.64: the pX/pYz pair in
+// BOTH assignment orders (swapping the two statements changes nothing), and a third
+// pointer 'SVECTOR* pDst = pOut;' that both bases are cast from (pDst merges back
+// into $a1, same mirror).
+// Earlier, per levers.md [e-a-derived-base-beats-a-copy-of-the-parameter]: seven
+// spellings dead, including pX = pYz - 2, pYz = pX + 2, an SVECTOR* walker beside
+// s16* pYz, and the pOut[i].vx/vy/vz struct form (84.84 / 216 B). Assigning one
+// pointer before the guards and the other after reads 96.45 but 216 B - the +4
+// folds into a guard's delay slot and $a1 is never copied, so it cannot link. An
+// older park (pYz = pOut; pX = pYz - 2) read 95.27 but was WRONG CODE: it stores
+// before the array.
+// The y/z base at +4 with the y access at -2 is gcc's own base choice for that pair
+// (it anchors on &vz); the only difference left is which pseudo keeps $a1. Below
+// 99%, so no permuter run.
 /*
 void func_800B50D4(SpriteData* pSpriteData, SVECTOR* pOut) {
     s16* pX;
