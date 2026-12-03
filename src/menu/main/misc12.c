@@ -426,14 +426,38 @@ void MenuUpdateCharacterWindow(s32 arg0, u_char arg1) {
         g_Menu->pManager->characterWindowBuilt = 1;
     }
 }
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E78C8);
+// Round 628 redo. The old body re-measures 84.42% / 948 bytes / 237 insns; the one
+// below is 89.73% / 892 / 223 against retail's 904 / 226 (XenoMenu260, gcc-2.6.0).
+// It is 3 insns SHORT, and the missing three are address materialisations, not source:
+// retail forms &D_801EA8E4, &D_801EA8E4+2 and &D_801EA8C4 as three INDEPENDENT 2-insn
+// `la`s (228E4, 22910, 2294C) and stores rect.x through the rect's register
+// (sh v0,0(s0)); a whole-symbol pointer local (`RECT* p = &D_801EA8E4`) is folded back
+// by cc1 to `lui $at / sh %lo(sym)` and measures 87.46% / 904 / 226 = retail's exact
+// size with the wrong store form. The struct-member spelling below is what makes the
+// store go through a register (lever a-pointer-local-to-a-scalar-global-always-folds,
+// round 442: only a pointer to a member at a nonzero addend survives), but gcc then
+// DERIVES the sibling rect and the buffer from that one base (addiu s4,s5,8 /
+// addiu s2,s5,-32) instead of la-ing them. Three `la`s cannot be had from one struct:
+// with a single base gcc derives, and with three separate symbols the addend-0
+// pointers fold. Untested: the hybrid (struct for the two rects + a separate
+// D_801EA8C4 extern for the buffer) - it would be 224 insns.
+// Two spellings in the body are load-bearing and measured (+3.80 alone, 85.93 ->
+// 89.73): `pMenu = g_Menu;` before the switch reproduces retail's `lui %hi(g_Menu)`
+// hoist into a1 with a bare `lw v0,812(a1)` per store (re-reading the global emits
+// three insns per store), and the `uvBase`/`uv` locals assigned inside the upload loop
+// make the switch arms reuse the loop's +0x80 instead of recomputing it per arm.
+// The addu operand order in the arms is base-first in retail (addu v0,a3,v1) and
+// offset-first here (addu v0,v1,a0) - the plain `records[index]` spelling; not chased.
+/*
 // Scratch upload block at 0x801EA8C0: the CLUT a save chunk's icon is copied into
 // and the RECTs it and the chunk's texture blocks are uploaded to.
 typedef struct {
-    /* 0x00 */ u8 glyphIsDoubleByte;
-    /* 0x01 */ u8 pad1[3];
-    /* 0x04 */ u8 clut[0x20];
-    /* 0x24 */ RECT textureRect;
-    /* 0x2C */ RECT clutRect;
+    // 0x00 u8 glyphIsDoubleByte;
+    // 0x01 u8 pad1[3];
+    // 0x04 u8 clut[0x20];
+    // 0x24 RECT textureRect;
+    // 0x2C RECT clutRect;
 } MenuGlyphUpload; // Size: 0x34
 
 extern MenuGlyphUpload g_MenuGlyphUpload __asm__("g_MenuGlyphIsDoubleByte");
@@ -441,7 +465,10 @@ extern MenuGlyphUpload g_MenuGlyphUpload __asm__("g_MenuGlyphIsDoubleByte");
 void func_801E78C8(s32 index) {
     RECT* pTextureRect;
     RECT* pClutRect;
+    SystemMenu* pMenu;
     u8* pClut;
+    s32 uvBase;
+    s32 uv;
     s32 i;
     u_char shouldClear;
 
@@ -460,37 +487,40 @@ void func_801E78C8(s32 index) {
     LoadImage(pClutRect, (u_long*)pClut);
     DrawSync(0);
     for (i = 0; i < 3; i++) {
-        pTextureRect->y = i * 0x20 + (index / 0x10) * 0x10 + 0x80;
+        uvBase = (index / 0x10) * 0x10;
+        uv = uvBase + 0x80;
+        pTextureRect->y = i * 0x20 + uv;
         LoadImage(pTextureRect, (u_long*)&g_Menu->menuUnk2->chunks[index].pad0[0x80 + i * 0x80]);
         DrawSync(0);
     }
-    switch (g_Menu->menuUnk2->chunks[index].pad0[2]) {
+    pMenu = g_Menu;
+    switch (pMenu->menuUnk2->chunks[index].pad0[2]) {
         case 0x11:
-            ((s32*)g_Menu->menuUnk2->records[index].unk0)[0] = (index / 0x10) * 0x10 + 0x80;
-            ((s32*)g_Menu->menuUnk2->records[index].unk0)[1] = (index / 0x10) * 0x10 + 0x80;
-            ((s32*)g_Menu->menuUnk2->records[index].unk0)[2] = (index / 0x10) * 0x10 + 0x80;
-            ((s32*)g_Menu->menuUnk2->records[index].unk0)[3] = (index / 0x10) * 0x10 + 0x80;
-            ((s32*)g_Menu->menuUnk2->records[index].unk0)[4] = (index / 0x10) * 0x10 + 0x80;
+            ((s32*)pMenu->menuUnk2->records[index].unk0)[0] = uv;
+            ((s32*)pMenu->menuUnk2->records[index].unk0)[1] = uv;
+            ((s32*)pMenu->menuUnk2->records[index].unk0)[2] = uv;
+            ((s32*)pMenu->menuUnk2->records[index].unk0)[3] = uv;
+            ((s32*)pMenu->menuUnk2->records[index].unk0)[4] = uv;
             shouldClear = 0;
-            ((s32*)g_Menu->menuUnk2->records[index].unk0)[5] = (index / 0x10) * 0x10 + 0x80;
+            ((s32*)pMenu->menuUnk2->records[index].unk0)[5] = uv;
             break;
         case 0x12:
-            ((s32*)g_Menu->menuUnk2->records[index].unk0)[0] = (index / 0x10) * 0x10 + 0x80;
-            ((s32*)g_Menu->menuUnk2->records[index].unk0)[1] = (index / 0x10) * 0x10 + 0xA0;
-            ((s32*)g_Menu->menuUnk2->records[index].unk0)[2] = (index / 0x10) * 0x10 + 0x80;
-            ((s32*)g_Menu->menuUnk2->records[index].unk0)[3] = (index / 0x10) * 0x10 + 0xA0;
-            ((s32*)g_Menu->menuUnk2->records[index].unk0)[4] = (index / 0x10) * 0x10 + 0x80;
+            ((s32*)pMenu->menuUnk2->records[index].unk0)[0] = uv;
+            ((s32*)pMenu->menuUnk2->records[index].unk0)[1] = uvBase + 0xA0;
+            ((s32*)pMenu->menuUnk2->records[index].unk0)[2] = uv;
+            ((s32*)pMenu->menuUnk2->records[index].unk0)[3] = uvBase + 0xA0;
+            ((s32*)pMenu->menuUnk2->records[index].unk0)[4] = uv;
             shouldClear = 0;
-            ((s32*)g_Menu->menuUnk2->records[index].unk0)[5] = (index / 0x10) * 0x10 + 0xA0;
+            ((s32*)pMenu->menuUnk2->records[index].unk0)[5] = uvBase + 0xA0;
             break;
         case 0x13:
-            ((s32*)g_Menu->menuUnk2->records[index].unk0)[0] = (index / 0x10) * 0x10 + 0x80;
-            ((s32*)g_Menu->menuUnk2->records[index].unk0)[1] = (index / 0x10) * 0x10 + 0xA0;
-            ((s32*)g_Menu->menuUnk2->records[index].unk0)[2] = (index / 0x10) * 0x10 + 0xC0;
-            ((s32*)g_Menu->menuUnk2->records[index].unk0)[3] = (index / 0x10) * 0x10 + 0x80;
-            ((s32*)g_Menu->menuUnk2->records[index].unk0)[4] = (index / 0x10) * 0x10 + 0xA0;
+            ((s32*)pMenu->menuUnk2->records[index].unk0)[0] = uv;
+            ((s32*)pMenu->menuUnk2->records[index].unk0)[1] = uvBase + 0xA0;
+            ((s32*)pMenu->menuUnk2->records[index].unk0)[2] = uvBase + 0xC0;
+            ((s32*)pMenu->menuUnk2->records[index].unk0)[3] = uv;
+            ((s32*)pMenu->menuUnk2->records[index].unk0)[4] = uvBase + 0xA0;
             shouldClear = 0;
-            ((s32*)g_Menu->menuUnk2->records[index].unk0)[5] = (index / 0x10) * 0x10 + 0xC0;
+            ((s32*)pMenu->menuUnk2->records[index].unk0)[5] = uvBase + 0xC0;
             break;
     }
     g_MenuCardSlotTotals[index / 0x10] += g_Menu->menuUnk2->chunks[index].pad0[3];
@@ -498,7 +528,10 @@ void func_801E78C8(s32 index) {
         g_Menu->menuUnk2->records[index].unk58 = 0;
     }
 }
+
+*/
 // Triage r111: BUILDS now (the externs at the top of the file: u8 D_801EA8C4[0x20], RECT D_801EA8E4, RECT D_801EA8EC, s32 g_MenuCardSlotTotals[]). Real score of this body: 84.42%, 948 bytes.
+/ Triage r111: BUILDS now (the externs at the top of the file: u8 D_801EA8C4[0x20], RECT D_801EA8E4, RECT D_801EA8EC, s32 g_MenuCardSlotTotals[]). Real score of this body: 84.42%, 948 bytes.
 
 static inline void MenuSetSystemPalette(void* pPrim, u8 flag) {
     POLY_FT4* pPoly = pPrim;
