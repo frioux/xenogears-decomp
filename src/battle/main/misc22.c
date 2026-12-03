@@ -970,16 +970,23 @@ typedef struct {
 //      declaration order here (first declared = lowest). With the old order
 //      (vec, dir, normal, corner, ...) the +8 went in but the objects stayed permuted
 //      and the diff was not a uniform shift (522 -> 398 differing lines).
-// WHAT IS LEFT is one callee-saved tie and its knock-on: retail keeps pArg in s3 and
-// the addPrim 0xFF000000 mask in s2, this body mirrors them (pArg s2, mask s3), and
-// because a2 is spent on the mask the gradQuads[index] block re-loads cornerSxy.x a
-// third time ('lhu 0x70(sp)' twice in retail, three times here) and the diff carries
-// 2 instructions fewer than retail. Read as quotients (floor_log2(refs)*refs/live) pArg
-// outranks the mask ~2.4x, so retail's order contradicts the pseudo set THIS instruction
-// stream pins: not source-reachable from here without changing the emitted code.
-// Measured and dead this round: permute.sh cannot parse the body at all (the gte_ inline
-// asm macros are a syntax error for its C parser), gcc-2.7.2 scores 89.50 on it, and the
+// WHAT IS LEFT is one callee-saved pair whose hand-out is NOT quota-monotone, plus its
+// knock-on: retail keeps pArg in s3 and the addPrim 0xFF000000 mask in s2 (retail's
+// sites: 47 refs through s3, 18 through s2), this body mirrors them (pArg s2, mask s3),
+// and because a2 is spent on the mask the gradQuads[index] block loads cornerSxy.x one
+// time more than retail (three vs two) - that is the 2 missing instructions. The
+// quotient reading (floor_log2(refs)*refs/live: pArg 0.379, mask 0.116) says pArg must
+// take the LOWER register, which is this body's map and not retail's, and both bodies
+// emit the same references, so the pair is decided by something the quotient does not
+// see and no spelling tried so far moves it.
+// Measured and dead: three separate `rotFlat.t[0] = 0;` statements in place of the
+// chained assignment is worth 4 differing lines (398 -> 394) and 0.00 points - kept, it
+// is the shipped form; a `do { } while (0);` barrier (lever: do-while around a GTE run
+// clears a rotation) around the nearScale projection is byte-identical here, 394 lines;
+// permute.sh cannot parse the body at all (the gte_ inline asm macros are a syntax error
+// for its C parser), gcc-2.7.2 scores 89.50 on it, and the
 // earlier rounds' 8-byte screen-pos record and (x + 0xFF) >> 8 spellings are still worse.
+// body below measured 90.76% / 2492 bytes; see the note above.
 /*
 void func_800A4DB8(BattleMisc22RenderData *pArg, SVECTOR *pFrom, SVECTOR *pTo, MATRIX *pMatrix,
                    u_long *pOt, s32 index) {
@@ -1083,7 +1090,9 @@ void func_800A4DB8(BattleMisc22RenderData *pArg, SVECTOR *pFrom, SVECTOR *pTo, M
     rot.vy = -ratan2(vec.vx, vec.vz);
     rot.vz = 0;
     RotMatrix(&rot, &rotFlat);
-    rotFlat.t[0] = rotFlat.t[1] = rotFlat.t[2] = 0;
+    rotFlat.t[0] = 0;
+    rotFlat.t[1] = 0;
+    rotFlat.t[2] = 0;
     rot.vx = zoom;
     rot.vy = -rot.vy;
     RotMatrixYXZ(&rot, &rotGrid);
@@ -1140,6 +1149,8 @@ void func_800A4DB8(BattleMisc22RenderData *pArg, SVECTOR *pFrom, SVECTOR *pTo, M
     addPrim(pOt, &pArg->otPrims[index]);
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A4DB8);
+
+
 
 
 s32 BattleGetTriangleVertexTable(void) {
