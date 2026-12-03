@@ -45,6 +45,16 @@
 #define WORLD_MAP_SLOT_TARGET_STEP 0x8000
 #define WORLD_MAP_SLOT_TARGET_STEP_Y 0x10000
 
+// The ambient rate the map is drawn with, from libgpu.h's abr table: WorldMapInitializeMode's
+// fade halves the front colour and WorldMapInitializeModeWithSound's draws it whole. It reaches
+// the tpage twice, as the fade's own abr and as the value left in g_WorldMapTpageAbr.
+#define WORLD_MAP_TPAGE_ABR_HALF_FRONT 2
+#define WORLD_MAP_TPAGE_ABR_FULL 1
+
+// the sprite group both mode initialisers build once the map is loaded (WorldMapInitSpriteGroupSprites'
+// first argument is a group index, as in misc4.c's WORLD_MAP_SPRITE_GROUP names)
+#define WORLD_MAP_SPRITE_GROUP14 14
+
 // One slot of the pool g_WorldMapSlots (stride 0x80), partial view: only the script
 // cursor and the wait countdown are used here. The cursor is halfword
 // addressed; 0x50 of a slot is a pointer to the current command word.
@@ -494,13 +504,14 @@ void WorldMapInitializeMode(void) {
     rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, WORLD_MAP_SCREEN_VRAM_X, WORLD_MAP_SCREEN_VRAM_Y);
     DrawSync(0);
-    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP, 2);
+    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP,
+                           WORLD_MAP_TPAGE_ABR_HALF_FRONT);
     while (ArchiveDataSync() >= 3) {
     }
     WorldMapDecompressMapTables();
     WorldMapAllocSlotPool();
     g_WorldMapModeMatrix = g_WorldMapIdentityMatrix;
-    g_WorldMapTpageAbr = 2;
+    g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
     g_WorldMapDrawMode = 4;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapRotationMatrixValid = 0;
@@ -536,7 +547,7 @@ void WorldMapInitializeMode(void) {
     WorldMapAllocSemiTransPrimBuffers();
     WorldMapAllocSpritePrimBuffers();
     WorldMapInitRandomTimers();
-    WorldMapInitSpriteGroupSprites(0xE, NULL, 0);
+    WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP14, NULL, 0);
 }
 
 s32 WorldMapExitMode(void) {
@@ -783,13 +794,14 @@ void WorldMapInitializeModeWithSound(void) {
     rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, WORLD_MAP_SCREEN_VRAM_X, WORLD_MAP_SCREEN_VRAM_Y);
     DrawSync(0);
-    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP, 1);
+    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP,
+                           WORLD_MAP_TPAGE_ABR_FULL);
     while (ArchiveDataSync() >= 3) {
     }
     WorldMapDecompressMapData();
     WorldMapAllocSlotPool();
     g_WorldMapModeMatrix = g_WorldMapIdentityMatrix;
-    g_WorldMapTpageAbr = 1;
+    g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
     g_WorldMapDrawMode = 4;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapRotationMatrixValid = 0;
