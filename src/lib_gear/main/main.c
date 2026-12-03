@@ -50,6 +50,10 @@
 #define LIBGEAR_JOINT_RELEASE_TRANSLATION 0x2
 #define LIBGEAR_JOINT_RELEASE_SCALE 0x4
 
+// KeyframeBlock::flags: the channel this block carries no keyframes for
+#define LIBGEAR_KEYFRAME_NO_ROTATION 0x1
+#define LIBGEAR_KEYFRAME_NO_TRANSLATION 0x2
+
 // LibGearSetJointTransform / LibGearSetJointFlag flags
 
 // Which of the joint's vectors LibGearSetJointTransform drives; anything else is the scale
@@ -1900,53 +1904,10 @@ INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DDBF8);
 
 
 
-// objdiff 96.81%, 420 bytes / 105 insns = retail's exact size; the loop body,
-// both arm guards and the cursor (a0 = &joint->doTransform, a0 += 0x7C) are
-// instruction-identical. Up from 95.98 by twin-porting battle/main/misc21
-// BattleApplySpriteAnimFrame's parked body (same 105-insn function in the battle binary,
-// 97.90% there): the loads in source order type,numRot,numTrans,flags, a s32
-// skipFirst = blockType == 0 local deciding the if, and rotFrame/transFrame
-// assigned as statements instead of initialisers (that alone fixed the type
-// load's position: 94.95 -> 96.81).
-// Residual, both in the prologue/epilogue, and both allocation:
-// 1) retail holds flags in a2 and pKeyframe in a1 with the add in-place
-//    (addiu a1,a1,0x18, reorg then pulls it into the bnez delay slot). Here
-//    gcc 2.6 emits addiu a2,a1,24 BEFORE the lhu a1,4(a1) flags load, so pBlock
-//    is still live when pKeyframe is allocated and takes a2. Spellings measured
-//    identical (all fold back to one add of a fresh pseudo): (s16*)pBlock + 12,
-//    'pKeyframe = (s16*)pBlock; pKeyframe += 12;', and the parameter advance
-//    'pBlock = (KeyframeBlock*)((s16*)pBlock + 12); pKeyframe = (s16*)pBlock;'
-//    which was the diagnostic for whether an in-place update is reachable.
-// 2) the back edge's bnez delay slot: retail duplicates andi v0,count there,
-//    ours has nop. Blocked on (1) changing which insns reorg can move.
-// Also tried and rejected: s16 x/y/z locals (74.79%), blockType == 0 inline
-// instead of skipFirst (94.95), gcc 2.7.2 (94.95), 2.7.2-cdk (92.43), cdk +
-// aspsx 2.67 (89.90).
-// R462 closed residual (1) as a class rather than a spelling, on this function
-// and on func_801DF0B4 together (levers.md
-// a-parameter-home-register-is-abandoned-when-its-block-sets-it):
-// - 'pBlock++; pKeyframe = (s16*)pBlock;' - sets on the parameter - is
-//   byte-identical to this body: gcc gives the incremented value a fresh pseudo
-//   and leaves a1 live at the add, so retail's in-place add on the parameter's
-//   own register is not reachable from source.
-// - the two residuals are mutually exclusive: loading flags before type (all
-//   four field loads then read the same offsets) puts addiu a1,a1,24 in the
-//   bnez delay slot exactly as retail has it, but flags takes a3 and y stays
-//   mirrored - 95.93%, 48 differing lines against this body's 50.
-// R475: best stays 96.81%, 420 bytes / 105 insns (retail exact size); body
-// re-measured from this park. Re-measured the flags-first variant of the
-// prologue: 95.93%, 48 differing lines, addiu in the bnez delay slot exactly
-// where retail has it but still on a2 with flags in a3 (retail: cursor a1,
-// flags a2, blockType t0), so residual (1) is confirmed a register tie and not
-// a statement order. No new lever found; do not re-try load order.
-// R562: re-measured from the park 96.81%, 420 bytes / 105 insns = retail's
-// exact size, 50 differing lines. Confirmed the class rather than re-spelling it:
-// our compile also emits the cursor add at slot 3 (addiu a2,a1,24 before the
-// first lh) where retail has it in the bnez delay slot, i.e. the hand-out and
-// the add's position are one delta. levers.md
-// a-parameter-home-register-is-abandoned-when-its-block-sets-it says park it.
-// Also measured byte-identical this round: rotFrame/transFrame written as
-// declaration initialisers (u16 rotFrame = 0;) instead of two statements.
+// Applies one keyframe-block frame to every joint but the root. Same function as
+// battle/main/misc21's BattleApplySpriteAnimFrame: the s32 return and the
+// single `i` carrying the block's type test are what make retail's epilogue
+// (`andi v0,count,0xFFFF` in the loop's back-edge delay slot) come out.
 s32 func_801DEF10(ModelJoint* pSkeleton, s16* pFrame) {
     ModelJoint* pJoint;
     Temp3* pObject;
@@ -1972,7 +1933,7 @@ s32 func_801DEF10(ModelJoint* pSkeleton, s16* pFrame) {
     numRotFrames = pKeyframes->numRotFrames;
     numTransFrames = pKeyframes->numTransFrames;
     flags = pKeyframes->flags;
-    pFrame += sizeof(KeyframeBlock) / 2;
+    pFrame = pKeyframes->keyframes;
     if (skipFirst) {
         stride = numRotFrames + 1;
         pFrame += stride * 3;
@@ -1981,7 +1942,7 @@ s32 func_801DEF10(ModelJoint* pSkeleton, s16* pFrame) {
     pJoint = pSkeleton;
     for (i = 0; i < count; i++) {
         pJoint++;
-        if (!(flags & 0x1) && rotFrame < numRotFrames) {
+        if (!(flags & LIBGEAR_KEYFRAME_NO_ROTATION) && rotFrame < numRotFrames) {
             x = *pFrame++;
             y = *pFrame++;
             z = *pFrame++;
@@ -1997,7 +1958,7 @@ s32 func_801DEF10(ModelJoint* pSkeleton, s16* pFrame) {
                 }
             }
         }
-        if (!(flags & 0x2) && transFrame < numTransFrames) {
+        if (!(flags & LIBGEAR_KEYFRAME_NO_TRANSLATION) && transFrame < numTransFrames) {
             x = *pFrame++;
             y = *pFrame++;
             z = *pFrame++;
