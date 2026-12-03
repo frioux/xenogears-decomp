@@ -1136,6 +1136,27 @@ extern Quad D_800B0FEC[];
 // extra instructions) and every quad-relative store in the loop is re-based onto
 // quad+0x40 with negative displacements. The flip is in loop.c's giv benefit
 // ranking, not in the source spelling: both bodies offer the same 10 candidates.
+// Round 596 (redo, re-measured 77.28 / 568 / 142). Preset confirmed Default:
+// 2.6.0 is byte-identical (77.28), cdk 71.57, -O3 32.96. Mechanism read off the
+// compiled .s, one link deeper than round 426: the block move's source pseudo IS
+// this iteration's pPoly, so local-alloc reuses it as the moving pointer
+// ("addu $16,$18,32" at the loop top, "addu $16,$16,16" inside the move) and
+// buys retail's whole 4-insn copy setup (move a2,s1 / addiu v1,s1,40 /
+// move a3,v1 / addiu t0,s1,32) with ONE "addu $6,$18,72". Because that pseudo is
+// then mutated inside the loop, loop.c cannot make pPoly a giv, and the saved
+// slot goes to the move's LIMIT (quad+0x40) instead, which becomes the base of
+// every quad-relative store with negative displacements and pushes ADE70+7
+// (4 insns/iter) onto the stack. Retail keeps pPoly as a giv (+0x70, which the
+// code cannot distinguish from a second biv) and recomputes the limit. Flipping
+// it needs pPoly to have ONE set per iteration, which no struct-copy spelling
+// reaches. Measured this round, each worse: "do { } while (0);" before the copy
+// 76.49 / 572 / 143; "u_char* pUV = &D_800ADE70[i * 8]" with pUV[0..7] 78.04 /
+// 500 / 125 (higher percentage but 15 insns SHORT of retail - sequential loads,
+// retail's 0,1,3,2 order and its two ADE70 givs are gone, so not a candidate);
+// "pPoly = &D_800B0FEC[i].polys[0]" 79.26 / 600 / 150 (loop.c then makes the
+// poly chain a SECOND biv, bases the vertices on quad+0x1C and spills the ADE70
+// base). cse does NOT unify that indexed spelling with pQuad, so the two chains
+// are independent - the one new fact this round, and the direction to retry from.
 /*
 void func_8007A5C4(void) {
     int i;
