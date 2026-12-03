@@ -280,6 +280,21 @@ s32 WorldMapProbeCellEdgeZFromPosition(SVec* pPos, SVec* pAim, WorldMapProbe* pP
 // belong to this body. Presets re-screened many rounds: gcc-2.7.2-cdk 78.07, gcc-2.6.0
 // will not compile, -G0 82.51 - XenoWorldMapDiv is right.
 // best 99.81% (1868 bytes = retail's exact size, 467 insns). Residual: ONE caller-saved swap - retail keeps xTo (target.x >> 19) in a0 and xFrom (pPos->x >> 19) in a1, this body mirrors them; every instruction, its order, the store stream and the frame are retail's. ROUND 570 found the cell fill ORDER - cell[0].vx, cell[0].vz, cell[1].vx, cell[1].vz, i.e. each cell's vx/vz paired - which took 98.62 to 99.81; cell[1].vx before cell[0].vz is 98.62. Measured dead on this body at 1868 bytes: declaration order of xFrom/xTo; the read-back of cell[0].vx placed right after its store vs after all four stores (byte-identical); zTo/xTo assignment order swapped; computing xFrom from pPos->x directly (99.48 / 1876); no xFrom local, the shift inlined into both compares (98.15 / 1876); and a 4-minute permuter run (PERMUTER_NONE, base 80 best 80, 1368 iterations). A no-schedule RTL dump shows xTo's shift emitted before xFrom's with xTo in a0 there, so the pair is find_free_reg lookahead, not source order. The rest of the diff is label/reloc spelling and LINK-IDENTICAL: jtbl_80070C50 vs .rodata, j .L80095124 vs j func_80094A5C+0x6c8, retail's addiu s0,s1,%lo(D_1F800010) vs addiu s0,s1,16.
+// ROUND 611 re-measured this body; the a0/a1 pair is LOCAL-ALLOC's block-0 order, not
+// global-alloc. '-dg' on this body reads '21 regs to allocate: 83 81 77 78 82 108 72
+// 79 85 ...' with '78 in 4' (preferences: 4) and '79 in 5' (preferences: 5): both
+// allocnos got exactly the register local-alloc suggested, i.e. local-alloc handed
+// xFrom a0 first here and retail handed xTo a0 first. The only handle found that flips
+// it is xFrom's LIVE RANGE, and it overshoots: defining xFrom before its store
+// ('xFrom = pPos->x >> 19; pProbe->cell[0].vx = xFrom;' in place of the read-back) puts
+// xTo in retail's a0 but rotates the other two, edges to a1 and xFrom down to t0 -
+// 99.48% / 1868 bytes / 181 differing lines, dispositions 79 in 4 pref 4, 81 in 5,
+// 78 in 8. Measured dead on this body too: named xTarget/zTarget locals for the two
+// scratchpad sums (re-orders the mult/mflo stream, mflo moved before the second mult),
+// the embedded 'xTo = (pProbe->target.x = sum) >> 19' form and the embedded
+// 'xFrom = (pProbe->cell[0].vx = ...)' form (both byte-identical to this body), and a
+// fresh 3-minute permuter run (PERMUTER_NONE base=80 best=80, 987 iterations - the
+// second run after round 570's 1368).
 /*
 s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     WorldMapProbe* pProbe = (WorldMapProbe*)0x1F800000;
@@ -444,6 +459,8 @@ s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80094A5C);
+
+
 
 
 
