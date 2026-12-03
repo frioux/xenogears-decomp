@@ -70,56 +70,69 @@ extern void func_800BA8F4(SpriteData* pSpriteData);
 //    Conclusion: gcc 2.7.2-cdk will not put the division result in the dying dividend register when the
 //    source names a variable for it; every spelling that fixes the destination costs the in-place
 //    correction (`move`) and every spelling that keeps the correction in place picks a fresh
-//    destination. Not statement order: the two-instruction displacement above is sched2 hoisting the
-//    gravity load (`lw v0,28(s0)`) above the sra, which follows from the register choice.
+//    destination. CLOSED the next round - see the 99.90 note below, which shows both halves of that
+//    conclusion were wrong (the dividend has to be the local, and a volatile store beats the barrier).
+// Best attempt 99.90% (384 bytes / 96 insns = retail's exact .size and count). TWO LEVERS CLOSED IT
+//    this round; the older notes above are kept only because their dead ends are recorded there.
+//    (1) THE DIVIDEND HAS TO BE THE LOCAL. The old "no spelling fixes the destination" conclusion was
+//    wrong: a fresh local holding only the quotient always lands in a free register ($v0), because the
+//    `lw v1,16(s0)` is then an anonymous temp. Writing `bounce = pSpriteData->step.y;` and then
+//    `bounce = -bounce * mask / 256;` makes the division stay IN PLACE in $v1 as retail has it
+//    (`sra v1,v1,8`), which is what the whole 12-row residual was.
+//    (2) A VOLATILE STORE CAST REPLACES THE BARRIER AND BUYS THE LOAD HOIST.
+//    `*(volatile s32*)&pSpriteData->step.y = bounce;` pins the store out of the `bgez` delay slot
+//    exactly as the `do { } while (0);` barrier did, AND (unlike the barrier) lets sched2 hoist the
+//    gravity load above the `sra` (`lw v0,28(s0)` / `sra` / `sw` in retail's order). 97.81 -> 99.90.
+//    Residual, 2 rows, ONE register tie: retail's compare result lands in the dying FIRST operand
+//    (`slt v1,v1,v0` / `beqz v1`), ours in the dying second (`slt v0,v1,v0` / `beqz v0`). Measured
+//    dead on this body: the two sign corrections as ternaries (byte-identical), `gravity > bounce`
+//    (byte-identical), permuter 4 min -j 2 (base=70 best=70 from the 97.81 body). Also measured dead:
+//    loading gravity before the store, with or without a barrier between the two, makes reorg steal
+//    the store into the bgez delay slot (95 insns / 380 bytes, unlinkable).
 /*
-void func_80022B2C(SpriteData* pSpriteData) {
-    s32 speed;
-    s32 gravity;
+    void func_80022B2C(SpriteData* pSpriteData) {
+        s32 gravity;
+        s32 bounce;
 
-    if (((*(u32*)((u8*)pSpriteData + 0x3C) >> 26) & 1) == 0) {
-        func_800BA8F4(pSpriteData);
-        speed = pSpriteData->step.y;
-        if (speed > 0 && (s32)pSpriteData->gravity > 0) {
-            if (*(s16*)((u8*)pSpriteData + 0x6) != pSpriteData->field_0x84) {
-                pSpriteData->position.y += SpriteScaleValue(pSpriteData, speed >> 4) << 4;
-                if ((pSpriteData->position.y >> 16) < pSpriteData->field_0x84) {
-                    pSpriteData->step.y += pSpriteData->gravity;
+        if (((*(u32*)((u8*)pSpriteData + 0x3C) >> 26) & 1) == 0) {
+            func_800BA8F4(pSpriteData);
+            if (pSpriteData->step.y > 0 && (s32)pSpriteData->gravity > 0) {
+                if (*(s16*)((u8*)pSpriteData + 0x6) != pSpriteData->field_0x84) {
+                    pSpriteData->position.y += SpriteScaleValue(pSpriteData, pSpriteData->step.y >> 4) << 4;
+                    if ((pSpriteData->position.y >> 16) < pSpriteData->field_0x84) {
+                        pSpriteData->step.y += pSpriteData->gravity;
+                        return;
+                    }
+                    pSpriteData->position.y = pSpriteData->field_0x84 << 16;
+                    bounce = pSpriteData->step.y;
+                    bounce = -bounce * (s32)(((u32)pSpriteData->flags_0xA8 >> 1) & 0x3FF) / 256;
+                    *(volatile s32*)&pSpriteData->step.y = bounce;
+                    gravity = (s32)pSpriteData->gravity;
+                    if (bounce < 0) {
+                        bounce = -bounce;
+                    }
+                    if (gravity < 0) {
+                        gravity = -gravity;
+                    }
+                    if (bounce < gravity) {
+                        pSpriteData->step.y = 0;
+                    }
                     return;
-                }
-                pSpriteData->position.y = pSpriteData->field_0x84 << 16;
-                pSpriteData->step.y = speed = -pSpriteData->step.y * (s32)(((u32)pSpriteData->flags_0xA8 >> 1) & 0x3FF) / 256;
-                do {
-                } while (0);
-                gravity = (s32)pSpriteData->gravity;
-                if (speed < 0) {
-                    speed = -speed;
-                }
-                if (gravity < 0) {
-                    gravity = -gravity;
-                }
-                if (speed < gravity) {
-                    pSpriteData->step.y = 0;
                 }
                 return;
             }
-            return;
+            pSpriteData->position.y += SpriteScaleValue(pSpriteData, pSpriteData->step.y >> 4) << 4;
+            if ((pSpriteData->position.y >> 16) >= pSpriteData->field_0x84) {
+                pSpriteData->position.y = pSpriteData->field_0x84 << 16;
+            }
+            pSpriteData->step.y += pSpriteData->gravity;
+        } else {
+            pSpriteData->position.y += SpriteScaleValue(pSpriteData, pSpriteData->step.y >> 4) << 4;
+            pSpriteData->step.y += pSpriteData->gravity;
         }
-        pSpriteData->position.y += SpriteScaleValue(pSpriteData, speed >> 4) << 4;
-        if ((pSpriteData->position.y >> 16) >= pSpriteData->field_0x84) {
-            pSpriteData->position.y = pSpriteData->field_0x84 << 16;
-        }
-        pSpriteData->step.y += pSpriteData->gravity;
-    } else {
-        pSpriteData->position.y += SpriteScaleValue(pSpriteData, pSpriteData->step.y >> 4) << 4;
-        pSpriteData->step.y += pSpriteData->gravity;
     }
-}*/
+*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80022B2C);
-
-
-
-
 
 s32 SpriteScaleValue(SpriteData* pSpriteData, s32 value) {
     s32 scale = pSpriteData->field_0x3A;
