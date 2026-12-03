@@ -480,10 +480,28 @@ void WorldMapFreeMode4AreaNameString(void) {
    but its candidate reuses the `full` variable for the blue channel inside the loop (a
    second row would then compute s from blue), so it is wrong code - rejected.
    Not a preset question: gcc-2.7.2-cdk 72.72, -G0 92.23 (same body).
+   Round 616 re-measured, all at 380 bytes / 92 insns / 92.23 unless said otherwise:
+   the `i = 0; while (i < count)` outer form is byte-identical to the `for` (so the
+   while form is not how retail gets its `move t7,zero` into the `blez` delay slot);
+   the inner loop as `for (j = 0; j < 0x100; j++, pIn++, pOut++)` is 69.76% / 364
+   bytes / 89 insns - it loses the product hoist, so the goto loop is load-bearing;
+   a named single-use copy of the destination (`pPixel = pOut; *pPixel = ...`), which
+   is retail's `move t5,a1`, is copy-propagated away; putting the R term first in the
+   OR chain (`R | mask` instead of `mask | R`) reads 93.23% but at 368 bytes / 89 insns
+   - it too drops the hoist, so the higher score is the worse body.
+   NAMED CAUSE: retail's `move t5,a1` is a parm home, and gcc only puts a loop-live
+   pseudo in a register other than its parm's when local-alloc has already taken that
+   register for a loop-body pseudo; here the mult results land in t8/t7/t6/t4/t1 (and
+   the OR accumulator in v1) where retail has a1/t6/t2/t0/v1/a0 - a local-vs-global
+   allocator order tie that no C spelling has moved. Permuter this round: base=881
+   best=612 (1963 iterations, 241 s); the candidate is a `new_var = pOut` copy plus an
+   identical-in-both-arms `if (s) {...} else {...}` block barrier, and its codegen is a
+   different shape again (frame 32, s0/a0 swapped, still no copy), so no lead.
    Earlier rounds' measurements on the pre-goto bodies: pFactors[k] inline in the pixel
    loop 65.81, products into a u32 accumulator 65.59, t*fr order 65.59, s32 fr/fg/fb
    locals 61.69, u8 factor locals 60.22, volatile destination 65.59 with the hoist still
    present, gcc-2.6.0 58.52, gcc-2.7.2-cdk did not compile them. */
+// best 92.23% (380 bytes = retail's 380, 92 insns = retail's 92, frame 40, saved set s0-s4 identical); residual is a whole-function allocator mirror, see the long note above.
 /*
 void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
     s32 i;
@@ -528,6 +546,8 @@ void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_800931D8);
+
+
 
 
 
