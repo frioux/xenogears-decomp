@@ -1573,6 +1573,19 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
 //    the copy - a u8 or s32 local at both uses is copy-propagated back to arg0 (andi twice, one
 //    insn short); the two static inline slot helpers of this file sit BELOW this function, so
 //    neither inlines from here.
+// ROUND 618: the `move t2,v0` copy and the six $at record re-forms are driven by the SAME thing -
+// who owns $a0 inside loop 2. Spelling the record index INLINE (`g_BattleSlotRecords[a * 0x1C]`)
+// keeps the masked arg0 live across the loop, so cc1 clobbers a0 with a hoisted
+// `lui a0,%hi(g_BattleSlotRecords)/addiu a0,a0,0` base and DOES emit retail's `move t2,v0` - but
+// every record read becomes `lbu 0(tN)` off that base and the body falls to 444 bytes / 111 insns /
+// 78.54%. Every spelling that keeps the named `ofsA`/`ofsB` (and so the six $at sites) leaves a0
+// free, so cc1 re-masks arg0 after the loop instead of keeping t2, and pEntry lands in v0/v1.
+// Retail is the third case: a0 = pEntry (so t2 must survive) plus $at record forms.
+// Also measured: three full pEntry constructions per iteration, no cached pEntry and no volatile,
+// with and without a per-site `u8 *pTable = g_BattleSlotParamTable;` -> byte-identical 452 bytes /
+// 113 insns / 67.93%, but the loop-2 compare gains an `andi v1,a1,0xff` and the nops move, so the
+// two preheader copies are paid for elsewhere. `u8 a, b;` with named ofsA/ofsB: same 64.98 / 448 /
+// 112 as the kept body.
 /*
 s32 func_800877E0(s32 arg0, s32 arg1) {
     s32 o;
