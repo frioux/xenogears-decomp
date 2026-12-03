@@ -2098,11 +2098,18 @@ int FieldSetRangeByDelta(int* pCur, int* pNext, int n) {
 //    4. the fail path: retail beqz's to the shared .L8007C710 block (j .L8007CA30 / addiu s0,-1, placed near the top of the function); cc1 emits bnez past it plus an inline j / li s0,-1 copy.
 //    5. the early exit: retail is bne s0,-1 over an out-of-line j epilogue / li v0,-1; cc1 threads the branch straight to the tail's li v0,-1.
 //    Measured dead in earlier rounds on the same body: nX/nZ locals instead of posX/posZ (92.34), case 6 swapped (bltz, about 1% worse), nPos moved above the pRef->vy store, direct indexing with no pointer locals for pTri/pVerts (about 30% worse), a dead array for the phantom frame slot (86.66), the uninitialised-local frame trick (91.87, and it is UB - do not ship it).
+// Best attempt: 93.65% (1692 bytes / 423 insns; retail 1704 / 426). 218 differing lines.
+// 
+//     FRAME CLOSED, SPILL SLOTS OFF BY ONE SLOT. Retail's frame is 0x80 with its ten saves at 0x58..0x7C and both incoming stack args at 0x90/0x94; without a dead local this body was 0x78 with saves at 0x50..0x74 (250 differing lines). Declaring 'u_long unusedFrame[2]' directly AFTER 'VECTOR normal' closes all of that: frame 0x80, saves 0x58..0x7C, args 0x90/0x94 (218 lines, 93.64 -> 93.65). Retail's layout is [normal 0x18][five reload spills 0x28..0x4F][8 unread bytes 0x50..0x57]; the dead array takes the slot ABOVE 'normal' (0x28) because an expand-time slot is always the LOWEST free one, so the v1 - v5 spills land at 0x30..0x50 instead of 0x28..0x48. The phantom therefore has to be a reload-era slot ABOVE the five spills, which no source shape reaches: that is the whole residual's cause, and it is worth -8 on each of the 5 spill offsets (12 accesses) and nothing else.
+//     Not tried before and measured this round: 's32 flagsA/flagsB' temps for the material-flag test (retail puts the 'andi' on the scriptFlags side) - 93.57 / 226 lines, worse; revert. Same residual as before: gcc folds the mask onto the nFlags operand (4 lines).
+//     WHAT IS STILL MISSING besides the spills: (a) the early exit - retail is 'bne s0,-1,body' over an out-of-line 'j epilogue / li v0,-1', cc1 cross-jumps the branch straight to the tail's 'li v0,-1' (-2 insns); (b) the fail path - retail keeps 'j .L8007CA30 / addiu s0,-1' as a block placed BEFORE the loop body, cc1 emits the same two instructions inline after the flag tests; (c) the prologue register scratch - retail copies both pointers ('move t1,a0 / move t0,a1') and later reloads pPos->vz/pVec->vz while this body keeps pPos live in a1; (d) the mask side of the material-flag test.
+//     KEEP: case 6 as NormalClip(vC,nRef,nPos) < 0 -> n1 else n2 (retail bgez's to the n2 arm); the nMode tail as 'if (nMode == -1) return 0; ... return 0;'; posX/posZ locals read BEFORE the pRef stores (that is what removes cc1's lh 2(pPos)/lh 10(pPos) narrowing of the nPos halves).
 /*
 int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pRef, int nMode) {
     FieldWalkmeshTriangleRecord* pTri;
     FieldWalkmeshVertexRecord* pVerts;
     VECTOR normal;
+    u_long unusedFrame[2];  // dead: retail's frame is 8 bytes bigger than any store in it
     s32 nSavedTri;
     s32 nFlagMask;
     s32 nPos;
@@ -2245,6 +2252,8 @@ int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     return -1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007C694);
+
+
 
 
 
