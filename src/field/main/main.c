@@ -659,6 +659,23 @@ void FieldUpdateFrame(void) {
 // - single-exit 's32 result; result = 0; nested ifs; result = tern; return result;' with '? -1 : 0' = 96.00% / 120 bytes, 20 differing lines, BUT it is the only body that reproduces retail's DELAY SLOTS exactly ('move v0,zero' in the first bne slot and 'nop' in the second bnez slot, against this park's second 'move v0,zero'); its whole allocation is rotated one place (guards in v1/v0, result in a0 against retail's result v0, guards a0/v1) and the arm costs 'negu a0,v0 / move v0,a0'. Same body with '-(...)' instead of the ternary = 96.00% / 20 lines with the extra second move back.
 // - the same with 'return <tern>' in the arm (direct return, so the tail lands in v0 exactly): 91.50% / 128 bytes / 32 insns, a second exit and its 'j'.
 // So the source is a single-exit result local whose arm is a TERNARY, and the residual is that cc1 gives result the LAST of v0/v1/a0 instead of the first. For the next lane: the 6-register rotation question here is a caller-saved one, so the 'written into the else arm' direction of the levers.md entry 'a-flag-defaulted-before-an-ifelse-vs-set-in-both-arms' is the untested axis (the ternary park defaults before the if; putting 'result = 0' in an else arm is the other spelling).
+// ROUND 629 redo: re-measured 96.67% / 120 bytes / 30 insns (retail's exact size and count).
+// The residual is ONE register hand-out in the entry block: retail's two guard loads land in $a0 and $v1
+// (the constant 1 in $v1, the default 0 held in $v0), ours in $v0 and $v0, so the 0 has to be
+// re-materialised in the second bnez slot and that delay slot differs too ('move v0,zero' vs retail's 'nop').
+// Read it as: retail's v0 is occupied across both guards by the zero, i.e. the guard loads saw v0 and v1 taken.
+// Measured this round, all 120 bytes / 30 insns unless noted:
+// - plain two-return 'if (a != 1 || b != 0) return 0; return -(...);' WITHOUT the dead new_var: 96.33%.
+//   So the dead store above is worth +0.34% by changing pseudo numbering; it is load-bearing, not decoration.
+// - single-exit 's32 result = 0; if (a == 1 && b == 0) result = -(...); return result;': 96.00%, and it is
+//   the only body that reproduces retail's two delay slots exactly, at the price of 'negu a0,v0 / move v0,a0'
+//   (result gets $a0, not $v0). These two bodies split retail's properties between them and neither has both.
+// - the same shape with a USED predicate local ('failed = a != 1 || b != 0; if (failed) return 0;'):
+//   86.00% / 132 bytes / 33 insns - gcc materialises the boolean and re-branches, dead end, do not retry.
+// Why the hand-out cannot be steered: cc1 2.7.2 runs local-alloc (the entry block's short-lived loads and the
+// 'li 1') before global-alloc (the cross-block result), so the guards always take v0/v1 first and the result
+// pseudo is left with a0. Every source shape that keeps a single zero in v0 makes the guards take a0/v1 the
+// other way round. Permuter: 2076 iterations from this body, base 240 best 240.
 /*
 s32 func_80077E10(void) {
     int new_var;
@@ -669,6 +686,8 @@ s32 func_80077E10(void) {
     return -((FIELD_ACTORS[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) != 0);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077E10);
+
+
 
 
 
