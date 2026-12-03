@@ -1114,6 +1114,36 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025FA8);
 // to 93.45%, and scalars instead of arrays give a 0x98 frame). The `if (count !=
 // 0)` wrapper must NOT be there: without it gcc inverts the loop and the entry
 // test/init order changes.
+//
+// ROUND 588: twin_for.py reports no twin. Re-measured 97.85% / 912 / 228 (the
+// original's exact size), 44 differing lines, and CLOSED the rotation by
+// arithmetic instead of trying spellings. -da/-dl on this body (one container
+// compile: `awk` the ";; Function func_80025FA8" section out of the .lreg that
+// cc1 -da -dl writes) gives the global-alloc quotient
+// floor_log2(refs)*refs/live for every value in the contest and the disposition
+// list, and the order is monotone in it: the corners ADDRESS 168 (37 refs / 236
+// insns = 0.784) took s2, the pPrims walker 286 (7/116 = 0.121) s3, the record
+// OFFSET 285 (7/117 = 0.120) s4, i 107 (7/121 = 0.116) s5, pDirent 95 (7/130 =
+// 0.108) s6, the g_GfxQuadCorners %hi 169 (6/238 = 0.050) s7, context 83 s8/fp.
+// Retail wants the %hi in s4, i.e. processed THIRD, which needs 169's quotient
+// above 0.120: with its refs pinned at 6 (the lui plus the two `sh sym-lohalf`
+// stores - retail has exactly those two) that is a live range under 100 insns,
+// and 169 is live from the preheader lui to the second `sh` inside the loop, so
+// it is 238 in retail's own stream too. The rotation is therefore not a source
+// shape at all: any body emitting these 228 instructions ranks the six the same
+// way. STOP re-briefing this as a twin/rotation candidate.
+// Measured this round, all at the same frame: guard `if (count != 0)` around the
+// for = 96.09% / 932 / 233 (gcc does NOT merge its test with the loop's, so the
+// entry `lh/beqz` is emitted twice); guard around a one-iteration-shaped
+// `do {} while (i != count)` = 97.12% / 916 / 229, and that one DOES reach
+// retail's preheader order - the angle store moves into the block after the
+// entry test - but the entry test's delay slot then takes `i = 0` where retail
+// has the store, which is the extra instruction. So both halves of the
+// preheader residual are one trade that costs a byte, not a spelling. Still
+// unmeasured on this body: retail materialises the 0xFFF mask constant
+// (`addiu v0,zero,0xC00`) BEFORE the four corner lhu's while this body emits it
+// after the `andi`, and the corner-fill temps land in a1/a2 here against retail's
+// a2/a3 (local-alloc, downstream of the same rotation).
 /*
 // Draws each record of the dirent as a rotated, scaled textured quad: builds a
 // rotation/scale matrix, projects the record rectangle's corners through it with
