@@ -81,33 +81,6 @@ typedef struct {
 } Block16; // Size: 0x10
 
 typedef struct {
-    /* 0x00 */ undefined32 unk00;
-    /* 0x04 */ u16 command;
-    /* 0x06 */ u16 targetSlot;
-    /* 0x08 */ undefined32 unk08[6]; // 0x08..0x1F
-    /* 0x20 */ u16 state;
-    /* 0x22 */ u16 stateTimer;
-    /* 0x24 */ s16 hidden; // nonzero: the slot update and draw loops skip this actor
-    /* 0x26 */ undefined16 unk26;
-    /* 0x28 */ s32 x;
-    /* 0x2C */ s32 y;
-    /* 0x30 */ s32 z;
-    /* 0x34 */ s32 w; // fourth word of the x/y/z vector, copied whole into a WorldMapVec
-    /* 0x38 */ s32 dirX;
-    /* 0x3C */ u32 dirY;
-    /* 0x40 */ s32 dirZ;
-    /* 0x44 */ undefined32 unk44;
-    /* 0x48 */ s16 angle;
-    /* 0x4A */ s16 moveSpeed;
-    /* 0x4C */ void* pSprite;
-    /* 0x50 */ s32 targetX;
-    /* 0x54 */ s32 targetZ;
-    /* 0x58 */ s32 trailDelay;
-    /* 0x5C */ s32 drawAngle;
-    /* 0x60 */ undefined32 unk60[8]; // 0x60..0x7F
-} WorldMapActor; // Size: 0x80
-
-typedef struct {
     /* 0x0 */ s32 x;
     /* 0x4 */ s32 y;
     /* 0x8 */ s32 z;
@@ -225,7 +198,8 @@ typedef struct {
     /* 0x50 */ s32 targetX;
     /* 0x54 */ s32 targetZ;
     /* 0x58 */ u32 trailDelay;
-    /* 0x5C */ u8 unk5C[0x24];
+    /* 0x5C */ s32 drawAngle; // the angle the sprite is drawn with; the trail-entry angle is refreshed from it
+    /* 0x60 */ u8 unk60[0x20];
 } WorldMapPlayer; // Size: 0x80
 
 typedef struct WorldMapSceneLayer {
@@ -1099,17 +1073,17 @@ void func_80089C78(void) {
 // */
 // Round 555: re-measured from a fresh unpark, 95.46% / 612 bytes / 153 insns - unchanged, and the only real residual is still the 12-line head described above (the rest of the diff is jtbl_800704E0 vs .rodata plus .L spelling). No new spelling was tried this round: the head is the documented body-dependent allocator WAR tie and the permuter has already run on it (base 535 best 535).
 s32 func_8008A2C8(s32 index) {
-    WorldMapActor* pActor;
+    WorldMapPlayer* pActor;
     WorldMapTrail* pTrail;
     s32 i;
     s32 mode;
     s32 angle;
 
-    pActor = (WorldMapActor*)g_WorldMapSlots + index;
+    pActor = &g_WorldMapSlots[index];
     pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], 0x100, 0x1E0, 0x140, 0x100, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
     SpriteSetScale(pActor->pSprite, 0x1800);
-    *(u32*)((u8*)pActor->pSprite + 0x3C) &= ~4;
+    ((WorldMapActorSprite*)pActor->pSprite)->flags &= ~4;
     pActor->hidden = 0;
     pActor->x = g_GameState.fieldScriptMemory[0] << 12;
     pActor->z = g_GameState.fieldScriptMemory[1] << 12;
@@ -1120,6 +1094,7 @@ s32 func_8008A2C8(s32 index) {
     pActor->dirY = 0;
     pActor->dirX = 0;
     pActor->moveSpeed = 8;
+    // volatile: without it gcc folds the drawAngle re-read into the angle shift
     *(volatile s16*)&pActor->angle = angle;
     pActor->drawAngle = pActor->angle;
     switch (mode) {
@@ -1143,14 +1118,14 @@ s32 func_8008A2C8(s32 index) {
     case 6:
         pActor->state = 3;
         pActor->hidden = 1;
-        if (g_GameState.partyMembers[0] != 0xFF) {
+        if (g_GameState.partyMembers[0] != CHARACTER_ID_NONE) {
             g_GameState.gearRide[0] = 1;
         }
         break;
     case 7:
         pActor->state = 2;
         pActor->hidden = 1;
-        if (g_GameState.partyMembers[0] != 0xFF) {
+        if (g_GameState.partyMembers[0] != CHARACTER_ID_NONE) {
             g_GameState.gearRide[0] = 1;
         }
         break;
