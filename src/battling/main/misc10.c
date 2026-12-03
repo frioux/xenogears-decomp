@@ -496,7 +496,7 @@ extern void ControllerMergeStates(void);
 extern void func_8008BC04(void);
 extern void func_80034888(void* pString, void* pOt, s32 arg);
 extern void func_80079DF0(void* pActor1, void* pActor0);
-extern void func_800796B8(void* pActor1, void* pActor0);
+extern void BattleOrbitCameraAroundCombatants(void* pActor1, void* pActor0);
 extern void BattleUpdateCombatantPair(void* pActor1, void* pActor0);
 extern void BattleUpdateCombatantPairTransition(void* pActor1, void* pActor0);
 extern void BattleRenderCameraFrame(void* pScene);
@@ -1119,7 +1119,7 @@ newRound:
             func_80079DF0(&g_BattleActor1, &g_BattleActor0);
             SetGeomScreen(0xC0);
             if (g_BattleScreenMode == 1) {
-                func_800796B8(&g_BattleActor1, &g_BattleActor0);
+                BattleOrbitCameraAroundCombatants(&g_BattleActor1, &g_BattleActor0);
             }
             goto commonDraw;
         case 6:
@@ -1161,7 +1161,7 @@ newRound:
             }
             func_80079DF0(&g_BattleActor1, &g_BattleActor0);
             SetGeomScreen(0xC0);
-            func_800796B8(&g_BattleActor1, &g_BattleActor0);
+            BattleOrbitCameraAroundCombatants(&g_BattleActor1, &g_BattleActor0);
             BattleRenderLightGroupFrame(pScene);
             break;
         case3:

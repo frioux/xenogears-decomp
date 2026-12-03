@@ -1156,3 +1156,7 @@ FieldScriptRemovePartyMemberSlot = 0x8008C334;
 g_FieldRandomSkinSlotPeriod = 0x800B2298;
 g_FieldSkinWdsBankIndices = 0x800B2270;
 FieldPartyShiftSlotDown = 0x8008BF38;
+g_FieldCameraStepDecayCounter = 0x800ADBAC;
+g_FieldCameraDollyFrameCounter = 0x800ADBB0;
+g_StrFieldGearFrameTag = 0x8006FB1C;
+g_StrFieldCharFrameTag = 0x8006FB28;

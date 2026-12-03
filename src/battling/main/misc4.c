@@ -854,7 +854,7 @@ extern s32 BattleVectorLength2D(Vec4*);
 // 'height = dist + 0x40;' has to be its own statement and the y of posA has to be
 // written before its x: together they are what puts retail's addiu of the height in
 // the clamp's delay slot and computes targetY - height above the rcos call.
-void func_800796B8(Actor* p1, Actor* p2) {
+void BattleOrbitCameraAroundCombatants(Actor* p1, Actor* p2) {
     Vec4 posA;
     Vec4 posB;
     s32 angle;

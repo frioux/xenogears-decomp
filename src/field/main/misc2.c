@@ -658,8 +658,8 @@ extern long g_CamEyeMovementCurrentVz __asm__("g_CamEyeMovementCurrent+8");
 extern long g_CamInterpolationAtStep __asm__("g_CamInterpolation");
 extern u16 g_FieldPlayerActorIndex16;
 extern s16 g_FieldWalkmeshTriCount;
-extern s32 D_800ADBAC;
-extern s32 D_800ADBB0;
+extern s32 g_FieldCameraStepDecayCounter;
+extern s32 g_FieldCameraDollyFrameCounter;
 extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern long FieldGetVec2Magnitude(long x, long z);
 
@@ -685,14 +685,14 @@ void FieldCameraUpdate(void) {
     pMode = &g_FieldCameraMode;
     switch (*pMode) {
     case 2:
-        D_800ADBAC = 0;
-        if (++D_800ADBB0 >= FIELD_CAMERA_DOLLY_FRAME_COUNT) {
+        g_FieldCameraStepDecayCounter = 0;
+        if (++g_FieldCameraDollyFrameCounter >= FIELD_CAMERA_DOLLY_FRAME_COUNT) {
             *pMode = 0;
         }
         goto updateCamera;
     case 0:
-        D_800ADBB0 = 0;
-        if ((D_800ADBAC & 3) == 0) {
+        g_FieldCameraDollyFrameCounter = 0;
+        if ((g_FieldCameraStepDecayCounter & 3) == 0) {
             if (g_CamInterpolationAtStep < 9) {
                 g_CamInterpolationAtStep = 8;
             } else {
@@ -704,7 +704,7 @@ void FieldCameraUpdate(void) {
                 g_CamInterpolation.eyeStepDistance -= 2;
             }
         }
-        D_800ADBAC++;
+        g_FieldCameraStepDecayCounter++;
     updateCamera:
         FieldUpdateSceneDollyAngle();
         pActor = (FieldActor*)(g_FieldPlayerActorIndex16 * sizeof(FieldActor) + (mem_addr)g_FieldActors);
@@ -733,8 +733,8 @@ void FieldCameraUpdate(void) {
         break;
     case 1:
         flags = g_CamMovementFlags;
-        D_800ADBAC = 0;
-        D_800ADBB0 = 0;
+        g_FieldCameraStepDecayCounter = 0;
+        g_FieldCameraDollyFrameCounter = 0;
         if (flags & FIELD_CAMERA_AT_MOVEMENT_ACTIVE) {
             duration = g_CamAtMovementDuration;
             if (duration != 0) {
@@ -1561,8 +1561,8 @@ extern s32 g_FieldActorModelSlotCount;
 extern u8 g_FieldBackgroundR;
 extern u8 g_FieldBackgroundG;
 extern u8 g_FieldBackgroundB;
-// .rodata: this function's stub owns D_8006FB1C, the unit's HDD frame profiler tag.
-const char D_8006FB1C[0xC] = "GEAR      ";
+// .rodata: this function's stub owns g_StrFieldGearFrameTag, the unit's HDD frame profiler tag.
+const char g_StrFieldGearFrameTag[0xC] = "GEAR      ";
 
 // The second argument is the s32* base of the global 0x48 bytes below
 // g_FieldActorModelSlotCount, which has no symbol of its own yet.
@@ -1578,15 +1578,15 @@ void FieldRenderGearFrame(void) {
                 &g_FieldCurRenderContext->ot1, g_FieldCurRenderContextIndex, 1);
         }
         if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-            func_80281B00(D_8006FB1C);
+            func_80281B00(g_StrFieldGearFrameTag);
         }
     }
 }
 
 extern u_char g_FieldDisableActorRender;
 extern s32 g_FieldActiveActorCount;
-// .rodata: this stub owns D_8006FB28, the HDD frame profiler tag (see FieldRenderGearFrame).
-const char D_8006FB28[0xC] = "CHAR      ";
+// .rodata: this stub owns g_StrFieldCharFrameTag, the HDD frame profiler tag (see FieldRenderGearFrame).
+const char g_StrFieldCharFrameTag[0xC] = "CHAR      ";
 
 // The per-actor animation tick is wrapped in a `do { } while (0);` on purpose: it
 // makes cc1 schedule the call as its own block, which is what keeps pActor in $a1
@@ -1632,7 +1632,7 @@ void FieldRenderActors(void) {
     func_800764B4(g_FieldCurRenderContext->ot1, g_FieldCurRenderContextIndex);
 
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
-        func_80281B00(D_8006FB28);
+        func_80281B00(g_StrFieldCharFrameTag);
     }
 }
 
