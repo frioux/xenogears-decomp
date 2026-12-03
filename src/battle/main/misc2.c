@@ -197,6 +197,21 @@ Tried and measured, do not repeat: the old base-first `g_BattleGraphicsWork + of
 // statement unit, not from newVar's value, so if this function is reopened, start from the do/while(0)
 // grouping and find the missing instruction (loop 6's address prints `sll a1,0x2` + `addiu v0,1856`
 // where retail has the single `addiu a1,1856`).
+// 89.56% (re-measured this lane after unpark, diff read whole): 804 bytes / 201 insns = retail's exact
+// size and count (0x4074..0x4398), frame 0x30, saves ra+s0-s4 exact. Nothing structural left; the 92
+// differing lines are register allocation in loops 3 and 6 plus the per-loop increment placement.
+// Root residual, exactly: loop 3 retail = i s0, off(0x6008,+0x140) s2, off3(0,+0x1E4) s1, 0x835C s3;
+// loop 6 retail = i s0, off(0x818,+0x50) s2, off2(0,+0x1C) s1, off3(0,+0x1E0) s3, pOT s4. This body
+// gives off s1 in both and off3 s2 in loop 3. NEXT LANE'S LEAD (theory, not yet measured): in this body
+// loop 3's two case-arm bases 'off3 + 0x835C + gfx' CSE onto the 'p = off3 + gfx' pointer, so off3 ends
+// the loop with the SAME ref count as off and the tie goes to the earlier allocno (off); retail kept
+// off3's refs separate ('addu a0,s1,s3' then '+a3'), which is why off3 outranks off there. A spelling
+// that keeps the case bases from folding into p should flip s1/s2 - try it before any loop reshaping.
+// Preset is not the cause: gcc-2.7.2-cdk 81.86, gcc-2.7.2 does not compile this body (XenoLibrary 2.6.0
+// is right). Do not repeat: decl-order and for-init order (off3/off/off2) both byte-identical; old
+// base-first gfx spelling 89.43; typed BattleWork fields instead of casts (identical); 4-min permuter run
+// found 91.30% / 800 bytes / 200 insns (one insn short = unlinkable, rejected). The last loop's
+// 'pOT = g_BattleCurOT' local is load-bearing: it is what buys retail's lui/addiu s4 hoist.
 /*
 void func_80073B64(void) {
     s32 i;
@@ -267,6 +282,8 @@ void func_80073B64(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80073B64);
+
+
 
 
 void BattleAddTwoPrimLists(void) {
@@ -1251,6 +1268,21 @@ call (identical 97.94 / 724). Two earlier sessions ran 4-minute permuter runs fr
 // and two 4-minute permuter runs (worthless). Lever [g-rotated-entry-j-to-bottom-test] records
 // the rotated shape as unreachable from any spelling under gcc 2.6.0 / 2.7.2 / 2.7.2-cdk
 // (round 398 cc1_probe.sh).
+// 97.94%, 724 bytes / 181 insns against retail 728 / 182 (re-measured this lane, unpark + diff).
+// One missing instruction, one blocker: retail emits count*2 TWICE - in the 'j .L80076908' delay slot
+// (entry test) and again at the loop bottom before slt - while this body routes the entry 'j' INTO the
+// bottom's 'sll', so the two shifts share one block and CSE into one. Coupled to it: retail computes
+// 'j = idx * 2' inside the 2nd func_80025FA8 argument setup (sll s0,s0,1 between sll a2,a2,4 and
+// addiu a2,a2,14184) and its 'li a1,1' (SetSemiTrans flag) sits in the loop-back bnez delay slot, where
+// this body has it in the preheader and a 'nop' in that slot (same 4 bytes; also moves sizeSteps to a1
+// instead of retail's a3). Lever [g-rotated-entry-j-to-bottom-test]: probed unreachable from any spelling
+// under gcc 2.6.0 / 2.7.2 / 2.7.2-cdk (round 398, cc1_probe.sh). Prior rounds, do not repeat: j = idx*2
+// as its own statement before the call (95.63, takes s0 early, pushes the state pointer into t0),
+// mem_addr + *(s32 *)primStart (95.90), off inlined into the call (identical 97.94), do/while(0) unit
+// around the two package calls + the 0x104/0x106 updates (load-bearing, permuter find, +2 pts),
+// explicit if(j<count*2){do..}while preheader (byte-identical), two 4-minute permuter runs (worthless).
+// The array-typed extern for g_BattlePrimStartIndex must stay a SEPARATE declaration with that asm label;
+// retyping the shared scalar breaks the other functions in this file.
 /*
 void func_80076710(s32 slot) {
     u16 v[8];
@@ -1312,6 +1344,8 @@ void func_80076710(s32 slot) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80076710);
+
+
 
 void BattleLoadImageAndSync(RECT *pRect, u_long *pData) {
     LoadImage(pRect, pData);
