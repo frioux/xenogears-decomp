@@ -706,6 +706,16 @@ extern u8 g_GfxSpritesUseBaseMatrix;
 //    shift 89.13, declaration order byte-identical (rounds 478/491/505), two
 //    4-minute permuter runs with only wrong-code candidates, 2.6.0 91.05, cdk 89.36,
 //    -O3 does not compile. No permuter run this round: the body is below 99%.
+// Round 630: re-measured 91.05% / 332 bytes / 83 insns (reproducible). Two more shapes
+//    measured, do not redo: loading offsetY (0x3D) before offsetX (0x3C) to match retail's
+//    lb order = 90.89% (the x-first statement order is what ranks xOffset above spriteData);
+//    'pMatrix = (MATRIX*)((u32)pSpriteData->pBase + 0xC);' = byte-identical 91.05%, so the
+//    integer cast does not stop combine folding the +0xC into the store displacements.
+//    Residual unchanged and precise: retail keeps pMatrix's addiu EARLY ('lw s0,32(s0);
+//    lw v0,20(s1); lw v1,24(sp); addiu s0,s0,12; ... sw v0,20(s0)') because its three t[]
+//    stores are based on the pMatrix register, while this body lets combine fold +0xC into
+//    0x20/0x24/0x28 off a pBase register (a1) and forms the addiu late for the two call
+//    args - that late addiu also fills retail's load-delay nop, hence 83 vs 84 insns.
 /*
 void func_8001E148(SpriteData* pSpriteData) {
     MATRIX* pMat = &g_GfxBaseMatrix;
@@ -745,6 +755,8 @@ void func_8001E148(SpriteData* pSpriteData) {
     SetTransMatrix(pMatrix);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001E148);
+
+
 
 
 
