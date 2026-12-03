@@ -783,6 +783,27 @@ void BattleBuildTileRow3Prims(u8 arg0, s32 arg1, s32 arg2, s32 arg3, BattleRowSi
    `addu`, so the shape only loses the early `right`/`bottom` placement.
    PRESET SCREEN (first for this function): 2.7.2 68.50, 2.7.2-cdk 66.19, 2.6.0 68.50 -
    no compiler win, the unit's 2.6.0 is right for this stub too.
+   ROUND 596 (redo lane, re-measured after un-parking): unchanged 68.50% / 540 bytes /
+   135 instructions against retail's 528 / 132. Two axes closed, both BYTE-IDENTICAL to
+   the body below, so do not retry them: u16 locals versus the raw parameters (gcc cse
+   folds them into one value; round 550's 65.23% came from the SUMS being inline, not
+   from the locals), and an empty `do { } while (0);` between the store group and the
+   five calls (the whole body is one basic block and the residual is a register
+   quantity, not statement order).
+   WHERE THE EXTRA REGISTER IS (corrects the note above): cc1 emits each extension as a
+   NEW pseudo off the raw parameter copy - `andi $22,$8` (s6 off x's t0), `andi $21,$9`
+   (s5 off y's t1), `andi $16,$20` (s0 off h's s4) - and only w coalesces in place
+   (`andi $19,$19`). So the eighth save is h's: raw h lives in s4 to its last use and
+   the extended h takes s0 (plus s6 for x). Retail has ONE register per coordinate
+   because its extension is in place on the local (`andi s1,s1,0xffff` after the last
+   raw store), i.e. retail's local_alloc combined the dying input with the new output
+   and 2.6.0 here does not. No spelling tried moves that decision; a permuter run
+   (round 550, 2479 iterations) found only +0.18%.
+   The 3 extra instructions are exactly that save/restore pair plus the second
+   `sh zero,18(sp)` half of the BattleRowSize copy (retail passes the aggregate's whole
+   word with one `sw`; the union spelling that does it reads 132/528 but costs 8 frame
+   bytes and drops the matched BattleBuildTileRow3Prims to 99.20%, so it is not
+   available while that callee stays as it is).
 */
 
 /*
