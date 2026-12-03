@@ -1903,7 +1903,7 @@ INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DDBF8);
 // objdiff 96.81%, 420 bytes / 105 insns = retail's exact size; the loop body,
 // both arm guards and the cursor (a0 = &joint->doTransform, a0 += 0x7C) are
 // instruction-identical. Up from 95.98 by twin-porting battle/main/misc21
-// func_800A1B50's parked body (same 105-insn function in the battle binary,
+// BattleApplySpriteAnimFrame's parked body (same 105-insn function in the battle binary,
 // 97.90% there): the loads in source order type,numRot,numTrans,flags, a s32
 // skipFirst = blockType == 0 local deciding the if, and rotFrame/transFrame
 // assigned as statements instead of initialisers (that alone fixed the type

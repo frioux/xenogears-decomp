@@ -1508,7 +1508,7 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
 // register; the (s16) cast is needed because unk06 is a u16 field; and the s32 return
 // is what emits the epilogue's `andi v0,t3,0xFFFF`, which reorg pulls into the loop's
 // back-edge delay slot (it is dead on the looping path, so nothing else reproduces it).
-s32 func_800A1B50(BattleSprite* pSprites, s16* pFrame) {
+s32 BattleApplySpriteAnimFrame(BattleSprite* pSprites, s16* pFrame) {
     BattleSprite* pSprite;
     BattleBlock* pBlock;
     u16 numA;
@@ -1582,7 +1582,7 @@ s32 func_800A1B50(BattleSprite* pSprites, s16* pFrame) {
 
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A1CF4);
 /* 95.38% (1148 bytes / 287 insns against retail's 1144 / 286; the +4 is the `nop` below). Round 581:
-   the same parameter-as-cursor spelling as func_800A1B50 above - `s16* pFrame` instead of
+   the same parameter-as-cursor spelling as BattleApplySpriteAnimFrame above - `s16* pFrame` instead of
    `BattleAnimData* pData` plus a derived cursor - makes the frame cursor a CALLEE-SAVED value with
    retail's in-place `addiu s4,s4,24`, so the prologue skeleton is retail's: `move s4,a2` then the
    four header loads through the cursor and the increment in place. 94.60 -> 95.38. The previous body
@@ -2004,7 +2004,7 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
 
     if (((BattleAnimData*)pFrame)->unk06 != 0) {
         BattleFreeAllSpriteBlocks(pPool, pSprites);
-        func_800A1B50(pSprites, pFrame);
+        BattleApplySpriteAnimFrame(pSprites, pFrame);
         return 1;
     }
     flags &= 1;
@@ -2179,7 +2179,7 @@ s32 func_800A2704(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData
 
     if (pData->unk06 != 0) {
         BattleFreeAllSpriteBlocks(pPool, pSprites);
-        func_800A1B50(pSprites, pData);
+        BattleApplySpriteAnimFrame(pSprites, pData);
         return 1;
     }
     countA = pData->countA;
