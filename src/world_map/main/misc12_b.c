@@ -1399,6 +1399,30 @@ extern DR_TPAGE g_WorldMapFadeTpageArr[] __asm__("g_WorldMapFadeTpage");
 //   then survives the twelve colour stores and retail's per-store 'lui at,%hi' is lost
 //   for the last one; 'g_WorldMapFadePrims + idx' instead of '&g_WorldMapFadePrims[idx]'
 //   is byte-identical to this body.
+// ROUND 629: best 95.64% / 1600 bytes / 400 insns against retail 1604 / 401, XenoWorldMap.
+//   One instruction short, so it cannot link; this body is +1.82 over the round-584 park
+//   (93.82 / 1592 / 398) on the same source structure.
+//   WHAT CLOSED THE GAP: the second link takes the array decay straight into the macro -
+//   'addPrim(pCtx->pOt[0], g_WorldMapFadeTpageArr);' - instead of keeping
+//   'pTpage = g_WorldMapFadeTpageArr;' and passing the local. The address then has no
+//   pseudo of its own, which gives back the group-2 load-delay nop and one more
+//   instruction (1592 -> 1600). The pTpage local is now gone from the body.
+//   THE ONE MISSING INSTRUCTION is in the shared tail, not in the addPrim block: retail is
+//   'lhu v0,0x22(s0) / nop / addiu v0,v0,1 / sh v0,0x22(s0) / move v0,s1' (five), this body
+//   gets $v1 for the stateTimer temp, so sched2 puts the 'move v0,s1' return copy into the
+//   lhu load-delay slot (four). Retail's nop exists only because its temp IS $v0.
+//   THE REST is one permuted hand-out, instruction for instruction identical (18 insns for
+//   the prim base + index math + group 1 in both): retail keeps pCtx in $a1, the two P_TAG
+//   masks in $a2/$a3 and pPrim in $v1, this body has the masks in $a1/$a2, pPrim in $a3 and
+//   pCtx in $t0, so its prim-base 'lui/addiu' is scheduled after the index math instead of
+//   in the twelfth store's slack.
+//   Measured byte-identical to this body: pCtx and pPrim statement order both ways, pCtx/pPrim
+//   declaration order both ways, 'stateTimer = stateTimer + 1'. Measured worse: both pointers
+//   inlined (1592 / 398, 96.00 - a higher percentage at a size that cannot link), '&g_WorldMapFadeTpage'
+//   as the macro argument (1600 / 92.85, lui-at form), pPrim inlined with the pTpage local kept
+//   (1584 / 396), u16 nRet (1604 / 401 but it splits the 'li a3,0x100' the two command arms
+//   share, so the size is right for the wrong reason), and dropping the unusedFrame local
+//   (95.62, changes only the frame). Preset is right: gcc-2.7.2-cdk scores 82.76 here.
 /*
 s32 func_800925A0(s32 idx) {
     // retail's frame is 0xE0 with only ra/s0/s1 saved: it reserves 0xC0 of stack that no
@@ -1407,7 +1431,6 @@ s32 func_800925A0(s32 idx) {
     WorldMapPlayer *pPlayer;
     WorldMapRenderContext *pCtx;
     POLY_G4 *pPrim;
-    DR_TPAGE *pTpage;
     u_short nTpage;
     s32 nRet;
 
@@ -1446,8 +1469,7 @@ s32 func_800925A0(s32 idx) {
         pCtx = g_WorldMapRenderContext;
         pPrim = &g_WorldMapFadePrims[g_WorldMapPrimPacketIndex];
         addPrim(pCtx->pOt[0], pPrim);
-        pTpage = g_WorldMapFadeTpageArr;
-        addPrim(pCtx->pOt[0], pTpage);
+        addPrim(pCtx->pOt[0], g_WorldMapFadeTpageArr);
         pPlayer->unk50 -= g_WorldMapDrawMode;
         if (pPlayer->unk50 < 0) {
             nRet = 3;
@@ -1471,8 +1493,7 @@ s32 func_800925A0(s32 idx) {
         pCtx = g_WorldMapRenderContext;
         pPrim = &g_WorldMapFadePrims[g_WorldMapPrimPacketIndex];
         addPrim(pCtx->pOt[0], pPrim);
-        pTpage = g_WorldMapFadeTpageArr;
-        addPrim(pCtx->pOt[0], pTpage);
+        addPrim(pCtx->pOt[0], g_WorldMapFadeTpageArr);
         pPlayer->unk50 += g_WorldMapDrawMode;
         if (pPlayer->unk50 >= WORLD_MAP_FADE_LEVEL_MAX) {
             pPlayer->unk50 = WORLD_MAP_FADE_LEVEL_MAX;
@@ -1490,6 +1511,8 @@ updateTimer:
     return nRet;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_800925A0);
+
+
 
 
 
