@@ -1720,6 +1720,20 @@ void FieldScriptSetCameraRotation(void) {
 // arguments is byte-identical too, so the hoisted `li a0,1` does NOT follow from
 // the pointer ranking. `s16 du/dv` is WRONG code shape: 93.62%, 101 lines (the
 // sll/sra pair comes from the short return type, not from the locals).
+// Round 601: 98.44% (708 bytes / 177 insns, retail 176 / 0x2C0). NEW BEST, was
+// 98.06. The find: the command pointer's bump belongs INSIDE the loop body, not
+// in the for-increment list. Retail's tri/quad loops emit the five bound
+// increments in the order pData+=8, pPoly3+=32, pPrevPoly3+=32, j+=1, then the
+// field-base addius; with 'pData += 2' as the first body statement after the
+// copies (before pPoly3++/pPrevPoly3++) the two loop bodies now match retail
+// instruction for instruction and the differing lines fall 75 -> 63.
+// Residual, both named before: (a) the s1/s2/s3 hand-out rotates (retail
+// s1=pData s2=pPrev s3=pCur, ours s1=pPrev s2=pCur s3=pData) and (b) the first
+// call's 'li a0,1' sits in the entry block with a 'nop' in the jal slot where
+// retail has it in the slot, making ours 177 insns. Neither moves: declaration
+// and 's32 argIndex' permutations are byte-identical (rounds 553/487), s16 du/dv
+// is wrong shape (93.62), block barriers reach only a two-way hand-out. Purely an
+// allocno-ranking tie now - do not re-hunt without a new lever.
 /*
 void func_8008B5D4(void) {
     FieldActorModelData* pModel;
@@ -1760,7 +1774,7 @@ void func_8008B5D4(void) {
         if (!(w & 8)) {
             pPoly3 = (POLY_FT3*)pCur;
             pPrevPoly3 = (POLY_FT3*)pPrev;
-            for (j = 0; j < n; j++, pData += 2) {
+            for (j = 0; j < n; j++) {
                 pPoly3->u0 += du;
                 pPoly3->u1 += du;
                 pPoly3->u2 += du;
@@ -1773,6 +1787,7 @@ void func_8008B5D4(void) {
                 pPrevPoly3->v0 = pPoly3->v0;
                 pPrevPoly3->v1 = pPoly3->v1;
                 pPrevPoly3->v2 = pPoly3->v2;
+                pData += 2;
                 pPoly3++;
                 pPrevPoly3++;
             }
@@ -1781,7 +1796,7 @@ void func_8008B5D4(void) {
         } else {
             pPoly4 = (POLY_FT4*)pCur;
             pPrevPoly4 = (POLY_FT4*)pPrev;
-            for (j = 0; j < n; j++, pData += 2) {
+            for (j = 0; j < n; j++) {
                 pPoly4->u0 += du;
                 pPoly4->u1 += du;
                 pPoly4->u2 += du;
@@ -1798,6 +1813,7 @@ void func_8008B5D4(void) {
                 pPrevPoly4->v1 = pPoly4->v1;
                 pPrevPoly4->v2 = pPoly4->v2;
                 pPrevPoly4->v3 = pPoly4->v3;
+                pData += 2;
                 pPoly4++;
                 pPrevPoly4++;
             }
@@ -1808,6 +1824,8 @@ void func_8008B5D4(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008B5D4);
+
+
 
 
 
@@ -2143,46 +2161,6 @@ typedef struct {
     u32 w0, w1, w2, w3;
 } PartyDataChunk; // Size: 0x10
 
-// 97.81%: every instruction matches except the `li 0x14000` that holds the
-// copy end offset. The original allocates it to $t0, and $t0 still holds
-// &D_8005A448 (read by the if-body as `addiu $v0,$t0,-4`), so reorg refuses
-// the branch-target->delay-slot fill and leaves a nop before the loop
-// (584 bytes). Ours gets $v0 there, which is dead in the if-body, so the fill
-// is legal and the function is 580 bytes. Forcing the constant into a local
-// (u32/int/long, declared first or last) or moving it out of the else block
-// does not change the colour; writing the address arithmetic with $t0 already
-// live (e.g. pEnd = &((u8*)pSrc)[0x14000], (u32)pSrc + 0x14000, u8* src,
-// flipped loop condition, while/for forms) only loses more instructions.
-// The addu operand order *is* solved: &g_FieldActors[characterId] emits
-// base-first, `(characterId + g_FieldActors)` emits index-first as retail does.
-// preset screen: 2.7.2 97.81%, cdk 86.01%, 2.6.0 97.81% - no compiler
-// fixes it.
-// 97.81% (580 bytes; retail 584): rows' 0x14000 constant gets $v0 and reorg
-// steals its lui into the bne delay slot, where retail has nop and $t0.
-// Preset screen: 2.7.2 97.81%, cdk 86.01%, 2.6.0 97.81%; a 4-minute permuter
-// run found nothing (best candidate 206 vs base 317).
-// Round 397: still 97.81 (580 vs retail 584), three more spellings measured
-// identical (empty do{}while(0) around the copy loop; two-statement in-place
-// pEnd = pSrc; pEnd = (u8*)pEnd + 0x14000). -dg proves the wall: the 0x14000 is
-// emitted as a RELOAD SCRATCH with no pseudo/allocno ((set (reg:SI 2 v0)
-// (const_int 65536)) post-allocation), so which register it lands in is reload's
-// first-free-reg pick, not a source-controlled allocno; retail's $t0 held
-// &D_8005A448 live through the if, so its nop + lui/ori after the branch cannot
-// be reorg'd from C.
-// Round 420: re-measured 97.81% (580 bytes, retail 584, one instruction short) and
-// confirmed this is lever a-li-constant-is-a-reload-scratch: the 0x14000 gets
-// $v0 (dead at the bne) so reorg fills the delay slot; retail has `li 0x14000`
-// in $t0 and a nop. No new spelling attempted - the lever records ten.
-// Round 435: re-measured 97.81% (580 bytes, retail 584 - one instruction short, so it cannot link). Two more spellings dead: pEnd formed from the global load BEFORE pSrc (pEnd = (u8*)g_FieldSavedFramebuffers[i] + 0x14000) shifts the whole set - pSrc takes $v0, the index $a2, the constant $v1 - and reaches retail's 146 insns / 584 bytes at 96.58%, i.e. the size is reachable and the colour is not; and pEnd between the two global loads is byte-identical to this park. Same wall as recorded: the 0x14000 constant's register is reload/allocator-chosen.
-// Round 553 (park lane): re-measured 97.81%, 145 insns / 580 bytes, 15 differing
-// lines, and the residual is exactly two rows: retail's `nop` in the `bne` delay
-// slot with `lui t0,0x1 / ori t0,t0,0x4000` after it, against our `lui v0,0x1`
-// STOLEN INTO the delay slot and a lone `ori v0,v0,0x4000` later. One more
-// spelling dead: naming the offset (`s32 endOffset = 0x14000;` then
-// `pEnd = (u8*)pSrc + endOffset;`) is folded straight back to the constant,
-// byte-identical. See the lever 'the-0x14000-copy-end-constant-is-reloads-scratch-
-// in-this-unit-too' (round 515) for the same wall measured on FieldScriptRemovePartyMemberSlot.
-/*
 void func_8008BF38(int partyIndex) {
     int characterId;
     ActorData* pActor;
@@ -2205,7 +2183,8 @@ void func_8008BF38(int partyIndex) {
 
     pSrc = g_FieldSavedFramebuffers[partyIndex];
     pDst = g_PartyDataBuffers[partyIndex];
-    pEnd = (PartyDataChunk*)((u8*)pSrc + 0x14000);
+    pEnd = (PartyDataChunk*)FIELD_PARTY_FRAMEBUFFER_SIZE;
+    pEnd = (PartyDataChunk*)((u32)pSrc + (u32)pEnd);
     do {
         *pDst = *pSrc;
         pSrc++;
@@ -2230,8 +2209,8 @@ void func_8008BF38(int partyIndex) {
     g_GamePartyMembers[partyIndex + 1] = ACTOR_ID_INVALID;
     g_GamePartyMemberSkins[partyIndex + 1] = ACTOR_ID_INVALID;
     D_8005A448[partyIndex] = ACTOR_ID_INVALID;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008BF38);
+}
+
 
 
 extern FieldActor* g_FieldScriptVMCurFieldActor;
