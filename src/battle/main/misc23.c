@@ -613,6 +613,16 @@ extern void func_80026F44(s32, s32, void *, void *);
 // the pointer GIV with i*6 and re-forms it per block: 81.43), 'pData; pData += 4' as two
 // statements (gcc fuses the last dead increment into 'addiu a2,s0,4': 295 insns / 85.33),
 // 'pData += 4' as the argument (the semantic bug above: 87.33 and wrong code).
+// Round 628 (redo) added, all measured on the live body and all worse:
+// - the three tint bytes hoisted into s32 locals assigned before the call (the
+//   'c-two-subtraction-args-as-statements' lever: named locals let reorg place the
+//   loads): 95.78% / 1192 / 298 - the Red 'lb' still leads the block AND one more
+//   instruction goes missing.
+// - permute.sh 4 min -j 2: PERMUTER_BETTER base=915 best=620, but its two edits are
+//   not shippable - 'new_var2 = (pMode += 6);' before the loop advances the mode
+//   pointer a whole record (wrong code: the first iteration would read pRec+5) and the
+//   other is a base-address temp at the third BattleApplyColorTint. Rejected unsampled.
+// ROUND 628 redo: re-measured LIVE at 96.00% / 1196 bytes / 299 insns against retail's 1200 / 300 (the note below is current, not stale). The lone residual is the ONE missing load-delay nop in func_80025D4C's argument gather: retail has 'nop' after the Green 'lb' AND after the Blue 'lb' because its 'mult' sits right after the RED 'lb' (Red's load is issued after both 'lh D_800D2D2C / D_800C3EA8'); this compile's sched1 hoists the Red 'lb' to the top of the block, so 'mult' takes the Green slot and only Blue keeps its nop. Everything else (frame 0x50, saved set, s1/s4/s5 constants, all 11 call sites) is retail's.\n
 /*
 void func_800A6AE8(void) {
     u8 *pFlag;
@@ -684,6 +694,8 @@ void func_800A6AE8(void) {
     LoadImage(&g_BattleImageRect, D_800D3608);
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A6AE8);
+
+
 
 
 
@@ -1517,6 +1529,16 @@ extern void ResolveArchiveEntryPointers(u32 *);
 extern void func_8002DDE4(void *, s16, s16, s16, s16, s16, s16);
 extern void func_800A8BF0(s32, u16, Misc23PartBuffer *, Misc23ModelBuffer *, s16, s16, s16, s16, s16 *);
 
+// ROUND 628 (redo): re-measured LIVE at 93.58% / 688 / 172 - the note is current and
+// the body compiles. Two more blockers measured dead this round, both aimed at the biv:
+// - the goto-loop form (the loop.c lever: 'i = 0; if (i < count) { scan: ...; i++; if (i
+//   < count) goto scan; }' so no NOTE_INSN_LOOP_BEG exists and loop.c cannot hoist or
+//   strength-reduce) loses the loop ROTATION as well: 85.91% / 712 / 178, test at both
+//   ends, arg2/arg3 halfword spills and the whole register map reshuffled.
+// - 'do { slotIndex = (arg0 << 1) + (i + 0xD); slot = slotIndex; } while (0);' (the
+//   per-statement barrier) compiles BYTE-IDENTICALLY to the un-barriered body.
+// The size gap is the biv on 'slot' ('addiu s0,s0,1' per iteration where retail re-forms
+// it), which needs the recompute AND this body's register hand-out at once.
 // 93.58% at 688 bytes / 172 insns against retail's 692 / 173 (unit preset gcc 2.6.0).
 // 4 BYTES SHORT - not shippable as it stands, but the body below is one instruction
 // from retail and its register map is retail's except pData/count, which are swapped
@@ -1615,6 +1637,8 @@ void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
     HeapFree(g_BattleArchiveEntry->pBuffer1);
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A979C);
+
+
 
 
 
