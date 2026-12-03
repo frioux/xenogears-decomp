@@ -2412,6 +2412,45 @@ int LibGearFreeJointObject(Temp4* pList, Temp3* pObject) {
 // The battle twin func_800A2434 is this function byte for byte (same 2.6.0
 // preset) and parks at 85.01% with the older body - port these three changes
 // there too.
+// objdiff 92.88%, 720 bytes / 180 insns == retail's exact size and count (the
+// previous park read 91.86% / 724 / 181). What produced it: `pVertex =
+// pVertexBase + pKeyframe[0];` moved BEFORE `curFrame`/`endFrame` in BOTH fills,
+// so the two `sh` stores fill the load delay of `lhu pKeyframe[0]` instead of a
+// nop appearing after it, i.e. retail's `lhu v0,0(s1) / sh zero,0x10 / sh
+// s8,0x12` sequence with no nop at all. Keep every other shape from the older
+// notes above (flags &= 0x1 ON the parameter, inverted NULL test with the
+// two-pseudo pLoaded/pObject, opcode store before type store).
+// Residual, and why it is one allocator tie plus its fallout:
+// a. pSkeleton lands in $s5 and pBlock in $s0; retail has pSkeleton in $s0,
+//    advances it IN PLACE (`addiu s0,s0,0x74`) and keeps pBlock in $s1 where it
+//    becomes the keyframe cursor (`addiu s1,s1,0x18`). gcc 2.6.0 never coalesces
+//    `pKeyframe = pBlock->keyframes` with pBlock: pBlock is live across a block
+//    (the type != 0 early return) so global-alloc, not local-alloc, owns it, and
+//    it hands the copy a second register. That extra live value is what pushes
+//    pSkeleton to $s5 and also answers (b).
+// b. the preheader emits `addiu s1,s0,0x18` in the `bnez $s6` delay slot where
+//    retail has `sll v0,v1,0x1` and puts the copy AFTER `lhu a1,0x4(s1)`. This
+//    is (a) again: with the coalesce the copy could not be hoisted above the
+//    flags load, because it would clobber pBlock.
+// c. pObject fills through $a1 where retail uses $v1 (caller-saved tie, no size
+//    cost).
+// Measured this round, all with the current body as the base:
+//  - reorder so `pKeyframe = pBlock->keyframes` is the last pBlock use (flags
+//    load before it): 86.01% / 728 / 182, the schedule gets worse, no coalesce.
+//  - `u8 type` parameter: 90.40% / 728 / 182 (gcc copies the parameter to a
+//    fresh slot, `lbu 0x60(sp)` + `sb 0x10(sp)`, and the frame grows to 0x80).
+//  - `pObject->type = *(u8*)&type;` alone (answers the byte-read question):
+//    91.04% / 728 / 182. It DOES make retail's fill schedule exact (`lhu / sh /
+//    sh` with no nop), but both fills then load through $v0 back to back and pay
+//    two load-delay nops, so the body is +8 bytes; with it plus type/opcode
+//    reordered the score reads 93.84-93.89% / 728 / 182, which is worse than
+//    this park because it is two instructions over retail.
+//  - type-store first and pVertex last, and opcode-first with pVertex first:
+//    93.30% and 91.01%, both 728 / 182.
+//  - declaration-order permutations of all twelve locals (pKeyframe first, i
+//    first, pointers first, pLoaded before pObject, pVertex first): the emitted
+//    code is identical every time.
+//  - permuter, 3 minutes / 1182 iterations: base 997, best 997, nothing.
 /*
 s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s32 flags, s32 type) {
     u16 count;
@@ -2472,9 +2511,9 @@ s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
                 pObject->loops = flags;
                 pObject->opcode = pBytes[0];
                 pObject->type = type;
+                pVertex = pVertexBase + pKeyframe[0];
                 pObject->curFrame = 0;
                 pObject->endFrame = endFrame;
-                pVertex = pVertexBase + pKeyframe[0];
                 pObject->value.step.pScript = pVertex;
                 pObject->value.step.pCursor = pVertex;
                 pSkeleton->pRotationObject = (Temp3*)pObject;
@@ -2503,9 +2542,9 @@ s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
                 pObject->loops = flags;
                 pObject->type = type;
                 pObject->opcode = pBytes[1];
+                pVertex = pVertexBase + pKeyframe[0];
                 pObject->curFrame = 0;
                 pObject->endFrame = endFrame;
-                pVertex = pVertexBase + pKeyframe[0];
                 pObject->value.step.pScript = pVertex;
                 pObject->value.step.pCursor = pVertex;
                 pSkeleton->pTranslationObject = (Temp3*)pObject;
@@ -2523,9 +2562,10 @@ s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
     }
 
     return 0;
-}
-*/
+}*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF7F4);
+
+
 
 // objdiff 79.40%, 996 bytes against retail's 968. Every one of retail's 242
 // instructions is reproduced in order -- the two 6-byte-stride channels, the
