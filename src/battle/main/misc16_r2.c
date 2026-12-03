@@ -638,6 +638,22 @@ void BattleDrawMenuCell(u8 arg0, u8 arg1, u8 arg2) {
 // Earlier rounds' dead list (still valid): single store after the if (56-73%), per-arm 'u16 *pSlot' local,
 // 'do{}while(0)' barrier, s32* pPrim reader, gcc-2.7.2 (57.11), gcc-2.7.2-cdk (46.21), and every
 // -fno-thread-jumps/-fno-cross-jumping spelling (rejected by this cc1).
+// ROUND 630 re-measure: 90.85% again, retail's exact 596 bytes / 149 insns, first run, body unchanged.
+// The residual is unchanged too. Round 605's 0x5E-store-in-both-arms shape is right: the merge produces
+// retail's join verbatim, so the ONLY residual is the prim-index ADDRESS FORM in the two arms (retail
+// 'lui a2,%hi / addiu a2,%lo / lw v0,0(a2)' ... 'lw v1,0(a2)'; ours 'lui v1 / lw v1' twice) plus the
+// mirrored destination of the join's 'addu'. Three new spellings measured this round, all dead:
+// (1) a volatile array-alias view of the same symbol ('extern volatile s32 X[] __asm__("g_BattlePrimStartIndex");'
+//     used at the two arm stores - the a-an-asm-label-array-extern lever, found on this very global in
+//     battle/misc2) is BYTE-IDENTICAL to the bare body, 90.85: cc1 folds a volatile array element read
+//     back into the same bare symbolic mem here, so that lever does not apply to a plain value read;
+// (2) a FUNCTION-SCOPE 's32 *pIdx; pIdx = g_BattlePrimStartIndex;' before the if gives 86.03% / 580 bytes /
+//     145 insns - the 'la' hoists into the ENTRY block (before 'slti') and the arms lose their chains;
+// (3) a BLOCK-SCOPED per-arm 's32 *pIdx = g_BattlePrimStartIndex;' gives 87.64% / 580 bytes / 145 insns -
+//     the address is materialised per arm as wanted, but the two arms' pointer objects differ, so the
+//     post-RA .jump2 tail merge no longer fires and the join is duplicated (4 insns short).
+// So retail needs a materialised address PER ARM that is still ONE pseudo across both arms, which this
+// cc1 cannot express: a shared pointer cse-hoists it out of the arms, and per-arm objects break the merge.
 /*
 void func_8009093C(s32 arg0) {
     s32 index;
