@@ -872,6 +872,8 @@ s16 BattleStepAngleToward(s32 arg0, s32 arg1, s32 arg2) {
 // round 495's (24 lines, same 4 groups); the lever lookup for GROUP 1 returns
 // e-only-a-cast-around-the-shift-keeps-the-lbu, i.e. the axis is already recorded as closed.
 // Round 495: un-parked and re-measured 93.45 / 764 bytes / 191 insns, same 24 differing lines in the same 4 groups, so the round-482 note stands. One new datapoint for GROUP 3: writing the compare operand-swapped ('if (pAnim->config->length != pAnim->position)') DOES give retail's length-in-v1 (pConfig v0, length v1) but then position reuses the dead v0, so the sequence grows a nop and reads 92.86 / 192 insns. Retail's position-in-a0 therefore needs v0 to still be live at the position load, i.e. retail's RTL had the length read first AND pConfig live across it - a swap alone cannot get there, and 2.7.2 will not keep an absolute value live without a use.
+// Round 614: re-measured 93.45 / 764 bytes / 191 insns, byte-identical diff to rounds 482/495/560 (24 lines, same 4 groups).
+// New dead spelling this round, the round-604 block barrier: the first entry loop written as 'for (;;) { body; i++; do { } while (0); if (i >= count) break; }' measures 90.53 / 744 / 186 - the bottom-only test deletes retail's entry 'blez count' guard and the frame drops 0x60 -> 0x50, the same trap round 469 recorded for the explicit guard+do-while wrapper, so the barrier cannot be used on these three loops.
 /*
 s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
     Misc14AnimEntry *pEntry;
@@ -1005,6 +1007,7 @@ void BattleFreeWorkBuffer(void *pMem) {
 // Its sibling func_8008BB1C has the same $t0-against-$v0 tie with the store direction reversed, so
 // the two are one compiler trait, not two spelling questions. twin_for.py: no twin.
 // Round 557: un-parked and re-measured 94.29 / 28 bytes / 7 insns, unchanged; re-parked.
+// Round 614: re-measured 94.29 / 28 bytes / 7 insns (only $t0/$t1 vs $v0/$v1), and confirmed in-tree that the handwritten claim is literal: asm/battling/nonmatchings/main/misc14/func_8008BB3C.s line 1 is splat's '/* Handwritten function */' and that routine's first two stores are $sp -> D_80096D88 and $a0 -> D_80096D8C, i.e. these two globals are a hand-written register/stack dump's scratch words. func_8008BB00 and its sibling func_8008BB1C are hand-written code, not cc1 output, so the register choice is the region author's and no spelling reaches it. Closed; do not give this pair another lane.
 /*
 void func_8008BB00(Misc14Entry *pDst) {
     pDst->unk0 = D_80096D88;
