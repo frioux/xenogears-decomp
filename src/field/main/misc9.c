@@ -349,6 +349,28 @@ extern RECT g_FieldSpriteSlotRects[5];
 //    replaces retail's `lhu 0(t0)`), or declaring the x walker as a RECT* whose address is
 //    re-loaded each slot. Everything else about the body (field assignment x/y/w/h in the
 //    RECT array, the two `*pW` loads, the (y+j)*0x50 src and the w/4 dst step) is settled.
+//    ROUND 636 (redo lane; the park body above re-measured LIVE at 77.37 / 580 bytes / 145
+//    insns, so its number is not stale). TWO facts are now settled by measurement:
+//    (1) THE GIV INIT ORDER IS SOURCE ORDER AND IT IS h, w, y. Declaring the walkers
+//    `pH, pW, pY, pRect` (instead of pRect first) makes the preheader EXACTLY retail's
+//    chain - `lui/addiu %hi + 6` into one register, then -2 and -4 off it - where every
+//    pRect-first spelling roots the chain at +0 instead. That body is 73.30% / 560 bytes /
+//    140 insns: FEWER bytes than the park and a lower score, so objdiff is not monotone and
+//    the walker order is real evidence either way.
+//    (2) THE REMAINING DEFICIT IS FIVE SPILL SLOTS AND NOTHING ELSE. Their 8-byte spacing in
+//    retail (0x28 pFile, 0x30 pImage, 0x38 slot, 0x40 dead, 0x48 pRect, 0x50 slot*8) says
+//    reload spills, not decl slots (see the j-slot-spacing lever): retail runs at 9
+//    callee-saved registers with 5 values in memory, while this cc1 finds room at EVERY
+//    spelling tried and spills none. Retail spends two of its nine on DUPLICATES (s6 = s7,
+//    s2 = fp, made in the inner preheader) plus s4 = &arr[slot].h - i.e. its inner loop
+//    holds hoisted copies of addresses this build rematerialises as
+//    `lui $at / addu $at,at,slot*8 / lh k(at)`. Spelling the inner loop array-form on top of
+//    the corrected walker order (all four fields via g_FieldSpriteSlotRects[slot]) goes
+//    73.30 -> 75.26 / 620 / 155, the closest instruction count yet (retail 164), but every
+//    inner address is the $at form.
+//    Also measured this round: all-pRect with only the memcpy x array-spelled 71.52 / 552 /
+//    138 (gcc folds y and w into -2(s1)/-4(s1) displacements instead of keeping three
+//    registers); inner-array with a pRect store block 69.44 / 592 / 148. No twin in the repo.
 /*
 void func_800AB808(void) {
     TIM_IMAGE tim;
