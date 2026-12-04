@@ -407,9 +407,6 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_8007FF14);
 
 
 
-
-
-
 void BattleResetActorDrawState(u8 arg0) {
     s32 index;
 
@@ -963,6 +960,7 @@ void BattleSetActorFlag34(u8 index) {
 // Round 505: re-measured 90.08% / 1224 bytes / 306 insns (== retail's count, unchanged). Three new measurements, all worse - do not repeat: (1) dropping the pQueue local for plain g_BattleCommandQueue[...] gives 312 insns / 90.04% (six extra lui/lw base reloads), so pQueue is load-bearing; (2) the fill loop as for(i=0;i<0xB;i++){slot=i;...} loses retail's move s1,s0 copy and its addiu in the beqz slot - 89.63%; (3) the tail wait loop as for(;;)+three breaks gives 309 / 88.77%, so the && chain is the right spelling. Named residual unchanged: the queue base load is hoisted across the BattleSlotBitMask call (retail reloads after it and uses the pre-call base for the 60(v0) read).
 // Round 629: 90.08 -> 90.15% / 1224 bytes / 306 insns (retail's exact size), 118 -> 116 differing lines, with one edit: the fill-loop preheader as 'i = 0; pBuf = buf;' instead of 'pBuf = buf; i = 0;' (retail's 'move s0,zero' precedes 'addiu s2,sp,24'). New datum, do not repeat: an empty 'do { } while (0);' barrier after the random-target do/do is 307 insns / 89.74% / 145 lines (it does not re-rank the trio, it adds a branch). Residual unchanged and read as ONE hand-out: the FILL loop's trio already lands retail's way (i=s0, slot=s1, pBuf=s2) but the random-target loop's trio is rotated (retail buf=s1, 0xFF=s2, target=s0; ours buf=s0, 0xFF=s1, target=s2), i.e. the second group re-uses the first group's vacated registers in the other order - lever a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step applies, park on the arithmetic. Plus two reorg items: our 'addiu s0,s0,1' (slot = i++) is emitted before the BattlePairTargetable call where retail puts it in the beqz delay slot, and the trailing wait loop still hoists the 0x2DB test into an entry test.
 // Round 647: re-measured 90.15% / 1224 bytes / 306 insns (retail's exact size), 116 differing lines. Three new measurements, all dead: (1) the random-loop buf read through a 'u8 *pDigits = buf;' local is 306 / 90.15 (116 lines) - the trio rotation is unchanged, so the buf pseudo is not the one that moves; (2) the permuter's best (add a (short) cast to the case-1 slot-mask index, base=2559 best=2394) measures 91.13% but 303 insns / 1212 bytes, i.e. THREE instructions short of retail - it is not a closer body, it is a leaner one, rejected; (3) the fill-loop preheader and the trio order survive every spelling tried. Rotation confirmed as the whole residual: retail hands the random-loop trio target->s0, buf->s1, 0xFF->s2, ours hands buf->s0, 0xFF->s1, target->s2 - all three quotients are floor_log2(1)*1/live = 0, so it is a pure birth-order tie, and closing it needs one of the three to carry a SECOND reference (floor_log2 step) that retail's own 306-instruction stream does not contain. Cdk/preset already excluded (round 629).
+// Round 657: 90.15 -> 92.79% / 1224 bytes / 306 insns (retail's exact size), 116 -> 104 differing lines, with TWO edits that are both SOURCE SHAPE, and the second is a semantic correction - the old body had a condition INVERTED. (a) THE TAIL WAIT LOOP MUST BE AN 'if (cond) { do { body; } while (cond); }', NOT A PLAIN while: retail keeps ONE three-condition test block at the BOTTOM (.L800810F0: lbu 0x2DE / bnez end, lbu g_BattleExitState / bnez end, lbu 0x2DB) that every path JUMPS to, with the body placed before it, so the continue edge is a backward branch. A plain 'while (a && b && c)' makes loop.c ROTATE the loop: ours got an entry test on the LAST condition only plus two tests at the bottom, and interior branches that keep retail's 306 instructions but differ. Writing the entry test as an if around a do-while gives the shared test block (jump-opt merges the two identical tests) and closes the whole tail: 90.15 -> 92.59. (b) THE THIRD CONDITION IS '== 0', NOT '!= 0': retail's tail ends 'lbu v0,0x2DB(v1) / beqz v0,.L800810E8' and .L800810E8 IS the BattleUpdateFrame body, so the loop CONTINUES while 0x2DB is zero - the old body (and the note above) had the sense inverted, and with the do-while shape that surfaced as one differing branch (bnez vs beqz). 92.59 -> 92.79. (c) MEASURED DEAD: case 2's row index in its own local ('row = info[1] + 0x16', the round-641 per-loop-local lever) is 106 lines / 92.00, so the shared 'i' stays. Residual, all allocation/scheduler: the random-target trio rotation is unchanged (retail buf=s1 0xFF=s2 target=s0, ours s0/s1/s2 - see the round-647 note, birth-order tie); case 1's block hoists 'move s4,zero' (ret = 0) to the top and leaves 'move a0,s1' in the func_800877E0 delay slot where retail has ret=0 in the slot and the a0 copy at the block head; case 2's 'info[1] + 0x16' lands in s0 where retail keeps it in v0 ('addiu v0,v0,0x16'), which is the same tie from the other side.
 /*
 void func_80080C94(u8 arg0) {
     u8 info[8];
@@ -1054,13 +1052,13 @@ void func_80080C94(u8 arg0) {
         g_BattleCommandQueue[0x2EA] = 0;
         g_BattleCommandQueue[0x2DE] = 1;
     }
-    while (g_BattleCommandQueue[0x2DE] == 0 && g_BattleExitState == 0 && g_BattleCommandQueue[0x2DB] != 0) {
-        BattleUpdateFrame();
+    if (g_BattleCommandQueue[0x2DE] == 0 && g_BattleExitState == 0 && g_BattleCommandQueue[0x2DB] == 0) {
+        do {
+            BattleUpdateFrame();
+        } while (g_BattleCommandQueue[0x2DE] == 0 && g_BattleExitState == 0 && g_BattleCommandQueue[0x2DB] == 0);
     }
     D_800C204C = 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_80080C94);
-
-
 
 
