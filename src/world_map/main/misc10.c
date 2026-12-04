@@ -647,6 +647,11 @@ void WorldMapClearGroupEntryFlag(s32 groupIndex) {
 // accelZ/velY in locals 82.36 (the previous park). Earlier rounds: 76.18 / 79.72 / 82.21 came from statement
 // order plus one scheduling barrier; compound `pEntry->x += pEntry->velX` reaches retail's exact 456 / 114
 // at 69.44; preset screened (gcc 2.6.0 58.47, 2.7.2-cdk 79.69, -G0 79.72, -O3 79.72), so the preset is right.
+// ROUND 657 (redo lane): un-parked and re-measured at 94.29 / 452 / 113, unchanged. The sanctioned 3-minute
+// permute.sh run (base 823 -> best 583) found only UB - `if (r)` on a not-yet-assigned local duplicating the
+// arm, which gcc then cross-jumps back into one arm; it reads 96.15% at the SAME 452 bytes and still has no
+// `sra`, so it buys register naming only and cannot be shipped. RESIDUAL 1 is therefore not reachable from
+// source: cc1 folds `sra` into `blez` on the shifted register for every zero-test spelling of the low half.
 // DO NOT CONVERT: 452 against retail's 456 cannot link. WorldMapEmitSpriteTrailEntries also ENDS WITH A CALL
 // to this function, so a conversion is a caller-shortening hazard and would have to be proved with
 // check_bin.sh world_map.
