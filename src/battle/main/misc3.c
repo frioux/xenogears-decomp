@@ -538,7 +538,6 @@ void BattleClearFlagC6(void) {
 // (lhu) while GetTPage reads the same words as s32 (hence the BattleTilePageCoords
 // view at the top of this file); the four DR_MODE packets sit at gfx + 0x8908, 0xC
 // apart, inside what battle_work.h still calls unk6417.
-/*
 void func_80077990(void) {
     BattleGraphicsWork *pGfx;
     RECT *pRects;
@@ -626,23 +625,21 @@ void func_80077990(void) {
     pRects[1].w = BATTLE_TEX_PAGE_SIZE;
     pRects[1].h = BATTLE_TEX_PAGE_SIZE;
     pRects[2].x = (pPageCoords[1].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2;
+    pRects[2].y = pPageCoords[1].texPageY;
     pRects[2].w = 8;
     pRects[2].h = 0x10;
-    pRects[2].y = pPageCoords[1].texPageY;
     pRects[3].x = (pPageCoords[2].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2;
+    pRects[3].y = pPageCoords[2].texPageY;
     pRects[3].w = 8;
     pRects[3].h = 0x10;
-    pRects[3].y = pPageCoords[2].texPageY;
     pRects[4].x = (pPageCoords[3].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2 + 0xE;
-    pRects[4].w = 0x10;
     pRects[4].y = pPageCoords[3].texPageY;
+    pRects[4].w = 0x10;
     pRects[4].h = 8;
     pRects[5].x = (pPageCoords[4].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2 + 0xE;
-    do {
-        pRects[5].w = 0x10;
-        pRects[5].h = 8;
-        pRects[5].y = pPageCoords[4].texPageY;
-    } while (0);
+    pRects[5].y = pPageCoords[4].texPageY;
+    pRects[5].w = 0x10;
+    pRects[5].h = 8;
 
     SetDrawMode((DR_MODE *)((u8 *)g_BattleGraphicsWork + BATTLE_DRAW_MODES_OFFSET), 0, 0,
                 GetTPage(g_BattleGraphicsWork->tiles[0].tp, 0,
@@ -665,8 +662,7 @@ void func_80077990(void) {
                          g_BattleGraphicsWork->tiles[0].texPageY),
                 g_BattleDisplayState->texWindowRects);
 }
-*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc3", func_80077990);
+
 
 
 
