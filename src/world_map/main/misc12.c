@@ -485,6 +485,7 @@ extern s32 g_WorldMapDrawMode;
 s32 func_8008E76C(s32 idx) {
     WorldMapPlayer *pPlayer;
     s32 *pScratch;
+
     s32 nState;
     s32 nRet;
     s32 nTmp;
@@ -541,6 +542,21 @@ s32 func_8008E76C(s32 idx) {
     s16 nAngle;
     s32 nFlags;
     s16 *pHeight;
+    s16 *pHeight1;
+    s16 *pHeight2;
+    s16 *pHeight3;
+    s16 *pHeight4;
+    s16 *pHeight5;
+    s16 *pHeight6;
+    s16 *pHeight7;
+    s16 *pHeight8;
+    s16 *pHeight9;
+    s16 *pHeight10;
+    s16 *pHeight11;
+    s16 *pHeight12;
+    s16 *pHeight13;
+    s16 *pHeight14;
+    s16 *pHeight15;
     u_long unusedFrame[4];
 
     nRet = 1;
@@ -943,11 +959,11 @@ s32 func_8008E76C(s32 idx) {
         g_WorldMapPlayerAngle = pPlayer->angle;
         break;
     case 0xC:
-        pHeight = pPlayer->pCameraPathHeights;
+        pHeight7 = pPlayer->pCameraPathHeights;
         nTmp7 = pPlayer->y + 0x800;
         pPlayer->y = nTmp7;
-        if (nTmp7 >= (s32)pHeight) {
-            pPlayer->y = (s32)pHeight;
+        if (nTmp7 >= (s32)pHeight7) {
+            pPlayer->y = (s32)pHeight7;
             pPlayer->state = 3;
             g_WorldMapGroups->entry[3].hidden = 1;
             g_WorldMapGroups->entry[2].hidden = 1;
@@ -955,11 +971,11 @@ s32 func_8008E76C(s32 idx) {
         }
         goto storeScroll;
     case 0x10:
-        pHeight = pPlayer->pCameraPathHeights;
+        pHeight8 = pPlayer->pCameraPathHeights;
         nTmp8 = pPlayer->y + 0x8000;
         pPlayer->y = nTmp8;
-        if (nTmp8 >= (s32)pHeight) {
-            pPlayer->y = (s32)pHeight;
+        if (nTmp8 >= (s32)pHeight8) {
+            pPlayer->y = (s32)pHeight8;
             pPlayer->state = 1;
             WorldMapPlayBgmFromBuffer(g_WorldMapSoundBankBuffer, g_WorldMapSoundBankFileIndex);
             WorldMapStartSlot(8, 0xA);
@@ -1002,11 +1018,11 @@ s32 func_8008E76C(s32 idx) {
         g_WorldMapScrollTargetY = pPlayer->y;
         break;
     case 0x14:
-        pHeight = pPlayer->pCameraPathHeights;
+        pHeight9 = pPlayer->pCameraPathHeights;
         nTmp9 = pPlayer->y - 0x800;
         pPlayer->y = nTmp9;
-        if ((s32)pHeight >= nTmp9) {
-            pPlayer->y = (s32)pHeight;
+        if ((s32)pHeight9 >= nTmp9) {
+            pPlayer->y = (s32)pHeight9;
             pPlayer->state = 1;
             WorldMapStartSlot(8, 0xA);
             WorldMapStartSlot(1, 3);
@@ -1034,11 +1050,11 @@ s32 func_8008E76C(s32 idx) {
         }
         goto storeScrollY;
     case 0x20:
-        pHeight = pPlayer->pCameraPathHeights;
+        pHeight10 = pPlayer->pCameraPathHeights;
         nTmp10 = pPlayer->y + 0x2000;
         pPlayer->y = nTmp10;
-        if (nTmp10 >= (s32)pHeight) {
-            pPlayer->y = (s32)pHeight;
+        if (nTmp10 >= (s32)pHeight10) {
+            pPlayer->y = (s32)pHeight10;
             WorldMapDeactivateSpriteGroup(2);
             g_WorldMapGroups->entry[3].hidden = 1;
             g_WorldMapGroups->entry[2].hidden = 1;
@@ -1097,11 +1113,11 @@ s32 func_8008E76C(s32 idx) {
         pPlayer->y = 0x30000;
         goto storeScroll;
     case 0x26:
-        pHeight = pPlayer->pCameraPathHeights;
+        pHeight15 = pPlayer->pCameraPathHeights;
         nTmp15 = pPlayer->y - 0x2000;
         pPlayer->y = nTmp15;
-        if ((s32)pHeight >= nTmp15) {
-            pPlayer->y = (s32)pHeight;
+        if ((s32)pHeight15 >= nTmp15) {
+            pPlayer->y = (s32)pHeight15;
             WorldMapDeactivateSpriteGroup(2);
             pPlayer->state = 3;
         }
