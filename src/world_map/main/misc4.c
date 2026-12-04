@@ -26,6 +26,11 @@
 // the floor misc12_b clamps the map's fade back to (misc7.c's slot fade level is another value).
 #define WORLD_MAP_FADE_LEVEL_BASE 0x78
 
+// the camera height the two slot handlers that bring the camera back start it at,
+// WorldMapResetActorSlotWithSound and WorldMapInitActorSlotTimer40 (0x200 in the map's 12.4
+// position form).
+#define WORLD_MAP_CAMERA_HEIGHT_BASE 0x200000
+
 // the archive directory this overlay's files are read through
 #define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
 
@@ -356,7 +361,7 @@ s32 WorldMapResetActorSlotWithSound(s32 index) {
 
     p = g_WorldMapSlots;
     g_WorldMapFadeLevel = WORLD_MAP_FADE_LEVEL_BASE;
-    g_WorldMapCameraHeight = 0x200000;
+    g_WorldMapCameraHeight = WORLD_MAP_CAMERA_HEIGHT_BASE;
     q = g_MenuSedsFile;
     p = p + index;
     p->state = 0;
@@ -366,7 +371,7 @@ s32 WorldMapResetActorSlotWithSound(s32 index) {
     g_WorldMapCameraRot = 0;
     g_WorldMapRotationMatrixValid = 1;
     SoundPlaySoundEffectOnFreePair((((u16 *)q)[0xA] << 16) | 0xA4);
-    p->stateTimer = 0x18;
+    p->stateTimer = 24;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 /*
@@ -828,7 +833,7 @@ s32 WorldMapInitActorSlotTimer40(s32 index) {
 
     p = g_WorldMapSlots;
     g_WorldMapFadeLevel = WORLD_MAP_FADE_LEVEL_BASE;
-    g_WorldMapCameraHeight = 0x200000;
+    g_WorldMapCameraHeight = WORLD_MAP_CAMERA_HEIGHT_BASE;
     g_WorldMapRotationMatrixValid = 0;
     p = p + index;
     scroll = -0xC0;
@@ -1178,7 +1183,7 @@ s32 func_80079778(s32 index) {
         p->state = p->state + 1;
         WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP12, pVec, 0);
         SoundPlaySoundEffectOnFreePair((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0x71);
-        p->stateTimer = 0x20;
+        p->stateTimer = 32;
         break;
     }
     case 1: {
