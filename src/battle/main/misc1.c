@@ -637,46 +637,9 @@ void BattleWaitWhileStateIs8(void) {
 }
 
 
-// 83.82% under 2.6.0 (1728 bytes / 432 insns against retail's 1756 / 439). Round 536
-// measured four new finds, all kept in the body below:
-// 1. The skip flag is reached through an ARRAY VIEW of its symbol:
-//      extern u8 g_BattleWaitSkipFlag_bytes[] __asm__("g_BattleWaitSkipFlag");
-//    an array's decay is a real address value, so cc1 keeps ONE la s0 and emits
-//    retail's sb zero,0(s0); the plain u8 extern folds the constant store into the
-//    symbol store (lui at,%hi / sb zero,%lo(at)) and the later la lands elsewhere.
-//    The clear loop then derives its biv from that same register, as retail does.
-//    81.13 -> 83.02. Same trick as g_BattleExitState_bytes, 60 lines up.
-// 2. The countdown clear as a decreasing pointer: pClear = pFlags - 7;
-//    for (i = 4; i >= 0; i--) *pClear-- = 0;  gives retail's addiu x,s0,-7 plus
-//    addiu x,x,-1 in the back-edge delay slot; pFlags[i - 0xB] = 0 recomputes the
-//    index with addu instead. 83.02 -> 83.36, left with a0 where retail keeps v1.
-// 3. The two +0x10 quad stores want the constant added to the SCREEN ORIGIN first:
-//    origins[...] + 0x10 + actorIndex * 0x60 emits retail's addiu before the addu.
-//    83.29 -> 83.82. The +0x28 pair already has retail's order.
-// 4. BattleFindMinValueOtherSlot returns s32 (its definition, misc11.c:786) and
-//    BattleLoadActorSlotAnimation takes s32 (misc29.c:1056); with the real
-//    prototypes the call is retail's move a0,v0 instead of andi a0,v0,0xffff.
-// REMAINING, in the order they cost:
-// A. CLOSED by find 1.
-// B. The two tail loops (D_800C3D1A[i * 4], D_800C3EBA[i * 0x1C]): retail keeps the
-//    SCALED INDEX in a register and re-forms the absolute base with lui/$at every
-//    iteration; cc1 2.6.0 strength-reduces the base into a pointer accumulator
-//    (la s0 in the preheader, addiu s0,s0,4 in the latch). AGENTS 3.4's unsolved class.
-// C. The prim quad block: retail interleaves the prim-index load, the row sum and the
-//    origin load in another order and loads g_BattleCommandQueue into t0 BEFORE
-//    g_BattleGraphicsWork. Dropping the pDraw local for the inline typed subscript is
-//    byte-identical (83.36 either way), so the local is not the cause.
-// D. The queue loop's addu order: retail addu v1,v1,a1, the body addu v1,a1,v1.
-//    MEASURED WORSE: the two-statement pSlot = g_BattleCommandQueue; pSlot += i * 0x40;
-//    form (lever b-inplace-flips-pointer-base-but-hoists-mem-base) gives 80.32 / 1736.
-// E. CLOSED by find 4.
-// F. Retail hoists the else-arm loop init (li v0,0x1C) into the bnez delay slot of the
-//    sltiu test and reuses that register as the loop counter; the body emits li s1,0x1c
-//    at the loop head.
-// Also tried and worse: plain g_BattleWaitSkipFlag = 0 with a separate D_800D2CA4[]
-// clear (81.05), volatile DECLARATION of g_BattlePrimStartIndex (79.70, breaks a
-// neighbour), -O1 (77.11), -O3 (compile fails), gcc 2.7.2 (80.54), cdk (73.77), -G0
-// (compile fails) - the preset XenoBattle260 is right.
+// Live levers from earlier rounds, still in the body: g_BattleWaitSkipFlag is read
+// through the ARRAY VIEW g_BattleWaitSkipFlag_bytes (one la in $s0, retail's), and the
+// countdown clear is a decreasing pointer (pClear = pFlags - 7; *pClear-- = 0).
 
 // The same byte as an array: its decay is a real address value, so cc1 keeps one
 // `la` in a register instead of folding the constant store into a symbol store.
@@ -701,58 +664,37 @@ typedef struct {
     BattleScrollRowQuad rows[8]; // 0x63D0, one per action row index
 } BattleDrawWorkBlock; // Size: 0x6418
 
-// 86.61% under 2.6.0 (1732 bytes / 433 insns against retail 1756 / 439, round 549).
-// Everything except the prim quad block is retail's, instruction for instruction.
-//
-// CLOSED in round 549: BattleScriptResetActorState is called with the actor index in
-// a0 and the mask in a1 (the callee never reads a1), so the original passed TWO
-// arguments - the extern now takes (u8, u16) and the body passes
-// (actorIndex, g_BattleSlotEntries[...].unk04 & 0x2000). That put actorIndex in a0 as
-// retail has it and closed the whole 723(v0) reload chain; the only diff left there is
-// the reloc spelling D_800CCD68 vs g_BattleSlotEntries+4 (same bytes).
-// CLOSED most of the tail loops: a byte-offset accumulator
-// (`for (i = 0, offset = 0; ...; i++, offset += 4)` with `D_800C3D1A[offset]`, and
-// `offset += 0x1C` for D_800C3EBA) reproduces retail's scaled-offset biv plus its
-// per-iteration base re-form. 83.99 -> 86.61, one instruction recovered.
-//
-// REMAINING, all of it the prim quad block (the 288 differing lines):
-// A. Retail forms the row pointer ('sll a0,v0,1 / addu / sll a0,a0,3 / addu a0,a0,a3',
-//    0x18 stride, base LAST) BEFORE the origin value in each of the eight stores; the
-//    body forms it after the value and with base-first 'addu a1,a3,a1'. Retail also
-//    keeps pageIndex*3 in a2 across the block and pays a load-delay nop after each
-//    g_BattlePrimStartIndex read; the body lets the origin chain fill that slot.
-// B. Retail adds the +0x10 to the SCREEN ORIGIN and then the idx*0x60 ('addiu v0,v0,16'
-//    then 'addu v1,v1,v0'); cc1 2.6.0 folds it onto the idx*0x60 side.
-// C. Retail emits a fresh 'li a1,0x8' per y store and reuses it once; the body hoists
-//    one 'li t1,0x8' across the block. Same for 0x20.
-// The park's preamble (extern g_BattleWaitSkipFlag_bytes, BattleScrollRowQuad,
-// BattleDrawWorkBlock) is live ABOVE this note - keep it there on the next un-park,
-// because a preamble stored inside the block is deleted by `park.py unpark` (that is
-// how round 542 scored a stale object).
-// Also tried and worse (rounds 536/542/549): plain g_BattleWaitSkipFlag = 0 with a
+// 88.37% under 2.6.0 (1732 bytes / 433 insns against retail 1756 / 439, 218 differing
+// lines, round 653). Everything outside the prim quad block matches, and inside it the
+// per-store VALUE chains of x0/x2 and the row-pointer sums now do too.
+// CLOSED in round 653:
+// 1. The park WAS WRONG CODE: it formed the row as primIdx*0x18 + g_BattleGraphicsWork
+//    with displacement 0, i.e. it wrote 0x63D0 BELOW the row. Retail's row address is
+//    primIdx*0x18 + work + 0x63D0 (BattleDrawWorkBlock.rows), so the address is now
+//    spelled '*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
+//    (u32)pDraw + 0x63D0' - the INDEX-FIRST cast sum (retail's 'addu a0,a0,a3') with the
+//    block offset as the displacement (retail's 'sh v1,0x63D0(a0)'). The pDraw->rows[i]
+//    subscript gives base-first 'addu a0,a3,a0' plus the right displacement, 88.29 / 230.
+// 2. x0/x2 want the idx*0x60 term on the LEFT: 'actorIndex * 0x60 + (u16)(origin + 0x10)'
+//    (the (u16) keeps the +0x10 on the origin). That made the whole value chain retail's,
+//    'sll v1,v1,0x5 / addiu v0,v0,0x16 / addu v1,v1,v0'. 86.47 -> 88.37, 274 -> 218 lines.
+// REMAINING, in the order it costs:
+// A. Round 653's new residual: the body hoists statement 2's volatile primIdx read to
+//    BEFORE statement 1's store and hoists the y-constant 'li t1,0x8' into the j-loop's
+//    bgez delay slot; retail keeps each store's read next to it, materialises 8/0x20 once
+//    in $a1 at the first y store, and pays 4 load-delay nops the body fills with the
+//    hoisted work. That is the whole 6-instruction gap. An empty 'do {} while (0)' between
+//    the x0 and y0 statements is inert here (identical output; this preset has no
+//    -fschedule-insns, so it is cse/reorg, not the scheduler).
+// B. x1/x3's two-term sum is a pure register tie (origin in $v1 vs retail's $v0; the tree,
+//    the instruction order and the size are retail's) - no source lever found.
+// C. The tail flag loop takes $s0 for the constant 1 and $s2 for the byte offset where
+//    retail has them the other way round (both callee-saved regs are dead there);
+//    addu operand order in the 0xB-row loop ($a1 base-first vs retail index-first).
+// Also tried and worse (rounds 536/542/549/633/653): plain g_BattleWaitSkipFlag = 0 with a
 // separate D_800D2CA4 clear (81.05), volatile DECLARATION of g_BattlePrimStartIndex
 // (79.70, breaks a neighbour), -O1 (77.11), -O3 (compile fails), gcc 2.7.2 (80.54),
-// cdk (73.77), -G0 (compile fails) - the preset XenoBattle260 is right.
-// PARKED 86.54% (round 633, 1732 bytes / 433 insns against retail 1756 / 439, 264 differing lines).
-// Round 633 measurements, all from this body:
-// 1. The prim quad block's row pointer WANTS THE OFFSET-FIRST CAST SUM, not the subscript:
-//    '((BattleScrollRowQuad*)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) + (u32)g_BattleGraphicsWork))->x0'
-//    gives retail's INDEX-FIRST 'addu a0,a0,a3' and puts the row pointer in $a0 where the
-//    pDraw->rows[...] subscript gives base-first and $a1 (that body scores 86.61 / 288 lines:
-//    higher percentage, worse structure - objdiff is not monotone here, judge by the line diff).
-// 2. (u16)(origin + 0x10) FINALLY PUTS THE +0x10 ON THE ORIGIN the way retail has it
-//    ('addu v1,v1,16' then the idx*0x60 sum, against the folded 'idx*0x60 + 16'), and it also
-//    flipped the block's load order to retail's (queue BEFORE work) and freed $a2/$a0 -
-//    280 -> 264 differing lines. x0 and x2 both need it; x1/x3's constant-last form was
-//    already retail's. A bare 'origin + 0x10 + idx*0x60' reassociates onto the idx*0x60 side.
-// REMAINING (the whole residual): the origin value and the idx*0x60 sum are MIRRORED -
-// retail holds the origin in $v0 and idx*0x60 in $v1, this body holds origin in $v1 and
-// recomputes actorIdx*3 into $v0 after the lhu (retail computes actorIdx*3 BEFORE the lhu).
-// That mirror is lever b-a-dying-temp-result-is-tied-by-local-alloc (both operands die at the
-// load/add, so local-alloc picks the tie), and it also parks the y-constant in $t1 where
-// retail reuses $a1. Also still open: retail's per-quad 'lui/lw g_BattlePrimStartIndex'
-// sits before the row sum with the ori in its load-delay slot.
-// Permuter: not run, body is 86% (the rule is 99%+). Preset confirmed 2.6.0 XenoBattle260:
+// cdk (73.77), -G0 (compile fails) - the preset XenoBattle260 (2.6.0) is right.
 // 2.7.2 80.54, cdk 73.77, -G0 and -O3 do not compile, -O1 77.11.
 /*
 void func_80071B94(u8 arg0) {
@@ -761,6 +703,7 @@ void func_80071B94(u8 arg0) {
     s32 offset;
     s32 i;
     s32 j;
+    BattleDrawWorkBlock *pDraw;
 
     g_BattleTextSlotCount = 1;
     pFlags = g_BattleWaitSkipFlag_bytes;
@@ -808,30 +751,31 @@ void func_80071B94(u8 arg0) {
         for (j = 0x1C; j >= 0; j -= 4) {
             D_800C3D1A[j] = 0;
         }
+        pDraw = (BattleDrawWorkBlock *)g_BattleGraphicsWork;
         ((BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
-            (u32)g_BattleGraphicsWork))->x0 =
-            (u16)(g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] + 0x10) +
-            g_BattleCommandQueue->actorIndex * 0x60;
+            (u32)pDraw + 0x63D0))->x0 =
+            g_BattleCommandQueue->actorIndex * 0x60 +
+            (u16)(g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] + 0x10);
         ((BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
-            (u32)g_BattleGraphicsWork))->y0 = 8;
+            (u32)pDraw + 0x63D0))->y0 = 8;
         ((BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
-            (u32)g_BattleGraphicsWork))->x1 =
+            (u32)pDraw + 0x63D0))->x1 =
             g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] +
             g_BattleCommandQueue->actorIndex * 0x60 + 0x28;
         ((BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
-            (u32)g_BattleGraphicsWork))->y1 = 8;
+            (u32)pDraw + 0x63D0))->y1 = 8;
         ((BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
-            (u32)g_BattleGraphicsWork))->x2 =
-            (u16)(g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] + 0x10) +
-            g_BattleCommandQueue->actorIndex * 0x60;
+            (u32)pDraw + 0x63D0))->x2 =
+            g_BattleCommandQueue->actorIndex * 0x60 +
+            (u16)(g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] + 0x10);
         ((BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
-            (u32)g_BattleGraphicsWork))->y2 = 0x20;
+            (u32)pDraw + 0x63D0))->y2 = 0x20;
         ((BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
-            (u32)g_BattleGraphicsWork))->x3 =
+            (u32)pDraw + 0x63D0))->x3 =
             g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] +
             g_BattleCommandQueue->actorIndex * 0x60 + 0x28;
         ((BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
-            (u32)g_BattleGraphicsWork))->y3 = 0x20;
+            (u32)pDraw + 0x63D0))->y3 = 0x20;
         g_BattleGraphicsWork[0x6414] = g_BattlePrimStartIndex;
         g_BattleGraphicsWork[0x6415] = 1;
         if ((g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].flags & 0x2080) == 0 &&
@@ -880,6 +824,8 @@ void func_80071B94(u8 arg0) {
     g_BattleCountdownsEnabled = 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80071B94);
+
+
 
 
 
