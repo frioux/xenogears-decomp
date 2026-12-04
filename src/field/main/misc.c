@@ -856,6 +856,21 @@ void FieldScriptInitializeParticleSystemByActorIndex(void) {
 // load puts 'addiu sp' first as retail has it but leaks the li back into the load delay slot
 // (75.13 / 284), and a barrier between the rect[3] store and the flags130 read moves the actor to a1
 // (retail's direction) at the cost of two nops (73.47 / 288).
+// Round 666 redo: unparked and re-measured the round-645 body at 79.41% / 280 bytes / 70 insns
+// (retail's exact size and instruction multiset; head identical apart from 'addiu sp,sp,-32'
+// sitting after the g_FieldCurActorIndex load instead of first). Two new tail shapes measured,
+// both 280 bytes / 70 insns, both reverted:
+//   - read BOTH tail fields up front into locals ('flags12C = ((u_int*)pCurActor)[0x4B];' before
+//     the flags130 store, whole-word 0xFFFCFFFF|0x10000 write): 75.91%, 44 differing lines. The
+//     tail order moves retail's way (lw 304 then 300) but the register naming gets worse.
+//   - 'modelBits = type << 24;' hoisted above the pCurActor load to change the pseudo birth order:
+//     BYTE-IDENTICAL to the parked body (cse folds it back), 79.41%.
+// The actor register is the whole residual and it is not birth order: both compiles materialise
+// 0xF003FFFF before the 'lw' of g_FieldScriptVMCurActor, yet retail hands the mask a0 and the actor
+// a2 while we hand the actor a0 (highest ref count wins, v0/v1 conflict through the rect temps).
+// The only spelling on record that flips it is the DImode mask lead (87.19% / 284, one dead
+// 'li v1,-1' so it can never link). A barrier moves the actor off a0 as well, but to a1 and at
+// +2 nops (73.47 / 288).
 /*
 void func_800888A4(void) {
     SpriteData* pSpriteData;
@@ -879,6 +894,8 @@ void func_800888A4(void) {
     pCurActor->scriptInstructionPointer += 5;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800888A4);
+
+
 
 
 
