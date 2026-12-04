@@ -1165,9 +1165,9 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA480);
    func_801C9EF4, func_801CA1D4 and func_801CA480 carry the same case-1 and case-2 shapes - read
    func_801CA480's park, whose round-609 cc1 allocno dump proves the analogous pair unreachable
    at retail's byte count. */
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA5F0);
-
-/*void func_801CA5F0(s32 a0, s32 a1) {
+// ROUND 643: re-measured 96.14 / 88 insns / 352 bytes from a clean unpark. NEW DEAD END: case 1's counter given its own local (s32 k in place of i) is BYTE-IDENTICAL - so the two switch arms' i pseudos are not one shared global allocno here, and the a1/a2 mirror is not a variable-sharing question on the counter. Retailed order in case 2 (lui 0x8888 first, addiu a1,a1,-1 second) is not reachable by source order: the -1 is a real variable at retail's byte count. Do not re-run the permuter (two runs, NONE).
+/*
+void func_801CA5F0(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
     MenuUnk2* pMenuFirst;
     s32 j;
@@ -1205,8 +1205,11 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA5F0);
         }
         break;
     }
-}
-*/
+}*/
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA5F0);
+
+
+
 
 
 
