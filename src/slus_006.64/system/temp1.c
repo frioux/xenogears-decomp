@@ -774,6 +774,29 @@ extern u8 g_FlagTimerWorkListAdds;
 extern void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry);
 extern void func_80024730(AnimTask* pAnimTask);
 
+// ROUND 662 park at 90.45% -- retail 1108 bytes / 277 insns, this body 1108 / 277, instruction
+//   multiset IDENTICAL, 118 differing lines (was 214 at round 639's 89.50).
+// CLOSED the s1/s2 tie (pSpriteData / numDirections), and the arithmetic that proves why it was
+//   reachable: gcc ranks callee-saved allocnos by floor_log2(refs) * refs / live_length (the .greg
+//   "N regs to allocate" list is exactly that order). cc1 -dl on the round-639 body read
+//   numDirections 6 refs / 28 insns = 2*6/28 = 0.43 against pSpriteData 44 refs / 432 = 5*44/432 =
+//   0.51, so pSpriteData won and took s1. Splitting the fixup into TWO statements
+//   ("numDirections = pSpriteData->field_0x40 >> 13;" then "numDirections &= 0xF;") makes the value
+//   read AND written in place -- retail's "lw v0,0x40(s2) / nop / srl s1,v0,0xd / andi s1,s1,0xf" --
+//   which raises it to 8 refs, crosses the floor_log2 step (2 -> 3) and gives 3*8/28 = 0.86: it
+//   takes s1 and pSpriteData falls to s2, retail's map, for the same 4 instructions. -O3 measured
+//   86.88 on the 89.50 body, so the preset stays.
+// NAMED RESIDUAL, all of it caller-saved naming/schedule inside the post-AnimTaskCreate block: (1)
+//   retail materialises both 0x40 masks early and complete (lui/ori 0xFFFE1FFF in a1, 0xFFFBFFFF in
+//   a2) and REUSES a1 for -0x1F01, while this body puts mask1 in a0, mask2 in a1 and needs a fresh
+//   a2 for -0x1F01 (one more live caller-saved value, so -4/-5 land in t2/t1 instead of retail's
+//   t1/t0 and the 0x40 load takes t0 instead of retail's a0); (2) the 0xB0 read-modify-write of
+//   pTarget is hoisted in this body where retail hoists pSpriteData's (lw a0,176(s1) against
+//   retail's lw a0,176(s0) at 0x1450C), and the 0xAC block's three source re-reads schedule in the
+//   other order. Every row is a register name, not a different instruction, so no statement edit
+//   has moved it; the masks' own materialisation (lui a1,0xfffe / lui a1,0xfffb / li a2,-7937) is a
+//   consequence of (1), not a separate knob.
+// ROUND 639 note follows.
 // ROUND 639 park at 89.50% -- retail 1108 bytes / 277 insns, this body 1108 / 277, and the
 //   instruction MULTISET is now IDENTICAL to retail's (only the branch offsets differ, from the
 //   base address). The residual is register RENAMING plus the statement schedule inside the
@@ -807,6 +830,7 @@ extern void func_80024730(AnimTask* pAnimTask);
 // PRESET: the unit is XenoGraphics = gcc-2.7.2-cdk -O2 -G8 (gears.toml); do not screen 2.6.0 again.
 // NEXT LANE: only the 0xA8/0xAC block's statement order and the s1/s2 (pSpriteData / savedWorkList
 //   Adds) hand-out are left. Everything that must stay is named above.
+// ROUND 662 park at 90.45% (was 89.50).
 /*
 SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimPackage) {
     AnimTask* pAnimTask;
@@ -824,7 +848,8 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
     }
     numDirections = AnimEntryGetNumDirections(pAnimEntry);
     if (numDirections == 3) {
-        numDirections = ((u32)pSpriteData->field_0x40 >> 13) & 0xF;
+        numDirections = pSpriteData->field_0x40 >> 13;
+        numDirections &= 0xF;
     }
     type = func_80023468(numDirections);
     pAnimTask = AnimTaskCreate(numDirections, type, pAnimPackage, 0, pSpriteData->field_0x6C);
@@ -893,9 +918,10 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
     func_80024730(pAnimTask);
     g_FlagTimerWorkListAdds = savedWorkListAdds;
     return pTarget;
-}
-*/
+}*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023B84);
+
+
 
 
 // (SUPERSEDED by the ROUND 639 note above the stub: 89.50%, 1108 bytes / 277 insns, instruction
