@@ -307,44 +307,49 @@ typedef struct {
     /* 0x25BD */ u8 unk25BD[3];
 } MenuDressingRoomRowBlock; // Size: 0x25C0
 
-/* Best: 91.18% (1412 bytes = retail's exact size, 353 insns = retail's 353),
-// 68 differing lines: a callee-saved permutation plus one displaced block.
-// Sets up one dressing-room row: mode 1 appends the row's digit quads from the
-// texture atlas (g_MenuRowDigitTextureIds is a u8 [13][5] of texture ids, 0xFF =
-// skip, one quad per digit at x = 0xD4 + i*0x10), mode 2 renders `value` as three
-// glyph codes into the row's 0x28 x 0xD texture cell, uploads it, sets the number
-// MenuString's quad and the value's POLY_G4 bar, then flags the row.
-// Facts measured, all worth keeping:
+// Best: 88.88% (1416 bytes / 354 insns against retail's 1412 / 353: ONE instruction over).
+// ROUND 648 redo lane, re-measured live from this exact body. Read this before touching it:
+// - THE OLD 91.18% NOTE WAS A FUZZY ARTIFACT. The body that scored 91.18 emits the bar
+//   POLY_G4 stores in a different ORDER from retail: it writes x2 (0x21E8) first and y2
+//   (0x21EA) sixth, while retail's .s writes them strictly x0,y0,x1,y1,x2,y2,x3,y3
+//   (0x21D8, 0x21DA, 0x21E0, 0x21E2, 0x21E8, 0x21EA, 0x21F0, 0x21F2, in that address
+//   order). A permuter run moved that x2 store to the head of the group and objdiff went
+//   88.88 -> 91.18 because two stores then happened to align; the order is retail's exact
+//   inverse, so 91.18 can never link. This body has retail's store order - trust the
+//   instruction order, not the percentage, on this function.
+// - THE ONE EXTRA INSTRUCTION is a nop after the y0 store's `lw v1,0x308(a0)`. Retail fills
+//   that load slot with the y0 constant (`addiu a2,s1,0x23`, s1 = slot*FONT_LETTER_HEIGHT);
+//   this body has already spent it one statement earlier (it fills store 1's delay slot
+//   with it, where retail puts `ori t0,zero,0xD4`). So sched2 must not hoist the y0 add
+//   past the first store.
+// - REGISTER HAND-OUT: retail keeps 0x10A in a3 and y0 = slot*13+0x23 in a2; this body has
+//   0x10A in a2 and y0 in a1. Related: retail's bar-width chain (sll/addu 3x, sll/subu
+//   0xd8, sll, multu 0xD1B71759) sits ~15 insns earlier, right after the numberStrings x2
+//   store, with mfhi/srl at the x3 store (the width lands in s3, the dying `value`); this
+//   body runs the whole chain at the third bar store. Those three are one allocator
+//   decision, not three.
+// - `li s2,0xD4` (mode 1's x) is emitted at the arm head here and AFTER the slot*5 /
+//   slot*3 / slot*13 preheader chains in retail.
+// Facts worth keeping (measured, not guesses):
 // - the dispatch is a `switch (mode)`: only the switch gives retail's
 //   `beq a1,1 / li v0,2 / beq a1,v0 / lui v0,magic / j epilogue / nop`.
-// - digitCodes is a u8[8] written at 0,2,4 with the high bytes zeroed FIRST in the
-//   order 5,3,1 (gcc emits the three sb in reverse source order; the last lands in
-//   the mode test's delay slot).
-// - `if (tens != 0 || digitCodes[0] != 0)` is literally what retail tests (it
-//   reloads the hundreds byte and compares to zero), even though 0xC3 is nonzero
-//   too, so the all-blank arm is unreachable. Do not "fix" it.
+// - digitCodes is a u8[8] written at 0,2,4 with the high bytes zeroed FIRST in the order
+//   5,3,1 (gcc emits the three sb in reverse source order; the last lands in the mode
+//   test's delay slot).
+// - `if (tens != 0 || digitCodes[0] != 0)` is literally what retail tests (it reloads the
+//   hundreds byte and compares to zero), even though 0xC3 is nonzero too, so the all-blank
+//   arm is unreachable. Do not "fix" it.
 // - the bar width is `0xD4 + (5400 * value) / 10000`; `value * 54 / 100` folds to a
 //   different multiply chain (measured with cc1_probe).
-// - the row state bytes ARE struct accesses: as `[slot]` on the struct the three
-//   byte stores come out right (base + slot, one addu, g_Menu reloaded per
-//   statement because the intervening stores may alias it).
-// ROUND 646 CLOSED 80.32 -> 91.18 with ONE lever: the prim quad is indexed as
-// `(strings[slot].polys + g_Menu->renderContext)`, not `polys[g_Menu->renderContext]`.
-// The index form makes cc1 sum the two scaled indices first and add the base last
-// (16 stores, 189 differing lines); the pointer form gives retail's
-// (base + slot*stride) then + context*0x28 order in all 16 stores and drops the 3
-// extra instructions. Same for the bars: 2-D `bars[slot][ctx]` -> `(bars[slot] + ctx)`.
-// misc6's MenuSetSubMenuChoiceStringVertices carries the same lever.
-// The permuter (2 runs, 2931 iterations) then moved the bars' x2 = 0xD4 store to the
-// head of the bar group: 88.88 -> 91.18. Same value written to two addresses, so the
-// reorder is semantically inert, but it is still raw statement order.
-// Residual (68 lines, nothing structural left): (1) the 0x10A constant goes to a2
-// here and a3 in retail, y0 to a1 vs a2, i.e. a rotated {0x10A/y0/0x80/0x82}
-// a1-a3 hand-out; (2) retail emits the bar-width chain (lui t1 0xd1b7 / multu /
-// mfhi / srl between the 6th and 7th numberStrings stores) where this body emits it
-// after MenuSetStringPrimitives, splitting the lui/ori pair across the store group;
-// (3) `li s2,0xD4` (the mode-1 x initialiser) is emitted at the arm's head here and
-// after the slot*13 chain in retail.
+// - the prim quad must be spelled `(strings[slot].polys + g_Menu->renderContext)`, not
+//   `polys[g_Menu->renderContext]`: the index form sums both scaled indices first and adds
+//   the base last (16 stores, +3 insns). Same for the bars. A `barRight` local for the bar
+//   width measures worse (87.83) - do not re-try it.
+// - the row state bytes ARE struct accesses: as `[slot]` on the struct the three byte
+//   stores come out right (one addu, g_Menu reloaded per statement).
+// - gcc-2.7.2 and 2.7.2-cdk both reject this unit's own .i, so the 2.6.0 preset is pinned
+//   by compilability.
+/*
 void func_801E1544(u8 slot, u8 mode, u8* pWorkspace, u32 value) {
     u8 digitCodes[8];
     u8 text[8];
@@ -407,11 +412,11 @@ void func_801E1544(u8 slot, u8 mode, u8* pWorkspace, u32 value) {
             0x10A + ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].width;
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->y3 = slot * FONT_LETTER_HEIGHT + 0x2C;
         MenuSetStringPrimitives(&((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot], slot, 0x80, 0x82);
-        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x2 = 0xD4;
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x0 = 0xD4;
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->y0 = slot * FONT_LETTER_HEIGHT + 0x23;
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x1 = 0xD4 + (5400 * value) / 10000;
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->y1 = slot * FONT_LETTER_HEIGHT + 0x23;
+        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x2 = 0xD4;
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->y2 = slot * FONT_LETTER_HEIGHT + 0x2B;
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x3 = 0xD4 + (5400 * value) / 10000;
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->y3 = slot * FONT_LETTER_HEIGHT + 0x2B;
@@ -421,6 +426,8 @@ void func_801E1544(u8 slot, u8 mode, u8* pWorkspace, u32 value) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E1544);
+
+
 
 void MenuBuildDressingRoomRows(u8 slot) {
     RECT rect;
