@@ -1490,6 +1490,15 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
 // round should start from the two-barrier body and attack the per-arm tails' constant placement
 // (retail hoists each arm's X constant to the arm head and puts the Z constant's lui in the
 // ViewRotationY load delay slot) rather than the merge count, which is now retail's.
+// Round 662 re-measured live: 83.15% / 1604 bytes / 401 insns against retail's 1672 / 418, the same
+// two residuals. Two new measured shapes, both dead: (1) hoisting each arm's constants into
+// source locals declared at the arm head (`s32 posX = 0x1379000; s32 height = 0x320000;` in
+// cases 1/5/7/9/10, used for the double store and for unk5C+CameraHeight) is BYTE-IDENTICAL to
+// the literal spelling - sched2 already materialises those lui/ori at the arm head, so the
+// register each constant gets is allocation-side, not source-side; (2) round 643's two-barrier
+// body reproduced exactly (82.29 / 1648 / 412, 315 lines) and adding those locals on top of it is
+// WORSE (82.00 / 1644 / 411): retail's block count alone does not buy the register map back.
+// Park, best stays the 83.15 body.
 /*
 s32 func_800828DC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -1691,8 +1700,10 @@ s32 func_800828DC(s32 index) {
     D_8009BD42[0] = D_8009BD42[0] + shake;
     D_8009BD4A = D_8009BD4A + *(volatile u16 *)(pScratch + 0xA2);
     return 1;
-}*/
+}
+*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800828DC);
+
 
 
 
