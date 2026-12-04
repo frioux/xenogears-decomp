@@ -733,9 +733,29 @@ typedef struct {
 // separate D_800D2CA4 clear (81.05), volatile DECLARATION of g_BattlePrimStartIndex
 // (79.70, breaks a neighbour), -O1 (77.11), -O3 (compile fails), gcc 2.7.2 (80.54),
 // cdk (73.77), -G0 (compile fails) - the preset XenoBattle260 is right.
+// PARKED 86.54% (round 633, 1732 bytes / 433 insns against retail 1756 / 439, 264 differing lines).
+// Round 633 measurements, all from this body:
+// 1. The prim quad block's row pointer WANTS THE OFFSET-FIRST CAST SUM, not the subscript:
+//    '((BattleScrollRowQuad*)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) + (u32)g_BattleGraphicsWork))->x0'
+//    gives retail's INDEX-FIRST 'addu a0,a0,a3' and puts the row pointer in $a0 where the
+//    pDraw->rows[...] subscript gives base-first and $a1 (that body scores 86.61 / 288 lines:
+//    higher percentage, worse structure - objdiff is not monotone here, judge by the line diff).
+// 2. (u16)(origin + 0x10) FINALLY PUTS THE +0x10 ON THE ORIGIN the way retail has it
+//    ('addu v1,v1,16' then the idx*0x60 sum, against the folded 'idx*0x60 + 16'), and it also
+//    flipped the block's load order to retail's (queue BEFORE work) and freed $a2/$a0 -
+//    280 -> 264 differing lines. x0 and x2 both need it; x1/x3's constant-last form was
+//    already retail's. A bare 'origin + 0x10 + idx*0x60' reassociates onto the idx*0x60 side.
+// REMAINING (the whole residual): the origin value and the idx*0x60 sum are MIRRORED -
+// retail holds the origin in $v0 and idx*0x60 in $v1, this body holds origin in $v1 and
+// recomputes actorIdx*3 into $v0 after the lhu (retail computes actorIdx*3 BEFORE the lhu).
+// That mirror is lever b-a-dying-temp-result-is-tied-by-local-alloc (both operands die at the
+// load/add, so local-alloc picks the tie), and it also parks the y-constant in $t1 where
+// retail reuses $a1. Also still open: retail's per-quad 'lui/lw g_BattlePrimStartIndex'
+// sits before the row sum with the ori in its load-delay slot.
+// Permuter: not run, body is 86% (the rule is 99%+). Preset confirmed 2.6.0 XenoBattle260:
+// 2.7.2 80.54, cdk 73.77, -G0 and -O3 do not compile, -O1 77.11.
 /*
 void func_80071B94(u8 arg0) {
-    BattleDrawWorkBlock *pDraw;
     u8 *pClear;
     u8 *pFlags;
     s32 offset;
@@ -788,23 +808,30 @@ void func_80071B94(u8 arg0) {
         for (j = 0x1C; j >= 0; j -= 4) {
             D_800C3D1A[j] = 0;
         }
-        pDraw = (BattleDrawWorkBlock *)g_BattleGraphicsWork;
-        pDraw->rows[*(volatile s32 *)&g_BattlePrimStartIndex].x0 =
-            g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] + 0x10 +
+        ((BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
+            (u32)g_BattleGraphicsWork))->x0 =
+            (u16)(g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] + 0x10) +
             g_BattleCommandQueue->actorIndex * 0x60;
-        pDraw->rows[*(volatile s32 *)&g_BattlePrimStartIndex].y0 = 8;
-        pDraw->rows[*(volatile s32 *)&g_BattlePrimStartIndex].x1 =
+        ((BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
+            (u32)g_BattleGraphicsWork))->y0 = 8;
+        ((BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
+            (u32)g_BattleGraphicsWork))->x1 =
             g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] +
             g_BattleCommandQueue->actorIndex * 0x60 + 0x28;
-        pDraw->rows[*(volatile s32 *)&g_BattlePrimStartIndex].y1 = 8;
-        pDraw->rows[*(volatile s32 *)&g_BattlePrimStartIndex].x2 =
-            g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] +
-            0x10 + g_BattleCommandQueue->actorIndex * 0x60;
-        pDraw->rows[*(volatile s32 *)&g_BattlePrimStartIndex].y2 = 0x20;
-        pDraw->rows[*(volatile s32 *)&g_BattlePrimStartIndex].x3 =
+        ((BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
+            (u32)g_BattleGraphicsWork))->y1 = 8;
+        ((BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
+            (u32)g_BattleGraphicsWork))->x2 =
+            (u16)(g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] + 0x10) +
+            g_BattleCommandQueue->actorIndex * 0x60;
+        ((BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
+            (u32)g_BattleGraphicsWork))->y2 = 0x20;
+        ((BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
+            (u32)g_BattleGraphicsWork))->x3 =
             g_BattleSlotScreenOrigins[g_BattleSlotPageIndex * 3 + g_BattleCommandQueue->actorIndex] +
             g_BattleCommandQueue->actorIndex * 0x60 + 0x28;
-        pDraw->rows[*(volatile s32 *)&g_BattlePrimStartIndex].y3 = 0x20;
+        ((BattleScrollRowQuad *)(*(volatile s32 *)&g_BattlePrimStartIndex * sizeof(BattleScrollRowQuad) +
+            (u32)g_BattleGraphicsWork))->y3 = 0x20;
         g_BattleGraphicsWork[0x6414] = g_BattlePrimStartIndex;
         g_BattleGraphicsWork[0x6415] = 1;
         if ((g_BattleSlotEntries[g_BattleCommandQueue->actorIndex].flags & 0x2080) == 0 &&
@@ -853,6 +880,8 @@ void func_80071B94(u8 arg0) {
     g_BattleCountdownsEnabled = 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80071B94);
+
+
 
 
 
