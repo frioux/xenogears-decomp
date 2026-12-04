@@ -1051,6 +1051,14 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
 // whole register file to g_BattleDebugSavedSp, and its sibling func_8008BB00 puts the ADDRESS and the value
 // both in $t0 ('lui $t0,%hi(g_BattleDebugSavedSp)' / 'lw $t0,%lo(g_BattleDebugSavedSp)($t0)'), which no cc1 in tools/
 // emits. So the lever's 'suspect the unit preset' branch does not apply and neither does a probe.
+// Round 641 redo: un-parked and re-measured 97.50 / 32 bytes / 8 insns (retail 32 / 8); the ONLY residual
+// is the load temp, retail $t0 against our $v0, at both loads and both stores.
+// Re-measured this round on the cdk -G0 combination the notes never recorded as tried: gcc-2.7.2-cdk --gp -G0
+// gives 76.25 (its at-free store form replaces the lui $at), and gcc-2.6.0 gives 97.5 - the same $v0 body.
+// So the pair of presets is closed too: -G8/2.6.0/2.7.2 land on $v0, cdk -G0 on a different shape entirely.
+// The wall stays the round-606 one: a call-free single-block leaf never reaches global_alloc, local-alloc's
+// scan takes the lowest free general register (every cc1 here starts at $2), and retail's $t0 is the region
+// author's or its allocator's choice. Do not give this function another lane.
 /*
 void func_8008BB1C(Misc14Entry *pSrc) {
     u32 value;
@@ -1061,6 +1069,8 @@ void func_8008BB1C(Misc14Entry *pSrc) {
     g_BattleDebugSavedArg = value;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB1C);
+
+
 
 
 
