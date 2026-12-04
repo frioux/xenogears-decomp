@@ -327,6 +327,28 @@ extern VECTOR g_CameraEye;
 //     base in a register" has no flag behind it either.
 // (4) lever shared-pseudo-split: a second local assigned the same constant and used only
 //     AFTER the jal is 62.01 too - gcc folds it exactly like the first.
+// ROUND 667 (redo lane): re-measured 91.81% / 408 bytes / 102 insns vs retail 103 (the
+// note above is current, nothing stale). Two new results, both closing classes:
+// (1) a mem_addr LOCAL (the note's mem_addr test was a parameter, which is a different
+//     pseudo class) is 62.01% / 520 bytes / 130 insns - byte-identical to the u_char*
+//     local, so an integer-typed base folds exactly like a pointer one. Every
+//     non-address-taken local form now measures 62.01 or 60.95.
+// (2) THE STRUCTURAL FACT the earlier notes missed, and it explains the whole function:
+//     retail's negative displacements are exactly the neighbouring camera globals -
+//     -0x104 = g_CameraEye.vx, -0xF4 = g_CameraAt, -0xE0 = g_CameraUp.vy,
+//     -0xD4 = g_CameraEye2, -0xC4 = g_CameraAt2, -0xA4 = g_FieldCameraShakeOffset,
+//     -0x50 = g_FieldCameraMode - so 0x800AF880..0x800AFA44 is ONE source object and
+//     retail's base 0x800AF984 is that object + 0x104. gcc cannot derive a disp of
+//     -260 from two distinct symbol_refs, so the base has to be a single pointer value
+//     (u_char* or member address) whose pseudo the frontend keeps; only that explains
+//     `sw zero,-260(s0)` next to `sw zero,%lo(g_CameraEye+4)($at)` in the same body.
+//     That is why no spelling with the named globals can produce these bytes, and why
+//     the residual is exactly one register plus one instruction: 2.7.2's cse folds
+//     every constant-valued local pseudo into the store address, and the only pseudo
+//     it cannot fold is an address-taken (MEM) one, which lives in the frame and costs
+//     `sw a0,16(sp)`/`lw v0,16(sp)` around the jal (frame 0x20 vs retail's 0x18).
+//     Closes the "typed struct spelling might form the base" idea: any typed spelling
+//     emits absolute %lo accesses for the same reason.
 /*
 void func_8007254C(void) {
     u_char* pCam = (u_char*)&g_CamInterpolation;
@@ -394,6 +416,8 @@ void func_8007254C(void) {
     *(s16*)(pCam - 0x24) = 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_8007254C);
+
+
 
 
 
