@@ -335,6 +335,14 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800731F8);
 // (REG_ALLOC_ORDER starts at $v0), retail's $t0 is a compiler-version
 // difference: the class levers.md 'o-281-is-not-an' already closes for this
 // unit. No permuter run (below 99%).
+// Round 635: re-measured 98.75% / 32 bytes / 8 insns (retail's exact size and
+// count); the residual is still only the load temp, retail `lw t0,0(a1)` /
+// `sw t0,0(a0)` against our `$v0`. One more distinct shape measured identical
+// this round: a loop-top `u32 v` staged load (`v = *p1; p1++; *p0 = v;`) also
+// emits `lw v0`. levers.md 'o-281-is-not-an' plus round 595's ten-spelling
+// cc1_probe census already close this class for the unit, and prodding gcc
+// 2.8.1/2.6.0/cdk is ruled out there too, so this is local_alloc's first-free
+// caller-saved pick. Below 99% so no permuter run.
 /*
 void func_800732AC(u32 *p0, u32 *p1, s32 n) {
     n += (s32)p1;
@@ -345,6 +353,8 @@ void func_800732AC(u32 *p0, u32 *p1, s32 n) {
     } while ((s32)p1 != n);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800732AC);
+
+
 
 extern BattleEffect *BattleEffectCreateWorkKind(s32, s32);
 extern void BattleEffectAllocEntries(BattleEffect *, s32);
