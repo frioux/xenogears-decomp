@@ -321,28 +321,34 @@ extern s16 g_FieldWalkmeshTriCount;
 extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pNormal);
 extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
 
-// PARKED 82.19%: 656 bytes / 164 insns against retail 664 / 167, presets ruled out.
-// Residual is the tail's allocator tie: retail runs pActor in $a1 and the normals base in
-// $a0, this body has pActor in $a0 and the base in $a1, so every tail addu and every
-// store through the actor is mirrored (177 differing lines).
-// NEW 82.04 -> 82.19: the normals reads spelled as an offset-first cast sum,
-// ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vx, give retail's
-// index-first addu v1,v1,a0 where the plain subscript is base-first (lever
-// c-offset-first-sum-cast-flips-a-local-array-slot).
-// Measured dead in this round: a VECTOR* pNormal local for the three reads (77.90, 660
-// bytes / 165 insns); an s32 local for the tail curYPos read (byte-identical, still lhu
-// where retail has lh); -G0 82.19 identical; -O3 82.19 identical; gcc-2.7.2-cdk 82.27.
-// Kept from earlier rounds: the empty do-while between the curTriNormal stores and the
-// matrix stores (a block boundary, bought the normals base $a2 -> $a1; the same barrier
-// between the pActor load and the normals reads is worse, 76.43, pActor lands in $v1);
-// one pFieldActor local shared by the t[1] and t[2] pairs (81.28 -> 82.04); and the
-// (FieldActor*)(offset + (s32)g_FieldActors) cast sum, which is what produces retail's
-// index-first addu (lever c-cast-sum-with-the-offset-term-first-flips-a-global-pointer-base).
-// Earlier dead ends: no pActor local (byte-identical); per-pair &g_FieldActors[idx] 80.22;
-// plain subscript 82.77 but 700 bytes / 175 insns; pointer do-while over &points[i] 77.55;
-// presets 2.6.0 77.34 / cdk -G8 79.80; m2c's draft agrees with this structure. The
-// t[1]/t[2] stores come out t[2] first because gcc sinks the points[walkmeshId].vy load
-// past the first pair.
+// PARKED 82.19%: 656 bytes / 164 insns against retail 664 / 166 (the .s carries 167
+// lines because the trailing nop after jr sits outside .size).
+// THE SIZE DELTA IS NOW FULLY ACCOUNTED (round 653). Retail forms the g_FieldActors base
+// THREE times, once per matrix pair (lui/lw/addu = 9 insns), and has no nop after the
+// `lw v0,8(v0)` that feeds curTriNormal.vz; this body forms the base twice and carries
+// that nop, i.e. +3 -1 = +8 bytes = retail's 664. Confirmed by adding a third
+// `pFieldActor = (FieldActor*)(offset + (s32)g_FieldActors);` before the t[2] pair: 167
+// insns / 668 bytes exactly, but 81.43% (restoring the third form reorders the store
+// groups and costs more alignment than it buys), so the third form alone is not a win.
+// THE REMAINING RESIDUAL IS ONE MIRRORED CALLER-SAVED PAIR: ~140 of the 177 differing
+// lines are retail's pActor in $a1 / &normals[0] in $a0 against this body's mirror. Per
+// lever a-mirrored-caller-saved-pair-inside-one-block-is-local-allocs-qty-order the only
+// handle is the pair's live ranges; the next step is a -dg dump of this body's
+// dispositions/preferences for the &normals base and the pActor pseudo, before any more
+// spelling. Measured dead in round 653: VECTOR* pNormal = normals assigned before pActor
+// (77.90); pActor assigned before the FieldActorGetWalkmeshTriMaterial call and used as
+// its argument (80.18, pushes pActor into a saved register across the call); a second
+// empty do-while between the t[1] and t[2] pairs (81.10); the six matrix stores as
+// standalone offset-first cast sums, no pointer local (79.78 / 704 bytes / 176 insns).
+// Kept from earlier rounds: the cast-sum with the offset term first (that is what gives
+// retail's index-first addu), the shared pFieldActor local, the empty do-while between
+// the curTriNormal stores and the matrix stores (a block boundary that buys the normals
+// base $a2 -> $a1). Measured dead earlier: no pActor local (byte-identical); an s32 local
+// for the tail curYPos read (byte-identical, still lhu where retail has lh); -G0, -O3
+// and gcc-2.7.2-cdk all identical or worse (82.27 best); presets 2.6.0 77.34, cdk -G8
+// 79.80; per-pair &g_FieldActors[idx] 80.22; plain subscript 82.77 but 700 bytes / 175
+// insns; pointer do-while over &points[i] 77.55. The t[1]/t[2] store groups come out
+// t[2]-first because gcc sinks the points[walkmeshId].vy load past the first pair.
 /*
 void func_8009E574(s32 nX, s32 nY) {
     VECTOR normals[4];
@@ -404,6 +410,8 @@ void func_8009E574(s32 nX, s32 nY) {
     pActor->scriptFlags.flags = (pActor->scriptFlags.flags & ~0x40000) | 0x400000;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009E574);
+
+
 
 
 
