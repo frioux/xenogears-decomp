@@ -819,6 +819,7 @@ extern FieldPlayerActorPartySlotView g_FieldPlayerActorPartySlot;
 //    (3) 93.52 -> 93.59 (1616 bytes, +8 over the typed form, 205 lines): the step group spelled as an ADDRESS-OF ('*(s32*)&g_FieldSpriteUpdateRing[idx].step.x/.y/.z') makes cc1 compute the address instead of folding the displacement, so it emits retail's inline 'lui t1,%hi(D_800B1510); addiu t1' form - but ONCE PER ACCESS (addends 0x20/0x24/0x28 are three different constant expressions) where retail CSEs ONE la of sym+0x20 and uses lw 0/4/8, so it is still 5 insns short and the allocator moves pFieldActor from s1 to s4.
 //    MEASURED this round and worse: the same address-of idea with ONE shared constant base ('((IVEC3*)((u8*)&g_FieldSpriteUpdateRing[0].step + idx*0x48))->x/y/z' three times, 405 insns) 92.71 / 264 lines; a 'u8* pStep = (u8*)&g_FieldSpriteUpdateRing[0].step;' local + word stores 90.51 (gcc hoists the la and the reversed store order kills it); the typed 'pRing[idx].step.x' form (realistic C, 1608 bytes) 93.52.
 //    WHAT REMAINS is one unresolved shape plus allocation: retail's normal group is 2 insns/access off a PREHEADER la of sym+0x30 in fp (this body: 2 insns/access off s7 = g_FieldSpriteUpdateRing with disp 0x30/0x34/0x38, so equivalent) but its step group is 2 insns/access off ONE per-iteration la of sym+0x20 in t1, and no spelling found yet produces one shared constant base with per-access index re-evaluation. The buddy function func_80081C54 (same ring, write direction) has the mirror-image park at 93.17.
+// R665 93.59% (1616 bytes / 404 insns; retail 1636 / 409) - unchanged from R632 after unpark+re-measure. The whole 5-insn deficit is now located exactly, and it is two retail-only address forms, not a spelling of a load: (a) +3 in the prologue block - retail emits 'addiu sp,sp,-96 / lui v1 / addiu v1,%lo(g_FieldPlayerActorPartySlot) / <10 saves> / lh v0,0(v1) / nop / beqz / nop', i.e. a real la into a register plus both delay-slot nops, while this body gets the maspsx macro form 'lui v0 / lh v0,0(v0)' scheduled ABOVE the frame adjust with the saves filling both slots; measured this round: taking the address into a source pointer ('FieldPlayerActorPartySlotView* pPartySlot = &g_FieldPlayerActorPartySlot; if (pPartySlot->value != 0)') is BYTE-IDENTICAL to the field form (cc1 folds it back to the symbolic MEM), 93.59 / 404 / 1616; (b) +2 in the step group - retail la's D_800B1510 (ring+0x20) into t1 ONCE per iteration because fp is its last callee-saved register and holds ring+0x30 (the normal base), while this body holds the whole table base in s8 so both groups are 2 insns/access off displacements. Getting (b) needs TWO base registers to be live so one is rematerialised, which no measured spelling does (R632: address-of forms 90.85-93.52, shared-constant-base 92.71).
 /*
 void func_800815F0(void) {
     FieldActor* pFieldActor;
@@ -967,6 +968,8 @@ void func_800815F0(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800815F0);
+
+
 
 
 
