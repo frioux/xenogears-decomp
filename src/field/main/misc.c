@@ -934,6 +934,30 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800888A4);
 // load-delay slot retail fills with sw ra is a *cc1 stream order* fact, not an assembler one.
 // Also measured dead this round: reading g_FieldCurActorIndex into an s32 local first (identical
 // output, 88.92%). 432 vs 428 bytes, so the function cannot link until that one instruction goes.
+// Round 644: THE HEAD IS CLOSED BY THE BLOCK-BOUNDARY LEVER. An empty 'do { } while (0);'
+// placed between the pSpriteData load and the first FieldScriptVMGetArgument read takes this body
+// from 432 bytes / 108 insns (the extra hoisted 'li a0,1' plus a nop in the first jal's slot, the
+// 4-byte gap every earlier round called a cc1 wall) to retail's EXACT size: 428 bytes / 107 insns,
+// and the first jal's delay slot now holds retail's 'ori a0,1' instead of a nop. So the head was
+// never a cc1 ordering fact - it was sched2 filling the 'lw g_FieldCurActorIndex' load-delay slot
+// with that li, and a barrier between the two statements stops it. Score 86.58% (the 50 differing
+// lines are register names); the old 432-byte body scored 88.92 but cannot link at all, so this
+// one is the park.
+// REMAINING, all in the tail's last block, and it is the same wall the 88.92 body had:
+//   retail  lw v1,304(a2) / lw a0,300(a2) / lhu v0,204(a2) ... sw 304(a2) / sh 204(a2) / sw 300(a2)
+//   here    lw a0,300(a1) first, sw 300(a1) in the middle, then 304/204
+// i.e. retail starts the flags130 chain, this body starts the flags12C chain, whatever the
+// statement order. Coupled to the register: retail keeps the actor in a2 with a3 = 0xF007FFFF and
+// a1 = 0xFFFCFFFF free, this body has the actor in a1 and the mask in a2 (the actor has 8 uses in
+// one block, so local-alloc gives it the lowest free register - see the sibling func_800888A4's
+// note). Measured this round, all reverted: writing every tail use as
+// 'g_FieldScriptVMCurActor->...' instead of the local (cse2 makes it byte-identical, 86.58), and a
+// barrier before 'scriptInstructionPointer += 9' to force retail's store order (81.94 / 428,
+// 66 differing lines - the split costs the constant sharing). Also visible after the barrier: the
+// prologue's 'addiu sp,sp,-40' now sits after the index load here and first in retail, and
+// 'move a0,s4' left the SpriteAllocClutRect delay slot for the 'move a2,zero' - both reorg
+// placements that moved when the barrier went in. Next: the actor register (a1 -> a2) is the whole
+// remaining score; find a spelling that makes two pseudos busy in that block when local-alloc runs.
 /*
 void func_800889BC(void) {
     SpriteData* pSpriteData;
@@ -944,6 +968,7 @@ void func_800889BC(void) {
     ActorData* pCurActor;
 
     pSpriteData = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
+    do { } while (0);
     type = FieldScriptVMGetArgument(1) & 0xF;
     value = ((FieldScriptVMGetArgument(1) >> 4) << 8) + FieldScriptVMGetArgument(3);
     type2 = FieldScriptVMGetArgument(5) & 0xF;
@@ -962,6 +987,8 @@ void func_800889BC(void) {
     pCurActor->flags12C_0x10 = 2;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800889BC);
+
+
 
 
 // Start of particle handlers
