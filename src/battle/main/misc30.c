@@ -578,6 +578,15 @@ void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code) {
 // residual's shape - the three clusters are one $s0/$s1 pair rotation in the archive arm, two
 // lui emission orders, and the A8/AC or-side mirror, each of which the notes above measured from
 // both ends. Do not re-open this function without a new lever.
+// ROUND 659 (park lane) re-measured the same body: 98.72%, 1576 bytes = retail's exact size, 128
+// differing lines (round 645 counted 126), and every one is a register mirror: the head's and the
+// 0xFB/0xFC arms' lui order, the slotAnimIds site's or side, the code>=0x10 arm's two flag loads,
+// the archive arm's $s0/$s1 pair, the two func_800BC460 mask operands, plus the jtbl operand that an
+// owning unit always shows. One spelling not tried before was measured and reverted: a block-scoped
+// copy 's32 animId = code;' at the head of the code<0x10 arm feeding both SpritePlayAnimation calls
+// is BYTE-IDENTICAL to this body (copy propagation coalesces it back into the switch variable), so
+// retail's 'move s0,s1' at that arm's entry is the allocator splitting the row code across the block
+// boundary, not a source-level local. Parked again; this body is still the ceiling.
 /*
 void func_800B9508(BattleActorSprite* pSprite) {
     BattleActorSprite* pTarget;
