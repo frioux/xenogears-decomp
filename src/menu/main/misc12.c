@@ -190,6 +190,10 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E6CFC);
    prim buffer base in a local pBuf assigned with the counter store is 55.51 / 564 / 141 (it
    is hoisted into s6 across the call and the frame grows to 0x44). -O3 screens identical at
    88.75, so the residual is not an -O level. Park stays closed.
+   Round 664 (park lane): un-parked and re-measured 88.75 / 608 / 152 exactly as below - same
+   instruction count and byte count as retail, so the residual is still only operand order
+   and register names. No new spelling spent: twin_for.py's only twin is the 0.61-shape
+   MenuDrawSlotResourceSprites, whose full port is measured below at 82.57 / 612.
 void func_801E6CFC(u8 index, u8* pEntry) {
     u8* pPrims;
     s32 primOffset;
@@ -452,6 +456,15 @@ void MenuUpdateCharacterWindow(s32 arg0, u_char arg1) {
 // this cc1: an addend-0 pointer folds to $at (right size, wrong store form), a nonzero-addend
 // struct member keeps the register store but lets gcc derive the siblings from one `la`
 // (89.73, 3 insns short). Nothing left to try by hand.
+// Round 664 (park lane): un-parked and re-measured 89.73% / 892 bytes / 223 insns against
+// retail's 904 / 226 - unchanged. The 3-insn gap, counted: retail materialises THREE
+// independent 2-insn la's (&D_801EA8E4 -> s0, &D_801EA8C4 -> s1, &D_801EA8EC -> s0 again)
+// plus addiu s7,s0,2 for the loop's y store = 7 insns; the one-struct spelling below gives
+// la + addiu clutRect(s5+8) + addiu clut(s5-32) and stores y as 2(s5) = 4. No base choice
+// fixes it: whichever member sits at addend 0 folds to an $at store (the 87.46 body), and
+// the other two are always derivations of the one la. The hybrid left open above (struct
+// for the rects + a separate D_801EA8C4 extern) is 224 insns by construction - one la +
+// one addiu + one la - so it cannot reach 226 and was not spent.
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E78C8);
 // Round 628 redo. The old body re-measures 84.42% / 948 bytes / 237 insns; the one
 // below is 89.73% / 892 / 223 against retail's 904 / 226 (XenoMenu260, gcc-2.6.0).
