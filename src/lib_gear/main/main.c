@@ -4587,7 +4587,7 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
 void func_801E5D44(Model* pModel, s32 arg1, s32 arg2) {
     ModelScriptCommand* pCmd;
     ModelScriptCommand* pCommand;
-    ModelScriptCommand* pArm;
+    ModelScriptCommand* pJointCommand;
     Temp8* pSource;
     s16* pColorMatrix;
     s16 (*pInterpolate)(s16, s16, s16);
@@ -4614,21 +4614,21 @@ void func_801E5D44(Model* pModel, s32 arg1, s32 arg2) {
                 break;
             case 2:
                 if (pCmd->unk4 != 0) {
-                    pArm = pCmd;
+                    pJointCommand = pCmd;
                     if (pCmd->index < 2) {
                         if (pCmd->unk5 != 0) {
                             g_LibGearModelOffsets[pCmd->index].modelIndex = -1;
                         } else {
                             g_LibGearModelOffsets[pCmd->index].modelIndex = pModel->modelSlot;
                         }
-                        g_LibGearModelOffsets[pArm->index].jointIndex = pArm->flags;
-                        D_801E8644[pArm->index + 1] = pArm->unk7 * 16;
-                        D_801E8644[pArm->index + 4] = pArm->payload.joint.unk8 * 16;
-                        D_801E8644[pArm->index + 7] = pArm->payload.joint.unk9 * 16;
-                        g_LibGearModelOffsets[pArm->index].x1 = pArm->unkA;
-                        g_LibGearModelOffsets[pArm->index].y1 = pArm->unkC;
-                        g_LibGearModelOffsets[pArm->index].z1 = pArm->unkE;
-                        g_LibGearModelOffsets[pArm->index].inUse = pArm->unk10;
+                        g_LibGearModelOffsets[pJointCommand->index].jointIndex = pJointCommand->flags;
+                        D_801E8644[pJointCommand->index + 1] = pJointCommand->unk7 * 16;
+                        D_801E8644[pJointCommand->index + 4] = pJointCommand->payload.joint.unk8 * 16;
+                        D_801E8644[pJointCommand->index + 7] = pJointCommand->payload.joint.unk9 * 16;
+                        g_LibGearModelOffsets[pJointCommand->index].x1 = pJointCommand->unkA;
+                        g_LibGearModelOffsets[pJointCommand->index].y1 = pJointCommand->unkC;
+                        g_LibGearModelOffsets[pJointCommand->index].z1 = pJointCommand->unkE;
+                        g_LibGearModelOffsets[pJointCommand->index].inUse = pJointCommand->unk10;
                     }
                     pModel->pScriptCursor += 0x12;
                 } else {
