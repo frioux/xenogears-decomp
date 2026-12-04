@@ -2091,8 +2091,10 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
                 SpriteDestroy(pSlot->pSpriteData);
             }
             pSpriteData = SpriteAllocFromAnimFile(pAnimFile, 0x100, (s16)(spriteId + 0x1E0), texX, texY, 0x40);
-            pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
-            pActor->pSpriteData = pSpriteData;
+            {
+                FieldActor* pStore = (FieldActor*)(actorOffset + (u32)g_FieldActors);
+                pStore->pSpriteData = pSpriteData;
+            }
         } else {
             FieldActor* pSlot = (FieldActor*)(actorOffset + (u32)g_FieldActors);
             if (pSlot->spriteFlags & 1) {
@@ -2100,8 +2102,10 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
             }
             pSpriteData = SpriteAllocFromAnimFileWithClut(pAnimFile, clutIndex * 0x10 + 0x100, (s16)(spriteId + 0x1E0),
                                                           texX, texY, 0x40, clutIndex);
-            pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
-            pActor->pSpriteData = pSpriteData;
+            {
+                FieldActor* pStore = (FieldActor*)(actorOffset + (u32)g_FieldActors);
+                pStore->pSpriteData = pSpriteData;
+            }
         }
     } else {
         FieldActor* pSlot = (FieldActor*)(actorOffset + (u32)g_FieldActors);
@@ -2143,11 +2147,9 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
         pSpriteData->step.z = 0;
         pSpriteData->gravity = 0x10000;
         if (modelKind == 0) {
-            pActorData = g_FieldActors[actorIndex].pActorData;
-            pActorData->height = frameHeight * 2;
+            g_FieldActors[actorIndex].pActorData->height = frameHeight * 2;
         } else {
-            pActorData = g_FieldActors[actorIndex].pActorData;
-            pActorData->height = 0x40;
+            g_FieldActors[actorIndex].pActorData->height = 0x40;
         }
     }
 
@@ -2180,17 +2182,20 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
 
     {
         FieldActor* pSlot = (FieldActor*)(actorIndex * (s32)sizeof(FieldActor) + (u32)g_FieldActors);
-        pSlot->childMatrix.t[0] = pSlot->transformMatrix.t[0] = ((s16*)&pSlot->pActorData->position)[1];
+        pSlot->transformMatrix.t[0] = ((s16*)&pSlot->pActorData->position)[1];
+        pSlot->childMatrix.t[0] = pSlot->transformMatrix.t[0];
     }
     do { } while (0);
     {
         FieldActor* pSlot = (FieldActor*)(actorIndex * (s32)sizeof(FieldActor) + (u32)g_FieldActors);
-        pSlot->childMatrix.t[1] = pSlot->transformMatrix.t[1] = ((s16*)&pSlot->pActorData->position)[3];
+        pSlot->transformMatrix.t[1] = ((s16*)&pSlot->pActorData->position)[3];
+        pSlot->childMatrix.t[1] = pSlot->transformMatrix.t[1];
     }
     do { } while (0);
     {
         FieldActor* pSlot = (FieldActor*)(actorIndex * (s32)sizeof(FieldActor) + (u32)g_FieldActors);
-        pSlot->childMatrix.t[2] = pSlot->transformMatrix.t[2] = ((s16*)&pSlot->pActorData->position)[5];
+        pSlot->transformMatrix.t[2] = ((s16*)&pSlot->pActorData->position)[5];
+        pSlot->childMatrix.t[2] = pSlot->transformMatrix.t[2];
     }
     do { } while (0);
     pSpriteData->groundY = g_FieldActors[actorIndex].transformMatrix.t[1];
