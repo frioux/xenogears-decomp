@@ -741,6 +741,18 @@ void BattleSetTextColor(s32 arg) {
 //    pseudo and the barrier's separated constants hold at once, which no single-source spelling measured here does.
 //    NAMED RESIDUAL (unchanged): ONE missing li v0,0xff before the blue store; everything else, including the
 //    8-byte frame, both mask loads in v1/a0, the chain in v0 and the base in v1, is retail's.
+// round 662: re-measured 96.88% / 124 bytes / 31 insns on this body; three more spellings, no new best.
+//    NEW FACT: cse merges the two arms' 0xFF across the if/else, so a three-li body needs the arms' constants to differ
+//    in MODE.  A QI (u8) local in the else arm DOES buy retail's 128 / 32 but lands the MIRROR of retail - the if arm's
+//    white li is hoisted into the beqz delay slot and the else arm keeps its own li in its block (93.59%).
+//    (a) u8 blue in the if arm + u8 white in the else + a separate s32 intermediate per colour (that is what keeps
+//        BOTH mask loads; one shared color local lets gcc CSE the second load away): 96.88 / 124 / 31 - the two QI
+//        constants merge, blue's li still missing.
+//    (b) blue literal 0xFF + s32 intermediates + u8 white in the else: 87.66 / 124 / 31 - blue's li appears but in
+//        $a0, the second mask load is CSEd away, both subu's reuse the else's constant.
+//    So retail's three lis need the if arm's blue constant to sit AFTER the two loads (or reorg hoists it out) AND to
+//    differ in mode from the else's - but 255 has only QI/HI/SI and the subu forces SI, so with plain constants one
+//    pair always merges.  Unexplored: a reorg COPY (an insn left in both the delay slot and its block).
 /*
 void func_8007EE68(s32 arg) {
     s32 white = 0xFF;
@@ -759,6 +771,8 @@ void func_8007EE68(s32 arg) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EE68);
+
+
 
 
 
