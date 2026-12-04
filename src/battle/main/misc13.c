@@ -750,6 +750,31 @@ done:
 //      label rotates the WHOLE saved set (arg1 to $s5, arg0 and q down one). Neither barrier is a knob on
 //      this pair, so the mirror is not a block-structure question either.
 //   Nothing left in the spelling space for residual (1); do not re-brief without a new allocator idea.
+// PARKED 95.45%, 424 bytes / 106 insns = retail's EXACT size (read the .size). Round 636 redo:
+// un-parked and re-measured 95.45 (rounds 482/582/626 stand). Two residuals, size exact:
+//   1. the callee-saved pair is MIRRORED: retail holds arg1 in s3 and r in s4, this body the other
+//      way round (every use mirrors: srl/addu/subu/andi/addiu/return). The -dl/-dg dump (round 482)
+//      reads arg1 as pseudo 74 (9 refs / 71 insns, SI, quotient 1.52) and r as 84 (2 refs / 17
+//      insns), 3.2x apart, and the flip needs r's live range under 5 insns - closed by arithmetic.
+//   2. "andi a1,s2,0xfffc" is scheduled one slot EARLY: retail groups the three argument masks
+//      after the three sll/subu chains (sll v0,s3,0x4 / li a2,0xc8 / subu / sll s1,0x3 / andi a1 /
+//      andi a2 / andi a3), this body emits the a1 mask first. sched1 runs before regalloc, so this
+//      one is not downstream of residual 1.
+//   Measured this round, all rejected:
+//   - "u32 step = arg1;" feeding every non-division use of arg1 (the round-389 same-width copy with
+//     the other signedness): BYTE-IDENTICAL, 95.45 / 424 / 32 lines - the copy is coalesced.
+//   - "r = arg1 % 2" moved down to just above its first use, to shorten its live range: WRONG CODE
+//     (the func_80076D58 call reads r before the def) and 56.22 / 416 anyway; reverted. The call is
+//     r's first use, so there is no later position to try.
+//   - a one-iteration do-while barrier around the BattleSetPolyFT4RectH13 call (the one seam round
+//     626 did not try): 90.42 / 424 / 66 differing lines, it rotates the whole saved set (s6/s7 too).
+//   Dead already (do not retry): rounds 465-471/482/582/626 - q*0x78 into an s32 then and 0xF8, a
+//   char holding the masked value, an "n = arg1" live copy, "r = arg1 - q*2", arg1 % 2 inlined at
+//   both call sites, the three masks into s32 locals, r computed before q, the barriers around the
+//   LoadImage statement and around the SystemRenderStringEntry statement, six minutes of permuter
+//   (base 355 -> 260; both finds were the q*0x78 splits and do not transfer to objdiff).
+//   Presets: gcc-2.6.0 99.23 (the unit cannot switch: BattleBeginActorStatAnimation 93.18,
+//   BattleReleaseCharSlot 92.28, four more at 99.1-99.8), gcc-2.7.2-cdk 89.0, -O3 compile-failed.
 /*
 s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     s32 y;
@@ -782,6 +807,8 @@ s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     return arg1 + 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086028);
+
+
 
 
 
