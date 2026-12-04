@@ -1200,6 +1200,27 @@ void BattleAddPrimListToOT(POLY_FT4 *pPrim, s32 count, s32 primStart) {
 //    2.6.0 -O1 80.93 (loses the sll strength reduction; -O1 does not just turn
 //    reorg off), so 2.6.0 -O2 is the right preset and the residual really is the
 //    two reorg steals named above.
+// ROUND 643 re-measure, NEW NUMBERS: retail is 356 bytes / 89 insns (0x2E48..0x2FAC), NOT the
+//    352 this note said in rounds 442-610 - compare sizes against expected/asm before trusting them.
+//    Re-measured best body: 95.62% / 348 bytes / 87 insns, unchanged; retail loads v1 and forms the
+//    address in v0 (ours mirrors them), everything else is instruction-for-instruction.
+//    THE RESIDUAL IS ONE INSTRUCTION, and the volatile spelling pins down exactly which: with
+//    '*(volatile u8 *)&pPrim[g + prim].b0 = 0;' the body is 352 bytes / 88 insns and gets retail's
+//    sb-before-bnez slot (retail: sb zero,6(v0) / addiu s2,s2,1 / slt / bnez / nop), so the ONLY
+//    remaining delta is that reorg still steals the loop increment into the last chain's
+//    'lw vN,g_BattlePrimStartIndex' load-delay slot. Retail's 'nop' there is maspsx's load-hazard
+//    nop, i.e. retail's RTL had the load-use (addu v1,s0,v1) immediately after the lw; ours has the
+//    free addiu in that slot instead, so no nop is needed and the body is 4 bytes short. A body that
+//    keeps the increment out of that slot + the volatile store would MATCH this function (both fixes
+//    are independent and each is measured); no spelling of the counter found that does it this round:
+//    the increment is a free addiu with i dead after 'prim = i * 2', and moving it after the store
+//    needs a use of i there, which strength-reduces the loop (see next).
+//    MEASURED THIS ROUND: last store written 'pPrim[g + i * 2].b0' (with 'prim = i * 2' still at the
+//    body top for the other stores, so the shape is semantically the same body): 88.36% / 348 /
+//    87 - loop.c re-derives the doubled biv (addiu s0,s0,2, slt v0,s0,v0, frame 0x28), so 'prim' is
+//    load-bearing at EVERY store and the counter cannot be made live in the latch from source.
+//    Earlier rounds already measured dead: while-loop with i++ last (identical), s32 return, i*2+g
+//    indexes, gcc 2.7.2 (89.26), cdk, 3-min permuter (its win was wrong code).
 /*
 void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
     s32 i;
@@ -1217,9 +1238,10 @@ void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
         }
         pPrim[g_BattlePrimStartIndex + prim].b0 = 0;
     }
-}
-*/
+}*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80072938);
+
+
 
 
 
@@ -1559,6 +1581,24 @@ void BattleRenderActorValueDigits(s32 slot) {
 //    case 1's argument-load order, case 3's two stores in the opposite arms -
 //    re-read this round as retail's `beq`/`j` with `sb 204` in the jump slot
 //    against this body's `bne`/`j` with `sb 116` there), so none pays the 4 bytes.
+// ROUND 643 re-measure: 96.74% / 1316 bytes / 329 insns against retail's 1312 / 328 (measured this round
+//    from the diff header, not from the note) - one instruction LONG, so it can never link; park current.
+//    NEW THIS ROUND, and it closes the mechanism question the earlier notes left as 'the allocno is the
+//    wall': OUR 0xC00 HAS NO ALLOCNO AT ALL. The diff shows our compile emitting 'li t1,0xc00 / sw t1,32(sp)'
+//    per call, i.e. cc1 hands reload a 'store const_int' and reload invents a caller-saved scratch every
+//    time; retail's 'ori s0,zero,0xC00' + two 'sw s0,32(sp)' is a real GLOBAL ALLOCNO in a callee-saved
+//    register held across the first jal (s0 is free in case 1 in BOTH builds - retail reuses it for
+//    'sll s0,v0,1' after the second call, ours holds 'first' there only later). So no placement or type of
+//    the constant can help: gcc folds a constant through any local, the store operand stays const_int and
+//    reload owns the register. That is lever a-li-constant-is-a-reload-scratch's -dg signature, reached
+//    here from the store-operand side; the earlier rounds' block-scope / pre-loop / s16 / s32 / u32
+//    identicals are all the same fold.
+//    MEASURED DEAD THIS ROUND: case 3's arm order, rewritten as the negated 'if (*pSlotFlags != 0 &&
+//    g_BattleActorCharIds[i] != 7) { panelPending = 0; } else { panelPackageCounts = 0; }' to make both
+//    tests branch to the shared packageCounts store as retail's beq/beq pair does: 95.73% / 1332 bytes /
+//    333 insns - five instructions worse, so the current '||' form is right and residual (c) stays an
+//    ordering. Preset screen (round 610) and the three orderings (prologue save pair, case 1's arg-load
+//    order, case 3's arms) are unchanged and carry no bytes.
 /*
 void func_80073538(void) {
     s32 actorOff;
@@ -1631,9 +1671,10 @@ void func_80073538(void) {
         }
         pSlotFlags += 8;
     }
-}
-*/
+}*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80073538);
+
+
 
 
 // While the sub-image scroll is running (BattleGraphicsWork.scrollActive), the row the
