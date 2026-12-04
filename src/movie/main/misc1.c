@@ -604,6 +604,19 @@ void MovieInitDarkPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s3
 // source pStep becomes a movable and goes FIRST in that list instead (91.72 /
 // 932, or 93.34 / 880 with pStep++, both measured in round 236/473). So the slot is
 // not reachable from the source in this register budget: park, do not re-brief.
+// ROUND 656 (un-parked, re-measured live: 98.67% / 912 bytes / 226 insns, retail's
+// exact instruction multiset; 1 diff run + 1 permuter run, no new best): residual
+// unchanged from rounds 551/596/636 - the g_MovieDarkFadeSteps base group sits after
+// the whole -2 pair in the preheader and last in the latch where retail has it in slot
+// 5 of 7 / slot 4 of 6, i.e. between the -1 pair and the -2 pair in BOTH places. lever.py
+// (a-giv-init-loop-c-inserts-... plus its round-636 corollary, which was measured on
+// this very function) records the movable/insertion split as giving head-or-tail only,
+// so retail's middle slot is not a source position. NEW negative this round: the
+// permuter (3 min, base=165) returned PERMUTER_BETTER 155 = swapping the two latch
+// increments pColR += 4 / pTargetR += 4; ported and measured it is 98.71% / 912 bytes
+// but 24 differing lines against this body's 22 and it INVERTS retail's latch order
+// (s6 before s7), so it is an objdiff-fuzzy artifact, not a find - reverted, this body
+// is the best. Below 99%, so no further permuter run.
 /*
 void func_80072F98(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h) {
     s32 i;
@@ -684,6 +697,8 @@ void func_80072F98(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h)
     pPoly0->tag = (pPoly0->tag & 0xFF000000) | ((u32)pPoly1 & 0xFFFFFF);
 }*/
 INCLUDE_ASM("asm/movie/nonmatchings/main/misc1", func_80072F98);
+
+
 
 
 
