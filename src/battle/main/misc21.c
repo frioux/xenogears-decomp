@@ -2141,6 +2141,7 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2434);
 // `addiu s0,s0,2` per element, both already in the body.
 // lib_gear's identical func_801DFAC4 is parked at 79.40%. 
 // Round 617: 84.24%, 980 bytes vs retail's 968 / 245 insns vs 242 (was 80.86 at 996/249): the 5th parameter is a byte, not a word - see func_800A2434's note; a 1-byte struct parm gives retail's 'lbu t0,0x88(sp)' where 'u32 tag' gave 'lw'.
+// Round 635: re-measured 84.24%, 980 bytes / 245 insns vs retail's 968 / 242 - the parked body is still the best. Diagnosis sharpened: retail runs NINE callee-saved values (s0-s7 plus $fp: pValues, pSprites cursor, pFrame, i, numB, numA, animFlags, pTable, flagA) and spills only pPool (0x10) and pBytes (0x18, re-spilled inside the loop); we are exactly ONE value over, because we hold the pSprites parameter in $s7 AND the loop cursor in $s1 ('addiu s1,s7,0x74') where retail mutates the parameter in place ('addiu s1,s1,0x74'). That extra live value is what spills flagA to 0x38(sp) and shifts every other slot (limit 0x30 vs 0x20, countB 0x28 vs 0x20, endFrame 0x38 vs 0x30). Same class as func_800A2434 above and as lib_gear's func_801DFAC4. Measured this round, all worse: 'flags &= 1' in place on the parameter (retail's 'andi fp,fp,0x1' shape) 81.94 / 1008 / 252; gcc-2.7.2-cdk 78.70; gcc-2.7.2 78.37 - the unit's 2.6.0 preset is correct. Untried lead: retail also mutates the 3rd parameter in place ('addiu s2,s2,0x18' turns pData into the pFrame cursor) where we copy, so spelling the 3rd parameter as the u16* cursor read through ((BattleAnimData*)pFrame) casts (the func_800A2434 shape) is the next shape to measure.
 /*
 s32 func_800A2704(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData* pData, u32 flags,
                   BattleTagArg tagArg) {
@@ -2268,6 +2269,8 @@ s32 func_800A2704(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData
     return 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2704);
+
+
 
 
 
