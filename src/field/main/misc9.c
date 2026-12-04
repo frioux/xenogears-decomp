@@ -1014,20 +1014,54 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC3AC);
 //    spelling of that was worse), and (b) precomputing the two 0x50*ctx offsets in
 //    the source before the loop under the goto form, which needs a raw cast and so
 //    was not tried. No twin in the repo.
+// ROUND 638 (redo lane) - 91.90% / 496 bytes / 124 insns against retail 500 / 125, no frame. NEW BEST:
+//    the round-597 park re-measured live at 80.70 / 512 / 128 (frame subu sp,8), so this is +11 points and
+//    it comes from ONE change: the outer loop no longer WALKS a pBlock pointer. Hoisting the table address
+//    into an s32 local once and forming the row per iteration as
+//    pBlock = (FieldTextRowPrims*)(primBlocks + i) makes cc1 re-form the row base each outer iteration
+//    (addu v1,t9,t5), which is retail's addu v1,t5,t6. The walked-pointer form (pBlock++) makes the row
+//    base a THIRD giv and needs the frame.
+//    Four scored bodies this round, all with the y0 stores array-spelled through pBlock:
+//    (a) the same expression inline as g_FieldTextRenderPrimBlocks + i, no hoisted s32: 88.78 / 496 / 124
+//        (the global is re-loaded inside the loop and the counter doubles as the address register);
+//    (b) hoisted s32 primBlocks (this body): 91.90 / 496 / 124;
+//    (c) the addPrim sprite argument spelled as byte arithmetic,
+//        (SPRT*)((u8*)pBlock->sprites[ctx] + j * 0x14): the object is IDENTICAL to (b), cc1 canonicalises
+//        both spellings, so the int-form idea at the end of the round-585 note is dead;
+//    (d) SPRT* pSprites = pBlock->sprites[ctx] shared by the y0 group and the addPrim argument with
+//        pBlock++: 83.38 / 484 / 121. This one reproduces retail's outer TAIL exactly
+//        (addiu t8,t8,0x100 / slti v0,t8,0x1000 / bnez / addiu t5,t5,0x100 in the delay slot) but moves
+//        the y0 stores to 0xA/0x1E(pSprites) and costs 8 points.
+//    THE TWO REMAINING RESIDUALS, both loop.c giv decisions:
+//    (1) OUTER: retail keeps BOTH a walker (t5 = row base walked 0x100, incremented in the bnez delay slot)
+//        and the byte counter (t8, +0x100 in the body, slti 0x1000). This body has only the counter (t5 = i)
+//        and re-forms base+i in the head, so its bnez delay slot is a nop and jr is preceded by a nop.
+//        The walker only appears when the source walks a pointer, and then the y0 base becomes a walker
+//        too - the two decisions are coupled in this cc1 and no spelling tried separates them.
+//    (2) INNER: retail computes the sprite tag address TWICE per j - addu a0,t6,t5 then addu a0,t1,a0
+//        (t1 = j*0x14 as BYTES, a third giv) for the memory operand, plus a separate pointer walker
+//        t2 = t5+t6+0x60 used only for the 0xFFFFFF mask. This body uses ONE walker (a1) for both and
+//        spends a move a1,v1 duplicating the y0 base.
+//    Both residuals are one trade: retail spends an add per iteration where this cc1 finds a register.
+//    NEXT untried handle: make the y0 group's base non-combinable with the row biv WHILE the row pointer
+//    is walked - e.g. walk a u8* and cast per store, or derive the sprite group into a local per iteration
+//    that the addPrim argument also uses. No twin in the repo.
 /*
 void func_800AC99C(void) {
     int ctx;
     int i;
     int j;
     int y;
+    s32 primBlocks;
     FieldTextRowPrims* pBlock;
 
     ctx = g_FieldCurRenderContextIndex;
     addPrim(g_FieldCurRenderContext->ot3, &g_FieldTextGradientBottomQuads[ctx]);
     addPrim(g_FieldCurRenderContext->ot3, &g_FieldTextGradientBottomQuads[ctx - 2]);
 
-    pBlock = (FieldTextRowPrims*)g_FieldTextRenderPrimBlocks;
+    primBlocks = g_FieldTextRenderPrimBlocks;
     for (i = 0; i < 0x1000; i += 0x100) {
+        pBlock = (FieldTextRowPrims*)(primBlocks + i);
         y = (pBlock->sprites[(ctx + 1) & 1][0].y0 - 1) & 0xFF;
         pBlock->sprites[ctx][0].y0 = y;
         pBlock->sprites[ctx][1].y0 = y;
@@ -1038,10 +1072,11 @@ void func_800AC99C(void) {
             addPrim(g_FieldCurRenderContext->ot3, &pBlock->sprites[ctx][j]);
             addPrim(g_FieldCurRenderContext->ot3, &pBlock->drModes[ctx][j]);
         }
-        pBlock++;
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC99C);
+
+
 
 
 
