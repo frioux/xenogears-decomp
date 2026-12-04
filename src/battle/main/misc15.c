@@ -930,6 +930,15 @@ s32 BattleRunQueuedSlotCommands(u8 arg0) {
 // on the cmdCost store) measures nothing on its own.
 // Everything else in the body is retail order: head stores, the 11-word jump table with the default at
 // entry 8, both BattleInitSlotGraphics calls, the rectExpandDone[0]/[1] wait, and the case order 5-4-0-1-2-3-6/7/9/10.
+// Round 648 re-measured three spellings live and kept this one: the pool read inline
+// (g_GameState.conditionRows[D_80059468[arg0]].commandMask) is 84.19% / 1196 bytes, and the same
+// inline pool with the mask scan spelled as a goto loop (no NOTE_INSN_LOOP_BEG, the loop.c-hoisting
+// lever) is 82.04% / 1200 with the frame down to 0x78 -- dropping the loop note lets gcc keep slotOff
+// and dirty in registers, the opposite of what retail does. The residual is a whole-function
+// allocation shape: retail hoists NEITHER address (it re-forms %hi/%lo(D_800CDD57) per iteration
+// through $at and spends s4 on the constant 0x118 and s5 on a reload of the spilled arg0), while this
+// body hoists both, so remaining/picked sit one register low. What frees those registers in retail is
+// its own register pressure, not a spelling, and the 0x38 hole has no live local of this body to claim it.
 // BEST 86.30% (1200 bytes = retail size)
 /*
 u8 func_8008C81C(u8 arg0) {
@@ -1067,6 +1076,8 @@ u8 func_8008C81C(u8 arg0) {
     return result - 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc15", func_8008C81C);
+
+
 
 
 
