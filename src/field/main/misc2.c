@@ -1377,6 +1377,24 @@ typedef struct {
 // call is loop.c's and runs before regalloc, so residual 2 cannot feed residual 1 and no spelling of
 // loop 3 reaches the body-copy form. Below 99%, so no permuter pass is owed (permute.sh cannot parse
 // this body in any case). Do not un-park this one without a new idea about loop.c.
+// Round 652 lane (redo): un-parked, re-measured 97.44% / 1432 bytes / 358 insns against retail's 357.
+// The residual is NOT the strength-reduced index: the loop-3 body is byte-identical to retail
+// ([move a1,s1][addiu a2,sp,0x10][addiu s1,s1,0x70][addiu s0,s0,1]) and the ONE extra instruction is a
+// copy of that body's first insn sitting in the back-edge delay slot - loop.c's end-of-loop copy, or
+// reorg's thread fill - where retail's slot holds the tail's 'lui a3,0xff' (a fall-through fill).
+// New measurements this round, do not redo: loop 3 as 'pQuad = D_800B0FEC; for (i = 0x15; i < 0x19;
+// i++, pQuad++)' with 'pQuad' as the argument = 96.28% / 358 / 69 differing lines (the latch copy
+// stays, so the pointer form is not the trigger); an EMPTY 'do { } while (0);' barrier between the
+// 16-iteration quad loop and the loop-3 for is byte-identical to the base (97.44 / 358), so the
+// block-boundary lever does not reach a latch copy; and splitting the tail's overlay-tag pointer into
+// 'pOverlayTag = (u32*)D_800B1E00;' plus a separate '= (u32*)((u8*)pOverlayTag + index * stride)' (the
+// spelling retail's early 'lui a1,%hi(D_800B1E00)' hints at) is 96.93% / 358 / 61 lines - fewer
+// differing lines, worse score, still 358 - so residual 2 is not statement order either.
+// What is left after those four measurements: 4 ordering swaps (loop-1 preheader 'li s2,0x80D4' vs the
+// 'lui/addiu s1' pair; loop-1 body 'addiu a2,sp,0x70' before vs after 'addiu s1,s1,0x70'; the loop-3
+// latch copy; the tail's late D_800B1E00 base) - all four are pre-regalloc insert/move decisions or
+// reorg slot fills and nothing tried in five rounds moves any of them. permute.sh still cannot parse
+// this body ('conversion to non-scalar type requested').
 /*
 void func_80074108(void) {
     MATRIX matProj; // 0x10: projection matrix, t[2] holds the screen distance
@@ -1508,6 +1526,8 @@ void func_80074108(void) {
     SetGeomScreen(g_Scene.sceneScrZ);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80074108);
+
+
 
 
 
