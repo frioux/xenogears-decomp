@@ -81,6 +81,20 @@ extern void* g_GfxCurWorkBufferEnd;
 //     same 40 differing lines, registers unchanged (the tie is priority, not allocno order).
 //   - `for (offset = 4, i = 0; ...)` to put the i store in retail's beqz delay slot: 91.80%
 //     (the li still fills the slot; the init block then differs by two lines not one).
+// Round 662: the residual is TWO independent ties, not one. The x0/v inversion does not move with
+// the texPageX choice - the 91.88 body and the rawX body both emit `lh s3,2(a2)` for v and
+// `lh s4,8(a2)` for x0, where retail has v in s4 and x0 in s3. Retail's priority order over the
+// eight s-registers is texPageY, texPageX, y0, x0, v, texPageId, w, h; every body measured so far
+// gives v the slot retail gives x0 and vice versa, and swaps nothing else. So a future round must
+// fix that tie separately from the texPageX/u one.
+// Retail also loads pData->u TWICE (lhu v0,0(a2) for the shift, lh v1,0(a2) for the u stores), so
+// `u_shifted = pData->u << 0x10;` has to read the field directly and `u = (s16)pData->u;` must
+// stay a second load - fusing them drops one.
+// Also measured this round: a `s32 rawX` temp is byte-identical to round 536's u16 rawX (81.26% /
+// 548 bytes / 137 insns), so the temp's type is irrelevant; what moves the spill from h to u is
+// only whether u's pseudo starts at the texPageX load. Splitting the loop init into `i = 0;
+// offset = 4;` statements is byte-identical to the `for (i = 0, offset = 4; ...)` form (the li
+// still takes the beqz delay slot).
 /*
 void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* ot) {
     MenuResourceDirentTextureMetadata* pDirent;
