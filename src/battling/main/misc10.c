@@ -1083,6 +1083,16 @@ s32 BattleCheckModeOver(void) {
 //      permuter is exhausted on this body; the residual needs an edit that changes the hoist order, not a local tweak.
 //    Everything else in the 69 differing lines is label spelling (jtbl_80070260 vs .rodata, .L80085xxx vs func+0xNNN).
 //    Preset axis is closed by round 447 (2.6.0 99.24, cdk 91.22, -G0 99.24, -O3 does not compile).
+// ROUND 642 (redo lane): un-parked and re-measured 99.53 / retail's exact 2928 bytes / 69 differing lines,
+// first diff read whole. The ONLY non-label difference is still the 4-slot order of the block-head invariants:
+// this body emits `lui/addiu s3,%hi/%lo(g_BattleMatchCount)` straight after BattleResetForNextRound's jal and
+// retail emits it after the two actor address computations, i.e. retail [A1, A0, MC] against this body
+// [MC, A1, A0]. Everything else in the 69 lines is label spelling (jtbl_80070260 vs .rodata, the original's
+// .L80085xxx targets vs this object's func+0xNNN local labels), which the linker resolves identically.
+// Permuter re-run this round, 3 min -j 2: PERMUTER_BETTER base 265 best 230 and the 230 candidate is the same
+// round-641 reject (it drops the pAudioBlock local, reuses pMatchCount for D_800917C0[0].buffer and adds a
+// `new_var = &g_BattleActor1` temp - 99.40 / 107 lines, the unlinkable direction), so 265 is this body's
+// optimum and the residual is loop.c's movable insertion order. Measured dead list in the notes below.
 /*
 s32 func_800852C4(void) {
     void* pScene;
@@ -1416,6 +1426,8 @@ newRound:
 
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800852C4);
+
+
 
 void BattleCopyVertexOffsetAdd(u16* pSrc, u16* pDst) {
     pDst[0] = pSrc[0] + 0x18;
