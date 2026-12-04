@@ -5330,8 +5330,9 @@ extern s32 g_LibGearMeshSlot;
 // Older measurements, still true: gcc-2.6.0 -O3 79.18, -O2 -fschedule-insns 37.2,
 // -fno-delayed-branch 31.9, -fno-schedule-insns2 32.4, gcc-2.7.2 94.98, permuter 4 min / 1325
 // iterations / base 803 with no candidate better than this structure.
+// Re-measured at 99.11% (2284 / 571 against 2280 / 570) and permuted again from this body: 3 min /
+// 883 iterations / base 364, best 364 - the QI reload below is not reachable by a spelling.
 /*
-
 void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive* pArchive, u16 offsetX, u16 offsetY, u16 offsetZ, u16 offsetW, SVECTOR* pPosition) {
     Model* pModel;
     ModelResource* pResource;
