@@ -1645,6 +1645,13 @@ s32 BattleApplySpriteAnimFrame(BattleSprite* pSprites, s16* pFrame) {
 
 
 
+// The tag argument arrives as a 1-byte struct, not a u8: cc1 2.6.0 gives a byte scalar
+// parameter a pseudo it hoists and spills (`lw`), while a 1-byte aggregate stays in memory
+// and is read in place - retail's `lbu` at the store.
+typedef struct {
+    u8 tag;
+} BattleTagArg;
+
 // 98.74% - 1144 bytes / 286 insns = retail's EXACT size, so this body can link (the round-459..612 park read 95.94% at the same size).
 //    Ported the STRUCTURE from the lib_gear sibling func_801DF0B4 (same 286-insn body, parked
 //    there at 98.74%): tag test on the QUEUED block first, BattleAllocBlock as the NULL else, one
@@ -1660,9 +1667,28 @@ s32 BattleApplySpriteAnimFrame(BattleSprite* pSprites, s16* pFrame) {
 //    body at 1136 bytes / 284 insns / 94.59% - the identical number lib_gear measured. So the
 //    width is the promotion of the three spilled pseudos, unreachable from source; keep u32.
 //    No permuter run (brief gates it on 99%+, and a mem-operand width is not a permuter edit).
+// 99.16% - 1144 bytes / 286 insns = retail's EXACT size, 8 differing lines, two sites.
+// R664 PORT APPLIED (this is the battle twin of lib_gear func_801DF0B4): the 7th parameter (tag) is the
+// 1-byte struct BattleTagArg, not u32 - a byte SCALAR parm gets a pseudo cc1 hoists and spills (lw),
+// a 1-byte aggregate stays in memory and is read in place. 98.74 -> 99.16, 12 -> 8 lines, no other change.
+// REMAINING 8 lines, two sites, both 'narrow read of a value that lives in the stack wide':
+// (a) lbu t0,140(sp) x2 for 'pBlock->flags = blockFlags' - the 6th parm cannot be the same 1-byte struct:
+//     its own statement is a WORD read-modify-write of the slot (lw/andi 0x1/sw at 140(sp)), i.e. SImode MEM
+//     (levers.md j-a-byte-store-of-a-spilled-parameter-reloads-wide).
+// (b) lhu t0,16(sp) x2 for 'pBlock->endFrame = frames' - 0x10 is written sw twice (the a3 home store and
+//     the 'frames = 1' store) and read lhu (levers.md e-a-slot-written-word-and-read-halfword).
+// MEASURED THIS ROUND, do not redo: (1) a u8 local per arm ('flagsByte = blockFlags; pBlock->flags =
+// flagsByte;') is copy-propagated away - byte-identical 1144/286, 99.16; (2) declaring the 6th parm as a
+// 4-byte UNION { u32 word; u8 byte; } gives the right word RMW and the right frame but the byte read is
+// still lw (cc1 does not fold (subreg:QI (mem:SI)) into mem:QI); (3) declaring the 4th parm as a 2-byte
+// struct gives the right lhu read but an 'sra a3,0x10 / sh a3,16(sp) / lhu' entry and a 'sh 1,16(sp)'
+// for 'frames = 1' where retail stores sw and tests a3 - 288 insns / 1152 bytes / 97.93. So the slot is
+// written SImode and read narrow: the narrow operand is a genuine mem:QI/mem:HI the source cannot name
+// except by taking the address, which re-lays the frame (94.59, measured twice on both twins).
+// No permuter run: the residual is a mem-operand width, which is not a permuter edit.
 /*
 s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u32 frames,
-                  u32 absolute, u32 blockFlags, u32 tag) {
+                  u32 absolute, u32 blockFlags, BattleTagArg tagArg) {
     BattleBlock* pBlock;
     BattleBlock* pStaleBlock;
     BattleSprite* pSprite;
@@ -1716,7 +1742,7 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
                     pBlock->inUse = 1;
                     pBlock->flags = blockFlags;
                     pBlock->opcode = absolute + 3;
-                    pBlock->tag = tag;
+                    pBlock->tag = tagArg.tag;
                     pBlock->startX = pSprite->rot[0];
                     pBlock->startY = pSprite->rot[1];
                     pBlock->startZ = pSprite->rot[2];
@@ -1771,7 +1797,7 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
                     pBlock->inUse = 1;
                     pBlock->flags = blockFlags;
                     pBlock->opcode = absolute + 3;
-                    pBlock->tag = tag;
+                    pBlock->tag = tagArg.tag;
                     pBlock->startX = pSprite->pos[0];
                     pBlock->startY = pSprite->pos[1];
                     pBlock->startZ = pSprite->pos[2];
@@ -1801,6 +1827,8 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
     return numSprites;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A1CF4);
+
+
 
 
 
@@ -1945,10 +1973,6 @@ s32 BattleFreeBlock(BattleBlockPool* pPool, BattleBlock* pBlock) {
 //       ($s5) alive across the preheader where retail walks s0 itself.
 //    lib_gear's identical func_801DF7F4 is parked too. */
 // Round 583: 95.83%, 712 bytes vs retail's 720 / 178 insns vs 180 (prior body: 94.33% at retail's exact 720/180).
-typedef struct {
-    u8 tag;
-} BattleTagArg;
-
 // Round 617: 97.81%, 712 bytes vs retail's 720 / 178 insns vs 180 (was 95.83 with a `u32 tag`).
 //    The lever is the TYPE of the 5th parameter. `u32 tag` compiles to
 //    `lw t0,0x58(sp)` where retail has `lbu t0,0x58(sp)`, and a plain `u8 tag`
