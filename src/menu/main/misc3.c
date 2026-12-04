@@ -1923,13 +1923,17 @@ extern void MenuSaveSlotWriteGameState(MenuSaveSlotHeader* pSlot);
 //   * a SEPARATE per-loop counter for the text loop ('s32 k; for (k = 0; k < 0x1F; k++)', the char loop keeping i) is
 //     95.93% / 836 / 209 with 68 rows: the walker DOES take retail's $s0 (the whole point) but k then lands in $s2, so
 //     the freed $s1 goes to another loop-live pseudo (the &outBuf giv in retail's $s2), trading one mirror for another.
-//     That is the one shape that reaches retail's walker register, so a later lane's job is to get the text-loop counter
-//     back onto the char-loop counter's $s1 (retail re-defines $s1 for both loops: 'addu s1,zero,zero' twice).
+//     That is the one shape that reaches retail's walker register - and round 645 CLOSED that invitation: with the
+//     separate text-loop counter the walker does take $s0, but the char-loop index (now no longer live across the
+//     SystemEncodeGlyphCodes call) leaves the saved set for $a1 ('move a1,zero' where retail has 'move s1,zero') and
+//     the freed $s1 goes to the &outBuf giv, so 68 rows of mirror replace the 48. Retail's single index variable is
+//     confirmed by its own two 'addu s1,zero,zero' at both loop heads. Do not retry either direction.
 // PARKED 96.29% (836 bytes vs retail's 836, 209 insns vs 209 - identical size; 48 differing rows are ONLY the $s0/$s1 swap).
 // Retail: text walker pText in $s0, shared loop index i in $s1. This body mirrors them (i in $s0, pText in $s1).
-// CAUSE: gcc-2.6.0 global.c allocno_compare orders the two callee-saved candidates by
-// floor_log2(refs)*refs*10000/(live_length*size): index 28 refs/117 insns = 2393, walker 11 refs/36 insns = 2291.
-// The walker needs 12 refs at live<=37 or live_length<=34 to take $s0 first. Nothing in the source moves either:
+// CAUSE: gcc-2.6.0's allocno sort is floor_log2(refs)*refs/live_length with NO size term (levers.md
+// an-allocno-sorts-on-refs-times-log-refs-over-live-with-no-size-term): index 4*28/117 = 0.957, walker 3*11/36 =
+// 0.917. The walker needs live_length <= 34 or 12 refs to take $s0 first; the index needs 123 live or 15 refs.
+// Nothing in the source moves either:
 // its def is a dependency-free la that loop.c hoists to the head of the preheader (both source positions measured
 // byte-identical in round 620), and the index's refs/live are fixed by retail's own reload-per-statement emission.
 // ROUND THIS LANE re-measured 96.29 / 836 / 209 and re-measured the per-loop-counter shape at 95.93 / 836 / 209:
