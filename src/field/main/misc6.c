@@ -1559,7 +1559,7 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
 extern s32 g_SlotCountWords[3] __asm__("g_FieldActorModelSlotCount");
 extern s32 g_SlotCountRead[3] __asm__("g_FieldActorModelSlotCount");
 extern s32 g_SlotCountInc[3] __asm__("g_FieldActorModelSlotCount");
-void func_800A1364(void) {
+void FieldScriptVMHandlerAllocateActorModelSlot(void) {
     u_long unusedFrame[2]; // takes 0x20: retail's frame is 0x30 with s0 at 0x28
     int arg;
     FieldActor* pFieldActor;
