@@ -844,6 +844,13 @@ extern s32 g_FieldTextRenderPrimBlocks;
    95.84 / 1520 / 380 with the 0x18 stores moving with it, so this body's source
    order IS its emitted order (round 603's inference, now measured) and the
    interleave door is shut too.
+   Round 660: eighth live re-measure, 97.89 / 1520 / 380, one non-relocation row
+   (`li $v1,0x280`). The `-fschedule-insns` door is shut as well: cc1's own `.s`
+   compiled with the flag added to this unit's flags is byte-identical to the
+   default build's (only the flag comment in the header differs), because toplev
+   already sets flag_schedule_insns at -O2 (lever
+   c-a-second-loads-position-inside-a-block-is-not-source-order, round 461) - so
+   retail had the same two schedulers and the position is RTL, not scheduling.
 /*
 void func_800AC3AC(void) {
     FieldTextRowPrims* pRow;
