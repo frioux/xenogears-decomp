@@ -2046,7 +2046,6 @@ extern void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, 
 // 0xFF block's base is $v1 here against retail's $a0.
 // ROUND 636: 96.24 -> 97.59% (1776 bytes and 444 insns, retail's EXACT size, 144 differing lines). The two missing instructions were the modelKind arms' per-arm computation of the fifth argument: an arm-local STATEMENT assignment to a function-scope s32 local - clutY = spriteId * 0x40 + 0x100; written at the top of EACH arm and passed as (s16)clutY - gives retail's 'sll v0,s1,6' in the bne delay slot plus a duplicated 'addiu s0,v0,256' in each arm; the inline '(s16)(spriteId * 0x40 + 0x100)' argument lets gcc merge the sum into the shared call tail (1768 / 442). WHAT IS LEFT, 144 lines, all register ties, no structure: clutY lands in $v0 here against retail's $s0 (the same 'addiu', so the truncation reads s0 there and v0 here); the actor base of the head RMW statements, the sprite-flag tests and the SpriteReallocFramesData store are $a2 here against retail's $v1; texY/texX are $s5/$s0 here against retail's $s0/$s5 (swapping the declaration order changes nothing - gcc allocates in use order); the tail block's offset is $v1 and the gravity statement carries an extra 'move a0,s1' where retail sums from $s1 directly, while retail has one extra 'sll a0,s3,0x1' in the 0xFF bne delay slot - the two offset each other in the total count. Measured dead this round: clutY declared first instead of last (identical); the texX/texY declaration swap (identical); 'u16 clutY' and arm-local s16/s32 forms (already dead in round 617). Below 99% so no permuter run.
 // ROUND 645: 97.59 -> 97.71% (1776 bytes / 444 insns = retail's exact size, 144 -> 122 differing lines), 2 edits. (1) the four ARM sites' 'pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors)' replaced by a BLOCK-SCOPED 'FieldActor* pSlot' declared inside each arm (clutIndex==0 arm, clutIndex!=0 arm, modelKind!=0 head): each is then a short-lived local_alloc pseudo that ties in place, giving retail's 'addu v1,s2,v1' + 'lhu v0,90(v1)' + 'lw a0,4(v1)', where the shared function-scope pActor got $a2 at all five sites: 144 -> 126 lines / 97.69. (2) the three TAIL matrix statements given their own function-scope local 'pTailActor' (retail's tail pointer is plainly not the arms' variable): 126 -> 122 / 97.71. Measured dead this round: the tail cast sum written base-first, '(FieldActor*)((u8*)g_FieldActors + actorIndex * sizeof(FieldActor))' - same 444 insns / 122 lines but 97.68 (objdiff prefers the offset-first form, keep it). WHAT IS LEFT is two ties: the tail's address sum ties into $a0 here against retail's $v0-with-the-base-dying-in-place (the offset chain then needs $v1 vs retail's $a0), and the two join stores 'pActor->pSpriteData = pSpriteData' use $a2 with the 'move s0,v0' hoisted into the arm's j-delay slot where retail copies to $s0 at the merge point and sums in $v1; plus texY/texX mirrored $s5/$s0 and clutY $v0 against retail's $s0.
-/*
 void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind, s32 clutIndex, s32 spriteVariant,
                    s32 skipAnimTick) {
     s32 clutY;
@@ -2092,6 +2091,8 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
                 SpriteDestroy(pSlot->pSpriteData);
             }
             pSpriteData = SpriteAllocFromAnimFile(pAnimFile, 0x100, (s16)(spriteId + 0x1E0), texX, texY, 0x40);
+            pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
+            pActor->pSpriteData = pSpriteData;
         } else {
             FieldActor* pSlot = (FieldActor*)(actorOffset + (u32)g_FieldActors);
             if (pSlot->spriteFlags & 1) {
@@ -2099,9 +2100,9 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
             }
             pSpriteData = SpriteAllocFromAnimFileWithClut(pAnimFile, clutIndex * 0x10 + 0x100, (s16)(spriteId + 0x1E0),
                                                           texX, texY, 0x40, clutIndex);
+            pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
+            pActor->pSpriteData = pSpriteData;
         }
-        pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
-        pActor->pSpriteData = pSpriteData;
     } else {
         FieldActor* pSlot = (FieldActor*)(actorOffset + (u32)g_FieldActors);
         if (pSlot->spriteFlags & 1) {
@@ -2177,14 +2178,20 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
         }
     }
 
-    pTailActor = (FieldActor*)(actorIndex * (s32)sizeof(FieldActor) + (u32)g_FieldActors);
-    pTailActor->childMatrix.t[0] = pTailActor->transformMatrix.t[0] = ((s16*)&pTailActor->pActorData->position)[1];
+    {
+        FieldActor* pSlot = (FieldActor*)(actorIndex * (s32)sizeof(FieldActor) + (u32)g_FieldActors);
+        pSlot->childMatrix.t[0] = pSlot->transformMatrix.t[0] = ((s16*)&pSlot->pActorData->position)[1];
+    }
     do { } while (0);
-    pTailActor = (FieldActor*)(actorIndex * (s32)sizeof(FieldActor) + (u32)g_FieldActors);
-    pTailActor->childMatrix.t[1] = pTailActor->transformMatrix.t[1] = ((s16*)&pTailActor->pActorData->position)[3];
+    {
+        FieldActor* pSlot = (FieldActor*)(actorIndex * (s32)sizeof(FieldActor) + (u32)g_FieldActors);
+        pSlot->childMatrix.t[1] = pSlot->transformMatrix.t[1] = ((s16*)&pSlot->pActorData->position)[3];
+    }
     do { } while (0);
-    pTailActor = (FieldActor*)(actorIndex * (s32)sizeof(FieldActor) + (u32)g_FieldActors);
-    pTailActor->childMatrix.t[2] = pTailActor->transformMatrix.t[2] = ((s16*)&pTailActor->pActorData->position)[5];
+    {
+        FieldActor* pSlot = (FieldActor*)(actorIndex * (s32)sizeof(FieldActor) + (u32)g_FieldActors);
+        pSlot->childMatrix.t[2] = pSlot->transformMatrix.t[2] = ((s16*)&pSlot->pActorData->position)[5];
+    }
     do { } while (0);
     pSpriteData->groundY = g_FieldActors[actorIndex].transformMatrix.t[1];
     do { } while (0);
@@ -2195,8 +2202,8 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
     pSpriteData->position.z = g_FieldActors[actorIndex].pActorData->position.vz;
 
     g_FieldScriptSpritesBuilt++;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80076AC0);
+}
+
 
 
 
