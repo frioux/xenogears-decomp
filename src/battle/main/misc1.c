@@ -1280,51 +1280,49 @@ void BattleRenderActorStatDigits(s32 slot, u8 arg1) {
                       g_BattleDisplayState->statSpriteCount[slot], arg1);
     }
 }
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80072F38);
-/* 80.04% under 2.6.0 (1084 bytes against retail's 1096). ROUND 372 re-measured
-   this park: the stored body had NEVER COMPILED (it reads a `blank` local that was
-   never declared, so the 81.16% recorded below came from an earlier variant); with
-   `u8 blank;` added it is 80.04%. The 7 elided stores, the 11 digit-array stores,
-   the five-step scale division, both ratio ladders and the three zero-suppression
-   loops are still exact. What is left is the frame and the constants: retail forms
-   each division magic ONCE and holds them in s0 (0x51EB851F, the /100) and s1
-   (0x66666667, the /10), keeps the blank 0xFF in s2 and `result` in t9 (nothing
-   calls after the mode selection) - a 0x10 frame; ours rematerialises both magics,
-   holds `result` in s1 and the blank in s0, and saves one register fewer.
-   The original note follows.
-   ---
-   81.16% under 2.6.0 (1088 bytes / 272 insns against retail's 1096 / 274, that is
-   a frame difference only): retail saves THREE callee-saved registers (s0 =
-   0x51EB851F, s1 = 0x66666667, s2 = 0xFF, each formed once and live to the end)
-   and ours saves two, because gcc rematerialises both division magics in
-   caller-saved registers instead of holding them across the function. Everything
-   else is exact: the 4 row loads, all 7 elided stores, all 11 digit-array stores,
-   the five-step scale division, both ratio ladders (one shared result = 2 arm) and
-   the three zero-suppression loops (their bound test must be an INDEXED for loop:
-   'for (i = 0; i < 2; i++)' with a break compiles to retail's lbu/bnez/sb/slt/bnez
-   shape, while a do-while over pointers gives sltu and an inverted branch).
-   Two measured constraints on the digit chains: hp/maxHp are s16 (a signed /100
-   and /10 with sll/sra pairs), the scaled value is s32; and the remainder must be
-   written as 'value = value - digit * 10' - with '%' gcc keeps the untruncated
-   quotient and drops the sll/sra pair. The intermediate stores to D_800D2D38 /
-   D_800D2FE0 / D_800D3018 survive only because the three chains are interleaved in
-   the source, so no two stores to the same global are adjacent (gcc deletes the
-   earlier one otherwise; measured on both layouts: 1028 bytes with the chains one
-   after another). Tried: pointer-biv loops, a do-while over pointers, a u8 blank
-   local for 0xFF, digits stored inline vs held to the end.
-   ROUND (re-measure) correction to the body below: retail stores all ELEVEN
-   digit ids in one run at the end, in the order slot[0], slot[1], max[0], max[1],
-   stat[0], stat[1], stat[2], stat[3], slot[2] (hp units), max[2], stat[4] - it has
-   NO mid-chain `g_BattleStatDigitSpriteIds[2/3] = scaledDigit2/3` stores, which
-   cost this body three instructions. Moving them there and spelling the max ids
-   as D_800D2D58[0..2] (that base is g_BattleSceneResources+4, so the relocation
-   folds) measures 78.59% at 267 insns against retail's 274, and names the real
-   residual: gcc 2.6.0 DELETES two of the four interleaved `D_800D3018 =
-   scaledValue` stores (retail keeps all four, as with hp and max), and it
-   rematerialises both division magics per use instead of holding 0x51EB851F in s0
-   and 0x66666667 in s1 across the chain. Statement order is not the lever: 2.6.0's
-   scheduler reorders the eleven sb stores away from the C order, so retail's own
-   store order cannot be reproduced from the source.
+// 86.50% under 2.6.0 (1036 bytes / 259 insns against retail's 1096 / 274).
+//
+// ROUND 634: the parked body below is ROW-major (per quantity: hp /100 then
+// /10, maxHp /100 then /10, then scaled /10000,/1000,/100,/10), and that is right:
+// it reproduces retail's eight mults in retail's order and puts `result` in t9
+// like retail. The old COLUMN-major body (matching, maxHp, scaled per column) is
+// what retail's *stores* look like, and it is why the note below was stuck at 80:
+// column-major emits the mults as hp/100, maxHp/100, scaled/10000, hp/10, ... which
+// never matches retail.
+//
+// THE RESIDUAL IS STORE DELETION, and it is not a spellable difference yet:
+// retail keeps EIGHT mid-chain stores (sh D_800D2D38 x2 = hp%100 and hp units,
+// sh D_800D2FE0 x2, sw D_800D3018 x4), while 2.6.0's cse deletes every store to a
+// global that is followed by another store to the same global with no load between:
+// row-major leaves 3 of the 8 (12 bytes), column-major leaves 7 of 8 but breaks the
+// mult order. Measurements: row-major 259 insns / 1036 bytes, 86.50%; column-major
+// 271 / 1084, 80.04%; all three globals declared volatile keeps the stores (268
+// insns) but drops the frame to 0 and every callee-saved register, 70.64%.
+//
+// Also open: retail holds 0x51EB851F in s0 and 0x66666667 in s1 (formed on both
+// edges before the first /100, live to the last division) and 0xFF in s2, a 0x10
+// frame saving three registers; row-major gets 0x51EB851F into t7 and 0x66666667
+// into s0, a 0x8 frame saving one. The remaining ~10 instructions of the 15-insn
+// gap are the sll/sra sign-extension pairs retail re-forms around each digit before
+// the sb block.
+//
+// Preset re-screened this round and confirmed: gcc-2.7.2-cdk gives 50.30 for this
+// function and drops already-matched neighbours (BattleRunScene 91.56,
+// BattleRenderActorStatDigits 74.90), so the unit stays 2.6.0.
+//
+// OLD NOTE (80.04% column-major body): retail saves THREE callee-saved registers
+// (s0 = 0x51EB851F, s1 = 0x66666667, s2 = 0xFF, each formed once and live to the
+// end). The 7 stores at the top, the 11 digit-array stores, the five-step scale
+// division, both ratio ladders (one shared result = 2 arm) and the three
+// zero-suppression loops are exact. Two measured constraints on the digit chains:
+// hp/maxHp are s16 (a signed /100 and /10 with sll/sra pairs), the scaled value is
+// s32; the remainder must be written as value = value - digit * 10, with % gcc
+// keeps the untruncated quotient and drops the sll/sra pair. Tried: pointer-biv
+// loops, a do-while over pointers, chains one after another (1028 bytes),
+// column-major vs row-major, volatile globals, the mid-chain [2]/[3] stores moved
+// into the final sb block.
+//
+/*
 s32 func_80072F38(s32 slot, u8 arg1) {
     s16 hp;
     s16 maxHp;
@@ -1377,30 +1375,30 @@ s32 func_80072F38(s32 slot, u8 arg1) {
     hpDigit0 = value / 100;
     value = value - hpDigit0 * 100;
     D_800D2D38 = value;
+    hpDigit1 = value / 10;
+    value = value - hpDigit1 * 10;
+    D_800D2D38 = value;
+
     maxValue = D_800D2FE0;
     maxHpDigit0 = maxValue / 100;
     maxValue = maxValue - maxHpDigit0 * 100;
     D_800D2FE0 = maxValue;
+    maxHpDigit1 = maxValue / 10;
+    maxValue = maxValue - maxHpDigit1 * 10;
+    D_800D2FE0 = maxValue;
+
     scaledValue = D_800D3018;
     scaledDigit0 = scaledValue / 10000;
     scaledValue = scaledValue - scaledDigit0 * 10000;
     D_800D3018 = scaledValue;
-    hpDigit1 = value / 10;
-    value = value - hpDigit1 * 10;
-    D_800D2D38 = value;
-    maxHpDigit1 = maxValue / 10;
-    maxValue = maxValue - maxHpDigit1 * 10;
-    D_800D2FE0 = maxValue;
     scaledDigit1 = scaledValue / 1000;
     scaledValue = scaledValue - scaledDigit1 * 1000;
     D_800D3018 = scaledValue;
     scaledDigit2 = scaledValue / 100;
     scaledValue = scaledValue - scaledDigit2 * 100;
-    g_BattleStatDigitSpriteIds[2] = scaledDigit2;
     D_800D3018 = scaledValue;
     scaledDigit3 = scaledValue / 10;
     scaledValue = scaledValue - scaledDigit3 * 10;
-    g_BattleStatDigitSpriteIds[3] = scaledDigit3;
     D_800D3018 = scaledValue;
 
     blank = 0xFF;
@@ -1410,6 +1408,8 @@ s32 func_80072F38(s32 slot, u8 arg1) {
     g_BattleSceneResources[5] = maxHpDigit1;
     g_BattleStatDigitSpriteIds[0] = scaledDigit0;
     g_BattleStatDigitSpriteIds[1] = scaledDigit1;
+    g_BattleStatDigitSpriteIds[2] = scaledDigit2;
+    g_BattleStatDigitSpriteIds[3] = scaledDigit3;
     g_BattleSlotDigitSpriteIds[2] = *(u8 *)&D_800D2D38;
     g_BattleSceneResources[6] = *(u8 *)&D_800D2FE0;
     g_BattleStatDigitSpriteIds[4] = *(u8 *)&D_800D3018;
@@ -1435,8 +1435,10 @@ s32 func_80072F38(s32 slot, u8 arg1) {
     }
 
     return result;
-}
-*/
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80072F38);
+
+
 void BattleRenderActorValueDigits(s32 slot) {
     u8 *pSlotGraphics;
     s16 amount;
