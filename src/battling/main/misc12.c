@@ -275,6 +275,10 @@ s32 BattleSetFlag10000IfAllSlotBitsSet(void) {
 // be hoisted above the following scalar lbu's - i.e. retail's schedule saw a memory dependence our
 // compile does not. No source spelling reaches it: the same body's stores are placed identically by
 // gcc-2.6.0 -G0 (score 86.96) and cdk -G0 (84.13), so no available compiler reproduces the cluster.
+// ROUND 667 re-measure: 86.96% / 184 bytes / 46 insns, the same four dead stores. Retried the m2c
+// spelling (four chain temporaries storing at the end, masks on the symbol): gcc deletes three of the
+// four dead stores and reaches the symbol through $at, 62.39% / 176 bytes / 44 insns. The bitfield
+// body is still the best; the store cluster is sched2's and has no source handle.
 /*
 void func_80088A40(void) {
     BattleOptionBits* pFlags;
@@ -288,8 +292,10 @@ void func_80088A40(void) {
     pFlags->player2Vibration = g_BattlePlayer2Vibration & 1;
     pFlags->matchCount = g_BattleMatchCount & 0x7F;
     pFlags->difficultyLevel = g_BattleDifficultyLevel & 7;
-}*/
+}
+*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088A40);
+
 
 
 
