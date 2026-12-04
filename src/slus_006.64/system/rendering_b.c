@@ -91,6 +91,19 @@ SVEC2* SpriteNextVramSlot(SVEC2* pDest, s32 amount) {
 //    notes above was already measured dead (offset-first vs base-first byte-identical, named
 //    offset temp one insn SHORT at 94.75, separate chain local 97.54, in-place += 97.79, cdk
 //    97.12, three permuter runs).
+// Round 660 re-measured 97.95% / 244 bytes (retail 244), 61 vs 61 insns: body below is still the
+//    best. NEW this round: (1) both hops written base-inline
+//    (pFrame = (u8*)pPackage->pAnimations + ((u16*)pPackage->pAnimations)[1]; then
+//    pFrame = pFrame + ((u16*)pFrame)[2];), i.e. two fresh sum pseudos with the package field
+//    read twice - 97.79 / 244, both sums take a FRESH caller-saved register (a1), still not
+//    retail's offset register, so re-reading the base is not the answer either; (2) re-confirmed
+//    the named u32 offset temp at 94.84 / 240 bytes / 60 insns, one instruction SHORT - with the
+//    temp the parameter copy 'move a1,a0' disappears entirely, which is why that shape can never
+//    link. Residual unchanged, now measured from both sides: retail coalesces each hop's sum with
+//    the just-loaded u16 OFFSET ('addu v1,v1,v0' / 'lhu v0,4(v1)' / 'addu v0,v0,v1'), ours
+//    coalesces hop 1 with the BASE and hop 2 with neither, and the whole 38-line rotation
+//    (parameter copy target a1 vs t0, pFrame a0 vs a1, the second division's v0/v1 mirror)
+//    follows. See levers.md a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register.
 /*
 void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ) {
     u8* pFrame;
@@ -123,6 +136,8 @@ void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pO
     *pOutX = pFrame[2] * pSpriteData->scale / 0x1000;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F5BC);
+
+
 
 
 
@@ -214,6 +229,15 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F5BC);
 //    rounds 442/468/469/470: two-statement shift gives retail's srl AND pFrameData in a0 but adds
 //    a preheader 'move a0,v1' (95.50 / 164), named pBase local byte-identical, statement-order
 //    swaps 97.12 and 85.20, cdk 97.12, two permuter runs from 115 -> 105 then nothing.
+// Round 660 re-measured 97.38% / 160 bytes (retail 160), 40 vs 40 insns: body below is still the
+//    best. NEW this round: (1) the frames pointer BLOCK-SCOPED in a { } around the for loop (a
+//    local-alloc block-local qty) is byte-identical at 97.38 / 160, the 'lw v1,48(v1)' load-dest
+//    coalesce unchanged, so that hand-out is not a block-scope question; (2) a
+//    'pCur->texPage ... pCur++;' pointer walk instead of the indexed body measures 94.80 / 164 /
+//    41 insns - one instruction too long, so the indexed form is the right source. Residual
+//    unchanged: the pCurRenderFramesData load dest coalesces onto the dying pBase register
+//    (retail 'lw a0,48(v1)' = the register the flags srl freed, ours 'lw v1,48(v1)'), and the
+//    whole 4-cycle follows - levers.md a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register.
 /*
 void func_8001F6B0(SpriteData* pSpriteData) {
     SpriteFrameData* pFrameData;
@@ -246,6 +270,8 @@ void func_8001F6B0(SpriteData* pSpriteData) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F6B0);
+
+
 
 
 
