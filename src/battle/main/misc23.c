@@ -629,6 +629,7 @@ extern void func_80026F44(s32, s32, void *, void *);
 // - 'u8 *pImage = D_800D3608;' passed for the three image arguments: folds to the bare global, .s unchanged.
 // - cc1_probe of the gather in isolation with -fno-schedule-insns still prints the STACK arguments (Red, Green, Blue, mode, weight) BEFORE the register-argument materialisation, so retail's 'lw a1 / lh / lh / lb Red' order is expand_call's, not sched1's: no flag and no local reaches it.
 // - permute.sh 3 min -j 2: PERMUTER_BETTER base=915 best=240, but the winner is a dead statement ('new_var = *pMode;' placed before the first case label, which no switch path executes) that also grows the saved set: 98.21% with 83 differing lines and a different frame. Rejected as wrong code.
+// ROUND 643 (park lane, live body, this tree): 96.68% / 1196 bytes / 299 insns against retail's 1200 / 300 (was 96.00 / 1196 before this round's one edit). The edit: the loop init is now a SEPARATE statement 'i = 0;' placed ABOVE 'pRec = g_BattleColorBlendWeight;' with the for-init left empty ('for (; i < 4; pRec += 6, pMode += 6, i++)'), which moves retail's 'move s2,zero' above the 'lui s7' group and leaves the i*6 GIV's own 'move s6,zero' after 'addiu s8,s7,-1' - exactly retail's split. 96.00 -> 96.68, 59 -> 57 differing lines, same size. The ONLY residual left is the func_80025D4C stack-argument gather: retail is 'lw a1,D_800D3608 / lh a0,D_800D2D2C / lh v0,D_800C3EA8 / lb Red / mult / sw Red,16(sp) / lb Green / nop / sw / lb Blue / nop / sw', this compile is 'lb Red / lh a0 / lw a1 / sw Red / lh v0 / lb Green / mult / sw / lb Blue / nop / sw', i.e. the 3-insn Red address+lb group is EMITTED FIRST (2.6.0 pushes stack args before the register args) and sched1 only lifts a0/a1 above Green, so Red's store cannot take the mult's slot and Green keeps no nop: one instruction short, unlinkable. PRESET SCREENED this round, and it shows the gather is a compiler-version property of this body, not a source one: gcc-2.7.2-psx -O2 -G0 = 98.02 (and -O3 = 98.02), gcc-2.7.2-cdk = 73.08 (-G8: 88.45), gcc-2.6.0 -O3 = 96.68 (= this body), gcc-2.8.1 = compile-failed. Under 2.7.2 the same body emits the Red lb FIRST and the mult right after the two lh's - retail's two nops and its 300 instructions appear - and only the load order differs (2.7.2: lb Red / lh / lh / lw a1), so no compiler in tools/ prints retail's exact gather from this source. The unit CANNOT be switched or split to 2.7.2: try_flags --all --gcc gcc-2.7.2-psx breaks eight already-matched functions (BattleFindGroundTriangle 96.62, BattleProjectPointOntoTriangle 99.23, BattleSearchTriangleTree 97.24, BattleInitColorTintTable 98.25, BattleCopyColorTintToRenderData 96.89, BattleApplyColorTint 98.24, BattleUploadAndFreeImageResources 97.25, BattleUpdateAndDrawActors 98.23), and 98.02 is not a match anyway.
 /*
 void func_800A6AE8(void) {
     u8 *pFlag;
@@ -648,9 +649,10 @@ void func_800A6AE8(void) {
     *pFlag = 0;
     memcpy(D_800D3608, g_BattleImageData, D_800D2D2C * D_800C3EA8 * 2);
     memcpy(g_BattleColorTintWork, g_BattleColorTintBase, 0x88);
+    i = 0;
     pRec = g_BattleColorBlendWeight;
     pMode = pRec - 1;
-    for (i = 0; i < 4; pRec += 6, pMode += 6, i++) {
+    for (; i < 4; pRec += 6, pMode += 6, i++) {
         if (g_BattleColorTintParams[i * 6] == 0) {
             continue;
         }
@@ -700,6 +702,8 @@ void func_800A6AE8(void) {
     LoadImage(&g_BattleImageRect, D_800D3608);
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A6AE8);
+
+
 
 
 
