@@ -1129,6 +1129,11 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092298);
 // WHOLE REMAINING RESIDUAL, +1 instruction (4 bytes): with the spill gone, loop.c's combine_movables still merges the two arms' (plus sp 24) and now gets a CALLEE-SAVED register for it - 'addiu s8,sp,24' in the preheader and 'move a0,s8' at both tens sites, where retail rematerialises 'addiu a0,sp,24' in BOTH jal delay slots - which evicts the 0x6 constant from fp: retail has one 'li s8,0x6' in the preheader, this body rematerialises 'li v0,0x6' at each of the three w-stores per iteration. Ten callee-saved slots (ra + s0-s7 + fp) hold retail's nine values, so a tenth value cannot fit and one of the two must be rematerialised; gcc keeps the address. Retail rematerialising at both sites means retail's source never made the two arms share one address VALUE - the movable is created by combine_movables, not by the source, which is why every spelling of &tensRect (rounds 438/493/545/647) failed.
 // NEXT AXIS if this is picked up again: a spelling that keeps the two arms' tens-rect address out of combine_movables, i.e. two expressions that differ in rtx but name the same slot; every cast, pointer-local and array form measured so far folds to (plus sp 24).
 // Cosmetic residual left (operands, not count): the pBufs slot address is formed index-first ('addiu v1,sp,64 / sll v0,s1,2 / addu s0,v1,v0') where retail is base-first, the glyph arms' 'li t0,0x1e' is 'li v0,0x1e' here, and the HeapFree walk starts at 'addiu s0,sp,16 / lw a0,48(s0)' where retail forms 'addiu s0,sp,64 / lw a0,0(s0)' (source is an index loop 'HeapFree(pBufs[i])'; a pointer walk from pBufs is untried).
+// 96.02% (1012 bytes / 253 insns against retail's 1008 / 252, 43 differing lines, frame 0x90 exact) - round 655 best, up from 96.01 / 47 lines.
+// WON (+2 lines, +0.01): the HeapFree tail is a POINTER WALK with its own local, written as 'for (i = 0, pFree = pBufs; i < 8; i++) HeapFree(*pFree++);'. Three measured stages: 'HeapFree(pBufs[i])' = 47 lines with 'addiu s0,sp,16 / lw a0,48(s0)' against retail's 'addiu s0,sp,64 / lw a0,0(s0)'; the walk reusing 'pSlot' = 45 lines but it re-phases the LOOP's pBufs slot address (formed before 'move a0,v0' and base-first) - the a-tail-pointer-written-back-into-an-earlier-variable lever, 93.71%; a SEPARATE pFree local restores the loop and keeps retail's tail base = 45 lines / 95.22%; the comma-form for-init then puts 'move s1,zero' before 'addiu s0,sp,64' as retail has it = 43 lines / 96.02%. So the tail is now instruction-identical.
+// REMAINING, all named: (1) THE +1 INSTRUCTION, unchanged: loop.c's combine_movables merges the two arms' (plus sp 24) into one movable, it takes $fp ('addiu s8,sp,24' preheader, 'move a0,s8' at the then-arm site where retail rematerialises 'addiu a0,sp,24' in both jal delay slots), and the evicted 0x6 constant is rematerialised once ('li s2,0x6' in the bnez delay slot where retail has 'srl', plus 'li v0,0x6' before the ones store). (2) pBufs slot address index-first ('addiu v1,sp,64 / sll v0,s1,2 / addu s0,v1,v0' vs retail's 'sll v1,s1,2 / addiu v0,sp,64 / addu s0,v0,v1'). (3) the glyph arms' 'li t0,0x1e' is 'li v0,0x1e' here, with v0/y stored before x (4 lines, both arms).
+// MEASURED DEAD THIS ROUND: 0x6 as a u16 variable ('u16 digitWidth; digitWidth = 6;' used by all three w-stores) DOES win $fp - the preheader becomes 'li s8,0x6' as retail - but the address then spills to MEMORY instead of rematerialising (frame 0x98, 'addiu t0,sp,24 / sw t0,104(sp)', 'lw a0,104(sp)', a nop in the jal slot) and the else-arm barrier's win is lost: 94.65% / 1020 / 255 / 99 lines. So the two values are one axis: whichever loses the ninth callee-saved slot, the constant rematerialises for free-ish (one li in a filled slot) and the frame address costs a stack slot. Retail is the impossible third state (address rematerialised per site with no register and no slot), i.e. cse/loop never made it a movable there.
+// NEXT AXIS if picked up: a spelling where the address is used ONCE per iteration (loop.c then has no saving to hoist) while retail's two jal sites survive - the single-tens-blit-site form measured 89.07 / 976 / 244 (one jal short).
 /*
 void func_80092784(u8 arg0, u8 *arg1, u8 *arg2) {
     RECT glyphRect;
@@ -1140,6 +1145,7 @@ void func_80092784(u8 arg0, u8 *arg1, u8 *arg2) {
     u_long *pBufs[8];
     u_long *pBuf;
     u_long **pSlot;
+    u_long **pFree;
     u8 tensDigit;
     s32 i;
 
@@ -1215,18 +1221,13 @@ nextTile:
         }
     }
     func_80092298(arg0, arg1);
-    for (i = 0; i < 8; i++) {
-        HeapFree(pBufs[i]);
+    for (i = 0, pFree = pBufs; i < 8; i++) {
+        HeapFree(*pFree++);
     }
     HeapFree(g_BattleTextWorkspace);
     BattleDrawSlotStatusPanel();
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092784);
-
-
-
-
-
 
 
 
