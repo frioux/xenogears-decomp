@@ -1531,6 +1531,7 @@ typedef struct {
 // differs - this is now a compiler question, not a C question.
 // Unchanged residuals: the 0x400000 arm's vx/rotation/vz interleave is reorg, and the
 // surplus instruction makes the g_FieldActors base land in $a0 where retail has $a1.
+// R641: unparked and re-measured LIVE at 97.16% / 1436 bytes / 359 insns (retail 1432 / 358), unchanged. Two new carrier spellings measured, both worse: (D) a 's16 deltaVy' assigned from the difference with 'delta.vy = deltaVy' and the angle reading deltaVy (the narrowing done before the calls, which is what retail's early 'sll a0,a0,0x10' / 'sra s0,a0,0x10' pair looks like) = 96.24 / 1448 / 362, and it does NOT reach the SImode-in-a0 shape - cc1 puts the HImode pseudo in $s7, so actorIndex moves to $s8 (the ninth saved register), reproducing R461's (A) exactly; (E) the same with the angle split into 'angle = ... - deltaVy; angle -= 0x800;' is byte-identical to (D). Reading the retail .s settles WHY: retail never reloads delta.vy - it stores the SImode difference with 'sh a0,82(sp)' and keeps it in the CALLER-saved $a0 through the three index chains, narrowing into $s0 in the bnez delay slot - so its delta.vy pseudo has 2 refs (def + angle use) and colors to $s0, while any C local that is also stored into delta.vy has 3 refs and takes a callee-saved register. My body instead reloads with 'lh v0,82(sp)' after the ratan2 call (the +1 instruction). Getting both the store and the register read from ONE two-ref pseudo is the same allocator question R575/R615 recorded; parked at 97.16.
 /*
 void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     IVEC3 moveVec;
@@ -1663,6 +1664,8 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80082620);
+
+
 
 
 
@@ -2624,6 +2627,7 @@ extern s32 g_FieldActorUpdateComplete;
 // insns: its beqz flags&2 slot IS retail's nop, but cc1 then hoists li v0,1 ABOVE the lh
 // (retail: lh / li / beq / nop) and the tail still gives the zero block after the j. So the a1
 // copy is what pins the li/lh order; the park stays at 96.01.
+// R641: unparked and re-measured LIVE at 96.01% / 276 bytes / 69 insns (retail's exact size and count), unchanged. lever.py 'delay slot nop block order out-of-line reorg' returns only the join-copy and slot-priority levers, neither of which applies (no callee-saved copy, no call in this body). Decoded the residual instead: retail's THIRTEENTH -1 return (the flags&2 arm's beq) keeps its own block at .L80084A34 with a nop slot, while the other twelve put 'addiu v0,-1' in the branch slot and target the epilogue - so retail's RTL had 13 separate return blocks and reorg reduced 12, where ours reduces all 13 uniformly. That is a reorg/jump2 count question with no source handle (the 12 slot fills proved it is not cross-jumping). No new shape tried beyond that reading; the note below stands.
 /*
 int func_8008492C(ActorData* pActor) {
     ActorData* new_var;
@@ -2668,6 +2672,8 @@ int func_8008492C(ActorData* pActor) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008492C);
+
+
 
 
 
