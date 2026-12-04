@@ -1559,7 +1559,20 @@ void BattleDrawCharStatusIfMaskUnset(u8 arg0, u8 arg1) {
 //    registers, $s8 and $s3, for one address). The whole 28-byte deficit is 0x78/0x80 traffic.
 //    Next axis: a source with ~2 more live values in the row loop than any spelling tried; no
 //    construct in the asm accounts for them, so read the tensRect/j-block operands again.
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80093B08);
+// ROUND 668 re-measured this body LIVE (un-parked, real compile): 92.10%, 1560 bytes / 390 insns
+//    against retail's 1588 / 397, frame 0xA8 with vars 0x60 against retail's 0xB0 / 0x68, 195 differing
+//    lines. Nothing about the residual moved since rounds 416/476/541/630/631: retail spills digitY 0x70,
+//    ofs 0x78 and countOfs 0x80 as three separate row-loop pseudos and keeps rowY in the $fp register,
+//    while this body spills rowY 0x70 and digitY 0x78 and spends the ninth callee-saved register on the
+//    strength-reduced counts+ofs pointer, so the whole 28-byte / 7-insn deficit is spill priority on the
+//    same nine-register budget. lever.py axes on this function are all closed already (416 phantom slot
+//    and the ofs copy propagating away, 476 retail RECT order = exact 1588/397/0xB0 but 87.56, 541 the pad
+//    on the highest body, 544 pCounts fixes the prologue at 90.53, 630 goto defeats loop.c at 90.46 but
+//    keeps countOfs in $s8, 631 the j/tensRect variable swap at 91.86). Presets screened and correct:
+//    2.7.2 89.42, cdk 73.36, -O3 == -O2. At 92.10 the permuter threshold (99%) is not met, so no run.
+//    Re-read the tensRect/j-block operands for the two missing live values the old note asked for and
+//    found no fifth construct: retail's only extra source-visible values are the ofs copy and countOfs's
+//    own home, and every spelling of them has already been measured. Parking the measured best.
 /*
 void func_80093B08(u8 arg0) {
     RECT tensRect;
@@ -1675,8 +1688,8 @@ void func_80093B08(u8 arg0) {
         g_BattleDisplayState->unkB7 = 5;
         ((u8 *)g_BattleDisplayState)[0x8E] = 1;
     }
-}
-*/
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80093B08);
 
 void BattleClearSlotFlagsIfChar4(u8 arg0, u8 arg1) {
     if (g_BattleActorCharIds[arg0] == 4) {
