@@ -1308,7 +1308,20 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE8
 // Swapping `spriteFlags = SpriteFlags0x3C(...)` and `tileY <<= n;`: byte-identical output, 93.65% both ways.
 // RESIDUAL, all of it registers plus two schedule spots: the two saved-register trios are CYCLIC rotations of retail's (ours clip=s0 pPrim=s1 height=s2 vs retail height=s0 clip=s1 pPrim=s2; ours pSpriteData=s5 i=s6 z=s7 vs retail z=s5 pSpriteData=s6 i=s7), the loop head's work-buffer store (retail re-forms lui at,%hi / sw through $at because its maspsx expanded a macro; cdk's cc1 CSEs the load's address and reuses it, one instruction shorter there balanced by the flip block), and the flip block (retail `lw v1,60 / sllv a1 in the load slot / srl 0x4 in the beqz slot`, ours `lw a0,60 / nop / srl` then the sllv in the beqz slot).
 // RESIDUAL MAP (unchanged, closed by the round-496 -da -dl -dg read, re-measured round 585 and 617): retail height=s0 clip=s1 pPrim=s2 z=s5 pSpriteData=s6 i=s7; this body clip=s0 pPrim=s1 height=s2 pSpriteData=s5 i=s6 z=s7. height needs its live range 15 insns shorter and z an 8th reference; both pinned by retail's own stream. Preset screened: 2.7.2 88.77, 2.6.0 90.87, cdk -O3 91.34.
-// PARK 93.65% (860 bytes = retail's EXACT 215 insns; 187 differing lines, registers + 2 schedule spots; round 647).
+// ROUND 649 (redo lane): 93.97% / 860 bytes = retail's EXACT 215 insns, 185 differing lines (was 187 at the parked 93.65).
+// FIX THAT LANDED: the sibling func_8001EE88's round-630 lever, a DOUBLE-ASSIGNED TEMP for the texX decrement, was never applied here:
+//   texXPrev = texX - 1; if (texXPrev >= 0) { texX = texXPrev; } else { texXPrev = 0; texX = texXPrev; texWidth--; }
+// emits retail's exact pair `addiu v0,a1,-1 / bgez v0 / move a1,v0 (slot) / move a1,zero / addiu a2,a2,-1`, so the texX block is
+// now instruction-identical to retail (it was `addiu a1,a1,-1`, coalesced, from `if (--texX < 0)`). The ARM ORDER matters: retail
+// sets texX = 0 BEFORE texWidth--, which is why the else arm writes texXPrev = 0 first (the sibling's order measured a swapped pair).
+// Measured dead this round, one full scored run: a `do { } while (0);` scheduling barrier between `tileX <<= n;` and the
+// spriteFlags read (the round-649 block-boundary lever) - byte-identical output, 93.97 / 185 lines.
+// RESIDUAL, unchanged in kind: the two saved-register trios (rotations the round-496 -da -dl -dg read closed) plus the balanced
+// one-over/one-short pair: the loop head's work-buffer store is one SHORT here (ours reuses the load's base, retail re-forms
+// lui at,%hi + sw through $at) and the flip block is one OVER (retail's `lw v1,60(s6)` load slot holds tileY's sllv and its
+// beqz slot the second `srl 0x4`; ours leaves a nop after the lw and puts the sllv in the beqz slot). A match needs both halves
+// at once. Presets screened before: 2.7.2 88.77, 2.6.0 90.87, cdk -O3 91.34 - cdk -O2 is the best of the four.
+// PARK 93.97% (860 bytes = retail's EXACT 215 insns; 185 differing lines; round 649).
 /*
 void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
@@ -1327,6 +1340,7 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     s32 texY;
     s32 texHeight;
     s32 texWidth;
+    s32 texXPrev;
     s32 shift;
     s32 clip;
     u32 spriteFlags;
@@ -1361,6 +1375,8 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
         width <<= n;
         height <<= n;
         tileX <<= n;
+        do {
+        } while (0);
         spriteFlags = SpriteFlags0x3C(pSpriteData);
         tileY <<= n;
         if ((spriteFlags >> 3) & 1) {
@@ -1437,8 +1453,12 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
         texX = pFrameData[i].texX;
         texWidth = pFrameData[i].width;
         if (pPrim->x3 < pPrim->x0) {
-            if (--texX < 0) {
-                texX = 0;
+            texXPrev = texX - 1;
+            if (texXPrev >= 0) {
+                texX = texXPrev;
+            } else {
+                texXPrev = 0;
+                texX = texXPrev;
                 texWidth--;
             }
         }
@@ -1453,8 +1473,10 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
 
         addPrim(pOt, pPrim);
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
-}*/
+}
+*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001F1D4);
+
 
 
 
