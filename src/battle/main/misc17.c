@@ -1123,6 +1123,12 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092298);
 // tens blit site, every cast of the address (&onesRect - 1 etc), -O1, 2.7.2,
 // 2.7.2-cdk, and four permuter runs (5255 -> 1482, that last candidate cached a
 // pointer before the loop and was WRONG CODE).
+// ROUND 648 re-measure, one new best.
+// Un-parked and scored fresh: 95.69% / 1020 bytes / 255 insns, frame 0x98 (matches the round-647 note below).
+// WON (+0.32, -8 bytes): an empty do {} while (0); BLOCK BARRIER before the tens blit in the i==7 arm ONLY (the else arm). It removes the 8-byte memory spill completely - the frame is now RETAIL'S EXACT 0x90 with the same ten saves and no 'addiu t0,sp,24' + 'sw t0,104(sp)' in the preheader - 96.01% / 1012 bytes / 253 insns against retail's 1008 / 252, 47 differing lines (was 95). The same barrier in the then arm alone has NO effect (95.69 / 1020 / 255, byte-identical to no barrier), and a third barrier before the tens store group changes nothing (96.01 again), so the else arm's block boundary is the whole of the win.
+// WHOLE REMAINING RESIDUAL, +1 instruction (4 bytes): with the spill gone, loop.c's combine_movables still merges the two arms' (plus sp 24) and now gets a CALLEE-SAVED register for it - 'addiu s8,sp,24' in the preheader and 'move a0,s8' at both tens sites, where retail rematerialises 'addiu a0,sp,24' in BOTH jal delay slots - which evicts the 0x6 constant from fp: retail has one 'li s8,0x6' in the preheader, this body rematerialises 'li v0,0x6' at each of the three w-stores per iteration. Ten callee-saved slots (ra + s0-s7 + fp) hold retail's nine values, so a tenth value cannot fit and one of the two must be rematerialised; gcc keeps the address. Retail rematerialising at both sites means retail's source never made the two arms share one address VALUE - the movable is created by combine_movables, not by the source, which is why every spelling of &tensRect (rounds 438/493/545/647) failed.
+// NEXT AXIS if this is picked up again: a spelling that keeps the two arms' tens-rect address out of combine_movables, i.e. two expressions that differ in rtx but name the same slot; every cast, pointer-local and array form measured so far folds to (plus sp 24).
+// Cosmetic residual left (operands, not count): the pBufs slot address is formed index-first ('addiu v1,sp,64 / sll v0,s1,2 / addu s0,v1,v0') where retail is base-first, the glyph arms' 'li t0,0x1e' is 'li v0,0x1e' here, and the HeapFree walk starts at 'addiu s0,sp,16 / lw a0,48(s0)' where retail forms 'addiu s0,sp,64 / lw a0,0(s0)' (source is an index loop 'HeapFree(pBufs[i])'; a pointer walk from pBufs is untried).
 /*
 void func_80092784(u8 arg0, u8 *arg1, u8 *arg2) {
     RECT glyphRect;
@@ -1198,6 +1204,8 @@ nextTile:
                 BattleLoadImageAndSync(&onesRect, g_BattleTextWorkspace);
             }
         } else {
+            do {
+            } while (0);
             BattleLoadImageAndSync(&tensRect, g_BattleTextWorkspace);
             onesRect.x = (i % 2) * 16 + 0x3C2;
             onesRect.y = (i / 2) * 16 + 0x102;
@@ -1214,6 +1222,8 @@ nextTile:
     BattleDrawSlotStatusPanel();
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092784);
+
+
 
 
 
