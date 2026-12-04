@@ -139,6 +139,53 @@ void FieldDistortionSetTarget(int t1, int t2, int t3, int t4, int t5, int t6, in
     g_FieldEffects.distortion.delta6 = (t6 * 0x10000 - g_FieldEffects.distortion.v6) / duration;
 }
 
+//    ROUND 669 (redo lane): the body was rebuilt from the live file, not from the
+//    note, and beats round 660's 505-insn body on the numbers that decide the link:
+//    it emits 510 of retail's 515 instructions / 2040 of 2060 bytes, and the
+//    per-jal segments now read [17,132,20,30,175] against retail's
+//    [20,132,20,30,177] (round 660's body was [19,129,20,29,173], i.e. short in the
+//    two grid bodies themselves). TWO EDITS produce it, both measured:
+//    (1) `s32 offsetY = ...` DECLARED INSIDE EACH for-body (block scope) instead of
+//    one function-scope local shared by both loops: one allocno spanning 400 insns
+//    can never outrank the loop's other callee-saved values, and per-loop copies put
+//    loop 2's offsetY in $s6, retail's register (loop 1's still loses - see below).
+//    This alone was 85.53% / 506 insns / 2024 bytes. (2) a function-scope
+//    `s32 lastIndex;` index local, assigned per row and used in BOTH col==19 arms
+//    (`pTmp = &DISTORTION_PRIM_BUFFER()[lastIndex]`): that is what makes cc1 keep an
+//    UNSCALED index IV and emit retail's `sll/addu/sll` *40 recompute at each use -
+//    the 4 instructions round 660 was short of. Block-scoping that declaration loses
+//    the IV again (504 insns / 2016 bytes / 79.80%), and with only edit (1) present
+//    the col==19 pointer is a byte-offset IV (`addu` alone) so the body is 506 of
+//    515. Measured worse on top of both: the constant-base clamp arms from round 496
+//    (`DISTORTION_GRID_ROWS * 16 + col`, `DISTORTION_GRID_ROWS * 13 + col`) give
+//    508 insns / 2032 bytes / 71.54%, so keep the row-based spelling; splitting
+//    `phase2` per loop gives 510 / 2040 / 81.87 (frame shrinks to 152 vars) and is
+//    not the shape.
+//    The residual is now ONE named allocator tie plus its two consequences. Retail's
+//    loop-1 map is pPrim/col/idx/offsetX/row/phase2/offsetY/IV320 = $s0-$s7 with
+//    phase1 in $fp, and the three row-level values that do NOT get a saved register
+//    are lastIndex (index IV), the row byte offset and the addPrim 0xFFFFFF mask,
+//    all three in stack slots 0x60/0x58/0x74 and spilled again around every rsin.
+//    This body matches retail on the mask (it is in caller-saved $9 and spilled at
+//    0x74 exactly as retail's $t1 is) but hands lastIndex $s7, which pushes IV320 to
+//    $s6 and offsetY out to a stack slot at 0x70 (retail: IV320 $s7, offsetY $s6),
+//    and mirrors row/phase2 ($s5/$s4 against retail's $s4/$s5). That is also the
+//    frame: 160 bytes / vars 104 against retail's 168 / 112, one 8-byte slot short,
+//    which is exactly the 5 missing instructions (the mask spill pair around the two
+//    inner-loop rsins plus 1). Reading -dl on this body: the mask (allocno 139 in the
+//    round-660 build) carried 8 refs across 98 insns and still lost; lastIndex here
+//    is 2-3 refs, so the flip needs its live range stretched across the inner loop
+//    (it is) or offsetY's ref count raised - no spelling of the two arms has moved
+//    it, and both arms are pinned by retail's own `lw $a0,0($a0)` / `lw $v1,0($a1)`
+//    base reloads.
+//    ITS TWIN MEASUREMENT: with the `s32 lastIndex;` declaration and its two uses
+//    reverted to `row * DISTORTION_GRID_ROWS + 19` (the other arms unchanged) the
+//    body is 85.53% / 506 insns / 2024 bytes with retail's 168-byte frame and 489
+//    differing lines, but the col==19 arms are then a byte-offset IV and 9
+//    instructions are missing instead of 5. Either is one edit from the other; this
+//    park keeps the instruction-count-accurate one because objdiff's fuzzy number is
+//    documented non-monotone and 510 of 515 emitted instructions is the base that
+//    closes.
 /*
 void FieldDistortionDraw(void) {
     s32 angle1;
@@ -152,6 +199,7 @@ void FieldDistortionDraw(void) {
     s32 phase2;
     s32 offsetX;
     s32 offsetY;
+    s32 lastIndex;
     s32 row;
     s32 col;
     s32 i;
@@ -199,7 +247,8 @@ advance:
     g_FieldEffects.distortion.unk3C = angleY;
 
     for (row = 14; row < 17; row++) {
-        offsetY = (rsin(phase1) * angle2) >> 12;
+        s32 offsetY = (rsin(phase1) * angle2) >> 12;
+        lastIndex = row * DISTORTION_GRID_ROWS + DISTORTION_GRID_ROWS - 1;
         phase1 += angle4;
         phase2 = g_FieldEffects.distortion.unk38;
 
@@ -215,7 +264,7 @@ advance:
                 pPrim->x2 = x;
                 pPrim->x0 = x;
                 if (col == DISTORTION_GRID_ROWS - 1) {
-                    pTmp = &DISTORTION_PRIM_BUFFER()[row * DISTORTION_GRID_ROWS + 19];
+                    pTmp = &DISTORTION_PRIM_BUFFER()[lastIndex];
                     pTmp->x3 = offsetX + 0x140;
                     pTmp->x1 = offsetX + 0x140;
                 }
@@ -246,7 +295,8 @@ advance:
     phase1 = g_FieldEffects.distortion.unk3C;
 
     for (row = 0; row < 14; row++) {
-        offsetY = (rsin(phase1) * angle2) >> 12;
+        s32 offsetY = (rsin(phase1) * angle2) >> 12;
+        lastIndex = row * DISTORTION_GRID_ROWS + DISTORTION_GRID_ROWS - 1;
         phase1 += angle4;
         phase2 = g_FieldEffects.distortion.unk38;
 
@@ -287,7 +337,7 @@ advance:
                 pTmp->x2 = x;
                 pTmp->x0 = x;
                 if (col == DISTORTION_GRID_ROWS - 1) {
-                    pTmp = &DISTORTION_PRIM_BUFFER()[row * DISTORTION_GRID_ROWS + 19];
+                    pTmp = &DISTORTION_PRIM_BUFFER()[lastIndex];
                     pTmp->x3 = 0x140;
                     pTmp->x1 = 0x140;
                 }
@@ -308,6 +358,8 @@ advance:
     addPrim(&g_FieldCurRenderContext->ot1[1], &g_FieldOtagPacket[g_FieldCurRenderContextIndex]);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/effects/distortion", FieldDistortionDraw);
+
+
 
 
 
