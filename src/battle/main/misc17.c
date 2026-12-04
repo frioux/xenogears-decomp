@@ -1090,6 +1090,40 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092298);
 // Cheap residual left, cosmetic only: the pBufs slot address is index-first
 // (addiu v1,sp,64 / sll v0,s1,2 / addu s0,v1,v0) where retail is base-first, and the
 // li t0,0x1e of both glyph arms is li v0,0x1e here.
+// 95.69% (1020 bytes against retail's 1008, 255 insns against 252) under this
+// unit's gcc 2.6.0. Best body so far. WON this round (+1.36 from 94.33): the
+// ones-digit blit is THREE source sites (one in the i==7 arm, and an if/else pair
+// on arg1[i] inside the i!=7 arm), not one shared site taking a pData local.
+// cross_jump then merges the three calls into the shared tail exactly as retail
+// has it: 'j .L80092AE0' delay slots carry 'addiu a0,sp,0x20' on both digit paths
+// and the shared jal's delay slot carries 'addiu s5,s5,1' (the old single site
+// formed a0 at the tail jal and had two nops in the j slots: 255 -> that cost 1
+// instruction; 101 -> 95 differing lines).
+// WHOLE REMAINING RESIDUAL, +3 instructions and +8 frame bytes, one cause: cc1
+// hoists '&tensRect' (plus sp 24, two uses, loop invariant) into the loop
+// preheader as a tenth value ('addiu t0,sp,24 / sw t0,104(sp)'), so the then-arm's
+// tens blit reloads 'lw a0,104(sp)' and keeps a nop in the jal delay slot, where
+// retail rematerialises 'addiu a0,sp,0x18' in BOTH tens delay slots (frame 0x90,
+// 252). Retail and this body otherwise use the same ten saved registers
+// (s0=arg2, s1=i, s2=(i/2)*16, s3=x base, s4=arg1 walk, s5=arg2 walk, s6=0xD,
+// s7=arg0, fp=0x6, ra), so the spill is not a pressure difference.
+// MEASURED DEAD THIS ROUND (each a fresh scored run): the goto-loop spelling above
+// ('i = 0; if (i < 8) { scan: ...; i++; if (i < 8) goto scan; }') removes the
+// LOOP_BEG note and with it the hoist, but also de-hoists the 0xD/0x6 constants
+// that retail DOES keep in s6/fp: 86.75% / 1004 / 251, 149 differing lines.
+// Spelling the six RECTs as one local array ('RECT rects[6];', rects[0..5] at the
+// retail offsets 0x10/0x18/0x20/0x28/0x30/0x38) scores 86.75% / 1004 bytes - the
+// same number as the goto-loop body, i.e. the array form is not a route to
+// retail's per-site remat either.
+// Earlier rounds (valid): the two 'i != 7' tests are if/else, not shared tails; the
+// glyph blit must be TWO source call sites (the i==7 arm's literals 0x39E/0x132,
+// its destination pBufs[7]); the tens digit is one scalar local used in the
+// ternary; pBufs[i] is stored through a source pointer ('*(pSlot = pBufs + i) =
+// pBuf;'). Rounds 438/493/545/585/601/614/627 measured dead: pointer locals, single
+// tens blit site, every cast of the address (&onesRect - 1 etc), -O1, 2.7.2,
+// 2.7.2-cdk, and four permuter runs (5255 -> 1482, that last candidate cached a
+// pointer before the loop and was WRONG CODE).
+/*
 void func_80092784(u8 arg0, u8 *arg1, u8 *arg2) {
     RECT glyphRect;
     RECT tensRect;
@@ -1178,7 +1212,9 @@ nextTile:
     }
     HeapFree(g_BattleTextWorkspace);
     BattleDrawSlotStatusPanel();
-}
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092784);
+
 
 
 
