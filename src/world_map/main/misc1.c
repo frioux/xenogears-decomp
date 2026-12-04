@@ -1145,6 +1145,8 @@ void WorldMapDrawFadeFrames(s32 count, s32 color, s32 colorStep, s32 abr) {
 //    then '.text'), i.e. in function-address order exactly like the asm includes, so a C table here lands
 //    at the unit rodata range's +0x18 (jtbl_8006FAF4 owns +0, the C WorldMapSetPositionFromState table
 //    +0x30) and 5 words + the 4-byte align pad tile [0x4,0x50) exactly.
+// Round 663: re-measured live at 93.68% / 144 bytes / 36 insns; nothing new, confirming the notes above.
+//    New datapoint: -O1 = 81.18 (still merges the arms), so the -O level is not the route either. Do not reopen.
 /*
 void func_80073300(void) {
     s32 nMode;
@@ -1177,6 +1179,8 @@ void func_80073300(void) {
     g_WorldMapMode = nMode;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80073300);
+
+
 
 
 
