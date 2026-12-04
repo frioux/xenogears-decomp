@@ -654,6 +654,12 @@ void BattleDrawMenuCell(u8 arg0, u8 arg1, u8 arg2) {
 //     post-RA .jump2 tail merge no longer fires and the join is duplicated (4 insns short).
 // So retail needs a materialised address PER ARM that is still ONE pseudo across both arms, which this
 // cc1 cannot express: a shared pointer cse-hoists it out of the arms, and per-arm objects break the merge.
+// ROUND 640 re-measure: 90.85% again, retail's exact 596 bytes / 149 insns, first run, body unchanged from round 630 - the wall stands. Round 605's 0x5E-store-in-both-arms shape is right and the merge reproduces retail's join verbatim; the only residual is the prim-index ADDRESS FORM in the two arms plus the mirrored 'addu' destination in the join.
+// NEW MEASURED THIS ROUND (three facts, all narrowing further):
+// (1) '*(&g_BattlePrimStartIndex[0])' in all FOUR arm stores (the la form round 605 probe-confirmed and round 630 called byte-identical) is NOT byte-identical: 87.81% / 620 bytes / 155 insns. A cc1_probe of this arm shape shows the form is real ('la $5,sym; lw $3,0($5)' plus a reload 'lw $3,0($5)'), but in the real body each arm then allocates the idx-address and the gw base MIRRORED (fast arm $5=idx-addr/$4=gw, else arm $4/$5), so the post-RA .jump2 tail merge truncates at 'sll $2,$2,3' instead of covering the whole second chain and 6 insns (3 per arm) are duplicated. Round 630's BYTE-IDENTICAL claim is wrong; round 605's number is the true one.
+// (2) The 3-store shape (0xE in each arm, the 0x5E store once AFTER the if) with the la form: 76.11% / 540 bytes / 135 insns - the same 56-76% family as the earlier single-store measurements. The 4-store shape is required.
+// (3) gcc-2.6.0 -G0 ('try_flags.sh battle/main/misc16_r2 --all --gp -G0'): func_8009093C stays at 90.85 and every matched function stays 100.00 EXCEPT BattleDrawSlotNumberDigits (99.72), so -G0 is not this function's flag and the unit cannot be -G0.
+// MECHANISM, now measured inside this function: cc1 DOES materialise the address into a register when the address constant has enough uses - the tail of THIS function emits 'la $17,g_BattlePrimStartIndex' before its four BattleSetPolyFT4Rect calls - while the arms' two uses per arm fall under that threshold and get the maspsx macro form ('lui v1 / lw v1'). Retail's arms use the SAME three registers (a2=idx address, a0=gw, a1=pal) in both arms, which is why its merge reaches through the whole second chain. So the named residual is unchanged: retail needs a per-arm materialised address that is still ONE pseudo across both arms - a shared pointer cse-hoists it (86.03), per-arm pointers break the merge (87.64/87.81).
 /*
 void func_8009093C(s32 arg0) {
     s32 index;
@@ -680,6 +686,8 @@ void func_8009093C(s32 arg0) {
     g_BattleGraphicsWork->pPacketPrims[0x668] = g_BattlePrimStartIndex[0];
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8009093C);
+
+
 
 
 
