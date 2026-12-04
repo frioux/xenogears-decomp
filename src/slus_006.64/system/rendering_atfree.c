@@ -1152,8 +1152,8 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
         width <<= n;
         height <<= n;
         tileX <<= n;
-        spriteFlags = SpriteFlags0x3C(pSpriteData);
         tileY <<= n;
+        spriteFlags = SpriteFlags0x3C(pSpriteData);
         if ((spriteFlags >> 3) & 1) {
             width = -width;
             tileX = -tileX;
@@ -1303,7 +1303,6 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE8
 // MEASURED AND REJECTED (both 214 instructions / 856 bytes, one SHORT of retail, so unusable): inlining the entry shift into z's initializer, and giving the loop's shift its own local distinct from the entry n. The 215th instruction this body has comes from n being the SAME variable at entry and inside the loop (live across the preheader); split it and the count drops to 214.
 // WHERE RETAIL'S 215TH INSTRUCTION IS: the work-buffer store. Retail's loop start is lui s2,%hi(g_GfxCurWorkBuffer) / lw s2,%lo(...)(s2) / addiu v0,s2,0x28 / lui at,%hi(g_GfxCurWorkBuffer) / sw v0,%lo(...)(at) - it re-forms the address through $at instead of reusing the base, because its cc1 did not CSE the load's and the store's address. This body emits sw v0,%lo(...)($3) through the base cc1 kept (one instruction shorter there) and spends its 215th in the flip block instead (the tileY shift fills the beqz delay slot where retail has the second srl 3C,4). A match needs both halves at once; no spelling tried here makes cc1 drop the address CSE under -G0.
 // RESIDUAL MAP (unchanged, closed by the round-496 -da -dl -dg read, re-measured round 585 and 617): retail height=s0 clip=s1 pPrim=s2 z=s5 pSpriteData=s6 i=s7; this body clip=s0 pPrim=s1 height=s2 pSpriteData=s5 i=s6 z=s7. height needs its live range 15 insns shorter and z an 8th reference; both pinned by retail's own stream. Preset screened: 2.7.2 88.77, 2.6.0 90.87, cdk -O3 91.34.
-/*
 void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
     POLY_FT4* pPrim;
@@ -1355,8 +1354,8 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
         width <<= n;
         height <<= n;
         tileX <<= n;
-        spriteFlags = SpriteFlags0x3C(pSpriteData);
         tileY <<= n;
+        spriteFlags = SpriteFlags0x3C(pSpriteData);
         if ((spriteFlags >> 3) & 1) {
             width = -width;
             tileX = -tileX;
@@ -1420,11 +1419,12 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
 
         shift = (pSpriteData->field_0x40 >> 8) & 0x1F;
         clip >>= shift;
-        texHeight = pFrameData[i].height;
         if (height > 0) {
             texY = pFrameData[i].texY + clip;
+            texHeight = pFrameData[i].height;
         } else {
             texY = pFrameData[i].texY - clip;
+            texHeight = pFrameData[i].height;
         }
         texHeight -= clip;
         texX = pFrameData[i].texX;
@@ -1446,8 +1446,8 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
 
         addPrim(pOt, pPrim);
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001F1D4);
+}
+
 
 
 
