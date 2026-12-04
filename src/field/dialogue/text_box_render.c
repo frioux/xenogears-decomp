@@ -583,81 +583,107 @@ extern RECT D_800ADE9C[];
 // Probe answer worth keeping: '(u_char *)&box.background.drawModes[0] - 0x18' does NOT
 // work - gcc cancels the -0x18 against the +0x18 of the first use and the base comes
 // back out as sym+0xC4.
+// PARKED round 638: 67.61%, 1784 bytes (retail 1952), 446 instructions (retail 488).
+// THE 0xAC INLINE UNDER-BASE WORKS and this body now uses it: every pointer argument is spelled
+// (TYPE *)((u_char *)&g_FieldTextBoxes[index] + 0xAC + delta) with the deltas the retail object
+// shows (background 0x18/0x24/0x30/0x40; arrow 0x31C/0x328/0x334/0x348; cursor
+// 0x2D8/0x2E4/0x2F0/0x304; borders 0x50/0xC8/0x140/0x208 walked by drawMode1Offset,
+// drawMode2Offset, sprite1Offset, sprite2Offset; portrait 0x380/0x38C/0x398/0x3C0), and every
+// scalar field store stays g_FieldTextBoxes[index].field = v. Mechanism, measured: a live
+// pPrim local (65.98 / 1636 / 409) lets gcc fold the scalar stores onto that pseudo, one
+// instruction each instead of retail's three-instruction at-triple; the inline expression is
+// rematerialised per block, so the prologue is la $10,g_FieldTextBoxes+172 / addu $18,$16,$10 /
+// addu $4,$18,24 and the stores become sh $10,g_FieldTextBoxes+1008($22). Old struct-field body
+// was 63.63 / 1780 / 445.
+// NAMED RESIDUAL: the base register of those at-triples and the frame. Retail uses its bare
+// scaled index s0 = index*0x498 as the store base and re-forms sym+0xAC per block into s1; this
+// body holds the element base in one callee-saved register ($22) and takes it as the store base,
+// and its frame is 0x78 (vars= 56, regs= 10/0) against retail's 0x70. 42 instructions (168
+// bytes) are still missing, spread over the borders loop and the sprite blocks - the borders
+// loop recomputes the index chain there whereas retail reuses the outer one.
+// Measured this round: pPrim local 65.98 / 1636 / 409; inline under-base 67.61 / 1784 / 446.
+// Dead in earlier rounds: per-sub-struct pointer locals 56.13; longhand struct fields 63.05;
+// pRect plus a pHeight walker 61.89; walking pointers for all four border arrays 61.54; plain
+// &rect 63.05. Presets: 2.6.0 66.33, -G0 63.05; 2.7.2-cdk and -O3 do not compile this unit
+// (cc1 exit 33 on another function).
 /*
 void FieldTextBoxInitializePrimitives(int index) {
-    int i;
     RECT rect;
     RECT* pRect = &rect;
+    RECT* pSrcRect = D_800ADE9C;
+    int drawMode1Offset = 0x50;
+    int drawMode2Offset = 0xC8;
+    int sprite1Offset = 0x140;
+    int sprite2Offset = 0;
+    int i;
 
     // Background
-    SetDrawMode(&g_FieldTextBoxes[index].background.drawModes[0], NULL, 0,
-                GetTPage(0, 2, 0x280, 0x1F0), NULL);
-    SetDrawMode(&g_FieldTextBoxes[index].background.drawModes[1], NULL, 0,
-                GetTPage(0, 2, 0x280, 0x1F0), NULL);
-    SetTile(&g_FieldTextBoxes[index].background.tiles[0]);
-    setRGB0(&g_FieldTextBoxes[index].background.tiles[0], g_SystemBackdropColor, D_800594D5,
-            D_800594D6);
-    SetSemiTrans(&g_FieldTextBoxes[index].background.tiles[0], 1);
-    g_FieldTextBoxes[index].background.tiles[1] = g_FieldTextBoxes[index].background.tiles[0];
+    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x18), NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), NULL);
+    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x24), NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), NULL);
+    SetTile((TILE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x30));
+    setRGB0((TILE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x30), g_SystemBackdropColor, D_800594D5, D_800594D6);
+    SetSemiTrans((TILE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x30), 1);
+    *(TILE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x40) = *(TILE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x30);
 
     // Continue arrow
     rect.x = g_FieldContinueArrowFrameRects[0].x;
     rect.y = g_FieldContinueArrowFrameRects[0].y;
     rect.w = g_FieldContinueArrowFrameRects[0].w;
     rect.h = g_FieldContinueArrowFrameRects[0].h;
-    SetDrawMode(&g_FieldTextBoxes[index].continueArrow.drawModes[0], NULL, 0,
-                GetTPage(0, 0, 0x298, 0x1C0), pRect);
-    SetDrawMode(&g_FieldTextBoxes[index].continueArrow.drawModes[1], NULL, 0,
-                GetTPage(0, 0, 0x298, 0x1C0), pRect);
-    SetSprt(&g_FieldTextBoxes[index].continueArrow.sprites[0]);
-    setRGB0(&g_FieldTextBoxes[index].continueArrow.sprites[0], 0x80, 0x80, 0x80);
+    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x31C), NULL, 0, GetTPage(0, 0, 0x298, 0x1C0), pRect);
+    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x328), NULL, 0, GetTPage(0, 0, 0x298, 0x1C0), pRect);
+    SetSprt((SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x334));
+    setRGB0((SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x334), 0x80, 0x80, 0x80);
     g_FieldTextBoxes[index].continueArrow.sprites[0].w = 0xC;
     g_FieldTextBoxes[index].continueArrow.sprites[0].clut = GetClut(0x100, 0xF6);
     setUV0(&g_FieldTextBoxes[index].continueArrow.sprites[0], 0x80, 0xC0);
     g_FieldTextBoxes[index].continueArrow.sprites[0].h = 0x8;
     setXY0(&g_FieldTextBoxes[index].continueArrow.sprites[0], 0x0, 0x0);
-    g_FieldTextBoxes[index].continueArrow.sprites[1] =
-        g_FieldTextBoxes[index].continueArrow.sprites[0];
+    *(SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x348) = *(SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x334);
 
     // Cursor
     rect.x = g_FieldCursorFrameRects[0].x;
     rect.y = g_FieldCursorFrameRects[0].y;
     rect.w = g_FieldCursorFrameRects[0].w;
     rect.h = g_FieldCursorFrameRects[0].h;
-    SetDrawMode(&g_FieldTextBoxes[index].cursor.drawModes[0], NULL, 0,
-                GetTPage(0, 0, 0x288, 0x1C0), pRect);
-    SetDrawMode(&g_FieldTextBoxes[index].cursor.drawModes[1], NULL, 0,
-                GetTPage(0, 0, 0x288, 0x1C0), pRect);
-    SetSprt(&g_FieldTextBoxes[index].cursor.sprites[0]);
-    setRGB0(&g_FieldTextBoxes[index].cursor.sprites[0], 0x80, 0x80, 0x80);
+    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x2D8), NULL, 0, GetTPage(0, 0, 0x288, 0x1C0), pRect);
+    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x2E4), NULL, 0, GetTPage(0, 0, 0x288, 0x1C0), pRect);
+    SetSprt((SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x2F0));
+    setRGB0((SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x2F0), 0x80, 0x80, 0x80);
     g_FieldTextBoxes[index].cursor.sprites[0].h = 0xC;
     g_FieldTextBoxes[index].cursor.sprites[0].clut = GetClut(0x100, 0xF6);
     setUV0(&g_FieldTextBoxes[index].cursor.sprites[0], 0x80, 0xC0);
     g_FieldTextBoxes[index].cursor.sprites[0].w = 0x8;
     setXY0(&g_FieldTextBoxes[index].cursor.sprites[0], 0x0, 0x0);
-    g_FieldTextBoxes[index].cursor.sprites[1] = g_FieldTextBoxes[index].cursor.sprites[0];
+    *(SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x304) = *(SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x2F0);
     g_FieldTextBoxes[index].continueArrowTimer = 2;
 
     // Borders
     for (i = 0; i < 8; i++) {
-        rect.x = D_800ADE9C[i].x;
-        rect.y = D_800ADE9C[i].y;
-        rect.w = D_800ADE9C[i].w;
-        rect.h = D_800ADE9C[i].h;
-        SetDrawMode(&g_FieldTextBoxes[index].borders.drawModes1[i], NULL, 0,
+        SPRT* pSprite = (SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + sprite1Offset);
+
+        rect.x = pSrcRect->x;
+        rect.y = pSrcRect->y;
+        rect.w = pSrcRect->w;
+        rect.h = pSrcRect->h;
+        SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + drawMode1Offset), NULL, 0,
                     GetTPage(0, 2, 0x280, 0x1F0), pRect);
-        SetDrawMode(&g_FieldTextBoxes[index].borders.drawModes2[i], NULL, 0,
+        SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + drawMode2Offset), NULL, 0,
                     GetTPage(0, 2, 0x280, 0x1F0), pRect);
-        SetSprt(&g_FieldTextBoxes[index].borders.sprites1[i]);
-        setRGB0(&g_FieldTextBoxes[index].borders.sprites1[i], 0x80, 0x80, 0x80);
+        SetSprt(pSprite);
+        setRGB0(pSprite, 0x80, 0x80, 0x80);
         g_FieldTextBoxes[index].borders.sprites1[i].clut = GetClut(0x100, 0xF4);
-        SetSemiTrans(&g_FieldTextBoxes[index].borders.sprites1[i], 1);
+        SetSemiTrans(pSprite, 1);
         setUV0(&g_FieldTextBoxes[index].borders.sprites1[i], 0x80, 0xC0);
-        g_FieldTextBoxes[index].borders.sprites1[i].w = D_800ADE9C[i].w;
+        g_FieldTextBoxes[index].borders.sprites1[i].w = pSrcRect->w;
         setXY0(&g_FieldTextBoxes[index].borders.sprites1[i], 0x0, 0x0);
-        g_FieldTextBoxes[index].borders.sprites1[i].h = D_800ADE9C[i].h;
-        g_FieldTextBoxes[index].borders.sprites2[i] =
-            g_FieldTextBoxes[index].borders.sprites1[i];
+        g_FieldTextBoxes[index].borders.sprites1[i].h = pSrcRect->h;
+        *(SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x208 + sprite2Offset) = *pSprite;
+        drawMode1Offset += 0xC;
+        drawMode2Offset += 0xC;
+        sprite1Offset += 0x14;
+        sprite2Offset += 0x14;
+        pSrcRect++;
     }
 
     // Portrait
@@ -665,17 +691,17 @@ void FieldTextBoxInitializePrimitives(int index) {
     rect.x = 0;
     rect.h = 0xFF;
     rect.w = 0xFF;
-    SetDrawMode(&g_FieldTextBoxes[index].portrait.drawModes[0], NULL, 0,
-                GetTPage(1, 0, 0x2C0, 0x100), pRect);
-    SetDrawMode(&g_FieldTextBoxes[index].portrait.drawModes[1], NULL, 0,
-                GetTPage(1, 0, 0x2C0, 0x100), pRect);
-    SetPolyFT4(&g_FieldTextBoxes[index].portrait.polys[0]);
-    setRGB0(&g_FieldTextBoxes[index].portrait.polys[0], 0x80, 0x80, 0x80);
+    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x380), NULL, 0, GetTPage(1, 0, 0x2C0, 0x100), pRect);
+    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x38C), NULL, 0, GetTPage(1, 0, 0x2C0, 0x100), pRect);
+    SetPolyFT4((POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x398));
+    setRGB0((POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x398), 0x80, 0x80, 0x80);
     g_FieldTextBoxes[index].portrait.polys[0].clut = GetClut(0, 0xE0);
     g_FieldTextBoxes[index].portrait.polys[0].tpage = GetTPage(1, 0, 0x2C0, 0x100);
-    g_FieldTextBoxes[index].portrait.polys[1] = g_FieldTextBoxes[index].portrait.polys[0];
+    *(POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x3C0) = *(POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x398);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitializePrimitives);
+
+
 
 
 
