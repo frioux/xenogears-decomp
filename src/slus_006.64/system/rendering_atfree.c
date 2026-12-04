@@ -1110,7 +1110,7 @@ s32 SpriteAnimPackageGetFrameCount(u16* pFlags) {
 // (flipX = (spriteFlags >> 3) & 1; flipY = (spriteFlags >> 4) & 1; used as if (flipX)/if (flipY))
 // -> 210 insns / 840 bytes / 93.73%, one SHORT (gcc CSEs the two shifts into one register and
 // drops the second srl).
-// RESIDUAL (unchanged, all of it registers + two schedule spots): the // rotation
+// RESIDUAL (unchanged, all of it registers + two schedule spots): the $s5/$s6/$s7 rotation
 // (retail z=s5 pSpriteData=s6 i=s7, this body pSpriteData=s5 i=s6 z=s7) closed by the round-496
 // -da -dl -dg priority arithmetic; the flip block's flags load delay slot (retail puts tileY's
 // sllv there and the second srl 0x4 in the beqz slot, this body leaves a nop and puts the sllv
@@ -1341,6 +1341,15 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE8
 // beqz slot the second `srl 0x4`; ours leaves a nop after the lw and puts the sllv in the beqz slot). A match needs both halves
 // at once. Presets screened before: 2.7.2 88.77, 2.6.0 90.87, cdk -O3 91.34 - cdk -O2 is the best of the four.
 // PARK 93.97% (860 bytes = retail's EXACT 215 insns; 185 differing lines; round 649).
+// ROUND 650 (redo lane): re-measured the live body at 93.97% / 860 bytes = retail's EXACT 215 insns,
+// 185 differing lines (round 649's number, confirmed not stale). One NEW measured no-op this round: the
+// round-649 block-boundary barrier MOVED from between 'tileX <<= n;' and the spriteFlags read to between
+// 'tileY <<= n;' and the first flip test (the aim was to pin tileY's sllv into the flags load's delay slot,
+// which is where retail has it) - byte-identical output, 93.97 / 185 lines, so the slot is sched2's
+// decision and not reachable from statement order in either position. The barrier is back where round 649
+// left it. Nothing else tried: the residual is the round-585/617/647/649 set, and the work-buffer store's
+// shape (retail splits the address itself for the load, then stores through a re-formed %hi/%lo in $at
+// while cdk CSEs the load's address into the store's base) is a cc1 property, not a spelling.
 /*
 void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
@@ -1492,9 +1501,10 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
 
         addPrim(pOt, pPrim);
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
-}
-*/
+}*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001F1D4);
+
+
 
 
 
