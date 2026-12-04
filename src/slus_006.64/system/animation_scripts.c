@@ -463,6 +463,22 @@ void SpriteSetAnimFile(SpriteData* pSprite, SpriteAnimPackageFileHeader* pAnimPa
 // variable to be as un-propagatable as group is (a narrow type costs an andi/sll-sra at its uses,
 // so no zero-cost spelling was found) and retail's a1-in-place parity chain. 168 + 4 = 172 exactly.
 // Do not re-try (t)-(w) as separate edits; they interact.
+// ROUND 659 (redo): re-measured the parked body at 76.16% (672 / 168; retail 688 / 172) - the note is
+// honest. Three structural measurements this round, each on its own, none a new best:
+//  (x) `offset` declared u8 (the note's own "as un-propagatable as group" hypothesis, never measured):
+//      74.33 / 680 / 170 - the narrower type DOES buy the arm copies (+2 insns) but the masking costs
+//      more elsewhere than the copies are worth.
+//  (y) `offset` declared s16: 72.35 / 704 / 176 - the copies appear too and then two extension pairs
+//      inflate the body past retail. So `offset` is a wide (s32) source variable in retail; the two
+//      per-arm copies do not come from a narrow arm variable.
+//  (z) one variable instead of group+offset (the arms and the flags tails both read `index`, the >=
+//      arms reassign it, arm offsets spelled `index * 2 + 4`, no `*= 2`): 68.73 / 648 / 162 - the
+//      copies disappear and the body loses 6 more instructions, so retail really does have the two
+//      variables and the in-place `offset *= 2`.
+// The gap is unchanged and is not a type question: retail keeps index in a THIRD register (a3 for the
+// group, a0 for the arm offset it then doubles in place) where our compile always coalesces the arm
+// offset into index's dead register. u8/s16 offset are the two ways to block that coalescing and both
+// cost more than they buy; do not re-try them or (z).
 /*
 void func_800223B0(SpriteData* pSpriteData, s32 animId) {
     s32 prevGroup;
