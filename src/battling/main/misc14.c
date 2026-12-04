@@ -734,6 +734,7 @@ extern void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode
 // Round 637 redo: re-measured 93.14 / 580 / 145 (retail 592 / 148), unchanged, and read gcc own allocator dump (cc1 -dg on the built .i). The new fact is WHICH value is spilled: pModelData itself DOES get a callee-saved register (dump "81 in 17"), and the spilled pseudo is the DERIVED "pModelData + 0x10" that combine canonicalises out of the address (insn 419 addiu s1,s1,16 + insn 445 sw to 24(sp), reloaded into caller-saved a3 every iteration), where retail has no such pseudo (its +0x10 stays on the index side) and spills pScripts instead. So the two reachable spellings are "derived pseudo spilled" (this body, 580 / 145) and "raw pointer spilled" (the round 523 / 564 index-side forms, 576 / 144, 91-92%): with either, gcc prefers pScripts 7 tail refs to the model-data value, and no spelling reached in rounds 478-637 flips it.
 // Measured dead this round: volatile Misc14ScriptTable *pScripts (forces retail 24(sp) slot and its reloads, 90.94 / 588 / 147); declaration reorder (count/pDesc before pScripts, a different pseudo numbering) is BYTE-IDENTICAL to this park; presets gcc-2.6.0 92.50, 2.7.2-cdk 92.18, -O3 does not compile the unit, -G0 identical 93.14 (the function touches no globals).
 // A do-while barrier cannot move this residual: the spilled set is a global-alloc priority decision over the whole function, not a block-shape one, which is why the BattleSetNodeModelPart barrier bought the move order only. Do not re-route without a compiler whose spill pick differs.
+// Round 661 redo: un-parked and re-measured 93.14 / 580 bytes / 145 insns (retail 592 / 148), i.e. the round-578 best, unchanged. There is no untried spelling left to reach from here, so the park stands: the three missing instructions are (1) retail's 'lw v0,8(v0)' + 'sw v0,24(sp)' of pScripts at entry and its 'lw s4,24(sp)' reload before the tail loop, (2) retail's 'move s8,fp'/'move s5,s8' pairing in loop 1 (ours keeps the list in s4), and (3) retail's 'lw a3,24(sp)/beqz a3' tail guard reloading pScripts. Ours instead derives 'pModelData + 0x10' in the preheader, spills it to 24(sp) and reloads it per iteration, keeping pScripts live in $s5 - the exact spill-pick flip rounds 523/564/637 already measured dead from both directions (derived-pseudo spilled 580/145 here, raw-pointer spilled 576/144 at 91-92). Round 661 retried nothing new by hand: lever.py was re-read for the residual (g-which-four-invariants-are-hoisted, a-call-free-single-block-temp-in-t0-is-a-compiler-trait) and neither applies - the saved set here is a global_alloc priority decision over 11 long-lived values for 9 callee-saved registers, already probe-dumped with cc1 -dg in round 637. Do not re-route without a cc1 whose spill pick differs.
 /*
 Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
     u8 *pModelData = (u8 *)pBlock->pModelData;
@@ -795,6 +796,8 @@ Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
     return pNode;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B38C);
+
+
 
 
 
@@ -1105,6 +1108,7 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
 // The wall stays the round-606 one: a call-free single-block leaf never reaches global_alloc, local-alloc's
 // scan takes the lowest free general register (every cc1 here starts at $2), and retail's $t0 is the region
 // author's or its allocator's choice. Do not give this function another lane.
+// Round 661 redo: un-parked and re-measured 97.50 / 32 bytes / 8 insns (retail 32 / 8); residual unchanged - the reused load temp is $t0 in retail, $v0 here, at both loads and both stores. lever.py re-read (a-call-free-single-block-temp-in-t0-is-a-compiler-trait): its round-550 probe result closes the last degree of freedom on this shape - local-alloc's leaf hand-out is a strict {$2,$3,...} walk and even forcing $v0 busy only moves the pseudo to $v1, never to $8, so no source spelling, preset or register-pressure trick reaches retail's register. The region is the retail author's (func_8008BB3C after it is a marked handwritten register-file dump). Do not give this function another lane.
 /*
 void func_8008BB1C(Misc14Entry *pSrc) {
     u32 value;
@@ -1115,6 +1119,8 @@ void func_8008BB1C(Misc14Entry *pSrc) {
     g_BattleDebugSavedArg = value;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB1C);
+
+
 
 
 
