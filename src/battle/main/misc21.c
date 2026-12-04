@@ -7,6 +7,11 @@
 
 #define BATTLE_ACTOR_DEPTH_MAX 0x2D8
 #define BATTLE_ACTOR_SHADE_MAX 0x6B
+// KeyframeBlock header flags: bit 0 skips the rotation channel, bit 1 the
+// translation channel.
+#define BATTLE_KEYFRAME_NO_ROTATION 0x1
+#define BATTLE_KEYFRAME_NO_TRANSLATION 0x2
+#define BATTLE_KEYFRAME_INDEX_NONE 0xFFFF
 
 typedef struct {
     /* 0x0 */ BattleBlock* pBlocks;
@@ -2086,188 +2091,6 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2434);
 
 
 
-/* The frame record is 6 bytes per sprite (u16 indexA, u16 indexB, u8 byteA,
-   u8 byteB); indexA drives pSprites->p70 (rot at 0x54, loaded lhu, plus
-   doTransform and doRotate), indexB drives p74 (pos at 0x5C, loaded lh and
-   stored sw, plus doTransform only). Block init order in retail: inUse, flags,
-   opcode, tag, curFrame, endFrame, then the same pointer value to +4 and +8,
-   then the sprite's block field. */
-/* 77.19%, 1036 bytes vs retail's 968 / 242 insns (was 69.38% at 1024 before
-   this round). Body ported from the lib_gear twin LibGearSetupKeyframeObjects (identical asm,
-   parked at 79.40%), translated to this unit's names; the twin's `goto` labels
-   ARE retail's edges - the tag-0xFF case re-enters the 0xFFFF arm's own guard
-   test (`skipRot`), so it still advances pValues/numA, and the rotation copy
-   sits BEFORE the `if (pBlock != NULL)` fill test, as retail's .L800A288C ->
-   .L800A28E0 order shows.
-   Frame is retail's 0x78 and the stack slot map is retail's (pPool 0x10, countA
-   0x20, countB 0x28, limit 0x30, endFrame 0x38).
-   Deltas left:
-   1. flagA (u32) is spilled to 0x40(sp) and reloaded for its own test
-      (`sw a3,0x40(sp) ... lw t0,0x40(sp); bnez`) where retail keeps it in $fp;
-      retail spends its 9 callee-saved registers on pValues/pSprites/pFrame/i/
-      numB/numA/animFlags/pTable/flagA and spills pBytes and the hoisted 1, we
-      spend them the same way but still lose one to flagA. `u16 flagA` was the
-      lever tried for this on func_800A2434 and cost instructions there.
-   2. the pSprites/pData permutation: retail s1=pSprites, s2=pData(->pFrame);
-      ours s1=pData, s7=pSprites. Same inversion as func_800A2434 and as the
-      lib_gear twin's own note - pData's short init-block live range outranks the
-      walker.
-   3. `u8 tag` gave retail's `lbu` reload but the parameter copy grew the frame
-      to 0x80 -> 1040 bytes / 260 insns, 74.76%. `u32 tag` is parked.
-   `pBytes = (u8*)pFrame + 4` as a loop local and the inline
-   `((u8*)&pFrame[2])[n]` spelling compile identically (same 259 insns / 1036
-   bytes); the local is kept for readability. */
-
-// Round 552 (redo): re-measured 80.86%, 996 bytes vs retail's 968 / 249 insns vs 242.
-// The guard form in the body is the measured winner: `if (pBlock != NULL) { if
-// (pBlock->tag == 0xFF) goto skip; } else { pBlock = BattleAllocBlock(pPool); }`
-// on BOTH halves. The other form (`if (pBlock == NULL) {alloc} else if (tag)
-// goto`), which is how retail lays the block out, measured 70.59% / 988 bytes /
-// 247 insns here, so do not "fix" it back. The same inversion was worth 10 points
-// on func_800A2434 in this unit (75.12 -> 85.01 there).
-// Residual is one spill cascade, and the evidence is the stack map: retail keeps
-// flagA in $fp and spills endFrame 0x38, countA 0x20, countB 0x28, limit 0x30,
-// pBytes 0x18; ours spills flagA to 0x38 itself, which pushes countA to 0x18,
-// limit to 0x28 and countB to 0x30 (frame size is still retail's 0x78, so only the
-// `sw/lw a3,56(sp)` pair plus one lost register show). Retail's 9 callee-saved
-// registers are pFrame/cursor/pValues/pTable/i/numA/numB/animFlags/flagA, and the
-// hoisted constant 1 rides in $a1 with a `sw/lw 0x48(sp)` pair around each
-// BattleAllocBlock call; ours cannot get the 1 out of a callee-saved register
-// because all three uses are literals (inUse/doTransform/doRotate) with nothing
-// source-visible to demote.
-// Tried and measured on this body: `u8 flagA` 80.44 / 1000 / 250, `u8 tag` 74.76
-// (frame 0x80). Verified retail's own strides so they are not the gap: pFrame
-// `addiu s2,s2,2` then `addiu s2,s2,4` (6 bytes a pass) and the pValues walk
-// `addiu s0,s0,2` per element, both already in the body.
-// lib_gear's identical LibGearSetupKeyframeObjects is parked at 79.40%. 
-// Round 617: 84.24%, 980 bytes vs retail's 968 / 245 insns vs 242 (was 80.86 at 996/249): the 5th parameter is a byte, not a word - see func_800A2434's note; a 1-byte struct parm gives retail's 'lbu t0,0x88(sp)' where 'u32 tag' gave 'lw'.
-// Round 635: re-measured 84.24%, 980 bytes / 245 insns vs retail's 968 / 242 - the parked body is still the best. Diagnosis sharpened: retail runs NINE callee-saved values (s0-s7 plus $fp: pValues, pSprites cursor, pFrame, i, numB, numA, animFlags, pTable, flagA) and spills only pPool (0x10) and pBytes (0x18, re-spilled inside the loop); we are exactly ONE value over, because we hold the pSprites parameter in $s7 AND the loop cursor in $s1 ('addiu s1,s7,0x74') where retail mutates the parameter in place ('addiu s1,s1,0x74'). That extra live value is what spills flagA to 0x38(sp) and shifts every other slot (limit 0x30 vs 0x20, countB 0x28 vs 0x20, endFrame 0x38 vs 0x30). Same class as func_800A2434 above and as lib_gear's LibGearSetupKeyframeObjects. Measured this round, all worse: 'flags &= 1' in place on the parameter (retail's 'andi fp,fp,0x1' shape) 81.94 / 1008 / 252; gcc-2.7.2-cdk 78.70; gcc-2.7.2 78.37 - the unit's 2.6.0 preset is correct. Untried lead: retail also mutates the 3rd parameter in place ('addiu s2,s2,0x18' turns pData into the pFrame cursor) where we copy, so spelling the 3rd parameter as the u16* cursor read through ((BattleAnimData*)pFrame) casts (the func_800A2434 shape) is the next shape to measure.
-/*
-s32 func_800A2704(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData* pData, u32 flags,
-                  BattleTagArg tagArg) {
-    BattleBlock* pBlock;
-    u16 countA;
-    u16 numA;
-    u16 countB;
-    u16 numB;
-    u16 limit;
-    u16 animFlags;
-    u16 endFrame;
-    u16* pFrame;
-    u16* pValues;
-    u8* pTable;
-    u8* pBytes;
-    u32 flagA;
-    mem_addr pValue;
-    s32 i;
-
-    if (pData->unk06 != 0) {
-        BattleFreeAllSpriteBlocks(pPool, pSprites);
-        BattleApplySpriteAnimFrame(pSprites, pData);
-        return 1;
-    }
-    countA = pData->countA;
-    numA = 0;
-    limit = pSprites->count;
-    if (countA + 1 < limit) {
-        limit = countA + 1;
-    }
-    countB = pData->countB;
-    numB = 0;
-    flagA = flags & 1;
-    endFrame = *(u16*)((u8*)pData + 2);
-    if (flagA == 0) {
-        endFrame--;
-    }
-    animFlags = pData->flags;
-    pFrame = (u16*)((u8*)pData + 0x18);
-    pValues = pFrame + (countA + 1) * 3;
-    pTable = (u8*)pValues;
-    if (!(animFlags & 1)) {
-        pTable += countA * 6;
-    }
-    if (!(animFlags & 2)) {
-        pTable += countB * 6;
-    }
-    for (i = 0; i < limit; i++) {
-        pBytes = (u8*)pFrame + 4;
-        if (pFrame[0] != 0xFFFF) {
-            pBlock = pSprites->p70;
-            if (pBlock != NULL) {
-                if (pBlock->tag == 0xFF) {
-                    goto skipRot;
-                }
-            } else {
-                pBlock = BattleAllocBlock(pPool);
-            }
-            if (!(animFlags & 1) && i != 0 && numA < countA) {
-                pSprites->rot[0] = *pValues++;
-                pSprites->rot[1] = *pValues++;
-                pSprites->rot[2] = *pValues++;
-                numA++;
-                pSprites->doTransform = 1;
-                pSprites->doRotate = 1;
-            }
-            if (pBlock != NULL) {
-                pBlock->inUse = 1;
-                pBlock->flags = flagA;
-                pBlock->opcode = pBytes[0];
-                pBlock->tag = tagArg.tag;
-                pBlock->curFrame = 0;
-                pBlock->endFrame = endFrame;
-                pValue = (mem_addr)(pTable + pFrame[0]);
-                *(u32*)&pBlock->startX = pValue;
-                *(u32*)&pBlock->startZ = pValue;
-                pSprites->p70 = pBlock;
-            }
-        } else {
-        skipRot:
-            if (!(animFlags & 1) && i != 0 && numA < countA) {
-                pValues += 3;
-                numA++;
-            }
-        }
-        pFrame++;
-        if (pFrame[0] != 0xFFFF) {
-            pBlock = pSprites->p74;
-            if (pBlock != NULL) {
-                if (pBlock->tag == 0xFF) {
-                    goto skipTrans;
-                }
-            } else {
-                pBlock = BattleAllocBlock(pPool);
-            }
-            if (!(animFlags & 2) && i != 0 && numB < countB) {
-                pSprites->pos[0] = *(s16*)pValues++;
-                pSprites->pos[1] = *(s16*)pValues++;
-                pSprites->pos[2] = *(s16*)pValues++;
-                numB++;
-                pSprites->doTransform = 1;
-            }
-            if (pBlock != NULL) {
-                pBlock->inUse = 1;
-                pBlock->flags = flagA;
-                pBlock->opcode = pBytes[1];
-                pBlock->tag = tagArg.tag;
-                pBlock->curFrame = 0;
-                pBlock->endFrame = endFrame;
-                pValue = (mem_addr)(pTable + pFrame[0]);
-                *(u32*)&pBlock->startX = pValue;
-                *(u32*)&pBlock->startZ = pValue;
-                pSprites->p74 = pBlock;
-            }
-        } else {
-        skipTrans:
-            if (!(animFlags & 2) && i != 0 && numB < countB) {
-                pValues += 3;
-                numB++;
-            }
-        }
-        pFrame += 2;
-        pSprites++;
-    }
-    return 0;
-}*/
 s32 func_800A2704(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags,
                   BattleTagArg tagArg) {
     u8* pBytes;
@@ -2311,16 +2134,16 @@ s32 func_800A2704(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
     pFrame += sizeof(KeyframeBlock) / sizeof(*pFrame);
     pValues = pFrame + (numRotFrames + 1) * 3;
     pVertexBase = (u8*)pValues;
-    if (!(blockFlags & 0x1)) {
+    if (!(blockFlags & BATTLE_KEYFRAME_NO_ROTATION)) {
         pVertexBase += numRotFrames * 6;
     }
-    if (!(blockFlags & 0x2)) {
+    if (!(blockFlags & BATTLE_KEYFRAME_NO_TRANSLATION)) {
         pVertexBase += numTransFrames * 6;
     }
 
     for (i = 0; i < count; i++) {
         pBytes = (u8*)pFrame + 4;
-        if (pFrame[0] != 0xFFFF) {
+        if (pFrame[0] != BATTLE_KEYFRAME_INDEX_NONE) {
             pLoaded = pSprites->p70;
             if (pLoaded != NULL) {
                 pObject = pLoaded;
@@ -2330,7 +2153,7 @@ s32 func_800A2704(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
             } else {
                 pObject = BattleAllocBlock(pPool);
             }
-            if (!(blockFlags & 0x1) && i != 0 && rotFrame < numRotFrames) {
+            if (!(blockFlags & BATTLE_KEYFRAME_NO_ROTATION) && i != 0 && rotFrame < numRotFrames) {
                 pSprites->rot[0] = *pValues++;
                 pSprites->rot[1] = *pValues++;
                 pSprites->rot[2] = *pValues++;
@@ -2352,14 +2175,14 @@ s32 func_800A2704(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
             }
         } else {
         skipRotation:
-            if (!(blockFlags & 0x1) && i != 0 && rotFrame < numRotFrames) {
+            if (!(blockFlags & BATTLE_KEYFRAME_NO_ROTATION) && i != 0 && rotFrame < numRotFrames) {
                 pValues += 3;
                 rotFrame++;
             }
         }
 
         pFrame++;
-        if (pFrame[0] != 0xFFFF) {
+        if (pFrame[0] != BATTLE_KEYFRAME_INDEX_NONE) {
             pLoaded = pSprites->p74;
             if (pLoaded != NULL) {
                 pObject = pLoaded;
@@ -2369,7 +2192,7 @@ s32 func_800A2704(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
             } else {
                 pObject = BattleAllocBlock(pPool);
             }
-            if (!(blockFlags & 0x2) && i != 0 && transFrame < numTransFrames) {
+            if (!(blockFlags & BATTLE_KEYFRAME_NO_TRANSLATION) && i != 0 && transFrame < numTransFrames) {
                 pSprites->pos[0] = *(s16*)pValues++;
                 pSprites->pos[1] = *(s16*)pValues++;
                 pSprites->pos[2] = *(s16*)pValues++;
@@ -2390,7 +2213,7 @@ s32 func_800A2704(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
             }
         } else {
         skipTranslation:
-            if (!(blockFlags & 0x2) && i != 0 && transFrame < numTransFrames) {
+            if (!(blockFlags & BATTLE_KEYFRAME_NO_TRANSLATION) && i != 0 && transFrame < numTransFrames) {
                 pValues += 3;
                 transFrame++;
             }
