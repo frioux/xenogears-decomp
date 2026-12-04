@@ -871,6 +871,29 @@ void BattleBuildTileRow3Prims(u8 arg0, s32 arg1, s32 arg2, s32 arg3, BattleRowSi
    Verdict: leave it a stub. 68.50% / 540 bytes / 135 instructions is the shape.
 */
 
+/* ROUND 6xx (redo lane, 4 scored runs): the typed flag write
+   `g_BattleDisplayState->primFlags[index]` (battle_work.h, +0xB0) instead of a
+   `((u8 *)g_BattleDisplayState)[index + 0xB0]` cast is a NEW BEST: 70.89% / 536 bytes /
+   134 instructions (was 68.50 / 540 / 135). It saves the second base add: retail's
+   final flag store and the one at entry share the `addu v0,v0,s3` base.
+   MEASURED IDENTICAL (do not redo): `right = arg1 + arg3; bottom = arg2 + arg4;` from
+   the raw parameters instead of from the u16 locals - byte-for-byte the same object
+   (70.89 / 536 / 134), gcc CSEs the parameter copy into the local.
+   THE TWO RESIDUALS LEFT, both structural:
+   1. three of the four u16 extensions land in FRESH callee-saved registers (`andi
+      s6,t0,0xffff` / `andi s5,t1,0xffff` / `andi s0,s4,0xffff` + `move aX,sX`), where
+      retail masks IN PLACE (`andi s1,s1` / `andi s0,s0` / `andi s4,s4`, then a plain
+      `addu a1,s1`). Ours needs an eighth callee-saved slot (raw h stays in s4, masked
+      h takes s0), i.e. the extra save/restore pair. Only w coalesces, because its raw
+      value dies at the right-edge add before the mask.
+   2. `BattleBuildTileRow3Prims(index, x, y, w, (BattleRowSize){h, 0})` is two `sh`
+      stores (16(sp) and 18(sp)); retail stores the whole word with ONE `sw s4,0x10(sp)`.
+      A 4-byte BLKmode aggregate cannot be built in a register, so the single `sw` needs
+      the callee's 5th parameter to be a plain narrow/word type - and that declaration
+      lives on the matched BattleBuildTileRow3Prims in this file, whose body then reads
+      99.20% (previous lane's union experiment). So this stub cannot close while that
+      callee keeps its BattleRowSize parameter: report it rather than re-trying shapes.
+   Verdict: park at 70.89%. */
 /*
 void func_8008F6E4(s32 arg0, u16 arg1, u16 arg2, u16 arg3, u16 arg4) {
     BattleSlotGraphics *p;
@@ -890,7 +913,7 @@ void func_8008F6E4(s32 arg0, u16 arg1, u16 arg2, u16 arg3, u16 arg4) {
     bottom = y + h;
     index = arg0;
     p = g_BattleSlotGraphics[index];
-    ((u8 *)g_BattleDisplayState)[index + 0xB0] = 0;
+    g_BattleDisplayState->primFlags[index] = 0;
     (g_BattlePrimStartIndex + p->prims)->x0 = x;
     (g_BattlePrimStartIndex + p->prims)->y0 = y;
     (g_BattlePrimStartIndex + p->prims)->x1 = right;
@@ -905,9 +928,11 @@ void func_8008F6E4(s32 arg0, u16 arg1, u16 arg2, u16 arg3, u16 arg4) {
     BattleBuildTileRow2Prims(index, x, y, h);
     BattleBuildTileRow3Prims(index, x, y, w, (BattleRowSize){h, 0});
     p->packagePrimStart = *(u8 *)&g_BattlePrimStartIndex;
-    ((u8 *)g_BattleDisplayState)[index + 0xB0] = 1;
-}*/
+    g_BattleDisplayState->primFlags[index] = 1;
+}
+*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008F6E4);
+
 
 
 // Allocates a slot's draw block and rect list on first use, then either fills the
