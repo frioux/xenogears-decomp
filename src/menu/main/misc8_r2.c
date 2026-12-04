@@ -436,6 +436,15 @@ void MenuFreeUnk42CPanel(void) {
 // NEXT: nothing source-side is known. The only untried direction is a different case split of the loop
 // (an explicit byte-offset accumulator with 'i' as a plain counter would have to keep retail's in-loop
 // sll AND the 0x80 row bivs at once, which is the same pass conflict as the flag leg).
+// ROUND 660 re-measure of the same body: 94.84% / 996 vs retail 1004 bytes / 249 vs 251 insns, unchanged, under XenoMenu260.
+// NEW MEASURED DEAD this round: ONE 's32 itemIndex = arg0 * 2 + i;' local at the top of the body
+// used for all eleven subscripts gives 86.97 / 1024 bytes / 256 insns. It forces a single live range
+// across SystemDecodeGlyphCodesN, SystemRenderStringEntry, LoadImage and DrawSync, where retail has two
+// DISJOINT ones - the first index (sll v0,s6,1 / addu v1,v0,s2) dies before the GetItemName call, and
+// retail re-forms it at 0x156C8 into s1 for the second range. Any single-local spelling therefore parks
+// a callee-saved register and makes the body LONGER than retail instead of 8 bytes shorter.
+// Also this round: -Os does not compile under 2.6.0 (try_flags compile-failed) and gcc-2.7.2-cdk is
+// compile-failed on this unit in try_flags, consistent with the 92.76 already recorded.
 /*
 void func_801DA5BC(s32 arg0) {
     u8 digitCodes[4];
@@ -502,6 +511,8 @@ void func_801DA5BC(s32 arg0) {
     g_Menu->pManager->shouldRenderUnk42C = 1;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc8_r2", func_801DA5BC);
+
+
 
 
 
