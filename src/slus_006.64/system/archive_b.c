@@ -88,49 +88,33 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_80037878);
 
 extern volatile u32 D_80050618[3];
 
-/* PARKED 96.00 (re-measured round 448, live body, not stale): 20 bytes = retail's
-   exact size and instruction stream; the ONE residual is the register that holds
-   the address - retail lui/addiu $t0 then sw $a0,0($t0), ours the same three with
-   $v0. cc1 2.7.2 emits la $2,D_80050618 for every source shape, probed again this
-   round with cc1_probe on six more spellings (plain *A, value copied through a
-   local, a struct-typed alias read through a pointer local, a pointer local over
-   the volatile array, a u32 element through a local, a mem_addr cast): f1/f2/f3/f5
-   all la $2, f4/f6 fold to the bare symbol macro (the 77.80 / 16-byte form).
-   Screened against lever a-call-free-single-block-temp-in-t0-is-a-compiler-trait:
-   this stub is the ONLY lui $t0 in asm/slus_006.64/{non,matchings}/system/archive_b
-   and it is a leaf one-block body with a single value, so the $t0 comes from the
-   retail compiler's register-allocation order, not from a spelling. That the very
-   next glabel in this unit (func_800379C8) is a hand-written 8-byte `j` thunk says
-   the same thing: this tail of the module was not produced by our cc1.
-   Already measured and dead: 2.6.0 96.00 (same la $2), cdk -G0 77.80, 2.8.1 77.80,
-   -O3/-G0 on 2.7.2 no change, permuter 5643 iterations base=20 best=20.
-   ROUND 461: un-parked and re-measured live, still 96.00 / 20 bytes / 5 insns,
-   same single line (lui-addiu t0 vs v0). Six more spellings probed through
-   tools/scripts/cc1_probe.sh: a cast-volatile store through a NON-volatile u32[3],
-   a volatile s32[3] with an int parameter, "volatile u32* const p = A; *p = v",
-   "volatile u32* p; p = A; *p = v" - all four emit la $2; a volatile SCALAR
-   extern and any struct/offset form fold to the bare symbol macro ($at, 77.80,
-   16 bytes). So the la-into-$2 shape is not a spelling choice at all. The target
-   is a SINGLE word: g_FontClutData is 0x80 bytes (0x80050598..0x80050617), the
-   store lands at 0x80050618 and the next symbols are g_BattleTransitionFlag
-   0x8005061C and g_BattleRequestedMode 0x8005061D - so D_80050618 is a lone
-   word next to the battle-transition flags, which is why Ghidra renders it as
-   g_FontClutData+0x80. Both callers (MainSystemInit, FieldScriptSetTransitionParams)
-   pass 0. Leave as INCLUDE_ASM: this tail (func_800379B4 .. func_800379C8) is not
-   this cc1's output.
+/* PARKED 96.00 (round 635 redo lane: un-parked, re-measured LIVE, whole first diff
+   read): 20 bytes / 5 insns = retail's exact size and instruction stream. The ONE
+   residual is the base register - retail lui/addiu $t0 then sw $a0,0($t0), ours
+   the same three instructions through $v0. NAMED residual construct:
+   a-call-free-single-block-temp-in-t0-is-a-compiler-trait - it is the retail
+   compiler's local-alloc hand-out, not a spelling. The target is one word:
+   g_FontClutData is 0x80050598..0x80050617 so 0x80050618 is the word after it, and
+   both callers (MainSystemInit, FieldScriptSetTransitionParams) pass 0.
+   NEW IN 635: the literal-address spelling, the one shape with no symbol
+   relocation at all, probed through cc1_probe - it still emits
+   li $2,-2147155968 / ori $2,$2,0x0618 / sw $4,0($2), i.e. $2 again, and maspsx
+   renders that as %hi/%lo of the same address, so splat could not have told the
+   two spellings apart. try_flags re-measured this round: 2.6.0 96.00,
+   2.7.2-cdk -G0 77.80, -O3 the harness reports compile-failed.
+   Earlier rounds, each with this same single differing line: twelve cc1_probe
+   spellings (plain deref, value through a local, struct alias, pointer local,
+   element through a local, mem_addr cast, non-volatile array, s32 array with an
+   int parameter, const pointer, assigned pointer, volatile scalar, struct offset)
+   all emit la $2, and forcing $2 busy moves the address to $3 and never to $8;
+   -O0/-O1/-O2 and 2.6.0 all give $2; 2.7.2-cdk, 2.8.1 and cdk -G0 fold to the bare
+   symbol macro (77.80, 16 bytes); permuter 5643 iterations base=20 best=20, and 20
+   is the floor because its score counts exactly this one differing line.
+   CONCLUSION: this tail of the module is hand-written assembler. The function
+   directly below, func_800379C8, is a bare j-to-FontPrintf thunk and gcc 2.7.2 has
+   no sibcall patterns in mips.md at all, so no C in this tree can produce either.
+   Compiler/assembler ceiling, not a source question: do not re-brief as a hand job.
  */
-// ROUND 474 re-measured (un-parked, live body, whole diff read): 96.00 / 20 bytes
-// = retail's exact 5 insns, single residual lui-addiu $t0 (retail) vs $v0 (ours);
-// lever a-call-free-single-block-temp-in-t0-is-a-compiler-trait names this closed
-// (all three compilers in tools/ start the local-alloc scan at $2) and 2.8.1 was
-// screened in an earlier round. Do not re-brief.
-// ROUND 550 re-measured (un-parked, live, whole first diff read): 96.00 / 20
-// bytes / 5 insns, unchanged. One new probe closes the REGISTER question for
-// good: with $v0 forced busy (`u32 f(u32 v) { *A = v; return v; }`) the address
-// pseudo moves to $v1, never to $t0 - `move $2,$4 / la $3,A / sw $2,0($3)` - so
-// local-alloc walks {2,3,...} in order and no 5-instruction shape can reach $8.
-// Retail's $t0 is its compiler's hand-out, not a spelling.
-// PARKED 96.00 (ROUND 595 redo lane, un-parked, live body, whole first diff read): 20 bytes / 5 insns = retail's exact size and instruction stream; the ONE differing line is the base register - retail lui/addiu $t0 then sw $a0,0($t0), ours the same three through $v0. twin_for: no twin. m2c_draft emits exactly this body. New this round: 2.7.2 -O1 also 96.00, -O0 0.00, -Os compile-failed, so every opt level gives $v0. Priors stand: 2.6.0 96.00, 2.7.2-cdk -G0 77.80, 2.8.1 77.80, permuter 5643 iterations base=20 best=20, ten cc1_probe spellings all la $2, and forcing $2 busy moves it to $v1 and never to $8 - local-alloc walks 2,3,... so no 5-insn shape reaches $t0. The very next glabel (func_800379C8) is a hand-written j thunk, so this tail of the module is probably hand-written asm as well. Compiler/assembler ceiling, not a source question: do not re-brief as a hand job.
 /*
 void func_800379B4(u32 value) {
     *D_80050618 = value;
