@@ -436,6 +436,18 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80092DF8);
 // 627, world_map/misc12_b: one hand-out, byte-identical re-spellings) and the cluster caveat
 // in z-dl-quotients (round 632), i.e. read the -dg dispositions for a third allocno holding
 // $a1 before the mirror can be called unreachable.
+// Round 669 re-measured the parked body LIVE (99.58 / 472 = retail's 472 / 118 = retail's 118,
+// 16 differing rows, every one of them the a1/a3 mirror) and tried the levers the note did
+// not cover: one `do { } while (0);` around the whole tag-write arm is BYTE-IDENTICAL (a
+// single-statement if's do-while emits no region boundary for allocation, unlike the loop
+// bodies the barrier lever was measured on); moving pPrims / pPrim / tag / primAddr from
+// function scope into the arm is BYTE-IDENTICAL (so the round-669 "give the site its own
+// block-scoped local" half is not the knob here); the tag update split as `tag &= 0xFF000000;`
+// then `tag |= ctx->pOt[0]->tag & 0xFFFFFF;` is BYTE-IDENTICAL; the mask in a
+// `u32 mask = 0xFFFFFF;` local used at both ANDs is 99.45 / 472 / 118 / 22 rows (worse - the
+// local lengthens the constant's live range); and `primAddr = (u32)pPrim & 0xFFFFFF;` moved
+// ABOVE the tag's OR statement is BYTE-IDENTICAL, so the mask constant's uid does not follow
+// its first source use and retail's 137-before-133 order cannot be spelled from the source.
 /*
 s32 func_80092FD8(s32 index) {
     WorldMapMenuSlot* pSlot;
