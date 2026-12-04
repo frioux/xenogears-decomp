@@ -1344,6 +1344,15 @@ s32 WorldMapSetSlotScriptTable(s32 index) {
 // residues. New: a volatile store on the 0x3C field (meant to pin `sw v0,60(v1)` ahead of the
 // ViewRotationZ lui+lh, i.e. residue (b)) compiles BYTE-IDENTICALLY to the plain store - sched2
 // still sinks it past the load, so (b) is not reachable through volatility either.
+// Round 645 re-measured live: 96.42%, 240 bytes / 60 insns = retail's exact, 8 differing lines, the same two residues.
+// Two new measured shapes: a volatile store on the 0x5C constant store (to re-rank cameraHeight) is BYTE-IDENTICAL
+// to the plain store, 96.42; and an empty do-block wrapping BOTH <<12 stores, which is the first spelling to put
+// retail's store order right (sw v0,60(v1) before the ViewRotationZ lui+lh), measures 94.75 / 22 lines because it
+// rotates all three constants the other way - the 0x500000 stays in $a0 while the Z angle drops to $v0 and
+// li 0x78 to $a0 - and loses the sw a0,64(v1) delay slot (jr ra holds li v0,1 instead). Splitting that barrier
+// into one per store is byte-identical to the single barrier. So the barrier buys residue (b) and pays residue (a)
+// plus the slot: the two are still one allocation fact. Park.
+// 
 /*
 s32 func_800827EC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -1388,6 +1397,8 @@ s32 func_800827EC(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
+
+
 
 
 
