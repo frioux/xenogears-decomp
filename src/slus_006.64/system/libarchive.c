@@ -750,6 +750,24 @@ void ArchiveConsolidateStreamFileEntry(int sectionIndex) {
 //  *    named-temp artifact;
 //  *  - presets: gcc-2.7.2-psx 90.49, gcc-2.7.2-cdk 86.98; 2.6.0 (the unit preset)
 //  *    is the best, so the preset leg is closed.
+//  * Round 667: re-measured the round-587 body with the scan loop written as an
+//  * HONEST while loop (`i = 0; while (i < count) { pSection = ...; if (!state)
+//  * break; i += size; }`) instead of `for (i = 0; i < count; i += pSection->size)`,
+//  * whose increment read pSection before the body ever assigned it (UB, and the
+//  * reason an earlier note could not be trusted): 90.67 / 1324 bytes / the same 84
+//  * differing lines - identical score with no uninitialised read, so the park below
+//  * is the honest spelling. Two more dead spellings this round:
+//  *  - the block-count read into the existing `nBlockCount` local, used for the
+//  *    global store and the `pSection->size <` test (retail's `lhu 8(s0)` before the
+//  *    store): 88.12 / 1324 / 331, 116 differing lines - the store then sinks;
+//  *  - `g_ArchiveStreamQueueIndex++;` as its own statement followed by
+//  *    `pSection = g_ArchiveStreamSections + g_ArchiveStreamQueueIndex;`: 90.61 /
+//  *    1324 / 331, 88 lines (the value still lands in s1, not retail's v0).
+//  * lever.py (sched1 hoist regalloc tie store order) returns only
+//  * h-sched2-is-on-so-order-is-the-schedulers-not-the-sources: retail's order here
+//  * is the two schedulers' output given a near-identical stream, and local-alloc
+//  * (which runs before sched2) is what ties the queue arm's index to i's s1. No
+//  * source spelling moves it.
 /*
 s32 func_80028F30(s32* pDataOut, s32* pSectionOut) {
     s32 i;
@@ -783,11 +801,13 @@ s32 func_80028F30(s32* pDataOut, s32* pSectionOut) {
     }
 
     if (g_ArchiveDebugStreamSectionCount == 0) {
-        for (i = 0; i < g_ArchiveStreamSectionCount; i += pSection->size) {
+        i = 0;
+        while (i < g_ArchiveStreamSectionCount) {
             pSection = g_ArchiveStreamSections + i;
             if (pSection->state == ARCHIVE_STREAM_FILE_NOT_LOADED) {
                 break;
             }
+            i += pSection->size;
         }
         if (i >= g_ArchiveStreamSectionCount) {
             goto fail;
@@ -892,8 +912,10 @@ search:
 
     g_ArchiveStreamReadSectionId += pFound->unk2;
     return 0;
-}*/
+}
+*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/libarchive", func_80028F30);
+
 
 
 
