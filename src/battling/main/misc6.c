@@ -911,6 +911,28 @@ void BattleInitSpriteRectTable(void) {
 //    slot 2 (retail reuses the shade pseudo in place, `addiu t0,t0,0x40`, because the fold does not
 //    happen there and shade dies at the add), 68 differing lines, 88.28%. One cause: the same body
 //    cannot both keep `lw t0,48(sp)` in the prologue and lose the cse fold of (color - 0x40).
+//    Round 643: re-measured 96.42 / 504 / 126 (retail 508 / 127) and pinned down WHY the fold is
+//    block-scoped, which reduces the whole gap to one regalloc decision:
+//     - the add `color = shade + 0x40` in the ENTRY block (this body) makes cc1 substitute shade
+//       into `(color - 0x40)` and emit `sra t0,4` on shade, and the add itself takes a fresh
+//       register (ours `addiu a2,t0,64`, retail `addiu t0,t0,64`) because shade stays live for the
+//       folded half.
+//     - the same add written INSIDE the else arm as a fresh local (`color = shade + 0x40;` as the
+//       arm's first statement) is NOT folded: retail's `addiu t0,t0,-0x40` then `sra t0,t0,4`
+//       appears and the body is retail's exact 508 bytes / 127 insns - but the shade pseudo then
+//       takes $a1 with its `lw a1,48(sp)` AFTER the saves instead of $t0 in prologue slot 2, and the
+//       sprite-rects base goes to s1 instead of v1: 88.33% / 508 / 127, 68 differing lines, every
+//       one of them cascading from that single register choice.
+//    New dead ends measured this round, on the 96.42 body (all 504 / 126): `(s32)((u32)color - 0x40) >> 4`
+//    identical 96.42; `half = (color - 0x40) / 16;` 85.50 / 516 / 129; half computed BEFORE the
+//    color word 90.12; and on the 508 body: half before the color word 82.39, and x0 written
+//    `x - (half - 4)` 88.28, so `x + 4 - half` is the better of those two equal-size spellings.
+//    LEAD for the next round (same mechanism, new handle): the 508 body needs shade to keep $t0 and
+//    its stack load hoisted into prologue slot 2 WHILE the arm still computes the add. Only an
+//    entry-block use of shade hoists that load, and every entry-block use tried so far is either the
+//    add itself (which folds half) or dead (removed). What to look for is a shape that starts
+//    shade's live range in the entry block with no instruction of its own. Do not re-run the
+//    permuter: three runs on this family (base 666 -> 455 -> 445) found nothing structural.
 /*
 void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
     BattleSprite* pSprite;
@@ -974,6 +996,8 @@ void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
     AddPrim(g_BattleRootOrderingTable, pPkt);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007F05C);
+
+
 
 
 
