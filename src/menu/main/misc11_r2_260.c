@@ -382,6 +382,7 @@ void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_c
 // makes the s2-init position a property of the GIV route alone, whose residual is
 // the seven addu operands (97.17), i.e. the two halves are still one register, as
 // rounds 426/439/452/465/478 concluded. No new lever; the park body stands.
+// ROUND 651 (redo lane) re-measured this body: 97.58 / 672 bytes / 168 insns, retail's exact size, single displaced pair sw s2,40(sp) / move s2,zero (retail emits the pair 5th in the init group, we emit it first). Note is not stale. NEW datapoint: cc1's own raw .s shows the pair order is EMISSION order, not scheduling (this preset has no -fschedule-insns: -O2 -G8 with the Default cc_flags), and the prologue save sw $18 tracks its init insn, so the pair can only move if offset's init becomes a loop.c giv - and both routes that do it lose more than they win (round 596 body-top giv 95.02 with the primOffset accumulator collapsing into addiu s5,s2,2712; round 465 all-j-STRIDE route 97.17 with seven index-first sums and the s4/s2 pair still swapped). Park stands at the best body.
 /*
 void func_801E61B0(void) {
     s32 i;
