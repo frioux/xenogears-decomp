@@ -621,6 +621,16 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_8008390C);
 // - u32 angleZ read through a volatile s16 cast in the good body's position:
 //   same 62-insn lhu/sll16/sra4 family as above, 90.89.
 // The tie is unchanged: $a0 for the constant, one row for the angleZ load.
+// Round 643 re-measured the body live (96.48, 244 bytes / 61 insns, same 8
+// lines) and looked at WHY the overlap lever cannot be entered, which the note
+// above never spelled out: the overlap spelling (angleZ read moved above the
+// g_WorldMapCameraHeight store) re-measures 89.43 / 244 / 61 with the 22-line
+// diff, and in that compile the Z `lh` still comes out AFTER the store - the
+// load is sunk across it before register allocation (the two symbols do not
+// alias), so the ranges are disjoint again at local-alloc time and both pseudos
+// take $a0. Retail's $a1 needs the load to stay above the store until AFTER
+// regalloc, which retail's own sched2 then undoes; no source order puts it
+// there. Treat the overlap axis above as unreachable, not as mistried.
 /*
 s32 func_8008390C(s32 arg0) {
     WorldMapActor *pActor = &g_WorldMapSlots[arg0];
