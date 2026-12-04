@@ -587,6 +587,23 @@ void MovieInitDarkPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s3
 // no permuter run. Only the six-source-biv body reproduces retail's three sum
 // re-reads, and that body cannot carry the steps giv; the typed body has retail's
 // order but CSEs the re-reads. Both halves are exclusive - closed.
+// ROUND 636 (un-parked, re-measured live: 98.67% / 912 bytes / 226 insns, retail's
+// exact instruction multiset; 2 real hunks = 4 instruction slots, the rest is the
+// D_80076F8E-vs-g_MovieDarkColours+2 symbol display that links to the same bytes).
+// Residual, unchanged from rounds 551/596: retail's preheader is s5 colB / s4
+// targetB / t0 colG / s8 targetG / s3 STEPS / s7 colR / s6 targetR and its latch
+// s5,s4,s8,s3,s7,s6, while this body emits the whole s3 group last (latch too),
+// i.e. the s3 group belongs in slot 5 of 7. NEW datum this round, and it is the
+// reason the six colour slots DO agree: the hoisted-movable order is the REVERSE of
+// the six pointers' first use in the loop body (*pColR = *pTargetR; *pColG =
+// *pTargetG; *pColB = *pTargetB; gives targetR,colR,targetG,colG,targetB,colB ->
+// colB,targetB,colG,targetG,colR,targetR), so the six are movable hoists, whereas
+// the steps base is a loop.c giv INSERTION (see lever a-giv-init-loop-c-inserts-
+// lands-after-the-movable-base-hoists-so-a-source-accumulator-init-does-not) and an
+// insertion is emitted after every hoisted movable, never in source position - a
+// source pStep becomes a movable and goes FIRST in that list instead (91.72 /
+// 932, or 93.34 / 880 with pStep++, both measured in round 236/473). So the slot is
+// not reachable from the source in this register budget: park, do not re-brief.
 /*
 void func_80072F98(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h) {
     s32 i;
@@ -667,6 +684,8 @@ void func_80072F98(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h)
     pPoly0->tag = (pPoly0->tag & 0xFF000000) | ((u32)pPoly1 & 0xFFFFFF);
 }*/
 INCLUDE_ASM("asm/movie/nonmatchings/main/misc1", func_80072F98);
+
+
 
 
 
