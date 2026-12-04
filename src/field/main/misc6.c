@@ -889,6 +889,24 @@ int FieldCharacterIdToPartyId(int characterId) {
 //   cast at tree level (the angle's range is known), so the sra cannot be forced this way either;
 //   's32 nAngle' + the nAngleFixed local = 90.74, 0x28 frame, same fold. Only 's16 nAngle' keeps
 //   retail's 0x20 frame.
+// Round 668 (best still this body, 90.86%, 316 / 324, 79 / 81). Three corrections to the
+// "type fact / allocator" readings above, all measured, none of them a match:
+// - THE sra IS REACHABLE, it is STATEMENT ORDER, not a type fact: with 's32 nAngleFixed;'
+//   declared and 'nAngleFixed = nAngle << 16;' as its own statement BEFORE the vy store, the
+//   sceneAngleCurrent store placed BEFORE sceneAngleYTarget, and YTarget = nAngleFixed >> 16,
+//   cc1 keeps retail's 'sll' + 'sra' pair (320 bytes / 80 insns, 89.38, 45 differing lines).
+//   Retail stores YTarget first, so that order cannot be taken as-is: with the stores in
+//   retail's order the same local folds the sra away and the frame grows to 0x28 (90.74, 316).
+//   So the extension DOES survive combine whenever the shift and its >>16 are separated by a
+//   store - it is lifetime, and the operand order that would let us have both is retail's.
+// - the implicit in-body 'return 0;' (body ends 'return 0;', then the trailing 'return 0;')
+//   DOES put the body's 'move v0,zero' at the top of the rotation block, exactly where retail
+//   has 'addu v0,zero,zero' - but cc1 then closes the body block with an explicit
+//   'j <trampoline>' and puts the third 'sh' in that j's delay slot, which retail does not have
+//   (320 bytes / 80 / 90.25, 38 differing lines). Retail's two sets need the body block to FALL
+//   THROUGH into the guard's trampoline; cc1 2.7.2 never emits that fall-through.
+//   Still unpaired and still open: the 0x7C 'sra' pair above and the rotation group's
+//   'move v1,a1' (retail copies the rotation value to v1 before its three halfword stores).
 /*
 s32 func_8009FA54(s32 nInstructionOffset) {
     s32 nOffset;
