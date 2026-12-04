@@ -504,6 +504,14 @@ extern s32 BattleRunBattleEndCommand(s32 mode);
 // ('== 0' arm first), 99.31 - the load is STILL $v0 and the const STILL $v1, so block order is not
 // the knob either. Permuter re-run on this exact body: PERMUTER_NONE base=25 best=25, 642
 // iterations, 4 min. No new best in any of the five runs.
+// Re-measured 99.92% / 1704 bytes = retail's exact size / 426 insns (round 641, no change).
+// NEW spelling measured dead on the case-29 residual: the constant moved to the OTHER
+// function-scope variable - 'angle = 1;' and '= angle' at both stores, so the const shares a
+// pseudo with cases 12/14/15/20, where retail does keep it in $v0 - is 99.86% / 1704 bytes and
+// STILL emits 'li $3,1 ... lw $2,216($s0)' in the taken arm. So the const loses $v0 to the
+// arm's block-local load whichever source variable holds it, which is the -dl diagnosis above
+// (local-alloc hands the load $v0 before global-alloc can place the const) and matches the
+// a-source-variable-constant-can-never-take-the-block-local-load-s-register lever: park.
 /*
 int func_8007107C(void) {
     BattleState* pActor;
@@ -760,6 +768,8 @@ int func_8007107C(void) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc1", func_8007107C);
+
+
 
 
 
