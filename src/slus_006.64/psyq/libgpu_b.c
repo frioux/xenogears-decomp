@@ -46,7 +46,7 @@ extern u_long func_80045A34(s16 x, s16 y);
 extern u_long func_80045B00(s16 x, s16 y);
 extern u_long DrawMode(int dfe, int dtd, u_short tpage);
 extern u_long func_80045BCC(int x, int y);
-extern u_long func_80045C10(RECT *tw);
+extern u_long GpuPackTexWindow(RECT *tw);
 
 int GetODE(void) {
     return g_GpuSysFuncs->unk38() >> 31;
@@ -54,7 +54,7 @@ int GetODE(void) {
 
 void SetTexWindow(DR_TWIN *p, RECT *tw) {
     setlen(p, 2);
-    *(u_long*)&p->code[0] = func_80045C10(tw);
+    *(u_long*)&p->code[0] = GpuPackTexWindow(tw);
     *(u_long*)&p->code[1] = 0;
 }
 
@@ -79,7 +79,7 @@ void SetPriority(DR_MODE *p, int dfe, int dtd) {
 void SetDrawMode(DR_MODE *p, int dfe, int dtd, int tpage, RECT *tw) {
     setlen(p, 2);
     *(u_long*)&p->code[0] = DrawMode(dfe, dtd, tpage);
-    *(u_long*)&p->code[1] = func_80045C10(tw);
+    *(u_long*)&p->code[1] = GpuPackTexWindow(tw);
 }
 
 void SetDrawEnv(DR_ENV *drEnv, DRAWENV *env) {
@@ -91,7 +91,7 @@ void SetDrawEnv(DR_ENV *drEnv, DRAWENV *env) {
     p->code[1] = func_80045B00((s16)(env->clip.w + env->clip.x - 1), (s16)(env->clip.y + env->clip.h - 1));
     p->code[2] = func_80045BCC(env->ofs[0], env->ofs[1]);
     p->code[3] = DrawMode(env->dfe, env->dtd, env->tpage);
-    p->code[4] = func_80045C10(&env->tw);
+    p->code[4] = GpuPackTexWindow(&env->tw);
     p->code[5] = 0xE6000000;
     n = 7;
     if (env->isbg) {
@@ -112,7 +112,7 @@ void SetDrawEnv(DR_ENV *drEnv, DRAWENV *env) {
     setlen(p, n - 1);
 }
 
-void func_8004574C(DR_ENV *drEnv, DRAWENV *env) {
+void SetDrawEnvAligned(DR_ENV *drEnv, DRAWENV *env) {
     DR_ENV *p = drEnv;
     RECT rect;
     int n;
@@ -121,7 +121,7 @@ void func_8004574C(DR_ENV *drEnv, DRAWENV *env) {
     p->code[1] = func_80045B00((s16)(env->clip.w + env->clip.x - 1), (s16)(env->clip.y + env->clip.h - 1));
     p->code[2] = func_80045BCC(env->ofs[0], env->ofs[1]);
     p->code[3] = DrawMode(env->dfe, env->dtd, env->tpage);
-    p->code[4] = func_80045C10(&env->tw);
+    p->code[4] = GpuPackTexWindow(&env->tw);
     p->code[5] = 0xE6000000;
     n = 7;
     if (env->isbg) {
@@ -434,7 +434,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045BCC);
 
 
 
-u_long func_80045C10(RECT *tw) {
+u_long GpuPackTexWindow(RECT *tw) {
     u_long t[4]; /* load-bearing: the four dead stack stores of retail's frame */
     u_long ret;
 
@@ -459,7 +459,7 @@ done:
    without the dead stores gcc combine turns h's (>>3)<<5 into sll 2 + andi 0x3e0
    and drops the frame (25 insns vs retail 33). A local struct of the four words
    whose stores gcc 2.7.2 does not DSE is the untried idea that would block it.
-u_long func_80045C10(RECT *tw) {
+u_long GpuPackTexWindow(RECT *tw) {
     return _get_tw(tw);
 }
 */
@@ -532,11 +532,11 @@ u_long func_80045C94(RECT *p) {
 }
 */
 
-u_long func_80045D44(void) {
+u_long GpuReadStatus(void) {
     return *g_GpuGp1Port;
 }
 
-int func_80045D5C(u_long *ot, int n) {
+int GpuSendOrderedTable(u_long *ot, int n) {
     *g_GpuDmaDpcr |= 0x08000000;
     *g_GpuDma6Chcr = 0;
     *g_GpuDma6Madr = (u_long)&ot[n - 1];
@@ -558,7 +558,7 @@ int func_80045D5C(u_long *ot, int n) {
 extern u_long g_GpuClearPacket[9]; // tag + 8 words
 extern u_long g_GpuClearRestorePacket[4]; // tag + 3 words
 
-int func_80045E44(RECT *rect, u_long color) {
+int GpuClearImageByDma(RECT *rect, u_long color) {
     limitRange(rect->w, 0, g_GpuScreenWidth - 1);
     limitRange(rect->h, 0, g_GpuScreenHeight - 1);
 
@@ -581,9 +581,9 @@ int func_80045E44(RECT *rect, u_long color) {
         g_GpuClearPacket[7] = *(u_long *)&rect->x;
         g_GpuClearPacket[8] = *(u_long *)&rect->w;
         g_GpuClearRestorePacket[0] = 0x03FFFFFF;
-        g_GpuClearRestorePacket[1] = 0xE3000000 | func_80046638(3);
-        g_GpuClearRestorePacket[2] = 0xE4000000 | func_80046638(4);
-        g_GpuClearRestorePacket[3] = 0xE5000000 | func_80046638(5);
+        g_GpuClearRestorePacket[1] = 0xE3000000 | GpuGetInfo(3);
+        g_GpuClearRestorePacket[2] = 0xE4000000 | GpuGetInfo(4);
+        g_GpuClearRestorePacket[3] = 0xE5000000 | GpuGetInfo(5);
     } else {
         /* load-bearing: written inline, cc1 folds 0xE1000000 onto the status read
            and the result lands in the wrong register (96.03%) */
@@ -597,14 +597,14 @@ int func_80045E44(RECT *rect, u_long color) {
         g_GpuClearPacket[4] = *(u_long *)&rect->x;
         g_GpuClearPacket[5] = *(u_long *)&rect->w;
     }
-    func_800465EC((u_long)g_GpuClearPacket);
+    GpuSendLinkedListByDma((u_long)g_GpuClearPacket);
     return 0;
 }
 
 /* LoadImage: the `mode = 0` local is real -- retail keeps the `beqz $s5` for it and
    picks the 0xA0/0xB0 command at the store. Both waits run `while (!(status & bit))`:
    the GPU asserts DMA request/ready, so the loop exits when the bit is SET. */
-int func_800460A0(RECT *rect, u_long *p) {
+int GpuLoadImageByDma(RECT *rect, u_long *p) {
     int total;
     int size;
     int blocks;
@@ -646,7 +646,7 @@ int func_800460A0(RECT *rect, u_long *p) {
    blocks plus a CPU-sent tail, but the tail reads GPUREAD and the DMA runs
    GPUREAD -> CPU, so it waits on bit 0x08000000 after the 0xC0 command and there
    is no bg/mode argument (hence no $s5 and a 0x48 frame). */
-int func_800462DC(RECT *rect, u_long *p) {
+int GpuStoreImageByDma(RECT *rect, u_long *p) {
     int total;
     int size;
     int blocks;
@@ -687,12 +687,12 @@ int func_800462DC(RECT *rect, u_long *p) {
     return 0;
 }
 
-void func_80046560(u_long value) {
+void GpuWriteGp1(u_long value) {
     *g_GpuGp1Port = value;
     g_GpuOpcodeShadow[value >> 24] = value;
 }
 
-u_char func_80046588(int index) {
+u_char GpuGetOpcodeShadow(int index) {
     return g_GpuOpcodeShadow[index];
 }
 
@@ -705,14 +705,14 @@ int GpuSendWordsByCpu(u_long *src, int n) {
     return 0;
 }
 
-void func_800465EC(u_long value) {
+void GpuSendLinkedListByDma(u_long value) {
     *g_GpuGp1Port = 0x04000002;
     *g_GpuDma2Madr = value;
     *g_GpuDma2Bcr = 0;
     *g_GpuDma2Chcr = 0x01000401;
 }
 
-u_long func_80046638(u_long value) {
+u_long GpuGetInfo(u_long value) {
     *g_GpuGp1Port = value | 0x10000000;
     return *g_GpuGp0Port & 0xFFFFFF;
 }

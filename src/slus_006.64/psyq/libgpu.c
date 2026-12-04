@@ -74,7 +74,7 @@ extern u_int D_80056964[];     // draw-mode table: VRAM height per mode
 
 extern void GPU_cw(u_long value);
 extern u_char func_80046C58(int mode);
-extern void func_8004574C(DR_ENV *pDrEnv, DRAWENV *pEnv);
+extern void SetDrawEnvAligned(DR_ENV *pDrEnv, DRAWENV *pEnv);
 extern u_long func_80045C94(RECT *p);
 extern void func_80047178(void *p, int value, int n);
 extern int DMACallback(int id, void (*pCallbackFn)());
@@ -596,7 +596,7 @@ DRAWENV* PutDrawEnv(DRAWENV *env) {
     if (*pLevel >= 2)
         g_GpuPrintf(D_800191F4, env);
 
-    func_8004574C(&env->dr_env, env);
+    SetDrawEnvAligned(&env->dr_env, env);
     env->dr_env.tag |= 0xFFFFFF;
     g_GpuSysFuncs->unk08(g_GpuSysFuncs->unk18, &env->dr_env, sizeof(DR_ENV), 0);
     // 0xE past the debug level is g_GpuDrawEnv; the original reaches it from here
@@ -610,7 +610,7 @@ void DrawOTagEnv(u_long *ot, DRAWENV *env) {
     if (*pLevel >= 2)
         g_GpuPrintf(D_8001920C, ot, env);
 
-    func_8004574C(&env->dr_env, env);
+    SetDrawEnvAligned(&env->dr_env, env);
     env->dr_env.tag = (env->dr_env.tag & 0xFF000000) | ((u_long)ot & 0xFFFFFF);
     g_GpuSysFuncs->unk08(g_GpuSysFuncs->unk18, &env->dr_env, sizeof(DR_ENV), 0);
     // 0xE past the debug level is g_GpuDrawEnv; the original reaches it from here
