@@ -553,6 +553,25 @@ extern s32 WorldMapSubmitFileLoads(void);
 // produces retail's index form there either leaves the function one instruction short or perturbs the
 // allocation. Everything else in the body (the nests, the free pass, the prologue, the tail) still matches
 // instruction for instruction apart from the idx-in-$v0 hand-out of rounds 557/607.
+// PARKED at the best SIZE-CORRECT body: 97.75% / 1644 bytes = retail's exact .size / 411-411 insns / 130 differing lines.
+// ROUND 664 (park lane) re-measured the round-642 park (CD goto + pCorner walk) at 98.11% / 1640 / 410 and
+// then measured FOUR more shapes on this body; the park below is now the CD-goto + INDEX form (no pCorner),
+// which is the only >=97.75 body that can LINK (the 98.11 one is one instruction short of retail, so it is a
+// reading aid, not a candidate). All four runs this round, in order, every one a full diff:
+//   corner fetched into a u16 local then indexed (file loop): 97.29 / 1640 / 410 - same size, register map rotates;
+//   BOTH corner loops for + index (the round-641 park): 97.46 / 1644 / 411 / 138 rows;
+//   BOTH corner loops pCorner walks (CD goto, file for): 96.08 / 1648 / 412 - the file loop's preheader gains
+//     lui+addiu and the loop body loses retail's sll, so 4 bytes over and the map rotates (untried before);
+//   CD goto + index (this park): 97.75 / 1644 / 411 / 130 rows - reproduces the round-642 number exactly.
+// WHAT IS STILL OPEN, unchanged from rounds 557/607/641/642 and now confirmed twice: (1) the nest walk index
+// in $v0 where retail has $s0 (pseudo 78, a global allocno with no conflict on $2-$7 and a $v0 hard-reg
+// preference - a conflict-set difference, not a preference to remove); (2) the file-path corner loop: retail
+// keeps the plain INDEX form there (sll in the bnez slot + lui $at/addu/lh in the body, no preheader hoist),
+// which is what a goto back edge gives - but with a goto there the loop also loses retail's rotation and the
+// function comes out at 412, and with a for loop.c strength-reduces the corner base into a saved register
+// (this park is that file loop: the CD loop is a goto, the file loop is a for). Getting loop.c to decline the
+// reduction while keeping the rotation is the remaining handle; nothing in the source spelling tried so far
+// (index vs pointer, goto vs for vs both, s16* vs u16*, separate local) separates the two.
 /*
 void func_80098CC0(void) {
     s32 cell;
@@ -561,7 +580,6 @@ void func_80098CC0(void) {
     s32 i;
     s32 j;
     s32 k;
-    u16* pCorner;
     s32 idx;
     s32 id;
     s32 loaded;
@@ -619,11 +637,10 @@ void func_80098CC0(void) {
         }
         hasImage = loaded & 2;
         hasSector = loaded & 1;
-        pCorner = g_WorldMapGridCornerTileIndices;
         k = 0;
         if (k < 4) {
         cdCorner:
-            id = g_WorldMapGridTileIds.grid[*pCorner];
+            id = g_WorldMapGridTileIds.grid[g_WorldMapGridCornerTileIndices[k]];
             if (g_WorldMapTileCellPointers[id] == NULL) {
                 g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
                 if (hasImage) {
@@ -634,7 +651,6 @@ void func_80098CC0(void) {
                     WorldMapAddCdRequest((s32)(pSector + ((id % g_WorldMapTileColumns) * g_WorldMapTileRows + id / g_WorldMapTileColumns)), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
                 }
             }
-            pCorner++;
             k++;
             if (k < 4) {
                 goto cdCorner;
@@ -691,6 +707,8 @@ void func_80098CC0(void) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80098CC0);
+
+
 
 
 
