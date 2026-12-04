@@ -703,6 +703,22 @@ extern RECT D_800ADE9C[];
 // Permuter: PERMUTER_NONE (839 iterations, round 640).
 // Next idea: give the index-dependent stride the register retail gives it (i*8 in $s3) by making the
 // loop's own index arithmetic the only use of i, and see whether the base then has to be re-formed.
+// REDO round 657: 72.15% NEW BEST, 1780 bytes (retail 1952), 445 instructions (retail 488).
+// Two changes from the round-656 body (68.61 / 1828 / 457), both kept: (1) the borders loop is
+// written as 'i = 0; if (i < 8) { label: ... i++; if (i < 8) goto label; }' so loop.c sees no
+// NOTE_INSN_LOOP_BEG and hoists nothing (69.40 / 1744 / 436); (2) the walking 'SPRT *pSprite'
+// local is dropped and every use spells the primitive address out again (72.15 / 1780 / 445).
+// Effect measured: index now stays in a callee-saved register ($s7; retail $s6) instead of being
+// spilled, and the frame is 0x68 against retail 0x70 - the two directionally-right moves of three.
+// NAMED RESIDUAL (52 instructions / 172 bytes short): retail re-forms lui/addiu sym+0xAC once per
+// block and derives the block base with addiu +delta / addu +stride (ten times, after each call),
+// and pays a 3-insn $at triple for every scalar store through a sprite field; this body keeps the
+// anchor (sym+0xAC) in one register AND anchor+stride in another for the whole function, so each
+// block costs one insn where retail pays three. Same call count, store count, branch count and
+// relocations, so this is one allocation choice, not a missing statement.
+// Try next: raise the live pressure the way retail does rather than lowering it - the remaining
+// difference is which values win the nine callee-saved registers (retail: index, i, stride, two
+// rect walkers; this body: anchor, anchor+stride, block bases).
 /*
 void FieldTextBoxInitializePrimitives(int index) {
     RECT rect;
@@ -755,8 +771,9 @@ void FieldTextBoxInitializePrimitives(int index) {
     g_FieldTextBoxes[index].continueArrowTimer = 2;
 
     // Borders
-    for (i = 0; i < 8; i++) {
-        SPRT* pSprite = (SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + sprite1Offset);
+    i = 0;
+    if (i < 8) {
+    bordersLoop:
 
         rect.x = D_800ADE9C[i].x;
         rect.y = D_800ADE9C[i].y;
@@ -766,19 +783,22 @@ void FieldTextBoxInitializePrimitives(int index) {
                     GetTPage(0, 2, 0x280, 0x1F0), pRect);
         SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + drawMode2Offset), NULL, 0,
                     GetTPage(0, 2, 0x280, 0x1F0), pRect);
-        SetSprt(pSprite);
-        setRGB0(pSprite, 0x80, 0x80, 0x80);
+        SetSprt((SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + sprite1Offset));
+        setRGB0((SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + sprite1Offset), 0x80, 0x80, 0x80);
         g_FieldTextBoxes[index].borders.sprites1[i].clut = GetClut(0x100, 0xF4);
-        SetSemiTrans(pSprite, 1);
+        SetSemiTrans((SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + sprite1Offset), 1);
         setUV0(&g_FieldTextBoxes[index].borders.sprites1[i], 0x80, 0xC0);
         g_FieldTextBoxes[index].borders.sprites1[i].w = D_800ADE9C[i].w;
         setXY0(&g_FieldTextBoxes[index].borders.sprites1[i], 0x0, 0x0);
         g_FieldTextBoxes[index].borders.sprites1[i].h = D_800ADE9C[i].h;
-        *(SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x208 + sprite2Offset) = *pSprite;
+        *(SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x208 + sprite2Offset) =
+            *(SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + sprite1Offset);
         drawMode1Offset += 0xC;
         drawMode2Offset += 0xC;
         sprite1Offset += 0x14;
         sprite2Offset += 0x14;
+        i++;
+        if (i < 8) goto bordersLoop;
     }
 
     // Portrait
@@ -795,6 +815,8 @@ void FieldTextBoxInitializePrimitives(int index) {
     *(POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x3C0) = *(POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x398);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitializePrimitives);
+
+
 
 
 
