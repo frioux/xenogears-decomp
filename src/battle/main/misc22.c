@@ -987,6 +987,13 @@ typedef struct {
 // into - and that is fixed by the addPrim sites, which are retail's own. Parked here: the
 // register pair is the whole remaining diff and this lane found no handle on it.
 // body below measured 90.76% / 2492 bytes; see the note above.
+// best 90.76% (2492 bytes, 617 insns; retail 0x9C4 = 2500 bytes, 619 insns).
+// THE FRAME IS RETAIL EXACTLY (0xE8, vars 0xB0): earned by a DEAD `u_long unusedFrame[2]` as the first declaration (retail 0x10..0x17 is referenced nowhere) plus the DECLARATIONS IN RETAIL SLOT ORDER (rotGrid, rotFlat, rot, vec, cornerSxy, faceSxy, dir, corner, normal, nclip) because 2.6.0 hands stack slots out in declaration order here.
+// WHAT IS LEFT IS ONE CALLEE-SAVED PAIR. Retail keeps pArg in s3 and the addPrim 0xFF000000 mask in s2 (47 refs through s3, 18 through s2); this body mirrors them (pArg s2, mask s3). The EMISSION ORDER is retail in both (lui 0x00FFFFFF, ori, sll-addu-sll index*12, lui 0xFF000000, both ands) and the first 200 instructions otherwise match instruction for instruction, so the residual is the hand-out, not the schedule. The knock-on: a2 is spent on the mask, so the gradQuads[index] block loads cornerSxy.y one time more than retail - that is the 2 missing instructions.
+// The quotient arithmetic off the -da -dl -dg dumps (round 632) closes it: pArg is pseudo 71 "used 45 times across 531 insns" with disposition "71 in 18" (s2), while the mask allocnos read 0.05-0.14 (101 7 refs/148 insns, 105 5/278, 81 4/27). A mask cannot outrank a 0.40 pointer, and retail map needs pArg BELOW one of them, so no body emitting these 619 instructions ranks them retail way; the order comes from the conflict-cluster split of the constant, which the addPrim sites themselves pin. gcc 2.x compares allocno priority through an int cast, so every allocno under 1.0 ties and the order falls out of qsort on equal keys - that is the "not quota-monotone" this pair shows.
+// PRESET SCREENED (round 664, this lane) and right: 2.6.0 -O2 -G8 = 90.76, 2.6.0 -G0 = 90.76, 2.6.0 -O3 = 90.76, gcc-2.7.2-cdk-psx = 90.44 (also 90.44 with -G0), gcc-2.7.2 = 89.50. No preset moves the pair.
+// Measured dead earlier: three separate rotFlat.t[0] = 0 statements instead of the chain (4 fewer differing lines, 0.00 points - kept, it is the shipped form); a "do while (0)" barrier around the nearScale projection is byte-identical; permute.sh cannot parse this body at all (the gte_ inline asm macros are a syntax error for its C parser); the earlier rounds 8-byte screen-pos record and (x + 0xFF) >> 8 spellings are worse.
+// Parked: the pair is the whole remaining diff and three lanes found no source handle on it.
 /*
 void func_800A4DB8(BattleMisc22RenderData *pArg, SVECTOR *pFrom, SVECTOR *pTo, MATRIX *pMatrix,
                    u_long *pOt, s32 index) {
@@ -1149,6 +1156,8 @@ void func_800A4DB8(BattleMisc22RenderData *pArg, SVECTOR *pFrom, SVECTOR *pTo, M
     addPrim(pOt, &pArg->otPrims[index]);
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A4DB8);
+
+
 
 
 
