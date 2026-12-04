@@ -785,6 +785,31 @@ void SystemStringSetCurrentData(SystemString* pString, void* pData) {
 // of the list, for the allocator's pseudo-number tie-break): byte-identical output,
 // 88.84 / 2052. Everything else in the round-445/458/555/556 notes stands; the
 // 0xFF-then-0xFFFF opcode mask pair still has no spelling (probed five times).
+// ROUND 646, re-measured from the un-parked body: 513 insns / 2052 bytes / 88.84%
+// (retail 508 / 2032). Two new measurements, neither a find:
+// (a) `count++` moved between the pCur store and the SystemFormatNumberGlyphs call in
+//     cases 0x9/0xA/0xC (retail schedules the increment into that jal's delay slot,
+//     0x343C4, so its source order was store-then-increment): BYTE-IDENTICAL output,
+//     88.84 / 513. gcc hoists it to the top of the arm either way (one shared tail).
+// (b) `count++` moved to immediately BEFORE case 0x5's SystemStringSetCurrentData
+//     (after the if/else chain, not after the call as round 445 tried): 515 insns /
+//     2060 bytes / 88.39% - worse, reverted.
+// WHERE THE SIX jal SITES REALLY COME FROM: one SystemStringSetCurrentData call in
+// this body serves case 0x5's bridge, the 0x9/0xA/0xC glyph arms AND the 0x34480
+// tail, and one GetStringEntry serves case 0x5's fallback and the 0x34474 tail, so
+// the merge happens in jump optimization over whole call expressions - not in the
+// tail's spelling. The three things retail's source keeps apart are the ARGUMENT
+// setups (0x342DC `addiu s3,s3,1` in the call's delay slot, 0x343C8
+// `lui/addiu a1,%lo(g_SystemGlyphDecodeBuffer)`, 0x34484 `addu a1,v0,zero`), and both
+// count++ experiments above prove count++ is not what separates them. The one shape
+// not yet tried: give the glyph arms a `void*` local for g_SystemGlyphDecodeBuffer
+// (assigned once before the loop) so their `la` cannot fold into the tail's.
+// ALSO NEW, equal cost: the loop bottom sits one slot earlier here than in retail.
+// Retail 0x34478 puts `addiu s3,s3,-1` in the GetStringEntry jal delay slot and
+// `addiu v0,zero,-1` in the j delay slot; this body puts `addu $19,$19,-1` in the j
+// delay slot and falls into a shared `li v0,-1`. Both paths are 7 instructions.
+// Preset re-confirmed NOT the question: 88.84 Default / 88.68 gcc-2.6.0 / 81.90
+// gcc-2.7.2-cdk / 82.91 at -O3. All round-445/458/555/556/632 findings stand.
 /*
 void func_80033DF0(SystemString* pString) {
     s32 count;
@@ -1045,6 +1070,8 @@ void func_80033DF0(SystemString* pString) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80033DF0);
+
+
 
 
 
