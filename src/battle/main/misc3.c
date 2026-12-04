@@ -90,8 +90,6 @@ typedef struct {
 // g_BattleGraphicsWork->subImages holds (0x18C0 bytes).
 #define BATTLE_SUB_IMAGE_BYTES (BATTLE_SUB_IMAGE_ROW_BYTES * 4)
 #define BATTLE_SUB_IMAGE_COUNT 4
-// Where the first of them sits in the work block (BattleGraphicsWork.subImages).
-#define BATTLE_GRAPHICS_SUB_IMAGES_OFFSET 0x8970
 
 // A texture page is 256 halfwords square, the size the two full-page rects in
 // the display state's rect table are set to.
@@ -525,10 +523,10 @@ void func_80077990(void) {
     u8 *pImage3;
 
     pGfx = g_BattleGraphicsWork;
-    pImage0 = (u8 *)pGfx + BATTLE_GRAPHICS_SUB_IMAGES_OFFSET;
-    pImage1 = (u8 *)pGfx + BATTLE_GRAPHICS_SUB_IMAGES_OFFSET + BATTLE_SUB_IMAGE_BYTES;
-    pImage2 = (u8 *)pGfx + BATTLE_GRAPHICS_SUB_IMAGES_OFFSET + BATTLE_SUB_IMAGE_BYTES * 2;
-    pImage3 = (u8 *)pGfx + BATTLE_GRAPHICS_SUB_IMAGES_OFFSET + BATTLE_SUB_IMAGE_BYTES * 3;
+    pImage0 = pGfx->subImages;
+    pImage1 = pGfx->subImages + BATTLE_SUB_IMAGE_BYTES;
+    pImage2 = pGfx->subImages + BATTLE_SUB_IMAGE_BYTES * 2;
+    pImage3 = pGfx->subImages + BATTLE_SUB_IMAGE_BYTES * 3;
 
     // the four VRAM rows the sub-images are stored into: one sub-image row each,
     // the last four rows above the CLUT block
