@@ -664,6 +664,17 @@ void WorldMapBuildBasisMatrix(VECTOR* pVec, VECTOR* pWork, MATRIX* pMat) {
 // the same linked bytes). Checked this round and still closed: the two base formations already sit at
 // retail's own positions (lui X at +0x1d4, lui Z at +0x1dc), so the pair is the register hand-out, not
 // an ordering this source can move. Park kept.
+// Round 668 (redo lane, re-measured 97.30 / 756 / 189, then the round-668 store-group lever):
+// moving the pPos init to the very FIRST statement is byte-identical (97.30), which retires the
+// allocno-NUMBERING theory: gcc creates the 0x1F800000 pseudo in cse1 from insn UIDs, not at the
+// declaration, so pseudo order is already retail's. Moving the pPos->y store ahead of the pPos->z
+// statement measures 96.27 (retail emits sw zero,4(s2) between the pSlot->z load and the sra, i.e.
+// the parked order is right); dropping the tileZ local for a direct g_WorldMapWaypointTileZ[...]
+// expression is byte-identical (97.30). The margin is quantified and it is 3 instructions: the
+// hand-out is refs/live, pPos 17/143 = 0.119 against the Z base 3/24 = 0.125, so the Z base only
+// loses the s2/s3 race if its live range grows past 27 insns (or pPos's shrinks under 136). The Z
+// base's formation already sits at retail's own insn (lui at +0x2CC) and has one use, so neither
+// length is movable without changing the instruction stream, which is already identical. Park kept.
 /*
 s32 func_80087C6C(s32 index) {
     WorldMapPlayer* pSlot;
