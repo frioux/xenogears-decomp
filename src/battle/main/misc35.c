@@ -659,12 +659,39 @@ typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 //    follows from it. Nothing else measured this round: the arms' shapes, the goto back edge
 //    and the pregheader are all exactly as the entries above describe. PARKED.
 //  - r639-b35 redo lane: 69.03% / 3688 bytes / 922 insns against retail's 3708 / 927, 874 differing side-by-side lines (was 910 at 69.01). THE 8-BYTE FRAME SLOT IS SOLVABLE, contrary to the r589 note below: an UNUSED AGGREGATE LOCAL does get a stack slot from cdk cc1 - the idiom BattleCalcLookAtRotation in this file already relies on. Declaring 'SVECTOR pad;' after pointB allocates retail's unreferenced 0x60-0x67 hole and the ENTIRE PROLOGUE now matches retail byte for byte: addiu sp,sp,-136 with saves at 104..132 (was -128 / 96..124), frame 0x88, every referenced var slot unmoved. So the 4-instruction / 16-byte deficit that remains is NOT the frame. Measured and REVERTED as wrong code: re-reading the flags field for the head block's fixup test ('if ((flags_0xA8 >> 22) == 0)' in place of 'if (count == 0)') scores 69.38 / 3692 / 923, but retail's bnez tests the masked 6-bit count while flags >> 22 also carries the top nibble, so the fixup would fire where retail's cannot. What is left is the cascade the entries below price: the s5/s6 split of code/frames (16 rows), the head block's second 'lw 0xA8(s2)' (retail loads flags once and reuses that register for both the mask and the count shift, 2-3 rows), 0x9D's 'lh' against our 'lhu' (gcc may use the zero-extending load because only a 16-bit store consumes it), and 0xF3's 'lbu 0x3C(s2) >> 5' against our 'lw 0x3C(s2) >> 29' (retail reads that flag byte as a u8 there and as a word in 0xBE). PARKED at the best measurement.
+//  - r641-b35 redo lane: 69.93% / 3684 bytes / 921 insns against retail's 3708 / 927, 869
+//    differing side-by-side lines (was 69.03 / 3688 / 922 at r639). TWO POSITIVE FINDINGS, both
+//    kept in the body below:
+//    (a) THE HEAD BLOCK'S FLAG UPDATE READ THE FIELD THREE TIMES. Taking the field once into the
+//        `flags` local, recomputing the counter from that local and storing the local back removes
+//        retail's second `lw 0xA8(s2)` (retail masks the register it just computed, not a reload):
+//        69.03 -> 69.36 / 3688 -> 3684. Equivalent code, not a value change: the counter field is 0
+//        on that path, so masking either copy gives the same store.
+//    (b) SPLITTING THE SHARED `count` PSEUDO PAID, and this is the first positive measurement of that
+//        lever on this function: the head block's wait-timer counter moved to its own local `counter`
+//        (the 0xA7 arm keeps `count`) is 69.36 -> 69.93 with 877 -> 869 differing lines. So retail's
+//        source did NOT reuse one local across those two blocks.
+//    Measured NEGATIVE, reverted: the same split applied to the 0xA7 arm's own count = 69.12 / 967
+//    lines, so that arm keeps the shared `count`; a `do { } while (0);` barrier between the
+//    wait-timer store and the flag update = 68.99 / 3688 / 922.
+//    CENSUS OF THE RESIDUAL for the next lane (whole-instruction multiset, both objects): retail has
+//    lh 22 / lhu 29 / lbu 43, ours lh 12 / lhu 37 / lbu 41. The nine extra lhu are the 16.16 position
+//    halfword reads (0x9D x3, 0x674 x2, 0x6F4 x4). Retail loads them SIGNED from the struct and
+//    ZERO-extends the same values when it reads them back off the stack (`lhu a0,0x50(sp)`), which our
+//    C already reproduces (struct reads are s16 BattleFixed16Vector.xWhole, stack reads go through the
+//    SCRIPT_ANGLE u16 macro), so that row is gcc's dead-sign-extension narrowing, not a type error in
+//    our C; nothing was tried against it. Const-1 materialisations now count 13 on BOTH sides (the old
+//    3-instruction const-1 deficit is closed), the frame is 0x88 and the prologue matches retail byte
+//    for byte. What is left is the s5/s6 swap of code/frames from the first arm on, the head block's
+//    store order (retail does sh 0x9E first and takes sw 0xA8 in the bnez delay slot, ours the
+//    reverse), and the 24-byte / 6-instruction deficit that follows from those two. PARKED.
 /*
 void func_800C11CC(SpriteData *pSpriteData) {
     u8 *pArgs;
     u8 code;
     s32 frames;
     s32 count;
+    s32 counter;
     s32 offset;
     SVECTOR vec;
     MATRIX mtx;
@@ -712,17 +739,16 @@ animLoopScan:
             if (frames == 0) {
                 frames = 1;
             }
-            count = ((((u32)pSpriteData->flags_0xA8 >> BATTLE_ANIM_COUNTER1_SHIFT) & BATTLE_ANIM_COUNTER_MASK) + 1) &
-                    BATTLE_ANIM_COUNTER_MASK;
+            flags = pSpriteData->flags_0xA8;
+            counter = (((flags >> BATTLE_ANIM_COUNTER1_SHIFT) & BATTLE_ANIM_COUNTER_MASK) + 1) & BATTLE_ANIM_COUNTER_MASK;
             pSpriteData->animScriptWaitTimer += frames;
-            pSpriteData->flags_0xA8 = (pSpriteData->flags_0xA8 & BATTLE_ANIM_COUNTER1_MASK) |
-                                      (count << BATTLE_ANIM_COUNTER1_SHIFT);
-            if (count == 0) {
-                pSpriteData->flags_0xA8 =
-                    (pSpriteData->flags_0xA8 & BATTLE_ANIM_COUNTER1_MASK) |
-                    (((((u32)pSpriteData->flags_0xA8 >> BATTLE_ANIM_COUNTER1_SHIFT) & BATTLE_ANIM_COUNTER_MASK) - 1 &
-                      BATTLE_ANIM_COUNTER_MASK)
-                     << BATTLE_ANIM_COUNTER1_SHIFT);
+            flags = (flags & BATTLE_ANIM_COUNTER1_MASK) | (counter << BATTLE_ANIM_COUNTER1_SHIFT);
+            pSpriteData->flags_0xA8 = flags;
+            if (counter == 0) {
+                pSpriteData->flags_0xA8 = (flags & BATTLE_ANIM_COUNTER1_MASK) |
+                                          (((((flags >> BATTLE_ANIM_COUNTER1_SHIFT) & BATTLE_ANIM_COUNTER_MASK) - 1) &
+                                            BATTLE_ANIM_COUNTER_MASK)
+                                           << BATTLE_ANIM_COUNTER1_SHIFT);
             }
             return;
         }
@@ -1111,6 +1137,8 @@ animLoopScan:
 animLoopDone:
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C11CC);
+
+
 
 
 
