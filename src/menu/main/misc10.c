@@ -307,59 +307,44 @@ typedef struct {
     /* 0x25BD */ u8 unk25BD[3];
 } MenuDressingRoomRowBlock; // Size: 0x25C0
 
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E1544);
-/* Best: 80.32% (1424 bytes; retail is 1412, so 3 instructions long). Structure is
-   decoded and every call, both switch arms and all 16 prim stores are in retail's
-   order. Sets up one dressing-room row: mode 1 appends the row's digit quads
-   straight from the texture atlas (g_MenuRowDigitTextureIds is a u8 [13][5] of texture ids with
-   0xFF = skip, one quad per digit at x = 0xD4 + i*0x10), mode 2 renders `value` as
-   three glyph codes into the row's 0x28 x 0xD texture cell, uploads it, sets the
-   number MenuString's quad and the value's POLY_G4 bar, then flags the row.
-   Facts measured this round, all worth keeping:
-   - the dispatch is a `switch (mode)`, NOT if/else-if: only the switch gives
-     retail's `beq a1,1 / li v0,2 / beq a1,v0 / lui v0,magic / j epilogue / nop`
-     (an if/else-if chain inlines the second test after the first arm).
-   - the digit code buffer is `u8 digitCodes[8]` written at 0,2,4 with the high
-     bytes zeroed FIRST and in the order 5,3,1 (gcc emits the three sb in reverse
-     source order; the last one lands in the mode test's delay slot).
-   - `if (tens != 0 || digitCodes[0] != 0)` is literally what retail tests (it
-     reloads the hundreds byte and compares to zero), even though 0xC3 is also
-     nonzero, so the all-blank arm is unreachable. Do not "fix" it.
-   - the bar width is `0xD4 + (5400 * value) / 10000`; `value * 54 / 100` folds to
-     a different multiply chain (measured with cc1_probe).
-   - the block g_Menu->unk438 points at is 0x25C0 bytes: MenuString[13] at 0x680
-     (one per row), one MenuString at 0xD00, POLY_FT4[13][5][2] at 0xD80 (two prims
-     per digit, one per render context), POLY_G4[13][2] at 0x21D0, the stat table
-     pointer at 0x2578, then five parallel u8[13] state arrays at 0x257C/0x2589/
-     0x2596/0x25A3/0x25B0. MenuDressingRoomRowBlock below is that layout.
-   - the row state bytes ARE a struct access: as `[slot]` on the struct the three
-     byte stores come out right (base + slot, one addu, g_Menu reloaded per
-     statement because the intervening stores may alias it). A pointer local for
-     g_Menu->unk438 makes gcc hoist and every store shrinks.
-   Residue (3 instructions and 16 store addresses): retail builds each prim-store
-   address as ((base + slot*0x80) + renderContext*0x28) with the 0x680 folded into
-   the store displacement, i.e. base-first; gcc builds (renderContext*0x28 +
-   slot*0x80) + base. The two char* spellings that put base first -
-   `(u8*)unk438 + slot*0x80 + 0x680` and the offsetof form - both make gcc
-   materialise 1664 in a register instead of folding it (1424 -> 1448 bytes), and
-   a `s32 rowOffset` local reproduces the add order in a cc1_probe snippet but not
-   in the real body. Also left: `li s2,0xD4` (the loop's x initialiser) is emitted
-   at the top of the mode-1 arm here but after the slot*13 chain in retail, and the
-   `lui t1,(0xD1B71759>>16)` / `ori` pair is split around 17 instructions in retail
-   (retail computes the bar width between the 6th and 7th FT4 stores) while this
-   body emits the pair adjacent at the multiply.
-   Round 534: re-measured from this body, the note is accurate and not stale -
-   80.32%, 1424 bytes, 356 insns against retail's 353, so 3 instructions long. Tried and no better: if/else-if for
-   the mode test (76.28%), the two char* store spellings (80.85%/1448 and
-   71.72%/1428), and gcc-2.6.0 is the unit's preset already.
-   Round 628: re-measured LIVE after an unpark - 80.32%, 1424 bytes, 356 insns
-   against retail's 353, so the note is accurate and not stale; the residual is
-   unchanged (the 16 base-first prim-store addresses plus the 3 extra instructions).
-   The one handle this note had not tried is the round-391/round-553
-   embedded-assignment lever: a throwaway temp written INSIDE the address expression
-   (pBase = (u8*)g_Menu->unk438 + (rowOffset = slot * 0x80) + 0x680;) is the spelling
-   that flips an addu to base-first where every plain form folds it index-first.
-   16 stores to re-spell, not attempted for time.
+/* Best: 91.18% (1412 bytes = retail's exact size, 353 insns = retail's 353),
+// 68 differing lines: a callee-saved permutation plus one displaced block.
+// Sets up one dressing-room row: mode 1 appends the row's digit quads from the
+// texture atlas (g_MenuRowDigitTextureIds is a u8 [13][5] of texture ids, 0xFF =
+// skip, one quad per digit at x = 0xD4 + i*0x10), mode 2 renders `value` as three
+// glyph codes into the row's 0x28 x 0xD texture cell, uploads it, sets the number
+// MenuString's quad and the value's POLY_G4 bar, then flags the row.
+// Facts measured, all worth keeping:
+// - the dispatch is a `switch (mode)`: only the switch gives retail's
+//   `beq a1,1 / li v0,2 / beq a1,v0 / lui v0,magic / j epilogue / nop`.
+// - digitCodes is a u8[8] written at 0,2,4 with the high bytes zeroed FIRST in the
+//   order 5,3,1 (gcc emits the three sb in reverse source order; the last lands in
+//   the mode test's delay slot).
+// - `if (tens != 0 || digitCodes[0] != 0)` is literally what retail tests (it
+//   reloads the hundreds byte and compares to zero), even though 0xC3 is nonzero
+//   too, so the all-blank arm is unreachable. Do not "fix" it.
+// - the bar width is `0xD4 + (5400 * value) / 10000`; `value * 54 / 100` folds to a
+//   different multiply chain (measured with cc1_probe).
+// - the row state bytes ARE struct accesses: as `[slot]` on the struct the three
+//   byte stores come out right (base + slot, one addu, g_Menu reloaded per
+//   statement because the intervening stores may alias it).
+// ROUND 646 CLOSED 80.32 -> 91.18 with ONE lever: the prim quad is indexed as
+// `(strings[slot].polys + g_Menu->renderContext)`, not `polys[g_Menu->renderContext]`.
+// The index form makes cc1 sum the two scaled indices first and add the base last
+// (16 stores, 189 differing lines); the pointer form gives retail's
+// (base + slot*stride) then + context*0x28 order in all 16 stores and drops the 3
+// extra instructions. Same for the bars: 2-D `bars[slot][ctx]` -> `(bars[slot] + ctx)`.
+// misc6's MenuSetSubMenuChoiceStringVertices carries the same lever.
+// The permuter (2 runs, 2931 iterations) then moved the bars' x2 = 0xD4 store to the
+// head of the bar group: 88.88 -> 91.18. Same value written to two addresses, so the
+// reorder is semantically inert, but it is still raw statement order.
+// Residual (68 lines, nothing structural left): (1) the 0x10A constant goes to a2
+// here and a3 in retail, y0 to a1 vs a2, i.e. a rotated {0x10A/y0/0x80/0x82}
+// a1-a3 hand-out; (2) retail emits the bar-width chain (lui t1 0xd1b7 / multu /
+// mfhi / srl between the 6th and 7th numberStrings stores) where this body emits it
+// after MenuSetStringPrimitives, splitting the lui/ori pair across the store group;
+// (3) `li s2,0xD4` (the mode-1 x initialiser) is emitted at the arm's head here and
+// after the slot*13 chain in retail.
 void func_801E1544(u8 slot, u8 mode, u8* pWorkspace, u32 value) {
     u8 digitCodes[8];
     u8 text[8];
@@ -411,31 +396,32 @@ void func_801E1544(u8 slot, u8 mode, u8* pWorkspace, u32 value) {
         rect.h = FONT_LETTER_HEIGHT;
         LoadImage(&rect, (u_long*)pWorkspace);
         DrawSync(0);
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys[g_Menu->renderContext].x0 = 0x10A;
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys[g_Menu->renderContext].y0 = slot * FONT_LETTER_HEIGHT + 0x1F;
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys[g_Menu->renderContext].x1 =
+        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->x0 = 0x10A;
+        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->y0 = slot * FONT_LETTER_HEIGHT + 0x1F;
+        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->x1 =
             0x10A + ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].width;
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys[g_Menu->renderContext].y1 = slot * FONT_LETTER_HEIGHT + 0x1F;
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys[g_Menu->renderContext].x2 = 0x10A;
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys[g_Menu->renderContext].y2 = slot * FONT_LETTER_HEIGHT + 0x2C;
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys[g_Menu->renderContext].x3 =
+        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->y1 = slot * FONT_LETTER_HEIGHT + 0x1F;
+        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->x2 = 0x10A;
+        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->y2 = slot * FONT_LETTER_HEIGHT + 0x2C;
+        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->x3 =
             0x10A + ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].width;
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys[g_Menu->renderContext].y3 = slot * FONT_LETTER_HEIGHT + 0x2C;
+        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->y3 = slot * FONT_LETTER_HEIGHT + 0x2C;
         MenuSetStringPrimitives(&((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot], slot, 0x80, 0x82);
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot][g_Menu->renderContext].x0 = 0xD4;
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot][g_Menu->renderContext].y0 = slot * FONT_LETTER_HEIGHT + 0x23;
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot][g_Menu->renderContext].x1 = 0xD4 + (5400 * value) / 10000;
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot][g_Menu->renderContext].y1 = slot * FONT_LETTER_HEIGHT + 0x23;
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot][g_Menu->renderContext].x2 = 0xD4;
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot][g_Menu->renderContext].y2 = slot * FONT_LETTER_HEIGHT + 0x2B;
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot][g_Menu->renderContext].x3 = 0xD4 + (5400 * value) / 10000;
-        ((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot][g_Menu->renderContext].y3 = slot * FONT_LETTER_HEIGHT + 0x2B;
+        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x2 = 0xD4;
+        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x0 = 0xD4;
+        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->y0 = slot * FONT_LETTER_HEIGHT + 0x23;
+        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x1 = 0xD4 + (5400 * value) / 10000;
+        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->y1 = slot * FONT_LETTER_HEIGHT + 0x23;
+        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->y2 = slot * FONT_LETTER_HEIGHT + 0x2B;
+        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x3 = 0xD4 + (5400 * value) / 10000;
+        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->y3 = slot * FONT_LETTER_HEIGHT + 0x2B;
         ((MenuDressingRoomRowBlock*)g_Menu->unk438)->barPrimIndex[slot] = *(u8*)&g_Menu->renderContext;
         ((MenuDressingRoomRowBlock*)g_Menu->unk438)->hasBar[slot] = 1;
         break;
     }
-}
-*/
+}*/
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E1544);
+
 void MenuBuildDressingRoomRows(u8 slot) {
     RECT rect;
     u8 code[2];
