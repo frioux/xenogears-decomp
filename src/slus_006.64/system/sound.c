@@ -4633,6 +4633,7 @@ u8* SoundScriptSetTriangleEnvelope1(u8* pScript, AudioManager* pAudioManager, Au
 // 497/512/526) pins it - volume needs a floor_log2 step (7 refs) and retail's own five mentions fix it at 5,
 // while mode's 7 refs / 30 insns outrank it; the split 'index' body that fixes the quota order coalesces index
 // back onto mode's register.
+// Round 663 re-measured the in-place body un-parked: 92.95% / retail's exact 244 bytes / 61 insns / 26 differing lines (round 585/627's number exactly). NEW axis measured and dead: making the SUM its own local so volume dies at it (retail's move s2,a1 write-back read as a separate pseudo) - 's16 level = volume + volume*volume/64' is 84.11% / 236 bytes / 59 insns (loses the write-back copy AND retail's sll/sra arg pair, element pushed to $s2, level to $s1) and 's32 level' with (s16)level at the call is 83.13% / 236 / 59; both keep 52 differing lines, so the split costs 2 instructions and cannot be the shape. No new best, quotient-closed per lever a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step (volume pinned at 5 mentions, mode at 7). PARKED 92.95%.
 /*
 u8* func_8003DD24(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     short volume = pScript[0];
