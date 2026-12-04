@@ -710,6 +710,14 @@ typedef struct {
 // have to conflict) 94.30% / 1748 B / 437 insns. The constant is a two-use pseudo whose
 // range (y0..y1) already contains the x1 `lbu`, so the allocno contest is settled
 // inside local-alloc before reorg and no statement order can flip it.
+// ROUND 664 (re-measured, still 95.01% / 1744 B / 436 insns / 123 differing lines) took
+// the one residual outside the prim block, D (the 0xB target loop's `addu v1,a1,v1` where
+// retail has `addu v1,v1,a1`): a typed 0x40-byte row struct indexed as `row[i].field` is
+// WORSE - 93.41% / 1752 B / 438 insns, because the typed index needs a third callee-saved
+// register ($s3) and an 8-byte frame slot; and the base-pointer form
+// `((u8 *)g_BattleCommandQueue + i * 0x40)[0x3C]` is inert (95.01%, the same 123 lines,
+// so that operand order is the allocator contest, not the expression shape). Both
+// reverted; the body below is the round-654 one.
 // 95.01%
 /*
 void func_80071B94(u8 arg0) {
@@ -838,6 +846,8 @@ void func_80071B94(u8 arg0) {
     g_BattleCountdownsEnabled = 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80071B94);
+
+
 
 
 
