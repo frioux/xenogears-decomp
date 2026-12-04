@@ -1275,6 +1275,16 @@ cellsDone:
 // ROUND 627 re-measured this body live: 95.30% / 1224 bytes / 306 insns against retail's 1228 / 307 - unchanged, and the 4-byte deficit is still the single nop.
 // NEW, measured dead: the bzero/alloc pair written as one embedded assignment in the call argument ('pSlot = pBufs + i; bzero(*pSlot = BattleAllocTextBuffer(0x1B), 0x30C);') is BYTE-IDENTICAL to the two-statement form (95.29 / 87 lines) - the pBufs+i address is still formed at the block head, before 'move a0,v0', where retail forms it after 'li a1,0x30c'.
 // Sharpened reading of residual (2): retail's tileRect preheader begins 'addiu a0,sp,0x38 / lui a1 / lw a1 / li 0x380 / sh 0x38(sp) / lhu t1,0x80(sp) / nop', i.e. its RTL materialises the RECT address BEFORE the field stores are emitted, so reorg has nothing to steal into the load's delay slot; every sp-relative spelling (this body's included) leaves the address to the call's argument setup, which reorg pulls into that slot - hence 306 insns and no link. Nothing that keeps the sp-relative stores can move it.
+// ROUND 683 re-measured live: 95.30% / 1224 bytes / 306 insns, unchanged. CLOSED residual (3)
+// (the word-store/halfword-read slot at 0x80) with the lever that names it: two s32 y
+// locals (`yTile = 0x100` / `yGlyph = 0x102`, `+= 0x10` at the tail, used for the five
+// rect y stores) measure 89.11% / 1212 bytes / 303 insns - the reads stay `lw t1,0x70(sp)`
+// (frame grows, the arg homes move) and the yTile spill slot is not 0x80, exactly the
+// round-654 finding in tools/rounds/levers.md
+// (a-word-store-read-as-a-halfword-needs-the-subreg-fold-not-a-word-local): the `lhu` is
+// reload's HImode-subreg fold of a spilled word, not a property of the local's type, and
+// a u16 local gives two `sh` in its place (measured in an earlier round at 83.10). Do not
+// re-brief residual (3); (1), (2), (4), (5) stand as written above.
 
 /*
 void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
