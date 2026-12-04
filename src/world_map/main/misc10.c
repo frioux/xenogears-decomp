@@ -685,6 +685,26 @@ void WorldMapClearGroupEntryFlag(s32 groupIndex) {
 // scale loads, which sched2 hoists above the adds in retail and leaves below them here.
 // Measured this lane: gcc-2.7.2-cdk 79.69, -G0 79.72, -O3 79.72, gcc 2.6.0 58.47 (preset is right); the
 // compound-assignment form (pEntry->x += pEntry->velX) reaches retail's exact 456 / 114 at 69.44.
+// PARKED 82.36% (456 bytes / 114 insns = retail's exact size; 96 differing lines, down from 133).
+// WHAT MOVED IT (permuter, 3 runs, its score 3128 -> 2655 -> 2280 -> 2040): staging locals in the arm -
+//   accelZ = pEntry->accelZ; nvelZ = pEntry->velZ; nvelZ = nvelZ + accelZ;
+//   step = pEntry->velY; ny = pEntry->y + step; ... nvelY = step + pEntry->accelY;
+// The permuter's own best iteration staged accelZ in the LOOP COUNTER i (same 82.36, the value is dead
+// there, but it breaks the walk) - this body uses a dedicated accelZ local, measured identical.
+// MEASURED THIS ROUND (one edit each off the 82.21 body): the six sums in the order nx,nz,nvelX,nvelZ,
+// ny,nvelY 82.17 (the old note above calls that retail's order; it is not - retail's adds run t6=nx,
+// t8=nz, t3=nvelX, t5=nvelZ, t7=ny, t4=nvelY in instruction order and the old body emitted its own
+// source order); the six pos/vel values staged in head locals in ascending offset order 79.73 (177
+// lines, so sched2 does not hoist them into retail's top load group); the two flag tests written inline
+// off the union instead of through a flags local 82.21 (byte-identical: gcc CSEs the second load).
+// RESIDUAL (96 lines, no structural difference): (1) the sra residual the older notes record is still
+// open - this body folds sll/blez like every other one, and the exact 114 insns come from a DUPLICATE
+// velZ load (lw t4,28(a2) for nvelZ and lw v0,28(a2) for nz) that retail does not have, so the size
+// matches by accident: CSE-ing that load puts the body back at 113. (2) register naming: retail keeps
+// the six sums in t3-t8 and the counter in s0, this body still gives one sum s0 and the counter t8.
+// (3) load scheduling: retail's 11 arm loads sit in one group at the arm head (x,y,z,velX,velY,velZ,
+// then color,count,colorStep,accelX,accelZ,accelY); this body interleaves them with the adds.
+// NEXT LEAD: permute from this exact-size body - it is the best base this function has had (base 2040).
 /*
 void func_80089580(void) {
     WorldMapTrailEntry* pEntry;
@@ -697,6 +717,7 @@ void func_80089580(void) {
     s32 nvelX;
     s32 nvelY;
     s32 nvelZ;
+    s32 accelZ;
     s32 color;
     s32 step;
     s32 r;
@@ -708,12 +729,16 @@ void func_80089580(void) {
         flags = pEntry->trailFlags.flags;
         if ((flags >> 16) != 0) {
             if ((s16)flags > 0) {
-                nvelX = pEntry->velX + pEntry->accelX;
-                nvelZ = pEntry->velZ + pEntry->accelZ;
+                nvelX = pEntry->accelX;
+                nvelX = pEntry->velX + nvelX;
+                accelZ = pEntry->accelZ;
+                nvelZ = pEntry->velZ;
+                nvelZ = nvelZ + accelZ;
                 nx = pEntry->x + pEntry->velX;
+                step = pEntry->velY;
+                ny = pEntry->y + step;
                 nz = pEntry->z + pEntry->velZ;
-                ny = pEntry->y + pEntry->velY;
-                nvelY = pEntry->velY + pEntry->accelY;
+                nvelY = step + pEntry->accelY;
                 do {
                 } while (0);
                 pEntry->trailFlags.status.count--;
@@ -760,6 +785,8 @@ void func_80089580(void) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_80089580);
+
+
 
 
 
