@@ -809,13 +809,13 @@ void func_80083310(s32 arg0) {
     angle = g_BattleCameraAngle + g_BattleTransitionCountdown * g_BattleCameraSpinStep;
     pCamPos = (VECTOR*)&g_BattleCameraPos;
     pos.vx = (rcos(angle) * g_BattleCameraOrbitRadius) >> 12;
-    pos.vy = -(g_BattleTransitionCountdown * 6 + 0x200);
     pos.vz = (rsin(angle) * g_BattleCameraOrbitRadius) >> 12;
+    pos.vy = -(g_BattleTransitionCountdown * 6 + 0x200);
     pos.vx += pTarget->vx;
     pos.vy += pTarget->vy;
     delta.vx = pos.vx - pCamPos->vx;
     pos.vz += pTarget->vz;
-    delta.vz = pos.vz - pCamPos->vz;
+    delta.vz = pos.vz - g_BattleCameraPosZ;
     BattleMovePointInsideRadius(pCamPos, &delta, 0x3D00);
     pCamPos->vx += delta.vx;
     g_BattleCameraPosZ += delta.vz;
@@ -827,48 +827,37 @@ void func_80083310(s32 arg0) {
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc9", func_80083310);
 
-/* best 84.34% (912 bytes / 228 insns against the original's 908 / 227), re-measured
-   un-parked this round; the parked body below is that one and it compiles.
-   WHAT CLOSED 75.14 -> 80.67 -> 84.34 (three edits, none of them the residual):
-   (1) THE TARGET POINTER'S DEFINITION SITE IS THE WHOLE FOLDING WALL. cse folds a
-   symbolic base's CONSTANT DISPLACEMENT back into a bare MEM only when the
-   pointer's def and its uses are in the SAME basic block, so assigning
-   `pTarget = (VECTOR*)&g_BattleCameraTarget;` lazily (just before its first use,
-   which is what the old note's body did) gave six two-instruction lui+lw pairs,
-   exactly the old park's +6 instructions. Moving the def into the block after
-   `ratan2` - the scale if/else then sits between the def and the uses - makes cc1
-   emit retail's `la s2` + `lw t0,0(s2)` / `lw t2,4(s2)` / `lw t1,8(s2)` and the
-   three `sw` at 0/4/8, i.e. 6 instructions bought at one edit. This CORRECTS the
-   ASSEMBLER_REUSE conclusion in tools/rounds/levers.md (round 552): the shape is
-   reachable with 2.7.2 -O2 -G0, it is a basic-block question, not a maspsx mode.
-   (2) The three reads also have to survive the `if (arg0)` join, and cse cannot
-   forward a load across a join with two predecessors, so retail's t0/t2/t1 are
-   SOURCE locals: `oldX = pTarget->vx; oldY = ...; oldZ = ...` before the join and
-   `pTarget->vy = oldY + target.vy;` after it (that spelling is also what puts the
-   addend in the dying target slot, retail's `addu v1,t2,v1`). Without the locals
-   the write group reloads all three (-3 instructions, 80.67%).
-   RESIDUAL, all of it allocator/scheduler on a same-size body (+1 instruction):
-   (a) pA/pB land in s1/s0 where retail has s2/s1, because the target pseudo (6
-   refs, live across rcos/rsin/BattleMovePointInsideRadius/BattleGetFloorHeight)
-   outranks pA for the saved hand-out and takes s2; retail's target is in s1, the
-   register pB vacates. Assigning pTarget at retail's own position (immediately
-   before `oldX = pTarget->vx;`) restores retail's hand-out only by putting the def
-   back in the uses' block, which returns (1) - measured, so the two cannot both be
-   had; this is one C trade, not two residuals. (b) pos.vy's countdown re-load and
-   its shift chain land between the rcos multiply and the rsin jal where retail has
-   the load hoisted into the rcos call setup; (c) the write group emits vx before
-   vy where retail emits vy first, although the source says vy first; (d) the floor
-   clamp: retail fills the `lw 20(sp)` load-delay slot with `move s0,v0` and compares
-   s0, this body spends the same instruction on a nop and compares v0.
-   Load-bearing shapes kept from the old note: each interpolated component is FOUR
-   statements (copy, subtract, multiply, divide) - gcc 2.7.2 has no dead-store pass
-   and merging the multiply into the divide reorders the three divides; x advances
-   through the pos pointer while z goes through the g_BattleCameraPosZ symbol.
-   `delta.vz = pos.vz - pCamPos->vz` is spelled that way because retail's `subu v0,v0,a2`
-   reads the folded g_BattleCameraPos+8 reloc, which links to the same bytes.
-   Report ROUGH if this is ever finished: `pTarget`/`pCamPos` casts over scalar
-   camera symbols are the raw form; the file's matched neighbours read the three
-   components as g_BattleCameraTarget / ...TargetY / ...TargetZ scalars. */
+// best 97.07% (908 bytes / 225 insns = retail's exact size; the instruction
+// stream below is identical to retail's except where the target-address `la` sits).
+// WHAT BOUGHT 84.34 -> 97.07, one edit: pos.vy's STATEMENT MUST FOLLOW pos.vz.
+// Written between the rcos and rsin statements its countdown reload plus the
+// sll/addu/sll/addiu/negu chain land between rcos's `mult` and the `jal rsin` and
+// push the whole delta block around (+3 instructions, 920 bytes); moved after
+// pos.vz it fills retail's own slots. Second edit, small but honest: `delta.vz`
+// reads the g_BattleCameraPosZ SYMBOL - retail's relocs at 0x3604 and 0x3630 both
+// name g_BattleCameraPosZ, so the old note's "folded g_BattleCameraPos+8 reloc"
+// was simply wrong (0.04, and it is the retail spelling).
+// RESIDUAL, pure register hand-out at retail's byte count: (a) retail hands out
+// s2=pA, s1=pB, s0=scale, s3=arg0 and reuses s1 for the target address, s0 for
+// floorY; this body gives target=s2, pA=s1, pB=s0, scale=a3, floorY=v0. (b) The
+// target pseudo wins s2, so its `la` is emitted at the def site (the block before
+// the scale if/else) where retail emits it 6 instructions later, in the load-delay
+// slot of `lw v0,4(s2)`: retail is one `nop` shorter there and one `la` longer
+// here, a straight slot swap.
+// MEASURED DEAD, do not redo: pTarget's def moved to just before `oldX = ...` (the
+// uses' block) - 84.63% / 920 / 228, cse then folds the symbolic base into bare MEM
+// operands (`lui t0; lw t0,4(t0)`) instead of keeping the register; def in the
+// entry block before the g_BattleResultSide diamond - 96.85% / 912 / 226, target
+// still takes s2 ahead of pA/pB and the `la` moves into the prologue. Preset axis
+// closed in round 632 (2.6.0-psx 78.07, cdk 75.45 against 2.7.2 -O2 -G0).
+// Load-bearing shapes: each interpolated component is FOUR statements (copy,
+// subtract, multiply, divide) - 2.7.2 has no dead-store pass and merging the
+// multiply into the divide reorders the three divides; x advances through the pos
+// pointer while z reads the g_BattleCameraPosZ symbol; the `if (arg0)` divides use
+// `/= 3` (the 0x55555556 magic).
+// Report ROUGH if this is ever finished: `pTarget`/`pCamPos` are VECTOR* casts over
+// scalar camera symbols; matched neighbours read the components as
+// g_BattleCameraTarget / ...TargetY / ...TargetZ scalars.
 
 
 
