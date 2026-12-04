@@ -584,11 +584,11 @@ extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pN
 extern int FieldGetVec2Angle(IVEC3* pVec);
 extern long FieldGetVec2Magnitude(long, long);
 
-// Best attempt: 97.99%, 1896 bytes against retail's 1900 (one instruction short), 474 insns,
-// frame 0xC0 and the saved set exact, 141 differing lines: the body is instruction-identical
-// apart from one mirrored callee-saved pair (retail keeps frameCount in $s2 and arg3 in $s3;
+// Best attempt: 99.24%, 1896 bytes against retail's 1900 (one instruction short), 474 insns,
+// frame 0xC0 and the saved set exact, 93 differing lines. All but the walkmesh loop are register
+// rotations off one mirrored callee-saved pair (retail keeps frameCount in $s2 and arg3 in $s3;
 // gcc 2.7.2 gives arg3=$s2 / frameCount=$s3, and the case-1 xDelta/zDelta pair follows:
-// retail $s5/$s4, ours $s2/$s0).
+// retail $s5/$s4, ours $s3/$s1); the loop's residue is the missing preheader copy, below.
 // TWO LEVERS ALREADY BOUGHT (do not re-derive):
 // - THE REBUILD-EXIT TAIL STORE ORDER IS SPELLABLE (96.45 -> 97.91): write
 //   scriptFlags.flags &= ~0x10000; flags &= ~0x200000; and scriptInstructionPointer += 0xD
