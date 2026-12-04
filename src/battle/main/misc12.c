@@ -1163,46 +1163,14 @@ u8 BattleBuildTargetCandidateList(u8 arg0) {
     return g_BattleTargetCandidates[0];
 }
 
-// 95.32%: 552 bytes / 138 insns = retail's exact size, 10 differing lines, ONE residual.
-//    RESIDUAL: the prologue group `sw $s1 / lui $s1,%hi(g_BattleTargetCandidates) / addiu $s1,%lo`
-//    sits after `move $s5,$a0` here; retail has it after `andi $s2,$a1,0xFF`. cc1 interleaves each
-//    callee-saved save with the first insn that DEFINES that register, so the whole diff is the
-//    entry block's def order: retail defines best ($s6), result ($s5), the loop.c-hoisted
-//    invariants ($s4 = arg0 & 0xFF, $s3 = arg0 * 0x1C, $s2 = arg1 & 0xFF) and only then p ($s1);
-//    here p is defined third, because loop.c appends the hoisted invariants at the END of the
-//    preheader block, i.e. after every source init. THAT IS LEVER
-//    a-source-preheader-init-always-precedes-loop-cs-own-insertions (round 568): a source init
-//    can never be emitted after loop.c's inserted group, so retail's `la $s1` is itself a loop.c
-//    insertion - retail's p is a strength-reduced pointer giv, not a source pointer - and nothing
-//    below reaches it. Measured, all 552 bytes / 138 insns / 95.32 with the diff being only that
-//    group's position: the init in a for-init clause (`for (p = g_BattleTargetCandidates;;)`), the
-//    same loop closed by `if (!((s32)++p < (s32)D_800C3E9B)) break;` at the body end (retail's
-//    bottom test, tail identical), an empty `do { } while (0);` between `result = arg0;` and the
-//    init, and the pointer declared inside an inner block. The giv spelling that would put the
-//    `la` last (an index walk) changes the load and the increment, so it is not this function.
-//    FIXED THIS ROUND (was 94.88 / 12 lines): the loop test written
-//    `while ((s32)++p < (s32)D_800C3E9B)` emits retail's SIGNED `slt v0,$s1,$v0`; a plain pointer
-//    comparison is `sltu` (levers a-byte-copy-latch-emits-slt-for-s32-walkers-and-sltu-for-u8-pointers
-//    and the round-460 `(int)`-cast measurement: cast BOTH sides of the bound).
-//    STILL LOAD-BEARING (measured in earlier rounds, do not re-derive): `dist` is ASSIGNED, not
-//    added, on the y axis - `dy = a - b; dist = dy < 0 ? (b - a) * (b - a) : dy * dy;` - so the y
-//    product's mflo lands in dist's register and stays live across the x axis, while
-//    `dist += dx < 0 ? (b - a) * (b - a) : dx * dx;` gives the x product an addend temp; one
-//    shared pair of u16 locals (a, b) and one difference local per axis is the spelling; and
-//    `slot = *p;` before the x axis is load-bearing (through the shared a/b pair both axes CSE to
-//    ONE lbu plus one index triple and the body drops to 133 insns).
-//    Earlier rejected, same head: one shared difference local for both axes (83.33 / 532 / 133),
-//    per-axis u16 locals with `dist = dy * dy;` before the x axis (83.33), the x axis spelled
-//    `if (dx < 0) dx = e - c;` (87.38), a `for (;;)` loop with `if (!(p < D_800C3E9B)) break;` at
-//    the body end (93.43 - the increment drops into the bnez delay slot instead of sitting after
-//    the lbu).
-/*
+// The exit test's giv compare prints `%hi/%lo(g_BattleTargetCandidates) + 11` where
+// splat's asm names the same address (0x800C3E9B) D_800C3E9B, so the linked bytes are
+// identical and only objdiff's relocation spelling differs.
 u8 func_80084854(u8 arg0, u8 arg1) {
-    u8 *p;
     u8 result;
-    u8 slot;
     u16 a;
     u16 b;
+    s32 i;
     s32 angle;
     s32 flag;
     s32 dx;
@@ -1212,12 +1180,12 @@ u8 func_80084854(u8 arg0, u8 arg1) {
 
     best = 0xFFFFFF;
     result = arg0;
-    p = g_BattleTargetCandidates;
+    i = 0;
     do {
-        if (*p != BATTLE_SLOT_NONE && *p != arg0) {
+        if (g_BattleTargetCandidates[i] != BATTLE_SLOT_NONE && g_BattleTargetCandidates[i] != arg0) {
             flag = 0;
-            angle = ratan2(D_800C3EBE[*p].y - D_800C3EBE[arg0].y,
-                           D_800C3EBE[*p].x - D_800C3EBE[arg0].x);
+            angle = ratan2(D_800C3EBE[g_BattleTargetCandidates[i]].y - D_800C3EBE[arg0].y,
+                           D_800C3EBE[g_BattleTargetCandidates[i]].x - D_800C3EBE[arg0].x);
             switch (arg1) {
             case 0:
                 if ((u16)(angle + 0x200) < 0x400) {
@@ -1244,25 +1212,24 @@ u8 func_80084854(u8 arg0, u8 arg1) {
                 break;
             }
             if (flag != 0) {
-                a = D_800C3EBE[*p].y;
+                a = D_800C3EBE[g_BattleTargetCandidates[i]].y;
                 b = D_800C3EBE[arg0].y;
                 dy = a - b;
                 dist = dy < 0 ? (b - a) * (b - a) : dy * dy;
-                slot = *p;
-                a = D_800C3EBE[slot].x;
+                a = D_800C3EBE[g_BattleTargetCandidates[i]].x;
                 b = D_800C3EBE[arg0].x;
                 dx = a - b;
                 dist += dx < 0 ? (b - a) * (b - a) : dx * dx;
                 if (dist < best) {
                     best = dist;
-                    result = *p;
+                    result = g_BattleTargetCandidates[i];
                 }
             }
         }
-    } while ((s32)++p < (s32)D_800C3E9B);
+    } while (++i < BATTLE_ACTOR_SLOT_COUNT);
     return result;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc12", func_80084854);
+}
+
 
 
 
