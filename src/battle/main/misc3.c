@@ -510,52 +510,11 @@ void BattleClearFlagC6(void) {
     g_BattleDisplayState->pulseTriangleActive = 0;
 }
 
-// PARKED, best 96.76% (1820 bytes / 455 insns against retail's 1816 / 454; the four
-// bytes are one load-delay nop, so the C cannot link until retail's slot holds what
-// it holds). Stages the battle's tile atlas: the four sub-images of
-// g_BattleGraphicsWork are stored into the four VRAM rows they are drawn from, the
-// sprite archive is asked for the texel parameters of the four tile textures, and
-// the display state's six RECTs and four draw modes are pointed at them.
-//
-// Everything from the 16 StoreImage calls to the end of the function is byte-exact
-// (the four sub-image base registers, the four ResourceHelperGetTexCoords blocks
-// with their six out-pointers, the six RECTs, the four GetTPage+SetDrawMode pairs),
-// and so is the whole head block since the lever below. What is left is ONE
-// scheduling tie in the pRects[1..5] block: this unit's cc1 hoists the 0x10 that
-// sizes pRects[2].h two slots above retail's copy and moves pRects[2]'s two constant
-// stores above the andi/sll of pRects[2].x, which leaves a nop where retail has none
-// and shifts the block's three other delay-slot nops. Retail's group order (x, then
-// w, h, then y) already IS the source order; sched2 does not keep it.
-//
-// LEVER THAT CLOSED THE HEAD BLOCK (95.56 -> 96.76): that block stores two constants
-// (1 for x/h, 0xC6 for w) and retail holds them in DIFFERENT registers, so sched1 can
-// hoist both ori's into the save sequence. Written as eight x/h stores followed by
-// four w stores, cc1 gives both constants one register, the second ori is then stuck
-// below the last use of the first, and the clutY load loses its slot above the w
-// stores. Interleaving per rect (x, h, w, then the next rect) makes the two pseudos'
-// live ranges OVERLAP, so the allocator splits them and the whole head block matches
-// byte for byte. The shared-pseudo lever in reverse: two constants in one register
-// want their uses interleaved.
-//
-// Levers measured dead since: the w group moved first (95.54), the y group moved
-// above w (95.56, byte-identical), pRects[1] reordered to retail's emitted x,w,h,y
-// (96.20), and the do-while(0) group barriers dropped from the pRects block (96.76,
-// byte-identical: they are dead now that the head block no longer perturbs the
-// schedule). Earlier rounds measured and discarded: a u16 rowUnit/rowHalfwords local
-// pair, a s32 rowHalfwords local, the four w stores moved after the four y stores, a
-// wrap around every statement, hoisting the pPageCoords view with the image pointers,
-// rect1/rect4 x,w,h,y and x,w,y,h re-layering, blocks around rect0 and around the
-// tiles texPageX/texPageY stores, and compilers 2.7.2 (95.16), cdk -G8 (72.85),
-// cdk -G0 (63.92), -O3/-G4/-G8 sweeps (95.56 best). The scheduler probe (this unit's
-// own .i through cc1) says retail IS scheduled. permute.sh cannot start on this body:
-// its randomizer re-emits it with an invalid deref near the SetDrawMode tail.
-//
-// Struct facts it establishes: the upload rects' y values are clutY - 1, clutY,
-// clutY - 2, clutY - 3; every read the rect table makes of the tile records is 16-bit
-// (lhu) while GetTPage reads the same words as s32 (hence the BattleTilePageCoords
-// view at the top of this file); the four DR_MODE packets sit at gfx + 0x8908, 0xC
-// apart, inside what battle_work.h still calls unk6417.
-/*
+// Stages the battle's tile atlas: the four sub-images of g_BattleGraphicsWork are
+// stored into the four VRAM rows they are drawn from, the sprite archive is asked for
+// the texel parameters of the four tile textures, and the display state's six RECTs
+// and four draw modes are pointed at them. The four DR_MODE packets sit at gfx +
+// 0x8908, 0xC apart, inside what battle_work.h still calls unk6417.
 void func_80077990(void) {
     BattleGraphicsWork *pGfx;
     RECT *pRects;
@@ -642,24 +601,24 @@ void func_80077990(void) {
     pRects[1].y = pPageCoords[0].texPageY;
     pRects[1].w = BATTLE_TEX_PAGE_SIZE;
     pRects[1].h = BATTLE_TEX_PAGE_SIZE;
+    // written in the RECT's field order, not in retail's emitted order: sched2 moves
+    // each y store behind the two constant stores itself
     pRects[2].x = (pPageCoords[1].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2;
+    pRects[2].y = pPageCoords[1].texPageY;
     pRects[2].w = 8;
     pRects[2].h = 0x10;
-    pRects[2].y = pPageCoords[1].texPageY;
     pRects[3].x = (pPageCoords[2].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2;
+    pRects[3].y = pPageCoords[2].texPageY;
     pRects[3].w = 8;
     pRects[3].h = 0x10;
-    pRects[3].y = pPageCoords[2].texPageY;
     pRects[4].x = (pPageCoords[3].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2 + 0xE;
-    pRects[4].w = 0x10;
     pRects[4].y = pPageCoords[3].texPageY;
+    pRects[4].w = 0x10;
     pRects[4].h = 8;
     pRects[5].x = (pPageCoords[4].texPageX & BATTLE_TEX_PAGE_COORD_MASK) * 2 + 0xE;
-    do {
-        pRects[5].w = 0x10;
-        pRects[5].h = 8;
-        pRects[5].y = pPageCoords[4].texPageY;
-    } while (0);
+    pRects[5].y = pPageCoords[4].texPageY;
+    pRects[5].w = 0x10;
+    pRects[5].h = 8;
 
     SetDrawMode((DR_MODE *)((u8 *)g_BattleGraphicsWork + BATTLE_DRAW_MODES_OFFSET), 0, 0,
                 GetTPage(g_BattleGraphicsWork->tiles[0].tp, 0,
@@ -682,8 +641,7 @@ void func_80077990(void) {
                          g_BattleGraphicsWork->tiles[0].texPageY),
                 g_BattleDisplayState->texWindowRects);
 }
-*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc3", func_80077990);
+
 
 
 
