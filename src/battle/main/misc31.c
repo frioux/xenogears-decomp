@@ -295,6 +295,22 @@ void BattleFreeActorSpriteTask(u8 *pEntry) {
 // mask's pseudo after expand_binop created the loaded word's, so the mask can never take $v0 and the word
 // can never lose it), and a permuter run from this exact body is on record. Below the 99% gate, so no
 // second run. Closed.
+// R660 re-measured 98.10% at 496 bytes / 124 insns (un-parked, whole first output read): no drift, the same
+// lw v0 / sll a0 mirror against retail's lw a0 / sll v0 and the same sunk 0xA8 store. One new spelling measured:
+// rerouting the OR through the shift (`slotBits = slot << 30; slotBits |= pSprite->flags_0xA8 & 0x3FFFFFFF;
+// store slotBits`) is 97.78% at the same 496 bytes, and it is informative rather than closer - the `|=` makes the
+// or in-place on the SHIFT's allocno, and sched1 then hoists that `sll` ~10 instructions up into the gap after
+// SpriteSetScale, so the shift's live range grows (2 refs over ~10 insns = 0.2 against the word's 1.0) and it can
+// never win $v0; the or follows the C expression's FIRST operand (`or a0,a0,v0` with $a0 = shift here, in-place on
+// the word in both retail and the base body), so operand order is confirmed as not a lever. That also explains why
+// every "create the shift first" spelling (this one, `slotBits` above the store, above the two NULL stores) lands
+// in a rotation: creating it first only makes sched1 move it, which lengthens exactly the live range that decides.
+// levers.md lookups this round: a-global-allocno-priority-is (and its successor an-allocno-sorts-on-refs-times-
+// log-refs-over-live-with-no-size-term, whose no-size-term rule kills a u8/u32 retype of `slot`) and
+// a-block-local-constant-beats-the-global-in-place-or-because-local-alloc-runs-first (its precondition is a
+// parameter-register preference; `slot` is in $s5 here, so it does not apply). The reachable threshold is a
+// strictly greater shift priority, i.e. 3 refs at a 2-insn live range - one instruction retail does not have - so
+// this stays parked. Below the 99% gate: no permuter run.
 /*
 void func_800BB350(u32 slot) {
     u8 *pBase;
@@ -348,6 +364,8 @@ void func_800BB350(u32 slot) {
     pSprite->flags_0xAC.flags = (pSprite->flags_0xAC.flags & ~3) | ((slot >> 2) & 3);
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB350);
+
+
 
 
 
