@@ -870,7 +870,41 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pLightMatrix, MATRIX* pViewMat
    of the NEXT table, so it is reproducible) and jtbl_8007053C at +0x28 (6
    words). Convert it as C with real switch statements and judge with
    check_bin.sh battle, not diff_func. */
+
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A0838);
+// Round 633: the same body re-measured 97.43% / 4888 bytes / 1221 insns (retail
+// 4888 / 1222). New factual corrections to the notes above, all measured this round:
+// - The save set is IDENTICAL to retail's (ra + fp + s0-s7 = 10 words, .frame
+//   regs=10/0 both sides). The frame is 176 (0xB0) here against retail's 184 (0xB8)
+//   purely because retail's local-alloc left two extra DEAD slot words: retail's
+//   highest referenced slot is 0x50 and its saves start at 0x90, so 0x54..0x8F is
+//   unused. So the 8 bytes are not an extra saved register, as the R582 note guessed.
+// - WHY retail makes the ten `addu s6,s0` copies, now pinned: retail's tail block
+//   .L800A0F48 uses $s0 for pObject in every access EXCEPT the last group
+//   (`sh $zero,0xA($s6)` etc.), so retail carries pObject in two callee-saved
+//   registers and copies s0->s6 on every arm exit; the copies land in the load/branch
+//   delay slots my compile fills with nops (retail 180 nops, this body 172, no copies).
+//   In the MOVE_BASE arm the copy at 0x31314 exists because maxStep takes $s0 there -
+//   .L800A0E64 does `addu $s0,$v0,$v1` and clobbers the s0 copy of pObject - while this
+//   body gives maxStep $s2 (`addu $18,$2,$3`) and keeps pObject in $s0 for the whole arm.
+//   So the residual is one priority contest in global_alloc: pObject (long range, many
+//   refs, live from the arm entry to the tail) against maxStep (3 refs over a ~20-insn
+//   range that crosses two calls). Whichever wins $s0 decides the whole register map:
+//   retail then spills objectType to 0x38(sp)/reloads it as t3,t4 nine times and uses
+//   s7 for moveY, this body keeps objectType in a register and puts maxStep in s2.
+// - Round 593's permuter candidate (re-read `pObject->opcode` at the ROTATION channel
+//   tail) is WRONG CODE: retail's rotation looped arm compares `andi v1,$fp,0xF`
+//   (.L800A0FAC), i.e. the cached `opcode` local, not a re-read. Measured anyway:
+//   +1 insn, 4892 bytes, 97.38% - rejected.
+// - Measured dead this round: splitting the ratan2 out of the turnAngle expression
+//   (`angle = ratan2(-moveX,-moveZ); turnAngle = pJoint->rotation.vy; angle = (angle -
+//   turnAngle) & MASK;`) - it DOES buy retail's `lh v1,0x52(s1)` AFTER the jal (and the
+//   lhu->lh) and frees $s2, but the body drops to 97.20% / 4848 bytes / 1211 insns,
+//   40 bytes SHORT, so it cannot link.
+// - Preset screen on this body: 2.6.0 (unit flags) 97.43; 2.6.0 -O3 97.43; 2.6.0 -G0
+//   97.43; 2.6.0 -O1 75.65; 2.7.2 94.49; 2.7.2-cdk 91.82. The preset is right; this is
+//   not a compiler-version residual.
+
 // Parked body: 95.66% / 4876 bytes / 1218 insns against retail's 4888 / 1222
 // (12 bytes and 3 instructions SHORT). This is the body lib_gear/main/main parks
 // for func_801DDBF8 (twin_for.py ratio 1.000 - the same function, 1238 insns each
