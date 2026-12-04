@@ -1200,6 +1200,27 @@ void BattleAddPrimListToOT(POLY_FT4 *pPrim, s32 count, s32 primStart) {
 //    2.6.0 -O1 80.93 (loses the sll strength reduction; -O1 does not just turn
 //    reorg off), so 2.6.0 -O2 is the right preset and the residual really is the
 //    two reorg steals named above.
+// ROUND 643 re-measure, NEW NUMBERS: retail is 356 bytes / 89 insns (0x2E48..0x2FAC), NOT the
+//    352 this note said in rounds 442-610 - compare sizes against expected/asm before trusting them.
+//    Re-measured best body: 95.62% / 348 bytes / 87 insns, unchanged; retail loads v1 and forms the
+//    address in v0 (ours mirrors them), everything else is instruction-for-instruction.
+//    THE RESIDUAL IS ONE INSTRUCTION, and the volatile spelling pins down exactly which: with
+//    '*(volatile u8 *)&pPrim[g + prim].b0 = 0;' the body is 352 bytes / 88 insns and gets retail's
+//    sb-before-bnez slot (retail: sb zero,6(v0) / addiu s2,s2,1 / slt / bnez / nop), so the ONLY
+//    remaining delta is that reorg still steals the loop increment into the last chain's
+//    'lw vN,g_BattlePrimStartIndex' load-delay slot. Retail's 'nop' there is maspsx's load-hazard
+//    nop, i.e. retail's RTL had the load-use (addu v1,s0,v1) immediately after the lw; ours has the
+//    free addiu in that slot instead, so no nop is needed and the body is 4 bytes short. A body that
+//    keeps the increment out of that slot + the volatile store would MATCH this function (both fixes
+//    are independent and each is measured); no spelling of the counter found that does it this round:
+//    the increment is a free addiu with i dead after 'prim = i * 2', and moving it after the store
+//    needs a use of i there, which strength-reduces the loop (see next).
+//    MEASURED THIS ROUND: last store written 'pPrim[g + i * 2].b0' (with 'prim = i * 2' still at the
+//    body top for the other stores, so the shape is semantically the same body): 88.36% / 348 /
+//    87 - loop.c re-derives the doubled biv (addiu s0,s0,2, slt v0,s0,v0, frame 0x28), so 'prim' is
+//    load-bearing at EVERY store and the counter cannot be made live in the latch from source.
+//    Earlier rounds already measured dead: while-loop with i++ last (identical), s32 return, i*2+g
+//    indexes, gcc 2.7.2 (89.26), cdk, 3-min permuter (its win was wrong code).
 /*
 void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
     s32 i;
@@ -1217,9 +1238,10 @@ void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
         }
         pPrim[g_BattlePrimStartIndex + prim].b0 = 0;
     }
-}
-*/
+}*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80072938);
+
+
 
 
 
