@@ -484,11 +484,31 @@ s32 func_80077E68(s32 index) {
         SoundSetElementVolumeById((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0xA4, 0x87 - dist);
     }
     return 1;
-}
-*/
+}*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80077E68);
 
-
+// ROUND 655 (redo lane: un-parked, whole first diff read, re-measured) - still 95.49% / 1060
+//   bytes / 265 insns, 76 differing lines, which is retail's exact size. Four further spellings,
+//   ALL byte-identical to the stored body, so these three residuals are invariant to the C at
+//   this level and every equivalence below is already applied by gcc's CSE/rematerialisation:
+//   - SPLITTING THE SHARED pVec PSEUDO (lever 4): a second local `SVECTOR *pSpriteVec` used only
+//     in case 0 measures the same 95.49 / 76; so does assigning that pointer as case 0's FIRST
+//     statement (retail's account-copies sit at the arm head, so the address pseudo would then be
+//     born earlier in the pre-sched1 stream). Removing the case-0 barrier with that spelling is
+//     94.16 / 78, i.e. the barrier, not the pointer split, is what buys case 0.
+//   - the pointer-form entry address `&g_WorldMapCameraPathPoints[0] + grid` (lever 5,
+//     ARRAY-vs-POINTER) -> identical 95.49 / 76.
+//   - `WorldMapGetTileDistance(pScratch, pScratch + 4)` instead of the two WorldMapPos4 casts ->
+//     identical (gcc re-forms retail's `ori a1,s1,0x10` either way).
+//   What each residual IS, precisely, so a later lane need not re-derive it: (entry) the insn
+//   order is retail's byte for byte (lw / lui+addiu / sra / sll / addu / sw) and only the register
+//   FAMILY is rotated, so it is a global-alloc priority tie and not source order; (case 0) retail
+//   hoists `move a2,zero` to the arm head and leaves `li v0,-0x20D` at its store, this body the
+//   reverse - a one-for-one swap in the hoisted set, not an extra instruction; (tail) the same
+//   swap between the two argument copies (`move a0,s1` / `ori a1,s1,0x10`) and the last store
+//   `sw v1,24(s1)`, which fills retail's jal slot. Both swap residuals are sched1's hoist choice
+//   and are tied to the store positions the body currently gets right: every spelling that
+//   changes the pre-sched1 stream (see the case-0 measurements above) flips both at once.
 // ROUND 654 re-measured the stored body (95.49% / 1060 bytes = retail's exact size) and closed
 //   two more routes, each measured:
 //   - THE TYPED PATH-FRAME ARRAY LEVER THAT CLOSED misc5_b's func_8007C7D8 DOES NOT APPLY HERE.
