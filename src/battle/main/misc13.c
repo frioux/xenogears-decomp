@@ -1731,14 +1731,35 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
 // drops six already-matched functions of the unit), permuter 4 min PERMUTER_NONE, __asm__
 // alias splits of g_BattleSlotRecords at 3 and 6 aliases, goto-back-edge loop spelling,
 // volatile on the later record reads, BattleSlotRecordByte routed (a real jal from here).
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
+// ROUND 648 (redo lane): NEW BEST 72.23% / 444 bytes / 111 insns (was 69.50 / 448 / 112).
+// ONE change closed 69.50 -> 72.23: the masked-parameter local is s32, not u8.
+// `s32 a = arg0 & 0xFF;` makes cc1 mask the PARAMETER's own register in place
+// (`andi a0,a0,0xff`) and keep `a` there to the tail (`addu at,at,a0`) - the one spelling
+// with no remask in the loop-exit delay slot (the 448-byte bodies spend `andi v0,a0,0xff`
+// there). `u8 a` instead gives a QImode `move t5,a0` and masks at each use: 63.75 / 452 /
+// 113. The six per-site `lui at,%hi(g_BattleSlotRecords)/addu at,at,ofs/lbu %lo(at)`
+// re-forms survive in both spellings.
+// MEASURED THIS ROUND (the three barriers kept in all but the last):
+// - s32 a + 3 barriers: 72.23 / 444 / 111 (THIS BODY); `a = (u8)arg0` instead of
+//   `arg0 & 0xFF`: same bytes.
+// - s32 a + a second masked copy `u8 b = a;` read at the tail: 70.99 / 452 / 113. It DOES
+//   emit retail's `andi v1,a0,0xff / move t5,v1` pair, but cc1 then computes ofsA from the
+//   pre-copy temp (`sll v0,v1,0x3` where retail has `sll v0,t2,0x3`), so the pair buys one
+//   instruction and loses retail's allocation.
+// - ofsA from the copy (`ofsA = b * 0x1C;`, tail reads `a`): copy collapses, 69.50 / 448 / 112.
+// - a fourth barrier after `D_800C48F0[0] = 0;`: 69.38 / 444 / 111.
+// NAMED RESIDUAL (unchanged in kind, 2 instructions): retail's two variable-home copies
+// `move t2,v0` (masked arg0) and `move t0,v0` (ofsA). Retail's %a0 is not free because its
+// loop 2 keeps `pEntry + i` in it (`addu a0,v0,a3`); here the masked value owns %a0 itself,
+// so ofsA is computed straight into its register (`sll t1,v0,0x2` where retail has
+// `sll v0,v0,0x2 / move t0,v0`) and there is nothing to copy into.
 /*
 s32 func_800877E0(s32 arg0, s32 arg1) {
     s32 o;
     s32 i;
     s32 ofsA;
     s32 ofsB;
-    u8 a;
+    s32 a;
     u8 *pEntry;
     s32 res;
 
@@ -1748,7 +1769,7 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
         *(u16 *)(D_800C48EC + o) = 0xFFFF;
         *(u16 *)(D_800C48EE + o) = 0xFFFF;
     }
-    a = arg0;
+    a = arg0 & 0xFF;
     do { } while (0);
     ofsA = a * 0x1C;
     do { } while (0);
@@ -1775,8 +1796,10 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
         res = 1;
     }
     return res;
-}
-*/
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
+
+
 
 
 
