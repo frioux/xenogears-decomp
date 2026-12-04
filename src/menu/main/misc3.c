@@ -1417,9 +1417,31 @@ void MenuSetCellGridPanelState(u_char mode) {
    87.02, 2.7.2 86.42, cdk rejects the body).
    TWIN: slus_006.64/system/temp3_b func_8001B970 is the same skeleton (terminator 0xF instead of
    0) and parks on the same outBuf-versus-inBuf slot tie. Whoever closes one closes both. */
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB184);
-
-/*void func_801CB184(void) {
+//  ROUND 635 re-measured 87.03% / 272 bytes / 68 insns (retail 264 / 66). Every earlier note holds.
+//  THE GAP IS EXACTLY ONE REGISTER AND IT IS A HOIST CHOICE, both directions measured this round:
+//   * this body (two inBuf pointers + outBuf indexed) = 68 insns / 272 bytes: FIVE values cross the call
+//     (pEntry, offset, inBuf, inBuf+1, &outBuf) and gcc 2.6.0 gives all five a register, spending the
+//      $s4 save/restore pair. Retail's four are exactly {pEntry s0, offset s1, inBuf s3, inBuf+1 s2},
+//     with &outBuf rematerialised twice per row (addiu a1,sp,40 at the jal, addiu a0,sp,40 after it).
+//   * the EVEN destination written indexed instead (no pIn pseudo, case-0 lever from the twin) = 85.48 /
+//     260 bytes / 65 insns with only FOUR saves, i.e. the 5 values fit but the register goes to &outBuf
+//     instead of inBuf and retail's entry addiu s3,sp,16 (plus its per-row move) becomes addiu sp-relative.
+//     So retail sits BETWEEN the two measured bodies: 65 + that one hoist = 66, and no spelling of the
+//     copy loop moves WHICH sp-relative address wins.
+//  MEASURED THIS ROUND, all XenoMenu260: a pointer local for the jal's out-buffer argument (pOut = outBuf;
+//   the split is then pre-call, dies at the jal) = BYTE-IDENTICAL to this body (copy-prop + cse fold both
+//   uses back to one (plus sp 40) pseudo); reaching the copy source through the inBuf+1 pointer
+//   (pInOdd[0x17 + j]) = 84.73 / 248 / 62, gcc loses the strength reduction entirely. Earlier rounds
+//   already measured byte-identical: pOut assigned after the call, a pDst walk, outBuf as a u16 array
+//   (frame grows to 0x68), the plain both-indexed form (79.70), and one inBuf pointer with pIn[j+1]
+//   (86.17 / 252 / 63, three short).
+//  WHAT IS LEFT: retail's 66 = the 65-insn indexed body PLUS the inBuf hoist, so the only reachable
+//   close is a compile where gcc hoists inBuf AND remats &outBuf; every spelling tried gives one or the
+//   other. Do not re-measure the spellings above; the untried handles are a 2.7.2/cdk screen on the
+//   65-insn indexed body (it has retail's four-save shape) and any construct that makes gcc spill the
+//   out-buffer address instead of allocating it.
+/*
+void func_801CB184(void) {
     u8 inBuf[0x14];
     u8 outBuf[0x14];
     u8* pIn;
@@ -1451,8 +1473,11 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB184);
             goto row;
         }
     }
-}
-*/
+}*/
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB184);
+
+
+
 
 
 
