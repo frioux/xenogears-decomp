@@ -188,6 +188,12 @@ void MovieClearFrameBuffer(void) {
 // 0x1020) are already identical to retail's. Item 3's extra 'addiu v0,sp,24' is the
 // same reorg artifact. Next lever: the permuter from this exact body, only if the lane
 // is reopened for that.
+// ALSO MEASURED (round 650): the goto spelling of both scan loops, i.e. no
+// NOTE_INSN_LOOP_BEG so loop.c hoists nothing - the one lever that targets item 1's
+// mechanism directly. 95.97% / 1512 bytes / 378 insns / 334 differing lines: it does
+// not rematerialise 0x160 in the loop, it drops the biv strength reduction in both
+// loops and rotates the whole allocation (the-goto-loop-that-kills-loopc-also-kills-
+// the-rotation in levers.md), so it is strictly worse and this body stays.
 /*
 s32 func_80074BA4(s32 nFrame) {
     u8 buffer[0x1000];
