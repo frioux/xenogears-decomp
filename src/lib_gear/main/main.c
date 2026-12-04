@@ -2605,10 +2605,6 @@ INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF7F4);
 
 
 
-
-
-
-
 s32 LibGearSetupKeyframeObjects(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame, s32 flags, JointObjectTypeArg typeArg) {
     u8* pBytes;
     u16 numRotFrames;
