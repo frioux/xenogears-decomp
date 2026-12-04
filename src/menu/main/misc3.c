@@ -1925,6 +1925,20 @@ extern void MenuSaveSlotWriteGameState(MenuSaveSlotHeader* pSlot);
 //     the freed $s1 goes to another loop-live pseudo (the &outBuf giv in retail's $s2), trading one mirror for another.
 //     That is the one shape that reaches retail's walker register, so a later lane's job is to get the text-loop counter
 //     back onto the char-loop counter's $s1 (retail re-defines $s1 for both loops: 'addu s1,zero,zero' twice).
+// PARKED 96.29% (836 bytes vs retail's 836, 209 insns vs 209 - identical size; 48 differing rows are ONLY the $s0/$s1 swap).
+// Retail: text walker pText in $s0, shared loop index i in $s1. This body mirrors them (i in $s0, pText in $s1).
+// CAUSE: gcc-2.6.0 global.c allocno_compare orders the two callee-saved candidates by
+// floor_log2(refs)*refs*10000/(live_length*size): index 28 refs/117 insns = 2393, walker 11 refs/36 insns = 2291.
+// The walker needs 12 refs at live<=37 or live_length<=34 to take $s0 first. Nothing in the source moves either:
+// its def is a dependency-free la that loop.c hoists to the head of the preheader (both source positions measured
+// byte-identical in round 620), and the index's refs/live are fixed by retail's own reload-per-statement emission.
+// ROUND THIS LANE re-measured 96.29 / 836 / 209 and re-measured the per-loop-counter shape at 95.93 / 836 / 209:
+// with a SEPARATE text-loop counter (s32 k) the char-loop index's live range no longer spans the
+// SystemEncodeGlyphCodes call, so it drops out of the saved set into $a1 ('move a1,zero' where retail has
+// 'move s1,zero') and the freed $s1 goes to the &outBuf giv: walker does reach $s0, but two mirrors replace one.
+// This CONFIRMS retail's index is ONE variable defined twice ('addu s1,zero,zero' at both loop heads), so the
+// 96.29 body's structure is right and only the allocno quotient order differs. Do not retry the separate-counter
+// shape; below the 99 gate, so no permuter run.
 /*
 void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
     u8 inBuf[0x14];
@@ -1976,6 +1990,8 @@ void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
     func_801CB184();
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBA4C);
+
+
 
 
 
