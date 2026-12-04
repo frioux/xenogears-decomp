@@ -769,7 +769,6 @@ int WorldMapSyncGearRideActors(u32 entryIndex) {
 // settles the rest: two uses of biv + const force the giv, one use keeps the add inline, and
 // retail needs three inline adds. Below 99%, so no permuter run (two earlier runs were
 // PERMUTER_NONE, base 112 and base 1481).
-/*
 void func_80075D8C(void) {
     s32 alignedIndex;
     s32 remainder;
@@ -888,8 +887,8 @@ void func_80075D8C(void) {
         DrawOTag(&g_MovieDebugDrawBuffer->ot[0x1F]);
     } while (action != 2);
     ArchiveSetIndex(alignedIndex, remainder);
-}*/
-INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80075D8C);
+}
+
 
 void MovieResetPlaybackAndClearScreen(void) {
     long pad[6];
