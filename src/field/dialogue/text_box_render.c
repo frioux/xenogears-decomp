@@ -606,6 +606,38 @@ extern RECT D_800ADE9C[];
 // pRect plus a pHeight walker 61.89; walking pointers for all four border arrays 61.54; plain
 // &rect 63.05. Presets: 2.6.0 66.33, -G0 63.05; 2.7.2-cdk and -O3 do not compile this unit
 // (cc1 exit 33 on another function).
+// PARKED round 639: 67.61% / 1784 bytes (retail 1952) / 446 insns (retail 488).
+// Re-measured this round from the round-638 body: 67.61 / 1784 / 446, confirmed live (not stale).
+// WHY RETAIL IS 42 INSTRUCTIONS LONGER - measured, this is the whole residual: retail
+// re-forms the primitives family anchor 'la sym+0xAC' TEN times (asm lines 26, 61, 81, 109,
+// 134, 149, 199, 224, 236, 304) and 'la sym+0x1EC' four times, i.e. 3 instructions per block
+// (lui+addiu+addu with the scaled index). This body keeps ONE base pseudo (sym+0xAC+i*0x498)
+// live in a callee-saved register across the whole function, so each pointer argument costs a
+// single addiu, and the freed/extra register is then spent spilling index to a stack slot
+// (frame 0x78 vs retail's 0x70). Retail keeps index in s6 and the scaled index i*0x498 in s0
+// and re-materialises the anchor per block.
+// Tried this round, all FOUR are parked-measured, keep whichever you can beat:
+// - goto-form borders loop (levers.md loop.c hoisting: if(c){scan: ...; if(c) goto scan;}):
+//   68.29 / 1708 / 427 - best objdiff, but 76 bytes further from retail; the goto does stop
+//   loop.c hoisting the anchor, and gcc then recomputes less than retail does, not more.
+// - the borders loop's second sprite written through a running-bytes pointer
+//   pSprite2 = (SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0x1EC + sprite2Offset) instead of
+//   'borders.sprites1[i]' + a 0x208 copy source: 65.85 / 1744 / 436. This IS retail's shape
+//   (asm F848: s0 = i*0x498 + sprite2Offset, s2 = s0 + sym+0x1EC, then the field stores are
+//   at-triples 'sh v0,g_FieldTextBoxes+0x1F4()' with  = sym + s0, and the sprites2 copy
+//   source is s0 + sym+0x2B4): it removes 10 instructions (the i*0x14 chains) but scores lower.
+// - and the same plus fully-qualified struct fields (&g_FieldTextBoxes[index].cursor.drawModes[0]
+//   etc.) for every non-loop pointer argument: 66.94 / 1728 / 432. Longhand does drop the
+//   shared +0xAC subexpression, but gcc then keeps '&g_FieldTextBoxes[index]' itself in a
+//   register instead, so the per-block la/addu never appears.
+// CONCLUSION for the next lane: the missing instructions are an ALLOCATION choice (one live
+// base pseudo vs per-block rematerialisation), not a missing statement - every call, store,
+// copy and branch of retail's borders loop is present, and the loop's rect x/y/w/h come from
+// the D_800ADE9C RECT table exactly as this body reads them. Do not hunt for a missing block.
+// Try next: force gcc to rematerialise by making the anchor unequal per block without a common
+// subexpression (e.g. take the address of a 0xAC-anchored object through a SECOND overlaid
+// array name so the hi/lo pairs differ), or find the source spelling that makes gcc spend the
+// register elsewhere (the register pressure in retail is HIGHER, not lower).
 /*
 void FieldTextBoxInitializePrimitives(int index) {
     RECT rect;
@@ -700,6 +732,8 @@ void FieldTextBoxInitializePrimitives(int index) {
     *(POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x3C0) = *(POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x398);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitializePrimitives);
+
+
 
 
 
