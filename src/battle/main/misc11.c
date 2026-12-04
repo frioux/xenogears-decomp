@@ -363,6 +363,7 @@ void BattleAllocDrawBuffer(void) {
 // Round 490: re-measured 91.24% / 468 bytes / 117 insns (unchanged). One new datum: `u8 digits` measures 90.09% / 476 / 119, so the digits counter stays s32. The named blocker is unchanged: the mfhi result is spilled to t3 (global_alloc "Spilling reg 11") where retail has v0, because retail completes the third 0xFF store before the mfhi.
 // Round 505: re-measured 91.24% / 468 bytes / 117 insns == retail's count. New datum: moving 'n = v / 100' ABOVE the three 0xFF stores gives byte-identical output (cc1 normalises the order), so the split 'retail sb t2,10(v0) before mfhi' cannot be bought with source order - it is sched2/reorg choosing ours: fill the lw delay slot with 'move a0,zero' and put the sb in the beqz slot. Parked.
 // Round 629: re-measured 91.24% / 468 bytes / 117 insns (== retail's count). Two new datum, both no help: the source byte written as 'D_800D2C0C[i*2-4]' is byte-identical to '[(i-2)*2]' (91.24), and the three 0xFF stores as a chained 'p[8]=p[9]=p[10]=0xFF' through a pEntry local drops to 79.96% / 432 bytes / 108 insns (it merges/reshapes the stores), so the three separate statements are load-bearing. Named residual unchanged: mfhi lands in t3 (spill slot, global_alloc 'Spilling reg 11') where retail has v0, so ours puts the third sb in the beqz delay slot and retail puts 'move a0,zero' there; every downstream register mirror follows. Not a source-order question (cc1 normalises it, round 505) and not a preset (cdk 93.74).
+// Round 647: re-measured 91.24% / 468 bytes / 117 insns (retail's 117), base body unchanged. NEW: a do{}/while(0) barrier between the third 0xFF store and 'n = v / 100' DOES buy retail's block-1 order (sb t2,10(v0) before mfhi v0, and move a0,zero in the beqz delay slot) but costs the multu hoist - the magic constant and multu move into the block, 118 insns / 88.15%. Putting 'n = v / 100' above the stores as well restores 117/91.24 with the barrier having no effect. The second division ('n = v / 10' inside the L17 block) keeps mfhi t3 in every shape tried. Root cause unchanged: 11 live call-clobbered quantities at mfhi (v0,v1,a0-a3,t0-t2 + mfhi), so the allocator spills to t3; retail frees v0 by completing the store first.
 /*
 void func_8007FF14(u8 arg0) {
     s32 i;
@@ -402,6 +403,8 @@ void func_8007FF14(u8 arg0) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_8007FF14);
+
+
 
 
 void BattleResetActorDrawState(u8 arg0) {
@@ -956,6 +959,7 @@ void BattleSetActorFlag34(u8 index) {
 // Open residual, 118 differing lines, all allocation/scheduling. Read it as ONE tie, not many: the random-loop preheader has three loop-live values (&buf, the 0xFF digit, the masked target) and retail hands them s1/s2/s0 while ours hands them s0/s1/s2 - a cyclic 3-rotation of pseudos that are each referenced once, so the quotient `floor_log2(refs)*refs/live_length` ties and the hand-out falls to processing order; the s0/s1/s2 sites all follow from it. Second residual is the trailing wait loop, where ours hoists the 0x2DB test into an entry test and jumps back to the body from the g_BattleExitState test while retail keeps one three-test block at the bottom. Smaller leftovers measured: `li v1,0xff` / `li s0,0xa` order in the fill-loop setup, `move s0,zero` out of the beqz delay slot, and the BattleRollActorActionCondition argument chain (retail loads the queue into v0, ours into a2).
 // Round 505: re-measured 90.08% / 1224 bytes / 306 insns (== retail's count, unchanged). Three new measurements, all worse - do not repeat: (1) dropping the pQueue local for plain g_BattleCommandQueue[...] gives 312 insns / 90.04% (six extra lui/lw base reloads), so pQueue is load-bearing; (2) the fill loop as for(i=0;i<0xB;i++){slot=i;...} loses retail's move s1,s0 copy and its addiu in the beqz slot - 89.63%; (3) the tail wait loop as for(;;)+three breaks gives 309 / 88.77%, so the && chain is the right spelling. Named residual unchanged: the queue base load is hoisted across the BattleSlotBitMask call (retail reloads after it and uses the pre-call base for the 60(v0) read).
 // Round 629: 90.08 -> 90.15% / 1224 bytes / 306 insns (retail's exact size), 118 -> 116 differing lines, with one edit: the fill-loop preheader as 'i = 0; pBuf = buf;' instead of 'pBuf = buf; i = 0;' (retail's 'move s0,zero' precedes 'addiu s2,sp,24'). New datum, do not repeat: an empty 'do { } while (0);' barrier after the random-target do/do is 307 insns / 89.74% / 145 lines (it does not re-rank the trio, it adds a branch). Residual unchanged and read as ONE hand-out: the FILL loop's trio already lands retail's way (i=s0, slot=s1, pBuf=s2) but the random-target loop's trio is rotated (retail buf=s1, 0xFF=s2, target=s0; ours buf=s0, 0xFF=s1, target=s2), i.e. the second group re-uses the first group's vacated registers in the other order - lever a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step applies, park on the arithmetic. Plus two reorg items: our 'addiu s0,s0,1' (slot = i++) is emitted before the BattlePairTargetable call where retail puts it in the beqz delay slot, and the trailing wait loop still hoists the 0x2DB test into an entry test.
+// Round 647: re-measured 90.15% / 1224 bytes / 306 insns (retail's exact size), 116 differing lines. Three new measurements, all dead: (1) the random-loop buf read through a 'u8 *pDigits = buf;' local is 306 / 90.15 (116 lines) - the trio rotation is unchanged, so the buf pseudo is not the one that moves; (2) the permuter's best (add a (short) cast to the case-1 slot-mask index, base=2559 best=2394) measures 91.13% but 303 insns / 1212 bytes, i.e. THREE instructions short of retail - it is not a closer body, it is a leaner one, rejected; (3) the fill-loop preheader and the trio order survive every spelling tried. Rotation confirmed as the whole residual: retail hands the random-loop trio target->s0, buf->s1, 0xFF->s2, ours hands buf->s0, 0xFF->s1, target->s2 - all three quotients are floor_log2(1)*1/live = 0, so it is a pure birth-order tie, and closing it needs one of the three to carry a SECOND reference (floor_log2 step) that retail's own 306-instruction stream does not contain. Cdk/preset already excluded (round 629).
 /*
 void func_80080C94(u8 arg0) {
     u8 info[8];
@@ -1053,5 +1057,7 @@ void func_80080C94(u8 arg0) {
     D_800C204C = 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_80080C94);
+
+
 
 
