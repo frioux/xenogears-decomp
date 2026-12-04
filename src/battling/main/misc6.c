@@ -1018,6 +1018,14 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007F258);
 //      identical at the old body; the different allocation above may make them differ now.
 //   3. the s2 magic (0x38E38E39) is materialised once by retail (3 insns: two `lui` from reorg plus
 //      one `ori`) and twice by us; it follows the same register pressure as (1).
+//   Round 633: un-parked and re-measured 86.78% / 1500 / 375 (the note is current). Four scored runs,
+//   no new best - the only spelling knobs left in (2) are ties: `step = delta; if (step < 0) step = -step;`
+//   and `if (delta < 0) step = -step;` both give the identical 254-line stream, so the decay block's
+//   delta-in-$a1 / step-in-$v1 hand-out is a global_alloc choice, not a statement shape. New this round:
+//   dividing the two shade expressions by the `range` local instead of the literal 0x24 (the realistic
+//   form) is 82.30% / 1428 bytes / 357 insns - cc1 stops folding the 0x38E38E39 magic and emits a
+//   different, SHORTER expansion, so the literal divisor stays. Next lead is unchanged: the alias
+//   read-back of (1) is the only residual with a known +8, and it needs a pointer live across the store.
 //   Proved earlier and still true: the second call of each cursor block passes shade =
 //   (abs(step) << 6) / 0x24 (NOT the 0x24 - abs form of the first call); the offset table must be
 //   indexed at the use (D_800912E0[sign].indexDeltaN); D_800912E0 is two 8-byte s16 quads
