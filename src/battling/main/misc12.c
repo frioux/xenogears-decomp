@@ -437,6 +437,7 @@ extern s32 Vsync(s32 mode);
 extern void BattleReleaseFinishedSoundSlots(void);
 extern void BattleCompactOrderingTable(s32 limit);
 extern void BattleCaptureTimerCount(void);
+extern int g_SpuChannelMaskReload __asm__("g_SpuChannelMask");
 
 /* Best attempt: objdiff 96.84% at 812 bytes against retail's 816 (203 vs 204 insns),
    with the frame of 0x40, the 0x14-byte DISPENV copy to sp+0x10 as five lwl/lwr +
@@ -518,6 +519,26 @@ extern void BattleCaptureTimerCount(void);
 // New measured negatives this round, both complete compiles of this exact body:
 // - gcc-2.7.2-cdk-psx -G0 scores 47.91 (the unit is not a cdk unit) and gcc-2.6.0-psx -G0 scores
 //   96.84, identical to the unit flags, so the store/load residual is not a preset question.
+// ROUND 641 re-measure: 96.84% -> 98.14% / 808 bytes / 202 insns against retail's 816 / 204,
+// 52 differing lines. The one new lever (measured, and written up in tools/rounds/levers.md):
+// the prevMask reload is spelled through a SECOND SCALAR DECLARATION AT THE SAME ADDRESS with an
+// `__asm__` label (g_SpuChannelMaskReload), which keeps BOTH of retail's reads of
+// g_SpuChannelMask unmerged by cse AND in gcc's own direct -G0 form. The old parked spelling,
+// *(volatile s32 *)&g_SpuChannelMask, cost a third instruction for the address
+// (lui a1 / addiu a1,0 / lw s2,0(a1)) where retail has the two-instruction lui s3 / lw s3,%lo(s3);
+// the alias is a distinct gcc object with a single-instruction symbolic MEM, so its load prints as
+// maspsx's `lw s2,sym` macro and expands to retail's lui/lw pair, reloc name unchanged.
+// The 2 remaining instructions of the size gap are retail's DEAD preheader load (lui v0 / lw v0 of
+// g_SpuChannelMask at 0x80088EDC, result never read: the loop's first sll overwrites $v0, and s3 is
+// read by the first iteration's subu before its own reload, so retail's source read an
+// uninitialised local). cc1 deletes a dead read - probed with cc1_probe.sh on this unit's own flags,
+// `deadMask = g_SpuChannelMask; f();` emits no load at all, and the
+// a-dead-field-read-round-tripped-through-a-parameter lever says a dead load only survives when a
+// store keeps it (there is no store here) - so retail's 204 bytes are not reachable and the stub stays.
+// Residuals left, all register ties: pWork/prevMask hold retail's two callee-saved registers swapped
+// ($s2/$s3), the divu's 60-constant and the g_BattleDebugFlags test mirror retail's ($v0 vs $a0),
+// and ours hoists the g_BattleDrawBuffers base into $a2 at the loop top where retail re-forms it
+// into $v1 between the two address computations.
 /*
 void func_80088E90(void) {
     DISPENV disp;
@@ -559,7 +580,7 @@ void func_80088E90(void) {
         }
         frameCount = Vsync(1);
         frameRate = 60 / (g_SpuChannelMask - prevMask);
-        prevMask = *(volatile s32*)&g_SpuChannelMask;
+        prevMask = g_SpuChannelMaskReload;
         if (g_BattleDebugFlags & 8) {
             BattleDebugScrollHeapDump();
         }
@@ -580,7 +601,8 @@ void func_80088E90(void) {
         PutDispEnv(pBuf = &disp);
         DrawOTagEnv(g_BattleRootOrderingTable, &g_BattleDrawSlot->drawEnv);
     }
-}*/
+}
+*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088E90);
 
 void* BattleLoadArchiveEntry(s32 entryIndex) {
