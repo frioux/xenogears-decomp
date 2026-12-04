@@ -600,6 +600,16 @@ void MenuDrawStatTable(s32 arg0, u_char arg1, s32 arg2, s32 arg3) {
 //  + `i = 0; do { } while (0); pExtraId = pExtraIds; for (; i < rowCount; i++)` (split init plus a
 //    block-boundary barrier) -> byte-identical to the stored body, so the empty do-while does not
 //    split a 2.6.0 preheader here (same as the two sound func_8003E04C-family measurements).
+// Round 654 redo, re-scored first: 98.93% / 2140 / 535, same single preheader residual. The second
+// residual is the u16 rowX's two `sh` stores where retail has `sw` (0xD0 and 0x28 to the same slot)
+// against an `lhu` read at the MenuSetQuadVertices call - a WORD store read as a HALFWORD, so retail's
+// local was word-typed and its call argument reached reload as a HImode subreg of a spilled pseudo,
+// which alter_subreg folds to `lhu`. Both word spellings give the stores and lose the read:
+//  + `s32 rowX` -> `sw`/`sw` exact, but the argument becomes `lw 40(sp)` + `andi 0xffff` (+2 insns),
+//    98.48% / 2152 / 538.  + `u32 rowX` -> same stores, same 98.48 / 2152 / 538. So the fold is not
+// reachable from a word-typed local here and the u16 body (which owns the `lhu`) stays.
+//  + `pExtraId = pExtraIds;` as a statement before the loop instead of in the for-init ->
+//    byte-identical to the stored body (98.93 / 2140 / 535).
 /*
 void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     s32 rowCount;
@@ -722,6 +732,8 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     HeapFree(pHeap);
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc8", func_801D8EA4);
+
+
 
 
 
