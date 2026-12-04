@@ -1954,6 +1954,20 @@ extern u8 D_80092864;
 //   The residual is still the one thing the note above names: the callee-saved
 //   hand-out (ours pArchive s2 / pBar s3, retail s3 / s2) and the three tail copies'
 //   source-dest rotation, one instruction short.
+// ROUND 653 (redo lane): un-parked and re-measured the body below live at 86.50% /
+//   1344 / 336; the note above is still the state of the art. Four spellings measured
+//   this lane, all worse or equal, do not repeat:
+//   - pBar retired in favour of a one-use pSrc = &D_80095698[4] as the first copy's
+//     source (Misc10SetXY1 back to the subscript): 85.02% / 1340 / 335. A pointer read
+//     once is folded into the subscript and the early-hoisted base disappears.
+//   - that pSrc kept alongside pBar: 86.50% / 1344 / 336 - gcc folds the two
+//     spellings back together, no change at all.
+//   - pTpl = &D_80095698[4] walking the head group (pTpl[1]=pTpl[0], [2]=[1], [3]=[2])
+//     plus pBar walking the tail group (the 86.35 spelling above): 86.20% / 1316 / 329,
+//     seven instructions lost to the extra CSE.
+//   - pTpl walking the head group with the tail copies left as subscripts: 86.35% /
+//     1332 / 333. pArchive still lands in $s2, so four refs on the HEAD template's
+//     pointer do not flip the hand-out the way four refs on the TAIL one did.
 /*
 void func_800868E0(Misc10TextureArchive* pArchive) {
     TIM_IMAGE tim;
@@ -2025,6 +2039,7 @@ void func_800868E0(Misc10TextureArchive* pArchive) {
     LoadImage(&rect, (u_long*)D_80091814);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800868E0);
+
 
 
 
