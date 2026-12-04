@@ -643,7 +643,11 @@ void BattleResetActorDrawState(u8 arg0) {
 //       'sll v0,v0,6') where retail reuses the a1 it masked in the charId == 7 bne delay
 //       slot ('sll v0,a1,6'). Buying it needs the masked value live in a caller-saved
 //       register across both blocks; 'slot' is callee-saved and is assigned after them, so
-//       the only C route is a second local assigned before the charId == 7 test - untested.
+//       the only C route is a second local assigned before the charId == 7 test - MEASURED
+//       DEAD in round 633: 'u8 slotIndex' used for block 2's charIds+flags is 97.64 /
+//       2460 / 615 (gcc re-truncates the u8 local: 'andi $4,$5,0xff'), and an
+//       's32 sel = arg0 & 0xFF;' local at the same spot is 97.78 / 2456 / 614 (gcc
+//       drops sel and re-masks arg0 twice in block 2). Both keep the +1 anyway.
 //   (b) +1 net: the tail loop still hoists '&g_BattleSlotFlags[arg0 * 8]' into $s3
 //       ('lui s3 / addiu s3', 2 insns) where retail re-forms it through $at per access
 //       (1 insn); the named-byte-offset spelling is byte-identical (round 575), so this is
@@ -651,6 +655,9 @@ void BattleResetActorDrawState(u8 arg0) {
 //   Offset with the opposite sign and unchanged: retail's double 'lbu 0x3c' of targetSlotId
 //   (this body hands it to one lbu via the s32 v local).
 // Left a stub: 2 instructions over retail's .size, so no spelling of this body can link.
+// Round 633 re-measured the round-624 body unchanged: un-parked, diff_func prints
+// MATCH: for the labels only and 98.10% / 2444 bytes / 611 insns, i.e. the note is not
+// stale. Preset Default confirmed by the earlier 2.6.0 (96.34) and cdk (85.02) screens.
 /*
 void func_80080160(u8 arg0) {
     u8 gauge;
