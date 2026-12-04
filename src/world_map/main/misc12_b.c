@@ -1434,6 +1434,9 @@ extern DR_TPAGE g_WorldMapFadeTpageArr[] __asm__("g_WorldMapFadeTpage");
 //   index in $a0, the math accumulates in $v1 = the prim pointer, and $a1 is free for pCtx)
 //   against ours (index in $v1, ctx in $t0, math in $v0, prim pointer in a fresh $a3), which
 //   is allocation, not statement order.
+// ROUND 661 re-measured the documented body from a clean unpark: 95.64% / 1600 bytes / 400 insns against retail 1604 / 401 - the note is exact, so this stays a park. New measurements this round (both add knowledge, neither matches):
+// - u16 nRet reaches retail's 1604 bytes / 401 insns but 95.35% and 290 differing lines: the tail is STILL 'lhu v1 / addu v0,s1 / addiu v1 / sh v1' (so u16 nRet does not touch the timer temp), and the 4th instruction comes from the addPrim block instead, which is why the size is right for the wrong reason. Reverted.
+// - WHICH PASS DECIDES THE TAIL (cc1 -da -dl -dg dump of this unit, recipe in the park above): at .rtl the insn order is exactly retail's - lhu(807), SI add(809), HI trunc(811), sh(813), THEN the return copy(816), use(817), jump(818) - so the source's RTL is retail's and the 'copy before the addiu' order is made AFTER register allocation by the post-regalloc jump2 pass (it merges the block with the return label, moves the copy up and deletes the jump). The .lreg dump proves local-alloc allocated NOTHING in that tail block: pseudos 377/378/379 survive to global-alloc, which hands them $v1. So the residual is local-alloc declining this block, not the statement order - and no source spelling of the increment changes that, which is why every spelling above measured byte-identical.
 /*
 s32 func_800925A0(s32 idx) {
     // retail's frame is 0xE0 with only ra/s0/s1 saved: it reserves 0xC0 of stack that no
