@@ -757,14 +757,6 @@ void BattleSetAnimTaskShort(s16 value) {
 }
 // PARK 87.66% - 1604 bytes and 401 instructions, BOTH IDENTICAL TO RETAIL (this round took it from 78.89 / 416 insns). Frame and every slot already matched; what is left is register allocation, a lh-vs-lhu width and store order.
 // FIXED THIS ROUND, all measured, do not undo:
-// 1. far branch: retail ends with sra (>> 14), NOT / 0x4000 (which emits the bgez/addiu rounding pair), and the scale is built in TWO statements: scale *= 2; then scale = scale * ReadGeomScreen() >> 14. One line both ways moves a sll onto the wrong operand and costs 4 insns.
-// 2. the RotTransPers radius: retail's mult operands are already the *4 values, so the source needs s32 dx/dy: dx = sxy.vx * 4; dy = sxy.vy * 4; sxy.vx = dx; sxy.vy = dy; radius = dx * dx + dy * dy. Writing sxy.vx *= 4 and then radius = sxy.vx * sxy.vx makes gcc materialise an extra sll 16 / sra 16 pair per component (14 insns over the two arms).
-// 3. the three slot-walk pointer pairs must be SEPARATE variables. gcc gives one register per variable and retail has a0/a1 in loop 1, t0/a3 in loop 2, s3/s4 in loop 3 (loop 3 is the only one with calls, hence the callee-saved pair). With one shared pRow/pSlotWork pair the whole function allocates into s-regs and drops to 84.17. Loop 1 and loop 2 may share (measured identical); loop 3 must not.
-// 4. there is NO pWork local: retail re-forms lui/addiu g_BattleStateWork in each loop region, so write (BattleSlotWorkRow *)g_BattleStateWork directly. A pWork copy costs a callee-saved register and spills actorMask (+4 bytes, 84.17 -> 86.26 when removed together with 3).
-// RESIDUAL, in size order: (a) global register permutation - retail keeps actorMask in s3 and pSprite in s0 (30 refs), this body uses s1/s2 and 21; (b) the three vertex stores are lh in retail and lhu here: retail promotes through an int, so try s32 locals or a wider assignment; (c) arms: retail sh's the *4 value in the beqz delay slot and interleaves the mults differently - pure scheduling, -fschedule-insns is on in this unit; (d) the tail (g_BattleAnimGroupStates stores) is ordered differently; (e) the 0x8C8C reach is ori t0,0x8C8C + addu in retail versus li 0x8000 + lw 0xC8C here, same insn count, not steerable; (f) retail writes the far ApplyMatrix result at 0xA0 (the nearScreen slot) and leaves 0xD8 dead; this body uses farScreen.
-// Preset confirmed right (2.6.0 74.63, -O3 57.54, -G8 does not compile).
-// PARK 87.66% - 1604 bytes and 401 instructions, BOTH IDENTICAL TO RETAIL (this round took it from 78.89 / 416 insns). Frame and every slot already matched; what is left is register allocation, a lh-vs-lhu width and store order.
-// FIXED THIS ROUND, all measured, do not undo:
 // 1. far branch: retail ends with sra (>> 14), NOT / 0x4000 (which emits the bgez/addiu rounding pair), and the scale is built in TWO statements: scale *= 2; then scale = scale * ReadGeomScreen() >> 14. One line both ways moves the sll onto the wrong operand and costs 4 insns.
 // 2. the RotTransPers radius: retail's mult operands are already the *4 values, so the source needs s32 dx/dy: dx = sxy.vx * 4; dy = sxy.vy * 4; sxy.vx = dx; sxy.vy = dy; radius = dx * dx + dy * dy. Writing sxy.vx *= 4 and then radius = sxy.vx * sxy.vx makes gcc materialise an extra sll 16 / sra 16 pair per component (14 insns over the two arms).
 // 3. the three slot-walk pointer pairs must be SEPARATE variables. gcc gives one register per variable and retail has a0/a1 in loop 1, t0/a3 in loop 2, s3/s4 in loop 3 (loop 3 is the only one with calls, hence the callee-saved pair). With one shared pRow/pSlotWork pair the whole function allocates into s-regs and drops to 84.17. Loop 1 and loop 2 may share (measured identical); loop 3 must not.
@@ -772,6 +764,10 @@ void BattleSetAnimTaskShort(s16 value) {
 // 5. the far branch's ApplyMatrix output is nearScreen (0xA0 in retail), and farScreen stays declared but dead - its slot is still allocated, which is why the frame is unchanged.
 // RESIDUAL, in size order: (a) global register permutation - retail keeps actorMask in s3 and pSprite in s0 (30 refs), this body uses s1/s2 and 21; (b) the three vertex stores are lh in retail and lhu here: retail promotes through an int, so try s32 locals or a wider assignment; (c) arms: retail sh's the *4 value in the beqz delay slot and interleaves the mults differently - pure scheduling, -fschedule-insns is on in this unit; (d) the tail (g_BattleAnimGroupStates stores) is ordered differently; (e) the 0x8C8C reach is ori t0,0x8C8C + addu in retail versus li 0x8000 + lw 0xC8C here, same insn count, not steerable.
 // Preset confirmed right (2.6.0 74.63, -O3 57.54, -G8 does not compile).
+// ROUND 633 RE-MEASURE: un-parked and diffed again - 87.66% / 1604 bytes / 401 instructions, so the note's number and both counts are CURRENT (not stale, not from another preset). Three more facts from this round, do not re-derive:
+// 6. giving loop 1 its OWN row/work pair (pRowA/pSlotWorkA, so all three loops have distinct pairs) is WORSE: 87.64% / 1604 / 401 with 247 differing lines against 245. Loop 1 and loop 2 sharing one pair is correct, as item 3 says.
+// 7. residual (b) is located in the .s: retail's loop-3 body is 'lh v0,0x2(s0)' / 'lh v0,0x6(s0)' / 'lh v0,0xA(s0)' - SIGNED s16 reads of position.xWhole/yWhole/zWhole, stored straight to the vertex - while this body emits lhu. The lever is levers.md 's32-intermediate-forces-lh-where-the-store-narrows-to-lhu' (one s32 staging local per component), but that lever measured -1.0% on its own case because the three values then stay live together, so expect it to move the hand-out and judge by bytes.
+// 8. residual (e) confirmed against the .s: retail materialises the slot offset inside the branch delay slot every iteration ('bnez v0,.L800BC8FC' / 'ori v0,zero,0x8C8C'), this body folds it to li 0x8000 + a 0xC8C load offset. Same instruction count; no spelling found for the ori form.
 /*
 void func_800BC460(u32 actorMask) {
     VECTOR total;
@@ -971,6 +967,8 @@ void func_800BC460(u32 actorMask) {
     pGroupStates[2] = groupB.vz;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BC460);
+
+
 
 
 
