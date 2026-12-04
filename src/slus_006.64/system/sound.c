@@ -3581,6 +3581,13 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 // construct: gcc 2.6.0 needs a chain `cmd` whose range it cannot bound (retail emits the sll/sra
 // where ours proves 0..255 and emits a `move`), and no declaration of a value assigned from an
 // `lbu` gives that. Keep the s32 body; this function needs a compiler-side idea, not a 10th lane.
+// REDO LANE (this round): body re-measured live (76.28% / 1444 B / 361 insns, 241 differing lines),
+// then the scan chain rewritten as a `switch (cmd) { case 0x90/0x80/0x81/0xB0/0xB1: ... default: }`
+// to see whether gcc's balanced case tree would give retail's 0x90-first, 0x80, 0x81, B0-B1-range
+// order and the loop.c-hoisted `li a3,0x80` / `li a1,0x81`: measured 49.46% / 1396 B / 349 insns.
+// gcc 2.6.0 expands FIVE sparse case values to a 50-entry jump table (`la fp,$L763`,
+// `sltu v0,v0,50`, `jr`), never a chain, so retail's chain is NOT a switch statement and the
+// park's if/else-if order was already right. Do not retry a switch here.
 // Body below is the 76.28% s32 cmd / u8 selector / s32 note spelling.
 /*
 void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
