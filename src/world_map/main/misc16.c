@@ -761,6 +761,9 @@ extern void func_8009980C(u32* pSrc, u8* p1, u8* p2);
 //   barrier around y1 ONLY: 96.60 / 992 / 248 - the best percentage yet and the only variant whose head pair is exactly retail's (812 then 808), but y1's own load then sits immediately above its addiu and needs a nop, so it is ONE INSTRUCTION OVER retail and cannot link; this is the handle for the next lane: give the y1 load retail's five-instruction gap to its addiu inside that same block;
 //   barrier around x1 ONLY: 95.34 / 996 / 249.
 // STOP RULE: four scored runs since the last linkable new best. The remaining residual is the same one the notes above describe (loads 2-4 one slot later than retail, hence x0 in a2 vs a0, x1 in a0 vs v1, the index chain in v1 vs v0) plus the seven reloc-only rows, and four of the register rows are real encodings, so check_bin.sh cannot pass a 96.15 park either.
+// ROUND 664 (redo lane): re-measured the park unchanged at 96.15% / 988 bytes = retail's exact size / 247-247 insns / 64 differing lines, then CLOSED the round-645 handle (the y1 load's gap). With the y1 read plus the four x1/y0/x0 stores inside one one-iteration do-while the function measures 96.60 / 992 / 248 with a head load pair exactly retail's - the best percentage yet - but the extra instruction is a NOP between the y1 load and its addiu: sched1 hoists y1's consumer above the store group inside that block. Writing the stores BETWEEN the load and 'y1 -= 0x400' in source is BYTE-IDENTICAL to writing them after it (96.60 / 992 / 63 lines), and leaving y1's consumer outside the barrier block puts the load last in its block and costs the same NOP, so the block's internal order is not source-reachable. 992 bytes cannot link; the 96.15 body (retail's exact 988) stays the park.
+// ALSO MEASURED (no note had it): the PRESET GRID FOR THIS FUNCTION - gcc-2.7.2-cdk 75.72, -O3 identical to -O2, gcc-2.6.0 does not compile. Unit flags are right; do not re-screen.
+// Remaining residual is unchanged and is (a) the seven reloc-only rows (D_1F800002 / D_1F800370 / D_1F800328/330/338/340) and (b) the -1 constant in a2 where retail keeps it in t0 plus the x0/y0 a0/a1 swap and x1's a0-vs-v1, all of which follow from where sched1 puts the second 0x328 and 0x32C reads.
 /*
 void func_8009932C(u8* p0, u8* p1, WorldMapMisc16Struct* p) {
     u8* pScratch;
@@ -835,6 +838,8 @@ void func_8009932C(u8* p0, u8* p1, WorldMapMisc16Struct* p) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_8009932C);
+
+
 
 
 
