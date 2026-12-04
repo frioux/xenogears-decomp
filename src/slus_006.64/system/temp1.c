@@ -982,7 +982,27 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023B84);
 // gcc-2.7.2-psx, all nine declaration permutations - are unchanged. NOTE the round-trip spelling is
 // not source a 1998 programmer would write; it is the only spelling that closes (1), and if a later
 // lane finds a realistic sink for that dead read it should replace this one.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023FD8);
+// ROUND 666 re-measure: 85.59% (704 bytes / 176 insns; retail .size is 700 / 175), 173
+// differing rows, and the whole diff is ONE allocator hand-out.
+// Retail: pSpriteData=t0 ($8), pTemplate=t1 ($9), and the if-block masks a1=0x3FFFFFFF,
+// a2=0xFFF8007F, a3=0x7FF80, a0 rotating the small constants.
+// This body: pSpriteData=a3 ($7), pTemplate=t0 ($8), masks a1/a2 and v1.
+// MECHANISM: pSpriteData (~50 refs) is the highest-priority call-clobbered allocno, so
+// global-alloc hands it the lowest-numbered call-clobbered register that no LOCAL allocno
+// holds anywhere inside its range. Retail's if-block has one more in-block pseudo in $7 (its
+// 0x7FF80 mask), which is what pushes the pointer to t0; ours does not, so the pointer takes
+// a3 and every constant and scratch below it shifts one register. The rest follows: our
+// 0x7FF80 lands in a1 where retail has a3, retail's lui a3,0x7 in the beqz delay slot becomes
+// our lui of 0xFFF80000, and one load-delay slot loses its fill (the 176th instruction, the
+// only size difference).
+// MEASURED this round: tail-block source order with 0x40 stored before 0x3C (retail's order;
+// the body below has 0x3C first) - byte-identical stream, 85.59 both ways; -O3 80.18.
+// Earlier lanes: cdk -G0 84.35, gcc-2.7.2-psx 82.87, gcc-2.6.0 82.87, and all nine declaration
+// permutations unchanged, so the tie is neither a preset nor a declaration-order question.
+// The pVramData round-trip (pAnimFile = pSpriteData->pVramData, restored at 0x24) is
+// load-bearing: it is what puts retail's s1 on that dead read and gives the prologue retail's
+// s0/s1 hand-out. It is not source a 1998 programmer would write - a realistic sink for that
+// read is still owed, and it must not consume the loaded value.
 /*
 AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 jointTaskSize) {
     u8* pAnimationOffsets;
@@ -1044,6 +1064,9 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
     func_80024730(pAnimTask);
     return pAnimTask;
 }*/
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023FD8);
+
+
 
 
 
