@@ -336,6 +336,20 @@ void BattleActorFaceTarget(BattleSpriteState *pActor) {
 //    loses only the y delta/turn priority contest plus one byte; the shared-mag
 //    body keeps the homes and the size and loses the negu operand. Parked on the
 //    shared-mag body because it is retail's exact 600 bytes / 150 insns.
+//    Round 651 (redo lane): re-measured 98.03 / 600 / 150 with this body, then
+//    two untried spellings on the two negu operands, neither a new best:
+//    - the clamp arm's `turn = -rate;` written as `turn = -(p[0] << 2);` (to try
+//      to stop cc1 redirecting the negate onto turn's copy, `negu a3,a3`, and get
+//      retail's `negu a3,a1`): 95.35 / 612 / 153 - cc1 rematerialises the shift
+//      through a fresh `lbu v0,0(s4)` inside the arm, so the clamp reads p[0]
+//      again instead of reusing the rate pseudo.
+//    - an empty `do { } while (0);` BETWEEN `turn = rate;` and the
+//      `if (delta < 0)`: BYTE-IDENTICAL to this body (98.03, same 30 lines), so
+//      the `negu a3,a3` is combine's reg_last_set redirect and is not a
+//      block-boundary question - the boundary lever cannot reach it.
+//    The four residuals are unchanged (both negu source operands and the z
+//    block's v0/v1 home swap), and the levers file's a-ternary-abs-over-a entry
+//    already records the same wall for world_map/misc12 func_80090FB4.
 /*
 void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
     SVECTOR rot;
