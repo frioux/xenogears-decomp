@@ -959,6 +959,15 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023FD8);
       85.83% / 704 bytes / 176 insns, unchanged, so the note stands. The extra instruction is the
       0x7FF80 `lui`/`ori` pair's nop, not the source; everything else is the s0/s1 hand-out. No
       permuter (below the 99% gate).
+      ROUND 633 un-park re-screen: compiles clean un-parked, re-scores 85.83% / 704 bytes / 176 insns
+      against retail's 700 / 175, so the note stands. Re-checked against the newer allocator levers:
+      (a) the 4th parameter's home cannot be moved later in the prologue - retail emits
+      `addu s0,a3,zero` at the same instruction ours does, so both parameters' -dl spans are the same
+      and the whole gap is the 2nd parameter's TWO RTL references against one; (b) the ranking cannot
+      be flipped by type, both values are 4 bytes; (c) a second local for either parameter is
+      copy-propagated away (already measured byte-identical). Retail's map needs the 2nd parameter to
+      reach the RTL with ONE reference while still being passed to AnimTaskCreate, which no spelling
+      of this body does.
 AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 jointTaskSize) {
     u8* pAnimationOffsets;
     void* pAnimEntry;
