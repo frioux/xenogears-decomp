@@ -89,84 +89,63 @@ extern s32 g_FieldScreenImageStored;
 extern s32 g_FieldSpecialAnimLoadPending;
 extern s32 g_FieldPartyModelLoadState;
 
-// Round 587: unparked and re-measured both live shapes - 90.68% / 144 bytes / 36 insns (the if-else-if chain, body below) and 87.57% / 148 bytes / 37 insns (single nResult = -1 after the call + one && chain), so both notes above are accurate and neither links.
-//    NEW DIAGNOSIS: retail's single 'addiu v0,zero,-1' sits in the DELAY SLOT of guard 2's bnez, so it is executed only on guard 2's taken path; guards 3, 4 and 5 branch to the same epilogue with nop slots, i.e. on those three failing paths v0 still holds the ArchiveDataSync result (0). No well-formed C returns -1 on those paths, so the shape is a reorg/allocator artefact (branch-target duplicate) that the source cannot reach: do not spend another lane on the -1 CSE. The only C-expressible piece left is forcing nResult into v0 ahead of nSyncStatus, and the allocator gives v0 to the pseudo born at the call in every shape measured.
-// Best 87.57% / 148 bytes / 37 insns (retail's exact size); the 144-byte/36-insn shapes score 90.68% but cannot link.
-// Round 632 (this lane): the residual is a pure TWO-PSEUDO MIRROR. Retail allocates nResult ($v0) and the ArchiveDataSync result ($v1, hence the 'addu v1,v0,zero' copy right after the jal); our compile gives $v0 to the call result (a call-return pseudo outranks everything for $v0) and $v1 to nResult, so it tests the call result in place and pays a 'move v0,v1' in each guard's delay slot. Everything else - frame, block order, which guards get the -1 in the slot, the final xori/sltu/negu - is exact.
-// Body below is the only C-expressible shape that reaches 148 bytes: 'nSyncStatus = ArchiveDataSync(); nResult = -1;' then four 'if (guard) goto done;' and 'done: return nResult;' (the -1 store must be unconditional and before the test, which is what forces the copy at all).
-// Measured this round, all 144 bytes / 36 insns: the if-else-if chain 90.68, 'if (nSyncStatus != 0 || g1 || g2 || g3) return nResult;' 78.38 (gcc propagates the constant into every arm, 5 li's, and flips guard 1's and guard 5's polarity). 's32 nResult = -1;' at declaration with the same goto body: 77.27% / 160 bytes, nResult goes to $s0 because it is live across the call. Earlier rounds: five separate returns 78.38, || chain with one out label 71.76/152, permuter 84.49; presets 2.6.0 90.68, cdk 80.81, -G0 90.68.
-// Next lever worth trying is not C: nothing in source order or declaration order moves a call-return pseudo off $v0.
-// Round 646 (this lane): re-measured the two-pseudo mirror four ways without a new best - the parked body 87.57% / 148 bytes / 37 insns (retail's exact size), 'return nResult;' in the post-call arm instead of 'goto done' 77.70% / 148 (same mirror, nResult still $v1), and an empty do/while(0) barrier between 'nResult = -1;' and the first test 87.57% / 148 (no change: the barrier cannot move a pseudo between registers). The if-else-if reconstruction of the 90.68 shape (all arms 'return -1', final 'return -(...)') is 78.38% / 144 bytes here, so that score belongs to a different spelling than the one recorded.
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
 
-/* Best: 87.57% / 148 bytes / 37 insns - retail's exact size and insn count. Only
-   residual: retail holds the shared -1 in $v0 and copies the ArchiveDataSync
-   result to $v1 ('addu v1,v0,zero'), ours holds the call result in $v0 and the
-   shared -1 in $v1, so it pays 'move v0,v1' in each guard's delay slot and
-   'negu v1,v0; move v0,v1' at the end. Nothing in source order, declaration
-   order, an extra use of nResult or a scheduling barrier moves the call-return
-   pseudo off $v0. */
-/*
-s32 func_80078BC8(void) {
-    s32 nSyncStatus;
-    s32 nResult;
+/* Best: 87.57% / 148 bytes / 37 insns - retail's exact size and insn count, and
+   the byte diff is a pure TWO-PSEUDO MIRROR. Retail holds the shared -1 in $v0
+   and copies the ArchiveDataSync result to $v1 ('addu v1,v0,zero'); ours
+   coalesces the call-return pseudo into $v0, so nResult takes $v1 and pays
+   'move v0,v1' in guards 3-5's delay slots plus 'negu v1,v0; move v0,v1' at the
+   end. Frame, block order, which guard gets the -1 in its slot and the final
+   xori/sltu/negu are all exact.
+   The body below is the only C-expressible shape that reaches 148 bytes:
+   'nSyncStatus = ArchiveDataSync(); nResult = -1;' then four 'if (guard) goto
+   done;' and 'done: return nResult;' - the -1 store has to be unconditional and
+   before the first test.
+   The mirror is local-alloc's copy suggestion for the call result, not a
+   priority contest, so no spelling moves it: measured 87.57 with the do/while(0)
+   barrier dropped, 77.70 with 'return nResult' in the post-call arm (148
+   bytes), 77.27 / 160 with 's32 nResult = -1;' at declaration, 78.38 either way
+   for five separate returns and for the '||' chain (gcc propagates the constant
+   into every arm, 5 li's, and flips guards 1 and 5), 90.68 / 144 for the
+   if-else-if chain whose -1 gets re-materialised in three slots (36 insns, one
+   short, cannot link), 87.57 under -O3 (this lane), and the earlier 4-minute
+   permuter run 84.49. Presets: 2.6.0 90.68, 2.7.2-cdk 80.81, -G0 90.68, -O3
+   87.57.
+   Do not re-derive the -1 CSE: retail's single 'addiu v0,zero,-1' sits in the
+   delay slot of guard 2's bnez and guards 3-5 reach the epilogue with v0 still
+   holding the call result, which is a reorg/branch-target artefact rather than
+   a C shape. The one thing left is forcing nResult into $v0 ahead of the
+   call-return pseudo, and every shape measured gives $v0 to the pseudo born at
+   the call.
+   Parked body (87.57%):
+   s32 func_80078BC8(void) {
+       s32 nSyncStatus;
+       s32 nResult;
 
-    if (g_FieldArchiveStreamActive != 0) {
-        return -1;
-    }
-    nSyncStatus = ArchiveDataSync();
-    nResult = -1;
-    do {
-    } while (0);
-    if (nSyncStatus != 0) {
-        goto done;
-    }
-    if (g_GameWdsBankLoadState != 0) {
-        goto done;
-    }
-    if (g_FieldSpecialAnimLoadPending != 0) {
-        goto done;
-    }
-    if (g_FieldScreenImageStored != 0) {
-        goto done;
-    }
-    nResult = -(g_FieldPartyModelLoadState != 0xFF);
-done:
-    return nResult;
-}
-*/
-
-
-
-
-/* Best attempt: 90.68% (144 bytes; the original is 148 / 37 insns). The original
-   loads `li v0,-1` ONCE, in the delay slot of the second guard's bnez, and the
-   three later guards jump to the epilogue with nop slots, i.e. one -1 definition
-   serves all four failing exits. Our compile re-materialises `li v0,-1` in every
-   guard's delay slot (3 instructions retail does not have) and therefore needs no
-   `addu v1,v0,zero` to copy the ArchiveDataSync result out of $v0 - the net is
-   one instruction short (36 vs 37).
-   Shapes measured in round 487, all 144 bytes / 36 insns: five separate
-   `return -1` (78.38, the last guard flips to beqz/j), a single shared
-   `s32 nResult = -1;` with five `return nResult` (78.38, same flip), one
-   `if (call() == 0 && g1 == 0 && g2 == 0 && g3 == 0) return -(...); return -1;`
-   (79.73), the `||` chain (78.38). Earlier rounds: `nResult = -1` at declaration
-   with one out label (71.76, 152 bytes - the -1 goes to a callee-saved register
-   because it is live across the call), and a 4-minute permuter run (84.49).
-   Presets ruled out: 2.6.0 90.68, 2.7.2-cdk 80.81, -G0 90.68.
-   The 90.68 body below is the if/else-if chain (cc1 CSEs the -1 through the
-   merged arms); it is the only shape that keeps all four guard slots' polarity.
-   Round 500 re-measured three more: one `nResult = -1` after the call followed by
-   a single `&&` chain of the four guards and `nResult = -(last)` in the else
-   measures 87.57% / 148 bytes / 37 insns - retail's EXACT size, and the only
-   residual is that the allocator gives `nResult` $v1 and `nSyncStatus` $v0, so
-   ours tests the call result in place (no `addu v1,v0,zero`) and negates into
-   $v1 then copies; retail has the pair the other way round ($v0 = nResult, hence
-   the copy of the call result to $v1). Swapping the two locals' declaration order
-   changes nothing, and letting the success path `return -(last)` directly drops
-   back to 79.73% / 144 bytes with the first guard's -1 no longer inlined. */
-
-
+       if (g_FieldArchiveStreamActive != 0) {
+           return -1;
+       }
+       nSyncStatus = ArchiveDataSync();
+       nResult = -1;
+       if (nSyncStatus != 0) {
+           goto done;
+       }
+       if (g_GameWdsBankLoadState != 0) {
+           goto done;
+       }
+       if (g_FieldSpecialAnimLoadPending != 0) {
+           goto done;
+       }
+       if (g_FieldScreenImageStored != 0) {
+           goto done;
+       }
+       nResult = -(g_FieldPartyModelLoadState != 0xFF);
+   done:
+       return nResult;
+   }
+   The 90.68% / 144-byte alternative is the same four guards as an if-else-if
+   chain with every arm 'return -1' and a final 'else return -(...)'. */
 
 extern s16 g_Unknown_800B2344;
 void FieldOrVramStripPixels(void) {
