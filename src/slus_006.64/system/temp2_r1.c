@@ -489,6 +489,22 @@ s32 GfxProjectQuadBanks(Temp2RenderBlock* pBlock, SVECTOR* pFrom, SVECTOR* pTo,
 // width in $a0 (set-hard copy move a0,v0 in the clamp arm, u1/u3 summed in $a0) where
 // this body homes it in $a2, and that single home difference produces the missing
 // move. Lever lookup (mask/RMW sink, allocator-tie) found no applicable knob.
+// Round 643 redo lane. Re-measured live at 95.78% / 1092 bytes / 273 insns (retail 1096 / 274),
+// so the park stands. NEW: the count residual is pinned to EXACTLY ONE instruction, the clamp
+// arm's width copy move a0,v0 after subu v0,v0,s3. Counting both streams row by row shows there
+// is NO compensating extra: mine lacks only that copy, and every other differing row is a
+// register/operand tie (width home a2 here vs a0 in retail, mfhi a1 vs mfhi v1, the two
+// sll/sra narrowing sites, store-tail rotation).
+// MEASURED THIS LANE (do not repeat): making width live into the store block keeps the first
+// assignment's copy AND moves width to retail's a0, but loses count - 'width += u; width--;'
+// with pPrim->u1 = width / pPrim->u3 = width (identical output from 'width = width + u - 1;' and
+// '(width + u) - 1') is 95.67 / 1088 / 272 at 92 differing lines: width is homed in a0 and the sum
+// lands in a0, but the clamp copy AND retail's move v1,a3 (the HImode-to-SImode widening of u
+// before addu a0,a0,v1) are both absent, so it is two short. Base body kept as the better score.
+// Also dead: s32 width 92.38 / 1100 / 275 (the widening pairs the decl buys cost more than the
+// copies); declaration order height-before-width byte-identical; '(s16)((u16)unk328 - col)'
+// byte-identical. The remaining lever is the same one three lanes have now failed to move: the
+// clamp arm's copy is an allocno/coalescing artifact of the HImode truncation, not a spelling.
 /*
 void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
                    u_long* pOT, s32 bank) {
@@ -578,6 +594,8 @@ void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_r1", func_800278F8);
+
+
 
 
 
