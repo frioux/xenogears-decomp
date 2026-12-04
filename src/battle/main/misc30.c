@@ -431,24 +431,39 @@ void func_800B9284(SpriteData* pSprite, s32 code) {
     s32 id;
 
     switch (code) {
-        case 0xFA:
+        case 0xFA: {
+            u8* pBase;
+
             g_BattleState->pendingAction = 1;
             SpriteSetCallback(pSprite, 0);
-            BattleSetSlotFlagB4((u8)BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).param);
+            pBase = g_BattleStateWork;
+            BattleSetSlotFlagB4((u8)((BattleCommandRowBase *)(pBase + g_BattleCommandRowIndex * 0x48))->row.param);
             break;
-        case 0xF8:
+        }
+        case 0xF8: {
+            u8* pBase;
+
             g_BattleState->pendingAction = 1;
             SpriteSetCallback(pSprite, 0);
-            BattleClearSlotFlagB4((u8)BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).param);
+            pBase = g_BattleStateWork;
+            BattleClearSlotFlagB4((u8)((BattleCommandRowBase *)(pBase + g_BattleCommandRowIndex * 0x48))->row.param);
             break;
-        case 0xF7:
+        }
+        case 0xF7: {
+            u8* pBase;
+
             g_BattleState->pendingAction = 1;
             SpriteSetCallback(pSprite, 0);
-            D_800C3614 = BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).param;
+            pBase = g_BattleStateWork;
+            D_800C3614 = ((BattleCommandRowBase *)(pBase + g_BattleCommandRowIndex * 0x48))->row.param;
             break;
-        case 0xF5:
+        }
+        case 0xF5: {
+            u8* pBase;
+
             BattleSetSpriteTemplate(pSprite);
-            id = BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).param;
+            pBase = g_BattleStateWork;
+            id = ((BattleCommandRowBase *)(pBase + g_BattleCommandRowIndex * 0x48))->row.param;
             g_BattleActorAnimationIndex = (id >> 9) & 0x3F;
             ((BattleActorSprite *)pSprite)->flags_0xAC.bytes.animId = 0x11;
             BattleActorWaitFramesWithCallback(id & 0x1FF, pSprite);
@@ -456,20 +471,33 @@ void func_800B9284(SpriteData* pSprite, s32 code) {
             SpritePlayAnimation(pSprite, 0x13);
             D_800C3623 = 1;
             break;
-        case 0xF4:
+        }
+        case 0xF4: {
+            u8* pBase;
+
             BattleSetSpriteTemplate(pSprite);
-            id = BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).param;
+            pBase = g_BattleStateWork;
+            id = ((BattleCommandRowBase *)(pBase + g_BattleCommandRowIndex * 0x48))->row.param;
             g_BattleActorAnimationIndex = (id >> 9) & 0x3F;
             ((BattleActorSprite *)pSprite)->flags_0xAC.bytes.animId = 0x11;
             BattleActorWaitFramesWithCallback(id & 0x1FF, pSprite);
             break;
-        case 0xF6:
-            BattleBeginAnimTask(BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).unk0);
+        }
+        case 0xF6: {
+            u8* pBase;
+
+            pBase = g_BattleStateWork;
+            BattleBeginAnimTask(((BattleCommandRowBase *)(pBase + g_BattleCommandRowIndex * 0x48))->row.unk0);
             break;
-        case 0xF3:
+        }
+        case 0xF3: {
+            u8* pBase;
+
             g_BattleState->pendingAction = 1;
-            g_BattleActorSlotDoneMask |= BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).param;
+            pBase = g_BattleStateWork;
+            g_BattleActorSlotDoneMask |= ((BattleCommandRowBase *)(pBase + g_BattleCommandRowIndex * 0x48))->row.param;
             break;
+        }
     }
 }
 
