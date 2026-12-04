@@ -575,6 +575,15 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9284);
 // (3) the slotAnimIds site and the two mask sites keep the or on the A8 side where retail's is
 // AC-first. The 'j <.L800B9814+0x2f8>' vs 'j <func_800B9508+0x604>' rows are label-print noise
 // from the objdump side-by-side, not instruction differences.
+// ROUND 645 (park lane) re-measured the ROUND 636 body unchanged: 98.72%, 1576 bytes = retail's
+// exact size, 394 insns both sides, 126 differing lines - identical to the note above, so that
+// body is the ceiling this source reaches. No permuter run this round: the lane runs it only at
+// 99%+, and this body has had three (the last, 3 min on the 99.21% variant, was PERMUTER_NONE
+// base=235 best=235). No new spelling attempted: the lever.py pass over 'regalloc callee-saved
+// swapped tie' turns up only the quotient/alias levers (round 511/634/643), and none reaches the
+// residual's shape - the three clusters are one $s0/$s1 pair rotation in the archive arm, two
+// lui emission orders, and the A8/AC or-side mirror, each of which the notes above measured from
+// both ends. Do not re-open this function without a new lever.
 /*
 void func_800B9508(BattleActorSprite* pSprite) {
     BattleActorSprite* pTarget;
@@ -724,6 +733,8 @@ void func_800B9508(BattleActorSprite* pSprite) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9508);
+
+
 
 
 
