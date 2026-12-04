@@ -1403,6 +1403,17 @@ typedef struct {
 // (3) the frame is 0xA8 against retail's 0xB8; the highest slot either body touches
 //     is 0x50, so retail's surplus is a backend reservation the C cannot name.
 // Both (2) and (3) have no known spelling; park on them.
+// R643 (lib_gear lane): re-measured 97.42% / 4880 bytes / 1219 insns (retail 4888 / 1222) - the
+// R602 body above, unchanged, so all three residuals below still stand verbatim.
+// MEASURED THIS ROUND, the frame residual (3) is reachable only at the cost of (2): adding a dead
+// 'u_long unusedFrame[4];' as the FIRST declaration puts the frame on retail's exact 0xB8 with the
+// ten saves on retail's 0x90..0xB4 (the whole prologue/epilogue goes instruction-identical) and
+// scores 97.41% at the same 4880 bytes, because an expand-time object takes the LOWEST var slot -
+// the array takes 0x10, and every used slot moves up 16 (arg homes 0x38/0x40/0x48/0x50, numChildren
+// 0x58). Declaring it anywhere else gives the same shift (round 428's rule: expand-time objects are
+// allotted first, from the bottom, then alter_reg spills upward), and retail's surplus is ABOVE the
+// spills (its highest sp access is 0x50; 0x54..0x8F is referenced nowhere), so the 16 bytes are
+// not source-reachable. Frame residual CLOSED by measurement - do not re-add a dead local here.
 /*
 s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
     s32 result;
@@ -1896,6 +1907,8 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
     return result;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DDBF8);
+
+
 
 
 
