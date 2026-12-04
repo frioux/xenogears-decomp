@@ -1648,6 +1648,20 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B5D0);
  * 732); retail's third combination, copy present AND the add reading it, needs the
  * load temp live past the copy while the increment reads the copy, and no
  * statement supplies a post-copy use of the load whose instructions retail lacks.
+ *
+ * ROUND 633 closed the last structural variant of row 1, TWO DISTINCT pseudos for
+ * the index (`nIndex = g_ArchiveStreamQueueIndex; entryIndex = nIndex;` then the
+ * `pCurrent` sum off `entryIndex` and `g_ArchiveStreamQueueIndex = entryIndex + 1;`).
+ * The middle copy is what would hand the value from a caller-saved temp to the
+ * callee-saved register, so this was the one shape whose RTL has retail's
+ * [copy][add reading the copy] pair - and gcc deletes the copy anyway: global
+ * alloc propagates the load straight into `$s2` (`lui s2 / lw s2,%lo(q)`, no
+ * `move s2,v0`), 97.93 / 732 bytes / 183 insns, the same body the one-variable
+ * two-statement spelling produces. Together with rounds 403/551/591/592 this is
+ * six spellings reaching only two RTLs, so row 1 stays closed: the copy survives
+ * only when the load temp keeps a second use, and that second use is always the add.
+ * Rows 2 and 3 were not re-attacked: round 592 closed both placements of the state
+ * constant, and they are the c-a-call-argument-constant reorg fill.
  */
 
 
