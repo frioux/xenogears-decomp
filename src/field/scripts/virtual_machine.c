@@ -766,6 +766,28 @@ typedef struct {
 // (402 insns, hoists the base), cdk / gcc-2.6.0 / -G0 presets.
 // Best body: 94.93% / 1760 bytes / 440 insns (retail 1772 / 443), 177 differing lines. Everything left is
 // register choice and instruction placement; see the notes above for what round 648 ruled out.
+// ROUND 664 re-measured this park: 94.93% / 1760 bytes / 440 insns / 177 differing lines, unchanged and honest.
+// ROUND 664 - the residual set, re-derived by an LCS alignment of the two bodies instead of the paired diff:
+// every differing line is one of two shapes. (i) A symmetric two-quantity register swap: retail keeps the
+// summed actor pointer in $v0 IN PLACE (`lw v0,0(s2)` / `addu v0,v0,s0` / `lw v1,76(v0)` / store v0 = the
+// field actor, store v1 = its ActorData) where this body gets $v1 for the sum and $v0 for the ActorData, in
+// all five sites (both halves of VM loop 1, VM loop 3, the CLUT dispatch). (ii) In the sprite arm retail's
+// `move a0,s1` sits one instruction earlier, right after `lw v0,76(v0)`.
+// WHAT THE COUNTS ARE: 443 against 440. The three instructions this body does not emit are the second
+// `lui/addiu` pair of `&g_FieldActors` in VM loop 3's preheader (one base is CSE'd across both loops here),
+// the reorg `nop` at .L800A2EDC that the earlier `blez` branches to, and - in the other direction - retail
+// spends ONE instruction where this body spends two for the sprite blob.
+// WHY THAT BLOB LOAD CANNOT BE WRITTEN AS C HERE (new, round 664): retail loads it as `lw a2,12(s2)` off
+// s2 = `&g_FieldActors`, i.e. g_FieldSpriteData is reached as a DISPLACEMENT from the g_FieldActors base.
+// The whole block is contiguous - 0x800AFB0C g_FieldNumActors, +0x4 g_FieldActors, +0x8 g_FieldModelFile,
+// +0xC g_FieldWalkmesh, +0x10 g_FieldSpriteData - so retail's source reached `spriteData` as a member of ONE
+// base object. cc1 cannot fold two distinct extern SYMBOL_REFs that way, and include/field/actor.h owns
+// those externs (shared header, and this unit's data belongs to splat), so the last instruction needs a
+// field-state struct declared repo-wide - escalated in the round report, not attempted here.
+// Tried and reverted this round: a named local for the ActorData in VM loop 3
+// (`pActor = pFieldActor->pActorData;` before the two stores) is WORSE - 94.38% / 195 differing lines.
+// (Retail's per-loop `lui/addiu` also rules out every 'hoist the base out' spelling: that pair is NOT in
+// retail once, it is in retail twice.)
 /*
 void func_800A28D4(void) {
     ActorData* pActor;
@@ -898,6 +920,8 @@ void func_800A28D4(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A28D4);
+
+
 
 
 
