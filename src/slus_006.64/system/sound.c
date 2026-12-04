@@ -3545,6 +3545,20 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 // (retail s7=0x1 / s8=0x90, ours swapped) and the note parser's move a0,a1 index copy, which the s32
 // selector spelling does not emit at all. NEXT ROUND: join that observation to the s16 body - the s16
 // run is the only one that reproduces both HImode pairs AND retail's s7=0x1 tie.
+// ROUND 657 completed that join and it does NOT pay off; measured live on this body:
+//   s16 cmd + u8 selector        75.22% / 1468 B / 367 insns  <- prologue `li s7,0x1` now matches,
+//     the handler index comes out addiu/sll 16/sra 14 and the script loop's `slti v0,a2,128` matches,
+//     BUT the chain re-forms the HImode with a `move v1,a2` before every test instead of retail's
+//     per-entry sll 16/sra 16, which is +6 insns on its own and also loses the shared 0x80-arm.
+//   s16 cmd + s32 selector       75.14% / 1464 B / 366
+//   s16 cmd, active_flag read non-volatile  75.03% / 1468 B / 367
+//   u16 cmd                      73.48% / 1476 B / 369  (andi 0xffff per use, retail's is sra)
+// CONCLUSION: the two constants are NOT a separate fix - `li a3,0x80` / `li a1,0x81` only exist
+// because retail compares a HImode value, and loop.c then hoists them; the whole +2 is the same
+// cause as the HImode pair, and the s16 body pays more for it than it gains. The residual is one
+// construct: gcc 2.6.0 needs a chain `cmd` whose range it cannot bound (retail emits the sll/sra
+// where ours proves 0..255 and emits a `move`), and no declaration of a value assigned from an
+// `lbu` gives that. Keep the s32 body; this function needs a compiler-side idea, not a 10th lane.
 // Body below is the 76.28% s32 cmd / u8 selector / s32 note spelling.
 /*
 void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
