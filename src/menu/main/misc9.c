@@ -1726,6 +1726,21 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DD790);
 // a-shared-const-argument-outranks-a-three-ref-byte-flag has the -da -dg dump closing the
 // const-1 side (allocno 102, REG_EQUIV, loop.c hoists it), and 20+ spellings plus two permuter
 // runs are recorded in the notes below.
+// ROUND 663: un-parked and re-measured 94.87% / 888 bytes / 222 insns = retail's exact size,
+// 170 differing lines - the round-499/629 note above is current, so this body is unchanged and
+// the residual is still the one closed tie (levers.md
+// a-shared-const-argument-outranks-a-three-ref-byte-flag: ours hoists the four a6 '1's into $s8
+// and spills needsOpen, retail rematerialises 'ori t0,1' and keeps the flag in $s5 - 112-byte
+// frame against 104). lever.py re-read; nothing new to try, no permuter run (below 99%, and three
+// documented permuter runs on this body were all clean misses).
+// STILL NOT COMMITTABLE ALONE - 12 rounds of notes below say it and the blocker is unchanged in
+// this tree: C .rodata lands before asm .rodata, so converting this stub alone puts its 0x2C
+// table at +0x00 of [0xFC, .rodata, main/misc9] where retail has func_801DBE54's
+// jtbl_801C50FC, and the two tables are not byte-identical (check_bin fails with every function
+// at 100.00). The gate is func_801DBE54, still a stub here, parked 99.84 on FIVE bytes of the
+// mirrored (active, needsOpen) pair - itself a closed tie (round 631 arithmetic).
+// So misc9's C-able tables have no route in this unit: do not re-brief func_801DDF24, and not
+// func_801DBE54 on the same grounds, without a new idea that flips one of the two register pairs.
 /*
 void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     u8 active;
@@ -1824,6 +1839,8 @@ void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     MenuFreeArrowCursor(0);
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DDF24);
+
+
 
 
 
