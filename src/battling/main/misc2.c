@@ -343,6 +343,13 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800731F8);
 // cc1_probe census already close this class for the unit, and prodding gcc
 // 2.8.1/2.6.0/cdk is ruled out there too, so this is local_alloc's first-free
 // caller-saved pick. Below 99% so no permuter run.
+// Round 654 (REDO lane, un-parked and re-measured): 98.75% / 32 bytes / 8 insns (retail
+// exact size and count); the only rows are still the load temp - retail lw t0,0(a1) /
+// sw t0,0(a0), ours $v0. Closed class: round 595 cc1_probe census of ten spellings of
+// this loop (u32/s32/u16/4-byte-struct pointer params, staged load, p0[0]=p1[0], end
+// pointer, while form) all emit lw $2, and round 550 measured a register u32 staged load
+// and a volatile word copy byte-identical; 2.6.0 also 98.75, cdk compile-fails the unit,
+// 2.8.1 breaks six matched functions. Below 99 so no permuter run.
 /*
 void func_800732AC(u32 *p0, u32 *p1, s32 n) {
     n += (s32)p1;
@@ -353,6 +360,8 @@ void func_800732AC(u32 *p0, u32 *p1, s32 n) {
     } while ((s32)p1 != n);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800732AC);
+
+
 
 
 
@@ -645,6 +654,24 @@ void BattleStoreSlotPositions(BattleQuad *p0, BattleQuad *p1, s32 arg2, u8 *p3, 
 //    (the -da dump shows the sum IS the load's own pseudo, a global allocno live into
 //    block 2, handed $v1 by REG_ALLOC_ORDER; a fresh sum pseudo is 97.78 with the load in
 //    $v0). Below 99 so no permuter run per the park lane; nothing re-dialled.
+// Round 654 (REDO lane, un-parked and re-measured): 98.61% / 72 bytes / 18 insns,
+// retail exact size and count; the 8 differing lines are the two named rows only -
+// retail addu a1,v1,a1 / slti v1,a1,4097 (sum in the dying parameter $a1) against
+// ours addu v1,v1,a1 / slti v0,v1,4097. levers.md a-two-use-sum-does-not-tie IS this
+// function and says do not measure the class again (the -da dump shows the two-statement
+// load+sum is one global allocno handed $v1; a distinct-pseudo sum is 97.78 with the load
+// in $v0). Below 99 so no permuter run per the park lane; nothing re-dialled.
+// Round 654 (REDO lane, un-parked and re-measured): 98.61% / 72 bytes / 18 insns,
+// retail exact size and count; the 8 differing lines are the two named rows only -
+// retail addu a1,v1,a1 / slti v1,a1,4097 (sum in the dying parameter $a1) against
+// ours addu v1,v1,a1 / slti v0,v1,4097. levers.md a-two-use-sum-does-not-tie IS this
+// function and says do not measure the class again (the -da dump shows the two-statement
+// load+sum is one global allocno handed $v1; a distinct-pseudo sum is 97.78 with the load
+// in $v0). One spelling not in that lever, measured this round: the sum embedded in the
+// condition, `if ((arg1 += (s16)p0->gaugePoints) >= 0x1001)`, is 97.78% / 72 bytes with
+// 10 rows - the sum still lands in $v1 and only the addu operand order changes
+// (addu v1,a1,v0), so the embedded form does not tie the sum to $a1 either. Below 99 so
+// no permuter run per the park lane.
 /*
 s32 func_80073DE4(Actor *p0, s32 arg1) {
     s32 t;
@@ -657,6 +684,10 @@ s32 func_80073DE4(Actor *p0, s32 arg1) {
     return 1;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80073DE4);
+
+
+
+
 
 
 
