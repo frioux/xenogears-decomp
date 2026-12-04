@@ -1776,6 +1776,19 @@ void FieldScriptSetCameraRotation(void) {
 // and 's32 argIndex' permutations are byte-identical (rounds 553/487), s16 du/dv
 // is wrong shape (93.62), block barriers reach only a two-way hand-out. Purely an
 // allocno-ranking tie now - do not re-hunt without a new lever.
+// Round 640: re-parked a NEW body. Round 601's 98.44% / 708 bytes was 4 bytes OVER retail (177 vs 176 insns) because
+// cc1 hoisted the first 'li a0,1' into the entry block and left a 'nop' in the jal slot, so it could never link.
+// The lever [c-a-do-while-around-the-argument-reads-keeps-the-li-at-its-jal] fixes exactly that: wrapping the
+// two FieldScriptVMGetInstructionArgumentS16(1)/(3) reads in one 'do { ... } while (0)' pins the constant at the
+// call, maspsx fills the slot, and the body is retail's EXACT 176 insns / 704 bytes / 0x2C0 at 97.87% (the fuzzy
+// number falls, the body is the closer one - a wrong-size body can never link). Retail's slot after the first jal
+// reads 'jal / li a0,1 / li a0,3 / sll / jal / sra s4' and ours now does the same.
+// Residual, ONE thing only: a four-way callee-saved rotation. Retail s0=pBounds s1=pData s2=pPrev s3=pCur
+// s4=du; ours s0=pBounds s1=pPrev s2=pCur s3=du s4=pData. Every differing line is that rename, plus the
+// prologue's 'addiu sp,sp,-56' sitting one slot later. Try the levers next, not the permuter: the three-way
+// rotation class is closed when the loser needs a floor_log2 step, and every source permutation measured so far
+// (declaration order rounds 553/487, s32 argIndex, s16 du/dv = wrong shape 93.62, dead if/else around the tail
+// byte-identical, do-while around a read at the pre-barrier body 96.59) leaves it.
 /*
 void func_8008B5D4(void) {
     FieldActorModelData* pModel;
@@ -1802,8 +1815,10 @@ void func_8008B5D4(void) {
     pCur = pModel->pPrimitiveBuffers[ctx];
     pPrev = pModel->pPrimitiveBuffers[(ctx + 1) & 1];
     pData = pBounds->pCommands;
-    du = FieldScriptVMGetInstructionArgumentS16(1);
-    dv = FieldScriptVMGetInstructionArgumentS16(3);
+    do {
+        du = FieldScriptVMGetInstructionArgumentS16(1);
+        dv = FieldScriptVMGetInstructionArgumentS16(3);
+    } while (0);
     for (i = pBounds->numCommands; i > 0; i--) {
         w = *pData;
         code = w & 0xFF;
@@ -1866,6 +1881,8 @@ void func_8008B5D4(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008B5D4);
+
+
 
 
 
@@ -3407,6 +3424,13 @@ void FieldStreamStartImage(void) {
 // not do while value is live after the mask - in every placement tried (rounds 322/323/420/435/462
 // and this one) it prefers the non-destructive mask. Preset screened by earlier rounds: 2.6.0 86.97,
 // cdk 89.74, -O3 94.74. Park: u16 body below at 94.74 / 480.
+// Round 640: re-measured the u16 park 94.74 / 480 (retail 484, ONE instruction short) and tried the
+// last spelling the lever left: an explicit copy local ('int value; u16 raw; raw = value;
+// g_FieldStreamType = raw; type = value & 0xF; g_FieldStreamFlags = raw & 0xC0;') 90.16 / 476 -
+// cc1 still masks non-destructively into a fresh register and reorders the raw store to the last
+// store slot, so the 'move v1,v0' before the mask is unreachable this way too. That exhausts the
+// shapes named in levers.md 'cc1-will-not-mask-destructively-on-a-call-result-while-the-value-is-
+// still-live'; presets screened (2.6.0 86.97, cdk 89.74). Park: u16 body at 94.74 / 480.
 /*
 void func_8008EC30(void) {
     u16 value;
@@ -3461,6 +3485,8 @@ void func_8008EC30(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008EC30);
+
+
 
 
 
