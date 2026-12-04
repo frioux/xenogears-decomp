@@ -202,17 +202,26 @@ void BattleInitItemInventoryAndConditionMasks(void) {
 // register name). Residual = three allocator placements, each already closed either by
 // arithmetic on retail's own stream or by a measured probe:
 // (1) the loop's caller-saved rotation - retail count=$a0, temp i*0x170=$a1, p=$a2;
-// ours temp=$a0, p=$a1, count=$a2. temp and p are block-local (local-alloc hands them
-// out in its scan order) and count is loop-carried (global-alloc), so the rotation is
-// local-alloc's scan start, not a priority quotient a spelling can move; lever
-// a-whole-caller-saved-rotation-in-a-counting-loop records this function.
+// ours temp=$a0, p=$a1, count=$a2. CORRECTS the older note here: p (pseudo 77, 20 refs
+// over 34 insns = 2.353) and the temp (84, 6/6 = 2.0) are NOT block-local - both sit in
+// the 14-entry global allocno list, ranked above count (73, 19 refs over 63 insns =
+// 1.206) and below max (87, 16/20 = 3.2) and cur (88, 16/18 = 3.556), and -dg's order
+// `88 87 77 84 73 74 136 86 72 135 137` is strictly monotone in
+// floor_log2(refs)*refs/live, so this is the global quotient, not local-alloc's scan
+// start. Retail's count in $a0 needs a quotient over cur's 3.556, i.e. a live range
+// under 21 insns at 19 refs on a counter retail's own loop carries over 63: 2.95x, park
+// (a-a-near-miss-allocno-quotient's 2x rule).
 // (2) the tail's callee-saved mirror - retail limit=$s0 / drop=$s1 / arg0=$s2; ours
-// arg0=$s0 / drop=$s1 / limit=$s2. -dl gives arg0 6 refs over 97 insns (0.495) against
-// limit 3 over 34 (0.353); retail's order needs limit two references higher (two more
-// instructions than retail's 536 bytes) or arg0's live range under 61 of its 97.
+// arg0=$s0 / drop=$s1 / limit=$s2. Same dump: flags 0.5 -> $v1, arg0 (72, 6 refs over 97)
+// 0.124 -> $s0, drop (135, 3/25) 0.12 -> $s1, limit (137, 3/34) 0.088 -> $s2, monotone;
+// retail needs limit handed out before arg0, i.e. limit's live range under 24 insns,
+// while retail's own `li s0,0xa` .. `slt v0,v0,s0` spans the rand call (37 insns).
 // (3) the three mfhi/mflo read-backs - retail reads them in place (mflo v1), 2.7.2
-// writes a reload scratch (mflo t1); lever
-// a-27x-mflo-destination-is-a-reload-scratch-not-an-allocno.
+// writes a reload scratch (mflo t1). PROVEN on this body by -da -dl: the copies print as
+// `(insn 333 ... (set (reg:SI 9 t1) (reg:SI 65 lo)) -1 (nil))` and `(insn 336 ...
+// (reg:SI 64 hi)) -1 (nil))`, numbered past the function's own stream (it ends at 300)
+// with no generating insn, so they are reload's, not allocnos; lever
+// f-a-27x-mflo-destination-is-a-reload-scratch-not-an-allocno.
 // Measured dead over rounds 426/556/565/576, do not repeat: i declared before count;
 // max/cur hoisted to function scope; max/cur assignment order (cur first); u8 drop;
 // base-first &g_BattleCurWorkBlock->slots[i] (97.70 - it also loses retail's
@@ -227,11 +236,12 @@ void BattleInitItemInventoryAndConditionMasks(void) {
 // 99.64, BattleDecrementGearPartUse 99.79, BattleInitItemInventoryAndConditionMasks
 // 99.38, BattleSetCommandCodeForSlotKindFlag 99.96, only BattleResetActorStats and
 // BattleSetActorScaledHp stay 100.00), so the preset switch that would fix (3) is not
-// available for this file. Re-measured unchanged in rounds 576/614/641: 97.74% / 536
-// bytes / 134 insns. Both residual levers were re-read this round and agree: the
-// rotation is 2.6.0-vs-2.7.2 allocno order (a-whole-caller-saved-rotation-in-a-counting-loop)
-// and the mflo destinations are reload scratch under 2.7.2
-// (f-a-27x-mflo-destination-is-a-reload-scratch-not-an-allocno). permute.sh cannot
+// available for this file. Re-measured unchanged in rounds 576/614/641/662: 97.74% / 536
+// bytes / 134 insns, and -O3 measures the same 97.74 while -G0 does not compile. The
+// two older half-verdicts this note used are replaced by the -da/-dl dump above: the
+// rotation is the global allocno quotient (a-a-near-miss-allocno-quotient /
+// a-lreg-dump-gives-the-), not a-whole-caller-saved-rotation-in-a-counting-loop, and
+// the mflo destinations are reload scratch under 2.7.2. permute.sh cannot
 // help this body: its randomizer rejects it before the first candidate ("conversion to
 // non-scalar type requested" from the randomized base), while the parked base.c compiles
 // clean under the unit's own cc1, so the casts are what the randomizer chokes on.
@@ -296,6 +306,8 @@ void func_8009B46C(u16* arg0) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc19_b", func_8009B46C);
+
+
 
 
 
