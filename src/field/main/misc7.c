@@ -584,11 +584,11 @@ extern int func_8007B1C4(int x, int z, int walkmeshId, SVECTOR* pOut, VECTOR* pN
 extern int FieldGetVec2Angle(IVEC3* pVec);
 extern long FieldGetVec2Magnitude(long, long);
 
-// Best attempt: 97.99%, 1896 bytes against retail's 1900 (one instruction short), 474 insns,
-// frame 0xC0 and the saved set exact, 141 differing lines: the body is instruction-identical
-// apart from one mirrored callee-saved pair (retail keeps frameCount in $s2 and arg3 in $s3;
+// Best attempt: 99.24%, 1896 bytes against retail's 1900 (one instruction short), 474 insns,
+// frame 0xC0 and the saved set exact, 93 differing lines. All but the walkmesh loop are register
+// rotations off one mirrored callee-saved pair (retail keeps frameCount in $s2 and arg3 in $s3;
 // gcc 2.7.2 gives arg3=$s2 / frameCount=$s3, and the case-1 xDelta/zDelta pair follows:
-// retail $s5/$s4, ours $s2/$s0).
+// retail $s5/$s4, ours $s3/$s1); the loop's residue is the missing preheader copy, below.
 // TWO LEVERS ALREADY BOUGHT (do not re-derive):
 // - THE REBUILD-EXIT TAIL STORE ORDER IS SPELLABLE (96.45 -> 97.91): write
 //   scriptFlags.flags &= ~0x10000; flags &= ~0x200000; and scriptInstructionPointer += 0xD
@@ -683,6 +683,20 @@ extern long FieldGetVec2Magnitude(long, long);
 // What to try next: force the call's third argument into a pseudo of its OWN so loop.c records it as a
 // mult-1/add-0 giv (the round-497 'u8 idx = i' trick needs a width change here, and a 32-bit copy is
 // coalesced away). A truncating type on walkmesh itself costs the sll/sra retail does not have.
+// ROUND 658 (this lane): re-measured 99.24% / 1896 bytes / 474 insns (retail 1900 / 475), 93 diff
+// lines - the file already carried the zDelta/walkmesh-reuse body, so that number is live, not stale.
+// NEW MEASUREMENT OF THE MISSING INSTRUCTION: retail's a2 is a loop giv, and the giv's FORM is what
+// we cannot reach. Retail = 'move a2,s1' in the PREHEADER (0x29B34) + 'move a2,s1' in the bnez delay
+// slot (0x29B90), i.e. init + mult-1/add-0 update, so loop.c reduced the call's third value to the biv.
+// Ours = one 'move a2,s1' at the loop HEAD (the bnez target, 0x2330) and 'addiu s0,s0,8' in the slot.
+// Two shapes measured dead this round: a SECOND lockstep biv ('for (walkmesh = 0, i = 0; ...;
+// walkmesh++, i++)' passing i) puts the copy in the right PLACES (preheader + latch) but as
+// 'addiu s2,s2,1' with its own register, i.e. two bivs gcc never combines -> 98.23% / 1904 / 476;
+// a copy in the body ('i = walkmesh;' at the loop top, before and after the increment) is coalesced
+// away entirely and returns the identical 99.24 / 474. A second permuter run (1047 iterations,
+// base=368 best=368, 3 min) found nothing, so this is not a spelling the permuter can reach.
+// What to try next: a second pseudo that survives coalescing (different width or a use that makes it
+// live separately) so loop.c turns it into a giv instead of a biv; nothing in this unit's C shows one.
 /*
 void func_80099214(void) {
     VECTOR normals[4];
@@ -813,6 +827,8 @@ walk:
     g_FieldScriptVMStopFlag = 1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc7", func_80099214);
+
+
 
 
 
