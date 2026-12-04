@@ -1579,6 +1579,10 @@ typedef struct {
 // surplus instruction makes the g_FieldActors base land in $a0 where retail has $a1.
 // R641: unparked and re-measured LIVE at 97.16% / 1436 bytes / 359 insns (retail 1432 / 358), unchanged. Two new carrier spellings measured, both worse: (D) a 's16 deltaVy' assigned from the difference with 'delta.vy = deltaVy' and the angle reading deltaVy (the narrowing done before the calls, which is what retail's early 'sll a0,a0,0x10' / 'sra s0,a0,0x10' pair looks like) = 96.24 / 1448 / 362, and it does NOT reach the SImode-in-a0 shape - cc1 puts the HImode pseudo in $s7, so actorIndex moves to $s8 (the ninth saved register), reproducing R461's (A) exactly; (E) the same with the angle split into 'angle = ... - deltaVy; angle -= 0x800;' is byte-identical to (D). Reading the retail .s settles WHY: retail never reloads delta.vy - it stores the SImode difference with 'sh a0,82(sp)' and keeps it in the CALLER-saved $a0 through the three index chains, narrowing into $s0 in the bnez delay slot - so its delta.vy pseudo has 2 refs (def + angle use) and colors to $s0, while any C local that is also stored into delta.vy has 3 refs and takes a callee-saved register. My body instead reloads with 'lh v0,82(sp)' after the ratan2 call (the +1 instruction). Getting both the store and the register read from ONE two-ref pseudo is the same allocator question R575/R615 recorded; parked at 97.16.
 // PARKED R642 97.16% (1436 bytes / 359 insns vs retail 1432 / 358) - unparked, re-measured LIVE, unchanged from R566/R575/R615/R641. New this round, one measured negative that CLOSES a line of attack: reusing 'angle' as the pre-call carrier ('angle = pTracked[..].rotation.y - track->rotationY; delta.vy = angle;' then '... - angle - 0x800') gives RETAIL'S EXACT SIZE 1432 / 358 at 96.01% with 174 differing lines, but it reaches 358 by DROPPING both halves of retail's truncation (no 'sll a0,a0,0x10' at the def, no 'sra s0,a0,0x10' in the bnez delay slot, 'subu v0,v0,s2' on the untruncated SImode), so it is NOT the same code and its only other residual is a pure pActor<->triMaterial mirror (pActor s1/triMaterial s2 against retail's s2/s1, and it drags distance to s0). 358 insns is therefore reachable but not honestly; do not re-port that body. Also measured and worse: 's32 dy; dy = delta.vy;' right after the delta.vz store, i.e. an explicit SImode carrier of the field (1440 / 360, dy lands in s8 and adds a ninth saved word) - the extend still is not hoisted, confirming R461/R510. Residuals unchanged: the surplus 'lh v0,0x52(sp)' (retail keeps the difference in caller-saved a0 and extends into s0 in the bnez delay slot of the rotation guard, which costs no instruction because both paths need it), the 0x400000 arm's vx/rotation/vz reorg interleave, and the g_FieldActors base landing in a0 where retail has a1. Allocator tie; do not reopen without a new lever.
+// R663: re-measured LIVE at 97.16% / 1436 bytes / 359 insns (retail 1432 / 358), unchanged
+// from R566/R575/R615/R641/R642; the only instruction still against us is the surplus
+// lh v0,82(sp) reload of delta.vy after ratan2, where retail narrows the value it kept in
+// s0 out of a bnez delay slot. No new spelling tried this round beyond R641 (D)/(E).
 /*
 void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     IVEC3 moveVec;
@@ -1711,6 +1715,8 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80082620);
+
+
 
 
 
@@ -2686,6 +2692,15 @@ extern s32 g_FieldActorUpdateComplete;
 // (retail: lh / li / beq / nop) and the tail still gives the zero block after the j. So the a1
 // copy is what pins the li/lh order; the park stays at 96.01.
 // R641: unparked and re-measured LIVE at 96.01% / 276 bytes / 69 insns (retail's exact size and count), unchanged. lever.py 'delay slot nop block order out-of-line reorg' returns only the join-copy and slot-priority levers, neither of which applies (no callee-saved copy, no call in this body). Decoded the residual instead: retail's THIRTEENTH -1 return (the flags&2 arm's beq) keeps its own block at .L80084A34 with a nop slot, while the other twelve put 'addiu v0,-1' in the branch slot and target the epilogue - so retail's RTL had 13 separate return blocks and reorg reduced 12, where ours reduces all 13 uniformly. That is a reorg/jump2 count question with no source handle (the 12 slot fills proved it is not cross-jumping). No new shape tried beyond that reading; the note below stands.
+// R663: re-measured LIVE at 96.01% / 276 bytes / 69 insns (retail's exact size and count),
+// unchanged since R462/R562/R612/R641. One new measured negative: reading the flags-and-4
+// test through pActor (the alias kept only on the flags-and-2 test) = 91.16 / 276 / 69,
+// i.e. byte-identical in score to dropping the alias entirely, so the alias also buys
+// retail's $a0-vs-$a1 second flags load and not just the lh/li order. Restating the
+// residual as a symmetry: both bodies are 69 insns because retail slot-fills the ZERO
+// return (beqz plus move v0,zero) and leaves its 13th -1 block out of line at .L80084A34,
+// while this body slot-fills the 13th -1 (beq plus li v0,-1) and leaves the zero block out
+// of line - one reorg block-placement swap with no size cost and no source handle.
 /*
 int func_8008492C(ActorData* pActor) {
     ActorData* new_var;
@@ -2730,6 +2745,8 @@ int func_8008492C(ActorData* pActor) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008492C);
+
+
 
 
 
