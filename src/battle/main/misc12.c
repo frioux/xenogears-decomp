@@ -46,7 +46,7 @@
 #define BATTLE_TARGET_FLAGS_BOTH_GROUPS 0x2000 // no group narrowing
 #define BATTLE_TARGET_FLAGS_GIVEN_SLOT 0x4000 // arg2's slot and nothing else
 #define BATTLE_TARGET_FLAGS_SINGLE_TARGET 0x8000 // one slot out of the eligible ones
-// The directions a slot menu moves in: func_80084854's mode, one pulse-triangle
+// The directions a slot menu moves in: BattleFindTargetSlotInDirection's mode, one pulse-triangle
 // indicator byte per direction in BattleRunTargetSlotSelection.
 #define BATTLE_TARGET_DIRECTION_COUNT 4
 // No event at all: the value g_BattleMenuEvent never holds. BattleRunTargetSlotSelection
@@ -55,7 +55,7 @@
 
 extern u8 g_BattleCurveModes[];
 extern u16 g_BattleCurveValues[];
-// One 0x1C-byte row of the per-slot position table at D_800C3EBE: the slot's x and
+// One 0x1C-byte row of the per-slot position table at g_BattleSlotPositions: the slot's x and
 // y, which the target-selection code compares and feeds to ratan2 as (y, x).
 typedef struct {
     /* 0x00 */ u16 x;
@@ -63,7 +63,7 @@ typedef struct {
     /* 0x04 */ u8 unk4[0x18];
 } BattleUnk1C; // Size: 0x1C
 
-extern BattleUnk1C D_800C3EBE[];
+extern BattleUnk1C g_BattleSlotPositions[];
 extern u8 g_BattleSlotRecords[][BATTLE_ACTOR_SLOT_STRIDE];
 extern u16 g_BattleTargetSlotMask;
 extern u8 g_BattleTargetSlot;
@@ -843,19 +843,19 @@ u32 func_80083948(u8 arg0) {
     if (((BattleActorSlots *)g_BattleCommandQueue)->commandAppended == 0) {
         switch (g_BattleMenuEvent) {
         case 0:
-            ((BattleActorSlots *)g_BattleCommandQueue)->targetSlot = func_80084854(((BattleActorSlots *)g_BattleCommandQueue)->targetSlot, 0);
+            ((BattleActorSlots *)g_BattleCommandQueue)->targetSlot = BattleFindTargetSlotInDirection(((BattleActorSlots *)g_BattleCommandQueue)->targetSlot, 0);
             BattlePlaySoundWithBaseId(0x4C);
             break;
         case 1:
-            ((BattleActorSlots *)g_BattleCommandQueue)->targetSlot = func_80084854(((BattleActorSlots *)g_BattleCommandQueue)->targetSlot, 1);
+            ((BattleActorSlots *)g_BattleCommandQueue)->targetSlot = BattleFindTargetSlotInDirection(((BattleActorSlots *)g_BattleCommandQueue)->targetSlot, 1);
             BattlePlaySoundWithBaseId(0x4C);
             break;
         case 2:
-            ((BattleActorSlots *)g_BattleCommandQueue)->targetSlot = func_80084854(((BattleActorSlots *)g_BattleCommandQueue)->targetSlot, 2);
+            ((BattleActorSlots *)g_BattleCommandQueue)->targetSlot = BattleFindTargetSlotInDirection(((BattleActorSlots *)g_BattleCommandQueue)->targetSlot, 2);
             BattlePlaySoundWithBaseId(0x4C);
             break;
         case 3:
-            ((BattleActorSlots *)g_BattleCommandQueue)->targetSlot = func_80084854(((BattleActorSlots *)g_BattleCommandQueue)->targetSlot, 3);
+            ((BattleActorSlots *)g_BattleCommandQueue)->targetSlot = BattleFindTargetSlotInDirection(((BattleActorSlots *)g_BattleCommandQueue)->targetSlot, 3);
             BattlePlaySoundWithBaseId(0x4C);
             break;
         }
@@ -1166,7 +1166,7 @@ u8 BattleBuildTargetCandidateList(u8 arg0) {
 // The exit test's giv compare prints `%hi/%lo(g_BattleTargetCandidates) + 11` where
 // splat's asm names the same address (0x800C3E9B) D_800C3E9B, so the linked bytes are
 // identical and only objdiff's relocation spelling differs.
-u8 func_80084854(u8 arg0, u8 arg1) {
+u8 BattleFindTargetSlotInDirection(u8 arg0, u8 arg1) {
     u8 result;
     u16 a;
     u16 b;
@@ -1184,8 +1184,8 @@ u8 func_80084854(u8 arg0, u8 arg1) {
     do {
         if (g_BattleTargetCandidates[i] != BATTLE_SLOT_NONE && g_BattleTargetCandidates[i] != arg0) {
             flag = 0;
-            angle = ratan2(D_800C3EBE[g_BattleTargetCandidates[i]].y - D_800C3EBE[arg0].y,
-                           D_800C3EBE[g_BattleTargetCandidates[i]].x - D_800C3EBE[arg0].x);
+            angle = ratan2(g_BattleSlotPositions[g_BattleTargetCandidates[i]].y - g_BattleSlotPositions[arg0].y,
+                           g_BattleSlotPositions[g_BattleTargetCandidates[i]].x - g_BattleSlotPositions[arg0].x);
             switch (arg1) {
             case 0:
                 if ((u16)(angle + 0x200) < 0x400) {
@@ -1212,12 +1212,12 @@ u8 func_80084854(u8 arg0, u8 arg1) {
                 break;
             }
             if (flag != 0) {
-                a = D_800C3EBE[g_BattleTargetCandidates[i]].y;
-                b = D_800C3EBE[arg0].y;
+                a = g_BattleSlotPositions[g_BattleTargetCandidates[i]].y;
+                b = g_BattleSlotPositions[arg0].y;
                 dy = a - b;
                 dist = dy < 0 ? (b - a) * (b - a) : dy * dy;
-                a = D_800C3EBE[g_BattleTargetCandidates[i]].x;
-                b = D_800C3EBE[arg0].x;
+                a = g_BattleSlotPositions[g_BattleTargetCandidates[i]].x;
+                b = g_BattleSlotPositions[arg0].x;
                 dx = a - b;
                 dist += dx < 0 ? (b - a) * (b - a) : dx * dx;
                 if (dist < best) {
@@ -1257,7 +1257,7 @@ void BattleEnsureTargetSlotInCandidateList(u8 arg0) {
 extern void BattleBeginAnimTask(u16);
 extern void BattleApplySlotMaskToEffects(u16);
 extern void BattleUpdateFrame(void);
-extern u8 func_80084854(u8, u8);
+extern u8 BattleFindTargetSlotInDirection(u8, u8);
 s32 BattleSelectTargetSlotLoop(u8 arg0) {
     u8 b;
     u8 m;
@@ -1287,16 +1287,16 @@ s32 BattleSelectTargetSlotLoop(u8 arg0) {
             BattleApplySlotMaskToEffects(BattleSlotBitMask(((BattleActorSlots *)g_BattleCommandQueue)->slot[arg0].targetSlot));
             break;
         case 0:
-            b = func_80084854(b, 0);
+            b = BattleFindTargetSlotInDirection(b, 0);
             break;
         case 1:
-            b = func_80084854(b, 1);
+            b = BattleFindTargetSlotInDirection(b, 1);
             break;
         case 2:
-            b = func_80084854(b, 2);
+            b = BattleFindTargetSlotInDirection(b, 2);
             break;
         case 3:
-            b = func_80084854(b, 3);
+            b = BattleFindTargetSlotInDirection(b, 3);
             break;
         }
         g_BattleMenuEvent = 8;
@@ -1413,7 +1413,7 @@ u16 BattleSelectTargetCandidates(u16 flags, u16 arg1, u8 arg2, u8 arg3, u8 arg4)
     }
     return flags & 0xFFFF;
 }
-extern u8 func_80084854(u8, u8);
+extern u8 BattleFindTargetSlotInDirection(u8, u8);
 extern u8 *g_BattlePulseTrianglePrims;
 u8 BattleRunTargetSlotSelection(u16 arg0, u8 arg1, u8 arg2) {
     s32 i;
@@ -1452,25 +1452,25 @@ u8 BattleRunTargetSlotSelection(u16 arg0, u8 arg1, u8 arg2) {
             state = 2;
             break;
         case 0:
-            best = func_80084854(g_BattleTargetSlot, 0);
+            best = BattleFindTargetSlotInDirection(g_BattleTargetSlot, 0);
             if (BattleMaskHasSlotBit(g_BattleTargetSlotMask, best) != 0) {
                 g_BattleTargetSlot = best;
             }
             break;
         case 1:
-            best = func_80084854(g_BattleTargetSlot, 1);
+            best = BattleFindTargetSlotInDirection(g_BattleTargetSlot, 1);
             if (BattleMaskHasSlotBit(g_BattleTargetSlotMask, best) != 0) {
                 g_BattleTargetSlot = best;
             }
             break;
         case 2:
-            best = func_80084854(g_BattleTargetSlot, 2);
+            best = BattleFindTargetSlotInDirection(g_BattleTargetSlot, 2);
             if (BattleMaskHasSlotBit(g_BattleTargetSlotMask, best) != 0) {
                 g_BattleTargetSlot = best;
             }
             break;
         case 3:
-            best = func_80084854(g_BattleTargetSlot, 3);
+            best = BattleFindTargetSlotInDirection(g_BattleTargetSlot, 3);
             if (BattleMaskHasSlotBit(g_BattleTargetSlotMask, best) != 0) {
                 g_BattleTargetSlot = best;
             }
@@ -1482,7 +1482,7 @@ u8 BattleRunTargetSlotSelection(u16 arg0, u8 arg1, u8 arg2) {
         if (g_BattleMenuEvent != last) {
             last = g_BattleMenuEvent;
             for (i = 0; i < BATTLE_TARGET_DIRECTION_COUNT; i++) {
-                if (func_80084854(g_BattleTargetSlot, i) != g_BattleTargetSlot) {
+                if (BattleFindTargetSlotInDirection(g_BattleTargetSlot, i) != g_BattleTargetSlot) {
                     *(g_BattlePulseTrianglePrims + i + 0xE6) = 1;
                 } else {
                     *(g_BattlePulseTrianglePrims + i + 0xE6) = 0;
@@ -1493,7 +1493,7 @@ u8 BattleRunTargetSlotSelection(u16 arg0, u8 arg1, u8 arg2) {
     return state - 1;
 }
 u32 BattleActorPosXGreaterThan(u8 arg0, u8 arg1) {
-    return D_800C3EBE[arg0].x > D_800C3EBE[arg1].x;
+    return g_BattleSlotPositions[arg0].x > g_BattleSlotPositions[arg1].x;
 }
 void BattleClearSlotCurveState(void) {
     s32 i;

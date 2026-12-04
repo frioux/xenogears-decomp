@@ -101,7 +101,7 @@ extern u8 g_BattleSlotDisplayInitialized;
 extern u8 g_BattleSlotFlags[];
 extern u8 D_800C3EB5[];
 extern u8 D_800D301D[];
-extern u8 D_800C3EBE[];
+extern u8 g_BattleSlotPositions[];
 extern u8 D_800C3EC0[];
 extern u8 *g_BattleSlotParamTable;
 extern u8 D_800C48EC[];
@@ -1775,7 +1775,7 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
     do { } while (0);
     ofsB = (u8)arg1 * 0x1C;
     do { } while (0);
-    *(u16 *)(D_800C48EC + 0) = *(u16 *)(D_800C3EBE + ofsA);
+    *(u16 *)(D_800C48EC + 0) = *(u16 *)(g_BattleSlotPositions + ofsA);
     *(u16 *)(D_800C48EE + 0) = *(u16 *)(D_800C3EC0 + ofsA);
     D_800C48F0[0] = 0;
     for (i = 1; i < 8; i++) {
@@ -2090,10 +2090,10 @@ void func_80087EDC(u8 arg0, u8 arg1) {
     g_BattleSlotRecords[ofs] = rec;
     D_800D301D[(g_BattleSlotRecords[ofs] + sel) << 2] |= BattleSlotBitMask(D_800C3EB5[ofs]);
     if (arg0 < 3) {
-        *(u16 *)(D_800C3EBE + ofs) = *(u16 *)(g_BattleSlotParamTable + (g_BattleSlotRecords[ofs] * 0x20 + D_800C3EB5[ofs] * 4) + 4);
+        *(u16 *)(g_BattleSlotPositions + ofs) = *(u16 *)(g_BattleSlotParamTable + (g_BattleSlotRecords[ofs] * 0x20 + D_800C3EB5[ofs] * 4) + 4);
         *(u16 *)(D_800C3EC0 + ofs) = *(u16 *)(g_BattleSlotParamTable + (g_BattleSlotRecords[ofs] * 0x20 + D_800C3EB5[ofs] * 4) + 6);
     } else {
-        *(u16 *)(D_800C3EBE + ofs) = *(u16 *)(g_BattleSlotParamTable + (g_BattleSlotRecords[ofs] * 0x20 + D_800C3EB5[ofs] * 4) + 0x10);
+        *(u16 *)(g_BattleSlotPositions + ofs) = *(u16 *)(g_BattleSlotParamTable + (g_BattleSlotRecords[ofs] * 0x20 + D_800C3EB5[ofs] * 4) + 0x10);
         *(u16 *)(D_800C3EC0 + ofs) = *(u16 *)(g_BattleSlotParamTable + (g_BattleSlotRecords[ofs] * 0x20 + D_800C3EB5[ofs] * 4) + 0x12);
     }
 }*/
@@ -2244,10 +2244,10 @@ void func_800881B8(s32 arg0, s32 arg1) {
     } while (0);
     D_800D301D[(g_BattleSlotRecords[ofsA] + sel) << 2] = 1;
     if (slot < 3) {
-        *(u16 *)(D_800C3EBE + ofsA) = *(u16 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 8 + 0x100);
+        *(u16 *)(g_BattleSlotPositions + ofsA) = *(u16 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 8 + 0x100);
         param = *(u16 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 8 + 0x102);
     } else {
-        *(u16 *)(D_800C3EBE + ofsA) = *(u16 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 8 + 0x104);
+        *(u16 *)(g_BattleSlotPositions + ofsA) = *(u16 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 8 + 0x104);
         param = *(u16 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 8 + 0x106);
     }
     *(u16 *)(D_800C3EC0 + ofsA) = param;
@@ -2311,7 +2311,7 @@ void BattleAllocCharSlot(u8 arg0) {
     g_BattleCharSlotUsage[(g_BattleSlotRecords[ofs] + 0x10) << 2] = 1;
     // the param table holds one 8-byte row per character slot
     stride = 8;
-    *(u16 *)(D_800C3EBE + ofs) = *(u16 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofs] * stride + 0x100);
+    *(u16 *)(g_BattleSlotPositions + ofs) = *(u16 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofs] * stride + 0x100);
     *(u16 *)(D_800C3EC0 + ofs) = *(u16 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofs] * stride + 0x102);
 }
 

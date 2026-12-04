@@ -91,7 +91,7 @@ struct BattleModelNode {
     /* 0x78 */ BattleBlock *p78;
 }; // Size: 0x7C
 
-// One 0x1C-byte row of the per-slot position table at D_800C3EBE: x at +0, z at
+// One 0x1C-byte row of the per-slot position table at g_BattleSlotPositions: x at +0, z at
 // +2 and the height y at +4 (misc12.c reads the first two of a row as a 2D pair).
 typedef struct {
     /* 0x0 */ u16 x;
@@ -100,7 +100,7 @@ typedef struct {
     /* 0x6 */ u8 unk6[0x16];
 } BattleSlotPosition; // Size: 0x1C
 
-extern BattleSlotPosition D_800C3EBE[];
+extern BattleSlotPosition g_BattleSlotPositions[];
 
 // Current frame published to the rest of the battle code.
 typedef struct {
@@ -632,7 +632,7 @@ void BattleSetBlockSlotCommand(u8 *pPool, s32 index, u8 unk2, u8 unk3, s16 x, s1
 // leaves arm 2 (`lw a1,4(v0)`, retail's too) unchanged. What is left, all named:
 //  (1) the SEVEN-instruction targetY/pos[1] pair: retail holds the target height in
 //      $a0 and the minuend pos[1] in $v1 (`lhu a0,12(s5)` .. `subu v1,v1,a0`), this
-//      body swaps them in BOTH the actor arm and the D_800C3EBE arm, which also moves
+//      body swaps them in BOTH the actor arm and the g_BattleSlotPositions arm, which also moves
 //      `move s2` into the targetZ `bltz` delay slot instead of before the `lh`.
 //      MEASURED DEAD: hoisting the target height above the `if (pActor != NULL)` as an
 //      s32 local collapses retail's two `lhu 12(s5)` into one (96.29 / 2116 / 209
@@ -775,9 +775,9 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
                     y = (u16)pSprite->pos[1] - (u16)pBlock->targetY;
                     z = (u16)pSprite->pos[2];
                 } else {
-                    x = D_800C3EBE[pBlock->targetX].x;
-                    y = D_800C3EBE[pBlock->targetX].y - (u16)pBlock->targetY;
-                    z = D_800C3EBE[pBlock->targetX].z;
+                    x = g_BattleSlotPositions[pBlock->targetX].x;
+                    y = g_BattleSlotPositions[pBlock->targetX].y - (u16)pBlock->targetY;
+                    z = g_BattleSlotPositions[pBlock->targetX].z;
                 }
                 if (pTween->targetZ >= 0) {
                     pTarget = g_BattleActors[pTween->targetZ];
@@ -787,9 +787,9 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
                         y = ((s16)y + pTargetSprite->pos[1] - pTween->targetY) / 2;
                         z = ((s16)z + pTargetSprite->pos[2]) / 2;
                     } else {
-                        x = ((s16)x + D_800C3EBE[pTween->targetZ].x) / 2;
-                        y = ((s16)y + D_800C3EBE[pTween->targetZ].y - pTween->targetY) / 2;
-                        z = ((s16)z + D_800C3EBE[pTween->targetZ].z) / 2;
+                        x = ((s16)x + g_BattleSlotPositions[pTween->targetZ].x) / 2;
+                        y = ((s16)y + g_BattleSlotPositions[pTween->targetZ].y - pTween->targetY) / 2;
+                        z = ((s16)z + g_BattleSlotPositions[pTween->targetZ].z) / 2;
                     }
                 }
             } else {

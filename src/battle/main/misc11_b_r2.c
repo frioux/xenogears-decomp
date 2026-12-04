@@ -42,7 +42,7 @@ extern void HeapFree(void *pMem);
 extern void bzero(void *p, s32 n);
 extern u8 *g_BattlePulseTrianglePrims;
 extern u8 g_BattleCommandCharIndex;
-extern u8 func_80084854(u8 arg0, u8 arg1);
+extern u8 BattleFindTargetSlotInDirection(u8 arg0, u8 arg1);
 extern void func_80093B08(u8 arg0);
 extern u16 BattleSlotBitMask(u8 arg0);
 extern void BattleBeginAnimTask(u16 arg0);

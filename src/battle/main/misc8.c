@@ -51,7 +51,7 @@ typedef struct {
 } BattleSlotFlag; // Size: 0x8
 
 // Per-slot tag record: tag at +0, flag byte at +3, the slot's position at +0xA
-// (D_800C3EBE is this +0xA, declared as the x/y row misc12.c reads).
+// (g_BattleSlotPositions is this +0xA, declared as the x/y row misc12.c reads).
 typedef struct {
     /* 0x0 */ u8 tag;
     /* 0x1 */ u8 unk1[2];
