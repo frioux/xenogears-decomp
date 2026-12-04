@@ -1152,6 +1152,14 @@ extern void BattleSnapActorToGround(BattleActor *);
 //   incremented index in a register the loop test cannot use, +3 net.
 // So the scan's +4 is reachable only by a source that blocks the forward AND keeps the other
 // three holes; with the register hand-out also unreachable (above) this function is a park.
+// ROUND 632 re-measured 90.05% / 2400 bytes / 600 insns (park live, still compiles). One more spelling on
+// the mode hole, byte-identical to the parked body:
+//   mode = (u_int)(pActor->flags4A & 0x4) < 1;   (the unsigned compare that would give retail's sltiu)
+// cc1 still canonicalises it into the retail-absent `srl 2 / xori 1 / andi 0x1`, because the result is
+// materialised in HImode (mode is s16) and gcc then PROVES the range. That is also why ours has no sll/sra
+// sign-extension pair before the call where retail has one (ours is -2 there, +4 at the scan), so the
+// sltiu + sll/sra shape is not reachable from a comparison spelling here: retail's mode pseudo reached
+// global-alloc with an unproven HImode range. 90.05% is this function's park.
 /*
 void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23ModelBuffer *pModelBuffer, s16 arg4,
                    s16 arg5, s16 arg6, s16 arg7, s16 *pSpawnPos) {
