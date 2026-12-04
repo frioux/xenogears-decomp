@@ -489,6 +489,30 @@ s32 func_80077E68(s32 index) {
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80077E68);
 
 
+// ROUND 654 re-measured the stored body (95.49% / 1060 bytes = retail's exact size) and closed
+//   two more routes, each measured:
+//   - THE TYPED PATH-FRAME ARRAY LEVER THAT CLOSED misc5_b's func_8007C7D8 DOES NOT APPLY HERE.
+//     Writing the six tail stores through `extern SVECTOR g_WorldMapPathFrameVectors[]
+//     __asm__("g_WorldMapPathFrame");` (g_WorldMapPathFrameVectors[1].vx/.vy/.vz then
+//     [0].vx/.vy/.vz, same three do-while pairs) measures 92.52% / 1048 bytes / 262 insns, 3
+//     short. Retail's tail is SIX separate scalars, one `lui at,%hi(D_...)` per lh, which is the
+//     opposite of misc5_b's shared base, so the D_ scalars are the correct shape here and the
+//     tail residual stays one thing: where the two call-argument copies sit (see (3)).
+//   - case 0's arg-copy hoist IS reachable: with the do{}while(0) after `p->state = p->state + 1;`
+//     REMOVED, sched2 hoists `li a0,8 / ori a1,s1,0xa0 / move a2,zero` to the arm head exactly as
+//     retail does and keeps `li v0,-0x20D` late, but the state++ pair then sinks below the
+//     g_WorldMapCameraTarget load: 94.96% / 1060 / 262 insns / 75 differing lines. A barrier
+//     between `p->unk58 = 0x80;` and `p->state = p->state + 1;` instead is 93.71 / 84 lines. One
+//     barrier buys the store positions and loses the arg hoist, the other way round is 93.71, so
+//     the two are exclusive from source; the barrier (95.49) is kept.
+//   - entry: the do{}while(0) before `p->unk54 = grid;` is the only spelling that keeps retail's
+//     lw/sra/sll/addu/sw order and it costs the register family (retail grid=$v0, base=$a0,
+//     shifted=$v1; this body grid=$v1, base=$v0, shifted=$a0). WITHOUT the barrier, or with
+//     `pPoint = &g_WorldMapCameraPathPoints[grid = p->unk50 >> 12];`, the family IS retail's
+//     (`lw v0 / lui v1 / sra v0 / sw v0,84 / sll v0 / addu a0,v0,v1`) but the sw moves above the
+//     sll: 94.83% / 70 differing lines with the case-0 barrier kept, 94.30% / 70 with both
+//     removed. So on this function judge by the differing-line count and the instruction diff,
+//     not by objdiff's fuzzy number.
 // ROUND 636 re-measure (un-parked, whole first diff read): still 95.49% / 1060 bytes, i.e.
 //   the note below is honest, not a stale-object reading. NEW this round, all dead:
 //   - PRESET is settled, do not re-screen: try_flags --sweep over gcc {2.6.0, 2.7.2-cdk,
