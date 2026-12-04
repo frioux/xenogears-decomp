@@ -774,19 +774,43 @@ extern u8 g_FlagTimerWorkListAdds;
 extern void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry);
 extern void func_80024730(AnimTask* pAnimTask);
 
-// ROUND 606 re-screen (un-parked, compiled alone, measured): 85.47% / 1100 bytes / 275 insns, unchanged,
-//    so the long note below the stub is not stale and the missing eighth callee-saved register is still the whole
-//    residual. lever.py 'dead load saved register allocator tie' returns only register-choice levers
-//    (a-dead-load-emitted-but / a-short-temp-merged-into-a-reused-scratch / a-named-scaled-index-local);
-//    the first is the one this park already exhausted (its 'find the call that consumed it' has no
-//    candidate: the read is dead everywhere) and the other two need an extra source use, which
-//    reintroduces an instruction retail does not have. Do not spend another lane on it without a NEW
-//    spelling for the dead pTarget->pVramData read.
+// ROUND 639 park at 89.50% -- retail 1108 bytes / 277 insns, this body 1108 / 277, and the
+//   instruction MULTISET is now IDENTICAL to retail's (only the branch offsets differ, from the
+//   base address). The residual is register RENAMING plus the statement schedule inside the
+//   0xA8/0xAC read-modify-write block (same instructions, different order).
+// THE FIND: retail's eighth callee-saved register comes from the provably DEAD read
+//   `lw $s3,0x24($s0)` - nothing stores +0x24 anywhere. Spelled as the self-copy through a local
+//   (`pVramData = pTarget->pVramData; pTarget->pVramData = pVramData;`) gcc deletes the store but
+//   leaves the load DEAD in a caller-saved register, so no s3 and a 0x38 frame (86.26%). Spelled
+//   as a round-trip through the pAnimPackage PARAMETER --
+//   `pAnimPackage = pTarget->pVramData; pTarget->pVramData = pAnimPackage;` - cse still deletes
+//   the redundant store, but the load's destination is the parameter's allocno, so it lands in s3,
+//   regs_ever_live picks up s3, and the frame grows to retail's 0x40: 89.50% / 1108 / 277,
+//   multiset exact. That is the cheapest remaining win here, and it is what a later lane must not
+//   undo.
+// REAL FIX IN THIS BODY: the 0x3C read-modify-write is `(flags & ~3) | (type & 3)`, not
+//   `(flags & ~4) | (type & 3)` (the old mask ORs the low two flag bits with type's - different
+//   code, and it made gcc materialise -5 where retail shares one -4 between the 0x3C write and the
+//   0xAC write, exactly as retail's t1 does). With `~3` the run of 0x40/0x3C stores also takes
+//   retail's shape: one load of 0x40, retail's `move v1,a0` forwarding copy, no reload. Keeping
+//   the first 0x40 value in a variable (`flags = pTarget->field_0x40;`) is load-bearing: gcc 2.7.2
+//   cse does NOT forward a (mem) equivalence past an intervening store (probed with cc1_probe), so
+//   the bare re-read form reloads.
+// MEASURED, all with the ~3 fix: bare re-read form 86.28 / 1100 / 275 (reload AND no move);
+//   local self-copy 86.26 / 1100 / 275 (multiset exact, no s3); parameter round-trip 89.50 / 1108 /
+//   277 (this body); `pAnimPackage = pTarget->pVramData;` alone 87.11 / 1096 / 274 (delete_
+//   trivially_dead_insns deletes the load); splitting the shared `flags` into two locals 86.28 /
+//   1100 / 275 (reload returns, move lost); chained `flags = pTarget->field_0x40 = (...)` 84.99 /
+//   1096 / 274; pVramData declared first 86.26 (no change); the pair moved after the `flags`
+//   statement 86.26 (no change). Pre-fix measurements kept from earlier rounds: nine declaration
+//   permutations 85.47, -G0 84.35, gcc-2.7.2-psx 82.87, gcc-2.6.0 82.87.
+// PRESET: the unit is XenoGraphics = gcc-2.7.2-cdk -O2 -G8 (gears.toml); do not screen 2.6.0 again.
+// NEXT LANE: only the 0xA8/0xAC block's statement order and the s1/s2 (pSpriteData / savedWorkList
+//   Adds) hand-out are left. Everything that must stay is named above.
 /*
 SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimPackage) {
     AnimTask* pAnimTask;
     SpriteData* pTarget;
-    void* pVramData;
     u8 savedWorkListAdds;
     s32 numDirections;
     s32 type;
@@ -806,10 +830,11 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
     pAnimTask = AnimTaskCreate(numDirections, type, pAnimPackage, 0, pSpriteData->field_0x6C);
     pAnimTask->task1.unk14_1 = 1;
     pTarget = &pAnimTask->spriteData;
-    pVramData = pTarget->pVramData;
-    pTarget->pVramData = pVramData;
-    pTarget->field_0x40 = (pTarget->field_0x40 & 0xFFFE1FFF) | ((numDirections & 0xF) << 13);
-    g_SpriteFlags0x3C(pTarget).flags = (g_SpriteFlags0x3C(pTarget).flags & ~4) | (type & 3);
+    flags = pTarget->field_0x40;
+    pAnimPackage = pTarget->pVramData;
+    pTarget->pVramData = pAnimPackage;
+    pTarget->field_0x40 = (flags & 0xFFFE1FFF) | ((numDirections & 0xF) << 13);
+    g_SpriteFlags0x3C(pTarget).flags = (g_SpriteFlags0x3C(pTarget).flags & ~3) | (type & 3);
     pTarget->field_0x40 = (pTarget->field_0x40 & ~0x1F00) | (pSpriteData->field_0x40 & 0x1F00);
     g_SpriteFlags0x3C(pTarget).flags =
         (g_SpriteFlags0x3C(pTarget).flags & ~8) | (g_SpriteFlags0x3C(pSpriteData).flags & 8);
@@ -868,10 +893,15 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
     func_80024730(pAnimTask);
     g_FlagTimerWorkListAdds = savedWorkListAdds;
     return pTarget;
-}*/
+}
+*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023B84);
 
-// Best attempt: 85.47% (1100 bytes / 275 instructions; retail is 1108 / 277). The residual is
+
+// (SUPERSEDED by the ROUND 639 note above the stub: 89.50%, 1108 bytes / 277 insns, instruction
+// multiset identical to retail's INCLUDING the s3 pair; only register naming and the 0xA8/0xAC
+// statement order still differ.)
+// Best attempt as of round 606 was 85.47% (1100 bytes / 275 instructions; retail 1108 / 277). The residual is
 // retail's EIGHTH callee-saved register and the two instructions its save/restore pair costs, plus
 // the register renaming that follows from it. Retail hands out pSpriteData=s2, pAnimEntry=s7,
 // pAnimPackage=s3, numDirections=s1, type=s5, pAnimTask=s4, pTarget=s0, savedWorkListAdds=s6. This
