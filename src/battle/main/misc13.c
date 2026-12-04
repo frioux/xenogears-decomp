@@ -812,6 +812,7 @@ done:
 //   (base 355 -> 260; both finds were the q*0x78 splits and do not transfer to objdiff).
 //   Presets: gcc-2.6.0 99.23 (the unit cannot switch: BattleBeginActorStatAnimation 93.18,
 //   BattleReleaseCharSlot 92.28, four more at 99.1-99.8), gcc-2.7.2-cdk 89.0, -O3 compile-failed.
+// Round 660 redo: un-parked and re-measured 95.45 / 424 bytes / 106 insns = retail's exact size (the round-636 note's number is current). Residuals unchanged: (1) the callee-saved mirror arg1 in s4 / r in s3 against retail's s3/s4, (2) 'andi a1,s2,0xfffc' one slot early. Nothing new was spelled this round: the dead list below covers the whole spelling space measured over rounds 465-636.
 /*
 s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     s32 y;
@@ -844,8 +845,6 @@ s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     return arg1 + 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086028);
-
-
 
 
 
@@ -2087,6 +2086,7 @@ static inline s32 SlotRecordOffset(s32 slot) {
 //    Round 637 measured dead: 's32 spread = (arg0 >= 3) * 8;' before a two-arm if/else that copies
 //    it into sel - cc1 still if-converts the copy, 94.57 / 716 / 179 (same family as the u8 spread
 //    in the round-582 note); swapping the 'i'/'ofs' declaration order - 95.83, no change.
+// Round 660 redo: un-parked and re-measured 95.83 / 732 bytes / 183 insns = retail's EXACT .size and count (the round-637 note's number is current). ONE new ladder spelling measured and rejected this round: an 's32 spread = (arg0 >= 3) * 8;' temp before a SINGLE-ARM 'sel = 0; if (arg1 < 3) sel = spread;' - cc1 if-converts it too ('sltiu / xori / sll / sltiu / negu / and'), 94.57 / 716 / 179, i.e. the same family as round 637's two-arm copy, so a separate s32 temp does NOT survive as retail's 'move a0,v1' copy-and-branch pair. The 95.83 body (two-arm if/else with both arms assigning sel) is therefore still the best: it is the only spelling that buys retail's four re-form instructions (andi/sll/subu/sll s1), and it pays for them with the extra 'j' into the join.
 /*
 void func_80087EDC(u8 arg0, u8 arg1) {
     s32 ofs;
@@ -2127,8 +2127,6 @@ void func_80087EDC(u8 arg0, u8 arg1) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80087EDC);
-
-
 
 
 
