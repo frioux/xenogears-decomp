@@ -1357,6 +1357,16 @@ s32 WorldMapSetSlotScriptTable(s32 index) {
 // into one per store is byte-identical to the single barrier. So the barrier buys residue (b) and pays residue (a)
 // plus the slot: the two are still one allocation fact. Park.
 // 
+// Round 676 re-measured live: 96.42%, 240 bytes / 60 insns = retail's exact, 8 differing lines, same two residues
+// (constant 0x500000 in a0 vs retail a1; the sw v0,60(v1) one slot late).
+// Two new spellings this round, and the first that reaches retail's a1 register: (1) dropping the cameraHeight
+// local and writing 0x500000 at both sites is WORSE, 93.07 / 8 lines, because the single definition site is what
+// puts the lui up at the CameraTargetZ store; (2) moving the g_WorldMapCameraHeight store BELOW the Z-angle read
+// (so the constant's live range covers that load) DOES hand the constant retail's a1 for both its stores, 89.98 /
+// 10 lines - the store itself then stays at its source position, because sched2 will not hoist a store up past
+// the slot-pointer stores. So the mechanism is confirmed from the store side as well as round 458's load side:
+// a register is decided by live-range overlap alone, and overlap is reachable only by moving one of the two
+// statements. Park.
 /*
 s32 func_800827EC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -1401,6 +1411,8 @@ s32 func_800827EC(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
+
+
 
 
 
