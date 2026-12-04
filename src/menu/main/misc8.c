@@ -585,6 +585,21 @@ void MenuDrawStatTable(s32 arg0, u_char arg1, s32 arg2, s32 arg3) {
 // independently, so the u16 body stays. Round 611 also measured, for the cursor's block:
 // `if (rowCount > 0) { pExtraId = pExtraIds; for (i = 0; ...) }` puts the init after a guard but
 // gcc keeps its own as well (537 insns, 98.26%).
+// Round 653 redo, re-scored first: the stored body is still 98.93% / 2140 / 535, and the diff is
+// ONE named thing - retail's `sw s1,80(sp)` (the masked arg0's spill) sits AFTER the two table
+// bases, right before `move s1,zero`, where ours emits it BEFORE them, and the cursor's `lw` is
+// therefore the first insn of the loop preheader in ours, so reorg fills retail's `nop` with it
+// and it takes $s7 (retail's $s4, the register arg1's raw value vacated) - every other callee-saved
+// name rotates and the function is 1 insn short. So the whole residual is WHERE the two table
+// bases are emitted relative to the front-end code, which needs the bases to be source statements.
+// Measured this round, both against 98.93 / 2140 / 535:
+//  + the bases as source locals `pNameTextureX = &D_801EA584[arg0]; pGlyphIds =
+//    &g_MenuGlyphSjisTable[arg0 * 4];` before the loop (`*pNameTextureX * 4`, `*pGlyphIds` in the
+//    eight u/v stores) -> 95.80% / 2148 / 537: they do move ahead of the spill, but the two extra
+//    instructions and 185 differing lines say the pointer locals cost more than the ordering buys.
+//  + `i = 0; do { } while (0); pExtraId = pExtraIds; for (; i < rowCount; i++)` (split init plus a
+//    block-boundary barrier) -> byte-identical to the stored body, so the empty do-while does not
+//    split a 2.6.0 preheader here (same as the two sound func_8003E04C-family measurements).
 /*
 void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     s32 rowCount;
