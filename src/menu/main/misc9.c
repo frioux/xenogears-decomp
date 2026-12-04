@@ -2763,7 +2763,28 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801E05D0);
    .rodata comes out 4 short: it needs a `[0x188, rodata]` carve before
    main/misc10's [0x18C, .rodata] (the misc10 case at [0x248, rodata] is the
    same fix) AND the 2472-byte body. Do not hunt the last instruction without
-   that carve. */
+   that carve.
+   ROUND 634: LAYOUT QUESTION SETTLED BY MEASUREMENT, and the round-525 reading is
+   the WRONG one. Un-parked this body and built in MATCHING mode: the unit object's
+   .rodata is 0x8C and `objdump -s -j .rodata` shows the two asm tables at +0x00 and
+   +0x30 (12 words each, retail's trailing zero word included) and THIS function's
+   C table THIRD, at +0x60 = retail's jtbl_801C515C address, with 11 words / 0x2C.
+   So an owner's C table lands where its function sits in the file and converting
+   this stub alone does NOT permute the range (round 419 was right); the range is 4
+   bytes short only because the C table lacks retail's twelfth (zero) word, and
+   `culprit.sh menu` starts at the first byte of .text (0x801CC6EA), not inside the
+   blob, i.e. no table moved. Ship condition, both halves still open: the 2472-byte
+   body AND a 4-byte anonymous carve `[0x188, rodata]` (misc9 range shortened to
+   [0xFC, .rodata, main/misc9] ..0x188), exactly the misc10 precedent at 0x248.
+   THE ONE MISSING INSTRUCTION, reconfirmed from the object: the entire body differs
+   from retail only in the prologue's two floated stores (0x38/0x40) and this arm's
+   sunk `li s0,1`; retail's `li s0,1` sits right after the MenuCopyEquipmentToPanel
+   delay slot and gas then pads the `lw g_Menu / lw 0x33C` load hole with the nop,
+   ours sinks the `li` into the hole. NEW DEAD END measured: declaring closeList
+   `u32` with `if ((u8)closeList)` (a QI/SI mode mismatch, which DOES stop the cse
+   merge that kills the closeList-first order) is 97.98 / 2468 / 617 with 140
+   differing lines - sched2 sinks the `li` anyway, so the mode of the flag is not the
+   handle. */
 /*
 void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
     u8 active;
