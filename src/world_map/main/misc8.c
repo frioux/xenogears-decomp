@@ -631,6 +631,13 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_8008390C);
 // take $a0. Retail's $a1 needs the load to stay above the store until AFTER
 // regalloc, which retail's own sched2 then undoes; no source order puts it
 // there. Treat the overlap axis above as unreachable, not as mistried.
+// Round 663 re-measured the body live (96.48, 244 bytes / 61 insns = retail's
+// exact, same 8 lines) and measured one shape the lists above do not hold: the
+// two Z-angle stores written as inline `g_WorldMapViewRotationZ << 12` with no
+// angleZ local, in retail's natural order (both Y stores, then the read).
+// 93.44, 61 insns / 244 bytes, 48 differing lines - the same $a1 family as
+// every other natural-order spelling, so the read's SOURCE POSITION is still
+// the whole-body allocation switch recorded above, not a local fix.
 /*
 s32 func_8008390C(s32 arg0) {
     WorldMapActor *pActor = &g_WorldMapSlots[arg0];
