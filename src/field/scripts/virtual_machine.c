@@ -543,6 +543,14 @@ extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
 // 652 / 163 - gcc then also re-forms the actor pointer per block). All three float the loads to
 // the top of the group and buy nothing, so the tie is real: with the delta load in source order
 // after the field load, retail's exact 8-insn block is out of reach.
+// ROUND 666: dropped the pointer local and wrote the deltas as `*(volatile s32*)((u8*)&g_FieldScreenShakeMode - K)`
+// with `(g_FieldScreenShakeMode & 0x7F)` for the tests: 88.00% / 600 bytes / 150 insns. It proves the
+// shape is forced: (a) gcc never CSEs `&sym - K` into one base, so each of the six delta loads carries
+// its own lui/addiu (retail's shared `-0x16(a2)` needs the pointer local); (b) a NON-volatile mode read is
+// hoisted out of the loop as `lbu`+`andi` into a callee-saved register, so the volatile anchor is
+// mandatory too; (c) with the full two-insn address the volatile delta load DOES land in the
+// `lw a0,%lo(g_FieldActors)` delay slot in all six blocks - reorg cannot move a volatile load into a
+// slot, so retail's placement came from sched2 and the remaining tie is sched2's, not the spelling's.
 /*
 void func_800A24C4(void) {
     u_long unusedFrame[4];
