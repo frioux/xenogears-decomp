@@ -667,7 +667,7 @@ extern RECT D_800ADE9C[];
 //   loop.c hoisting the anchor, and gcc then recomputes less than retail does, not more.
 // - the borders loop's second sprite written through a running-bytes pointer
 //   pSprite2 = (SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0x1EC + sprite2Offset) instead of
-//   'borders.sprites1[i]' + a 0x208 copy source: 65.85 / 1744 / 436. This IS retail's shape
+//   'borders.sprites[0][i]' + a 0x208 copy source: 65.85 / 1744 / 436. This IS retail's shape
 //   (asm F848: s0 = i*0x498 + sprite2Offset, s2 = s0 + sym+0x1EC, then the field stores are
 //   at-triples 'sh v0,g_FieldTextBoxes+0x1F4($at)' with $at = sym + s0, and the sprites2 copy
 //   source is s0 + sym+0x2B4): it removes 10 instructions (the i*0x14 chains) but scores lower.
@@ -743,14 +743,40 @@ extern RECT D_800ADE9C[];
 // Try next: raise the live pressure the way retail does rather than lowering it - the remaining
 // difference is which values win the nine callee-saved registers (retail: index, i, stride, two
 // rect walkers; this body: anchor, anchor+stride, block bases).
+// REDO round 660: 74.90% (NEW BEST), 1780 bytes (retail 1952), 445 instructions (retail 488).
+// The stored body did NOT compile at HEAD - the header renamed 'borders.sprites1[]' to
+// 'borders.sprites[0][]', so this park had been scoring a stale object. Fixed the three
+// 'sprites1[i]' uses to 'sprites[0][i]' and re-measured: 72.15 / 1780 / 445, i.e. the round-657
+// number is confirmed, not stale. Then one measured gain: the four offset counters are declared
+// WITHOUT initializers at the top and assigned just before the borders loop, which is where retail
+// initializes them too (asm F3FC-F438, after SetTile and interleaved with the setRGB0 stores) ->
+// 74.90 / 1780 / 445, same size, +2.75 points. Everything else about the body is unchanged.
+// NAMED RESIDUAL (43 instructions / 172 bytes short): retail rematerialises the anchor
+// 'lui/addiu g_FieldTextBoxes+0xAC' once per block (10 times, after each call) and re-forms
+// 'addiu +delta' then 'addu stride' per use, so a block base costs it 3-4 instructions; this body
+// keeps the CSE'd anchor (sym+0xAC) live in one callee-saved register AND the summed anchor+stride
+// in another for the whole function, so each pointer argument costs a single addiu. Frame 0x68
+// against retail 0x70: retail spills a sixth local (the D_800ADE9C rect walker, slot 0x40) that this
+// body keeps in a register. Call count (32), store count, branch count and every relocation are
+// identical, so this is an allocation/rematerialisation decision, not a missing statement.
+// Measured dead this round (all re-measured live, not stale): folding the anchor into the per-use
+// offsets ('+ 0xC4', '+ 0xD0', '+ 0x3C8', ... instead of '+ 0xAC + delta') = 70.57 / 1752 / 438 -
+// gcc then keeps '&g_FieldTextBoxes[index]' and every use is one addiu, so this is the longhand
+// result again in a different spelling; adding a 'RECT* pSrcRect' walker for rect.x (retail's shape
+// for that one read) = 74.55 / 1792 / 448, four more instructions than retail's and 0.35 lower.
+// Try next: RAISE pressure, do not lower it - every spelling that removed a live pseudo scored
+// lower (this round, rounds 638/639/642/656). Retail's extra live value is the spilled rect walker
+// slot, so a body that genuinely walks the D_800ADE9C rect table in one place and indexes it in
+// another (which is retail's mixture: x from a spilled walker, h from a register walker at +6, y/w
+// from base+i*8) is the untried direction.
 /*
 void FieldTextBoxInitializePrimitives(int index) {
     RECT rect;
     RECT* pRect = &rect;
-    int drawMode1Offset = 0x50;
-    int drawMode2Offset = 0xC8;
-    int sprite1Offset = 0x140;
-    int sprite2Offset = 0;
+    int drawMode1Offset;
+    int drawMode2Offset;
+    int sprite1Offset;
+    int sprite2Offset;
     int i;
 
     // Background
@@ -795,6 +821,10 @@ void FieldTextBoxInitializePrimitives(int index) {
     g_FieldTextBoxes[index].continueArrowTimer = 2;
 
     // Borders
+    drawMode1Offset = 0x50;
+    drawMode2Offset = 0xC8;
+    sprite1Offset = 0x140;
+    sprite2Offset = 0;
     i = 0;
     if (i < 8) {
     bordersLoop:
@@ -809,12 +839,12 @@ void FieldTextBoxInitializePrimitives(int index) {
                     GetTPage(0, 2, 0x280, 0x1F0), pRect);
         SetSprt((SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + sprite1Offset));
         setRGB0((SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + sprite1Offset), 0x80, 0x80, 0x80);
-        g_FieldTextBoxes[index].borders.sprites1[i].clut = GetClut(0x100, 0xF4);
+        g_FieldTextBoxes[index].borders.sprites[0][i].clut = GetClut(0x100, 0xF4);
         SetSemiTrans((SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + sprite1Offset), 1);
-        setUV0(&g_FieldTextBoxes[index].borders.sprites1[i], 0x80, 0xC0);
-        g_FieldTextBoxes[index].borders.sprites1[i].w = D_800ADE9C[i].w;
-        setXY0(&g_FieldTextBoxes[index].borders.sprites1[i], 0x0, 0x0);
-        g_FieldTextBoxes[index].borders.sprites1[i].h = D_800ADE9C[i].h;
+        setUV0(&g_FieldTextBoxes[index].borders.sprites[0][i], 0x80, 0xC0);
+        g_FieldTextBoxes[index].borders.sprites[0][i].w = D_800ADE9C[i].w;
+        setXY0(&g_FieldTextBoxes[index].borders.sprites[0][i], 0x0, 0x0);
+        g_FieldTextBoxes[index].borders.sprites[0][i].h = D_800ADE9C[i].h;
         *(SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x208 + sprite2Offset) =
             *(SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + sprite1Offset);
         drawMode1Offset += 0xC;
@@ -839,6 +869,8 @@ void FieldTextBoxInitializePrimitives(int index) {
     *(POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x3C0) = *(POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x398);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitializePrimitives);
+
+
 
 
 
