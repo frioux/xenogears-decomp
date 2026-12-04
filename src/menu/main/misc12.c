@@ -1151,6 +1151,7 @@ void MenuReadPcFile(char* pName, char* pBuffer, int len) {
 // preheader (before the Vsync), so it lands 3 insns early: 97.36 / 768 / 192, 29 differing lines.
 // The pinned pStat assignment is what puts the address at retail's site, so (a) is a source-order
 // tie between the assignment and the argument copy, not a spelling.
+// Round 659 (redo lane, this tree): un-parked and re-measured 98.39 / 768 / 192 (retail 772 / 193); the round 618 park is exact and still closed. NEW data point: the FIRST permuter run on this function (tools/scripts/permute.sh, 4 min, 1667 iterations, 243 s) returned base=172 best=172, i.e. no random edit of any kind reached the missing instruction, which confirms the residual is not a statement-order, integer-type or temporary knob. Three clusters, unchanged: (a) at the 0x15 site retail puts move a1,zero before the la s0 pair; (b) at the 0x18 read retail puts move a3,zero before the lui/lw of g_ArchiveTable and the slot this body fills with move a3,zero is where retail has the store it lacks; (c) the whole 4-byte gap: retail keeps a real result = 0 store in a LABEL-FREE block while 2.6.0 cse folds it into the return copy at the jump. Rounds 618/619 prove (c) survives only at a merge label and that shape loses retail's j plus one of its two return copies, so the two halves of retail's tail cannot coexist under this cc1. Do not re-probe the boundary family; do not re-run the permuter.
 /*
 s32 func_801E93A0(s32 disc) {
     MenuSectorHeader header;
