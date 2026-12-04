@@ -20,6 +20,10 @@
 // WorldMapUpdateSpriteSetPrims copies into the slot
 #define WORLD_MAP_SPRITE_SET_PARAM_COUNT 14
 
+// 0x1 in a sprite set's flags: WorldMapFindSpriteSet skips every set that does not
+// have it
+#define WORLD_MAP_SPRITE_SET_FLAG_FINDABLE 0x1
+
 // the sprite set slot's tint channels lerp by a step and bounce inside these
 // limits
 #define WORLD_MAP_TINT_RED_MIN 0x40
@@ -42,6 +46,8 @@
 #define WORLD_MAP_TEXTURE_CLUT_VRAM_Y 0x1F0
 #define WORLD_MAP_TEXTURE_CLUT_ROW_WIDTH 0x100
 #define WORLD_MAP_TEXTURE_CLUT_BLOCK_SIZE 0x200
+// the rows of that block LoadImage uploads back once every copy has been faded
+#define WORLD_MAP_TEXTURE_CLUT_UPLOAD_ROW_COUNT 15
 
 // the scale all three axes of a sprite set's mesh get before ScaleMatrix (a half,
 // in the 1.12 form it reads)
@@ -383,7 +389,7 @@ s32 WorldMapUpdateSlotSpriteGroups(s32 arg0) {
         WorldMapDeactivateSpriteGroup(5);
         WorldMapDeactivateSpriteGroup(6);
         WorldMapDeactivateSpriteGroup(7);
-        WorldMapDeactivateSpriteGroup(0xA);
+        WorldMapDeactivateSpriteGroup(10);
         break;
     case 3:
         pActor->command = 0;
@@ -398,9 +404,9 @@ s32 WorldMapUpdateSlotSpriteGroups(s32 arg0) {
         WorldMapDeactivateSpriteGroup(5);
         WorldMapDeactivateSpriteGroup(6);
         WorldMapDeactivateSpriteGroup(7);
-        WorldMapDeactivateSpriteGroup(0xA);
-        WorldMapDeactivateSpriteGroup(0xB);
-        WorldMapDeactivateSpriteGroup(0xC);
+        WorldMapDeactivateSpriteGroup(10);
+        WorldMapDeactivateSpriteGroup(11);
+        WorldMapDeactivateSpriteGroup(12);
         break;
     }
     switch (pActor->state) {
@@ -415,7 +421,7 @@ s32 WorldMapUpdateSlotSpriteGroups(s32 arg0) {
         WorldMapInitSpriteGroupSprites(5, (SVECTOR *)(pScratch + 0xA0), 0);
         WorldMapInitSpriteGroupSprites(6, (SVECTOR *)(pScratch + 0xA0), 0);
         WorldMapInitSpriteGroupSprites(7, (SVECTOR *)(pScratch + 0xA0), 0);
-        WorldMapInitSpriteGroupSprites(0xA, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(10, (SVECTOR *)(pScratch + 0xA0), 0);
         break;
     case 2:
         pActor->y = WorldMapApproachValue(pActor->y, 0xFFE80000, -0x400);
@@ -434,18 +440,18 @@ s32 WorldMapUpdateSlotSpriteGroups(s32 arg0) {
         WorldMapInitSpriteGroupSprites(5, (SVECTOR *)(pScratch + 0xA0), 0);
         WorldMapInitSpriteGroupSprites(6, (SVECTOR *)(pScratch + 0xA0), 0);
         WorldMapInitSpriteGroupSprites(7, (SVECTOR *)(pScratch + 0xA0), 0);
-        WorldMapInitSpriteGroupSprites(0xA, (SVECTOR *)(pScratch + 0xA0), 0);
-        WorldMapInitSpriteGroupSprites(0xB, (SVECTOR *)(pScratch + 0xA0), 0);
-        WorldMapInitSpriteGroupSprites(0xC, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(10, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(11, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(12, (SVECTOR *)(pScratch + 0xA0), 0);
         break;
     case 4:
         pActor->y = WorldMapApproachValue(pActor->y, 0xFFE80000, -0x400);
         *(s16 *)(pScratch + 0xA0) = pActor->x >> 12;
         *(s16 *)(pScratch + 0xA4) = pActor->z >> 12;
         *(s16 *)(pScratch + 0xA2) = pActor->y >> 12;
-        WorldMapInitSpriteGroupSprites(0xD, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(13, (SVECTOR *)(pScratch + 0xA0), 0);
         *(s16 *)(pScratch + 0xA2) = 0;
-        WorldMapInitSpriteGroupSprites(0xE, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(14, (SVECTOR *)(pScratch + 0xA0), 0);
         break;
     }
     x = pActor->x >> 12;
@@ -484,7 +490,7 @@ void WorldMapLoadTextureClut(void) {
     rect.x = 0;
     rect.y = WORLD_MAP_TEXTURE_CLUT_VRAM_Y;
     rect.w = WORLD_MAP_TEXTURE_CLUT_ROW_WIDTH;
-    rect.h = 0xF;
+    rect.h = WORLD_MAP_TEXTURE_CLUT_UPLOAD_ROW_COUNT;
     LoadImage(&rect, (u_long *)pDst);
     DrawSync(0);
     i = 0;
@@ -694,7 +700,7 @@ s32 WorldMapFindSpriteSet(void *pArg, s16 *pOut) {
     s16 i;
 
     for (i = 0; i < g_WorldMapSpriteSetCount; i++) {
-        if ((pEntry->flags & 1) && (result = func_80084DB8(pArg, i)) != 0) {
+        if ((pEntry->flags & WORLD_MAP_SPRITE_SET_FLAG_FINDABLE) && (result = func_80084DB8(pArg, i)) != 0) {
             *pOut = i;
             return result;
         }
