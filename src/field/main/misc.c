@@ -1828,6 +1828,19 @@ void FieldScriptSetCameraRotation(void) {
 // rotation class is closed when the loser needs a floor_log2 step, and every source permutation measured so far
 // (declaration order rounds 553/487, s32 argIndex, s16 du/dv = wrong shape 93.62, dead if/else around the tail
 // byte-identical, do-while around a read at the pre-barrier body 96.59) leaves it.
+// Round 661: NEW BEST 98.30% / 704 bytes / 176 insns = retail's EXACT size (was 97.87 at the same
+// size, round 640). The permuter's one useful find (base=235 best=160, 1860 iterations, 4 min) is a
+// block barrier: wrapping the continue arm's 'pData++' in 'do { pData++; } while (0);' takes the
+// four-way rotation down to a TWO-way swap - pCur now sits in retail's $s3 and pData moves from
+// $s4 to $s2, leaving only pData/pPrev swapped (retail $s1=pData $s2=pPrev, ours $s1=pPrev
+// $s2=pData); differing lines 64 -> 34. So the hand-out IS reachable through pData's live range (the
+// continuing arm is what was pinning its allocno last), not through declaration order. Next lever to
+// try: the same barrier on the second 'pData++' or on the loop-body 'pData += 2' / the inner
+// 'pData += 2' - that is a permuter job from this body, not a hand one.
+// Still open: retail's prologue 'addiu sp,sp,-56' comes before the g_FieldCurActorIndex load, ours
+// after it (independent of the rotation; measured on every body so far).
+// Prior rounds: declaration order (487/553) byte-identical; s32 argIndex byte-identical; s16 du/dv
+// wrong (93.62); do-while around the FIRST argument read 96.59; dead if/else at the tail byte-identical.
 /*
 void func_8008B5D4(void) {
     FieldActorModelData* pModel;
@@ -1863,7 +1876,9 @@ void func_8008B5D4(void) {
         code = w & 0xFF;
         n = w >> 16;
         if (code == 0xC4 || code == 0xC8) {
-            pData++;
+            do {
+                pData++;
+            } while (0);
             continue;
         }
         pData++;
@@ -1920,6 +1935,8 @@ void func_8008B5D4(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008B5D4);
+
+
 
 
 
@@ -3470,6 +3487,13 @@ void FieldStreamStartImage(void) {
 // store slot, so the 'move v1,v0' before the mask is unreachable this way too. That exhausts the
 // shapes named in levers.md 'cc1-will-not-mask-destructively-on-a-call-result-while-the-value-is-
 // still-live'; presets screened (2.6.0 86.97, cdk 89.74). Park: u16 body at 94.74 / 480.
+// Round 661: re-measured the u16 park 94.74 / 480 (retail 484, ONE instruction short). Two more
+// spellings, both byte-identical to the park: (a) 'type = value & 0xF;' BEFORE the raw store (retail's
+// own instruction order: andi v0,v0,0xf then sh v1) -> identical 480, so the emission order of the
+// store against the destructive type mask is not statement order; (b) an explicit 'u16 raw; raw = value;
+// type = value & 0xF; g_FieldStreamType = raw; g_FieldStreamFlags = raw & 0xC0;' -> cc1 coalesces raw,
+// identical 480. Confirms round 640: the missing instruction is retail's pre-mask copy 'move v1,v0' for
+// the raw store, which needs the mask to be destructive on the call result while the raw value is live.
 /*
 void func_8008EC30(void) {
     u16 value;
@@ -3524,6 +3548,8 @@ void func_8008EC30(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008EC30);
+
+
 
 
 
