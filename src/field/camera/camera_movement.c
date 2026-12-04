@@ -345,6 +345,32 @@ void FieldScriptResetCameraMovements(void) {
 //   question; retail's split lhu ... ori is the scheduler's placement under its
 //   own register pressure, plus a full four-arm register permutation (retail
 //   case 0 X/Y/Z = a1/a0/v1 with the From words in t1/t0/a3).
+// ROUND 634: THE 16-BYTE DEFICIT IS CLOSED. Retail's 1620 bytes / 405 insns are
+// reached by one empty `do { } while (0);` after EACH arm's Current-store group
+// (before the `g_CamMovementFlags |= ...` statement in cases 2/3, after it in 0/1):
+// the block boundary pins the flags read-modify-write between the Current and the
+// Delta store groups as retail has it, so the trailing `SCRIPT_READ_U8_REL(1)` load
+// no longer has a flag store to fill its load-delay slot and the nop comes back -
+// one instruction per arm, exactly the whole deficit (measured: 1604 -> 1620 bytes,
+// 401 -> 405 insns).
+// Best LINKABLE body: 77.15% / 1620 bytes / 405 insns (below), every hunk a REGISTER
+// permutation of retail's exact instruction stream, plus the case 2/3 mult/mflo
+// order. What the barrier costs: the divide results now cross a block boundary, so
+// offsetX lands in $s1 (retail $a1) and the case 0 From words move a3/a1/a0 (retail
+// t1/t0/a3); retail's own block has no boundary, so its sched2 put the flag store
+// between the two store groups by itself and kept everything caller-saved.
+// Higher-scoring but UNLINKABLE intermediate: 84.50% / 1608 bytes / 402 insns, the
+// same body with the barrier in case 0/1 only - do not chase that number, it is
+// 12 bytes short and can never match.
+// Also measured this round on the all-barrier body: moving the case 2/3 flags
+// statement ABOVE the Current stores (so its `lhu` stays in the first block, which
+// is retail's order there) is 78.01% / 1636 bytes / 407 insns - two instructions
+// over, so the `lhu` must stay with its store in the second block.
+// Earlier rounds (still valid): two permuter runs PERMUTER_NONE base=304; presets
+// flat (2.6.0 77.19, cdk 62.80, -G0 and -O3 identical); statement order alone is
+// not a lever. NEXT HANDLE: the register permutation on the 1620-byte body - a
+// 3-minute permuter run from THIS body (it now has retail's exact size, so a 0
+// is reachable); the barrier positions are load-bearing and must not be deleted.
 /*
 void FieldScriptStartCameraMovement(void) {
     VECTOR direction;
@@ -372,6 +398,7 @@ void FieldScriptStartCameraMovement(void) {
         g_CamAtMovementCurrent.vx = g_CamAtMovementFrom.vx;
         g_CamAtMovementCurrent.vy = g_CamAtMovementFrom.vy;
         g_CamAtMovementCurrent.vz = g_CamAtMovementFrom.vz;
+        do { } while (0);
         g_CamAtMovementDelta.vx = offsetX;
         g_CamAtMovementDelta.vy = offsetY;
         g_CamAtMovementDelta.vz = offsetZ;
@@ -397,6 +424,7 @@ void FieldScriptStartCameraMovement(void) {
         g_CamAtMovementCurrent.vx = pFrom->vx;
         g_CamAtMovementCurrent.vy = pFrom->vy;
         g_CamAtMovementCurrent.vz = pFrom->vz;
+        do { } while (0);
         g_CamMovementFlags |= FIELD_CAMERA_AT_MOVEMENT_ACTIVE;
         g_CamAtMovementDelta.vx = -(normalized.vx * speed) << 4;
         g_CamAtMovementDelta.vy = -(normalized.vy * speed) << 4;
@@ -424,6 +452,7 @@ void FieldScriptStartCameraMovement(void) {
         g_CamEyeMovementCurrent.vx = pFrom->vx;
         g_CamEyeMovementCurrent.vy = pFrom->vy;
         g_CamEyeMovementCurrent.vz = pFrom->vz;
+        do { } while (0);
         g_CamMovementFlags |= FIELD_CAMERA_EYE_MOVEMENT_ACTIVE;
         g_CamEyeMovementDelta.vx = -(normalized.vx * speed) << 4;
         g_CamEyeMovementDelta.vy = -(normalized.vy * speed) << 4;
@@ -450,6 +479,7 @@ void FieldScriptStartCameraMovement(void) {
         g_CamEyeMovementCurrent.vx = g_CamEyeMovementFrom.vx;
         g_CamEyeMovementCurrent.vy = g_CamEyeMovementFrom.vy;
         g_CamEyeMovementCurrent.vz = g_CamEyeMovementFrom.vz;
+        do { } while (0);
         g_CamEyeMovementDelta.vx = offsetX;
         g_CamEyeMovementDelta.vy = offsetY;
         g_CamEyeMovementDelta.vz = offsetZ;
@@ -464,6 +494,8 @@ void FieldScriptStartCameraMovement(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/camera/camera_movement", FieldScriptStartCameraMovement);
+
+
 
 
 
