@@ -252,6 +252,15 @@ Tried and measured, do not repeat: the old base-first `g_BattleGraphicsWork + of
 // `((s32 *)pOT)[0xC]`, byte-identical.
 // The trailing-statement increment form is the one to keep in mind for any strided battle loop whose
 // offset accumulator and counter land in each other's slots.
+// 94.02% / 804 bytes / 201 insns = retail's exact size and count (0x4074..0x4398), frame 0x30, saves ra+s0-s4 exact. 36 differing lines.
+// NEW, 93.72 -> 94.02 this lane: the LAST loop's counter init must be a STATEMENT BEFORE 'pOT = g_BattleCurOT;' with the head left as 'for (; i < 3; i++)'. Retail emits 'move s0,zero' FIRST in that preheader (before the lui/addiu of g_BattleCurOT and before slotPanelOfs/slotListOfs/slotIdOfs); as a for-init it is emitted last (2 lines).
+// Remeasured and dead, do not repeat (all on this body, 201 insns unless noted):
+// - loop 3 as a gfx POINTER LOCAL ('p = g_BattleGraphicsWork;' then 'p[panelOfs + 0x853D]', arms '(u8 *)(panelOfs + 0x835C) + (s32)p'): 198 insns / 66 lines (loses the loop-invariant dressing retail has).
+// - loop 3 arm base through a named 's32 panelPrimOfs = panelOfs + 0x835C;' local: 198 insns / 49 lines (gcc folds the local away).
+// - loop 3 arm base spelled '(u8 *)(panelOfs + 0x835C) + (s32)g_BattleGraphicsWork' (pointer-last) or base-first '(u32)gfx + (panelOfs + 0x835C)': both instruction-identical to 'panelOfs + 0x835C + (u32)gfx' (36 lines) - the grouping into '(gfx + 0x835C) then + panelOfs' is not spellable from that tree.
+// - loop 6's AddPrim as const-INNER ('(idx * 36 + 0x740) + (s32)gfx'): loop 6's own add and the 0x740 immediate DO become retail's, but gcc then hoists the gfx load above the whole index chain and swaps v1/a1, which costs more elsewhere: 46 lines (fuzzy 94.84, non-monotone - judge by the lines).
+// STILL OPEN, one root: every address whose integer sum carries a constant is grouped as '(gfx + CONST) + idx' where retail has '(idx + CONST) + gfx' (loops 1 and 6 AddPrim: retail 'addiu a1,a1,2312' on the index register with 'addu a1,a1,v0' in the jal slot; loop 3 arms: 'addu a0,s1,s3' then '+a3'). Const-OUTER (what this body holds) is the closest at 36 lines; const-INNER measures 56 lines for loops 1+6 (earlier lane) and 46 for loop 6 alone.
+// Also open: 'li s3,0x835C' sits in loop 2's branch delay slot in retail (first of loop 3's preheader inits) but last in ours; and loop 3 keeps gfx in a3 and the switch value in a0 where ours has a0/a1.
 /*
 void func_80073B64(void) {
     s32 i;
@@ -312,11 +321,12 @@ void func_80073B64(void) {
         statOfs += 0xC80;
     }
 
+    i = 0;
     pOT = g_BattleCurOT;
     slotPanelOfs = 0;
     slotListOfs = 0x818;
     slotIdOfs = 0;
-    for (i = 0; i < 3; i++) {
+    for (; i < 3; i++) {
         if (g_BattleSlotActorIds[slotIdOfs] != BATTLE_SLOT_CHARACTER_NONE) {
             BattleAddPrimListToOT((u8 *)(slotListOfs + (u32)g_BattleGraphicsWork), 1,
                                   g_BattleDisplayState->unk83);
@@ -335,6 +345,8 @@ void func_80073B64(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80073B64);
+
+
 
 
 
