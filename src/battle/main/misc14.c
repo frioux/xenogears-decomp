@@ -116,6 +116,9 @@ extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 extern void BattleSetupLinearMove(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
 extern s32 BattleMaskHasStatusBit(s32 mask, u8 idx);
 extern u8 g_BattlePrimStartIndex;
+// Array alias of the same storage: the scalar's & folds to the global at every use,
+// so only an array keeps a real pseudo whose address can be formed once.
+extern u8 g_BattlePrimStartIndexBytes[] __asm__("g_BattlePrimStartIndex");
 extern u8* g_BattleSpriteColumnWork;
 extern s32 BattleDrawSpritePackage(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
 extern void BattleSetPrimGrey80BlendAdd(u8* p);
@@ -231,8 +234,11 @@ void BattleStepTwoAxisInterpolation(void) {
 // (1) CLOSED - the shared address of g_BattlePrimStartIndex. A `u8 *p = &g_BattlePrimStartIndex;` placed anywhere but the function top is folded by cc1 (`*&g` becomes `g`) and re-forms lui/lbu per site (1216 bytes / 304 insns), which is why five rounds read this as a definition-placement conflict. What survives the fold is an ARRAY alias of the same storage: `extern u8 g_BattlePrimStartIndexBytes[] __asm__("g_BattlePrimStartIndex");` (tools/rounds/levers.md round 634 - the array/struct alias keeps a real pseudo where the scalar's & folds). With `pPrimStartIndex = g_BattlePrimStartIndexBytes;` assigned AFTER the first BattleDrawSpritePackage statement, the address is formed there in $s0 exactly as retail does and the three byte reads share it. Note the grid loop reads the same address with a full `lw`, i.e. the unit really has an object here whose first byte this is; the realistic spelling (a named struct or array at that address) needs the data recovered, not a match attempt.
 // (3) CLOSED - the grid preheader order is source order after all: retail emits `move s1,zero` (i=0) BEFORE `lui s5,0xA` (sy) and `move s2,zero` (j=0) BEFORE `lui s3,0x82` (sx), so the loop heads must be spelled `i = 0; sy = 0xA << 16; for (; i < 2; i++) {` and `j = 0; sx = 0x82 << 16; for (; j < 0xA; j++) {`. The earlier claim that source order cannot reach it was measured on the `for (i = 0; ...)` form only.
 // (2) STILL OPEN, and it is now the ONLY residual: 14 differing lines, all in the lerp block, at retail's exact 1208 bytes / 302 insns. Retail schedules the FracY LOAD late - after StartX's lhu and straight into $a0, filling that load delay with the first store's `addu` - where this body issues it immediately after the FracX load and then pays `move a0,v0` in the FracX bgez delay slot (retail has a plain nop there) and puts `sra v1,v1,8` after the lhu (retail before it). Both fraction reads MUST precede the first store in the C (the store stops the load moving above it), so the source is the current one and the difference is sched2. Measured dead this round: one shared `frac` reused for both stores (1216 / 304 / 97.09), FracY inline in the second store with FracX in a local (1216 / 304 / 98.10), the divisions folded into the initialisers `fracX = g_BattleLerpFracX / 0x100;` (1216 / 304 / 96.42), and swapping the two local declarations (byte-identical, 98.20).
+// Round 660: re-parked at 98.20% / 1208 bytes / 302 insns = retail's EXACT size, 14 differing lines, ALL of them the one residual in the lerp block. The array alias (g_BattlePrimStartIndexBytes) and the grid preheader order from round 643 still hold; nothing else in the body differs.
+// THE ONLY RESIDUAL: where the g_BattleLerpFracY load lands. Retail emits 'lw $a0, g_BattleLerpFracY' between 'lhu $v0, g_BattleLerpStartX' and the 'addu' of the first store, so the value is born in a0 and the div runs in place (addiu a0 / sra v1,a0); this body issues that load two slots earlier into $v0 (right after the FracX load) and therefore pays one 'move a0,v0' in the FracX div's bgez delay slot (retail has a plain nop there) plus 'sra v1,v1,8' after the lhu instead of before. Load position and the register it gets are the same coin: the copy appears only because v0 is what the loader chose.
+// Measured dead this round, all gcc-2.6.0 / XenoBattle260: read fracY BETWEEN the two stores (98.10 / 1216 / 304 - the load can no longer be hoisted over the first store, so the FracX div's bgez slot stays a nop AND the SpriteWork base moves a1->a0 and is re-formed; retail keeps ONE a1 for both stores); previous quotient stored into fracX then fracY read after the div (96.84 / 1216 / 305 - two extra 'move's because the in-place div is lost); the start position read into the loop's x/y locals before the fracY read (92.69 / 1228 / 307 - a seventh callee-saved register, s6). Round 500/520/560/643 history above still applies: a local whose read is a statement of its own before the store is the only 302-insn spelling, and sched2 puts it at slot 2 where retail puts it at slot 5.
+// Diagnostic worth one compile for whoever retries: the lever h-sched2 note says a retail order is only reachable through both schedulers, so probe build/src/battle/main/misc14.c.i with -fno-schedule-insns / -fno-schedule-insns2 before hunting more spellings - if the unscheduled stream already has the load at slot 5 the answer is a source order nobody has guessed, and if it has it at slot 2 the residual is sched2's hoist distance and there is no handle.
 /*
-extern u8 g_BattlePrimStartIndexBytes[] __asm__("g_BattlePrimStartIndex");  // belongs at file scope when this is un-parked
 void func_80088B80(void) {
     s32 i;
     s32 j;
@@ -298,9 +304,10 @@ void func_80088B80(void) {
         }
         g_BattleSpriteColumnWork[0x5D98] = g_BattlePrimStartIndex;
     }
-}
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc14", func_80088B80);
+
+
 
 
 
