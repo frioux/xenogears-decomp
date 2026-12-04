@@ -546,6 +546,7 @@ extern void func_800732AC(void* pDst, void* pSrc, s32 n);
 //    splat already emits them as dlabels in asm/battling/data/21654.data.s, so the C
 //    externs resolve to those and adding entries would be duplicate symbols.
 // re-measured round 495 (unparked and live): 94.35% at 0x218 bytes / 134 insns against retail's 0x214 / 133. The body below is instruction-identical to retail in every other respect; the whole residual is ONE register. Retail's preheader builds the biased loop pointer p + 0x25 into a FRESH $a1 (addiu a1,v1,0x25) and then reuses the loaded g_BattleDrawPrimPools[0] pseudo $v1 for the in-loop clut address (lui v1 / lhu v1, D_800927A0), while this body's gcc ties the loaded pseudo to the loop IV in place (addiu v1,v1,37), so every a1 in the loop is v1 here, the clut scratch becomes $a1, and the lbu D_800927A8 slot that retail fills with the u3 store is a nop (the 4 excess bytes). Round 495 measurements, all at 0x218 / 134 and no new best: the pointer initialised in the for-clause comma expression - byte-identical 94.35; quad 2 written as (p + 1)->field with the same two p++ - 94.26; POLY_FT4* p declared first among the locals - byte-identical 94.35. Lever lookup on that residual: a-second-live-pointer-variable-forces-retail-copy needs the second pointer to cross a CALL in its live range (there is no call in this loop) and e-a-derived-base-beats-a-copy-of-the-parameter says gcc prefers the coalesced form, i.e. the copy is not reachable from source. No permuter run: the function is below the 99 percent bar, and an earlier 3-minute run on this body did nothing.
+// round 632 re-measured live: still 94.35% (0x218 bytes / 134 insns vs retail 0x214 / 133); no new shape tried, the note above is the whole history.
 /*
 void func_80082C4C(u8* pArg) {
     TIM_IMAGE tim;
@@ -740,49 +741,7 @@ extern s32 g_BattleTransitionCountdown;
 extern Battler9 g_BattleActor0;
 extern Battler9 g_BattleActor1;
 extern s32 BattleGetFloorHeightAtPosition(VECTOR* pPos, s32 fixHeights);
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc9", func_80083310);
-/* best 84.34% (912 bytes / 228 insns against the original's 908 / 227), re-measured
-   un-parked this round; the parked body below is that one and it compiles.
-   WHAT CLOSED 75.14 -> 80.67 -> 84.34 (three edits, none of them the residual):
-   (1) THE TARGET POINTER'S DEFINITION SITE IS THE WHOLE FOLDING WALL. cse folds a
-   symbolic base's CONSTANT DISPLACEMENT back into a bare MEM only when the
-   pointer's def and its uses are in the SAME basic block, so assigning
-   `pTarget = (VECTOR*)&g_BattleCameraTarget;` lazily (just before its first use,
-   which is what the old note's body did) gave six two-instruction lui+lw pairs,
-   exactly the old park's +6 instructions. Moving the def into the block after
-   `ratan2` - the scale if/else then sits between the def and the uses - makes cc1
-   emit retail's `la s2` + `lw t0,0(s2)` / `lw t2,4(s2)` / `lw t1,8(s2)` and the
-   three `sw` at 0/4/8, i.e. 6 instructions bought at one edit. This CORRECTS the
-   ASSEMBLER_REUSE conclusion in tools/rounds/levers.md (round 552): the shape is
-   reachable with 2.7.2 -O2 -G0, it is a basic-block question, not a maspsx mode.
-   (2) The three reads also have to survive the `if (arg0)` join, and cse cannot
-   forward a load across a join with two predecessors, so retail's t0/t2/t1 are
-   SOURCE locals: `oldX = pTarget->vx; oldY = ...; oldZ = ...` before the join and
-   `pTarget->vy = oldY + target.vy;` after it (that spelling is also what puts the
-   addend in the dying target slot, retail's `addu v1,t2,v1`). Without the locals
-   the write group reloads all three (-3 instructions, 80.67%).
-   RESIDUAL, all of it allocator/scheduler on a same-size body (+1 instruction):
-   (a) pA/pB land in s1/s0 where retail has s2/s1, because the target pseudo (6
-   refs, live across rcos/rsin/BattleMovePointInsideRadius/BattleGetFloorHeight)
-   outranks pA for the saved hand-out and takes s2; retail's target is in s1, the
-   register pB vacates. Assigning pTarget at retail's own position (immediately
-   before `oldX = pTarget->vx;`) restores retail's hand-out only by putting the def
-   back in the uses' block, which returns (1) - measured, so the two cannot both be
-   had; this is one C trade, not two residuals. (b) pos.vy's countdown re-load and
-   its shift chain land between the rcos multiply and the rsin jal where retail has
-   the load hoisted into the rcos call setup; (c) the write group emits vx before
-   vy where retail emits vy first, although the source says vy first; (d) the floor
-   clamp: retail fills the `lw 20(sp)` load-delay slot with `move s0,v0` and compares
-   s0, this body spends the same instruction on a nop and compares v0.
-   Load-bearing shapes kept from the old note: each interpolated component is FOUR
-   statements (copy, subtract, multiply, divide) - gcc 2.7.2 has no dead-store pass
-   and merging the multiply into the divide reorders the three divides; x advances
-   through the pos pointer while z goes through the g_BattleCameraPosZ symbol.
-   `delta.vz = pos.vz - pCamPos->vz` is spelled that way because retail's `subu v0,v0,a2`
-   reads the folded g_BattleCameraPos+8 reloc, which links to the same bytes.
-   Report ROUGH if this is ever finished: `pTarget`/`pCamPos` casts over scalar
-   camera symbols are the raw form; the file's matched neighbours read the three
-   components as g_BattleCameraTarget / ...TargetY / ...TargetZ scalars. */
+// round 632 re-measured live: 84.34% (912 bytes / 228 insns vs retail 908 / 227), unchanged, and the PRESET AXIS IS NOW CLOSED: try_flags gcc-2.6.0-psx 78.07, gcc-2.7.2-cdk-psx 75.45 against the unit's 2.7.2 -O2 -G0 84.34, so this is not a compiler question. The residual is the saved-register hand-out: retail is s2=pA, s1=pB (which s1 pTarget then reuses), s0=scale, s3=arg0; this body gets target=s2, pA=s1, pB=s0, i.e. an adjacent mirrored pair. Read that as an allocno-quotient pair before another spelling (round 393 lever) - pA has 8 refs, pB 5, scale 3 with a short live range, target 9 across the whole body.
 /*
 void func_80083310(s32 arg0) {
     VECTOR pos;
@@ -865,8 +824,52 @@ void func_80083310(s32 arg0) {
         pos.vy = floorY;
     }
     g_BattleCameraPosY = pos.vy;
-}
-*/
+}*/
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc9", func_80083310);
+
+/* best 84.34% (912 bytes / 228 insns against the original's 908 / 227), re-measured
+   un-parked this round; the parked body below is that one and it compiles.
+   WHAT CLOSED 75.14 -> 80.67 -> 84.34 (three edits, none of them the residual):
+   (1) THE TARGET POINTER'S DEFINITION SITE IS THE WHOLE FOLDING WALL. cse folds a
+   symbolic base's CONSTANT DISPLACEMENT back into a bare MEM only when the
+   pointer's def and its uses are in the SAME basic block, so assigning
+   `pTarget = (VECTOR*)&g_BattleCameraTarget;` lazily (just before its first use,
+   which is what the old note's body did) gave six two-instruction lui+lw pairs,
+   exactly the old park's +6 instructions. Moving the def into the block after
+   `ratan2` - the scale if/else then sits between the def and the uses - makes cc1
+   emit retail's `la s2` + `lw t0,0(s2)` / `lw t2,4(s2)` / `lw t1,8(s2)` and the
+   three `sw` at 0/4/8, i.e. 6 instructions bought at one edit. This CORRECTS the
+   ASSEMBLER_REUSE conclusion in tools/rounds/levers.md (round 552): the shape is
+   reachable with 2.7.2 -O2 -G0, it is a basic-block question, not a maspsx mode.
+   (2) The three reads also have to survive the `if (arg0)` join, and cse cannot
+   forward a load across a join with two predecessors, so retail's t0/t2/t1 are
+   SOURCE locals: `oldX = pTarget->vx; oldY = ...; oldZ = ...` before the join and
+   `pTarget->vy = oldY + target.vy;` after it (that spelling is also what puts the
+   addend in the dying target slot, retail's `addu v1,t2,v1`). Without the locals
+   the write group reloads all three (-3 instructions, 80.67%).
+   RESIDUAL, all of it allocator/scheduler on a same-size body (+1 instruction):
+   (a) pA/pB land in s1/s0 where retail has s2/s1, because the target pseudo (6
+   refs, live across rcos/rsin/BattleMovePointInsideRadius/BattleGetFloorHeight)
+   outranks pA for the saved hand-out and takes s2; retail's target is in s1, the
+   register pB vacates. Assigning pTarget at retail's own position (immediately
+   before `oldX = pTarget->vx;`) restores retail's hand-out only by putting the def
+   back in the uses' block, which returns (1) - measured, so the two cannot both be
+   had; this is one C trade, not two residuals. (b) pos.vy's countdown re-load and
+   its shift chain land between the rcos multiply and the rsin jal where retail has
+   the load hoisted into the rcos call setup; (c) the write group emits vx before
+   vy where retail emits vy first, although the source says vy first; (d) the floor
+   clamp: retail fills the `lw 20(sp)` load-delay slot with `move s0,v0` and compares
+   s0, this body spends the same instruction on a nop and compares v0.
+   Load-bearing shapes kept from the old note: each interpolated component is FOUR
+   statements (copy, subtract, multiply, divide) - gcc 2.7.2 has no dead-store pass
+   and merging the multiply into the divide reorders the three divides; x advances
+   through the pos pointer while z goes through the g_BattleCameraPosZ symbol.
+   `delta.vz = pos.vz - pCamPos->vz` is spelled that way because retail's `subu v0,v0,a2`
+   reads the folded g_BattleCameraPos+8 reloc, which links to the same bytes.
+   Report ROUGH if this is ever finished: `pTarget`/`pCamPos` casts over scalar
+   camera symbols are the raw form; the file's matched neighbours read the three
+   components as g_BattleCameraTarget / ...TargetY / ...TargetZ scalars. */
+
 
 
 void BattleRandomizeCameraSpin(void) {
