@@ -769,6 +769,26 @@ int WorldMapSyncGearRideActors(u32 entryIndex) {
 // settles the rest: two uses of biv + const force the giv, one use keeps the add inline, and
 // retail needs three inline adds. Below 99%, so no permuter run (two earlier runs were
 // PERMUTER_NONE, base 112 and base 1481).
+// func_80075D8C: parked at 99.91%, 1232 bytes / 308 insns = retail's EXACT size and count.
+// Round 652 closed 96.43 -> 99.91 by spelling the inner sector scan's back edge as a GOTO
+// (lever a-goto-back-edge-stops-loop-c-hoisting-an-invariant-symbol-address): with no
+// NOTE_INSN_LOOP_BEG loop.c derives no giv, so the derived s1 = j + 1 that every loop form
+// cost (two addiu s1,s0,1, move a0,s1 at the three j+1 sites, addiu s1,s1,1 in the latch,
+// frame 0x50 with s0-s7) disappears and retail's three inline addiu a0,s0,1 come back; the
+// goto back edge also costs NOTHING else here. Then the only remaining byte
+// difference was the hoisting of the 0x5C: retail keeps it in callee-saved s5, and loop.c
+// refuses to hoist a constant used ONCE (98.50% / 1224 / 306, li a0,0x5c re-emitted before
+// the inner loop head). A source s32 separator = 0x5C local live across the calls forces
+// it into an s-register and reaches retail's size (a char separator costs an extra
+// andi a0,s6,0xff: 99.58 / 1236 / 309; s32 is exact).
+// Residual, 10 differing lines, ONE construct: which of s5/s6 holds which hoisted constant.
+// Retail preheader is li s6,0x1249 / li s4,0x1 / li s5,0x5c; ours is
+// li s6,0x5c / li s5,0x1249 / li s4,0x1, i.e. count(2 uses) and separator(1 use) are
+// swapped, and the emission ORDER of the three lis differs too. Measured this round:
+// separator initialised INSIDE the loop body (98.88) - loop.c then refuses the single-use
+// hoist entirely and 0x1 takes s5 while s4 goes unused. Per lever round 589 this s5/s6
+// ranking is an allocation-order tie that declaration/source order does not move, and the
+// two earlier permuter runs (base 112 and base 1481) were PERMUTER_NONE. Below is the body.
 /*
 void func_80075D8C(void) {
     s32 alignedIndex;
@@ -782,6 +802,7 @@ void func_80075D8C(void) {
     s32 size;
     char* pFileName;
     char* pCursor;
+    s32 separator;
     MovieDrawBuffer* pBuffer;
 
     MovieClearFrameBuffer();
@@ -790,6 +811,7 @@ void func_80075D8C(void) {
     ArchiveSetIndex(0, 0);
     hexMode = 0;
     showName = 0;
+    separator = '\\';
     do {
         count = 0x1249;
         pBuffer = &g_MovieDebugDrawBuffers[0];
@@ -831,7 +853,8 @@ void func_80075D8C(void) {
             showName = 1 - showName;
         }
         j = entry;
-        do {
+sectorLine:
+        {
             if (WorldMapSyncGearRideActors(j) == 0) {
                 if (hexMode) {
                     FontPrintf(D_80070474, j);
@@ -853,7 +876,7 @@ void func_80075D8C(void) {
                             if (*pFileName != '\0') {
                                 pCursor = pFileName;
                                 while (*pCursor != '\0') {
-                                    if (*pCursor == '\\') {
+                                    if (*pCursor == separator) {
                                         pFileName = pCursor + 1;
                                     }
                                     pCursor++;
@@ -873,7 +896,8 @@ void func_80075D8C(void) {
                 }
             }
             j++;
-        } while (j < entry + 0x14);
+        }
+        if (j < entry + 0x14) goto sectorLine;
         FontPrintf(g_StrMoviePushCircleToMenu);
         if (g_MovieHeapDebugEnabled > 0) {
             HeapDebugDump(1, 0, 6, 0x808D);
@@ -890,6 +914,8 @@ void func_80075D8C(void) {
     ArchiveSetIndex(alignedIndex, remainder);
 }*/
 INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80075D8C);
+
+
 
 void MovieResetPlaybackAndClearScreen(void) {
     long pad[6];
