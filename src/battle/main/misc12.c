@@ -1163,35 +1163,39 @@ u8 BattleBuildTargetCandidateList(u8 arg0) {
     return g_BattleTargetCandidates[0];
 }
 
-// 94.88%: 552 bytes / 138 insns = retail's exact size, 12 differing lines (the park this
-//    replaces was 91.30 / 556 / 139; the one before it 87.82 / 536).
-//    THE SHAPE THAT CLOSED THE DISTANCE BLOCK is the ternary square, written once per axis over
-//    one shared pair of u16 locals and one shared difference local:
-//      dy = a - b; dist = dy < 0 ? (b - a) * (b - a) : dy * dy;
-//      slot = *p; a = D_800C3EBE[slot].x; b = D_800C3EBE[arg0].x;
-//      dx = a - b; dist += dx < 0 ? (b - a) * (b - a) : dx * dx;
-//    Two mults per axis with the mflo in the ASSIGNMENT's own target is the tell: `dist = <that
-//    ternary>` gives retail's mult / subu / mult / mflo a0 with the y product in a0 (it is dist's
-//    register and it is live across the x axis, which is why the x axis' candidate load lands in
-//    a1 and not a0), while `dist += <that ternary>` gives the x product `mflo v0` as an addend
-//    temp. The `if (d < 0) d = -d;` spellings emit negu instead, and `if (d < 0) d = b - a;` makes
-//    cc1 defer the y mflo past the whole x load cluster. `slot = *p;` is still load-bearing
-//    (round 490): read through the shared a/b pair, both axes CSE to ONE lbu plus one index
-//    triple and the body comes out 133 insns.
-//    Measured and rejected on the way: one shared difference local for both axes, 83.33 / 532 /
-//    133; per-axis u16 locals with `dist = dy*dy;` before the x axis, 83.33 at the same bytes;
-//    per-axis locals with the x axis spelled `if (dx < 0) dx = e - c;`, 87.38 / 552 / 138; a
-//    `for (;;)` loop with `if (!(p < D_800C3E9B)) break;` at the bottom, 93.43 - the increment
-//    drops into the bnez delay slot instead of sitting after the lbu.
-//    WHAT IS LEFT, 12 lines:
-//    (1) the prologue emits the la s1 group right after `move s5,a0` where retail has it after
-//    `andi s2,a1,0xff`. The four callee-saved inits carry the same registers and the same values
-//    on both sides, so this is the order in which cc1 emits the source init against the three
-//    loop.c-hoisted invariants (andi s4, the s3 slot offset, andi s2), not an allocation
-//    question. Spelling those invariants in the source needs a pointer local, which loses
-//    retail's `lui at / addu at,at,s3` addressing.
-//    (2) sltu against retail's slt on the pointer loop test: cc1 2.6.0 emits sltu for a pointer
-//    comparison, so retail's signed test cannot be spelled from a u8 pointer walk.
+// 95.32%: 552 bytes / 138 insns = retail's exact size, 10 differing lines, ONE residual.
+//    RESIDUAL: the prologue group `sw $s1 / lui $s1,%hi(g_BattleTargetCandidates) / addiu $s1,%lo`
+//    sits after `move $s5,$a0` here; retail has it after `andi $s2,$a1,0xFF`. cc1 interleaves each
+//    callee-saved save with the first insn that DEFINES that register, so the whole diff is the
+//    entry block's def order: retail defines best ($s6), result ($s5), the loop.c-hoisted
+//    invariants ($s4 = arg0 & 0xFF, $s3 = arg0 * 0x1C, $s2 = arg1 & 0xFF) and only then p ($s1);
+//    here p is defined third, because loop.c appends the hoisted invariants at the END of the
+//    preheader block, i.e. after every source init. THAT IS LEVER
+//    a-source-preheader-init-always-precedes-loop-cs-own-insertions (round 568): a source init
+//    can never be emitted after loop.c's inserted group, so retail's `la $s1` is itself a loop.c
+//    insertion - retail's p is a strength-reduced pointer giv, not a source pointer - and nothing
+//    below reaches it. Measured, all 552 bytes / 138 insns / 95.32 with the diff being only that
+//    group's position: the init in a for-init clause (`for (p = g_BattleTargetCandidates;;)`), the
+//    same loop closed by `if (!((s32)++p < (s32)D_800C3E9B)) break;` at the body end (retail's
+//    bottom test, tail identical), an empty `do { } while (0);` between `result = arg0;` and the
+//    init, and the pointer declared inside an inner block. The giv spelling that would put the
+//    `la` last (an index walk) changes the load and the increment, so it is not this function.
+//    FIXED THIS ROUND (was 94.88 / 12 lines): the loop test written
+//    `while ((s32)++p < (s32)D_800C3E9B)` emits retail's SIGNED `slt v0,$s1,$v0`; a plain pointer
+//    comparison is `sltu` (levers a-byte-copy-latch-emits-slt-for-s32-walkers-and-sltu-for-u8-pointers
+//    and the round-460 `(int)`-cast measurement: cast BOTH sides of the bound).
+//    STILL LOAD-BEARING (measured in earlier rounds, do not re-derive): `dist` is ASSIGNED, not
+//    added, on the y axis - `dy = a - b; dist = dy < 0 ? (b - a) * (b - a) : dy * dy;` - so the y
+//    product's mflo lands in dist's register and stays live across the x axis, while
+//    `dist += dx < 0 ? (b - a) * (b - a) : dx * dx;` gives the x product an addend temp; one
+//    shared pair of u16 locals (a, b) and one difference local per axis is the spelling; and
+//    `slot = *p;` before the x axis is load-bearing (through the shared a/b pair both axes CSE to
+//    ONE lbu plus one index triple and the body drops to 133 insns).
+//    Earlier rejected, same head: one shared difference local for both axes (83.33 / 532 / 133),
+//    per-axis u16 locals with `dist = dy * dy;` before the x axis (83.33), the x axis spelled
+//    `if (dx < 0) dx = e - c;` (87.38), a `for (;;)` loop with `if (!(p < D_800C3E9B)) break;` at
+//    the body end (93.43 - the increment drops into the bnez delay slot instead of sitting after
+//    the lbu).
 /*
 u8 func_80084854(u8 arg0, u8 arg1) {
     u8 *p;
@@ -1255,7 +1259,7 @@ u8 func_80084854(u8 arg0, u8 arg1) {
                 }
             }
         }
-    } while (++p < D_800C3E9B);
+    } while ((s32)++p < (s32)D_800C3E9B);
     return result;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc12", func_80084854);
