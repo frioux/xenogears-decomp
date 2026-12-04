@@ -203,6 +203,17 @@ void MenuFreeUnk438Panel(void) {
 // Recipe for the dumps: cpp the unit with -DSKIP_ASM into build/, then
 // tools/gcc-2.6.0-psx/cc1 with the unit's cc_flags plus -O2 -G8 -da -dl -dg; the dumps
 // land beside the object as <input>.greg/.lreg.
+// Round 640 (redo lane): re-measured LIVE - 99.13%, 300 bytes / 75 insns, 18 differing
+// lines, so this note is accurate and not stale. New negatives, every one a full-scoring
+// diff run: the giv spelling `weight = g_GameState.characters[charId].statWeights[i]`
+// (no pWeight local at all) lets loop.c run and strength-reduces the whole loop,
+// 71.25% / 304 bytes / 76 insns; an EMPTY `do { } while (0);` after `iByte = i * 2;` is
+// BYTE-IDENTICAL to the parked body (99.13), and one wrapping only the if-chain rotates
+// the weight/value loads too, 97.67 / 54 lines. So the latch split recorded above (98.93,
+// i/pWeight right, total/charId rotated the other way) is the only block boundary that
+// moves the hand-out, and it trades one closed pair for another. gcc-2.7.2 and
+// 2.7.2-cdk both reject this unit's own .i (try_flags.sh: compile-failed on both), so the
+// 2.6.0 preset is pinned by compilability, not by a scoring contest.
 /*
 u32 func_801E1418(u8 slot, u8 index) {
     int i;
@@ -261,6 +272,8 @@ row:
     return total / count;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E1418);
+
+
 
 
 
