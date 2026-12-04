@@ -239,6 +239,13 @@ s16 (*BattleGetAngleOffsetFunction(s32 arg0))(s16 angle, s16 divisor, s16 base) 
 // (c-displaced-li-inside, h-no-way-to-home-a, h-constant-home-hoist-is-capped-at-nine-insns)
 // name this function and say park, twin func_801E3534 is on the same wall, 2 permuter
 // runs and 4 presets already screened. Stopped per the STOP RULE / belt on the levers.
+// Round 661 re-measure (unpark, full diff read): 94.87% / 156 bytes / 39 vs 39 insns, unchanged.
+// Re-probed the store-order half only: the 0x98 store written at the commandCount slot emits retail's
+// own store positions (0x98 at 14) with sb 0x2B one slot late, 69.18 - i.e. the store side is fully
+// mapped by the 467 sweep and the sole residual stays the constant def's home (li v1,-1 at 5 against
+// retail's 0). A constant's home is hoisted only ~9 insns above its first user (lever
+// h-constant-home-hoist-is-capped-at-nine-insns), retail's gap here is 14, so this is the scheduler's
+// RTL input and not source-reachable: parked again without a permuter run (below 99%, and 2 already spent).
 /*
 void func_800AA898(BattleActor *pActor, s32 arg1, s32 arg2, s32 arg3) {
     s16 negOne = -1;
@@ -279,6 +286,8 @@ void func_800AA898(BattleActor *pActor, s32 arg1, s32 arg2, s32 arg3) {
     pActor->groundTriangleIndex = negOne;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc24", func_800AA898);
+
+
 
 
 
