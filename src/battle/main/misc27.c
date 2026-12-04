@@ -1000,7 +1000,7 @@ void func_800B50D4(SpriteData* pSpriteData, SVECTOR* pOut) {
     }
     pX = (s16*)pOut;
     pYz = (s16*)pOut + 2;
-    for (i = 0; i != 5;) {
+    for (i = 0; i != BATTLE_TRAIL_SEGMENTS;) {
         pTransform = (BattleDirectionTransform*)(D_800C356C[i] * sizeof(BattleDirectionTransform) + (mem_addr)pSpriteData->pBase->pDirTransforms);
         x = pTransform->translationX;
         y = pTransform->translationY;
