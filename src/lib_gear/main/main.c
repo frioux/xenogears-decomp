@@ -3989,6 +3989,14 @@ s16 (*LibGearGetInterpolationFunc(s32 type))(s16, s16, s16) {
 // slots; only the 0x98 store's sink differs. Sibling func_800AA898 (battle/main/misc24) is the same 39 insns on
 // the same 94.87 wall from the other binary. Levers name it (h-no-way-to-home-a, h-constant-home-hoist capped at 9);
 // not reparked differently - no new spelling attempted, the front position and the swept source positions 0..10 stand.
+// Round 631 re-measured 94.87% / 156 bytes / 39 insns from the parked body (li v1,-1@0 already retail's slot, only
+// sh v1,152 at 8 vs retail 14) and closed two more doors on the def/store coupling, both 74.36 with the store at
+// retail's slot 14 and the li at 5: (a) a volatile destination cast - '*(volatile s16*)&pModel->frame = negOne;'
+// written as the 10th statement - PINS the store at slot 14 (proving the store position is reachable and the
+// residual is purely the def's home, not the store's source slot), and the load still stops at 5; (b) three
+// single-use locals, one per -1 store (s16 stoppedFrame/stoppedMask/stoppedUnk1E = -1), are cse-merged into ONE
+// def exactly like the shared local, so the 'one' single-use constant's 24-insn hoist (li v0,1@7, use@31) does not
+// transfer to the -1: cse keeps one register for the three stores and sched2 homes it at ~9 below the first.
 /*
 void func_801E3534(Model* pModel, s32 arg1, u32 arg2, u32 arg3) {
     s16 negOne = -1;
