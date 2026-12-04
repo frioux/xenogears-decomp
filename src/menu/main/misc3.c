@@ -1968,6 +1968,11 @@ extern void MenuSaveSlotWriteGameState(MenuSaveSlotHeader* pSlot);
 // This CONFIRMS retail's index is ONE variable defined twice ('addu s1,zero,zero' at both loop heads), so the
 // 96.29 body's structure is right and only the allocno quotient order differs. Do not retry the separate-counter
 // shape; below the 99 gate, so no permuter run.
+// ROUND 666: 96.29 -> 98.01% (836 bytes / 209 insns = retail's exact size and count; 48 -> 10 differing rows) by ONE edit that flips the allocno pair: wrap the header group in a one-iteration do-while barrier, as
+//     pSlot->spuChannelMask = g_SpuChannelMask;
+//     do { pSlot->unk1F = 0; pSlot->index = index; pText = (u8*)g_GameState.strings; } while (0);
+// (retail's own statements as far as the C can say; the barrier is only an allocation barrier). That body gives retail's map (pText $s0, i $s1) and keeps every other instruction, so the 'quotient is unreachable from the source' verdict in the older notes is WRONG - see levers.md a-do-while-barrier-around-a-group-reorders-the-callee-saved-hand-out. Measured dead on the way (all 836 bytes / 209 insns unless noted): the for-init form 'for (i = 0, pText = ...)' 96.50 / 48 rows (no flip), an empty do-while(0) between the stores and the walker 96.50, a barrier around the char-loop if-arm 96.50, a barrier around the three header stores alone 96.50, a barrier around {mask store, walker} with the two byte stores after it 96.77 / 14 rows (flip, but the preheader order is worse), and 'pText = (u8*)&g_GameState;' (same la) 98.01 / 10 rows identical to the strings spelling.
+// RESIDUAL (10 rows, one cause): the preheader's instruction ORDER. Retail emits move i,0 / &inBuf / &outBuf / lw mask / la walker / sb / sb / sw; this body emits la walker FIRST, then move i,0 / &inBuf / lw mask / &outBuf / sb / sb / sw. So the walker's la sits 5 slots early (and the &outBuf giv 2 late) - the la is placed at the head of the loop preheader whatever the source order (measured from three different source positions, including inside the barrier before and after the mask store), i.e. it is loop.c inserting the invariant at the preheader head. Every spelling that moved the OTHER insns moved nothing for the la. Reporting it as the single remaining blocker rather than hunting more.
 /*
 void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
     u8 inBuf[0x14];
@@ -1994,10 +1999,12 @@ void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
             pSlot->characterIds[i] = 0xFF;
         }
     }
-    pSlot->unk1F = 0;
-    pSlot->index = index;
     pSlot->spuChannelMask = g_SpuChannelMask;
-    pText = (u8*)g_GameState.strings;
+    do {
+        pSlot->unk1F = 0;
+        pSlot->index = index;
+        pText = (u8*)g_GameState.strings;
+    } while (0);
     for (i = 0; i < 0x1F; i++) {
         for (j = 0; j < 0x14; j++) {
             inBuf[j] = pText[j];
@@ -2019,6 +2026,8 @@ void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
     func_801CB184();
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBA4C);
+
+
 
 
 
