@@ -956,6 +956,18 @@ extern u16 D_800D3360;
 // against retail's 604, so the door is closed on both sides. Volatile does not help either:
 // `volatile V *p` still prints `lhu $2,g_A+2` at the +2 site and `V *volatile p` spills the
 // pointer to the stack.
+// ROUND 639 (redo lane): un-parked, re-measured 96.47% / 612 bytes / 153 insns vs retail 604 / 151, and the
+// residual is STILL exactly the two A.vy (+2) loads and nothing else - the diff is two added
+// lui %hi(g_BattleSlotVectors) plus their two relocs, one per +2 site, and no other line differs.
+// So this function needs exactly TWO instructions to disappear and the pair is all-or-nothing
+// (closing one site is 608, not 604). Re-probed cc1 2.6.0 -O2 -G8 with this unit flags in one
+// snippet: every non-escaping spelling folds to the bare g_BattleSlotVectors+2 macro - struct
+// field off a pointer local, s16 pointer index, u8 pointer + 2, address-of the vy field,
+// mem_addr base + 2 - while passing &p->vy to a call gives retail's exact la $16,g_A /
+// lhu $3,2($16). A VARIABLE base gives lhu $3,g_A+2($3), i.e. still a symbol form (3 insns once
+// maspsx expands it). This function has no call to launder the address through, so the axis is
+// closed: PARK. New datum this round: -G0 under 2.6.0 is byte-identical to the unit flags
+// (96.47, previously only cdk -G0 had been measured), so -G is not the knob either.
 /*
 s16 func_800B0B14(s32 index) {
     u8 work[0x10];
@@ -1001,6 +1013,8 @@ s16 func_800B0B14(s32 index) {
     return vec[1];
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc25", func_800B0B14);
+
+
 
 
 
