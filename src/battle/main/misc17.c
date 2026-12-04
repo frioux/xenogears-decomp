@@ -1608,6 +1608,18 @@ void BattleDrawCharStatusIfMaskUnset(u8 arg0, u8 arg1) {
 //    priority-driven, not declaration-order-driven: rowY gets 0x70 here although textY is
 //    declared first, so reordering the scalars is a no-op - the next round must change WHICH
 //    values are live (ref counts), not their order.
+//    ROUND 631: the two memory offsets are NOT a loop.c strength reduction. Spelling the row
+//    loop with a goto (no NOTE_INSN_LOOP_BEG, so loop.c does nothing) is 90.46, 1560/390 -
+//    cc1 then keeps countOfs in a register ($s8) and re-forms sp+0x68+countOfs per row, so the
+//    fold is copy propagation, not the loop optimiser. Swapping which variable the j loop reads
+//    (countOfs) and which the tensRect block reads (ofs) is 91.86, 1592/398. NOTE that retail's
+//    slot 0x48..0x50 is never accessed by any instruction yet is reserved, so retail's allocator
+//    spilled FOUR pseudos (the 0x48 hole, digitY 0x70, ofs 0x78, countOfs 0x80) against this
+//    body's two, and retail's $fp holds rowY where ours holds the derived counts pointer (two
+//    registers, $s8 and $s3, for one address). The whole 28-byte deficit is 0x78/0x80 traffic.
+//    Next axis: a source with ~2 more live values in the row loop than any spelling tried; no
+//    construct in the asm accounts for them, so read the tensRect/j-block operands again.
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80093B08);
 /*
 void func_80093B08(u8 arg0) {
     RECT tensRect;
@@ -1723,14 +1735,8 @@ void func_80093B08(u8 arg0) {
         g_BattleDisplayState->unkB7 = 5;
         ((u8 *)g_BattleDisplayState)[0x8E] = 1;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80093B08);
-
-
-
-
-
-
+}
+*/
 
 void BattleClearSlotFlagsIfChar4(u8 arg0, u8 arg1) {
     if (g_BattleActorCharIds[arg0] == 4) {
