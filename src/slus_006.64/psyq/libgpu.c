@@ -533,6 +533,16 @@ int StoreImage(RECT *rect, u_long *p) {
 // g_GpuSysFuncs->unk18, ...)) is byte-identical 95.69; giving pPacket a DECLARATION INITIALISER
 // (u_long *pPacket = &D_80056980;) drops to 79.59% / 200 bytes / 50 insns because the address
 // then stays in s3 across the CheckPrim call (frame 0x28).
+// ROUND 660, four more scored runs, all worse: a "do { } while (0)" barrier before the return
+// PINS the arg0 load at retail's own slot (lw a0,24(v1) right after the D_80056988 store) but
+// sinks the g_GpuSysFuncs lui/lw AND "li a2,20"/"move a3,zero" into the tail block, 83.04% /
+// 196 bytes; pSys + barrier 80.76% / 192 bytes (48 insns, the tail's move a3,zero eats the
+// jalr nop); pSys local with the barrier, and packetSize/arg3 locals assigned in the head block
+// to keep those two constants there, is BYTE-IDENTICAL 80.76 -- gcc 2.7.2 copy-propagates the
+// locals, so the arg setup is always emitted in the call's (tail) block; and swapping the two
+// packet stores so wh precedes size gives 53.00% / 188 bytes with a different branch tree.
+// So retail's schedule needs the tail block to hold ONLY the two vtable loads, which no source
+// spelling reaches: the barrier that pins the load also moves the arg setup down.
 /*
 int MoveImage(RECT *rect, int x, int y) {
     u_long *pPacket;
@@ -549,6 +559,7 @@ int MoveImage(RECT *rect, int x, int y) {
     return g_GpuSysFuncs->unk08(g_GpuSysFuncs->unk18, pPacket - 2, 0x14, 0);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu", MoveImage);
+
 
 
 u_long* ClearOTag(u_long *ot, int n) {
