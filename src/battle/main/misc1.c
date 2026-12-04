@@ -1581,6 +1581,24 @@ void BattleRenderActorValueDigits(s32 slot) {
 //    case 1's argument-load order, case 3's two stores in the opposite arms -
 //    re-read this round as retail's `beq`/`j` with `sb 204` in the jump slot
 //    against this body's `bne`/`j` with `sb 116` there), so none pays the 4 bytes.
+// ROUND 643 re-measure: 96.74% / 1316 bytes / 329 insns against retail's 1312 / 328 (measured this round
+//    from the diff header, not from the note) - one instruction LONG, so it can never link; park current.
+//    NEW THIS ROUND, and it closes the mechanism question the earlier notes left as 'the allocno is the
+//    wall': OUR 0xC00 HAS NO ALLOCNO AT ALL. The diff shows our compile emitting 'li t1,0xc00 / sw t1,32(sp)'
+//    per call, i.e. cc1 hands reload a 'store const_int' and reload invents a caller-saved scratch every
+//    time; retail's 'ori s0,zero,0xC00' + two 'sw s0,32(sp)' is a real GLOBAL ALLOCNO in a callee-saved
+//    register held across the first jal (s0 is free in case 1 in BOTH builds - retail reuses it for
+//    'sll s0,v0,1' after the second call, ours holds 'first' there only later). So no placement or type of
+//    the constant can help: gcc folds a constant through any local, the store operand stays const_int and
+//    reload owns the register. That is lever a-li-constant-is-a-reload-scratch's -dg signature, reached
+//    here from the store-operand side; the earlier rounds' block-scope / pre-loop / s16 / s32 / u32
+//    identicals are all the same fold.
+//    MEASURED DEAD THIS ROUND: case 3's arm order, rewritten as the negated 'if (*pSlotFlags != 0 &&
+//    g_BattleActorCharIds[i] != 7) { panelPending = 0; } else { panelPackageCounts = 0; }' to make both
+//    tests branch to the shared packageCounts store as retail's beq/beq pair does: 95.73% / 1332 bytes /
+//    333 insns - five instructions worse, so the current '||' form is right and residual (c) stays an
+//    ordering. Preset screen (round 610) and the three orderings (prologue save pair, case 1's arg-load
+//    order, case 3's arms) are unchanged and carry no bytes.
 /*
 void func_80073538(void) {
     s32 actorOff;
@@ -1653,9 +1671,10 @@ void func_80073538(void) {
         }
         pSlotFlags += 8;
     }
-}
-*/
+}*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80073538);
+
+
 
 
 // While the sub-image scroll is running (BattleGraphicsWork.scrollActive), the row the
