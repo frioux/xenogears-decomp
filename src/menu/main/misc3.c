@@ -648,6 +648,15 @@ s32 MenuFindFirstValidSlot(s32 a0) {
 // pMenu load (97.41), declaration order (byte-identical), per-case variable split, gcc-2.7.2-cdk
 // (74.56), retail's own i-3 parameterization (92.84), 4-minute permuter (PERMUTER_NONE base=200
 // best=200, 1713 iterations; the 97.37 body it found reads an uninitialised local, i.e. UB).
+// ROUND 642 re-measured 97.47% / 736 bytes / 184 insns (XenoMenu260) - residual unchanged. The
+// rotation survived both spellings that change WHICH loop owns the pMenu pseudo, so it is not
+// pseudo sharing: phase 1 inline (pMenu local used only in phase 2, the mirror of what is parked)
+// reads 97.29 / 736 / 184 with 30 differing lines, and phase 2 inline (pMenu local used only in
+// phase 1, i.e. exactly retail's in-loop reload) reads 97.29 / 736 / 184 with 30 lines. In all
+// three the phase-2 block assigns pMenu a0, biv a1, value a2 - the reverse of retail's
+// {value a0, pMenu a1, biv a2} - so the order gcc considers the three qty's, not their identity,
+// is what differs. Making the counter explicit ('k = i + 1; while (k < 0x1E) { ... k++; }' with the
+// store 'pMenu->selectedSlot = k') is 96.30 / 736 / 184 with 32 lines and the same rotation.
 /*
 void func_801C9EF4(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
