@@ -44,9 +44,13 @@ extern u16 FieldScriptClearAnimationOverrideIfFlag16(s32 slot);
 #define BATTLE_ABS_DIFF(x) ((x) < 0 ? -(x) : (x))
 
 // A sprite's battle slot number: the top two bits of flags_0xA8 are its low bits and
-// the two low bits of flags_0xAC.flags its high bits.
+// the two low bits of flags_0xAC.flags its high bits. Written as two halves because
+// retail loads the 0xA8 half first yet gives the `or` the 0xAC half's register as its
+// destination, and only a statement of its own for the 0xA8 half reproduces both.
+#define BATTLE_SLOT_INDEX_HIGH(pSprite) ((u32)(pSprite)->flags_0xA8 >> 30)
+#define BATTLE_SLOT_INDEX_LOW(pSprite) (((pSprite)->flags_0xAC.flags & 3) << 2)
 #define BATTLE_SLOT_INDEX(pSprite)                                            \
-    (((u32)(pSprite)->flags_0xA8 >> 30) | (((pSprite)->flags_0xAC.flags & 3) << 2))
+    (BATTLE_SLOT_INDEX_HIGH(pSprite) | BATTLE_SLOT_INDEX_LOW(pSprite))
 
 /* One 0x1C-byte slot of the battle actor table at g_BattleStateWork. */
 typedef struct {
@@ -786,12 +790,37 @@ extern void BattleWaitAndFreeActorBuffers(void);
 // sites and (b) the second wait-loop guard's branch register (retail `beqz s2` = count, this body
 // `beqz s1` = i; `count == 0` is deleted by the jump optimizer and was already measured at 146 insns).
 // ROUND 649 re-measured LIVE: 98.55% / 592 bytes / 148 insns = retail's exact size. Two NEW attempts, neither better. (1) A block-scoped s32 local for the A8 half at site A only (`slotHi = (s32)(pSprite->flags_0xA8 >> 30);` then `slotHi | (ACpart)`) does force the A8 load first and the ACLAST or, but local-alloc folds the local straight back: the shift degrades srl to sra and the score drops to 98.14% / 50 lines, i.e. the OR DESTINATION still follows the tree order, not the statement order. (2) PERMUTER, first run ever on this body: 4 min / 2 jobs / 1747 iterations, RESULT PERMUTER_NONE base=215 best=215 - it cannot reach the or-operand tie either. Residuals (a) and (b) below stand as the only two, and (a) is one root cause producing all four or-sites plus their v0/v1 swaps.
+// 99.39% / 592 bytes / 148 insns = retail's exact size under XenoBattleTailCdk0, 20 differing lines
+// (was 98.55 / 48 lines). THE ROUND-629/649 RESIDUAL (a) IS CLOSED, by levers.md
+// "f-a-half-hoisted-operand-in-its-own-local-gives-retail-or-destination" (battle/misc30, same
+// preset): every site's `or` now has retail's AC-half register as its destination AND retail's
+// load/op order, because the flags_0xA8 half gets a STATEMENT OF ITS OWN and the `|` is written
+// AC-half-LEFT. Round 649 missed this by keeping the `|` A8-left after the local (98.14).
+// The call-argument site needs its OWN variable for that half (`callHigh`, block-scoped): with the
+// shared `slotHigh` the reload lands in v1 where retail reuses the loaded word's v0 (99.32 vs
+// 99.39). A shadowing block-scoped `slotHigh` is NOT the same body: 151 insns, 95.91.
+// Sites now exact: the inUse test and the g_BattleActors store (both share one index computation, as
+// retail does), func_800BEE2C's two arguments (one computation plus move a1,a0) and the bitmask OR.
+// TWO RESIDUALS LEFT, both leave the body at retail's 148 insns so it links only if they close:
+// (a) the done-mask site (loop 1 head): retail `lui v1 / lhu v1 / lw v0,172 / andi v0 / sll v0 /
+//     or v0,v0,a0 / srav v1 / andi v1 / beqz v1`, this body its mirror (AC half in v1, done mask in
+//     v0, `or a0,a0,v1`). The local spelling that closed the other three sites gives this site
+//     retail's `or` but costs one instruction: the A8 load then follows `lw s0,0(a1)` directly and
+//     its load-delay slot becomes a nop, because sched1 stops filling that slot with the done mask
+//     `lhu` (149 insns / 596 bytes / 94.78). A `doneMask` local placed before the statement is
+//     BYTE-IDENTICAL (copy propagation folds it back), so the mask read cannot be pinned earlier.
+// (b) the second wait-loop guard reads `beqz s1` (i) where retail reads `beqz s2` (count):
+//     `count == 0` there is deleted by the jump optimizer (146 insns), `i == 0` survives and is the
+//     same test because i == count after the loop.
+// Permuter: 3 min / 2 jobs / 1077 iterations on this body, PERMUTER_NONE base=90 best=90.
+// Preset confirmed earlier: -O3 75.47, -O1 67.68, gcc-2.6.0 56.72.
 /*
 s32 func_800C0314(void) {
     SpriteData *slots[BATTLE_SLOT_COUNT];
     BattleSlotWorkView *pWork;
     SpriteData *pSprite;
     SpriteData *pWaitSprite;
+    u32 slotHigh;
     s32 i;
     s32 count;
     u8 flag;
@@ -811,15 +840,21 @@ s32 func_800C0314(void) {
                 continue;
             }
             pSprite->animScriptWaitTimer = 0;
-            if (g_BattleStateWork[BATTLE_SLOT_INDEX(pSprite)].inUse != 0) {
+            slotHigh = BATTLE_SLOT_INDEX_HIGH(pSprite);
+            if (g_BattleStateWork[BATTLE_SLOT_INDEX_LOW(pSprite) | slotHigh].inUse != 0) {
+                u32 callHigh; // its own variable: the store above leaves the flags reload
+
                 flag = 1;
-                g_BattleActors[BATTLE_SLOT_INDEX(pSprite)]->isBusy = 1;
-                func_800BEE2C(BATTLE_SLOT_INDEX(pSprite), BATTLE_SLOT_INDEX(pSprite), 0x15);
+                g_BattleActors[BATTLE_SLOT_INDEX_LOW(pSprite) | slotHigh]->isBusy = 1;
+                callHigh = BATTLE_SLOT_INDEX_HIGH(pSprite);
+                func_800BEE2C(BATTLE_SLOT_INDEX_LOW(pSprite) | callHigh,
+                              BATTLE_SLOT_INDEX_LOW(pSprite) | callHigh, 0x15);
             } else if ((s8)pSprite->flags_0xAC.bytes[3] != 0x15) {
                 SpritePlayAnimation(pSprite, 0x15);
             }
             count++;
-            g_BattleSlotBitMask |= 1 << BATTLE_SLOT_INDEX(pSprite);
+            slotHigh = BATTLE_SLOT_INDEX_HIGH(pSprite);
+            g_BattleSlotBitMask |= 1 << (BATTLE_SLOT_INDEX_LOW(pSprite) | slotHigh);
         }
     }
     for (;;) {
@@ -849,6 +884,8 @@ s32 func_800C0314(void) {
     return count;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0314);
+
+
 
 
 
@@ -895,6 +932,19 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0314);
 // (`addiu s3,s4,7`, then lbu 1(s3)/lbu 0(s3)) where retail emits `move s2,fp / move s4,s2` and reads
 // 8(s2)/7(s2). That tie also mirrors s2/s3 (i/pSlot) and moves the jtbl base s7 out of the prologue.
 // Re-measured dead this round: `pSpriteSlot = pBase;` (byte-identical to `(u8 *)pSlot`).
+// ROUND 659 re-measured LIVE (un-parked, this exact body): 92.67% / 384 bytes / 100 insns compiled
+// against retail's 96, 71 differing lines. THE EARLIER NOTES' "retail's EXACT 384 bytes / 96 insns"
+// IS STALE: this body is FOUR instructions long, so it can never link, and no note above was measured
+// on it. Where the four go, from the full diff: ours keeps `addiu s3,s4,7` (the +7 anchor that the
+// note blames, ONE instruction where retail spends the two moves `move s2,s8` / `move s4,s2`), and
+// pays for it by duplicating the scan-exit block - retail sends every `needsWait == 0` exit to the
+// single shared .L800C0680 (`beqz s1` / `beqz v0` / `j` all name it), this body grows its own copy at
+// +0x11c plus an extra `lbu v0,0(s3)` and a trailing `move s2,zero` (the `i = 0` before the rescan).
+// So the anchor is not cosmetic: it splits the exit target and that is where the size goes. Below 99%,
+// so no permuter run this round (the earlier 4-minute run predates the reach statement: base=1405
+// best=800, its best edits read a pointer that never advances - wrong code, rejected).
+// Below-99 levers were not re-tried; the residual map in the notes above (s2/s3 mirror, +7 anchor,
+// jtbl base out of the prologue) is what the diff still shows.
 /*
 void func_800C0564(void) {
     u8 *pBase;
@@ -954,6 +1004,8 @@ rescan:
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0564);
+
+
 
 
 
