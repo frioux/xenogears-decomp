@@ -416,6 +416,26 @@ extern u8 *D_800C3000[];
 // MEASURED WORSE (round 637, do not redo): `if (cond) { do { ...; j += 2; } while (cond); }` in
 // both arms: 84.96 at 1580 / 395 - cc1 turns that into a single bottom test and also hoists the
 // packageCounts load out of the loop, 28 instructions gone.
+// ROUND 663 (redo lane) PARKED at 93.56% / 1692 bytes / 423 insns = retail's exact size, 160
+// differing lines - this is the round-637 "one-variable" body and it is now the parked body, because
+// a body 4 bytes long can never link and objdiff's percentage prefers it: the note's old 94.18
+// (1696 / 424) and this round's 94.40 (1700 / 425, the `first` local PLUS its `if` wrapper with
+// `grey = 0x80;` inside the wrapper) both score higher on the fuzzy number and are both the WRONG
+// SIZE. Retail has ONE `slt` + `beqz` per arm (arm A: slt/beqz at 0x8008D864/68 then the loop head at
+// 0x8008D87C; arm B: 0x8008DA78/7C then 0x8008DA88 with `ori a3,zero,0x80` in the preheader between
+// them), so there is no source-level wrapper test: the second compare the wrapper body emits is a
+// duplicate of the for's entry test. Judge candidates here by byte count and differing lines, never
+// by the percentage - 94.40 / 1700 / 182 lines is farther from retail than 93.56 / 1692 / 160.
+// THE NAMED RESIDUAL IS THE CALLEE-SAVED HAND-OUT, and -dl/-dg arithmetic is the next step, not more
+// spellings: retail is s7 = i*2 (outer byte offset), s4 = record iv stepping by 4 and doubled at the
+// loop head (`sll s0,s4,0x1`), s1 = j, s2 = level, s3/s6 = two copies of &listIndex, s8 = &codes,
+// s5 = &g_BattlePrimStartIndex; this body emits retail's stream and rotates four of them (&listIndex
+// lands in s5 where retail has s6). The second half of the residual is the record iv: gcc 2.6.0
+// strength-reduced retail's `D_800C2F4C[codes[i]][r]` to a biv of r*4 doubled at the head, while this
+// body's byte-offset biv steps by 8 - no index spelling tried so far moves that.
+// MEASURED THIS ROUND (the cross of the two known-good variants, for the record): `first` local +
+// `if (first < ...)` wrapper in both arms + `grey = 0x80;` inside arm B's wrapper = 94.40% / 1700 /
+// 425, 182 differing lines. Every prior measurement listed above stands; do not repeat them.
 /*
 s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
     u16 listIndex[2];
@@ -426,7 +446,6 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
     u32 action;
     s32 count;
     s32 level;
-    s32 first;
     s32 *pPrimStart;
     s32 i;
     s32 r;
@@ -459,7 +478,7 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
                 action = cmd;
             }
             count = g_BattleDisplayState->packageCounts[listIndex[i]];
-            first = count * 2;
+            j = count * 2;
             g_BattleDisplayState->packageCounts[listIndex[i]] += BattleDrawSpritePackage(
                 action,
                 (u8 *)(listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE + g_BattleGraphicsWork) +
@@ -474,8 +493,8 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
             }
             if (level != 0) {
                 pPrimStart = &g_BattlePrimStartIndex;
-                if (first < g_BattleDisplayState->packageCounts[listIndex[i]] * 2) {
-                    for (j = first; j < g_BattleDisplayState->packageCounts[listIndex[i]] * 2; j += 2) {
+                if (j < g_BattleDisplayState->packageCounts[listIndex[i]] * 2) {
+                    for (; j < g_BattleDisplayState->packageCounts[listIndex[i]] * 2; j += 2) {
                         SetSemiTrans((POLY_FT4 *)(listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
                                                   g_BattleGraphicsWork + (j + *pPrimStart) * sizeof(POLY_FT4)), 1);
                         SetShadeTex((POLY_FT4 *)(listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
@@ -495,9 +514,9 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
                     }
                 }
             } else {
-                grey = 0x80;
-                if (first < g_BattleDisplayState->packageCounts[listIndex[i]] * 2) {
-                    for (j = first; j < g_BattleDisplayState->packageCounts[listIndex[i]] * 2; j += 2) {
+                if (j < g_BattleDisplayState->packageCounts[listIndex[i]] * 2) {
+                    grey = 0x80;
+                    for (; j < g_BattleDisplayState->packageCounts[listIndex[i]] * 2; j += 2) {
                         ((POLY_FT4 *)((j + g_BattlePrimStartIndex) * sizeof(POLY_FT4) +
                                       (listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
                                        g_BattleGraphicsWork)))->r0 = grey;
@@ -513,9 +532,10 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
         }
     }
     return g_BattlePrimStartIndex;
-}
-*/
+}*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008D598);
+
+
 
 
 
