@@ -2086,11 +2086,47 @@ s32 LibGearApplyKeyframeFrame(ModelJoint* pSkeleton, s16* pFrame) {
 // and a1 in ours (so 100 of the 108 lines are the a0/a1 rename); (c) 'lhu t0,16(sp)'
 // at endFrame against our 'lw'. try_flags: cdk 89.28, -O3 fails to compile; unit
 // preset is not the question. Not at 99%, so no permuter run.
+// BEST 98.74% - 1144 bytes / 286 insns = retail's EXACT size (round 652; the R616
+// park was 97.33 / 108 differing lines). Frame, saved set, branch targets, all
+// four call sites and every store are retail's. The ONLY residual is the WIDTH of
+// three narrow loads from WORD stack slots (retail narrows, we reload wide, same
+// slot and same surrounding instructions):
+//   (a) 'lbu t0,0x8C(sp)' for 'pObject->loops = unk6', x2. Retail masks that slot
+//       in place with 'lw/andi/sw', so the parameter is s32 in memory.
+//   (b) 'lbu t0,0x90(sp)' for 'pObject->type = type', x2.
+//   (c) 'lhu t0,0x10(sp)' for 'pObject->endFrame = numFrames' (a3's home slot), x2.
+// Levers j-a-narrow-stack-argument-is and h-statement-order-between-a-wide-reload-
+// and-its-store-kills-the-nop cover the class: the fold needs a QImode/HImode RTL
+// operand, and gcc 2.6.0 only narrows a subreg of a MEM whose own mode is narrow,
+// which a word arg slot is not. Measured dead this round: 'u8 type' in the
+// signature (assign_parms reads it in the prologue: 'lw s5,0x90(sp)', 288 insns /
+// 1152 bytes / 97.60), '(u8)' casts on the loops and type stores (byte-identical
+// to no cast), 'u16 frame' with the test on the parameter (correct lbu/lhu reads
+// but 'sh' stores, R475), and the same three residuals are all that is left of the
+// battle twin func_800A1CF4.
+// TWO LEVERS CLOSED THIS ROUND - port them to that twin (battle/main/misc21):
+// 1. SPLIT THE OBJECT PSEUDO. The release path's 'pObject = pJoint->pRotationObject'
+//    re-read must be its OWN local (pStaleObject here). Sharing one variable puts
+//    the create path's object in a1, because its only other use is as
+//    LibGearFreeJointObject's second argument; two locals put it in a0 as retail
+//    has it ('lw v0,-4(s0)' + 'move a0,v0'). 97.33 -> 98.25, 108 -> 24 diff lines.
+// 2. NULL-TEST THE FIELD, NOT THE COPY: 'if (pJoint->pRotationObject != NULL) {
+//    pObject = pJoint->pRotationObject; if (pObject->type == 0xFF) goto ...; } else
+//    { pObject = LibGearAllocJointObject(pList); }'. The redundant read is CSEd
+//    into retail's 'lw v0' and the assignment becomes the 'move a0,v0' in the
+//    branch delay slot. 98.25 -> 98.74 (both arms, 24 -> 12 diff lines).
+// Closed earlier and still in the body: the keyframe cursor is assigned FIRST and
+// the block header read THROUGH it, with the block type read signed ('(s16)') into
+// the LOOP COUNTER - that is what puts the cursor in s1 with x/y/z in s2/s3/s4 and
+// gives 'lh s6,6(s1)'; the init block's field order; and 'if (numFrames == 0)
+// numFrames = 1;' assigning the parameter in place, which is what retail's
+// 'sw a3,0x10(sp)' home store shows (a separate 'frame' local is byte-identical).
+// try_flags: cdk 89.28, -O3 does not compile. Below 99%, so no permuter run.
 /*
 s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s32 numFrames,
                   s32 absolute, s32 unk6, s32 type) {
     Temp3* pObject;
-    s32 frame;
+    Temp3* pStaleObject;
     u16 numRotFrames;
     u16 rotFrame;
     u16 numTransFrames;
@@ -2106,16 +2142,15 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
     int z;
 
     pKeyframe = (s16*)pBlock;
-    frame = numFrames;
-    if (frame == 0) {
-        frame = 1;
+    if (numFrames == 0) {
+        numFrames = 1;
     }
     rotFrame = 0;
     transFrame = 0;
 
     unk6 &= 0x1;
 
-    i = ((KeyframeBlock*)pKeyframe)->type;
+    i = (s16)((KeyframeBlock*)pKeyframe)->type;
     skipFirst = i == 0;
     numRotFrames = ((KeyframeBlock*)pKeyframe)->numRotFrames;
     numTransFrames = ((KeyframeBlock*)pKeyframe)->numTransFrames;
@@ -2140,8 +2175,8 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
             rotFrame++;
 
             if (pJoint->rotation.vx != x || pJoint->rotation.vy != y || pJoint->rotation.vz != z) {
-                pObject = pJoint->pRotationObject;
-                if (pObject != NULL) {
+                if (pJoint->pRotationObject != NULL) {
+                    pObject = pJoint->pRotationObject;
                     if (pObject->type == 0xFF) {
                         goto skipRotation;
                     }
@@ -2184,16 +2219,16 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
                     }
 
                     pObject->curFrame = 0;
-                    pObject->endFrame = frame;
+                    pObject->endFrame = numFrames;
                     pJoint->pRotationObject = pObject;
                     goto skipRotation;
                 }
             }
         }
 
-        pObject = pJoint->pRotationObject;
-        if (pObject != NULL && pObject->type != 0xFF) {
-            LibGearFreeJointObject(pList, pObject);
+        pStaleObject = pJoint->pRotationObject;
+        if (pStaleObject != NULL && pStaleObject->type != 0xFF) {
+            LibGearFreeJointObject(pList, pStaleObject);
             pJoint->pRotationObject = NULL;
         }
 
@@ -2206,8 +2241,8 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
             transFrame++;
 
             if (pJoint->translation.x != x || pJoint->translation.y != y || pJoint->translation.z != z) {
-                pObject = pJoint->pTranslationObject;
-                if (pObject != NULL) {
+                if (pJoint->pTranslationObject != NULL) {
+                    pObject = pJoint->pTranslationObject;
                     if (pObject->type == 0xFF) {
                         goto skipTranslation;
                     }
@@ -2236,16 +2271,16 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
                     }
 
                     pObject->curFrame = 0;
-                    pObject->endFrame = frame;
+                    pObject->endFrame = numFrames;
                     pJoint->pTranslationObject = pObject;
                     goto skipTranslation;
                 }
             }
         }
 
-        pObject = pJoint->pTranslationObject;
-        if (pObject != NULL && pObject->type != 0xFF) {
-            LibGearFreeJointObject(pList, pObject);
+        pStaleObject = pJoint->pTranslationObject;
+        if (pStaleObject != NULL && pStaleObject->type != 0xFF) {
+            LibGearFreeJointObject(pList, pStaleObject);
             pJoint->pTranslationObject = NULL;
         }
 
@@ -2255,6 +2290,8 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
     return count;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF0B4);
+
+
 
 
 
