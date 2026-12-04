@@ -5481,7 +5481,6 @@ extern s32 g_LibGearMeshSlot;
 // (moving the `s32 count` declaration) is neutral on its own (still 99.11% / 15 lines), so it was
 // reverted too. Residual (a) is the round-624 lever in levers.md
 // [j-a-byte-store-of-a-spilled-parameter-reloads-wide]; leave this shape parked.
-/*
 void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive* pArchive, u16 offsetX, u16 offsetY, u16 offsetZ, u16 offsetW, SVECTOR* pPosition) {
     Model* pModel;
     ModelResource* pResource;
@@ -5495,7 +5494,6 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     u16* pCur;
     s32 pPool;
     Temp9* pEntry;
-    u32* pWad;
     s32 size;
     s32 i;
     s32 j;
@@ -5650,7 +5648,6 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
         pModel->pModelListEntries = HeapAlloc(pModel->numModelListEntries * sizeof(Temp9), 0x0);
 
         pEntry = pModel->pModelListEntries;
-        pWad = pWadTable;
         i = 0;
         while (i < pModel->numModelListEntries) {
             count = (s16)pCur[0x11];
@@ -5658,7 +5655,7 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
 
             func_801E1A14(
                 pEntry,
-                (void*)pWad[2],
+                (void*)pWadTable[i + 2],
                 *(s16*)pCur++,
                 *(s16*)pCur++,
                 *(s16*)pCur++,
@@ -5687,7 +5684,6 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
                 pEntry->pSections[j].vector.vy = *pCur++;
                 pEntry->pSections[j].vector.vz = *pCur++;
             }
-            pWad++;
             i++;
             pEntry++;
         }
@@ -5719,8 +5715,7 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
         pModel->pModelFile = NULL;
     }
 }
-*/
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E742C);
+
 
 
 
