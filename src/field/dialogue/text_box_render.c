@@ -115,6 +115,25 @@ void func_8007DCF8(int index, u_long* pOt, int ctx) {
 // so gcc's preheader temp is coalesced into the anchor register for the AFC84 pair
 // only - the temp has one fewer use there. That use count, not the C expression, is
 // the quantity to attack.
+// PARKED 97.80% (round 640, re-measured: 588 bytes / 147 insns against retail
+// 584 / 146). One surplus preheader `move`: retail sets the D_800AFC84 giv's own
+// register (lui s2,%hi / addiu s2,%lo) and derives the -4 giv (addiu s3,s2,-4);
+// this body materialises the invariant into $v0 and copies (lui v0 / addiu v0 /
+// move s2,v0), because loop.c keeps a preheader temp for the symbol instead of
+// coalescing it into the giv register. Everything else - both store orders, the
+// eight sh's, both GetTPage/SetDrawMode pairs, the four-box loop, the 0x48 frame,
+// the callee-saved set - is instruction-identical.
+// Round 640 exhausted the remaining handles: PERMUTER_NONE (839 iterations,
+// base=177 unchanged, 3 min, -j 2) so it is not permutable; try_flags screens put
+// FieldTextBoxInitialize at 97.80 under gcc-2.6.0 (and break every matched
+// function of the unit: func_8007DCF8 97.69, FieldProjectActorPointToScreen
+// 98.40) and at 71.06 under gcc-2.7.2-cdk, so the unit preset (Default) is right
+// and the residual is not a compiler-version signature. Prior rounds' dead
+// spellings are in the two notes above (pointer locals for both clip stores,
+// pClip[-2]/pClip[0], pClip-2, direct subscripts, RECT view of all four stores).
+// Next idea only if the preheader temp's use count can be moved: retail pays the
+// same copy on the D_800B1DF4 pair (2 uses) and not on AFC84 (1 use), so the
+// quantity is how many giv inits share the invariant pseudo.
 /*
 void FieldTextBoxInitialize(void) {
     int i;
@@ -160,6 +179,8 @@ void FieldTextBoxInitialize(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitialize);
+
+
 
 
 // _pad[0x4A] is possibly a RECT?
