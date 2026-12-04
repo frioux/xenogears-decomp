@@ -945,7 +945,7 @@ scanColumn:
 //    2.7.2 82.35 and 2.7.2-cdk 74.51), so the residual is not a preset/-O question.
 // 7. THE HOIST IS NOT ATTACKABLE FROM THE SOURCE, so residual (1) stays terminal until the glyph
 //    merge changes: cse1 unifies every spelling of that address because each fold of
-//    `&tensRect` (`+ 0`, a cast through u8*/u16*, `[0]`, `&onesRect - 1`) collapses to the same
+//    `&tensRect` (`+ 0`, a cast through u8-star/u16-star, `[0]`, `&onesRect - 1`) collapses to the same
 //    `(plus sp 24)` rtx, and a pointer local is copy-propagated away (round 438). Retail must
 //    therefore have TWO separate 1-use address pseudos (it rematerialises at both sites on 9
 //    saved registers), which C cannot express here. The frame and the glyph tail are one axis:
@@ -1013,6 +1013,9 @@ scanColumn:
 // REMAINING, all named: (1) THE +1 INSTRUCTION, unchanged: loop.c's combine_movables merges the two arms' (plus sp 24) into one movable, it takes $fp ('addiu s8,sp,24' preheader, 'move a0,s8' at the then-arm site where retail rematerialises 'addiu a0,sp,24' in both jal delay slots), and the evicted 0x6 constant is rematerialised once ('li s2,0x6' in the bnez delay slot where retail has 'srl', plus 'li v0,0x6' before the ones store). (2) pBufs slot address index-first ('addiu v1,sp,64 / sll v0,s1,2 / addu s0,v1,v0' vs retail's 'sll v1,s1,2 / addiu v0,sp,64 / addu s0,v0,v1'). (3) the glyph arms' 'li t0,0x1e' is 'li v0,0x1e' here, with v0/y stored before x (4 lines, both arms).
 // MEASURED DEAD THIS ROUND: 0x6 as a u16 variable ('u16 digitWidth; digitWidth = 6;' used by all three w-stores) DOES win $fp - the preheader becomes 'li s8,0x6' as retail - but the address then spills to MEMORY instead of rematerialising (frame 0x98, 'addiu t0,sp,24 / sw t0,104(sp)', 'lw a0,104(sp)', a nop in the jal slot) and the else-arm barrier's win is lost: 94.65% / 1020 / 255 / 99 lines. So the two values are one axis: whichever loses the ninth callee-saved slot, the constant rematerialises for free-ish (one li in a filled slot) and the frame address costs a stack slot. Retail is the impossible third state (address rematerialised per site with no register and no slot), i.e. cse/loop never made it a movable there.
 // NEXT AXIS if picked up: a spelling where the address is used ONCE per iteration (loop.c then has no saving to hoist) while retail's two jal sites survive - the single-tens-blit-site form measured 89.07 / 976 / 244 (one jal short).
+// Best 96.02% (1012 bytes / 253 insns against retail's 1008 / 252, 43 differing lines), frame 0x90 exact. ROUND 664 re-measured live: unchanged, and the +1 instruction is still the whole blocker, i.e. THIS BODY CAN NEVER LINK.
+// The one axis, restated exactly: retail holds the constant 6 in $fp ('li s8,0x6' in the preheader, three 'sh s8' w-stores) and rematerialises the tensRect address 'addiu a0,sp,0x18' in BOTH tens-blit jal delay slots. Any body whose two arms both name &tensRect gets ONE movable: loop.c hoists it ('addiu s8,sp,24' in the preheader, 'move a0,s8' at both sites), the constant loses the register and is rematerialised twice per iteration ('li s2,0x6' in the bnez delay slot plus 'li v0,0x6' before the second w store) = +1. Nine values plus ra already fill every callee-saved slot, so neither side can be given up. Writing 6 as a local buys 'li s8,0x6' but then the address spills to a stack word (frame 0x98, +2 insns, 94.65%). Retail needs two expressions that differ in rtx and name one slot; every spelling measured over rounds 438/493/545/585/601/614/627/647/648/655 (casts, pointer locals, array subscripts, the empty do-while barrier in either arm or both) folds to (plus sp 24).
+// NEW, measured dead this round: the round-396 local-array embedded assignment '*(pSlot = pBufs + i) = BattleAllocTextBuffer(0x1B); bzero(*pSlot, 0x30C);' is BYTE-IDENTICAL to the separate pBuf local (same 43 lines, same index-first 'addiu v1,sp,64 / sll v0,s1,2 / addu s0,v1,v0', address still formed after 'move a0,v0'), so that lever's addu flip does not transfer to this 8-word u_long pointer array. Kept the shorter spelling. Remaining cosmetic: that addu order, and the two glyph arms' 'li v0,0x1e' where retail has 'li t0,0x1e' with x stored before y (4 lines).
 /*
 void func_80092784(u8 arg0, u8 *arg1, u8 *arg2) {
     RECT glyphRect;
@@ -1022,7 +1025,6 @@ void func_80092784(u8 arg0, u8 *arg1, u8 *arg2) {
     RECT secondRect;
     RECT rect;
     u_long *pBufs[8];
-    u_long *pBuf;
     u_long **pSlot;
     u_long **pFree;
     u8 tensDigit;
@@ -1038,9 +1040,8 @@ void func_80092784(u8 arg0, u8 *arg1, u8 *arg2) {
     rect.h = 0xD;
     BattleLoadImageAndSync(&rect, g_BattleTextWorkspace);
     for (i = 0; i < 8; i++) {
-        pBuf = BattleAllocTextBuffer(0x1B);
-        *(pSlot = pBufs + i) = pBuf;
-        bzero(pBuf, 0x30C);
+        *(pSlot = pBufs + i) = BattleAllocTextBuffer(0x1B);
+        bzero(*pSlot, 0x30C);
         tileRect.x = (i % 2) * 0x1E + 0x380;
         tileRect.y = (i / 2) * 16 + 0x100;
         tileRect.w = 0x1B;
@@ -1107,6 +1108,8 @@ nextTile:
     BattleDrawSlotStatusPanel();
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092784);
+
+
 
 
 
