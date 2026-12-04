@@ -2713,6 +2713,13 @@ void SoundInitializeAudioManager(AudioManager* manager) {
 // Measured dead on this body: moving the same local to the top of the cluster (30 lines / 94.90) and up to
 // 'aliveBits |= bit' (135 insns / 540 bytes / 40 lines); earlier rounds already closed barriers, typed-struct
 // spelling, the pEnvelopes local, declaration orders and the preset screen.
+// Round 659 re-measure of the round-627 body: 94.00% / 544 bytes / 136 insns / 12 differing lines, unchanged - the
+// park is live. One new measurement, byte-identical (12 lines, 94.00): the ip sum written base-first
+// ('ip = (u32)pSeqData + scriptOffset;') compiles to the same 'addu v1,v1,s8', so the retail
+// 'addu v1,s8,v1' is the local-alloc tie of lever b-a-dying-temp-result-is-tied-by-local-alloc, not a
+// source-order question. Residual is one sched2 placement: retail hoists 'lhu v1,16(s8)' + 'addiu
+// a0,s1,96' to cluster positions 3-4 and keeps the soundId store adjacent to its load, ours sinks the
+// store+the scriptOffset load 8 slots to the end of the zero run. No park-budget left to re-open it.
 /*
 void func_8003B424(AudioManager* pManager) {
     s32 count = pManager->elementCount;
@@ -2820,6 +2827,8 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
 
 
 
+
+
 // Round 463 re-measure: 96.74%, retail's exact 748 bytes / 187 insns, the same 4 clusters and the
 // same single cause (srl v0,s8,0xf against srl v0,v0,0x16). No new spelling attempted: lever
 // d-combine-folds-through-any-intervening-statement measures that the fold survives copies,
@@ -2860,6 +2869,14 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
 // against retail's s8/s7/s6, prologue save order with it), i.e. the 3-def volume rises a priority class exactly
 // as round 561 said. So the 6-line fold-open body stays the park. Nothing else moved: two permuter runs on this
 // family are PERMUTER_NONE, and residuals 2/3 are sched2 placements that no statement order reached.
+// Round 659 re-measure: 97.81% / retail's exact 748 bytes / 187 insns / 6 differing lines, unchanged - the park is
+// live and the residual is still the three documented items. Size of each, for the next lane: item 1 is one
+// instruction ('srl v0,v0,0x16' where retail has 'srl v0,s8,0xf'); items 2/3 are PLACEMENT shunts, not extra
+// code - our 'addiu a0,s1,96' (envelope loop base) sits 2 slots BEFORE retail's and our 'lhu t0,24(sp)' (the
+// pan stack argument) 5 slots AFTER retail's, both inside the same straight-line store run, i.e. sched2 only.
+// Nothing new measured this round (no budget); the two measured doors on item 1 (in-place volume >>= 7 closes
+// the fold and rotates the callee-saved hand-out, 42 lines; the split 'value = mult; volume = value >> 7;'
+// keeps the hand-out and re-opens the fold) stand.
 /*
 void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
     SoundFile* pSoundFile = g_SoundSedsLinkedList;
@@ -2963,6 +2980,8 @@ void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
     EnableEvent(g_unk_SoundEvent);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B644);
+
+
 
 
 
