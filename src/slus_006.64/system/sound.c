@@ -4461,6 +4461,11 @@ u8* SoundScriptSetTriangleEnvelope0(u8* pScript, AudioManager* pAudioManager, Au
 // Also re-measured: the s32-index separate-mask body 91.24% but 50 differing lines (element
 // pushed to $s2), so the in-place body stays the closer one. gcc-2.7.2-cdk -O2 -G8 = 58.84, the
 // preset is not the answer. Below 99%, no permuter run.
+// Round 668 arithmetic on the lever's key (floor_log2(refs)*refs/live_length, lever
+// a-global-allocno-priority-is): velocity 2*6/33 = 0.36 against masked mode 2*7/25 = 0.56, so the
+// pair flips only if masked mode's live range reaches 39 insns (its def-to-last-use span is 20,
+// both ends pinned by retail's own andi and sb) or velocity gains two references (two
+// instructions retail does not have). QUOTIENT-CLOSED, do not spend a lane on spellings.
 /*
 u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     s16 velocity = pScript[0];
