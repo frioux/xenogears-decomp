@@ -816,6 +816,17 @@ extern s32 g_FieldTextRenderPrimBlocks;
    early `ori` cannot come from an extra statement in the source - only from the
    scheduler's input, and no spelling in this toolchain moves it. Do not un-park
    this one again.
+   Round 640: re-measured live a seventh time, 97.89 / 1520 bytes / 380 insns,
+   one non-relocation row. Lever h-constant-home-hoist-is-capped-at-nine-insns is
+   the measured reason it is final: a shared li home hoists at most ~9 insns from
+   its first use, and retail's def is 60 insns before its first use (`ori
+   v1,0x280` at 0x800AC408, first `sh $v1,+20` at 0x800AC4F8), so retail's def
+   stood in the RTL at the head and was not hoisted there. The one form of lever
+   a-store-order-chooses-the-li-hoist this body had not tried - source-
+   interleaving the 0x18 pair into the middle of the 0xFF group - measures
+   95.84 / 1520 / 380 with the 0x18 stores moving with it, so this body's source
+   order IS its emitted order (round 603's inference, now measured) and the
+   interleave door is shut too.
 /*
 void func_800AC3AC(void) {
     FieldTextRowPrims* pRow;
