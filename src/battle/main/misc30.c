@@ -319,7 +319,6 @@ void func_800B905C(void) {
     u32 spriteA8;
     u32 targetA8;
     u32 slotA8;
-    s32 x;
     s32 z;
     u16* pStates;
 
@@ -340,17 +339,16 @@ void func_800B905C(void) {
         func_800BC460(mask);
         slotA8 = pTarget->flags_0xA8 >> 30;
         pSlot = &((BattleActorSlot*)pBase)[((pTarget->flags_0xAC.flags & 3) << 2) | slotA8];
-        x = pTarget->position.parts.xWhole;
-        if (x != pSlot->x || pTarget->position.parts.zWhole != pSlot->z) {
-            if (x < pSlot->x) {
-                pSprite->targetPosition.x = x - 0x50;
+        if (pTarget->position.parts.xWhole != pSlot->x || pTarget->position.parts.zWhole != pSlot->z) {
+            if (pTarget->position.parts.xWhole < pSlot->x) {
+                pSprite->targetPosition.x = pTarget->position.parts.xWhole - 0x50;
             } else {
-                pSprite->targetPosition.x = x + 0x50;
+                pSprite->targetPosition.x = pTarget->position.parts.xWhole + 0x50;
             }
-        } else if (pSprite->position.parts.xWhole < x) {
-            pSprite->targetPosition.x = x - 0x50;
+        } else if (pSprite->position.parts.xWhole < pTarget->position.parts.xWhole) {
+            pSprite->targetPosition.x = pTarget->position.parts.xWhole - 0x50;
         } else {
-            pSprite->targetPosition.x = x + 0x50;
+            pSprite->targetPosition.x = pTarget->position.parts.xWhole + 0x50;
         }
         z = pTarget->position.parts.zWhole;
         pSprite->targetPosition.y = 0;
