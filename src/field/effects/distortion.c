@@ -141,85 +141,6 @@ void FieldDistortionSetTarget(int t1, int t2, int t3, int t4, int t5, int t6, in
 
 INCLUDE_ASM("asm/field/nonmatchings/effects/distortion", FieldDistortionDraw);
 
-/* Best attempt: 84.72%, 2020 bytes against retail's 2060 (515 insns). The control
-   flow and both grid loops are 1:1 with retail now; what is left is register
-   allocation (retail keeps col/idx/offsetX/offsetY/phase2 in s1/s2/s3/s6/s5 and
-   pPrim in s0, the compile uses s0/s1/s2/s8/s3 and a2) plus 10 instructions that
-   are NOT in the store groups - see round 496 below for where they are.
-
-   Facts established against the assembly, worth keeping:
-   - The advance block is ONE copy of the seven statements. retail's `bnez
-     isFinished` leaves the not-finished arm as fallthrough, its duration test
-     branches past the update, and the finished arm branches BACK into it, so the
-     source cannot be the plain if/else-if/else (cc1 emits two copies and only
-     cross-jumps 2-3 insns here). A label on the update plus `goto` from the
-     finished arm reproduces it.
-   - The six `(s16)(vN >> 16)` reads come out as `lh 0xA/0xE/0x12/0x16/0x1A/0x1E`
-     only if the local is s32 and the cast truncates; first-use order in retail is
-     v1, v6, unk3C, v5, v2, v3, v4 (so the source assigns them in that order).
-   - phase1 = (s16)angleY + angle4 * 11 - the *11 uses v4's high half, not v6's.
-   - Each group of 2-4 prim stores needs its own pointer local (a fresh
-     `&PRIM_BUF()[...]`); written as repeated array subscripts cc1 reloads the
-     buffer pointer before EVERY store (4 loads per group instead of 1).
-
-   Round 496 measured the rest of the shape. Retail does NOT address the two
-   row-clamp arms through pPrim: loop 1's row==16 arm writes y3/y2 through
-   `li s7,0x3200` + stride 40 (i.e. `&PRIM_BUF[320 + col]`, a CONSTANT base, not
-   row*20+col) and loop 2's row==13 arm writes all six y stores through
-   `li s7,0x28A0` (`&PRIM_BUF[260 + col]`), the same base again for the y3/y2 pair
-   after its second rsin. Writing those as `DISTORTION_GRID_ROWS * 16 + col` and
-   `DISTORTION_GRID_ROWS * 13 + col` measures 83.57% / 2040 bytes / 510 insns
-   against retail's 2060 / 515 (this park's `row * DISTORTION_GRID_ROWS + col`
-   stays at 84.72 / 2020 / 505, so the % prefers the inline form and the byte
-   count prefers the constant base). With those two arms plus the item below the
-   body reaches 511 of retail's 515 insns (505 -> 510 -> 511); the last ~4 are
-   retail's extra 0xFFFFFF reloads and the col*40 recompute noted below, none of
-   them is in the store groups.
-
-   - The last-column index is a VALUE in retail, not an address: a named
-     `s32 lastIndex = row * DISTORTION_GRID_ROWS + DISTORTION_GRID_ROWS - 1;`
-     assigned in each outer body reproduces retail's separate index IV exactly
-     (init 0x12B = 299 then stride 20, spilled to 0x60, and the sll/addu/sll
-     *40 done at each use). Block-scoping the declaration loses the IV again;
-     with it in place the body is 511 insns but the % DROPS to 81.05 because
-     the IV takes the callee-saved register retail gives offsetY.
-
-   - The residual is ONE callee-saved membership swap, not a rotation. Retail's
-     loop-1 map is s0 pPrim, s1 col, s2 idx, s3 offsetX, s4 row, s5 phase2,
-     s6 offsetY, s7 the 320-index IV, s8(fp) phase1, with lastIndex, row*800,
-     row*20 and the 0xFFFFFF mask all in STACK slots; the compile's set is the
-     same minus offsetY (it goes to a caller-saved temp plus a stack slot,
-     `sw a2,104(sp)` in the rsin delay slot) plus whatever took s6/s8. The same
-     swap in loop 2. Retail also REMATERIALISES 0xFF000000 (`lui t0` inside the
-     inner loop) and reloads the 0xFFFFFF mask from 0x74 per iteration.
-
-   - Loop 2's row==0 arm is `&PRIM_BUF[col]` and retail recomputes `col*40`
-     inline there (sll/addu/sll + addu) while every spelling here strength-
-     reduces it to a col*40 IV (`move s,zero` per outer row, `addiu s,40` per
-     col) - that IV is the register offsetY loses its home to. Writing the arm
-     as `pTmp = pPrim` does remove the IV but measures 80.74% / 2020 bytes.
-   - The remaining byte-offset-vs-index difference: retail's col==19 arms keep
-     `row*20+19` as an INDEX (outer stride 20, `sll/addu/sll` at the use).
-     SUPERSEDED in round 496 - see the `lastIndex` item above, which reproduces
-     retail's index IV; the inline `row * DISTORTION_GRID_ROWS + 19` form this
-     note used to blame is simply a strength-reduced (byte-offset) spelling of
-     the same address. Writing the two stores as inline subscripts instead drops
-     that IV but adds a reload per store (79.98% / 1988 bytes).
-
-   ROUND 532: the preset axis is closed. try_flags.sh on this body: Default
-   (2.7.2 -O2 -G8) 84.72, gcc-2.6.0 82.09, gcc-2.7.2-cdk 75.87, so the
-   allocation is not a compiler-version question. Also re-measured: folding the
-   loop-1 y-block's re-formed `pTmp = &DISTORTION_PRIM_BUFFER()[row * 20 + col]`
-   into `pPrim[-DISTORTION_GRID_ROWS]` measures 81.12% / 1952 bytes / 488 insns
-   (loses 17 insns), so the re-form is load-bearing. Read the residual as
-   retail's SPILL SET, not a swap: retail keeps the 0xFFFFFF addPrim mask, the
-   `lastIndex` index and `row*800` in STACK slots (0x74/0x70/0x78) and reloads
-   them after each rsin, where this body gives the mask a callee-saved home
-   (s8) - the 10 missing instructions are that spill traffic plus retail's own
-   col*40 recompute, and the spill set follows from the IV set, which is the
-   `lastIndex` item above. Parked deliberately; the next attempt should aim at
-   the IV set in BOTH loops, not at a register spelling.
-*/
 /*
 void FieldDistortionDraw(void) {
     s32 angle1;
@@ -389,3 +310,111 @@ advance:
     addPrim(&g_FieldCurRenderContext->ot1[1], &g_FieldOtagPacket[g_FieldCurRenderContextIndex]);
 }
 */
+
+/* Best attempt: 84.72%, 2020 bytes against retail's 2060 (515 insns). The control
+   flow and both grid loops are 1:1 with retail now; what is left is register
+   allocation (retail keeps col/idx/offsetX/offsetY/phase2 in s1/s2/s3/s6/s5 and
+   pPrim in s0, the compile uses s0/s1/s2/s8/s3 and a2) plus 10 instructions that
+   are NOT in the store groups - see round 496 below for where they are.
+
+   ROUND 633: re-measured, still 84.72% / 2020 bytes / 505 insns, so the note
+   above is accurate. Read the compile's own dump
+   (build/src/field/effects/distortion.c.s) against the .s and the residual is
+   now named exactly:
+   - The FRAME and the whole local slot set already match retail: 168 bytes,
+     vars=112, 10 saved regs, angles at 0x10/0x18/0x20/0x28, loop-1 IVs at
+     0x58/0x60/0x68, loop-2 IVs at 0x40/0x48/0x50, spill trio at
+     0x70/0x74/0x78. The body is ONE REGISTER away, not structurally short.
+   - The compile's map is pPrim=s0 col=s1 idx=s2 offsetX=s3 phase2=s4 row=s5
+     IV320=s6 phase1=s7 mask(0xFFFFFF)=fp (=s8), and offsetY is the odd one out
+     at $9 with a 116(sp) spill. Retail's is the same nine values with row=s4,
+     phase2=s5, offsetY=s6, IV320=s7, phase1=fp and the 0xFFFFFF mask in a
+     stack slot (0x74). So the extra live value is THE MASK, and it is what
+     pushes offsetY out of the saved set.
+   - Cause of the 10 instructions: this body strength-reduces `row*20+19` to a
+     BYTE-OFFSET IV (slot 0x58 holds 0x2EB8 = 11960 = 299*40, +800 per row, and
+     it lives in a caller-saved $6 with a 112(sp) spill), where retail's 0x58
+     holds row*800 and 0x60 holds the INDEX 299, rescaled by sll/addu/sll at each
+     of the two uses (6 insns); loop 2's col==0 `col*40` is the same story (4
+     insns). 6 + 4 = retail's missing 10. That same edit is the pressure
+     difference - the scaled IV is what costs offsetY its saved home - which is
+     why no register spelling has moved it: the C that fixes the count is the C
+     that fixes the map, and it measured 81.05% (the `lastIndex` item below).
+   Not tried before this park and measured empty: nothing else new; the -da/-dl
+   allocno dump was not run (its verdict class, "retail's order needs a
+   floor_log2 step", is the one rounds 496/532 already reached).
+
+   Facts established against the assembly, worth keeping:
+   - The advance block is ONE copy of the seven statements. retail's `bnez
+     isFinished` leaves the not-finished arm as fallthrough, its duration test
+     branches past the update, and the finished arm branches BACK into it, so the
+     source cannot be the plain if/else-if/else (cc1 emits two copies and only
+     cross-jumps 2-3 insns here). A label on the update plus `goto` from the
+     finished arm reproduces it.
+   - The six `(s16)(vN >> 16)` reads come out as `lh 0xA/0xE/0x12/0x16/0x1A/0x1E`
+     only if the local is s32 and the cast truncates; first-use order in retail is
+     v1, v6, unk3C, v5, v2, v3, v4 (so the source assigns them in that order).
+   - phase1 = (s16)angleY + angle4 * 11 - the *11 uses v4's high half, not v6's.
+   - Each group of 2-4 prim stores needs its own pointer local (a fresh
+     `&PRIM_BUF()[...]`); written as repeated array subscripts cc1 reloads the
+     buffer pointer before EVERY store (4 loads per group instead of 1).
+
+   Round 496 measured the rest of the shape. Retail does NOT address the two
+   row-clamp arms through pPrim: loop 1's row==16 arm writes y3/y2 through
+   `li s7,0x3200` + stride 40 (i.e. `&PRIM_BUF[320 + col]`, a CONSTANT base, not
+   row*20+col) and loop 2's row==13 arm writes all six y stores through
+   `li s7,0x28A0` (`&PRIM_BUF[260 + col]`), the same base again for the y3/y2 pair
+   after its second rsin. Writing those as `DISTORTION_GRID_ROWS * 16 + col` and
+   `DISTORTION_GRID_ROWS * 13 + col` measures 83.57% / 2040 bytes / 510 insns
+   against retail's 2060 / 515 (this park's `row * DISTORTION_GRID_ROWS + col`
+   stays at 84.72 / 2020 / 505, so the % prefers the inline form and the byte
+   count prefers the constant base). With those two arms plus the item below the
+   body reaches 511 of retail's 515 insns (505 -> 510 -> 511); the last ~4 are
+   retail's extra 0xFFFFFF reloads and the col*40 recompute noted below, none of
+   them is in the store groups.
+
+   - The last-column index is a VALUE in retail, not an address: a named
+     `s32 lastIndex = row * DISTORTION_GRID_ROWS + DISTORTION_GRID_ROWS - 1;`
+     assigned in each outer body reproduces retail's separate index IV exactly
+     (init 0x12B = 299 then stride 20, spilled to 0x60, and the sll/addu/sll
+     *40 done at each use). Block-scoping the declaration loses the IV again;
+     with it in place the body is 511 insns but the % DROPS to 81.05 because
+     the IV takes the callee-saved register retail gives offsetY.
+
+   - The residual is ONE callee-saved membership swap, not a rotation. Retail's
+     loop-1 map is s0 pPrim, s1 col, s2 idx, s3 offsetX, s4 row, s5 phase2,
+     s6 offsetY, s7 the 320-index IV, s8(fp) phase1, with lastIndex, row*800,
+     row*20 and the 0xFFFFFF mask all in STACK slots; the compile's set is the
+     same minus offsetY (it goes to a caller-saved temp plus a stack slot,
+     `sw a2,104(sp)` in the rsin delay slot) plus whatever took s6/s8. The same
+     swap in loop 2. Retail also REMATERIALISES 0xFF000000 (`lui t0` inside the
+     inner loop) and reloads the 0xFFFFFF mask from 0x74 per iteration.
+
+   - Loop 2's row==0 arm is `&PRIM_BUF[col]` and retail recomputes `col*40`
+     inline there (sll/addu/sll + addu) while every spelling here strength-
+     reduces it to a col*40 IV (`move s,zero` per outer row, `addiu s,40` per
+     col) - that IV is the register offsetY loses its home to. Writing the arm
+     as `pTmp = pPrim` does remove the IV but measures 80.74% / 2020 bytes.
+   - The remaining byte-offset-vs-index difference: retail's col==19 arms keep
+     `row*20+19` as an INDEX (outer stride 20, `sll/addu/sll` at the use).
+     SUPERSEDED in round 496 - see the `lastIndex` item above, which reproduces
+     retail's index IV; the inline `row * DISTORTION_GRID_ROWS + 19` form this
+     note used to blame is simply a strength-reduced (byte-offset) spelling of
+     the same address. Writing the two stores as inline subscripts instead drops
+     that IV but adds a reload per store (79.98% / 1988 bytes).
+
+   ROUND 532: the preset axis is closed. try_flags.sh on this body: Default
+   (2.7.2 -O2 -G8) 84.72, gcc-2.6.0 82.09, gcc-2.7.2-cdk 75.87, so the
+   allocation is not a compiler-version question. Also re-measured: folding the
+   loop-1 y-block's re-formed `pTmp = &DISTORTION_PRIM_BUFFER()[row * 20 + col]`
+   into `pPrim[-DISTORTION_GRID_ROWS]` measures 81.12% / 1952 bytes / 488 insns
+   (loses 17 insns), so the re-form is load-bearing. Read the residual as
+   retail's SPILL SET, not a swap: retail keeps the 0xFFFFFF addPrim mask, the
+   `lastIndex` index and `row*800` in STACK slots (0x74/0x70/0x78) and reloads
+   them after each rsin, where this body gives the mask a callee-saved home
+   (s8) - the 10 missing instructions are that spill traffic plus retail's own
+   col*40 recompute, and the spill set follows from the IV set, which is the
+   `lastIndex` item above. Parked deliberately; the next attempt should aim at
+   the IV set in BOTH loops, not at a register spelling.
+*/
+
