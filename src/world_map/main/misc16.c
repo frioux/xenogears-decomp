@@ -358,6 +358,13 @@ extern s32 func_800987AC(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, World
 // form and reads the same). STILL 4 BYTES OVER AND STILL UNLINKABLE: the one extra instruction is the 0xC0
 // inner pointer, formed as lw(base from its slot)+ori+sw because pScratch's constant was spilled, where
 // retail does addiu off the live $s2 (2). Everything else in the +1 accounting of the notes above stands.
+// ROUND 663 (redo lane) re-measured 89.71 / 1040 / 260 (retail 1036 / 259) and then closed the last open
+// spelling handle: retail forms its 4th corner as `lw t6,0x30(sp)` (the pooled 0x1F800000) + `ori t6,0xB8`
+// inside the vy-zero group, so a `WorldMapMisc16Point* pB8 = (WorldMapMisc16Point*)(pScratch + 0xB8);` local
+// assigned AT that position and passed as the 4th argument measures 82.57 / 1048 / 262 - two instructions
+// worse, not one better (the local gets its own stack slot instead of reusing the dead base slot, and the
+// whole saved-set rotates: pClip s8 -> s5, col s6 -> s4). Retail's 0xB8-from-base shape is therefore not
+// reachable with a live local either; the park below stays the best body. TOTAL: 2 scored runs this round.
 /*
 void func_800983A0(WorldMapMisc16Struct* p) {
     u8* pScratch;
