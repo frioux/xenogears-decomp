@@ -139,8 +139,6 @@ void FieldDistortionSetTarget(int t1, int t2, int t3, int t4, int t5, int t6, in
     g_FieldEffects.distortion.delta6 = (t6 * 0x10000 - g_FieldEffects.distortion.v6) / duration;
 }
 
-INCLUDE_ASM("asm/field/nonmatchings/effects/distortion", FieldDistortionDraw);
-
 /*
 void FieldDistortionDraw(void) {
     s32 angle1;
@@ -308,10 +306,27 @@ advance:
     }
 
     addPrim(&g_FieldCurRenderContext->ot1[1], &g_FieldOtagPacket[g_FieldCurRenderContextIndex]);
-}
-*/
+}*/
+INCLUDE_ASM("asm/field/nonmatchings/effects/distortion", FieldDistortionDraw);
 
-/* Best attempt: 84.72%, 2020 bytes against retail's 2060 (515 insns). The control
+
+
+
+/* Best attempt: 84.72%, 2020 bytes against retail's 2060 (515 insns).
+
+   ROUND 643: re-measured 84.72% / 2020 bytes / 505 insns, and the 10 missing
+   instructions are now accounted for one by one: the 0xffffff addPrim mask's
+   spill pair (+1 sw before and +1 lw after each rsin, x2 loops = 4), the
+   col==19 and col==13 arms' index*40 rescale (+2 sll/+2 addu per loop = 4), the
+   duplicated 'sll s4,4' that retail's reorg parks in a bne delay slot (1) and
+   one extra addu (1). Every one of them follows from ONE allocation tie: retail
+   spills the mask (t1 with its home at 0x74(sp)) and keeps offsetY in s6, this
+   body keeps the mask in fp/s8 and spills offsetY to t1 + 0x74. The ref counts
+   are equal (mask 2 uses per inner iteration, offsetY 1), and the spelling that
+   does fix the IV set (the lastIndex item below, 511 insns) hands the tie to
+   the wrong side.
+
+   The control
    flow and both grid loops are 1:1 with retail now; what is left is register
    allocation (retail keeps col/idx/offsetX/offsetY/phase2 in s1/s2/s3/s6/s5 and
    pPrim in s0, the compile uses s0/s1/s2/s8/s3 and a2) plus 10 instructions that
