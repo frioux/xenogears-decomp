@@ -569,6 +569,7 @@ void SpritePlayAnimation(int, int);
 // of a caller-saved sum temp into the loop-live pFieldActor, and gcc computes the sum straight into $s1
 // here, which deletes the insn the beqz slot is filled from.
 // PARKED R602 98.55% (315 insns / 1260 bytes vs retail 313 / 1252). Re-measured after unpark: unchanged from R553/R562, so the note is accurate. NEW axis measured and closed this round: -fschedule-insns (cc1's sched1, the one scheduling pass the Default preset does not run and the only mechanism that fills a LOAD-delay slot rather than a branch slot - both residuals are exactly that). Same body, task-1 scheduling on: 98.55, byte-identical score, so the missing slot fills are not sched1's. Not usable as a unit preset either way since the note above already fixes the two residuals as maspsx nop insertion + a cse1 copy.
+// PARKED R637 98.58% (315 insns / 1260 bytes vs retail 313 / 1252; 82 differing lines). Body re-measured live after unpark: unchanged from R553/R602 (98.55) until the loop-3 spelling below. NEW R637, first improvement on this park in five rounds: loop 3's address written INDEX-FIRST as a cast - 'pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);' instead of '&g_FieldActors[i]' - gives retail's addu operand order ('addu s1,s3,v0' against retail's 'a1,s3,v0'; the array form emits 'addu s1,v0,s3') and measures 98.58 / same 315 / 82 lines. Second new datapoint: a TWO-variable loop-3 form (status test through a temp, then pFieldActor = temp after the continue) DOES materialise the copy retail has ('move s1,a2' after the beqz) which confirms the missing instruction is reachable - but gcc keeps reading the later fields through the temp ('lw s0,76(a2)'), leaves a nop in the beqz slot, and the body measures 98.04 / 92 lines, so the copy and the reads-through-the-copy never come together. Residuals, all scheduler/local_alloc: (1) loop 1's counter increment - retail puts 'addiu s2,s2,1' in the load slot of the third group's 'lw v1,0x4C(v0)' (a nop in this body, +1 insn); (2) SpritePlayAnimation's second argument - retail reads 'lh a1,0xEA(s0)' in the load slot of 'lw v0,%lo(g_FieldActors)' where this body nops (+1 insn); (3) the loop-3 copy above; (4) the tail's two g_FieldActors loads differ only in their order (v1/a1). Do not re-run sched1 (R602 closed it) or the do-while unwrap (R562).
 /*
 void func_8008110C(void) {
     FieldActor* pFieldActor;
@@ -649,10 +650,11 @@ void func_8008110C(void) {
         func_80281B00(D_8006FC24);
     }
     for (i = 0; i < g_FieldActiveActorCount; i++) {
-        pFieldActor = &g_FieldActors[i];
-        if (!(pFieldActor->status & 0xF00)) {
+        pCurActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);
+        if (!(pCurActor->status & 0xF00)) {
             continue;
         }
+        pFieldActor = pCurActor;
         pActor = pFieldActor->pActorData;
         if ((pActor->flags & 0x600) == 0x200) {
             continue;
@@ -688,6 +690,8 @@ void func_8008110C(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008110C);
+
+
 
 
 
@@ -1935,6 +1939,7 @@ void FieldSetSpriteStepFromAngle(SpriteData*, s16, FieldActor*);
    HImode load promoted to SImode, so this stays a compiler-shape wall (4 permuter runs,
    base 113 = best 113). Do not reopen without a new lever. */
 // PARKED R602 97.03% (144 bytes / 36 insns vs retail 148 / 37). Re-measured after unpark with the live body: unchanged from R432, so the note is accurate, not stale. NEW spelling measured this round (the one that would have produced retail's copy through cse1 rather than through the allocator): TWO consecutive reads of the same field into two HImode locals with the test on the first and the ternary arithmetic on the second - 'current = ...->rotation.vy; other = ...->rotation.vy; if (!(current & 0x8000)) angle = (other + delta) & 0xFFF;' - is BYTE-IDENTICAL to the one-local body (144 / 36), i.e. cc1's cse1 folds the second load to an equivalence and the equivalent-register substitution hands the arithmetic the same pseudo. So retail's 'move v1,v0' is not a cse copy either, and every route into it is closed: with two variables the compiler unifies them, with one it never materialises the copy. Still a compiler-shape wall; do not reopen without a new lever.
+// PARKED R637 97.03% (144 bytes / 36 insns vs retail 148 / 37). Re-measured live after unpark: identical diff to R432/R602 (retail's HImode copy lh v0/0x106 - move v1,v0 - andi v0,v0,0x8000 vs our lh v1/andi v0,v1,0x8000; same registers, only the load destination differs). R637 lever.py (move/copy/missing/extra/HImode/load/promoted) returns no new mechanism. Closed: do not reopen without a new lever.
 /*
 void func_800831F4(SpriteData* pSprite, ActorData* pActorData, FieldActor* pActor, int direction) {
     s16 angle;
@@ -1960,6 +1965,8 @@ void func_800831F4(SpriteData* pSprite, ActorData* pActorData, FieldActor* pActo
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800831F4);
+
+
 
 
 void FieldGetTrianglePlaneHeight(SVECTOR* pA, SVECTOR* pB, SVECTOR* pC, SVECTOR* pOut, VECTOR* pNormal);
