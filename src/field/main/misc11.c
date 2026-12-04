@@ -550,6 +550,22 @@ void FieldSetGearModelAnimationForActor(int, int, FieldActor*);
 // stores swap) and a block-scoped `SpriteData* pArrivalSprite = pSpriteData;` copy used for the store and
 // the call (92.56 / 904 / 226 - coalesced away AND the do-while barrier lost). Below the 99% gate, so no
 // permuter run.
+// ROUND 663 (park lane): re-measured 96.68% / 912 / 228 (retail 908 / 227) - the note above is current, and
+// lever.py returns the entry that was written from this very function. Two more spellings measured
+// BYTE-IDENTICAL (96.68 / 912 / 228, same 59 differing rows), so neither is the knob:
+//   - the function-scope copy `SpriteData* pArrivalSprite;` assigned OUTSIDE the do-while (so the store
+//     group's barrier survives, unlike round 509's block-scoped copy) and used for the store and the call
+//     argument: still copy-propagated into pSpriteData, i.e. cc1 will not keep a separate pseudo for a
+//     value it can substitute - which is exactly the pseudo retail's `move a0,s7` proves it had;
+//   - replacing the (already cse-folded) `pSpriteData->moveSpeed >> 16` read with the literal the fold
+//     produces: byte-identical, so the folded load is NOT one of the five refs the .lreg dump counts and
+//     no ref-count edit from the source side can move pseudo 87 from 4th to last.
+// The residual is the two facts named above (pSpriteData takes $s3 not $s7; its moveSpeed=0 store goes
+// through $s3 not through the call's $a0 copy), plus the `addu` operand order in the entry actor address
+// (retail `addu v0,v0,v1`, ours `addu v1,v1,v0` - the sum coalesces with the base's dead register here and
+// with the index's there) and the prologue's `li v0,-1` / `li a0,8` placement, all downstream of the same
+// hand-out. One instruction (the nop in the lhu load-delay slot) is what makes 912 != 908, so nothing on
+// this body can link short of the whole map.
 /*
 s32 func_80092894(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     FieldActor* pFieldActor;
