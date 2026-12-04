@@ -1221,6 +1221,17 @@ void BattleAddPrimListToOT(POLY_FT4 *pPrim, s32 count, s32 primStart) {
 //    load-bearing at EVERY store and the counter cannot be made live in the latch from source.
 //    Earlier rounds already measured dead: while-loop with i++ last (identical), s32 return, i*2+g
 //    indexes, gcc 2.7.2 (89.26), cdk, 3-min permuter (its win was wrong code).
+// ROUND 663 re-measure, and the last slot lever is now closed by name: un-parked and scored
+//    95.62% / 348 bytes / 87 insns against retail's 356 / 89 - the park is honest and current, the
+//    increment still in the last chain's 'lw g_BattlePrimStartIndex' load-delay slot and the b0 'sb'
+//    in the 'bnez' slot. Levers c-a-volatile-store-blocks-the-branch-slot-only,
+//    c-a-volatile-global-read-does-not-stop-the-latch-hoist and g-source-local-holding-the-doubled-index
+//    between them already carry every measurement of this body (volatile store 95.17 / 352, volatile
+//    load identical, while-loop identical, do{...}while(0) identical, inline i*2 88.36/89.10, s32
+//    return identical, 2.7.2 89.26, cdk 88.04, -O1 80.93, 3-min permuter's win was wrong code), so
+//    this round added no spelling: reorg fills a load-delay slot from a forward scan of the whole
+//    block and only a reorder of the latch could stop it, which no source shape reaches (a use of the
+//    counter in the last store's address is what strength-reduces the loop). PARK, do not re-brief.
 /*
 void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
     s32 i;
@@ -1599,6 +1610,18 @@ void BattleRenderActorValueDigits(s32 slot) {
 //    333 insns - five instructions worse, so the current '||' form is right and residual (c) stays an
 //    ordering. Preset screen (round 610) and the three orderings (prologue save pair, case 1's arg-load
 //    order, case 3's arms) are unchanged and carry no bytes.
+// ROUND 663 re-measure: 96.74% / 1316 bytes / 329 insns against retail's 1312 / 328 - unchanged, park
+//    current; the only size residual is still case 1's 9th argument (retail 'ori s0,zero,0xC00' once
+//    then two 'sw s0,32(sp)', ours 'li t1,0xc00 / sw t1,32(sp)' per call).
+//    ONE NEW SPELLING, measured byte-identical: `angle` hoisted to function scope (declared beside
+//    `s16 scale;`, assigned `angle = 0xC00;` next to `scale = 0x1000;`, case 1's block-scope
+//    declaration removed) scores 96.74 / 1316 / 329 with the same per-call 'li t1,0xc00'. That also
+//    gives the mechanism: `scale` DOES own a callee-saved register in this function in BOTH builds
+//    ('li s7,0x1000' in the prologue, 'sw s7,24(sp)' / 'sw s7,28(sp)' at each call), so a
+//    constant-valued local keeping a global allocno is not impossible here - but scale has FOUR
+//    store uses and angle only TWO, so the use count is the remaining difference between the two
+//    locals (a rematerialisation-cost guess, not measured). That count is fixed by retail's code
+//    shape - one 9th argument per call - so the register cannot be reached from source. PARK.
 /*
 void func_80073538(void) {
     s32 actorOff;
