@@ -371,6 +371,17 @@ void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_c
 // same collapse round 452 measured from the for-init side, now from the test side.
 // Both halves of retail's preheader therefore remain exclusive: the park body is
 // the best reachable body.
+// ROUND 636 (redo lane) re-measured this body: 97.58 / 672 / 168, the same single
+// displaced pair sw s2,40(sp) / move s2,zero, so the note is not stale. Two new
+// datapoints pin WHY retail's s2 init sits last. (1) offset as a FRONT-END biv
+// (`offset = 0;` before the loop, `offset += STRIDE;` in the latch, test `j < 3`)
+// is 94.00 / 680 / 170: j survives in $s7, the frame grows to 72, the exit test
+// becomes `slti v0,s7,3`, and - decisively - the s2 pair is STILL emitted ahead of
+// the hoisted g_MenuSlotResourceIds base, so a front-end offset init always lands
+// first and retail's `move s2,zero` can only come from strength_reduce. (2) That
+// makes the s2-init position a property of the GIV route alone, whose residual is
+// the seven addu operands (97.17), i.e. the two halves are still one register, as
+// rounds 426/439/452/465/478 concluded. No new lever; the park body stands.
 /*
 void func_801E61B0(void) {
     s32 i;
@@ -413,8 +424,7 @@ void func_801E61B0(void) {
                                g_MenuSlotNameTextureY[j * 4], 0x48, 0xD);
         ((u8*)g_Menu->pPrimBuffer + offset)[0x1311] = (u_char)g_Menu->renderContext;
     }
-}
-*/
+}*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc11_r2_260", func_801E61B0);
 
 void MenuAllocatePrimBuffer(void) {
