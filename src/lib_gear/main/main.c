@@ -4573,10 +4573,10 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
 // Levers that name this exact wall: e-a-second-copy-between-two-callee-saved-pseudos-cannot-exist and
 // e-a-copy-whose-source-is-a-param-is-reachable - (a) is the "both ends callee-saved without being merged" case, so
 // read those two before briefing this function again.
-/*
 void func_801E5D44(Model* pModel, s32 arg1, s32 arg2) {
     ModelScriptCommand* pCmd;
     ModelScriptCommand* pCommand;
+    ModelScriptCommand* pArm;
     Temp8* pSource;
     s16* pColorMatrix;
     s16 (*pInterpolate)(s16, s16, s16);
@@ -4603,20 +4603,21 @@ void func_801E5D44(Model* pModel, s32 arg1, s32 arg2) {
                 break;
             case 2:
                 if (pCmd->unk4 != 0) {
+                    pArm = pCmd;
                     if (pCmd->index < 2) {
                         if (pCmd->unk5 != 0) {
                             g_LibGearModelOffsets[pCmd->index].modelIndex = -1;
                         } else {
                             g_LibGearModelOffsets[pCmd->index].modelIndex = pModel->modelSlot;
                         }
-                        g_LibGearModelOffsets[pCmd->index].jointIndex = pCmd->flags;
-                        D_801E8644[pCmd->index + 1] = pCmd->unk7 * 16;
-                        D_801E8644[pCmd->index + 4] = pCmd->payload.joint.unk8 * 16;
-                        D_801E8644[pCmd->index + 7] = pCmd->payload.joint.unk9 * 16;
-                        g_LibGearModelOffsets[pCmd->index].x1 = pCmd->unkA;
-                        g_LibGearModelOffsets[pCmd->index].y1 = pCmd->unkC;
-                        g_LibGearModelOffsets[pCmd->index].z1 = pCmd->unkE;
-                        g_LibGearModelOffsets[pCmd->index].inUse = pCmd->unk10;
+                        g_LibGearModelOffsets[pArm->index].jointIndex = pArm->flags;
+                        D_801E8644[pArm->index + 1] = pArm->unk7 * 16;
+                        D_801E8644[pArm->index + 4] = pArm->payload.joint.unk8 * 16;
+                        D_801E8644[pArm->index + 7] = pArm->payload.joint.unk9 * 16;
+                        g_LibGearModelOffsets[pArm->index].x1 = pArm->unkA;
+                        g_LibGearModelOffsets[pArm->index].y1 = pArm->unkC;
+                        g_LibGearModelOffsets[pArm->index].z1 = pArm->unkE;
+                        g_LibGearModelOffsets[pArm->index].inUse = pArm->unk10;
                     }
                     pModel->pScriptCursor += 0x12;
                 } else {
@@ -4728,8 +4729,8 @@ void func_801E5D44(Model* pModel, s32 arg1, s32 arg2) {
     pModel->frame = 0;
     pModel->commandIndex = 0;
     pModel->pScriptCursor = pModel->pScriptStart;
-}*/
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E5D44);
+}
+
 
 
 
