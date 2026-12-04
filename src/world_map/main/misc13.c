@@ -960,72 +960,19 @@ s32 WorldMapGetTileShapeAxisDirection(WorldMapPos* p, WorldMapPos* pPos, WorldMa
     }
     return 1;
 }
-// best: 98.21% (112 bytes, original 112; 28 insns both). Instruction sequence, size,
-// mult/mflo placement and the branches are identical; 16 differing rows are all one
-// mirror. Retail ties each difference dest to its MINUEND (lw v0,0(a0); subu v0,v0,v1,
-// and for the z pair it reuses dx s dead $v0 for the load so the subu is in place
-// again, mflo a2/v1); this build ties dest to the SUBTRAHEND (lw v1,0(a0); subu
-// v0,v1,v0) and gives the z pair a FRESH $v0 with p0->z in the dead $a0 (subu
-// v0,a0,v1, mflo a3/v0). Same six registers, permuted.
-// Tried here and earlier, all measured at 112 bytes / 28 insns unless noted:
-// single-expression sums 72.86, separate sqx+sqz locals 79.46, six declaration orders
-// of {dx,dz,sum}, one reused d local, split statements (d = p0->x; d -= p1->x;)
-// 91.79. Preset: gcc-2.7.2-cdk scores the SAME 98.21 (an allocator tie, not a compiler
-// one); gcc-2.6.0 refuses to compile the body. A 4-minute permuter run (2193
-// iterations, base 50 best 30) found only a semantically identical duplicated negu.
-// u32 sum is byte-identical to s32 sum at 98.21 - the sum mode is not part of it.
-// This is the local-alloc qty_compare class in tools/rounds/levers.md
-// (a-global-allocno-priority-is / a-lreg-dump-gives-the): there is no callee-saved
-// register in play at all, so the -dl/-da dump has nothing to decide - the contest is
-// between two 1-ref dying quantities inside one block. Do not hand-iterate it.
-// The split/in-place family: dx = p0->x; dx -= p1->x; alone is 91.79 (cc1 hoists one
-// sra into the bgez delay slot and duplicates it); the same split plus dx >>= 12;
-// sum = dx*dx; is 95.00 - it DOES give retail s subu tie and retail s bgez/nop/negu/
-// sra/mult chain exactly, but the load/dest pair moves to $v1 (retail $v0) and the z
-// half to $a0/$v0, so the mirror only relocates; and writing the difference as
-// p1->x - p0->x (identical under the abs) costs a move a2,a0 parameter copy,
-// 116 bytes / 29 insns, 94.29. So the constant form mirrored tie and the in-place
-// form mirrored register pair are exclusive.
-// Round 553 added two: the IN-PLACE split of the Z axis only (dz = p0->z;
-// dz -= p1->z;) is 95.00 with the x axis still mirrored and the z chain put in place;
-// and the embedded assignment in each condition (if ((dx = p0->x - p1->x) < 0)...)
-// is byte-identical to the body below at 98.21. So no per-axis split reaches the
-// mirror: it is one whole-function allocation decision.
-// Round 601 re-measured: 98.21 (112 bytes, 28 insns). New shapes tried and measured:
-// in-place split on BOTH axes (dx = p0->x; dx -= p1->x;) 91.79 (duplicate sra in the
-// bgez slot); 'dx >>= 12; sum = dx*dx;' split 68.21 / 116 bytes / 29 insns (a2,a0 copy);
-// ternary abs -dx : dx 92.86 (adds move v0,v1 in the slot). None beat the constant form,
-// so the mi+mirror stands: retail ties each subu dest to its MINUEND (lw v0,0(a0);
-// subu v0,v0,v1), this build ties the x axis to the SUBTRAHEND and gives the z axis a
-// fresh dest from a0. One whole-function allocation decision, see levers.md
-// qty_compare / a-lreg-dump-gives-the.
-// Round 610 re-measured: 98.21% (112 bytes = retail's 112; 28 insns both). Retried this
-// round: both diffs up front then both abs then both sums = 54.11% / 100 bytes / 25 insns
-// (cross-jumps the two axes), so the structure above stands. Residual unchanged: retail
-// ties each subu dest to its MINUEND (lw v0,0(a0); subu v0,v0,v1, and for z it reuses the
-// dead v0 for the load), this build ties x to the SUBTRAHEND (lw v1,0(a0); subu v0,v1,v0)
-// and gives z a fresh v0 with p0->z in the dead a0. Caller-saved qty_compare tie inside
-// one block, see levers.md qty_compare / a-lreg-dump-gives-the; permuter already run
-// twice on it (nothing). Do not hand-iterate.
-/*
 s32 func_80094154(WorldMapPos* p0, WorldMapPos* p1) {
     s32 dx;
     s32 dz;
-    s32 sum;
+    s32 sqx;
+    s32 sqz;
 
-    dx = p0->x - p1->x;
-    if (dx < 0) {
-        dx = -dx;
-    }
-    sum = (dx >> 12) * (dx >> 12);
-    dz = p0->z - p1->z;
-    if (dz < 0) {
-        dz = -dz;
-    }
-    sum += (dz >> 12) * (dz >> 12);
-    return SquareRoot0(sum);
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80094154);
+    dx = __builtin_abs(p0->x - p1->x);
+    sqx = (dx >> 12) * (dx >> 12);
+    dz = __builtin_abs(p0->z - p1->z);
+    sqz = (dz >> 12) * (dz >> 12);
+    return SquareRoot0(sqx + sqz);
+}
+
 
 
 
