@@ -852,6 +852,23 @@ int FieldCharacterIdToPartyId(int characterId) {
 // 16-bit range cc1 does not know, and both arms of the ternary are '((x & 7) << 9)'.
 // Also unchanged and still open: the rotation group's 'move v1,a1' (retail copies the angle to
 // v1 before the three rotation stores) and the tie that puts the angle in v0 here, a1 in retail.
+// Round 648 (redo lane; best still this body, 90.86%, 316 / 324, 79 / 81 insns). The function is
+// ONE missing reorg fill: retail's trailing 'addu v0,zero,zero' sits in the guard 'bne' delay slot
+// with its '.L8009FB7C' label on the epilogue, so the body path keeps its own copy of the set.
+// Measured and rejected this round:
+// - '} else { return 0; } return 0;' = 90.86, 316 / 79: cc1 merges the two identical return
+//   blocks, so there is one set and nothing to copy into the slot.
+// - 'return 0;' INSIDE the if body + trailing 'return 0;' = 90.25, 320 / 80: this one does keep
+//   two sets (matching retail's count) but block B keeps its set, so block A needs a 'j' to reach
+//   the shared epilogue - retail's shape needs reorg to move block B's set into the delay slot,
+//   and it does not: the label stays on the set and the body path gets the 'j'.
+// - ground truth for that fill, in this same preset: misc8 FieldActorGetWalkmeshTriMaterial and
+//   FieldCheckActorInZone2D both start 'bnez/bnez v0,<epilogue>' + 'addu v0,zero,zero' - but both
+//   have exactly ONE early 'return 0;' and a final return of a VALUE, so no return block is shared.
+// - 's32 nAngle' + 'YTarget = (s16)nAngle' = 90.74 with a 0x28 frame: cc1 folds the narrowing
+//   cast at tree level (the angle's range is known), so the sra cannot be forced this way either;
+//   's32 nAngle' + the nAngleFixed local = 90.74, 0x28 frame, same fold. Only 's16 nAngle' keeps
+//   retail's 0x20 frame.
 /*
 s32 func_8009FA54(s32 nInstructionOffset) {
     s32 nOffset;
