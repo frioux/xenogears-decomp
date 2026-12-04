@@ -1359,6 +1359,16 @@ void BattleRenderActorStatDigits(s32 slot, u8 arg1) {
 // function and drops already-matched neighbours (BattleRunScene 91.56,
 // BattleRenderActorStatDigits 74.90), so the unit stays 2.6.0.
 //
+// ROUND 667 re-measured 86.50% / 1036 bytes / 259 insns on the row-major body and
+// priced the whole 15-insn gap: retail keeps 8 mid-chain digit stores (2 to
+// D_800D2D38, 2 to D_800D2FE0, 4 to D_800D3018) where this body keeps 3, and each
+// store is 2 insns (lui $at + sh/sw), so 5 x 2 = 10; the other 4 are the s1/s2
+// save/restore pair retail holds the two division magics in, plus one. Tried and
+// measured DEAD this round: reading the global back for the second digit's
+// division and remainder (`hpDigit1 = (s16)D_800D2D38 / 10;`) is BYTE-IDENTICAL
+// (259 insns / 1036 bytes), so store-to-load forwarding folds the read and cse
+// still removes the earlier store - the residual is not the read-back shape.
+//
 // OLD NOTE (80.04% column-major body): retail saves THREE callee-saved registers
 // (s0 = 0x51EB851F, s1 = 0x66666667, s2 = 0xFF, each formed once and live to the
 // end). The 7 stores at the top, the 11 digit-array stores, the five-step scale
