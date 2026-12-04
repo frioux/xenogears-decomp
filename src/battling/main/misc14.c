@@ -900,6 +900,33 @@ s16 BattleStepAngleToward(s32 arg0, s32 arg1, s32 arg2) {
    instruction from matching (culprit.sh names 0x8008B9EA-0x8008B9F6, 3 bytes of
    register field only). Reverted to the stub so make check stays green; the body is
    below for the next lane. */
+// Round 658 redo: un-parked and re-measured 99.90% / 764 bytes / 191 insns - the ORIGINAL's exact size,
+// 6 differing lines, ONE residual: the closing compare's register hand-out. Retail `lw v0,0(s4)` (pConfig)
+// / `lh a0,18(s4)` (position) / `lh v1,0(v0)` (length) / `bne a0,v1`; ours `lh v1,18(s4)` / `lh v0,0(v0)` /
+// `bne v1,v0`. Instruction sequence, both field displacements and the fall-through identical, so only the
+// three register fields differ (culprit 0x8008B9E8-0x8008B9F4) and it cannot link.
+// NOTE the 93.45% / 24-line readings in the notes above are STALE for this body: groups 1 and 2 (the
+// lbu/sll/sra chain and the three loop tails) are already closed in it, and it is 99.90 with groups 1/2/3
+// reduced to the single compare below. Do not re-measure the old 93.45 claims.
+// Mechanism (cc1's own -dl/-dg dumps; recipe: cp build/src/battling/main/misc14.c.i /tmp/s.i; cd /tmp;
+// cc1 <unit flags> -dl -dg -o s.s s.i; read s.i.lreg / s.i.greg): the tail block holds exactly three
+// block-local qty - pConfig, position, length - and local-alloc hands the FIRST-allocated of position/length
+// $v1 and the second $v0, because pConfig's $v0 dies at the length load (both end in $v0 in the dump).
+// Retail's $a0 for position needs BOTH $v0 and $v1 live across position's load, and retail's own 3-instruction
+// stream has no value for $v1 to hold: pConfig's only use is the length load (so $v0 cannot outlive it) and the
+// length def sits after position's load in the block. Five spellings measured this round:
+//  1. `pAnim->pConfig->length != pAnim->position` (operand swap): length -> $v1 (retail's) but position reuses the
+//     dead $v0 and the length load cannot then move above it, so +1 nop: 768 bytes / 192 insns, 99.31.
+//  2. reusing `pos` (the top-of-function local) at the tail: ONE allocno spanning both sites, both loads become
+//     $v1 and the TOP block loses retail's $a1: 20 differing lines, 99.66.
+//  3. `len = pAnim->pConfig->length; endPos = pAnim->position; if (endPos != len)` (creation order length-first):
+//     length -> $v1, but the position load stays after it so endPos takes $v0 and +1 nop: 768 / 192, 99.34.
+//  4. the same with `i` in place of a fresh local: position lands in $s2 (i is a multi-block allocno), 99.71.
+//  5. `endPos = pAnim->position; do { } while (0); len = pAnim->pConfig->length;` - the barrier DOES split the
+//     block in 2.7.2, but endPos then becomes a global allocno in $v0 and pConfig/length both go to $v1: 99.08.
+// A 3-minute permuter run from this body: base=20 best=20, 1151 iterations, PERMUTER_NONE.
+// Do not re-brief unless a spelling puts a SECOND value in $v1 across position's load; presets, the loop forms,
+// the barrier on the loops and the cast sum are all already measured dead in the notes above.
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B730);
 /*
 s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
@@ -994,7 +1021,6 @@ s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
     }
 }
 */
-
 
 // A swapped-out execution context: the register file func_8008BB3C restores
 // (word 0x1C $gp, 0x1D $sp, 0x1E $fp, 0x1F $ra) and the stack it runs on.
