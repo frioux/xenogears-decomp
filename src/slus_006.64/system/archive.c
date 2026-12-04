@@ -1714,6 +1714,10 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B5D0);
  * only when the load temp keeps a second use, and that second use is always the add.
  * Rows 2 and 3 were not re-attacked: round 592 closed both placements of the state
  * constant, and they are the c-a-call-argument-constant reorg fill.
+ *
+ * ROUND 665 (family-leader lane) re-measured the body above live, with
+ * ARCHIVE_READ_RETRY_MAX in place of the literal 3: unchanged at 97.47 / 736 bytes
+ * / 184 insns, the same three rows and nothing else. Family stays closed; no lane.
  */
 
 
