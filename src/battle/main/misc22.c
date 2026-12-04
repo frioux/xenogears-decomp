@@ -484,27 +484,42 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3640);
 extern void func_80026F44(s32 count, s32 level, u16 *pDst, u16 *pSrc);
 extern u32 func_80026FE8(s32 count, s32 level, u16 *pDst, u16 *pSrc, u16 *pSrc2);
 
-// best 91.62% (1036 bytes, 259 insns; retail 1028 = 0x404, 257 insns, so two over).
-// Shape: `u16 level` (the pInterpolate result) + `s16 frame`, an EARLY equal
-// return, and `return (s16)level;` at the two pSource exits and at the tail.
-// ROUND 647 CLOSED THE STORE TRUNCATION: `u16 level` instead of `s32 level` is
-// 90.65 -> 91.62 and 1040 -> 1036 bytes. With an s32 level every use of it
-// truncates, so cse collapses it onto the HImode view and the 0x18 store costs a
-// `move v1,s2` in the bgez delay slot; with a u16 level the raw callback result
-// must be materialised as an HImode pseudo, so `pArg->prevFrame = level;` is
-// retail's bare `sh s2,0x18(s0)` in the mode-dispatch beq's delay slot, while the
-// entry keeps retail's `move s2,v0 / sll v0,s2,16 / sra s1,v0,16` and the three
-// exits keep retail's `sll v0,s2,16` + `sra v0,v0,16`. Same value, spelling only.
-// WHAT IS LEFT, both surplus instructions, is the equal-path exit only. Retail is
-// `lhu v0,24(s0) / nop / beq s1,v0,<epilogue> / nop`: the taken edge does no work
-// because v0 already holds the value it returns. Ours is the early-return form,
-// `bne s1,v0,<body> / li v0,0x1 / j <epilogue> / move v0,s1`: gcc folds the
-// returned local onto the compared register (record_jump_equiv), so the step back
-// to v0 is one instruction and the j over the body is the other. That fold is the
-// lever i-equal-field-return-cannot, measured dead over rounds 404-617 on the
-// returned expression (the field, u16/s16/s32/u32 locals, both compare operand
-// orders) and over both control-flow shapes.
-// Measured dead this round on the u16-level body:
+// best 92.69% (1028 bytes = retail's exact size, 257 insns, 62 differing rows).
+// ROUND 666 PERMUTER (base 1337 -> 1317, one 3-minute run from this body) found ONE
+// edit worth 4 rows and it is kept in the body: loop B's source index written
+// `+ 3 * (srcRect.y + y) - -(srcRect.x + x)` instead of `+ (srcRect.x + x)`. It is
+// the same value; it must flip an `addu` operand order. Any edit that makes
+// loop B's chain match must be proved against the ORIGINAL .s operand order before
+// porting, per the permuter rule.
+// ROUND 666 FOUND THE SIZE: the parked body is the WRAPPING form
+// (`if (frame != pArg->prevFrame) { <all work plus the two pSource exits> }
+// return (s16)level;`) with ONE return at the tail. Two identical
+// `return (s16)level;` statements - one closing the if-body, one after it - make
+// gcc emit a SECOND exit block, and that is what cost the 4 bytes and 259/1040:
+// deleting the inner one is 1040/260 -> 1028/257 and 91.64 -> 92.61. The wrapping
+// form is also the only shape with retail's branch POLARITY (`beq s1,v0` to an
+// exit block; the early-return form emits `bne <body> / li v0,0x1 / j / move
+// v0,s1`, 91.62 / 1036 / 259).
+// The equal path is now free of both the `j` and the `move v0,s1`: with the tail
+// return spelled `(s16)level` gcc does NOT fold it onto the compared `frame` (that
+// fold, lever i-equal-field-return-cannot, only happens when the equal path has a
+// return of its own), it branches into the shared `sll v0,s2,16 / sra v0,v0,16`
+// block instead - retail branches straight to the epilogue (v0 already holds
+// prevFrame). That is a branch TARGET difference, 0x3e0 vs 0x3e8, and costs no
+// instructions; the leftover rows around it are reorg placement (`li v0,0x1` in
+// the beq's delay slot where retail has a `nop` and the `li` one row later).
+// WHAT IS STILL OPEN (66 rows, three clusters, all allocator/reorg, none size):
+// 1. entry `sll v0,v0,0x10` vs retail `sll v0,s2,0x10` - copy propagation of the
+//    just-returned callback result; this one DOES differ in encoding, so it has to
+//    go for a byte match (the old note called it harmless, it is not).
+// 2. the equal-path branch target above.
+// 3. the two copy loops: retail hands the invariants out as t1=pSource,
+//    t2=pArg->pResultPixels, t3=pSource->pPixels and materialises `sll a2,a3,1`
+//    (the dst row offset) in the loop head; this body gets a1 for pResultPixels
+//    and t2 for pPixels, which drags `mflo a2`->a0, the two address chains and
+//    loop B's expression order with it. u32 vs s32 dstAddr/srcAddr: measured, no
+//    change (91.64 / 1040 / 260 at the time).
+// Measured dead on the u16-level body (earlier rounds):
 // - `return pArg->prevFrame;` at the equal path (261 / 1044, worse): cse does not
 //   merge the two loads across the branch, so it prints a second `lhu v0,24(s0)`.
 // - ROUND 657: dropping the `prevFrame` local entirely and writing the check as
@@ -513,11 +528,18 @@ extern u32 func_80026FE8(s32 count, s32 level, u16 *pDst, u16 *pSrc, u16 *pSrc2)
 //   record_jump_equiv folds the returned field onto the compared `frame`, so the
 //   equal arm is `j <epilogue> / move v0,s1` and the raw `lhu v0,24(s0)` is not
 //   what gets handed back. The parked body keeps this shorter spelling.
-// - the wrapping form (`if (frame != prevFrame) { <all work> return (s16)level; }
-//   return prevFrame;`) with s32 level was the previous park at 90.65 / 1040 /
-//   260; the early-return form with s32 level is 90.63 / 1036 / 259.
-// Harmless residual line: our entry prints `sll v0,v0,0x10` where retail has
-// `sll v0,s2,0x10` (copy propagation, no size cost).
+// - the wrapping form with a `return pArg->prevFrame;` block after the if
+//   (`if (frame != prevFrame) { <all work> return (s16)level; } return
+//   prevFrame;`) is 1040 / 260 / 91.64: that block sits after the truncating exit
+//   and needs a `j` over it, which is exactly the 4 bytes / 2 insns the single
+//   shared tail above recovers. Same for spelling the tail `return (s16)level;`
+//   twice (byte-identical to the prevFrame form).
+// - the EARLY-return form (`if (frame == pArg->prevFrame) return pArg->prevFrame;`
+//   then the body) is 1036 / 259 / 91.62 and keeps the record_jump_equiv fold.
+// - s32 level is 90.65 -> ROUND 647: `u16 level` instead of `s32 level` is worth
+//   +1% on every shape, because with an s32 level every use of it truncates and
+//   cse collapses it onto the HImode view, which costs a `move v1,s2` for the
+//   0x18 store; with u16 level the store is retail's bare `sh s2,0x18(s0)`.
 // Facts that still hold (measured in earlier rounds): the callback returns
 // something wider than s16, so `level` (wide) and `frame` (s16) are two
 // variables; loop B's source address needs the embedded assignment
@@ -539,8 +561,8 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
     s16 pixelCount;
     s32 y;
     s32 x;
-    s32 dstAddr;
-    s32 srcAddr;
+    u32 dstAddr;
+    u32 srcAddr;
     u16 *pDstBase;
     u16 *pSrcBase;
     u16 *pSrcRow;
@@ -557,93 +579,94 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
         return frame;
     }
 
-    if (frame == pArg->prevFrame) {
-        return pArg->prevFrame;
-    }
+    if (frame != pArg->prevFrame) {
+        pArg->prevFrame = level;
 
-    pArg->prevFrame = level;
-
-    switch (pArg->mode) {
-    case 0:
-        func_80026F44(pArg->pixelCount, frame, pArg->pResultPixels, pArg->pPixels);
-        if (pArg->pSource == 0) {
-            LoadImage(&pArg->rect28, pArg->pResultPixels);
-        }
-        break;
-    case 1:
-        pixelCount = pArg->pixelCount;
-        func_80026FE8(pixelCount, frame, pArg->pResultPixels, pArg->pStartPixels, pArg->pPixels);
-        if (pArg->pSource == 0) {
-            LoadImage(&pArg->rect28, pArg->pResultPixels);
-        }
-        break;
-    case 4:
-        BattleScaleImageRegion(pArg, frame);
-        break;
-    case 5:
-        BattleBlendImageRegion(pArg, frame);
-        break;
-    }
-
-    pSource = pArg->pSource;
-    if (pSource == 0) {
-        return (s16)level;
-    }
-    if (pSource->isLoaded == 0) {
-        return (s16)level;
-    }
-
-    // Clip the copy to the overlap of the two regions
-    if (pSource->rect28.x < pArg->rect28.x) {
-        dstRect.x = pArg->rect28.x - pSource->rect28.x;
-        srcRect.x = 0;
-        dstRect.w = pSource->rect28.x + pSource->rect28.w - pArg->rect28.x;
-    } else {
-        dstRect.x = 0;
-        srcRect.x = pSource->rect28.x - pArg->rect28.x;
-        dstRect.w = pArg->rect28.x + pArg->rect28.w - pSource->rect28.x;
-    }
-    if (pSource->rect28.y < pArg->rect28.y) {
-        dstRect.y = pArg->rect28.y - pSource->rect28.y;
-        srcRect.y = 0;
-        dstRect.h = pSource->rect28.y + pSource->rect28.h - pArg->rect28.y;
-    } else {
-        dstRect.y = 0;
-        srcRect.y = pSource->rect28.y - pArg->rect28.y;
-        dstRect.h = pArg->rect28.y + pArg->rect28.h - pSource->rect28.y;
-    }
-
-    if (dstRect.w > 0 && dstRect.h > 0) {
-        pSource->unk11 = 1;
-        pDstBase = pSource->pPixels;
-        if (pSource->mode < 4) {
-            pSrcBase = pArg->pResultPixels;
-            for (y = 0; y < dstRect.h; y++) {
-                for (x = 0; x < dstRect.w; x++) {
-                    dstAddr = dstRect.x * 2 + (u32)pDstBase;
-                    srcAddr = srcRect.x * 2 + (u32)pSrcBase;
-                    dstAddr = x * 2 + dstAddr;
-                    srcAddr = x * 2 + srcAddr;
-                    *(u16 *)((dstRect.y + y) * pSource->rect28.w * 2 + dstAddr) =
-                        *(u16 *)((srcRect.y + y) * pArg->rect28.w * 2 + srcAddr);
-                }
+        switch (pArg->mode) {
+        case 0:
+            func_80026F44(pArg->pixelCount, frame, pArg->pResultPixels, pArg->pPixels);
+            if (pArg->pSource == 0) {
+                LoadImage(&pArg->rect28, pArg->pResultPixels);
             }
+            break;
+        case 1:
+            pixelCount = pArg->pixelCount;
+            func_80026FE8(pixelCount, frame, pArg->pResultPixels, pArg->pStartPixels, pArg->pPixels);
+            if (pArg->pSource == 0) {
+                LoadImage(&pArg->rect28, pArg->pResultPixels);
+            }
+            break;
+        case 4:
+            BattleScaleImageRegion(pArg, frame);
+            break;
+        case 5:
+            BattleBlendImageRegion(pArg, frame);
+            break;
+        }
+
+        pSource = pArg->pSource;
+        if (pSource == 0) {
+            return (s16)level;
+        }
+        if (pSource->isLoaded == 0) {
+            return (s16)level;
+        }
+
+        // Clip the copy to the overlap of the two regions
+        if (pSource->rect28.x < pArg->rect28.x) {
+            dstRect.x = pArg->rect28.x - pSource->rect28.x;
+            srcRect.x = 0;
+            dstRect.w = pSource->rect28.x + pSource->rect28.w - pArg->rect28.x;
         } else {
-            for (y = 0; y < dstRect.h; y++) {
-                for (x = 0; x < dstRect.w; x++) {
-                    dstAddr = dstRect.x;
-                    dstAddr = dstAddr * 2 + (u32)pDstBase;
-                    dstAddr = x * 2 + dstAddr;
-                    *(u16 *)((dstRect.y + y) * pSource->rect28.w * 2 + dstAddr) =
-                        *(pSrcRow = (u16 *)pArg->pRows + 3 * (srcRect.y + y) + (srcRect.x + x));
+            dstRect.x = 0;
+            srcRect.x = pSource->rect28.x - pArg->rect28.x;
+            dstRect.w = pArg->rect28.x + pArg->rect28.w - pSource->rect28.x;
+        }
+        if (pSource->rect28.y < pArg->rect28.y) {
+            dstRect.y = pArg->rect28.y - pSource->rect28.y;
+            srcRect.y = 0;
+            dstRect.h = pSource->rect28.y + pSource->rect28.h - pArg->rect28.y;
+        } else {
+            dstRect.y = 0;
+            srcRect.y = pSource->rect28.y - pArg->rect28.y;
+            dstRect.h = pArg->rect28.y + pArg->rect28.h - pSource->rect28.y;
+        }
+
+        if (dstRect.w > 0 && dstRect.h > 0) {
+            pSource->unk11 = 1;
+            pDstBase = pSource->pPixels;
+            if (pSource->mode < 4) {
+                pSrcBase = pArg->pResultPixels;
+                for (y = 0; y < dstRect.h; y++) {
+                    for (x = 0; x < dstRect.w; x++) {
+                        dstAddr = dstRect.x * 2 + (u32)pDstBase;
+                        srcAddr = srcRect.x * 2 + (u32)pSrcBase;
+                        dstAddr = x * 2 + dstAddr;
+                        srcAddr = x * 2 + srcAddr;
+                        *(u16 *)((dstRect.y + y) * pSource->rect28.w * 2 + dstAddr) =
+                            *(u16 *)((srcRect.y + y) * pArg->rect28.w * 2 + srcAddr);
+                    }
+                }
+            } else {
+                for (y = 0; y < dstRect.h; y++) {
+                    for (x = 0; x < dstRect.w; x++) {
+                        dstAddr = dstRect.x;
+                        dstAddr = dstAddr * 2 + (u32)pDstBase;
+                        dstAddr = x * 2 + dstAddr;
+                        *(u16 *)((dstRect.y + y) * pSource->rect28.w * 2 + dstAddr) =
+                            *(pSrcRow = (u16 *)pArg->pRows + 3 * (srcRect.y + y) - -(srcRect.x + x));
+                    }
                 }
             }
         }
     }
-
     return (s16)level;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3E98);
+
+
+
+
 
 
 void BattleFreeImageEntry(BattleMisc22Image *pArg) {
