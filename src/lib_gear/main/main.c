@@ -2137,9 +2137,43 @@ s32 LibGearApplyKeyframeFrame(ModelJoint* pSkeleton, s16* pFrame) {
 // into s-regs and reads them "lw", and a u8/aggregate parm type moves the load to the PROLOGUE,
 // so no signature edit narrows a use either. Sibling battle/main/misc21 func_800A1CF4 is the
 // same body with the same three residuals - nothing new measured there.
+// objdiff 98.74%, re-measured round 664: 1144 bytes / 286 insns = retail's exact size and count, 12 differing
+// lines at SIX sites and every one is a LOAD WIDTH: retail lbu 0x8C(sp) x2 (loops = unk6), lbu 0x90(sp) x2
+// (type = type), lhu 0x10(sp) x2 (endFrame = numFrames); our body has lw at all six. Stores already match.
+// NAMED CAUSES, both levers carry measurements taken ON THIS FUNCTION:
+// - levers.md j-a-byte-store-of-a-spilled-parameter-reloads-wide: a byte store of a spilled s32 parm reloads the
+//   arg home slot WIDE (lw + load-delay nop) where retail has one lbu; retail's reload carried a
+//   (subreg:QI (reg:SI)) and narrowed it, and no cast/local/address-taken spelling puts that back.
+// - levers.md e-a-slot-written-word-and-read-halfword: retail's 0x10 slot is written sw and read lhu, i.e. two
+//   views of one slot; s32 local gives sw+lw, u16 local gives sh+lhu (retail's reads, wrong stores), u16 parm
+//   gives 1164/291 - every variant 1144/286 or larger, none matches.
+// Non-narrow residuals left: none (all six sites are the same width question). Below 99%, so no permuter run.
+// Do not re-spell the loads; a later round must find the CONSTRUCT that makes a stack parm a QI MEM (nominal ==
+// passed mode), not a type spelling.
+// gcc 2.6.0 gives a byte parameter a pseudo it hoists into the entry block and
+// spills; a 1-byte struct parameter stays in memory, so `type` is read in place.
+typedef struct {
+    u8 type;
+} JointObjectTypeArg;
+
+// objdiff 99.16%, round 664: 1144 bytes / 286 insns = retail's exact size and count, 8 differing lines.
+// THE FIND: the 6th parameter is a 1-BYTE STRUCT (JointObjectTypeArg, the typedef this unit's matched
+// LibGearSetupKeyframeObjects uses), NOT s32. gcc 2.6.0 gives a byte SCALAR parameter a pseudo it hoists and
+// spills ('lw'), but a 1-byte struct parameter stays in memory, so retail's two 'lbu t0,0x90(sp)' come out
+// exactly: 98.74 -> 99.16%, 12 -> 8 differing lines, no other change. Port the same edit to the battle twin
+// battle/main/misc21 func_800A1CF4 (parked 98.74 on the same six sites).
+// REMAINING 8 lines, two sites, both 'narrow read of a value that lives in memory wide':
+// (a) lbu t0,0x8C(sp) x2 for 'pObject->loops = unk6' - the 5th parameter CANNOT be the same 1-byte struct,
+//     because its own statement is a WORD read-modify-write of the arg slot ('lw t0,0x8C(sp)' / 'andi 0x1' /
+//     'sw t0,0x8C(sp)'), i.e. it is an s32 MEM; the QI view at the store is the residual (levers.md
+//     j-a-byte-store-of-a-spilled-parameter-reloads-wide). Untried: a QI local per arm ('u8 loops = unk6;').
+// (b) lhu t0,0x10(sp) x2 for 'pObject->endFrame = numFrames' - 0x10 is a spill slot written 'sw' twice and
+//     read 'lhu' (levers.md e-a-slot-written-word-and-read-halfword: s32 local -> sw+lw, u16 local -> sh+lhu,
+//     u16 parm -> 1164/291). Untried: a u16 local per arm assigned from the spilled s32.
+// 
 /*
 s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s32 numFrames,
-                  s32 absolute, s32 unk6, s32 type) {
+                  s32 absolute, s32 unk6, JointObjectTypeArg typeArg) {
     Temp3* pObject;
     Temp3* pStaleObject;
     u16 numRotFrames;
@@ -2203,7 +2237,7 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
                     pObject->inUse = 1;
                     pObject->loops = unk6;
                     pObject->opcode = absolute + 3;
-                    pObject->type = type;
+                    pObject->type = typeArg.type;
 
                     pObject->startX = pJoint->rotation.vx;
                     pObject->startY = pJoint->rotation.vy;
@@ -2269,7 +2303,7 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
                     pObject->inUse = 1;
                     pObject->loops = unk6;
                     pObject->opcode = absolute + 3;
-                    pObject->type = type;
+                    pObject->type = typeArg.type;
 
                     pObject->startX = pJoint->translation.x;
                     pObject->startY = pJoint->translation.y;
@@ -2305,6 +2339,10 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
     return count;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF0B4);
+
+
+
+
 
 
 
@@ -2534,12 +2572,6 @@ int LibGearFreeJointObject(Temp4* pList, Temp3* pObject) {
 //    first, pointers first, pLoaded before pObject, pVertex first): the emitted
 //    code is identical every time.
 //  - permuter, 3 minutes / 1182 iterations: base 997, best 997, nothing.
-// gcc 2.6.0 gives a byte parameter a pseudo it hoists into the entry block and
-// spills; a 1-byte struct parameter stays in memory, so `type` is read in place.
-typedef struct {
-    u8 type;
-} JointObjectTypeArg;
-
 // objdiff 96.84%, 720 bytes / 180 insns == retail's exact size and count (park it replaces read 92.88). Three changes got there, all ported from the byte-identical battle twin func_800A2434 / levers.md: (1) the 5th parameter is a 1-BYTE STRUCT (JointObjectTypeArg), which is the only spelling that gives retail's 'lbu t0,0x58(sp)' at retail's own frame 0x48 - 's32 type' gives 'lw' and a plain 'u8 type' makes cc1 hoist a pseudo and grow the frame; (2) the 3rd parameter is the keyframe CURSOR ('u16* pFrame', header read through '(KeyframeBlock*)pFrame'), which produces retail's in-place 'addiu s1,s1,0x18' and frees pBlock's register so pSkeleton lands in s0 as retail has it; (3) the cursor must be u16*, not s16* - with s16* the test 'pFrame[0] != 0xFFFF' is always true, gcc deletes both else arms and the body reads 143 insns / 572 bytes. Residual is ONE class, both fills: the two opcode/type loads and the fill arm's register ($a1 here, retail $v1). Measured, all with the parked body as the base: both fills opcode-then-type 97.92% / 712 / 178 (every fill 4 insns, 8 bytes SHORT of retail, unlinkable); both type-then-opcode 96.81 / 720 / 180; 'u8 opcode = pBytes[n]; pObject->type = typeArg.type; pObject->opcode = opcode;' folds back to the 97.92 shape / 712 / 178; the parked body mixes the two orders (fill 1 opcode-then-type, fill 2 type-then-opcode) and is the only combination that keeps 720/180. Retail's two fills are IDENTICAL, 5 insns each ('lbu opcode; lbu type; nop; sb type; sb opcode'), while gcc 2.6.0 emits 4 (loads hoisted, type load first) or 8 (sequential, two nops) for every statement order tried, so an identical pair cannot total retail's 10 - the hoisted-plus-nop shape is the missing construct. battle/main/misc21 func_800A2434 is the same function byte for byte and is parked at 97.81 / 712 / 178 on the same residual, so this is one shared blocker.
 // ROUND 661: re-measured live, still 96.84% / 720 / 180 (retail's exact size). The residual mechanism is now exact, read off the diff: retail's fill is gcc's own shape (the two loads sunk adjacent, then the two stores in reverse source order) PLUS one ASSEMBLER-INSERTED nop, i.e. retail emitted 'lbu v0,0(s5); lbu t0,88(sp); sb t0,3(v1); sb v0,2(v1)' and maspsx filled the type load's delay slot, while this body emits the SAME four instructions with the load PAIR in the other order ('lbu t0,88(sp); lbu v0,0(s5); sb t0; sb v0'), so each fill is 5 vs 4 and no nop appears. Retail's 10 = 5+5 needs store order type-then-opcode with the load pair opcode-then-type, and every source order that puts the opcode store last sinks its load below the type load (a local for it folds back). Nothing new measured this round; the twin battle/main/misc21 func_800A2434 is byte-identical and parked on the same residual.
 // ROUND 645: re-measured, still 96.84% / 720 / 180 (best linkable). Fixed two stale numbers in the note above: 'both type-then-opcode' is 728 / 182 / 95.82 (NOT 720/180 - gcc emits both fills sequentially with two nops each), and the 'u8 opcode = pBytes[n]' local re-measures 712 / 178 / 97.92 (folds back, 8 bytes short). New evidence for the blocker: the two already-matched siblings in this repo that DO get retail's 5-insn fill (battle/main/misc21 BattleSetupSpriteKeyframeObjects and this unit's LibGearSetupKeyframeObjects) both have pBytes SPILLED to 0x18(sp), so their opcode load is anchored by 'lw t0,0x18(sp); nop; lbu v0,0(t0)' and the type/tag load then falls after it, giving retail's load order; retail's func_801DF7F4 keeps pBytes in $s5 (addiu s5,s1,4 in the beq delay slot, no reload), so the two free-standing loads come out type-first (4 insns) or sequential (6). The missing construct is therefore 'opcode load first with the opcode store last' on a body whose pBytes is in a register; every statement order and an opcode local were measured and none produces it. Both fills also differ in the object-pointer register ($a1 here, retail $v1), the same caller-saved tie as the rest of this unit.
@@ -4079,6 +4111,16 @@ s16 (*LibGearGetInterpolationFunc(s32 type))(s16, s16, s16) {
 // single-use locals, one per -1 store (s16 stoppedFrame/stoppedMask/stoppedUnk1E = -1), are cse-merged into ONE
 // def exactly like the shared local, so the 'one' single-use constant's 24-insn hoist (li v0,1@7, use@31) does not
 // transfer to the -1: cse keeps one register for the three stores and sched2 homes it at ~9 below the first.
+// objdiff 94.87%, re-measured round 664: 156 bytes / 39 insns = retail's exact size, ONE displaced store
+// (sh v1,152 at slot 8 here, slot 14 in retail). Constant homes li v1,-1@0 and li v0,1@7 are already retail's
+// slots (retail keeps the -1 store after the 12th statement, so its home is a block-head RTL position, not a
+// hoist). Levers c-displaced-li-inside and h-constant-home-hoist-is-capped-at-nine-insns both name this exact
+// function and conclude: a pure-initialiser's shared -1 home is not reachable from statement position - park.
+// Prior rounds, all measured, do not repeat: 11 source slots for the 0x98 store (front 94.87 / retail's own 74.36 /
+// best 97.44 for a duplicate early store, which is wrong code); declaration-initialiser form 74.36; s32 vs s16
+// locals byte-identical; three single-use -1 locals cse-merged to one def; volatile destination cast pins the store
+// at 14 but leaves the home at 5 (round 631); 4 presets (2.6.0, 2.7.2, 2.7.2-cdk, -O1 sweep) swept; permuter 783
+// iters NONE (round 62).
 /*
 void func_801E3534(Model* pModel, s32 arg1, u32 arg2, u32 arg3) {
     s16 negOne = -1;
@@ -4119,6 +4161,8 @@ void func_801E3534(Model* pModel, s32 arg1, u32 arg2, u32 arg3) {
     pModel->unk1E = negOne;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E3534);
+
+
 
 
 
