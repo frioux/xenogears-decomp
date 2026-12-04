@@ -284,12 +284,32 @@ extern s32 g_FieldPortraitSlotCursor; // which portrait slot the next allocation
 //    cc1's recombine_givs folds all of them onto the single walker: -17 instructions, -68 bytes.
 //    Round 644 (redo) re-measured 82.47% live and confirmed m2c_draft derives round 628's form (a)
 //    (74.16%) exactly, so there is no shape left that the notes have not already scored.
+// 85.45% (932 of 996 bytes, 233 of 249 insns) - round 662 best. The two D_800AE1E0
+//    reads written as the INDEXED array (D_800AE1E0[faceId * 2] / [faceId * 2 + 1])
+//    instead of an offset pointer local is worth 82.47 -> 85.45 on its own: retail
+//    forms that pair as base-in-s0 + sll faceId,1 + addu s2 and then addiu s0,s0,1 +
+//    addu a0,s1,s0, i.e. the reassociated (base+1)+index, and only the indexed spelling
+//    makes cc1 emit it; the pointer form reads lbu 1(s0) off one register.
+//    Still short by 16 insns / 64 bytes, and 8 of them are the two calls' address adds:
+//    retail recomputes base + i*0x10 at SEVEN sites (sll s0,s2,4 once, then addu
+//    v0/v1/t0 for offsets 2/4/6 in call 1 and four addu per arm for 8/A/C/E in call 2)
+//    and keeps a separate walker s4 only for offset 0, where this cc1 reduces all eight
+//    to one walker (see the rounds 202/374/534/628/644 notes above: loop.c's register
+//    benefit model, source-unreachable). Round 662 measured two more spellings:
+//    (e) a walker pRect->x plus pRects[i] for the other seven: 84.07% / 948 bytes /
+//    237 insns - it DOES produce retail's eight saved registers and 0x48 frame
+//    (s0,s1,s2,s3,s4,s5,s6,s7; s5=1, s7=0x100), so the walker is one instruction
+//    closer in the count and four points worse on objdiff, and it hands the 2/4/6 reads
+//    to a second walker copy of the same pointer rather than to base+index;
+//    (f) that walker plus the s32 rectOffset = i * 0x10 cast form for the six indexed
+//    fields (the round-575 idiom): 82.67% / 960 bytes / 240 insns - the named offset
+//    does NOT defeat the reduction inside a loop, it spills to s8 (sw s8,20(sp)).
+//    So (d) this 85.45 body is the park; the residual is unchanged.
 /*
 s32 func_8009C154(s32 faceId) {
     FieldPortraitTIMRect* pRects;
     u_long* pTimData;
     void* pBuffer;
-    u8* pEntries;
     s32 entryIndex;
     s32 requestIndex;
     int found;
@@ -348,20 +368,19 @@ s32 func_8009C154(s32 faceId) {
 
     g_FieldScriptVMCurActor->flags12C_0x2 = g_FieldPortraitSlotCursor;
     ArchiveSetIndex(4, 0);
-    pEntries = &D_800AE1E0[faceId * 2];
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].portraitId = faceId;
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].state = 1;
     g_FieldPortraitSlots[g_FieldPortraitSlotCursor].hasSecondTexture = 0;
 
-    entryIndex = pEntries[0] + 0x46;
+    entryIndex = D_800AE1E0[faceId * 2] + 0x46;
     D_800B00C8[0].size = entryIndex;
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 0);
     D_800ADB10 = pBuffer;
     D_800B00C8[0].pBuffer = pBuffer;
 
     requestIndex = 1;
-    if (pEntries[1] != pEntries[0]) {
-        entryIndex = pEntries[1] + 0x46;
+    if (D_800AE1E0[faceId * 2 + 1] != D_800AE1E0[faceId * 2]) {
+        entryIndex = D_800AE1E0[faceId * 2 + 1] + 0x46;
         g_FieldPortraitSlots[g_FieldPortraitSlotCursor].hasSecondTexture = 1;
         D_800B00C8[1].size = entryIndex;
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 0);
@@ -376,6 +395,8 @@ s32 func_8009C154(s32 faceId) {
     return -1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box", func_8009C154);
+
+
 
 
 
