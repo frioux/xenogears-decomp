@@ -107,6 +107,7 @@ extern FieldUITextureRect D_800ADC44[];
 // - the 6-register hand-out is a full MIRROR, not a rotation: retail base=s2 pX=s3 pHeight=s4 offset=s0 pEntry=s1 i=s5; this body base=s5 pX=s2 pHeight=s3 offset=s1 pEntry=s0 i=s4. Read the -dl numbers in the note above before spending a spelling on it.
 // - the RECT tail differs only in scheduling: retail emits 'li v0,0xFB' before 'sh zero,0(a0)' and this body fills the loop's bnez slot with 'li v0,0xFB'; retail's dead 'addiu s1,s1,-4' in the StoreImage delay slot has no C.
 // No new spelling tried this round; the four-adds lever (levers.md, 'a-duplicated-source-level-sum-is-folded-before-loop-c-sees-it') is settled on this function.
+// 88.91% (432 bytes / 108 insns vs retail's 428 / 107). ROUND 644: two NEW spellings measured, both worse, and both narrow the search: (a) middle four as typed 'D_800ADC44[i].y/.clutX/.clutY/.clutWidth' -> 77.60% / 448 bytes / 112 insns, and it DOES emit retail's FOUR separate adds - but each is 'lui at,%hi D_800ADC44+2k / addu at,at,s0 / lh 0(at)' because under -G8 cc1 forms 'symbol + reg' through $at instead of one base register; (b) same four through a 'FieldUITextureRect* pBase' variable -> 87.04% / 420 bytes / 105 insns: loop.c folds 'pBase + i*12' into ONE walking pointer biv ('lh 2(s0)/4/6/8', no adds) and the frame drops to 56 with five saved regs. So: the indexed form gives retail's four adds (needs a base register, not $at), the pointer form gives retail's base register (but no adds), and retail has BOTH - base in $s2 plus a scaled-index biv in $s0 plus four adds. That combination needs a source where the scaled index is shared by givs on different bases, which is what combine_givs stops. RECT tail unchanged (retail's dead addiu s1,s1,-4 in the StoreImage delay slot still has no C).
 /*
 void FieldLoadUITextures(void) {
     u8* pBase;
@@ -154,6 +155,9 @@ void FieldLoadUITextures(void) {
     HeapFree(g_GameUITextureFileBuffer);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", FieldLoadUITextures);
+
+
+
 
 
 
