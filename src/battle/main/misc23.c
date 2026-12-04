@@ -756,6 +756,31 @@ void BattleUploadAndFreeImageResources(void) {
 // texZ16 assigned once before the vx/vy loop; the ternary min for nSegs; hoisted nV0/nV1
 // texture-row locals (collapses six mults per j to two); nRow = uRow + j instead of a
 // separate accumulator; reading pEntry->pVectors[i] per j; rowStep = vSpan / (s16)nSegs.
+// ROUND 638 (redo): un-parked and re-measured, so the numbers above are current - 72.07% /
+// 2268 bytes / 567 insns / frame 0x140 against retail's 2276 / 569 / 0x130. Two facts this
+// round that the note above lacked, both read off the two instruction streams:
+// (1) THE MISSING CALLEE-SAVED REGISTERS ARE DECIDED AT THE TOP OF THE FUNCTION, and they are
+//     texX/texY/texZ, not rowBase. Retail loads all three out of their incoming slots at ENTRY
+//     (0x70BC/0x70C0/0x70C4, before the jal HeapChangeCurrentUser) so its vector-loop narrowing
+//     at 0x7188 is sll/sra of live $s0/$s2/$s3 held across both calls. Ours hoists texZ only
+//     ($16, `lw $16,344(sp)` in the entry block) and reloads texX/texY from the incoming slots in
+//     the preheader, and it is on the other side of that trade that rowBase loses $s6 and homes at
+//     0x18(sp): `lw $15,24(sp)` inside every point-loop iteration where retail has `addu v0,v0,s6`.
+//     So the rowBase spill is the same trade, not an independent leak: the note's 'one more value
+//     live' is texX+texY, spent to keep rowBase out of $s6.
+// (2) THE LIVE COUNT ACROSS SetPolyGT3 IS 17 IN RETAIL AND 19 IN OURS. Retail keeps 9 saved
+//     registers live there (j, $s1 poly, k, texY+rowStep*j in $s3, k*0x28, &unk4, nRow, pSeg,
+//     texX+uStart in $fp) and spills 8 (rowStep*j, texY, nSegs, i, pCount, texX, uEnd, clut); ours
+//     keeps 8 ($16-$23) and spills 11 ($3,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14). The extra spilled
+//     pseudos are precomputed texture coordinates and nRow+1: retail recomputes nRow+1 with a
+//     fresh `addiu v1,s6,1` in EACH of the two segment bodies (0x7618 and 0x76E4) where ours keeps
+//     it in a spilled register across both k loops (`sh $3,2($19)` twice, $3 saved at both calls),
+//     and it forms texX+uEnd inside the k loop from the reloaded texX (addu v1,t2,t3) where ours
+//     keeps it live. That is the count the earlier note could only describe qualitatively.
+// Not attempted this round: a narrowing-at-the-top spelling (s16 locals assigned before
+// HeapChangeCurrentUser) would move the sll/sra out of retail's preheader, so it cannot be retail's
+// source even if it relieves the pressure; the leak is that no spelling measured so far makes gcc
+// hoist the texX/texY LOADS past the two calls at all.
 /*
 void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
                    s16 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
@@ -944,8 +969,10 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
     } else {
         pEntry->pSections = NULL;
     }
-}*/
+}
+*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A7064);
+
 
 
 
