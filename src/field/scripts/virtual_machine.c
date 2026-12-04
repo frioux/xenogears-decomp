@@ -520,8 +520,21 @@ extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
 // 604 from 592. It is a scheduler tie, not a spelling: a separate delta local in RTL
 // position (after the store, before the t[1] lui) measured 612/153 in ROUND 505 above,
 // because sched2 keeps it there instead of sinking the two slots retail has it in.
+// ROUND 632: item 2 (the frame) is CLOSED, and it was the dead-array lever. An unreferenced
+// `u_long unusedFrame[4];` declared FIRST gets a stack slot at expand time and nothing else,
+// so the frame goes 0x30 -> retail's 0x40 with all four saves on retail's offsets
+// (0x30/0x34/0x38/0x3C): 73 -> 53 differing lines and 90.44 -> 90.51% at the same 604 bytes /
+// 151 insns. Every epilogue line now matches. That lever also explains the old 'retail has 16
+// bytes of locals this body does not need' reading: the original had a 16-byte addressable
+// local (an array or aggregate) whose uses the optimiser deleted, not a different live set.
+// What is left is unchanged and is NOT the frame: the four t[1]/t[2] delta blocks (+4 insns),
+// the pShake materialisation sitting above the loop-entry branch instead of below it (moving
+// `pShake = &g_FieldScreenShakeMode;` inside the loop body measured 616 bytes / 154 insns /
+// 90.26 - loop.c does not hoist it back to retail's slot), and two register/delay-slot ties in
+// the anim loop and the player block.
 /*
 void func_800A24C4(void) {
+    u_long unusedFrame[4];
     int i;
     ActorData* pActorData;
     s32* pCount;
@@ -569,6 +582,8 @@ void func_800A24C4(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A24C4);
+
+
 
 extern s32 g_GamePartySkinsInitialized;
 extern s32 g_FieldActiveActorCount;
