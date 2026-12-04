@@ -678,6 +678,27 @@ void BattleActorCreateRotatedPart(Misc10Actor* pActor) {
 // and the ONLY residual class left is the register hand-out: pActor/pNode s0<->s1
 // (downstream: the action loop's a0/a1, the copy loop's four temps, and the
 // pVisiblePartIndices addu operand order).
+// ROUND 645 (park lane): un-parked and re-measured LIVE at 97.37% / retail's exact 840 bytes / 157 differing
+// lines, first diff read whole; the body is unchanged and the notes above still stand. Three barrier shapes
+// measured, all reproducing recorded dead ends of levers.md's
+// a-do-while-barrier-cannot-sit-between-a-call-and-its-argument-setup (which is THIS function, round 624), so the
+// residual is still the local-alloc hand-out pNode $s0 / pActor $s1 and its cascade:
+//  - do-while(0) around 'pObj = BattleCreateObject(); pActor->pObject = pObj; BattleAppendListEntry(pObj,pNode);'
+//    with the pModelLink store OUTSIDE the loop: 96.47 / 840, the same score as round 624's barrier between the
+//    append and the store. gcc sinks pNode's register copy (move $16,$2) into BattleCreateObject's delay slot,
+//    which is now INSIDE the new block, so the quantity stays block-local and only the store moved.
+//  - do-while(0) around the func_8008B38C call itself, to put the def at a block's end: 97.37 / 840, byte and
+//    register identical to the barrier-free body (jump_optimize deletes the boundary - round 624's first row).
+//  - a barrier just after the BattleCreateObject call is round 624's 95.49 (it breaks the pObject delay slot), so
+//    every position around this call pair is now measured on more than one body.
+// MECHANISM, so it is not re-derived: the copy 'pNode = (Misc10ModelNode*)func_8008B38C((u8*)pData);' is a
+// block-local qty and gcc always sinks it to just after BattleCreateObject's call, which is retail's own position
+// (in that jal's delay slot). pActor is live from entry, so any hard register local-alloc hands pNode is
+// unavailable to global-alloc for pActor: $s0 on pNode forces pActor to $s1 and drags the action loop's a0/a1 and
+// the copy loop's four temps with it. Making pNode non-local means moving one of those two instructions across a
+// block boundary and both positions are retail's, i.e. this is one closed fact, not four independent residuals.
+// No permuter run this lane: the 3-minute run is for 99%+ parks, and the round 583/624 -dl/-dg work already shows
+// there is no source-side knob left (local-alloc runs before global-alloc, so only the block structure decides).
 /*
 void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     RECT rect;
@@ -788,6 +809,7 @@ void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     LoadImage(&rect, (u_long*)(pData->pImage + 0x3E4));
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_80084C88);
+
 
 
 
