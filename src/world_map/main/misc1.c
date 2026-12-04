@@ -1693,6 +1693,14 @@ extern volatile u16 g_WorldMapViewRotationYWords[] __asm__("g_WorldMapViewRotati
 // non-scalar type requested' (the array alias decl), so the remaining knob is hand spelling only.
 // Also: our `addiu v0,s2,88` against retail's `addiu v0,s2,%lo(D_1F800058)` is the same bytes after linking
 // (lever a-constant-derived-address-folds-into-a-live-high-half), not a residual.
+// ROUND 645 (re-measured live: still 87.81%, 812 bytes / 203 insns = retail's exact size and count; 124 differing lines, ALL of them in the uv block, prologue and the two 0x1F8000 store positions - the loop, the CompMatrix/RotMatrixYXZ/SetRotMatrix/SetTransMatrix block and the four inlined addPrim chains are already exact).
+// ROOT CAUSE I DERIVED THIS ROUND (new, the previous note only named the symptoms):
+// (1) uv is the six-register problem. Retail kills uv in place at pair 3 (ori a3,a3,0x3f00) so its original value is dead and the pair-4 value CANNOT be folded - and because uv dies it needs only 3 live payload registers {a3 uv, t1 uvFlip, a2 chained-copy}, leaving t3 spare. This body's uvFlip |= 0x3F00 is folded to ori t3,a2,0x3f80 off uv, which keeps uv (a2) live past pair 3, so the block needs 6 live registers (a3 base, t0 rotYaddr, t1 idx, a2 uv, t2 copy, t3 uvFlip) and gcc pins v0 for the pair-1 base+0x50 constant (addiu v0,a3,80 hoisted into the prologue) - retail computes that addiu inline, which is what frees v1 to hold the index load (lw v1) where this body has to use t1.
+// (2) So the residual is ONE problem, not five: break the uvFlip fold and the whole rotation should fall in (retail order: base t0, rotYaddr t2, uv a3, uvFlip t1, chained copy a2, index in v0/v1).
+// (3) Not tried yet (next lane): a spelling that makes uvFlip's value opaque to cse/combine while keeping ori t1,t1,0x3f00 - e.g. keeping the pre-OR value in a local that the pair-4 statement reads through a different lvalue.
+// DO NOT RE-DERIVE (measured earlier): 2.6.0 = 78.17, 2.7.2 -O3 = 84.09, cdk compile-fail; 4-value (no |=) pairs = 80.34 / 808 bytes; separate i = 0; nOffset = 0; = byte-identical; a shared u16 temp for the pair value = byte-identical; moving the 0x1F800004 store above the uv block = byte-identical. The permuter cannot parse this body ('conversion to non-scalar type requested', from the array-alias decl), so this park is hand-spelling only.
+// The array alias of the rotation angle is load-bearing: a read of the scalar g_WorldMapViewRotationY is rematerialised as lui/addiu at each use, the alias makes cc1 hold its address in a register (that change was 84.09 -> 87.81).
+// addiu v0,s2,88 against retail's addiu v0,s2,%lo(D_1F800058) is the same bytes after linking (lever a-constant-derived-address-folds-into-a-live-high-half), not a residual.
 /*
 void func_80073B04(void) {
     WorldMapProjectionScratch* pScratch;
@@ -1748,6 +1756,8 @@ void func_80073B04(void) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80073B04);
+
+
 
 
 
