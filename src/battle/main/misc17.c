@@ -1090,7 +1090,6 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092298);
 // Cheap residual left, cosmetic only: the pBufs slot address is index-first
 // (addiu v1,sp,64 / sll v0,s1,2 / addu s0,v1,v0) where retail is base-first, and the
 // li t0,0x1e of both glyph arms is li v0,0x1e here.
-/*
 void func_80092784(u8 arg0, u8 *arg1, u8 *arg2) {
     RECT glyphRect;
     RECT tensRect;
@@ -1101,7 +1100,6 @@ void func_80092784(u8 arg0, u8 *arg1, u8 *arg2) {
     u_long *pBufs[8];
     u_long *pBuf;
     u_long **pSlot;
-    u_long *pData;
     u8 tensDigit;
     s32 i;
 
@@ -1160,16 +1158,19 @@ nextTile:
             onesRect.y = (i / 2) * 16 + 0x102;
             onesRect.w = 6;
             onesRect.h = 0xD;
-            pData = arg1[i] != 0xFF ? g_BattleDigitImageBuffers[arg2[i] % 10] : g_BattleTextWorkspace;
+            if (arg1[i] != 0xFF) {
+                BattleLoadImageAndSync(&onesRect, g_BattleDigitImageBuffers[arg2[i] % 10]);
+            } else {
+                BattleLoadImageAndSync(&onesRect, g_BattleTextWorkspace);
+            }
         } else {
             BattleLoadImageAndSync(&tensRect, g_BattleTextWorkspace);
             onesRect.x = (i % 2) * 16 + 0x3C2;
             onesRect.y = (i / 2) * 16 + 0x102;
             onesRect.w = 6;
             onesRect.h = 0xD;
-            pData = g_BattleTextWorkspace;
+            BattleLoadImageAndSync(&onesRect, g_BattleTextWorkspace);
         }
-        BattleLoadImageAndSync(&onesRect, pData);
     }
     func_80092298(arg0, arg1);
     for (i = 0; i < 8; i++) {
@@ -1177,8 +1178,8 @@ nextTile:
     }
     HeapFree(g_BattleTextWorkspace);
     BattleDrawSlotStatusPanel();
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092784);
+}
+
 
 
 
