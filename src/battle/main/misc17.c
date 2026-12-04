@@ -452,6 +452,14 @@ extern u8 g_BattleGearRowValues[];
 //    flat this round: 2.6.0 -O3 -G8 98.31, 2.6.0 -O2 -G0 98.31. No new axis found; the two lever entries
 //    (a-goto-back-edge-cannot-rotate-a-latch-increment-into-its-branch-slot, round 578, and
 //    c-a-call-argument-constant-beats for the slot-priority reading) already name both groups.
+// ROUND 663 (park lane): re-measured LIVE 98.31% / 1440 bytes / 360 insns, the same three hunks as ROUND 643
+//    above. The 95.56 in the round brief is ROUND 578 item 2, not the body this park holds.
+//    ROUND 663 also measured and rejected two group-(b) spellings: dropping bufOff for i*4 inline at both uses
+//    is 97.25% / 1448 bytes / 362 insns (the sp+0x48 base is re-formed per use and the store becomes
+//    sw 48(v0) instead of going through 0(s0)); hoisting pBufSlot to the top of the loop (the order retail's
+//    addiu v0,sp,0x48 / addu s0,v0,s2 shows) is 96.49% / 1444 bytes / 361 insns with a 208-byte frame and
+//    arg0 in s7, because the slot pointer is then live across bzero/BattleLoadImageAndSync - the same
+//    register-pressure tie as groups (a) and (b).
 /*
 void func_80091064(u8 arg0) {
     RECT nameRect;
@@ -584,7 +592,8 @@ void func_80091064(u8 arg0) {
     *(u16 *)(g_BattleGraphicsWork->pPacketPrims + 0x176) = g_SystemPalette1;
     g_BattleGraphicsWork->pPacketPrims[0x669] = 1;
     g_BattleDisplayState->unkB7 = 1;
-}*/
+}
+*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80091064);
 
 
