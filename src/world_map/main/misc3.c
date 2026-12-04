@@ -655,6 +655,19 @@ s32 WorldMapExitMode(void) {
 //    accesses plus x/y/z locals read in x,y,z order and stored x,Z,Y (the sibling
 //    WorldMapSnapCameraToPlayer's spelling, one unit over in misc5_b) is 82.80% with the same head
 //    re-rank. The 97.57 body below is unchanged and remains the best.
+// Best attempt: 97.57%, 93 instructions / 372 bytes = retail's exact size. ONE residual left: two differing
+//    lines, retail's `sw v0,0(a1)` (CameraTarget = x) sits BEFORE the CameraTargetZ store and this body's
+//    sits after it (emitted Z, x, Y against retail's x, Z, Y).
+//    Round 662 (redo lane, 4 scored runs, no new best) measured the mechanism WITH LOCALS and it is a
+//    property of the store group, not a tie: three `s32` locals read x,Y,Z and then stored x,Z,Y is 96.92%
+//    with the whole family rotated (x load $v1, Y $a0, Z $v0; stores emitted Y,x,Z, 24 lines), i.e. a
+//    group [S1,S2,S3] emits [S3,S1,S2] - so retail's x,Z,Y output would need source order Z,Y,x, and that
+//    is 91.66% because the x LOAD then re-forms at its own store (a load of g_WorldMapPlayerPosition cannot
+//    cross the two alias-barrier stores) and the x store lands in the jal delay slot; marking that read
+//    `volatile` moves it further down, 90.63% / 94 insns / 376 bytes. Retail's split needs the x load
+//    early and the x store first, i.e. one source order cannot give both, which is why all six permutations
+//    and the twins' volatile-store-group idiom (misc5_b WorldMapSnapCameraToPlayer, 82.80% here) fail.
+//    Do not re-derive: the 97.57 body below is unchanged and remains the best.
 /*
 s32 func_8007756C(s32 arg0) {
     u8 *pSlot = (u8 *)g_WorldMapSlots + (arg0 << 7);
@@ -678,9 +691,10 @@ s32 func_8007756C(s32 arg0) {
     *(WorldMapName8 *)pName = *(WorldMapName8 *)&D_8009BD48;
     *(WorldMapName8 *)&D_8009BD48 = *(WorldMapName8 *)0x1F8000A0;
     return 1;
-}
-*/
+}*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc3", func_8007756C);
+
+
 
 
 
