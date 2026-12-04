@@ -291,6 +291,10 @@ typedef struct {
 // PARK round 664: re-measured 92.62% / 1496 bytes / 374 insns (retail 1508 / 377) under XenoRenderingAtfree (cdk -G0). One new measurement, kept: writing the plane test as `if (lastPlane != (pFrameData[i].flags & 7))` (operands the other way round from the round-497/586 body) moves 92.59 -> 92.62 and 290 -> 288 differing lines, because the C operand order is the `beq` operand order (retail `beq s7,v0`). Nothing else measured: the three missing instructions are still the two tile draw copies and the g_GfxCurWorkBuffer $at re-form, all of them in the round-586 account.
 // Instruction accounting re-checked from the two streams so the next lane need not recount: our transform block carries ONE load-delay `nop` retail does not (ours reads field_0x3C after both translation lb's and the shift, retail loads it before the shifts) and retail's plane block carries ONE `nop` ours does not (after `lw pBase`, whose slot ours fills with the sltiu), so those two cancel and 374 + 2 copies + 1 $at = 377 is exact.
 // Not tried this round (judged not worth a rotation of the saved set, which currently matches retail exactly): hoisting the bit-3 flip test into a local before the two `sll`s to move the field_0x3C load up - the only free local with the right meaning is `spriteFlags`, whose live range would then span RotMatrix/SetMulMatrix and buy a callee-saved register.
+// PARK round 664: re-measured 92.62% / 1496 bytes / 374 insns (retail 1508 / 377) under XenoRenderingAtfree (cdk -G0). One new measurement, kept: writing the plane test as `if (lastPlane != (pFrameData[i].flags & 7))` (operands the other way round from the round-497/586 body) moves 92.59 -> 92.62 and 290 -> 288 differing lines, because the C operand order is the `beq` operand order (retail `beq s7,v0`). Nothing else measured: the three missing instructions are still the two tile draw copies and the g_GfxCurWorkBuffer $at re-form, all of them in the round-586 account.
+// Instruction accounting re-checked from the two streams so the next lane need not recount: our transform block carries ONE load-delay `nop` retail does not (ours reads field_0x3C after both translation lb's and the shift, retail loads it before the shifts) and retail's plane block carries ONE `nop` ours does not (after `lw pBase`, whose slot ours fills with the sltiu), so those two cancel and 374 + 2 copies + 1 $at = 377 is exact.
+// Not measured this round (the tree had already been switched to matching mode by check_bin, so it needs a fresh objdiff-config to score): moving the `visible = ...` statement AFTER the `pTransform = ...` assignment in the plane block, which is the one structural difference left there (retail loads pDirTransforms, then sltiu, then `beqz` with the `sb visible` in its delay slot; ours stores visible before the load and fills the slot with the pTransform addu). Worth one run for the next lane.
+// Also not tried: hoisting the bit-3 flip test into a local before the two `sll`s to move the field_0x3C load up - the only free local with the right meaning is `spriteFlags`, whose live range would then span RotMatrix/SetMulMatrix and buy a callee-saved register.
 /*
 void func_8001E3D8(SpriteData* pSpriteData, void* pArg) {
     SpriteFrameData* pFrameData;
@@ -477,6 +481,8 @@ void func_8001E3D8(SpriteData* pSpriteData, void* pArg) {
     } while (++i != ((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E3D8);
+
+
 
 
 
