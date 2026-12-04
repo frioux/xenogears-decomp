@@ -969,6 +969,16 @@ void BattleSetActorDirectionMatrix(SpriteData* pSpriteData, s32 index, MATRIX* p
 // (it anchors on &vz); the only difference left is which pseudo keeps $a1. Below
 // 99%, so no permuter run.
 // Round 627 addendum (all measured live this round, XenoBattleTailCdk0): the residual is NOT reachable by adding a pseudo or by a block boundary. (a) the park's own body re-measured 94.64 / 220 B / 55 insns; (b) the x store written as the subscript 'pOut[i].vx = x' instead of the pX pointer (i++) is 91.00 / 220 (same mirror, stores also sink below the i++), the y/z pair as subscripts 'pOut[i].vy/vz' with pX as the walker is 90.29 / 220 (gcc emits the copy for the +4 base - 'move a3,a1' - and still keeps the identity on $a1); (c) an empty 'do {} while (0);' between the two pointer inits is deleted before local-alloc (byte-identical 94.64); (d) pYz assigned before the guards with pX after is the known 96.45 / 216 B shape (+4 folds into the first guard's delay slot, $a1 never copied); (e) preset confirmed: gcc-2.6.0 73.07, plain gcc-2.7.2 with --gp -G0 compile-fails. The mechanism is named now: with -fschedule-insns the '+4' addiu reaches local-alloc BEFORE the identity copy, so combine_regs coalesces the identity onto $a1 (its source dies at the addiu) and the +4 base gets the fresh register; retail needs the copy first, which no source order survives because sched1 runs before local-alloc. Below 99%, so no permuter run.
+// Round 661 addendum (four more dead spellings, re-measured live on this body): the
+// two DECLARATIONS in the opposite order (byte-identical 94.64, so pseudo uid is not
+// the axis), the pair moved into the for-init clause - 'for (i = 0, pX = (s16*)pOut,
+// pYz = (s16*)pOut + 2; i != 5;)' - is 94.18 / 220 B / 20 differing lines, and the
+// bare copy 'pX = (s16*)pOut;' placed BEFORE the first guard, BETWEEN the first and
+// second guard, and (as parked) after all three all compile BYTE-IDENTICALLY to the
+// parked mirror. So the copy's block position is not the axis either: gcc merges the
+// identity copy into $a1's qty in every one of those blocks, which is why retail's
+// surviving 'move t0,a1' cannot be spelled - the merge, not the schedule, is what
+// deletes it. Left a stub.
 /*
 void func_800B50D4(SpriteData* pSpriteData, SVECTOR* pOut) {
     s16* pX;
