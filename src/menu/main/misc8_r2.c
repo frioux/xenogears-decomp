@@ -409,68 +409,41 @@ void MenuFreeUnk42CPanel(void) {
    its range out of config/menu.yaml like menu/main/misc11_r2_260 would buy 2.5 points
    but not a match, so it is not worth a unit split on its own.
 */
-// PARK 94.84% (996 vs retail 1004 bytes, 249 vs 251 insns), round 442, re-measured from the live body.
-//    Retyped this round: the row accesses are now the harmless typed form
-//    (g_Menu->pItemRows->itemNameStrings[i] / ->itemQuantityStrings[i] /
-//    ->shouldRenderRows[i]) instead of the ((MenuString*)g_Menu->pItemRows)[i] casts the
-//    earlier rounds carried - realistic C, and 94.65 -> 94.84 (116 -> 106 differing
-//    lines). The same body under gcc 2.7.2 is 97.37 (the cast body was 97.17).
-//    THE ONE RESIDUAL IS STRUCTURAL: gcc 2.6.0 strength-reduces the item index
-//    'arg0 * 2 + i' into a reduced biv (sll s4,s0,0x1 in the preheader, addiu s4,s4,0x1
-//    in the latch) and reuses that one register where retail RECOMPUTES the index twice
-//    per iteration (sll v0,s6,1 / addu v1,v0,s2 at 0x15620, sll s1,s6,1 / addu s1,s1,s2
-//    at 0x156C8). 2.7.2 does not reduce it, so this is a compiler difference and not a
-//    spelling: the body is 2 insns / 8 bytes short and every other differing line is a
-//    register name (or the prologue save order) downstream of it.
-//    Measured this round: unit flags 94.84, gcc-2.7.2 97.37, gcc-2.7.2-cdk 92.96
-//    (try_flags.sh); -G0 measured identical to unit flags earlier this round, -G4 does
-//    not compile the unit.
-//    NO SPLIT: 2.7.2 is still 97.37, and lever o-272-vs-260-operand-order shows 2.7.2
-//    canonicalises a commutative PLUS by register NUMBER, so its residual (8 mirrored
-//    addu operands) is allocation; a 1447-iteration permuter run on that body found
-//    nothing (round 406).
-// PARK 94.84% (996 vs retail 1004 bytes, 249 vs 251 insns), round 461, re-measured from this live body under XenoMenu260.
-//    The body is unchanged from round 442 (typed row accesses). THIS round compared the compile
-//    instruction by instruction against retail and there is NO spelling residual left: with the
-//    current typed body everything except the index allocation already IS retail - the /10 magic
-//    (lui a0,0xcccc in the lw delay slot, mfhi v0 / srl v1,v0), all four &rows[i] call-argument
-//    addus (index-first, addu a0,s3,a0 / addu a0,s4,a0), the andi a1,0xfff8 position and the x/y
-//    evaluation order all come out as retail has them.
-//    THE WHOLE residual is lever o-260-reduces-a-param-based-index-biv: 2.6.0 strength-reduces
-//    "arg0 * 2 + i" to a biv (sll s4,s0,0x1 in the preheader, addiu s4,s4,0x1 in the latch), which
-//    costs the two per-use sll instructions retail spends at 0x15620 and 0x156C8 (the 2 insns /
-//    8 bytes this body is short) and renames the whole saved set (arg0 s0 vs retail s6, pWorkspace
-//    s6 vs s5, 0x800 s5 vs s4) and reorders the prologue saves.
-//    The 2.7.2 path was re-measured this round by hand-compiling the SAME body with Default flags
-//    (no split): 97.37%, 1008 vs 1004 bytes. Its structure is retail (two sll in the loop,
-//    s3/s4 row-offset bivs, s6 = arg0), and the residual is exactly three things: a nop after
-//    lw v1,1068(v1) where retail puts lui a0,0xcccc in that slot and coalesces the HI into v0
-//    (this nop is also the 4 extra bytes), four mirrored addu a0,a0,s3 against retail addu a0,s3,a0,
-//    and andi a1,a1,0xfff8 one instruction early. Round 406 permuted that 2.7.2 body (1447
-//    iterations, base 715 unchanged), so the split path is not a register shuffle either and a
-//    per-file preset split would buy 2.5 points and still not a match.
-//    Presets measured dead earlier: 2.7.2-cdk 92.96, -O1 59.62, -O3 94.65, -G0 identical.
-// PARK 94.84% (996 vs retail 1004 bytes, 249 vs 251 insns), round 583, re-measured from the live body under XenoMenu260.
-//    The body is the round-442/461 typed one and the number has not moved. Round 583 added ONE measurement,
-//    aimed at the only open lever: the u8-counter giv kill. Declaring the loop counter 'u8 i' DOES kill the
-//    index giv (g-qimode-index-blocks-the-mult-giv, round-582 correction) but every use then pays its own
-//    andi 0xff: 82.52% / 1000 bytes / 250 insns, so the narrow counter proves the mechanism and is not a
-//    spelling. Everything else here is one cause: loop.c turns 'arg0 * 2 + i' into a giv (sll s4,s0,0x1 in
-//    the preheader, addiu s4,s4,0x1 in the latch), which costs the two per-iteration sll+addu pairs retail
-//    spends at 0x15620 / 0x156C8 (the 2 insns / 8 bytes this body is short) and rotates the callee-saved
-//    hand-out with it (arg0 s0 vs retail s6, pWorkspace s6 vs s5, 0x800 s5 vs s4, and the i/2 vs i%2 chains
-//    swap s0/v0 against s1/s0). Not part of the residual: the &g_GameState+0x2026 base is re-formed twice
-//    inside the loop by BOTH compiles, and the /10 magic, all four &rows[i] argument addus, the andi a1,0xfff8
-//    position and the x/y evaluation order are already retail's. Lever c-a-derived-giv-biv-that-decline-does-
-//    not-buy-the-match names this shape a park (gcc 2.6.0 only recomputes under -fno-strength-reduce, which is
-//    not shippable and trades the biv for spills). Not worth a run and not measured: a source-level
-//    's32 rowBase = arg0 * 2;' before the loop or hoisted row pointers - the first just re-creates the preheader
-//    sll gcc already emits as the giv init, the second drops the in-loop sll retail has.
-// PARK 94.84 percent (996 vs retail 1004 bytes, 249 vs 251 insns), round 607 lane, XenoMenu260 (gcc 2.6.0): unparked, rebuilt and re-measured this round, so the number and the body are current.
-// RESIDUAL, one cause: the INDEX GIV. Retail recomputes the index twice per iteration - sll v0,s6,0x1 / addu v1,v0,s2 at 0x15620 and sll s1,s6,0x1 / addu s1,s1,s2 at 0x156C8 - while gcc 2.6.0 strength-reduces 'arg0 * 2 + i' into a biv (sll s4,s0,0x1 in the preheader, addiu s4,s4,0x1 in the latch delay slot). That biv is exactly the 2 insns / 8 bytes this body is short, and it rotates the whole callee-saved hand-out with it (arg0 in s0 vs retail s6, pWorkspace s6 vs s5, 0x800 in s5 vs s4) plus retail's prologue save order (retail saves s6 first because arg0 is moved into it, then s8..s0 descending). Every other differing line is a register name downstream of that; the /10 magic in the lw delay slot, all four andi 0xfff8 and the four rows[i] argument addus are already retail's.
-// TRIED THIS ROUND, each re-measured at 94.84 / 249 insns / 106 differing lines, so no change: (a) inlining the quad x argument as (u16)((i % 2) * 0x88 + 0x28) and (u16)((i % 2) * 0x88 + 0x90) instead of the 'x' local - the one unmeasured spelling for the emission ORDER of the i%2 and i/2 chains; cc1 still finalises (i / 2) * 0x10 | 0xE into s1 before the i%2 chain into s0, the mirror of retail, so the order is the allocator's, not the argument order. (b) a 's32 y' local assigned before x - identical. Both reverted.
-// CONFIRMED THIS ROUND: try_flags.sh gcc-2.7.2-psx scores 97.37 on this same body, which is the evidence that this function is 2.7.2 code sitting in a 2.6.0 unit (2.7.2 recomputes the index and hands out retail's s6/s3/s4/s1 saved set). Its residual is a different three - one surplus nop after lw v1,1068(v1) where retail puts the lui of the /10 magic (that nop is 1008 vs retail 1004 bytes), four mirrored addu a0,a0,s3 against retail addu a0,s3,a0, and andi a1,a1,0xfff8 one instruction early - and the round-406 note above records a 1447-iteration permuter run that moved none of them, so a per-file preset split does not close it either.
-// NEXT: no shippable spelling is known. Lever c-a-derived-giv-biv-that-decline-does-not-buy-the-match names this exact shape a park (undoing the reduction needs -fno-strength-reduce, which is not shippable), so this body is the best available.
+// PARK 94.84% (996 vs retail 1004 bytes, 249 vs 251 insns), re-measured live this round under
+// XenoMenu260 (gcc 2.6.0); the body below is unchanged and is still the best measured.
+// THE ONE RESIDUAL IS THE INDEX GIV, and it is not a spelling. Retail recomputes the item index twice
+// per iteration - sll v0,s6,0x1 / addu v1,v0,s2 at 0x15620, and sll s1,s6,0x1 / addu s1,s1,s2 at
+// 0x156C8 (kept in s1 across LoadImage/DrawSync) - while gcc 2.6.0 strength-reduces 'arg0 * 2 + i'
+// into a biv (sll s4,s0,0x1 in the preheader, addiu s4,s4,0x1 in the latch). That biv is exactly the
+// 2 insns / 8 bytes this body is short, and it rotates the whole callee-saved hand-out with it (arg0
+// in s0 vs retail s6, pWorkspace s6 vs s5, 0x800 in s5 vs s4) plus retail's prologue save order.
+// Everything else is already retail's in the live diff: the /10 magic with its lui in the lw delay
+// slot, both mfhi chains, all four &rows[i] argument addus, the andi a1,0xfff8 position and the x/y
+// evaluation order.
+// THE FLAG LEG IS CLOSED, measured this round with the unit's own cc1 outside the build: 2.6.0 with
+// -fno-strength-reduce does give retail's in-loop 'addu v1,s6,s4' instead of the biv, but the SAME
+// pass supplies retail's s3/s4 row bivs (itemNameStrings[i] / itemQuantityStrings[i], 'addiu s3,s3,0x80'
+// in the latch), so the flag removes those too ('sll a0,s4,0x7' re-formed per iteration) and leaves a
+// different residual at the same 251 insns. One pass, one flag, and retail's stream needs it ON for the
+// 0x80 subscripts and OFF for the byte index, so no compiler setting reproduces both halves: do not
+// report PRESET_NO_STRENGTH_REDUCE for this function.
+// THE PRESET LEG IS CLOSED TOO, and the round-583/607 reading that this is "2.7.2 code in a 2.6.0 unit"
+// is wrong. Under gcc-2.7.2 the same body is 97.37% and its three residuals are things 2.6.0 already
+// gets RIGHT: 2.7.2 leaves a nop where retail puts the /10 magic's lui in the lw delay slot (that nop is
+// the +4 bytes), puts andi a1,a1,0xfff8 one instruction early, and mirrors four addu operands
+// (addu a0,a0,s3 against retail's addu a0,s3,a0 - the identical C is index-first under 2.6.0, so that is
+// a 2.7.2 artifact, not a source order). A unit switch is impossible anyway: try_flags --all under 2.7.2
+// drops MenuBuildItemPrims to 99.35 and MenuSetAllPrimsShadingMode to 98.77.
+// MEASURED DEAD: u8 loop counter kills the giv but pays an andi at every use (82.52 / 1000 / 250); an
+// 's32 rowBase = arg0 * 2;' before the loop or hoisted row pointers (the first just re-creates the
+// preheader sll the giv init already emits, the second drops the in-loop sll retail has); inlining the
+// quad x/y arguments and a 's32 y' local (allocator order unchanged); gcc-2.7.2-cdk 92.96, -O1 59.62,
+// -O3 94.65, -G0 identical, -G4 does not compile the unit; permuter runs on the 2.6.0 body (round 406,
+// 1447 iterations, base unchanged) and on the 2.7.2 body (same round, 715 unchanged) found nothing.
+// Lever c-a-derived-giv-biv-that-decline-does-not-buy-the-match names this exact shape a park.
+// NEXT: nothing source-side is known. The only untried direction is a different case split of the loop
+// (an explicit byte-offset accumulator with 'i' as a plain counter would have to keep retail's in-loop
+// sll AND the 0x80 row bivs at once, which is the same pass conflict as the flag leg).
 /*
 void func_801DA5BC(s32 arg0) {
     u8 digitCodes[4];
@@ -537,6 +510,8 @@ void func_801DA5BC(s32 arg0) {
     g_Menu->pManager->shouldRenderUnk42C = 1;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc8_r2", func_801DA5BC);
+
+
 
 
 
