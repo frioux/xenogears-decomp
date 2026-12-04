@@ -4807,6 +4807,17 @@ u8* SoundScriptSetTriangleEnvelope2(u8* pScript, AudioManager* pAudioManager, Au
 // the split body cannot reach retail's map either. try_flags on this body (round 585): 2.7.2 94.18,
 // cdk 42.0, but this unit is 2.6.0-pinned (SoundScriptSetTriangleEnvelope1 96.32 and
 // SoundScriptSetCurrentEnvelopeDelta 84.61 under 2.7.2). Parked: 92.95%.
+// Round 650 re-measured both bodies at retail's exact 244 bytes / 61 insns: in-place 92.95% / 26
+// differing lines (retail's exact prologue save order, element $s1); split 93.66% / 48 lines (retail's
+// `sll a0,a0,0x18` in the bgez slot, but element pushed to $s2 and s2 saved before s1). NEW this round:
+// a `do { } while (0);` between the rateMask and the in-place mask scores 92.95 / 26 lines, BYTE-IDENTICAL
+// to the plain in-place body, and the same barrier after the mask scores 93.66 / 48, byte-identical to the
+// plain split body - in gcc 2.6.0 an empty do-while between two statements of one block is optimised away
+// here, so the block-boundary lever (rounds 487/640) has no purchase on this pair. Cause of the split
+// body's map, read off its stream: the masked value COMBINES with raw mode into one allocno (`lbu s1,2(s4)`
+// ... `andi s1,s1,0xf`), so it is processed ahead of element and takes the first free callee-saved; retail's
+// `andi a2,s3,0xf` + `move s3,a2` needs the two NOT combined while still landing in one register, which no
+// spelling of this instruction stream produces. Parked.
 /*
 u8* func_8003E04C(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     short volume = pScript[0];
@@ -4839,6 +4850,7 @@ u8* func_8003E04C(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     return pScript + 3;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E04C);
+
 
 
 
