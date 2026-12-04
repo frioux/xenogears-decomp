@@ -58,6 +58,16 @@
 #define BATTLE_EFFECT_DAMAGE_MALUS_20 0x4
 #define BATTLE_EFFECT_DAMAGE_MALUS_10 0x1
 
+// The activeEffectFlags1 bit of a slot whose conditionFlags an action overrode: both functions below
+// that put them back clear this bit and copy g_BattleSavedSlotUnk7A over the word.
+#define BATTLE_EFFECT1_RESTORE_CONDITION_FLAG 0x2
+
+// The queued action ids one column's cells walk (queuedActionIds, which battle/main/misc11 declares as
+// seven bytes at g_BattleCommandQueue + 0x2C4) and the entry that holds no action, which ends
+// BattleDrawSpriteColumnBorder's walk.
+#define BATTLE_QUEUED_ACTION_COUNT 7
+#define BATTLE_QUEUED_ACTION_NONE 0xFF
+
 // Sprite work buffer (g_BattleDisplayState). battle_work.h's BattleWork names the same
 // block but stops at 0xA8, so the 0xB0/0xB7 flag bytes are declared here.
 typedef struct {
@@ -197,6 +207,11 @@ extern u8 g_BattleGearRowValues[];
 
 // Number of action rows of one battle slot's status panel.
 #define BATTLE_STATUS_ROW_COUNT 16
+
+// The status entries one panel column holds: a status is column * this + row, it shares a column with
+// the two entries that index / this puts together, and those two are what BattleDrawSlotStatusDigits
+// steps its glyph offsets by.
+#define BATTLE_STATUS_COLUMN_ENTRY_COUNT 2
 
 // The sprite packages BattleBuildSpriteColumn8 draws down one column, each 8 pixels below the last.
 #define BATTLE_SPRITE_COLUMN_PACKAGE_COUNT 8
@@ -603,9 +618,9 @@ void BattleDrawSlotStatusDigits(u8 arg0, u8 arg1, s32 arg2) {
     u8 v;
     u32 half;
 
-    s = arg1 * 2 + arg0;
-    half = s / 2;
-    u = (s - half * 2) * 0x78;
+    s = arg1 * BATTLE_STATUS_COLUMN_ENTRY_COUNT + arg0;
+    half = s / BATTLE_STATUS_COLUMN_ENTRY_COUNT;
+    u = (s - half * BATTLE_STATUS_COLUMN_ENTRY_COUNT) * 0x78;
     v = half * 16;
     BattleSetPolyFT4Rect(
         (POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims + (((s32 *)g_BattlePrimStartIndex)[0] * 0x28 + 0x140)),
@@ -639,10 +654,10 @@ void BattleDrawSlotStatusCellIcons(u8 arg0, u8 arg1, u8 arg2) {
     // one expression cc1 puts the address addu's destination on the slot register, retail's
     // is on the row one.
     if (g_BattleSlotFlags[arg0 * 8] == 0) {
-        rowOff = arg2 * 2 + arg1 + 0x16;
+        rowOff = arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT + arg1 + 0x16;
         flags = *(u16 *)(g_BattleCellActionRows + rowOff * 0x28 + arg0 * 0x5F0);
     } else {
-        rowOff = arg2 * 2 + arg1 + 0x15;
+        rowOff = arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT + arg1 + 0x15;
         flags = *(u16 *)(g_BattleActionRows + rowOff * 0x28 + arg0 * 0x690);
     }
     if (flags & 0x4000) {
@@ -694,9 +709,9 @@ void BattleDrawSlotStatusText(u8 arg0, u8 arg1, u8 arg2) {
     s32 len2;
 
     if (g_BattleSlotFlags[arg0 * 8] == 0) {
-        index = g_BattleActorCharIds[arg0] * 0x20 + (arg2 * 2 + arg1) * 2;
+        index = g_BattleActorCharIds[arg0] * 0x20 + (arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT + arg1) * 2;
     } else {
-        index = g_GameState.characters[g_BattleActorCharIds[arg0]].gearId * 0x20 + (arg2 * 2 + arg1) * 2;
+        index = g_GameState.characters[g_BattleActorCharIds[arg0]].gearId * 0x20 + (arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT + arg1) * 2;
     }
     altEntry = 1;
     pBuf = (u8 *)BattleAllocTextBuffer(BATTLE_TEXT_SLOT_BUFFER_SIZE);
@@ -720,10 +735,10 @@ void BattleDrawCharStatusIfFlagged(u8 arg0, u8 arg1, u8 arg2) {
     if (g_BattleSlotFlags[arg0 * 8] == 0) {
         ret = (u16)BattleMaskHasStatusBit(
                   (u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].characterConditionMask,
-                  arg1 + arg2 * 2) != 0;
+                  arg1 + arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT) != 0;
     } else if ((u16)BattleMaskHasStatusBit(
                    (u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].gearConditionMask,
-                   arg1 + arg2 * 2) != 0) {
+                   arg1 + arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT) != 0) {
         ret = 1;
     }
     if (ret != 0) {
@@ -1260,7 +1275,7 @@ void BattleDrawSpriteColumnBorder(u8 arg0, u8 arg1) {
     n = -1;
     x1 = 0x2A << 16;
 drawSlotCell:
-    if (((u8 *)g_BattleCommandQueue + i)[0x2C4] == 0xFF) {
+    if (((u8 *)g_BattleCommandQueue + i)[0x2C4] == BATTLE_QUEUED_ACTION_NONE) {
         goto cellsDone;
     }
     g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(D_800C3DE1[n] + 0x39,
@@ -1275,7 +1290,7 @@ drawSlotCell:
     x1 += 0x20 << 16;
     i++;
     n++;
-    if (i < 7) {
+    if (i < BATTLE_QUEUED_ACTION_COUNT) {
         goto drawSlotCell;
     }
 cellsDone:
@@ -1963,8 +1978,10 @@ void BattleResolveSlotActionState(void) {
         }
         if (g_BattleTargetSlotIndex < MAX_PARTY_MEMBERS &&
             g_BattleTargetSlotIndex != g_BattleCurSlotIndex) {
-            if (g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].activeEffectFlags1 & 2) {
-                g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].activeEffectFlags1 &= ~2;
+            if (g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].activeEffectFlags1 &
+                BATTLE_EFFECT1_RESTORE_CONDITION_FLAG) {
+                g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].activeEffectFlags1 &=
+                    ~BATTLE_EFFECT1_RESTORE_CONDITION_FLAG;
                 g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].conditionFlags =
                     g_BattleSavedSlotUnk7A[g_BattleCurSlotIndex];
             }
@@ -2028,22 +2045,22 @@ void BattleRestoreSlotConditionFlags(void) {
     }
     n2 = 0;
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-        if (g_BattleCurWorkBlock->slots[i].activeEffectFlags1 & 2) {
+        if (g_BattleCurWorkBlock->slots[i].activeEffectFlags1 & BATTLE_EFFECT1_RESTORE_CONDITION_FLAG) {
             n2++;
         }
     }
     if (n1 == 1 && n2 == 2) {
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-            if (g_BattleCurWorkBlock->slots[i].activeEffectFlags1 & 2) {
-                g_BattleCurWorkBlock->slots[i].activeEffectFlags1 &= ~2;
+            if (g_BattleCurWorkBlock->slots[i].activeEffectFlags1 & BATTLE_EFFECT1_RESTORE_CONDITION_FLAG) {
+                g_BattleCurWorkBlock->slots[i].activeEffectFlags1 &= ~BATTLE_EFFECT1_RESTORE_CONDITION_FLAG;
                 g_BattleCurWorkBlock->slots[i].conditionFlags = g_BattleSavedSlotUnk7A[i];
             }
         }
     }
     if (n1 == 2 && n2 == 1) {
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-            if (g_BattleCurWorkBlock->slots[i].activeEffectFlags1 & 2) {
-                g_BattleCurWorkBlock->slots[i].activeEffectFlags1 &= ~2;
+            if (g_BattleCurWorkBlock->slots[i].activeEffectFlags1 & BATTLE_EFFECT1_RESTORE_CONDITION_FLAG) {
+                g_BattleCurWorkBlock->slots[i].activeEffectFlags1 &= ~BATTLE_EFFECT1_RESTORE_CONDITION_FLAG;
                 g_BattleCurWorkBlock->slots[i].conditionFlags = g_BattleSavedSlotUnk7A[i];
             }
         }
