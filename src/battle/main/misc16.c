@@ -398,6 +398,24 @@ extern u8 *D_800C3000[];
 // listIndex): 91.91 at 1692 / 200 differing lines. The permuter cannot explore the register
 // rotation at all: its C parser rejects this body (wrong type argument to unary plus in its
 // own base.c), so the remaining differing lines are a hand-tie.
+// ROUND 637 (redo lane) re-measured the parked body at 94.18 / 1696 / 424 and added the two
+// lines below; nothing here reached a lower differing-line count at retail's size.
+// ROUND 637 MEASURED: the ONE-variable body (drop `first`, write `j = count * 2;` before the
+// package call, test `j` in both wrappers, `for (; j < ...; j += 2)`, and move the else arm's
+// `grey = 0x80;` inside its `if` so the wrapper and the for-test cannot merge) is 93.56% at
+// RETAIL'S EXACT 1692 bytes / 423 insns - the size and the instruction count are right and the
+// 160 differing lines left are the callee-saved hand-out (retail s6 = &listIndex, s8 = &codes,
+// s5 = &g_BattlePrimStartIndex, s1 = j, s2 = level; this body rotates four of them) plus the
+// record iv (retail steps s4 by 4 and does `sll s0,s4,0x1` at the loop top, this body steps the
+// byte offset by 8). Every structural difference this round closed: the two `move s1,s0` copies
+// (retail has none, so the wrapper test and the loop counter really are ONE source variable) and
+// arm B's missing entry test (with `grey = 0x80;` ahead of the `if`, cc1 merged arm B's wrapper
+// test into the `for`'s entry test and lost 4 insns: 92.32 at 1676 / 419). The parked body below
+// keeps the higher percentage; the exact-size body is one edit-set away and is the better base
+// for an allocator round.
+// MEASURED WORSE (round 637, do not redo): `if (cond) { do { ...; j += 2; } while (cond); }` in
+// both arms: 84.96 at 1580 / 395 - cc1 turns that into a single bottom test and also hoists the
+// packageCounts load out of the loop, 28 instructions gone.
 /*
 s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
     u16 listIndex[2];
@@ -495,8 +513,10 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
         }
     }
     return g_BattlePrimStartIndex;
-}*/
+}
+*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008D598);
+
 
 
 
