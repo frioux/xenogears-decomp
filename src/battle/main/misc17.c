@@ -426,6 +426,17 @@ extern u8 g_BattleGearRowValues[];
 //    inline sum was re-measured on THIS body: 97.69% / 1452 bytes / 363 insns, because the symbol base
 //    becomes a register giv (lui s6,%hi(g_BattleCharacterRowValues)) and arg0 moves to s7 with a 208-byte
 //    frame - the base-giv reading confirmed a second time. No untried axis is left on either group.
+//    ROUND 643 (park lane): un-parked and re-measured LIVE on this exact body - 98.31% / 1440 bytes / 360 insns,
+//    retail's exact size, the same three hunks: the then-arm and else-arm sums land in $v1 and are pulled into the
+//    beqz delay slot where retail keeps li $v0,0x1 in the slot and the sum in $v0 after the sb, and the third
+//    loop's move s2,zero (bufOff = 0) precedes the arg0*0x170 hoist group where retail has it after. Cause of
+//    hunk (a) is now localised to the ALLOCATOR TIE, not the slot filler: retail can put the sum in $v0 because
+//    the li $v0,1 constant dies at the sb, which lets the load's destination reuse $v0 (lbu v0,sym(v0) ->
+//    maspsx lui at / addu at,at,v0 / lbu v0); ours holds the constant's live range over the sum, so the sum takes
+//    $v1 and reorg's resource check then happily moves an insn that writes $v1 into the slot. Presets re-screened
+//    flat this round: 2.6.0 -O3 -G8 98.31, 2.6.0 -O2 -G0 98.31. No new axis found; the two lever entries
+//    (a-goto-back-edge-cannot-rotate-a-latch-increment-into-its-branch-slot, round 578, and
+//    c-a-call-argument-constant-beats for the slot-priority reading) already name both groups.
 /*
 void func_80091064(u8 arg0) {
     RECT nameRect;
@@ -560,6 +571,8 @@ void func_80091064(u8 arg0) {
     g_BattleDisplayState->unkB7 = 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80091064);
+
+
 
 
 
