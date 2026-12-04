@@ -1162,6 +1162,35 @@ u8 BattleCheckActorCommandAvailable(s32 arg0, u8 arg1) {
 //    pDigit/pDigitEnd walk (79.19) and the single RECT rects[5] / rects[count+1] array (81.88) - are
 //    already measured dead here. The residual is still (1) the strength-reduced rects[count] base, which
 //    costs the register retail keeps the ids bound (fp+4) in, and (2) the s7/fp swap that follows from it.
+// ROUND 662 redo lane: re-measured the body below at 87.15% / 784 bytes / 196 insns (retail
+//    784 / 196 - size and instruction count already exact). Three more spellings measured, all worse,
+//    and one compiler screen; no new best.
+//    THE RESIDUAL, named: retail hoists the digit loop's BOUND (s1 = g_BattleValueDigitSpriteIds + 4,
+//    `addiu s1,s8,4` computed once before the loop, compared every iteration with `slt v0,s8,s1`) into
+//    a callee-saved register, and does NOT strength-reduce the rect store base - it re-forms
+//    `lw t0,count / sll v1,t0,3 / addiu v0,sp,24 / addu v1,v1,v0` each iteration. This body is the
+//    mirror image: the rect base IS strength-reduced (s0 += 8) and the bound is REMATERIALISED per
+//    iteration (`lui t0,%hi / addiu t0,t0,4`). Both compile to exactly 9 callee-saved registers, so the
+//    allocator is choosing which of the two gets the 9th: retail gives it to the bound, this body to the
+//    rect base. Every spelling that removes the rect BIV makes gcc spend the freed register on
+//    something else instead (count promoted out of its 0x48 home, the g_BattleDigitImageBuffers base
+//    hoisted into s4) and drops the score by 6-8 points. The s7/fp swap (retail arg1=s7, ids cursor=fp;
+//    here arg1=s8/fp, ids cursor=s7) is downstream of that: the pre-loop code is instruction-identical
+//    modulo those two names.
+//    Measured dead this round (each was a full un-park + diff):
+//    - explicit pDigit/pDigitEnd pointer walk, rects[count] stores: 79.19% / 784 / 196, frame 112 vs
+//      retail 120. Reproduces round 597's number exactly and shows WHY it cannot work: a source-level
+//      pointer loop makes gcc emit `sltu` (unsigned pointer compare) where retail has the SIGNED
+//      `slt` of an int index, it promotes count into a register (retail keeps it at 0x48) and hoists
+//      the digit-buffer base into s4 (retail reaches it through $at). Retail s8 is gcc's OWN BIV for
+//      `g_BattleValueDigitSpriteIds[i]`, so retail's source is the indexed loop, not a pointer walk.
+//    - back to the indexed loop, the `rects[5]`/`rects[count + 1]` array: 81.88 (round 597, re-read,
+//      not retried), `s32 rectOfs = count * 8` byte offset: 80.17 (round 597, not retried).
+//    PRESET SCREEN, do not repeat: this function scores 91.87% under gcc-2.6.0-psx (vs 87.15 here), so
+//    the shape is an optimizer difference (2.6.0 does not strength-reduce the conditionally-incremented
+//    index). The unit CANNOT switch: under 2.6.0 the matched neighbours drop (BattleResetActorStatDisplay
+//    99.19, BattleClearCommandSlots 99.33) and under 2.7.2-cdk BattleResetActorStatDisplay drops to
+//    71.76. Report PRESET_260 only; no unit change is justified by a 91.87 non-match.
 /*
 s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     RECT rect;
@@ -1221,6 +1250,8 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     return arg1 + 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086C88);
+
+
 
 
 // PARKED 96.29%, 2128 bytes / 532 insns (retail 2120 / 530). Round 471 redo.
