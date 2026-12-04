@@ -596,6 +596,11 @@ void BattleActorResetUnk15D8(UnkStruct1* p) {
 //   RESIDUAL, placement only: (a) retail merges the two flag ORs into ONE RMW (and/lui/or/lhu/or/sw) and reloads flags for the 0xFF7FFFFF mask, while this body stores after the first OR and does the second OR as its own RMW - same multiset, different split; (b) stateFlags: retail loads into a1 and keeps it live across the flags block (li v1,-4/and a1 late, ONE sw), this body merges both ands adjacent in a0 and stores early; the 0xFF7FFFFF mask consequently lives in a1 instead of retail's a2. Both are the same scheduler/allocator tie across one block.
 //   The five gauge stores use g_BattleSlotGauges[(p->flags >> 27) & 1].field (typed, preferred) where retail names D_80096FB8/FC0/FBC/FC4/FC8; the overlay links them as absolute addresses so the bytes are identical - this is the SECOND-EXCEPTION spelling, diff_func cannot fold it.
 //   PERMUTER (3 min, -j 2) on this body: base=1515 best=647, and its single winning edit was an 'Actor* pActor = p;' alias used ONLY for 'pActor->facingOffset = p->sideBaseAngle + 0x800;'. Ported and measured: 96.09% but 792 bytes / 198 insns - THREE INSTRUCTIONS OVER retail, so it cannot link (the alias gets its own callee-saved liveness). Its 1515 -> 647 metric is positional noise on an unlinkable body; do not port it again.
+// ROUND 663 re-park: 98.71% / 780 bytes / 195 insns = retail's EXACT size and instruction multiset (was 95.12). TWO edits closed 20 of the 24 flag-block rows:
+//    (1) a named mask local: 'u32 clearMask;' declared with the other locals and 'clearMask = 0xFF7FFFFF;' assigned right after 'stateFlags = p->stateFlags & ~0xC;' - the constant then materialises at the REGION TOP in retail's $a2 instead of inline in the mask statement, which was the whole first hunk. A local that is a bare single-use constant is normally copy-propagated away, so this only works because its use is in a DIFFERENT block (below the barrier); it also keeps retail's 'and a1,a1,v1 / and v0,v0,a2' adjacency, which no barrier-free spelling gives.
+//    (2) the statement order in the post-barrier block is 'p->flags &= clearMask; stateFlags &= ~3; p->stateFlags = stateFlags;' with ONE 'do { } while (0);' between 'p->facingOffset = p->sideBaseAngle + 0x800;' and that block. With the barrier before 'stateFlags &= ~3;' instead, the second and stays up in block A (95.62); with no barrier the whole stateFlags cluster hoists to the top and its store sinks early (95.12); mask statement first in block A is 93.99; barrier right after 'stateFlags = p->stateFlags & ~0xC;' is 93.56.
+//    RESIDUAL, 3 rows, pure sched2 placement in that block: (a) retail pulls the mask RMW's 'lw v0,208' up to right after the first flags store ('sw v0,208'), ours leaves it two slots later after 'addiu/sh'; (b) consequently our store pair is 'sw v0,208; sw a1,212' where retail has 'sw a1,212; sw v0,208'. Every statement-order variant that fixes (b) breaks (a) or the and-adjacency: 'stateFlags &= ~3; p->stateFlags = stateFlags; p->flags &= clearMask;' is 97.74 (mask and moves after the store), and 'stateFlags &= ~3; p->flags &= clearMask; p->stateFlags = stateFlags;' is the same 97.74. No permuter run: the body is below the 99% gate.
+//    The five gauge stores still use the typed g_BattleSlotGauges[(p->flags >> 27) & 1].field where retail's object names D_80096FC0/FBC/FC4/FC8 (SECOND EXCEPTION - the overlay links both as absolute addresses, so a byte-identical body would still read ~99.x here; check_bin is the only judge).
 /*
 void func_80078F00(Actor* p) {
     ActorPart* pPart;
@@ -604,6 +609,7 @@ void func_80078F00(Actor* p) {
     u16 face;
     s16 speed;
     u32 stateFlags;
+    u32 clearMask;
     s32 i;
 
     pPart = p->pPart;
@@ -655,14 +661,17 @@ void func_80078F00(Actor* p) {
     BattleResetMessageQueue(p);
     p->prevPartIndex = 0xFF;
     stateFlags = p->stateFlags & ~0xC;
+    clearMask = 0xFF7FFFFF;
     p->modelIndex = 0;
     p->actionPhaseTimer = 0;
     p->flags = (p->flags & ~0x1000) | 0x2000000;
     p->flags |= 0x20000;
     p->facingOffset = p->sideBaseAngle + 0x800;
+    do {
+    } while (0);
+    p->flags &= clearMask;
     stateFlags &= ~3;
     p->stateFlags = stateFlags;
-    p->flags &= 0xFF7FFFFF;
     p->stepScale = pScript->stepScale;
     speed = pScript->speedScale;
     p->unk15F6 = 0x100;
@@ -695,7 +704,6 @@ void func_80078F00(Actor* p) {
     p->stateFlags &= ~0x40;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_80078F00);
-
 
 
 
