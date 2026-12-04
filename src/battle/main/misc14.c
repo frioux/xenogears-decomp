@@ -226,9 +226,13 @@ void BattleStepTwoAxisInterpolation(void) {
 // (2) LERP BLOCK: reading BOTH fractions into locals before the two 0x5D9C/0x5D9E stores is the only 302-insn spelling, but it pays 'move a0,v0' in the FracX bgez delay slot where retail has a nop, loads FracY right after FracX where retail loads it after StartX's lhu, and puts 'sra v1,v1,8' after that lhu where retail puts it before. Writing the fractions inline in each store (which interleaves like retail) and reading fracY between the two stores are both 1216 bytes / 304 insns (two unfilled nops).
 // (3) GRID PREHEADER order: this body emits lui $s5, move $s1, move $s4, lui $s3, move $s2 where retail emits move $s1, lui $s5, move $s4, move $s2, lui $s3 - two independent-instruction swaps from sched2; sy's initializer precedes the for in every spelling, so source order cannot reach it.
 // Permuter, two 4-minute runs (-j 2): base=1379 both times, best=940 then best=1087 and neither is portable. Run 1's only edit was 'new_var = fracX / 0x100;' - the named-division temp already measured at 1216 bytes / 304 insns / 96.52, a wrong-size candidate, rejected. Run 2's was deleting the pointer's initializer and assigning it just before the 0x5D97 store, i.e. the three 0x5D94/0x5D93/0x5D95 dereferences would read an uninitialised local - wrong code, rejected. Presets measured on this body: gcc-2.7.2 96.18, 2.6.0 -G0 96.37 (identical), 2.6.0 -O3 and cdk do not compile; cdk was already known to drop matched neighbours (98.75 / 79.93), so 2.6.0 is right.
-// Round 560: re-measured 96.37% / 1208 bytes / 302 insns = retail's exact size, so all three residuals below are still current, not stale. lever.py lookups on the two shapes here ("delay-slot nop move copy extra load hoist inline store order") return only the cse/re-form offset levers (rounds 482/490/507/521/533), which are about a duplicated offset expression, not about a pointer-initializer placement or a sched2 swap; none applies. Residual (1) stays a definition-placement/allocator conflict (retail $s0, this body $s2) whose three alternative placements all fold to 1216/304, and (2)/(3) are count-neutral reorg swaps in a preset that is already the only one that keeps the matched neighbours./*
-// Round 607: un-parked and re-measured: 96.37% / 1208 bytes / 302 insns = retail's exact size, 42 differing lines, so all three residuals below are current, not stale. Nothing new measured this round on it (the lane's budget went to the neighbouring BattleDrawSlotValueDigitColumns park, 97.23 -> 98.15); lever.py lookups for the lerp-block copy return nothing that applies. The residuals are unchanged: (1) the shared address of g_BattlePrimStartIndex is formed in the ENTRY block in s2 (retail: a nop there, then lui s0/addiu s0 AFTER the first BattleDrawSpritePackage returns); (2) the lerp block pays 'move a0,v0' in FracX's bgez delay slot where retail has a nop, because this body loads FracY EARLY into v0 (the only 302-insn spelling has both fraction reads before the two stores) and then StartX's lhu needs v0, while retail loads FracY late into a0 and fills the load delay with its addu; (3) the grid preheader swaps lui/move order in two adjacent independent pairs.
+// Round 560: re-measured 96.37% / 1208 bytes / 302 insns = retail's exact size, so all three residuals below are still current, not stale. lever.py lookups on the two shapes here ("delay-slot nop move copy extra load hoist inline store order") return only the cse/re-form offset levers (rounds 482/490/507/521/533), which are about a duplicated offset expression, not about a pointer-initializer placement or a sched2 swap; none applies. Residual (1) stays a definition-placement/allocator conflict (retail $s0, this body $s2) whose three alternative placements all fold to 1216/304, and (2)/(3) are count-neutral reorg swaps in a preset that is already the only one that keeps the matched neighbours.
+// Round 643: 96.37 -> 98.20% / 1208 bytes / 302 insns = retail's EXACT size, differing lines 42 -> 14. Two of the three residuals are CLOSED, and both were about how a symbol ADDRESS reaches a register:
+// (1) CLOSED - the shared address of g_BattlePrimStartIndex. A `u8 *p = &g_BattlePrimStartIndex;` placed anywhere but the function top is folded by cc1 (`*&g` becomes `g`) and re-forms lui/lbu per site (1216 bytes / 304 insns), which is why five rounds read this as a definition-placement conflict. What survives the fold is an ARRAY alias of the same storage: `extern u8 g_BattlePrimStartIndexBytes[] __asm__("g_BattlePrimStartIndex");` (tools/rounds/levers.md round 634 - the array/struct alias keeps a real pseudo where the scalar's & folds). With `pPrimStartIndex = g_BattlePrimStartIndexBytes;` assigned AFTER the first BattleDrawSpritePackage statement, the address is formed there in $s0 exactly as retail does and the three byte reads share it. Note the grid loop reads the same address with a full `lw`, i.e. the unit really has an object here whose first byte this is; the realistic spelling (a named struct or array at that address) needs the data recovered, not a match attempt.
+// (3) CLOSED - the grid preheader order is source order after all: retail emits `move s1,zero` (i=0) BEFORE `lui s5,0xA` (sy) and `move s2,zero` (j=0) BEFORE `lui s3,0x82` (sx), so the loop heads must be spelled `i = 0; sy = 0xA << 16; for (; i < 2; i++) {` and `j = 0; sx = 0x82 << 16; for (; j < 0xA; j++) {`. The earlier claim that source order cannot reach it was measured on the `for (i = 0; ...)` form only.
+// (2) STILL OPEN, and it is now the ONLY residual: 14 differing lines, all in the lerp block, at retail's exact 1208 bytes / 302 insns. Retail schedules the FracY LOAD late - after StartX's lhu and straight into $a0, filling that load delay with the first store's `addu` - where this body issues it immediately after the FracX load and then pays `move a0,v0` in the FracX bgez delay slot (retail has a plain nop there) and puts `sra v1,v1,8` after the lhu (retail before it). Both fraction reads MUST precede the first store in the C (the store stops the load moving above it), so the source is the current one and the difference is sched2. Measured dead this round: one shared `frac` reused for both stores (1216 / 304 / 97.09), FracY inline in the second store with FracX in a local (1216 / 304 / 98.10), the divisions folded into the initialisers `fracX = g_BattleLerpFracX / 0x100;` (1216 / 304 / 96.42), and swapping the two local declarations (byte-identical, 98.20).
 /*
+extern u8 g_BattlePrimStartIndexBytes[] __asm__("g_BattlePrimStartIndex");  // belongs at file scope when this is un-parked
 void func_80088B80(void) {
     s32 i;
     s32 j;
@@ -238,7 +242,7 @@ void func_80088B80(void) {
     s32 y;
     s32 fracX;
     s32 fracY;
-    u8 *pPrimStartIndex = &g_BattlePrimStartIndex;
+    u8 *pPrimStartIndex;
 
     if (g_BattleDisplayState->actorDrawActive == 0) {
         return;
@@ -257,6 +261,7 @@ void func_80088B80(void) {
         *(u16*)(g_BattleSpriteColumnWork + 0x5D9E) = *(u16*)&g_BattleLerpStartY + fracY / 0x100;
     }
     g_BattleSpriteColumnWork[0x5D72] = BattleDrawSpritePackage(0xB9, (s32)(g_BattleSpriteColumnWork + 0xD20), *(s16*)(g_BattleSpriteColumnWork + 0x5D9C), *(s16*)(g_BattleSpriteColumnWork + 0x5D9E));
+    pPrimStartIndex = g_BattlePrimStartIndexBytes;
     g_BattleSpriteColumnWork[0x5D94] = *pPrimStartIndex;
     g_BattleSpriteColumnWork[0x5D71] = BattleDrawSpritePackage((*(u16*)(g_BattleSpriteColumnWork + 0x5D9C) & 0xF) + 0xA9, (s32)(g_BattleSpriteColumnWork + 0x3C0), 0xA0, 0x64);
     g_BattleSpriteColumnWork[0x5D93] = *pPrimStartIndex;
@@ -277,10 +282,12 @@ void func_80088B80(void) {
         BattleSetPrimGrey80BlendSub(g_BattleSpriteColumnWork + ((i * 2 + g_BattleSpriteColumnWork[0x5D97]) * 0x28 + 0x32A0));
     }
     if (g_BattleLerpDone == 0) {
+        i = 0;
         sy = 0xA << 16;
-        for (i = 0; i < 2; i++) {
+        for (; i < 2; i++) {
+            j = 0;
             sx = 0x82 << 16;
-            for (j = 0; j < 0xA; j++) {
+            for (; j < 0xA; j++) {
                 x = sx >> 16;
                 y = sy >> 16;
                 BattleDrawSpritePackage(GameRandomByteRange(0, 9) + 0xBA, (s32)(g_BattleSpriteColumnWork + ((i * 0xA + j) * 0x50 + 0x46A0)), x, y);
@@ -291,6 +298,7 @@ void func_80088B80(void) {
         }
         g_BattleSpriteColumnWork[0x5D98] = g_BattlePrimStartIndex;
     }
+}
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc14", func_80088B80);
 
