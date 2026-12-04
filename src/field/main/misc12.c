@@ -79,6 +79,7 @@ extern s32 g_FieldPartyActorSlots[];
    1080 (58 rows), the same without the barrier is 97.93 / 1076 (unlinkable), and
    a SECOND barrier between the radius call and the `x = CONV_TO_GTE(...)` line is
    97.00 / 1084. */
+// ROUND 659 (redo lane) re-measured the barrier body LIVE: 98.11% / 1080 / 270, same six-row case-2 residual. Three more spellings byte-identical or worse: target-first operand order re-confirmed 97.20 / 1084 (a second nop after the sunk cur load), the FIELD_ACTORS() non-volatile lvalue at the case-2 table access byte-identical 98.11, and an incomplete-array asm-label alias for the cur global (extern ActorData* g_FieldScriptVMCurActorSlot[] __asm__("g_FieldScriptVMCurActor"); read as [0]->solidRange) byte-identical 98.11 - the cur pointer's pseudo still lands after lw s0, so the buy is cc1's expand order, not the declaration.
 /*
 int func_80099AC0(int arg0) {
     FieldActor* pFieldActor;
