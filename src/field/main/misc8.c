@@ -1045,6 +1045,31 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800815F0);
 // round: retail's 'addiu sp,sp,-24' sits in the bne a0,v0 DELAY SLOT (its frame is the IVEC3
 // unused[2] hack and nothing touches sp), while this body puts it first and leaves a nop in
 // that slot - same insn count, placement only. Permuter not run (below 99%).
+// R652 redo lane, no new best: 93.17 / 768 / 192 stands (re-measured live first, same object).
+// Three measurements, all against the parked body:
+//  (A) NO POINTER LOCALS AT ALL (every ring site `g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]]`,
+//      loop and final read-modify-write inline too): 92.19 / 768 / 192, 180 differing lines. The
+//      cursor `la a0` is STILL born at the first use ('lui a0,%hi / addiu a0 / lw v1,0(a0)' right
+//      after the moveInProgress test), so R597's finding (a) holds with the pointer locals removed:
+//      an incomplete-ARRAY extern makes gcc address the symbol through a register from its first
+//      use, and only a SCALAR spelling gives retail's direct 'lui v1,%hi / lw v1,%lo(v1)' pair.
+//      There is no C-level way to switch spelling mid-function.
+//  (B) ARRAY FORM FOR THE SIX step/normal GROUPS + ONE POINTER BORN AT THE ROTATION GROUP
+//      ('pIndex = g_FieldSpriteUpdateIndex;' written just before the rotation store): 87.58 / 772 /
+//      193. gcse hoists the pointer's la ABOVE the assignment (it sees the earlier array uses as
+//      the same value), so the birth point is not source-controllable; and dropping the shared
+//      pRingNormal la loses retail's two-step 'la a1,D_800B1510 / addiu a0,a1,0x10' normal base.
+//      Its one merit is the SIZE: 772 / 193 is the closest any body has come to retail's 776 / 194.
+//  (C) THE RING-STORE RELOCATIONS ARE A STRUCTURAL CEILING, not an allocator residual: every store
+//      comes out '%hi(g_FieldSpriteUpdateRing) + displacement 0x20/0x24/...' where the expected
+//      object (splat's asm of the original) names the field address '%hi(D_800B1510) + 0'. The
+//      linked words are the same (R_MIPS_LO16 patches imm += S & 0xffff: 0x20 + 0x14f0 = 0x1510
+//      for 'sw' at 0x800B14F0+0x20, and %hi is 0x800b for both, no carry), so this is a splat
+//      symbolisation artifact and objdiff can never read 100 on the 17 store groups of ANY body
+//      that declares the ring as a struct - about half of the 148 differing lines at 93.17. Only
+//      the raw 'D_800B1510'-style spelling reproduces the expected relocations, and the function
+//      still cannot link until a body reaches retail's 776 bytes, so no conversion was attempted.
+
 /*
 void func_80081C54(int actorIndex) {
     FieldActor* pFieldActor = &g_FieldActors[actorIndex];
