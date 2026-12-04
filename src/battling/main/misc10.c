@@ -1608,6 +1608,22 @@ extern u16 D_800917F4[];
 // CLASS: a-block-local-address-pair-is-one-rotation-step / local-alloc block-local qty scan; the knob that
 // would close it is the number of registers the four short-lived values hold when the nine constants are
 // scanned, and every source form tried moves the order with it. Do not re-brief the volatile spelling.
+// ROUND 643 (park lane): re-un-parked and re-measured LIVE at 96.78% / 1516 bytes / 379 insns (retail exact
+// size), first diff read whole, so the long note below still stands. NEW EVIDENCE this round, read off cc1 own
+// .s instead of the diff, and it names the chain in one line: our body hoists only EIGHT of the nine meter
+// constants (v1,t0,a3,a1,a0,a2,t3,t2) and rematerialises the ninth (0x480136, split lui/ori across the
+// read2 load), because v0,v1,a0 are free when local-alloc scans them; retail hoists all nine
+// (a1,t2,t1,a3,a2,t0,t5,t4,t3) because its v0 holds the gaugeMirror[1].y0 load, which is live to the tail,
+// v1 holds the 0x1E group then the read2 load, and a0 holds the len 5. Upstream of that: sched1 leaves our
+// lhu 658 at the BOTTOM of the block (its only consumers are the addiu/sh pair at the tail, so its range
+// never spans the 0x1E or len groups), where retail sched1 hoisted it to just after the 0x13 group. So the
+// whole 72-line residual is ONE sched1 position, and no source spelling found in six rounds moves it.
+// MEASURED THIS ROUND, 379 insns / 1516 bytes each: the mixed body (read1 into a s16 local at its source
+// position with its store moved to the tail, read2 left inline) is 95.77 / 78 lines - sched1 still hoists
+// read1 to the block head, above the 0x28000000 pair, so it overlaps the small-constant chain. That is the
+// same failure as the recorded 96.77 shape, so read-at-source-with-a-tail-store is closed for BOTH reads
+// individually, not just for the pair. Permuter on this family: 3 runs, last base 265 best 265 (NONE);
+// preset axis closed by round 447 (2.6.0 99.24, cdk 91.22, -G0 99.24). PARKED, do not re-brief.
 /*
 void func_80085EC8(Misc10GaugeEnv* pEnv) {
     s32 i;
