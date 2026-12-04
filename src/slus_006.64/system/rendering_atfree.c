@@ -692,6 +692,18 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E3D
 //   preheader `lui` sits one slot above the `lbu` of count (retail: below it), and the
 //   uv block loads `lbu 6(s1)` before `lbu 4(s1)` where retail is 4 then 6 (8 lines,
 //   same instruction count). Three scored runs this round, no new best.
+// Round 661: un-parked and re-measured the round-506/583/629 body: 94.07% / 1176 bytes / 294 insns
+// (retail 1196 / 299), so the note below is current and the body is unchanged.
+// Re-read the two levers the residual names (lever.py 'move copy missing extra'):
+// d-repeated-base-i-stride and a-preheader-copy-needs-the-earlier-loop-scratch, plus this
+// round's a-cross-mode-declaration-breaks-a-copy-tie-but-pays-an-andi. All three say a copy
+// survives only while its SOURCE stays live past it, and retail's own 'negu t0,t1' kills
+// tileY's source there; the cross-mode escape is already measured dead (s16 draws are
+// byte-identical, the truncation folds away), so the four copies have no source handle.
+// The g_GfxCurWorkBuffer 'lui at' is the same liveness story at RTL level: retail's load
+// coalesces the address into its destination (lw s0,0(s0)) so the store needs a fresh
+// address, while cse here gives load and store ONE address pseudo (lw s0,0(v1) / sw v0,0(v1)).
+// Nothing new measured this round, so nothing to port; the 94.07 body is below.
 /*
 void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
     MATRIX mat;
@@ -829,6 +841,8 @@ void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E9BC);
+
+
 
 
 
