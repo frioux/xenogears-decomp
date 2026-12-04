@@ -365,6 +365,21 @@ extern s32 func_800987AC(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, World
 // worse, not one better (the local gets its own stack slot instead of reusing the dead base slot, and the
 // whole saved-set rotates: pClip s8 -> s5, col s6 -> s4). Retail's 0xB8-from-base shape is therefore not
 // reachable with a live local either; the park below stays the best body. TOTAL: 2 scored runs this round.
+// ROUND 664 (park lane) re-measured 89.71 / 1040 / 260 (retail 1036 / 259) and closed the two named-symbol
+// handles the earlier notes left open. (1) The park's own body is confirmed: 180 differing lines, the whole
+// prologue instruction-identical up to the 0xB8 pool, and the +1 instruction is still the 0xB8 corner's
+// `lui $t6,0x1F80` (retail derives 0xB8 with `ori` off the base it pooled at 0x30(sp), which then dies and
+// leaves its slot to 0xB8; our body pools 0xB8 with a full lui+ori BEFORE the base, so 0xC0 - not 0xB8 -
+// is the constant that gets the `ori` and 0xB8 never shares a high part). (2) pC8 pooled in this body
+// (the round-495 (c) spelling, a `WorldMapMisc16Point* pC8` assigned at the row-loop head) measures
+// 88.73 / 1040 / 260, 306 differing lines - NOT round 495's 89.27 / 1032 / 258; the difference is the
+// round-632 tail, which the pC8 allocno undoes (it rotates the whole saved set back). Assigning it after the
+// 0xA0 store instead of before is byte-identical, so the placement is not the handle. (3) Making ONLY 0xC0 a
+// named symbol (`extern u8 D_1F8000C0[]`, spelled `*(u16*)(D_1F8000C0 + 0)` and as the 4th/1st call arg)
+// to move its pool from the prologue to the row-loop head like retail's measures 82.32 / 1020 / 255: gcc
+// then derives 0xC8/0xD0/0xD8/0xE0 off the 0xC0 base with addends, four instructions short. So the named
+// spelling is all-five-or-nothing (known: 1036 / 259 at 78.47 pooled), and the 0xB8-from-base shape needs
+// the base's high part to be pooled before 0xB8's, which no source order tried reaches. TOTAL: 4 scored runs.
 /*
 void func_800983A0(WorldMapMisc16Struct* p) {
     u8* pScratch;
