@@ -774,6 +774,34 @@ extern u8 g_FlagTimerWorkListAdds;
 extern void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry);
 extern void func_80024730(AnimTask* pAnimTask);
 
+// ROUND 639 re-measure (un-parked, live diff, retail 1108 bytes / 277 insns):
+//   86.26% / 1100 bytes / 275 insns. The INSTRUCTION MULTISET is now identical to retail's
+//   except for the missing eighth callee-saved register: retail's frame is 0x40 with
+//   `sw $s3,0x24($sp)` / `lw $s3,0x24($sp)`, ours is 0x38. Everything else in the multiset
+//   agrees (only branch targets differ, from the 8-byte frame), so the ONLY residual is that
+//   `lw $s3,0x24($s0)` -- the provably dead read of pTarget->pVramData -- got a callee-saved
+//   register in retail and a caller-saved one (v0) here. 0x24($s0) is never stored.
+//   WHAT THIS ROUND CHANGED (kept - it is a real fix, not a scoring trick): the 0x3C
+//   read-modify-write is `(flags & ~3) | (type & 3)`, not `(flags & ~4) | (type & 3)`. The old
+//   mask is different code (it ORs the low two flag bits with type's) and made gcc materialise
+//   -5 here instead of retail's -4. With `~3` gcc shares one `-4` between the 0x3C write and the
+//   0xAC write exactly as retail does (t1), which fixed the whole `move v1,a0` / reload shape:
+//   `flags = pTarget->field_0x40;` held in a variable across the 0x3C store reproduces retail's
+//   single load + `move` (the bare re-read form reloads - gcc 2.7.2 cse does not forward a
+//   (mem) equivalence past an intervening store, probed). That spelling measures 86.26 with the
+//   multiset identical to retail's; the "pure" re-read form measures 86.28 with TWO residuals
+//   (the reload AND the missing move), so this is the closer body.
+//   ALSO MEASURED DEAD this round: splitting the `flags` temp into two locals (reload comes
+//   back, 86.28, `move` lost); `flags = pTarget->field_0x40 = (...)` chained 84.99 / 1096 / 274;
+//   moving the `pVramData` load/store pair after the `flags` statement 86.26 (no change);
+//   `pVramData` declared first among the locals 86.26 (no change).
+//   Still exhausted/stale-able from earlier rounds, kept for the next lane: nine declaration
+//   permutations 85.47 (pre-fix body), -G0 84.35, gcc-2.7.2-psx 82.87, gcc-2.6.0 82.87. The
+//   unit's preset is XenoGraphics = gcc-2.7.2-cdk -O2 -G8 (gears.toml), i.e. this function is
+//   already compiled by the right compiler; do not screen 2.6.0 again.
+//   NEXT LANE: only a spelling that makes that dead read live across the AnimTaskCreate-free
+//   tail block (so it needs s3) or that raises the block's caller-saved pressure by one is
+//   worth trying; the source-level instruction content is now exact.
 // ROUND 606 re-screen (un-parked, compiled alone, measured): 85.47% / 1100 bytes / 275 insns, unchanged,
 //    so the long note below the stub is not stale and the missing eighth callee-saved register is still the whole
 //    residual. lever.py 'dead load saved register allocator tie' returns only register-choice levers
@@ -806,10 +834,11 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
     pAnimTask = AnimTaskCreate(numDirections, type, pAnimPackage, 0, pSpriteData->field_0x6C);
     pAnimTask->task1.unk14_1 = 1;
     pTarget = &pAnimTask->spriteData;
+    flags = pTarget->field_0x40;
     pVramData = pTarget->pVramData;
     pTarget->pVramData = pVramData;
-    pTarget->field_0x40 = (pTarget->field_0x40 & 0xFFFE1FFF) | ((numDirections & 0xF) << 13);
-    g_SpriteFlags0x3C(pTarget).flags = (g_SpriteFlags0x3C(pTarget).flags & ~4) | (type & 3);
+    pTarget->field_0x40 = (flags & 0xFFFE1FFF) | ((numDirections & 0xF) << 13);
+    g_SpriteFlags0x3C(pTarget).flags = (g_SpriteFlags0x3C(pTarget).flags & ~3) | (type & 3);
     pTarget->field_0x40 = (pTarget->field_0x40 & ~0x1F00) | (pSpriteData->field_0x40 & 0x1F00);
     g_SpriteFlags0x3C(pTarget).flags =
         (g_SpriteFlags0x3C(pTarget).flags & ~8) | (g_SpriteFlags0x3C(pSpriteData).flags & 8);
@@ -868,10 +897,15 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
     func_80024730(pAnimTask);
     g_FlagTimerWorkListAdds = savedWorkListAdds;
     return pTarget;
-}*/
+}
+
+
+*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023B84);
 
-// Best attempt: 85.47% (1100 bytes / 275 instructions; retail is 1108 / 277). The residual is
+// (SUPERSEDED by the ROUND 639 note above the stub: 86.26%, instruction multiset identical to
+// retail's; only the missing s3 save/restore pair and the 8-byte frame still differ.)
+// Best attempt as of round 606 was 85.47% (1100 bytes / 275 instructions; retail 1108 / 277). The residual is
 // retail's EIGHTH callee-saved register and the two instructions its save/restore pair costs, plus
 // the register renaming that follows from it. Retail hands out pSpriteData=s2, pAnimEntry=s7,
 // pAnimPackage=s3, numDirections=s1, type=s5, pAnimTask=s4, pTarget=s0, savedWorkListAdds=s6. This
