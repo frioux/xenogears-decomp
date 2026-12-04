@@ -844,6 +844,19 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc9", func_80083310);
 // the scale if/else) where retail emits it 6 instructions later, in the load-delay
 // slot of `lw v0,4(s2)`: retail is one `nop` shorter there and one `la` longer
 // here, a straight slot swap.
+// ROUND 647, four spellings measured on this body, all worse, so the def stays at the
+// head of the body as written: (1) def moved to the oldX read WITH an array alias
+// (`extern VECTOR g_BattleCameraTargetVec[] __asm__("g_BattleCameraTarget");`) to stop
+// the address folding - 84.63% / 920 / 228, cc1 still cse's the pointer away and
+// rematerialises `lui t0; lw t0,4(t0)` per use, so a late def cannot carry a register
+// under this -G0 preset; (2) the six accesses as inline `((VECTOR*)&g_BattleCameraTarget)->vx`
+// with no pointer local - 81.30% / 924 / 229, same fold plus one more instruction;
+// (3) def moved to after the scale if/else (before `target.vx = pB->x;`) - 85.63% /
+// 928 / 230; (4) pTarget's declaration moved above pA/pB - byte-identical 97.07%, so
+// this hand-out is not declaration-order sensitive. With the def early the pseudo IS
+// kept (lui/addiu at the def site) and it takes $s2, i.e. it outranks pA (retail's $s2)
+// - the residual is the allocno ranking, and the def position is the only lever that
+// changes it, in the wrong direction.
 // MEASURED DEAD, do not redo: pTarget's def moved to just before `oldX = ...` (the
 // uses' block) - 84.63% / 920 / 228, cse then folds the symbolic base into bare MEM
 // operands (`lui t0; lw t0,4(t0)`) instead of keeping the register; def in the
