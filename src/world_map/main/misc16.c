@@ -797,6 +797,8 @@ extern void func_8009980C(u32* pSrc, u8* p1, u8* p2);
 // ROUND 664 (redo lane): re-measured the park unchanged at 96.15% / 988 bytes = retail's exact size / 247-247 insns / 64 differing lines, then CLOSED the round-645 handle (the y1 load's gap). With the y1 read plus the four x1/y0/x0 stores inside one one-iteration do-while the function measures 96.60 / 992 / 248 with a head load pair exactly retail's - the best percentage yet - but the extra instruction is a NOP between the y1 load and its addiu: sched1 hoists y1's consumer above the store group inside that block. Writing the stores BETWEEN the load and 'y1 -= 0x400' in source is BYTE-IDENTICAL to writing them after it (96.60 / 992 / 63 lines), and leaving y1's consumer outside the barrier block puts the load last in its block and costs the same NOP, so the block's internal order is not source-reachable. 992 bytes cannot link; the 96.15 body (retail's exact 988) stays the park.
 // ALSO MEASURED (no note had it): the PRESET GRID FOR THIS FUNCTION - gcc-2.7.2-cdk 75.72, -O3 identical to -O2, gcc-2.6.0 does not compile. Unit flags are right; do not re-screen.
 // Remaining residual is unchanged and is (a) the seven reloc-only rows (D_1F800002 / D_1F800370 / D_1F800328/330/338/340) and (b) the -1 constant in a2 where retail keeps it in t0 plus the x0/y0 a0/a1 swap and x1's a0-vs-v1, all of which follow from where sched1 puts the second 0x328 and 0x32C reads.
+// ROUND 665 (park lane): NEW BEST 97.18% (was 96.15), 988 bytes = retail's exact .size, 247-247 insns, correct code. WHAT CLOSED THE LOAD PLACEMENT (six rounds called it sched1's, not source order - it was source order after all, in the right combination): (1) move the x1 read OUT of the x1+y1 barrier and put it BEFORE the pImg statement - it then lands in retail's exact slot ('lhu v1,808(s2)' immediately after the tileIds 'lh', with 'addiu v1,v1,1024' after 'lw s1'), and the head load pair becomes retail's (812 then 808); (2) read x1 RAW in that block ('x1 = *(volatile u16*)(pScratch + 0x328);') and do the 0x400 INSIDE the barrier ('x1 += 0x400;' first) so the addiu fills the y1 load's delay slot; (3) the barrier holds the y1 read plus the first FOUR stores only - putting y1's '-= 0x400' and its two stores OUTSIDE the barrier is what fixes the y1 addiu position (inside, sched1 hoists it next to the load and costs a nop: 96.62/992). Result: the whole cell body, the six stores and their order, the head pair and all four volatile reads are retail's; 247 instructions, retail's size. REMAINING RESIDUAL, three register hand-outs and one schedule row: (a) y0/x0 are in a0/a1 where retail has a1/a0 (source order of the two reads does not move it - y0-first 97.15, x0-first 97.18, declaration order of the four coords changes nothing); (b) every v0/v1 pair is swapped (retail: row/index chain in v1, tileId value in v0, x1 chain in v1, y1 in v0; ours the mirror); (c) the -1 constant is in a2 where retail keeps t0; (d) the loop latch's two increments ('addiu s4,s4,1 / addiu s3,s3,8') are emitted AFTER the trailing volatile RMW where retail has them BEFORE it - a do-while around the RMW does not move them (measured, identical 97.18), so it is sched1 on two independent addius, i.e. the same hand-out as (a)-(c).
+// MEASURED THIS ROUND (all scored, all correct code): x1 read before pImg + y1 read-and-sub in one barrier = 96.60/992 (nop between the y1 load and its addiu); y1 read in the first block with only the '- 0x400' in a barrier = 95.72 (goes back to three head loads); no barrier at all = 95.05/988 (three head loads, the old park); y1 read + first four stores in the barrier with the sub+2 stores inside it = 96.62/988 but the y1 addiu sits one slot early; the shipped body = 97.18/988. NEXT LEVER: the v0/v1 mirror is symmetric across four independent values, which is what local_alloc's first-free-register scan does when the block has one extra (or one fewer) live caller-saved qty at the head - find the qty that occupies v0 in retail but not in ours. The tail row (d) is the cheapest probe for it: a body that puts the two increments before the RMW has to be one block, i.e. a while-shaped loop with the increments written at the end of the body (the guard must be an if, not a continue, which round 614 measured byte-identical).
 /*
 void func_8009932C(u8* p0, u8* p1, WorldMapMisc16Struct* p) {
     u8* pScratch;
@@ -832,17 +834,19 @@ void func_8009932C(u8* p0, u8* p1, WorldMapMisc16Struct* p) {
             if (D_8009D618[k] == -1) {
                 continue;
             }
-            y0 = *(volatile u16*)(pScratch + 0x32C);
             x0 = *(volatile u16*)(pScratch + 0x328);
+            y0 = *(volatile u16*)(pScratch + 0x32C);
+            x1 = *(volatile u16*)(pScratch + 0x328);
             pImg = g_WorldMapTileCellPointers[g_WorldMapGridTileIds.grid[(row + g_WorldMapGridTileRowOrigin) * WORLD_MAP_GRID_WIDTH + i + g_WorldMapGridOrigin]];
             do {
-                x1 = *(volatile u16*)(pScratch + 0x328) + 0x400;
-                y1 = *(volatile u16*)(pScratch + 0x32C) - 0x400;
+                y1 = *(volatile u16*)(pScratch + 0x32C);
+                x1 += 0x400;
+                *(u16*)(pScratch + 0x330) = x1;
+                *(u16*)(pScratch + 0x340) = x1;
+                *(u16*)(pScratch + 0x334) = y0;
+                *(u16*)(pScratch + 0x338) = x0;
             } while (0);
-            *(u16*)(pScratch + 0x330) = x1;
-            *(u16*)(pScratch + 0x340) = x1;
-            *(u16*)(pScratch + 0x334) = y0;
-            *(u16*)(pScratch + 0x338) = x0;
+            y1 -= 0x400;
             *(u16*)(pScratch + 0x33C) = y1;
             *(u16*)(pScratch + 0x344) = y1;
             clip = D_8009D650[k].corner[0] | D_8009D650[k].corner[1] | D_8009D650[k].corner[2] | D_8009D650[k].corner[3];
@@ -865,12 +869,18 @@ void func_8009932C(u8* p0, u8* p1, WorldMapMisc16Struct* p) {
                     func_80099708((u32*)(pImg + 0x3CC), p0, p1 + D_8009D7DC * 0x20, (WorldMapMisc16Rect*)(pScratch + 0x340));
                 }
             }
-            *(volatile u16*)(pScratch + 0x328) += 0x800;
+            do {
+                *(volatile u16*)(pScratch + 0x328) += 0x800;
+            } while (0);
         }
         *(volatile u16*)(pScratch + 0x32C) -= 0x800;
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_8009932C);
+
+
+
+
 
 
 
