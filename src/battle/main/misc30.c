@@ -275,41 +275,41 @@ extern void func_800BEE2C(s32 arg0, s32 arg1, s32 arg2);
 extern void func_800B9284(SpriteData* pSprite, s32 code);
 extern u16 D_800D39E4;
 
-// 97.48%, 508 bytes = retail's exact size, 127 instructions both sides.
-// Find this round: `u16 mask;`, not s32.  Retail zero-extends the mask at BOTH
-// func_800BC460 calls (`andi a0,s2,0xffff`), which is a halfword local handed to the
-// u32 parameter that misc31 defines; the s32 local was simply missing the truncation
-// (96.54 -> 97.48).
-// Kept from earlier rounds, all source-driven:
-// 1. the six u16 copies at the end are a POINTER WALK from element 4
-//    (`pStates = g_BattleAnimGroupStates + 4;` then `pStates[0..2]`), which is retail's
-//    `addiu v0,v0,0x8` before the 0/2/4 loads.
-// 2. `less = x < pSlot->x;` hoisted ABOVE the `if (x != pSlot->x || z != pSlot->z)` and
-//    used as the arm's test: that is retail's `slt` in the `bne` delay slot and the
-//    exact 508 bytes.
-// Two residuals, both register names only, instruction for instruction:
-// - the three key blocks.  Retail loads 0xA8 FIRST and still uses the 0xAC register as
-//   the `or` destination (`or v1,v1,v0`, `or v0,v0,v1`).  A8-left source keeps that load
-//   order and puts the `or` in the 0xA8 register; AC-left source (re-measured this round
-//   with the u16 mask: 92.74%) gives retail's `or` destination at all three sites but
-//   flips the load order, because gcc expands the commutative `ior` operands in source
-//   order and -fschedule-insns does not move a load across the pair.  Retail's
-//   combination needs the 0xA8 part in a pre-computed pseudo; the two-key-locals form
-//   for it measured 91.32% in an earlier round.
-// - x.  Retail loads x into $a2 and keeps a COPY in $a1 for the two compares
-//   (`move a1,a2`), with the `slt` result in $v0, so the slot-z `lhu` clobbers it and
-//   retail REFILLS the `beq` delay slot with a second `slt`; ours keeps x in $a1, the
-//   `slt` result in $a2 and emits a nop there.  A second local for x, narrow or wide, is
-//   deleted by copy propagation (a second read of the field measures 94.28% / 516
-//   bytes), so retail's pair needs two pseudos this source cannot introduce.
+// 99.25%, 508 bytes = retail's exact size, 127 instructions both sides, 16 differing
+// lines, all one cluster (the x pseudo pair).  This round's finds, in order:
+// 1. 97.48 -> 98.54: the slot index needs the 0xA8 HALF in a local of its own and the AC
+//    half INLINE - `spriteA8`/`targetA8`/`slotA8` (`x = pSprite->flags_0xA8 >> 30;`) with
+//    `((p->flags_0xAC.flags & 3) << 2) | x`.  That makes the AC half a dies-at-use
+//    block-local qty, so the `or` destination lands on the AC register as retail's
+//    `or v0,v0,a0` does.  Naming BOTH halves and assigning them before the mask is
+//    93.33% (two extra stack locals: frame 0x28 -> 0x2C, $s0-$s3 shift to $s1-$s4).
+// 2. 98.54 -> 98.70: the mask must be TWO statements (`mask = 1 << ...;`, then
+//    `targetA8 = pTarget->flags_0xA8 >> 30;`, then `mask |= 1 << ...;`) so pTarget's A8
+//    load stays between the two `1 <<` groups; one expression with both A8 locals
+//    hoisted is 98.25 because the loads reorder.
+// 3. 98.70 -> 99.21: `less` must be INLINE in the arm (`if (x < pSlot->x)`) and not a
+//    hoisted local.  Inline, retail's SECOND `slt` reappears in the `beq` delay slot -
+//    the duplication the old note called unreachable; the hoisted `less` is one pseudo
+//    live across the branch and takes that slot away (nop).
+// 4. 99.21 -> 99.25: drop the `x` local and read `pTarget->position.parts.xWhole` inline
+//    at all four sites; x then lands in retail's $a2 and pSlot->x in $a3.
+// Residual, one artefact: retail's entry block copies x into a SECOND pseudo
+// (`move a1,a2`) and both compares use the copy while the arms' `addiu v0,a2,+-0x50` use
+// the original; our second read of the field is a reload instead (`lhu a1,2(s1)`), so
+// those two instructions differ and the rest mirror.  Two pseudos of one loaded value
+// are what the source cannot introduce: a named `s32 x` collapses them (99.21), a second
+// local is copy-propagated, narrow types are closed, and the 3-minute permuter's best
+// candidate (235) WAS the inline-read body, ported above for the +0.04.
+// Kept from earlier rounds: the six u16 copies at the end are a POINTER WALK from element
+// 4 (`pStates = g_BattleAnimGroupStates + 4;` then `pStates[0..2]`), which is retail's
+// `addiu v0,v0,0x8` before the 0/2/4 loads, and `u16 mask;` (not s32) is what emits
+// retail's `andi a0,s2,0xffff` at both func_800BC460 calls.
 // Closed axes, do not re-run: gcc-2.6.0 is 76.91 (preset shut); s16 vs s32 for x and z
 // (the z store needs the s32 local or gcc uses lhu where retail has lh); `&&` vs `||`,
-// nested if vs else-if, one expression vs index locals, declaration reorders, and a
-// 4-minute permuter run (base=1388, best=1188).
-// ROUND 606: re-measured from an un-park, unchanged at 97.48% / 508 bytes / 127 insns, the two
-// residuals exactly as itemised above.  The x pair is ONE artefact seen from both ends, not two
-// knobs: retail's `move a1,a2` plus the duplicated `slt` are what fill the two slots our body
-// spends on nops.  Nothing re-tried.
+// nested if vs else-if, AC-left operand order at any site (92.74 at all three),
+// declaration reorders, and two permuter runs (4-minute base=1388 best=1188 on the 97.48
+// body, 3-minute best=235 on the 99.21 body).
+/*
 void func_800B905C(void) {
     BattleActorSprite* pSprite;
     BattleActorSprite* pTarget;
@@ -365,7 +365,9 @@ void func_800B905C(void) {
     }
     BattleLoadArchiveEntryFile();
     func_800B9508(pSprite);
-}
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B905C);
+
 
 
 
