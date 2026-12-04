@@ -2023,6 +2023,7 @@ extern u_char g_FieldPartyMoveInProgress;
 // 0x60 is not a compiler-version residual either, and an expand-era pad can only be tried
 // with every matched function of the unit staying at 100.0 (not measured: the unit is Default).
 // ROUGH: the `goto` and the dead `unusedFrame` array are match-only spellings.
+// Round 653 redo re-measured: 94.08% / 1916 bytes (retail's exact size) / 211 differing lines; the park's number is current. NEW this round: the full sp-operand histogram of both objects - retail 0x28:4 0x30:3 0x38:4 0x40:4 0x48:4 0x50:5 0x58:3, then the ten saves at 0x68..0x8C and an unread hole at 0x60..0x67; this body carries the SAME seven values with the SAME access counts shifted +8 (0x30..0x60) plus the dead pad at 0x28. So the eighth slot is the entire residual and it is a reload-era slot, not an expand object. Retail's callee set here is NormalClip x6 plus FieldGetTrianglePlaneHeight x1, all scalar returns, so the hole cannot be a -fpcc-struct-return temp for a discarded aggregate (the only late-RTL way to get an unreferenced slot). Presets already screened on this body: gcc 2.6.0 94.04, gcc 2.7.2-cdk 85.42, both worse. Not a permuter job - no random edit adds a stack slot.
 /*
 int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pOut, int nMode, s32* pFlags) {
     FieldWalkmeshTriangleRecord* pTri;
@@ -2191,6 +2192,8 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007BEF4);
 
 
 
+
+
 int FieldSetRangeByDelta(int* pCur, int* pNext, int n) {
     int value = *pCur;
 
@@ -2290,6 +2293,7 @@ int FieldSetRangeByDelta(int* pCur, int* pNext, int n) {
 //   (a) moving the dead 'u_long unusedFrame[2]' from after 'VECTOR normal' to LAST in the declaration list is byte-identical (93.65 / 1692 / 423 / 218) - the expand-time object takes 0x28 from any position, as levers.md j-an-expand-time-slot-is-always-the-lowest says.
 //   (b) one MORE value live across the three NormalClip calls (a live copy of the 5th parameter: SVECTOR* pOut = pRef;, used for the three pRef stores, the nRef expression and the FieldGetTrianglePlaneHeight argument) does NOT create the sixth spill slot: 92.59 / 1696 bytes / 424 insns / 265 lines. So the phantom at 0x50 is not simply 'retail has one more live value'.
 // CORRECTION to the note above: the uniform -8 slot shift is NOT the whole residual. Without the dead local the same body is 250 differing lines at frame 0x78, so the shift is worth ~32 lines and the remaining ~186 are the branch/register/scheduler items (early exit, fail block placement, mask side of the material test, prologue scratch) that no frame fix touches. Closing the phantom alone would not close this function.
+// Round 653 redo re-measured: 93.65% / 1692 bytes / 423 insns; every number in the notes above is current. NEW this round: the full sp-operand histogram of retail against this body is retail 0x10:1 0x28:4 0x30:4 0x38:3 0x40:4 0x48:5 with the hole at 0x50..0x57, and this body carries the SAME five values with the SAME access counts shifted +8, so no value is missing - the frame is a pure slot-origin difference and lever j/k's pad can only take the lowest expand slot in Default (re-measured last round: byte-identical when declared last). Retail's callee set is NormalClip x6 plus FieldGetTrianglePlaneHeight x1, both scalar returns, so the 0x50 hole is not a -fpcc-struct-return buffer either. Do not spend another round on the frame: the cross-jump shape (early exit block, fail block before the loop) has to close first for the frame to pay, and the notes above record every spelling tried for it.
 /*
 int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pRef, int nMode) {
     FieldWalkmeshTriangleRecord* pTri;
@@ -2438,6 +2442,8 @@ int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     return -1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007C694);
+
+
 
 
 
