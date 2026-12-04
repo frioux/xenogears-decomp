@@ -568,6 +568,7 @@ void BattleCreateSlotAnimationTask(SpriteData *pActor, s32 arg1) {
 //      increments swapped (`pSpriteSlots += 4;` first) is worse: 85.42 / 1228 / 307.
 // Residual is unchanged and still the (a)-(d) allocator contest above: the s0/s1 and s2/s3 mirrors plus the +0x10 / +7
 // pointer anchors. Not permuter-eligible below 99%.
+// ROUND 667 re-measured LIVE (un-parked, this exact body): 85.52% / 1228 bytes / 307 insns = retail's exact size and count, 331 differing lines. No new best found this round, so the body is unchanged and the residual stands where round 628/646 left it: the two same-valued pointer pairs (pSlot/walker, pSprite/anim-temp) are mirrored against retail's s2/s3 and s1/s0, plus the phase-2 +0x10 and phase-4 +7 pointer anchors. The -da/-dl/-dg dump for THIS body reads '31 regs to allocate: 84 88 131 156 170 87 81 153 167 86 90 276 93 289 279 89 83 80 ...', i.e. nine callee-saved slots and twenty call-clobbered ones in the contest, and the four mirrored values sit at processing positions 1 (84) and 2 (88) - anim-temp and pSprite, which retail also puts in s0/s1 - so the mirror is confined to the pSlot/walker pair below them and the earlier declaration-order/init-order/live-range readings apply unchanged. Not permuter-eligible below 99%.
 /*
 void func_800BFE48(void) {
     BattleActorSlot *pSlot;
@@ -728,8 +729,10 @@ void func_800BFE48(void) {
         pSlot++;
     }
 }*/
-
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800BFE48);
+
+
+
 
 
 
