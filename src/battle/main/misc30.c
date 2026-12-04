@@ -322,7 +322,6 @@ void func_800B905C(void) {
     s32 x;
     s32 z;
     u16* pStates;
-    s32 less;
 
     pBase = g_BattleStateWork;
     BattleSetCurrentActorSprite(pBase[g_BattleCommandRowIndex * 0x48 + 0x15B]);
@@ -342,9 +341,8 @@ void func_800B905C(void) {
         slotA8 = pTarget->flags_0xA8 >> 30;
         pSlot = &((BattleActorSlot*)pBase)[((pTarget->flags_0xAC.flags & 3) << 2) | slotA8];
         x = pTarget->position.parts.xWhole;
-        less = x < pSlot->x;
         if (x != pSlot->x || pTarget->position.parts.zWhole != pSlot->z) {
-            if (less) {
+            if (x < pSlot->x) {
                 pSprite->targetPosition.x = x - 0x50;
             } else {
                 pSprite->targetPosition.x = x + 0x50;
