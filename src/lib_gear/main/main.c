@@ -5352,6 +5352,15 @@ extern s32 g_LibGearMeshSlot;
 // iterations / base 803 with no candidate better than this structure.
 // Re-measured at 99.11% (2284 / 571 against 2280 / 570) and permuted again from this body: 3 min /
 // 883 iterations / base 364, best 364 - the QI reload below is not reachable by a spelling.
+// Round 659 (redo lane): un-parked and re-measured again, 99.11% / 2284 / 571 confirmed from the
+// body below (the note is not stale), 15 differing lines in two residuals: the QI reload (a) and
+// the pWad preheader load position (b). A third permuter run (3 min / 975 iterations / base 364)
+// returned 336, but only by swapping `size = HeapGetNextBlockHeader(...)` ahead of
+// `ModelUnresolvePointers(...)`, which REVERSES retail's call order (Trim, Unresolve, Get - see
+// 0x7C54..0x7C84) and scores 98.91% / 2280 / 570 on objdiff: wrong code, rejected. Its other edit
+// (moving the `s32 count` declaration) is neutral on its own (still 99.11% / 15 lines), so it was
+// reverted too. Residual (a) is the round-624 lever in levers.md
+// [j-a-byte-store-of-a-spilled-parameter-reloads-wide]; leave this shape parked.
 /*
 void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive* pArchive, u16 offsetX, u16 offsetY, u16 offsetZ, u16 offsetW, SVECTOR* pPosition) {
     Model* pModel;
