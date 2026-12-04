@@ -817,6 +817,28 @@ extern void BattleWaitAndFreeActorBuffers(void);
 //     same test because i == count after the loop.
 // Permuter: 3 min / 2 jobs / 1077 iterations on this body, PERMUTER_NONE base=90 best=90.
 // Preset confirmed earlier: -O3 75.47, -O1 67.68, gcc-2.6.0 56.72.
+// ROUND 668 (redo lane): 99.97% / 592 bytes / 148 insns = retail's exact size, TWO differing lines. Residual (a)
+// IS CLOSED, and it is the same lever a THIRD time, at the one site the lever's note said was unreachable: the
+// done-mask site takes a BLOCK-SCOPED local of its OWN (`u32 checkHigh;` as the first declaration of the loop-1
+// body, then `mask >> (BATTLE_SLOT_INDEX_LOW(pSprite) | checkHigh)`) and NOT the shared `slotHigh`. The 149-insn /
+// 94.78 cost the lever note recorded is the SHARED-local spelling, whose multi-def allocno pins the A8 load one
+// statement later; a per-site local keeps the load where it is and sched1 still puts the done-mask `lhu` in
+// `lw s0,0(a1)`'s delay slot. All four `or` sites now carry retail's registers, the whole 19-line hunk is gone.
+// THE ONE RESIDUAL LEFT is (b): retail's second wait-loop guard is `beqz s2` (count), this body `beqz s1` (i).
+// The two are the same test because i == count after the scan loop, so the quantity is a spelling question, and
+// the deletion is WHAT KILLS EVERY `count` SPELLING: the guard is dominated by the first guard, gcc's jump pass
+// deletes a second condition whose RTL tree it has already seen, and that costs the branch AND the `pending = 0`
+// that fills its delay slot (146 insns / 584 bytes, so it can never link). Measured this round, all 146 unless
+// noted: plain `count == 0` after the call (146), nested `if (count != 0) { load; if (count != 0) call; }` (146),
+// `if (count != 0) call;` without the guard (146), `if ((u32)count < 1) continue;` (146 - unsigned `< 1` folds to
+// the same tree). TWO SHAPES SURVIVE the deletion because their tree is not the first guard's, and both read s2:
+// `if (count < 1) continue;` gives retail's size and `beqz s2`'s register but a `blez` opcode (148 / 592 /
+// 99.59), and `if (i == 0)` gives 148 / 592 / 99.97 with `beqz s1`. So the branch OPCODE and the branch REGISTER
+// are exclusive from source on this body; the 99.97 body (i == 0) is the one kept. `goto rescan;` for both guards
+// is 146 too, so the label spelling does not change the deletion.
+// NEXT, if anyone retries: the surviving `count < 1` proves a NON-eq tree to zero is what gets past the jump
+// pass, so the missing shape is an eq-shaped tree gcc does not recognise as the same comparison - not a
+// register/spelling question, and not a permuter one (the permuter mutates expressions, not the CFG guard).
 /*
 s32 func_800C0314(void) {
     SpriteData *slots[BATTLE_SLOT_COUNT];
@@ -837,8 +859,11 @@ s32 func_800C0314(void) {
                                       (void **)slots, (s32)D_800C3E1C);
     if (i != 0) {
         for (i--; i >= 0; i--) {
+            u32 checkHigh;
+
             pSprite = slots[i];
-            if ((g_BattleActorSlotDoneMask >> BATTLE_SLOT_INDEX(pSprite)) & 1) {
+            checkHigh = BATTLE_SLOT_INDEX_HIGH(pSprite);
+            if ((g_BattleActorSlotDoneMask >> (BATTLE_SLOT_INDEX_LOW(pSprite) | checkHigh)) & 1) {
                 slots[i] = NULL;
                 continue;
             }
@@ -887,6 +912,7 @@ s32 func_800C0314(void) {
     return count;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0314);
+
 
 
 
