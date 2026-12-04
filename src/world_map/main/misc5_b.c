@@ -439,14 +439,46 @@ int WorldMapSnapCameraToPlayer(int idx) {
 // folded back to bare symbol refs (1184 bytes, the old 74.45-era shape); forming
 // `*pScroll` for g_WorldMapScrollZ without the nTargetZ temp leaves two nops (1184);
 // reading `pPlayer->unk50` twice instead of through nOffset costs the reload (1176).
+// BEST 84.09% (1172 bytes / 293 insns = retail's exact size and count; 206 differing lines).
+// Retail's callee-saved map is now EXACT: pScrollZ $s0, pCamZ $s1, pPlayer $s2, scratch base $s3, and
+// the prologue/frame match. WHAT CLOSED 81.96 -> 84.09 (two edits, both measured):
+// (1) the two pointer pairs are declared INSIDE each block that uses them (moveCamera gets its own
+// `case 0: moveCamera: { s32 *pScrollZ = &g_WorldMapScrollTargetTriple.z; s32 *pCamZ = ...; ... }`
+// and case 6 its own pair) - as top-of-function locals of one name they are a single GLOBAL allocno and
+// pPlayer took $s1, mirroring the pair; block-scoped they are local_alloc pseudos, which run BEFORE
+// global_alloc and take $s0/$s1, so pPlayer falls to $s2 exactly as retail (the mechanism is lever
+// 'a-slot-pointer-in-s1-where-the-whole-overlay-uses-s0-is-a-transient-lock-in', world_map/misc7).
+// (2) pScroll (g_WorldMapScrollTriple.z) must ALSO be per-block: retail holds it in $a1 in case 0 and
+// $a0 in case 6, and one shared pseudo puts case 0's in $a0 (retail needs the extra caller-saved free
+// for nTargetZ = *pScrollZ, which retail keeps in $a0; with pScroll per-block nTargetZ still lands in
+// $s0 by killing pScrollZ, see residual 1).
+// (3) `do { } while (0);` between `*pCamZ = nTargetZ;` and `pPlayer->unk50 += pPlayer->unk58;` is
+// load-bearing for SIZE: without it the scheduler sinks the two g_WorldMapCameraTarget* stores below the
+// unk50/unk58 loads, fills retail's load-delay nop and the body is 4 bytes SHORT (1168 / 292, 80.18%).
+// With it the body is retail's exact 1172 / 293 at 84.09 (the do-while is lever
+// 'h-an-empty-do-while-is-a-load-hoist-barrier').
+// RESIDUALS, in diff order:
+// 1. case 0: retail loads *pScrollZ into $a0 (`lw a0,0(s0)`, then `sw a0,0(s1)`); ours loads into $s0
+//    (`lw s0,0(s0)`), i.e. nTargetZ got the dying pScrollZ's register instead of a caller-saved one.
+//    Same in case 6 (`lw a3,0(s0)` there). Both are 293 insns, so a spelling that hands nTargetZ $a0/$a3
+//    closes it. Tried: nothing yet on this one.
+// 2. case 4: retail emits `move a2,zero; sh zero,162(s3)` BEFORE the two g_WorldMapCameraTarget loads;
+//    ours sinks both below them (2 instructions displaced, no size change).
+// 3. the tail after the WorldMapInterpolateQuadraticVector jal: retail orders [4 zero stores][li v1,-0x1000
+//    / sw D_8009BD54][lh a0,2(s3) / lw v0,8(s3)][lui v1 CameraTargetY; lw][sh v0,BD44][sh v1,BD4A]
+//    [sh v0,BD42]; ours hoists the two pScratch loads and the BD44 store above the zero stores. Source
+//    order already matches retail's, so these five statements need block boundaries (do-while) or another
+//    spelling; not yet tried.
+// 4. rand epilogue: retail keeps D_8009BD42's address in $a3 (`lhu v1,0(a3)` ... `sh v1,0(a3)`); ours
+//    re-forms it (`lui at; ... sh v1,0(at)`). 1 instruction each way.
+// Earlier history kept: the -G0 / 2.6.0 / cdk preset lines are stale-but-settled (all measure the same
+// object); JTBL_LAYOUT no longer applies (misc5_b owns rodata from 0x8006FC50, and our tables land at
+// retail's .rodata+0x108 / +0x120, so the two jtbl operands in the diff are the known-unfixable kind).
 /*
 s32 func_8007C7D8(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
     WorldMapTrackPoint *pPoint;
     s32 *pScratch = (s32 *)PSX_SCRATCH; // interpolated position (16.16), then the wrap delta
-    s32 *pScrollZ;
-    s32 *pCamZ;
-    s32 *pScroll;
     s32 nTargetZ;
     s32 nOffset;
     s16 nCommand;
@@ -502,20 +534,22 @@ s32 func_8007C7D8(s32 idx) {
         }
         // fallthrough
     case 0:
-    moveCamera:
-        pScrollZ = &g_WorldMapScrollTargetTriple.z;
-        pCamZ = &g_WorldMapCameraTargetTriple.z;
+    moveCamera: {
+        s32 *pScrollZ = &g_WorldMapScrollTargetTriple.z;
+        s32 *pCamZ = &g_WorldMapCameraTargetTriple.z;
+        s32 *pScroll = &g_WorldMapScrollTriple.z;
+
         pScratch[2] = *pScrollZ - *pCamZ;
         pScratch[1] = 0;
         pScratch[0] = 0;
         WorldMapWrapDelta(pScratch);
-        pScroll = &g_WorldMapScrollTriple.z;
         nTargetZ = *pScrollZ;
         *pScroll += pScratch[2];
         *pCamZ = nTargetZ;
         nOffset = pPlayer->unk50;
         pPoint = &g_WorldMapCameraPathPoints[33 + (nOffset >> 12)];
         break;
+    }
     case 3:
         pPlayer->unk7C = 0xF000;
         pPlayer->state = 0;
@@ -538,19 +572,22 @@ s32 func_8007C7D8(s32 idx) {
         pPlayer->unk58 = 0x100;
         pPlayer->state = 1;
         goto moveCamera;
-    case 6:
-        pScrollZ = &g_WorldMapScrollTargetTriple.z;
-        pCamZ = &g_WorldMapCameraTargetTriple.z;
+    case 6: {
+        s32 *pScrollZ = &g_WorldMapScrollTargetTriple.z;
+        s32 *pCamZ = &g_WorldMapCameraTargetTriple.z;
+        s32 *pScroll = &g_WorldMapScrollTriple.z;
+
         pScratch[2] = *pScrollZ - *pCamZ;
         pScratch[1] = 0;
         pScratch[0] = 0;
         WorldMapWrapDelta(pScratch);
-        pScroll = &g_WorldMapScrollTriple.z;
         nTargetZ = *pScrollZ;
         *pScroll += pScratch[2];
         g_WorldMapCameraTarget = g_WorldMapScrollTargetX;
         g_WorldMapCameraTargetY = g_WorldMapScrollTargetY;
         *pCamZ = nTargetZ;
+        do {
+        } while (0);
         pPlayer->unk50 += pPlayer->unk58;
         if (pPlayer->unk50 >= 0x4801) { // past the end of the walk
             pPlayer->unk58--;
@@ -561,6 +598,7 @@ s32 func_8007C7D8(s32 idx) {
         nOffset = pPlayer->unk50;
         pPoint = &g_WorldMapCameraPathPoints[47 + (nOffset >> 12)];
         break;
+    }
     default:
         goto skipPath;
     }
@@ -585,9 +623,10 @@ skipPath:
     D_8009BD42 += ((u16 *)pScratch)[0x51];
     D_8009BD4A += ((u16 *)pScratch)[0x51];
     return 1;
-}
-*/
+}*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5_b", func_8007C7D8);
+
+
 
 int WorldMapInitGroup4Actor(int idx) {
     WorldMapSceneLayer *pLayer;
