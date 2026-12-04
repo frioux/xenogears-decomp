@@ -857,7 +857,40 @@ extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
 //  - nRequestCode local before the last request-code test: frame 0x70 -> 0x78.
 // SOLVED round 630: the nStreamSize slot at 0x40 and the 12 unaccounted bytes
 // at 0x40/0x44/0x4C were the stream queue's fifth entry - see 0b above.
-// best 95.44% (2676 bytes / 669 insns; retail 2680 / 670).
+// best 96.20% (2676 bytes / 669 insns; retail 2680 / 670).
+// ROUND 645: 95.44 -> 96.20 (differing lines 229 -> 211) from three
+// store-order / spelling fixes, all kept:
+//  - the palette stream queue is zeroed FIRST and `queue[0].archiveIndex = 1`
+//    LAST (retail sinks that store into the ArchiveDecodeAlignedSize delay
+//    slot): 95.44 -> 95.83.
+//  - `rect.w/h` before `rect.x/y` in the two StoreImage blocks (retail stores
+//    w,h then x, and y last in the HeapAlloc delay slot): 95.83 -> 95.90.
+//  - `pRect->x = 0x2C0` for the fade-block x store instead of
+//    `g_FieldColorFillRect.x = ...`: retail keeps the rect ADDRESS in $s0
+//    across PutDispEnv/PutDrawEnv and stores x through it, only y takes the
+//    assembler`s `lui $at`. The pseudo has to be pRect for cse to hold it:
+//    95.90 -> 96.20.
+// MEASURED THIS ROUND, rejected: `if (g_FieldSuppressStateChange == 0)` with
+// the addend arm as the if-body (retail`s arm layout) - 94.01, 668 insns.
+// -PRESET: -G0 on THIS body is 94.97, i.e. WORSE than -G8 (96.20), so the
+// round-630 note`s "-G0 candidate" lead is dead for this body; -G0 only helped
+// the old 90.03 text. Do not re-measure -G0.
+// WHAT IS LEFT, all named allocator/scheduler ties, 8 residual groups:
+//  1. pQueueBackup is $s7 here and $s8/$fp in retail, pStreamBuffer the other
+//     way round: prologue save order, `move s8/s7,v0` after both HeapAllocs,
+//     `sw s7/s8,44(sp)`, `move a1,s7/s8` before memcpy and the HeapFree arg -
+//     nine lines from ONE allocation. Swapping the two declarations: no effect.
+//  2. the nSize addend arm: retail materialises 0xFFE3AFF8 in $v0 (hoisted
+//     into the `bne 1` delay slot) and the 0xFFFFFF mask in $a0, so `and
+//     a0,t0,a0 / addu a0,a0,v0` lands the sum in a0; this body hoists the MASK
+//     into $v0, uses $v1 for the constant and needs `move a0,v0`, which is
+//     where the one missing instruction (669 vs 670) comes from.
+//  3. the rect address takes $s1 where retail keeps it in $s0 (the 0x140/0x40
+//     temps then swap): the s0/s1 pair in every fade block, ~20 lines, one tie.
+//  LINK-IDENTICAL, reloc names only (do not touch): g_FieldColorFillTiles[1]
+//  vs D_800AFE64, the rect y/w/h stores vs D_800AFE4E/50/52,
+//  g_MenuGfxEnvOtBuffer0[1] vs D_8005A4B0, and the D_800ADCB0/D_800ADCC8
+//  preheader load order.
 /*
 void func_800799D4(void) {
     RECT rect;
@@ -908,11 +941,11 @@ void func_800799D4(void) {
     }
     pStreamBuffer = HeapAlloc(nSize, 1);
 
-    queue[0].archiveIndex = 1;
     queue[2].archiveIndex = 0;
     queue[2].pData = NULL;
     queue[3].archiveIndex = 0;
     queue[3].pData = NULL;
+    queue[0].archiveIndex = 1;
     pPalette = HeapAlloc(ArchiveDecodeAlignedSize(1), 1);
     g_MenuResourcesFile = pPalette;
     queue[0].pData = pPalette;
@@ -1007,22 +1040,22 @@ void func_800799D4(void) {
     FieldRenderSync();
     PutDispEnv(&g_FieldCurRenderContext->dispEnv);
     PutDrawEnv(g_FieldCurRenderContext);
-    g_FieldColorFillRect.x = 0x2C0;
+    pRect->x = 0x2C0;
     g_FieldColorFillRect.y = 0x100;
     FieldRenderColorFill(0x1F);
     FieldRenderColorFill(0x1F);
 
-    rect.x = 0x300;
-    rect.y = 0;
     rect.w = 0x40;
     rect.h = 0x100;
+    rect.x = 0x300;
+    rect.y = 0;
     pImageA = HeapAlloc(0x8000, 1);
     StoreImage(&rect, pImageA);
     DrawSync(0);
-    rect.x = 0x280;
-    rect.y = 0;
     rect.w = 0x40;
     rect.h = 0x100;
+    rect.x = 0x280;
+    rect.y = 0;
     pImageB = HeapAlloc(0x8000, 1);
     StoreImage(&rect, pImageB);
     DrawSync(0);
@@ -1113,6 +1146,8 @@ void func_800799D4(void) {
     g_FieldPendingRequestCount = 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_800799D4);
+
+
 
 
 
