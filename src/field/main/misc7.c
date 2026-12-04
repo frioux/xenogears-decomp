@@ -775,7 +775,7 @@ walk:
                     g_FieldScriptVMCurActor->walkmeshTriIds[walkmesh] = func_8007B1C4(
                         ((s16*)&g_FieldScriptVMCurActor->position)[1],
                         ((s16*)&g_FieldScriptVMCurActor->position)[5],
-                        i, &points[walkmesh], &normals[walkmesh]);
+                        walkmesh, &points[walkmesh], &normals[walkmesh]);
                 } while (0);
             }
             g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x10000;
