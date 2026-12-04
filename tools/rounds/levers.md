@@ -5127,3 +5127,17 @@ try: store order sched2 hoist displaced store statement position
 
 - id: a-barrier-between-a-load-and-the-store-retail-schedules-after-it | keywords: barrier, do-while, load, store, lh, arm, switch, order, sched2, store ordering
   **IN A REPEATED ARM GROUP WHERE RETAIL SCHEDULES A STORE AFTER A LOAD BUT THE COMPILE PUTS THE STORE FIRST (OR VICE VERSA), THE CHEAPEST FIX IS A DIAGNOSTIC `do { } while (0);` BETWEEN THE LOAD AND THE STORE, AND IT CAN BE WORTH MANY POINTS** (round 659, world_map/main/misc8 func_80083A00, XenoWorldMapDiv = gcc-2.7.2-psx): each of six `switch` arms sets a global camera height and then reads a view angle; with the store FIRST the body scored 78.62% (1492 bytes / 373 insns, 249 differing lines), and moving the angle read above the store with an empty `do { } while (0)` between the read and the store gave 83.63% / 1500 / 375 / 199 lines in one edit, arms 0 and 1 instruction-exact except the residual in the park note. Without the barrier the same read-first order is 77.81, so the barrier is the whole gain, not the reorder. Second edit in the same family: a scroll update retail emits as `addu` then `subu` from `base + k - p[0]` is written as TWO statements (`base += k; base -= p[0];`) - the single chained expression reassociates to `base - (p[0] - k)`; that bought the last 8 bytes (1508 / 377 = retail's exact size, 83.75%).
+
+## appendix: a CONST_INT local cannot buy retail's constant-in-a-callee-saved-register, round 660
+
+menu/main/misc3 func_801CBD90 (XenoMenu260 = gcc-2.6.0, parked 90.71%). Retail keeps
+MENU_SLOT_NONE (0xFF) in register 30 across the whole loop - `li s8,0xff` once in the loop
+preheader, used at six sites (two word compares, two word stores, two byte stores) - and that
+single register is 24 of the 28 bytes the body is short. Three spellings of a source local
+compile BYTE-IDENTICAL to the six literals: `u_char none`, `s32 none` (both declared and
+assigned after the call that precedes the loop), and the same assignment moved to the TOP of
+the loop body, where loop.c would have a movable to hoist into the preheader. cse folds a
+CONST_INT into every use whatever the local's type or block, so a constant-in-a-register
+residual is not reachable this way and a body that rematerialises `li` at each site should
+not spend further runs on the local's declaration; the value retail shares must be one cse
+cannot see through.
