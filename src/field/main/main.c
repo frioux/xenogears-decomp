@@ -703,10 +703,22 @@ s32 func_80077E10(void) {
     }
     return -((FIELD_ACTORS[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) != 0);
 }*/
+// ROUND 660 re-measured 96.67% / 120 bytes / 30 insns (park intact, retail's exact size and count).
+// Three shapes measured, none a new best, all 120 bytes / 30 insns:
+// - if/else with the default in the THEN arm ('if (a != 1 || b != 0) result = 0; else result = -(compute);'):
+//   96.33, 16 differing lines. Its COMPUTE TAIL IS EXACT (negu v0,v0, no copy) because the else arm writes
+//   result straight into v0 - the first body to get the tail right - but each exit path carries its own
+//   'move v0,zero' (retail has one) and the guards take v1/v0.
+// - single-exit 'result = 0; if (a == 1 && b == 0) result = -(compute); return result;': 96.00, 20 lines.
+//   Reproduces retail's two delay slots, but result is handed $a0 (negu a0,v0 / move v0,a0).
+// - two separate 'if (...) return 0;' guards then the direct return: 96.33, 16 lines (guards v1/v0, two
+//   zero copies).
+// Diagnosis for the next lane: retail's entry block is load a0 / const v1 / zero v0 HELD across both guards
+// (its 'move v0,zero' is the first bne's delay slot and the second bnez slot is a nop), so the zero's pseudo
+// is allocated BEFORE the const and the load. Every cross-block result spelling hands it $a0; every direct
+// 'return 0' spelling duplicates the zero into both branch paths. The if/else body above already fixes the
+// tail, so the entire residual is that three-pseudo hand-out.
 INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077E10);
-
-
-
 
 
 
