@@ -510,6 +510,23 @@ void WorldMapFreeMode4AreaNameString(void) {
 // best 92.71% (380 bytes = retail 380, 92 insns both, frame 40, saved set s0-s4). New this round: wrapping the pixel else-arm in `do { ... } while (0);` (a block boundary that emits nothing) beats the 92.23 body by 0.48 at the same size, 90 -> 76 differing lines: the mult results then land in t6/t5/t4/t2/t0 where the plain body had t8/t7/t6/t4/t1, i.e. it is the right AXIS (block structure, not declaration order) but the mapping is still one register short of retail. NB the barrier is not shippable-looking C, only a probe.
 // Measured this round, all 380 bytes / 92 insns unless said: the destination as the incrementing PARAMETER (`pDst += 2;` with `*(u16*)pDst`, no pOut local) 92.23, byte-identical to the pOut-local body - so the `move t5,a1` is not a lost parm copy, the allocator keeps the pointer in a1 either way; named r/g/b sums (`r = (rgb[0]*s+fr*t)>>15;` etc, store `| r | g | b`) 84.47 / 364 bytes / 88 insns (it hoists the whole chain and loses a mult); the barrier around only the three rgb lines 71.28 / 404 / 96 - BUT it is the one edit seen to move the pointer OUT of a1 (`sh a1,0(t7)`, pOut in t7, a1 free for the R sum, retail pattern) at the cost of 4 insns, because the split block re-loads *pIn; a barrier that keeps 92 insns and still frees a1 has not been found.
 // Residual (unchanged in kind): a1/pOut vs t5/pOut. Retail has pOut in t5 (a parm copy at entry), i in t7, j in t4 and a1 free for the fr*t mflo and the R sum; this body has pOut in a1, i in t8, j in t7 and the four mflo results one t-register up (t5/t4/t2/t0 against a1/t2/t0/v1), plus the unfilled `lhu v1,0(a3)` slot that retail fills with `srl a1,a1,0xf`. A global_alloc hand-out of the pointer, then local_alloc inside the pixel block; below 99 so no permuter run under the lane rule, and the earlier permuter runs on the 92.23 body found nothing usable.
+// Round 657 (redo lane): the 92.71 body re-measured unchanged (380 bytes / 92 insns) and the residual is
+// now ARITHMETICALLY pinned, not just "an allocator tie". `cc1 -O2 -G8 -da -dl -dg` on the unit .i (the
+// only .greg block with 20 allocnos is this function; 72 in s1 = pSrc) reads the six mult-result pseudos as
+// GLOBAL allocnos 118/119/127/128/138/139, each 6 refs with live 18/17/15/14/13/12 insns, i.e. quotient
+// floor_log2(refs)*refs/live*size = 2.67 / 2.82 / 3.20 / 3.43 / 3.69 / 4.00, against pOut (84) 3*10/57*4 =
+// 2.1, j (77) 3*8/42*4 = 2.28 and i (76) 3*10/56*4 = 2.14. global_alloc processes in descending quotient,
+// so all six land before pOut and take t6/t5/t4/t2/t0 (and s4 after the spill) - retail's map needs pOut in
+// t5 and j in t4, i.e. ABOVE five of the six, which at 10 refs means a live range under 30 insns against the
+// 57 retail's own stream pins (entry copy to the last store). So no body emitting retail's 92 instructions
+// ranks those three the other way; retail's map came from an RTL whose mult results were not global
+// allocnos. Read this before spending another body on the pointer.
+// Measured this round and dead: the INVERTED test form (`if (*pIn != 0) { blend } else { copy }`, the
+// lib_gear lever) 7.55% / 380 bytes / 92 insns - it flips every branch and re-splits the pixel body (two
+// `sh a1,...` tail stores) and i then takes t5, so it does move the hand-out, just not toward retail.
+// Dropping the do-while barrier leaves the global allocno SET identical (same 20) and only permutes the
+// order (84 moves up two places); the barrier scores better, so it stays. Earlier rounds' measurements of
+// statement order, constant locals, aliases, presets and the permuter all stand.
 /*
 void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
     s32 i;
@@ -554,8 +571,10 @@ void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
             if (j < 0x100) goto scan;
         }
     }
-}*/
+}
+*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_800931D8);
+
 
 
 
