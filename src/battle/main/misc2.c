@@ -775,39 +775,60 @@ void BattleAddPrimAndRenderObject(void) {
 // slot. So the residual is a cross-jump/merge extent difference, not the mask count, and a spelling that gets the merge
 // to swallow the andi is what closes this park; the two 'addu <s0 first>' operand orders and the prologue save order are
 // behind it, as the round-510/523 notes say.
+// Round r658-b2 (redo lane): 89.74 -> 92.54 with the levers.md LOOP.C HOISTING lever, applied for a reason the earlier
+// notes did not have: with the body spelled as a real loop ('do { } while'), loop.c builds a SECOND address biv for
+// 'off + (idx*40 + pBuffer)' (the offset-first sum retail needs in arm B and in the AddPrim argument) and that biv
+// costs a save/restore plus a wrong addu order, which is why every earlier attempt had to choose between retail's
+// operand order and retail's register plan. With the back edge written as 'if (i < 8) goto again;' there is no
+// NOTE_INSN_LOOP_BEG, loop.c does nothing, and BOTH 'addu a0,s0,a0' / 'addu a1,s0,a1' come out exactly as retail's
+// (they no longer appear in the diff), as does the single 'off' accumulator and $s2 = &g_BattlePrimBuffer.
+// Measured this lane, in order: 89.74 (the round-628 body, re-confirmed) / 83.48 (fresh m2c shape: guard 'i == 0',
+// arm A literal '[0]' and no off term in arm A's prim - loop form hoists the flags base into $s3 and pushes
+// g_BattleCurOT to $s4, 368 / 92) / 86.56 (same, arm B + AddPrim offset-first, 360 / 90) / 89.32 (goto form of it:
+// operands right, but two const-index reads cse into one 'lui t0 / addiu t0' pair, 352 / 88) / 92.54 (goto form with
+// the guard on 'off', which is what folds arm A's two flags reads to the bare 'lui v0,%hi' + 'lbu v0,%lo(v0)' form).
+// Residual, all three named: (a) the arm split tests $s0 (off) where retail tests $s1 (i) - unavoidable: only 'off == 0'
+// folds off in the arm, and retail's bare 'lbu v0,%lo(v0)' reads (no 'addu at,at,s0') prove its arm A was folded;
+// (b) arm A's 'addu a0,a0,s2' is emitted one insn early (before the second flags read) so reorg takes the shared tail's
+// 'andi a1,a1,0xffff' for the j delay slot where retail's slot holds that addu (this is the 344 -> 352 insn);
+// (c) prologue save order: retail saves s1,s2,s3,s0 (this lane mis-read retail's order twice - the correct retail
+// order is s1,s2,s3,s0 and ours emits s3,s2,s1,s0), which no spelling measured this lane moved.
+// Tried this lane and worse: arm A reads '[0]' + '[off]' mixed (still cse-shared, 89.26); guard 'i == 0' in the goto
+// body (89.32); try_flags.sh on this body: gcc-2.7.2 -O2 -G8 = 86.97, gcc-2.7.2-cdk = 66.40, so XenoLibrary 2.6.0 stands.
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_8007500C);
 
-/* 89.74% / 352 bytes / 88 insns (retail 344 / 87).
-
+/* 92.54% / 352 bytes / 88 insns (retail 344 / 87), 23 differing lines.
     s32 i;
     s32 off;
     s32 x;
     u8 v;
+    u8 *pBuffer;
     u8 **pOT;
 
     pOT = g_BattleCurOT;
+    pBuffer = g_BattlePrimBuffer;
     i = 0;
     off = 0;
-    do {
-        if (g_BattleTextSlotVisible[off] != 0) {
-            if (off == 0) {
-                x = 0x40 - (g_BattleTextSlotFlags[off] >> 1);
-                BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattlePrimStartIndex * 40 + ((s32)g_BattlePrimBuffer + off)),
-                                        x, 0x2C, 0, 0, g_BattleTextSlotFlags[off]);
-            } else {
-                x = 0x9A - (g_BattleTextSlotFlags[off] >> 1);
-                BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattlePrimStartIndex * 40 + ((s32)g_BattlePrimBuffer + off)),
-                                        x, 0xCA, 0,
-                                        v = (13 * (i / 2)) & 0xFF, g_BattleTextSlotFlags[off]);
-            }
-            AddPrim(pOT[0] + 4,
-                    (u8 *)(((s32 *)pOT)[12] * 40 + ((s32)g_BattlePrimBuffer + off)));
+again:
+    if (g_BattleTextSlotVisible[off] != 0) {
+        if (off == 0) {
+            x = 0x40 - (g_BattleTextSlotFlags[off] >> 1);
+            BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattlePrimStartIndex * 40 + (s32)pBuffer),
+                                    x, 0x2C, 0, 0, g_BattleTextSlotFlags[off]);
+        } else {
+            x = 0x9A - (g_BattleTextSlotFlags[off] >> 1);
+            BattleSetPolyFT4RectH13((POLY_FT4 *)(off + (g_BattlePrimStartIndex * 40 + (s32)pBuffer)),
+                                    x, 0xCA, 0,
+                                    v = (13 * (i / 2)) & 0xFF, g_BattleTextSlotFlags[off]);
         }
-        i++;
-        off += 0x60;
-    } while (i < 8);
+        AddPrim(pOT[0] + 4, (u8 *)(off + (((s32 *)pOT)[12] * 40 + (s32)pBuffer)));
+    }
+    i++;
+    off += 0x60;
+    if (i < 8) goto again;
 }
 */
+
 
 
 
