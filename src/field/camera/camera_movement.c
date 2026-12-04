@@ -310,6 +310,9 @@ void FieldScriptResetCameraMovements(void) {
 // not a lever. NEXT HANDLE: the register permutation on the 1620-byte body - a
 // 3-minute permuter run from THIS body (it now has retail's exact size, so a 0
 // is reachable); the barrier positions are load-bearing and must not be deleted.
+// ROUND 643 harness: re-measured 77.21% / 1620 bytes / 405 insns (retail 1620/405), the exact-size barrier body plus two permuter edits. Four permuter runs total (2 this round: PERMUTER_BETTER base=7170 best=6590, then base=6590 best=6305) moved 77.15 -> 77.20 -> 77.21%; the winning edits only recycle dead locals (offsetY = normalized.vz before the case 2 vz delta; newVar = pFrom->vz before the case 3 Current store), i.e. pure allocator nudges, 286 differing lines remain and every one is a register name.
+//   MEASURED THIS ROUND: the flag store's position is not a source-order lever in ANY spelling (flag statement before the divides, between Current and Delta, or after the Delta stores all compile byte-identically), and the barrier is the only thing that moves it: with the barriers removed from cases 0/1 alone the body is 403 insns / 1612 bytes (77.31% - DEAD END, 2 insns short of retail, unlinkable) even though the flag statement sits exactly where retail emits it. So case 0 and case 1 each need a block boundary between Current and Delta, and that boundary is what pushes offsetX out of caller-saved registers (mflo s1 where retail has mflo a1) because the divide results then span a block; retail has NO boundary there (its sched2 put the flag store between the two store groups by itself) and keeps every value caller-saved. That is the whole residual: retail's exact instruction stream at retail's exact size, permuted.
+//   NEXT HANDLE: nothing left in the source. A 405-insn switch arm sequence with 286 permuted register names needs either a compiler whose sched2 places a dependent-free store earlier in the same block, or an allocator that will home a block-crossing value in a caller-saved register; presets screened flat (2.6.0 77.19, cdk 62.80, -G0 and -O3 identical to Default).
 /*
 void FieldScriptStartCameraMovement(void) {
     VECTOR direction;
@@ -319,6 +322,7 @@ void FieldScriptStartCameraMovement(void) {
     s32 offsetX;
     s32 offsetY;
     s32 offsetZ;
+    s32 newVar;
     u8 movementType;
 
     movementType = SCRIPT_READ_U8_REL(1) & 0xF;
@@ -365,9 +369,10 @@ void FieldScriptStartCameraMovement(void) {
         g_CamAtMovementCurrent.vz = pFrom->vz;
         do { } while (0);
         g_CamMovementFlags |= FIELD_CAMERA_AT_MOVEMENT_ACTIVE;
+        offsetY = normalized.vz;
         g_CamAtMovementDelta.vx = -(normalized.vx * speed) << 4;
         g_CamAtMovementDelta.vy = -(normalized.vy * speed) << 4;
-        g_CamAtMovementDelta.vz = -(normalized.vz * speed) << 4;
+        g_CamAtMovementDelta.vz = -(offsetY * speed) << 4;
         g_CamAtMovementDuration[0] = offsetX / speed;
         if (SCRIPT_READ_U8_REL(1) & 0x80) {
             g_CameraAt.vx = pFrom->vx;
@@ -390,7 +395,8 @@ void FieldScriptStartCameraMovement(void) {
         speed = FieldScriptVMGetArgument(2);
         g_CamEyeMovementCurrent.vx = pFrom->vx;
         g_CamEyeMovementCurrent.vy = pFrom->vy;
-        g_CamEyeMovementCurrent.vz = pFrom->vz;
+        newVar = pFrom->vz;
+        g_CamEyeMovementCurrent.vz = newVar;
         do { } while (0);
         g_CamMovementFlags |= FIELD_CAMERA_EYE_MOVEMENT_ACTIVE;
         g_CamEyeMovementDelta.vx = -(normalized.vx * speed) << 4;
@@ -433,6 +439,8 @@ void FieldScriptStartCameraMovement(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/camera/camera_movement", FieldScriptStartCameraMovement);
+
+
 
 
 
