@@ -3698,6 +3698,29 @@ typedef struct {
 // gain (565 -> 567 there) does not reproduce here (measured 70.38% with no frame or
 // allocation change, see above).
 // The residual stays what the note above names: which values get the ten saved registers.
+// Round 638 re-measured from the un-parked body under the unit preset: 565 of retail's 569
+// instructions, 2260 bytes against 2276, frame 0x138 against 0x130, objdiff 71.13 - identical
+// to rounds 554/603, so the note above still holds. Two more axes closed this round:
+//   564 / 2256 / objdiff 71.26 - the section-clearing tail written as `i = 0; do {...} while
+//                        (i < pEntry->numSections);`: WORSE by one instruction. Retail's tail
+//                        keeps the for-loop shape, so the `if (numSections > 0) { for }` fold
+//                        it got is not reproduced by spelling the loop as a do-while.
+//   565 / 2260 / objdiff 71.13 - `nRaw` declared u16 instead of s32: NEUTRAL, no instruction
+//                        moves. This kills the last named lead on the missing `andi 0xffff`
+//                        (retail 0x5C64 masks nRaw before `sll v1,v0,1` for pIndex): the mask
+//                        is not reachable through the local's type, so it must come from a
+//                        wider expression the body has not found.
+// Opcode-level diff against the .s (registers stripped) shows the residual is NOT four
+// instructions: the section tail has THREE compare/branch guards in this body where retail
+// has two (an extra `blez v0,<end>` right after the inner `if (pEntry->numSections > 0)`
+// guard, with only `i = 0` between them), the first vector loop keeps pVectors in a
+// callee-saved register and copies it to a scratch per store where retail addresses the
+// array through `a3`/`a3 + 4`, and the point loop re-loads the `rowBase` home slot per
+// iteration where retail holds it in s6. Those, plus the wholesale saved-register map
+// (retail texX s0, pCur s1, texY s2, texZ s3, pPoints s4, scale s5, rowBase s6,
+// pPointData s7, pPoint fp; this body pCur s2, texZ s0, scale s4, tileX in s0 in the
+// segments loop, rowBase homed at 0x18), are one allocator decision taken differently,
+// not a statement shape: the source this body needs is not yet found.
 /*
 void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
     s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0, u8 green0,
@@ -3890,6 +3913,8 @@ void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s
     }
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E1A14);
+
+
 
 
 
