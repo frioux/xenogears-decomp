@@ -827,6 +827,9 @@ s32 BattleEffectPackKey(s32 a0, s32 a1, s32 a2, s32 a3) {
 // drawFlags; beam: s16 drawFlags, u16 pad6E, u32 key) is still not written.
 // PARK 90.81% (round 501 measure reproduced round 529), 564 bytes / 141 insns = retail's exact size and count. Round 529 re-measured the two shapes the note left open and both are dead: moving 'pSlot->unk6A = g_BattleEffectSpawnTick; pSlot->unk68 = pVec->vz;' down to retail's store position (after 'pSlot->unk60 = 0;') reads 86.91% / 48 differing lines, i.e. it takes the loads down with it - the loads must stay above the u byte-pair group while the stores sit below the v group, which no source order expresses. RESIDUAL, unchanged and now fully named: (1) retail computes arg0*4 into v1 ('sll v1,a0,0x2', arg0 still live) and loads g_BattleEffectSpawnTick into a0, ours computes it into a0 ('sll a0,a0,0x2') and puts spawnTick in v1, so the addu operands swap with it; (2) that frees retail's delay slot after 'lw v0,0(a2)' for 'addiu t1,t0,40' (pMotion = &packets[0]) where ours emits the sll, and retail forms 'addiu t2,t0,32' after the clutY lbu where ours emits 'sw a3,112' and 'move a2,t0'; (3) our 0x6A/0x68 stores land between the u and v byte groups, retail's after the v group. First scan's anchor is relocation-only (we name g_BattleEffectSlots+0x6C, retail names D_80092B44, same linked bytes). Preset screens from the earlier rounds stand (2.6.0 84.5x, cdk does not compile the body, -G0 no change, -O3 cc1 rejects).
 // PARK 90.81% (round 619 re-measure: 564 bytes / 141 insns = retail's exact size, 36 differing lines; whole first output read, no compile errors). Round 619 measured and dead: the BattleEffectAddLineSlot find does NOT transfer - writing the active store through a local ("v = 1; pSlot->active = v;") reads 89.11% / 52 lines at the same 564/141, so the caller-saved re-ranking that closed C880 is specific to that body. Residual is unchanged from round 529 and is the load/store interleaving after the pPos stores: arg0*4 in a0 vs retail v1 (and spawnTick then in v1 vs a0, so the addu operands swap), retail fills the lw 0(a2) delay slot with addiu t1,t0,40 (pMotion) where we emit the sll and forms addiu t2,t0,32 after the clutY lbu where we emit sw a3,112 + move a2,t0, and our 0x6A/0x68 stores land between the u and v byte groups where retail's are after. First scan anchor is relocation-only (we name g_BattleEffectSlots+0x6C, retail D_80092B44, same linked bytes).
+// PARK 98.51% (564 bytes / 141 insns = retail's exact size and count; 8 differing lines, one of them the first scan's relocation-only anchor).
+// ROUND 637 FIX (90.81 -> 98.51), two edits: (1) the two beam-view values are READ into locals where retail reads them and STORED where retail stores them - 'vz = pVec->vz; tick = g_BattleEffectSpawnTick;' between the unk64 store and 'u += arg0 * 4;', then 'pSlot->unk6A = tick; pSlot->unk68 = vz;' in retail's bundle order after 'pSlot->unk60 = 0;'. One statement each (load and store together) can never match: -fschedule-insns2 is ON in this unit (gcc 2.x -O2 enables it, and build.ninja carries no -fschedule flag at all, which is why four rounds read this as an allocator tie), so the scheduler interleaves load and store and no statement order expresses it. (2) 'pMotion->clut = g_BattleEffectClutId;' must precede 'pMotion->code &= 0xFE;' - that alone fixes the clutId register (v1, not v0) and retail's sh-then-sb order.
+// REMAINING, exactly ONE displaced instruction: our scheduler puts 'sw a3,112(t0)' (the unk70 store) in the clutY load-delay slot, above the v byte group; retail puts 'addiu t2,t0,32' there and 'sw a3,112' after 'move a2,t0' (the tpage load slot). Measured dead this round: an empty do-while barrier between the v group and the unk70 store (88.15%, it splits the block and re-ranks every pseudo); the -G0 / 2.6.0 / cdk preset screens from the earlier notes still stand. Next step is a permuter run - one store against one delay slot.
 /*
 void func_8007CD44(s32 arg0, VECTOR *pPos, VECTOR *pVec, u32 arg3) {
     BattleSlot *pSlot = g_BattleEffectSlots;
@@ -834,6 +837,8 @@ void func_8007CD44(s32 arg0, VECTOR *pPos, VECTOR *pVec, u32 arg3) {
     SlotMotion *pMotion;
     u16 id;
     s32 u;
+    s32 vz;
+    s32 tick;
     s32 v;
     s32 i;
 
@@ -869,9 +874,9 @@ void func_8007CD44(s32 arg0, VECTOR *pPos, VECTOR *pVec, u32 arg3) {
     pMotion = &pSlot->packets[0];
     u = g_BattleEffectClutX[0] * 4 + 8;
     pSlot->vy = pVec->vy;
+    vz = pVec->vz;
+    tick = g_BattleEffectSpawnTick;
     u += arg0 * 4;
-    pSlot->unk68 = pVec->vz;
-    pSlot->unk6A = g_BattleEffectSpawnTick;
 
     pMotion->u3 = u;
     pMotion->u2 = u;
@@ -885,9 +890,11 @@ void func_8007CD44(s32 arg0, VECTOR *pPos, VECTOR *pVec, u32 arg3) {
 
     *(u32 *)&pSlot->unk70 = arg3;
     pSlot->unk60 = 0;
+    pSlot->unk6A = tick;
+    pSlot->unk68 = vz;
     pMotion->tpage = g_BattleEffectTpage;
-    pMotion->code &= 0xFE;
     pMotion->clut = g_BattleEffectClutId;
+    pMotion->code &= 0xFE;
     pSlot->packets[1] = *pMotion;
 
     id = g_BattleEffectSpawnTick - 1;
@@ -899,6 +906,8 @@ void func_8007CD44(s32 arg0, VECTOR *pPos, VECTOR *pVec, u32 arg3) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007CD44);
+
+
 
 
 
