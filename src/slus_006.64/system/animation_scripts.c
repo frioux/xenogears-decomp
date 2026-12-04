@@ -441,11 +441,36 @@ void SpriteSetAnimFile(SpriteData* pSprite, SpriteAnimPackageFileHeader* pAnimPa
 // registers then shift and the arms take $v0/$v1 temporaries. Two facts say the parameter is s32
 // with explicit (s16) casts, not s16 (the `sh` of the raw value precedes the sll/sra pair, so the
 // param is not treated as sign-extended), which is why an s16 parameter was not measured.
+// ROUND 637 (redo): re-measured the round-597 body at 75.17% (664 / 166; retail 688 / 172), then a new
+// BEST 76.16% (672 / 168) with three changes ported together, each measured on its own first:
+//  (t) a declared s16 anim local holding just the extension (anim = (s16)animId; parity =
+//      (anim + 0x400) & 1;) instead of the fused expression: 75.17 / 664 / 166, but the entry copy
+//      finally appears (move a0,a1; retail: a3) - a separate s16 pseudo stops cse coalescing it
+//      into the parameter. The parity chain still lands in v0, not a1.
+//  (u) writing the parameter in place (animId = (s16)animId + 0x400; parity = animId & 1; after
+//      index = animId): 74.70 / 660 / 165 - gcc extends into v0 and adds into a0, so a1 survives
+//      and the arms still read it; no entry copy.
+//  (v) the arm frames: offset *= 2 in the two <N arms with the load spelled
+//      *(u16*)(pAnimation + (offset + 4)), and the flags tail reading a second variable group
+//      ((group & 0x7) << 17): 75.90 / 664 / 166, then group declared u8: 76.16 / 672 / 168.
+//      The u8 subreg is what blocks cse: each arm now emits ONE copy (move a2,a1, the tail's
+//      group) instead of none. Retail emits TWO per arm (a3 = group, a0 = the frame offset, which it
+//      then shifts in place with sll a0,a0,1 / addiu a0,a0,4); our offset still propagates
+//      into index's register and its *2 goes to a fresh temp, which is the 4-insn gap left.
+//  (w) the <N test on offset instead of index: identical (76.16 / 672 / 168) - the two are provably
+//      equal at that point.
+// So the residual is now 4 instructions: the second per-arm copy, which needs the arm's offset
+// variable to be as un-propagatable as group is (a narrow type costs an andi/sll-sra at its uses,
+// so no zero-cost spelling was found) and retail's a1-in-place parity chain. 168 + 4 = 172 exactly.
+// Do not re-try (t)-(w) as separate edits; they interact.
 /*
 void func_800223B0(SpriteData* pSpriteData, s32 animId) {
     s32 prevGroup;
     s32 parity;
     s32 index;
+    u8 group;
+    s32 offset;
+    s16 anim;
     u8 animGroup;
     u32 field0x3C;
     s32 newVar;
@@ -455,9 +480,10 @@ void func_800223B0(SpriteData* pSpriteData, s32 animId) {
     s32 scriptIndex;
     void* pOldBytecode;
 
-    pSpriteData->field_0x80 = animId;
-    parity = ((s16)animId + 0x400) & 1;
     index = animId;
+    pSpriteData->field_0x80 = animId;
+    anim = (s16)animId;
+    parity = (anim + 0x400) & 1;
     prevGroup = ((u32)pSpriteData->flags_0xA8 >> 17) & 0x7;
     if (parity) {
         pSpriteData->flags_0xAC.flags |= 4;
@@ -483,34 +509,41 @@ void func_800223B0(SpriteData* pSpriteData, s32 animId) {
         break;
     case 1:
         index = (((s16)animId + 0x600) >> 10) & 0x3;
-        if (index < 3) {
+        group = index;
+        offset = index;
+        if (offset < 3) {
+            offset *= 2;
             pAnimation = pSpriteData->pCurAnimation;
             pSpriteData->flags_0xAC.flags &= ~4;
-            frameOffset = *(u16*)(pAnimation + (index * 2 + 4));
-            pSpriteData->field_0x54 = (u32)(pAnimation + (index * 2 + 4)) + frameOffset;
+            frameOffset = *(u16*)(pAnimation + (offset + 4));
+            pSpriteData->field_0x54 = (u32)(pAnimation + (offset + 4)) + frameOffset;
         } else {
             pAnimation = pSpriteData->pCurAnimation;
             pSpriteData->flags_0xAC.flags |= 4;
             frameOffset = *(u16*)(pAnimation + 6);
             pSpriteData->field_0x54 = (u32)(pAnimation + 6) + frameOffset;
         }
-        pSpriteData->flags_0xA8 = (pSpriteData->flags_0xA8 & 0xFFF1FFFF) | ((index & 0x7) << 17);
+        pSpriteData->flags_0xA8 = (pSpriteData->flags_0xA8 & 0xFFF1FFFF) | ((group & 0x7) << 17);
         break;
     case 2:
         index = (((s16)animId + 0x500) >> 9) & 0x7;
-        if (index < 5) {
+        group = index;
+        offset = index;
+        if (offset < 5) {
+            offset *= 2;
             pAnimation = pSpriteData->pCurAnimation;
             pSpriteData->flags_0xAC.flags &= ~4;
-            frameOffset = *(u16*)(pAnimation + (index * 2 + 4));
-            pSpriteData->field_0x54 = (u32)(pAnimation + (index * 2 + 4)) + frameOffset;
+            frameOffset = *(u16*)(pAnimation + (offset + 4));
+            pSpriteData->field_0x54 = (u32)(pAnimation + (offset + 4)) + frameOffset;
         } else {
             index = (index - 5) ^ 0x3;
+            group = index;
             pAnimation = pSpriteData->pCurAnimation;
             newVar = *(u16*)(pAnimation + index * 2 + 4);
             pSpriteData->flags_0xAC.flags |= 4;
             pSpriteData->field_0x54 = (u32)(pAnimation + index * 2 + 4) + newVar;
         }
-        pSpriteData->flags_0xA8 = (pSpriteData->flags_0xA8 & 0xFFF1FFFF) | ((index & 0x7) << 17);
+        pSpriteData->flags_0xA8 = (pSpriteData->flags_0xA8 & 0xFFF1FFFF) | ((group & 0x7) << 17);
         break;
     }
     if (prevGroup != (((u32)pSpriteData->flags_0xA8 >> 17) & 0x7)) {
@@ -530,6 +563,8 @@ void func_800223B0(SpriteData* pSpriteData, s32 animId) {
     *(u32*)((u8*)pSpriteData + 0x3C) = field0x3C;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/animation_scripts", func_800223B0);
+
+
 
 
 
