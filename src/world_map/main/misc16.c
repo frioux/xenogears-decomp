@@ -344,19 +344,31 @@ extern s32 func_800987AC(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, World
 // or 1032 (4 short) - size and percentage are anti-correlated across every spelling tried so far. The
 // two known 1036 spellings are both far worse: 81.45 with pScratch + 0xB8 as the 4th corner, and
 // 78.47 / 74.88 (pooled / unpooled) with the five inner points as named symbol addresses.
+// 89.71% / 1040 bytes / 260 insns (retail 1036 / 259). ROUND 632 (park lane): NEW BEST 88.71 -> 89.71,
+// from TWO edits to the TAIL only; every instruction before the tail is unchanged. Both are allocno-COUNT
+// merges (the round-483 lever: on a pure-permutation park, delete a local, do not reorder declarations):
+// (1) the tail variant is computed IN the dead `row` loop counter (row = cond; ... row ^= 1; row |= 2) and
+//     `nVariant` is gone: 88.71 -> 88.87 / 182 differing lines. Round 350 had tried `col` for this (88.54);
+//     `row` is the one that works, because retail's tail counter is ALSO its row-loop counter's register.
+// (2) the tail's two increments are written `pMaskEntry++; pTex++;` (mask advance first): 88.87 -> 89.71 /
+//     180 lines, and the tail becomes INSTRUCTION-IDENTICAL to retail (only s5/s7 against a1/s4 names).
+// Also measured this round, both byte-identical to 88.71 and therefore dead: deleting `pMask` (writing
+// `pMaskEntry = D_8009B7A8[nVariant].entry;` - it was pure cse, gcc had already merged it) and spelling the
+// 0xC0 inner point `&pQuad[4]` instead of `pScratch + 0xC0` (kept anyway: it is the honest 9-point array
+// form and reads the same). STILL 4 BYTES OVER AND STILL UNLINKABLE: the one extra instruction is the 0xC0
+// inner pointer, formed as lw(base from its slot)+ori+sw because pScratch's constant was spilled, where
+// retail does addiu off the live $s2 (2). Everything else in the +1 accounting of the notes above stands.
 /*
 void func_800983A0(WorldMapMisc16Struct* p) {
     u8* pScratch;
     WorldMapMisc16Point* pQuad;
     WorldMapMisc16Tex* pTex;
     WorldMapMisc16Tex* pMaskEntry;
-    WorldMapMisc16TileMask* pMask;
     s16* pClip;
     s32 nX;
     s32 nZ;
     s16 nClip;
     s32 nPack;
-    s32 nVariant;
     s32 row;
     s32 col;
 
@@ -412,9 +424,9 @@ void func_800983A0(WorldMapMisc16Struct* p) {
                 *(u16*)(pScratch + 0xDC) = *(u16*)(pScratch + 0xB4);
                 *(u16*)(pScratch + 0xE0) = *(u16*)(pScratch + 0xC0);
                 *(u16*)(pScratch + 0xE4) = *(u16*)(pScratch + 0xCC);
-                nClip = func_800987AC(&pQuad[0], (WorldMapMisc16Point*)(pScratch + 0xC0), (WorldMapMisc16Point*)D_1F8000C8, (WorldMapMisc16Point*)(pScratch + 0xE0));
+                nClip = func_800987AC(&pQuad[0], &pQuad[4], (WorldMapMisc16Point*)D_1F8000C8, (WorldMapMisc16Point*)(pScratch + 0xE0));
                 nPack = nClip & 0xFFFF;
-                nClip = func_800987AC((WorldMapMisc16Point*)(pScratch + 0xC0), &pQuad[1], (WorldMapMisc16Point*)(pScratch + 0xE0), (WorldMapMisc16Point*)(pScratch + 0xD0));
+                nClip = func_800987AC(&pQuad[4], &pQuad[1], (WorldMapMisc16Point*)(pScratch + 0xE0), (WorldMapMisc16Point*)(pScratch + 0xD0));
                 nPack |= nClip << 16;
                 *(u32*)pTex = nPack;
                 nClip = func_800987AC((WorldMapMisc16Point*)D_1F8000C8, (WorldMapMisc16Point*)(pScratch + 0xE0), &pQuad[2], (WorldMapMisc16Point*)(pScratch + 0xD8));
@@ -436,23 +448,24 @@ void func_800983A0(WorldMapMisc16Struct* p) {
 
     nX = p->x;
     nZ = p->z;
-    nVariant = ((nX >> 12) & 0x7FF) < 0x400;
+    row = ((nX >> 12) & 0x7FF) < 0x400;
     nPack = ((nZ >> 12) & 0x7FF) < 0x400;
-    nVariant = nVariant ^ 1;
+    row = row ^ 1;
     if (!nPack) {
-        nVariant |= 2;
+        row |= 2;
     }
-    pMask = &D_8009B7A8[nVariant];
-    pMaskEntry = pMask->entry;
+    pMaskEntry = D_8009B7A8[row].entry;
     pTex = D_8009D650;
     for (row = 0; row < 25; row++) {
         pTex->unk0 |= pMaskEntry->unk0;
         pTex->unk4 |= pMaskEntry->unk4;
-        pTex++;
         pMaskEntry++;
+        pTex++;
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_800983A0);
+
+
 
 
 
