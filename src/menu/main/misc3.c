@@ -1165,9 +1165,9 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA480);
    func_801C9EF4, func_801CA1D4 and func_801CA480 carry the same case-1 and case-2 shapes - read
    func_801CA480's park, whose round-609 cc1 allocno dump proves the analogous pair unreachable
    at retail's byte count. */
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA5F0);
-
-/*void func_801CA5F0(s32 a0, s32 a1) {
+// ROUND 643: re-measured 96.14 / 88 insns / 352 bytes from a clean unpark. NEW DEAD END: case 1's counter given its own local (s32 k in place of i) is BYTE-IDENTICAL - so the two switch arms' i pseudos are not one shared global allocno here, and the a1/a2 mirror is not a variable-sharing question on the counter. Retailed order in case 2 (lui 0x8888 first, addiu a1,a1,-1 second) is not reachable by source order: the -1 is a real variable at retail's byte count. Do not re-run the permuter (two runs, NONE).
+/*
+void func_801CA5F0(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
     MenuUnk2* pMenuFirst;
     s32 j;
@@ -1205,8 +1205,11 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA5F0);
         }
         break;
     }
-}
-*/
+}*/
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA5F0);
+
+
+
 
 
 
@@ -1622,6 +1625,7 @@ void MenuApplySaveSlot(u32* pSrc) {
 // has 'sb $0,88(sp)' between 'lw $2,g_Menu' and 'lw $2,828($2)' before maspsx sees it. The store is a frame
 // slot holding a constant 0, so it has no dependence on anything in the block to pin it; do not spend
 // another lane re-ordering these four stores.
+// ROUND 643: re-measured this body from a clean unpark at 98.86 / 361 insns / 1444 bytes (retail 362 / 1448) - number is current. The residual is exactly TWO things, neither reachable by source order: (a) the missing instruction is the assembler's load-delay nop at 0x63FC after 'lw v0,%lo(g_Menu)(v0)', which retail needs because its next instruction uses v0 - our sched2 fills that slot with the constant frame store 'sb zero,0x58(sp)' (result = 0), which retail schedules LAST in the block at 0x6430 just before the jal; (b) the s0/s1 mirror (retail noFd/pData in s0 and retry in s1, ours the reverse). Do not re-run the permuter (two runs, wrong-code candidates only) and do not re-order the arm's stores (measured byte-identical in rounds 542/622).
 /*
 u_char func_801CB304(void) {
     char path[0x40];
@@ -1777,6 +1781,8 @@ u_char func_801CB304(void) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB304);
+
+
 
 
 
