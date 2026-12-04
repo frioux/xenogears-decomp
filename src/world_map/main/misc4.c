@@ -360,7 +360,6 @@ s32 WorldMapResetActorSlotWithSound(s32 index) {
     p->stateTimer = 0x18;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
-// PLACEHOLDER
 /*
 s32 func_80077E68(s32 index) {
     WorldMapActor *p;
@@ -476,9 +475,28 @@ s32 func_80077E68(s32 index) {
         SoundSetElementVolumeById((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0xA4, 0x87 - dist);
     }
     return 1;
-}*/
+}
+*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80077E68);
 
+
+// ROUND 636 re-measure (un-parked, whole first diff read): still 95.49% / 1060 bytes, i.e.
+//   the note below is honest, not a stale-object reading. NEW this round, all dead:
+//   - PRESET is settled, do not re-screen: try_flags --sweep over gcc {2.6.0, 2.7.2-cdk,
+//     2.7.2} x -O{1,2,3} x -G{4,8} x -mcpu{3000,r8000} gives 2.7.2 -O2/-O3 = 95.49 (every
+//     G and cpu), 2.6.0 = 89.83, cdk = 84.30, -O1 = 59-61. cdk -G0 (the '$at' lead) destroys
+//     the unit: WorldMapStartActorScript 40.59, WorldMapInitActorSlotTimer40 41.07,
+//     WorldMapUpdateObjectAPosition 64.70 against 100.00 each under the unit flags.
+//   - -fschedule-insns (the hypothesis that sched1, not sched2, is what hoists retail's
+//     argument copies to the block head in case 0 and in the tail): compiled with the flag
+//     appended to this unit's cc_flags, func_80077E68 measures 95.49 with byte-identical
+//     output, so either 2.7.2 rejects it here or sched1 does not produce retail's order.
+//   - dropping the `grid` local and writing the field twice
+//     ('pPoint = &g_WorldMapCameraPathPoints[p->unk50 >> 12];' then
+//     'p->unk54 = p->unk50 >> 12;', no barrier) DOES give retail's grid in $v0, but sched2
+//     then sinks the sw to straight after the sra (before the sll), so base lands in $v1 and
+//     the sll reuses $v0. That is the coupling in (1) below: the sw position IS what makes
+//     retail's sll need a fresh register, so the two cannot be fixed separately.
 // 95.49%, 1060 bytes = retail's exact size, 265 insns; no twin (twin_for.py). Structure is
 // decoded; three residuals left, all scheduler/allocator ties:
 //   (1) entry - the ORDER is retail's now (lw / lui+addiu / sra / sll / addu / sw) thanks to
