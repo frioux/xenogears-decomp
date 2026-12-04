@@ -589,6 +589,7 @@ void SpritePlayAnimation(int, int);
 // here, which deletes the insn the beqz slot is filled from.
 // PARKED R602 98.55% (315 insns / 1260 bytes vs retail 313 / 1252). Re-measured after unpark: unchanged from R553/R562, so the note is accurate. NEW axis measured and closed this round: -fschedule-insns (cc1's sched1, the one scheduling pass the Default preset does not run and the only mechanism that fills a LOAD-delay slot rather than a branch slot - both residuals are exactly that). Same body, task-1 scheduling on: 98.55, byte-identical score, so the missing slot fills are not sched1's. Not usable as a unit preset either way since the note above already fixes the two residuals as maspsx nop insertion + a cse1 copy.
 // PARKED R637 98.58% (315 insns / 1260 bytes vs retail 313 / 1252; 82 differing lines). Body re-measured live after unpark: unchanged from R553/R602 (98.55) until the loop-3 spelling below. NEW R637, first improvement on this park in five rounds: loop 3's address written INDEX-FIRST as a cast - 'pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);' instead of '&g_FieldActors[i]' - gives retail's addu operand order ('addu s1,s3,v0' against retail's 'a1,s3,v0'; the array form emits 'addu s1,v0,s3') and measures 98.58 / same 315 / 82 lines. Second new datapoint: a TWO-variable loop-3 form (status test through a temp, then pFieldActor = temp after the continue) DOES materialise the copy retail has ('move s1,a2' after the beqz) which confirms the missing instruction is reachable - but gcc keeps reading the later fields through the temp ('lw s0,76(a2)'), leaves a nop in the beqz slot, and the body measures 98.04 / 92 lines, so the copy and the reads-through-the-copy never come together. Residuals, all scheduler/local_alloc: (1) loop 1's counter increment - retail puts 'addiu s2,s2,1' in the load slot of the third group's 'lw v1,0x4C(v0)' (a nop in this body, +1 insn); (2) SpritePlayAnimation's second argument - retail reads 'lh a1,0xEA(s0)' in the load slot of 'lw v0,%lo(g_FieldActors)' where this body nops (+1 insn); (3) the loop-3 copy above; (4) the tail's two g_FieldActors loads differ only in their order (v1/a1). Do not re-run sched1 (R602 closed it) or the do-while unwrap (R562).
+// PARKED R659 98.58% (315 insns / 1260 bytes vs retail 313 / 1252; 82 differing lines). IMPORTANT: the body this round inherited measured 98.04 / 92 lines, i.e. R637's 98.58 spelling had been LOST - it had been re-parked with the two-variable loop-3 form (pCurActor temp plus 'pFieldActor = pCurActor', which materialises the copy but reads every later field through the temp: 'lw s0,76(a2)', 'move s1,a2', +1 insn). Restored: loop 3 forms the walker ONCE, index-first as a cast sum, in pFieldActor itself - 'pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors); if (!(pFieldActor->status & 0xF00)) continue; pActor = pFieldActor->pActorData;' - which gives retail's offset-first 'addu s1,s3,v0' and 98.58 / 82 lines. Two surplus insns remain, both delay-slot fills, nothing else moved: (1) loop 1's 'addiu s2,s2,1' - retail has it in the load-delay slot of the third group's 'lw v1,0x4C(v0)', this body emits it after the last 'sh' (a nop in that slot); (2) arm 2's second argument - retail reads 'lh a1,0xEA(s0)' in the load-delay slot of 'lw v0,%lo(g_FieldActors)' where this body nops (cc1's expand_call emits the a0 tree first, then the lh). Third residual, no size cost: arm 3 loads g_FieldActors into v0 where retail uses a2, and the tail's two g_FieldActors loads come out in the other order. Not re-opened this round: sched1 (R602), the do-while unwrap (R562), -O3/-G0/cdk/2.6.0 (R432). No permuter run: below the 99% gate for it, and R419's candidate was wrong code.
 /*
 void func_8008110C(void) {
     FieldActor* pFieldActor;
@@ -669,11 +670,10 @@ void func_8008110C(void) {
         func_80281B00(D_8006FC24);
     }
     for (i = 0; i < g_FieldActiveActorCount; i++) {
-        pCurActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);
-        if (!(pCurActor->status & 0xF00)) {
+        pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);
+        if (!(pFieldActor->status & 0xF00)) {
             continue;
         }
-        pFieldActor = pCurActor;
         pActor = pFieldActor->pActorData;
         if ((pActor->flags & 0x600) == 0x200) {
             continue;
@@ -709,6 +709,8 @@ void func_8008110C(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008110C);
+
+
 
 
 
@@ -1988,6 +1990,7 @@ void FieldSetSpriteStepFromAngle(SpriteData*, s16, FieldActor*);
    base 113 = best 113). Do not reopen without a new lever. */
 // PARKED R602 97.03% (144 bytes / 36 insns vs retail 148 / 37). Re-measured after unpark with the live body: unchanged from R432, so the note is accurate, not stale. NEW spelling measured this round (the one that would have produced retail's copy through cse1 rather than through the allocator): TWO consecutive reads of the same field into two HImode locals with the test on the first and the ternary arithmetic on the second - 'current = ...->rotation.vy; other = ...->rotation.vy; if (!(current & 0x8000)) angle = (other + delta) & 0xFFF;' - is BYTE-IDENTICAL to the one-local body (144 / 36), i.e. cc1's cse1 folds the second load to an equivalence and the equivalent-register substitution hands the arithmetic the same pseudo. So retail's 'move v1,v0' is not a cse copy either, and every route into it is closed: with two variables the compiler unifies them, with one it never materialises the copy. Still a compiler-shape wall; do not reopen without a new lever.
 // PARKED R637 97.03% (144 bytes / 36 insns vs retail 148 / 37). Re-measured live after unpark: identical diff to R432/R602 (retail's HImode copy lh v0/0x106 - move v1,v0 - andi v0,v0,0x8000 vs our lh v1/andi v0,v1,0x8000; same registers, only the load destination differs). R637 lever.py (move/copy/missing/extra/HImode/load/promoted) returns no new mechanism. Closed: do not reopen without a new lever.
+// PARKED R659 97.03% (144 bytes / 36 insns vs retail 148 / 37). Re-measured live after unpark: identical diff to R432/R602/R637 (retail lh v0,0x106 / move v1,v0 / andi v0,v0,0x8000 vs ours lh v1 / andi v0,v1,0x8000). NEW axis measured this round: an explicit SImode local fed from the HImode local and used for the ternary arithmetic ('current = ...vy; if (!(current & 0x8000)) { wide = current; angle = (wide + delta) & 0xFFF; }') is BYTE-IDENTICAL (144 / 36) - gcc's sign-extending HImode->SImode promotion of an lh result is a free subreg, so no copy is materialised, which closes the last two-variable route. Also re-confirmed the s16 masked-local spelling is 90.14 / 152 / 38 (lhu + sll/sra). Mechanism, now precise: retail's allocator put the lh result and the andi destination in the SAME register (v0) and therefore had to copy the value to v1 for the second (arith) use; gcc 2.7.2 here gives the load v1 and the andi destination v0, so no copy is needed and none is emitted. The copy can only appear if the source makes the test operand and the arith operand two DIFFERENT pseudos, and cse1 unifies every two-variable spelling measured (six rounds). Closed.
 /*
 void func_800831F4(SpriteData* pSprite, ActorData* pActorData, FieldActor* pActor, int direction) {
     s16 angle;
@@ -2013,6 +2016,8 @@ void func_800831F4(SpriteData* pSprite, ActorData* pActorData, FieldActor* pActo
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800831F4);
+
+
 
 
 
