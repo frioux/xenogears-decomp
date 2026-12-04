@@ -775,64 +775,32 @@ s32 WorldMapInitActorSlotTimer40(s32 index) {
     p->scaleStep = 0;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80078EA4);
-/* 85.84%, 1592 bytes; retail is 1588. Full decode, and the CALLEE-SAVED SET, the
-   FRAME (0x28) and every register number are retail's exactly: $s0 = &g_WorldMapPathFrame,
-   $s1 = 0x2AAAAAAB, $s2 = p, $s3 = 0x1F800000. What is left is the schedule of the four
-   volatile halfword read-modify-writes in cases 4 and 5, plus one load-delay nop.
-   - switch ((s16)p->state): 19 entries (0-7, 16, 17, 18; 8-15 default). The table's
-     trailing 0 word at 0xBC is the .align 3 pad before the next table, so the C switch
-     reproduces the whole misc4 rodata range.
-   - THE ADDRESS THAT MUST LIVE IN $s0 ACROSS THE rmw CALLS: retail materialises
-     `lui $s0,%hi(g_WorldMapPathFrame)` / `addiu $s0,$s0,%lo` INSIDE each of case 4 and
-     case 5 and reuses it (`addu a0,s0,zero` for the WorldMapBuildPathFrame argument, `lhu 0(s0)` /
-     `sh 0(s0)` after the two rand()s), while the tail's third call uses a plain `la a0`.
-     Three things are needed together, and all three were measured:
-       1. the pointer must be assigned INSIDE the arm (an entry-block assignment gives one
-          materialisation for the whole function: 1580 bytes, -8);
-       2. it must be a BLOCK-SCOPED local declared in the arm (`case 4: { u16 *pFrame = ...`),
-          because a function-scope local assigned in the arm keeps its allocno priority and
-          steals $s2/$s1/$s0: the whole register family rotates and 83.84%/1600;
-       3. its base must be an ARRAY-typed alias: `extern u16 g_WorldMapPathFrameHalf[]
-          __asm__("g_WorldMapPathFrame");` then `u16 *pFrame = g_WorldMapPathFrameHalf;`.
-          `&<scalar global>` is folded back into a bare memory operand (or a `la` for the
-          argument) by cse - measured 83.30%/1596, and the same fold kills `(u16 *)(mem_addr)&sym`,
-          a `s16 *` local, volatile on the pointer and on the pointee, and a do/while.
-          This is levers.md's a-pointer-local-to-a-scalar-global-always-folds / the round-474
-          array-decay alias; tools/scripts/cc1_probe.sh reproduces it in 10 s.
-   - the shake halfwords at 0x1F8000A0/0xA2 are read twice in one block, so they are
-     `*(volatile u16 *)(pScratch + 0xA0)`; pScratch must be a `u8 *` local (absolute casts
-     give lui $at per access, a base+0xA0 pointer local loses retail's 0xA0($s3)).
-   - D_8009BD42/48/4A can stay `s16` (the u16 the old note asked for is not needed: `+=` of a
-     u16 load into an s16 global emits retail's lhu/sll-free sh pair).
-   THE RESIDUAL (cases 4 and 5, ~8 insns each): retail groups the four loads, then the two
-     `addu`s, then the two stores (`lhu v1,0(s0); lhu a1,0xA0(s3); lui/lhu D_8009BD48;
-     lhu a2,0xA0(s3); addu v1,v1,a1; addu a0,a0,a2; sh v1,0(s0); sh a0,D_8009BD48`) and
-     issues the arm's SECOND `rand()` before that group, in that jal's delay slot, so its
-     `% 12` multiply chain interleaves with the loads. Measured here:
-       - both `rand()` stores first (`*(volatile ...0xA0) = rand()%12-6;` then `...0xA2`):
-         84.05%/1592, the second jal lands in retail's place but the loads are NOT hoisted
-         (a `nop` after each single load);
-       - retail's source order with the second value held in an `s32 jitter` local and stored
-         after the pathFrame/D_8009BD48 updates (THE BODY BELOW): 85.84%/1592, the loads still
-         not hoisted and the jx store is not moved into the jal's delay slot (+1 insn);
-       - the plain order (jx store, jx updates, then `rand()`): 85.71%/1592.
-     So the remaining difference is sched2's choice of load grouping, not a source shape:
-     below the 99% permuter gate, park it.
-   NAMED CAUSE OF THE MISSING HOIST (round 531): in BOTH arms retail's FIRST global load
-     (D_8009BD48 in case 4, D_8009BD42 in case 5) is issued BEFORE the pathFrame store -
-     `lhu v1,0(s0); lhu a1,0xA0(s3); lui/lhu D_8009BD48; lhu a2,0xA0(s3)`, i.e. that global
-     load is what fills the second volatile load's delay slot - while every LATER global load
-     sits at its own statement. `sh 0(s0)` is a store through a pointer that may alias the
-     globals, so cc1 cannot hoist a global load above it: by levers.md's
-     l-a-field-read-early-in-retail-that-ours-does-late-is-a-source-local the read was a
-     statement of its own. Measured this round: `acc42 = D_8009BD42;` placed just before the
-     pathFrame update in case 5 is BYTE-IDENTICAL to the plain body (85.84%/1592, same 223
-     differing lines) - cc1 forwards the single use into the `+=` and the load goes back to
-     its statement, so the local has to be live across something for the order to hold.
-     Re-measured round 531 from scratch (un-park, whole first diff read): 85.84% /
-     1592 bytes / 398 insns against retail's 1588 / 397, the note's number reproduces exactly.
-   Register numbering is fully determined by the three points above; do not re-hunt it. */
+// 91.20%, 1584 bytes; retail is 1588 (396 vs 397 insns). Two source-order fixes this
+//    round took this from 85.84 to 91.20, and both corrections also invalidate part of the
+//    older note below:
+//    (1) cases 4 and 5 do 'p->stateTimer = p->stateTimer - 1;' BEFORE the
+//        WorldMapBuildPathFrame call, not after it. Retail's sh lands in that call's delay
+//        slot and its rand() delay slot is a bare nop; the previous body kept the RMW after
+//        the call, which is why its whole entry block came out one instruction short.
+//    (2) the two jitter stores must not be volatile-qualified stores: write
+//        '*(u16 *)(pScratch + 0xA0) = rand() % 12 - 6;' with volatile kept on the four
+//        READS only. With a volatile store reorg refuses to put it in the second rand()'s
+//        delay slot and emits 'sh; jal rand; nop' - one extra instruction per arm, 1592
+//        bytes (and 1596 with the timer fix alone).
+//    (3) the s32 'jitter' local the old note relied on is unnecessary: the plain statement
+//        order (store 0xA0, store 0xA2, then the four +=) is byte-identical to the local
+//        version (91.20 / 1584 / 187 differing lines either way), so the body below is the
+//        plain one.
+//    THE RESIDUAL, exactly -1 instruction. Retail leaves a load-delay nop in front of both
+//        tails' 'bgtz' ('lh v0,34(s2); nop; bgtz v0') and its sched2 pairs the four loads
+//        ('lhu v1,0(s0); lhu a1,0xA0(s3); lui a0; lhu a0; lhu a2,0xA0(s3); addu; addu;
+//        sh v1,0(s0)'). This body's schedule instead fills both branch slots (addu, lui at,
+//        sh) and leaves ONE unfilled load delay ('lhu a0,160(s3); nop'), so it ends up one
+//        instruction short with the two tails' registers rotated. Both halves are
+//        sched1+sched2 output on an identical statement stream; round 583 measured that
+//        disabling either scheduler drops the body to 86.07 / 73.40 / 63.15 percent.
+//    Measured dead this round: the volatile store (1592), the s32 jitter local (identical),
+//    and the timer RMW after the call (the 85.84 body).
 /*
 s32 func_80078EA4(s32 index) {
     WorldMapActor *p;
@@ -883,15 +851,13 @@ s32 func_80078EA4(s32 index) {
         break;
     case 4: {
         u16 *pFrame = g_WorldMapPathFrameHalf;
-        s32 jitter;
 
-        WorldMapBuildPathFrame((s16 *)pFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
         p->stateTimer = p->stateTimer - 1;
-        *(volatile u16 *)(pScratch + 0xA0) = rand() % 12 - 6;
-        jitter = rand() % 12 - 6;
+        WorldMapBuildPathFrame((s16 *)pFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
+        *(u16 *)(pScratch + 0xA0) = rand() % 12 - 6;
+        *(u16 *)(pScratch + 0xA2) = rand() % 12 - 6;
         *pFrame += *(volatile u16 *)(pScratch + 0xA0);
         D_8009BD48 += *(volatile u16 *)(pScratch + 0xA0);
-        *(volatile u16 *)(pScratch + 0xA2) = jitter;
         D_8009BD42 += *(volatile u16 *)(pScratch + 0xA2);
         D_8009BD4A += *(volatile u16 *)(pScratch + 0xA2);
         if ((s16)p->stateTimer > 0) {
@@ -907,10 +873,10 @@ s32 func_80078EA4(s32 index) {
     case 5: {
         u16 *pFrame = g_WorldMapPathFrameHalf;
 
-        WorldMapBuildPathFrame((s16 *)pFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
         p->stateTimer = p->stateTimer - 1;
-        *(volatile u16 *)(pScratch + 0xA0) = rand() % 4 - 2;
-        *(volatile u16 *)(pScratch + 0xA2) = rand() % 4 - 2;
+        WorldMapBuildPathFrame((s16 *)pFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
+        *(u16 *)(pScratch + 0xA0) = rand() % 4 - 2;
+        *(u16 *)(pScratch + 0xA2) = rand() % 4 - 2;
         *pFrame += *(volatile u16 *)(pScratch + 0xA0);
         D_8009BD42 += *(volatile u16 *)(pScratch + 0xA2);
         D_8009BD48 += *(volatile u16 *)(pScratch + 0xA0);
@@ -984,8 +950,67 @@ s32 func_80078EA4(s32 index) {
         WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
     }
     return 1;
-}
-*/
+}*/
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80078EA4);
+
+/* 85.84%, 1592 bytes; retail is 1588. Full decode, and the CALLEE-SAVED SET, the
+   FRAME (0x28) and every register number are retail's exactly: $s0 = &g_WorldMapPathFrame,
+   $s1 = 0x2AAAAAAB, $s2 = p, $s3 = 0x1F800000. What is left is the schedule of the four
+   volatile halfword read-modify-writes in cases 4 and 5, plus one load-delay nop.
+   - switch ((s16)p->state): 19 entries (0-7, 16, 17, 18; 8-15 default). The table's
+     trailing 0 word at 0xBC is the .align 3 pad before the next table, so the C switch
+     reproduces the whole misc4 rodata range.
+   - THE ADDRESS THAT MUST LIVE IN $s0 ACROSS THE rmw CALLS: retail materialises
+     `lui $s0,%hi(g_WorldMapPathFrame)` / `addiu $s0,$s0,%lo` INSIDE each of case 4 and
+     case 5 and reuses it (`addu a0,s0,zero` for the WorldMapBuildPathFrame argument, `lhu 0(s0)` /
+     `sh 0(s0)` after the two rand()s), while the tail's third call uses a plain `la a0`.
+     Three things are needed together, and all three were measured:
+       1. the pointer must be assigned INSIDE the arm (an entry-block assignment gives one
+          materialisation for the whole function: 1580 bytes, -8);
+       2. it must be a BLOCK-SCOPED local declared in the arm (`case 4: { u16 *pFrame = ...`),
+          because a function-scope local assigned in the arm keeps its allocno priority and
+          steals $s2/$s1/$s0: the whole register family rotates and 83.84%/1600;
+       3. its base must be an ARRAY-typed alias: `extern u16 g_WorldMapPathFrameHalf[]
+          __asm__("g_WorldMapPathFrame");` then `u16 *pFrame = g_WorldMapPathFrameHalf;`.
+          `&<scalar global>` is folded back into a bare memory operand (or a `la` for the
+          argument) by cse - measured 83.30%/1596, and the same fold kills `(u16 *)(mem_addr)&sym`,
+          a `s16 *` local, volatile on the pointer and on the pointee, and a do/while.
+          This is levers.md's a-pointer-local-to-a-scalar-global-always-folds / the round-474
+          array-decay alias; tools/scripts/cc1_probe.sh reproduces it in 10 s.
+   - the shake halfwords at 0x1F8000A0/0xA2 are read twice in one block, so they are
+     `*(volatile u16 *)(pScratch + 0xA0)`; pScratch must be a `u8 *` local (absolute casts
+     give lui $at per access, a base+0xA0 pointer local loses retail's 0xA0($s3)).
+   - D_8009BD42/48/4A can stay `s16` (the u16 the old note asked for is not needed: `+=` of a
+     u16 load into an s16 global emits retail's lhu/sll-free sh pair).
+   THE RESIDUAL (cases 4 and 5, ~8 insns each): retail groups the four loads, then the two
+     `addu`s, then the two stores (`lhu v1,0(s0); lhu a1,0xA0(s3); lui/lhu D_8009BD48;
+     lhu a2,0xA0(s3); addu v1,v1,a1; addu a0,a0,a2; sh v1,0(s0); sh a0,D_8009BD48`) and
+     issues the arm's SECOND `rand()` before that group, in that jal's delay slot, so its
+     `% 12` multiply chain interleaves with the loads. Measured here:
+       - both `rand()` stores first (`*(volatile ...0xA0) = rand()%12-6;` then `...0xA2`):
+         84.05%/1592, the second jal lands in retail's place but the loads are NOT hoisted
+         (a `nop` after each single load);
+       - retail's source order with the second value held in an `s32 jitter` local and stored
+         after the pathFrame/D_8009BD48 updates (THE BODY BELOW): 85.84%/1592, the loads still
+         not hoisted and the jx store is not moved into the jal's delay slot (+1 insn);
+       - the plain order (jx store, jx updates, then `rand()`): 85.71%/1592.
+     So the remaining difference is sched2's choice of load grouping, not a source shape:
+     below the 99% permuter gate, park it.
+   NAMED CAUSE OF THE MISSING HOIST (round 531): in BOTH arms retail's FIRST global load
+     (D_8009BD48 in case 4, D_8009BD42 in case 5) is issued BEFORE the pathFrame store -
+     `lhu v1,0(s0); lhu a1,0xA0(s3); lui/lhu D_8009BD48; lhu a2,0xA0(s3)`, i.e. that global
+     load is what fills the second volatile load's delay slot - while every LATER global load
+     sits at its own statement. `sh 0(s0)` is a store through a pointer that may alias the
+     globals, so cc1 cannot hoist a global load above it: by levers.md's
+     l-a-field-read-early-in-retail-that-ours-does-late-is-a-source-local the read was a
+     statement of its own. Measured this round: `acc42 = D_8009BD42;` placed just before the
+     pathFrame update in case 5 is BYTE-IDENTICAL to the plain body (85.84%/1592, same 223
+     differing lines) - cc1 forwards the single use into the `+=` and the load goes back to
+     its statement, so the local has to be live across something for the order to hold.
+     Re-measured round 531 from scratch (un-park, whole first diff read): 85.84% /
+     1592 bytes / 398 insns against retail's 1588 / 397, the note's number reproduces exactly.
+   Register numbering is fully determined by the three points above; do not re-hunt it. */
+
 
 s32 WorldMapInitActorRotationMatrix(s32 index) {
     WorldMapActor *p;
