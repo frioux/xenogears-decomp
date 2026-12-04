@@ -1057,6 +1057,46 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC3AC);
 //    NEXT untried handle: make the y0 group's base non-combinable with the row biv WHILE the row pointer
 //    is walked - e.g. walk a u8* and cast per store, or derive the sprite group into a local per iteration
 //    that the addPrim argument also uses. No twin in the repo.
+// ROUND 656 (redo lane; 91.90% re-measured LIVE, not stale: 496 bytes / 124 insns against retail 500 / 125,
+//    frame 0, differing lines 151) - the round-638 body stays the park, and the round-638 "NEXT untried handle"
+//    (make the y0 base non-combinable with the row biv while the row pointer is walked) was tried and MEASURED
+//    this round. It works for the outer body and confirms a structural fact about retail's source, but objdiff
+//    scores it lower because the inner loop loses retail's double sprite-address computation.
+//    NEW FACT - RETAIL'S OUTER LOOP IS NOT A loop.c LOOP, IT IS HAND-ROLLED (goto): retail materialises
+//    0xFFFFFF TWICE (t3 then t4) and 0xFF000000 TWICE (t7 then t2). Every loop.c body measured here shares
+//    ONE copy of each, because cse_around_loop propagates the constant into the loop; a goto back edge keeps
+//    cse per basic block and the duplicate appears - which is exactly retail. So the goto is not only the
+//    walker's source, it is also what the duplicated constants prove. Retail's +2 instructions over the
+//    loop body are those two rematerialised constants.
+//    (a) GOTO + the round-638 shape with the row walked as `u8* pRow` and the two invariants hoisted into
+//        source locals (`s32 spriteOfs = ctx * 0x50; s32 otherOfs = ((ctx + 1) & 1) * 0x50;`), y0 group
+//        spelled `*(s16*)(pRow + spriteOfs + 0x6A/0x7E/0x92/0xA6)`: 76.15 / 504 / 126. The OUTER BODY COMES OUT
+//        INSTRUCTION FOR INSTRUCTION RETAIL (`sll v0,ctx,1 / addu / sll 0x4 / addu a2,row,v0` for the mode
+//        base, `addu v0,row,otherOfs`, `addu v1,row,spriteOfs`, 4 `sh` at 0x6A/0x7E/0x92/0xA6, the latch
+//        `addiu counter,256 / slti 0x1000 / bnez / addiu row,256`), and both constant pairs duplicate. The
+//        cost is the inner loop: 39 insns against retail's 40 because cc1 folds the addPrim argument's 0x60
+//        into the tag store's displacement, which defeats retail's split (see below), plus an outer-body
+//        `lui/lw` reload of g_FieldCurRenderContext that retail keeps in t0.
+//    (b) the same goto body with the context hoisted into `RenderContext* pCtx` and per-row `SPRT* pSprites /
+//        DR_MODE* pModes` locals: 75.24 / 480 / 120. The pCtx hoist does give retail's `lui at,1 / addu at,t0,at
+//        / lw -0x7F2C(at)` shape, but the per-row pointer lets cc1 reuse the y0 base for the sprite row
+//        (`addiu a0,v1,0x60`, one insn where retail spends `addiu v0,t6,0x60 / addu t2,row,v0`) and the inner
+//        loop drops to 36.
+//    THE INNER RESIDUAL, NAMED, and why no spelling reaches it: retail computes the sprite address TWICE per
+//    j in two different shapes - the tag-store memory operand as `addu a0,t6,row` + `addu a0,t1,a0` (index
+//    FIRST, t1 = j*0x14 as a giv) with displacement 0x60, and the value it pushes into *ot as a separate
+//    WALKER t2 = row + 0x50*ctx + 0x60 + 0x14j. Both are the same expression (`&sprites[ctx][j]`) written
+//    twice by addPrim's two statements, so cse1 must merge them in every spelling: all 6 bodies measured
+//    across rounds 585/597/638/656 give ONE register for the pair, never two. Retail's split needs cse to
+//    fail, i.e. two textually different source expressions for one address, and none has been found. The
+//    park therefore scores on the inner loop (retail's 40 insns reproduced in the loop form) and pays with
+//    the outer walker: 1 instruction / 4 bytes short, which is the whole of the 91.90.
+//    MEASURED AND DEAD THIS ROUND (do not retry): the two goto bodies above; hoisting g_FieldCurRenderContext
+//    into a `u_long* ot` local (retail re-forms ot3's address per access, so a precomputed ot pointer is
+//    strictly worse). Everything in the round-638 note's DEAD list still stands.
+//    NEXT: the only remaining axis is the inner loop's cse failure; the outer body is solved (goto form,
+//    reproduced above). A lane that finds a spelling making cc1 keep two registers for `&sprites[ctx][j]`
+//    wins the function - the goto body needs only that plus leaving the context hoisted.
 /*
 void func_800AC99C(void) {
     int ctx;
@@ -1084,8 +1124,10 @@ void func_800AC99C(void) {
             addPrim(g_FieldCurRenderContext->ot3, &pBlock->drModes[ctx][j]);
         }
     }
-}*/
+}
+*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC99C);
+
 
 
 
