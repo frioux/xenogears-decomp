@@ -616,7 +616,6 @@ void MenuAddUnk5StringPrims(void) {
 //    the operand unfoldable only costs the register.  With the else value a constant, no
 //    spelling of the flag/test can reach retail's two-predecessor extension (ten probes,
 //    round 550/592), so this park stands at 98.89% / 608 vs retail 612.
-/*
 void func_801CF37C(void) {
     s32 i;
     u8 character;
@@ -630,10 +629,10 @@ void func_801CF37C(void) {
     }
     character = g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]];
     for (i = 0; i < 0x20; i++) {
+        valid = 1;
         if (character != g_Menu->menuUnk2->slotRecordIndexes[i]) {
             continue;
         }
-        valid = 1;
         if (character == 0xFF) {
             valid = i == g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot];
         }
@@ -653,8 +652,8 @@ void func_801CF37C(void) {
         AddPrim(&g_Menu->pGfxEnv->ot[4], (void*)&pData[g_Menu->renderContext * 0x18 + 0xB0]);
         AddPrim(&g_Menu->pGfxEnv->ot[4], (void*)&pData[g_Menu->renderContext * 12 + 0x140]);
     }
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc4_260", func_801CF37C);
+}
+
 
 
 
