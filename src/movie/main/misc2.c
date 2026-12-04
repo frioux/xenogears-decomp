@@ -708,6 +708,23 @@ int WorldMapSyncGearRideActors(u32 entryIndex) {
 // Frame/registers are retail's (0x48, s0-s6); MovieDrawBuffer and the
 // g_MovieDebugDrawBuffers[] buffers (0x18 bytes before each g_MovieStreamSlots[] MovieSlot)
 // came out of this function.
+// Round 663 CLOSED the swap with cc1's own allocator dump - it is not reachable from source:
+// build/src/<unit>.c.i.greg/.lreg (`cc1 -da -dl -dg`) read
+//   ;; 12 regs to allocate: 81 83 80 91 112 75 74 77 78 87 76 82
+//   dispositions 75 in 16 (s0) 74 in 17 77 in 18 78 in 19 87 in 20 76 in 21 82 in 22
+// i.e. the hand-out is strictly descending `floor_log2(refs) * refs / live_length` (verified
+// for all twelve), count (76) 5 refs / 392 insns = 0.0255 and separator (82) 4 refs /
+// 394 = 0.0203, so count is processed FIRST and takes the lower of the last two free
+// registers. Retail wants separator first, which needs separator at 6 refs (2*6/394 = 0.0306)
+// or count at 3. Retail's own stream pins both: s6 is one def plus two `addiu ...,s6,-0x14`
+// uses, s5 one def plus one `bne` use, and in this cc1 a plus-operand reference counts 2
+// while a jump-compare reference counts 3, so the two extra references separator would need
+// are two emitted uses (a `subu` before the `bnez`) that retail does not have. Moving
+// `separator = '\\';` inside the do-while swaps the two live lengths (394/392) and changes
+// only the preheader emission order - measured 99.90%, not better.  Throwing one register
+// away from the queue cannot help either: the 7th callee-saved value would land in s7, which
+// retail's 0x48 frame does not save. Permuter, 4th run on this exact body: PERMUTER_NONE
+// base=40 best=40 after 1395 iterations (three earlier runs on the two older bodies: NONE).
 /*
 void func_80075D8C(void) {
     s32 alignedIndex;
@@ -833,6 +850,7 @@ sectorLine:
     ArchiveSetIndex(alignedIndex, remainder);
 }*/
 INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80075D8C);
+
 
 
 
