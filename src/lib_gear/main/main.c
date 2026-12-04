@@ -1414,6 +1414,34 @@ typedef struct {
 // allotted first, from the bottom, then alter_reg spills upward), and retail's surplus is ABOVE the
 // spills (its highest sp access is 0x50; 0x54..0x8F is referenced nowhere), so the 16 bytes are
 // not source-reachable. Frame residual CLOSED by measurement - do not re-add a dead local here.
+// R666 (lib_gear lane): NEW BEST 98.25% / 4888 bytes / 1221 insns against retail's 4888 / 1222 -
+// the SIZE IS RETAIL'S EXACTLY (the R602 park was 4880 / 1219, 8 bytes and 3 instructions short, so
+// it could never link). Three edits ported from the battle twin func_800A0838's round-658 body
+// (twin_for.py ratio 1.000; the twin measures the same 98.25 / 4888 / 1221 on this body):
+// 1. the R602 's32 literal;' local is GONE. With the clamp no longer folded, the literal path's
+//    high-byte site is retail's 'lb'+'sll 8' at all three rotation sites without it, and the shared
+//    'literal' local - which was R602's whole gain - is what makes the body 8 bytes short here.
+//    Removing it buys +0.83% and retail's exact size together.
+// 2. both clamp sites are the 3-arm form with the NON-NEGATIVE arm first ('else if (angle >= 0)
+//    { + maxStep } else { - maxStep }'), and the SECOND site (rotation.vx inside MOVE_BASE) reads
+//    pJoint->rotation.vx INLINE at all three arms instead of through the turnAngle local, so the
+//    'lh v1,0x50(s1)' re-read happens after the two calls as retail's does.
+// 3. the scale channel caches 'command = pObject->opcode & LIBGEAR_JOINT_OPCODE_MASK;' and uses it
+//    for both the switch and the LOOPED tail's ACCUMULATE test (retail re-truncates with
+//    'andi v1,$reg,0xFF' there, i.e. a u8 local). Measured on this body: the inline
+//    '(pObject->opcode & MASK)' switch + inline tail compare is 97.43% / 4888 / 1221 (719 differing
+//    lines against 683 here), so the u8 local is worth 0.82% at identical size.
+// Residual, unchanged from the R602 note except that the instruction count now balances: retail
+// carries pObject in BOTH $s0 and $s6 (ten 'addu s6,s0' at arm entries, three of them in the
+// STEP/MOVE_BASE arms' 'j' delay slots) because the MOVE_BASE arm gives maxStep $s0; our body keeps
+// pObject in $s0 alone, so the copies are absent and the one missing instruction is one of them.
+// That is one global_alloc hand-out, not a spelling (R521/R582 measured per-channel pointer locals
+// 95.46, the field re-read per channel +2 insns per channel, Park's per-arm copy 4912 bytes over).
+// The other two residuals stand: the arg home slots come out a0,a2,a3,a1 here against retail's ABI
+// order a0,a1,a2,a3 (every secondary reload offset follows from it), and the frame is 0xB0 against
+// retail's 0xB8 with the same ten saves (the 8 bytes are unused padding above our spills - R643
+// closed the dead-local route). Below 99%, so no permuter run per the brief.
+/*
 s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
     s32 result;
     JointObject* pObject;
@@ -1900,7 +1928,9 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
     }
 
     return result;
-}
+}*/
+INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DDBF8);
+
 
 
 
