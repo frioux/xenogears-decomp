@@ -190,6 +190,29 @@ void SpriteEnsureDirTransforms(SpriteData* pSpriteData) {
 //    'andi / srl 4' at both texPage sites - gcc knows the masked value is 0/0x100 so it skips the
 //    extension; the (s16) cast and the s16-local spellings were measured at 92.64 in an earlier round)
 //    plus the 0x78-vs-0x68 frame whose 8-apart slots cascades the whole s-register map one place off.
+// PARK 93.04% (1440 bytes / 360 insns; retail 1452 / 363, frame 0x78 vars=64 vs retail 0x68 vars=48).
+//   ROUND 664 un-parked and re-measured the best body: 93.04 reproducible, unchanged since round 630.
+//   Preset screen on the LIVE body this round (try_flags.sh): -O1 50.37, -O3 93.04 (identical to the
+//   unit's -O2), so the optimization level is not the question; 2.6.0 91.23 and 2.7.2-cdk 91.91 are on
+//   record from round 530. XenoRendering is right.
+//   NEW STRUCTURAL INFERENCE FOR THE FRAME (the slot-kind notes below all bottom out here, read this
+//   first): retail's eight var slots are 0x10 pFrames, 0x14 pOffsets, 0x18 texY, 0x20 defaultMode,
+//   0x28 color, 0x2C count, 0x30 unkFlag, 0x38 pSpriteData; 4-apart at 0x10/0x14/0x18 and
+//   0x28/0x2C/0x30, 8-apart at 0x20 and 0x38, last slot ends 0x3C, so vars = 0x30 and retail's 0x68
+//   frame falls out exactly. Round 415 proved 4-apart = an expand-time decl slot and 8-apart = a
+//   reload temp, and gcc allocates every decl at expand time and temps later, all in increasing
+//   address order, so a decl at 0x28 CANNOT follow a temp at 0x20 in that stream. The mix is only
+//   consistent with the eight values being ONE addressable aggregate laid out at 0x10..0x3F (a local
+//   struct with field offsets 0/4/8/0x10/0x18/0x1C/0x20/0x28), which also explains store-once then
+//   read-once far away with none of the volatile slot's store-reload pair: each value is written once
+//   in the preheader and read once at its use. Untested - it needs the field gaps at 0xA..0xF and
+//   0x12..0x17 explained as real struct padding before a body rewrite is worth writing. Field map,
+//   for whoever tests it: 0x0 u8* pFrames, 0x4 u16* pOffsets, 0x8 u16 texY (sh/lhu), 0x10 u16
+//   defaultMode (sh/lhu), 0x18 u32 color, 0x1C u32 count, 0x20 u8 unkFlag (sb/lbu), 0x28 u8* owner.
+//   The 12-byte instruction gap is retail's two andi 0x100 / sll 0x10 / sra 0x14 (a HImode sign-extend
+//   combine did not fold) where this body emits andi / srl 4 at both texPage sites; the (s16) cast and
+//   the s16-local spellings of it are measured at 92.64 in the round-5xx notes below - do not redo them.
+//   Still 8 bytes short at best after that, so the frame has to close first for this function to match.
 /*
 void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimPackage) {
     u32 i;
@@ -351,6 +374,8 @@ void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimP
     pSpriteData->field_0x40 = (pSpriteData->field_0x40 & ~0xFC) | ((i & 0x3F) << 2);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001D53C);
+
+
 
 
 
