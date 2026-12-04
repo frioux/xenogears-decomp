@@ -477,6 +477,11 @@ extern s32 g_WorldMapDrawMode;
 // (2) CALL RESIDUAL MADE EXACT: full jal census .s vs compiled .s - every callee count is identical (StartSlot 28, DeactivateSpriteGroup 18, GetTilePlaneHeight 9, GetTileHalfIndex 6, func_80093A5C 5, func_80095414 4, MoveActorTowardTarget 4, BuildDirectionFromPositions 4, SelectAreaAtPosition 3, FindZoneAtPosition 3, ...) EXCEPT WorldMapInitSpriteGroupSprites retail 17 / ours 15 and RotMatrixYXZ retail 14 / ours 12. Both shortfalls are in the first half (<0x80090000): retail Init sites E90C E9C4 EA44 EE28 EE44 EF4C F208 F258 F2DC F5D0 F630 F8C0 FC38 FE88, ours 12; every site at or above 0x80090160 matches. The missing group is exactly [Init 0x8008F5D0, Rot 0x8008F56C, Rot 0x8008F580]: our C has all 17/14 call sites, so gcc shares that block with the 0x8008FE88/0x8008FEBC/0x8008FED0 copy.
 // (3) The older note's claim that those two copies differ only in the 0xA2/0xA4 store order is WRONG (re-read this round): both store 0xA4 then 0xA2 into the Rot delay slot. They differ structurally - the F5 copy forms $s0=$s3+0xA0 right after the WorldMapSelectAreaRectByState jal and falls through into a timer-decrement + WorldMapGetTileHalfIndex block, while the FE copy forms $s0 at 0x8008FE70 and ends with j .L800905E8; and the FE copy reads g_WorldMapViewRotationZ through $s1 (its address live in a register from earlier) where the F5 copy re-forms lui/lhu. Unmerging therefore needs one arm to keep &g_WorldMapViewRotationZ[0] in a local live across the earlier block, not a store-order change.
 // (4) Presets were re-screened last round (unit 65.57, cdk 57.84, 2.6.0 64.85, -O3 60.15) and the three entry-switch copies must stay (merging them measured 64.29).
+// REDO5 (this lane): best 66.62% (8344 bytes / 2086 insns; retail 8312 / 2078); this number is the one measured WITH the frame now matching retail (below).
+// (1) FRAME CLOSED - the whole 0x10 gap was a dead stack local, exactly as lever j-an-unused-local-array-is says, not an args area. Adding `u_long unusedFrame[4];` (never referenced) gives .frame 72 = args=24 + vars=16 + regs=8 with s0-s6+ra at 0x28..0x44 and NO access to the slot - byte-for-byte retail's frame, and 32 fewer differing lines (2484 -> 2452) at the same 8344 bytes / 66.62%. Measured negatives this round: a USED 0x10 temp (the ScrollTargetX copy through a Quad, or nested assignment) also gives .frame 72 but emits 2 sw + 2 lw at 0x18/0x1C and costs 32 bytes / -0.40% (66.22), and cc1_probe on this unit's cc1 shows a 5-arg call gives args=24 and 0x28 needs nine int args or 4 regs + an 0x18 by-value struct, both of which would store to 0x14 and above - retail's only args-area access is the 5th-arg word at 0x10 (8 sites, all 0x10, nothing higher), so args=0x28 was impossible.
+// (2) CALL RESIDUAL NOW EXACT: full jal census .s vs compiled .s - every callee count identical except WorldMapInitSpriteGroupSprites retail 17 / ours 15 and RotMatrixYXZ retail 14 / ours 12 (StartSlot 28, DeactivateSpriteGroup 18, GetTilePlaneHeight 9, GetTileHalfIndex 6, func_80093A5C 5, func_80095414 4, MoveActorTowardTarget 4, BuildDirectionFromPositions 4, SelectAreaAtPosition 3, FindZoneAtPosition 3, ...). Both shortfalls are in the first half (<0x80090000): retail Init sites E90C E9C4 EA44 EE28 EE44 EF4C F208 F258 F2DC F5D0 F630 F8C0 FC38 FE88 vs ours 12, and every site at or above 0x80090160 matches. The missing group is exactly [Init 0x8008F5D0, Rot 0x8008F56C, Rot 0x8008F580] - our C has all 17/14 call sites, so cc1 shares that block with the 0x8008FE88/0x8008FEBC/0x8008FED0 copy.
+// (3) The older note's claim that those two copies differ only in the 0xA2/0xA4 store order is WRONG (re-read): both store 0xA4 then 0xA2 into the Rot delay slot. They differ structurally - the F5 copy forms $s0=$s3+0xA0 right after the WorldMapSelectAreaRectByState jal and falls through into a timer-decrement + WorldMapGetTileHalfIndex block, while the FE copy forms $s0 at 0x8008FE70 and ends with j .L800905E8; and the FE copy reads g_WorldMapViewRotationZ through $s1 (address live in a register from earlier) where the F5 copy re-forms lui/lhu. Unmerging needs one arm to keep &g_WorldMapViewRotationZ[0] in a local live across the earlier block, not a store-order change.
+// (4) Presets were re-screened in REDO4 (unit 65.57, cdk 57.84, 2.6.0 64.85, -O3 60.15) and the three entry-switch copies must stay (merging them measured 64.29). With the frame now exact, the residual is the allocator map plus that one shared [Init,Rot,Rot] group.
 /*
 s32 func_8008E76C(s32 idx) {
     WorldMapPlayer *pPlayer;
@@ -487,6 +492,7 @@ s32 func_8008E76C(s32 idx) {
     s32 nStep;
     s16 nCommand;
     s16 *pHeight;
+    u_long unusedFrame[4];
 
     nRet = 1;
     pScratch = (s32 *)0x1F800000;
@@ -1327,6 +1333,8 @@ s32 func_8008E76C(s32 idx) {
     return nRet;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12", func_8008E76C);
+
+
 
 
 
