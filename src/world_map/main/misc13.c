@@ -759,10 +759,44 @@ s32 WorldMapGetTilePlaneHeight(s32 x, s32 z) {
    (gcc 2.7.2 does not unroll it), x1/z1 inlined into the angle sums 71.71
    (identical). A permuter run from this body found nothing usable (its best
    candidates changed the stored values). 268 insns of this size is not a hand-edit
-   job: park. */
+   job: park.
+   ROUND 638 (redo lane) rebuilt this body and re-measured: 91.65% (1092 bytes / 273
+   insns against retail's 1072 / 268; 164 differing rows, was 71.71). What closed it,
+   all kept in the body below:
+   - the tile entry is a WorldMapTileZoneCell*, so the four corner terms are
+     pCell[0/1/9/10].height and retail's plain `lb`; the old u8* pTile with an (s8)
+     cast gave lbu+sll24+sra21. `height * 8` (not `<< 3`) is the spelling that also
+     gives retail's `sll v0,v0,3` - cc1 probe: `int h = p[0]; h << 3` does too,
+     `p[0] << 3` never does.
+   - pScratch/pEdge is the two-variable idiom of the matched neighbour
+     WorldMapBuildTilePlaneNormal, with the arm constants left as literal casts
+     (retail: `sw v0,0(s1)` for the zero-offset word, a fresh lui for the other five).
+   - the corners are written to the scratchpad SVECTORs at 0x1F8000A0 and read back in
+     the arms through the WORLD_MAP_TILE_POS macro, which is what makes gcc emit
+     retail's per-site `lui a0,0x1f80 / lh a0,162(a0)`; a pointer local puts the base
+     in a saved register instead (63.88).
+   - xa = (xa + 1) << 9 and za = (za + 1) << 9 reuse the nibble variables, retail's
+     `addiu s1,s1,1 / sll s1,s1,0x9`.
+   Residual is ONE allocator hand-out (5 extra insns): retail homes
+   xa,x0,za,z0,angle,phase in s1,s3,s0,s2,s5,s4, this body in s5,s1,s4,s0,s3,s2, and
+   both (xa+1)<<9 pairs come out through a temp where retail is in place; every other
+   row is the same instruction with the mirrored register. Measured on this body: the
+   quotients written back into the parameters (`x = (u16)(x / 8);`, the neighbour's
+   spelling) 91.23 / 200 rows, the quotients then going to s6/s7 instead of retail's
+   a0/a1. The older dead shapes above still hold.
+   Not a hand job at 268 insns: levers.md regalloc tie / qty_compare. */
 /*
+// The four grid-corner positions the interpolated grid heights are written to:
+// (x0,z0), (x1,z0), (x0,z1), (x1,z1) in the scratchpad, the y of each holding the
+// corner's interpolated height.
+#define WORLD_MAP_TILE_POS ((SVECTOR*)0x1F8000A0)
+
 s32 func_80093A5C(s32 x, s32 z) {
-    u8* pTile;
+    WorldMapTileZoneCell* pCell;
+    VECTOR* pScratch;
+    VECTOR* pEdge;
+    WorldMapPos* pPos;
+    WorldMapPos* pBase;
     s32 xa;
     s32 za;
     s32 x0;
@@ -770,12 +804,9 @@ s32 func_80093A5C(s32 x, s32 z) {
     s32 angle;
     s32 phase;
     s32 sum;
-    s32 h00;
-    s32 h01;
-    s32 h10;
-    s32 h11;
 
-    pTile = WorldMapGetTileEntry(x, z);
+    pCell = (WorldMapTileZoneCell*)WorldMapGetTileEntry(x, z);
+    pScratch = (VECTOR*)0x1F800000;
     xa = ((u32)x >> 19) & 7;
     x0 = xa << 9;
     za = ((u32)z >> 19) & 7;
@@ -783,42 +814,40 @@ s32 func_80093A5C(s32 x, s32 z) {
 
     angle = g_WorldMapGridAngle + x0;
     phase = (rcos(g_WorldMapGridShadePhase + z0) << 4) >> 3;
-    h00 = (rcos(angle) * phase >> 20) + ((s8)pTile[0] << 3);
-    *(s16*)0x1F8000A2 = h00;
+    WORLD_MAP_TILE_POS[0].vy = (rcos(angle) * phase >> 20) + (pCell[0].height * 8);
 
-    angle = g_WorldMapGridAngle + ((xa + 1) << 9);
+    xa = (xa + 1) << 9;
+    angle = g_WorldMapGridAngle + xa;
     phase = (rcos(g_WorldMapGridShadePhase + z0) << 4) >> 3;
-    h01 = (rcos(angle) * phase >> 20) + ((s8)pTile[4] << 3);
-    *(s16*)0x1F8000AA = h01;
+    WORLD_MAP_TILE_POS[1].vy = (rcos(angle) * phase >> 20) + (pCell[1].height * 8);
 
+    za = (za + 1) << 9;
     angle = g_WorldMapGridAngle + x0;
-    phase = (rcos(g_WorldMapGridShadePhase + ((za + 1) << 9)) << 4) >> 3;
-    h10 = (rcos(angle) * phase >> 20) + ((s8)pTile[0x24] << 3);
-    *(s16*)0x1F8000B2 = h10;
+    phase = (rcos(g_WorldMapGridShadePhase + za) << 4) >> 3;
+    WORLD_MAP_TILE_POS[2].vy = (rcos(angle) * phase >> 20) + (pCell[9].height * 8);
 
-    angle = g_WorldMapGridAngle + ((xa + 1) << 9);
-    phase = (rcos(g_WorldMapGridShadePhase + ((za + 1) << 9)) << 4) >> 3;
-    h11 = (rcos(angle) * phase >> 20) + ((s8)pTile[0x28] << 3);
-    *(s16*)0x1F8000BA = h11;
+    angle = g_WorldMapGridAngle + xa;
+    phase = (rcos(g_WorldMapGridShadePhase + za) << 4) >> 3;
+    WORLD_MAP_TILE_POS[3].vy = (rcos(angle) * phase >> 20) + (pCell[10].height * 8);
 
     xa = (u16)(x / 8);
     za = (u16)(z / 8);
-    if (pTile[1] & 0x80) {
+    if (pCell->flags & WORLD_MAP_ZONE_CELL_UP_CORNER) {
         sum = xa * g_WorldMapTileDiagonalAxes[1].x + (-za) * g_WorldMapTileDiagonalAxes[1].z;
         if (sum < 0) {
             *(s32*)0x1F800000 = 0x80;
             *(s32*)0x1F800008 = -0x80;
             *(s32*)0x1F800010 = 0;
             *(s32*)0x1F800018 = -0x80;
-            *(s32*)0x1F800004 = h11 - h00;
-            *(s32*)0x1F800014 = h10 - h00;
+            *(s32*)0x1F800004 = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[0].vy;
+            *(s32*)0x1F800014 = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[0].vy;
         } else {
             *(s32*)0x1F800000 = 0x80;
             *(s32*)0x1F800010 = 0x80;
             *(s32*)0x1F800008 = 0;
             *(s32*)0x1F800018 = -0x80;
-            *(s32*)0x1F800004 = h01 - h00;
-            *(s32*)0x1F800014 = h11 - h00;
+            *(s32*)0x1F800004 = WORLD_MAP_TILE_POS[1].vy - WORLD_MAP_TILE_POS[0].vy;
+            *(s32*)0x1F800014 = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[0].vy;
         }
     } else {
         sum = (xa - 0x10000) * g_WorldMapTileDiagonalAxes[0].x + (-za) * g_WorldMapTileDiagonalAxes[0].z;
@@ -827,34 +856,38 @@ s32 func_80093A5C(s32 x, s32 z) {
             *(s32*)0x1F800008 = -0x80;
             *(s32*)0x1F800010 = -0x80;
             *(s32*)0x1F800018 = 0;
-            *(s32*)0x1F800004 = h10 - h01;
-            *(s32*)0x1F800014 = h00 - h01;
+            *(s32*)0x1F800004 = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[1].vy;
+            *(s32*)0x1F800014 = WORLD_MAP_TILE_POS[0].vy - WORLD_MAP_TILE_POS[1].vy;
         } else {
             *(s32*)0x1F800000 = 0;
             *(s32*)0x1F800008 = -0x80;
             *(s32*)0x1F800010 = -0x80;
             *(s32*)0x1F800018 = -0x80;
-            *(s32*)0x1F800004 = h11 - h01;
-            *(s32*)0x1F800014 = h10 - h01;
+            *(s32*)0x1F800004 = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[1].vy;
+            *(s32*)0x1F800014 = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[1].vy;
         }
     }
-    OuterProduct0((VECTOR*)0x1F800010, (VECTOR*)0x1F800000, (VECTOR*)0x1F800020);
-    VectorNormal((VECTOR*)0x1F800020, (VECTOR*)0x1F800000);
-    *(s32*)0x1F800010 = (x >> 12) & 0x7F;
-    *(s32*)0x1F800018 = -((z >> 12) & 0x7F);
-    if (pTile[1] & 0x80) {
-        *(s32*)0x1F800020 = 0;
-        *(s32*)0x1F800024 = *(s16*)0x1F8000A2;
+    pEdge = pScratch;
+    OuterProduct0(pEdge + 1, pEdge, pEdge + 2);
+    VectorNormal(pEdge + 2, pEdge);
+    pPos = (WorldMapPos*)&pEdge[1];
+    pBase = (WorldMapPos*)&pEdge[2];
+    pPos->x = (x >> 12) & 0x7F;
+    pPos->z = -((z >> 12) & 0x7F);
+    if (pCell->flags & WORLD_MAP_ZONE_CELL_UP_CORNER) {
+        pBase->x = 0;
+        pBase->z = 0;
+        pBase->y = WORLD_MAP_TILE_POS[0].vy;
     } else {
-        *(s32*)0x1F800020 = 0x80;
-        *(s32*)0x1F800024 = *(s16*)0x1F8000AA;
+        pBase->x = 0x80;
+        pBase->z = 0;
+        pBase->y = WORLD_MAP_TILE_POS[1].vy;
     }
-    *(s32*)0x1F800028 = 0;
-    WorldMapInterpolatePlaneHeight((WorldMapPos*)0x1F800010, (WorldMapPos*)0x1F800020,
-                                   (WorldMapPos*)0x1F800000);
-    return *(s32*)0x1F800014 << 12;
+    WorldMapInterpolatePlaneHeight(pPos, pBase, (WorldMapPos*)pEdge);
+    return pPos->y << 12;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80093A5C);
+
 
 s32 WorldMapGetTileValue(WorldMapPos* p) {
     s16 idx;
