@@ -218,7 +218,7 @@ void BattleProjectShadowVerts(RenderRecord* pRecord, u8* pDst) {
     g_BattleShadowPlaneNormal.vz <<= 4;
     func_8008C3A8(pRecord->pVerts, pDst, pRecord->count);
 }
-// PARKED 93.67% (228 bytes vs retail 232, 57 vs 55 insns, frame 40 with vars=8 against retail's 32/0).
+// PARKED 93.67% (228 bytes vs retail's 220, 57 vs 55 insns, frame 40 with vars=8 against retail's 32/0).
 // The residual is the loop ENTRY shape only. Retail computes i = count - 1 in the
 // preheader and js straight to the single bottom test, sharing one
 // sw g_BattlePacketNodeCursor between the preheader and the latch; cc1 duplicates the
@@ -258,6 +258,23 @@ void BattleProjectShadowVerts(RenderRecord* pRecord, u8* pDst) {
 // pData->nodeCount / pNodes / polyCount the same body measures 90.49 at the same 228
 // bytes, because the typed load changes the preheader DAG. BattleQueueNodePrims (the
 // caller) still reads 100.00% with this prototype.
+// Round 663: base re-measured 93.67% / 228 bytes / 57 insns / frame 40 (retail is
+// 220 bytes / 55 insns / frame 32, ra,s1,s0 at 0x18/0x14/0x10).
+// NEW, best structural lead: a GOTO-TEST loop that keeps BOTH source cursor stores
+// (preheader `g_BattlePacketNodeCursor = pNodes;` plus the latch store, with
+// `goto test;` / `test: if (i != -1) goto body;`) reaches retail's EXACT frame 32/0,
+// retail's entry (`j` with `addiu s1,s1,-1` in the slot) AND keeps the body's
+// `lui/lw/nop/addiu` reload of the cursor: 91.36% / 228 / 57, only 2 insns over.
+// Those 2 insns are the preheader store: retail shares ONE store between the entry
+// edge and the latch (a jump-level dedup of two identical `sw $v1,global`), and its
+// preheader load is `lw v1,16(a0)` while every spelling measured here puts pNodes in
+// `$v0` and the latch value in `$v1`, so the two stores are never the same
+// instruction. Moving that store to the last preheader statement re-schedules the
+// load instead: 88.64 / 228 / 57.
+// A phi spelling (loop-carried `u8* pNext`, one store in the shared block) also gives
+// frame 32/0 and retail's entry, but cse forwards pNext into the body's reload and
+// drops retail's 4 reload instructions: 81.80 / 204 / 51.
+// Four runs, no new best; the residual is the shared store, i.e. ROTATED_ENTRY.
 /*
 void func_8008BD70(u8* pData, void* pPacket, void* pUnk, void* pVertices) {
     s32 i;
@@ -281,6 +298,8 @@ void func_8008BD70(u8* pData, void* pPacket, void* pUnk, void* pVertices) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008BD70);
+
+
 
 void BattleInitWorkBlock(WorkBlock* pBlock, WorkData* pData) {
     s32 i;
