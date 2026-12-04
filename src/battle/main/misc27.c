@@ -366,6 +366,7 @@ extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 // retail splits it (lui in the bgez delay slot, addiu %lo after the label), and every spelling here emits
 // the pair adjacent - late inline, above the mflo as a pointer local (96.83/4048), or identical as a
 // scaled-index local. Do not retry the local family on it.
+// ROUND 640 (redo lane): 98.91 pct / retail's exact 4056 bytes / 1014 insns, 841 differing lines (was 98.60 / 4056 / 1014). CASE 97 IS NOW INSTRUCTION-IDENTICAL TO RETAIL apart from registers. Three spellings, all in case 97, each measured on its own: (1) the g_BattleStateWork base is its own statement - 'pSlot = (BattleScriptActorSlot*)g_BattleStateWork;' with the index left inline at the use - and sched1 then puts the 'lui' in the division's bgez DELAY SLOT and the 'addiu %lo' after the label, which is exactly retail's split; the old single '&((BattleScriptActorSlot*)g_BattleStateWork)[INDEX]' form emitted the pair adjacent, late, after the x28 chain. (2) the slot's x is read ONCE into a new 's32 slotX' local and both comparisons use it (retail loads 'lhu v0,0xE' once and reuses it in the slt); inline, the else-if reloaded it and cost an instruction (4060 bytes). Do not go back to 'pSlot->x' once pSlot holds the base: that reads element 0 and is WRONG CODE even where it scores. (3) 'pSpriteData->field_0xA2 = 0' is written AFTER the field_0xA4 store in source; retail's 'sh zero,0xA2(a0)' sits after 'addu a0,s1' and before the jal, and with the old order sched1 pulled it up into retail's nop after 'lh 0x2(a2)' (4052). CASE 97's residual is 7 register rows only: the %hi pair lands in v0 where retail uses a0 ('addiu a0,v0' vs 'addiu a0,a0'), the slot-index chain is v1/v0-mirrored, 'value' is a1 where retail has v1 (so the negu/slt/addu operands mirror), and the two position loads order lhu-then-lh against retail's lh-then-lhu. CASE 86 was re-measured this round and its 'base in its own statement' form is WORSE: it pulls the lui into the 'beqz g_BattleActorArchiveReady' delay slot where retail has a bare nop, 4052 bytes / 1013 insns, so retail builds that pair adjacent after the 'or' and it stays open. Everything below is the round-630/631 record and still applies.
 /*
 void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     u_long scratch[10];
@@ -383,6 +384,7 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     s32 value;
     s32 targetX;
     s32 targetZ;
+    s32 slotX;
     s32 i;
 
     switch (mode) {
@@ -431,19 +433,20 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         pAnimSprite = pSpriteData->pTargetEntitySprite;
         pSpriteData->position.y = (pSpriteData->groundY - 1) << 16;
         value = (s8)pArgs[0] * pSpriteData->scale / 0x1000;
-        pSlot = &((BattleScriptActorSlot*)g_BattleStateWork)[BATTLE_SCRIPT_SLOT_INDEX(pAnimSprite)];
-        if (((BattleSpriteState*)pAnimSprite)->position.xWhole == pSlot->x) {
+        pSlot = (BattleScriptActorSlot*)g_BattleStateWork;
+        slotX = pSlot[BATTLE_SCRIPT_SLOT_INDEX(pAnimSprite)].x;
+        if (((BattleSpriteState*)pAnimSprite)->position.xWhole == slotX) {
             if (!(((u32)pSpriteData->flags_0xAC.flags >> 2) & 1)) {
                 value = -value;
             }
-        } else if (((BattleSpriteState*)pAnimSprite)->position.xWhole < pSlot->x) {
+        } else if (((BattleSpriteState*)pAnimSprite)->position.xWhole < slotX) {
             value = -value;
         }
         targetX = ((BattleSpriteState*)pAnimSprite)->position.xWhole + value;
         pSpriteData->field_0xA0 = targetX;
-        pSpriteData->field_0xA2 = 0;
         targetZ = ((BattleSpriteState*)pAnimSprite)->position.zWhole;
         pSpriteData->field_0xA4 = targetZ;
+        pSpriteData->field_0xA2 = 0;
         BattleActorUpdateFallMotion(pSpriteData);
         break;
     case 95:
@@ -873,8 +876,6 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B3F04);
-
-
 
 
 
