@@ -532,6 +532,18 @@ typedef struct {
 // Unit-preset screen this round (try_flags --all --gcc gcc-2.6.0-psx): BattleRenderActorModel 98.72,
 // BattleCompactOrderingTable 98.65, BattleRelocateBlockPointers 86.26, BattleCreateWorkBlock 95.44, so
 // misc14 is NOT a 2.6.0 unit and Default stands.
+// Round 641 redo: un-parked and re-measured 97.55 / 588 bytes / 147 insns (retail 592 / 148); the diff is
+// unchanged from rounds 566/606 - the whole body is instruction-identical and byte-identical EXCEPT the entry copy
+// chain: retail has 'move t1,a0' + 'move s0,t1' at entry and a third 'move s1,s0' right after the HeapAlloc return,
+// ours has 'move s1,a0' + 'move s0,s1' and no third copy (our $s1 IS the parm pseudo, which is why the prologue save
+// order and the loop-2 'addu v1,v1,s1' sums still line up). One instruction short, so it cannot link.
+// Closed this round, so do not redo: try_flags on this body with the cdk -G0 combination the notes never recorded as
+// measured gives 97.22 (gcc-2.7.2-cdk -O2 -G0 -mcpu=3000), i.e. no better and not retail's size; the Default body
+// stays the park. With rounds 566/606 (six positions for the copy: entry, before/after HeapSetCurrentContentType,
+// after the HeapAlloc return, loop-2 preheader; sources pScript and pCfg; u32 and pointer types) the reachable set is:
+// a copy made before any call MERGES into its source, a copy made after all calls gets a CALLER-saved register ($a0),
+// and retail's '$s1 = $s0' needs a callee-saved home without crossing a call, which this cc1 will not produce.
+// Do not re-run the permuter (rounds 429/455: NONE) and do not re-route without a compiler whose allocator differs.
 /*
 void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
     Misc14AnimCfg *pCfg = (Misc14AnimCfg *)pScript;
@@ -617,6 +629,8 @@ void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
     BattleResetPartAnim(pAnim);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B13C);
+
+
 
 
 
@@ -1051,6 +1065,14 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
 // whole register file to g_BattleDebugSavedSp, and its sibling func_8008BB00 puts the ADDRESS and the value
 // both in $t0 ('lui $t0,%hi(g_BattleDebugSavedSp)' / 'lw $t0,%lo(g_BattleDebugSavedSp)($t0)'), which no cc1 in tools/
 // emits. So the lever's 'suspect the unit preset' branch does not apply and neither does a probe.
+// Round 641 redo: un-parked and re-measured 97.50 / 32 bytes / 8 insns (retail 32 / 8); the ONLY residual
+// is the load temp, retail $t0 against our $v0, at both loads and both stores.
+// Re-measured this round on the cdk -G0 combination the notes never recorded as tried: gcc-2.7.2-cdk --gp -G0
+// gives 76.25 (its at-free store form replaces the lui $at), and gcc-2.6.0 gives 97.5 - the same $v0 body.
+// So the pair of presets is closed too: -G8/2.6.0/2.7.2 land on $v0, cdk -G0 on a different shape entirely.
+// The wall stays the round-606 one: a call-free single-block leaf never reaches global_alloc, local-alloc's
+// scan takes the lowest free general register (every cc1 here starts at $2), and retail's $t0 is the region
+// author's or its allocator's choice. Do not give this function another lane.
 /*
 void func_8008BB1C(Misc14Entry *pSrc) {
     u32 value;
@@ -1061,6 +1083,8 @@ void func_8008BB1C(Misc14Entry *pSrc) {
     g_BattleDebugSavedArg = value;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB1C);
+
+
 
 
 
