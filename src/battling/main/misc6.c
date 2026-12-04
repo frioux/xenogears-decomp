@@ -819,6 +819,17 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EE68);
 //    compile. The indexed body is kept because it is the realistic form (two typed tables, no casts).
 //    Free knob worth keeping: `i = 0;` above the HeapAlloc call makes the counter live across the call and costs
 //    a callee-saved register (77.63 / 212 / 52), so the counter is initialised after the call.
+// round 654 (redo lane): un-parked, re-measured 90.45% / 204 bytes = retail's size / 51 insns, 18 rows, and four
+//    more bodies scored with no new best. The order is NOT source-controlled at all, which the earlier rounds could
+//    only infer: with both pointer inits written INSIDE the loop body (`pFilter = D_80092874; pRecord = D_80091964;`
+//    as the body's first two statements, the round-418/436 "move the invariants into the loop, in source order"
+//    trick) the stream is IDENTICAL to the parked body - `move a2,zero / la a1,D_80091964 / lw a0,D_80092874 /
+//    move a3,v0` - so loop.c emits the symbol `la` first regardless of where the statement sits, and the 90.45.
+//    Also measured: filter as a source pointer local with the record indexed, 85.55% / 208 bytes / 52 insns (the
+//    `la` still first, the filter load then takes $v1, one register short); record as a pointer local with the
+//    filter indexed, 90.45% / 204 / 51 (identical stream); the `do { } while (i < 0x31)` pointer-walk on both
+//    cursors with the filter init written first, 90.10% / 204 / 51 (order unchanged, the latch walks lose their
+//    retail pairing: filter/i/record against ours record/i/filter). Nothing left on this axis: park stays closed.
 /*
 void func_8007EEE8(s32 arg) {
     s32 i;
@@ -840,6 +851,8 @@ void func_8007EEE8(s32 arg) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EEE8);
+
+
 
 
 
