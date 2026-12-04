@@ -793,6 +793,13 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C9EF4);
 // a2 while it is free, so the value's reg is fixed before the loop's own block is reached. The
 // sibling func_801C9EF4's -dg dump (its park note) shows the same pinning.
 // 97.37% was reachable only through an uninitialised-local read (permuter find) - UB, not shippable.
+// ROUND 661 re-parked unchanged: un-parked and re-measured 96.84% / 684 bytes / 171 insns (retail 684 / 171,
+//  50 differing lines), so every number above still holds. ONE NEW SPELLING MEASURED, chasing the UB find's
+//  mechanism (lengthen pMenu's live range above the loop so global-alloc demotes it below the value): case 1
+//  phase 1 with `pMenu = g_Menu->menuUnk2;` hoisted ABOVE the while and the in-loop assignment dropped =
+//  93.15% / 688 / 172, 91 differing lines. gcc keeps the hoisted load (one extra insn), so the range does grow
+//  but the load is no longer inside the loop, which is what retail has; the UB read was free only because gcc
+//  deleted the whole `if`. Direction closed - do not retry a hoisted pMenu load.
 /*
 void func_801CA1D4(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
@@ -1484,6 +1491,13 @@ void MenuSetCellGridPanelState(u_char mode) {
 //   other. Do not re-measure the spellings above; the untried handles are a 2.7.2/cdk screen on the
 //   65-insn indexed body (it has retail's four-save shape) and any construct that makes gcc spill the
 //   out-buffer address instead of allocating it.
+// ROUND 661 re-parked unchanged: un-parked and re-measured 87.03% / 272 bytes / 68 insns (retail 264 / 66); the one
+//  residual is still the cross-call CSE of &outBuf. Confirmed in the asm this round: retail materialises it TWICE
+//  (addiu a1,sp,40 as the decode's arg, addiu a0,sp,40 as the copy base) so it never lives across the jal; this
+//  body forms it once at the inner loop's exit (reorg puts it in the beqz delay slot) and cse2 keeps it because
+//  it sits in a call-saved register, costing the $s4 save/restore pair. No new spelling tried: the twin
+//  (temp3_b func_8001B970) records that (u8*)outBuf and ((u8*)&outBuf[0]) are the same rtx to gcc 2.x, so the
+//  cast direction cannot break that CSE either.
 /*
 void func_801CB184(void) {
     u8 inBuf[0x14];
@@ -1519,6 +1533,8 @@ void func_801CB184(void) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB184);
+
+
 
 
 
