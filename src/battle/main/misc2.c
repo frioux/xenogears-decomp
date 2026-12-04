@@ -288,7 +288,7 @@ void func_80073B64(void) {
                                       g_BattleDisplayState->unk78[i],
                                       g_BattleDisplayState->unkA2);
                 AddPrim(pOT[0] + 4,
-                        (u8 *)((i * 2 + ((s32 *)pOT)[0xC]) * 36 + 0x740 +
+                        (u8 *)((i * 2 + (s32)pOT[0xC]) * 36 + 0x740 +
                                (u32)g_BattleGraphicsWork));
             }
         }
