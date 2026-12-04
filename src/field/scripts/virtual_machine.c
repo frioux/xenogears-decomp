@@ -754,6 +754,13 @@ typedef struct {
 //     relocation, so retail's object proves cc1 folded two SYMBOLS - not reachable from C with two
 //     extern declarations, and this unit's data belongs to splat, so leave it.
 // Presets on this body: cdk 86.82, gcc-2.6.0 86.83, cdk -G0 72.93 (round 558) - no switch reaches retail.
+// ROUND 655, the else branch's single preheader: retail re-forms `&g_FieldActors` before EACH of the two
+// loops (two lui/addiu pairs, 443 insns); this body's `ppFieldActors` local keeps one $s2 live across both
+// (440). Deleting the local and spelling the three uses `&g_FieldActors[i]` (legal - the header has
+// `FieldActor* volatile`) and the cast form `&(*(FieldActor**)&g_FieldActors)[i]` BOTH still emit ONE
+// lui/addiu and score 94.65% / 1760 / 440 with 199 differing lines: loop.c does not re-hoist the address
+// per loop either way, so the missing 2 instructions are not source-reachable from this spelling, and the
+// shared local is the better body.
 // Tried and reverted: a separate pCurActor variable, six declaration orders, a local `j`, an
 // embedded-assignment temp in the six CLUT statements (byte-identical), a non-volatile g_FieldActors
 // (402 insns, hoists the base), cdk / gcc-2.6.0 / -G0 presets.
