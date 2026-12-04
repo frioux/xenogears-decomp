@@ -8,7 +8,8 @@ extern int DMACallback(int id, void (*pCallbackFn)());
 extern void _SendPAD();
 
 /* Best 97.80% (40 bytes = retail 40, 10 insns both; both residuals are hand-asm
-   facts, re-measured and re-probed again this round):
+   facts, re-measured this round: unit flags 97.80, gcc-2.7.2-cdk 97.80,
+   gcc-2.6.0 97.80, same two rows every time):
    - the call target sits in $t1 where cc1 puts $v0; the only differing rows are
      the %hi/%lo pair on g_PadSendHook and the `jalr`.  Retail's `lui $t1` then
      `lw $t1,%lo($t1)` is maspsx's at-free expansion, which ties the %hi base to
@@ -27,18 +28,24 @@ extern void _SendPAD();
      args=20 is unreachable because outgoing args round to 8 (a 5-argument
      prototyped call reports args=24), so there is no vars=4 and no args=20
      spelling; gcc 2.6.0 and 2.7.2-cdk emit the same 0x18 frame with ra at 0x10,
-     so it is not a compiler-version residual either.
-   Both neighbours (func_80040BA4, _remove_ChgclrPAD) are hand-patched asm, an
-   explicit `lui $t1` base is that style, and 0x10-0x13 of retail's frame hold no
-   access at all: treat this stub as asm-origin (levers.md
-   'a-bare-j-tail-call-thunk' is the same class - retail hand asm that no cc1 in
-   tools/ reproduces). */
+     so it is not a compiler-version residual either.  The 4 bytes at 0x10 are
+     also unreachable in principle: a var slot exists only if something reads or
+     writes it, and retail's 0x10-0x13 has no access at all, which is a
+     hand-written frame rather than an allocator choice.
+   Both neighbours (func_80040BA4, _remove_ChgclrPAD) are hand-patched asm, and
+   the two residuals are the same hand-asm idiom seen from two sides: retail's
+   `lui $t1` + `lw $t1,%lo($t1)` is maspsx's at-free expansion of a written
+   `lw $t1,g_PadSendHook` macro (the destination register is the base), and the
+   0x14 ra save is that hand-written 0x18 frame.  So this stub is asm-origin
+   (levers.md 'a-bare-j-tail-call-thunk' is the same class - retail hand asm that
+   no cc1 in tools/ reproduces). */
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_b", _SendPAD);
 /*
 void _SendPAD(void) {
     (*g_PadSendHook)();
 }*/
+
 
 
 
