@@ -974,6 +974,49 @@ void BattleSetActorFlag34(u8 index) {
 // Round 629: 90.08 -> 90.15% / 1224 bytes / 306 insns (retail's exact size), 118 -> 116 differing lines, with one edit: the fill-loop preheader as 'i = 0; pBuf = buf;' instead of 'pBuf = buf; i = 0;' (retail's 'move s0,zero' precedes 'addiu s2,sp,24'). New datum, do not repeat: an empty 'do { } while (0);' barrier after the random-target do/do is 307 insns / 89.74% / 145 lines (it does not re-rank the trio, it adds a branch). Residual unchanged and read as ONE hand-out: the FILL loop's trio already lands retail's way (i=s0, slot=s1, pBuf=s2) but the random-target loop's trio is rotated (retail buf=s1, 0xFF=s2, target=s0; ours buf=s0, 0xFF=s1, target=s2), i.e. the second group re-uses the first group's vacated registers in the other order - lever a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step applies, park on the arithmetic. Plus two reorg items: our 'addiu s0,s0,1' (slot = i++) is emitted before the BattlePairTargetable call where retail puts it in the beqz delay slot, and the trailing wait loop still hoists the 0x2DB test into an entry test.
 // Round 647: re-measured 90.15% / 1224 bytes / 306 insns (retail's exact size), 116 differing lines. Three new measurements, all dead: (1) the random-loop buf read through a 'u8 *pDigits = buf;' local is 306 / 90.15 (116 lines) - the trio rotation is unchanged, so the buf pseudo is not the one that moves; (2) the permuter's best (add a (short) cast to the case-1 slot-mask index, base=2559 best=2394) measures 91.13% but 303 insns / 1212 bytes, i.e. THREE instructions short of retail - it is not a closer body, it is a leaner one, rejected; (3) the fill-loop preheader and the trio order survive every spelling tried. Rotation confirmed as the whole residual: retail hands the random-loop trio target->s0, buf->s1, 0xFF->s2, ours hands buf->s0, 0xFF->s1, target->s2 - all three quotients are floor_log2(1)*1/live = 0, so it is a pure birth-order tie, and closing it needs one of the three to carry a SECOND reference (floor_log2 step) that retail's own 306-instruction stream does not contain. Cdk/preset already excluded (round 629).
 // Round 657: 90.15 -> 92.79% / 1224 bytes / 306 insns (retail's exact size), 116 -> 104 differing lines, with TWO edits that are both SOURCE SHAPE, and the second is a semantic correction - the old body had a condition INVERTED. (a) THE TAIL WAIT LOOP MUST BE AN 'if (cond) { do { body; } while (cond); }', NOT A PLAIN while: retail keeps ONE three-condition test block at the BOTTOM (.L800810F0: lbu 0x2DE / bnez end, lbu g_BattleExitState / bnez end, lbu 0x2DB) that every path JUMPS to, with the body placed before it, so the continue edge is a backward branch. A plain 'while (a && b && c)' makes loop.c ROTATE the loop: ours got an entry test on the LAST condition only plus two tests at the bottom, and interior branches that keep retail's 306 instructions but differ. Writing the entry test as an if around a do-while gives the shared test block (jump-opt merges the two identical tests) and closes the whole tail: 90.15 -> 92.59. (b) THE THIRD CONDITION IS '== 0', NOT '!= 0': retail's tail ends 'lbu v0,0x2DB(v1) / beqz v0,.L800810E8' and .L800810E8 IS the BattleUpdateFrame body, so the loop CONTINUES while 0x2DB is zero - the old body (and the note above) had the sense inverted, and with the do-while shape that surfaced as one differing branch (bnez vs beqz). 92.59 -> 92.79. (c) MEASURED DEAD: case 2's row index in its own local ('row = info[1] + 0x16', the round-641 per-loop-local lever) is 106 lines / 92.00, so the shared 'i' stays. Residual, all allocation/scheduler: the random-target trio rotation is unchanged (retail buf=s1 0xFF=s2 target=s0, ours s0/s1/s2 - see the round-647 note, birth-order tie); case 1's block hoists 'move s4,zero' (ret = 0) to the top and leaves 'move a0,s1' in the func_800877E0 delay slot where retail has ret=0 in the slot and the a0 copy at the block head; case 2's 'info[1] + 0x16' lands in s0 where retail keeps it in v0 ('addiu v0,v0,0x16'), which is the same tie from the other side.
+// PARKED 94.85% (1224 bytes = retail's EXACT size 0x984, 306 insns, 84 differing
+// lines) - round 667, up from the 92.79 body. Three edits, all SOURCE SHAPE:
+//   (a) case 1's call result goes through a u16 local: 'mask = BattleSlotBitMask(...)'
+//       then 'pQueue = g_BattleCommandQueue;' and '*(u16 *)(g_BattleCommandRecords +
+//       pQueue[0x2DA] * 0x48) = mask; pQueue[0x2DA]++;'. The old body kept the call
+//       inside the records-store statement, so pQueue was live ACROSS the call and the
+//       base took callee-saved $s0; extracting it makes the post-call base a
+//       caller-saved $a1, exactly retail's 'lui a1 / lw a1 / lbu a0,730(a1)' block.
+//       92.79 -> 93.82 (but 309 insns, +2 over retail).
+//   (b) THE SAME LOCAL MUST ALSO BE LIVE BEFORE THE CALL: 'pQueue = g_BattleCommandQueue'
+//       above the mask-table store, that store indexed pQueue[0x2DA], the call's argument
+//       '(pQueue + idx)[0x3C]', and a SECOND assignment 'pQueue = g_BattleCommandQueue;'
+//       after the call. Retail shares one base ($a0) across the mask store and the call
+//       argument and reloads after the call; writing the pre-call statements over the
+//       plain global instead gives a second 'lui/lw' pair (that is the 309-insn body).
+//       With the double assignment: 93.82 -> 94.81 at retail's exact 1224 bytes.
+//   (c) an empty 'do { } while (0);' barrier AROUND the random-target do/do (inside the
+//       if arm, never inside a loop body) re-ranks the trio: 94.81 -> 94.85 and 88 -> 84
+//       differing lines. Measured worse on the same body and DO NOT REPEAT: the same
+//       barrier around the whole if arm (93.48, 186 lines, 1232 bytes, saves $s5) and
+//       'target = arg0 & 0xFF;' hoisted above the fill loop (93.59, 148 lines, 1232
+//       bytes) - both grow the frame.
+// MEASURED, NOT KEPT: 'pQueue += idx;' instead of '(pQueue + idx)[0x3C]' gives retail's
+// in-place 'addu a1,a1,s2' and 95.30%, but 305 insns / 1220 bytes - ONE instruction
+// short of retail's 0x984, so that body can never link.
+// MEASURED, NOT KEPT: 'ret = 0;' moved AFTER the func_800877E0 call (retail's
+// 'move s4,zero' is in that jal's delay slot) is 94.42% / 1224 bytes / 306 insns with
+// 80 differing lines - fewer rows, lower objdiff; both are 306 insns, so a later round
+// may pick whichever rotation it can close.
+// STILL OPEN, all allocation/scheduler, in declining size:
+//   (i) the random-target trio is rotated (retail buf=s1 0xFF=s2 target=s0, this body
+//       s0/s1/s2); the barrier moved 4 rows and not the map, so the round-647 reading
+//       (three quotient-0 allocnos = birth-order tie) stands.
+//   (ii) the fill loop's 'addiu s0,s0,1' sits before the BattlePairTargetable call where
+//       retail has it in the beqz delay slot, and this body fills that slot with
+//       'slti v0,s0,11'.
+//   (iii) case 1's base is $a1 where retail has $a0, and the call argument is
+//       'addu v0,a1,s2' where retail destroys the base in place ('addu a0,a0,s2').
+//   (iv) case 2 keeps 'info[1] + 0x16' in callee-saved $s0 where retail keeps it in
+//       $v0, and the row/cost products land in the mirrored registers.
+//   (v) the fill setup emits 'li s0,0xa' before 'li v1,0xff'; retail is the reverse.
+// Preset leg (measured in an earlier round, not re-run): gcc-2.6.0 96.34 but it drops
+// BattleFindMinValueOtherSlot to 99.69 and BattleSetActorFlag34 to 97.00; cdk 85.02.
 /*
 void func_80080C94(u8 arg0) {
     u8 info[8];
@@ -987,6 +1030,7 @@ void func_80080C94(u8 arg0) {
     s32 i;
     s32 slot;
     s32 target;
+    u16 mask;
 
     BattleUpdateFrame();
     for (i = 0xA; i >= 0; i--) {
@@ -1008,9 +1052,11 @@ void func_80080C94(u8 arg0) {
         target = arg0 & 0xFF;
         do {
             do {
-                g_BattleTargetSlot = buf[GameRandomByteRange(0, 0xA)];
-            } while (g_BattleTargetSlot == 0xFF);
-        } while (g_BattleTargetSlotRead[0] == target);
+                do {
+                    g_BattleTargetSlot = buf[GameRandomByteRange(0, 0xA)];
+                } while (g_BattleTargetSlot == 0xFF);
+            } while (g_BattleTargetSlotRead[0] == target);
+        } while (0);
     }
     BattleInitSlotRowsForActor(arg0, g_BattleTargetSlot);
     idx = arg0 * 0x40;
@@ -1024,10 +1070,11 @@ void func_80080C94(u8 arg0) {
         if (g_BattleActorCharIds[arg0] != 4) {
             g_BattleCommandCodes[g_BattleCommandQueue[0x2DA] * 0x48] = arg0;
             g_BattleCommandSlotIds[g_BattleCommandQueue[0x2DA] * 0x48] = 0xFD;
-            *(u16 *)(g_BattleCommandSlotMasks + g_BattleCommandQueue[0x2DA] * 0x48) = 0;
             pQueue = g_BattleCommandQueue;
-            *(u16 *)(g_BattleCommandRecords + pQueue[0x2DA] * 0x48) =
-                BattleSlotBitMask((g_BattleCommandQueue + idx)[0x3C]);
+            *(u16 *)(g_BattleCommandSlotMasks + pQueue[0x2DA] * 0x48) = 0;
+            mask = BattleSlotBitMask((pQueue + idx)[0x3C]);
+            pQueue = g_BattleCommandQueue;
+            *(u16 *)(g_BattleCommandRecords + pQueue[0x2DA] * 0x48) = mask;
             pQueue[0x2DA]++;
         }
         if (g_BattleSlotFlags[arg0 * 8] == 0) {
@@ -1073,5 +1120,7 @@ void func_80080C94(u8 arg0) {
     D_800C204C = 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_80080C94);
+
+
 
 
