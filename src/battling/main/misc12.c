@@ -253,6 +253,19 @@ s32 BattleSetFlag10000IfAllSlotBitsSet(void) {
 // ROUND 610 re-measure: confirmed 86.96% at retail's exact 184 bytes / 46 insns. The only
 // residual is the four-store cluster's position, which lever.py h-sched2 shows is sched2's
 // choice, not the source's.
+// ROUND 639 re-measured from the un-parked body: still 86.96% at 184 bytes / 46 insns, and
+// the store cluster is not source-movable. Eleven spellings, all giving this same store
+// layout (each `sw` hoisted to right after the NEXT field's `and`): the bitfield body below,
+// the global declared `BattleOptionBits` and assigned directly, per-statement casts, the five
+// assignments as one comma expression, two locals (a u32* then the cast), an empty
+// `do { } while (0);` between the matchCount and difficultyLevel assignments, and a
+// `do { } while (0);` around the first four (that one also loses the delay-slot mask hoist,
+// so it is worse). Five raw-mask memory assignments through a `u32*` collapse the whole chain
+// into one register. Presets on this body: unit flags 86.96, gcc-2.6.0 86.96, cdk 84.13,
+// -O1 37.78. First differing hunk is the `sw $a2` our build places after `and a1,a2,a1`;
+// retail parks it (with $a1/$a0/$v1) after the last chain `and t0,v1,t0`, i.e. retail's sched2
+// holds the four dead stores ~3 slots from the block end where ours lets each go at its own
+// chain position.
 
 /*
 void func_80088A40(void) {
@@ -269,6 +282,7 @@ void func_80088A40(void) {
     pFlags->difficultyLevel = g_BattleDifficultyLevel & 7;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088A40);
+
 
 void BattleApplyOptionWord(void) {
     u32 flags;
