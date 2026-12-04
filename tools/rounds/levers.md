@@ -5150,3 +5150,17 @@ try: store order sched2 hoist displaced store statement position
 
 - id: a-do-while-barrier-around-a-group-reorders-the-callee-saved-hand-out | keywords: regalloc, callee-saved, swapped, tie, barrier, do-while, block, rotation, allocno, priority
   **A ROTATED CALLEE-SAVED HAND-OUT (same instruction stream, same size, only the `$s` names differ) IS NOT AN ARITHMETIC WALL: cc1's global-alloc priority `floor_log2(n_refs) * n_refs / live_length` is computed per basic block, so a `do { } while (0);` placed AROUND a statement group inside an `if` arm - not between two statements - changes the block CFG and re-ranks the allocnos, and that alone closed a four-register rotation** (round 660, menu/main/misc8_r2 func_801D9F98, XenoMenu260 = gcc-2.6.0: 99.65 -> 99.98% at retail's exact 1296 bytes / 324 insns, 38 -> 2 differing lines). The `-dl`/`-dg` read had proved that `result` (7 refs / 191 insns, prior 0.0733) must overtake the loop's const 1 (9 / 282, 0.0957) and stringSet (7 / 155, 0.0903) to take `$s1`, and no declaration order, type or spelling moved it; wrapping `if (g_MenuOverlayIndex != 0) { result = 0; }` in the barrier gave every allocno retail's register (s0 active, s1 result, s2 const 1, s3 stringSet, s4 firstRun, s5 const 2) with the instruction stream unchanged. So before parking a rotation, put a `do { } while (0);` around the `if` group nearest the allocno that is out of place - and re-measure, because the same barrier AROUND the enclosing block instead of the inner `if` moved two stores into `$v0`/`$v1` and broke the whole hand-out. Companion measurement on the same function: the residual one-instruction difference (`sb s0,0x338` against retail's `sb s1,0x338`) is cse replacing a QI constant-1 store with a store from the first QI-mode register known to hold 1 (`active`), and it is NOT reachable by spelling the value (`= result`, `= (u_char)result`, `= active`, `= firstRun`, `= result & 0xFF` all measured identical).
+
+## appendix: a CONST_INT local cannot buy retail's constant-in-a-callee-saved-register, round 660
+
+menu/main/misc3 func_801CBD90 (XenoMenu260 = gcc-2.6.0, parked 90.71%). Retail keeps
+MENU_SLOT_NONE (0xFF) in register 30 across the whole loop - `li s8,0xff` once in the loop
+preheader, used at six sites (two word compares, two word stores, two byte stores) - and that
+single register is 24 of the 28 bytes the body is short. Three spellings of a source local
+compile BYTE-IDENTICAL to the six literals: `u_char none`, `s32 none` (both declared and
+assigned after the call that precedes the loop), and the same assignment moved to the TOP of
+the loop body, where loop.c would have a movable to hoist into the preheader. cse folds a
+CONST_INT into every use whatever the local's type or block, so a constant-in-a-register
+residual is not reachable this way and a body that rematerialises `li` at each site should
+not spend further runs on the local's declaration; the value retail shares must be one cse
+cannot see through.
