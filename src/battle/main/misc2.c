@@ -217,7 +217,7 @@ Tried and measured, do not repeat: the old base-first `g_BattleGraphicsWork + of
 // NEXT LANE'S LEAD that survives: the 74-line 'constant last' variant is the one to build on; its loop 3/loop 6 s-register ties are unchanged (off=s1 vs retail's off3=s2 in loop 3), so the tie is NOT a consequence of the constant placement - attack the tie itself (retail gives the q(0)-initialised accumulator the LOWER register in both loops even though its ref count is equal, so gcc 2.6's priority here is not n_refs alone).
 // Round 641: 90.70% / 804 bytes / 201 insns = retail's exact size and count, 72 differing lines. NEW WIN THIS LANE: giving every loop ITS OWN offset local (listOfs / spriteOfs+panelOfs / statOfs / slotPanelOfs+slotListOfs+slotIdOfs) instead of one shared 'off'/'off3'/'off2' took 89.56 -> 90.47 and 92 -> 86 differing lines: loop 3's s1/s2 tie closed (retail's off=s2, +0x1E4=s1), because a shared pseudo spans the whole function and loses gcc 2.6's priority contest. DECLARATION + for-init ORDER of the last loop's three locals decides its hand-out: written slotPanelOfs, slotListOfs(0x818), slotIdOfs gives retail's exact s3=slotPanelOfs / s2=0x818 / s1=slotIdOfs (72 lines, 90.70); written slotListOfs-first gives s1=0x818 (86 lines, 90.47). The same order trick did NOT move loop 3. Remaining residual (one root): every address with a CONSTANT in the integer sum folds to (gfx + idx) + const where retail has (idx + const) + gfx - loops 1 and 6's AddPrim ('addiu a1,2312' on the index register, 'addu a1,a1,v0' in the jal slot) and loop 3's case-arm bases ('addu a0,s1,s3' then '+a3'). Everything else is caller-saved ties (v0/v1/a0-a3) and per-loop increment placement.
 // 93.72% / 804 bytes / 201 insns = retail's exact size and count (0x4074..0x4398), frame 0x30, saves ra+s0-s4 exact.
-// NEW THIS LANE, 90.70 -> 93.72 (72 -> 38 differing lines) with two levers, both measured:
+// NEW, 90.70 -> 93.72 (72 -> 38 differing lines) with two levers, both measured on this body:
 // (1) INCREMENT PLACEMENT: retail increments each offset accumulator BEFORE the `i++` in all four
 //     strided loops (loop 2 `addiu s1,s1,800` then `addiu s0,s0,1` in the jal slot; loop 3
 //     spriteOfs then i then panelOfs; loop 4 statOfs then i; loop 6 slotPanelOfs then i then
@@ -236,9 +236,11 @@ Tried and measured, do not repeat: the old base-first `g_BattleGraphicsWork + of
 // last two ops swap, so the `addiu` lands in the jal slot where retail has the `addu`).
 // Loops 1 and 6 const-OUTER plus loop 6 const-INNER measures 48 lines / 93.85: objdiff's fuzzy
 // percentage is not monotone, so keep this 38-line body and read the instruction diff.
-// DEAD this lane (each measured, do not repeat): the index+const sum in its own `s32 primOfs`
-// local before the address (90.11, gcc folds it away and hoists the gfx load); `(u32)gfx +
-// (idx*0x10 + CONST)` written base-first (92.05); flipping loop 3's `p` base to
+// DEAD, each measured on this body, do not repeat: `(u16)` around the inner `(idx*0x10 + CONST)`
+// sub-sum (z-a-u16-cast-on-a-sub-sum pins a constant only when a narrow STORE truncates it; used as
+// a call argument it costs an `andi` - 203 insns / 812 bytes / 92.94); the index+const sum in its
+// own `s32 primOfs` local before the address (90.11 - gcc folds it away and hoists the gfx load);
+// `(u32)gfx + (idx*0x10 + CONST)` written base-first (92.05); flipping loop 3's `p` base to
 // `(u32)g_BattleGraphicsWork + panelOfs` (byte-identical); const-INNER for loops 1 and 6 only
 // (56 lines). PRESET screen closed again: gcc-2.7.2-cdk 83.12, -G0 93.27 identical, -O3 93.27
 // identical - XenoLibrary 2.6.0 is right and the fold is not an option artefact.
@@ -246,11 +248,10 @@ Tried and measured, do not repeat: the old base-first `g_BattleGraphicsWork + of
 // across the switch and reuses it in both case-arm delay slots (ours reloads gfx per arm). That is
 // a consequence of the same fold - whichever side the constant lands on is the side that must be
 // re-derived per arm - so it should close with it, not separately.
-// ALSO this lane: loop 6's ctx read is now `(s32)pOT[0xC]` (g_BattleCurOT is `u8 *[]`) instead of
+// ALSO: loop 6's ctx read is now `(s32)pOT[0xC]` (g_BattleCurOT is `u8 *[]`) instead of
 // `((s32 *)pOT)[0xC]`, byte-identical.
-// Against a naive `for(...; i++, ofs += S)` the trailing-statement form is NOT a texture change:
-// re-measure with diff_func before believing any earlier "decl-order/for-init order is
-// byte-identical" note above, several of those were taken on the shared-`off` body.
+// The trailing-statement increment form is the one to keep in mind for any strided battle loop whose
+// offset accumulator and counter land in each other's slots.
 /*
 void func_80073B64(void) {
     s32 i;
