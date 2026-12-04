@@ -1101,6 +1101,23 @@ s32 SpriteAnimPackageGetFrameCount(u16* pFlags) {
 // puts tileY's sllv there), the work-buffer store (retail re-forms the address
 // through $at, one instruction LONGER than our base reuse), and the $s5/$s6/$s7
 // rotation closed by the round-496 -da -dl -dg arithmetic.
+// ROUND 650 (redo lane): 94.71% / 844 bytes = retail's EXACT 211 instructions, 129 differing
+// lines (was 93.76 / 844 / 131 at the parked body). FIX THAT LANDED: the sibling
+// func_8001F1D4's round-649 arm order, i.e. the else arm sets texXPrev = 0; texX = texXPrev;
+// width--; (retail's order - it was width-- first, which coded the pair swapped). The texX
+// block is now instruction-identical to retail.
+// Measured dead this round, one scored run each: hoisting both flip tests into locals
+// (flipX = (spriteFlags >> 3) & 1; flipY = (spriteFlags >> 4) & 1; used as if (flipX)/if (flipY))
+// -> 210 insns / 840 bytes / 93.73%, one SHORT (gcc CSEs the two shifts into one register and
+// drops the second srl).
+// RESIDUAL (unchanged, all of it registers + two schedule spots): the // rotation
+// (retail z=s5 pSpriteData=s6 i=s7, this body pSpriteData=s5 i=s6 z=s7) closed by the round-496
+// -da -dl -dg priority arithmetic; the flip block's flags load delay slot (retail puts tileY's
+// sllv there and the second srl 0x4 in the beqz slot, this body leaves a nop and puts the sllv
+// in the beqz slot - sched2, source position measured dead both ways); the loop head's
+// work-buffer store (retail re-forms the address through $at, one instruction LONGER than this
+// body's base reuse, which is what balances the flip block's extra nop); and the texY/texHeight
+// hand-out (retail texY=t0 texHeight=a3, this body the reverse).
 /*
 void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
@@ -1227,9 +1244,9 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
             if (texXPrev >= 0) {
                 texX = texXPrev;
             } else {
-                width--;
                 texXPrev = 0;
                 texX = texXPrev;
+                width--;
             }
         }
         pPrim->u1 = texX + width;
@@ -1245,6 +1262,8 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE88);
+
+
 
 
 
