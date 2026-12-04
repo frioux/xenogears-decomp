@@ -1417,6 +1417,18 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B2F0);
  *  - preset screen `try_flags.sh ... func_8002B2F0 --gp -G0`: 94.29, so this unit's
  *    -G8 is right.
  *
+ * ROUND 664 (family-leader lane, this clone) re-measured the body below unchanged at
+ * 97.47 / 736 / 184 and closed the last untried direction, the loop SHAPE: a
+ * `while (i < count) { ...; i++; }` spelling emits byte-identical output (97.47 / 736
+ * / 184), so the loop head is not reachable from C either. The then-block was also
+ * re-read against retail memory-op by memory-op and it already agrees (id read,
+ * state store, id read, write-pointer load, id store, next-id store), which leaves
+ * exactly three deltas in the whole function: the loop head's `addiu`/`move` order,
+ * which `li` fills the `beq` slot, and where the sector-offset `sll` lands. All three
+ * are sched2/reorg decisions on identical RTL, so the C is final: func_8002B2F0 and
+ * func_8002B5D0 (instruction-identical, twin_for 1.000) are both closed by the two
+ * ceilings below. Do not spend another lane on this family's source.
+ *
  * void func_8002B2F0(u_char status) {
  *     int entryIndex;
  *     ArchiveStreamFileSectionHeader* pCurrent;
