@@ -2175,6 +2175,15 @@ extern MATRIX D_800AFC30;
 // barrier removed = 94.54 / 1800 / 123 (it also hoists the t2 base load into $3); (3)
 // CompMatrix((MATRIX*)((u8*)ppActorSlots - 0x6C), ...) in the rotate block = 96.22 / 452 / 111,
 // instruction-identical, and it is unreal C so it was dropped. Do not re-run these three.
+// R643 re-measure: body is 96.22 / 1808 / 452 against retail 1804 / 451; the one extra
+// instruction is still the rotate block's nop. Dropping the t1-to-t2 barrier again
+// localises the mirror case: 94.54 / 1800 / 450, and the instruction that goes missing
+// there is retail's load-delay nop after 'lw v0,%lo(g_FieldActors)' in the t1 group,
+// because the t2 base pair (lui v1 / lw v1) moves up into that slot. So the barrier buys
+// exactly that nop and costs retail's in-slot 'addiu a0,s2,-0x6C': with the barrier the
+// addiu lands after the t2 base load, where reorg cannot pull it back because the t2
+// 'lw v1,g_FieldActors' defines the register the delay slot would need. One instruction
+// either side of retail, no spelling found this round.
 /*
 s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight, VECTOR* pNormal) {
     FieldPolyCheckScratch* pScratch;
@@ -2333,7 +2342,6 @@ setMatrices:
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80083288);
-
 
 
 
