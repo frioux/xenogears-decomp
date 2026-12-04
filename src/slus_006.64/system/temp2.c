@@ -1375,6 +1375,10 @@ void ResourceHelperGetTexCoords(MenuResourceDirectory *dir, u32 index,
 // by that same first mult, i=0 in the declaration), so move those three definitions, not the declarations: e.g. give i its initial value inside the loop preheader, or take
 // the scale truncation out of the division expression, and re-measure which slot moves. Already dead, do not repeat: permuter 3 min base=30 best=30 on the 36-line body;
 // gcc-2.6.0 86.06, cdk -O3 97.55, -G0 does not compile; u16/s32 spellings of the shadows and of x0/x1; one-iteration do-while preheader (94.97).
+// Round 658 re-measured the live (un-parked) body: 99.90% / 888 bytes / 222 insns = retail's exact size and count, 24 differing lines. NOTE the 97.55% notes below are STALE (they claim retail is 688 bytes / 172 insns; expected/asm says 888 / 222) - this body is the reference.
+// Residual 1: the slot order among the three spilled pseudos {i, scale, nX} - retail i=0x34, scale=0x38, nX=0x3C; ours nX=0x34, i=0x38, scale=0x3C. The six 4-byte spill slots 0x30..0x44 are pDirent, then these three, then offset(0x40)/pPrims(0x44) - the last two are retail's and stay put. Every other instruction, register and displacement is retail's.
+// The assignment is NOT stream order (the three stores already come out i, scale, nX as retail has them) and NOT declaration order (i is the last declaration but sits in the middle). Measured this round, all dead: 's32 i;' + 'for (i = 0; ...)' is slot-identical (nX/i/scale unchanged) at 98.93%; 's32 i = 0;' declared FIRST (before localX) turns i into an EXPAND-TIME local at 16(sp), pushes every later slot AND the four u16/u8 locals up by 8 and gives a 0x78 frame against retail's 0x70 (so the four locals of 0x10..0x28 + a first-declared i are the expand-time group and declaration order owns THOSE slots; the three in question are reload spills); permuter 3 min / 743 iterations from this body: base=10 best=10, nothing.
+// Residual 2: one sched1 swap in the entry block - retail loads y (lhu t1,132(sp)) before scale (lhu v1,136(sp)), ours the reverse; the rest of that block is instruction-identical.
 /*
 s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, u16 x, u16 y, u16 scale, u8 mirrorX, u8 mirrorY) {
@@ -1499,6 +1503,8 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
     return pDirent->count;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_800263E4);
+
+
 
 
 
