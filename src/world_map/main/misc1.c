@@ -1668,6 +1668,31 @@ extern u16 D_8009C750[];
 // pair) = 83.49%, 204 insns / 816 bytes - a HIGHER fuzzy score but structurally farther: it folds
 // the +0x50 base into a second symbol (D_8009C7A0), emits one `lui $at; addu $at,$at,v0` store and
 // grows the frame to 72, so objdiff's percentage is not monotone here.
+// An array alias of the rotation angle, so cc1 holds its address in a register: a read of the
+// scalar `g_WorldMapViewRotationY` is rematerialised as lui/addiu at each use.
+extern volatile u16 g_WorldMapViewRotationYWords[] __asm__("g_WorldMapViewRotationY");
+
+// ROUND 644 (redo lane, was 80.23): best 87.81% - 812 bytes / 203 insns = retail's EXACT size and instruction count, 124 differing lines that are one
+// caller-saved register PERMUTATION plus three shape rows. Body: the four uv store pairs as chained assignments with the
+// index read once per pair through *(volatile s32*)&g_WorldMapPrimPacketIndex (that is what gives retail's four reloads),
+// uv |= 0x3F00 / uvFlip |= 0x3F00 between pairs 3 and 4 (that is what gives retail's per-pair `move` copy for pair 1 and
+// the in-place chain), and the rotation angle read through an ARRAY ALIAS
+// (`extern volatile u16 g_WorldMapViewRotationYWords[] __asm__("g_WorldMapViewRotationY")`) instead of the scalar, which
+// is what made cc1 hold its address in a register across the whole uv block (retail: `la t2` at the top, `lhu a3,0(t2)`
+// ... `lhu v0,0(t2)`) - that single change moved the body 84.09 -> 87.81 and closed the 8-byte/1-insn gap.
+// RESIDUAL, all one hand-out: retail {t2 rotYaddr, t0 base, a3 uv, t1 uvFlip, a2 copy}; this body {t0, a3, a2, t3, t2}
+// over the same six call-clobbered registers, our index in t1 where retail uses v1/v0, plus (a) pair 2's `move a2,t1`
+// copy missing (ours stores the uvFlip register twice), (b) uvFlip|0x3F00 folds to `ori X,a2,0x3f80` off uv where retail
+// does the two-step `ori t1,t1,0x3f00` - the fold keeps uv live past pair 3 and that is what stops uv's own `|= 0x3F00`
+// from being the in-place `ori a3,a3,0x3f00` retail has, and (c) `move s1,zero` sits in the prologue where retail has it
+// in the RotMatrixYXZ delay slot (ours a `nop` there).
+// MEASURED THIS ROUND, do not re-derive: 2.6.0 = 78.17, 2.7.2 -O3 = 84.09, cdk = compile-fail (all on this body);
+// 4-value (no |=) pair 3/4 = 80.34 / 808 bytes; separate i = 0; nOffset = 0; before the loop = byte-identical; naming the
+// pair value in a shared `u16 u` temp (to force the second `move`) = byte-identical; moving `*(u16*)0x1F800004 = 0;`
+// above the uv block = byte-identical. The PERMUTER CANNOT BE USED: permute.sh rejects the base with 'conversion to
+// non-scalar type requested' (the array alias decl), so the remaining knob is hand spelling only.
+// Also: our `addiu v0,s2,88` against retail's `addiu v0,s2,%lo(D_1F800058)` is the same bytes after linking
+// (lever a-constant-derived-address-folds-into-a-live-high-half), not a residual.
 /*
 void func_80073B04(void) {
     WorldMapProjectionScratch* pScratch;
@@ -1682,20 +1707,22 @@ void func_80073B04(void) {
     u16 uvFlip;
     s32 nIdx;
 
-    uv = (g_WorldMapViewRotationY >> 2) & 0x7F;
+    uv = (g_WorldMapViewRotationYWords[0] >> 2) & 0x7F;
     uvFlip = uv | 0x80;
     nIdx = *(volatile s32*)&g_WorldMapPrimPacketIndex;
     D_8009C750[nIdx * 0x14] = D_8009C750[nIdx * 0x14 + 0x28] = uv;
     nIdx = *(volatile s32*)&g_WorldMapPrimPacketIndex;
     D_8009C750[nIdx * 0x14 + 4] = D_8009C750[nIdx * 0x14 + 0x2C] = uvFlip;
+    uv |= 0x3F00;
     nIdx = *(volatile s32*)&g_WorldMapPrimPacketIndex;
-    D_8009C750[nIdx * 0x14 + 8] = D_8009C750[nIdx * 0x14 + 0x30] = uv | 0x3F00;
+    D_8009C750[nIdx * 0x14 + 8] = D_8009C750[nIdx * 0x14 + 0x30] = uv;
+    uvFlip |= 0x3F00;
     nIdx = *(volatile s32*)&g_WorldMapPrimPacketIndex;
-    D_8009C750[nIdx * 0x14 + 0xC] = D_8009C750[nIdx * 0x14 + 0x34] = uvFlip | 0x3F00;
+    D_8009C750[nIdx * 0x14 + 0xC] = D_8009C750[nIdx * 0x14 + 0x34] = uvFlip;
     pScratch = (WorldMapProjectionScratch*)PSX_SCRATCH;
     *(u16*)0x1F800004 = 0;
     pScratch->viewRotation.vx = 0;
-    *(u16*)0x1F800002 = *(volatile u16*)&g_WorldMapViewRotationY;
+    *(u16*)0x1F800002 = g_WorldMapViewRotationYWords[0];
     RotMatrixYXZ(&pScratch->viewRotation, (MATRIX*)0x1F800038);
     *(s32*)0x1F800054 = 0;
     *(s32*)0x1F800050 = 0;
@@ -1721,6 +1748,8 @@ void func_80073B04(void) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80073B04);
+
+
 
 
 
