@@ -452,6 +452,22 @@ s32 GfxProjectQuadBanks(Temp2RenderBlock* pBlock, SVECTOR* pFrom, SVECTOR* pTo,
 // copies); declaration order height-before-width byte-identical; '(s16)((u16)unk328 - col)'
 // byte-identical. The remaining lever is the same one three lanes have now failed to move: the
 // clamp arm's copy is an allocno/coalescing artifact of the HImode truncation, not a spelling.
+// Round 664 redo lane: re-measured live at 95.78% / 1092 bytes / 273 insns (retail 1096 / 274);
+// the park stands. Two facts this lane added, both closing a route instead of opening one:
+// (1) the store-tail rotation is NOT statement order: mapping all eighteen stores of retail's block
+// onto the 0x28-byte record (pPrim = s4+0x16, so x0 x1 x2 y2 x3 y3 at +8/+16/+24/+26/+32/+34 and
+// y0 y1 at +10/+18, u/v at +12/+13, +20/+21, +28/+29, +36/+37, tpage at +22) gives EXACTLY the park's
+// statement order x0 x1 x2 y2 x3 y3 u0 y0 y1 v0 u1 u2 v1 u3 v2 v3, so the rotation comes from width
+// being homed in a0 and destroyed by its own addu a0,a0,v1; do not spend a lane reordering stores.
+// (2) MEASURED DEAD, do not repeat: the conditional-expression spelling
+// 'width = (unk328 < col16 + (s16)width) ? (u16)unk328 - col : width;' is 94.35 / 1100 / 275 insns:
+// it wraps the out-of-line arm in a j and pays a DOUBLE copy (subu v0,v0,s3 / move v0,a2 / move a2,v0),
+// so the ternary shape makes the HImode store cost two moves where the if-arm ties the subu straight
+// into the home and costs none. The missing copy is therefore an if-arm-only tie: this same compiler
+// emits it for 'width = 0x100 - u' in the non-clamp arm of this very body (move a2,v0) and folds it
+// only in the clamp arm.
+// RESIDUAL, one line: the clamp arm's 'move a0,v0' plus width's home a2-vs-a0, which is what rotates
+// mfhi a1/v1, the two sll/sra narrowing sites and the store tail behind it. Four lanes, all spelling.
 /*
 void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
                    u_long* pOT, s32 bank) {
@@ -541,6 +557,8 @@ void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_r1", func_800278F8);
+
+
 
 
 
