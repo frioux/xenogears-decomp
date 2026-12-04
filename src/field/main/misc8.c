@@ -115,6 +115,23 @@ extern int rand(void);
 // address derivation where retail puts it after it. The same source order produces
 // both shapes, so these are allocator / sched2 numbering, not statement order.
 // No permuter run this round: the lane rule allows one only at 99% or better.
+// ROUND 653 redo lane: the parked body re-measures 85.56 / 1228 / 307 / 173, so the
+// note is not stale. Three new measurements:
+// (1) the .vy+.vz PAIR block reproduces at 83.95 / 1232 / 308 / 174 - retail's EXACT
+// size, so the byte count is reachable, but its .vx chain gains load-delay nops
+// retail does not have (the block stops the pipelining the plain triple gets).
+// (2) flags order A (0x10, three ANDs, 0x12) is the FIRST body that materialises the
+// prologue masks in retail's order - 0xFFFCFFFF, 0xF007FFFF, 0xFFF801FF, 0xF003FFFF -
+// with no per-pair register swap, and it has the fewest differing lines of any body
+// measured (152) at 83.44 / 1224 / 306. Its 2-instruction deficit is now located
+// exactly: ONE is retail's SECOND `lw a0,300` for the 0x12 clear (ours forwards the
+// value already live from the 0x12C_0 clear and stores once), ONE is the loop
+// preheader `move s1,s2` - retail's two bivs share the base sp+0x18 (normals +16 off
+// it, points +8 off it with 0x40 added at the store), while ours bases the points
+// biv at sp+0x58, so gcc never forms the second biv.
+// (3) the obvious way to force that second biv, a walking `VECTOR* pNormal` local in
+// the loop (arg and normal zero-stores through it, points still indexed), costs 3 and
+// is dead: 84.05 / 1240 / 310 / 212.
 /*
 void func_80080A74(int actorIndex) {
     ActorData* pActor;
@@ -259,6 +276,8 @@ void func_80080A74(int actorIndex) {
     } while (0);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80080A74);
+
+
 
 
 /* 82.88% (1228 bytes against retail's 1232, 307 insns against 308; frame 0xA0
