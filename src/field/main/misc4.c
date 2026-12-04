@@ -96,6 +96,16 @@ extern s32 g_FieldPartyModelLoadState;
 // Body below is the only C-expressible shape that reaches 148 bytes: 'nSyncStatus = ArchiveDataSync(); nResult = -1;' then four 'if (guard) goto done;' and 'done: return nResult;' (the -1 store must be unconditional and before the test, which is what forces the copy at all).
 // Measured this round, all 144 bytes / 36 insns: the if-else-if chain 90.68, 'if (nSyncStatus != 0 || g1 || g2 || g3) return nResult;' 78.38 (gcc propagates the constant into every arm, 5 li's, and flips guard 1's and guard 5's polarity). 's32 nResult = -1;' at declaration with the same goto body: 77.27% / 160 bytes, nResult goes to $s0 because it is live across the call. Earlier rounds: five separate returns 78.38, || chain with one out label 71.76/152, permuter 84.49; presets 2.6.0 90.68, cdk 80.81, -G0 90.68.
 // Next lever worth trying is not C: nothing in source order or declaration order moves a call-return pseudo off $v0.
+// Round 646 (this lane): re-measured the two-pseudo mirror four ways without a new best - the parked body 87.57% / 148 bytes / 37 insns (retail's exact size), 'return nResult;' in the post-call arm instead of 'goto done' 77.70% / 148 (same mirror, nResult still $v1), and an empty do/while(0) barrier between 'nResult = -1;' and the first test 87.57% / 148 (no change: the barrier cannot move a pseudo between registers). The if-else-if reconstruction of the 90.68 shape (all arms 'return -1', final 'return -(...)') is 78.38% / 144 bytes here, so that score belongs to a different spelling than the one recorded.
+INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
+
+/* Best: 87.57% / 148 bytes / 37 insns - retail's exact size and insn count. Only
+   residual: retail holds the shared -1 in $v0 and copies the ArchiveDataSync
+   result to $v1 ('addu v1,v0,zero'), ours holds the call result in $v0 and the
+   shared -1 in $v1, so it pays 'move v0,v1' in each guard's delay slot and
+   'negu v1,v0; move v0,v1' at the end. Nothing in source order, declaration
+   order, an extra use of nResult or a scheduling barrier moves the call-return
+   pseudo off $v0. */
 /*
 s32 func_80078BC8(void) {
     s32 nSyncStatus;
@@ -106,6 +116,8 @@ s32 func_80078BC8(void) {
     }
     nSyncStatus = ArchiveDataSync();
     nResult = -1;
+    do {
+    } while (0);
     if (nSyncStatus != 0) {
         goto done;
     }
@@ -121,8 +133,9 @@ s32 func_80078BC8(void) {
     nResult = -(g_FieldPartyModelLoadState != 0xFF);
 done:
     return nResult;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
+}
+*/
+
 
 
 
