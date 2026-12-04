@@ -1449,6 +1449,7 @@ int SoundSpuMemoryAllocateBlockFit(int size) {
 // as the loop body's first statement - UB on the path where the while test fails at once, and retail's own stream
 // proves its zero is pre-loop (the 'move a2,zero' sits four insns before 'beqz v0,.L80039644'), so it is not
 // shippable. Verdict: no body emitting these 74 instructions ranks the pair retail's way; park on the arithmetic.
+// Round 658 re-measured the un-parked body: 98.82% / 296 bytes / 74 insns / 30 differing lines, exactly round 604's reading (the mirrored pPrevBlock/address pair and nothing else). Read the round 604 note above in full before re-entering: the pair is pinned by -dl arithmetic (8 refs both; live 44 vs 43), so the flip needs 9 refs or <=42 insns, i.e. an instruction retail does not have. lever.py points back at a-temporary-only-zeroed-inside-the-loop-flips-a-saved-pair (round 510, this very function) whose only flipping spelling is UB and unshippable. Not permuted again (round 428's run found only that UB edit).
 /*
 int SoundSpuMemoryAllocateBlockAtAddress(int size, int address, int unkArg) {
     SoundSpuMemoryBlock* pPrevBlock = g_SoundSpuMemoryBlocks;
@@ -1492,6 +1493,8 @@ int SoundSpuMemoryAllocateBlockAtAddress(int size, int address, int unkArg) {
     return address;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", SoundSpuMemoryAllocateBlockAtAddress);
+
+
 
 
 
