@@ -366,6 +366,17 @@ extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 // retail splits it (lui in the bgez delay slot, addiu %lo after the label), and every spelling here emits
 // the pair adjacent - late inline, above the mflo as a pointer local (96.83/4048), or identical as a
 // scaled-index local. Do not retry the local family on it.
+// ROUND 655 (redo lane): the parked body still measures 98.91 pct / retail's exact 4056 bytes / 1014 insns.
+// NEW EVIDENCE: with this body LIVE (INCLUDE_ASM removed, so matching mode assembles the C) 'tools/scripts/check_bin.sh
+// battle' prints MISMATCH for build/out/battle.bin. The residual is therefore real instruction bytes, not only the
+// jtbl operand and the local-label rows objdiff folds - the note above is right that those two rows are benign, but
+// the body cannot link until the register rows in cases 97/96/86/65 close.
+// MEASURED AND DEAD: case 96 with the 0xA8 half read into a local FIRST and the 0xAC half as the or's first operand
+// ('u32 highBits = (u32)pSpriteData->flags_0xA8 >> 30; D_800C3564 = ((pSpriteData->flags_0xAC.flags & 3) * 4 | highBits) + 2;').
+// That spelling gives the two loads in retail's order ('lw v1,0x168' then 'lw v0,0x172') AND retail's or operand order
+// (0xAC chain first), but the chains then swap registers - retail has the 0xAC chain in v0 and 0xA8 in v1, that body the
+// reverse - for an equal 98.91 pct / 4056 bytes / 843 differing lines. So both of retail's properties are reachable in
+// the RTL at once and what is left at that site is the hand-out of a block-local caller-saved pair; reverted to the macro.
 // ROUND 640 (redo lane): 98.91 pct / retail's exact 4056 bytes / 1014 insns, 841 differing lines (was 98.60 / 4056 / 1014). CASE 97 IS NOW INSTRUCTION-IDENTICAL TO RETAIL apart from registers. Three spellings, all in case 97, each measured on its own: (1) the g_BattleStateWork base is its own statement - 'pSlot = (BattleScriptActorSlot*)g_BattleStateWork;' with the index left inline at the use - and sched1 then puts the 'lui' in the division's bgez DELAY SLOT and the 'addiu %lo' after the label, which is exactly retail's split; the old single '&((BattleScriptActorSlot*)g_BattleStateWork)[INDEX]' form emitted the pair adjacent, late, after the x28 chain. (2) the slot's x is read ONCE into a new 's32 slotX' local and both comparisons use it (retail loads 'lhu v0,0xE' once and reuses it in the slt); inline, the else-if reloaded it and cost an instruction (4060 bytes). Do not go back to 'pSlot->x' once pSlot holds the base: that reads element 0 and is WRONG CODE even where it scores. (3) 'pSpriteData->field_0xA2 = 0' is written AFTER the field_0xA4 store in source; retail's 'sh zero,0xA2(a0)' sits after 'addu a0,s1' and before the jal, and with the old order sched1 pulled it up into retail's nop after 'lh 0x2(a2)' (4052). CASE 97's residual is 7 register rows only: the %hi pair lands in v0 where retail uses a0 ('addiu a0,v0' vs 'addiu a0,a0'), the slot-index chain is v1/v0-mirrored, 'value' is a1 where retail has v1 (so the negu/slt/addu operands mirror), and the two position loads order lhu-then-lh against retail's lh-then-lhu. CASE 86 was re-measured this round and its 'base in its own statement' form is WORSE: it pulls the lui into the 'beqz g_BattleActorArchiveReady' delay slot where retail has a bare nop, 4052 bytes / 1013 insns, so retail builds that pair adjacent after the 'or' and it stays open. Everything below is the round-630/631 record and still applies.
 /*
 void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
@@ -874,8 +885,10 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     case 57:
         break;
     }
-}*/
+}
+*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B3F04);
+
 
 
 
