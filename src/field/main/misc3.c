@@ -158,6 +158,27 @@ extern s16 D_800AFB08;
 // worth a fresh idea: something other than a block boundary that keeps the copy group
 // below the colour store (a scheduling dependency, not a label). Not the permuter
 // (round 479: PERMUTER_NONE base=260 best=260) and not a preset (screen above).
+// Round 638 (park lane) re-measured 98.45 / 668 / 167 and re-read the cause as a
+// LOCAL-ALLOC TIE, not a scheduling wall: every single-ref quantity in this block (the
+// call's const 2 and each of the copy loads) has priority floor_log2(1)*1/live = 0, so
+// local-alloc's qsort over equal keys is what decides whether a0 goes to the const
+// (retail: copies take v0/v1/a2/a3) or to a copy load (this body: v0/v1/a0/a2, and the
+// displaced const is what the jal slot then holds). That is why the barrier-free body
+// (95.24, a0 blocked, copies in v1/a2/a3/t0 above the colour store) and this one hold the
+// same order and differ by exactly the const's position. Four new spellings, all dead:
+// (a) `((volatile FieldLight*)pLights)[1] = ...` as an aliasing barrier to pin the copy
+//     group below the colour store -> the volatile struct copy becomes a `memcpy` CALL
+//     (161 insns / 644 / 76.35, s2-s4 saved), so volatility is not a pin here.
+// (b) chained `pLights[1] = pLights[2] = pLights[0];` -> 95.15 / 668 / 167: a0 IS blocked
+//     (copies v1/a2/a3/t0) but the group floats above the colour's sll/sh (43 lines) and
+//     the second group reads 0x160 rather than 0x138.
+// (c) a barrier around only the FIRST copy, the second left with the call -> 98.45 / 668 /
+//     167, byte-identical: gcc merges the label back, so block B (where the a0 contest is
+//     decided) cannot be shrunk without losing the pin.
+// (d) the three trailing colour `do { } while (0)` wrappers removed -> 95.23 / 656 / 164:
+//     they are load-bearing, they pin the read/shift/store order of D_800AFB04/06/08.
+// Left: only the block's quantity ORDER moves that tie, and no spelling reached it in five
+// rounds (permuter included). Not a preset (screen above).
 // Round 597 (redo): 98.45% / 668 bytes (retail 672 / 168 insns, this body 167).
 /*
 void func_8006FDEC(s16* pData) {
