@@ -737,6 +737,19 @@ void ArchiveConsolidateStreamFileEntry(int sectionIndex) {
 //  * them, without `i` it hoists them further, so the residual is sched1's
 //  * hoisting amount at this pseudo count and not statement order. Do not re-brief
 //  * the queue-arm index family without a c-regalloc lever for the hoist.
+//  * Round 647 re-do: unparked and re-measured the round-587 body at 90.67 / 1324
+//  * bytes / 331 insns (retail's exact size and count), 84 differing lines, so the
+//  * note above is not stale. Three things measured this round, all dead:
+//  *  - an empty `do { } while (0);` between the queueIndex store and
+//  *    pSection->state is BYTE-IDENTICAL: 2.6.0's jump_optimize deletes a
+//  *    straight-line barrier that wraps nothing (round 523/637's rule), so the
+//  *    block-boundary lever has no handle on this body;
+//  *  - an s32 temp for the pScratch sum (nOffset2 = nOffset + writePointer;
+//  *    pScratch = (u8*)nOffset2; sector = (s32)pScratch;) coalesces straight back
+//  *    to `addu s0,s4,v0`, byte-identical, so retail's extra `move s0,v0` is not a
+//  *    named-temp artifact;
+//  *  - presets: gcc-2.7.2-psx 90.49, gcc-2.7.2-cdk 86.98; 2.6.0 (the unit preset)
+//  *    is the best, so the preset leg is closed.
 /*
 s32 func_80028F30(s32* pDataOut, s32* pSectionOut) {
     s32 i;
@@ -881,6 +894,8 @@ search:
     return 0;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/libarchive", func_80028F30);
+
+
 
 
 
