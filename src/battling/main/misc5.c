@@ -1361,10 +1361,12 @@ void BattleInitSpriteBuffers(void) {
 // Residual (c) from the older notes is REAL, not a display artifact: retail's .s has 'addiu $v0,$zero,-0x4' / '-0x10' (opcode 0x2402) where this body's 'pSlot->vy = -4' / 'pSlot->y = -0x10' reach maspsx's 'li' as 0xFFFC / 0xFFF0 and expand to 'ori' (0x3402) - same value, different word - so those constants want a signed s16 spelling (the pointer-walk body gained 78.83 -> 79.08 from exactly that on one of the two sites).
 // Round 616: re-measured the body below unchanged (80.91% / 932 / 233) and measured the pointer-walk form with this body's field types: 76.68% / 944 bytes / 236 insns, and its preheader shows why (a) is not a source question the pointer walk answers - one induction register only, chosen at base+4 ('addiu s1,s3,4', life read as 'lh 0x2(s1)', x stored at -4(s1)), so the 0xA-byte field span is covered by a SINGLE giv in that form too, AND dy/2 is hoisted to a sp+0x40 spill ('subu v0,s4,v1 / sra v0,v0,0x1 / ... / sw v0,64(sp)'). Retail's two givs at base+0 and base+2 therefore come from two source pointers 2 bytes apart (x through one, y..vy through the other), not from any field-access spelling of one pointer; the indexing form keeps dy/2 in the loop but reaches neither the second giv nor retail's 235. Do not re-measure the pointer walk for (a).
 // Round 551: re-measured 80.91% (up from 80.47), still 932 bytes / 233 insns against retail's 940 / 235. Whole first output read, no compile errors. THE FIX THIS ROUND: BattleSpriteSlot y, z and vy are SIGNED - retail reaches both negative stores as 'addiu v0,zero,-0x4' and '-0x10' (signed li) where this body emitted the ori-expanded 0xFFFC / 0xFFF0, and gcc then also computes '1 - rand() % (dy/2)' as 'li 1 / subu' instead of retail's 'negu / addiu'. With y/z/vy as s16 those constants and stores now match; +0.44 points and the field comments are honest (a particle y that goes negative and a vy that gains 2). Residuals, re-read: (a) the missing second induction register, still the whole size deficit - retail keeps s7 = slot base and s1 = s7 + 2 and advances both, this body keeps one register and addresses at 0/2/4/6/8/9/10 where retail has -2/0/2/4/6/7/8; that is one preheader 'addiu s1,s7,2' plus one tail 'addiu s1,s1,12' = exactly the 2 missing insns. The pointer-walk form DOES reach 940/235 but scores 78.83 because it lets the loop optimiser hoist dy/2 into a sp+0x40 spill; the indexing form is what keeps the 'srl/addu/sra' + 'div' in the loop where retail has it, so the two cannot be had from one body by rewriting the field accesses. (b) the dy >= 9 arm: retail calls rand() FIRST and stores life after it ('lhu a2,0x30(sp)' after 'mfhi'), this body stores life before the call (in the jal delay slot); with life = count written after the rand() expression that arm should fall in - not tried. (c) the two norm loads are merged. (d) '1 - rand() % (dy/2)' still 'li 1 / subu' vs retail 'negu / addiu'. (e) the x/z spawn sums fold the -0x10 after the % 32 where retail hoists 'addiu a1,v0,-0x10' into the bgez delay slot. Not a preset question (2.6.0 / cdk / -G0 / -O3 all measured worse in earlier rounds). The permuter is not allowed below 99%.
+// PARK 81.43% (932->920 bytes / 230 insns against retail's 940 / 235; round 638 re-measure of the un-parked body, whole first output read, no compile errors). Round 638 changed THREE things over the 80.91 body, each measured: (1) THE BASE POINTER IS A LOCAL - 'pSlots = (BattleSpriteSlot *)g_BattleSpriteSlots;' before the vec math. Retail loads it ONCE ('lui s7,%hi(g_BattleSpriteSlots)' + 'lw s7,%lo(...)' in the BattleVectorLength delay slot); every body that spells the global inside the loop reloads it there ('lui v0/lw v0/addu s1,v0,s7') because rand/VectorNormal may clobber a non-const pointer global. (2) 'dy = __builtin_abs(pA->vy - pB->vy);' reproduces retail's two-step 'subu v0,v0,v1 / bgez v0 / move sX,v0 (delay slot) / negu sX,sX'. The old 'dy = ...; if (dy < 0) dy = -dy;' folds to a bare 'subu s3,v1,v0' (one insn short) and a ternary folds the same way - this is lever [d-sign-known-ternary-folds], +0.52 points on its own. (3) field types stay as round 551 left them (y/z/vy s16). WHAT IS LEFT, and the sizes: retail 940/235 vs this body 920/230. The 5-insn deficit is exactly (a) the SECOND INDUCTION REGISTER - 2 insns - (d) the merged norm copies, 2 - and 1 for the hoisted dy/2, and (a) IS REACHABLE: the POINTER WALK 'for (i = 0; i < 0x218; i++, pSlot++)' over the base local DOES give two registers incremented by 12 (tools/scripts/cc1_probe.sh reproduces it; every pSlots[i] spelling gives one), and in this unit it measured 80.08% at 940 bytes / 235 insns = retail's EXACT size for the first time. It still loses on two things, both visible in its diff: its derived giv lands at base+4 ('addiu s1,s6,4', field offsets -4..+6) where retail has base+2 ('addiu s1,s7,2', offsets -2..+8), which misaligns every field access, and it hoists 'dy/2' to a stack slot ('sra v0,s8-v1 / sra v0,v0,1 / sw v0,64(sp)') where retail keeps the srl/addu/sra + div in the loop. NEXT: work the walk form, not this one - its access-offset set is identical to retail's (0,2,4,6,8,9,10 plus the vx/vz reads), so the +2 has to come from statement order or from how the y store is written; the walk body is in the previous note's shape with pSlot-> accesses and 'pSlot++' in the for clause, all else as below. Also measured dead this round: 'q = len2 / 7;' inside the loop with no 'spread' local (79.14 / 916 / 229 - gcc keeps the whole division in the loop, so retail's split of the /7 into a preheader half plus an in-loop 'sra 31 / subu' pair is NOT a source spelling and stays unexplained).
 /*
 void func_8007DC74(VECTOR *pA, VECTOR *pB) {
     VECTOR vec;
     VECTOR norm;
+    BattleSpriteSlot *pSlots;
     BattleSpriteSlot *pSlot;
     u32 count;
     s32 spread;
@@ -1379,6 +1381,7 @@ void func_8007DC74(VECTOR *pA, VECTOR *pB) {
         return;
     }
 
+    pSlots = (BattleSpriteSlot *)g_BattleSpriteSlots;
     vec.vz = pB->vx - pA->vx;
     vec.vx = pA->vz - pB->vz;
     vec.vy = pA->vy - pB->vy;
@@ -1399,18 +1402,16 @@ void func_8007DC74(VECTOR *pA, VECTOR *pB) {
         norm.vz = vec.vz;
     }
 
-    dy = pA->vy - pB->vy;
-    if (dy < 0) {
-        dy = -dy;
-    }
+    dy = __builtin_abs(pA->vy - pB->vy);
     count = dy / 3 + 1;
     if (count >= 0x79) {
         count = 0x78;
     }
+
     spread = len2 / 7;
 
     for (i = 0; i < 0x218; i++) {
-        pSlot = &((BattleSpriteSlot *)g_BattleSpriteSlots)[i];
+        pSlot = &pSlots[i];
         if (steps == 0) {
             break;
         }
@@ -1445,3 +1446,5 @@ void func_8007DC74(VECTOR *pA, VECTOR *pB) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007DC74);
+
+
