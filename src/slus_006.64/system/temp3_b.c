@@ -202,6 +202,27 @@ u8 g_MenuSavedMainMenuChoice;
 //    Presets stay screened (round 630: Default 91.57, cdk 87.35, gcc 2.6.0 92.98 but it drops the unit's matched
 //    GameStartSelectedSkinLoad to 99.13). The tail (frame 0x58, call tail, volume loop on a3, the two sb %gp_rel) is
 //    retail exact. Un-park and re-measure before trusting any percentage in this comment.
+// ROUND 671 (park lane): re-measured 91.57%, 404 bytes, 101 insns (retail 412 / 103) - unchanged, re-parked.
+//    (1) Round 647's last untried item is now DEAD: counting the row copy with `j` (dropping `k`) is BYTE-IDENTICAL
+//    to the `outBuf[k++]` body, because the k induction is already strength-reduced away - one integer pseudo fewer
+//    does not move the allocator here.
+//    (2) PRESETS ARE FULLY SCREENED for this unit; do not spend another lane on them. -O3 scores this body 91.57
+//    (no change at all) and drops the matched GameStartSelectedSkinLoad to 99.13 and SoundLoadAndPlaySedsBank to
+//    99.31; with round 630 (cdk 87.35; 2.6.0 92.98 with the same two drops) Default = 2.7.2 -O2 -G8 is confirmed,
+//    and it keeps all four matched functions at 100.00.
+//    (3) The fourth callee-saved slot is now explained as a MECHANISM, which is what a retry should attack:
+//    outBuf's address is ONE pseudo LIVE ACROSS the SystemDecodeGlyphCodesN call (the call argument before it, the
+//    copy source after it), and 2.7.2 prefers a callee-saved slot for a cross-call pseudo over any pseudo that dies
+//    at the call - here all four of inBuf, inBuf+1, i and j die there. So outBuf takes the slot retail gives
+//    inBuf+1, and no spelling that keeps inBuf+1 as a second pointer removes it again (rounds 584/616/630: it gains
+//    a fifth save instead). Retail remats outBuf twice per row, which proves 2.7.2 CAN remat a frame-relative
+//    address (retail's arg0 is `addiu a0,sp,16` even though $s3 holds inBuf), so the target is a spelling in which
+//    the copy's source rtx is NOT the call argument's rtx; every candidate tried ((u8*)outBuf, (u8*)&outBuf[0],
+//    `pOut = outBuf` before or after the call) shares one rtx and measures byte-identical, so this needs an
+//    rtx-level idea, not another arrangement of the same three expressions.
+//    (4) Untried and last: make the fifth save cost something. The 0x58 frame is 0x40 of locals + ra + four regs =
+//    0x54 rounded up, i.e. it already has the spare word a fifth save needs, which is why 2.7.2 always takes it
+//    instead of rematting; a body whose local map leaves no spare word would force reload to remat.
 /*
 void func_8001B970(void) {
     u8 inBuf[0x14];
@@ -256,6 +277,8 @@ void func_8001B970(void) {
     g_GameResumeScene = 0;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp3_b", func_8001B970);
+
+
 
 
 
