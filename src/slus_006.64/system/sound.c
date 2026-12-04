@@ -4377,6 +4377,17 @@ u8* SoundScriptSetTriangleEnvelope0(u8* pScript, AudioManager* pAudioManager, Au
 // $s2 and index to $s1 - i.e. the body that does emit retail's 'andi a2,s3,0xf' + 'move s3,a2'
 // triple pays element's register for it. Below 99, no permuter run.
 // Round 629 re-measured the un-parked body: 90.52% / 268 bytes (retail's exact size) / 67 insns / 30 differing lines, the volume-$s3 / mode-$s2 mirror of the E04C body. Same family, same named residual, and round 629's own -da -dl -dg read on func_8003E04C pins it: volume's quotient (3846) is under mode's (4666) and retail's stream fixes both ref and live-length counts, so no spelling moves the pair; below 99%, no permuter run.
+// Round 648 re-measured the un-parked body: 90.52% / retail's exact 268 bytes / 67 insns / 30
+// differing lines, i.e. rounds 512/587/629 exactly. Residual is still ONE mirrored pair in the
+// callee-saved hand-out (retail velocity $s2 / masked mode $s3; this body velocity $s3 / mode $s2)
+// with element $s1, flags $s0 and pScript $s4 all retail's. Newly measured this round on THIS
+// function: the DD24-style separate-index body ('rateMask = mode & 0x10; index = mode & 0xF;
+// flags = (rateMask == 0) * 2;' with index at all three uses) = 91.24% / 268 bytes / 67 insns but
+// 50 differing lines: it does emit retail's 'andi a2,s3,0xf' shape yet index takes $s1 by
+// preference and pushes element to $s2, so the in-place body stays the closer one. The family's
+// -da/-dl/-dg evidence (rounds 497/512/629) pins the mirror: the instruction stream fixes both the
+// reference counts and the live lengths, and the separate-index spelling that fixes the quota order
+// re-coalesces index onto mode's register. Below 99%, no permuter run.
 /*
 u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     s16 velocity = pScript[0];
