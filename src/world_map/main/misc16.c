@@ -521,6 +521,31 @@ extern s32 WorldMapSubmitFileLoads(void);
 //  (b) hasImage/hasSector declared per branch (retail: CD path $s5/$s3, file path $s3/$s1 - four allocnos, not two): no change either.
 // The reference can now be read off retail exactly, if anyone retries: nests are ours instruction for instruction except idx ($v0 vs $s0); corner loops are rotated by one saved register (ours s0=id s1=ptr s3=cornerIndices s4=hasSector s6=tileIds base, retail s0=ptr s1=cornerIndices s4=id s3=hasSector and the tileIds base re-formed through $at). Retail has THREE free saved regs (s6/s7/s8) in that loop and still re-forms the symbol base, so the hoist we get into $s6 is not register pressure - it is reload forming a SYMBOL_REF+reg address, which is the only non-register delta left in the whole body.
 // ROUND 607 re-measure (park lane): 97.46% / 1644 bytes (retail's exact size) / 411 insns / 138 differing lines, unchanged. One fresh -dl/-dg read CLOSES the $v0-preference handle from round 557: `.lreg` prints `Register 78 used 20 times across 24 insns; dies in 4 places` with NO `in block N`, so 78 is a GLOBAL allocno (not a local-alloc qty) - and its conflict set is only pseudos plus $sp/$29 and $64/$65/$66, i.e. it has ZERO conflicts with $2-$7, so nothing forces it out of a caller-saved register and the $2 preference decides. That inverts the retail reading: retail's index sits in $s0 BECAUSE at its `li` sites all six caller-saved registers are taken by conflicting allocnos, ours has none of those conflicts, so the knob is a conflict-set difference and not the preference itself. The whole hand-out is otherwise monotone and `Spilling reg 8` is the same single $t0 spill the note above records. Two scored runs, no new best, STOP RULE; below 99% so no permuter.
+// ROUND 642 (redo lane): base park re-measured 97.46 / 1644 / 411 / 138 lines, then a NEW BEST 98.11% /
+// 1640 bytes / 410 insns / 107 differing lines from the CD-path corner loop only - and that body is ONE
+// INSTRUCTION SHORT of retail's 411, so it is a reading aid, not a candidate: the parked body below is a
+// `k = 0; if (k < 4) { cdCorner: ... k++; if (k < 4) goto cdCorner; }` goto loop with an explicit
+// `u16* pCorner` walk. Two effects, both retail's: loop.c no longer hoists the g_WorldMapGridTileIds base
+// out of that loop (retail re-forms it through $at per iteration - the round-557/607/641 "only
+// non-register delta"), and it no longer strength-reduces the corner-array index.
+// MEASURED THIS ROUND, all scored, in address order of the change:
+//   both corner loops `for` (= the round-641 park, no pCorner): 97.46 / 1644 / 411 / 138 rows;
+//   CD goto + index form (no pCorner): 97.75 / 1644 / 411 / 130 rows - THE BEST SIZE-CORRECT BODY (retail's
+//     exact 1644 bytes): delete the `u16* pCorner` local, `pCorner = ...` and `pCorner++`, and spell the
+//     read `g_WorldMapGridTileIds.grid[g_WorldMapGridCornerTileIndices[k]]` again;
+//   CD goto + pCorner walk (the park): 98.11 / 1640 / 410 - 1 insn short;
+//   the same with `s16* pCorner`: 97.54 / 1640 / 410 (the `lh` spelling loses a row, so the array wants the
+//     unsigned pointer even though it is declared s16[]);
+//   CD goto + file loop goto (BOTH index form, no pCorner): 97.17 / 1648 / 412;
+//   CD pCorner walk + file loop goto = retail's exact asymmetry at retail's exact size (411 / 1644):
+//     97.52 / 188 rows - the file loop's goto re-allocates the whole function (the prologue and the
+//     free-pass loop move), so retail's asymmetry is not reachable from any source shape tried.
+// THE 4 BYTES ARE THE FILE-PATH CORNER LOOP'S PREHEADER, and that is the handle for the next lane: with a
+// `for` there, gcc strength-reduces it (`lui s3; addiu s3` + `addiu s3,s3,2` in the back-branch slot) where
+// retail has the plain INDEX form (`sll v0,s2,0x1; lui at; addu at,at,v0; lh v0,0(at)`); every spelling that
+// produces retail's index form there either leaves the function one instruction short or perturbs the
+// allocation. Everything else in the body (the nests, the free pass, the prologue, the tail) still matches
+// instruction for instruction apart from the idx-in-$v0 hand-out of rounds 557/607.
 /*
 void func_80098CC0(void) {
     s32 cell;
@@ -529,6 +554,7 @@ void func_80098CC0(void) {
     s32 i;
     s32 j;
     s32 k;
+    u16* pCorner;
     s32 idx;
     s32 id;
     s32 loaded;
@@ -586,8 +612,11 @@ void func_80098CC0(void) {
         }
         hasImage = loaded & 2;
         hasSector = loaded & 1;
-        for (k = 0; k < 4; k++) {
-            id = g_WorldMapGridTileIds.grid[g_WorldMapGridCornerTileIndices[k]];
+        pCorner = g_WorldMapGridCornerTileIndices;
+        k = 0;
+        if (k < 4) {
+        cdCorner:
+            id = g_WorldMapGridTileIds.grid[*pCorner];
             if (g_WorldMapTileCellPointers[id] == NULL) {
                 g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
                 if (hasImage) {
@@ -597,6 +626,11 @@ void func_80098CC0(void) {
                     pSector = (u8*)ArchiveDecodeSector(g_WorldMapGridColumnImageFileIndex);
                     WorldMapAddCdRequest((s32)(pSector + ((id % g_WorldMapTileColumns) * g_WorldMapTileRows + id / g_WorldMapTileColumns)), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
                 }
+            }
+            pCorner++;
+            k++;
+            if (k < 4) {
+                goto cdCorner;
             }
         }
         WorldMapAddCdRequest(0, 0, 0);
@@ -650,6 +684,8 @@ void func_80098CC0(void) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80098CC0);
+
+
 
 
 
