@@ -2686,6 +2686,15 @@ extern s32 g_FieldActorUpdateComplete;
 // (retail: lh / li / beq / nop) and the tail still gives the zero block after the j. So the a1
 // copy is what pins the li/lh order; the park stays at 96.01.
 // R641: unparked and re-measured LIVE at 96.01% / 276 bytes / 69 insns (retail's exact size and count), unchanged. lever.py 'delay slot nop block order out-of-line reorg' returns only the join-copy and slot-priority levers, neither of which applies (no callee-saved copy, no call in this body). Decoded the residual instead: retail's THIRTEENTH -1 return (the flags&2 arm's beq) keeps its own block at .L80084A34 with a nop slot, while the other twelve put 'addiu v0,-1' in the branch slot and target the epilogue - so retail's RTL had 13 separate return blocks and reorg reduced 12, where ours reduces all 13 uniformly. That is a reorg/jump2 count question with no source handle (the 12 slot fills proved it is not cross-jumping). No new shape tried beyond that reading; the note below stands.
+// R663: re-measured LIVE at 96.01% / 276 bytes / 69 insns (retail's exact size and count),
+// unchanged since R462/R562/R612/R641. One new measured negative: reading the flags-and-4
+// test through pActor (the alias kept only on the flags-and-2 test) = 91.16 / 276 / 69,
+// i.e. byte-identical in score to dropping the alias entirely, so the alias also buys
+// retail's $a0-vs-$a1 second flags load and not just the lh/li order. Restating the
+// residual as a symmetry: both bodies are 69 insns because retail slot-fills the ZERO
+// return (beqz plus move v0,zero) and leaves its 13th -1 block out of line at .L80084A34,
+// while this body slot-fills the 13th -1 (beq plus li v0,-1) and leaves the zero block out
+// of line - one reorg block-placement swap with no size cost and no source handle.
 /*
 int func_8008492C(ActorData* pActor) {
     ActorData* new_var;
@@ -2730,6 +2739,8 @@ int func_8008492C(ActorData* pActor) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008492C);
+
+
 
 
 
