@@ -573,33 +573,32 @@ void WorldMapSyncGearRideActors(void) {
     }
 }
 
-// 97.59% (540 bytes, 135/135 insns; retail 135): the limit walk, both loops and the memcpy are instruction-identical.
-// 
-// Residual: one basic block, registers only. retail keeps the limit pointer in a0 and zone in v1 then reuses them as pDst=a0 / pSrc=v1 / pEnd=a1; gcc 2.7.2 puts zone in a0 and the pointer in v1 instead, and the sum loop then runs with pDst=a1/pEnd=a0. Attempts measured (all 135 insns, all 97.59): pDst assigned before pSrc; zone=1 before pLimit=D_8009B578 and the reverse; row computed before pSrc instead of after; zone declared first vs last and as s16 (that one is worse: 138 insns, 92.25); u16* pLimit replaced by indexing D_8009B578[zone] directly; permuter 3 min -> PERMUTER_BETTER only via a dead 'if (arg1 || row) return 0; else return 0;' that buys 99.04% and is not shippable code.
-// 
-// Why it is unreachable from here (round 498, cc1 -da -dl -dg on this unit's own flags): zone is pseudo 74
-// "used 8 times across 18 insns" and pLimit pseudo 75 "used 2 times across 8 insns", so the -dg order
-// "... 74 ... 75 ..." processes zone 8 positions FIRST, and yet the dispositions hand zone $4 (a0) and pLimit
-// $3 (v1); retail has the mirror. So on this body the processing order is not the hand-out order (77 is
-// processed 2nd and takes $3, 79 16th and takes $4), and pLimit's 1.0 quotient against zone's 5.3 cannot be
-// lifted by a spelling: pLimit is 1 def + 1 use and zone has 8 refs, both pinned by retail's own instructions.
-// try_flags on this body: 2.6.0 96.21, 2.7.2-cdk 85.17, so the preset is right.
-// Round 556 re-measured the walk's SHAPE from the matched twin WorldMapSetLevelFileIndices (misc1), which
-// writes the same walk as 'if (arg1 >= pLimit[1]) { pLimit++; do { pLimit++; zone++; } while (arg1 >= *pLimit); }':
-// that body is byte-identical to this one (135 insns / 540 bytes / 97.59, the same 32 differing lines), which
-// pins the pre-loop addiu after the branch and leaves the residual exactly the zone/pLimit pair.
-// Also measured: pointer-increment walk 'while (arg1 >= *++pLimit) { zone++; }' 95.07 / 536 / 134 (loses the pre-loop addiu).
-// 
-// What DID close: (1) 'while (pCell[...])' anywhere in the pick loop is inverted by gcc; the goto scan (scanTile/foundTile) makes it a top test with a 'j' back edge and the 'a0 = a1' copy, and writing it on buf[i] (not a pointer) is what makes gcc strength-reduce i into a1. (2) pSrc = ... + 0x200 must be its own statement with the row offset added afterwards (row = zone << 4; pSrc += row), otherwise gcc folds (zone - 1) * 16 into +496 and drops the addiu -1.
-// Round 605: the typed-pointer variant (u8* pSrc/pDst/pEnd) measures 97.19 / 540 / 135 with the same 32 register
-// lines and emits sltu at the latch where retail has slt, i.e. the original compared INTEGERS - keep the s32 spelling
-// below, it is the one that emits retail's slt.
-// Round 641 re-measured two spellings on the live body, both byte-identical to the park (135 insns / 540 bytes /
-// 97.59, the same 32 differing lines): 'pSrc += zone << 4;' inline instead of the row local, and the walk as
-// 'for (; arg1 >= pLimit[zone]; zone++);', i.e. even scaled-index spelling strength-reduces to retail's
-// 'addiu a0,a0,2 / lhu v0,0(a0)' walk, so the zone/pLimit pair is the whole residual and it does not move.
-// Do not re-brief this function for a body rewrite: the next step would be a pseudo-level cc1 experiment.
-// PARKED 97.59%: zone/pLimit mirror, see note above.
+// 97.85% (540 bytes, 135/135 insns; retail 135/135): the walk block (the limit scan) is
+// now retail's exactly and both loops, the pick scan and the memcpy are instruction-identical.
+// Residual: the copy prologue's three-way rotation only. retail pDst=$a0 / pSrc=$v1 /
+// pEnd=$a1, ours $a1/$a0/$v1 - all three rotated one slot, because retail shifts the row IN
+// PLACE on zone's $v1 (sll v1,v1,0x4) so pSrc coalesces into $v1 and the group+0x200 addiu
+// then reuses $v0 in place, while our compile spends $a0 (pLimit's dead register) on
+// group+0x200 before the shift and so needs a fresh $v0 for the row.
+// What CLOSED the walk (new, round 661): give the pick counter the SAME variable as the walk
+// counter - one allocno over two disjoint live ranges - and zone takes $v1 and the limit
+// pointer $a0 exactly as retail: 97.59 -> 97.85%, 32 -> 22 differing lines. Merging pSrc into
+// that variable too un-fixes it (97.15%). Measured on THIS body, all 97.85% / 540 / 135 with
+// the same 22 lines: row computed before pSrc, pSrc assigned before pDst, inline
+// 'pSrc += zone << 4;' instead of the row local (drop the row local with it), and the typed
+// 'u8 *pSrc/pDst/pEnd' variant (that one 97.19 + sltu, see round 605). Worse: the single
+// expression '(s32)g_WorldMapTileGroupData[index] + 0x200 + row' is 95.91% / 536 / 134 (gcc
+// folds the deleted zone into +496 and loses the addiu -1, same trap as before); hoisting
+// pDst above the walk is 96.36%.
+// Why the rotation resists: $a0 is free at pSrc's birth yet gcc hands it $a0, so this hand-out
+// is priority-ordered (pSrc 4 refs, pDst 2, pEnd 1), not first-come; retail's map needs pDst
+// allocated first, which no same-instruction body expresses. Earlier rounds, do not redo:
+// s16 zone 92.25 (+3 insns); pointer-increment walk 95.07; indexed walk 'for (;
+// arg1 >= pLimit[zone]; zone++)' and the twin misc1 walk shape byte-identical to the old park;
+// permuter 3 min PERMUTER_BETTER only through dead code (99.04, not shippable). Preset is
+// right: try_flags 2.6.0 96.21 / 2.7.2-cdk 85.17. cc1 -da -dl -dg on this unit's flags says
+// the -dg processing order is not the hand-out order (see levers.md).
+// PARKED 97.85%: copy prologue pDst/pSrc/pEnd rotation, see note above.
 /*
 s32 func_80075E7C(s32 arg0, s32 arg1) {
     u8 buf[0x10];
@@ -611,7 +610,6 @@ s32 func_80075E7C(s32 arg0, s32 arg1) {
     s32 pEnd;
     s32 index;
     s32 sum;
-    s32 pick;
     s32 row;
     s32 i;
 
@@ -640,10 +638,10 @@ s32 func_80075E7C(s32 arg0, s32 arg1) {
     if (sum <= 0) {
         return 0;
     }
-    pick = rand() % sum + 1;
+    zone = rand() % sum + 1;
     i = 0;
     do {
-        pick--;
+        zone--;
     scanTile:
         if ((cell = buf[i]) != 0) {
             goto foundTile;
@@ -652,12 +650,14 @@ s32 func_80075E7C(s32 arg0, s32 arg1) {
         goto scanTile;
     foundTile:
         buf[i] = cell - 1;
-    } while (pick > 0);
+    } while (zone > 0);
     memcpy(g_GameSkinRecords, g_WorldMapTileGroupData[index], 0x200);
     g_GameSelectedSkinIndex = i;
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc2", func_80075E7C);
+
+
 
 
 
