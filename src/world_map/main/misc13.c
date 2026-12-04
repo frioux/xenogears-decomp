@@ -56,6 +56,20 @@ typedef struct {
 // move it by the map's span; the same eight tiles in both position forms.
 #define WORLD_MAP_WRAP_DELTA_TILES 8
 
+// The four grid-corner heights the tile quad interpolates between: one SVECTOR per
+// corner at scratchpad 0x1F8000A0, whose vy is that corner's grid height.
+#define WORLD_MAP_TILE_POS ((SVECTOR*)0x1F8000A0)
+
+// The scratchpad block the tile geometry is built in: the three VECTOR slots at the
+// base (the edge vectors and their normal) and, at 0xA0, the corner heights the quad
+// phase stores. volatile because the block is shared memory: the tail read has to
+// happen where it is written.
+typedef struct {
+    /* 0x000 */ VECTOR edges[3];
+    /* 0x030 */ u8 unk30[0x70];
+    /* 0x0A0 */ volatile u16 cornerHeight[4 * 2];
+} WorldMapTileGridScratch; // Size: 0xB0
+
 // World map tile cell: the zone grids (0x510 bytes, where WorldMapGetTileValue
 // reads its values at) followed by the sub-cell values.
 typedef struct {
@@ -845,24 +859,54 @@ s32 WorldMapGetTilePlaneHeight(s32 x, s32 z) {
    it. Everything else is the round-638 allocator hand-out: xa,x0,za,z0,angle,
    phase in s5,s1,s4,s0,s3,s2 against retail's s1,s3,s0,s2,s5,s4, plus both
    (xa+1)<<9 pairs coming out through a temp. */
+// ROUND 665 re-measured two bodies to close the aliasing row: with a SINGLE scratch variable
+// (pScratch->edges everywhere, no pEdge local) the arms' j delay slots carry retail's exact
+// 'ori a0,s1,0x10' and the base stays in s1 for the whole function - 94.04% / 1084 bytes /
+// 271 insns against retail's 1072 / 268, the best score measured on this function. It is
+// +12 bytes because the single variable costs the 8-byte vars area (.frame vars=8, frame 64
+// against retail's 56): the quotients land in s4/s5 instead of retail's a0/a1, one live
+// value too many. The two-variable body below measures 93.41% / 1080 bytes / 270 insns -
+// frame 56, retail's prologue and saved set exactly - and its only structural defect is the
+// 'move s1,s0' aliasing pEdge=pScratch->edges once per arm jump, which is the 2 insns that
+// version is over. So: single variable fixes the tail and spills one value; two variables
+// give retail's frame and add two moves. Neither reaches 1072/268.
+// Also measured: else-arm statement order (x=0x80 before the cornerHeight read) is
+// byte-identical to the read-first order - gcc does not tie the 0x20 store's position to it.
+// Do NOT retry the aliasing row with a third spelling; the two ends are measured.
+// ROUND 665 (redo lane): 94.37% / 1076 bytes / 269 insns against retail's 1072 / 268 - the
+// best body measured on this function, and the first with retail's frame (.frame 56, vars=0,
+// 10 saved, retail's prologue). What closed it, all kept in the body below:
+// - the pEdge alias is GONE. Retail has ONE scratch base (lui s1,0x1F800000 in the beqz delay
+//   slot of the /8 block) live to the end, with s1 recycled from xa; the two-variable
+//   pScratch/pEdge idiom made gcc keep the base in s0 through the arms and emit 'move s1,s0'
+//   in each arm's j delay slot where retail has 'ori a0,s1,0x10'. Writing every tail use as
+//   pScratch->edges[N] removes those two moves and the alias, and (measured, do not skip this)
+//   the same edit also drops the 8-byte vars area the pEdge declaration cost: the two-variable
+//   body was .frame 64 / vars=8, 270 insns / 1080 bytes / 93.41%.
+// - the tail return had to follow the same edit: '((WorldMapPos*)&pScratch->edges[1])->y << 12'
+//   (with the pEdge declaration dropped, leaving it in the return would have read an
+//   uninitialised local - round-274 trap).
+// Residual, 269 vs 268 - ONE instruction, the nop in the beqz delay slot of the tail corner
+// test. Retail hoists the else arm's 'li v1,0x80' into that slot (reorg's eager fill of the
+// branch target); our compile leaves the nop there and materialises the constant inside the
+// arm. Tried and byte-identical: the else arm's statements in the other order (x=0x80 before
+// the cornerHeight read), so the slot is not a statement-order question (levers.md
+// c-a-call-argument-constant-beats: the fill takes the target block's first SCHEDULED insn and
+// sched2 ranks the lhu chain above the store-only constant). The rest of the 116 differing rows
+// are the allocator hand-out: retail homes xa,x0,za,z0,angle,phase in s1,s3,s0,s2,s5,s4 and the
+// quotients in a0/a1, this body in s5,s1,s4,s0,s3,s2 with the quotients in s4/s5 (no vars, so
+// nothing spilled), plus both (xa+1)<<9 pairs coming out through a temp, and the tail's three
+// stores landing after 'move a2,s1' instead of before the ori pair. The four g_WorldMapTileDiagonalAxes
+// reads and 'addiu s0,s1,32' against retail's %lo(D_1F800020) are the same addresses (+8/+0x10/+0x18
+// of 0x8009B244) so those rows are equivalent.
+// Earlier attempts on this function, all re-measured and still worse: heights read back from
+// scratch in the arms 63.88, one shared height variable 66.24, s16 heights 67.35, 2x2 loop 46.68,
+// x1/z1 inlined into the angle sums 71.71, quotients written back into the parameters 91.23,
+// pEdge as a VECTOR* alias 93.41 (see above).
 /*
-// The four grid-corner heights this routine interpolates between: one SVECTOR per
-// corner at scratchpad 0x1F8000A0, whose vy is the corner's grid height.
-#define WORLD_MAP_TILE_POS ((SVECTOR*)0x1F8000A0)
-
-// The scratchpad block this unit builds tile geometry in: the three VECTOR slots at
-// the base and, at 0xA0, the corner heights the quad phase stores. volatile because
-// the block is shared memory - the read has to happen where it is written.
-typedef struct {
-    // 0x000 VECTOR edges[3];
-    // 0x030 u8 unk30[0x70];
-    // 0x0A0 volatile u16 cornerHeight[4 * 2];
-} WorldMapTileGridScratch; // Size: 0xE0
-
 s32 func_80093A5C(s32 x, s32 z) {
     WorldMapTileZoneCell* pCell;
     WorldMapTileGridScratch* pScratch;
-    VECTOR* pEdge;
     s32 xa;
     s32 za;
     s32 x0;
@@ -934,24 +978,27 @@ s32 func_80093A5C(s32 x, s32 z) {
             *(s32*)0x1F800014 = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[1].vy;
         }
     }
-    pEdge = pScratch->edges;
-    OuterProduct0(pEdge + 1, pEdge, pEdge + 2);
-    VectorNormal(pEdge + 2, pEdge);
-    ((WorldMapPos*)&pEdge[1])->x = (x >> 12) & 0x7F;
-    ((WorldMapPos*)&pEdge[1])->z = -((z >> 12) & 0x7F);
+    OuterProduct0(pScratch->edges + 1, pScratch->edges, pScratch->edges + 2);
+    VectorNormal(pScratch->edges + 2, pScratch->edges);
+    ((WorldMapPos*)&pScratch->edges[1])->x = (x >> 12) & 0x7F;
+    ((WorldMapPos*)&pScratch->edges[1])->z = -((z >> 12) & 0x7F);
     if (pCell->flags & WORLD_MAP_ZONE_CELL_UP_CORNER) {
         height = (s16)pScratch->cornerHeight[1];
-        ((WorldMapPos*)&pEdge[2])->x = 0;
+        ((WorldMapPos*)&pScratch->edges[2])->x = 0;
     } else {
         height = (s16)pScratch->cornerHeight[5];
-        ((WorldMapPos*)&pEdge[2])->x = 0x80;
+        ((WorldMapPos*)&pScratch->edges[2])->x = 0x80;
     }
-    ((WorldMapPos*)&pEdge[2])->z = 0;
-    ((WorldMapPos*)&pEdge[2])->y = height;
-    WorldMapInterpolatePlaneHeight((WorldMapPos*)&pEdge[1], (WorldMapPos*)&pEdge[2], (WorldMapPos*)pEdge);
-    return ((WorldMapPos*)&pEdge[1])->y << 12;
+    ((WorldMapPos*)&pScratch->edges[2])->z = 0;
+    ((WorldMapPos*)&pScratch->edges[2])->y = height;
+    WorldMapInterpolatePlaneHeight((WorldMapPos*)&pScratch->edges[1], (WorldMapPos*)&pScratch->edges[2], (WorldMapPos*)pScratch->edges);
+    return ((WorldMapPos*)&pScratch->edges[1])->y << 12;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80093A5C);
+
+
+
+
 
 
 
