@@ -617,6 +617,29 @@ void MovieInitDarkPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s3
 // but 24 differing lines against this body's 22 and it INVERTS retail's latch order
 // (s6 before s7), so it is an objdiff-fuzzy artifact, not a find - reverted, this body
 // is the best. Below 99%, so no further permuter run.
+// ROUND 668 (un-parked, re-measured live: 98.67% / 912 bytes / 226 insns = retail's
+// exact multiset; 4 scored runs, no new best). Residual unchanged: the steps group
+// (lui/addiu g_MovieDarkFadeSteps in the preheader, addiu s3,s3,4 in the latch) is
+// emitted LAST where retail has it in slot 5 of 7 and 4 of 6, i.e. between the -1
+// pair (colG/targetG) and the -2 pair (colR/targetR).
+// NEW DATUM, and it explains why the slot is not a source position: this function's
+// twin is MovieUpdateGlowPoly (matched, same file). Its retail does NOT
+// strength-reduce either array - it recomputes both element pointers from i<<2 each
+// iteration - while THIS retail has BOTH arrays as loop bivs, steps in a register and
+// the durations byte offset in a spilled giv that re-forms symbol+offset at every use
+// (lw t0,0x20(sp) / lui at / addu at,at,t0 / lw lo(at)). The 98.67 body reproduces
+// the durations form EXACTLY (0x20(sp) spill, s1 scratch, per-use at), so the steps
+// base cannot be a preheader statement here: it is giv insert number one, and its slot
+// is the giv list's order, not the source's.
+// Three new negatives, each one scored run: a source s32* pStep in the -2 pair's slot
+// with *pStep and pStep += 4 (its slot IS retail's, but the source pointer makes the
+// durations giv register-allocated, so the 0x20 spill and the per-use at all vanish)
+// 93.34% / 880 / 218 - re-confirms round 473 and is the measured proof of the sentence
+// above; the -2 pair moved into the loop so gcc might hoist it (it cannot: pColB is a
+// biv) 90.97% / 920 / 228; pStep for the compare and the zero store with
+// g_MovieDarkFadeSteps[i] in the three divisions 92.72% / 908 / 225. Moving the insert
+// slot needs the durations giv created after a steps STATEMENT, which is exactly what
+// the 880-byte body cannot do. Below 99%, so no permuter run.
 /*
 void func_80072F98(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h) {
     s32 i;
@@ -697,6 +720,8 @@ void func_80072F98(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h)
     pPoly0->tag = (pPoly0->tag & 0xFF000000) | ((u32)pPoly1 & 0xFFFFFF);
 }*/
 INCLUDE_ASM("asm/movie/nonmatchings/main/misc1", func_80072F98);
+
+
 
 
 
