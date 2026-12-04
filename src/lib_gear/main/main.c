@@ -2122,6 +2122,21 @@ s32 LibGearApplyKeyframeFrame(ModelJoint* pSkeleton, s16* pFrame) {
 // numFrames = 1;' assigning the parameter in place, which is what retail's
 // 'sw a3,0x10(sp)' home store shows (a separate 'frame' local is byte-identical).
 // try_flags: cdk 89.28, -O3 does not compile. Below 99%, so no permuter run.
+// R655: re-measured 98.74% / 1144 bytes / 286 insns (retail exact), 12 differing lines at the
+// same SIX sites - lbu 0x8C x2, lbu 0x90 x2, lhu 0x10 x2 against our lw. NEW this round: the
+// MECHANISM is measured. Retail's narrow read is a MEM operand at the store, so taking the
+// values' address reaches the exact widths - "pObject->loops = *(u8*)&unk6;", type likewise,
+// "pObject->endFrame = *(u16*)&numFrames;" gives retail's lbu 0x8C / lbu 0x90 / lhu 0x10 -
+// but gcc 2.6.0 then gives every addressable parm its own home slot (0x132/0x136, frame 0x70,
+// "lw v0,132(sp) / andi / sw v0,132(sp)" for the mask), 1136 bytes / 284 insns / 94.59%. So the
+// residual is the PROMOTION of these three values (they are spilled pseudos whose home happens
+// to be the arg slot), not the width spelling, and every spelling that narrows the load also
+// re-lays the frame: do not re-spell, this is levers.md j-a-byte-store-of-a-spilled-parameter-
+// reloads-wide and e-a-slot-written-word-and-read-halfword (unreachable from source).
+// Probe (cc1_probe.sh, this unit's cc1): a 7-arg body of this shape promotes the stack parms
+// into s-regs and reads them "lw", and a u8/aggregate parm type moves the load to the PROLOGUE,
+// so no signature edit narrows a use either. Sibling battle/main/misc21 func_800A1CF4 is the
+// same body with the same three residuals - nothing new measured there.
 /*
 s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s32 numFrames,
                   s32 absolute, s32 unk6, s32 type) {
@@ -2290,6 +2305,8 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
     return count;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF0B4);
+
+
 
 
 
