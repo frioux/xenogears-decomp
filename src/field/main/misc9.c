@@ -467,6 +467,10 @@ extern void func_800AB808();
 //    save/restore pair plus six addu. Five sums in ONE straight-line block is not something
 //    this cc1 does: it shares them, so retail's object was NOT built from five
 //    `pTable[index].field` reads through one base register.
+//    ROUND 663 tested the one mechanism that de-folds a MEM address in gcc - a volatile
+//    element pointer (volatile FieldMapSpriteEntry *pVol = (void*)pTable, five reads through
+//    pVol[index]): cc1 STILL folds base+index*0x20 into one register, 152 insns / 608 bytes,
+//    92.10% (it only perturbs the load order), so volatile is not the handle either.
 //    ROUND 629 measured the last untried split of that: the scan loop through the pTable
 //    local (which already reproduces retail's loop exactly) with the SEVEN tail accesses
 //    spelled through the bare global g_FieldMapSpriteTable[index] = 86.41% / 656 bytes / 164
@@ -559,6 +563,8 @@ void func_800ABA98(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800ABA98);
+
+
 
 
 
