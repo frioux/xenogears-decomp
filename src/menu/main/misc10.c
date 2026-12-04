@@ -748,6 +748,15 @@ void MenuFreeGearScreenBuffers(void) {
    sixteen allocnos with the dispositions as one ordered pass down $s1..$s7, and
    retail's single adjacent inversion has no source handle left to turn.
 */
+// ROUND 659 (redo lane) re-measured this exact body un-parked: 99.66 percent, 1812 bytes,
+//    retail's 453 instructions, whole first diff read - every differing line is the s1/s2
+//    mirror, a switch label or jtbl_801C518C vs .rodata, nothing else. Re-checked the two
+//    thresholds against the -dg key of a-global-allocno-priority-is (slot 5*40/290 = 0.690,
+//    lastSlot 3*15/224 = 0.201, a single adjacent inversion in an otherwise monotone 16-way
+//    hand-out): lastSlot would need 32 refs (15) or a live range under 65 insns (224, and it
+//    is the loop-carried value), slot 15 refs (40) or 995 insns of live range (the function is
+//    453), and round 526's no-size key means widening lastSlot buys nothing. Nothing new
+//    measured; seventh lane on this park. DO NOT RE-BRIEF.
 /*
 u8 func_801E23CC(void) {
     u8 active;
@@ -886,6 +895,8 @@ u8 func_801E23CC(void) {
     return 1;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E23CC);
+
+
 
 void MenuInitializeCharacterScreenBuffers(void) {
     MenuLoadSubMenuChoiceStrings(1);
