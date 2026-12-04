@@ -1095,6 +1095,19 @@ try: delay-slot nop jal slot
   reach only two RTLs; the copy survives only while the load temp keeps a second use, and that use is always
   the add. PROBE: an extra single-assignment hop between a load and its callee-saved destination is not a way
   to force a `move` - global alloc propagates through it.
+  Round 641 adds the opposite direction of the same fill: retail's slot holds a `nop` where ours holds the
+  constant, so the FILL itself is the 4-byte defect (lib_gear/main/main func_801E5CD8, XenoLibraryDiv =
+  gcc-2.6.0 `-O2 -G8`, parked 94.07% / 104 bytes / 26 insns against retail's 108 / 27). Retail's function is a
+  three-arm bank selector whose entry `bnez $a1` targets a block whose first insn is the compare constant
+  `ori v0,zero,1`; reorg fills that taken branch eagerly out of its only-successor target and deletes the
+  constant from the block, while retail keeps the constant and leaves a `nop`. Measured on the settled body
+  (every arm, the two tail copies and the block order already retail's): a 4-minute permuter run finishes
+  base=162 best=162 over 2245 iterations, i.e. no edit of these statements moves it, and a short-circuit
+  barrier in front of the compare is not expressible since C89 here has no statement expression (cc1 exit 33
+  on `(do { } while (0), x)`). reorg fills a TAKEN branch only from the target block - never from the
+  fall-through block, whose `lui` of the arm-0 global stays put in both builds - so when the target block's
+  leading insn is a bare constant load there is no source lever between "filled" and "not filled": park, and do
+  not re-brief the arm order, which this note measured as already correct.
 - id: c-twin-source-shape-beats-a-park | keywords: delay-slot, twin, park, load-slot, addiu, pointer, increment
   **A PARKED BODY THAT DIFFERS FROM RETAIL ONLY IN "PLACEMENT" IS A DIFFERENT SOURCE SHAPE, AND A MATCHING TWIN IN THE SAME UNIT HANDS YOU THE SHAPE - port it verbatim before re-deriving it** (round 417, menu/main/misc7_r2 func_801D6338, 309 insns under XenoMenu260: the park stood at 95.53% at retail's exact 1236 bytes with two delay-slot residuals, and a wholesale port of the matching twin func_801D680C's body reached 100.00 / 1236 bytes on the FIRST diff run - the two residuals disappeared without being separately diagnosed, so this lever is the method, not a bisected attribution). The three shape differences the park had, all of them exactly the kind that produces a slot difference: (1) the digit scan was `for (i = 0; i < count; ) { u8 digit = digits[digitOffset + i++]; if (digit != NONE) ... }` where the twin has `for (i = 0; i < count; i++) { if (digits[digitOffset + i] != NONE) ... }` and uses the same subexpression as the call's index - the post-increment in the index makes gcc put a `nop` in the `lw $a2,%lo(g_Menu)` load-delay slot where retail fills it with `addu v0,digitOffset,i`; (2) the prim-address argument was an integer sum with the base added FIRST (`count * (2*sizeof(POLY_FT4)) + 0x1630 + (u32)base`), which emits `addiu t0,t0,0x1630` on the base and a plain `addu a2,a2,t1`, where the twin's pointer form `(POLY_FT4*)((u8*)base + (count * (2*sizeof(POLY_FT4)) + 0x1630))` keeps 0x1630 in the scaled-count chain and puts the base add in the `jal` delay slot - retail's shape, with the base/count temps also swapping registers (t1/t0) as a consequence; (3) the x cursor was `x - characterId * 24` with `x += MENU_DIGIT_SPACING` at the loop end, where the twin keeps `x + i * MENU_DIGIT_SPACING - characterId * 24` and gcc strength-reduces it into the back-edge `addiu s1,s1,8`. So when a park's note reads "same instruction multiset, only the placement differs", run twin_for.py and diff the twin's body against the park before trying spellings by hand.
 - id: c-there-source-ordering-lever | keywords: delay-slot, nop, li, delay, goto, jr, reorg
