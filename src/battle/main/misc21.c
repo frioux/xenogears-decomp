@@ -877,6 +877,31 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pLightMatrix, MATRIX* pViewMat
    check_bin.sh battle, not diff_func. */
 
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A0838);
+// Round 658: NEW BEST 98.25% / 4888 bytes / 1221 insns (retail 4888 / 1222; was 97.43%).
+// The one measured gain: the SCALE channel's tail does NOT re-read `pObject->opcode`.
+// Retail caches the masked value at the channel entry and reuses it in the tail:
+// `andi $t2,$v0,0xF` (entry, 0x31C30), then in the tail `andi $v1,$t2,0xFF; li $v0,0x5;
+// bne $v1,$v0` (0x31FD8) - the redundant `andi 0xff` is a u8 local being re-truncated for
+// a comparison, and the cached value lands in a TEMP ($t2), not in the shared `opcode`
+// local ($fp in channel 1, $s2 in channel 2, both masked at the tail as `andi $v1,$reg,0xF`).
+// So the scale channel owns a separate u8 local (named `command` here) holding
+// `pObject->opcode & MASK`, used by its switch AND its tail. Writing the tail as
+// `(pObject->opcode & MASK)` inline costs 2 extra instructions (lbu + andi reload) and
+// reads 97.43%; assigning the shared `opcode` local instead is R593's rejected 4880-byte
+// body. The u8 local gives retail's shapes at both sites for a net 0 instructions.
+// Residual (unchanged, one allocator decision): retail carries pObject in BOTH $s0 and
+// $s6 (8 `addu $s6,$s0` copies at arm entries here; 10 counting channel 1-2 tails) and
+// spills objectType to 0x38(sp) where this body spills it to 0x30(sp), so retail's frame
+// is 0xB8 against 0xB0 and the register map differs in 319 rows (all register operands).
+// Cause is the one MOVE_BASE contest: retail gives maxStep $s0 (`.L800A0E64 addu $s0,...`),
+// which clobbers pObject's home mid-arm, hence the copies and $s6; this body gives maxStep
+// $s2 and keeps pObject in $s0, so it needs none and is exactly one instruction short.
+// Permuter on this 98.25% body (5 min, -j2, 1061 iters): PERMUTER_BETTER 4125 -> 3797, but
+// both edits are dead: the nested `targetZ=(targetY=(targetX=0))` assignment measures
+// 98.25% / 4888 / 683 lines exactly (identical), and the other is WRONG CODE - it stores
+// `8` into pJoint->rotation.vy and then shifts by `pJoint->rotation.vy`, an extra store
+// retail does not have (retail's literal site is `lbu $a0,0x1($v1)` / `lb $v0,0x2($v1)` /
+// `sll $v0,$v0,0x8` / `or`, i.e. a signed load, so it also changes the shift operand).
 // Round 633: the same body re-measured 97.43% / 4888 bytes / 1221 insns (retail
 // 4888 / 1222). New factual corrections to the notes above, all measured this round:
 // - The save set is IDENTICAL to retail's (ra + fp + s0-s7 = 10 words, .frame
@@ -1063,6 +1088,7 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
     s16 frame;
     u8* pCursor;
     u8 opcode;
+    u8 command;
     s8 delta;
     u8 low;
     SVECTOR vec;
@@ -1460,7 +1486,8 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
         // Scale channel; it has no script form, so its opcode starts at the interpolation
         if (pJoint->pScaleObject != NULL) {
             pObject = (JointObject*)pJoint->pScaleObject;
-            switch (pObject->opcode & LIBGEAR_JOINT_OPCODE_MASK) {
+            command = pObject->opcode & LIBGEAR_JOINT_OPCODE_MASK;
+            switch (command) {
             case LIBGEAR_JOINT_OPCODE_INTERPOLATE:
                 frame = pObject->curFrame + 1;
                 pJoint->scale.vx = pObject->value.lerp.startX +
@@ -1519,8 +1546,7 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                     }
                     result |= LIBGEAR_JOINT_UPDATE_LOOPED_ANY;
                     pObject->curFrame = -1;
-                    if ((pObject->opcode & LIBGEAR_JOINT_OPCODE_MASK) ==
-                        LIBGEAR_JOINT_OBJECT_ACCUMULATE) {
+                    if (command == LIBGEAR_JOINT_OBJECT_ACCUMULATE) {
                         pObject->value.lerp.targetX = 0;
                         pObject->value.lerp.targetY = 0;
                         pObject->value.lerp.targetZ = 0;
