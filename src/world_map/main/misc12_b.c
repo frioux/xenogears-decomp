@@ -1423,6 +1423,17 @@ extern DR_TPAGE g_WorldMapFadeTpageArr[] __asm__("g_WorldMapFadeTpage");
 //   (1584 / 396), u16 nRet (1604 / 401 but it splits the 'li a3,0x100' the two command arms
 //   share, so the size is right for the wrong reason), and dropping the unusedFrame local
 //   (95.62, changes only the frame). Preset is right: gcc-2.7.2-cdk scores 82.76 here.
+// ROUND 645: re-measured 95.64% / 1600 bytes / 400 insns (retail 1604 / 401, XenoWorldMap)
+//   and tried the one barrier lever this residual could still answer to. Wrapping the
+//   pCtx/pPrim + two addPrim statements of each arm in 'do { ... } while (0);' splits the
+//   block and REMATERIALISES both P_TAG mask constants per arm: 94.73% / 1620 bytes / 405
+//   insns, 290 differing lines. So the masks and the pCtx/prim-base hand-out are decided in
+//   ONE block, as [a-mask-constant-and-a-load-register-mirror-inside-a-rotated-block-are-the-same-hand-out]
+//   says for this unit's func_80091FF8 - do not barrier this body again. The residual is
+//   retail's block order (prims base formed BEFORE the index load, so its la is in $v0, the
+//   index in $a0, the math accumulates in $v1 = the prim pointer, and $a1 is free for pCtx)
+//   against ours (index in $v1, ctx in $t0, math in $v0, prim pointer in a fresh $a3), which
+//   is allocation, not statement order.
 /*
 s32 func_800925A0(s32 idx) {
     // retail's frame is 0xE0 with only ra/s0/s1 saved: it reserves 0xC0 of stack that no
