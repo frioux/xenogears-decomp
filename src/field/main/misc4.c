@@ -2503,9 +2503,11 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007CD80);
 // Round 632 MEASURED (b)'s first half: deleting 'out.vy = 0;' from the body is 87.78% / 1072 bytes / 268 insns - i.e. retail's out.vy store DOES exist in source somewhere and is worth 20 bytes (one sh plus the frame/save shift it drags), so the size-exact body must keep it; (b)'s guess that out.vy is never written is WRONG, do not delete that line again.
 // Frame 0x78 against retail's 0x80, the narrow (pActor->position.vx >> 16) << 16 reload and the third moveModified polarity test are as noted above; all three measured twice before.
 // Round 646 (this lane): new best 87.09% / 1092 bytes / 273 insns (retail's exact size and insn count), 174 differing lines (was 86.66 / 178). Two changes from the shape below: (1) `nPosX = pActor->position.vx;` as a source local and using it in both the out.vx sum and the nPos x half - this is what removes the narrow `lh 34(s8); sll 16` and gives retail's full-word `sra 16; sll 16` (the parked body's item 2), for free: the local's second use keeps the SI load alive so combine cannot replace it with a halfword load; (2) the two zero stores (nFlagMask, out.vy) sit between the nPos computation and the out.vz sum, which keeps the pos.vz/mov.vz reloads retail has (moving them after out.vz drops both reloads and the function to 1076 bytes / 88.03%, and moving them before nPos gives 1076 as well). Still open: the entry block's four position/moveModified loads - retail issues all four before the out.vx store and computes nRef's z sum from them, ours loads the z pair after the store (register/order permutation only, same instruction multiset), and the phantom 8-byte frame slot at 0x50 (frame 0x78 vs retail's 0x80; verified again this round that it is the only size gap left).
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007D3D4);
-
-/* Best: 87.09% / 1092 bytes / 273 insns = retail's exact size and insn count. */
+// Round 662 lane: new best 91.85% / 1092 bytes / 273 insns (retail's exact size and insn count), 170 differing lines - was 87.09.
+// WHAT CLOSED 4.7 POINTS, in the order measured: (1) 87.09 -> 87.22 by reading 'posZ = pActor->position.vz;' BEFORE the out.vx store (the sibling func_8007C694's proven lever); (2) 87.22 -> 91.85 by ALSO hoisting the moveModified halves, i.e. reading 'posX, movX, posZ, movZ' as a group before the first store. That four-local group is what reproduces retail's contiguous 'lw 0x20 / lw 0x30 / lw 0x28 / lw 0x38' into a1/v1/a3/a0 and its position-first 'addu v1,a1,v1'; every shape that reads pActor->moveModified inline in the sums loses the group and sits at 87 (that is the 'prologue interleave' item every earlier note left open - it was source order, not the scheduler).
+// MEASURED THIS ROUND AND REJECTED: the moveModified test written as three chained 'else if (moveModified.vx != 0) ...' instead of one '||' chain - 91.36% / 210 lines (retail's three-bnez polarity is not reachable that way); dead 'u_long unusedFrame[2]' declared directly after the SVECTOR - closes the frame to retail's 0x80 with all ten saves at 0x58..0x7C and both arg reads at 0x90/0x94, but an expand-time object takes the lowest free slot (0x20) and pushes all six spills +8: 91.84% / 154 lines, a score tie (keep whichever; this body has retail's six spill offsets 0x20..0x48 but a 0x78 frame, the padded one the reverse).
+// STILL OPEN, all ordering inside one basic block: the out.vy=0 store (ours 'sh zero,26(sp)' lands inside the four-load group, retail's sits after 'sw zero,64(sp)'), the third moveModified test ('beqz' here, retail 'bnez'), and the nSetIndex spill (retail 'sw a1,32(sp)' after the ten saves, ours before them).
+// DO NOT REDO: deleting out.vy=0 (87.78 / 1072 bytes), moving the two zero stores relative to nPos (round 646), and the phantom slot itself - it is above the spills and the six spills already sit on retail's own offsets, so no declaration closes the frame without permuting them (j-an-expand-time-slot-is-always-the-lowest / j-the-frame-and-the-slot-offsets).
 /*
 s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex, s32* pYMax) {
     FieldWalkmeshTriangleRecord* pTri;
@@ -2522,7 +2524,10 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     s32 nSavedTri;
     s32 nStep;
     s32 nY;
-    s32 nPosX;
+    s32 posX;
+    s32 movX;
+    s32 posZ;
+    s32 movZ;
     s32 i;
 
     nTri = pActor->walkmeshTriIds[nSetIndex];
@@ -2532,10 +2537,13 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
         return -1;
     }
 
-    nPosX = pActor->position.vx;
-    out.vx = (nPosX + pActor->moveModified.vx) >> 16;
-    nRef = (out.vx << 16) + ((pActor->position.vz + pActor->moveModified.vz) >> 16);
-    nPos = ((nPosX >> 16) << 16) + (pActor->position.vz >> 16);
+    posX = pActor->position.vx;
+    movX = pActor->moveModified.vx;
+    posZ = pActor->position.vz;
+    movZ = pActor->moveModified.vz;
+    out.vx = (posX + movX) >> 16;
+    nRef = (out.vx << 16) + ((posZ + movZ) >> 16);
+    nPos = ((posX >> 16) << 16) + (posZ >> 16);
     nFlagMask = 0;
     out.vy = 0;
     out.vz = (pActor->position.vz + pActor->moveModified.vz) >> 16;
@@ -2628,8 +2636,12 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     *pY = nY;
     FieldSetRangeByDelta(pY, pYMax, nStep);
     return 0;
-}
-*/
+}*/
+INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007D3D4);
+
+
+/* Best: 87.09% / 1092 bytes / 273 insns = retail's exact size and insn count. */
+
 
 
 
