@@ -108,6 +108,23 @@ extern FieldUITextureRect D_800ADC44[];
 // - the RECT tail differs only in scheduling: retail emits 'li v0,0xFB' before 'sh zero,0(a0)' and this body fills the loop's bnez slot with 'li v0,0xFB'; retail's dead 'addiu s1,s1,-4' in the StoreImage delay slot has no C.
 // No new spelling tried this round; the four-adds lever (levers.md, 'a-duplicated-source-level-sum-is-folded-before-loop-c-sees-it') is settled on this function.
 // 88.91% (432 bytes / 108 insns vs retail's 428 / 107). ROUND 644: two NEW spellings measured, both worse, and both narrow the search: (a) middle four as typed 'D_800ADC44[i].y/.clutX/.clutY/.clutWidth' -> 77.60% / 448 bytes / 112 insns, and it DOES emit retail's FOUR separate adds - but each is 'lui at,%hi D_800ADC44+2k / addu at,at,s0 / lh 0(at)' because under -G8 cc1 forms 'symbol + reg' through $at instead of one base register; (b) same four through a 'FieldUITextureRect* pBase' variable -> 87.04% / 420 bytes / 105 insns: loop.c folds 'pBase + i*12' into ONE walking pointer biv ('lh 2(s0)/4/6/8', no adds) and the frame drops to 56 with five saved regs. So: the indexed form gives retail's four adds (needs a base register, not $at), the pointer form gives retail's base register (but no adds), and retail has BOTH - base in $s2 plus a scaled-index biv in $s0 plus four adds. That combination needs a source where the scaled index is shared by givs on different bases, which is what combine_givs stops. RECT tail unchanged (retail's dead addiu s1,s1,-4 in the StoreImage delay slot still has no C).
+// ROUND 664 re-measured at 88.91% / 432 bytes / 108 insns (unpark + full diff: unchanged, 59 differing
+// lines, every one of them residual 1 or 2). Two NEW spellings of residual 2, both narrow it further:
+//  (a) the middle four as 'pBase + (offset + 2)' - the only C spelling that puts the +2k INSIDE the sum -
+//      is 88.91% / 432 / 108 again and the ONLY change it makes is the addu's operand order ('addu v1,s1,s5',
+//      offset first, where retail and the ungrouped body both say 'addu v1,s5,s1'), so cc1's fold_rtx
+//      reassociates the grouped tree back to one canonical 'base + offset' and cse1 merges it exactly as
+//      before. Keep the ungrouped spelling: it has retail's operand order for free.
+//  (b) 'offset' replaced by inline 'i * 0xC' in the four ('*(s16*)(pBase + i * 0xC + 2)' ...) is 87.04% /
+//      420 / 105 insns with frame 0x38 and five saved regs: loop.c folds 'pBase + i*12' into ONE walking
+//      base biv ('lh 2(s0)/4/6/8') and the base register disappears entirely, i.e. the mult form is WORSE
+//      than the separate-offset biv, not better. Both spellings cost the base register; neither multiplies
+//      the addu.
+// With round 644 that closes the axis: a sum written 'base + offset' is shared by cse1, a sum written
+// 'base + i*C' is biv'd by loop.c, and only a SYMBOL base makes reload re-emit the add per MEM (through
+// $at, i.e. with no base register). No C spelling leaves the sum unshared for reload while keeping the base
+// in a register, so residual 2 needs loop.c's combine_givs to see four givs on one base register, which cc1
+// does not produce from any source tried here. Park stands at 88.91%.
 /*
 void FieldLoadUITextures(void) {
     u8* pBase;
