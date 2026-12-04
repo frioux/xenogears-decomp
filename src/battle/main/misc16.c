@@ -894,6 +894,23 @@ void BattleBuildTileRow3Prims(u8 arg0, s32 arg1, s32 arg2, s32 arg3, BattleRowSi
       99.20% (previous lane's union experiment). So this stub cannot close while that
       callee keeps its BattleRowSize parameter: report it rather than re-trying shapes.
    Verdict: park at 70.89%. */
+// ROUND 6xx (redo lane 2, 2 scored runs): un-parked and re-measured, unchanged at
+//    70.89% / 536 bytes / 134 instructions against retail 528 / 132.
+//    NEW DATUM - the parameter types are pinned by the matched CALLER, not by this body:
+//    the retail BattleInitSlotGraphics masks before the jal (andi a1,$s4,0xFFFF and
+//    andi a2,$s6,0xFFFF at 1FF1C/1FF20), so the four coordinates really are narrow u16
+//    parameter declarations, and the s32-parameter axis is closed by evidence rather
+//    than by a score (an s32 prototype also conflicts with the caller patch of this
+//    declaration). Round 6xx note above is right that the body itself cannot show it.
+//    RESIDUAL, unchanged and named: (a) 2 instructions for the eighth callee-saved slot
+//    holding the zero-extended x (sw $s6,48(sp) / lw $s6), because cc1 own .s puts
+//    andi $22,$8,0xffff / move $5,$22 in the ENTRY block together with the dead hoisted
+//    argument setup of the first call, so the extended value lives across the raw one and
+//    cannot coalesce in place the way retail andi $s1,$s1 does; (b) sh h,16(sp) plus
+//    sh zero,18(sp) for the BattleRowSize aggregate where retail has one sw, because a
+//    4-byte BLKmode aggregate cannot be built in a register and the SImode spelling that
+//    can (union) costs the frame 8 bytes and drops the matched BattleBuildTileRow3Prims
+//    to 99.20%. Verdict: park at 70.89%; no new lever measured.
 /*
 void func_8008F6E4(s32 arg0, u16 arg1, u16 arg2, u16 arg3, u16 arg4) {
     BattleSlotGraphics *p;
@@ -929,9 +946,10 @@ void func_8008F6E4(s32 arg0, u16 arg1, u16 arg2, u16 arg3, u16 arg4) {
     BattleBuildTileRow3Prims(index, x, y, w, (BattleRowSize){h, 0});
     p->packagePrimStart = *(u8 *)&g_BattlePrimStartIndex;
     g_BattleDisplayState->primFlags[index] = 1;
-}
-*/
+}*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008F6E4);
+
+
 
 
 
