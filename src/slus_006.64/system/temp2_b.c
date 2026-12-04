@@ -70,6 +70,17 @@ extern void* g_GfxCurWorkBufferEnd;
 // base=1145 best=850 by hoisting x0 + x into a local before the two calls, which measures
 // 89.01% on objdiff because it moves the add ahead of the calls where retail has it after -
 // the permuter's metric is not objdiff's, so judge candidates with diff_func.sh).
+// Round 634 re-measured this park live: 91.88% / 552 bytes / 138 insns, unchanged, and the
+// s3/s4 (x0,v) tie is still the only cause (v has the higher priority - 7 refs over a longer
+// live range against x0's 5 - so it takes the lower register here and retail gives it to
+// x0). Three new measurements against that tie, all worse or equal:
+//   - writing the masked texPageX back into u (`u = pData->texPageX; u = (s16)(u & 0xFFC0) +
+//     texPageX_lsb;`) to get retail's in-place `andi s1,s1,0xffc0` collapses the whole lsb
+//     shift block instead (gcc folds the u16 mask), 69.32% / 484 bytes / 121 insns.
+//   - assigning x0 before v in the load block to give x0 the lower pseudo number: 91.75%,
+//     same 40 differing lines, registers unchanged (the tie is priority, not allocno order).
+//   - `for (offset = 4, i = 0; ...)` to put the i store in retail's beqz delay slot: 91.80%
+//     (the li still fills the slot; the init block then differs by two lines not one).
 /*
 void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* ot) {
     MenuResourceDirentTextureMetadata* pDirent;
@@ -149,6 +160,8 @@ void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* 
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_b", func_80026BA4);
+
+
 
 
 
