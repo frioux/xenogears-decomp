@@ -399,6 +399,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045B00);
 // the dead tail test reading x instead of y -> 85.00% (same slot loss, fld's whole hand-out moves to $a1).
 // So the block-local constant is load-bearing and the residual stands as the round-560 note describes.
 
+// round 637, un-parked and re-measured: 98.53% (68 bytes / 17 insns = retail's exact size, 8 differing lines, the same mirrored register pair - masked x in $a0 vs retail's $v0, 0xE5000000 the other way round). The sibling func_80045A34's park (99.51%, the identical residual) read the same mirror off its own dumps and named it a HARD-REGISTER PREFERENCE for $a0 on the masked-x allocno, not the priority order, i.e. the fix is a body whose masked-x pseudo does not prefer $a0, and this round found none. NEW measurement: the constant defined as each arm's FIRST statement (ret = 0xE5000000; before that arm's fld pair, so its live range reaches the join) -> 82.65% / 68 bytes / 14 differing lines - the lui hoists into the bnez delay slot (lui a2,0xe500) and the 12-bit arm's andi v1,a1,0xfff is pushed after the j, so lengthening the constant's range costs the slot wherever it is done (round 601: top-of-function 83.24). STOP RULE: no new best in 2 scored runs plus the 4 measured in rounds 559-601; below 99% so no permuter run (three earlier runs all read base=25 best=25).
 /*
 u_long func_80045BCC(int x, int y) {
     u_short code;
@@ -423,6 +424,8 @@ u_long func_80045BCC(int x, int y) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045BCC);
+
+
 
 
 
