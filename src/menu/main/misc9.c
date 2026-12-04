@@ -268,6 +268,12 @@ void MenuComputeCharacterStats(MenuDressingRoom* pDressingRoom, u8 characterId);
 //     (the dead init is eliminated and the allocno's live_length does not move).
 // Both residuals are closed: (a) refresh/pItemId is a 4.7x quotient gap, (b) needs a runtime addend. No permuter run
 // (below the 99% threshold). Do not re-brief this function.
+// ROUND 637: re-measured 98.45% / 1068 bytes / 267 insns (retail's exact size) - note current.
+// Residual (c) is NOT a source-order knob: this preset (XenoMenu260 = 2.6.0 -O2) runs sched2, and writing the
+// `refresh = 0` of the if(refresh) block AFTER the func_801DA5BC call instead of before it is BYTE-IDENTICAL
+// (98.45 / 1068 / 267, same 34 lines) - the two `move`s are register copies, so sched2 places them, and in this
+// body it sinks both past the first `lw a0,40(sp)` where retail has them in the beqz and the jal slot (lever
+// h-sched2-is-on-so-order-is-the-schedulers-not-the-sources). (a) and (b) were not re-opened.
 /*
 u8 func_801DB920(s32 arg0, s32 arg1) {
     MenuShopItem* pItem;
