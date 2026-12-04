@@ -644,7 +644,17 @@ s32 WorldMapExitMode(void) {
 //    A 3-minute permuter run from the 97.57 body (1591 iters, base=215 best=200) found only an
 //    extern type change (s32[] -> short[]), which touches every other function using the name and
 //    is not a match: rejected. The residual is sched2's placement of ONE store; parked at 97.57.
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc3", func_8007756C);
+//    Round 636 (redo lane) closed the last route: a VOLATILE x store (the one memory barrier that
+//    needs no extra statement - `*(volatile s32 *)g_WorldMapCameraTargetTable = ...;`) does pin the
+//    store to retail's slot (sw v0,0(a1) lands right after the RotationMatrixValid store, so the
+//    residual pair is gone) but re-ranks the head in exactly the do-while barrier's pattern:
+//    `lui a1,%hi(g_WorldMapSlots); lw a1` hoists three slots above `sll a0,a0,0x7`, the pathFrame
+//    `la s0` sinks below the x store and the height `lw a2` sinks with it -> 86.02%, 26 differing
+//    lines. So barrier and volatile are the SAME wall, not two (both split the block right after
+//    the x store, and sched2 re-prioritises the head of the shortened block). Volatile on all six
+//    accesses plus x/y/z locals read in x,y,z order and stored x,Z,Y (the sibling
+//    WorldMapSnapCameraToPlayer's spelling, one unit over in misc5_b) is 82.80% with the same head
+//    re-rank. The 97.57 body below is unchanged and remains the best.
 /*
 s32 func_8007756C(s32 arg0) {
     u8 *pSlot = (u8 *)g_WorldMapSlots + (arg0 << 7);
@@ -670,6 +680,9 @@ s32 func_8007756C(s32 arg0) {
     return 1;
 }
 */
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc3", func_8007756C);
+
+
 
 
 
