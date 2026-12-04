@@ -323,23 +323,33 @@ extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
 
 // PARKED 82.19%: 656 bytes / 164 insns against retail 664 / 166 (the .s carries 167
 // lines because the trailing nop after jr sits outside .size).
-// THE SIZE DELTA IS NOW FULLY ACCOUNTED (round 653). Retail forms the g_FieldActors base
-// THREE times, once per matrix pair (lui/lw/addu = 9 insns), and has no nop after the
-// `lw v0,8(v0)` that feeds curTriNormal.vz; this body forms the base twice and carries
-// that nop, i.e. +3 -1 = +8 bytes = retail's 664. Confirmed by adding a third
-// `pFieldActor = (FieldActor*)(offset + (s32)g_FieldActors);` before the t[2] pair: 167
-// insns / 668 bytes exactly, but 81.43% (restoring the third form reorders the store
-// groups and costs more alignment than it buys), so the third form alone is not a win.
-// THE REMAINING RESIDUAL IS ONE MIRRORED CALLER-SAVED PAIR: ~140 of the 177 differing
-// lines are retail's pActor in $a1 / &normals[0] in $a0 against this body's mirror. Per
-// lever a-mirrored-caller-saved-pair-inside-one-block-is-local-allocs-qty-order the only
-// handle is the pair's live ranges; the next step is a -dg dump of this body's
-// dispositions/preferences for the &normals base and the pActor pseudo, before any more
-// spelling. Measured dead in round 653: VECTOR* pNormal = normals assigned before pActor
-// (77.90); pActor assigned before the FieldActorGetWalkmeshTriMaterial call and used as
-// its argument (80.18, pushes pActor into a saved register across the call); a second
-// empty do-while between the t[1] and t[2] pairs (81.10); the six matrix stores as
-// standalone offset-first cast sums, no pointer local (79.78 / 704 bytes / 176 insns).
+// WHERE THE RESIDUAL IS (round 662): normalising every $aN/$vN/$tN/$sN to R in both
+// dumps leaves 45 of the 177 differing lines, so ~130 lines are ONE mirrored caller-saved
+// pair (retail pActor $a1 / &normals[0] $a0, this body the mirror) and 45 are structure:
+// the t[1]/t[2] store-group order, the tail `lh` vs `lhu` at 0x26, and the missing third
+// base form. Take that normalised count before spending runs on a body this size.
+// THE 8 MISSING BYTES, AND WHY THE THIRD FORM DOES NOT CLOSE THEM (round 662): adding the
+// third `pFieldActor = (FieldActor*)(offset + (s32)g_FieldActors);` before the t[2] pair
+// gives retail's three g_FieldActors loads and retail's t[0]/t[1]/t[2] store order, at
+// 668 bytes / 167 insns (retail 664 / 166) - instruction-count-exact but for ONE nop -
+// yet only 81.43% / 186 differing lines (54 structural). That nop is a register choice,
+// not a missing construct: in the third-form body the curTriNormal.vz load comes out in
+// place in the dead address register (`lw v0,8(v0)`) where retail loads it into $v1, and
+// the next statement's `lw %lo(g_FieldCurActorIndex)` wants $v0 as well, so reorg has
+// nothing to put behind the load; retail keeps vz in $v1 and fills that slot with the
+// CurActorIndex load. Measured dead in round 662: block-scoped `FieldActor* pStore` per
+// matrix pair (three fresh local-alloc pseudos) 78.02 / 668 / 167 / 186 lines; dropping
+// the do-while barrier 78.63 / 656 / 164 / 185 lines - without it cc1 CSEs the third base
+// form away, so that barrier is load-bearing.
+// THE MIRRORED PAIR: per lever a-mirrored-caller-saved-pair-inside-one-block-is-local-allocs-qty-order
+// the only handle is the pair's live ranges, and both values are born in the same relative
+// order in the two compiles, so a -dg dump of the dispositions/preferences for the
+// &normals base and the pActor pseudo is still the next step; the pre-call live-range
+// move is closed (see below). Measured dead in round 653: pActor assigned before the
+// FieldActorGetWalkmeshTriMaterial call and used as its argument (80.18, pushes pActor
+// into a saved register across the call); a second empty do-while between the t[1] and
+// t[2] pairs (81.10); the six matrix stores as standalone offset-first cast sums, no
+// pointer local (79.78 / 704 bytes / 176 insns).
 // Kept from earlier rounds: the cast-sum with the offset term first (that is what gives
 // retail's index-first addu), the shared pFieldActor local, the empty do-while between
 // the curTriNormal stores and the matrix stores (a block boundary that buys the normals
@@ -410,6 +420,8 @@ void func_8009E574(s32 nX, s32 nY) {
     pActor->scriptFlags.flags = (pActor->scriptFlags.flags & ~0x40000) | 0x400000;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009E574);
+
+
 
 
 
