@@ -134,6 +134,11 @@ void func_8007DCF8(int index, u_long* pOt, int ctx) {
 // Next idea only if the preheader temp's use count can be moved: retail pays the
 // same copy on the D_800B1DF4 pair (2 uses) and not on AFC84 (1 use), so the
 // quantity is how many giv inits share the invariant pseudo.
+// Round 660 (third lane, re-measured 97.80 / 588 / 147, unchanged): the loop body's
+// statement order is not the handle - swapping the two pointer-local assignments
+// (pRect before pClip) is byte-identical, so the copy is decided after cse holds
+// both address pseudos. Do not un-park this body again without a new mechanism; the
+// only route left is local-alloc coalescing a one-use symbol temp into the giv.
 /*
 void FieldTextBoxInitialize(void) {
     int i;
