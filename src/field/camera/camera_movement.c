@@ -82,6 +82,8 @@ void FieldScriptSetCameraInterpolationMode(void) {
     D_800AF930.dip = g_Scene.sceneDIP;
 }
 
+// An unbounded-array view of g_FieldCameraMode: only this spelling keeps the mode
+// address in a callee-saved register across the FieldScriptVMGetArgument call.
 extern s16 g_FieldCameraModeTable[] __asm__("g_FieldCameraMode");
 
 // The scene flag word, declared volatile so retail's read-modify-write keeps the
@@ -92,69 +94,6 @@ typedef struct {
 } FieldSceneFlagsView;
 extern FieldSceneFlagsView g_SceneFlags __asm__("g_Scene");
 
-/* Best: 97.30% (240 bytes against retail's 244 / 61 insns). Every line matches
-   except ONE instruction in the case-0 arm.
-   SOLVED and load-bearing:
-   - THE SCENE FLAG WORD HAS TO BE A VOLATILE LVALUE. Retail's read-modify-write is
-     the bare `lui v0,%hi(g_Scene + 0x48)` / `lw v0,%lo(...)(v0)` ... `lui at,%hi` /
-     `sw %lo(at)` pair, i.e. cc1 left the symbolic address inside each mem instead of
-     cse-ing it into one base register, and cse only does that for a volatile mem (it
-     never enters the address in its hash table). Measured with cc1_probe on this
-     unit: the plain `g_Scene.flags &= 0x7FFF` and every CAST spelling
-     (`*(volatile s32 *)&g_Scene.flags`, `*(volatile s32 *)((u8 *)&g_Scene + 0x48)`)
-     all give `la $3,g_Scene+72 / lw $2,0($3) / andi / sw $2,0($3)`; only a
-     volatile-qualified MEMBER gives retail's pair. include/field/main.h cannot carry
-     the qualifier (field/main/misc11's matched FieldScriptVMClearSceneEncounterFlag
-     depends on the base form), so this unit declares its own FieldSceneFlagsView
-     aliased onto g_Scene. 83.77 -> 97.30, and it also fixes the case-1 arm's
-     registers.
-   - the switch needs THREE case nodes: `case 2: return;` plus `default: return;`
-     with the `+= 3` after the switch. With only cases 0/1 gcc roots the case tree
-     at value 0 (`beqz v1,case0` first, 2 compares) and drops retail's `slti v1,2 /
-     beqz END / nop / bnez END` chain; the third node roots it at value 1 and,
-     because its label is the default's, it emits no instruction at all.
-   - `pMode = g_FieldCameraModeTable;` where that is a second declaration of the
-     symbol as an unbounded array with an asm label. That is the only spelling that
-     keeps `&g_FieldCameraMode` in $s0 across the jal (retail: lui s0 / addiu s0 /
-     lh / sh zero / sh v0); the scalar, `s16* pMode = &g_FieldCameraMode` and every
-     other local rematerialise lui+addiu or the maspsx $at macro per use.
-   - the zero path really does bump scriptInstructionPointer TWICE (+6): retail has
-     the in-branch copy and the shared tail copy. Keep both.
-   RESIDUAL (1 insn / 4 bytes): retail's case-0 block is the flags load, then a COPY
-   of the tail's two-insn `lui v1,%hi(g_FieldScriptVMCurActor)` / `lw v1,%lo` (its
-   lui fills the load-delay slot behind the flags load), andi, flags store, then
-   `j` to the tail's lhu - while the tail keeps its own copy of the load for the two
-   case-1 paths. Ours leaves the `nop` there and shares the tail's load, so case 0's
-   `j` targets the load itself and the body is 4 bytes short. No statement on the
-   case-0 path reads the actor pointer, so this is gcc duplicating the tail's load
-   into the predecessor (a cse/reorg block split), not a source shape.
-   Tried and measured for the residual: per-arm `+= 3` copies (94.10 / 256 bytes /
-   64 insns; 2.7.2 has no cross-jumping, the two increments never merge), two
-   permuter runs on the 97.30 body (1657 + 1049 iterations, PERMUTER_NONE
-   base=304 best=304), gcc 2.6.0 86.31 (the volatile form is 2.7.2-specific),
-   gcc 2.7.2-cdk compile-failed, -G0 97.30. Earlier, from the 83.77 body: the
-   shared tail without case 2 (76.23), m2c's goto form (76.23), `case 2: break;`
-   (82.87), a `s32 flags` temp for the read-modify-write, the increment moved before
-   the flag clear, and a permuter do-while around the case-0 arm (84.51) that
-   deletes the arm's j so case 0 falls into case 1 - wrong code, rejected.
-   Re-measured (round 511): the parked body compiles and still reproduces 97.30 at
-   240 bytes; the `goto bump;` label form between the case bodies (the shared-tail
-   lever) measures 97.30 with an identical shape, and gcc 2.7.2-cdk 72.92.
-   Re-measured (round 551) and the residual is now PROVEN a pass the compiler does
-   not perform, not a source shape:
-   - retail is the PER-ARM source with the two bumps' common suffix merged: its
-     case-0 block is retail's own per-arm `lui v1,lw v1` (identical register and
-     position to our per-arm compile) followed by `j` into the tail's `lhu`, i.e.
-     cross-jumping deleted case 0's [lhu,nop,addiu,sh] and kept the load.
-   - our cc1 has cross-jumping (`do_cross_jump`/`find_cross_jump` in cc1's symbol
-     strings) but does not fire here: the per-arm body re-measured this round is
-     94.10 / 256 bytes / 64 insns with case 0's own [lhu,nop,addiu,j;sh] intact,
-     so nothing is merged even with both bumps compiling to the same registers.
-   - an UNUSED READ (`g_FieldScriptVMCurActor->scriptInstructionPointer;` as the
-     last statement of case 0, the only source shape that could leave the load
-     without its lhu) is deleted by dead-code elimination: 97.30 / 240 bytes,
-     byte-identical to the parked body.
-*/
 void func_8008FC4C(void) {
     s32 value;
     s16* pMode;
