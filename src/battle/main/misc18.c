@@ -374,6 +374,16 @@ void BattleSetSlotConditionActionValue(void) {
 //   mask u32 / mul2 u16 / a (u16) cast on the shift all 93.74.
 // Do not spend another spelling here: the -dl/-dg dumps below plus 9 permuter runs (PERMUTER_NONE) pin the
 // rank pair, and this round shows neither a block boundary nor a case order moves it either.
+// ROUND 652 REDO: re-measured unchanged (93.85% / 912 bytes / 227 vs 227 insns / 84 differing lines) and
+// three shapes, no new best. elem2 u16 92.97 / 920 bytes / 229 insns; ONE shared elem2 definition moved
+// after the bitAtk if/else 92.12 / 912 / 227 / 136 lines (the andi+srl then sit in one place, so retail does
+// compute elem2 per arm - confirmed); an explicit (u8) cast on each assignment BYTE-IDENTICAL (93.85), so
+// combine keeps splitting it. THE AXIS IS elem2 LIVE LENGTH, NOT m's REF COUNT: retail's elem2 (t2) lives
+// from the arm's andi to the switch's sll t2,8 ~48 insns => 2*5/48 = 0.21, i.e. UNDER m's 0.4, which is why
+// m takes v1 there; our allocno 203 spans 16 insns => 0.625 and overtakes it. Any body that makes elem2 one
+// long-lived pseudo across both arms flips the whole chain; no spelling found that stops combine from
+// re-forming it per block, and adding a reference to m instead needs an instruction the 227-insn stream
+// does not have.
 /*
 void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     u8 bitAtk;
