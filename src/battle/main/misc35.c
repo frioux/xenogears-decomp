@@ -732,6 +732,28 @@ typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 //  position reads - gcc narrows a load that is only stored back as 16 bits), and the 16-byte /
 //  4-instruction deficit, which is no longer 0x9D's (that arm now matches) and is spread over the
 //  `move a2,v0` before BattleStartScreenFade and the 0xE3/0xF3 arms' register order.
+// r669-b35 redo lane: BEST 77.04% / 3692 bytes / 923 insns against retail's 3708 / 927, 823
+// differing lines (was 70.18 / 3692 / 923 / 851 at r659). ONE FINDING, worth 7 points:
+// THE INNER SWITCH'S CASE ORDER IS RETAIL'S SOURCE ORDER. jtbl_80070E04's targets show that
+// retail's 0xF8 arm emits case 8 (D_800C4928 != 0) and case 9 (== D_800C3E1C) FIRST and case 0..7
+// after them, so cc1 lays those two bodies out immediately after the `jr`; this file had them
+// after case 7. Moving the two labels to the front of the switch (declaration/statement order, no
+// statement changed): 70.18 -> 77.04, 851 -> 823 differing lines, byte and insn count unchanged.
+// The same trick was NOT needed on the outer switch: the 124 jtbl_80070C14 targets, sorted by
+// physical address, already map to this file's case order (0xE8, 0xCA, 0xCB, 0xE3, 0xFB,
+// 0xC3/0xEC/0xF9, 0x9D, ..., 0x9F last).
+// Re-measured, dead: swapping the declarations of `code` and `frames` does not move the s5/s6
+// hand-out (the pseudo order, not the declaration order, decides it), so the 16-row s5/s6 swap of
+// code/frames is still open.
+// The residual (188 real differing instructions) is now dominated by register ties inside single
+// arms, with every arm already holding retail's exact instruction multiset: 0xBE 31 rows (retail
+// keeps the 16-bit opcode word in $a2 and frames in $s0; this compile uses $s0 for the word and
+// $s5 for frames, and takes `andi a3,a2,0x1FF` in the `beq` slot where retail takes it in the
+// `bgez` slot), the loop head 21 rows ($a1/$v0 vs $a1/$v1 for masked flags and the counter, and
+// the `and` placed after the counter chain), 0xF8 18 rows (retail loads 0x74(s2) after the
+// row-index multiply, this compile hoists it), 0xCA/0xCB 18 rows (retail gives `pArgs + word` its
+// own register $s0 and keeps $s1; this compile coalesces onto $s1 because $s1 dies at the addu).
+// Nothing here is a wrong statement, so the park carries the 77.04 body. PARKED.
 /*
 void func_800C11CC(SpriteData *pSpriteData) {
     u8 *pArgs;
@@ -948,6 +970,12 @@ animLoopScan:
                     ((u32)((SpriteData *)pSpriteData->pTargetEntitySprite)->flags_0xA8 >> 30);
             offset = g_BattleStateWork[(g_BattleCommandRowIndex - 1) * 0x48 + count + 0x150];
             switch (pArgs[2] & 0x7F) {
+            case 8:
+                count = D_800C4928 != 0;
+                break;
+            case 9:
+                count = (SpriteData *)pSpriteData->pTargetEntitySprite == D_800C3E1C;
+                break;
             case 0:
                 count = offset == 0;
                 break;
@@ -973,12 +1001,6 @@ animLoopScan:
                 count = BattleFindTableEntryIndex((SpriteData *)pSpriteData->pTargetEntitySprite) + 1 <
                         g_BattleActorListCount;
                 BattleRemapActorModelId(pSpriteData);
-                break;
-            case 8:
-                count = D_800C4928 != 0;
-                break;
-            case 9:
-                count = (SpriteData *)pSpriteData->pTargetEntitySprite == D_800C3E1C;
                 break;
             default:
                 count = 0;
@@ -1186,6 +1208,8 @@ animLoopScan:
 animLoopDone:
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C11CC);
+
+
 
 
 
