@@ -4375,7 +4375,15 @@ void LibGearPlayAnimationScript(Model* pModel, Temp7* pEntry, s32 arg2) {
 // A short-circuit barrier before the compare cannot express it (a statement
 // expression is not C89 here: cc1 exit 33), and reorg fills a TAKEN branch only
 // from the target, never from arm 0's fall-through `lui`, so the two spellings
-// differ by exactly that one instruction and 4 bytes.
+// differ by exactly that one instruction and 4 bytes. Round 663 re-measured the
+// 94.07 and tried the twin's own body: BattleGetSoundBankId's four bare
+// `if (type == N) return ...->angle << 16;` chain with the fourth arm replaced by
+// `return 2` is 61.93% / 88 bytes / 22 insns, because in THIS unit gcc cross-jumps
+// all three tails into one (the twin's retail keeps its fourth arm's copy apart
+// only because that arm loads a different global), so the twin form does not
+// transfer; arm 0 as a full-expression return (cross-jumping its tail onto arm
+// 2's) is 84.26% / 112 bytes, and a u32 return type is byte-identical to the s32
+// park.
 /*
 s32 func_801E5CD8(Model* pModel, s32 type) {
     Temp8* pBank;
