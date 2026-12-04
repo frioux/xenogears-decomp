@@ -786,6 +786,21 @@ void BattleUploadAndFreeImageResources(void) {
 // HeapChangeCurrentUser) would move the sll/sra out of retail's preheader, so it cannot be retail's
 // source even if it relieves the pressure; the leak is that no spelling measured so far makes gcc
 // hoist the texX/texY LOADS past the two calls at all.
+// ROUND 660 (redo): un-parked and re-measured under the unit preset - 72.07% / 2268 bytes / 567 insns /
+// frame 0x140 against retail 2276 / 569 / 0x130, so the body below is the best measured one. Three axes
+// closed this round, one compile each:
+//   s32 numSections (retail homes it with a word copy, lw 0x14C / sw 0x18): 565 / 2260 / 71.13, WORSE,
+//     and byte-identical to the lib_gear/main/main func_801E1A14 park - that twin IS the s32 spelling of
+//     this body, so the two parks are one attempt, not two. s16 numSections (567) is the closer of them.
+//   u16 nRaw (retail lhu 0x7254, and the only route to the andi 0xFFFF at 0x72B4): NEUTRAL, 567 / 2268 /
+//     72.07 unchanged - confirms the lib_gear note that the mask is not reachable through the local type.
+//   do { } while (0); between HeapChangeCurrentUser and the first HeapAlloc (block-boundary lever):
+//     NEUTRAL, no instruction moved.
+// The residual is one allocator decision, not a statement shape: ours keeps pCur, scale and texZ in
+// callee-saved registers and homes rowBase (0x18) and numSections (0x20); retail keeps pCur, scale, texX,
+// texY, texZ and rowBase in s1/s5/s0/s2/s3/s6 and homes only pEntry (0x10) and numSections (0x18).
+// Retail loads texX/texY/texZ in the ENTRY block (0x70BC-0x70C4) but narrows them in the loop preheader
+// (0x7188), so those loads are not a loop.c hoist and no spelling tried so far reaches them.
 /*
 void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
                    s16 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
@@ -819,7 +834,6 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
     pEntry->numVectors = *pCur++;
     pEntry->numSegments = *pCur++ << 1;
     HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
-
     pVectors = HeapAlloc(pEntry->numVectors * sizeof(SVECTOR), 0);
     if (pVectors == NULL) {
         pEntry->pVectors = NULL;
@@ -977,6 +991,8 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
 }
 */
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A7064);
+
+
 
 
 
