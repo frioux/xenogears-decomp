@@ -309,6 +309,7 @@ extern u16 D_800D39E4;
 // nested if vs else-if, AC-left operand order at any site (92.74 at all three),
 // declaration reorders, and two permuter runs (4-minute base=1388 best=1188 on the 97.48
 // body, 3-minute best=235 on the 99.21 body).
+// REDO LANE re-measure: 99.25% / 508 bytes = retail's exact size, 127 insns both sides, 16 differing lines, ALL one cluster (retail 'move a1,a2' + compares on $a1 + arms' addiu on $a2, ours a second read 'lhu a1,2(s1)' feeding the arms and the compares on $a2). Permuter re-run 3 min: RESULT PERMUTER_NONE base=235 best=235, so the ported body IS its ceiling (third run on this function; do not run again). Re-measured this round, all reverted: 's16 slotX' local assigned before the if with all five sites using it (99.25%, identical output to the inline body); 's32 slotX' all sites (99.21 / 508 / 127 - one load, no copy, the variable homes in $a1 and EVERY use follows it); 's32 slotX' + compares reading the field INLINE (99.21, cse merges the compare into slotX's register, still no move). So a source-level second pseudo is copy-propagated and a source-level second read becomes a RELOAD, and retail's ONE load + ONE move is the allocator's own split of one loaded value - unreachable from C in either direction. Keep the inline body (it is the 99.25 one).
 /*
 void func_800B905C(void) {
     BattleActorSprite* pSprite;
