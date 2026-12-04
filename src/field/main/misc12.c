@@ -70,7 +70,15 @@ extern s32 g_FieldPartyActorSlots[];
    1076 (gcc coalesces the single use away), splitting the index into a `slot` local
    so the cur read can sit between the call and the table access is 97.72 / 1076
    (chain unchanged, cur load still below `lw s0`), and presets on the barrier body
-   are unchanged: 2.6.0 95.27, cdk 96.89, -O3 98.11, -G0 98.11. */
+   are unchanged: 2.6.0 95.27, cdk 96.89, -O3 98.11, -G0 98.11.
+   FIELD ROUND 611 (redo lane) re-measured the barrier body LIVE: still 98.11 /
+   1080 bytes / 270 insns with the same six-row case-2 residual (the two symbol
+   loads and the `sll v1,v1,0x2` order, and the lhu pair). Three more spellings
+   measured dead: a `s16 curRange = g_FieldScriptVMCurActor->solidRange;`
+   statement before the call with the sum target-first over the local is 98.07 /
+   1080 (58 rows), the same without the barrier is 97.93 / 1076 (unlinkable), and
+   a SECOND barrier between the radius call and the `x = CONV_TO_GTE(...)` line is
+   97.00 / 1084. */
 /*
 int func_80099AC0(int arg0) {
     FieldActor* pFieldActor;
