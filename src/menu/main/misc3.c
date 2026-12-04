@@ -2459,6 +2459,34 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBD90);
 //    Not tried: a pointer local for the temp path (residual 1), the permuter (81.5%
 //    is far below its floor: structure is still moving), the prefix copy spellings.
 //    Was 757 insns / 2960 bytes retail. */
+// Best attempt: 2992 bytes / 748 insns vs retail's 2960 bytes / 757 insns,
+// objdiff 81.57% (was 80.29% / 2936 / 734). Frame 0x530, the saved set
+// (ra, $fp, s0-s7) and the array layout (otherPath sp+0x10, ownPath sp+0x50,
+// a prefix sp+0x90, tempPath sp+0x98 = $fp, block sp+0xE0, headerBlock sp+0x2E0,
+// ownCard sp+0x4E0, ready 0x4E8, result 0x4F0, chunkMissing 0x4F8) match retail.
+// CLOSED THIS ROUND: retail's SECOND evaluation of the destination-card test
+// (the mult 0x88888889 chain at 0x310). gcc only re-derives it if the source
+// recomputes it, because the 'selectedSlot' load cannot be CSE'd across the
+// MenuLoadWindow2Text/MenuCreateWindow2Strings calls in between. Re-assigning
+//         otherCard = (g_Menu->menuUnk2->selectedSlot / MENU_CARD_SLOT_COUNT) == 0;
+// as the first statement of the third 'if (ok)' block (the own/other prefix one)
+// put retail's second chain back and bought +1.28% / +14 insns.
+// REMAINING RESIDUAL: 'ok' is spilled to sp+0x500 here (six sb/lbu pairs) where
+// retail keeps it in $s7; one value is live in this body that retail does not
+// keep, so the allocator has one fewer callee-saved register (otherCard lands in
+// $s5, retail's in $s4). Everything after that is the same code with registers
+// shifted, so this is one liveness difference, not structure.
+// MEASURED AND REVERTED: otherCard = (... / MENU_CARD_SLOT_COUNT) == 0 at the
+// first site with ownCard = otherCard in the two prefix arms (retail stores the
+// constants 0/1 to sp+0x4E0 in those arms, which only makes sense if ownCard is
+// assigned there, not from the division) -- 81.57% / 2996 / 749, no gain.
+// Earlier measured: the read/write arms of the block loop in both orders (retail's
+// read is the fall-through), a 'slot' local for MenuFindFirstValidSlot, the
+// own/other prefix swap folded out of the arm, '== 0' vs '!= 0' in the -2 arm
+// (the honest '!= 0' spelling stands), the prefix copy as a struct assignment vs
+// memcpy vs a byte copy, the shared-exit rebuild before erase.
+// NOT TRIED: the permuter (81.5% is far below its floor); the exact source of the
+// extra live value above.
 /*
 u_char func_801CC6D8(void) {
     char otherPath[0x40];
@@ -2560,6 +2588,7 @@ u_char func_801CC6D8(void) {
                 }
             }
             if (ok) {
+                otherCard = (g_Menu->menuUnk2->selectedSlot / MENU_CARD_SLOT_COUNT) == 0;
                 if (otherCard == 0) {
                     ownPrefix = g_MenuCardPathPrefix0;
                     otherPrefix = g_MenuCardPathPrefix1;
@@ -2803,7 +2832,3 @@ u_char func_801CC6D8(void) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CC6D8);
-
-
-
-
