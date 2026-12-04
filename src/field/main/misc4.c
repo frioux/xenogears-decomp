@@ -870,7 +870,7 @@ extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
 //  - nRequestCode local before the last request-code test: frame 0x70 -> 0x78.
 // SOLVED round 630: the nStreamSize slot at 0x40 and the 12 unaccounted bytes
 // at 0x40/0x44/0x4C were the stream queue's fifth entry - see 0b above.
-// best 96.20% (2676 bytes / 669 insns; retail 2680 / 670).
+// best 99.33% (2680 bytes / 670 insns = retail; round 660).
 // ROUND 645: 95.44 -> 96.20 (differing lines 229 -> 211) from three
 // store-order / spelling fixes, all kept:
 //  - the palette stream queue is zeroed FIRST and `queue[0].archiveIndex = 1`
@@ -883,31 +883,50 @@ extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
 //    across PutDispEnv/PutDrawEnv and stores x through it, only y takes the
 //    assembler`s `lui $at`. The pseudo has to be pRect for cse to hold it:
 //    95.90 -> 96.20.
-// MEASURED THIS ROUND, rejected: `if (g_FieldSuppressStateChange == 0)` with
-// the addend arm as the if-body (retail`s arm layout) - 94.01, 668 insns.
-// -PRESET: -G0 on THIS body is 94.97, i.e. WORSE than -G8 (96.20), so the
-// round-630 note`s "-G0 candidate" lead is dead for this body; -G0 only helped
-// the old 90.03 text. Do not re-measure -G0.
-// WHAT IS LEFT, all named allocator/scheduler ties, 8 residual groups:
-//  1. pQueueBackup is $s7 here and $s8/$fp in retail, pStreamBuffer the other
-//     way round: prologue save order, `move s8/s7,v0` after both HeapAllocs,
-//     `sw s7/s8,44(sp)`, `move a1,s7/s8` before memcpy and the HeapFree arg -
-//     nine lines from ONE allocation. Swapping the two declarations: no effect.
-//  2. the nSize addend arm: retail materialises 0xFFE3AFF8 in $v0 (hoisted
-//     into the `bne 1` delay slot) and the 0xFFFFFF mask in $a0, so `and
-//     a0,t0,a0 / addu a0,a0,v0` lands the sum in a0; this body hoists the MASK
-//     into $v0, uses $v1 for the constant and needs `move a0,v0`, which is
-//     where the one missing instruction (669 vs 670) comes from.
-//  3. the rect address takes $s1 where retail keeps it in $s0 (the 0x140/0x40
-//     temps then swap): the s0/s1 pair in every fade block, ~20 lines, one tie.
+// MEASURED AN EARLIER ROUND, rejected: `if (g_FieldSuppressStateChange == 0)`
+// with the addend arm as the if-body for the FIRST arm (retail`s arm layout) -
+// 94.01, 668 insns.
+// -PRESET: -G0 on this body was 94.97 vs -G8 96.20 (do not re-measure);
+// round 660 re-screened the whole preset axis on the 99.33 body:
+// gcc-2.6.0 95.30, gcc-2.7.2-cdk 87.79, -O3 82.70.
+// ROUND 660: 96.20 -> 99.33 (211 -> 108 differing lines, 2680 bytes /
+// 670 insns = retail`s exact size, from 669). THE FIX IS THE MISSING
+// INSTRUCTION AND IT IS A SOURCE SHAPE, NOT AN ALLOCATOR TIE: retail DUPLICATES
+// THE HeapAlloc CALL IN BOTH ARMS (cross-jumping then merges the two identical
+// trailing calls into one `jal HeapAlloc / nop`, which is why retail has TWO
+// `ori a1,zero,1` - one per arm - and a nop in the merged call`s slot):
+//   if (g_FieldSuppressStateChange == 1)
+//       pStreamBuffer = HeapAlloc(ArchiveDecodeAlignedSize((g_FieldRequestCode
+//           + 5) & FIELD_REQUEST_CODE_MASK), 1);
+//   else
+//       pStreamBuffer = HeapAlloc((nStreamSize & 0xFFFFFF) + 0xFFE3AFF8, 1);
+// That also puts the sum in $a0 (the call arg) instead of $v0 + `move a0,v0`,
+// and it fixed residual 1 below by itself (pStreamBuffer is no longer one
+// merged pseudo across both HeapAllocs, so pQueueBackup takes $s8/$fp as retail
+// does). The `nSize` local is gone with it.
+// Same round, the TAIL arm has the OPPOSITE source polarity from the head arm:
+// retail`s `bnez $v0,.L8007A290` means the `== 0` arm is the if-body there.
+// Flipping it (`if (g_FieldSuppressStateChange == 0) { addend arm } else {
+// decode arm }`) took 97.73 -> 99.33.
+// WHAT IS LEFT, two named ties plus reloc names:
+//  1. the rect ADDRESS takes $s1 where retail keeps it in $s0, and the 0x140 /
+//     0x40 / 0x100 constant pseudo takes $s0 where retail has $s1 (the swap is
+//     in every fade block and in the StoreImage rect, ~30 lines). It is ONE
+//     allocno contest: the const is materialised in the `jal FieldRenderSync`
+//     delay slot exactly as retail does, so its refs/live range are pinned by
+//     the instruction stream; the pointer loses because each `pRect = ...` def
+//     is a short-lived pseudo. Not moved by any spelling measured so far.
+//  2. the SECOND strip loop`s preheader emits the two `la`s in retail`s order
+//     (ADCB0 first) but hands the walkers out mirrored: retail loop 2 has
+//     ADCB0 in $s3/$s4 and ADCC8 in $s0/$s1 (loop 1 is the other way round and
+//     THIS BODY ALREADY MATCHES LOOP 1), ~6 lines.
 //  LINK-IDENTICAL, reloc names only (do not touch): g_FieldColorFillTiles[1]
-//  vs D_800AFE64, the rect y/w/h stores vs D_800AFE4E/50/52,
-//  g_MenuGfxEnvOtBuffer0[1] vs D_8005A4B0, and the D_800ADCB0/D_800ADCC8
-//  preheader load order.
+//  vs D_800AFE64, the rect y/w/h stores vs D_800AFE4E/50/52 (27 lines of the
+//  108), g_MenuGfxEnvOtBuffer0[1] vs D_8005A4B0.
+/*
 void func_800799D4(void) {
     RECT rect;
     StreamDataQueueEntry queue[5];
-    s32 nSize;
     s32 nRequestCode;
     s32 nStreamSize;
     void* pStreamBuffer;
@@ -1114,10 +1133,10 @@ void func_800799D4(void) {
 
     ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     if (g_FieldActorModelSlotCount != 0) {
-        if (g_FieldSuppressStateChange != 0) {
-            g_FieldArchiveQueueBuffer = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_ARCHIVE_INDEX), 1);
-        } else {
+        if (g_FieldSuppressStateChange == 0) {
             g_FieldArchiveQueueBuffer = HeapAlloc((nStreamSize & 0xFFFFFF) + 0xFFE23FF8, 1);
+        } else {
+            g_FieldArchiveQueueBuffer = HeapAlloc(ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_ARCHIVE_INDEX), 1);
         }
         memcpy(g_FieldArchiveQueueBuffer, pQueueBackup, ArchiveDecodeAlignedSize(FIELD_GEAR_OVERLAY_ARCHIVE_INDEX));
         HeapFree(pQueueBackup);
@@ -1155,7 +1174,9 @@ void func_800799D4(void) {
     g_FieldRequestCode = 0xFF;
     FieldLoadFont();
     g_FieldPendingRequestCount = 0;
-}
+}*/
+INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_800799D4);
+
 
 
 
