@@ -484,7 +484,13 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3640);
 extern void func_80026F44(s32 count, s32 level, u16 *pDst, u16 *pSrc);
 extern u32 func_80026FE8(s32 count, s32 level, u16 *pDst, u16 *pSrc, u16 *pSrc2);
 
-// best 92.61% (1028 bytes = retail's exact size, 257 insns, 66 differing rows).
+// best 92.69% (1028 bytes = retail's exact size, 257 insns, 62 differing rows).
+// ROUND 666 PERMUTER (base 1337 -> 1317, one 3-minute run from this body) found ONE
+// edit worth 4 rows and it is kept in the body: loop B's source index written
+// `+ 3 * (srcRect.y + y) - -(srcRect.x + x)` instead of `+ (srcRect.x + x)`. It is
+// the same value; it must flip an `addu` operand order. Any edit that makes
+// loop B's chain match must be proved against the ORIGINAL .s operand order before
+// porting, per the permuter rule.
 // ROUND 666 FOUND THE SIZE: the parked body is the WRAPPING form
 // (`if (frame != pArg->prevFrame) { <all work plus the two pSource exits> }
 // return (s16)level;`) with ONE return at the tail. Two identical
@@ -648,7 +654,7 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
                         dstAddr = dstAddr * 2 + (u32)pDstBase;
                         dstAddr = x * 2 + dstAddr;
                         *(u16 *)((dstRect.y + y) * pSource->rect28.w * 2 + dstAddr) =
-                            *(pSrcRow = (u16 *)pArg->pRows + 3 * (srcRect.y + y) + (srcRect.x + x));
+                            *(pSrcRow = (u16 *)pArg->pRows + 3 * (srcRect.y + y) - -(srcRect.x + x));
                     }
                 }
             }
@@ -657,6 +663,8 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
     return (s16)level;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3E98);
+
+
 
 
 
