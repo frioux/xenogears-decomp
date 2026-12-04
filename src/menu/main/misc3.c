@@ -2080,6 +2080,16 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBA4C);
 // Presets re-measured in an earlier lane and still standing: 2.6.0 -O1 70.6, -O3 51.9, 2.7.2
 // -O2 78.1, 2.7.2 -O3 51.8, 2.7.2-cdk 76.1 - the unit's 2.6.0 -O2 is right. Permuter not run:
 // below the 99 gate and the residual is a register/spill decision, not statement order.
+// ROUND 669 re-measure: un-parked and re-diffed honestly, 90.71% / 2348 bytes / 587 insns vs
+// retail's 2376 / 594, frame 0xE8 vs 0x100 -- the number above is not stale. Re-tested the one
+// residual with the round-663 lever (a sentinel named into a local whose assignment sits in a
+// different basic block from its uses: `u_char none;` declared with the locals, `none =
+// MENU_SLOT_NONE;` right where retail's `ori $fp,$zero,0xFF` sits, all seven use sites respelled):
+// BYTE-IDENTICAL, 2348 / 587, still `li a3,0xff` at six sites (object offsets in the .text dump:
+// 0x1690 0x1848 0x1990 0x19a0 0x19f4 0x1a10). gcc 2.6.0 folds a const_int into every use here whatever block the def is in, so the
+// callee-saved home retail gives it (`ori $fp` once at 0x6DE0, live across the loop's calls, and
+// the frame's 0xE8 -> 0x100 + 7 instructions all follow from it) is not source-reachable by a
+// constant spelling. `$s8` in this body is fileFd (`move s8,s1` at 0x1ae8), not the sentinel.
 // PARKED 90.71% (REDO-lane re-measure: 2348 bytes / 587 insns vs retail's 2376 / 594, frame 0xE8 vs 0x100).
 // Un-parked the 88.91 note above and re-measured it honestly -- no stale object. The +1.8% came from
 // two source-order fixes applied in one step (not separated): `offset = 0x100;` moved BEFORE
