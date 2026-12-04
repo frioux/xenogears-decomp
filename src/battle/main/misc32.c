@@ -797,6 +797,12 @@ extern void BattleStepEffectColorFadeFromBase(Misc32Task *pTask);
 // from the note below; the arm's stores still land on $a0. One further spelling measured this round:
 // initialising the constant at its declaration ('s32 nextTimer = 0x10;' before the call) - 91.60,
 // byte-identical, so it stays assigned after the call.
+// round 664: re-measured 91.60 / 100 bytes / 25 insns, and the lever above has no knob for it. Two
+// further spellings: 's16 nextTimer' - 91.40, byte count still 100, and it folds the colour lbu onto
+// $a0 as well (same shape as the in-arm literal); the arm rewritten as an early return
+// ('if (--pTask->timer >= 0) return;' then three flat statements) - 91.60, the exact same six-line
+// residual, so the residual does not depend on the arm being a block. Below 99% there is no permuter
+// run (two already found nothing). Parked again.
 /*
 void func_800BDC14(Misc32Task *pTask) {
     s32 nextTimer;
@@ -810,6 +816,7 @@ void func_800BDC14(Misc32Task *pTask) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc32", func_800BDC14);
+
 
 
 
