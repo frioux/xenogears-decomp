@@ -3505,7 +3505,19 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 // 0x200 on ACTIVE_FLAG (element 0x0), not on status_flags; the script loop's continue test is
 // `active_flag & 0x500`; the `cmd < 0x80` mark at the end sets/clears 0x1000 on active_flag;
 // gateRatio is tested 0xF first and 0x10 second; the envelope loop reads flags once into a local.
-// PARKED 76.28% / 1444 bytes vs retail 1436 (2026 redo lane; the old body was 76.01/1440/246 differing lines).
+// ROUND 638 measured this body live again and closed two of its differences, 76.01 -> 76.28%
+// (246 -> 241 differing lines, 1444 bytes against retail's 1436, 361 insns against 359):
+//  1. retail RELOADS active_flag for activeFlags (`lhu v0,0(s2)` ... `lhu s3,0(s2)`) while any plain
+//     second read is cse'd into the branch's value. A volatile first read reproduces the reload
+//     (probe spelling, not shipping C) - the realistic spelling is still unfound.
+//  2. the note parser increments right after reading the selector: `selector = *pScript++;`
+//     (retail's `addiu s1,s1,1` sits between the pitch-offset and duration table lookups).
+// What remains is one cascade plus the two documented-unreachable sign-extend pairs (levers
+// e-a-sign-extend-pair-implied-by-casts and e-a-sll16-sra15-index-pair-needs-an-unknown-sign-halfword,
+// both written from this function): the handler index (retail `sll 16`/`sra 14`, ours `sll 2`) and
+// durationBias (retail `lbu`+`sll 24`/`sra 24`, ours `lb`; the `(s8)(u8)` cast folds too, measured
+// this round). The second is not fixable by a cast - see lever e-only-a-cast-around-the-shift.
+// PARKED 76.28%.
 /*
 void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
     u8* pScript;
