@@ -2268,7 +2268,140 @@ s32 func_800A2704(BattleBlockPool* pPool, BattleSprite* pSprites, BattleAnimData
     }
     return 0;
 }*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2704);
+s32 func_800A2704(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags,
+                  BattleTagArg tagArg) {
+    u8* pBytes;
+    u16 numRotFrames;
+    u16 numTransFrames;
+    u16 count;
+    u16 endFrame;
+    KeyframeBlock* pKeyframes;
+    u16 rotFrame;
+    u16 transFrame;
+    u16 blockFlags;
+    u16* pValues;
+    u8* pVertexBase;
+    u8* pVertex;
+    BattleBlock* pObject;
+    BattleBlock* pLoaded;
+    s32 i;
+
+    pKeyframes = (KeyframeBlock*)pFrame;
+    if (pKeyframes->type != 0) {
+        BattleFreeAllSpriteBlocks(pPool, pSprites);
+        BattleApplySpriteAnimFrame(pSprites, (s16*)pFrame);
+        return 1;
+    }
+
+    flags &= 0x1;
+    numRotFrames = pKeyframes->numRotFrames;
+    rotFrame = 0;
+    count = pSprites->count;
+    numTransFrames = pKeyframes->numTransFrames;
+    transFrame = 0;
+    if (numRotFrames + 1 < count) {
+        count = numRotFrames + 1;
+    }
+    endFrame = pKeyframes->endFrame;
+    if (flags == 0) {
+        endFrame--;
+    }
+    blockFlags = pKeyframes->flags;
+
+    pFrame += sizeof(KeyframeBlock) / sizeof(*pFrame);
+    pValues = pFrame + (numRotFrames + 1) * 3;
+    pVertexBase = (u8*)pValues;
+    if (!(blockFlags & 0x1)) {
+        pVertexBase += numRotFrames * 6;
+    }
+    if (!(blockFlags & 0x2)) {
+        pVertexBase += numTransFrames * 6;
+    }
+
+    for (i = 0; i < count; i++) {
+        pBytes = (u8*)pFrame + 4;
+        if (pFrame[0] != 0xFFFF) {
+            pLoaded = pSprites->p70;
+            if (pLoaded != NULL) {
+                pObject = pLoaded;
+                if (pObject->tag == 0xFF) {
+                    goto skipRotation;
+                }
+            } else {
+                pObject = BattleAllocBlock(pPool);
+            }
+            if (!(blockFlags & 0x1) && i != 0 && rotFrame < numRotFrames) {
+                pSprites->rot[0] = *pValues++;
+                pSprites->rot[1] = *pValues++;
+                pSprites->rot[2] = *pValues++;
+                rotFrame++;
+                pSprites->doTransform = 1;
+                pSprites->doRotate = 1;
+            }
+            if (pObject != NULL) {
+                pObject->inUse = 1;
+                pObject->flags = flags;
+                pObject->opcode = pBytes[0];
+                pObject->tag = tagArg.tag;
+                pVertex = pVertexBase + pFrame[0];
+                pObject->curFrame = 0;
+                pObject->endFrame = endFrame;
+                *(u32*)&pObject->startX = (u32)pVertex;
+                *(u32*)&pObject->startZ = (u32)pVertex;
+                pSprites->p70 = pObject;
+            }
+        } else {
+        skipRotation:
+            if (!(blockFlags & 0x1) && i != 0 && rotFrame < numRotFrames) {
+                pValues += 3;
+                rotFrame++;
+            }
+        }
+
+        pFrame++;
+        if (pFrame[0] != 0xFFFF) {
+            pLoaded = pSprites->p74;
+            if (pLoaded != NULL) {
+                pObject = pLoaded;
+                if (pObject->tag == 0xFF) {
+                    goto skipTranslation;
+                }
+            } else {
+                pObject = BattleAllocBlock(pPool);
+            }
+            if (!(blockFlags & 0x2) && i != 0 && transFrame < numTransFrames) {
+                pSprites->pos[0] = *(s16*)pValues++;
+                pSprites->pos[1] = *(s16*)pValues++;
+                pSprites->pos[2] = *(s16*)pValues++;
+                transFrame++;
+                pSprites->doTransform = 1;
+            }
+            if (pObject != NULL) {
+                pObject->inUse = 1;
+                pObject->flags = flags;
+                pObject->opcode = pBytes[1];
+                pObject->tag = tagArg.tag;
+                pVertex = pVertexBase + pFrame[0];
+                pObject->curFrame = 0;
+                pObject->endFrame = endFrame;
+                *(u32*)&pObject->startX = (u32)pVertex;
+                *(u32*)&pObject->startZ = (u32)pVertex;
+                pSprites->p74 = pObject;
+            }
+        } else {
+        skipTranslation:
+            if (!(blockFlags & 0x2) && i != 0 && transFrame < numTransFrames) {
+                pValues += 3;
+                transFrame++;
+            }
+        }
+
+        pFrame += 2;
+        pSprites++;
+    }
+
+    return 0;
+}
 
 
 
