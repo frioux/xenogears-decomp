@@ -664,6 +664,23 @@ void WorldMapBuildBasisMatrix(VECTOR* pVec, VECTOR* pWork, MATRIX* pMat) {
 // the same linked bytes). Checked this round and still closed: the two base formations already sit at
 // retail's own positions (lui X at +0x1d4, lui Z at +0x1dc), so the pair is the register hand-out, not
 // an ordering this source can move. Park kept.
+// Round 668 (redo lane, re-measured 97.30 / 756 / 189, then the round-668 store-group lever):
+// moving the pPos init to the very FIRST statement is byte-identical (97.30), which retires the
+// allocno-NUMBERING theory: gcc creates the 0x1F800000 pseudo in cse1 from insn UIDs, not at the
+// declaration, so pseudo order is already retail's. Moving the pPos->y store ahead of the pPos->z
+// statement measures 96.27 (retail emits sw zero,4(s2) between the pSlot->z load and the sra, i.e.
+// the parked order is right); dropping the tileZ local for a direct g_WorldMapWaypointTileZ[...]
+// expression is byte-identical (97.30). The hand-out is now read off cc1's own -da -dl -dg dump
+// (the greg recipe from the round-663 lever) instead of estimated: build/misc9d.greg prints
+// "11 regs to allocate: 150 79 142 78 73 108 139 147 80 75 74" with dispositions
+// "73 in 16  139 in 17  147 in 18  75 in 19", i.e. the saved-register order is pSlot, X base,
+// Z base, pPos and only the last two are mirrored against retail (target: 75 in 18, 147 in 19).
+// That order is strictly descending floor_log2(refs)*refs/live_length over the RTL ref stream,
+// which is already retail's (all 189 insns, same multiset), so the swap needs the Z base to gain
+// 3 instructions of live range (24 -> 27, i.e. its lui 3 insns earlier - it has one use and
+// already sits at retail's own +0x2CC) or pPos to lose 7 (143 -> 136, i.e. its def later - round
+// 429 measured that move at 92.09 / 772 because the lui leaves retail's slot). Both lengths are
+// pinned by the identical stream, so the pair stays. Park kept.
 /*
 s32 func_80087C6C(s32 index) {
     WorldMapPlayer* pSlot;
