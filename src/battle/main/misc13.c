@@ -1119,7 +1119,13 @@ u8 BattleCheckActorCommandAvailable(s32 arg0, u8 arg1) {
      call, the round-575 straight-line lever): 80.17 / 800 / 200 - four separate
      `addiu v0,sp,0x1E; addu v0,v0,a1` per iteration instead of one shared base, so the
      lever does NOT transfer to a stack array indexed by a live giv. */
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086C88);
+// ROUND 637 redo lane: un-parked and re-measured 87.15% / 784 bytes / 196 insns (retail 784 / 196,
+//    so size and count are already exact); no new body. m2c_draft's decode is the same structure as this
+//    body (ids pointer walked to +4, the four stores sharing count*8 off the rect base), so there is no
+//    fresh port to try, and the two spellings the note above did not have - the digit loop as an explicit
+//    pDigit/pDigitEnd walk (79.19) and the single RECT rects[5] / rects[count+1] array (81.88) - are
+//    already measured dead here. The residual is still (1) the strength-reduced rects[count] base, which
+//    costs the register retail keeps the ids bound (fp+4) in, and (2) the s7/fp swap that follows from it.
 /*
 s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     RECT rect;
@@ -1178,6 +1184,9 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     g_BattleSpriteColumnWork[0x5D82]++;
     return arg1 + 1;
 }*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086C88);
+
+
 // PARKED 96.29%, 2128 bytes / 532 insns (retail 2120 / 530). Round 471 redo.
 //    THE TAIL PLACEMENT WAS A GUARD-SHAPE QUESTION, measured and closed: retail's
 //    `{ queue[0x2DC] = arg0; return 1 }` sits at .L800877A0, falling into the
