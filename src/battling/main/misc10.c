@@ -699,6 +699,41 @@ void BattleActorCreateRotatedPart(Misc10Actor* pActor) {
 // block boundary and both positions are retail's, i.e. this is one closed fact, not four independent residuals.
 // No permuter run this lane: the 3-minute run is for 99%+ parks, and the round 583/624 -dl/-dg work already shows
 // there is no source-side knob left (local-alloc runs before global-alloc, so only the block structure decides).
+// 98.49% objdiff (was 97.37), retail's exact 840 bytes / 210 insns, 145 differing lines.
+// ROUND 666 (park lane) NEW BEST: the 0x16 x 0x16 byte-flip loop's STATEMENT ORDER was wrong, not the
+// allocator. Retail emits 'move a0,zero' (col = 0) and only then 'addiu v1,s0,21' (pRead = pSrc + 0x15),
+// i.e. the inner init is a plain statement in the outer body:
+//     for (row = 0; row < 0x16; row++) { col = 0; pRead = pSrc + 0x15; for (; col < 0x16; col++) ...
+// The old body had 'pRead = ...' first and 'for (col = 0; ...)' second (addiu before move): 97.37 / 157
+// lines. That single edit is 98.49 / 145 lines at the same 840 bytes, and it also put col in retail's
+// $a0 and pRead in retail's $v1, leaving only pDst/row mirrored there. So rounds 583/624/645 were wrong
+// to read every residual as downstream of pNode's local-alloc $s0: this loop's pair was EMISSION ORDER.
+// Check statement order against the original before spending a -dl/-dg argument on this function.
+// MEASURED DEAD THIS LANE on the 98.49 body: pulling the action loop's init out of the for clause
+// ('i = 0; for (; i < 0xE; i++)') is byte-identical (98.49 / 840 / 145), so that loop's a0/a1 mirror is
+// not an order question either.
+// REMAINING RESIDUALS, all pure register names on an otherwise instruction-identical body:
+//  1. pActor $s1 / pNode $s0 against retail's pActor $s0 / pNode $s1, plus the prologue save order.
+//     pNode is a block-3 qty ('used 3 times across 10 insns, crosses 2 calls') that LOCAL-ALLOC puts in
+//     $16 before global-alloc hands pActor $s1 (round 583 -dl/-dg dump). Retiring it needs one of the two
+//     instructions (the func_8008B38C copy in BattleCreateObject's jal slot, the 0x5C store after the
+//     append) across a block boundary and both positions are retail's own: the store moved to after the
+//     switch is 95.02 / 852 (12 bytes too big); three do-while barrier placements are 97.37 / 96.47 /
+//     95.49 (rounds 624/645).
+//  2. The action loop's pRow/i pair: retail pRow $a0 / i $a1, ours $a1 / $a0, with the latch
+//     'addu v0,a0,a1' against 'addu v0,a1,a0'. Retail's own stream pins the ref counts (i: init, two
+//     index uses, inc, cmp, latch recompute = 6; pRow: def + 2 uses = 3), so floor_log2(refs)*refs/live
+//     ranks i first in BOTH compiles and the hand-out is local-alloc's per-block scan, not the quotient.
+//  3. The copy loop's pDst/row pair ($a1/$a2 ours, $a2/$a1 retail): round 624 measured declaration
+//     permutations of all four copy-loop temps byte-identical, so this is the same scan.
+//  4. pActor->pVisiblePartIndices: retail 'addu v0,v0,v1' (offset + pHeader), ours 'addu v0,v1,v0'.
+//     Seven spellings dead under 2.7.2 (plain sum, offset first, s32 cast, subscript, named offset
+//     declared before and after pHeader, double negation).
+// CASE GROUPS correct and verified: |=1 = 36, 37 (falling into |=2), |=2 = 38, |=4 = 3, 14, 27, 34, 35,
+// 39, 41, 42, rotated part = 13; the emitted table is retail's 40-word jtbl_800701C0 at the unit rodata
+// start 0x6D0, so a switch in this unit can never print MATCH (.rodata vs jtbl_) - judge with
+// check_bin.sh. Preset screened: Default 98.49, 2.6.0 96.13, cdk 94.04 - not a PRESET_* candidate.
+// No permuter run: the 3-minute run is for 99%+ parks.
 /*
 void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     RECT rect;
@@ -793,8 +828,9 @@ void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
         pBuf = (u8*)HeapAlloc(0x1E4, 0);
         pDst = pBuf;
         for (row = 0; row < 0x16; row++) {
+            col = 0;
             pRead = pSrc + 0x15;
-            for (col = 0; col < 0x16; col++) {
+            for (; col < 0x16; col++) {
                 *pDst++ = *pRead--;
             }
             pSrc += 0x16;
@@ -809,12 +845,6 @@ void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     LoadImage(&rect, (u_long*)(pData->pImage + 0x3E4));
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_80084C88);
-
-
-
-
-
-
 
 
 void BattleUpdateEffectImage(void) {
