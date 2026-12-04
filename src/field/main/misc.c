@@ -832,6 +832,24 @@ void FieldScriptInitializeParticleSystemByActorIndex(void) {
 // the next group's load whatever the statement order. The other half of the residual is register
 // naming: retail keeps the actor in a2 (a0 free for 0xF003FFFF, a1 for 0xFFFCFFFF then 0x10000),
 // ours puts the actor in a0/a1. Park: SImode 280-byte body below, best linkable 79.56.
+// Round 639 redo: re-measured 79.56 / 280 / 70 insns (unchanged, still the best linkable). The
+// second 0x12C read-modify-write is now spelled as the header's two-bit field
+// 'pCurActor->flags12C_0x10 = 1' (the rect count SpriteAllocClutRect is given): it emits the same
+// 0xFFFCFFFF / 0x10000 pair as the whole-word form, byte for byte, so the park body uses it. That also
+// makes the earlier 'whole-word only' finding specific to the FIRST 0x12C write: spelling that one as
+// 'pCurActor->flags12C_0x12 = type << 6' re-created 77.56 / 280, gcc cse-ing the shift with the rect
+// store and emitting sll s1,s1,0x12 where retail has sll s1,s1,0x18.
+// Also measured this round, all reverted: the last two statements swapped (0x12C group before
+// flags130) 79.41 / 280; flags130 read inline with no local 73.76 / 280. Presets are not the answer:
+// try_flags 2.7.2-cdk 79.56, gcc-2.6.0 80.99 - same residual.
+// MECHANISM for the one open register, checked this round: the actor pointer has 8 uses in a single
+// straight-line block, so local-alloc allocates it first (highest ref count) and takes the lowest free
+// register, which is a0 here and a1 once the DImode lead's pair holds v0/v1. Retail's a2 therefore
+// means v0, v1, a0 and a1 were all busy when it was allocated, and nothing spellable from this source
+// (masks, temps, declaration order, pointer locals) makes that true. With a0 free retail's sched2 can
+// hoist both tail loads and sink both stores; with a0 taken by the actor the two groups serialise,
+// which is the whole 20-point residual. The head's addiu-sp position and the call's move a0,s2 slot
+// never moved across any of the 20+ shapes on record.
 /*
 void func_800888A4(void) {
     SpriteData* pSpriteData;
@@ -851,11 +869,12 @@ void func_800888A4(void) {
     ((u_int*)pCurActor)[0x4B] = (((u_int*)pCurActor)[0x4B] & 0xF003FFFF) | (type << 24);
     ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[3] = value;
     flags130 = pCurActor->flags130;
-    ((u_int*)pCurActor)[0x4B] = (((u_int*)pCurActor)[0x4B] & 0xFFFCFFFF) | 0x10000;
+    pCurActor->flags12C_0x10 = 1;
     pCurActor->flags130 = (flags130 & ~0x1FF) | (value & 0x1FF);
     pCurActor->scriptInstructionPointer += 5;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800888A4);
+
 
 
 
