@@ -27,88 +27,33 @@ typedef struct {
     s16 unk34A;        // 0x34A
 } Temp2RenderBlock; // Size: 0x34C
 
-// PARKED 98.46% / 812 bytes / 203 insns against retail's 808 / 202 (round 628 redo lane).
-// The old 80.74% note was stale twice over: its preset claim (XenoGraphicsDiv, gcc
-// 2.7.2-cdk) is wrong - this unit is XenoGraphicsLibrary, gcc 2.6.0 -O2 -G8 - and the
-// body it described is not the body below. Un-parked and re-measured live at 85.92%,
-// then these four steps took it to 98.46:
-//   1. width/height stores written WIDTH FIRST (unk334 = width; then unk336 =
-//     height;) - retail's asm stores 0x336 before 0x334, but this statement order is
-//     what gets arg8's spill out of s7 and arg2/arg3 into s7/s8: 88.99 -> 90.34.
-//   2. the pBlock->unk330 store is an if/else with the POSITIVE arm first
-//     (if (pVec->vz >= 0) unk330 = arg8; else unk330 = -arg8;): 88.99 -> 91.74.
-//     The ternary (vz < 0) ? -arg8 : arg8 is 95.61 with s32 arg7, and
-//     (vz >= 0) ? arg8 : -arg8 is 98.28 - same arm order, one insn worse.
-//   3. the pColors block is if/else with ONE return after it (jump optimisation
-//     duplicates the move v0,s4 into both arms, which is retail's two copies);
-//     if (pColors == NULL) { unk344 = 0; return pBlock; } instead gives 204 insns
-//     and the inverted bnez s2: 86.22 -> 88.99.
-//   4. arg7 declared s32 instead of u16: 91.74 -> 98.46. This is the
-//     a-qi-parameter-used-after lever - as u16, cc1 copies the param into a fresh
-//     frame slot (lhu t0,0xC8(sp) / sh t0,0x78(sp) / lhu t0,0x78(sp)) instead of
-//     reading the incoming home, and the frame is 0xB0 against retail's 0xA0 with
-//     every save shifted by 0x10. As s32 the copy disappears and every register
-//     (s0 height, s1 pVec, s2 pColors, s3 arg11, s4 pBlock, s5 arg12, s6 arg13,
-//     s7 arg2, s8 arg3) and the whole frame match retail.
-// WHAT IS LEFT (31 differing lines, +4 bytes, +1 insn), three items:
-//   - the width reload: retail lhu v1,0x70(sp) (reloads the SImode spill slot with
-//     a HImode load) where this body does lw v1,0x70(sp) + nop + sh, which is the
-//     one extra instruction. Same story for arg7: retail lhu v1,0xB8(sp), this body
-//     lw v1,0xB8(sp) - that one is neutral in count and comes from the s32 width.
-//     Tried dead: pBlock->unk334 = (u16)width; (byte-identical).
-//   - the 0x336/0x334 store order in the emitted code (mine 0x334 first).
-//   - the FT4 loop counter takes s1 here, s3 in retail (s3's arg11 is dead by then
-//     in both).
-// MEASURED DEAD this round (do not repeat): 4 statement orders of the
-// width/height/arg7/%256 group (0x336 first 90.37, %256 before the arg7 store 89.95
-// at 804 bytes, arg7 first 91.04); s32 offset local around the 0x330 ternary 88.99;
-// volatile u16 arg7 84.67 (the permuter's own best candidate); moving the unk340
-// store after the arg11..13 stores 86.92; arg7 s16/u16 with the positive-first if/else
-// 90.34 (128 differing lines - back to the param copy).
-// Permuter: one 4-minute run on the 88.99 body, 1140 iterations, base 1573 -> 720,
-// winner is the volatile edit above, so nothing shippable. NOT yet run on this 98.46
-// body.
-// Next candidate: get the width/arg7 reloads to HImode without reintroducing the
-// param copy - i.e. a spelling where the spilled value is HImode at the reload.
-// PARKED 98.46% / 812 bytes / 203 insns against retail 808 / 202 (round 631 lane, re-measured
-// live - not a stale number). Body below is the round-628 98.46 body. Unit preset is
-// XenoGraphicsLibrary = gcc 2.6.0 -O2 -G8.
-// THREE RESIDUALS. (1) the width reload: retail `lhu v1,0x70(sp)` where this body emits
-// `lw v1,0x70(sp)` + load-delay `nop` + `sh` - that nop is the one extra instruction and the
-// +4 bytes. (2) the emitted 0x334/0x336 store order (retail stores 0x336 first). (3) the
-// FT4 loop counter takes s1 here, s3 in retail (arg11 in s3 is dead by then in both).
-// THE RELOAD IS A reg_equiv_mem QUESTION, measured this round: cc1 2.6.0 emits `lhu` from
-// that slot only for a USER VARIABLE in memory, never for a global-alloc spill. Proofs:
-// `u16 width` parameter does give `lhu v1,0x70(sp)` but the value is first copied into a
-// fresh HImode slot (`sh a0,0x70(sp)`) and all nine stack args are then hoisted into
-// callee-saved registers - frame 0xC0, 208 insns, 88.21%; `*(u16 *)&width` also gives the
-// `lhu` but the frame becomes 0x98 and the whole hand-out moves (about 88 differing lines).
-// Retail has frame 0xA0 with a pure `sw a0,0x70(sp)` spill read as HImode, so its source
-// kept width in stack memory in a way no plain `pBlock->unk334 = width;` reaches.
-// MEASURED DEAD this round, do not repeat: 0x336-before-0x334 store order 97.13% at the
-// same 812 bytes (the two `sh` then match retail but the `lw` + nop remain); `(u16)width`
-// cast byte-identical 98.46; unk334 declared u16 instead of s16 byte-identical 98.46.
-// PRESETS, do not re-screen: 2.7.2 -O2 -G8 99.01 but GfxProjectQuadBanks falls to 94.61 so
-// this is not a 2.7.2 unit; 2.7.2-cdk 91.17; 2.6.0 -G0 98.46; 2.6.0 -O3 98.46.
-// Permuter: the one 4-minute run was on the older 88.99 body (1140 iterations, only a
-// volatile edit, not shippable). None on this 98.46 body, it is below the 99% bar.
-// PARKED 98.46% / 812 bytes / 203 insns against retail 808 / 202 (round 640, re-measured live twice).
-// Unit preset XenoGraphicsLibrary = gcc-2.6.0-psx -O2 -G8, --expand-div.
-// THE RESIDUAL IS A 2.6.0-vs-2.7.2 RELOAD MODE, not a spelling. Retail spells the two narrow stores
-// `lhu v1,0x70(sp)` (width) and `lhu v1,0xB8(sp)` (arg7); 2.6.0 emits `lw` for BOTH, and the width
-// `lw`+`sh` pair then needs a load-delay `nop` (the +1 insn / +4 bytes). Measured this round: the SAME
-// body under gcc-2.7.2-psx gives the lhu pair AND retail frame 160 / 202 insns / 808 bytes exactly - the
-// residual moves to three `lhu v0,0(s1)` pVec->vx/vy/vz loads that 2.7.2 spells `lw` (2.6.0 gets those
-// right) plus the FT4 loop counter (s1 here, s3 retail), i.e. objdiff 99.01%. So neither compiler is
-// wrong per se: the split lead, if wanted, is to move this stub to a 2.7.2 range (GfxProjectQuadBanks
-// must stay 2.6.0 - it is 94.61 under 2.7.2) and then chase the three pVec loads plus the counter.
-// MEASURED DEAD this round (one full diff run each, do not repeat): statement orders H,W,A,M (the
-// emitted 0x336-before-0x334 order) 97.13 / 812 - the two `sh` then match but the `lw`+nop stay;
-// M,W,H,A (%256 first) 95.20 / 808 - the load delay slot IS filled and the count is retail's, but
-// height moves to s3 and the whole hand-out shifts; W,A,H,M 97.76 / 812; H,A,W,M 97.12 / 812;
-// arg7 declared u16 90.34 / 816 / 204 (the param copy the older note describes, frame 0xC0).
-// Still open: the `move v0,s0` that starts height % 256 sits two slots earlier in retail.
-// NOT run: the permuter (below the 99% bar this lane sets).
+// PARKED 98.46% / 812 bytes / 203 insns against retail's 808 / 202 (round 660, re-measured
+// live twice; best of seven measured bodies). Unit preset XenoGraphicsLibrary =
+// gcc-2.6.0-psx -O2 -G8, --expand-div.
+// THE RESIDUAL IS ONE reload DECISION. Retail reads both narrow stores out of memory with a
+// HImode load - `lhu v1,0x70(sp)` (width, the `sw a0,0x70(sp)` parameter spill) and
+// `lhu v1,0xB8(sp)` (arg7, straight from its incoming home) - where 2.6.0 reloads both
+// SImode (`lw`), and the width `lw` then needs a load-delay `nop`: that nop is the +1 insn
+// and the +4 bytes. levers.md records this wall twice from other units
+// (a-word-store-read-as-a-halfword..., a-byte-store-of-a-spilled-parameter...): it is reload's
+// alter_subreg fold of an HImode subreg of a spilled SImode pseudo, and no source spelling has
+// reached it. The SAME body under gcc-2.7.2-psx does produce the lhu pair (frame 0xA0, 202
+// insns, 808 bytes) but then spells the three pVec->vx/vy/vz loads `lw` where retail narrows
+// them (99.01%), so neither compiler matches; do not re-screen 2.7.2-cdk (91.17), 2.6.0 -G0 or
+// 2.6.0 -O3 (both 98.46 here).
+// MEASURED DEAD, do not repeat: the 0x336-first statement order (retail's emitted store order)
+// 97.13 / 812 - the two `sh` match but the width reload still lands immediately before its
+// store, so the nop stays; %256-first (M,W,H,A) 95.20 / 808 - the delay slot IS filled and the
+// count is retail's, but height moves to s3 and the whole hand-out shifts; W,A,H,M 97.76;
+// H,A,W,M 97.12; `(u16)width` cast byte-identical; unk334 as u16 byte-identical; arg7 as
+// u16/s16 90.34 / 816 / 204 (cc1 copies the parameter into a fresh slot, frame 0xC0);
+// `u16 width` parameter 88.21 / 0xC0; `*(u16 *)&width` does give the lhu but re-lays the frame
+// to 0x98; volatile arg7 84.67 (a permuter suggestion); an s32 offset local around the 0x330
+// ternary 88.99.
+// Open, independent of the reload: the FT4 loop counter takes s1 here and s3 in retail (arg11
+// in s3 is dead by then in both), and retail's `move v0,s0` that starts height % 256 sits two
+// slots earlier. Permuter: one 4-minute run on the older 88.99 body found only an unshippable
+// volatile edit; none on this body (it is below the 99% bar).
 /*
 void* func_8002709C(s32 width, s32 height, s32 arg2, s32 arg3, s32 clutX,
                     s32 clutY, s32 arg7, s32 arg8, VECTOR* pVec, u8* pColors,
@@ -199,8 +144,10 @@ void* func_8002709C(s32 width, s32 height, s32 arg2, s32 arg3, s32 clutX,
         pBlock->unk344 = 0;
     }
     return pBlock;
-}*/
+}
+*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_r1", func_8002709C);
+
 
 
 
