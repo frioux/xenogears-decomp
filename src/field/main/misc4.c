@@ -904,7 +904,6 @@ extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
 //  vs D_800AFE64, the rect y/w/h stores vs D_800AFE4E/50/52,
 //  g_MenuGfxEnvOtBuffer0[1] vs D_8005A4B0, and the D_800ADCB0/D_800ADCC8
 //  preheader load order.
-/*
 void func_800799D4(void) {
     RECT rect;
     StreamDataQueueEntry queue[5];
@@ -948,11 +947,10 @@ void func_800799D4(void) {
     nStreamSize = g_FieldStreamDataSize;
     ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
     if (g_FieldSuppressStateChange == 1) {
-        nSize = ArchiveDecodeAlignedSize((g_FieldRequestCode + 5) & FIELD_REQUEST_CODE_MASK);
+        pStreamBuffer = HeapAlloc(ArchiveDecodeAlignedSize((g_FieldRequestCode + 5) & FIELD_REQUEST_CODE_MASK), 1);
     } else {
-        nSize = (nStreamSize & 0xFFFFFF) + 0xFFE3AFF8;
+        pStreamBuffer = HeapAlloc((nStreamSize & 0xFFFFFF) + 0xFFE3AFF8, 1);
     }
-    pStreamBuffer = HeapAlloc(nSize, 1);
 
     queue[2].archiveIndex = 0;
     queue[2].pData = NULL;
@@ -1157,8 +1155,8 @@ void func_800799D4(void) {
     g_FieldRequestCode = 0xFF;
     FieldLoadFont();
     g_FieldPendingRequestCount = 0;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_800799D4);
+}
+
 
 
 
