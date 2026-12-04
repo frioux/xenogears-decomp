@@ -325,6 +325,18 @@ void WorldMapFreeAreaNameString(void) {
 // after the previous store's lui/sb pair) with an identical instruction stream otherwise;
 // no source order, constant local, or permuter edit reaches it. Park.
 // Round 643 re-measured: 98.05% again (480 bytes = retail 480, 120 insns both), 16 differing rows, all li placement / constant-register roles - retail spreads 0x98/0x70/0x128 over t0/v0/v1 because its li for the NEXT group is hoisted above the current group's stores, ours reuses v0 for all three. New spelling measured this round: a chained assignment giving one pseudo per twice-used constant (D_8009D2CA = D_8009D2C2 = 0x70; etc.) is byte-identical, 98.05 / 480 / 120 - cse already merges the two literals, so the pseudo structure is not the handle. No other lead: statement order (7 orders), constant locals, the array-typed alias, 2.6.0/cdk and the li order all measured in the note below. Park.
+// Round 660 (redo lane) re-measured the park as-is (98.05 / 480 bytes / 120 insns, 16 differing
+// rows) and tried the two orders that move ONE coordinate's first store up by one group, which is
+// the shape retail's li placement implies:
+//  - 0x98's first store (0x2C0) above the 0x70 pair: 98.02 / 480 / 120, still 16 rows. It DOES put
+//    retail's 152 li in retail's POSITION (right after the li 44, before the 0x2BF store) and keeps
+//    retail's store order, but the constant lands in v1 where retail has t0 and 112/296 keep our
+//    v0/v0 roles, so that pair is swapped.
+//  - that plus 0x128's first store (0x2C8) above the 0x70's second store (0x2CA): 97.96 / 480 / 120
+//    with only 12 differing rows - li t0,152 is retail's instruction AND register in retail's slot -
+//    but the emitted store order then flips to the 296 pair before the 112 pair. Matching a li
+//    position costs the store order, which is the round-643 conclusion seen from the other side.
+// Both are 480 bytes / 120 insns, so neither is a size question. Park at 98.05, the body below.
 /*
 s32 func_80092DF8(void) {
     extern u16 g_WorldMapMode4AreaNamePanelFlags[] __asm__("g_WorldMapAreaNamePanelFlags");
