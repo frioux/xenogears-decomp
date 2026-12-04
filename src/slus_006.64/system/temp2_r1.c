@@ -92,6 +92,23 @@ typedef struct {
 // this is not a 2.7.2 unit; 2.7.2-cdk 91.17; 2.6.0 -G0 98.46; 2.6.0 -O3 98.46.
 // Permuter: the one 4-minute run was on the older 88.99 body (1140 iterations, only a
 // volatile edit, not shippable). None on this 98.46 body, it is below the 99% bar.
+// PARKED 98.46% / 812 bytes / 203 insns against retail 808 / 202 (round 640, re-measured live twice).
+// Unit preset XenoGraphicsLibrary = gcc-2.6.0-psx -O2 -G8, --expand-div.
+// THE RESIDUAL IS A 2.6.0-vs-2.7.2 RELOAD MODE, not a spelling. Retail spells the two narrow stores
+// `lhu v1,0x70(sp)` (width) and `lhu v1,0xB8(sp)` (arg7); 2.6.0 emits `lw` for BOTH, and the width
+// `lw`+`sh` pair then needs a load-delay `nop` (the +1 insn / +4 bytes). Measured this round: the SAME
+// body under gcc-2.7.2-psx gives the lhu pair AND retail frame 160 / 202 insns / 808 bytes exactly - the
+// residual moves to three `lhu v0,0(s1)` pVec->vx/vy/vz loads that 2.7.2 spells `lw` (2.6.0 gets those
+// right) plus the FT4 loop counter (s1 here, s3 retail), i.e. objdiff 99.01%. So neither compiler is
+// wrong per se: the split lead, if wanted, is to move this stub to a 2.7.2 range (GfxProjectQuadBanks
+// must stay 2.6.0 - it is 94.61 under 2.7.2) and then chase the three pVec loads plus the counter.
+// MEASURED DEAD this round (one full diff run each, do not repeat): statement orders H,W,A,M (the
+// emitted 0x336-before-0x334 order) 97.13 / 812 - the two `sh` then match but the `lw`+nop stay;
+// M,W,H,A (%256 first) 95.20 / 808 - the load delay slot IS filled and the count is retail's, but
+// height moves to s3 and the whole hand-out shifts; W,A,H,M 97.76 / 812; H,A,W,M 97.12 / 812;
+// arg7 declared u16 90.34 / 816 / 204 (the param copy the older note describes, frame 0xC0).
+// Still open: the `move v0,s0` that starts height % 256 sits two slots earlier in retail.
+// NOT run: the permuter (below the 99% bar this lane sets).
 /*
 void* func_8002709C(s32 width, s32 height, s32 arg2, s32 arg3, s32 clutX,
                     s32 clutY, s32 arg7, s32 arg8, VECTOR* pVec, u8* pColors,
@@ -184,6 +201,8 @@ void* func_8002709C(s32 width, s32 height, s32 arg2, s32 arg3, s32 clutX,
     return pBlock;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_r1", func_8002709C);
+
+
 
 
 
