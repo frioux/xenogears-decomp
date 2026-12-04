@@ -1408,6 +1408,19 @@ call (identical 97.94 / 724). Two earlier sessions ran 4-minute permuter runs fr
 // The array-typed extern for g_BattlePrimStartIndex must stay a SEPARATE declaration with that asm label;
 // retyping the shared scalar breaks the other functions in this file.
 // Round 641 re-measured: 97.94%, 724 bytes vs retail 728 (181 vs 182 insns) - one instruction short, so it cannot link as-is; the residual is retail's 'li a1,1' in the loop-back bnez delay slot plus 'sll s0,s0,1' hoisted before the call, i.e. the rotated-entry shape above. Park unchanged.\n
+// Round 662 re-measured (unpark + diff): 97.94%, 724 bytes / 181 insns against retail 728 / 182. The single
+// missing instruction is retail's SECOND count*2 shift: retail's entry test computes 'lbu count' then
+// 'sll v0,v0,1' in the 'j' delay slot and jumps to the shared 'slt' (target +0x1f8), while this body's
+// entry jumps to the shared 'sll' (target +0x1f0) and reuses it, so the two count*2 shifts CSE into one.
+// Same 4 bytes: retail re-materialises SetSemiTrans' 'li a1,1' in the loop-back bnez slot where this body
+// hoists it to the body top (and the sizeSteps counter is then a1 instead of retail's a3).
+// Tried THIS round, each scored: idx reused as the loop variable ('idx *= 2;' + 'for (; idx < ...; idx += 2)')
+// 96.70 / 724 (also moves the 2nd call's 'lw a3,0(s0)' one slot), 'while (j < ...) { ...; j += 2; }' identical
+// 97.94 / 724, an empty 'do { } while (0);' between 'off2 = ...' and the SetSemiTrans call inside the body
+// (aimed at loop.c's hoist of the constant argument) byte-identical 97.94 / 724, preset screens
+// try_flags.sh gcc-2.7.2 94.92 and gcc-2.7.2-cdk 90.64 (so the unit's 2.6.0 is right and a preset switch
+// cannot buy this). Lever [g-rotated-entry-j-to-bottom-test] stands: retail's shape is a duplicated exit-test
+// evaluation cross-jumped onto ONE comparison, which no source spelling reaches in 2.6.0 / 2.7.2 / cdk.
 /*
 void func_80076710(s32 slot) {
     u16 v[8];
