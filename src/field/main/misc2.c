@@ -2046,6 +2046,7 @@ extern void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, 
 // 0xFF block's base is $v1 here against retail's $a0.
 // ROUND 636: 96.24 -> 97.59% (1776 bytes and 444 insns, retail's EXACT size, 144 differing lines). The two missing instructions were the modelKind arms' per-arm computation of the fifth argument: an arm-local STATEMENT assignment to a function-scope s32 local - clutY = spriteId * 0x40 + 0x100; written at the top of EACH arm and passed as (s16)clutY - gives retail's 'sll v0,s1,6' in the bne delay slot plus a duplicated 'addiu s0,v0,256' in each arm; the inline '(s16)(spriteId * 0x40 + 0x100)' argument lets gcc merge the sum into the shared call tail (1768 / 442). WHAT IS LEFT, 144 lines, all register ties, no structure: clutY lands in $v0 here against retail's $s0 (the same 'addiu', so the truncation reads s0 there and v0 here); the actor base of the head RMW statements, the sprite-flag tests and the SpriteReallocFramesData store are $a2 here against retail's $v1; texY/texX are $s5/$s0 here against retail's $s0/$s5 (swapping the declaration order changes nothing - gcc allocates in use order); the tail block's offset is $v1 and the gravity statement carries an extra 'move a0,s1' where retail sums from $s1 directly, while retail has one extra 'sll a0,s3,0x1' in the 0xFF bne delay slot - the two offset each other in the total count. Measured dead this round: clutY declared first instead of last (identical); the texX/texY declaration swap (identical); 'u16 clutY' and arm-local s16/s32 forms (already dead in round 617). Below 99% so no permuter run.
 // ROUND 645: 97.59 -> 97.71% (1776 bytes / 444 insns = retail's exact size, 144 -> 122 differing lines), 2 edits. (1) the four ARM sites' 'pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors)' replaced by a BLOCK-SCOPED 'FieldActor* pSlot' declared inside each arm (clutIndex==0 arm, clutIndex!=0 arm, modelKind!=0 head): each is then a short-lived local_alloc pseudo that ties in place, giving retail's 'addu v1,s2,v1' + 'lhu v0,90(v1)' + 'lw a0,4(v1)', where the shared function-scope pActor got $a2 at all five sites: 144 -> 126 lines / 97.69. (2) the three TAIL matrix statements given their own function-scope local 'pTailActor' (retail's tail pointer is plainly not the arms' variable): 126 -> 122 / 97.71. Measured dead this round: the tail cast sum written base-first, '(FieldActor*)((u8*)g_FieldActors + actorIndex * sizeof(FieldActor))' - same 444 insns / 122 lines but 97.68 (objdiff prefers the offset-first form, keep it). WHAT IS LEFT is two ties: the tail's address sum ties into $a0 here against retail's $v0-with-the-base-dying-in-place (the offset chain then needs $v1 vs retail's $a0), and the two join stores 'pActor->pSpriteData = pSpriteData' use $a2 with the 'move s0,v0' hoisted into the arm's j-delay slot where retail copies to $s0 at the merge point and sums in $v1; plus texY/texX mirrored $s5/$s0 and clutY $v0 against retail's $s0.
+// ROUND 660: 97.71 -> 99.39% (1776 bytes and 444 insns, retail's EXACT size, 122 -> 28 differing lines), five edits, all measured on this body. (1) THE BIG ONE: the clut arms' join DUPLICATED into both arms (pActor sum + pSpriteData store inside EACH arm) lets jump.c's cross-jump merge the two copies into retail's single shared block at +0x21C, which is what puts retail's 'move s0,v0' in the SHARED block filling the lw's load-delay slot (97.71 -> 98.91; before it the move was arm code, one copy per arm, and the shared block kept an unfilled nop, 445 insns). A function-scope temp holding the call result with 'pSpriteData = temp' at the join is close (98.91) but local_alloc homes the temp in a0 and costs a per-arm copy - the duplication is the real spelling. (2) the three TAIL matrix statements' pTailActor replaced by a BLOCK-SCOPED pair per statement - 's32 tailOffset = actorIndex * (s32)sizeof(FieldActor); FieldActor* pSlot = (FieldActor*)(tailOffset + (u32)g_FieldActors);' - giving retail's offset home a0, dest=base sums 'addu v0,a0,v0' and killing the old a0-dest/fresh-reg sums (98.91 -> 99.32); a plain typed subscript g_FieldActors[actorIndex].childMatrix... is WORSE (456 insns: the three subscripts in one statement do not share one address), and the double-negation '(u32)g_FieldActors - -(actorIndex * (s32)sizeof(FieldActor))' folds into a shared subu (+1 insn, 445). (3) block-scoped 'FieldActor* pStore' for the two clut-arm join stores (99.32 -> 99.35: the sum now dies into the base 'addu v1,s2,v1'). (4) block-scoped 'ActorData* pData' in the two height arms (99.35 -> 99.39: arm2's pActorData load/store now in v1 like retail; the function-scope pActorData home a0 was displacing it). (5) the tail stores UN-CHAINED into two statements each (byte-identical, but the chained 'a = b = c' form breaks decomp-permuter's pycparser round-trip: it regenerates '(s32)sizeof(FieldActor) + (u32)g_FieldActors' as 'sizeof((FieldActor)(...))' and the base compile fails; the '(s32)sizeof(T) + (u32)ptr' cast-of-sum inside a (T*) cast is the construct to avoid - hoisting 's32 tailOffset = actorIndex * (s32)sizeof(FieldActor);' first and adding '(u32)g_FieldActors' to the LOCAL round-trips fine and is byte-identical). The permuter then ran (base=265 best=175 over 1174 iters): its candidate - a 'long* new_var' holding &g_FieldActors[actorIndex].transformMatrix.t[1], read through the pointer - is BYTE-INFERIOR (445 insns / 1780 bytes: the offset copy moves BEFORE the base load and the load-delay nop comes back), rejected. WHAT IS LEFT (28 lines, three independent allocator ties): (a) texX/texY land in s5/s0 against retail's s0/s5 - both declaration orders and both assignment orders measured byte-identical; (b) clutY lands in v0 against retail's s0 (the arms' 'addiu v0,v0,256' + 'sll v0,v0,16' vs retail's addiu s0/sll v0,s0); (c) the skins-block groundY: gcc creates a product COPY pseudo (move a0,s1 filling the lw's load-delay, then 'addu v0,a0,v0') used by the groundY and the frameHeight arm's sums, where retail reads s1 directly with an unfilled nop ('nop / addu v0,s1,v0') - the copy also feeds arm1's sum 'addu v0,a0,v0'; a &-of-field pointer local (permuter's find), a block-scoped one, and 'FieldActor* pSlot = &g_FieldActors[actorIndex]' for the read all measure 445/1780 (the copy jumps before the load and buys the nop back), and inlining pData in arm1 is identical. Below 100 so no JTBL/RELOC; check_bin not applicable (register ties, not relocations). Next lever idea: the copy pseudo spans groundY..arm1 inside one EBB - something makes cse hand the product to a fresh pseudo there while the three position statements right before read s1 directly; the one textual difference left is that groundY reads a FieldActor field DIRECTLY (transformMatrix.t[1], no pActorData deref) - a spelling of that read which keeps the product in the MEM operand (e.g. through a typed pointer whose address is the cse'd product) is the untested direction.
 /*
 void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind, s32 clutIndex, s32 spriteVariant,
                    s32 skipAnimTick) {
@@ -2092,6 +2093,10 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
                 SpriteDestroy(pSlot->pSpriteData);
             }
             pSpriteData = SpriteAllocFromAnimFile(pAnimFile, 0x100, (s16)(spriteId + 0x1E0), texX, texY, 0x40);
+            {
+                FieldActor* pStore = (FieldActor*)(actorOffset + (u32)g_FieldActors);
+                pStore->pSpriteData = pSpriteData;
+            }
         } else {
             FieldActor* pSlot = (FieldActor*)(actorOffset + (u32)g_FieldActors);
             if (pSlot->spriteFlags & 1) {
@@ -2099,9 +2104,11 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
             }
             pSpriteData = SpriteAllocFromAnimFileWithClut(pAnimFile, clutIndex * 0x10 + 0x100, (s16)(spriteId + 0x1E0),
                                                           texX, texY, 0x40, clutIndex);
+            {
+                FieldActor* pStore = (FieldActor*)(actorOffset + (u32)g_FieldActors);
+                pStore->pSpriteData = pSpriteData;
+            }
         }
-        pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
-        pActor->pSpriteData = pSpriteData;
     } else {
         FieldActor* pSlot = (FieldActor*)(actorOffset + (u32)g_FieldActors);
         if (pSlot->spriteFlags & 1) {
@@ -2142,11 +2149,9 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
         pSpriteData->step.z = 0;
         pSpriteData->gravity = 0x10000;
         if (modelKind == 0) {
-            pActorData = g_FieldActors[actorIndex].pActorData;
-            pActorData->height = frameHeight * 2;
+            g_FieldActors[actorIndex].pActorData->height = frameHeight * 2;
         } else {
-            pActorData = g_FieldActors[actorIndex].pActorData;
-            pActorData->height = 0x40;
+            g_FieldActors[actorIndex].pActorData->height = 0x40;
         }
     }
 
@@ -2177,14 +2182,26 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
         }
     }
 
-    pTailActor = (FieldActor*)(actorIndex * (s32)sizeof(FieldActor) + (u32)g_FieldActors);
-    pTailActor->childMatrix.t[0] = pTailActor->transformMatrix.t[0] = ((s16*)&pTailActor->pActorData->position)[1];
+    {
+        s32 tailOffset = actorIndex * (s32)sizeof(FieldActor);
+        FieldActor* pSlot = (FieldActor*)(tailOffset + (u32)g_FieldActors);
+        pSlot->transformMatrix.t[0] = ((s16*)&pSlot->pActorData->position)[1];
+        pSlot->childMatrix.t[0] = pSlot->transformMatrix.t[0];
+    }
     do { } while (0);
-    pTailActor = (FieldActor*)(actorIndex * (s32)sizeof(FieldActor) + (u32)g_FieldActors);
-    pTailActor->childMatrix.t[1] = pTailActor->transformMatrix.t[1] = ((s16*)&pTailActor->pActorData->position)[3];
+    {
+        s32 tailOffset = actorIndex * (s32)sizeof(FieldActor);
+        FieldActor* pSlot = (FieldActor*)(tailOffset + (u32)g_FieldActors);
+        pSlot->transformMatrix.t[1] = ((s16*)&pSlot->pActorData->position)[3];
+        pSlot->childMatrix.t[1] = pSlot->transformMatrix.t[1];
+    }
     do { } while (0);
-    pTailActor = (FieldActor*)(actorIndex * (s32)sizeof(FieldActor) + (u32)g_FieldActors);
-    pTailActor->childMatrix.t[2] = pTailActor->transformMatrix.t[2] = ((s16*)&pTailActor->pActorData->position)[5];
+    {
+        s32 tailOffset = actorIndex * (s32)sizeof(FieldActor);
+        FieldActor* pSlot = (FieldActor*)(tailOffset + (u32)g_FieldActors);
+        pSlot->transformMatrix.t[2] = ((s16*)&pSlot->pActorData->position)[5];
+        pSlot->childMatrix.t[2] = pSlot->transformMatrix.t[2];
+    }
     do { } while (0);
     pSpriteData->groundY = g_FieldActors[actorIndex].transformMatrix.t[1];
     do { } while (0);
@@ -2197,6 +2214,8 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
     g_FieldScriptSpritesBuilt++;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80076AC0);
+
+
 
 
 
