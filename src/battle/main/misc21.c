@@ -2091,7 +2091,7 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2434);
 
 
 
-s32 func_800A2704(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags,
+s32 BattleSetupSpriteKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags,
                   BattleTagArg tagArg) {
     u8* pBytes;
     u16 numRotFrames;
