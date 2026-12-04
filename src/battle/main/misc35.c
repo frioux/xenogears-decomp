@@ -323,6 +323,25 @@ void BattleFreeWdsEntry(void) {
 // it; this body forms the full address in s7 (2 insns) and hoists %hi(g_DebugTable) into s6 instead,
 // so retail materialises the debug load with lui+lw in the inner loop where we use the hoisted s6.
 // Every source shape for that choice is already measured dead in the notes above.
+// ROUND r661-b35: re-measured the parked body at 94.50% / 400 bytes / 100 insns (retail 404 / 101) - note above is current, the whole residual is the preheader invariant choice plus sv[1] landing on 0x1C/0x1E.
+// THREE MORE SPELLINGS MEASURED THIS ROUND, all rejected, do not repeat:
+// - 'SVEC2 sv[4]' passing sv[0] and sv[2] (8-byte stride = retail's 0x18/0x1A + 0x20/0x22 arm exactly, 0 differing
+//   rows in the default arm): 94.34% / 400 / 100, but the frame is $sp,88 with the saves at 0x30 (retail $sp,80 /
+//   0x28). Identical result to the two separate locals below, so the 8-strided arm and the phantom 8 bytes are
+//   ONE trade: whenever the two 4-byte BLKmode arguments sit 8 apart cc1 also allocates them their own vars copy
+//   (vars= 24) on top of the outgoing-arg homes. The 94.50 array body has no phantom only because sv[0]/sv[1] are
+//   contiguous, i.e. it is the single 16-byte array object that is being passed, not two 8-aligned slots.
+// - two separate locals 'SVEC2 tex; SVEC2 clut;' declared first, four field stores, direct pass: re-confirmed
+//   94.34% / 400 / 100, frame $sp,88, default arm exact, 71 differing rows (the note's number was not stale).
+// - compound literals at the call, 'SpriteSetupAnimPackage(..., (SVEC2){0x380, 0x100}, (SVEC2){0, 0x1F4}, 0)':
+//   75.20% / 420 bytes / 105 insns, TEN saves (an $s8 appears) - much worse, rejected.
+// WHY 404 IS A CEILING FOR THIS FUNCTION: retail's 101st instruction is the dead 'lui $s5,0xFFFF0000', an invariant
+// that loop.c hoisted and then deleted nothing from - it is saved and restored and never read. It is also why retail
+// could leave '%hi(g_DebugTable)' to be re-formed inline (lui+lw, 2 insns) while every 400-byte body here hoists that
+// %hi into the freed pair, and why our g_BattleWdsEntry hoist is 'lui+addiu' (2 insns, the source has a pointer
+// local) against retail's 1. Drop the pointer local and nothing hoists at all (94.02 / 392). So the 4-byte deficit
+// IS the dead constant: no source shape in this body produces an invariant 0xFFFF0000, and without it the hoist
+// ranking lands one register and one instruction elsewhere. Parked as a compiler residual.
 /*
 SoundFile *func_800C0FAC(SoundArchiveBuffer *pBuffer) {
     SVEC2 sv[2];
@@ -372,6 +391,8 @@ SoundFile *func_800C0FAC(SoundArchiveBuffer *pBuffer) {
     return pSeds;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C0FAC);
+
+
 
 
 
