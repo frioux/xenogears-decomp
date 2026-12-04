@@ -932,6 +932,19 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0314);
 // (`addiu s3,s4,7`, then lbu 1(s3)/lbu 0(s3)) where retail emits `move s2,fp / move s4,s2` and reads
 // 8(s2)/7(s2). That tie also mirrors s2/s3 (i/pSlot) and moves the jtbl base s7 out of the prologue.
 // Re-measured dead this round: `pSpriteSlot = pBase;` (byte-identical to `(u8 *)pSlot`).
+// ROUND 659 re-measured LIVE (un-parked, this exact body): 92.67% / 384 bytes / 100 insns compiled
+// against retail's 96, 71 differing lines. THE EARLIER NOTES' "retail's EXACT 384 bytes / 96 insns"
+// IS STALE: this body is FOUR instructions long, so it can never link, and no note above was measured
+// on it. Where the four go, from the full diff: ours keeps `addiu s3,s4,7` (the +7 anchor that the
+// note blames, ONE instruction where retail spends the two moves `move s2,s8` / `move s4,s2`), and
+// pays for it by duplicating the scan-exit block - retail sends every `needsWait == 0` exit to the
+// single shared .L800C0680 (`beqz s1` / `beqz v0` / `j` all name it), this body grows its own copy at
+// +0x11c plus an extra `lbu v0,0(s3)` and a trailing `move s2,zero` (the `i = 0` before the rescan).
+// So the anchor is not cosmetic: it splits the exit target and that is where the size goes. Below 99%,
+// so no permuter run this round (the earlier 4-minute run predates the reach statement: base=1405
+// best=800, its best edits read a pointer that never advances - wrong code, rejected).
+// Below-99 levers were not re-tried; the residual map in the notes above (s2/s3 mirror, +7 anchor,
+// jtbl base out of the prologue) is what the diff still shows.
 /*
 void func_800C0564(void) {
     u8 *pBase;
@@ -991,6 +1004,8 @@ rescan:
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0564);
+
+
 
 
 
