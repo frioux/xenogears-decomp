@@ -610,6 +610,7 @@ void SpritePlayAnimation(int, int);
 // PARKED R602 98.55% (315 insns / 1260 bytes vs retail 313 / 1252). Re-measured after unpark: unchanged from R553/R562, so the note is accurate. NEW axis measured and closed this round: -fschedule-insns (cc1's sched1, the one scheduling pass the Default preset does not run and the only mechanism that fills a LOAD-delay slot rather than a branch slot - both residuals are exactly that). Same body, task-1 scheduling on: 98.55, byte-identical score, so the missing slot fills are not sched1's. Not usable as a unit preset either way since the note above already fixes the two residuals as maspsx nop insertion + a cse1 copy.
 // PARKED R637 98.58% (315 insns / 1260 bytes vs retail 313 / 1252; 82 differing lines). Body re-measured live after unpark: unchanged from R553/R602 (98.55) until the loop-3 spelling below. NEW R637, first improvement on this park in five rounds: loop 3's address written INDEX-FIRST as a cast - 'pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);' instead of '&g_FieldActors[i]' - gives retail's addu operand order ('addu s1,s3,v0' against retail's 'a1,s3,v0'; the array form emits 'addu s1,v0,s3') and measures 98.58 / same 315 / 82 lines. Second new datapoint: a TWO-variable loop-3 form (status test through a temp, then pFieldActor = temp after the continue) DOES materialise the copy retail has ('move s1,a2' after the beqz) which confirms the missing instruction is reachable - but gcc keeps reading the later fields through the temp ('lw s0,76(a2)'), leaves a nop in the beqz slot, and the body measures 98.04 / 92 lines, so the copy and the reads-through-the-copy never come together. Residuals, all scheduler/local_alloc: (1) loop 1's counter increment - retail puts 'addiu s2,s2,1' in the load slot of the third group's 'lw v1,0x4C(v0)' (a nop in this body, +1 insn); (2) SpritePlayAnimation's second argument - retail reads 'lh a1,0xEA(s0)' in the load slot of 'lw v0,%lo(g_FieldActors)' where this body nops (+1 insn); (3) the loop-3 copy above; (4) the tail's two g_FieldActors loads differ only in their order (v1/a1). Do not re-run sched1 (R602 closed it) or the do-while unwrap (R562).
 // PARKED R659 98.58% (315 insns / 1260 bytes vs retail 313 / 1252; 82 differing lines). IMPORTANT: the body this round inherited measured 98.04 / 92 lines, i.e. R637's 98.58 spelling had been LOST - it had been re-parked with the two-variable loop-3 form (pCurActor temp plus 'pFieldActor = pCurActor', which materialises the copy but reads every later field through the temp: 'lw s0,76(a2)', 'move s1,a2', +1 insn). Restored: loop 3 forms the walker ONCE, index-first as a cast sum, in pFieldActor itself - 'pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors); if (!(pFieldActor->status & 0xF00)) continue; pActor = pFieldActor->pActorData;' - which gives retail's offset-first 'addu s1,s3,v0' and 98.58 / 82 lines. Two surplus insns remain, both delay-slot fills, nothing else moved: (1) loop 1's 'addiu s2,s2,1' - retail has it in the load-delay slot of the third group's 'lw v1,0x4C(v0)', this body emits it after the last 'sh' (a nop in that slot); (2) arm 2's second argument - retail reads 'lh a1,0xEA(s0)' in the load-delay slot of 'lw v0,%lo(g_FieldActors)' where this body nops (cc1's expand_call emits the a0 tree first, then the lh). Third residual, no size cost: arm 3 loads g_FieldActors into v0 where retail uses a2, and the tail's two g_FieldActors loads come out in the other order. Not re-opened this round: sched1 (R602), the do-while unwrap (R562), -O3/-G0/cdk/2.6.0 (R432). No permuter run: below the 99% gate for it, and R419's candidate was wrong code.
+// PARKED R668 99.09% (314 insns / 1256 bytes vs retail 313 / 1252; 71 differing lines). NEW THIS ROUND: loop 1's surplus instruction is CLOSED, 98.58 -> 99.09. Mechanism: the counter increment has to be a post-increment INSIDE the z group, in its OWN one-iteration do-while, i.e. 'do { pLoopActor = g_FieldActors[i++].pActorData; } while (0);' followed by 'do { pLoopActor->prevPosition.z = CONV_TO_GTE(pLoopActor->position.vz); } while (0);' with the for-header written 'for (i = 0; i < fieldActorCount;)'. Then cc1 emits 'lw v1,76(v0) / addiu s2,s2,1' and maspsx drops the load-delay nop, which is retail's slot fill exactly. Measured on the way (all worse): 'g_FieldActors[i++].pActorData' with the store in the SAME do-while is 97.81 / 1256 / 314 (the bump lands after the lh, so the slot still nops); the plain for-header increment is 98.58 / 1260 / 315. So the residual is now ONE instruction, site (2) only: arm 2's SpritePlayAnimation - retail is 'lw v0,%lo(g_FieldActors) / lh a1,234(s0) / addu v0,s3,v0 / lw a0,4(v0) / jal' and this body emits the lh AFTER 'lw a0,4(v0)', so the load slot of the g_FieldActors load keeps a nop. cc1's expand_call evaluates a0's whole tree before a1 (build/src/field/main/misc8.c.s), so the lh would have to belong to a statement that ends between the volatile load and the addu; a named 'FieldActor* pActors = g_FieldActors;' local (with and without a do-while barrier) is propagated back into the call and compiles byte-identically (99.09 / 314 unchanged), and a single-use temp cannot survive cse1. ALSO CLOSED THIS ROUND: -fschedule-insns2 and -fschedule-insns -fschedule-insns2 both score 99.09 for this function (identical to -O2 and to -fno-schedule-insns2), so the two slot fills are not sched2's either - R602 had closed sched1 only. Permuter: permute.sh cannot run this body at all ('conversion to non-scalar type requested', base.c does not compile) - the known parser wall, so no permuter candidate exists for this park.
 /*
 void func_8008110C(void) {
     FieldActor* pFieldActor;
@@ -625,7 +626,7 @@ void func_8008110C(void) {
     D_800C3910 = -1;
     FieldScriptRunActorRoutines();
     fieldActorCount = g_FieldActiveActorCount;
-    for (i = 0; i < fieldActorCount; i++) {
+    for (i = 0; i < fieldActorCount;) {
         do {
             pLoopActor = g_FieldActors[i].pActorData;
             pLoopActor->prevPosition.x = CONV_TO_GTE(pLoopActor->position.vx);
@@ -635,7 +636,9 @@ void func_8008110C(void) {
             pLoopActor->prevPosition.y = CONV_TO_GTE(pLoopActor->position.vy);
         } while (0);
         do {
-            pLoopActor = g_FieldActors[i].pActorData;
+            pLoopActor = g_FieldActors[i++].pActorData;
+        } while (0);
+        do {
             pLoopActor->prevPosition.z = CONV_TO_GTE(pLoopActor->position.vz);
         } while (0);
     }
@@ -729,6 +732,8 @@ void func_8008110C(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008110C);
+
+
 
 
 
