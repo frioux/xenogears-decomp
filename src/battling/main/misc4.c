@@ -590,6 +590,12 @@ void BattleActorResetUnk15D8(UnkStruct1* p) {
 //   flags statements separated with facingOffset AND the local (195/780, 81.43).
 //   permute.sh 4 min: base=2205 best=1720, and the best candidate was the do/while.
 // ROUND 618: re-measured the round-525 body unchanged at 81.43% / 780 bytes / 195 insns = retail's EXACT size. One more shape measured: moving 'p->facingOffset = p->sideBaseAngle + 0x800;' AFTER the two flags statements (so cse merges them into retail's single lw/2 or/single sw pair, which the .s at 0x902C-0x9050 really is - round 525's note claiming retail has two RMWs there is WRONG) measures 83.12% / 772 bytes / 193 insns: 2 insns SHORT of retail, so it can never link and round 500's 772 entry is confirmed from the other side. The 2 missing insns are the load-delay nops retail pays after 'lw v1,0xD0' in the five gauge-slot stores, which this unit's sched2 fills by sinking the 0x1654 zero-store block and the D_8009264E sb into them. So the size and the stream are the same knob: with the flags statements adjacent the body is 2 short, with facingOffset between them it is exactly 195 but pays a second lw/sw for the flags word. Do not re-measure either without a scheduling probe.
+// ROUND 638 re-park: 95.12% / 780 bytes / 195 insns = retail's EXACT size, INSTRUCTION MULTISET IDENTICAL to retail except the five gauge stores' relocation spelling (below). Closed two things this round, both measured:
+//   (1) the two missing instructions were the load-delay nops after two of the five 'lw flags' gauge reads: an EMPTY do { } while (0); BETWEEN 'D_8009264E = 1;' and the first gauge statement (lever a-barrier-after-the-first-store-group-restores-a-far-loads-delay-nop) stops sched2 sinking that 3-insn store into a later load slot. 83.12% / 772 / 193 -> 95.12% / 780 / 195 in one edit. Refines lever z-: ONE barrier at the store group is the knob, not per-statement wraps.
+//   (2) the flags statements must be ADJACENT with facingOffset AFTER them (p->flags = (p->flags & ~0x1000) | 0x2000000; then p->flags |= 0x20000; then facingOffset; then stateFlags &= ~3; then store; then flags &= 0xFF7FFFFF;) - round 525's facingOffset-between ordering is wrong and is what made the old parks 2 insns short.
+//   RESIDUAL, placement only: (a) retail merges the two flag ORs into ONE RMW (and/lui/or/lhu/or/sw) and reloads flags for the 0xFF7FFFFF mask, while this body stores after the first OR and does the second OR as its own RMW - same multiset, different split; (b) stateFlags: retail loads into a1 and keeps it live across the flags block (li v1,-4/and a1 late, ONE sw), this body merges both ands adjacent in a0 and stores early; the 0xFF7FFFFF mask consequently lives in a1 instead of retail's a2. Both are the same scheduler/allocator tie across one block.
+//   The five gauge stores use g_BattleSlotGauges[(p->flags >> 27) & 1].field (typed, preferred) where retail names D_80096FB8/FC0/FBC/FC4/FC8; the overlay links them as absolute addresses so the bytes are identical - this is the SECOND-EXCEPTION spelling, diff_func cannot fold it.
+//   PERMUTER (3 min, -j 2) on this body: base=1515 best=647, and its single winning edit was an 'Actor* pActor = p;' alias used ONLY for 'pActor->facingOffset = p->sideBaseAngle + 0x800;'. Ported and measured: 96.09% but 792 bytes / 198 insns - THREE INSTRUCTIONS OVER retail, so it cannot link (the alias gets its own callee-saved liveness). Its 1515 -> 647 metric is positional noise on an unlinkable body; do not port it again.
 /*
 void func_80078F00(Actor* p) {
     ActorPart* pPart;
@@ -652,8 +658,8 @@ void func_80078F00(Actor* p) {
     p->modelIndex = 0;
     p->actionPhaseTimer = 0;
     p->flags = (p->flags & ~0x1000) | 0x2000000;
-    p->facingOffset = p->sideBaseAngle + 0x800;
     p->flags |= 0x20000;
+    p->facingOffset = p->sideBaseAngle + 0x800;
     stateFlags &= ~3;
     p->stateFlags = stateFlags;
     p->flags &= 0xFF7FFFFF;
@@ -674,6 +680,8 @@ void func_80078F00(Actor* p) {
     p->stateFlags &= ~0x10;
     p->pActionEntry = D_8009264C;
     D_8009264E = 1;
+    do {
+    } while (0);
     g_BattleSlotGauges[(p->flags >> 27) & 1].value = (u32)D_8006FC74;
     g_BattleSlotGauges[(p->flags >> 27) & 1].prevValue = 0;
     g_BattleSlotGauges[(p->flags >> 27) & 1].percent = 0;
@@ -687,6 +695,8 @@ void func_80078F00(Actor* p) {
     p->stateFlags &= ~0x40;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_80078F00);
+
+
 
 
 
