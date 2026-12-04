@@ -834,6 +834,17 @@ void MenuRevealSelectionMenu(s32 count, s32* pEntries) {
 // allocno set: one address local keeps retail's placement and save order but can only
 // anchor on base+4; any second live address local anchors correctly and moves the pair
 // into the prologue. Do not re-run the twin port or the two-local form.
+// Round 649 (twin-port lane, XenoMenu260): re-measured the stored body at 99.79% / 688 bytes, 172 insns
+// = retail's, saves and the two `lw 0x354` slots exact; the only residual is still the anchor pair
+// (retail: lui/addiu of g_MenuSubMenuChoiceIds into s4, then addiu s5,s4,4; this body: lui/addiu of
+// sym+4 folded into %lo into s5, then addiu s4,s5,-4). Two spellings measured this lane, both worse and
+// both informative: pIds = g_MenuSubMenuChoiceIds; pText = pIds + 1; with pIds read in loop 1 and the
+// pText init at the top of loop 2's body is 87.77% / 688 bytes / 172 insns and it DOES flip the anchor
+// (la s5 = sym, then addiu s2,s5,4), but the +4 add is hoisted only to loop 2's preheader instead of the
+// entry block and the saves reorder; the same with the pText init in the outer body before loop 2 is
+// 87.65% / 684 / 171. So the direction flip and the entry-block placement are separable: retail needs the
+// +4 hoisted out of the OUTER loop while the source keeps it derived from the base, which cc1 2.6.0 will
+// not do once the base is a live local. Do not re-run either spelling.
 /*
 void func_801E86C8(u_char selected) {
     s32 i;
