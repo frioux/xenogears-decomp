@@ -691,6 +691,24 @@ typedef struct {
 // Builds every actor's sprite from the source its script data selected, swaps the party's
 // riders onto their gear's sprites, then runs each actor's script VM.
 // PARKED at 94.93% (1760 bytes / 440 insns against retail's 1772 / 443, 177 differing lines).
+// ROUND 648 re-measured the park: 94.93 / 1760 / 440 / 177, unchanged, so the note below is honest.
+// What round 648 ADDED, so the next agent does not redo it:
+//  - tools/scripts/probe_clut.c (cc1_probe.sh) compiles ONE CLUT statement on its own, and the
+//    spelling this body uses already emits retail's exact shape there (`addu` in place, `lw v1,0x4C`,
+//    `lw a0,4`, `sh v0,4(v1)`). So the arm statements are NOT mis-spelled; the arm sum only loses the
+//    in-place tie under the whole function's register pressure. Not a spelling problem, so a census
+//    of spellings cannot fix it.
+//  - Splitting the shared pointer into one variable per case arm (pClutActor1 / pClutActor2) is
+//    BYTE-IDENTICAL (94.93, 177 lines): gcc already treats each arm's pointer as a block-local qty,
+//    so the SHARED-PSEUDO lever does not apply here.
+//  - The else branch written as `pFieldActor = &g_FieldActors[i]` (no ppFieldActors local) is WORSE:
+//    94.65% / 199 differing lines, and it does NOT move the `lui s2/addiu s2` pair after the `blez`,
+//    so residual (4) is not the assignment's spelling either.
+//  - Retail's dispatch pointer is `$a0` where ours is `$v1` - a qty live across the switch, i.e. a
+//    global.c assignment, not a local tie; retail's five arm sums are `$v0` in place.
+//  - The three missing instructions are: (a) retail's `move a0,s1` sits right after the `lw v0,76(v0)`
+//    of the first arm (ours emits it after `srl a3,a3,0x1c`), (b) the `nop` in the else branch's
+//    preheader, (c) retail's second `lui/addiu` of `&g_FieldActors` for the else-branch loops.
 // ROUND 640 WIN - BLOCK BOUNDARIES: an empty do-while(0) placed BETWEEN the CLUT arms' five
 // statements stopped gcc pipelining each statement one step into the next (the 90.87% body had the
 // sum's operand order right, but every statement's volatile base reload was hoisted into the middle
@@ -726,6 +744,8 @@ typedef struct {
 // Tried and reverted: a separate pCurActor variable, six declaration orders, a local `j`, an
 // embedded-assignment temp in the six CLUT statements (byte-identical), a non-volatile g_FieldActors
 // (402 insns, hoists the base), cdk / gcc-2.6.0 / -G0 presets.
+// Best body: 94.93% / 1760 bytes / 440 insns (retail 1772 / 443), 177 differing lines. Everything left is
+// register choice and instruction placement; see the notes above for what round 648 ruled out.
 /*
 void func_800A28D4(void) {
     ActorData* pActor;
@@ -858,6 +878,8 @@ void func_800A28D4(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A28D4);
+
+
 
 
 
