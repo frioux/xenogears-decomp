@@ -939,6 +939,19 @@ s32 BattleRunQueuedSlotCommands(u8 arg0) {
 // through $at and spends s4 on the constant 0x118 and s5 on a reload of the spilled arg0), while this
 // body hoists both, so remaining/picked sit one register low. What frees those registers in retail is
 // its own register pressure, not a spelling, and the 0x38 hole has no live local of this body to claim it.
+// Round 662 measured the stack-layout claim above: retail's 0x38 hole CAN be claimed from source.
+// Declaring the per-cell cost array 16 bytes wide instead of 8 (u8 cmdCost[16], still only cells 0..6
+// written, so no instruction changes) puts it at 0x30..0x3F and pushes backup to 0x40, which reproduces
+// retail's whole local layout: frame 0x90, primIndex 0x48, primCount 0x4C, arg0 0x50, dirty 0x58,
+// slotOff 0x60, and the entry save words line for line (addiu sp,sp,-144, sw s8,136(sp), sw s3,116(sp),
+// sw s0,104(sp), sw ra,140(sp)). It measures 86.41% at retail's 300 instructions, up from 86.30, but an
+// over-sized array is not C anyone wrote, so it is recorded here and not in the body. Under that layout
+// the inline conditionRows read measures 84.22% / 299 insns, so the pCond pointer stays the better
+// spelling. The residual that survives the right layout is the cost byte: retail re-forms %hi/%lo
+// (D_800CDD57) per iteration through $at because its index has no constant term (s4 = 0x118, addiu
+// s4,s4,0x28 in the slti delay slot), while this body folds 0x118 into the symbol as D_800CDE6F and
+// hoists that base into s4. A costOff induction local was measured in round 646 at 84.95% for the same
+// reason (gcc hoists la D_800CDD57 instead of splitting it).
 // BEST 86.30% (1200 bytes = retail size)
 /*
 u8 func_8008C81C(u8 arg0) {
