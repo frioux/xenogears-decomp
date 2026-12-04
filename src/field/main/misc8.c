@@ -569,6 +569,7 @@ void SpritePlayAnimation(int, int);
 // of a caller-saved sum temp into the loop-live pFieldActor, and gcc computes the sum straight into $s1
 // here, which deletes the insn the beqz slot is filled from.
 // PARKED R602 98.55% (315 insns / 1260 bytes vs retail 313 / 1252). Re-measured after unpark: unchanged from R553/R562, so the note is accurate. NEW axis measured and closed this round: -fschedule-insns (cc1's sched1, the one scheduling pass the Default preset does not run and the only mechanism that fills a LOAD-delay slot rather than a branch slot - both residuals are exactly that). Same body, task-1 scheduling on: 98.55, byte-identical score, so the missing slot fills are not sched1's. Not usable as a unit preset either way since the note above already fixes the two residuals as maspsx nop insertion + a cse1 copy.
+// PARKED R637 98.58% (315 insns / 1260 bytes vs retail 313 / 1252; 82 differing lines). Body re-measured live after unpark: unchanged from R553/R602 (98.55) until the loop-3 spelling below. NEW R637, first improvement on this park in five rounds: loop 3's address written INDEX-FIRST as a cast - 'pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);' instead of '&g_FieldActors[i]' - gives retail's addu operand order ('addu s1,s3,v0' against retail's 'a1,s3,v0'; the array form emits 'addu s1,v0,s3') and measures 98.58 / same 315 / 82 lines. Second new datapoint: a TWO-variable loop-3 form (status test through a temp, then pFieldActor = temp after the continue) DOES materialise the copy retail has ('move s1,a2' after the beqz) which confirms the missing instruction is reachable - but gcc keeps reading the later fields through the temp ('lw s0,76(a2)'), leaves a nop in the beqz slot, and the body measures 98.04 / 92 lines, so the copy and the reads-through-the-copy never come together. Residuals, all scheduler/local_alloc: (1) loop 1's counter increment - retail puts 'addiu s2,s2,1' in the load slot of the third group's 'lw v1,0x4C(v0)' (a nop in this body, +1 insn); (2) SpritePlayAnimation's second argument - retail reads 'lh a1,0xEA(s0)' in the load slot of 'lw v0,%lo(g_FieldActors)' where this body nops (+1 insn); (3) the loop-3 copy above; (4) the tail's two g_FieldActors loads differ only in their order (v1/a1). Do not re-run sched1 (R602 closed it) or the do-while unwrap (R562).
 /*
 void func_8008110C(void) {
     FieldActor* pFieldActor;
@@ -649,10 +650,11 @@ void func_8008110C(void) {
         func_80281B00(D_8006FC24);
     }
     for (i = 0; i < g_FieldActiveActorCount; i++) {
-        pFieldActor = &g_FieldActors[i];
-        if (!(pFieldActor->status & 0xF00)) {
+        pCurActor = (FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors);
+        if (!(pCurActor->status & 0xF00)) {
             continue;
         }
+        pFieldActor = pCurActor;
         pActor = pFieldActor->pActorData;
         if ((pActor->flags & 0x600) == 0x200) {
             continue;
@@ -688,6 +690,8 @@ void func_8008110C(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008110C);
+
+
 
 
 
