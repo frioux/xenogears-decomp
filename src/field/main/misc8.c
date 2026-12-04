@@ -2239,6 +2239,7 @@ extern MATRIX D_800AFC30;
 // addiu lands after the t2 base load, where reorg cannot pull it back because the t2
 // 'lw v1,g_FieldActors' defines the register the delay slot would need. One instruction
 // either side of retail, no spelling found this round.
+// R664 re-park: 96.29% / 1808 bytes / 452 insns = retail 1804/451 plus the SAME rotate-block nop R607/R616/R643 left (unlinkable until it fills). NEW LEVER, +0.07 and 4 fewer differing lines: `pScratch->minHeight = FIELD_POLY_HEIGHT_NONE;` written LAST (after pCmd/pVertices/sxyRef) instead of first puts the 0x7fffffff constant in $a0 (retail's register) and retail's ori/ sw a0,160(s3) pair; minHeight-first gives $v1 (96.22 / 452 / 111 lines) and, placed after pCmd only, 96.15 / 452 / 111 lines - so the statement belongs at the END of the four. Remaining head rows are then a pure reorder inside one block: retail's `lui a0,0x7fff` is its 2nd insn (before move s3) and ours lands 6 slots later, retail's g_FieldActors pActorData load is after the sll/addu s5 chain and ours is 5 slots early. Re-measured with the new head: dropping the t1-to-t2 barrier is 94.61 / 1800 / 450 (still one SHORT, retail's t1 load-delay nop is what goes missing) - the barrier still buys exactly that nop and still costs the in-slot addiu a0,s2,-0x6C.
 /*
 s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight, VECTOR* pNormal) {
     FieldPolyCheckScratch* pScratch;
@@ -2255,10 +2256,10 @@ s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int 
     int j;
 
     pScratch = (FieldPolyCheckScratch*)FieldAllocScratchpad(sizeof(FieldPolyCheckScratch));
-    pScratch->minHeight = FIELD_POLY_HEIGHT_NONE;
     pCmd = (FieldModelCommandWord*)pBounds->pCommands;
     pScratch->pVertices = ((SVECTOR**)pBounds->unk8)[0];
     pScratch->sxyRef = (refX << 16) + refZ;
+    pScratch->minHeight = FIELD_POLY_HEIGHT_NONE;
     pActorData = g_FieldActors[actorIndex].pActorData;
     switch (pActorData->flags12C_0) {
     case 1:
@@ -2397,6 +2398,8 @@ setMatrices:
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80083288);
+
+
 
 
 
