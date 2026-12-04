@@ -394,6 +394,18 @@ extern s16 D_8009C818;
 // (t3 free instead). Everything else is exact: all nine lw before all nine sh, the
 // three lhu/negu/sh with literal %lo(0x1F800040) stores, the two 0x1F800048 forms
 // (arg + copy base), the 9-word *pScratch = *pMtx copy, both jal delay slots.
+// ROUND 664 - MECHANISM, and it is not a source axis: the a0 pair is reload's
+// rematerialisation of the call's constant ARGUMENT, and it lands at the HEAD of the basic
+// block that contains the ApplyMatrix jal, not where the source assigns it. A barrier right
+// after `pScratch = (MATRIX *)0x1F800048;` (before the fill) does NOT move it - 95.69 /
+// 508 / 127, and it drags the `la $s1` of g_WorldMapViewMatrix ABOVE the nine loads, where
+// retail forms it after them. With NO barrier at all the pair lands EXACTLY where retail has
+// it, right after the third jal VectorNormal: 85.87% / 504 bytes / 126 insns, but sched2 then
+// hoists the negate group into the loads (takes a1 for 0x1F800040, drops to eight load temps,
+// loses a load-delay nop). Writing the negates AFTER the copy in the no-barrier body is
+// 58.92 / 504 / 126 - the copy and the negates are then both scheduled up front. So retail's
+// single-region block holds BOTH the a0 hoist and the negate order, and the block layout that
+// buys one loses the other: the negate pin needs the barrier, the a0 hoist needs no barrier.
 // Also differing and tied to the same choice: each of the three input lh pairs is
 // emitted targetX-then-x here and x-then-targetX in retail.
 // Measured, no better (this round): both 0x1F800048 uses written as literal casts
@@ -472,6 +484,8 @@ void func_80097244(Misc15Frame *p) {
     TransMatrix(pMtx, (VECTOR *)0x1F800000);
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc15", func_80097244);
+
+
 
 
 
