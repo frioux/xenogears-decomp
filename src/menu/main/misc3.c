@@ -2232,9 +2232,20 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBD90);
 
 
 
-/* Best attempt: 82.15% (2904 bytes vs retail's 2960, 726 insns vs retail's 757)
-   with the `== 0` spelling in residual (2); the body parked below uses the honest
-   `!= 0` and measures 81.46% at the same 2904 bytes. Frame 0x528 vs retail's 0x530.
+/* Best attempt: 2936 bytes / 734 insns vs retail's 2960 bytes (objdiff 80.29% -- the
+   fuzzy score went DOWN from 81.46% while 51 fewer lines differ, so judge this one by
+   the byte count and the instruction diff, not the percentage). Frame 0x530 and the
+   saved set (ra, $fp, s0-s7 -- no $s8) now match retail exactly.
+   CLOSED THIS ROUND: the 8-byte frame gap and the $fp mystery. Retail's
+   `addiu $fp,$sp,0x98` right after MenuResetSlotSelection() is a POINTER LOCAL to
+   tempPath (`pTempName = tempPath;`), not a frame pointer: gcc 2.6.0 allocates $fp as
+   an ordinary callee-saved register, so the pointer is live from entry to exit. Retail
+   uses it at exactly the 3 places the temp name is REBUILT (the strcpy+strcat after the
+   prefixes, the two block-loop failure exits that end in the shared .L801CCF00, and the
+   rename before copyDone) and uses `addiu a0,$sp,0x98` at the 6 places that pass
+   tempPath to open/erase -- which is also why retail's open(tempPath,2) exhaust does not
+   cross-jump into .L801CCF00: different arriving register. +32 bytes, +10 insns, one
+   more $fp, 51 fewer differing lines.
 //    The save-COPY routine of the card submenu: it
 //    moves the record of the selected slot
 //    (records[slotRecordIndexes[g_MenuCardSlotOrder[selectedSlot]]]) from the card
@@ -2257,15 +2268,18 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBD90);
 //    from both loops with `j`, i.e. gcc cross-jumped the two copies). Adding the
 //    strcpy/strcat rebuild before erase produced exactly that merge.
 //    Residuals, in order of what is left:
-//    (1) 14 instructions (56 bytes) and 8 bytes of locals short. One call still
-//        missing: retail's open(tempPath,2) retry-exhaust is close(fileFd);
-//        erase(tempPath) and is NOT cross-jumped into `.L801CCF00`, while this body's
-//        identical tail IS merged into it, so my erase count is 3 against retail's 4.
-//        Retail keeps them apart because the shared block reaches tempPath through
-//        $fp (`addu a0,$fp`) while the exhaust uses `addiu a0,$sp,0x98`; $fp is set
-//        once at entry (`addiu $fp,$sp,0x98`). A pointer local for that temp name
-//        (so the address is a register, not sp-relative) is the untested lever;
-//        it is also why retail's `strcpy`/`erase` in that block differ from mine.
+//    (1) STILL 24 bytes / 23 insns short after the $fp pointer lever. The body is
+//        missing retail's SECOND evaluation of the destination-card test: at 0x310
+//        retail recomputes `lui a0,0x8888; lw v1,0x4F7C(menuUnk2); mult; subu;
+//        sltiu s4,s4,1` where this body reuses the `otherCard` local from the first
+//        arm, so `otherCard` cannot be a named local in the source. Related and
+//        measured on retail's side: ownCard is a WORD local at 0x4E0 stored only in
+//        the two prefix arms (`sw $zero,0x4E0($sp)` / `sw $a3,0x4E0($sp)`), never
+//        from the division, and `ok` lives in $s7 here (`move $s7,$zero`) while this
+//        body spills it to 0x500 ($s7 is free now that $fp has the temp pointer).
+//        That trio -- rename ownCard, drop/spell the second division, get `ok` into
+//        $s7 -- is the next thing to try; the `ok` spill is the bigger one because
+//        it is 6 extra sb/lbu pairs.
 //    (2) SEMANTICS QUESTION in the cardErrorCodes[otherCard] == -2 arm: retail is
 //        `beqz v0` straight off MenuWaitForCardStatusChange, i.e. the
 //        shouldUpdatePosition[0] = 1 block runs when the call returns NON-zero, so
@@ -2320,11 +2334,13 @@ u_char func_801CC6D8(void) {
     s32 destFd;
     s32 offset;
     s32 i;
+    char *pTempName;
 
     chunkMissing = 0;
     ready = 1;
     result = 0;
     MenuResetSlotSelection();
+    pTempName = tempPath;
     repeat = 1;
     while (repeat) {
         if (func_801C93A8() & 0xFF) {
@@ -2440,13 +2456,13 @@ u_char func_801CC6D8(void) {
                     g_Menu->menuUnk2->previousCardSlotCounts[1] = MENU_SLOT_NONE;
                     strcpy(ownPath, (char*)&ownPrefix);
                     strcpy(otherPath, (char*)&otherPrefix);
-                    strcpy(tempPath, (char*)&otherPrefix);
+                    strcpy(pTempName, (char*)&otherPrefix);
                     recordIndex = g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot];
                     recordIndex = g_Menu->menuUnk2->slotRecordIndexes[recordIndex];
                     strcat(ownPath, g_Menu->menuUnk2->records[recordIndex].ids);
                     retry = 3;
                     strcat(otherPath, g_Menu->menuUnk2->records[recordIndex].ids);
-                    strcat(tempPath, D_801C50B8);
+                    strcat(pTempName, D_801C50B8);
                     while (1) {
                         fd = open(ownPath, 1);
                         if (fd == -1) {
@@ -2550,9 +2566,9 @@ u_char func_801CC6D8(void) {
                                         if (retry == 0) {
                                             close(fileFd);
                                             close(destFd);
-                                            strcpy(tempPath, (char*)&otherPrefix);
-                                            strcat(tempPath, D_801C50B8);
-                                            erase(tempPath);
+                                            strcpy(pTempName, (char*)&otherPrefix);
+                                            strcat(pTempName, D_801C50B8);
+                                            erase(pTempName);
                                             goto copyDone;
                                         }
                                     }
@@ -2571,9 +2587,9 @@ u_char func_801CC6D8(void) {
                                         if (retry == 0) {
                                             close(fileFd);
                                             close(destFd);
-                                            strcpy(tempPath, (char*)&otherPrefix);
-                                            strcat(tempPath, D_801C50B8);
-                                            erase(tempPath);
+                                            strcpy(pTempName, (char*)&otherPrefix);
+                                            strcat(pTempName, D_801C50B8);
+                                            erase(pTempName);
                                             goto copyDone;
                                         }
                                     }
@@ -2586,9 +2602,9 @@ u_char func_801CC6D8(void) {
                             }
                             close(destFd);
                             close(fileFd);
-                            strcpy(tempPath, (char*)&otherPrefix);
-                            strcat(tempPath, D_801C50B8);
-                            rename(tempPath, otherPath);
+                            strcpy(pTempName, (char*)&otherPrefix);
+                            strcat(pTempName, D_801C50B8);
+                            rename(pTempName, otherPath);
                         }
                     }
                 }
@@ -2635,5 +2651,7 @@ u_char func_801CC6D8(void) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CC6D8);
+
+
 
 
