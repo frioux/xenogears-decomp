@@ -1145,6 +1145,26 @@ s32 BattleCheckModeOver(void) {
 // round-641 reject (it drops the pAudioBlock local, reuses pMatchCount for D_800917C0[0].buffer and adds a
 // `new_var = &g_BattleActor1` temp - 99.40 / 107 lines, the unlinkable direction), so 265 is this body's
 // optimum and the residual is loop.c's movable insertion order. Measured dead list in the notes below.
+// ROUND 667 (redo lane): re-measured 99.53 / 2928 bytes (retail exact) / 69 differing lines unparked, then moved
+//    to 99.54 with one edit; residual is unchanged - the INSERTION ORDER of the loop.c-hoisted invariants at the
+//    newRound block head. Retail emits [A1 pair, move s1, A0 pair, move s0, MC pair]; the 99.53 body emitted the MC
+//    pair FIRST (before the A1 pair). Everything else in the 69 lines is label spelling (jtbl_80070260 vs .rodata,
+//    the original's .L80085xxx targets vs this object's func+0xNNN local labels), resolved identically by the linker.
+//    NEW MEASUREMENT THIS ROUND (the barrier's ANCHOR, not its count): ONE `do { } while (0);` between
+//    BattleResetForNextRound() and the first actor store moves the MC pair from the block head to 2 insns in, i.e.
+//    it lands immediately BEFORE the `addu s1,v0,zero` copy of the A1 address: 99.54 / 2928 / 69 lines, one hunk
+//    shorter. That is the barrier body kept here. Two barriers in the same place are byte-identical to one (the
+//    anchor does not move with the count), and a barrier placed after the A1 store instead costs BOTH actor hoists
+//    (the A1 store then goes through a v1/a1 local, 98.60 / 2928 / 87 lines), so the anchor only moves while the
+//    hoist group is intact. Retail needs the MC pair 5 insns in (after move s0), and no barrier position reaches it.
+//    Also measured this round: the MC assignment moved to the TOP of the newRound block (above the reset call) comes
+//    out at its own source position before the call, 99.34 / 2928 / 69 - so the def is hoisted only when it sits
+//    below the call, and its source position inside the block does not choose the anchor (round 641 measured the
+//    same for two positions below the call).
+//    CLOSED AXES carried over: preset (round 447: 2.6.0 99.24, cdk 91.22, -G0 99.24, -O3 does not compile);
+//    permuter (rounds 612/613/641/642 and 434/460: five runs, optimum 265 or a rejected wrong-code candidate);
+//    pMatchCount inlined at its use site (round 641: 99.18 / 2932); the pointer as a declaration initialiser
+//    (99.02 / 2932); explicit pActor1/pActor0 locals (gcc folds them). Park at 99.54.
 /*
 s32 func_800852C4(void) {
     void* pScene;
@@ -1377,6 +1397,7 @@ done:
 
 newRound:
     BattleResetForNextRound();
+    do { } while (0);
     g_BattleActor1.position.x = 0x3E80;
     g_BattleSceneOriginYMirror = 0;
     g_BattleSceneOriginZ = 0x3F80;
@@ -1478,6 +1499,8 @@ newRound:
 
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800852C4);
+
+
 
 
 
