@@ -394,6 +394,31 @@ int WorldMapInitActorScrollScale(int idx) {
 // this body's second constant is sunk to first use) is the same wall as the rest. Both rodata
 // tables do land at retail's own +0x30/+0x50 offsets, so no layout residual is left; every
 // remaining row is a store slot or a register name.
+// ROUND 655 (84.96 -> 89.04 at retail's 1068 bytes, 162 differing lines): the empty-do-while
+// barrier is worth far more here than any statement reorder was, three sites, each measured:
+// (1) case 2, a barrier either side of the command/state pair plus the pair's own value moved
+//     into an s16 local (`nCameraRot = -0x1E0;` above the pair, `g_WorldMapCameraRot =
+//     nCameraRot;` below it) - barrier after CameraHeight, barrier after state, and the
+//     constant DEFINED in the pair's block so it is not rematerialised below it. Case 2 is now
+//     instruction-exact, including the `li v0,-480` that retail hoists above the pair. Barriers
+//     without the local: pair first 85.65, barrier only after CameraHeight 85.64 (and it SPLITS
+//     the pair, command store up / state store down), pair between two barriers 85.34 (pair
+//     right, `li` two slots late).
+// (2) case 3, one barrier after `state = 0` AND `g_WorldMapCameraTargetZ =
+//     g_WorldMapPlayerPositionZ;` written FIRST in the arm (retail's own load sits above the
+//     CameraHeight constant and its store is sunk to the end) - case 3 is instruction-exact.
+//     Without the move the constant load is one slot early.
+// (3) case 5 (command 6), one barrier between the `unk58` store and the
+//     `g_WorldMapRotationMatrixValid` store: 87.90 -> 89.04, and this is the site the ROUND 633
+//     paragraph above is wrong about - with the barrier, writing the rotValid store last is not
+//     byte-identical any more. Putting the two position stores ADJACENT and rotValid after both
+//     of them is 1072 bytes (one instruction too many, 88.35).
+// RESIDUAL now, all in case 5 of the first switch: retail materialises BOTH constants up front
+// ($v1 = 0xC7C00, $a0 = 0x3E0000/0x3EC400, both live at once, the ori split across the position
+// load by sched) where this body computes the second one after the first sum has been stored, so
+// the pair's `state` value lands in $v1 and the first constant in $a0; plus the epilogue's load
+// interleave and the state-5 arm reaching g_WorldMapViewRotationY through `lui at` instead of
+// retail's held $a3 (6 instructions either way, so it is an even swap, not a size residual).
 /*
 int func_8007ADD4(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
@@ -402,6 +427,7 @@ int func_8007ADD4(s32 idx) {
     s16 *pViewRotationY;
     s16 nState;
     s16 nAngle;
+    s16 nCameraRot;
 
     nState = pPlayer->command - 1;
     switch (nState) {
@@ -415,22 +441,26 @@ int func_8007ADD4(s32 idx) {
         pPlayer->unk50 = 0x40000;
         break;
     case 2:
+        g_WorldMapCameraHeight = 0x640000;
+        do { } while (0);
+        nCameraRot = -0x1E0;
         pPlayer->command = 0;
         pPlayer->state = 0;
-        g_WorldMapCameraHeight = 0x640000;
-        g_WorldMapCameraRot = -0x1E0;
+        do { } while (0);
+        g_WorldMapCameraRot = nCameraRot;
         g_WorldMapViewRotationY = 0x480;
         g_WorldMapViewRotationZ = 0;
         break;
     case 3:
         pPlayer->command = 0;
         pPlayer->state = 0;
+        do { } while (0);
+        g_WorldMapCameraTargetZ = g_WorldMapPlayerPositionZ;
         g_WorldMapCameraHeight = 0x1E0000;
         g_WorldMapCameraRot = 0x40;
         g_WorldMapViewRotationY = 0x418;
         g_WorldMapViewRotationZ = 0;
         g_WorldMapRotationMatrixValid = 0;
-        g_WorldMapCameraTargetZ = g_WorldMapPlayerPositionZ;
         break;
     case 4:
         pPlayer->command = 0;
@@ -440,6 +470,7 @@ int func_8007ADD4(s32 idx) {
         pPlayer->command = 0;
         pPlayer->state = 4;
         pPlayer->unk58 = g_WorldMapPlayerPosition + 0xC7C00;
+        do { } while (0);
         g_WorldMapRotationMatrixValid = 1;
         pPlayer->unk5C = g_WorldMapPlayerPositionZ + 0x3EC400;
         break;
@@ -515,6 +546,7 @@ int func_8007ADD4(s32 idx) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5", func_8007ADD4);
+
 
 
 
