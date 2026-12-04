@@ -727,6 +727,20 @@ void BattleSetTextColor(s32 arg) {
 //    steals the IF arm's li into the delay slot - the mirror of retail). The mixed spelling (volatile first read
 //    pinned at its statement, plain second read free to hoist above the blue store) is the only shape that makes
 //    the two mask loads adjacent in retail's v1-then-a0 order, so it stays.
+// round 641: re-measured 96.88% / 124 bytes / 31 insns (retail 128 / 32); the note is current, five bodies
+//    scored, no new best. NEW THIS ROUND, and it changes the shape family: retail's missing li is the BLUE STORE's
+//    own constant, and an empty `do { } while (0);` between the blue store and the red statement (the block-boundary
+//    lever) DOES buy it - the if arm's literal then materialises in v0, retail's register, 87.19% with the blue li
+//    present (the 0xFF literal alone, no barrier, leaves the two blocks' constants merged into the delay-slot li).
+//    What wins the li and loses the rest: with the barrier the else arm's 0xFF pseudo is dead in the if arm, so
+//    global_alloc parks it in $a1 and BOTH subu's reuse it (`subu v0,a1,v0`, no base reload), and the second mask
+//    load no longer hoists above the blue store - 31 insns again. Splitting the subtraction into an SI intermediate
+//    (`color = 0xFF - x;`) on top of the barrier gives the identical 87.19 / 124 / 31.
+//    So the 3-li layout needs the else pseudo's register to be v0 (which the chain then destroys, forcing the base
+//    reload) AND the blue literal to reload into v0 as well - reachable only when BOTH the 96.88 body's live-across
+//    pseudo and the barrier's separated constants hold at once, which no single-source spelling measured here does.
+//    NAMED RESIDUAL (unchanged): ONE missing li v0,0xff before the blue store; everything else, including the
+//    8-byte frame, both mask loads in v1/a0, the chain in v0 and the base in v1, is retail's.
 /*
 void func_8007EE68(s32 arg) {
     s32 white = 0xFF;
@@ -745,6 +759,8 @@ void func_8007EE68(s32 arg) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EE68);
+
+
 
 
 
