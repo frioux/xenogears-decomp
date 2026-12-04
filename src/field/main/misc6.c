@@ -1526,65 +1526,47 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-// RETAIL IS 396 bytes / 99 insns (0x31874-0x31A00), not 368: the old '84.19%/368' note compared against a wrong size.
-// BEST 92.58% at 396 bytes / 99 insns, exactly retail's size, with the body below
-// (each count access in its own do{...}while(0) so cc1 re-forms the symbol address).
-// Residual, all one cause: retail forms the g_FieldActorModelSlotCount address four
-// separate times (four 'lui %hi'+'lw %lo' pairs, and the increment store as
-// 'lui at'+'sw %lo(at)'), where cc1 caches &count in a register for the third and
-// fourth uses ('lui/addiu' then 'lw 0(a0)' twice, 'sw 0(a0)'). Retail's stock-based
-// access is 2 insns per use; the cached base is 2 insns once plus 1 per use, so
-// every spelling that breaks the cache also changes the byte count. Also, retail's
-// mask 'lui a1,0xffff' fills the load-delay nop after 'lhu v1,88(v0)' and its
-// 'ori a1,a1,0x1fff' lands after the sb; both follow from the same scheduling.
-// Measured this round (all landed 396 or worse and scored below 92.58):
-// - plain 4 statements, extern s32 g_FieldActorModelSlotCount[]: 92.02%, 388 bytes
-//   (97 insns) - 2 insns short because of the cached base.
-// - same, do-while(0) around each of the 4 statements: 92.58%, 396 (this park).
-// - do-while(0) around the two store groups instead of each statement: same 92.58%.
-// - extern volatile s32 g_FieldActorModelSlotCount[] (array): 90.84%, 392.
-// - extern s32 g_FieldActorModelSlotCount; (scalar, gp-relative loads): 84.19%, 368.
-// - extern volatile s32 g_FieldActorModelSlotCount; (scalar): 74.43%, 396 - the
-//   right size and insn count, but gcc sinks the 0x12C RMW below the increment.
-// - try_flags: cdk 88.88, 2.6.0 91.46, -G0 92.02, cdk -G0 73.38 - no preset wins.
-// Round 492 re-measured 92.58%, 396 bytes / 99 insns (retail's exact size); ALL 32 differing lines are the g_FieldActorModelSlotCount address shape. cc1_probe proof: the tail alone (4 count reads, unit flags) forces an address register at the 3rd use ('la $4,count' + 'lw $2,0($4)' twice + 'sw $2,0($4)') where retail re-forms the symbol address four times ('lui v0,%hi; lw v0,%lo(v0)' x4, store via $at). Probed and IDENTICAL under gcc-2.6.0-psx, -G0, extern volatile s32[], an s32 nSlot local for uses 3/4, the 0x12C RMW moved before the sprite-row store, '%8', and 'count = count + 1' - every one still emits the la. -O1 61.07, -O3 41.91 (try_flags). So the residual is a cse.c address-materialisation rule, not a spelling.
-// Round 505: the caching is not a per-symbol use-count rule. Declaring the count as a
-// 0x10-byte struct (so each read is a plain member load, .extern size 16) gives
-// byte-identical code to the array decl; and reaching the same word through a DIFFERENT
-// base symbol with an addend, ((s32*)&g_FieldActorModelSlotArchiveBase[68]), also gets its
-// base cached in a register (87.85%, 384 bytes), so two uses of one fresh address are
-// already enough to make cc1 materialise it. Only two distinct linker symbols at
-// 0x800B2264 would break the cse, which no C spelling can produce without defining data.
-// Round 629 re-measured. THE ADDRESS CSE IS BREAKABLE AFTER ALL: giving each count access its
-// OWN extern declaration of the same symbol (__asm__ alias, five of them) makes cc1 emit retail's
-// four bare 'lui v0,%hi / lw v0,%lo(v0)' pairs, 92.58 -> 95.76% at 400 bytes / 100 insns (retail
-// 396 / 99). The one extra instruction is a load-delay nop after read1: retail fills that slot with
-// 'lui a1,0xffff' (the 0xFFFF1FFF byte-clear mask), ours emits the mask 5 insns later in the
-// flags12C group, so maspsx must insert a nop. Remaining diff after the fix is only that: the
-// flags12C group's order (retail: read3, then 'lui a0,%hi(CurActor); lw a0'; ours: CurActor first,
-// and the mask lui+ori adjacent) plus a0/a1 for CurActor. Measured this round and worse/reverted:
-// hoisting read3 into its own 'nSlot = g_SlotCountC[0];' statement before the flags store (95.35,
-// 25 differing lines - it moves the CurActor load before read3 but the mask still comes late).
-// Five alias decls is not shippable source (a 1998 programmer had one variable), so the honest
-// read is: the four accesses are retail's, the last instruction needs the mask constant
-// materialised before the archive store, which no spelling of these four statements produces.
-// The parked body needs these five declarations of ONE symbol (that is what breaks the
-// address cse); they live here so the live file has only the honest single extern.
-// extern s32 g_SlotCountA[] __asm__("g_FieldActorModelSlotCount");
-// extern s32 g_SlotCountB[] __asm__("g_FieldActorModelSlotCount");
-// extern s32 g_SlotCountC[] __asm__("g_FieldActorModelSlotCount");
-// extern s32 g_SlotCountD[] __asm__("g_FieldActorModelSlotCount");
-// extern s32 g_SlotCountE[] __asm__("g_FieldActorModelSlotCount");
+// RETAIL 396 bytes / 99 insns (0x31874-0x31A00). Round 644 re-measured: the frame is retail's
+// with a dead 8-byte local (`u_long unusedFrame[2]` takes 0x20, s0 0x28, ra 0x2C) - that
+// alone was 12 of the 46 differing lines; the old park's `u8 unused[8]` was the same lever.
+// Residual, one cause: the FOUR reads of g_FieldActorModelSlotCount. cc1 cse materialises the
+// symbol address into a register the moment one symbol_ref has more than two uses in a block
+// ('lui a0,%hi / addiu a0,%lo' then 'lw 0(a0)' / 'sw 0(a0)'), where retail re-forms
+// 'lui v0,%hi / lw v0,%lo(v0)' per read and expands the store through $at. Round 629/644:
+// the head of that cse is breakable by giving each count access its OWN declaration of the
+// symbol (`__asm__` alias), which makes cc1 keep retail's bare loads: 95.76% at 400 bytes /
+// 100 insns, 19 differing lines. Measurements this round, all with the dead array in place:
+// - plain 4 statements, shared `extern s32 g_FieldActorModelSlotCount[]`: 92.02 / 388 / 97.
+// - same, each count statement in its own do{}while(0): 92.58 / 396 / 99 - retail's EXACT size
+//   and insn count, 32 differing lines (barrier = scheduling barrier; reads 1-3 come out bare).
+// - `count[0] = count[0] + 1` instead of `count[0]++`, and a `s32 nSlot` copy for the increment:
+//   byte-identical / 92.53 - the increment's load and store always share one base register.
+// - increment split across two aliases (g_SlotCountRead / g_SlotCountInc) + read3's alias: 95.76.
+// What survives at 95.76 is NOT the address shape any more: (a) ours emits a `nop` in read1's
+// load-delay slot where retail fills it with `lui a1,0xffff` (the 0xFFFF1FFF bitfield-clear mask,
+// materialised 5 insns earlier in retail, so ours needs the extra nop = the 400th byte), and
+// (b) g_FieldScriptVMCurActor lands in $a1 instead of $a0 because of that mask's register.
+// Parked at the alias spelling so the number is on record; the three declarations it needs are
+// commented below the note (a 1998 programmer had ONE variable, so this is not shippable source).
+// Presets measured earlier and dead: 2.6.0 91.46, cdk 88.88, -G0 92.02, cdk -G0 73.38, -O1 61.07,
+// -O3 41.91. Round 505: a 0x10-byte count object is byte-identical to the array decl, and
+// reaching the word through a different base with an addend also gets its base cached.
+// extern s32 g_SlotCountWords[3] __asm__("g_FieldActorModelSlotCount");
+// extern s32 g_SlotCountRead[3] __asm__("g_FieldActorModelSlotCount");
+// extern s32 g_SlotCountInc[3] __asm__("g_FieldActorModelSlotCount");
+INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_800A1364);
 /*
 void func_800A1364(void) {
+    u_long unusedFrame[2]; // takes 0x20: retail's frame is 0x30 with s0 at 0x28
     int arg;
     FieldActor* pFieldActor;
-    u8 unused[8]; // original has an unused stack slot; reproduces the frame
+    FieldSpriteDataBlob* pSpriteData;
 
     pFieldActor = &g_FieldActors[g_FieldCurActorIndex];
     pFieldActor->status = (pFieldActor->status & 0xF07F) | 0x200;
     arg = FieldScriptVMGetArgument(1);
-    func_80076AC0(g_FieldCurActorIndex, 0, (void*)((*(s32*)(g_FieldSpriteData + 4)) + (s32)g_FieldSpriteData), 0, 0, 0x80, 1);
+    pSpriteData = g_FieldSpriteData;
+    func_80076AC0(g_FieldCurActorIndex, 0, (void*)(pSpriteData->offsets[0] + (s32)pSpriteData), 0, 0, 0x80, 1);
     arg *= 2;
     FieldActorApplyPositionTransform();
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -1593,20 +1575,18 @@ void func_800A1364(void) {
     g_FieldScriptVMCurActor->flags |= 0x2000;
     g_FieldScriptVMCurActor->flags &= ~0x800;
     do {
-        g_FieldActorModelSlotArchiveBase[g_SlotCountA[0]] = arg;
+        g_FieldActorModelSlotArchiveBase[g_FieldActorModelSlotCount[0]] = arg;
     } while (0);
     do {
-        g_FieldActorModelSpriteRow[g_SlotCountB[0]] = 0;
+        g_FieldActorModelSpriteRow[g_FieldActorModelSlotCount[0]] = 0;
     } while (0);
     do {
-        g_FieldScriptVMCurActor->flags12C_0xE = g_SlotCountC[0] & 7;
+        g_FieldScriptVMCurActor->flags12C_0xE = g_SlotCountWords[0] & 7;
     } while (0);
     do {
-        g_SlotCountE[0] = g_SlotCountD[0] + 1;
+        g_SlotCountInc[0] = g_SlotCountRead[0] + 1;
     } while (0);
 }*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_800A1364);
-
 
 
 void FieldScriptVMHandlerSetActorModelFromSpriteIndexWithFlags(void) {
