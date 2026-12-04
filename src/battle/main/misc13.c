@@ -387,6 +387,40 @@ extern s32 BattleUpdateFrame(void);
 // Not measured this round: the case reorder on its own (74.97's arm bodies) - runs 2 and 3 are
 //    the only scored bodies after the re-measure, so neither note above is a single-variable
 //    experiment.
+// PARKED 88.58%, 1192 bytes / 298 insns (retail 1196 / 299, ONE insn short). Round 665 redo
+//    from the 86.42 body: THE ROW READ IS VOLATILE. objdiff 86.42 -> 88.58 with the row pointer
+//    declared 'volatile u16 *' (signed sites read through (volatile s16 *)), no other change.
+//    Case 10 is now INSTRUCTION-IDENTICAL to retail, and it is the proof: the source writes the
+//    difference TWICE ('if (meter - row > 0) meter = meter - row;'), and with a plain row gcc CSEs
+//    the second read away (one lhu + one subu) where retail has lhu, lhu, subu, blez, lhu, subu
+//    (meter reloaded? no - meter stays in v1, the ROW reloads). Only a volatile/opaque row read
+//    reproduces that, so the 1998 row pointer was volatile (or equivalent). Isolated measurement:
+//    with the row volatile at case 10 ONLY, 1204 bytes / 301 insns, case 10 exact.
+//    Remaining, in order of size:
+//    1. arm 0/5/7/8's hp path: retail lh, lh, move a1, subu, blez, move a0, subu, sh = 8 insns (it
+//       RECOMPUTES the difference for a truncating HImode store, keeping the sign-extended operands
+//       in a1/a0; the blez delay slot is filled with 'move a0,v1'); this body has lh, lh, subu, blez
+//       = 6 with nop delay slots. The copies are gcc 2.7.2's HImode-store expansion, not reachable
+//       from any s32 spelling tried; with the row now volatile the same 2-load shape exists, so the
+//       next spelling to try is 'hp = <HImode lvalue> - row' with an s16 temp (NOT the s16 struct
+//       field - that was 1220/305, measured round 640).
+//    2. arm 0/5/7/8's unkB8 store and case 2's unkB8 clamp: retail jump.c-threads them into ONE
+//       shared 'sw v0,D_800CCDEC' block (case 0 does 'bgtz v0,.L800858A0', the delay slot holding
+//       'andi s1,s2,0xff'); this body has two inline 3-insn stores (+3 insns).
+//    3. the command-id read: retail forms 'la v0,sym' then 'addu v0,s8,v0; addu v0,v0,s2; lbu'
+//       (sym+ofs then +i, 5 insns); this body gets 'addu v0,i,ofs' in the beqz delay slot then
+//       'lui at; addu at,at,v0; lbu' (4 insns) - the tree is reassociated to (sym + (ofs+i)).
+//    4. frame: retail 0x58 / 10 saved (s1 = (u8)i is kept across both calls, s7 = rows); this body
+//       saves 9 (its s7 holds the 'li 1' that retail re-forms inside the merged queue store).
+//    ~40 sites still differ only in reloc NAME (retail's expected object names D_800CCD38 /
+//    D_800CCDC4 / D_800CCDEC / D_800CCE08 per word, this body names g_BattleSlotEntriesBase +
+//    addend). Those are splat artifacts of the linked overlay (round 551's correction), so they cost
+//    objdiff points but never bytes; the byte count above is the real gap.
+//    2.6.0 scores this function 89.34 and drops the unit's matched functions below 100
+//    (BattleResetActorStatDisplay 99.19), so the unit is not a 2.6.0 unit; cdk 58.11. Not a preset
+//    question.
+//    Verified while decoding, do not re-derive: cases 1/9 only decrement, case 3 only clamps (both
+//    jump past the queue store); the arm order in the C must stay 0/5/7/8, 2, 1/9, 3, 10, 11.
 /*
 void func_80085618(u8 arg0) {
     s32 i;
@@ -395,7 +429,7 @@ void func_80085618(u8 arg0) {
     s32 c;
     s32 a;
     s32 d;
-    u16 *pRow;
+    volatile u16 *pRow;
     u16 *pRows;
     u16 *pMeter;
     u8 *pRec;
@@ -404,7 +438,7 @@ void func_80085618(u8 arg0) {
 
     ofs = arg0 * 0x48;
     pRows = g_BattleCommandRows;
-    pRow = (u16 *)((u8 *)pRows + ofs);
+    pRow = (volatile u16 *)((u8 *)pRows + ofs);
     pMeter = &g_BattleSlotEntriesBase[0].unk90;
     pRec = (u8 *)pRows - 0x130;
     pSlot = (u8 *)pRows - 0x138;
@@ -423,7 +457,7 @@ void func_80085618(u8 arg0) {
         case 8:
             if (pRec[i * 0x1C] == 0) {
                 a = g_BattleSlotEntriesBase[i].hp;
-                d = ((s16 *)pRow)[i];
+                d = ((volatile s16 *)pRow)[i];
                 if (a - d > 0) {
                     g_BattleSlotEntriesBase[i].hp = a - d;
                 } else {
@@ -469,7 +503,7 @@ void func_80085618(u8 arg0) {
         case 1:
         case 9:
             a = g_BattleSlotEntriesBase[i].unk4;
-            d = ((s16 *)pRow)[i];
+            d = ((volatile s16 *)pRow)[i];
             if (a - d > 0) {
                 g_BattleSlotEntriesBase[i].unk4 = a - d;
             } else {
@@ -505,6 +539,8 @@ void func_80085618(u8 arg0) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
+
+
 
 
 
