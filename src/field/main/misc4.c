@@ -1222,6 +1222,20 @@ extern Quad D_800B0FEC[];
 // poly chain a SECOND biv, bases the vertices on quad+0x1C and spills the ADE70
 // base). cse does NOT unify that indexed spelling with pQuad, so the two chains
 // are independent - the one new fact this round, and the direction to retry from.
+// Round 636 (redo, re-measured 77.28 / 568 / 142): closed the two directions the
+// levers.md entry for this function left open. (1) -G0 is BYTE-IDENTICAL to -G8, so
+// the residual is not address formation / the gp base (2.6.0 is byte-identical too,
+// cdk 71.57, -O3 32.96). (2) "frame a retry from an independent giv per chain" is
+// UNSPELLABLE here: a Quad stride (0x70) is not a multiple of sizeof(POLY_FT4)
+// (0x28), so pPoly cannot be its own induction variable advanced in the for-update;
+// every spelling is either a per-iteration recompute (pPoly = &pQuad->polys[0],
+// which local-alloc then reuses inside the block move - this body) or an i-indexed
+// chain: making only the COPY indexed (D_800B0FEC[i].polys[1] = D_800B0FEC[i].polys[0])
+// measures 75.77 / 608 / 152 and the full indexed pPoly 79.26 / 600 / 150.
+// Also measured dead earlier: block-move limit spells, a do{}while(0) barrier before
+// the copy (76.49), pNextPoly / SVECTOR* pVertex / pQuad->polys[0] inline (all
+// 77.28, same code), one permuter run (81.72 only by taking &pQuad into memory,
+// which is not retail).
 /*
 void func_8007A5C4(void) {
     int i;
@@ -1261,6 +1275,8 @@ void func_8007A5C4(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007A5C4);
+
+
 
 
 extern SVec4 g_FieldTableQuadVertexXs[]; // X0 -> X3 positions
