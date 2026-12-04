@@ -363,6 +363,7 @@ void BattleAllocDrawBuffer(void) {
 // Round 490: re-measured 91.24% / 468 bytes / 117 insns (unchanged). One new datum: `u8 digits` measures 90.09% / 476 / 119, so the digits counter stays s32. The named blocker is unchanged: the mfhi result is spilled to t3 (global_alloc "Spilling reg 11") where retail has v0, because retail completes the third 0xFF store before the mfhi.
 // Round 505: re-measured 91.24% / 468 bytes / 117 insns == retail's count. New datum: moving 'n = v / 100' ABOVE the three 0xFF stores gives byte-identical output (cc1 normalises the order), so the split 'retail sb t2,10(v0) before mfhi' cannot be bought with source order - it is sched2/reorg choosing ours: fill the lw delay slot with 'move a0,zero' and put the sb in the beqz slot. Parked.
 // Round 629: re-measured 91.24% / 468 bytes / 117 insns (== retail's count). Two new datum, both no help: the source byte written as 'D_800D2C0C[i*2-4]' is byte-identical to '[(i-2)*2]' (91.24), and the three 0xFF stores as a chained 'p[8]=p[9]=p[10]=0xFF' through a pEntry local drops to 79.96% / 432 bytes / 108 insns (it merges/reshapes the stores), so the three separate statements are load-bearing. Named residual unchanged: mfhi lands in t3 (spill slot, global_alloc 'Spilling reg 11') where retail has v0, so ours puts the third sb in the beqz delay slot and retail puts 'move a0,zero' there; every downstream register mirror follows. Not a source-order question (cc1 normalises it, round 505) and not a preset (cdk 93.74).
+// Round 647: re-measured 91.24% / 468 bytes / 117 insns (retail's 117), base body unchanged. NEW: a do{}/while(0) barrier between the third 0xFF store and 'n = v / 100' DOES buy retail's block-1 order (sb t2,10(v0) before mfhi v0, and move a0,zero in the beqz delay slot) but costs the multu hoist - the magic constant and multu move into the block, 118 insns / 88.15%. Putting 'n = v / 100' above the stores as well restores 117/91.24 with the barrier having no effect. The second division ('n = v / 10' inside the L17 block) keeps mfhi t3 in every shape tried. Root cause unchanged: 11 live call-clobbered quantities at mfhi (v0,v1,a0-a3,t0-t2 + mfhi), so the allocator spills to t3; retail frees v0 by completing the store first.
 /*
 void func_8007FF14(u8 arg0) {
     s32 i;
@@ -402,6 +403,8 @@ void func_8007FF14(u8 arg0) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_8007FF14);
+
+
 
 
 void BattleResetActorDrawState(u8 arg0) {
