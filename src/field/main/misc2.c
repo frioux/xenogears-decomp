@@ -313,6 +313,20 @@ extern VECTOR g_CameraEye;
 // dead (plain local, register local, dead parameter, mem_addr parameter, second launder
 // read-back, literal 0x800AF984 address, preset sweep) - retail's callee-saved constant
 // base needs a base loaded from a global pointer datum, which this unit cannot add.
+// ROUND 647 (redo lane) re-measured: 91.81% / 408 bytes / 102 insns. The earlier notes'
+// "retail's exact size, 408 bytes" is WRONG: retail is 412 bytes / 103 insns
+// (0x8007254C..0x800726E8), so THIS BODY IS ONE INSTRUCTION SHORT and cannot reach 100.00
+// however the base is allocated: it pays for the base with `sw a0,16(sp)` + `lw v0,16(sp)`
+// around the jal (frame 0x20) where retail pays one `sw s0`/`lw s0` pair (frame 0x18).
+// Four more spellings measured on this tree, all dead:
+// (1) array-alias (extern u_char g_CamInterpolationState[] __asm__("g_CamInterpolation");
+//     then pCam = g_CamInterpolationState) 62.01 / 520 bytes - reconfirmed, it does not fire.
+// (2) plain pointer re-confirmed 62.01 / 520 / 130 insns.
+// (3) cse tuning is not the lever: the plain-pointer body compiled with -fno-function-cse
+//     is byte-identical to -ffunction-cse (62.01 both), so "make cse keep the constant
+//     base in a register" has no flag behind it either.
+// (4) lever shared-pseudo-split: a second local assigned the same constant and used only
+//     AFTER the jal is 62.01 too - gcc folds it exactly like the first.
 /*
 void func_8007254C(void) {
     u_char* pCam = (u_char*)&g_CamInterpolation;
