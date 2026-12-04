@@ -1548,12 +1548,11 @@ extern u16 g_SystemFontDummyGlyph[];
     pDest[1] &= CLEAR_PIXELS;                                                        \
     pDest[2] &= CLEAR_PIXELS;                                                        \
     pDest += rowStride;                                                              \
-    pAbove = pDest - rowStride;                                                      \
     pDest[0] &= CLEAR_PIXELS;                                                        \
     pDest[1] &= CLEAR_PIXELS;                                                        \
     pDest[2] &= CLEAR_PIXELS;                                                        \
     for (i = 0; i < SYSTEM_FONT_GLYPH_ROW_COUNT;                                     \
-         i++, pAbove += rowStride, pDest += rowStride) {                             \
+         i++, pDest += rowStride) {                                                 \
         (pDest + rowStride)[0] &= CLEAR_PIXELS;                                      \
         (pDest + rowStride)[1] &= CLEAR_PIXELS;                                      \
         (pDest + rowStride)[2] &= CLEAR_PIXELS;                                      \
@@ -1562,7 +1561,7 @@ extern u16 g_SystemFontDummyGlyph[];
         if (word & 0x40) mask |= (0x2220 << SHIFT);                                  \
         if (word & 0x20) mask |= (0x2200 << SHIFT);                                  \
         bits = (word & 0x10) ? (mask | (0x2000 << SHIFT)) : mask;                    \
-        pAbove[0] |= bits;                                                           \
+        (pDest - rowStride)[0] |= bits;                                              \
         (pDest + rowStride)[0] |= bits;                                              \
         bitsW = word;                                                                \
         mask = (bitsW & 0x80) ? (0x212 << SHIFT) : 0;                                 \
@@ -1575,7 +1574,7 @@ extern u16 g_SystemFontDummyGlyph[];
         if (word & 0x04) mask |= (0x2220 << SHIFT);                                  \
         if (word & 0x02) mask |= (0x2200 << SHIFT);                                  \
         bits = (word & 0x01) ? (mask | (0x2000 << SHIFT)) : mask;                    \
-        pAbove[1] |= bits;                                                           \
+        (pDest - rowStride)[1] |= bits;                                              \
         (pDest + rowStride)[1] |= bits;                                              \
         mask = (bitsW >> (4 - SHIFT)) & (2 << SHIFT);                                 \
         if (bitsW & 0x10) mask |= (0x21 << SHIFT);                                    \
@@ -1589,7 +1588,7 @@ extern u16 g_SystemFontDummyGlyph[];
         if (word & 0x4000) mask |= (0x2220 << SHIFT);                                \
         if (word & 0x2000) mask |= (0x2200 << SHIFT);                                \
         bits = (word & 0x1000) ? (mask | (0x2000 << SHIFT)) : mask;                  \
-        pAbove[2] |= bits;                                                           \
+        (pDest - rowStride)[2] |= bits;                                              \
         (pDest + rowStride)[2] |= bits;                                              \
         mask = (bitsW << SHIFT) & (2 << SHIFT);                                       \
         if (bitsW & 0x01) mask |= (0x21 << SHIFT);                                    \
@@ -1734,11 +1733,36 @@ extern u16 g_SystemFontDummyGlyph[];
 // ALSO STILL OFF: retail keeps the two 'sll 1' of rowStride*2 (this body folds them into one
 // 'sll a3,16 / sra 0xf'), the pre-loop clear stores 4,0,2 in retail and 0,4,2 here, and
 // 'move t0,a0' precedes the 5th-argument load in retail.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034FFC);
+// PARKED 82.73% (419 insns / 1676 bytes; retail 424 / 1696) - best of eight bodies, re-measured
+// this round. NEW THIS ROUND: the three above-row accesses are spelled '(pDest - rowStride)[0..2]'
+// instead of through a 'pAbove' source pointer (the note below's named NEXT step). That KILLS the
+// FIFTH pointer induction variable: the loop tail now has retail's THREE 'addu ptr,ptr,stride'
+// (t1/t2/t3) plus pDest in the bnez delay slot, where the pAbove-pointer body had four plus pDest
+// (the extra was 'addiu t4,t5,4', a giv minted for pAbove[2]). 418/1672 -> 419/1676 is the one
+// extra instruction this costs: gcc now recomputes the above-row base per group
+// ('subu v1,pDest,stride' before each of the three groups, v1 a temp) instead of carrying it in a
+// register, so retail's t2 is still missing and i/word still sit in t7/t0 rather than a1/t0.
+// THE RESIDUAL IS STILL ONE REGISTER: retail's live set is {a2 pDest, t1 below, t2 pAbove,
+// t3 pDest+4, t4 stride, t5 i, a0 pGlyph}; this body has no pAbove register at all, so the
+// allocator keeps i in t7 and the mask temps use a1/a3. The pDest+4 giv (t3) IS reproduced
+// ('-2(t3)'/'0(t3)' for pDest[1]/pDest[2]), so only the above-row base placement differs.
+// ALSO STILL OFF (unchanged): retail re-forms 2*stride with two 'sll 1' after its 'sll 16/sra 16'
+// where this body folds the pair into 'sra 0xf'; the pre-loop clear stores 4,0,2 in retail and
+// 0,4,2 here (the same statements give 0,4,2 in-loop in retail, so sched1); 'move t0,a0' sits
+// after the 5th-argument load here and before it in retail.
+// TO GET THE 82.70/418/1672 BODY BACK (structure-correct, pAbove carried in a register): declare
+// 'u16* pAbove;', add 'pAbove = pDest - rowStride;' after the 'pDest += rowStride;' in the macro's
+// preheader, put 'pAbove += rowStride,' back in the for-clause and spell the three above-row
+// accesses 'pAbove[k]'. Its one named residual is the extra 'addiu t4,t5,4' giv.
+// Previous measurements: 82.70 (pAbove pointer) 418/1672; -fno-cse-skip-blocks on the plain body
+// 82.72 418/1672; six barriers 77.09 425/1700; plain body (no mode split) 69.83 402/1608; pDest
+// +/- rowStride re-formed per iteration 67.44; all four pointers as source variables 62.89;
+// 2.6.0 64.95; cdk 62.19. The mode split (u16 'word' vs u32 'bitsW' per group) is what reproduces
+// retail's andi histogram (91); the separate 'bits' local is what gives retail's
+// 'ori a1,v1,0x2000 / move a1,v1' copy. Permuter: below 99%, so not run.
 /*
 void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int plane) {
     u16* pGlyph;
-    u16* pAbove;
     u16 word;
     u32 bitsW;
     int mask;
@@ -1761,8 +1785,10 @@ void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int
     } else {
         SYSTEM_FONT_DRAW_GLYPH_SET(2, SYSTEM_FONT_PLANE1_CLEAR)
     }
-}
-*/
+}*/
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034FFC);
+
+
 
 
 
