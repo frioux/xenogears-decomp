@@ -19,6 +19,9 @@ extern void SpriteSetupAnimPackage(SpriteAnimPackage *pAnimPackage, SpriteAnimPa
 extern SpriteAnimPackage g_SpriteAnimPackageDirs6;
 extern u8 g_BattleSoundArchiveLoaded;
 extern u8 g_BattleActorArchiveReady;
+// Prototyped on purpose: an implicit memcpy declaration makes cdk cc1 emit the
+// memcpy-to-bcopy builtin (swapped arguments, `jal bcopy`), and retail calls memcpy.
+extern void *memcpy(void *pDst, void *pSrc, u_int size);
 
 // A packed battle archive buffer: the word at 0 counts the three header words that
 // follow it plus one offset word per chunk, so a directory walk runs count - 3
@@ -643,6 +646,18 @@ typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 //    has that store in the jal delay slot and we hoist it three insns) scores
 //    68.70% / 3688 / 920 - worse, so the barrier is not the lever here and the
 //    body below stays the best one. PARKED.
+//  - r638-b35 redo lane: 69.01% / 3688 bytes / 922 insns against retail's 3708 / 927, the best
+//    measurement this function has had. ONE REAL DEFECT FOUND AND FIXED: this unit never
+//    declared memcpy, so cdk cc1 applied its implicit-memcpy builtin (jal bcopy with the two
+//    pointers swapped) where retail's object names jal memcpy - a row no C in the arm could
+//    ever fix and a link-time mismatch. Adding the prototype at the top of the file, exactly
+//    as battle/main/misc32.c does, restores the memcpy call shape; 68.97 -> 69.01 and 916 ->
+//    910 differing lines. Still short by 5 instructions / 20 bytes and one 8-byte frame slot
+//    (ours .frame $sp,128 vars=72, retail $sp,136), and the residual remains the whole-loop
+//    optimisation-round-trip the notes above price out: retail materialises const 1 at 13
+//    sites, our compile at 9 (one hoisted into s5), and the s5/s6 split of code/frames
+//    follows from it. Nothing else measured this round: the arms' shapes, the goto back edge
+//    and the pregheader are all exactly as the entries above describe. PARKED.
 /*
 void func_800C11CC(SpriteData *pSpriteData) {
     u8 *pArgs;
