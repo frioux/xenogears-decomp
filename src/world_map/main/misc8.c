@@ -681,7 +681,226 @@ s32 func_8008390C(s32 arg0) {
 
 
 
+// ROUND 659: best 83.75 percent, 1508 bytes / 377 insns = RETAIL'S EXACT SIZE, 197 differing lines (78.62 / 1492 / 373 at unpark; 77.89 exact-size before that).
+// WHAT CLOSED 78.62 -> 83.63 (one scored run each, keep both):
+// 1. in arms 0-3 the Z-angle local read now sits BEFORE the g_WorldMapCameraHeight store, with an empty do { } while (0) BETWEEN the two:
+//        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
+//        do { } while (0);
+//        g_WorldMapCameraHeight = 0x120000;
+//        pActor->blue = angleZ << 12;
+//        pActor->dirZ = angleZ << 12;
+//    that barrier is the whole 5.01: without it 78.62, with the store first 78.38.
+// 2. arms 4/5 take the same through-a-local read instead of the inline g_WorldMapViewRotationZ << 12.
+// WHAT CLOSED 83.63 -> 83.75 and the last 4 bytes: case 2's scroll update written as TWO statements,
+//        g_WorldMapScrollX += 0x1700000;
+//        g_WorldMapScrollX -= g_WorldMapPlayerPosition[0];
+//    rather than one chained expression (the chain reassociates to ScrollX - (playerX - 0x1700000)).
+// Arms 0 and 1 are now instruction-exact apart from residual (a).
+// NAMED RESIDUALS:
+// (a) retail's per-arm li v0,<cameraRot> sits between the state store and the command store; here it is emitted one slot later, after the redStep store, in all six arms. A s16 rot local assigned after the state store is hoisted to the TOP of the arm in $a1 (83.63); moving the store statement itself above command/redStep puts the li in retail's slot but the lui/sh store group then follows it instead of sinking below the two stores (77.17). dbr_schedule, not source.
+// (b) arms 2 (g_WorldMapScrollX), 3 (g_WorldMapScrollX/ScrollZ) and 4/5 (g_WorldMapScrollZ) rematerialise the address per use (lui at + sw) where retail holds it in $a1/$a0/$v1 across the load and the store; a pointer local is byte-identical (re-measured for ScrollZ this round).
+// (c) the tail's D_8009BD42 address in $a3, same rematerialisation residue.
+// MEASURED AND REJECTED THIS ROUND, do not repeat: removing the barrier after redStep (74.48 / 261 lines); moving it to between command and redStep (77.66); the s16 rot local (83.63, see (a)); 's32 *pScrollZ' formed before the Z stores in arms 4/5 (identical object); a barrier between the two scroll updates of arm 3 (83.59 / 384 insns).
+// JUDGE WITH check_bin.sh: both switch tables live in this unit's rodata range (main/misc8), so diff_func can never print MATCH here, and jtbl_800704A8 carries a trailing 0 pad word after its 7 real entries (sltiu v1,7) - a JTBL_LAYOUT risk if this is ever converted.
+// measure: tools/scripts/diff_func.sh world_map/main/misc8 func_80083A00
+/*
+s32 func_80083A00(s32 arg0) {
+    u8 *pScratch = (u8 *)PSX_SCRATCH;
+    WorldMapActor *pActor = &g_WorldMapSlots[arg0];
+    s16 request;
+    s32 angleZ;
+    s32 shake;
+
+    request = pActor->command - 1;
+    switch (request) {
+    case 0:
+        pActor->state = 1;
+        pActor->command = 0;
+        pActor->redStep = 0x960000;
+        do { } while (0);
+        g_WorldMapCameraRot = -0x20;
+        *(volatile s16 *)&g_WorldMapViewRotationY = 0x400;
+        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
+        pActor->red = -0x20000;
+        pActor->dirX = -0x20000;
+        do { } while (0);
+        pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
+        pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
+        do { } while (0);
+        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
+        do { } while (0);
+        g_WorldMapCameraHeight = 0x960000;
+        pActor->blue = angleZ << 12;
+        pActor->dirZ = angleZ << 12;
+        break;
+    case 1:
+        pActor->state = 2;
+        pActor->command = 0;
+        pActor->redStep = 0x180000;
+        do { } while (0);
+        g_WorldMapCameraRot = 0x40;
+        *(volatile s16 *)&g_WorldMapViewRotationY = 0x1A0;
+        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
+        pActor->red = 0x40000;
+        pActor->dirX = 0x40000;
+        do { } while (0);
+        pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
+        pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
+        do { } while (0);
+        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
+        do { } while (0);
+        g_WorldMapCameraHeight = 0x180000;
+        pActor->blue = angleZ << 12;
+        pActor->dirZ = angleZ << 12;
+        g_WorldMapCameraTargetY = -0xA0000;
+        g_WorldMapScrollTargetY = -0xA0000;
+        pActor->y = -0xA0000;
+        do { } while (0);
+        break;
+    case 2:
+        pActor->state = 3;
+        pActor->command = 0;
+        pActor->redStep = 0x120000;
+        do { } while (0);
+        g_WorldMapCameraRot = -0x2A0;
+        *(volatile s16 *)&g_WorldMapViewRotationY = 0x6A0;
+        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
+        pActor->red = -0x2A0000;
+        pActor->dirX = -0x2A0000;
+        do { } while (0);
+        pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
+        pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
+        do { } while (0);
+        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
+        do { } while (0);
+        g_WorldMapCameraHeight = 0x120000;
+        pActor->blue = angleZ << 12;
+        pActor->dirZ = angleZ << 12;
+        g_WorldMapCameraTarget = 0x1700000;
+        g_WorldMapScrollTargetX = 0x1700000;
+        pActor->x = 0x1700000;
+        g_WorldMapScrollX += 0x1700000;
+        g_WorldMapScrollX -= g_WorldMapPlayerPosition[0];
+        break;
+    case 3:
+        pActor->state = 4;
+        pActor->command = 0;
+        pActor->redStep = 0x180000;
+        do { } while (0);
+        g_WorldMapCameraRot = -0x10;
+        *(volatile s16 *)&g_WorldMapViewRotationY = 0xA50;
+        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
+        pActor->red = -0x10000;
+        pActor->dirX = -0x10000;
+        do { } while (0);
+        pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
+        pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
+        do { } while (0);
+        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
+        do { } while (0);
+        g_WorldMapCameraHeight = 0x180000;
+        pActor->blue = angleZ << 12;
+        pActor->dirZ = angleZ << 12;
+        g_WorldMapCameraTarget = 0x1800000;
+        g_WorldMapScrollTargetX = 0x1800000;
+        pActor->x = 0x1800000;
+        g_WorldMapCameraTargetZ = 0x1900000;
+        g_WorldMapScrollTargetZ = 0x1900000;
+        pActor->z = 0x1900000;
+        g_WorldMapCameraTargetY = -0x80000;
+        g_WorldMapScrollTargetY = -0x80000;
+        pActor->y = -0x80000;
+        do { } while (0);
+        g_WorldMapScrollX += 0x100;
+        g_WorldMapScrollZ -= 0x100;
+        break;
+    case 4:
+        pActor->state = 5;
+        pActor->command = 0;
+        pActor->redStep = 0x260000;
+        do { } while (0);
+        g_WorldMapCameraRot = -0x100;
+        *(volatile s16 *)&g_WorldMapViewRotationY = 0x670;
+        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
+        pActor->red = -0x100000;
+        pActor->dirX = -0x100000;
+        do { } while (0);
+        pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
+        pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
+        do { } while (0);
+        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
+        pActor->blue = angleZ << 12;
+        pActor->dirZ = angleZ << 12;
+        g_WorldMapCameraTargetY = -0x110000;
+        g_WorldMapScrollTargetY = -0x110000;
+        pActor->y = -0x110000;
+        do { } while (0);
+        g_WorldMapCameraTargetZ = 0x1A80000;
+        g_WorldMapScrollTargetZ = 0x1A80000;
+        pActor->z = 0x1A80000;
+        g_WorldMapCameraHeight = 0x260000;
+        g_WorldMapScrollZ += 0x180;
+        break;
+    case 5:
+        pActor->state = 6;
+        pActor->command = 0;
+        pActor->redStep = 0x620000;
+        do { } while (0);
+        g_WorldMapCameraRot = -0x80;
+        *(volatile s16 *)&g_WorldMapViewRotationY = 0xA70;
+        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
+        pActor->red = -0x80000;
+        pActor->dirX = -0x80000;
+        do { } while (0);
+        pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
+        pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
+        do { } while (0);
+        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
+        pActor->blue = angleZ << 12;
+        pActor->dirZ = angleZ << 12;
+        g_WorldMapCameraTargetY = -0x120000;
+        g_WorldMapScrollTargetY = -0x120000;
+        pActor->y = -0x120000;
+        do { } while (0);
+        g_WorldMapCameraTargetZ = 0x1980000;
+        g_WorldMapScrollTargetZ = 0x1980000;
+        pActor->z = 0x1980000;
+        g_WorldMapCameraHeight = 0x620000;
+        g_WorldMapScrollZ -= 0x100;
+        break;
+    }
+    if (g_WorldMapRotationMatrixValid == 0) {
+        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
+                      (u16 *)&g_WorldMapCameraRot);
+    }
+    switch (pActor->state) {
+    case 0:
+    case 2:
+    case 3:
+    case 4:
+    case 6:
+        break;
+    case 1:
+        pActor->red = WorldMapApproachValue(pActor->red, -0x400000, -0x8000);
+        pActor->green = WorldMapApproachValue(pActor->green, 0, -0x8000);
+        pActor->redStep = WorldMapApproachValue(pActor->redStep, 0x380000, 0xFFFF3000);
+        break;
+    case 5:
+        pActor->red = WorldMapApproachValue(pActor->red, 0x200000, 0x2000);
+        break;
+    }
+    WorldMapApproachViewRotation(pActor, pScratch);
+    WorldMapApproachHeight(pActor, pScratch);
+    func_80076FA8(pActor, pScratch);
+    shake = rand() % (pActor->unk7C >> 12);
+    shake -= pActor->unk7C >> 13;
+    *(s16 *)(pScratch + 0xA2) = shake;
+    D_8009BD42 += shake;
+    D_8009BD4A += *(u16 *)(pScratch + 0xA2);
+    return 1;
+}*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_80083A00);
+
 
 // ROUND 637: best score 78.38 percent, 245 differing lines, but 1492 bytes / 373
 // insns against retail's 0x5E4 = 1508 bytes / 377, so it is 4 insns SHORT and can
@@ -912,196 +1131,7 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_80083A00);
 // sw C,92(s0) pair (command, redStep) is sunk from source slots 2-3 to 10-11 in every
 // arm, and the per-arm g_WorldMapCameraHeight store is hoisted above the Z load.
 
-/*
-s32 func_80083A00(s32 arg0) {
-    u8 *pScratch = (u8 *)PSX_SCRATCH;
-    WorldMapActor *pActor = &g_WorldMapSlots[arg0];
-    s16 request;
-    s32 angleZ;
-    s32 shake;
 
-    request = pActor->command - 1;
-    switch (request) {
-    case 0:
-        pActor->state = 1;
-        pActor->command = 0;
-        pActor->redStep = 0x960000;
-        do { } while (0);
-        g_WorldMapCameraRot = -0x20;
-        *(volatile s16 *)&g_WorldMapViewRotationY = 0x400;
-        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
-        pActor->red = -0x20000;
-        pActor->dirX = -0x20000;
-        do { } while (0);
-        pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
-        pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
-        do { } while (0);
-        g_WorldMapCameraHeight = 0x960000;
-        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
-        pActor->blue = angleZ << 12;
-        pActor->dirZ = angleZ << 12;
-        break;
-    case 1:
-        pActor->state = 2;
-        pActor->command = 0;
-        pActor->redStep = 0x180000;
-        do { } while (0);
-        g_WorldMapCameraRot = 0x40;
-        *(volatile s16 *)&g_WorldMapViewRotationY = 0x1A0;
-        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
-        pActor->red = 0x40000;
-        pActor->dirX = 0x40000;
-        do { } while (0);
-        pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
-        pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
-        do { } while (0);
-        g_WorldMapCameraHeight = 0x180000;
-        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
-        pActor->blue = angleZ << 12;
-        pActor->dirZ = angleZ << 12;
-        g_WorldMapCameraTargetY = -0xA0000;
-        g_WorldMapScrollTargetY = -0xA0000;
-        pActor->y = -0xA0000;
-        do { } while (0);
-        break;
-    case 2:
-        pActor->state = 3;
-        pActor->command = 0;
-        pActor->redStep = 0x120000;
-        do { } while (0);
-        g_WorldMapCameraRot = -0x2A0;
-        *(volatile s16 *)&g_WorldMapViewRotationY = 0x6A0;
-        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
-        pActor->red = -0x2A0000;
-        pActor->dirX = -0x2A0000;
-        do { } while (0);
-        pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
-        pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
-        do { } while (0);
-        g_WorldMapCameraHeight = 0x120000;
-        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
-        pActor->blue = angleZ << 12;
-        pActor->dirZ = angleZ << 12;
-        g_WorldMapCameraTarget = 0x1700000;
-        g_WorldMapScrollTargetX = 0x1700000;
-        pActor->x = 0x1700000;
-        g_WorldMapScrollX = g_WorldMapScrollX + 0x1700000 - g_WorldMapPlayerPosition[0];
-        break;
-    case 3:
-        pActor->state = 4;
-        pActor->command = 0;
-        pActor->redStep = 0x180000;
-        do { } while (0);
-        g_WorldMapCameraRot = -0x10;
-        *(volatile s16 *)&g_WorldMapViewRotationY = 0xA50;
-        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
-        pActor->red = -0x10000;
-        pActor->dirX = -0x10000;
-        do { } while (0);
-        pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
-        pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
-        do { } while (0);
-        g_WorldMapCameraHeight = 0x180000;
-        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
-        pActor->blue = angleZ << 12;
-        pActor->dirZ = angleZ << 12;
-        g_WorldMapCameraTarget = 0x1800000;
-        g_WorldMapScrollTargetX = 0x1800000;
-        pActor->x = 0x1800000;
-        g_WorldMapCameraTargetZ = 0x1900000;
-        g_WorldMapScrollTargetZ = 0x1900000;
-        pActor->z = 0x1900000;
-        g_WorldMapCameraTargetY = -0x80000;
-        g_WorldMapScrollTargetY = -0x80000;
-        pActor->y = -0x80000;
-        do { } while (0);
-        g_WorldMapScrollX += 0x100;
-        g_WorldMapScrollZ -= 0x100;
-        break;
-    case 4:
-        pActor->state = 5;
-        pActor->command = 0;
-        pActor->redStep = 0x260000;
-        do { } while (0);
-        g_WorldMapCameraRot = -0x100;
-        *(volatile s16 *)&g_WorldMapViewRotationY = 0x670;
-        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
-        pActor->red = -0x100000;
-        pActor->dirX = -0x100000;
-        do { } while (0);
-        pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
-        pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
-        do { } while (0);
-        pActor->blue = g_WorldMapViewRotationZ << 12;
-        pActor->dirZ = g_WorldMapViewRotationZ << 12;
-        g_WorldMapCameraTargetY = -0x110000;
-        g_WorldMapScrollTargetY = -0x110000;
-        pActor->y = -0x110000;
-        do { } while (0);
-        g_WorldMapCameraTargetZ = 0x1A80000;
-        g_WorldMapScrollTargetZ = 0x1A80000;
-        pActor->z = 0x1A80000;
-        g_WorldMapCameraHeight = 0x260000;
-        g_WorldMapScrollZ += 0x180;
-        break;
-    case 5:
-        pActor->state = 6;
-        pActor->command = 0;
-        pActor->redStep = 0x620000;
-        do { } while (0);
-        g_WorldMapCameraRot = -0x80;
-        *(volatile s16 *)&g_WorldMapViewRotationY = 0xA70;
-        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
-        pActor->red = -0x80000;
-        pActor->dirX = -0x80000;
-        do { } while (0);
-        pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
-        pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
-        do { } while (0);
-        pActor->blue = g_WorldMapViewRotationZ << 12;
-        pActor->dirZ = g_WorldMapViewRotationZ << 12;
-        g_WorldMapCameraTargetY = -0x120000;
-        g_WorldMapScrollTargetY = -0x120000;
-        pActor->y = -0x120000;
-        do { } while (0);
-        g_WorldMapCameraTargetZ = 0x1980000;
-        g_WorldMapScrollTargetZ = 0x1980000;
-        pActor->z = 0x1980000;
-        g_WorldMapCameraHeight = 0x620000;
-        g_WorldMapScrollZ -= 0x100;
-        break;
-    }
-    if (g_WorldMapRotationMatrixValid == 0) {
-        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
-                      (u16 *)&g_WorldMapCameraRot);
-    }
-    switch (pActor->state) {
-    case 0:
-    case 2:
-    case 3:
-    case 4:
-    case 6:
-        break;
-    case 1:
-        pActor->red = WorldMapApproachValue(pActor->red, -0x400000, -0x8000);
-        pActor->green = WorldMapApproachValue(pActor->green, 0, -0x8000);
-        pActor->redStep = WorldMapApproachValue(pActor->redStep, 0x380000, 0xFFFF3000);
-        break;
-    case 5:
-        pActor->red = WorldMapApproachValue(pActor->red, 0x200000, 0x2000);
-        break;
-    }
-    WorldMapApproachViewRotation(pActor, pScratch);
-    WorldMapApproachHeight(pActor, pScratch);
-    func_80076FA8(pActor, pScratch);
-    shake = rand() % (pActor->unk7C >> 12);
-    shake -= pActor->unk7C >> 13;
-    *(s16 *)(pScratch + 0xA2) = shake;
-    D_8009BD42 += shake;
-    D_8009BD4A += *(u16 *)(pScratch + 0xA2);
-    return 1;
-}
-*/
 
 
 s32 WorldMapSetActorPosition(s32 arg0) {
