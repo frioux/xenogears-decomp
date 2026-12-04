@@ -17,6 +17,15 @@
 #define WORLD_MAP_INIT_FADE_FRAMES 64
 #define WORLD_MAP_INIT_FADE_COLOR_STEP 4
 
+// the ambient rate the fade and the mode initialisers draw the map with, from libgpu's abr
+// table: abr 2 halves the front colour. It reaches the tpage twice, as the fade's own abr and
+// as the value left in g_WorldMapTpageAbr (same define as misc3.c).
+#define WORLD_MAP_TPAGE_ABR_HALF_FRONT 2
+
+// the level g_WorldMapFadeLevel sits at: the level each slot handler starts its mode at, and
+// the floor misc12_b clamps the map's fade back to (misc7.c's slot fade level is another value).
+#define WORLD_MAP_FADE_LEVEL_BASE 0x78
+
 // the archive directory this overlay's files are read through
 #define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
 
@@ -346,7 +355,7 @@ s32 WorldMapResetActorSlotWithSound(s32 index) {
     u8 *q;
 
     p = g_WorldMapSlots;
-    g_WorldMapFadeLevel = 0x78;
+    g_WorldMapFadeLevel = WORLD_MAP_FADE_LEVEL_BASE;
     g_WorldMapCameraHeight = 0x200000;
     q = g_MenuSedsFile;
     p = p + index;
@@ -693,13 +702,14 @@ void WorldMapInitializeModeWithTerrainActors(void) {
     rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, WORLD_MAP_SCREEN_VRAM_X, WORLD_MAP_SCREEN_VRAM_Y);
     DrawSync(0);
-    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP, 2);
+    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP,
+                           WORLD_MAP_TPAGE_ABR_HALF_FRONT);
     while (ArchiveDataSync() >= 3) {
     }
     WorldMapDecompressMapData();
     WorldMapAllocSlotPool();
     g_WorldMapModeMatrix = g_WorldMapIdentityMatrix;
-    g_WorldMapTpageAbr = 2;
+    g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
     g_WorldMapDrawMode = 0x10;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapRotationMatrixValid = 0;
@@ -773,7 +783,7 @@ s32 WorldMapInitActorSlotTimer40(s32 index) {
     s32 timer;
 
     p = g_WorldMapSlots;
-    g_WorldMapFadeLevel = 0x78;
+    g_WorldMapFadeLevel = WORLD_MAP_FADE_LEVEL_BASE;
     g_WorldMapCameraHeight = 0x200000;
     g_WorldMapRotationMatrixValid = 0;
     p = p + index;
@@ -1441,13 +1451,14 @@ void WorldMapInitializeModeWithScaledGroups(void) {
     rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, WORLD_MAP_SCREEN_VRAM_X, WORLD_MAP_SCREEN_VRAM_Y);
     DrawSync(0);
-    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP, 2);
+    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP,
+                           WORLD_MAP_TPAGE_ABR_HALF_FRONT);
     while (ArchiveDataSync() >= 3) {
     }
     WorldMapDecompressMapData();
     WorldMapAllocSlotPool();
     g_WorldMapModeMatrix = g_WorldMapIdentityMatrix;
-    g_WorldMapTpageAbr = 2;
+    g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
     g_WorldMapDrawMode = 0x10;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapRotationMatrixValid = 0;
