@@ -324,6 +324,7 @@ void WorldMapFreeAreaNameString(void) {
 // Conclusion: the residual is ONE sched2 hoist position (the 0x98 li landing before vs
 // after the previous store's lui/sb pair) with an identical instruction stream otherwise;
 // no source order, constant local, or permuter edit reaches it. Park.
+// Round 643 re-measured: 98.05% again (480 bytes = retail 480, 120 insns both), 16 differing rows, all li placement / constant-register roles - retail spreads 0x98/0x70/0x128 over t0/v0/v1 because its li for the NEXT group is hoisted above the current group's stores, ours reuses v0 for all three. New spelling measured this round: a chained assignment giving one pseudo per twice-used constant (D_8009D2CA = D_8009D2C2 = 0x70; etc.) is byte-identical, 98.05 / 480 / 120 - cse already merges the two literals, so the pseudo structure is not the handle. No other lead: statement order (7 orders), constant locals, the array-typed alias, 2.6.0/cdk and the li order all measured in the note below. Park.
 /*
 s32 func_80092DF8(void) {
     extern u16 g_WorldMapMode4AreaNamePanelFlags[] __asm__("g_WorldMapAreaNamePanelFlags");
@@ -363,6 +364,8 @@ s32 func_80092DF8(void) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80092DF8);
+
+
 
 
 
