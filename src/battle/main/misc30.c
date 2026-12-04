@@ -28,7 +28,7 @@ extern u8 D_800C3664;
 extern u8 g_BattleStateWork[];
 extern s32 g_BattleCommandRowIndex;
 extern u16 g_BattleActorSlotDoneMask;
-extern u16 D_800C3614;
+extern u16 g_BattleCommandRowWaitTimer;
 extern u16 g_BattleActorAnimationIndex;
 extern u8 D_800C3623;
 
@@ -184,7 +184,7 @@ typedef struct {
 #define BATTLE_COMMAND_ROW_AT(i) (((BattleCommandRowBase*)(g_BattleStateWork + (i) * 0x48))->row)
 
 // The same row reached from a base already held in a local, which is the only spelling that
-// materialises the base's address before the row index's (see func_800B9284).
+// materialises the base's address before the row index's (see BattleApplyCommandRowSetup).
 #define BATTLE_COMMAND_ROW_FROM(pBase, i) (((BattleCommandRowBase*)((pBase) + (i) * 0x48))->row)
 
 // The texture coordinate pair a sprite animation state carries at +0xE; retail
@@ -276,7 +276,7 @@ extern void BattleWaitArchiveSync(void);
 extern void BattleSetActorPrimaryCommand(s32 arg0, u16 arg1);
 extern void BattleSwapActorSlots(s32 arg0, s32 arg1);
 extern void func_800BEE2C(s32 arg0, s32 arg1, s32 arg2);
-extern void func_800B9284(SpriteData* pSprite, s32 code);
+extern void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code);
 extern u16 D_800D39E4;
 
 // 99.25%, 508 bytes = retail's exact size, 127 instructions both sides, 16 differing
@@ -396,7 +396,7 @@ void BattleIncrementStateTimer(void) {
 // `g_BattleStateWork + i * 0x48` expands the index side first, so the two `lui`s come out
 // swapped (99.07%). `s32 id` (not `u16`) is what makes the 0xF5/0xF4 arms' shift `sra`, and the
 // (u8) cast on the 0xFA/0xF8 arms is what makes them read the row word with `lbu`.
-void func_800B9284(SpriteData* pSprite, s32 code) {
+void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code) {
     s32 id;
 
     switch (code) {
@@ -424,7 +424,7 @@ void func_800B9284(SpriteData* pSprite, s32 code) {
             g_BattleState->pendingAction = 1;
             SpriteSetCallback(pSprite, 0);
             pBase = g_BattleStateWork;
-            D_800C3614 = BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).param;
+            g_BattleCommandRowWaitTimer = BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).param;
             break;
         }
         case 0xF5: {
@@ -581,8 +581,8 @@ void func_800B9508(BattleActorSprite* pSprite) {
     s32 frames;
     s32 mode;
 
-    if (*(s16*)&D_800C3614 != 0) {
-        D_800C3614 = D_800C3614 - 1;
+    if (*(s16*)&g_BattleCommandRowWaitTimer != 0) {
+        g_BattleCommandRowWaitTimer = g_BattleCommandRowWaitTimer - 1;
         return;
     }
     code = BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).command;
@@ -594,7 +594,7 @@ void func_800B9508(BattleActorSprite* pSprite) {
         case 0xF7:
         case 0xF8:
         case 0xFA:
-            func_800B9284((SpriteData*)pSprite, code);
+            BattleApplyCommandRowSetup((SpriteData*)pSprite, code);
             g_BattleCommandRowIndex += 1;
             return;
         case 0xF9:
@@ -803,8 +803,8 @@ void func_800B9C78(void) {
     s32 rowIndex;
     s32 slot;
 
-    if (*(s16 *)&D_800C3614 != 0) {
-        D_800C3614 = D_800C3614 - 1;
+    if (*(s16 *)&g_BattleCommandRowWaitTimer != 0) {
+        g_BattleCommandRowWaitTimer = g_BattleCommandRowWaitTimer - 1;
         return;
     }
     BattleLoadArchiveEntryFile();
@@ -848,7 +848,7 @@ void func_800B9C78(void) {
         case 0xF7:
         case 0xF8:
         case 0xFA:
-            func_800B9284((SpriteData*)pSprite, code);
+            BattleApplyCommandRowSetup((SpriteData*)pSprite, code);
             BattleSetStateStep(9);
             g_BattleCommandRowIndex = g_BattleCommandRowIndex + 1;
             break;
