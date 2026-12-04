@@ -962,6 +962,28 @@ void BattleResetActorCommandSlots(void) {
 // tried and worse: `i++; if (i == 0xB) i = 0; *pCurrent = i;` for the tail (79.51,
 // 352 bytes), the old post-loop fixup form (77.55), -G0 / 2.7.2 / cdk presets.
 // ROUND 630: 84.57% / 340 bytes / 85 insns (was 81.43 / 356 / 89 with 'u8 targetSlot').
+// ROUND 644 re-measured this body unchanged at 84.57% / 340 bytes / 85 insns (retail 332/83)
+// and re-tried the entry rotation under this unit's 2.6.0 preset. Measured:
+//   while form (this body)                        84.57% / 340 bytes / 85 insns
+//   guarded do-while (preheader if + do-while)     84.57% / 340 / 85 - gcc folds it back to the while form
+//   for (i = *pCurrent; cond; i++)                 83.36% / 332 / 83 = retail's EXACT byte and insn count.
+//     The for-increment lands in the cursor check's delay slot and needs no -1/+1
+//     pair, so its two surplus instructions are exactly retail's compensation pair.
+//     Its whole residual is the duplicated entry test plus a register rotation
+//     (i -> a0 where retail has a1, targetSlot -> a1 where retail has v1, the
+//     constant 1 -> v1 where retail has t0). Prefer it as a base if the entry
+//     test is ever closed.
+//   goto-test (goto test; scan: ...; test: if (cond) goto scan;)  80.66% / 304 / 76:
+//     it DOES emit retail's rotated entry (j test) but gcc then puts the whole
+//     condition inside the shared block (lbu D[i]; lbu state[v1]) where retail
+//     evaluates it on BOTH edges and the shared block is only nop; bne v0,t0, so
+//     the goto form comes out 7 insns short.
+// The residual is therefore the cross-jump of the two exit tests: retail evaluates
+// state(D[i]) in the preheader and at the body tail and shares the single
+// 'bne v0,t0'; 2.6.0 duplicates the test into the preheader instead. Six source
+// shapes now reproduce the duplicated form ('i++' in the body, in the for header,
+// as a for-init, guarded do-while, goto-test, post-loop fixup), which is why this
+// is parked rather than re-tried. Everything else in both bodies is retail's.
 /*
 void func_800723E0(void) {
     u8 *pCurrent;
@@ -999,6 +1021,8 @@ void func_800723E0(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_800723E0);
+
+
 
 
 
