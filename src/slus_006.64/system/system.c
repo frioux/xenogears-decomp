@@ -810,6 +810,42 @@ void SystemStringSetCurrentData(SystemString* pString, void* pData) {
 // delay slot and falls into a shared `li v0,-1`. Both paths are 7 instructions.
 // Preset re-confirmed NOT the question: 88.84 Default / 88.68 gcc-2.6.0 / 81.90
 // gcc-2.7.2-cdk / 82.91 at -O3. All round-445/458/555/556/632 findings stand.
+// ROUND 662: re-measured from the un-parked body 88.84 / 2052 bytes / 513 insns
+// (retail 508 / 2032), then TWO edits took it to 90.65 / 2076 / 519 insns and the
+// call structure finally EQUALS retail's eight jal sites (GetStringEntry x2,
+// SystemStringSetCurrentData x3, SystemFormatNumberGlyphs, SystemGetGlyphWidth,
+// func_80034FFC).
+// (a) THE UNMERGE, +1.76 points: case 0x5 is written as three separate
+//     SystemStringSetCurrentData CALLS, one per arm of its if/else chain, with
+//     `count++;` after the chain and no pData local. A pData phi made case 0x5's
+//     call site rtx-identical to the shared tail's, so jump.c absorbed it; three
+//     call expressions stop that (levers: a-pointer-local-in-one-copy-of-a-
+//     twice-written-tail-breaks-the-cross-jump, and the write-the-two-arms-as-two-
+//     calls one). 88.84 / 2052 -> 90.60 / 2076 bytes, differing lines 343 -> 307.
+// (b) case 0x4 through a `s16 stringRef` local, +0.05: retail loads `lh 128(s0)`
+//     (signed field), keeps the raw value in a1 and masks a copy into v1 for the
+//     switch; reading it into the u16 `index` made gcc emit `lhu` and drop the a1
+//     copy. 90.65 / 2076, differing lines 307 -> 297.
+// RESIDUAL, each 1-2 instructions, none tried yet:
+//  - the loop head is one instruction SHORT: retail has `andi a3,a0,0xFF` then
+//    `andi v1,a3,0xFFFF` (QImode -> HImode -> SImode); this body emits only the
+//    second, so `u16 opcode = pCur[0]` is not retail's spelling (a u8 local in
+//    between folds away, not measured).
+//  - retail's six entry-string arms each end `j tail` + `move a1,a3` (index copied
+//    into the argument register, entry address already in a0); this body puts
+//    `addu s3,s3,1` in that slot instead, so its count++ sits in the arm while
+//    retail keeps count++ at the TOP of the arm.
+//  - BIGGEST, and the home of most of the +44 bytes: retail's three glyph arms
+//    (0x9/0xA/0xC) jump into a shared block that BEGINS at `lbu a3,2(v0)` (0x343A8),
+//    i.e. all three share the index read AND the pCur advance; this body repeats
+//    that six-instruction prefix in each arm and only shares from the
+//    SystemFormatNumberGlyphs jal onward.
+//  - retail's frame is 0x48 / vars 16 against this body's 0x40 / vars 8, and NEITHER
+//    body spills anything (only the 5th argument at 0x10(sp)), so the extra 8 bytes
+//    are a dead slot, not a local this body is missing.
+// Preset NOT the question (already measured 88.68 under gcc-2.6.0, 81.90 under cdk,
+// 82.91 at -O3); the jump table is this unit's own, so a full match here would print
+// MATCH with jtbl_80018A7C against .rodata and need check_bin.sh to sign it off.
 /*
 void func_80033DF0(SystemString* pString) {
     s32 count;
@@ -821,6 +857,7 @@ void func_80033DF0(SystemString* pString) {
     u16 opcode;
     s32 row;
     s32 charIndex;
+    s16 stringRef;
     void* pData;
 
     count = pString->unk69;
@@ -916,46 +953,46 @@ void func_80033DF0(SystemString* pString) {
                 SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[index], secondByte));
                 break;
             case 0x4: // render the string stringRef names
-                index = pString->stringRef;
+                stringRef = pString->stringRef;
                 pString->pCur = (u8*)pString->pCur + 1;
 
-                switch (index & 0xFF00) {
+                switch (stringRef & 0xFF00) {
                 case 0x000:
                     SystemStringSetCurrentData(
-                        pString, GetStringEntry(g_SystemDataEntries->entries[SYSTEM_STRING_BANK_ITEM], index & 0xFF));
+                        pString, GetStringEntry(g_SystemDataEntries->entries[SYSTEM_STRING_BANK_ITEM], stringRef & 0xFF));
                     break;
                 case 0x100:
                     SystemStringSetCurrentData(
-                        pString, GetStringEntry(g_SystemDataEntries->entries[SYSTEM_STRING_BANK_WEAPON], index & 0xFF));
+                        pString, GetStringEntry(g_SystemDataEntries->entries[SYSTEM_STRING_BANK_WEAPON], stringRef & 0xFF));
                     break;
                 case 0x200:
                     SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[SYSTEM_STRING_BANK_ACCESSORY],
-                                                                      index & 0xFF));
+                                                                      stringRef & 0xFF));
                     break;
                 case 0x300:
                     SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[SYSTEM_STRING_BANK_GEAR_WEAPON],
-                                                                      index & 0xFF));
+                                                                      stringRef & 0xFF));
                     break;
                 case 0x400:
                     SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[SYSTEM_STRING_BANK_GEAR_ACCESSORY],
-                                                                      index & 0xFF));
+                                                                      stringRef & 0xFF));
                     break;
                 }
                 break;
             case 0x5: // render one of the game state's strings
                 index = ((u8*)pString->pCur)[2];
-                count++;
                 pString->pCur = (u8*)pString->pCur + 2;
 
                 if (index < 0x80) {
-                    pData = &g_GameState.strings[index];
+                    SystemStringSetCurrentData(pString, &g_GameState.strings[index]);
                 } else if (((u8*)&g_GameState.fieldScriptMemory[0x1C2])[index] == SYSTEM_STRING_INDEX_NONE) {
-                    pData = GetStringEntry(g_SystemDataEntries->entries[0x1A], 0);
+                    SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[0x1A], 0));
                 } else {
-                    pData = &g_GameState.strings[((u8*)&g_GameState.fieldScriptMemory[0x1C2])[index]];
+                    SystemStringSetCurrentData(
+                        pString, &g_GameState.strings[((u8*)&g_GameState.fieldScriptMemory[0x1C2])[index]]);
                 }
 
-                SystemStringSetCurrentData(pString, pData);
+                count++;
                 break;
             case 0x6: // render a string of the weapon bank
                 index = ((u8*)pString->pCur)[2];
@@ -1070,6 +1107,8 @@ void func_80033DF0(SystemString* pString) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80033DF0);
+
+
 
 
 
