@@ -1713,6 +1713,10 @@ extern volatile u16 g_WorldMapViewRotationYWords[] __asm__("g_WorldMapViewRotati
 // DO NOT RE-DERIVE (measured earlier): 2.6.0 = 78.17, 2.7.2 -O3 = 84.09, cdk compile-fail; 4-value (no |=) pairs = 80.34 / 808 bytes; separate i = 0; nOffset = 0; = byte-identical; a shared u16 temp for the pair value = byte-identical; moving the 0x1F800004 store above the uv block = byte-identical. The permuter cannot parse this body ('conversion to non-scalar type requested', from the array-alias decl), so this park is hand-spelling only.
 // The array alias of the rotation angle is load-bearing: a read of the scalar g_WorldMapViewRotationY is rematerialised as lui/addiu at each use, the alias makes cc1 hold its address in a register (that change was 84.09 -> 87.81).
 // addiu v0,s2,88 against retail's addiu v0,s2,%lo(D_1F800058) is the same bytes after linking (lever a-constant-derived-address-folds-into-a-live-high-half), not a residual.
+// Round 663: re-measured live - 87.81%, 812 bytes / 203 insns on BOTH sides (frame, loop, GTE block and the
+//    four addPrim chains exact); every differing line is in the uv block or the prologue. No new lever tried: the
+//    untried item (3) above needs a spelling that hides uvFlip's value from combine while still emitting
+//    'ori t1,t1,0x3f00', and combine tracks it through the defining insn for every spelling tried so far.
 /*
 void func_80073B04(void) {
     WorldMapProjectionScratch* pScratch;
@@ -1768,6 +1772,8 @@ void func_80073B04(void) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80073B04);
+
+
 
 
 
