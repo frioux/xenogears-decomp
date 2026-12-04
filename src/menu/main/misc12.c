@@ -285,6 +285,17 @@ void func_801E6CFC(u8 index, u8* pEntry) {
 // a-addu-index-first-is-the-legitimiser: the base is a FIELD of g_Menu, and
 // b-inplace-flips-pointer-base-but-hoists-mem-base measured that a pointer-local base hoists
 // the pool load for exactly this shape. Park stays closed.
+// Round 665 park lane (this tree): un-parked and re-measured 88.60% / 600 bytes / 150 insns
+//  = retail's exact size and instruction count, exactly as the note above, so the body below
+//  stays the best one. Two new screens: gcc-2.6.0 -O3 88.6 and -G0 88.6, both identical, so
+//  neither the opt level nor -G0 reaches the residual. Residual, unchanged and named: the four
+//  in-loop counter addresses (retail addu a0,a2,s1 base-first, this body addu a0,s1,a0) and the
+//  prim-base pair sitting at the head of the if body where retail has it after the x/0x1000
+//  stack stores. Both are closed levers, not unexplored ones: the COMPANION note on
+//  c-pointer-from-memory-paren-sum-is-base-first names THIS function and measures the paren form
+//  as unreachable when the scaled offset is a hoisted loop invariant, and round 646 measured that
+//  no call or block boundary moves the prim-base pair past the LHS address. Below 99%, so the
+//  permuter is not licensed here; two earlier runs found only new_var temporaries. Park closed.
 /*
 void func_801E6F5C(u8 index, u8* pEntry) {
     u8* pPrims;
@@ -323,6 +334,8 @@ void func_801E6F5C(u8 index, u8* pEntry) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E6F5C);
+
+
 
 
 
