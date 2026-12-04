@@ -637,6 +637,14 @@ void BattleStoreSlotPositions(BattleQuad *p0, BattleQuad *p1, s32 arg2, u8 *p3, 
 // coalesced 98.61 body is the best spelling this cc1 reaches and the residual stays the
 // allocator hand-out, not a structure error. Not re-dialled further; below 99 so no
 // permuter run (two already done above).
+// Round 637 (REDO lane, un-parked and re-measured): 98.61% / 72 bytes / 18 insns,
+//    retail's exact size and count; the four rows are still only the hand-out pair -
+//    retail addu a1,v1,a1 / slti v1,a1,4097 (the sum in the dying parameter's $a1, the
+//    freed load register taking the slti) against ours addu v1,v1,a1 / slti v0,v1,4097.
+//    levers.md 'a-two-use-sum-does-not-tie' is this exact function and closes the class
+//    (the -da dump shows the sum IS the load's own pseudo, a global allocno live into
+//    block 2, handed $v1 by REG_ALLOC_ORDER; a fresh sum pseudo is 97.78 with the load in
+//    $v0). Below 99 so no permuter run per the park lane; nothing re-dialled.
 /*
 s32 func_80073DE4(Actor *p0, s32 arg1) {
     s32 t;
@@ -649,6 +657,8 @@ s32 func_80073DE4(Actor *p0, s32 arg1) {
     return 1;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80073DE4);
+
+
 
 
 
