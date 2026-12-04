@@ -958,7 +958,6 @@ void BattleBuildSlotGaugePrims(void) {
 //     width[slot] before loading g_BattlePrimStartIndex and builds the poly index below the
 //     mult/mfhi chain, ours hoists the prim-index load into the mult's hole. The source already
 //     has the store before the first prim store.
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80075938);
 // ROUND 601 (redo lane): un-parked and re-measured 95.47 percent / 2784 bytes / 696 insns =
 // retail's exact size, 134 differing lines (54 diff rows, all but three a register NAME). Two
 // measured and one diagnostic, all against the body below:
@@ -982,6 +981,53 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80075938);
 //     displacement where retail adds it to the index, and the panelActive address chain plus the
 //     `sll a2,t1,2` / `li v0,0x7` pair sit in each other's delay slots (reorg). Won't move the
 //     hand-out.
+
+
+
+
+
+
+void BattleDrawFrameScreenMode1(void) {
+    if (g_BattleFrameDrawSuppressed == 0) {
+        BattleExpandSlotRects();
+        BattleRenderSlotStatDigits();
+        func_80075938();
+        func_80073538();
+        BattleAddScrollRowPrims();
+        func_80073B64();
+        BattleAddTwoPrimLists();
+        BattleAddThreeFlaggedPrimLists();
+        func_8007500C();
+        BattleAddThreePrimLists();
+        BattleAddDisplayStatePrims();
+        BattleUpdateRotationBuffer();
+        BattleAddPanelAndSlotPrimLists();
+        func_80088B80();
+        BattleAddSpriteColumnPrimLists();
+    }
+}
+
+// ROUND 640 (redo lane): un-parked, re-measured 95.47 percent / 2784 bytes / 696 insns = retail's
+// exact size, 134 differing lines. This is still the best park state; the body below is unchanged.
+// (a) DEAD, re-confirmed on THIS body: dropping the explicit flagsOff IV for
+//     `g_BattleSlotFlags[slot * 8]` and letting loop.c make the giv is 94.96 / 2772 bytes / 693
+//     insns / 153 lines, AND it costs a callee-saved register (the prologue loses `sw s2,40(sp)`,
+//     frame 0x30 -> 0x28). Rounds 501b and 522(4) hold on the current body.
+// (b) DEAD: the two IV inits written as plain statements above the for (`slot = 0; flagsOff = 0;
+//     actorOff = 0;` and then `for (; ...)`) is byte-identical, 95.47 / 134 lines - gcc sinks them
+//     straight back into the preheader, so leaving the for-clause cannot move the def position.
+// (c) PERMUTER (4 min, -j 2) from this body: PERMUTER_BETTER base=2478 best=2104, and the winner
+//     is ONE edit - hoist `pState = g_BattleDisplayState;` into arm A above the v0 store and write
+//     `panelActive[slot] = 1` through it. Ported three ways (as-is, without its do-while wrapper,
+//     and with the hoist moved above the clut if/else): all 95.78 percent / 2780 bytes / 695 insns
+//     / 143 lines. The higher objdiff number is a trap - it is ONE INSTRUCTION SHORT so it can
+//     never link, and 143 differing lines is worse than the park's 134. What it does show is shape
+//     rather than allocation: retail loads the display-state pointer in the clut join block BEFORE
+//     `addu v1,a3,v1` and keeps it in $a0 across the prim chain (the same hoist round 501(2) already
+//     proved load-bearing for arm B), where our body loads it after the clut store in BOTH arms.
+//     Closing that at retail's size is the only unexplored shape lever left on this function.
+// (d) Not re-tried, closed in 522(4) and 601(a)/(b): for-init order, increment order, declaration
+//     order, and an empty do-while barrier after `unk82 = 0`.
 /*
 void func_80075938(void) {
     s32 slot;
@@ -1112,31 +1158,7 @@ void func_80075938(void) {
         }
     }
 }*/
-
-
-
-
-
-void BattleDrawFrameScreenMode1(void) {
-    if (g_BattleFrameDrawSuppressed == 0) {
-        BattleExpandSlotRects();
-        BattleRenderSlotStatDigits();
-        func_80075938();
-        func_80073538();
-        BattleAddScrollRowPrims();
-        func_80073B64();
-        BattleAddTwoPrimLists();
-        BattleAddThreeFlaggedPrimLists();
-        func_8007500C();
-        BattleAddThreePrimLists();
-        BattleAddDisplayStatePrims();
-        BattleUpdateRotationBuffer();
-        BattleAddPanelAndSlotPrimLists();
-        func_80088B80();
-        BattleAddSpriteColumnPrimLists();
-    }
-}
-
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80075938);
 
 void func_800764B4(void) {
     g_DebugPageIndex = 0;
