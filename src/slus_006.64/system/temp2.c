@@ -1321,6 +1321,17 @@ void ResourceHelperGetTexCoords(MenuResourceDirectory *dir, u32 index,
 // (1) the other three shadows are u16 too (u16 dY, dWidth, dHeight next to the u16 dX). With s32 shadows gcc copy-props each copy away and negates in place (negu s4,s4), spending the freed registers on scaleVal and the i*28 biv; as u16 every copy is a real truncation that survives into the fill, which is retail's addu s7,fp,zero / s3,s6,zero / s2,s5,zero. 83.23 -> 95.68 / 884 bytes / 221 insns.
 // (2) there is NO scaleVal local: the four products use the u16 'scale' PARAMETER directly, so its zero-extension is emitted once in the preheader and spilled (andi v1,v1,0xffff then sw v1,0x38(sp)), which is retail's stream. Writing 'scaleVal = scale & 0xFFFF' folds the mask away (no andi, one instruction / 4 bytes short); 's32 scaleVal = scale;' is byte-identical to that folded version. 95.68 -> 99.83 / 888 / 222.
 // Residual is ONLY the stack-slot numbering of the five spilled pseudos: retail i=0x34, scale=0x38, nX=0x3C, record offset=0x40, pPrims=0x44; ours nX=0x34, i=0x38, scale=0x3C, pPrims=0x40, offset=0x44. Every instruction, operand and neighbour is otherwise identical, and the slot numbers are immediate fields, so check_bin cannot pass until they agree. gcc 2.7.2 assigns spill slots in allocno PRIORITY order, not declaration order: permuter 3 min / 1125 iterations / base=30 best=30 found nothing.
+// Round 642: 99.83 -> 99.90% / 888 bytes / 222 insns = retail's exact size and count, 24 differing lines (was 36).
+// THE PARK'S "spill slots follow allocno priority, not source order" IS WRONG - SOURCE STATEMENT ORDER DOES MOVE THE SLOT NUMBERS.
+// One edit: in the loop body put the pPrim expression BEFORE the pData one (pPrim = pPrims + i*2 + context; then pData = &pDirent->data[i];).
+// That flipped the two biv slots from ours (pPrims 0x40, offset 0x44) to retail's (offset 0x40, pPrims 0x44) and took the diff 36 -> 24 lines.
+// Residual now: a 3-cycle of the remaining spilled pseudos - retail i=0x34, scale=0x38, nX=0x3C; ours nX=0x34, i=0x38, scale=0x3C (all operands otherwise identical) -
+// plus one scheduler line in the entry block: retail emits lhu t1,132(sp) (y) before lhu v1,136(sp) (scale), ours swaps them (the two assign_parms stack-arg loads; the rest
+// of that block is instruction-identical, including sw zero,52 first).
+// Mechanism to attack next: the slot order tracks the point each value is DEFINED in the source (nX is created by the first division in the loop body, scale's zero-extension
+// by that same first mult, i=0 in the declaration), so move those three definitions, not the declarations: e.g. give i its initial value inside the loop preheader, or take
+// the scale truncation out of the division expression, and re-measure which slot moves. Already dead, do not repeat: permuter 3 min base=30 best=30 on the 36-line body;
+// gcc-2.6.0 86.06, cdk -O3 97.55, -G0 does not compile; u16/s32 spellings of the shadows and of x0/x1; one-iteration do-while preheader (94.97).
 /*
 s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, u16 x, u16 y, u16 scale, u8 mirrorX, u8 mirrorY) {
@@ -1352,8 +1363,8 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
     pDirent = (MenuResourceDirentTextureMetadata*)(dir->offsets[index] + (unsigned)dir);
     if (pDirent->count != 0) {
         for (; i != pDirent->count; i++) {
-            pData = &pDirent->data[i];
             pPrim = pPrims + i * 2 + context;
+            pData = &pDirent->data[i];
 
             nX = (s16)pData->x * scale / 4096;
             dX = nX;
@@ -1445,6 +1456,8 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
     return pDirent->count;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_800263E4);
+
+
 
 
 
