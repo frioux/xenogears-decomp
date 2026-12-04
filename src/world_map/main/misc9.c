@@ -652,6 +652,13 @@ void WorldMapBuildBasisMatrix(VECTOR* pVec, VECTOR* pWork, MATRIX* pMat) {
 // (retail names D_8009CD6C / D_8009CD70, i.e. g_WorldMapPlayerTrail+4 and +8+k*8, which link identically).
 // No new axis: both bodies emit all 189 instructions, so pPos's 17 refs / 182 live and the Z base's 5 / 20
 // are pinned and the pair is the inverted one - unreachable by spelling.
+// Round 659 (redo lane, unparked and re-measured cold): 97.30 / 756 bytes / 189 insns, unchanged from
+// round 641. The 52 differing rows are exactly the documented three groups: the s2/s3 mirror (34), the
+// entry-block hoist (sched2 puts this body's g_WorldMapLevelIndex lui/lw ahead of retail's addiu sp /
+// sw s0), and the six trail rows where retail names D_8009CD6C / D_8009CD70 (trail+4 and trail+8+k*8,
+// the same linked bytes). Checked this round and still closed: the two base formations already sit at
+// retail's own positions (lui X at +0x1d4, lui Z at +0x1dc), so the pair is the register hand-out, not
+// an ordering this source can move. Park kept.
 /*
 s32 func_80087C6C(s32 index) {
     WorldMapPlayer* pSlot;
@@ -720,6 +727,7 @@ s32 func_80087C6C(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_80087C6C);
+
 s32 WorldMapSetSceneSpriteSetParents(void) {
     s32 value = g_WorldMapLevelGroupIds[g_WorldMapLevelIndex];
 
