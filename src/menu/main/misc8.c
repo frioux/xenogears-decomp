@@ -347,6 +347,19 @@ s32 MenuMaxStatValue(s32 unusedArg, volatile u16* p0, volatile u16* p1) {
 // needed is a body where all twelve pseudos still want a spill slot while the three that win
 // registers are the accumulators - i.e. make pStat/pSaved/max cost a spill slot without the
 // 4-byte volatile slot.
+// Round 667 re-measured the three open variants, all XenoMenu260 against 88.01 / 1964 / 491:
+//   plain pStat/pSaved again 85.7x with retail's EXACT 0xA8 frame, and the diff shows WHY the
+//     pointers reach registers: with a plain pointer gcc 2.6.0 STRENGTH-REDUCES pStat[i] into an
+//     advancing pointer that it then stores at 0x70/0x78 and reloads every iteration, while retail
+//     re-forms `sll v1,i,1 / addu v0,v1,pStat` from the spilled base. So the two slots those giv
+//     copies take are exactly the two retail gives pStat/pSaved, and the spill decision follows
+//     from the giv, not the other way round.
+//   volatile deref ((volatile u16*)pStat)[i] (kills the giv, keeps plain pointers)
+//     86.15 / 1968 / 492.   u16* volatile pStat only 87.03 / 1964 / 491.
+//   u16* volatile pSaved only 87.55 / 1968 / 492 - 272 differing lines, the fewest of any variant
+//     measured so far, but 492 insns. Next idea to try: a spelling that keeps the loop reading the
+//     base pointer from its slot (no giv) AND gives it an 8-byte slot, which pSaved-only shows is
+//     possible for one pointer.
 /*
 void func_801D8644(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     u16* volatile pStat;
