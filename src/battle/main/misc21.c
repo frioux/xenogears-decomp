@@ -1645,30 +1645,26 @@ s32 BattleApplySpriteAnimFrame(BattleSprite* pSprites, s16* pFrame) {
 
 
 
-/* 95.94% - 1144 bytes / 286 insns = retail's EXACT size (the round-459..581 park was 95.38% at
-//    1148/287, so it could never link; this one can). Round 612, four edits off that park, each measured:
-//    1. the unk06 read lands in `i` itself (`i = (s16)((BattleAnimData*)pFrame)->unk06;` then
-//       `skipFirst = i == 0;`, retail's `lh s6,6(s1)` / `bnez s6` / later `move s6,zero`) instead of a
-//       separate `s16 unk06` local: 95.38 -> 95.73 and the body drops to retail's 286 insns (the `lh`
-//       fills the `lhu t0,12` load slot, so the surplus `nop` is gone).
-//    2. the `(s16)` cast on that read (`lhu` -> retail's `lh`): 95.73 -> 95.91.
-//    3. the 0xFF sentinel in a `u32 freeTag` local used by all four tag compares (retail's one
-//       `li s8,0xff`): 95.91 -> 95.94. It wins $s8 exactly as retail's constant does.
-//    RESIDUAL: one allocno cascade, now measured precisely. Retail's hand-out is
-//    freeTag=$s8 pPool=$s7 i=$s6 absolute=$s5 temp2=$s4 temp1=$s3 temp0=$s2 pFrame=$s1; ours is
-//    freeTag=$s8 i=$s7 absolute=$s6 pPool=$s5 pFrame=$s4 temp2=$s3 temp1=$s2 temp0=$s1 - i.e. the top
-//    register agrees and everything below is one step high because pPool ranks 4th instead of 2nd and
-//    pFrame 5th instead of 8th (the two inversions are the whole residual; the instruction stream,
-//    branches, calls and frame are retail's). Per lever a-global-allocno-priority-is this is the
-//    quotient-contest class and the round-472 -da/-dl/-dg dump on this body's predecessor showed a 3x
-//    margin, so it is not one spelling away. Also still `lw` where retail narrows the stack-argument
-//    reloads (`lbu 0x8C(sp)` / `lbu 0x90(sp)` / `lhu 0x10(sp)`) - blocked lever
-//    j-a-narrow-stack-argument-is (a u8 declaration costs a 16-byte frame).
-//    NOT sprayed at this round: the permuter (the brief gates it on 99%+). */
+// 98.74% - 1144 bytes / 286 insns = retail's EXACT size, so this body can link (the round-459..612 park read 95.94% at the same size).
+//    Ported the STRUCTURE from the lib_gear sibling func_801DF0B4 (same 286-insn body, parked
+//    there at 98.74%): tag test on the QUEUED block first, BattleAllocBlock as the NULL else, one
+//    shared 'if (pBlock != NULL) INIT else FREE' after it, the tag-0xFF and rot/pos-equal edges
+//    both going to a label below the FREE block. That plus retail's init store order
+//    (inUse, flags, opcode, tag) took it from 95.94% / 288 insns to 98.74% / 286.
+//    RESIDUAL (6 sites, 12 differing lines, NOTHING else differs): retail re-loads the three
+//    stack arguments narrow at the store - lbu 0x8C(sp) flags, lbu 0x90(sp) tag, lhu 0x10(sp)
+//    frames - and we reload them wide (lw). Measured this round: u8/u16 casts on the
+//    assignments change NOTHING (98.74%), and levers.md j-a-narrow-stack-argument's route
+//    ('*(u8*)&blockFlags') does reach retail's widths (lbu 132(sp) / lbu 136(sp) / lhu 124(sp))
+//    but taking the address re-lays the frame to 0x70 with the args at 0x80/0x84/0x88 and the
+//    body at 1136 bytes / 284 insns / 94.59% - the identical number lib_gear measured. So the
+//    width is the promotion of the three spilled pseudos, unreachable from source; keep u32.
+//    No permuter run (brief gates it on 99%+, and a mem-operand width is not a permuter edit).
 /*
 s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u32 frames,
                   u32 absolute, u32 blockFlags, u32 tag) {
     BattleBlock* pBlock;
+    BattleBlock* pStaleBlock;
     BattleSprite* pSprite;
     u16 countA;
     u16 numA;
@@ -1676,11 +1672,10 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
     u16 numB;
     u16 numSprites;
     u16 animFlags;
-    u32 freeTag;
     s32 skipFirst;
-    s32 v0;
-    s32 v1;
-    s32 v2;
+    s32 x;
+    s32 y;
+    s32 z;
     s32 i;
 
     if (frames == 0) {
@@ -1688,13 +1683,12 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
     }
     numA = 0;
     numB = 0;
-    absolute &= 1;
     blockFlags &= 1;
-    freeTag = 0xFF;
     countA = ((BattleAnimData*)pFrame)->countA;
     i = (s16)((BattleAnimData*)pFrame)->unk06;
     skipFirst = i == 0;
     countB = ((BattleAnimData*)pFrame)->countB;
+    absolute &= 1;
     animFlags = ((BattleAnimData*)pFrame)->flags;
     pFrame += 12;
     if (skipFirst) {
@@ -1705,14 +1699,14 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
     for (i = 0; i < numSprites; i++) {
         pSprite++;
         if (!(animFlags & 1) && numA < countA) {
-            v0 = *pFrame++;
-            v1 = *pFrame++;
-            v2 = *pFrame++;
+            x = *pFrame++;
+            y = *pFrame++;
+            z = *pFrame++;
             numA++;
-            if (pSprite->rot[0] != v0 || pSprite->rot[1] != v1 || pSprite->rot[2] != v2) {
-                pBlock = pSprite->p70;
-                if (pBlock != NULL) {
-                    if (pBlock->tag == freeTag) {
+            if (pSprite->rot[0] != x || pSprite->rot[1] != y || pSprite->rot[2] != z) {
+                if (pSprite->p70 != NULL) {
+                    pBlock = pSprite->p70;
+                    if (pBlock->tag == 0xFF) {
                         goto rotDone;
                     }
                 } else {
@@ -1722,26 +1716,26 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
                     pBlock->inUse = 1;
                     pBlock->flags = blockFlags;
                     pBlock->opcode = absolute + 3;
-                    pBlock->tag = tagArg.tag;
+                    pBlock->tag = tag;
                     pBlock->startX = pSprite->rot[0];
                     pBlock->startY = pSprite->rot[1];
                     pBlock->startZ = pSprite->rot[2];
-                    v0 = (v0 - pSprite->rot[0]) & 0xFFF;
-                    if (v0 >= 0x800) {
-                        v0 -= 0x1000;
+                    x = (x - pSprite->rot[0]) & 0xFFF;
+                    if (x >= 0x800) {
+                        x -= 0x1000;
                     }
-                    pBlock->targetX = v0;
-                    v1 = (v1 - pSprite->rot[1]) & 0xFFF;
-                    if (v1 >= 0x800) {
-                        v1 -= 0x1000;
+                    pBlock->targetX = x;
+                    y = (y - pSprite->rot[1]) & 0xFFF;
+                    if (y >= 0x800) {
+                        y -= 0x1000;
                     }
-                    pBlock->targetY = v1;
-                    v2 = (v2 - pSprite->rot[2]) & 0xFFF;
-                    if (v2 >= 0x800) {
-                        v2 -= 0x1000;
+                    pBlock->targetY = y;
+                    z = (z - pSprite->rot[2]) & 0xFFF;
+                    if (z >= 0x800) {
+                        z -= 0x1000;
                     }
-                    pBlock->targetZ = v2;
-                    if (absolute != 0) {
+                    pBlock->targetZ = z;
+                    if (absolute) {
                         pBlock->targetX += pSprite->rot[0];
                         pBlock->targetY += pSprite->rot[1];
                         pBlock->targetZ += pSprite->rot[2];
@@ -1749,37 +1743,25 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
                     pBlock->curFrame = 0;
                     pBlock->endFrame = frames;
                     pSprite->p70 = pBlock;
-                } else {
-                    pBlock = pSprite->p70;
-                    if (pBlock != NULL && pBlock->tag != 0xFF) {
-                        BattleFreeBlock(pPool, pBlock);
-                        pSprite->p70 = NULL;
-                    }
-                }
-            } else {
-                pBlock = pSprite->p70;
-                if (pBlock != NULL && pBlock->tag != 0xFF) {
-                    BattleFreeBlock(pPool, pBlock);
-                    pSprite->p70 = NULL;
+                    goto rotDone;
                 }
             }
-        } else {
-            pBlock = pSprite->p70;
-            if (pBlock != NULL && pBlock->tag != 0xFF) {
-                BattleFreeBlock(pPool, pBlock);
-                pSprite->p70 = NULL;
-            }
+        }
+        pStaleBlock = pSprite->p70;
+        if (pStaleBlock != NULL && pStaleBlock->tag != 0xFF) {
+            BattleFreeBlock(pPool, pStaleBlock);
+            pSprite->p70 = NULL;
         }
     rotDone:
         if (!(animFlags & 2) && numB < countB) {
-            v0 = *pFrame++;
-            v1 = *pFrame++;
-            v2 = *pFrame++;
+            x = *pFrame++;
+            y = *pFrame++;
+            z = *pFrame++;
             numB++;
-            if (pSprite->pos[0] != v0 || pSprite->pos[1] != v1 || pSprite->pos[2] != v2) {
-                pBlock = pSprite->p74;
-                if (pBlock != NULL) {
-                    if (pBlock->tag == freeTag) {
+            if (pSprite->pos[0] != x || pSprite->pos[1] != y || pSprite->pos[2] != z) {
+                if (pSprite->p74 != NULL) {
+                    pBlock = pSprite->p74;
+                    if (pBlock->tag == 0xFF) {
                         goto posDone;
                     }
                 } else {
@@ -1789,48 +1771,38 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
                     pBlock->inUse = 1;
                     pBlock->flags = blockFlags;
                     pBlock->opcode = absolute + 3;
-                    pBlock->tag = tagArg.tag;
+                    pBlock->tag = tag;
                     pBlock->startX = pSprite->pos[0];
                     pBlock->startY = pSprite->pos[1];
                     pBlock->startZ = pSprite->pos[2];
-                    if (absolute != 0) {
-                        pBlock->targetX = v0;
-                        pBlock->targetY = v1;
-                        pBlock->targetZ = v2;
+                    if (absolute) {
+                        pBlock->targetX = x;
+                        pBlock->targetY = y;
+                        pBlock->targetZ = z;
                     } else {
-                        pBlock->targetX = v0 - pSprite->pos[0];
-                        pBlock->targetY = v1 - pSprite->pos[1];
-                        pBlock->targetZ = v2 - pSprite->pos[2];
+                        pBlock->targetX = x - pSprite->pos[0];
+                        pBlock->targetY = y - pSprite->pos[1];
+                        pBlock->targetZ = z - pSprite->pos[2];
                     }
                     pBlock->curFrame = 0;
                     pBlock->endFrame = frames;
                     pSprite->p74 = pBlock;
-                } else {
-                    pBlock = pSprite->p74;
-                    if (pBlock != NULL && pBlock->tag != 0xFF) {
-                        BattleFreeBlock(pPool, pBlock);
-                        pSprite->p74 = NULL;
-                    }
-                }
-            } else {
-                pBlock = pSprite->p74;
-                if (pBlock != NULL && pBlock->tag != 0xFF) {
-                    BattleFreeBlock(pPool, pBlock);
-                    pSprite->p74 = NULL;
+                    goto posDone;
                 }
             }
-        } else {
-            pBlock = pSprite->p74;
-            if (pBlock != NULL && pBlock->tag != 0xFF) {
-                BattleFreeBlock(pPool, pBlock);
-                pSprite->p74 = NULL;
-            }
+        }
+        pStaleBlock = pSprite->p74;
+        if (pStaleBlock != NULL && pStaleBlock->tag != 0xFF) {
+            BattleFreeBlock(pPool, pStaleBlock);
+            pSprite->p74 = NULL;
         }
     posDone:;
     }
     return numSprites;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A1CF4);
+
+
 
 
 
