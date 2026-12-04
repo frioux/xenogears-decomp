@@ -4449,6 +4449,23 @@ u8* SoundScriptSetTriangleEnvelope0(u8* pScript, AudioManager* pAudioManager, Au
 // -da/-dl/-dg evidence (rounds 497/512/629) pins the mirror: the instruction stream fixes both the
 // reference counts and the live lengths, and the separate-index spelling that fixes the quota order
 // re-coalesces index onto mode's register. Below 99%, no permuter run.
+// Round 668 re-measured the in-place body: 90.52% / retail exact 268 bytes / 67 insns / 30
+// differing lines (rounds 512/587/629/648 again). Residual is still ONE mirrored callee-saved
+// pair (retail velocity $s2 / masked mode $s3; this body velocity $s3 / mode $s2) with element
+// $s1, flags $s0, pScript $s4 all retail's, plus the three ordering symptoms that follow it
+// (retail's div delay slot holds sll a0,a0,0xe, this body's holds andi s0,s2,0x10; the
+// addiu a0,s1,0xD8 and the jal-slot copy also move). ROUND-668 HINT TESTED, DOES NOT MOVE THIS
+// ONE: hoisting the call argument shift to its own statement before the flags line (note <<= 14
+// then SoundCalculateEnvelopeDelta(note, velocity, mode)) compiles BYTE-IDENTICAL to the inline
+// form -- 90.52% / 30 lines -- so gcc 2.6.0 places that shift regardless of source order.
+// Also re-measured: the s32-index separate-mask body 91.24% but 50 differing lines (element
+// pushed to $s2), so the in-place body stays the closer one. gcc-2.7.2-cdk -O2 -G8 = 58.84, the
+// preset is not the answer. Below 99%, no permuter run.
+// Round 668 arithmetic on the lever's key (floor_log2(refs)*refs/live_length, lever
+// a-global-allocno-priority-is): velocity 2*6/33 = 0.36 against masked mode 2*7/25 = 0.56, so the
+// pair flips only if masked mode's live range reaches 39 insns (its def-to-last-use span is 20,
+// both ends pinned by retail's own andi and sb) or velocity gains two references (two
+// instructions retail does not have). QUOTIENT-CLOSED, do not spend a lane on spellings.
 /*
 u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     s16 velocity = pScript[0];
@@ -4482,6 +4499,8 @@ u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     return pScript + 3;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003D9A4);
+
+
 
 
 
