@@ -658,6 +658,7 @@ typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 //    sites, our compile at 9 (one hoisted into s5), and the s5/s6 split of code/frames
 //    follows from it. Nothing else measured this round: the arms' shapes, the goto back edge
 //    and the pregheader are all exactly as the entries above describe. PARKED.
+//  - r639-b35 redo lane: 69.03% / 3688 bytes / 922 insns against retail's 3708 / 927, 874 differing side-by-side lines (was 910 at 69.01). THE 8-BYTE FRAME SLOT IS SOLVABLE, contrary to the r589 note below: an UNUSED AGGREGATE LOCAL does get a stack slot from cdk cc1 - the idiom BattleCalcLookAtRotation in this file already relies on. Declaring 'SVECTOR pad;' after pointB allocates retail's unreferenced 0x60-0x67 hole and the ENTIRE PROLOGUE now matches retail byte for byte: addiu sp,sp,-136 with saves at 104..132 (was -128 / 96..124), frame 0x88, every referenced var slot unmoved. So the 4-instruction / 16-byte deficit that remains is NOT the frame. Measured and REVERTED as wrong code: re-reading the flags field for the head block's fixup test ('if ((flags_0xA8 >> 22) == 0)' in place of 'if (count == 0)') scores 69.38 / 3692 / 923, but retail's bnez tests the masked 6-bit count while flags >> 22 also carries the top nibble, so the fixup would fire where retail's cannot. What is left is the cascade the entries below price: the s5/s6 split of code/frames (16 rows), the head block's second 'lw 0xA8(s2)' (retail loads flags once and reuses that register for both the mask and the count shift, 2-3 rows), 0x9D's 'lh' against our 'lhu' (gcc may use the zero-extending load because only a 16-bit store consumes it), and 0xF3's 'lbu 0x3C(s2) >> 5' against our 'lw 0x3C(s2) >> 29' (retail reads that flag byte as a u8 there and as a word in 0xBE). PARKED at the best measurement.
 /*
 void func_800C11CC(SpriteData *pSpriteData) {
     u8 *pArgs;
@@ -670,6 +671,7 @@ void func_800C11CC(SpriteData *pSpriteData) {
     VECTOR out;
     s16 pointA[2];
     s16 pointB[2];
+    SVECTOR pad; // unused: retail leaves these 8 bytes between pointB and the saves
     SpriteData *pTarget;
     u8 *pBuffer;
     u8 *pFrames;
@@ -1109,6 +1111,8 @@ animLoopScan:
 animLoopDone:
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C11CC);
+
+
 
 
 
