@@ -624,7 +624,7 @@ extern RECT D_800ADE9C[];
 //   pSprite2 = (SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0x1EC + sprite2Offset) instead of
 //   'borders.sprites1[i]' + a 0x208 copy source: 65.85 / 1744 / 436. This IS retail's shape
 //   (asm F848: s0 = i*0x498 + sprite2Offset, s2 = s0 + sym+0x1EC, then the field stores are
-//   at-triples 'sh v0,g_FieldTextBoxes+0x1F4()' with  = sym + s0, and the sprites2 copy
+//   at-triples 'sh v0,g_FieldTextBoxes+0x1F4($at)' with $at = sym + s0, and the sprites2 copy
 //   source is s0 + sym+0x2B4): it removes 10 instructions (the i*0x14 chains) but scores lower.
 // - and the same plus fully-qualified struct fields (&g_FieldTextBoxes[index].cursor.drawModes[0]
 //   etc.) for every non-loop pointer argument: 66.94 / 1728 / 432. Longhand does drop the
