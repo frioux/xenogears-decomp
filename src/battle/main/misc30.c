@@ -310,14 +310,14 @@ extern u16 D_800D39E4;
 // residuals exactly as itemised above.  The x pair is ONE artefact seen from both ends, not two
 // knobs: retail's `move a1,a2` plus the duplicated `slt` are what fill the two slots our body
 // spends on nops.  Nothing re-tried.
-/*
 void func_800B905C(void) {
     BattleActorSprite* pSprite;
     BattleActorSprite* pTarget;
     BattleActorSlot* pSlot;
     u8* pBase;
-    s32 index;
     u16 mask;
+    u32 spriteA8;
+    u32 targetA8;
     s32 x;
     s32 z;
     u16* pStates;
@@ -333,11 +333,12 @@ void func_800B905C(void) {
         pSprite->flags_0xAC.flags |= 0x40;
         BattleFaceActorsTowardEachOther(pSprite, pTarget);
         pTarget = pSprite->pTargetEntitySprite;
-        mask = (1 << ((pSprite->flags_0xA8 >> 30) | ((pSprite->flags_0xAC.flags & 3) << 2))) |
+        spriteA8 = pSprite->flags_0xA8 >> 30;
+        mask = (1 << (((pSprite->flags_0xAC.flags & 3) << 2) | spriteA8)) |
                (1 << ((pTarget->flags_0xA8 >> 30) | ((pTarget->flags_0xAC.flags & 3) << 2)));
         func_800BC460(mask);
-        index = (pTarget->flags_0xA8 >> 30) | ((pTarget->flags_0xAC.flags & 3) << 2);
-        pSlot = &((BattleActorSlot*)pBase)[index];
+        targetA8 = pTarget->flags_0xA8 >> 30;
+        pSlot = &((BattleActorSlot*)pBase)[((pTarget->flags_0xAC.flags & 3) << 2) | targetA8];
         x = pTarget->position.parts.xWhole;
         less = x < pSlot->x;
         if (x != pSlot->x || pTarget->position.parts.zWhole != pSlot->z) {
@@ -366,8 +367,8 @@ void func_800B905C(void) {
     }
     BattleLoadArchiveEntryFile();
     func_800B9508(pSprite);
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B905C);
+}
+
 
 
 
