@@ -482,22 +482,71 @@ extern s32 g_WorldMapDrawMode;
 // (2) CALL RESIDUAL NOW EXACT: full jal census .s vs compiled .s - every callee count identical except WorldMapInitSpriteGroupSprites retail 17 / ours 15 and RotMatrixYXZ retail 14 / ours 12 (StartSlot 28, DeactivateSpriteGroup 18, GetTilePlaneHeight 9, GetTileHalfIndex 6, func_80093A5C 5, func_80095414 4, MoveActorTowardTarget 4, BuildDirectionFromPositions 4, SelectAreaAtPosition 3, FindZoneAtPosition 3, ...). Both shortfalls are in the first half (<0x80090000): retail Init sites E90C E9C4 EA44 EE28 EE44 EF4C F208 F258 F2DC F5D0 F630 F8C0 FC38 FE88 vs ours 12, and every site at or above 0x80090160 matches. The missing group is exactly [Init 0x8008F5D0, Rot 0x8008F56C, Rot 0x8008F580] - our C has all 17/14 call sites, so cc1 shares that block with the 0x8008FE88/0x8008FEBC/0x8008FED0 copy.
 // (3) The older note's claim that those two copies differ only in the 0xA2/0xA4 store order is WRONG (re-read): both store 0xA4 then 0xA2 into the Rot delay slot. They differ structurally - the F5 copy forms $s0=$s3+0xA0 right after the WorldMapSelectAreaRectByState jal and falls through into a timer-decrement + WorldMapGetTileHalfIndex block, while the FE copy forms $s0 at 0x8008FE70 and ends with j .L800905E8; and the FE copy reads g_WorldMapViewRotationZ through $s1 (address live in a register from earlier) where the F5 copy re-forms lui/lhu. Unmerging needs one arm to keep &g_WorldMapViewRotationZ[0] in a local live across the earlier block, not a store-order change.
 // (4) Presets were re-screened in REDO4 (unit 65.57, cdk 57.84, 2.6.0 64.85, -O3 60.15) and the three entry-switch copies must stay (merging them measured 64.29). With the frame now exact, the residual is the allocator map plus that one shared [Init,Rot,Rot] group.
-/*
 s32 func_8008E76C(s32 idx) {
     WorldMapPlayer *pPlayer;
     s32 *pScratch;
     s32 nState;
     s32 nRet;
     s32 nTmp;
+    s32 nTmp1;
+    s32 nTmp2;
+    s32 nTmp3;
+    s32 nTmp4;
+    s32 nTmp5;
+    s32 nTmp6;
+    s32 nTmp7;
+    s32 nTmp8;
+    s32 nTmp9;
+    s32 nTmp10;
+    s32 nTmp11;
+    s32 nTmp12;
+    s32 nTmp13;
+    s32 nTmp14;
+    s32 nTmp15;
+    s32 nTmp16;
+    s32 nTmp17;
+    s32 nTmp18;
+    s32 nTmp19;
+    s32 nTmp20;
+    s32 nTmp21;
+    s32 nTmp22;
+    s32 nTmp23;
+    s32 nTmp24;
+    s32 nTmp25;
+    s32 nTmp26;
+    s32 nTmp27;
+    s32 nTmp28;
     s32 nStep;
+    s32 nStep1;
+    s32 nStep2;
+    s32 nStep3;
+    s32 nStep4;
+    s32 nStep5;
+    s32 nStep6;
+    s32 nStep7;
+    s32 nStep8;
+    s32 nStep9;
+    s32 nStep10;
+    s32 nStep11;
+    s32 nStep12;
+    s32 nStep13;
+    s32 nStep14;
+    s32 nStep15;
+    s32 nStep16;
+    s32 nStep17;
+    s32 nStep18;
+    s32 nStep19;
+    s32 nStep20;
     s16 nCommand;
+    s16 nAngle;
+    s32 nFlags;
     s16 *pHeight;
     u_long unusedFrame[4];
 
     nRet = 1;
-    pScratch = (s32 *)0x1F800000;
     pPlayer = g_WorldMapSlots + idx;
     nCommand = pPlayer->command;
+    pScratch = (s32 *)0x1F800000;
     if (nCommand == 4) {
         pPlayer->command = 0;
         pPlayer->unk74++;
@@ -505,11 +554,13 @@ s32 func_8008E76C(s32 idx) {
             WorldMapStartSlot(8, 9);
             *(Quad *)g_WorldMapScrollTargetX = *(Quad *)&pPlayer->x;
             do { } while (0);
-            nTmp = g_GameState.worldMapState | 0x4000;
-            nState = nTmp & 0x1FFF;
+            nFlags = g_GameState.worldMapState;
+            nAngle = pPlayer->angle;
+            nFlags |= 0x4000;
+            nState = nFlags & 0x1FFF;
             do { } while (0);
-            g_GameState.worldMapState = nTmp;
-            g_WorldMapPlayerAngle = pPlayer->angle;
+            g_GameState.worldMapState = nFlags;
+            g_WorldMapPlayerAngle = nAngle;
             switch (nState) {
             case 1:
                 pPlayer->state = 0xC;
@@ -577,14 +628,14 @@ s32 func_8008E76C(s32 idx) {
         WorldMapQueueZoneEntry(idx, &pPlayer->x, 0x40, 0x400);
         break;
     case 2:
-        nTmp = func_80090FB4(pPlayer);
-        if (nTmp != 1) {
-            if (nTmp == 4) {
+        nTmp3 = func_80090FB4(pPlayer);
+        if (nTmp3 != 1) {
+            if (nTmp3 == 4) {
                 if ((WorldMapGetTileKindValue(2, WorldMapGetTileHalfIndex(&pPlayer->x)) << 0x10) != 0) {
-                    nStep = WorldMapFindStepDirection(&pPlayer->x, (s32 *)&pPlayer->dirX, 0x68000);
-                    if (nStep != -1) {
+                    nStep3 = WorldMapFindStepDirection(&pPlayer->x, (s32 *)&pPlayer->dirX, 0x68000);
+                    if (nStep3 != -1) {
                         pPlayer->state = 0x10;
-                        pPlayer->targetAngle = nStep;
+                        pPlayer->targetAngle = nStep3;
                         pPlayer->pCameraPathHeights = WorldMapGetTilePlaneHeight(pPlayer->x, pPlayer->z);
                         WorldMapStartSlot(0xB, 0xA);
                         SoundSetAudioManagerVolumeWithFade(g_SoundAudioManager, 0, 0xF0);
@@ -600,13 +651,13 @@ s32 func_8008E76C(s32 idx) {
                     }
                 }
             } else {
-                nTmp = func_80095CD4(&pPlayer->x, &pPlayer->dirX, pScratch + 0x24, pPlayer->unk60, g_WorldMapMode);
-                if (nTmp == 0) {
+                nTmp3 = func_80095CD4(&pPlayer->x, &pPlayer->dirX, pScratch + 0x24, pPlayer->unk60, g_WorldMapMode);
+                if (nTmp3 == 0) {
                     pPlayer->unk60 = 0;
                     pPlayer->dirZ = 0;
                     pPlayer->dirX = 0;
                 }
-                if (nTmp == 1) {
+                if (nTmp3 == 1) {
                     WorldMapFindZoneAtPosition(pScratch + 0x24, 0x40, 0x20, &g_WorldMapZoneProximity, &g_WorldMapZoneId);
                     if (g_WorldMapZoneProximity != 2) {
                         pPlayer->x = pScratch[0x24];
@@ -626,30 +677,30 @@ s32 func_8008E76C(s32 idx) {
                 *(u16 *)0x1F8000A2 = pPlayer->angle;
                 RotMatrixYXZ((SVECTOR *)0x1F8000A0, &g_WorldMapGroups->entry[0].matrix);
                 RotMatrixYXZ((SVECTOR *)0x1F8000A0, &g_WorldMapGroups->entry[1].matrix);
-                nStep = WorldMapGetTilePlaneHeight(pPlayer->x, pPlayer->z) - pPlayer->y;
-                if (nStep < 0) {
-                    nStep = -nStep;
+                nStep3 = WorldMapGetTilePlaneHeight(pPlayer->x, pPlayer->z) - pPlayer->y;
+                if (nStep3 < 0) {
+                    nStep3 = -nStep3;
                 }
-                if ((nStep <= 0x5FFFF) && (pPlayer->unk60 != 0)) {
+                if ((nStep3 <= 0x5FFFF) && (pPlayer->unk60 != 0)) {
                     *(s16 *)0x1F8000A8 = pPlayer->x >> 0xC;
                     *(s16 *)0x1F8000AA = pPlayer->y >> 0xC;
                     *(s16 *)0x1F8000AC = pPlayer->z >> 0xC;
-                    nTmp = WorldMapGetTileHalfIndex(&pPlayer->x);
-                    if (nTmp == 2) {
+                    nTmp3 = WorldMapGetTileHalfIndex(&pPlayer->x);
+                    if (nTmp3 == 2) {
                         WorldMapInitSpriteGroupSprites(0x3F, (void *)0x1F8000A8, (void *)0x1F8000A0);
-                        nStep = 0x3C;
-                    } else if (nTmp == 3) {
+                        nStep3 = 0x3C;
+                    } else if (nTmp3 == 3) {
                         WorldMapInitSpriteGroupSprites(0x3C, (void *)0x1F8000A8, (void *)0x1F8000A0);
-                        nStep = 0x3F;
+                        nStep3 = 0x3F;
                     } else {
                         goto deactivateGroups;
                     }
                 } else {
                 deactivateGroups:
                     WorldMapDeactivateSpriteGroup(0x3C);
-                    nStep = 0x3F;
+                    nStep3 = 0x3F;
                 }
-                WorldMapDeactivateSpriteGroup(nStep);
+                WorldMapDeactivateSpriteGroup(nStep3);
                 pPlayer->dirZ = 0;
                 pPlayer->dirY = 0;
                 pPlayer->dirX = 0;
@@ -663,8 +714,8 @@ s32 func_8008E76C(s32 idx) {
         }
         break;
     case 3:
-        nTmp = WorldMapUpdateSlotTurnAndPressEntry(pPlayer);
-        switch (nTmp) {
+        nTmp4 = WorldMapUpdateSlotTurnAndPressEntry(pPlayer);
+        switch (nTmp4) {
         case 1:
             if (((s16 *)g_WorldMapAreaRect)[7] != 2) {
                 goto idleMode;
@@ -678,10 +729,10 @@ s32 func_8008E76C(s32 idx) {
             WorldMapInitSpriteGroupSprites(2, (void *)0x1F8000A8, (void *)0x1F8000A0);
             break;
         case 4:
-            nTmp = WorldMapFindStepDirection(&pPlayer->x, (s32 *)&pPlayer->dirX, 0x68000);
-            if (nTmp != -1) {
+            nTmp4 = WorldMapFindStepDirection(&pPlayer->x, (s32 *)&pPlayer->dirX, 0x68000);
+            if (nTmp4 != -1) {
                 pPlayer->state = 0x14;
-                pPlayer->targetAngle = nTmp;
+                pPlayer->targetAngle = nTmp4;
                 pPlayer->pCameraPathHeights = WorldMapGetTilePlaneHeight(pPlayer->x, pPlayer->z);
                 *(s16 *)0x1F8000A0 = -(pPlayer->unk70 >> 0xC);
                 *(u16 *)0x1F8000A4 = g_WorldMapViewRotationZ[0];
@@ -697,44 +748,44 @@ s32 func_8008E76C(s32 idx) {
             }
             break;
         default:
-            nStep = pPlayer->angle - g_GameState.scriptAngle;
-            nTmp = nStep;
-            if (nStep < 0) {
-                nTmp = -nTmp;
+            nStep4 = pPlayer->angle - g_GameState.scriptAngle;
+            nTmp4 = nStep4;
+            if (nStep4 < 0) {
+                nTmp4 = -nTmp4;
             }
-            if (nTmp >= 0x801) {
-                if (nStep < 0) {
-                    nStep += 0x1000;
+            if (nTmp4 >= 0x801) {
+                if (nStep4 < 0) {
+                    nStep4 += 0x1000;
                 } else {
-                    nStep -= 0x1000;
+                    nStep4 -= 0x1000;
                 }
             }
-            nTmp = nStep;
-            if (nStep < 0) {
-                nTmp = -nTmp;
+            nTmp4 = nStep4;
+            if (nStep4 < 0) {
+                nTmp4 = -nTmp4;
             }
-            if (nTmp >= 0x81) {
-                if (nStep < 0) {
-                    nTmp = g_GameState.scriptAngle - 0x80;
+            if (nTmp4 >= 0x81) {
+                if (nStep4 < 0) {
+                    nTmp4 = g_GameState.scriptAngle - 0x80;
                 } else {
-                    nTmp = g_GameState.scriptAngle + 0x80;
+                    nTmp4 = g_GameState.scriptAngle + 0x80;
                 }
-                pPlayer->angle = nTmp;
+                pPlayer->angle = nTmp4;
             }
             pPlayer->angle &= 0xFFF;
-            nStep = func_80095414(&pPlayer->x, (s32 *)&pPlayer->dirX, pScratch + 0x24, pPlayer->moveSpeed << 0xC, g_WorldMapMode);
-            if (nStep == 0) {
+            nStep4 = func_80095414(&pPlayer->x, (s32 *)&pPlayer->dirX, pScratch + 0x24, pPlayer->moveSpeed << 0xC, g_WorldMapMode);
+            if (nStep4 == 0) {
                 pPlayer->dirX = pScratch[0x24];
                 pPlayer->dirY = pScratch[0x25];
                 pPlayer->dirZ = pScratch[0x26];
                 pPlayer->unk44 = pScratch[0x27];
-                nStep = func_80095414(&pPlayer->x, (s32 *)&pPlayer->dirX, pScratch + 0x24, pPlayer->moveSpeed << 0xC, g_WorldMapMode);
-                if (nStep == 0) {
+                nStep4 = func_80095414(&pPlayer->x, (s32 *)&pPlayer->dirX, pScratch + 0x24, pPlayer->moveSpeed << 0xC, g_WorldMapMode);
+                if (nStep4 == 0) {
                     pPlayer->dirZ = 0;
                     pPlayer->dirX = 0;
                 }
             }
-            if (nStep == 1) {
+            if (nStep4 == 1) {
                 pScratch[0x25] = WorldMapGetTilePlaneHeight(pScratch[0x24], pScratch[0x26]) + 0x18000;
                 WorldMapFindZoneAtPosition(pScratch + 0x24, 0x40, 0x20, &g_WorldMapZoneProximity, &g_WorldMapZoneId);
                 if (g_WorldMapZoneProximity != 2) {
@@ -781,44 +832,44 @@ s32 func_8008E76C(s32 idx) {
             }
             goto idleMode;
         }
-        nStep = pPlayer->angle - g_GameState.scriptAngle;
-        nTmp = nStep;
-        if (nStep < 0) {
-            nTmp = -nTmp;
+        nStep5 = pPlayer->angle - g_GameState.scriptAngle;
+        nTmp5 = nStep5;
+        if (nStep5 < 0) {
+            nTmp5 = -nTmp5;
         }
-        if (nTmp >= 0x801) {
-            if (nStep < 0) {
-                nStep += 0x1000;
+        if (nTmp5 >= 0x801) {
+            if (nStep5 < 0) {
+                nStep5 += 0x1000;
             } else {
-                nStep -= 0x1000;
+                nStep5 -= 0x1000;
             }
         }
-        nTmp = nStep;
-        if (nStep < 0) {
-            nTmp = -nTmp;
+        nTmp5 = nStep5;
+        if (nStep5 < 0) {
+            nTmp5 = -nTmp5;
         }
-        if (nTmp >= 0x81) {
-            if (nStep < 0) {
-                nTmp = g_GameState.scriptAngle - 0x80;
+        if (nTmp5 >= 0x81) {
+            if (nStep5 < 0) {
+                nTmp5 = g_GameState.scriptAngle - 0x80;
             } else {
-                nTmp = g_GameState.scriptAngle + 0x80;
+                nTmp5 = g_GameState.scriptAngle + 0x80;
             }
-            pPlayer->angle = nTmp;
+            pPlayer->angle = nTmp5;
         }
         pPlayer->angle &= 0xFFF;
-        nStep = func_80095414(&pPlayer->x, (s32 *)&pPlayer->dirX, pScratch + 0x24, pPlayer->moveSpeed << 0xC, g_WorldMapMode);
-        if (nStep == 0) {
+        nStep5 = func_80095414(&pPlayer->x, (s32 *)&pPlayer->dirX, pScratch + 0x24, pPlayer->moveSpeed << 0xC, g_WorldMapMode);
+        if (nStep5 == 0) {
             pPlayer->dirX = pScratch[0x24];
             pPlayer->dirY = pScratch[0x25];
             pPlayer->dirZ = pScratch[0x26];
             pPlayer->unk44 = pScratch[0x27];
-            nStep = func_80095414(&pPlayer->x, (s32 *)&pPlayer->dirX, pScratch + 0x24, pPlayer->moveSpeed << 0xC, g_WorldMapMode);
-            if (nStep == 0) {
+            nStep5 = func_80095414(&pPlayer->x, (s32 *)&pPlayer->dirX, pScratch + 0x24, pPlayer->moveSpeed << 0xC, g_WorldMapMode);
+            if (nStep5 == 0) {
                 pPlayer->dirZ = 0;
                 pPlayer->dirX = 0;
             }
         }
-        if (nStep == 1) {
+        if (nStep5 == 1) {
             pScratch[0x25] = func_80093A5C(pScratch[0x24], pScratch[0x26]) + 0x18000;
             WorldMapFindZoneAtPosition(pScratch + 0x24, 0x40, 0x20, &g_WorldMapZoneProximity, &g_WorldMapZoneId);
             if (g_WorldMapZoneProximity != 2) {
@@ -845,9 +896,9 @@ s32 func_8008E76C(s32 idx) {
         *(u16 *)0x1F8000A2 = pPlayer->angle;
         RotMatrixYXZ((SVECTOR *)0x1F8000A0, &g_WorldMapGroups->entry[0].matrix);
         RotMatrixYXZ((SVECTOR *)0x1F8000A0, &g_WorldMapGroups->entry[1].matrix);
-        nTmp = pPlayer->stateTimer - 1;
-        pPlayer->stateTimer = nTmp;
-        if ((nTmp << 0x10) > 0) {
+        nTmp5 = pPlayer->stateTimer - 1;
+        pPlayer->stateTimer = nTmp5;
+        if ((nTmp5 << 0x10) > 0) {
             *(s16 *)0x1F8000A8 = pPlayer->x >> 0xC;
             *(s16 *)0x1F8000AA = pPlayer->y >> 0xC;
             *(s16 *)0x1F8000AC = pPlayer->z >> 0xC;
@@ -876,9 +927,9 @@ s32 func_8008E76C(s32 idx) {
         g_WorldMapZoneEntryCount = 0;
         break;
     case 8:
-        nTmp = pPlayer->y - 0x8000;
-        pPlayer->y = nTmp;
-        if (nTmp <= 0xFFE20000) {
+        nTmp6 = pPlayer->y - 0x8000;
+        pPlayer->y = nTmp6;
+        if (nTmp6 <= 0xFFE20000) {
             pPlayer->y = -0x1E0000;
             if (pPlayer->command == 0xB) {
                 pPlayer->unk64 = 0;
@@ -893,9 +944,9 @@ s32 func_8008E76C(s32 idx) {
         break;
     case 0xC:
         pHeight = pPlayer->pCameraPathHeights;
-        nTmp = pPlayer->y + 0x800;
-        pPlayer->y = nTmp;
-        if (nTmp >= (s32)pHeight) {
+        nTmp7 = pPlayer->y + 0x800;
+        pPlayer->y = nTmp7;
+        if (nTmp7 >= (s32)pHeight) {
             pPlayer->y = (s32)pHeight;
             pPlayer->state = 3;
             g_WorldMapGroups->entry[3].hidden = 1;
@@ -905,9 +956,9 @@ s32 func_8008E76C(s32 idx) {
         goto storeScroll;
     case 0x10:
         pHeight = pPlayer->pCameraPathHeights;
-        nTmp = pPlayer->y + 0x8000;
-        pPlayer->y = nTmp;
-        if (nTmp >= (s32)pHeight) {
+        nTmp8 = pPlayer->y + 0x8000;
+        pPlayer->y = nTmp8;
+        if (nTmp8 >= (s32)pHeight) {
             pPlayer->y = (s32)pHeight;
             pPlayer->state = 1;
             WorldMapPlayBgmFromBuffer(g_WorldMapSoundBankBuffer, g_WorldMapSoundBankFileIndex);
@@ -936,25 +987,25 @@ s32 func_8008E76C(s32 idx) {
             WorldMapDeactivateSpriteGroup(1);
         initRandomTimers:
             WorldMapInitRandomTimers();
-        } else if ((nTmp > 0xFFE00000) && (pPlayer->pathIndex != 0)) {
+        } else if ((nTmp8 > 0xFFE00000) && (pPlayer->pathIndex != 0)) {
             pPlayer->pathIndex = 0;
             *(s16 *)0x1F8000A0 = pPlayer->x >> 0xC;
             *(u16 *)0x1F8000A2 = (s32)pPlayer->pCameraPathHeights >> 0xC;
             *(u16 *)0x1F8000A4 = pPlayer->z >> 0xC;
-            nTmp = 0x3D;
+            nTmp8 = 0x3D;
             if (WorldMapGetTileHalfIndex(&pPlayer->x) == 3) {
-                nTmp = 0x3E;
+                nTmp8 = 0x3E;
             }
-            WorldMapInitSpriteGroupSprites(nTmp, (void *)0x1F8000A0, NULL);
+            WorldMapInitSpriteGroupSprites(nTmp8, (void *)0x1F8000A0, NULL);
         }
     storeScrollY:
         g_WorldMapScrollTargetY = pPlayer->y;
         break;
     case 0x14:
         pHeight = pPlayer->pCameraPathHeights;
-        nTmp = pPlayer->y - 0x800;
-        pPlayer->y = nTmp;
-        if ((s32)pHeight >= nTmp) {
+        nTmp9 = pPlayer->y - 0x800;
+        pPlayer->y = nTmp9;
+        if ((s32)pHeight >= nTmp9) {
             pPlayer->y = (s32)pHeight;
             pPlayer->state = 1;
             WorldMapStartSlot(8, 0xA);
@@ -984,9 +1035,9 @@ s32 func_8008E76C(s32 idx) {
         goto storeScrollY;
     case 0x20:
         pHeight = pPlayer->pCameraPathHeights;
-        nTmp = pPlayer->y + 0x2000;
-        pPlayer->y = nTmp;
-        if (nTmp >= (s32)pHeight) {
+        nTmp10 = pPlayer->y + 0x2000;
+        pPlayer->y = nTmp10;
+        if (nTmp10 >= (s32)pHeight) {
             pPlayer->y = (s32)pHeight;
             WorldMapDeactivateSpriteGroup(2);
             g_WorldMapGroups->entry[3].hidden = 1;
@@ -1047,9 +1098,9 @@ s32 func_8008E76C(s32 idx) {
         goto storeScroll;
     case 0x26:
         pHeight = pPlayer->pCameraPathHeights;
-        nTmp = pPlayer->y - 0x2000;
-        pPlayer->y = nTmp;
-        if ((s32)pHeight >= nTmp) {
+        nTmp15 = pPlayer->y - 0x2000;
+        pPlayer->y = nTmp15;
+        if ((s32)pHeight >= nTmp15) {
             pPlayer->y = (s32)pHeight;
             WorldMapDeactivateSpriteGroup(2);
             pPlayer->state = 3;
@@ -1063,19 +1114,19 @@ s32 func_8008E76C(s32 idx) {
         WorldMapBuildDirectionFromPositions(&pPlayer->x, pScratch, &pPlayer->dirX, &pPlayer->angle);
         pPlayer->unk50 = pScratch[0] >> 0xC;
         pPlayer->targetAngle = pPlayer->angle;
-        nStep = pPlayer->pathIndex + 1;
-        pPlayer->pathIndex = nStep;
+        nStep16 = pPlayer->pathIndex + 1;
+        pPlayer->pathIndex = nStep16;
         pPlayer->unk54 = pScratch[2] >> 0xC;
-        if (nStep == 2) {
+        if (nStep16 == 2) {
             WorldMapStartSlot(9, 0xF);
         }
-        nStep = pPlayer->pathIndex;
-        if (nStep == 4) {
+        nStep16 = pPlayer->pathIndex;
+        if (nStep16 == 4) {
             pPlayer->stateTimer = 0x40;
             pPlayer->state++;
             WorldMapStartSlot(0, 0xD);
             g_WorldMapTpageAbr = 2;
-            g_WorldMapDrawMode = nStep;
+            g_WorldMapDrawMode = nStep16;
         }
         // fallthrough
     case 0x29:
@@ -1083,29 +1134,29 @@ s32 func_8008E76C(s32 idx) {
             pPlayer->state--;
         }
     turnToTarget:
-        nStep = pPlayer->targetAngle - g_GameState.scriptAngle;
-        nTmp = nStep;
-        if (nStep < 0) {
-            nTmp = -nTmp;
+        nStep17 = pPlayer->targetAngle - g_GameState.scriptAngle;
+        nTmp17 = nStep17;
+        if (nStep17 < 0) {
+            nTmp17 = -nTmp17;
         }
-        if (nTmp >= 0x801) {
-            if (nStep < 0) {
-                nStep += 0x1000;
+        if (nTmp17 >= 0x801) {
+            if (nStep17 < 0) {
+                nStep17 += 0x1000;
             } else {
-                nStep -= 0x1000;
+                nStep17 -= 0x1000;
             }
         }
-        nTmp = nStep;
-        if (nStep < 0) {
-            nTmp = -nTmp;
+        nTmp17 = nStep17;
+        if (nStep17 < 0) {
+            nTmp17 = -nTmp17;
         }
-        if (nTmp >= 0x11) {
-            if (nStep < 0) {
-                nTmp = g_GameState.scriptAngle - 0x10;
+        if (nTmp17 >= 0x11) {
+            if (nStep17 < 0) {
+                nTmp17 = g_GameState.scriptAngle - 0x10;
             } else {
-                nTmp = g_GameState.scriptAngle + 0x10;
+                nTmp17 = g_GameState.scriptAngle + 0x10;
             }
-            pPlayer->angle = nTmp;
+            pPlayer->angle = nTmp17;
         }
         pPlayer->angle &= 0xFFF;
         *(s16 *)0x1F8000A0 = -(pPlayer->unk70 >> 0xC);
@@ -1123,9 +1174,9 @@ s32 func_8008E76C(s32 idx) {
         RotMatrixYXZ((SVECTOR *)0x1F8000A0, &g_WorldMapGroups->entry[1].matrix);
         goto storeScroll;
     case 0x2A:
-        nTmp = pPlayer->stateTimer - 1;
-        pPlayer->stateTimer = nTmp;
-        if (nTmp & 0x8000) {
+        nTmp18 = pPlayer->stateTimer - 1;
+        pPlayer->stateTimer = nTmp18;
+        if (nTmp18 & 0x8000) {
             g_NextMapId = 0x50;
             g_NextMapFlags = 1;
             g_WorldMapLoopActive = 0;
@@ -1142,10 +1193,10 @@ s32 func_8008E76C(s32 idx) {
         WorldMapBuildDirectionFromPositions(&pPlayer->x, pScratch, &pPlayer->dirX, &pPlayer->angle);
         pPlayer->unk50 = pScratch[0] >> 0xC;
         pPlayer->targetAngle = pPlayer->angle;
-        nStep = pPlayer->pathIndex + 1;
-        pPlayer->pathIndex = nStep;
+        nStep19 = pPlayer->pathIndex + 1;
+        pPlayer->pathIndex = nStep19;
         pPlayer->unk54 = pScratch[2] >> 0xC;
-        if (nStep == 2) {
+        if (nStep19 == 2) {
             WorldMapStartSlot(9, 0x10);
         }
         if (pPlayer->pathIndex == 7) {
@@ -1161,29 +1212,29 @@ s32 func_8008E76C(s32 idx) {
         if (WorldMapMoveActorTowardTarget(pPlayer) == 3) {
             pPlayer->state--;
         }
-        nStep = pPlayer->targetAngle - g_GameState.scriptAngle;
-        nTmp = nStep;
-        if (nStep < 0) {
-            nTmp = -nTmp;
+        nStep20 = pPlayer->targetAngle - g_GameState.scriptAngle;
+        nTmp20 = nStep20;
+        if (nStep20 < 0) {
+            nTmp20 = -nTmp20;
         }
-        if (nTmp >= 0x801) {
-            if (nStep < 0) {
-                nStep += 0x1000;
+        if (nTmp20 >= 0x801) {
+            if (nStep20 < 0) {
+                nStep20 += 0x1000;
             } else {
-                nStep -= 0x1000;
+                nStep20 -= 0x1000;
             }
         }
-        nTmp = nStep;
-        if (nStep < 0) {
-            nTmp = -nTmp;
+        nTmp20 = nStep20;
+        if (nStep20 < 0) {
+            nTmp20 = -nTmp20;
         }
-        if (nTmp >= 0x11) {
-            if (nStep < 0) {
-                nTmp = g_GameState.scriptAngle - 0x10;
+        if (nTmp20 >= 0x11) {
+            if (nStep20 < 0) {
+                nTmp20 = g_GameState.scriptAngle - 0x10;
             } else {
-                nTmp = g_GameState.scriptAngle + 0x10;
+                nTmp20 = g_GameState.scriptAngle + 0x10;
             }
-            pPlayer->angle = nTmp;
+            pPlayer->angle = nTmp20;
         }
         pPlayer->angle &= 0xFFF;
         pPlayer->y = func_80093A5C(pPlayer->x, pPlayer->z) + 0x18000;
@@ -1201,9 +1252,9 @@ s32 func_8008E76C(s32 idx) {
         RotMatrixYXZ((SVECTOR *)0x1F8000A0, &g_WorldMapGroups->entry[1].matrix);
         goto storeScroll;
     case 0x32:
-        nTmp = pPlayer->stateTimer - 1;
-        pPlayer->stateTimer = nTmp;
-        if (nTmp & 0x8000) {
+        nTmp21 = pPlayer->stateTimer - 1;
+        pPlayer->stateTimer = nTmp21;
+        if (nTmp21 & 0x8000) {
             g_NextMapId = 0x120;
             g_NextMapFlags = 6;
             g_WorldMapLoopActive = 0;
@@ -1228,9 +1279,9 @@ s32 func_8008E76C(s32 idx) {
         RotMatrixYXZ((SVECTOR *)0x1F8000A0, &g_WorldMapGroups->entry[1].matrix);
         // fallthrough
     case 0x35:
-        nTmp = pPlayer->stateTimer - 1;
-        pPlayer->stateTimer = nTmp;
-        if (nTmp & 0x8000) {
+        nTmp23 = pPlayer->stateTimer - 1;
+        pPlayer->stateTimer = nTmp23;
+        if (nTmp23 & 0x8000) {
             pPlayer->stateTimer = 0xB4;
             pPlayer->state++;
             WorldMapStartSlot(9, 0x11);
@@ -1239,9 +1290,9 @@ s32 func_8008E76C(s32 idx) {
         pPlayer->x += pPlayer->dirX * 0xC;
         pPlayer->z += pPlayer->dirZ * 0xC;
         WorldMapWrapPosition(&pPlayer->x);
-        nTmp = pPlayer->y + 0x1000;
-        pPlayer->y = nTmp;
-        if (nTmp >= -1 && nTmp <= 0x1FFFD) {
+        nTmp23 = pPlayer->y + 0x1000;
+        pPlayer->y = nTmp23;
+        if (nTmp23 >= -1 && nTmp23 <= 0x1FFFD) {
             *(s16 *)0x1F8000A0 = -(pPlayer->unk70 >> 0xC);
             *(u16 *)0x1F8000A4 = g_WorldMapViewRotationZ[0];
             *(u16 *)0x1F8000A2 = pPlayer->angle;
@@ -1254,18 +1305,18 @@ s32 func_8008E76C(s32 idx) {
         }
         goto storeScroll;
     case 0x36:
-        nTmp = pPlayer->stateTimer - 1;
-        pPlayer->stateTimer = nTmp;
-        if (nTmp & 0x8000) {
+        nTmp24 = pPlayer->stateTimer - 1;
+        pPlayer->stateTimer = nTmp24;
+        if (nTmp24 & 0x8000) {
             pPlayer->stateTimer = 0x78;
             pPlayer->state++;
             SoundPlaySoundEffectOnFreePair((((u16 *)g_MenuSedsFile)[0xA] << 0x10) | 0x38);
         }
         goto moveAndRise;
     case 0x37:
-        nTmp = pPlayer->stateTimer - 1;
-        pPlayer->stateTimer = nTmp;
-        if (nTmp & 0x8000) {
+        nTmp25 = pPlayer->stateTimer - 1;
+        pPlayer->stateTimer = nTmp25;
+        if (nTmp25 & 0x8000) {
             pPlayer->stateTimer = 0x5A;
             pPlayer->state++;
             WorldMapDeactivateSpriteGroup(0x2B);
@@ -1287,9 +1338,9 @@ s32 func_8008E76C(s32 idx) {
         }
         goto storeScroll;
     case 0x38:
-        nTmp = pPlayer->stateTimer - 1;
-        pPlayer->stateTimer = nTmp;
-        if (nTmp & 0x8000) {
+        nTmp26 = pPlayer->stateTimer - 1;
+        pPlayer->stateTimer = nTmp26;
+        if (nTmp26 & 0x8000) {
             pPlayer->stateTimer = 0x80;
             pPlayer->state++;
             WorldMapStartSlot(0, 0xD);
@@ -1301,9 +1352,9 @@ s32 func_8008E76C(s32 idx) {
         pPlayer->z += pPlayer->dirZ * 8;
         goto storeScroll;
     case 0x39:
-        nTmp = pPlayer->stateTimer - 1;
-        pPlayer->stateTimer = nTmp;
-        if (nTmp & 0x8000) {
+        nTmp27 = pPlayer->stateTimer - 1;
+        pPlayer->stateTimer = nTmp27;
+        if (nTmp27 & 0x8000) {
             g_NextMapId = 0x1F0;
             g_WorldMapLoopActive = 0;
             g_WorldMapAreaMode = 0;
@@ -1315,15 +1366,15 @@ s32 func_8008E76C(s32 idx) {
     case 0x40:
         break;
     }
-    nTmp = pPlayer->x >> 0xC;
-    g_WorldMapGroups->entry[1].pos[0] = nTmp;
-    g_WorldMapGroups->entry[0].pos[0] = nTmp;
-    nTmp = pPlayer->y >> 0xC;
-    g_WorldMapGroups->entry[1].pos[1] = nTmp;
-    g_WorldMapGroups->entry[0].pos[1] = nTmp;
-    nTmp = pPlayer->z >> 0xC;
-    g_WorldMapGroups->entry[1].pos[2] = nTmp;
-    g_WorldMapGroups->entry[0].pos[2] = nTmp;
+    nTmp28 = pPlayer->x >> 0xC;
+    g_WorldMapGroups->entry[1].pos[0] = nTmp28;
+    g_WorldMapGroups->entry[0].pos[0] = nTmp28;
+    nTmp28 = pPlayer->y >> 0xC;
+    g_WorldMapGroups->entry[1].pos[1] = nTmp28;
+    g_WorldMapGroups->entry[0].pos[1] = nTmp28;
+    nTmp28 = pPlayer->z >> 0xC;
+    g_WorldMapGroups->entry[1].pos[2] = nTmp28;
+    g_WorldMapGroups->entry[0].pos[2] = nTmp28;
     WorldMapSetGameStatePosition(&pPlayer->x);
     g_GameState.scriptAngle = pPlayer->angle;
     nState = pPlayer->state;
@@ -1331,8 +1382,8 @@ s32 func_8008E76C(s32 idx) {
         WorldMapAddSlotPosition(2, &pPlayer->x);
     }
     return nRet;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12", func_8008E76C);
+}
+
 
 
 
