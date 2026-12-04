@@ -5238,6 +5238,25 @@ residual is not reachable this way and a body that rematerialises `li` at each s
 not spend further runs on the local's declaration; the value retail shares must be one cse
 cannot see through.
 
+COMPANION (battle/main/misc17 func_80092784, XenoBattle260 = gcc-2.6.0, parked 96.02% / 1012 bytes /
+253 insns against retail's 1008 / 252, round 664): the same one-axis trade when the OTHER side is a
+loop-invariant STACK ADDRESS instead of the constant, and there it is not a percentage question but a
+byte count. Retail keeps `li s8,0x6` in the preheader (three `sh s8` w-stores) and rematerialises
+`addiu a0,sp,0x18` in BOTH tens-blit jal delay slots; any body whose two arms both name `&tensRect`
+gets ONE movable - loop.c hoists it (`addiu s8,sp,24` preheader, `move a0,s8` at both sites) because
+two in-loop sites make the hoist a savings win - so the constant loses the register and comes back as
+two `li 0x6` per iteration (one in a bnez delay slot, one before a store): +1 instruction, and with
+nine values plus `ra` filling every callee-saved slot neither side can be given up, so the body can
+never link. Writing 6 as a local (`u16 digitWidth`) does buy the preheader `li s8,0x6`, and then the
+address spills to a stack word (frame 0x90 -> 0x98, +2 insns, 94.65%). Casts, pointer locals, array
+subscripts and the empty do-while barrier in either arm or both all fold the two sites back to
+`(plus sp 24)`, so a two-site invariant stack address in two arms of one if/else is closed. Also
+measured there: the round-396 local-array embedded assignment
+`*(pSlot = pBufs + i) = BattleAllocTextBuffer(0x1B); bzero(*pSlot, 0x30C);` is BYTE-IDENTICAL to a
+separate `pBuf` local (same index-first `addiu v1,sp,64 / sll v0,s1,2 / addu s0,v1,v0`, address still
+formed after `move a0,v0`) - the lever's addu flip does not transfer to an 8-word `u_long *` local
+array.
+
 ## appendix: a preheader init's position is sched1's, and a permuter winner that costs one instruction, round 660
 
 - id: a-source-iv-init-position-in-the-preheader-is-the-scheduler-s | keywords: regalloc, preheader, init, move, sched1, loop, tie, order
