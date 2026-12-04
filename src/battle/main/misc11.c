@@ -661,6 +661,19 @@ void BattleResetActorDrawState(u8 arg0) {
 // Round 633 re-measured the round-624 body unchanged: un-parked, diff_func prints
 // MATCH: for the labels only and 98.10% / 2444 bytes / 611 insns, i.e. the note is not
 // stale. Preset Default confirmed by the earlier 2.6.0 (96.34) and cdk (85.02) screens.
+// Round 659 re-measured the round-624 body unchanged (98.10% / 2444 bytes / 611 insns), so the
+// note above is live. NEW MEASUREMENT: the tail loop's INDEX SPELLING decides the size.
+// 'g_BattleSlotFlags[slot * 8]' in the while body's first test (the s32 masked local 'slot'
+// instead of 'arg0') measures 97.61% / 2436 bytes / 609 insns = retail's EXACT .size, because it
+// puts 'sll v0,s3,3' in the loop-exit 'bnez' delay slot (retail's own slot) where the 'arg0 * 8'
+// form hoists the shift into the preheader - that shift, not the round-624 'slot' local, is where
+// the last two surplus instructions live. It loses overall (245 differing lines against 231)
+// because the base then takes a callee-saved register ('lui s1 / addiu s1', absorbing retail's
+// 'move s1,s3' copy) where retail re-forms 'lui at,%hi + addu at,at,v0' per iteration - i.e. it
+// pays for the size with a worse hand-out in the tail loop. The 98.10 body stays the park (higher
+// percentage, same two named residuals); what would close this is keeping the delay-slot 'sll'
+// AND making gcc re-form the base through $at, which needs a body the tail loop's $s1/$s3 pair
+// gives up (measured: named byte-offset form byte-identical, round 575).
 /*
 void func_80080160(u8 arg0) {
     u8 gauge;
