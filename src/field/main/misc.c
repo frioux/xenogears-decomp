@@ -3790,6 +3790,23 @@ extern void FieldStartWdsBankLoad(int, int);
 // store block sits AFTER the body and falls through into the epilogue, which is
 // the else-tail position, and every spelling that reaches that position
 // cross-jumps the two stores into one.
+// Round 650: two more shapes measured on this body, both dead, both NEW to the
+// note. (a) The round-404 nested-polarity trick of the same repo's menu/misc9
+// (`if (TDS == 0 && gate != 0) { if (stream != 1 && loadState != -1) { body }
+// else { stop; } } else { stop; }` - one store as the inner else, one as the
+// outer else) compiles BYTE-IDENTICAL to the body below: 320 bytes / 80 insns /
+// 92.24%, so the front end normalizes the nesting away and the two stores are
+// still one tail block. (b) The SHARED-PSEUDO split (lever 4: retail keeps the
+// two store values in DIFFERENT registers, $v0 and $v1, so give the source two
+// variables instead of the literal) IS worse, not better: `int stopFlag = 1;
+// int streamFlag = 1;` with the first store writing stopFlag and the tail store
+// writing streamFlag (streamFlag also the compare operand) is 87.65% / 332
+// bytes / 83 insns, because cc1 keeps streamFlag in a callee-saved register
+// across the body: the frame grows to 0x28 with a fourth saved register ($s2
+// for -1) and the tail store is still the merged one (`sw s1`). So the split
+// buys a register, not a block, and the merge is rtx-level: the two `sw const 1`
+// insns are the same register here while retail's differ ($v0 against $v1), and
+// every spelling of the store itself was measured dead in rounds 502/579.
 /*
 void func_8008F7B8(void) {
     int characterId = FieldScriptVMGetArgument(1);
@@ -3821,6 +3838,7 @@ void func_8008F7B8(void) {
     g_FieldScriptVMStopFlag = 1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008F7B8);
+
 
 
 
