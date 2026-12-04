@@ -424,6 +424,9 @@ void WorldMapSetPrimColors(POLY_FT4 *pPrim, s32 count, s32 a, s32 b, s32 c) {
 // Preset screen: gcc-2.7.2-cdk 87.51, gcc-2.6.0 87.15. Permuter 1887 iterations NONE.
 // Verdict: sched2 orders this zero-successor arg copy below the may-alias store chain in
 // every source shape; retail's slot is not a region head in any of them.
+// Round 664 re-measured live (94.87%, 156 / 39 = retail's exact, 2 rows): spelling the
+// first call's argument `&pGroup[0]` is byte-identical, so the address-of form is not the
+// slot either. Left parked.
 /*
 s32 func_80080A28(s32 index) {
     WorldMapEntry *pGroup = g_WorldMapGroups;
@@ -444,6 +447,7 @@ s32 func_80080A28(s32 index) {
     return 3;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_80080A28);
+
 
 
 
