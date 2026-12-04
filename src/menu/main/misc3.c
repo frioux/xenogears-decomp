@@ -633,6 +633,21 @@ s32 MenuFindFirstValidSlot(s32 a0) {
 // is emitted after case 2 here (bne target +0x2a8, retail +0x258) instead of between the
 // case-1 and case-2 blocks. Block placement only; both blocks are byte-identical.
 // ROUND 606 re-measured 97.47% / 736 bytes / 184 insns = retail's EXACT size and count (XenoMenu260). Residual unchanged from the note above: case 1 phase 2's caller-saved rotation (retail value=a0, pMenu=a1, biv=a2; this build pMenu=a0, biv=a1, value=a2) plus case 0's exit-block placement. Cause read off the .s this round: retail's phase 2 allocates value FIRST (addiu a0,v1,4 at 0x50E4), then pMenu (lw a1,0x32C(a3) in-loop, reusing the dead i register) then the biv (a2), while a3 holds g_Menu across the loop; this build's pMenu/value pseudos are live across BOTH case-1 phases, so global alloc hands them one register each and phase 2 inherits phase 1's a0/a2 map. Measured dead this round: phase 2's 'j = D_801E9820[i]' before the pMenu load (97.41, worse). Previously dead: phase-2-only pointer (96.55), per-case split, declaration order, cdk (74.56).
+// ROUND 641 re-measured 97.47% / 736 bytes / 184 insns = retail's EXACT size and count (XenoMenu260).
+// Residual unchanged: case 1 phase 2's caller-saved rotation (retail {value a0, pMenu a1, biv a2},
+// this build {pMenu a0, biv a1, value a2}) plus case 0's exit-block placement.
+// NEW EVIDENCE (this round, -da -dl -dg on the unit's own cc1): the rotation is NOT a priority
+// inversion. -dg dispositions read '71 in 4  72 in 5  73 in 4  74 in 5  75 in 2' and the
+// post-allocation RTL of the phase-2 preheader is insn 534 'a3 = a0' (g_Menu dies there),
+// insn 544 'a2 = v1 + 4' (the store value), insn 552 'a1 = v0 + v1' (the table biv) - retail's
+// exact instruction order - so a0 IS free when the value is born and gcc still hands it a2:
+// the qty already carries a2 out of another block and local-alloc's cross-block retention
+// (a qty keeps its hard reg when still free) pins it. That is the same mechanism the
+// phase-2-only-pointer spelling (96.55) attacked from the other side.
+// Measured dead, do not retry: phase-2-only block-scoped pointer (96.55), the j load before the
+// pMenu load (97.41), declaration order (byte-identical), per-case variable split, gcc-2.7.2-cdk
+// (74.56), retail's own i-3 parameterization (92.84), 4-minute permuter (PERMUTER_NONE base=200
+// best=200, 1713 iterations; the 97.37 body it found reads an uninitialised local, i.e. UB).
 /*
 void func_801C9EF4(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
@@ -719,6 +734,8 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C9EF4);
 
 
 
+
+
 // Best attempt: 96.84% / 684 bytes / 171 insns = retail's EXACT size and count (50 differing
 // lines) under XenoMenu260 (gcc-2.6.0 -O2). Structure is settled: each case is a step-3 search over
 // the one s32 table D_801E9810/9818/9820/9828 (indices +0/+2/+4/+6) whose hit stores i - 3 (i - 1
@@ -754,6 +771,19 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C9EF4);
 // pointer locals byte-identical, declaration order byte-identical, case 0 phase 2 pointer-first
 // 94.47, case 1 with no pointer local 95.97 / 688 / 172, gcc-2.7.2-cdk and plain 2.7.2 both worse,
 // preset screened (2.6.0 -O2 is right).
+// ROUND 641 re-measured 96.84% / 684 bytes / 171 insns = retail's EXACT size and count (XenoMenu260),
+// 50 differing lines: (a) case 1 mirrored, (b) case 0 phase 2's exit block emitted after case 2
+// instead of just before case 2's head, so every target below it shifts by 8 (same as the sibling).
+// NEW EVIDENCE (this round): the mirror is CROSS-FUNCTION CONSISTENT, which is what makes it a
+// source shape and not a tie - in case 0 phase 2 retail also keeps the STORE VALUE in a0
+// ('addiu v0,a1,-3 / bltz v0 / move a0,v0' then 'sw a0,20348(a2)') with pMenu in a2 and the biv in
+// a3, while this build gives the value a2 and pMenu a0. Retail puts the store value in the lowest
+// caller-saved register in every loop of these two functions that was read (func_801C9EF4 case 0
+// and case 1 x 2 phases, here case 0 and case 1 x 2 phases); a qty that local-alloc has already
+// placed in a2 in an earlier block keeps
+// a2 while it is free, so the value's reg is fixed before the loop's own block is reached. The
+// sibling func_801C9EF4's -dg dump (its park note) shows the same pinning.
+// 97.37% was reachable only through an uninitialised-local read (permuter find) - UB, not shippable.
 /*
 void func_801CA1D4(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
@@ -831,6 +861,8 @@ void func_801CA1D4(s32 a0, s32 a1) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA1D4);
+
+
 
 
 
