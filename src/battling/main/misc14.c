@@ -1041,12 +1041,15 @@ void BattleFreeWorkBuffer(void *pMem) {
 // the two are one compiler trait, not two spelling questions. twin_for.py: no twin.
 // Round 557: un-parked and re-measured 94.29 / 28 bytes / 7 insns, unchanged; re-parked.
 // Round 614: re-measured 94.29 / 28 bytes / 7 insns (only $t0/$t1 vs $v0/$v1), and confirmed in-tree that the handwritten claim is literal: asm/battling/nonmatchings/main/misc14/func_8008BB3C.s line 1 is splat's '/* Handwritten function */' and that routine's first two stores are $sp -> g_BattleDebugSavedSp and $a0 -> g_BattleDebugSavedArg, i.e. these two globals are a hand-written register/stack dump's scratch words. func_8008BB00 and its sibling func_8008BB1C are hand-written code, not cc1 output, so the register choice is the region author's and no spelling reaches it. Closed; do not give this pair another lane.
+// Park: 94.29% / 28 bytes / 7 insns = retail's exact size; only the two load temps differ (retail $t0/$t1 = $8/$9, ours $v0/$v1), every instruction and the order identical. Retail's registers are a +6 shift of the whole hand-out, not a mirror swap, so it needs $2-$7 LIVE at the load group - impossible in a 7-insn leaf that never reaches global_alloc; see lever a-call-free-single-block-temp-in-t0-is-a-compiler-trait (this function and its sibling func_8008BB1C are the only lui $t0 hits in the unit, and the glabel right after them, func_8008BB3C, is a marked handwritten register-file dump to these same two globals). Round 652 re-measured 94.29 / 28 / 7 (struct-field body, best), 94.29 under gcc-2.6.0, and a u32* + pDst[0]/pDst[1] body at 52.14 / 32 / 8 (it reuses one temp and slides the store between the loads). Also dead before: -G0, gcc-2.7.2-cdk, cdk with -G0 (76.25), -O1/-O3, an 8-byte struct copy (70.71), a struct pointer, a cc1_probe sweep and a 2-minute permuter run. Do not give this pair another lane.
 /*
 void func_8008BB00(Misc14Entry *pDst) {
     pDst->unk0 = g_BattleDebugSavedSp;
     pDst->color = g_BattleDebugSavedArg;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
+
+
 
 
 
