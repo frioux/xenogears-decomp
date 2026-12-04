@@ -427,44 +427,28 @@ void BattleIncrementStateTimer(void) {
 // and `sra v0,a2,0x9` - retail's local_alloc tied the loaded id to the dying address register, ours
 // gave it $a2; u16 vs s32 id and reading the field twice were both already measured closed.
 // 97.35% / 644 bytes (retail's exact size) / 161 insns, 99 differing lines; see the ROUND 615 note above.
-/*
 void func_800B9284(SpriteData* pSprite, s32 code) {
-    u8 *pBase;
-    u8 *pSlot;
-    s32 rowOffset;
     s32 id;
 
     switch (code) {
         case 0xFA:
             g_BattleState->pendingAction = 1;
             SpriteSetCallback(pSprite, 0);
-            rowOffset = g_BattleCommandRowIndex * 0x48;
-            pBase = g_BattleStateWork;
-            pSlot = pBase + rowOffset;
-            BattleSetSlotFlagB4(pSlot[0x172]);
+            BattleSetSlotFlagB4((u8)BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).param);
             break;
         case 0xF8:
             g_BattleState->pendingAction = 1;
             SpriteSetCallback(pSprite, 0);
-            rowOffset = g_BattleCommandRowIndex * 0x48;
-            pBase = g_BattleStateWork;
-            pSlot = pBase + rowOffset;
-            BattleClearSlotFlagB4(pSlot[0x172]);
+            BattleClearSlotFlagB4((u8)BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).param);
             break;
         case 0xF7:
             g_BattleState->pendingAction = 1;
             SpriteSetCallback(pSprite, 0);
-            rowOffset = g_BattleCommandRowIndex * 0x48;
-            pBase = g_BattleStateWork;
-            pSlot = pBase + rowOffset;
-            D_800C3614 = *(u16 *)(pSlot + 0x172);
+            D_800C3614 = BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).param;
             break;
         case 0xF5:
             BattleSetSpriteTemplate(pSprite);
-            rowOffset = g_BattleCommandRowIndex * 0x48;
-            pBase = g_BattleStateWork;
-            pSlot = pBase + rowOffset;
-            id = *(u16 *)(pSlot + 0x172);
+            id = BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).param;
             g_BattleActorAnimationIndex = (id >> 9) & 0x3F;
             ((BattleActorSprite *)pSprite)->flags_0xAC.bytes.animId = 0x11;
             BattleActorWaitFramesWithCallback(id & 0x1FF, pSprite);
@@ -474,31 +458,21 @@ void func_800B9284(SpriteData* pSprite, s32 code) {
             break;
         case 0xF4:
             BattleSetSpriteTemplate(pSprite);
-            rowOffset = g_BattleCommandRowIndex * 0x48;
-            pBase = g_BattleStateWork;
-            pSlot = pBase + rowOffset;
-            id = *(u16 *)(pSlot + 0x172);
+            id = BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).param;
             g_BattleActorAnimationIndex = (id >> 9) & 0x3F;
             ((BattleActorSprite *)pSprite)->flags_0xAC.bytes.animId = 0x11;
             BattleActorWaitFramesWithCallback(id & 0x1FF, pSprite);
             break;
         case 0xF6:
-            rowOffset = g_BattleCommandRowIndex * 0x48;
-            pBase = g_BattleStateWork;
-            pSlot = pBase + rowOffset;
-            BattleBeginAnimTask(*(u16 *)(pSlot + 0x14E));
+            BattleBeginAnimTask(BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).unk0);
             break;
         case 0xF3:
             g_BattleState->pendingAction = 1;
-            rowOffset = g_BattleCommandRowIndex * 0x48;
-            pBase = g_BattleStateWork;
-            pSlot = pBase + rowOffset;
-            id = *(u16 *)(pSlot + 0x172);
-            g_BattleActorSlotDoneMask |= id;
+            g_BattleActorSlotDoneMask |= BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).param;
             break;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9284);
+}
+
 
 
 
