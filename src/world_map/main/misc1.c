@@ -1385,6 +1385,11 @@ extern u8 D_8009D198;
 // 2.7.2-cdk cannot even compile the UNIT (cc1 exit 33: declarations after statements elsewhere in
 // misc1.c), so the 90.34% cdk reading is a cc1-probe number, not a buildable preset.
 // best 26.13% under the unit preset (424 vs retail 272 bytes, 106 vs 68 insns; cdk probe 90.34%): see note above.
+// ROUND 636 (redo lane): re-measured 26.13%; swapping the two colour groups in source is WORSE
+// (26.10%) because 2.7.2 emits the 0xFFF5E0 group before the 0xFF7A70 group whatever the source
+// order is (constant-table order in cse), while retail emits pure source order - so the store
+// ORDER residual is compiler-determined too, not just the base fold. Body kept in retail order.
+// best 26.13% (424 vs 272 bytes, 106 vs 68 insns).
 /*
 void func_800736DC(void) {
     u8* p;
@@ -1440,6 +1445,8 @@ void func_800736DC(void) {
     p[0xFF] = 0x38;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800736DC);
+
+
 
 
 
