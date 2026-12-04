@@ -96,6 +96,16 @@ extern s32 g_FieldPartyModelLoadState;
 // Body below is the only C-expressible shape that reaches 148 bytes: 'nSyncStatus = ArchiveDataSync(); nResult = -1;' then four 'if (guard) goto done;' and 'done: return nResult;' (the -1 store must be unconditional and before the test, which is what forces the copy at all).
 // Measured this round, all 144 bytes / 36 insns: the if-else-if chain 90.68, 'if (nSyncStatus != 0 || g1 || g2 || g3) return nResult;' 78.38 (gcc propagates the constant into every arm, 5 li's, and flips guard 1's and guard 5's polarity). 's32 nResult = -1;' at declaration with the same goto body: 77.27% / 160 bytes, nResult goes to $s0 because it is live across the call. Earlier rounds: five separate returns 78.38, || chain with one out label 71.76/152, permuter 84.49; presets 2.6.0 90.68, cdk 80.81, -G0 90.68.
 // Next lever worth trying is not C: nothing in source order or declaration order moves a call-return pseudo off $v0.
+// Round 646 (this lane): re-measured the two-pseudo mirror four ways without a new best - the parked body 87.57% / 148 bytes / 37 insns (retail's exact size), 'return nResult;' in the post-call arm instead of 'goto done' 77.70% / 148 (same mirror, nResult still $v1), and an empty do/while(0) barrier between 'nResult = -1;' and the first test 87.57% / 148 (no change: the barrier cannot move a pseudo between registers). The if-else-if reconstruction of the 90.68 shape (all arms 'return -1', final 'return -(...)') is 78.38% / 144 bytes here, so that score belongs to a different spelling than the one recorded.
+INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
+
+/* Best: 87.57% / 148 bytes / 37 insns - retail's exact size and insn count. Only
+   residual: retail holds the shared -1 in $v0 and copies the ArchiveDataSync
+   result to $v1 ('addu v1,v0,zero'), ours holds the call result in $v0 and the
+   shared -1 in $v1, so it pays 'move v0,v1' in each guard's delay slot and
+   'negu v1,v0; move v0,v1' at the end. Nothing in source order, declaration
+   order, an extra use of nResult or a scheduling barrier moves the call-return
+   pseudo off $v0. */
 /*
 s32 func_80078BC8(void) {
     s32 nSyncStatus;
@@ -106,6 +116,8 @@ s32 func_80078BC8(void) {
     }
     nSyncStatus = ArchiveDataSync();
     nResult = -1;
+    do {
+    } while (0);
     if (nSyncStatus != 0) {
         goto done;
     }
@@ -121,8 +133,9 @@ s32 func_80078BC8(void) {
     nResult = -(g_FieldPartyModelLoadState != 0xFF);
 done:
     return nResult;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
+}
+*/
+
 
 
 
@@ -2442,6 +2455,10 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007CD80);
 // Round 632 (this lane) re-measured the body below: 86.66% / 1092 bytes / 273 insns = retail's EXACT size, 178 differing lines. Residuals (a) (the four-load group and the addu order) and (b) (the out.vy/nFlagMask entry-block stores) are unchanged and still untried as a group.
 // Round 632 MEASURED (b)'s first half: deleting 'out.vy = 0;' from the body is 87.78% / 1072 bytes / 268 insns - i.e. retail's out.vy store DOES exist in source somewhere and is worth 20 bytes (one sh plus the frame/save shift it drags), so the size-exact body must keep it; (b)'s guess that out.vy is never written is WRONG, do not delete that line again.
 // Frame 0x78 against retail's 0x80, the narrow (pActor->position.vx >> 16) << 16 reload and the third moveModified polarity test are as noted above; all three measured twice before.
+// Round 646 (this lane): new best 87.09% / 1092 bytes / 273 insns (retail's exact size and insn count), 174 differing lines (was 86.66 / 178). Two changes from the shape below: (1) `nPosX = pActor->position.vx;` as a source local and using it in both the out.vx sum and the nPos x half - this is what removes the narrow `lh 34(s8); sll 16` and gives retail's full-word `sra 16; sll 16` (the parked body's item 2), for free: the local's second use keeps the SI load alive so combine cannot replace it with a halfword load; (2) the two zero stores (nFlagMask, out.vy) sit between the nPos computation and the out.vz sum, which keeps the pos.vz/mov.vz reloads retail has (moving them after out.vz drops both reloads and the function to 1076 bytes / 88.03%, and moving them before nPos gives 1076 as well). Still open: the entry block's four position/moveModified loads - retail issues all four before the out.vx store and computes nRef's z sum from them, ours loads the z pair after the store (register/order permutation only, same instruction multiset), and the phantom 8-byte frame slot at 0x50 (frame 0x78 vs retail's 0x80; verified again this round that it is the only size gap left).
+INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007D3D4);
+
+/* Best: 87.09% / 1092 bytes / 273 insns = retail's exact size and insn count. */
 /*
 s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex, s32* pYMax) {
     FieldWalkmeshTriangleRecord* pTri;
@@ -2458,6 +2475,7 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     s32 nSavedTri;
     s32 nStep;
     s32 nY;
+    s32 nPosX;
     s32 i;
 
     nTri = pActor->walkmeshTriIds[nSetIndex];
@@ -2467,11 +2485,12 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
         return -1;
     }
 
-    out.vx = (pActor->position.vx + pActor->moveModified.vx) >> 16;
+    nPosX = pActor->position.vx;
+    out.vx = (nPosX + pActor->moveModified.vx) >> 16;
     nRef = (out.vx << 16) + ((pActor->position.vz + pActor->moveModified.vz) >> 16);
+    nPos = ((nPosX >> 16) << 16) + (pActor->position.vz >> 16);
     nFlagMask = 0;
     out.vy = 0;
-    nPos = ((pActor->position.vx >> 16) << 16) + (pActor->position.vz >> 16);
     out.vz = (pActor->position.vz + pActor->moveModified.vz) >> 16;
     if (!((pActor->flags >> (nSetIndex + 3)) & 1)) {
         nFlagMask = -(g_FieldPartyMoveInProgress < 1);
@@ -2562,8 +2581,8 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     *pY = nY;
     FieldSetRangeByDelta(pY, pYMax, nStep);
     return 0;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007D3D4);
+}
+*/
 
 
 
