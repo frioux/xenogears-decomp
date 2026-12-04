@@ -264,6 +264,34 @@ void FieldTextBoxSetPortraitQuad(POLY_FT4* pPoly, int x, int y, int width, int h
 // pSprites[n].x0, so gcc folds n*0x14 into the store's immediate.
 // Presets screened today on the live body: gcc-2.7.2-cdk 60.7, gcc-2.6.0 79.79,
 // -G0 compile-failed (mixed declarations) - Default stays the unit's compiler.
+// PARKED round 634: 81.17%, 2988 bytes (retail 3148), 747 insns (retail 787), frame 0x78
+// (retail 0xA8, vars 56 against 104). NEW BEST shape this round, and it is the borders block.
+// The eight frame sprites live in the flattened context arrays, and the one-dimensional spelling
+// g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + n] makes gcc re-expand MULT 20*(ctx*10+n)
+// per piece (a six-instruction sll/addu chain, seven at some pieces): 81.03, 3236 bytes, 809 insns,
+// 752 differing lines. Addressing the same bytes through a two-dimensional view,
+// ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][n], makes the multiply distributable
+// into 200*ctx plus an immediate 20*n: 81.17, 2988 bytes, 747 insns, 628 differing lines (best).
+// The cast has to stay INLINE: hoisting it into a local pointer, e.g.
+// SPRT *pSprites = g_FieldTextBoxes[index].borders.sprites1 + ctx * 10, is byte-identical whether
+// the local is a plain SPRT* or a SPRT(*)[10], and both fold the symbol and the index into one
+// register: 79.91, 2936 bytes, 734 insns.
+// NAMED RESIDUAL: retail's eighteen sprite stores are symbol-immediate and three instructions each,
+// lui at,%hi(g_FieldTextBoxes + 0x1F4 + n*0x14) / addu at,at,base / sh %lo(g_FieldTextBoxes + ...)(at),
+// with base (a1) = ctx*200 (t2, computed once) + index*0x498 (a2) and NO symbol in any register.
+// This body keeps sym+0xFC+index*0x498 in a register and adds ctx*200+0xF0 to a second, so every
+// store is two instructions off(reg) and the symbol never re-forms: 18 instructions lost, which
+// plus the 22 the piece chains added is the whole deficit. Retail's flags load uses the pure
+// index register (lhu g_FieldTextBoxes+0x40C(a2)), which this body now also does.
+// Unchanged from earlier rounds: the box stride index*0x498 is computed into $t0 here and $a2 in
+// retail at instruction 11 (retail's dead incoming index register) and every later temp shifts by
+// one name; the frame is 0x78 against retail's 0xA8 with retail's 48 extra bytes at 0x48..0x7F
+// above every used local (rect 0x18, ctx 0x20, x 0x28, y 0x30, w 0x38, h 0x40), i.e. spill slots
+// from pseudos retail spilled and rematerialised (levers.md j-an-expand-time-slot-is-always-the-lowest
+// and j-the-frame-and-the-slot-offsets). Preset is right: 2.6.0 79.79, cdk 60.7, -O3 63.2, -O1 35.7.
+// Dead spellings, all measured: one-dimensional flattened index 81.03 / 3236 / 809; local 2-D pointer
+// 79.91 / 2936 / 734; per-sub-struct pointer locals 56.13; walking pointers for the four border arrays
+// 61.54; a dead u_long scratch[12] for the frame 68.34; s16 x/y/w/h 61.04.
 /*
 void func_8007E1C0(u_long* pOt, int ctx, int index, u_long primAddr) {
     s32 x;
@@ -348,29 +376,29 @@ void func_8007E1C0(u_long* pOt, int ctx, int index, u_long primAddr) {
 
     // Stores are grouped by value, not by piece: the original computes each
     // edge coordinate once and writes every piece that shares it.
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 0].x0 = x - 8;
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 0].y0 = y - 7;
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 2].y0 = y - 7;
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 4].x0 = x - 8;
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 2].x0 = x + w - 8;
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 6].x0 = x + w - 8;
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 3].x0 = x - 8;
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 1].x0 = x + w - 8;
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 4].y0 = y + h - 9;
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 6].y0 = y + h - 9;
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 3].y0 = y + 9;
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 1].y0 = y + 9;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][0].x0 = x - 8;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][0].y0 = y - 7;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][2].y0 = y - 7;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][4].x0 = x - 8;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][2].x0 = x + w - 8;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][6].x0 = x + w - 8;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][3].x0 = x - 8;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][1].x0 = x + w - 8;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][4].y0 = y + h - 9;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][6].y0 = y + h - 9;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][3].y0 = y + 9;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][1].y0 = y + 9;
     if (pieceHeight < 0) {
         pieceHeight = 0;
     }
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 3].h = pieceHeight;
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 1].h = pieceHeight;
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 5].y0 = y - 7;
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 5].x0 = x + 8;
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 7].x0 = x + 8;
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 7].y0 = y + h - 9;
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 5].w = w - 0x10;
-    g_FieldTextBoxes[index].borders.sprites1[ctx * 10 + 7].w = w - 0x10;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][3].h = pieceHeight;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][1].h = pieceHeight;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][5].y0 = y - 7;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][5].x0 = x + 8;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][7].x0 = x + 8;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][7].y0 = y + h - 9;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][5].w = w - 0x10;
+    ((SPRT(*)[10])g_FieldTextBoxes[index].borders.sprites1)[ctx][7].w = w - 0x10;
 
     if (!(g_FieldTextBoxes[index].flags & 0x40)) {
         for (i = 0; i < 8; i++) {
@@ -434,6 +462,8 @@ void func_8007E1C0(u_long* pOt, int ctx, int index, u_long primAddr) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007E1C0);
+
+
 
 
 
