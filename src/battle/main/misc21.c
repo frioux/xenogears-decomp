@@ -2071,6 +2071,11 @@ s32 BattleFreeBlock(BattleBlockPool* pPool, BattleBlock* pBlock) {
 //    both loads keep a nop, same as the round-583 note with the shared pseudo, so that axis
 //    is closed either way). Still open on every body: the fill and free arms are now two
 //    pseudos but retail's fill also differs in nothing else.
+// Round 668: this body is 97.78 percent, 720 bytes / 180 insns = retail s EXACT size and count, with FOUR differing lines. Parked instead of the older 98.64 body (712 bytes / 178 insns, 8 bytes SHORT, unlinkable): this one is one statement position from retail.
+// Body: an `opcode` temp read AFTER sb inUse and BEFORE sb flags, stores tag-then-opcode.
+// What it buys: the opcode load is pinned below sb v0,0(v1) by a WAR on $v0 (retail s own register) and cannot be SINKED across a store while the store cannot be hoisted above it, so the emitted order is the RTL order; both loads now sit in retail s slots.
+// ONLY RESIDUAL, both fills: the opcode load is one slot early - retail has sb inUse / sb flags / lbu v0 / lbu t0 / nop / sb t0 / sb v0, this body sb inUse / lbu v0 / sb flags / lbu t0 / nop / sb t0 / sb v0.
+// Measured DEAD this round, do not redo: the load statement placed after the flags store (retail s own slot) is copy-propagated into the opcode store and collapses to the 712 four-insn fill - three spellings (u8 temp, u32 temp, tag store between the load and its use); the load statement before sb inUse gives 720/180 but in $a0 a slot early the other way (97.72); an empty do-while around the flags store (712, and it moves pPool into $s5); the tag-as-temp pair (folds to 712); temp plus inline tag store (728/182).
 /*
 s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, BattleTagArg tagArg) {
     BattleBlock* pBlock;
@@ -2083,6 +2088,7 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
     u16 endFrame;
     u8* pTable;
     u8* pBytes;
+    u8 opcode;
     mem_addr pValue;
     s32 i;
 
@@ -2125,9 +2131,10 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
             }
             if (pBlock != NULL) {
                 pBlock->inUse = 1;
+                opcode = pBytes[0];
                 pBlock->flags = flags;
-                pBlock->opcode = pBytes[0];
                 pBlock->tag = tagArg.tag;
+                pBlock->opcode = opcode;
                 pValue = (mem_addr)(pTable + pFrame[0]);
                 pBlock->curFrame = 0;
                 pBlock->endFrame = endFrame;
@@ -2156,9 +2163,10 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
             }
             if (pBlock != NULL) {
                 pBlock->inUse = 1;
+                opcode = pBytes[1];
                 pBlock->flags = flags;
-                pBlock->opcode = pBytes[1];
                 pBlock->tag = tagArg.tag;
+                pBlock->opcode = opcode;
                 pValue = (mem_addr)(pTable + pFrame[0]);
                 pBlock->curFrame = 0;
                 pBlock->endFrame = endFrame;
@@ -2180,6 +2188,8 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
     return 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2434);
+
+
 
 
 
