@@ -326,16 +326,17 @@ void BattleMarkSlotAndQueueIfAllMarked(void) {
 
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088BFC);
 
-/* Not attempted. The original starts with a dead `lb $t0,0x52C4($zero)` (a read
-   of RAM address 0x52C4, which has no symbol in symbol_addrs or
-   undefined_syms_auto and is never used again); the rest is
-   `D_800927F0 = Vsync(1)`. No C statement produces that dead load, so the stub
-   is probably not convertible as a single function.
-   Round 42: the dead word is 0x800852C4, i.e. the address of func_800852C4, and
-   func_80088E90 reads this label as an array of pointers through
-   %lo(func_80088BFC)($at). So 0x80088BFC is a pointer datum whose code starts at
-   +4; our build cannot define it (the bytes come from splat's asm range, and the
-   file already has an extern u8 func_80088BFC[] for the reader above). */
+/* DATUM: the label is an array of pointers, not a function, so this stub cannot
+   become C. Retail's first word is 0x800852C4 = &func_800852C4 (file 0x1910C);
+   the code starts at +4 and is `D_800927F0 = Vsync(1)` (10 insns), the
+   DrawSyncCallback that BattleInitGraphics installs below. func_80088E90 reads
+   the label as a pointer array (%lo(func_80088BFC)(%at) indexed by D_80050618)
+   and BattleInitGraphics takes its address plus 4. No C statement emits that
+   word inside a code range, and splat will not split the span: a symbol at
+   0x80088C00 comes out as a nested glabel inside this stub's .s (measured round
+   649 with func_80088C00 in symbol_addrs; battling.bin stayed byte-identical),
+   so the +4 function cannot become its own unit without a config/battling.yaml
+   subsegment split. Leave it as an INCLUDE_ASM stub. */
 
 void BattleDebugScrollHeapDump(void) {
     u16 buttons;
