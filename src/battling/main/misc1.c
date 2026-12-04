@@ -494,6 +494,16 @@ extern s32 BattleRunBattleEndCommand(s32 mode);
 // Tooling note: a `//` note containing 'asm/' + '*' + '/matchings' makes permute.py's comment
 // stripper eat everything down to the next real star-slash, so it reported "neither defined
 // nor INCLUDE_ASM'd" while this body was live; the star was removed from that note.
+// 99.92% / 1704 bytes = retail's exact size / 426 insns, re-measured round 640; only case 29's register pair differs (check_bin: 4 words, 0x800715F0-0x80071604).
+// ROUND 640 re-confirmed the -dl diagnosis and measured three more knobs dead on this body, all
+// 1704 bytes / 426 insns: the const's TYPE (s16 or u16 block local in case 29, byte-identical at
+// 99.92 - the dump shows the same '(reg/v 76) = const 1' with two arm uses against the arm's
+// block-local '(reg 237) = mem(216(pActor))', and local-alloc runs first so the load takes $v0
+// whatever the source says); fetching the opcode byte through the shared `pScript` local, 99.78
+// (it moves the cursor pointer to $a0); and the two arms written in the INVERTED source order
+// ('== 0' arm first), 99.31 - the load is STILL $v0 and the const STILL $v1, so block order is not
+// the knob either. Permuter re-run on this exact body: PERMUTER_NONE base=25 best=25, 642
+// iterations, 4 min. No new best in any of the five runs.
 /*
 int func_8007107C(void) {
     BattleState* pActor;
@@ -750,6 +760,8 @@ int func_8007107C(void) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc1", func_8007107C);
+
+
 
 
 
