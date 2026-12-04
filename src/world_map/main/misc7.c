@@ -166,6 +166,11 @@ extern s32 g_WorldMapCameraTargetZ;
 extern s32 g_WorldMapScrollTargetX;
 extern s32 g_WorldMapScrollTargetY;
 extern s32 g_WorldMapScrollTargetZ;
+// The scroll target is an x/y/z triple (0x8009D55C). A function that keeps the X word's
+// address in a register across calls has to read it through an array-typed alias: the
+// scalar `&g_WorldMapScrollTargetX` is folded back into each access (cc1_probe.sh: scalar
+// alias -> $a0, array alias -> $s0).
+extern s32 g_WorldMapScrollTargetWords[] __asm__("g_WorldMapScrollTargetX");
 extern s32 g_WorldMapFadeLevel;
 extern s32 g_WorldMapCameraHeight;
 extern s32 g_WorldMapRotationMatrixValid;
@@ -1425,11 +1430,25 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
 // NEW this round, the mechanism behind the s0/s1 mirror is located: retail's $s0 is a local_alloc pseudo whose three uses (lw / sw / move into a0) sit in case 11's block across two jals, i.e. retail's source formed the scroll-target pointer INSIDE case 11 and local_alloc took $s0 for it, which then forces pSlot to $s1 and the 0x1F800000 constant to $s2. Assigning pScrollTargetX inside case 11 measures 76.56% / 1680 bytes / 420 insns both at the arm head and immediately before its first use, and the generated .s shows why: gcc rematerialises all three uses (lw $4,sym, sw $2,sym, la $4,sym) instead of holding a saved register, so local_alloc never takes $s0 and pSlot keeps it. A C pointer local assigned from &global is rematerialisable to this cc1; retail's $s0 must come from a pseudo it could not rematerialise. So the s0/s1 swap is not reachable by moving the assignment, and every other residual (which block each per-arm constant is materialised in, which register holds it) follows from the mirrored pseudo numbers.
 // Preset screen this round: cdk 76.32, gcc-2.6.0 80.25, -O3 fails to compile - the unit preset is right.
 // The 4-byte size gap is one instruction: retail's sched2 fills the case 5/7/9 ViewRotationY load delay slot with the Z constant's lui (mine emits nop there and materialises that constant at the arm end), so the size gap and the sched residue are the same fact.
+// Round 634: the round-623 conclusion is WRONG in one word - what cc1 folded was the SCALAR alias, not
+// the block scope. `s32 *p = &g_WorldMapScrollTargetX;` folds; an ARRAY-typed alias of the same object
+// does not: `extern s32 g_WorldMapScrollTargetWords[] __asm__("g_WorldMapScrollTargetX");` with
+// `case 11: { s32 *pScrollTargetX = g_WorldMapScrollTargetWords; ... }` (block-scoped, so local_alloc
+// takes it before global_alloc) reproduces retail's whole callee-saved map - $s1 pSlot, $s0 the
+// scroll-target address, $s2 the 0x1F800000 base - and 81.29% / 1680 bytes / 420 insns (retail 1672 /
+// 418) with the differing lines down from 422 to 259. cc1_probe on this unit: scalar alias -> `$a0`
+// (folded, no saved register), array alias and `&g_Triple.x` -> `la $16` ($s0).
+// WHAT IS LEFT (one residual, five copies): the rotation arms (5/7/9/10, plus 1's camera block)
+// materialise their 3-4 constants at the arm END where retail hoists them to the arm HEAD - retail keeps
+// ScrollTargetX's constant in $a1 and CameraHeight's in $a0 live across the whole rotation block and
+// materialises the Z constant's `lui` in the ViewRotationY load delay slot (that lui is the missing
+// instruction). Measured and REJECTED this round: moving the scroll-target/pos store group to the head
+// of cases 5/7/9/10 gives 75.27% / 1556 bytes / 389 insns - gcc cross-jumps the arms and 29
+// instructions vanish, so the site of the store group is not the knob on its own.
 /*
 s32 func_800828DC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
     u8 *pScratch = (u8 *)0x1F800000;
-    s32 *pScrollTargetX;
     s16 request;
     s32 shake;
 
@@ -1594,7 +1613,6 @@ s32 func_800828DC(s32 index) {
         WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
                       (u16 *)&g_WorldMapCameraRot);
     }
-    pScrollTargetX = &g_WorldMapScrollTargetX;
     switch (pSlot->state) {
     case 1:
         pSlot->unk50 = WorldMapApproachValue(pSlot->unk50, 0xFFFE0000, 0x5D17);
@@ -1624,7 +1642,9 @@ s32 func_800828DC(s32 index) {
         pSlot->unk50 = WorldMapApproachValue(pSlot->unk50, 0x50000, 0x2000);
         pSlot->unk54 = WorldMapApproachValue(pSlot->unk54, 0x10000, 0x8000);
         break;
-    case 11:
+    case 11: {
+        s32 *pScrollTargetX = g_WorldMapScrollTargetWords;
+
         pSlot->unk50 = WorldMapApproachValue(pSlot->unk50, 0xFFF80000, 0x2400);
         pSlot->unk54 = WorldMapApproachValue(pSlot->unk54, 0x2C0000, 0x2C00);
         pSlot->unk5C = WorldMapApproachValue(pSlot->unk5C, 0x100000, -0x3200);
@@ -1633,6 +1653,7 @@ s32 func_800828DC(s32 index) {
         g_WorldMapScrollTargetZ = WorldMapApproachValue(g_WorldMapScrollTargetZ, 0x01C8A000, -0x2A00);
         WorldMapWrapPosition(pScrollTargetX);
         break;
+    }
     case 0:
     default:
         break;
@@ -1647,6 +1668,8 @@ s32 func_800828DC(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800828DC);
+
+
 
 
 
