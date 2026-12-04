@@ -4513,14 +4513,18 @@ typedef struct {
 Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* pRows, s16 x0, s16 y0,
                      s16 colour0, s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth, u32 argHeight,
                      s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(u_short, s16, s16));
-// objdiff 97.61%, 378 instructions and 1512 bytes = retail exactly, frame 0x88 =
-// retail. The body's shape is settled and nothing below changes an instruction count;
-// three named residuals are left:
-// (a) case 2 reads every field of the arm through `a1`, which retail reaches with
-//     `move a1,s0` in the delay slot of the `unk5 != 0` test: a second pseudo this
-//     compiler keeps and cannot be talked into. Writing `pCommand = pCmd` at the top of
-//     the arm is coalesced back to s0, and reloading `pModel->pScriptCursor` would emit
-//     a `lw` where retail reuses s0. 16 lines of the diff sit here.
+// objdiff 97.66%, 378 instructions and 1512 bytes = retail exactly, frame 0x88 =
+// retail. Two named residuals are left:
+// (a) CLOSED in round 667 (97.61 -> 97.66 at retail's exact size): case 2 reads every
+//     field of the arm through `a1`, which retail reaches with `move a1,s0` in the delay
+//     slot of the `unk5 != 0` test. The copy is a SECOND POINTER VARIABLE assigned as the
+//     FIRST STATEMENT of case 2's `unk4 != 0` block (`pJointCommand = pCmd;`), and it
+//     must not be case 8's `pCommand`: one variable assigned in both cases is ONE pseudo
+//     whose live range crosses the loop's calls, so it takes a callee-saved register,
+//     costs 4 instructions and mirrors the body (96.64-96.74). Assigned as the first
+//     statement of the `index < 2` block instead it also costs 4 instructions (the two
+//     index reloads come back, 96.64). At the top of the `unk4 != 0` block the copy is
+//     caller-saved, reorg drops it in the beqz delay slot, and every size matches.
 // (b) the 2nd and 3rd of the three D_801E8644 stores: retail has `addu v1,a0,v1` and
 //     `addu a0,a0,v0` (base first) where this build has both index-first, and the 1st
 //     store matches in both, so retail's own two spellings of one expression differ.
@@ -4573,6 +4577,13 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
 // Levers that name this exact wall: e-a-second-copy-between-two-callee-saved-pseudos-cannot-exist and
 // e-a-copy-whose-source-is-a-param-is-reachable - (a) is the "both ends callee-saved without being merged" case, so
 // read those two before briefing this function again.
+// PARKED 97.66%: see the note above; remaining is residual (b) the 2nd and 3rd
+// D_801E8644 stores' addu operand order (retail base-first, ours index-first; the u8-cast
+// and pScale-local spellings measured byte-identical) and residual (c) the case-8 header's
+// s4/s5 callee-saved mirror (retail flag in s5, savedIndex in s4), whose load order and
+// li hoisting follow it and are not source-controlled (moving the volatile read measures
+// byte-identical). Below 99%, so no permuter run.
+/*
 void func_801E5D44(Model* pModel, s32 arg1, s32 arg2) {
     ModelScriptCommand* pCmd;
     ModelScriptCommand* pCommand;
@@ -4729,7 +4740,9 @@ void func_801E5D44(Model* pModel, s32 arg1, s32 arg2) {
     pModel->frame = 0;
     pModel->commandIndex = 0;
     pModel->pScriptCursor = pModel->pScriptStart;
-}
+}*/
+INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E5D44);
+
 
 
 
