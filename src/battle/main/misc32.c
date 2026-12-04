@@ -793,6 +793,10 @@ extern void BattleStepEffectColorFadeFromBase(Misc32Task *pTask);
 // so it is not a preset question. Permuter twice (rounds 516, 490-era): base=70 best=70 PERMUTER_NONE.
 // The one spelling that reaches 97.60 - reading the pointer back out of pTask->timerEntry.unk4 as the
 // call argument - is NOT the original code (retail has 'move a0,s0', not a load).
+// round 643: un-parked and re-measured on XenoBattleTailCdk0: 91.60% / 100 bytes / 25 insns, unchanged
+// from the note below; the arm's stores still land on $a0. One further spelling measured this round:
+// initialising the constant at its declaration ('s32 nextTimer = 0x10;' before the call) - 91.60,
+// byte-identical, so it stays assigned after the call.
 /*
 void func_800BDC14(Misc32Task *pTask) {
     s32 nextTimer;
