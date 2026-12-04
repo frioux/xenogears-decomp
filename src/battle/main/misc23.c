@@ -1913,6 +1913,12 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A9FF0);
    sites - "lw $2,0($16) / lw $2,4($3) / beq $2,$0" - under this same cc1, so no
    amount of respelling the site can hand that compare qty $a1; it was decided
    earlier in the function. Park on this shape.
+   Round 649 (re-un-parked and re-measured; body compiles, not a stale object):
+   99.90 again, 816 bytes = retail exact, 204/204 insns, and the only residual is the
+   two dead-load compare registers (lw a1,4(v0)/beqz a1 vs lw v0,4(v0)/beqz v0). Twin
+   reachability re-confirmed at LibGearFreeModel 0x801E8104/0x801E816C. levers.md entry
+   l-a-volatile-pointer-to-pointer-forces-a-reload-of-every-element-read classes this as
+   park-after-one-run; 20 spellings and 3 permuter runs already agree. Re-parked.
 */
 /*
 void func_800A9FF0(s32 arg0) {
