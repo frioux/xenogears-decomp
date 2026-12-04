@@ -1867,6 +1867,19 @@ extern u8 D_80092864;
 //   block move as two 16-byte iterations plus an 8-byte tail), `-0x8000` into the
 //   CLUT's STP bit is signed because retail is addiu, and retail forms every copy's
 //   addresses in a callee-saved register hoisted across the preceding call.
+// ROUND 633 (park lane): re-unparked and re-measured the body below live at 86.50% /
+//   1344 bytes / 336 insns (retail 1348 / 337) - the note above is still accurate.
+//   Two spellings measured this lane, both worse, do not repeat:
+//   - pBar local removed entirely (Misc10SetXY1(&D_80095698[8],...) plus subscript
+//     copies): 85.02% / 1340 / 335. Without the hoisted &[8] quantity the LoadImage
+//     delay slot takes a different base and two more copies lose their pointer.
+//   - pBar base retargeted to &D_80095698[4] (retail's s2 value: the address retail
+//     hoists into the LoadImage delay slot), used for the XY1 call as pBar + 4 and for
+//     the first copy as 'D_80095698[5] = *pBar': 84.69% / 1344 / 336 - it does move
+//     the delay slot to &[4] but pushes pArchive/pBar the other way.
+//   The residual is still the one thing the note above names: the callee-saved
+//   hand-out (ours pArchive s2 / pBar s3, retail s3 / s2) and the three tail copies'
+//   source-dest rotation, one instruction short.
 /*
 void func_800868E0(Misc10TextureArchive* pArchive) {
     TIM_IMAGE tim;
@@ -1938,6 +1951,8 @@ void func_800868E0(Misc10TextureArchive* pArchive) {
     LoadImage(&rect, (u_long*)D_80091814);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800868E0);
+
+
 
 
 
