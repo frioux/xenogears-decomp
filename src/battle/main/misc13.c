@@ -350,14 +350,51 @@ extern s32 BattleUpdateFrame(void);
 // +0x8E88 / +0x8F14 / +0x8F3C ARE entriesBase[i].hp / .unk4 / .unk90 / .unkB8 (pSlot =
 // g_BattleCommandRows - 0x138, and rows + 0x8D4C is entriesBase), so those stores carry no
 // relocation in retail's object and are already reproduced.
+// PARKED 86.42% (1192 bytes / 298 insns; retail 1196 / 299, ONE instruction short). Round 640
+// redo, measured from the 74.97 body:
+// 1. 74.97 -> 85.20: the SWITCH BODY ORDER. The park had the arms in case-value order
+//    (0/5/7/8, 1/9, 2, 3, 10, 11); retail emits them in the order 0/5/7/8, 2, 1/9, 3, 10, 11
+//    (.L8008570C, .L8008583C, .L80085908, .L80085954, .L800859CC, .L80085A18, i.e. not value
+//    order), and cc1 lays case bodies out in SOURCE order while the jump table stays in value
+//    order. Reordering the case labels in the C reproduced retail's block order exactly and
+//    +10.23 points; the jump table is unchanged (built from the sorted case vector), so this
+//    cannot shift the overlay. This run also carried change 2, so the reorder's own share is
+//    not separately measured - it is the change that took the diff from "every branch target
+//    wrong" to "every branch target right", which no allocator edit can do.
+// 2. (in the same run) the two SIGNED arms' store spelling. With
+//    "c = a - d; if (c > 0) hp = c;" (a, d s16) and the direct "if (a - d > 0) hp = a - d;"
+//    gcc emits FOUR loads per arm (lhu+lh of the field and lhu+lh of the row, because the
+//    HImode store expression re-loads its operands zero-extended) and re-forms the %hi/%lo
+//    address twice, at retail's frame 0x58 with 10 saved words: 1220 bytes / 305 insns.
+// 3. back to s32 locals for those two arms (74.97's types, direct spelling kept): 86.42% /
+//    1192 bytes / 298 insns and the frame back to 0x38 with 9 saved - so the frame follows
+//    the arm bodies, not the case reorder.
+// RESIDUAL, named: retail recomputes the difference for the STORE as a separate HImode
+//    expression while the test uses the SImode one, so each of arms 0/5/7/8 (hp), 1/9 (unk4)
+//    and 10 (unk90) carries one extra "subu" and, in the two signed arms, two "move"s that
+//    copy the sign-extended operands to caller-saved regs before the test destroys them
+//    (retail: lh, lh, move a1, subu, blez, move a0, subu, sh - this body: lh, lh, subu, blez,
+//    sh). Arm 10 shows the other face of the same thing: retail re-loads pRow with lhu for
+//    the store and keeps pMeter in v1, where this body reuses the test result. Any spelling
+//    whose store operand is the same SImode expression as the test CSEs into one subu (s32
+//    locals), and any spelling with s16 locals makes both operands re-load (4 loads), so the
+//    HImode-minus form in between is not reachable from C by any of: direct memory operands,
+//    s32 locals, s16 locals, a u16/s16 temp for the value, or the (u16) casts the unsigned
+//    arms use. One instruction short + the ~45 splat reloc names (SECOND-EXCEPTION class:
+//    this body spells the per-word addresses g_BattleSlotEntriesBase + 0/2/4/6/0x90/0x92/
+//    0xB8/0xBC/0xD4 with an addend where the reassembled original names D_800CCD36 and
+//    friends) are what stand between this and a MATCH.
+// Not measured this round: the case reorder on its own (74.97's arm bodies) - runs 2 and 3 are
+//    the only scored bodies after the re-measure, so neither note above is a single-variable
+//    experiment.
 /*
 void func_80085618(u8 arg0) {
     s32 i;
     u16 v;
     u32 u;
     s32 c;
-    s16 a;
-    s16 d;
+    s32 a;
+    s32 d;
     u16 *pRow;
     u16 *pRows;
     u16 *pMeter;
@@ -387,9 +424,8 @@ void func_80085618(u8 arg0) {
             if (pRec[i * 0x1C] == 0) {
                 a = g_BattleSlotEntriesBase[i].hp;
                 d = ((s16 *)pRow)[i];
-                c = a - d;
-                if (c > 0) {
-                    g_BattleSlotEntriesBase[i].hp = c;
+                if (a - d > 0) {
+                    g_BattleSlotEntriesBase[i].hp = a - d;
                 } else {
                     g_BattleSlotEntriesBase[i].hp = 0;
                     *(u16 *)((u8 *)pRows + 0x900) |= BattleSlotBitMask(i);
@@ -414,17 +450,6 @@ void func_80085618(u8 arg0) {
             }
             g_BattleCommandQueue[i + 0x2EB] = 1;
             break;
-        case 1:
-        case 9:
-            a = g_BattleSlotEntriesBase[i].unk4;
-            d = ((s16 *)pRow)[i];
-            c = a - d;
-            if (c > 0) {
-                g_BattleSlotEntriesBase[i].unk4 = c;
-            } else {
-                g_BattleSlotEntriesBase[i].unk4 = 0;
-            }
-            break;
         case 2:
             if ((pRec[i * 0x1C] != 0) && (g_BattleSlotCurveRunning == 0)) {
                 u = g_BattleSlotEntriesBase[i].unkB8 + pRow[i];
@@ -440,6 +465,16 @@ void func_80085618(u8 arg0) {
                 }
             }
             g_BattleCommandQueue[i + 0x2EB] = 1;
+            break;
+        case 1:
+        case 9:
+            a = g_BattleSlotEntriesBase[i].unk4;
+            d = ((s16 *)pRow)[i];
+            if (a - d > 0) {
+                g_BattleSlotEntriesBase[i].unk4 = a - d;
+            } else {
+                g_BattleSlotEntriesBase[i].unk4 = 0;
+            }
             break;
         case 3:
             if ((pRec[i * 0x1C] == 0) || (g_BattleSlotCurveRunning != 0)) {
@@ -470,6 +505,8 @@ void func_80085618(u8 arg0) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
+
+
 
 
 
