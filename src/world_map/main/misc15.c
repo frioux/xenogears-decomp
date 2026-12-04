@@ -399,6 +399,17 @@ extern s16 D_8009C818;
 // Measured, no better (this round): both 0x1F800048 uses written as literal casts
 // instead of the pScratch local - byte-identical to the local form (96.17, same 22
 // differing lines), i.e. cc1 still places the call-argument constant after the copy.
+// Also measured, no better (round 643): with the nine loads written in RETAIL's order
+// (0x10,0x14,0x18 / 0x20,0x24,0x28 / 0x30,0x34,0x38) the register run is
+// v0,v1,a0,a1,a2,a3,t0,t1,t2 - i.e. retail's mapping with a0 inserted at the third
+// load - so the statement order of the loads IS retail's and the whole residual is the
+// single a0 ownership decision of the 0x1F800048 call argument (95.39, 40 differing
+// lines; this body's odd m8-first order exists only to push a0 to the second load for
+// a better objdiff number). Copy via a literal cast + a pScratch local for the call
+// argument is again byte-identical to the two-literal form (95.39): cp folds the
+// constant and reload rematerialises it at the call. Wrapping the whole tail in a
+// do { } while (0) makes loop.c hoist every invariant la into the preheader: 83.00,
+// 126 insns. No source spelling gives a0 a live range that starts before the loads.
 // Earlier rounds: pScratch = (MATRIX *)0x1F800048 assigned before the fill and used
 // twice (copy propagation puts the la back after the stores); the negates moved before
 // the fill 86.74; m0 = 0x1F800040 so the negates go through a typed pointer 96.06/96.17;
@@ -461,6 +472,8 @@ void func_80097244(Misc15Frame *p) {
     TransMatrix(pMtx, (VECTOR *)0x1F800000);
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc15", func_80097244);
+
+
 
 
 
