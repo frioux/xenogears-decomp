@@ -532,6 +532,17 @@ extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
 // `pShake = &g_FieldScreenShakeMode;` inside the loop body measured 616 bytes / 154 insns /
 // 90.26 - loop.c does not hoist it back to retail's slot), and two register/delay-slot ties in
 // the anim loop and the player block.
+// PARKED 90.51% (604 bytes against retail's 592, 151 vs 148 insns).
+// ROUND 660: re-unparked and re-measured 90.51% / 604 bytes / 151 insns, unchanged, so this
+// park is still the best. Three more delta-block spellings measured dead on it, all of them
+// trying to get the t[1]/t[2] delta load ABOVE the previous update's `sw` in RTL order (retail's
+// pre-sched2 order must have it there, because sched2 will not cross the store): the three deltas
+// loaded into three separate locals BEFORE the group (82.74% / 612 bytes / 153 insns), three
+// separate locals interleaved one-per-update (83.05% / 612 / 153), and the update written
+// `t[n] = *(volatile s32*)(pShake - K) + t[n]` so expand emits the delta load first (77.82% /
+// 652 / 163 - gcc then also re-forms the actor pointer per block). All three float the loads to
+// the top of the group and buy nothing, so the tie is real: with the delta load in source order
+// after the field load, retail's exact 8-insn block is out of reach.
 /*
 void func_800A24C4(void) {
     u_long unusedFrame[4];
@@ -582,6 +593,8 @@ void func_800A24C4(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A24C4);
+
+
 
 
 
