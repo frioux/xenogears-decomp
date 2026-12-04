@@ -714,6 +714,9 @@ extern void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode
 // Round 578 redo, NEW BEST 93.14 / 580 / 145 (retail 592 / 148; was 92.87). The one lever that moved it is lever 1, a BLOCK BOUNDARY: wrap the BattleSetNodeModelPart call in the first loop as "do { BattleSetNodeModelPart(pPart, pModelPart); } while (0);" (found by a 4-minute permuter run, base 918 -> 893 on its own metric, 93.14 / 580 / 145 confirmed here). It does not touch the spill residual; it fixes the OTHER hunk: retail's 'move s0,v0' (the BattleCreateModelPart result) comes BEFORE 'move a0,s1', and the barrier is what puts it there. Keep it.
 // Still open, unchanged from the note above: the spill pair. Ours keeps pScripts in $s5 and spills the loop-invariant 'pModelData + 0x10' (addiu in the preheader, 0x18(sp)); retail spills pScripts to 0x18(sp) and keeps the model base in $s4, adding 0x10 per iteration. Spellings measured against that this round, all worse: base named as a local in both the typed (ModelFileHeader::modelParts) and u8* forms, 92.23 / 576 / 144 (the named base itself becomes the 0x10(sp) spill and the body loses an instruction); the full permuter-best body of this run (base taken through '&pModelData', a u16* position local, 2*(2*count)) is 90.24 / 596 / 149 in objdiff even though the permuter scored it 867 - its metric and objdiff's fuzzy % disagree on that shape, and the '&local' construct is not source a programmer would write, so it was rejected.
 // The function has 11 long-lived values for 9 callee-saved registers and two must spill; retail's pick is pScripts + pNode and no spelling yet makes gcc pick the same pair.
+// Round 637 redo: re-measured 93.14 / 580 / 145 (retail 592 / 148), unchanged, and read gcc own allocator dump (cc1 -dg on the built .i). The new fact is WHICH value is spilled: pModelData itself DOES get a callee-saved register (dump "81 in 17"), and the spilled pseudo is the DERIVED "pModelData + 0x10" that combine canonicalises out of the address (insn 419 addiu s1,s1,16 + insn 445 sw to 24(sp), reloaded into caller-saved a3 every iteration), where retail has no such pseudo (its +0x10 stays on the index side) and spills pScripts instead. So the two reachable spellings are "derived pseudo spilled" (this body, 580 / 145) and "raw pointer spilled" (the round 523 / 564 index-side forms, 576 / 144, 91-92%): with either, gcc prefers pScripts 7 tail refs to the model-data value, and no spelling reached in rounds 478-637 flips it.
+// Measured dead this round: volatile Misc14ScriptTable *pScripts (forces retail 24(sp) slot and its reloads, 90.94 / 588 / 147); declaration reorder (count/pDesc before pScripts, a different pseudo numbering) is BYTE-IDENTICAL to this park; presets gcc-2.6.0 92.50, 2.7.2-cdk 92.18, -O3 does not compile the unit, -G0 identical 93.14 (the function touches no globals).
+// A do-while barrier cannot move this residual: the spilled set is a global-alloc priority decision over the whole function, not a block-shape one, which is why the BattleSetNodeModelPart barrier bought the move order only. Do not re-route without a compiler whose spill pick differs.
 /*
 Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
     u8 *pModelData = (u8 *)pBlock->pModelData;
@@ -775,6 +778,8 @@ Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
     return pNode;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B38C);
+
+
 
 
 
