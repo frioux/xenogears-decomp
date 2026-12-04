@@ -464,6 +464,13 @@ extern s32 g_WorldMapDrawMode;
 // (3) CALL COUNTS: retail 139 jal vs compile 135 - short 2 x WorldMapInitSpriteGroupSprites and 2 x RotMatrixYXZ, i.e. one [InitSpriteGroupSprites, RotMatrixYXZ, RotMatrixYXZ] group (retail 0x8008FE88 then 0x8008FEC0/0x8008FED0) plus one more InitSpriteGroupSprites. This C body already contains all 17 Init and 14 Rot call sites, so those four are lost inside gcc (cross-jump or dead-code), which means two of my arms are shaped identically where retail's two differ - THAT is the structural residual to chase here, not the allocator. Walk the 17 retail sites (0x8008E90C, E9C4, EA44, EE28, EE44, EF4C, F208, F258, F2DC, F5D0, F630, F8C0, FC38, FE88, 90160, 90404, 90500) against the C's 17 and find the pair gcc merged.
 // (4) One arm's call ORDER is off: retail has WorldMapStartSlot then SoundPlaySoundEffectOnFreePair then WorldMapWrapPosition, the compile WorldMapWrapPosition, DeactivateSpriteGroup, SoundPlaySoundEffectOnFreePair, DeactivateSpriteGroup.
 // Presets re-screened and unchanged (do not re-run): unit flags 65.57, gcc-2.7.2-cdk 57.84, gcc-2.6.0 64.85, -O3 60.15. Keep the three entry-switch copies (merging them measured 64.29 last round).
+// REDO4: best 66.62% (8344 bytes / 2086 insns; retail 8312 / 2078) - three block-boundary barriers bought +1.05 over REDO3's 65.57 and made the frame and the saved-register set match retail:
+//  (a) `do { } while (0);` between the four-word g_WorldMapScrollTargetX copy and `nTmp = g_WorldMapState | 0x4000` (65.98);
+//  (b) one between `nState = nTmp & 0x1FFF` and `g_WorldMapState = nTmp` (66.08) - those two give retail's exact entry order (copy; lhu state; ori; andi; sh), only the lhu of pPlayer->angle is four instructions late;
+//  (c) one between the 0x1F8000A8/AA/AC store group and the InitSpriteGroupSprites(1,...) call in the turnToTarget arm (66.62, +48 bytes). It did NOT break the call merge below, so the merge is not the basic-block boundary: keep the barrier for the size and the score.
+//  FRAME: retail 0x48 = 0x28 args + 8 saved words at 0x28..0x44 (s0-s6, ra); the compile is 0x38 = 0x18 args + the SAME 8 saved words at 0x18..0x34. The saved set matches, so the whole 0x10 gap is retail's outgoing-args area, still unexplained: 5 arguments resolve to 0x18, and retail's 0x28 needs nine arguments or a 0x18-byte by-value argument, while ghidra says no callee takes more than 5.
+//  STRUCTURAL RESIDUAL, located: retail has 17 InitSpriteGroupSprites and 14 RotMatrixYXZ jals, the compile 15 and 12 (a 3-jal group plus 1 Init). Retail keeps two copies of the turn-arm tail, Init at 0x8008FE88 with Rot at 0x8008FEBC/0x8008FED0 and the byte-identical copy whose Init is 0x8008F5D0; the copies differ ONLY in the order of the stores to 0x1F8000A2 (angle) and 0x1F8000A4 (g_WorldMapViewRotationZ[0]), 162-then-164 versus 164-then-162. The C already carries that per-arm order and gcc still shares one copy, with the sprite count a0 as a live-in: case 0x29 stores A0/A2/A4, jumps into case 0x31's copy, which redoes them in A0/A4/A2 order. Next lane: make the two arms differ in something gcc cannot see through (an extra statement between the 0x1F8000A8 group and Init did not do it) - that is 4 jals, about 16 bytes.
+//  ALSO OFF: the compile emits one InitSpriteGroupSprites before WorldMapFindStepDirection in the case-4 region where retail's order is FindStepDirection, GetTilePlaneHeight, Init(2), DeactivateSpriteGroup(1); that is block placement, not a C difference.
 /*
 s32 func_8008E76C(s32 idx) {
     WorldMapPlayer *pPlayer;
@@ -485,8 +492,10 @@ s32 func_8008E76C(s32 idx) {
         if (g_WorldMapQueuedCharacterCount == pPlayer->unk74) {
             WorldMapStartSlot(8, 9);
             *(Quad *)g_WorldMapScrollTargetX = *(Quad *)&pPlayer->x;
+            do { } while (0);
             nTmp = g_GameState.worldMapState | 0x4000;
             nState = nTmp & 0x1FFF;
+            do { } while (0);
             g_GameState.worldMapState = nTmp;
             g_WorldMapPlayerAngle = pPlayer->angle;
             switch (nState) {
@@ -1093,6 +1102,7 @@ s32 func_8008E76C(s32 idx) {
         *(s16 *)0x1F8000A8 = pPlayer->x >> 0xC;
         *(s16 *)0x1F8000AA = pPlayer->y >> 0xC;
         *(s16 *)0x1F8000AC = pPlayer->z >> 0xC;
+        do { } while (0);
         WorldMapInitSpriteGroupSprites(1, (void *)0x1F8000A8, (void *)0x1F8000A0);
         *(s16 *)0x1F8000A0 = -(pPlayer->unk70 >> 0xC);
         *(u16 *)0x1F8000A4 = g_WorldMapViewRotationZ[0];
@@ -1311,6 +1321,10 @@ s32 func_8008E76C(s32 idx) {
     return nRet;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12", func_8008E76C);
+
+
+
+
 
 
 
