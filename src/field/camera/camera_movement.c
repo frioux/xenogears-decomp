@@ -94,7 +94,7 @@ typedef struct {
 } FieldSceneFlagsView;
 extern FieldSceneFlagsView g_SceneFlags __asm__("g_Scene");
 
-void func_8008FC4C(void) {
+void FieldScriptUpdateCameraMode(void) {
     s32 value;
     s16* pMode;
 
