@@ -3505,6 +3505,7 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 // 0x200 on ACTIVE_FLAG (element 0x0), not on status_flags; the script loop's continue test is
 // `active_flag & 0x500`; the `cmd < 0x80` mark at the end sets/clears 0x1000 on active_flag;
 // gateRatio is tested 0xF first and 0x10 second; the envelope loop reads flags once into a local.
+// PARKED 76.28% / 1444 bytes vs retail 1436 (2026 redo lane; the old body was 76.01/1440/246 differing lines).
 /*
 void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
     u8* pScript;
@@ -3525,7 +3526,7 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
     u32 spare[2];
 
     do {
-        if (pElement->active_flag != 0) {
+        if (*(volatile u16*)&pElement->active_flag != 0) {
             if (pElement->fermataDuration == 0) {
                 noteStarted = 0;
                 activeFlags = pElement->active_flag;
@@ -3540,10 +3541,9 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
                         }
                         pElement->status_flags |= SOUND_STATUS_VOLUME_CHANGE;
 
-                        selector = *pScript;
+                        selector = *pScript++;
                         note = *(u8*)&pElement->octave + g_SoundNoteTypePitchOffsets[selector];
                         pElement->nextNote = note;
-                        pScript++;
 
                         length = g_SoundNoteDefaultDurations[selector];
                         if (length == 0) {
