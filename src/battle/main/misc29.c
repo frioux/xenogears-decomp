@@ -261,6 +261,53 @@ extern s32 D_800C35C4[3]; // the offset ApplyMatrixLV rotates, its z jittered pe
 // retail makes one, the pass constants swapped, the z snapshots swapped).
 // park.py unpark leaves the BattleEffectSprite typedef and the D_800C35C4 extern
 // above intact - they are outside the block.
+// ROUND 637 PARK - 92.28% / 1100 bytes / 275 insns (retail's exact size), up from
+// round 601's 90.96. This is the best size-exact body; nothing here is a missing
+// instruction, the whole residual is register naming plus two scheduled blocks.
+// NEW THIS ROUND, all source-visible and worth keeping in any retry:
+//  a) angles.vx = 0 MUST BE WRITTEN AFTER the two rand jitters, i.e. between
+//     'scale += rand() % 64;' and 'angles.vz = angle;'. At the top of that block (round
+//     601's order) the va store is hoisted early and it reads 90.96; moved down 92.25.
+//  b) angles.vy = scale; MUST COME BEFORE angles.vz = angle; in the source. That emits
+//     sh 34(sp) before the RotMatrixZYX jal and leaves sh 36(sp) in the jal delay slot,
+//     which is retail's 0x7664/0x766C pair. 92.25 -> 92.28. a+b are the 1.3 points.
+// RESIDUAL, NAMED, the 108 differing lines:
+//  1) two register pairs swapped, and that is ~100 of the lines: retail pSprite $s2 /
+//     colMask $s1 and rowNext $s4 / colMask+0x10 $s5; this body pSprite $s1 /
+//     colMask $s2 and colMask+0x10 $s4 / rowNext $s5. Every other role is retail's
+//     (pPoly $s0, polyOffset $s3, i $s6, colCoord $s7, col $s8, radius in the 0x48
+//     slot, pWork in the arg slot 0xA0, and the whole slot map 0x48..0x70). pSprite is
+//     created FIRST in the col-loop body and colMask inside the poly loop, yet retail
+//     gives the LATER pseudo the lower register, so creation order is not the rule.
+//  2) the first rand/angles block: retail keeps ratan2's result in $s0 and applies
+//     '+0x600' in the bgez delay slot of the %1024 test, and does the mod as
+//     'addu a0,v1' / bgez / 'addiu a0,v1,0x3FF' / 'sra v0,a0,10'; this body folds
+//     '+0x600' into an addu 6 insns earlier and its mod shape is
+//     'move v1,v0 / bgez / sra v0 / addiu v0,v1,1023 / sra v0'. Same size, different
+//     schedule (this unit runs -fschedule-insns2, so statement order is not the lever).
+// MEASURED DEAD THIS ROUND (do not redo):
+//  - explicit 's32 colMask; s32 colMaskNext;' locals assigned before rowNext: this DOES
+//    flip colMask+0x10 into retail's $s5 and rowNext into $s4 (so the C order of those
+//    two controls which of $s4/$s5 each gets - useful), but colMask stays $s2 against
+//    retail's $s1, and the body scores 91.48 / 100 differing lines. Rejected on
+//    percentage, but it is the one measured handle on the $s4/$s5 half of residual 1.
+//  - 'angle = ratan2(...); angle += 0x600;' as two statements: 92.24 (gcc folds it).
+//  - PERMUTER (4 min, -j 2, from this 92.28 body): PERMUTER_BETTER 1986 -> 1737 moved
+//    'pPoly->v1 = rowCoord;' from last to second in the pass == 0 arm (u0,u1,v0,v1,u2,v2).
+//    It scores objdiff 93.18% but emits 276 insns / 1104 bytes - a load-delay nop appears
+//    after the first lbu - so it is 4 bytes OVER retail and can never link. REJECTED as a
+//    size loss, not a find. It does prove the pass == 0 arm's store order is the knob for
+//    that nop: retail's emission is u0, [lbu], u1, v0, [lbu], u2, v2, j, v1(delay), and
+//    this body's scheduler sinks the lbu instead of filling its slot with sb u1.
+// Earlier history, still true: rowNext assigned LATE (just before the poly loop) keeps
+// radius in the 0x48 slot; pSprite's address is
+// '(u8 *)pWork + blockOffset + (rowBytes + col * 0x7C)'; both row-head arms write
+// unk10, unk14, unk18 in that order; the pass != 0 poly arm puts v0 SECOND; the preset is
+// right (gcc 2.6.0 gives 63.64 here and breaks 20 of the unit's 22 matches, -O3 gives
+// 71.66 and breaks 7); the bodies before round 454 were WRONG CODE (two rand() calls
+// where retail makes one, the pass constants swapped, the z snapshots swapped).
+// park.py unpark leaves the BattleEffectSprite typedef and the D_800C35C4 extern above
+// intact - they are outside the block.
 /*
 BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
     VECTOR vec;
@@ -324,11 +371,11 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
                 pSprite->unk64 = dist / 0x400;
                 angle = ratan2(pSprite->unk14, pSprite->unk10) + 0x600;
                 scale = (dist << 11) / radius - 0x20;
-                angles.vx = 0;
                 angle += rand() % 1024;
                 scale += rand() % 64;
-                angles.vz = angle;
+                angles.vx = 0;
                 angles.vy = scale;
+                angles.vz = angle;
                 RotMatrixZYX(&angles, &matrix);
                 ApplyMatrixLV(&matrix, (VECTOR *)D_800C35C4, (VECTOR *)pSprite->unk68);
                 pSprite->unk78 = 0x70800 - ((rand() % 1600) << 8);
@@ -374,9 +421,10 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
         pass++;
     }
     return pWork;
-}
-*/
+}*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7424);
+
+
 
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7870);
 void BattleClearFlagD2FDC(void) {
