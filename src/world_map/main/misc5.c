@@ -386,6 +386,14 @@ int WorldMapInitActorScrollScale(int idx) {
 // local is byte-identical too. lever.py: sched1 and sched2 are both on in this preset, so a
 // displaced store is the scheduler's judgement given our RTL, and this park's -fno-schedule
 // probes (75.94 / 78.09) already showed retail's order is not the unscheduled RTL order either.
+// ROUND 633: -O3 is BYTE-IDENTICAL to -O2 (84.96) and -O1 is 71.31, so the -O level question is
+// closed alongside the preset screens above; and writing case 5's g_WorldMapRotationMatrixValid
+// store LAST, after both position stores, compiles BYTE-IDENTICALLY to this park's middle
+// position - the store's hoist above both position loads is sched2's, so that cluster's register
+// mirror ($a0/$a1 here against retail's $v1/$a0, retail's constant pair hoisted together while
+// this body's second constant is sunk to first use) is the same wall as the rest. Both rodata
+// tables do land at retail's own +0x30/+0x50 offsets, so no layout residual is left; every
+// remaining row is a store slot or a register name.
 /*
 int func_8007ADD4(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
@@ -507,6 +515,7 @@ int func_8007ADD4(s32 idx) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5", func_8007ADD4);
+
 
 
 int WorldMapSetupGroup4And5ScaledPrims(int idx) {
