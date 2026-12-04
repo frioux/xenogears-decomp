@@ -3785,8 +3785,35 @@ typedef struct {
 // iteration where retail holds it in s6. Those, plus the wholesale saved-register map
 // (retail texX s0, pCur s1, texY s2, texZ s3, pPoints s4, scale s5, rowBase s6,
 // pPointData s7, pPoint fp; this body pCur s2, texZ s0, scale s4, tileX in s0 in the
-// segments loop, rowBase homed at 0x18), are one allocator decision taken differently,
-// not a statement shape: the source this body needs is not yet found.
+// segments loop, rowBase homed at 0x18), are one allocator decision taken differently - but see
+// the round-660 correction below: the allocator difference is a CONSEQUENCE, not the cause.
+// THE RESIDUAL IS *NOT* ALLOCATION - IT IS loop.c DELETING FOUR MULTIPLIES. Retail emits EIGHT
+// `mult`/`mflo` pairs: three in the vector loop, one in the point loop, and FOUR in the two
+// segment k-loops (`mult a1,s0` = rowStep*j and `mult a1,v0` = rowStep*(j+1) at 0x5FB0/0x6028,
+// then `mult s4,s0`/`mult s4,v1` at 0x60F4/0x610C - one of each per k iteration, i.e. recomputed
+// after every SetPolyGT3 call). This body has FOUR (vector + point loops only): its j-loop latch
+// carries two extra `addu $sN,$sN,rowStep` accumulators, so loop.c's combine_givs turned
+// `rowStep*j` and `rowStep*(j+1)` into mult givs and both k-loops emit no multiply at all.
+// That is why the 4-instruction gap is 8 missing mult instructions plus 4 extra ones elsewhere,
+// and why the saved-register maps and the 11-vs-8 call-spill slots differ: retail recomputes
+// texX+uEnd (`addu v1,t2,t3`) and texY+rowStep*(j+1) (`mflo`+`addu v0,a2`) AFTER each call,
+// this body keeps both products live across it. Retail's own register map (texX s0, pCur s1,
+// texY s2, texZ s3, pPoints s4, scale s5, rowBase s6, pSegments s7, pPointData fp; homes 0x10
+// pEntry, 0x18 numSections, 0x20-0x48 tileX..clutY, 0x50-0x78 the six colours, 0x88 tpage,
+// 0x90 rowStep, 0xA0 (s16)uStep, 0xA8 a uStart copy, 0xE0 uStart, 0xE8-0x104 eight call spills)
+// follows from that. A body that keeps retail's four multiplies would very likely land the rest.
+// Round 660 re-measured the parked body at 71.13% (565 of 569 insns, 2260 of 2276 bytes, frame
+// 0x138 vs 0x130) and measured these, all worse or neutral:
+//   564 / 2256 / 70.68 - pCount split into two locals (point loop / segments loop). The shared
+//                        pseudo is NOT the s8 the note above complains about; the long range
+//                        stays because both loops re-derive it from pCur. Dead end.
+//   552 / 2208 / 15.83 - the j-loop written as a backward `goto` (no NOTE_INSN_LOOP_BEG, so
+//                        loop.c skips it): kills the givs, but also every hoist retail has
+//                        (uStart/uEnd/nRow/tpage/clut), 17 instructions short. Too destructive;
+//                        the contradiction is that retail HAS the hoists and NOT the givs.
+// Preset screened on this body: gcc-2.7.2 70.58, gcc-2.7.2-cdk 68.48, -O3 compile-failed
+// against the unit preset's 71.13 - not a preset question.
+// NOT a statement shape: the source this body needs is not yet found.
 /*
 void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
     s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0, u8 green0,
