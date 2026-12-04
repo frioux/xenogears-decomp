@@ -49,6 +49,9 @@ extern void func_80089580(void);
 #define WORLD_MAP_SPRITE_COUNT 512
 #define WORLD_MAP_SPRITES_PER_GROUP 8
 #define WORLD_MAP_TRAIL_ENTRY_COUNT 256
+// Ring length of g_WorldMapTrail, the per-actor trail buffer the party actor pushes its
+// position and angle into every frame (same define as misc11_c.c).
+#define WORLD_MAP_TRAIL_COUNT 32
 // g_WorldMapSpriteSetIds is a list of sprite set ids closed by this value, so the first
 // id is tested against it before the walk.
 #define WORLD_MAP_SPRITE_SET_ID_END (-1)
@@ -1072,14 +1075,14 @@ s32 WorldMapInitPartyActorSlotTrail(s32 index) {
             g_WorldMapScrollTargetX = *(WorldMapVec*)&pActor->x;
             g_WorldMapPlayerAngle = pActor->angle;
         } else {
-            pActor->state = 1;
+            pActor->state = WORLD_MAP_SLOT_STATE_UPDATE;
             pActor->hidden = 1;
         }
         break;
     case 4:
     case 5:
     case 6:
-        pActor->state = 3;
+        pActor->state = WORLD_MAP_SLOT_STATE_IDLE;
         pActor->hidden = 1;
         if (g_GameState.partyMembers[0] != CHARACTER_ID_NONE) {
             g_GameState.gearRide[0] = 1;
@@ -1101,7 +1104,7 @@ s32 WorldMapInitPartyActorSlotTrail(s32 index) {
         break;
     }
     g_WorldMapTrailCursor = 0;
-    for (i = 0, pTrail = g_WorldMapTrail; i < 0x20; i++, pTrail++) {
+    for (i = 0, pTrail = g_WorldMapTrail; i < WORLD_MAP_TRAIL_COUNT; i++, pTrail++) {
         pTrail->vec = *(WorldMapVec*)&pActor->x;
         pTrail->angle = pActor->angle;
     }
@@ -1162,7 +1165,7 @@ s32 WorldMapInitPartyActorSlotFromSavedState(s32 arg0) {
         g_WorldMapTrailCursor = 0;
         pActor->angle = nAngle;
     }
-    for (i = 0, pTrail = g_WorldMapTrail; i < 0x20; i++, pTrail++) {
+    for (i = 0, pTrail = g_WorldMapTrail; i < WORLD_MAP_TRAIL_COUNT; i++, pTrail++) {
         pTrail->vec = *(WorldMapVec*)&pActor->x;
         pTrail->angle = pActor->angle;
     }
