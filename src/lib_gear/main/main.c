@@ -5431,56 +5431,39 @@ extern s32 g_LibGearMeshSlot;
 // Builds a gear model from its archive entry into g_LibGearModels[modelIndex].
 // offsetX..offsetW shift the material records' texture coordinates, and
 // pPosition, when given, places the root joint.
-// Round 624 (redo lane): 98.35 -> 99.11%, 2284 bytes / 571 insns against retail's 2280 / 570,
-// 15 differing lines -> 2 real residuals. Everything else in this body is retail's instruction
-// stream, its register map and its frame (208 bytes). Two findings:
-// (1) THE TAIL SKIP IS ONE `pCur += 2`, NOT A SEVENTH POST-INCREMENT. Retail's func_801E1A14 jal
-//     delay slot holds a single `addiu s2,s2,4` - the last u8 argument's own +2 coalesced with
-//     the 2-byte skip after the call. Writing the sixth u8 read as `*(u8*)pCur` (no ++) and then
-//     `pCur += 2;` after the call makes gcc emit exactly that one addiu; six `*pCur++` reads plus
-//     a separate `pCur++;` give TWO `addiu s2,s2,2` (one before the arg store, one in the slot)
-//     and that single extra instruction was the whole difference there. 98.54 -> 99.11.
-// (2) THE MATERIAL LOOP IS `i++` BETWEEN `pWad++` AND `pEntry++` (a while, not a for). Retail's
-//     loop tail is addiu s6,s6,4 / addiu s4,s4,1 / addiu s0,s0,36 / lbu bound / nop / slt; with
-//     a `for (i = 0; i < n; i++)` and the two pointer increments in the body the giv bump lands
-//     BEFORE i++ and the lbu's load-delay nop disappears (569/2276 at 98.54). Feeding i++ in
-//     source order between the two gives retail's tail instruction for instruction.
-// (3) `pCur += 10` must be the FIRST statement INSIDE the numModelListEntries test: retail has
-//     beqz + nop + addiu s2,s2,0x14 where the pre-test spelling fills the delay slot with the
-//     addiu (that variant is 570 insns = retail's size, 98.54%, but pays for the missing nop
-//     with 4 fewer bytes than this body needs - see RESIDUAL (b)).
-// RESIDUAL, two constructs, and this body is 4 bytes OVER retail so it cannot link as it stands:
-// (a) THE MISSING -4 BYTES: pModel->modelSlot = modelIndex reloads the modelIndex spill as a
-//     WORD, `lw t0,0x50(sp)` + load-delay `nop`, where retail has one `lbu t0,0x50(sp)`. The
-//     slot is an SI spill (prologue `sw $a0,0x50(sp)`) so retail's QI reload out of it means its
-//     RTL still had a subreg at reload time (the same `lbu`-from-a-word-slot that
-//     BattleStepScreenFade gets for `u8field = u8field - s32var`, battle/main/misc26, where the
-//     QI promotion comes from arithmetic on the loaded value). A plain variable assignment, a
-//     `(u8)` cast and a `u8 local` all reload in SI: the u8 local is coalesced away and the cast
-//     is byte-identical. Measured dead this round. Moving the store FIRST in source gets rid of
-//     the nop and the store order wrong (569/2276) - not a lead, the two byte stores lose
-//     retail's 0x22/0x34/0x20 order. Taking the address of the parameter (`*(u8*)&modelIndex`)
-//     does emit lbu but forces modelIndex to a real byte slot and re-lays the WHOLE frame
-//     (200 bytes, 98.37) - that is how we know the mode is a reload decision, not source.
-// (b) the pWad reload `lw s6,0x88(sp)` sits at the top of the preheader block (right after
-//     HeapAlloc returns) where retail has it three instructions later, after the
-//     pModelListEntries store and the pEntry + 0x18 giv: our source statement `pWad = pWadTable`
-//     is before the loop and retail's load is loop.c's preheader hoist, so the two blocks differ
-//     by where the copy was written. Same instruction count, so it costs bytes nothing.
+// Round 668 (park lane): 99.11 -> 99.86%, and for the first time retail's EXACT size
+// (2280 bytes / 570 insns; the round-624 body was 2284 / 571 and could not link). 4 differing
+// lines left, all one construct. Two findings:
+// (1) RESIDUAL (b) OF THE OLD NOTE IS CLOSED: `pWad = pWadTable;` + `pWad++` is not what retail
+//     has. Retail's `lw s6,0x88(sp)` sits at the END of the loop preheader (after the
+//     pModelListEntries store and the pEntry+0x18 giv), which is loop.c's giv-init position, not
+//     a front-end statement's. Writing the wad entry as `pWadTable[i + 2]` (no pWad local, no
+//     pWad++) lets loop.c build that giv itself and the whole hunk lands: 15 -> 13 lines.
+// (2) THE OLD NOTE'S OWN STORE ORDER COST 4 BYTES. With `unk22[0] = 0; doUpdate = 1;
+//     modelSlot = modelIndex;` (retail's byte-store order 0x22/0x34/0x20) the modelIndex reload
+//     lands at its store as `lw t0,0x50(sp)` + load-delay nop = 571 insns. With
+//     `pModel->modelSlot = modelIndex;` FIRST, the load is hoisted to the top of the block (as in
+//     retail) and its delay slot is filled by `li v0,1` - 570 insns, retail's size, 99.86%.
+// RESIDUAL (one construct): retail's load is `lbu t0,0x50(sp)` and its `sb t0,0x20(s3)` is the
+// LAST of the three byte stores; ours is `lw` with that store SECOND. Both differences are what an
+// explicit QI copy produces - `(set (reg:QI t) (mem:QI 0x50(sp)))` hoisted, the dependent store
+// sunk behind the two independent ones - and cse1 folds that copy back into the store's subreg in
+// every spelling tried, which then reloads as an SI word. Measured dead this round: a `u8`
+// local holding modelIndex (coalesced, byte-identical to the old body), `*(u8 *)&modelIndex`
+// (DOES emit lbu, but taking the parameter's address makes it a memory parameter: frame 200
+// instead of 208 with a home slot above the locals, 98.72% / 2280 bytes / 192 differing lines -
+// not a spelling, so it is not rescuable), and 3 min of permuter from this body (1035 iterations,
+// base 304, no candidate better). Presets screened on THIS body: 2.6.0 99.86, 2.7.2 99.09,
+// 2.7.2-cdk 90.43 - the unit's XenoLibraryDiv preset is the right one.
+// Builds a gear model from its archive entry into g_LibGearModels[modelIndex]. offsetX..offsetW
+// shift the material records' texture coordinates; pPosition, when given, places the root joint.
 // Older measurements, still true: gcc-2.6.0 -O3 79.18, -O2 -fschedule-insns 37.2,
-// -fno-delayed-branch 31.9, -fno-schedule-insns2 32.4, gcc-2.7.2 94.98, permuter 4 min / 1325
-// iterations / base 803 with no candidate better than this structure.
-// Re-measured at 99.11% (2284 / 571 against 2280 / 570) and permuted again from this body: 3 min /
-// 883 iterations / base 364, best 364 - the QI reload below is not reachable by a spelling.
-// Round 659 (redo lane): un-parked and re-measured again, 99.11% / 2284 / 571 confirmed from the
-// body below (the note is not stale), 15 differing lines in two residuals: the QI reload (a) and
-// the pWad preheader load position (b). A third permuter run (3 min / 975 iterations / base 364)
-// returned 336, but only by swapping `size = HeapGetNextBlockHeader(...)` ahead of
-// `ModelUnresolvePointers(...)`, which REVERSES retail's call order (Trim, Unresolve, Get - see
-// 0x7C54..0x7C84) and scores 98.91% / 2280 / 570 on objdiff: wrong code, rejected. Its other edit
-// (moving the `s32 count` declaration) is neutral on its own (still 99.11% / 15 lines), so it was
-// reverted too. Residual (a) is the round-624 lever in levers.md
-// [j-a-byte-store-of-a-spilled-parameter-reloads-wide]; leave this shape parked.
+// -fno-delayed-branch 31.9, -fno-schedule-insns2 32.4. Two structural findings from round 624
+// that the body below still depends on: the argument-cursor tail is ONE `pCur += 2` after the
+// call (six `*pCur++` plus a seventh `pCur++` give two addiu), and the material loop is a
+// `while` with `i++` between `pWad`/`pEntry`'s bumps; `pCur += 10` must be the first statement
+// inside the numModelListEntries test.
+// levers.md: a-byte-store-of-a-spilled-parameter-reloads-wide, round 668 counter-case note.
 /*
 void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive* pArchive, u16 offsetX, u16 offsetY, u16 offsetZ, u16 offsetW, SVECTOR* pPosition) {
     Model* pModel;
@@ -5495,7 +5478,6 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     u16* pCur;
     s32 pPool;
     Temp9* pEntry;
-    u32* pWad;
     s32 size;
     s32 i;
     s32 j;
@@ -5650,7 +5632,6 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
         pModel->pModelListEntries = HeapAlloc(pModel->numModelListEntries * sizeof(Temp9), 0x0);
 
         pEntry = pModel->pModelListEntries;
-        pWad = pWadTable;
         i = 0;
         while (i < pModel->numModelListEntries) {
             count = (s16)pCur[0x11];
@@ -5658,7 +5639,7 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
 
             func_801E1A14(
                 pEntry,
-                (void*)pWad[2],
+                (void*)pWadTable[i + 2],
                 *(s16*)pCur++,
                 *(s16*)pCur++,
                 *(s16*)pCur++,
@@ -5687,15 +5668,14 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
                 pEntry->pSections[j].vector.vy = *pCur++;
                 pEntry->pSections[j].vector.vz = *pCur++;
             }
-            pWad++;
             i++;
             pEntry++;
         }
     }
 
+    pModel->modelSlot = modelIndex;
     pModel->unk22[0] = 0;
     pModel->doUpdate = 1;
-    pModel->modelSlot = modelIndex;
 
     if (!(flags & 0x40)) {
         pPool = (s32)&g_LibGearJointObjectPool;
@@ -5721,6 +5701,7 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
 }
 */
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E742C);
+
 
 
 
