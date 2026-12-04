@@ -704,6 +704,22 @@ void MenuFreeGearScreenBuffers(void) {
    rather than on a missing spelling. Fifth permuter run, same body as rounds
    483/546: PERMUTER_NONE base=145 best=145, 1067 iterations in 181 s. Re-measured
    un-parked first: 99.66 percent, 1812 bytes, 453 insns.
+
+   ROUND 637 (redo lane) re-measured un-parked (99.66 percent, 1812 bytes, 453 insns,
+   whole first diff read) and checked the mirror claim mechanically: swapping s1
+   against s2 across the diff's two sides leaves every line equal apart from the
+   switch labels and the jtbl/.rodata reloc, so this body really is retail's
+   instruction stream. Then closed the one lever the earlier rounds left untested
+   here, round 612's non-GTE switch-case barrier: a one-iteration `do { } while (0);`
+   around the ten-statement cluster that ends case 4 (shouldRenderStrings18E0[4] = 1
+   down to the MenuCreateShoulderButtonUi(0, 1) call) is byte-identical at 99.66,
+   because that group is straight-line and has no branch to keep the label - the
+   same reason the epilogue wrap above was dead. Sixth permuter run on the same body
+   (3 min, -j 2): PERMUTER_NONE base=145 best=145, 1154 iterations in 181 s. Treat
+   the pair as closed for good: the 453 emitted instructions pin both refs and both
+   live lengths, the hand-out here is monotone in floor_log2(refs)*refs/live over
+   sixteen allocnos with the dispositions as one ordered pass down $s1..$s7, and
+   retail's single adjacent inversion has no source handle left to turn.
 */
 /*
 u8 func_801E23CC(void) {
