@@ -933,11 +933,12 @@ void BattleDrawSlotStatusPanel(void) {
 // terminator after it is the one that ends the body block below, so this stub's INCLUDE_ASM line
 // must stay BELOW the body block (park.py repark puts it above, which comments the stub out;
 // lint_sources then reports "INCLUDE_ASM is inside a comment", and the function's bytes vanish).
-/*
+ */
 void func_80092298(u8 arg0, u8 *arg1) {
     s32 i;
-    s32 size;
+    s32 column;
     u8 *pCursor;
+    s16 (*pColumns)[2];
 
     for (i = 0; i < 2; i++) {
         SetPolyG4((i + ((BattlePacketPool *)g_BattleGraphicsWork->pPacketPrims)->gouraudQuads));
@@ -976,22 +977,24 @@ void func_80092298(u8 arg0, u8 *arg1) {
         (i + ((BattlePacketPool *)g_BattleGraphicsWork->pPacketPrims)->flatQuads)->x3 = 0;
         (i + ((BattlePacketPool *)g_BattleGraphicsWork->pPacketPrims)->flatQuads)->y3 = 0;
     }
+    column = 0;
+    pColumns = D_800C33C4;
     g_BattleDisplayState->menuColumnPackageCount = 0;
     pCursor = arg1;
-    i = 0;
-    for (; i < 0x10; i++) {
-        if (*pCursor++ == 0xFF) {
-            continue;
-        }
-        g_BattleDisplayState->menuColumnPackageCount += BattleDrawSpritePackage(g_BattleSpriteColumnIds[i],
+scanColumn:
+    if (*pCursor++ != 0xFF) {
+        g_BattleDisplayState->menuColumnPackageCount += BattleDrawSpritePackage(g_BattleSpriteColumnIds[column],
             (u8 *)g_BattleGraphicsWork + (g_BattleDisplayState->menuColumnPackageCount * 0x50 + 0x1E68),
-            D_800C33C4[i][0], D_800C3404[i][0]);
+            (*pColumns)[0], D_800C3404[column][0]);
+    }
+    column++;
+    pColumns++;
+    if (column < 0x10) {
+        goto scanColumn;
     }
     g_BattleDisplayState->menuColumnPrimStart = g_BattlePrimStartIndex[0];
     g_BattleDisplayState->menuColumnPending = 1;
 }
-*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092298);
 
 
 // 86.30% (988 bytes / 247 insns against retail's 1008 / 252), re-measured by un-parking
