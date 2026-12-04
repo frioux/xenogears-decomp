@@ -1051,8 +1051,35 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
 // try_flags.sh: -O3 65.17, -G0 65.17, Default stands. So the lever is still "stop cse from putting
 // a symbolic address in a register", which the contiguous-arg-store cluster triggers first.
 // PARKED 78.69% (round 601): 1796 bytes against retail's 1804, 449 insns against 451, frame 0x70 and vars=40 = retail's. New lever found: a local copy of width (`s32 boxWidth = width;` used at all four width sites) puts width in $fp exactly as retail, 75.55 -> 78.65, and dropping the dead `u_long unusedFrame[2]` the old body needed keeps the frame at 0x70 (78.69). Top and x now both sit in spilled halfword slots like retail. Residual is still the box-base symbol in $s1.
+// Round 659 probe (cc1_probe.sh): THREE adjacent `s32` stores to g_FieldTextBoxes[textBoxIndex]
+// make cse promote `sym+0x88` into a callee-saved register and derive +4/+8/+12 from it; TWO
+// stores, or three/four `short` stores (FieldTextBoxSetRect's shape), stay folded
+// `lui $at,%hi(sym+off)` / `addu $at,$at,idx` / `op %lo(sym+off)($at)`. The promotion is not
+// removable by a barrier, by offset spacing (probe: 0x38/0x3A/0x60/0x62 promotes too) or by a
+// pointer local; three per-word symbols at 0x800C2724/28/2C do remove it.
 // PARKED 78.69% (round 637 re-do lane, re-measured unchanged): 1796 bytes / 449 insns against retail 1804 / 451, frame 0x70 and all ten save slots on retail's offsets, 385 differing lines. Cause is ONE pseudo: gcc cse keeps the box-base symbol in s1 (la s1,g_FieldTextBoxes+136 for the four contiguous s32 arg stores, then s1+4/+8/+12, and a second la s1,g_FieldTextBoxes+24 for the string base) where retail re-forms lui at,%hi(sym+K) + addu at,at,s0 + op per access and forms the string base into a0. With s1 spent every callee-saved above it shifts (retail: s1=textBoxIndex, s2=height, s5=textBoxIndex copy, s6=x, s7=top, fp=width), hence the line count. Measured this round, all worse or identical: the four arg stores as inline (u_char*)g_FieldTextBoxes + textBoxIndex * sizeof(FieldTextBox) + 0x88 casts 77.76 / 1796 / 449; the same through a u_char pointer local 77.13 / 1760 / 440; SystemStringInit first arg as g_FieldTextBoxes[i]._pad instead of the TEXT_BOX_STRING macro is byte-identical 78.69; gcc-2.7.2-cdk 57.75 under try_flags, so Default stands. Measured dead in earlier rounds: do-while barrier between the arg stores 75.40, array-element spelling byte-identical, typed TEXT_BOX_STRING args and stringRef 73.34, pActorData pointer local 75.81 / 1700 / 425, raw byte-offset stores 75.16, typed view struct 73.29, -O3 and -G0 65.17, 2.6.0 71.13. Next idea: a spelling in which each box access stays a plus of a register and a symbolic operand (what retail cc1 emitted) instead of a materialised pointer value; cc1_probe.sh on a four-store snippet is the cheap screen.
+// PARKED 80.84% (round 659 re-do lane): 1788 bytes / 447 insns against retail 1804 / 451, 321
+// differing lines (was 78.69 / 1796 / 449 / 385). ROOT CAUSE FOUND AND REMOVED: gcc cse promotes
+// `g_FieldTextBoxes+0x88` into a callee-saved register when THREE adjacent s32 stores use it, then
+// derives +4/+8/+12 from that base - retail instead keeps every access a folded MEM
+// `lui $at,%hi(sym+off)` / `addu $at,$at,s0` / `op %lo(sym+off)($at)`. cc1_probe.sh shows the
+// threshold is exactly three WORD stores: two word stores, and any number of `short` stores (the
+// matched FieldTextBoxSetRect shape), stay folded, and neither a do-while barrier per statement nor
+// a non-adjacent offset set (0x38/0x3A/0x60/0x62) nor a pointer local avoids the promotion. Giving
+// each of the three words its own symbol (g_FieldTextBoxes+0x8C/0x90/0x94, declared D_800C2724/28/2C
+// here - they need entries in config/symbol_addrs.field.txt before this body can be live) removes
+// the base: only the TEXT_BOX_STRING base `la $18,g_FieldTextBoxes+24` is left, which retail
+// materialises too. What remains is the tail: mine reuses s0 = textBoxIndex*0x498 where retail
+// re-forms the multiply for the positionOffset block, and the frame is 0x68 against retail's 0x70
+// (one saved register short, s7) with the two spilled halfword slots swapped (0x28/0x30).
 /*
+// Per-word views of the box's script-variable words (g_FieldTextBoxes + 0x8C/0x90/0x94): three
+// adjacent s32 stores through ONE symbol make cc1 cse the base into a callee-saved register,
+// which retail does not do, so each word is its own object here.
+extern u8 D_800C2724[];
+extern u8 D_800C2728[];
+extern u8 D_800C272C[];
+
 s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s32 height,
                   s32 curActorIndex, s32 actorIndex, s32 mode, u32 flags, u32 faceFlags) {
     FieldTextBoxAnchor anchor;
@@ -1065,6 +1092,7 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
     s32 i;
     s32 slot;
     s32 boxWidth;
+    u_long unusedFrame[2];
 
     boxWidth = width;
     top = y - FIELD_TEXT_BOX_BORDER_WIDTH;
@@ -1088,10 +1116,10 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
     }
 
     *(s32*)&g_FieldTextBoxes[textBoxIndex]._pad[0x38] = FieldScriptVMGetVariableValue(0x16);
-    *(s32*)&g_FieldTextBoxes[textBoxIndex]._pad[0x3A] = FieldScriptVMGetVariableValue(0x18);
-    *(s32*)&g_FieldTextBoxes[textBoxIndex]._pad[0x3C] = FieldScriptVMGetVariableValue(0x1A);
+    *(s32*)(D_800C2724 + (u32)textBoxIndex * sizeof(FieldTextBox)) = FieldScriptVMGetVariableValue(0x18);
+    *(s32*)(D_800C2728 + (u32)textBoxIndex * sizeof(FieldTextBox)) = FieldScriptVMGetVariableValue(0x1A);
     value = FieldScriptVMGetVariableValue(0x1C);
-    *(s32*)&g_FieldTextBoxes[textBoxIndex]._pad[0x3E] = value;
+    *(s32*)(D_800C272C + (u32)textBoxIndex * sizeof(FieldTextBox)) = value;
     g_FieldTextBoxes[textBoxIndex]._pad[0x40] = value;
 
     if (mode == 2) {
@@ -1171,8 +1199,10 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
         return -1;
     }
     return 0;
-}*/
+}
+*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007F8DC);
+
 
 
 void FieldTextBoxFreeAll(void) {
