@@ -2048,10 +2048,38 @@ typedef struct {
 //    tag store before opcode store (95.71, 728/182, both loads then keep a nop).
 //    The register row that remains: our fill arm holds retail s $v1 in $a1 (retail s free
 //    tail uses $a1, i.e. its fill and free arms are two pseudos; ours coalesce).
+// Round 659: 98.64%, 712 bytes / 178 insns against retail's 720 / 180 - a NEW best off the
+//    round-645 park (97.92). What closed the whole 90-line register row: the FREE arms get
+//    their own variable (pFreed) instead of reusing pBlock. With one shared pBlock, gcc
+//    coalesced the fill arm and the free arm into a single pseudo and every use ran in $a1;
+//    with two variables the fill block is $v1 and the free tail $a1 - retail's exact split.
+//    Store order, addu operand order, frame 0x48, saved set, preheader, both free tails and
+//    the loop tail are all retail's from there.
+//    THE ONLY RESIDUAL, 1 insn / 4 bytes per half: retail's fill is sb inUse / sb flags /
+//    lbu opcode 0(s5) / lbu tag 0x58(sp) / nop / sb tag / sb opcode; this body gets sb/sb /
+//    lbu tag / lbu opcode / sb tag / sb opcode. Both loads are independent and sched2 hoists
+//    the tag load above the opcode load because that hides BOTH load delays (0 nops), while
+//    retail's order leaves the tag load's slot empty (1 nop). Retail's schedule is the worse
+//    one; no C spelling asks for it.
+//    PROOF of that mechanism, in this same TU: the matched sibling BattleSetupSpriteKeyframe-
+//    Objects emits retail's exact 5-insn fill (lbu opcode / lbu tag / nop / sb tag / sb
+//    opcode) - because ITS pBytes is reloaded from a stack slot right before the load, so
+//    hoisting the tag load over it would cost a nop and sched2 leaves the order alone. This
+//    function keeps pBytes in $s5 (retail does too: addiu s5,s1,4 in the beq delay), so the
+//    swap is free and sched2 takes it.
+//    Measured dead this round, do not redo: opcode/tag temps ahead of the stores (copy-
+//    propagated away, byte-identical 712); the opcode temp live ACROSS the two sb stores
+//    (720 / 180 = retail's exact size, but the load lands one insn EARLY, before sb inUse,
+//    and in $a0 not $v0 - 97.72; closest body yet, the shape to build on if that load can be
+//    sunk by one); store order tag-then-opcode with the split pseudo (728 / 182, 96.54 -
+//    both loads keep a nop, same as the round-583 note with the shared pseudo, so that axis
+//    is closed either way). Still open on every body: the fill and free arms are now two
+//    pseudos but retail's fill also differs in nothing else.
 /*
 s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, BattleTagArg tagArg) {
     BattleBlock* pBlock;
     BattleBlock* pLoaded;
+    BattleBlock* pFreed;
     u16 countA;
     u16 limit;
     u16 countB;
@@ -2112,9 +2140,9 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
                 pSprites->p70 = pBlock;
             }
         } else {
-            pBlock = pSprites->p70;
-            if (pBlock != NULL && i != 0 && pBlock->tag != 0xFF) {
-                BattleFreeBlock(pPool, pBlock);
+            pFreed = pSprites->p70;
+            if (pFreed != NULL && i != 0 && pFreed->tag != 0xFF) {
+                BattleFreeBlock(pPool, pFreed);
                 pSprites->p70 = NULL;
             }
         }
@@ -2143,9 +2171,9 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
                 pSprites->p74 = pBlock;
             }
         } else {
-            pBlock = pSprites->p74;
-            if (pBlock != NULL && i != 0 && pBlock->tag != 0xFF) {
-                BattleFreeBlock(pPool, pBlock);
+            pFreed = pSprites->p74;
+            if (pFreed != NULL && i != 0 && pFreed->tag != 0xFF) {
+                BattleFreeBlock(pPool, pFreed);
                 pSprites->p74 = NULL;
             }
         }
@@ -2156,6 +2184,8 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
     return 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2434);
+
+
 
 
 
