@@ -371,6 +371,19 @@ extern RECT g_FieldSpriteSlotRects[5];
 //    Also measured this round: all-pRect with only the memcpy x array-spelled 71.52 / 552 /
 //    138 (gcc folds y and w into -2(s1)/-4(s1) displacements instead of keeping three
 //    registers); inner-array with a pRect store block 69.44 / 592 / 148. No twin in the repo.
+//    ROUND 658 (redo lane, re-measured LIVE at 77.37 / 580 / 145, not stale): four more
+//    measurements, all worse or equal, and one new reading of the residual. (a) the -G0 gap in
+//    the old note was never tested: gcc-2.7.2 -G0 = 77.37 (identical) and gcc-2.7.2-cdk -G0 =
+//    76.08, so the $at form of the inner-loop array address is not a -G0/cdk artifact.
+//    (b) the loop bound spelled `g_FieldSpriteSlotRects[slot].h` (for) = 75.68 / 596 / 149;
+//    as an explicit `if (*pH > 0) do {...} while (j < g_FieldSpriteSlotRects[slot].h)` = 76.33 /
+//    584 / 146. (c) moving the pH/pW/pY/pRect declarations above TIM_IMAGE/pFile/pImage/pDst is
+//    byte-identical to 77.37, so declaration order is not the pressure handle either.
+//    NEW READING: retail's s5 (slot*8) is an outer-loop giv - zeroed in the OUTER preheader,
+//    `addiu s5,s5,8` in the outer tail - i.e. loop.c strength-reduced `slot*8` there; our
+//    compile re-derives it with one `sll` in the INNER preheader. That is a 1-instruction
+//    difference, so the missing 19 are still the two loop.c address copies (s6 = pY, s2 = pW),
+//    the six unmerged `addu` and the 5th spill slot, exactly as round 636 concluded.
 /*
 void func_800AB808(void) {
     TIM_IMAGE tim;
@@ -421,6 +434,10 @@ void func_800AB808(void) {
     HeapFree(pImage);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AB808);
+
+
+
+
 
 
 
