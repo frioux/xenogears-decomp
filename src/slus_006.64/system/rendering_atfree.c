@@ -1302,7 +1302,13 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE8
 // FIX THAT LANDED: give the post-call phase its own locals - texWidth for the re-read pFrameData[i].width (width-- becomes texWidth--) and shift for the post-call (field_0x40 >> 8) and 0x1F. One pseudo per role instead of reusing width and n across the RotAverage4 call: 91.34 -> 91.76 at the same register map, so the tail temporaries' live ranges move the scheduling even when the callee-saved hand-out is fixed.
 // MEASURED AND REJECTED (both 214 instructions / 856 bytes, one SHORT of retail, so unusable): inlining the entry shift into z's initializer, and giving the loop's shift its own local distinct from the entry n. The 215th instruction this body has comes from n being the SAME variable at entry and inside the loop (live across the preheader); split it and the count drops to 214.
 // WHERE RETAIL'S 215TH INSTRUCTION IS: the work-buffer store. Retail's loop start is lui s2,%hi(g_GfxCurWorkBuffer) / lw s2,%lo(...)(s2) / addiu v0,s2,0x28 / lui at,%hi(g_GfxCurWorkBuffer) / sw v0,%lo(...)(at) - it re-forms the address through $at instead of reusing the base, because its cc1 did not CSE the load's and the store's address. This body emits sw v0,%lo(...)($3) through the base cc1 kept (one instruction shorter there) and spends its 215th in the flip block instead (the tileY shift fills the beqz delay slot where retail has the second srl 3C,4). A match needs both halves at once; no spelling tried here makes cc1 drop the address CSE under -G0.
+// ROUND 647: the parked body BELOW (93.65%, 860 bytes, retail's exact size) is this round's find; it replaces the 91.76% body the notes above describe.
+// WHAT LANDED: `texHeight = pFrameData[i].height;` INSIDE BOTH arms of the texY if/else, with `texHeight -= clip;` after it: 91.76 -> 93.65% at retail's EXACT 860 bytes / 215 insns (187 differing lines, was 191). Retail's stream really does hold `lbu a1,5(s3)` + `lbu t0,7(s3)` in EACH arm and one `subu t0,t0,s1` at the join, which is what that spelling emits.
+// Measured dead this round, a full scored run each: the adjust INSIDE both arms (no shared `-= clip`) 92.18% / 868 bytes / 217 insns (two over, so unusable); the single `texHeight = pFrameData[i].height - clip;` AFTER the if/else 91.15% / 864 / 216.
+// Swapping `spriteFlags = SpriteFlags0x3C(...)` and `tileY <<= n;`: byte-identical output, 93.65% both ways.
+// RESIDUAL, all of it registers plus two schedule spots: the two saved-register trios are CYCLIC rotations of retail's (ours clip=s0 pPrim=s1 height=s2 vs retail height=s0 clip=s1 pPrim=s2; ours pSpriteData=s5 i=s6 z=s7 vs retail z=s5 pSpriteData=s6 i=s7), the loop head's work-buffer store (retail re-forms lui at,%hi / sw through $at because its maspsx expanded a macro; cdk's cc1 CSEs the load's address and reuses it, one instruction shorter there balanced by the flip block), and the flip block (retail `lw v1,60 / sllv a1 in the load slot / srl 0x4 in the beqz slot`, ours `lw a0,60 / nop / srl` then the sllv in the beqz slot).
 // RESIDUAL MAP (unchanged, closed by the round-496 -da -dl -dg read, re-measured round 585 and 617): retail height=s0 clip=s1 pPrim=s2 z=s5 pSpriteData=s6 i=s7; this body clip=s0 pPrim=s1 height=s2 pSpriteData=s5 i=s6 z=s7. height needs its live range 15 insns shorter and z an 8th reference; both pinned by retail's own stream. Preset screened: 2.7.2 88.77, 2.6.0 90.87, cdk -O3 91.34.
+// PARK 93.65% (860 bytes = retail's EXACT 215 insns; 187 differing lines, registers + 2 schedule spots; round 647).
 /*
 void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
@@ -1420,11 +1426,12 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
 
         shift = (pSpriteData->field_0x40 >> 8) & 0x1F;
         clip >>= shift;
-        texHeight = pFrameData[i].height;
         if (height > 0) {
             texY = pFrameData[i].texY + clip;
+            texHeight = pFrameData[i].height;
         } else {
             texY = pFrameData[i].texY - clip;
+            texHeight = pFrameData[i].height;
         }
         texHeight -= clip;
         texX = pFrameData[i].texX;
@@ -1448,6 +1455,8 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001F1D4);
+
+
 
 
 
