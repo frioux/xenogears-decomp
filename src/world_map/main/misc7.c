@@ -1445,6 +1445,21 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
 // instruction). Measured and REJECTED this round: moving the scroll-target/pos store group to the head
 // of cases 5/7/9/10 gives 75.27% / 1556 bytes / 389 insns - gcc cross-jumps the arms and 29
 // instructions vanish, so the site of the store group is not the knob on its own.
+// Best: 83.15%, 1604 bytes / 401 instructions against retail's 1672 / 418 - a NEW best this round (up from 81.29 / 1680 / 420).
+// The find: the twenty empty do-while barriers that the old body carried inside the rotation arms (four per arm, cases 1/5/7/9/10) were REMOVED. They split each arm into several basic blocks, and jump.c then cross-jumped the arms' store groups into one shared tail reached by cases 5, 7, 9 AND 10 (its region even held the angle stores and the CameraHeight store), which is more merging than retail has. Without them the boundaries come out as retail's own: cases 7 and 10 share exactly one tail (retail .L80082C40) and the per-arm X/Y/pos store groups stay inline.
+// Measured this round on this body (all 1604 bytes / 401 insns, i.e. no structural change): one reused s32 angle local for both angle stores 83.12; the CameraHeight store moved above the unk58 store (retail's own scheduled order, kept) 83.15.
+// Residual (17 instructions SHORT, one cause): retail keeps THREE separate copies of the angle-store region - cases 1, 5 and 9 each end with their own lui/lh/sll/sw pair set - while this body still shares one 8-instruction tail among cases 1, 5 and 9, so those three arms lose two of their three copies. Retail's arm 1 also has a nop in the g_WorldMapViewRotationY load delay slot where arms 5/9 fill it with the Z constant's lui, i.e. retail reuses ONE register for both angles per arm.
+// Still true from earlier rounds: the s16 request = command - 1 idiom, s32 shake, and the volatile ViewRotationY/Z stores are load-bearing; the array alias g_WorldMapScrollTargetWords is what keeps the scroll pointer in $s0 (round 634).
+// Round 643: the 3-way merge IS breakable - ONE `do { } while (0);` per arm, placed between the
+// Y-angle store pair and the CameraHeight/Z-angle group, in cases 1 and 9 only, splits it into retail's
+// three separate copies (case 1 inline, case 5 -> its own tail, case 9 -> its own tail, cases 7/10 still
+// sharing one exactly like retail's .L80082C40). That body measures 82.29% / 1648 bytes / 412 insns
+// against retail's 1672 / 418, i.e. only 6 instructions short instead of 17, but 315 differing lines
+// (vs 312) because the per-arm tails then land in worse registers and order. So structure and score
+// trade against each other on this function; the 83.15 body above is kept as the best, and the next
+// round should start from the two-barrier body and attack the per-arm tails' constant placement
+// (retail hoists each arm's X constant to the arm head and puts the Z constant's lui in the
+// ViewRotationY load delay slot) rather than the merge count, which is now retail's.
 /*
 s32 func_800828DC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -1465,19 +1480,15 @@ s32 func_800828DC(s32 index) {
         pSlot->command = 0;
         pSlot->state = 0;
         pSlot->unk5C = 0x3E0000;
-        do { } while (0);
         g_WorldMapCameraRot = -0x20;
         *(volatile s16 *)&g_WorldMapViewRotationY = 0xD70;
         *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
-        do { } while (0);
         pSlot->unk50 = 0xFFFE0000;
         pSlot->unk38 = 0xFFFE0000;
-        do { } while (0);
         pSlot->unk54 = g_WorldMapViewRotationY << 12;
         pSlot->unk3C = g_WorldMapViewRotationY << 12;
-        do { } while (0);
-        pSlot->unk58 = g_WorldMapViewRotationZ << 12;
         g_WorldMapCameraHeight = 0x3E0000;
+        pSlot->unk58 = g_WorldMapViewRotationZ << 12;
         pSlot->unk40 = g_WorldMapViewRotationZ << 12;
         break;
     case 2:
@@ -1500,19 +1511,15 @@ s32 func_800828DC(s32 index) {
         pSlot->shakeAmount = 0x1000;
         pSlot->command = 0;
         pSlot->unk5C = 0x320000;
-        do { } while (0);
         g_WorldMapCameraRot = 0x40;
         *(volatile s16 *)&g_WorldMapViewRotationY = 0xD40;
         *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
-        do { } while (0);
         pSlot->unk50 = 0x40000;
         pSlot->unk38 = 0x40000;
-        do { } while (0);
         pSlot->unk54 = g_WorldMapViewRotationY << 12;
         pSlot->unk3C = g_WorldMapViewRotationY << 12;
-        do { } while (0);
-        pSlot->unk58 = g_WorldMapViewRotationZ << 12;
         g_WorldMapCameraHeight = 0x320000;
+        pSlot->unk58 = g_WorldMapViewRotationZ << 12;
         pSlot->unk40 = g_WorldMapViewRotationZ << 12;
         g_WorldMapScrollTargetX = 0x01379000;
         pSlot->pos.x = 0x01379000;
@@ -1529,19 +1536,15 @@ s32 func_800828DC(s32 index) {
         pSlot->state = 7;
         pSlot->command = 0;
         pSlot->unk5C = 0x100000;
-        do { } while (0);
         g_WorldMapCameraRot = -0x90;
         *(volatile s16 *)&g_WorldMapViewRotationY = -0x510;
         *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
-        do { } while (0);
         pSlot->unk50 = 0xFFF70000;
         pSlot->unk38 = 0xFFF70000;
-        do { } while (0);
         pSlot->unk54 = g_WorldMapViewRotationY << 12;
         pSlot->unk3C = g_WorldMapViewRotationY << 12;
-        do { } while (0);
-        pSlot->unk58 = g_WorldMapViewRotationZ << 12;
         g_WorldMapCameraHeight = 0x100000;
+        pSlot->unk58 = g_WorldMapViewRotationZ << 12;
         pSlot->unk40 = g_WorldMapViewRotationZ << 12;
         g_WorldMapScrollTargetX = 0x07529000;
         pSlot->pos.x = 0x07529000;
@@ -1558,19 +1561,15 @@ s32 func_800828DC(s32 index) {
         pSlot->state = 9;
         pSlot->command = 0;
         pSlot->unk5C = 0x320000;
-        do { } while (0);
         g_WorldMapCameraRot = -0x160;
         *(volatile s16 *)&g_WorldMapViewRotationY = 0xDE0;
         *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
-        do { } while (0);
         pSlot->unk50 = 0xFFEA0000;
         pSlot->unk38 = 0xFFEA0000;
-        do { } while (0);
         pSlot->unk54 = g_WorldMapViewRotationY << 12;
         pSlot->unk3C = g_WorldMapViewRotationY << 12;
-        do { } while (0);
-        pSlot->unk58 = g_WorldMapViewRotationZ << 12;
         g_WorldMapCameraHeight = 0x320000;
+        pSlot->unk58 = g_WorldMapViewRotationZ << 12;
         pSlot->unk40 = g_WorldMapViewRotationZ << 12;
         g_WorldMapScrollTargetX = 0x02659000;
         pSlot->pos.x = 0x02659000;
@@ -1583,19 +1582,15 @@ s32 func_800828DC(s32 index) {
         pSlot->state = 10;
         pSlot->command = 0;
         pSlot->unk5C = 0x290000;
-        do { } while (0);
         g_WorldMapCameraRot = -0x1A0;
         *(volatile s16 *)&g_WorldMapViewRotationY = 0x160;
         *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
-        do { } while (0);
         pSlot->unk50 = 0xFFE60000;
         pSlot->unk38 = 0xFFE60000;
-        do { } while (0);
         pSlot->unk54 = g_WorldMapViewRotationY << 12;
         pSlot->unk3C = g_WorldMapViewRotationY << 12;
-        do { } while (0);
-        pSlot->unk58 = g_WorldMapViewRotationZ << 12;
         g_WorldMapCameraHeight = 0x290000;
+        pSlot->unk58 = g_WorldMapViewRotationZ << 12;
         pSlot->unk40 = g_WorldMapViewRotationZ << 12;
         g_WorldMapScrollTargetX = 0x04BA9000;
         pSlot->pos.x = 0x04BA9000;
@@ -1668,6 +1663,8 @@ s32 func_800828DC(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800828DC);
+
+
 
 
 
