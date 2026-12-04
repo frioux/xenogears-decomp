@@ -227,8 +227,14 @@ void BattleInitItemInventoryAndConditionMasks(void) {
 // 99.64, BattleDecrementGearPartUse 99.79, BattleInitItemInventoryAndConditionMasks
 // 99.38, BattleSetCommandCodeForSlotKindFlag 99.96, only BattleResetActorStats and
 // BattleSetActorScaledHp stay 100.00), so the preset switch that would fix (3) is not
-// available for this file. Round 576 re-measured all of the above: unchanged.
-// Re-measured round 614: 97.74% / 536 bytes / 134 insns, unchanged. The 2.6.0 screen settles the preset question - under gcc-2.6.0 this body reads 97.96 and the unit is MIXED (BattleResetSlotEffectWords 99.64, BattleDecrementGearPartUse 99.79, BattleInitItemInventoryAndConditionMasks 99.38, BattleSetCommandCodeForSlotKindFlag 99.96; only BattleResetActorStats and BattleSetActorScaledHp stay 100.00), so the switch that would fix the mflo read-backs buys 0.22 here and no match.
+// available for this file. Re-measured unchanged in rounds 576/614/641: 97.74% / 536
+// bytes / 134 insns. Both residual levers were re-read this round and agree: the
+// rotation is 2.6.0-vs-2.7.2 allocno order (a-whole-caller-saved-rotation-in-a-counting-loop)
+// and the mflo destinations are reload scratch under 2.7.2
+// (f-a-27x-mflo-destination-is-a-reload-scratch-not-an-allocno). permute.sh cannot
+// help this body: its randomizer rejects it before the first candidate ("conversion to
+// non-scalar type requested" from the randomized base), while the parked base.c compiles
+// clean under the unit's own cc1, so the casts are what the randomizer chokes on.
 /*
 void func_8009B46C(u16* arg0) {
     u8 count = 0;
@@ -290,6 +296,8 @@ void func_8009B46C(u16* arg0) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc19_b", func_8009B46C);
+
+
 
 
 
