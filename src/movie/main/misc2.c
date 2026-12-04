@@ -661,134 +661,53 @@ int WorldMapSyncGearRideActors(u32 entryIndex) {
     return nFileSize;
 }
 
-// func_80075D8C: parked at 99.66%, 1236 bytes (retail 1232). ONE instruction over.
-// The body below is instruction-for-instruction retail everywhere else, but its
-// `j = entry` sits at the top of the inner do-while, so gcc keeps that store in the
-// loop HEADER and the back edge re-runs it (this listing is an infinite loop; it is
-// not the real source, it is just the only shape found that reproduces the other
-// 1232 bytes, including the extra copy reorg puts in the 0x4-bit bnez delay slot).
-// Init BEFORE the loop is semantically right and lands that single copy in retail's
-// exact place, but gcc 2.6.0 then makes `j + 1` a derived giv: a new saved register
-// s1, initialised by TWO `addiu s1,s0,1` at the loop head, `move a0,s1` at all three
-// call sites (retail recomputes `addiu a0,s0,1` at each), `addiu s1,s1,1` in the
-// tail: 96.43%, 1248 bytes, frame 0x50, eight saves instead of seven.
-// So the target is a shape with init before the loop AND no carried `j + 1`.
-// Measured, all shapes not flags: for-loop `for (j = entry; j < entry + 0x14; j++)`
-// 95.49%, `while (++j < entry + 0x14)` 96.43%, a `next = j + 1` local 96.49%,
-// `1 + j` operand order 96.43% (commutative, canonicalised), permuter 6 min / 1805
-// iterations from the in-body body (PERMUTER_NONE, base 112 best 112).
-// Round 116 re-measured the outside-init family and mapped it exactly: un-parking the
-// init before the loop leaves ONE difference, a derived induction variable
-// `s1 = j + 1` (`addiu s1,s0,1` twice at the loop head, `move a0,s1` at all three
-// j+1 call sites, `addiu s1,s1,1` in the tail), frame 0x50 and s0-s7 saved where
-// retail has 0x48 and s0-s6. So the whole problem is stopping gcc 2.6.0's
-// combine_givs from deriving j+1, not the loop shape. Also dead: `++j` in the
-// condition (identical 96.43%), and the permuter from the OUTSIDE body
-// (PERMUTER_NONE, base 1481, no candidate saved). Untried: suppressing the add
-// itself (every j+1 spelling tried is still a PLUS of the BIV and a constant).
-// Preset is right: -O3 77.96, -O1 91.72, 2.7.2-cdk 82.0, plain 2.7.2 98.5, 2.6.0
-// -O2 -G0 (the unit's) 99.66.
-// What closed 92.4 -> 99.1 earlier, in order (all source shapes, not flags):
-//   1. FontPrintf(g_StrMovieNewline) takes ONE argument (MovieDebugSectorViewer calls it that way);
-//      passing pPath cost a `move a1,zero`.
-//   2. the hex/dec format is an if/else, not a ternary; cross-jumping then merges the
-//      two FontPrintf calls and hoists `move a1,s0` above the branch, as retail does.
-//   3. `count = 0x1249;` belongs INSIDE the outer do-while: it is then a
-//      loop-invariant set gcc hoists as `li s6,0x1249`, and `count - 0x14` stays the
-//      `addiu v0,s6,-20` retail has instead of folding to li 0x1235.
-//   4. one variable for the archive path, not two: `pFileName = ArchiveGetFilePath(j+1)`
-//      tested and then walked. With a separate pPath gcc tests the return value
-//      directly and copies it in the `beqz` delay slot, where retail tests the copy
-//      and keeps a nop in the slot (worth 99.14 -> 99.66 with the in-body init).
-// Frame/registers are retail's on the in-body variant (0x48, 7 saves, s1=entry,
-// s2=hexMode, s3=showName); MovieDrawBuffer and the g_MovieDebugDrawBuffers[] draw buffers (each
-// 0x18 bytes before its g_MovieStreamSlots[] MovieSlot) came out of this function.
-// Round 201 re-measured the in-body body: 99.66%, 1236 bytes, and the ONLY line that
-// differs in the whole 308-instruction stream is one DUPLICATE `addu s0,s1,zero`.
-// Ours has the `j = entry` copy in the 0x4-test's bnez delay slot AND at the join;
-// retail has only the delay-slot copy because retail's back edge targets .L80075FD0
-// (the WorldMapSyncGearRideActors block), so retail's `j = entry` really is OUTSIDE
-// the loop - the in-body spelling can never be byte-exact. Retail also recomputes
-// `addiu v0,s1,0x14` (entry + 0x14) on every iteration, i.e. retail derives NO givs
-// in this loop, while the outside-init body derives `s1 = j + 1`. So the one lever
-// left is suppressing combine_givs' j+1 derivation for init-outside; every loop shape
-// listed above assumed that derivation was unavoidable.
-//
-// Round 443 re-parked the HONEST body (init before the loop, so the back edge does not
-// re-run it) after re-measuring it from this file: 96.43% / 1248 bytes / 312 insns
-// against retail's 308 / 1232, and the whole residual is that one derived induction
-// variable - `addiu s1,s0,1` TWICE at the loop head (the second copy in the 0x4 test's
-// `beqz` delay slot), `move a0,s1` at the three j+1 call sites where retail recomputes
-// `addiu a0,s0,1`, `addiu s1,s1,1` before the latch's `addiu s0,s0,1`, frame 0x50 with
-// s0-s7 saved against retail's 0x48 with s0-s6. Re-measured dead this round: the
-// for-loop form `for (j = entry; j < entry + 0x14; j++)` 95.49% / 1260 / 315, and the
-// honest body under gcc-2.7.2 95.11, so the unit's 2.6.0 -G0 preset stands. The in-body
-// body the older note above measures at 99.66% / 1236 is NOT a usable base: it re-inits
-// `j` at the loop header (an infinite loop) and is 4 bytes over retail, so it can never
-// link. loop.c derives the j+1 giv (and the extra `move s0,s1` duplicate) exactly when
-// the biv init sits outside the loop, so this body is the one to iterate on.
-// Round 452 re-measured this HONEST body from the file after un-parking: 96.43% / 1248 bytes /
-// 312 insns (retail 1232 / 308), residual exactly the derived s1 = j + 1 documented above.
-// lever.py now carries this shape as a CLOSED lever (g-derived-giv-only-when-the-biv-init-is-
-// outside), so no lane time was spent re-trying spellings; below 99% the lane rules give no
-// permuter run, and the two earlier runs (in-body base 112, outside base 1481) were PERMUTER_NONE.
-// func_80075D8C: parked at 96.43%, 1248 bytes / 312 insns (retail 1232 / 308).
-// Round 469 re-measured the honest body (init before the loop) a third time after un-parking:
-// 96.43%, 1248 bytes, 312 insns, whole residual the derived s1 = j + 1 (two addiu s1,s0,1 at
-// the loop head, one in the 0x4 test's beqz slot, move a0,s1 at the three j+1 call sites,
-// addiu s1,s1,1 before the latch, frame 0x50 with s0-s7 against retail's 0x48 with s0-s6).
-// Measured dead this round: a while(1) body with an explicit 'if (j >= entry + 0x14) break;'
-// is byte-identical to the do-while test (312 insns, 96.43).
-// NEW EVIDENCE, cc1_probe.sh on this unit's real cc1 (2.6.0 -O2 -G0): a replica of this inner
-// loop costs the biv+1 giv with TWO uses of j + 1 (in the two format branches, even when dbr
-// cross-jumps the calls) and NO giv with ONE use, where the add stays inline as addu a0,j,1.
-// So the giv is forced by the COUNT of biv+const uses, and retail's three separate inline
-// addiu a0,s0,1 sites need three source occurrences of j + 1, which forces the giv: the two
-// requirements are contradictory, so this loop has no C spelling under 2.6.0. The giv also
-// eats exactly the register that would otherwise hoist entry + 0x14 (the probe hoists it to
-// the preheader and uses slt against a register, retail and this body both recompute
-// addiu v0,s1,0x14 in the latch), so the shape is consistent with retail everywhere except
-// the giv, and the giv cannot be removed without deleting one of the three j + 1 uses (or
-// making it a single-use body, which is not retail). Below 99%, so no permuter run; the two
-// earlier runs (base 112, base 1481) were PERMUTER_NONE.
-// func_80075D8C: parked at 96.43%, 1248 bytes / 312 insns (retail 1232 / 308).
-// Round 583 re-measured the honest body (init before the loop) a fourth time after un-parking:
-// 96.43%, 1248 bytes, 312 insns, and the residual is exactly the CLOSED lever
-// g-derived-giv-only-when-the-biv-init-is-outside: the derived s1 = j + 1 (two addiu s1,s0,1 at
-// the loop head, the second in the 0x4 test's beqz delay slot, move a0,s1 at the three j + 1 call
-// sites where retail recomputes addiu a0,s0,1, frame 0x50 with s0-s7 saved against retail's 0x48
-// with s0-s6) plus the register-renaming cascade it drags behind it (entry s1 to s2, hexMode s2 to
-// s3, showName s3 to s4, 1 s4 to s5, 0x5C s5 to s6, 0x1249 s6 to s7).
-// Re-measured this round: the honest body under gcc-2.7.2 with the unit's -G0 scores 95.11, so the
-// older note's "plain 2.7.2 98.5" is a -G8 number that does not apply to this unit and the 2.6.0
-// XenoMovie260G0 preset stands.
-// Why no source spelling exists: retail's back edge targets the WorldMapSyncGearRideActors block,
-// skipping the j = entry copy that sits in the 0x4 test's bnez delay slot, so the init is OUTSIDE
-// the loop - and the in-body spelling, which is the giv-free one, is 1236 bytes because the
-// 0x4 branch then targets the copy itself and reorg duplicates it. The cc1_probe in the lever
-// settles the rest: two uses of biv + const force the giv, one use keeps the add inline, and
-// retail needs three inline adds. Below 99%, so no permuter run (two earlier runs were
-// PERMUTER_NONE, base 112 and base 1481).
+// Spelling constraints of the body below (all measured, keep them):
+//   - FontPrintf(g_StrMovieNewline) takes ONE argument, as MovieDebugSectorViewer calls it;
+//     passing the path costs a `move a1,zero`.
+//   - the hex/dec format is an if/else, not a ternary: cross-jumping then merges the two
+//     FontPrintf calls and hoists `move a1,s0` above the branch, as retail does.
+//   - ONE variable for the archive path: `pFileName = ArchiveGetFilePath(j + 1);` tested and
+//     then walked. With a separate pPath gcc tests the return value directly and fills the
+//     `beqz` delay slot with the copy where retail keeps a nop.
+//   - the older 99.66% / 1236-byte in-body body is NOT a usable base (it re-inits `j` at the
+//     loop header, an infinite listing) and the "plain 2.7.2 98.5" figure in the first notes
+//     was a -G8 number; with this unit's -G0 it is 95.11.
 // func_80075D8C: parked at 99.91%, 1232 bytes / 308 insns = retail's EXACT size and count.
-// Round 652 closed 96.43 -> 99.91 by spelling the inner sector scan's back edge as a GOTO
-// (lever a-goto-back-edge-stops-loop-c-hoisting-an-invariant-symbol-address): with no
-// NOTE_INSN_LOOP_BEG loop.c derives no giv, so the derived s1 = j + 1 that every loop form
-// cost (two addiu s1,s0,1, move a0,s1 at the three j+1 sites, addiu s1,s1,1 in the latch,
-// frame 0x50 with s0-s7) disappears and retail's three inline addiu a0,s0,1 come back; the
-// goto back edge also costs NOTHING else here. Then the only remaining byte
-// difference was the hoisting of the 0x5C: retail keeps it in callee-saved s5, and loop.c
-// refuses to hoist a constant used ONCE (98.50% / 1224 / 306, li a0,0x5c re-emitted before
-// the inner loop head). A source s32 separator = 0x5C local live across the calls forces
-// it into an s-register and reaches retail's size (a char separator costs an extra
-// andi a0,s6,0xff: 99.58 / 1236 / 309; s32 is exact).
-// Residual, 10 differing lines, ONE construct: which of s5/s6 holds which hoisted constant.
-// Retail preheader is li s6,0x1249 / li s4,0x1 / li s5,0x5c; ours is
-// li s6,0x5c / li s5,0x1249 / li s4,0x1, i.e. count(2 uses) and separator(1 use) are
-// swapped, and the emission ORDER of the three lis differs too. Measured this round:
-// separator initialised INSIDE the loop body (98.88) - loop.c then refuses the single-use
-// hoist entirely and 0x1 takes s5 while s4 goes unused. Per lever round 589 this s5/s6
-// ranking is an allocation-order tie that declaration/source order does not move, and the
-// two earlier permuter runs (base 112 and base 1481) were PERMUTER_NONE. Below is the body.
+// The residual is ONE construct: which of $s5/$s6 holds which hoisted constant, plus the
+// emission order that follows the hand-out. Retail's preheader (all three are loop.c hoists,
+// inserted just before .L80075DE4 and after the two `addu s2/s3,zero` source statements) is
+//   ori s6,0x1249 / ori s4,0x1 / ori s5,0x5C
+// ours is ori s6,0x5C / ori s5,0x1249 / ori s4,0x1: `count` (two uses, both emitting
+// `addiu v0/1,s6,-20`) and `separator` (one use, live from the preheader to the deep scan)
+// are swapped. Both are long-range callee-saved candidates and the loser needs a priority
+// step no statement position gives it (lever 589: declaration order does not move this tie).
+// How the body got here, in order (all source shapes, not flags):
+//   1. the inner sector scan's back edge must be a GOTO (`if (j < entry + 0x14) goto sectorLine;`)
+//      - lever a-goto-back-edge-stops-loop-c-hoisting-an-invariant-symbol-address: with no loop
+//      note loop.c derives no giv, so retail's three inline `addiu a0,s0,1` come back
+//      (96.43 -> 98.50).
+//   2. `s32 separator = '\\'` as a source local live across the calls forces the 0x5C into a
+//      callee-saved register and reaches retail's size (98.50 -> 99.91). The char literal
+//      inline is `li a0,0x5c` inside the loop (98.50 / 1224 / 306) - loop.c hoists it out of
+//      the inner while only, never out of the outer do-while - and a `char separator` costs an
+//      `andi` (99.58 / 1236 / 309). Retail's 0x5C sitting at HOIST position (after the 0x1
+//      hoist) rather than at a source statement's position is the hint for a next lane: a
+//      spelling whose 0x5C is loop.c-hoisted into a callee-saved register AND whose `count`
+//      outranks it.
+// Round 654 (this redo lane) re-measured the park and closed four more spellings:
+//   - `count = 0x1249;` hoisted before the loop: gcc folds both clamps to `li 0x1235`
+//     (99.33 / 1228 / 307), so `count` must keep its def inside the do-while;
+//   - the three preheader statements reordered (separator first): hand-out unchanged, only the
+//     emission order moves (99.26) - emission follows the hand-out, not source order;
+//   - `separator` initialised inside the loop (re-confirmed dead);
+//   - permuter 3 min / 1363 iterations from THIS body: PERMUTER_NONE, base=40 best=40 (the two
+//     earlier runs, on the in-body and the outside-init bodies, were NONE as well).
+// Also measured dead in earlier rounds: for-loop form 95.49, `while (++j < entry + 0x14)`
+// 96.43, a `next = j + 1` local 96.49, `1 + j` 96.43, and the presets (-O3 77.96, -O1 91.72,
+// 2.7.2-cdk 82.0, plain 2.7.2 with this unit's -G0 95.11) against XenoMovie260G0's 99.91.
+// Frame/registers are retail's (0x48, s0-s6); MovieDrawBuffer and the
+// g_MovieDebugDrawBuffers[] buffers (0x18 bytes before each g_MovieStreamSlots[] MovieSlot)
+// came out of this function.
 /*
 void func_80075D8C(void) {
     s32 alignedIndex;
@@ -914,6 +833,8 @@ sectorLine:
     ArchiveSetIndex(alignedIndex, remainder);
 }*/
 INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80075D8C);
+
+
 
 
 
