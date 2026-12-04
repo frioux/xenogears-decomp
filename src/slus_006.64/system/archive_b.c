@@ -114,12 +114,18 @@ extern volatile u32 D_80050618[3];
    directly below, func_800379C8, is a bare j-to-FontPrintf thunk and gcc 2.7.2 has
    no sibcall patterns in mips.md at all, so no C in this tree can produce either.
    Compiler/assembler ceiling, not a source question: do not re-brief as a hand job.
+   ROUND 636 redo lane: un-parked and re-measured LIVE, 96.00% / 20 bytes / 5 insns
+   (retail's exact size), single differing line is the base register t0 vs v0.
+   NEW this round: 2.7.2-cdk at the unit's own flags (-O2 -G8) also folds to the bare
+   symbol macro (77.8, 16 bytes), so the cdk lead does not apply here either;
+   gcc-2.6.0 re-scored 96.0, same v0. PROVEN EXHAUSTED, leave as INCLUDE_ASM.
  */
 /*
 void func_800379B4(u32 value) {
     *D_80050618 = value;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_800379B4);
+
 
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_800379C8);
