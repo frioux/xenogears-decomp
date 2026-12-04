@@ -1977,6 +1977,18 @@ static inline s32 SlotRecordOffset(s32 slot) {
 // Round 597 redo lane: un-parked and re-measured 95.83 / 732 / 183 (retail 732 / 183), the
 // note's number is current; the residual is unchanged (the ladder's extra jump plus the 0x30
 // frame), so it was re-parked without a new body.
+// PARKED 95.83%, 732 bytes / 183 insns = retail's exact count (round 637 redo re-measured).
+//    Residual, unchanged since round 582, both named:
+//    (a) THE LADDER: retail computes the spread UNCONDITIONALLY ('sltiu v0,a2,3 / xori v0,v0,1 /
+//        sll v1,v0,3') before the arg1 test, then 'sltiu v0,a0,3 / beqz join / addu a0,zero,zero /
+//        addu a0,v1,zero' - value into a temp (v1) then two copies into a0. The live body's
+//        two-arm if/else puts the spread inside the then arm and needs a 'j' into the join.
+//    (b) the arg1 offset (ofs) sits in s2 and the loop counter in s1; retail has them the other
+//        way round (~80 diff lines), and the frame is 0x30 against retail's 0x28 (the two spare
+//        spill words every body here reserves).
+//    Round 637 measured dead: 's32 spread = (arg0 >= 3) * 8;' before a two-arm if/else that copies
+//    it into sel - cc1 still if-converts the copy, 94.57 / 716 / 179 (same family as the u8 spread
+//    in the round-582 note); swapping the 'i'/'ofs' declaration order - 95.83, no change.
 /*
 void func_80087EDC(u8 arg0, u8 arg1) {
     s32 ofs;
@@ -2017,6 +2029,8 @@ void func_80087EDC(u8 arg0, u8 arg1) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80087EDC);
+
+
 
 
 
