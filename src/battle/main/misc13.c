@@ -1753,6 +1753,33 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
 // loop 2 keeps `pEntry + i` in it (`addu a0,v0,a3`); here the masked value owns %a0 itself,
 // so ofsA is computed straight into its register (`sll t1,v0,0x2` where retail has
 // `sll v0,v0,0x2 / move t0,v0`) and there is nothing to copy into.
+// ROUND 655 (redo lane): NEW BEST 72.75% / 444 bytes / 111 insns (was 72.23 / 444 / 111).
+// ONE change: the loop-2 counter initialiser moved out of the `for` header into a statement
+// BEFORE the mask (`i = 1;` then `a = arg0 & 0xFF;`, loop spelled `for (; i < 8; i++)`). It is
+// the only spelling that reproduces retail's `li a3,0x1` position: retail emits it directly
+// after loop 1's exit delay slot and before `andi v0,a0,0xff`, where every in-header form
+// defers the `li` past the two store groups. 117 -> 113 differing lines, same size.
+// RE-MEASURED DEAD on this body (all 444 / 111 unless noted):
+// - hoisted `u8 *pTable = g_BattleSlotParamTable;` read at the three loop-2 sites:
+//   56.74 / 440 / 110 (cc1 drops one construction; round 618's byte-identical result was on
+//   the three-construction body, not this one).
+// - local declaration order reversed (res, pEntry, a, ofsB, ofsA, i, o): byte-identical.
+// - `u32 ofsA`/`u32 ofsB`: byte-identical.
+// - a fourth `do { } while (0);` after `D_800C48F0[0] = 0;`: 71.13 (round 648 measured this
+//   on the pre-`i = 1` body as 69.38).
+// - a barrier between `i = 1;` and the mask: byte-identical.
+// - `cc1 -fno-schedule-insns -fno-schedule-insns2`, run in the container on this body's .i as
+//   a DIAGNOSTIC, does not restore retail's two copies: the mask still lands in %a0 and ofsA
+//   in its own register, and it HOISTS the record-byte products out of loop 2 (retail
+//   re-reads them three times per iteration). So the copies are neither sched1 nor loop.c:
+//   they are local_alloc combine refusals, and retail takes the combine at three sites this
+//   body misses - `andi` into the masked value's home, the ofsA `sll` into ofsA's home, and
+//   the in-place `sll v1,v1,0x6`/`sll v0,v0,0x3` on the record bytes.
+// NAMED RESIDUAL: retail's `move t2,v0` and `move t0,v0` variable homes; every other line of
+// the 113-line diff is downstream of them (res %t5 vs %t3, table %a2 vs %a1, o %t0 vs %a2).
+// NEXT HANDLE: raise loop 2's register demand by one WITHOUT adding an instruction, so the
+// masked arg0 cannot stay in %a0 (retail's %a0 is spent on `pEntry + i`).
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
 /*
 s32 func_800877E0(s32 arg0, s32 arg1) {
     s32 o;
@@ -1769,6 +1796,7 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
         *(u16 *)(D_800C48EC + o) = 0xFFFF;
         *(u16 *)(D_800C48EE + o) = 0xFFFF;
     }
+    i = 1;
     a = arg0 & 0xFF;
     do { } while (0);
     ofsA = a * 0x1C;
@@ -1778,7 +1806,7 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
     *(u16 *)(D_800C48EC + 0) = *(u16 *)(g_BattleSlotPositions + ofsA);
     *(u16 *)(D_800C48EE + 0) = *(u16 *)(D_800C3EC0 + ofsA);
     D_800C48F0[0] = 0;
-    for (i = 1; i < 8; i++) {
+    for (; i < 8; i++) {
         o = i * 6;
         pEntry = g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 0x40 +
                  g_BattleSlotRecords[ofsB] * 8 + 0x140;
@@ -1796,8 +1824,9 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
         res = 1;
     }
     return res;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
+}
+*/
+
 
 
 
