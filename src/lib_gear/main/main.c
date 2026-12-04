@@ -2686,61 +2686,59 @@ INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF7F4);
 // base 5790 -> 5260, only new_var splits). 2.7.2-cdk screens at 74.89%, so not a preset.
 // The battle sibling func_800A2704 (asm-identical) sits at 84.24%, so this is a two-binary
 // allocator dead end, not a missing lever.
-/*
-s32 func_801DFAC4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s32 flags, s32 type) {
+s32 func_801DFAC4(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame, s32 flags, JointObjectTypeArg typeArg) {
+    u8* pBytes;
     u16 numRotFrames;
     u16 numTransFrames;
     u16 count;
     u16 endFrame;
+    KeyframeBlock* pKeyframes;
     u16 rotFrame;
     u16 transFrame;
     u16 blockFlags;
-    u16* pKeyframe;
     u16* pData;
-    u8* pBytes;
     u8* pVertexBase;
     u8* pVertex;
     JointObject* pObject;
     JointObject* pLoaded;
-    ModelJoint* pJoint;
     s32 i;
 
-    if (pBlock->type != 0) {
+    pKeyframes = (KeyframeBlock*)pFrame;
+    if (pKeyframes->type != 0) {
         LibGearReleaseSkeletonObjects(pList, pSkeleton);
-        LibGearApplyKeyframeFrame(pSkeleton, pBlock);
+        LibGearApplyKeyframeFrame(pSkeleton, (s16*)pFrame);
         return 1;
     }
 
     flags &= 0x1;
-    numRotFrames = pBlock->numRotFrames;
+    numRotFrames = pKeyframes->numRotFrames;
     rotFrame = 0;
     count = pSkeleton->numChildren;
+    numTransFrames = pKeyframes->numTransFrames;
+    transFrame = 0;
     if (numRotFrames + 1 < count) {
         count = numRotFrames + 1;
     }
-    numTransFrames = pBlock->numTransFrames;
-    transFrame = 0;
-    endFrame = pBlock->endFrame;
+    endFrame = pKeyframes->endFrame;
     if (flags == 0) {
         endFrame--;
     }
-    blockFlags = pBlock->flags;
+    blockFlags = pKeyframes->flags;
 
-    pKeyframe = pBlock->keyframes;
-    pData = pKeyframe + (numRotFrames + 1) * 3;
+    pFrame += sizeof(KeyframeBlock) / sizeof(*pFrame);
+    pData = pFrame + (numRotFrames + 1) * 3;
     pVertexBase = (u8*)pData;
-    if (!(blockFlags & 0x1)) {
+    if (!(blockFlags & LIBGEAR_KEYFRAME_NO_ROTATION)) {
         pVertexBase += numRotFrames * 6;
     }
-    if (!(blockFlags & 0x2)) {
+    if (!(blockFlags & LIBGEAR_KEYFRAME_NO_TRANSLATION)) {
         pVertexBase += numTransFrames * 6;
     }
 
-    pJoint = pSkeleton;
     for (i = 0; i < count; i++) {
-        pBytes = (u8*)pKeyframe + 4;
-        if (pKeyframe[0] != LIBGEAR_JOINT_INDEX_NONE) {
-            pLoaded = (JointObject*)pJoint->pRotationObject;
+        pBytes = (u8*)pFrame + 4;
+        if (pFrame[0] != LIBGEAR_JOINT_INDEX_NONE) {
+            pLoaded = (JointObject*)pSkeleton->pRotationObject;
             if (pLoaded != NULL) {
                 pObject = pLoaded;
                 if (pObject->type == LIBGEAR_JOINT_OBJECT_TYPE_NONE) {
@@ -2750,38 +2748,38 @@ s32 func_801DFAC4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
                 pObject = (JointObject*)LibGearAllocJointObject(pList);
             }
 
-            if (!(blockFlags & 0x1) && i != 0 && rotFrame < numRotFrames) {
-                pJoint->rotation.vx = *pData++;
-                pJoint->rotation.vy = *pData++;
-                pJoint->rotation.vz = *pData++;
+            if (!(blockFlags & LIBGEAR_KEYFRAME_NO_ROTATION) && i != 0 && rotFrame < numRotFrames) {
+                pSkeleton->rotation.vx = *pData++;
+                pSkeleton->rotation.vy = *pData++;
+                pSkeleton->rotation.vz = *pData++;
                 rotFrame++;
-                pJoint->doTransform = 1;
-                pJoint->doRotate = 1;
+                pSkeleton->doTransform = 1;
+                pSkeleton->doRotate = 1;
             }
 
             if (pObject != NULL) {
                 pObject->inUse = 1;
                 pObject->loops = flags;
                 pObject->opcode = pBytes[0];
-                pObject->type = type;
-                pVertex = pVertexBase + pKeyframe[0];
+                pObject->type = typeArg.type;
+                pVertex = pVertexBase + pFrame[0];
                 pObject->curFrame = 0;
                 pObject->endFrame = endFrame;
                 pObject->value.step.pScript = pVertex;
                 pObject->value.step.pCursor = pVertex;
-                pJoint->pRotationObject = (Temp3*)pObject;
+                pSkeleton->pRotationObject = (Temp3*)pObject;
             }
         } else {
         skipRotation:
-            if (!(blockFlags & 0x1) && i != 0 && rotFrame < numRotFrames) {
+            if (!(blockFlags & LIBGEAR_KEYFRAME_NO_ROTATION) && i != 0 && rotFrame < numRotFrames) {
                 pData += 3;
                 rotFrame++;
             }
         }
 
-        pKeyframe++;
-        if (pKeyframe[0] != LIBGEAR_JOINT_INDEX_NONE) {
-            pLoaded = (JointObject*)pJoint->pTranslationObject;
+        pFrame++;
+        if (pFrame[0] != LIBGEAR_JOINT_INDEX_NONE) {
+            pLoaded = (JointObject*)pSkeleton->pTranslationObject;
             if (pLoaded != NULL) {
                 pObject = pLoaded;
                 if (pObject->type == LIBGEAR_JOINT_OBJECT_TYPE_NONE) {
@@ -2791,42 +2789,40 @@ s32 func_801DFAC4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
                 pObject = (JointObject*)LibGearAllocJointObject(pList);
             }
 
-            if (!(blockFlags & 0x2) && i != 0 && transFrame < numTransFrames) {
-                pJoint->translation.x = *(s16*)pData++;
-                pJoint->translation.y = *(s16*)pData++;
-                pJoint->translation.z = *(s16*)pData++;
+            if (!(blockFlags & LIBGEAR_KEYFRAME_NO_TRANSLATION) && i != 0 && transFrame < numTransFrames) {
+                pSkeleton->translation.x = *(s16*)pData++;
+                pSkeleton->translation.y = *(s16*)pData++;
+                pSkeleton->translation.z = *(s16*)pData++;
                 transFrame++;
-                pJoint->doTransform = 1;
+                pSkeleton->doTransform = 1;
             }
 
             if (pObject != NULL) {
                 pObject->inUse = 1;
                 pObject->loops = flags;
                 pObject->opcode = pBytes[1];
-                pObject->type = type;
-                pVertex = pVertexBase + pKeyframe[0];
+                pObject->type = typeArg.type;
+                pVertex = pVertexBase + pFrame[0];
                 pObject->curFrame = 0;
                 pObject->endFrame = endFrame;
                 pObject->value.step.pScript = pVertex;
                 pObject->value.step.pCursor = pVertex;
-                pJoint->pTranslationObject = (Temp3*)pObject;
+                pSkeleton->pTranslationObject = (Temp3*)pObject;
             }
         } else {
         skipTranslation:
-            if (!(blockFlags & 0x2) && i != 0 && transFrame < numTransFrames) {
+            if (!(blockFlags & LIBGEAR_KEYFRAME_NO_TRANSLATION) && i != 0 && transFrame < numTransFrames) {
                 pData += 3;
                 transFrame++;
             }
         }
 
-        pKeyframe += 2;
-        pJoint++;
+        pFrame += 2;
+        pSkeleton++;
     }
 
     return 0;
-}*/
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DFAC4);
-
+}
 
 
 void LibGearReleaseSkeletonObjects(Temp4* pList, ModelJoint* pSkeleton) {
