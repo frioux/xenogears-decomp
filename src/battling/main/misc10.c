@@ -1646,6 +1646,15 @@ extern u16 D_800917F4[];
 // same failure as the recorded 96.77 shape, so read-at-source-with-a-tail-store is closed for BOTH reads
 // individually, not just for the pair. Permuter on this family: 3 runs, last base 265 best 265 (NONE);
 // preset axis closed by round 447 (2.6.0 99.24, cdk 91.22, -G0 99.24). PARKED, do not re-brief.
+// ROUND 663 (park lane), re-measured 96.78 / 379 insns / 1516 bytes. Two more shapes closed, both worse:
+//  - 96.59 / 76 lines: read1 taken into a u16 local at the TOP of the meter block (before meter[0].SetRGBC)
+//    and stored as `mirrorY0 - 1` at the read's source position, read2 left as an inline `--`. cc1's own .s
+//    shows read2 HOISTED above the 0x28000000 pair (v1, live to the tail) and read1 SUNK to just before its
+//    addiu - the two swap places - and the nine words come out v1,t0,a3,a1,a0,a2,t3,t2,t1 again.
+//  - 95.85 / 380 insns / 1520 bytes: read1 at the top, read2 at its source position, BOTH stores at the tail.
+//    That one emits a DUPLICATED `sh v0,658` (380 insns), so it is the wrong shape, not a tie.
+// Conclusion unchanged: the load's scheduled position and the nine-word hand-out are one knob, and no reading
+// of the two decrements tried in seven rounds moves the load to retail's position without breaking the order.
 /*
 void func_80085EC8(Misc10GaugeEnv* pEnv) {
     s32 i;
