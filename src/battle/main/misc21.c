@@ -1970,6 +1970,58 @@ typedef struct {
 //    Everything else (frame, saved set, preheader, both free tails, loop tail) is
 //    retail's instruction for instruction.
 // Round 635: re-measured 97.81%, 712 bytes / 178 insns vs retail's 720/180 - the note below is exact, nothing stale. The residual is a SHARED BLOCKER with lib_gear/main/main's byte-identical twin func_801DF7F4 (parked 96.84% there): retail's two fills are IDENTICAL 5-insn groups (lbu opcode; lbu tag; nop; sb tag; sb opcode) while gcc 2.6.0 emits 4 (opcode load hoisted, the tag load filling its delay slot) for every statement order - the twin lane measured both orders, the temp-local spelling and all twelve declaration permutations, all byte-identical. New this round: gcc-2.7.2-cdk 95.02 on this body, so the unit's 2.6.0 preset is not the gap.\n
+// Round 645: 97.81%, 712 bytes / 178 insns vs retail's 720/180 - re-measured, and the
+//    round-644 lever 3 (the twin's complete KeyframeBlock type in place of this unit's
+//    truncated BattleAnimData) is byte-NEUTRAL on this body: 97.81 either way, so it is
+//    now spelled through KeyframeBlock and can stay.
+//    NEW this round: the exact-size half of the blocker is measured, and it is ONE
+//    scheduling decision apart. Dropping the tableOffset temp and reading pFrame[0]
+//    inline in the pointer add (pValue = (mem_addr)(pTable + pFrame[0]);) puts the two
+//    fill loads in retail's order (lbu opcode at 0(s5) BEFORE lbu tag at 0x58(sp)), and
+//    the body then measures retail's EXACT 720 bytes / 180 insns - but sched2 fills the
+//    tag load's delay slot with the two curFrame/endFrame sh stores and pushes the
+//    lhu pFrame[0] past them behind a nop, so the block is retail's multiset in the
+//    wrong order: 95.83%, 56 differing lines. Retail's block is
+//    sb/sb/lbu opcode/lbu tag/nop/sb tag/sb opcode/lhu/sh/sh/addu/sw/sw, this body's is
+//    sb/sb/lbu/lbu/sh/sh/sb/sb/lhu/nop/addu/sw/sw (the inline form; the temp form is one
+//    insn short because its tag load's slot is filled by the opcode load).
+//    So the two halves are now pinned: the tableOffset temp buys retail's sh/lhu ORDER
+//    and costs the load order (with it gcc swaps BOTH pairs: lbu tag/lbu opcode then
+//    sb tag/sb opcode), while the inline form buys the load order and costs the sh
+//    order. Everything else in the function (prologue, saved set, frame 0x48,
+//    preheader, both free tails, loop tail, the lbu 0x58(sp) stack-argument read) is
+//    retail's on both bodies.
+//    Measured dead this round: the free arms reading through pLoaded instead of pBlock
+//    (97.09, 100 differing lines - it splits the fill's pseudo off $a1 and makes the
+//    rest worse), and the tag store written before the opcode store (95.71, 728/182:
+//    with the temp both loads then keep a nop each, +2 insns). Still open on both
+//    halves: the fill arm holds retail's $v1 in $a1 (retail's free tail uses $a1, so
+//    its fill and free arms are two different pseudos) and retail's addu v0,s3,v0
+//    against this body's addu v0,v0,s3 (the inline form above gets retail's operand
+//    order for free, so that row follows the load order).
+// Round 645: 97.92%, 712 bytes / 178 insns against retail 720/180 - the best body so far.
+//    What bought it (measured, off the 97.81 park): dropping the tableOffset temp and
+//    reading pFrame[0] inline in the pointer add, placed BETWEEN the tag store and the
+//    curFrame/endFrame stores. That one statement move fixes the lhu/sh order AND the
+//    addu operand order for free (retail s "addu v0,s3,v0"; every earlier body had
+//    "addu v0,v0,s3"), so the whole fill block is now retail instruction for instruction
+//    except the two loads.
+//    THE ONLY RESIDUAL LEFT, and it is one instruction per half: retail loads the opcode
+//    (lbu v0,0(s5)) BEFORE the tag (lbu t0,0x58(sp)) and therefore has to leave the tag
+//    load s delay slot empty (nop); this body emits them the other way round and fills
+//    that slot with the opcode load, so both halves are 1 insn / 4 bytes short (712 vs
+//    720). Nothing else differs: prologue, saved set, frame 0x48, preheader, the
+//    lbu 0x58(sp) stack-argument read from the BattleTagArg struct (round 617 lever), both
+//    free tails, loop tail and the addu operand order are all retail.
+//    Measured dead this round, do not redo: KeyframeBlock type (byte-neutral here, kept
+//    because it is the twin s header and reads correctly); tableOffset temp (buys the
+//    load order s opposite - swap BOTH pairs - and loses the sh/lhu and addu rows);
+//    tableOffset inline at its old position after the sh s (720/180, retail s exact size,
+//    but sched2 fills the tag load s slot with the two sh stores and pushes the lhu past
+//    them behind a nop: 95.83); free arms reading pLoaded instead of pBlock (97.09);
+//    tag store before opcode store (95.71, 728/182, both loads then keep a nop).
+//    The register row that remains: our fill arm holds retail s $v1 in $a1 (retail s free
+//    tail uses $a1, i.e. its fill and free arms are two pseudos; ours coalesce).
 /*
 s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, BattleTagArg tagArg) {
     BattleBlock* pBlock;
@@ -1982,27 +2034,26 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
     u8* pTable;
     u8* pBytes;
     mem_addr pValue;
-    u16 tableOffset;
     s32 i;
 
-    if (((BattleAnimData*)pFrame)->unk06 != 0) {
+    if (((KeyframeBlock*)pFrame)->type != 0) {
         BattleFreeAllSpriteBlocks(pPool, pSprites);
         BattleApplySpriteAnimFrame(pSprites, pFrame);
         return 1;
     }
     flags &= 1;
-    countA = ((BattleAnimData*)pFrame)->countA;
+    countA = ((KeyframeBlock*)pFrame)->numRotFrames;
     limit = pSprites->count;
-    countB = ((BattleAnimData*)pFrame)->countB;
+    countB = ((KeyframeBlock*)pFrame)->numTransFrames;
     if (countA + 1 < limit) {
         limit = countA + 1;
     }
-    endFrame = *(u16*)((u8*)pFrame + 2);
+    endFrame = ((KeyframeBlock*)pFrame)->endFrame;
     if (flags == 0) {
         endFrame--;
     }
-    animFlags = ((BattleAnimData*)pFrame)->flags;
-    pFrame += 12;
+    animFlags = ((KeyframeBlock*)pFrame)->flags;
+    pFrame += sizeof(KeyframeBlock) / sizeof(*pFrame);
     pTable = (u8*)pFrame + (countA + 1) * 6;
     if (!(animFlags & 1)) {
         pTable += countA * 6;
@@ -2027,10 +2078,9 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
                 pBlock->flags = flags;
                 pBlock->opcode = pBytes[0];
                 pBlock->tag = tagArg.tag;
-                tableOffset = pFrame[0];
+                pValue = (mem_addr)(pTable + pFrame[0]);
                 pBlock->curFrame = 0;
                 pBlock->endFrame = endFrame;
-                pValue = (mem_addr)(pTable + tableOffset);
                 *(u32*)&pBlock->startX = pValue;
                 *(u32*)&pBlock->startZ = pValue;
                 pSprites->p70 = pBlock;
@@ -2059,10 +2109,9 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
                 pBlock->flags = flags;
                 pBlock->opcode = pBytes[1];
                 pBlock->tag = tagArg.tag;
-                tableOffset = pFrame[0];
+                pValue = (mem_addr)(pTable + pFrame[0]);
                 pBlock->curFrame = 0;
                 pBlock->endFrame = endFrame;
-                pValue = (mem_addr)(pTable + tableOffset);
                 *(u32*)&pBlock->startX = pValue;
                 *(u32*)&pBlock->startZ = pValue;
                 pSprites->p74 = pBlock;
@@ -2081,6 +2130,10 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
     return 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2434);
+
+
+
+
 
 
 
