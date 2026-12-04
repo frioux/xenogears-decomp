@@ -538,6 +538,18 @@ void FieldSetGearModelAnimationForActor(int, int, FieldActor*);
 // call's `addu a0,s7` copy is emitted. The residual is unchanged: pSpriteData takes $s3 (4th saved)
 // where retail has $s7 (last), and its moveSpeed=0 store goes through $s3 instead of retail's
 // `move a0,s7` + `sw zero,0x18(a0)`.
+// ROUND 643: re-measured 96.68% / 912 / 228 (retail 908 / 227) - note current. The ROUND 570 tie set
+// closes the residual arithmetically: retail's own stream references pSpriteData THREE times (the `lw`
+// def, `sw v0,24(s7)` and `move a0,s7`, because its moveSpeed=0 store goes through $a0), so
+// floor_log2(3)*3/96 = 0.031, just under curZ's 0.036 - retail's map needs exactly that. Our FIVE refs
+// give 0.104, so the pseudo is allocated 4th and takes $s3. Losing the 4th reference IS the
+// store-through-$a0 shape, so the store form and the register map are one fact: neither can be had first.
+// Three arrival-block shapes measured this round, none better: a separate `do{}while(0)` around each of
+// the two dead stores (byte-identical, 96.68 / 912 / 228), the chained store
+// `pSpriteData->moveSpeed = pActorData->curAnimationId = 0;` (95.82, stream keeps 912/228 but the two
+// stores swap) and a block-scoped `SpriteData* pArrivalSprite = pSpriteData;` copy used for the store and
+// the call (92.56 / 904 / 226 - coalesced away AND the do-while barrier lost). Below the 99% gate, so no
+// permuter run.
 /*
 s32 func_80092894(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     FieldActor* pFieldActor;
