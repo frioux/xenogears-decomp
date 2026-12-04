@@ -1551,36 +1551,14 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
     g_FieldScriptVMStopFlag = 1;
 }
 
-// RETAIL 396 bytes / 99 insns (0x31874-0x31A00). Round 644 re-measured: the frame is retail's
-// with a dead 8-byte local (`u_long unusedFrame[2]` takes 0x20, s0 0x28, ra 0x2C) - that
-// alone was 12 of the 46 differing lines; the old park's `u8 unused[8]` was the same lever.
-// Residual, one cause: the FOUR reads of g_FieldActorModelSlotCount. cc1 cse materialises the
-// symbol address into a register the moment one symbol_ref has more than two uses in a block
-// ('lui a0,%hi / addiu a0,%lo' then 'lw 0(a0)' / 'sw 0(a0)'), where retail re-forms
-// 'lui v0,%hi / lw v0,%lo(v0)' per read and expands the store through $at. Round 629/644:
-// the head of that cse is breakable by giving each count access its OWN declaration of the
-// symbol (`__asm__` alias), which makes cc1 keep retail's bare loads: 95.76% at 400 bytes /
-// 100 insns, 19 differing lines. Measurements this round, all with the dead array in place:
-// - plain 4 statements, shared `extern s32 g_FieldActorModelSlotCount[]`: 92.02 / 388 / 97.
-// - same, each count statement in its own do{}while(0): 92.58 / 396 / 99 - retail's EXACT size
-//   and insn count, 32 differing lines (barrier = scheduling barrier; reads 1-3 come out bare).
-// - `count[0] = count[0] + 1` instead of `count[0]++`, and a `s32 nSlot` copy for the increment:
-//   byte-identical / 92.53 - the increment's load and store always share one base register.
-// - increment split across two aliases (g_SlotCountRead / g_SlotCountInc) + read3's alias: 95.76.
-// What survives at 95.76 is NOT the address shape any more: (a) ours emits a `nop` in read1's
-// load-delay slot where retail fills it with `lui a1,0xffff` (the 0xFFFF1FFF bitfield-clear mask,
-// materialised 5 insns earlier in retail, so ours needs the extra nop = the 400th byte), and
-// (b) g_FieldScriptVMCurActor lands in $a1 instead of $a0 because of that mask's register.
-// Parked at the alias spelling so the number is on record; the three declarations it needs are
-// commented below the note (a 1998 programmer had ONE variable, so this is not shippable source).
-// Presets measured earlier and dead: 2.6.0 91.46, cdk 88.88, -G0 92.02, cdk -G0 73.38, -O1 61.07,
-// -O3 41.91. Round 505: a 0x10-byte count object is byte-identical to the array decl, and
-// reaching the word through a different base with an addend also gets its base cached.
-// extern s32 g_SlotCountWords[3] __asm__("g_FieldActorModelSlotCount");
-// extern s32 g_SlotCountRead[3] __asm__("g_FieldActorModelSlotCount");
-// extern s32 g_SlotCountInc[3] __asm__("g_FieldActorModelSlotCount");
-INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_800A1364);
-/*
+// The slot counter is read four times and stored once. cc1 cse turns the third use of one
+// symbol_ref into a `lui/addiu` address in a register ('lw 0(a0)' / 'sw 0(a0)'), where retail
+// re-forms `lui %hi / lw %lo` per read and expands the store through $at, so the reads and the
+// store name the same storage through separate declarations. The dead 8-byte local keeps
+// retail's 0x30 frame (s0 at 0x28).
+extern s32 g_SlotCountWords[3] __asm__("g_FieldActorModelSlotCount");
+extern s32 g_SlotCountRead[3] __asm__("g_FieldActorModelSlotCount");
+extern s32 g_SlotCountInc[3] __asm__("g_FieldActorModelSlotCount");
 void func_800A1364(void) {
     u_long unusedFrame[2]; // takes 0x20: retail's frame is 0x30 with s0 at 0x28
     int arg;
@@ -1599,20 +1577,11 @@ void func_800A1364(void) {
     g_FieldActors[g_FieldCurActorIndex].status &= ~ACTOR_STATUS_INVISIBLE;
     g_FieldScriptVMCurActor->flags |= 0x2000;
     g_FieldScriptVMCurActor->flags &= ~0x800;
-    do {
-        g_FieldActorModelSlotArchiveBase[g_FieldActorModelSlotCount[0]] = arg;
-    } while (0);
-    do {
-        g_FieldActorModelSpriteRow[g_FieldActorModelSlotCount[0]] = 0;
-    } while (0);
-    do {
-        g_FieldScriptVMCurActor->flags12C_0xE = g_SlotCountWords[0] & 7;
-    } while (0);
-    do {
-        g_SlotCountInc[0] = g_SlotCountRead[0] + 1;
-    } while (0);
-}*/
-
+    g_FieldActorModelSlotArchiveBase[g_FieldActorModelSlotCount[0]] = arg;
+    g_FieldActorModelSpriteRow[g_FieldActorModelSlotCount[0]] = 0;
+    g_FieldScriptVMCurActor->flags12C_0xE = g_SlotCountWords[0] & 7;
+    g_SlotCountInc[0] = g_SlotCountRead[0] + 1;
+}
 
 void FieldScriptVMHandlerSetActorModelFromSpriteIndexWithFlags(void) {
     int arg;
