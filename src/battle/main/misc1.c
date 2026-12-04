@@ -1064,9 +1064,22 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_800723E0);
 // continue paths, so wrong code.
 // ROUND 544: 93.84% at retail's EXACT size (908 bytes / 227 insns, s0-s6 + ra, 0x30 frame). Both previous residuals are CLOSED: (a) the 7th callee-saved register is the u8 `slot` local live across the BattleMaskHasSlotBit call - `slot = i;` after the enabled test + both arms and the merged |= call passing `slot`; (b) the volatile mask read is gone (`mask = *(u16 *)&g_BattleStateFlags;`). The only residual left is a TWO-WAY CALLEE-SAVED TIE between slot and i for s0/s1 (retail slot=s0, i=s1; ours the mirror) and its consequence: gcc keeps `slot` as an untruncated SI copy (`move s0,s1`) and re-derives `andi a1/a0,s0,0xff` at each use where retail truncates once (`andi s0,s1,0xff`) and reuses it with `move a0/a1,s0`. Range folding: cc1 knows i is 3..10 so `(u8)i` needs no truncation - that is why the QI pseudo cannot be reached by casting. PROBED: declaring `u8 slot` first/last makes no difference (byte-identical); a 3-minute permuter run (base 1655) returned only a DEAD `if (g_BattleSlotEntries) {A} else {A}` around the loop-3 `mask &= BattleSlotBitMaskInverted(i);`, which flips the tie (s0=slot, s1=i, 94.68% / 908 / 227, 66 differing lines against this body's 126) - an allocator nudge, not shippable source; a realistic spelling with the same effect was not found. Note D_800D2DCF/D_800D2DE7 are spelled through the typed array with a `3(at)` addend (same linked bytes). Residue: 126 differing lines, all register renames except the andi/move placement.
 // ROUND 630: re-measured on the live unit: 93.84% / 908 bytes / 227 insns = retail's exact size and count, 126 differing lines, all register names. The s0/s1 tie is between `i` (retail s1, ours s0) and the loop-1 i*0x170 biv (retail s0, ours s1); retail's loop 2 then reuses s0 for the u8 `slot` copy while ours has to use s1. Nothing new swept this round.
+// ROUND 652: 94.46% / 908 bytes / 227 insns (retail's exact size), 80 differing lines, from
+// a SOURCE change: the LAST loop's counter is its own variable (`j`), not the shared `i`.
+// Retail keeps the loop counter in s1 in ALL FOUR loops and the biv/narrow copy in s0; so
+// the residual is one global s0/s1 swap. Splitting the tail counter demotes that loop's
+// counter allocno and buys 46 differing lines (93.84 -> 94.46). The split is semantically
+// identical (the tail loop starts from 0 and runs to 0xB either way), so this is a spelling
+// the allocator likes rather than proof about the original text. Splitting the SECOND loop's
+// counter as well is WORSE - MEASURED 93.20% / 908 / 227, 168 differing lines - so only the
+// tail loop wants its own counter. The 80 remaining lines are register renames, the `3(at)`
+// addend spellings noted above, and the move/andi placement round 544 records; instruction
+// order, size and the saved set are retail's. Below the 99% permuter exception, and round
+// 544's run only produced a dead-code arm.
 /*
 void func_8007252C(void) {
     s32 i;
+    s32 j;
     s32 mask;
     u8 slot;
 
@@ -1126,15 +1139,16 @@ void func_8007252C(void) {
         }
     }
     if (mask == 0) {
-        for (i = 0; i < 0xB; i++) {
-            if (BattleMaskHasSlotBit(g_BattleStateFlags, i) != 0 && (g_BattleSlotEntries[i].unk04 & 0x1000) != 0) {
-                g_BattleSlotEntries[i].unk04 &= 0xEFFF;
+        for (j = 0; j < 0xB; j++) {
+            if (BattleMaskHasSlotBit(g_BattleStateFlags, j) != 0 && (g_BattleSlotEntries[j].unk04 & 0x1000) != 0) {
+                g_BattleSlotEntries[j].unk04 &= 0xEFFF;
                 break;
             }
         }
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_8007252C);
+
 
 
 
