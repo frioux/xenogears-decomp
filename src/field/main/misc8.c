@@ -679,7 +679,7 @@ typedef struct {
     /* 0x45 */ undefined8 pad45[3];
 } FieldActorRenderPacket; // Size: 0x48
 
-extern FieldActorRenderPacket D_800B14F0[];
+extern FieldActorRenderPacket g_FieldSpriteUpdateRing[];
 extern volatile s32 g_FieldSpriteUpdateIndex[];
 extern s32 D_800C3910;
 extern u_char g_FieldPartyMoveInProgress;
@@ -696,7 +696,7 @@ typedef struct {
 extern FieldPlayerActorPartySlotView g_FieldPlayerActorPartySlot;
 
 /* R542 88.19% (1664 bytes / 416 insns; retail 1636 / 409). The parked body did
-//    NOT COMPILE as stored (every ring decl - FieldActorRenderPacket, D_800B14F0,
+//    NOT COMPILE as stored (every ring decl - FieldActorRenderPacket, g_FieldSpriteUpdateRing,
 //    g_FieldSpriteUpdateIndex, FieldPlayerActorPartySlotView - sat BELOW the stub,
 //    between it and func_80081C54's park); they are now moved above the stub, no
 //    other change, and the honest re-measure is the 80.80 the R430 note claimed.
@@ -705,7 +705,7 @@ extern FieldPlayerActorPartySlotView g_FieldPlayerActorPartySlot;
 //        g_FieldSpriteUpdateIndex[partyId] inline at all 18 ring sites, as the R430
 //        note recommended. Retail re-forms the 3-insn index address per access.
 //    (2) 84.68 -> 88.19: the second animation sync loads the ring animationId ONCE
-//        into a block-local ('{ s16 animId = D_800B14F0[...].animationId; if (animId
+//        into a block-local ('{ s16 animId = g_FieldSpriteUpdateRing[...].animationId; if (animId
 //        != pActorData->curAnimationId) ... }'). The old form re-read the ring inside
 //        the arm, and since the index is volatile that second read could not be CSE'd:
 //        +7 insns and a whole extra address form. This is retail's a0 (load) / v1
@@ -736,11 +736,11 @@ extern FieldPlayerActorPartySlotView g_FieldPlayerActorPartySlot;
 //    R542 note below, which measured 88.19 with the same body minus the last edit.
 //    (3) 88.19 -> 89.40: the step+normal group (the last six 'lui at,%hi(D_800B1520)
 //    / addu at,at,v0 / lw %lo(at)' sites, +6 insns) now goes through a pointer local
-//    'FieldActorRenderPacket* pRing = D_800B14F0;' assigned once before the loop,
+//    'FieldActorRenderPacket* pRing = g_FieldSpriteUpdateRing;' assigned once before the loop,
 //    which makes cc1 keep the table base in a callee-saved register and emit retail's
 //    5-insn 'sll/addu/sll/addu reg,reg,base/lw reg,<disp>' sequence. The only form
 //    difference left there is the displacement split: retail la's the ADDRESS
-//    D_800B1520 (= D_800B14F0+0x30) and stores at 0/4/8, this body holds the table
+//    D_800B1520 (= g_FieldSpriteUpdateRing+0x30) and stores at 0/4/8, this body holds the table
 //    base and loads at 0x30/0x34/0x38 - same effective address, different immediate,
 //    so objdiff can never read 100 on those six even when everything else matches.
 //    Remaining: exactly 2 excess instructions, plus register/ordering diffs (retail
@@ -752,15 +752,15 @@ extern FieldPlayerActorPartySlotView g_FieldPlayerActorPartySlot;
 //    a callee-saved s8 on the constant). Preset screens unchanged from R432 (Default
 //    is the unit's preset; 2.6.0 drops seven matched neighbours). */
 // R549 91.60% (1608 bytes / 402 insns; retail 1636 / 409). NEW since R542b: the position block was +6 insns, not a register tie - retail calls each 't[i] << 16' ONCE into a temp and stores the product twice ('lw v0,t[0] / sll / sw v0,sprite.x / sw v0,actor.vx'), while the field-expression form reloads t[0] after the sprite store because pSpriteData->position may alias pFieldActor->transformMatrix. Three s32 temps (positionX/Y/Z) closed 6 insns and +2.20 points. Parked body is that one.
-//    The 6 step+normal sites are now the ONLY size residual and they are two different shapes: RETAIL HOISTS the normal base (preheader 'lui/addiu s8,D_800B1520' = &D_800B14F0[0].normal, then 'addu v0,v0,s8 / lw 0/4/8(v0)') and FORMS the step base inline once per iteration ('lui t1,%hi(D_800B1510); addiu' after the first index load, then 'addu v0,v0,t1 / lw 0/4/8'), because s8 is the last free callee-saved register. The parked 'FieldActorRenderPacket* pRing' local reproduces the hoisted 2-insn form but with base D_800B14F0 and displacements 0x30/0x34/0x38 for the normals and 0x20/0x24/0x28 for the steps, which never links.
-//    MEASURED this round on that body: (a) 'u8* pRingNormal = (u8*)D_800B14F0 + 0x30;' + '*(s32*)(pRingNormal + idx*sizeof(...))' gives retail's EXACT normal group ('addu v0,v0,s8 / lw 0x0/0x4/0x8(v0)', reloc D_800B14F0+0x30) but costs the pRingSteps; (b) the step group as 'IVEC3* p = &D_800B14F0[idx].step' reads the volatile index ONCE and shares the whole element address (392 insns, 88.27); (c) the step group as three plain 'D_800B14F0[idx].step.x/y/z' re-reads the index per access (retail's) but cc1 emits the $at form per access ('lui at,%hi(D_800B14F0+0x20); addu at,at,v0; lw %lo(at)') instead of hoisting the symbol part into t1 - 405 insns / 1620 bytes / 90.85, so the combined body (a)+(c) measures 90.85 and the pRing body 91.60 stays the best.
-//    Still unexplained vs retail: retail loads ringFlags ('lw a2,%lo(D_800B14F0)(at)') BEFORE the g_FieldPartyMoveInProgress lbu and hoists curWalkmeshTriMaterial (0x14) above the test; the parked body has those two in the other order. Preset screens re-run this round: Default 91.60 is best, cdk drops ~30 already-matched unit functions (FieldFreeActorData 98.65, FieldActorGetWalkmeshTriMaterial 65.77, FieldUpdateActorMovement 94.67...), so no unit switch.
+//    The 6 step+normal sites are now the ONLY size residual and they are two different shapes: RETAIL HOISTS the normal base (preheader 'lui/addiu s8,D_800B1520' = &g_FieldSpriteUpdateRing[0].normal, then 'addu v0,v0,s8 / lw 0/4/8(v0)') and FORMS the step base inline once per iteration ('lui t1,%hi(D_800B1510); addiu' after the first index load, then 'addu v0,v0,t1 / lw 0/4/8'), because s8 is the last free callee-saved register. The parked 'FieldActorRenderPacket* pRing' local reproduces the hoisted 2-insn form but with base g_FieldSpriteUpdateRing and displacements 0x30/0x34/0x38 for the normals and 0x20/0x24/0x28 for the steps, which never links.
+//    MEASURED this round on that body: (a) 'u8* pRingNormal = (u8*)g_FieldSpriteUpdateRing + 0x30;' + '*(s32*)(pRingNormal + idx*sizeof(...))' gives retail's EXACT normal group ('addu v0,v0,s8 / lw 0x0/0x4/0x8(v0)', reloc g_FieldSpriteUpdateRing+0x30) but costs the pRingSteps; (b) the step group as 'IVEC3* p = &g_FieldSpriteUpdateRing[idx].step' reads the volatile index ONCE and shares the whole element address (392 insns, 88.27); (c) the step group as three plain 'g_FieldSpriteUpdateRing[idx].step.x/y/z' re-reads the index per access (retail's) but cc1 emits the $at form per access ('lui at,%hi(g_FieldSpriteUpdateRing+0x20); addu at,at,v0; lw %lo(at)') instead of hoisting the symbol part into t1 - 405 insns / 1620 bytes / 90.85, so the combined body (a)+(c) measures 90.85 and the pRing body 91.60 stays the best.
+//    Still unexplained vs retail: retail loads ringFlags ('lw a2,%lo(g_FieldSpriteUpdateRing)(at)') BEFORE the g_FieldPartyMoveInProgress lbu and hoists curWalkmeshTriMaterial (0x14) above the test; the parked body has those two in the other order. Preset screens re-run this round: Default 91.60 is best, cdk drops ~30 already-matched unit functions (FieldFreeActorData 98.65, FieldActorGetWalkmeshTriMaterial 65.77, FieldUpdateActorMovement 94.67...), so no unit switch.
 // R632 park lane, NEW BEST 93.59% (1616 bytes / 404 insns; retail 1636 / 409). Two edits over R549's 91.60 bought 1.99 points:
 //    (1) THE PARK WAS READING THE WRONG GLOBAL: retail tests g_FieldPlayerWalkForced (0x800B21CF, lbu) where the old body read g_FieldPartyMoveInProgress (0x800B21CC) - two different bytes. Fixed, and its extern (u8) is now declared above the stub.
 //    (2) retail loads pActorData->curWalkmeshTriMaterial (lw a0,0x14(s0)) BETWEEN the moveForced lbu and the bne, i.e. before the branch: hoisting it into a local ('walkmeshTriMaterial = pActorData->curWalkmeshTriMaterial;' right after the ringFlags read) reproduces that and 91.60 -> 93.52 on its own. Those two edits also cut the differing lines 243 -> 223.
-//    (3) 93.52 -> 93.59 (1616 bytes, +8 over the typed form, 205 lines): the step group spelled as an ADDRESS-OF ('*(s32*)&D_800B14F0[idx].step.x/.y/.z') makes cc1 compute the address instead of folding the displacement, so it emits retail's inline 'lui t1,%hi(D_800B1510); addiu t1' form - but ONCE PER ACCESS (addends 0x20/0x24/0x28 are three different constant expressions) where retail CSEs ONE la of sym+0x20 and uses lw 0/4/8, so it is still 5 insns short and the allocator moves pFieldActor from s1 to s4.
-//    MEASURED this round and worse: the same address-of idea with ONE shared constant base ('((IVEC3*)((u8*)&D_800B14F0[0].step + idx*0x48))->x/y/z' three times, 405 insns) 92.71 / 264 lines; a 'u8* pStep = (u8*)&D_800B14F0[0].step;' local + word stores 90.51 (gcc hoists the la and the reversed store order kills it); the typed 'pRing[idx].step.x' form (realistic C, 1608 bytes) 93.52.
-//    WHAT REMAINS is one unresolved shape plus allocation: retail's normal group is 2 insns/access off a PREHEADER la of sym+0x30 in fp (this body: 2 insns/access off s7 = D_800B14F0 with disp 0x30/0x34/0x38, so equivalent) but its step group is 2 insns/access off ONE per-iteration la of sym+0x20 in t1, and no spelling found yet produces one shared constant base with per-access index re-evaluation. The buddy function func_80081C54 (same ring, write direction) has the mirror-image park at 93.17.
+//    (3) 93.52 -> 93.59 (1616 bytes, +8 over the typed form, 205 lines): the step group spelled as an ADDRESS-OF ('*(s32*)&g_FieldSpriteUpdateRing[idx].step.x/.y/.z') makes cc1 compute the address instead of folding the displacement, so it emits retail's inline 'lui t1,%hi(D_800B1510); addiu t1' form - but ONCE PER ACCESS (addends 0x20/0x24/0x28 are three different constant expressions) where retail CSEs ONE la of sym+0x20 and uses lw 0/4/8, so it is still 5 insns short and the allocator moves pFieldActor from s1 to s4.
+//    MEASURED this round and worse: the same address-of idea with ONE shared constant base ('((IVEC3*)((u8*)&g_FieldSpriteUpdateRing[0].step + idx*0x48))->x/y/z' three times, 405 insns) 92.71 / 264 lines; a 'u8* pStep = (u8*)&g_FieldSpriteUpdateRing[0].step;' local + word stores 90.51 (gcc hoists the la and the reversed store order kills it); the typed 'pRing[idx].step.x' form (realistic C, 1608 bytes) 93.52.
+//    WHAT REMAINS is one unresolved shape plus allocation: retail's normal group is 2 insns/access off a PREHEADER la of sym+0x30 in fp (this body: 2 insns/access off s7 = g_FieldSpriteUpdateRing with disp 0x30/0x34/0x38, so equivalent) but its step group is 2 insns/access off ONE per-iteration la of sym+0x20 in t1, and no spelling found yet produces one shared constant base with per-access index re-evaluation. The buddy function func_80081C54 (same ring, write direction) has the mirror-image park at 93.17.
 /*
 void func_800815F0(void) {
     FieldActor* pFieldActor;
@@ -799,7 +799,7 @@ void func_800815F0(void) {
             }
         }
     } else {
-        pRing = D_800B14F0;
+        pRing = g_FieldSpriteUpdateRing;
         for (i = 0; i < g_FieldActiveActorCount; i++) {
             pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (int)g_FieldActors);
             if (!(pFieldActor->pActorData->scriptFlags.flags & 0x1000000)) {
@@ -817,8 +817,8 @@ void func_800815F0(void) {
             if (partyId == -1) {
                 continue;
             }
-            FieldSetSpriteStepFromAngle(pSpriteData, D_800B14F0[g_FieldSpriteUpdateIndex[partyId]].rotation, pFieldActor);
-            ringFlags = D_800B14F0[g_FieldSpriteUpdateIndex[partyId]].scriptFlags;
+            FieldSetSpriteStepFromAngle(pSpriteData, g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].rotation, pFieldActor);
+            ringFlags = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].scriptFlags;
             walkmeshTriMaterial = pActorData->curWalkmeshTriMaterial;
             if (g_FieldPlayerWalkForced == 1) {
                 g_FieldSpriteUpdateIndex[0] = (g_FieldSpriteUpdateIndex[0] + 1) & 0x1F;
@@ -870,7 +870,7 @@ void func_800815F0(void) {
                 pActorData->scriptFlags.flags &= ~0x800;
             }
             {
-                s16 animId = D_800B14F0[g_FieldSpriteUpdateIndex[partyId]].animationId;
+                s16 animId = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].animationId;
 
                 if (animId != pActorData->curAnimationId) {
                     pActorData->curAnimationId = animId;
@@ -881,18 +881,18 @@ void func_800815F0(void) {
                 }
             }
             for (j = 0; j < 4; j++) {
-                pActorData->walkmeshTriIds[j] = D_800B14F0[g_FieldSpriteUpdateIndex[partyId]].walkmeshTriIds[j];
+                pActorData->walkmeshTriIds[j] = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].walkmeshTriIds[j];
             }
-            pActorData->walkmeshId = D_800B14F0[g_FieldSpriteUpdateIndex[partyId]].walkmeshId;
+            pActorData->walkmeshId = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].walkmeshId;
             pActorData->curTriNormal.vx = pRing[g_FieldSpriteUpdateIndex[partyId]].normal.x;
             pActorData->curTriNormal.vy = pRing[g_FieldSpriteUpdateIndex[partyId]].normal.y;
             pActorData->curTriNormal.vz = pRing[g_FieldSpriteUpdateIndex[partyId]].normal.z;
-            pSpriteData->step.x = *(s32*)&D_800B14F0[g_FieldSpriteUpdateIndex[partyId]].step.x;
-            pSpriteData->step.y = *(s32*)&D_800B14F0[g_FieldSpriteUpdateIndex[partyId]].step.y;
-            pSpriteData->step.z = *(s32*)&D_800B14F0[g_FieldSpriteUpdateIndex[partyId]].step.z;
-            pFieldActor->transformMatrix.t[0] = D_800B14F0[g_FieldSpriteUpdateIndex[partyId]].positionX;
-            pFieldActor->transformMatrix.t[1] = D_800B14F0[g_FieldSpriteUpdateIndex[partyId]].positionY;
-            pFieldActor->transformMatrix.t[2] = D_800B14F0[g_FieldSpriteUpdateIndex[partyId]].positionZ;
+            pSpriteData->step.x = *(s32*)&g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].step.x;
+            pSpriteData->step.y = *(s32*)&g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].step.y;
+            pSpriteData->step.z = *(s32*)&g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].step.z;
+            pFieldActor->transformMatrix.t[0] = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].positionX;
+            pFieldActor->transformMatrix.t[1] = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].positionY;
+            pFieldActor->transformMatrix.t[2] = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].positionZ;
             positionX = pFieldActor->transformMatrix.t[0] << 16;
             pSpriteData->position.x = positionX;
             pActorData->position.vx = positionX;
@@ -902,8 +902,8 @@ void func_800815F0(void) {
             positionZ = pFieldActor->transformMatrix.t[2] << 16;
             pSpriteData->position.z = positionZ;
             pActorData->position.vz = positionZ;
-            pSpriteData->groundY = D_800B14F0[g_FieldSpriteUpdateIndex[partyId]].spriteField84;
-            pActorData->rotation.vx = pActorData->rotation.vy = D_800B14F0[g_FieldSpriteUpdateIndex[partyId]].rotation;
+            pSpriteData->groundY = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].spriteField84;
+            pActorData->rotation.vx = pActorData->rotation.vy = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].rotation;
             g_FieldSpriteUpdateIndex[partyId] = (g_FieldSpriteUpdateIndex[partyId] - 1) & 0x1F;
         }
     }
@@ -918,8 +918,8 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800815F0);
 
 
 /* R440 redo: 92.75% (768 bytes / 192 insns; retail 776 / 194). Ring layout is
-   settled: 32 entries of 0x48 at D_800B14F0, every singleton store is
-   D_800B14F0[index].field, the step/normal group wants a u8* to entry 0's
+   settled: 32 entries of 0x48 at g_FieldSpriteUpdateRing, every singleton store is
+   g_FieldSpriteUpdateRing[index].field, the step/normal group wants a u8* to entry 0's
    step (retail's la a1,D_800B1510 and addiu a0,a1,0x10) and the walkmeshTriIds
    loop wants a copy of the index address taken before it (retail's move
    t1,a0 + lw v1,0(t1)), which pLoopIndex reproduces.
@@ -982,7 +982,7 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800815F0);
    not a top-of-function init. Re-measured baseline is still 92.75/768/192 insns.
    R499 NEW BEST 92.99% (772 bytes / 193 insns, retail 776 / 194) from two edits:
    the walkmeshTriIds loop spelled as the typed access
-   `D_800B14F0[pLoopIndex[0]].walkmeshTriIds[i] = pActor->walkmeshTriIds[i];`
+   `g_FieldSpriteUpdateRing[pLoopIndex[0]].walkmeshTriIds[i] = pActor->walkmeshTriIds[i];`
    (which gives retail's `sh a1,0(a0)` store and the hoisted `addiu t2,a1,-10`
    base instead of the folded `sh a1,-10(a0)`), and `int i = 0;` in the
    declaration block at the top of the function (the counter then lands in a3
@@ -1026,30 +1026,30 @@ void func_80081C54(int actorIndex) {
     if (g_FieldPartyMoveInProgress != 0) {
         return;
     }
-    D_800B14F0[g_FieldSpriteUpdateIndex[0]].step.x = pSprite->step.x;
-    D_800B14F0[g_FieldSpriteUpdateIndex[0]].step.y = pSprite->step.y;
+    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].step.x = pSprite->step.x;
+    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].step.y = pSprite->step.y;
     pIndexTail = g_FieldSpriteUpdateIndex;
-    D_800B14F0[g_FieldSpriteUpdateIndex[0]].step.z = pSprite->step.z;
-    pRingStep = (u8*)&D_800B14F0[0].step;
+    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].step.z = pSprite->step.z;
+    pRingStep = (u8*)&g_FieldSpriteUpdateRing[0].step;
     pRingNormal = pRingStep + 0x10;
     *(s32*)(pRingNormal + g_FieldSpriteUpdateIndex[0] * 0x48) = pActor->curTriNormal.vx;
     *(s32*)(pRingNormal + 4 + g_FieldSpriteUpdateIndex[0] * 0x48) = pActor->curTriNormal.vy;
     *(s32*)(pRingNormal + 8 + g_FieldSpriteUpdateIndex[0] * 0x48) = pActor->curTriNormal.vz;
-    D_800B14F0[g_FieldSpriteUpdateIndex[0]].rotation = pActor->rotation.vy & 0xFFF;
-    D_800B14F0[g_FieldSpriteUpdateIndex[0]].spriteField84 = pSprite->groundY;
-    D_800B14F0[g_FieldSpriteUpdateIndex[0]].positionX = ((s16*)&pActor->position)[1];
-    D_800B14F0[g_FieldSpriteUpdateIndex[0]].positionY = ((s16*)&pActor->position)[3];
-    D_800B14F0[g_FieldSpriteUpdateIndex[0]].positionZ = ((s16*)&pActor->position)[5];
-    D_800B14F0[g_FieldSpriteUpdateIndex[0]].animationId = pActor->curAnimationId;
+    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].rotation = pActor->rotation.vy & 0xFFF;
+    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].spriteField84 = pSprite->groundY;
+    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].positionX = ((s16*)&pActor->position)[1];
+    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].positionY = ((s16*)&pActor->position)[3];
+    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].positionZ = ((s16*)&pActor->position)[5];
+    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].animationId = pActor->curAnimationId;
     i = 0;
-    D_800B14F0[g_FieldSpriteUpdateIndex[0]].walkmeshTriMaterial = pActor->curWalkmeshTriMaterial;
-    D_800B14F0[g_FieldSpriteUpdateIndex[0]].scriptFlags = pActor->scriptFlags.flags;
-    D_800B14F0[g_FieldSpriteUpdateIndex[0]].flags = pActor->flags;
+    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].walkmeshTriMaterial = pActor->curWalkmeshTriMaterial;
+    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].scriptFlags = pActor->scriptFlags.flags;
+    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].flags = pActor->flags;
     pLoopIndex = g_FieldSpriteUpdateIndex;
     for (i = 0; i < 4; i++) {
-        D_800B14F0[pLoopIndex[0]].walkmeshTriIds[i] = pActor->walkmeshTriIds[i];
+        g_FieldSpriteUpdateRing[pLoopIndex[0]].walkmeshTriIds[i] = pActor->walkmeshTriIds[i];
     }
-    D_800B14F0[g_FieldSpriteUpdateIndex[0]].walkmeshId = pActor->walkmeshId;
+    g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].walkmeshId = pActor->walkmeshId;
     D_800C3910 = 0;
     pIndexTail[0] = (pIndexTail[0] - 1) & 0x1F;
 }*/

@@ -446,7 +446,7 @@ void BattleBuildMatrixFromThreeVectors(MATRIX *pMatrix, SVECTOR *pA, SVECTOR *pB
 // call rather than through locals: with locals, the work base and the 0x8000 constant swap
 // registers against retail (89.98), while the call's own argument expansion gives retail's
 // base->$v1 / constant->$v0 and its load placement.
-void func_800BB9D4(void) {
+void BattleDrawSlotVectors(void) {
     s32 *pViewTrans;
     u8 *pStateBase;
     BattleDrawState *pState;
