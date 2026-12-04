@@ -82,6 +82,15 @@ void FieldScriptSetCameraInterpolationMode(void) {
     D_800AF930.dip = g_Scene.sceneDIP;
 }
 
+// A volatile view of g_CamMovementFlags. Retail emits the flag read-modify-write
+// between the Current and the Delta store groups; a plain u16 lets sched2 sink it
+// past both, and a block barrier (which does pin it) splits the quotients' live
+// ranges and costs a caller-saved register. A volatile store is not moved.
+typedef struct {
+    /* 0x0 */ volatile u16 flags;
+} FieldCamMovementFlagsView;
+extern FieldCamMovementFlagsView g_CamMovementFlagsView __asm__("g_CamMovementFlags");
+
 // An unbounded-array view of g_FieldCameraMode: only this spelling keeps the mode
 // address in a callee-saved register across the FieldScriptVMGetArgument call.
 extern s16 g_FieldCameraModeTable[] __asm__("g_FieldCameraMode");
@@ -246,7 +255,7 @@ void FieldScriptResetCameraMovements(void) {
 //   fills the delay slot and the nop is unnecessary. 4 arms x 4 bytes = the whole
 //   16-byte deficit.
 // - STATEMENT ORDER IS NOT A LEVER (measured this round): moving
-//   "g_CamMovementFlags |= FIELD_CAMERA_AT_MOVEMENT_ACTIVE;" from before the
+//   "g_CamMovementFlagsView.flags = g_CamMovementFlags | FIELD_CAMERA_AT_MOVEMENT_ACTIVE;" from before the
 //   Current stores to after the Delta stores compiles to a byte-identical object
 //   (same 82.87% / 1604 bytes). gcc places that store itself, so no reordering of
 //   the C can move it.
@@ -313,6 +322,38 @@ void FieldScriptResetCameraMovements(void) {
 // ROUND 643 harness: re-measured 77.21% / 1620 bytes / 405 insns (retail 1620/405), the exact-size barrier body plus two permuter edits. Four permuter runs total (2 this round: PERMUTER_BETTER base=7170 best=6590, then base=6590 best=6305) moved 77.15 -> 77.20 -> 77.21%; the winning edits only recycle dead locals (offsetY = normalized.vz before the case 2 vz delta; newVar = pFrom->vz before the case 3 Current store), i.e. pure allocator nudges, 286 differing lines remain and every one is a register name.
 //   MEASURED THIS ROUND: the flag store's position is not a source-order lever in ANY spelling (flag statement before the divides, between Current and Delta, or after the Delta stores all compile byte-identically), and the barrier is the only thing that moves it: with the barriers removed from cases 0/1 alone the body is 403 insns / 1612 bytes (77.31% - DEAD END, 2 insns short of retail, unlinkable) even though the flag statement sits exactly where retail emits it. So case 0 and case 1 each need a block boundary between Current and Delta, and that boundary is what pushes offsetX out of caller-saved registers (mflo s1 where retail has mflo a1) because the divide results then span a block; retail has NO boundary there (its sched2 put the flag store between the two store groups by itself) and keeps every value caller-saved. That is the whole residual: retail's exact instruction stream at retail's exact size, permuted.
 //   NEXT HANDLE: nothing left in the source. A 405-insn switch arm sequence with 286 permuted register names needs either a compiler whose sched2 places a dependent-free store earlier in the same block, or an allocator that will home a block-crossing value in a caller-saved register; presets screened flat (2.6.0 77.19, cdk 62.80, -G0 and -O3 identical to Default).
+// ROUND 662: THE FLAG-STORE PLACEMENT IS SOLVED. Park is now 90.12% / 1620 bytes /
+// 405 insns (retail 1620 / 405); every remaining line is a register name plus two
+// displaced loads.
+// - WHAT DID IT: the flags read-modify-write goes through the volatile view
+//   FieldCamMovementFlagsView declared above. A volatile store is not sunk, so
+//   retail's `lhu` ... `ori` / `sh` lands between the Current and the Delta store
+//   groups WITHOUT a block boundary. That makes the four `do { } while (0);`
+//   barriers of the previous park unnecessary - and the barriers were the entire
+//   problem: they split the three quotient live ranges across two blocks, which is
+//   what pushed the first quotient into a callee-saved register (mflo s1).
+//   The view is load-bearing; do not delete it when un-parking.
+// - MEASURED on this body, all at 1620 bytes / 405 insns: 90.12 with
+//   `flags = g_CamMovementFlags | AT_ACTIVE` (plain read, volatile write) and
+//   90.12 with `flags |= AT_ACTIVE` - byte-identical. The statement's source
+//   position (before the Current stores, after them, before the divides) is inert;
+//   the scheduler places the load itself. Confirmed again this round.
+// - RESIDUAL, NAMED: `mflo s1` for the first quotient (retail `mflo a1`), and the
+//   `lhu g_CamMovementFlags` + `lw g_FieldScriptVMCurActor` pair is emitted after
+//   the Current stores where retail has it before them. Instruction stream is
+//   otherwise retail's exactly.
+// - TRIED this round on this body: one 2-minute permuter run (its RESULT line was
+//   lost to a tail cut; the candidate shown was an inline_fn rewrite of the
+//   subtractions, not ported); statement positions (inert); volatile |= against
+//   plain-read/volatile-write (identical). No permuter run has yet seen a body at
+//   retail's size with the flag store already in place - a fresh run is the next
+//   handle, not a dead end.
+// - STILL VALID from earlier rounds, measured on the old 77% barrier body: presets
+//   flat (2.6.0 77.19, cdk 62.80, -G0 and -O3 byte-identical), two earlier
+//   permuter runs PERMUTER_NONE base=304, the switch's source case order must stay
+//   0, 2, 3, 1 to reproduce retail's block layout, and the durations must stay
+//   arrays read as g_...Duration[0] (retail reaches all three case-0 divides
+//   through one address register).
 /*
 void FieldScriptStartCameraMovement(void) {
     VECTOR direction;
@@ -337,11 +378,10 @@ void FieldScriptStartCameraMovement(void) {
         offsetX = (g_CamAtMovementTo.vx - g_CamAtMovementFrom.vx) / g_CamAtMovementDuration[0];
         offsetY = (g_CamAtMovementTo.vy - g_CamAtMovementFrom.vy) / g_CamAtMovementDuration[0];
         offsetZ = (g_CamAtMovementTo.vz - g_CamAtMovementFrom.vz) / g_CamAtMovementDuration[0];
-        g_CamMovementFlags |= FIELD_CAMERA_AT_MOVEMENT_ACTIVE;
         g_CamAtMovementCurrent.vx = g_CamAtMovementFrom.vx;
         g_CamAtMovementCurrent.vy = g_CamAtMovementFrom.vy;
         g_CamAtMovementCurrent.vz = g_CamAtMovementFrom.vz;
-        do { } while (0);
+        g_CamMovementFlagsView.flags = g_CamMovementFlags | FIELD_CAMERA_AT_MOVEMENT_ACTIVE;
         g_CamAtMovementDelta.vx = offsetX;
         g_CamAtMovementDelta.vy = offsetY;
         g_CamAtMovementDelta.vz = offsetZ;
@@ -367,8 +407,7 @@ void FieldScriptStartCameraMovement(void) {
         g_CamAtMovementCurrent.vx = pFrom->vx;
         g_CamAtMovementCurrent.vy = pFrom->vy;
         g_CamAtMovementCurrent.vz = pFrom->vz;
-        do { } while (0);
-        g_CamMovementFlags |= FIELD_CAMERA_AT_MOVEMENT_ACTIVE;
+        g_CamMovementFlagsView.flags = g_CamMovementFlags | FIELD_CAMERA_AT_MOVEMENT_ACTIVE;
         offsetY = normalized.vz;
         g_CamAtMovementDelta.vx = -(normalized.vx * speed) << 4;
         g_CamAtMovementDelta.vy = -(normalized.vy * speed) << 4;
@@ -397,8 +436,7 @@ void FieldScriptStartCameraMovement(void) {
         g_CamEyeMovementCurrent.vy = pFrom->vy;
         newVar = pFrom->vz;
         g_CamEyeMovementCurrent.vz = newVar;
-        do { } while (0);
-        g_CamMovementFlags |= FIELD_CAMERA_EYE_MOVEMENT_ACTIVE;
+        g_CamMovementFlagsView.flags = g_CamMovementFlags | FIELD_CAMERA_EYE_MOVEMENT_ACTIVE;
         g_CamEyeMovementDelta.vx = -(normalized.vx * speed) << 4;
         g_CamEyeMovementDelta.vy = -(normalized.vy * speed) << 4;
         g_CamEyeMovementDelta.vz = -(normalized.vz * speed) << 4;
@@ -420,11 +458,10 @@ void FieldScriptStartCameraMovement(void) {
         offsetX = (g_CamEyeMovementTo.vx - g_CamEyeMovementFrom.vx) / g_CamEyeMovementDuration[0];
         offsetY = (g_CamEyeMovementTo.vy - g_CamEyeMovementFrom.vy) / g_CamEyeMovementDuration[0];
         offsetZ = (g_CamEyeMovementTo.vz - g_CamEyeMovementFrom.vz) / g_CamEyeMovementDuration[0];
-        g_CamMovementFlags |= FIELD_CAMERA_EYE_MOVEMENT_ACTIVE;
+        g_CamMovementFlagsView.flags = g_CamMovementFlags | FIELD_CAMERA_EYE_MOVEMENT_ACTIVE;
         g_CamEyeMovementCurrent.vx = g_CamEyeMovementFrom.vx;
         g_CamEyeMovementCurrent.vy = g_CamEyeMovementFrom.vy;
         g_CamEyeMovementCurrent.vz = g_CamEyeMovementFrom.vz;
-        do { } while (0);
         g_CamEyeMovementDelta.vx = offsetX;
         g_CamEyeMovementDelta.vy = offsetY;
         g_CamEyeMovementDelta.vz = offsetZ;
@@ -439,6 +476,8 @@ void FieldScriptStartCameraMovement(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/camera/camera_movement", FieldScriptStartCameraMovement);
+
+
 
 
 
