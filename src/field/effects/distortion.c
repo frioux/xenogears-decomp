@@ -431,5 +431,37 @@ INCLUDE_ASM("asm/field/nonmatchings/effects/distortion", FieldDistortionDraw);
    col*40 recompute, and the spill set follows from the IV set, which is the
    `lastIndex` item above. Parked deliberately; the next attempt should aim at
    the IV set in BOTH loops, not at a register spelling.
+
+   ROUND 660: un-parked and re-measured from the live file: 84.72% / 2020 bytes
+   / 505 insns, so the note above is accurate and the body still compiles.
+   THREE CORRECTIONS, all measured this round:
+
+   1. The "10 missing instructions are the mask spill pair" reading is WRONG.
+      Around every rsin call this body already spills and reloads THREE values
+      (a2/t1/t2 -> slots 0x70/0x74/0x78 in retail, the col-19 byte offset,
+      offsetY and the row byte offset here: `sw $6,112 / sw $9,116 / jal /
+      sw $10,120`, then three reloads). Retail's three are the lastIndex INDEX,
+      the 0xFFFFFF mask and the row byte offset. Same traffic, so the 40-byte
+      gap is not spill traffic; the mask/offsetY swap only decides WHICH value
+      gets the callee-saved home, and both bodies pay for one.
+   2. The live-value count is exactly 10 for 9 callee-saved registers in both
+      bodies (pPrim, col, element index, offsetX, row, phase2, phase1, the
+      0x3200 byte-offset IV, plus mask-or-offsetY). Retail spends its spare
+      register on offsetY (1 use per inner iteration) and stack-slots the mask
+      (2 uses), which is the opposite of what a ref-count tie-break predicts, so
+      this is a cascaded allocator outcome, not a value the C can rank.
+   3. The BLOCK-BOUNDARY lever does not reach this function: `do { } while (0);`
+      inserted between the y-block (plus the row==16 clamp) and the addPrim in
+      BOTH grid loops produced byte-identical output (still 2020 / 505 /
+      84.72), i.e. it did not even perturb the schedule. Do not retry it here.
+
+   Permuter (5 min, -j2, structure right): base=7783, best=6412, i.e.
+   PERMUTER_BETTER, and the candidate is REJECTED rather than ported: it hoists
+   `FieldDistortion* new_var = &g_FieldEffects.distortion` and then reads
+   `(*new_var).duration` on the `else if (duration > 0) goto advance;` path,
+   where new_var is uninitialised - undefined behaviour, and retail re-forms the
+   base per angle read (`lui`/`lh` for every one of the seven reads) so the
+   cached base is a spelling retail does not have either way. The score it bought
+   is not real.
 */
 
