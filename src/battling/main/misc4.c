@@ -749,6 +749,7 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_80078F00);
 //    NEW this round, all byte-identical 98.96 / 1196 / 34 (gcc coalesced every one): an initialised-declaration 's32 flagTest = p->flags;' above the stateFlags assignment in the arm (lever a-declaration-with-initialiser shape); a 'u32 sf = (p->stateFlags & ~3) | 1; p->stateFlags = sf;' rooted value reused by the second RMW as '(sf & ~3) | 2' (which is retail's own dataflow - its second 'and v0,v1,a0' reads the stored value). Preset screen measured on this body: gcc-2.7.2-cdk 97.30, gcc-2.6.0 does not compile the unit at all - the Default preset is right, so do not re-run try_flags.
 //    The one handle lever a-mask-result-named-into-a-later-redefined-local-moves-the-mask-constant offers - a sink for the AND result that is LIVE past the block - does not exist here: the flags store is the last-but-two statement of the function, so there is no later use to lengthen the pseudo's live range with.
 // ROUND 641: re-un-parked and re-measured: 98.96% / 1196 bytes / 299 insns = retail's EXACT size and insn count, 34 differing lines in the SAME three hunks as round 550 (this body is the best of the parks; the 96.90% / 1192 note in the brief is the 'clearMask above the switch' variant, one insn short).
+// ROUND 661: re-un-parked and re-measured from the live body: 98.96% / 1196 bytes / 299 insns = retail's EXACT size and insn count, 34 differing lines in the same three hunks (nothing new: the 'clearMask above the switch' variant in the brief is the 96.90 / 1192 one-insn-short body). Third permuter run already measured at base=175 best=175; the residual is two local-alloc register picks (the 0xFFFEFFFF mask lands in $a0 in retail, which then pushes the p->state byte load to $a1; and the stateFlags/flags pair in the actionPhase arm), so no new shape was attempted.
 /*
 void func_8007920C(Actor* p) {
     ActorScript* pScript = p->pScript;
@@ -847,6 +848,8 @@ void func_8007920C(Actor* p) {
     p->stateFlags = (p->stateFlags & 0xFFFFFFF3) | ((p->stateFlags & 3) << 2);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_8007920C);
+
+
 
 
 
@@ -1710,6 +1713,7 @@ extern void func_8007A768(Actor* p);
 //    Also measured this round: -fschedule-insns does not hoist the g_BattleResultSide load above copy 8 in a cc1 probe, so retail's early load is source order, not the scheduler.
 // ROUND 618: re-measured the 96.45% body unchanged (468 bytes / 117 insns = retail's exact). Two more shapes measured dead: (a) splitting the early default into a second local 'pDefault' copied to pActor at the tail (pActor = pDefault; if (side==0) pActor = &g_BattleActor1;) - gcc COALESCES the two locals, the actor1 address drops from t0 to a3 and the body rotates to 87.01% / 472 / 118; (b) gcc-2.7.2-cdk on the 96.45 body is 70.77, so the tail shape is not a compiler-version question. Residual unchanged and named: retail keeps the SELECTED pointer in a0 (copy in both arms, a3/t0 sources) where this body coalesces pActor with the &g_BattleActor0 pseudo in a3.
 // ROUND 641: re-un-parked and re-measured from the live body: 96.45% / 468 bytes / 117 insns = retail's EXACT size and insn count, 6 differing lines, all in the final select (retail bnez + move a0,a3 in the delay slot + move a0,t0 in the arm + nop in the jal slot; this body nop, move a3,t0, move a0,a3 in the jal slot). local-alloc merges the pActor copy with the &g_BattleActor0 pseudo in a3, so the copy moves from the bnez delay slot to the jal slot; byte count and insn count are identical, so only the placement of one move differs. No new shape found this round (the round-609/618 list stands: pDefault copy and gcc-2.7.2-cdk both measured dead).
+// ROUND 661: re-un-parked and re-measured 96.45% / 468 bytes / 117 insns = retail's EXACT size and insn count, the same 6 differing lines (nop + move a3,t0 + move a0,a3 in the jal slot against retail's move a0,a3 in the bnez slot + move a0,t0 + nop). Three more tail spellings measured dead on this body, all keeping the mid 'pActor = &g_BattleActor0;' that fixes the copy addresses: (1) copy 8 reading *pActor plus the select handed straight to the call as a ternary - 88.89% / 472 / 118, the g_BattleResultSide load leaves its retail position above copy 8 (copy 8 must read *(VECTOR*)&g_BattleActor0); (2) the same select as an EMBEDDED assignment, func_8007A768(pActor = cond ? ... : ...) - byte-identical 96.45 / 468 / 117, the coalescer ties pActor to the a3 address pseudo exactly as it does for a plain if/else; (3) the arms INVERTED (if (g_BattleResultSide != 0) pActor = &g_BattleActor0; else ...) - 87.35% / 476 / 119, block order rotates and the beqz lands after copy 8. The residual is therefore confirmed unsourceable, not unexplored: lever a-a-surviving-copy-of-a-live-pointer-re-allocates-the-whole-function records the same finding on this very function ('a copy of an ADDRESS coalesces into the per-copy pseudo').
 /*
 void func_8007AC3C(void) {
     Actor* pActor;
@@ -1734,6 +1738,8 @@ void func_8007AC3C(void) {
     func_8007A768(pActor);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_8007AC3C);
+
+
 
 
 
