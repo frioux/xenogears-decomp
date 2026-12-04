@@ -737,6 +737,18 @@ extern u8 g_GfxSpritesUseBaseMatrix;
 //    stores are based on the pMatrix register, while this body lets combine fold +0xC into
 //    0x20/0x24/0x28 off a pBase register (a1) and forms the addiu late for the two call
 //    args - that late addiu also fills retail's load-delay nop, hence 83 vs 84 insns.
+// Round 650: re-measured 91.05% / 332 bytes / 83 insns and closed the last two spellings
+//    of the address formation, do not redo them:
+//    - mid-block birth again (`MATRIX* pMat;` + `pMat = &g_GfxBaseMatrix;` right before the
+//      position loads) = 86.18% / 332, four formations ('la $4' for the call arg plus
+//      'lw $2,g_GfxBaseMatrix+20/24/28' for the three t[] reads) - round 170's reading stands;
+//    - the array-decay alias that buys a callee-saved address for a SCALAR global
+//      ('extern MATRIX g_GfxBaseMatrixArray[] __asm__("g_GfxBaseMatrix");' + 'pMat =
+//      g_GfxBaseMatrixArray;' at the same position) is BYTE-IDENTICAL to that 86.18: for a
+//      struct symbol the alias is the same symbol_ref, so cse folds it at every use too;
+//    - 'try_flags.sh --gp -G0' on the 91.05 body = 91.05, i.e. the -G0 lever does not fire
+//      here (the entry-block initialiser already forms the address once; the residual is the
+//      store fold, not the formation), so this is not a PRESET_G0 candidate.
 /*
 void func_8001E148(SpriteData* pSpriteData) {
     MATRIX* pMat = &g_GfxBaseMatrix;
