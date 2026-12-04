@@ -11,6 +11,12 @@
 #include "psyq/libcd.h"
 #include "psyq/libgpu.h"
 
+// shortcut: libarchive.c carries its own copy of this section state; move both to archive.h
+// when the header is next touched (it already owns ARCHIVE_STREAM_FILE_NOT_LOADED).
+#define ARCHIVE_STREAM_FILE_READY 3
+// sector read errors tolerated before the drive is halted
+#define ARCHIVE_READ_RETRY_MAX 3
+
 extern s8* g_ArchiveStreamWritePointer;
 extern StreamDataQueueEntry* g_ArchiveStreamQueue;
 extern s32 g_ArchiveStreamQueueCount;
@@ -1254,7 +1260,7 @@ error:
     g_ArchiveReadRetryCount += 1;
     g_ArchiveSavedReadyCallback = CdReadyCallback(NULL);
     CdIntToPos(g_ArchiveCurFileSector, &g_ArchiveCdCurLocation);
-    if (g_ArchiveReadRetryCount < 3) {
+    if (g_ArchiveReadRetryCount < ARCHIVE_READ_RETRY_MAX) {
         g_ArchiveCdDriveError = ARCHIVE_CD_DRIVE_ERR_READ;
     } else {
         for (i = 9999; i >= 0; i--) {
@@ -1316,7 +1322,7 @@ error:
     g_ArchiveReadRetryCount += 1;
     g_ArchiveSavedReadyCallback = CdReadyCallback(NULL);
     CdIntToPos(g_ArchiveCurFileSector, &g_ArchiveCdCurLocation);
-    if (g_ArchiveReadRetryCount < 3) {
+    if (g_ArchiveReadRetryCount < ARCHIVE_READ_RETRY_MAX) {
         g_ArchiveCdDriveError = ARCHIVE_CD_DRIVE_ERR_READ;
     } else {
         for (i = 9999; i >= 0; i--) {
@@ -1783,7 +1789,7 @@ void ArchiveStreamFileDataCallback(void) {
     if (i == g_ArchiveStreamSectionCount)
         return;
 
-    pSection->state = 3;
+    pSection->state = ARCHIVE_STREAM_FILE_READY;
     g_ArchiveStreamCurSectionId += 1;
     if (g_ArchiveCurFileSize > 0)
         return;
@@ -1902,7 +1908,7 @@ void ArchiveImageStreamSectorCallback(void) {
             g_ArchiveImageBlocksLeft -= 1;
             for (i = 0; i < g_ArchiveStreamSectionCount; i++) {
                 pIter = g_ArchiveStreamSections;
-                pIter[i].state = 0;
+                pIter[i].state = ARCHIVE_STREAM_FILE_NOT_LOADED;
                 pIter[i].id = 0;
             }
 
@@ -1915,7 +1921,7 @@ void ArchiveImageStreamSectorCallback(void) {
             }
         }
 
-        pSection->state = 0;
+        pSection->state = ARCHIVE_STREAM_FILE_NOT_LOADED;
     }
 
     g_ArchiveStreamCurSectionId += 1;
@@ -2022,7 +2028,7 @@ void ArchiveImageStreamProcessSector(void) {
             g_ArchiveImageBlocksLeft -= 1;
             for (i = 0; i < g_ArchiveStreamSectionCount; i++) {
                 pIter = g_ArchiveStreamSections;
-                pIter[i].state = 0;
+                pIter[i].state = ARCHIVE_STREAM_FILE_NOT_LOADED;
                 pIter[i].id = 0;
             }
 
@@ -2033,7 +2039,7 @@ void ArchiveImageStreamProcessSector(void) {
             }
         }
 
-        pSection->state = 0;
+        pSection->state = ARCHIVE_STREAM_FILE_NOT_LOADED;
     }
 
     g_ArchiveStreamCurSectionId += 1;
