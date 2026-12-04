@@ -1191,6 +1191,14 @@ extern void BattleSnapActorToGround(BattleActor *);
 // sign-extension pair before the call where retail has one (ours is -2 there, +4 at the scan), so the
 // sltiu + sll/sra shape is not reachable from a comparison spelling here: retail's mode pseudo reached
 // global-alloc with an unproven HImode range. 90.05% is this function's park.
+// ROUND 654 re-ran this park from scratch and closed three holes the notes below called unreachable. Best now 93.41 percent / 2380 bytes / 595 insns (retail 2384 / 596).
+// (a) THE SCAN LOOP (the old +4 and the peel): the while form let cc1 forward D_800C3B6C = 0 into the entry test and ROTATE the loop (a peeled lw v0,D_800C3ACC before the store, null test at the bottom). Spelled as a goto loop - scanModelSlot: if (arr[idx].pParts == NULL) goto done; if (++idx < 20) goto scanModelSlot; done: - there is no NOTE_INSN_LOOP_BEG, loop.c hoists nothing, and cc1 emits retail's unrotated top-test loop instruction for instruction (sw zero / lbl: lw / sll / lw+at / beqz / addiu / sw / slti / bnez). Same lever as levers.md loop-hoist, here against a PEEL.
+// (b) blockSize = pFileEnd - pFile moved to the TOP of the if ((flags and 1) == 0) block: retail's subu s2,s0,s6 is the fill of the beqz in front of func_80030988, so it is computed before the mode block and lives across the func_8002DDE4 call. Retail's s2 is blockSize, not pModelBuffer.
+// (c) pModelSource written as if ((flags and 4) == 0 && (flags and 0x80) == 0) then pPartBuffer else NULL: retail has both bnez going to ONE out-of-line sw zero,0xAC(s3) with the non-null store in the j delay slot; the || form if-converts.
+// WHAT IS LEFT:
+// (1) -1 insn, mode: retail andi v0,0x4 / sltiu s4,v0,1 then sll a1,s4,16 / sra (an UNPROVEN HImode 0/1, hence the sign extension); ours srl 2 / xori 1 / andi a1,1 with mode folding into a1. !(flags4A and 4) measures BYTE-IDENTICAL to == 0, so the comparison spelling is not the axis (confirms round 632).
+// (2) -1 insn, the pModelSource test: retail's second bnez delay slot is a nop, ours fills it with lw 0x58(sp). THIS is why the parked body is 595/2380 and not retail's 596/2384, so it cannot link as it stands; the || spelling is the size-correct 92.44 percent base.
+// (3) the rest is the callee-saved hand-out, which follows from (1) and (2) (retail s1=pHeader, s4=mode; ours s7=pHeader, s4=blockSize).
 /*
 void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23ModelBuffer *pModelBuffer, s16 arg4,
                    s16 arg5, s16 arg6, s16 arg7, s16 *pSpawnPos) {
@@ -1255,20 +1263,23 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
         func_80030988(2, 2, 0x40, 0x40);
     }
     if ((flags & 0x1) == 0) {
+        blockSize = pFileEnd - pFile;
         mode = 0;
         if ((flags & 0x40) == 0) {
             mode = (pActor->flags4A & 0x4) == 0;
         }
         func_8002DDE4(pImage, mode, arg4, arg5, mode, arg6, arg7);
-        blockSize = pFileEnd - pFile;
         D_800C3B70 = HeapAlloc(blockSize, 1);
         memcpy(D_800C3B70, pFile, blockSize);
         D_800C3B6C = 0;
-        while (D_800C3ACC[D_800C3B6C].pParts != NULL) {
-            if (++D_800C3B6C >= BATTLE_MODEL_SLOT_COUNT) {
-                break;
-            }
+    scanModelSlot:
+        if (D_800C3ACC[D_800C3B6C].pParts == NULL) {
+            goto scanModelSlotDone;
         }
+        if (++D_800C3B6C < BATTLE_MODEL_SLOT_COUNT) {
+            goto scanModelSlot;
+        }
+    scanModelSlotDone:
         BattleInitializeMesh(D_800C3B70, &D_800C3ACC[D_800C3B6C]);
     }
     pActor->pMesh = &D_800C3ACC[D_800C3B6C];
@@ -1294,10 +1305,10 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
     } else {
         pActor->textureOffsetX = -1;
     }
-    if ((flags & 0x4) || (flags & 0x80)) {
-        pActor->pModelSource = NULL;
-    } else {
+    if ((flags & 0x4) == 0 && (flags & 0x80) == 0) {
         pActor->pModelSource = (mem_addr)pPartBuffer;
+    } else {
+        pActor->pModelSource = NULL;
     }
     for (i = 0; i < 2; i++) {
         SetPolyFT4(&pActor->polys[i]);
@@ -1388,6 +1399,8 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A8BF0);
+
+
 
 
 
