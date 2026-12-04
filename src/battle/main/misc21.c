@@ -1964,6 +1964,7 @@ typedef struct {
 //    (u32)pTable` are both byte-identical to `pTable + tableOffset` here.
 //    Everything else (frame, saved set, preheader, both free tails, loop tail) is
 //    retail's instruction for instruction.
+// Round 635: re-measured 97.81%, 712 bytes / 178 insns vs retail's 720/180 - the note below is exact, nothing stale. The residual is a SHARED BLOCKER with lib_gear/main/main's byte-identical twin func_801DF7F4 (parked 96.84% there): retail's two fills are IDENTICAL 5-insn groups (lbu opcode; lbu tag; nop; sb tag; sb opcode) while gcc 2.6.0 emits 4 (opcode load hoisted, the tag load filling its delay slot) for every statement order - the twin lane measured both orders, the temp-local spelling and all twelve declaration permutations, all byte-identical. New this round: gcc-2.7.2-cdk 95.02 on this body, so the unit's 2.6.0 preset is not the gap.\n
 /*
 s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, BattleTagArg tagArg) {
     BattleBlock* pBlock;
@@ -2075,6 +2076,8 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
     return 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2434);
+
+
 
 
 
