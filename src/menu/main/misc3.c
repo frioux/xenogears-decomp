@@ -2046,6 +2046,30 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBA4C);
 // Presets re-measured in an earlier lane and still standing: 2.6.0 -O1 70.6, -O3 51.9, 2.7.2
 // -O2 78.1, 2.7.2 -O3 51.8, 2.7.2-cdk 76.1 - the unit's 2.6.0 -O2 is right. Permuter not run:
 // below the 99 gate and the residual is a register/spill decision, not statement order.
+// PARKED 90.71% (REDO-lane re-measure: 2348 bytes / 587 insns vs retail's 2376 / 594, frame 0xE8 vs 0x100).
+// Un-parked the 88.91 note above and re-measured it honestly -- no stale object. The +1.8% came from
+// two source-order fixes applied in one step (not separated): `offset = 0x100;` moved BEFORE
+// `pBuffer = HeapAlloc(...)` (retail's `li s3,0x100` sits there, 16 instructions earlier than this
+// body's old placement after the checksum do-while), and the tail arm order swapped to
+// `if (fd != 0) { ... textId = 0x5C; } else { textId = 0x35; }` (retail materialises `li a0,0x5c`
+// in the fall-through arm and jumps over the 0x35 arm to the shared MenuLoadWindow2Text call).
+// RE-TRIED, still refused: the 0xFF-in-a-register residual (retail `li s8,0xff` in the loop
+// preheader; objdump names register 30 s8, maspsx names it $fp -- same register). A `s32 none`
+// declared and assigned after MenuResetSlotSelection, and the same assignment moved to the TOP of
+// the loop body (to invite loop.c preheader hoisting), both compile BYTE-IDENTICAL to the six
+// literals: cse folds a CONST_INT whatever the local's type or block, so only a value cse cannot
+// see through would reproduce retail's shape. Not found.
+// CORRECTION to item (2) of the note above: retail is `beqz $v0,.L801CC138` straight off
+// MenuWaitForCardStatusChange and .L801CC138 IS the shouldUpdatePosition[0] = 1 arm, so `== 0` is
+// the honest reading -- the old "the honest spelling is != 0" has the polarity backwards. Keep `== 0`.
+// Still owed, in order of size: (a) the 0xFF register -- six `li a3,0xff` = 24 of the 28 missing
+// bytes; (b) retail spills `repeat` to 0xB0 and reloads it for the loop test (sw zero / lw a3 /
+// bnez a3) where this body keeps it in $s7, downstream of (a); (c) frame 0x100 vs 0xE8; (d) at the
+// record-index chain retail emits `addu v0,v0,v1; lbu v0,3255(v0)` where this body emits
+// `addu v1,v1,v0` -- try the index-first source order per the "addu operand index-first" lever;
+// (e) the retry loops: retail branches `beqz fd` at the second `open(path, 2)` exhaust where this
+// body branches `bnez` -- try the nested `if (fd == 0) { retry--; ... } else { break; }` shape.
+// Permuter not run: the residual is a register/spill decision and rc order, not statement order.
 /*
 u_char func_801CBD90(u_char a0) {
     char newPath[0x40];
@@ -2227,6 +2251,7 @@ u_char func_801CBD90(u_char a0) {
                     goto freeWindow;
                 }
             }
+            offset = 0x100;
             pBuffer = HeapAlloc(0x1F00, 1);
             bzero(pBuffer, 0x1F00);
             pData = pBuffer;
@@ -2239,7 +2264,6 @@ u_char func_801CBD90(u_char a0) {
             } while (--count >= 0);
             *pSum = sum;
             MenuSetCellGridPanelState(1);
-            offset = 0x100;
             do {
                 MenuRenderFrame();
                 retry = 3;
@@ -2286,13 +2310,13 @@ u_char func_801CBD90(u_char a0) {
         freeWindow:
             MenuFreeWindow2Strings();
             MenuSetCellGridPanelState(2);
-            if (fd == 0) {
-                textId = 0x35;
-            } else {
+            if (fd != 0) {
                 g_Menu->soundEffectsEnabled = 1;
                 MenuPlaySoundEffect(0x34);
                 g_Menu->soundEffectsEnabled = 0;
                 textId = 0x5C;
+            } else {
+                textId = 0x35;
             }
             MenuLoadWindow2Text(textId, MENU_WINDOW_TEXT_NONE, 0);
             MenuSetCellGridPanelState(0);
@@ -2319,6 +2343,8 @@ u_char func_801CBD90(u_char a0) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBD90);
+
+
 
 
 
