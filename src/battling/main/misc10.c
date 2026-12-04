@@ -1039,6 +1039,30 @@ s32 BattleCheckModeOver(void) {
    round (99.41 / 2928), so the barrier is the only delta.
 */
 
+// ROUND 641 (redo lane): re-measured 99.53 / 2928 bytes (retail exact) / 69 differing lines, and the residual is
+//    still round 613's: the three loop.c-hoisted invariants at the newRound block head come out [MC, A1, A0] where
+//    retail has [A1, A0, MC]. Everything else in the 69 lines is label spelling (jtbl_80070260 vs .rodata, the
+//    original's .L80085xxx targets vs this object's func+0xNNN local labels), which the linker resolves identically.
+//    MEASURED THIS ROUND (all from the live body, first diff read whole):
+//    - `pMatchCount = &g_BattleMatchCount;` moved to immediately AFTER BattleResetForNextRound(), i.e. above the
+//      six stores instead of below them: 99.53 / 2928 / 69, byte-identical to the park, so no source position of
+//      that def inside the preheader moves the insertion order (round 613 reached the same conclusion for the
+//      positions below the stores and inside the loop).
+//    - the assignment moved INTO case 2, its own use site: 99.18 / 2932. Copy-propagation deletes the pointer local
+//      there and the base re-forms at all three reads (`lbu $3,g_BattleMatchCount`, `lbu $2,g_BattleMatchCount-2`,
+//      `-1`), so the pMatchCount local is load-bearing and the only +1 instruction is one rebuilt hi/lo pair.
+//    - a single `do { } while (0);` BETWEEN the stores and the pMatchCount assignment: 98.57 / 2928 / 89 lines - the
+//      barrier kills BOTH actor-address hoists (the stores then go through a1/a0 locals) exactly as round 613's
+//      wider barrier did, so the barrier route cannot reach retail's order: it buys nothing and costs both hoists.
+//    - permuter, 3 min -j 2, from the live body: PERMUTER_BETTER base 265 best 230 (718 iterations) and the winning
+//      candidate is REJECTED - it deletes the `pAudioBlock` local and reuses `pMatchCount` for both scratch pointer
+//      values (D_800917C0[0].buffer and &g_BattleMatchCount), which is 99.40 / 2928 / 107 lines: it re-mirrors all
+//      three hoisted registers (s3=actor1, s1=actor0, s0=matchcount against retail's s1/s0/s3) and moves the
+//      D_800917C4 / D_800917CC load pair that this body matches exactly. The pAudioBlock split is load-bearing
+//      (round 434's note: it is the only edit that ever moved this function's allocno pairs), so a lower permuter
+//      score here is the unlinkable direction, not a find.
+//    CONCLUSION: the residual is loop.c's movable insertion order and every source-side handle on it (def position
+//    above/below/inside, barriers, extra locals, allocno identity) has now been measured twice; park at 99.53.
 // ROUND 613 (redo lane): re-measured 99.53 / 2928 bytes (retail exact) after un-parking and reading the first
 //    diff whole; the residual is NOT the pScene/const-1 mirror (round 612 fixed that and it holds) - it is the
 //    INSERTION ORDER of the loop.c-hoisted invariants at this block head. Three invariants are hoisted to the top of
