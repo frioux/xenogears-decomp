@@ -649,6 +649,41 @@ int ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel) {
 // PARKED; no permuter run (94.47 is below the 99% bar, and round 552's 4-minute
 // run on this body returned only a wrong-code edit that deleted the D_80059F34
 // store from the non-debug path).
+// ROUND 636 (unparked and re-measured the body below: 94.47 / 948 bytes / 237 insns vs
+// retail 944 / 236, 101 differing lines - unchanged, so no part of the note is stale).
+// NEW: the FIRST -da -dl -dg read of this body (gcc-2.7.2-psx cc1 on
+// build/src/slus_006.64/system/archive.c.i with -O2 -G8 -da -dl -dg; dump recipe as in
+// tools/rounds/levers.md). The hand-out is QUOTIENT-CLOSED, and the note above never
+// had the numbers:
+//   - 20 regs to allocate: 130 135 88 129 73 91 72 114 90 102 92 93 123 84 74 76 78 80 82 86
+//   - dispositions: 88 in 16, 129 in 16, 73 in 17, 90 in 17, 93 in 17, 91 in 18,
+//     72 in 19, 92 in 20, 84 in 21, 74 in 22, 76 in 23, 78 in 30, 114 in 16
+//   - pseudo identities read off the RTL: 88 = i (s16 loop counter / nClose, 14 refs
+//     across 35 insns, quotient 3*14/35 = 1.20), 73 = pStreamFile (7 / 46 = 0.30),
+//     91 = nSections (5 / 47 = 0.21), 72 = index (7 / 77 = 0.18), 114 = the const 1
+//     (5 / 60 = 0.167, insn 204 set reg:SI 114 const_int 1), 93 = pLoc
+//     (3 / 32 = 0.094, insn 278 set reg/v:SI 93 symbol_ref g_ArchiveCdCurLocation),
+//     74 = channel (3 / 51 = 0.118), 84 = a8 (3 / 44 = 0.136), 76 = a4 and 78 = a5
+//     (3 / 60 = 0.10 each).
+//   - THE MECHANISM: retail's $s0 hosts pLoc (its lui/addiu at 0x2A0A8 and the
+//     'addu a1,s0' at 0x2A224 are one value, legal only because every path in the
+//     debug branch returns, so pLoc's range and i/nClose's are disjoint and both can
+//     live in $s0). Ours puts the const 1 in $s0 instead: 114 appears in $s0 and the
+//     conflict list '93 conflicts: ... 114 ...' is what pushes pLoc into $s1, where it
+//     shares with the already-dead pStreamFile. Two numbers kill every spelling of
+//     that: pLoc at 0.094 must be processed before the const 1 (0.167) AND before i
+//     (1.20), and floor_log2 is a step function - closing the gap to i needs pLoc at
+//     14 references (it has 3, i.e. 11 more instructions) while retail is 4 bytes
+//     SHORTER than the compiled body. So no C that emits these 236 instructions ranks
+//     pLoc first, which is why six rounds of reordering could not move it.
+//   - measured this round and dead: dropping the pLoc local and forming
+//     &g_ArchiveCdCurLocation at both uses (`CdIntToPos(g_ArchiveCurFileSector,
+//     &g_ArchiveCdCurLocation)` and the same as CdControlF's argument) is
+//     91.21 / 948 / 237 / 111 lines - cc1 then rematerialises the address per use and
+//     loses the hoisted CdlSetloc constant, so the pointer local is the right shape.
+// PARKED: the $s0 hand-out (pLoc vs const-1) is unreachable for this instruction
+// stream by the allocator's own arithmetic; a permuter run cannot change ref counts
+// without changing the stream (round 552's run found only wrong code).
 /*
 int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4, u16 arg5, u16 arg6, u16 arg7, u16 arg8, u16 arg9) {
     s16 i;
@@ -759,7 +794,6 @@ int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4
     return 0;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_80029EB0);
-
 
 
 
