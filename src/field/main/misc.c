@@ -968,6 +968,17 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800888A4);
 // PARKED 86.58% / 428 bytes / 107 insns - retail exact size (round 645 re-measure).
 // Round 645 measured three more tail spellings, all reverted: the 12C_0x10 store before scriptIP+=9 (86.29 / 428, 54 differing lines, store order 304/300/204 against retail's 304/204/300) and the pCurActor load moved above SpriteAllocClutRect (77.63 / 436 - the actor then lives across the call and takes s5).
 // THE REGISTER RESIDUAL, named: retail allocates 0xF003FFFF to a0, 0xFFFCFFFF to a1, the ACTOR to a2 and 0xF007FFFF to a3, i.e. the two mask constants rank ABOVE the actor; here the actor takes a1 and the masks fall to a2/v1. Since 0xF007FFFF in a3 means a0 AND a1 AND a2 were taken when it was allocated, retail's order is 0xF003FFFF, 0xFFFCFFFF, actor, 0xF007FFFF - so the 12C mask pseudo outranks the actor there and under it here. That plus the last blocks serialising 0x12C before 0x130 is the whole residual; both follow from local-alloc, and no spelling tried (see the rounds above) moves the ranking.
+// Round 646 re-measured the park at 86.58% / 428 bytes / 107 insns (retail's exact size) and tried three
+// more shapes toward the a1/a2 swap, all reverted and all measured:
+//   - a barrier 'do { } while (0);' between the rect[3] store and the flags130 read: 77.92 / 436 / 109
+//     (the split costs a nop on each side and the constant sharing, as the sibling's note records);
+//   - a barrier BEFORE the pSpriteData load (the placement that puts 'addiu sp,sp,-40' first as retail
+//     has it): 83.78 / 432 / 108, retail's prologue order bought at the price of a nop before the index
+//     shift, so no;
+//   - the last 12C write as a 4-reference 'u_int flags12C' read / &= ~0x30000 / |= 0x20000 / store local,
+//     on the lever that a live competitor re-ranks a hand-out: BYTE-IDENTICAL to the parked body
+//     (86.58 / 428 / 107), cse folding the local back into the single RMW. So the refs/live quotient of
+//     the actor pointer (8 uses over one block) is untouchable from this source, which is the park.
 /*
 void func_800889BC(void) {
     SpriteData* pSpriteData;
@@ -997,6 +1008,7 @@ void func_800889BC(void) {
     pCurActor->flags12C_0x10 = 2;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800889BC);
+
 
 
 
