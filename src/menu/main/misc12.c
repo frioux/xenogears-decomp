@@ -270,6 +270,17 @@ void func_801E6CFC(u8 index, u8* pEntry) {
 //   temporaries and one nonsense constant reuse (base 1150 -> 1050), so this is not a
 //   random-edit problem. Treat the park as closed: the source shape is right and the
 //   operand order is the allocator's.
+// Round 646 (redo lane): un-parked and re-measured 88.60% / 600 bytes / 150 insns, retail's
+// exact size and instruction count, so the body below is the best one; nothing changed.
+// The two brief levers re-checked against it: (1) BLOCK BOUNDARIES cannot reach the one
+// ordering residual (retail emits the prim-base pair addiu s1,0xA98 / addu after the counter
+// lbu and the two stack stores, this body at the head of the if body) because primOffset and
+// pPrims are two statements BEFORE the +=, so no barrier between them can move them past the
+// LHS address; producing retail's order at all requires the pair inline in the argument, which
+// is the round-599 spelling at 82.95 / 608. (2) the four mirrored counter addresses are
+// a-addu-index-first-is-the-legitimiser: the base is a FIELD of g_Menu, and
+// b-inplace-flips-pointer-base-but-hoists-mem-base measured that a pointer-local base hoists
+// the pool load for exactly this shape. Park stays closed.
 /*
 void func_801E6F5C(u8 index, u8* pEntry) {
     u8* pPrims;
@@ -308,6 +319,8 @@ void func_801E6F5C(u8 index, u8* pEntry) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E6F5C);
+
+
 
 
 
@@ -427,6 +440,18 @@ void MenuUpdateCharacterWindow(s32 arg0, u_char arg1) {
         g_Menu->pManager->characterWindowBuilt = 1;
     }
 }
+// Round 646 (redo lane): un-parked and re-measured. The body written down IS the 89.73% one
+// (892 bytes / 223 insns against retail's 904 / 226), so the 84.42 / 948 / 237 figure in the
+// note above is the OLD body and is no longer in this file - nothing to swap in.
+// One spelling re-measured, because it was the note's last open suggestion: the three-symbol
+// version (extern RECT D_801EA8E4 / RECT D_801EA8EC / u8 D_801EA8C4[0x20], pTextureRect->x and
+// ->y through the pointers, .w/.h as direct symbol stores) is 87.46% / 904 bytes / 226 insns =
+// retail's exact size - the two addend-0 pointers fold and BOTH rect x stores become
+// `sh v0,0($at)` symbol stores where retail has `sh v0,0(s0)`. That is the same 87.46 the note
+// already recorded for the whole-symbol spelling, so the two halves are mutually exclusive in
+// this cc1: an addend-0 pointer folds to $at (right size, wrong store form), a nonzero-addend
+// struct member keeps the register store but lets gcc derive the siblings from one `la`
+// (89.73, 3 insns short). Nothing left to try by hand.
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E78C8);
 // Round 628 redo. The old body re-measures 84.42% / 948 bytes / 237 insns; the one
 // below is 89.73% / 892 / 223 against retail's 904 / 226 (XenoMenu260, gcc-2.6.0).
