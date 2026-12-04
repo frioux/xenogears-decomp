@@ -386,107 +386,30 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001D53C);
 
 
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001DAE8);
-
-/* Best attempt: 80.81% (1652 bytes, the original is 1632). NOT a register-order
-   park and not a permuter job about statement order: the residual is the FRAME.
-   Retail is 0x78 with vars= 56; this body is 0x98 with vars= 88, so every
-   sp-relative operand differs and objdiff cannot climb. Facts confirmed against
-   the .s (all of them are needed, do not "clean" them up):
-   - retail spills pAnimPackage to its own home slot (sw a2,0x80(sp)) and reloads
-     it 4 times, and keeps pBlock in $fp. This body keeps pAnimPackage in $s7 and
-     spills pBlock, which is the whole cascade. An extra `pCurPackage =
-     pAnimPackage;` inside the loop (kept below) is what moved this body 76.6 ->
-     80.5 by splitting that pseudo; the remaining two spills it needs are pBlock
-     and a rematerialised copy of pFrameData.
-   - retail local slots, in order: 0x18 tex, 0x20 rect (8 bytes), 0x28 pFrames,
-     0x2C defaultMode, 0x30 color, 0x34 (tex.x&0x3F)<<2, 0x38 (tex.x&0x3F)<<1,
-     0x3C (u8)tex.y, 0x40 count, 0x48 unkFlag. Those three precomputed atlas
-     values are SOURCE locals (they are computed before the beqz on count, in the
-     preheader block, so they are not loop.c hoists) and they must land on exactly
-     those slots, which is the part this body still misses (it puts them at
-     0x58/0x60/0x68).
-   - the texX arms need the MIXED spelling kept below:
-     `texX8 + (rect.x * 2)` / `texX4 + (rect.x * 4)`. Both-shift
-     (`(a<<1)+(b<<1)`) and both-multiply spellings make gcc reassociate to
-     `(a+b)<<n` and the precomputed value disappears (measured, probe-verified).
-   - pSpriteData->field_0x40 is cleared with TWO ands on one load (0xFFFDFFFF
-     then 0xFFF7FFFF): two statements on the lvalue give two loads and two
-     stores, one expression folds to 0xFFF5FFFF. A `flags` local spelled as
-     three statements is what produces retail exactly.
-   - the rect at 0x20 is UNSIGNED (u16 fields): the stores are lhu/sh and the
-     reloads are lhu with no sign extension, so RECT (short) is wrong there; it
-     is also filled by the palette upload and per-frame by the descriptor.
-   - the palette upload block really does leave dead stores: rect.x/rect.y/
-     rect.w/rect.h are written from pAnimPackage->clut and *pPalette << 4 and
-     then the call passes freshly loaded expressions, not the struct fields.
-   - *pPalette must be read through a u16 pointer (lhu) and the upload address
-     built as `pPalette + (*pPalette * (u16 at 0x3E & 0xF0)) + 2` in u16 units;
-     that reproduces `sll 20 / sra 16` on the width argument.
-   Two permuter runs on the body below (base 9854 -> 7546 -> 7110, i.e.
-   76.6 -> 80.8) produced the pCurPackage split and the texX reuse for tex.y,
-   both applied. A third run found only `count = flags;`, which drops the 0x3F
-   mask - wrong code, rejected.
-   Round 384 (frame root-caused further; all of this is measured, and the three
-   spellings above were re-verified):
-   - retail's `sw $a2,0x80(sp)` is the o32 register-argument HOME SLOT, not a
-     spill: the home area starts at the callee's frame_size, so a0 is frame+0,
-     a1 +4, a2 +8. Retail's frame is 0x78, and 0x78+8 = 0x80, i.e. pAnimPackage
-     is a MEMORY parameter in its home slot, reloaded (not spilled) at each of
-     its four uses. Same mechanism as the matched battle/main/misc30
-     BattleCreateAnimTask (frame 0x58, `sw $a0,0x58(sp)`, `lw $a1,0x58(sp)`) - so
-     a plain pointer parameter CAN live in the home slot; what is unmeasured is
-     what makes cc1 2.7.2 choose it there instead of in a vars slot. Passing the
-     package BY VALUE reproduces the store and the reloads exactly
-     (`sw $a2,152(sp)` = frame+8, then `lw $t1,152(sp)` + deref, and vars drops
-     88 -> 80), BUT a 0x14-byte struct is passed as two registers plus stack, so
-     cc1 also emits `sw $a3,156(sp)` and reads struct bytes 8..0x14 out of the
-     caller's stack - bytes SpriteAnimFrameListFlush never passes (it loads only
-     a2). So by value is WRONG CODE here and measures 79.58%, not an answer.
-   - the remaining 32 bytes are slot ALIGNMENT, not slot count: this body's vars
-     slots are 0x28,0x30,0x38,...,0x68 - every spill slot 8-byte aligned, 8
-     apart - while retail's are 0x28,0x2C,0x30,0x34,... 4 apart. Retail's ONLY
-     8-aligned slot is unkFlag (visible as the 0x44 hole before its 0x48 slot),
-     which is gcc's BLKmode slot rule (align = BIGGEST_ALIGNMENT = 8). So retail's
-     other ten values sit in mode-sized (4-aligned) slots and ours all sit in
-     BLKmode/reload spills. Count the frame with `.frame` in the cc1 output (or
-     `grep vars=` in build/src/<unit>.c.s) after every change; the .i.lreg /
-     .i.greg dumps next to the input are produced by cc1 -dl -dg and list each
-     pseudo's refs, live length and "crosses N calls".
-   - retail has NO pCurPackage local: the GetClut call reloads the home slot a
-     fourth time (`lw $t1,0x80(sp)`, `lh $v0,8($t1)`, `lh $a1,0xA($t1)`). Writing
-     that faithfully (drop the local, `GetClut(pAnimPackage->clut.x + ...)` in
-     place) measures WORSE - 77.19% / 1672 bytes - because it re-merges the
-     pseudo, so the split below is load-bearing despite being un-retail-like.
-   - not a preset: gcc 2.6.0 gives the identical vars= 88, and gcc 2.7.2-cdk
-     gives vars= 64 (frame 0x80) - closer but still not 56, and the unit cannot
-     switch anyway.
-   Round 537: un-parked and re-measured LIVE: 80.81% / 1652 bytes / 413 insns
-   against retail's 1632 / 408, so the number above is reproducible. The body as
-   stored did not actually compile (it read an undeclared `pPackage`); the cast
-   below is the fix: retail loads 0x24(s3) once and block-copies bytes 4..7 with
-   lwl/lwr, so the source has no pPackage local at all. Measured this round on the
-   home-slot question: `SpriteAnimPackage* volatile pAnimPackage` DOES reproduce
-   retail's `sw $a2,0x80(sp)` (frame+8) and the `lw $t1,0x80(sp)` reloads, but it
-   scores 77.87% / 1684 bytes / 421 insns (frame 0x90, not 0x78) because volatile
-   reloads PER USE and retail's clut arm reads clut.x/.y four times off ONE load
-   (0x8/0xA off one $t1), i.e. retail reloads PER BLOCK. Per-block reload of a
-   parameter is TREE_ADDRESSABLE (its address is taken in the original), not
-   volatile, and nothing in the visible body takes it - so the open question is
-   narrowed to: which construct in this source takes &pAnimPackage.
-   Round 634: re-measured the stored body LIVE - 80.81% / 1652 bytes / 413 insns
-   (reproducible). Fresh observation on the frame: this body's eight scratch
-   slots are at 0x28,0x30,...,0x60, i.e. 8 BYTES apart while retail's are
-   0x28,0x2C,...,0x40, 4 apart, and tex/rect land on retail's exact 0x18/0x20 in
-   BOTH - so the 32-byte delta is purely the alignment of those eight values (8 =
-   BIGGEST_ALIGNMENT, i.e. reload spill slots; 4 = a mode-aligned stack variable),
-   which is why no statement/declaration reshuffle can move this number. Measured
-   this round, new: declaring all eight `volatile` in retail's slot order gives
-   vars= 72 (frame 0x88) at 76.62% / 1692 bytes - volatile DOES buy 4-aligned
-   slots, but it also reloads per USE (retail reloads pFrames and defaultMode once
-   per BLOCK, and reads clut.x/.y off ONE home-slot load) and still leaves vars
-   72, not 56. So the eight are addressable-but-not-volatile in retail's source.
-*/
+// Round 665: re-measured the stored body LIVE - 80.81% / 1652 bytes / 413 insns (retail 1632 / 408), reproducible.
+//    Slot-kind census of retail's frame (0x78 = args 0x18 + vars 0x38 + saves 0x28;
+//    the 0x10(sp) store is the 5th outgoing argument, so args is 0x18, not 0x10):
+//    retail's 0x18 tex (4, &tex to SpriteNextVramSlot = addressable), 0x1C hole,
+//    0x20 rect (8-aligned -> struct local, BIGGEST_ALIGNMENT), then SIX word slots
+//    0x28 pFrames, 0x2C defaultMode, 0x30 color, 0x34 texX4, 0x38 texX8, 0x3C tex
+//    that are 4 APART, and only 0x40 count and 0x48 unkFlag are 8 apart (spill
+//    slots; 0x44 is the hole the u8 spill leaves). Per
+//    j-slot-spacing-tells-decl-from-spill (measured on THIS unit's cc1) 4-apart =
+//    an addressable/frame object, 8-apart = a reload spill, so retail's six are
+//    memory OBJECTS and this body's six are spills (vars 88 against 56).
+//    MEASURED THIS ROUND, new: volatile on the four scalars (defaultMode, color,
+//    texX, texX4, texX8 - note 'volatile u8* pFrames' is pointer-to-volatile and
+//    does NOT make the pointer volatile) takes vars 88 -> 80 / frame 0x90 at
+//    78.30% / 1684 bytes / 421 insns, i.e. it buys 8 bytes and nothing else: the
+//    six still land 8 apart, so on this body volatile is NOT the 4-apart switch
+//    that round 539 found on the sibling func_8001D53C.
+//    NEXT LEAD (untested): the one construct that is memory-resident with 4-apart
+//    word fields and NO address taken is a STRUCT LOCAL, and the block
+//    0x28..0x3F is 8-aligned and exactly 0x18 bytes - i.e. one SpriteFrameWork
+//    struct of six word fields (pFrames, defaultMode, color, texX4, texX8, texX)
+//    at +0/+4/+8/+0xC/+0x10/+0x14 would give retail's offsets and its per-use
+//    reloads with vars = 4 tex + 8 rect + 0x18 struct + 8 count + 8 unkFlag = 56
+//    exactly. Test it before anything else here.
 /*
 void func_8001DAE8(SpriteData* pSpriteData, u16 animFrame, SpriteAnimPackage* pAnimPackage) {
     SpriteFrameData* pFrameData;
@@ -653,9 +576,110 @@ void func_8001DAE8(SpriteData* pSpriteData, u16 animFrame, SpriteAnimPackage* pA
         pSpriteData->field_0x40 = (pSpriteData->field_0x40 & ~0xFC) | ((i & 0x3F) << 2);
         GfxQueueImageTransfer(0, tex.x, tex.y, pBlock[4], pBlock[5]);
     }
-}
+}*/
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001DAE8);
 
+
+/* Best attempt: 80.81% (1652 bytes, the original is 1632). NOT a register-order
+   park and not a permuter job about statement order: the residual is the FRAME.
+   Retail is 0x78 with vars= 56; this body is 0x98 with vars= 88, so every
+   sp-relative operand differs and objdiff cannot climb. Facts confirmed against
+   the .s (all of them are needed, do not "clean" them up):
+   - retail spills pAnimPackage to its own home slot (sw a2,0x80(sp)) and reloads
+     it 4 times, and keeps pBlock in $fp. This body keeps pAnimPackage in $s7 and
+     spills pBlock, which is the whole cascade. An extra `pCurPackage =
+     pAnimPackage;` inside the loop (kept below) is what moved this body 76.6 ->
+     80.5 by splitting that pseudo; the remaining two spills it needs are pBlock
+     and a rematerialised copy of pFrameData.
+   - retail local slots, in order: 0x18 tex, 0x20 rect (8 bytes), 0x28 pFrames,
+     0x2C defaultMode, 0x30 color, 0x34 (tex.x&0x3F)<<2, 0x38 (tex.x&0x3F)<<1,
+     0x3C (u8)tex.y, 0x40 count, 0x48 unkFlag. Those three precomputed atlas
+     values are SOURCE locals (they are computed before the beqz on count, in the
+     preheader block, so they are not loop.c hoists) and they must land on exactly
+     those slots, which is the part this body still misses (it puts them at
+     0x58/0x60/0x68).
+   - the texX arms need the MIXED spelling kept below:
+     `texX8 + (rect.x * 2)` / `texX4 + (rect.x * 4)`. Both-shift
+     (`(a<<1)+(b<<1)`) and both-multiply spellings make gcc reassociate to
+     `(a+b)<<n` and the precomputed value disappears (measured, probe-verified).
+   - pSpriteData->field_0x40 is cleared with TWO ands on one load (0xFFFDFFFF
+     then 0xFFF7FFFF): two statements on the lvalue give two loads and two
+     stores, one expression folds to 0xFFF5FFFF. A `flags` local spelled as
+     three statements is what produces retail exactly.
+   - the rect at 0x20 is UNSIGNED (u16 fields): the stores are lhu/sh and the
+     reloads are lhu with no sign extension, so RECT (short) is wrong there; it
+     is also filled by the palette upload and per-frame by the descriptor.
+   - the palette upload block really does leave dead stores: rect.x/rect.y/
+     rect.w/rect.h are written from pAnimPackage->clut and *pPalette << 4 and
+     then the call passes freshly loaded expressions, not the struct fields.
+   - *pPalette must be read through a u16 pointer (lhu) and the upload address
+     built as `pPalette + (*pPalette * (u16 at 0x3E & 0xF0)) + 2` in u16 units;
+     that reproduces `sll 20 / sra 16` on the width argument.
+   Two permuter runs on the body below (base 9854 -> 7546 -> 7110, i.e.
+   76.6 -> 80.8) produced the pCurPackage split and the texX reuse for tex.y,
+   both applied. A third run found only `count = flags;`, which drops the 0x3F
+   mask - wrong code, rejected.
+   Round 384 (frame root-caused further; all of this is measured, and the three
+   spellings above were re-verified):
+   - retail's `sw $a2,0x80(sp)` is the o32 register-argument HOME SLOT, not a
+     spill: the home area starts at the callee's frame_size, so a0 is frame+0,
+     a1 +4, a2 +8. Retail's frame is 0x78, and 0x78+8 = 0x80, i.e. pAnimPackage
+     is a MEMORY parameter in its home slot, reloaded (not spilled) at each of
+     its four uses. Same mechanism as the matched battle/main/misc30
+     BattleCreateAnimTask (frame 0x58, `sw $a0,0x58(sp)`, `lw $a1,0x58(sp)`) - so
+     a plain pointer parameter CAN live in the home slot; what is unmeasured is
+     what makes cc1 2.7.2 choose it there instead of in a vars slot. Passing the
+     package BY VALUE reproduces the store and the reloads exactly
+     (`sw $a2,152(sp)` = frame+8, then `lw $t1,152(sp)` + deref, and vars drops
+     88 -> 80), BUT a 0x14-byte struct is passed as two registers plus stack, so
+     cc1 also emits `sw $a3,156(sp)` and reads struct bytes 8..0x14 out of the
+     caller's stack - bytes SpriteAnimFrameListFlush never passes (it loads only
+     a2). So by value is WRONG CODE here and measures 79.58%, not an answer.
+   - the remaining 32 bytes are slot ALIGNMENT, not slot count: this body's vars
+     slots are 0x28,0x30,0x38,...,0x68 - every spill slot 8-byte aligned, 8
+     apart - while retail's are 0x28,0x2C,0x30,0x34,... 4 apart. Retail's ONLY
+     8-aligned slot is unkFlag (visible as the 0x44 hole before its 0x48 slot),
+     which is gcc's BLKmode slot rule (align = BIGGEST_ALIGNMENT = 8). So retail's
+     other ten values sit in mode-sized (4-aligned) slots and ours all sit in
+     BLKmode/reload spills. Count the frame with `.frame` in the cc1 output (or
+     `grep vars=` in build/src/<unit>.c.s) after every change; the .i.lreg /
+     .i.greg dumps next to the input are produced by cc1 -dl -dg and list each
+     pseudo's refs, live length and "crosses N calls".
+   - retail has NO pCurPackage local: the GetClut call reloads the home slot a
+     fourth time (`lw $t1,0x80(sp)`, `lh $v0,8($t1)`, `lh $a1,0xA($t1)`). Writing
+     that faithfully (drop the local, `GetClut(pAnimPackage->clut.x + ...)` in
+     place) measures WORSE - 77.19% / 1672 bytes - because it re-merges the
+     pseudo, so the split below is load-bearing despite being un-retail-like.
+   - not a preset: gcc 2.6.0 gives the identical vars= 88, and gcc 2.7.2-cdk
+     gives vars= 64 (frame 0x80) - closer but still not 56, and the unit cannot
+     switch anyway.
+   Round 537: un-parked and re-measured LIVE: 80.81% / 1652 bytes / 413 insns
+   against retail's 1632 / 408, so the number above is reproducible. The body as
+   stored did not actually compile (it read an undeclared `pPackage`); the cast
+   below is the fix: retail loads 0x24(s3) once and block-copies bytes 4..7 with
+   lwl/lwr, so the source has no pPackage local at all. Measured this round on the
+   home-slot question: `SpriteAnimPackage* volatile pAnimPackage` DOES reproduce
+   retail's `sw $a2,0x80(sp)` (frame+8) and the `lw $t1,0x80(sp)` reloads, but it
+   scores 77.87% / 1684 bytes / 421 insns (frame 0x90, not 0x78) because volatile
+   reloads PER USE and retail's clut arm reads clut.x/.y four times off ONE load
+   (0x8/0xA off one $t1), i.e. retail reloads PER BLOCK. Per-block reload of a
+   parameter is TREE_ADDRESSABLE (its address is taken in the original), not
+   volatile, and nothing in the visible body takes it - so the open question is
+   narrowed to: which construct in this source takes &pAnimPackage.
+   Round 634: re-measured the stored body LIVE - 80.81% / 1652 bytes / 413 insns
+   (reproducible). Fresh observation on the frame: this body's eight scratch
+   slots are at 0x28,0x30,...,0x60, i.e. 8 BYTES apart while retail's are
+   0x28,0x2C,...,0x40, 4 apart, and tex/rect land on retail's exact 0x18/0x20 in
+   BOTH - so the 32-byte delta is purely the alignment of those eight values (8 =
+   BIGGEST_ALIGNMENT, i.e. reload spill slots; 4 = a mode-aligned stack variable),
+   which is why no statement/declaration reshuffle can move this number. Measured
+   this round, new: declaring all eight `volatile` in retail's slot order gives
+   vars= 72 (frame 0x88) at 76.62% / 1692 bytes - volatile DOES buy 4-aligned
+   slots, but it also reloads per USE (retail reloads pFrames and defaultMode once
+   per BLOCK, and reads clut.x/.y off ONE home-slot load) and still leaves vars
+   72, not 56. So the eight are addressable-but-not-volatile in retail's source.
 */
+
 
 extern MATRIX g_GfxBaseMatrix;
 extern u8 g_IsBattle;
