@@ -1629,6 +1629,21 @@ extern void func_800A8BF0(s32, u16, Misc23PartBuffer *, Misc23ModelBuffer *, s16
 // loop shape is only half the residual: retail wants the recompute AND this body's
 // hand-out, and no source measured here gives both. Preset screen on the live body:
 // 2.6.0 93.58, 2.7.2 87.73, 2.7.2-cdk 75.62 - the unit's compiler is right.
+// ROUND 644: the loop.c biv CAN be avoided from the source - the goto-loop lever
+// (a label plus `if (cond) goto label`, so cc1 emits no LOOP_BEG note and loop.c
+// does nothing) puts retail's exact recompute back:
+//   sll s0,s7,1 / addiu v0,s2,13 / addu s0,s0,v0 / move a0,s0
+// at 91.83 / 712 bytes / 178 insns, frame 0x70. Retail's loop head comes out
+// instruction-for-instruction after the flags statements are moved BEFORE the slot
+// expression in the source (86.75 -> 91.83 on that reorder alone). What the goto
+// form costs - and why it is not shippable either - is ONE rematerialised argument:
+// retail refreshes two halfword spills per iteration (0x28/0x30 = arg2/arg3, the
+// (s16)arg1 stays in $s5 for the whole function), while the goto body refreshes
+// three (0x28/0x30/0x38 = arg1/arg2/arg3) and its (s16)arg1 is reloaded, which is
+// +4 instructions in the loop plus an 8-byte frame. Both bodies hold 8 long-lived values across the loop and have a free
+// callee-saved register, so this is reload's remat-vs-register choice for the
+// (s16)parameter, not pressure: a spelling that keeps the for-loop hand-out AND
+// recomputes the slot has not been found (26 shapes measured over rounds 507-644).
 /*
 void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
     u8 *pSrc;
