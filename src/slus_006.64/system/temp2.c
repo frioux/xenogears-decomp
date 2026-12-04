@@ -665,12 +665,30 @@ gp loads; that reorder is what puts pPrim in s1 instead of s3.
 // so the note is current. Also measured: 's32 xOffset' instead of u16 - byte-identical (the load is still
 // lhu and xOffset still takes s3), so the callee-saved swap is not reachable from the type either.
 // Round 530 re-measured the parked body: 89.78% / 464 bytes / 116 insns, 69 differing lines - the note is current. No new spelling tried: the residual is the documented pPrim/xOffset callee-saved mirror (SI pseudo with ~8 refs outranks the HI 2-ref xOffset, so retail's s1=xOffset/s3=pPrim is against the allocno quotient) plus the second residual that rides on it (ours emits lh, nop, subu, lhu where retail emits lh, lhu, subu, because the lhu of pPrim->x0 is the only load without an in-block consumer). Per levers.md the allocno quotient ranks the two ~15x apart and both live ranges are pinned by retail's own stream, so no body emitting these instructions ranks them retail's way. Preset screen (cdk 89.57, 2.6.0 88.37, 2.7.2 88.24) already done; kept cdk.
+// Round 650: PARK BODY IS NOW 91.00% / 460 bytes / 115 insns = retail's exact size (was 89.78 / 464 / 116,
+// 69 differing lines; now 62). The whole gain is ONE spelling, found by a 3-minute permuter run and verified
+// alone: the second packet's size constant goes through the DEAD x0 local (`x0 = 1; pPrimTPage + x0`) instead
+// of the literal 1. That fills the second x0 load's delay slot (retail's adjacent `lh v0,8(sN)` / `lhu a3,8(sN)`
+// instead of `lh`/nop/`subu`/`lhu`), so the body gains the instruction it was one short of. Removing just that
+// edit and keeping the rest (pTile, pNext, pSxy2 locals) measures byte-identical to the old park, so the other
+// three locals are noise to be dropped; the parked body keeps them only because it is the measured-best text.
+// Also measured this round, all byte-identical at 89.78 / 464 / 116: a tail-only copy `pTile = pPrim;` carrying
+// every tail store INCLUDING the AddPrim argument (gcc coalesces the two pseudos, `move a1,s1` stays late and
+// retail's early `addu a1,s3,zero` is still unreachable).
+// What is left is the documented allocator inversion and its satellites: retail s1=xOffset / s3=pPrim, ours
+// s1=pPrim / s3=xOffset (xOffset is a 1-ref HI allocno, ~15x below pPrim's quotient - see the round-557 note),
+// which in turn mirrors nWidth ($s1 vs $a2), nHalf ($v0 vs $a0), the srav result ($a2 vs $t0) and the second
+// packet's `li v0,1` vs `li a3,1`.
+// Round 557 note follows, still the read on the callee-saved pair:
 // Round 557: re-measured 89.78% / 464 bytes / 116 insns (retail 460 / 115), 69 differing lines. The residual is ONE allocator inversion, now read off cc1 -da/-dl/-dg on this exact body (gcc-2.7.2-cdk, -O2 -G8): the four callee-saved hand-out is 134 -> $s0 (pMatrix, 3 refs / 14 insns), 83 -> $s1 (pPrim, 14 refs / 60 insns, crosses 3 calls), 81 -> $s2 (pSpriteData, 10 / 81, crosses 4 calls), 87 -> $s3 (xOffset, 2 refs / 22 insns, 2 bytes), i.e. retail's order 134, 87, 81, 83 needs xOffset (priority 1*2*2/22 = 0.18, or 1*2/22 = 0.09 on the no-size key) to overtake BOTH pPrim (3*14*4/60 = 2.80) and pSpriteData (3*10*4/81 = 1.48) - a 7.7x-15x gap on terms retail's own stream pins (xOffset is one def + one use, pPrim's 14 refs are the lw/addiu/a3 base and the tail's tail-through-a1). The one difference in retail's RTL that could shrink pPrim's ref count is the tail running through a1: retail has 'addu a1,s3,zero' at 0x10C and does every tail store through a1, ours copies late ('move a1,s1' just before 'sw v0,4(a1)'), so retail's pPrim allocno may be lighter - but the copy is gcc's own copy-propagation of the AddPrim argument, not a source construct, and no spelling of the tail reaches it. The second residual (ours lh,nop,subu,lhu where retail emits lh,lhu,subu) is sched2 riding on that same map. Preset screen already done (2.6.0 88.37, 2.7.2 88.24, cdk 89.78).
 /*
 void func_80025544(WorkListEntry* pTask) {
     SpriteData* pSpriteData;
     MATRIX* pMatrix;
     TILE* pPrim;
+    TILE* pTile;
+    TILE* pNext;
+    long* pSxy2;
     DR_TPAGE* pPrimTPage;
     SVECTOR vec;
     SVECTOR vecOffset;
@@ -698,18 +716,21 @@ void func_80025544(WorkListEntry* pTask) {
     vec.vx = pSpriteData->position.x >> 16;
     vec.vy = pSpriteData->position.y >> 16;
     vec.vz = pSpriteData->position.z >> 16;
+    pSxy2 = &sxy2;
     pMatrix = &g_GfxBaseMatrix;
-    g_GfxCurWorkBuffer = pPrim + 1;
+    pNext = pPrim + 1;
+    g_GfxCurWorkBuffer = pNext;
     SetRotMatrix(pMatrix);
     SetTransMatrix(pMatrix);
 
     vecOffset = vec;
     *(u16*)&vecOffset.vx += xOffset;
     nOTOffset = RotTransPers3(&vec, &vecOffset, &vec, (long*)&pPrim->x0,
-                              (long*)&sxy1, &sxy2, &flag, &flag) >> g_GfxOTDepthShift;
+                              (long*)&sxy1, pSxy2, &flag, &flag) >> g_GfxOTDepthShift;
+    pTile = pPrim;
     pSpriteData->field_0x2e = nOTOffset;
 
-    x0 = pPrim->x0;
+    x0 = pTile->x0;
     nWidth = sxy1.vx - pPrim->x0;
     if (nWidth == 0) {
         nWidth = 1;
@@ -719,25 +740,28 @@ void func_80025544(WorkListEntry* pTask) {
     }
     nHalf = nWidth / 2;
     do {
-        pPrim->x0 = x0 - nHalf;
-        pPrim->y0 = pPrim->y0 - nHalf;
+        pTile->x0 = x0 - nHalf;
+        pTile->y0 = pTile->y0 - nHalf;
 
         setlen(pPrim, 3);
-        *((u32*)&pPrim->r0) = *((u32*)&pSpriteData->red);
+        *((u32*)&pTile->r0) = *((u32*)&pSpriteData->red);
         pPrim->h = nWidth;
-        pPrim->w = nWidth;
+        pTile->w = nWidth;
         AddPrim(&g_GfxCurOT[nOTOffset], pPrim);
     } while (0);
 
     pPrimTPage = g_GfxCurWorkBuffer;
-    if (!((u8*)(pPrimTPage + 1) < (u8*)g_GfxCurWorkBufferEnd)) {
+    x0 = 1;
+    if (!((u8*)(pPrimTPage + x0) < (u8*)g_GfxCurWorkBufferEnd)) {
         return;
     }
-    g_GfxCurWorkBuffer = pPrimTPage + 1;
+    g_GfxCurWorkBuffer = pPrimTPage + x0;
     setDrawTPage(pPrimTPage, 0, 0, pSpriteData->field_0x3C_0 & 0x60);
     AddPrim(&g_GfxCurOT[nOTOffset], pPrimTPage);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025544);
+
+
 
 
 
