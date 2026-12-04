@@ -878,6 +878,19 @@ s32 WorldMapInitActorSlotTimer40(s32 index) {
 //        disabling either scheduler drops the body to 86.07 / 73.40 / 63.15 percent.
 //    Measured dead this round: the volatile store (1592), the s32 jitter local (identical),
 //    and the timer RMW after the call (the 85.84 body).
+// best 97.83%, 1588 bytes = retail's exact size, 397 insns (2 displaced instructions).
+//    ROUND 664 SOLVED THE ARRANGEMENT: the two arms' four volatile read-modify-writes want a
+//    do{}while(0) BLOCK AROUND ONLY THE LAST TWO STATEMENTS (case 4: D_8009BD42 + D_8009BD4A;
+//    case 5: all four in ONE block). 91.20 -> 97.83 and the byte count reaches retail's 1588,
+//    because the barrier stops sched2 folding the block's loads into the rand() modulo chain
+//    above it. Measured on the same body: all four statements plain 94.58 / 150 differing lines
+//    (case-4 pair 2 lands after the 0xA2 store), one block around all four in case 4 too 93.36,
+//    block around the FIRST pair in case 4 instead 92.01, and in case 5 a block around only its
+//    last two 96.77. What is left is TWO displaced instructions, both a reorg load-slot fill:
+//    case 4's second `lhu a0,0xA2(s3)` sits after `lhu v1,D_8009BD4A` where retail puts it
+//    before `lui v1`, and case 5's second `lhu a0,0xA0(s3)` sits after `lhu v1,D_8009BD42`
+//    where retail puts it directly under `lhu v0,0(s0)`. Both pairs still group and both
+//    tails' `lh; nop; bgtz` are now retail's, so the sizes agree in every case.
 /*
 s32 func_80078EA4(s32 index) {
     WorldMapActor *p;
@@ -935,8 +948,10 @@ s32 func_80078EA4(s32 index) {
         *(u16 *)(pScratch + 0xA2) = rand() % 12 - 6;
         *pFrame += *(volatile u16 *)(pScratch + 0xA0);
         D_8009BD48 += *(volatile u16 *)(pScratch + 0xA0);
-        D_8009BD42 += *(volatile u16 *)(pScratch + 0xA2);
-        D_8009BD4A += *(volatile u16 *)(pScratch + 0xA2);
+        do {
+            D_8009BD42 += *(volatile u16 *)(pScratch + 0xA2);
+            D_8009BD4A += *(volatile u16 *)(pScratch + 0xA2);
+        } while (0);
         if ((s16)p->stateTimer > 0) {
             break;
         }
@@ -954,10 +969,12 @@ s32 func_80078EA4(s32 index) {
         WorldMapBuildPathFrame((s16 *)pFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
         *(u16 *)(pScratch + 0xA0) = rand() % 4 - 2;
         *(u16 *)(pScratch + 0xA2) = rand() % 4 - 2;
-        *pFrame += *(volatile u16 *)(pScratch + 0xA0);
-        D_8009BD42 += *(volatile u16 *)(pScratch + 0xA2);
-        D_8009BD48 += *(volatile u16 *)(pScratch + 0xA0);
-        D_8009BD4A += *(volatile u16 *)(pScratch + 0xA2);
+        do {
+            *pFrame += *(volatile u16 *)(pScratch + 0xA0);
+            D_8009BD42 += *(volatile u16 *)(pScratch + 0xA2);
+            D_8009BD48 += *(volatile u16 *)(pScratch + 0xA0);
+            D_8009BD4A += *(volatile u16 *)(pScratch + 0xA2);
+        } while (0);
         if ((s16)p->stateTimer > 0) {
             break;
         }
@@ -1029,6 +1046,8 @@ s32 func_80078EA4(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80078EA4);
+
+
 
 /* 85.84%, 1592 bytes; retail is 1588. Full decode, and the CALLEE-SAVED SET, the
    FRAME (0x28) and every register number are retail's exactly: $s0 = &g_WorldMapPathFrame,
