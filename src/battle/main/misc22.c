@@ -507,6 +507,12 @@ extern u32 func_80026FE8(s32 count, s32 level, u16 *pDst, u16 *pSrc, u16 *pSrc2)
 // Measured dead this round on the u16-level body:
 // - `return pArg->prevFrame;` at the equal path (261 / 1044, worse): cse does not
 //   merge the two loads across the branch, so it prints a second `lhu v0,24(s0)`.
+// - ROUND 657: dropping the `prevFrame` local entirely and writing the check as
+//   `if (frame == pArg->prevFrame) return pArg->prevFrame;` is BYTE-IDENTICAL to
+//   the local form (91.62 / 1036 / 259, same 129 differing lines) - cse's
+//   record_jump_equiv folds the returned field onto the compared `frame`, so the
+//   equal arm is `j <epilogue> / move v0,s1` and the raw `lhu v0,24(s0)` is not
+//   what gets handed back. The parked body keeps this shorter spelling.
 // - the wrapping form (`if (frame != prevFrame) { <all work> return (s16)level; }
 //   return prevFrame;`) with s32 level was the previous park at 90.65 / 1040 /
 //   260; the early-return form with s32 level is 90.63 / 1036 / 259.
@@ -531,7 +537,6 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
     u16 level;
     s16 frame;
     s16 pixelCount;
-    u16 prevFrame;
     s32 y;
     s32 x;
     s32 dstAddr;
@@ -552,9 +557,8 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
         return frame;
     }
 
-    prevFrame = pArg->prevFrame;
-    if (frame == prevFrame) {
-        return prevFrame;
+    if (frame == pArg->prevFrame) {
+        return pArg->prevFrame;
     }
 
     pArg->prevFrame = level;
