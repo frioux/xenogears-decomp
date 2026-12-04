@@ -793,6 +793,13 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C9EF4);
 // a2 while it is free, so the value's reg is fixed before the loop's own block is reached. The
 // sibling func_801C9EF4's -dg dump (its park note) shows the same pinning.
 // 97.37% was reachable only through an uninitialised-local read (permuter find) - UB, not shippable.
+// ROUND 661 re-parked unchanged: un-parked and re-measured 96.84% / 684 bytes / 171 insns (retail 684 / 171,
+//  50 differing lines), so every number above still holds. ONE NEW SPELLING MEASURED, chasing the UB find's
+//  mechanism (lengthen pMenu's live range above the loop so global-alloc demotes it below the value): case 1
+//  phase 1 with `pMenu = g_Menu->menuUnk2;` hoisted ABOVE the while and the in-loop assignment dropped =
+//  93.15% / 688 / 172, 91 differing lines. gcc keeps the hoisted load (one extra insn), so the range does grow
+//  but the load is no longer inside the loop, which is what retail has; the UB read was free only because gcc
+//  deleted the whole `if`. Direction closed - do not retry a hoisted pMenu load.
 /*
 void func_801CA1D4(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
