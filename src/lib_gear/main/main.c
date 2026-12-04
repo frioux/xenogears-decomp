@@ -3208,6 +3208,12 @@ s16 LibGearInterpolateFallClamped(s16 a, s16 b, s16 c) {
 // ('lw t6,0x78 / move s3,t6'), so the narrow copies are lost and +8 instructions appear. That
 // pair is the shape to attack next: the spill and the narrow copy are reachable separately, never
 // together, from the two tests.
+// Round 634 (park lane): un-parked, whole first diff read, re-measured 87.62% / 2120 bytes / 530 insns (retail 2136 / 534). Five shapes scored this round, none a new best.
+// 1. no width/height locals at all (u16 w = argWidth; u16 h = argHeight;) with 'if ((u16)argWidth == 0) { w = 0x100; }' - BYTE-IDENTICAL to the parked body (87.62 / 2120 / 530, same 348 differing lines): gcc folds the narrow test onto the register copy again.
+// 2. narrow test on the wide local with the narrow copies AFTER the tests - 87.34% / 2124 / 531.
+// 3. wide test with the narrow copies after - 87.54% / 2124 / 531.
+// 4. NEW, worth a lane: 'if ((u16)width == 0) { w = 0x100; } else { w = width; }' (same for h, narrow copies not initialised at the top) is the ONLY spelling measured in ANY round that lands on retail's EXACT 534 instructions / 2136 bytes - at 87.53%, 351 differing lines. It does NOT create the 0x78/0x80 word homes (frame still 0xF8 = 248, not retail's 0x108), so the round-493 claim that the 16-byte frame gap IS exactly the two width/height word spills is WRONG: there gcc reloads the wide values straight from the incoming arg slots (lw 300 / 304(sp) with retail's own sll 16 / bnez narrow test) instead of giving the locals a home. Size is reachable without the frame, so the two residuals are independent; that body is 0 instructions from retail and is the one to give a permuter or a lane.
+// LEVER CHECKED (lever.py): j-a-word-spilled-narrow-used-local-is-the-frame-and-the-narrow-value-choice and e-a-narrow-copy-of-a-wide-parameter-needs-its-initialiser-at-the-top. The second lever's rule - a narrow copy live across the first call gets a stack home - is already satisfied by the parked body (retail's lhu of w and h IS in the prologue, before the HeapChangeCurrentUser call), so retail's homes come from the WIDE value being live across that call, and no spelling tested makes gcc keep the wide word in memory AND the narrow copy in s3/s2.
 /*
 Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* pRows, s16 x0, s16 y0,
                      s16 colour0, s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth, u32 argHeight,
@@ -3395,6 +3401,8 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
     return pTexture;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E0A00);
+
+
 
 
 
