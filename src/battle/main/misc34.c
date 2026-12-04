@@ -785,6 +785,7 @@ extern void BattleWaitAndFreeActorBuffers(void);
 // 60 lines. Remaining residual is therefore still (a) the or-destination/register permutation at the four
 // sites and (b) the second wait-loop guard's branch register (retail `beqz s2` = count, this body
 // `beqz s1` = i; `count == 0` is deleted by the jump optimizer and was already measured at 146 insns).
+// ROUND 649 re-measured LIVE: 98.55% / 592 bytes / 148 insns = retail's exact size. Two NEW attempts, neither better. (1) A block-scoped s32 local for the A8 half at site A only (`slotHi = (s32)(pSprite->flags_0xA8 >> 30);` then `slotHi | (ACpart)`) does force the A8 load first and the ACLAST or, but local-alloc folds the local straight back: the shift degrades srl to sra and the score drops to 98.14% / 50 lines, i.e. the OR DESTINATION still follows the tree order, not the statement order. (2) PERMUTER, first run ever on this body: 4 min / 2 jobs / 1747 iterations, RESULT PERMUTER_NONE base=215 best=215 - it cannot reach the or-operand tie either. Residuals (a) and (b) below stand as the only two, and (a) is one root cause producing all four or-sites plus their v0/v1 swaps.
 /*
 s32 func_800C0314(void) {
     SpriteData *slots[BATTLE_SLOT_COUNT];
@@ -848,6 +849,8 @@ s32 func_800C0314(void) {
     return count;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0314);
+
+
 
 
 
