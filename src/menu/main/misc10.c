@@ -364,7 +364,6 @@ typedef struct {
 //   stores come out right (one addu, g_Menu reloaded per statement).
 // - gcc-2.7.2 and 2.7.2-cdk both reject this unit's own .i, so the 2.6.0 preset is pinned
 //   by compilability.
-/*
 void func_801E1544(u8 slot, u8 mode, u8* pWorkspace, u32 value) {
     u8 digitCodes[8];
     u8 text[8];
@@ -373,7 +372,6 @@ void func_801E1544(u8 slot, u8 mode, u8* pWorkspace, u32 value) {
     s32 i;
     u32 tens;
     s32 x;
-    u32 barWidth;
 
     digitCodes[5] = 0;
     digitCodes[3] = 0;
@@ -427,22 +425,22 @@ void func_801E1544(u8 slot, u8 mode, u8* pWorkspace, u32 value) {
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->x3 =
             0x10A + ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].width;
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->y3 = slot * FONT_LETTER_HEIGHT + 0x2C;
-        barWidth = (5400 * value) / 10000;
+        value = (5400 * value) / 10000;
         MenuSetStringPrimitives(&((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot], slot, 0x80, 0x82);
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x0 = 0xD4;
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->y0 = slot * FONT_LETTER_HEIGHT + 0x23;
-        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x1 = 0xD4 + barWidth;
+        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x1 = 0xD4 + value;
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->y1 = slot * FONT_LETTER_HEIGHT + 0x23;
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x2 = 0xD4;
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->y2 = slot * FONT_LETTER_HEIGHT + 0x2B;
-        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x3 = 0xD4 + barWidth;
+        (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x3 = 0xD4 + value;
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->y3 = slot * FONT_LETTER_HEIGHT + 0x2B;
         ((MenuDressingRoomRowBlock*)g_Menu->unk438)->barPrimIndex[slot] = *(u8*)&g_Menu->renderContext;
         ((MenuDressingRoomRowBlock*)g_Menu->unk438)->hasBar[slot] = 1;
         break;
     }
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E1544);
+}
+
 
 
 
