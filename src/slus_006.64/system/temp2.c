@@ -1317,6 +1317,10 @@ void ResourceHelperGetTexCoords(MenuResourceDirectory *dir, u32 index,
 // i*28 offset biv (s8). Only dX survives as a pseudo in ours because its copy is a u16 truncation; the other
 // three copies are pure s32 moves that copy-prop deletes, and no source spelling makes gcc 2.7.2 keep them
 // (they are dead after the negu by retail's own stream).
+// Round 641: 83.23 -> 99.83% / 888 bytes / 222 insns (retail 888 / 222), 36 differing lines, from TWO type facts read off retail's stream:
+// (1) the other three shadows are u16 too (u16 dY, dWidth, dHeight next to the u16 dX). With s32 shadows gcc copy-props each copy away and negates in place (negu s4,s4), spending the freed registers on scaleVal and the i*28 biv; as u16 every copy is a real truncation that survives into the fill, which is retail's addu s7,fp,zero / s3,s6,zero / s2,s5,zero. 83.23 -> 95.68 / 884 bytes / 221 insns.
+// (2) there is NO scaleVal local: the four products use the u16 'scale' PARAMETER directly, so its zero-extension is emitted once in the preheader and spilled (andi v1,v1,0xffff then sw v1,0x38(sp)), which is retail's stream. Writing 'scaleVal = scale & 0xFFFF' folds the mask away (no andi, one instruction / 4 bytes short); 's32 scaleVal = scale;' is byte-identical to that folded version. 95.68 -> 99.83 / 888 / 222.
+// Residual is ONLY the stack-slot numbering of the five spilled pseudos: retail i=0x34, scale=0x38, nX=0x3C, record offset=0x40, pPrims=0x44; ours nX=0x34, i=0x38, scale=0x3C, pPrims=0x40, offset=0x44. Every instruction, operand and neighbour is otherwise identical, and the slot numbers are immediate fields, so check_bin cannot pass until they agree. gcc 2.7.2 assigns spill slots in allocno PRIORITY order, not declaration order: permuter 3 min / 1125 iterations / base=30 best=30 found nothing.
 /*
 s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, u16 x, u16 y, u16 scale, u8 mirrorX, u8 mirrorY) {
@@ -1324,7 +1328,6 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
     u16 localY = y;
     u8 mirrorLocalX = mirrorX;
     u8 mirrorLocalY = mirrorY;
-    s32 scaleVal = scale & 0xFFFF;
     MenuResourceDirentTextureMetadata* pDirent;
     MenuResourceTextureMetadata* pData;
     POLY_FT4* pPrim;
@@ -1333,9 +1336,9 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
     s32 nWidth;
     s32 nHeight;
     u16 dX;
-    s32 dY;
-    s32 dWidth;
-    s32 dHeight;
+    u16 dY;
+    u16 dWidth;
+    u16 dHeight;
     u16 u;
     u16 v;
     u16 width;
@@ -1352,13 +1355,13 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
             pData = &pDirent->data[i];
             pPrim = pPrims + i * 2 + context;
 
-            nX = (s16)pData->x * scaleVal / 4096;
+            nX = (s16)pData->x * scale / 4096;
             dX = nX;
-            nY = (s16)pData->y * scaleVal / 4096;
+            nY = (s16)pData->y * scale / 4096;
             dY = nY;
-            nWidth = (s16)pData->width * scaleVal / 4096;
+            nWidth = (s16)pData->width * scale / 4096;
             dWidth = nWidth;
-            nHeight = (s16)pData->height * scaleVal / 4096;
+            nHeight = (s16)pData->height * scale / 4096;
             dHeight = nHeight;
 
             SetPolyFT4(pPrim);
@@ -1442,6 +1445,8 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
     return pDirent->count;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_800263E4);
+
+
 
 
 
