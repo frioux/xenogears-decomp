@@ -685,7 +685,6 @@ typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 //    for byte. What is left is the s5/s6 swap of code/frames from the first arm on, the head block's
 //    store order (retail does sh 0x9E first and takes sw 0xA8 in the bnez delay slot, ours the
 //    reverse), and the 24-byte / 6-instruction deficit that follows from those two. PARKED.
-/*
 void func_800C11CC(SpriteData *pSpriteData) {
     u8 *pArgs;
     u8 code;
@@ -785,14 +784,16 @@ animLoopScan:
             func_800B3F04(pSpriteData, pArgs[0], pArgs + 1);
             break;
         case 0x9D:
+            // retail duplicates the three position copies in both arms instead of sharing one tail
             if (((pSpriteData->field_0x40 >> 13) & BATTLE_ANIM_GROUP_MASK) == BATTLE_ANIM_GROUP_A) {
-                pBuffer = (u8 *)&g_BattleSlotVectors;
+                g_BattleSlotVectors.vx = ((BattleSpriteState *)pSpriteData)->position.xWhole;
+                g_BattleSlotVectors.vy = ((BattleSpriteState *)pSpriteData)->position.yWhole;
+                g_BattleSlotVectors.vz = ((BattleSpriteState *)pSpriteData)->position.zWhole;
             } else {
-                pBuffer = (u8 *)&g_BattleSlotVectorsB;
+                g_BattleSlotVectorsB.vx = ((BattleSpriteState *)pSpriteData)->position.xWhole;
+                g_BattleSlotVectorsB.vy = ((BattleSpriteState *)pSpriteData)->position.yWhole;
+                g_BattleSlotVectorsB.vz = ((BattleSpriteState *)pSpriteData)->position.zWhole;
             }
-            ((s16 *)pBuffer)[0] = ((BattleSpriteState *)pSpriteData)->position.xWhole;
-            ((s16 *)pBuffer)[1] = ((BattleSpriteState *)pSpriteData)->position.yWhole;
-            ((s16 *)pBuffer)[2] = ((BattleSpriteState *)pSpriteData)->position.zWhole;
             break;
         case 0x99:
             pSpriteData->pBase->rotation.x = D_800D30B0.x;
@@ -1135,8 +1136,8 @@ animLoopScan:
         goto animLoopScan;
     }
 animLoopDone:
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C11CC);
+}
+
 
 
 
