@@ -3530,6 +3530,22 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 // first), do not spend more casts. Unfixed in every variant: the prologue copies count (s6)
 // after pElement (s2) where retail copies count first, and the note parser's selector comes
 // out with an extra andi 0xff and no 'move' copy of the index.
+// PARKED 76.28% (round 646 redo lane re-measured this body live: 1444 B / 361 insns against retail 1436 / 359).
+// Four more declarations measured on this exact body, no new best:
+//   s16 cmd                     75.22% / 1468 B / 367 insns (the HImode pairs do appear, as round 639 said)
+//   u8 note (retail's andi)     75.32% / 1456 B / 364
+//   s32 selector                76.20% / 1440 B / 360  <- SMALLEST: +1 insn only, so this is the resize base
+//   do-while-0 after 'selector = *pScript++;'   76.28% / 1444 B / 361 - byte-identical to the body below
+// ROOT CAUSE OF THE BYTE-COUNT GAP (new): retail keeps the chain's 0x80 / 0x81 constants in a3 / a1,
+// loaded ONCE per chain entry (sll v1,a2,16 ; li a3,0x80 ; li a1,0x81 ; sra v1,v1,16, then beq v1,a3
+// and beq v1,a1 are one insn each on every iteration), while every spelling here rematerialises them as
+// li v0,0x80 ; beq a2,v0 ; li v0,0x81 ; beq a2,v0 (+2 insns). The other -1 is ours being SHORTER on the
+// handler index (sll 2 against addiu / sll 16 / sra 14). With s32 selector the total is +1 insn, so
+// fixing only those two constant loads makes the size exact; what would be left is register ties
+// (retail s7=0x1 / s8=0x90, ours swapped) and the note parser's move a0,a1 index copy, which the s32
+// selector spelling does not emit at all. NEXT ROUND: join that observation to the s16 body - the s16
+// run is the only one that reproduces both HImode pairs AND retail's s7=0x1 tie.
+// Body below is the 76.28% s32 cmd / u8 selector / s32 note spelling.
 /*
 void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
     u8* pScript;
@@ -3723,6 +3739,8 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
     } while ((s16)next != 0);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003C6E8);
+
+
 
 
 
