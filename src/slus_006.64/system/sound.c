@@ -5027,6 +5027,14 @@ u8* SoundScriptNop5(u8* pScript, AudioManager* pAudioManager, AudioElement* pAud
 // keeps ONE pseudo for the cursor (addiu s1,s1,1 in place, copy out to $v0), while cc1 2.6.0 gives the sum a fresh pseudo
 // that local-alloc ties to the return register (copy suggestion), so the add lands in $v0 and $v0 is then unavailable to
 // the flags/mask temps (retail's are $v0/$v1, ours $v1/$a0). That lever parks the class. Do not re-permute (two runs, best 150).
+// Park-lane re-measure (fresh object, un-parked): 95.31% / 124 bytes / 31 insns against retail's 32 - the round-450/644
+// residual unchanged (retail keeps the cursor increment in place, `addiu s1,s1,1` in the load-delay slot, and copies it
+// out; every body gives a single `addiu v0,s1,1` and pushes the flags/mask temps to $v1/$a0). Two new spellings measured
+// dead this round: the increment as the LAST statement, after the mask store, is byte-identical (95.31 / 31); hoisting the
+// increment ABOVE the SoundResetEnvelope call is 88.03% / 128 bytes / 32 insns and DOES produce retail's `addiu s1,s1,1` +
+// `addu v0,s1,zero` pair, because the sum then has a use across the call. That confirms round 644's cause: the pair needs
+// the incremented pseudo to survive a call, and retail's post-call increment has no such use, so the source shape is not
+// reachable with 2.6.0 (lever 'a-parameter-home-register-is-abandoned-when-its-block-sets-it'). Do not re-permute.
 /*
 u8* func_8003E360(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     u8 index = *pScript;
@@ -5041,6 +5049,7 @@ u8* func_8003E360(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     return pScript;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E360);
+
 
 
 
