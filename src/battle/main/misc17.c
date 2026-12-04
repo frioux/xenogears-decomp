@@ -874,6 +874,37 @@ void BattleDrawSlotStatusPanel(void) {
 // sltiu test, so it is a plain s32 counter and the unreduced multiply is not
 // source-reachable. No new lever was available to measure; the spellings listed above for
 // rounds 405, 430, 443 and 561 stand, and no permuter run applies (below 99%).
+// ROUND 641: un-parked and re-measured, unchanged at 96.97% / 1260 bytes / 315 insns
+// (retail's exact size), 50 differing lines, every one of them the third loop's
+// strength-reduced multiply. RESTATED FROM THE FRESH DIFF: our loop keeps a byte-offset
+// mult giv in $s0 (`move s0,zero` preheader, `addiu s0,s0,4` in the latch) and reads
+// BOTH tables through it (`addu at,at,s0` + lh, one giv serving D_800C33C4 and
+// D_800C3404 because 0x40 == 16*4), which spends the register retail keeps `i` in: i goes
+// to $s1 and the cursor to $s2. Retail keeps i in $s0, the cursor in $s1 and a
+// &D_800C33C4[0] POINTER biv in $s2 (lui/addiu preheader, `lh 0(s2)`, `addiu s2,s2,4`
+// in the bnez slot) and re-emits `sll v0,s0,2` for the heights, i.e. its heights
+// multiply is NOT reduced. The 50 lines are all downstream of that one decision
+// (`lui v1,%hi(g_BattleGraphicsWork)/lw v1` and the shl chain move with it).
+// MEASURED THIS ROUND, one new body: the columns as a source pointer and the heights as
+// the subscript - `s16 (*pColumns)[2]; for (pColumns = D_800C33C4; i < 0x10; i++, pColumns++)`
+// with `(*pColumns)[0]` as the third argument - gives retail's POINTER exactly
+// ($s2, `lh 0(s2)`, `addiu s2,s2,4` in the slot) but 96.09% / 1264 bytes / 316 insns,
+// and the diff names the single surplus instruction: the heights giv's own latch bump
+// `addiu s0,s0,4`. Its registers are giv $s0, i $s1, pointer $s2, cursor $s3 - retail
+// minus the giv register. So the residual is exactly one loop.c decision, and the body
+// that removes it would be retail's byte for byte; no source spelling measured in rounds
+// 405, 430, 443, 493, 561, 566, 608 or here produces the unreduced `sll` without paying
+// an instruction for the kill (a QImode/s16 index copy = 2 extension insns) or without
+// hoisting the table base. The one FREE kill mechanism - an invariant additive term in
+// the index (g-invariant-addend-keeps-mul) - needs a live addend, and retail's own
+// address is plain %hi(D_800C3404) + i*4, so retail did not use it either.
+// -fno-strength-reduce reproduces this loop (round 561) but un-reduces loops 1/2, which
+// are retail-exact, so it is not a preset answer. No permuter run applies (below 99%).
+// Do not re-brief without a new mechanism for a free mult-giv kill.
+// NOTE for the next worker: the note block that starts above is NEVER CLOSED - the only comment
+// terminator after it is the one that ends the body block below, so this stub's INCLUDE_ASM line
+// must stay BELOW the body block (park.py repark puts it above, which comments the stub out;
+// lint_sources then reports "INCLUDE_ASM is inside a comment", and the function's bytes vanish).
 /*
 void func_80092298(u8 arg0, u8 *arg1) {
     s32 i;
@@ -933,6 +964,7 @@ void func_80092298(u8 arg0, u8 *arg1) {
 }
 */
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092298);
+
 
 // 86.30% (988 bytes / 247 insns against retail's 1008 / 252), re-measured by un-parking
 // and diffing in round 493 - unchanged, and the two residuals below are still the only ones.
