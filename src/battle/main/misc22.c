@@ -484,80 +484,51 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3640);
 extern void func_80026F44(s32 count, s32 level, u16 *pDst, u16 *pSrc);
 extern u32 func_80026FE8(s32 count, s32 level, u16 *pDst, u16 *pSrc, u16 *pSrc2);
 
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3E98);
-/* best 90.65% (1040 bytes; retail 1028 = 0x404, 257 insns, so three over).
-   The simplest form of the tail (early `if (frame == prevFrame) return
-   prevFrame;`, in the history) measured 90.63 / 1036, two over. Shape is right
-   end to end: the pInterpolate sign-extension pair, the four case bodies in
-   source order 0/1/4/5, the two cross-jumped LoadImage tails, the rect clip
-   with its lh-then-lhu reload pairs, and both copy loops.
-   WHAT IS LEFT, and what was measured this round:
-   - The prevFrame early exit's BRANCH SHAPE is solved by moving the early
-     return out: `if (frame != prevFrame) { <everything> return (s16)level; }`
-     then `return prevFrame;`. That gives retail's `beq s1,v0,<epilogue>`
-     directly (retail branch, not the `bne` + `j` + `move v0,s1` the early-
-     return form produces). The cost moves to the tail: on the path where the
-     two compare equal gcc folds prevFrame to the s16 frame (record_jump_equiv
-     maps the loaded field to the compared register), so the equal path still
-     needs one `move v0,s1`, that block lands after the truncating exit, and
-     the truncating exit therefore needs a `j` -> +2 there. No spelling of the
-     returned expression avoided the fold: the field, a u16 local, an s32 and a
-     u32 local of it, and both compare operand orders all fold.
-   - `sh s2,0x18(s0)`: retail stores the raw callback result; ours copies it
-     into v1 in the bgez delay slot (`move v1,s2`) and stores v1 - the store of
-     an s32 into the u16 field materialises the truncation. prevFrame declared
-     s32 / u16 / s16 changes nothing.
-   - The mode dispatch costs one extra instruction: retail has
-     `blez v0,<sll block>` with `li v0,0x1` in the delay slot (reused by the
-     `sb v0,17(t1)`); ours fills that slot with `sll v0,s2,0x10` and needs the
-     `li` as an instruction.
-   - Registers and interleave in both loops: retail pSource->pPixels=t3 and
-     pArg->pResultPixels=t2, ours t2 and a1; retail puts the store-row product
-     in a2 and the load-row product in v1, ours a0 and v0; retail interleaves
-     the two address chains with the two mults, ours runs them serially. Both
-     loops are the same length as retail's (25 and 24 instructions), so this is
-     allocation plus statement interleave, not structure.
-   Facts that still hold (measured in earlier rounds): pInterpolate returns
-   something wider than s16 - keep `level` s32 and `frame` s16 as two
-   variables; loop B's source address needs the embedded assignment
-   `*(pSrcRow = pRows + 3 * (srcY + y) + (srcX + x))`; case 1 needs the
-   pixelCount in its own s16 local; pDstBase/pSrcBase must be locals assigned
-   before the mode test (1036 vs 1048 bytes).
-   The lib_gear twin func_801E1258 is the same function, parked at 88.98%.
-   Two earlier permuter runs took this body 88.34 -> 90.63; a 4-minute run on
-   the early-return form was PERMUTER_NONE (base=120 best=120).
-   ROUND 492 re-measured this exact body: 90.65%, 1040 bytes, 260 insns
-   (retail 1028 / 257), so the note is live, and re-confirmed the early-return
-   form above at 1036 / 259 / 90.63 - one instruction closer to linking, two
-   over. The three extra here are the `move v1,s2` that materialises the 0x18
-   store plus the equal path's own `j` and `move v0,s1`. Newly measured,
-   none of it moved the count:
-   - `return frame;` at ALL THREE exits instead of `return (s16)level;` does
-     remove the store truncation, and `sh s2,0x18(s0)` then lands in retail's
-     `beq` delay slot, but the body stays 260 / 1040 and scores 90.28; at the
-     tail exit alone it is worse (264 / 1056).
-   - The realistic typed loops (`pDst = pDstBase + dstRect.x + x;
-     pDst[row] = pSrc[row2];` and `pArg->pRows[y].pixels[x]`) are byte-count
-     identical (260 / 1040) and score 89.29, because pointer arithmetic emits
-     the BASE first in every address addu where retail has the index first
-     (`addu a0,a0,t3`). The u32-cast form below carries retail's operand
-     order, so keep it.
-   - Presets for the residual: gcc 2.7.2-cdk 86.68; plain 2.7.2 cannot
-     compile this unit's C.
-   ROUND 617: re-measured this body live: 90.65% / 1040 / 260 (retail 1028 /
-   257), the note is live. The equal path's `move v0,s1` cannot be bought from
-   the compare order: the early-return form `if (frame == prevFrame) return
-   prevFrame;` and its reversed spelling `if (prevFrame == frame) ...` both
-   invert retail's branch (`bne s1,v0,<body>` + `j <epilogue>` + the `move` in
-   the delay slot) and both land on 259 / 1036 / 90.63 - the fold goes v0 -> s1
-   either way, so the layout is gcc's block ordering, not the operand order.
-   `pArg->prevFrame = frame;` is byte-identical to `= level;` here (1040 / 260 /
-   90.65), so the store's source is not where the surplus sits.
+// best 91.62% (1036 bytes, 259 insns; retail 1028 = 0x404, 257 insns, so two over).
+// Shape: `u16 level` (the pInterpolate result) + `s16 frame`, an EARLY equal
+// return, and `return (s16)level;` at the two pSource exits and at the tail.
+// ROUND 647 CLOSED THE STORE TRUNCATION: `u16 level` instead of `s32 level` is
+// 90.65 -> 91.62 and 1040 -> 1036 bytes. With an s32 level every use of it
+// truncates, so cse collapses it onto the HImode view and the 0x18 store costs a
+// `move v1,s2` in the bgez delay slot; with a u16 level the raw callback result
+// must be materialised as an HImode pseudo, so `pArg->prevFrame = level;` is
+// retail's bare `sh s2,0x18(s0)` in the mode-dispatch beq's delay slot, while the
+// entry keeps retail's `move s2,v0 / sll v0,s2,16 / sra s1,v0,16` and the three
+// exits keep retail's `sll v0,s2,16` + `sra v0,v0,16`. Same value, spelling only.
+// WHAT IS LEFT, both surplus instructions, is the equal-path exit only. Retail is
+// `lhu v0,24(s0) / nop / beq s1,v0,<epilogue> / nop`: the taken edge does no work
+// because v0 already holds the value it returns. Ours is the early-return form,
+// `bne s1,v0,<body> / li v0,0x1 / j <epilogue> / move v0,s1`: gcc folds the
+// returned local onto the compared register (record_jump_equiv), so the step back
+// to v0 is one instruction and the j over the body is the other. That fold is the
+// lever i-equal-field-return-cannot, measured dead over rounds 404-617 on the
+// returned expression (the field, u16/s16/s32/u32 locals, both compare operand
+// orders) and over both control-flow shapes.
+// Measured dead this round on the u16-level body:
+// - `return pArg->prevFrame;` at the equal path (261 / 1044, worse): cse does not
+//   merge the two loads across the branch, so it prints a second `lhu v0,24(s0)`.
+// - the wrapping form (`if (frame != prevFrame) { <all work> return (s16)level; }
+//   return prevFrame;`) with s32 level was the previous park at 90.65 / 1040 /
+//   260; the early-return form with s32 level is 90.63 / 1036 / 259.
+// Harmless residual line: our entry prints `sll v0,v0,0x10` where retail has
+// `sll v0,s2,0x10` (copy propagation, no size cost).
+// Facts that still hold (measured in earlier rounds): the callback returns
+// something wider than s16, so `level` (wide) and `frame` (s16) are two
+// variables; loop B's source address needs the embedded assignment
+// `*(pSrcRow = pRows + 3 * (srcY + y) + (srcX + x))`; case 1 needs the
+// pixelCount in its own s16 local; pDstBase/pSrcBase must be locals assigned
+// before the mode test; the u32-cast loop spelling carries retail's index-first
+// `addu` operand order where the realistic typed loops emit the base first
+// (89.29 at the same size). Presets for the residual: gcc 2.7.2-cdk 86.68,
+// plain 2.7.2 cannot compile this unit's C. The lib_gear twin func_801E1258 is
+// the same function (parked 93.34% there with the s16-return spelling, whose
+// 93.34 body is 90.28 here).
+/*
 s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
     BattleMisc22Image *pSource;
     BattleMisc22Rect srcRect;
     BattleMisc22Rect dstRect;
-    s32 level;
+    u16 level;
     s16 frame;
     s16 pixelCount;
     u16 prevFrame;
@@ -580,35 +551,38 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
         BattleFreeImageEntry(pArg);
         return frame;
     }
+
     prevFrame = pArg->prevFrame;
-    if (frame != prevFrame) {
-        pArg->prevFrame = level;
+    if (frame == prevFrame) {
+        return prevFrame;
+    }
 
-        switch (pArg->mode) {
-        case 0:
-            func_80026F44(pArg->pixelCount, frame, pArg->pResultPixels, pArg->pPixels);
-            if (pArg->pSource == 0) {
-                LoadImage(&pArg->rect28, pArg->pResultPixels);
-            }
-            break;
-        case 1:
-            pixelCount = pArg->pixelCount;
-            func_80026FE8(pixelCount, frame, pArg->pResultPixels, pArg->pStartPixels,
-                          pArg->pPixels);
-            if (pArg->pSource == 0) {
-                LoadImage(&pArg->rect28, pArg->pResultPixels);
-            }
-            break;
-        case 4:
-            BattleScaleImageRegion(pArg, frame);
-            break;
-        case 5:
-            BattleBlendImageRegion(pArg, frame);
-            break;
+    pArg->prevFrame = level;
+
+    switch (pArg->mode) {
+    case 0:
+        func_80026F44(pArg->pixelCount, frame, pArg->pResultPixels, pArg->pPixels);
+        if (pArg->pSource == 0) {
+            LoadImage(&pArg->rect28, pArg->pResultPixels);
         }
+        break;
+    case 1:
+        pixelCount = pArg->pixelCount;
+        func_80026FE8(pixelCount, frame, pArg->pResultPixels, pArg->pStartPixels, pArg->pPixels);
+        if (pArg->pSource == 0) {
+            LoadImage(&pArg->rect28, pArg->pResultPixels);
+        }
+        break;
+    case 4:
+        BattleScaleImageRegion(pArg, frame);
+        break;
+    case 5:
+        BattleBlendImageRegion(pArg, frame);
+        break;
+    }
 
-        pSource = pArg->pSource;
-        if (pSource == 0) {
+    pSource = pArg->pSource;
+    if (pSource == 0) {
         return (s16)level;
     }
     if (pSource->isLoaded == 0) {
@@ -639,7 +613,7 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
         pSource->unk11 = 1;
         pDstBase = pSource->pPixels;
         if (pSource->mode < 4) {
-            pSrcBase = (pSrcBase = pArg->pResultPixels);
+            pSrcBase = pArg->pResultPixels;
             for (y = 0; y < dstRect.h; y++) {
                 for (x = 0; x < dstRect.w; x++) {
                     dstAddr = dstRect.x * 2 + (u32)pDstBase;
@@ -663,11 +637,11 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
         }
     }
 
-        return (s16)level;
-    }
-    return prevFrame;
-}
-*/
+    return (s16)level;
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3E98);
+
+
 void BattleFreeImageEntry(BattleMisc22Image *pArg) {
     if (pArg->isLoaded != 0) {
         if (pArg->pPixels != 0) {
