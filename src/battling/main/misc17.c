@@ -181,6 +181,7 @@ extern VECTOR g_BattleViewOrigin;
 // ROUND 506: re-measured 89.31% / 392 bytes / 98 insns. `try_flags.sh --gp -G0` is also 89.31 (the unit's already-matched functions reach g_BattleEffectImage and g_BattleEffectGrid with lui/lw too, so the G setting is not the question and Default stays right). The fold is now lever `giv-a-pointer-add-scaled-offset-folds-to-a-byte-giv`, which records it as a loop.c decision no source shape reaches. Parked on this 98-insn body because the 90.28% variant is 97 insns and cannot link.
 // ROUND 632: re-measured 91.07% / 392 bytes / 98 insns against retail's 408 / 102 (this is the round-587 body: pOut built BEFORE the five tap pointers). lever.py on the loop-2 element-giv residual returns the recorded giv lever plus k-a-constant-grouped-with-the-scaled-index-is-not-hoisted, and that lever's spelling was measured on this body: drop the five pre-offset base pointer locals and write pGridA + off - 0x70, pGridA + off + 1, pGridA + off - 1, pGridA + off + 0x71, pGridA + off + 0x6F - 82.09% / 376 bytes / 94 insns, because cc1 merges the five bases into one addu v0,grid,off and derives the rest with addiu, four instructions worse than the park. So the pre-offset local bases are load-bearing and the element-unit versus byte-unit giv is the only residual left.
 // ROUND 587: statement order inside the loop-2 preheader IS a knob after all - computing `pOut` BEFORE the five tap pointers (the order retail's `addu v0,s3,t5 / addiu t2,v0,2` then the 5 addu's has) takes this body from 89.31 to 91.07% at the same 392 bytes / 98 insns, and it is the best score measured on the function. The 4-insn gap and the 0x30 frame are unchanged, so the element-giv residual above still parks it.
+// ROUND 647 (redo lane, re-measured 91.07% / 392 bytes / 98 insns): three more spellings measured on this body, all reverted. (a) off = y*0x70 with the +1 per tap pointer (pUpBase + off + 1 x5, not the +1 folded into off) = 85.05% / 404 bytes / 101 insns: gcc turns each tap into its own giv (s0,t7,t6,t4,s1 all decremented by 0xE0) instead of one shared scaled value, i.e. five extra callee-saved-candidate registers and no sll. (b) the pOut-to-taps scheduling barrier (do { } while (0) between them, with the loop-block declarations hoisted so the barrier is a statement) is byte-identical to the park: 91.07% / 392 / 98, 90 differing lines, so statement order there is exhausted (round 587 already took the free part of it). (c) the loop-2 offset written as an element-unit subscript is the same tree as (a). So the element-unit giv plus per-iteration sll (retail li t4,0x1490 / addiu t4,t4,-0x70 / addiu s1,t4,1 / sll v0,s1,1) is not reachable from a s16* pointer-arithmetic spelling in this unit's preset, which is what lever giv-a-pointer-add-scaled-offset-folds-to-a-byte-giv records; the folded byte giv (li t4,0x2922 / addiu t4,t4,-0xE0) is the same value gcc prefers here.
 /*
 void func_8008E120(void) {
     s16* pGridA;
@@ -243,6 +244,8 @@ void func_8008E120(void) {
     BattleEffectCopyBuffers();
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc17", func_8008E120);
+
+
 
 
 void BattleDrawEffectTile(u8* pOt, s32 color, s32 flag) {
