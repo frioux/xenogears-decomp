@@ -1493,6 +1493,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_800263E4);
 // localY assignment moved after the pDirent store, byte-identical; x1 = x0 + nWidth,
 // byte-identical; gcc-2.6.0 86.06, cdk -O3 97.55, cdk -G0 does not compile this unit (preset
 // right); permuter 3 min / 1317 iters base 420 best 325, declaration noise only.
+// Round 641 re-measured unchanged: 97.55% / 688 bytes / 172 insns (retail 688 / 172), 34 differing lines. DECISIVE new fact: this unit's cc1 has -fschedule-insns AND -fschedule-insns2 ENABLED (its own 'options enabled' header in build/src/slus_006.64/system/temp2.c.s), so the entry block's order is the scheduler's, not the source's - residual (1), the hoisted 'lhu v1,104(sp)' of scale at position 2 instead of just before the beqz plus the localY store in the delay slot, is NOT reachable by reordering statements (every spelling tried so far is byte-identical, as expected). Residuals (2) mflo handout a0/v1/a0/v0 against retail's v1/a1/v1/v0 and (3) the mirrored addu operand order on x1/x0 are global-alloc and tree-canonicalisation ties. Body, types and byte count are retail's; only registers and schedule differ.
 /*
 s32 func_8002675C(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, u16 x, u16 y, u16 scale) {
@@ -1592,6 +1593,8 @@ s32 func_8002675C(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
     return pDirent->count;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_8002675C);
+
+
 
 
 
