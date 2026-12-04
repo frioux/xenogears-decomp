@@ -2851,6 +2851,12 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
 // same class as SoundSpuMemoryAllocateBlockAtAddress's inverted pair above, so treat this as a compiler-pseudo-set
 // ceiling rather than a missing spelling. Do not reopen without a new compiler.
 // Round 561: the shift fold (residual 1) IS closable, and the door is measured: combine folds (x>>7)>>15 into x>>22 only when the shift sits in an initializer or off a DIFFERENT variable; writing the product into volume and then shifting volume INTO ITSELF (volume = (s16)volume * volTable[i]; volume >>= 7;) keeps retail's srl v0,s8,0xf (cc1_probe on this unit's cc1 proves it, a2/b3 shapes). Measured in place: 95.79% / 748 / 187 - the fold closes but the extra definition of volume raises its allocno priority and permutes the top three callee-saved hand-out (volume s6, pWds s8, count s7 instead of retail's s8/s7/s6), 46 differing lines. The same split with an existing local as the product temp (value = mult; volume = value >> 7;) keeps the hand-out exactly and scores 96.34 / 16 lines, but the fold returns and the IP sum lands in v0 instead of v1. So residual 1 and the hand-out are ONE trade-off in global-alloc's ref-count sort, not two independent walls: the winning move is a spelling that gives volume a shift-in-place WITHOUT a second definition, or one that demotes volume's priority by one class in the split form. Residuals 2 and 3 (addiu a0,s1,96 hoisted, lhu t0,24(sp) sunk) are unchanged in every variant, so round 450's 'downstream of the fold' claim is wrong: they are independent sched2 placements.
+// Round 637 re-measured the park (97.81 / 748 / 187 / 6 lines, unchanged) and the round-561 in-place door with the
+// cast kept on the product (`volume = (u32)((s16)volume * tab); volume >>= 7;`): 97.20% / 748 / 187, fold closed
+// (srl v0,s6,0xf) but 42 differing lines - the whole hand-out rotates one place (volume s6, pWds s8, count s7
+// against retail's s8/s7/s6, prologue save order with it), i.e. the 3-def volume rises a priority class exactly
+// as round 561 said. So the 6-line fold-open body stays the park. Nothing else moved: two permuter runs on this
+// family are PERMUTER_NONE, and residuals 2/3 are sched2 placements that no statement order reached.
 /*
 void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
     SoundFile* pSoundFile = g_SoundSedsLinkedList;
