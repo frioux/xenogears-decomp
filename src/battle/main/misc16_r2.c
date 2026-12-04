@@ -670,6 +670,19 @@ void BattleDrawMenuCell(u8 arg0, u8 arg1, u8 arg2) {
 // (2) The 3-store shape (0xE in each arm, the 0x5E store once AFTER the if) with the la form: 76.11% / 540 bytes / 135 insns - the same 56-76% family as the earlier single-store measurements. The 4-store shape is required.
 // (3) gcc-2.6.0 -G0 ('try_flags.sh battle/main/misc16_r2 --all --gp -G0'): func_8009093C stays at 90.85 and every matched function stays 100.00 EXCEPT BattleDrawSlotNumberDigits (99.72), so -G0 is not this function's flag and the unit cannot be -G0.
 // MECHANISM, now measured inside this function: cc1 DOES materialise the address into a register when the address constant has enough uses - the tail of THIS function emits 'la $17,g_BattlePrimStartIndex' before its four BattleSetPolyFT4Rect calls - while the arms' two uses per arm fall under that threshold and get the maspsx macro form ('lui v1 / lw v1'). Retail's arms use the SAME three registers (a2=idx address, a0=gw, a1=pal) in both arms, which is why its merge reaches through the whole second chain. So the named residual is unchanged: retail needs a per-arm materialised address that is still ONE pseudo across both arms - a shared pointer cse-hoists it (86.03), per-arm pointers break the merge (87.64/87.81).
+// ROUND 662: re-measured 90.85% / 596 bytes / 149 insns (retail's exact size) on the parked body, then
+// tried the REALISTIC typed spelling - the prim pool as POLY_FT4 subscripts, '((POLY_FT4 *)pPacketPrims)[prim].clut'
+// for both arm stores and '&((POLY_FT4 *)pPacketPrims)[prim + 2/4/6]' for the four call bases (0x50/0xA0/0xF0
+// are 2/4/6 x sizeof(POLY_FT4), and 0xE is POLY_FT4.clut, 0x5E is prim + 2): BYTE-IDENTICAL to the byte-pointer
+// form, 90.85 / 596 / 149, so the typed spelling is kept below and the converted body can be pasted back verbatim.
+// That extends round 605's typed-store result to the call bases, which that round left in the '(u8 *)cast + n * 0x28'
+// form, and it confirms the residual is untouched by expression shape.
+// The diff is 58 lines, all of them the one class: retail's arms materialise &g_BattlePrimStartIndex in a2
+// ('lui a2,%hi / addiu a2,%lo / lw v0,0(a2)' ... 'lw v1,0(a2)') so the arm's {prim, product} pair lands in
+// v0/v1 and the join's addu reads 'addu v1,v1,v0'; this body emits the maspsx macro pair 'lui v1 / lw v1'
+// per index read, so the pair mirrors and the join reads 'addu v0,v0,v1' (offset-first). Same instruction
+// count, same frame, same saved set: a pre-RA address-form tie, and every spelling that materialises the
+// address (per-arm pointer 87.64, '*(&g[0])' 87.81, shared pointer 86.03) loses the post-RA arm merge.
 /*
 void func_8009093C(s32 arg0) {
     s32 index;
@@ -682,20 +695,22 @@ void func_8009093C(s32 arg0) {
         index -= 0x68;
         vofs = 0x10;
         pal = g_SystemPalette2;
-        *(u16 *)(g_BattleGraphicsWork->pPacketPrims + g_BattlePrimStartIndex[0] * 0x28 + 0xE) = pal;
-        *(u16 *)(g_BattleGraphicsWork->pPacketPrims + g_BattlePrimStartIndex[0] * 0x28 + 0x5E) = pal;
+        ((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0]].clut = pal;
+        ((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0] + 2].clut = pal;
     } else {
         pal = g_SystemPalette1;
-        *(u16 *)(g_BattleGraphicsWork->pPacketPrims + g_BattlePrimStartIndex[0] * 0x28 + 0xE) = pal;
-        *(u16 *)(g_BattleGraphicsWork->pPacketPrims + g_BattlePrimStartIndex[0] * 0x28 + 0x5E) = pal;
+        ((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0]].clut = pal;
+        ((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0] + 2].clut = pal;
     }
-    BattleSetPolyFT4Rect((POLY_FT4 *)((u8 *)g_BattleGraphicsWork->pPacketPrims + g_BattlePrimStartIndex[0] * 0x28), 0x30, 0x60, 0, index, 0x60, 0x68);
-    BattleSetPolyFT4Rect((POLY_FT4 *)((u8 *)g_BattleGraphicsWork->pPacketPrims + (g_BattlePrimStartIndex[0] * 0x28 + 0x50)), 0xB4, 0x60, 0x78, index, 0x60, 0x68);
-    BattleSetPolyFT4Rect((POLY_FT4 *)((u8 *)g_BattleGraphicsWork->pPacketPrims + (g_BattlePrimStartIndex[0] * 0x28 + 0xA0)), 0x98, 0x60, vofs, index, 0x10, 0x68);
-    BattleSetPolyFT4Rect((POLY_FT4 *)((u8 *)g_BattleGraphicsWork->pPacketPrims + (g_BattlePrimStartIndex[0] * 0x28 + 0xF0)), 0x11C, 0x60, vofs | 0x40, index, 0x10, 0x68);
+    BattleSetPolyFT4Rect(&((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0]], 0x30, 0x60, 0, index, 0x60, 0x68);
+    BattleSetPolyFT4Rect(&((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0] + 2], 0xB4, 0x60, 0x78, index, 0x60, 0x68);
+    BattleSetPolyFT4Rect(&((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0] + 4], 0x98, 0x60, vofs, index, 0x10, 0x68);
+    BattleSetPolyFT4Rect(&((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0] + 6], 0x11C, 0x60, vofs | 0x40, index, 0x10, 0x68);
     g_BattleGraphicsWork->pPacketPrims[0x668] = g_BattlePrimStartIndex[0];
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8009093C);
+
+
 
 
 
