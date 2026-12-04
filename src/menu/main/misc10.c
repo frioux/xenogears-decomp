@@ -15,6 +15,11 @@
 // Dressing-room rows: one per stat the room shows, each with its own MenuString and
 // stat-value bar.
 #define MENU_DRESSING_ROOM_ROW_COUNT 13
+// Digit slots in one row's g_MenuRowDigitTextureIds entry; 0xFF means the slot is empty.
+#define MENU_DRESSING_ROOM_DIGIT_COUNT 5
+
+// Glyph code drawn where a digit is absent.
+#define MENU_GLYPH_BLANK 0xC3
 
 extern u8 g_MenuUnk17E0StringIds[];
 extern u8 g_MenuUnk18E0StringIdSets[];
@@ -320,8 +325,8 @@ void func_801E1544(u8 slot, u8 mode, u8* pWorkspace, u32 value) {
     digitCodes[1] = 0;
     switch (mode) {
     case 1:
-        for (i = 0; i < 5; i++) {
-            texId = g_MenuRowDigitTextureIds[slot * 5 + i];
+        for (i = 0; i < MENU_DRESSING_ROOM_DIGIT_COUNT; i++) {
+            texId = g_MenuRowDigitTextureIds[slot * MENU_DRESSING_ROOM_DIGIT_COUNT + i];
             if (texId != 0xFF) {
                 ((MenuDressingRoomRowBlock*)g_Menu->unk438)->digitPrimCount[slot] +=
                     func_8002675C(g_Menu->resources, texId,
@@ -337,15 +342,15 @@ void func_801E1544(u8 slot, u8 mode, u8* pWorkspace, u32 value) {
             digitCodes[0] = 0x11;
             value -= 100;
         } else {
-            digitCodes[0] = 0xC3;
+            digitCodes[0] = MENU_GLYPH_BLANK;
         }
         tens = value / 10;
         if (tens != 0 || digitCodes[0] != 0) {
             digitCodes[2] = tens + 0x10;
             digitCodes[4] = value % 10 + 0x10;
         } else {
-            digitCodes[2] = 0xC3;
-            digitCodes[4] = 0xC3;
+            digitCodes[2] = MENU_GLYPH_BLANK;
+            digitCodes[4] = MENU_GLYPH_BLANK;
         }
         SystemDecodeGlyphCodesN((u16*)digitCodes, text, 3);
         ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].width =
@@ -366,6 +371,7 @@ void func_801E1544(u8 slot, u8 mode, u8* pWorkspace, u32 value) {
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->x3 =
             0x10A + ((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].width;
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot].polys + g_Menu->renderContext)->y3 = slot * FONT_LETTER_HEIGHT + 0x2C;
+        /* The value becomes the bar's width in pixels (54 at 100). */
         value = (5400 * value) / 10000;
         MenuSetStringPrimitives(&((MenuDressingRoomRowBlock*)g_Menu->unk438)->numberStrings[slot], slot, 0x80, 0x82);
         (((MenuDressingRoomRowBlock*)g_Menu->unk438)->bars[slot] + g_Menu->renderContext)->x0 = 0xD4;
