@@ -659,6 +659,23 @@ extern RECT D_800ADE9C[];
 // subexpression (e.g. take the address of a 0xAC-anchored object through a SECOND overlaid
 // array name so the hi/lo pairs differ), or find the source spelling that makes gcc spend the
 // register elsewhere (the register pressure in retail is HIGHER, not lower).
+// PARKED round 642, re-measured live (not stale): 67.61% / 1784 bytes (retail 1952) / 446 insns (retail 488).
+// CORRECTION to the round-639 note below: this body DOES produce retail at-triples for the scalar
+// stores - the stride goes into $22 = index*0x498 and a store compiles to
+// sh $10,g_FieldTextBoxes+1008($22) - and it re-forms the anchor per block exactly like retail
+// (la $10,g_FieldTextBoxes+172 / addu $16,$10,820 / addu $16,$22,$16). Per-block rematerialisation of
+// the anchor is therefore NOT what is missing, so do not spend a lane on it.
+// WHERE THE 42 MISSING INSTRUCTIONS ARE (located this round by aligning the two objects objdump
+// mnemonic streams with difflib): 10 are the borders loop own stride re-form (retail F7B4..F7BC
+// rebuilds index*0x498 into $s4 inside the loop); 4 are lui/addiu/addu anchor re-forms in the arrow
+// and cursor sprite blocks where this body adds an offset to an anchor register it already holds; the
+// rest are the reloads retail pays before each sprite-copy source.
+// CAUSE, measured: allocation only. This body spills index to the stack and keeps the anchor+stride
+// pair in $18/$22 (visible cost: the move $22,$16 / move $fp,$22 pair at the top) with a 0x78 frame
+// against retail 0x70; retail keeps index in $s6 and lets the stride register be clobbered, which is
+// why it re-forms the stride inside the loop. Call count, store count and branches are identical.
+// No new spelling measured this round; round 639 already measured the goto-form loop at 68.29% / +76
+// bytes and every earlier dead spelling is listed in the two notes below.
 /*
 void FieldTextBoxInitializePrimitives(int index) {
     RECT rect;
@@ -753,6 +770,8 @@ void FieldTextBoxInitializePrimitives(int index) {
     *(POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x3C0) = *(POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x398);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitializePrimitives);
+
+
 
 
 
