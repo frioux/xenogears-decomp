@@ -261,6 +261,10 @@ Tried and measured, do not repeat: the old base-first `g_BattleGraphicsWork + of
 // - loop 6's AddPrim as const-INNER ('(idx * 36 + 0x740) + (s32)gfx'): loop 6's own add and the 0x740 immediate DO become retail's, but gcc then hoists the gfx load above the whole index chain and swaps v1/a1, which costs more elsewhere: 46 lines (fuzzy 94.84, non-monotone - judge by the lines).
 // STILL OPEN, one root: every address whose integer sum carries a constant is grouped as '(gfx + CONST) + idx' where retail has '(idx + CONST) + gfx' (loops 1 and 6 AddPrim: retail 'addiu a1,a1,2312' on the index register with 'addu a1,a1,v0' in the jal slot; loop 3 arms: 'addu a0,s1,s3' then '+a3'). Const-OUTER (what this body holds) is the closest at 36 lines; const-INNER measures 56 lines for loops 1+6 (earlier lane) and 46 for loop 6 alone.
 // Also open: 'li s3,0x835C' sits in loop 2's branch delay slot in retail (first of loop 3's preheader inits) but last in ours; and loop 3 keeps gfx in a3 and the switch value in a0 where ours has a0/a1.
+// ROUND 666: 98.60% / 804 bytes / 201 insns = retail's exact size, count and frame (0x30), saves ra+s0-s4 exact. 24 differing lines, all in loop 3 + one preheader ordering.
+// FOUND, and it is the general lever (94.02 -> 95.61 -> 98.60, two edits, no other change): an address sum that CARRIES A CONSTANT must be written as a POINTER PLUS A GROUPED INDEX, 'g_BattleGraphicsWork + (index + 0x908)', NOT as integer arithmetic '(u8 *)(index + (u32)g_BattleGraphicsWork) + 0x908'. With the (u32) cast the whole sum is unsigned integers and gcc reassociates the constant onto the base pointer's side ('(gfx + CONST) + idx', the old 36-line residual); written as u8* + (idx + CONST) gcc keeps the base as the pointer and emits retail's 'addiu idx_reg,CONST' + 'addu idx_reg,base' in the jal slot. Fixed loop 1 (0x908) and loop 6 (0x740) outright, 8 lines each, INCLUSIVE of the gfx-load placement (retail loads gfx between the sll and the addiu; the pointer form puts it there too).
+// STILL OPEN, one root, loop 3 only (20 of the 24 lines): retail's arm base is '(panelOfs + 0x835C) + gfx' ('addu a0,s1,s3' where s3 = the hoisted 0x835C, then '+a3' (gfx) in the j delay slot, gfx kept live to the last add); this body emits '(gfx + 0x835C) + panelOfs' with gfx in a0. Same integer reassociation as above, but the pointer form CANNOT be used here: 'gfx + (panelOfs + 0x835C)' lets loop.c recognise panelOfs+const as one induction variable ('li s1,0x835c' + 'addiu s1,s1,0x1E4' walking) and drops an instruction -> 200 insns / 800 bytes, which can never link (97.17). Remaining 4 lines are the loop-3 preheader init order: retail 'li s3,0x835C / move s0,zero / li s2,0x6008 / move s1,zero' (the hoisted constant FIRST, then i, spriteOfs, panelOfs), this body puts the li last. Probably one edit with the arm residual, since both are about where the 0x835C hoist lands.
+// Remeasured and dead this round: loop 3 switch base as 'p = g_BattleGraphicsWork + panelOfs;' with integer arms (byte-identical to the s32-cast form, so the p spelling is not load-bearing); loops 1/6 const-inner under the (u32) cast (44 lines / 93.45 - the cast's reassociation is what makes const-inner fail, not the grouping intent).
 /*
 void func_80073B64(void) {
     s32 i;
@@ -276,8 +280,8 @@ void func_80073B64(void) {
 
     for (i = 0; i < g_BattleDisplayState->primRowCount; i++) {
         AddPrim(g_BattleCurOT[0] + 4,
-                (u8 *)((g_BattleDisplayState->primRowStart + i * 2) * 0x10 +
-                       (u32)g_BattleGraphicsWork) + 0x908);
+                g_BattleGraphicsWork +
+                    ((g_BattleDisplayState->primRowStart + i * 2) * 0x10 + 0x908));
     }
 
     for (i = 0, listOfs = 0x2E08; i < 4; i++) {
@@ -289,7 +293,7 @@ void func_80073B64(void) {
 
     for (i = 0, spriteOfs = 0x6008, panelOfs = 0; i < 3; i++) {
         if (g_BattleDisplayState->panelPending[i] != 0) {
-            p = (u8 *)(panelOfs + (u32)g_BattleGraphicsWork);
+            p = g_BattleGraphicsWork + panelOfs;
             switch (p[0x853D]) {
             case 1:
                 BattleAddPrimListToOT((u8 *)(panelOfs + 0x835C + (u32)g_BattleGraphicsWork),
@@ -335,8 +339,8 @@ void func_80073B64(void) {
                                       g_BattleDisplayState->unk78[i],
                                       g_BattleDisplayState->unkA2);
                 AddPrim(pOT[0] + 4,
-                        (u8 *)((i * 2 + (s32)pOT[0xC]) * 36 +
-                               (u32)g_BattleGraphicsWork) + 0x740);
+                        g_BattleGraphicsWork +
+                            ((i * 2 + (s32)pOT[0xC]) * 36 + 0x740));
             }
         }
         slotPanelOfs += 0x1E0;
@@ -345,6 +349,8 @@ void func_80073B64(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80073B64);
+
+
 
 
 
