@@ -1333,6 +1333,7 @@ extern u32 D_8009D1D4;
 extern u8 D_8009D197;
 extern u8 D_8009D19B;
 extern u8 D_8009D198;
+extern u8 g_WorldMapQuadPrims[];
 
 // best: 26.13% under this unit\x27s preset (gcc 2.7.2), 424 bytes against retail\x27s 272, 106
 // insns against retail\x27s 68 - re-measured round 399, unchanged.
@@ -1389,6 +1390,11 @@ extern u8 D_8009D198;
 // (26.10%) because 2.7.2 emits the 0xFFF5E0 group before the 0xFF7A70 group whatever the source
 // order is (constant-table order in cse), while retail emits pure source order - so the store
 // ORDER residual is compiler-determined too, not just the base fold. Body kept in retail order.
+// ROUND 660 (redo lane): re-measured 26.13% unchanged, and closed the last base-fold spelling:
+// `u8 *p = g_WorldMapQuadPrims + 4;` (an INCOMPLETE ARRAY extern - the decay form that
+// materialises the address in rounds 500/519/644) folds exactly like `&D_8009D198`: every store
+// goes out `lui $at,%hi(g+NN)` + `sw %lo(at)`, 106 insns. Plain 2.7.2 `--gp -G0` also measures
+// 26.13, so -G0 does not split this address into a base register either. Closed for source work.
 // best 26.13% (424 vs 272 bytes, 106 vs 68 insns).
 /*
 void func_800736DC(void) {
@@ -1445,6 +1451,8 @@ void func_800736DC(void) {
     p[0xFF] = 0x38;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800736DC);
+
+
 
 
 
