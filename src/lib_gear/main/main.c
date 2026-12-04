@@ -4262,7 +4262,17 @@ void LibGearPlayAnimationScript(Model* pModel, Temp7* pEntry, s32 arg2) {
 // local and a u16* alias all fold to the same body. Preset legs closed this round
 // on the 94.07 body: gcc-2.7.2-cdk -O2 -G0 also 94.07, so the missing nop is not
 // a compiler version. A return-type lever does not apply: the function already
-// returns s32 and every arm sets v0.
+// returns s32 and every arm sets v0. Round 641 re-measured the park at 94.07 and
+// ran the permuter on it (4 min, 2245 iterations, base=162 best=162: no edit of
+// the body moves it), so the residual is not a spelling of these statements. It
+// is reorg's eager delay-slot fill: the entry `bnez $a1` takes the leading
+// `li v0,1` of its own only-successor target block, which is legal and deletes
+// the instruction; retail's target block keeps it and leaves the slot a `nop`,
+// i.e. retail's fill was refused for an RTL reason this body does not reproduce.
+// A short-circuit barrier before the compare cannot express it (a statement
+// expression is not C89 here: cc1 exit 33), and reorg fills a TAKEN branch only
+// from the target, never from arm 0's fall-through `lui`, so the two spellings
+// differ by exactly that one instruction and 4 bytes.
 /*
 s32 func_801E5CD8(Model* pModel, s32 type) {
     Temp8* pBank;
