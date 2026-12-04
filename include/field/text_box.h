@@ -25,8 +25,7 @@ typedef struct {
 typedef struct {
     DR_MODE drawModes1[0xA]; // CTX 1
     DR_MODE drawModes2[0xA]; // CTX 2
-    SPRT sprites1[0xA]; // CTX 1
-    SPRT sprites2[0xA]; // CTX 2
+    SPRT sprites[2][0xA]; // [ctx]
 } FieldTextBoxBorders;
 
 typedef struct {
