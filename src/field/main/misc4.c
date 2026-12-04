@@ -920,6 +920,13 @@ extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
 //     (ADCB0 first) but hands the walkers out mirrored: retail loop 2 has
 //     ADCB0 in $s3/$s4 and ADCC8 in $s0/$s1 (loop 1 is the other way round and
 //     THIS BODY ALREADY MATCHES LOOP 1), ~6 lines.
+// PERMUTER (round 660, 3 min, -j 2 on this body): base=465 best=265, but the
+// 265 candidate is WRONG CODE - its gain is `rect.x = (char) 0x300` (which is
+// rect.x = 0, a different StoreImage source) plus a shared `new_var = 0x100`
+// local. Ported by hand without the cast: the shared 0x100 costs ONE INSTRUCTION
+// (671 / 2684 bytes) and measures 99.46, i.e. worse than 99.33 at retail`s exact
+// size; the candidate`s queue[1] read-back split measures 99.33 / 670 / 108
+// lines, i.e. no change. Both reverted, so do not re-run the permuter here.
 //  LINK-IDENTICAL, reloc names only (do not touch): g_FieldColorFillTiles[1]
 //  vs D_800AFE64, the rect y/w/h stores vs D_800AFE4E/50/52 (27 lines of the
 //  108), g_MenuGfxEnvOtBuffer0[1] vs D_8005A4B0.
