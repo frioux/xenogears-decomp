@@ -449,6 +449,18 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001DAE8);
    parameter is TREE_ADDRESSABLE (its address is taken in the original), not
    volatile, and nothing in the visible body takes it - so the open question is
    narrowed to: which construct in this source takes &pAnimPackage.
+   Round 634: re-measured the stored body LIVE - 80.81% / 1652 bytes / 413 insns
+   (reproducible). Fresh observation on the frame: this body's eight scratch
+   slots are at 0x28,0x30,...,0x60, i.e. 8 BYTES apart while retail's are
+   0x28,0x2C,...,0x40, 4 apart, and tex/rect land on retail's exact 0x18/0x20 in
+   BOTH - so the 32-byte delta is purely the alignment of those eight values (8 =
+   BIGGEST_ALIGNMENT, i.e. reload spill slots; 4 = a mode-aligned stack variable),
+   which is why no statement/declaration reshuffle can move this number. Measured
+   this round, new: declaring all eight `volatile` in retail's slot order gives
+   vars= 72 (frame 0x88) at 76.62% / 1692 bytes - volatile DOES buy 4-aligned
+   slots, but it also reloads per USE (retail reloads pFrames and defaultMode once
+   per BLOCK, and reads clut.x/.y off ONE home-slot load) and still leaves vars
+   72, not 56. So the eight are addressable-but-not-volatile in retail's source.
 */
 /*
 void func_8001DAE8(SpriteData* pSpriteData, u16 animFrame, SpriteAnimPackage* pAnimPackage) {
