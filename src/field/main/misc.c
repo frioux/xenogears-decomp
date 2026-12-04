@@ -3470,6 +3470,13 @@ void FieldStreamStartImage(void) {
 // store slot, so the 'move v1,v0' before the mask is unreachable this way too. That exhausts the
 // shapes named in levers.md 'cc1-will-not-mask-destructively-on-a-call-result-while-the-value-is-
 // still-live'; presets screened (2.6.0 86.97, cdk 89.74). Park: u16 body at 94.74 / 480.
+// Round 661: re-measured the u16 park 94.74 / 480 (retail 484, ONE instruction short). Two more
+// spellings, both byte-identical to the park: (a) 'type = value & 0xF;' BEFORE the raw store (retail's
+// own instruction order: andi v0,v0,0xf then sh v1) -> identical 480, so the emission order of the
+// store against the destructive type mask is not statement order; (b) an explicit 'u16 raw; raw = value;
+// type = value & 0xF; g_FieldStreamType = raw; g_FieldStreamFlags = raw & 0xC0;' -> cc1 coalesces raw,
+// identical 480. Confirms round 640: the missing instruction is retail's pre-mask copy 'move v1,v0' for
+// the raw store, which needs the mask to be destructive on the call result while the raw value is live.
 /*
 void func_8008EC30(void) {
     u16 value;
@@ -3524,6 +3531,8 @@ void func_8008EC30(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008EC30);
+
+
 
 
 
