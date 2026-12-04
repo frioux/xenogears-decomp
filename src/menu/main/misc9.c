@@ -274,6 +274,11 @@ void MenuComputeCharacterStats(MenuDressingRoom* pDressingRoom, u8 characterId);
 // (98.45 / 1068 / 267, same 34 lines) - the two `move`s are register copies, so sched2 places them, and in this
 // body it sinks both past the first `lw a0,40(sp)` where retail has them in the beqz and the jal slot (lever
 // h-sched2-is-on-so-order-is-the-schedulers-not-the-sources). (a) and (b) were not re-opened.
+// ROUND 659: un-parked and re-measured 98.45% / 1068 bytes / 267 insns (retail's exact size), 34 differing lines -
+// the note above is current and was not reopened. Both residuals were re-checked against the two levers that own them
+// (a-two-init-near-tie-flips-one-pair-not-the-other: the refresh/pItemId mirror is a 2.22-vs-0.47 quotient gap with the
+// -dg/-dl numbers already measured; k-gcc-26-folds-symbol-plus: the itemIDs clear needs a RUNTIME addend, probed 12 ways),
+// so this is parked at retail's byte count with only an operand-order/allocator tie left. No permuter run (below 99%).
 /*
 u8 func_801DB920(s32 arg0, s32 arg1) {
     MenuShopItem* pItem;
@@ -403,6 +408,8 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DB920);
+
+
 
 
 
