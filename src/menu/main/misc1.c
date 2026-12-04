@@ -448,31 +448,26 @@ void MenuOverlayMain(void) {
 /* Best 98.62% / 500 bytes = retail's exact size, 125 insns: the whole body is
    instruction-identical and the only residual is the three saved-register NAMES (retail
    pBuffer=s0, i=s1, lineCount=s2; ours i=s0, lineCount=s1, pBuffer=s2). PROVEN UNREACHABLE
-   by spelling (round 605, unparked and re-measured with the whole diff read; same numbers as
-   rounds 396/419/551/596). The -dg hand-out for this body is
-   "11 regs to allocate: 119 72 73 142 146 74 71 124 75 94 113", strictly monotone in
-   floor_log2(refs) * refs / live_length, and the -dl lines give the three candidates as
-   i (pseudo 72) 38 refs / 70 insns = 2.71, lineCount (74) 8 / 34 = 0.71 and pBuffer (71)
-   6 refs / 42 insns = 0.29 (same order with the allocno_size term included). Every spelling
-   that emits these 125 instructions reproduces those three ref/live pairs exactly, so the
-   trio ranks the same way each time and the flip is out of reach: pBuffer needs 29
-   references (floor_log2(r) * r > 114 against its 6, i.e. 23 more uses) or i a live range
-   over 665 insns in a 125-insn function. tools/rounds/levers.md a-lreg-dump-gives-the is
-   this very body, and the empty-do-while barrier family cannot help because all three
-   pseudos are live across the HeapAlloc / ArchiveReadFileToBuffer / HeapFree calls.
-   Tried, all 98.62% / 500 bytes / 125 insns unless noted: declaration orders (all six), a
-   named u8 c = pBuffer[i] scan temp, separate scan index (96.75), separate init counter
-   (96.75), the empty do-while barrier between ArchiveCdDataSync and the scan's if, lineCount
-   u32/s32 (97.82) s16 (97.66), i u32 (97.74) s16 (73.26), lineCountDelta u32/s16/u8
-   (98.62/97.62/98.05), j u32/s16/u8 (98.14/86.49/92.73), a u8 *pBuffer = NULL initializer,
-   i = i + 2, != 10, pBuffer + i, if (lineCount), (u8 *)(pBuffer + i), gcc 2.7.2 (98.62),
-   -O3 (98.62), cdk (94.69), permuter 3x4min (stuck at 170).
+   by spelling: round 637 re-measured it (98.62 / 500 / 125, 52 differing lines, every one of
+   them that single s0/s1/s2 rotation) on top of rounds 396/419/551/596/605. The -dg hand-out
+   is "11 regs to allocate: 119 72 73 142 146 74 71 124 75 94 113", strictly monotone in
+   floor_log2(refs) * refs / live_length: i (pseudo 72) 38 refs / 70 insns = 2.71, lineCount
+   (74) 8 / 34 = 0.71, pBuffer (71) 6 / 42 = 0.29, so any body that emits these 125
+   instructions ranks the trio the same way. Flip thresholds: pBuffer needs 29 references
+   (floor_log2(r) * r > 114 against its 6, i.e. 23 more uses) or i a live range over 665
+   insns of a 125-insn function. tools/rounds/levers.md a-lreg-dump-gives-the is this body.
+   Tried, all 98.62 / 500 / 125 unless noted: declaration orders (all six), a named u8 scan
+   temp, separate scan index (96.75), separate init counter (96.75), an empty do-while
+   barrier after ArchiveCdDataSync, lineCount u32/s32 (97.82) s16 (97.66), i u32 (97.74)
+   s16 (73.26), lineCountDelta u32/s16/u8 (98.62/97.62/98.05), j u32/s16/u8
+   (98.14/86.49/92.73), a NULL initialiser, i = i + 2, != 10, pBuffer + i, if (lineCount),
+   (u8 *)(pBuffer + i), gcc 2.7.2 (98.62), -O3 (98.62), -G0 (98.62, round 637), cdk
+   (94.69), permuter 3x4min (stuck at 170).
    Load-bearing on the way: the cardPollMode = 0 store (it was missing, 5 insns), the scan
    reading if (c != 0x0A) with the newline block out of line, lineCountDelta as a local
    (otherwise li a0,0xa / li a1,0xffff swap order), and pInfo for the two tail stores (inline
    g_Menu->menuUnk2 there is 93.02% at 520 bytes, 5 insns too many). Park on the arithmetic.
 */
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc1", func_801C6400);
 /*
 void func_801C6400(void) {
     u8* pBuffer;
@@ -527,8 +522,10 @@ void func_801C6400(void) {
     pInfo->saveTitleSuffix[0x1E] = 0;
     ArchiveSetIndex(0x10, 0);
     HeapFree(pBuffer);
-}
-*/
+}*/
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc1", func_801C6400);
+
+
 #define FIELD_TEX_COUNT(_i) ((_i) * 6) + 0
 #define FIELD_TEX_PAGE(_i)  ((_i) * 6) + 1
 #define FIELD_CLUT_X(_i)    ((_i) * 6) + 2
