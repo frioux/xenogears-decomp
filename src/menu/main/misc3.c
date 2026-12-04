@@ -1173,6 +1173,7 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA480);
    func_801CA480's park, whose round-609 cc1 allocno dump proves the analogous pair unreachable
    at retail's byte count. */
 // ROUND 643: re-measured 96.14 / 88 insns / 352 bytes from a clean unpark. NEW DEAD END: case 1's counter given its own local (s32 k in place of i) is BYTE-IDENTICAL - so the two switch arms' i pseudos are not one shared global allocno here, and the a1/a2 mirror is not a variable-sharing question on the counter. Retailed order in case 2 (lui 0x8888 first, addiu a1,a1,-1 second) is not reachable by source order: the -1 is a real variable at retail's byte count. Do not re-run the permuter (two runs, NONE).
+// ROUND 663 re-measured 96.14 / 88 insns / 352 bytes = retail's exact size and count from a clean unpark - number current. NEW DEAD END: case 2 given its own s32 'slot' local (leaving i to cases 0/1) DOES move retail's lui 0x8888 into the beq delay slot, but it costs two instructions elsewhere (case 0 gains 'move a2,a1' and a duplicate addiu): 90 insns / 360 bytes / 96.42 - same 90/360/96.42 the round-616 in-expression variant measured, so that 2-insn price is the case-2-local family's, not the expression's. Everything else in the old note holds; two permuter runs are already on record (NONE).
 /*
 void func_801CA5F0(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
@@ -1214,6 +1215,8 @@ void func_801CA5F0(s32 a0, s32 a1) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA5F0);
+
+
 
 
 
@@ -1642,6 +1645,7 @@ void MenuApplySaveSlot(u32* pSrc) {
 // slot holding a constant 0, so it has no dependence on anything in the block to pin it; do not spend
 // another lane re-ordering these four stores.
 // ROUND 643: re-measured this body from a clean unpark at 98.86 / 361 insns / 1444 bytes (retail 362 / 1448) - number is current. The residual is exactly TWO things, neither reachable by source order: (a) the missing instruction is the assembler's load-delay nop at 0x63FC after 'lw v0,%lo(g_Menu)(v0)', which retail needs because its next instruction uses v0 - our sched2 fills that slot with the constant frame store 'sb zero,0x58(sp)' (result = 0), which retail schedules LAST in the block at 0x6430 just before the jal; (b) the s0/s1 mirror (retail noFd/pData in s0 and retry in s1, ours the reverse). Do not re-run the permuter (two runs, wrong-code candidates only) and do not re-order the arm's stores (measured byte-identical in rounds 542/622).
+// ROUND 663 re-measured 98.86 / 361 insns / 1444 bytes (retail 362 / 1448) from a clean unpark - number current. One new dead end on (a): the h-an-empty-do-while-is-a-load-hoist-barrier spellings do not bite here - an empty do{}while(0) between 'g_Menu->cardSlotState = 1;' and 'result = 0;' is BYTE-IDENTICAL (gcc drops it, same 1444 bytes / 98.86), so the load-delay slot cannot be pinned off with a block boundary either. The missing instruction remains sched2's fill of the 'lw v0,%lo(g_Menu)(v0)' slot with the constant frame store 'sb zero,0x58(sp)', and (b) the s0/s1 mirror is unchanged. Do not re-run the permuter.
 /*
 u_char func_801CB304(void) {
     char path[0x40];
@@ -1797,6 +1801,8 @@ u_char func_801CB304(void) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB304);
+
+
 
 
 
