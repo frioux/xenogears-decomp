@@ -250,6 +250,10 @@ void BattleProjectShadowVerts(RenderRecord* pRecord, u8* pDst) {
 // re-measures the note's 91.13 case exactly. So retail's frame and its folded two-insn entry
 // are mutually exclusive from C, which is the same threading pass as the bottom test: the
 // frame is a consequence of the duplication, not a separate residual. (4 runs, no new best.)
+// Round 634: base re-measured 93.67% / 228 / 57 / frame 40 (two runs). A 16-bit counter
+// (`u16 i = *(u16*)(pData + 6) - 1; while (i != 0xFFFF)`) does reach retail's frame 32/0 -
+// so the frame is NOT purely a consequence of the entry duplication - but the compare then
+// cannot fold: `andi s1,0xffff / li v0,0xffff / bne` at both tests: 83.00% / 244 / 61 insns.
 // The first parameter is u8* on purpose: written as WorkData* pData with
 // pData->nodeCount / pNodes / polyCount the same body measures 90.49 at the same 228
 // bytes, because the typed load changes the preheader DAG. BattleQueueNodePrims (the
