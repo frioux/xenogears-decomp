@@ -2009,9 +2009,11 @@ extern void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, 
 // (442, 96.17, merged). Remaining register ties with no structure behind them: texX/texY land in
 // $s0/$s5 swapped, the arm pointers use $a2 where retail absorbs the dying base into $v0/$v1, and the
 // 0xFF block's base is $v1 here against retail's $a0.
+// ROUND 636: 96.24 -> 97.59% (1776 bytes and 444 insns, retail's EXACT size, 144 differing lines). The two missing instructions were the modelKind arms' per-arm computation of the fifth argument: an arm-local STATEMENT assignment to a function-scope s32 local - clutY = spriteId * 0x40 + 0x100; written at the top of EACH arm and passed as (s16)clutY - gives retail's 'sll v0,s1,6' in the bne delay slot plus a duplicated 'addiu s0,v0,256' in each arm; the inline '(s16)(spriteId * 0x40 + 0x100)' argument lets gcc merge the sum into the shared call tail (1768 / 442). WHAT IS LEFT, 144 lines, all register ties, no structure: clutY lands in $v0 here against retail's $s0 (the same 'addiu', so the truncation reads s0 there and v0 here); the actor base of the head RMW statements, the sprite-flag tests and the SpriteReallocFramesData store are $a2 here against retail's $v1; texY/texX are $s5/$s0 here against retail's $s0/$s5 (swapping the declaration order changes nothing - gcc allocates in use order); the tail block's offset is $v1 and the gravity statement carries an extra 'move a0,s1' where retail sums from $s1 directly, while retail has one extra 'sll a0,s3,0x1' in the 0xFF bne delay slot - the two offset each other in the total count. Measured dead this round: clutY declared first instead of last (identical); the texX/texY declaration swap (identical); 'u16 clutY' and arm-local s16/s32 forms (already dead in round 617). Below 99% so no permuter run.
 /*
 void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind, s32 clutIndex, s32 spriteVariant,
                    s32 skipAnimTick) {
+    s32 clutY;
     FieldActor* pActor;
     ActorData* pActorData;
     SpriteData* pSpriteData;
@@ -2069,11 +2071,13 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
             SpriteDestroy(pActor->pSpriteData);
         }
         if (modelKind == 1) {
+            clutY = spriteId * 0x40 + 0x100;
             pSpriteData = SpriteAllocFromAnimFile(pAnimFile, 0x100, (s16)(spriteId + 0xE0), 0x280,
-                                                  (s16)(spriteId * 0x40 + 0x100), 8);
+                                                  (s16)clutY, 8);
         } else {
+            clutY = spriteId * 0x40 + 0x100;
             pSpriteData = SpriteAllocFromAnimFile(pAnimFile, 0x100, (s16)(spriteId + 0xE3), 0x2A0,
-                                                  (s16)(spriteId * 0x40 + 0x100), 8);
+                                                  (s16)clutY, 8);
         }
         pActor = (FieldActor*)(actorOffset + (u32)g_FieldActors);
         pActor->pSpriteData = pSpriteData;
@@ -2154,9 +2158,10 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
     pSpriteData->position.z = g_FieldActors[actorIndex].pActorData->position.vz;
 
     g_FieldScriptSpritesBuilt++;
-}
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80076AC0);
+
+
 
 
 
