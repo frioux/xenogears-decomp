@@ -3241,17 +3241,34 @@ s16 LibGearInterpolateFallClamped(s16 a, s16 b, s16 c) {
 // 3. wide test with the narrow copies after - 87.54% / 2124 / 531.
 // 4. NEW, worth a lane: 'if ((u16)width == 0) { w = 0x100; } else { w = width; }' (same for h, narrow copies not initialised at the top) is the ONLY spelling measured in ANY round that lands on retail's EXACT 534 instructions / 2136 bytes - at 87.53%, 351 differing lines. It does NOT create the 0x78/0x80 word homes (frame still 0xF8 = 248, not retail's 0x108), so the round-493 claim that the 16-byte frame gap IS exactly the two width/height word spills is WRONG: there gcc reloads the wide values straight from the incoming arg slots (lw 300 / 304(sp) with retail's own sll 16 / bnez narrow test) instead of giving the locals a home. Size is reachable without the frame, so the two residuals are independent; that body is 0 instructions from retail and is the one to give a permuter or a lane.
 // LEVER CHECKED (lever.py): j-a-word-spilled-narrow-used-local-is-the-frame-and-the-narrow-value-choice and e-a-narrow-copy-of-a-wide-parameter-needs-its-initialiser-at-the-top. The second lever's rule - a narrow copy live across the first call gets a stack home - is already satisfied by the parked body (retail's lhu of w and h IS in the prologue, before the HeapChangeCurrentUser call), so retail's homes come from the WIDE value being live across that call, and no spelling tested makes gcc keep the wide word in memory AND the narrow copy in s3/s2.
+// Round 669 (park lane): ported the battle/main/misc22 func_800A3640 sibling body (identical retail .s,
+// instruction for instruction - diff of the two .s files is empty bar the glabel/.size): its 90.22% does
+// NOT transfer, because the modeSel-first / narrow-direct ('u16 w = argWidth') declarations measure
+// BYTE-IDENTICAL here to the round-634 body (87.62 / 2120 / 530). One real find this round, kept below:
+// the copy loops' source row must be its own typed pointer local ('s16* pSrcRow = pRows + 3 * ((s16)y0 + row);'
+// then 'pSrcRow[(s16)x0 + col]'), which reproduces retail's per-row 'lw t6,0x30(sp)' + 'addu t0,v0,t6' base and
+// takes the body to retail's EXACT 534 insns / 2136 bytes (86.40%, 310 differing lines, down from 348).
+// The percentage fell while the structure got closer: objdiff's fuzzy number is not monotone, judge by size+diff.
+// Re-measured on the NEW loops (all three lose the new best):
+// - 'u16 mask = flags;' initialised at the top - 86.74 / 2140 / 535 / 353 lines. No 'lhu': gcc keeps the word
+//   and emits 'lw 0x28(sp)' + 'move s5', so the round-618 modeSel trick does not transfer to mask.
+// - wide locals + 'if ((s16)width == 0) { w = 0x100; }' - 85.97 / 2192 / 548 / 294 lines: frame 0x108 = retail's
+//   and the 0x78/0x80 word homes appear, but the narrow copies widen to 'lw 0x78 / move s3', +14 insns.
+// - wide locals + plain word test - 85.61 / 2184 / 546 / 296. Same trade, so frame-vs-narrow-copy remains
+//   mutually exclusive exactly as rounds 634/665 found; nothing new is reachable by sourcing the clamps.
+// Still open, named: (i) the flat-fill 'colour' lives in s1 where retail has a0 (both fill arms);
+// (ii) the case-2/5 arms materialise '(s16)w' twice (preheader t1 + in-loop t0) where retail hoists once;
+// (iii) the prologue's 8 'lhu arg / sh home' pairs each carry a 'nop' mine that retail fills.
 /*
 Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* pRows, s16 x0, s16 y0,
                      s16 colour0, s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth, u32 argHeight,
                      s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(u_short, s16, s16)) {
-    u32 width = argWidth;
-    u32 height = argHeight;
-    u16 w = width;
-    u16 h = height;
     RECT rect;
-    u16 mask;
+    u16 modeSel = mode;
+    u16 w = argWidth;
+    u16 h = argHeight;
     u16 colour;
+    u16 mask;
     int half;
     int row;
     int col;
@@ -3267,7 +3284,7 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
 
     pTexture->isLoaded = 1;
     pTexture->unk11 = 0;
-    pTexture->mode = mode;
+    pTexture->mode = modeSel;
     pTexture->pSource = pSource;
     pTexture->angle = 0;
     pTexture->prevFrame = 0xFFFF;
@@ -3291,7 +3308,7 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
         h = 0x100;
     }
 
-    switch (mode) {
+    switch (modeSel) {
         case 0:
         case 1:
             half = ((s16)w + 1) / 2;
@@ -3310,7 +3327,6 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
             if (mask & 0x400) {
                 pTexture->pPixels = HeapAlloc((s16)w * (s16)h * 2, HEAP_CONTENT_NULL);
             }
-
             switch (mask & 0xF) {
                 case 1:
                     rect.x = x0;
@@ -3327,7 +3343,6 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
                     }
                     break;
             }
-
             switch ((mask >> 4) & 0xF) {
                 case 1:
                     rect.x = x1;
@@ -3345,7 +3360,6 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
                     break;
             }
             break;
-
         case 4:
         case 5:
             pTexture->rect.x = x;
@@ -3362,12 +3376,12 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
             if (mask & 0x400) {
                 pTexture->pPixels = HeapAlloc((s16)w * (s16)h * 2, HEAP_CONTENT_NULL);
             }
-
             switch (mask & 0xF) {
                 case 1:
                     for (row = 0; row < (s16)h; row++) {
+                        s16* pSrcRow = pRows + 3 * ((s16)y0 + row);
                         for (col = 0; col < (s16)w; col++) {
-                            pTexture->pPixels[row * (s16)w + col] = pRows[3 * ((s16)y0 + row) + (s16)x0 + col];
+                            pTexture->pPixels[row * (s16)w + col] = pSrcRow[(s16)x0 + col];
                         }
                     }
                     break;
@@ -3392,12 +3406,12 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
                     }
                     break;
             }
-
             switch ((mask >> 4) & 0xF) {
                 case 1:
                     for (row = 0; row < (s16)h; row++) {
+                        s16* pSrcRow = pRows + 3 * ((s16)y1 + row);
                         for (col = 0; col < (s16)w; col++) {
-                            ((u16*)pTexture->pStartPixels)[row * (s16)w + col] = pRows[3 * ((s16)y1 + row) + (s16)x1 + col];
+                            ((u16*)pTexture->pStartPixels)[row * (s16)w + col] = pSrcRow[(s16)x1 + col];
                         }
                     }
                     break;
@@ -3428,6 +3442,8 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
     return pTexture;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E0A00);
+
+
 
 
 
