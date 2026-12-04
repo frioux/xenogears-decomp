@@ -468,6 +468,34 @@ void MenuOverlayMain(void) {
    (otherwise li a0,0xa / li a1,0xffff swap order), and pInfo for the two tail stores (inline
    g_Menu->menuUnk2 there is 93.02% at 520 bytes, 5 insns too many). Park on the arithmetic.
 */
+// Round 659 re-measured after an un-park: 98.62% / 500 bytes / 125 vs 125 insns, 52 differing
+//    lines and every one of them the s0/s1/s2 rotation; no new best. Lever a-lreg-dump-gives-the
+//    re-read and the flip threshold still holds (pBuffer needs 29 refs or i a live range of 665
+//    insns), the declaration-order and type axes are in the list below, and the preset axis is
+//    closed for every compiler in tools/ (2.6.0 = this preset, 2.7.2 and -O3 and -G0 = 98.62,
+//    cdk = 94.69; gcc 2.8.1 is not installed in this repo).
+//    Best 98.62% / 500 bytes = retail's exact size, 125 insns: the whole body is
+//    instruction-identical and the only residual is the three saved-register NAMES (retail
+//    pBuffer=s0, i=s1, lineCount=s2; ours i=s0, lineCount=s1, pBuffer=s2). PROVEN UNREACHABLE
+//    by spelling: round 637 re-measured it (98.62 / 500 / 125, 52 differing lines, every one of
+//    them that single s0/s1/s2 rotation) on top of rounds 396/419/551/596/605. The -dg hand-out
+//    is "11 regs to allocate: 119 72 73 142 146 74 71 124 75 94 113", strictly monotone in
+//    floor_log2(refs) * refs / live_length: i (pseudo 72) 38 refs / 70 insns = 2.71, lineCount
+//    (74) 8 / 34 = 0.71, pBuffer (71) 6 / 42 = 0.29, so any body that emits these 125
+//    instructions ranks the trio the same way. Flip thresholds: pBuffer needs 29 references
+//    (floor_log2(r) * r > 114 against its 6, i.e. 23 more uses) or i a live range over 665
+//    insns of a 125-insn function. tools/rounds/levers.md a-lreg-dump-gives-the is this body.
+//    Tried, all 98.62 / 500 / 125 unless noted: declaration orders (all six), a named u8 scan
+//    temp, separate scan index (96.75), separate init counter (96.75), an empty do-while
+//    barrier after ArchiveCdDataSync, lineCount u32/s32 (97.82) s16 (97.66), i u32 (97.74)
+//    s16 (73.26), lineCountDelta u32/s16/u8 (98.62/97.62/98.05), j u32/s16/u8
+//    (98.14/86.49/92.73), a NULL initialiser, i = i + 2, != 10, pBuffer + i, if (lineCount),
+//    (u8 *)(pBuffer + i), gcc 2.7.2 (98.62), -O3 (98.62), -G0 (98.62, round 637), cdk
+//    (94.69), permuter 3x4min (stuck at 170).
+//    Load-bearing on the way: the cardPollMode = 0 store (it was missing, 5 insns), the scan
+//    reading if (c != 0x0A) with the newline block out of line, lineCountDelta as a local
+//    (otherwise li a0,0xa / li a1,0xffff swap order), and pInfo for the two tail stores (inline
+//    g_Menu->menuUnk2 there is 93.02% at 520 bytes, 5 insns too many). Park on the arithmetic.
 /*
 void func_801C6400(void) {
     u8* pBuffer;
@@ -524,6 +552,8 @@ void func_801C6400(void) {
     HeapFree(pBuffer);
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc1", func_801C6400);
+
+
 
 
 #define FIELD_TEX_COUNT(_i) ((_i) * 6) + 0
