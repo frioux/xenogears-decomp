@@ -79,6 +79,18 @@ SVEC2* SpriteNextVramSlot(SVEC2* pDest, s32 amount) {
 //    hand-out (pSpriteData t0 vs retail a1); next triage is the cc1 -da -dl local-alloc qty
 //    list, not another shape.
 // Round 470 re-measured 97.95% / 244 bytes (retail 244), 61 vs 61 insns: body below is still the best. NEW this round, the last cheap axis is closed too: writing both chains BASE-FIRST ((u8*)(pAnimations + *(u16*)(pAnimations + 2))) instead of offset-first is BYTE-IDENTICAL at 97.95, so the addu operand order (retail dst = the dying OFFSET pseudo, ours = the BASE) is not a source-order question - SSA canonicalises the operands. See the levers.md entry a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register, which parks this function.
+// Round 640 re-measured 97.95% / 244 bytes (retail 244), 61 vs 61 insns: body still the best.
+//    Residual is the ONE coalesce that levers.md parks this function on
+//    (a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register): retail chain 1 is
+//    'addu v1,v1,v0 / lhu v0,4(v1)' (dest = the dying u16 OFFSET, the base register freed and
+//    reused by the next load's dest), ours is 'addu v0,v0,v1 / lhu v1,4(v0)'. Everything after
+//    rotates from it: the parameter copy target (retail 'move a1,a0', ours 'move t0,a0'), pFrame
+//    gets a fresh a1 where retail overwrites pFrames in place ('addu a0,v0,a0'), and the second
+//    division mirrors v0/v1. Note this body is at retail's EXACT size and instruction multiset,
+//    so it is a pure hand-out, not a structure or preset question. Every spelling axis in the
+//    notes above was already measured dead (offset-first vs base-first byte-identical, named
+//    offset temp one insn SHORT at 94.75, separate chain local 97.54, in-place += 97.79, cdk
+//    97.12, three permuter runs).
 /*
 void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ) {
     u8* pFrame;
@@ -111,6 +123,8 @@ void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pO
     *pOutX = pFrame[2] * pSpriteData->scale / 0x1000;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F5BC);
+
+
 
 
 
@@ -188,6 +202,18 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F5BC);
 //    The next attempt should target that coalesce (keep pBase live past the load, or make the
 //    load dest a fresh pseudo), not the shift.
 // Round 470 re-measured 97.38% / 160 bytes (retail 160), 40 vs 40 insns: body still the best. NEW this round, closes the last combination: the two-statement shift (texPageBits = color >> 5; texPageBits &= 7;) PLUS a named SpriteDataI1* pBase local measures 95.50 / 164 with retail in-place srl a3,a0,5 / andi a3,a3,7 and pFrameData in a0, but the loop preheader still gains 'move a0,v1' because the pCurRenderFramesData load dest coalesces onto the dead pBase register - identical to the two-statement run without pBase (round 469), so the copy is not a source-order question. See the levers.md entry a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register.
+// Round 640 re-measured 97.38% / 160 bytes (retail 160), 40 vs 40 insns: body still the best, and
+//    the TWO residuals are one cause, the load-dest coalesce of the levers.md entry
+//    a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register. Retail: 'lw v1,32(t1)'
+//    (pBase) then 'lw a0,48(v1)' - the load dest takes the register the FLAGS WORD freed, leaving
+//    v1 free for the 'sll v1,a3,5' and i in t0. Ours: 'lw v1,48(v1)' - the dest coalesces onto the
+//    dying base register, so pFrameData is v1, i moves to a0, the sll temp takes a2, and the
+//    shift's own dest is a temp ('srl v0,a0,5 / andi a3,v0,7' against retail in-place
+//    'srl a3,a0,5 / andi a3,a3,7'). Exact size and instruction multiset on both sides, so this is
+//    a hand-out, not a structure or preset question. Measured dead in the notes above and by
+//    rounds 442/468/469/470: two-statement shift gives retail's srl AND pFrameData in a0 but adds
+//    a preheader 'move a0,v1' (95.50 / 164), named pBase local byte-identical, statement-order
+//    swaps 97.12 and 85.20, cdk 97.12, two permuter runs from 115 -> 105 then nothing.
 /*
 void func_8001F6B0(SpriteData* pSpriteData) {
     SpriteFrameData* pFrameData;
@@ -220,6 +246,8 @@ void func_8001F6B0(SpriteData* pSpriteData) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F6B0);
+
+
 
 
 
