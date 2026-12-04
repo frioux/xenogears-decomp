@@ -180,6 +180,23 @@ extern s16 D_800AFB08;
 // Left: only the block's quantity ORDER moves that tie, and no spelling reached it in five
 // rounds (permuter included). Not a preset (screen above).
 // Round 597 (redo): 98.45% / 668 bytes (retail 672 / 168 insns, this body 167).
+// Round 659 (park lane): 98.45% / 668 bytes / 167 insns re-measured (retail 672 / 168).
+// Three new boundary placements, closing the region-head axis on the a0 tie:
+// (A) the copies' barrier MOVED onto the last colour instead (barrier around `D_800AFB00 = (u_short)*pData++ << 3;`,
+//     skip + copies + call in one region) -> 98.21% / 672 bytes / 168 insns: retail's exact SIZE, the ten copy
+//     insns land exactly where retail has them (after the colour's sll/sh) and the copy loads are v0/v1/a0/a2,
+//     but the const can no longer reach the region head: it stays in the jal slot and the region's other hoist
+//     (the skip) takes the head instead (addiu s0,s0,4 above the copies where retail has it in the jal slot).
+//     So the pin works and the price is the const - the same exclusivity round 597 named, now measured from the
+//     other side. 20 differing rows.
+// (B) the barrier one statement earlier (between D_800AFAFE and D_800AFB00, so the region head is the FB00 lhu)
+//     -> the const DOES hoist (2nd insn of the region) and the copies float above the colour's sll/sh again
+//     (loads v1/a2/a3/t0), i.e. the (1) family: 32 differing rows.
+// (C) copies in reversed source order (pLights[2] then pLights[1]) with the last colour barriered -> 98.15% /
+//     672 / 168, 32 rows: the store order follows the source, so this spelling cannot match regardless of regs.
+// Still 98.45% and one instruction short: retail's needs the const live ACROSS the copies (a0 blocked, copies
+// v0/v1/a2/a3) and the copies inside one region below the last colour's sh, and a region boundary can only
+// give one of the two. gcc 2.7.2, -O2 (sched1+sched2 both on), Default preset.
 /*
 void func_8006FDEC(s16* pData) {
     FieldLight* pLights;
@@ -257,6 +274,8 @@ void func_8006FDEC(s16* pData) {
     SetTransMatrix(&g_Scene.worldToScreenMatrix);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc3", func_8006FDEC);
+
+
 
 
 
