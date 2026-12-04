@@ -93,11 +93,13 @@ extern u8 g_BattleCurSlotIndex;
 extern BattleWorkBlock *g_BattleCurWorkBlock;
 extern BattleGraphicsWork *g_BattleGraphicsWork;
 extern u8 g_BattlePrimStartIndex[];
-// The packet-pool cursor the tail of func_80092B74 re-reads per store (parked below). splat
-// rejects a second name at 0x800CCB34, so this alias can only live here, not in symbol_addrs.
-extern volatile s32 g_BattlePrimIndexWord;
-// The same word as g_BattlePrimStartIndex, read as the scalar it is: the packet pool cursor
-// the border quad block indexes by. The original reloads it for every store.
+// The packet-pool cursor: the word at g_BattlePrimStartIndex is the index of the quad the
+// tail stores into the pool (the pool's quad stride times it), while the display state copies
+// only its low byte. It is a second declaration of the same word with an __asm__ label: the
+// reloc has to name g_BattlePrimStartIndex (splat emits no undefined_syms entry for a second
+// name at 0x800CCB34), but a separate gcc object is what keeps cc1 from reusing the array
+// address it forms for the byte read, i.e. what makes it re-form lui/lw per store as retail does.
+extern volatile s32 g_BattlePacketCursor __asm__("g_BattlePrimStartIndex");
 extern BattleRow *g_BattleCurrentRow;
 extern BattleTableEntry *g_BattleTargetSlotEntry;
 extern BattleTableEntry g_BattleWorkBlock[];
@@ -1137,11 +1139,6 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092784);
 
 
 
-// PARKED 99.52% / 1336 bytes / 334 insns = retail's exact size and count, and the instruction stream is IDENTICAL (objdump -dr of both objects with the reloc lines excluded diffs empty). The only residual is the reloc NAME on the 16 tail stores: retail names g_BattlePrimStartIndex, this body reads the packet cursor through g_BattlePrimIndexWord, its volatile alias at the same address 0x800CCB34. THAT ALIAS CANNOT LINK: splat emits a symbol into linker/undefined_syms_auto.battle.txt only when a .s references it, so the alias is dropped even with allow_duplicated:True added to both lines in config/symbol_addrs.battle.txt (tried; the file regenerated without it) and make build dies on an undefined reference. So the body is re-parked instead of left live.
-// The body below is that 99.52 body. To finish it: give the alias a real undefined_syms entry, or find a cursor spelling that makes cc1 re-form lui/lw per store through g_BattlePrimStartIndex itself.
-// Measured dead on this body: a volatile word read through the array (94.24% / 1272 bytes / 318 insns - cc1 keeps the array base in t2 for the two lbu's and reuses it for all 16 loads, losing 16 instructions) and a plain word read (69.82% / 1040 / 260 - one load for all 16 stores).
-// What WON this round, 93.92 -> 99.52 in three steps: (1) the 16 stores spelled (idx + array)->field, not array[idx].field - pointer-plus-index builds the index-first add tree, which is what makes cc1 hand retail's addu v0,v0,v1; (2) pWork = g_BattleGraphicsWork; and x = arg1 * 4 + 0x80; placed AFTER the two display-state sb's - that step alone is 97.48 -> 99.52, because retail materialises li a2,0x80 / li a3,0x34 at the block head and loads $a0 in the index load's delay slot; (3) nothing else - POLY_F4 is 0x18 bytes, so flatQuads\[2\] already has retail's stride (LINE_F4 is 0x1C and measures 95.81, do not 'fix' it).
-/*
 void func_80092B74(u8 arg0, u8 arg1) {
     BattleGraphicsWork *pWork;
     u8 digits[2];
@@ -1193,42 +1190,42 @@ cellsDone:
     g_BattleDisplayState->spriteColumnPending = 1;
     x = arg1 * 4 + 0x80;
     pWork = g_BattleGraphicsWork;
-    idx = g_BattlePrimIndexWord;
+    idx = g_BattlePacketCursor;
     (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads)->x0 = 0x80;
-    idx = g_BattlePrimIndexWord;
+    idx = g_BattlePacketCursor;
     (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads)->y0 = 0x34;
-    idx = g_BattlePrimIndexWord;
+    idx = g_BattlePacketCursor;
     (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads)->x1 = x;
-    idx = g_BattlePrimIndexWord;
+    idx = g_BattlePacketCursor;
     (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads)->y1 = 0x34;
-    idx = g_BattlePrimIndexWord;
+    idx = g_BattlePacketCursor;
     (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads)->x2 = 0x80;
-    idx = g_BattlePrimIndexWord;
+    idx = g_BattlePacketCursor;
     (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads)->y2 = 0x3C;
-    idx = g_BattlePrimIndexWord;
+    idx = g_BattlePacketCursor;
     (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads)->x3 = x;
-    idx = g_BattlePrimIndexWord;
+    idx = g_BattlePacketCursor;
     (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->gouraudQuads)->y3 = 0x3C;
-    idx = g_BattlePrimIndexWord;
+    idx = g_BattlePacketCursor;
     (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads)->x0 = x;
-    idx = g_BattlePrimIndexWord;
+    idx = g_BattlePacketCursor;
     (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads)->y0 = 0x34;
-    idx = g_BattlePrimIndexWord;
+    idx = g_BattlePacketCursor;
     (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads)->x1 = 0xF0;
-    idx = g_BattlePrimIndexWord;
+    idx = g_BattlePacketCursor;
     (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads)->y1 = 0x34;
-    idx = g_BattlePrimIndexWord;
+    idx = g_BattlePacketCursor;
     (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads)->x2 = x;
-    idx = g_BattlePrimIndexWord;
+    idx = g_BattlePacketCursor;
     (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads)->y2 = 0x3C;
-    idx = g_BattlePrimIndexWord;
+    idx = g_BattlePacketCursor;
     (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads)->x3 = 0xF0;
-    idx = g_BattlePrimIndexWord;
+    idx = g_BattlePacketCursor;
     (idx + ((volatile BattlePacketPool *)pWork->pPacketPrims)->flatQuads)->y3 = 0x3C;
     pWork->pPacketPrims[0x66C] = g_BattlePrimStartIndex[0];
     g_BattleGraphicsWork->pPacketPrims[0x66F] = 1;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092B74);
+}
+
 
 
 
