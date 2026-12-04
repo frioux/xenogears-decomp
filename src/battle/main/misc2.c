@@ -234,17 +234,14 @@ void func_80073B64(void) {
                        (u32)g_BattleGraphicsWork));
     }
 
-    listOfs = 0x2E08;
-    for (i = 0; i < 4; i++) {
+    for (i = 0, listOfs = 0x2E08; i < 4; i++) {
         BattleAddPrimListToOT((u8 *)(listOfs + (u32)g_BattleGraphicsWork),
                               g_BattleDisplayState->panelPackageCounts[i],
                               g_BattleDisplayState->panelPrimStart[i]);
         listOfs += 0x320;
     }
 
-    spriteOfs = 0x6008;
-    panelOfs = 0;
-    for (i = 0; i < 3; i++) {
+    for (i = 0, spriteOfs = 0x6008, panelOfs = 0; i < 3; i++) {
         if (g_BattleDisplayState->panelPending[i] != 0) {
             p = (u8 *)(panelOfs + (u32)g_BattleGraphicsWork);
             switch (p[0x853D]) {
@@ -271,8 +268,7 @@ void func_80073B64(void) {
                               g_BattleDisplayState->actorSpritePrimStart);
     }
 
-    statOfs = 0x3A88;
-    for (i = 0; i < 3; i++) {
+    for (i = 0, statOfs = 0x3A88; i < 3; i++) {
         BattleAddPrimListToOT((u8 *)(statOfs + (u32)g_BattleGraphicsWork),
                               g_BattleDisplayState->statSpriteCount[i],
                               g_BattleDisplayState->statDigitPrimStart[i]);
