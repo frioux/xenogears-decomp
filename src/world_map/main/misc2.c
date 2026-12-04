@@ -594,6 +594,12 @@ void WorldMapSyncGearRideActors(void) {
 // Round 605: the typed-pointer variant (u8* pSrc/pDst/pEnd) measures 97.19 / 540 / 135 with the same 32 register
 // lines and emits sltu at the latch where retail has slt, i.e. the original compared INTEGERS - keep the s32 spelling
 // below, it is the one that emits retail's slt.
+// Round 641 re-measured two spellings on the live body, both byte-identical to the park (135 insns / 540 bytes /
+// 97.59, the same 32 differing lines): 'pSrc += zone << 4;' inline instead of the row local, and the walk as
+// 'for (; arg1 >= pLimit[zone]; zone++);', i.e. even scaled-index spelling strength-reduces to retail's
+// 'addiu a0,a0,2 / lhu v0,0(a0)' walk, so the zone/pLimit pair is the whole residual and it does not move.
+// Do not re-brief this function for a body rewrite: the next step would be a pseudo-level cc1 experiment.
+// PARKED 97.59%: zone/pLimit mirror, see note above.
 /*
 s32 func_80075E7C(s32 arg0, s32 arg1) {
     u8 buf[0x10];
@@ -652,6 +658,8 @@ s32 func_80075E7C(s32 arg0, s32 arg1) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc2", func_80075E7C);
+
+
 
 
 
