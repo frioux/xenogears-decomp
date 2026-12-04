@@ -407,6 +407,23 @@ void WorldMapSetPrimColors(POLY_FT4 *pPrim, s32 count, s32 a, s32 b, s32 c) {
 // function's first) is 76.79 / 40 lines, so the pGroup load order is retail's and fixed.
 // A volatile pos.y store (meant to pin the store ahead of the Z load without the do/while)
 // is 94.36 / 6 lines. Both refute the two remaining "move the source statement" routes.
+// Best: 94.87%, 156 bytes / 39 insns = retail's exact size, compiles.
+// ONE residue: the first call's `move a0,s0` sits 4 slots late - retail has it between the
+// `lui v1,0xfff8` and its `sw v1,44(v0)`; this build puts it right after `li v1,-2048`.
+// The instruction multiset is identical, so this is one scheduled slot, not a statement.
+// Tried and measured (each one line): do/while barrier below the pos.y store = 94.87 (this
+// body); no barrier = 92.64 / 12 lines; barrier above the pos.y store = 89.74 / 4 lines;
+// barrier between pos.x and pos.y = byte-identical to the one below; inline Z (no `z` local)
+// = 93.33, `li -2048` hoists to slot 12 and the copy lands at 16; Z load moved below the
+// three unk stores = 93.33 / 4 lines; `do { WorldMapSetupPrimTemplates(...); } while (0)`
+// on the first call (levers.md round 578, the only lever that MOVED the copy in this unit)
+// = 94.36 / 8 lines, the copy falls into the jal delay slot and `sw a0,48(v0)` takes a0;
+// volatile pos.y store = 94.36; `pGroup = g_WorldMapGroups;` as a bare statement =
+// byte-identical; the same assignment after the pos stores = 76.79 / 40 lines; five
+// pArg / 0xFFF80000-local shapes = identical; s32 z declared first = identical.
+// Preset screen: gcc-2.7.2-cdk 87.51, gcc-2.6.0 87.15. Permuter 1887 iterations NONE.
+// Verdict: sched2 orders this zero-successor arg copy below the may-alias store chain in
+// every source shape; retail's slot is not a region head in any of them.
 /*
 s32 func_80080A28(s32 index) {
     WorldMapEntry *pGroup = g_WorldMapGroups;
@@ -427,6 +444,8 @@ s32 func_80080A28(s32 index) {
     return 3;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_80080A28);
+
+
 
 
 
