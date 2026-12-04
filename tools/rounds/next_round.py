@@ -49,8 +49,12 @@ import twin_for  # noqa: E402
 COOLDOWN = 8
 EVER = 3
 # Round 549 ended with 12 eligible stubs of 506 and every round since 545 was a 3-8 lane one
-# scraping the bottom of the pool. See cooled().
-STALE_IDLE = 40
+# scraping the bottom of the pool. See cooled(). Round 636 lowered it 40 -> 20: rounds
+# 634-635 took two matches (func_801DFAC4 83.20 -> 100, func_8008FC4C 97.30 -> 100) and
+# four big park moves out of bodies that had been parked for 4+ rounds, while the
+# never-struck pool fell to ten eligible entries a round. The 99%+ band stays shut: the
+# STALE_IDLE branch still refuses pct >= 99.0.
+STALE_IDLE = 20
 BIG = 350
 ABBREV = {"battle": "b", "battling": "bt", "field": "f", "menu": "m", "world_map": "wm", "lib_gear": "lg",
           "slus_006.64": "s", "gear_shop_menu": "gs", "shop_menu": "sh", "member_change_menu": "mc",
