@@ -155,7 +155,6 @@ extern FieldSceneFlagsView g_SceneFlags __asm__("g_Scene");
      without its lhu) is deleted by dead-code elimination: 97.30 / 240 bytes,
      byte-identical to the parked body.
 */
-/*
 void func_8008FC4C(void) {
     s32 value;
     s16* pMode;
@@ -164,7 +163,8 @@ void func_8008FC4C(void) {
     switch (*pMode) {
     case 0:
         g_SceneFlags.flags &= 0x7FFF;
-        break;
+        g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
+        return;
     case 1:
         value = FieldScriptVMGetArgument(1);
         if (value == 0) {
@@ -184,8 +184,8 @@ void func_8008FC4C(void) {
         return;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/camera/camera_movement", func_8008FC4C);
+}
+
 
 
 void FieldScriptSetCameraInterpolationStep(void) {
