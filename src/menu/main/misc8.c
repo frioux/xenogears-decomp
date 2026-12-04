@@ -325,6 +325,28 @@ s32 MenuMaxStatValue(s32 unusedArg, volatile u16* p0, volatile u16* p1) {
 // order (retail a1=0xEB8, a2=0xEBA, a3=0xEC0, v0=0xEB8, v1=0xEBA, v0=0xED2), and retail
 // reads D_801E9D78 / g_MenuStatBarValueWidth with lhu at the value quad (0x3100) but with lw
 // at the delta quad (0x31E0) where this body gets lhu at both.
+//  RE-MEASURED in a redo lane, all XenoMenu260, retail 488 insns / 1952 bytes:
+//   park as stored                          88.01% / 1964 b / 491 i / 329 diff lines, frame 0xA0
+//   park minus the redundant early return    86.95% / 1960 b / 490 i / 328, frame 0xA0. That guard
+//     duplicates the loop's own test: retail has ONE blez and recomputes 7-arg4 at the back edge,
+//     so removing it is structurally right and takes the body 8 bytes from retail, but objdiff
+//     scores the guard body's register set higher, so it is kept for now.
+//   plain pStat/pSaved (no volatile), no early return  85.75% / 1964 b / 491 i / 307 diff lines -
+//     the fewest differing lines of any variant, frame EXACTLY 0xA8 and vars 96, i.e. retail's
+//     twelve 8-byte slots with three unused. So the volatile pointers are what cost the 8 bytes:
+//     retail has NO addressable local at all (all nine slots are reload spills 8 apart), and the
+//     three unused 0x48/0x50/0x58 are the three pseudos that won registers: valuePrimOfs,
+//     deltaPrimOfs, yOfs.
+//   volatile on pStat/pSaved/max              87.35% / 1968 b / 492 i
+//   all four prim reads volatile (both quad loops)  87.95% / 1972 b / 493 i - the load order
+//     inside MenuSetQuadVertices' arguments stays wrong, so this is not the lever.
+//  CONCLUSION for the next attempt: the residual is WHICH pseudos spill. Retail spills rowOfs
+// (0x60), deltaVertOfs (0x68), colorOfs (0x70), valueVertOfs (0x78) and keeps valuePrimOfs (fp),
+// deltaPrimOfs (s7), yOfs (s4) plus arg1 (s5), arg2 (s6), i (s1), j (s0). Only the plain-pointer
+// body reaches that twelve-slot shape, but there pStat/pSaved/max take registers instead. What is
+// needed is a body where all twelve pseudos still want a spill slot while the three that win
+// registers are the accumulators - i.e. make pStat/pSaved/max cost a spill slot without the
+// 4-byte volatile slot.
 /*
 void func_801D8644(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     u16* volatile pStat;
