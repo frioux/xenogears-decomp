@@ -831,6 +831,13 @@ void BattleSetAnimTaskShort(s16 value) {
 // 6. giving loop 1 its OWN row/work pair (pRowA/pSlotWorkA, so all three loops have distinct pairs) is WORSE: 87.64% / 1604 / 401 with 247 differing lines against 245. Loop 1 and loop 2 sharing one pair is correct, as item 3 says.
 // 7. residual (b) is located in the .s: retail's loop-3 body is 'lh v0,0x2(s0)' / 'lh v0,0x6(s0)' / 'lh v0,0xA(s0)' - SIGNED s16 reads of position.xWhole/yWhole/zWhole, stored straight to the vertex - while this body emits lhu. The lever is levers.md 's32-intermediate-forces-lh-where-the-store-narrows-to-lhu' (one s32 staging local per component), but that lever measured -1.0% on its own case because the three values then stay live together, so expect it to move the hand-out and judge by bytes.
 // 8. residual (e) confirmed against the .s: retail materialises the slot offset inside the branch delay slot every iteration ('bnez v0,.L800BC8FC' / 'ori v0,zero,0x8C8C'), this body folds it to li 0x8000 + a 0xC8C load offset. Same instruction count; no spelling found for the ori form.
+// PARK 87.80% - 1604 bytes and 401 instructions, BOTH IDENTICAL TO RETAIL (up from 87.66 / 245 differing lines on the stored body). R646 improvements, all measured, do not undo:
+// 1. THE SPRITE POINTER MUST BE ONE VARIABLE FOR ALL THREE LOOPS. Retail keeps it in s0 in loops 1, 2 AND 3 (loop 1 'lw s0,0(v0)'), which only happens if one pseudo spans the whole function and therefore crosses loop 3's RotTransPers calls. The stored body had two variables (SpriteData *pSprite for loops 1-2, BattleActorSprite *pActorSprite for loop 3); merging them into one 'BattleActorSprite *pSprite' put it in s0 and took 87.66 -> 87.79 (245 -> 229 differing lines) with the byte/insn count unchanged. Because that one variable must serve both views, loops 1-2 read the whole 16.16 word as '*(s32 *)&pSprite->position.xFrac' (retail: 'lw v0,0(s0); sra v0,v0,1') and loop 3 reads 'pSprite->position.xWhole' (retail: 'lh v0,0x2(s0)'). Filed as a lever: a-sprite-pointer-used-by-several-passes-must-be-one-variable.
+// 2. THE 0x8C8C REACH NEEDS ITS OWN STATEMENT (levers.md a-pointer-offset-over-16-bits-must-be-its-own-statement-to-stay-whole). One shared 'u8 *pSpriteReach' reassigned in each of the three loops: 'pSpriteReach = pSlotWork + 0x8C8C; pSprite = *(BattleActorSprite **)pSpriteReach;' gives retail's 'ori sN,zero,0x8C8C / addu / lw s0,0(v0)' where the inline form split into 'li 0x8000 / addu / lw s0,3212(v0)'. 87.79 -> 87.80.
+// MEASURED AND REJECTED THIS ROUND: s32 staging locals wholeX/wholeY/wholeZ for loop 3's three 'lh' reads (levers.md s32-intermediate-forces-lh-where-the-store-narrows-to-lhu) - 86.80% at 1600 bytes / 400 insns, one instruction LOST, so do not retry it; the lh-vs-lhu residual (retail 'lh v0,0x2(s0)' vs this body's 'lhu') stays open but that lever is not the way and it is the only place a local was needed for it.
+// RESIDUAL NOW: a pure four-register permutation of loop 1's preheader, no shape difference left in it. Retail pRow=a0 / pSlotWork=a1 / const 0x8C8C=t0 / const 11=a3; this body pRow=t0 / pSlotWork=t1 / const 0x8C8C=a1 / const 11=a0 (identical instruction sequence otherwise, including 'lw s0,0(v0)'). All five s-registers already agree (s0 sprite, s1 bit, s2 i, s3 actorMask, count=a2), so only the call-clobbered picks differ: global_alloc hands retail's a0/a1 to the two POINTERS and this body's to the two CONSTANTS - i.e. the pointers' priority is too low here, which is a live-length question (whether loops 1 and 2 share pRow/pSlotWork), not a source-order one; item 6 below and note item 3/6 (loop 1 and loop 2 sharing one pair is the best measured) already fix that. Everything else still open from the older note: the lh/lhu trio above, loop 3's preheader building 'addiu s3,s4,8' + 'lbu -1(s3)' where retail has 'addiu s3,v0,lo' + 'move s4,s3' + 'lbu 0x7(s3)', and the tail's g_BattleAnimGroupStates store order.
+// Older measured facts still valid: far branch is 'sra >> 14' not '/ 0x4000' and builds the scale in two statements (one line costs 4 insns); the RotTransPers radius keeps dx=sxy.vx*4 / dy=sxy.vy*4 as s32 locals; the three slot-walk pointer pairs are separate variables (loop 3 must not share with loops 1-2, but loops 1 and 2 may); there is NO pWork local - g_BattleStateWork is re-formed per loop; farScreen is declared and dead on purpose (its slot keeps the frame identical); preset confirmed right (2.6.0 74.63, -O3 57.54, -G8 does not compile).
+// 
 /*
 void func_800BC460(u32 actorMask) {
     VECTOR total;
@@ -849,9 +856,9 @@ void func_800BC460(u32 actorMask) {
     VECTOR farScreen;
     SVECTOR farVec;
     u8 *pSlotWork;
+    u8 *pSpriteReach;
     BattleSlotWorkRow *pRow;
-    SpriteData *pSprite;
-    BattleActorSprite *pActorSprite;
+    BattleActorSprite *pSprite;
     s16 *pGroupStates;
     s32 i;
     u16 bit;
@@ -878,12 +885,13 @@ void func_800BC460(u32 actorMask) {
     pSlotWork = g_BattleStateWork;
     for (i = 0, bit = actorMask; i != BATTLE_ACTOR_SLOT_COUNT; i++, bit >>= 1) {
         if ((bit & 1) != 0 && pRow->unk7 == 0) {
-            pSprite = *(SpriteData **)(pSlotWork + 0x8C8C);
+            pSpriteReach = pSlotWork + 0x8C8C;
+            pSprite = *(BattleActorSprite **)pSpriteReach;
             if (pSprite != NULL) {
                 spriteCount++;
-                total.vx += pSprite->position.x >> 1;
-                total.vy += pSprite->position.y >> 1;
-                total.vz += pSprite->position.z >> 1;
+                total.vx += *(s32 *)&pSprite->position.xFrac >> 1;
+                total.vy += *(s32 *)&pSprite->position.yFrac >> 1;
+                total.vz += *(s32 *)&pSprite->position.zFrac >> 1;
             }
         }
         pSlotWork += 4;
@@ -905,25 +913,26 @@ void func_800BC460(u32 actorMask) {
     pSlotWork = g_BattleStateWork;
     for (i = 0, bit = actorMask; i != BATTLE_ACTOR_SLOT_COUNT; i++, bit >>= 1) {
         if ((bit & 1) != 0 && pRow->unk7 == 0) {
-            pSprite = *(SpriteData **)(pSlotWork + 0x8C8C);
+            pSpriteReach = pSlotWork + 0x8C8C;
+            pSprite = *(BattleActorSprite **)pSpriteReach;
             if (pSprite != NULL) {
-                if (maxX < pSprite->position.x) {
-                    maxX = pSprite->position.x;
+                if (maxX < *(s32 *)&pSprite->position.xFrac) {
+                    maxX = *(s32 *)&pSprite->position.xFrac;
                 }
-                if (pSprite->position.x < minX) {
-                    minX = pSprite->position.x;
+                if (*(s32 *)&pSprite->position.xFrac < minX) {
+                    minX = *(s32 *)&pSprite->position.xFrac;
                 }
-                if (maxZ < pSprite->position.z) {
-                    maxZ = pSprite->position.z;
+                if (maxZ < *(s32 *)&pSprite->position.zFrac) {
+                    maxZ = *(s32 *)&pSprite->position.zFrac;
                 }
-                if (pSprite->position.z < minZ) {
-                    minZ = pSprite->position.z;
+                if (*(s32 *)&pSprite->position.zFrac < minZ) {
+                    minZ = *(s32 *)&pSprite->position.zFrac;
                 }
-                if (maxY < pSprite->position.y) {
-                    maxY = pSprite->position.y;
+                if (maxY < *(s32 *)&pSprite->position.yFrac) {
+                    maxY = *(s32 *)&pSprite->position.yFrac;
                 }
-                if (pSprite->position.y < minY) {
-                    minY = pSprite->position.y;
+                if (*(s32 *)&pSprite->position.yFrac < minY) {
+                    minY = *(s32 *)&pSprite->position.yFrac;
                 }
             }
         }
@@ -957,11 +966,12 @@ void func_800BC460(u32 actorMask) {
     pSlotWorkC = g_BattleStateWork;
     for (i = 0, bit = actorMask; i != BATTLE_ACTOR_SLOT_COUNT; i++, bit >>= 1) {
         if ((bit & 1) != 0 && pRowC->unk7 == 0) {
-            pActorSprite = *(BattleActorSprite **)(pSlotWorkC + 0x8C8C);
-            if (pActorSprite != NULL) {
-                vertex.vx = pActorSprite->position.xWhole;
-                vertex.vy = pActorSprite->position.yWhole;
-                vertex.vz = pActorSprite->position.zWhole;
+            pSpriteReach = pSlotWorkC + 0x8C8C;
+            pSprite = *(BattleActorSprite **)pSpriteReach;
+            if (pSprite != NULL) {
+                vertex.vx = pSprite->position.xWhole;
+                vertex.vy = pSprite->position.yWhole;
+                vertex.vz = pSprite->position.zWhole;
                 RotTransPers(&vertex, (long *)&sxy, &gteOut[0], &gteOut[1]);
                 sxy.vx -= 160;
                 sxy.vy -= 164;
@@ -974,7 +984,7 @@ void func_800BC460(u32 actorMask) {
                     distance = radius;
                 }
                 if (pRowC->unk8 != 0 && D_800C3688 == 0) {
-                    vertex.vy = pActorSprite->position.yWhole - pActorSprite->height;
+                    vertex.vy = pSprite->position.yWhole - pSprite->height;
                     RotTransPers(&vertex, (long *)&sxy, &gteOut[0], &gteOut[1]);
                     sxy.vx -= 160;
                     sxy.vy -= 164;
@@ -1030,6 +1040,8 @@ void func_800BC460(u32 actorMask) {
     pGroupStates[2] = groupB.vz;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BC460);
+
+
 
 
 
