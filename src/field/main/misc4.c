@@ -1284,6 +1284,21 @@ extern Quad D_800B0FEC[];
 // the copy (76.49), pNextPoly / SVECTOR* pVertex / pQuad->polys[0] inline (all
 // 77.28, same code), one permuter run (81.72 only by taking &pQuad into memory,
 // which is not retail).
+// Round 651 (redo, re-measured 77.28 / 568 / 142). Three levers measured and all
+// worse or identical, so the accounting above stands. (1) The loop.c goto form
+// (if (i < 4) { ... i++; pQuad++; if (i < 4) goto; } - no NOTE_INSN_LOOP_BEG, so
+// loop.c hoists and strength-reduces nothing) is 56.10 / 536 / 134: it drops the
+// four index chains retail keeps, so it is not the direction. (2) "pPoly2 =
+// &pQuad->polys[1]" (+0x28) with "*pPoly2 = *pPoly" is 76.96 / 572 / 143 - it
+// removes the ADE70+7 spill and lands on retail's exact size, but the block move
+// still ties its source to pPoly ("lw v0,0(s0)" ... "addiu s0,s0,16") and the
+// vertex stores stay re-based on quad+0x40, so the size came from a different
+// trade, not from retail's shape. (3) "pQuad->polys[1] = pQuad->polys[0]" instead
+// of "pPoly[1] = pPoly[0]" is byte-identical to (the parked body) - 77.28 / 568 /
+// 142 - cse unifies it with pPoly as expected. The one mechanism left: retail's
+// block move walks a FRESH pseudo ("move a2,s1") while every spelling here ties
+// the source to pPoly's register, which is what forces the limit (quad+0x40) to
+// become the surviving giv; no source spelling tried so far rejects that tie.
 /*
 void func_8007A5C4(void) {
     int i;
