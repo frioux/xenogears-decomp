@@ -548,6 +548,13 @@ extern FieldActorModelSlots g_FieldModelSlotScratch;
 //    `move a1,zero` in the func_801E742C delay slot) - round 589's fused-index result reached from the
 //    local side, so the two ends really are exclusive and the park's end (a0/a1 at the head) is the
 //    best available. The 20 lines are sched2 placement, not source.
+// ROUND 660 re-measured 93.38% / 428 bytes / 107 insns (retail's exact size and count, hand-out exact:
+// pSlots s7, pVector s2, clut s5, nRow s4, sprite base s0, pData s6, i s3, i*4 s1). The full 20-line diff
+// is exactly the three items above: the head trio (`addiu s4,s4,1` / `sw s2,32(sp)` / `addiu s2,s2,8`)
+// sitting after the outgoing-arg stores (`li 0x100` / `sw 0x14(sp)`) instead of right after the `lbu`, the
+// two jal delay slots holding pVector's giv increment and `nRow++` where retail has `pData++` and `i++`,
+// and the animId base through `$at` (symbol) where retail forms `addiu v1,s7,32` off pSlots.
+// try_flags on THIS body: gcc-2.7.2-cdk -O2 -G8 = 76.01, so the unit's Default preset is not the residual.
 /*
 void func_80077AB4(void) {
     FieldActorModelSlots* pSlots;
@@ -593,8 +600,10 @@ void func_80077AB4(void) {
         }
         HeapChangeCurrentUser(8, NULL);
     }
-}*/
+}
+*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077AB4);
+
 
 
 void FieldLoadAndCreateObjectModels(void) {
