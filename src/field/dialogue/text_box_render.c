@@ -902,6 +902,7 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
 // try_flags.sh: -O3 65.17, -G0 65.17, Default stands. So the lever is still "stop cse from putting
 // a symbolic address in a register", which the contiguous-arg-store cluster triggers first.
 // PARKED 78.69% (round 601): 1796 bytes against retail's 1804, 449 insns against 451, frame 0x70 and vars=40 = retail's. New lever found: a local copy of width (`s32 boxWidth = width;` used at all four width sites) puts width in $fp exactly as retail, 75.55 -> 78.65, and dropping the dead `u_long unusedFrame[2]` the old body needed keeps the frame at 0x70 (78.69). Top and x now both sit in spilled halfword slots like retail. Residual is still the box-base symbol in $s1.
+// PARKED 78.69% (round 637 re-do lane, re-measured unchanged): 1796 bytes / 449 insns against retail 1804 / 451, frame 0x70 and all ten save slots on retail's offsets, 385 differing lines. Cause is ONE pseudo: gcc cse keeps the box-base symbol in s1 (la s1,g_FieldTextBoxes+136 for the four contiguous s32 arg stores, then s1+4/+8/+12, and a second la s1,g_FieldTextBoxes+24 for the string base) where retail re-forms lui at,%hi(sym+K) + addu at,at,s0 + op per access and forms the string base into a0. With s1 spent every callee-saved above it shifts (retail: s1=textBoxIndex, s2=height, s5=textBoxIndex copy, s6=x, s7=top, fp=width), hence the line count. Measured this round, all worse or identical: the four arg stores as inline (u_char*)g_FieldTextBoxes + textBoxIndex * sizeof(FieldTextBox) + 0x88 casts 77.76 / 1796 / 449; the same through a u_char pointer local 77.13 / 1760 / 440; SystemStringInit first arg as g_FieldTextBoxes[i]._pad instead of the TEXT_BOX_STRING macro is byte-identical 78.69; gcc-2.7.2-cdk 57.75 under try_flags, so Default stands. Measured dead in earlier rounds: do-while barrier between the arg stores 75.40, array-element spelling byte-identical, typed TEXT_BOX_STRING args and stringRef 73.34, pActorData pointer local 75.81 / 1700 / 425, raw byte-offset stores 75.16, typed view struct 73.29, -O3 and -G0 65.17, 2.6.0 71.13. Next idea: a spelling in which each box access stays a plus of a register and a symbolic operand (what retail cc1 emitted) instead of a materialised pointer value; cc1_probe.sh on a four-store snippet is the cheap screen.
 /*
 s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s32 height,
                   s32 curActorIndex, s32 actorIndex, s32 mode, u32 flags, u32 faceFlags) {
@@ -1023,7 +1024,6 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007F8DC);
-
 
 
 void FieldTextBoxFreeAll(void) {
