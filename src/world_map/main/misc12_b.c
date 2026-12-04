@@ -1105,6 +1105,14 @@ s32 WorldMapModeUpdateCameraPath(s32 idx) {
 // in $t0 early) - that is the same hand-out, and the alternative quotients are unreachable:
 // the tie-break puts nBest (12 refs) first and nX (5 refs) last, and nX would need 13 refs to
 // overtake nBest at equal floor_log2, or 31 to cross a step on its own. Park stays.
+// ROUND 663 re-measured 94.16% / 572 bytes / 143 insns and tested the round-660
+// do-while-block-barrier lever on all three groups that could hold nX's def: around the
+// k-loop body 83.94% / 592 / 148 (the barrier gives the 0x80000 constant its own allocno,
+// so the frame grows 72->80 and 0x8 lands in s6), around the j-loop body 84.78% / 592 / 148
+// (same constant hoist), and around the break-if 82.09% / 536 / 134 (the wrapped `break`
+// becomes a jump out of the do-while and the loop loses its exit test, i.e. wrong code).
+// So the barrier route is closed here too: this body is already instruction-identical to
+// retail apart from the s3/s4/s5 names, and every barrier placement perturbs it. Park stays.
 /*
 s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs) {
     s32 *pTrack;
