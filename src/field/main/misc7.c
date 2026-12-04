@@ -670,6 +670,19 @@ extern long FieldGetVec2Magnitude(long, long);
 // reduces it to a mult-1/add-0 giv in retail only. A do-while around the CALL alone with the result in
 // a local is 97.44 / 155 lines (worse: it rotates the whole arg setup). The s2/s3 frameCount<->arg3 tie
 // follows from the missing instruction.
+// ROUND 640 (this lane): re-measured the R602 body -> 98.99% / 1896 bytes / 474 insns, 137 diff lines
+// (retail 1900 / 475). The residual is EXACTLY ONE instruction and it is the a2 copy: retail's
+// 'addu a2,s1,zero' is a loop giv (init in the preheader at 0x29B34, then RE-EMITTED in the
+// loop-back branch's delay slot at 0x29B90), while ours has a single copy at the LOOP HEAD (0x29B34
+// is the loop entry, target of the bnez), so the
+// loop is 23 insns both ways and only the preheader copy is missing. Every other line agrees.
+// ONE PERMUTER RUN (391 iterations, base=488 best=368) found: reusing the case-0/1 zDelta local AS
+// walkmesh (same pseudo, different live ranges) -> 99.24% / 1896 / 474, 93 diff lines. Semantically
+// identical (zDelta and walkmesh live in different switch arms) and it closes 44 of the register-rotation
+// lines, but the missing preheader a2 copy stays: the byte count is what blocks the link, not the score.
+// What to try next: force the call's third argument into a pseudo of its OWN so loop.c records it as a
+// mult-1/add-0 giv (the round-497 'u8 idx = i' trick needs a width change here, and a 32-bit copy is
+// coalesced away). A truncating type on walkmesh itself costs the sll/sra retail does not have.
 /*
 void func_80099214(void) {
     VECTOR normals[4];
@@ -686,7 +699,6 @@ void func_80099214(void) {
     s32 value;
     s32 angle;
     s32 xDelta;
-    s32 zDelta;
     int i;
 
 
@@ -712,21 +724,21 @@ walk:
         pSprite->step.y = -((s32)pSprite->gravity * frameCount / 2);
         pSprite->step.y += ((arg3 << 16) - g_FieldScriptVMCurActor->position.vy) / frameCount;
         xDelta = ((arg1 << 16) - g_FieldScriptVMCurActor->position.vx) / (frameCount + 1);
-        zDelta = ((arg2 << 16) - g_FieldScriptVMCurActor->position.vz) / (frameCount + 1);
+        walkmesh = ((arg2 << 16) - g_FieldScriptVMCurActor->position.vz) / (frameCount + 1);
         g_FieldScriptVMCurActor->moveStep.vy = 0;
         g_FieldScriptVMCurActor->moveFrameTotal = frameCount;
         g_FieldScriptVMCurActor->frameCounter = 0;
         g_FieldScriptVMCurActor->scriptInstructionPointer += 0xB;
         g_FieldScriptVMCurActor->moveStep.vx = xDelta;
-        g_FieldScriptVMCurActor->moveStep.vz = zDelta;
+        g_FieldScriptVMCurActor->moveStep.vz = walkmesh;
         break;
     case 1:
         arg1 = FieldScriptArgument1(2, SCRIPT_READ_U8_REL(0xA));
         arg2 = FieldScriptArgument2(4, SCRIPT_READ_U8_REL(0xA));
         xDelta = (arg1 << 16) - g_FieldScriptVMCurActor->position.vx;
-        zDelta = (arg2 << 16) - g_FieldScriptVMCurActor->position.vz;
+        walkmesh = (arg2 << 16) - g_FieldScriptVMCurActor->position.vz;
         speed = FieldScriptArgument4(8, SCRIPT_READ_U8_REL(0xA));
-        frameCount = FieldGetVec2Magnitude(xDelta >> 16, zDelta >> 16) / speed;
+        frameCount = FieldGetVec2Magnitude(xDelta >> 16, walkmesh >> 16) / speed;
         goto walk;
     case 2:
         FieldScriptArgument1(2, SCRIPT_READ_U8_REL(0xA));
@@ -801,6 +813,8 @@ walk:
     g_FieldScriptVMStopFlag = 1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc7", func_80099214);
+
+
 
 
 
