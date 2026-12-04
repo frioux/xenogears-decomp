@@ -930,7 +930,24 @@ s16 BattleStepAngleToward(s32 arg0, s32 arg1, s32 arg2) {
 // A 3-minute permuter run from this body: base=20 best=20, 1151 iterations, PERMUTER_NONE.
 // Do not re-brief unless a spelling puts a SECOND value in $v1 across position's load; presets, the loop forms,
 // the barrier on the loops and the cast sum are all already measured dead in the notes above.
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B730);
+// Round 668 redo: un-parked and re-measured 99.90 / 764 bytes / 191 insns (retail size) - 6 differing
+// lines, ONE residual, the tail compare hand-out: retail lw v0,0(s4) pConfig / lh a0,18(s4) position /
+// lh v1,0(v0) length / bne a0,v1; ours keeps pConfig in $v0, position $v1, length $v0 (reused).
+// MECHANISM, from this body own-cc1 dump (cc1 -dl, .lreg): the whole residual is block 34, whose only
+// three qty are pointer 198 pConfig (2 refs, 3 insns), 201 position (2 refs, 3 insns), 203 length
+// (2 refs, 2 insns); allocated in qty order -> 198 in $2, 201 in $3, 203 in $2. Retail needs length in $3
+// and position in $4, i.e. (a) length must NOT be able to reuse pConfig $2 (pConfig live range has to
+// REACH length def) and (b) $3 must be taken when position is allocated. Both follow from one fact:
+// retail pConfig qty must still be live AT the length load, which needs a use of pConfig after it. The
+// block is a 4-instruction compare and retail 191-insn stream is byte-identical to this body, so there is
+// no such use - the hand-out is not reachable from any spelling that keeps the stream. Everything this
+// block reads is block-local, so no statement elsewhere in the function can move it.
+// NEW this round: the single-return form `return pAnim->position == pAnim->pConfig->length && arg2 == 1;`
+// measures 99.29 / 768 bytes / 192 insns - gcc computes the false arm into $a0 and appends move v0,a0
+// (15 differing lines), i.e. the && shape is wrong and the two-statement early-return above is retail.
+// A second 3-minute permuter run from this body: base=20 best=20, 1264 iterations, PERMUTER_NONE
+// (independent of round 639 1151-iteration run). All of the round-658 five spellings plus presets, loop
+// forms and the block barrier stand. Park 99.90 is the ceiling for this function.
 /*
 s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
     Misc14AnimEntry *pEntry;
@@ -1024,6 +1041,7 @@ s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
     }
 }
 */
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B730);
 
 // A swapped-out execution context: the register file func_8008BB3C restores
 // (word 0x1C $gp, 0x1D $sp, 0x1E $fp, 0x1F $ra) and the stack it runs on.
