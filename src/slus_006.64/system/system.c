@@ -1787,6 +1787,25 @@ extern u16 g_SystemFontDummyGlyph[];
 // 2.6.0 64.95; cdk 62.19. The mode split (u16 'word' vs u32 'bitsW' per group) is what reproduces
 // retail's andi histogram (91); the separate 'bits' local is what gives retail's
 // 'ori a1,v1,0x2000 / move a1,v1' copy. Permuter: below 99%, so not run.
+// ROUND 653, re-measured from the un-parked body: 419 insns / 1676 bytes / 82.73% (retail 424 /
+// 1696), so the body below is still the best of the eight. NOTE that the ROUND 632 and 646 entries
+// further up (0x48 vs 0x40 frame, eight jal sites, GetStringEntry) describe func_80033DF0's parking,
+// NOT this function: retail's .s here has no stack frame at all (it opens with 'addu t0,a0,zero' and
+// never touches sp), so no frame size or spill count is part of this residual.
+// NEW THIS ROUND, MEASURED AND REJECTED: the note's untried NEXT item, a s32 'stride = rowStride'
+// local feeding the macro's pointer arithmetic (so retail's two 'sll v1,a3,1' survive): 420 insns /
+// 1680 bytes / 80.72%, worse - gcc keeps one folded shift and the extra local costs a register.
+// THE RESIDUAL IS ONE REGISTER, confirmed line by line against retail's loop: retail carries FOUR row
+// pointers (a2 current, t1 below, t2 above, t3 current+4) plus t4 stride, t5 i and a0 glyph; this
+// body has no above-row register, so it re-forms 'subu v1,pDest,stride' before each of the three OR
+// groups, and the allocator then keeps the below pointer in t2 where retail has t1 and the mask in a1
+// where retail has v1. Spelling the above row through a pAbove source pointer kills those three subus
+// and puts the below pointer in t1 (418/1672, 82.70%) but mints a pAbove+4 giv ('addiu t4,t5,4'),
+// which costs the register back, so both spellings tie at ~82.7. The +4 giv is the real blocker:
+// retail's three above-row accesses are displacements 2(t2)/4(t2) off one pointer and no tried shape
+// stops loop.c splitting off a +4 giv for the third. The four-pointer form (pRow2/pBelow/pAbove/pDest
+// all advanced in the tail) measures 60.77 under this preset, and -fno-cse-skip-blocks is not needed
+// any more now the mode split reproduces retail's andi count.
 /*
 void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int plane) {
     u16* pGlyph;
