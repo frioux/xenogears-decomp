@@ -972,7 +972,7 @@ u8 func_8008C81C(u8 arg0) {
     BattleInitPulseTrianglePrims();
     while (result == 0) {
         if (dirty != 0) {
-            func_80092B74(arg0, remaining);
+            BattleDrawSpriteColumnBorder(arg0, remaining);
             dirty = 0;
         }
         BattleStepAnimatedCursorPrim((cursor & 1) * 0x88 + (cursor & 1) * 4 + 0x1E,

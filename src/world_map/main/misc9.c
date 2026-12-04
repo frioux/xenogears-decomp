@@ -154,7 +154,7 @@ typedef struct {
 
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
 extern void WorldMapWrapDeltaScaled(WorldMapPos* p);
-extern s32 func_80094154(WorldMapPos* p0, WorldMapPos* p1);
+extern s32 WorldMapGetTileDistance(WorldMapPos* p0, WorldMapPos* p1);
 
 void WorldMapSetSlotTPages(WorldMapSceneLayer* pLayer, u8* pSrc, s32 count, s32 abr);
 
@@ -584,7 +584,7 @@ void WorldMapBuildBasisMatrix(VECTOR* pVec, VECTOR* pWork, MATRIX* pMat) {
 //      ra,s3,s2,s1) is NOT controllable on its own - it falls out of the same block
 //      boundary as (b) and is correct here.
 //  (b) the stolen load-delay nop after the unk2C store needs the `do { } while (0)`
-//      below to include the func_80094154 CALL as well as the two scratchpad stores.
+//      below to include the WorldMapGetTileDistance CALL as well as the two scratchpad stores.
 // Measured alternatives at 756 bytes: do/while over the two stores only = 92.72
 // (hoists the g_WorldMapWaypointTileX/g_WorldMapWaypointTileZ base-register formations above the call, which
 // pushes pPos out of s2); do/while starting at the unk2C store = 89.16 (760 bytes);
@@ -677,7 +677,7 @@ s32 func_80087C6C(s32 index) {
         do {
             pPos->x = g_WorldMapWaypointTileX[pSlot->unk50] << 12;
             pPos->z = g_WorldMapWaypointTileZ[pSlot->unk50] << 12;
-            dist = func_80094154(&pSlot->x, pPos);
+            dist = WorldMapGetTileDistance(&pSlot->x, pPos);
         } while (0);
         if (dist < 0) {
             dist = -dist;
@@ -750,7 +750,7 @@ s32 WorldMapUpdatePlayerSlot(s32 index) {
         pSlotPos = (WorldMapPos*)&pSlot->x;
         pPos->x = g_WorldMapWaypointTileX[pSlot->unk50] << 12;
         pPos->z = g_WorldMapWaypointTileZ[pSlot->unk50] << 12;
-        tileDist = func_80094154(pSlotPos, pPos);
+        tileDist = WorldMapGetTileDistance(pSlotPos, pPos);
         if (tileDist < 0) {
             tileDist = -tileDist;
         }

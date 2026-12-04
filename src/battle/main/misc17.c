@@ -1139,7 +1139,7 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092784);
 
 
 
-void func_80092B74(u8 arg0, u8 arg1) {
+void BattleDrawSpriteColumnBorder(u8 arg0, u8 arg1) {
     BattleGraphicsWork *pWork;
     u8 digits[2];
     s32 x;

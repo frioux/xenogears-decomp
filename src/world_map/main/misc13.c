@@ -963,7 +963,7 @@ s32 WorldMapGetTileShapeAxisDirection(WorldMapPos* p, WorldMapPos* pPos, WorldMa
     }
     return 1;
 }
-s32 func_80094154(WorldMapPos* p0, WorldMapPos* p1) {
+s32 WorldMapGetTileDistance(WorldMapPos* p0, WorldMapPos* p1) {
     s32 dx;
     s32 dz;
     s32 sqx;

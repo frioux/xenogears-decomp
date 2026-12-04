@@ -283,7 +283,7 @@ extern void WorldMapInterpolateQuadraticVector(s32, s16 *, s16 *, s16 *, s32 *);
 extern void WorldMapStartSlot(s32, s32);
 extern void SoundFadeElementVolumeById(s32, s32, s32);
 extern void SoundSetElementVolumeById(s32, s32);
-extern s32 func_80094154(s32 *, s32 *);
+extern s32 WorldMapGetTileDistance(s32 *, s32 *);
 // The camera jitter halfwords the path-frame update accumulates. func_80077E68 reads all
 // six of them with lh, so they are s16; the parked func_80078EA4 body wants u16 for its
 // own match and will have to reconcile this when it is converted.
@@ -470,7 +470,7 @@ s32 func_80077E68(s32 index) {
         do { pDst[0].x = D_8009BD48 << 12; pDst[0].y = D_8009BD4A << 12; } while (0);
         do { pDst[0].z = D_8009BD4C << 12; pDst[1].x = g_WorldMapPathFrame << 12; } while (0);
         do { pDst[1].y = D_8009BD42 << 12; pDst[1].z = D_8009BD44 << 12; } while (0);
-        dist = func_80094154((s32 *)&pDst[0], (s32 *)&pDst[1]) >> 3;
+        dist = WorldMapGetTileDistance((s32 *)&pDst[0], (s32 *)&pDst[1]) >> 3;
         pScratch[8] = dist;
         SoundSetElementVolumeById((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0xA4, 0x87 - dist);
     }
