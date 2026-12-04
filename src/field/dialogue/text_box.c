@@ -277,6 +277,13 @@ extern s32 g_FieldPortraitSlotCursor; // which portrait slot the next allocation
 //    levers.md a-duplicated-source-level-sum-is-folded-before-loop-c-sees-it
 //    (round 530) proved -fno-rerun-cse-after-loop and -fno-strength-reduce both
 //    leave that sibling byte-identical, i.e. source-unreachable.
+// 82.47% (928 of 996 bytes) - the best of the eight spellings measured here; see the note above.
+//    Residual, named: retail re-forms `base + i * 0x10` with its own addu at SEVEN sites (3 in the
+//    first FieldLoadTIMWithClut call, 4 in the second - duplicated across the if/else arms - plus one
+//    for the pEntries re-form) and keeps a SECOND walking pointer (s4) for the .x read, where this
+//    cc1's recombine_givs folds all of them onto the single walker: -17 instructions, -68 bytes.
+//    Round 644 (redo) re-measured 82.47% live and confirmed m2c_draft derives round 628's form (a)
+//    (74.16%) exactly, so there is no shape left that the notes have not already scored.
 /*
 s32 func_8009C154(s32 faceId) {
     FieldPortraitTIMRect* pRects;
@@ -369,6 +376,8 @@ s32 func_8009C154(s32 faceId) {
     return -1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box", func_8009C154);
+
+
 
 // Check if there is a portrait w/ targetId that's free to use?
 int FieldTextBoxCheckPortraitIdAvailable(int targetId) {
