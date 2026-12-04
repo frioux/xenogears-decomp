@@ -35,7 +35,7 @@ void MenuLoadStringsFromIds(u8, void*, u8*, void*);
 u32 MenuAndBitMaskMsbFirst(u32, u8);
 u8* GetStringEntryFromBank(s32, s32);
 void MenuSetStringTexturePrims(MenuString*, u8, s32, s32);
-void func_801E1544(u8, u8, u8*, u32);
+void MenuBuildDressingRoomRowPrims(u8, u8, u8*, u32);
 void MenuApplyGearFrame(MenuDressingRoom*, u8);
 void MenuApplyGearArmor(MenuDressingRoom*, u8);
 void MenuApplyGearEngine(MenuDressingRoom*, u8);
@@ -312,7 +312,7 @@ typedef struct {
     /* 0x25BD */ u8 unk25BD[3];
 } MenuDressingRoomRowBlock; // Size: 0x25C0
 
-void func_801E1544(u8 slot, u8 mode, u8* pWorkspace, u32 value) {
+void MenuBuildDressingRoomRowPrims(u8 slot, u8 mode, u8* pWorkspace, u32 value) {
     u8 digitCodes[8];
     u8 text[8];
     RECT rect;
@@ -485,7 +485,7 @@ void MenuBuildDressingRoomRows(u8 slot) {
             ((MenuDressingRoomRowBlock*)g_Menu->unk438)->shouldRender[i] = 0;
         }
         ((MenuDressingRoomRowBlock*)g_Menu->unk438)->digitPrimCount[i] = 0;
-        func_801E1544(i, mode, pWorkspace, percent);
+        MenuBuildDressingRoomRowPrims(i, mode, pWorkspace, percent);
         bottom += FONT_LETTER_HEIGHT;
         top += FONT_LETTER_HEIGHT;
     }
