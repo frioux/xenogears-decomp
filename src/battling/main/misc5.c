@@ -1219,6 +1219,7 @@ void BattleSpawnSpriteEntries(VECTOR *pSrc, s32 count) {
 // in a previous round. Instruction multiset, call set, both loop shapes and the
 // gravity tail are retail's.
 // Round 551: un-parked, re-measured 98.71% / 528 bytes / 131 insns (retail's exact size); park note above is accurate. Tried this round and left in: the masked-address store written as a DIRECT cast deref '*(u32 *)((u32)(pTemplate + k) & 0xFFFFFF) = link | 0x02000000;' instead of a reassigned pLink pointer local - byte-identical to the park's form (same 98.71, same 24 lines), kept because it is the plainer source. Also measured: reversing the pXy0/pXy2 declaration order - no change. All 24 differing lines are ONE register pair flip (retail puts the +8 stsxy address and the 'or 0x02000000' result in a0; this body puts both in v0, and correspondingly puts the +32 stsxy address in a0 where retail has v0), plus one scheduler-placed pair in the third block (retail: 'and v1,v1,t3' before 'addiu a2,a2,36'; here the reverse). Not a source shape: a0 is dead at every one of those insns in this body too, so it is local-alloc's pick of the dying register, not a statement order. The permuter cannot parse the inline-asm GTE macros.
+// PARK 98.71% HELD (round 650 redo lane): un-parked, whole first output read, re-measured 98.71% / 528 bytes / 131 insns = retail EXACT size, 24 differing lines: the pXy triple (retail addiu a0,+8 / v1,+20 / v0,+32, ours v0 / v1 / a0), the three "or a0,a0,t7 / sw a0,0(v1)" (ours "or v0,a0,t7 / sw v0,0(v1)"), and one sched2 pair in the third block. Round 650 measured dead: (1) "link |= 0x02000000;" plus a separate store = 93.32% / 536 bytes / 133 insns with a NEW saved s1 - the shared link allocno then spans the OR; (2) a shared u32 "tag" local for the OR result = 92.22% / 540 / 134, same cascade; (3) a typed u32 pointer local used as BOTH the masked value and the store base is BYTE-IDENTICAL to the raw double cast (98.71, same 24 lines), so the cast is not the residual; (4) PER-SITE link variables - the one spelling that DOES coalesce the OR in place at all three sites, giving retail exact "lw v0,0(a0) / or v0,v0,t7" - measures 96.78% / 532 / 132 because the bucket address and the load then swap ("addu a0,v0,t6 / lw v0,0(a0)" where retail has "addu v0,v0,t6 / lw a0,0(v0)"). So the load register and the OR destination are ONE hand-out: only the shared link reproduces retail load, and only a single-range link coalesces the OR (mirror of lever a-named-local-for-the-merged-flag-index-cannot-coalesce-onto-a-dying-operand). Permuter still cannot parse the inline-asm GTE macros (round 648 PERMUTER_NONE base=70).
 /*
 void func_8007D918(u32 *pOt) {
     BattlePrimTemplate *pTemplate;
@@ -1293,6 +1294,8 @@ void func_8007D918(u32 *pOt) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007D918);
+
+
 
 
 
