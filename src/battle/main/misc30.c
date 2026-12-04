@@ -413,6 +413,19 @@ void BattleIncrementStateTimer(void) {
 // a s32 row index; three permuter runs (their candidates split `D_800C3623 = 1` through a temp
 // and measure worse).  The jtbl operand against retail's jtbl_80070A28 is expected in an owning
 // unit.
+// ROUND 652 (redo lane) re-measured 97.35% / 644 bytes = retail's exact size / 161 insns, and
+// closed the lui-order seam from the base side: base-first source (`pBase = g_BattleStateWork;`
+// before the multiply) DOES give retail's `lui v1,%hi(g_BattleStateWork)` first, but it then hands
+// the base $a0 and the row index $v1 - 96.61%, the pair swap ROUND 615 describes. So the lui order
+// and the register pair are one trade: retail has the base's lui first AND the base in the lower
+// register $v1, and neither statement order reaches both. Also measured dead this round:
+// `pSlot = rowOffset + pBase;` (operand swap) 93.84 / 648 / 162; an empty `do { } while (0);`
+// between the two assignments 77.01 / 672 / 168 (this unit runs sched1 and sched2, so the barrier
+// reshuffles the whole block); `pBase = g_BattleStateWork;` hoisted above the SpriteSetCallback call
+// makes it callee-saved across the jal ($s0/$s1, frame grows), rejected on sight. The F5/F4 arms'
+// remaining pair is the id: retail `lhu v0,370(v0)` with the shift reusing $v0, ours `lhu a2,370(v0)`
+// and `sra v0,a2,0x9` - retail's local_alloc tied the loaded id to the dying address register, ours
+// gave it $a2; u16 vs s32 id and reading the field twice were both already measured closed.
 // 97.35% / 644 bytes (retail's exact size) / 161 insns, 99 differing lines; see the ROUND 615 note above.
 /*
 void func_800B9284(SpriteData* pSprite, s32 code) {
@@ -486,6 +499,8 @@ void func_800B9284(SpriteData* pSprite, s32 code) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9284);
+
+
 
 
 // Round 553: 93.17%, 1580 bytes against retail's 1576, so ONE instruction long; the same body
