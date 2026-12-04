@@ -914,7 +914,6 @@ s32 BattleRunQueuedSlotCommands(u8 arg0) {
 // pseudo from source is the only lever left and volatile is the only spelling that does it.
 // Everything else in the body is retail order: head stores, the 11-word jump table with the default at
 // entry 8, both BattleInitSlotGraphics calls, the rectExpandDone[0]/[1] wait, and the case order 5-4-0-1-2-3-6/7/9/10.
-/*
 u8 func_8008C81C(u8 arg0) {
     u8 cmdIdx[8];
     u8 cellQueued[8];
@@ -923,6 +922,7 @@ u8 func_8008C81C(u8 arg0) {
     s32 primIndex;
     u8 primCount;
     u8 dirty;
+    UnkGearState *pCond;
     s32 slotOff;
     u8 remaining;
     u8 cursor;
@@ -952,11 +952,11 @@ u8 func_8008C81C(u8 arg0) {
     do {
         *pCell++ = 0;
     } while (pCell < &cellQueued[BATTLE_COMBO_CELL_COUNT]);
+    pCond = &g_GameState.conditionRows[D_80059468[arg0]];
     slotOff = arg0 * BATTLE_CELL_ACTION_BLOCK_SIZE;
     k = 0;
     for (i = 0; i < BATTLE_COMBO_STEP_MAX; i++) {
-        if ((u16)BattleMaskHasStatusBit(
-                g_GameState.conditionRows[D_80059468[arg0]].commandMask, i) != 0) {
+        if ((u16)BattleMaskHasStatusBit(pCond->commandMask, i) != 0) {
             cmdIdx[k] = i;
             cmdCost[k] = D_800CDD57[slotOff + (i + BATTLE_COMBO_STEP_MAX) * 0x28];
             k++;
@@ -1047,8 +1047,8 @@ u8 func_8008C81C(u8 arg0) {
         }
     }
     return result - 1;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc15", func_8008C81C);
+}
+
 
 
 
