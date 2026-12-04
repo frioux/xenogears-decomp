@@ -384,12 +384,48 @@ void BattleSpawnActorSlot(BattleAnimWorkTask *pTask) {
     }
 }
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB620);
+// PARK STACK_SWITCH - 64.32% / 76 bytes / 19 instructions against retail's 112 bytes / 28
+// instructions. The body below matches every instruction of retail's except the heap stack switch
+// and the register it forces: retail saves the entry pointer in $s0/$s1 and switches $sp onto the
+// heap block (`addiu v0,s0,0xF00` / `move t0,v0` / `sw $sp,0(t0)` / `addiu t0,t0,-4` /
+// `move $sp,t0` ... `addiu $sp,$sp,4` / `lw $sp,0($sp)`), so the called function runs on the 4 KiB
+// block; with no switch gcc reuses one saved register and drops the pair. No C construct emits that
+// group (probe on this unit's cc1: __builtin_alloca(0x1000) gives `addu $sp,$sp,-4096` plus a $fp
+// frame pointer, a char[0x1000] VLA a 4120-byte frame, neither touches a HeapAlloc'd block), and
+// every one of the 9 stubs with the same `lw $sp,0($sp)` in this repo is still INCLUDE_ASM, so there
+// is no matched precedent. The parameter is the timer work task, not a byte pointer (it is what
+// BattleSpawnActorSlot takes), so an un-park would retype the extern above.
+/*
+void func_800BB620(BattleAnimWorkTask *pTask) {
+    u8 *pBlock;
+
+    if (ArchiveDataSync() == 0) {
+        pBlock = HeapAlloc(0x1000, 1);
+        BattleSpawnActorSlot(pTask);
+        HeapFree(pBlock);
+    }
+}*/
 void BattleAnimTaskAllocArchiveEntry(BattleAnimWorkTask *pTask) {
     func_800A9540(pTask->payload);
     g_BattleAnimTaskAllocCount++;
     TimerWorkListSetTaskCallback(pTask, func_800BB620);
 }
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB6E0);
+// PARK STACK_SWITCH - 68.62% / 92 bytes / 23 instructions against retail's 128 bytes / 32
+// instructions, and the same residual as func_800BB620 above: the heap stack switch (7 instructions)
+// plus the callee-saved copy of the entry pointer it forces (2). Everything else is retail's,
+// including the second guard (retail's `lui`/`lbu` on g_BattleAnimTaskAllocCount with its load-delay
+// `nop`) and the two guards branching to one shared exit label, which this `&&` body reproduces.
+/*
+void func_800BB6E0(BattleAnimWorkTask *pTask) {
+    u8 *pBlock;
+
+    if (ArchiveDataSync() == 0 && g_BattleAnimTaskAllocCount == 0) {
+        pBlock = HeapAlloc(0x1000, 1);
+        BattleAnimTaskAllocArchiveEntry(pTask);
+        HeapFree(pBlock);
+    }
+}*/
 void BattleQueueActorSlotTask(u8 *pEntry) {
     u8 saved;
     BattleAnimWorkTask *pTask;
