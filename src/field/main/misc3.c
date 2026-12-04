@@ -962,8 +962,7 @@ typedef struct {
 
 // The default spawn orientation the loader copies onto the stack for the actors
 // it creates (misc3's only .rodata item). Commented out while FieldLoad is a
-// stub, because the stub's own .s supplies those 0x10 bytes; live C plus the
-// dlabel is two copies and shifts the field overlay. An unpark restores it.
+// stub, because the stub's own .s supplies those 0x10 bytes; an unpark restores it.
 // const FieldVector3 D_8006FAF4 = {0, -100, 2000, 0};
 
 // The 0x100-byte block the loader copies into the sprite placement table
@@ -1210,6 +1209,25 @@ extern u8 g_FieldModelSlotScratch[];
 // g_CameraAt2 base register (addiu s1,a1,0x250) - a block-local address CSE, not a
 // source local. Neither was tried this round (time): they are the two cheapest leads
 // left, both relocation-spelling only.
+// ROUND 662 (unparked, measured, re-parked, 82.38% best): the CLUT loop's load
+// ORDER was a real lever and is now retail's: `u_short texX = p[i].texX; s16
+// clutLoaded = p[i].clutLoaded; u_short texY = p[i].texY;` then the test, then
+// the call with the two locals - retail loads +0, +6, +2 and then branches, and
+// the old `if (p[i].clutLoaded == 0) call(.., p[i].texX, p[i].texY)` tested
+// before any of the three. 81.16 -> 82.38% (3472 -> 3468 bytes, 868 -> 867
+// insns; retail is 3484 / 871, so the body is now 4 instructions short: the s5
+// save/restore pair, whatever the extra $s5 held, and this loop's shape, which
+// the local spelling made one instruction shorter than the previous best). The three
+// loads still score as mismatched relocations because expected/ names
+// g_FieldSpritePlacements+0, D_800B1F7E and D_800B1F7A where the typed struct
+// emits g_FieldSpritePlacements+0/+6/+2, which is exactly the class the
+// round-634 note describes - no realistic spelling can score it.
+// Everything else re-confirmed: the config/params zeroing block's ~30 reloc
+// mismatches are the same class (retail: one per-field symbol per store, again
+// with $at; ours: one base + addend), and it is NOT fixable by using per-field
+// symbols there because retail reaches three of those stores (config.unk4,
+// config.unk10, params.unk0) off ONE base register held in s2 = 0x800B0084, so
+// a per-symbol spelling costs one lui per store and changes the hand-out.
 /*
 void FieldLoad(void) {
     FieldActor* pActor;
@@ -1261,8 +1279,12 @@ void FieldLoad(void) {
     count = *(s32*)pClutData;
     pOffsets = (s32*)pClutData + 1;
     for (i = 0; i < count; i++) {
-        if (g_FieldSpritePlacements[i].clutLoaded == 0) {
-            GfxLoadClutsAccelerated((u8*)pClutData + *pOffsets, g_FieldSpritePlacements[i].texX, g_FieldSpritePlacements[i].texY);
+        u_short texX = g_FieldSpritePlacements[i].texX;
+        s16 clutLoaded = g_FieldSpritePlacements[i].clutLoaded;
+        u_short texY = g_FieldSpritePlacements[i].texY;
+
+        if (clutLoaded == 0) {
+            GfxLoadClutsAccelerated((u8*)pClutData + *pOffsets, texX, texY);
         }
         pOffsets++;
     }
@@ -1465,5 +1487,7 @@ void FieldLoad(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc3", FieldLoad);
+
+
 
 
