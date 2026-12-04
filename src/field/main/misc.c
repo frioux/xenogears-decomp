@@ -783,7 +783,7 @@ void FieldScriptInitializeParticleSystemByActorIndex(void) {
     g_FieldScriptMaxInstructionCount += 4;
 }
 
-// PARKED 79.41% / 280 bytes linkable (parked body below is 87.19% / 284). Round 532 note follows.
+// PARKED 79.41% / 280 bytes linkable (the parked body is that 280-byte one). Round 532 note follows.
 // Round 501 called the head's size gap unreachable (cc1 hoists the first FieldScriptVMGetArgument's li a0,1 above the
 // whole preamble, so the reorder region's jal took a nop where retail has the li). It IS reachable:
 // one do { } while (0) around BOTH argument reads puts a block boundary between the preamble and the
@@ -850,6 +850,12 @@ void FieldScriptInitializeParticleSystemByActorIndex(void) {
 // hoist both tail loads and sink both stores; with a0 taken by the actor the two groups serialise,
 // which is the whole 20-point residual. The head's addiu-sp position and the call's move a0,s2 slot
 // never moved across any of the 20+ shapes on record.
+// Round 645 re-measured this: the 280-byte body is 79.41% with the 0x130 write before the
+// 12C_0x10 store and 77.41% with the two tail statements in retail's own order, so the round-532
+// body is kept. Two more barrier placements measured, both worse: a barrier before the pSpriteData
+// load puts 'addiu sp' first as retail has it but leaks the li back into the load delay slot
+// (75.13 / 284), and a barrier between the rect[3] store and the flags130 read moves the actor to a1
+// (retail's direction) at the cost of two nops (73.47 / 288).
 /*
 void func_800888A4(void) {
     SpriteData* pSpriteData;
@@ -859,21 +865,22 @@ void func_800888A4(void) {
     int flags130;
 
     pSpriteData = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
-    do {
-        type = FieldScriptVMGetArgument(1) & 0xF;
-        value = ((FieldScriptVMGetArgument(1) >> 4) << 8) + FieldScriptVMGetArgument(3);
-    } while (0);
+    do { } while (0);
+    type = FieldScriptVMGetArgument(1) & 0xF;
+    value = ((FieldScriptVMGetArgument(1) >> 4) << 8) + FieldScriptVMGetArgument(3);
     SpriteAllocClutRect(pSpriteData, 2, 0);
     ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[2] = type << 6;
     pCurActor = g_FieldScriptVMCurActor;
     ((u_int*)pCurActor)[0x4B] = (((u_int*)pCurActor)[0x4B] & 0xF003FFFF) | (type << 24);
     ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[3] = value;
     flags130 = pCurActor->flags130;
-    pCurActor->flags12C_0x10 = 1;
     pCurActor->flags130 = (flags130 & ~0x1FF) | (value & 0x1FF);
+    pCurActor->flags12C_0x10 = 1;
     pCurActor->scriptInstructionPointer += 5;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800888A4);
+
+
 
 
 
