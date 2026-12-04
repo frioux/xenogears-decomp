@@ -1153,6 +1153,23 @@ extern u8 g_FieldModelSlotScratch[];
 // Current best body (more correct, 3 insns short) follows; the older variant that
 // matched retail's 871 exactly is the struct-less one described above - restore it
 // only if exact size matters more than the addresses written.
+// ROUND 634 (un-parked, re-measured, re-parked): 81.16% / 3472 bytes / 868 insns
+// against retail's 3484 / 871, with const D_8006FAF4 live - i.e. the park note above
+// is current, not stale, and the three missing instructions are the s5 save/restore
+// plus one arm. Read fresh this round and NEW: retail's s1..s5 hand-out is per-region
+// (quad loop s4=i s0=j s1=i*4 s2=table; TIM s4=i s0=pTimData+0x10 s2=pTimData s3=count
+// s1=offsets; CLUT s4=pClutData s3=count*8 s1=offsets s0=byte walker; spawn s3=count
+// s5=pSpawn s4=i s2=i*0x5C s0=pModel s1=modelPart temp), so no single region holds six
+// values across a call - retail's 6th disposition is global allocno ordering, which is
+// what the note above already concludes from -dg. Two residuals re-confirmed from the
+// asm this round and NOT yet in the list above: the CLUT loop's load order is retail
+// texX(+0), clutLoaded(+6), texY(+2) then the branch, with all three accesses through
+// $at as sym+byteOffset (symbols g_FieldSpritePlacements / D_800B1F7E / D_800B1F7A,
+// i.e. a separate-symbol spelling, so they can never score under the typed struct); and
+// the tail loops' $s1 = &g_FieldActors is retail deriving that address from its
+// g_CameraAt2 base register (addiu s1,a1,0x250) - a block-local address CSE, not a
+// source local. Neither was tried this round (time): they are the two cheapest leads
+// left, both relocation-spelling only.
 /*
 void FieldLoad(void) {
     FieldActor* pActor;
@@ -1406,6 +1423,7 @@ void FieldLoad(void) {
             }
         }
     }
-}
-*/
+}*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc3", FieldLoad);
+
+
