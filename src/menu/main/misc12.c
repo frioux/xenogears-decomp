@@ -184,6 +184,12 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E6CFC);
    (POLY_FT4*)((u8*)(primOffset + (u32)g_Menu->pPrimBuffer) + ...), is 82.95 / 608 / 152 with 68
    differing lines - the base does move into the middle of the argument evaluation, but the whole
    counter/prim register plan collapses, so BOTH locals stay. Park closed.
+   Round 639 (this tree): re-measured 88.75 / 608 / 152 exactly as below. Two new spellings
+   measured, both reverted: arg5 x into a source local declared before the prim base is
+   84.62 / 604 / 151 (x takes a saved register and the whole loop plan shifts), and the
+   prim buffer base in a local pBuf assigned with the counter store is 55.51 / 564 / 141 (it
+   is hoisted into s6 across the call and the frame grows to 0x44). -O3 screens identical at
+   88.75, so the residual is not an -O level. Park stays closed.
 void func_801E6CFC(u8 index, u8* pEntry) {
     u8* pPrims;
     s32 primOffset;
