@@ -685,6 +685,32 @@ typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 //    for byte. What is left is the s5/s6 swap of code/frames from the first arm on, the head block's
 //    store order (retail does sh 0x9E first and takes sw 0xA8 in the bnez delay slot, ours the
 //    reverse), and the 24-byte / 6-instruction deficit that follows from those two. PARKED.
+// r659-b35 redo lane: BEST 70.18% / 3692 bytes / 923 insns against retail's 3708 / 927, 851
+// differing lines (was 69.93 / 3684 / 921 / 869 at r641). History is the block above; this round
+// measured two things, one kept and one dead:
+//  (a) KEPT - 0x9D copies the position in BOTH arms (g_BattleSlotVectors.vx/vy/vz and the
+//      ...B copies, one statement per component) instead of picking a pBuffer and sharing one
+//      tail. Retail really does duplicate the six loads/stores, so this is the source's own shape
+//      and it is also the realistic form (it drops the ((s16 *)pBuffer)[n] casts): 69.93 ->
+//      70.18, 3684 -> 3692 bytes, 921 -> 923 insns, 869 -> 851 differing lines. That arm is now
+//      instruction-identical to retail except `lh` vs our `lhu` (6 rows) and the jtbl/rodata name.
+//  (b) DEAD - the loop skeleton. Retail's tail is `j` back to the loop head with the wait-timer
+//      test ONLY at the head; this body hand-writes the test a second time at the tail because it
+//      is written as `goto animLoopScan`. Spelling it as `while (animScriptWaitTimer == 0) { ... }`
+//      and as `for (;;) { if (animScriptWaitTimer != 0) break; ... }` are BYTE-IDENTICAL to each
+//      other and both measure 68.31% / 3696 bytes / 924 insns with 895 differing lines: this cc1
+//      ROTATES the loop (puts the duplicated test in the tail itself) AND hoists `li $s7,1` into
+//      the preheader, which grows the frame to 144 and the saved set to 9 registers. So retail's
+//      non-rotated shape is not reachable from a plain loop spelling under this preset, and the
+//      goto body - whose tail test is the same two instructions without the rotation's extra
+//      li/frame cost - stays.
+//  What is left after this round, in the order it is worth attacking: the s5/s6 swap of
+//  code/frames from the first arm on (retail code=$s5/frames=$s6, ours the reverse, which
+//  contradicts the descending-ref-count hand-out: frames has ~8 refs to code's ~5, so retail's
+//  map needs a different pseudo set), the 10 extra `lhu` rows (0x9D x3 here plus the 0x674/0x6F4
+//  position reads - gcc narrows a load that is only stored back as 16 bits), and the 16-byte /
+//  4-instruction deficit, which is no longer 0x9D's (that arm now matches) and is spread over the
+//  `move a2,v0` before BattleStartScreenFade and the 0xE3/0xF3 arms' register order.
 /*
 void func_800C11CC(SpriteData *pSpriteData) {
     u8 *pArgs;
@@ -785,14 +811,16 @@ animLoopScan:
             func_800B3F04(pSpriteData, pArgs[0], pArgs + 1);
             break;
         case 0x9D:
+            // retail duplicates the three position copies in both arms instead of sharing one tail
             if (((pSpriteData->field_0x40 >> 13) & BATTLE_ANIM_GROUP_MASK) == BATTLE_ANIM_GROUP_A) {
-                pBuffer = (u8 *)&g_BattleSlotVectors;
+                g_BattleSlotVectors.vx = ((BattleSpriteState *)pSpriteData)->position.xWhole;
+                g_BattleSlotVectors.vy = ((BattleSpriteState *)pSpriteData)->position.yWhole;
+                g_BattleSlotVectors.vz = ((BattleSpriteState *)pSpriteData)->position.zWhole;
             } else {
-                pBuffer = (u8 *)&g_BattleSlotVectorsB;
+                g_BattleSlotVectorsB.vx = ((BattleSpriteState *)pSpriteData)->position.xWhole;
+                g_BattleSlotVectorsB.vy = ((BattleSpriteState *)pSpriteData)->position.yWhole;
+                g_BattleSlotVectorsB.vz = ((BattleSpriteState *)pSpriteData)->position.zWhole;
             }
-            ((s16 *)pBuffer)[0] = ((BattleSpriteState *)pSpriteData)->position.xWhole;
-            ((s16 *)pBuffer)[1] = ((BattleSpriteState *)pSpriteData)->position.yWhole;
-            ((s16 *)pBuffer)[2] = ((BattleSpriteState *)pSpriteData)->position.zWhole;
             break;
         case 0x99:
             pSpriteData->pBase->rotation.x = D_800D30B0.x;
@@ -1137,6 +1165,8 @@ animLoopScan:
 animLoopDone:
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C11CC);
+
+
 
 
 
