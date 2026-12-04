@@ -771,6 +771,19 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C9EF4);
 // pointer locals byte-identical, declaration order byte-identical, case 0 phase 2 pointer-first
 // 94.47, case 1 with no pointer local 95.97 / 688 / 172, gcc-2.7.2-cdk and plain 2.7.2 both worse,
 // preset screened (2.6.0 -O2 is right).
+// ROUND 641 re-measured 96.84% / 684 bytes / 171 insns = retail's EXACT size and count (XenoMenu260),
+// 50 differing lines: (a) case 1 mirrored, (b) case 0 phase 2's exit block emitted after case 2
+// instead of just before case 2's head, so every target below it shifts by 8 (same as the sibling).
+// NEW EVIDENCE (this round): the mirror is CROSS-FUNCTION CONSISTENT, which is what makes it a
+// source shape and not a tie - in case 0 phase 2 retail also keeps the STORE VALUE in a0
+// ('addiu v0,a1,-3 / bltz v0 / move a0,v0' then 'sw a0,20348(a2)') with pMenu in a2 and the biv in
+// a3, while this build gives the value a2 and pMenu a0. Retail puts the store value in the lowest
+// caller-saved register in every loop of these two functions that was read (func_801C9EF4 case 0
+// and case 1 x 2 phases, here case 0 and case 1 x 2 phases); a qty that local-alloc has already
+// placed in a2 in an earlier block keeps
+// a2 while it is free, so the value's reg is fixed before the loop's own block is reached. The
+// sibling func_801C9EF4's -dg dump (its park note) shows the same pinning.
+// 97.37% was reachable only through an uninitialised-local read (permuter find) - UB, not shippable.
 /*
 void func_801CA1D4(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
@@ -848,6 +861,8 @@ void func_801CA1D4(s32 a0, s32 a1) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA1D4);
+
+
 
 
 
