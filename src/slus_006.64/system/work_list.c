@@ -99,7 +99,6 @@ void WorkListUpdate(void) {
 // Round 587 re-measured live at 84.03% / 152 bytes / 38 insns (retail's exact size and multiset, so the note above is in sync with the current XenoWorkList preset). NEW measurements under this preset, both worse: locals for the counter plus an explicit 'id = g_WorkListNextTaskId; ... g_WorkListNextTaskId = id + 1;' with an old-head local 58.58% / 156 bytes / 39 insns (the explicit form loses the in-place addiu and leaves a nop before jr ra); the unk10 statement moved to the top of the body 79.53% / same size. Read the 'not scheduling' clause above as wrong: this unit compiles with -fschedule-insns ENABLED (build/src/slus_006.64/system/work_list.c.s header reads '-fschedule-insns -fschedule-insns2'; it is a MIPS cc1 -O2 default, not a preset flag - same fact as the levers.md entry on the sunk load in slus_006.64/system/temp1), so sched1 reorders the entry block BEFORE allocation and the order retail's hand-out reflects is sched1's block schedule, which no statement order reproduces. The instruction stream (load order counter/head/0x14/0x10, both RMW shapes, store order) is already identical and every register delta is one hand-out step. Park.
 // Round 632 re-measured live under the unit preset: 84.03% / 152 bytes / 38 insns (unchanged, retail's exact size and multiset), so the note above is in sync. Also closed the preset question the two old screens left mixed: try_flags.sh slus_006.64/system/work_list --all --gcc gcc-2.7.2-psx scores this body 89.34 (better than cdk's 84.03) but breaks SpriteAnimFrameListSetFrame to 98.27 and drops the sibling TimerWorkListAddTask to 84.20, so plain 2.7.2 is a mixed unit and XenoWorkList/CDK stays. No -da/-dl dump is owed: refs and live lengths are a function of the emitted code (a-lreg-dump-gives-the- levers entry), and this body's 38 instructions are retail's own, so every spelling that emits them ranks {mask 0x1FFFFFFF, counter, head} the same way - the two compilers differ only because cdk's lui+addiu pair is two RTL insns where 2.7.2 has an la macro, which changes the live lengths next to the callback address and flips this 3-cycle. Closed on arithmetic: park, do not re-spell.
 // Round 646 re-measured live under the unit preset: 84.03% / 152 bytes / 38 insns (retail's exact size and multiset), unchanged. Tried the sched-barrier lever from this round's brief (an empty do{ }while(0) as a scheduling-region split, which closed two parks whose notes blamed sched1/allocator): a barrier between the onFreeCallback store and the unk10 statement gives 38.89% / 156 bytes / 39 insns - the split rotates the whole caller-saved hand-out AND breaks the unk14 RMW into a second region, so it is worse, not neutral. Combined with rounds 485/587/632 (12 statement orderings, permuter 4 min best 89.74, presets 2.6.0 89.87 / 2.7.2 89.34 but a mixed unit) the residual stays a caller-saved hand-out rotation on an instruction-identical body: park.
-/*
 void WorkListAddTask(WorkListEntry* pData, WorkListEntry* pEntry) {
     pEntry->unk0 = pData;
     pEntry->pNext = g_WorkList;
@@ -108,12 +107,12 @@ void WorkListAddTask(WorkListEntry* pData, WorkListEntry* pEntry) {
     pEntry->unk14_1 = 0;
     pEntry->unk14_2 = 0;
     pEntry->unk14_3 = 0;
+    pEntry->unk10 = g_WorkListNextTaskId++;
     pEntry->onTriggerCallback = NULL;
     pEntry->onFreeCallback = WorkListRemoveTask;
-    pEntry->unk10 = g_WorkListNextTaskId++;
     g_NumWorkListEntries++;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/work_list", WorkListAddTask);
+}
+
 
 
 
