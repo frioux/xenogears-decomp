@@ -742,6 +742,7 @@ extern Battler9 g_BattleActor0;
 extern Battler9 g_BattleActor1;
 extern s32 BattleGetFloorHeightAtPosition(VECTOR* pPos, s32 fixHeights);
 // round 632 re-measured live: 84.34% (912 bytes / 228 insns vs retail 908 / 227), unchanged, and the PRESET AXIS IS NOW CLOSED: try_flags gcc-2.6.0-psx 78.07, gcc-2.7.2-cdk-psx 75.45 against the unit's 2.7.2 -O2 -G0 84.34, so this is not a compiler question. The residual is the saved-register hand-out: retail is s2=pA, s1=pB (which s1 pTarget then reuses), s0=scale, s3=arg0; this body gets target=s2, pA=s1, pB=s0, i.e. an adjacent mirrored pair. Read that as an allocno-quotient pair before another spelling (round 393 lever) - pA has 8 refs, pB 5, scale 3 with a short live range, target 9 across the whole body.
+// best 97.38% (908 bytes / 225 insns = retail's exact size). ROUND 657 re-measured the old 97.07 body live, then found the one thing that moves it: SCALE AND THE FLOOR HEIGHT ARE ONE SOURCE VARIABLE. Retail hands `s0` to scale (li s0,0x100 / mult v1,s0 / sll s0,v0,4) and to the floor height (`move s0,v0` before the slt at 0x3658), i.e. two defs of one C variable, not two variables. Written as separate `scale`/`floorY` locals the body is 97.07% / 908 / 225 with floorY in v0 and no move; as one reused variable it is 97.38% / 908 / 225 with both defs in a3 and retail's `move a3,v0`. Declaration order alone (floorY declared before scale, still two variables) is 97.07 again, so it is the shared variable, not decl order. RESIDUAL, now fully enumerated: register-normalised, the 223-insn streams differ ONLY by the position of the target-address `la` - ours emits lui/addiu at the def site (after ratan2) filling retail's nop after `lw v1,%lo(g_BattleTransitionCountdown)`, retail emits it 6 insns later in the load-delay slot of `lw v0,4(s2)` and is one nop shorter there. Everything else is a pure register renaming (retail s2=pA, s1=pB reused as pTarget, s0=scale; ours s1=pA, s0=pB, s2=pTarget, scale=a3). MEASURED DEAD this round, do not redo: pTarget's def at the oldX block, with the merged variable — 84.85% / 920 / 228, cse folds the base into bare MEM operands per use exactly as it did in round 647; the array alias (extern VECTOR g_BattleCameraTargetVec[] __asm__(...)) with the def at the head — byte-identical 97.38%, so the alias buys nothing. Round 647's four def-position spellings and the round 632 preset axis (2.6.0 78.07, cdk 75.45) stay closed. Load-bearing shapes: each interpolated component is FOUR statements (copy, subtract, multiply, divide) - 2.7.2 has no dead-store pass; pos.vy's statement must follow pos.vz; delta.vz reads the g_BattleCameraPosZ symbol; the `if (arg0)` divides use /= 3 (the 0x55555556 magic). Report ROUGH if this is ever finished: pTarget/pCamPos are VECTOR* casts over scalar camera symbols.
 /*
 void func_80083310(s32 arg0) {
     VECTOR pos;
@@ -753,7 +754,6 @@ void func_80083310(s32 arg0) {
     VECTOR* pCamPos;
     s32 scale;
     s32 angle;
-    s32 floorY;
     s32 oldX;
     s32 oldY;
     s32 oldZ;
@@ -819,9 +819,9 @@ void func_80083310(s32 arg0) {
     BattleMovePointInsideRadius(pCamPos, &delta, 0x3D00);
     pCamPos->vx += delta.vx;
     g_BattleCameraPosZ += delta.vz;
-    floorY = BattleGetFloorHeightAtPosition(pCamPos, 0);
-    if (floorY < pos.vy) {
-        pos.vy = floorY;
+    scale = BattleGetFloorHeightAtPosition(pCamPos, 0);
+    if (scale < pos.vy) {
+        pos.vy = scale;
     }
     g_BattleCameraPosY = pos.vy;
 }*/
