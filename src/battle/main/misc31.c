@@ -437,73 +437,24 @@ void BattleBuildMatrixFromThreeVectors(MATRIX *pMatrix, SVECTOR *pA, SVECTOR *pB
     pMatrix->t[2] = -vTmp.vz;
     PopMatrix();
 }
-// best 84.11% at retail's exact 228 bytes: the tail block's argument setup is the same
-// instruction multiset in retail's order, but the two loads (depth 0xC54 into $a3,
-// primIndex 0xC84 into $v1) sit between the three stack stores in retail and are hoisted
-// above them here, and the work base lands in $v0 instead of $v1. Spellings measured:
-// both loads in locals (84.11), both inline in the call with a mem_addr base (83.44 - the
-// base does take $v1 there, but the loads reorder to primIndex-first and depth moves into
-// the jal delay slot), depth local + primIndex inline (84.11), a dead store of the base
-// (92.51, not a spelling to ship) and g_BattleStateWork + 0x8000 as one expression (220
-// bytes: it folds into the address addend). Statement order cannot move it: this preset
-// runs -fschedule-insns, and two 4-minute permuter runs from 84.11 and 92.51 found nothing.
-// Re-measured this round: the frame, the byte count and the instruction multiset are
-// retail's; the FIRST difference is the work base, which retail computes into $v1 with
-// the 0x8000 in $v0 (this body swaps them), and the load placement follows from the
-// scheduler. Address-of locals for the two SVECTOR arguments (so the ads run before the
-// loads) measure the identical 84.11. R396: the -dg dump shows why - insn 78/79 (the
-// address of g_BattleStateWork) is a reg/v USER variable that takes $v0 and insn 82's
-// 32768 takes $v1, so local-alloc hands primIndex the dead base register; retail has the
-// constant in $v0 and the base in $v1 instead, which only the inline-load form reaches
-// (and there gcc's right-to-left argument expansion loads 0xC84 before 0xC54, 83.44).
-// R419: re-measured 84.11 at retail's exact 228 bytes with pWork as a u8* (the
-// mem_addr form above scores the same). The whole residual is a two-register mirror:
-// retail holds the work base in v1 and the 0x8000 constant in v0, this body the other
-// way round, so primIndex takes v1 in both. The const pseudo has to be allocated FIRST
-// for that, which an addsi3 constant split cannot do: `offset = 0x8000; pWork += offset`
-// folds back to the immediate, and `0x8000 + base` folds the whole add into the symbol's
-// addend (220 bytes).
-// R434 re-measured 84.11% at retail's exact 228 bytes / 57 insns: the whole diff is the tail
-// block, and it has three parts that are really one decision. (1) The base pair: retail
-// has lui/addiu g_BattleStateWork into $v1 and li 0x8000 into $v0, this body the mirror
-// - lever a-symbol-plus-a-big-immediate was measured on THIS function in round 396 and
-// its -dg shows insn 78/79 is the reg/v USER address pseudo, which always takes the
-// lower free register, so retail's pair is unreachable while the base is a source
-// variable. (2) The base computation sits above the two argument moves (move a0,s0 /
-// move a1,zero) here and below them in retail. (3) Retail's two loads straddle the two
-// sw s2/s1 stack stores; ours are adjacent - sched1/sched2 placement that follows (1).
-// One new spelling: the base as a block-scope declaration-with-initialiser
-// (`u8 *pSlotWork = g_BattleStateWork; pSlotWork += 0x8000;`) compiles to the
-// IDENTICAL body (84.11, 228 bytes), so a-declaration-with-initialiser-in-the-loop
-// does not reach a base-vs-constant tie either.
-// R553 NEW BEST 89.98% at retail's 228 bytes / 57 insns (was 84.11): typing the block the way misc29 does
-// pays. pStateBase = g_BattleStateWork (u8*), then pState = (BattleDrawState *)(pStateBase + 0x8000)
-// with the struct's two words read as fields - the two-step keeps the addu (the one-expression
-// (BattleDrawState *)(g_BattleStateWork + 0x8000) folds the offset into the la's addend: 220 bytes,
-// 55 insns, 86.65) and the typed loads reproduce retail's straddling positions. Also measured this
-// round: 0x8000 + (u32)pStateBase is byte-identical to base-first (gcc canonicalises the operands),
-// and that is the whole residual now - retail has base->$v1, li 0x8000->$v0 all four instructions
-// after the two argument moves, ours base->$v0, li->$v1 with li v0,4096/sw 0x1C hoisted to the top
-// of the block; primIndex takes the dying base register in both. Same creation-order tie the note
-// above describes, and gcc cannot be made to expand the constant before the address.
-// R587 re-measured 89.98% at retail's exact 228 bytes / 57 insns on the current body. Two new
-// spellings measured dead this round: the early-return shape (if (g_BattleSlotDrawSuppressed != 0)
-// return; with the tail at function scope) compiles to the identical object, 89.98; and the preset
-// is confirmed right by try_flags.sh - cdk -G0 89.98 (unit preset), cdk -O1 38.05, cdk -O2 -G8 46.12,
-// cdk -O3 rejects the body, plain 2.7.2 -O2 -G0 43.32, 2.6.0 44.68. The residual is unchanged and is
-// two things: the base-vs-0x8000 register mirror (retail base->v1 / li 0x8000->v0, ours the mirror),
-// and the li 0x1000 + sw 0x1C pair, which sched1 hoists to the top of the tail block where retail keeps
-// it after the second load. Load multiset, argument multiset, frame and byte count are all retail's.
-/*
+// Rebuilds the battle view matrix from the three slot vectors, nudges its translation by the
+// draw scale, then hands it to the slot draw with the render state's depth and prim index.
+//
+// Two spellings here are load-bearing. The render state is reached in two steps
+// (u8 base, then base + BATTLE_RENDER_STATE_OFFSET) because one expression folds 0x8000 into
+// the symbol's la addend (220 bytes, 55 insns), and the two state words are read inline in the
+// call rather than through locals: with locals, the work base and the 0x8000 constant swap
+// registers against retail (89.98), while the call's own argument expansion gives retail's
+// base->$v1 / constant->$v0 and its load placement.
 void func_800BB9D4(void) {
     s32 *pViewTrans;
     u8 *pStateBase;
     BattleDrawState *pState;
-    s32 depth;
-    s32 primIndex;
 
     BattleBuildMatrixFromThreeVectors(&g_BattleViewMatrix, &g_BattleSlotVectors, &g_BattleSlotVectorsB,
                                       &D_800C3730);
+    // retail reaches the matrix translation from a base 0x20 below the matrix (that addend is
+    // retail's own; the plain g_BattleViewMatrix.t[i] spelling is 224 bytes, one insn short)
     pViewTrans = (s32 *)((u8 *)&g_BattleViewMatrix - 0x20);
     pViewTrans[0xD] += g_BattleDrawScaleX.vx;
     pViewTrans[0xE] += g_BattleDrawScaleX.vy;
@@ -511,13 +462,11 @@ void func_800BB9D4(void) {
     if (g_BattleSlotDrawSuppressed == 0) {
         pStateBase = g_BattleStateWork;
         pState = (BattleDrawState *)(pStateBase + BATTLE_RENDER_STATE_OFFSET);
-        depth = pState->unkC54;
-        primIndex = pState->unkC84;
-        func_800A4654(&g_BattleViewMatrix, NULL, NULL, depth, primIndex, &g_BattleSlotVectors,
-                      &g_BattleSlotVectorsB, 0x1000);
+        func_800A4654(&g_BattleViewMatrix, NULL, NULL, pState->unkC54, pState->unkC84,
+                      &g_BattleSlotVectors, &g_BattleSlotVectorsB, 0x1000);
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB9D4);
+}
+
 
 
 
