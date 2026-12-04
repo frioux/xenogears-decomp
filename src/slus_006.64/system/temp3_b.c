@@ -186,6 +186,22 @@ u8 g_MenuSavedMainMenuChoice;
 //    the copy loop's source without a pointer local (untried: pass `outBuf` to the decode call as `(u8*)outBuf`
 //    and read the copy source as `((u8*)&outBuf[0])[k]`), or accept the indexed-even-destination body and win back
 //    the two instructions elsewhere.
+// ROUND 647 (redo lane): unparked and re-measured from this tree: 91.57%, 404 bytes, 101 insns (retail 412 / 103) - the goto shape below is still the best of the ~20 spellings on record, so it is re-parked unchanged.
+//    The whole residual is now two things, both countable: (1) retail's odd DESTINATION has its own callee-saved
+//    pointer (addiu s2,sp,17 hoisted once, move a2,s2 per row, sb v0,0(a2), addiu a2,a2,2 in the tail) where the
+//    disp-1 spelling here needs neither; (2) the fourth callee-saved slot: retail spends i, pRow, inBuf, inBuf+1 and
+//    spills outBuf's address (remat twice per row: addiu a1,sp,40 as the call argument, addiu a0,sp,40 as the copy
+//    base), while every body that gives inBuf+1 a register makes outBuf take one anyway (s0 here, s4 with pInOdd).
+//    NEW this round, measured dead: the odd destination as a per-row pointer (pOdd = pIn + 1; as the row body's
+//    second statement, pOdd[j] = ...) - 89.74%, 412 bytes / 103 insns, i.e. retail's size but a3 for pOdd and the
+//    odd store reordered after the even reload, so the size comes back and the registers do not. Do not retry.
+//    Untried and low-odds: breaking the CSE between the call's &outBuf and the copy's base needs a different rtx, and
+//    (u8*)outBuf / ((u8*)&outBuf[0]) are the same rtx to gcc 2.7.2, so the cast spelling the round-630 note suggests
+//    cannot work. Also unmeasured: reusing j (dead after j / 2) as the copy counter instead of k, to remove one integer
+//    pseudo earlier in the function - the k induction is already strength-reduced away here, so it is a long shot.
+//    Presets stay screened (round 630: Default 91.57, cdk 87.35, gcc 2.6.0 92.98 but it drops the unit's matched
+//    GameStartSelectedSkinLoad to 99.13). The tail (frame 0x58, call tail, volume loop on a3, the two sb %gp_rel) is
+//    retail exact. Un-park and re-measure before trusting any percentage in this comment.
 /*
 void func_8001B970(void) {
     u8 inBuf[0x14];
@@ -240,6 +256,8 @@ void func_8001B970(void) {
     g_GameResumeScene = 0;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp3_b", func_8001B970);
+
+
 
 
 
