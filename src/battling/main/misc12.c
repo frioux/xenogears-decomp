@@ -267,6 +267,14 @@ s32 BattleSetFlag10000IfAllSlotBitsSet(void) {
 // holds the four dead stores ~3 slots from the block end where ours lets each go at its own
 // chain position.
 
+// ROUND 660 re-measure: still 86.96% at retail's exact 184 bytes / 46 insns (6 differing lines, the four dead stores).
+// Settled the mechanism: cc1 on this unit with -fno-schedule-insns2 (scored 73.78% at 184 bytes)
+// puts the chain first and ALL FIVE stores at the block end, so the RTL already ends with the
+// store cluster and the sched2 pass is what lifts each store into the next lbu's delay slot. Retail's
+// sched2 left the four dead stores after the LAST load instead, which a store may only do if it cannot
+// be hoisted above the following scalar lbu's - i.e. retail's schedule saw a memory dependence our
+// compile does not. No source spelling reaches it: the same body's stores are placed identically by
+// gcc-2.6.0 -G0 (score 86.96) and cdk -G0 (84.13), so no available compiler reproduces the cluster.
 /*
 void func_80088A40(void) {
     BattleOptionBits* pFlags;
@@ -282,6 +290,8 @@ void func_80088A40(void) {
     pFlags->difficultyLevel = g_BattleDifficultyLevel & 7;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088A40);
+
+
 
 
 void BattleApplyOptionWord(void) {
