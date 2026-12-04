@@ -696,6 +696,20 @@ typedef struct {
 // Also tried and worse: plain g_BattleWaitSkipFlag = 0 with a separate D_800D2CA4 clear
 // (81.05), -O1 (77.11), -O3 (compile fails), gcc 2.7.2 (80.54), cdk (73.77), -G0 (compile
 // fails) - the preset XenoBattle260 (2.6.0) is right.
+// ROUND 655 ROOT CAUSE for A+B+C, measured, one instruction each way and both no better:
+// the three missing instructions are exactly three UNFILLED LOAD-DELAY nops (in the x1
+// and x3 store groups and before the 0x6414 store) and they are missing because this
+// body's actorIndex `lbu` is free to fill the slot, where retail's sits AFTER the row
+// address chain in `$v0` - retail's `$a1` is busy there holding the y height (`li a1,8`
+// reused by y0/y1, `li a1,0x20` by y2/y3). So residuals A, B and C are ONE cause: the
+// height constant gets `$a1` in retail and `$t1` here, and every downstream register
+// (value `$v0`-vs-`$v1`, the x1/x3 sum tree, the s0/s2 pair) follows from it. Two
+// spellings tried to move that one register and neither did: both heights through one
+// reassigned `s32 y` local 94.99% / 436 insns (`li t1,8` unchanged), and `yTop = 8;` as
+// the first statement of the else block (live from the block head, so the lbu would
+// have to conflict) 94.30% / 1748 B / 437 insns. The constant is a two-use pseudo whose
+// range (y0..y1) already contains the x1 `lbu`, so the allocno contest is settled
+// inside local-alloc before reorg and no statement order can flip it.
 // 95.01%
 /*
 void func_80071B94(u8 arg0) {
