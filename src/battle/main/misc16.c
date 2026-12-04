@@ -825,6 +825,30 @@ void BattleBuildTileRow3Prims(u8 arg0, s32 arg1, s32 arg2, s32 arg3, BattleRowSi
    word with one `sw`; the union spelling that does it reads 132/528 but costs 8 frame
    bytes and drops the matched BattleBuildTileRow3Prims to 99.20%, so it is not
    available while that callee stays as it is).
+   ROUND 6xx (redo lane, four more scored runs, no new best; best 68.50):
+   The parameter TYPES are not the residual and not even observable: the same body
+   with `s32` parameters is BYTE-IDENTICAL to the u16 one (68.50, 540/135), and the
+   fifth parameter is loaded with `lw` in both, so the load width says nothing about
+   the declared type (a u16 stack parameter loads with `lw` here and with `lhu` in a
+   one-call snippet). Do not spend another run on the signature.
+   MEASURED WORSE (respect the note above; these are the numbers): `s32` parameters
+   with the eight stores and five calls on the raw parameters and only right/bottom
+   as locals - 61.67%, 548 bytes, 137 instructions, NINE callee-saved registers,
+   because all five parameters then stay live from entry to the first call;
+   u16 x/y/w/h locals with right/bottom as s32 from the raw parameters - 65.23%,
+   544/136, which is exactly round 550's inline-sums number, so the sums are NOT the
+   thing that promotes the coordinates.
+   PROBE, and the reason this is a wall: cc1_probe.sh with the same shape (four u16
+   parameters, a u16 sum, eight volatile-indexed `sh` stores, ONE call taking all
+   four) reproduces the hoist exactly - `andi s19,s8,0xffff` / `move a1,s19` at the
+   top, six saves - with no sums, no volatile reload and one call. So gcc 2.6.0
+   creates the HImode-to-SImode argument conversion in the entry block for ANY body
+   of this shape, and retail's late, in-place masks cannot be written as implicit
+   narrow values at all. The only spelling left that would place a mask late is an
+   explicit SImode mask expression at the call sites (`arg1 & 0xffff`, CSEd to one
+   per coordinate) - which is not source a programmer wrote - or another compiler,
+   and the preset screen above already closed that.
+   Verdict: leave it a stub. 68.50% / 540 bytes / 135 instructions is the shape.
 */
 
 /*
