@@ -676,11 +676,37 @@ extern RECT D_800ADE9C[];
 // why it re-forms the stride inside the loop. Call count, store count and branches are identical.
 // No new spelling measured this round; round 639 already measured the goto-form loop at 68.29% / +76
 // bytes and every earlier dead spelling is listed in the two notes below.
+// REDO round 656: 68.61% NEW BEST, 1828 bytes (retail 1952), 457 instructions (retail 488).
+// The gain is the borders loop's source rect: reading the table as direct subscripts
+// D_800ADE9C[i].x/.y/.w/.h (and dropping the walking RECT *pSrcRect local) is 68.61 / 1828 / 457
+// against the round-642 body's 67.61 / 1784 / 446, i.e. +1.00 point and 11 instructions closer to
+// retail. Evidence that the subscript form is retail's: retail's loop reads rect.x through a spilled
+// walking pointer (lw 0x40(sp)), rect.y and rect.w through a rematerialised lui/addiu of D_800ADE9C
+// plus i*8 standing in $s3, and rect.h through a SECOND walking pointer that starts at
+// D_800ADE9C+6 - a mixture only an index expression produces; the pure walking-pointer body cannot
+// produce the two rematerialised base forms.
+// NAMED RESIDUAL, unchanged in kind and now measured at 31 instructions (124 bytes): retail keeps
+// index in $s6 and the scaled stride index*0x498 in $s0, re-forms the primitive anchor
+// lui/addiu sym+0xAC ten times (once per block, after each call) and derives the block base with
+// addiu +delta / addu +stride; this body keeps the combined base sym+0xAC+stride live in one
+// callee-saved register instead and spills i*8, the four walking offsets and the index.
+// Retail also keeps i*8 in a register ($s3) where this body spills it, so the remaining deficit is
+// still one allocation choice, not a missing statement: call count, store count, branch count and
+// every relocation are identical.
+// Tried this round and dead: nothing else - one spelling was measured, it was the best, and the
+// lane's remaining budget went to re-measuring the old body so the note above is honest.
+// From round 642, still valid: the borders loop's in-loop stride re-form (retail rebuilds
+// index*0x498 into $s4) and the reloads before each sprite-copy source are retail paying for the
+// same pressure; round 639's goto-form loop 68.29 / 1708 / 427 and the running-bytes sprite2 pointer
+// 65.85 / 1744 / 436; round 634's two-dimensional SPRT(*)[10] view 81.17 in func_8007E1C0 (different
+// function). Presets: 2.6.0 66.33, -G0 63.05, 2.7.2-cdk and -O3 do not compile this unit.
+// Permuter: PERMUTER_NONE (839 iterations, round 640).
+// Next idea: give the index-dependent stride the register retail gives it (i*8 in $s3) by making the
+// loop's own index arithmetic the only use of i, and see whether the base then has to be re-formed.
 /*
 void FieldTextBoxInitializePrimitives(int index) {
     RECT rect;
     RECT* pRect = &rect;
-    RECT* pSrcRect = D_800ADE9C;
     int drawMode1Offset = 0x50;
     int drawMode2Offset = 0xC8;
     int sprite1Offset = 0x140;
@@ -732,10 +758,10 @@ void FieldTextBoxInitializePrimitives(int index) {
     for (i = 0; i < 8; i++) {
         SPRT* pSprite = (SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + sprite1Offset);
 
-        rect.x = pSrcRect->x;
-        rect.y = pSrcRect->y;
-        rect.w = pSrcRect->w;
-        rect.h = pSrcRect->h;
+        rect.x = D_800ADE9C[i].x;
+        rect.y = D_800ADE9C[i].y;
+        rect.w = D_800ADE9C[i].w;
+        rect.h = D_800ADE9C[i].h;
         SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + drawMode1Offset), NULL, 0,
                     GetTPage(0, 2, 0x280, 0x1F0), pRect);
         SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + drawMode2Offset), NULL, 0,
@@ -745,15 +771,14 @@ void FieldTextBoxInitializePrimitives(int index) {
         g_FieldTextBoxes[index].borders.sprites1[i].clut = GetClut(0x100, 0xF4);
         SetSemiTrans(pSprite, 1);
         setUV0(&g_FieldTextBoxes[index].borders.sprites1[i], 0x80, 0xC0);
-        g_FieldTextBoxes[index].borders.sprites1[i].w = pSrcRect->w;
+        g_FieldTextBoxes[index].borders.sprites1[i].w = D_800ADE9C[i].w;
         setXY0(&g_FieldTextBoxes[index].borders.sprites1[i], 0x0, 0x0);
-        g_FieldTextBoxes[index].borders.sprites1[i].h = pSrcRect->h;
+        g_FieldTextBoxes[index].borders.sprites1[i].h = D_800ADE9C[i].h;
         *(SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x208 + sprite2Offset) = *pSprite;
         drawMode1Offset += 0xC;
         drawMode2Offset += 0xC;
         sprite1Offset += 0x14;
         sprite2Offset += 0x14;
-        pSrcRect++;
     }
 
     // Portrait
@@ -770,6 +795,8 @@ void FieldTextBoxInitializePrimitives(int index) {
     *(POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x3C0) = *(POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x398);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitializePrimitives);
+
+
 
 
 
