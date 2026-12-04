@@ -329,6 +329,11 @@ void WorldMapDrawGridTiles(void) {
 // from this instruction stream via the quotient, whichever way the init is spelled. Also dead this round:
 // loop 1's `value` local inlined (negu v0,v0 in place of the copy) is 91.28 on this body and 89.90 on the
 // do/while body, because it drags loop 2's value out of its register and reorders the multiply chain.
+// Round 664: re-measured 93.98 / 392 / 98 unchanged, then tested the block-barrier lever (round 661's
+// `do { pVertex++; } while (0);` around the bump, which demotes a walking pointer's allocno elsewhere):
+// 92.35 / 396 / 99, it keeps the mirror AND costs an instruction. Also dead: pVertex assigned before the
+// second HeapAlloc to lengthen its live range (91.07 / 388 / 97 - retail's `lw s3` sits after that call's
+// return store, so moving it shortens the stream instead). No twin in the repo (twin_for: no twin).
 /*
 void func_800863E0(void) {
     WorldMapPathEntry* pPath;
