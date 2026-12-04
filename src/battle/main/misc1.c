@@ -956,6 +956,7 @@ void BattleResetActorCommandSlots(void) {
 // shapes now reproduce the duplicated form ('i++' in the body, in the for header,
 // as a for-init, guarded do-while, goto-test, post-loop fixup), which is why this
 // is parked rather than re-tried. Everything else in both bodies is retail's.
+// ROUND 6xx: re-measured live at 84.57% / 340 bytes / 85 insns; nothing new (retail hoists the 1 and 0xB test constants to before the else arm and SHARES one test between the entry j and the back edge, which no 2.6.0 body shape reproduces).
 /*
 void func_800723E0(void) {
     u8 *pCurrent;
@@ -993,6 +994,8 @@ void func_800723E0(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_800723E0);
+
+
 
 
 
@@ -1048,6 +1051,7 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_800723E0);
 // addend spellings noted above, and the move/andi placement round 544 records; instruction
 // order, size and the saved set are retail's. Below the 99% permuter exception, and round
 // 544's run only produced a dead-code arm.
+// PARK LANE: re-measured live at 94.46% / 908 bytes / 227 insns (retail exact) / 80 differing lines. The residual is ONE mirrored callee-saved pair (retail: i/j counter in s1, the QI slot copy and each loop's j*0x170 biv in s0; ours the mirror) plus its consequence in the QI slot: retail truncates once (andi s0,s1,0xff) and moves the value into a0/a1 at each call, ours keeps slot as an untruncated SI copy (move s0,s1) and re-derives andi a1/a0,s0,0xff per use; loop 3's andi a0,s1,0xff therefore lands in the bnez delay slot in retail and in the jal slot here. NEW this lane and byte-identical to the parked body: the loop-3 test as a nested if instead of '&&' (blocks split, same 80 lines), confirming loop 3 is not a block-shape question.
 /*
 void func_8007252C(void) {
     s32 i;
@@ -1120,6 +1124,8 @@ void func_8007252C(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_8007252C);
+
+
 
 
 
