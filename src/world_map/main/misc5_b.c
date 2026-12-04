@@ -356,130 +356,45 @@ int WorldMapSnapCameraToPlayer(int idx) {
     return 1;
 }
 
-// PARKED 74.45% (1176 bytes / 294 insns; retail 1172 / 293) - JTBL_LAYOUT blocks
-// conversion: do not convert this stub without moving the unit data to C as one job.
-// Proof from the table offsets: the unit rodata range starts at 0x8006FBC4 (4 mod 8)
-// and its five convertible tables sit at +0x30, +0x50, +0x8C, +0x194, +0x1AC, so the
-// last three are 4 mod 8 while cc1 hardcodes .align 3 before every C jump table
-// (lever i-jtbl-align-3-hardcoded); no C spelling can place a table at a 4 mod 8
-// offset of that section. Same verdict as func_8007C3B8 (99.95%) and func_8007ADD4
-// in this unit.
-// BODY STATE: structure mirrors retail block for block - first switch over command-1
-// (6 cases, case 4 empty), WorldMapBuildPathFrame called once after it under
-// !g_WorldMapRotationMatrixValid, second switch over state 0..6 with cases 2 -> 1 -> 0
-// falling through and 3/4/5 jumping to case 0 head. state >= 7 skips straight to the
-// rand epilogue, spelled `default: goto skipPath;`: the earlier park left pPoint
-// uninitialised on that path and objdiff cannot see UB (honest body measures 74.45,
-// the UB body 74.06 at 1180 bytes).
-// RESIDUAL (1 insn / 4 bytes over retail; frame 40 against retail 48): retail holds
-// &g_WorldMapScrollTargetZ in $s0 and &g_WorldMapCameraTargetZ in $s1 across the
-// WorldMapWrapDelta calls and re-reads/stores through them afterwards, while ours
-// re-forms both addresses, so pPlayer lands in $s1 and the scratch base in $s2 where
-// retail has $s2/$s3, and case 0 loses the sra v0,a0,12 delay slot to a nop.
-// Measured and rejected: pointer locals assigned inside each case are folded away
-// (identical 1176/294); pointer locals initialised at the top pin them but hoist both
-// forms into the prologue and add $s4 (exact 1172/293 at 73.16%, wrong form sites);
-// -G0 74.45, 2.7.2-cdk -G0 73.67, 2.6.0 74.00 - the preset is settled.
-// If someone revisits: retail loads both Z globals BEFORE the two scratchpad zero
-// stores and computes the subtraction after them.
-// ROUND 442 (redo lane): the -G0 line above is STALE. try_flags.sh now measures
-// 74.45 under -G0, 74.45 under -O3 and compile-failed under 2.6.0, i.e. the same
-// object - these globals are all far from $gp, so -G8 and -G0 agree here and no
-// alternative preset reaches retail's shape.
-// THE $s0/$s1 ADDRESS PAIRS ARE REACHABLE, but only from a struct-typed declaration.
-// cc1_probe on this unit measured which spellings survive gcc's `*&x` fold:
-//   extern s32 g;  s32 *p = &g;              -> folded, bare `lw $2,g`
-//   extern s32 g;  s32 *p = (s32 *)&g + 2;    -> FOLDED, bare `sw $4,g+8` (so the
-//                                               `+2` spelling is NOT the answer)
-//   extern P g;    int *p = &g.z;             -> survives: `la $18,g+8` then
-//                                               `lw 0($18)` / `sw $4,0($18)`, which is
-//                                               exactly retail's $s0/$s1 pair
-//   extern int g;  int *p = &((P *)&g)->z;    -> folded (a cast does not help)
-// So the next lane should retype the six camera/scroll target symbols in this file as
-// `extern WorldMapPos g_WorldMapCameraTarget;` / `...g_WorldMapScrollTarget;` (both
-// triples are 12 contiguous bytes at 0x8009BE28 and 0x8009D55C) and update the three
-// neighbours that use them: WorldMapInitActorScrollScale (.x/.y/.z at lines 323-328),
-// WorldMapSnapCameraToPlayer (the volatile casts at 1083-1088) and WorldMapUpdateGroup4Actor
-// (g_WorldMapScrollTargetZ = pPlayer->z). Same addresses, so the bytes should not
-// move, but re-diff each of the three. Then form `pScrollZ = &g_WorldMapScrollTarget.z;`
-// and `pCamZ = &g_WorldMapCameraTarget.z;` INSIDE the moveCamera block and again in
-// case 6 (retail forms both pairs twice, at .L8007C950 and .L8007CA58).
-// THE SPLIT THAT CLOSES THIS AND func_8007C3B8 TOGETHER (better than the 0x160/0x264
-// recipe below): one main/misc5_b taking rodata [0x160, 0x29C) and code [0xC8C8, end).
-// C3B8's 65-word table then sits at rel 0 and this function's two at rel 0x108/0x120,
-// all three 8-aligned in absolute terms (0x8006FC50 / 0x8006FD58 / 0x8006FD70), so no
-// `.align 3` pad appears and the range still tiles to 0x29C. Add
-// "world_map/main/misc5_b." to XenoWorldMapDiv's paths in gears.toml.
-// ONE BODY BUG still in the parked text below: retail sets the path frame's vx from
-// `lh a0,2(s3)` (`((s16 *)pScratch)[1]`), not `pScratch[0] >> 16`. The honest form
-// measured worse in round 442 (69.91% / 1188 bytes with the rest also rewritten), so
-// the parked body is kept as it measured; fix it when the register shape is solved.
-// PARKED 81.96% (1172 bytes / 293 insns = retail's exact size and count). The body is
-// instruction-identical to retail except that retail keeps pPlayer in $s2 and
-// &g_WorldMapCameraTargetZ in $s1 where ours has them mirrored ($s1/$s2), plus the two
-// jump-table operands (retail names jtbl_8006FD58/jtbl_8006FD70, ours says .rodata+0x108
-// /+0x120 - those ARE retail's internal offsets, so the table layout is right now that
-// round 540 gave misc5_b a rodata range starting at 0x8006FC50). So this is a pure
-// global-alloc tie: pScrollZ($s0) > pPlayer($s1) > camZ($s2), retail wants
-// pScrollZ($s0) > camZ($s1) > pPlayer($s2).
-// WHAT CLOSED THE PREVIOUS 74.45%: (1) `&g_WorldMapCameraTargetTriple.z` /
-// `&g_WorldMapScrollTargetTriple.z` field addresses of struct-typed aliases give retail's
-// $s0/$s1 pairs, the 4th saved register and the 48-byte frame; the same for
-// g_WorldMapScrollZ, formed as &g_WorldMapScrollTriple.z, which is what puts the
-// accumulator in $a1 instead of $at. (2) `nTargetZ = *pScrollZ;` before
-// `*pScroll += pScratch[2];` hoists the target load into retail's slot before the addu
-// (removes both load-delay nops). (3) `nOffset = pPlayer->unk50;` shared by the
-// path-point index and the `& 0xFFF` interpolation argument removes a reload of unk50
-// (1176 -> 1172 bytes). (4) `g_WorldMapPathFrame[0].vx = ((s16 *)pScratch)[1];` - retail
-// emits `lh a0,2(s3)` there, not a shift of pScratch[0].
-// REMAINING RESIDUAL, exactly: the pPlayer/camZ hand-out above. Same 1172 bytes, so a
-// spelling that flips the pair closes the function (objdiff would read 100.00 then except
-// for the two jtbl operands, i.e. check_bin's JTBL case).
-// Measured and rejected this round: scalar `s32 *p = &g_WorldMapScrollTargetZ;` locals are
-// folded back to bare symbol refs (1184 bytes, the old 74.45-era shape); forming
-// `*pScroll` for g_WorldMapScrollZ without the nTargetZ temp leaves two nops (1184);
-// reading `pPlayer->unk50` twice instead of through nOffset costs the reload (1176).
-// BEST 84.09% (1172 bytes / 293 insns = retail's exact size and count; 206 differing lines).
-// Retail's callee-saved map is now EXACT: pScrollZ $s0, pCamZ $s1, pPlayer $s2, scratch base $s3, and
-// the prologue/frame match. WHAT CLOSED 81.96 -> 84.09 (two edits, both measured):
-// (1) the two pointer pairs are declared INSIDE each block that uses them (moveCamera gets its own
-// `case 0: moveCamera: { s32 *pScrollZ = &g_WorldMapScrollTargetTriple.z; s32 *pCamZ = ...; ... }`
-// and case 6 its own pair) - as top-of-function locals of one name they are a single GLOBAL allocno and
-// pPlayer took $s1, mirroring the pair; block-scoped they are local_alloc pseudos, which run BEFORE
-// global_alloc and take $s0/$s1, so pPlayer falls to $s2 exactly as retail (the mechanism is lever
-// 'a-slot-pointer-in-s1-where-the-whole-overlay-uses-s0-is-a-transient-lock-in', world_map/misc7).
-// (2) pScroll (g_WorldMapScrollTriple.z) must ALSO be per-block: retail holds it in $a1 in case 0 and
-// $a0 in case 6, and one shared pseudo puts case 0's in $a0 (retail needs the extra caller-saved free
-// for nTargetZ = *pScrollZ, which retail keeps in $a0; with pScroll per-block nTargetZ still lands in
-// $s0 by killing pScrollZ, see residual 1).
-// (3) `do { } while (0);` between `*pCamZ = nTargetZ;` and `pPlayer->unk50 += pPlayer->unk58;` is
-// load-bearing for SIZE: without it the scheduler sinks the two g_WorldMapCameraTarget* stores below the
-// unk50/unk58 loads, fills retail's load-delay nop and the body is 4 bytes SHORT (1168 / 292, 80.18%).
-// With it the body is retail's exact 1172 / 293 at 84.09 (the do-while is lever
-// 'h-an-empty-do-while-is-a-load-hoist-barrier').
+// 96.50% PARK (1172 bytes / 293 insns = retail's exact size and count, 180 differing lines, of
+// which the two jtbl operands, the .L label offsets and the `addiu r,r,+8` relocation spellings
+// (g_WorldMapScrollTargetTriple.z IS g_WorldMapScrollTargetZ, link-identical) are unfixable).
 // RESIDUALS, in diff order:
-// 1. case 0: retail loads *pScrollZ into $a0 (`lw a0,0(s0)`, then `sw a0,0(s1)`); ours loads into $s0
-//    (`lw s0,0(s0)`), i.e. nTargetZ got the dying pScrollZ's register instead of a caller-saved one.
-//    Same in case 6 (`lw a3,0(s0)` there). Both are 293 insns, so a spelling that hands nTargetZ $a0/$a3
-//    closes it. Tried: nothing yet on this one.
-// 2. case 4: retail emits `move a2,zero; sh zero,162(s3)` BEFORE the two g_WorldMapCameraTarget loads;
-//    ours sinks both below them (2 instructions displaced, no size change).
-// 3. the tail after the WorldMapInterpolateQuadraticVector jal: retail orders [4 zero stores][li v1,-0x1000
-//    / sw D_8009BD54][lh a0,2(s3) / lw v0,8(s3)][lui v1 CameraTargetY; lw][sh v0,BD44][sh v1,BD4A]
-//    [sh v0,BD42]; ours hoists the two pScratch loads and the BD44 store above the zero stores. Source
-//    order already matches retail's, so these five statements need block boundaries (do-while) or another
-//    spelling; not yet tried.
-// 4. rand epilogue: retail keeps D_8009BD42's address in $a3 (`lhu v1,0(a3)` ... `sh v1,0(a3)`); ours
-//    re-forms it (`lui at; ... sh v1,0(at)`). 1 instruction each way.
-// Earlier history kept: the -G0 / 2.6.0 / cdk preset lines are stale-but-settled (all measure the same
-// object); JTBL_LAYOUT no longer applies (misc5_b owns rodata from 0x8006FC50, and our tables land at
-// retail's .rodata+0x108 / +0x120, so the two jtbl operands in the diff are the known-unfixable kind).
+// 1. case 4: retail emits `move a2,zero; sh zero,162(s3)` BEFORE the two g_WorldMapCameraTarget
+//    loads, ours sinks both behind them (4 instructions displaced, no size change). A
+//    do { } while (0) after `((u16 *)pScratch)[0x51] = 0;` measures 91.86% / 196 differing
+//    lines: it splits the block those loads want to hoist into. Wrong knob.
+// 2. `g_WorldMapPathFrame[0].vx = ((SVECTOR *)pScratch)->vy;` compiles to `lhu a0,2(s3)` where
+//    retail has `lh a0,2(s3)`: the destination is a 16-bit field, so cc1 narrows the
+//    sign-extending load away. Tried ((s16 *)pScratch)[1] and an intermediate s32 local - both
+//    also lhu.
+// 3. tail block: retail hoists `lui v1,%hi(g_WorldMapCameraTargetY) / lw v1` above the
+//    D_8009BD44 store and keeps that value in $v1 with the negu in $v0; ours is mirrored.
+//    One allocator tie over two adjacent temporaries.
+// WHAT CLOSED 84.09 -> 96.50 this round (each measured):
+// (1) 84.09 -> 85.15: `*pCamZ = *pScrollZ;` in BOTH camera blocks instead of
+//     `nTargetZ = *pScrollZ; *pCamZ = nTargetZ;`. With the temp, cc1 coalesced the load into the
+//     DYING pScrollZ's $s0 (`lw s0,0(s0)`) and case 0's pScroll fell to $a0 where retail has
+//     $a1; without it case 0 is instruction- and register-exact.
+// (2) 85.15 -> 93.43: two `do { } while (0);` barriers in the InterpolateQuadraticVector tail -
+//     one after `D_8009BD58 = 0;` (keeps `li v1,-0x1000` from hoisting above the zero stores)
+//     and one between the D_8009BD44 and D_8009BD4A stores (retail stores BD44 first). A barrier
+//     after `D_8009BD50 = 0;`/`D_8009BD54` instead measures 92.59, and with the tail also split
+//     after `D_8009BD54` 91.86 - the boundary has to sit above the constant, not above the loads.
+// (3) 93.43 -> 96.50: the jitter epilogue writes the shared path-frame fields through the typed
+//     array, `g_WorldMapPathFrame[0].vy += ...; g_WorldMapPathFrame[1].vy += ...;` (0x8009BD42
+//     and 0x8009BD4A are PathFrame[0].vy and PathFrame[1].vy). That is what holds 0x8009BD42's
+//     address in ONE register (`lui a3 / addiu a3 / lhu v1,0(a3) ... sh v1,0(a3)`) as retail
+//     does, where the D_ scalar form re-forms it through `lui at` on both uses.
+// Measured dead: the typed-array spelling for the WHOLE tail (1168 bytes / 292 insns, 4 short).
+// The D_ scalars stay for 0x8009BD48/4C and 0x8009BD50/54/58 (a 12-byte s32 triple no header
+// types yet).
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5_b", func_8007C7D8);
 /*
 s32 func_8007C7D8(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
     WorldMapTrackPoint *pPoint;
     s32 *pScratch = (s32 *)PSX_SCRATCH; // interpolated position (16.16), then the wrap delta
-    s32 nTargetZ;
     s32 nOffset;
     s16 nCommand;
     s32 jitter;
@@ -543,9 +458,8 @@ s32 func_8007C7D8(s32 idx) {
         pScratch[1] = 0;
         pScratch[0] = 0;
         WorldMapWrapDelta(pScratch);
-        nTargetZ = *pScrollZ;
         *pScroll += pScratch[2];
-        *pCamZ = nTargetZ;
+        *pCamZ = *pScrollZ;
         nOffset = pPlayer->unk50;
         pPoint = &g_WorldMapCameraPathPoints[33 + (nOffset >> 12)];
         break;
@@ -581,11 +495,10 @@ s32 func_8007C7D8(s32 idx) {
         pScratch[1] = 0;
         pScratch[0] = 0;
         WorldMapWrapDelta(pScratch);
-        nTargetZ = *pScrollZ;
         *pScroll += pScratch[2];
         g_WorldMapCameraTarget = g_WorldMapScrollTargetX;
         g_WorldMapCameraTargetY = g_WorldMapScrollTargetY;
-        *pCamZ = nTargetZ;
+        *pCamZ = *pScrollZ;
         do {
         } while (0);
         pPlayer->unk50 += pPlayer->unk58;
@@ -608,10 +521,14 @@ s32 func_8007C7D8(s32 idx) {
         D_8009BD4C = 0;
         D_8009BD48 = 0;
         D_8009BD58 = 0;
+        do {
+        } while (0);
         D_8009BD50 = 0;
         D_8009BD54 = -0x1000;
-        g_WorldMapPathFrame[0].vx = ((s16 *)pScratch)[1];
+        g_WorldMapPathFrame[0].vx = ((SVECTOR *)pScratch)->vy;
         D_8009BD44 = -(pScratch[2] >> 16);
+        do {
+        } while (0);
         D_8009BD4A = g_WorldMapCameraTargetY >> 12;
         D_8009BD42 = pScratch[1] >> 16;
     }
@@ -620,11 +537,12 @@ s32 func_8007C7D8(s32 idx) {
 skipPath:
     jitter = rand() % (pPlayer->unk7C >> 12) - (pPlayer->unk7C >> 13);
     ((u16 *)pScratch)[0x51] = jitter;
-    D_8009BD42 += ((u16 *)pScratch)[0x51];
-    D_8009BD4A += ((u16 *)pScratch)[0x51];
+    g_WorldMapPathFrame[0].vy += ((u16 *)pScratch)[0x51];
+    g_WorldMapPathFrame[1].vy += ((u16 *)pScratch)[0x51];
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5_b", func_8007C7D8);
+}
+*/
+
 
 
 
