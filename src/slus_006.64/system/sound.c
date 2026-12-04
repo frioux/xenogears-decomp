@@ -3518,6 +3518,18 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 // durationBias (retail `lbu`+`sll 24`/`sra 24`, ours `lb`; the `(s8)(u8)` cast folds too, measured
 // this round). The second is not fixable by a cast - see lever e-only-a-cast-around-the-shift.
 // PARKED 76.28%.
+// ROUND 639: the two 'compiler-side walls' above are a DECLARATION effect, not casts.
+// Re-measured live, same body otherwise: s32 cmd (this park) 76.28 / 1444 B / 361 insns.
+// s16 cmd 75.22 / 1468 / 367 - and it fixes what the casts could not: retail's 'li s7,0x1'
+// appears (1 gets the lower saved reg) and BOTH HImode pairs come out, the handler index as
+// addiu v0,a2,-0x80 / sll 16 / sra 14 and a sll 16 / sra 16 in the scan chain. It costs ~6
+// extension insns elsewhere and drops 0x90 out of s8 (s8 is not even saved), so it is a
+// starting point, not a win. s16 cmd + u8 note 74.26 / 1480 / 370; s32 cmd with a separate
+// s16 for the scan chain only 74.87 / 1464 / 366; s32 selector 76.20 / 1440 / 360.
+// NEXT ROUND: start from s16 cmd and fix what the extra extensions cost (the note-parser arm
+// first), do not spend more casts. Unfixed in every variant: the prologue copies count (s6)
+// after pElement (s2) where retail copies count first, and the note parser's selector comes
+// out with an extra andi 0xff and no 'move' copy of the index.
 /*
 void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
     u8* pScript;
@@ -3709,9 +3721,10 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
         next = count - 1;
         count = next;
     } while ((s16)next != 0);
-}
-*/
+}*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003C6E8);
+
+
 
 void SoundSetElementPercussionTone(AudioManager* pAudioManager, AudioElement* pElement, u8 percussionIndex) {
     SoundPercussionTone* pTone;
