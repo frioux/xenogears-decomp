@@ -183,6 +183,10 @@ typedef struct {
 
 #define BATTLE_COMMAND_ROW_AT(i) (((BattleCommandRowBase*)(g_BattleStateWork + (i) * 0x48))->row)
 
+// The same row reached from a base already held in a local, which is the only spelling that
+// materialises the base's address before the row index's (see func_800B9284).
+#define BATTLE_COMMAND_ROW_FROM(pBase, i) (((BattleCommandRowBase*)((pBase) + (i) * 0x48))->row)
+
 // The texture coordinate pair a sprite animation state carries at +0xE; retail
 // copies both halves with one unaligned word move.
 typedef struct {
@@ -382,51 +386,16 @@ void BattleIncrementStateTimer(void) {
     }
 }
 
-// ROUND 615 (redo lane): 97.35%, 644 bytes = retail's exact size, 161 instructions both sides,
-// 99 differing lines (the round-604 park read 96.61% / 157 lines).  The find is the
-// named-scaled-offset lever: giving the row scale its own local AND assigning it BEFORE the
-// base (`rowOffset = g_BattleCommandRowIndex * 0x48;` then `pBase = g_BattleStateWork;` then
-// `pSlot = pBase + rowOffset;`) births the INDEX pseudo first, so gcc hands the index $a0 and
-// the base $v1 in ALL EIGHT arms - retail's pair, which five previous rounds had called a
-// qty-number tie out of source reach.  It is not a tie: whichever value the source materialises
-// first takes $a0 (local-alloc processes block-locals in pseudo-number order).
-// Residual, and why it is one knob away from unreachable: the two `lui`s per arm are swapped
-// (retail `lui v1,%hi(g_BattleStateWork)` then `lui v0,%hi(g_BattleCommandRowIndex)`; ours the
-// reverse) in every arm, plus the 0xF5/0xF4 arms' `lhu v0,370(v0)` vs ours `lhu a2,370(v0)`.
-// Both defects are the SAME birth order: base-first source gives retail's lui order and swaps
-// the pair back (96.61), index-first gives retail's pair and swaps the luis.  sched1 does not
-// reorder the two independent `lui`s, so emission follows the RTL, i.e. the statements.
-// Measured dead this round: the typed row pointer both ways (`(BattleCommandRowBase *)(pBase +
-// i * 0x48)` with `pRow->row.param`, 86.33% / 652 bytes, and the `BattleCommandRow *` +
-// `pSlot + 0x14E` form, same 86.33) because the pointer sum then needs a register of its own
-// (`addu a1,v0,a0` / `lhu v1,370(a1)`); `pSlot = g_BattleStateWork + rowOffset;` with no base
-// local, 80.46% / 664, base materialised after the multiply; `u16 id`, 96.67.
-// Carried over and still true: the arms read the row word as lbu in 0xFA/0xF8 and lhu elsewhere
-// because BattleSetSlotFlagB4/BattleClearSlotFlagB4 really take a u8 (misc5 defines them so) -
-// those two externs are now u8 here, and only this stub calls them; `flags_0xAC.bytes.animId`
-// is the realistic spelling of the 0xAF store and emits retail's `sb`; the row is reached as
-// `pBase + i * 0x48` with the field in the load displacement (`lhu 370(base)`), which is why
-// BATTLE_COMMAND_ROW (whose +0x14E folds into the lui/addiu addend) is not used here.
-// Older closed axes, do not re-run: preset is cdk -G0 (2.6.0 76.91, 2.7.2 -G0 76.38, cdk
-// -G4/-G8 89.09); one-statement `pSlot = g_BattleStateWork + i * 0x48` 79.10% / 660; an `s32
-// slot` index local 87.79; `pSlot +=`, `&pBase[idx]`, the index-first sum, declaration reorders,
-// a s32 row index; three permuter runs (their candidates split `D_800C3623 = 1` through a temp
-// and measure worse).  The jtbl operand against retail's jtbl_80070A28 is expected in an owning
-// unit.
-// ROUND 652 (redo lane) re-measured 97.35% / 644 bytes = retail's exact size / 161 insns, and
-// closed the lui-order seam from the base side: base-first source (`pBase = g_BattleStateWork;`
-// before the multiply) DOES give retail's `lui v1,%hi(g_BattleStateWork)` first, but it then hands
-// the base $a0 and the row index $v1 - 96.61%, the pair swap ROUND 615 describes. So the lui order
-// and the register pair are one trade: retail has the base's lui first AND the base in the lower
-// register $v1, and neither statement order reaches both. Also measured dead this round:
-// `pSlot = rowOffset + pBase;` (operand swap) 93.84 / 648 / 162; an empty `do { } while (0);`
-// between the two assignments 77.01 / 672 / 168 (this unit runs sched1 and sched2, so the barrier
-// reshuffles the whole block); `pBase = g_BattleStateWork;` hoisted above the SpriteSetCallback call
-// makes it callee-saved across the jal ($s0/$s1, frame grows), rejected on sight. The F5/F4 arms'
-// remaining pair is the id: retail `lhu v0,370(v0)` with the shift reusing $v0, ours `lhu a2,370(v0)`
-// and `sra v0,a2,0x9` - retail's local_alloc tied the loaded id to the dying address register, ours
-// gave it $a2; u16 vs s32 id and reading the field twice were both already measured closed.
-// 97.35% / 644 bytes (retail's exact size) / 161 insns, 99 differing lines; see the ROUND 615 note above.
+// objdiff reads 99.94% and the only difference is the switch table's operand (this unit owns
+// its .rodata, so `jtbl_80070A28` against `.rodata` is expected); check_bin.sh battle prints OK,
+// i.e. the body, the frame and the size (644 bytes / 161 instructions) are retail's.
+// What the earlier parks read as two allocator trades is one lever: the row base has to be a
+// BLOCK-SCOPED local of its own inside each arm. Retail forms g_BattleStateWork's address
+// before the row index's and holds the base in $v1 with the index in $a0 in all seven arms; a
+// base local shared by the arms is one allocno and lands in $a0 (98.51%), and the inline
+// `g_BattleStateWork + i * 0x48` expands the index side first, so the two `lui`s come out
+// swapped (99.07%). `s32 id` (not `u16`) is what makes the 0xF5/0xF4 arms' shift `sra`, and the
+// (u8) cast on the 0xFA/0xF8 arms is what makes them read the row word with `lbu`.
 void func_800B9284(SpriteData* pSprite, s32 code) {
     s32 id;
 
@@ -437,7 +406,7 @@ void func_800B9284(SpriteData* pSprite, s32 code) {
             g_BattleState->pendingAction = 1;
             SpriteSetCallback(pSprite, 0);
             pBase = g_BattleStateWork;
-            BattleSetSlotFlagB4((u8)((BattleCommandRowBase *)(pBase + g_BattleCommandRowIndex * 0x48))->row.param);
+            BattleSetSlotFlagB4((u8)BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).param);
             break;
         }
         case 0xF8: {
@@ -446,7 +415,7 @@ void func_800B9284(SpriteData* pSprite, s32 code) {
             g_BattleState->pendingAction = 1;
             SpriteSetCallback(pSprite, 0);
             pBase = g_BattleStateWork;
-            BattleClearSlotFlagB4((u8)((BattleCommandRowBase *)(pBase + g_BattleCommandRowIndex * 0x48))->row.param);
+            BattleClearSlotFlagB4((u8)BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).param);
             break;
         }
         case 0xF7: {
@@ -455,7 +424,7 @@ void func_800B9284(SpriteData* pSprite, s32 code) {
             g_BattleState->pendingAction = 1;
             SpriteSetCallback(pSprite, 0);
             pBase = g_BattleStateWork;
-            D_800C3614 = ((BattleCommandRowBase *)(pBase + g_BattleCommandRowIndex * 0x48))->row.param;
+            D_800C3614 = BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).param;
             break;
         }
         case 0xF5: {
@@ -463,7 +432,7 @@ void func_800B9284(SpriteData* pSprite, s32 code) {
 
             BattleSetSpriteTemplate(pSprite);
             pBase = g_BattleStateWork;
-            id = ((BattleCommandRowBase *)(pBase + g_BattleCommandRowIndex * 0x48))->row.param;
+            id = BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).param;
             g_BattleActorAnimationIndex = (id >> 9) & 0x3F;
             ((BattleActorSprite *)pSprite)->flags_0xAC.bytes.animId = 0x11;
             BattleActorWaitFramesWithCallback(id & 0x1FF, pSprite);
@@ -477,7 +446,7 @@ void func_800B9284(SpriteData* pSprite, s32 code) {
 
             BattleSetSpriteTemplate(pSprite);
             pBase = g_BattleStateWork;
-            id = ((BattleCommandRowBase *)(pBase + g_BattleCommandRowIndex * 0x48))->row.param;
+            id = BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).param;
             g_BattleActorAnimationIndex = (id >> 9) & 0x3F;
             ((BattleActorSprite *)pSprite)->flags_0xAC.bytes.animId = 0x11;
             BattleActorWaitFramesWithCallback(id & 0x1FF, pSprite);
@@ -487,7 +456,7 @@ void func_800B9284(SpriteData* pSprite, s32 code) {
             u8* pBase;
 
             pBase = g_BattleStateWork;
-            BattleBeginAnimTask(((BattleCommandRowBase *)(pBase + g_BattleCommandRowIndex * 0x48))->row.unk0);
+            BattleBeginAnimTask(BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).unk0);
             break;
         }
         case 0xF3: {
@@ -495,7 +464,7 @@ void func_800B9284(SpriteData* pSprite, s32 code) {
 
             g_BattleState->pendingAction = 1;
             pBase = g_BattleStateWork;
-            g_BattleActorSlotDoneMask |= ((BattleCommandRowBase *)(pBase + g_BattleCommandRowIndex * 0x48))->row.param;
+            g_BattleActorSlotDoneMask |= BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).param;
             break;
         }
     }
