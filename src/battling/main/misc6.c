@@ -954,6 +954,15 @@ void BattleInitSpriteRectTable(void) {
 //    identical 96.42; `half = (color - 0x40) / 16;` 85.50 / 516 / 129; half computed BEFORE the
 //    color word 90.12; and on the 508 body: half before the color word 82.39, and x0 written
 //    `x - (half - 4)` 88.28, so `x + 4 - half` is the better of those two equal-size spellings.
+//    Round 664: measured the single-expression sprite base under the entry-block add -
+//    `count = *g_BattleEntries[idx]; pSprite = &g_BattleSpriteRects[count];` - and it DOES give
+//    retail's exact 508 bytes / 127 insns, at 93.74%: the count/scale/base hand-out rotates
+//    (count to v1 with a `nop` and `sll/addu` on it BEFORE the base load; retail loads the base in
+//    count's load slot and scales after). Pairing it with the arm-local `color = shade + 0x40`
+//    is 85.65 / 512 / 128: the shade load goes back to a1 and the tail re-associates (y1 comes out
+//    `addiu t0,a0,56`), so that pairing is worse than either half. The base form does not unstick
+//    the -0x40 either: under it the arm-local add still folds half to `sra a1,a1,4` on shade.
+//    Nothing this round beat 96.42, and 96.42 is what is parked below.
 //    LEAD for the next round (same mechanism, new handle): the 508 body needs shade to keep $t0 and
 //    its stack load hoisted into prologue slot 2 WHILE the arm still computes the add. Only an
 //    entry-block use of shade hoists that load, and every entry-block use tried so far is either the
@@ -1023,7 +1032,6 @@ void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
     AddPrim(g_BattleRootOrderingTable, pPkt);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007F05C);
-
 
 
 
