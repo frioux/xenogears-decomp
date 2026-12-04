@@ -1674,6 +1674,28 @@ extern void func_800A8BF0(s32, u16, Misc23PartBuffer *, Misc23ModelBuffer *, s16
 // callee-saved register, so this is reload's remat-vs-register choice for the
 // (s16)parameter, not pressure: a spelling that keeps the for-loop hand-out AND
 // recomputes the slot has not been found (26 shapes measured over rounds 507-644).
+// ROUND 664: unparked and re-measured 93.58% / 688 / 172 - the old note was current.
+// NEW BEST 94.73% / 692 bytes / 173 insns = retail's exact size, from two changes:
+// (a) THE FLAGS STATEMENTS MOVED BEFORE THE SLOT EXPRESSION in the loop body. That reorder
+//     alone is the whole gain and it also fixes the size (688 -> 692 = retail's).
+// (b) with that reorder the `slotIndex` copy local the round-534 permuter found is no longer
+//     needed: `slot = (arg0 << 1) + (i + 0xD)` at both the func_800A8BF0 argument and the seven
+//     stores is BYTE-IDENTICAL to keeping the copy (94.73 / 692), so the park keeps one local.
+// WHAT IS LEFT:
+// (1) THE BIV. Ours: preheader `sll v0,s7,1` / `addiu s8,v0,13`, then `addu s0,s8,s2` per
+//     iteration. Retail RECOMPUTES inside the loop: `sll s0,s7,1` in the `bne i,count-1` delay
+//     slot, `addiu v0,s2,13`, `addu s0,s0,v0`. Because ours needs $30 for the biv base it spills
+//     raw arg4 to 0x38 and the frame is 0x70 against retail's 0x68; retail keeps raw arg4 in
+//     $30 ($fp) from the entry block.
+// (2) pData/count SWAPPED: ours pData s3 / count s4, retail pData s4 / count s3; everything
+//     else identical (pSrc s1, i s2, arg1 s5, pBuf s6, arg0 s7, slot s0, arg4-raw $30). Both
+//     pseudos have the same ref counts in both bodies (pData 10, one of them in the loop; count
+//     4, two in the loop), so this is global-alloc's refs/live-length priority, not a spelling.
+// Measured this round, none better: `(arg0 << 1) + i + 0xD` without the inner parens 92.70 /
+// 688; `arg0 * 2 + (i + 0xD)` byte-identical to the park; `s16 count` 89.86 / 708 (re-loads and
+// sign-extends count every iteration). Round 543's -fno-strength-reduce probe is still the only
+// thing that produces retail's recompute (92.48, third halfword spill), so the biv is not the
+// whole residual either: retail wants the recompute AND this body's register hand-out.
 /*
 void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
     u8 *pSrc;
@@ -1684,7 +1706,6 @@ void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
     s32 size;
     s32 flags;
     s32 slot;
-    s32 slotIndex;
 
     func_800A8BF0(arg0, 0, g_BattleArchiveEntry->pBuffer2, g_BattleArchiveEntry->pBuffer1, arg1, arg2, arg3, arg4, 0);
     g_BattleActors[arg0]->isBusy = 1;
@@ -1700,13 +1721,12 @@ void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
             pBuf = HeapAlloc(size, 0);
             memcpy(pBuf, pData->pBlockStart, size);
             for (i = 0; i < count; i++) {
-                slotIndex = (arg0 << 1) + (i + 0xD);
-                slot = slotIndex;
                 flags = (i != 0) ? 7 : 2;
                 if (i == count - 1) {
                     flags -= 2;
                 }
-                func_800A8BF0(slotIndex, flags, pBuf, pData->pBlockEnd, arg1, arg2, arg3, arg4, 0);
+                slot = (arg0 << 1) + (i + 0xD);
+                func_800A8BF0(slot, flags, pBuf, pData->pBlockEnd, arg1, arg2, arg3, arg4, 0);
                 g_BattleActors[slot]->parentJointIndex = *(u16 *)pSrc;
                 g_BattleActors[slot]->parentActorSlot = arg0;
                 g_BattleActors[slot]->isAttached = 2;
@@ -1727,8 +1747,10 @@ void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
     HeapFree(g_BattleArchiveEntry);
     DrawSync(0);
     HeapFree(g_BattleArchiveEntry->pBuffer1);
-}*/
+}
+*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A979C);
+
 
 
 
