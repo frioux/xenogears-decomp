@@ -132,6 +132,24 @@ extern int rand(void);
 // (3) the obvious way to force that second biv, a walking `VECTOR* pNormal` local in
 // the loop (arg and normal zero-stores through it, points still indexed), costs 3 and
 // is dead: 84.05 / 1240 / 310 / 212.
+// R667 redo lane: the round-552 body re-measures 85.56% / 1228 bytes / 307 insns (retail 1232 / 308), so the note is not stale.
+// Three scored bodies this round:
+// (1) a local struct FieldWalkmeshVertices { VECTOR normals[4]; SVECTOR points[4]; } meant to give
+// both arrays ONE base pseudo (retail's two bivs share sp+0x18: normals walk +16 at disp 0 while
+// points walk +8 at disp 0x40, preheader 'addiu s2,sp,24' + 'move s1,s2'): 82.02% / 1252 bytes /
+// 313 insns, frame grew 0xA0 -> 0xA8. The single base pseudo is the right idea but the grouped
+// local costs a spill and two extra insns, so it is dead as written.
+// (2) instruction-level alignment of the 85.56 body (difflib over the mnemonic stream) shows the
+// whole 1-instruction deficit is scheduler/allocator coupling, not statement order: retail's
+// prologue masks land in a2/a1/a3/t0 where ours land a1/a2/a3/t0, and because gcc hoists the
+// flags12C_0x5 mask (li v1,-33) into the FUNCTION prologue where retail materialises it in the
+// script loop's preheader, v1 is taken early and retail's 'li v1,0x10 / sh 24 / sh 28 / li v1,0xff /
+// sb 116 / sb 117' block comes out with v0. Every other deficit line is a paired reorder (the two
+// 0x12C read-modify-writes merge, the rotation/position zero stores move, the walkmesh loop swaps
+// one per-iteration 'sll+addu' for retail's 'move+addiu').
+// (3) not retried: the flags statement orders (A/B/C/D) and both curTriNormal spellings are in the
+// two notes below, all measured 82.4-84.0 against this body's 85.56.
+// Permuter not run: the lane rule allows one only at 99% or better.
 /*
 void func_80080A74(int actorIndex) {
     ActorData* pActor;
@@ -276,6 +294,8 @@ void func_80080A74(int actorIndex) {
     } while (0);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80080A74);
+
+
 
 
 
