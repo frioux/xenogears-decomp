@@ -2793,7 +2793,19 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801E05D0);
    `u32` with `if ((u8)closeList)` (a QI/SI mode mismatch, which DOES stop the cse
    merge that kills the closeList-first order) is 97.98 / 2468 / 617 with 140
    differing lines - sched2 sinks the `li` anyway, so the mode of the flag is not the
-   handle. */
+   handle.
+   ROUND 658, three more barrier placements measured dead (the residual is a scheduler
+   rank tie: a set of a constant read only outside this block has rank 1, so sched2
+   always parks it in the load hole; retail's early position needs a block boundary
+   that the empty-statement barrier cannot supply here): `do { } while (0);` at the
+   HEAD of the arm with the closeList-first order is 98.71 / 2464 / 616 (the label
+   does not stop the QI-constant cse merge, so the second `li 1` is lost); the same
+   barrier between the shouldRender store and the cursor-prim call, retail's store
+   order kept, is byte-identical to the body below (98.88, the barrier folds away);
+   and `closeList = 1;` moved to the END of the arm, after the shouldRenderArrowCursor
+   store, is 98.45 / 2468 / 617 with 200 differing lines (the store then loses its
+   jal delay slot). Do not re-spell this arm without a new idea about the block
+   boundary. */
 /*
 void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
     u8 active;
