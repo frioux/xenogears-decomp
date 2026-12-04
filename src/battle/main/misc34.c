@@ -547,12 +547,30 @@ void BattleCreateSlotAnimationTask(SpriteData *pActor, s32 arg1) {
 // distinct walker locals per loop (85.90 on the 1248 body), the (u8*)g_BattleStateWork+0x8C8C table pointer (86.03),
 // both polarity forms of the && test (byte-identical), -O3 46.64 / -O1 73.53 / 2.6.0 does not compile, and a 4-minute
 // permuter run on the older body. Not permuter-eligible below 99%.
+// ROUND 646 re-measured LIVE (un-parked; the stored note is real): 85.50% / 1228 bytes / 307 insns = retail's exact
+// size, 335 differing lines. Four measurements, one kept:
+//  (1) KEPT: the round-629 lever from func_800C0564 (levers.md "A POINTER PLUS A CONSTANT LARGER THAN 16 BITS") applied
+//      to the three inline `*(SpriteData **)(pSpriteSlots + 0x8C8C)` sites, through a `pSpriteReach = pSpriteSlots + 0x8C8C;`
+//      statement: phases 1-3 now materialise the constant WHOLE (`li v0,0x8c8c / addu v0,s2,v0 / lw s0,0(v0)`, retail's
+//      three instructions) instead of splitting it (`li v0,0x8000 / lw s0,3212(v0)`): 85.50 -> 85.52, same 1228 / 307.
+//  (2) The inline short-circuit `A >= 9 || B >= 9` IS retail's own phase-2 shape and reproduces retail's FIRST diamond
+//      exactly, but gcc distributes the SECOND (`bltz` / `slti` / `beqz` / `nop` / `j` / `addiu s1,s1,28`): 86.19% /
+//      1248 / 312, five instructions over retail, so it can never link. Swapping the two terms is the same (86.18 / 1248 /
+//      312) - the penalty is on whichever term is second, so the exact-size body keeps the named dx/dz spelling.
+//  (3) Distinct walker locals per phase (retail's own register map argues for it: phase 3's base lives in caller-saved a0,
+//      which one pseudo live across both func_800C0564 calls cannot produce), with the reach statements kept: 85.24% /
+//      1224 / 306 - one instruction SHORT, unlinkable, and the mirror stays.
+//  (4) `pSpriteSlots = (u8 *)pSlot;` for the phase-1/2 walker inits: byte-identical to (1) (cse folds it). The bottom
+//      increments swapped (`pSpriteSlots += 4;` first) is worse: 85.42 / 1228 / 307.
+// Residual is unchanged and still the (a)-(d) allocator contest above: the s0/s1 and s2/s3 mirrors plus the +0x10 / +7
+// pointer anchors. Not permuter-eligible below 99%.
 /*
 void func_800BFE48(void) {
     BattleActorSlot *pSlot;
     SpriteData *pSprite;
     SpriteDataI3 *pAnimState;
     u8 *pSpriteSlots;
+    u8 *pSpriteReach;
     BattleSpriteSlots *pSprites;
     s32 anim;
     s32 dx;
@@ -568,7 +586,8 @@ void func_800BFE48(void) {
     pSpriteSlots = (u8 *)g_BattleStateWork;
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (pSlot->inUse == 0) {
-            pSprite = *(SpriteData **)(pSpriteSlots + 0x8C8C);
+            pSpriteReach = pSpriteSlots + 0x8C8C;
+            pSprite = *(SpriteData **)pSpriteReach;
             if (pSprite != NULL && BattleGetActorConditionCode(i) != 8) {
                 switch ((s8)pSprite->flags_0xAC.bytes[3]) {
                 case 5:
@@ -593,7 +612,8 @@ void func_800BFE48(void) {
     pSpriteSlots = (u8 *)g_BattleStateWork;
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (pSlot->inUse == 0) {
-            pSprite = *(SpriteData **)(pSpriteSlots + 0x8C8C);
+            pSpriteReach = pSpriteSlots + 0x8C8C;
+            pSprite = *(SpriteData **)pSpriteReach;
             if (pSprite != NULL && BattleGetActorConditionCode(i) != 8 &&
                 (s8)pSprite->flags_0xAC.bytes[3] != 0x15) {
                 dx = BATTLE_ABS_DIFF(((BattleSpriteState *)pSprite)->position.xWhole - pSlot->x);
@@ -613,7 +633,8 @@ void func_800BFE48(void) {
     func_800C0564();
     pSpriteSlots = (u8 *)g_BattleStateWork;
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
-        pSprite = *(SpriteData **)(pSpriteSlots + 0x8C8C);
+        pSpriteReach = pSpriteSlots + 0x8C8C;
+        pSprite = *(SpriteData **)pSpriteReach;
         if (pSprite != NULL) {
             pSprite->flags_0xAC.flags &= ~0x40;
         }
@@ -703,8 +724,8 @@ void func_800BFE48(void) {
         pSlot++;
     }
 }*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800BFE48);
 
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800BFE48);
 
 
 
