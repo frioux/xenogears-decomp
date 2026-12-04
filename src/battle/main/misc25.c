@@ -968,6 +968,15 @@ extern u16 D_800D3360;
 // maspsx expands it). This function has no call to launder the address through, so the axis is
 // closed: PARK. New datum this round: -G0 under 2.6.0 is byte-identical to the unit flags
 // (96.47, previously only cdk -G0 had been measured), so -G is not the knob either.
+// ROUND 690: un-parked and re-measured: 96.47% / 612 bytes / 153 insns against retail 604 / 151,
+// unchanged, and the diff is still only the two A.vy +2 loads; the two other rows are byte-neutral
+// (`andi 0xffff` where retail has `sll v0,v0,0x10`, which is the u16 return type this TU gives
+// BattleIsPointWithinBounds, and `sll v0,s3` where retail shifts its dying `v0`).
+// New datum, read straight out of cdk's cc1 .s on this unit: cdk DOES emit retail's load shape -
+// `lh $2,2($22)` at the +2 site - but it splits the base across TWO registers
+// (`lui $21,%hi(g_BattleSlotVectors)` then `addiu $22,$21,%lo(...)`) with the +0 load written
+// `lhu $3,%lo(g_BattleSlotVectors)($21)`, and that cc1 has no -mno-split-addresses (it answers
+// "Invalid option `no-split-addresses'"), so retail's one-register base cannot be had there either.
 /*
 s16 func_800B0B14(s32 index) {
     u8 work[0x10];
@@ -1013,6 +1022,7 @@ s16 func_800B0B14(s32 index) {
     return vec[1];
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc25", func_800B0B14);
+
 
 
 
