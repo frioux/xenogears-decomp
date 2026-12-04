@@ -1414,7 +1414,6 @@ typedef struct {
 // allotted first, from the bottom, then alter_reg spills upward), and retail's surplus is ABOVE the
 // spills (its highest sp access is 0x50; 0x54..0x8F is referenced nowhere), so the 16 bytes are
 // not source-reachable. Frame residual CLOSED by measurement - do not re-add a dead local here.
-/*
 s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
     s32 result;
     JointObject* pObject;
@@ -1424,6 +1423,7 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
     s16 frame;
     u8* pCursor;
     u8 opcode;
+    u8 command;
     s8 delta;
     u8 low;
     SVECTOR vec;
@@ -1438,7 +1438,6 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
     s32 moveY;
     s32 moveZ;
     s16 turnAngle;
-    s32 literal;
 
     result = 0;
     numChildren = pSkeleton->numChildren;
@@ -1481,9 +1480,8 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
                         pObject->value.step.pCursor++;
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
-                        delta = *(s8*)(pCursor + 1);
-                        literal = low | (delta << 8);
-                        pJoint->rotation.vx = literal;
+                        delta = pCursor[1];
+                        pJoint->rotation.vx = low | (delta << 8);
                     }
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
@@ -1495,9 +1493,8 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
                         pObject->value.step.pCursor++;
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
-                        delta = *(s8*)(pCursor + 1);
-                        literal = low | (delta << 8);
-                        pJoint->rotation.vy = literal;
+                        delta = pCursor[1];
+                        pJoint->rotation.vy = low | (delta << 8);
                     }
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
@@ -1509,9 +1506,8 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
                         pObject->value.step.pCursor++;
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
-                        delta = *(s8*)(pCursor + 1);
-                        literal = low | (delta << 8);
-                        pJoint->rotation.vz = literal;
+                        delta = pCursor[1];
+                        pJoint->rotation.vz = low | (delta << 8);
                     }
                 }
                 break;
@@ -1587,25 +1583,24 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
                         pObject->value.lerp.startX;
                 if ((angle < 0 ? -angle : angle) < maxStep) {
                     pJoint->rotation.vy = turnAngle + angle;
-                } else if (angle < 0) {
-                    pJoint->rotation.vy = turnAngle - maxStep;
-                } else {
+                } else if (angle >= 0) {
                     pJoint->rotation.vy = turnAngle + maxStep;
+                } else {
+                    pJoint->rotation.vy = turnAngle - maxStep;
                 }
                 if ((opcode & LIBGEAR_JOINT_OPCODE_MASK) == LIBGEAR_JOINT_OPCODE_MOVE_BASE) {
-                    turnAngle = pJoint->rotation.vx;
                     angle = (ratan2(moveY, SquareRoot0((moveX * moveX) + (moveZ * moveZ))) -
-                                turnAngle) &
+                                pJoint->rotation.vx) &
                         LIBGEAR_ANGLE_MASK;
                     if (angle >= LIBGEAR_ANGLE_HALF_TURN) {
                         angle -= LIBGEAR_ANGLE_FULL_TURN;
                     }
                     if ((angle < 0 ? -angle : angle) < maxStep) {
-                        pJoint->rotation.vx = turnAngle + angle;
-                    } else if (angle < 0) {
-                        pJoint->rotation.vx = turnAngle - maxStep;
+                        pJoint->rotation.vx = pJoint->rotation.vx + angle;
+                    } else if (angle >= 0) {
+                        pJoint->rotation.vx = pJoint->rotation.vx + maxStep;
                     } else {
-                        pJoint->rotation.vx = turnAngle + maxStep;
+                        pJoint->rotation.vx = pJoint->rotation.vx - maxStep;
                     }
                 }
                 if (pObject->curFrame < LIBGEAR_JOINT_FRAME_ACCUMULATE_MAX) {
@@ -1826,7 +1821,8 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
         // Scale channel; it has no script form, so its opcode starts at the interpolation
         if (pJoint->pScaleObject != NULL) {
             pObject = (JointObject*)pJoint->pScaleObject;
-            switch (pObject->opcode & LIBGEAR_JOINT_OPCODE_MASK) {
+            command = pObject->opcode & LIBGEAR_JOINT_OPCODE_MASK;
+            switch (command) {
             case LIBGEAR_JOINT_OPCODE_INTERPOLATE:
                 frame = pObject->curFrame + 1;
                 pJoint->scale.vx = pObject->value.lerp.startX +
@@ -1885,8 +1881,7 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
                     }
                     result |= LIBGEAR_JOINT_UPDATE_LOOPED_ANY;
                     pObject->curFrame = -1;
-                    if ((pObject->opcode & LIBGEAR_JOINT_OPCODE_MASK) ==
-                        LIBGEAR_JOINT_OBJECT_ACCUMULATE) {
+                    if (command == LIBGEAR_JOINT_OBJECT_ACCUMULATE) {
                         pObject->value.lerp.targetX = 0;
                         pObject->value.lerp.targetY = 0;
                         pObject->value.lerp.targetZ = 0;
@@ -1905,8 +1900,8 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
     }
 
     return result;
-}*/
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DDBF8);
+}
+
 
 
 
