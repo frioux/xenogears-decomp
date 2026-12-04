@@ -288,6 +288,13 @@ void BattleFreeActorSpriteTask(u8 *pEntry) {
 // 2 insns, quotient 1.0 both, so creation order decides and the load is expanded first) stands on
 // its own. Closed.
 
+// R640 re-measured 98.10% at 496 bytes / 124 insns (un-parked, whole first output read): no drift, the
+// residual is the word/shift mirror above (lw v0 / sll a0 here against retail's lw a0 / sll v0), the sunk
+// 0xA8 store follows from it, and the mask stays $v1 in both. No new spelling was measured: levers.md's
+// a-global-allocno-priority-is entry already carries the arithmetic proof for this body (andsi3 forces the
+// mask's pseudo after expand_binop created the loaded word's, so the mask can never take $v0 and the word
+// can never lose it), and a permuter run from this exact body is on record. Below the 99% gate, so no
+// second run. Closed.
 /*
 void func_800BB350(u32 slot) {
     u8 *pBase;
@@ -341,6 +348,8 @@ void func_800BB350(u32 slot) {
     pSprite->flags_0xAC.flags = (pSprite->flags_0xAC.flags & ~3) | ((slot >> 2) & 3);
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB350);
+
+
 
 
 
