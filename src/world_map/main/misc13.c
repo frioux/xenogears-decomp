@@ -809,28 +809,59 @@ s32 WorldMapGetTilePlaneHeight(s32 x, s32 z) {
    spelling) 91.23 / 200 rows, the quotients then going to s6/s7 instead of retail's
    a0/a1. The older dead shapes above still hold.
    Not a hand job at 268 insns: levers.md regalloc tie / qty_compare. */
+/* ROUND 656 (redo lane) re-measured this body and improved it: best 93.41%
+   (1080 bytes / 270 insns against retail's 1072 / 268). What closed it, all
+   kept in the body below:
+   - the interpolate call's arguments and the pos/base field offsets need NO
+     pPos/pBase locals: writing them as ((WorldMapPos*)&pEdge[1])->x etc. at each
+     site makes gcc emit retail's ori a0,s1,0x10 / ori a1,s1,0x20 with the stores
+     at 16/24/32/36/40(s1). The two locals cost 2 insns (addiu s1,s2,16 +
+     move a0,s1).
+   - the tail corner read is lhu 162(s1) + sll 16 + sra 16, i.e. a VOLATILE
+     unsigned-16 read: cc1 probe, plain u16 and (s16) of a u16 lvalue and a
+     s16:16 bitfield ALL fold to lh; only (s16)*(volatile u16*) emits
+     lhu+sll+sra. The arms' reads stay plain lh through the SVECTOR macro, so the
+     original had both spellings of the same 16-bit word.
+   - that read is base-relative (162(s1), not a fresh lui), so the corner heights
+     have to be reached from the SAME scratch structure as the edge vectors: a
+     member at 0xA0 of one WorldMapTileGridScratch whose pointer is the unit's
+     only scratch base is what gives retail's single s1. A second pointer local
+     to 0x1F800000 makes gcc keep a second base in s2 and costs 2 insns.
+   Residual, 270 vs 268: retail hoists li v1,128 into the beqz delay slot of the
+   flags test where this body leaves a nop (the volatile load cannot fill it), and
+   retail stores pBase->z / pBase->y before the call's ori pair, this body after
+   it. Everything else is the round-638 allocator hand-out: xa,x0,za,z0,angle,
+   phase in s5,s1,s4,s0,s3,s2 against retail's s1,s3,s0,s2,s5,s4, plus both
+   (xa+1)<<9 pairs coming out through a temp. */
 /*
-// The four grid-corner positions the interpolated grid heights are written to:
-// (x0,z0), (x1,z0), (x0,z1), (x1,z1) in the scratchpad, the y of each holding the
-// corner's interpolated height.
+// The four grid-corner heights this routine interpolates between: one SVECTOR per
+// corner at scratchpad 0x1F8000A0, whose vy is the corner's grid height.
 #define WORLD_MAP_TILE_POS ((SVECTOR*)0x1F8000A0)
+
+// The scratchpad block this unit builds tile geometry in: the three VECTOR slots at
+// the base and, at 0xA0, the corner heights the quad phase stores. volatile because
+// the block is shared memory - the read has to happen where it is written.
+typedef struct {
+    // 0x000 VECTOR edges[3];
+    // 0x030 u8 unk30[0x70];
+    // 0x0A0 volatile u16 cornerHeight[4 * 2];
+} WorldMapTileGridScratch; // Size: 0xE0
 
 s32 func_80093A5C(s32 x, s32 z) {
     WorldMapTileZoneCell* pCell;
-    VECTOR* pScratch;
+    WorldMapTileGridScratch* pScratch;
     VECTOR* pEdge;
-    WorldMapPos* pPos;
-    WorldMapPos* pBase;
     s32 xa;
     s32 za;
     s32 x0;
     s32 z0;
     s32 angle;
     s32 phase;
+    s32 height;
     s32 sum;
 
     pCell = (WorldMapTileZoneCell*)WorldMapGetTileEntry(x, z);
-    pScratch = (VECTOR*)0x1F800000;
+    pScratch = (WorldMapTileGridScratch*)0x1F800000;
     xa = ((u32)x >> 19) & 7;
     x0 = xa << 9;
     za = ((u32)z >> 19) & 7;
@@ -891,26 +922,26 @@ s32 func_80093A5C(s32 x, s32 z) {
             *(s32*)0x1F800014 = WORLD_MAP_TILE_POS[2].vy - WORLD_MAP_TILE_POS[1].vy;
         }
     }
-    pEdge = pScratch;
+    pEdge = pScratch->edges;
     OuterProduct0(pEdge + 1, pEdge, pEdge + 2);
     VectorNormal(pEdge + 2, pEdge);
-    pPos = (WorldMapPos*)&pEdge[1];
-    pBase = (WorldMapPos*)&pEdge[2];
-    pPos->x = (x >> 12) & 0x7F;
-    pPos->z = -((z >> 12) & 0x7F);
+    ((WorldMapPos*)&pEdge[1])->x = (x >> 12) & 0x7F;
+    ((WorldMapPos*)&pEdge[1])->z = -((z >> 12) & 0x7F);
     if (pCell->flags & WORLD_MAP_ZONE_CELL_UP_CORNER) {
-        pBase->x = 0;
-        pBase->z = 0;
-        pBase->y = WORLD_MAP_TILE_POS[0].vy;
+        height = (s16)pScratch->cornerHeight[1];
+        ((WorldMapPos*)&pEdge[2])->x = 0;
     } else {
-        pBase->x = 0x80;
-        pBase->z = 0;
-        pBase->y = WORLD_MAP_TILE_POS[1].vy;
+        height = (s16)pScratch->cornerHeight[5];
+        ((WorldMapPos*)&pEdge[2])->x = 0x80;
     }
-    WorldMapInterpolatePlaneHeight(pPos, pBase, (WorldMapPos*)pEdge);
-    return pPos->y << 12;
+    ((WorldMapPos*)&pEdge[2])->z = 0;
+    ((WorldMapPos*)&pEdge[2])->y = height;
+    WorldMapInterpolatePlaneHeight((WorldMapPos*)&pEdge[1], (WorldMapPos*)&pEdge[2], (WorldMapPos*)pEdge);
+    return ((WorldMapPos*)&pEdge[1])->y << 12;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80093A5C);
+
+
 
 
 s32 WorldMapGetTileValue(WorldMapPos* p) {
