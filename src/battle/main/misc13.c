@@ -1119,7 +1119,13 @@ u8 BattleCheckActorCommandAvailable(s32 arg0, u8 arg1) {
      call, the round-575 straight-line lever): 80.17 / 800 / 200 - four separate
      `addiu v0,sp,0x1E; addu v0,v0,a1` per iteration instead of one shared base, so the
      lever does NOT transfer to a stack array indexed by a live giv. */
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086C88);
+// ROUND 637 redo lane: un-parked and re-measured 87.15% / 784 bytes / 196 insns (retail 784 / 196,
+//    so size and count are already exact); no new body. m2c_draft's decode is the same structure as this
+//    body (ids pointer walked to +4, the four stores sharing count*8 off the rect base), so there is no
+//    fresh port to try, and the two spellings the note above did not have - the digit loop as an explicit
+//    pDigit/pDigitEnd walk (79.19) and the single RECT rects[5] / rects[count+1] array (81.88) - are
+//    already measured dead here. The residual is still (1) the strength-reduced rects[count] base, which
+//    costs the register retail keeps the ids bound (fp+4) in, and (2) the s7/fp swap that follows from it.
 /*
 s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     RECT rect;
@@ -1178,6 +1184,9 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     g_BattleSpriteColumnWork[0x5D82]++;
     return arg1 + 1;
 }*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086C88);
+
+
 // PARKED 96.29%, 2128 bytes / 532 insns (retail 2120 / 530). Round 471 redo.
 //    THE TAIL PLACEMENT WAS A GUARD-SHAPE QUESTION, measured and closed: retail's
 //    `{ queue[0x2DC] = arg0; return 1 }` sits at .L800877A0, falling into the
@@ -1977,6 +1986,18 @@ static inline s32 SlotRecordOffset(s32 slot) {
 // Round 597 redo lane: un-parked and re-measured 95.83 / 732 / 183 (retail 732 / 183), the
 // note's number is current; the residual is unchanged (the ladder's extra jump plus the 0x30
 // frame), so it was re-parked without a new body.
+// PARKED 95.83%, 732 bytes / 183 insns = retail's exact count (round 637 redo re-measured).
+//    Residual, unchanged since round 582, both named:
+//    (a) THE LADDER: retail computes the spread UNCONDITIONALLY ('sltiu v0,a2,3 / xori v0,v0,1 /
+//        sll v1,v0,3') before the arg1 test, then 'sltiu v0,a0,3 / beqz join / addu a0,zero,zero /
+//        addu a0,v1,zero' - value into a temp (v1) then two copies into a0. The live body's
+//        two-arm if/else puts the spread inside the then arm and needs a 'j' into the join.
+//    (b) the arg1 offset (ofs) sits in s2 and the loop counter in s1; retail has them the other
+//        way round (~80 diff lines), and the frame is 0x30 against retail's 0x28 (the two spare
+//        spill words every body here reserves).
+//    Round 637 measured dead: 's32 spread = (arg0 >= 3) * 8;' before a two-arm if/else that copies
+//    it into sel - cc1 still if-converts the copy, 94.57 / 716 / 179 (same family as the u8 spread
+//    in the round-582 note); swapping the 'i'/'ofs' declaration order - 95.83, no change.
 /*
 void func_80087EDC(u8 arg0, u8 arg1) {
     s32 ofs;
@@ -2017,6 +2038,8 @@ void func_80087EDC(u8 arg0, u8 arg1) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80087EDC);
+
+
 
 
 
