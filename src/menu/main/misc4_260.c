@@ -616,7 +616,7 @@ void MenuAddUnk5StringPrims(void) {
 //    the operand unfoldable only costs the register.  With the else value a constant, no
 //    spelling of the flag/test can reach retail's two-predecessor extension (ten probes,
 //    round 550/592), so this park stands at 98.89% / 608 vs retail 612.
-void func_801CF37C(void) {
+void MenuAddCardSlotCellPrims(void) {
     s32 i;
     u8 character;
     u8* pData;
@@ -903,7 +903,7 @@ void MenuScrollCellGridRow(void) {
     }
 }
 void MenuAddCellGridPrims(void) {
-    func_801CF37C();
+    MenuAddCardSlotCellPrims();
     MenuBuildCellGlyphQuads(0, 0, 0x10);
     MenuBuildCellGlyphQuads(0x10, 0x10, 0x20);
     MenuDrawCardSlotCellLines();
