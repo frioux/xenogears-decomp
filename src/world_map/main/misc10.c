@@ -616,110 +616,54 @@ void WorldMapClearGroupEntryFlag(s32 groupIndex) {
     }
 }
 
-// HISTORY, superseded by the 64.13 note below: 59.86% (444 / 111 against retail's 456 / 114) was the best of FIVE bodies measured in round 550. Structure is right: the flags word is loaded once and split (>>16 into the outer beqz, (s16)flags into the blez), the r/g/b chain is
-//    r = (color & 0xFF) + (s8)step; g = ((color >> 8) & 0xFF) + (s8)(step >> 8); b = ((color >> 16) & 0xFF) + (s8)(step >> 16);
-//    and the scale, clamp and else arms all appear in retail's order. ROUND 550 MEASURED FOUR MORE BODIES (all with a local read twice, no UB):
-//    (1) plain compound assignments in retail's STORE order (count--, scaleX, scaleY, color block, then x/y/z/velX/velY/velZ +=) = 57.76% but 114 insns / 456 bytes = RETAIL'S EXACT SIZE. This is the most valuable fact of the round: the exact-size form is reachable, and it is the better permuter base because the 3-instruction deficit of this body (2 frame + 1 sra) can never score 0.
-//    (2) sums into locals at the arm head (x = pEntry->x + pEntry->velX; ... pEntry->x = x; after the color store) = 57.77 / 444 / 111 - sched2 SINKS the six load+add pairs to the END of the arm's entry block because their results are only used in the block AFTER the clamp branches.
-//    (3) same as (1) with the physics statements FIRST = 47.06 / 456 / 114.
-//    (4) same as (2) with the clamps wrapped in do {} while (0) = byte-identical to (2), so the clamp blocks were already barriers.
-//    THE REMAINING GAP (all of it, 139 differing lines, no structural difference): retail hoists ALL arm loads to the head of the entry block (x,y,z,velX,velY,velZ,color,count,colorStep,accelX,accelZ at insns 1-11, adds at 13-16) and keeps the six pos/vel stores to the block after the clamps, where this body sinks each load to its own add. Retail's two consequences: the six sums stay live across four branch blocks, which is what pushes the loop counter into s0 (addiu sp,-0x10 / sw s0,8(sp) = the 2 missing frame insns), and gcc emits retail's separate s16 conversion (sll v0,a1,0x10 / sra a1,v0,0x10 / blez a1) where this body's (s16)flags > 0 folds to blez on the sll result (the 1 missing instruction). No source order tested reaches the hoist; sched2 sinks a load whose only use is outside the block regardless of where the statement sits. Next lead: a construct that gives the six sums an in-block use in the arm's entry block (or a preset screen - this body has never been screened against 2.6.0 / cdk0).
-// 64.13% (452 bytes / 113 insns against retail 456 / 114), up from 59.86 / 444 / 111.
-// THE HEAD-REGISTER-PRESSURE LEVER IS THE WHOLE FINDING: retail keeps twelve values live across
-// the four clamp blocks (six pos/vel sums, the colour word, count, colourStep, the entry pointer,
-// the walk pointer and the loop counter), which is what pushes the counter into s0 - so the frame
-// (`addiu sp,-0x10` / `sw s0,0x8(sp)`) and the whole allocation follow the VALUE COUNT, not the
-// statement order. Two reads the tail statements had were hoisted into the arm head by permute.sh
-// and each one bought instructions back (59.86 -> 60.18 -> 64.13):
-//   (1) `u16 count = pEntry->trailFlags.status.count;` read in the arm (retail's lhu 0x0(a2) is in
-//       the entry block at insn 15, its sh at insn 27) and only decremented at the tail, and
-//   (2) `accelX = pEntry->accelX;` read at the head (retail's lw 0x24(a2) at insn 17).
-// Both are plain reads, so both are honest; the `u16 count` and `s32 accelX` locals are
-// load-bearing, not debris.
-// REMAINING RESIDUAL (1 instruction / 4 bytes): retail materialises the inner test as
-// `sll v0,a1,0x10 / sra a1,v0,0x10 / blez a1`; every body here folds the s16 conversion into
-// `blez` on the sll result. Also ours takes t4 for the entry pointer where retail uses t9.
-// NEXT LEAD (untried): the same hoist on accelY (retail's lw 0x28(a2) at insn 24) and accelZ
-// (retail's lw 0x2c(a2) at insn 18) - retail reads accelZ at the head too, so a third head read
-// may buy the missing instruction back. Preset screened: gcc 2.6.0 53.82 on the 59.86 body,
-// cdk compile-failed, so the preset is right. permute.sh works on this body (two runs,
-// base 4174 -> 3594 -> 3238) - keep using it, it is what found both head reads.
-// 76.18% (460 bytes / 115 insns against retail 456 / 114), up from 64.13. A scheduling barrier is the whole finding: without it sched2 SINKS the six pos/vel sums below the colour maths (444 bytes / 111 insns, 55.53%), while retail keeps them at the top of the arm. An empty do-while between the sums and the colour block pins them there (55.53 -> 76.18 in one edit; the same barrier after the loads instead, or before them, is 74.6/74.2). Two more measured details: `s32 flags` (not u32) is required for retail sra on the >>16 test, and moving the count store up next to the sums gives retail exact size/frame (456/114, one saved reg) but scores lower, 72.45.
-// REMAINING RESIDUAL (all allocator/scheduler, the C is semantically retail s):
-//   (a) two of the six sums land in s0/s1 (retail uses t6/t7/t8 and keeps the loop counter in s0), so we save one more callee register than retail and are one insn long;
-//   (b) retail s colour/count/colorStep loads sit at the top of the same block as the sums, ours sit after the barrier;
-//   (c) the s16 test: retail emits sll v0 / sra a1 / blez a1, we fold to blez on the sll result.
-// Tried and measured this round: no barrier (55.53), barrier after the loads (74.61), count/colour loads before the sums (74.17), count store up next to the sums (72.45), u32 flags (75.74). Both bodies are branch-for-branch and store-for-store identical to retail, so this is not structural; earlier rounds already screened 2.6.0 (53.82) and cdk (compile error) and ran the permuter twice.
-// RE-MEASURE THIS ROUND (this is the parked body; the history above is kept for the attempts it records).
-// 79.72% (452 bytes / 113 insns against retail 456 / 114) - the best this function has scored, from
-// 76.18. THE FINDING IS STATEMENT ORDER, not a barrier: retail's arm runs sums -> count decrement ->
-// colour maths -> scale adds -> clamps -> colour store -> x/y/z/vel stores, i.e. the count is decremented
-// in place (`pEntry->trailFlags.status.count--`, lhu/addiu/sh at retail insns 15/16/25) and NOT staged in
-// a `count` local and stored as `count - 1` at the arm's tail, which is what the 76.18 body did. Writing
-// retail's order with ONE `do {} while (0)` between the six sums and the count decrement is 79.72; the
-// same body without the barrier sinks the sums and is 57.77 (444 / 111).
-// THE EXACT-SIZE VARIANT, worth a permuter round: moving that barrier one statement DOWN (after the count
-// decrement) compiles to retail's exact 456 bytes / 114 insns at 72.45% with fewer differing lines (174
-// against 177) - the better base if a round wants a body that can actually link. Both bodies carry every
-// one of retail's stores, branches and jump-free arms; objdiff's percentage just is not monotone between them.
-// RESIDUALS (2), both named:
-//  (a) THE LOOP TEST, retail's `sll v0,a1,0x10 / sra a1,v0,0x10 / blez a1` against every body's
-//      `sll v0,v1,0x10 / blez v0` - a compare against 0 of a sign-extend that cc1 folds. Measured this
-//      round: `s16 count = flags; if (count > 0)` (a named HImode local, per the s16-local lever) is
-//      BYTE-IDENTICAL to the bare `(s16)flags > 0` here, so the pair does not come back from a
-//      declaration; retail's value must have had another use, and there is none in the arm.
-//  (b) ALLOCATION: retail keeps the six sums in t3-t8 and the loop counter in s0 (its only saved
-//      register). Every body here gives one sum s0 - the barrier is what makes a sum live across the
-//      clamp blocks and take it - and the counter lands in t5 (or t8), which is the whole 1-instruction delta.
-// NOTE for whoever converts this: WorldMapEmitSpriteTrailEntries ENDS WITH A CALL to func_80089580, so
-// this stub is a known caller-shortening hazard - a conversion must be proved with check_bin.sh world_map.
-// 82.21% (452 bytes / 113 insns against retail 456 / 114) - new best this lane, up from 79.72.
-// FINDING: THE SIX SUMS' SOURCE ORDER IS LOAD-BEARING. Retail's adds run nx, nz, nvelX, nvelZ, ny, nvelY
-// (x/velX, z/velZ, velX/accelX, velZ/accelZ, y/velY, velY/accelY), i.e. the y pair is emitted LAST; this
-// body writes them in that order (vx,vz,x,z,y,vy) and scores 82.17-82.21 where x,y,z,velX,velY,velZ source
-// order is 79.72. With this order the do-while barrier after the sums is no longer load-bearing (the same
-// 82.17 without it) but it is kept because it is in the measured body.
-// RESIDUAL: 1 instruction / 4 bytes - retail keeps the separate s16 sign-extension of the low half of
-// flags (sll v0,a1,0x10 / sra a1,v0,0x10 / blez a1); every body here folds it to sll / blez on the shifted
-// value (unresolved, see the 79.72 note). The rest is register naming plus the order of the count/colour/
-// scale loads, which sched2 hoists above the adds in retail and leaves below them here.
-// Measured this lane: gcc-2.7.2-cdk 79.69, -G0 79.72, -O3 79.72, gcc 2.6.0 58.47 (preset is right); the
-// compound-assignment form (pEntry->x += pEntry->velX) reaches retail's exact 456 / 114 at 69.44.
-// PARKED 82.36% (456 bytes / 114 insns = retail's exact size; 96 differing lines, down from 133).
-// WHAT MOVED IT (permuter, 3 runs, its score 3128 -> 2655 -> 2280 -> 2040): staging locals in the arm -
-//   accelZ = pEntry->accelZ; nvelZ = pEntry->velZ; nvelZ = nvelZ + accelZ;
-//   step = pEntry->velY; ny = pEntry->y + step; ... nvelY = step + pEntry->accelY;
-// The permuter's own best iteration staged accelZ in the LOOP COUNTER i (same 82.36, the value is dead
-// there, but it breaks the walk) - this body uses a dedicated accelZ local, measured identical.
-// MEASURED THIS ROUND (one edit each off the 82.21 body): the six sums in the order nx,nz,nvelX,nvelZ,
-// ny,nvelY 82.17 (the old note above calls that retail's order; it is not - retail's adds run t6=nx,
-// t8=nz, t3=nvelX, t5=nvelZ, t7=ny, t4=nvelY in instruction order and the old body emitted its own
-// source order); the six pos/vel values staged in head locals in ascending offset order 79.73 (177
-// lines, so sched2 does not hoist them into retail's top load group); the two flag tests written inline
-// off the union instead of through a flags local 82.21 (byte-identical: gcc CSEs the second load).
-// RESIDUAL (96 lines, no structural difference): (1) the sra residual the older notes record is still
-// open - this body folds sll/blez like every other one, and the exact 114 insns come from a DUPLICATE
-// velZ load (lw t4,28(a2) for nvelZ and lw v0,28(a2) for nz) that retail does not have, so the size
-// matches by accident: CSE-ing that load puts the body back at 113. (2) register naming: retail keeps
-// the six sums in t3-t8 and the counter in s0, this body still gives one sum s0 and the counter t8.
-// (3) load scheduling: retail's 11 arm loads sit in one group at the arm head (x,y,z,velX,velY,velZ,
-// then color,count,colorStep,accelX,accelZ,accelY); this body interleaves them with the adds.
-// NEXT LEAD: permute from this exact-size body - it is the best base this function has had (base 2040).
+// 94.29% (452 bytes / 113 insns against retail 456 / 114), the best this stub has scored (was 82.36).
+// THE WHOLE GAIN IS THE ARM'S SIX SUMS AS IN-PLACE UPDATES OF SIX LOCALS loaded straight from the entry,
+// with the six stores at the arm's end:
+//   x = pEntry->x; ... velZ = pEntry->velZ; color = pEntry->color; colorStep = pEntry->colorStep;
+//   pEntry->trailFlags.status.count--;
+//   x = x + velX; z = z + velZ; velX = velX + pEntry->accelX; velZ = velZ + pEntry->accelZ;
+//   y = y + velY; velY = velY + pEntry->accelY;
+// That add order is retail's own (t6=nx, t8=nz, t3=nvelX, t5=nvelZ, t7=ny, t4=nvelY), it needs no staging
+// locals and no `do {} while (0)` barrier (the barrier only mattered while the sums were separate locals),
+// and it gets all 11 arm loads hoisted into one group at the arm head like retail.
+// SECOND FINDING, same edit: `r = (color & 0xFF) + (s8)pEntry->colorStep;` has to be written INLINE off the
+// struct; through a `colorStep` local cc1 emits `sll 0x18 / sra 0x18` where retail has `lb v1,64(a2)`.
+// RESIDUAL 1 (the whole 4-byte gap): retail materialises the sign-extension of the flags word's low half
+// (`sll v0,a1,0x10 / sra a1,v0,0x10 / blez a1`); every body here folds it to `sll v0 / blez v0`.
+// cc1_probe.sh on this unit measured every single-use spelling folding: (s16)flags inline, `s32 lo =
+// (s16)flags` (inside the arm and above the test), `s16 lo = flags` then `lo > 0`, `>= 1`, and `s32 lo =
+// flags << 16 >> 16` (that one becomes two `lh` loads). `(s16)flags != 0 && (s16)flags > 0` does keep the
+// sra but adds a second test. A second consumer of the extended value is the only thing that keeps the
+// pair, and the arm has none, so the 4 bytes are not reachable from the source as written. Retail's frame
+// is also 8 bytes larger (addiu sp,-0x10 / sw s0,8(sp) against -0x8 / 0(sp)), consistent with one more
+// live pseudo in its TU.
+// RESIDUAL 2 (register naming only, no instruction difference): the three velocities land in t4/t5/t3 where
+// retail has t3/t4/t5 (a rotation), the colour word in a0 against retail's a1, the scaleX/scaleY loads one
+// slot apart, the else arm's v0/v1 swapped, the entry pointer in a1 against retail's t9. A
+// register-permutation job - permute from this body, it is the first base whose instruction multiset is
+// retail's apart from the one folded extension.
+// MEASURED THIS LANE: count-- between color and colorStep 89.27 (also loses the lb fold); count-- before the
+// six loads 89.27; `s16 count = flags` + `count > 0` 94.29 (byte-identical to the inline cast); staging
+// accelZ/velY in locals 82.36 (the previous park). Earlier rounds: 76.18 / 79.72 / 82.21 came from statement
+// order plus one scheduling barrier; compound `pEntry->x += pEntry->velX` reaches retail's exact 456 / 114
+// at 69.44; preset screened (gcc 2.6.0 58.47, 2.7.2-cdk 79.69, -G0 79.72, -O3 79.72), so the preset is right.
+// DO NOT CONVERT: 452 against retail's 456 cannot link. WorldMapEmitSpriteTrailEntries also ENDS WITH A CALL
+// to this function, so a conversion is a caller-shortening hazard and would have to be proved with
+// check_bin.sh world_map.
 /*
 void func_80089580(void) {
     WorldMapTrailEntry* pEntry;
     WorldMapSprite* pSprite;
     s32 i;
     s32 flags;
-    s32 nx;
-    s32 ny;
-    s32 nz;
-    s32 nvelX;
-    s32 nvelY;
-    s32 nvelZ;
-    s32 accelZ;
+    s32 x;
+    s32 y;
+    s32 z;
+    s32 velX;
+    s32 velY;
+    s32 velZ;
     s32 color;
-    s32 step;
+    s32 colorStep;
     s32 r;
     s32 g;
     s32 b;
@@ -729,24 +673,24 @@ void func_80089580(void) {
         flags = pEntry->trailFlags.flags;
         if ((flags >> 16) != 0) {
             if ((s16)flags > 0) {
-                nvelX = pEntry->accelX;
-                nvelX = pEntry->velX + nvelX;
-                accelZ = pEntry->accelZ;
-                nvelZ = pEntry->velZ;
-                nvelZ = nvelZ + accelZ;
-                nx = pEntry->x + pEntry->velX;
-                step = pEntry->velY;
-                ny = pEntry->y + step;
-                nz = pEntry->z + pEntry->velZ;
-                nvelY = step + pEntry->accelY;
-                do {
-                } while (0);
-                pEntry->trailFlags.status.count--;
+                x = pEntry->x;
+                y = pEntry->y;
+                z = pEntry->z;
+                velX = pEntry->velX;
+                velY = pEntry->velY;
+                velZ = pEntry->velZ;
                 color = pEntry->color;
-                step = pEntry->colorStep;
-                r = (color & 0xFF) + (s8)step;
-                g = ((color >> 8) & 0xFF) + (s8)(step >> 8);
-                b = ((color >> 16) & 0xFF) + (s8)(step >> 16);
+                colorStep = pEntry->colorStep;
+                pEntry->trailFlags.status.count--;
+                x = x + velX;
+                z = z + velZ;
+                velX = velX + pEntry->accelX;
+                velZ = velZ + pEntry->accelZ;
+                y = y + velY;
+                velY = velY + pEntry->accelY;
+                r = (color & 0xFF) + (s8)pEntry->colorStep;
+                g = ((color >> 8) & 0xFF) + (s8)(colorStep >> 8);
+                b = ((color >> 16) & 0xFF) + (s8)(colorStep >> 16);
                 pEntry->scaleX += pEntry->scaleStepX;
                 pEntry->scaleY += pEntry->scaleStepY;
                 if (r < 0) {
@@ -768,12 +712,12 @@ void func_80089580(void) {
                     b = 0xFF;
                 }
                 pEntry->color = (color & 0xFF000000) | (b << 16) | (g << 8) | r;
-                pEntry->x = nx;
-                pEntry->y = ny;
-                pEntry->z = nz;
-                pEntry->velX = nvelX;
-                pEntry->velY = nvelY;
-                pEntry->velZ = nvelZ;
+                pEntry->x = x;
+                pEntry->y = y;
+                pEntry->z = z;
+                pEntry->velX = velX;
+                pEntry->velY = velY;
+                pEntry->velZ = velZ;
             } else {
                 pSprite = &((WorldMapSprite*)g_WorldMapSpriteGroups)[pEntry->spriteIndex];
                 pSprite->count--;
@@ -783,8 +727,10 @@ void func_80089580(void) {
         }
         pEntry++;
     }
-}*/
+}
+*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_80089580);
+
 
 
 
