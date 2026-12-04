@@ -744,6 +744,16 @@ extern void func_8009980C(u32* pSrc, u8* p1, u8* p2);
 // ROUND 614 (park lane): re-measured 95.05% / 988 bytes = retail's exact size / 247-247 insns / 76 differing lines, identical to the note above. Correct code.
 // THE LOAD PLACEMENT IS sched1s AND NOT SOURCE ORDER - PROVED THIS ROUND by three spellings that compile BYTE-IDENTICALLY (95.05, 76 lines each): (a) the tile id split into a named s32 local with the x1 read written between the tileId statement and the pImg statement (retails exact read order lh tileId / lhu 808 / sll / lw pImg); (b) all four volatile coord reads written consecutively ABOVE the pImg chain; (c) the parked order. Swapping the x1/y1 statements is 94.92 / 84 lines, and wrapping the cell body in `if (D_8009D618[k] != -1) { ... }` instead of the `continue` guard is byte-identical too (95.05, same 76 lines), so the block boundary is not it either. So the whole residual stays what the notes above say: our block gets THREE volatile loads at its head (812, 808, 808) where retail has two (812, 808) and keeps the second 808 read until after the tile-id load, and every register row (x0 a2 vs a0, x1 a0 vs v1, index chain v1 vs v0) follows from that extra hoisted load changing the block-local qty numbering.
 // NOT RETRIED (already closed by the notes above, do not spend a lane): four permuter runs (nothing), preset grid cdk 97.58 / 2.6.0 94.35 / -O3 = -O2, function-scope mask spelling, or-result-as-c, volatile pins (a volatile pin on one store rewrites the whole block schedule - round 483 lever). The D_1F800002/D_1F800370/D_1F800328/330/338/340 rows are reloc-only, but four rows here are real encodings, so check_bin.sh cannot pass a 95.05 park.
+// ROUND 645 (park lane): NEW BEST 95.05 -> 96.15 percent with the same body plus ONE change, and it is a NEW LEVER, not a spelling: a one-iteration do-while around the SECOND PAIR of volatile scratchpad reads (x1 and y1) stops sched1 from hoisting the 0x328 re-read up to the block head. 988 bytes = retail's exact size, 247-247 insns, 64 differing lines (was 76). Correct code.
+// WHAT IT FIXED: retail holds only TWO volatile loads at the cell body's head (812 then 808, filling the rowOrigin lh delay slot) and keeps the second 808 read down at the tileIds lh slot and the second 812 read at the pImg lw slot; the old body put THREE at the head (812, 808, 808) because sched1 hoisted the x1 read into the x0 lhu's delay slot. With the barrier, the load positions are retail's except that our x0 read lands in the tileIds slot and x1+p y1 land after lw pImg - i.e. ours is retail's schedule shifted one slot later for loads 2, 3 and 4. All four loads keep retail's ORDER (812, 808, 808, 812) and all six rect stores keep retail's order.
+// MEASURED THIS ROUND (every one a scored diff run, all correct code, listed by barrier placement), and every single-statement barrier COSTS ONE NOP, which is why only the pair-shaped barrier ships:
+//   no barrier (the old park body): 95.05 / 988 / 247 / 76 lines;
+//   barrier around x1+y1 (THE PARK): 96.15 / 988 / 247 / 64;
+//   barrier around y0+x0 only: 94.28 / 996 / 249 (the rowOrigin lh's delay slot has no load left in its block, so it becomes a nop);
+//   barrier around y0+x0+pImg PLUS x1+y1: 96.15 / 988 / 247 / 64, byte-identical to the shipped body, so the head barrier buys nothing;
+//   barrier around y1 ONLY: 96.60 / 992 / 248 - the best percentage yet and the only variant whose head pair is exactly retail's (812 then 808), but y1's own load then sits immediately above its addiu and needs a nop, so it is ONE INSTRUCTION OVER retail and cannot link; this is the handle for the next lane: give the y1 load retail's five-instruction gap to its addiu inside that same block;
+//   barrier around x1 ONLY: 95.34 / 996 / 249.
+// STOP RULE: four scored runs since the last linkable new best. The remaining residual is the same one the notes above describe (loads 2-4 one slot later than retail, hence x0 in a2 vs a0, x1 in a0 vs v1, the index chain in v1 vs v0) plus the seven reloc-only rows, and four of the register rows are real encodings, so check_bin.sh cannot pass a 96.15 park either.
 /*
 void func_8009932C(u8* p0, u8* p1, WorldMapMisc16Struct* p) {
     u8* pScratch;
@@ -782,8 +792,10 @@ void func_8009932C(u8* p0, u8* p1, WorldMapMisc16Struct* p) {
             y0 = *(volatile u16*)(pScratch + 0x32C);
             x0 = *(volatile u16*)(pScratch + 0x328);
             pImg = g_WorldMapTileCellPointers[g_WorldMapGridTileIds.grid[(row + g_WorldMapGridTileRowOrigin) * WORLD_MAP_GRID_WIDTH + i + g_WorldMapGridOrigin]];
-            x1 = *(volatile u16*)(pScratch + 0x328) + 0x400;
-            y1 = *(volatile u16*)(pScratch + 0x32C) - 0x400;
+            do {
+                x1 = *(volatile u16*)(pScratch + 0x328) + 0x400;
+                y1 = *(volatile u16*)(pScratch + 0x32C) - 0x400;
+            } while (0);
             *(u16*)(pScratch + 0x330) = x1;
             *(u16*)(pScratch + 0x340) = x1;
             *(u16*)(pScratch + 0x334) = y0;
@@ -816,6 +828,8 @@ void func_8009932C(u8* p0, u8* p1, WorldMapMisc16Struct* p) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_8009932C);
+
+
 
 
 
