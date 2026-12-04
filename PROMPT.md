@@ -180,7 +180,9 @@ reading the `-dl` dump and assigning the compare into the dying operand's own lo
 budget it lands the same matches with a third of the throughput. Do not set the override
 by default. It is still worth a deliberate second opinion on ONE park that flash has
 failed three times: give that lane the override and no queue behind it, so the timeout
-costs nothing.
+costs nothing. Both glm lanes that timed out (round 661) had their work **uncommitted** and
+`clone.sh merge` discarded it - a timed-out glm lane keeps nothing, so give it a lane whose
+body already carries the improvement and tell it to commit after each measured gain.
 
 ## Quality lanes (beside matching, never instead)
 

@@ -168,7 +168,7 @@ extern s32 GetStringEntryFromBank(s32, s32);
 extern void *GetStringEntryFromBank34(s32);
 extern u_long *GetStringEntryFromBank12(s32);
 extern u_long *g_BattleDigitImageBuffers[];
-void func_80092298(u8, u8 *);
+void BattleBuildMenuColumnPackages(u8, u8 *);
 extern u_long *g_BattleTextWorkspace;
 extern void bzero(void *, s32);
 extern void HeapFree(void *);
@@ -786,7 +786,7 @@ void BattleDrawSlotStatusPanel(void) {
     g_BattleDisplayState->unkB7 = 3;
 }
 
-void func_80092298(u8 arg0, u8 *arg1) {
+void BattleBuildMenuColumnPackages(u8 arg0, u8 *arg1) {
     s32 i;
     s32 column;
     u8 *pCursor;
@@ -1090,7 +1090,7 @@ nextTile:
             BattleLoadImageAndSync(&onesRect, g_BattleTextWorkspace);
         }
     }
-    func_80092298(arg0, arg1);
+    BattleBuildMenuColumnPackages(arg0, arg1);
     for (i = 0, pFree = pBufs; i < 8; i++) {
         HeapFree(*pFree++);
     }
