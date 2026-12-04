@@ -1304,6 +1304,19 @@ void ResourceHelperGetTexCoords(MenuResourceDirectory *dir, u32 index,
 // gear_shop_menu): (dir, index, pPrims, context, x, y, scale, mirrorX,
 // mirrorY), mirrorY=1 for the bottom scroll-bar ornament.
 // Round 557: 81.59 -> 83.23% / 836 bytes / 209 insns (retail 888 / 222, frame 104 against retail's 112) by PORTING RETAIL'S OWN SHAPE from the .s: four shadow values (u16 dX, s32 dY, s32 dWidth, s32 dHeight) copied at each quotient's def (dX = nX; dY = nY; dWidth = nWidth; dHeight = nHeight;) with the mirror arms negating the ORIGINALS into the shadows (dWidth = -nWidth; dX = -nX; / dY = -nY; dHeight = -nHeight;) and the fill reading only the shadows - retail's stream has exactly that (addu s7,fp,zero / addu s3,s6,zero in the bgez delay slots, lhu s4,0x3C(sp) for dX, addu s2,s5,zero in the SetPolyFT4 slot, then negu s3,s6 / negu s4,t0 / negu s7,fp / negu s2,s5, and the corner fill uses s4/s3/s7/s2 while the originals stay live only for the negu). So the note's 'seven quotient pseudos' reading is confirmed and costs 12 of the 13 missing instructions. WHAT IS STILL MISSING (next lane's first move, named): retail WALKS BOTH POINTERS instead of indexing - it keeps pDirent->data in 0x3C? no: i in 0x34(sp), a record-byte offset in 0x40(sp) incremented by 28 (addiu t0,t0,28) and the quad walker in 0x44(sp) incremented by 80 (2 * sizeof(POLY_FT4)), plus scaleVal in 0x38(sp) and context in 0x44/0x68 - i.e. the source is 'pData = pDirent->data; pPrim = pPrims + context; for (i = 0; i != pDirent->count; i++) { ... pData++; pPrim += 2; }' and NOT 'pData = &pDirent->data[i]; pPrim = pPrims + i * 2 + context;' (our body re-derives both from i, so it needs the sll/addu multiply chain retail does not have). Rewriting the loop to pointer-walk is the next 13 instructions.
+// Round 632: MEASURED AND REFUTED that pointer-walk theory: 'pData = pDirent->data; pPrim = pPrims + context;'
+// with pData++ / pPrim += 2 at the end of the body scores 76.09% / 836 bytes / 209 insns (worse than the
+// indexed 83.23%), because gcc folds the walk base into the load displacements (lh v0,-19(s1)) and keeps the
+// frame at 104. The indexed body is the right source: retail's 0x40(sp) slot is initialised to the LITERAL 4
+// (= offsetof(data)) and added to pDirent at the top of EVERY iteration (addu s1,pDirent,offset), which is a
+// strength-reduced 'n = 4 + 28*i' biv, not a walked pointer (a pData++ walk would spill pDirent+4, an addu,
+// not the constant 4). So the 13 missing instructions are unreachable from the C: retail's global-alloc saturates
+// all nine callee-saved registers with pData, pPrim and the SEVEN quotient/shadow pseudos (nX spilled to 0x3C
+// and read back with lhu for dX), while ours folds the three plain s32 shadows (dY, dWidth, dHeight) into their
+// originals (negu s4,s4 / negu s2,s2 / negu s3,s3) and spends the freed registers on scaleVal (s7) and the
+// i*28 offset biv (s8). Only dX survives as a pseudo in ours because its copy is a u16 truncation; the other
+// three copies are pure s32 moves that copy-prop deletes, and no source spelling makes gcc 2.7.2 keep them
+// (they are dead after the negu by retail's own stream).
 /*
 s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, u16 x, u16 y, u16 scale, u8 mirrorX, u8 mirrorY) {
