@@ -308,6 +308,47 @@ extern s32 D_800C35C4[3]; // the offset ApplyMatrixLV rotates, its z jittered pe
 // where retail makes one, the pass constants swapped, the z snapshots swapped).
 // park.py unpark leaves the BattleEffectSprite typedef and the D_800C35C4 extern above
 // intact - they are outside the block.
+// ROUND 664 PARK - TWO NEW LEVERS, and the residual is now ONE register.
+// objdiff 91.67% / 1100 bytes / 275 insns (retail's exact size and count) with 60
+// differing lines, against round 663's 92.28% / 108 lines. The fuzzy number went
+// DOWN on a body that is strictly closer (the levers warn it is not monotone):
+// retail's whole callee-saved map now matches - pSprite $s2, colMask $s1,
+// colMask+0x10 $s5, rowNext $s4, pPoly $s0, polyOffset $s3, i $s6, colCoord $s7,
+// col $fp - where the old body had both pairs mirrored. Two source-visible edits did it:
+//  a) `dist = (dist << 11) / radius; scale = dist - 0x20;` instead of
+//     `scale = (dist << 11) / radius - 0x20;`. Retail's division result lands IN
+//     PLACE in the register that held dist (`sll v0,s1,0xb / div / mflo s1`), so the
+//     source must overwrite dist itself; the old one-expression spelling made a fresh
+//     pseudo and put the mflo in a scratch ($v1). This alone moved colMask into $s1
+//     and pSprite into $s2. 92.28 -> 92.48 / 108 -> 68 lines.
+//  b) explicit `s32 colMask; s32 colMaskNext;` assigned `colMask = colCoord & 0x3F;
+//     colMaskNext = colMask + 0x10;` BEFORE `rowNext = rowCoord + 0x10;` (round 637
+//     measured this alone at 91.48 and rejected it because colMask stayed in $s2 -
+//     with (a) in place it flips colMask+0x10 into retail's $s5 and rowNext into $s4,
+//     68 -> 60 lines). Both are needed; neither works alone.
+// RESIDUAL, NAMED (60 lines):
+//  1) ~30 lines: `dist` is $s0 here and $s1 in retail, so the whole SquareRoot0/
+//     unk64/%1024 block is shifted: retail does `lw v1,0x48(sp)` BEFORE the bgez and
+//     fills its delay slot with `move s1,v0`, this body emits `move s0,v0` first and a
+//     nop. $s0 is free across dist's live range in BOTH streams (&matrix `addiu
+//     s0,sp,0x28` is defined later), so this is the global/local alloc priority, not a
+//     spelling: every parked body since round 552 has had dist in $s0. Next step here
+//     is the -da/-dl/-dg priority read (lever 'a-pair-flip-needs-...' recipe), not
+//     another spelling.
+//  2) the %1024 expansion: retail is sra/sll/subu with a dead `move a0,v1` and a bgez
+//     that branches to the next instruction (no +1023 fixup); this body emits the
+//     honest fixup. Same instruction count, so it is not a size problem.
+//  3) 4 lines of scheduling: `move s6,zero` (i=0) sits in ApplyMatrixLV/rand's delay
+//     slot in retail and one store later here; the pass==0 arm's `lbu` of rowCoord is
+//     hoisted between u0 and u1 in retail. This unit runs -fschedule-insns2, so these
+//     are not source-order reachable.
+//  4) 1 line: the pSprite address is `addu v1,v1,t0` (base-first) in retail and
+//     `addu v0,t0,v0` (offset-first) here. Dropping the inner parens
+//     (`pWork + blockOffset + rowBytes + col * 0x7C`) measured 84.55% / 271 insns -
+//     DEAD, do not retry.
+// MEASURED DEAD THIS ROUND: `scale = (dist << 11) / radius;` as two statements
+// (the permuter's old 1096-byte variant); fully-parenthesised pSprite address (84.55);
+// plain left-assoc pSprite address (84.55/271).
 /*
 BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
     VECTOR vec;
@@ -333,6 +374,8 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
     s32 scale;
     s32 col;
     s32 i;
+    s32 colMask;
+    s32 colMaskNext;
 
     pWork->frameCount = 0;
     radius = SquareRoot0(0x9500) << 10;
@@ -370,7 +413,8 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
                 pSprite->unk64 = (radius / 32 - dist) / 0x800;
                 pSprite->unk64 = dist / 0x400;
                 angle = ratan2(pSprite->unk14, pSprite->unk10) + 0x600;
-                scale = (dist << 11) / radius - 0x20;
+                dist = (dist << 11) / radius;
+                scale = dist - 0x20;
                 angle += rand() % 1024;
                 scale += rand() % 64;
                 angles.vx = 0;
@@ -382,6 +426,8 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
                 pSprite->unk8 = (rand() & 0xFF) - 0x7F;
                 pSprite->unkA = (rand() & 0xFF) - 0x7F;
                 pSprite->unkC = (rand() & 0x1FF) - 0xFF;
+                colMask = colCoord & 0x3F;
+                colMaskNext = colMask + 0x10;
                 rowNext = rowCoord + 0x10;
                 texX = colCoord;
                 for (i = 0; i != 2; i++) {
@@ -394,18 +440,18 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
                     pPoly->code = pPoly->code & 0xFD;
                     pPoly->tpage = GetTPage(2, 1, texX + 0x2C0, 0x100);
                     if (pass == 0) {
-                        pPoly->u0 = colCoord & 0x3F;
-                        pPoly->u1 = (colCoord & 0x3F) + 0x10;
+                        pPoly->u0 = colMask;
+                        pPoly->u1 = colMaskNext;
                         pPoly->v0 = rowCoord;
-                        pPoly->u2 = colCoord & 0x3F;
+                        pPoly->u2 = colMask;
                         pPoly->v2 = rowNext;
                         pPoly->v1 = rowCoord;
                     } else {
-                        pPoly->u0 = (colCoord & 0x3F) + 0x10;
+                        pPoly->u0 = colMaskNext;
                         pPoly->v0 = rowCoord;
-                        pPoly->u1 = (colCoord & 0x3F) + 0x10;
+                        pPoly->u1 = colMaskNext;
                         pPoly->v1 = rowNext;
-                        pPoly->u2 = colCoord & 0x3F;
+                        pPoly->u2 = colMask;
                         pPoly->v2 = rowNext;
                     }
                 }
@@ -421,7 +467,8 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
         pass++;
     }
     return pWork;
-}*/
+}
+*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7424);
 
 
