@@ -389,9 +389,27 @@ int WorldMapSnapCameraToPlayer(int idx) {
 // Measured dead: the typed-array spelling for the WHOLE tail (1168 bytes / 292 insns, 4 short).
 // The D_ scalars stay for 0x8009BD48/4C and 0x8009BD50/54/58 (a 12-byte s32 triple no header
 // types yet).
+//
+// RE-MEASURED 96.50% / 1172 bytes / 293 insns = retail's exact size and count. Of the 180
+// differing lines everything except THREE sites is a relocation spelling that links
+// identically: the two jtbl operands are `.rodata+0x108/0x120` against jtbl_8006FD58/70 (the
+// same offsets - the unit owns its table range, config/world_map.yaml line 64), the D_ addend
+// folds that keep a named base (`g_WorldMapScrollTargetX+8` IS g_WorldMapScrollTargetZ at
+// 0x8009D564, `g_WorldMapScrollX+8` IS g_WorldMapScrollZ, `g_WorldMapCameraTarget+8` IS
+// g_WorldMapCameraTargetZ, `g_WorldMapPathFrame+2/+10` ARE D_8009BD42/BD4A, and
+// D_8009A4F8/A568 ARE g_WorldMapCameraPathPoints+0x108/+0x178), and the .L label offsets.
+// The three REAL residuals were re-confirmed by reading build/src/.../misc5_b.c.s, not by
+// objdiff: (1) case 4 emits `move a2,zero; sh zero,162(s3)` after the two camera-target
+// lui/lw pairs where retail has them before; (2) `lhu $4,2($19)` where retail has
+// `lh $a0,2(s3)` (residual 2 above, unchanged); (3) the tail loads g_WorldMapCameraTargetY
+// (lui+lw) after the D_8009BD44 store where retail loads it right after the D_8009BD54 store,
+// and the v0/v1 pair mirrors with that placement.
+// Measured dead this round: the s32-intermediate lever for (2) (`s32 nFrameVx` assigned the
+// scratch vy and stored next line) still compiles `lhu $4,2($19)` - the local is a single-use
+// copy of a field whose destination is also 16-bit, so cc1 folds it back. Preset screen on
+// this body: gcc-2.7.2-cdk 81.46, -O3 96.50 (byte-identical schedule), 2.6.0 and -G0 reject it.
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5_b", func_8007C7D8);
-/*
-s32 func_8007C7D8(s32 idx) {
+/*s32 func_8007C7D8(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
     WorldMapTrackPoint *pPoint;
     s32 *pScratch = (s32 *)PSX_SCRATCH; // interpolated position (16.16), then the wrap delta
@@ -542,6 +560,7 @@ skipPath:
     return 1;
 }
 */
+
 
 
 
