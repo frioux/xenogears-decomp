@@ -319,6 +319,16 @@ void WorldMapDrawGridTiles(void) {
 // addiu s1,pVertex+4 slot, and wrapping the pVertex load in `do { } while (0)` for a block boundary
 // is 89.85 / 52 lines. Park on the quotient arithmetic: pVertex 16 refs / 34 insns (1.88) has to
 // fall to 15 refs (1.32) to lose s2, and retail's own instruction stream pins all 16.
+// Round 641: re-measured 93.98 / 392 / 98, and tested the duplicate-init explanation this note has carried
+// since round 470. It IS the pair's cause and it is not free: hoisting x's init out of the inner loop
+// (`x = 0;` before the y loop plus a reset at the end of the y body) reproduces retail's LATCH copy
+// (move sN,zero in the outer back-edge slot, so the structure is retail's) AND flips x/pVertex into
+// retail's s2/s3, but costs a zero-trip guard (slti/beqz at the outer head): 101 insns / 404 bytes / 90.87.
+// A `do { } while (++x < 4)` inner loop removes that guard and is 98 / 392 again at 92.60% with retail's
+// exact block structure, and there the pair is mirrored once more - so retail's s2 = x is not reachable
+// from this instruction stream via the quotient, whichever way the init is spelled. Also dead this round:
+// loop 1's `value` local inlined (negu v0,v0 in place of the copy) is 91.28 on this body and 89.90 on the
+// do/while body, because it drags loop 2's value out of its register and reorders the multiply chain.
 /*
 void func_800863E0(void) {
     WorldMapPathEntry* pPath;
@@ -636,6 +646,12 @@ void WorldMapBuildBasisMatrix(VECTOR* pVec, VECTOR* pWork, MATRIX* pMat) {
 // boundary is 93.20 / 752 and loses an instruction, so the pair does not answer the round-487
 // block-boundary lever either. The -dl terms are pinned by retail's own stream (pPos 17 refs / 182
 // insns = 1.49 against the Z base 5 / 20 = 2.00), so park.
+// Round 641: re-measured 97.30 / 756 / 189 unchanged. The 52 differing rows are the documented s2/s3 mirror,
+// the entry block's order (retail emits addiu sp,sp,-56 and sw s0,32(sp) BEFORE the g_WorldMapLevelIndex
+// load, this body after - same instruction multiset, sched2 hoisted the load), and the six trail relocations
+// (retail names D_8009CD6C / D_8009CD70, i.e. g_WorldMapPlayerTrail+4 and +8+k*8, which link identically).
+// No new axis: both bodies emit all 189 instructions, so pPos's 17 refs / 182 live and the Z base's 5 / 20
+// are pinned and the pair is the inverted one - unreachable by spelling.
 /*
 s32 func_80087C6C(s32 index) {
     WorldMapPlayer* pSlot;
