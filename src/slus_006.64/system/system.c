@@ -756,6 +756,35 @@ void SystemStringSetCurrentData(SystemString* pString, void* pData) {
 // 20 bytes over with retail frame 0x48 vs 0x40. Everything in the round-445/458/555
 // notes below still holds; the gap is the same one problem (retail source had more
 // live u16 pseudos, so it spills two more vars and keeps pCur in a1).
+// ROUND 632, three scored runs, no new best: still 513 insns / 2052 bytes / 88.84%.
+// PRESET IS NOT THE QUESTION: try_flags scores this exact body 88.84 under Default,
+// 88.68 under gcc-2.6.0, 81.90 under gcc-2.7.2-cdk and 82.91 at -O3. No gears.toml
+// change is wanted here.
+// THE FRAME GAP IS NOT A SAVED REGISTER: both bodies save s0-s6 + ra (7 regs, 32
+// bytes of saves) and both store exactly one outgoing stack word (0x10(sp),
+// func_80034FFC's 5th argument), yet retail's frame is 0x48 with its saves starting
+// at 0x28 and this body's 0x40 with them at 0x20. Retail therefore reserves EIGHT
+// more bytes of locals/args than this body, and no instruction in its body reads or
+// writes them (0x20..0x27). Both also compile the loop's `!= -1` constant into s6
+// identically (one `li s6,0x1` in the loop preheader, shared by case 0's two
+// 1-stores at 0x34074/0x3407C and the two `== 1` compares at 0x344BC/0x344CC), so
+// round 555's read that the extra frame is a hoisted constant is wrong.
+// THE RESIDUAL IS CROSS-JUMPING, and that is where the 5 instructions go: retail has
+// EIGHT jal sites, this body SIX. Retail keeps case 0x5's SetCurrentData call
+// (0x342D8, with `addu a0,s0,zero` already in the `sltiu 0x80` branch's delay slot)
+// and case 0x5's GetStringEntry fallback (0x342AC) apart from the shared
+// GetStringEntry + SetCurrentData tail (0x34474 / 0x34480) that cases 3, 4, 6, 7, 8
+// and 0xF jump to. This body merges both into that one tail, so case 0x5's count++
+// lands in the `bnez` delay slot instead of retail's SetCurrentData delay slot
+// (0x342DC), pString is not materialised in a0 at the branch, and the loop head ends
+// up with opcode in a1 / pCur in a2 where retail has opcode in a3 / pCur in a1 (retail
+// keeps a1 == pCur live across the whole dispatch: `lbu v1,1(a1)` for the 0xF
+// sub-opcode at 0x34090 and `lbu a1,1(a1)` for the inline glyph's second byte at
+// 0x344F8). 343 differing lines, all downstream of that one tie.
+// TRIED THIS ROUND AND REJECTED: local DECLARATION order (moved `opcode` to the top
+// of the list, for the allocator's pseudo-number tie-break): byte-identical output,
+// 88.84 / 2052. Everything else in the round-445/458/555/556 notes stands; the
+// 0xFF-then-0xFFFF opcode mask pair still has no spelling (probed five times).
 /*
 void func_80033DF0(SystemString* pString) {
     s32 count;
@@ -1016,6 +1045,8 @@ void func_80033DF0(SystemString* pString) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80033DF0);
+
+
 
 
 
