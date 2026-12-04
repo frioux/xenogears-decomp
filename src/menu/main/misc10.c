@@ -327,6 +327,25 @@ typedef struct {
 // spellings measured dead on this body: 0x10A as a local (91.75), y0 as a local (91.54,
 // 74 lines). The store order and the instruction count are already retail's; do not
 // trade either for a register.
+// ROUND 656 (redo lane): re-measured LIVE at 91.75% / 1412 bytes / 353 insns / 60
+// differing lines, so this note is accurate. The residual's MECHANISM is now known, and
+// it is not the pair guessed above:
+// - 0x10A lands in a2 and y0 in a1 here because nothing holds a-register pressure in
+//   that block; retail's a3/a2 hand-out needs one more live competitor. Adding the two y
+//   locals (`top = slot*FONT_LETTER_HEIGHT + 0x1F` for y0/y1 and
+//   `bottom = slot*FONT_LETTER_HEIGHT + 0x2C` for y2/y3) is exactly that: 0x10A moves to
+//   a3, y0 to a2, y2 to t1 and the `addiu t1,s1,0x2C` comes out AFTER the y1 store like
+//   retail - 91.53% / 62 lines. What that spelling loses is the MAGIC: `bottom` (2 refs)
+//   is allocated before the division's 0xD1B71759 (1 ref), so the magic takes t2 instead
+//   of sharing retail's t1, and the multu/mfhi/srl and the bar 0xD4 constant move with
+//   it. The tie left is magic-vs-bottom FOR t1, and qty order always gives it to bottom;
+//   retail has them share, which needs the magic allocated first - not reachable from
+//   source. Two closed spellings, neither 100: this parked one scores higher.
+// - MEASURED IRRELEVANT, all byte-identical to the parked body: the barWidth assignment
+//   at the block head, between the numberStrings x2 and y2 stores, and immediately
+//   before the call; and `bottom = ...` assigned at the block head vs at the y2 store.
+//   Source position does not reach local-alloc, only the set of live pseudos does.
+//   y0 as its own local WITHOUT bottom is 91.54% / 74 lines (the a-regs revert).
 // Facts worth keeping (measured, not guesses):
 // - the dispatch is a `switch (mode)`: only the switch gives retail's
 //   beq a1,1 / li v0,2 / beq a1,v0 / lui v0,magic / j epilogue / nop.
@@ -424,6 +443,8 @@ void func_801E1544(u8 slot, u8 mode, u8* pWorkspace, u32 value) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E1544);
+
+
 
 
 
