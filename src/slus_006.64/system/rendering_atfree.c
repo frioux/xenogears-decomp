@@ -1364,6 +1364,21 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE8
 // left it. Nothing else tried: the residual is the round-585/617/647/649 set, and the work-buffer store's
 // shape (retail splits the address itself for the load, then stores through a re-formed %hi/%lo in $at
 // while cdk CSEs the load's address into the store's base) is a cc1 property, not a spelling.
+// ROUND 663 (park lane): un-parked the body, read the WHOLE first diff output, re-measured 93.97% / 860 bytes
+// = retail's EXACT 215 insns, 185 differing lines - round 649's number, confirmed not stale.
+// ONE NEW MEASURED DATA POINT, and it closes the loop head: the store residual is cse, and forcing a separate
+// address for it does NOT produce retail's form. Giving the bump its own declaration of the same object
+// (`extern void* g_GfxCurWorkBufferStore __asm__("g_GfxCurWorkBuffer");`, the round-629 per-declaration-cse
+// lever - a DIAGNOSTIC, reverted, not shipped) compiles to `lui v0,%hi / lw s1,0(v0) / lui v1,%hi /
+// addiu v0,s1,0x28 / sw v0,0(v1)`: 5 insns, 93.69% / 215 / 186 differing lines. The store's address does stop
+// being the load's base, but cdk splits it into a register of its own instead of emitting retail's bare
+// symbolic `sw` that maspsx expands through $at, and the load still cannot use its destination as base
+// (retail's `lui s2,%hi / lw s2,%lo(s2)`): the address is a second live value in both shapes. So retail's
+// 6-instruction loop head is unreachable under cdk -G0 from any spelling; a match needs the flip block's
+// extra nop to pay for it, and that slot is sched2's (round 650 measured the tileY shift's source position
+// dead in both directions; the registers it wants - count in $v0, flags in $v1, ours v1/a0 - are the
+// local_alloc tie the round-496 -da -dl -dg read lists). Nothing else tried: 93.97 stands, no permuter run
+// (below the 99% gate).
 /*
 void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
