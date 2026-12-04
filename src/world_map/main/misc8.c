@@ -673,6 +673,45 @@ s32 func_8008390C(s32 arg0) {
 
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_80083A00);
 
+// ROUND 637: best score 78.38 percent, 245 differing lines, but 1492 bytes / 373
+// insns against retail's 0x5E4 = 1508 bytes / 377, so it is 4 insns SHORT and can
+// not link - this park is a SCORE best, not a size best. The previous exact-size
+// body (77.89 percent, 1508 bytes / 377, 273 differing lines) is the state before
+// this run (it is parked in this file's previous commit) and is the base to use
+// for a size-first attack. What changed and why, in the order it was measured:
+// - the Z-angle read became a LOCAL read before the two Z stores:
+//       g_WorldMapCameraHeight = C;
+//       angleZ = *(s16 *)&g_WorldMapViewRotationZ;   // keeps retail's lh
+//       pActor->blue = angleZ << 12;
+//       pActor->dirZ = angleZ << 12;
+//   That is what puts retail's per-arm  lui at / sw v1 (cameraHeight) in the
+//   Z-load's delay slot and fills the arm-ending j slot with the dirZ store.
+//   The read MUST be a signed lvalue read: as a u16 local cc1 emits lhu + sll 16 +
+//   sra 4 (76.43, 1520 bytes / 380) and (s16)g_WorldMapViewRotationZ into an s16
+//   local gives the same lhu family; only the s16 pointer read gives lh + sll 12.
+//   With the store statement BEFORE the read (as parked) it scores 78.38 / 1492 /
+//   373; with it AFTER the read it scored 77.81 / 1504 / 376 and 270 lines - the
+//   store then lands two slots late and leaves the lh slot a nop.
+// - the four arms 0-3 are the ones that carry this shape; arms 4/5 keep retail's
+//   end-of-arm cameraHeight store and are unchanged.
+// Closed this round, one scored run each, do not repeat:
+// - every do { } while (0) barrier in this body is load-bearing: removing the one
+//   after redStep gives 75.77 / 281 lines, after dirX 69.59 / 365, after dirY
+//   66.05 / 358 (that one also costs 4 insns of size).
+// - a pointer local for the D_8009BD42 accumulator in the tail: as
+//   u16 *pShake = &D_8009BD42 at the top it DOES give retail's lui/addiu into one
+//   register and reads/writes through it (78.03) but the register is callee-saved
+//   $s2 (the address is live across the three calls), so the body pays a save pair
+//   and is 1512 bytes / 378 insns. Assigning pShake just before the use is folded
+//   straight back to the two-address form cc1 already emits (77.89, identical
+//   object). Retail's $a3 needs the address materialised after the last call but
+//   kept live across the load and store - unsolved.
+// STILL NAMED RESIDUAL, unchanged: retail's per-arm redStep constant lives in $v1
+// (arms 0/1 in this body match it, arms 2-5 get $a0/$a1), the cameraRot li is
+// hoisted two slots in retail and one slot later here, and arms 4/5 differ in how
+// the g_WorldMapScrollZ update is spelled (retail: address in $v1, lw v0,0(v1),
+// shared store at .L80083E68 for both arms; here: load into $v1 and a $at store).
+// measure: tools/scripts/diff_func.sh world_map/main/misc8 func_80083A00
 // ROUND 612 (best yet: RETAIL'S EXACT SIZE, 0x5E4 = 1508 bytes / 377 insns; objdiff 77.89 percent, 273 differing lines).
 // The 77.89 is the NON-MONOTONE score, not the state: the previous best score
 // (80.36 / 1428 bytes / 357 insns) is 20 instructions SHORT and can never link, so
@@ -868,6 +907,7 @@ s32 func_80083A00(s32 arg0) {
     u8 *pScratch = (u8 *)PSX_SCRATCH;
     WorldMapActor *pActor = &g_WorldMapSlots[arg0];
     s16 request;
+    s32 angleZ;
     s32 shake;
 
     request = pActor->command - 1;
@@ -886,9 +926,10 @@ s32 func_80083A00(s32 arg0) {
         pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
         pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
         do { } while (0);
-        pActor->blue = g_WorldMapViewRotationZ << 12;
-        pActor->dirZ = g_WorldMapViewRotationZ << 12;
         g_WorldMapCameraHeight = 0x960000;
+        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
+        pActor->blue = angleZ << 12;
+        pActor->dirZ = angleZ << 12;
         break;
     case 1:
         pActor->state = 2;
@@ -904,9 +945,10 @@ s32 func_80083A00(s32 arg0) {
         pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
         pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
         do { } while (0);
-        pActor->blue = g_WorldMapViewRotationZ << 12;
-        pActor->dirZ = g_WorldMapViewRotationZ << 12;
         g_WorldMapCameraHeight = 0x180000;
+        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
+        pActor->blue = angleZ << 12;
+        pActor->dirZ = angleZ << 12;
         g_WorldMapCameraTargetY = -0xA0000;
         g_WorldMapScrollTargetY = -0xA0000;
         pActor->y = -0xA0000;
@@ -926,9 +968,10 @@ s32 func_80083A00(s32 arg0) {
         pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
         pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
         do { } while (0);
-        pActor->blue = g_WorldMapViewRotationZ << 12;
-        pActor->dirZ = g_WorldMapViewRotationZ << 12;
         g_WorldMapCameraHeight = 0x120000;
+        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
+        pActor->blue = angleZ << 12;
+        pActor->dirZ = angleZ << 12;
         g_WorldMapCameraTarget = 0x1700000;
         g_WorldMapScrollTargetX = 0x1700000;
         pActor->x = 0x1700000;
@@ -948,9 +991,10 @@ s32 func_80083A00(s32 arg0) {
         pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
         pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
         do { } while (0);
-        pActor->blue = g_WorldMapViewRotationZ << 12;
-        pActor->dirZ = g_WorldMapViewRotationZ << 12;
         g_WorldMapCameraHeight = 0x180000;
+        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
+        pActor->blue = angleZ << 12;
+        pActor->dirZ = angleZ << 12;
         g_WorldMapCameraTarget = 0x1800000;
         g_WorldMapScrollTargetX = 0x1800000;
         pActor->x = 0x1800000;
@@ -1046,11 +1090,8 @@ s32 func_80083A00(s32 arg0) {
     D_8009BD42 += shake;
     D_8009BD4A += *(u16 *)(pScratch + 0xA2);
     return 1;
-}*/
-
-
-
-
+}
+*/
 
 
 s32 WorldMapSetActorPosition(s32 arg0) {
