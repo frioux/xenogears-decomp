@@ -619,7 +619,6 @@ void MenuAddUnk5StringPrims(void) {
 void func_801CF37C(void) {
     s32 i;
     u8 character;
-    u8 valid;
     u8* pData;
     long interpolated;
     long flag;
@@ -629,7 +628,7 @@ void func_801CF37C(void) {
     }
     character = g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]];
     for (i = 0; i < 0x20; i++) {
-        valid = 1;
+        u8 valid = 1;
         if (character != g_Menu->menuUnk2->slotRecordIndexes[i]) {
             continue;
         }
