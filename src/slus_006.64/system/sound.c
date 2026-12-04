@@ -5310,6 +5310,7 @@ two instructions retail does not have, so this is a proof and not a tie - do not
 // the refs-live levers (a-near-miss-allocno-quotient / a-three-way-rotation-is-closed) put the accumulator pair at EQUAL
 // refs, so the residual is the allocno processing order inside a block, which no source spelling here moves.
 // No new best, no permuter run (below 99%).
+// Round 658 re-measured: 98.51% / retail's exact 604 bytes / 151 insns / 72 differing lines, unchanged. Round 658 closed the PRESET question for this body with try_flags.sh: gcc-2.7.2 -O2 -G8 = 98.51, gcc-2.7.2 -O2 -G0 = 98.51, 2.6.0 -O2 -G0 compile-failed, 2.7.2-cdk compile-failed - so no preset gives retail's hand-out and the pair is not a compiler-version artefact. Round 658 also read all 72 differing lines off the FULL diff (DIFF_FULL=1) and they are THREE residuals, not two: (a) the documented t0/t1 voice-pointer/counter mirror (~66 lines: the loop's 'addiu t0,t0,0x10' / 'move t1,zero' / three 'sllv v1,v1,t1' / 'slti v0,t1,24'); (b) the adsr read-modify-write temps in the 0x20, 0x40 and 0x100 arms (~24 lines, retail keeps the loaded word in a0 and the AND result in a fresh v1, the body coalesces the sum into the AND's register); (c) a NEW one no earlier note named: the loop's a2 giv is t0+8 in retail and t1+8 in the body, and the post-loop reload of g_pSoundSpuRegisters lands in t0 in retail (the register the dying voice pointer frees) against v1 in the body (~10 lines) - a consequence of (a), so it closes with it. Fixing (b) alone lands about 99.2, so this function needs (a) to match and (a) is round 433's proof; do not re-enter on the arms alone.
 /*
 void func_8003E900(void) {
     SpuUnion* pSpu;
@@ -5405,6 +5406,8 @@ void func_8003E900(void) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E900);
+
+
 
 
 
