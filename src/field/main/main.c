@@ -548,6 +548,13 @@ extern FieldActorModelSlots g_FieldModelSlotScratch;
 //    `move a1,zero` in the func_801E742C delay slot) - round 589's fused-index result reached from the
 //    local side, so the two ends really are exclusive and the park's end (a0/a1 at the head) is the
 //    best available. The 20 lines are sched2 placement, not source.
+// ROUND 660 re-measured 93.38% / 428 bytes / 107 insns (retail's exact size and count, hand-out exact:
+// pSlots s7, pVector s2, clut s5, nRow s4, sprite base s0, pData s6, i s3, i*4 s1). The full 20-line diff
+// is exactly the three items above: the head trio (`addiu s4,s4,1` / `sw s2,32(sp)` / `addiu s2,s2,8`)
+// sitting after the outgoing-arg stores (`li 0x100` / `sw 0x14(sp)`) instead of right after the `lbu`, the
+// two jal delay slots holding pVector's giv increment and `nRow++` where retail has `pData++` and `i++`,
+// and the animId base through `$at` (symbol) where retail forms `addiu v1,s7,32` off pSlots.
+// try_flags on THIS body: gcc-2.7.2-cdk -O2 -G8 = 76.01, so the unit's Default preset is not the residual.
 /*
 void func_80077AB4(void) {
     FieldActorModelSlots* pSlots;
@@ -593,8 +600,10 @@ void func_80077AB4(void) {
         }
         HeapChangeCurrentUser(8, NULL);
     }
-}*/
+}
+*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077AB4);
+
 
 
 void FieldLoadAndCreateObjectModels(void) {
@@ -703,10 +712,22 @@ s32 func_80077E10(void) {
     }
     return -((FIELD_ACTORS[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) != 0);
 }*/
+// ROUND 660 re-measured 96.67% / 120 bytes / 30 insns (park intact, retail's exact size and count).
+// Three shapes measured, none a new best, all 120 bytes / 30 insns:
+// - if/else with the default in the THEN arm ('if (a != 1 || b != 0) result = 0; else result = -(compute);'):
+//   96.33, 16 differing lines. Its COMPUTE TAIL IS EXACT (negu v0,v0, no copy) because the else arm writes
+//   result straight into v0 - the first body to get the tail right - but each exit path carries its own
+//   'move v0,zero' (retail has one) and the guards take v1/v0.
+// - single-exit 'result = 0; if (a == 1 && b == 0) result = -(compute); return result;': 96.00, 20 lines.
+//   Reproduces retail's two delay slots, but result is handed $a0 (negu a0,v0 / move v0,a0).
+// - two separate 'if (...) return 0;' guards then the direct return: 96.33, 16 lines (guards v1/v0, two
+//   zero copies).
+// Diagnosis for the next lane: retail's entry block is load a0 / const v1 / zero v0 HELD across both guards
+// (its 'move v0,zero' is the first bne's delay slot and the second bnez slot is a nop), so the zero's pseudo
+// is allocated BEFORE the const and the load. Every cross-block result spelling hands it $a0; every direct
+// 'return 0' spelling duplicates the zero into both branch paths. The if/else body above already fixes the
+// tail, so the entire residual is that three-pseudo hand-out.
 INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077E10);
-
-
-
 
 
 
