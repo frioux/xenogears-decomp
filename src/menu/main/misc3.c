@@ -1610,25 +1610,41 @@ void MenuSetCellGridPanelState(u_char mode) {
 //   whose register gcc cannot justify - every spelling that reaches the same rtx (pOut local before
 //   or after the call, (u8*)outBuf, &outBuf[0], a volatile pointee) measures byte-identical, and any
 //   spelling that changes the rtx changes the argument instruction away from 'addiu a1,sp,40'.
+//  ROUND 709 park lane: re-measured 87.03 / 272 / 68 (retail 264 / 66). TWO new measurements:
+//   - retail's literal copy-loop emission (dest walk + dest limit + source walk: pDst/pSrc/pEnd with
+//     'while (pDst < pEnd) *pDst++ = *pSrc++;') is 79.76% / 280 bytes / 70 insns - it ADDS two frame
+//     words and still gives sp+40 $s0, two 'addu $16,$sp,40' and the same saved slot. Dead.
+//   - the single-pointer body ('pIn[j]' / 'pIn[j + 1]', no pInOdd) re-measures 86.17 / 252 / 63 and its
+//     register map settles the MECHANISM the earlier notes only guessed at: with only FOUR cross-call
+//     candidates left (inBuf $s3, pEntry $s2, offset $s1, sp+40 $s0) the frame address STILL wins a
+//     callee-saved home, over inBuf+1, which is the value that drops out. So the extra $s4 pair in the
+//     87.03 body is not what buys outBuf its register and freeing a candidate cannot give it back:
+//     gcc 2.6.0 allocates the frame address sp+40 as its own cross-call allocno unconditionally, where
+//     retail rematerialises it twice per row from reload. That agrees with the twin's round-687 reading
+//     (slus_006.64/system/temp3_b func_8001B970, same C, 91.57%, "not source-reachable from this
+//     direction"). No spelling of the two occurrences of 'outBuf' can change this: they are one rtx.
+//
+// PARKED 87.03% (272 bytes / 68 insns against retail's 264 / 66; frame 0x58 either way).
+// Only residual: gcc gives the frame address sp+40 (the out buffer) a callee-saved home, costing
+// the $s4 save/restore pair; retail rematerialises it twice per row and keeps only the four real
+// values (pEntry $s0, offset $s1, inBuf+1 $s2, inBuf $s3). Un-park and re-measure before trusting.
 /*
 void func_801CB184(void) {
     u8 inBuf[0x14];
     u8 outBuf[0x14];
     u8* pIn;
-    u8* pInOdd;
     StringEntry* pEntry;
     s32 offset;
     s32 j;
 
     pIn = inBuf;
-    pInOdd = inBuf + 1;
     pEntry = g_GameState.strings;
     offset = 0;
     if (offset < 0x26C) {
     row:
         for (j = 0; j < 0x14; j += 2) {
             pIn[j] = ((u8*)pEntry)[j];
-            pInOdd[j] = ((u8*)&g_GameState)[offset + j + 1];
+            pIn[j + 1] = ((u8*)&g_GameState)[offset + j + 1];
             if (((u8*)pEntry)[j] == 0 && ((u8*)&g_GameState)[offset + j + 1] == 0) {
                 break;
             }
@@ -1643,8 +1659,10 @@ void func_801CB184(void) {
             goto row;
         }
     }
-}*/
+}
+*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB184);
+
 
 
 
