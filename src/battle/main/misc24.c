@@ -246,6 +246,22 @@ s16 (*BattleGetAngleOffsetFunction(s32 arg0))(s16 angle, s16 divisor, s16 base) 
 // retail's 0). A constant's home is hoisted only ~9 insns above its first user (lever
 // h-constant-home-hoist-is-capped-at-nine-insns), retail's gap here is 14, so this is the scheduler's
 // RTL input and not source-reachable: parked again without a permuter run (below 99%, and 2 already spent).
+// Round 688: TWO NEW MEASUREMENTS break the def's home loose but move the residual to another store, so
+// the wall is the SCHEDULER's placement of a first-written -1 store, not the constant's hoist cap.
+// (a) the 0x98 store written at retail's own source slot (after commandCount = 0) AND a -1 statement
+// first gives 74.36 / 156 / 39 with the 0x98 store at retail's 14 and ONLY the def late (li v1,-1 at 6).
+// (b) that same body with the first statement's -1 going to a field a later statement overwrites with a
+// different value (blockTag = negOne; then blockTag = 0xFFFF;) is DELETED by cc1 - 156 / 39 - and the def
+// sinks back to 6, so a dead store cannot home the constant.
+// (c) the only shape measured that homes -1 at retail's slot 0 is a first-written -1 store that SURVIVES:
+// groundTriangleIndex = negOne; first + the 0x98 store at retail's slot gives li v1,-1 at 0, sh v1,152 at
+// 14 and sh v1,58 at 19 - retail's exact three rows - at 93.33 / 156 / 39, sole residual the same store
+// sunk to slot 8 (retail has it in the jr delay slot at 38).
+// (d) writing groundTriangleIndex = negOne twice (first and last) keeps BOTH stores (cc1 does not merge two
+// identical -1 stores to one address) = 97.44 / 160 / 40 with every other row retail's, i.e. 4 bytes over
+// retail and unlinkable. So the sink of a first-written -1 store to slot 8 is the whole remaining obstacle:
+// every first-written -1 store lands at slot 8, and retail has no store there, so its home must come from
+// an RTL artifact no spelling reproduces. Best remains the 94.87 body below.
 /*
 void func_800AA898(BattleActor *pActor, s32 arg1, s32 arg2, s32 arg3) {
     s16 negOne = -1;
