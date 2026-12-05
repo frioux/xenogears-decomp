@@ -394,6 +394,15 @@ extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
 // 168 - it does stop gcc sinking the vy load, and rotates the whole map with it); and an
 // empty do-while between the material call and `pActor = g_FieldScriptVMCurActor;`
 // (76.94 / 676 / 169 - it does push the reload out of the jal slot, and pays two for it).
+// Round 711: re-measured un-parked 82.51% / 656 bytes / 164 insns (177 differing lines, the a0/a1 mirror), unchanged.
+// NEW datapoint on the CALL SITE, which is where the 8 bytes live: this body emits 'lw $4,g_FieldScriptVMCurActor' TWICE
+// around the jal - the pre-call argument and the post-call reload - and both land in $4 (= $a0), so both are maspsx
+// two-insn macros sharing $at and the second one's lui FILLS the jal delay slot (see build/src/field/main/misc6.c.s:
+// 'lw $4,sym / jal / lw $4,sym / #nop'). Retail's post-call reload is $a1 ('lui a1 / lw a1' AFTER a plain nop slot), so
+// retail cannot fill the slot and that is the whole 4-byte/2-insn gap plus the mirror. Measured dead in round 711:
+// splitting the call result into an 's32 nMaterial' local stored through the global before 'pActor = g_FieldScriptVMCurActor'
+// - byte-identical (82.51 / 656 / 164), the reload pseudo still coalesces with the argument. The lever is the one below
+// (v0/a0 coalescing of a post-call reload with its own call argument), and three rounds of shapes have not moved it.
 /*
 void func_8009E574(s32 nX, s32 nY) {
     VECTOR normals[4];
@@ -455,6 +464,8 @@ void func_8009E574(s32 nX, s32 nY) {
     pActor->scriptFlags.flags = (pActor->scriptFlags.flags & ~0x40000) | 0x400000;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009E574);
+
+
 
 
 
@@ -953,6 +964,15 @@ int FieldCharacterIdToPartyId(int characterId) {
 // retail's return-0 lives in $v0, which pushes CurActor to $a0, the angle and the rotation to
 // $a1, and retail's `move v1,a1` then fills the CurActor load-delay slot where this body emits
 // a `nop` (that copy and the missing `set v0,0` are the 2 insns). The park below is still best.
+// Round 711: best is still 90.86% (316 / 324 bytes, 79 / 81 insns). Re-measured un-parked: 90.86 / 316 / 79, unchanged.
+// NEW datapoint: two 'return 0' statements (one closing the if body, one after it) reach 320 bytes / 80 insns but
+// 90.25% - cc1 gives the second return its own block and closes it with an explicit 'j' that puts the third 'sh' in
+// the j delay slot, where retail has no j. Retail's TWO 'addu v0,zero,zero' (the entry bne delay slot AND the head of
+// the if/else join block, BEFORE the CurActor load) is the lever 'v0-held-by-a-return-constant shape is parked, not
+// spelling-fixable' (h-sched2-is-on-so-order-is-the-schedulers-not-the-sources): cc1 emits a 'return CONST' set in the
+// exit block AFTER the stores, and retail's entry delay-slot copy is reorg duplicating it. That set owning $v0 is what
+// pushes CurActor to $a0 and the rotation to $a1 with the 'move v1,a1' load-delay fill, so all three residuals are
+// that one fact. No permuter run: below 99%.
 /*
 s32 func_8009FA54(s32 nInstructionOffset) {
     s32 nOffset;
@@ -993,6 +1013,8 @@ s32 func_8009FA54(s32 nInstructionOffset) {
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009FA54);
+
+
 
 
 
