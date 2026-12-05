@@ -342,6 +342,13 @@ void BattleFreeWdsEntry(void) {
 // local) against retail's 1. Drop the pointer local and nothing hoists at all (94.02 / 392). So the 4-byte deficit
 // IS the dead constant: no source shape in this body produces an invariant 0xFFFF0000, and without it the hoist
 // ranking lands one register and one instruction elsewhere. Parked as a compiler residual.
+// ROUND r688-b35: re-measured the parked body at 94.50% / 400 bytes / 100 insns (retail 404 / 101) - the note above is current.
+// ONE MEASUREMENT THIS ROUND CLOSED THE DEAD-CONSTANT ROUTE: putting the mask on the LEFT,
+// 'while ((0xFFFF0000 & (SoundGetPendingSpuCommandType(0) << 16)) != 0)', DOES make loop.c hoist lui 0xffff
+// into a callee-saved register exactly as retail's dead s5 - but cc1 2.7.2-cdk, 2.6.0 and plain 2.7.2 all KEEP
+// the 'and v0,v0,sN' (408 bytes / 102 insns, 91.76% under the unit preset, 88.93 / 88.83 under the other two).
+// So retail's AND was folded away AFTER the constant was hoisted: the constant can be produced from source here,
+// the fold cannot, and 101 insns stays out of reach. Parked as a compiler residual.
 /*
 SoundFile *func_800C0FAC(SoundArchiveBuffer *pBuffer) {
     SVEC2 sv[2];
@@ -391,6 +398,8 @@ SoundFile *func_800C0FAC(SoundArchiveBuffer *pBuffer) {
     return pSeds;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C0FAC);
+
+
 
 
 
