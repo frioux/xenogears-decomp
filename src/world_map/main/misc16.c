@@ -398,6 +398,12 @@ extern s32 func_800987AC(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, World
 // So size and score stay anti-correlated across every shape measured in seven rounds: 257 / 258 / 260 / 261
 // are reachable at 87.14 / - / 89.71 / 85.90 and only three spellings have ever reached retails exact 259 /
 // 1036 (81.45, 78.47, 74.88). The park stays the best body. Four scored runs, no new best, STOP RULE.
+// ROUND 691 (park lane) re-measured the round-682 body: 89.71% / 1040 bytes / 260 insns (retail 1036 / 259),
+// 180 differing lines, identical to rounds 664 and 682. lever.py class j
+// (a-constant-address-pseudo-cannot-be-made-to-spill) already names THIS function and closes the residual from
+// C: the missing instruction is the 0xC0/0xB8 base derivation, and a symbol_ref or register-plus-constant pseudo
+// is rematerialised by reload rather than spilled, so retail's two spill slots (0x38/0x40) cannot be forced from
+// source. Below 99%, so no permuter run (the park-lane brief's STOP RULE after one lever lookup).
 /*
 void func_800983A0(WorldMapMisc16Struct* p) {
     u8* pScratch;
@@ -504,6 +510,8 @@ void func_800983A0(WorldMapMisc16Struct* p) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_800983A0);
+
+
 
 
 
