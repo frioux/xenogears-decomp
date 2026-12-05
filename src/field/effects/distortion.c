@@ -186,6 +186,31 @@ void FieldDistortionSetTarget(int t1, int t2, int t3, int t4, int t5, int t6, in
 //    park keeps the instruction-count-accurate one because objdiff's fuzzy number is
 //    documented non-monotone and 510 of 515 emitted instructions is the base that
 //    closes.
+INCLUDE_ASM("asm/field/nonmatchings/effects/distortion", FieldDistortionDraw);
+
+//    BEST ATTEMPT: 85.65% / 2024 bytes / 506 insns against retail's 2060 / 515,
+//    475 differing lines - the fewest lines ever measured here (was 489).
+//    ROUND 678: re-measured the live 510-insn body and FOUND TWO WRONG STORES, both
+//    fixed, then re-parked the variant with the better number.
+//    (a) The "finished and out of time" arm zeroed `delta1..delta6`; retail zeroes
+//    `v1..v6` (offsets 0x8..0x1C, descending) and leaves the deltas alone. The
+//    parked bodies since round 643 had the wrong six fields.
+//    (b) `unk3C` is read with `lhu` in retail and `lh` here, so the source read it as
+//    an unsigned halfword: `(u_short)g_FieldEffects.distortion.unk3C + angle6`.
+//    With (a)+(b) the `s32 lastIndex` body is 81.91% / 2040 bytes / 510 insns (545
+//    differing lines, was 557) and the inline-index body below is 85.65% / 2024 bytes
+//    / 506 insns / 475 differing lines, so the park is the inline one: it is the best
+//    number AND the fewest differing lines ever measured on this function (previous
+//    best 489 lines at 85.53%). The five instructions still missing are retail's
+//    spill traffic for the lastIndex INDEX and the row byte offset around the two
+//    inner-loop rsins: retail keeps lastIndex in stack slot 0x60 and reloads it after
+//    each `jal rsin` (`lw a2,112(sp)` then `sll v1,a2,2`), where any body that names
+//    `s32 lastIndex` gives it $s7 and emits 510 insns / 2040 bytes / 81.91% because
+//    the extra callee-saved live value pushes offsetY out of $s6.
+//    Verified against the objects, not the note: retail's prologue is 168 bytes with
+//    10 saves, retail's col==19 arm is `sll/addu/lw/sll/addu` off the stacked index
+//    (the *40 rescale), and mine in the 510 body does the same rescale off $s7, so
+//    the two bodies differ only in WHERE the index lives.
 /*
 void FieldDistortionDraw(void) {
     s32 angle1;
@@ -199,7 +224,6 @@ void FieldDistortionDraw(void) {
     s32 phase2;
     s32 offsetX;
     s32 offsetY;
-    s32 lastIndex;
     s32 row;
     s32 col;
     s32 i;
@@ -226,18 +250,18 @@ advance:
     } else if (g_FieldEffects.distortion.duration > 0) {
         goto advance;
     } else {
-        g_FieldEffects.distortion.delta6 = 0;
-        g_FieldEffects.distortion.delta5 = 0;
-        g_FieldEffects.distortion.delta4 = 0;
-        g_FieldEffects.distortion.delta3 = 0;
-        g_FieldEffects.distortion.delta2 = 0;
-        g_FieldEffects.distortion.delta1 = 0;
+        g_FieldEffects.distortion.v6 = 0;
+        g_FieldEffects.distortion.v5 = 0;
+        g_FieldEffects.distortion.v4 = 0;
+        g_FieldEffects.distortion.v3 = 0;
+        g_FieldEffects.distortion.v2 = 0;
+        g_FieldEffects.distortion.v1 = 0;
         g_FieldEffects.distortion.isActive = 0;
     }
 
     angle1 = (s16)(g_FieldEffects.distortion.v1 >> 16);
     angle6 = (s16)(g_FieldEffects.distortion.v6 >> 16);
-    angleY = g_FieldEffects.distortion.unk3C + angle6;
+    angleY = (u_short)g_FieldEffects.distortion.unk3C + angle6;
     angle5 = (s16)(g_FieldEffects.distortion.v5 >> 16);
     angle2 = (s16)(g_FieldEffects.distortion.v2 >> 16);
     angle3 = (s16)(g_FieldEffects.distortion.v3 >> 16);
@@ -248,7 +272,6 @@ advance:
 
     for (row = 14; row < 17; row++) {
         s32 offsetY = (rsin(phase1) * angle2) >> 12;
-        lastIndex = row * DISTORTION_GRID_ROWS + DISTORTION_GRID_ROWS - 1;
         phase1 += angle4;
         phase2 = g_FieldEffects.distortion.unk38;
 
@@ -264,7 +287,7 @@ advance:
                 pPrim->x2 = x;
                 pPrim->x0 = x;
                 if (col == DISTORTION_GRID_ROWS - 1) {
-                    pTmp = &DISTORTION_PRIM_BUFFER()[lastIndex];
+                    pTmp = &DISTORTION_PRIM_BUFFER()[row * DISTORTION_GRID_ROWS + DISTORTION_GRID_ROWS - 1];
                     pTmp->x3 = offsetX + 0x140;
                     pTmp->x1 = offsetX + 0x140;
                 }
@@ -296,7 +319,6 @@ advance:
 
     for (row = 0; row < 14; row++) {
         s32 offsetY = (rsin(phase1) * angle2) >> 12;
-        lastIndex = row * DISTORTION_GRID_ROWS + DISTORTION_GRID_ROWS - 1;
         phase1 += angle4;
         phase2 = g_FieldEffects.distortion.unk38;
 
@@ -337,7 +359,7 @@ advance:
                 pTmp->x2 = x;
                 pTmp->x0 = x;
                 if (col == DISTORTION_GRID_ROWS - 1) {
-                    pTmp = &DISTORTION_PRIM_BUFFER()[lastIndex];
+                    pTmp = &DISTORTION_PRIM_BUFFER()[row * DISTORTION_GRID_ROWS + DISTORTION_GRID_ROWS - 1];
                     pTmp->x3 = 0x140;
                     pTmp->x1 = 0x140;
                 }
@@ -356,8 +378,9 @@ advance:
     }
 
     addPrim(&g_FieldCurRenderContext->ot1[1], &g_FieldOtagPacket[g_FieldCurRenderContextIndex]);
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/effects/distortion", FieldDistortionDraw);
+}
+*/
+
 
 
 
