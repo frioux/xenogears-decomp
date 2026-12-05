@@ -33,6 +33,13 @@
 // uploaded to the rect above.
 #define MENU_GLYPH_TEXTURE_SIZE 0x1000
 
+// Render contexts every prim block holds a copy of each prim for; the copy drawn
+// is the one g_Menu->renderContext selects.
+#define MENU_RENDER_CONTEXT_COUNT 2
+
+// Cells one row of the menu glyph atlas holds, the length of D_801E9994.
+#define MENU_GLYPH_ATLAS_COLUMN_COUNT 21
+
 // Cell position in the menu glyph atlas: 21 cells per row, the row's y in
 // D_801E99E8.
 typedef struct {
@@ -62,7 +69,7 @@ void MenuInitializeCellQuadPrims(s32 index) {
     pBase = (u8*)g_Menu->pCellPrimBlocks[index];
     pY = &g_MenuCellPrimYs[index * 2];
     offset = 0xB0;
-    for (; i < 2; i++) {
+    for (; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         MenuInitializePolyFt4((POLY_FT4*)(pBase + i * 0x28));
         ((POLY_FT4*)(pBase + i * 0x28))->x0 = pX[0];
         ((POLY_FT4*)(pBase + i * 0x28))->y0 = pY[0];
@@ -108,7 +115,7 @@ void MenuInitializeCellLinePrims(s32 index) {
     pBase = (u8*)g_Menu->pCellPrimBlocks[index];
     pX = &g_MenuCellPrimXs[index * 2];
     pY = &g_MenuCellPrimYs[index * 2];
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         offA = i * 0x18 + 0x50;
         offB = i * 0x18 + 0x80;
         SetLineF3((LINE_F3*)(pBase + offA));
@@ -173,13 +180,14 @@ void MenuInitializeGlyphQuadPrims(void) {
     s32 i;
     s32 j;
 
-    for (i = 0, pCellX = D_801E9994, pCellY = D_801E99E8; i < 0x20; i++) {
+    for (i = 0, pCellX = D_801E9994, pCellY = D_801E99E8;
+         i < (s32)ARRAY_COUNT(g_Menu->pCellPrimBlocks); i++) {
         for (j = 0; j < 2; j++) {
             offsetTmp = (i * 2 + j) * 0x28;
             offset = offsetTmp;
             MenuInitializePolyFt4((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer));
-            row = i / 0x15;
-            col = i - row * 0x15;
+            row = i / MENU_GLYPH_ATLAS_COLUMN_COUNT;
+            col = i - row * MENU_GLYPH_ATLAS_COLUMN_COUNT;
             ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->x0 =
                 pCellX[col].coord + row * 8;
             ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->y0 = pCellY[row].coord;
@@ -223,7 +231,7 @@ void MenuInitializeSlotHighlightPrims(void) {
     u16* pX;
     s32 i;
 
-    for (i = 0, pX = D_801E99F0; i < 2; i++) {
+    for (i = 0, pX = D_801E99F0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         MenuInitializePolyFt4(&((MenuSlotQuads*)g_Menu->pPrimBuffer)->quads[i]);
         ((POLY_FT4*)(i * 0x28 + 0xA00 + (u32)g_Menu->pPrimBuffer))->x0 = pX[0];
         ((POLY_FT4*)(i * 0x28 + 0xA00 + (u32)g_Menu->pPrimBuffer))->y0 = D_801E99F8[0];
@@ -633,7 +641,7 @@ void MenuDrawSlotSprite(u8 arg0, u8* pArg1) {
     u8* pPrims;
     u32 offset;
 
-    offset = 0xA98 + arg0 * MENU_SLOT_PRIM_STRIDE;
+    offset = sizeof(MenuSlotQuads) + arg0 * MENU_SLOT_PRIM_STRIDE;
     pPrims = (u8*)(offset + (u32)g_Menu->pPrimBuffer);
     func_8002675C(g_Menu->resources, (pArg1 + arg0)[0x1C] + MENU_TEX_CHARACTER_PORTRAITS_SMALL, pPrims,
                   g_Menu->renderContext, g_MenuSlotSpriteX[arg0], g_MenuSlotSpriteY[arg0], 0x1000);
