@@ -871,6 +871,14 @@ extern FieldActorTable g_FieldActorTable __asm__("g_FieldActors");
 // insns) - one typed pointer local cannot be re-formed per loop. (c) the reorg `nop` at .L800A2EDC.
 // So the 4 missing instructions are (b) x2 + (c) + 1 more, all placement/CSE, not spelling.
 // PARKED 95.34% (1756 bytes / 439 insns, retail 1772 / 443; 150 differing lines). Six CLUT-arm `addu` destinations + loop 3's missing `lui/addiu` preheader + a reorg nop. See ROUND 687 above.
+// ROUND 695 re-measured this park unchanged: 95.34% / 1756 bytes / 439 insns / 150 differing lines (retail 1772 / 443), so the round-687 number is honest.
+// PERMUTER IS UNAVAILABLE ON THIS BODY: tools/scripts/permute.sh ... --minutes 3 prints 'Unable to compile
+// permuter/func_800A28D4/base.c' with seven 'conversion to non-scalar type requested' errors - the permuter's C
+// parser chokes on this unit's spellings (the FieldActorTable pointer view and the struct-typed cast sums), so
+// this 95% body cannot be searched by the permuter; do not re-run it.
+// twin_for.py reports NO TWIN for this function. The residual is the same six CLUT-arm 'addu' destinations,
+// loop 3's missing lui/addiu preheader and the reorg nop that rounds 640-687 measured; nothing in this lane moved
+// them, so treat the body as closed rather than one edit short.
 /*
 void func_800A28D4(void) {
     ActorData* pActor;
@@ -1000,6 +1008,8 @@ void func_800A28D4(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A28D4);
+
+
 
 
 
