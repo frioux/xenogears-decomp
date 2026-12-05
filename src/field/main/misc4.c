@@ -2325,6 +2325,18 @@ int FieldSetRangeByDelta(int* pCur, int* pNext, int n) {
 //   (b) one MORE value live across the three NormalClip calls (a live copy of the 5th parameter: SVECTOR* pOut = pRef;, used for the three pRef stores, the nRef expression and the FieldGetTrianglePlaneHeight argument) does NOT create the sixth spill slot: 92.59 / 1696 bytes / 424 insns / 265 lines. So the phantom at 0x50 is not simply 'retail has one more live value'.
 // CORRECTION to the note above: the uniform -8 slot shift is NOT the whole residual. Without the dead local the same body is 250 differing lines at frame 0x78, so the shift is worth ~32 lines and the remaining ~186 are the branch/register/scheduler items (early exit, fail block placement, mask side of the material test, prologue scratch) that no frame fix touches. Closing the phantom alone would not close this function.
 // Round 653 redo re-measured: 93.65% / 1692 bytes / 423 insns; every number in the notes above is current. NEW this round: the full sp-operand histogram of retail against this body is retail 0x10:1 0x28:4 0x30:4 0x38:3 0x40:4 0x48:5 with the hole at 0x50..0x57, and this body carries the SAME five values with the SAME access counts shifted +8, so no value is missing - the frame is a pure slot-origin difference and lever j/k's pad can only take the lowest expand slot in Default (re-measured last round: byte-identical when declared last). Retail's callee set is NormalClip x6 plus FieldGetTrianglePlaneHeight x1, both scalar returns, so the 0x50 hole is not a -fpcc-struct-return buffer either. Do not spend another round on the frame: the cross-jump shape (early exit block, fail block before the loop) has to close first for the frame to pay, and the notes above record every spelling tried for it.
+// Round 674 re-measured the park exactly: 93.65% / 1692 bytes / 423 insns / 218 differing
+// lines, frame 0x80 with the ten saves at 0x58..0x7C and both incoming stack args at
+// 0x90/0x94 - so the frame SIZE is right and the whole frame residual is the pad at 0x28
+// against retail's hole at 0x50. Two facts this round adds, so the next lane need not
+// re-derive them: (1) the PROLOGUE is already at retail's load count - the .s has four
+// vz loads in both objects (retail 'lw a3,8(t0) / lw a0,8(t1)' before the pRef->vx store
+// and 'lw v0,8(t0) / lw a2,8(t1)' after it; this body the same four), so the 'prologue
+// register scratch' item is register choice and instruction order, not a missing or extra
+// memory access; (2) the CONVERSION is not blocked by data: 'convertible.py field/main/misc4'
+// reports 7 convertible of 7 stubs (none BLOCKED) and config/field.yaml gives misc4 its own
+// '[0x9C, .rodata, main/misc4]', so the jtbl_8006FBAC switch is the unit's own table and a
+// C switch is layout-safe here - the blocker is this body, not the data.
 /*
 int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pRef, int nMode) {
     FieldWalkmeshTriangleRecord* pTri;
