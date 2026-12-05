@@ -772,6 +772,13 @@ void FieldUpdateFrame(void) {
 // which the two-return bodies show cc1 will not merge into the predecessor (two zero copies, 96.33).
 // Parked as a genuine blocker; second best is 0.34% away. The registered twin (FieldGetPlayerActorDirection,
 // field/main/misc7) is only a 0.60 loose match, no body to port.
+// ROUND 708 redo lane: un-parked and re-measured the 96.67 body (120 bytes / 30 insns = retail's exact size and count); it is still the best of the shapes measured this round. The residual is unchanged: retail allocates ONE zero (v0) across both guards (load1=a0, const=v1, load2=v1, tail negu v0,v0, first bne's delay slot 'move v0,zero', second 'nop'), ours folds 'result = 0' into the two exit paths (TWO zero copies, load1=v0, load2=v0). Measured this round, all 120 bytes / 30 insns, none a new best:
+// - an empty 'do { } while (0);' between the dead new_var and the if: BYTE-IDENTICAL to the park (96.67, same 14 differing lines) - a barrier governs scheduling, and this residual is a register tie (levers.md h-the-barrier-does-not-move-a-load-that-carries-its-own-register-tie), so that lever is closed here.
+// - nested 'if (a == 1) { if (b == 0) result = ...; }' with a result local: 96.00, 20 lines (result gets a0, tail 'negu a0,v0 / move v0,a0').
+// - the same nested shape + the dead new_var: 96.33, 18 lines.
+// - a guard block 'do { if (a != 1) break; if (b != 0) break; result = ...; } while (0); return result;': 96.00, 20 lines - the do/while note does NOT stop the constant 0 being propagated into the two break exits either.
+// Presets screened on this body: gcc-2.6.0 96.67, gcc-2.7.2-cdk 86.00, -G0 96.67 - the preset axis is closed, not the source.
+// The realistic spelling of this function ('if (a != 1) return 0; if (b != 0) return 0; return -(...);', no dead local) is 96.33; the park keeps the 96.67 dead-new_var body only because it is the higher number.
 /*
 s32 func_80077E10(void) {
     int new_var;
@@ -782,6 +789,8 @@ s32 func_80077E10(void) {
     return -((FIELD_ACTORS[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) != 0);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077E10);
+
+
 
 
 
