@@ -817,7 +817,6 @@ typedef struct {
 // (`pActor = pFieldActor->pActorData;` before the two stores) is WORSE - 94.38% / 195 differing lines.
 // (Retail's per-loop `lui/addiu` also rules out every 'hoist the base out' spelling: that pair is NOT in
 // retail once, it is in retail twice.)
-/*
 void func_800A28D4(void) {
     ActorData* pActor;
     FieldSpriteDataBlob* pSpriteDataBlob;
@@ -913,30 +912,27 @@ void func_800A28D4(void) {
         ppFieldActors = (FieldActor**)&g_FieldActors;
 
         for (i = 0; i < g_FieldActiveActorCount; i++) {
-            pFieldActor = &(*ppFieldActors)[i];
+            g_FieldScriptVMCurFieldActor = (FieldActor*)((u8*)*ppFieldActors + i * sizeof(FieldActor));
             g_FieldCurActorIndex = i;
-            g_FieldScriptVMCurFieldActor = pFieldActor;
-            g_FieldScriptVMCurActor = pFieldActor->pActorData;
+            g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
             offset = FieldScriptGetBytecodeOffset(i, 2);
             g_FieldScriptVMCurActor->scriptInstructionPointer = offset;
             if (SCRIPT_READ_U8(offset) == 0) {
                 g_FieldScriptVMCurActor->flags |= 0x4000000;
             }
 
-            pFieldActor = &(*ppFieldActors)[i];
+            g_FieldScriptVMCurFieldActor = (FieldActor*)((u8*)*ppFieldActors + i * sizeof(FieldActor));
             g_FieldCurActorIndex = i;
-            g_FieldScriptVMCurFieldActor = pFieldActor;
-            g_FieldScriptVMCurActor = pFieldActor->pActorData;
+            g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
             g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptGetBytecodeOffset(i, 0);
         }
 
         for (i = 0; i < g_FieldActiveActorCount; i++) {
-            pFieldActor = &(*ppFieldActors)[i];
+            g_FieldScriptVMCurFieldActor = (FieldActor*)((u8*)*ppFieldActors + i * sizeof(FieldActor));
             g_FieldCurActorIndex = i;
             g_FieldScriptSpritesBuilt = 0;
             g_FieldScriptVMScriptEndFlag = 0;
-            g_FieldScriptVMCurFieldActor = pFieldActor;
-            g_FieldScriptVMCurActor = pFieldActor->pActorData;
+            g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
             FieldScriptVMRun(0xFFFF);
 
             // The script chose no sprite of its own, so the actor takes the blob's first one.
@@ -947,8 +943,8 @@ void func_800A28D4(void) {
             }
         }
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A28D4);
+}
+
 
 
 
