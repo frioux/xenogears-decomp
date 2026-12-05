@@ -287,6 +287,19 @@ void BattleProjectShadowVerts(RenderRecord* pRecord, u8* pDst) {
 // would fix both halves at once; nothing written so far moves it off $t0.
 // Typed with WorkData* the same body measures 95.82 too (no change), so the park below is
 // in the realistic form; the caller BattleQueueNodePrims stays 100.00 either way.
+// Round 702 re-measured 95.82 / 220 bytes / 55 insns twice and put `-dl -dg` on the body,
+// which names the residual: local-alloc assigns the `lhu` polyCount value $v1 in the
+// preheader and holds it, so the cross-jumped cursor allocno cannot take $v1 and
+// global-alloc walks on to $t0 (its recorded preference is $a0, which the body's
+// `pNode + 4` store owns). Retail's polyCount is $a0 - `lhu a0,4(a0)`, the dying base - and
+// its cursor $v1. No source spelling selects that pair: the qty order and the
+// REG_ALLOC_ORDER walk do, and $a0 only reaches the `zero_extend` when $v1 is already taken.
+// Measured this round, all at 12 differing lines: giving the preheader its own cursor
+// variable (both values block-local qty) DOES hand it the dying $a0, but the two `sw` then
+// stop cross-jumping - 88.82 / 228 / 57. Moving the polyCount add, the pNodes assignment and
+// its store to any other preheader position is byte-identical at 95.82, so post-reload
+// scheduling owns that order. Five runs, no new best; report REGALLOC_TIE_VCURSOR.
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008BD70);
 /*
 void func_8008BD70(WorkData* pData, void* pPacket, void* pUnk, void* pVertices) {
     s32 i;
@@ -315,13 +328,8 @@ body:
 test:
     if (i != -1)
         goto body;
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008BD70);
-
-
-
-
-
+}
+*/
 void BattleInitWorkBlock(WorkBlock* pBlock, WorkData* pData) {
     s32 i;
     s32 j;
