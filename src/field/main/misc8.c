@@ -150,6 +150,13 @@ extern int rand(void);
 // (3) not retried: the flags statement orders (A/B/C/D) and both curTriNormal spellings are in the
 // two notes below, all measured 82.4-84.0 against this body's 85.56.
 // Permuter not run: the lane rule allows one only at 99% or better.
+// R68x lane: the 85.56 body re-measures 85.56 / 1228 / 307 (retail 1232 / 308), note not stale.
+// Preset settled again on the live body: Default -G0 85.56 (byte-identical score, gp irrelevant), cdk -G0 71.54.
+// Location of the deficit, read off the instruction diff: the curTriNormal triple is +1 (ours stores .vy
+// straight after its lw and needs a nop; retail keeps it in v1 and stores it after the .vz address
+// re-derivation, 6 insns to our 7), the walkmesh-loop preheader is -1 (retail's move s1,s2), and one more
+// -1 elsewhere. Not a source-order question any more: the mask constants' caller-saved hand-out and the
+// biv choice are the two remaining axes and both were measured in the notes below.
 /*
 void func_80080A74(int actorIndex) {
     ActorData* pActor;
@@ -294,6 +301,8 @@ void func_80080A74(int actorIndex) {
     } while (0);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80080A74);
+
+
 
 
 
