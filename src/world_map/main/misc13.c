@@ -565,6 +565,22 @@ void WorldMapFreeMode4AreaNameString(void) {
 // Dropping the do-while barrier leaves the global allocno SET identical (same 20) and only permutes the
 // order (84 moves up two places); the barrier scores better, so it stays. Earlier rounds' measurements of
 // statement order, constant locals, aliases, presets and the permuter all stand.
+// best 92.71% (380 bytes = retail's 380, 92 insns = retail's 92); residual is the allocator hand-out, see the notes above.
+// ROUND 670 (redo lane) re-measured this body LIVE: 92.71 / 380 bytes / 92 insns, 76 differing rows, and
+// confirmed the residual is one allocator rotation, not a spelling: retail homes fr,fg,fb in s0,t9,t8,
+// i in t7, j in t4, pOut in t5 (its 'move t5,a1' survives) and the OR accumulator in a0, so its a1 is free
+// for one mflo result (mflo a1) and v1 for another; this body puts fg in a0 (lbu a0,1(a3)), i in t8, j in
+// t7, keeps pOut threaded into a1 (no parm copy) and the accumulator in v1, and the six mult results then
+// run one t-register up (t6,t5,t4,t2,t0,s4 against retail's t6,a1,t2,t0,v1,s4). Retail also saves s3 and
+// never uses it, so its stream lost one callee-saved value in a late pass - not reachable from source.
+// Measured this round, all rejected: u8 fr/fg/fb locals BYTE-IDENTICAL to the s32 ones (92.71 / 380 / 92);
+// factors read straight from pFactors[0..2] (loop.c hoists them) 68.07 / 376 bytes / 92 insns - it drops
+// the frame to 0x20, moves pSrc to t9 and puts the three factor lbu's INSIDE the pixel loop; a top-scope
+// 'u16 out' accumulator with the mask term LAST and the store separate 85.71 / 368 bytes / 89 insns (the
+// same 89-insn family the round-616 'R term first' body fell into - the mask-first single expression is
+// load-bearing for retail's 92 insns); the do-while barrier moved to wrap only the store line (the rgb
+// bytes outside it) 70.71 / 404 bytes / 96 insns. The round-657 qty argument and every earlier measurement
+// stand, so this is parked at 92.71 with the body below.
 /*
 void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
     s32 i;
@@ -609,9 +625,10 @@ void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
             if (j < 0x100) goto scan;
         }
     }
-}
-*/
+}*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_800931D8);
+
+
 
 
 
