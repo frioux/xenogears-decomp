@@ -883,7 +883,8 @@ animLoopScan:
             flags = pSpriteData->flags_0xA8;
             counter = (((flags >> BATTLE_ANIM_COUNTER1_SHIFT) & BATTLE_ANIM_COUNTER_MASK) + 1) & BATTLE_ANIM_COUNTER_MASK;
             pSpriteData->animScriptWaitTimer += frames;
-            flags = (flags & BATTLE_ANIM_COUNTER1_MASK) | (counter << BATTLE_ANIM_COUNTER1_SHIFT);
+            flags &= BATTLE_ANIM_COUNTER1_MASK;
+            flags |= counter << BATTLE_ANIM_COUNTER1_SHIFT;
             pSpriteData->flags_0xA8 = flags;
             if (counter == 0) {
                 pSpriteData->flags_0xA8 = (flags & BATTLE_ANIM_COUNTER1_MASK) |
