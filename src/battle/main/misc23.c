@@ -801,6 +801,32 @@ void BattleUploadAndFreeImageResources(void) {
 // texY, texZ and rowBase in s1/s5/s0/s2/s3/s6 and homes only pEntry (0x10) and numSections (0x18).
 // Retail loads texX/texY/texZ in the ENTRY block (0x70BC-0x70C4) but narrows them in the loop preheader
 // (0x7188), so those loads are not a loop.c hoist and no spelling tried so far reaches them.
+// ROUND 680 (redo): the body below is still the best-measured (72.07% / 2268 / 567 / frame 0x140), but
+// the round found the frame and the stack map retail uses, which every earlier round missed. Three
+// variants, one compile each, all from the parked body:
+// 1. PARKED BODY: 72.07 / 2268 / 567 / frame 0x140.
+// 2. numSections as s32 plus an s16 truncation local (`nSections = numSections;` used by the
+//    `if (nSections > 0)` and the HeapAlloc size): 72.02 / 2268 / 567 / frame 0x138. The EVIDENCE for
+//    s32 is retail's tail, all three uses truncating a WORD home to 16 bits: `lhu 0x18(sp); sh 0xA`
+//    for the field store, `lw 0x18(sp); sll16; sra16; blez` for the test, and `sll $a0,$v0,4` reusing
+//    that truncated value as the allocation size. That is why s16-in-the-signature reads 2 insns long
+//    on the tail: gcc CSEs `numSections > 0` with the just-stored field and drops the truncation.
+// 3. (2) + the point loop naming the vector with `pVector = &pEntry->pVectors[i];` per i instead of
+//    the live `pVectors` local: 71.45 / 2268 / 567 / FRAME 0x130 AND RETAIL'S PARAM LAYOUT. The
+//    evidence is retail's i loop, which loads `lw $a3,0x14(pEntry)` once per i (0x731C) and walks it
+//    with two pointers at +0/+4 under the j loop, so pVectors is NOT live past the vx loop; our
+//    `pVectors` local is the extra callee-saved pseudo that costs the frame slot and the rowBase
+//    spill. With (2)+(3) the frame is retail's 0x130 and every stack slot lands where retail's does
+//    except that numSections takes a register instead of retail's 0x18 word home, shifting the 12
+//    param homes to 0x18..0x70. The score is 0.6 lower only because the remaining ~820 differing
+//    lines are REGISTER RENAMES: retail's entry block is `lw s0,0x140 / lw s2,0x144 / lw s3,0x148`
+//    (texX/texY/texZ into saved regs) + `move s6,a2` rowBase + `move s5,a3` scale, while ours assigns
+//    s0=texZ, s1=pData, s2=pCur, s3=pPoints, s4=scale, s5=rowBase, s6=pPointData, fp=pCount. Same ten
+//    saved registers, different assignment; (2)+(3) is the better base to continue from even though
+//    its fuzzy number is 0.6 lower (objdiff's percentage is not monotone in the delta - judge by the
+//    stack map). Both variants are 2 instructions short of retail's 569, in the tail.
+// Also measured and WORSE: `pEntry->pVectors[i].vx` written inline in the j loop with no per-i local
+// (62.47 / 2284 / 571) - loop.c does not hoist the field read, so it becomes three loads per j.
 /*
 void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
                    s16 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
