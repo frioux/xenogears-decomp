@@ -1099,6 +1099,11 @@ extern s32 g_BattleCursor1Step;
 extern s32 g_BattleCursor1Offset;
 extern s32 g_BattleSlot0TextColor;
 extern s32 g_BattleSlot1TextColor;
+// Second declaration of the two step globals so that the read-back of the value
+// a cursor block just stored is not forwarded away. Same symbol, so the reloc
+// and the link are unchanged.
+extern s32 g_BattleCursor0StepReadback[] __asm__("g_BattleCursor0Step");
+extern s32 g_BattleCursor1StepReadback[] __asm__("g_BattleCursor1Step");
 
 void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade);
 s32 BattleTestSlotBit(s32 slot);
@@ -1129,6 +1134,40 @@ ROUND 682 PARK 87.52% / 1496 bytes / 374 insns (retail 1500 / 375) - ONE INSTRUC
    block passes (abs(step) << 6) / 0x24, NOT the 0x24 - abs form of the first; D_800912E0 is two 8-byte s16
    quads {1,-1,2,36} / {-1,-2,1,-36} indexed by `g_BattleCursorNStep >= 0`; the function takes no parameters.
 */
+// ROUND 691 PARK 88.98% / 1512 bytes / 378 insns (retail 1500 / 375) - the read-back is FOUND, the body is 3 over.
+//    WHAT CHANGED: the two-cursor decay blocks' `sw Step / lw Step / sw Offset` read-back (round 536/633/682 called
+//    it unreachable) IS reachable, with the repo's own round-444/519/640 lever: a second declaration of the SAME
+//    symbol as an ARRAY with an `__asm__` label, so the load is a `(mem (symbol_ref))` cse cannot forward and the
+//    reloc still names g_BattleCursor0Step (the link is unchanged). `extern s32 g_BattleCursor0StepReadback[]
+//    __asm__("g_BattleCursor0Step");` + `g_BattleCursor0Offset = g_BattleCursor0StepReadback[0];` gives retail's
+//    `lui v0,%hi / lw v0,%lo(v0)` after the `$at`-expanded store: 87.49/1496/374 -> 88.98/1512/378, and the stream
+//    now contains BOTH of retail's missing loads. A cc1 probe confirms why a plain spelling cannot: at -O2 cc1
+//    forwards a load of a just-stored symbol (it is the DECL that differs, not the address), so only a second
+//    declaration produces the load.
+//    THE BARRIER ALSO GIVES RETAIL'S ORDER (measured, 88.15/1520/380): `g_BattleCursor0Step = step;
+//    do { } while (0); step = g_BattleCursor0StepReadback[0]; g_BattleCursor0Step = step;
+//    g_BattleCursor0Offset = step;` emits retail's EXACT `sw Step / lw Step / sw Step / sw Offset` in that order -
+//    without the barrier the load is hoisted above the first store. That body is instruction-complete against
+//    retail's decay blocks and is +5 instructions, so the next round should start from IT and hunt the +5, not from
+//    this one. Case order and the four globals are exact there; only registers differ (see RESIDUAL).
+//    RESIDUAL on this 378 body, accounted exactly (+3): (1) +4 - each cursor's offset global is still read TWICE
+//    (once for the abs, once as arg3). Retail loads it ONCE and passes that register to the call. Measured: giving
+//    it a source local (`offset = g_BattleCursor0Offset; step = offset; if (step < 0) step = -step;` ... arg3 =
+//    `offset`) drops the second load and reproduces retail's `bgez a3 / addu v1,a3,zero / negu v1,v1` shape, and
+//    lands 1508/377 at 85.78 with the read-back in place - a LOWER fuzzy despite one less instruction (the usual
+//    non-monotone), so it was not parked. (2) +2 - the 0x38E38E39 magic is materialised once per cursor block
+//    (`li s2,%hi` + `ori s2` twice) where retail materialises it once and keeps it in s2 across all the calls.
+//    (3) +1 - `range` (0x24) likewise: retail's single `ori s3,zero,0x24`, ours `li s3,0x24` per block. Both
+//    constants are rematerialised rather than kept live between blocks even though s2 and s3 are saved, and
+//    dividing by the `range` local instead of the literal is 82.30 (measured, round 633) - the pair is the wall.
+//    ALSO MEASURED THIS ROUND, do not re-run: presets are settled (try_flags.sh: Default 87.49, gcc-2.6.0 85.57,
+//    gcc-2.7.2-cdk 80.41 on the pre-alias body, so Default is right); the decay block's delta-in-$a1 vs retail's
+//    $v1 and the `blez`-vs-`bgtz` polarity survive every spelling (round 633 again); a pointer local for the step
+//    global was not tried and is not needed now that the alias works.
+//    FACTS (still true): the offset table is indexed at the use, D_800912E0[sign].indexDeltaN; the second call of
+//    each cursor block passes (abs(step) << 6) / 0x24, NOT the 0x24 - abs form of the first; D_800912E0 is two
+//    8-byte s16 quads {1,-1,2,36} / {-1,-2,1,-36} indexed by `g_BattleCursorNStep >= 0`; the function takes no
+//    parameters; the six decay blocks, the 3rd/4th calls and the HUD tail are exact.
 /*
 void func_8007F258(void) {
     POLY_FT4* pPkt;
@@ -1157,7 +1196,7 @@ void func_8007F258(void) {
             step = 0x24;
         }
         g_BattleCursor0Step = step;
-        g_BattleCursor0Offset = g_BattleCursor0Step;
+        g_BattleCursor0Offset = g_BattleCursor0StepReadback[0];
     }
     delta = g_BattlePrevCursorIndex1 - g_BattleCursorIndex1;
     if (delta != 0) {
@@ -1175,7 +1214,7 @@ void func_8007F258(void) {
             step = 0x24;
         }
         g_BattleCursor1Step = step;
-        g_BattleCursor1Offset = g_BattleCursor1Step;
+        g_BattleCursor1Offset = g_BattleCursor1StepReadback[0];
     }
 
     step = g_BattleCursor0Step;
@@ -1271,9 +1310,10 @@ void func_8007F258(void) {
     }
     BattleByteRegTestReg((u8*)g_BattleEntries[g_BattleCursorIndex1][2]);
     BattleSetTextColor(0);
-}
-*/
+}*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007F258);
+
+
 
 
 // PARKED 86.78% / 1500 bytes / 375 insns - EXACTLY retail's size (round 545, Default).
