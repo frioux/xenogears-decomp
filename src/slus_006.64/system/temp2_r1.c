@@ -27,41 +27,48 @@ typedef struct {
     s16 unk34A;        // 0x34A
 } Temp2RenderBlock; // Size: 0x34C
 
-// PARKED 98.46% / 812 bytes / 203 insns against retail's 808 / 202 (round 660, re-measured
-// live twice; best of seven measured bodies). Unit preset XenoGraphicsLibrary =
-// gcc-2.6.0-psx -O2 -G8, --expand-div.
-// THE RESIDUAL IS ONE reload DECISION. Retail reads both narrow stores out of memory with a
-// HImode load - `lhu v1,0x70(sp)` (width, the `sw a0,0x70(sp)` parameter spill) and
-// `lhu v1,0xB8(sp)` (arg7, straight from its incoming home) - where 2.6.0 reloads both
-// SImode (`lw`), and the width `lw` then needs a load-delay `nop`: that nop is the +1 insn
-// and the +4 bytes. levers.md records this wall twice from other units
-// (a-word-store-read-as-a-halfword..., a-byte-store-of-a-spilled-parameter...): it is reload's
-// alter_subreg fold of an HImode subreg of a spilled SImode pseudo, and no source spelling has
-// reached it. The SAME body under gcc-2.7.2-psx does produce the lhu pair (frame 0xA0, 202
-// insns, 808 bytes) but then spells the three pVec->vx/vy/vz loads `lw` where retail narrows
-// them (99.01%), so neither compiler matches; do not re-screen 2.7.2-cdk (91.17), 2.6.0 -G0 or
-// 2.6.0 -O3 (both 98.46 here).
-// MEASURED DEAD, do not repeat: the 0x336-first statement order (retail's emitted store order)
-// 97.13 / 812 - the two `sh` match but the width reload still lands immediately before its
-// store, so the nop stays; %256-first (M,W,H,A) 95.20 / 808 - the delay slot IS filled and the
-// count is retail's, but height moves to s3 and the whole hand-out shifts; W,A,H,M 97.76;
-// H,A,W,M 97.12; `(u16)width` cast byte-identical; unk334 as u16 byte-identical; arg7 as
-// u16/s16 90.34 / 816 / 204 (cc1 copies the parameter into a fresh slot, frame 0xC0);
-// `u16 width` parameter 88.21 / 0xC0; `*(u16 *)&width` does give the lhu but re-lays the frame
-// to 0x98; volatile arg7 84.67 (a permuter suggestion); an s32 offset local around the 0x330
-// ternary 88.99.
-// Open, independent of the reload: the FT4 loop counter takes s1 here and s3 in retail (arg11
-// in s3 is dead by then in both), and retail's `move v0,s0` that starts height % 256 sits two
-// slots earlier. Permuter: one 4-minute run on the older 88.99 body found only an unshippable
-// volatile edit; none on this body (it is below the 99% bar).
+// A 16-bit argument passed as a 2-byte aggregate stays a MEM in gcc 2.6.0, so every use
+// reloads it narrow (`lhu`) instead of being hoisted into a SImode pseudo. That is the only
+// reason arg7 is wrapped here: it buys retail's `lhu v1,0xB8(sp)` for free (98.46 -> 98.85).
+// A plain `u16 arg7` does not work - assign_parms hoists it into a fresh slot, frame 0xC0.
+typedef struct {
+    u16 value;
+} Temp2HalfArg;
+
+// PARKED 98.85% / 812 bytes / 203 insns against retail's 808 / 202 (round 681; round 660 was
+// 98.46). Unit preset XenoGraphicsLibrary = gcc-2.6.0-psx -O2 -G8, --expand-div.
+// THE RESIDUAL IS ONE reload DECISION, the `lhu` of `width`: retail reads its own
+// `sw a0,0x70(sp)` spill back with a HImode load, i.e. reload's alter_subreg fold of an
+// HImode subreg of a SPILLED SImode pseudo, which 2.6.0 does not do (levers.md records the
+// same wall twice: a-word-store-read-as-a-halfword..., a-byte-store-of-a-spilled-parameter...).
+// Ours is `lw v1,0x70(sp)` plus a load-delay `nop`: that nop is the +1 insn and the +4 bytes.
+// The narrow read IS reachable - a 2-byte aggregate param or a `u16 width16` local both give
+// the `lhu` - but both change the entry store from retail's `sw a0,0x70(sp)` to `sh` (the
+// aggregate also costs an `sra a0,a0,0x10`, 204 insns), so no spelling has produced `sw` + `lhu`
+// together. The same body under gcc-2.7.2-psx does produce the lhu pair (frame 0xA0, 202 insns)
+// but then spells the three pVec->vx/vy/vz loads `lw` where retail narrows them (99.01%), so
+// neither compiler matches; do not re-screen 2.7.2-cdk (91.17), 2.6.0 -G0 or 2.6.0 -O3 (98.46).
+// MEASURED DEAD, do not repeat: the 0x336-first statement order 97.13 / 812 and its aggregate
+// form 96.61 - the width reload still lands immediately before its store, so the delay slot
+// stays a nop; %256-first (M,W,H,A) 95.20 / 808 - the slot IS filled and the count is retail's,
+// but height moves to s3 and the whole hand-out shifts; W,A,H,M 97.76; H,A,W,M 97.12;
+// `(u16)width` cast byte-identical; unk334 as u16 byte-identical; `u16 width` parameter 88.21 /
+// frame 0xC0; `*(u16 *)&width` gives the lhu but re-lays the frame to 0x98; `u16 width16` local
+// assigned first 98.16 / 812 / 203 (`sh` at the spill, nop stays); `Temp2HalfArg width` 97.54 /
+// 816 / 204; volatile arg7 84.67; an s32 offset local around the 0x330 ternary 88.99.
+// FIXED IN ROUND 681: the FT4 loop counter now takes retail's s3 - all four loops share one
+// index variable (`i`); with a separate `j` for the later loops the allocator gave `i` s1.
+// What is left besides the width load: retail's `move v0,s0` that starts height % 256 sits two
+// slots earlier (before the width load), a scheduler placement no statement order reached.
+// Permuter: a 4-minute run on the older 88.99 body found only an unshippable volatile edit;
+// none on this body (it is below the 99% bar).
 /*
 void* func_8002709C(s32 width, s32 height, s32 arg2, s32 arg3, s32 clutX,
-                    s32 clutY, s32 arg7, s32 arg8, VECTOR* pVec, u8* pColors,
+                    s32 clutY, Temp2HalfArg arg7, s32 arg8, VECTOR* pVec, u8* pColors,
                     u16 arg11, u16 arg12, u16 arg13) {
     DRAWENV env;
     Temp2RenderBlock* pBlock;
     s32 i;
-    s32 j;
 
     HeapChangeCurrentUser(4, 0);
     pBlock = HeapAlloc(sizeof(Temp2RenderBlock), 0);
@@ -84,7 +91,7 @@ void* func_8002709C(s32 width, s32 height, s32 arg2, s32 arg3, s32 clutX,
     }
     pBlock->unk334 = width;
     pBlock->unk336 = height;
-    pBlock->unk338 = arg7;
+    pBlock->unk338 = arg7.value;
     pBlock->unk33A = height % 256;
     for (i = 0; i < 16; i++) {
         SetPolyFT4(&pBlock->ft4[i]);
@@ -93,59 +100,58 @@ void* func_8002709C(s32 width, s32 height, s32 arg2, s32 arg3, s32 clutX,
     }
     if (pColors != NULL) {
         pBlock->unk344 = 1;
-        for (j = 0; j < 2; j++) {
-            SetPolyF4(&pBlock->f4[j]);
-            pBlock->f4[j].r0 = pColors[0];
-            pBlock->f4[j].g0 = pColors[1];
-            pBlock->f4[j].b0 = pColors[2];
-            pBlock->f4[j].x0 = 0;
-            pBlock->f4[j].y0 = 0;
-            pBlock->f4[j].x1 = 0x140;
-            pBlock->f4[j].y1 = 0;
-            pBlock->f4[j].x2 = 0;
-            pBlock->f4[j].x3 = 0x140;
+        for (i = 0; i < 2; i++) {
+            SetPolyF4(&pBlock->f4[i]);
+            pBlock->f4[i].r0 = pColors[0];
+            pBlock->f4[i].g0 = pColors[1];
+            pBlock->f4[i].b0 = pColors[2];
+            pBlock->f4[i].x0 = 0;
+            pBlock->f4[i].y0 = 0;
+            pBlock->f4[i].x1 = 0x140;
+            pBlock->f4[i].y1 = 0;
+            pBlock->f4[i].x2 = 0;
+            pBlock->f4[i].x3 = 0x140;
         }
         pColors += 4;
-        for (j = 0; j < 2; j++) {
-            pBlock->g4[j].r0 = pColors[0];
-            pBlock->g4[j].g0 = pColors[1];
-            pBlock->g4[j].b0 = pColors[2];
-            pBlock->g4[j].r1 = pColors[0];
-            pBlock->g4[j].g1 = pColors[1];
-            pBlock->g4[j].b1 = pColors[2];
+        for (i = 0; i < 2; i++) {
+            pBlock->g4[i].r0 = pColors[0];
+            pBlock->g4[i].g0 = pColors[1];
+            pBlock->g4[i].b0 = pColors[2];
+            pBlock->g4[i].r1 = pColors[0];
+            pBlock->g4[i].g1 = pColors[1];
+            pBlock->g4[i].b1 = pColors[2];
             pColors += 4;
-            pBlock->g4[j].r2 = pColors[0];
-            pBlock->g4[j].g2 = pColors[1];
-            pBlock->g4[j].b2 = pColors[2];
-            pBlock->g4[j].r3 = pColors[0];
-            pBlock->g4[j].g3 = pColors[1];
-            pBlock->g4[j].b3 = pColors[2];
+            pBlock->g4[i].r2 = pColors[0];
+            pBlock->g4[i].g2 = pColors[1];
+            pBlock->g4[i].b2 = pColors[2];
+            pBlock->g4[i].r3 = pColors[0];
+            pBlock->g4[i].g3 = pColors[1];
+            pBlock->g4[i].b3 = pColors[2];
             pColors -= 4;
-            SetPolyG4(&pBlock->g4[j]);
-            pBlock->g4[j].x0 = 0;
-            pBlock->g4[j].x1 = 0x140;
-            pBlock->g4[j].x2 = 0;
-            pBlock->g4[j].x3 = 0x140;
+            SetPolyG4(&pBlock->g4[i]);
+            pBlock->g4[i].x0 = 0;
+            pBlock->g4[i].x1 = 0x140;
+            pBlock->g4[i].x2 = 0;
+            pBlock->g4[i].x3 = 0x140;
         }
         pColors += 4;
-        for (j = 2; j < 4; j++) {
-            SetPolyF4(&pBlock->f4[j]);
-            pBlock->f4[j].r0 = pColors[0];
-            pBlock->f4[j].g0 = pColors[1];
-            pBlock->f4[j].b0 = pColors[2];
-            pBlock->f4[j].x0 = 0;
-            pBlock->f4[j].x1 = 0x140;
-            pBlock->f4[j].x2 = 0;
-            pBlock->f4[j].y2 = 0xF0;
-            pBlock->f4[j].x3 = 0x140;
-            pBlock->f4[j].y3 = 0xF0;
+        for (i = 2; i < 4; i++) {
+            SetPolyF4(&pBlock->f4[i]);
+            pBlock->f4[i].r0 = pColors[0];
+            pBlock->f4[i].g0 = pColors[1];
+            pBlock->f4[i].b0 = pColors[2];
+            pBlock->f4[i].x0 = 0;
+            pBlock->f4[i].x1 = 0x140;
+            pBlock->f4[i].x2 = 0;
+            pBlock->f4[i].y2 = 0xF0;
+            pBlock->f4[i].x3 = 0x140;
+            pBlock->f4[i].y3 = 0xF0;
         }
     } else {
         pBlock->unk344 = 0;
     }
     return pBlock;
-}
-*/
+}*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_r1", func_8002709C);
 
 
