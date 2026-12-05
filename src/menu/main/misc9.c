@@ -1756,6 +1756,22 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DD790);
 // mirrored (active, needsOpen) pair - itself a closed tie (round 631 arithmetic).
 // So misc9's C-able tables have no route in this unit: do not re-brief func_801DDF24, and not
 // func_801DBE54 on the same grounds, without a new idea that flips one of the two register pairs.
+// ROUND 700: un-parked, re-measured 94.87% / 888 bytes (= retail's exact size) / 170 differing
+// lines, so the round-499 body below is still the best ever measured; re-parked unchanged.
+// NOTHING NEW TO TRY, and the diff read this round confirms why: the whole 170 lines are the ONE
+// hand-out lever a-shared-const-argument-outranks-a-three-ref-byte-flag (its own entry says read it
+// as closed and park). Ours gives the shared SI const 1 the 9th callee-saved register ('li s7,0x1'
+// in the preheader) and therefore spills needsOpen to 0x38 and kind to 0x40 - 4 local slots, 112-byte
+// frame; retail rematerialises it as four 'ori t0,1', keeps needsOpen in $s5 and kind at 0x38 - 3
+// slots, 104-byte frame. Retail's $s0 also holds the 0x18 across calls 3 and 4 where ours
+// rematerialises it twice ('li t0,0x18'): a knock-on of the same hand-out, not a second residual.
+// ORDERING BLOCKER (unchanged, and this is why the function is worth nothing alone): this stub owns
+// jtbl_801C512C at +0x30 of the unit's splat-owned [0xFC, .rodata, main/misc9] range, and C .rodata
+// lands before asm .rodata, so converting it alone moves its table to +0x00 over func_801DBE54's
+// jtbl_801C50FC - check_bin.sh menu fails with every function at 100.00. func_801DBE54 is still an
+// INCLUDE_ASM stub in this tree and its own park is 99.84, so even the pair cannot land. Do not brief
+// func_801DDF24 again until func_801DBE54 is matched and committed (its conversion ALONE is
+// layout-exact - round 631 proved it with check_bin + culprit).
 /*
 void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     u8 active;
@@ -1854,6 +1870,8 @@ void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     MenuFreeArrowCursor(0);
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DDF24);
+
+
 
 
 
