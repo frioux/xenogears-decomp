@@ -1717,6 +1717,18 @@ extern volatile u16 g_WorldMapViewRotationYWords[] __asm__("g_WorldMapViewRotati
 //    four addPrim chains exact); every differing line is in the uv block or the prologue. No new lever tried: the
 //    untried item (3) above needs a spelling that hides uvFlip's value from combine while still emitting
 //    'ori t1,t1,0x3f00', and combine tracks it through the defining insn for every spelling tried so far.
+// ROUND 672 (redo lane, re-measured live at 87.81% first, 812 bytes / 203 insns = retail's exact size and count; same body, unchanged).
+// NEW MEASUREMENTS this round, do not re-derive: (a) the two OR updates written INLINE in the store statements
+// ('D[i+8] = D[i+0x30] = (uv |= 0x3F00);') are BYTE-IDENTICAL to the separate statements - object cmp is equal, so the
+// source position of an '|=' is not the knob (the embedded-assignment lever does not reach it here).
+// (b) 'uvFlip += 0x3F00;' (+= instead of |=) DOES defeat the fold: the pair-4 instruction becomes 'ori <uvFlip reg>,...'
+// sourced off the uvFlip register, i.e. retail's shape, BUT it costs one extra 'move' (a second copy of uv|0x80 kept live
+// for the pair-2 stores) so the body is 204 insns / 816 bytes and scores 87.29%; uv is still not killed in place at
+// pair 3 ('ori t3,a2,0x3f00' off the pre-OR register). So breaking the fold alone is NOT sufficient - the +1 insn it
+// costs cancels the rotation it buys. Untried: a spelling that both kills uv in place at pair 3 and sources pair 4 from
+// uvFlip without a copy; every combination measured so far trades one for the other.
+// Still the best 87.81% body below (uv/uvFlip |='s, one '(volatile s32*)&g_WorldMapPrimPacketIndex' read per pair, the
+// rotation angle read through the volatile array alias).
 /*
 void func_80073B04(void) {
     WorldMapProjectionScratch* pScratch;
@@ -1772,6 +1784,8 @@ void func_80073B04(void) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80073B04);
+
+
 
 
 
