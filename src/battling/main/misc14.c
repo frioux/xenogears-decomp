@@ -558,7 +558,7 @@ typedef struct {
 //    'move t1,a0' hop (pSrc still merges) but adds a nop: retail's exact 592 / 148 at 94.19%.
 // So retail's 'addu s1,s0,zero' sits after the HeapAlloc return yet must cross a call, and there is no call
 // after it: the position residual is now closed in BOTH directions rather than only one. Park 97.55 / 588 stands.
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B13C);
+// Round 672 redo: un-parked and re-measured 97.55% / 588 bytes / 147 insns (retail 592 / 148) - park unchanged, diff identical to rounds 651/671. Two shapes newly measured: (1) BOTH declaration-time locals taken off the parm ('u8 *pBase = pScript;' plus 'Misc14AnimCfg *pCfg = (Misc14AnimCfg *)pScript;', loop 2 summing off pBase) is 95.51 / 588 / 147: combine_regs merges the two copies into one pseudo, the parm then dies straight into 'move s0,a0', so retail's entry hop cannot come from two declaration-time copies of the parameter; (2) the declaration ORDER of pCfg and pNodes is a no-op - pNodes first re-measures the same 97.55 / 588 / 147. Park stands.
 /*
 void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
     Misc14AnimCfg *pCfg = (Misc14AnimCfg *)pScript;
@@ -643,6 +643,9 @@ void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
     }
     BattleResetPartAnim(pAnim);
 }*/
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B13C);
+
+
 
 
 
