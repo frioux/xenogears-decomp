@@ -937,6 +937,12 @@ done:
 //     reachable by hoisting.
 //   - a "do { } while (0);" barrier between the y statement and the BattleSetPolyFT4RectH13 call, the depot's
 //     block-boundary lever: WORSE, 91.25 / 424 / 44 differing lines - it rotates the whole saved set.
+// PARKED 95.45%, 424 bytes / 106 insns = retail's EXACT size (round 706 redo: un-parked, re-measured 95.45, body unchanged from round 700's). Residuals are still exactly two, both unchanged: (1) the callee-saved mirror - retail holds arg1 in s3 and arg1%2 in s4, this body the other way round (s3/%2, s4/arg1) in every use; (2) 'andi a1,s2,0xfffc' one slot early and 'sll s1,s1,0x3' two slots late, i.e. retail emits the arg3 chain + the q*15<<3 shift before the andi group and this body emits the arg2 mask first. Read the .size: 106 insns, 424 bytes, so no instruction is missing.
+// Measured this round (all rejected, all at 424 bytes):
+// - 'n = arg1; q = n / 2; r = n % 2;' (a copy feeding only the div/mod, so it cannot stretch any other use): BYTE-IDENTICAL 95.45 / 32 differing lines - the copy is coalesced, same as the round-700 'u32 step = arg1;' result.
+// - a one-iteration 'do { } while (0);' barrier between 'r = arg1 % 2;' and the func_80076D58 call (the seam rounds 626/660/697 did not try): 73.41 / 424 / 80 differing lines - it rotates the entire saved set, so the entry block's statement split is not the knob either.
+// - declaration order with 'RECT rect;' declared first: BYTE-IDENTICAL 95.45 / 32 lines.
+// Nothing left in the spelling space; the two residuals are one problem (the tail order proves the RTL is not identical to retail's, and no probed spelling changes it). Do not re-brief without a new allocator idea. Presets (round 636): 2.6.0 99.23 (unit cannot switch), cdk 89.0.
 /*
 s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     s32 y;
@@ -969,6 +975,8 @@ s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     return arg1 + 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086028);
+
+
 
 
 
