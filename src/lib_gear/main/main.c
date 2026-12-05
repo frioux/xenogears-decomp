@@ -5491,6 +5491,24 @@ extern s32 g_LibGearMeshSlot;
 // `while` with `i++` between `pWad`/`pEntry`'s bumps; `pCur += 10` must be the first statement
 // inside the numModelListEntries test.
 // levers.md: a-byte-store-of-a-spilled-parameter-reloads-wide, round 668 counter-case note.
+// Round 677 (park lane): re-measured 99.86% / 2280 bytes / 570 insns (the note's number is
+// live, not stale) and the 4 remaining lines are the one construct below. Three new facts:
+// (a) RETAIL'S `lbu 0x50(sp)` IS A BYTE-0 READ: 0x50 is the home slot of `sw a0,0x50(sp)`
+//     (modelIndex), untouched between its last word use and this store, so the byte retail
+//     loads is the MSB of the spilled word - i.e. a genuine `(subreg:QI (mem:SI))` byte-0
+//     access, not a truncation (a truncation reads 0x53). That is why no cast/`u8` local can
+//     ever produce it: gcc's lowpart of an SImode MEM on big-endian is byte 3.
+// (b) THE ROUND-664 1-BYTE-AGGREGATE LEVER DOES NOT EXTEND TO A 4-BYTE ONE. Measured: a
+//     `typedef union { s32 index; u8 byte; }` first parameter keeps nominal_mode ==
+//     passed_mode == SImode, so gcc gives it a register pseudo, not a MEM - the entry is
+//     still `sw a0,0x50(sp)` and the frame still 208, but `modelIndex.byte` reloads wide
+//     (`lw t0,80(sp)` + load-delay nop). With retail's store order back (0x22/0x34/0x20)
+//     that body is 99.47% / 2284 / 571 - the ordering half of the residual is reachable,
+//     the width half is not.
+// (c) Fourth permuter run from this body: 3 min, 969 iterations, base 230, best 230, NONE
+//     (the base is 230 now against 364/803 on the pre-668 bodies - the body is the issue).
+// Verdict: park. The remaining 4 bytes are a byte-0 read no source spelling reaches without
+// taking modelIndex's address (which re-lays the whole frame, 98.72%).
 /*
 void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive* pArchive, u16 offsetX, u16 offsetY, u16 offsetZ, u16 offsetW, SVECTOR* pPosition) {
     Model* pModel;
@@ -5725,9 +5743,10 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     } else {
         pModel->pModelFile = NULL;
     }
-}
-*/
+}*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E742C);
+
+
 
 
 
