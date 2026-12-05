@@ -4495,7 +4495,7 @@ void LibGearPlayAnimationScript(Model* pModel, Temp7* pEntry, s32 arg2) {
 // last compare is what an unknown type returns, and adding `return 2;` both shifts
 // this arm order (the type == 1 arm must be the else, so its body is emitted last)
 // and lets cc1 fill the unknown-type branch's delay slot with arm 2's pointer load.
-s32 func_801E5CD8(Model* pModel, s32 type) {
+s32 LibGearGetSoundBankId(Model* pModel, s32 type) {
     Temp8* pBank;
 
     if (type == 0) {

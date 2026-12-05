@@ -38,6 +38,7 @@ LibGearGetJointMatrix = 0x801E72CC;
 LibGearGetModelDistance = 0x801E6338;
 LibGearGetModelHeight = 0x801E8430;
 LibGearGetModelWidth = 0x801E8480;
+LibGearGetSoundBankId = 0x801E5CD8;
 LibGearInitializeColorEntry = 0x801E0698;
 LibGearInitializeJointObjectPool = 0x801DF5F4;
 LibGearInterpolateFall = 0x801E0938;
