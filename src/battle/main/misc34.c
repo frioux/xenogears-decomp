@@ -569,6 +569,8 @@ void BattleCreateSlotAnimationTask(SpriteData *pActor, s32 arg1) {
 // Residual is unchanged and still the (a)-(d) allocator contest above: the s0/s1 and s2/s3 mirrors plus the +0x10 / +7
 // pointer anchors. Not permuter-eligible below 99%.
 // ROUND 667 re-measured LIVE (un-parked, this exact body): 85.52% / 1228 bytes / 307 insns = retail's exact size and count, 331 differing lines. No new best found this round, so the body is unchanged and the residual stands where round 628/646 left it: the two same-valued pointer pairs (pSlot/walker, pSprite/anim-temp) are mirrored against retail's s2/s3 and s1/s0, plus the phase-2 +0x10 and phase-4 +7 pointer anchors. The -da/-dl/-dg dump for THIS body reads '31 regs to allocate: 84 88 131 156 170 87 81 153 167 86 90 276 93 289 279 89 83 80 ...', i.e. nine callee-saved slots and twenty call-clobbered ones in the contest, and the four mirrored values sit at processing positions 1 (84) and 2 (88) - anim-temp and pSprite, which retail also puts in s0/s1 - so the mirror is confined to the pSlot/walker pair below them and the earlier declaration-order/init-order/live-range readings apply unchanged. Not permuter-eligible below 99%.
+// ROUND 687: 86.50% / 1228 bytes / 307 insns = retail's exact size and count, 265 differing lines (was 85.52 / 331 lines).\n// ONE CHANGE THIS ROUND WAS WORTH 1.0 POINT AND 66 DIFFERING LINES: the phase-4 condition anim id was written back into the\n// variable the phase-1 switch arm loads, so ONE allocno spanned the whole function; giving the tail its own local (condAnim)\n// splits that live range and lets the short phase-1 temp take its own register (round-587 lever 'a tail pointer written back\n// into an earlier variable defeats the whole hand-out'). Retail's phase-4 anim id lives in caller-saved a1 with no call\n// between its uses, which is the evidence the original had two variables there.\n// ALSO KEPT from this round: phase 3's sprite-table walker split into its own pSpriteSlots3 (85.52 -> 85.46 alone, i.e. it\n// costs 0.06 but moves phase 3's base into caller-saved v1 the way retail has it in a0; the two edits together are 86.50).\n// MEASURED DEAD THIS ROUND on the 86.50 body: phase 2's slot walker split into its own pSlot2 -> 86.21% / 1224 bytes / 306\n// insns, one instruction SHORT and unlinkable (the split loses the loop's own copy), so the shared pSlot stays.\n// Residual: the s0/s1 (pSprite vs anim-temp) and s2/s3 (pSlot vs sprite walker) mirrors are exact ties - equal refs and live\n// length in phase 1 - plus the phase-2 +0x10 and phase-4 +7 pointer anchors and phase 4's per-iteration base remat.\n
+/*
 void func_800BFE48(void) {
     BattleActorSlot *pSlot;
     SpriteData *pSprite;
@@ -729,7 +731,9 @@ void func_800BFE48(void) {
         }
         pSlot++;
     }
-}
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800BFE48);
+
 
 
 
