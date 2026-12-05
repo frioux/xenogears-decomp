@@ -489,6 +489,17 @@ void SpriteSetAnimFile(SpriteData* pSprite, SpriteAnimPackageFileHeader* pAnimPa
 //  (bb) the two arm locals block-scoped inside their case bodies (`case 1: { s32 offset; u8 group;`)
 //       so their pseudo numbers change: 62.84 / 744 / 186 - gcc then keeps the whole arm index at
 //       s32 and loses the tail merge; much worse. Do not re-try.
+// ROUND 700 (redo): re-measured 76.16% (672 / 168; retail 688 / 172) - the round-637 body is honest.
+//  (cc) THE ARMS READ RETAIL'S ENTRY COPY (`$a3`), NOT THE PARAMETER: retail's three switch chains are
+//       `addiu v0,a3,0x400`, `sll v0,a3,16` twice, i.e. they read the copied variable, while this body
+//       spells them `(s16)animId + K`. Rewriting both arm chains as `(s16)index + K` (the one spelling
+//       the notes never measured) LOSES the copy rather than fixing it: 75.60 / 668 / 167, and case 0
+//       becomes `addiu v0,a1,0x400` - so gcc's copy-propagation merges `index` and the parameter no
+//       matter which of the two the arms read, and the entry copy can only appear if something keeps
+//       them interfering. Combined with the in-place write `animId = (s16)animId + 0x400` the result is
+//       also 167 (the redefinition lands in v0 and frees a1 for index), so the two edits do not compose.
+//  (dd) preset screen: gcc-2.6.0-psx 74.5 (never measured before; cdk -O2 -G8 76.16 is still the best),
+//       so the unit's XenoGraphics preset is right and the residual is not a compiler choice.
 // The residual is unchanged and is the two per-arm copies (retail keeps index, group AND the arm
 // offset in three registers: `move a3,v0; move a0,v0`; our compile coalesces offset into index
 // because offset == index until the >= arm reassigns one of them).
@@ -592,6 +603,8 @@ void func_800223B0(SpriteData* pSpriteData, s32 animId) {
     *(u32*)((u8*)pSpriteData + 0x3C) = field0x3C;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/animation_scripts", func_800223B0);
+
+
 
 
 
