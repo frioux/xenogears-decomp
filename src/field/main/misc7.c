@@ -697,6 +697,21 @@ extern long FieldGetVec2Magnitude(long, long);
 // base=368 best=368, 3 min) found nothing, so this is not a spelling the permuter can reach.
 // What to try next: a second pseudo that survives coalescing (different width or a use that makes it
 // live separately) so loop.c turns it into a giv instead of a biv; nothing in this unit's C shows one.
+// ROUND 678 (this lane): re-measured the live body -> 99.24% / 1896 bytes / 474 insns (retail 1900 / 475),
+// so the number in the note above is live, not stale. THREE new measurements:
+//  - `walkmesh + 1 < g_FieldWalkmeshTriCount` on THIS (do-while-store) body: 1896 / 474, 98.44%, 145 lines -
+//    the do-while store change of round 602 killed the `+1` lever's size match that round 455 measured on
+//    the pre-602 body, so the two levers are mutually exclusive here (do not re-derive: it is worse).
+//  - `walkmesh + 1 <= g_FieldWalkmeshTriCount - 1` on this body: retail's EXACT 1900 bytes / 475 insns,
+//    98.84% / 108 differing lines - it does reproduce the preheader+latch a2 pair, but the `+1` giv takes
+//    $t1, the frame goes 0xC0 -> 0xB8 and both case-0 divs read `mflo s3` / `mflo s1` where retail has
+//    `mflo a1` / `mflo v1`, i.e. it rotates the whole allocation (round 455/469 said the same of the
+//    pre-602 body: exact size is not progress here).
+//  - a third permuter run (911 iterations, -j 2, base=368 best=348): reusing `frameCount` as case 1's
+//    divisor (`frameCount = speed; frameCount = FieldGetVec2Magnitude(...) / frameCount;`) is 99.28% /
+//    1896 / 474, 87 differing lines - a dead-value copy that only lets the divisor keep a register; it
+//    closes 6 lines of the case-1 allocation tie and leaves the missing a2 instruction, which is what
+//    blocks the link. Not worth carrying in the parked text; one edit reproduces it if anyone continues.
 /*
 void func_80099214(void) {
     VECTOR normals[4];
@@ -827,6 +842,8 @@ walk:
     g_FieldScriptVMStopFlag = 1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc7", func_80099214);
+
+
 
 
 
