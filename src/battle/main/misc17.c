@@ -1016,6 +1016,9 @@ scanColumn:
 // Best 96.02% (1012 bytes / 253 insns against retail's 1008 / 252, 43 differing lines), frame 0x90 exact. ROUND 664 re-measured live: unchanged, and the +1 instruction is still the whole blocker, i.e. THIS BODY CAN NEVER LINK.
 // The one axis, restated exactly: retail holds the constant 6 in $fp ('li s8,0x6' in the preheader, three 'sh s8' w-stores) and rematerialises the tensRect address 'addiu a0,sp,0x18' in BOTH tens-blit jal delay slots. Any body whose two arms both name &tensRect gets ONE movable: loop.c hoists it ('addiu s8,sp,24' in the preheader, 'move a0,s8' at both sites), the constant loses the register and is rematerialised twice per iteration ('li s2,0x6' in the bnez delay slot plus 'li v0,0x6' before the second w store) = +1. Nine values plus ra already fill every callee-saved slot, so neither side can be given up. Writing 6 as a local buys 'li s8,0x6' but then the address spills to a stack word (frame 0x98, +2 insns, 94.65%). Retail needs two expressions that differ in rtx and name one slot; every spelling measured over rounds 438/493/545/585/601/614/627/647/648/655 (casts, pointer locals, array subscripts, the empty do-while barrier in either arm or both) folds to (plus sp 24).
 // NEW, measured dead this round: the round-396 local-array embedded assignment '*(pSlot = pBufs + i) = BattleAllocTextBuffer(0x1B); bzero(*pSlot, 0x30C);' is BYTE-IDENTICAL to the separate pBuf local (same 43 lines, same index-first 'addiu v1,sp,64 / sll v0,s1,2 / addu s0,v1,v0', address still formed after 'move a0,v0'), so that lever's addu flip does not transfer to this 8-word u_long pointer array. Kept the shorter spelling. Remaining cosmetic: that addu order, and the two glyph arms' 'li v0,0x1e' where retail has 'li t0,0x1e' with x stored before y (4 lines).
+// ROUND 690 re-measured this body LIVE (un-parked, real compile): 96.02 percent / 1012 bytes / 253 insns against retail's 1008 / 252, 43 differing lines, frame 0x90 exact - unchanged, and the levers.md entry for this function (a-one-iteration-do-while-around-a-store-group-re-ranks-four-temps, round 648 text) still describes the whole axis, so nothing was retried there.
+//    NEW reading of WHY the onesRect address escapes the hoist while the tensRect one does not: BOTH arms pass &onesRect and it is rematerialised at both (j ... / addiu a0,sp,0x20), because cross_jump merges the two identical ones-blit jal tails and duplicates the argument setup into each arm's delay slot AFTER loop.c ran. The two tens blits cannot merge (their a1 differs: the then arm's selected digit buffer against the else arm's workspace), so their &tensRect stays a single movable. That makes the residual a CALL-FLOW property, not a spelling one - a single-site tens blit removes the movable at the price of retail's second jal (94.33 / 255, measured round 647), and every offset form of the address folds to (plus sp 24).
+//    Not retried this round: the two glyph-arm store orders (retail's 'li t0,0x1e' before x-then-y) and the pBufs addu order - 8 of the 43 lines, cosmetic, and each is a sched2 hand-out that the earlier rounds measured as fixed.
 /*
 void func_80092784(u8 arg0, u8 *arg1, u8 *arg2) {
     RECT glyphRect;
@@ -1108,6 +1111,8 @@ nextTile:
     BattleDrawSlotStatusPanel();
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092784);
+
+
 
 
 
