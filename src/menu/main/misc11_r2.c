@@ -30,6 +30,10 @@
 #define MENU_GLYPH_ROW_COUNT 16
 #define MENU_GLYPH_ROW_BYTES 16
 
+// Extent of the texture window MenuInitializeWindowGraphics gives the window's
+// draw modes: one whole 256x256 VRAM page, in VRAM words.
+#define MENU_TEXTURE_WINDOW_SIZE 256
+
 // Digits MenuDrawSlotResourceSprites draws of each of the two slot stats it
 // formats: MenuParseNumberToDigits leaves the value in the tail of
 // g_Menu->digits, any leading digit marked MENU_DIGIT_NONE.
@@ -311,8 +315,8 @@ void MenuInitializeWindowGraphics(u_char windowIndex) {
 
     texWindow.y = 0;
     texWindow.x = 0;
-    texWindow.h = 0x100;
-    texWindow.w = 0x100;
+    texWindow.h = MENU_TEXTURE_WINDOW_SIZE;
+    texWindow.w = MENU_TEXTURE_WINDOW_SIZE;
 
     g_Menu->pManager->shouldRenderWindow[windowIndex] = FALSE;
     g_Menu->pManager->isWindowOpening[windowIndex] = 0;
