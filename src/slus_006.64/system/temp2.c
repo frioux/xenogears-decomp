@@ -1599,6 +1599,15 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_800263E4);
 // Round 643 re-measured 97.55% / 688 / 172 / 34 lines and closed the declaration-order leg, the last one left open: reversing the
 // four quotient declarations (u16 nHeight; s32 nWidth; u16 nY; s32 nX;) with the assignments untouched is BYTE-IDENTICAL, so
 // the mflo hand-out is global alloc's, not the declarator list's. Park is closed - the body is retail's byte for byte.
+// Round 694 (redo lane): re-measured 97.55% / 688 bytes / 172 insns (retail 688 / 172), 34 differing lines - unchanged, so
+// the note is not stale and the residuals are still (1) the preheader schedule (scale lhu at position 2, localY store in the beqz
+// delay slot against retail's nop), (2) the mflo hand-out a0/v1/a0/v0 against retail's v1/a1/v1/v0, (3) the mirrored addu on x1/x0.
+// Re-confirmed the preset leg first hand rather than on the note's testimony: try_flags.sh on this unit gives gcc-2.6.0 86.06
+// against 97.55 under the unit's cdk preset, so the preset is right and this is not a PRESET_260 case.
+// No new spelling leg left: the note above already measures the declaration order (byte-identical), x0 + nWidth (byte-identical),
+// the u32/u16/s32 forms of nWidth and x0/x1 (byte-identical), the localY move (byte-identical), the do-while barrier (worse, 94.97)
+// and one 3-minute permuter run (base 420 best 325, declaration noise only). Below the 99% permuter threshold, so no second run.
+// Park closed: the body is retail's byte for byte; only the scheduler's preheader order and two register hand-outs differ.
 /*
 s32 func_8002675C(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, u16 x, u16 y, u16 scale) {
@@ -1698,6 +1707,8 @@ s32 func_8002675C(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
     return pDirent->count;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_8002675C);
+
+
 
 
 
