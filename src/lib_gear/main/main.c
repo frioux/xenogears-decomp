@@ -4597,6 +4597,13 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
 // Levers that name this exact wall: e-a-second-copy-between-two-callee-saved-pseudos-cannot-exist and
 // e-a-copy-whose-source-is-a-param-is-reachable - (a) is the "both ends callee-saved without being merged" case, so
 // read those two before briefing this function again.
+// Round 676 park-lane re-measure: 97.66% / 1512 bytes / 378 insns confirmed, and residual (b) is now
+// read as a consequence rather than a cause: in retail's three sibling stores the DESTROYED operand is
+// always written first (store 1 in-place on the index `addu v1,v1,a0`, store 2 in-place on the index with
+// the base written first `addu v1,a0,v1`, store 3 in-place on the base `addu a0,a0,v0`), i.e. three
+// local-alloc hand-outs of one expression, so no spelling reaches 2 and 3 without rotating 1. The
+// pointer-sum spelling `*(s16*)((u8*)D_801E8644 + index * 2 + 8)` / `+ 14` is byte-identical to the
+// `[4]`/`[7]` subscripts already measured (levers.md round-676 entry). Residuals (b) and (c) are closed.
 // PARKED 97.66%: see the note above; remaining is residual (b) the 2nd and 3rd
 // D_801E8644 stores' addu operand order (retail base-first, ours index-first; the u8-cast
 // and pScale-local spellings measured byte-identical) and residual (c) the case-8 header's
