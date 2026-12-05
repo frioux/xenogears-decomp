@@ -75,6 +75,22 @@
 // the archive directory this overlay's files are read through
 #define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
 
+// the ambient rate the fade and the mode initialisers draw the map with, from libgpu's abr
+// table: abr 2 halves the front colour. It reaches the tpage twice, as the fade's own abr and
+// as the value left in g_WorldMapTpageAbr (same define as misc4.c).
+#define WORLD_MAP_TPAGE_ABR_HALF_FRONT 2
+
+// the level g_WorldMapFadeLevel sits at, the level each slot handler starts its mode at
+// (same define as misc4.c)
+#define WORLD_MAP_FADE_LEVEL_BASE 0x78
+
+// the states a slot handler hands back as its slot's next state: WorldMapUpdateSlots
+// (misc15.c) stores the return value and calls the update handler every frame while it is 1,
+// while 3 does nothing further, which is what a handler that is done returns (same defines as
+// misc4.c)
+#define WORLD_MAP_SLOT_STATE_UPDATE 1
+#define WORLD_MAP_SLOT_STATE_IDLE 3
+
 // the prim buffer's header; the halfword at +0x4 is the number of prims that
 // follow it in the group's pPrims block
 typedef struct {
@@ -344,7 +360,7 @@ int WorldMapInitGroup12Actor(int index) {
     pActor->dirX = 0;
     pActor->y = 0;
     pActor->z = 0x280000;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 int WorldMapUpdateGroup12Actor(int index) {
@@ -362,7 +378,7 @@ int WorldMapUpdateGroup12Actor(int index) {
         pScratch->position.vy = pActor->y >> 12;
         pScratch->position.vz = pActor->z >> 12;
         WorldMapInitSpriteGroupSprites(0x1D, &pScratch->position, 0);
-        return 3;
+        return WORLD_MAP_SLOT_STATE_IDLE;
     }
     {
     WorldMapScratchpad *pScratch = PSX_SCRATCH;
@@ -378,7 +394,7 @@ int WorldMapUpdateGroup12Actor(int index) {
     pScratch->position.vz = pActor->z >> 12;
     WorldMapInitSpriteGroupSprites(0x18, &pScratch->position, 0);
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 int WorldMapInitGroup13Actor(int index) {
@@ -401,7 +417,7 @@ int WorldMapInitGroup13Actor(int index) {
     pActor->dirX = 0;
     pActor->y = 0;
     pActor->z = 0x380000;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 int WorldMapUpdateGroup13Actor(int index) {
@@ -419,7 +435,7 @@ int WorldMapUpdateGroup13Actor(int index) {
     pScratch->position.vy = pActor->y >> 12;
     pScratch->position.vz = pActor->z >> 12;
     WorldMapInitSpriteGroupSprites(0x19, &pScratch->position, 0);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 int WorldMapInitGroup16Actor(int index) {
@@ -441,7 +457,7 @@ int WorldMapInitGroup16Actor(int index) {
     pActor->dirY = 0;
     pActor->dirX = 0;
     pActor->dirZ = -0x6000;
-    return 3;
+    return WORLD_MAP_SLOT_STATE_IDLE;
 }
 
 int WorldMapUpdateGroup16Actor(int index) {
@@ -475,7 +491,7 @@ int WorldMapUpdateGroup16Actor(int index) {
         nPos = pActor->z;
         g_WorldMapScrollTargetZ = nPos;
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 void func_8007D918(void) {
     RECT rect;
@@ -490,13 +506,14 @@ void func_8007D918(void) {
     rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, WORLD_MAP_SCREEN_VRAM_X, WORLD_MAP_SCREEN_VRAM_Y);
     DrawSync(0);
-    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP, 2);
+    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP,
+                           WORLD_MAP_TPAGE_ABR_HALF_FRONT);
     while (ArchiveDataSync() >= 3) {
     }
     WorldMapDecompressMapData();
     WorldMapAllocSlotPool();
     g_WorldMapModeMatrix = g_WorldMapIdentityMatrix;
-    g_WorldMapTpageAbr = 2;
+    g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
     g_WorldMapDrawMode = 0x10;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapRotationMatrixValid = 0;
@@ -602,7 +619,7 @@ int WorldMapSetActorScriptTables(int index) {
     pActor->state = *(u16 *)pActor->pStateIds;
     pActor->stateTimer = ((u16 *)pActor->pStateFrames)[pActor->stateIndex];
     pActor->stateIndex++;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 int WorldMapUpdateSlotStateMachine(int index) {
@@ -742,7 +759,7 @@ int WorldMapUpdateSlotStateMachine(int index) {
         break;
     case 63:
         WorldMapStartSlot(0, 0xD);
-        g_WorldMapTpageAbr = 2;
+        g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
         g_WorldMapDrawMode = 4;
         pActor->state = 1;
         break;
@@ -755,7 +772,7 @@ int WorldMapUpdateSlotStateMachine(int index) {
     default:
         break;
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 int WorldMapInitScrollCameraAtPlayerPosition(int index) {
@@ -771,7 +788,7 @@ int WorldMapInitScrollCameraAtPlayerPosition(int index) {
     posZ = *(volatile u32 *)&g_WorldMapPlayerPositionZ;
     do {
     } while (0);
-    g_WorldMapFadeLevel = 0x78;
+    g_WorldMapFadeLevel = WORLD_MAP_FADE_LEVEL_BASE;
     g_WorldMapCameraTarget[0] = posX;
     *(volatile u32 *)&g_WorldMapScrollTargetX = posX;
     *(volatile s32 *)&g_WorldMapCameraTargetY = posY;
@@ -782,7 +799,7 @@ int WorldMapInitScrollCameraAtPlayerPosition(int index) {
     pActor->pStateFrames = (void *)0x40;
     pActor->state = 0;
     pActor->stateIndex = 0;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 // Retail updates all three components of the camera target as one vector here, and the
@@ -991,7 +1008,7 @@ s32 WorldMapScrollCameraActor(int index) {
     *(u16 *)(pScratch + 0xA2) = nRandom;
     D_8009BD42[0] += nRandom;
     D_8009BD4A += *(u16 *)(0xA2 + pScratch);
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 
@@ -1401,7 +1418,7 @@ int WorldMapInitSlotActor(int index) {
     unkValue = g_WorldMapSlotScales[nType];
     pActor->stateTimer = WORLD_MAP_SLOT_SCALE_HOLD_FRAMES;
     pActor->scale = unkValue;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 int WorldMapUpdateSlotActor(int index) {
@@ -1507,9 +1524,9 @@ int WorldMapUpdateSlotActor(int index) {
     if (pActor->scale < 0) {
         pActor->scale = 0;
         pGroup->hidden = 1;
-        return 3;
+        return WORLD_MAP_SLOT_STATE_IDLE;
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 /* 93.41% (164 bytes = retail's 41 insns). Store order, both calls and every
    relocation already match; the single delta is where retail's `li v0,3` sits
@@ -1703,9 +1720,9 @@ int WorldMapUpdateGroup9And10Actor(int index) {
     pActor->pStateFrames = (void *)((s32)pActor->pStateFrames - WORLD_MAP_SLOT_FADE_COLOR_STEP);
     if ((s32)pActor->pStateFrames < 0) {
         pActor->pStateFrames = NULL;
-        return 3;
+        return WORLD_MAP_SLOT_STATE_IDLE;
     }
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 void WorldMapInitializeModeWithActors(void) {
@@ -1719,13 +1736,14 @@ void WorldMapInitializeModeWithActors(void) {
     rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, WORLD_MAP_SCREEN_VRAM_X, WORLD_MAP_SCREEN_VRAM_Y);
     DrawSync(0);
-    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP, 2);
+    WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP,
+                           WORLD_MAP_TPAGE_ABR_HALF_FRONT);
     while (ArchiveDataSync() >= 3) {
     }
     WorldMapDecompressMapData();
     WorldMapAllocSlotPool();
     g_WorldMapModeMatrix = g_WorldMapIdentityMatrix;
-    g_WorldMapTpageAbr = 2;
+    g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_HALF_FRONT;
     g_WorldMapDrawMode = 0x10;
     g_WorldMapMode4EntryTriggered = 0;
     g_WorldMapRotationMatrixValid = 0;
