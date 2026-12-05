@@ -394,6 +394,15 @@ extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
 // 168 - it does stop gcc sinking the vy load, and rotates the whole map with it); and an
 // empty do-while between the material call and `pActor = g_FieldScriptVMCurActor;`
 // (76.94 / 676 / 169 - it does push the reload out of the jal slot, and pays two for it).
+// Round 711: re-measured un-parked 82.51% / 656 bytes / 164 insns (177 differing lines, the a0/a1 mirror), unchanged.
+// NEW datapoint on the CALL SITE, which is where the 8 bytes live: this body emits 'lw $4,g_FieldScriptVMCurActor' TWICE
+// around the jal - the pre-call argument and the post-call reload - and both land in $4 (= $a0), so both are maspsx
+// two-insn macros sharing $at and the second one's lui FILLS the jal delay slot (see build/src/field/main/misc6.c.s:
+// 'lw $4,sym / jal / lw $4,sym / #nop'). Retail's post-call reload is $a1 ('lui a1 / lw a1' AFTER a plain nop slot), so
+// retail cannot fill the slot and that is the whole 4-byte/2-insn gap plus the mirror. Measured dead in round 711:
+// splitting the call result into an 's32 nMaterial' local stored through the global before 'pActor = g_FieldScriptVMCurActor'
+// - byte-identical (82.51 / 656 / 164), the reload pseudo still coalesces with the argument. The lever is the one below
+// (v0/a0 coalescing of a post-call reload with its own call argument), and three rounds of shapes have not moved it.
 /*
 void func_8009E574(s32 nX, s32 nY) {
     VECTOR normals[4];
@@ -455,6 +464,8 @@ void func_8009E574(s32 nX, s32 nY) {
     pActor->scriptFlags.flags = (pActor->scriptFlags.flags & ~0x40000) | 0x400000;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009E574);
+
+
 
 
 
