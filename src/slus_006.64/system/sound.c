@@ -3637,6 +3637,27 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 // gcc 2.6.0 expands FIVE sparse case values to a 50-entry jump table (`la fp,$L763`,
 // `sltu v0,v0,50`, `jr`), never a chain, so retail's chain is NOT a switch statement and the
 // park's if/else-if order was already right. Do not retry a switch here.
+// ROUND 687: THE CHAIN-COMPARE `sll 16`/`sra 16` PAIR IS REACHABLE - round 686's 'not a declaration
+// question' is wrong, and the difference is the LOOP FORM, not the type. cc1_probe.sh on this unit's
+// own cc1 (a standalone snippet) gives retail's chain verbatim for
+//   s16 c;  c = *p++;  while (c >= 0x80) { ...; c = *p++; }
+// i.e. `lbu` + raw `slt`/`bne` + `sll r,r,16` IN THE DELAY SLOT, then `li 0x90 / li 0x80 / li 0x81`
+// hoisted before the head and `sra r,r,16` + one-insn compares at the head, and the widening again in
+// the latch's delay slot. The `s16 cmd` parks measured a `move` per compare because they wrote the
+// chain as a `do { } while ((cmd = *pScript) >= 0x80)`: with the test at the BOTTOM gcc keeps the
+// HImode view in a move. Applying the while-at-top form to this body, measured live:
+//   s16 cmd, chain `while ((cmd = *pScript) >= 0x80)`   48.47% / 1420 B / 355 insns - the chain comes
+//     out retail's exactly (delay-slot `sll 3,6,16`, fp=0x90, li 0x80/0x81, `sra 3,3,16` head, latch
+//     `sll 3,6,16`), but objdiff's fuzzy score FALLS from 76.28: the scan loop and note parser lose
+//     their register homes (a2 -> v1/v6) and 239 lines differ against the park's 241, so the score is
+//     not the judge here, the instruction diff is.
+//   s32 cmd kept + a separate `s16 chainCmd` for the chain only  48.17% / 1416 B / 354 insns, frame
+//     88 (vars= 32) instead of retail's 72 - the split spills, so the width has to be on the shared
+//     local (same conclusion as round 639).
+// NEXT ROUND: start from the s16 + while-at-top body (4 insns UNDER retail, chain exact) and recover
+// the scan loop / note parser register homes, which is now the whole residual; do not re-park the s32
+// body as the base. Both s16 variants measured this round also lose retail's `li s7,0x1` (s7 becomes
+// 0x90 and s8 0x80).
 // Body below is the 76.28% s32 cmd / u8 selector / s32 note spelling.
 // ROUND 686 redo lane: re-measured live at 76.28% / 1444 B / 361 insns (retail 1436 / 359, 241 differing lines). Two more spellings measured, no new best:
 //   s16 code (a SEPARATE HImode local for the chain compares, s32 cmd kept): 73.63% / 1460 B /
