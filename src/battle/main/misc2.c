@@ -1457,14 +1457,40 @@ call (identical 97.94 / 724). Two earlier sessions ran 4-minute permuter runs fr
 // try_flags.sh gcc-2.7.2 94.92 and gcc-2.7.2-cdk 90.64 (so the unit's 2.6.0 is right and a preset switch
 // cannot buy this). Lever [g-rotated-entry-j-to-bottom-test] stands: retail's shape is a duplicated exit-test
 // evaluation cross-jumped onto ONE comparison, which no source spelling reaches in 2.6.0 / 2.7.2 / cdk.
+// Round 681: 98.54%, 728 bytes = retail's EXACT size, 182 insns (16 differing lines, down from 29).
+// THE POPULATED-ENTRY WALL IS BEATABLE, and this body beats it: levers [g-rotated-entry-j-to-bottom-test]
+// records retail's rotated entry (preheader eval + 'j' straight to the single bottom 'slt', count*2 in the
+// j delay slot) as unreachable from any spelling - it is reachable. What did it: hoist the loop-index init
+// out of the 'for' header to its own statement BEFORE the second func_80025FA8 call, i.e.
+// 'k = state->scaledPanelPackageCount; off = k * 0x50 + 0x3768; j = k * 2;' then the call, then
+// 'for (; j < state->scaledPanelPackageCount * 2; j += 2)'. The multiply is then emitted before the jal and
+// the filler puts it inside the argument setup exactly where retail has 'sll s0,s0,1' (182 insns, 728 bytes);
+// with 'for (j = idx * 2; ...)' the init sinks into the preheader after the call and the entry test's
+// count*2 CSEs with the bottom one (181 insns, 724 bytes - the old 97.94 park).
+// Two edits from the permuter carried the rest of the way (base 655 -> 325 -> 255):
+//   (1) 'k = func_80025FA8(...); state->scaledPanelPackageCount += k;' instead of '+=' on the call (96.04),
+//   (2) 'unsigned short off' instead of 's32 off' for the idx*0x50+0x3768 package offset (98.18), then
+//       reusing that one temp for the count read instead of a separate 'idx' (98.54). off only ever holds
+//       idx*0x50+0x3768 <= 0x8718, so the u16 is value-preserving here, not a wrapper.
+// Remaining residual, two groups, both pure register choice at retail's exact size (so this body LINKS but
+// is not instruction-identical): (a) the count temp sits in $t0 here where retail coalesces it into the
+// loop index's callee-saved $s0 ('lbu s0,119(v1)' then in-place 'sll s0,s0,1'; here 'lbu t0,119(v1)' +
+// 'sll s0,t0,1'), which also makes the later sizeSteps counter $t0 instead of retail's $a3;
+// (b) the 2nd call's context arg 'lw a3,0(s0)' is emitted after the state-pointer 'lui/lw' instead of
+// before it (2 instructions displaced, no size change).
+// Dead on this body: 'j *= 2' in place (181 insns, the multiply sinks to the entry delay slot again),
+// 'for (; idx < ...; idx += 2)' reusing the index as the counter (181), a fourth permuter run from this
+// body (PERMUTER_NONE base=255 best=255), and every preset switch (2.7.2 94.92, cdk 90.64 vs 2.6.0 98.54).
+// Prior rounds, still dead: 'mem_addr + *(s32*)' primStart (95.90), off inlined into the call (97.94),
+// 'j = idx*2' before the call WITHOUT the permuter's two edits (95.63 - the same 182-byte shape, 4 wrong
+// registers), do/while(0) around the two package calls + the 0x104/0x106 updates (load-bearing, keep it).
 /*
 void func_80076710(s32 slot) {
     u16 v[8];
     s32 i;
     s32 j;
     s32 k;
-    s32 idx;
-    s32 off;
+    unsigned short off;
     s32 off2;
     s32 *pCtx;
 
@@ -1488,15 +1514,16 @@ void func_80076710(s32 slot) {
                       *(u16 *)((u8 *)g_BattleDisplayState + 0x104),
                       *(u16 *)((u8 *)g_BattleDisplayState + 0x106));
 
-    idx = *(u8 *)((u8 *)g_BattleDisplayState + 0x77);
-    off = idx * 0x50 + 0x3768;
-    *(u8 *)((u8 *)g_BattleDisplayState + 0x77) +=
-        func_80025FA8(g_BattleSpriteArchive, 0x53, off + (s32)g_BattleGraphicsWork, *pCtx,
+    k = *(u8 *)((u8 *)g_BattleDisplayState + 0x77);
+    off = k * 0x50 + 0x3768;
+    j = k * 2;
+    k = func_80025FA8(g_BattleSpriteArchive, 0x53, off + (s32)g_BattleGraphicsWork, *pCtx,
                       v[0], v[4], *(u16 *)((u8 *)g_BattleDisplayState + 0x104),
                       *(u16 *)((u8 *)g_BattleDisplayState + 0x104),
                       *(u16 *)((u8 *)g_BattleDisplayState + 0x106));
+    *(u8 *)((u8 *)g_BattleDisplayState + 0x77) += k;
 
-    for (j = idx * 2; j < *(u8 *)((u8 *)g_BattleDisplayState + 0x77) * 2; j += 2) {
+    for (; j < *(u8 *)((u8 *)g_BattleDisplayState + 0x77) * 2; j += 2) {
         off2 = (j + g_BattlePrimStartIndex) * 40 + 0x3768;
         SetSemiTrans((u8 *)(off2 + (s32)g_BattleGraphicsWork), 1);
     }
@@ -1518,6 +1545,8 @@ void func_80076710(s32 slot) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80076710);
+
+
 
 
 
