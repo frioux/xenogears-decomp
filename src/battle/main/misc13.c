@@ -2378,6 +2378,22 @@ static inline s32 SlotRecordOffset(s32 slot) {
 // variable. Residuals unchanged: (a) the ladder's extra `j` (retail puts the unconditional spread in a $v1 temp
 // BEFORE the arg1 test, then branches and copies twice), (b) the s1/s2 mirror of `ofs`/`i`, (c) the 0x30 frame
 // against retail's 0x28.
+// Round 709 redo lane: un-parked, re-measured 95.83% / 732 bytes / 183 insns = retail's exact
+// .size (0x2DC) and count, so the round-700 note's number is current and the body is unchanged.
+// TWO new spellings measured and rejected this round (the note's handles were barriers and order):
+// - an empty `do { } while (0);` BETWEEN the ladder's join and `ofs = arg1 * 0x1C;`: BYTE-IDENTICAL
+//   95.83 / 732 / 183 / 89 differing lines, so the extra `j` and the s1/s2 mirror are neither of
+//   them a block-boundary/sched2 fact.
+// - the two arms REVERSED (`if (arg1 >= 3) sel = 0; else sel = spread;`) with a precomputed
+//   `u8 spread = (arg0 >= 3) * 8`: 95.66 / 716 / 179 - if-converted to sltiu/sltiu/negu/and as the
+//   round-582/637/660 notes predict, 4 insns short. Every pre-branch-spread spelling lands in that
+//   family, so retail's branch there (`sltiu v0,a2,3 / xori / sll v1,v0,3` before the arg1 test,
+//   then `beqz join / addu a0,zero,zero / addu a0,v1,zero`) is still unreachable: the arm being a
+//   COPY is exactly what ifcvt converts, and the arm computing the spread is what forces the `j`.
+// Residuals unchanged and both named: (a) that ladder `j` (7 insns in both, different shape),
+// (b) the `ofs`/`i` s1/s2 mirror (~80 of the 89 differing lines; note retail's %a0 is spent on the
+// ladder's sel, so its spread needs a temp and its sel a copy), (c) the 0x30 frame vs retail's
+// 0x28 (2 spare words, instruction-free). Do not redo the dead list in the notes above.
 /*
 void func_80087EDC(u8 arg0, u8 arg1) {
     s32 ofs;
@@ -2417,7 +2433,10 @@ void func_80087EDC(u8 arg0, u8 arg1) {
         *(u16 *)(D_800C3EC0 + ofs) = *(u16 *)(g_BattleSlotParamTable + (g_BattleSlotRecords[ofs] * 0x20 + D_800C3EB5[ofs] * 4) + 0x12);
     }
 }
-*/INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80087EDC);
+*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80087EDC);
+
+
 
 
 
