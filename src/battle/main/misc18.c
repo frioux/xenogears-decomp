@@ -11,6 +11,16 @@
 #define BATTLE_SWAP_CHANCE_PERCENT 50
 #define BATTLE_SWAP_CHANCE_PERCENT_CHARACTER_0 60
 
+// The countdown BattleSelectActionRow hands back: a base minus this much per point of agility the
+// slot is short of its row's, floored at the base minus the minimum.
+#define BATTLE_ACTION_COUNTDOWN_BASE 165
+#define BATTLE_ACTION_COUNTDOWN_MIN 5
+#define BATTLE_ACTION_COUNTDOWN_PER_AGILITY 9
+
+// The attack amount factor BattleComputeActionAttackValue scales by is a rate in quarters of full:
+// it starts at full and every product it scales is divided by it.
+#define BATTLE_ATTACK_FACTOR_FULL 4
+
 // The row's power is in twentieths: `hp * power / this` leaves the action's amount unchanged.
 
 // The agility stat's cap: BattleResetSlotConditionCounters clamps an agility its equipment bonuses
@@ -673,43 +683,43 @@ s32 BattleRollHitResult(void) {
     }
 
     if ((g_BattleActingSlot->activeEffectFlags1 & 0x400) != 0) {
-        low -= 0x32;
+        low -= 50;
     }
     if ((g_BattleActingSlot->activeEffectFlags3 | g_BattleActingSlot->accessoryEffectFlags3) & 0x1000) {
-        low += 0x1E;
+        low += 30;
     }
     if ((flags & 0x800) != 0) {
-        high += 0x32;
+        high += 50;
     }
 
     // A volatile read is what keeps cc1 from folding the sign extension into the load: the
     // byte must come out lbu + sll 24 + sra 24, as retail has it.
     diff = evade + (s8)(*(volatile u8 *)&g_BattleCurrentRow->evadeModifier) - hit;
     if ((g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags & 1) != 0) {
-        if (rand() % BATTLE_PERCENT_ROLL_RANGE < 0x5F) {
+        if (rand() % BATTLE_PERCENT_ROLL_RANGE < 95) {
             return 2;
         }
         return 1;
     }
     if ((flags & 0x20) != 0) {
-        if ((s16)(rand() % BATTLE_PERCENT_ROLL_RANGE - diff) >= 0x32) {
+        if ((s16)(rand() % BATTLE_PERCENT_ROLL_RANGE - diff) >= 50) {
             return 3;
         }
         return 1;
     }
     if ((g_BattleTargetSlotEntry->activeEffectFlags3 | g_BattleTargetSlotEntry->accessoryEffectFlags3) & 0x40) {
-        if ((s16)(rand() % BATTLE_PERCENT_ROLL_RANGE - diff) >= 0x32) {
+        if ((s16)(rand() % BATTLE_PERCENT_ROLL_RANGE - diff) >= 50) {
             return 2;
         }
         return 1;
     }
     roll = (flags = rand() % BATTLE_PERCENT_ROLL_RANGE - diff);
-    limit = high - 0x5A;
+    limit = high - 90;
     if ((s16)roll >= (s16)(low - limit)) {
         return 3;
     }
     roll2 = rand() % BATTLE_PERCENT_ROLL_RANGE - diff;
-    limit2 = high - 0x55;
+    limit2 = high - 85;
     if ((s16)roll2 >= (s16)(low - limit2)) {
         return 2;
     }
@@ -762,20 +772,20 @@ s16 BattleComputeActionAttackValue(void) {
     }
 
     if (g_BattleCurrentRow->actionFlags & 0x100) {
-        factor = 4;
+        factor = BATTLE_ATTACK_FACTOR_FULL;
         if ((g_BattleActingSlot->activeEffectFlags4 | g_BattleActingSlot->accessoryEffectFlags4) & 0x8000) {
             factor = 5;
         }
         if (g_BattleActingSlot->activeEffectFlags2 & 0x400) {
             factor--;
         }
-        ether = (u16)ether * factor / 4;
+        ether = (u16)ether * factor / BATTLE_ATTACK_FACTOR_FULL;
         if ((g_BattleActingSlot->activeEffectFlags4 | g_BattleActingSlot->accessoryEffectFlags4) & 0x2000) {
             ether = (u16)ether * 2;
         }
     } else if ((g_BattleCurWorkBlock->slots[g_BattleTargetSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) == 0) {
         pair = g_BattleActingSlot->activeEffectFlags3 | g_BattleActingSlot->accessoryEffectFlags3;
-        factor = 4;
+        factor = BATTLE_ATTACK_FACTOR_FULL;
         if (pair & 0x2000) {
             factor = 5;
         }
@@ -786,7 +796,7 @@ s16 BattleComputeActionAttackValue(void) {
             factor = factor + 10;
             factor = factor - g_BattleActingSlot->hp / (g_BattleActingSlot->maxHp / 10);
         }
-        attack = attack * factor / 4;
+        attack = attack * factor / BATTLE_ATTACK_FACTOR_FULL;
     }
 
     if (g_BattleCurrentRow->actionFlags & 0x20) {
@@ -1391,9 +1401,9 @@ u8 BattleSelectActionRow(u8 sel) {
             other = pActor->agility;
             t = pRow->agilityOffset;
             if (t < other) {
-                v = (other - t) * 9;
+                v = (other - t) * BATTLE_ACTION_COUNTDOWN_PER_AGILITY;
             } else {
-                v = 9;
+                v = BATTLE_ACTION_COUNTDOWN_PER_AGILITY;
             }
         } else {
             rowOffset = BATTLE_GEAR_ROW_OFFSET;
@@ -1403,19 +1413,19 @@ u8 BattleSelectActionRow(u8 sel) {
             other = pActor->state.agility;
             t = pGearRow->agilityOffset;
             if (t < other) {
-                v = (other - t) * 9;
+                v = (other - t) * BATTLE_ACTION_COUNTDOWN_PER_AGILITY;
             } else {
-                v = 9;
+                v = BATTLE_ACTION_COUNTDOWN_PER_AGILITY;
             }
         }
     } else {
-        v = pActor->agility * 9;
+        v = pActor->agility * BATTLE_ACTION_COUNTDOWN_PER_AGILITY;
     }
 
-    if ((u16)v >= 166) {
-        v = 160;
+    if ((u16)v >= BATTLE_ACTION_COUNTDOWN_BASE + 1) {
+        v = BATTLE_ACTION_COUNTDOWN_BASE - BATTLE_ACTION_COUNTDOWN_MIN;
     }
-    v = 165 - v;
+    v = BATTLE_ACTION_COUNTDOWN_BASE - v;
     d = rand() % 8 - 4;
     v -= d;
     BattleRestoreSlotConditionFlags();
@@ -1565,7 +1575,7 @@ void BattleApplyActionRowToSlot(u8 slot, u8 row) {
     }
     if (pAction->flags & 0x80) {
         if (pAction->conditionFlags & 0x2) {
-            if (slot >= 3) {
+            if (slot >= MAX_PARTY_MEMBERS) {
                 g_BattleCurWorkBlock->commandCode = 0x33;
                 return;
             }
@@ -1616,7 +1626,7 @@ void BattleApplyActionRowToSlot(u8 slot, u8 row) {
         g_GameState.characters[pSlot->characterId].unk48 = 1;
         break;
     case 15:
-        for (i = 0; i < 7; i++) {
+        for (i = 0; i < BATTLE_STAT_WEIGHT_COUNT; i++) {
             pSlot->statWeights[i] += 10;
         }
         break;
