@@ -1741,6 +1741,7 @@ void MenuApplySaveSlot(u32* pSrc) {
 // another lane re-ordering these four stores.
 // ROUND 643: re-measured this body from a clean unpark at 98.86 / 361 insns / 1444 bytes (retail 362 / 1448) - number is current. The residual is exactly TWO things, neither reachable by source order: (a) the missing instruction is the assembler's load-delay nop at 0x63FC after 'lw v0,%lo(g_Menu)(v0)', which retail needs because its next instruction uses v0 - our sched2 fills that slot with the constant frame store 'sb zero,0x58(sp)' (result = 0), which retail schedules LAST in the block at 0x6430 just before the jal; (b) the s0/s1 mirror (retail noFd/pData in s0 and retry in s1, ours the reverse). Do not re-run the permuter (two runs, wrong-code candidates only) and do not re-order the arm's stores (measured byte-identical in rounds 542/622).
 // ROUND 663 re-measured 98.86 / 361 insns / 1444 bytes (retail 362 / 1448) from a clean unpark - number current. One new dead end on (a): the h-an-empty-do-while-is-a-load-hoist-barrier spellings do not bite here - an empty do{}while(0) between 'g_Menu->cardSlotState = 1;' and 'result = 0;' is BYTE-IDENTICAL (gcc drops it, same 1444 bytes / 98.86), so the load-delay slot cannot be pinned off with a block boundary either. The missing instruction remains sched2's fill of the 'lw v0,%lo(g_Menu)(v0)' slot with the constant frame store 'sb zero,0x58(sp)', and (b) the s0/s1 mirror is unchanged. Do not re-run the permuter.
+// ROUND 683 redo lane: re-measured this body from a clean unpark at 98.86 / 361 insns / 1444 bytes (retail 362 / 1448) - current. Two NEW measurements, both against the residual (a) store slot: (1) the unit preset is confirmed best on THIS body - 2.6.0 -O2 98.86, 2.7.2 -O2 98.01, cdk -O2 96.60 (the note's earlier preset numbers were measured on the old 90.42 body). (2) The early position of the result = 0 store is NEITHER sched2 NOR reorg/dbr: recompiling this exact body with -fno-schedule-insns2 still emits the store between 'lw $2,g_Menu' and 'lw $2,828($2)' (1448 bytes, 95.06 pct), and with -fno-delayed-branch it is still there in the same place, so the move happens before both passes and no compile knob or statement order reaches it. Combined with the fact that retail's three stores sit in exactly source order, the remaining hypothesis is that retail's block contained an insn reorg stops at (a code label) that no shaping of this arm produces. Do not re-run the permuter (two runs, wrong-code candidates only).
 /*
 u_char func_801CB304(void) {
     char path[0x40];
@@ -1896,6 +1897,8 @@ u_char func_801CB304(void) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB304);
+
+
 
 
 
