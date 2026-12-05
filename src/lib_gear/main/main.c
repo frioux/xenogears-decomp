@@ -4538,23 +4538,33 @@ s32 func_801E5CD8(Model* pModel, s32 type) {
     Temp8* pBank;
 
     if (type == 0) {
-        pBank = g_BattleSoundBankMain;
-        goto sharedTail;
+        return g_BattleSoundBankMain->angle << 16;
     } else if (type != 1) {
         if (type == 2) {
             pBank = ((Temp8*)pModel->pSoundBank2)->pStartPixels;
-        } else {
-            return 2;
+            return pBank->angle << 16;
         }
-    sharedTail:
-        return pBank->angle << 16;
     } else {
         pBank = ((Temp8*)pModel->pSoundBank1)->pStartPixels;
-        return *(volatile u16*)&pBank->angle << 16;
+        return pBank->angle << 16;
     }
 }
 */
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E5CD8);
+s32 func_801E5CD8(Model* pModel, s32 type) {
+    Temp8* pBank;
+
+    if (type == 0) {
+        return g_BattleSoundBankMain->angle << 16;
+    } else if (type != 1) {
+        if (type == 2) {
+            pBank = ((Temp8*)pModel->pSoundBank2)->pStartPixels;
+            return pBank->angle << 16;
+        }
+    } else {
+        pBank = ((Temp8*)pModel->pSoundBank1)->pStartPixels;
+        return pBank->angle << 16;
+    }
+}
 
 // One command of the per-frame animation script that Model::pScriptCursor walks.
 // The frame index at 0x0 is compared against Model::frame, the id at 0x2 selects the
