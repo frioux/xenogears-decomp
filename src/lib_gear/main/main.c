@@ -4229,6 +4229,7 @@ s16 (*LibGearGetInterpolationFunc(s32 type))(s16, s16, s16) {
 // locals byte-identical; three single-use -1 locals cse-merged to one def; volatile destination cast pins the store
 // at 14 but leaves the home at 5 (round 631); 4 presets (2.6.0, 2.7.2, 2.7.2-cdk, -O1 sweep) swept; permuter 783
 // iters NONE (round 62).
+// Round 684: re-measured live, 94.87% / 156 bytes / 39 insns and the WHOLE diff is 2 lines (our li v1,-1 at slot 0 is retail's; only sh v1,0x98 sits at 8 and retail has 14). THREE new measurements, the first is new evidence about the retail source: (a) with 'pModel->frame = negOne;' written as statement 11 (retail's store order) AND a probe duplicate 'pModel->animationBitMask = negOne;' as statement 1, the compile emits li v1,-1 at slot 0, sh v1,0x98 at slot 14 and sh v1,0x3A at slot 19 - retail's exact three -1 store slots AND its exact constant home - at 97.44% / 160 bytes / 40 insns, where the ONE residual is the extra statement-1 store. So the retail source really did have the frame store as its 11th statement and its -1 home is a BLOCK-HEAD constant materialisation that emits no store, which is the reason no honest source form reaches it (an honest form either sinks the def to its first use or needs a store retail does not have). (b) the retail-store-order body without the duplicate ('frame = negOne' 11th) is 74.36% / 156 / 39 with li v1,-1 at slot 6, interleaved between the 3rd and 4th li v0 - and the PRESET SCREEN IS NOW DONE ON THAT BODY TOO: gcc-2.7.2-cdk 74.36 (identical), gcc-2.7.2 74.36 (identical), gcc-2.7.2-cdk -O3 does not compile the unit. Prior screens were only on the frame-first body. (c) 's16 negOne;' plus a separate 'negOne = -1;' statement first, on the retail-order body, is byte-identical to the declaration-initialiser form (74.36, li at 6) - the assignment sinks to the first use like the initialiser does.
 /*
 void func_801E3534(Model* pModel, s32 arg1, u32 arg2, u32 arg3) {
     s16 negOne = -1;
@@ -4269,6 +4270,8 @@ void func_801E3534(Model* pModel, s32 arg1, u32 arg2, u32 arg3) {
     pModel->unk1E = negOne;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E3534);
+
+
 
 
 
