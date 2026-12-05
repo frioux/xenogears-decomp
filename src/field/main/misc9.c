@@ -1276,6 +1276,15 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC3AC);
 //    it twice with a store through it in between (`sw v0,96(a0)` sits between the `lw v0,96(a0)` and the `and a1,t2,0xFFFFFF`
 //    that feeds the ot store) - a spelling where the second read of `p` is not textually the same pointer, e.g. reading the
 //    tag back off the address the macro already stored through, is the only remaining way to force cse to keep both.
+// ROUND 707 (park re-measured LIVE at 91.90 / 496 bytes / 124 insns, retail 500 / 125 - not stale), two measurements:
+//    (a) the sprite arg spelled `pBlock->sprites[ctx] + j` instead of `&pBlock->sprites[ctx][j]` (pointer + index, the
+//        base an explicit array decay): IDENTICAL 91.90 / 496 / 124 - cc1 forms the same walker, so the index spelling
+//        does not decide the inner-loop register count. (b) the untried cross of round 656's goto-shape OUTER (walked
+//        `u8* pRow += 0x100` with the counter test) and round 676's inline-global SPRITE arg
+//        `&((FieldTextRowPrims*)(primBlocks + i))->sprites[ctx][j]` with the drMode arg through the walked pBlock:
+//        88.39 / 532 / 133 - it lands on round 686-(b)'s body (532 / 133, two saves) and the outer tail again degenerates,
+//        so the counter/walker tail and the two-register inner address are indeed inseparable from the arg spelling.
+//    Everything above still stands; the residual is unchanged.
 /*
 void func_800AC99C(void) {
     int ctx;
