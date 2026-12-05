@@ -213,6 +213,27 @@ void SpriteEnsureDirTransforms(SpriteData* pSpriteData) {
 //   combine did not fold) where this body emits andi / srl 4 at both texPage sites; the (s16) cast and
 //   the s16-local spellings of it are measured at 92.64 in the round-5xx notes below - do not redo them.
 //   Still 8 bytes short at best after that, so the frame has to close first for this function to match.
+// PARK 93.04% (1440 bytes / 360 insns; retail 1452 / 363, frame 0x78 vars=64 vs retail 0x68 vars=48).
+//   ROUND 684 un-parked and re-measured the best body LIVE: 93.04% / 1440 bytes / 360 insns, 317 differing
+//   lines - reproducible, unchanged since round 630. Nothing in the body was changed this round.
+//   NEW AND IMPORTANT FOR THE FRAME (read this before proposing a slot spelling): retail eight values occupy
+//   exactly 0x10..0x3F, i.e. vars 0x30 = 48 bytes, so the frame gap is NOT an extra live value. Two of the slots
+//   are 8-aligned (0x20 defaultMode via sh/lhu, 0x38 the second pSpriteData pseudo via sw/lw) and the 4-byte
+//   holes at 0x1C and 0x34 are their alignment pads. That is the signature of a RECYCLED freed BLKmode temp slot
+//   (gcc rounds a BLKmode temp to BIGGEST_ALIGNMENT = 8 on MIPS and then reuses the hole for a later smaller
+//   value), not of a decl slot. It is also why the round-539 volatile probe closed the frame but re-loaded after
+//   each store: volatile turns the values into DECLS (uniform 8-apart slots), whereas retail keeps them as spill
+//   slots that happen to land in recycled 8-aligned holes. Consequence: the frame is a function of the call
+//   sites temp history, not of any source declaration, so no spelling of the eight locals packs them 4-apart -
+//   do not spend another round searching for one.
+//   The aggregate-struct hypothesis of round 664 is also dead on layout grounds: a struct with members at
+//   +0x10 and +0x28 is 8-aligned only if those members are 8-byte types, and retail stores a u16 at +0x10 and a
+//   pointer at +0x28. So it cannot be one local struct with natural C layout.
+//   Instruction gap (2 of the 3): retail two andi 0x100 / sll 0x10 / sra 0x14 HImode sign-extend pairs against
+//   this body srl 4 / andi 0x10 at both texPage sites; the (s16) cast and the s16-local spellings are measured
+//   at 92.64 (round 5xx). One further instruction is unlocalised.
+//   Everything else (rounds 415/430/491/530/539/630 measurements, the arms, the five hand-packed ORs, the
+//   signed /0x1000 divisions) is unchanged and exhaustive - do not redo those.
 /*
 void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimPackage) {
     u32 i;
@@ -374,6 +395,8 @@ void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimP
     pSpriteData->field_0x40 = (pSpriteData->field_0x40 & ~0xFC) | ((i & 0x3F) << 2);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001D53C);
+
+
 
 
 
