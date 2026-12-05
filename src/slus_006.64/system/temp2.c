@@ -696,6 +696,17 @@ gp loads; that reorder is what puts pPrim in s1 instead of s3.
 // priority to take s1). Every attempt to give the tail its own pointer has been coalesced by flow
 // (byte-identical), and round 557's -da/-dl/-dg read puts the two quotients 7.7x-15x apart on refs retail's
 // own stream pins, so this needs a pseudo-set difference, not a spelling.
+// Round 670: re-parked at 93.30% / 460 bytes / 115 insns = retail's exact size (was 91.43, 62
+// differing lines; now 54). The gain is ONE line, from the round-670 hint (a) 'move the store group':
+// the colour word goes into a u32 local BEFORE setlen, so the emission reads lw/li+sb/sw in retail's
+// order AND the copy of the prim pointer to $a1 moves up to cover the two x0/y0 stores - the two
+// 'sh ...,8/10(a1)' rows are retail's now instead of 'sh ...,8/10(s1)'.
+// Also measured this round, worse: a u32 nTPageSize local replacing the dead-x0 trick that fills the
+// load delay slot (90.21% / 464 bytes / 116 insns, one instruction over - confirms round 650's x0 = 1
+// is worth keeping; it is only a slot filler, not the allocator lever).
+// What is left is the documented allocator inversion and its satellites: retail $s1 = xOffset then
+// nWidth, $s3 = pPrim, retail's copy to $a1 sits 4 insns earlier (before the srl/addu/sra) and pairs
+// each subu with its store; ours interleaves the two subus. Both ride on the same hand-out.
 /*
 void func_80025544(WorkListEntry* pTask) {
     SpriteData* pSpriteData;
@@ -713,6 +724,7 @@ void func_80025544(WorkListEntry* pTask) {
     u16 xOffset;
     u16 x0;
     u16 y0;
+    u32 color;
     s32 nWidth;
     s32 nHalf;
     s32 nOTOffset;
@@ -760,8 +772,9 @@ void func_80025544(WorkListEntry* pTask) {
         pTile->x0 = x0 - nHalf;
         pTile->y0 = y0 - nHalf;
 
+        color = *((u32*)&pSpriteData->red);
         setlen(pPrim, 3);
-        *((u32*)&pTile->r0) = *((u32*)&pSpriteData->red);
+        *((u32*)&pTile->r0) = color;
         pPrim->h = nWidth;
         pTile->w = nWidth;
         AddPrim(&g_GfxCurOT[nOTOffset], pPrim);
@@ -777,6 +790,8 @@ void func_80025544(WorkListEntry* pTask) {
     AddPrim(&g_GfxCurOT[nOTOffset], pPrimTPage);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025544);
+
+
 
 
 
