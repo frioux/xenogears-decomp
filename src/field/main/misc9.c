@@ -1208,6 +1208,28 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC3AC);
 //    still stands, including the goto form (76.15/504/126, outer body exact, inner loop loses the split) and
 //    hoisting the render context into a pointer local.
 //    No twin in the repo (twin_for.py prints 'no twin').
+// ROUND 686 (redo lane): the round-638 body re-measured LIVE at 91.90% / 496 bytes / 124 insns (retail 500 / 125),
+//    so its number is not stale. Its residual is the outer-loop TAIL plus one inner-loop pair, and this round measured the
+//    only two bodies that carry retail's tail at all - both fail for the same reason, a second live callee-saved register:
+//    (a) WALKED row pointer with the increment as a trailing `pBlock++` (y0 group and both addPrim args through pBlock):
+//        80.70 / 512 / 128, frame subu sp,8 + s0 save/restore - i.e. a re-measurement of the round-638-(d)/(597) shape. The tail
+//        gains retail's second increment (`addiu t3,t3,256` walker next to `addiu t9,t9,256` counter) but the cost is the
+//        frame, and the preheader stops using pBlock as the base for the three s16 walkers' chain.
+//    (b) the untried round-676 handle, i.e. walked pBlock for the y0 group ONLY and both addPrim args spelled through the
+//        inline global expression `&((FieldTextRowPrims *)(primBlocks + i))->sprites[ctx][j]`: 88.19 / 532 / 133 with TWO
+//        saves (s0 AND s1, frame 8). This is the first body that reproduces retail's outer tail INSTRUCTION FOR INSTRUCTION
+//        (`addiu t8,t8,256 / slti v0,t8,4096 / bnez / addiu t7,t7,256`, counter and walker both) AND keeps slti in the
+//        test, but the inner loop blows up by 8 instructions: the row base is live for the args (a giv) while the walked
+//        pBlock is live for the y0 group, so the args' sprite walker and the drMode walker both need a register and cc1
+//        keeps them in s0/s1. So the tail and the inner loop are NOT separable through the arg spelling either: the tail
+//        needs the row pointer walked, and the moment the row pointer is walked the inner-loop address pair has one giv
+//        too many. Same conclusion as round 676 from the other side, now measured, not assumed.
+//    MEASURED DEAD THIS ROUND (do not retry): both bodies above. Everything in the round-638, -656 and -676 DEAD lists
+//    still stands. lever.py 'loop hoist invariant walker giv' was read again and names no new axis for this shape.
+//    NEXT handle, off the .s and never tried: retail's inner loop keeps the sprite address in TWO forms because it reads
+//    it twice with a store through it in between (`sw v0,96(a0)` sits between the `lw v0,96(a0)` and the `and a1,t2,0xFFFFFF`
+//    that feeds the ot store) - a spelling where the second read of `p` is not textually the same pointer, e.g. reading the
+//    tag back off the address the macro already stored through, is the only remaining way to force cse to keep both.
 /*
 void func_800AC99C(void) {
     int ctx;
@@ -1235,9 +1257,10 @@ void func_800AC99C(void) {
             addPrim(g_FieldCurRenderContext->ot3, &pBlock->drModes[ctx][j]);
         }
     }
-}
-*/
+}*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC99C);
+
+
 
 
 
