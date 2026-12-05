@@ -295,6 +295,7 @@ typedef struct {
 // Instruction accounting re-checked from the two streams so the next lane need not recount: our transform block carries ONE load-delay `nop` retail does not (ours reads field_0x3C after both translation lb's and the shift, retail loads it before the shifts) and retail's plane block carries ONE `nop` ours does not (after `lw pBase`, whose slot ours fills with the sltiu), so those two cancel and 374 + 2 copies + 1 $at = 377 is exact.
 // Not measured this round (the tree had already been switched to matching mode by check_bin, so it needs a fresh objdiff-config to score): moving the `visible = ...` statement AFTER the `pTransform = ...` assignment in the plane block, which is the one structural difference left there (retail loads pDirTransforms, then sltiu, then `beqz` with the `sb visible` in its delay slot; ours stores visible before the load and fills the slot with the pTransform addu). Worth one run for the next lane.
 // Also not tried: hoisting the bit-3 flip test into a local before the two `sll`s to move the field_0x3C load up - the only free local with the right meaning is `spriteFlags`, whose live range would then span RotMatrix/SetMulMatrix and buy a callee-saved register.
+// PARK round 673: re-measured 92.62% / 1496 / 374 insns (retail 1508 / 377), 288 differing lines - unchanged best; the round-497/586/664 notes above remain current. Two new measurements this round, both scored from this body and both reverted: (1) moving the `visible = ...` statement AFTER the `pTransform = ...` assignment in the plane block (the item round 664 left unmeasured) is 91.82 / 1492 / 373 - ours then emits `sltiu` before the pDirTransforms load with no delay-slot fill at all, so the visible-first order in the body is the better one; (2) interleaving the four draw* copies right after their own shift (retail's machine spacing) is 91.01 / 1496 / 304 lines - the copy placement is a coalescing result, not a source-order one. Nothing ported. Also considered and skipped: hoisting the bit-3 flip test into `spriteFlags` before the slls (retail re-reads 0x3C for the rot.vz test instead of keeping it, and the local would live across RotMatrix).
 /*
 void func_8001E3D8(SpriteData* pSpriteData, void* pArg) {
     SpriteFrameData* pFrameData;
@@ -481,6 +482,8 @@ void func_8001E3D8(SpriteData* pSpriteData, void* pArg) {
     } while (++i != ((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E3D8);
+
+
 
 
 
