@@ -350,6 +350,27 @@ void BattleActorFaceTarget(BattleSpriteState *pActor) {
 //    The four residuals are unchanged (both negu source operands and the z
 //    block's v0/v1 home swap), and the levers file's a-ternary-abs-over-a entry
 //    already records the same wall for world_map/misc12 func_80090FB4.
+//    Round 671 (redo lane): re-measured 98.03 / 600 / 150, then four more
+//    spellings, none a new best; the three byte-identical ones are the useful
+//    negatives, because they prove the residual is not a statement-shape one:
+//    - per-block `mag` (magY/magZ) with the shared `delta`: BYTE-IDENTICAL to
+//      this body (98.03, same 30 rows), so copy propagation folds a mag whose
+//      only use is the compare back onto its source and the in-place negu needs
+//      a mag that is NOT a plain copy of delta (that is what makes the builtin
+//      differ).
+//    - the z block's embedded assignment `turn = (delta = ...)` split into two
+//      statements (`delta = ...; turn = delta;`): BYTE-IDENTICAL, so combine
+//      canonicalises the pair and the z block's `sra a3,v1` split is not it.
+//    - per-block deltas AND per-block mags: 93.80 / 600 / 150, 44 rows - the
+//      two conflicts amplified, all four turn copies move.
+//    - the clamp as a full if/else (`if (delta < 0) turn = -rate; else turn =
+//      rate;`) in the y block: BYTE-IDENTICAL to the if-form, like its ternary
+//      (round 6xx), so `negu a3,a3` against retail's `negu a3,a1` is not an
+//      arm-shape question at all - the operand comes from cc1 redirecting the
+//      negate onto turn's register.
+//    Verdict unchanged: the two abs sites want opposite things and one shared
+//    `mag` (with the source-operand negu) is the spelling that keeps retail's
+//    delta homes and the 600-byte size.
 /*
 void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
     SVECTOR rot;
