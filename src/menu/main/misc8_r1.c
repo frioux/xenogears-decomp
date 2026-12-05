@@ -4,6 +4,8 @@
 #include "system/menu.h"
 #include "psyq/libcd.h"
 
+#define MENU_CARD_CHECK_INTERVAL_FRAMES 60
+
 extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered with
 extern u16 D_801EA53C[]; // String IDs of the menu strings
 extern u16 D_801EA542[]; // String IDs of the menu strings
@@ -72,12 +74,12 @@ s32 MenuBeginCardOperation(void) {
     g_MenuSavedCdReadCallback = CdReadCallback(0);
     ExitCriticalSection();
     pMenu = g_Menu->menuUnk2;
-    pMenu->previousCardStatus[1] = 0xFF;
-    pMenu->previousCardStatus[0] = 0xFF;
+    pMenu->previousCardStatus[1] = MENU_SLOT_NONE;
+    pMenu->previousCardStatus[0] = MENU_SLOT_NONE;
     g_Menu->menuUnk2->cardEnumerated[0] = 0;
     g_Menu->menuUnk2->cardEnumerated[1] = 0;
     g_Menu->menuUnk2->cardPollMode = 2;
-    g_Menu->cardCheckTimer = 0x3C;
+    g_Menu->cardCheckTimer = MENU_CARD_CHECK_INTERVAL_FRAMES;
     MenuRenderFrame();
     MenuRenderFrame();
     if (func_801C93A8() == 0) {
