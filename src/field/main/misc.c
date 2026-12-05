@@ -885,6 +885,18 @@ void FieldScriptInitializeParticleSystemByActorIndex(void) {
 // write (75.91), an empty barrier between the actor load and the 0x12C write (71.27, actor to a1),
 // a DImode 'long long' 0xF003FFFF mask local (71.34 / 284, extra 'li').
 // A 3-minute permute run (base=1310 best=715) found the merge; nothing it found relied on UB.
+// Round 707 redo: 87.90% / 280 bytes / 70 insns (retail's exact size). Two shapes measured this round,
+// both reverted:
+//   - NO barrier after the pSpriteData load: 91.47% / 284 / 71, i.e. it puts retail's prologue
+//     ('addiu sp' first) and retail's SpriteAllocClutRect delay slot ('move a2,zero' before the
+//     jal, 'move a0,s2' in it) back, but sched2 hoists the first 'li a0,1' into the
+//     'lw g_FieldCurActorIndex' load-delay slot and leaves a nop in that jal's slot - one
+//     instruction more than retail, so it can never link. The barrier is what buys the 280.
+//   - two separate locals (flags12C / flags130) instead of the one shared 'flags': 79.41% / 280.
+//     So the round-690 pseudo merge IS the 87.90 find; do not split it again.
+// RESIDUAL (unchanged, named): the actor pointer is allocated a1 where retail has a2, so the
+// tail's 0xFFFCFFFF and 0x10000 fall to v1/v0 instead of a1 and sched2 runs the 0x12C bit-16
+// chain before the flags130 chain (retail: lw 304 then 300, three loads then three stores).
 /*
 void func_800888A4(void) {
     SpriteData* pSpriteData;
@@ -910,6 +922,8 @@ void func_800888A4(void) {
 }
 */
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800888A4);
+
+
 
 
 
