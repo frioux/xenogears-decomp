@@ -1402,6 +1402,10 @@ void BattleRenderActorStatDigits(s32 slot, u8 arg1) {
 // Measured this round and DEAD: all EIGHT stores volatile-cast (keeps the stores but 77.24% / 1068 / 267, frame 0, no callee-saved at all - the volatile lvalues wreck the allocator, which is why the 'last store plain' half of the lever matters).
 // THE RESIDUAL NOW: +1 instruction / +4 bytes. Retail holds 0x51EB851F in s0, 0x66666667 in s1 and 0xFF in s2 (a 0x10 frame saving three), formed on both edges of the ratio ladder's branches; this body keeps them in caller-saved t-registers and the frame stays smaller. Also open: retail re-forms the sll/sra sign-extension pair around each digit before the sb block.
 // Preset re-screened: cdk 50.30, 2.7.2 drops matched neighbours, so the unit stays 2.6.0.
+// ROUND 696: 91.62% / 1104 bytes / 276 insns against retail 1096 / 274 (+2 = the two copy moves). Best body.
+// The 0xFF of the three zero-suppression loops must be a LITERAL in each loop (no 'u8 blank' local): that alone took it from 90.49 / 1100 / 275 to 91.62, because cse then hoists ONE copy into s2 for the first loop and re-forms 0xFF in a1 for the other two, exactly as retail does.
+// Measured dead on the same body: 'u8 blank = 0xFF' assigned before the sb block = 90.49 / 1100 / 275; assigned at the top = 89.55 / 1100 / 275 (materialisation moves to the prologue).
+// RESIDUAL: retail keeps 0x51EB851F in s0, 0x66666667 in s1, 0xFF in s2 and the shade mode in t9; this body keeps the mode in s1, so local_alloc only has s0 for the 0x66666667 magic and 0x51EB851F falls to t7 (re-formed twice, plus one 'move'). Read off a -da -dl -dg dump of this cc1 (build/src/battle/main/misc1.c.i.lreg/.greg): the mode is global allocno 89, 6 refs over 209 insns = 0.057, 21st of 22 in the hand-out and the 0xFF allocno 22nd, yet the mode still takes s1; the two magics are block-17 locals (172: 4 refs / 98 insns) that get s0/s1 only when global_alloc leaves them free. Demoting the mode below the 0xFF allocno needs its quotient at ~3 refs (0.014) or a live range it does not have, and both are pinned by retail's own stream. Preset re-screened earlier: cdk 50.30, 2.7.2 drops matched neighbours, so the unit stays 2.6.0.
 /*
 s32 func_80072F38(s32 slot, u8 arg1) {
     s16 hp;
@@ -1421,7 +1425,6 @@ s32 func_80072F38(s32 slot, u8 arg1) {
     s32 scaledDigit3;
     s32 result;
     s32 i;
-    u8 blank;
 
     maxHp = g_BattleSlotEntriesBase[slot].unk02;
     hp = g_BattleSlotEntriesBase[slot].flags;
@@ -1481,7 +1484,6 @@ s32 func_80072F38(s32 slot, u8 arg1) {
     scaledValue = scaledValue - scaledDigit3 * 10;
     D_800D3018 = scaledValue;
 
-    blank = 0xFF;
     g_BattleSlotDigitSpriteIds[0] = hpDigit0;
     g_BattleSlotDigitSpriteIds[1] = hpDigit1;
     g_BattleSceneResources[4] = maxHpDigit0;
@@ -1499,24 +1501,26 @@ s32 func_80072F38(s32 slot, u8 arg1) {
         if (g_BattleSlotDigitSpriteIds[i] != 0) {
             break;
         }
-        g_BattleSlotDigitSpriteIds[i] = blank;
+        g_BattleSlotDigitSpriteIds[i] = 0xFF;
     }
     for (i = 0; i < 2; i++) {
         if (g_BattleSceneResources[4 + i] != 0) {
             break;
         }
-        g_BattleSceneResources[4 + i] = blank;
+        g_BattleSceneResources[4 + i] = 0xFF;
     }
     for (i = 0; i < 4; i++) {
         if (g_BattleStatDigitSpriteIds[i] != 0) {
             break;
         }
-        g_BattleStatDigitSpriteIds[i] = blank;
+        g_BattleStatDigitSpriteIds[i] = 0xFF;
     }
 
     return result;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80072F38);
+
+
 
 
 
