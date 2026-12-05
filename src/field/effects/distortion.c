@@ -221,6 +221,19 @@ INCLUDE_ASM("asm/field/nonmatchings/effects/distortion", FieldDistortionDraw);
 //    function-scope `offsetY` shared by both loops (round 669's edit 1 reverted, the
 //    rest identical) is 84.84% / 2020 bytes / 505 insns / 490 lines, so the per-loop
 //    block-scoped declaration really is worth 0.8 points and one instruction here.
+//    ROUND 7xx: un-parked and re-measured the live body: 85.65% / 2024 bytes / 506
+//    insns / 475 differing lines (retail 2060 / 515), frame 168 vars 112 - i.e.
+//    identical to round 687, so the note is accurate and the body compiles. The
+//    two round-678 fixes are present in it (the finished arm zeroes v1..v6, and
+//    unk3C is read as u_short). ONE new measurement, dead: writing loop 1's row==16
+//    clamp through `pPrim->y3/y2` instead of a fresh
+//    `&DISTORTION_PRIM_BUFFER()[row * DISTORTION_GRID_ROWS + col]` is 84.66% / 1996
+//    bytes / 499 insns / 516 lines - it deletes the arm's own 0x3200 byte-offset IV
+//    ($s6) and costs 7 instructions, so that IV is load-bearing exactly as retail's
+//    `$s7` is. Read the remaining 9 instructions as the documented 10-live-values /
+//    9-callee-saved tie (retail spends its spare register on offsetY and stack-slots
+//    the 0xFFFFFF mask; this body does the mirror), plus the two col==19 arms'
+//    index-vs-byte-offset IV, which is the same tie seen from the other side.
 /*
 void FieldDistortionDraw(void) {
     s32 angle1;
