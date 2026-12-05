@@ -798,6 +798,23 @@ extern u8 g_GfxSpritesUseBaseMatrix;
 //    - 'try_flags.sh --gp -G0' on the 91.05 body = 91.05, i.e. the -G0 lever does not fire
 //      here (the entry-block initialiser already forms the address once; the residual is the
 //      store fold, not the formation), so this is not a PRESET_G0 candidate.
+// PARK 91.05% (332 bytes; retail 336, 83 vs 84 insns). Round 670: un-parked and re-measured 91.05 / 332 / 83 (reproducible). Two more shapes closed, do not redo:
+//    - the whole store group + the two SetXMatrix calls inside their own block with a
+//      block-scoped 'MATRIX* pMatrix = &pSpriteData->pBase->transformMatrix;' = BYTE-IDENTICAL
+//      to the function-scope local (91.05 / 332 / 83);
+//    - a two-step integer birth ('u32 matAddr = (u32)pSpriteData->pBase + 0xC; pMatrix =
+//      (MATRIX*)matAddr;') = BYTE-IDENTICAL as well, so combine folds the +0xC through a
+//      pseudo local exactly as it folds '&base->field'.
+//    Residual unchanged: pBase's post-call load lands in a1 and the three t[] stores fold
+//    +0xC into 0x20/0x24/0x28, so the addiu is formed LATE (filling retail's load-delay nop)
+//    - this body 83 insns, retail 84. Retail keeps 'lw s0,32(s0) / addiu s0,s0,12' and stores
+//    at 0x14/0x18/0x1C(s0). Note retail ALSO has its own pMat formation mid-block while ours
+//    is in the prologue, but both end up in a callee-saved reg with 'move a0,sX' for the call
+//    argument, so that is a placement/rank difference, not a formation one.
+//    Already measured, do not redo: mid-block birth of pMat 86.02-86.18 (cse then folds the
+//    post-call reads), alias of g_GfxBaseMatrix as an array 86.18 (struct symbol = same
+//    symbol_ref), -G0 91.05, cdk 89.36, 2.6.0 91.05, -O3 does not compile, two 4-minute
+//    permuter runs with only wrong-code candidates.
 /*
 void func_8001E148(SpriteData* pSpriteData) {
     MATRIX* pMat = &g_GfxBaseMatrix;
@@ -837,6 +854,8 @@ void func_8001E148(SpriteData* pSpriteData) {
     SetTransMatrix(pMatrix);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001E148);
+
+
 
 
 
