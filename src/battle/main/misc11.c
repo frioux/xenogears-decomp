@@ -1060,6 +1060,32 @@ void BattleSetActorFlag34(u8 index) {
 // (ii) case 1's base is $a1 where retail has $a0; (iii) case 2 keeps 'info[1] + 0x16' in
 // callee-saved $s0 where retail keeps it in $v0, mirroring the row/cost products;
 // (iv) the Fill setup emits 'li s0,0xa' before 'li v1,0xff' (retail reverse).
+// Round 690: 95.14 -> 95.96% at retail's EXACT 1224 bytes / 306 insns, 82 -> 80 differing
+// lines, from TWO source-shape edits, the second of which is the one the brief flagged:
+//   (a) the pair scan written as the plain, realistic
+//       'for (; i < 0xB; i++) { if (BattlePairTargetable(arg0, i) != 0) *pBuf++ = i; }'
+//       instead of the do-while over a 'slot' copy the round-667 body used: 95.14 -> 95.25
+//       (the same 84 rows as the do-while, but it also drops the function's second slot copy).
+//   (b) 'ret = 0;' AFTER the func_800877E0 call instead of just before it, so retail's
+//       'move s4,zero' lands in that jal's delay slot: 95.25 -> 95.96 and 84 -> 80 rows. The
+//       round-667 note had this the other way round; the brief's reading is the correct one.
+// MEASURED DEAD this round, do not repeat: 'target = arg0; target &= 0xFF;' (the two-statement
+// copy lever, meant to buy the target allocno a floor_log2 step) folds to a byte-identical
+// 95.25; 'for (; i < 0xB;) { slot = i; i++; if (...) *pBuf++ = slot; }' is 95.14 / 82 rows -
+// it DOES produce retail's 'move s1,s0' but emits 'addiu s0,s0,1' before the call where retail
+// has it in the beqz delay slot; case 2's statement order swapped to 'ret = 0; call; store;'
+// (retail's jal slot holds the 0x2E6 store with move s4,zero just before it) is 94.18% /
+// 1220 bytes / 305 insns - ONE instruction short of retail, so it can never link.
+// Residual, all allocator and local-alloc ties, no structure left: (i) the fill preheader emits
+// 'li s0,0xa' before 'li v1,0xff' (retail reverse) and the scan never forms retail's 'move
+// s1,s0' copy, because our store reads i itself; (ii) BattleRollActorActionCondition's third
+// argument forms the base in $a2 and the offset in $v0 where retail has base $v0 and offset $a2
+// - the index-first addu order; (iii) the random-target trio is buf=$s0 target=$s1 against
+// retail's buf=$s1 target=$s0 (the round-647 birth-order tie, refuted again by (b) above);
+// (iv) case 1's post-call mask base is $a1 against retail's $a0, and the func_800877E0
+// argument takes its base/sll in $v1/$v0 where retail uses $v0/$s2; (v) case 2 keeps
+// 'info[1] + 0x16' in $s0 against retail's $v0 with the row/cost products mirrored (a separate
+// local was 92.00 and the inline form 93.52, both measured in earlier rounds).
 /*
 void func_80080C94(u8 arg0) {
     u8 info[8];
@@ -1086,10 +1112,9 @@ void func_80080C94(u8 arg0) {
     if (info[0] == 1 || info[0] == 2) {
         i = 0;
         pBuf = buf;
-        while (i < 0xB) {
-            slot = i++;
-            if (BattlePairTargetable(arg0, slot) != 0) {
-                *pBuf++ = slot;
+        for (; i < 0xB; i++) {
+            if (BattlePairTargetable(arg0, i) != 0) {
+                *pBuf++ = i;
             }
         }
         target = arg0 & 0xFF;
@@ -1126,8 +1151,8 @@ void func_80080C94(u8 arg0) {
         } else {
             g_BattleCommandQueue[0x2DC] = info[1];
         }
-        ret = 0;
         r = func_800877E0(arg0, g_BattleCommandQueue[arg0 * 0x40 + 0x3C]);
+        ret = 0;
         BattleInitActorSlotAnimation(r, arg0, (g_BattleCommandQueue + idx)[0x3C], BattleFindMinValueOtherSlot(arg0));
         BattleAdvanceCommandStep(arg0, info[1] + 1);
         BattleQueueCommandFE(arg0);
@@ -1164,6 +1189,8 @@ void func_80080C94(u8 arg0) {
     D_800C204C = 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_80080C94);
+
+
 
 
 
