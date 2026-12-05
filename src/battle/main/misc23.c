@@ -828,11 +828,43 @@ void BattleUploadAndFreeImageResources(void) {
 //    stack map). Both variants are 2 instructions short of retail's 569, in the tail.
 // Also measured and WORSE: `pEntry->pVectors[i].vx` written inline in the j loop with no per-i local
 // (62.47 / 2284 / 571) - loop.c does not hoist the field read, so it becomes three loads per j.
+// ROUND 703 (redo, this tree). The parked body below is NEW and is the best base measured, even though
+// objdiff reads LOWER than the old 72.07 park: judge by frame, byte count and differing-line count.
+// Two changes against the old body (which was 567 insns / 2268 bytes / FRAME 0x140 / vars 256):
+// (1) numSections is a 32-BIT parameter (retail homes it with a WORD copy at entry, lw 0x14C(sp) then
+//     sw 0x18(sp)) and the tail tests and allocates from the FIELD, not the parameter,
+//     "if (pEntry->numSections > 0) ... HeapAlloc(pEntry->numSections * sizeof(Misc23PartEntry), 0)":
+//     that is what reproduces retail tail lw 0x18(sp) / sll 16 / sra 16 / blez / sll a0,v0,4.
+// (2) the point loop names the vector with a per-i "pVector = &pEntry->pVectors[i]" local instead of the
+//     live pVectors local, so pVectors dies at the end of the vector loop as retail pVectors must
+//     (retail reloads it once, lw a3,0x14(pEntry), in the point-loop preheader and walks a3/a3+4 per i).
+// MEASURED: 567 insns / 2268 bytes / objdiff 71.57 / 802 differing lines / FRAME 0x130 == retail and
+// vars=248 == retail (.frame $sp,304,$31 # vars= 248, regs= 10/0, args= 16). The old body was 818
+// differing lines at frame 0x140. So this body matches retail frame and stack size exactly.
+// REMAINING RESIDUAL, one allocator decision: at entry retail loads texX/texY/texZ into s0/s2/s3 and
+// keeps pCur s1, scale s5, rowBase s6; this body keeps texZ only ($16) and re-loads texX (lw 0x140) and
+// texY (lw 0x144) from their incoming slots in the vector-loop preheader, with scale s4, rowBase s5,
+// pCur s2. Retail then reuses s0/s2/s3 for nRaw/pData/pIndex, which is only possible because the three
+// tex parameters die at the end of the vector loop.
+// MEASURED THIS ROUND (the one spelling that reaches retail tex hand-out, and why it is not the source):
+// splitting the reassigned offsets out of the parameters ("s32 texU, texV; texU = (tileX - pageX) * 4;"
+// with the segment loop using texU/texV) ends the parameters live ranges at the vector loop, and the
+// compile then loads lw s0,0x140 / lw s1,0x144 / lw s3,0x148 at entry - retail assignment (s1 where
+// retail has s2 is the pCur shift). But it costs 8 frame bytes AND one instruction:
+// 566 insns / 2264 bytes / FRAME 0x138 / vars 256 / objdiff 70.64. Retail stack map has no slot for
+// those two values (every offset it touches is 0x10, 0x18, 0x20-0x78, 0x80, 0x88, 0x90, 0xA0, 0xA8,
+// 0xE0, 0xE8-0x104, and vars is 248), so retail source reassigned the two parameters in place.
+// So the residual is one sentence: gcc 2.6.0 hands this body ONE of the three tex parameters a
+// callee-saved register instead of three, and the two missing instructions live in that prologue (plus
+// the tail sll16/sra16 pair), not in the loops - the five HeapAllocs and sizes, the four failure tails,
+// both div expansions, the sltu nSegs pick, both k-loop store orders and the eight section clears all
+// agree instruction for instruction.
 /*
 void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
-                   s16 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
+                   s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
                    u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1) {
     SVECTOR *pVectors;
+    SVECTOR *pVector;
     Misc23TrailPoint **pPoints;
     Misc23TrailPoint *pPointData;
     Misc23TrailPoint *pPoint;
@@ -899,19 +931,20 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
     pCount = pCur;
     for (i = 0; i < pEntry->numVectors; i++) {
         pPoints[i] = pPoint;
+        pVector = &pEntry->pVectors[i];
         for (j = 0; j < *pCount; j++) {
             pPoint->unk0 = *pData++ * scale / 4096;
             pPoint->unk2 = *pIndex++ + rowBase;
-            pPoint->x = pVectors[i].vx;
-            pPoint->y = pVectors[i].vy;
-            pPoint->z = pVectors[i].vz;
+            pPoint->x = pVector->vx;
+            pPoint->y = pVector->vy;
+            pPoint->z = pVector->vz;
             pPoint++;
         }
         pPoint->unk0 = 0;
         pPoint->unk2 = 0;
-        pPoint->x = pVectors[i].vx;
-        pPoint->y = pVectors[i].vy;
-        pPoint->z = pVectors[i].vz;
+        pPoint->x = pVector->vx;
+        pPoint->y = pVector->vy;
+        pPoint->z = pVector->vz;
         pPoint++;
         pCount++;
     }
@@ -994,8 +1027,8 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
     pEntry->green1 = green1;
     pEntry->blue1 = blue1;
     pEntry->numSections = numSections;
-    if (numSections > 0) {
-        pSection = HeapAlloc(numSections * sizeof(Misc23PartEntry), 0);
+    if (pEntry->numSections > 0) {
+        pSection = HeapAlloc(pEntry->numSections * sizeof(Misc23PartEntry), 0);
         if (pSection == NULL) {
             pEntry->numSections = 0;
         }
@@ -1015,9 +1048,10 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
     } else {
         pEntry->pSections = NULL;
     }
-}
-*/
+}*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A7064);
+
+
 
 
 
@@ -1118,7 +1152,7 @@ extern u8 D_800C3EB7[];
 extern void ResolveArchiveEntryPointers(u32 *);
 extern void func_80030988(s16, s16, s32, s32);
 extern void func_8002DDE4(void *, s16, s16, s16, s16, s16, s16);
-extern void func_800A7064(Misc23Block *, u16 *, s32, s32, s32, s32, s32, s16, s16, s16, s16, s16, s16, s16, u8,
+extern void func_800A7064(Misc23Block *, u16 *, s32, s32, s32, s32, s32, s32, s16, s16, s16, s16, s16, s16, u8,
                           u8, u8, u8, u8, u8);
 extern void func_800AA898(BattleActor *, u8 *, void *, void *);
 extern BattleModelPartList *BattleInitializeMesh(u8 *, BattleModelPartList *);
