@@ -17,6 +17,10 @@
 #define MENU_WINDOW_OPEN_STEP 0x20
 // Frames a modal dialog that is not a yes/no prompt waits for a keypress (1 second)
 #define MENU_MODAL_TIMEOUT_FRAMES 60
+// Frames between two polls of the memory card slots
+#define MENU_CARD_CHECK_INTERVAL_FRAMES 60
+// Available characters needed before the shoulder button UI is shown
+#define MENU_SHOULDER_BUTTON_MIN_CHARACTERS 2
 
 /*
  * TODO: probably should be in a header for main program stuff since this is not coming from the overlay
@@ -217,7 +221,7 @@ void GearShopMenuLoadResources(void) {
     pData = LZSSHeapDecompress((void *)pFileHandle[1], 1);
     OpenTIM((void *)pData);
     ReadTIM(&g_Menu->menuUnk2->tim);
-    memcpy(&g_Menu->menuUnk2->gameSerialCode, "BISLPS-00800", 0xD);
+    memcpy(&g_Menu->menuUnk2->gameSerialCode, "BISLPS-00800", sizeof("BISLPS-00800"));
     g_Menu->menuUnk2->saveFileMagic[0] = 0x53;
     g_Menu->menuUnk2->saveFileMagic[1] = 0x43;
     g_Menu->menuUnk2->saveIconDisplayFlag = 0x11;
@@ -294,7 +298,7 @@ void GearShopMenuFilterPartyMembers(void) {
 
     g_Menu->mainMenuChoice = 4;
     g_Menu->mainMenuPrevChoice = MENU_CHOICE_NONE;
-    g_Menu->cardCheckTimer = 60;
+    g_Menu->cardCheckTimer = MENU_CARD_CHECK_INTERVAL_FRAMES;
     g_Menu->unk334 = 0;
     g_Menu->unk335 = 0;
 
@@ -344,15 +348,15 @@ void GearShopMenuInitializeMenuStringPolys(MenuString* pMenuString, s32 arg1, s3
             pMenuString->palette = (arg1 & 1);
             setTPage(quad, 0, 0, 0x140, 0);
 
-#define texCoordV  (((arg1 + arg2) / 4) * 13)
+#define texCoordV  (((arg1 + arg2) / 4) * FONT_LETTER_HEIGHT)
 #define texCoordU  (((arg1 / 2) & 1) << 7)
 
             setUV4(
                 quad,
                 texCoordU,               texCoordV,
                 texCoordU + pMenuString->width, texCoordV,
-                texCoordU,               texCoordV + 13,
-                texCoordU + pMenuString->width, texCoordV + 13
+                texCoordU,               texCoordV + FONT_LETTER_HEIGHT,
+                texCoordU + pMenuString->width, texCoordV + FONT_LETTER_HEIGHT
             );
 #undef texCoordV
 #undef texCoordU
@@ -368,14 +372,14 @@ void GearShopMenuInitializeMenuStringPolys(MenuString* pMenuString, s32 arg1, s3
             quad->tpage = tpage_offset | quad->tpage;
 
 #define texCoordU ((arg1 & 1) * 0x60)
-#define texCoordV (((arg1 / 2) * 13) + arg2)
+#define texCoordV (((arg1 / 2) * FONT_LETTER_HEIGHT) + arg2)
 
             setUV4(
                 quad,
                 texCoordU,               texCoordV,
                 texCoordU + pMenuString->width, texCoordV,
-                texCoordU,               texCoordV + 13,
-                texCoordU + pMenuString->width, texCoordV + 13
+                texCoordU,               texCoordV + FONT_LETTER_HEIGHT,
+                texCoordU + pMenuString->width, texCoordV + FONT_LETTER_HEIGHT
             );
 #undef texCoordV
 #undef texCoordU
@@ -466,7 +470,7 @@ void GearShopMenuInitializeWindowBorders(void) {
 }
 
 void GearShopMenuSetSelectionCursor(s32 arg0, u8 doInit) {
-    func_8002675C(g_Menu->resources, 0x108, g_Menu->pCursorPrims->polysPointerCursor, g_Menu->renderContext, g_SelectionCursorX[arg0], g_SelectionCursorY[arg0], 0x1000U);
+    func_8002675C(g_Menu->resources, MENU_TEX_POINTER_CURSOR, g_Menu->pCursorPrims->polysPointerCursor, g_Menu->renderContext, g_SelectionCursorX[arg0], g_SelectionCursorY[arg0], 0x1000U);
     g_Menu->pCursorPrims->cursorRenderContext = (u8) g_Menu->renderContext;
 
     if (doInit) {
@@ -771,7 +775,7 @@ void GearShopMenuInitializeArrowCursor(u_char index) {
     pCursor = HeapAlloc(sizeof(MenuArrowCursor), 0);
     g_Menu->arrowCursors[index] = pCursor;
     bzero((u8* ) pCursor, sizeof(MenuArrowCursor));
-    g_Menu->arrowCursors[index]->curAnimFrame = 4;
+    g_Menu->arrowCursors[index]->curAnimFrame = MENU_ARROW_CURSOR_LAST_ANIM_FRAME;
     g_Menu->arrowCursors[index]->animFrameDuration = 0;
 }
 
@@ -781,9 +785,9 @@ void GearShopMenuUpdateArrowCursor(s32 rowIndex, s32 _unused, u8 disableCursor, 
     int yPos;
     u8 shouldRenderCursor;
 
-    if( ++pCursor->animFrameDuration >= 6) {
+    if( ++pCursor->animFrameDuration >= MENU_ARROW_CURSOR_ANIM_FRAME_TICKS) {
         if(--pCursor->curAnimFrame < 0) {
-            pCursor->curAnimFrame = 4;
+            pCursor->curAnimFrame = MENU_ARROW_CURSOR_LAST_ANIM_FRAME;
         }
         pCursor->animFrameDuration = 0;
     }
@@ -1319,7 +1323,7 @@ void GearShopMenuRenderSelectionCursor(void) {
 }
 
 void GearShopMenuRenderShoulderButtonUi(void) {
-    if (g_Menu->pManager->shoulderButtonUiActive && (g_gearShopAvailableCharacterCount >= 2)) {
+    if (g_Menu->pManager->shoulderButtonUiActive && (g_gearShopAvailableCharacterCount >= MENU_SHOULDER_BUTTON_MIN_CHARACTERS)) {
         GearShopMenuRenderPolygons(
             4, 
             g_Menu->pShoulderButtonUi->vertices, 
@@ -1911,22 +1915,22 @@ void GearShopMenuPollInput(void) {
         while (ControllerPopState()) {
             if (g_C1ButtonStatePressedOnce & CTRL_BTN_RIGHT) {
                 input = MENU_INPUT_RIGHT;
-                GearShopMenuPlaySoundEffect(1);
+                GearShopMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
             }
             if (g_C1ButtonStatePressedOnce & CTRL_BTN_DOWN) {
                 input = MENU_INPUT_DOWN;
-                GearShopMenuPlaySoundEffect(1);
+                GearShopMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
             }
             if (g_C1ButtonStatePressedOnce & CTRL_BTN_LEFT) {
                 input = MENU_INPUT_LEFT;
-                GearShopMenuPlaySoundEffect(1);
+                GearShopMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
             }
             if (g_C1ButtonStatePressedOnce & CTRL_BTN_UP) {
                 input = MENU_INPUT_UP;
-                GearShopMenuPlaySoundEffect(1);
+                GearShopMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) {
@@ -1935,15 +1939,15 @@ void GearShopMenuPollInput(void) {
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_CROSS) {
                 input = MENU_INPUT_BACK;
-                GearShopMenuPlaySoundEffect(3);
+                GearShopMenuPlaySoundEffect(MENU_SOUND_CANCEL);
                 break;
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_SQUARE) {
-                input = 6;
+                input = MENU_INPUT_SQUARE;
                 break;
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_TRIANGLE) {
-                input = 7;
+                input = MENU_INPUT_TRIANGLE;
                 break;
             }
             if (g_C1ButtonStatePressedOnce & CTRL_BTN_L1) {
@@ -2262,10 +2266,10 @@ void GearShopMenuInitializePointerCursors(u8 mode) {
             g_Menu->pCursors->shouldUpdatePosition[0] = TRUE;
             g_Menu->pCursors->shouldUpdatePosition[1] = TRUE;
         case 2:
-            for(i = 0; i < 4; i++) {
+            for(i = 0; i < MENU_MAX_NUM_CURSORS; i++) {
                 func_8002675C(
                     g_Menu->resources,
-                    0x108,
+                    MENU_TEX_POINTER_CURSOR,
                     &g_Menu->pCursors->polysCursor[i*2],
                     g_Menu->renderContext,
                     g_GearShopPointerCursorInitX[i],
@@ -2278,7 +2282,7 @@ void GearShopMenuInitializePointerCursors(u8 mode) {
         case 3:
             func_8002675C(
                 g_Menu->resources,
-                0x108,
+                MENU_TEX_POINTER_CURSOR,
                 &g_Menu->pCursors->polysCursor[0],
                 g_Menu->renderContext, 0, 0, 0x800
             );
@@ -2740,7 +2744,7 @@ void GearShopMenuUpdateSubmenuTextures(u_char offset) {
         // The ball cursor for the menu option
         if(i == g_Menu->subMenuChoice) {
             // Active / selected variant
-            index = g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * 8) + (i * 2)] + 0xD;
+            index = g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * 8) + (i * 2)] + FONT_LETTER_HEIGHT;
         } else {
             // Inactive / non-selected variant
             index = g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * 8) + (i * 2)];
@@ -2819,7 +2823,7 @@ void GearShopMenuShopModeMain(void) {
 
     GearShopMenuRenderMenuStringsToVram(MENU_GEAR_SHOP_MAIN_MENU_COUNT, g_Menu->optionStrings, &g_GearShopMainMenuStringIds[0], g_Menu->pManager->shouldRenderStrings);
 
-    if (g_gearShopAvailableCharacterCount >= 2) {
+    if (g_gearShopAvailableCharacterCount >= MENU_SHOULDER_BUTTON_MIN_CHARACTERS) {
         g_Menu->pManager->shoulderButtonUiActive = TRUE;
     }
     
@@ -2835,7 +2839,7 @@ void GearShopMenuShopModeMain(void) {
                 GearShopMenuClearStringRenderFlags(MENU_GEAR_SHOP_MAIN_MENU_COUNT, g_Menu->pManager->shouldRenderStrings);
                 g_Menu->pCursorPrims->shadeWidth = 0x4C;
                 isRunning = GearShopMenuShopModeMenuHandleSelectedOption();
-                g_Menu->pCursorPrims->shadeWidth = 0x40;
+                g_Menu->pCursorPrims->shadeWidth = MENU_CURSOR_SHADE_WIDTH;
                 break;
                 
             case MENU_INPUT_BACK:
@@ -2887,11 +2891,11 @@ void GearShopMenuMain(void) {
     GearShopMenuMenuUnk7Manager(MENU_DATA_INITIALIZE);
     GearShopMenuMenuShopManager(MENU_DATA_INITIALIZE);
     GearShopMenuMenuUnk8Manager(MENU_DATA_INITIALIZE);
-    g_Menu->pSelectionMenu->vramRect.x = 0x2C0;
-    g_Menu->pSelectionMenu->vramRect.y = 0x100;
+    g_Menu->pSelectionMenu->vramRect.x = MENU_SCREEN_VRAM_X;
+    g_Menu->pSelectionMenu->vramRect.y = MENU_SCREEN_VRAM_Y;
     g_Menu->pSelectionMenu->vramRect.w = 0x140;
     g_Menu->pSelectionMenu->vramRect.h = 0xE0;
-    g_Menu->pCursorPrims->shadeWidth = 0x40;
+    g_Menu->pCursorPrims->shadeWidth = MENU_CURSOR_SHADE_WIDTH;
     g_Menu->translation.vz = 0x200;
     g_Menu->rotation.vz = 0;
     g_Menu->rotation.vx = 0;
