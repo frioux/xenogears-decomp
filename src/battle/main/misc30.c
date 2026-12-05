@@ -587,7 +587,6 @@ void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code) {
 // is BYTE-IDENTICAL to this body (copy propagation coalesces it back into the switch variable), so
 // retail's 'move s0,s1' at that arm's entry is the allocator splitting the row code across the block
 // boundary, not a source-level local. Parked again; this body is still the ceiling.
-/*
 void func_800B9508(BattleActorSprite* pSprite) {
     BattleActorSprite* pTarget;
     SpriteData* pSlotSprite;
@@ -597,6 +596,10 @@ void func_800B9508(BattleActorSprite* pSprite) {
     s32 index;
     s32 frames;
     s32 mode;
+    u32 targetA8;
+    u32 spriteA8;
+    u32 modeA8;
+    u32 indexA8;
 
     if (*(s16*)&g_BattleCommandRowWaitTimer != 0) {
         g_BattleCommandRowWaitTimer = g_BattleCommandRowWaitTimer - 1;
@@ -691,14 +694,16 @@ void func_800B9508(BattleActorSprite* pSprite) {
             D_800C3626 = 0;
             BattleSetSpriteTemplate(pSprite);
             SpriteSetCallback(pSprite, BattleApplyStateStep);
+            targetA8 = pTarget->flags_0xA8 >> 30;
             pSprite->pAnimState->field_0x8 =
                 BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex)
-                    .slotAnimIds[(pTarget->flags_0xA8 >> 30) | ((pTarget->flags_0xAC.flags & 3) << 2)];
+                    .slotAnimIds[((pTarget->flags_0xAC.flags & 3) << 2) | targetA8];
             if (SpriteAnimPackageTestFlag8000(((SpriteAnimPackage*)pSprite->pVramData)->pFrames) == 0) {
                 if (code >= 0x10) {
                     frames = code - 0x10;
-                    mode = ((BattleActorSlot*)g_BattleStateWork)[(pSprite->flags_0xA8 >> 30) |
-                                                                 ((pSprite->flags_0xAC.flags & 3) << 2)]
+                    modeA8 = pSprite->flags_0xA8 >> 30;
+                    mode = ((BattleActorSlot*)g_BattleStateWork)[((pSprite->flags_0xAC.flags & 3) << 2) |
+                                                                 modeA8]
                                .mode;
                     frames += D_800C3630[mode];
                     if (frames < D_800C3648[mode]) {
@@ -716,8 +721,9 @@ void func_800B9508(BattleActorSprite* pSprite) {
                             SpriteSetSpecialAnimFile((SpriteData*)pSprite, g_BattleActorArchiveBuffer);
                         }
                     }
+                    indexA8 = pSprite->flags_0xA8 >> 30;
                     if (g_BattleState->initialActorIndex ==
-                        ((pSprite->flags_0xA8 >> 30) | ((pSprite->flags_0xAC.flags & 3) << 2))) {
+                        (((pSprite->flags_0xAC.flags & 3) << 2) | indexA8)) {
                         SpritePlayAnimation(pSprite, ~code);
                     } else {
                         SpritePlayAnimation(pSprite, code);
@@ -725,8 +731,9 @@ void func_800B9508(BattleActorSprite* pSprite) {
                 }
             } else {
                 SpritePlayAnimation(pSprite, code);
+                spriteA8 = pSprite->flags_0xA8 >> 30;
                 func_800BC460(
-                    (1 << ((pSprite->flags_0xA8 >> 30) | ((pSprite->flags_0xAC.flags & 3) << 2))) |
+                    (1 << (((pSprite->flags_0xAC.flags & 3) << 2) | spriteA8)) |
                     (1 << ((pSprite->pTargetEntitySprite->flags_0xA8 >> 30) |
                            ((pSprite->pTargetEntitySprite->flags_0xAC.flags & 3) << 2))));
             }
@@ -734,8 +741,8 @@ void func_800B9508(BattleActorSprite* pSprite) {
             g_BattleCommandRowIndex += 1;
             return;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9508);
+}
+
 
 
 
