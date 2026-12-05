@@ -1261,6 +1261,7 @@ void BattleAddPrimListToOT(POLY_FT4 *pPrim, s32 count, s32 primStart) {
 //    this round added no spelling: reorg fills a load-delay slot from a forward scan of the whole
 //    block and only a reorder of the latch could stop it, which no source shape reaches (a use of the
 //    counter in the last store's address is what strength-reduces the loop). PARK, do not re-brief.
+// ROUND 689 re-measure: 95.62% / 348 bytes / 87 insns against retail's 356 / 89 (expected/asm header) - TWO instructions short, not one: retail keeps a nop in BOTH the last chain's 'lw g_BattlePrimStartIndex' load-delay slot and the 'bnez' slot, and this body fills both (addiu s2,s2,1 / sb zero,6). One mechanism produces both rows, as the reorg.c steal model predicts: reorg may steal a later block insn into a non-jump delay slot only when nothing between the load and it mentions the loaded register, so the loop increment is eligible here and its removal from the block tail is what makes the b0 'sb' the 'bnez' slot candidate. A spelling that blocks the steal must reference the loop counter between the load and the increment, and every such spelling is the strength-reduction family already measured dead (inline i*2 88.36, i*2+g 89.10, prim = i + i for the last store subsumed by those). No new spelling tried this round; note stays honest.
 /*
 void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
     s32 i;
@@ -1280,6 +1281,8 @@ void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80072938);
+
+
 
 
 
@@ -1668,6 +1671,7 @@ void BattleRenderActorValueDigits(s32 slot) {
 //    store uses and angle only TWO, so the use count is the remaining difference between the two
 //    locals (a rematerialisation-cost guess, not measured). That count is fixed by retail's code
 //    shape - one 9th argument per call - so the register cannot be reached from source. PARK.
+// ROUND 689 re-measure: 96.74% / 1316 bytes / 329 insns against retail's 1312 / 328 (diff header) - one instruction LONG, unchanged; park current. All five residual rows accounted for, none of them new: (a) case 1's 9th argument 'li t1,0xc00 / sw t1,32(sp)' per call against retail's one 'ori s0,zero,0xC00' + two 'sw s0,32(sp)', i.e. the +1 instruction - closed by a-stack-argument-constant-is-a-store-operand-not-an-allocno (constant store operands have no allocno; the scale/angle use-count difference 4 vs 2 is fixed by retail's shape); (b) the prologue save pair reads 'sw s6,64(sp) / move s6,zero' before 'sw s7,68(sp) / li s7,0x1000' where retail has them the other way round - free, no byte, a local-alloc pair order; (c) case 3's two stores land in the opposite layout from retail's shared-target beq/beq + j-with-sb, 2 rows, no byte; (d) the branch targets, all downstream of (a). Nothing here is measurable against the +4 bytes, so no spelling was tried; do not re-brief.
 /*
 void func_80073538(void) {
     s32 actorOff;
@@ -1742,6 +1746,8 @@ void func_80073538(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80073538);
+
+
 
 
 
