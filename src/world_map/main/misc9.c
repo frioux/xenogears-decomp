@@ -681,6 +681,16 @@ void WorldMapBuildBasisMatrix(VECTOR* pVec, VECTOR* pWork, MATRIX* pMat) {
 // already sits at retail's own +0x2CC) or pPos to lose 7 (143 -> 136, i.e. its def later - round
 // 429 measured that move at 92.09 / 772 because the lui leaves retail's slot). Both lengths are
 // pinned by the identical stream, so the pair stays. Park kept.
+// Round 677 (redo lane, unparked cold then re-parked): 97.30 / 756 bytes / 189 insns, the same 52 rows,
+// so the park reproduces on a fresh measure. Two levers measured and closed this round, both on the
+// residual path only: respelling the `pPos->y = 0` store as a distinct constant store
+// `*(s32*)0x1F800004 = 0` (splitting the scratchpad pseudo, the round-677 "split a base" lever) measures
+// 93.70 / 756, which proves retail CSEs 0x1F800000/4/8 into ONE allocno; and a `volatile` s16 store on the
+// first trail-table store (the round-677 volatile-fence lever) is byte-identical at 97.30 / 756 with the
+// identical 52 rows, so the trail loop is off the residual path. Re-derived the hand-out from the greg
+// priority 4*refs*floor_log2(refs)/live: pPos 272/182 = 1.49 against the Z base 40/20 = 2.00, and overtaking
+// needs pPos at 24+ RTL refs (189 insns are fixed) or the Z base live >= 27 - the two unreachable terms
+// rounds 442/668 pinned. Park kept, unchanged body.
 /*
 s32 func_80087C6C(s32 index) {
     WorldMapPlayer* pSlot;
