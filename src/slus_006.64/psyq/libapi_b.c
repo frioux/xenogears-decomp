@@ -38,7 +38,10 @@ extern void _SendPAD();
    `lw $t1,g_PadSendHook` macro (the destination register is the base), and the
    0x14 ra save is that hand-written 0x18 frame.  So this stub is asm-origin
    (levers.md 'a-bare-j-tail-call-thunk' is the same class - retail hand asm that
-   no cc1 in tools/ reproduces). */
+   no cc1 in tools/ reproduces).  Round 695 un-parked and re-measured once more:
+   97.80% / 40 bytes / 10 insns, the same two rows, nothing new.  levers.md
+   'a-frame-word-below-the-saves-is-not-free' IS this function's own entry and
+   closes both residuals, so do not un-park this stub again. */
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_b", _SendPAD);
 /*
