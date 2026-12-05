@@ -408,8 +408,21 @@ int WorldMapSnapCameraToPlayer(int idx) {
 // scratch vy and stored next line) still compiles `lhu $4,2($19)` - the local is a single-use
 // copy of a field whose destination is also 16-bit, so cc1 folds it back. Preset screen on
 // this body: gcc-2.7.2-cdk 81.46, -O3 96.50 (byte-identical schedule), 2.6.0 and -G0 reject it.
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5_b", func_8007C7D8);
-/*s32 func_8007C7D8(s32 idx) {
+//
+// ROUND 672 RE-MEASURED 96.50% / 1172 bytes / 293 insns and tried the three residuals again:
+// (1) case 4 -- a `u16 *pPos = (u16 *)pScratch + 0x50;` local (the shape retail's own
+//     `addiu s0,s3,160 / move a1,s0` shows) keeps 96.50 and is kept for its readability; the
+//     two-instruction sink of `move a2,zero; sh zero,162(s3)` is unchanged by it.
+// (2) tail -- a top-declared `s32 nCamY = g_WorldMapCameraTargetY;` placed between the
+//     D_8009BD54 store and the PathFrame store measures 95.53, and the same local in place of the
+//     do{}while(0) barrier before D_8009BD4A measures 93.69: the barrier is worth more than the
+//     hoisted load. Both reverted.
+// (3) the `lh`/`lhu` narrowing: not retried, measured dead twice above.
+// permute.sh CANNOT run on this function: the permuter's objdump fold asserts on its
+// R_MIPS_PC16 branch relocations (`permute.py fold -> process_mips_reloc`), so the base never
+// parses. Every residual left is a scheduler/allocator tie in a body that is the right size.
+/*
+s32 func_8007C7D8(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
     WorldMapTrackPoint *pPoint;
     s32 *pScratch = (s32 *)PSX_SCRATCH; // interpolated position (16.16), then the wrap delta
@@ -486,12 +499,14 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5_b", func_8007C7D8);
         pPlayer->unk7C = 0xF000;
         pPlayer->state = 0;
         goto moveCamera;
-    case 4:
-        ((u16 *)pScratch)[0x51] = 0;
-        ((u16 *)pScratch)[0x50] = g_WorldMapCameraTarget >> 12;
-        ((u16 *)pScratch)[0x52] = g_WorldMapCameraTargetZ >> 12;
-        WorldMapInitSpriteGroupSprites(0x1A, &((u16 *)pScratch)[0x50], 0);
-        WorldMapInitSpriteGroupSprites(0x1B, &((u16 *)pScratch)[0x50], 0);
+    case 4: {
+        u16 *pPos = (u16 *)pScratch + 0x50;
+
+        pPos[1] = 0;
+        pPos[0] = g_WorldMapCameraTarget >> 12;
+        pPos[2] = g_WorldMapCameraTargetZ >> 12;
+        WorldMapInitSpriteGroupSprites(0x1A, pPos, 0);
+        WorldMapInitSpriteGroupSprites(0x1B, pPos, 0);
         pPlayer->unk7C -= 0x120;
         if (pPlayer->unk7C < 0x1000) {
             pPlayer->unk7C = 0x1000;
@@ -500,6 +515,7 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5_b", func_8007C7D8);
             WorldMapDeactivateSpriteGroup(0x1B);
         }
         goto moveCamera;
+    }
     case 5:
         pPlayer->unk58 = 0x100;
         pPlayer->state = 1;
@@ -558,8 +574,10 @@ skipPath:
     g_WorldMapPathFrame[0].vy += ((u16 *)pScratch)[0x51];
     g_WorldMapPathFrame[1].vy += ((u16 *)pScratch)[0x51];
     return 1;
-}
-*/
+}*/
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5_b", func_8007C7D8);
+
+
 
 
 
