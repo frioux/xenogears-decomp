@@ -2487,6 +2487,9 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007CD80);
 // MEASURED THIS ROUND AND REJECTED: the moveModified test written as three chained 'else if (moveModified.vx != 0) ...' instead of one '||' chain - 91.36% / 210 lines (retail's three-bnez polarity is not reachable that way); dead 'u_long unusedFrame[2]' declared directly after the SVECTOR - closes the frame to retail's 0x80 with all ten saves at 0x58..0x7C and both arg reads at 0x90/0x94, but an expand-time object takes the lowest free slot (0x20) and pushes all six spills +8: 91.84% / 154 lines, a score tie (keep whichever; this body has retail's six spill offsets 0x20..0x48 but a 0x78 frame, the padded one the reverse).
 // STILL OPEN, all ordering inside one basic block: the out.vy=0 store (ours 'sh zero,26(sp)' lands inside the four-load group, retail's sits after 'sw zero,64(sp)'), the third moveModified test ('beqz' here, retail 'bnez'), and the nSetIndex spill (retail 'sw a1,32(sp)' after the ten saves, ours before them).
 // DO NOT REDO: deleting out.vy=0 (87.78 / 1072 bytes), moving the two zero stores relative to nPos (round 646), and the phantom slot itself - it is above the spills and the six spills already sit on retail's own offsets, so no declaration closes the frame without permuting them (j-an-expand-time-slot-is-always-the-lowest / j-the-frame-and-the-slot-offsets).
+// Round 671 lane: re-measured 91.85% / 1092 bytes / 273 insns = retail's exact size and insn count (170 differing lines). PRESET AXIS CLOSED (do not re-screen): gcc-2.6.0 91.70, 2.7.2-cdk 80.76, -O3 59.21, -G0 91.85 (byte-identical) - the unit stays Default.
+// Round 671 MEASURED AND REJECTED: naming the material-flag mask ('s32 nMaterialMask = 0x800000;' assigned just before the loop, used in both post-loop arms) so a rematerialisable constant is live across the NormalClip calls - 87.34% / 1100 bytes / frame still 0x78, i.e. cc1 folds the value into the two AND sites and takes NO seventh slot. Combined with the dead-array results above (91.84 / 0x80 frame / spills +8) this closes the last two ways of asking source for retail's 7th var slot.
+// The ONLY size gap left is that 7th slot: retail vars=0x40 (out 0x18, six spills 0x20..0x48, 0x50 unread) against our 0x38, frame 0x80 vs 0x78, so both incoming stack args read at 0x90/0x94 instead of 0x88/0x8C. Everything else left is in-block order inside one basic block: the out.vy=0 store (ours 'sh zero,26(sp)' before 'sw zero,64(sp)'), the nSetIndex spill placed before the ten saves instead of after, the third moveModified test ('beqz' vs retail 'bnez', arm layout only) and the tail join where retail keeps nY in v0 + pY in a0 (store into the jal delay slot) and we end up with nY in a0 + pY in t0 (store before the call plus a pY reload). Those four are the same residuals rounds 487/632/646 measured; no spelling has moved them.
 /*
 s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex, s32* pYMax) {
     FieldWalkmeshTriangleRecord* pTri;
@@ -2617,6 +2620,8 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007D3D4);
+
+
 
 
 /* Best: 87.09% / 1092 bytes / 273 insns = retail's exact size and insn count. */
