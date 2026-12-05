@@ -380,6 +380,24 @@ extern s32 func_800987AC(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, World
 // then derives 0xC8/0xD0/0xD8/0xE0 off the 0xC0 base with addends, four instructions short. So the named
 // spelling is all-five-or-nothing (known: 1036 / 259 at 78.47 pooled), and the 0xB8-from-base shape needs
 // the base's high part to be pooled before 0xB8's, which no source order tried reaches. TOTAL: 4 scored runs.
+// ROUND 682 (redo lane) re-measured the round-664 park at 89.71% / 1040 bytes / 260-260 insns / 180 differing
+// lines, then measured THREE more shapes (all scored, all correct code). NEW ACCOUNTING, exact, which is the
+// whole story: the +1 instruction is the 0xC0 INNER POINT and nothing else. Retail pools it as
+// addiu t6,s2,0xC0 plus sw (2 insns, off the live base register) and spends its base spill at 0x30 on 0xB8
+// (lw+ori+sw, 3); this body spends its base spill at 0x38 on 0xC0 (lw+ori+sw, 3) and forms 0xB8 with
+// lui+ori+sw (3). Same symmetric pair, one insn apart: retail needs B8 derived from the spilled base AND C0
+// off the live register, and gcc 2.7.2 gives this body exactly one of those two, in either assignment.
+// MEASURED THIS ROUND:
+//   pC0 pooled (WorldMapMisc16Point pC0 = pScratch + 0xC0, used at both call sites): 87.14 / 1028 / 257 -
+//     TWO SHORT (the base spill disappears with it), so the 0xC0-off-the-live-register shape is real but
+//     cannot link either;
+//   the same pC0 pooled plus the 4th corner (WorldMapMisc16Point)(pScratch + 0xB8), i.e. BOTH halves of
+//    retails shape at once: 80.94 / 1040 / 260 - the base spill comes back but the whole saved set rotates,
+//    332 differing lines (this is round 350s 81.45 shape with C0 also pooled: still the size, not the map);
+//   one empty do-while around the six 0xA8..0xBC stores (the round-564 barrier lever): 85.90 / 1044 / 261.
+// So size and score stay anti-correlated across every shape measured in seven rounds: 257 / 258 / 260 / 261
+// are reachable at 87.14 / - / 89.71 / 85.90 and only three spellings have ever reached retails exact 259 /
+// 1036 (81.45, 78.47, 74.88). The park stays the best body. Four scored runs, no new best, STOP RULE.
 /*
 void func_800983A0(WorldMapMisc16Struct* p) {
     u8* pScratch;
@@ -486,6 +504,8 @@ void func_800983A0(WorldMapMisc16Struct* p) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_800983A0);
+
+
 
 
 
