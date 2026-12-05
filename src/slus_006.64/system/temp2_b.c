@@ -95,6 +95,19 @@ extern void* g_GfxCurWorkBufferEnd;
 // only whether u's pseudo starts at the texPageX load. Splitting the loop init into `i = 0;
 // offset = 4;` statements is byte-identical to the `for (i = 0, offset = 4; ...)` form (the li
 // still takes the beqz delay slot).
+// Round 683 re-measured this body live: 91.88% / 552 bytes / 138 insns, the x0/v tie unchanged.
+// Two NEW shapes tried against it, both from retail's three in-place adds (addu s3,s3,t0,
+// s4,s4,s7, s2,s2,t1), i.e. compound assignment to the sprite locals:
+//   - x0 += x; v += h; y0 += y; and storing the already-offset locals: 86.05% / 548 bytes / 137
+//     insns - splitting each pseudo jumps it to the front of the priority order and it drags the
+//     whole set around (y0 lands in s4, x0 in s6), so the tie gets worse, not better.
+//   - x0 += x alone: 86.46% / 552 bytes / 138 insns, v still takes s3.
+// Also measured: -O3 is byte-identical to -O2 (91.88), so this is not an -O question, and the v
+// group being emitted before the x group in BOTH bodies shows the store order in the listing is
+// the SCHEDULER's output - it is downstream of the x0/v tie, not a spellable input. The remaining
+// lever a future round needs is the tie itself (retail's priority order puts x0 in s3 and v in s4
+// while every body gives v the lower register), plus one delay-slot nit: retail's second beqz
+// takes sw zero,20(sp) (the i = 0 store) and this body puts the li 4 there.
 /*
 void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* ot) {
     MenuResourceDirentTextureMetadata* pDirent;
@@ -174,6 +187,8 @@ void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* 
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_b", func_80026BA4);
+
+
 
 
 
