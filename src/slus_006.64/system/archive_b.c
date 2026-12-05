@@ -120,11 +120,33 @@ extern volatile u32 D_80050618[3];
    symbol macro (77.8, 16 bytes), so the cdk lead does not apply here either;
    gcc-2.6.0 re-scored 96.0, same v0. PROVEN EXHAUSTED, leave as INCLUDE_ASM.
  */
+// PARKED 96.00 (round 678 redo lane: un-parked, re-measured LIVE, whole first diff
+//   read): 20 bytes / 5 insns = retail's exact size and instruction stream; the ONE
+//   residual is the symbol-address base register - retail lui/addiu $t0 then
+//   sw $a0,0($t0), ours the same three instructions through $v0.
+//   NEW IN 678: the whole address-pseudo hand-out was swept in one pass with
+//   cc1_probe.sh on `*D_80050618 = value;` (D_80050618 a volatile u32[3]) over
+//   gcc-2.7.2-psx, gcc-2.6.0-psx and gcc-2.7.2-cdk-psx x -O1/-O2/-O3 (-Os does not
+//   compile) x -G0/-G4/-G8. EVERY combination reports PROBE high=$2 low=$2; cdk
+//   splits the address itself into $2 (lui $2,%hi then sw $4,%lo($2)) and -O0 emits
+//   the bare symbol macro through $2 as well (sw $2,D_80050618). $8 is not reachable:
+//   rounds 448/550 recorded the same walk plus the pressure probe (forcing $v0 busy
+//   moves the pseudo to $v1, never to $t0), and a 5-instruction body cannot occupy
+//   $2-$7 - see levers.md a-leaf-call-free-one-block-body.
+//   The unit's NEXT glabel (func_800379C8) is a hand-written `j FontPrintf` thunk no
+//   gcc 2.x emits, so this tail of the module is not our cc1's output.
+//   INTERFACE: a plain one-word store. D_80050618 is the word right after
+//   g_FontClutData (0x80050598..0x80050617); both callers (MainSystemInit,
+//   FieldScriptSetTransitionParams) pass 0, and battling/main/misc12 reads it as an
+//   index into a pointer array. Compiler/assembler ceiling, not a source question:
+//   do not re-brief as a hand job.
 /*
 void func_800379B4(u32 value) {
     *D_80050618 = value;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_800379B4);
+
+
 
 
 
