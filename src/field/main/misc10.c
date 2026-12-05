@@ -3,6 +3,10 @@
 #include "field/actor.h"
 #include "field/script_vm.h"
 
+// Written into an inventory id table when the slot is emptied, so the slot no
+// longer names an item
+#define FIELD_INVENTORY_ID_NONE 0xFF
+
 void FieldScriptWriteInventoryItemQuantity(void) {
     int nItemId;
     int nIndex;
@@ -79,7 +83,7 @@ void FieldScriptRemoveInventoryItem(void) {
         pItems = (u_char*)FieldInventoryGetIdsArray(nItemId);
         pQuantities = (u_char*)FieldInventoryGetQuantitiesArray(nItemId);
         if (--pQuantities[nIndex] == 0) {
-            pItems[nIndex] = 0xFF;
+            pItems[nIndex] = FIELD_INVENTORY_ID_NONE;
         }
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
