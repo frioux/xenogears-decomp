@@ -922,6 +922,15 @@ int FieldCharacterIdToPartyId(int characterId) {
 //   THROUGH into the guard's trampoline; cc1 2.7.2 never emits that fall-through.
 //   Still unpaired and still open: the 0x7C 'sra' pair above and the rotation group's
 //   'move v1,a1' (retail copies the rotation value to v1 before its three halfword stores).
+// Round 688: re-measured 90.86% (316 / 324 bytes, 79 / 81 insns); 3 scored runs, no new best.
+// One new datapoint: a named `s32 nAngleFixed` with the rotation-byte read hoisted between its
+// definition and the `>> 16` use DOES reach retail's 324 bytes / 81 insns (the sll/sra pair
+// survives because a statement separates them, so combine cannot chain back), but cc1 keeps
+// nAngle in $a0 and spills nAngleFixed, growing the frame to 0x28: 86.60%, 62 differing lines.
+// So the byte count is reachable and what is left is exactly the one tie in the note above -
+// retail's return-0 lives in $v0, which pushes CurActor to $a0, the angle and the rotation to
+// $a1, and retail's `move v1,a1` then fills the CurActor load-delay slot where this body emits
+// a `nop` (that copy and the missing `set v0,0` are the 2 insns). The park below is still best.
 /*
 s32 func_8009FA54(s32 nInstructionOffset) {
     s32 nOffset;
@@ -962,6 +971,7 @@ s32 func_8009FA54(s32 nInstructionOffset) {
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009FA54);
+
 
 
 
