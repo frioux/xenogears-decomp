@@ -295,6 +295,23 @@ extern void *HeapAlloc(u_int allocSize, u_int allocFlags);
 extern void HeapChangeCurrentUser(u_int userTag, char **pContentTypes);
 
 // best 90.22% (2116 bytes / 529 insns; retail 2136 = 0x858 / 534). Body inherited from the lib_gear/main/main func_801E0A00 sibling park and structurally retail-exact: same call set/order, same 10 callee-saved registers (mask 0xc0ff0000 both sides), case-1 fill blocks as 'row * w + col' with a mult and case-2 blocks with a running pixel accumulator incremented in the outer back-edge slot, one mult-by-0x55555556 per row for the '% 3' colour pick. ROUND 618 FIND (89.33 -> 90.22, 525 -> 529 insns): the narrow mode copy must be DECLARED FIRST AND INITIALISED FROM THE PARAMETER ('u16 modeSel = mode;' first declaration, 'pArg->mode = modeSel;', the later 'modeSel = mode;' DELETED) or it stays in s4 and its stack home disappears; written that way it gets retail's 'sh s4,0x20(sp)' home re-read at both uses. ROUND 665 FIND (new, measured 89.65% / 2176 bytes / 544 insns): the missing WIDE homes and the clamp shape ARE reachable - retail's clamps are 'lw home / nop / sll 16 / bnez / ori sX,0x100' (a 16-BIT-TRUNCATING test of the 32-bit parameter) and writing them as 'if ((s16)width == 0)' / 'if ((s16)height == 0)' reproduces that shape exactly (5 insns each here, retail 6) AND creates retail's width/height word homes; 'if ((u16)width == 0)' does not, because the zero-extending form is CSE'd into the narrow copy and measures byte-identical to 'w == 0' (round 633), while the sign-extending form is a distinct RTL node. The cost is the rest of the match: that same cast makes cc1 2.6.0 WIDEN the narrow copies, so they load as 'lw home' + 'move s3,t6' instead of retail's single 'lhu s3,home' (10 extra insns). The identical 'word home + lhu register copy' pattern recurs on 'mask = effects' (retail 'lhu s5,0x28(sp)', ours 'lw home' + 'move s5'), so effects/width/height are ONE rule: this cc1 widens a u16 pseudo whose initialiser is a 32-bit parameter that itself survives in a home, retail kept HImode. Nothing tried flips it (see list). Preset screens on the 90.22 body: unit 2.6.0 -O2 89.33/90.22, gcc-2.7.2 85.62, 2.7.2-cdk 82.53, 2.6.0 -G0 identical to unit, -O1 64.52, -O3 compile-fails - the unit preset is right. Also measured dead: 'u16'/'s16'-cast zero tests byte-identical to 'w == 0'; the WIDE word test 'if (width == 0) w = 0x100;' 89.82 / 2168 / 542 (homes yes, same widening). STOP RULE reached. No .rodata/data in this stub; convertible.
+// ROUND 686 REMEASURE: the stored 90.22% is the live body exactly (2116 bytes / 529 insns
+// against retail 2136 = 0x858 / 534); 385 differing rows, all register names and frame
+// offsets cascading from one cause below.
+// ROUND 686 CAUSE OF BOTH THE 24-BYTE FRAME GAP AND THE 5 MISSING INSNS: retail has THREE
+// extra word spill slots this body has none of - width 0x78, height 0x80 (it re-reads
+// width at 0x78 for the clamp: 'lw 0x78(sp) / nop / sll 16 / bnez') and pRows 0x30 (reloaded
+// at 0x30 inside BOTH copy loops). The EIGHT u16 arg homes retail has at 0x38..0x70, stride
+// 0x8 (assign_stack_temp slots) are reproduced here at 0x28..0x60, so the spill machinery is
+// the same; the difference is that this body reads width/height/pRows IN PLACE from the
+// incoming arg area ('lhu s3,292(sp)' = entry+0x34, frame 240 = 0xF0 against retail 264 =
+// 0x108) instead of promoting them to registers and spilling them. So retail ran at higher
+// register pressure: the remaining handle is pressure, not the clamp spelling (round 665
+// already bought the clamp shape with the s16 cast and paid 15 insns of widened copies).
+// ROUND 686 OBSERVATION, not chased (the prologue shortfall blocks a match anyway): retail's
+// case-0/1 arm keeps the case-2 fill colour in $a0 with the fill counter in $a3 ('or
+// a0,v1,v0'); this body keeps colour in $s1 and the counter in $a0, and the same 'colour'
+// local also serves the case-4/5 arm where retail does use $s1.
 /*
 BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, s32 mode, s32 effects,
                                  BattleMisc22ImageRow *pRows, u16 areaX0, u16 areaY0, u16 red0,
@@ -479,6 +496,8 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, s32 mod
     return pArg;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3640);
+
+
 
 
 extern void func_80026F44(s32 count, s32 level, u16 *pDst, u16 *pSrc);
