@@ -13,6 +13,9 @@
 // owned by include/battle/actor.h; this unit carries its own externs and cannot include it
 #define BATTLE_ACTOR_SLOT_STRIDE 0x1C
 
+// Byte stride of one slot's record in g_BattleSlotFlags, the 8-byte record misc7 walks.
+#define BATTLE_SLOT_FLAGS_STRIDE 8
+
 #define BATTLE_ACTOR_SLOT_COUNT 11
 
 // One entry per battle slot, the twelfth included: the length of the candidate list
@@ -82,10 +85,10 @@ extern u8 BattleBuildTargetCandidateListByRow(u8);
 // One command row: per slot, the curve BattleApplySlotCurve copies out of the four
 // g_BattleCurve* globals (the target it moves to and the value/mode it holds now).
 typedef struct {
-    /* 0x00 */ u16 curveTargets[12];
-    /* 0x18 */ u8 curveTargetModes[12];
-    /* 0x24 */ u16 curveValues[12];
-    /* 0x3C */ u8 curveModes[12];
+    /* 0x00 */ u16 curveTargets[BATTLE_SLOT_COUNT];
+    /* 0x18 */ u8 curveTargetModes[BATTLE_SLOT_COUNT];
+    /* 0x24 */ u16 curveValues[BATTLE_SLOT_COUNT];
+    /* 0x3C */ u8 curveModes[BATTLE_SLOT_COUNT];
 } BattleUnk48; // Size: 0x48
 
 extern BattleUnk48 g_BattleCommandRows[];
@@ -957,7 +960,7 @@ u8 BattlePairTargetable(u8 arg0, u8 arg1) {
     ret = 0;
     if (g_BattleSlotEnabledFlags[arg1] != 0) {
         if (D_800C3EB7[arg1][0] == 0) {
-            if (g_BattleSlotFlags[arg1 * 8] == 0) {
+            if (g_BattleSlotFlags[arg1 * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
                 if (*(g_BattleSlotParamTable + (g_BattleSlotRecords[arg0][0] * 0x40 +
                                                g_BattleSlotRecords[arg1][0] * 8) + 0x140) == 0) {
                     ret = (g_BattleSlotEntries[arg1].flags & BATTLE_SLOT_FLAGS_UNTARGETABLE) == 0;
@@ -975,7 +978,7 @@ u8 BattleActorTargetableWithOverride(u8 arg0, u8 arg1) {
     ret = 0;
     if (g_BattleSlotEnabledFlags[arg0] != 0) {
         if (D_800C3EB7[arg0][0] == 0) {
-            if (g_BattleSlotFlags[arg0 * 8] == 0) {
+            if (g_BattleSlotFlags[arg0 * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
                 if (arg1 == 0) {
                     ret = (g_BattleSlotEntries[arg0].flags & BATTLE_SLOT_FLAGS_UNTARGETABLE) == 0;
                 } else {
@@ -1240,7 +1243,7 @@ void BattleEnsureTargetSlotInCandidateList(u8 arg0) {
     s32 found;
     s32 i;
 
-    off = arg0 * 0x40;
+    off = arg0 * sizeof(BattleActorSlot);
     g_BattleCommandQueue[0x2E8] = (g_BattleCommandQueue + off)[0x3C];
     found = 0;
     BattleBuildTargetCandidateListByRow(arg0);
@@ -1356,7 +1359,7 @@ u16 BattleSelectTargetCandidates(u16 flags, u16 arg1, u8 arg2, u8 arg3, u8 arg4)
     if ((flags & BATTLE_TARGET_FLAGS_OTHER_SLOTS) != 0) {
         first = 0;
         grp = 0;
-        mask = 0xFFF8;
+        mask = ~BATTLE_PARTY_SLOT_MASK;
     } else {
         first = 1;
         grp = 1;
@@ -1375,7 +1378,7 @@ u16 BattleSelectTargetCandidates(u16 flags, u16 arg1, u8 arg2, u8 arg3, u8 arg4)
     if ((flags & BATTLE_TARGET_FLAGS_SINGLE_TARGET) != 0) {
         n = 0;
         g_BattleTargetSlot = BATTLE_SLOT_NONE;
-        for (i = 0, off = 0, off8 = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++, off8 += 8) {
+        for (i = 0, off = 0, off8 = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++, off8 += BATTLE_SLOT_FLAGS_STRIDE) {
             if (BattleMaskHasSlotBit(g_BattleTargetSlotMask, i) != 0) {
                 if (g_BattleSlotFlags[off8] == 0) {
                     if ((*(u16 *)((u8 *)g_BattleSlotEntries + off) & 0x8000) != 0) {
