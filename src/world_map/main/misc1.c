@@ -1435,6 +1435,18 @@ extern u8 g_WorldMapQuadPrims[];
 //   is one allocator choice, not a source fact, and no spelling decides which value competes for v0.
 // - a volatile u8 pointer is byte-identical to the plain pointer form (424/106, 26.13): cse's address
 //   fold is not blocked by volatility, so that is not the escape either.
+// - SCHEDULING, measured on the same snippet (the four cells retail is judged on are: constants
+//   hoisted to the top / stores in source order / nine absolute plus thirty-nine base-register /
+//   constant registers a0,a1,v1,a2,0x38-in-a1):
+//     retail          hoisted  source-order  mixed            a0 a1 v1 a2 a1
+//     2.7.2 sched     hoisted  F5E0 group first  all absolute  -     (the unit preset, 26.13)
+//     2.7.2 nosched   first use  source-order  all absolute    -
+//     cdk sched       hoisted  F5E0 group first  mixed (1 store folded)  4 of 5 match (90.34)
+//     cdk nosched     first use  source-order  mixed (the +4 store folded)  F5E0 in v1
+//   So -fno-schedule-insns on cdk gives retail's store order AND retail's address mix, and leaves
+//   only the constant-load placement, the 0xFFF5E0 register and that one offset-0 store - i.e. no
+//   installed compiler is retail's, and the closest one (cdk, with or without scheduling) is a
+//   preset the unit cannot take. Do not re-derive this matrix; it is 4 probes of this body.
 // - decode confirmed against PSY-Q macro order: each 0x24 entry is a POLY_G4 in GP0 wire order - tag
 //   with len 8 at +3, then per vertex a colour word at +4/+0xC/+0x14/+0x1C and an xy word at
 //   +8/+0x10/+0x18/+0x20 (the existing WorldMapQuadPrim fields unk4/unkC/unk14/unk1C and xy0..xy3);
