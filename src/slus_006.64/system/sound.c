@@ -2745,6 +2745,12 @@ void SoundInitializeAudioManager(AudioManager* manager) {
 // 'addu v1,s8,v1' - round 659 already proved both source orders give the same 'addu v1,v1,s8', so it is the
 // local-alloc tie of lever b-a-dying-temp-result-is-tied-by-local-alloc. All registers, the frame and every other
 // instruction are retail's. PARKED 98.01%.
+// Round 695 re-measure of the round-683 body: 98.01% / 544 bytes / 136 insns / 6 differing lines, unchanged - the park
+// is live. One new measurement, byte-identical: the ip sum written as pointer arithmetic
+// ('ip = (u32)(pSeqData + scriptOffset);') compiles to the same 'addu v1,v1,s8', so that row is the local-alloc tie and
+// not a tree shape. Also re-measured dead: retail's requestFlags/elementIndex store order (elementIndex assigned first)
+// is 97.93 / 8 lines - it fixes that store pair but pushes the addiu to slot 2 and the li to slot 6, further from
+// retail's 5 and 3. The residual is only where the two hoisted words ('addiu a0,s1,96', 'li v0,0x10') are disposed of.
 /*
 void func_8003B424(AudioManager* pManager) {
     s32 count = pManager->elementCount;
@@ -2815,7 +2821,7 @@ void func_8003B424(AudioManager* pManager) {
             pElement->voice_data.unkC = 0;
             pElement->voice_data.unkE = 0;
             pElement->activeEnvelopeMask = 0;
-            ip = scriptOffset + (u32)pSeqData;
+            ip = (u32)(pSeqData + scriptOffset);
             pElement->scriptStartIP = ip;
             pElement->pScriptIP = ip;
 
@@ -2845,6 +2851,8 @@ void func_8003B424(AudioManager* pManager) {
     pManager->activeElementMask = aliveBits;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
+
+
 
 
 
