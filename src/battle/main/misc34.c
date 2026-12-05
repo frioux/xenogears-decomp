@@ -3,6 +3,11 @@
 #include "battle/actor.h"
 #include "psyq/libgte.h"
 #include "system/sound.h"
+#include "system/archive.h"
+
+// x and y of the path position that ends the battle state's walk. The same value
+// misc33's BATTLE_TARGET_POSITION_NONE spells; that define is file-local there.
+#define BATTLE_TARGET_POSITION_NONE 0xFFFF
 
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern s16 g_BattleActorListCount;
@@ -145,15 +150,15 @@ void BattleStepActorAlongPath(BattleSpriteState *pActor, BattleSpriteState *pTar
 
     pState = (BattleStatePathCursor *)g_BattleState;
     pPath = (BattlePathTable *)g_BattleStateWork;
-    if (pPath->points[pState->pathIndex].x == 0xFFFF &&
-        pPath->points[pState->pathIndex].y == 0xFFFF) {
+    if (pPath->points[pState->pathIndex].x == BATTLE_TARGET_POSITION_NONE &&
+        pPath->points[pState->pathIndex].y == BATTLE_TARGET_POSITION_NONE) {
         *(s32 *)&pActor->position = pActor->targetPosition.x << 16;
         *(s32 *)&pActor->position.zFrac = pActor->targetPosition.z << 16;
         targetX = pTarget->position.xWhole;
         if (pActor->position.xWhole < targetX) {
-            pActor->targetPosition.x = targetX - 0x50;
+            pActor->targetPosition.x = targetX - 80;
         } else {
-            pActor->targetPosition.x = targetX + 0x50;
+            pActor->targetPosition.x = targetX + 80;
         }
         targetZ = pTarget->position.zWhole;
         pActor->targetPosition.z = targetZ;
@@ -331,7 +336,7 @@ void BattleLoadArchiveEntryFile(void) {
 
     if (g_BattleActorArchiveLoadPending != 0) {
         BattleWaitArchiveSync();
-        ArchiveSetIndex(0x2C, 0);
+        ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 0);
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(1), 0);
         ArchiveReadFileToBuffer(1, pBuffer, 0, 0x80);
         BattleWaitArchiveSync();
@@ -362,7 +367,7 @@ void BattleReleaseAllActorSlots(void) {
     high = (u32)pSprite->flags_0xA8 >> 30;
     low = (pSprite->flags_0xAC.flags & 3) << 2;
     mode = low | high;
-    for (i = 0; i != 3; i++) {
+    for (i = 0; i != MAX_PARTY_MEMBERS; i++) {
         if (g_BattleStateWork[i].inUse != 0) {
             if (g_BattleActorSlotMode != 2 || i != mode) {
                 if (g_BattleStateWork[i].actorId < 0x11) {
@@ -386,7 +391,7 @@ void BattleLoadSoundWdsFile(void) {
         return;
     }
     BattleWaitArchiveSync();
-    ArchiveSetIndex(0x2C, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_BATTLE_SOUND, 0);
     pWds = HeapAlloc(ArchiveDecodeAlignedSize(5), 0);
     ArchiveReadFileToBuffer(5, pWds, 0, 0x80);
     BattleWaitArchiveSync();
