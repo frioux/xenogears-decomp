@@ -3263,6 +3263,33 @@ s16 LibGearInterpolateFallClamped(s16 a, s16 b, s16 c) {
 // Still open, named: (i) the flat-fill 'colour' lives in s1 where retail has a0 (both fill arms);
 // (ii) the case-2/5 arms materialise '(s16)w' twice (preheader t1 + in-loop t0) where retail hoists once;
 // (iii) the prologue's 8 'lhu arg / sh home' pairs each carry a 'nop' mine that retail fills.
+// Round 680 (park lane, un-parked, whole first diff read, re-measured): 86.40% / 2136 bytes / 534 insns
+// against retail's 2136 (0x858) / 534, 310 differing instruction lines. THIS is the best body this unit
+// has: the previously recorded 87.62% body is 2120 bytes / 530 insns (four instructions SHORT, so it can
+// never link) with 348 differing lines, and the round-634 'else { w = width; }' body (exact 534 / 2136)
+// had 351. So keep measuring by (size, differing lines), not by objdiff's fuzzy number.
+// Three shapes scored this round, none a new best:
+// 1. wide locals + separate narrow copies ('u32 width = argWidth; u32 height = argHeight; u16 w = width;
+//    u16 h = height;' with the two '== 0' clamps testing width/height) IS the shape rounds 634/669 said
+//    was unreachable - and it still is: gcc does not home the wide word, it WIDENS the narrow copies
+//    instead ('lw t6,0x78(sp)' + 'move s3,t6'), 85.61% / 2184 / 546, though only 296 differing lines
+//    (the lowest count measured) - the extra 12 instructions are the widening.
+// 2. 'u16 mask = flags;' at the top (retail narrows flags in the prologue, 'sw a3,40(sp)' then
+//    'lhu s5,40(sp)'): 86.74% but 535 / 2140 / 353 lines - re-confirms round 634's number on this body.
+// 3. the parked body itself, un-parked and re-measured: 86.40 / 2136 / 534 / 310 lines, so the note is
+//    live, not stale.
+// WHAT IS LEFT, and why it is not source-reachable: the residual is now ~all caller-saved rotation in the
+// two copy loops (retail t1 = w<<16, t2 = (s16)x0, t4 = (s16)y0, t5 = (s16)w, t0 = pRows+6*(y0+row);
+// this body t0 = w<<16, t2 = (s16)x0, t5 = (s16)y0, t4 = (s16)w, t1 = pRows+6*(y0+row)) plus the two
+// invariant hoists coming out in the other order ('sll t3,s3,16' before 'lhu 64(sp)' in retail). Both
+// loops are the SAME 25-instruction multiset as retail; only the hand-out differs, and the hand-out is
+// what drags 'mflo' and the two address chains with it. Frame gap 0xF8 vs retail 0x108 is the two wide
+// width/height homes (0x78/0x80), which shape 1 above shows gcc will only produce by widening the
+// narrow copies - the spill and the narrow copy stay mutually exclusive. No lever.py entry covers a
+// multiset-identical caller-saved rotation; a permuter run was already spent (round 508 note) and found
+// nothing but a semantics change. New lead worth a lane: shape 1's 296 differing lines is the lowest
+// measured, so if the widening can be blocked (an explicit '(u16)' on the narrow copy read from the
+// wide local) the 534-instruction body might come in under 310.
 /*
 Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* pRows, s16 x0, s16 y0,
                      s16 colour0, s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth, u32 argHeight,
@@ -3446,6 +3473,8 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
     return pTexture;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E0A00);
+
+
 
 
 
