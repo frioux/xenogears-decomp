@@ -351,6 +351,11 @@ void WorldMapFreeAreaNameString(void) {
 //    but the emitted store order then flips to the 296 pair before the 112 pair. Matching a li
 //    position costs the store order, which is the round-643 conclusion seen from the other side.
 // Both are 480 bytes / 120 insns, so neither is a size question. Park at 98.05, the body below.
+// Round 681 re-measured the park (98.05 / 480 / 120, 16 rows) and measured the one statement order the
+// note above never lists: the 21 stores in ADDRESS order (C0, C2, C4, C5, C8, CA, CC, CD, D0, D2, D4,
+// D5, D8, DA, DC, DD, then BC-BE, then the two calls) = 92.28 / 480 / 120, 46 rows. So the store order
+// retail emits really is the source order: cc1 does not reorder these stores, it only hoists each li
+// above the previous group's pair, which is the round-601/643 conclusion from one more direction. Park.
 /*
 s32 func_80092DF8(void) {
     extern u16 g_WorldMapMode4AreaNamePanelFlags[] __asm__("g_WorldMapAreaNamePanelFlags");
