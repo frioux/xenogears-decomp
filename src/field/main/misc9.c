@@ -1127,6 +1127,28 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC3AC);
 //    NEXT: the only remaining axis is the inner loop's cse failure; the outer body is solved (goto form,
 //    reproduced above). A lane that finds a spelling making cc1 keep two registers for `&sprites[ctx][j]`
 //    wins the function - the goto body needs only that plus leaving the context hoisted.
+// ROUND 676 (redo lane): the round-638 body re-measured LIVE at 91.90% / 496 bytes / 124 insns (retail 500 / 125), 151 differing lines - not stale.
+//    NEW FINDING, and it splits the problem in two halves that have each been solved separately. Spelling the two
+//    addPrim arguments through the GLOBAL expression instead of the pBlock local -
+//    addPrim(ot3, &((FieldTextRowPrims*)(primBlocks + i))->sprites[ctx][j]) - makes loop.c stop strength-reducing the
+//    tag-store MEM address and reproduces retail's inner-loop address pair INSTRUCTION FOR INSTRUCTION, just in
+//    different registers: and mask,spriteWalker / addiu spriteWalker,20 / addu a0,ctxOfs,row / addu a0,jx20,a0 /
+//    addiu jx20,20 / lw v0,0x60(a0) - retail's type-3 giv (j*0x14 kept in a register) included, which the park body
+//    never produces. That body is 79.51% / 504 bytes / 126 insns: it fixes the inner loop (39 -> 40 insns, retail's
+//    exact shape) and pays for it with the OUTER test, which loop.c then REPLACES with a giv comparison
+//    (addiu v0,counter,4096 / slt v0,row,limit) where retail keeps slti v0,counter,0x1000. That is exactly the +1
+//    instruction, plus a nop in the bnez delay slot where retail puts addiu row,row,0x100.
+//    So the residual is NOT one allocator tie: park-body args => outer test right, inner loop wrong (124);
+//    inline-global args => inner loop right, outer test wrong (126). A body carrying BOTH needs an outer counter that
+//    loop.c cannot replace while the arg expression stays independent of the walked pBlock - the untried handle.
+//    MEASURED DEAD THIS ROUND (do not retry): per-row SPRT*/DR_MODE* pointer locals (pSprites/pModes = pBlock->sprites
+//    [ctx] / drModes[ctx], args pSprites+j / pModes+j): 70.80 / 496 / 124 WITH a frame; byte arithmetic with hoisted
+//    s32 spriteOfs = ctx*0x50+0x60 and modeOfs = ctx*0x30, args (SPRT*)((u8*)pBlock + spriteOfs + j*sizeof(SPRT)):
+//    70.39 / 496 / 124 WITH a frame; sprite arg through a pRow local with the drMode arg inline-global: 77.22 / 496 /
+//    124 (cse merges the two spellings, so nothing is gained). Everything in the round-638 and round-656 DEAD lists
+//    still stands, including the goto form (76.15/504/126, outer body exact, inner loop loses the split) and
+//    hoisting the render context into a pointer local.
+//    No twin in the repo (twin_for.py prints 'no twin').
 /*
 void func_800AC99C(void) {
     int ctx;
@@ -1157,6 +1179,8 @@ void func_800AC99C(void) {
 }
 */
 INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC99C);
+
+
 
 
 
