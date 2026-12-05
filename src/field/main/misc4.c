@@ -2036,6 +2036,14 @@ extern u_char g_FieldPartyMoveInProgress;
 // 0x60 is not a compiler-version residual either, and an expand-era pad can only be tried
 // with every matched function of the unit staying at 100.0 (not measured: the unit is Default).
 // ROUGH: the `goto` and the dead `unusedFrame` array are match-only spellings.
+// Round 673 re-measured the park as-is: 94.08% / 1916 bytes (retail's size) / 211 differing
+// lines. NEW evidence: cc1's own .frame line for this body reads
+// `vars= 80, regs= 10/0, args= 24, extra= 0` and `normal`'s address is formed with
+// `addu $2,$sp,32`, so the object's layout is args 0x00..0x17, vars 0x18..0x67 (10 slots),
+// regs 0x68..0x8C - i.e. the dead slot order, not the size, is the residual: ours is
+// normal@0x20, pad@0x28, the seven spills@0x30..0x60; retail's are normal@0x20, spills@0x28..0x58,
+// hole@0x60. Tried this round and measured the same 94.08: the pad declared first among the
+// locals (215 differing lines, so slot order did move, the score did not).
 // Round 653 redo re-measured: 94.08% / 1916 bytes (retail's exact size) / 211 differing lines; the park's number is current. NEW this round: the full sp-operand histogram of both objects - retail 0x28:4 0x30:3 0x38:4 0x40:4 0x48:4 0x50:5 0x58:3, then the ten saves at 0x68..0x8C and an unread hole at 0x60..0x67; this body carries the SAME seven values with the SAME access counts shifted +8 (0x30..0x60) plus the dead pad at 0x28. So the eighth slot is the entire residual and it is a reload-era slot, not an expand object. Retail's callee set here is NormalClip x6 plus FieldGetTrianglePlaneHeight x1, all scalar returns, so the hole cannot be a -fpcc-struct-return temp for a discarded aggregate (the only late-RTL way to get an unreferenced slot). Presets already screened on this body: gcc 2.6.0 94.04, gcc 2.7.2-cdk 85.42, both worse. Not a permuter job - no random edit adds a stack slot.
 /*
 int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pOut, int nMode, s32* pFlags) {
@@ -2200,6 +2208,8 @@ returnMinusOne:
     return -1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007BEF4);
+
+
 
 
 
