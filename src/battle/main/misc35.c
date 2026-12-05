@@ -1060,11 +1060,11 @@ animLoopScan:
                         offset = *(u8 *)(pSpriteData->field_0x60 + offset - 1);
                     }
                 }
-                pSpriteData->flags_0xAC.flags =
-                    (pSpriteData->flags_0xAC.flags & ~8) | ((count >> 6) & 8);
+                flags = (pSpriteData->flags_0xAC.flags & ~8) | ((count >> 6) & 8);
+                pSpriteData->flags_0xAC.flags = flags;
                 ((BattleSpriteState *)pSpriteData)->flags =
                     (((BattleSpriteState *)pSpriteData)->flags & ~8) |
-                    ((((pSpriteData->flags_0xAC.flags >> 3) & 1) ^ ((pSpriteData->flags_0xAC.flags >> 2) & 1)) << 3);
+                    ((((flags >> 3) & 1) ^ ((flags >> 2) & 1)) << 3);
                 if ((count >> 10) & 1) {
                     ((BattleSpriteState *)pSpriteData)->flags |= 0x10;
                 } else {
