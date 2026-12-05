@@ -1424,6 +1424,26 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE8
 // dead in both directions; the registers it wants - count in $v0, flags in $v1, ours v1/a0 - are the
 // local_alloc tie the round-496 -da -dl -dg read lists). Nothing else tried: 93.97 stands, no permuter run
 // (below the 99% gate).
+// ROUND 684 (park lane, third visit): un-parked, read the WHOLE first diff output, re-measured 93.97% / 860 bytes
+// = retail's EXACT 215 insns, 185 differing lines - rounds 649/650/663's number, confirmed not stale a third time.
+// ONE MEASURED CHANGE, kept for cleanliness only: the round-649 'do { } while (0);' barrier between 'tileX <<= n;' and the
+// spriteFlags read is GONE (it was analysis debris, not source); removing it is byte-identical, 93.97 / 860 / 215 / 185, which
+// re-confirms round 649's claim a second way.
+// NOTHING ELSE TRIED, and nothing should be: the residual set is closed by measurement, not by exhaustion
+//   - loop head 1 SHORT (ours reuses the load's base for the store): levers.md
+//     'cse-a-repeated-absolute-symbol-access-in-one-block-becomes-la-plus-a-register-load' ROUND 663 entry measured the
+//     per-declaration-cse diagnostic HERE (extern alias decl on the bump) and it makes cdk split the address into a register
+//     instead of retail's bare symbolic 'sw' that maspsx expands through $at: 93.69 / 215 / 186. The load cannot take its
+//     destination as base because the address stays a second live value.
+//   - flip block 1 OVER (ours leaves a nop after 'lw v0,60' and puts tileY's sllv in the beqz slot): round 650 measured the
+//     tileY shift's source position dead in BOTH directions (byte-identical), so the slot is sched2's.
+//   - both saved-register trios are cyclic rotations of retail's (ours clip=s0 pPrim=s1 height=s2 vs retail height=s0 clip=s1
+//     pPrim=s2; ours pSpriteData=s5 i=s6 z=s7 vs retail z=s5 pSpriteData=s6 i=s7), closed by the round-496 '-da -dl -dg' read:
+//     retail's order needs height's live range 15 insns shorter and z an 8th reference, both pinned by retail's own stream.
+// Presets screened (do not redo): 2.7.2 88.77, 2.6.0 90.87, cdk -O3 91.34; cdk -O2 (unit flags) 93.97 is the best.
+// No permuter run: 93.97 is below the 99% gate and the residual is allocation, which the permuter cannot move.
+// A match here needs a DIFFERENT COMPILER STREAM, not a spelling: do not brief this function again without one.
+// PARK 93.97% (860 bytes = retail's EXACT 215 insns; 185 differing lines; round 684).
 /*
 void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
@@ -1477,8 +1497,6 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
         width <<= n;
         height <<= n;
         tileX <<= n;
-        do {
-        } while (0);
         spriteFlags = SpriteFlags0x3C(pSpriteData);
         tileY <<= n;
         if ((spriteFlags >> 3) & 1) {
@@ -1577,6 +1595,8 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001F1D4);
+
+
 
 
 
