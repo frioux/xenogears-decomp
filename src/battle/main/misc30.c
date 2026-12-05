@@ -600,12 +600,14 @@ void func_800B9508(BattleActorSprite* pSprite) {
     u32 spriteA8;
     u32 modeA8;
     u32 indexA8;
+    u8* pBase;
 
     if (*(s16*)&g_BattleCommandRowWaitTimer != 0) {
         g_BattleCommandRowWaitTimer = g_BattleCommandRowWaitTimer - 1;
         return;
     }
-    code = BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).command;
+    pBase = g_BattleStateWork;
+    code = BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).command;
     switch (code) {
         case 0xF3:
         case 0xF4:
@@ -667,17 +669,24 @@ void func_800B9508(BattleActorSprite* pSprite) {
             }
             g_BattleCommandRowIndex += 1;
             return;
-        case 0xFC:
+        case 0xFC: {
+            u8* pBase;
+
             g_BattleState->pendingAction = 1;
             SpriteSetCallback(pSprite, NULL);
-            SpriteSetFieldB0((SpriteData*)pSprite, BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).param);
+            pBase = g_BattleStateWork;
+            SpriteSetFieldB0((SpriteData*)pSprite, BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).param);
             g_BattleCommandRowIndex += 1;
             return;
-        case 0xFB:
+        }
+        case 0xFB: {
+            u8* pBase;
+
             g_BattleState->pendingAction = 1;
             SpriteSetCallback(pSprite, NULL);
-            index = BATTLE_COMMAND_ROW_AT(g_BattleCommandRowIndex).param;
-            pSlotSprite = ((BattleSlotTables*)g_BattleStateWork)->slotSprites[index];
+            pBase = g_BattleStateWork;
+            index = BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).param;
+            pSlotSprite = ((BattleSlotTables*)pBase)->slotSprites[index];
             pSprite->pVramData = pSlotSprite->pVramData;
             *(SpriteTexCoordPair*)&pSprite->pAnimState->texX =
                 *(SpriteTexCoordPair*)&((SpriteDataI3*)pSlotSprite->field_0x7C)->texX;
@@ -689,6 +698,7 @@ void func_800B9508(BattleActorSprite* pSprite) {
             pSpriteBase->pCurRenderFramesData = pBlock;
             g_BattleCommandRowIndex += 1;
             return;
+        }
         default:
             pTarget = pSprite->pTargetEntitySprite;
             D_800C3626 = 0;
