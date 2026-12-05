@@ -2196,6 +2196,11 @@ typedef struct {
 //     read 'lhu' (levers.md e-a-slot-written-word-and-read-halfword: s32 local -> sw+lw, u16 local -> sh+lhu,
 //     u16 parm -> 1164/291). Untried: a u16 local per arm assigned from the spilled s32.
 // 
+// objdiff 99.16%, round 673 re-measured: 1144 bytes / 286 insns = retail's EXACT size and count, 8 differing lines at TWO sites, both a NARROW RELOAD of a word stack slot at a narrow store: lbu t0,0x8C(sp) x2 for 'pObject->loops = unk6' and lhu t0,0x10(sp) x2 for 'pObject->endFrame = numFrames' against our lw at all four.
+// Both slots are SImode MEM in retail too: 0x8C is written by retail's own word read-modify-write ('lw t0,0x8C(sp)' / 'andi 0x1' / 'sw t0,0x8C(sp)') and 0x10 is written 'sw' twice, so the 1-byte-aggregate trick that closed the third site (typeArg, 98.74 -> 99.16) cannot apply to either - a QI param would make the mask a byte RMW and a HImode param gives 'sh' stores (1164/291).
+// Round 673 measured dead: a 'u8 loops' local assigned from unk6 in each create arm (byte-identical to no local, 99.16 / 1144 / 286 - cse1 folds it back into the store's subreg), and a per-arm 'u16 frame = numFrames;' local used for endFrame (96.89 / 1140 / 285: the copy survives as 'move a1,t0', the load is still 'lw t0,0x10(sp)', and the store degrades to 'sh a1,18(a0)').
+// NAMED CAUSE, unchanged and now measured on both sites: levers.md j-a-byte-store-of-a-spilled-parameter-reloads-wide (a narrow store of a spilled s32 parm reloads the slot WIDE; only nominal_mode == passed_mode - i.e. a 1-byte aggregate - keeps a MEM whose use reloads narrow) plus e-a-slot-written-word-and-read-halfword for 0x10. The 4-byte-aggregate variant of the trick would narrow by (subreg:QI (mem:SI)) at offset 0, which on big-endian is the MSB, i.e. not the value; not attempted (wrong code).
+// No permuter run: this unit owns its .rodata ('[.., .rodata, ... main]' present in config/lib_gear.yaml) and levers.md records the permuter asserting on R_MIPS_PC16 there. Not at 100, so re-parked.
 /*
 s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s32 numFrames,
                   s32 absolute, s32 unk6, JointObjectTypeArg typeArg) {
@@ -2364,7 +2369,6 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
     return count;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF0B4);
-
 
 
 
