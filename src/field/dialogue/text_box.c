@@ -360,6 +360,19 @@ extern s32 g_FieldPortraitSlotCursor; // which portrait slot the next allocation
 // untried combination is (e) with the goto back edge on loop 1, which is the one shape that keeps the
 // s4 walker AND stops loop.c reducing the indexed reads. Not measured: 2 scored runs and 8 minutes with
 // no new best, so the stop rule fired.
+// Round 740 (park lane): re-measured live 85.45% / 932 of 996 bytes / 233 of 249 insns, so the note is not
+// stale. Then measured the one combination round 712 left untried - spelling (e) (walker pRect->x plus
+// pRects[i] for the other seven) with loop 1 written as an entry test plus 'portraitSlot:' / 'i++; if (i < 3)
+// goto portraitSlot;' so loop.c cannot reduce the indexed reads: 75.85% / 976 bytes / 244 insns. The goto
+// does stop the reduction, but it stops loop.c altogether, so retail's TWO g_FieldPortraitSlots walkers
+// (s3 at 0x800B06A8 for hasSecondTexture, s0 = s3 - 2 at 0x800B06A6 for state) both disappear and every
+// slot access turns into lui $at / addu $at,at,idx / lh, which costs more than the rect walker buys. Also
+// measured one spelling aimed at the missing register from the other side - a 'pSlot = &g_FieldPortraitSlots[i]'
+// element pointer for the state test and both state stores while hasSecondTexture stays indexed: 83.90% /
+// 944 bytes / 236 insns, so it does not buy a second slot biv either. Accounting for the 712 note's 'one
+// more live value': this body saves 7 callee-saved registers (s0-s6, frame 0x40) against retail's 8 (s0-s7,
+// 0x48), the missing one is the rect walker s4, and each spelling that buys it loses another value retail
+// keeps - so the residual is the loop.c/register-pressure wall the rounds 202-712 entries describe.
 /*
 s32 func_8009C154(s32 faceId) {
     FieldPortraitTIMRect* pRects;
