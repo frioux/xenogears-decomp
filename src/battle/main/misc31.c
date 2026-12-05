@@ -876,6 +876,8 @@ void BattleSetAnimTaskShort(s16 value) {
 // R683 NEW MEASURED FIX - KEEP IT: the THREE loop-init statements must be PLAIN statements before the for, not the for-init list, and in retail's chain order i, spriteCount, bit. Writing 'i = 0; spriteCount = 0; bit = actorMask;' as statements (with 'for (; i != BATTLE_ACTOR_SLOT_COUNT; i++, bit >>= 1)') reproduces retail's preheader copy chain 'move s2,s5' then 'move a2,s2' and puts the three inits BEFORE the g_BattleAnimStateId store, as retail has them: 215 differing lines. Two cheaper variants measured on the way: spriteCount inside the for-init list ('for (i = 0, spriteCount = 0, bit = actorMask; ...)', pointers assigned before it) gives the same copy chain but leaves the inits after the pointer givs, 87.85%; the stored body (spriteCount = 0; as its own statement in the entry block) is 87.82 with the chain mirrored ('move a2,s5' then 'move s2,a2').
 // REMAINING RESIDUAL, unchanged: (a) loop 1's preheader hand-out - retail addiu a0 = pRow / move a1 = pSlotWork / li t0,0x8c8c / li a3,11, this body t0 / t1 / a1 / a0, identical sequence; (b) the loop invariant constants 0x8C8C and 11 are emitted before the store in retail and after the pointer givs here (sched1); (c) the lh-vs-lhu trio (retail lh 2/6/A(s0) against lhu, its s32-staging lever measured 86.80 / 400 insns) and the radius mult shape ((s16)(x*4) sll 18/sra 16 against sign_extend16(x)*4 sll 16/sra 14); (d) loop 3's preheader 'addiu s3,s4,8' / 'lbu -1(s3)' against retail's 'addiu s3,v0,lo' / 'move s4,s3' / 'lbu 7(s3)'; (e) the tail writes groupA to the stack and RELOADS it for the g_BattleAnimGroupStates stores (lhu 32/34/36(sp)) where retail keeps the three sums in a1/v1/a0 from the arm into the tail - not yet spelled, one candidate left: the three sums in s16 locals assigned per arm and read by both the groupA fields and the state stores.
 // Older measured facts still valid: far branch is 'sra >> 14' not '/ 0x4000' and builds the scale in two statements (one line costs 4 insns); the RotTransPers radius keeps dx=sxy.vx*4 / dy=sxy.vy*4 as s32 locals; the three slot-walk pointer pairs are separate variables (loop 3 must not share with loops 1-2, but loops 1 and 2 may); there is NO pWork local - g_BattleStateWork is re-formed per loop; farScreen is declared and dead on purpose (its slot keeps the frame identical); preset confirmed right (2.6.0 74.63, -O3 57.54, -G8 does not compile); arm 2's second project is 'vertex.vy -= pSprite->height;' (compound) not one expression.
+// PARK 90.96% - 1604 bytes / 401 insns, BOTH IDENTICAL TO RETAIL (R692: up from 88.69, 227 differing lines, same size). NEW MEASURED FIX - KEEP IT: the two far/near arm tails now carry the sums in THREE s16 LOCALS (sumX/sumY/sumZ) declared beside minZ, assigned in each arm, and written to BOTH the groupA fields and the g_BattleAnimGroupStates stores from those locals. That let gcc cross-jump the whole arm tail: the near arm now ends 'j' into ONE shared subu/addu/subu block (retail's .L800BCA20) instead of duplicating the arithmetic, and the g[0] store reads a register instead of reloading the struct (88.69 -> 90.96). The dead 'groupA = total' stores retail has ARE reachable but cost the frame: writing groupA/groupB = total as six field stores ABOVE the sums is 91.69% at 1616 bytes / 404 insns (three insns over retail, so it can never link - total is then loaded twice, once for the sums and again for the group stores), so the three-instruction tail block is the one to keep. Rejected this round: s16 dx/dy in the RotTransPers radius (85.52% / 1652 bytes / 413 insns - the s16 product then needs its own sll 16/sra 16 per component, 12 insns, exactly what item 2 of the older note warned about).
+// RESIDUAL after R692, in size order: (a) the loop-1/loop-2 preheader and guard register permutation (a0/a1/t0/a3 against t0/t1/a1/a0 - identical instruction sequences, allocation only); (b) the lh-vs-lhu trio (retail lh 2/6/A(s0)' against lhu - the s32-staging lever measured 86.80 and the field is already s16, so a plain (s16) cast changes nothing); (c) the radius mult shape ((s16)(x*4) sll 18/sra 16 against sign_extend16(x)*4 sll 16/sra 14) with the s16 spelling now measured worse; (d) loop 3's preheader (this body bases the row pointer at +8, retail at +0: 'addiu s3,s4,8' / 'lbu -1(s3)' / 'lbu 0(s3)' against retail's 'addiu s3,v0,lo' / 'move s4,s3' / 'lbu 7(s3)' / 'lbu 8(s3)'); (e) the tail still reloads total for the groupB stores where retail reuses the sum loads' registers, and retail's g[0] store is symbol-relative ('sh a1,0(v0)' off a hoisted %hi) where this body forms the address first.
 /*
 void func_800BC460(u32 actorMask) {
     VECTOR total;
@@ -907,6 +909,9 @@ void func_800BC460(u32 actorMask) {
     s32 minY;
     s32 maxZ;
     s32 minZ;
+    s16 sumX;
+    s16 sumY;
+    s16 sumZ;
     s32 distance;
     s32 radius;
     s32 scale;
@@ -1050,9 +1055,9 @@ void func_800BC460(u32 actorMask) {
         nearVec.vz = ReadGeomScreen() * 2;
         *(s32 *)&D_800C3CDC = ReadGeomScreen() * 2;
         ApplyMatrix(&nearMatrix, &nearVec, (VECTOR *)&vertex);
-        groupA.vx = (u16)total.vx - (u16)((VECTOR *)&vertex)->vx;
-        groupA.vy = (u16)total.vy + (u16)((VECTOR *)&vertex)->vy;
-        groupA.vz = (u16)total.vz - (u16)((VECTOR *)&vertex)->vz;
+        sumX = (u16)total.vx - (u16)((VECTOR *)&vertex)->vx;
+        sumY = (u16)total.vy + (u16)((VECTOR *)&vertex)->vy;
+        sumZ = (u16)total.vz - (u16)((VECTOR *)&vertex)->vz;
     } else {
         scale = distance * 0x4000 / BATTLE_ANIM_RADIUS_MAX;
         scale *= 2;
@@ -1063,23 +1068,27 @@ void func_800BC460(u32 actorMask) {
         farVec.vy = 0;
         farVec.vz = scale;
         ApplyMatrix(&farMatrix, &farVec, &nearScreen);
-        groupA.vx = (u16)total.vx - (u16)nearScreen.vx;
-        groupA.vy = (u16)total.vy + (u16)nearScreen.vy;
-        groupA.vz = (u16)total.vz - (u16)nearScreen.vz;
+        sumX = (u16)total.vx - (u16)nearScreen.vx;
+        sumY = (u16)total.vy + (u16)nearScreen.vy;
+        sumZ = (u16)total.vz - (u16)nearScreen.vz;
     }
+    groupA.vx = sumX;
+    groupA.vy = sumY;
+    groupA.vz = sumZ;
     groupB.vx = (u16)total.vx;
     groupB.vy = (u16)total.vy;
     groupB.vz = (u16)total.vz;
     pGroupStates = g_BattleAnimGroupStates;
-    pGroupStates[0] = groupA.vx;
-    g_BattleAnimGroupStates[1] = groupA.vy;
-    g_BattleAnimGroupStates[2] = groupA.vz;
+    pGroupStates[0] = sumX;
+    g_BattleAnimGroupStates[1] = sumY;
+    g_BattleAnimGroupStates[2] = sumZ;
     pGroupStates = g_BattleAnimGroupStates + 4;
     pGroupStates[0] = groupB.vx;
     pGroupStates[1] = groupB.vy;
     pGroupStates[2] = groupB.vz;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BC460);
+
 
 
 
