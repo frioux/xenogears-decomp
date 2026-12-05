@@ -12,6 +12,24 @@
 #define FIELD_CAMERA_MOVEMENT_TYPE_MASK 0x0F
 #define FIELD_CAMERA_MOVEMENT_SNAP_BIT 0x80
 
+// The camera movement vector a movement-parameter instruction addresses
+#define FIELD_CAMERA_PARAM_AT_FROM 0
+#define FIELD_CAMERA_PARAM_AT_TO 1
+#define FIELD_CAMERA_PARAM_EYE_FROM 2
+#define FIELD_CAMERA_PARAM_EYE_TO 3
+
+// Movement types (the mask above): the vector that moves, and whether its argument
+// is a duration or a speed
+#define FIELD_CAMERA_MOVEMENT_AT_DURATION 0
+#define FIELD_CAMERA_MOVEMENT_EYE_DURATION 1
+#define FIELD_CAMERA_MOVEMENT_AT_SPEED 2
+#define FIELD_CAMERA_MOVEMENT_EYE_SPEED 3
+
+#define FIELD_CAMERA_MODE_DOLLY 2 // g_FieldCameraMode: the dolly camera
+#define FIELD_CAMERA_SNAP_FRAME_COUNT 2 // frames the camera snaps for
+// The at/eye step distance an interpolation mode starts with
+#define FIELD_CAMERA_STEP_DISTANCE_DEFAULT 12
+
 extern s16 g_CamEyeMovementDuration[];
 extern s16 g_CamAtMovementDuration[];
 extern FieldCameraState D_800AF930;
@@ -80,8 +98,8 @@ void FieldScriptSetCameraInterpolationMode(void) {
     g_FieldScriptMaxInstructionCount += 4;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
     D_800AF930.circleScale = 0x1000;
-    g_CamInterpolation.atStepDistance = 0xC;
-    g_CamInterpolation.eyeStepDistance = 0xC;
+    g_CamInterpolation.atStepDistance = FIELD_CAMERA_STEP_DISTANCE_DEFAULT;
+    g_CamInterpolation.eyeStepDistance = FIELD_CAMERA_STEP_DISTANCE_DEFAULT;
     D_800AF930.distance = ((s32)g_Scene.sceneScrZ * g_Scene.sceneScale) >> 12;
     g_Scene.flags |= 0x8000;
     D_800AF930.angleY = g_Scene.sceneAngle.vy;
@@ -131,14 +149,14 @@ void FieldScriptUpdateCameraMode(void) {
             *pMode = 0;
             g_SceneFlags.flags &= 0x7FFF;
             g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
-            g_FieldCameraSnapFrames[0] = 2;
+            g_FieldCameraSnapFrames[0] = FIELD_CAMERA_SNAP_FRAME_COUNT;
         } else {
-            *pMode = 2;
+            *pMode = FIELD_CAMERA_MODE_DOLLY;
             g_CamInterpolation.atStepDistance = value;
             g_CamInterpolation.eyeStepDistance = value;
         }
         break;
-    case 2:
+    case FIELD_CAMERA_MODE_DOLLY:
         return;
     default:
         return;
@@ -265,7 +283,7 @@ void FieldScriptStartCameraMovement(void) {
 
     movementType = SCRIPT_READ_U8_REL(1) & FIELD_CAMERA_MOVEMENT_TYPE_MASK;
     switch (movementType) {
-    case 0: {
+    case FIELD_CAMERA_MOVEMENT_AT_DURATION: {
         s32 offsetVx;
         s32 offsetVy;
         s32 offsetVz;
@@ -293,7 +311,7 @@ void FieldScriptStartCameraMovement(void) {
         }
         break;
     }
-    case 2: {
+    case FIELD_CAMERA_MOVEMENT_AT_SPEED: {
         VECTOR* pFrom = &g_CamAtMovementFrom;
         s32 deltaVz;
 
@@ -322,7 +340,7 @@ void FieldScriptStartCameraMovement(void) {
         }
         break;
     }
-    case 3: {
+    case FIELD_CAMERA_MOVEMENT_EYE_SPEED: {
         VECTOR* pFrom = &g_CamEyeMovementFrom;
         s32 deltaVz;
 
@@ -351,7 +369,7 @@ void FieldScriptStartCameraMovement(void) {
         }
         break;
     }
-    case 1: {
+    case FIELD_CAMERA_MOVEMENT_EYE_DURATION: {
         s32 eyeOffsetVx;
         s32 eyeOffsetVy;
         s32 eyeOffsetVz;
@@ -568,7 +586,7 @@ void FieldScriptWriteRotatedCirclePointFromArgs(void) {
     FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG_ALIGNED(9), vecResult.vy >> 0x10);
 
     g_FieldScriptMaxInstructionCount += 1;
-    g_FieldScriptVMCurActor->scriptInstructionPointer += 0x14;
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 20;
 }
 
 void FieldScriptWriteRotatedCirclePointFromMovement(void) {
@@ -582,22 +600,22 @@ void FieldScriptWriteRotatedCirclePointFromMovement(void) {
 
     parameterType = SCRIPT_READ_U8_REL(1);
     switch (parameterType) {
-    case 0:
+    case FIELD_CAMERA_PARAM_AT_FROM:
         parameter.vx = g_CamAtMovementFrom.vx;
         parameter.vy = g_CamAtMovementFrom.vy;
         parameter.vz = g_CamAtMovementFrom.vz;
         break;
-    case 1:
+    case FIELD_CAMERA_PARAM_AT_TO:
         parameter.vx = g_CamAtMovementTo.vx;
         parameter.vy = g_CamAtMovementTo.vy;
         parameter.vz = g_CamAtMovementTo.vz;
         break;
-    case 2:
+    case FIELD_CAMERA_PARAM_EYE_FROM:
         parameter.vx = g_CamEyeMovementFrom.vx;
         parameter.vy = g_CamEyeMovementFrom.vy;
         parameter.vz = g_CamEyeMovementFrom.vz;
         break;
-    case 3:
+    case FIELD_CAMERA_PARAM_EYE_TO:
         parameter.vx = g_CamEyeMovementTo.vx;
         parameter.vy = g_CamEyeMovementTo.vy;
         parameter.vz = g_CamEyeMovementTo.vz;
@@ -634,22 +652,22 @@ void FieldScriptWriteCameraMovementParameter(void) {
 
     mode = SCRIPT_READ_U8_REL(1);
     switch (mode) { 
-        case 0:
+        case FIELD_CAMERA_PARAM_AT_FROM:
             movementParam.vx  = g_CamAtMovementFrom.vx;
             movementParam.vy = g_CamAtMovementFrom.vy;
             movementParam.vz = g_CamAtMovementFrom.vz;
             break;
-        case 1:
+        case FIELD_CAMERA_PARAM_AT_TO:
             movementParam.vx  = g_CamAtMovementTo.vx;
             movementParam.vy = g_CamAtMovementTo.vy;
             movementParam.vz = g_CamAtMovementTo.vz;
             break;
-        case 2:
+        case FIELD_CAMERA_PARAM_EYE_FROM:
             movementParam.vx  = g_CamEyeMovementFrom.vx;
             movementParam.vy = g_CamEyeMovementFrom.vy;
             movementParam.vz = g_CamEyeMovementFrom.vz;
             break;
-        case 3:
+        case FIELD_CAMERA_PARAM_EYE_TO:
             movementParam.vx  = g_CamEyeMovementTo.vx;
             movementParam.vy = g_CamEyeMovementTo.vy;
             movementParam.vz = g_CamEyeMovementTo.vz;
@@ -671,22 +689,22 @@ void FieldScriptSetCameraMovementParameter(void) {
 
     srcParameter = SCRIPT_READ_U8_REL(1);
     switch (srcParameter) {
-    case 0:
+    case FIELD_CAMERA_PARAM_AT_FROM:
         parameter.vx = g_CamAtMovementFrom.vx;
         parameter.vy = g_CamAtMovementFrom.vy;
         parameter.vz = g_CamAtMovementFrom.vz;
         break;
-    case 1:
+    case FIELD_CAMERA_PARAM_AT_TO:
         parameter.vx = g_CamAtMovementTo.vx;
         parameter.vy = g_CamAtMovementTo.vy;
         parameter.vz = g_CamAtMovementTo.vz;
         break;
-    case 2:
+    case FIELD_CAMERA_PARAM_EYE_FROM:
         parameter.vx = g_CamEyeMovementFrom.vx;
         parameter.vy = g_CamEyeMovementFrom.vy;
         parameter.vz = g_CamEyeMovementFrom.vz;
         break;
-    case 3:
+    case FIELD_CAMERA_PARAM_EYE_TO:
         parameter.vx = g_CamEyeMovementTo.vx;
         parameter.vy = g_CamEyeMovementTo.vy;
         parameter.vz = g_CamEyeMovementTo.vz;
@@ -695,22 +713,22 @@ void FieldScriptSetCameraMovementParameter(void) {
     
     destParameter = SCRIPT_READ_U8_REL(2);
     switch (destParameter) {
-    case 0:
+    case FIELD_CAMERA_PARAM_AT_FROM:
         g_CamAtMovementFrom.vx = parameter.vx;
         g_CamAtMovementFrom.vy = parameter.vy;
         g_CamAtMovementFrom.vz = parameter.vz;
         break;
-    case 1:
+    case FIELD_CAMERA_PARAM_AT_TO:
         g_CamAtMovementTo.vx = parameter.vx;
         g_CamAtMovementTo.vy = parameter.vy;
         g_CamAtMovementTo.vz = parameter.vz;
         break;
-    case 2:
+    case FIELD_CAMERA_PARAM_EYE_FROM:
         g_CamEyeMovementFrom.vx = parameter.vx;
         g_CamEyeMovementFrom.vy = parameter.vy;
         g_CamEyeMovementFrom.vz = parameter.vz;
         break;
-    case 3:
+    case FIELD_CAMERA_PARAM_EYE_TO:
         g_CamEyeMovementTo.vx = parameter.vx;
         g_CamEyeMovementTo.vy = parameter.vy;
         g_CamEyeMovementTo.vz = parameter.vz;
