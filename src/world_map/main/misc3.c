@@ -668,6 +668,14 @@ s32 WorldMapExitMode(void) {
 //    early and the x store first, i.e. one source order cannot give both, which is why all six permutations
 //    and the twins' volatile-store-group idiom (misc5_b WorldMapSnapCameraToPlayer, 82.80% here) fail.
 //    Do not re-derive: the 97.57 body below is unchanged and remains the best.
+//    Round 694 re-measured it at 97.57% (93 insns / 372 bytes, the same two lines) and closed two
+//    more spellings. (a) The triple as ONE 12-byte struct copy (`*(WorldMapPos3
+//    *)g_WorldMapCameraTargetTable = *(WorldMapPos3 *)g_WorldMapPlayerPosition;`) is 88.48% / 90
+//    insns / 360 bytes: cc1 expands it to a block move, so the destination address is formed once
+//    into a real register and the three stores go out ascending x,y,z through it - retail's mixed
+//    bases (x through $a1, Y and Z through $at) therefore rule a struct copy out and prove three
+//    separate statements. (b) `g_WorldMapRotationMatrixValid = 0;` BETWEEN the x statement and the
+//    Y statement is byte-identical to 97.57 (it is a no-op there too, like before and after).
 /*
 s32 func_8007756C(s32 arg0) {
     u8 *pSlot = (u8 *)g_WorldMapSlots + (arg0 << 7);
