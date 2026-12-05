@@ -378,6 +378,31 @@ extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 // reverse - for an equal 98.91 pct / 4056 bytes / 843 differing lines. So both of retail's properties are reachable in
 // the RTL at once and what is left at that site is the hand-out of a block-local caller-saved pair; reverted to the macro.
 // ROUND 640 (redo lane): 98.91 pct / retail's exact 4056 bytes / 1014 insns, 841 differing lines (was 98.60 / 4056 / 1014). CASE 97 IS NOW INSTRUCTION-IDENTICAL TO RETAIL apart from registers. Three spellings, all in case 97, each measured on its own: (1) the g_BattleStateWork base is its own statement - 'pSlot = (BattleScriptActorSlot*)g_BattleStateWork;' with the index left inline at the use - and sched1 then puts the 'lui' in the division's bgez DELAY SLOT and the 'addiu %lo' after the label, which is exactly retail's split; the old single '&((BattleScriptActorSlot*)g_BattleStateWork)[INDEX]' form emitted the pair adjacent, late, after the x28 chain. (2) the slot's x is read ONCE into a new 's32 slotX' local and both comparisons use it (retail loads 'lhu v0,0xE' once and reuses it in the slt); inline, the else-if reloaded it and cost an instruction (4060 bytes). Do not go back to 'pSlot->x' once pSlot holds the base: that reads element 0 and is WRONG CODE even where it scores. (3) 'pSpriteData->field_0xA2 = 0' is written AFTER the field_0xA4 store in source; retail's 'sh zero,0xA2(a0)' sits after 'addu a0,s1' and before the jal, and with the old order sched1 pulled it up into retail's nop after 'lh 0x2(a2)' (4052). CASE 97's residual is 7 register rows only: the %hi pair lands in v0 where retail uses a0 ('addiu a0,v0' vs 'addiu a0,a0'), the slot-index chain is v1/v0-mirrored, 'value' is a1 where retail has v1 (so the negu/slt/addu operands mirror), and the two position loads order lhu-then-lh against retail's lh-then-lhu. CASE 86 was re-measured this round and its 'base in its own statement' form is WORSE: it pulls the lui into the 'beqz g_BattleActorArchiveReady' delay slot where retail has a bare nop, 4052 bytes / 1013 insns, so retail builds that pair adjacent after the 'or' and it stays open. Everything below is the round-630/631 record and still applies.
+// ROUND 676 (redo lane): 98.92 pct / retail's exact 4056 bytes / 1014 insns, 839 differing lines.
+// 56 real instruction rows in 5 sites: case 97 (~14), case 96 (~10), the case 7/6/65/85 animTask tail (~17),
+// case 68/69's g_DebugTable load (4) and one commutative-or row in case 98. Every row is a register hand-out
+// or a load/schedule order; sizes, frames and instruction counts are exact.
+// NEW FINDING (kept in the body): the slot x that case 97 compares against position.xWhole must NOT have its
+// own local - reading it into the unused-in-this-arm 'gravityStep' (one local fewer, so one pseudo fewer)
+// makes gcc load position.xWhole BEFORE the slot x, which is retail's order, and drops 2 rows (98.91 -> 98.92,
+// 841 -> 839). A dedicated 's32 slotX' (the round-640 form) puts the loads the other way round. This is the
+// SHARED PSEUDO lever in its merge direction; retail's programmer plausibly reused a single scratch variable.
+// The compare/slt that follows stays mirrored (bne v1,v0 against retail's bne a0,v0) - swapping the equality
+// operands in the C changes nothing (measured, 839 rows both ways).
+// MEASURED AND DEAD THIS ROUND: a u8 local for case 96's slot index (98.74 / 843 rows, worse), a separate
+// numerator local for case 97's division ('scaledStep' - byte-identical, copy propagation merges it back),
+// an empty do-while-0 scheduling barrier between case 97's slot-x load and the if (byte-identical: this unit
+// runs with -fschedule-insns, and the barrier buys nothing here), and the equality-operand swap above.
+// PRESET SCREENED, not the problem: gcc-2.6.0-psx 85.52, -O3 98.91, and the unit's gcc-2.7.2-cdk -O2 -G0
+// 98.92 is the best of the four, so the compiler is right.
+// WHAT IS LEFT is the same allocator story the round-630/640 notes describe: retail coalesces a symbol's
+// high() pseudo into the register that consumes it ('lui a0,%hi(sym)' then 'sb %lo(sym)(a0)', 'lui v1' then
+// 'lw v1,%lo(v1)') where this compile materialises the address in a fresh temp and copies ('lui v0' then
+// 'addiu a0,v0', 'lui v0' then 'lw v1,0(v0)'). It shows at case 97's g_BattleStateWork pair, case 96's
+// D_800C3564 store and case 68/69's g_DebugTable load. No source spelling found for it in five rounds.
+// DO NOT re-run the permuter on this body without a new idea: three 4-minute runs in earlier rounds plus one
+// this round (base 1558 -> best 1080) found only the pseudo merge above, and the remaining candidates it
+// printed are semantic no-ops ('2 * (2 * x)' for '* 4', '+ -2' for '- 2') that measure identically.
 /*
 void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     u_long scratch[10];
@@ -395,7 +420,6 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     s32 value;
     s32 targetX;
     s32 targetZ;
-    s32 slotX;
     s32 i;
 
     switch (mode) {
@@ -445,12 +469,12 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         pSpriteData->position.y = (pSpriteData->groundY - 1) << 16;
         value = (s8)pArgs[0] * pSpriteData->scale / 0x1000;
         pSlot = (BattleScriptActorSlot*)g_BattleStateWork;
-        slotX = pSlot[BATTLE_SCRIPT_SLOT_INDEX(pAnimSprite)].x;
-        if (((BattleSpriteState*)pAnimSprite)->position.xWhole == slotX) {
+        gravityStep = pSlot[BATTLE_SCRIPT_SLOT_INDEX(pAnimSprite)].x;
+        if (((BattleSpriteState*)pAnimSprite)->position.xWhole == gravityStep) {
             if (!(((u32)pSpriteData->flags_0xAC.flags >> 2) & 1)) {
                 value = -value;
             }
-        } else if (((BattleSpriteState*)pAnimSprite)->position.xWhole < slotX) {
+        } else if (((BattleSpriteState*)pAnimSprite)->position.xWhole < gravityStep) {
             value = -value;
         }
         targetX = ((BattleSpriteState*)pAnimSprite)->position.xWhole + value;
@@ -885,9 +909,10 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     case 57:
         break;
     }
-}
-*/
+}*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B3F04);
+
+
 
 
 
