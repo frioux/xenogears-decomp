@@ -6,6 +6,24 @@
 #include "system/menu.h"
 #include "main/game.h"
 
+// Size of the selection menu's framebuffer rect; UpdateAndRender copies it to the other
+// display buffer one MENU_SCREEN_HEIGHT further down in VRAM.
+#define MENU_SCREEN_WIDTH 320
+#define MENU_SCREEN_HEIGHT 224
+// mainMenuPrevChoice while no option has been selected yet
+#define MENU_CHOICE_NONE 0xFF
+// Pixels a window grows by per frame while its opening tween runs
+#define MENU_WINDOW_OPEN_STEP 0x20
+// Frames between two polls of the memory card slots
+#define MENU_CARD_CHECK_INTERVAL_FRAMES 60
+// START is the one input id the MENU_INPUT_* group in system/menu.h has no name for
+#define MENU_INPUT_START 0xB
+// g_MenuResourcesFile archive entries, in the order LoadResources decompresses them
+#define MENU_RES_ICON_TIM 1
+#define MENU_RES_TEXTURES 2
+#define MENU_RES_TEXTURE_TABLE 3
+#define MENU_RES_STRING_BANK 4
+
 // Bit masks
 extern u_short g_MemberChangeMenuCharacterBitMasks[];
 extern u_short g_MemberChangeMenuLockedCharacterFlags;
@@ -158,27 +176,27 @@ void MemberChangeMenuLoadResources(void) {
     ResolveArchiveEntryPointers(pResources);
 
     // Xenogears Icon TIM
-    pResourceEntry = LZSSHeapDecompress(pResources[1], 1);
+    pResourceEntry = LZSSHeapDecompress(pResources[MENU_RES_ICON_TIM], 1);
     OpenTIM(pResourceEntry);
     ReadTIM(&g_Menu->menuUnk2->tim);
     g_Menu->menuUnk2->saveFileMagic[0] = 0x53;
     g_Menu->menuUnk2->saveFileMagic[1] = 0x43;
     g_Menu->menuUnk2->saveIconDisplayFlag = 0x11;
     g_Menu->menuUnk2->saveBlockCount = 1;
-    bzero(g_Menu->menuUnk2->saveTitle, 0x5C);
-    memmove(&g_Menu->menuUnk2->saveIconPalette, g_Menu->menuUnk2->tim.caddr, 0x20);
-    memmove(&g_Menu->menuUnk2->saveIconImage, g_Menu->menuUnk2->tim.paddr, 0x80);
+    bzero(g_Menu->menuUnk2->saveTitle, sizeof(g_Menu->menuUnk2->saveTitle));
+    memmove(&g_Menu->menuUnk2->saveIconPalette, g_Menu->menuUnk2->tim.caddr, sizeof(g_Menu->menuUnk2->saveIconPalette));
+    memmove(&g_Menu->menuUnk2->saveIconImage, g_Menu->menuUnk2->tim.paddr, sizeof(g_Menu->menuUnk2->saveIconImage));
     HeapFree(pResourceEntry);
 
     // Menu TIM Textures
-    pResourceEntry = LZSSHeapDecompress(pResources[2], 1);
+    pResourceEntry = LZSSHeapDecompress(pResources[MENU_RES_TEXTURES], 1);
     ModelLoadTextureBlock(pResourceEntry);
     HeapFree(pResourceEntry);
 
     // Table for where to find textures (UVs, sizes etc.) for the TIMs loaded above
-    g_Menu->resources = LZSSHeapDecompress(pResources[3], 0);
+    g_Menu->resources = LZSSHeapDecompress(pResources[MENU_RES_TEXTURE_TABLE], 0);
 
-    g_Menu->pStringBank = LZSSHeapDecompress(pResources[4], 0);
+    g_Menu->pStringBank = LZSSHeapDecompress(pResources[MENU_RES_STRING_BANK], 0);
 
     if (g_MenuDebugEnabled) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0x2);
@@ -199,8 +217,8 @@ void MemberChangeMenuInitialize(void) {
     int partyMemberID;
 
     g_Menu->mainMenuChoice = 4;
-    g_Menu->mainMenuPrevChoice = 0xFF;
-    g_Menu->cardCheckTimer = 0x3C;
+    g_Menu->mainMenuPrevChoice = MENU_CHOICE_NONE;
+    g_Menu->cardCheckTimer = MENU_CARD_CHECK_INTERVAL_FRAMES;
     g_Menu->unk334 = 0;
     g_Menu->unk335 = 0;
 
@@ -217,10 +235,10 @@ void MemberChangeMenuInitialize(void) {
     // Set our current characters in the menu
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         partyMemberID = g_GameState.partyMembers[i];
-        if (partyMemberID != 0xFF && g_Menu->availableCharacters[partyMemberID]) {
+        if (partyMemberID != CHARACTER_ID_NONE && g_Menu->availableCharacters[partyMemberID]) {
             g_Menu->pManager->currentCharacterIDs[i] = partyMemberID;
         } else {
-            g_Menu->pManager->currentCharacterIDs[i] = 0xFF;
+            g_Menu->pManager->currentCharacterIDs[i] = CHARACTER_ID_NONE;
         }
     }
 
@@ -267,14 +285,14 @@ void MemberChangeMenuInitializeMenuStringPolys(MenuString* pString, int index, s
             pString->palette = (index & 1);
             setTPage(pPoly, 0, 0, 320, 0);
 
-            #define texCoordV  (((index + arg2) / 4) * 13)
+            #define texCoordV  (((index + arg2) / 4) * FONT_LETTER_HEIGHT)
             #define texCoordU  (((index / 2) & 1) << 7)
             setUV4(
                 pPoly,
                 texCoordU,                   texCoordV,
                 texCoordU + pString->width,  texCoordV,
-                texCoordU,                   texCoordV + 13,
-                texCoordU + pString->width,  texCoordV + 13
+                texCoordU,                   texCoordV + FONT_LETTER_HEIGHT,
+                texCoordU + pString->width,  texCoordV + FONT_LETTER_HEIGHT
             );
             #undef texCoordV
             #undef texCoordU
@@ -290,13 +308,13 @@ void MemberChangeMenuInitializeMenuStringPolys(MenuString* pString, int index, s
             pPoly->tpage = var_s1 | pPoly->tpage;
 
             #define texCoordU ((index & 1) * 0x60)
-            #define texCoordV (((index / 2) * 13) + arg2)
+            #define texCoordV (((index / 2) * FONT_LETTER_HEIGHT) + arg2)
             setUV4(
                 pPoly,
                 texCoordU,                   texCoordV,
                 texCoordU + pString->width,  texCoordV,
-                texCoordU,                   texCoordV + 13,
-                texCoordU + pString->width,  texCoordV + 13
+                texCoordU,                   texCoordV + FONT_LETTER_HEIGHT,
+                texCoordU + pString->width,  texCoordV + FONT_LETTER_HEIGHT
             );
             #undef texCoordV
             #undef texCoordU
@@ -420,10 +438,10 @@ void MemberChangeMenuInitializeBackground(void) {
         // Background dimming screen
         SetPolyF4(&g_Menu->pCursorPrims->polysDimEffect[i]);
         setXY4(&g_Menu->pCursorPrims->polysDimEffect[i],
-            0,   0,
-            320, 0,
-            0,   224,
-            320, 224
+            0,                     0,
+            MENU_SCREEN_WIDTH,     0,
+            0,                     MENU_SCREEN_HEIGHT,
+            MENU_SCREEN_WIDTH,     MENU_SCREEN_HEIGHT
         );
         setRGB0(&g_Menu->pCursorPrims->polysDimEffect[i], 128, 128, 128);
         SetSemiTrans(&g_Menu->pCursorPrims->polysDimEffect[i], 1);
@@ -435,20 +453,20 @@ void MemberChangeMenuInitializeBackground(void) {
 
 // Set vertices relative to center of screen?
 void MemberChangeMenuSetVertices(SVECTOR* pVertices, u_short x, u_short y, u_short width, u_short height) {
-    pVertices[0].vx = x - 160;
-    pVertices[0].vy = y - 112;
+    pVertices[0].vx = x - (MENU_SCREEN_WIDTH / 2);
+    pVertices[0].vy = y - (MENU_SCREEN_HEIGHT / 2);
     pVertices[0].vz = 0;
 
-    pVertices[1].vx = x + width - 160;
-    pVertices[1].vy = y - 112;
+    pVertices[1].vx = x + width - (MENU_SCREEN_WIDTH / 2);
+    pVertices[1].vy = y - (MENU_SCREEN_HEIGHT / 2);
     pVertices[1].vz = 0;
 
-    pVertices[2].vx = x - 160;
-    pVertices[2].vy = y + height - 112;
+    pVertices[2].vx = x - (MENU_SCREEN_WIDTH / 2);
+    pVertices[2].vy = y + height - (MENU_SCREEN_HEIGHT / 2);
     pVertices[2].vz = 0;
 
-    pVertices[3].vx = x + width - 160;
-    pVertices[3].vy = y + height - 112;
+    pVertices[3].vx = x + width - (MENU_SCREEN_WIDTH / 2);
+    pVertices[3].vy = y + height - (MENU_SCREEN_HEIGHT / 2);
     pVertices[3].vz = 0;
 }
 
@@ -871,18 +889,18 @@ void MemberChangeMenuUpdateWindows(void) {
 
             flag = 0;
 
-            if ((pWindowInfo->curWidth + 32) >= pWindowInfo->width) {
+            if ((pWindowInfo->curWidth + MENU_WINDOW_OPEN_STEP) >= pWindowInfo->width) {
                 pWindowInfo->curWidth = pWindowInfo->width;
                 flag += 1;
             } else {
-                pWindowInfo->curWidth += 32;
+                pWindowInfo->curWidth += MENU_WINDOW_OPEN_STEP;
             }
 
-            if ((pWindowInfo->curHeight + 32) >= pWindowInfo->height) {
+            if ((pWindowInfo->curHeight + MENU_WINDOW_OPEN_STEP) >= pWindowInfo->height) {
                 pWindowInfo->curHeight = pWindowInfo->height;
                 flag += 1;
             } else {
-                pWindowInfo->curHeight += 32;
+                pWindowInfo->curHeight += MENU_WINDOW_OPEN_STEP;
             }
 
             if (flag == 2) {
@@ -1420,7 +1438,7 @@ void MemberChangeMenuPollInput(void) {
     s32 savedValue;
     u8 input;
 
-    input = 8;
+    input = MENU_INPUT_IDLE;
     isLooping = 1;
     wasControllerUnplugged = 0;
     while (isLooping) {
@@ -1446,52 +1464,52 @@ void MemberChangeMenuPollInput(void) {
     } else {
         while (ControllerPopState()) {
             if (g_C1ButtonStatePressedOnce & CTRL_BTN_RIGHT) {
-                input = 0;
+                input = MENU_INPUT_RIGHT;
                 break;
             }
             if (g_C1ButtonStatePressedOnce & CTRL_BTN_DOWN) {
-                input = 1;
+                input = MENU_INPUT_DOWN;
                 break;
             }
             if (g_C1ButtonStatePressedOnce & CTRL_BTN_LEFT) {
-                input = 2;
+                input = MENU_INPUT_LEFT;
                 break;
             }
             if (g_C1ButtonStatePressedOnce & CTRL_BTN_UP) {
-                input = 3;
+                input = MENU_INPUT_UP;
                 break;
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) {
-                input = 4;
+                input = MENU_INPUT_CONFIRM;
                 break;
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_CROSS) {
-                input = 5;
+                input = MENU_INPUT_BACK;
                 break;
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_SQUARE) {
-                input = 6;
+                input = MENU_INPUT_SQUARE;
                 break;
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_TRIANGLE) {
-                input = 7;
+                input = MENU_INPUT_TRIANGLE;
                 break;
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_L1) {
-                input = 10;
+                input = MENU_INPUT_PREV;
                 break;
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_R1) {
-                input = 9;
+                input = MENU_INPUT_NEXT;
                 break;
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_START) {
-                input = 11;
+                input = MENU_INPUT_START;
                 break;
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_SELECT) {
                 g_Menu->debuggerEnabled = g_Menu->debuggerEnabled == 0;
-                input = 12;
+                input = MENU_INPUT_SELECT;
                 break;
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_L2) {
@@ -1518,14 +1536,14 @@ void MemberChangeMenuUpdateAndRender(void) {
     g_Menu->pGfxEnv = pNextGfxEnv;
     g_Menu->renderContext = g_Menu->renderContext == 0;
 
-    ClearOTagR(g_Menu->pGfxEnv->ot, 0x10);
+    ClearOTagR(g_Menu->pGfxEnv->ot, ARRAY_COUNT(g_Menu->pGfxEnv->ot));
     MemberChangeMenuRender();
     renderContext = g_Menu->renderContext == 0;
     DrawSync(0);
     Vsync(0);
     PutDrawEnv(&g_Menu->pGfxEnv->drawEnv);
     PutDispEnv(&g_Menu->pGfxEnv->dispEnv);
-    MoveImage(&g_Menu->pSelectionMenu->vramRect, 0, renderContext * 0xE0);
+    MoveImage(&g_Menu->pSelectionMenu->vramRect, 0, renderContext * MENU_SCREEN_HEIGHT);
     DrawOTag(&g_Menu->pGfxEnv->ot[0xF]);
 }
 
@@ -1544,7 +1562,7 @@ void MemberChangeMenuLoadCharacterNameTexture(u_char characterIndex, u_char texI
     rect.x = ((u_short*)g_MemberChangeMenuCharTexcoordsU)[texIndex >> 1 << 1] + 0x180;
     rect.y = ((u_short*)g_MemberChangeMenuCharTexcoordsV)[texIndex >> 1 << 1];
     rect.w = 0x28;
-    rect.h = 0xD;
+    rect.h = FONT_LETTER_HEIGHT;
     LoadImage(&rect, pBuffer);
     DrawSync(0);
     HeapFree(pBuffer);
@@ -1557,20 +1575,20 @@ void MemberChangeMenuParseNumberToString(unsigned int number) {
     // 10 ** 8
     curValue = 100000000;
 
-    for (i = 0; i < 9; i++) {
+    for (i = 0; i < MENU_MAX_DIGITS; i++) {
         g_Menu->digits[i] = number / curValue;
         number %= curValue;
         curValue /= 10;
     }
 
-    for (i = 1; i < 9; i++) {
+    for (i = 1; i < MENU_MAX_DIGITS; i++) {
         if (g_Menu->digits[i]) {
             if (g_Menu->digits[i - 1] == 0) {
-                g_Menu->digits[i - 1] = 0xFF;
+                g_Menu->digits[i - 1] = MENU_DIGIT_NONE;
             }
             break;
         }
-        g_Menu->digits[i - 1] = 0xFF;
+        g_Menu->digits[i - 1] = MENU_DIGIT_NONE;
     }
 }
 
@@ -1580,14 +1598,14 @@ void MemberChangeMenuFree(void) {
 
     // Set party in the global game state to the ones we have selected
     for (i = 0, numCharactersInParty = 0; i < MAX_PARTY_MEMBERS; i++) {
-        if (g_Menu->pManager->currentCharacterIDs[i] != 0xFF) {
+        if (g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
             g_GameState.partyMembers[numCharactersInParty] = g_Menu->pManager->currentCharacterIDs[i];
             numCharactersInParty++;
         }
     }
 
     for (; numCharactersInParty < MAX_PARTY_MEMBERS; numCharactersInParty++) {
-        g_GameState.partyMembers[numCharactersInParty] = 0xFF;
+        g_GameState.partyMembers[numCharactersInParty] = CHARACTER_ID_NONE;
     }
 
     MemberChangeMenuUpdateAndRender();
@@ -1643,7 +1661,7 @@ void MemberChangeMenuBuildBenchedCharacterList(void) {
     }
 
     for (; numAvailableCharacters < MAX_GAME_CHARACTERS; numAvailableCharacters++) {
-        g_Menu->characterIds[numAvailableCharacters] = 0xFF;
+        g_Menu->characterIds[numAvailableCharacters] = CHARACTER_ID_NONE;
     }
 
     for (i = 0; i < MAX_GAME_CHARACTERS; i += 2) {
@@ -1660,7 +1678,7 @@ void MemberChangeMenuBuildCharacterLabelsAndPortrait(MenuCharacter* pCharacter, 
     // LV, HP/, MP/ strings
     pCharacter->descriptionStringsLength = 0;
     for (i = 0; i < 9; i++) {
-        if (g_MemberChangeMenuStatLabelGlyphIndexes[i] != 0xFFFF) {
+        if (g_MemberChangeMenuStatLabelGlyphIndexes[i] != MENU_RESOURCE_NONE) {
             pCharacter->descriptionStringsLength += func_8002675C(
                 g_Menu->resources, g_MemberChangeMenuStatLabelGlyphIndexes[i],
                 &pCharacter->polysDescriptionStrings[pCharacter->descriptionStringsLength * 2],
@@ -1674,7 +1692,7 @@ void MemberChangeMenuBuildCharacterLabelsAndPortrait(MenuCharacter* pCharacter, 
 
     // Small character portraits
     func_8002675C(
-        g_Menu->resources, characterIndex + 0x14E,
+        g_Menu->resources, characterIndex + MENU_TEX_CHARACTER_PORTRAITS_SMALL,
         &pCharacter->polysPortraitSmall, g_Menu->renderContext,
         pPositionsX[9],
         (verticalSpacing * localIndex) + pPositionsY[9],
@@ -1717,13 +1735,13 @@ void MemberChangeMenuSetCharacterLevelStrings(MenuCharacter* pCharacter, u_char 
 
     MemberChangeMenuParseNumberToString(g_GameState.characters[characterIndex].level);
     pCharacter->levelStringLength = 0;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MENU_LEVEL_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 6];
-        if (digit != 0xFF) {
+        if (digit != MENU_DIGIT_NONE) {
             pCharacter->levelStringLength += func_8002675C(
                 g_Menu->resources, digit,
                 &pCharacter->polysLevelString[pCharacter->levelStringLength * 2], g_Menu->renderContext,
-                pPositionsX[10] + i * 8,
+                pPositionsX[10] + i * MENU_DIGIT_SPACING,
                 pPositionsY[10] + verticalSpacing * localIndex,
                 0x1000
             );
@@ -1732,13 +1750,13 @@ void MemberChangeMenuSetCharacterLevelStrings(MenuCharacter* pCharacter, u_char 
 
     MemberChangeMenuParseNumberToString(g_GameState.characters[characterIndex].unk63);
     pCharacter->polys5F0PrimCount = 0;
-    for (i = 0, j = 0; i < 3; i++) {
+    for (i = 0, j = 0; i < MENU_LEVEL_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 6];
-        if (digit != 0xFF) {
+        if (digit != MENU_DIGIT_NONE) {
             pCharacter->polys5F0PrimCount += func_8002675C(
                 g_Menu->resources, digit,
                 &pCharacter->polys5F0[pCharacter->polys5F0PrimCount * 2], g_Menu->renderContext,
-                pPositionsX[11] + j * 8,
+                pPositionsX[11] + j * MENU_DIGIT_SPACING,
                 pPositionsY[11] + verticalSpacing * localIndex,
                 0x1000
             );
@@ -1759,14 +1777,14 @@ void MemberChangeMenuSetCharacterHpAndMpStrings(MenuCharacter* pCharacter, u_cha
 
     MemberChangeMenuParseNumberToString(g_GameState.characters[characterIndex].hp);
     pCharacter->hpStringLength = 0;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MENU_HP_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 6];
-        if (digit != 0xFF) {
+        if (digit != MENU_DIGIT_NONE) {
             pCharacter->hpStringLength += func_8002675C(
                 g_Menu->resources, digit,
                 &pCharacter->polysHpString[pCharacter->hpStringLength * 2],
                 g_Menu->renderContext,
-                (i * 8) + pPositionsX[12],
+                (i * MENU_DIGIT_SPACING) + pPositionsX[12],
                 (verticalSpacing * localIndex) + pPositionsY[12],
                 0x1000
             );
@@ -1775,14 +1793,14 @@ void MemberChangeMenuSetCharacterHpAndMpStrings(MenuCharacter* pCharacter, u_cha
 
     MemberChangeMenuParseNumberToString(g_GameState.characters[characterIndex].maxHp);
     pCharacter->maxHpStringLength = 0;
-    for (i = 0, j = 0; i < 3; i++) {
+    for (i = 0, j = 0; i < MENU_HP_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 6];
-        if (digit != 0xFF) {
+        if (digit != MENU_DIGIT_NONE) {
             pCharacter->maxHpStringLength += func_8002675C(
                 g_Menu->resources, digit,
                 &pCharacter->polysMaxHpString[pCharacter->maxHpStringLength * 2],
                 g_Menu->renderContext,
-                (j * 8) + pPositionsX[13],
+                (j * MENU_DIGIT_SPACING) + pPositionsX[13],
                 (verticalSpacing * localIndex) + pPositionsY[13],
                 0x1000
             );
@@ -1792,14 +1810,14 @@ void MemberChangeMenuSetCharacterHpAndMpStrings(MenuCharacter* pCharacter, u_cha
 
     MemberChangeMenuParseNumberToString(g_GameState.characters[characterIndex].mp);
     pCharacter->mpStringLength = 0;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < MENU_MP_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 7];
-        if (digit != 0xFF) {
+        if (digit != MENU_DIGIT_NONE) {
             pCharacter->mpStringLength += func_8002675C(
                 g_Menu->resources, digit,
                 &pCharacter->polysMpString[pCharacter->mpStringLength * 2],
                 g_Menu->renderContext,
-                (i * 8) + pPositionsX[14],
+                (i * MENU_DIGIT_SPACING) + pPositionsX[14],
                 (verticalSpacing * localIndex) + pPositionsY[14],
                 0x1000
             );
@@ -1808,14 +1826,14 @@ void MemberChangeMenuSetCharacterHpAndMpStrings(MenuCharacter* pCharacter, u_cha
 
     MemberChangeMenuParseNumberToString(g_GameState.characters[characterIndex].maxMp);
     pCharacter->maxMpStringLength = 0;
-    for (i = 0, j = 0; i < 2; i++) {
+    for (i = 0, j = 0; i < MENU_MP_DIGIT_COUNT; i++) {
         digit = g_Menu->digits[i + 7];
-        if (digit != 0xFF) {
+        if (digit != MENU_DIGIT_NONE) {
             pCharacter->maxMpStringLength += func_8002675C(
                 g_Menu->resources, digit,
                 &pCharacter->polysMaxMpString[pCharacter->maxMpStringLength * 2],
                 g_Menu->renderContext,
-                (j * 8) + pPositionsX[15],
+                (j * MENU_DIGIT_SPACING) + pPositionsX[15],
                 (verticalSpacing * localIndex) + pPositionsY[15],
                 0x1000
             );
@@ -1847,7 +1865,7 @@ void MemberChangeMenuUpdateCharacters(u_char offset) {
     pPositionsY = g_MemberChangeMenuCurCharPositionsY;
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         pCharacter = g_Menu->currentCharacters[i];
-        if (g_Menu->pManager->currentCharacterIDs[i] != 0xFF) {
+        if (g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
             MemberChangeMenuUpdateCharacter(
                 pCharacter,
                 g_Menu->pManager->currentCharacterIDs[i], i,
@@ -1872,7 +1890,7 @@ void MemberChangeMenuUpdateCharacters(u_char offset) {
         }
 
         pCharacter = g_Menu->benchedCharacters[i];
-        if (g_Menu->characterIds[characterIndex] != 0xFF) {
+        if (g_Menu->characterIds[characterIndex] != CHARACTER_ID_NONE) {
             MemberChangeMenuUpdateAndRender();
             MemberChangeMenuUpdateCharacter(
                 pCharacter,
@@ -1891,7 +1909,7 @@ void MemberChangeMenuSetCursorToCharacter(u_char isBenchedCharWindowActive, int 
     int offset;
 
     // If the benched character window is active, we add and offset of 3
-    offset = -(isBenchedCharWindowActive != 0) & 3;
+    offset = -(isBenchedCharWindowActive != 0) & MAX_PARTY_MEMBERS;
 
     if (cursorIndex == 0) {
         func_8002675C(
@@ -1988,12 +2006,12 @@ u_char MemberChangeMenuSwapCharacters(u_char isBenchedWindowActive, s32 curCharI
         dstIndex = curCharIndex + curCharOffset;
     }
 
-    if (g_Menu->pManager->currentCharacterIDs[srcIndex] == 0xFF ||
+    if (g_Menu->pManager->currentCharacterIDs[srcIndex] == CHARACTER_ID_NONE ||
         MemberChangeMenuIsCharacterFlagSet(g_MemberChangeMenuLockedCharacterFlags, g_Menu->pManager->currentCharacterIDs[srcIndex])) {
         canSwapSrc = FALSE;
     }
 
-    if (g_Menu->characterIds[dstIndex] == 0xFF ||
+    if (g_Menu->characterIds[dstIndex] == CHARACTER_ID_NONE ||
         MemberChangeMenuIsCharacterFlagSet(g_MemberChangeMenuLockedCharacterFlags, g_Menu->characterIds[dstIndex])) {
         canSwapDst = FALSE;
     }
@@ -2006,7 +2024,7 @@ u_char MemberChangeMenuSwapCharacters(u_char isBenchedWindowActive, s32 curCharI
         // i is zeroed ahead of the count init for the same allocator reason.
         i = 0;
         for (numPartyCharacters = 0; i < MAX_PARTY_MEMBERS; i++) {
-            if (g_Menu->pManager->currentCharacterIDs[i] != 0xFF) {
+            if (g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
                 numPartyCharacters++;
             }
         }
@@ -2070,7 +2088,7 @@ void MemberChangeMenuMainLoop(void) {
 
         switch (g_Menu->input) {
             case MENU_INPUT_BACK:
-            MemberChangeMenuPlaySoundEffect(3);
+            MemberChangeMenuPlaySoundEffect(MENU_SOUND_CANCEL);
 
                 // If there's an already selected character,
                 // disable the cursor which was placed on that character
@@ -2100,7 +2118,7 @@ void MemberChangeMenuMainLoop(void) {
 
                     selectedCharOffset = curCharOffset;
 
-                    MemberChangeMenuPlaySoundEffect(2);
+                    MemberChangeMenuPlaySoundEffect(MENU_SOUND_CONFIRM);
                     break;
                 }
 
@@ -2111,18 +2129,18 @@ void MemberChangeMenuMainLoop(void) {
                     isCharSelected = FALSE;
                     updateCharactersSignal = 0xFF;
                     g_Menu->pCursors->shouldRender[isRunning] = FALSE;
-                    MemberChangeMenuPlaySoundEffect(2);
+                    MemberChangeMenuPlaySoundEffect(MENU_SOUND_CONFIRM);
                     break;
                 }
 
-                MemberChangeMenuPlaySoundEffect(4);
+                MemberChangeMenuPlaySoundEffect(MENU_SOUND_ERROR);
                 break;
 
             case MENU_INPUT_DOWN:
                 if (!benchedCharWindowActive) {
-                    MemberChangeMenuPlaySoundEffect(1);
+                    MemberChangeMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                     curCharIndex++;
-                    if (curCharIndex < 3) {
+                    if (curCharIndex < MAX_PARTY_MEMBERS) {
                         break;
                     }
                     curCharIndex = 0;
@@ -2130,30 +2148,30 @@ void MemberChangeMenuMainLoop(void) {
                 }
 
                 curCharIndex++;
-                if (curCharIndex < 6) {
-                    MemberChangeMenuPlaySoundEffect(1);
+                if (curCharIndex < MAX_BENCHED_PARTY_MEMBERS) {
+                    MemberChangeMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                     break;
                 }
-                curCharIndex = 5;
-                MemberChangeMenuPlaySoundEffect(1);
+                curCharIndex = MAX_BENCHED_PARTY_MEMBERS - 1;
+                MemberChangeMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
 
             case MENU_INPUT_UP:
                 // Are we on the party member window?
                 if (!benchedCharWindowActive) {
-                    MemberChangeMenuPlaySoundEffect(1);
+                    MemberChangeMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                     curCharIndex--;
                     if (curCharIndex >= 0) {
                         break;
                     }
-                    curCharIndex = 2;
+                    curCharIndex = MAX_PARTY_MEMBERS - 1;
                     break;
                 }
 
                 // We are on the benched member window
                 curCharIndex--;
                 if (curCharIndex >= 0) {
-                    MemberChangeMenuPlaySoundEffect(1);
+                    MemberChangeMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                     break;
                 }
                 curCharIndex = 0;
@@ -2163,7 +2181,7 @@ void MemberChangeMenuMainLoop(void) {
                     curCharOffset = 0;
                     break;
                 }
-                MemberChangeMenuPlaySoundEffect(1);
+                MemberChangeMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
 
             case MENU_INPUT_LEFT:
@@ -2173,7 +2191,7 @@ void MemberChangeMenuMainLoop(void) {
                 // there we can't move further left
                 if (!benchedCharWindowActive) break;
 
-                MemberChangeMenuPlaySoundEffect(1);
+                MemberChangeMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 benchedCharWindowActive = FALSE;
                 curCharIndex = 0;
                 break;
@@ -2185,7 +2203,7 @@ void MemberChangeMenuMainLoop(void) {
                 // there we can't move further right
                 if (benchedCharWindowActive) break;
 
-                MemberChangeMenuPlaySoundEffect(1);
+                MemberChangeMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 benchedCharWindowActive = TRUE;
                 curCharIndex = 0;
                 break;
@@ -2209,11 +2227,11 @@ void MemberChangeMenuMain(void) {
     MemberChangeMenuDressingRoomManager(MENU_DATA_INITIALIZE);
     MemberChangeMenuUnk348Manager(MENU_DATA_INITIALIZE);
     MemberChangeMenuSetCharacters(MENU_DATA_INITIALIZE);
-    g_Menu->pSelectionMenu->vramRect.x = 0x2C0;
-    g_Menu->pSelectionMenu->vramRect.y = 0x100;
-    g_Menu->pSelectionMenu->vramRect.w = 0x140;
-    g_Menu->pSelectionMenu->vramRect.h = 0xE0;
-    g_Menu->pCursorPrims->shadeWidth = 0x40;
+    g_Menu->pSelectionMenu->vramRect.x = MENU_SCREEN_VRAM_X;
+    g_Menu->pSelectionMenu->vramRect.y = MENU_SCREEN_VRAM_Y;
+    g_Menu->pSelectionMenu->vramRect.w = MENU_SCREEN_WIDTH;
+    g_Menu->pSelectionMenu->vramRect.h = MENU_SCREEN_HEIGHT;
+    g_Menu->pCursorPrims->shadeWidth = MENU_CURSOR_SHADE_WIDTH;
     MemberChangeMenuInitialize();
     MemberChangeMenuResetRenderContext();
     MemberChangeMenuInitializeMenuStrings();
