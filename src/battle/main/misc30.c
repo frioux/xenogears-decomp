@@ -3,6 +3,17 @@
 #include "battle/actor.h"
 #include "psyq/libgte.h"
 
+// The row command codes BattleApplyCommandRowSetup dispatches; each arm there is the whole of
+// what its command does. BATTLE_COMMAND_ID_SLOT is the byte battle/main/misc15 names for the
+// command it queues with a slot mask.
+#define BATTLE_COMMAND_ID_SLOT 0xF3 // ORs the row's slot mask into g_BattleActorSlotDoneMask
+#define BATTLE_COMMAND_ID_ROW_ANIM 0xF4 // plays the row's animation and waits out its frame count
+#define BATTLE_COMMAND_ID_ROW_ANIM_QUEUE 0xF5 // the same, and queues the pending command to run after
+#define BATTLE_COMMAND_ID_START_ANIM_TASK 0xF6 // hands the row's task id to BattleBeginAnimTask
+#define BATTLE_COMMAND_ID_ROW_WAIT_TIMER 0xF7 // arms g_BattleCommandRowWaitTimer from the row
+#define BATTLE_COMMAND_ID_CLEAR_SLOT_FLAG 0xF8 // BattleClearSlotFlagB4 with the row's argument
+#define BATTLE_COMMAND_ID_SET_SLOT_FLAG 0xFA // BattleSetSlotFlagB4 with the row's argument
+
 // Battle state pointed to by g_BattleState. Only the fields this unit touches are recovered.
 typedef struct {
     /* 0x00 */ u8 pad00[0x4];
@@ -408,7 +419,7 @@ void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code) {
     s32 id;
 
     switch (code) {
-        case 0xFA: {
+        case BATTLE_COMMAND_ID_SET_SLOT_FLAG: {
             u8* pBase;
 
             g_BattleState->pendingAction = 1;
@@ -417,7 +428,7 @@ void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code) {
             BattleSetSlotFlagB4((u8)BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).param);
             break;
         }
-        case 0xF8: {
+        case BATTLE_COMMAND_ID_CLEAR_SLOT_FLAG: {
             u8* pBase;
 
             g_BattleState->pendingAction = 1;
@@ -426,7 +437,7 @@ void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code) {
             BattleClearSlotFlagB4((u8)BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).param);
             break;
         }
-        case 0xF7: {
+        case BATTLE_COMMAND_ID_ROW_WAIT_TIMER: {
             u8* pBase;
 
             g_BattleState->pendingAction = 1;
@@ -435,7 +446,7 @@ void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code) {
             g_BattleCommandRowWaitTimer = BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).param;
             break;
         }
-        case 0xF5: {
+        case BATTLE_COMMAND_ID_ROW_ANIM_QUEUE: {
             u8* pBase;
 
             BattleSetSpriteTemplate(pSprite);
@@ -449,7 +460,7 @@ void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code) {
             D_800C3623 = 1;
             break;
         }
-        case 0xF4: {
+        case BATTLE_COMMAND_ID_ROW_ANIM: {
             u8* pBase;
 
             BattleSetSpriteTemplate(pSprite);
@@ -460,14 +471,14 @@ void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code) {
             BattleActorWaitFramesWithCallback(id & 0x1FF, pSprite);
             break;
         }
-        case 0xF6: {
+        case BATTLE_COMMAND_ID_START_ANIM_TASK: {
             u8* pBase;
 
             pBase = g_BattleStateWork;
             BattleBeginAnimTask(BATTLE_COMMAND_ROW_FROM(pBase, g_BattleCommandRowIndex).unk0);
             break;
         }
-        case 0xF3: {
+        case BATTLE_COMMAND_ID_SLOT: {
             u8* pBase;
 
             g_BattleState->pendingAction = 1;
@@ -1001,7 +1012,7 @@ void BattleUpdateStateStep(BattleState* pState) {
 
             partHigh = pSprite->flags_0xA8 >> 30;
             index = ((pSprite->flags_0xAC.flags & 3) << 2) | partHigh;
-            if (index < 3) {
+            if (index < MAX_PARTY_MEMBERS) {
                 if (D_800C3623 != 0) {
                     SpritePlayAnimation(pSprite, 0x13);
                 } else {
@@ -1027,7 +1038,7 @@ void BattleUpdateStateStep(BattleState* pState) {
                 pActor = g_BattleActorList;
                 partHigh = pActor->flags_0xA8 >> 30;
                 index = ((pActor->flags_0xAC.flags & 3) << 2) | partHigh;
-                if (index < 3 && ((BattleActorSlot*)g_BattleStateWork)[index].inUse == 0 &&
+                if (index < MAX_PARTY_MEMBERS && ((BattleActorSlot*)g_BattleStateWork)[index].inUse == 0 &&
                     BATTLE_COMMAND_ROW_AT(rowIndex = g_BattleCommandRowIndex - 1).slotAnimIds[index] == 7) {
                     BattleSetSpriteTemplate(pActor);
                     SpritePlayAnimation(pActor, 0x1B);
@@ -1146,7 +1157,7 @@ void BattleLoadActorSlotAnimation(s32 index) {
     if (((BattleActorSlot*)pBase)[index].inUse != 0) {
         BattleUnloadActorArchive();
         BattleLoadSoundWdsFile();
-    } else if (index < 3) {
+    } else if (index < MAX_PARTY_MEMBERS) {
         pSprite = *(SpriteData**)(pBase + index * 4 + slotOffset);
         if (pSprite != NULL) {
             BattleLoadActorArchiveFile(pSprite);
@@ -1395,7 +1406,7 @@ void BattleReleaseActorSlot(s32 index) {
         return;
     }
     BattleFindAnimationTask(pResource, 0, 2);
-    if (index < 3) {
+    if (index < MAX_PARTY_MEMBERS) {
         pBlock = pBase + index * 0xC + 0x8000;
         ppBuffer = (void**)(pBlock + 0xD24);
         pBuffer = *ppBuffer;
@@ -1565,7 +1576,7 @@ void BattleClearFinishedSlotSprites(s32 arg0) {
             }
         }
         i++;
-    } while (i != 3);
+    } while (i != MAX_PARTY_MEMBERS);
     BattleWaitForOtherActorAnimations(arg0);
 }
 
