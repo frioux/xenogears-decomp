@@ -2966,6 +2966,15 @@ extern const char D_8006FC74[]; // "ERROR ID0 ACT=%d\n"
 // (c2) 0x80084DC4 search loop, 2 of the 6 missing insns: retail copies the array pointer into v1 each iteration ('addu v1,a1,zero' at the head, latch 'addiu a1,v1,4') and compares against a SEPARATE copy of count-1 ('addu a2,v0,zero' before the loop, 'slt v0,s0,a2'); ours walks a1 directly and compares against the count-1 register itself.
 // (1) still closed, do not redo it: our object DOES carry both copies of the last 16-insn tail. Restore copy computes its own '92*actorIndex' chain and its own 'lui/lw g_FieldActors' and jumps to the jal with 'addu a0,s6,zero' in the slot; finishWalk copy falls through to it. What is left in the tail is only load placement (retail forms the chain first and loads g_FieldActors after it, ours hoists the 'lui/lw' to the top of the block) plus retail computing the finishWalk chain on a0 after an early 'addu a0,s6,zero' in the third 'lw' delay slot.
 // R571 note kept below for the mechanisms it closed. No permuter run: the body is below 99%.
+// R686 92.88% (2684 bytes / 671 insns against retail 2700 / 676), was 92.77 - two mechanisms:
+// (1) 92.77 -> 92.80 BUBBLE-SORT COUNTER IDENTITY: retail's OUTER 0..1 counter is the function-wide 'k' allocno (s0, the register the 4-iteration loops before it use) and its INNER counter is a short-lived fresh local (t0). This body had them the other way round (outer 'j', inner 'k'), so the fresh variable took s0 and the whole-file 'k' landed in t1 AFTER the pointers. Writing the outer loop on 'k' and the inner loop (and its indices) on 'j' gives retail's 'addiu s0,s0,1 / slti / bnez' outer latch. Semantics-free: both loops run 0..1 and only the inner index is used.
+// (2) 92.80 -> 92.88 REDUNDANT GUARD: 'if (i > 0) { for (k = 0; k < *pTriCount - 1; k++) ... }' becomes a SECOND identical 'blez s4' because cc1 cprops the loop bound to i. Retail has ONE 'blez s4' with 'move s0,zero' in its slot and is entered directly, and the guard is dead: in that block i == *pTriCount - 1, so i == 0 implies the loop bound is 0. Deleting the guard is -2 insns and retail's block exactly.
+// REMAINING, in diff order:
+// (a) bubble sort: one caller-saved step. Retail inner counter=t0, heights base=t1, setTris base+1=t2->a3, setRanges base+1=t3->a2, nStep=t4; ours inner=t1, t0/a3/t3 for the same values. Also retail keeps setRanges/setTris as separate +1 bivs walking per iteration where ours reads them as 0x10/0x20 displacements off the heights biv.
+// (b) g_FieldWalkmeshTriCount at 0x80084D28: retail forms the ADDRESS once ('lui a1,%hi' + 'addiu a1' + 'lh v0,0(a1)' + nop) and tests/reloads through it; our compile folds the test's read to the direct symbol load ('lui v0,%hi' + 'lh v0,%lo') and forms the address only for the copy loop, +1 insn at that site. (The pointer local pTriCount is what keeps the loop reloading; spelled without it, cc1 hoists.)
+// (c) the positionY value lands in v1 (retail a0) in the 'position[3] < nStep || flags & 0x1800' test, which is what forces our extra 'move a2,v1' at the first walkmesh search loop's head; nStep lands in t3 against retail's t4.
+// (d) prologue: our 'move s1,a3' is at entry, retail's is in the 'bne s6,a1' delay slot at 0x80084AB4 (0 net bytes).
+// Preset unchanged (screened R432/R553, re-checked: Default is the unit's; this function alone 2.6.0 93.29, cdk 93.99, -O3 90.1, and 2.6.0 drops seven matched unit functions). No permuter run: below 99%. Residuals (1)/(d) of the R570/R630 notes stay closed - do not redo them.
 /*
 s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 arg4) {
     SpriteData* pSprite;
@@ -3034,30 +3043,28 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         setRanges[2] = 0x7FFFFFFF;
     }
     nStep = setHeights[pActor->walkmeshId];
-    for (j = 0; j < 2; j++) {
-        for (k = 0; k < 2; k++) {
-            if (setHeights[k + 1] < setHeights[k]) {
-                tmp = setHeights[k];
-                tmp2 = setHeights[k + 1];
-                setHeights[k + 1] = tmp;
-                setHeights[k] = tmp2;
-                tmp = setRanges[k];
-                tmp2 = setRanges[k + 1];
-                setRanges[k + 1] = tmp;
-                setRanges[k] = tmp2;
-                tmp = setTris[k];
-                tmp2 = setTris[k + 1];
-                setTris[k + 1] = tmp;
-                setTris[k] = tmp2;
+    for (k = 0; k < 2; k++) {
+        for (j = 0; j < 2; j++) {
+            if (setHeights[j + 1] < setHeights[j]) {
+                tmp = setHeights[j];
+                tmp2 = setHeights[j + 1];
+                setHeights[j + 1] = tmp;
+                setHeights[j] = tmp2;
+                tmp = setRanges[j];
+                tmp2 = setRanges[j + 1];
+                setRanges[j + 1] = tmp;
+                setRanges[j] = tmp2;
+                tmp = setTris[j];
+                tmp2 = setTris[j + 1];
+                setTris[j + 1] = tmp;
+                setTris[j] = tmp2;
             }
         }
     }
     pTriCount = &g_FieldWalkmeshTriCount;
     if (i == *pTriCount - 1) {
-        if (i > 0) {
-            for (k = 0; k < *pTriCount - 1; k++) {
-                pActor->walkmeshTriIds[k] = setIndices[k];
-            }
+        for (k = 0; k < *pTriCount - 1; k++) {
+            pActor->walkmeshTriIds[k] = setIndices[k];
         }
         if ((((s16*)&pActor->position)[3] < nStep) || (pActor->scriptFlags.flags & 0x1800)) {
             for (k = 0; k < g_FieldWalkmeshTriCount - 1; k++) {
@@ -3231,6 +3238,8 @@ finishWalk:
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80084A40);
+
+
 
 
 
