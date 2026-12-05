@@ -384,6 +384,11 @@ void BattleSetSlotConditionActionValue(void) {
 // long-lived pseudo across both arms flips the whole chain; no spelling found that stops combine from
 // re-forming it per block, and adding a reference to m instead needs an instruction the 227-insn stream
 // does not have.
+// ROUND 672: re-measured 93.85% / 912 bytes / 227 vs 227 insns unchanged. ONE new spelling, no new best: an
+// extra per-arm `u16 masked = m & 0xF00; elem2 = masked >> 8;` variable (the round-433 'second C variable'
+// move) is BYTE-IDENTICAL to the body below - combine folds it back into the same andi+srl - so the elem2
+// allocno cannot be re-shaped by naming its intermediate. Park stays closed: 9 permuter runs (NONE) and the
+// -dl/-dg dumps above pin the rank pair.
 /*
 void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     u8 bitAtk;
@@ -507,6 +512,8 @@ void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc18", func_80096494);
+
+
 
 
 
