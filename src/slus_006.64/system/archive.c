@@ -1527,6 +1527,11 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B2F0);
  * here, so the barrier does not reach intra-block order (it only moves a
  * callee-saved HAND-OUT, and this body's hand-out is already retail's). The family
  * stays closed: both residual rows are reorg/sched2 on identical RTL.
+ *
+ * ROUND 698 re-measured the body LIVE again: 97.47 / 736 / 184, the same three
+ * rows. Preset screen re-run on this exact body: gcc-2.7.2-cdk-psx 95.67,
+ * `--opt -O3` 82.52 (2.6.0-psx does not compile this unit). No new direction
+ * found; the family stays closed.
  */
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B5D0);
