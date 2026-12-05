@@ -718,6 +718,15 @@ typedef struct {
 // `((u8 *)g_BattleCommandQueue + i * 0x40)[0x3C]` is inert (95.01%, the same 123 lines,
 // so that operand order is the allocator contest, not the expression shape). Both
 // reverted; the body below is the round-654 one.
+// ROUND 687 (re-measure lane: 95.01% / 1744 B / 436 insns / 123 lines, the note is not
+// stale) measured the last unspelled candidate for residual D, the
+// b-pointer-local-holding-base form - a per-statement pointer local
+// 'pRow = (u8 *)g_BattleCommandQueue + i * 0x40;' then 'pRow[0x3C]' in both halves of the
+// 0xB loop - and it is WORSE: 92.30% / 1740 B / 435 insns / 194 lines, because the local
+// hoists the global's reload and takes a callee-saved register, so D stays the
+// allocator contest the round-664 note called it. lever.py's own entries
+// (a-height-constant-that-holds-aN for A+B+C, c-a-base-first-addu-off-a-pointer-global for
+// D) both say park this shape rather than re-spell it. Nothing else was tried.
 // 95.01%
 /*
 void func_80071B94(u8 arg0) {
@@ -846,6 +855,8 @@ void func_80071B94(u8 arg0) {
     g_BattleCountdownsEnabled = 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80071B94);
+
+
 
 
 
