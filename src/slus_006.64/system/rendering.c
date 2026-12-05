@@ -843,6 +843,21 @@ extern u8 g_GfxSpritesUseBaseMatrix;
 //    post-call reads), alias of g_GfxBaseMatrix as an array 86.18 (struct symbol = same
 //    symbol_ref), -G0 91.05, cdk 89.36, 2.6.0 91.05, -O3 does not compile, two 4-minute
 //    permuter runs with only wrong-code candidates.
+// Round 700: un-parked and re-measured 91.05% / 332 bytes / 83 insns (reproducible). Two more
+//    shapes measured on the store base, do not redo:
+//    - a boundary around the assignment itself ('do { pMatrix = ...; } while (0);') is NOT deleted by
+//      2.7.2 the way round 594 found it is in 2.6.0: 90.81% / 344 / 86, so the empty do-while costs
+//      three instructions in this unit and cannot carry a block boundary;
+//    - a typed tail pointer ('s32* pTrans = pMatrix->t;' then pTrans[0..2]) is BYTE-IDENTICAL to the
+//      field form (91.05 / 332 / 83): cse folds pTrans back onto pMatrix and the +0xC fold survives.
+//    Residual unchanged (the fold): our three t[] stores become 0x20/0x24/0x28(a1) off the pBase
+//    pseudo and the pMatrix addiu is formed LATE (filling retail's load-delay nop, hence 83 vs 84),
+//    where retail stores through ONE register holding pBase+0xC ('lw s0,32(s0) / addiu s0,s0,12') and
+//    never materialises a pBase-only base. Register rank is the visible symptom: retail pSpriteData
+//    s0 / pMat s1 / xOffset s2 / yOffset s3, ours xOffset s0 / pSpriteData s1 / yOffset s2 / pMat s3 -
+//    our pMat is born in the prologue (live range about the whole body, so it ranks last) where
+//    retail's is born mid-block; every mid-block spelling measures 86.0-86.2 because cse then folds
+//    the address into the three t[] READS as well.
 /*
 void func_8001E148(SpriteData* pSpriteData) {
     MATRIX* pMat = &g_GfxBaseMatrix;
@@ -882,6 +897,7 @@ void func_8001E148(SpriteData* pSpriteData) {
     SetTransMatrix(pMatrix);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001E148);
+
 
 
 
