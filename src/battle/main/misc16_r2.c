@@ -11,6 +11,20 @@
 #define BATTLE_MENU_NAME_BUFFER_SIZE 57
 #define BATTLE_COMMAND_ROW_NAME_BUFFER_SIZE 27
 
+// VRAM x of the text page the menu's name and digit strips are uploaded into, and the
+// height of one text row, which is also the row pitch. battle/main/misc3 names both for
+// the same page.
+#define BATTLE_TEXT_TEX_PAGE_X 0x3C0
+#define BATTLE_TEXT_ROW_HEIGHT 13
+
+// Bytes of a text buffer BattleAllocTextBuffer hands out, cleared ahead of the render
+// that fills it. battle/main/misc3 and battle/main/misc17 clear the same size.
+#define BATTLE_TEXT_BUFFER_BYTES 0x30C
+
+// The width of one digit glyph: its atlas x is the digit times it, and it is drawn this
+// wide. battle/main/misc17 names the same glyph for the status digits.
+#define BATTLE_STATUS_DIGIT_WIDTH 8
+
 // Cells of the battle command grid, and the rows of item names the menu draws.
 #define BATTLE_COMMAND_CELL_COUNT 48
 #define BATTLE_COMMAND_ROW_COUNT 32
@@ -282,10 +296,10 @@ void BattleBuildCommandGridText(s32 arg0, s32 arg1, u8 arg2) {
     pBuf = BattleAllocTextBuffer(BATTLE_MENU_NAME_BUFFER_SIZE);
     g_BattleTextWorkspace = pBuf;
     bzero(pBuf, MENU_ITEM_DESC_IMAGE_BUFFER_SIZE);
-    blankRect.x = 0x3C0;
+    blankRect.x = BATTLE_TEXT_TEX_PAGE_X;
     blankRect.y = 0;
     blankRect.w = 0x3C;
-    blankRect.h = 0xD;
+    blankRect.h = BATTLE_TEXT_ROW_HEIGHT;
     BattleLoadImageAndSync(&blankRect, g_BattleTextWorkspace);
     for (i = 0; i < BATTLE_COMMAND_CELL_COUNT; i++) {
         cellIds[i] = g_BattleCommandGridIds[i];
@@ -296,27 +310,27 @@ void BattleBuildCommandGridText(s32 arg0, s32 arg1, u8 arg2) {
         // The embedded assignment is what makes cc1 form `bufs + i` base-first
         // (`addu s0,v0,v1`) after the call instead of index-first before it.
         *(pSlot = bufs + i) = pBuf;
-        bzero(pBuf, 0x30C);
+        bzero(pBuf, BATTLE_TEXT_BUFFER_BYTES);
         nameRect.x = 0x380 + (i % 2) * 0x1E;
-        nameRect.y = 0x100 + (i / 2) * 0xD;
+        nameRect.y = 0x100 + (i / 2) * BATTLE_TEXT_ROW_HEIGHT;
         nameRect.w = 0x1E;
-        nameRect.h = 0xD;
-        tensRect.x = 0x3C0 + (i % 2) * 0x10;
-        tensRect.y = 0x100 + (i / 2) * 0xD;
+        nameRect.h = BATTLE_TEXT_ROW_HEIGHT;
+        tensRect.x = BATTLE_TEXT_TEX_PAGE_X + (i % 2) * 0x10;
+        tensRect.y = 0x100 + (i / 2) * BATTLE_TEXT_ROW_HEIGHT;
         tensRect.w = 6;
-        tensRect.h = 0xD;
+        tensRect.h = BATTLE_TEXT_ROW_HEIGHT;
         onesRect.x = 0x3C2 + (i % 2) * 0x10;
-        onesRect.y = 0x100 + (i / 2) * 0xD;
+        onesRect.y = 0x100 + (i / 2) * BATTLE_TEXT_ROW_HEIGHT;
         onesRect.w = 6;
-        onesRect.h = 0xD;
+        onesRect.h = BATTLE_TEXT_ROW_HEIGHT;
         tens2Rect.x = 0x3C4 + (i % 2) * 0x10;
-        tens2Rect.y = 0x100 + (i / 2) * 0xD;
+        tens2Rect.y = 0x100 + (i / 2) * BATTLE_TEXT_ROW_HEIGHT;
         tens2Rect.w = 6;
-        tens2Rect.h = 0xD;
+        tens2Rect.h = BATTLE_TEXT_ROW_HEIGHT;
         ones2Rect.x = 0x3C6 + (i % 2) * 0x10;
-        ones2Rect.y = 0x100 + (i / 2) * 0xD;
+        ones2Rect.y = 0x100 + (i / 2) * BATTLE_TEXT_ROW_HEIGHT;
         ones2Rect.w = 6;
-        ones2Rect.h = 0xD;
+        ones2Rect.h = BATTLE_TEXT_ROW_HEIGHT;
         if (cellIds[i] != 0) {
             SystemRenderStringEntry(GetItemName(cellIds[i]), bufs[i], BATTLE_COMMAND_ROW_NAME_BUFFER_SIZE, 0);
         }
@@ -527,10 +541,10 @@ void BattleDrawMenuEntryString(u8 arg0, u8 arg1) {
     pBuf = (u8 *)BattleAllocTextBuffer(BATTLE_MENU_NAME_BUFFER_SIZE);
     bzero(pBuf, MENU_ITEM_DESC_IMAGE_BUFFER_SIZE);
     len = SystemRenderStringEntry(GetStringEntry(D_800D329C, index), pBuf, BATTLE_MENU_NAME_BUFFER_SIZE, 0);
-    rect.x = 0x3C0;
+    rect.x = BATTLE_TEXT_TEX_PAGE_X;
     rect.y = 0;
     rect.w = 0x3C;
-    rect.h = 0xD;
+    rect.h = BATTLE_TEXT_ROW_HEIGHT;
     BattleLoadImageAndSync(&rect, pBuf);
     pBase = g_BattleGraphicsWork->pPacketPrims;
     palIndex = g_BattlePrimStartIndex[0];
@@ -794,21 +808,21 @@ void BattleDrawSlotNumberDigits(u8 arg0) {
     if (d != 0) {
         BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
                                             (g_BattlePrimStartIndex[0] * 0x28 + 0x460)),
-                                0x104, 0xC6, (d * 8 + 0x78) & 0xF8, 0, 8);
+                                0x104, 0xC6, (d * BATTLE_STATUS_DIGIT_WIDTH + 0x78) & 0xF8, 0, BATTLE_STATUS_DIGIT_WIDTH);
     }
     BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
                                         (g_BattlePrimStartIndex[0] * 0x28 + 0x4B0)),
-                            0x10C, 0xC6, (u16)((D_800CCD1C[arg0].unk1C % 10) * 8 + 0x78) & 0xF8, 0, 8);
+                            0x10C, 0xC6, (u16)((D_800CCD1C[arg0].unk1C % 10) * BATTLE_STATUS_DIGIT_WIDTH + 0x78) & 0xF8, 0, BATTLE_STATUS_DIGIT_WIDTH);
     d = D_800CCD1C[arg0].unk1E / 10;
     if (d != 0) {
-        u = (u16)(d * 8 + 0x78);
+        u = (u16)(d * BATTLE_STATUS_DIGIT_WIDTH + 0x78);
         BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
                                             (g_BattlePrimStartIndex[0] * 0x28 + 0x500)),
-                                0x11C, 0xC6, u & 0xF8, 0, 8);
+                                0x11C, 0xC6, u & 0xF8, 0, BATTLE_STATUS_DIGIT_WIDTH);
     }
     BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
                                         (g_BattlePrimStartIndex[0] * 0x28 + 0x550)),
-                            0x124, 0xC6, (u16)((D_800CCD1C[arg0].unk1E % 10) * 8 + 0x78) & 0xF8, 0, 8);
+                            0x124, 0xC6, (u16)((D_800CCD1C[arg0].unk1E % 10) * BATTLE_STATUS_DIGIT_WIDTH + 0x78) & 0xF8, 0, BATTLE_STATUS_DIGIT_WIDTH);
 }
 
 
