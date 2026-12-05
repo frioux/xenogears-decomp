@@ -1227,6 +1227,31 @@ u8 BattleCheckActorCommandAvailable(s32 arg0, u8 arg1) {
 //    index). The unit CANNOT switch: under 2.6.0 the matched neighbours drop (BattleResetActorStatDisplay
 //    99.19, BattleClearCommandSlots 99.33) and under 2.7.2-cdk BattleResetActorStatDisplay drops to
 //    71.76. Report PRESET_260 only; no unit change is justified by a 91.87 non-match.
+// ROUND 671 lane: re-measured the body below at 87.15% / 784 bytes / 196 insns (retail 784 / 196 - size
+//    and instruction count exact). Three more spellings measured, all worse; no new best. What they prove:
+//    - the SINGLE-ARRAY spelling (RECT rects[BATTLE_VALUE_DIGIT_COUNT + 1], header at rects[0] passed to
+//      LoadImage by ARRAY DECAY, digits at rects[count + 1]) re-confirms round 597's 81.88% / 796 / 199:
+//      cc1 CSEs the array address across the LoadImage call and the loop and SPILLS it to 0x48 (retail's
+//      count slot), then promotes count into s6. The same number comes out with "&rects[0]" as the argument,
+//      so the spill is not the argument's spelling. Note the frame cannot settle this shape either way:
+//      rect at 0x18 + rects[4] at 0x20 and one rects[5] at 0x18 both end at 0x40 (the arg2 spill).
+//    - NEW, and the closest of the three: with the same 5-rect array but the digit rect taken as a POINTER
+//      LOCAL inside the if (RECT *pRect = &rects[count + 1]; pRect->x = x; ...) the store base comes out
+//      "addiu a0,sp,24" + "addu a0,a0,s1" - retail's sp+0x18 ANCHOR at last - with the four stores at disp
+//      0/2/4/6 instead of retail's 8/0xA/0xC/0xE. 86.68% / 788 bytes / 197 insns. The giv is (count + 1) * 8
+//      ("li s1,0x8" in the preheader, "addiu s1,s1,8" in the if), i.e. the +1 lands in the ACCUMULATOR
+//      instead of the displacement, and the loop BOUND is still rematerialised every iteration. So all three
+//      spellings of the rect access (subscript, named byte offset, pointer local) get the
+//      conditional-increment BIV and the free callee-saved register goes to it, never to the bound - that
+//      is the tie, now measured from three different constructs rather than assumed.
+//    - a named loop-bound local (s32 digitCount = BATTLE_VALUE_DIGIT_COUNT; for (i = 0; i < digitCount; i++))
+//      is BYTE-IDENTICAL to the literal (784 / 196 / 87.15): cc1 folds it, so the bound cannot be made a
+//      non-constant value from the source.
+//    Nothing else new: the s7/fp mirror and the "lui at / addu at,at,v0 / lw a1,lo(at)" form at
+//    g_BattleDigitImageBuffers are downstream of the missing bound register (with the rect BIV in a
+//    callee-saved register there is no spare register at the id load). Do not re-brief without a mechanism
+//    for making cc1 skip the rect biv; the preset screen is dead already (gcc-2.6.0 91.87 and the unit
+//    cannot switch).
 /*
 s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     RECT rect;
