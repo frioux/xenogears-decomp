@@ -24,6 +24,22 @@ extern s32 g_FieldPartyActorSlots[];
 
 #define FIELD_WALK_STUCK_FRAME_LIMIT 65
 
+// FieldScene.flags: the two interpolations started below, beside
+// FIELD_SCENE_INTERPOLATING_SCREEN_Z in include/field/main.h
+#define FIELD_SCENE_INTERPOLATING_SCALE 0x1
+#define FIELD_SCENE_INTERPOLATING_DIP 0x8
+
+// Frames the camera takes to snap when a script asks for a zero-length interpolation
+#define FIELD_CAMERA_SNAP_FRAME_COUNT 2
+// Frames FieldScriptRestoreCameraState gives each of its three interpolations
+#define FIELD_CAMERA_RESTORE_FRAME_COUNT 32
+
+// ActorData::animationOverride value that means "no override"
+#define FIELD_ANIMATION_OVERRIDE_NONE 0xFF
+
+// FieldWalkPartyActorToPoint's direction argument that keeps the actor's current facing
+#define FIELD_WALK_DIRECTION_NONE 0xFF
+
 // g_FieldActors is volatile, which stops gcc from filling the delay slot of a call
 // that follows an index through it; read the pointer through a plain lvalue instead.
 #define FIELD_ACTORS (*((FieldActor**)(void*)&g_FieldActors))
@@ -248,7 +264,7 @@ void FieldScriptPlayAnimationAndClearFlag16(void) {
 
 void FieldScriptClearAnimationOverrideIfFlag16(void) {
     if (g_FieldScriptVMCurActor->flags & 0x10000) {
-        g_FieldScriptVMCurActor->animationOverride = 0xFF;
+        g_FieldScriptVMCurActor->animationOverride = FIELD_ANIMATION_OVERRIDE_NONE;
         g_FieldScriptVMCurActor->scriptInstructionPointer++;
     }
 }
@@ -288,24 +304,24 @@ void FieldScriptSetCurActorRotationTowardActor(void) {
 void FieldScriptSetSceneScaleInterpolation(void) {
     g_Scene.sceneScaleFrames = SCRIPT_READ_U8_REL(3);
     if (g_Scene.sceneScaleFrames == 0) {
-        g_FieldCameraSnapFrames[0] += 2;
+        g_FieldCameraSnapFrames[0] += FIELD_CAMERA_SNAP_FRAME_COUNT;
         g_Scene.sceneScaleFrames++;
     }
     g_Scene.sceneScaleStep = -((g_Scene.sceneScale - FieldScriptVMGetArgument(1)) << 16) / g_Scene.sceneScaleFrames;
     g_Scene.sceneScaleCurrent = g_Scene.sceneScale << 16;
-    g_Scene.flags |= 1;
+    g_Scene.flags |= FIELD_SCENE_INTERPOLATING_SCALE;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
 }
 
 void FieldSceneStartDIPInterpolation(int start, int duration) {
     if (duration == 0) {
-        g_FieldCameraSnapFrames[0] = 2;
+        g_FieldCameraSnapFrames[0] = FIELD_CAMERA_SNAP_FRAME_COUNT;
         duration = 1;
     }
     g_Scene.sceneDIPStep = -((g_Scene.sceneDIP - start) << 16) / duration;
     g_Scene.sceneDIPFrames = duration;
     g_Scene.sceneDIPCurrent = g_Scene.sceneDIP << 16;
-    g_Scene.flags |= 8;
+    g_Scene.flags |= FIELD_SCENE_INTERPOLATING_DIP;
 }
 
 void FieldScriptSetSceneDIPInterpolation(void) {
@@ -317,7 +333,7 @@ void FieldScriptSetSceneDIPInterpolation(void) {
 
 int FieldGetCameraDirection(void) {
     int halfDirection = PSX_DEGREES(22.5);
-    return (7 - PSX_ANGLE_TO_DIRECTION_8(g_CamInterpolation.targetAngleY - halfDirection))
+    return (MASK_8DIR_MOVEMENT_NUM_DIRECTIONS - PSX_ANGLE_TO_DIRECTION_8(g_CamInterpolation.targetAngleY - halfDirection))
         & MASK_8DIR_MOVEMENT_NUM_DIRECTIONS;
 }
 
@@ -519,7 +535,7 @@ void FieldScriptSetActorDirection(void) {
 
 void FieldScriptSetActorDirectionRelativeToCamera(void) {
     FieldScriptSetActorRotation(
-        (g_FieldAngleToDirectionLUT[FieldScriptVMGetArgument(2)] - (u_short)g_CamInterpolation.targetAngleY) & 0xFFF
+        (g_FieldAngleToDirectionLUT[FieldScriptVMGetArgument(2)] - (u_short)g_CamInterpolation.targetAngleY) & FIELD_ANGLE_MASK
     );
 }
 
@@ -639,7 +655,7 @@ int FieldWalkPartyActorToPoint(int actorSlotId, int x, int z, int direction) {
 
 tail:
     if (!(pActor->scriptFlags.flags & 0x8000)) {
-        if (direction == 0xFF) {
+        if (direction == FIELD_WALK_DIRECTION_NONE) {
             rotation = (u_short)pActor->rotation.vy | 0x8000;
         } else {
             rotation = g_FieldAngleToDirectionLUT[direction] | 0x8000;
@@ -701,7 +717,7 @@ void FieldScriptVMResetPartyMovement(void) {
     g_FieldSpriteUpdateIndex = 0;
     g_FieldPartyMoveStepRan = 0;
 
-    for (i = 0; i < 0x20; i++) {
+    for (i = 0; i < 32; i++) {
         func_80081C54(g_PlayerActorIndex);
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
@@ -716,11 +732,11 @@ void FieldScriptVMMovePartyToLeader(void) {
     pActor = g_FieldActors[g_FieldPartyActorSlots[0]].pActorData;
     x = CONV_TO_GTE(pActor->position.vx);
     z = CONV_TO_GTE(pActor->position.vz);
-    mask = FieldWalkPartyActorToPoint(0, x, z, 0xFF) == 0;
-    if (FieldWalkPartyActorToPoint(1, x, z, 0xFF) == 0) {
+    mask = FieldWalkPartyActorToPoint(0, x, z, FIELD_WALK_DIRECTION_NONE) == 0;
+    if (FieldWalkPartyActorToPoint(1, x, z, FIELD_WALK_DIRECTION_NONE) == 0) {
         mask |= 2;
     }
-    if (FieldWalkPartyActorToPoint(2, x, z, 0xFF) == 0) {
+    if (FieldWalkPartyActorToPoint(2, x, z, FIELD_WALK_DIRECTION_NONE) == 0) {
         mask |= 4;
     }
     g_FieldScriptVMStopFlag = 1;
@@ -743,7 +759,7 @@ void FieldScriptVMResetActorHistory(void) {
     g_FieldSpriteUpdateIndex = 0;
     g_FieldPartyMoveStepRan = 0;
 
-    for (i = 0; i < 0x20; i++) {
+    for (i = 0; i < 32; i++) {
         func_80081C54(g_PlayerActorIndex);
     }
 }
@@ -787,7 +803,7 @@ void FieldScriptVMMovePartyToTargets(void) {
         g_FieldPartyMoveStepRan = 1;
 
         for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
-            if (g_FieldPartyActorSlots[i] != 0xFF) {
+            if (g_FieldPartyActorSlots[i] != ACTOR_ID_INVALID) {
                 pActor = g_FieldActors[g_FieldPartyActorSlots[i]].pActorData;
                 rotation = pActor->rotation.vy | ~0x7FFF;
                 pActor->rotation.vx = rotation;
@@ -847,17 +863,17 @@ void FieldSceneStartSceneAngleInterpolation(int direction, int duration) {
     int cameraDirection = FieldGetCameraDirection() & 0xFFFF;
 
     if (duration == 0) {
-        g_FieldCameraSnapFrames[0] += 2;
+        g_FieldCameraSnapFrames[0] += FIELD_CAMERA_SNAP_FRAME_COUNT;
         duration = 1;
     }
-    g_Scene.sceneAngleStep = (g_FieldCameraDirectionDelta[cameraDirection * 8 + direction] * 0x2000000) / duration;
+    g_Scene.sceneAngleStep = (g_FieldCameraDirectionDelta[cameraDirection * NUM_8DIR_MOVEMENT_DIRECTIONS + direction] * 0x2000000) / duration;
     g_Scene.sceneAngleFrames = duration;
-    g_Scene.sceneAngleYTarget = ((direction + 4) & 7) << 9;
+    g_Scene.sceneAngleYTarget = ((direction + 4) & MASK_8DIR_MOVEMENT_NUM_DIRECTIONS) << 9;
 }
 
 void FieldSceneStartSceneAngleRotation(int direction, int duration) {
     if (duration == 0) {
-        g_FieldCameraSnapFrames[0] += 2;
+        g_FieldCameraSnapFrames[0] += FIELD_CAMERA_SNAP_FRAME_COUNT;
         duration = 1;
     }
     if (direction == 0) {
@@ -891,7 +907,7 @@ void FieldScriptSetSceneAngleInterpolation(void) {
     int duration = FieldScriptVMGetArgument(3);
 
     if (g_FieldEntryRoutineFinished == 0) {
-        u_char angle = (direction + 4) & 7;
+        u_char angle = (direction + 4) & MASK_8DIR_MOVEMENT_NUM_DIRECTIONS;
 
         g_Scene.sceneAngle.vy = angle << 9;
         g_Scene.sceneAngleYTarget = angle << 9;
@@ -914,9 +930,9 @@ void FieldScriptSaveCameraState(void) {
 
 void FieldScriptRestoreCameraState(void) {
     if (g_Scene.sceneAngleFrames == 0) {
-        FieldSceneStartSceneAngleInterpolation(g_Scene.savedCameraDirection, 0x20);
-        FieldSceneStartScreenZInterpolation(g_Scene.savedSceneScrZ, 0x20);
-        FieldSceneStartDIPInterpolation(g_Scene.savedSceneDIP, 0x20);
+        FieldSceneStartSceneAngleInterpolation(g_Scene.savedCameraDirection, FIELD_CAMERA_RESTORE_FRAME_COUNT);
+        FieldSceneStartScreenZInterpolation(g_Scene.savedSceneScrZ, FIELD_CAMERA_RESTORE_FRAME_COUNT);
+        FieldSceneStartDIPInterpolation(g_Scene.savedSceneDIP, FIELD_CAMERA_RESTORE_FRAME_COUNT);
         g_FieldScriptVMCurActor->scriptInstructionPointer++;
     }
 }
@@ -927,7 +943,7 @@ void FieldScriptSetSceneProjection(void) {
     int screenZ;
 
     g_Scene.sceneDIP = FieldScriptVMGetArgument(3);
-    direction = (FieldScriptVMGetArgument(1) + 4) & 7;
+    direction = (FieldScriptVMGetArgument(1) + 4) & MASK_8DIR_MOVEMENT_NUM_DIRECTIONS;
     angle = (g_Scene.sceneAngle.vy = direction << 9);
     g_Scene.sceneAngleYTarget = angle;
     angle = angle << 16;
