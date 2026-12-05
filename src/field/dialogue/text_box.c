@@ -330,6 +330,7 @@ extern s32 g_FieldPortraitSlotCursor; // which portrait slot the next allocation
 // it) plus the rounds 202/374/534/628/644/662/671 entries above (17 spellings, volatile,
 // aliased twin declarations, -G0, -O1/-O3, 2.6.0, cdk). Not re-tried this round: nothing
 // new is named by any lever that the notes have not already measured.
+// Round 712 (park lane): un-parked and re-measured live 85.45% / 932 of 996 bytes / 233 of 249 insns, i.e. the round-662/691 note is not stale. No new lever run yet.
 /*
 s32 func_8009C154(s32 faceId) {
     FieldPortraitTIMRect* pRects;
@@ -420,6 +421,8 @@ s32 func_8009C154(s32 faceId) {
     return -1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box", func_8009C154);
+
+
 
 
 
