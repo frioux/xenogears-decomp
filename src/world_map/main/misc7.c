@@ -1561,6 +1561,16 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
 // angle's sll in the j delay slot, while retail keeps that pair inline and instead shares the
 // SCROLL-TARGET Z pair across 5/9/7/10 - the two shares are mirror images, so the difference is
 // which pair jump.c found a matching block for, not a statement). Nothing beat 83.15; park stays.
+// Round 700 (lane): re-measured live 83.15% / 1604 bytes / 401 insns (retail 1672 / 418). -O3 is byte-identical
+// (83.15), so the remaining delta is not a scheduling-level question. NEW FACT for the next lane: in this 401 body the
+// command/state pair merge is ALREADY retail's exact set - cases 2/4/6/8/11 share one `sh command/sh state` block and
+// cases 0/1/3/5/7/9/10 write their pair inline, exactly like retail - so round 677's "every rotation arm jumps to a
+// shared command/state tail" applies only to the 416-insn barrier body and is not worth chasing here. The ONE wrong
+// merge left is the rotation ANGLE tail: gcc shares a single 6-insn `sll/sll/sw 84/sw 60/sw 88/sw 64` block across cases
+// 1, 5 and 9, while retail has three inline copies (each differing only in the scroll-target Z constant - `lui v1,0x4b2`
+// / `0x6d8` / `0x1dd` - interleaved between the ViewRotationZ lh and its sll); cases 7->10 are already retail's merge
+// (survivor is the last-emitted copy, i.e. case 10's). Closing those 3 copies is the whole 17-insn gap and would give
+// retail's 418 insns / 1672 bytes.
 /*
 s32 func_800828DC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -1764,6 +1774,8 @@ s32 func_800828DC(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800828DC);
+
+
 
 
 
