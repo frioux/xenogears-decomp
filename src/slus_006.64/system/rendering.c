@@ -438,6 +438,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001D53C);
 //    MEASURED ALONGSIDE, new and reusable: on THIS unit's cc1 the decl slots are
 //    assigned in DECLARATION order (first declared = lowest address), so tex must
 //    be declared before rect and both before any struct that should start at 0x28.
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001DAE8);
 /*
 void func_8001DAE8(SpriteData* pSpriteData, u16 animFrame, SpriteAnimPackage* pAnimPackage) {
     SpriteFrameData* pFrameData;
@@ -604,8 +605,9 @@ void func_8001DAE8(SpriteData* pSpriteData, u16 animFrame, SpriteAnimPackage* pA
         pSpriteData->field_0x40 = (pSpriteData->field_0x40 & ~0xFC) | ((i & 0x3F) << 2);
         GfxQueueImageTransfer(0, tex.x, tex.y, pBlock[4], pBlock[5]);
     }
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001DAE8);
+}
+*/
+
 
 
 /* Best attempt: 80.81% (1652 bytes, the original is 1632). NOT a register-order
@@ -706,6 +708,24 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001DAE8);
    slots, but it also reloads per USE (retail reloads pFrames and defaultMode once
    per BLOCK, and reads clut.x/.y off ONE home-slot load) and still leaves vars
    72, not 56. So the eight are addressable-but-not-volatile in retail's source.
+   Round 705 (measured; probe reverted): the frame arithmetic is now EXACT on both
+   sides. This unit's cc1 .frame prints vars + saved + args, and args= 24 is the
+   outgoing area of the 5-arg GfxQueueImageTransfer call: retail 0x78 = vars 56 +
+   saved regs 40 + args 24, this body 0x98 = vars 88 + 40 + 24. So the entire
+   32-byte delta is vars, i.e. 8 x 4 bytes of slot alignment and nothing else.
+   The home-slot mechanism is ANSWERED: an ADDRESS-TAKEN pointer parameter on this
+   cc1 is stored into the o32 REG_PARM_STACK_SPACE slot in the CALLER's argument
+   area at frame+8. Probed by adding a local `SpriteAnimPackage** pp` initialised
+   with the parameter's address and reading the parameter once through it: cc1
+   then emits retail's `sw $6,160(sp)` (frame 0x98 + 8) with per-use `lw` reloads,
+   which is retail's shape exactly. It scores 77.43% / 1668 bytes / 417 insns
+   because the pp local itself costs a vars slot and the loads come per USE where
+   retail's come per BLOCK, and vars stays 88. So volatile was the wrong
+   explanation and address-take is the right one, but no honest construct in this
+   body takes the address of the eight scalars. Do not re-run the volatile or the
+   pp probe; the open question is now only "what makes eight scalars addressable
+   AND 4-aligned", which is a globals.c/function.c slot-kind question, not a
+   spelling one.
 */
 
 
