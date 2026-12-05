@@ -383,6 +383,23 @@ void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_c
 // the seven addu operands (97.17), i.e. the two halves are still one register, as
 // rounds 426/439/452/465/478 concluded. No new lever; the park body stands.
 // ROUND 651 (redo lane) re-measured this body: 97.58 / 672 bytes / 168 insns, retail's exact size, single displaced pair sw s2,40(sp) / move s2,zero (retail emits the pair 5th in the init group, we emit it first). Note is not stale. NEW datapoint: cc1's own raw .s shows the pair order is EMISSION order, not scheduling (this preset has no -fschedule-insns: -O2 -G8 with the Default cc_flags), and the prologue save sw $18 tracks its init insn, so the pair can only move if offset's init becomes a loop.c giv - and both routes that do it lose more than they win (round 596 body-top giv 95.02 with the primOffset accumulator collapsing into addiu s5,s2,2712; round 465 all-j-STRIDE route 97.17 with seven index-first sums and the s4/s2 pair still swapped). Park stands at the best body.
+// ROUND 671 (redo lane) re-measured this body: 97.58 / 672 / 168, the same single
+// displaced pair, so the note is not stale; then re-measured the three non-park routes
+// and pinned the residual to the pair's slot inside loop.c's giv-init list.
+// (1) all-j-STRIDE inline route: 97.04 / 672 / 168, 18 differing lines - the preheader
+//     group plus all SEVEN sums index-first (addu v0,s2,v0).
+// (2) offset as a body-top giv with the exit test on it (round 596's shape): 97.45 /
+//     672 / 168, only 4 differing lines - the sums stay BASE-first and primOffset keeps
+//     its own accumulator, so this body is the park's twin and lever
+//     b-strength-reduce-giv-is-always-first is an artefact of the inline-mult spelling in
+//     (1), not a rule about giv registers.
+// (3) computing the 0x87C value at the BOTTOM of the loop so its giv is recorded last
+//     (j = 0; offset = 0; while (offset < 0x1974) { body; j++; offset = j * STRIDE; }):
+//     97.45 / 672 / 168 with the SAME 4 lines, so the giv-init emission order is neither
+//     body-scan order nor its reverse. In every non-park route the giv inits come out
+//     [s2][j*0x50][j*4][primOffset] where retail has [j*0x50][j*4][primOffset][s2]: the
+//     single residual is the slot of one init in loop.c's list, not a sum, a size or a
+//     register. Park stands at the best body (97.58).
 /*
 void func_801E61B0(void) {
     s32 i;
