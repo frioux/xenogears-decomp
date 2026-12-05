@@ -5390,6 +5390,9 @@ two instructions retail does not have, so this is a proof and not a tie - do not
 // refs, so the residual is the allocno processing order inside a block, which no source spelling here moves.
 // No new best, no permuter run (below 99%).
 // Round 658 re-measured: 98.51% / retail's exact 604 bytes / 151 insns / 72 differing lines, unchanged. Round 658 closed the PRESET question for this body with try_flags.sh: gcc-2.7.2 -O2 -G8 = 98.51, gcc-2.7.2 -O2 -G0 = 98.51, 2.6.0 -O2 -G0 compile-failed, 2.7.2-cdk compile-failed - so no preset gives retail's hand-out and the pair is not a compiler-version artefact. Round 658 also read all 72 differing lines off the FULL diff (DIFF_FULL=1) and they are THREE residuals, not two: (a) the documented t0/t1 voice-pointer/counter mirror (~66 lines: the loop's 'addiu t0,t0,0x10' / 'move t1,zero' / three 'sllv v1,v1,t1' / 'slti v0,t1,24'); (b) the adsr read-modify-write temps in the 0x20, 0x40 and 0x100 arms (~24 lines, retail keeps the loaded word in a0 and the AND result in a fresh v1, the body coalesces the sum into the AND's register); (c) a NEW one no earlier note named: the loop's a2 giv is t0+8 in retail and t1+8 in the body, and the post-loop reload of g_pSoundSpuRegisters lands in t0 in retail (the register the dying voice pointer frees) against v1 in the body (~10 lines) - a consequence of (a), so it closes with it. Fixing (b) alone lands about 99.2, so this function needs (a) to match and (a) is round 433's proof; do not re-enter on the arms alone.
+// Round 678: re-measured un-parked at 98.51% / retail's exact 604 bytes / 151 insns / 72 differing lines = round 658's reading, the three residuals (a) t0/t1 base-vs-counter mirror, (b) the one-operand adsr arm temp order, (c) the giv and post-loop reload that follow (a).
+// NEW axis measured this round, on the round 612/637 block-barrier lever (a do-while(0) around a group that CONTAINS A BRANCH; the earlier barrier attempts on this body were never logged): the whole if (flags != 0) arm group wrapped in one do-while(0) is WORSE - 97.68% / 604 / 151 with 102 differing lines against 72, i.e. the barrier does move the map but rotates the arms' a-registers further from retail. Reverted. Combined with round 433's -dg arithmetic (pVoice 8 refs/96 insns, counter 13/95; the flip needs 14 or 8 refs) the t0/t1 mirror stays closed.
+// Reading aid for the next lane: the neighbour SoundSpuMemoryAllocateBlock and SoundApplyPendingKeyOff in this unit are matched 2.6.0 bodies with the same loop shape, so the arm temp order is about the ONE-operand adsr arms only (rounds 596/636): fix (b) alone lands about 99.2 and (a) is the wall.
 /*
 void func_8003E900(void) {
     SpuUnion* pSpu;
@@ -5485,6 +5488,8 @@ void func_8003E900(void) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E900);
+
+
 
 
 
