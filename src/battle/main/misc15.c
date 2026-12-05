@@ -968,6 +968,15 @@ s32 BattleRunQueuedSlotCommands(u8 arg0) {
 // D_800CDD57[slotOff + costOff]) = 83.71% / 1204 bytes / 301 insns, i.e. inline (-1 insn against
 // retail's 300) plus the cost split (+2) overshoots; it does not free arg0 into s5 either. Do not retry
 // it, and do not retry inline+costOff with the folded index (84.19, round 648).
+// Round 682 re-measured the park live at 86.30% / 1200 / 300 insns (retail's exact size and count) and
+// tried the one combination the notes above had not: volatile u8 dirty. Alone it is the only spelling
+// that moves arg0's home slot to retail's 0x50 and puts dirty in memory (0x40), but it measures 83.67%
+// / 1204 / 301 with the pCond body (dirty in memory costs the extra store, and arg0 still does not
+// reach s5) and 83.95% / 1196 / 299 with the inline pool read (the frame stays 0x80 and no byte moves).
+// The two effects do not add up to retail's 1200/300, so the residual is not "retail spilled more":
+// retail's untouched 8-byte hole at 0x38 and its 8-byte spacing of the arg0/dirty/slotOff slots come
+// from spill pressure inside gcc's allocator that no local of this body can claim, and the pCond body
+// is the only spelling that lands on retail's exact size. Do not spend another round on it by hand.
 // BEST 86.30% (1200 bytes = retail size)
 /*
 u8 func_8008C81C(u8 arg0) {
@@ -1105,6 +1114,8 @@ u8 func_8008C81C(u8 arg0) {
     return result - 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc15", func_8008C81C);
+
+
 
 
 
