@@ -446,6 +446,14 @@ extern s16 D_8009C818;
 // order with a source temp (`d = p->x; pDelta->vx = p->targetX - d;` x3) is byte-identical
 // at 96.17 - cc1/cp emits p->targetX first regardless, so that 6-line residue is not
 // source-reachable either.
+// ROUND 701 (redo lane, re-measured live at 96.17% / 508 / 127): three more probes, all dead.
+// (1) `-(p->x - p->targetX)` x3 gets normalised back to `targetX - x` before expand - byte-identical,
+// so the six `lh` rows are out of reach by operand order too, not just by the temp spelling of 692.
+// (2) A barrier BETWEEN the nine loads and the nine stores - the position that would put the
+// ApplyMatrix `la` at the head of a block starting with the loads, i.e. retail's placement - is
+// byte-identical: gcc drops the empty do-while there, so the blocks stay fused and the `la` still
+// lands after the stores. The barrier only takes effect at the stores/negates seam.
+// (3) gcc-2.6.0 screens the body at 85.87 (the collapsed no-barrier shape), so it is not a preset.
 /*
 void func_80097244(Misc15Frame *p) {
     MATRIX *pMtx;
