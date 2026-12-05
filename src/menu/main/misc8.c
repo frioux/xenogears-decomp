@@ -392,6 +392,26 @@ s32 MenuMaxStatValue(s32 unusedArg, volatile u16* p0, volatile u16* p1) {
 // order only sometimes.
 // Presets screened earlier and re-confirmed dead on this body by the round-628 note:
 // 2.7.2 87.05, -O1 53.95, -O3 30.90, cdk and -G0 do not compile.
+// ROUND 713 re-measured this body from a clean un-park: 92.26% / 1940 b / 485 insns, 267
+// differing lines, frame 0xA0, and CLOSED the frame accounting: cc1 says
+// ".frame $sp,160 # vars= 88, regs= 10/0, args= 32" against retail 0xA8, and BOTH bodies save
+// the SAME ten words (s0-s7, fp, ra), so the 8 bytes are one dead RELOAD slot, not a register.
+// Retail opens all twelve var slots - 0x20 max, 0x28/0x30 arg homes, 0x38/0x40 the pointers,
+// 0x48/0x50/0x58 allocated and never touched, 0x60/0x68/0x70/0x78 the four loser accumulators
+// (rowOfs, deltaVertOfs, colorOfs, valueVertOfs) - i.e. retail spills ALL FOUR and keeps only
+// three accumulators (yOfs s4, valuePrim fp, deltaPrim s7), while this body spills three and
+// keeps the fourth in $s6. That is the entire rotation, so the residual is spill PRESSURE
+// (three more slot-wanting pseudos in retail), not the frame size: an expand-time pad proves
+// the frame itself is reachable - "u_long pad[2];" as the FIRST declaration takes 0x28 and
+// gives exactly vars= 96 / frame 0xA8 with the ten save words on retail 0x80..0xA4 and 259
+// differing lines instead of 267 - but the score and size stay 92.26 / 1940 / 485 because it
+// fixes the frame without moving the spill set. Not shipped (a dead over-sized array is not
+// source the original wrote). The same pad declared LAST gets no slot at all, and a dead
+// SCALAR gets none either (frame stays 0xA0), so an expand-time pad only works first in the
+// list. NEW FACT about the unit data: the delta quad reads D_801E9D78 and
+// g_MenuStatBarValueWidth with lw (801D8A24 / 801D8A2C) while the value quad 0x27C bytes
+// earlier reads the SAME D_801E9D78 with lhu (801D87AC), so the original TU sees one address
+// through two typed objects and a u16-only declaration cannot give the delta site its lw.
 /*
 void func_801D8644(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     u16* pStat;
@@ -528,6 +548,8 @@ void func_801D8644(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
 }
 */
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc8", func_801D8644);
+
+
 
 
 
