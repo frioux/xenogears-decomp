@@ -1052,6 +1052,29 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023B84);
 // decisive and the four prior lanes declaration-order screens could not have moved it.
 // Next lane: give the if-block a fourth simultaneous local (a source-level u32 that lives from
 // an early read to a late store in that block) - do NOT re-run declaration permutations.
+// ROUND 707: 92.54% / 700 bytes / 175 insns, retail's EXACT .size and instruction count, 60 differing
+// rows (the earlier bodies' 704 bytes / 176 could never have linked - retail's .size is 700).
+// WHAT CLOSED IT: the field_0xAC 0xFFF8007F|0x7FF80 statement is NOT one expression. Written as an
+// in-place TWO-statement chain on a local
+//     a8Flags = pSpriteData->flags_0xA8 & 0x3FFFFFFF;
+//     a8Flags |= flags << 30;
+//     pSpriteData->flags_0xA8 = a8Flags;
+// cc1 emits retail's `and a0,a0,a1` on the target word, hoists the 0x3FFFFFFF lui to retail's early
+// slot and gives pSpriteData/template retail's EXACT $t0/$t1 (the hand-out the whole park was about).
+// The 3-statement form (`x = w; x &= M; x |= v;`) instead costs a register ($t1/$t2, 84.73 at the same
+// 700/175) and the single expression is 704/176.
+// Residual now: the two constant masks are MIRRORED - retail keeps 0x7FF80 in $a3 and 0xFFF8007F in
+// $a2, this body $a2/$a3 the other way round; every other register (pSpriteData $t0, template $t1,
+// a0 rotating, a1 0x3FFFFFFF) is retail's. MEASURED: writing the 0x7FF80 term FIRST in the or
+// ((tpl & 0x7FF80) | (target & 0xFFF8007F)) DOES flip the two masks into retail's registers ($a3/$a2)
+// and drops to 56 rows, but it moves the or's in-place tie to the template term (`or v1,v1,v0` vs
+// retail's `or v0,v0,v1`), 91.82% - so mask-register order follows which constant's pseudo is created
+// first, and the or ties on the first term: the two halves are one knob and one of them is always
+// wrong. Also measured this round: the a8Flags load written early in the block (byte-identical 85.59
+// on the old body), a do{}while(0) barrier before it (178 insns / 712 bytes, 82.67).
+// NEXT: a spelling whose or's FIRST term is the target word while the 0x7FF80 constant is created
+// first - i.e. build the template term in a statement of its own before the or.
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023FD8);
 /*
 AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 jointTaskSize) {
     u8* pAnimationOffsets;
@@ -1076,6 +1099,8 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
     if (g_IsBattle) {
         pTemplate = D_800C3E1C;
         if (pTemplate) {
+            u32 a8Flags;
+
             pSpriteData->pCurAnimFile = pTemplate->pCurAnimFile;
             pSpriteData->pDefaultAnimFile = pTemplate->pDefaultAnimFile;
             pSpriteData->pTargetEntitySprite = pTemplate->pTargetEntitySprite;
@@ -1093,7 +1118,9 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
             pSpriteData->field_0x7C = pTemplate->field_0x7C;
             pSpriteData->field_0x7C = pTemplate->field_0x7C;
             flags = ((u32)pTemplate->flags_0xA8 >> 30) | ((pTemplate->flags_0xAC.flags & 3) << 2);
-            pSpriteData->flags_0xA8 = (pSpriteData->flags_0xA8 & 0x3FFFFFFF) | (flags << 30);
+            a8Flags = pSpriteData->flags_0xA8 & 0x3FFFFFFF;
+            a8Flags |= flags << 30;
+            pSpriteData->flags_0xA8 = a8Flags;
             pSpriteData->flags_0xAC.flags = (pSpriteData->flags_0xAC.flags & ~3) | (flags >> 2);
             pSpriteData->field_0x50 = pTemplate->field_0x50;
             *(u8*)((u8*)pSpriteData + 0x8D) = *(u8*)((u8*)pTemplate + 0xAF);
@@ -1112,8 +1139,9 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
     func_80023538(pSpriteData, pAnimEntry);
     func_80024730(pAnimTask);
     return pAnimTask;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023FD8);
+}
+*/
+
 
 
 
