@@ -2010,13 +2010,44 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
 // t7-style temps and 'addu v0,a3,v0' at the +i term). So the size gap and the ordering are the
 // same sched2 fact, and a body that fills those slots is by construction 2-3 insns shorter than
 // retail - which is why every spelling lands at 444/111 or below. Nothing left to try in source.
+// PARKED 82.46%, 456 bytes / 114 insns = retail's EXACT size and count (retail 456 / 114). Round 695
+//    redo lane, from the round-671 72.75 / 444 / 111 body. The structure is now retail's; the whole
+//    10-point gain is four measured spellings, each of them an alias/CSE fact, not an allocator one:
+//    1. THE RECORD BYTES ARE VOLATILE. Read as `((volatile u8 *)g_BattleSlotRecords)[ofsA]`, loop 2
+//       gets retail's SIX in-loop `lui at,%hi(g_BattleSlotRecords)` / `addu at,at,ofs` / `lbu %lo(at)`
+//       sites and its three full param-address rebuilds. Without the volatile gcc hoists both lbu out
+//       of the loop (they are invariant) and CSEs every shift with them: 109 insns, 436 bytes at best.
+//       Retail's reassembled object relocs g_BattleSlotRecords six times, which is what a volatile (or
+//       otherwise opaque) read of an invariant byte looks like - the same finding round 665 made for
+//       the row pointer in func_80085618.
+//    2. THE ENTRY BYTE IS ALSO READ TWICE THROUGH `*(volatile u8 *)pEntry` (test, then the 7 mask).
+//       Retail has `lbu v1,0(a0)` / `li v0,0xff` / `beq` / `nop` / `lbu v0,0(a0)` / `nop`; without
+//       the volatile gcc CSEs the two loads and fills the branch slot with the mask's `andi`.
+//    3. THE PARAM ADDRESS USES m2c's TREE - `recB*8 + (s32)(table + recA*0x40)`, recB read FIRST.
+//       The natural left-assoc spelling `table + recA*0x40 + recB*8` measures 444 / 111 / 72.32.
+//    4. `u8 a` for the masked arg0, not `s32 a`: 452 / 113 becomes 456 / 114 (retail's own size). With
+//       s32 the mask stays in %a0 in place and no tail instruction is emitted (444/111, 83.86 percent
+//       fuzzy but one instruction short, which can never link).
+//    RESIDUAL, named, one instruction, zero bytes: retail's masked arg0 lives in $t2 across loop 2
+//    (`andi v0,a0,0xff` / `move t2,v0`) because retail's %a0 is spent on `pEntry + i`
+//    (`addu a0,v0,a3`, `lbu 0(a0)`). This body puts pEntry in a temp, keeps arg0 live in %a0 and
+//    spends its instruction on a tail `andi v0,a0,0xff` instead, so the masked value's home and the
+//    pEntry home are SWAPPED (also res t2 vs t3, and ofsA/ofsB swapped in two of the la sites). Same
+//    size, same instruction count, same branch targets. THE ONE UNTRIED HANDLE: a spelling that gets
+//    the param-entry pointer into %a0 inside loop 2 - that clobbers a0, which is the only thing that
+//    forces retail's copy and its preheader mask home.
+//    Measured dead this round: naming the param base (`u8 *pBase = recB*8 + table + recA*0x40;
+//    pEntry = pBase + 0x140 + i;`) is BYTE-IDENTICAL 456 / 114. All earlier dead ends stand
+//    (permuter, cdk 58.11 and 2.6.0 89.34 with six matched functions of the unit dropping, the
+//    do-while-for-loop-1 spelling 436/109, inline helpers, __asm__ alias splits, goto back edge,
+//    barriers, s32 a).
 /*
 s32 func_800877E0(s32 arg0, s32 arg1) {
     s32 o;
     s32 i;
     s32 ofsA;
     s32 ofsB;
-    s32 a;
+    u8 a;
     u8 *pEntry;
     s32 res;
 
@@ -2027,28 +2058,25 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
         *(u16 *)(D_800C48EE + o) = 0xFFFF;
     }
     i = 1;
-    a = arg0 & 0xFF;
+    a = arg0;
     do { } while (0);
     ofsA = a * 0x1C;
     do { } while (0);
-    ofsB = (u8)arg1 * 0x1C;
+    ofsB = (arg1 & 0xFF) * 0x1C;
     do { } while (0);
     *(u16 *)(D_800C48EC + 0) = *(u16 *)(g_BattleSlotPositions + ofsA);
     *(u16 *)(D_800C48EE + 0) = *(u16 *)(D_800C3EC0 + ofsA);
     D_800C48F0[0] = 0;
     for (; i < 8; i++) {
         o = i * 6;
-        pEntry = g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 0x40 +
-                 g_BattleSlotRecords[ofsB] * 8 + 0x140;
-        if (*(u8 *)(pEntry + i) == 0xFF) {
+        pEntry = (u8 *)(((volatile u8 *)g_BattleSlotRecords)[ofsB] * 8 + (s32)(g_BattleSlotParamTable + ((volatile u8 *)g_BattleSlotRecords)[ofsA] * 0x40) + 0x140 + i);
+        if (*(volatile u8 *)pEntry == 0xFF) {
             break;
         }
-        *(u16 *)(D_800C48EC + o) = *(u16 *)(g_BattleSlotParamTable + ((*(volatile u8 *)(pEntry + i) & 7) << 5));
+        *(u16 *)(D_800C48EC + o) = *(u16 *)(g_BattleSlotParamTable + ((*(volatile u8 *)pEntry & 7) << 5));
         *(u16 *)(D_800C48EE + o) = *(u16 *)(g_BattleSlotParamTable +
-            ((*(volatile u8 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 0x40 +
-                               g_BattleSlotRecords[ofsB] * 8 + 0x140 + i) & 7) << 5) + 2);
-        D_800C48F0[o] = *(volatile u8 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofsA] * 0x40 +
-                                        g_BattleSlotRecords[ofsB] * 8 + 0x140 + i) & 0x80;
+            ((((u8 *)(((volatile u8 *)g_BattleSlotRecords)[ofsB] * 8 + (s32)(g_BattleSlotParamTable + ((volatile u8 *)g_BattleSlotRecords)[ofsA] * 0x40) + i))[0x140] & 7) << 5) + 2);
+        D_800C48F0[o] = ((u8 *)(((volatile u8 *)g_BattleSlotRecords)[ofsB] * 8 + (s32)(g_BattleSlotParamTable + ((volatile u8 *)g_BattleSlotRecords)[ofsA] * 0x40) + i))[0x140] & 0x80;
     }
     if (g_BattleActorCharIds[a] == 4) {
         res = 1;
@@ -2056,18 +2084,6 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
     return res;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
