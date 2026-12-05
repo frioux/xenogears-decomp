@@ -419,6 +419,18 @@ void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_c
 //     when every use of j is an inline mult (round 439's 97.17 route), so a test on j plus a
 //     local `offset` is unreachable, and keeping the test on offset forces offset's init into
 //     one of the two slots in (1). Park stands at the best body (97.58).
+// ROUND 7xx (redo lane) re-measured 97.58 / 672 bytes / 168 insns = retail's exact size; the
+// SINGLE displaced pair is still sw s2,40(sp) / move s2,zero (retail emits it last in the
+// preheader group, we emit it first), so the note is not stale. One new datapoint: the same body
+// as `j = 0; offset = 0; while (offset < 0x1974) { ...; j++; offset += MENU_SLOT_PRIM_STRIDE; }`
+// - the increments as the last two BODY statements rather than the for-clause - is BYTE-IDENTICAL
+// to the for form (97.58, same pair), which extends round 478's do-while datapoint to the plain
+// while and confirms the preheader order does not follow the loop syntax. Also read cc1's own .s:
+// this preset places giv increments mid-body (addu $21,$21,4 right after both texture loads,
+// addu $19,$19,80 before the store group, addu $20,$20,2172 in the latch), so retail's scattered
+// increments are NOT evidence of source-level accumulators - the front-end-accumulator reading is
+// excluded, and retail's s2 init must be a loop.c giv init (rounds 439/452/596). Park stands at
+// the best body (97.58).
 /*
 void func_801E61B0(void) {
     s32 i;
