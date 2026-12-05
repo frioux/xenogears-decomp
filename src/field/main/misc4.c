@@ -1304,6 +1304,12 @@ extern Quad D_800B0FEC[];
 // block move walks a FRESH pseudo ("move a2,s1") while every spelling here ties
 // the source to pPoly's register, which is what forces the limit (quad+0x40) to
 // become the surviving giv; no source spelling tried so far rejects that tie.
+// Best 77.28% / 568 bytes / 142 insns (retail 560 / 140; the round-651 levers.md
+// note's "retail 572 / 143" is the pPoly2 variant's size, not retail's). Re-measured
+// this round after un-parking: identical, and m2c_draft's transcription is the same
+// body (it confirms retail stores vy = 0 before vx per vertex and that the block
+// move's limit is pPoly + 0x20) - the vy-first order was measured at 73.31 in round
+// 426, so it is not the residual. twin_for: no twin.
 /*
 void func_8007A5C4(void) {
     int i;
@@ -1343,6 +1349,8 @@ void func_8007A5C4(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007A5C4);
+
+
 
 
 
