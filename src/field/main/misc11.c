@@ -42,6 +42,10 @@
 // entry angle follows the scene angle
 #define FIELD_ENTRY_ANGLE_NONE 0xFFFF
 
+// Pixels FieldScriptCheckActorOnScreenWithMargin keeps clear at each screen edge, so
+// the unsigned range test is (coordinate - MARGIN) < screen extent - 2 * MARGIN + 1
+#define FIELD_SCREEN_EDGE_MARGIN 33
+
 // An inventory itemId carries the kind of table it indexes in its high byte
 #define FIELD_INVENTORY_KIND_ITEM 0
 #define FIELD_INVENTORY_KIND_WEAPON 1
@@ -1792,7 +1796,8 @@ void FieldScriptCheckActorOnScreenWithMargin(void) {
         return;
     }
     
-    if ((screenY - 33) < 159U && (screenX - 33) < 255U) {
+    if ((screenY - FIELD_SCREEN_EDGE_MARGIN) < (SCREEN_HEIGHT - 2 * FIELD_SCREEN_EDGE_MARGIN + 1)
+        && (screenX - FIELD_SCREEN_EDGE_MARGIN) < (SCREEN_WIDTH - 2 * FIELD_SCREEN_EDGE_MARGIN + 1)) {
         g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
     } else {
         g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptVMGetInstructionArgument(2);
