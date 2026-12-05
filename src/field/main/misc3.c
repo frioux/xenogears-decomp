@@ -1274,6 +1274,22 @@ extern u8 g_FieldModelSlotScratch[];
 // a missing local), and the divide by 14 expansion, the inverted
 // 'if ((status & 0x40) == 0)' and the D_800AFD10 pointer-difference statement are
 // all present.
+// ROUND 691 (un-parked, re-measured, re-parked): 82.38% / 3468 bytes / 867 insns
+// against retail's 3484 / 871 - the park is current, not stale. Two readings new:
+//  - ours DOES hold pSpawn in a callee-saved register (s4, formed with the
+//    +0x190 addiu before the actor-table alloc, exactly like retail's s5), so the
+//    missing 6th disposition is not "the spawn cursor is in a caller-saved reg";
+//    it is the off-by-one at the head of the function - retail hands the
+//    numEntitites count to s3 and the quad/actor loops' i to s4, ours swaps them,
+//    and every later region inherits the shift.
+//  - retail's actor-table zero loop compares its counter against s0 = count * 23
+//    (the word count, CSE'd) and derives HeapAlloc's byte size from that same
+//    register with `sll a0,s0,2`; our two-expression form materialises count*92
+//    in s0 and count*23 in a1, which is why we emit an extra `move a1,s0` there.
+//    Spelling the word count once into a local and looping to it measures WORSE
+//    (866 insns / 82.32%), so retail's extra instruction is not recoverable that
+//    way - do not retry it. Only two runs spent; the rest of the residual is the
+//    hand-out shift described above and the relocation-spelling class.
 /*
 void FieldLoad(void) {
     FieldActor* pActor;
@@ -1533,6 +1549,8 @@ void FieldLoad(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc3", FieldLoad);
+
+
 
 
 
