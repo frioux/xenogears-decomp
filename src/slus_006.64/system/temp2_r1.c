@@ -474,6 +474,28 @@ s32 GfxProjectQuadBanks(Temp2RenderBlock* pBlock, SVECTOR* pFrom, SVECTOR* pTo,
 // only in the clamp arm.
 // RESIDUAL, one line: the clamp arm's 'move a0,v0' plus width's home a2-vs-a0, which is what rotates
 // mfhi a1/v1, the two sll/sra narrowing sites and the store tail behind it. Four lanes, all spelling.
+// PARKED 95.78% / 1092 bytes / 273 insns against retail 1096 / 274 (Round 689 lane).
+// The parked body below is the ROUND 643 body with ONE change: width is u16, not s16.
+// NEW FACT (cc1_probe, tools/scripts/cc1_probe.sh + /tmp/probe278F8.c shape): the clamp arm
+//     width = ((s16)height * (span + 0x100)) / 256;
+// compiles to bgez / addiu 255 / sra 8 when width is s16 and to bgez / addiu 255 / srl 8
+// when width is u16 - retail has srl, so width really is unsigned short. Same score, but the
+// srl-versus-sra row now matches and the compare still needs the explicit (s16)width cast
+// (retail narrows it with sll 16 / sra 16, i.e. sign-extends it).
+// RESIDUAL, unchanged and single-rooted: width is homed in a2 here and in a0 in retail, and that
+// one home difference produces the missing instruction and every remaining register tie. Retail:
+//     subu v0,v0,s3 / move a0,v0 / sll v0,a0,16      (clamp arm keeps a copy)
+// this body:
+//     subu a2,v0,s3 / sll v0,a2,16                   (the truncation folds into the home)
+// with the non-clamp arm copying into a2 where retail copies into a0, and everything downstream
+// (mflo v0 vs mflo a1, addu a0,a0,v1 vs addu v0,v1,a2, store-tail rotation, AddPrim lw v0 vs v1)
+// following from it.
+// MEASURED DEAD THIS LANE (do not repeat): dead-local routing of the clamp through the already
+// declared remainder local (remainder = (u16)unk328 - col; width = remainder;) is folded by copy
+// propagation - byte-identical to plain, 95.78 / 1092 / 273. The 'width += u; width--;' store block
+// re-measured under u16 width is 95.67 / 1088 / 272: it does move width to retail's a0 (and gives
+// srl a0 in the clamp arm) but drops both the clamp copy AND retail's move v1,a3, so it is two
+// instructions short. Everything in the earlier notes still stands.
 /*
 void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
                    u_long* pOT, s32 bank) {
@@ -486,7 +508,7 @@ void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
     s32 rowStart;
     s32 rowEnd;
     s16 u;
-    s16 width;
+    u16 width;
     s32 height;
     s32 texColumn;
     s32 i;
@@ -563,6 +585,8 @@ void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_r1", func_800278F8);
+
+
 
 
 
