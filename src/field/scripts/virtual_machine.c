@@ -18,18 +18,34 @@ extern void func_800379C8(char*, ...);
 extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"
 
 // Script variable addresses this file writes, named for what the stored value is
+#define SCRIPT_VAR_PLAYER_DIRECTION 0x6
+#define SCRIPT_VAR_CAMERA_DIRECTION 0x8
 #define SCRIPT_VAR_PLAYER_POS_X 0x1E
 #define SCRIPT_VAR_PLAYER_POS_Z 0x20
 #define SCRIPT_VAR_PLAYER_POS_Y 0x22
+#define SCRIPT_VAR_SCENE_DIP 0x24
 #define SCRIPT_VAR_MAP_NUM 0x3C
 #define SCRIPT_VAR_PARTY_MEMBER_1 0x3E
 #define SCRIPT_VAR_PARTY_MEMBER_2 0x40
 #define SCRIPT_VAR_PARTY_MEMBER_3 0x42
+#define SCRIPT_VAR_BATTLE_CLOCK 0x44
+#define SCRIPT_VAR_DISC_CHANGE_REQUEST 0x46
 
 // ActorData::flags bit 20: the actor is excluded from the routine pass entirely.
 #define ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE 0x100000
 // A script slot's flags_0x12 when it holds no priority yet.
 #define ACTOR_SCRIPT_PRIORITY_NONE 0xF
+// A script slot that holds no script: currentIP/scriptId once the slot is idle or its script ended.
+#define ACTOR_SCRIPT_CURRENT_IP_NONE 0xFFFF
+#define ACTOR_SCRIPT_SCRIPT_ID_NONE 0xFF
+// Instructions a VM pass may run: one actor's routine pass per frame, the count a pass is abandoned
+// as a runaway script at, no budget at all, and the step the extend-limit opcode adds.
+#define FIELD_SCRIPT_VM_ACTOR_INSTRUCTION_LIMIT 8
+#define FIELD_SCRIPT_VM_INSTRUCTION_LIMIT 1024
+#define FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_NONE 0xFFFF
+#define FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_EXTEND 32
+// Frames the script's map position pair waits before it steps once.
+#define FIELD_SCRIPT_WALK_FRAME_COUNTER_MAX 31
 
 // Store instruction pointer + 5 on stack
 void FieldScriptVMHandlerCallScript(void) {
@@ -71,7 +87,7 @@ void FieldScriptVMHandlerReturn(void) {
             func_800379C8(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
         }
         g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x12 = 0xFF;
-        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].scriptId = 0xFF;
+        g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].scriptId = ACTOR_SCRIPT_SCRIPT_ID_NONE;
         g_FieldScriptVMScriptEndFlag = 1;
         g_FieldScriptVMStopFlag = 1;
         return;
@@ -87,10 +103,10 @@ void FieldScriptVMHandlerResetScriptSlots(void) {
     for (i = 0; i < ACTOR_MAX_NUM_SCRIPTS; i++) {
         g_FieldScriptVMCurActor->scripts[i].waitTimer = 0;
         g_FieldScriptVMCurActor->scripts[i].state = SCRIPT_STATE_IDLE;
-        g_FieldScriptVMCurActor->scripts[i].flags_0x12 = 0xF;
-        g_FieldScriptVMCurActor->scripts[i].currentIP = 0xFFFF;
+        g_FieldScriptVMCurActor->scripts[i].flags_0x12 = ACTOR_SCRIPT_PRIORITY_NONE;
+        g_FieldScriptVMCurActor->scripts[i].currentIP = ACTOR_SCRIPT_CURRENT_IP_NONE;
         g_FieldScriptVMCurActor->scripts[i].isInUse = 0;
-        g_FieldScriptVMCurActor->scripts[i].scriptId = 0xFF;
+        g_FieldScriptVMCurActor->scripts[i].scriptId = ACTOR_SCRIPT_SCRIPT_ID_NONE;
         g_FieldScriptVMCurActor->scripts[i].flags_0 = 0xFFFF;
         g_FieldScriptVMCurActor->scripts[i].flags_0x17 = 0x0;
     }
@@ -113,14 +129,14 @@ void FieldScriptVMHandlerStopAndRetargetQueuedScripts(void) {
     }
 
     g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x12 = 0xFF;
-    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].scriptId = 0xFF;
+    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].scriptId = ACTOR_SCRIPT_SCRIPT_ID_NONE;
     g_FieldScriptVMStopFlag = 1;
 }
 
 // Yield / Stop Handler
 void FieldScriptVMHandlerEndScript(void) {
     g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x12 = 0xFF;
-    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].scriptId = 0xFF;
+    g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].scriptId = ACTOR_SCRIPT_SCRIPT_ID_NONE;
     g_FieldScriptVMScriptEndFlag = 1;
     g_FieldScriptVMStopFlag = 1;
 }
@@ -222,7 +238,7 @@ void FieldScriptVMHandlerJmp(void) {
 }
 
 void FieldScriptVMHandlerExtendInstructionLimit(void) {
-    g_FieldScriptMaxInstructionCount += 0x20;
+    g_FieldScriptMaxInstructionCount += FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_EXTEND;
     g_FieldScriptVMCurActor->scriptInstructionPointer++;
 }
 
@@ -244,7 +260,7 @@ void FieldScriptVMRun(int maxInstructionCount) {
          * way to make the function match.
          */
         asm(ASM_BREAKPOINT);
-        if (nInstructionCount > 0x400) {
+        if (nInstructionCount > FIELD_SCRIPT_VM_INSTRUCTION_LIMIT) {
             if (g_FieldSystemMode == SYSTEM_PC_HARDDRIVE) {
                 func_800379C8(g_FieldScriptVMEventLoopErrorFormat, g_FieldCurActorIndex); // Error printing
             }
@@ -255,7 +271,7 @@ void FieldScriptVMRun(int maxInstructionCount) {
         g_FieldScriptVMHandlers[nHandlerIndex]();
 
         if (g_FieldScriptVMScriptEndFlag == 0) {
-            g_FieldScriptMaxInstructionCount = 0xFFFF;
+            g_FieldScriptMaxInstructionCount = FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_NONE;
         }
 
         // Various exit checks
@@ -348,7 +364,7 @@ void FieldScriptRunActorRoutines(void) {
             }
         }
 
-        if (nMinPriority == 0xF) {
+        if (nMinPriority == ACTOR_SCRIPT_PRIORITY_NONE) {
             nInstructionPointer = FieldScriptGetBytecodeOffset(i, 1);
             pArmActor = g_FieldScriptVMCurActor;
             pArmActor->scripts[0].currentIP = nInstructionPointer;
@@ -360,7 +376,7 @@ void FieldScriptRunActorRoutines(void) {
         g_FieldScriptVMScriptEndFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer = nInstructionPointer;
         if (!(g_FieldScriptVMCurActor->scriptFlags.flags & 1)) {
-            FieldScriptVMRun(8);
+            FieldScriptVMRun(FIELD_SCRIPT_VM_ACTOR_INSTRUCTION_LIMIT);
         }
         g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].currentIP = g_FieldScriptVMCurActor->scriptInstructionPointer;
 
@@ -389,10 +405,10 @@ void FieldScriptRunFirstActorRoutine(int scriptRoutineIndex) {
     for (i = 0; i < ACTOR_MAX_NUM_SCRIPTS; i++) {
         g_FieldScriptVMCurActor->scripts[i].waitTimer = 0;
         g_FieldScriptVMCurActor->scripts[i].state = SCRIPT_STATE_IDLE;
-        g_FieldScriptVMCurActor->scripts[i].flags_0x12 = 0xF;
-        g_FieldScriptVMCurActor->scripts[i].currentIP = 0xFFFF;
+        g_FieldScriptVMCurActor->scripts[i].flags_0x12 = ACTOR_SCRIPT_PRIORITY_NONE;
+        g_FieldScriptVMCurActor->scripts[i].currentIP = ACTOR_SCRIPT_CURRENT_IP_NONE;
         g_FieldScriptVMCurActor->scripts[i].isInUse = 0x0;
-        g_FieldScriptVMCurActor->scripts[i].scriptId = 0xFF;
+        g_FieldScriptVMCurActor->scripts[i].scriptId = ACTOR_SCRIPT_SCRIPT_ID_NONE;
         g_FieldScriptVMCurActor->scripts[i].flags_0 = 0xFFFF;
         g_FieldScriptVMCurActor->scripts[i].flags_0x17 = 0x0;
     }
@@ -403,7 +419,7 @@ void FieldScriptRunFirstActorRoutine(int scriptRoutineIndex) {
 
     // Run entry point routine
     g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptGetBytecodeOffset(0, scriptRoutineIndex);
-    FieldScriptVMRun(0xFFFF);
+    FieldScriptVMRun(FIELD_SCRIPT_VM_INSTRUCTION_LIMIT_NONE);
     g_FieldEntryRoutineFinished = 1;
 
     // Running VM bytecode will likely have changed some fields, so they are copied back into the top
@@ -1093,11 +1109,11 @@ void FieldScriptSyncMemoryWithGameState(void) {
     g_pGameState->wdsBankIndex = g_GameRequestedWdsBankIndex;
     g_pGameState->nextMapFlags = g_pGameState->fieldScriptMemory[1];
     g_pGameState->entryAngle = g_pGameState->fieldScriptMemory[4] << 9;
-    FieldScriptMemoryWriteU16(0x44, g_BattleClock);
-    FieldScriptMemoryWriteU16(0x46, g_GameDiscChangeRequest);
-    FieldScriptMemoryWriteU16(6, FieldGetPlayerActorDirection() & 0xFFFF);
-    FieldScriptMemoryWriteU16(8, FieldGetCameraDirection() & 0xFFFF);
-    FieldScriptMemoryWriteU16(0x24, g_Scene.sceneDIP);
+    FieldScriptMemoryWriteU16(SCRIPT_VAR_BATTLE_CLOCK, g_BattleClock);
+    FieldScriptMemoryWriteU16(SCRIPT_VAR_DISC_CHANGE_REQUEST, g_GameDiscChangeRequest);
+    FieldScriptMemoryWriteU16(SCRIPT_VAR_PLAYER_DIRECTION, FieldGetPlayerActorDirection() & 0xFFFF);
+    FieldScriptMemoryWriteU16(SCRIPT_VAR_CAMERA_DIRECTION, FieldGetCameraDirection() & 0xFFFF);
+    FieldScriptMemoryWriteU16(SCRIPT_VAR_SCENE_DIP, g_Scene.sceneDIP);
     FieldScriptMemoryWriteU16(SCRIPT_VAR_MAP_NUM, g_GameSceneMapNum);
     FieldScriptWritePartyMemberIDs();
 
@@ -1144,7 +1160,7 @@ void FieldScriptUpdateMemoryEachFrame(void) {
         }
     }
 
-    if (g_FieldScriptWalkFrameCounter >= 0x1F) {
+    if (g_FieldScriptWalkFrameCounter >= FIELD_SCRIPT_WALK_FRAME_COUNTER_MAX) {
         g_FieldScriptWalkFrameCounter = 0;
 
         // Step the map position pair in the direction the script asked for
@@ -1534,10 +1550,10 @@ void FieldCopyScreenToFadeTexture(void) {
 void FieldCopyScreenToVram(int x, int y) {
     RECT rect;
 
-    rect.w = 0x140;
+    rect.w = SCREEN_WIDTH;
     rect.y = 0;
     rect.x = 0;
-    rect.h = 0xe0;
+    rect.h = SCREEN_HEIGHT;
     SetGeomScreen(0x200);
     MoveImage(&rect, x, y);
     FieldRenderSync();
