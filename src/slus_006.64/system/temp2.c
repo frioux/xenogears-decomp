@@ -707,6 +707,24 @@ gp loads; that reorder is what puts pPrim in s1 instead of s3.
 // What is left is the documented allocator inversion and its satellites: retail $s1 = xOffset then
 // nWidth, $s3 = pPrim, retail's copy to $a1 sits 4 insns earlier (before the srl/addu/sra) and pairs
 // each subu with its store; ours interleaves the two subus. Both ride on the same hand-out.
+// Round 683: re-measured the round-670 body unchanged at 93.30% / 460 bytes / 115 insns =
+// retail's exact size, 54 differing lines, so that note is current and this is the best body.
+// Two NEW shapes measured this round, both worse, both reverted:
+// (1) a one-iteration `do { vecOffset = vec; *(u16*)&vecOffset.vx += xOffset; } while (0)` barrier
+// around the xOffset consumer (the levers block-barrier route to re-ranking a saved pair): 85.88% /
+// 464 bytes / 116 insns / 83 differing lines. It does add a block boundary on the xOffset side, but
+// sched2 then hoists `addiu v1,sp,56` into the RotTransPers3 argument setup and rotates the whole arg
+// order, and the s1/s3 pair does not move - the barrier is not this pair's lever.
+// (2) dropping the top-of-function local and reading the field at its use
+// (`*(u16*)&vecOffset.vx += ((SpriteDataView*)pSpriteData)->xOffset;`): 91.21% / 452 bytes / 113 insns /
+// 74 differing lines. gcc does NOT hoist it - the lhu is emitted after SetTransMatrix at the use point,
+// and xOffset then needs no callee-saved register at all (frame 88 -> 80, pPrim alone in s1), which pins
+// retail's `lhu s1,54(s2)` at 0x4C as a genuine top-of-function read and kills the "retail's xOffset is
+// a late read that sched1 hoisted into the entry block" hypothesis.
+// That settles the pseudo for the quotient: 2 refs over ~22 insns, 8-15x below pPrim, i.e. the pair is
+// QUOTIENT-CLOSED per levers a-global-allocno-priority-is (2x-or-more parks). What is left is the
+// documented inversion and its satellites (retail s1 = xOffset then nWidth, s3 = pPrim; ours mirrored,
+// plus nWidth a2, nHalf a0, the srav result t0, li a3,1 and the late move a1) - see round 670.
 /*
 void func_80025544(WorkListEntry* pTask) {
     SpriteData* pSpriteData;
@@ -790,6 +808,8 @@ void func_80025544(WorkListEntry* pTask) {
     AddPrim(&g_GfxCurOT[nOTOffset], pPrimTPage);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025544);
+
+
 
 
 
@@ -1696,6 +1716,7 @@ s32 ResourceHelperBuildSprites(MenuResourceDirectory* dir, u32 index, SPRT* pSpr
     MenuResourceDirentTextureMetadata* pDirent;
     SPRT* pPrim;
     MenuResourceTextureMetadata* pData;
+    u16 xOffset;
     u16 x0;
     u16 y0;
     u16 u0;
