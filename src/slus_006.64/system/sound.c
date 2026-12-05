@@ -4514,6 +4514,17 @@ u8* SoundScriptSetTriangleEnvelope0(u8* pScript, AudioManager* pAudioManager, Au
 // pair flips only if masked mode's live range reaches 39 insns (its def-to-last-use span is 20,
 // both ends pinned by retail's own andi and sb) or velocity gains two references (two
 // instructions retail does not have). QUOTIENT-CLOSED, do not spend a lane on spellings.
+// Round 688 re-measured the un-parked in-place body: 90.52% / retail's exact 268 bytes / 67 insns /
+// 30 differing lines (rounds 512/587/629/648/668 again), so the note is not stale. Three spellings
+// measured this round, none better, all 268-or-more bytes: 's32 velocity' (the wider home that
+// would explain retail's un-truncated 'move s2,a1') is 86.37% / 268 / 67 insns / 54 lines - the
+// sll/sra mult chain survives but the write-back moves; dropping the raw-mode local and re-reading
+// 'pScript[2] & 0xF' at the mask sites so the masked value is first formed in the CALL ARG register
+// (which is what retail's 'andi a2,s3,0xf' + 'move s3,a2' looks like) is 81.82% / 280 bytes / 70
+// insns - gcc 2.6.0's cse does NOT merge the three '& 0xF' across the call, so each use gets its own
+// andi, and 'mode = pScript[2] & 0xF' with the 0x10 test re-reading pScript[2] is 81.84% / 276 / 69.
+// So the masked value is a single source-level local in retail too; the residual stays the one
+// mirrored pair above. Parked 90.52%.
 /*
 u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     s16 velocity = pScript[0];
