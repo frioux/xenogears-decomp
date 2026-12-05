@@ -256,8 +256,20 @@ s32 BattleSetFlag10000IfAllSlotBitsSet(void) {
      retail's position, but the extra live-across-the-stores pseudo makes gcc coalesce
      the whole chain into $v1 and then drop the fifth store as redundant - 45 insns, so
      it can never link.
-   So the bitfield body below stays the best: retail's five distinct value registers
-   ($a2,$a1,$a0,$v1,$t0) and the dead stores are mutually exclusive in this cc1. */
+   ROUND 697, the store cluster IS reachable, and its price is four instructions:
+   - reading the four globals as `*(volatile u8*)&g_BattleX & mask`: 90.87 / 200 / 50.
+     This reproduces retail's cluster exactly (sw a2 / sw a1 / sw a0 / sw v1 all between
+     `and t0,v1,t0` and `andi v0,7`) but cc1 keeps the volatile read in a register, so
+     each load becomes lui+addiu+lbu instead of retail's lui+lbu: four `addiu`, 200
+     bytes, unlinkable. `*(u8*)&g_BattleX` (no volatile) is folded back to the symbol
+     load by cse and measures 46 insns / 86.96, byte-identical to this body.
+   - `extern volatile u8` for the four globals: byte-identical to this body at 86.96.
+     A volatile DECLARATION folds to the same `lbu %lo(sym)`, so volatility is not the
+     sched2 dependence retail's schedule saw; the cluster only appears when the load
+     acquires a register base, and that base is what costs the four `addiu`.
+   So the 184-byte body with retail's store positions does not exist: the cluster and
+   retail's two-insn symbol loads are mutually exclusive. Best stays the body below,
+   with retail's five distinct value registers ($a2,$a1,$a0,$v1,$t0). */
 /*
 void func_80088A40(void) {
     BattleOptionBits* pFlags;
@@ -271,9 +283,10 @@ void func_80088A40(void) {
     pFlags->player2Vibration = g_BattlePlayer2Vibration & 1;
     pFlags->matchCount = g_BattleMatchCount & 0x7F;
     pFlags->difficultyLevel = g_BattleDifficultyLevel & 7;
-}
-*/
+}*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088A40);
+
+
 
 
 
