@@ -1230,6 +1230,38 @@ ROUND 682 PARK 87.52% / 1496 bytes / 374 insns (retail 1500 / 375) - ONE INSTRUC
 //    `sign = step >= 0` of the shade block) and `addiu s1,s1,40` (pPkt++) sitting in the confirm-flag `bnez`
 //    delay slot where this body places them earlier - also same count. Next attempt should go at the s2 magic
 //    and the delta register, not the statement order.
+// ROUND 710 PARK 89.04% / 1508 bytes / 377 insns (retail 1500 / 375) - the best; supersedes the
+//    round-700 88.18/1520/380 body, which had the same structure plus two found instructions.
+//    WHAT CHANGED (+1.9): each INNER shade block re-read its own step global for arg4
+//    (`g_BattleCursor0Step + D_800912E0[sign].xOffset`) while the abs above it negated the loaded
+//    value in place, so cc1 emitted a SECOND `lui`/`lw g_BattleCursorNStep` there.  Retail loads it
+//    once and reuses that register in `addu a3,a3,t0`.  Mirroring the offset pattern that already
+//    worked (`step = g_BattleCursor0Step; mag = step; if (mag < 0) mag = -mag; shade = (mag << 6) /
+//    0x24;` and pass `step` as part of arg4) gives retail's `bgez t0 / move a3,t0 / negu t0,t0` and
+//    removes both re-loads: 88.18/1520/380 -> 88.98/1508/377.
+//    ALSO MEASURED THIS ROUND: writing arg4 as `D_800912E0[sign].xOffset + step` (table operand
+//    first) instead of `step + ...` gives retail's `addu a3,a3,t0` order - 89.04 and four fewer
+//    differing rows.  Moving `range = 0x24;` to between the offset load and the abs (retail's order)
+//    is a tie at 89.04, so it stays at the head of the shade region.
+//    RESIDUAL, exactly +2, both constant rematerialisation; every other row is a 1-for-1 replace:
+//    1. +1 the 0x38E38E39 magic.  Ours materialises it once per cursor block (`lui`+`ori` twice = 4
+//       insns); retail once, with reorg duplicating the `lui` into the confirm-flag `beqz` delay slot
+//       (3 insns).  So in retail ONE const pseudo fed all four divisions; ours does not merge across
+//       the boundary between the two cursor blocks even though s2 stays free and both bodies save
+//       exactly s0-s3.
+//    2. +1 `range`.  Ours has `li s3,0x24` TWICE inside the FIRST shade block (one of them in the
+//       last decay block's `beqz` delay slot) where retail has a single `ori s3,zero,0x24`; our
+//       second block reuses s3 correctly, so this is a reorg duplicate, not a live-range failure.
+//    Remaining rows, all same-count: the decay blocks' delta sits in $a1/$t0 where retail has $v1
+//    (the `blez` against retail's `bgtz` polarity follows from that register; round 633 measured
+//    three statement shapes identical) and one `sra v1,v1,0x1f` displaced by a row.
+//    FACTS (unchanged, do not re-derive): the offset table is indexed at the use; the first call of a
+//    cursor block passes ((range - abs(offset)) << 6) / 0x24 and the inner call (abs(step) << 6) /
+//    0x24; D_800912E0 is two 8-byte s16 quads {1,-1,2,36} / {-1,-2,1,-36} indexed by
+//    `g_BattleCursorNStep >= 0`; the function takes no parameters; the six decay blocks, the 3rd/4th
+//    calls and the HUD tail are exact; the unused `s32 tmp[8]` is what reproduces retail's 0x20 of
+//    stack locals and the 0x50 frame; dividing by the `range` local instead of the literal is 82.30
+//    (round 633); presets are settled on Default (round 691).
 /*
 void func_8007F258(void) {
     POLY_FT4* pPkt;
@@ -1335,11 +1367,12 @@ void func_8007F258(void) {
     func_8007F05C(g_BattleCursorIndex0, pPkt++, 0, offset, shade);
     if ((g_BattleSlotConfirmFlags & 1) == 0) {
         step = g_BattleCursor0Step;
-        if (step < 0) {
-            step = -step;
+        mag = step;
+        if (mag < 0) {
+            mag = -mag;
         }
-        shade = (step << 6) / 0x24;
-        func_8007F05C(g_BattleCursorIndex0 + D_800912E0[sign].indexDelta0, pPkt++, 0, g_BattleCursor0Step + D_800912E0[sign].xOffset, shade);
+        shade = (mag << 6) / 0x24;
+        func_8007F05C(g_BattleCursorIndex0 + D_800912E0[sign].indexDelta0, pPkt++, 0, D_800912E0[sign].xOffset + step, shade);
         func_8007F05C(g_BattleCursorIndex0 + D_800912E0[sign].indexDelta1, pPkt++, 0, -0x24, 0);
         func_8007F05C(g_BattleCursorIndex0 + D_800912E0[sign].indexDelta2, pPkt++, 0, 0x24, 0);
     }
@@ -1354,11 +1387,12 @@ void func_8007F258(void) {
     func_8007F05C(g_BattleCursorIndex1, pPkt++, 1, offset, shade);
     if ((g_BattleSlotConfirmFlags & 2) == 0) {
         step = g_BattleCursor1Step;
-        if (step < 0) {
-            step = -step;
+        mag = step;
+        if (mag < 0) {
+            mag = -mag;
         }
-        shade = (step << 6) / 0x24;
-        func_8007F05C(g_BattleCursorIndex1 + D_800912E0[sign].indexDelta0, pPkt++, 1, g_BattleCursor1Step + D_800912E0[sign].xOffset, shade);
+        shade = (mag << 6) / 0x24;
+        func_8007F05C(g_BattleCursorIndex1 + D_800912E0[sign].indexDelta0, pPkt++, 1, D_800912E0[sign].xOffset + step, shade);
         func_8007F05C(g_BattleCursorIndex1 + D_800912E0[sign].indexDelta1, pPkt++, 1, -0x24, 0);
         func_8007F05C(g_BattleCursorIndex1 + D_800912E0[sign].indexDelta2, pPkt, 1, 0x24, 0);
     }
@@ -1382,6 +1416,8 @@ void func_8007F258(void) {
     BattleSetTextColor(0);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007F258);
+
+
 
 
 
