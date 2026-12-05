@@ -2117,6 +2117,13 @@ extern u8 D_80092864;
 //     LoadImage slot, which we leave a `nop`; (b) the six copy loops walk their source in
 //     caller-saved registers (a2/a3/v0) where retail walks s0/s1/s2, which is most of the
 //     remaining differing lines; (c) one instruction.
+// ROUND 701 (redo lane): re-unmeasured LIVE at 87.13 / 1344 bytes / 336 insns (retail 1348 / 337) - round 700 is still the best body. NEW EVIDENCE, read off the retail .s instead of the diff, and it names the missing
+//   instruction exactly: the one instruction is the &D[6] base. Retail forms it as ONE addiu off the still-live &D[0] register (0x86A5C: addiu t0,s1,0xF0), because it keeps that register alive until 0x86A6C where it
+//   overwrites it with copy 1's END address (addiu s1,s1,0xC0). Our body re-forms &D[6] later from scratch with a lui/addiu PAIR (D_80095788) plus a move, so the copy group costs 2 where retail costs 1 - hence 336 vs 337.
+//   The same asymmetry explains the whole 229-line register rotation: retail derives &D[5] and &D[6] with addiu off the live &D[0] and then RE-uses the callee-saved s2 chain (&D[4] -> &D[6] -> &D[10]) as the copy sources, while
+//   we re-form each base with lui/addiu and walk the copies in caller-saved a2/a3/v0. Nothing in the C picks which base register cse substitutes from; that is the -dg wall the rounds above already measured.
+//   MEASURED THIS ROUND, do not repeat: the head group's six &D_80095698[4] accesses (setlen, code, SetXY0/UV0/XY1, clut) spelled off a pTpl = &D_80095698[4] local declared before them (the &D[4] quantity retail keeps live
+//   in s2 from the second LoadImage slot) is BYTE-IDENTICAL to the body below - 87.13 / 1344 / 336 - gcc folds the local back into absolute subscripts, so that base cannot be pinned from the source either.
 /*
 void func_800868E0(Misc10TextureArchive* pArchive) {
     TIM_IMAGE tim;
@@ -2186,9 +2193,10 @@ void func_800868E0(Misc10TextureArchive* pArchive) {
 
     setRECT(&rect, 0x3A0, 0x110, 0x10, 1);
     LoadImage(&rect, (u_long*)D_80091814);
-}
-*/
+}*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800868E0);
+
+
 
 
 
