@@ -1165,6 +1165,28 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
 // the inset site too) makes cc1 keep the pointer across every call and drops 22 instructions to
 // 80.30 / 427 insns - retail re-forms the chain at each of its four sites, so the local must be
 // scoped to the portrait block only.
+// PARKED 81.48% (round 688 re-do lane, re-measured unchanged first): 1748 bytes / 437 insns
+// against retail 1804 / 451, frame 0x70, 355 differing lines.
+// NEW MEASUREMENT, and the reason not to stack round 659's find on round 679's: the two finds do
+// NOT add, they OVERLAP - both buy the same callee-saved register back. pActorData local (679)
+// + one-symbol-per-word for the three words at 0x8C/0x90/0x94 (659) is 83.04 / 1728 bytes / 432
+// insns / 294 differing lines, i.e. the best PERCENTAGE this function has ever measured but 19
+// instructions and 76 bytes SHORT of retail, worse on size than either find alone (679: 1748 /
+// 437 / 355; 659: 1788 / 447, measured on the pre-679 body). Spelling the first store as
+// (u_char*)g_FieldTextBoxes + textBoxIndex * sizeof(FieldTextBox) + 0x88 as well measures
+// 82.99 / 1728 / 432 / 340 - the flat u_char base makes gcc hoist a full box base instead, so keep
+// the _pad[0x38] form. Both symbol variants need D_800C2724/28/2C and cannot link (they name
+// relocations retail does not have), so they are measurements, not routes.
+// What that leaves: with the +0x88 promotion gone the dominant residual flips from '14 insns too
+// few' to '19 insns too few' - the stride textBoxIndex*0x498 that retail re-derives about eight
+// times is still one callee-saved s0 here, and freeing s1 does not stop it. So the next attempt
+// should attack the STRIDE, not the base: 659 already proved no source spelling of the four word
+// stores avoids the promotion (volatile casts, VarBlock view, pointer local, barriers, -O1/-O3 and
+// 2.6.0 all promote) and 688 proves removing it is not sufficient either.
+// Pressures re-checked this round: retail's map needs all nine callee-saved (s1=textBoxIndex,
+// s2=height, s3=flags|lower, s4=curActorIndex, s5=textBoxIndex copy, s6=x, s7=top, fp=width, plus
+// s0 for nothing), so retail had no register for either the base or the stride - the whole gap is
+// one allocno over budget in cc1's priority list, not a spelling.
 /*
 s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s32 height,
                   s32 curActorIndex, s32 actorIndex, s32 mode, u32 flags, u32 faceFlags) {
@@ -1288,6 +1310,8 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007F8DC);
+
+
 
 
 
