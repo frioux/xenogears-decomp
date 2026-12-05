@@ -17,6 +17,10 @@
 // the capacity SystemRenderStringEntry renders the slot's string into.
 #define BATTLE_TEXT_SLOT_BUFFER_SIZE 0x39
 
+// Bytes of a text buffer BattleAllocTextBuffer hands out, cleared ahead of the render
+// that fills it (misc17.c and misc16_r2.c clear their buffers to the same size).
+#define BATTLE_TEXT_BUFFER_BYTES 0x30C
+
 // VRAM x of the text texture page the slot textures are loaded into and drawn from.
 #define BATTLE_TEXT_TEX_PAGE_X 0x3C0
 
@@ -24,6 +28,12 @@
 // row, each rendered with room for this many characters.
 #define BATTLE_ACTION_ROW_COUNT 11
 #define BATTLE_ACTION_ROW_TEXT_CAPACITY 27
+
+// The two banks of row strings BattleLoadActionRowGraphics draws from: row i's
+// label is at LABEL_ID_BASE + i and its icon at ICON_ID_BASE + i, the icon bank
+// starting right after BATTLE_ACTION_ROW_COUNT labels.
+#define BATTLE_ACTION_ROW_LABEL_ID_BASE 0xA
+#define BATTLE_ACTION_ROW_ICON_ID_BASE 0x15
 
 // The digit glyphs g_BattleDigitImageBuffers holds, 0 through 9: the one row of
 // six-pixel digits BattleLoadActionRowGraphics uploads beside the action rows.
@@ -358,9 +368,9 @@ void BattleLoadActionRowGraphics(void) {
         // the assignment inside the store's address expression is what makes gcc
         // form the slot address after the call and base-first, as retail does
         *(pSlot = pBuf + i) = BattleAllocTextBuffer(BATTLE_ACTION_ROW_TEXT_CAPACITY);
-        bzero(*pSlot, 0x30C);
-        D_800D2F3C[off] = SystemRenderStringEntry(GetStringEntryFromBank12(i + 0xA), *pSlot, BATTLE_ACTION_ROW_TEXT_CAPACITY, 0);
-        result = SystemRenderStringEntry(GetStringEntryFromBank12(i + 0x15), *pSlot, BATTLE_ACTION_ROW_TEXT_CAPACITY, 1);
+        bzero(*pSlot, BATTLE_TEXT_BUFFER_BYTES);
+        D_800D2F3C[off] = SystemRenderStringEntry(GetStringEntryFromBank12(i + BATTLE_ACTION_ROW_LABEL_ID_BASE), *pSlot, BATTLE_ACTION_ROW_TEXT_CAPACITY, 0);
+        result = SystemRenderStringEntry(GetStringEntryFromBank12(i + BATTLE_ACTION_ROW_ICON_ID_BASE), *pSlot, BATTLE_ACTION_ROW_TEXT_CAPACITY, 1);
         g_BattleActionRowIconSprites[off] = result;
         pEntry = (u8 *)(g_BattleActionRowIconSprites + off);
         D_800D2F3E[off] = pEntry[2] = 0x78;
@@ -776,12 +786,13 @@ void BattleInitTextSlotGraphics(void) {
 }
 // Where the six ResourceHelperGetTexCoords out-parameters of one texture sit in
 // a metadata row: the row is six s32 and each texture uses one whole row.
-#define BATTLE_TEX_COUNT(_i)  ((_i) * 6) + 0
-#define BATTLE_TEX_PAGE(_i)   ((_i) * 6) + 1
-#define BATTLE_TEX_CLUT_X(_i) ((_i) * 6) + 2
-#define BATTLE_TEX_CLUT_Y(_i) ((_i) * 6) + 3
-#define BATTLE_TEX_PAGE_X(_i) ((_i) * 6) + 4
-#define BATTLE_TEX_PAGE_Y(_i) ((_i) * 6) + 5
+#define BATTLE_TEX_METADATA_FIELDS 6
+#define BATTLE_TEX_COUNT(_i)  ((_i) * BATTLE_TEX_METADATA_FIELDS) + 0
+#define BATTLE_TEX_PAGE(_i)   ((_i) * BATTLE_TEX_METADATA_FIELDS) + 1
+#define BATTLE_TEX_CLUT_X(_i) ((_i) * BATTLE_TEX_METADATA_FIELDS) + 2
+#define BATTLE_TEX_CLUT_Y(_i) ((_i) * BATTLE_TEX_METADATA_FIELDS) + 3
+#define BATTLE_TEX_PAGE_X(_i) ((_i) * BATTLE_TEX_METADATA_FIELDS) + 4
+#define BATTLE_TEX_PAGE_Y(_i) ((_i) * BATTLE_TEX_METADATA_FIELDS) + 5
 // Bytes of one party member's sprite TIM block in the archive pTimData points at.
 #define BATTLE_CHAR_TIM_BYTES 0x460
 // An empty party slot in g_BattleActorCharIds.
@@ -795,7 +806,7 @@ void BattleInitTextSlotGraphics(void) {
 
 void BattleLoadPartyMemberTextures(u8 *pTimData, u8 index) {
     TIM_IMAGE tim;
-    s32 metadata[18];
+    s32 metadata[MAX_PARTY_MEMBERS * BATTLE_TEX_METADATA_FIELDS];
     u8 charId;
     s32 texPageXOffset;
     s32 i;
