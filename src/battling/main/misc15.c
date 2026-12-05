@@ -275,29 +275,48 @@ void BattleProjectShadowVerts(RenderRecord* pRecord, u8* pDst) {
 // frame 32/0 and retail's entry, but cse forwards pNext into the body's reload and
 // drops retail's 4 reload instructions: 81.80 / 204 / 51.
 // Four runs, no new best; the residual is the shared store, i.e. ROTATED_ENTRY.
+// Round 682 CLOSED the structural residual: combining the goto-test shape above with the
+// loop-carried pNext store (one variable assigned in the preheader AND at the latch, so
+// jump.c cross-jumps the two `sw` into retail's single shared store) reaches retail's
+// 55 insns / 220 bytes / frame 32 exactly, with retail's entry, its shared store and its
+// body reload. 95.82%. What is left is register choice only: pNext is allocated $t0 where
+// retail uses $v1, so the latch is `addu t0,v1,v0` + `sw t0` + `li v0,-1` after the store
+// instead of retail's `addu v1,v1,v0` + `li v0,-1` + `sw v1`, and the preheader load is
+// `lw t0,16(a0)` / `lhu v1,4(a0)` where retail has `lw v1,16(a0)` / `lhu a0,4(a0)`.
+// (Swapping the two locals' declaration order measures identically.) One `v1` assignment
+// would fix both halves at once; nothing written so far moves it off $t0.
 /*
 void func_8008BD70(u8* pData, void* pPacket, void* pUnk, void* pVertices) {
     s32 i;
     u8* pNode;
+    u8* pNext;
 
-    i = *(u16*)(pData + 6) - 1;
-    g_BattlePacketNodeCursor = *(void**)(pData + 0x10);
+    i = *(u16*)(pData + 6);
+    pNext = *(u8**)(pData + 0x10);
     g_BattleFramePolyCount += *(u16*)(pData + 4);
     g_pCurModelPacket = pPacket;
     g_BattleCurOrderingTableCursor = pUnk;
     g_pCurModelVertices = pVertices;
-    while (i != -1) {
-        pNode = g_BattlePacketNodeCursor;
-        g_BattlePacketNodeCursor = pNode + 4;
-        if (*pNode & 8)
-            func_8008C620((VertexIndexSet*)(pNode + 4), *(s16*)(pNode + 2));
-        else
-            func_8008C4B0((VertexIndexSet*)(pNode + 4), *(s16*)(pNode + 2));
-        i--;
-        g_BattlePacketNodeCursor = (u8*)g_BattlePacketNodeCursor + (*(s16*)(pNode + 2) << 3);
-    }
+    g_BattlePacketNodeCursor = pNext;
+    i--;
+    goto test;
+body:
+    pNode = g_BattlePacketNodeCursor;
+    g_BattlePacketNodeCursor = pNode + 4;
+    if (*pNode & 8)
+        func_8008C620((VertexIndexSet*)(pNode + 4), *(s16*)(pNode + 2));
+    else
+        func_8008C4B0((VertexIndexSet*)(pNode + 4), *(s16*)(pNode + 2));
+    i--;
+    pNext = (u8*)g_BattlePacketNodeCursor + (*(s16*)(pNode + 2) << 3);
+    g_BattlePacketNodeCursor = pNext;
+test:
+    if (i != -1)
+        goto body;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008BD70);
+
+
 
 
 
