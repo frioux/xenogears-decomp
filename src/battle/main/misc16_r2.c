@@ -689,6 +689,27 @@ void BattleDrawMenuCell(u8 arg0, u8 arg1, u8 arg2) {
 // per index read, so the pair mirrors and the join reads 'addu v0,v0,v1' (offset-first). Same instruction
 // count, same frame, same saved set: a pre-RA address-form tie, and every spelling that materialises the
 // address (per-arm pointer 87.64, '*(&g[0])' 87.81, shared pointer 86.03) loses the post-RA arm merge.
+// ROUND 682 re-measure: 90.85% / 596 bytes / 149 insns = retail's exact size, first run, body unchanged.
+// NEW this round, the MATERIALISATION MECHANISM, measured three ways (the earlier notes call it a pre-RA
+// address-form tie; these say what it is):
+// (1) reading the index as `*(volatile s32 *)g_BattlePrimStartIndex` (a volatile cast of the array decay)
+//     in ALL FOUR arm stores IS retail's address form - cc1 emits `la $4` then `lw $3,0($4)` TWICE per arm,
+//     exactly retail's `lui a2,%hi / addiu a2,%lo / lw v0,0(a2)` ... `lw v1,0(a2)` - but the two arms then
+//     allocate $4/$5 MIRRORED, so post-RA .jump2 can no longer merge their 0x5E chains and each arm keeps
+//     its own: 87.81% / 620 / 155, BYTE-IDENTICAL to the per-arm pointer spelling, so the whole 87.64/87.81
+//     family in the notes above is this one cause.
+// (2) the same volatile cast on the FIRST (0xE) read only, plain subscript on the second: the address
+//     materialises in $2 in BOTH arms (identical registers, merge fires) but the second read folds back to
+//     the bare `lw $3,g_BattlePrimStartIndex` macro, one instruction per arm over retail:
+//     90.76% / 604 / 151 - the closest body this park has had, and it is 4 bytes over.
+// (3) moving `index -= 0x68;` to AFTER the two arm stores (they never read index) does NOT unmirror the
+//     arms: 87.41% / 620 / 155. The mirror is caused by the volatile reference itself, not arm A's work.
+// Also re-measured dead this round: a `do { } while (0);` barrier BETWEEN the two arm stores (byte-identical
+// 90.85 / 596 / 149), and a second `extern volatile s32 g_BattlePrimStartIndexVol[] __asm__("g_BattlePrimStartIndex")`
+// read as [0] in all four arm stores (byte-identical 90.85, confirming round 630).
+// The wall, stated exactly: retail has the address in a register AND identical registers in both arms; the
+// only reachable materialisation in this cc1 is a volatile reference, and that reference is what unbalances
+// the two arms. Do not re-run the pointer family, volatile, or statement order.
 /*
 void func_8009093C(s32 arg0) {
     s32 index;
@@ -715,6 +736,8 @@ void func_8009093C(s32 arg0) {
     g_BattleGraphicsWork->pPacketPrims[0x668] = g_BattlePrimStartIndex[0];
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8009093C);
+
+
 
 
 
