@@ -140,11 +140,14 @@ extern volatile u32 D_80050618[3];
 //   FieldScriptSetTransitionParams) pass 0, and battling/main/misc12 reads it as an
 //   index into a pointer array. Compiler/assembler ceiling, not a source question:
 //   do not re-brief as a hand job.
+// PARKED 96.00 (round 698 redo lane: un-parked, re-measured LIVE, whole first diff read): 20 bytes / 5 insns = retail's exact size and instruction stream; the ONE residual is the address base register, retail lui/addiu $t0 then sw $a0,0($t0) against the same three instructions through $v0. Body reconfirmed this round by m2c (single store) and twin_for (no twin), so the C is not the question. lever.py a-call-free-single-block-temp-in-t0-is-a-compiler-trait covers it: its round-678 sweep (45 compiler/-O/-G cells) plus 12 spellings and the register-pressure probe are the proof - a call-free one-block body's QTYs get the first free register and every cc1 in tools/ starts at $2, so $8 is unreachable from source. The next glabel, func_800379C8, is a hand-written 8-byte j thunk, so this module tail is not cc1 output. Closed; do not re-brief.
 /*
 void func_800379B4(u32 value) {
     *D_80050618 = value;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_800379B4);
+
+
 
 
 
