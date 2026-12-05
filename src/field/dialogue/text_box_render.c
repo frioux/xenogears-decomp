@@ -1133,14 +1133,39 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
 // materialises too. What remains is the tail: mine reuses s0 = textBoxIndex*0x498 where retail
 // re-forms the multiply for the positionOffset block, and the frame is 0x68 against retail's 0x70
 // (one saved register short, s7) with the two spilled halfword slots swapped (0x28/0x30).
+// PARKED 81.48% (round 679 re-do lane): 1748 bytes (retail 1804) / 437 insns (retail 451) / 355
+// differing lines. NEW BEST over the round-659/677 park (78.69 / 1796 / 449 / 385), which was
+// re-measured unchanged first. One change, kept: an `ActorData *pActorData` local (declared with the
+// other locals, ASSIGNED just before the portrait test) used only for the faceId test and the two
+// FieldTextBoxSetPortraitUV arms, while portraitID re-spells the full
+// g_FieldActors[curActorIndex].pActorData expression exactly as retail does after that call. Retail
+// shares ONE `lw a0,0x4C(pActors)` across its two `if (flags & 0x402)` arms (each arm re-loads
+// scriptFlags from that a0) and re-forms the chain for portraitID; the expression form re-forms it
+// in both arms (-22 insns), so the local plus the re-spelled portraitID is 78.69 -> 81.48.
+// NAMED RESIDUAL, two halves, both the same axis - cc1 KEEPS a value retail REMATERIALISES:
+//  (1) the box stride textBoxIndex*0x498. Retail re-derives the whole 7-instruction sll/addu chain
+//      about eight times (into s0, v1, v0, a0, a1, once per region) and keeps only textBoxIndex in
+//      s1; this body keeps the stride in one callee-saved s0 for the whole function. That, plus the
+//      matching reloads, is most of the 14-instruction / 56-byte deficit.
+//  (2) g_FieldTextBoxes+0x88 promoted into a callee-saved register (la s1,sym+136 then +4/+8/+12)
+//      where retail folds all four stores into the 3-instruction $at triple. cc1_probe.sh this round
+//      pins the threshold exactly: THREE word stores to one symbol promote, TWO never do, and
+//      `volatile` casts, a typed struct-field view (a VarBlock typedef over the same offsets),
+//      -O1, -O3 and gcc-2.6.0 ALL still promote. So with the four required `sw` at
+//      0x88/0x8C/0x90/0x94 no source spelling avoids it; only one symbol per word does
+//      (D_800C2724/28/2C, 80.84 / 1788 / 447 / 321 measured in round 659), which changes the
+//      relocations and so can never read 100% in objdiff - not used here.
+// Measured dead this round: `volatile s32*` casts on the four stores and the VarBlock field view
+// (both still promote, the VarBlock cast is worse - a full box base in a register with 0x70
+// displacements); -O1 and -O3 (promote too). Dead in earlier rounds: one-dimensional cast stores
+// 77.76, u_char pointer local 77.13, do-while barrier between the stores 75.40, array-element
+// spelling byte-identical, typed TEXT_BOX_STRING 73.34, raw byte-offset stores 75.16, typed view
+// struct 73.29, -O3/-G0 65.17, 2.6.0 71.13, cdk 57.75, permuter PERMUTER_NONE (round 640).
+// Tried this round and rejected: assigning pActorData at the top of the function (or using it at
+// the inset site too) makes cc1 keep the pointer across every call and drops 22 instructions to
+// 80.30 / 427 insns - retail re-forms the chain at each of its four sites, so the local must be
+// scoped to the portrait block only.
 /*
-// Per-word views of the box's script-variable words (g_FieldTextBoxes + 0x8C/0x90/0x94): three
-// adjacent s32 stores through ONE symbol make cc1 cse the base into a callee-saved register,
-// which retail does not do, so each word is its own object here.
-extern u8 D_800C2724[];
-extern u8 D_800C2728[];
-extern u8 D_800C272C[];
-
 s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s32 height,
                   s32 curActorIndex, s32 actorIndex, s32 mode, u32 flags, u32 faceFlags) {
     FieldTextBoxAnchor anchor;
@@ -1153,7 +1178,7 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
     s32 i;
     s32 slot;
     s32 boxWidth;
-    u_long unusedFrame[2];
+    ActorData* pActorData;
 
     boxWidth = width;
     top = y - FIELD_TEXT_BOX_BORDER_WIDTH;
@@ -1177,10 +1202,10 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
     }
 
     *(s32*)&g_FieldTextBoxes[textBoxIndex]._pad[0x38] = FieldScriptVMGetVariableValue(0x16);
-    *(s32*)(D_800C2724 + (u32)textBoxIndex * sizeof(FieldTextBox)) = FieldScriptVMGetVariableValue(0x18);
-    *(s32*)(D_800C2728 + (u32)textBoxIndex * sizeof(FieldTextBox)) = FieldScriptVMGetVariableValue(0x1A);
+    *(s32*)&g_FieldTextBoxes[textBoxIndex]._pad[0x3A] = FieldScriptVMGetVariableValue(0x18);
+    *(s32*)&g_FieldTextBoxes[textBoxIndex]._pad[0x3C] = FieldScriptVMGetVariableValue(0x1A);
     value = FieldScriptVMGetVariableValue(0x1C);
-    *(s32*)(D_800C272C + (u32)textBoxIndex * sizeof(FieldTextBox)) = value;
+    *(s32*)&g_FieldTextBoxes[textBoxIndex]._pad[0x3E] = value;
     g_FieldTextBoxes[textBoxIndex]._pad[0x40] = value;
 
     if (mode == 2) {
@@ -1193,13 +1218,14 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
         FieldProjectActorPointToScreen(actorIndex, &anchor.x, &anchor.y, -0x40);
     }
 
-    if (g_FieldActors[curActorIndex].pActorData->faceId != 0xFF && !(flags & 0x2)) {
+    pActorData = g_FieldActors[curActorIndex].pActorData;
+    if (pActorData->faceId != 0xFF && !(flags & 0x2)) {
         if (flags & 0x402) {
             FieldTextBoxSetPortraitUV(textBoxIndex,
-                (((ActorScriptFlagWord*)g_FieldActors[curActorIndex].pActorData)->scriptFlags >> 1) & 0xE);
+                (((ActorScriptFlagWord*)pActorData)->scriptFlags >> 1) & 0xE);
         } else {
             FieldTextBoxSetPortraitUV(textBoxIndex,
-                ((((ActorScriptFlagWord*)g_FieldActors[curActorIndex].pActorData)->scriptFlags >> 1) & 0xE) | 1);
+                ((((ActorScriptFlagWord*)pActorData)->scriptFlags >> 1) & 0xE) | 1);
         }
         g_FieldTextBoxes[textBoxIndex].portrait.shouldRenderPortrait = 1;
         g_FieldTextBoxes[textBoxIndex].portrait.portraitID =
@@ -1260,9 +1286,10 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
         return -1;
     }
     return 0;
-}
-*/
+}*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007F8DC);
+
+
 
 
 
