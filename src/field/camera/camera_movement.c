@@ -354,6 +354,7 @@ void FieldScriptResetCameraMovements(void) {
 //   0, 2, 3, 1 to reproduce retail's block layout, and the durations must stay
 //   arrays read as g_...Duration[0] (retail reaches all three case-0 divides
 //   through one address register).
+// ROUND 671: 96.63% / 1620 bytes / 405 insns (retail 1620/405) - MEASURED, up from the old 90.12 park. Residual is SIX lines in two arms: cc1 cse promotes the address of the To VECTOR into $s1 at the top of case 2 and case 3 (lui s1,%hi(g_CamAtMovementTo) / addiu s1,s1,%lo, then 'lw v0,0(s1)' in the magnitude block) where retail re-forms 'lui v1,%hi / lw v1,%lo' at both offset-0 uses; every other instruction in those arms is identical. WHAT CLOSED 90.12 -> 96.63 (all at retail's exact size, each step measured): (1) 90.12 -> 93.00: case 0's three quotients get BLOCK-SCOPED locals (offsetVx/offsetVy/offsetVz declared inside case 0). They were function-scope locals shared with cases 1/2/3, so one pseudo served all four arms and global_alloc homed the first quotient in $s1 (retail $a1); per-arm locals give retail's mflo a1 / a0 / v1 verbatim and case 0 became instruction-identical. (2) 93.00 -> 94.95: case 2's 'offsetY = normalized.vz;' copy deleted (a permuter leftover) - Delta.vz reads normalized.vz directly as retail does. (3) 94.95 -> 96.62: case 1 gets its own block-scoped eyeOffsetVx/Vy/Vz, same lever as (1); case 1 became instruction-identical. (4) 96.62 -> 96.63: case 3's 'newVar = pFrom->vz; Current.vz = newVar;' permuter leftover deleted, which closed case 3's t0/t1 hand-out swap (From.vy vs From.vz) and moved 'mflo a3' / 'lw v1,0x28(sp)' into retail's slots. So THE WHOLE FUNCTION IS NOW INSTRUCTION-IDENTICAL TO RETAIL EXCEPT the two cse address promotions. TRIED ON THE RESIDUAL (each measured, all dead): an arm-scoped 'VECTOR* pTo = &g_CamAtMovementTo;' in case 2 compiles BYTE-IDENTICALLY to the symbol form (96.63, the promotion survives); 'do { } while (0);' around each of case 2's three direction stores is 90.76 / 1624 bytes / 406 insns (one instruction over, worse); the two offset-0 uses are the trigger (cases 0 and 1 have one use each of To.vx and do NOT promote), so the lever to hunt is a spelling that makes the magnitude call's To.vx a different cse expression without costing an instruction - every pointer spelling that does so needs its own lui/addiu and is therefore 4 bytes over. NEXT HANDLE: a permuter run from THIS body (retail's exact size, 6 differing lines), which no run has yet seen; the old 'presets are flat' measurements still stand.
 /*
 void FieldScriptStartCameraMovement(void) {
     VECTOR direction;
@@ -369,22 +370,26 @@ void FieldScriptStartCameraMovement(void) {
     movementType = SCRIPT_READ_U8_REL(1) & 0xF;
     switch (movementType) {
     case 0: {
+        s32 offsetVx;
+        s32 offsetVy;
+        s32 offsetVz;
+
         duration = FieldScriptVMGetArgument(2);
         g_CamAtMovementDuration[0] = duration;
         if (duration == 0) {
             g_CamAtMovementDuration[0] = duration + 1;
             g_CamInterpolation.atStepDistance = 1;
         }
-        offsetX = (g_CamAtMovementTo.vx - g_CamAtMovementFrom.vx) / g_CamAtMovementDuration[0];
-        offsetY = (g_CamAtMovementTo.vy - g_CamAtMovementFrom.vy) / g_CamAtMovementDuration[0];
-        offsetZ = (g_CamAtMovementTo.vz - g_CamAtMovementFrom.vz) / g_CamAtMovementDuration[0];
+        offsetVx = (g_CamAtMovementTo.vx - g_CamAtMovementFrom.vx) / g_CamAtMovementDuration[0];
+        offsetVy = (g_CamAtMovementTo.vy - g_CamAtMovementFrom.vy) / g_CamAtMovementDuration[0];
+        offsetVz = (g_CamAtMovementTo.vz - g_CamAtMovementFrom.vz) / g_CamAtMovementDuration[0];
         g_CamAtMovementCurrent.vx = g_CamAtMovementFrom.vx;
         g_CamAtMovementCurrent.vy = g_CamAtMovementFrom.vy;
         g_CamAtMovementCurrent.vz = g_CamAtMovementFrom.vz;
         g_CamMovementFlagsView.flags = g_CamMovementFlags | FIELD_CAMERA_AT_MOVEMENT_ACTIVE;
-        g_CamAtMovementDelta.vx = offsetX;
-        g_CamAtMovementDelta.vy = offsetY;
-        g_CamAtMovementDelta.vz = offsetZ;
+        g_CamAtMovementDelta.vx = offsetVx;
+        g_CamAtMovementDelta.vy = offsetVy;
+        g_CamAtMovementDelta.vz = offsetVz;
         if (SCRIPT_READ_U8_REL(1) & 0x80) {
             g_CameraAt.vx = g_CamAtMovementFrom.vx;
             g_CameraAt.vy = g_CamAtMovementFrom.vy;
@@ -408,10 +413,9 @@ void FieldScriptStartCameraMovement(void) {
         g_CamAtMovementCurrent.vy = pFrom->vy;
         g_CamAtMovementCurrent.vz = pFrom->vz;
         g_CamMovementFlagsView.flags = g_CamMovementFlags | FIELD_CAMERA_AT_MOVEMENT_ACTIVE;
-        offsetY = normalized.vz;
         g_CamAtMovementDelta.vx = -(normalized.vx * speed) << 4;
         g_CamAtMovementDelta.vy = -(normalized.vy * speed) << 4;
-        g_CamAtMovementDelta.vz = -(offsetY * speed) << 4;
+        g_CamAtMovementDelta.vz = -(normalized.vz * speed) << 4;
         g_CamAtMovementDuration[0] = offsetX / speed;
         if (SCRIPT_READ_U8_REL(1) & 0x80) {
             g_CameraAt.vx = pFrom->vx;
@@ -434,8 +438,7 @@ void FieldScriptStartCameraMovement(void) {
         speed = FieldScriptVMGetArgument(2);
         g_CamEyeMovementCurrent.vx = pFrom->vx;
         g_CamEyeMovementCurrent.vy = pFrom->vy;
-        newVar = pFrom->vz;
-        g_CamEyeMovementCurrent.vz = newVar;
+        g_CamEyeMovementCurrent.vz = pFrom->vz;
         g_CamMovementFlagsView.flags = g_CamMovementFlags | FIELD_CAMERA_EYE_MOVEMENT_ACTIVE;
         g_CamEyeMovementDelta.vx = -(normalized.vx * speed) << 4;
         g_CamEyeMovementDelta.vy = -(normalized.vy * speed) << 4;
@@ -449,22 +452,26 @@ void FieldScriptStartCameraMovement(void) {
         break;
     }
     case 1: {
+        s32 eyeOffsetVx;
+        s32 eyeOffsetVy;
+        s32 eyeOffsetVz;
+
         duration = FieldScriptVMGetArgument(2);
         g_CamEyeMovementDuration[0] = duration;
         if (duration == 0) {
             g_CamEyeMovementDuration[0] = duration + 1;
             g_CamInterpolation.eyeStepDistance = 1;
         }
-        offsetX = (g_CamEyeMovementTo.vx - g_CamEyeMovementFrom.vx) / g_CamEyeMovementDuration[0];
-        offsetY = (g_CamEyeMovementTo.vy - g_CamEyeMovementFrom.vy) / g_CamEyeMovementDuration[0];
-        offsetZ = (g_CamEyeMovementTo.vz - g_CamEyeMovementFrom.vz) / g_CamEyeMovementDuration[0];
+        eyeOffsetVx = (g_CamEyeMovementTo.vx - g_CamEyeMovementFrom.vx) / g_CamEyeMovementDuration[0];
+        eyeOffsetVy = (g_CamEyeMovementTo.vy - g_CamEyeMovementFrom.vy) / g_CamEyeMovementDuration[0];
+        eyeOffsetVz = (g_CamEyeMovementTo.vz - g_CamEyeMovementFrom.vz) / g_CamEyeMovementDuration[0];
         g_CamMovementFlagsView.flags = g_CamMovementFlags | FIELD_CAMERA_EYE_MOVEMENT_ACTIVE;
         g_CamEyeMovementCurrent.vx = g_CamEyeMovementFrom.vx;
         g_CamEyeMovementCurrent.vy = g_CamEyeMovementFrom.vy;
         g_CamEyeMovementCurrent.vz = g_CamEyeMovementFrom.vz;
-        g_CamEyeMovementDelta.vx = offsetX;
-        g_CamEyeMovementDelta.vy = offsetY;
-        g_CamEyeMovementDelta.vz = offsetZ;
+        g_CamEyeMovementDelta.vx = eyeOffsetVx;
+        g_CamEyeMovementDelta.vy = eyeOffsetVy;
+        g_CamEyeMovementDelta.vz = eyeOffsetVz;
         if (SCRIPT_READ_U8_REL(1) & 0x80) {
             g_CameraEye.vx = g_CamEyeMovementFrom.vx;
             g_CameraEye.vy = g_CamEyeMovementFrom.vy;
@@ -476,6 +483,8 @@ void FieldScriptStartCameraMovement(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/camera/camera_movement", FieldScriptStartCameraMovement);
+
+
 
 
 
