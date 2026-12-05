@@ -1573,6 +1573,24 @@ void BattleDrawCharStatusIfMaskUnset(u8 arg0, u8 arg1) {
 //    Re-read the tensRect/j-block operands for the two missing live values the old note asked for and
 //    found no fifth construct: retail's only extra source-visible values are the ofs copy and countOfs's
 //    own home, and every spelling of them has already been measured. Parking the measured best.
+// ROUND 688 (park lane): un-parked and re-measured LIVE on this exact body - 92.10 percent, 1560 bytes / 390 insns
+//    against retail's 1588 / 397, frame 0xA8 with vars 0x60 against retail's 0xB0 / 0x68, 195 differing lines. Unchanged.
+//    NEW, and the reason the existing diagnosis is now exact: retail's callee-saved map and stack layout, decoded from
+//    the stub, is the SAME nine registers ours uses with THREE spills where ours has one.
+//      retail registers: $fp=rowY (0x100, addiu 0x10 per row, only uses are tileRect.y 0x3A and stripRect.y 0x42),
+//      $s7=textY (0x102, nameRect.y 0x22 and tensRect.y 0x2A), $s6=drawn, $s5=i, $s4=digitX (0x3C0, addiu 2),
+//      $s3=j, $s2 = &counts-ofs address RE-FORMED inside the j loop (addiu v0,sp,0x20 / addu s2,t1,v0 with
+//      t1 = lw 0x78(sp), then lhu 0x48(s2) = counts at sp+0x68), $s1 = places address re-formed per iteration
+//      (sll v1,s3,1 / addu s1,v1,sp+0x20 / lhu 0x38(s1)), $s0 = bufs+i*4 (sp+0x50).
+//      retail stack: 5 rects 0x20/0x28/0x30/0x38/0x40, pad 0x48, bufs 0x50, places 0x58, weaponIds 0x60,
+//      counts 0x68, digitY 0x70, ofs 0x78, countOfs 0x80. The three spilled pseudos are digitY, ofs and countOfs, and
+//      digitY (lhu 0x70 at the top of every j iteration) and ofs (lw 0x78 in the j loop) are both RELOADED per
+//      iteration, i.e. retail's inner loop really did run out of registers.
+//      ours: $s8 = counts+countOfs strength-reduced pointer (addiu s8,s8,2 in the latch), rowY spilled and stepped in
+//      memory, digitY and ofs in registers. So retail carries roughly two more live pseudos across the j loop than any
+//      spelling tried here, and the deficit is NOT reachable by reordering: it needs two extra genuinely live values.
+//    All axes from rounds 416/476/541/544/630/631/668 remain closed (see the history above); at 92.10 the permuter
+//    threshold is not met, so no run. Presets re-checked in earlier rounds: 2.7.2 89.42, cdk 73.36, -O3 == -O2.
 /*
 void func_80093B08(u8 arg0) {
     RECT tensRect;
@@ -1690,6 +1708,8 @@ void func_80093B08(u8 arg0) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80093B08);
+
+
 
 void BattleClearSlotFlagsIfChar4(u8 arg0, u8 arg1) {
     if (g_BattleActorCharIds[arg0] == 4) {
