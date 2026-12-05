@@ -1895,6 +1895,27 @@ void FieldScriptSetCameraRotation(void) {
 // three are one allocno hand-out. No new source knob tried this round (the round-661
 // note lists the measured dead ones); a permuter run found the barrier in 4 minutes.
 
+// Round 697: re-measured 98.30% / 704 bytes / 176 insns = retail's exact size, residual unchanged
+// (pData and pPrev mirrored between $s2/$s1, pModel in $a0 where retail has $a1, prologue
+// addiu sp,sp,-56 one slot late). NEW this round: read the unit's cc1 dumps (-dl -dg, recipe
+// in levers.md a-global-allocno-priority-is) and the hand-out is QUOTIENT-CLOSED, not an
+// unexplored tie. cc1's key is floor_log2(refs) * refs / live_insns and it is strictly monotone
+// against the dump's list (182 9.80, 86 1.11, pPrev .951, pData .769, pCur .765, du .736):
+//   pData = allocno 74, 25 refs across 130 insns = 4*25/130 = 0.7692
+//   pCur  = allocno 75, 13 refs across 51 insns  = 3*13/51  = 0.7647
+//   pPrev = allocno 76, 13 refs across 41 insns  = 3*13/41  = 0.9512
+// disp '73 in 16 76 in 17 74 in 18 75 in 19 82 in 20' = $s0 pBounds, $s1 pPrev, $s2 pData,
+// $s3 pCur, $s4 du. Retail needs pData > pPrev > pCur, i.e. pPrev must land strictly between
+// 0.7647 and 0.7692: at 13 refs that needs a live length of exactly 51.0, where it TIES pCur
+// and the lower allocno number (75) wins, so the window is EMPTY (12 refs: only live 47;
+// 14 refs: none). The reachable side is pData's: to outrank pPrev's 0.951 it needs floor_log2
+// step 4 at 31+ refs (live 130) or a live range under 105 insns - six folded references no
+// instruction in retail's stream shows, or 25 insns of range the preheader and loop pin.
+// So the next attack is ADDING refs to the pData allocno with a copy cse deletes (levers.md
+// a-losing-allocno-can-buy-its-floor-log2-step-from-a-copy-that-emits-nothing), not shaving
+// live ranges and not another permuter run (round 661's 4-minute run is the one that found the
+// continue-arm barrier this body already has; rounds 487/553/601/640/661/670 measured
+// declaration order, s32 argIndex, s16 du/dv, dead if/else and both other barriers).
 /*
 void func_8008B5D4(void) {
     FieldActorModelData* pModel;
@@ -1989,6 +2010,8 @@ void func_8008B5D4(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008B5D4);
+
+
 
 
 
