@@ -1258,6 +1258,19 @@ extern void BattleSnapActorToGround(BattleActor *);
 // (1) -1 insn, mode: retail andi v0,0x4 / sltiu s4,v0,1 then sll a1,s4,16 / sra (an UNPROVEN HImode 0/1, hence the sign extension); ours srl 2 / xori 1 / andi a1,1 with mode folding into a1. !(flags4A and 4) measures BYTE-IDENTICAL to == 0, so the comparison spelling is not the axis (confirms round 632).
 // (2) -1 insn, the pModelSource test: retail's second bnez delay slot is a nop, ours fills it with lw 0x58(sp). THIS is why the parked body is 595/2380 and not retail's 596/2384, so it cannot link as it stands; the || spelling is the size-correct 92.44 percent base.
 // (3) the rest is the callee-saved hand-out, which follows from (1) and (2) (retail s1=pHeader, s4=mode; ours s7=pHeader, s4=blockSize).
+// ROUND 694 re-measured from scratch under XenoBattle260Div0 (2.6.0, -G0, --expand-div):
+// best 93.96% / 2380 bytes / 595 insns (retail 2384 / 596). The one instruction this body is
+// SHORT is the sign extension of mode: retail sll a1,s4,0x10 / sra a1,a1,0x10 before
+// func_8002DDE4, ours move a1,v0 with no widening. Everything else is equal-count placement
+// (retail puts 'subu s2,s0,s6' = blockSize in the beqz delay slot of the flags&0x200 test,
+// ours puts it before the flags&0x40 bnez), so the body cannot link until mode widens.
+// Measured this round on the mode axis, all with u16 mode unless noted:
+//   mode = (flags4A & 0x4) < mode  (mode pre-set to 1)  -> andi/sltiu, 93.96, NO sll/sra
+//   mode = (flags4A & 0x4) < 1                          -> srl 2/xori 1/andi, 93.41
+//   s16 mode + the '< mode' spelling                    -> andi/sltiu, 93.65, still no sll/sra
+// cc1 keeps the mode pseudo SImode (range [0,1] proven from the sltiu), so it drops the
+// widening; retail's mode pseudo reached global-alloc HImode with an UNPROVEN range. Confirms
+// round 632: a comparison spelling cannot produce sltiu + sll/sra together here.
 /*
 void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23ModelBuffer *pModelBuffer, s16 arg4,
                    s16 arg5, s16 arg6, s16 arg7, s16 *pSpawnPos) {
@@ -1459,6 +1472,8 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A8BF0);
+
+
 
 
 
