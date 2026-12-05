@@ -688,6 +688,26 @@ void MenuFitInventoryWindowToItems(void) {
 // instruction ('needsOpen - 1' becomes addiu where retail has addu-from-zero). One extra
 // measurement for whoever does close it: with the pair flipped the init order must ALSO read
 // 'active = 1; needsOpen = 1;' so the prologue keeps retail's s6-then-s5 save order.
+// ROUND 687: un-parked, re-measured 99.84% / 896 bytes / 224 insns - the note above is current (99 differing
+// lines, all the mirrored (active, needsOpen) pair); check_bin's verdict from round 631 (5 single-byte
+// register-field differences, no other symbol moves, the [0xFC, .rodata, main/misc9] range untouched) stands.
+// New this round: (1) the only preset axis not yet measured on THIS body, -O3, is 71.62 under gcc-2.6.0, so the
+// unit's -O2 -G8 is confirmed the right one (2.6.0 99.84, 2.7.2 99.60, cdk does not compile, -O3 71.62).
+// (2) lever a-losing-allocno-can-buy-its-floor-log2-step-from-a-copy-that-emits-nothing (round 670) read in
+// full: it needs the CONTESTED ALLOCNO to be the DESTINATION of a copy that local_alloc coalesces away, which
+// this body cannot give - needsOpen's only two defs are the constants 1 and 0, so there is no copy statement to
+// split into two, and a copy whose destination is a NEW local adds its use refs to the new allocno while the
+// andi moves with it. The lever's own scope note (round 683) says the same: it re-ranks the variable being
+// ASSIGNED, and needsOpen is never assigned from anything but a constant.
+// (3) a FIFTH 3-minute permuter run on this body: base=25 best=25, 944 iterations, RESULT PERMUTER_NONE.
+// RESIDUAL, unchanged and quotient-closed: needsOpen 5 refs / 153 insns = 0.0654 against active
+// 7 / 175 = 0.0795, and the next allocno above them is 9 / 161 = 0.1667, so needsOpen must land in
+// (0.0795, 0.1667) - 7 refs at this live length (0.0915), or live under 126. Both halves of the one spelling
+// that reaches 7 refs ('needsOpen = needsOpen - 1' to add a use, init moved below the prologue) change retail's
+// instruction stream (round 540: addiu for addu-from-zero, and the ori s5,zero,1 leaves the prologue), and the
+// init position is what sets the live length, so the pair cannot be bought without losing the match. Do not
+// re-brief this function on the register pair; it needs a body that emits these 224 instructions and ranks the
+// two QI allocnos the other way, and no such body has been found in five permuter runs over four rounds.
 /*
 s32 func_801DBE54(void) {
     u8 active;
@@ -825,6 +845,8 @@ s32 func_801DBE54(void) {
     return 1;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DBE54);
+
+
 
 
 
