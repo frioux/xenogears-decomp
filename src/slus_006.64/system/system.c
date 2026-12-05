@@ -1850,6 +1850,26 @@ extern u16 g_SystemFontDummyGlyph[];
 //  (a) pAbove as a SOURCE POINTER ASSIGNED ONCE PER ITERATION at the loop top ('u16* pAbove;' + 'pAbove = pDest - rowStride;' as the first statement of the body), so the three 'subu v1,a2,t4' become one per iteration and the above-row accesses are pAbove[0..2] at displacements 0/2/4: 412 insns / 1648 bytes / 82.09%, 542 differing lines - WORSE. It also loses the +4 giv but the allocator then keeps the below pointer in t2 and 'word' in t0, so it does not reach retail's register set either.
 //  (b) the glyph word read as a u32 and truncated ('bitsW = *pGlyph++; word = bitsW;', dropping the 'bitsW = word;' at the second group): this DELETES the three 'andi t1,t0,0xffff' per iteration, so every bit test runs on t0 in both groups exactly as retail's stream reads: 411 insns / 1644 bytes / 76.67%, 575 differing lines - MUCH worse. cse then merges the SImode tests with the HImode ones (the andi histogram falls from 91 to ~58) and rebuilds the cross-block tie the mode split was bought to break, which confirms the HImode 'word' + SImode copy 'bitsW = word' (i.e. the 'andi ...,0xffff' the mode split pays for) is what reproduces retail's 91-andi loop. Retail emits no 0xffff inside the loop at all ('grep -o andi' on its .s: the four 0xffff are entry-code argument masks), so the andis it does have are the recomputations, and no spelling reached in nine rounds both recomputes and skips the extension.
 // Everything under this note still stands: the residual is ONE REGISTER (retail carries t1 below / t2 above / t3 pDest+4 / t4 stride / t5 i / a0 glyph; this body has no above-row register and re-forms 'subu v1,a2,t4' three times per iteration), plus the two 'sll 1' of rowStride*2, the 4,0,2 vs 0,4,2 pre-loop clear and 'move t0,a0' after the 5th-argument load. Preset re-confirmed not the question (82.73 Default / 82.91 -O3 / 81.90 cdk / 88.68 is func_80033DF0, not this). Below 99%, so the permuter does not apply.
+// ROUND 674, the flag matrix measured (best unchanged under unit flags). try_flags.sh cannot
+// pass a two-token --opt (it word-splits `opts=($opt)`), so each row below is a hand-run cc1
+// with the unit flags plus one change, scored with objdiff-cli against
+// expected/asm/slus_006.64/system/system.s.o:
+//   body                                 unit (-O2 -G8)   -O2 -fno-cse-skip-blocks
+//   mode split, (pDest - rowStride)       82.73 / 1676     82.73 / 1676  (the flag adds nothing:
+//   inline (the park below)                                             the split already
+//                                                                       recomputes)
+//   plain, one HImode 'word', inline      74.57 / 1608     83.29 / 1676  <- BEST OVERALL
+//   plain, same + a pAbove source ptr     74.75 / 1620     82.75 / 1672
+// The flag is worth +8.72 on the plain body because it reproduces retail's 91-andi loop with no
+// zero-extension, and that extension ('andi t1,t0,0xffff') is the only thing spending the loop's
+// tenth register. It still stops at 83.29 (8 insns short) because the above-row pointer never
+// becomes an induction variable: the flagged plain loop carries {a0 glyph, a1 mask, a2 pDest,
+// a3 bits, t1 below, t2 pDest+4, t3 stride, t4 i, t5 word} and re-forms 'subu v1,a2,t3' before
+// each of the three above groups with t0 FREE. Retail's is those nine plus t2 above, and its
+// mask/bits pair is v1/a1 rather than a1/a3. So a c-range split preset carrying
+// -fno-cse-skip-blocks for this function is a prerequisite, not the whole answer.
+// NEXT: un-park the PLAIN body under such a preset (plain = delete 'u32 bitsW;' and
+// 'bitsW = word;', read every 'bitsW' in the macro as 'word') and hunt the tenth register there.
 /*
 void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int plane) {
     u16* pGlyph;
