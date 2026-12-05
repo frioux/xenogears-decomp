@@ -1351,6 +1351,9 @@ void BattleInitSpriteBuffers(void) {
 // keep dy/2 in the loop once it has the extra register. The park stands at 84.75%; what is left is (b) - gcc folds
 // the `q = spread - (len2 >> 31)` correction into the preheader AND leaves a copy in the loop, two insns retail
 // does not spend - and (c), the merged `norm.vx`/`norm.vz` copy pair.
+// Round 703 re-measure of this body un-parked: 84.75% / 928 bytes / 232 insns against retail 940 / 235 - the note above is NOT stale, whole first output read, no compile errors. Two untried questions settled with cc1_probe.sh this round (no diffs spent, and neither is a source spelling):
+// (b) CLOSED as a spelling question: `if (len2 < 0x10) len2 = 0; spread = len2 / 7;` in this unit cc1 still emits the `sra v1,s3,0x1f / subu` sign correction, so gcc 2.7.2 carries no sign range out of that clamp; the correction is absent in retail, which needs an explanation other than the clamp. The unsigned routes are not it either: `(unsigned)len2 / 7` and `len2 / 7u` both emit the unsigned magic 0x24924925 with `multu/srl`, where retail has the signed 0x92492493 with `mult/mfhi/addu/sra`.
+// (a, divisor half) `rand() % (dy / 2)` inside a loop that also contains a call IS hoisted to the preheader by this cc1 (probe: `srl/addu/sra` before the loop, only the `rem` left inside), so retail recomputing the divisor in the loop is not what this expression produces here - the loop tail must come from a different third statement.
 /*
 void func_8007DC74(VECTOR *pA, VECTOR *pB) {
     VECTOR vec;
@@ -1435,6 +1438,8 @@ void func_8007DC74(VECTOR *pA, VECTOR *pB) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007DC74);
+
+
 
 
 
