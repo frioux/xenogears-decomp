@@ -570,6 +570,37 @@ extern u32 func_80026FE8(s32 count, s32 level, u16 *pDst, u16 *pSrc, u16 *pSrc2)
 // plain 2.7.2 cannot compile this unit's C. The lib_gear twin func_801E1258 is
 // the same function (parked 93.34% there with the s16-return spelling, whose
 // 93.34 body is 90.28 here).
+// ROUND 688 (lane): re-measured 92.69% / 1028 bytes / 257 insns = retail's exact
+// size, 62 differing rows. Three clusters, all allocator:
+// 1. entry `sll v0,s2,0x10` where ours reads v0 (copy propagation of the
+//    just-returned callback value);
+// 2. the equal-path branch TARGET 0x3e8 vs 0x3e0 (no instruction difference);
+// 3. the two copy loops' register map.
+// MEASURED THIS ROUND:
+// (a) `frame` declared before `level` plus an explicit `(s16)level` cast is
+//     BYTE-IDENTICAL to the base body (92.69 / 62 rows), so cluster 1 is not a
+//     declaration-or-cast question.
+// (b) loop B written realistically as `pArg->pRows[srcRect.y + y].pixels[srcRect.x + x]`
+//     is BYTE-IDENTICAL to the old `*(pSrcRow = pRows + 3*(srcY+y) - -(srcX+x))`
+//     chain; kept, and the now-unused pSrcRow local removed.
+// (c) loop A written the same realistic way (`pDstBase[..] = pSrcBase[..]`) is
+//     1016 bytes / 254 insns, three instructions SHORT: gcc folds x*2 and the row
+//     scales of the two chains, so the per-index u32 chain (this body) is what emits
+//     retail's 24-instruction loop. Do not retry the subscript form for loop A.
+// (d) cc1 -O2 -G8 -da -dl -dg on this body reads the tie: pArg `71 in 16` (s0),
+//     frame `100 in 17` (s1), level `75 in 18` (s2), pSource `73 in 9` (t1) - the
+//     callee-saved set already IS retail's - and only the three loop registers
+//     differ: pPixels `81 in 10` (t2) and pResultPixels `82 in 5` (a1) against
+//     retail's t3 / t2, with x*2 in v0 against retail's a1. refs/live: 82 =
+//     2*4/35 = 0.229 ranks ABOVE 81 = 2*7/78 = 0.179, so pResultPixels takes a
+//     caller-saved register and the chain pseudos absorb whatever is left (t3 is
+//     never used). Closing it needs either rank to move, and retail's own stream
+//     (one load in the then-block preheader, x*2 materialised once) pins both, so
+//     the park is allocator-closed rather than a missing spelling.
+// Still true from round 666: the wrapping form with ONE tail `return (s16)level;`
+// is what makes the size (a second return costs 4 bytes / 2 insns), `u16 level`
+// (not s32) is worth +1%, and loop B's source address keeps its own chain so the
+// load stays in the inner loop.
 /*
 s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
     BattleMisc22Image *pSource;
@@ -584,7 +615,6 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
     u32 srcAddr;
     u16 *pDstBase;
     u16 *pSrcBase;
-    u16 *pSrcRow;
 
     if (pArg->isLoaded == 0) {
         return -1;
@@ -673,7 +703,7 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
                         dstAddr = dstAddr * 2 + (u32)pDstBase;
                         dstAddr = x * 2 + dstAddr;
                         *(u16 *)((dstRect.y + y) * pSource->rect28.w * 2 + dstAddr) =
-                            *(pSrcRow = (u16 *)pArg->pRows + 3 * (srcRect.y + y) - -(srcRect.x + x));
+                            pArg->pRows[srcRect.y + y].pixels[srcRect.x + x];
                     }
                 }
             }
@@ -682,6 +712,8 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
     return (s16)level;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3E98);
+
+
 
 
 
