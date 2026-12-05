@@ -1,7 +1,7 @@
 g_BattleReinitFlag = 0x80091144;
 g_BattleScratchVariantTag = 0x80091150;
 g_BattleActionEntryIndices = 0x80091178;
-D_800912E0 = 0x800912E0;
+g_BattleCursorArrowOffsets = 0x800912E0;
 D_800912E4 = 0x800912E4;
 g_BattleActionMessages = 0x800925A4;
 D_80092630 = 0x80092630;

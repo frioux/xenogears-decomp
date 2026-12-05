@@ -1126,7 +1126,7 @@ typedef struct {
     /* 0x6 */ s16 xOffset;
 } BattleCursorOffset; // Size: 0x8
 
-extern BattleCursorOffset D_800912E0[];
+extern BattleCursorOffset g_BattleCursorArrowOffsets[];
 extern POLY_FT4 D_80099DA8[];
 extern u8 D_8006FE88[];
 extern s32 g_BattleCursorIndex0;
@@ -1171,8 +1171,8 @@ ROUND 682 PARK 87.52% / 1496 bytes / 374 insns (retail 1500 / 375) - ONE INSTRUC
    (statement order, `step = delta; if (step < 0) step = -step;` and the ternary all measure identical);
    dividing the shade expressions by the `range` local instead of the literal 0x24 is 82.30 / 1428 / 357,
    because cc1 stops folding the magic.
-   FACTS: the offset table is indexed at the use, D_800912E0[sign].indexDeltaN; the second call of each cursor
-   block passes (abs(step) << 6) / 0x24, NOT the 0x24 - abs form of the first; D_800912E0 is two 8-byte s16
+   FACTS: the offset table is indexed at the use, g_BattleCursorArrowOffsets[sign].indexDeltaN; the second call of each cursor
+   block passes (abs(step) << 6) / 0x24, NOT the 0x24 - abs form of the first; g_BattleCursorArrowOffsets is two 8-byte s16
    quads {1,-1,2,36} / {-1,-2,1,-36} indexed by `g_BattleCursorNStep >= 0`; the function takes no parameters.
 */
 // ROUND 691 PARK 88.98% / 1512 bytes / 378 insns (retail 1500 / 375) - the read-back is FOUND, the body is 3 over.
@@ -1205,8 +1205,8 @@ ROUND 682 PARK 87.52% / 1496 bytes / 374 insns (retail 1500 / 375) - ONE INSTRUC
 //    gcc-2.7.2-cdk 80.41 on the pre-alias body, so Default is right); the decay block's delta-in-$a1 vs retail's
 //    $v1 and the `blez`-vs-`bgtz` polarity survive every spelling (round 633 again); a pointer local for the step
 //    global was not tried and is not needed now that the alias works.
-//    FACTS (still true): the offset table is indexed at the use, D_800912E0[sign].indexDeltaN; the second call of
-//    each cursor block passes (abs(step) << 6) / 0x24, NOT the 0x24 - abs form of the first; D_800912E0 is two
+//    FACTS (still true): the offset table is indexed at the use, g_BattleCursorArrowOffsets[sign].indexDeltaN; the second call of
+//    each cursor block passes (abs(step) << 6) / 0x24, NOT the 0x24 - abs form of the first; g_BattleCursorArrowOffsets is two
 //    8-byte s16 quads {1,-1,2,36} / {-1,-2,1,-36} indexed by `g_BattleCursorNStep >= 0`; the function takes no
 //    parameters; the six decay blocks, the 3rd/4th calls and the HUD tail are exact.
 // ROUND 700 PARK 88.18% / 1520 bytes / 380 insns (retail 1500 / 375). Supersedes the round-691 note below:
@@ -1233,13 +1233,13 @@ ROUND 682 PARK 87.52% / 1496 bytes / 374 insns (retail 1500 / 375) - ONE INSTRUC
 // ROUND 710 PARK 89.04% / 1508 bytes / 377 insns (retail 1500 / 375) - the best; supersedes the
 //    round-700 88.18/1520/380 body, which had the same structure plus two found instructions.
 //    WHAT CHANGED (+1.9): each INNER shade block re-read its own step global for arg4
-//    (`g_BattleCursor0Step + D_800912E0[sign].xOffset`) while the abs above it negated the loaded
+//    (`g_BattleCursor0Step + g_BattleCursorArrowOffsets[sign].xOffset`) while the abs above it negated the loaded
 //    value in place, so cc1 emitted a SECOND `lui`/`lw g_BattleCursorNStep` there.  Retail loads it
 //    once and reuses that register in `addu a3,a3,t0`.  Mirroring the offset pattern that already
 //    worked (`step = g_BattleCursor0Step; mag = step; if (mag < 0) mag = -mag; shade = (mag << 6) /
 //    0x24;` and pass `step` as part of arg4) gives retail's `bgez t0 / move a3,t0 / negu t0,t0` and
 //    removes both re-loads: 88.18/1520/380 -> 88.98/1508/377.
-//    ALSO MEASURED THIS ROUND: writing arg4 as `D_800912E0[sign].xOffset + step` (table operand
+//    ALSO MEASURED THIS ROUND: writing arg4 as `g_BattleCursorArrowOffsets[sign].xOffset + step` (table operand
 //    first) instead of `step + ...` gives retail's `addu a3,a3,t0` order - 89.04 and four fewer
 //    differing rows.  Moving `range = 0x24;` to between the offset load and the abs (retail's order)
 //    is a tie at 89.04, so it stays at the head of the shade region.
@@ -1257,7 +1257,7 @@ ROUND 682 PARK 87.52% / 1496 bytes / 374 insns (retail 1500 / 375) - ONE INSTRUC
 //    three statement shapes identical) and one `sra v1,v1,0x1f` displaced by a row.
 //    FACTS (unchanged, do not re-derive): the offset table is indexed at the use; the first call of a
 //    cursor block passes ((range - abs(offset)) << 6) / 0x24 and the inner call (abs(step) << 6) /
-//    0x24; D_800912E0 is two 8-byte s16 quads {1,-1,2,36} / {-1,-2,1,-36} indexed by
+//    0x24; g_BattleCursorArrowOffsets is two 8-byte s16 quads {1,-1,2,36} / {-1,-2,1,-36} indexed by
 //    `g_BattleCursorNStep >= 0`; the function takes no parameters; the six decay blocks, the 3rd/4th
 //    calls and the HUD tail are exact; the unused `s32 tmp[8]` is what reproduces retail's 0x20 of
 //    stack locals and the 0x50 frame; dividing by the `range` local instead of the literal is 82.30
@@ -1372,9 +1372,9 @@ void func_8007F258(void) {
             mag = -mag;
         }
         shade = (mag << 6) / 0x24;
-        func_8007F05C(g_BattleCursorIndex0 + D_800912E0[sign].indexDelta0, pPkt++, 0, D_800912E0[sign].xOffset + step, shade);
-        func_8007F05C(g_BattleCursorIndex0 + D_800912E0[sign].indexDelta1, pPkt++, 0, -0x24, 0);
-        func_8007F05C(g_BattleCursorIndex0 + D_800912E0[sign].indexDelta2, pPkt++, 0, 0x24, 0);
+        func_8007F05C(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta0, pPkt++, 0, g_BattleCursorArrowOffsets[sign].xOffset + step, shade);
+        func_8007F05C(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta1, pPkt++, 0, -0x24, 0);
+        func_8007F05C(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta2, pPkt++, 0, 0x24, 0);
     }
 
     sign = g_BattleCursor1Step >= 0;
@@ -1392,9 +1392,9 @@ void func_8007F258(void) {
             mag = -mag;
         }
         shade = (mag << 6) / 0x24;
-        func_8007F05C(g_BattleCursorIndex1 + D_800912E0[sign].indexDelta0, pPkt++, 1, D_800912E0[sign].xOffset + step, shade);
-        func_8007F05C(g_BattleCursorIndex1 + D_800912E0[sign].indexDelta1, pPkt++, 1, -0x24, 0);
-        func_8007F05C(g_BattleCursorIndex1 + D_800912E0[sign].indexDelta2, pPkt, 1, 0x24, 0);
+        func_8007F05C(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[sign].indexDelta0, pPkt++, 1, g_BattleCursorArrowOffsets[sign].xOffset + step, shade);
+        func_8007F05C(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[sign].indexDelta1, pPkt++, 1, -0x24, 0);
+        func_8007F05C(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[sign].indexDelta2, pPkt, 1, 0x24, 0);
     }
 
     BattleSetTextCursor(0xA0, 0x78);
@@ -1462,7 +1462,7 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007F258);
 //   read-back of (1) is the only residual with a known +8, and it needs a pointer live across the store.
 //   Proved earlier and still true: the second call of each cursor block passes shade =
 //   (abs(step) << 6) / 0x24 (NOT the 0x24 - abs form of the first call); the offset table must be
-//   indexed at the use (D_800912E0[sign].indexDeltaN); D_800912E0 is two 8-byte s16 quads
+//   indexed at the use (g_BattleCursorArrowOffsets[sign].indexDeltaN); g_BattleCursorArrowOffsets is two 8-byte s16 quads
 //   {1,-1,2,36} / {-1,-2,1,-36} indexed by `g_BattleCursorNStep >= 0`; the function takes no
 //   parameters; the six decay blocks, the 3rd/4th calls and the HUD tail are exact.
 
