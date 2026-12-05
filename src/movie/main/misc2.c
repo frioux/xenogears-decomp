@@ -2,6 +2,38 @@
 #include "psyq/libcd.h"
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
+#include "system/archive.h"
+#include "system/controller.h"
+
+// The marker every movie stream file's header starts with (MovieFileHeader.magic).
+#define MOVIE_FILE_HEADER_MAGIC 0x160
+
+// The ABSPOS/POS monitor dumps one CD sector as rows of MOVIE_MONITOR_ROW_BYTES bytes, a
+// screenful of MOVIE_MONITOR_ROW_COUNT at a time, and scrolls to the last first-row that
+// still fills the window.
+#define MOVIE_MONITOR_ROW_BYTES 0x10
+#define MOVIE_MONITOR_ROW_COUNT 12
+#define MOVIE_MONITOR_LAST_FIRST_ROW (CD_SECTOR_SIZE / MOVIE_MONITOR_ROW_BYTES - MOVIE_MONITOR_ROW_COUNT)
+
+// A dumped byte prints as a character while it is printable ASCII.
+#define MOVIE_MONITOR_FIRST_PRINTABLE 0x20
+#define MOVIE_MONITOR_PRINTABLE_COUNT 94
+
+// The disc delivers 75 sectors a second: the steps the monitor's L1/R1 and L2/R2 take.
+#define MOVIE_CD_SECTORS_PER_SECOND 75
+#define MOVIE_CD_SECTORS_PER_MINUTE 4500
+
+// MovieUpdatePadCursor's result code for Circle, the button that leaves the monitor.
+#define MOVIE_PAD_ACTION_CIRCLE 2
+
+// The SPU's maximum volume, which SoundPlayAudioManager takes as its volume.
+#define SPU_VOL_MAX 0x7F
+
+// Frames the pad is held before it starts repeating every frame; the pause buttons then stop
+// the movie after MOVIE_PAUSE_STOP_DELAY_FRAMES, fading the CD out over MOVIE_PAUSE_CD_FADE_FRAMES.
+#define MOVIE_PAD_HOLD_LIMIT_FRAMES 90
+#define MOVIE_PAUSE_STOP_DELAY_FRAMES 5
+#define MOVIE_PAUSE_CD_FADE_FRAMES 10
 
 extern void SoundPlayAudioManager(void* pManager, s32 volume, s32 frames);
 extern s32 SoundGetPendingSpuCommandType(u32 flags);
@@ -396,7 +428,7 @@ s32 MovieCheckStreamFileHeader(void) {
     state = g_MovieStreamArchiveSection;
     result = -1;
     if (state == 0) {
-        ArchiveSetIndex(0x18, 0);
+        ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 0);
         if (g_MovieStreamFileIndex >= (s16)ArchiveDecodeSizeAbsolute(2)) {
             return;
         }
@@ -406,7 +438,7 @@ s32 MovieCheckStreamFileHeader(void) {
         nHeaderSize = 0x20;
         nHeaderSkip = 0;
     } else if (state == 1) {
-        ArchiveSetIndex(0x18, 1);
+        ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 1);
         if (g_MovieStreamFileIndex >= (s16)ArchiveDecodeSizeAbsolute(1)) {
             return;
         }
@@ -426,7 +458,7 @@ s32 MovieCheckStreamFileHeader(void) {
         PClseek(nHandle, nSize - nSectorSize, 0);
         PCread(nHandle, buffer, nHeaderSize);
         pHeader = (MovieFileHeader*)(buffer + nHeaderSkip);
-        if (pHeader->magic == 0x160) {
+        if (pHeader->magic == MOVIE_FILE_HEADER_MAGIC) {
             result = pHeader->frameIndex;
         }
         PCclose(nHandle);
@@ -435,7 +467,7 @@ s32 MovieCheckStreamFileHeader(void) {
         ArchiveReadFileFromCdSector(ArchiveDecodeSector(nFileIndex) + nSize - 1, buffer, 0x800, 0, 0);
         ArchiveCdDataSync(0);
         pHeader = (MovieFileHeader*)buffer;
-        if (pHeader->magic == 0x160) {
+        if (pHeader->magic == MOVIE_FILE_HEADER_MAGIC) {
             result = pHeader->frameIndex;
         }
     }
@@ -477,7 +509,7 @@ void MovieCreateAudioManager(void) {
 }
 
 void MoviePlayAudioManager(void) {
-    SoundPlayAudioManager(g_MovieAudioManager, 0x7F, 0);
+    SoundPlayAudioManager(g_MovieAudioManager, SPU_VOL_MAX, 0);
 }
 
 // Hex/ASCII dump of one CD sector, the "ABSPOS/POS" monitor screen: the pad scrolls a
@@ -500,7 +532,7 @@ void MovieDebugSectorViewer(void) {
     u8 c;
 
     MovieClearFrameBuffer();
-    pSectorData = HeapAlloc(0x800, 0);
+    pSectorData = HeapAlloc(CD_SECTOR_SIZE, 0);
     if (pSectorData == NULL) {
         return;
     }
@@ -524,7 +556,7 @@ void MovieDebugSectorViewer(void) {
     g_MovieDebugDrawBuffers[1].dispEnv.screen.y = 0xA;
     g_MovieDebugDrawBuffers[1].dispEnv.screen.w = 0x100;
     g_MovieDebugDrawBuffers[1].dispEnv.screen.h = 0xD8;
-    ArchiveReadFileFromCdSector(g_MovieDebugSector, pSectorData, 0x800, 0, 0);
+    ArchiveReadFileFromCdSector(g_MovieDebugSector, pSectorData, CD_SECTOR_SIZE, 0, 0);
     ArchiveCdDataSync(0);
 
     for (;;) {
@@ -534,81 +566,81 @@ void MovieDebugSectorViewer(void) {
         }
         g_MovieDebugDrawBuffer = pBuffer;
         g_MovieDebugBufferParity = 1 - g_MovieDebugBufferParity;
-        ClearOTagR(pBuffer->ot, 0x20);
+        ClearOTagR(pBuffer->ot, ARRAY_COUNT(pBuffer->ot));
         FontPrintf(g_StrMovieMonitorTitle);
         MovieUpdatePadCursor(0, 0, &action);
 
         prevSector = g_MovieDebugSector;
-        if ((g_MoviePrevPadButtons & 0x1000) == 0 && (g_MoviePadButtons & 0x1000) != 0) {
+        if ((g_MoviePrevPadButtons & CTRL_BTN_UP) == 0 && (g_MoviePadButtons & CTRL_BTN_UP) != 0) {
             if (g_MovieDebugSectorRow > 0) {
                 g_MovieDebugSectorRow--;
             }
         }
-        if ((g_MoviePrevPadButtons & 0x10) == 0 && (g_MoviePadButtons & 0x10) != 0) {
-            g_MovieDebugSectorRow -= 0xC;
+        if ((g_MoviePrevPadButtons & CTRL_BTN_TRIANGLE) == 0 && (g_MoviePadButtons & CTRL_BTN_TRIANGLE) != 0) {
+            g_MovieDebugSectorRow -= MOVIE_MONITOR_ROW_COUNT;
             if (g_MovieDebugSectorRow < 0) {
                 g_MovieDebugSectorRow = 0;
             }
         }
-        if ((g_MoviePrevPadButtons & 0x4000) == 0 && (g_MoviePadButtons & 0x4000) != 0) {
-            if (g_MovieDebugSectorRow < 0x74) {
+        if ((g_MoviePrevPadButtons & CTRL_BTN_DOWN) == 0 && (g_MoviePadButtons & CTRL_BTN_DOWN) != 0) {
+            if (g_MovieDebugSectorRow < MOVIE_MONITOR_LAST_FIRST_ROW) {
                 g_MovieDebugSectorRow++;
             }
         }
-        if ((g_MoviePrevPadButtons & 0x40) == 0 && (g_MoviePadButtons & 0x40) != 0) {
-            g_MovieDebugSectorRow += 0xC;
-            if (g_MovieDebugSectorRow >= 0x74) {
-                g_MovieDebugSectorRow = 0x74;
+        if ((g_MoviePrevPadButtons & CTRL_BTN_CROSS) == 0 && (g_MoviePadButtons & CTRL_BTN_CROSS) != 0) {
+            g_MovieDebugSectorRow += MOVIE_MONITOR_ROW_COUNT;
+            if (g_MovieDebugSectorRow >= MOVIE_MONITOR_LAST_FIRST_ROW) {
+                g_MovieDebugSectorRow = MOVIE_MONITOR_LAST_FIRST_ROW;
             }
         }
-        if ((g_MoviePrevPadButtons & 0x8000) == 0 && (g_MoviePadButtons & 0x8000) != 0) {
+        if ((g_MoviePrevPadButtons & CTRL_BTN_LEFT) == 0 && (g_MoviePadButtons & CTRL_BTN_LEFT) != 0) {
             if (g_MovieDebugSector > 0) {
                 g_MovieDebugSector--;
             }
         }
-        if ((g_MoviePrevPadButtons & 0x2000) == 0 && (g_MoviePadButtons & 0x2000) != 0) {
+        if ((g_MoviePrevPadButtons & CTRL_BTN_RIGHT) == 0 && (g_MoviePadButtons & CTRL_BTN_RIGHT) != 0) {
             g_MovieDebugSector++;
         }
-        if ((g_MoviePrevPadButtons & 0x4) == 0 && (g_MoviePadButtons & 0x4) != 0) {
-            g_MovieDebugSector -= 0x4B;
+        if ((g_MoviePrevPadButtons & CTRL_BTN_L1) == 0 && (g_MoviePadButtons & CTRL_BTN_L1) != 0) {
+            g_MovieDebugSector -= MOVIE_CD_SECTORS_PER_SECOND;
             if (g_MovieDebugSector < 0) {
                 g_MovieDebugSector = 0;
             }
         }
-        if ((g_MoviePrevPadButtons & 0x8) == 0 && (g_MoviePadButtons & 0x8) != 0) {
-            g_MovieDebugSector += 0x4B;
+        if ((g_MoviePrevPadButtons & CTRL_BTN_R1) == 0 && (g_MoviePadButtons & CTRL_BTN_R1) != 0) {
+            g_MovieDebugSector += MOVIE_CD_SECTORS_PER_SECOND;
         }
-        if ((g_MoviePrevPadButtons & 0x1) == 0 && (g_MoviePadButtons & 0x1) != 0) {
-            g_MovieDebugSector -= 0x1194;
+        if ((g_MoviePrevPadButtons & CTRL_BTN_L2) == 0 && (g_MoviePadButtons & CTRL_BTN_L2) != 0) {
+            g_MovieDebugSector -= MOVIE_CD_SECTORS_PER_MINUTE;
             if (g_MovieDebugSector < 0) {
                 g_MovieDebugSector = 0;
             }
         }
-        if ((g_MoviePrevPadButtons & 0x2) == 0 && (g_MoviePadButtons & 0x2) != 0) {
-            g_MovieDebugSector += 0x1194;
+        if ((g_MoviePrevPadButtons & CTRL_BTN_R2) == 0 && (g_MoviePadButtons & CTRL_BTN_R2) != 0) {
+            g_MovieDebugSector += MOVIE_CD_SECTORS_PER_MINUTE;
         }
         if (prevSector != g_MovieDebugSector) {
-            ArchiveReadFileFromCdSector(g_MovieDebugSector, pSectorData, 0x800, 0, 0);
+            ArchiveReadFileFromCdSector(g_MovieDebugSector, pSectorData, CD_SECTOR_SIZE, 0, 0);
             ArchiveCdDataSync(0);
         }
 
         CdIntToPos(g_MovieDebugSector, &pos);
-        FontPrintf(g_StrMovieMonitorPosition, g_MovieDebugSector, g_MovieDebugSectorRow * 0x10, pos.minute, pos.second, pos.sector);
+        FontPrintf(g_StrMovieMonitorPosition, g_MovieDebugSector, g_MovieDebugSectorRow * MOVIE_MONITOR_ROW_BYTES, pos.minute, pos.second, pos.sector);
         // the row start is walked by the text column, the hex column has its own cursor
-        pAscii = pSectorData + g_MovieDebugSectorRow * 0x10;
+        pAscii = pSectorData + g_MovieDebugSectorRow * MOVIE_MONITOR_ROW_BYTES;
         pHex = pAscii;
-        for (line = 0; line < 0xC; line++) {
-            FontPrintf(g_StrMovieMonitorRowOffset, (line + g_MovieDebugSectorRow) * 0x10);
-            for (i = 0; i < 0xF; i++) {
+        for (line = 0; line < MOVIE_MONITOR_ROW_COUNT; line++) {
+            FontPrintf(g_StrMovieMonitorRowOffset, (line + g_MovieDebugSectorRow) * MOVIE_MONITOR_ROW_BYTES);
+            for (i = 0; i < MOVIE_MONITOR_ROW_BYTES - 1; i++) {
                 FontPrintf(g_StrMovieMonitorHexByteSpaced, *pHex);
                 pHex++;
             }
             FontPrintf(g_StrMovieMonitorHexByte, *pHex);
             pHex++;
             FontPrintf(g_StrMovieMonitorColon);
-            for (i = 0; i < 0x10; i++) {
+            for (i = 0; i < MOVIE_MONITOR_ROW_BYTES; i++) {
                 c = *pAscii;
-                if ((u32)(c - 0x20) < 0x5E) {
+                if ((u32)(c - MOVIE_MONITOR_FIRST_PRINTABLE) < MOVIE_MONITOR_PRINTABLE_COUNT) {
                     FontPrintf(g_StrMovieMonitorChar, c);
                 } else {
                     FontPrintf(g_StrMovieMonitorSpace);
@@ -632,7 +664,7 @@ void MovieDebugSectorViewer(void) {
         PutDispEnv(&g_MovieDebugDrawBuffer->dispEnv);
         DrawOTag(&g_MovieDebugDrawBuffer->ot[0x1F]);
         cursor = g_MovieCursorIndex;
-        if (action == 2) {
+        if (action == MOVIE_PAD_ACTION_CIRCLE) {
             break;
         }
         g_MovieCursorIndex = cursor;
@@ -879,13 +911,13 @@ void MovieResetPlaybackAndClearScreen(void) {
     g_MoviePlayMode = 0;
     g_MoviePadButtons = -1;
     if (g_MovieStreamArchiveSection == 0) {
-        ArchiveSetIndex(0x18, 0);
+        ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 0);
         if (g_MovieStreamFileIndex >= (s16)ArchiveDecodeSizeAbsolute(2)) {
             return;
         }
         SetDispMask(0);
     } else if (g_MovieStreamArchiveSection == 1) {
-        ArchiveSetIndex(0x18, 1);
+        ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 1);
         if (g_MovieStreamFileIndex >= (s16)ArchiveDecodeSizeAbsolute(1)) {
             return;
         }
@@ -922,12 +954,12 @@ s32 MovieStartStreamWithMode(u8 mode) {
     g_MoviePlayMode = mode;
     g_MoviePadButtons = -1;
     if (state == 0) {
-        ArchiveSetIndex(0x18, 0);
+        ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 0);
         if (g_MovieStreamFileIndex >= (s16)ArchiveDecodeSizeAbsolute(2)) {
             return;
         }
     } else if (state == 1) {
-        ArchiveSetIndex(0x18, 1);
+        ArchiveSetIndex(ARCHIVE_DIR_MOVIES, 1);
         if (g_MovieStreamFileIndex >= (s16)ArchiveDecodeSizeAbsolute(1)) {
             return;
         }
@@ -1126,20 +1158,20 @@ void MovieFadeAudioOnPadPress(void) {
                 g_MoviePadHoldFrames = 0;
             }
         } else {
-            g_MoviePadHoldLimit = 0x5A;
+            g_MoviePadHoldLimit = MOVIE_PAD_HOLD_LIMIT_FRAMES;
             g_MoviePadHoldFrames = 0;
         }
     } else {
-        g_MoviePadHoldLimit = 0x5A;
+        g_MoviePadHoldLimit = MOVIE_PAD_HOLD_LIMIT_FRAMES;
         g_MoviePadHoldFrames = 0;
     }
-    if ((g_MoviePrevPadButtons & 0x40) == 0 && (g_MoviePadButtons & 0x40) != 0 && g_MoviePlayMode == 0) {
-        SoundSetCdVolumeWithFade(0, 0xA);
-        g_MovieStopCountdown = 5;
+    if ((g_MoviePrevPadButtons & CTRL_BTN_CROSS) == 0 && (g_MoviePadButtons & CTRL_BTN_CROSS) != 0 && g_MoviePlayMode == 0) {
+        SoundSetCdVolumeWithFade(0, MOVIE_PAUSE_CD_FADE_FRAMES);
+        g_MovieStopCountdown = MOVIE_PAUSE_STOP_DELAY_FRAMES;
     }
-    if ((g_MoviePrevPadButtons & 0x800) == 0 && (g_MoviePadButtons & 0x800) != 0 && g_MoviePlayMode == 0) {
-        SoundSetCdVolumeWithFade(0, 0xA);
-        g_MovieStopCountdown = 5;
+    if ((g_MoviePrevPadButtons & CTRL_BTN_START) == 0 && (g_MoviePadButtons & CTRL_BTN_START) != 0 && g_MoviePlayMode == 0) {
+        SoundSetCdVolumeWithFade(0, MOVIE_PAUSE_CD_FADE_FRAMES);
+        g_MovieStopCountdown = MOVIE_PAUSE_STOP_DELAY_FRAMES;
     }
 }
 
