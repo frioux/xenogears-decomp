@@ -334,6 +334,19 @@ void WorldMapDrawGridTiles(void) {
 // 92.35 / 396 / 99, it keeps the mirror AND costs an instruction. Also dead: pVertex assigned before the
 // second HeapAlloc to lengthen its live range (91.07 / 388 / 97 - retail's `lw s3` sits after that call's
 // return store, so moving it shortens the stream instead). No twin in the repo (twin_for: no twin).
+// Round 683 (redo lane, unparked cold then re-parked): 93.98 / 392 bytes / 98 insns, the same 46 rows, so the park
+// reproduces on a fresh measure. Three axes measured and closed this round, all at 392 / 98:
+//  - the round-670 no-emit-copy lever (`xoff = x; xoff <<= 11;`) is BYTE-IDENTICAL to the base body: the copy folds
+//    away and adds its refs to the shift's DESTINATION allocno (xoff, uncontested), while the mirrored pair is the
+//    shift's SOURCE (x, 14 refs) against pVertex (16 refs) - the lever cannot reach it.
+//  - loop 1's `value` as its own local with loop 2 keeping a separate block-scoped one
+//    (`pVertex->y = ((-(rand() >> 10) << 3) - 0x200) << 12;`): 91.28 / 50 rows. It does emit retail's `negu v0,v0`
+//    in loop 1, but loop 2's value drops out of s2 into v1 and the multiply chain reorders - the same 91.28 the
+//    note above recorded for the inlined form, so the two loops' values are one variable in retail too.
+//  - loop 1's negation as two statements (`value = rand() >> 10; value = -value;`): 93.88 / 48 rows, the sra moves
+//    to v1 and the negu stays split, so retail's coalescing is not spellable from a source local.
+// Loop 2's rows are cascade from the mirror alone: retail frees x's home s2 and puts `value` there, this body frees
+// pVertex's home s2 and puts the loop-2 counter there, leaving value in v1. Park kept, body unchanged.
 /*
 void func_800863E0(void) {
     WorldMapPathEntry* pPath;
@@ -371,6 +384,8 @@ void func_800863E0(void) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_800863E0);
+
+
 
 void WorldMapFreeTileVertexBuffers(void) {
     HeapFree(g_WorldMapTileVertexSteps);
