@@ -763,6 +763,23 @@ s32 func_8008390C(s32 arg0) {
 //    retail's arms exactly but drops delay-slot filling, 62.11 overall), and arms 2-5 additionally
 //    rematerialise the scroll globals' addresses where retail keeps them in $a1/$a0/$v1.
 // So: JTBL_LAYOUT on top of a schedule wall. Leave the best body right here and do not reopen it.
+// ROUND 699 (redo lane) re-measured the body live at 83.75 percent / 1508 bytes / 377 insns,
+// 197 differing lines - the note above is current, not stale. Two cheap axes were still open
+// and are now closed:
+// - residual (b) is NOT a C spelling. A pointer local for the arm-3 scroll update formed at
+//   retail's own position (right after the Z load, before the cameraHeight store) is folded
+//   straight back to the bare symbol by cse: build/src/world_map/main/misc8.c.s then reads
+//   'lw $2,g_WorldMapScrollX' / 'sw $2,g_WorldMapScrollX', byte-identical object, 83.75 /
+//   197 lines. Retail's 'lui a1,%hi / addiu a1,%lo / lw v0,0(a1) / sw v0,0(a1)' is its
+//   assembler keeping the symbol's address in a register across the read-modify-write, which
+//   this unit's maspsx never does; the same applies to the tail's D_8009BD42 in $a3. So (b)
+//   and (c) cannot be reached from source with this toolchain - do not re-brief them.
+// - preset re-screen on THIS body (try_flags.sh, one run each): gcc-2.7.2-cdk -G8 82.52,
+//   gcc-2.7.2-cdk -G0 73.81, gcc-2.7.2 -G0 75.27. The unit's XenoWorldMapDiv preset (83.75)
+//   is the right one; unlike the usual ATFREE family this is not a -G0 stub.
+// The m2c draft of this stub differs from the parked body only by the constructs rounds
+// 601-659 measured as the barrier set and the volatile-Z/local-Z reads; that plain shape is
+// the round-556 body's 69.12, so the parked body stays. residual (a) and JTBL_LAYOUT stand.
 /*
 s32 func_80083A00(s32 arg0) {
     u8 *pScratch = (u8 *)PSX_SCRATCH;
