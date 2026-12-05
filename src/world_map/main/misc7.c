@@ -1376,6 +1376,14 @@ s32 WorldMapSetSlotScriptTable(s32 index) {
 // the slot-pointer stores. So the mechanism is confirmed from the store side as well as round 458's load side:
 // a register is decided by live-range overlap alone, and overlap is reachable only by moving one of the two
 // statements. Park.
+// Round 690 re-measured live: 96.42% / 240 bytes / 60 insns = retail's exact, the same 8 rows, and
+// measured the one barrier variant round 645 did not: an empty do { } while (0) wrapping the
+// ViewRotationY load TOGETHER with both <<12 stores (so the block boundary sits before the Z read
+// instead of between the stores). It does give retail's adjacent `sw v0,84 / sw v0,60`, but pays more
+// than round 645's 94.75 - 91.42% / 240 bytes / 60 insns / 24 differing lines: the Z angle drops to
+// $v0, the FadeLevel `li` takes $a0 and `jr ra` takes `li v0,1` where retail has `sw a0,64(v1)`. So the
+// trade is confirmed from a third angle: retail's store order and retail's constant register are
+// exclusive on this stream. Park.
 /*
 s32 func_800827EC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -1418,8 +1426,10 @@ s32 func_800827EC(s32 index) {
     *(s32 *)(p + 0x58) = angleZ << 12;
     *(s32 *)(p + 0x40) = angleZ << 12;
     return 1;
-}*/
+}
+*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
+
 
 
 
