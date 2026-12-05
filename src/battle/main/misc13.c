@@ -25,6 +25,10 @@
 // (BattleReleaseCharSlot is called for the rest).
 #define BATTLE_ACTIVE_SLOT_COUNT 11
 #define BATTLE_CHAR_SLOT_COUNT 3
+// The digit sprite ids func_80086C88 blits as a slot's value, and the id that means
+// "this digit is blank".
+#define BATTLE_VALUE_DIGIT_COUNT 4
+#define BATTLE_VALUE_DIGIT_NONE 0xFF
 
 extern u8 *g_BattleCommandQueue;
 extern u8 *g_BattleCommandSlotRows[];
@@ -1369,14 +1373,20 @@ u8 BattleCheckActorCommandAvailable(s32 arg0, u8 arg1) {
 //    Dead, do not retry: the rects[5] / rects[count+1] single array with this goto loop
 //    (91.36% / 788 / 197 - the +1 goes into the GIV as (count+1)*8, two instructions over), and
 //    `rects.digits + count` as the call argument (byte-identical to the subscript).
-/*
+// The rects func_80086C88 hands to LoadImage and BattleLoadImageAndSync for the value
+// digits: the sprite header it copies at 0x0 and one rect per blitted digit at 0x8.
 typedef struct {
-    // 0x0
-    RECT header;
-    // 0x8
-    RECT digits[BATTLE_VALUE_DIGIT_COUNT];
+    /* 0x0 */ RECT header;
+    /* 0x8 */ RECT digits[BATTLE_VALUE_DIGIT_COUNT];
 } BattleValueDigitRects; // Size: 0x28
 
+// RE-MEASURED (round 704 lane): 91.41% / 784 bytes / 196 insns, unchanged (26 differing lines).
+//    Nothing new tried beyond the round-683 body: all three named residuals are unchanged
+//    (the digits-vs-struct CSE anchor at the call argument, sltu-vs-slt on the pointer bound, and the
+//    pre-block sched2 order). The typedef above and the two BATTLE_VALUE_DIGIT defines are LIVE
+//    file-scope declarations the body needs to compile - without them an un-park is a cc1 parse error.
+
+/*
 s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     BattleValueDigitRects rects;
     s32 count;
@@ -1438,6 +1448,8 @@ digit:
     return arg1 + 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086C88);
+
+
 
 
 
@@ -2049,6 +2061,11 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
 //    (permuter, cdk 58.11 and 2.6.0 89.34 with six matched functions of the unit dropping, the
 //    do-while-for-loop-1 spelling 436/109, inline helpers, __asm__ alias splits, goto back edge,
 //    barriers, s32 a).
+// RE-MEASURED (round 704 lane): 82.46% / 456 bytes / 114 insns, unchanged. Nothing new tried: the two
+//    copies need loop-2 register pressure retail has and this body does not (retail materialises its own
+//    li v0,0xff INSIDE the loop and keeps masked arg0 in t2; here the 0xff is hoisted into t3 and the
+//    masked value is re-masked at the tail, so the loop holds 7 live values against retail's 8).
+
 /*
 s32 func_800877E0(s32 arg0, s32 arg1) {
     s32 o;
@@ -2092,6 +2109,8 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
     return res;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
+
+
 
 
 
