@@ -153,6 +153,21 @@ void func_8007DCF8(int index, u_long* pOt, int ctx) {
 // into the loop body: 92.06 / 576 / 144. So both clip stores must stay `D_800AFC84`
 // subscript expressions for retail's two 8-byte-stride givs to exist at all, and with them
 // the shared symbol temp is unavoidable on this compiler.
+// Round 705 (redo lane, re-measured LIVE 97.80 / 588 / 147, unchanged): the surplus copy is
+// specific to the SYMBOL-SUBSCRIPT form of the giv init, measured from both sides now.
+// (a) An INVARIANT base pointer (`short* pClip = D_800AFC84;` before the loop, then
+// `pClip[i*4]` and `pClip[i*4-2]` in the body) DOES put the la straight into the giv register
+// with no copy, but loop.c then folds the two givs into ONE with a -4 displacement
+// (`sh zero,-4(s1)` / `sh s5,0(s1)`, one latch increment): 95.68 / 576 / 144, exactly retail's
+// second init and second increment short.
+// (b) That pointer at the +0 store with the symbol subscript left at the -4 store is the bare
+// `lui s2,%hi / addiu s2,%lo` - copy gone - but the -4 address becomes a DEST_ADDR giv
+// re-formed per iteration (`lui v0,%hi(D_800AFC80)` in the body): 94.23 / 588 / 147.
+// (c) TWO invariant pointers (`pClip` and `pClipPrev = D_800AFC84 - 2`), which should defeat
+// the fold, are BYTE-IDENTICAL to this body (same 11 differing lines, 588 / 147).
+// So retail needs one giv init emitted as a movable (which coalesces into s2) AND a second one
+// derived from it in the preheader (which does not fold into a displacement), and no source
+// spelling measured gives both: the movable form folds the pair, the symbol form copies.
 /*
 void FieldTextBoxInitialize(void) {
     int i;

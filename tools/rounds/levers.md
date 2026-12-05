@@ -1934,6 +1934,21 @@ statement order is not the handle either - swapping the two pointer-local assign
 preheader copy is decided after cse has both address pseudos, not by which one the loop sees first.
 Nothing new is left to spell; the surplus `move s2,v0` is local-alloc refusing to coalesce a one-use
 symbol temp into the giv register that retail coalesced.
+  ROUND 705 (fourth lane, re-measured LIVE 97.80 / 588 / 147, then three spellings measured): THE SURPLUS COPY IS
+A PROPERTY OF THE SYMBOL-SUBSCRIPT GIV INIT AND OF NOTHING ELSE, and the two halves of retail's shape are mutually
+exclusive from C. (a) An INVARIANT BASE POINTER - `short* pClip = D_800AFC84;` before the loop, then `pClip[i*4]` and
+`pClip[i*4-2]` in the body - DOES put the `lui/addiu` straight into the giv register with no copy, but loop.c then
+folds the pair into ONE giv with a -4 displacement (`sh zero,-4(s1)` / `sh s5,0(s1)`, one latch increment):
+95.68 / 576 / 144, i.e. retail's second init and second increment missing, so the body is 8 bytes short and cannot
+link. (b) That pointer left at the +0 store with the symbol subscript kept at the -4 store is retail's bare
+`lui s2,%hi(D_800AFC84)` / `addiu s2,s2,%lo` - the copy gone for the first time - but the -4 address then becomes a
+DEST_ADDR giv re-formed per iteration (`lui v0,%hi(D_800AFC80)` inside the body): 94.23 / 588 / 147. (c) TWO invariant
+pointers (`pClip` and `pClipPrev = D_800AFC84 - 2`), which should defeat the fold, compile BYTE-IDENTICALLY to the
+parked symbol-subscript body (same 11 differing lines, 588 / 147). Rule: retail needs one giv init emitted as a
+MOVABLE (coalesces into the anchor register, no copy) AND a second giv derived from it in the preheader (does not fold
+to a displacement), and no source spelling measured gives both - the movable form folds the pair, the symbol form
+copies. Do not reopen this park for a spelling; only a mechanism that separates "movable base" from "foldable giv pair"
+in loop.c would.
 
 - id: a-shared-buffer-local-hoists-a-global-load | keywords: move, copy, extra, hoist, sched, local, guard, buffer
   **AN EXTRA `move $aN,$aM` OF AN ENTRY PARAMETER PLUS ONE SAVED REGISTER IS OFTEN A GLOBAL LOAD THE SCHEDULER HOISTED ABOVE THE PARAMETER'S LAST USE, AND GIVING EACH PRIM/STAGE ITS OWN BUFFER LOCAL STOPS IT** (round 456, battle/main/misc27 func_800B51B0, XenoBattleTailCdk0, parked 84.19%): the head is six `sh` copies of the two VECTOR parameters into SVECTOR locals, then `pBuf = g_GfxCurWorkBuffer;` and a `pBuf + 0x10 >= g_GfxCurWorkBufferEnd` guard. With ONE `u8 *pBuf` reused for both guards, `-fschedule-insns` hoists the `lui %hi(g_GfxCurWorkBuffer)`/`lw` up into the load-delay slot of the second `lw` of the compare, which clobbers `$a0` (the first parameter) and costs `move a2,a0` at entry plus a different address register for the store back; splitting into `pLineBuf`/`pQuadBuf` (`pLine = (LINE_F2 *)pLineBuf;`) removes both and makes the whole head instruction-identical. Companion spelling fact measured on the same function: a global read added AFTER a call (`depth += g_Sym[0];` written below the call) puts the `lh` after the `jal`; retail's `lh` before the call with the `addu` stolen into the delay slot is the same statement written BEFORE the call.
