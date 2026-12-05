@@ -269,11 +269,11 @@ typedef struct {
     /* 0x35  */ u8 unk35;
     /* 0x36  */ u8 skipGroundSnap; // non-zero: LibGearApplyGroundHeight leaves the root joint's y alone
     /* 0x37  */ u8 useScaledMatrices; // non-zero: the step uses LibGearComputeScaledJointMatrices
-    /* 0x38  */ u8 unk38;
+    /* 0x38  */ u8 isBusy; // set to a script opcode's operand bit; the opcode after it waits until the source model's copy matches
     /* 0x39  */ u8 depthShade; // written every frame from the model's OT depth (0x6B - otz / 8)
     /* 0x3A  */ s16 animationBitMask; // g_LibGearModelBitMask the current animation was started with; -1 = none
     /* 0x3C  */ u16 objectType; // joint objects whose type matches it set a bit of the step result
-    /* 0x3E  */ u16 unk3E;
+    /* 0x3E  */ u16 swingOffsetY; // vy of the swing offset LibGearRenderFrame displaces every trail point by; set by a script opcode
     /* 0x40  */ s16 frameTimer; // the wait opcode's frame counter: advanced by the frame count, reset at the operand
     /* 0x42  */ s16 repeatCount; // the repeat opcode's counter: advanced per entry, reset at the operand
     /* 0x44  */ u16 waitTimer; // frames elapsed of the wait that resumes at pWaitScript
@@ -304,7 +304,7 @@ typedef struct {
     /* 0x88  */ s16 posX;
     /* 0x8A  */ s16 posY;
     /* 0x8C  */ s16 posZ;
-    /* 0x8E  */ s16 unk8E;
+    /* 0x8E  */ s16 moveDistance; // distance the model covers per frame: a script opcode divides LibGearGetModelDistance by it to get a frame count, and copies it into arrivalDistance
     /* 0x90  */ s16 textureOffsetX; // added to the material records' texture x; negative = no offset
     /* 0x92  */ u16 textureOffsetY; // and to their y
     /* 0x94  */ u16 blendOffsetX; // added to the blend target's x
