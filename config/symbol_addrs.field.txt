@@ -1165,3 +1165,4 @@ FieldScriptCheckActorWalkmeshId = 0x80095CC4;
 FieldScriptRunActorRoutines = 0x800A2030;
 FieldScriptUpdateCameraMode = 0x8008FC4C;
 FieldScriptVMHandlerAllocateActorModelSlot = 0x800A1364;
+g_FieldTextBoxDrawModeRects = 0x800AFC80;

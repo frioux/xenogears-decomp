@@ -29,7 +29,7 @@ extern u_short g_FieldButtonsPressedOnce;
 
 // The clip rects of the sixteen draw modes below, and the halfword view of the
 // same table the window code seeds with x and w.
-extern RECT D_800AFC80[];
+extern RECT g_FieldTextBoxDrawModeRects[];
 extern short D_800AFC84[];
 // Two render contexts of sixteen draw modes each.
 extern DR_MODE D_800B1DF4[2][0x10];
@@ -80,7 +80,7 @@ void func_8007DCF8(int index, u_long* pOt, int ctx) {
 // at the stores is 94.23 / 588 / 147 (a pointer live across the loop takes a
 // second callee-saved register and the D_800B1DF4 pair rotates to s5/s6).
 // From round 534, still valid: the whole D_800AFC84 halfword view with no pRect
-// 92.89 / 604 / 151; one D_800AFC80[] RECT array for all four stores 87.63 /
+// 92.89 / 604 / 151; one g_FieldTextBoxDrawModeRects[] RECT array for all four stores 87.63 /
 // 608 / 152; the old two-symbol form 82.05 / 624 / 156; pRect->x for the x
 // store 92.06 / 576 / 144 (two short - the x giv is real). The y/h stores must
 // go through a RECT* local assigned in the body, which keeps that base
@@ -148,7 +148,7 @@ void func_8007DCF8(int index, u_long* pOt, int ctx) {
 // but it re-rotates the whole callee-saved map (the pRect base becomes its own la inside the
 // loop, the D_800B1DF4 pair moves to s3/s4, pClip's increment lands in the body): 82.58 /
 // 588 / 147, 63 differing lines. And giving the -4 store its own symbol base
-// (`((short*)D_800AFC80)[i * 4]`, the same address by the array's own layout) makes cse fold
+// (`((short*)g_FieldTextBoxDrawModeRects)[i * 4]`, the same address by the array's own layout) makes cse fold
 // BOTH views into the pRect chain - the D_800AFC84 giv disappears and the second la moves
 // into the loop body: 92.06 / 576 / 144. So both clip stores must stay `D_800AFC84`
 // subscript expressions for retail's two 8-byte-stride givs to exist at all, and with them
@@ -162,7 +162,7 @@ void func_8007DCF8(int index, u_long* pOt, int ctx) {
 // second init and second increment short.
 // (b) That pointer at the +0 store with the symbol subscript left at the -4 store is the bare
 // `lui s2,%hi / addiu s2,%lo` - copy gone - but the -4 address becomes a DEST_ADDR giv
-// re-formed per iteration (`lui v0,%hi(D_800AFC80)` in the body): 94.23 / 588 / 147.
+// re-formed per iteration (`lui v0,%hi(g_FieldTextBoxDrawModeRects)` in the body): 94.23 / 588 / 147.
 // (c) TWO invariant pointers (`pClip` and `pClipPrev = D_800AFC84 - 2`), which should defeat
 // the fold, are BYTE-IDENTICAL to this body (same 11 differing lines, 588 / 147).
 // So retail needs one giv init emitted as a movable (which coalesces into s2) AND a second one
@@ -182,7 +182,7 @@ void FieldTextBoxInitialize(void) {
 
     for (i = 0; i < 16; i++) {
         pClip = &D_800AFC84[i * 4];
-        pRect = &D_800AFC80[i];
+        pRect = &g_FieldTextBoxDrawModeRects[i];
         pRect->y = 0;
         D_800AFC84[i * 4 - 2] = 0;
         pRect->h = 0xFF;
