@@ -356,71 +356,33 @@ int WorldMapSnapCameraToPlayer(int idx) {
     return 1;
 }
 
-// 96.50% PARK (1172 bytes / 293 insns = retail's exact size and count, 180 differing lines, of
-// which the two jtbl operands, the .L label offsets and the `addiu r,r,+8` relocation spellings
-// (g_WorldMapScrollTargetTriple.z IS g_WorldMapScrollTargetZ, link-identical) are unfixable).
-// RESIDUALS, in diff order:
-// 1. case 4: retail emits `move a2,zero; sh zero,162(s3)` BEFORE the two g_WorldMapCameraTarget
-//    loads, ours sinks both behind them (4 instructions displaced, no size change). A
-//    do { } while (0) after `((u16 *)pScratch)[0x51] = 0;` measures 91.86% / 196 differing
-//    lines: it splits the block those loads want to hoist into. Wrong knob.
-// 2. `g_WorldMapPathFrame[0].vx = ((SVECTOR *)pScratch)->vy;` compiles to `lhu a0,2(s3)` where
-//    retail has `lh a0,2(s3)`: the destination is a 16-bit field, so cc1 narrows the
-//    sign-extending load away. Tried ((s16 *)pScratch)[1] and an intermediate s32 local - both
-//    also lhu.
-// 3. tail block: retail hoists `lui v1,%hi(g_WorldMapCameraTargetY) / lw v1` above the
-//    D_8009BD44 store and keeps that value in $v1 with the negu in $v0; ours is mirrored.
-//    One allocator tie over two adjacent temporaries.
-// WHAT CLOSED 84.09 -> 96.50 this round (each measured):
-// (1) 84.09 -> 85.15: `*pCamZ = *pScrollZ;` in BOTH camera blocks instead of
-//     `nTargetZ = *pScrollZ; *pCamZ = nTargetZ;`. With the temp, cc1 coalesced the load into the
-//     DYING pScrollZ's $s0 (`lw s0,0(s0)`) and case 0's pScroll fell to $a0 where retail has
-//     $a1; without it case 0 is instruction- and register-exact.
-// (2) 85.15 -> 93.43: two `do { } while (0);` barriers in the InterpolateQuadraticVector tail -
-//     one after `D_8009BD58 = 0;` (keeps `li v1,-0x1000` from hoisting above the zero stores)
-//     and one between the D_8009BD44 and D_8009BD4A stores (retail stores BD44 first). A barrier
-//     after `D_8009BD50 = 0;`/`D_8009BD54` instead measures 92.59, and with the tail also split
-//     after `D_8009BD54` 91.86 - the boundary has to sit above the constant, not above the loads.
-// (3) 93.43 -> 96.50: the jitter epilogue writes the shared path-frame fields through the typed
-//     array, `g_WorldMapPathFrame[0].vy += ...; g_WorldMapPathFrame[1].vy += ...;` (0x8009BD42
-//     and 0x8009BD4A are PathFrame[0].vy and PathFrame[1].vy). That is what holds 0x8009BD42's
-//     address in ONE register (`lui a3 / addiu a3 / lhu v1,0(a3) ... sh v1,0(a3)`) as retail
-//     does, where the D_ scalar form re-forms it through `lui at` on both uses.
-// Measured dead: the typed-array spelling for the WHOLE tail (1168 bytes / 292 insns, 4 short).
-// The D_ scalars stay for 0x8009BD48/4C and 0x8009BD50/54/58 (a 12-byte s32 triple no header
-// types yet).
-//
-// RE-MEASURED 96.50% / 1172 bytes / 293 insns = retail's exact size and count. Of the 180
-// differing lines everything except THREE sites is a relocation spelling that links
-// identically: the two jtbl operands are `.rodata+0x108/0x120` against jtbl_8006FD58/70 (the
-// same offsets - the unit owns its table range, config/world_map.yaml line 64), the D_ addend
-// folds that keep a named base (`g_WorldMapScrollTargetX+8` IS g_WorldMapScrollTargetZ at
-// 0x8009D564, `g_WorldMapScrollX+8` IS g_WorldMapScrollZ, `g_WorldMapCameraTarget+8` IS
-// g_WorldMapCameraTargetZ, `g_WorldMapPathFrame+2/+10` ARE D_8009BD42/BD4A, and
-// D_8009A4F8/A568 ARE g_WorldMapCameraPathPoints+0x108/+0x178), and the .L label offsets.
-// The three REAL residuals were re-confirmed by reading build/src/.../misc5_b.c.s, not by
-// objdiff: (1) case 4 emits `move a2,zero; sh zero,162(s3)` after the two camera-target
-// lui/lw pairs where retail has them before; (2) `lhu $4,2($19)` where retail has
-// `lh $a0,2(s3)` (residual 2 above, unchanged); (3) the tail loads g_WorldMapCameraTargetY
-// (lui+lw) after the D_8009BD44 store where retail loads it right after the D_8009BD54 store,
-// and the v0/v1 pair mirrors with that placement.
-// Measured dead this round: the s32-intermediate lever for (2) (`s32 nFrameVx` assigned the
-// scratch vy and stored next line) still compiles `lhu $4,2($19)` - the local is a single-use
-// copy of a field whose destination is also 16-bit, so cc1 folds it back. Preset screen on
-// this body: gcc-2.7.2-cdk 81.46, -O3 96.50 (byte-identical schedule), 2.6.0 and -G0 reject it.
-//
-// ROUND 672 RE-MEASURED 96.50% / 1172 bytes / 293 insns and tried the three residuals again:
-// (1) case 4 -- a `u16 *pPos = (u16 *)pScratch + 0x50;` local (the shape retail's own
-//     `addiu s0,s3,160 / move a1,s0` shows) keeps 96.50 and is kept for its readability; the
-//     two-instruction sink of `move a2,zero; sh zero,162(s3)` is unchanged by it.
-// (2) tail -- a top-declared `s32 nCamY = g_WorldMapCameraTargetY;` placed between the
-//     D_8009BD54 store and the PathFrame store measures 95.53, and the same local in place of the
-//     do{}while(0) barrier before D_8009BD4A measures 93.69: the barrier is worth more than the
-//     hoisted load. Both reverted.
-// (3) the `lh`/`lhu` narrowing: not retried, measured dead twice above.
-// permute.sh CANNOT run on this function: the permuter's objdump fold asserts on its
-// R_MIPS_PC16 branch relocations (`permute.py fold -> process_mips_reloc`), so the base never
-// parses. Every residual left is a scheduler/allocator tie in a body that is the right size.
+// BEST 97.87% PARK (1172 bytes = retail's exact size and instruction count, 176 differing lines).
+// Residuals left, in diff order:
+// 1. `((SVECTOR *)pScratch)->vy` compiles to `lhu a0,2(s3)` where retail has `lh a0,2(s3)`.
+//    Measured dead: a `(s16 *)` element read, an s32 intermediate, an s16 intermediate, and this
+//    round `(s16)pScratch[0]` (loads the whole word - `lw a0,0(s3)`, 97.37%). The read only feeds a
+//    halfword store, so cc1 may pick the zero-extending load whatever the cast.
+// 2. tail: retail loads `lui/lw g_WorldMapCameraTargetY` right after the D_8009BD54 store; ours
+//    lands it five instructions later, behind the D_8009BD44 store, so v0/v1 mirror with the
+//    `pScratch[1]` load. `nCamY = g_WorldMapCameraTargetY;` written above the do{}while(0) barrier -
+//    the position retail has it - measures 96.89 / 182 lines (the local is sunk to its use), and the
+//    same local between the D_8009BD54 store and the PathFrame store measured 95.53 in round 672.
+//    Both barriers below are load-bearing: the one after D_8009BD58 keeps `li v1,-0x1000` from
+//    hoisting above the zero stores, the one between D_8009BD44 and D_8009BD4A keeps retail's
+//    store order. A barrier after D_8009BD50 or D_8009BD54 instead measures 92.59 / 91.86.
+// WHAT CLOSED 96.50 -> 97.87 THIS ROUND: `*(volatile u16 *)&pPos[1] = 0;` in case 4. The plain
+// store was sunk below the two g_WorldMapCameraTarget loads (with the call's `move a2,zero`); the
+// volatile store pins it, and that argument setup with it, ahead of the loads, which is retail's
+// order. 84.09 -> 96.50 came from (a) `*pCamZ = *pScrollZ;` as one statement in both camera blocks
+// (a temp makes cc1 coalesce the load into the dying pScrollZ), (b) the two do{}while(0) barriers
+// above, and (c) the jitter epilogue writing the shared path-frame fields through the typed array
+// (`g_WorldMapPathFrame[0].vy += ...`), which keeps 0x8009BD42's address in one register where the
+// D_ scalar form re-forms it through `lui at` on both uses.
+// Measured dead: the typed-array spelling for the whole tail (1168 bytes / 292 insns, 4 short).
+// Preset screens: gcc-2.7.2-cdk 81.46, -O3 byte-identical, 2.6.0 and -G0 reject the body.
+// permute.sh CANNOT run here: its objdump fold asserts on this function's R_MIPS_PC16 branch
+// relocations, so the base never parses. Both residuals are scheduler ties in a body of retail's
+// exact size.
 /*
 s32 func_8007C7D8(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
@@ -502,7 +464,7 @@ s32 func_8007C7D8(s32 idx) {
     case 4: {
         u16 *pPos = (u16 *)pScratch + 0x50;
 
-        pPos[1] = 0;
+        *(volatile u16 *)&pPos[1] = 0;
         pPos[0] = g_WorldMapCameraTarget >> 12;
         pPos[2] = g_WorldMapCameraTargetZ >> 12;
         WorldMapInitSpriteGroupSprites(0x1A, pPos, 0);
@@ -574,7 +536,8 @@ skipPath:
     g_WorldMapPathFrame[0].vy += ((u16 *)pScratch)[0x51];
     g_WorldMapPathFrame[1].vy += ((u16 *)pScratch)[0x51];
     return 1;
-}*/
+}
+*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5_b", func_8007C7D8);
 
 
