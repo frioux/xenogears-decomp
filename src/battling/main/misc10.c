@@ -1732,6 +1732,13 @@ extern u16 D_800917F4[];
 //    That one emits a DUPLICATED `sh v0,658` (380 insns), so it is the wrong shape, not a tie.
 // Conclusion unchanged: the load's scheduled position and the nine-word hand-out are one knob, and no reading
 // of the two decrements tried in seven rounds moves the load to retail's position without breaking the order.
+// ROUND 692 (park lane): re-measured LIVE at 96.78 / 379 insns / 1516 bytes, first diff read whole, and the
+// block-BARRIER axis (the round-564 do-while re-rank lever) is measured DEAD in the wrong direction: one empty
+// `do { } while (0);` before the first `--` is 87.59 / 78 differing lines, and the same barrier after the
+// second `--` (before the meter[0].len group) is 87.55 / 76 lines. A barrier splits the single block, so the
+// nine meter[2]/[3] constant words stop being hoisted and are re-materialised inline one at a time - the
+// residual NEEDS the block to stay whole, which is why it is the sched1 load position plus the block-local
+// hand-out and nothing else. Do not re-brief the barrier on this function.
 /*
 void func_80085EC8(Misc10GaugeEnv* pEnv) {
     s32 i;
