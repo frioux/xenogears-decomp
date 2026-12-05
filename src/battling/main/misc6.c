@@ -764,6 +764,20 @@ void BattleSetTextColor(s32 arg) {
 //    facts are one fact: retail needed blue's 255 to be a different object AND the loads adjacent, and cc1 will not
 //    give both.  (Same measurement for the 87.66 family already in the note above: the load hoist is the first thing
 //    lost.)  No new best; residual unchanged: ONE missing `li v0,0xff` before `sb v0,g_BattleTextBlue`.
+// round 693: re-measured 96.88 / 124 / 31, then 5 spellings and one 4-minute permuter run (base 101 -> best 10).
+//    NEW AND DECISIVE - THE MISSING li IS NOT REACHABLE WITHOUT WRONG CODE.  The permuter's winning edit splits the
+//    single 255 into two source pseudos (`offWhite = white;` at the arm top, else stores = offWhite), which puts the
+//    third li at retail's position: 99.69% / 128 bytes / 32 insns with only the DELAY SLOT left (ours `li v1`, retail
+//    `li v0`).  Re-assigning which pseudo the else stores use gives 98.12 / 128 / 32 with the delay slot a `nop` and
+//    only TWO lis.  Both of those objects are MISPATCHES: the else block reads `$v0` while nothing on the taken path
+//    defines it (objdump: `beqz a0,+0x60` / `nop` / ... / `sb v0,red`) - cc1's cse treats the constant as available
+//    across the branch, which is only sound in retail's stream because retail's li SITS IN THE DELAY SLOT and defines
+//    it for both paths.  So the 3-li arrangement appears in our cc1 exactly when the else path is broken; the honest
+//    bodies are all 2-li and 124 bytes.  Do not port a permuter candidate here without disassembling the else block.
+//    Also measured this round, reverted: literals in the else arm (its own QI 0xFF object) = 93.59 / 128 / 32, the
+//    mirrored li placement the round-662 note predicts; arms INVERTED (`if (arg == 0)` with the literal arm as the
+//    then block) = 14.53 / 128 / 32, branch polarity and both blocks swap; `(u8)white` for the blue store = 96.88 /
+//    124 / 31, cse folds the cast back to the SI constant.
 /*
 void func_8007EE68(s32 arg) {
     s32 white = 0xFF;
@@ -782,6 +796,7 @@ void func_8007EE68(s32 arg) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EE68);
+
 
 
 
