@@ -3020,6 +3020,9 @@ Round 631 closed two more doors on the same pair (lib_gear/main/main func_801E35
 
 ## switch, jump tables and exit shape
 
+- id: a-switch-arm-whose-block-is-entered-by-a-branch-from-a-sibling-arm-is-one-source-block | keywords: switch, case, shared, block, cross-jump, goto, label, duplicate
+  **WHEN TWO `case` ARMS CARRY THE SAME STATEMENT BLOCK AND RETAIL EMITS IT ONCE WITH THE SECOND ARM BRANCHING BACK INTO THE FIRST (`beq v1,63,<target inside the first arm's block>`, with the shared constant's `lui` in that branch's delay slot), RETAIL'S SOURCE HAD ONE BLOCK REACHED BY A `goto` INTO A LABEL INSIDE THE FIRST ARM - spelling it out in both arms duplicates it and costs 8 instructions plus the register cascade that follows** (round 678, battle/main/misc35 func_800C11CC, XenoBattleTailCdk0 = gcc-2.7.2-cdk -O2 -G0: `case 0x81: if (id == BATTLE_ANIM_ID_DEFAULT) { <block> }` beside `case 0x80: <same block>` measured 77.04% / 3692 bytes / 923 insns; a label at the 0x80 arm's first store plus `case 0x81: if (id == BATTLE_ANIM_ID_DEFAULT) { mask = BATTLE_ANIM_MODE_HIGH_MASK; goto animDefaultReset; }` measured 85.54% / 3660 / 915). The tell is a `beq`/`j` whose target is a `.L` INSIDE another case body rather than one of the arm-exit labels after the `jr`; the fix is the label+goto the same function already uses for a shared tail (animApplyRotation there). Splitting the shared block instead (each arm its own scope-local pointer) measured WORSE, so the block is the thing to share, not the locals.
+
 symptoms: case body order, jump table vs chain, early-exit fold
 try: switch jtbl case exit
 - id: l-a-shared-switch-tail-keeps-the-earlier-arms-own-copy-only-when-that-arm-returns | keywords: cross-jump, shared, tail, switch, break, return, duplicate, load, short, exit
