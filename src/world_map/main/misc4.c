@@ -891,6 +891,30 @@ s32 WorldMapInitActorSlotTimer40(s32 index) {
 //    before `lui v1`, and case 5's second `lhu a0,0xA0(s3)` sits after `lhu v1,D_8009BD42`
 //    where retail puts it directly under `lhu v0,0(s0)`. Both pairs still group and both
 //    tails' `lh; nop; bgtz` are now retail's, so the sizes agree in every case.
+// best 98.33%, 1588 bytes = retail's exact size, 397 insns; the instruction MULTISET is retail's and
+//    three instructions are displaced (was 97.83 before this round). The jump-table operand
+//    (jtbl_8006FB60 against .rodata) and the .L branch labels are the only other differences, so this
+//    links byte-identically once the three are placed - prove any change with check_bin.sh world_map,
+//    diff_func.sh can never print MATCH in this table-owning unit.
+//    ROUND 673 FOUND ONE OF THE THREE: case 17's hoist. With no barrier sched2 hoists BOTH the
+//    arm's state load and the 0x10 constant above the g_WorldMapViewRotationZ store, in retail's
+//    ORDER (lhu v0,32(s2) then li v1,16) but two instructions too early. Wrapping that store in a
+//    one-iteration block - 'do { g_WorldMapViewRotationZ = 0; } while (0);' - pins the position to
+//    retail's (right after the four global stores) but the block then emits li v1,16 BEFORE the load
+//    where retail has the load first: 97.83 -> 98.33. So the arm's position and its internal order
+//    come from different block memberships and no single barrier gives both; the barrier is kept
+//    because objdiff scores the position (98.33) above the hoisted body (97.83).
+//    THE THREE LEFT, all sched2 delay-slot fills, group 2 of cases 4 and 5 only:
+//      case 4 - 'lhu a0,0xA2(s3)' sits after the next statement's 'lui v1,%hi(D_8009BD4A)' where
+//        retail puts it directly after 'lhu v0,D_8009BD42' (before that lui);
+//      case 5 - 'lhu a0,0xA0(s3)' likewise sits after 'lui v1,%hi(D_8009BD4A)' where retail puts it
+//        directly after 'lhu v0,D_8009BD48'.
+//    Both are the LAST store group of the block: group 1 of the same block (the 0xA0 reads) already
+//    comes out retail's byte for byte, so the difference is only which insn fills the load-delay of
+//    the group's first global load (mine 'lui v1', retail the volatile 'lhu a0'). Pre-reload those
+//    globals are single 'mem(symbol_ref)' loads, so the lui is reload's and only sched2's rank
+//    picks it - not reachable from statement order (see the 85.84/97.83 note below for the shapes
+//    already measured: all-plain 94.58, pair blocks 92.01/93.36, last-two-only 96.77 in case 5).
 /*
 s32 func_80078EA4(s32 index) {
     WorldMapActor *p;
@@ -1024,7 +1048,7 @@ s32 func_80078EA4(s32 index) {
         g_WorldMapCameraHeight = 0x960000;
         g_WorldMapCameraRot = -0x30;
         g_WorldMapViewRotationY = 0x40;
-        g_WorldMapViewRotationZ = 0;
+        do { g_WorldMapViewRotationZ = 0; } while (0);
         p->stateTimer = 0x10;
         p->state = p->state + 1;
         break;
@@ -1046,6 +1070,8 @@ s32 func_80078EA4(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80078EA4);
+
+
 
 
 
