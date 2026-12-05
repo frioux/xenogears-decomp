@@ -380,6 +380,13 @@ void MenuFreeUnk42CPanel(void) {
 // a callee-saved register and makes the body LONGER than retail instead of 8 bytes shorter.
 // Also this round: -Os does not compile under 2.6.0 (try_flags compile-failed) and gcc-2.7.2-cdk is
 // compile-failed on this unit in try_flags, consistent with the 92.76 already recorded.
+// ROUND 694 re-measure of the same body: un-parked live, 94.84% / 996 bytes / 249 insns against retail's
+// 1004 / 251, residual unchanged (the derived byte-index biv sll s4,s0,1 in the preheader + addiu s4,s4,1
+// in the latch, and the callee-saved handout it rotates with). gcc-2.7.2 re-scored to 97.37 by try_flags,
+// so the SPLIT reading is unchanged too. lever.py giv/biv/strength-reduce/pointer/base-first returned only
+// this function's own entries, i.e. nothing new to try; body left exactly as measured. Do not un-park this
+// without a new compiler-side idea: the flag leg, the preset leg, the single-index-local leg and two
+// permuter runs are all closed above.
 /*
 void func_801DA5BC(s32 arg0) {
     u8 digitCodes[4];
