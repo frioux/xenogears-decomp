@@ -426,13 +426,18 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001D53C);
 //    78.30% / 1684 bytes / 421 insns, i.e. it buys 8 bytes and nothing else: the
 //    six still land 8 apart, so on this body volatile is NOT the 4-apart switch
 //    that round 539 found on the sibling func_8001D53C.
-//    NEXT LEAD (untested): the one construct that is memory-resident with 4-apart
-//    word fields and NO address taken is a STRUCT LOCAL, and the block
-//    0x28..0x3F is 8-aligned and exactly 0x18 bytes - i.e. one SpriteFrameWork
-//    struct of six word fields (pFrames, defaultMode, color, texX4, texX8, texX)
-//    at +0/+4/+8/+0xC/+0x10/+0x14 would give retail's offsets and its per-use
-//    reloads with vars = 4 tex + 8 rect + 0x18 struct + 8 count + 8 unkFlag = 56
-//    exactly. Test it before anything else here.
+//    STRUCT-LOCAL PROBE DONE (round 686): a 6-word struct local (pFrames,
+//    defaultMode, color, texX4, texX8, texX as u8*/u32/u32/s32/s32/s32) does land
+//    retail's offsets - pFrames at 0x28, the rest 0x2C..0x3C, vars 88 -> 72, frame
+//    0x98 -> 0x88 - but it scores WORSE: 77.09% / 1688 bytes / 422 insns (measured
+//    twice, 77.03 with the struct declared first and 77.09 with it after tex/rect).
+//    So the slot KIND was never the whole story: an aggregate field re-loads per
+//    USE (`lw 0x28(sp)` before each pFrames use) where retail loads pFrames once
+//    per BLOCK and keeps the rest in registers. Do not re-run this; the 4-apart
+//    slots need a non-aggregate memory object, which is the open question below.
+//    MEASURED ALONGSIDE, new and reusable: on THIS unit's cc1 the decl slots are
+//    assigned in DECLARATION order (first declared = lowest address), so tex must
+//    be declared before rect and both before any struct that should start at 0x28.
 /*
 void func_8001DAE8(SpriteData* pSpriteData, u16 animFrame, SpriteAnimPackage* pAnimPackage) {
     SpriteFrameData* pFrameData;
