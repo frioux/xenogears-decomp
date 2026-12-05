@@ -160,8 +160,12 @@ three should be hand-built with `--brief-file` on the low band (`redo` procedure
 fresh `m2c_draft.sh`, `twin_for.py`) rather than taken from the planner's 99%-first sort. Per class, over its last 20 lanes: under 0.1 matches per lane means that class is
 at its floor for now - pass `--kind` to the planner to leave it out for ten rounds and
 say so. Never run a round with no matching lanes while any class has eligible entries.
-When every class is exhausted or cooling down, run `big` lanes: they are slow but they
-are the only place 299 KB of never-written code can come from.
+When every class is exhausted or cooling down there is no `big` rescue: measured at round 673, ALL 8
+`big` stubs and ALL 90 `fresh` ones are excluded outright (4 handwritten - one 3186 instructions - 3
+`jtbl-not-owned`, 1 finished, 9 stack-switch, 7 `insn-after-size`, 2 jtbl, 1 literal-address), so the
+299 KB never-written figure is unreachable by C, not merely cooling. What is left is the park/redo band
+(~240 stubs) cycling through the 8-round cooldown, 8-15 lanes a round; spend the free lanes on quality
+work (const/name/field rounds) rather than hunting for a class that has entries.
 
 ## Second opinions: another model for stuck parks
 
