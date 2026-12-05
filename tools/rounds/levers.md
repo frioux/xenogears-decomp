@@ -2946,6 +2946,18 @@ try: store volatile reload order
   measures byte-identical. So when a barrier's win is a percentage but its price is one instruction, look for a
   compare/`slt*` in the block before spending more runs.
 
+  NEGATIVE, measured round 697 and worth reading before substituting a `volatile` store for a pinning
+  barrier: on a body whose barrier pins a store's POSITION and whose remaining residual is a load/`li` order
+  INSIDE the following block, the volatile form is strictly worse. world_map/main/misc4 func_80078EA4
+  (XenoWorldMap, 397 insns, parked 98.33% / 1588 bytes = retail's exact size, three displaced slot fills):
+  `do { g_WorldMapViewRotationZ = 0; } while (0); p->stateTimer = 0x10; p->state = p->state + 1;` is 98.33,
+  the same store as `*(volatile u16 *)&g_WorldMapViewRotationZ = 0;` is 97.83 / 1588 - it is exactly the
+  no-barrier family, the `li` and the state load both hoist above the store again, so on this body the barrier
+  is what pins the position and the volatility buys nothing. The arm written with the state increment BEFORE
+  the timer store is 97.23 / 1596 (reorg then cannot use the state store as the `j` delay slot). So the
+  round-675 trade (volatile pins the store AND lets the next call's argument setup hoist) only exists on a
+  block that ends in a call; on a block that ends in a branch, keep the barrier.
+
 - id: h-a-do-while-group-pins-a-scheduled-store-block | keywords: store, order, do-while, barrier, scheduler, block, register, 260
   **A `do { one group of stores } while (0)` PER GROUP PINS A SCHEDULED STRAIGHT-LINE BLOCK'S ORDER IN A XENOBATTLE260 UNIT (plain -O2, no -fschedule-insns in the flags) AND MOVES THE BLOCK'S POINTER INTO RETAIL'S REGISTER - so the ordering rows of such a diff are block boundaries, not statement positions** (round 433, battle/main/misc3 func_80077990, 92.19 -> 92.83% and 97 -> 61 differing lines, still parked at 1820 bytes / 455 insns against retail's 1816 / 454). The proof that this unit schedules at all is cc1's own `build/src/<unit>.c.s`: the same C emits each rect's `lhu` above the neighbouring constant stores and its `andi/sll/sh` behind them, where retail's head is pure RTL order (value-then-address per statement, no store crossing another). Wrapping each rect's `x = ...` and the `w/h/y` trio that follows it in their own `do { } while (0)` put the stores back in retail's per-group order AND gave `pRects` `$v1` / the coords pointer `$a1` exactly as retail has them (before that they were `$a0`/`$a1`). Two measured refinements: a block PER STATEMENT instead of per group compiles BYTE-IDENTICALLY (only the group boundary is a lever), and a matched extension of this lever is the empty `do { } while (0);` of h-an-empty-do-while-pins-a-run-of-stores. Not reachable this way on the same body: retail's `li v0,1` / `li v1,0xC6` placed before the block's pointer load, retail's first `lhu` above a four-store group, and retail's StoreImage argument setup (`addu a0,s0,s7` / `move a1,s6`) sitting above the eight rect stores - that last one is a scheduler hoist with no C statement behind it.
   COUNTER-CASE with the EMPTY-barrier form (round 434, field/main/misc9 func_800AC3AC, a

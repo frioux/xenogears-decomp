@@ -968,6 +968,16 @@ s32 WorldMapInitActorSlotTimer40(s32 index) {
 //    globals are single 'mem(symbol_ref)' loads, so the lui is reload's and only sched2's rank
 //    picks it - not reachable from statement order (see the 85.84/97.83 note below for the shapes
 //    already measured: all-plain 94.58, pair blocks 92.01/93.36, last-two-only 96.77 in case 5).
+// ROUND 697 re-measure: 98.33% / 1588 bytes = retail's exact size / 397 insns, THREE displaced
+//   instructions (case 4 group 2's 'lhu a0,0xA2(s3)', case 5 group 2's 'lhu a0,0xA0(s3)', and
+//   case 17's 'lhu v0,32(s2)' vs 'li v1,16'). Two more dead shapes this round, both in case 17:
+//   round-675's lever (volatile store instead of the barrier on g_WorldMapViewRotationZ) is
+//   97.83% / 1588 - it is the pre-barrier family, the li and the state load both hoist above the
+//   store again, so the barrier stays; and writing the arm as 'p->state = p->state + 1;' BEFORE
+//   'p->stateTimer = 0x10;' is 97.23% / 1596 (one extra instruction: reorg then cannot use the
+//   state store as the j delay slot). So case 17's position and its internal load/li order really
+//   do come from different block memberships, as round 673 concluded; do not re-brief it as an
+//   unmeasured shape.
 /*
 s32 func_80078EA4(s32 index) {
     WorldMapActor *p;
@@ -1123,6 +1133,8 @@ s32 func_80078EA4(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80078EA4);
+
+
 
 
 
