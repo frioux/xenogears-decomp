@@ -120,6 +120,21 @@ extern void* g_GfxCurWorkBufferEnd;
 //     texPageX = pData->texPageX & 0xFFC0; texPageX = (s16)texPageX + texPageX_lsb;
 //     79.60% / 548 bytes / 137 insns - without u as the early temp, h spills as in round 536.
 // So the in-place mask and u's early live start stay mutually exclusive; that is the wall.
+// Round 700 re-measured this body live from an unpark: 91.88% / 552 bytes / 138 insns (retail's
+// exact size and instruction count), the two ties of rounds 662/692 unchanged. ONE new shape, the
+// do/while(0) STORE-GROUP BARRIER lever (levers.md "A FOUR-TEMP CALLER-SAVED ROTATION ..."): the
+// whole pPrim store group wrapped in do { ... } while (0); is 81.83% / 544 bytes / 136 insns - the
+// split block re-materialises the x/y home-slot reloads per group and drops two instructions, so
+// that lever is dead here (the barrier around the two CALLS was already 82.86 / 544 / 136).
+// What the listing shows about the x0/v tie, which no note above spells out: the x home-slot reload
+// `lw t0,88(sp)` is already in retail's slot at the head of the store block; what differs is that
+// retail's `addu s3,s3,t0` sits immediately below it while this body sinks its `addu s4,s4,t0`
+// below the four v stores. So it is not a missing reload and not a block boundary - the x sum is
+// one RTL instruction scheduled late, and dragging it up with a source-level `x0 += x`/named sum
+// re-ranks the nine s-values (86.46 / 86.05, rounds 683 and 692). That is the same feedback loop
+// as before: x0's live range ends at `sh s3,24` in retail (before v's last `sb`), so retail's
+// allocation gives x0 the lower register, while any body whose v group is emitted first gives v
+// the shorter range and x0 the higher register. Park here.
 /*
 void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* ot) {
     MenuResourceDirentTextureMetadata* pDirent;
@@ -199,6 +214,8 @@ void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* 
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_b", func_80026BA4);
+
+
 
 
 
