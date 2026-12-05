@@ -436,6 +436,18 @@ extern u8 *D_800C3000[];
 // MEASURED THIS ROUND (the cross of the two known-good variants, for the record): `first` local +
 // `if (first < ...)` wrapper in both arms + `grey = 0x80;` inside arm B's wrapper = 94.40% / 1700 /
 // 425, 182 differing lines. Every prior measurement listed above stands; do not repeat them.
+// ROUND 684 MEASURED (do not redo): the record iv is NOT reachable by an index spelling. Reading the
+// record through a `u16 *` view with `(r << 2) + k` (four u16 fields per record) and, separately, the
+// loop increment written `r += 4` over `[r + k]` both compile to the SAME bytes as the parked struct
+// form: 93.56% / 1692 / 423, retail's `lw v1,0(v0) / sll v0,s4,0x1 / addu v0,v0,v1` still comes out
+// `lw v0,0(v0) / addiu s4,s4,8 / addu v0,s4,v0`. gcc 2.6.0 canonicalises the index into one step-8
+// byte biv whatever the source scale, so retail's step-4 biv doubled at the head has another cause.
+// ROUND 684 read the whole full diff: exactly TWO callee-saved values are mirrored, not four -
+// `lw s5,0x40(sp)` (&listIndex, retail `s6`) and `lui s5/addiu s5` of &g_BattlePrimStartIndex
+// (retail `s5`, this body `s6`). s1=j, s2=level, s3=&listIndex, s4=r, s7=i*2 and fp=&codes already
+// match retail. So the whole residual is one swap: the 2-use symbol address must outrank the
+// many-use &listIndex copy, which is the `floor_log2(refs)*refs/live` quotient reading of
+// `a-pair-flip-needs-two-more-refs-on-the-losing-side` - read `-dl` before spelling at it.
 /*
 s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
     u16 listIndex[2];
