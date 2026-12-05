@@ -1739,6 +1739,9 @@ extern u16 D_800917F4[];
 // nine meter[2]/[3] constant words stop being hoisted and are re-materialised inline one at a time - the
 // residual NEEDS the block to stay whole, which is why it is the sched1 load position plus the block-local
 // hand-out and nothing else. Do not re-brief the barrier on this function.
+// ROUND 701 (redo lane): re-measured LIVE at 96.78 / 1516 bytes / 379 insns (retail exact), first diff read whole; the long note above stands. ONE new shape measured and closed: the two small
+// constants retail keeps in separate registers (0x1E in v1, the len 5 in a0) given named locals at the top of the function (u16 yInner = 0x1E; u8 lenMeter = 5;) is 94.60 / 1524 bytes / 381 insns - each
+// local costs its own li, so the collapse retail has is cse's, not a source variable. Do not re-try the named-local spelling.
 /*
 void func_80085EC8(Misc10GaugeEnv* pEnv) {
     s32 i;
@@ -1894,6 +1897,8 @@ void func_80085EC8(Misc10GaugeEnv* pEnv) {
     Misc10SetXY3(&pEnv->meter[3], 0x136, 0x48);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_80085EC8);
+
+
 
 
 
