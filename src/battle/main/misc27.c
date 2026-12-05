@@ -403,6 +403,12 @@ extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 // DO NOT re-run the permuter on this body without a new idea: three 4-minute runs in earlier rounds plus one
 // this round (base 1558 -> best 1080) found only the pseudo merge above, and the remaining candidates it
 // printed are semantic no-ops ('2 * (2 * x)' for '* 4', '+ -2' for '- 2') that measure identically.
+// ROUND 696 (redo): un-parked and re-measured 98.92 / 4056 bytes (retail's exact size) / 839 rows, then 99.43 / 4056 / 1014 / 807 rows with the two edits below. Everything here supersedes the round-676 note; its 98.92 was real.
+// CLOSED (1) CASE 97: the block-scoped base local the levers entry a-switch-arm-base-needs-a-block-scoped-local asks for - 'case 97: {' with 'BattleScriptActorSlot* pSlotBase;' INSIDE the braces, and pAnimSprite/gravityStep/value also arm-scoped (shadowing the function-scope ones). Base-only: 99.02 / 819. Adding arm-scoped pAnimSprite/gravityStep/value: 99.04 / 813 (arm-scoping pAnimSprite alone or gravityStep alone is byte-identical to base-only, so 'value' is the one that matters).
+// CLOSED (2) CASE 86, +0.39 in one edit: the SAME lever, but the base statement must come AFTER the index is computed and the index needs its own arm-scoped local - 'slotIndex = BATTLE_SCRIPT_SLOT_INDEX(pSpriteData); pSlotBase = (BattleScriptActorSlot*)g_BattleStateWork; value = pSlotBase[slotIndex].unk6;' inside a braced arm. That reproduces retail's order 'or a0,v0,v1' / 'lui v1' / 'addiu v1' / sll-subu-sll / addu. Round 640's 'base in its own statement' form failed because it put the base BEFORE the index (the lui then falls into the beqz delay slot, 4052 bytes).
+// MEASURED AND DEAD THIS ROUND: reading position.xWhole into an arm-scoped 'targetXWhole' used by both compares and the add (4048 bytes / 1012 insns / 98.92 - it removes the reload retail has); a 'SpriteData* pScriptSprite = D_800C3E1C' local in case 65 (byte-identical); arm-scoped index locals in cases 85 and 65 (98.60 / 813, worse - the animTask tail's hand-out is not an index-scoping question).
+// LEFT: 36 rows in 16 blocks, all register hand-outs or the lui coalesce, retail's exact size and instruction count. (a) case 97, 8 rows: the flags_0xA8/flags_0xAC chain is v0/v1-mirrored, and position.xWhole and slot x load in the opposite order (retail lh-then-lhu); (b) case 96, 8 rows: 'lui a0,%hi(D_800C3564)' must coalesce with the 'sb v0,0(a0)' base and it does not; (c) g_DebugTable (cases 68/69), 4 rows: same, retail's 'lui v1' / 'lw v1,0(v1)' vs our 'lui v0' / 'lw v1,0(v0)'; (d) the case 6/7/85/65 animTask tail, 16 rows: one index-chain mirror plus the D_800C3E1C load, where OUR compile coalesces the address ('lui v0' / 'lw v0,0(v0)') and retail splits it into a2 - the opposite direction from (b)/(c), which is why this whole class reads as an honest allocator tie.
+// DO NOT re-run the permuter without a new idea (five runs over previous rounds, the last base 1558 -> best 1080). The remaining lever nobody has tried is arm-scoping the REMAINING arms' locals one at a time; (1) and (2) show the mechanism works but only where an arm has a base+index pair.
 /*
 void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     u_long scratch[10];
@@ -464,12 +470,17 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     case 98:
         BattleAttachCommandRowEffect((s32)BATTLE_SCRIPT_SLOT_INDEX(pSpriteData));
         break;
-    case 97:
+    case 97: {
+        BattleScriptActorSlot* pSlotBase;
+        SpriteData* pAnimSprite;
+        s32 gravityStep;
+        s32 value;
+
         pAnimSprite = pSpriteData->pTargetEntitySprite;
         pSpriteData->position.y = (pSpriteData->groundY - 1) << 16;
         value = (s8)pArgs[0] * pSpriteData->scale / 0x1000;
-        pSlot = (BattleScriptActorSlot*)g_BattleStateWork;
-        gravityStep = pSlot[BATTLE_SCRIPT_SLOT_INDEX(pAnimSprite)].x;
+        pSlotBase = (BattleScriptActorSlot*)g_BattleStateWork;
+        gravityStep = pSlotBase[BATTLE_SCRIPT_SLOT_INDEX(pAnimSprite)].x;
         if (((BattleSpriteState*)pAnimSprite)->position.xWhole == gravityStep) {
             if (!(((u32)pSpriteData->flags_0xAC.flags >> 2) & 1)) {
                 value = -value;
@@ -484,6 +495,7 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         pSpriteData->field_0xA2 = 0;
         BattleActorUpdateFallMotion(pSpriteData);
         break;
+    }
     case 95:
         D_800C3564 = 1;
         break;
@@ -502,10 +514,14 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     case 88:
         BattleSetBattleStateBit(0);
         break;
-    case 86:
+    case 86: {
+        BattleScriptActorSlot* pSlotBase;
+        s32 slotIndex;
+
         if (g_BattleActorArchiveReady != 0) {
-            pSlot = &((BattleScriptActorSlot*)g_BattleStateWork)[BATTLE_SCRIPT_SLOT_INDEX(pSpriteData)];
-            value = pSlot->unk6;
+            slotIndex = BATTLE_SCRIPT_SLOT_INDEX(pSpriteData);
+            pSlotBase = (BattleScriptActorSlot*)g_BattleStateWork;
+            value = pSlotBase[slotIndex].unk6;
             if (value == 9) {
                 value = 2;
             }
@@ -521,6 +537,7 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
             }
         }
         break;
+    }
     case 84:
         func_801FC898();
         break;
@@ -911,6 +928,8 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B3F04);
+
+
 
 
 
