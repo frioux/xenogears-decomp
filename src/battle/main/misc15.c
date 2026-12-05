@@ -952,6 +952,22 @@ s32 BattleRunQueuedSlotCommands(u8 arg0) {
 // s4,s4,0x28 in the slti delay slot), while this body folds 0x118 into the symbol as D_800CDE6F and
 // hoists that base into s4. A costOff induction local was measured in round 646 at 84.95% for the same
 // reason (gcc hoists la D_800CDD57 instead of splitting it).
+// Round 671 re-measured the baseline live (86.30% / 1200 bytes / 300 insns = retail's exact size and
+// instruction count; confirmed with objdiff-cli that BOTH objects hold 300 instructions, so the
+// residual is purely the register ROTATION below, not a shape or size error). The opcode multiset is
+// identical to retail's: the only displaced region is the mask chain (retail: lbu charId / sll / lui at
+// / addu at / lhu against this body's lui/addiu pCond base / sll / addu s7 / lhu 4(s7), same count,
+// reorg order) and the cursor arithmetic (retail 11 insns from `andi a1,s3,0xff` to `addiu a1,a1,100`,
+// this body 10 from `andi v0,s3,0x1` to `addiu a1,a1,100` - the pair nets out). The register roles are
+// the whole residual: retail s5 = arg0 (the loop-invariant reload of the spilled arg0 slot, hoisted by
+// loop.c), s4 = the running cost offset 0x118, s6 = remaining; this body s5 = remaining, s7 = the pCond
+// base, s4 = la D_800CDE6F. Both spill exactly the same two values at the same relative slots (arg0 and
+// dirty), so it is the ninth callee-saved register that differs: retail spends it on arg0, this body on
+// pCond. Round 671 measured the combination the note above had not: inline pool read AND a costOff
+// induction local (costOff = 7 * sizeof(BattleActionRow), += sizeof(BattleActionRow) per iteration,
+// D_800CDD57[slotOff + costOff]) = 83.71% / 1204 bytes / 301 insns, i.e. inline (-1 insn against
+// retail's 300) plus the cost split (+2) overshoots; it does not free arg0 into s5 either. Do not retry
+// it, and do not retry inline+costOff with the folded index (84.19, round 648).
 // BEST 86.30% (1200 bytes = retail size)
 /*
 u8 func_8008C81C(u8 arg0) {
@@ -998,7 +1014,7 @@ u8 func_8008C81C(u8 arg0) {
     for (i = 0; i < BATTLE_COMBO_STEP_MAX; i++) {
         if ((u16)BattleMaskHasStatusBit(pCond->commandMask, i) != 0) {
             cmdIdx[k] = i;
-            cmdCost[k] = D_800CDD57[slotOff + (i + BATTLE_COMBO_STEP_MAX) * 0x28];
+            cmdCost[k] = D_800CDD57[slotOff + (i + BATTLE_COMBO_STEP_MAX) * sizeof(BattleActionRow)];
             k++;
         }
     }
@@ -1089,6 +1105,7 @@ u8 func_8008C81C(u8 arg0) {
     return result - 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc15", func_8008C81C);
+
 
 
 
