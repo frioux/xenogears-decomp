@@ -706,6 +706,16 @@ void WorldMapBuildBasisMatrix(VECTOR* pVec, VECTOR* pWork, MATRIX* pMat) {
 // priority 4*refs*floor_log2(refs)/live: pPos 272/182 = 1.49 against the Z base 40/20 = 2.00, and overtaking
 // needs pPos at 24+ RTL refs (189 insns are fixed) or the Z base live >= 27 - the two unreachable terms
 // rounds 442/668 pinned. Park kept, unchanged body.
+// Round 697 (redo lane): unparked cold and re-measured 97.30 / 756 bytes / 189 insns, the same 52 rows -
+// s2/s3 mirror (34), the entry-block prologue order (2) and the six trail relocations (retail names
+// D_8009CD6C / D_8009CD70, aliases of g_WorldMapPlayerTrail+4 / +8+k*8). lever.py returns
+// a-constant-address-pseudos-number-and-position-are-not-source-movable for this exact residual, and the
+// hand-out is pinned by retail's own stream: pPos 17 refs / 182 live against the Z base 5 / 20, so pPos
+// needs 23 refs or a live range under 136 and the Z base a live range over 26 - all four terms are fixed by
+// the 189 instructions, and this round confirmed the Z base's def sits AFTER the last call before its use
+// (lui s3 at 0x80087E48, use at 0x80087EA8, next jal at 0x80087EC4), so it does not cross a call and could
+// only have left the saved set by a different pre-allocation RTL. No new spelling tried: the barrier, split-
+// base, tileZ-drop, statement-order, 2.6.0/-O3/cdk axes are all on record above. Park kept, body unchanged.
 /*
 s32 func_80087C6C(s32 index) {
     WorldMapPlayer* pSlot;
@@ -774,6 +784,8 @@ s32 func_80087C6C(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_80087C6C);
+
+
 
 s32 WorldMapSetSceneSpriteSetParents(void) {
     s32 value = g_WorldMapLevelGroupIds[g_WorldMapLevelIndex];
