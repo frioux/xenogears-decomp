@@ -845,12 +845,18 @@ extern FieldPlayerActorPartySlotView g_FieldPlayerActorPartySlot;
 //    MEASURED this round and worse: the same address-of idea with ONE shared constant base ('((IVEC3*)((u8*)&g_FieldSpriteUpdateRing[0].step + idx*0x48))->x/y/z' three times, 405 insns) 92.71 / 264 lines; a 'u8* pStep = (u8*)&g_FieldSpriteUpdateRing[0].step;' local + word stores 90.51 (gcc hoists the la and the reversed store order kills it); the typed 'pRing[idx].step.x' form (realistic C, 1608 bytes) 93.52.
 //    WHAT REMAINS is one unresolved shape plus allocation: retail's normal group is 2 insns/access off a PREHEADER la of sym+0x30 in fp (this body: 2 insns/access off s7 = g_FieldSpriteUpdateRing with disp 0x30/0x34/0x38, so equivalent) but its step group is 2 insns/access off ONE per-iteration la of sym+0x20 in t1, and no spelling found yet produces one shared constant base with per-access index re-evaluation. The buddy function func_80081C54 (same ring, write direction) has the mirror-image park at 93.17.
 // R665 93.59% (1616 bytes / 404 insns; retail 1636 / 409) - unchanged from R632 after unpark+re-measure. The whole 5-insn deficit is now located exactly, and it is two retail-only address forms, not a spelling of a load: (a) +3 in the prologue block - retail emits 'addiu sp,sp,-96 / lui v1 / addiu v1,%lo(g_FieldPlayerActorPartySlot) / <10 saves> / lh v0,0(v1) / nop / beqz / nop', i.e. a real la into a register plus both delay-slot nops, while this body gets the maspsx macro form 'lui v0 / lh v0,0(v0)' scheduled ABOVE the frame adjust with the saves filling both slots; measured this round: taking the address into a source pointer ('FieldPlayerActorPartySlotView* pPartySlot = &g_FieldPlayerActorPartySlot; if (pPartySlot->value != 0)') is BYTE-IDENTICAL to the field form (cc1 folds it back to the symbolic MEM), 93.59 / 404 / 1616; (b) +2 in the step group - retail la's D_800B1510 (ring+0x20) into t1 ONCE per iteration because fp is its last callee-saved register and holds ring+0x30 (the normal base), while this body holds the whole table base in s8 so both groups are 2 insns/access off displacements. Getting (b) needs TWO base registers to be live so one is rematerialised, which no measured spelling does (R632: address-of forms 90.85-93.52, shared-constant-base 92.71).
+// R674 94.02% (1612 bytes / 403 insns; retail 1636 / 409) - NEW BEST, +0.43 over the R665 93.59. TWO edits:
+//    (1) A SECOND ring base pointer split the two IVEC3 groups so each gets the address form retail uses: 'u8* pRingNormal = (u8*)&g_FieldSpriteUpdateRing[0].normal;' before the loop and 'u8* pRingStep = (u8*)&g_FieldSpriteUpdateRing[0].step;' + '*(s32*)(pRingStep + g_FieldSpriteUpdateIndex[partyId] * sizeof(FieldActorRenderPacket) + 0/4/8)' for the steps, with the 'pRing' whole-table local deleted so only one base competes for a callee-saved slot. Both groups are now INSTRUCTION-IDENTICAL to retail: preheader 'lui/addiu s8,%hi(g_FieldSpriteUpdateRing)+48' + 'addu v0,v0,s8' + 'lw 0/4/8' for the normals, and ONE in-loop 'lui/addiu t1,%hi(g_FieldSpriteUpdateRing)+32' reused by all three step accesses (retail's t1 = D_800B1510). The only residue there is the symbol spelling (retail names D_800B15xx, this body says base+disp), which diff_func folds.
+//    (2) SEMANTIC FIX: the forced-walk arm stores to g_FieldSpriteUpdateIndex[PARTYID], not [0] - retail loads index[0] ('lw v0,0x0(s6)') and stores through s1, which is &g_FieldSpriteUpdateIndex[partyId] (formed at the 'addu s1,v0,s6' after FieldCharacterIdToPartyId and unchanged until then), i.e. 'index[partyId] = (index[0] + 1) & 0x1F;'. The old body was wrong code.
+//    WHAT REMAINS, all compiler-side, 6 insns: (a) +3 prologue - retail emits a real 'la v1,%hi/%lo(g_FieldPlayerActorPartySlot)' (lui+addiu) then 'lh v0,0(v1) / nop / beqz / nop', this body gets the maspsx macro form 'lui v0 / lh v0,%lo(v0)' scheduled above the frame adjust with the saves filling both delay slots; re-measured this round: the (s16*)&global pointer spelling is folded back to the macro form (byte-identical), and a 'FieldPlayerActorPartySlotView*' pointer was already measured identical in R665, so no source spelling takes the address. (b) +2 - retail spends 'move s4,a2' (first loop) and 'move s4,a2' + 'lw s3,4(s4)' (second loop) because one value gets two pseudos; this body folds pFieldActor straight into the register it keeps, one insn shorter per loop. Both are allocator/scheduler outcomes, not spellings.
+//    Also still differing and NOT size: the 'curAnimationId == 6 arm' layout (retail 'beq' to a block placed after the other arm, this body 'bne' over an inlined arm - same 4 insns, R542 measured it as block order) and pFieldActor/pSpriteData colouring (retail s4/s3, this body s1/s4).
 /*
 void func_800815F0(void) {
     FieldActor* pFieldActor;
     ActorData* pActorData;
     SpriteData* pSpriteData;
-    FieldActorRenderPacket* pRing;
+    u8* pRingNormal;
+    u8* pRingStep;
     u_int ringFlags;
     u_int walkmeshTriMaterial;
     int partyId;
@@ -883,7 +889,8 @@ void func_800815F0(void) {
             }
         }
     } else {
-        pRing = g_FieldSpriteUpdateRing;
+        pRingNormal = (u8*)&g_FieldSpriteUpdateRing[0].normal;
+        pRingStep = (u8*)&g_FieldSpriteUpdateRing[0].step;
         for (i = 0; i < g_FieldActiveActorCount; i++) {
             pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (int)g_FieldActors);
             if (!(pFieldActor->pActorData->scriptFlags.flags & 0x1000000)) {
@@ -905,7 +912,7 @@ void func_800815F0(void) {
             ringFlags = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].scriptFlags;
             walkmeshTriMaterial = pActorData->curWalkmeshTriMaterial;
             if (g_FieldPlayerWalkForced == 1) {
-                g_FieldSpriteUpdateIndex[0] = (g_FieldSpriteUpdateIndex[0] + 1) & 0x1F;
+                g_FieldSpriteUpdateIndex[partyId] = (g_FieldSpriteUpdateIndex[0] + 1) & 0x1F;
             } else if (!(ringFlags & 0x800)) {
                 pActorData->flags &= ~0x1000;
                 if (!(walkmeshTriMaterial & 0x420000)) {
@@ -968,12 +975,12 @@ void func_800815F0(void) {
                 pActorData->walkmeshTriIds[j] = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].walkmeshTriIds[j];
             }
             pActorData->walkmeshId = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].walkmeshId;
-            pActorData->curTriNormal.vx = pRing[g_FieldSpriteUpdateIndex[partyId]].normal.x;
-            pActorData->curTriNormal.vy = pRing[g_FieldSpriteUpdateIndex[partyId]].normal.y;
-            pActorData->curTriNormal.vz = pRing[g_FieldSpriteUpdateIndex[partyId]].normal.z;
-            pSpriteData->step.x = *(s32*)&g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].step.x;
-            pSpriteData->step.y = *(s32*)&g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].step.y;
-            pSpriteData->step.z = *(s32*)&g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].step.z;
+            pActorData->curTriNormal.vx = *(s32*)(pRingNormal + g_FieldSpriteUpdateIndex[partyId] * sizeof(FieldActorRenderPacket));
+            pActorData->curTriNormal.vy = *(s32*)(pRingNormal + g_FieldSpriteUpdateIndex[partyId] * sizeof(FieldActorRenderPacket) + 4);
+            pActorData->curTriNormal.vz = *(s32*)(pRingNormal + g_FieldSpriteUpdateIndex[partyId] * sizeof(FieldActorRenderPacket) + 8);
+            pSpriteData->step.x = *(s32*)(pRingStep + g_FieldSpriteUpdateIndex[partyId] * sizeof(FieldActorRenderPacket));
+            pSpriteData->step.y = *(s32*)(pRingStep + g_FieldSpriteUpdateIndex[partyId] * sizeof(FieldActorRenderPacket) + 4);
+            pSpriteData->step.z = *(s32*)(pRingStep + g_FieldSpriteUpdateIndex[partyId] * sizeof(FieldActorRenderPacket) + 8);
             pFieldActor->transformMatrix.t[0] = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].positionX;
             pFieldActor->transformMatrix.t[1] = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].positionY;
             pFieldActor->transformMatrix.t[2] = g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[partyId]].positionZ;
@@ -993,6 +1000,8 @@ void func_800815F0(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800815F0);
+
+
 
 
 
