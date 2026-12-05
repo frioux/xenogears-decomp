@@ -1515,6 +1515,22 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
 // body reproduced exactly (82.29 / 1648 / 412, 315 lines) and adding those locals on top of it is
 // WORSE (82.00 / 1644 / 411): retail's block count alone does not buy the register map back.
 // Park, best stays the 83.15 body.
+// Round 677 re-measured live: 83.15% / 1604 bytes / 401 insns against retail's 1672 / 418, 312
+// differing lines - the note below is accurate, this is still the best-scoring body.
+// NEW THIS ROUND, and the first body whose BLOCK STRUCTURE is retail's: a do-while barrier after
+// the unk3C store in cases 1, 5 AND 9 (round 643 used 1 and 9 only) leaves FOUR separate copies of
+// the angle-store region - case 1 inline, case 5 own tail, case 9 own tail, cases 7/10 sharing one,
+// exactly retail's .L80082C40 - and measures 82.50% / 1664 bytes / 416 insns against retail's
+// 1672 / 418, i.e. only TWO instructions short instead of 17, with 313 differing lines. So the copy
+// count is reachable and the remaining gap there is per-arm register allocation plus one merge: case
+// 1 sinks its own command/state/unk5C stores below the ViewRotationY lh (retail has all three at the
+// arm top) and every rotation arm jumps to a shared command/state tail that in retail is cases
+// 2/4/6/8/11 only. A NEXT LANE SHOULD UN-PARK THE THREE-BARRIER BODY, not this one, if it attacks
+// the arm tails - this body scores higher only because objdiff's fuzzy percentage is not monotone in
+// structure (82.50 with retail's block count against 83.15 with one shared tail).
+// Also measured dead this round on the three-barrier body: a fourth barrier after case 1's unk5C
+// store, 82.28% / 1664 / 416 - it costs the same delta twice.
+// The existing explanation of this 83.15 body follows.
 /*
 s32 func_800828DC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -1716,9 +1732,10 @@ s32 func_800828DC(s32 index) {
     D_8009BD42[0] = D_8009BD42[0] + shake;
     D_8009BD4A = D_8009BD4A + *(volatile u16 *)(pScratch + 0xA2);
     return 1;
-}
-*/
+}*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800828DC);
+
+
 
 
 
