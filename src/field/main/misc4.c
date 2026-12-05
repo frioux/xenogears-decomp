@@ -2596,6 +2596,11 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007CD80);
 // Round 671 lane: re-measured 91.85% / 1092 bytes / 273 insns = retail's exact size and insn count (170 differing lines). PRESET AXIS CLOSED (do not re-screen): gcc-2.6.0 91.70, 2.7.2-cdk 80.76, -O3 59.21, -G0 91.85 (byte-identical) - the unit stays Default.
 // Round 671 MEASURED AND REJECTED: naming the material-flag mask ('s32 nMaterialMask = 0x800000;' assigned just before the loop, used in both post-loop arms) so a rematerialisable constant is live across the NormalClip calls - 87.34% / 1100 bytes / frame still 0x78, i.e. cc1 folds the value into the two AND sites and takes NO seventh slot. Combined with the dead-array results above (91.84 / 0x80 frame / spills +8) this closes the last two ways of asking source for retail's 7th var slot.
 // The ONLY size gap left is that 7th slot: retail vars=0x40 (out 0x18, six spills 0x20..0x48, 0x50 unread) against our 0x38, frame 0x80 vs 0x78, so both incoming stack args read at 0x90/0x94 instead of 0x88/0x8C. Everything else left is in-block order inside one basic block: the out.vy=0 store (ours 'sh zero,26(sp)' before 'sw zero,64(sp)'), the nSetIndex spill placed before the ten saves instead of after, the third moveModified test ('beqz' vs retail 'bnez', arm layout only) and the tail join where retail keeps nY in v0 + pY in a0 (store into the jal delay slot) and we end up with nY in a0 + pY in t0 (store before the call plus a pY reload). Those four are the same residuals rounds 487/632/646 measured; no spelling has moved them.
+// Round 691 lane: NEW BEST 92.07% / 1092 bytes / 273 insns (retail's exact size and insn count), 170 differing lines - was 91.85.
+// WHAT MOVED IT: the moveModified test written as the NEGATED && chain, 'else if (mm.vx == 0 && mm.vy == 0 && mm.vz == 0) { nY = out.vy; } else { nY = (s16)pActor->curYPos; }', instead of the '||' chain with the arms swapped. That gives retail's three 'bnez' to the curYPos arm plus out.vy as the fall-through (the '||' form emits bnez,bnez,beqz). Do not re-reject this as a chained-else-if variant; the arm order is the whole point.
+// MEASURED AND CLOSED THIS ROUND: the two zero stores' order is NOT source-controllable - swapping 'nFlagMask = 0;' and 'out.vy = 0;' in the source is byte-identical output (diffed the two diffs), and moving 'out.vy = 0;' after the flags if-block is 91.37% / 1096 bytes / 274 insns. So the 'out.vy lands inside the four-load group' residual is closed.
+// LAYOUT SAFE: the unit's rodata is exactly four 8-word tables filling [0x9C,0x11C) - jtbl_8006FB8C (func_8007BEF4), FBAC (func_8007C694), FBCC (func_8007CD80), FBEC (this one) - one per stub in function order, and cc1 emits a switch table as an inline '.rdata' at the end of its own function's stream (build/src/field/main/misc4.c.s line 3517), so converting THIS function (the last of the four) puts its C table at object .rodata +0x60 = 0x8006FBEC, the right place. The chain must still be converted in address order.
+// STILL OPEN at 92.07: the 8-byte frame hole (retail vars 0x40 with an unread 0x50 slot, frame 0x80 vs our 0x38/0x78, so both incoming stack args read 0x90/0x94 vs our 0x88/0x8C); the entry-block interleave (retail's a1/a2/a3 spill stores come after the nine saves, ours before, and retail keeps posX in a1/movZ in a0 where we use a2/a1); and the tail join, where retail keeps nY in v0 + pY in a0 and stores into the jal delay slot while gcc duplicates our single '*pY = nY;' into both arms and reloads pY for the call.
 /*
 s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex, s32* pYMax) {
     FieldWalkmeshTriangleRecord* pTri;
@@ -2716,16 +2721,18 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
         *pY = 0x7FFFFFFF;
         *pYMax = 0x7FFFFFFF;
         return 0;
-    } else if (pActor->moveModified.vx != 0 || pActor->moveModified.vy != 0 || pActor->moveModified.vz != 0) {
-        nY = (s16)pActor->curYPos;
-    } else {
+    } else if (pActor->moveModified.vx == 0 && pActor->moveModified.vy == 0 && pActor->moveModified.vz == 0) {
         nY = out.vy;
+    } else {
+        nY = (s16)pActor->curYPos;
     }
     *pY = nY;
     FieldSetRangeByDelta(pY, pYMax, nStep);
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007D3D4);
+
+
 
 
 
