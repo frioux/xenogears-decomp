@@ -1031,6 +1031,24 @@ void BattleInitSpriteRectTable(void) {
 //    unreachable from either placement of the add. That makes the round-504/622 note's claim that the
 //    arm-local body carries the missing instruction stale: no spelling tried in five rounds (entry-block
 //    add, arm-local add, split statements, unsigned cast) produces it, so this park stays at 96.42.
+// ROUND 704: THE -0x40 IS REACHABLE AND THE ROUND-684 NOTE ABOVE IS WRONG ABOUT IT. The spelling is the
+//    parameter ITSELF: write the add IN PLACE as the else arm's first statement
+//    (`shade = shade + 0x40;` ... `half = (shade - 0x40) >> 4;`), not through a fresh local. A
+//    cc1_probe on this unit shows why: with a fresh destination (`grow = shade + 0x40`) cse knows
+//    reg = shade+0x40 and folds the subtract back to shade (that is the 96.42 body), while with the
+//    SAME pseudo on both sides the value-table entry is self-referential, cse keeps the set, and the
+//    arm emits retail's `addiu t0,t0,-0x40` / `sra t0,t0,4` (probe: `if (shade == 0x40) {..} else {
+//    shade = shade + 0x40; .. half = (shade - 0x40) >> 4; }` gives `bne $5,$2` with `addu $5,$5,64`
+//    in the delay slot and `addu $2,$5,-64` / `sra $2,$2,4` in the arm).
+//    MEASURED on this function: retail's exact 508 bytes / 127 insns at 87.56%, so the residual is now
+//    ONE hand-out: shade takes $a1 (its `lw a1,0x30(sp)` after the saves) where retail has $t0 with the
+//    load in prologue slot 2, and everything downstream follows (half $a0 vs $t0, x0 $a1 vs $a0, y0 $v0
+//    in both). Also measured on that body, do not repeat: the single-expression sprite base
+//    (`pSprite = &g_BattleSpriteRects[count];`) is 84.88 / 512 / 128 and hoisting shade into a source
+//    local at the top (`light = shade;`) is 85.28 / 512 / 128 - both cost an extra copy. Next attempt
+//    should go at why the entry-block allocno picks the free $a1 over the equally free $t0 (the load
+//    can only reach prologue slot 2 if its register is free before the `move s0,a1`), e.g. by giving
+//    something else in the entry block a claim on $a1.
 /*
 void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
     BattleSprite* pSprite;
