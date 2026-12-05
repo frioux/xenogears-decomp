@@ -2645,6 +2645,36 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007CD80);
 // MEASURED AND CLOSED THIS ROUND: the two zero stores' order is NOT source-controllable - swapping 'nFlagMask = 0;' and 'out.vy = 0;' in the source is byte-identical output (diffed the two diffs), and moving 'out.vy = 0;' after the flags if-block is 91.37% / 1096 bytes / 274 insns. So the 'out.vy lands inside the four-load group' residual is closed.
 // LAYOUT SAFE: the unit's rodata is exactly four 8-word tables filling [0x9C,0x11C) - jtbl_8006FB8C (func_8007BEF4), FBAC (func_8007C694), FBCC (func_8007CD80), FBEC (this one) - one per stub in function order, and cc1 emits a switch table as an inline '.rdata' at the end of its own function's stream (build/src/field/main/misc4.c.s line 3517), so converting THIS function (the last of the four) puts its C table at object .rodata +0x60 = 0x8006FBEC, the right place. The chain must still be converted in address order.
 // STILL OPEN at 92.07: the 8-byte frame hole (retail vars 0x40 with an unread 0x50 slot, frame 0x80 vs our 0x38/0x78, so both incoming stack args read 0x90/0x94 vs our 0x88/0x8C); the entry-block interleave (retail's a1/a2/a3 spill stores come after the nine saves, ours before, and retail keeps posX in a1/movZ in a0 where we use a2/a1); and the tail join, where retail keeps nY in v0 + pY in a0 and stores into the jal delay slot while gcc duplicates our single '*pY = nY;' into both arms and reloads pY for the call.
+// Park lane (this round): un-parked and re-measured, then NEW BEST 93.12% / 1092 bytes / 273 insns
+// (retail's exact size and insn count), 146 differing lines - was 92.07 / 170 lines. Nothing above is stale.
+// WHAT MOVED IT (one line, and it is source order, not a register hunt): the out.vy = 0 store must be the LAST
+// of the out.* assignments - 'nPos = ...; nFlagMask = 0; out.vz = (... ) >> 16; out.vy = 0;'. With out.vy = 0
+// written third (before out.vz) the whole ENTRY BLOCK reallocates: v1 = position.vx lands in a1 (retail's
+// register, was a2), the four-load group and 'sh zero,26(sp)' / 'sw zero,64(sp)' / the nPos spill at 0x48 all
+// come out instruction-for-instruction retail's, and the entry hunk of the diff disappears entirely (24 lines).
+// So round 691's 'the two zero stores' order is not source-controllable' is only true of the nFlagMask/out.vy
+// SWAP; moving out.vy past out.vz (a different edit) is worth 1.05 points. MEASURED DEAD this round, one run
+// each, all still 1092 / 273: the walkmeshId test as nested if/else instead of the else-if chain (byte-identical,
+// 93.12 - either spelling is fine); 's32 nY;' declared first instead of after nStep (byte-identical).
+// REMAINING RESIDUAL, and it is now only two things:
+//  (1) the 7th var slot. MEASURED AGAIN this round on the improved body with the dead 'u_long unusedFrame[2]'
+//      directly after the SVECTOR: 93.11% / 1092 bytes / 132 differing lines - frame closes to retail's 0x80, all
+//      ten saves at 0x58..0x7C and BOTH incoming stack args at 0x90/0x94 (a1's spill moves 0x20 -> 0x28, i.e.
+//      the dead array takes 0x20, the lowest slot, exactly as levers j-an-expand-time-slot-is-always-the-lowest
+//      says), and the six spills go +8. So the two ends are 93.12 / 146 lines (frame 8 short, every used offset
+//      right) and 93.11 / 132 lines (frame right, every used offset +8): a score tie, 12 shifted accesses either
+//      way. The hole at 0x50 needs a RELOAD-era pseudo above the six spills; levers j-the-frame-and-the-slot-offsets
+//      + round 563 (address constant) + round 671 (mask constant) + round 616 (one more live value) all measured
+//      that no source shape hands one out. Keep the no-dummy body (higher score, no probe array).
+//  (2) the a1 (nSetIndex) spill position - second instruction here, after the nine saves in retail - and the TAIL
+//      JOIN, where retail holds nY in v0 and pY in a0 and fills the FieldSetRangeByDelta jal delay slot with
+//      'sw v0,0(a0)'; cc1 puts nY in a0, so pY needs a second reload (into t0) for the store and the slot gets a
+//      nop. One register tie at equal instruction count; the same tie as round 723's item (3). No spelling found
+//      for it in four rounds. Preset axis closed (round 671: 2.6.0 91.70, cdk 80.76, -O3 59.21, -G0 byte-identical).
+// Not re-run because the shape is already retail's: the three NCLIP tests, all eight switch arms with their shared
+// tails, the loop tail, the plane-height call and the shared 0x7FFFFFFF block are instruction-identical; most of
+// the 146 differing lines are LABEL/RELOC text (retail prints '<.L8007D5A8+4>', ours '<func_8007D3D4+0x284>', and
+// the switch operand is jtbl_8006FBEC against .rodata).
 /*
 s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex, s32* pYMax) {
     FieldWalkmeshTriangleRecord* pTri;
@@ -2682,8 +2712,8 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     nRef = (out.vx << 16) + ((posZ + movZ) >> 16);
     nPos = ((posX >> 16) << 16) + (posZ >> 16);
     nFlagMask = 0;
-    out.vy = 0;
     out.vz = (pActor->position.vz + pActor->moveModified.vz) >> 16;
+    out.vy = 0;
     if (!((pActor->flags >> (nSetIndex + 3)) & 1)) {
         nFlagMask = -(g_FieldPartyMoveInProgress < 1);
     }
@@ -2775,6 +2805,8 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007D3D4);
+
+
 
 
 
