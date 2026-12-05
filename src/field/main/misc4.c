@@ -1409,6 +1409,30 @@ extern Quad D_800B0FEC[];
 // ADE70+7+i*8 to the stack. Not a spelling: parted on bytes, so any retry must
 // reach 560 / 140, and every objdiff-preferred body here is 500/125, 600/150 or
 // 608/152.
+// Round 693 (redo, re-measured 77.28 / 568 / 142; retail 560 / 140, frame 0x58 vs 0x50).
+// m2c_draft re-run: same body, and it confirms retail stores vy = 0 FIRST per vertex
+// and that the block move walks a FRESH pseudo ("var_a2 = var_s1"); nothing new.
+// Five new measurements, all the same wall one link further:
+// (1) "u_char* pUV = &D_800ADE70[i * 8]; u_char* pUVLast = pUV + 7" with pUV[0..6] and
+//     pUVLast[0] for the eighth argument -> 78.04 / 500 / 125, byte-identical to the
+//     single-pUV spelling: cse folds pUVLast into pUV, so retail's second ADE70 giv
+//     (fp = ADE70+7+8i) never comes back and 15 instructions go missing.
+// (2) "POLY_FT4 tmp; tmp = pPoly[0]; pPoly[1] = tmp;" -> 65.12 / 644 / 161: the
+//     temporary defeats expand_block_move's quota loop, so no.
+// (3) "do { } while (0);" after SetPolyFT4 -> 76.89 / 576 / 144.
+// (4) the same barrier BETWEEN the vertex stores and setRGB0 -> 80.72 / 572 / 143,
+//     the highest percentage any retail-shaped body has reached (rounds 596/636/651
+//     called 77.28 the ceiling). Mechanism: the combine chain re-bases on the LAST
+//     store, "addiu s1,s2,46" (quad+0x2E == pPoly->clut), so all twelve vertex stores
+//     become NEGATIVE displacements off it and ADE70+7 still spills ("sw t0,40(sp)").
+//     A barrier can move which address the one chain is based on; it cannot split the
+//     chain into retail's two givs (quad for the vertices, quad+0x20 for the poly).
+//     Parked body stays the 77.28 one: 572/143 can never link, and quad+0x2E is not
+//     an address retail keeps in a register.
+// (5) preset: gcc-2.7.2-cdk with -G0 is 71.57, identical to cdk at -G8, so the
+//     residual is not address formation (2.7.2 -G0 and 2.6.0 are byte-identical too).
+INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007A5C4);
+
 /*
 void func_8007A5C4(void) {
     int i;
@@ -1446,8 +1470,9 @@ void func_8007A5C4(void) {
 
         pPoly[1] = pPoly[0];
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007A5C4);
+}
+*/
+
 
 
 
