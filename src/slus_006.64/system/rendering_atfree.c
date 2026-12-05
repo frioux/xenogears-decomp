@@ -1143,6 +1143,34 @@ s32 SpriteAnimPackageGetFrameCount(u16* pFlags) {
 // work-buffer store (retail re-forms the address through $at, one instruction LONGER than this
 // body's base reuse, which is what balances the flip block's extra nop); and the texY/texHeight
 // hand-out (retail texY=t0 texHeight=a3, this body the reverse).
+// PARK 95.12% (844 bytes = retail's EXACT 211 instructions, 103 differing lines; the round-650 park
+// was 94.71 / 129 lines).
+// FIX THAT LANDED, and it kills the round-496 "closed" verdict: split the depth shift into two
+// statements - `z = depth; z <<= n;` instead of `z = depth << n;`. That raises z's allocno from 7
+// refs to 9 (floor_log2 2 -> 3) and crosses pSpriteData's quotient, so the whole three-way rotation
+// comes out retail's way: -dg order `... 83 87 80 88 81 203`, dispositions 87 in 21 ($s5, z),
+// 80 in 22 ($s6, pSpriteData), 88 in 23 ($s7, i). cc1 folds the copy away, so the count is unchanged
+// (211 insns / 844 bytes). The same dump's key (floor_log2(refs)*refs/live, monotone in the -dg
+// order): 80 = 11 refs / 348 insns = 0.0948, 88 = 7 / 155 = 0.0903, 87 = 7 / 171 = 0.0819; at 9 refs
+// 87 = 3*9/171 = 0.158. So the loser needed a floor_log2 STEP, and a copy that emits nothing is what
+// supplies it - not a shorter live range (which retail's own stream pins).
+// WHAT IS LEFT, all named (103 differing lines):
+//  1. entry block: the loaded word and n are crossed (retail `lw v1,64(s6)` with n in $v0, this body
+//     `lw v0,64(s6)` with n in $v1), and the count chain (`sll v0,a1,2` / `addu v0,v0,a1`) is after
+//     the `lui v1` here and before it in retail. local_alloc tie + reorg.
+//  2. tileX/width crossed on $a2/$a3 (retail tileX=$a2, width=$a3); that is also the `addu` operand
+//     order of edgeX and the `negu` order in the flip block. tileY ($a1) and height ($s2) agree.
+//  3. texY/texHeight crossed (retail texY=$t0, texHeight=$a3; this body the reverse).
+//  4. edgeX and edgeY destinations: retail puts both in $v0, this body both in $v1.
+//  5. the two schedule spots the round-650 note named, still open: the loop head is one SHORT here
+//     (retail's load base coalesces into $s0 - `lui s0 / lw s0,0(s0)` - and the bump re-forms
+//     `lui at,%hi / sw %lo(at)`), the flip block is one OVER (retail puts tileY's `sllv` in the
+//     `lw 0x3C` load slot and `srl 0x4` in the beqz slot; this body leaves a nop and spends the beqz
+//     slot on the sllv). Probed dead in rounds 650/663; they are the pair to close together.
+// Round 670 work order: un-parked, read the whole first diff, re-measured 94.71 / 129 (the note's
+// number, not stale), then the z split -> 95.12 / 103 lines. Next axes worth a run, in this order:
+// the tileX/width pair (2) by the same ref-count trick on `width` (it is an lbu+lb add, so spell it
+// as two statements), then the texY/texHeight pair (3).
 /*
 void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
@@ -1169,7 +1197,8 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     s32 edgeY;
 
     n = (pSpriteData->field_0x40 >> 8) & 0x1F;
-    z = depth << n;
+    z = depth;
+    z <<= n;
     count = (pSpriteData->field_0x40 >> 2) & 0x3F;
     pFrameData = pSpriteData->pBase->pCurRenderFramesData;
     if ((u8*)g_GfxCurWorkBuffer + count * sizeof(POLY_FT4) >= (u8*)g_GfxCurWorkBufferEnd) {
@@ -1287,6 +1316,8 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE88);
+
+
 
 
 
