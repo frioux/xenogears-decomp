@@ -1677,40 +1677,37 @@ typedef struct {
     u8 tag;
 } BattleTagArg;
 
-// 98.74% - 1144 bytes / 286 insns = retail's EXACT size, so this body can link (the round-459..612 park read 95.94% at the same size).
-//    Ported the STRUCTURE from the lib_gear sibling func_801DF0B4 (same 286-insn body, parked
-//    there at 98.74%): tag test on the QUEUED block first, BattleAllocBlock as the NULL else, one
-//    shared 'if (pBlock != NULL) INIT else FREE' after it, the tag-0xFF and rot/pos-equal edges
-//    both going to a label below the FREE block. That plus retail's init store order
-//    (inUse, flags, opcode, tag) took it from 95.94% / 288 insns to 98.74% / 286.
-//    RESIDUAL (6 sites, 12 differing lines, NOTHING else differs): retail re-loads the three
-//    stack arguments narrow at the store - lbu 0x8C(sp) flags, lbu 0x90(sp) tag, lhu 0x10(sp)
-//    frames - and we reload them wide (lw). Measured this round: u8/u16 casts on the
-//    assignments change NOTHING (98.74%), and levers.md j-a-narrow-stack-argument's route
-//    ('*(u8*)&blockFlags') does reach retail's widths (lbu 132(sp) / lbu 136(sp) / lhu 124(sp))
-//    but taking the address re-lays the frame to 0x70 with the args at 0x80/0x84/0x88 and the
-//    body at 1136 bytes / 284 insns / 94.59% - the identical number lib_gear measured. So the
-//    width is the promotion of the three spilled pseudos, unreachable from source; keep u32.
-//    No permuter run (brief gates it on 99%+, and a mem-operand width is not a permuter edit).
-// 99.16% - 1144 bytes / 286 insns = retail's EXACT size, 8 differing lines, two sites.
-// R664 PORT APPLIED (this is the battle twin of lib_gear func_801DF0B4): the 7th parameter (tag) is the
-// 1-byte struct BattleTagArg, not u32 - a byte SCALAR parm gets a pseudo cc1 hoists and spills (lw),
-// a 1-byte aggregate stays in memory and is read in place. 98.74 -> 99.16, 12 -> 8 lines, no other change.
-// REMAINING 8 lines, two sites, both 'narrow read of a value that lives in the stack wide':
-// (a) lbu t0,140(sp) x2 for 'pBlock->flags = blockFlags' - the 6th parm cannot be the same 1-byte struct:
-//     its own statement is a WORD read-modify-write of the slot (lw/andi 0x1/sw at 140(sp)), i.e. SImode MEM
-//     (levers.md j-a-byte-store-of-a-spilled-parameter-reloads-wide).
-// (b) lhu t0,16(sp) x2 for 'pBlock->endFrame = frames' - 0x10 is written sw twice (the a3 home store and
-//     the 'frames = 1' store) and read lhu (levers.md e-a-slot-written-word-and-read-halfword).
-// MEASURED THIS ROUND, do not redo: (1) a u8 local per arm ('flagsByte = blockFlags; pBlock->flags =
-// flagsByte;') is copy-propagated away - byte-identical 1144/286, 99.16; (2) declaring the 6th parm as a
-// 4-byte UNION { u32 word; u8 byte; } gives the right word RMW and the right frame but the byte read is
-// still lw (cc1 does not fold (subreg:QI (mem:SI)) into mem:QI); (3) declaring the 4th parm as a 2-byte
-// struct gives the right lhu read but an 'sra a3,0x10 / sh a3,16(sp) / lhu' entry and a 'sh 1,16(sp)'
-// for 'frames = 1' where retail stores sw and tests a3 - 288 insns / 1152 bytes / 97.93. So the slot is
-// written SImode and read narrow: the narrow operand is a genuine mem:QI/mem:HI the source cannot name
-// except by taking the address, which re-lays the frame (94.59, measured twice on both twins).
-// No permuter run: the residual is a mem-operand width, which is not a permuter edit.
+// 99.16% - 1144 bytes / 286 insns = retail's EXACT size, so this body can link. PARKED: the 8
+// remaining differing lines are TWO sites, both a reload of a spilled pseudo that retail NARROWED and we
+// widen, and neither is reachable from source (permuter run 3 min / 1218 iterations from this body = NONE,
+// base = best).
+// (a) `lbu t0,0x8C(sp)` x2 vs our `lw` for `pBlock->flags = blockFlags` (6th parm): retail's byte store
+//     carried `(subreg:QI (mem:SI 0x8C))` and reload narrowed it to a byte-0 read of the arg home. The
+//     same param must ALSO be SImode MEM, because retail masks in place with `lw/andi 0x1/sw 0x8C(sp)`.
+// (b) `lhu t0,0x10(sp)` x2 vs our `lw` for `pBlock->endFrame = frames` (4th parm, spilled at 0x10 by
+//     `sw a3` + `sw 1`): retail narrowed a `(subreg:HI (reg:SI))` reload to the HIGH half of the slot;
+//     we widen-load and store the low half.
+// MEASURED THIS ROUND, do not redo:
+//   (1) 6th parm as the 1-byte BattleTagArg aggregate (`blockFlags.tag &= 1`) gives retail's `lbu 0x8C`
+//       but turns the entry mask into `lbu/andi/sb 0x8C` - still 99.16%, i.e. the two sites trade.
+//   (2) try_flags on this function: 2.6.0/unit flags 99.16, 2.7.2 98.74, 2.7.2-cdk 92.62 - and the
+//       unit's matched functions break under 2.7.2 (BattleUpdateSpriteTransforms 99.81), so no preset.
+// R664 PORT (this is the battle twin of lib_gear func_801DF0B4): the 7th parameter (tag) is the 1-byte
+// struct BattleTagArg, not u32 - a byte SCALAR parm gets a pseudo cc1 hoists and spills (lw), a 1-byte
+// aggregate stays in memory and is read in place. 98.74 -> 99.16, 12 -> 8 lines, no other change.
+// EARLIER PARK NOTES (kept: 95.94/98.74 history, 12-line residual, address-of the params measured at
+// 94.59% with the frame re-laid to 0x70, u8 local copy-propagated away, 4-byte union param read lw):
+//    Ported the STRUCTURE from the lib_gear sibling func_801DF0B4 (same 286-insn body): tag test on the
+//    QUEUED block first, BattleAllocBlock as the NULL else, one shared 'if (pBlock != NULL) INIT else FREE'
+//    after it, the tag-0xFF and rot/pos-equal edges both going to a label below the FREE block, plus
+//    retail's init store order (inUse, flags, opcode, tag) - 95.94% / 288 insns -> 98.74% / 286.
+//    '*(u8*)&blockFlags' does reach retail's widths (lbu 132(sp) / lbu 136(sp) / lhu 124(sp)) but taking
+//    the address re-lays the frame to 0x70 with the args at 0x80/0x84/0x88, 1136 bytes / 284 / 94.59%.
+//    6th parm written as a 4-byte UNION { u32 word; u8 byte; } keeps the word RMW and the frame but the
+//    byte read is still lw. 4th parm as a 2-byte struct gives the lhu read but 'sra a3,0x10 / sh a3,16(sp)'
+//    entries and 288 / 1152 / 97.93.
+// levers.md: j-a-byte-store-of-a-spilled-parameter-reloads-wide (round-664 counter-case does not extend
+// to a slot retail itself accesses wide) and e-a-slot-written-word-and-read-halfword.
 /*
 s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u32 frames,
                   u32 absolute, u32 blockFlags, BattleTagArg tagArg) {
@@ -1850,9 +1847,9 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
     posDone:;
     }
     return numSprites;
-}*/
+}
+*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A1CF4);
-
 
 
 
