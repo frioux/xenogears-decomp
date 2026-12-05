@@ -114,79 +114,14 @@ void MenuLoadUnkDE0Strings(void) {
     }
 }
 
-/* 95.67% under this unit's XenoMenu260 (gcc 2.6.0): 1288 vs retail 1296 bytes, 322 vs
-   324 insns. Written from the .s this round; there was no earlier park. gcc-2.7.2 scores
-   94.37 on this body, so the unit preset is right (2.6.0 wins).
-   Body shape is settled and every call, constant and store matches: the whole loop shell
-   (MenuTweenCharacterWindows / func_801E86C8 / MenuBeginCardOperation / the subMenuChoice
-   block / the four-case switch on g_Menu->input / the tail) is retail's, from the proven
-   neighbour MenuRunCharacterDressingRoomLoop in misc10.c and the misc9/misc1 loops.
-   GETTING HERE, each measured: `(MenuBeginCardOperation() & 0xFF) != 0` (the mask is what
-   retail has; the bare call is one insn short), the `choice = 7; if (overlay != 2) choice
-   = 0;` argument instead of a ternary (the ternary folds branchless into
-   xori/sltiu/negu/andi, +4 insns), `switch` on g_MenuOverlayIndex rather than if/else
-   (322 vs 319 insns; the if/else form tests 2 first like retail but drops retail's range
-   test), and g_Menu->subMenuChoice/subMenuPrevChoice/input named from menu.h.
-   RESIDUAL 1, the only instruction-count difference: retail holds the constant 2 in $s5
-   (`ori s5,zero,0x2` in the loop preheader, used three times inside the loop: the
-   g_MenuOverlayIndex switch test, the MenuSetSubMenuChoicePrims argument and the case-4
-   test), and that is exactly its 8th callee-saved save/restore pair and its 0x48 frame.
-   This body rematerialises `li v0,0x2` at each of the three sites and so has a 0x40 frame.
-   RESIDUAL 2, the switch tree: retail's tree for case values {0,2} is
-   `beq x,s5 -> case2; slti v0,x,3; beqz -> end; bnez x -> end; [case 0]` (the 2 is the
-   ROOT, the 0 sits in a range-checked subtree). This body gets the mirror image with the
-   0 as the root and no range test: `beqz x -> case0; li v0,2; beq x,v0 -> case2; j end`.
-   Same instruction count (4 vs 4), different tree. Measured and NO help: source case
-   order (0-first and 2-first both give the 0 root), an explicit `default: break;`, and an
-   explicit empty `case 1: break;` (which makes gcc 328 insns at 95.02). gcc 2.6 sorts the
-   case list, so the root is not source-order controlled; the neighbour switch on
-   g_Menu->input (cases 1,3,4,5) DOES get retail's slti tree in this body, so the tree
-   method is reachable, just not for two cases. If RESIDUAL 2 is solved, RESIDUAL 1
-   (the $s5 constant) is likely to follow, since the constant is CSEd across the loop once
-   the tree uses a register compare.
-   RESIDUAL 3: ~140 register-name-only lines (the whole s0..s7 assignment shifts by one
-   because of the missing $s5), including result in $s4 here vs $s1 in retail. Moving the
-   `s32 result;` declaration to the top of the local list does not change it (95.67 either
-   way), so it is the allocator's priority sort, not declaration order.
-   MISC: the `lhu 0x4FE4` in the tail means retail reads menuUnk2->cardStatus[] as one
-   halfword; this body's two separate u8 compares emit the same lhu, so the cardStatus
-   test is fine as written.
-   ROUND 429 RE-MEASURE (redo lane): unparked, recompiled and re-scored 95.67% / 322 vs
-   324 insns, so this park is not stale and the body does compile.
-   THE ROUND-406 HYPOTHESIS ABOVE IS BACKWARDS: the switch tree is not what unblocks the
-   $s5 constant, the constant is what unblocks the tree, and the choice site blocks it.
-   Retail's three in-loop uses of 2 are ALL register compares (switch root `beq v1,s5`,
-   `beq v0,s5` at the choice site, `beq v0,s5` at the case-4 test); this body can only
-   produce two, because the choice site folds to arithmetic. Measured this round, all
-   four giving the SAME code and 95.67: the live `choice = 7; if (overlay != 2) choice =
-   0;`, `if (overlay == 2) choice = 7; else choice = 0;`, the ternary passed straight to
-   the call (`MenuSetSubMenuChoicePrims(overlay == 2 ? 7 : 0)`), and a `u_char choice`
-   (that one also adds a surplus `andi a0,a0,0x7`). cc1 2.6.0 always emits
-   `xori a0,a0,0x2; sltiu a0,a0,1; negu a0,a0; andi a0,a0,0x7` (= 7 & -(x == 2)), so
-   the constant 2 survives into one insn and loop.c sees only two `li 2` in the loop;
-   retail had three, which is exactly the break-even for hoisting a constant into a
-   callee-saved register (preheader ori + save + restore). That missing hoist is the
-   missing save/restore pair (0x48 vs 0x40 frame) and the ~140-line register shift.
-   PRESET RE-SCREENED on this body: -O3 82.35, 2.7.2-cdk -G0 78.56, 2.7.2-cdk -G8
-   compile-failed, so XenoMenu260 stays. Lever recorded in levers.md.
-   CODE SHAPE / meaning, for the naming pass: this is the menu's sub-menu (item row)
-   screen loop: it resets the soft-reset flag and the sub-menu choice on entry, builds the
-   prim buffer and cell prim blocks once (firstRun), starts the card read with
-   MenuBeginCardOperation, then per frame rebuilds the row quad vertices when the choice
-   changed, dispatches g_Menu->input (1 up, 3 down, 4 confirm, 5 cancel) and tears the
-   panel down on exit. Returns whether the screen completed normally.
-*/
-// PARK 99.98 percent (1296 bytes = retail's exact size, 324 = 324 insns), round 660 redo lane, XenoMenu260 (gcc 2.6.0): up from 99.65, and the CALLEE-SAVED HAND-OUT IS NOW RETAIL'S. ONE differing instruction left: the byte store at 0x338 inside the 'overlay == 0 && shop == 0' block is 'sb s0,824' here against retail's 'sb s1,824' (2 differing diff lines, everything else identical).
-// THE FIX (port it, it is 3 lines): the block-boundary lever, found by the permuter on the third run and confirmed by hand - wrapping the 'if (g_MenuOverlayIndex != 0) result = 0;' inside the MenuBeginCardOperation block in a 'do { } while (0);' barrier. That alone moved result from $s4 to $s1 and gave every allocno retail's register (s0 active, s1 result, s2 the loop's const 1, s3 stringSet, s4 firstRun, s5 const 2). The allocno priorities from cc1 -dl -dg are unchanged (active 13 refs / 155 insns, loop const 1 = 9 / 282, stringSet 7 / 155, firstRun 5 / 133, result 7 / 191, const 2 7 / 284); the barrier changes the block CFG the priority order is computed from, which is why every earlier spelling-only attempt at the rotation failed.
-// REMAINING, measured this round: the store's value register. cse turns the constant 1 in that byte store into a store from a register known to hold 1, and picks the first QI-mode one, which is 'active' ($s0); retail's store reads $s1 (result's allocno). Dead spellings on the 99.98 body (each re-measured, all still 'sb s0,824'): '= result', '= (u_char)result', '= active', '= firstRun', '= result & 0xFF', and the un-barriered '= 1'. A 'do { } while (0);' AROUND the whole overlay/shop block moves the stores into $v0/$v1 and breaks the hand-out (measured). Since result is REG_EQUAL 1 at that point in this body, no C spelling makes cse prefer it over the QI 'active' pseudo; the next thing to try is a body where result is NOT statically 1 there, or a read of result that keeps the SI allocno live into the store.
-// Later lane, do not redo: lever.py 'two-leaf switch roots at its lower value' is why the stringSet switch has 'case 3: break;' (three case nodes, empty third arm) - that is required and measured. The 'do { } while (0);' text below is the barrier that produced 99.98 and must stay. A parked body must not contain the two-character sequence star-slash; the offsets in this note are written as 0x338 for that reason.
-
-/*
+/* The empty `case 3` and the `do { } while (0)` in the MenuBeginCardOperation arm are
+   load-bearing: they are what gcc 2.6.0 needs to reproduce retail's switch tree and its
+   callee-saved hand-out. */
 s32 func_801D9F98(s32 arg0, s32 arg1) {
     u8 active;
     u8 firstRun;
     s32 stringSet;
-    s32 result;
+    u_char result;
 
     active = 1;
     firstRun = 1;
@@ -195,7 +130,7 @@ s32 func_801D9F98(s32 arg0, s32 arg1) {
     g_MenuSoftResetEnabled = 0;
     g_Menu->subMenuChoice = 2;
     if (g_MenuOverlayIndex == 0 && g_ShopIndex == 0) {
-        g_Menu->subMenuChoice = 1;
+        g_Menu->subMenuChoice = result;
     }
     g_Menu->subMenuPrevChoice = 0xFF;
     MenuLoadUnkDE0Strings();
@@ -300,8 +235,8 @@ s32 func_801D9F98(s32 arg0, s32 arg1) {
     MenuClearBytes(6, g_Menu->pManager->shouldRenderStringsDE0);
     MenuCloseCardEvents();
     return result;
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc8_r2", func_801D9F98);
+}
+
 
 
 
