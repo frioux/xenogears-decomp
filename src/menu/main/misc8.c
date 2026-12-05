@@ -705,6 +705,21 @@ void MenuDrawStatTable(s32 arg0, u_char arg1, s32 arg2, s32 arg3) {
 // a do-while barrier between the split init and the loop (identical), the two table bases as source pointer locals
 // (95.80 / 2148 / 537), u_char rowGroup (identical), -O1/-O3, 2.7.2, 2.7.2-cdk, and a 4-minute permuter run.
 // Below 99% there is no permuter run, so the next lane should re-measure once, read this note, and leave.
+// ROUND 697: re-measured un-parked as stored -> 98.93% / 2140 / 535 (retail 2144 / 536), 111 differing lines, so the
+// note above is current. The one-instruction deficit and the register rotation are now NAMED from the retail stream at
+// 0x14040: retail's preheader emits NO invariant before the loop-entry test - the stream is `lw t0,0x20(sp)` (rowCount),
+// then a load-delay `nop`, then `beqz t0` with the HeapAlloc result `addu s2,v0,zero` in the branch's delay slot, and the
+// WHOLE invariant group follows the branch (andi s7,s4,0xff / andi s1,s1,0xff / the two table bases / `sw s1,0x50(sp)` /
+// `addu s1,zero,zero` for i / `lw s4,0x40(sp)` for the cursor). Ours lands the cursor's `lw s7,0x40(sp)` before the test,
+// reorg pushes the beqz past it to fill the load-delay slot, and that is exactly the missing nop; every other insn of the
+// 535 is retail's. Slot 0x40(sp) is pExtraIds (stored at 0x13F40 from the character pointer and at 0x14030 from the
+// panel's), so the early load is `pExtraId = pExtraIds`, nothing else. Consequence for the rotation: retail's cursor takes
+// $s4 - arg1's ENTRY register, free exactly because `andi s7,s4,0xff` moved the mask to $s7 - and only gets its load at
+// the end of the preheader, whereas ours allocates the cursor LAST ($s7) and the other three $s6/$s5/$s4. So the five
+// s-registers are NOT an independent puzzle: both residuals are one fact, the position of the cursor's init relative to
+// the loop-entry branch, i.e. the cursor's allocno priority/live range, and a body cannot reach it while the guard is a
+// plain `i < rowCount` test - the invariant group has to belong to the loop-head block. Next lane: attack that, not the
+// register names (all the register-name spellings above were measured dead).
 /*
 void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     s32 rowCount;
@@ -827,6 +842,8 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     HeapFree(pHeap);
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc8", func_801D8EA4);
+
+
 
 
 
