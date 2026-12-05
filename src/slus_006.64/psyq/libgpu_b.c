@@ -40,7 +40,7 @@ extern u_long *g_GpuDmaDpcr;
 extern u_char g_GpuOpcodeShadow[]; // one byte per GP0 command
 
 extern void func_8004668C(u_long *p, int x, int y, int w);
-extern void func_80046EFC(void);
+extern void GpuStartTimeout(void);
 extern int func_80046F30(void);
 extern u_long func_80045A34(s16 x, s16 y);
 extern u_long func_80045B00(s16 x, s16 y);
@@ -536,7 +536,7 @@ int GpuSendOrderedTable(u_long *ot, int n) {
     *g_GpuDma6Madr = (u_long)&ot[n - 1];
     *g_GpuDma6Bcr = n;
     *g_GpuDma6Chcr = 0x11000002;
-    func_80046EFC();
+    GpuStartTimeout();
     while (*g_GpuDma6Chcr & 0x1000000) {
         if (func_80046F30())
             return -1;
@@ -605,7 +605,7 @@ int GpuLoadImageByDma(RECT *rect, u_long *p) {
     int rest;
     int mode;
 
-    func_80046EFC();
+    GpuStartTimeout();
     mode = 0;
     rect->w = rect->w < 0 ? 0 : (rect->w > g_GpuScreenWidth ? g_GpuScreenWidth : rect->w);
     rect->h = rect->h < 0 ? 0 : (rect->h > g_GpuScreenHeight ? g_GpuScreenHeight : rect->h);
@@ -646,7 +646,7 @@ int GpuStoreImageByDma(RECT *rect, u_long *p) {
     int blocks;
     int rest;
 
-    func_80046EFC();
+    GpuStartTimeout();
     rect->w = rect->w < 0 ? 0 : (rect->w > g_GpuScreenWidth ? g_GpuScreenWidth : rect->w);
     rect->h = rect->h < 0 ? 0 : (rect->h > g_GpuScreenHeight ? g_GpuScreenHeight : rect->h);
     total = rect->w * rect->h + 1;

@@ -14,10 +14,10 @@ extern volatile long* g_pInterruptStatusRegister;
 extern volatile Counter* g_pRCounters;
 extern volatile long g_InterruptStatusMasks[4];
 
-extern long D_80056414;
-extern u_char *D_80056418;
+extern long g_InitPadFlag;
+extern u_char *g_pJoyDataRegister;
 extern u_long *D_8005641C;
-extern u_long D_8005A200;
+extern u_long g_PadIntrEntry;
 extern u_long D_8005A204;
 extern u_long D_8005A208;
 extern u_long D_8005A20C;
@@ -129,11 +129,11 @@ long ResetRCnt(long spec) {
 }
 
 void SetInitPadFlag(long value) {
-    D_80056414 = value;
+    g_InitPadFlag = value;
 }
 
 long ReadInitPadFlag(void) {
-    return D_80056414;
+    return g_InitPadFlag;
 }
 
 long PAD_init(char *buf1, long len1, char *buf2, long len2) {
@@ -145,7 +145,7 @@ long PAD_init(char *buf1, long len1, char *buf2, long len2) {
     func_8004092C();
     func_80040ABC(buf1, len1, buf2, len2);
     func_80040BA4();
-    D_80056414 = 1;
+    g_InitPadFlag = 1;
     return 1;
 }
 
@@ -158,7 +158,7 @@ long InitPAD(char *buf1, long len1, char *buf2, long len2) {
     func_8004092C();
     InitPAD2(buf1, len1, buf2, len2);
     func_80040BA4();
-    D_80056414 = 1;
+    g_InitPadFlag = 1;
     return 1;
 }
 
@@ -172,7 +172,7 @@ void StopPAD(void) {
     func_80040B00();
     StopPAD2();
     func_800409AC();
-    D_80056414 = 0;
+    g_InitPadFlag = 0;
 }
 
 int func_8004092C(void) {
@@ -183,7 +183,7 @@ int func_8004092C(void) {
     pEntry = &D_8005A204;
     pEntry[0] = (u_long)func_800409E4;
     D_8005A208 = (u_long)func_80040A4C;
-    D_8005A200 = 0;
+    g_PadIntrEntry = 0;
     D_8005A20C = 0;
     SysDeqIntRP(1, pEntry - 1);
     SysEnqIntRP(1, pEntry - 1);
@@ -193,7 +193,7 @@ int func_8004092C(void) {
 
 int func_800409AC(void) {
     EnterCriticalSection();
-    SysDeqIntRP(1, &D_8005A200);
+    SysDeqIntRP(1, &g_PadIntrEntry);
     ExitCriticalSection();
     return 1;
 }
@@ -202,7 +202,7 @@ int func_800409E4(void) {
     volatile int nDelay;
     s32 pad[2]; // unused: reproduces the original's 0x8-byte frame
 
-    *(u_short*)(D_80056418 + 0xA) = 0;
+    *(u_short*)(g_pJoyDataRegister + 0xA) = 0;
     for (nDelay = 10; --nDelay != -1;)
         ;
     return 0;

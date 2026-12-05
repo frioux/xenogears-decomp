@@ -73,10 +73,10 @@ extern u_int D_80056950[];     // draw-mode table: clip width/height per mode
 extern u_int D_80056964[];     // draw-mode table: VRAM height per mode
 
 extern void GPU_cw(u_long value);
-extern u_char func_80046C58(int mode);
+extern u_char GpuResetGraph(int mode);
 extern void SetDrawEnvAligned(DR_ENV *pDrEnv, DRAWENV *pEnv);
 extern u_long func_80045C94(RECT *p);
-extern void func_80047178(void *p, int value, int n);
+extern void GpuMemset(void *p, int value, int n);
 extern int DMACallback(int id, void (*pCallbackFn)());
 
 DRAWENV* SetDefDrawEnv(DRAWENV* env, int x, int y, int w, int h) {
@@ -355,16 +355,16 @@ int ResetGraph(int mode) {
         printf(D_8001908C, &g_GpuSysFuncsTable, &g_GraphType);
     case 5:
         pLevel = &g_GraphType;
-        func_80047178(pLevel, 0, 0x80);
+        GpuMemset(pLevel, 0, 0x80);
         ResetCallback();
         GPU_cw((u_long)g_GpuSysFuncs & 0xFFFFFF);
-        nMode = func_80046C58(mode);
+        nMode = GpuResetGraph(mode);
         *pLevel = nMode;
         g_GraphQue = 1;
         g_GpuScreenWidth = *(pWidth = &D_80056950[nMode]);
         g_GpuScreenHeight = *(pHeight = &D_80056964[nMode]);
-        func_80047178(pLevel + 0x10, -1, sizeof(DRAWENV));
-        func_80047178(pLevel + 0x6C, -1, sizeof(DISPENV));
+        GpuMemset(pLevel + 0x10, -1, sizeof(DRAWENV));
+        GpuMemset(pLevel + 0x6C, -1, sizeof(DISPENV));
         return *pLevel;
     default:
         if (g_GraphDebugLevel >= 2)
@@ -455,7 +455,7 @@ void SetDispMask(int mask) {
 
     // 0x6A past the debug level is g_GpuDispEnv; the original reaches it from here
     if (mask == 0)
-        func_80047178(pLevel + 0x6A, -1, sizeof(DISPENV));
+        GpuMemset(pLevel + 0x6A, -1, sizeof(DISPENV));
 
     g_GpuSysFuncs->unk10(mask ? 0x03000000 : 0x03000001);
 }

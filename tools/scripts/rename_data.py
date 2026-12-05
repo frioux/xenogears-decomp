@@ -70,7 +70,9 @@ def main():
         why = None
         if not re.fullmatch(r"D_[0-9A-F]{8}", old):
             why = "old name is not D_<addr>"
-        elif not re.fullmatch(r"g_[A-Z]\w*", new):
+        elif not re.fullmatch(r"g_[A-Z]\w*", new) and not re.fullmatch(r"g_p[A-Z]\w*", new):
+            # g_pX is the repo's spelling for a global that IS a pointer
+            # (libapi.c's g_pInterruptStatusRegister), so it is a g_Name too.
             why = "'%s' is not a g_Name" % new
         elif not users:
             why = "no C uses it"

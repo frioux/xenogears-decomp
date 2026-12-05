@@ -25,8 +25,8 @@ extern volatile u_long g_GpuQueueHead;
 extern u_long g_GpuSavedIntrMask;
 
 extern int func_8004696C(void);
-extern int func_8004709C(u_long mode);
-extern void func_80047178(void *p, int value, int n);
+extern int GpuDetectGraphType(u_long mode);
+extern void GpuMemset(void *p, int value, int n);
 extern int func_80046F30(void);
 
 extern u_char g_GpuOpcodeShadow[];
@@ -80,8 +80,8 @@ extern char g_StrPrimUnsupportedFmt[]; // "unsupported type (%08x)\n"
 
 extern int Vsync(int mode);
 
-extern int func_80047518(u_long *p, TIM_IMAGE *tim);
-extern u_long func_80047638(u_long *tmd, int obj_no, u_long *pPrim, u_long *pVert, u_long *pNorm);
+extern int GpuParseTimHeader(u_long *p, TIM_IMAGE *tim);
+extern u_long GpuParseTmdObject(u_long *tmd, int obj_no, u_long *pPrim, u_long *pVert, u_long *pNorm);
 
 extern int SetIntrMask(int newMask);
 extern int DMACallback(int id, void (*func)());
@@ -96,7 +96,7 @@ extern void SetDQB(long dqb);
 int func_8004668C(void (*pFunc)(u_long *p0, u_long *p1), u_long *p, int n, u_long *arg) {
     int i;
 
-    func_80046EFC();
+    GpuStartTimeout();
 
     while (((g_GpuQueueTail + 1) & 0x3F) == g_GpuQueueHead) {
         if (func_80046F30() != 0)
@@ -212,7 +212,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_c", func_8004696C);
 
 
 
-int func_80046C58(u_long mode) {
+int GpuResetGraph(u_long mode) {
     u_char v;
 
     g_GpuSavedIntrMask = SetIntrMask(0);
@@ -226,8 +226,8 @@ int func_80046C58(u_long mode) {
         *g_GpuDma2Chcr = 0x401;
         *g_GpuDmaDpcr |= 0x800;
         *g_GpuGp1Port = 0;
-        func_80047178(g_GpuOpcodeShadow, 0, 0x100);
-        func_80047178(g_GpuQueueTable, 0, 0x1800);
+        GpuMemset(g_GpuOpcodeShadow, 0, 0x100);
+        GpuMemset(g_GpuQueueTable, 0, 0x1800);
         break;
     case 1:
     case 3:
@@ -241,17 +241,17 @@ int func_80046C58(u_long mode) {
     SetIntrMask(g_GpuSavedIntrMask);
 
     if ((mode & 7) == 0)
-        return func_8004709C(mode);
+        return GpuDetectGraphType(mode);
 
     return 0;
 }
 
 
-int func_80046DB4(int mode) {
+int GpuDrawSync(int mode) {
     u_long n;
 
     if (mode == 0) {
-        func_80046EFC();
+        GpuStartTimeout();
 
         while (g_GpuQueueTail != g_GpuQueueHead) {
             func_8004696C();
@@ -282,7 +282,7 @@ int func_80046DB4(int mode) {
 
 
 
-void func_80046EFC(void) {
+void GpuStartTimeout(void) {
     g_GpuTimeoutDeadline = Vsync(-1) + 0xF0;
     g_GpuTimeoutCount = 0;
 }
@@ -317,7 +317,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_c", func_80046F30);
    g_GpuGp1Port[0] vs a deref at each of the two reads, arg3 staged through a
    local (88.41%), and both declaration orders of the two locals. Round 392 also
    proved the array-extern lever dead here: "extern volatile u_long
-   *g_GpuGp1Port[];" makes the matched func_80046DB4 and func_8004709C fail to
+   *g_GpuGp1Port[];" makes the matched GpuDrawSync and GpuDetectGraphType fail to
    compile ("invalid operands to binary &"), so the shared pointer global must
    stay a scalar.
    Round 419 closed the tie out as an allocator artefact rather than a spelling
@@ -359,7 +359,7 @@ int func_80046F30(void) {
 }
 */
 
-int func_8004709C(u_long mode) {
+int GpuDetectGraphType(u_long mode) {
     *g_GpuGp1Port = 0x10000007;
 
     if ((*g_GpuGp0Port & 0xFFFFFF) != 2) {
@@ -380,7 +380,7 @@ int func_8004709C(u_long mode) {
     return 4;
 }
 
-void func_80047178(void *p, int value, int n) {
+void GpuMemset(void *p, int value, int n) {
     u_char *pByte = p;
 
     while (n-- != 0)
@@ -397,7 +397,7 @@ int OpenTIM(u_long *addr) {
 TIM_IMAGE *ReadTIM(TIM_IMAGE *timimg) {
     int size;
 
-    if ((size = func_80047518(g_GpuCurTIMHandle, timimg)) == -1)
+    if ((size = GpuParseTimHeader(g_GpuCurTIMHandle, timimg)) == -1)
         return 0;
 
     g_GpuCurTIMHandle += size;
@@ -405,7 +405,7 @@ TIM_IMAGE *ReadTIM(TIM_IMAGE *timimg) {
 }
 
 int OpenTMD(u_long *tmd, int obj_no) {
-    return g_TmdPrimCount = func_80047638(tmd, obj_no, &g_TmdPrimBase, &g_TmdVertBase, &g_TmdNormBase);
+    return g_TmdPrimCount = GpuParseTmdObject(tmd, obj_no, &g_TmdPrimBase, &g_TmdVertBase, &g_TmdNormBase);
 }
 
 /* One 8-byte vertex/normal entry of the TMD data block: x, y, z and a pad. */
@@ -424,7 +424,7 @@ typedef struct {
     /* 0x3 */ u8 pad3;
 } TmdColor; // Size: 0x4
 
-/* A mapped TMD primitive object (0x78 bytes): func_800477D0 fills the header
+/* A mapped TMD primitive object (0x78 bytes): GpuMapTmdPrimitive fills the header
    in 0x0-0x1F from the primitive packet, and the vertices/normals named by
    vertIndex/normIndex are copied out of the data block into verts/norms here. */
 typedef struct {
@@ -450,14 +450,14 @@ typedef union {
     /* 0x00 */ u_short shorts[0x16];
 } TmdPrimPacket;
 
-extern int func_800477D0(TmdPrimPacket *pPrim, TmdPrimObject *pObj);
+extern int GpuMapTmdPrimitive(TmdPrimPacket *pPrim, TmdPrimObject *pObj);
 
 TmdPrimObject *func_8004726C(TmdPrimObject *pObj) {
     TmdVector *pVert;
     TmdVector *pNorm;
     int size;
 
-    if ((size = func_800477D0((TmdPrimPacket *)g_TmdPrimBase, pObj)) < 0)
+    if ((size = GpuMapTmdPrimitive((TmdPrimPacket *)g_TmdPrimBase, pObj)) < 0)
         return 0;
 
     pVert = (TmdVector *)g_TmdVertBase;
@@ -498,7 +498,7 @@ TmdPrimObject *func_8004726C(TmdPrimObject *pObj) {
     return pObj;
 }
 
-int func_80047518(u_long *p, TIM_IMAGE *tim) {
+int GpuParseTimHeader(u_long *p, TIM_IMAGE *tim) {
     int clutSize;
     int size;
 
@@ -542,7 +542,7 @@ typedef struct {
     /* 0x18 */ u_long scale;
 } TmdObj; // Size: 0x1C
 
-u_long func_80047638(u_long *tmd, int obj_no, u_long *pPrim, u_long *pVert, u_long *pNorm) {
+u_long GpuParseTmdObject(u_long *tmd, int obj_no, u_long *pPrim, u_long *pVert, u_long *pNorm) {
     TmdObj *pObj = (TmdObj *)((u_char *)tmd + 0xC);
 
     if (GetGraphDebug() == 2)
@@ -566,7 +566,7 @@ u_long func_80047638(u_long *tmd, int obj_no, u_long *pPrim, u_long *pVert, u_lo
 /* Map one TMD primitive packet into pObj: the packet id word names the
    primitive type, each arm copies that type's parameters into the object
    header and returns the packet's size in bytes. */
-int func_800477D0(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
+int GpuMapTmdPrimitive(TmdPrimPacket *pPrim, TmdPrimObject *pObj) {
     u_long type;
 
     memset(pObj, 0, sizeof(*pObj));
