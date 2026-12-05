@@ -885,6 +885,24 @@ extern s32 g_FieldTextRenderPrimBlocks;
    already sets flag_schedule_insns at -O2 (lever
    c-a-second-loads-position-inside-a-block-is-not-source-order, round 461) - so
    retail had the same two schedulers and the position is RTL, not scheduling.
+   Round 681 (redo lane): un-parked and re-measured LIVE, unchanged - 97.89% at
+   retail's exact 1520 bytes / 380 instructions, the only non-relocation row still
+   the displaced li v1,0x280 (retail: 5th insn of the store block, right after
+   li v0,0xff; this body: right after li v0,0x18). Lever c-displaced-li-inside in
+   tools/rounds/levers.md is this function and still reads park, do not permute.
+   Not the relocation-only 99.x class: the sizes match but the def MOVES an
+   instruction, so everything between the two slots shifts and the object bytes
+   genuinely differ - check_bin.sh fails, and the typed-global-spelling escape
+   does not apply. Re-verified this round (not re-tried): all 56 store relocations
+   are base+addend off g_FieldTextGradientTopQuads = 0x800AF788 and map 1:1 onto
+   retail's absolute D_800AF78E form, which is why those diff rows are free. The
+   round-603 size argument is not airtight, recorded so a future lane does not
+   lean on it: "retail's stream has no spare instruction, so the early ori cannot
+   be an extra source statement" does not rule out a const-valued LOCAL (that
+   local's li IS one of the stores' own materialisations, so no insn is added);
+   the door is closed by the measured fold of a s32 right assigned at the group
+   head, not by the size argument. Nothing new attempted - this shape is the max
+   this cc1 gives under Default.
 /*
 void func_800AC3AC(void) {
     FieldTextRowPrims* pRow;
