@@ -2030,6 +2030,27 @@ extern u8 D_80092864;
 //   - pTpl walking the head group with the tail copies left as subscripts: 86.35% /
 //     1332 / 333. pArchive still lands in $s2, so four refs on the HEAD template's
 //     pointer do not flip the hand-out the way four refs on the TAIL one did.
+// ROUND 673 (park lane): un-parked and re-measured live at 86.50% / 1344 bytes / 336 insns
+//   (retail 1348 / 337) - every number in the notes above still holds, so nothing
+//   there is stale. ONE NEW READING of retail, which closes the last spelling route:
+//   retail's three tail copies are NOT written off a copy-specific base. Their bases
+//   are $s0 = &D[12], then $s2 = &D[10], then $v0 = &D[11], and the source and dest
+//   are addressed off each at NEGATIVE offsets (D[10]=D[8] is 'base(&D[12]) - 0x50,
+//   -0x80'; D[9]=D[8] is 'base(&D[10]) - 0x28, -0x50'; D[11]=D[10] is 'base(&D[11]) + 0').
+//   That is cse.c substituting (live register + constant) for a constant address, so the
+//   tail's base registers follow from WHICH bases are live at that point, not from the
+//   source spelling - which is why every pointer-local spelling measured here (this
+//   note's 86.35/86.20/86.00/85.49/85.46 family) trades the map for instructions and
+//   never both. The concrete difference in that liveness: retail forms &D[12] LATE
+//   ($s0, after the first copy group at 0x86B8C) while ours hoists it into the FIRST
+//   LoadImage delay slot ($s3, 'addiu s3,s1,320'), because this body's &D[12] uses
+//   start at the second group's FieldSoundResetActorEffects arg - so the two bodies
+//   hand CSE different base sets and everything downstream rotates. No spelling in the
+//   body controls that, and the -dg route already measured above (pBar needs 4 refs,
+//   which only pointer-form copies give, and pointer-form copies are 3-5 instructions
+//   SHORT of retail because retail re-forms a base per copy) is the same wall.
+//   Do not re-spell this function: it needs a body whose &D[12] quantity is born after
+//   the first copy group, i.e. a different statement order nothing in the C can express.
 /*
 void func_800868E0(Misc10TextureArchive* pArchive) {
     TIM_IMAGE tim;
@@ -2101,6 +2122,8 @@ void func_800868E0(Misc10TextureArchive* pArchive) {
     LoadImage(&rect, (u_long*)D_80091814);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800868E0);
+
+
 
 
 
