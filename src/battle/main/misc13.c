@@ -421,13 +421,44 @@ extern s32 BattleUpdateFrame(void);
 //    question.
 //    Verified while decoding, do not re-derive: cases 1/9 only decrement, case 3 only clamps (both
 //    jump past the queue store); the arm order in the C must stay 0/5/7/8, 2, 1/9, 3, 10, 11.
+// PARKED 91.40% (1180 bytes / 295 insns; retail 1196 / 299 - 4 SHORT). Round 685.
+//    Measured, from the round-665 88.58 body (four scoring runs, each a new best):
+//    1. THE SIGNED ARMS ARE DIRECT HImode LVALUES, not s32 locals. `hp - pRow[i] > 0` and
+//       `hp = hp - pRow[i]` (pRow an s16 pointer) reproduces retail byte for byte -
+//       `lh,lh,move a1,subu,blez,move a0,subu,sh` - because gcc re-materialises a TRUNCATING
+//       store's operands. The 88.58 body loaded both into s32 locals, which CSEs the two
+//       subtractions into one. Same for case 1/9 (unk4). Unsigned sites read `*(u16 *)&pRow[i]`.
+//       This alone fixed arms 0/5/7/8 AND 1/9 (previously 2 insns short each).
+//    2. THE QUEUE STORE IS REACHED THROUGH ONE LABEL (`goto slotQueued;`), which is what kills
+//       loop.c's `li s7,1` hoist: with the store written in each of the four arms, loop.c keeps
+//       the constant in a saved register and the whole allocation shifts one place. With one
+//       store, `1` is re-formed in the store block exactly as retail does (round 590 measured
+//       the same effect at 71.01; combined with (1) it pays).
+//    3. A `u8 slot; slot = i;` local passed to BattleSlotBitMask/BattleReleaseCharSlot gives gcc
+//       retail's spare saved register (`andi s1,s2,0xff` once per arm, then `move a0,s1`),
+//       and (4) `u = pRow[i] + unkB8` (row first) fixes the addu operand order in case 2.
+//    With those four, the frame (0x58), the saved set and EVERY register role are retail's:
+//    s0 = i*0x170, s1 = slot, s2 = i, s3 = row, s4 = rows-0x138, s5 = rows-0x130, s6 = +0x90
+//    word, s7 = g_BattleCommandRows, fp = arg0*0x48. Arms 0/5/7/8, 1/9, 2 and 3 are now
+//    instruction-identical (including the andi in the bgtz delay slot).
+//    WHERE THE 4 MISSING INSTRUCTIONS ARE: retail leaves `nop` in three delay slots this body
+//    fills (case 2's two pRec/curve tests and case 3) and its tail is TWO blocks,
+//    `.L80085A70: addiu s3,s3,2` then the increments, which cases 1/9 enter PAST with their own
+//    addiu in the jump delay slot; this body has one shared increment block. The id read is one
+//    insn cheaper here too (retail: la v0,ids / addu v0,fp,v0 / addu v0,v0,s2 / lbu; this body
+//    folds i+ofs into the beqz slot and loads through $at). Tried and identical: `ofs + i` vs
+//    `((u8 *)ids + ofs)[i]` vs `g_BattleActorCommandIds[ofs + i]` (all 91.40 / 1180).
+//    ~40 sites still differ only in relocation name (this body spells the per-word addresses
+//    g_BattleSlotEntriesBase + 0/2/4/6/0x90/0x92/0xB8/0xBC/0xD4, retail's reassembled object
+//    names D_800CCD36, D_800CCD38, D_800CCDC4, D_800CCDEC, D_800CCDF0, D_800CCE08 - splat
+//    artifacts, zero bytes). gcc still uses `lui at` for the g_BattleSlotFlag8000Mask
+//    read-modify-write where retail keeps the address in a0 (same insn count).
+//    Not a preset question (2.6.0: 89.34 and it breaks the unit's matched functions; cdk: 58.11).
+/*
 void func_80085618(u8 arg0) {
     s32 i;
     u16 v;
     u32 u;
-    s32 c;
-    s32 a;
-    s32 d;
     s16 *pRow;
     u16 *pRows;
     u16 *pMeter;
@@ -450,7 +481,7 @@ void func_80085618(u8 arg0) {
             g_BattleSlotFlag8000Mask |= BattleSlotBitMask(i);
             continue;
         }
-        switch (*(u8 *)((u8 *)g_BattleActorCommandIds + ofs + i)) {
+        switch (g_BattleActorCommandIds[ofs + i]) {
         case 0:
         case 5:
         case 7:
@@ -484,7 +515,7 @@ void func_80085618(u8 arg0) {
             goto slotQueued;
         case 2:
             if ((pRec[i * 0x1C] != 0) && (g_BattleSlotCurveRunning == 0)) {
-                u = g_BattleSlotEntriesBase[i].unkB8 + *(u16 *)&pRow[i];
+                u = *(u16 *)&pRow[i] + g_BattleSlotEntriesBase[i].unkB8;
                 *(u32 *)(pSlot + i * 0x170 + 0x8F3C) = u;
                 if ((u32)g_BattleSlotEntriesBase[i].unkBC < u) {
                     g_BattleSlotEntriesBase[i].unkB8 = g_BattleSlotEntriesBase[i].unkBC;
@@ -536,7 +567,9 @@ void func_80085618(u8 arg0) {
     slotDone:
         ;
     }
-}
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
+
 
 
 
