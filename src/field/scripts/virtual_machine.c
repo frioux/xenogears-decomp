@@ -692,6 +692,17 @@ typedef struct {
     /* 0x4 */ s32 offsets[1];
 } FieldSpriteDataBlob;
 
+// g_FieldActors and the model/walkmesh/sprite globals that follow it are one contiguous block of
+// field state, which is how retail reaches the sprite blob: as 0xC off the actor table's address.
+typedef struct {
+    /* 0x0 */ FieldActor* volatile actors;
+    /* 0x4 */ void* modelFile;
+    /* 0x8 */ void* walkmesh;
+    /* 0xC */ FieldSpriteDataBlob* spriteData;
+} FieldActorTable;
+
+extern FieldActorTable g_FieldActorTable __asm__("g_FieldActors");
+
 // Builds every actor's sprite from the source its script data selected, swaps the party's
 // riders onto their gear's sprites, then runs each actor's script VM.
 // PARKED at 90.87% (1744 bytes / 436 insns against retail's 1772 / 443, 179 differing lines).
@@ -821,7 +832,7 @@ void func_800A28D4(void) {
     ActorData* pActor;
     FieldSpriteDataBlob* pSpriteDataBlob;
     FieldActor* pFieldActor;
-    FieldActor** ppFieldActors;
+    FieldActorTable* pActorTable;
     void* pAnimFile;
     void* pSwap;
     void* pSpriteData;
@@ -909,10 +920,10 @@ void func_800A28D4(void) {
     } else {
         FieldScriptMemoryWriteU16(0x10, 0x0);
         FieldScriptWritePartyMemberIDs();
-        ppFieldActors = (FieldActor**)&g_FieldActors;
+        pActorTable = &g_FieldActorTable;
 
         for (i = 0; i < g_FieldActiveActorCount; i++) {
-            g_FieldScriptVMCurFieldActor = (FieldActor*)((u8*)*ppFieldActors + i * sizeof(FieldActor));
+            g_FieldScriptVMCurFieldActor = (FieldActor*)((u8*)pActorTable->actors + i * sizeof(FieldActor));
             g_FieldCurActorIndex = i;
             g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
             offset = FieldScriptGetBytecodeOffset(i, 2);
@@ -921,14 +932,14 @@ void func_800A28D4(void) {
                 g_FieldScriptVMCurActor->flags |= 0x4000000;
             }
 
-            g_FieldScriptVMCurFieldActor = (FieldActor*)((u8*)*ppFieldActors + i * sizeof(FieldActor));
+            g_FieldScriptVMCurFieldActor = (FieldActor*)((u8*)pActorTable->actors + i * sizeof(FieldActor));
             g_FieldCurActorIndex = i;
             g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
             g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptGetBytecodeOffset(i, 0);
         }
 
         for (i = 0; i < g_FieldActiveActorCount; i++) {
-            g_FieldScriptVMCurFieldActor = (FieldActor*)((u8*)*ppFieldActors + i * sizeof(FieldActor));
+            g_FieldScriptVMCurFieldActor = (FieldActor*)((u8*)pActorTable->actors + i * sizeof(FieldActor));
             g_FieldCurActorIndex = i;
             g_FieldScriptSpritesBuilt = 0;
             g_FieldScriptVMScriptEndFlag = 0;
@@ -937,7 +948,7 @@ void func_800A28D4(void) {
 
             // The script chose no sprite of its own, so the actor takes the blob's first one.
             if (g_FieldScriptSpritesBuilt == 0) {
-                pSpriteDataBlob = g_FieldSpriteData;
+                pSpriteDataBlob = pActorTable->spriteData;
                 func_80076AC0(i, 0, (void*)(pSpriteDataBlob->offsets[0] + (s32)pSpriteDataBlob), 0, 0, 0x80, 0);
                 g_FieldScriptVMCurActor->flags |= 0x800;
             }
