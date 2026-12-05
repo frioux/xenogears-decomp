@@ -1089,6 +1089,12 @@ void BattleBuildSlotGaugePrims(void) {
 //     link. A bare `do { } while (0)` at the same spot (the barrier alone) is 94.22 / 697 / 177.
 // (c) Nothing above moves the four caller-saved IVs or the three saved constants; rounds 522/583/
 //     601 already established the hand-out is the reverse of the preheader def order and unreachable.
+// ROUND 680 (redo lane): un-parked and re-measured 95.47 percent / 2784 bytes / 696
+//     insns (retail's exact size), 134 differing lines - the same body and number as rounds 522/583/601. One
+//     spelling measured dead on this body: the round-515 init-CHAIN lever, i.e. the two IV inits lifted out of
+//     the for-clause into a statement above it (`actorOff = flagsOff = 0;` then `for (slot = 0; ...)`) = 95.46
+//     / 136 lines, so the in-clause order flagsOff, actorOff stays the best. No new best; residual unchanged:
+//     the qsort-tie hand-out read in 522(3)/601(c).
 /*
 void func_80075938(void) {
     s32 slot;
@@ -1220,6 +1226,8 @@ void func_80075938(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80075938);
+
+
 
 // ROUND 601 (redo lane): un-parked and re-measured 95.47 percent / 2784 bytes / 696 insns =
 // retail's exact size, 134 differing lines (54 diff rows, all but three a register NAME). Two
