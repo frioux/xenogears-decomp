@@ -538,7 +538,9 @@ s32 WorldMapSetActorParams(s32 arg0) {
     g_WorldMapSlots[arg0].red = (u32)D_8009AC60;
     return 1;
 }
+
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_8008390C);
+
 
 
 // Best: 96.48%, 61 insns, 244 bytes = retail's exact size; 8 differing lines.
@@ -638,6 +640,32 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_8008390C);
 // 93.44, 61 insns / 244 bytes, 48 differing lines - the same $a1 family as
 // every other natural-order spelling, so the read's SOURCE POSITION is still
 // the whole-body allocation switch recorded above, not a local fix.
+// Round 696 re-measured the body live (96.48, 244 bytes / 61 insns = retail's
+// exact, same 8 lines) and replaced the round-458 tie argument with this body's
+// own -dl table (one basic block, insns 4..159), which is what closes it:
+//   75 index*0x80 temp   2 refs / 2 insns      -> $a0
+//   76 g_WorldMapSlots   2 refs / 6            -> $v1
+//   77 the 0x960000      4 refs / 28 (55..126) -> $a0   <- retail has $a1
+//   78 position temp    16 refs / 22, dies in 5 -> $v0 (the ONLY allocno
+//      global_alloc saw: ";; 1 regs to allocate: 78", preferences 2)
+//   79 angleZ            2 refs / 5 (135..)    -> $a0 (retail's register too)
+//   80 pActor           17 refs / 39, pointer  -> $v1
+//   95 angleZ<<12        3 refs / 3 (149..)    -> $a0 (retail's sll a0)
+// So $a1 is neither a mirrored pair nor a conflict: local_alloc gives 77 the
+// first register along its order because nothing is live in $a0 across its whole
+// 55..126 range, and the only two pseudos retail could have parked there
+// (angleZ 79 and its shift 95) already hold retail's $a0. Reproducing $a1 needs
+// an occupant retail's own stream does not contain.
+// Two shapes measured this round, both rejected:
+// - an explicit byte-offset local (s32 offset = arg0 * sizeof(WorldMapActor);
+//   pActor = (WorldMapActor *)((u8 *)g_WorldMapSlots + offset);) so the index
+//   temp 75 is its own variable: byte-identical, 96.48.
+// - the angleZ read moved EARLY, straight below the volatile
+//   g_WorldMapViewRotationZ store, so angleZ's range would overlap the
+//   constant's and force the pair apart: 86.62, 61 insns / 244 bytes, 12 lines.
+//   The read does not sink back (a volatile store is a barrier, which is also
+//   why retail's lh can only sit after the g_WorldMapViewRotationZ store at
+//   all) and the constant stays in $a0, so the two residuals are independent.
 /*
 s32 func_8008390C(s32 arg0) {
     WorldMapActor *pActor = &g_WorldMapSlots[arg0];
@@ -684,6 +712,8 @@ s32 func_8008390C(s32 arg0) {
     return 1;
 }
 */
+
+
 
 
 
