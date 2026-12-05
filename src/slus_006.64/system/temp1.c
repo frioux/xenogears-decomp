@@ -831,6 +831,24 @@ extern void func_80024730(AnimTask* pAnimTask);
 // NEXT LANE: only the 0xA8/0xAC block's statement order and the s1/s2 (pSpriteData / savedWorkList
 //   Adds) hand-out are left. Everything that must stay is named above.
 // ROUND 662 park at 90.45% (was 89.50).
+// ROUND 671 re-measure of the ROUND 662 body: 90.45%, 1108 bytes / 277 insns = retail exact, 118
+// differing rows, instruction multiset exact; every row is a caller-saved register NAME.
+// MECHANISM (refined): the field_0x40 read-modify-write ties its AND result to different dying
+// operands - retail `and a0,a0,a1` ties it to the WORD register (a0, from `lw a0,64(s0)`), this
+// body `and $4,$8,$4` ties it to the MASK. That one tie is why mask1 (0xFFFE1FFF) lands in a0 here
+// and a1 in retail, and every later caller-saved hand-out shifts by one: mask2 in a1 (retail a2),
+// -7937 takes a fresh a2 (retail REUSES a1 once mask1 dies at the and), -4/-5 land t2/t1 (retail
+// t1/t0) and the 0x40 word takes t0 (retail a0).
+// MEASURED DEAD this round, best stayed 90.45: the 0x40 store chained through the local
+// (`flags = (...) | (...); pTarget->field_0x40 = flags;`) reads 90.68 percent but has 124 rows -
+// rejected, more rows is worse however objdiff scores it; OR operands swapped so the shift is
+// computed first 87.23 / 124 rows; the flags computation embedded inside the 0xA8 store
+// (pTarget->flags_0xA8 = (... & 0x3FFFFFFF) | ((flags = ...) << 30)) is byte-identical to this body
+// and does not change the A8 block load order; `0xFFFE1FFF & flags` byte-identical (gcc
+// canonicalises commutative operands), so the AND operand order is not a handle.
+// NEXT LANE: the residual is that one tie in local-alloc, and no source text tried here reaches it;
+// the untried direction is the 0xA8 block load order (retail loads tgt A8 first, then src A8, src
+// AC; every spelling tried here keeps src-first), not more 0x40 spellings.
 /*
 SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimPackage) {
     AnimTask* pAnimTask;
@@ -920,6 +938,8 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
     return pTarget;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023B84);
+
+
 
 
 
