@@ -44,9 +44,6 @@
 // 468, 87.56%), where retail forms the row term first and re-forms the symbol for
 // each read.
 #define BATTLE_ACTION_ROW_STRIDE 0x690
-// The first of the four action rows this unit reads (rows 0x25..0x28 of the actor's
-// 42-row block).
-#define BATTLE_ACTION_ROW_FIRST 0x25
 // The commands a slot can be given, one per status condition BattleTryUseSlotCommand
 // gates on it: statusMasks, codes and damage hold one entry each, the menu's cursor
 // walks all of them, and a slot's text index maps to the first of its command codes.

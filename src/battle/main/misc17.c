@@ -16,10 +16,6 @@
 // this wide, and its atlas x is the digit times it.
 #define BATTLE_STATUS_DIGIT_WIDTH 8
 
-// The digit positions of the number BattleDrawSlotStatusDigits draws: it draws one glyph
-// per entry of D_800C3CFA, and an entry that is blank is skipped.
-#define BATTLE_STATUS_DIGIT_COUNT 3
-
 // The cap BattleResolveSlotActionState holds a slot's actionCount at: when the next action
 // would take the counter past it, the increment is undone.
 #define BATTLE_ACTION_COUNT_MAX 65000
@@ -219,9 +215,6 @@ extern u8 g_BattleGearRowValues[];
 #define BATTLE_STATUS_CHARACTER_ROW_FIRST 0x16
 #define BATTLE_STATUS_GEAR_ROW_FIRST 0x15
 
-// The first of the action rows BattleDrawActionRowIcons reads out of the gear table; battle/main/misc16
-// names the same first row of its four.
-#define BATTLE_ACTION_ROW_FIRST 0x25
 
 // The sprite packages BattleBuildSpriteColumn8 draws down one column, each 8 pixels below the last.
 #define BATTLE_SPRITE_COLUMN_PACKAGE_COUNT 8

@@ -44,6 +44,15 @@
 #define BATTLE_SLOT_STATE_CLEARED 0xFF
 // A digit table entry that leaves its position blank.
 #define BATTLE_VALUE_DIGIT_NONE 0xFF
+// The digit positions BattleParseNumberToDigits fills g_BattleValueDigitSpriteIds
+// with, and the number BattleDrawSlotValueDigitColumns draws.
+#define BATTLE_VALUE_DIGIT_COUNT 4
+// The digit positions of the status number BattleDrawSlotStatusDigits draws: one glyph
+// per entry of D_800C3CFA, an entry that is blank is skipped.
+#define BATTLE_STATUS_DIGIT_COUNT 3
+// The first of the action rows the actor's 42-row block holds (rows 0x25..0x28), read
+// by both the action-row tables and the gear table's icon rows.
+#define BATTLE_ACTION_ROW_FIRST 0x25
 // g_BattleActorCharIds holds this in a slot no character occupies.
 #define BATTLE_SLOT_CHARACTER_NONE 0x7F
 // The hp stat's cap: BattleSetSlotConditionActionValue clamps maxHp to it.

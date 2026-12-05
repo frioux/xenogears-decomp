@@ -49,9 +49,6 @@ extern void func_80089580(void);
 #define WORLD_MAP_SPRITE_COUNT 512
 #define WORLD_MAP_SPRITES_PER_GROUP 8
 #define WORLD_MAP_TRAIL_ENTRY_COUNT 256
-// Ring length of g_WorldMapTrail, the per-actor trail buffer the party actor pushes its
-// position and angle into every frame (same define as misc11_c.c).
-#define WORLD_MAP_TRAIL_COUNT 32
 // g_WorldMapSpriteSetIds is a list of sprite set ids closed by this value, so the first
 // id is tested against it before the walk.
 #define WORLD_MAP_SPRITE_SET_ID_END (-1)

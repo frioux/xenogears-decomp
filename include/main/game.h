@@ -24,6 +24,12 @@
 // an angle is a 4096-step turn counter; every sum of angles is wrapped back into it
 #define WORLD_MAP_ANGLE_MASK 0xFFF
 #define WORLD_MAP_TILE_SIZE 2048 // world-position units per tile (a tile is 2048 << 12 in the 12.4 form)
+// Length of g_WorldMapTrail: the ring the per-actor trail buffer is walked in, indexed by
+// the carry-masked g_WorldMapTrailCursor.
+#define WORLD_MAP_TRAIL_COUNT 32
+// Length of the zone entry ring D_8009BE6C: WorldMapQueueZoneEntry wraps the count at it,
+// and the table's entries run exactly up to g_WorldMapStepTriangleIndex.
+#define WORLD_MAP_ZONE_ENTRY_COUNT 32
 #define GEAR_ID_NONE 0xFF
 
 #define MAX_ITEM_QUANTITY 99

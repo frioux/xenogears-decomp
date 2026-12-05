@@ -1,8 +1,6 @@
 #include "common.h"
 #include "main/game.h"
 
-// Ring size of g_WorldMapTrail (misc11_b masks the cursor with 0x1F).
-#define WORLD_MAP_TRAIL_COUNT 32
 
 // World map view of the sprite object SpriteAllocFromAnimFile returns (SpriteData in
 // include/field/actor.h). Only the two fields this unit touches are named: it clears

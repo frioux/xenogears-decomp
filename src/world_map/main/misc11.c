@@ -1,13 +1,7 @@
 #include "common.h"
 #include "main/game.h"
 
-// Length of g_WorldMapTrail: the ring WorldMapModeUpdateActorSlot and WorldMapUpdateActorSlot
-// walk, indexed by the carry-masked g_WorldMapTrailCursor (same define as misc10.c, misc11_c.c).
-#define WORLD_MAP_TRAIL_COUNT 32
 
-// Length of the zone entry ring D_8009BE6C: WorldMapQueueZoneEntry wraps the count at 32, and
-// the table's 32 0x18-byte entries run exactly up to g_WorldMapStepTriangleIndex.
-#define WORLD_MAP_ZONE_ENTRY_COUNT 32
 
 // The state a slot handler hands back as the slot's next state (same defines as misc4.c,
 // misc6.c and misc10.c): WorldMapUpdateSlots runs the update handler every frame while it is

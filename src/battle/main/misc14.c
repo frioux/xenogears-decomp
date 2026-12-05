@@ -13,17 +13,11 @@
 // The status flag bits that get a column sprite: BattleBuildFlaggedSlotSpriteColumn
 // builds one sprite per set bit among the lowest BATTLE_STATUS_ICON_COUNT of them.
 #define BATTLE_STATUS_ICON_COUNT 5
-// The digit positions of the status number BattleBuildGrey80BlendSpriteColumn7 draws:
-// one glyph per entry of D_800C3CFA, an entry that is blank is skipped.
-#define BATTLE_STATUS_DIGIT_COUNT 3
 // The per-slot effect counter records BattleUpdatePauseAndEffectTimers steps: one
 // D_800D32F8 slot pointer and one pair of counter entries each (stride 8 in the tables).
 #define BATTLE_EFFECT_SLOT_COUNT 3
 // Stride of one slot's entry in the D_800CDCB8/BC/D0/D4 counter tables, one s32 each.
 #define BATTLE_EFFECT_SLOT_STRIDE 8
-// The digit positions BattleDrawSlotValueDigitColumns draws, one per entry of
-// g_BattleValueDigitSpriteIds (the digits BattleParseNumberToDigits fills it with).
-#define BATTLE_VALUE_DIGIT_COUNT 4
 // Digit sprite ids are indices into the value glyph set that starts at this id.
 #define BATTLE_VALUE_DIGIT_SPRITE_BASE 0x92
 // Status icon sprite ids are indices into the icon set that starts at this id.

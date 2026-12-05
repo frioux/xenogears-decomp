@@ -21,9 +21,6 @@
 #define BATTLE_LERP_STEPS_PER_FRAME_MAX 8
 // The last step index g_BattleCommandQueue's step counter walks through.
 #define BATTLE_COMMAND_STEP_MAX 8
-// The digit sprites BattleParseNumberToDigits fills g_BattleValueDigitSpriteIds
-// with, and the id that marks a digit position left blank.
-#define BATTLE_VALUE_DIGIT_COUNT 4
 // The battle slots func_80085618 steps and how many of them are character slots
 // (BattleReleaseCharSlot is called for the rest).
 #define BATTLE_ACTIVE_SLOT_COUNT 11
