@@ -872,6 +872,10 @@ void BattleSetAnimTaskShort(s16 value) {
 // PARK 87.82% - 1604 bytes / 401 insns, BOTH IDENTICAL TO RETAIL (R671: up from 87.80, 219 -> 217 differing lines, same size). R671 NEW MEASURED FIX - KEEP IT: arm 2's second project is 'vertex.vy -= pSprite->height;' (compound), NOT 'vertex.vy = pSprite->position.yWhole - pSprite->height;'. Retail re-reads the STORED vertex.vy from the stack ('lhu v0,98(sp)') before subtracting the volatile height; the one-expression spelling rematerialises the sprite read ('lhu v0,6(s0)') instead. 87.80 -> 87.82.
 // R671 MEASURED AND REJECTED: 'sxy.vx *= 4; sxy.vy *= 4; radius = sxy.vx * sxy.vx + sxy.vy * sxy.vy;' in both arms = 84.68% / 1652 bytes / 413 insns (12 insns over retail), so the dx/dy local spelling (item 2 of the previous note) stands; the masked-vs-unmasked difference it leaves (retail's mult operand is (s16)(x*4) = 'sll 18/sra 16', this body's is sign_extend16(x)*4 = 'sll 16/sra 14', and retail's *4 SH store uses the unmasked value while this body stores the masked one, which is why retail's vy*4 store fits the beqz delay slot and this body leaves a nop) has no source spelling found: an s16 dx/dy would make the store masked too, and the 4-value shape (s32 for the store + (s16) for the mult) is what retail's registers show but gcc 2.7.2-cdk only produces it via the store-then-reload spelling that costs 12 insns.
 // REMAINING RESIDUAL is allocation only: every instruction count, byte, frame and call is retail's; loop 1's preheader is a four-register permutation (retail pRow=a0/pSlotWork=a1/const 0x8C8C=t0/const 11=a3, this body t0/t1/a1/a0 - identical sequence), loop 3's preheader builds 'addiu s3,s4,8' where retail keeps s3=row and s4=row copy, and the tail's g_BattleAnimGroupStates stores permute a1/a2.
+// PARK 88.69% - 1604 bytes / 401 insns, BOTH IDENTICAL TO RETAIL (R683: up from 87.82, 217 -> 215 differing lines, same size).
+// R683 NEW MEASURED FIX - KEEP IT: the THREE loop-init statements must be PLAIN statements before the for, not the for-init list, and in retail's chain order i, spriteCount, bit. Writing 'i = 0; spriteCount = 0; bit = actorMask;' as statements (with 'for (; i != BATTLE_ACTOR_SLOT_COUNT; i++, bit >>= 1)') reproduces retail's preheader copy chain 'move s2,s5' then 'move a2,s2' and puts the three inits BEFORE the g_BattleAnimStateId store, as retail has them: 215 differing lines. Two cheaper variants measured on the way: spriteCount inside the for-init list ('for (i = 0, spriteCount = 0, bit = actorMask; ...)', pointers assigned before it) gives the same copy chain but leaves the inits after the pointer givs, 87.85%; the stored body (spriteCount = 0; as its own statement in the entry block) is 87.82 with the chain mirrored ('move a2,s5' then 'move s2,a2').
+// REMAINING RESIDUAL, unchanged: (a) loop 1's preheader hand-out - retail addiu a0 = pRow / move a1 = pSlotWork / li t0,0x8c8c / li a3,11, this body t0 / t1 / a1 / a0, identical sequence; (b) the loop invariant constants 0x8C8C and 11 are emitted before the store in retail and after the pointer givs here (sched1); (c) the lh-vs-lhu trio (retail lh 2/6/A(s0) against lhu, its s32-staging lever measured 86.80 / 400 insns) and the radius mult shape ((s16)(x*4) sll 18/sra 16 against sign_extend16(x)*4 sll 16/sra 14); (d) loop 3's preheader 'addiu s3,s4,8' / 'lbu -1(s3)' against retail's 'addiu s3,v0,lo' / 'move s4,s3' / 'lbu 7(s3)'; (e) the tail writes groupA to the stack and RELOADS it for the g_BattleAnimGroupStates stores (lhu 32/34/36(sp)) where retail keeps the three sums in a1/v1/a0 from the arm into the tail - not yet spelled, one candidate left: the three sums in s16 locals assigned per arm and read by both the groupA fields and the state stores.
+// Older measured facts still valid: far branch is 'sra >> 14' not '/ 0x4000' and builds the scale in two statements (one line costs 4 insns); the RotTransPers radius keeps dx=sxy.vx*4 / dy=sxy.vy*4 as s32 locals; the three slot-walk pointer pairs are separate variables (loop 3 must not share with loops 1-2, but loops 1 and 2 may); there is NO pWork local - g_BattleStateWork is re-formed per loop; farScreen is declared and dead on purpose (its slot keeps the frame identical); preset confirmed right (2.6.0 74.63, -O3 57.54, -G8 does not compile); arm 2's second project is 'vertex.vy -= pSprite->height;' (compound) not one expression.
 /*
 void func_800BC460(u32 actorMask) {
     VECTOR total;
@@ -913,11 +917,13 @@ void func_800BC460(u32 actorMask) {
 
     memset(&total, 0, sizeof(total));
     distance = 0;
-    g_BattleAnimStateId = actorMask;
+    i = 0;
     spriteCount = 0;
+    bit = actorMask;
+    g_BattleAnimStateId = actorMask;
     pRow = (BattleSlotWorkRow *)g_BattleStateWork;
     pSlotWork = g_BattleStateWork;
-    for (i = 0, bit = actorMask; i != BATTLE_ACTOR_SLOT_COUNT; i++, bit >>= 1) {
+    for (; i != BATTLE_ACTOR_SLOT_COUNT; i++, bit >>= 1) {
         if ((bit & 1) != 0 && pRow->unk7 == 0) {
             pSpriteReach = pSlotWork + 0x8C8C;
             pSprite = *(BattleActorSprite **)pSpriteReach;
@@ -1074,6 +1080,8 @@ void func_800BC460(u32 actorMask) {
     pGroupStates[2] = groupB.vz;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BC460);
+
+
 
 
 
