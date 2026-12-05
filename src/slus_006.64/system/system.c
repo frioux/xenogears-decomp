@@ -846,6 +846,39 @@ void SystemStringSetCurrentData(SystemString* pString, void* pData) {
 // Preset NOT the question (already measured 88.68 under gcc-2.6.0, 81.90 under cdk,
 // 82.91 at -O3); the jump table is this unit's own, so a full match here would print
 // MATCH with jtbl_80018A7C against .rodata and need check_bin.sh to sign it off.
+// ROUND 682: re-measured from an UN-PARKED body (90.65 / 2076 / 519 insns, which
+// reproduces rounds 662's number) and taken to 93.08 / 2008 bytes / 502 insns
+// (retail 508 / 2032). Three finds, all source shape, each measured alone:
+// (a) THE GLYPH ARMS SHARE A BLOCK. Written as `sign`/`plus` assignments plus
+//     `goto formatNumber`, case 0xC falling into the label, the label reading the
+//     index, advancing pCur, formatting and setting the data: that IS retail's
+//     0x343A8 block, and it removes 12 of the 16 repeated instructions.
+//     90.65 -> 91.77 / 2012.
+// (b) case 0xB is `pString->unk6D = ((u8*)pString->pCur)[2];` BEFORE the advance and
+//     not through an index local: the store between the two pCur reads stops the CSE
+//     and gives retail's double `lw v0,28(s0)` / `lw v1,28(s0)` pair. 91.77 -> 92.73.
+// (c) each of the three glyph arms loads the pointer into a `u8* pCur` local BETWEEN
+//     the `sign` and the `plus` assignment (retail: `move a1,zero; lw v0,28(s0);
+//     j 0x343A8; move a2,zero`), so pCur is live in a register across the dispatch.
+//     92.73 -> 93.08 / 2008.
+// RESIDUAL IS NOW 6 INSTRUCTIONS, each named and each measured against:
+//  - loop head misses retail's `andi a3,a0,0xff` (QImode -> HImode -> SImode). A
+//    `u8 opcodeByte` intermediate is BYTE-IDENTICAL (it folds, as the 646 note
+//    guessed); `pCur = (u8*)pString->pCur; opcode = pCur[0];` at the head scores
+//    93.04 with 246 differing lines (worse, reverted).
+//  - case 0x4: retail `lh v1,128(s0); move a1,v1; andi v1,v1,0xff00`, this body
+//    `lhu a1,128(s0); andi v1,a1,0xff00`. gcc proves the sign bits are dead (both uses
+//    masked) and picks the zero-extending load; the `move` is the allocator keeping the
+//    raw value in a1 for the six bank arms. No spelling found that moves it.
+//  - cases 0x6/0x7/0x8: retail keeps `addiu s3,s3,1` at the TOP of the arm and puts
+//    `move a1,a3` in the `j tail` delay slot; this body puts the increment in the slot.
+//    Writing `count++;` first in those three arms is BYTE-IDENTICAL (gcc sinks it).
+//  - the 0x9/0xA arms: retail has TWO copies of `lw v0,28(s0); j 0x343A8;
+//    move a2,zero`, this body ONE - jump.c cross-jumped the identical 3-instruction
+//    suffix of the two arms. (c) is what the arms should look like and it still
+//    merged, so the un-merge is not reachable from a `sign`/`plus` spelling. 3 insns.
+//  - retail's frame is 0x48 with a dead 8-byte slot at 0x20..0x27; this body's 0x40.
+// Preset re-screened on THIS body: gcc-2.7.2-cdk 84.55, so no (Default stands).
 /*
 void func_80033DF0(SystemString* pString) {
     s32 count;
@@ -859,6 +892,9 @@ void func_80033DF0(SystemString* pString) {
     s32 charIndex;
     s16 stringRef;
     void* pData;
+    s32 sign;
+    s32 plus;
+    u8* pCur;
 
     count = pString->unk69;
 
@@ -1014,29 +1050,28 @@ void func_80033DF0(SystemString* pString) {
                 SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[0x19], index));
                 break;
             case 0x9: // draw one of the string's numbers
-                index = ((u8*)pString->pCur)[2];
-                count++;
-                pString->pCur = (u8*)pString->pCur + 2;
-                SystemFormatNumberGlyphs(pString->args[index], 0, 0);
-                SystemStringSetCurrentData(pString, g_SystemGlyphDecodeBuffer);
-                break;
+                sign = 0;
+                pCur = (u8*)pString->pCur;
+                plus = 0;
+                goto formatNumber;
             case 0xA: // draw one of the string's numbers, with a sign
-                index = ((u8*)pString->pCur)[2];
-                count++;
-                pString->pCur = (u8*)pString->pCur + 2;
-                SystemFormatNumberGlyphs(pString->args[index], 1, 0);
-                SystemStringSetCurrentData(pString, g_SystemGlyphDecodeBuffer);
-                break;
+                sign = 1;
+                pCur = (u8*)pString->pCur;
+                plus = 0;
+                goto formatNumber;
             case 0xB: // set the offset a row is drawn at
-                index = ((u8*)pString->pCur)[2];
+                pString->unk6D = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 2;
-                pString->unk6D = index;
                 break;
             case 0xC: // draw one of the string's numbers, with a plus sign
-                index = ((u8*)pString->pCur)[2];
+                sign = 1;
+                pCur = (u8*)pString->pCur;
+                plus = 1;
+            formatNumber:
+                index = pCur[2];
                 count++;
-                pString->pCur = (u8*)pString->pCur + 2;
-                SystemFormatNumberGlyphs(pString->args[index], 1, 1);
+                pString->pCur = pCur + 2;
+                SystemFormatNumberGlyphs(pString->args[index], sign, plus);
                 SystemStringSetCurrentData(pString, g_SystemGlyphDecodeBuffer);
                 break;
             case 0xD: // end of the entry: wait on the upload before going on
@@ -1107,6 +1142,8 @@ void func_80033DF0(SystemString* pString) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80033DF0);
+
+
 
 
 
