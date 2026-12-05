@@ -766,6 +766,7 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_80078F00);
 //    The one handle lever a-mask-result-named-into-a-later-redefined-local-moves-the-mask-constant offers - a sink for the AND result that is LIVE past the block - does not exist here: the flags store is the last-but-two statement of the function, so there is no later use to lengthen the pseudo's live range with.
 // ROUND 641: re-un-parked and re-measured: 98.96% / 1196 bytes / 299 insns = retail's EXACT size and insn count, 34 differing lines in the SAME three hunks as round 550 (this body is the best of the parks; the 96.90% / 1192 note in the brief is the 'clearMask above the switch' variant, one insn short).
 // ROUND 661: re-un-parked and re-measured from the live body: 98.96% / 1196 bytes / 299 insns = retail's EXACT size and insn count, 34 differing lines in the same three hunks (nothing new: the 'clearMask above the switch' variant in the brief is the 96.90 / 1192 one-insn-short body). Third permuter run already measured at base=175 best=175; the residual is two local-alloc register picks (the 0xFFFEFFFF mask lands in $a0 in retail, which then pushes the p->state byte load to $a1; and the stateFlags/flags pair in the actionPhase arm), so no new shape was attempted.
+// ROUND 683: re-un-parked and re-measured 98.96% / 1196 bytes / 299 insns = retail's EXACT size and insn count, the same 34 differing lines in the same three hunks (register names only). ONE new measured fact: the two constants written as bit clears - '(p->flags & ~0x10000)' and '(p->stateFlags & ~0xC)' - are BYTE-IDENTICAL to the 0xFFFEFFFF / 0xFFFFFFF3 hex literals (98.96 / 1196 / 34), so the realistic spelling is kept and the hex form is the same allocator decision, not a different one. Nothing else new: retail's mask lands in $a0 (ours $v1) because the lui is sunk into a switch case block (.L80079650 in the .s, the constant is materialised twice), and the stateFlags/flags pair in the state==1 arm is a block-local local-alloc priority tie - both documented closed by rounds 408/424/550/641/661, and the permuter has run NONE three times (base=175). Do not re-brief without a -dl lreg dump quantifying the two mirrored quartets.\n
 /*
 void func_8007920C(Actor* p) {
     ActorScript* pScript = p->pScript;
@@ -859,11 +860,13 @@ void func_8007920C(Actor* p) {
         }
     }
 
-    p->flags = (p->flags & 0xFFFEFFFF) | (((p->flags >> 15) & 1) << 16);
+    p->flags = (p->flags & ~0x10000) | (((p->flags >> 15) & 1) << 16);
     p->prevState = p->state;
-    p->stateFlags = (p->stateFlags & 0xFFFFFFF3) | ((p->stateFlags & 3) << 2);
+    p->stateFlags = (p->stateFlags & ~0xC) | ((p->stateFlags & 3) << 2);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_8007920C);
+
+
 
 
 
