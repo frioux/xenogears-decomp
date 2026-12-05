@@ -977,6 +977,15 @@ s32 BattleRunQueuedSlotCommands(u8 arg0) {
 // retail's untouched 8-byte hole at 0x38 and its 8-byte spacing of the arg0/dirty/slotOff slots come
 // from spill pressure inside gcc's allocator that no local of this body can claim, and the pCond body
 // is the only spelling that lands on retail's exact size. Do not spend another round on it by hand.
+// Round 703 measured the one spelling the notes above had not: dropping the slotOff local and writing the
+// cost index inline as D_800CDD57[arg0 * BATTLE_CELL_ACTION_BLOCK_SIZE + (i + 7) * sizeof(BattleActionRow)]
+// (so arg0 itself is what the index needs, the way retail's s5 hoist of arg0 suggests) = 84.00% / 1192
+// bytes / 298 insns. gcc still hoists the 0x5F0 chain and still folds the +0x118 into the symbol
+// (la s4,D_800CDE6F, then `addu v0,s4,t0` / `lbu v0,0(v0)`: one instruction where retail pays
+// `lui at,%hi(D_800CDD57)` / `addu at,at,v0` / `lbu`), and it reloads arg0 from the frame per iteration into
+// caller-saved v0 instead of hoisting it into s5, so two of the three differences WIDEN. The folding is
+// therefore not bought by removing the local; it is a property of retail's own RTL (a biv with no constant
+// term plus a spilled addend), so park stays at 86.30.
 // BEST 86.30% (1200 bytes = retail size)
 /*
 u8 func_8008C81C(u8 arg0) {
