@@ -403,7 +403,6 @@ extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 // DO NOT re-run the permuter on this body without a new idea: three 4-minute runs in earlier rounds plus one
 // this round (base 1558 -> best 1080) found only the pseudo merge above, and the remaining candidates it
 // printed are semantic no-ops ('2 * (2 * x)' for '* 4', '+ -2' for '- 2') that measure identically.
-/*
 void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     u_long scratch[10];
     BattleScriptActorSlot* pSlot;
@@ -464,12 +463,14 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     case 98:
         BattleAttachCommandRowEffect((s32)BATTLE_SCRIPT_SLOT_INDEX(pSpriteData));
         break;
-    case 97:
+    case 97: {
+        BattleScriptActorSlot* pSlotBase;
+
         pAnimSprite = pSpriteData->pTargetEntitySprite;
         pSpriteData->position.y = (pSpriteData->groundY - 1) << 16;
         value = (s8)pArgs[0] * pSpriteData->scale / 0x1000;
-        pSlot = (BattleScriptActorSlot*)g_BattleStateWork;
-        gravityStep = pSlot[BATTLE_SCRIPT_SLOT_INDEX(pAnimSprite)].x;
+        pSlotBase = (BattleScriptActorSlot*)g_BattleStateWork;
+        gravityStep = pSlotBase[BATTLE_SCRIPT_SLOT_INDEX(pAnimSprite)].x;
         if (((BattleSpriteState*)pAnimSprite)->position.xWhole == gravityStep) {
             if (!(((u32)pSpriteData->flags_0xAC.flags >> 2) & 1)) {
                 value = -value;
@@ -484,6 +485,7 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         pSpriteData->field_0xA2 = 0;
         BattleActorUpdateFallMotion(pSpriteData);
         break;
+    }
     case 95:
         D_800C3564 = 1;
         break;
@@ -909,8 +911,8 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     case 57:
         break;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B3F04);
+}
+
 
 
 
