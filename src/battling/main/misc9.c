@@ -9,9 +9,24 @@
 #define BATTLE_SPRITE_PAIR_COUNT 0x40 // quads in the backdrop sprite pool
 #define BATTLE_GRID_STATE_MASK 0x3000000 // the two-bit corner-state field of a grid vertex word
 #define BATTLE_GRID_SPACING 0x100 // one grid vertex to the next, in position units
+// segments each outline function connects
+#define BATTLE_HEXAGON_SEGMENT_COUNT 6
+#define BATTLE_ARC_SEGMENT_COUNT 3
+// the screen modes BattleSetScreenMode handles, by what each one does
+#define BATTLE_SCREEN_MODE_TILE_BLACK 3
+#define BATTLE_SCREEN_MODE_SAVE_VECTORS 4
+#define BATTLE_SCREEN_MODE_INIT_SCENE 6
+#define BATTLE_SCREEN_MODE_RESTORE_POSITIONS 8
+#define BATTLE_STAGE_LIGHT_ROW_SIZE 17 // bytes of one stage-light row: colour, back colour, far colour, fog, flag
+#define BATTLE_LIGHT_ALPHA_FADE_STEP 24 // light alpha the actor's light loses per frame
+#define BATTLE_CAMERA_DROP_MAX 768 // furthest the camera is pushed below the combatants' midpoint
+#define BATTLE_TIMER_FRAMES_PER_SECOND 30
+#define BATTLE_TIMER_FRAMES_PER_MINUTE 1800 // a minute of BATTLE_TIMER_FRAMES_PER_SECOND
+#define BATTLE_TIMER_HUNDREDTHS_MAX 99 // the hundredths field of the timer is two digits
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
+#include "system/controller.h"
 #include "system/memory.h"
 
 extern s32 g_BattleSavedScreenMode;
@@ -187,7 +202,7 @@ void BattleDrawHexagonOutline(s32 arg0, s32 arg1, s32 arg2) {
     y = by + ((rsin(arg2 + 0x280) * 10) >> 12);
     y0 = y;
     ang = arg2 + 0x580;
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < BATTLE_HEXAGON_SEGMENT_COUNT; i++) {
         px = bx + ((rcos(ang) * 24) >> 12);
         py = by + ((rsin(ang) * 24) >> 12);
         BattleAccumulateSpanColumns(x, y, px, py);
@@ -220,7 +235,7 @@ void BattleDrawArcOutline(s32 arg0, s32 arg1, s32 arg2) {
     y = by + ((rsin(arg2 + 0x100) << 4) >> 12);
     y0 = y;
     ang = arg2 + 0x78A;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < BATTLE_ARC_SEGMENT_COUNT; i++) {
         px = bx + ((rcos(ang) << 5) >> 12);
         py = by + ((rsin(ang) << 5) >> 12);
         BattleAccumulateSpanColumns(x, y, px, py);
@@ -460,7 +475,7 @@ void BattleSetStageFogColors(void) {
     s32 nearRG;
     s32 farRG;
 
-    p = &g_BattleStageLightTable[g_BattleStageLightIndex * 17];
+    p = &g_BattleStageLightTable[g_BattleStageLightIndex * BATTLE_STAGE_LIGHT_ROW_SIZE];
     g_BattleStageLightRow = p;
     nearR = p[0];
     nearG = p[1];
@@ -743,14 +758,15 @@ void BattleRandomizeCameraPosition(void) {
     g_BattleCameraOrbitRadius = 0x100;
     g_BattleCameraYOffset = 0x40;
     g_BattleCameraLerpFrames = 0x40;
-    g_BattleCameraAngleStep = 0x400;
+    g_BattleCameraAngleStep = BATTLE_ANGLE_QUARTER_TURN;
 }
 
+// flags are the pad buttons held this frame (misc4 hands it g_C1ButtonState)
 void BattleRotateCamera(s32 flags) {
-    if (flags & 0x8000) {
+    if (flags & CTRL_BTN_LEFT) {
         g_BattleCameraAngle += 0x20;
     }
-    if (flags & 0x2000) {
+    if (flags & CTRL_BTN_RIGHT) {
         g_BattleCameraAngle -= 0x20;
     }
 }
@@ -969,8 +985,8 @@ void BattleAimCameraAtCombatants(VECTOR* pA, VECTOR* pB) {
         g_BattleCameraSpinDirection = 1;
     }
     dist /= 4;
-    if (dist > 0x300) {
-        dist = 0x300;
+    if (dist > BATTLE_CAMERA_DROP_MAX) {
+        dist = BATTLE_CAMERA_DROP_MAX;
     }
     pos.vy = g_BattleCameraTargetY - g_BattleCameraYOffset - dist;
     pos.vx = g_BattleCameraTarget +
@@ -1018,16 +1034,16 @@ void BattleSetScreenMode(s32 mode) {
 
     g_BattleScreenMode = mode;
     switch (mode) {
-    case 3:
+    case BATTLE_SCREEN_MODE_TILE_BLACK:
         BattleSetScreenTileBlack();
         break;
-    case 4:
+    case BATTLE_SCREEN_MODE_SAVE_VECTORS:
         BattleSaveActorVectors(g_BattleTransitionFrames);
         break;
-    case 8:
+    case BATTLE_SCREEN_MODE_RESTORE_POSITIONS:
         BattleRestoreSavedPositions();
         break;
-    case 6:
+    case BATTLE_SCREEN_MODE_INIT_SCENE:
         pA = &g_BattleCombatant1DownCount;
         pB = &g_BattleCombatant0DownCount;
         vA = *pA;
@@ -1049,8 +1065,10 @@ void BattleDrawElapsedTime(void) {
     s32 rem;
 
     n = g_BattleElapsedFrames;
-    rem = n % 1800;
-    Sprintf(buf, g_StrBattleElapsedTimeFormat, n / 1800, rem / 30, (n % 30) * 99 / 30);
+    rem = n % BATTLE_TIMER_FRAMES_PER_MINUTE;
+    Sprintf(buf, g_StrBattleElapsedTimeFormat, n / BATTLE_TIMER_FRAMES_PER_MINUTE,
+            rem / BATTLE_TIMER_FRAMES_PER_SECOND,
+            (n % BATTLE_TIMER_FRAMES_PER_SECOND) * BATTLE_TIMER_HUNDREDTHS_MAX / BATTLE_TIMER_FRAMES_PER_SECOND);
     BattleDrawTextLeft(buf);
 }
 
@@ -1065,7 +1083,7 @@ void BattleFadeActorLights(Misc9LightGroup* pTable, Battler9* pActor, s32 idx) {
     a = alpha;
     pOwner = pTable->pNodes[idx];
     if (a != 0) {
-        next = alpha - 0x18;
+        next = alpha - BATTLE_LIGHT_ALPHA_FADE_STEP;
         pActor->lightAlpha = next;
         if (a < next) {
             pActor->lightAlpha = 0;
@@ -1121,13 +1139,13 @@ s32 BattleRenderCameraFrame(Misc9LightGroup* pGroup) {
     BattleSetMatrixFromPoints(pGroup, (VECTOR*)&g_BattleCameraPos, (VECTOR*)&g_BattleCameraTarget);
     // The test chain jumps forward to the two shared bodies; as an if/else chain gcc
     // inlines the first arm and the block comes out in another order.
-    if (g_BattleSavedScreenMode == 4) {
+    if (g_BattleSavedScreenMode == BATTLE_SCREEN_MODE_SAVE_VECTORS) {
         goto checkMode;
     }
     if (g_BattleMode == 4) {
         goto drawHud;
     }
-    if (g_BattleSavedScreenMode == 8) {
+    if (g_BattleSavedScreenMode == BATTLE_SCREEN_MODE_RESTORE_POSITIONS) {
         goto checkMode;
     }
     BattleQueueGaugePrims(&g_BattleActor1, &g_BattleActor0);
