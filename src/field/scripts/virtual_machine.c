@@ -570,6 +570,21 @@ extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
 // permuter's parser fail with 'conversion to non-scalar type requested' - permute.sh --minutes 0 reproduces
 // it), so the 99%-and-better permuter rule cannot be exercised here at all. Presets: cdk 90.50 (best),
 // 2.6.0 76.86, cdk -G0 75.60 - all below this body, so not a preset question either.
+// ROUND 694 (re-measured after re-unparking, unchanged): 90.51% / 604 bytes / 151 insns, retail 592 / 148.
+// The whole deficit is the four t[1]/t[2] delta blocks: one hazard nop each, the delta load landing three slots
+// after the lw $a0,g_FieldActors it should fill the delay slot of. 2.7.2 sched2 will not hoist it above the
+// previous block's sw (true_dependence takes no alias set), and expand emits the lhs address before an
+// rhs operand, so the earlier-load family always also flips the element register out of $a0 (measured 82.74 /
+// 83.05 / 612-616 bytes above). Tie is closed; do not re-open without a new idea about expand order.
+// NEW FACT this round, names only (neither spelling can match, both were measured or are forced):
+// - the s16 table retail derives as (g_FieldActorModelSlotCount - 0x80) IS the named global
+//   g_FieldModelAnimationIds (0x800B21E4), and the shake deltas ARE g_FieldScreenShakeOffsetX/Y/Z
+//   (0x800B21BC/C0/C4) = exactly -0x16/-0x12/-0xE from %lo(g_FieldScreenShakeMode). Retail materialises ONE
+//   symbol address per pair and reaches count and table (or mode and deltas) through it, so writing the two
+//   named globals separately emits a second lui/addiu and cannot match: the pointer-arithmetic forms in this
+//   body are forced, not lazy, and are what the original compiled.
+// - the anim preheader's remaining tie is only the blez delay slot (retail andi a0,s1,0xFFFF, ours
+//   addiu s2,v0,-128) plus the player-block register names; both are reorg/allocator ties at equal insn count.
 /*
 void func_800A24C4(void) {
     u_long unusedFrame[4];
@@ -620,6 +635,8 @@ void func_800A24C4(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A24C4);
+
+
 
 
 
