@@ -1272,21 +1272,3 @@ animLoopScan:
 animLoopDone:
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C11CC);
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
