@@ -4632,6 +4632,7 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
 // s4/s5 callee-saved mirror (retail flag in s5, savedIndex in s4), whose load order and
 // li hoisting follow it and are not source-controlled (moving the volatile read measures
 // byte-identical). Below 99%, so no permuter run.
+// Round 7xx park-lane re-measure: 97.66% / 1512 bytes / 378 insns, i.e. retail's exact size and an identical instruction multiset; residuals unchanged (a) case 2's move a1,s0 delay-slot placement, (b) the 2nd/3rd D_801E8644 store addu operand order, (c) the case-8 s4/s5 callee-saved mirror with its flag load+cast sinking to the end of the preheader. Four new measurements this round, all back at 97.66/1512/378 unless noted: (1) moving the case-2 pJointCommand copy INSIDE the 'index < 2' test is 96.64% / 1528 / 382, so keeping it before the test is the closer spelling; (2) moving the case-8 flag read to the end of the five preheader statements is BYTE-IDENTICAL, which is the proof that the flag load/cast position is sched2 priority and not statement order; (3) an empty do-while after that read is optimised away (byte-identical), as round 650 measured for 2.6.0; (4) preset screen: gcc-2.7.2-cdk -O2 -G8 scores 85.64, so this unit's 2.6.0 preset is right.
 /*
 void func_801E5D44(Model* pModel, s32 arg1, s32 arg2) {
     ModelScriptCommand* pCmd;
@@ -4791,6 +4792,8 @@ void func_801E5D44(Model* pModel, s32 arg1, s32 arg2) {
     pModel->pScriptCursor = pModel->pScriptStart;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E5D44);
+
+
 
 
 
