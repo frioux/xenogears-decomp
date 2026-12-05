@@ -448,7 +448,6 @@ extern u8 *D_800C3000[];
 // match retail. So the whole residual is one swap: the 2-use symbol address must outrank the
 // many-use &listIndex copy, which is the `floor_log2(refs)*refs/live` quotient reading of
 // `a-pair-flip-needs-two-more-refs-on-the-losing-side` - read `-dl` before spelling at it.
-/*
 s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
     u16 listIndex[2];
     u8 codes[2];
@@ -504,8 +503,8 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
                 }
             }
             if (level != 0) {
-                pPrimStart = &g_BattlePrimStartIndex;
                 if (j < g_BattleDisplayState->packageCounts[listIndex[i]] * 2) {
+                    pPrimStart = &g_BattlePrimStartIndex;
                     for (; j < g_BattleDisplayState->packageCounts[listIndex[i]] * 2; j += 2) {
                         SetSemiTrans((POLY_FT4 *)(listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
                                                   g_BattleGraphicsWork + (j + *pPrimStart) * sizeof(POLY_FT4)), 1);
@@ -517,7 +516,7 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
                         ((POLY_FT4 *)((j + g_BattlePrimStartIndex) * sizeof(POLY_FT4) +
                                       (listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
                                        g_BattleGraphicsWork)))->g0 = level;
-                        ((POLY_FT4 *)((j + g_BattlePrimStartIndex) * sizeof(POLY_FT4) +
+                        ((POLY_FT4 *)((*pPrimStart + j) * sizeof(POLY_FT4) +
                                       (listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
                                        g_BattleGraphicsWork)))->b0 = level;
                         ((POLY_FT4 *)((j + g_BattlePrimStartIndex) * sizeof(POLY_FT4) +
@@ -544,8 +543,8 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
         }
     }
     return g_BattlePrimStartIndex;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008D598);
+}
+
 
 
 
