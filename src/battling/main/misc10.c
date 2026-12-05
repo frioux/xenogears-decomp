@@ -1739,6 +1739,9 @@ extern u16 D_800917F4[];
 // nine meter[2]/[3] constant words stop being hoisted and are re-materialised inline one at a time - the
 // residual NEEDS the block to stay whole, which is why it is the sched1 load position plus the block-local
 // hand-out and nothing else. Do not re-brief the barrier on this function.
+// ROUND 701 (redo lane): re-measured LIVE at 96.78 / 1516 bytes / 379 insns (retail exact), first diff read whole; the long note above stands. ONE new shape measured and closed: the two small
+// constants retail keeps in separate registers (0x1E in v1, the len 5 in a0) given named locals at the top of the function (u16 yInner = 0x1E; u8 lenMeter = 5;) is 94.60 / 1524 bytes / 381 insns - each
+// local costs its own li, so the collapse retail has is cse's, not a source variable. Do not re-try the named-local spelling.
 /*
 void func_80085EC8(Misc10GaugeEnv* pEnv) {
     s32 i;
@@ -1894,6 +1897,8 @@ void func_80085EC8(Misc10GaugeEnv* pEnv) {
     Misc10SetXY3(&pEnv->meter[3], 0x136, 0x48);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_80085EC8);
+
+
 
 
 
@@ -2112,6 +2117,13 @@ extern u8 D_80092864;
 //     LoadImage slot, which we leave a `nop`; (b) the six copy loops walk their source in
 //     caller-saved registers (a2/a3/v0) where retail walks s0/s1/s2, which is most of the
 //     remaining differing lines; (c) one instruction.
+// ROUND 701 (redo lane): re-unmeasured LIVE at 87.13 / 1344 bytes / 336 insns (retail 1348 / 337) - round 700 is still the best body. NEW EVIDENCE, read off the retail .s instead of the diff, and it names the missing
+//   instruction exactly: the one instruction is the &D[6] base. Retail forms it as ONE addiu off the still-live &D[0] register (0x86A5C: addiu t0,s1,0xF0), because it keeps that register alive until 0x86A6C where it
+//   overwrites it with copy 1's END address (addiu s1,s1,0xC0). Our body re-forms &D[6] later from scratch with a lui/addiu PAIR (D_80095788) plus a move, so the copy group costs 2 where retail costs 1 - hence 336 vs 337.
+//   The same asymmetry explains the whole 229-line register rotation: retail derives &D[5] and &D[6] with addiu off the live &D[0] and then RE-uses the callee-saved s2 chain (&D[4] -> &D[6] -> &D[10]) as the copy sources, while
+//   we re-form each base with lui/addiu and walk the copies in caller-saved a2/a3/v0. Nothing in the C picks which base register cse substitutes from; that is the -dg wall the rounds above already measured.
+//   MEASURED THIS ROUND, do not repeat: the head group's six &D_80095698[4] accesses (setlen, code, SetXY0/UV0/XY1, clut) spelled off a pTpl = &D_80095698[4] local declared before them (the &D[4] quantity retail keeps live
+//   in s2 from the second LoadImage slot) is BYTE-IDENTICAL to the body below - 87.13 / 1344 / 336 - gcc folds the local back into absolute subscripts, so that base cannot be pinned from the source either.
 /*
 void func_800868E0(Misc10TextureArchive* pArchive) {
     TIM_IMAGE tim;
@@ -2181,9 +2193,10 @@ void func_800868E0(Misc10TextureArchive* pArchive) {
 
     setRECT(&rect, 0x3A0, 0x110, 0x10, 1);
     LoadImage(&rect, (u_long*)D_80091814);
-}
-*/
+}*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800868E0);
+
+
 
 
 
