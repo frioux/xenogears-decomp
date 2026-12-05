@@ -562,6 +562,8 @@ extern void func_800732AC(void* pDst, void* pSrc, s32 n);
 //    needs `p` live across the giv's creation in the RTL, and this loop has no use of `p` that a
 //    displacement cannot absorb.
 // round 632 re-measured live: still 94.35% (0x218 bytes / 134 insns vs retail 0x214 / 133); no new shape tried, the note above is the whole history.
+// round 686: unparked and re-measured before any edit - 94.35% / 0x218 bytes / 134 insns (536 bytes against retail's 532), so the note above is still exact. One new preset screen: gcc-2.7.2-cdk -G0 scores 71.26 on this body, so the residual is not a compiler/preset question either.
+//    MECHANISM (new this round; read before a fifth lane): the whole residual is ONE copy in the preheader. Retail ends it 'lw v1,0(s0)' then 'addiu a1,v1,0x25' - two pseudos, so the loop giv's home is picked independently of the loaded pool pointer. Here gcc ties them ('addiu v1,v1,0x25') because the load dies AT the giv init, which is exactly the case where local-alloc hands a new qty the dying operand's register. So no spelling of the LOOP body can move it: the load pseudo needs a second reference that survives past the giv init, and retail has none - its tail calls func_800732AC with a RELOAD of g_BattleDrawPrimPools[0] ('lui a1,%hi; lw a1,%lo'), not with p - so the source that produced retail's stream leaves p dead after the preheader. Spelling the tail with p instead DOES keep it live, but then it needs a callee-saved register across the loop, which retail's prologue does not save (only ra and s0).
 /*
 void func_80082C4C(u8* pArg) {
     TIM_IMAGE tim;
@@ -619,6 +621,8 @@ void func_80082C4C(u8* pArg) {
     func_800732AC(D_8009278C, g_BattleDrawPrimPools[0], 0xA00);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc9", func_80082C4C);
+
+
 
 /* What this body cost to recover, all load-bearing:
    - `cam.vx -= 0x3F80; cam.vz -= 0x3F80;` are separate statements: retail
