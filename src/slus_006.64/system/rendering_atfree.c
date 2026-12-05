@@ -1177,7 +1177,6 @@ s32 SpriteAnimPackageGetFrameCount(u16* pFlags) {
 // number, not stale), then the z split -> 95.12 / 103 lines. Next axes worth a run, in this order:
 // the tileX/width pair (2) by the same ref-count trick on `width` (it is an lbu+lb add, so spell it
 // as two statements), then the texY/texHeight pair (3).
-/*
 void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
     POLY_FT4* pPrim;
@@ -1292,10 +1291,12 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
         texY = pFrameData[i].texY;
         clip >>= n;
         if (height > 0) {
-            texHeight = pFrameData[i].height - clip;
+            texHeight = pFrameData[i].height;
+            texHeight -= clip;
         } else {
             texY -= clip;
-            texHeight = pFrameData[i].height - clip;
+            texHeight = pFrameData[i].height;
+            texHeight -= clip;
         }
         texX = pFrameData[i].texX;
         width = pFrameData[i].width;
@@ -1320,8 +1321,8 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
 
         addPrim(pOt, pPrim);
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE88);
+}
+
 
 
 
