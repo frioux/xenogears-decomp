@@ -702,6 +702,21 @@ void MenuFreeGearScreenBuffers(void) {
 //    is the loop-carried value), slot 15 refs (40) or 995 insns of live range (the function is
 //    453), and round 526's no-size key means widening lastSlot buys nothing. Nothing new
 //    measured; seventh lane on this park. DO NOT RE-BRIEF.
+// ROUND 679 (redo lane, eighth on this park) re-measured this exact body un-parked: 99.66
+// percent, 1812 bytes, 453 insns = retail's count exactly (objdump of both objects: mine 453,
+// expected 460 lines of which 7 are branch-target labels). The whole residual is the s1/s2
+// mirror plus retail's .L names and jtbl_801C518C vs .rodata.
+// Re-dumped -da -dg on this body: "16 regs to allocate: 208 244 273 113 207 262 148 75 72 74
+// 96 73 71 209 91 90" with dispositions 75 in 17, 72 in 18, 74 in 19, 96 in 20, 73 in 21,
+// 71 in 22, 209 in 23, 91 in 30, and 82 in 16 from local-alloc - 75 (slot) is handed out before
+// 72 (lastSlot) and retail needs those two exchanged. gcc 2.6.0's -dg prints no per-allocno
+// refs/live counts (only the ordered list and the conflict sets), so the 0.690/0.201 quotients
+// above are arithmetic on the stream, as the note says.
+// Flag screen re-run on this body: unit flags 99.66, 2.6.0 -O3 -G0 86.36, 2.6.0 -O1 -G8 80.48,
+// so -O2 -G8 is the best and no -O/-G variant of 2.6.0 reaches 100 (2.7.2 91.96 and cdk 91.3
+// were measured in round 418).
+// No permuter run: this body is byte-identical to the one rounds 483/546/602/637 ran six times
+// (base=145 best=145 every time, 797-1541 iterations). Treat as closed. DO NOT RE-BRIEF.
 /*
 u8 func_801E23CC(void) {
     u8 active;
@@ -840,6 +855,8 @@ u8 func_801E23CC(void) {
     return 1;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E23CC);
+
+
 
 
 
