@@ -1696,12 +1696,22 @@ extern void func_800A8BF0(s32, u16, Misc23PartBuffer *, Misc23ModelBuffer *, s16
 // sign-extends count every iteration). Round 543's -fno-strength-reduce probe is still the only
 // thing that produces retail's recompute (92.48, third halfword spill), so the biv is not the
 // whole residual either: retail wants the recompute AND this body's register hand-out.
+// ROUND 673: unparked, re-measured 94.73 / 692 / 173 (the round-664 note was current), then a
+// source-shape finding took it to 95.12: the flags ternary must be written with the OTHER
+// polarity, 'flags = (i == 0) ? 2 : 7;' (94.73 -> 95.12, 100 -> 98 differing lines). That is
+// retail's own layout - 'bnez s2,L / li a1,7 in the delay slot / li a1,2 fall-through' - and
+// with it the whole flags block is instruction-identical. 'flags = (i != 0) ? 7 : 2;' emits
+// 'beqz' with 'li a1,2' in the slot and is 0.39 worse, so the polarity is not cosmetic.
+// Also measured, both no better: an explicit pre-loop 'slotBase = arg0 << 1;' local with
+// 'slot = slotBase + (i + 0xD)' in the loop = 87.25 / 692 (the local pins a register, frame
+// 0x78, and rotates s5/s7); swapping the 'count' / 'pData' declaration order = BYTE-IDENTICAL
+// to the park, so the (2) swap is not a declaration-order tie.
 /*
 void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
     u8 *pSrc;
     s32 i;
-    s32 count;
     Misc23ArchiveData *pData;
+    s32 count;
     u8 *pBuf;
     s32 size;
     s32 flags;
@@ -1721,7 +1731,7 @@ void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
             pBuf = HeapAlloc(size, 0);
             memcpy(pBuf, pData->pBlockStart, size);
             for (i = 0; i < count; i++) {
-                flags = (i != 0) ? 7 : 2;
+                flags = (i == 0) ? 2 : 7;
                 if (i == count - 1) {
                     flags -= 2;
                 }
@@ -1747,9 +1757,10 @@ void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
     HeapFree(g_BattleArchiveEntry);
     DrawSync(0);
     HeapFree(g_BattleArchiveEntry->pBuffer1);
-}
-*/
+}*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A979C);
+
+
 
 
 
