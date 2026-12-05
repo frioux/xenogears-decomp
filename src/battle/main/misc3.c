@@ -265,7 +265,37 @@ void BattleSetPolyFT4Rect(POLY_FT4 *p, s16 x, s16 y, u8 u, u8 v, s16 dx, s16 dy)
 // 'addiu s3,s1,0xE' in the preheader plus 'addiu s3,s3,0x28' in the latch) and combine_givs does not
 // merge them: 87.47 / 360 / 90. Untested combination that would give retail's copy: that two-walker
 // body under -fno-strength-reduce (no such flag exists in gears.toml; the plain body under it is 82).
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc3", func_80076D58);
+// 93.89% (344 bytes / 86 insns against retail's 332 / 83, XenoBattle260 = gcc 2.6.0; NEW best, was 92.31). The clut store written as ONE ternary
+// ('pPrim->clut = (flag != 0) ? g_SystemPalette2 : g_SystemPalette1;') is what buys retail's per-iteration copy: retail's
+// beqz slot holds 'addu v1,s0,zero' and both arms then store 'sh v0,0xE(v1)', and this body now emits the same copy, the same
+// two-arm stores and retail's 'sh v0,0x16(s0)'. Residual (3 insns) is loop.c strength reduction: gcc keeps TWO cursors -
+// s1 = the biv p (loop test + 'addiu s1,s1,0x28') and s0 = a giv copy of p used for the byte stores and the tpage store
+// ('move s0,s1' in the preheader, 'addiu s0,s0,0x28' in the latch) - so retail minus the giv is 83 and this is 86 with a
+// 6th save (s5) and a 0x30 frame. Retail's own map is 5 saved regs: s0=p (biv, all addresses), s1=mode, s2=pInfo, s3=0x80,
+// s4=flag.
+// Measured this round: the two identical arm stores (if/else) instead of the ternary -> 92.31 / 86, giv = 'addiu s0,s1,0xE'
+// with the byte stores folded to -0xA/-0x9/-0x8 (no v1 copy at all); ternary with pPrim assigned after the switch and
+// if/else arms (no cast-free pPrim in the switch) -> also 92.31. Earlier rounds: 489/630/670 (see the round list below).
+// Earlier finding: retail has NO strength_reduce giv here, and '-fno-strength-reduce' (not available in gears.toml) gives
+// 82 / 328 with retail's frame - i.e. retail minus the copy, so even the giv-free body is one instruction short: retail's
+// C kept the copy AND ran loop.c without a giv, which no spelling measured so far gives at the same time.
+// 
+// 92.31% (344 bytes / 86 insns against retail's 332 / 83, XenoBattle260 = gcc 2.6.0). Retail is this
+// body plus ONE per-iteration instruction: its palette store goes through
+// 'sh v0,0xE(v1)' where v1 is a per-iteration 'addu v1,s0,zero' copy of the cursor, retail has NO
+// strength_reduce giv for the store address, 5 saves and a 0x28 frame; this body gets a preheader giv
+// 'addiu s0,s1,0xE', a 6th save (s5) and a 0x30 frame. Round 489: the typed pPrim stores, the ternary
+// palette choice and the plain u8* body are all byte-identical. Round 630 (preset leg, closed with
+// cc1_probe): the plain body and the typed body with pPrim assigned below the switch give retail's
+// 0x28 frame / 5 saves / 'sh 0xE(s0)' at 82 insns (-fno-strength-reduce, also -G8), i.e. retail minus
+// the copy; pPrim at the top of the loop keeps the copy but takes a 6th save; '*(volatile u16
+// *)&pPrim->clut' kills the giv but spills (87.94 / 89); the goto-loop spelling removes the giv but
+// also loop.c's invariant motion (82 / 328 / 90.98); try_flags 2.7.2 92.31, cdk compile-failed, -O1
+// 82.36, -O3 compile-failed. So retail ran loop.c with no giv AND kept a base copy.
+// Round 670: a block-scoped pClut in EACH arm is byte-identical to this body (cse folds the copy), and
+// a second lockstep walker ('pClut++' used only at the palette store, tpage spelled
+// '((POLY_FT4 *)p)->tpage') is worse - gcc strength-reduces BOTH addresses and combine_givs does not
+// merge them: 87.47 / 360 / 90.
 /*
 void func_80076D58(u8 *pInfo, u8 flag, u8 mode) {
     POLY_FT4 *pPrim;
@@ -273,7 +303,6 @@ void func_80076D58(u8 *pInfo, u8 flag, u8 mode) {
 
     p = pInfo;
     do {
-        pPrim = (POLY_FT4 *)p;
         SetPolyFT4(p);
         p[4] = 0x80;
         p[5] = 0x80;
@@ -282,27 +311,26 @@ void func_80076D58(u8 *pInfo, u8 flag, u8 mode) {
         SetShadeTex(p, 1);
         switch (mode) {
         case 0:
-            pPrim->tpage = GetTPage(0, 0, 0x380, 0);
+            ((POLY_FT4 *)p)->tpage = GetTPage(0, 0, 0x380, 0);
             break;
         case 1:
-            pPrim->tpage = GetTPage(0, 0, 0x380, 0x100);
+            ((POLY_FT4 *)p)->tpage = GetTPage(0, 0, 0x380, 0x100);
             break;
         case 2:
-            pPrim->tpage = GetTPage(0, 0, 0x3C0, 0x100);
+            ((POLY_FT4 *)p)->tpage = GetTPage(0, 0, 0x3C0, 0x100);
             break;
         case 3:
-            pPrim->tpage = GetTPage(0, 0, 0x3C0, 0);
+            ((POLY_FT4 *)p)->tpage = GetTPage(0, 0, 0x3C0, 0);
             break;
         }
-        if (flag != 0) {
-            pPrim->clut = g_SystemPalette2;
-        } else {
-            pPrim->clut = g_SystemPalette1;
-        }
+        pPrim = (POLY_FT4 *)p;
+        pPrim->clut = (flag != 0) ? g_SystemPalette2 : g_SystemPalette1;
         p += 0x28;
     } while ((s32)p < (s32)pInfo + 0x50);
-}
-*/
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc3", func_80076D58);
+
+
 
 
 
