@@ -953,6 +953,15 @@ int FieldCharacterIdToPartyId(int characterId) {
 // retail's return-0 lives in $v0, which pushes CurActor to $a0, the angle and the rotation to
 // $a1, and retail's `move v1,a1` then fills the CurActor load-delay slot where this body emits
 // a `nop` (that copy and the missing `set v0,0` are the 2 insns). The park below is still best.
+// Round 711: best is still 90.86% (316 / 324 bytes, 79 / 81 insns). Re-measured un-parked: 90.86 / 316 / 79, unchanged.
+// NEW datapoint: two 'return 0' statements (one closing the if body, one after it) reach 320 bytes / 80 insns but
+// 90.25% - cc1 gives the second return its own block and closes it with an explicit 'j' that puts the third 'sh' in
+// the j delay slot, where retail has no j. Retail's TWO 'addu v0,zero,zero' (the entry bne delay slot AND the head of
+// the if/else join block, BEFORE the CurActor load) is the lever 'v0-held-by-a-return-constant shape is parked, not
+// spelling-fixable' (h-sched2-is-on-so-order-is-the-schedulers-not-the-sources): cc1 emits a 'return CONST' set in the
+// exit block AFTER the stores, and retail's entry delay-slot copy is reorg duplicating it. That set owning $v0 is what
+// pushes CurActor to $a0 and the rotation to $a1 with the 'move v1,a1' load-delay fill, so all three residuals are
+// that one fact. No permuter run: below 99%.
 /*
 s32 func_8009FA54(s32 nInstructionOffset) {
     s32 nOffset;
@@ -993,6 +1002,8 @@ s32 func_8009FA54(s32 nInstructionOffset) {
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009FA54);
+
+
 
 
 
