@@ -734,6 +734,15 @@ void BattleActorCreateRotatedPart(Misc10Actor* pActor) {
 // start 0x6D0, so a switch in this unit can never print MATCH (.rodata vs jtbl_) - judge with
 // check_bin.sh. Preset screened: Default 98.49, 2.6.0 96.13, cdk 94.04 - not a PRESET_* candidate.
 // No permuter run: the 3-minute run is for 99%+ parks.
+// ROUND 675 (park lane): un-parked and re-measured LIVE at 98.49% / retail's exact 840 bytes / 210 insns
+// (145 differing lines, every one a register NAME: the pActor $s0 / pNode $s1 mirror, the action loop's
+// a0/a1 pair, the copy loop's four temps and the pVisiblePartIndices addu operand order - no instruction
+// differs). One new shape measured dead: the action loop written as 'if (pRow->slotFlags[i] == 0) continue;'
+// plus a flat body is BYTE-IDENTICAL to the nested-if body below (98.49 / 840 / 145), so the early-exit form
+// is not a re-ranking knob here. Root cause unchanged: pNode is a block-3 quantity that local-alloc puts in
+// $s0 before global-alloc hands pActor a register (levers.md, local-alloc-before-global-alloc), so the whole
+// cascade is one closed hand-out, and the only shape that makes pNode global (its store moved past the
+// switch) is 95.02 / 852. No permuter run: 98.49 is below the 99% gate.
 /*
 void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     RECT rect;
@@ -845,6 +854,8 @@ void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     LoadImage(&rect, (u_long*)(pData->pImage + 0x3E4));
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_80084C88);
+
+
 
 
 void BattleUpdateEffectImage(void) {
