@@ -2082,6 +2082,36 @@ extern u8 D_80092864;
 //   SHORT of retail because retail re-forms a base per copy) is the same wall.
 //   Do not re-spell this function: it needs a body whose &D[12] quantity is born after
 //   the first copy group, i.e. a different statement order nothing in the C can express.
+// ROUND 700 (park lane): 86.50 -> 87.13% / 1344 bytes / 336 insns (retail 1348 / 337),
+//   differing lines 219 -> 229. ONE edit did it: the two tail copies whose source IS the
+//   &D[8] base take that source off a pointer local (`D_80095698[10] = *pBar;` and
+//   `D_80095698[9] = *pBar;`) while the three tail copies' DESTs stay element subscripts
+//   and `Misc10SetXY1(&D_80095698[8], ...)` keeps retail's absolute `sw a2,D_800957E8`.
+//   With it every address in the tail group comes out in retail's own form: copy 1's
+//   source is a register, copy 2's source is derived from a fresh &D[10] base, copy 3 is
+//   the subscript pair, and the head group is untouched. THIS IS THE BEST BODY.
+//   Measured this lane, do not repeat:
+//   - the SAME body with `Misc10SetXY1(pBar, 0x40, 8)` instead of the subscript (that is
+//     pBar's fourth reference, i.e. a floor_log2 step): 87.11% / 1340 / 335. It FLIPS the
+//     saved pair into retail's map - prologue `sw s3,68 / move s3,a0 / sw ra,72 / sw s2,64
+//     / sw s1,60 / sw s0,56` and 0x58/0x5C(s3) for the archive - but the xy1 store then
+//     becomes `sw a2,16(s2)` and loses its lui-$at, so the body is two instructions short
+//     rather than one. So retail's map and retail's absolute xy1 store are mutually
+//     exclusive in the spellings found so far: the flip needs a third register use of
+//     pBar and the only free one is that xy1 store.
+//   - only copy 1's source off pBar (two references): 85.69% / 1336 / 334, no flip.
+//   - pBar defined after the second group's ReadTIM (retail's own birth point, live range
+//     ~80 insns instead of 244): 84.62% / 1332 / 333 alone, 84.56% / 1336 / 334 with the
+//     two pointer copies. A late def re-rotates the whole map and loses more than it buys.
+//   - a one-use `pTpl = &D_80095698[4]` as the head group's copy-1 source (retail's first
+//     copy really does walk the &D[4] register): byte-identical to the best body, 87.13 -
+//     gcc folds a pointer whose only use is one copy source.
+//   What is still open, all three in one place: (a) our &D[8] base is formed in the FIRST
+//     group's LoadImage slot (`addiu s3,s1,320`) where retail forms &D[4] there
+//     (`addiu s2,s1,160`), and retail's &D[8] formation is what fills the SECOND group's
+//     LoadImage slot, which we leave a `nop`; (b) the six copy loops walk their source in
+//     caller-saved registers (a2/a3/v0) where retail walks s0/s1/s2, which is most of the
+//     remaining differing lines; (c) one instruction.
 /*
 void func_800868E0(Misc10TextureArchive* pArchive) {
     TIM_IMAGE tim;
@@ -2123,7 +2153,7 @@ void func_800868E0(Misc10TextureArchive* pArchive) {
     FieldSoundResetActorEffects((Misc10TagSrc*)&tim, 6, 0x20, &D_80095698[12], 0);
     BattleBuildFlippedTexturedQuad((Misc10TagSrc*)&tim, 0x13A - tim.prect->w * 4, 0x20, &D_80095698[14], 0);
 
-    Misc10SetXY1(pBar, 0x40, 8);
+    Misc10SetXY1(&D_80095698[8], 0x40, 8);
     Misc10SetRGBC(&D_80095698[12], 0x80, 0, 0, 0x2C);
     Misc10SetRGBC(&D_80095698[13], 0x80, 0, 0, 0x2C);
     Misc10SetRGBC(&D_80095698[14], 0x80, 0, 0, 0x2C);
@@ -2143,16 +2173,18 @@ void func_800868E0(Misc10TextureArchive* pArchive) {
     D_80095698[14].clut = D_80095698[0].clut;
     D_80095698[8].clut = GetClut(0x3A0, 0x110);
     Misc10SetXY0(&D_80095698[8], 0x1E, 0xB);
-    D_80095698[10] = D_80095698[8];
+    D_80095698[10] = *pBar;
     Misc10SetUV0(&D_80095698[10], 0x80, 8);
     Misc10SetXY0(&D_80095698[10], 0xE3, 0x15);
-    D_80095698[9] = D_80095698[8];
+    D_80095698[9] = *pBar;
     D_80095698[11] = D_80095698[10];
 
     setRECT(&rect, 0x3A0, 0x110, 0x10, 1);
     LoadImage(&rect, (u_long*)D_80091814);
-}*/
+}
+*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800868E0);
+
 
 
 
