@@ -1176,6 +1176,17 @@ s32 BattleCheckModeOver(void) {
 //    permuter (rounds 612/613/641/642 and 434/460: five runs, optimum 265 or a rejected wrong-code candidate);
 //    pMatchCount inlined at its use site (round 641: 99.18 / 2932); the pointer as a declaration initialiser
 //    (99.02 / 2932); explicit pActor1/pActor0 locals (gcc folds them). Park at 99.54.
+// ROUND 687 (redo lane): unparked and re-measured 99.54 / 2928 bytes (retail exact) / 69 differing lines, the
+//    same body and the same single non-label hunk as round 667 - the hoisted `&g_BattleMatchCount` def landing 3
+//    slots early in the block head that a `goto newRound` re-enters. That is the residual the round-613 and
+//    round-667 entries above describe, so the anchor analysis carried over unchanged: permuter 3 min -j 2 from
+//    THIS body gives PERMUTER_NONE base=255 best=255 (1016 iterations), a sixth run with nothing to add.
+//    UB CHECK done this round, because a 99% park can be scoring through an uninitialised local: the body's
+//    `idleCount` is never initialised on the first-iteration path, and retail is the same - $s4 is saved in the
+//    prologue, first WRITTEN at 0x80085884 (`addiu $s4,$s4,1` in the BattleIsDefaultTextList branch's delay
+//    slot) and only otherwise zeroed by `addu $s4,zero,zero` at .L8008589C, so retail's own source left the
+//    counter uninitialised and this park is not exploiting a gcc degree of freedom retail lacked. Adding
+//    `idleCount = 0;` would emit a write retail does not have.
 /*
 s32 func_800852C4(void) {
     void* pScene;
@@ -1510,6 +1521,8 @@ newRound:
 
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800852C4);
+
+
 
 
 
