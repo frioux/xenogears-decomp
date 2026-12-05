@@ -877,6 +877,61 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pLightMatrix, MATRIX* pViewMat
    check_bin.sh battle, not diff_func. */
 
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A0838);
+// Round 697: NEW BEST BODY below, 98.53% / 4876 bytes / 1218 insns against retail's
+// 4888 / 1222 - 12 bytes (3-4 instructions) SHORT, so it cannot link yet, but it is
+// retail's shape at the three sites the old body got wrong and the only thing left is
+// the register side. What changed, one thing: the ROTATION channel's three script-literal
+// sites now route the OR through an `s32 literal` temp (the round-602 lever
+// e-a-narrow-destination-narrows-the-shift-operand-of-an-or, measured on this function's
+// lib_gear twin). Retail has `lb / nop / sll 8` there; the old body had
+// `lbu / nop / sll 24 / sra 16` because the destination `pJoint->rotation.vx` is an s16
+// field and combine folds the sign-extend into the shift. Two false leads closed, do not
+// redo them: the `*(s8*)(pCursor + 1)` spelling (the translation channel's, which does
+// emit `lb` there) is BYTE-IDENTICAL at those three sites, and removing one surplus
+// instruction with a variable shift (`int new_var = 8; delta << new_var`, a permuter
+// candidate that is correct code) measures 98.26% / 4884 / 1220 - on a body at retail's
+// size, shrinking is the wrong direction.
+// THE WHOLE RESIDUAL IS NOW THE REGISTER SIDE, and where retail's second pObject register
+// lives is pinned (grep '($s6)' on the .s: 21 instructions of 1222, all of them the lerp's
+// target/start fields): the three LOOPED-ACCUMULATE zero triples (`sh $zero,0xA/0xC/0xE($s6)`
+// at 0x31504, 0x31BEC, 0x31FC8, each surrounded by $s0 accesses in the same block), the
+// MOVE_BASE arm's trailing curFrame block (0x3142C-0x31454) and the scale channel's STEP
+// arm (0x31E80-0x31EB8, the only arm that reads lerp startX/Y/Z instead of pJoint). Two
+// registers hold ONE pointer inside a single block there, so the source had a second
+// pointer variable live only in the tails; the ten `addu $s6,$s0` are the copies into it
+// and the 3-4 missing instructions are what a body which pays for them gets back. A
+// per-arm `pObject` copy was measured at 4912 bytes (4 OVER) in round 582's permuter run.
+// The previous body (98.25% / 4888 bytes = retail's exact size, no `literal` temp) is at
+// git HEAD before this round; it is the linkable-size fallback if the copies are found.
+// Round 697: re-measured the R658 body below at 98.25% / 4888 bytes / 1221 insns against
+// retail's 4888 / 1222 - the SIZE IS RETAIL'S EXACTLY, so nothing here is stale. Two new
+// measured facts, and the residual's full census at the mnemonic level (the 683 differing
+// lines reduce to exactly three things; everything else is a register operand):
+// 1. WHERE RETAIL'S SECOND pObject REGISTER IS USED, and it is one source construct. $s6
+//    appears in only 21 instructions of retail's 1222 (grep '($s6)' on the .s): the three
+//    LOOPED-ACCUMULATE zero triples (`sh $zero,0xA/0xC/0xE($s6)` at 0x31504, 0x31BEC,
+//    0x31FC8 - one per channel tail, each of whose surrounding instructions use $s0), the
+//    MOVE_BASE arm's trailing curFrame block (0x3142C-0x31454), and the scale channel's STEP
+//    arm (0x31E80-0x31EB8, the only arm that reads lerp startX/Y/Z instead of pJoint).
+//    Every one of those sites is a lerp-target read-modify-write, so the second pointer is
+//    the source's lerp-target view, live only inside the tail blocks - NOT a second pObject
+//    for the whole arm (a per-arm `pObject` copy was measured at 4912 bytes, 4 OVER retail).
+//    The ten `addu $s6,$s0` are the copies into that view; we have 8 and land on retail's
+//    byte count by way of 3 extra instructions at the sites in fact 2.
+// 2. THE ROTATION CHANNEL'S LITERAL BYTE CANNOT BE BOUGHT, and now we know why: writing it
+//    `*(s8*)(pCursor + 1)` (the spelling the translation channel already uses, which emits
+//    retail's `lb` there) is BYTE-IDENTICAL at the three rotation sites, because the target
+//    is an s16 field: combine sees the truncation and folds sign-extend+<<8 into
+//    `lbu / sll 24 / sra 16`, which is 1 instruction MORE than retail's `lb / nop / sll 8`.
+//    The translation channel gets `lb` only because its target is s32. So the 3 extra
+//    instructions are the price of an s16 store, and any body that removes them is 12 bytes
+//    SHORT of retail: measured 98.26% / 4884 / 1220 with the permuter candidate below, i.e.
+//    unlinkable. The 3 instructions have to be paid for by the copies of fact 1.
+// Permuter, run 4 (4 min, -j2, 931 iterations) from this body: base 4125 -> 3797, and its
+// only edit is `int new_var = 8; ... delta << new_var` at the vz site - correct code (a
+// variable shift of 8), but it measures 98.26% / 4884 bytes / 1220 insns, 4 bytes SHORT,
+// so it is rejected. (objdiff's fuzzy number moved 0.01% on a 4-byte shrink; do not read
+// PERMUTER_BETTER on this function as a find - measure the byte count.)
 // Round 678: un-parked and re-measured the R658 body below: it still reads 98.25% / 4888
 // bytes / 1221 insns against retail's 4888 / 1222, so the R658 numbers are not stale. No
 // new match. Three facts pinned this round, all from retail's `.s`, that narrow the one
@@ -1128,6 +1183,7 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
     s32 moveY;
     s32 moveZ;
     s16 turnAngle;
+    s32 literal;
 
     result = 0;
     numChildren = pSkeleton->numChildren;
@@ -1171,7 +1227,8 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
                         delta = pCursor[1];
-                        pJoint->rotation.vx = low | (delta << 8);
+                        literal = low | (delta << 8);
+                        pJoint->rotation.vx = literal;
                     }
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
@@ -1184,7 +1241,8 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
                         delta = pCursor[1];
-                        pJoint->rotation.vy = low | (delta << 8);
+                        literal = low | (delta << 8);
+                        pJoint->rotation.vy = literal;
                     }
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
@@ -1197,7 +1255,8 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
                         delta = pCursor[1];
-                        pJoint->rotation.vz = low | (delta << 8);
+                        literal = low | (delta << 8);
+                        pJoint->rotation.vz = literal;
                     }
                 }
                 break;
