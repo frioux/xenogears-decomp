@@ -1870,7 +1870,25 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
 // the 113-line diff is downstream of them (res %t5 vs %t3, table %a2 vs %a1, o %t0 vs %a2).
 // NEXT HANDLE: raise loop 2's register demand by one WITHOUT adding an instruction, so the
 // masked arg0 cannot stay in %a0 (retail's %a0 is spent on `pEntry + i`).
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
+// ROUND 671 (redo lane): re-measured 72.75% / 444 bytes / 111 insns (retail 456 / 114) and re-parked
+// without a new body. The two untried spellings the round-655 note named are now MEASURED DEAD:
+// - BOTH values routed through static inline helpers above the function (BattleSlotNumber =
+//   'slot & 0xFF', BattleSlotByteOffset = 'slot * 0x1C'): BYTE-IDENTICAL 444 / 111. An inlined
+//   helper's return pseudo coalesces with its destination exactly like a plain assignment, so it
+//   cannot buy retail's two variable-home copies. This is the third inline-helper refutation in
+//   this file (BattleSlotRecordByte, SlotRecordOffset, now these).
+// - the copy in the FEEDING direction ('u8 b = arg0; s32 a = b;' with every later use on a):
+//   BYTE-IDENTICAL 444 / 111, because b's only use is the copy and copy-propagation deletes it.
+//   Round 648's 'u8 b = a' got the pair only because b had a real second use at the tail; retail's
+//   masked value is used ONCE (the copy), so no two-variable spelling of a/b reproduces 'andi
+//   v0,a0,0xff / move t2,v0' with t2 then feeding both ofsA and the tail.
+// The residual is unchanged and is NOT the copies alone: retail also leaves TWO load-delay nops
+// unfilled that this body fills (after 'lbu v0,0(a0)' at the 0xFF test, and after 'lbu v0,320(v0)'
+// at the second site), and its three record-byte reads evaluate as recA / table / recB where this
+// body's sched2 hoists both lbu's together and then loads the table into a2 (hence its extra
+// t7-style temps and 'addu v0,a3,v0' at the +i term). So the size gap and the ordering are the
+// same sched2 fact, and a body that fills those slots is by construction 2-3 insns shorter than
+// retail - which is why every spelling lands at 444/111 or below. Nothing left to try in source.
 /*
 s32 func_800877E0(s32 arg0, s32 arg1) {
     s32 o;
@@ -1915,8 +1933,10 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
         res = 1;
     }
     return res;
-}
-*/
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
+
+
 
 
 
