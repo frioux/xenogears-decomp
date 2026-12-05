@@ -2991,6 +2991,7 @@ extern const char D_8006FC74[]; // "ERROR ID0 ACT=%d\n"
 // (c) the positionY value lands in v1 (retail a0) in the 'position[3] < nStep || flags & 0x1800' test, which is what forces our extra 'move a2,v1' at the first walkmesh search loop's head; nStep lands in t3 against retail's t4.
 // (d) prologue: our 'move s1,a3' is at entry, retail's is in the 'bne s6,a1' delay slot at 0x80084AB4 (0 net bytes).
 // Preset unchanged (screened R432/R553, re-checked: Default is the unit's; this function alone 2.6.0 93.29, cdk 93.99, -O3 90.1, and 2.6.0 drops seven matched unit functions). No permuter run: below 99%. Residuals (1)/(d) of the R570/R630 notes stay closed - do not redo them.
+// R695 re-measured live: 92.88% (2684 bytes / 671 insns vs retail 2700 / 676, 333 differing lines, was 335). One REAL fix landed: the finishWalk copy's mask was ~0x40001000, retail is 0xFFBFEFFF = ~0x401000 (same mask as the other copy at the top of the function); that line now matches. Remaining residual is NOT missing code - an opcode census of the two objects shows ours spends +2 insns on the posY load (retail lh a2,0x38(s1); ours lhu + sll + sra) and +2 lui on g_FieldWalkmesh* addresses, and is 7 nops short (retail pads load-delay slots we fill), which is where the whole -5 comes from. Residuals unchanged from R686: (a) bubble-sort caller-saved registers, (b) the g_FieldWalkmeshTriCount la-form at 0x80084D28/0x8008..., (d) prologue move s1,a3 placement. No permuter run: below 99%. Preset screened R432/R553, this function alone 2.6.0 93.29, cdk 93.99.
 /*
 s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 arg4) {
     SpriteData* pSprite;
@@ -3243,7 +3244,7 @@ finishWalk:
         if (pSprite->step.y > 0) {
             pSprite->step.y = 0;
         }
-        pActor->scriptFlags.flags &= ~0x40001000;
+        pActor->scriptFlags.flags &= ~0x401000;
         pActor->position.vy = pSprite->groundY << 16;
     }
     pSprite->position.x = pActor->position.vx;
