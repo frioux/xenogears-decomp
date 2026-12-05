@@ -513,6 +513,17 @@ extern void func_800AB808();
 //    add). Field-load order (0x4,0x8,0xC,0x14,0x18) and the four overlay stores before the
 //    rect sh stores are settled. Tried earlier: element-pointer local, while instead of
 //    do-while (-2.37), a full gcc x -O x -G x -mcpu sweep.
+//    ROUND 684 re-measured the base at 93.34% / 608 bytes. Two NEW spellings, both worse and
+//    both still ONE shared sum: (a) an explicit byte-offset local ofs = index * 0x20 with
+//    every tail read spelled *(s32*)((u8*)pTable + ofs + K), i.e. the constant sits OUTSIDE
+//    the sum so the five address expressions are distinct -> 84.47% / 608 / 152, cc1 STILL
+//    CSEs the five addu into one (and the four overlay stores then interleave with the
+//    loads); (b) the same with the FieldInventoryHasItem call spelled correctly (a is that
+//    same 84.47% run - misspelling it drops the jal, so measure the call, not just the
+//    address). Mechanism: expand emits one identical add insn per access and cse1 merges
+//    them, so only a pass AFTER cse could re-form five - reload would, but only for a
+//    SPILLED sum pseudo, and a spill emits a stack load, not an addu. STOP RULE hit: do not
+//    re-attempt the five-addu residual without a new mechanism.
 /*
 void func_800ABA98(void) {
     RECT rect;
@@ -591,6 +602,8 @@ void func_800ABA98(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800ABA98);
+
+
 
 
 
