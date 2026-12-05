@@ -1290,6 +1290,36 @@ extern u8 g_FieldModelSlotScratch[];
 //    (866 insns / 82.32%), so retail's extra instruction is not recoverable that
 //    way - do not retry it. Only two runs spent; the rest of the residual is the
 //    hand-out shift described above and the relocation-spelling class.
+// ROUND 700 (un-parked, measured, re-parked, 82.96% best): the actor-rotation
+// loop at the tail was THREE instructions short because it read the volatile
+// g_FieldActors ONCE and used the pointer for both statements, while retail reads
+// it TWICE per iteration - `lw a1,0(s1)` for the RotMatrix arguments and a fresh
+// `lui/lw g_FieldActors` for the `childMatrix = transformMatrix` copy (8 lw + 8 sw
+// off that second pointer). Spelling the loop with a second read
+// (pActor = ACTOR(i); ...; pActor = ACTOR(i); pActor->childMatrix = ...) takes the
+// body 867 -> 871 instructions and 3468 -> 3484 bytes, i.e. retail's EXACT size and
+// instruction count, and 82.38 -> 82.96%. Keep it: it is the only change so far
+// that closed a size gap rather than a register.
+// REGION TABLE (new, measured by aligning both objects on the 65 jal targets and
+// counting instructions between them; ours vs retail, all at 871/3484 now):
+// walkmesh header region 66 vs 69 (3 SHORT - retail derives &triangles/&vertices
+// from &materialFlags and reads pFile at -0xC off &triangles, one base register for
+// four symbols); spawn-loop tail (up to FieldAllocActorData) 23 vs 20 (3 LONG - the
+// invisible arm re-reads g_FieldActors for all four statements where retail reuses
+// the pointer it tested); RotMatrix(&g_FieldRotationVector, &D_800AFC30) 8 vs 6
+// (2 LONG - retail's first argument is s0-0xB8 and its second FieldSetMatrix
+// argument is s0-0x20, i.e. displacements off &g_FieldMotionSlotSteps: a struct view
+// based at 0x800B2184 with the vector at +0, that arg at +0x98 and the steps at
+// +0xB8 is the untried spelling); and seven 1-instruction gaps in the
+// HeapAlloc/store/LZSS regions (retail gives the destination global's address a
+// register where we store through $at).
+// MEASURED DEAD this round: writing the nine `g_GameStagedFileBuffer + offset` LZSS
+// source sums offset-first (`offset + (u8*)g_GameStagedFileBuffer`) is BYTE-IDENTICAL
+// at 867/3468 - fold_rtx canonicalises the plus, so retail's `addu a1,v0,a1`
+// (offset first) is not reachable that way; and a pActor local for the spawn loop's
+// `status & 0x40` test (so the invisible arm reuses it) measures 82.91% / 876
+// differing lines, slightly worse than the body above.
+INCLUDE_ASM("asm/field/nonmatchings/main/misc3", FieldLoad);
 /*
 void FieldLoad(void) {
     FieldActor* pActor;
@@ -1525,6 +1555,7 @@ void FieldLoad(void) {
     for (i = 0; i < g_FieldNumActors; i++) {
         pActor = (FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);
         RotMatrix(&pActor->rotation, &pActor->transformMatrix);
+        pActor = (FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);
         pActor->childMatrix = pActor->transformMatrix;
     }
 
@@ -1548,7 +1579,7 @@ void FieldLoad(void) {
         }
     }
 }*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc3", FieldLoad);
+
 
 
 
