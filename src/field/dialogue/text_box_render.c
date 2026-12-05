@@ -1217,6 +1217,16 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
 // s2=height, s3=flags|lower, s4=curActorIndex, s5=textBoxIndex copy, s6=x, s7=top, fp=width, plus
 // s0 for nothing), so retail had no register for either the base or the stride - the whole gap is
 // one allocno over budget in cc1's priority list, not a spelling.
+// PARKED 81.48% (round 697 re-do lane, un-parked and re-measured unchanged): 1748 bytes / 437 insns
+// against retail 1804 / 451, frame 0x70, 355 differing lines. The 14 missing instructions are TWO
+// more stride re-derivations: retail forms textBoxIndex*0x498 at five sites and the ones this body
+// CSEs into one register are regions B/D/E (0x8007FB48, 0x8007FE10, 0x8007FF84). New measurement,
+// and the close of the 'split the stride' route round 688 left open: a second source name for the
+// position-offset region (`s32 boxIndex;` declared with the locals, `boxIndex = textBoxIndex;`
+// before positionOffsetX/Y, used for those two stores and both delta arms) is BYTE-IDENTICAL at
+// 81.48 / 1748 / 437, because cc1 copy-propagates a plain parameter copy - the round-490 lever
+// ('a loaded byte in its own local breaks an index cse') needs the two index TREES to differ, and
+// here both are the same parameter. No permuter run (81.48 < 99, and round 640 measured NONE).
 /*
 s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s32 height,
                   s32 curActorIndex, s32 actorIndex, s32 mode, u32 flags, u32 faceFlags) {
