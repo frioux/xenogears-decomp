@@ -1177,7 +1177,6 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA480);
    at retail's byte count. */
 // ROUND 643: re-measured 96.14 / 88 insns / 352 bytes from a clean unpark. NEW DEAD END: case 1's counter given its own local (s32 k in place of i) is BYTE-IDENTICAL - so the two switch arms' i pseudos are not one shared global allocno here, and the a1/a2 mirror is not a variable-sharing question on the counter. Retailed order in case 2 (lui 0x8888 first, addiu a1,a1,-1 second) is not reachable by source order: the -1 is a real variable at retail's byte count. Do not re-run the permuter (two runs, NONE).
 // ROUND 663 re-measured 96.14 / 88 insns / 352 bytes = retail's exact size and count from a clean unpark - number current. NEW DEAD END: case 2 given its own s32 'slot' local (leaving i to cases 0/1) DOES move retail's lui 0x8888 into the beq delay slot, but it costs two instructions elsewhere (case 0 gains 'move a2,a1' and a duplicate addiu): 90 insns / 360 bytes / 96.42 - same 90/360/96.42 the round-616 in-expression variant measured, so that 2-insn price is the case-2-local family's, not the expression's. Everything else in the old note holds; two permuter runs are already on record (NONE).
-/*
 void func_801CA5F0(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
     MenuUnk2* pMenuFirst;
@@ -1210,14 +1209,16 @@ void func_801CA5F0(s32 a0, s32 a1) {
         break;
     case 2:
         pMenu = g_Menu->menuUnk2;
-        i = a1 - 1;
-        if (pMenu->cardStatus[i / MENU_CARD_SLOT_COUNT] != 0 && i >= 0) {
-            pMenu->selectedSlot = i;
+        if (pMenu->cardStatus[(a1 - 1) / MENU_CARD_SLOT_COUNT] != 0) {
+            i = a1 - 1;
+            if (i >= 0) {
+                pMenu->selectedSlot = i;
+            }
         }
         break;
     }
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA5F0);
+}
+
 
 
 
