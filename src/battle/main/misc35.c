@@ -754,6 +754,40 @@ typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 // row-index multiply, this compile hoists it), 0xCA/0xCB 18 rows (retail gives `pArgs + word` its
 // own register $s0 and keeps $s1; this compile coalesces onto $s1 because $s1 dies at the addu).
 // Nothing here is a wrong statement, so the park carries the 77.04 body. PARKED.
+// r678-b35 redo lane: BEST 87.47% / 3656 bytes / 914 insns against retail's 3708 / 927 (was
+// 77.04 / 3692 / 923 at r669). FIVE MEASURED FINDINGS THIS ROUND, all in the body below:
+//  (a) THE 0x80/0x81 RESET BLOCK IS SHARED IN RETAIL, and that was worth 8.5 points. Retail's 0x81
+//      arm jumps BACK into the 0x80 arm's block (beq v1,63 -> .L800C1DC0, the mask's lui in the
+//      branch delay slot) instead of carrying a second copy; this body had the block inlined in
+//      both arms. A label at the 0x80 arm's first flags store plus `goto` from 0x81: 77.04 ->
+//      85.54, 823 -> 788 differing lines, 923 -> 915 insns (the 8 dropped instructions are the
+//      duplicated block). Same idiom as animApplyRotation/animDefaultReset elsewhere in the file.
+//  (b) THE BACK EDGE IS A BARE `j` TO THE HEAD: retail tests the wait timer only at the head, so
+//      the tail's `if (animScriptWaitTimer == 0) goto animLoopScan;` became a plain
+//      `goto animLoopScan;` (the head test still guards the loop). 85.54 -> 85.49 on its own
+//      (noise), but it is retail's shape: `lh v0,158(s2); bnez v0,done` up top and one `j`.
+//  (c) THE F8 ROW INDEX VALUE IS NOT `count`: splitting it into `slot` keeps the predicate result
+//      in `count`. 85.49 -> 85.63.
+//  (d) 0xF3 TESTS THE OFFSET FORWARD: `if (offset != 0) { ...build... } else { two NULL stores }`
+//      puts the non-zero path in the fall-through and the NULL block at the arm's end, which is
+//      where retail has it (beqz v0,.L800C1B78 then .L800C1B78 last). 85.63 -> 87.18.
+//  (e) 0xBE TAKES THE NEW FLAGS WORD INTO A LOCAL: retail computes the new flags_0xAC word in a0,
+//      the new field_0x3C word in a1 and stores both at the end. Reading flags_0xAC back out of
+//      the struct for the (>>3)^(>>2) xor forces the store early (store, sra, sra, reload).
+//      `flags = (pSpriteData->flags_0xAC.flags & ~8) | ((count >> 6) & 8); ...flags_0xAC.flags =
+//      flags;` and the xor off `flags`: 87.18 -> 87.47.
+// MEASURED NEGATIVE, reverted: giving each pTarget arm its own block-scoped `SpriteData *pTarget`
+// (four locals, one per arm, instead of one shared) = 85.64 / 912 insns, so the shared pseudo was
+// NOT costing a register here; inlining the 0xF8 slot expression into the subscript instead of the
+// `slot` local = byte-identical to (c); renaming the 0xBE/0xE4 count to a `word` local =
+// byte-identical.
+// WHAT IS LEFT, re-measured on this body (13 instructions / 52 bytes short of retail): the s5/s6
+// swap of code/frames (retail code=$s5, frames=$s6, ours the reverse - still open), the 0xE3 arm's
+// extra `move a0,s0` (pTargetEntitySprite is `void*` in include/field/actor.h, so the arm cannot
+// pass the field expression directly; it needs a local and one shared local across five arms lands
+// in s0), the 0x97 arm's `lh` vs our `lhu` position reads, and 0xCA/0xCB's `pArgs + word` register.
+// The 0x80/0x81, 0x9D, 0xF3 and 0xBE arms now match retail's block layout. PARKED.
+/*
 void func_800C11CC(SpriteData *pSpriteData) {
     u8 *pArgs;
     u8 code;
@@ -1201,7 +1235,9 @@ animLoopScan:
     // Only the head tests the wait timer in retail, so the back edge is plain.
     goto animLoopScan;
 animLoopDone:
-}
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C11CC);
+
 
 
 
