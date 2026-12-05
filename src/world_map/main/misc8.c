@@ -710,6 +710,29 @@ s32 func_8008390C(s32 arg0) {
 // MEASURED AND REJECTED THIS ROUND, do not repeat: removing the barrier after redStep (74.48 / 261 lines); moving it to between command and redStep (77.66); the s16 rot local (83.63, see (a)); 's32 *pScrollZ' formed before the Z stores in arms 4/5 (identical object); a barrier between the two scroll updates of arm 3 (83.59 / 384 insns).
 // JUDGE WITH check_bin.sh: both switch tables live in this unit's rodata range (main/misc8), so diff_func can never print MATCH here, and jtbl_800704A8 carries a trailing 0 pad word after its 7 real entries (sltiu v1,7) - a JTBL_LAYOUT risk if this is ever converted.
 // measure: tools/scripts/diff_func.sh world_map/main/misc8 func_80083A00
+// BEST BODY BELOW: 83.75 percent, 1508 bytes / 377 insns = retail's exact 0x5E4 / 377, 197 differing lines.
+// ROUND 679 re-measured it live after unpark: 83.75, 1508, 377 - the number is the object's, not stale.
+// TWO INDEPENDENT REASONS NOT TO SPEND ANOTHER LANE HERE:
+// 1. LAYOUT. This function's tables are the 2nd and 3rd in main/misc8's 0x4C-byte rodata range:
+//      retail      +0x00 [5 words, WorldMapUpdateSpriteSetPrims] +0x14 [6] +0x2C [7] +0x48 [1 zero word]
+//      this unit   +0x00 [5 words, same function]                 +0x18 [6] +0x30 [7], zero at +0x14
+//    (retail's words read out of disc/world_map.bin at 0x98C..0x9D8; the C offsets off objdiff's .rodata
+//    relocations). cc1 2.7.2 emits '.align 3' before EVERY jump table - probed with cc1_probe.sh on a
+//    three-switch snippet, three '.align 3' - so the 0x14-byte head table forces a 4-byte pad in front of mine.
+//    Both layouts are 0x4C bytes because retail's 4 pad bytes are the zero word at the END of the range. MEASURED
+//    END TO END: with this body live, matching mode builds build/out/world_map.bin at 180422 bytes = disc's
+//    180422 (the overlay does NOT shift), the first differing byte is 0x9A0, and the window reads
+//    [5 words][0][6][7] where retail has [5][6][7][0] - every differing byte is inside this function's .text
+//    (579) or the 0x4C-byte rodata window (23), nothing else moved. So the size, the byte count and objdiff all
+//    agree while the bytes differ; only check_bin.sh sees it, and it is not a register-allocation puzzle.
+//    Unblocking needs a unit split at 0x98C..0x9A0 (so misc8's C rodata starts
+//    8-aligned at 0x9A0 and the two tables chain 0x9A0 -> 0x9B8 with no pad) plus '- [0x9D4, rodata]' for
+//    retail's zero word; levers.md i-rodata-head-carve-moves has the round 679 addendum. Not worth it for a
+//    body at 83.75.
+// 2. THE C. The residual is dbr_schedule, not source order (round 455: -fno-schedule-insns2 reproduces
+//    retail's arms exactly but drops delay-slot filling, 62.11 overall), and arms 2-5 additionally
+//    rematerialise the scroll globals' addresses where retail keeps them in $a1/$a0/$v1.
+// So: JTBL_LAYOUT on top of a schedule wall. Leave the best body right here and do not reopen it.
 /*
 s32 func_80083A00(s32 arg0) {
     u8 *pScratch = (u8 *)PSX_SCRATCH;

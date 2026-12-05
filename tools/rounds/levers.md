@@ -3865,6 +3865,20 @@ CANNOT be done alone: the carve point 0x9D8 sits after a C-emitted table (0x98C,
 the one whose `.rodata` starts at 0x9D8 - i.e. the unit needs a code+rodata range split at
 0x14578 into `misc8_b` (an ordinary AGENTS unit split, not a yaml-only carve). Until then
 the body stays parked at 99.96%.
+  Round 679 addendum for the OTHER misc8 stub, `func_80083A00` (377 insns): misc8_b exists
+  now, so misc8's range is 0x98C..0x9D8 and its C `.rodata` head is that 5-word/0x14-byte
+  table; cc1 2.7.2 emits `.align 3` before EVERY jump table (probed with `cc1_probe.sh` on a
+  three-switch snippet: three `.align 3`s), so the stub's two tables land at object offsets
+  0x18/0x30 while retail's words sit at 0x14/0x2C (retail binary and objdiff's `.rodata`
+  relocs agree). THE TRAP: retail's 4 pad bytes are the zero word at the END of the range
+  (0x9D4), so both layouts are 0x4C bytes - the section size, the function's byte count and
+  objdiff all agree while the bytes differ, and only `check_bin.sh` would see it. So a
+  "same size, high score, no MATCH" park in a unit that owns its rodata is not automatically
+  a register or scheduling residual: dump the object's `.rodata` reloc offsets and compare
+  them with the retail words before spelling anything. Unblock recipe if that body ever
+  closes: give the 0x98C table its own range (a unit split at 0x98C..0x9A0 so misc8's C
+  rodata starts at 0x9A0 = 8-aligned, where the next two tables chain 0x9A0 -> 0x9B8 with
+  no pad), then carve retail's zero word back with `- [0x9D4, rodata]`.
 - id: i-unit-split-parity-4-measured | keywords: jtbl, align, rodata, split, parity, check_bin, make-check
   **`g-parity-4-split-is-the-route-for-a-4-mod-8-tail-table` IS NOW MEASURED, END TO END: the misc11 tail split closed func_8008D678 (445 insns / 1780 bytes) with `make check` all eleven OK, then `check_bin.sh world_map` OK** (round 445). The ranges are that lever's recipe exactly - `[0xA28, .rodata, main/misc11]` + `[0xDE4, .rodata, main/misc11_b]`, `[0x1AC3C, c, main/misc11]` + `[0x1DB88, c, main/misc11_b]` - and the order that makes it cheap is: split with NO C change and gate with `make check` (must stay all OK), then un-park, then `diff_func.sh` (99.96%, 1780 bytes = retail's, residual only the `jtbl_`/.rodata operand and the `.L` relocs) and `check_bin.sh` (OK). Two things to know: a rodata-only carve is NOT enough here (the head would have to emit tables whose `.L` targets belong to a converted function - the round-443 failure), and the new file needs its `gears.toml` key inside the SAME preset list as `misc11.`, which is safe because the trailing `.` in a per-file key does not match `misc11_b.c`. This also settles the round-430 sentence below in `i-jtbl-align-3-hardcoded` ("no carve can host a 4-mod-8 C table"): with a `SUBALIGN(4)`-capped overlay section a parity-4 range start hosts parity-4 tables, measured.
   Round 533 addendum (world_map/main/misc12 -> misc12_b, the same recipe on a FIVE-table tail): the split `[0xF08, .rodata, main/misc12]` + `[0x1064, .rodata, main/misc12_b]` and `[0x1E504, c, main/misc12]` + `[0x20F94, c, main/misc12_b]` closed three parks in one go - func_80090A84 99.92 / 484 bytes, func_80090C68 99.91 / 428, func_80090E14 99.90 / 416, each instruction-identical with only the `jtbl_`-vs-`.rodata` operand and the `.L` label relocs left - and `check_bin.sh world_map` printed OK with all three live. Two details worth copying: the tail tables chain from the unit's own +0 (the C tables came out at internal 0 / 0x30 / 0x60, i.e. retail's 0x1064 / 0x1094 / 0x10C4) because cc1 emits each table at its own function's file position, so no other table in the unit had to move first; and a five-table tail split needs no const-label-table fallback, so the whole "all-or-nothing const table" conclusion those parks carried was an artefact of the unsplit range.
