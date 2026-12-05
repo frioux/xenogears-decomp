@@ -2601,12 +2601,55 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBD90);
 // memcpy vs a byte copy, the shared-exit rebuild before erase.
 // NOT TRIED: the permuter (81.5% is far below its floor); the exact source of the
 // extra live value above.
-// PARKED 83.71% (best). Retail is 3028 bytes / 757 insns; this body is 2992 / 748, so it is 9 instructions SHORT (the older notes below that say 'retail 2960 bytes' are stale: the stub .s spans 0x76D8..0x82AC = 3028 bytes).
+// SUPERSEDED by the PARKED 88.98% note below. 83.71%: retail is 3028 bytes / 757 insns; this body is 2992 / 748, so it is 9 instructions SHORT (the older notes below that say 'retail 2960 bytes' are stale: the stub .s spans 0x76D8..0x82AC = 3028 bytes).
 // Frame 0x530, the saved set (ra,$fp,s0-s7) and every stack slot match retail: otherPath 0x10, ownPath 0x50, readPath 0x58, tempPath 0x98 ($fp = pTempName), otherPrefix 0xD8, block 0xE0, headerBlock 0x2E0, ownCard 0x4E0, ready 0x4E8, result 0x4F0, chunkMissing 0x4F8.
 // RESIDUAL: 'ok' is spilled to 0x500 (6 sb + 6 lbu) where retail keeps it in $s7 (andi $v0,$s7,0xFF), so otherCard lands in $s5 against retail's $s4 and every later register is shifted; that spill alone is +12 bytes, so ~15 instructions are also missing somewhere.
 // CLOSED THIS ROUND (+2.14%): (1) ownCard takes literal 0/1 in the two prefix arms - retail never stores the selectedSlot/10 quotient, the first division is only 'otherCard = (selectedSlot / MENU_CARD_SLOT_COUNT) == 0;'; (2) the prefix copy is memcpy(&x, &g_MenuCardPathPrefixN, 6), this file's own idiom (lw+lh+sw+sh) - a struct assignment reads 8 bytes (lw+lw+sw+sw); (3) u8 block[0x200] must be declared BEFORE u8 headerBlock[0x200]; (4) the arms are spelled 'if (otherCard != 0) {prefix0, ownCard=0} else {prefix1, ownCard=1}' so retail's fall-through is the otherCard!=0 arm; (5) 'repeat = 1;' is the FIRST initialisation, before chunkMissing/ready/result.
 // ALSO SEEN: the tail's chunkMissing test has the opposite polarity in retail (its delay slot holds 0xAC and jumps over the 0x44 line) - flipping those if arms not tried.
 // NOT TRIED: where the 9 missing instructions are; any type or declaration-order change that gets 'ok' into $s7; the permuter (83.7% is below its floor while structure is still moving).
+// PARKED 88.98% (best). Retail 3028 bytes / 757 insns; this body 3008 bytes / 752,
+// so it is 5 instructions SHORT. Frame 0x530, the saved set (ra,$fp,s0-s7) and the
+// stack slots all match retail: otherPath 0x10, ownPath 0x50 (== otherPrefix, proven
+// by format(a0 = sp+0x50) in the -2 arm), pTempName 0x98 ($fp), ownPrefix 0xD8,
+// block 0xE0, headerBlock 0x2E0, ownCard 0x4E0, ready 0x4E8, result 0x4F0,
+// chunkMissing 0x4F8.
+// CLOSED THIS ROUND, 83.71 -> 88.98: (1) the headerBlock write loop's
+// retry-exhaustion does NOT goto copyDone in retail - at 0x7F80 it is close(fileFd),
+// close(destFd), erase(tempPath) and then FALLS THROUGH into
+// MenuSetCellGridPanelState(1) and the block-copy loop, so the source spelling is a
+// bare break (adding retail's 'destFd = 0' there measured 83.44 / 747, worse: that
+// store is an allocator artifact); (2) ownCard is a u8 - retail reads it with
+// 'lbu a0,0x4E0(sp)' where the s32 spelling loads a word and andis (+1.07);
+// (3) retail RE-DERIVES recordIndex at the second strcat (lw 0x4F7C, lw 812, the
+// g_MenuCardSlotOrder load, then 'addu v0,v1,v0' + 'lbu v0,20398(v0)' = the
+// slotRecordIndexes byte at 0x4FAE, then the x*0x5C+0x18 chain), so the source
+// recomputes g_MenuCardSlotOrder[selectedSlot] before the otherPath strcat (+3.87).
+// RESIDUAL 1 (regalloc): ok is spilled to 0x500 (6 sb + 6 lbu) where retail keeps it
+// in $s7; otherCard is $s5 here against retail's $s4, so every later register is
+// shifted. Retail gives i and retry ONE register ($s0: 'ori s0,0,3' in the read arm's
+// bnez delay slot, 'addiu s0,s0,-1' in both retry loops, i read as 'bnez s0'), this
+// body keeps them apart ($s0 = i, $s1 = retry), and that extra callee-saved value is
+// what spills ok. Retail's block write arm has NO retry init at all - its counter
+// starts at i = 1, so retail's write arm retries ONCE. The only source shape that
+// emits that is a missing 'retry = 3' in the write arm, i.e. UB by this body's
+// spelling, so it was not tried.
+// RESIDUAL 2 (5 insns): the final records-clearing loop. Retail keeps a byte offset
+// in a0 and a separate count in v1 ('addu v0,v0,a0; sb zero,88(v0); slti v0,v1,32;
+// bnez; addiu a0,a0,92'), this body indexes ('addiu s0,s0,1; addu v0,v0,v1'). Retail
+// strength-reduces the index to an offset, so its source likely walks a records
+// pointer (records[i].unk58 with i used elsewhere in the same iteration) while this
+// body only has the i form - untried direction.
+// ALSO SEEN: retail's tail chunkMissing test is NOT reversed. Retail tests fd != 0
+// first (0x80B4) and only then does 'lbu 0x4F8 / bnez' (0x80EC); this body already
+// has that shape, so the older note claiming the opposite polarity is stale, and the
+// 'li a0,0xac' / 'li a0,0x5c' line differences are only operand placement.
+// Earlier measured and reverted: the read/write arms in both orders (retail's read is
+// the fall-through), a 'slot' local for MenuFindFirstValidSlot, the own/other prefix
+// swap folded out of the arm, a struct assignment (reads 8 bytes) vs memcpy vs a byte
+// copy for the 6-byte prefix, '== 0' vs '!= 0' in the -2 arm, otherCard from the
+// division at the first site.
+// NOT TRIED: walking records by pointer in the final loop (residual 2), the permuter
+// (752 of retail's 757 instructions, so structure is still open).
 /*
 u_char func_801CC6D8(void) {
     char otherPath[0x40];
@@ -2616,7 +2659,7 @@ u_char func_801CC6D8(void) {
     MenuCardPrefix ownPrefix;
     u8 block[0x200];
     u8 headerBlock[0x200];
-    s32 ownCard;
+    u8 ownCard;
     s32 otherCard;
     u_char ready;
     u_char result;
@@ -2763,6 +2806,8 @@ u_char func_801CC6D8(void) {
                     recordIndex = g_Menu->menuUnk2->slotRecordIndexes[recordIndex];
                     strcat(ownPath, g_Menu->menuUnk2->records[recordIndex].ids);
                     retry = 3;
+                    recordIndex = g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot];
+                    recordIndex = g_Menu->menuUnk2->slotRecordIndexes[recordIndex];
                     strcat(otherPath, g_Menu->menuUnk2->records[recordIndex].ids);
                     strcat(pTempName, D_801C50B8);
                     while (1) {
@@ -2847,7 +2892,7 @@ u_char func_801CC6D8(void) {
                                     close(fileFd);
                                     close(destFd);
                                     erase(tempPath);
-                                    goto copyDone;
+                                    break;
                                 }
                             }
                             MenuSetCellGridPanelState(1);
@@ -2953,3 +2998,5 @@ u_char func_801CC6D8(void) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CC6D8);
+
+
