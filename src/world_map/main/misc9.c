@@ -42,10 +42,10 @@ extern u16 D_8009B626[];
 extern MATRIX g_WorldMapViewMatrix;
 extern MATRIX g_WorldMapIdentityMatrix;
 extern s16 g_WorldMapViewRotationZ;
-extern s16 D_8009BE04;
+extern s16 g_WorldMapSpritePrimWriteIndex;
 extern u32* g_WorldMapRenderContext;
 extern u_char* g_WorldMapTileVertexSteps;
-extern s16 D_8009D618[];
+extern s16 g_WorldMapGridCellClipResult[];
 extern s16 g_WorldMapGridTileIds[];
 extern s16 g_WorldMapGridOrigin;
 extern s16 g_WorldMapGridTileRowOrigin[];
@@ -226,7 +226,7 @@ void WorldMapFreeSpritePrimBuffers(void) {
 // literal 2 with no relocation. The linked word is 0x24030002 either way (tools/scripts/check_bin.sh
 // world_map: OK). What the body needed, after every round up to 442 blamed a compiler split:
 // the loop-invariant g_WorldMapRenderContext[0x1C] read hoisted into its own local (that is
-// what kept D_8009D618's address out of a sixth callee-saved register and brought the frame
+// what kept g_WorldMapGridCellClipResult's address out of a sixth callee-saved register and brought the frame
 // back to 0x28), `pDst[0x34 + i]` off the scratchpad base instead of `pDst = 0x1F800068`
 // (retail stores at 0x68 off 0x1F800000), the origin pair read as an s16 pointer based at
 // g_WorldMapGridTileRowOrigin (displacements 0 and -4, i.e. the column is the s16 below the
@@ -263,13 +263,13 @@ void WorldMapDrawGridTiles(void) {
     for (i = 0; i < WORLD_MAP_CLUT_ID_COUNT; i++) {
         pDst[WORLD_MAP_SPAD_CLUT_ID_OFFSET + i] = *pSrc++;
     }
-    D_8009BE04 = 0;
+    g_WorldMapSpritePrimWriteIndex = 0;
     row = 0;
     pRowOrigin = g_WorldMapGridTileRowOrigin;
     pTable = (WorldMapTableEntry*)g_WorldMapPrimBlocks;
     for (; row < WORLD_MAP_GRID_WINDOW; row++) {
         for (i = 0; i < WORLD_MAP_GRID_WINDOW; i++) {
-            if (D_8009D618[row * WORLD_MAP_GRID_WINDOW + i] == -1) {
+            if (g_WorldMapGridCellClipResult[row * WORLD_MAP_GRID_WINDOW + i] == -1) {
                 continue;
             }
             // the origin pair is addressed from the row; the column is the s16 below it
@@ -278,7 +278,7 @@ void WorldMapDrawGridTiles(void) {
             if (pEntry->count != 0) {
                 otHead = g_WorldMapRenderContext[0x1C];
                 func_80099BFC((u8*)pEntry->offset, pEntry->count, otHead,
-                              g_WorldMapSpritePrims[g_WorldMapPrimPacketIndex] + D_8009BE04 * 0x28);
+                              g_WorldMapSpritePrims[g_WorldMapPrimPacketIndex] + g_WorldMapSpritePrimWriteIndex * 0x28);
             }
         }
     }

@@ -640,3 +640,5 @@ g_WorldMapTileClutIds = 0x8009CCB4;
 g_WorldMapZoneEntryCount = 0x8009BD04;
 g_WorldMapZoneTrailFlags = 0x8009B180;
 g_WorldMapAreaNamePanelPrim = 0x8009D2B8;
+g_WorldMapGridCellClipResult = 0x8009D618;
+g_WorldMapSpritePrimWriteIndex = 0x8009BE04;

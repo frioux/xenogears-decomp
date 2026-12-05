@@ -167,7 +167,7 @@ typedef struct {
 
 extern WorldMapMisc16Clip D_8009D650[];
 extern u8 D_1F8000C8[];
-extern s16 D_8009D618[];
+extern s16 g_WorldMapGridCellClipResult[];
 extern WorldMapMisc16TileMask D_8009B7A8[];
 extern MATRIX g_WorldMapGridMatrix;
 extern MATRIX g_WorldMapViewMatrix;
@@ -186,7 +186,7 @@ extern s32 func_800987AC(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, World
    test, 4 points -> -1/0/1) and, only when the first test returns 0, the five inner
    points 0xC0/0xC8/0xD0/0xD8/0xE0 are built and handed to four more tests, always in the
    order (top-left, top-right, bottom-left, bottom-right). The first result goes to
-   D_8009D618[k] (s16, 25 cells) and the four results are packed two per u32 into
+   g_WorldMapGridCellClipResult[k] (s16, 25 cells) and the four results are packed two per u32 into
    D_8009D650[k] (word0 = r0 | r1<<16, word1 = r2 | r3<<16; a non-zero first result is
    written to both words). Tail: nVariant = (x>=0x400) | (z>=0x400 ? 2 : 0) picks one of
    four 0xC8-byte records of D_8009B7A8 and ORs its 25 8-byte mask words into D_8009D650.
@@ -246,7 +246,7 @@ extern s32 func_800987AC(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, World
    both chains is worse (87.71 / 1048).
    REJECTED, not source: moving SetTransMatrix into the vy-zero group measures 88.81 but
    retail has all three matrix calls adjacent in the prologue. A permuter run's best
-   candidate (score 2314) needed BOTH that move and `*D_8009D618 = nClip` in place of
+   candidate (score 2314) needed BOTH that move and `*g_WorldMapGridCellClipResult = nClip` in place of
    `*pClip = nClip`, which is wrong code (every cell would store to element 0) - do not
    port it. Candidate 2565 was the x-chain split, which is kept.
 
@@ -400,7 +400,7 @@ void func_800983A0(WorldMapMisc16Struct* p) {
     SetRotMatrix((MATRIX*)0x1F800110);
     SetTransMatrix((MATRIX*)0x1F800110);
 
-    pClip = D_8009D618;
+    pClip = g_WorldMapGridCellClipResult;
     pQuad = (WorldMapMisc16Point*)0x1F8000A0;
     pTex = D_8009D650;
 
@@ -782,7 +782,7 @@ extern void func_8009980C(u32* pSrc, u8* p1, u8* p2);
 // retail's literal addiu/sh immediates as %lo relocs and this function's objdiff ceiling is below 100.00 - a
 // perfect body here prints MATCH with an equal byte count and has to be proved by check_bin.sh, not objdiff.
 // ROUND 614 (park lane): re-measured 95.05% / 988 bytes = retail's exact size / 247-247 insns / 76 differing lines, identical to the note above. Correct code.
-// THE LOAD PLACEMENT IS sched1s AND NOT SOURCE ORDER - PROVED THIS ROUND by three spellings that compile BYTE-IDENTICALLY (95.05, 76 lines each): (a) the tile id split into a named s32 local with the x1 read written between the tileId statement and the pImg statement (retails exact read order lh tileId / lhu 808 / sll / lw pImg); (b) all four volatile coord reads written consecutively ABOVE the pImg chain; (c) the parked order. Swapping the x1/y1 statements is 94.92 / 84 lines, and wrapping the cell body in `if (D_8009D618[k] != -1) { ... }` instead of the `continue` guard is byte-identical too (95.05, same 76 lines), so the block boundary is not it either. So the whole residual stays what the notes above say: our block gets THREE volatile loads at its head (812, 808, 808) where retail has two (812, 808) and keeps the second 808 read until after the tile-id load, and every register row (x0 a2 vs a0, x1 a0 vs v1, index chain v1 vs v0) follows from that extra hoisted load changing the block-local qty numbering.
+// THE LOAD PLACEMENT IS sched1s AND NOT SOURCE ORDER - PROVED THIS ROUND by three spellings that compile BYTE-IDENTICALLY (95.05, 76 lines each): (a) the tile id split into a named s32 local with the x1 read written between the tileId statement and the pImg statement (retails exact read order lh tileId / lhu 808 / sll / lw pImg); (b) all four volatile coord reads written consecutively ABOVE the pImg chain; (c) the parked order. Swapping the x1/y1 statements is 94.92 / 84 lines, and wrapping the cell body in `if (g_WorldMapGridCellClipResult[k] != -1) { ... }` instead of the `continue` guard is byte-identical too (95.05, same 76 lines), so the block boundary is not it either. So the whole residual stays what the notes above say: our block gets THREE volatile loads at its head (812, 808, 808) where retail has two (812, 808) and keeps the second 808 read until after the tile-id load, and every register row (x0 a2 vs a0, x1 a0 vs v1, index chain v1 vs v0) follows from that extra hoisted load changing the block-local qty numbering.
 // NOT RETRIED (already closed by the notes above, do not spend a lane): four permuter runs (nothing), preset grid cdk 97.58 / 2.6.0 94.35 / -O3 = -O2, function-scope mask spelling, or-result-as-c, volatile pins (a volatile pin on one store rewrites the whole block schedule - round 483 lever). The D_1F800002/D_1F800370/D_1F800328/330/338/340 rows are reloc-only, but four rows here are real encodings, so check_bin.sh cannot pass a 95.05 park.
 // ROUND 645 (park lane): NEW BEST 95.05 -> 96.15 percent with the same body plus ONE change, and it is a NEW LEVER, not a spelling: a one-iteration do-while around the SECOND PAIR of volatile scratchpad reads (x1 and y1) stops sched1 from hoisting the 0x328 re-read up to the block head. 988 bytes = retail's exact size, 247-247 insns, 64 differing lines (was 76). Correct code.
 // WHAT IT FIXED: retail holds only TWO volatile loads at the cell body's head (812 then 808, filling the rowOrigin lh delay slot) and keeps the second 808 read down at the tileIds lh slot and the second 812 read at the pImg lw slot; the old body put THREE at the head (812, 808, 808) because sched1 hoisted the x1 read into the x0 lhu's delay slot. With the barrier, the load positions are retail's except that our x0 read lands in the tileIds slot and x1+p y1 land after lw pImg - i.e. ours is retail's schedule shifted one slot later for loads 2, 3 and 4. All four loads keep retail's ORDER (812, 808, 808, 812) and all six rect stores keep retail's order.
@@ -831,7 +831,7 @@ void func_8009932C(u8* p0, u8* p1, WorldMapMisc16Struct* p) {
     for (row = 0; row < 5; row++) {
         *(volatile u16*)(pScratch + 0x328) = *(s32*)(pScratch + 0x318);
         for (i = 0; i < 5; i++, k++) {
-            if (D_8009D618[k] == -1) {
+            if (g_WorldMapGridCellClipResult[k] == -1) {
                 continue;
             }
             x0 = *(volatile u16*)(pScratch + 0x328);

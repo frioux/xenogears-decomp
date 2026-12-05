@@ -60,7 +60,7 @@ void SendPAD(void) {
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_b", _remove_ChgclrPAD);
 
-long func_80040CBC(long value) {
+long DsSyncCallback(long value) {
     long* pHook = &D_80062640;
     long old = *pHook;
 
@@ -68,7 +68,7 @@ long func_80040CBC(long value) {
     return old;
 }
 
-long func_80040CD0(long value) {
+long DsReadyCallback(long value) {
     long* pHook = &D_80062644;
     long old = *pHook;
 
