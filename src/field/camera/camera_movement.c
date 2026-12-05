@@ -103,6 +103,12 @@ typedef struct {
 } FieldSceneFlagsView;
 extern FieldSceneFlagsView g_SceneFlags __asm__("g_Scene");
 
+// A second declaration of the movement destination vectors, so cse does not
+// promote their address into a callee-saved register across the VectorNormal
+// call: retail re-forms lui/lw at each use instead.
+extern VECTOR g_MovementToView __asm__("g_CamAtMovementTo");
+extern VECTOR g_EyeMovementToView __asm__("g_CamEyeMovementTo");
+
 void FieldScriptUpdateCameraMode(void) {
     s32 value;
     s16* pMode;
@@ -355,7 +361,6 @@ void FieldScriptResetCameraMovements(void) {
 //   arrays read as g_...Duration[0] (retail reaches all three case-0 divides
 //   through one address register).
 // ROUND 671: 96.63% / 1620 bytes / 405 insns (retail 1620/405) - MEASURED, up from the old 90.12 park. Residual is SIX lines in two arms: cc1 cse promotes the address of the To VECTOR into $s1 at the top of case 2 and case 3 (lui s1,%hi(g_CamAtMovementTo) / addiu s1,s1,%lo, then 'lw v0,0(s1)' in the magnitude block) where retail re-forms 'lui v1,%hi / lw v1,%lo' at both offset-0 uses; every other instruction in those arms is identical. WHAT CLOSED 90.12 -> 96.63 (all at retail's exact size, each step measured): (1) 90.12 -> 93.00: case 0's three quotients get BLOCK-SCOPED locals (offsetVx/offsetVy/offsetVz declared inside case 0). They were function-scope locals shared with cases 1/2/3, so one pseudo served all four arms and global_alloc homed the first quotient in $s1 (retail $a1); per-arm locals give retail's mflo a1 / a0 / v1 verbatim and case 0 became instruction-identical. (2) 93.00 -> 94.95: case 2's 'offsetY = normalized.vz;' copy deleted (a permuter leftover) - Delta.vz reads normalized.vz directly as retail does. (3) 94.95 -> 96.62: case 1 gets its own block-scoped eyeOffsetVx/Vy/Vz, same lever as (1); case 1 became instruction-identical. (4) 96.62 -> 96.63: case 3's 'newVar = pFrom->vz; Current.vz = newVar;' permuter leftover deleted, which closed case 3's t0/t1 hand-out swap (From.vy vs From.vz) and moved 'mflo a3' / 'lw v1,0x28(sp)' into retail's slots. So THE WHOLE FUNCTION IS NOW INSTRUCTION-IDENTICAL TO RETAIL EXCEPT the two cse address promotions. TRIED ON THE RESIDUAL (each measured, all dead): an arm-scoped 'VECTOR* pTo = &g_CamAtMovementTo;' in case 2 compiles BYTE-IDENTICALLY to the symbol form (96.63, the promotion survives); 'do { } while (0);' around each of case 2's three direction stores is 90.76 / 1624 bytes / 406 insns (one instruction over, worse); the two offset-0 uses are the trigger (cases 0 and 1 have one use each of To.vx and do NOT promote), so the lever to hunt is a spelling that makes the magnitude call's To.vx a different cse expression without costing an instruction - every pointer spelling that does so needs its own lui/addiu and is therefore 4 bytes over. NEXT HANDLE: a permuter run from THIS body (retail's exact size, 6 differing lines), which no run has yet seen; the old 'presets are flat' measurements still stand.
-/*
 void FieldScriptStartCameraMovement(void) {
     VECTOR direction;
     VECTOR normalized;
@@ -399,23 +404,25 @@ void FieldScriptStartCameraMovement(void) {
     }
     case 2: {
         VECTOR* pFrom = &g_CamAtMovementFrom;
+        s32 deltaVz;
 
         direction.vx = CONV_TO_GTE(pFrom->vx - g_CamAtMovementTo.vx);
         direction.vy = CONV_TO_GTE(pFrom->vy - g_CamAtMovementTo.vy);
         direction.vz = CONV_TO_GTE(pFrom->vz - g_CamAtMovementTo.vz);
         VectorNormal(&direction, &normalized);
         offsetX = FieldGetVec3Magnitude(
-            CONV_TO_GTE(pFrom->vx - g_CamAtMovementTo.vx),
-            CONV_TO_GTE(pFrom->vy - g_CamAtMovementTo.vy),
-            CONV_TO_GTE(pFrom->vz - g_CamAtMovementTo.vz));
+            CONV_TO_GTE(pFrom->vx - g_MovementToView.vx),
+            CONV_TO_GTE(pFrom->vy - g_MovementToView.vy),
+            CONV_TO_GTE(pFrom->vz - g_MovementToView.vz));
         speed = FieldScriptVMGetArgument(2);
+        deltaVz = normalized.vz;
         g_CamAtMovementCurrent.vx = pFrom->vx;
         g_CamAtMovementCurrent.vy = pFrom->vy;
         g_CamAtMovementCurrent.vz = pFrom->vz;
         g_CamMovementFlagsView.flags = g_CamMovementFlags | FIELD_CAMERA_AT_MOVEMENT_ACTIVE;
         g_CamAtMovementDelta.vx = -(normalized.vx * speed) << 4;
         g_CamAtMovementDelta.vy = -(normalized.vy * speed) << 4;
-        g_CamAtMovementDelta.vz = -(normalized.vz * speed) << 4;
+        g_CamAtMovementDelta.vz = -(deltaVz * speed) << 4;
         g_CamAtMovementDuration[0] = offsetX / speed;
         if (SCRIPT_READ_U8_REL(1) & 0x80) {
             g_CameraAt.vx = pFrom->vx;
@@ -426,23 +433,25 @@ void FieldScriptStartCameraMovement(void) {
     }
     case 3: {
         VECTOR* pFrom = &g_CamEyeMovementFrom;
+        s32 deltaVz;
 
         direction.vx = CONV_TO_GTE(pFrom->vx - g_CamEyeMovementTo.vx);
         direction.vy = CONV_TO_GTE(pFrom->vy - g_CamEyeMovementTo.vy);
         direction.vz = CONV_TO_GTE(pFrom->vz - g_CamEyeMovementTo.vz);
         VectorNormal(&direction, &normalized);
         offsetX = FieldGetVec3Magnitude(
-            CONV_TO_GTE(pFrom->vx - g_CamEyeMovementTo.vx),
-            CONV_TO_GTE(pFrom->vy - g_CamEyeMovementTo.vy),
-            CONV_TO_GTE(pFrom->vz - g_CamEyeMovementTo.vz));
+            CONV_TO_GTE(pFrom->vx - g_EyeMovementToView.vx),
+            CONV_TO_GTE(pFrom->vy - g_EyeMovementToView.vy),
+            CONV_TO_GTE(pFrom->vz - g_EyeMovementToView.vz));
         speed = FieldScriptVMGetArgument(2);
+        deltaVz = normalized.vz;
         g_CamEyeMovementCurrent.vx = pFrom->vx;
         g_CamEyeMovementCurrent.vy = pFrom->vy;
         g_CamEyeMovementCurrent.vz = pFrom->vz;
         g_CamMovementFlagsView.flags = g_CamMovementFlags | FIELD_CAMERA_EYE_MOVEMENT_ACTIVE;
         g_CamEyeMovementDelta.vx = -(normalized.vx * speed) << 4;
         g_CamEyeMovementDelta.vy = -(normalized.vy * speed) << 4;
-        g_CamEyeMovementDelta.vz = -(normalized.vz * speed) << 4;
+        g_CamEyeMovementDelta.vz = -(deltaVz * speed) << 4;
         g_CamEyeMovementDuration[0] = offsetX / speed;
         if (SCRIPT_READ_U8_REL(1) & 0x80) {
             g_CameraEye.vx = pFrom->vx;
@@ -481,8 +490,8 @@ void FieldScriptStartCameraMovement(void) {
     }
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/camera/camera_movement", FieldScriptStartCameraMovement);
+}
+
 
 
 
