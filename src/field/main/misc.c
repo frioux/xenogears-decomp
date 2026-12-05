@@ -1870,6 +1870,13 @@ void FieldScriptSetCameraRotation(void) {
 // after it (independent of the rotation; measured on every body so far).
 // Prior rounds: declaration order (487/553) byte-identical; s32 argIndex byte-identical; s16 du/dv
 // wrong (93.62); do-while around the FIRST argument read 96.59; dead if/else at the tail byte-identical.
+// Round 670: re-measured 98.30% / 704 bytes / 176 insns = retail's exact size, unchanged.
+// Residual is still only the pData/pPrev $s2/$s1 swap (retail s1=pData s2=pPrev), the
+// pModel pointer in $a0 against retail's $a1, and the prologue addiu's position; all
+// three are one allocno hand-out. No new source knob tried this round (the round-661
+// note lists the measured dead ones); a permuter run found the barrier in 4 minutes.
+
+/*
 void func_8008B5D4(void) {
     FieldActorModelData* pModel;
     FieldActorModelBounds* pBounds;
@@ -1961,7 +1968,9 @@ void func_8008B5D4(void) {
         }
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
-}
+}*/
+INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008B5D4);
+
 
 
 
