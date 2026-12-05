@@ -421,7 +421,6 @@ extern s32 BattleUpdateFrame(void);
 //    question.
 //    Verified while decoding, do not re-derive: cases 1/9 only decrement, case 3 only clamps (both
 //    jump past the queue store); the arm order in the C must stay 0/5/7/8, 2, 1/9, 3, 10, 11.
-/*
 void func_80085618(u8 arg0) {
     s32 i;
     u16 v;
@@ -429,16 +428,17 @@ void func_80085618(u8 arg0) {
     s32 c;
     s32 a;
     s32 d;
-    volatile u16 *pRow;
+    s16 *pRow;
     u16 *pRows;
     u16 *pMeter;
     u8 *pRec;
     u8 *pSlot;
+    u8 slot;
     s32 ofs;
 
     ofs = arg0 * 0x48;
     pRows = g_BattleCommandRows;
-    pRow = (volatile u16 *)((u8 *)pRows + ofs);
+    pRow = (s16 *)((u8 *)pRows + ofs);
     pMeter = &g_BattleSlotEntriesBase[0].unk90;
     pRec = (u8 *)pRows - 0x130;
     pSlot = (u8 *)pRows - 0x138;
@@ -456,63 +456,58 @@ void func_80085618(u8 arg0) {
         case 7:
         case 8:
             if (pRec[i * 0x1C] == 0) {
-                a = g_BattleSlotEntriesBase[i].hp;
-                d = ((volatile s16 *)pRow)[i];
-                if (a - d > 0) {
-                    g_BattleSlotEntriesBase[i].hp = a - d;
+                if (g_BattleSlotEntriesBase[i].hp - pRow[i] > 0) {
+                    g_BattleSlotEntriesBase[i].hp = g_BattleSlotEntriesBase[i].hp - pRow[i];
                 } else {
                     g_BattleSlotEntriesBase[i].hp = 0;
-                    *(u16 *)((u8 *)pRows + 0x900) |= BattleSlotBitMask(i);
+                    slot = i;
+                    *(u16 *)((u8 *)pRows + 0x900) |= BattleSlotBitMask(slot);
                     g_BattleSlotEntriesBase[i].activeEffects[0].active |= 0x8000;
                     if (i >= BATTLE_CHAR_SLOT_COUNT) {
-                        BattleReleaseCharSlot(i);
+                        BattleReleaseCharSlot(slot);
                     }
                 }
             } else {
-                c = g_BattleSlotEntriesBase[i].unkB8 - pRow[i];
-                if (c > 0) {
-                    g_BattleSlotEntriesBase[i].unkB8 = c;
+                if (g_BattleSlotEntriesBase[i].unkB8 - *(u16 *)&pRow[i] > 0) {
+                    g_BattleSlotEntriesBase[i].unkB8 = g_BattleSlotEntriesBase[i].unkB8 - *(u16 *)&pRow[i];
                 } else {
                     g_BattleSlotEntriesBase[i].unkB8 = 0;
-                    *(u16 *)((u8 *)pRows + 0x900) |= BattleSlotBitMask(i);
+                    slot = i;
+                    *(u16 *)((u8 *)pRows + 0x900) |= BattleSlotBitMask(slot);
                     g_BattleSlotEntriesBase[i].unkD4 |= 0x8000;
                     g_BattleSlotEntriesBase[i].activeEffects[0].active |= 0x8000;
                     if (i >= BATTLE_CHAR_SLOT_COUNT) {
-                        BattleReleaseCharSlot(i);
+                        BattleReleaseCharSlot(slot);
                     }
                 }
             }
-            g_BattleCommandQueue[i + 0x2EB] = 1;
-            break;
+            goto slotQueued;
         case 2:
             if ((pRec[i * 0x1C] != 0) && (g_BattleSlotCurveRunning == 0)) {
-                u = g_BattleSlotEntriesBase[i].unkB8 + pRow[i];
+                u = g_BattleSlotEntriesBase[i].unkB8 + *(u16 *)&pRow[i];
                 *(u32 *)(pSlot + i * 0x170 + 0x8F3C) = u;
                 if ((u32)g_BattleSlotEntriesBase[i].unkBC < u) {
                     g_BattleSlotEntriesBase[i].unkB8 = g_BattleSlotEntriesBase[i].unkBC;
                 }
             } else {
-                v = *(u16 *)&g_BattleSlotEntriesBase[i].hp + pRow[i];
+                v = *(u16 *)&g_BattleSlotEntriesBase[i].hp + *(u16 *)&pRow[i];
                 *(u16 *)(pSlot + i * 0x170 + 0x8E84) = v;
                 if (g_BattleSlotEntriesBase[i].maxHp < v) {
                     g_BattleSlotEntriesBase[i].hp = g_BattleSlotEntriesBase[i].maxHp;
                 }
             }
-            g_BattleCommandQueue[i + 0x2EB] = 1;
-            break;
+            goto slotQueued;
         case 1:
         case 9:
-            a = g_BattleSlotEntriesBase[i].unk4;
-            d = ((volatile s16 *)pRow)[i];
-            if (a - d > 0) {
-                g_BattleSlotEntriesBase[i].unk4 = a - d;
+            if (g_BattleSlotEntriesBase[i].unk4 - pRow[i] > 0) {
+                g_BattleSlotEntriesBase[i].unk4 = g_BattleSlotEntriesBase[i].unk4 - pRow[i];
             } else {
                 g_BattleSlotEntriesBase[i].unk4 = 0;
             }
             break;
         case 3:
             if ((pRec[i * 0x1C] == 0) || (g_BattleSlotCurveRunning != 0)) {
-                v = *(u16 *)&g_BattleSlotEntriesBase[i].unk4 + pRow[i];
+                v = *(u16 *)&g_BattleSlotEntriesBase[i].unk4 + *(u16 *)&pRow[i];
                 *(u16 *)(pSlot + i * 0x170 + 0x8E88) = v;
                 if (g_BattleSlotEntriesBase[i].unk6 < v) {
                     g_BattleSlotEntriesBase[i].unk4 = g_BattleSlotEntriesBase[i].unk6;
@@ -520,25 +515,29 @@ void func_80085618(u8 arg0) {
             }
             break;
         case 10:
-            if (pMeter[i * 0xB8] - pRow[i] > 0) {
-                g_BattleSlotEntriesBase[i].unk90 = pMeter[i * 0xB8] - pRow[i];
+            if (pMeter[i * 0xB8] - *(u16 *)&pRow[i] > 0) {
+                g_BattleSlotEntriesBase[i].unk90 = pMeter[i * 0xB8] - *(u16 *)&pRow[i];
             } else {
                 g_BattleSlotEntriesBase[i].unk90 = 0;
             }
-            g_BattleCommandQueue[i + 0x2EB] = 1;
-            break;
+            goto slotQueued;
         case 11:
-            v = pMeter[i * 0xB8] + pRow[i];
+            v = pMeter[i * 0xB8] + *(u16 *)&pRow[i];
             *(u16 *)(pSlot + i * 0x170 + 0x8F14) = v;
             if (g_BattleSlotEntriesBase[i].unk92 < v) {
                 g_BattleSlotEntriesBase[i].unk90 = g_BattleSlotEntriesBase[i].unk92;
             }
-            g_BattleCommandQueue[i + 0x2EB] = 1;
             break;
+        default:
+            goto slotDone;
         }
+    slotQueued:
+        g_BattleCommandQueue[i + 0x2EB] = 1;
+    slotDone:
+        ;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
+}
+
 
 
 
