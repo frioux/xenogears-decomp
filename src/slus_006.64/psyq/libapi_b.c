@@ -76,7 +76,7 @@ long DsReadyCallback(long value) {
     return old;
 }
 
-void* func_80040CE4(void (*pCallbackFn)()) {
+void* DsDataCallback(void (*pCallbackFn)()) {
     DMACallback(3, pCallbackFn);
 }
 

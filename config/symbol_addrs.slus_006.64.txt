@@ -1105,7 +1105,7 @@ SendPAD = 0x80040C3C;
 _remove_ChgclrPAD = 0x80040C5C;
 DsSyncCallback = 0x80040CBC;
 DsReadyCallback = 0x80040CD0;
-func_80040CE4 = 0x80040CE4;
+DsDataCallback = 0x80040CE4;
 
 // psyq/libcard_b
 func_8004E880 = 0x8004E880;

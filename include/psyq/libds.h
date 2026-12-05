@@ -247,7 +247,7 @@ int DsMix( DslATV* vol );
 int DsGetSector( void* madr, int size );
 int DsGetSector2( void* madr, int size );
 int DsGetToc( DslLOC* loc );
-void ( *DsDataCallback( void ( *func )() ) );
+void* DsDataCallback( void ( *func )() );
 int DsDataSync( int mode );
 DslLOC* DsIntToPos( int i, DslLOC* p );
 int DsPosToInt( DslLOC* p );
