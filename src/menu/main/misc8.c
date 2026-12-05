@@ -360,11 +360,43 @@ s32 MenuMaxStatValue(s32 unusedArg, volatile u16* p0, volatile u16* p1) {
 //     measured so far, but 492 insns. Next idea to try: a spelling that keeps the loop reading the
 //     base pointer from its slot (no giv) AND gives it an 8-byte slot, which pSaved-only shows is
 //     possible for one pointer.
+// PARK 92.26% / 1940 bytes / 485 insns, 267 differing lines, under XenoMenu260
+// (gcc-2.6.0); retail is 1952 / 488, frame 0xA8 against this body's 0xA0.
+// WHAT THE THREE EDITS BELOW ARE (round 687, each measured on this body):
+//  1. plain `u16* pStat/pSaved` instead of `volatile` ones - the volatile pointers took
+//     4-byte expand-time slots at 0x20/0x24; plain ones spill as 8-byte reload slots.
+//  2. `volatile s32 max` - that is what allocates retail's FIRST slot (0x20) BEFORE the
+//     two u_char argument home slots, which then land at 0x28/0x30 exactly as retail has
+//     them. With it the frame is retail's 0xA8 in the for-loop form and the arg3==0/else
+//     pointer stores hit 0x38/0x40 like retail. This is the single finding of the round.
+//  3. the outer row loop spelled as `i = 0; if (i < N) { inits; row: ... i++; if (i < N)
+//     goto row; }` (lever a-goto-back-edge-stops-loop-c-hoisting-an-invariant-symbol-
+//     address): with no loop note, loop.c never strength-reduces pStat[i]/pSaved[i], so
+//     the two pointers keep their expand-time pseudos and take slots 0x38/0x40 (retail)
+//     instead of the giv pointer's late slot pair, and the accumulator inits are emitted
+//     AFTER the entry blez in retail's order. 85.75 (plain+volatile max, for loop) ->
+//     90.86 (goto) -> 92.26 with the inits moved inside the guard in retail's emission
+//     order (deltaPrim, deltaVert, yOfs, valuePrim, valueVert, rowOfs, colorOfs).
+// NAMED RESIDUAL: retail spills SIX values into 8-apart slots and keeps seven in the
+// callee-saved set (arg1 s5, arg2 s6, yOfs s4, valuePrim fp, deltaPrim s7, i s1, j s0);
+// this body spills five and keeps one more (colorOfs wins $s2), so the frame is 8 short
+// and every s-register number is one lower. The slot POSITIONS are otherwise identical:
+// max 0x20, arg3 0x28, arg4 0x30, pStat 0x38, pSaved 0x40, then retail's three
+// allocate-and-free temps 0x48/0x50/0x58 and its four accumulators at 0x60/0x68/0x70/
+// 0x78 where this body reuses 0x48/0x50/0x58 (assign_stack_temp reuses the freed slots)
+// and keeps colorOfs in a register. Not source-reachable by ref count: volatile
+// colorOfs (89.71) and volatile on the value quad reads (87.95) both cost more than they
+// buy. Remaining smaller pieces: the delta quad (0x31E0) loads D_801E9D78 and
+// g_MenuStatBarValueWidth with lw where this body gets lhu (the value quad, 0x3100, is
+// lhu in both), and the two inner count loops read their four prim u16 fields in retail's
+// order only sometimes.
+// Presets screened earlier and re-confirmed dead on this body by the round-628 note:
+// 2.7.2 87.05, -O1 53.95, -O3 30.90, cdk and -G0 do not compile.
 /*
 void func_801D8644(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
-    u16* volatile pStat;
-    u16* volatile pSaved;
-    s32 max;
+    u16* pStat;
+    u16* pSaved;
+    volatile s32 max;
     s32 rowOfs;
     s32 valuePrimOfs;
     s32 deltaPrimOfs;
@@ -386,17 +418,16 @@ void func_801D8644(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
         pSaved = g_Menu->pDressingRoom->statValues;
     }
     max = MenuMaxStatValue(0, pStat, pSaved);
-    rowOfs = 0;
-    valuePrimOfs = 0xEB0;
-    deltaPrimOfs = 0x1770;
-    colorOfs = 0;
-    valueVertOfs = 0x2A00;
-    deltaVertOfs = 0x2D80;
-    if (MENU_STAT_LABEL_ROW_COUNT - arg4 <= 0) {
-        return;
-    }
-    yOfs = 0;
-    for (i = 0; i < MENU_STAT_LABEL_ROW_COUNT - arg4; i++) {
+    i = 0;
+    if (i < MENU_STAT_LABEL_ROW_COUNT - arg4) {
+        deltaPrimOfs = 0x1770;
+        deltaVertOfs = 0x2D80;
+        yOfs = 0;
+        valuePrimOfs = 0xEB0;
+        valueVertOfs = 0x2A00;
+        rowOfs = 0;
+        colorOfs = 0;
+    row:
         ((u8*)g_Menu->unk35C + i)[0x32C0] = 0;
         ((u8*)g_Menu->unk35C + i)[0x32CE] = 0;
         MenuSetStatBarValues(pStat[i], pSaved[i], max);
@@ -489,9 +520,15 @@ void func_801D8644(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
         valueVertOfs += 0x80;
         deltaVertOfs += 0x80;
         yOfs += MENU_DIGIT_SPACING;
+        i++;
+        if (i < MENU_STAT_LABEL_ROW_COUNT - arg4) {
+            goto row;
+        }
     }
-}*/
+}
+*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc8", func_801D8644);
+
 
 
 void MenuDrawStatTable(s32 arg0, u_char arg1, s32 arg2, s32 arg3) {
