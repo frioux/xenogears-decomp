@@ -981,6 +981,11 @@ s16 BattleStepAngleToward(s32 arg0, s32 arg1, s32 arg2) {
 // run tools/gcc-2.7.2-psx/cc1 with the unit's cc_flags from build.ninja plus -O2 -G8 -da -dl -dg; the .greg
 // file holds the global hand-out and .lreg the per-block/local one.
 // A third 3-minute permuter run from this body: base=20 best=20, 1676 iterations, PERMUTER_NONE.
+// Round 697 redo: re-measured 99.90 / 764 bytes / 191 insns (retail 764 / 191), the same 6 differing lines, and the
+// tail compare hand-out is closed: lever.py on 'qty order local-alloc block register tie' returns
+// an-exact-refs-and-live-tie-makes-the-hand-out-pure-qty-order (its advice on an exact-tie park is to quote the tie and
+// park), a FOURTH 3-minute permuter run from this body is base=20 best=20, 1357 iterations, PERMUTER_NONE, and the
+// single-return ternary 'return (position == length) ? (arg2 == 1) : 0;' is 98.30 / 768 / 192 (an extra jal + slot).
 /*
 s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
     Misc14AnimEntry *pEntry;
