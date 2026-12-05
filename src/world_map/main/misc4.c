@@ -492,6 +492,30 @@ s32 func_80077E68(s32 index) {
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80077E68);
 
+// ROUND 675 redo lane: un-parked, whole first diff read, re-measured 95.49% / 1060 bytes (retail's exact
+// size) / 265 insns / 76 differing lines - the note below is honest, not a stale-object reading.
+// The 76 lines are 3 real residuals plus ~30 rows of label/jtbl NAMING (retail's .L80078194+0x2c vs our
+// <func_80077E68+0x358>, jtbl_8006FB40 vs .rodata), which objdiff cannot fold.
+// NEW measurements this round:
+// - The entry two-read form 'pPoint = &g_WorldMapCameraPathPoints[p->unk50 >> 12];' + fence +
+//   'p->unk54 = p->unk50 >> 12;' (no grid local) is BYTE-IDENTICAL to the stored body: same 1060 bytes,
+//   so cc1 still merges the two field reads into ONE lw across the fence. Two consequences: the
+//   do{}while(0) fence does NOT split a block for cse, and the entry register-family rotation
+//   (retail grid v0 / base a0 / shifted v1 vs ours v1 / v0 / a0) is invariant to the two-read spelling as
+//   well, not just to the single-temp ones the round-654 note lists.
+// - WHAT THE FENCE ACTUALLY IS: a sched2 fence with no effect on cse, which is why every residual below is
+//   a scheduling decision and not statement order.
+// - The TWO remaining non-naming residuals are the SAME construct at the two call sites: the argument setup
+//   (case 0: li a0,8 / ori a1,s1,0xa0 / move a2,zero; tail: move a0,s1 / ori a1,s1,0x10) sits at the arm
+//   head in retail and after the fence in our compile. Fence-free the hoist happens but the store positions
+//   are lost (94.96, round 654); with the fence the store positions are retail's and the hoist is lost
+//   (95.49). Arg locals cannot buy it back: gcc rematerialises the copies at the call (round 654, 95.49
+//   identical). Case 0's other half is a one-for-one swap in that hoisted set (retail hoists the three
+//   copies and leaves li v0,-0x20D late; we hoist li v0,-0x20D and leave move a2,zero late).
+// So the three residuals are one closed wall, not three. Do not re-spell statement order on this body.
+
+
+
 // ROUND 655 (redo lane: un-parked, whole first diff read, re-measured) - still 95.49% / 1060
 //   bytes / 265 insns, 76 differing lines, which is retail's exact size. Four further spellings,
 //   ALL byte-identical to the stored body, so these three residuals are invariant to the C at
