@@ -692,6 +692,17 @@ typedef struct {
     /* 0x4 */ s32 offsets[1];
 } FieldSpriteDataBlob;
 
+// g_FieldActors and the model/walkmesh/sprite globals that follow it are one contiguous block of
+// field state, which is how retail reaches the sprite blob: as 0xC off the actor table's address.
+typedef struct {
+    /* 0x0 */ FieldActor* volatile actors;
+    /* 0x4 */ void* modelFile;
+    /* 0x8 */ void* walkmesh;
+    /* 0xC */ FieldSpriteDataBlob* spriteData;
+} FieldActorTable;
+
+extern FieldActorTable g_FieldActorTable __asm__("g_FieldActors");
+
 // Builds every actor's sprite from the source its script data selected, swaps the party's
 // riders onto their gear's sprites, then runs each actor's script VM.
 // PARKED at 90.87% (1744 bytes / 436 insns against retail's 1772 / 443, 179 differing lines).
@@ -817,12 +828,38 @@ typedef struct {
 // (`pActor = pFieldActor->pActorData;` before the two stores) is WORSE - 94.38% / 195 differing lines.
 // (Retail's per-loop `lui/addiu` also rules out every 'hoist the base out' spelling: that pair is NOT in
 // retail once, it is in retail twice.)
+// ROUND 687 - 94.93 -> 95.34% (1760 -> 1756 bytes, 440 -> 439 insns, 177 -> 150 differing
+// lines), and the whole VM-loop register swap closed. TWO edits, both from levers already in the book:
+// (1) lever b-base-plus-index-written-in-place-gets-both-the-order-and-v0 (round 540): the sum must be
+//     STORED INTO THE GLOBAL and the global re-read, so the sum has no pointer local to be copied out
+//     of and it takes the base's own register: `g_FieldScriptVMCurFieldActor = (FieldActor*)((u8*)
+//     pActorTable->actors + i * sizeof(FieldActor)); g_FieldCurActorIndex = i;
+//     g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;` gives retail's
+//     `lw v0,0(s2) / addu v0,v0,s0 / lw v1,76(v0)` at all three VM loop sites. The integer cast sum
+//     `(FieldActor*)(i * sizeof(FieldActor) + (u32)g_FieldActors)` is WRONG once the ppFieldActors
+//     local is gone: it emits index-first `addu v0,s0,v0` there (94.75%, 181 lines). Retail's operand
+//     order in the VM loops is base-first, unlike the CLUT arms below.
+// (2) the field-state struct view: ppFieldActors -> `FieldActorTable* pActorTable` over
+//     `extern FieldActorTable g_FieldActorTable __asm__("g_FieldActors");` (members actors/modelFile/
+//     walkmesh/spriteData at 0/4/8/0xC). With the bases reached as a DISPLACEMENT off that one typed
+//     pointer, the sprite blob comes out `lui s2 / lw a2,12(s2)` (retail) instead of re-forming
+//     `%hi/%lo(g_FieldSpriteData)` - the item this park called "not reachable from C with two extern
+//     declarations". Spelling it as a bare `g_FieldActorTable.spriteData` (no pointer local) is
+//     NEUTRAL: 95.10 / 1760 / 153, cc1 forms `lui t0 / lw t0,12(t0)` off g_FieldActors without merging
+//     it into $s2, so the sharing needs the typed POINTER LOCAL.
+// THE RESIDUAL NOW: (a) the six CLUT-arm sites, unchanged - retail `addu v0,s0,v0` / `lw v1,76(v0)` /
+// `lw a0,4(v0)`, ours `addu v1,s0,v0` / `lw v0,76(v1)` / `lw v1,4(v1)`; lever (1) does not transfer
+// because those arms store through the sprite blob and never write the actor pointer to a global, so
+// there is no destination pseudo to fold the sum into. (b) loop 3's second `lui s2 / addiu s2` (2
+// insns) - one typed pointer local cannot be re-formed per loop. (c) the reorg `nop` at .L800A2EDC.
+// So the 4 missing instructions are (b) x2 + (c) + 1 more, all placement/CSE, not spelling.
+// PARKED 95.34% (1756 bytes / 439 insns, retail 1772 / 443; 150 differing lines). Six CLUT-arm `addu` destinations + loop 3's missing `lui/addiu` preheader + a reorg nop. See ROUND 687 above.
 /*
 void func_800A28D4(void) {
     ActorData* pActor;
     FieldSpriteDataBlob* pSpriteDataBlob;
     FieldActor* pFieldActor;
-    FieldActor** ppFieldActors;
+    FieldActorTable* pActorTable;
     void* pAnimFile;
     void* pSwap;
     void* pSpriteData;
@@ -910,38 +947,35 @@ void func_800A28D4(void) {
     } else {
         FieldScriptMemoryWriteU16(0x10, 0x0);
         FieldScriptWritePartyMemberIDs();
-        ppFieldActors = (FieldActor**)&g_FieldActors;
+        pActorTable = &g_FieldActorTable;
 
         for (i = 0; i < g_FieldActiveActorCount; i++) {
-            pFieldActor = &(*ppFieldActors)[i];
+            g_FieldScriptVMCurFieldActor = (FieldActor*)((u8*)pActorTable->actors + i * sizeof(FieldActor));
             g_FieldCurActorIndex = i;
-            g_FieldScriptVMCurFieldActor = pFieldActor;
-            g_FieldScriptVMCurActor = pFieldActor->pActorData;
+            g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
             offset = FieldScriptGetBytecodeOffset(i, 2);
             g_FieldScriptVMCurActor->scriptInstructionPointer = offset;
             if (SCRIPT_READ_U8(offset) == 0) {
                 g_FieldScriptVMCurActor->flags |= 0x4000000;
             }
 
-            pFieldActor = &(*ppFieldActors)[i];
+            g_FieldScriptVMCurFieldActor = (FieldActor*)((u8*)pActorTable->actors + i * sizeof(FieldActor));
             g_FieldCurActorIndex = i;
-            g_FieldScriptVMCurFieldActor = pFieldActor;
-            g_FieldScriptVMCurActor = pFieldActor->pActorData;
+            g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
             g_FieldScriptVMCurActor->scriptInstructionPointer = FieldScriptGetBytecodeOffset(i, 0);
         }
 
         for (i = 0; i < g_FieldActiveActorCount; i++) {
-            pFieldActor = &(*ppFieldActors)[i];
+            g_FieldScriptVMCurFieldActor = (FieldActor*)((u8*)pActorTable->actors + i * sizeof(FieldActor));
             g_FieldCurActorIndex = i;
             g_FieldScriptSpritesBuilt = 0;
             g_FieldScriptVMScriptEndFlag = 0;
-            g_FieldScriptVMCurFieldActor = pFieldActor;
-            g_FieldScriptVMCurActor = pFieldActor->pActorData;
+            g_FieldScriptVMCurActor = g_FieldScriptVMCurFieldActor->pActorData;
             FieldScriptVMRun(0xFFFF);
 
             // The script chose no sprite of its own, so the actor takes the blob's first one.
             if (g_FieldScriptSpritesBuilt == 0) {
-                pSpriteDataBlob = g_FieldSpriteData;
+                pSpriteDataBlob = pActorTable->spriteData;
                 func_80076AC0(i, 0, (void*)(pSpriteDataBlob->offsets[0] + (s32)pSpriteDataBlob), 0, 0, 0x80, 0);
                 g_FieldScriptVMCurActor->flags |= 0x800;
             }
@@ -949,6 +983,8 @@ void func_800A28D4(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A28D4);
+
+
 
 
 
