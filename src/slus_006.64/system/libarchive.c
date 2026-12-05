@@ -768,6 +768,17 @@ void ArchiveConsolidateStreamFileEntry(int sectionIndex) {
 //  * is the two schedulers' output given a near-identical stream, and local-alloc
 //  * (which runs before sched2) is what ties the queue arm's index to i's s1. No
 //  * source spelling moves it.
+// Round 687: un-parked and re-measured the round-587 body unchanged at 90.67 / 1324
+// bytes / 331 insns, 84 differing lines, so the note above is not stale. Measured
+// dead this round, all compiler-flag legs: -fno-schedule-insns2 85.68 (sched2 on is
+// right); -O1 70.58; -fno-schedule-insns, -fno-delayed-branch, -O3, -G0 and -G4 do
+// not compile under this unit's cc1 plus maspsx pair at all (compile-failed, no
+// score), so the scheduling/tie residual has no flag handle either.
+// One observation the earlier notes state backwards: retail's `addu v0,s4,v0` then
+// `move s0,v0` with the store reading s0 means the sum went to a temp AND the store
+// read the POINTER, i.e. nSector temp, pScratch = it, global = (s32)pScratch. That
+// exact spelling is the one the round-647 note records as coalescing back to
+// `addu s0,s4,v0`, which re-confirms it is local-alloc and not the temp count.
 /*
 s32 func_80028F30(s32* pDataOut, s32* pSectionOut) {
     s32 i;
@@ -912,9 +923,10 @@ search:
 
     g_ArchiveStreamReadSectionId += pFound->unk2;
     return 0;
-}
-*/
+}*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/libarchive", func_80028F30);
+
+
 
 
 
