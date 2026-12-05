@@ -693,15 +693,15 @@ void WorldMapBuildTilePlaneNormal(WorldMapPos* pNormal, s32 x, s32 z) {
             *(s32*)0x1F800008 = -0x10;
             *(s32*)0x1F800010 = 0;
             *(s32*)0x1F800018 = -0x10;
-            *(s32*)0x1F800004 = pCell[10].height - pCell[0].height;
-            *(s32*)0x1F800014 = pCell[9].height - pCell[0].height;
+            *(s32*)0x1F800004 = pCell[WORLD_MAP_TILE_ZONE_WIDTH + 1].height - pCell[0].height;
+            *(s32*)0x1F800014 = pCell[WORLD_MAP_TILE_ZONE_WIDTH].height - pCell[0].height;
         } else {
             *(s32*)0x1F800000 = 0x10;
             *(s32*)0x1F800010 = 0x10;
             *(s32*)0x1F800008 = 0;
             *(s32*)0x1F800018 = -0x10;
             *(s32*)0x1F800004 = pCell[1].height - pCell[0].height;
-            *(s32*)0x1F800014 = pCell[10].height - pCell[0].height;
+            *(s32*)0x1F800014 = pCell[WORLD_MAP_TILE_ZONE_WIDTH + 1].height - pCell[0].height;
         }
     } else {
         sum = (x - 0x10000) * g_WorldMapTileDiagonalAxes[0].x + (-z) * g_WorldMapTileDiagonalAxes[0].z;
@@ -710,15 +710,15 @@ void WorldMapBuildTilePlaneNormal(WorldMapPos* pNormal, s32 x, s32 z) {
             *(s32*)0x1F800008 = -0x10;
             *(s32*)0x1F800010 = -0x10;
             *(s32*)0x1F800018 = 0;
-            *(s32*)0x1F800004 = pCell[9].height - pCell[1].height;
+            *(s32*)0x1F800004 = pCell[WORLD_MAP_TILE_ZONE_WIDTH].height - pCell[1].height;
             *(s32*)0x1F800014 = pCell[0].height - pCell[1].height;
         } else {
             *(s32*)0x1F800000 = 0;
             *(s32*)0x1F800008 = -0x10;
             *(s32*)0x1F800010 = -0x10;
             *(s32*)0x1F800018 = -0x10;
-            *(s32*)0x1F800004 = pCell[10].height - pCell[1].height;
-            *(s32*)0x1F800014 = pCell[9].height - pCell[1].height;
+            *(s32*)0x1F800004 = pCell[WORLD_MAP_TILE_ZONE_WIDTH + 1].height - pCell[1].height;
+            *(s32*)0x1F800014 = pCell[WORLD_MAP_TILE_ZONE_WIDTH].height - pCell[1].height;
         }
     }
     pEdge = pScratch;
