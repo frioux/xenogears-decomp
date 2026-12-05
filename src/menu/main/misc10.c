@@ -25,9 +25,6 @@
 // Glyph code of the digit 0; a digit's glyph code is the digit value plus this.
 #define MENU_GLYPH_DIGIT_BASE 0x10
 
-// Accessory slots an equipped character or a gear has, the dimension of
-// accessorySlots[] in GameCharacter and GameGear.
-#define MENU_ACCESSORY_SLOT_COUNT 3
 // MenuShopAccessory.statFlags bits, tested through the halfword at 0xC so that the
 // effectAmount byte sits in the same load: one bit per stat the accessory's
 // effectAmount is added to. The 0x4000 bit adds to defenseFromEquipment, the 0x100
@@ -41,8 +38,6 @@
 #define MENU_ACCESSORY_STAT_EVADE_PERCENT 0x200
 #define MENU_ACCESSORY_STAT_DEFENSE_FLAT 0x100
 
-// subMenuPrevChoice while no submenu option has been selected yet
-#define MENU_CHOICE_NONE 0xFF
 
 extern u8 g_MenuUnk17E0StringIds[];
 extern u8 g_MenuUnk18E0StringIdSets[];

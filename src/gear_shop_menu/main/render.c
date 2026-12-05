@@ -68,7 +68,6 @@
 #define MENU_SHOULDER_BUTTON_MIN_CHARACTERS 2
 
 // MenuManager.subMenuPrevChoice while no option has been selected yet
-#define MENU_CHOICE_NONE 0xFF
 
 // Current row and scroll offset while nothing has been drawn yet, so the first frame redraws
 #define MENU_ROW_INDEX_NONE 0xFF

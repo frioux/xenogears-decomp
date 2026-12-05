@@ -15,7 +15,6 @@
 // Weapon and accessory slots copied in and out of the equipment panel.
 #define MENU_CHARACTER_WEAPON_SLOT_COUNT 5
 #define MENU_GEAR_WEAPON_SLOT_COUNT 4
-#define MENU_ACCESSORY_SLOT_COUNT 3
 // Entries of MenuDressingRoom.statValues.
 #define MENU_STAT_VALUE_COUNT 9
 // Scratch buffer one rendered item name image is built in before LoadImage.

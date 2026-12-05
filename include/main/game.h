@@ -15,6 +15,9 @@
 // one bit per character id in g_GameState.characterFlags, cleared by MenuResetConditionMasks
 #define MENU_CHARACTER_FLAG_MASK 0x7FF
 #define MAX_GAME_GEARS 20
+// Accessory slots an equipped character or a gear has, the dimension of accessorySlots[]
+// in GameCharacter and GameGear.
+#define MENU_ACCESSORY_SLOT_COUNT 3
 #define MAX_PARTY_MEMBERS 3
 #define MAX_BENCHED_PARTY_MEMBERS 6
 #define CHARACTER_ID_NONE 0xFF

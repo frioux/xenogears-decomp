@@ -22,6 +22,9 @@
 // Border corner prims, two per corner (one per render context).
 #define MENU_WINDOW_BORDER_CORNER_COUNT 4
 #define MENU_SLOT_NONE 0xFF
+// g_Menu->subMenuPrevChoice while no submenu option has been selected yet: the setup
+// and the frame after a CONFIRM write it, so the next frame redraws the submenu.
+#define MENU_CHOICE_NONE 0xFF
 // Card slot bookkeeping, see MenuUnk2: a memory card holds 15 slots, so the second card's
 // slots start at index MENU_CARD_SLOT_COUNT, and a slot with no record reads MENU_SLOT_NONE.
 #define MENU_CARD_SLOT_COUNT 15

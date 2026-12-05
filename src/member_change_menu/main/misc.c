@@ -11,7 +11,6 @@
 #define MENU_SCREEN_WIDTH 320
 #define MENU_SCREEN_HEIGHT 224
 // mainMenuPrevChoice while no option has been selected yet
-#define MENU_CHOICE_NONE 0xFF
 // Pixels a window grows by per frame while its opening tween runs
 #define MENU_WINDOW_OPEN_STEP 0x20
 // Frames between two polls of the memory card slots

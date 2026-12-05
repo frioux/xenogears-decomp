@@ -12,7 +12,6 @@
 // Options of the Tune up / Buy / Sell / Exit menu, i.e. the range mainMenuChoice runs over
 #define MENU_GEAR_SHOP_MAIN_MENU_COUNT 4
 // mainMenuPrevChoice while no option has been selected yet
-#define MENU_CHOICE_NONE 0xFF
 // Pixels a window grows by per frame while its opening tween runs
 #define MENU_WINDOW_OPEN_STEP 0x20
 // Frames a modal dialog that is not a yes/no prompt waits for a keypress (1 second)
