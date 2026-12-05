@@ -1749,6 +1749,17 @@ extern void func_800A8BF0(s32, u16, Misc23PartBuffer *, Misc23ModelBuffer *, s16
 // 'slot = slotBase + (i + 0xD)' in the loop = 87.25 / 692 (the local pins a register, frame
 // 0x78, and rotates s5/s7); swapping the 'count' / 'pData' declaration order = BYTE-IDENTICAL
 // to the park, so the (2) swap is not a declaration-order tie.
+// ROUND 675: unparked and re-measured 95.12 / 692 / 173, so the round-673 note is current.
+// Re-tried the goto back edge (the only source shape that stops loop.c deriving the biv)
+// WITH the round-673 flags polarity: 92.19 / 712 / 178, slightly better than round 644's
+// 91.83 for the same shape but the same trade - the recompute frees $30, raw arg4 lands in
+// it exactly as retail's, and the spill moves to the (s16)arg1 home at 0x38, reloaded and
+// re-narrowed every iteration (+3 insns there), while (s16)arg2 sits in $s7. The goto body
+// holds 10 values across the loop where retail holds 9, so recompute and hand-out are still
+// ONE trade and neither spelling gives both. Second goto-only datum: its sum associates as
+// ((arg0 << 1) + 13) + i where retail has (arg0 << 1) + (i + 13), i.e. the reassociation is
+// the goto form's, not the park's.
+// PARKED 95.12 percent / 692 bytes / 173 insns (retail 692 / 173). Residual: loop biv vs retail recompute and pData/count swapped in s3/s4 - see the notes above; the goto back edge buys the recompute but spills (s16)arg1 (92.19).
 /*
 void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
     u8 *pSrc;
@@ -1802,6 +1813,8 @@ void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
     HeapFree(g_BattleArchiveEntry->pBuffer1);
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A979C);
+
+
 
 
 
