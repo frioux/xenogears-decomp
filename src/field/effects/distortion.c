@@ -211,6 +211,16 @@ INCLUDE_ASM("asm/field/nonmatchings/effects/distortion", FieldDistortionDraw);
 //    10 saves, retail's col==19 arm is `sll/addu/lw/sll/addu` off the stacked index
 //    (the *40 rescale), and mine in the 510 body does the same rescale off $s7, so
 //    the two bodies differ only in WHERE the index lives.
+//    ROUND 687: un-parked and re-measured the parked 506 body: 85.65% / 2024 bytes /
+//    506 insns (retail 2060 / 515), so the note is accurate and the body compiles.
+//    Two measurements it did not carry, both dead: (1) `s32 lastIndex` PLUS both
+//    constant-base clamp arms (`DISTORTION_GRID_ROWS * 16 + col` /
+//    `* 13 + col`) is 82.10% / 2044 bytes / 511 insns / 554 differing lines - the
+//    round-669 note published that combination only as an instruction count and it
+//    is the count-accurate body with the worst score of all three; (2) one
+//    function-scope `offsetY` shared by both loops (round 669's edit 1 reverted, the
+//    rest identical) is 84.84% / 2020 bytes / 505 insns / 490 lines, so the per-loop
+//    block-scoped declaration really is worth 0.8 points and one instruction here.
 /*
 void FieldDistortionDraw(void) {
     s32 angle1;
