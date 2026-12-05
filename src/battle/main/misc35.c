@@ -826,7 +826,6 @@ typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 //      and dispositions (16=$s0 .. 23=$s7), .lreg the per-allocno refs/insns/bytes.
 //
 // r696-b35 park lane: BEST 88.24% / 3652 bytes / 913 insns against retail's 3708 / 927, 757 differing lines (was 87.47 / 3656 / 914 / 778). THREE MEASURED FINDINGS, all kept. (a) 0xCA's Factory-offset is a TERNARY IN THE CALL, not an if/else into the shared offset local: 'BattleStartScreenFade(pBuffer[3] >> 1, pBuffer[4] != 0 ? pBuffer[4] - 1 : BattleGetActorFlag41(), ...)' gives retail's 'bnez v0 / addiu v0,v0,-1 (delay slot) / jal / move a1,v0' - the branch target IS the move, so both paths land in a1 and the extra 'move a1,a2' the if/else needed is gone: 87.47 -> 87.59, 3656 -> 3652 bytes. (b) and (c) 0x97 AND 0x9D READ THE POSITION THROUGH THE WORD, NOT THE s16 xWhole FIELD: 'pointA[0] = pSpriteData->position.x >> 16;' and 'g_BattleSlotVectors.vx = pSpriteData->position.x >> 16;' give retail's 'lh v1,2(s2)' (lever e-narrow-load-vs-shift-then-narrow: cc1 folds word >> 16 + narrowing store into lh; the BattleFixed16Vector.xWhole halfword read always emits lhu, and the 0x9D/0x97 lh-vs-lhu row the last four lanes carried was this, not gcc narrowing as the old notes claimed). 87.59 -> 87.77 (0x97, 4 rows) then 88.24 (0x9D, 6 rows). MEASURED DEAD, reverted: giving 0xE3 its own typed expression '((SpriteData *)pSpriteData->pTargetEntitySprite)->flags_0xAC.bytes[3] = BATTLE_ANIM_ID_DEFAULT; func_80023538((SpriteData *)pSpriteData->pTargetEntitySprite, ...)' instead of the shared pTarget local is BYTE-IDENTICAL to the local (87.59 / 3652 / 913), so the 0xE3 arm's 'move a0,s0' is the shared-pTarget allocno, not a cast the arm can drop. WHAT IS LEFT is the old list minus the lh rows: the s5/s6 swap of code/frames (still not ref-count driven), 0xCA/0xCB's pBuffer coalescing onto s1 (retail's 'addu s0,s1,v0' plus 'lb s0,1(s1)' - retail keeps the word temp AND pBuffer in callee-saved s0 while ours uses v0/v1 then s1, a local-alloc preference, not liveness: retail's s1 is dead at the addu too), and the 13-instruction / 56-byte deficit. PARKED.
-/*
 void func_800C11CC(SpriteData *pSpriteData) {
     u8 *pArgs;
     u8 code;
@@ -884,7 +883,8 @@ animLoopScan:
             flags = pSpriteData->flags_0xA8;
             counter = (((flags >> BATTLE_ANIM_COUNTER1_SHIFT) & BATTLE_ANIM_COUNTER_MASK) + 1) & BATTLE_ANIM_COUNTER_MASK;
             pSpriteData->animScriptWaitTimer += frames;
-            flags = (flags & BATTLE_ANIM_COUNTER1_MASK) | (counter << BATTLE_ANIM_COUNTER1_SHIFT);
+            flags &= BATTLE_ANIM_COUNTER1_MASK;
+            flags |= counter << BATTLE_ANIM_COUNTER1_SHIFT;
             pSpriteData->flags_0xA8 = flags;
             if (counter == 0) {
                 pSpriteData->flags_0xA8 = (flags & BATTLE_ANIM_COUNTER1_MASK) |
@@ -1031,8 +1031,7 @@ animLoopScan:
         case 0x8F:
             g_BattleAnimScriptHalted = 1;
             pSpriteData->pSpriteBytecode = NULL;
-            mask = BATTLE_ANIM_MODE_HIGH_MASK;
-            pSpriteData->flags_0xA8 &= mask;
+            pSpriteData->flags_0xA8 &= BATTLE_ANIM_MODE_HIGH_MASK;
             return;
         case 0xF8:
             slot = (((u32)((SpriteData *)pSpriteData->pTargetEntitySprite)->flags_0xAC.flags & 3) << 2) |
@@ -1226,8 +1225,8 @@ animLoopScan:
             if (pSpriteData->field_0x68 != NULL) {
                 ((SpriteScriptCallback)pSpriteData->field_0x68)(pSpriteData);
             }
-            mask = BATTLE_ANIM_MODE_HIGH_MASK;
-            pSpriteData->flags_0xA8 = (pSpriteData->flags_0xA8 & mask) | BATTLE_ANIM_MODE_HIGH_SET;
+            pSpriteData->flags_0xA8 =
+                (pSpriteData->flags_0xA8 & BATTLE_ANIM_MODE_HIGH_MASK) | BATTLE_ANIM_MODE_HIGH_SET;
             return;
         case 0xE4:
             count = AnimScriptStackPopU8(pSpriteData);
@@ -1270,5 +1269,5 @@ animLoopScan:
     // Only the head tests the wait timer in retail, so the back edge is plain.
     goto animLoopScan;
 animLoopDone:
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C11CC);
+}
+
