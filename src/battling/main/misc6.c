@@ -889,7 +889,12 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EE68);
 //    try_flags --opt '-O2 -fno-schedule-insns2' COMPILE-FAILS under 2.7.2, so sched2 could not be isolated as
 //    the reordering pass; that is the one experiment left on this function (cc1_probe a two-statement preheader
 //    snippet in both source orders first - if the snippet preserves order, the reorder is function-specific).
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EEE8);
+// round 694 (redo lane): re-measured 90.45% / 204 bytes = retail's exact size / 51 insns; no new best, and the
+//    last open experiment above is now CLOSED: cc1_probe.sh on a two-statement preheader snippet with the global load
+//    written FIRST still prints `move $6,$0 / la $5,g_Records / lw $4,g_Filter / lw $8,g_Limit` (same la-first pair,
+//    same $a1/$a0 hand-out as this function), so the order is cc1's block emission, not a function-specific shape.
+//    try_flags on this body: -O3 90.45, -O1 51.25, so no -O level reaches it either. Lever
+//    an-symbol-address-is-always-hoisted-above-the-load-in-the-preheader carries the measurement.
 /*
 void func_8007EEE8(s32 arg) {
     s32 i;
@@ -910,6 +915,9 @@ void func_8007EEE8(s32 arg) {
         BattleAppendExtraQueueEntry();
     }
 }*/
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EEE8);
+
+
 
 
 
