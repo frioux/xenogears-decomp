@@ -114,14 +114,14 @@ void MenuLoadUnkDE0Strings(void) {
     }
 }
 
-/* The empty `case 3` and the `do { } while (0)` in the MenuBeginCardOperation arm are
-   load-bearing: they are what gcc 2.6.0 needs to reproduce retail's switch tree and its
-   callee-saved hand-out. */
-s32 func_801D9F98(s32 arg0, s32 arg1) {
+/* The empty `case 3` in the stringSet switch and the `do { } while (0)` in the
+   MenuBeginCardOperation arm are load-bearing: they are what gcc 2.6.0 needs to
+   reproduce retail's switch tree and its callee-saved hand-out. */
+s32 func_801D9F98(u8 arg0, u8 arg1) {
     u8 active;
     u8 firstRun;
     s32 stringSet;
-    u_char result;
+    u8 result;
 
     active = 1;
     firstRun = 1;
@@ -195,7 +195,7 @@ s32 func_801D9F98(s32 arg0, s32 arg1) {
             g_Menu->subMenuPrevChoice = g_Menu->subMenuChoice;
         }
         switch (g_Menu->input) {
-        case 4:
+        case MENU_INPUT_CONFIRM:
             MenuResetSelectionCursorFlags();
             MenuClearBytes(6, g_Menu->pManager->shouldRenderStringsDE0);
             active = MenuUpdateSubMenuChoice(arg1);
@@ -205,20 +205,20 @@ s32 func_801D9F98(s32 arg0, s32 arg1) {
                 break;
             }
             // fall-through
-        case 5:
+        case MENU_INPUT_BACK:
             active = 0;
-            if ((arg0 & 0xFF) != 0) {
+            if (arg0 != 0) {
                 result = 0;
             }
             break;
-        case 1:
+        case MENU_INPUT_DOWN:
             if (g_Menu->subMenuChoice != 0) {
                 g_Menu->subMenuChoice--;
             } else {
                 g_Menu->subMenuChoice = g_Menu->subMenuNumChoices + 0xFF;
             }
             break;
-        case 3:
+        case MENU_INPUT_UP:
             if (++g_Menu->subMenuChoice >= g_Menu->subMenuNumChoices) {
                 g_Menu->subMenuChoice = 0;
             }
