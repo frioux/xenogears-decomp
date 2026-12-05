@@ -811,6 +811,14 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C9EF4);
 //  93.15% / 688 / 172, 91 differing lines. gcc keeps the hoisted load (one extra insn), so the range does grow
 //  but the load is no longer inside the loop, which is what retail has; the UB read was free only because gcc
 //  deleted the whole `if`. Direction closed - do not retry a hoisted pMenu load.
+// ROUND 693 re-measured 96.84% / 684 bytes / 171 insns, retail's exact size and count (XenoMenu260), 50
+//  differing lines: both residuals unchanged, and the case-1 mirror is now the SAME closed class as the
+//  sibling func_801C9EF4's (retail {value a0, pMenu a2, biv a3} in phase 1, {value a0, pMenu a1, biv a2} in
+//  phase 2, against {value a2, pMenu a0, biv a3} and {value a2, pMenu a0, biv a1} here; this build copies the
+//  guard's `i - 3` into a2 where retail copies it into a0). Case 0 of both functions keeps retail's registers,
+//  so the contest is case 1's pMenu-vs-value global-alloc order, which -dg evidence in the sibling note shows
+//  is cross-block retention, not priority. Residual (b), case 0 phase 2's hit block emitted after case 2
+//  instead of before its head, is 2 instructions of block placement and has survived every body shape.
 /*
 void func_801CA1D4(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
