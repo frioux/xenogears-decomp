@@ -117,7 +117,7 @@ void MenuLoadUnkDE0Strings(void) {
 /* The empty `case 3` in the stringSet switch and the `do { } while (0)` in the
    MenuBeginCardOperation arm are load-bearing: they are what gcc 2.6.0 needs to
    reproduce retail's switch tree and its callee-saved hand-out. */
-s32 func_801D9F98(u8 arg0, u8 arg1) {
+s32 MenuRunSubMenuChoiceLoop(u8 arg0, u8 arg1) {
     u8 active;
     u8 firstRun;
     s32 stringSet;

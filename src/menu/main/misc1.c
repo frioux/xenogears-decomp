@@ -56,7 +56,7 @@ void MenuFreeShoulderButtonUi(void);
 s32 MenuRunUnk430Panel(u_char arg0, u_char arg1);
 int MenuInitializeUnk35CPanel(u8 arg0, u8 arg1);
 u8 MenuRunCharacterDressingRoomLoop(void);
-s32 func_801D9F98(s32 arg0, s32 arg1);
+s32 MenuRunSubMenuChoiceLoop(s32 arg0, s32 arg1);
 s32 MenuRunSoundModeMenu(void);
 u8 func_801E23CC(void);
 s32 func_801DBE54(void);
@@ -74,13 +74,13 @@ u_char MenuRunSelectedChoice(u_char arg0) {
             result = MenuRunSoundModeMenu();
             break;
         case 8:
-            if ((u_char)func_801D9F98(1, 0) != 0) {
+            if ((u_char)MenuRunSubMenuChoiceLoop(1, 0) != 0) {
                 g_GameDiscChangeRequest = 2;
                 shouldContinue = 0;
             }
             break;
         case 1:
-            result = func_801D9F98(0, D_801E96A4);
+            result = MenuRunSubMenuChoiceLoop(0, D_801E96A4);
             break;
         case 2:
             result = func_801E23CC();
