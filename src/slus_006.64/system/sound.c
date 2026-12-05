@@ -4899,6 +4899,22 @@ u8* SoundScriptSetTriangleEnvelope2(u8* pScript, AudioManager* pAudioManager, Au
 // ... `andi s1,s1,0xf`), so it is processed ahead of element and takes the first free callee-saved; retail's
 // `andi a2,s3,0xf` + `move s3,a2` needs the two NOT combined while still landing in one register, which no
 // spelling of this instruction stream produces. Parked.
+// Round 671 re-measured the un-parked in-place body: 92.95% / 244 bytes = retail's exact size / 61
+// insns = retail's / 26 differing lines (rounds 497/512/587/629/648/650/668 again). Residual is ONE
+// mirrored callee-saved pair with everything else retail's (element $s1, flags $s0, pScript $s4,
+// retail's exact prologue save order): retail volume $s2 / masked mode $s3, this body volume $s3 /
+// masked mode $s2, which drags the three ordering symptoms (retail's bgez slot holds sll a0,a0,0x18 and
+// its jal slot sra a1,a1,0x10, this body's hold andi s0,s2,0x10 and move a2,s2 - consequences of the
+// same hand-out, not separate knobs).
+// Round 671 measured, all no better than 92.95%: 'volume = volume + volume * volume / 64;' is
+// BYTE-IDENTICAL to the '+=' form; masking at the CALL and in place after it
+// ('...(s16)volume, mode & 0xF)' then 'mode &= 0xF;') is 80.00% / 256 bytes / 64 insns / 75 lines (a
+// second andi, as expected - the call's mask and mode die separately). lever.py 'regalloc callee-saved
+// swapped tie' returns this family's own entries (497/512/629/650/663), which already own the residual:
+// the sum's identity (663: s16/s32 'level' costs 2 insns, 83-84%), the block barrier (650: optimised
+// away), declaration and store order (byte-identical). lever 'an-in-place-division-...retails-order'
+// CONFIRMS this body: retail's mult dividend is a copy (move v0,s2 .. mflo a1) and the sum is written
+// back in place (move s2,a1), exactly this shape. Below 99%, so no permuter run.
 /*
 u8* func_8003E04C(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     short volume = pScript[0];
