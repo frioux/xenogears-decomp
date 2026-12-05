@@ -37,6 +37,9 @@
 #define MENU_SELL_EQUIPMENT_CONFIRM 0x1
 #define MENU_SELL_EQUIPMENT_CONTINUE 0x2
 
+// Controller START: the menu input id group in include/system/menu.h stops at SELECT
+#define MENU_INPUT_START 0xB
+
 // Limits ShopMenuComputeCharacterStats puts on the dressing room's stat values: a stat
 // is drawn in at most three digits, a percentage stat in two.
 #define MENU_STAT_THREE_DIGIT_MAX 999
@@ -379,7 +382,7 @@ void ShopMenuInitialize(void) {
     int i;
 
     g_Menu->mainMenuChoice = 4;
-    g_Menu->mainMenuPrevChoice = 0xFF;
+    g_Menu->mainMenuPrevChoice = MENU_CHOICE_NONE;
     g_Menu->cardCheckTimer = 60;
     g_Menu->unk334 = 0;
     g_Menu->unk335 = 0;
@@ -395,10 +398,10 @@ void ShopMenuInitialize(void) {
 
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         characterID = g_GameState.partyMembers[i];
-        if (characterID != 0xFF && g_Menu->availableCharacters[characterID]) {
+        if (characterID != CHARACTER_ID_NONE && g_Menu->availableCharacters[characterID]) {
             g_Menu->pManager->currentCharacterIDs[i] = characterID;
         } else {
-            g_Menu->pManager->currentCharacterIDs[i] = 0xFF;
+            g_Menu->pManager->currentCharacterIDs[i] = CHARACTER_ID_NONE;
         }
     }
 
@@ -2016,7 +2019,7 @@ void ShopMenuPollInput(void) {
                 break;
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_START) {
-                input = 11;
+                input = MENU_INPUT_START;
                 break;
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_SELECT) {
@@ -2112,7 +2115,7 @@ void ShopMenuUpdateAndRender(void) {
     Vsync(0);
     PutDrawEnv(&g_Menu->pGfxEnv->drawEnv);
     PutDispEnv(&g_Menu->pGfxEnv->dispEnv);
-    MoveImage(&g_Menu->pSelectionMenu->vramRect, 0, renderContext * 0xE0);
+    MoveImage(&g_Menu->pSelectionMenu->vramRect, 0, renderContext * MENU_SCREEN_HEIGHT);
     DrawOTag(&g_Menu->pGfxEnv->ot[0xF]);
 }
 
@@ -2465,7 +2468,7 @@ void ShopMenuInitializeSubmenu(u_char arg0) {
         g_Menu->subMenuNumChoices = 0;
 
         for (j = 0; j < i; j++) {
-            if (g_ShopSubmenuTextureIds[(arg0 + g_Menu->mainMenuChoice) * 8 + j * 2] != 0xFFFF) {
+            if (g_ShopSubmenuTextureIds[(arg0 + g_Menu->mainMenuChoice) * 8 + j * 2] != MENU_RESOURCE_NONE) {
                 g_Menu->pSubmenuPrims->polys0PrimCount += func_8002675C(
                     g_Menu->resources,
                     g_ShopSubmenuTextureIds[(arg0 + g_Menu->mainMenuChoice) * 8 + j * 2],
@@ -2491,7 +2494,7 @@ void ShopMenuInitializeSubmenu(u_char arg0) {
         g_Menu->pSubmenuPrims->polys500PrimCount = 0;
 
         for (j = 0; j < i; j++) {
-            if (g_ShopSubmenuTextureIds[(arg0 + g_Menu->mainMenuChoice) * 8 + j * 2] != 0xFFFF) {
+            if (g_ShopSubmenuTextureIds[(arg0 + g_Menu->mainMenuChoice) * 8 + j * 2] != MENU_RESOURCE_NONE) {
                 g_Menu->pSubmenuPrims->polys500PrimCount += func_8002675C(
                     g_Menu->resources,
                     g_ShopSubmenuTextureIds[(arg0 + g_Menu->mainMenuChoice) * 8 + j * 2 + 1],
@@ -2626,7 +2629,7 @@ u_char ShopMenuShopModeMenuHandleSelectedOption() {
 
     g_Menu->pManager->shouldRenderPointerCursor = TRUE;
     g_Menu->pManager->unk3 = TRUE;
-    g_Menu->mainMenuPrevChoice = 0xFF;
+    g_Menu->mainMenuPrevChoice = MENU_CHOICE_NONE;
     g_Menu->pManager->shouldRenderSubmenuStrings = FALSE;
 
     return isRunning;
@@ -2657,7 +2660,7 @@ void ShopMenuShopModeMenuMain(void) {
                 ShopMenuSetStringListVisible(0, 4, g_Menu->optionStrings, &g_ShopModeMenuStringIds, g_Menu->pManager->shouldRenderStrings);
                 g_Menu->pCursorPrims->shadeWidth = 0x4C;
                 isRunning = ShopMenuShopModeMenuHandleSelectedOption();
-                g_Menu->pCursorPrims->shadeWidth = 0x40;
+                g_Menu->pCursorPrims->shadeWidth = MENU_CURSOR_SHADE_WIDTH;
                 break;
 
             case MENU_INPUT_BACK:
@@ -2699,11 +2702,11 @@ void ShopMenuMain(void) {
     ShopMenuUnk348Manager(MENU_DATA_INITIALIZE);
     ShopMenuUnk1E20Manager(MENU_DATA_INITIALIZE);
     ShopMenuShopManager(MENU_DATA_INITIALIZE);
-    g_Menu->pSelectionMenu->vramRect.x = 0x2C0;
-    g_Menu->pSelectionMenu->vramRect.y = 0x100;
-    g_Menu->pSelectionMenu->vramRect.w = 0x140;
-    g_Menu->pSelectionMenu->vramRect.h = 0xE0;
-    g_Menu->pCursorPrims->shadeWidth = 0x40;
+    g_Menu->pSelectionMenu->vramRect.x = MENU_SCREEN_VRAM_X;
+    g_Menu->pSelectionMenu->vramRect.y = MENU_SCREEN_VRAM_Y;
+    g_Menu->pSelectionMenu->vramRect.w = MENU_SCREEN_WIDTH;
+    g_Menu->pSelectionMenu->vramRect.h = MENU_SCREEN_HEIGHT;
+    g_Menu->pCursorPrims->shadeWidth = MENU_CURSOR_SHADE_WIDTH;
     ShopMenuInitialize();
     ShopMenuResetRenderContext();
     ShopMenuInitializeMenuStrings();
@@ -2990,7 +2993,7 @@ u_short ShopMenuGetCharacterEquippedItemFlags(u_char itemID, u_char itemType) {
                             break;
 
                         case ITEM_TYPE_ACCESSORY:
-                            for (j = 0; j < 3; j++) {
+                            for (j = 0; j < MENU_ACCESSORY_SLOT_COUNT; j++) {
                                 if (g_GameState.characters[i].accessorySlots[j] == itemID) {
                                     isItemEquipped = TRUE;
                                     break;
@@ -3039,7 +3042,7 @@ void ShopMenuRenderBuyItemRows(s32 scrollOffset, s32 newGoldAmount, u8* pItemAff
     places[3] = 1000;
     places[4] = 10000;
 
-    pWorkspace = HeapAlloc(0x3F6, 0);
+    pWorkspace = HeapAlloc(MENU_STRING_IMAGE_BUFFER_SIZE, 0);
 
     for (i = 0; i < SHOP_MAX_ITEMS_IN_VIEW; i++) {
         pItemAffordable[i] = FALSE;
@@ -3192,14 +3195,14 @@ void ShopMenuComputeStatChange(s32* pDelta, s8* pIsImprovement, u8 itemId, u8 it
             changeDetected = TRUE;
             newValue[1] = oldValue[1] = g_GameState.characters[characterId].defense;
 
-            for (i = 0; i < 3; i++) {
+            for (i = 0; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
                 pCurAccessory = &g_Menu->pDressingRoom->pAccessoriesData[g_GameState.characters[characterId].accessorySlots[i]];
                 newValue[1] += pCurAccessory->defense;
             }
 
             // The candidate only replaces an accessory of the same group
             pItemAccessory = &g_Menu->pDressingRoom->pAccessoriesData[itemId];
-            for (i = 0; i < 3; i++) {
+            for (i = 0; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
                 pCurAccessory = &g_Menu->pDressingRoom->pAccessoriesData[g_GameState.characters[characterId].accessorySlots[i]];
                 if (pCurAccessory->equipGroup != 0 && pCurAccessory->equipGroup == pItemAccessory->equipGroup) {
                     changeDetected = FALSE;
@@ -3212,7 +3215,7 @@ void ShopMenuComputeStatChange(s32* pDelta, s8* pIsImprovement, u8 itemId, u8 it
             leastDefense = 0xFF;
             if (changeDetected) {
                 // No group match: the candidate replaces the accessory with the lowest defense
-                for (i = 0; i < 3; i++) {
+                for (i = 0; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
                     pCurAccessory = &g_Menu->pDressingRoom->pAccessoriesData[g_GameState.characters[characterId].accessorySlots[i]];
                     if (leastDefense >= pCurAccessory->defense) {
                         slotDefense = pCurAccessory->defense;
@@ -3222,7 +3225,7 @@ void ShopMenuComputeStatChange(s32* pDelta, s8* pIsImprovement, u8 itemId, u8 it
                 }
 
                 oldValue[1] = g_GameState.characters[characterId].defense + pItemAccessory->defense;
-                for (i = 0; i < 3; i++) {
+                for (i = 0; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
                     if (i != smallest) {
                         pCurAccessory = &g_Menu->pDressingRoom->pAccessoriesData[g_GameState.characters[characterId].accessorySlots[i]];
                         oldValue[1] += pCurAccessory->defense;
@@ -3289,7 +3292,7 @@ void ShopMenuSetQuantityHeldGraphics(u_char itemType, u_char itemID) {
     quantityHeld = ShopMenuFindInventoryQuantity(pIDList, pQuantityList, listSize, itemID);
     g_SelectedItemQuantityHeld = quantityHeld;
 
-    pWorkspace = HeapAlloc(0x3F6, 0);
+    pWorkspace = HeapAlloc(MENU_STRING_IMAGE_BUFFER_SIZE, 0);
     digitBuffer[1] = 0;
     digitBuffer[3] = 0;
     digitBuffer[0] = ((quantityHeld / 10) == 0) ? MENU_GLYPH_BLANK : (quantityHeld / 10) + MENU_GLYPH_DIGIT_0;
@@ -4066,7 +4069,7 @@ void ShopMenuHandleSoldItems(u_int newGoldAmount, u_char* pItemIds, u_char* pIte
                         break;
 
                     case ITEM_TYPE_ACCESSORY:
-                        for (j = 0; j < 3; j++) {
+                        for (j = 0; j < MENU_ACCESSORY_SLOT_COUNT; j++) {
                             if (pItemIds[i] == g_GameState.characters[characterIndex].accessorySlots[j]) {
                                 g_GameState.characters[characterIndex].accessorySlots[j] = 0;
                                 break;
@@ -4346,14 +4349,14 @@ int ShopMenuSellEquipmentMenu(void) {
             } while (curChoice != 0);
         }
 
-        for (j = 0; j < 8; j++) {
+        for (j = 0; j < SHOP_MAX_ITEMS_IN_VIEW; j++) {
             itemIDs[j] = 0;
             itemQuantities[j] = 1;
         }
 
         // Only the accessories the character has equipped can be sold here
         j = 0;
-        for (k = 0; k < 3; k++) {
+        for (k = 0; k < MENU_ACCESSORY_SLOT_COUNT; k++) {
             if (g_GameState.characters[i].accessorySlots[k]) {
                 itemIDs[j] = g_GameState.characters[i].accessorySlots[k];
                 itemFlags[j] = 1;
@@ -4361,7 +4364,7 @@ int ShopMenuSellEquipmentMenu(void) {
             }
         }
 
-        ShopMenuSellMenu(8, itemIDs, itemQuantities, ITEM_TYPE_ACCESSORY, 0, itemFlags, (u_char) i);
+        ShopMenuSellMenu(SHOP_MAX_ITEMS_IN_VIEW, itemIDs, itemQuantities, ITEM_TYPE_ACCESSORY, 0, itemFlags, (u_char) i);
     }
 
     return shouldExit;
@@ -4478,7 +4481,7 @@ int ShopMenuSellModeMenu() {
     isRunning = TRUE;
     shouldInitialize = TRUE;
     g_Menu->subMenuChoice = MENU_CHOICE_ITEMS;
-    g_Menu->subMenuPrevChoice = 0xFF;
+    g_Menu->subMenuPrevChoice = MENU_CHOICE_NONE;
 
     while (isRunning) {
         ShopMenuUpdateAndRender();
@@ -4500,7 +4503,7 @@ int ShopMenuSellModeMenu() {
             case MENU_INPUT_CONFIRM:
                 ShopMenuPlaySoundEffect(MENU_SOUND_CONFIRM);
                 ShopMenuSellModeMenuHandleSelectedOption();
-                g_Menu->subMenuPrevChoice = 0xFF;
+                g_Menu->subMenuPrevChoice = MENU_CHOICE_NONE;
                 break;
 
             case MENU_INPUT_BACK:
