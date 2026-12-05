@@ -2906,6 +2906,12 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
 // Nothing new measured this round (no budget); the two measured doors on item 1 (in-place volume >>= 7 closes
 // the fold and rotates the callee-saved hand-out, 42 lines; the split 'value = mult; volume = value >> 7;'
 // keeps the hand-out and re-opens the fold) stand.
+// Round 689 re-measure: 97.81% / 748 bytes / 187 insns / the same 6 lines, park live. One new door on item 1
+// measured dead: reading the RAW parameter in the product ('volume = (u32)((s16)level * tab); volume >>= 7;',
+// which gives volume 2 defs instead of round 561's 3) DOES keep the fold closed ('srl s7,s7,0x7' then
+// 'srl v0,s7,0xf') but scores 97.12% / 748 / 187 with 40 differing lines - 'level' becomes its own pseudo and
+// the hand-out rotates the other way (level s0, pWds s8, volume s7, count s6 against retail's volume s8, pWds
+// s7, count s6, element s0). Item 1 stays a global-alloc hand-out trade under every spelling tried so far.
 /*
 void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
     SoundFile* pSoundFile = g_SoundSedsLinkedList;
