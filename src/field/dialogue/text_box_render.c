@@ -139,6 +139,20 @@ void func_8007DCF8(int index, u_long* pOt, int ctx) {
 // (pRect before pClip) is byte-identical, so the copy is decided after cse holds
 // both address pseudos. Do not un-park this body again without a new mechanism; the
 // only route left is local-alloc coalescing a one-use symbol temp into the giv.
+// Round 696 (re-measured LIVE, unchanged at 97.80 / 588 bytes / 147 insns against retail
+// 584 / 146, the single surplus preheader `move s2,v0`). Two measurements, the first one
+// NAMES the mechanism: writing the +0 clip store as a source pointer incremented in the
+// body (`pClip = D_800AFC84;` before the loop, `pClip += 4;` last in it, so the giv is a
+// DEST_REG one) DOES give retail's bare `lui s2,%hi(D_800AFC84) / addiu s2,s2,%lo` with no
+// copy - proving the copy is the DEST_ADDR giv's shared symbol temp, not loop.c's movable -
+// but it re-rotates the whole callee-saved map (the pRect base becomes its own la inside the
+// loop, the D_800B1DF4 pair moves to s3/s4, pClip's increment lands in the body): 82.58 /
+// 588 / 147, 63 differing lines. And giving the -4 store its own symbol base
+// (`((short*)D_800AFC80)[i * 4]`, the same address by the array's own layout) makes cse fold
+// BOTH views into the pRect chain - the D_800AFC84 giv disappears and the second la moves
+// into the loop body: 92.06 / 576 / 144. So both clip stores must stay `D_800AFC84`
+// subscript expressions for retail's two 8-byte-stride givs to exist at all, and with them
+// the shared symbol temp is unavoidable on this compiler.
 /*
 void FieldTextBoxInitialize(void) {
     int i;
