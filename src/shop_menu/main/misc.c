@@ -53,6 +53,24 @@
 #define SHOP_ITEM_TYPE_COUNT 3
 #define SHOP_ITEMS_PER_TYPE 30
 
+// Font glyph codes SystemDecodeGlyphCodesN turns into texture tiles: '0'..'9' start at
+// 0x10 and a digit cell that holds no digit is drawn as the blank glyph.
+#define MENU_GLYPH_DIGIT_0 0x10
+#define MENU_GLYPH_BLANK 0xC3
+
+// Menu resource id of the 'E' drawn over the portrait of a character that can equip the item
+#define MENU_TEX_EQUIP_MARK 0xE
+
+// MenuShopItem.displayFlags: the item is left out of the sell list
+#define MENU_SHOP_ITEM_FLAG_HIDDEN_FROM_SELL 0x10
+
+// Menu screen size, and the offset ShopMenuSetVertices subtracts to make a vertex relative
+// to the centre of the screen
+#define MENU_SCREEN_WIDTH 320
+#define MENU_SCREEN_HEIGHT 224
+#define MENU_SCREEN_CENTER_X (MENU_SCREEN_WIDTH / 2)
+#define MENU_SCREEN_CENTER_Y (MENU_SCREEN_HEIGHT / 2)
+
 // Debug-related?
 extern s32* g_DebuggerState;
 
@@ -625,10 +643,10 @@ void ShopMenuInitializeBackgrounds(void) {
         // Backgrounds dimming screen
         SetPolyF4(&g_Menu->pCursorPrims->polysDimEffect[i]);
         setXY4(&g_Menu->pCursorPrims->polysDimEffect[i],
-            0,   0,
-            320, 0,
-            0,   224,
-            320, 224
+            0,                 0,
+            MENU_SCREEN_WIDTH, 0,
+            0,                 MENU_SCREEN_HEIGHT,
+            MENU_SCREEN_WIDTH, MENU_SCREEN_HEIGHT
         );
         setRGB0(&g_Menu->pCursorPrims->polysDimEffect[i], 128, 128, 128);
         SetSemiTrans(&g_Menu->pCursorPrims->polysDimEffect[i], 1);
@@ -747,20 +765,20 @@ void ShopMenuInitializeShopData(void) {
 
 // Set vertices relative to center of screen?
 void ShopMenuSetVertices(SVECTOR* pVertices, u_short x, u_short y, u_short width, u_short height) {
-    pVertices[0].vx = x - 160;
-    pVertices[0].vy = y - 112;
+    pVertices[0].vx = x - MENU_SCREEN_CENTER_X;
+    pVertices[0].vy = y - MENU_SCREEN_CENTER_Y;
     pVertices[0].vz = 0;
 
-    pVertices[1].vx = x + width - 160;
-    pVertices[1].vy = y - 112;
+    pVertices[1].vx = x + width - MENU_SCREEN_CENTER_X;
+    pVertices[1].vy = y - MENU_SCREEN_CENTER_Y;
     pVertices[1].vz = 0;
 
-    pVertices[2].vx = x - 160;
-    pVertices[2].vy = y + height - 112;
+    pVertices[2].vx = x - MENU_SCREEN_CENTER_X;
+    pVertices[2].vy = y + height - MENU_SCREEN_CENTER_Y;
     pVertices[2].vz = 0;
 
-    pVertices[3].vx = x + width - 160;
-    pVertices[3].vy = y + height - 112;
+    pVertices[3].vx = x + width - MENU_SCREEN_CENTER_X;
+    pVertices[3].vy = y + height - MENU_SCREEN_CENTER_Y;
     pVertices[3].vz = 0;
 }
 
@@ -814,7 +832,7 @@ void ShopMenuFreeScrollBarHandle(void) {
 void ShopMenuInitializeArrowCursor(u_char index) {
     g_Menu->arrowCursors[index] = HeapAlloc(sizeof(MenuArrowCursor), 0x0);
     bzero(g_Menu->arrowCursors[index], sizeof(MenuArrowCursor));
-    g_Menu->arrowCursors[index]->curAnimFrame = 4;
+    g_Menu->arrowCursors[index]->curAnimFrame = MENU_ARROW_CURSOR_LAST_ANIM_FRAME;
     g_Menu->arrowCursors[index]->animFrameDuration = 0;
 }
 
@@ -828,10 +846,10 @@ void ShopMenuUpdateArrowCursor(int selectedIndex, int scrollOffset, u_char arg2,
     pArrowCursor = g_Menu->arrowCursors[cursorIndex];
 
     // Update animation
-    if (++pArrowCursor->animFrameDuration >= 6) {
+    if (++pArrowCursor->animFrameDuration >= MENU_ARROW_CURSOR_ANIM_FRAME_TICKS) {
         pArrowCursor->curAnimFrame--;
         if (pArrowCursor->curAnimFrame < 0) {
-            pArrowCursor->curAnimFrame = 4;
+            pArrowCursor->curAnimFrame = MENU_ARROW_CURSOR_LAST_ANIM_FRAME;
         }
         pArrowCursor->animFrameDuration = 0;
     }
@@ -1954,22 +1972,22 @@ void ShopMenuPollInput(void) {
         while (ControllerPopState()) {
             if (g_C1ButtonStatePressedOnce & CTRL_BTN_RIGHT) {
                 input = MENU_INPUT_RIGHT;
-                ShopMenuPlaySoundEffect(1);
+                ShopMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
             }
             if (g_C1ButtonStatePressedOnce & CTRL_BTN_DOWN) {
                 input = MENU_INPUT_DOWN;
-                ShopMenuPlaySoundEffect(1);
+                ShopMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
             }
             if (g_C1ButtonStatePressedOnce & CTRL_BTN_LEFT) {
                 input = MENU_INPUT_LEFT;
-                ShopMenuPlaySoundEffect(1);
+                ShopMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
             }
             if (g_C1ButtonStatePressedOnce & CTRL_BTN_UP) {
                 input = MENU_INPUT_UP;
-                ShopMenuPlaySoundEffect(1);
+                ShopMenuPlaySoundEffect(MENU_SOUND_CURSOR);
                 break;
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) {
@@ -1978,15 +1996,15 @@ void ShopMenuPollInput(void) {
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_CROSS) {
                 input = MENU_INPUT_BACK;
-                ShopMenuPlaySoundEffect(3);
+                ShopMenuPlaySoundEffect(MENU_SOUND_CANCEL);
                 break;
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_SQUARE) {
-                input = 6;
+                input = MENU_INPUT_SQUARE;
                 break;
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_TRIANGLE) {
-                input = 7;
+                input = MENU_INPUT_TRIANGLE;
                 break;
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_L1) {
@@ -2003,7 +2021,7 @@ void ShopMenuPollInput(void) {
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_SELECT) {
                 g_Menu->debuggerEnabled = g_Menu->debuggerEnabled == 0;
-                input = 12;
+                input = MENU_INPUT_SELECT;
                 break;
             }
             if (g_C1ButtonStateReleased & CTRL_BTN_L2) {
@@ -2296,7 +2314,7 @@ int ShopMenuConfirmationWindow(u_char stringIndex, u_char stringIndex2, u_char m
     ShopMenuConfirmationWindowFree();
 
     // If we chose yes and have another window, run that confirmation window as well
-    if (stringIndex2 != 0xFF) {
+    if (stringIndex2 != MENU_STRING_NONE) {
         if (choice != MENU_CHOICE_NO) {
             ShopMenuConfirmationWindowInitialize(stringIndex2);
             g_Menu->pCursors->shouldRender[3] = TRUE;
@@ -3062,14 +3080,14 @@ void ShopMenuRenderBuyItemRows(s32 scrollOffset, s32 newGoldAmount, u8* pItemAff
             for (j = 4, k = 0; j > 0; k++, j--) {
                 quotient = price / places[j];
                 if (quotient || didRounding) {
-                    ((u8*)&rect)[8 + k * 2] = quotient + 0x10;
+                    ((u8*)&rect)[8 + k * 2] = quotient + MENU_GLYPH_DIGIT_0;
                     didRounding = TRUE;
                     price -= (quotient * places[j]);
                 } else {
-                    ((u8*)&rect)[8 + k * 2] = 0xC3;
+                    ((u8*)&rect)[8 + k * 2] = MENU_GLYPH_BLANK;
                 }
             }
-            ((u8*)&rect)[8 + k * 2] = (price % 10) + 0x10;
+            ((u8*)&rect)[8 + k * 2] = (price % 10) + MENU_GLYPH_DIGIT_0;
             SystemDecodeGlyphCodesN((u16*)((u8*)&rect + 8), decodedGlyphs, 5);
             g_Menu->pShop->strItemQuantities[i].width = SystemRenderStringEntry(decodedGlyphs, pWorkspace, 0x24, 1);
 
@@ -3274,8 +3292,8 @@ void ShopMenuSetQuantityHeldGraphics(u_char itemType, u_char itemID) {
     pWorkspace = HeapAlloc(0x3F6, 0);
     digitBuffer[1] = 0;
     digitBuffer[3] = 0;
-    digitBuffer[0] = ((quantityHeld / 10) == 0) ? 0xC3 : (quantityHeld / 10) + 0x10;
-    digitBuffer[2] = (quantityHeld % 10) + 0x10;
+    digitBuffer[0] = ((quantityHeld / 10) == 0) ? MENU_GLYPH_BLANK : (quantityHeld / 10) + MENU_GLYPH_DIGIT_0;
+    digitBuffer[2] = (quantityHeld % 10) + MENU_GLYPH_DIGIT_0;
 
     SystemDecodeGlyphCodesN((u16*)digitBuffer, stringBuffer, 2);
     g_Menu->pShop->str45B0.width = SystemRenderStringEntry(stringBuffer, pWorkspace, 0x24, 1);
@@ -3388,7 +3406,7 @@ s32 ShopMenuUpdateBuyItemDescriptionGraphics(s32 itemIndex, s32 scrollOffset, u8
         // Portrait marker for the characters that already have the item equipped
         if (ShopMenuIsCharacterFlagSet(equippedFlags, i)) {
             g_Menu->pShop->equipMarkPrimCount += func_8002675C(
-                g_Menu->resources, 0xE,
+                g_Menu->resources, MENU_TEX_EQUIP_MARK,
                 &g_Menu->pShop->polys2D0[g_Menu->pShop->equipMarkPrimCount * 2],
                 g_Menu->renderContext,
                 g_CharacterPortraitX[j] + 0xE, 0xB4,
@@ -3666,7 +3684,7 @@ u_char ShopMenuBuyMenu(void) {
                     g_Menu->pManager->shouldRenderStrings[0] = FALSE;
                     ShopMenuInitializePointerCursors(0);
                     ShopMenuSetFinalPriceGraphics(totalPrice);
-                    if (ShopMenuConfirmationWindow(0x8F, 0xFF, 1) != MENU_CHOICE_NO) {
+                    if (ShopMenuConfirmationWindow(0x8F, MENU_STRING_NONE, 1) != MENU_CHOICE_NO) {
                         ShopMenuHandleBoughtItems(newGoldAmount);
                     } else {
                         isRunning = TRUE;
@@ -3696,7 +3714,7 @@ u_char ShopMenuBuyMenu(void) {
                     g_Menu->pManager->scrollHandleActive = FALSE;
                     g_Menu->pManager->shouldRenderArrowCursor[0] = FALSE;
                     ShopMenuInitializePointerCursors(0);
-                    if (ShopMenuConfirmationWindow(0x8C, 0xFF, 1) == MENU_CHOICE_NO) {
+                    if (ShopMenuConfirmationWindow(MENU_STRING_CANCEL_ALL_PURCHASES, MENU_STRING_NONE, 1) == MENU_CHOICE_NO) {
                         isRunning = TRUE;
                         g_Menu->pManager->shouldRenderWindow[2] = TRUE;
                         g_Menu->pManager->shouldRenderWindow[3] = TRUE;
@@ -3832,14 +3850,14 @@ s32 ShopMenuUpdateItemDescription(u_char itemId, u_char itemType) {
     for (j = 4, k = 0; j > 0; k++, j--) {
         quotient = price / places[j];
         if (quotient || didRounding) {
-            digitBuffer[k * 2] = quotient + 0x10;
+            digitBuffer[k * 2] = quotient + MENU_GLYPH_DIGIT_0;
             didRounding = TRUE;
             price -= (quotient * places[j]);
         } else {
-            digitBuffer[k * 2] = 0xC3;
+            digitBuffer[k * 2] = MENU_GLYPH_BLANK;
         }
     }
-    digitBuffer[8] = (price % 10) + 0x10;
+    digitBuffer[8] = (price % 10) + MENU_GLYPH_DIGIT_0;
     SystemDecodeGlyphCodesN((u16*)digitBuffer, stringBuffer, 5);
 
     g_Menu->pShop->str44B0.width = SystemRenderStringEntry(stringBuffer, pWorkspace, 0x39, 1);
@@ -3882,7 +3900,7 @@ s32 ShopMenuUpdateItemDescription(u_char itemId, u_char itemType) {
             }
 
             if (ShopMenuIsCharacterFlagSet(equippedFlags, k)) {
-                g_Menu->pShop->equipMarkPrimCount += func_8002675C(g_Menu->resources, 0xE,
+                g_Menu->pShop->equipMarkPrimCount += func_8002675C(g_Menu->resources, MENU_TEX_EQUIP_MARK,
                     &g_Menu->pShop->polys2D0[g_Menu->pShop->equipMarkPrimCount * 2], g_Menu->renderContext,
                     g_CharacterPortraitX[j] + 0xE, 0xB4, 0x1000);
             }
@@ -3952,14 +3970,14 @@ void ShopMenuRenderSellItemRows(s32 scrollOffset, u8* pItemIds, u8* pItemTypes, 
             for (j = 4, k = 0; j > 0; k++, j--) {
                 quotient = qty / places[j];
                 if (quotient || didRounding) {
-                    ((u8*)&rect)[8 + k * 2] = quotient + 0x10;
+                    ((u8*)&rect)[8 + k * 2] = quotient + MENU_GLYPH_DIGIT_0;
                     didRounding = TRUE;
                     qty -= (quotient * places[j]);
                 } else {
-                    ((u8*)&rect)[8 + k * 2] = 0xC3;
+                    ((u8*)&rect)[8 + k * 2] = MENU_GLYPH_BLANK;
                 }
             }
-            ((u8*)&rect)[8 + k * 2] = (qty % 10) + 0x10;
+            ((u8*)&rect)[8 + k * 2] = (qty % 10) + MENU_GLYPH_DIGIT_0;
             SystemDecodeGlyphCodesN((u16*)digitBuffer, stringBuffer, 5);
             g_Menu->pShop->strItemQuantities[i].width = SystemRenderStringEntry(stringBuffer, pWorkspace, 0x24, 1);
             setRECT(&rect, 0x180 + (i & 1) * 0x18, 0x80 + (i / 2) * FONT_LETTER_HEIGHT, 0x28, FONT_LETTER_HEIGHT);
@@ -4111,7 +4129,7 @@ void ShopMenuSellMenu(s32 listLength, u8* pInventoryItemIds, u8* pInventoryQtys,
             if (pInventoryQtys[i]) {
                 isSellable = TRUE;
                 if (pItemTypes[i] == ITEM_TYPE_ITEM) {
-                    if (g_Menu->pDressingRoom->pItemsData[pInventoryItemIds[i]].displayFlags & 0x10) {
+                    if (g_Menu->pDressingRoom->pItemsData[pInventoryItemIds[i]].displayFlags & MENU_SHOP_ITEM_FLAG_HIDDEN_FROM_SELL) {
                         isSellable = FALSE;
                     } else {
                         isSellable = TRUE;
@@ -4177,7 +4195,7 @@ void ShopMenuSellMenu(s32 listLength, u8* pInventoryItemIds, u8* pInventoryQtys,
                     g_Menu->pManager->shouldRenderArrowCursor[0] = FALSE;
                     ShopMenuInitializePointerCursors(0);
                     ShopMenuSetFinalPriceGraphics(cartTotal);
-                    if (ShopMenuConfirmationWindow(MENU_STRING_CONFIRM_SELL, 0xFF, 1) != MENU_CHOICE_NO) {
+                    if (ShopMenuConfirmationWindow(MENU_STRING_CONFIRM_SELL, MENU_STRING_NONE, 1) != MENU_CHOICE_NO) {
                         ShopMenuHandleSoldItems(projectedBalance, pItemIds, pItemSellQtys, listLength, pInventoryItemIds, pInventoryQtys, pItemTypes, flag1, flag2);
                     } else {
                         continueProcessing = TRUE;
@@ -4203,7 +4221,7 @@ void ShopMenuSellMenu(s32 listLength, u8* pInventoryItemIds, u8* pInventoryQtys,
                     g_Menu->pManager->scrollHandleActive = FALSE;
                     g_Menu->pManager->shouldRenderArrowCursor[0] = FALSE;
                     ShopMenuInitializePointerCursors(0);
-                    if (ShopMenuConfirmationWindow(0x92, 0xFF, 1) == MENU_CHOICE_NO) {
+                    if (ShopMenuConfirmationWindow(0x92, MENU_STRING_NONE, 1) == MENU_CHOICE_NO) {
                         continueProcessing = TRUE;
                         g_Menu->pManager->shouldRenderWindow[2] = TRUE;
                         g_Menu->pManager->shouldRenderWindow[3] = TRUE;
@@ -4218,10 +4236,10 @@ void ShopMenuSellMenu(s32 listLength, u8* pInventoryItemIds, u8* pInventoryQtys,
 
             case MENU_INPUT_DOWN:
                 rowIndex += 1;
-                if (rowIndex >= 8) {
-                    rowIndex = 7;
+                if (rowIndex >= SHOP_MAX_ITEMS_IN_VIEW) {
+                    rowIndex = SHOP_MAX_ITEMS_IN_VIEW - 1;
                     scrollOffset += 1;
-                    if ((itemCount - 8) < scrollOffset) {
+                    if ((itemCount - SHOP_MAX_ITEMS_IN_VIEW) < scrollOffset) {
                         scrollOffset -= 1;
                     }
                 }
