@@ -803,6 +803,14 @@ extern void BattleStepEffectColorFadeFromBase(Misc32Task *pTask);
 // ('if (--pTask->timer >= 0) return;' then three flat statements) - 91.60, the exact same six-line
 // residual, so the residual does not depend on the arm being a block. Below 99% there is no permuter
 // run (two already found nothing). Parked again.
+// round 684: re-measured 91.60 / 100 bytes / 25 insns on XenoBattleTailCdk0 and the residual is
+// exactly one allocation plus the schedule the allocation implies: the colour `lbu` stays on $s0
+// while BOTH store bases land on $a0, i.e. the arm's two store-address quantities took the call's
+// argument copy ($a0 = $s0), which is also why the copy has two successors and schedules first.
+// Three further spellings, all byte-identical at 91.60: the argument written `&pTask->timerEntry`
+// (offset 0, folds to the same copy); a `WorkListEntry *pTimerEntry = &pTask->timerEntry;` local
+// assigned before the `if` and passed instead (cse still forwards $s0). Nothing left to spell: the
+// store bases and the copy position are one decision, and it is inside local-alloc.
 /*
 void func_800BDC14(Misc32Task *pTask) {
     s32 nextTimer;
@@ -816,6 +824,7 @@ void func_800BDC14(Misc32Task *pTask) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc32", func_800BDC14);
+
 
 
 
