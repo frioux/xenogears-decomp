@@ -779,6 +779,23 @@ void ArchiveConsolidateStreamFileEntry(int sectionIndex) {
 // read the POINTER, i.e. nSector temp, pScratch = it, global = (s32)pScratch. That
 // exact spelling is the one the round-647 note records as coalescing back to
 // `addu s0,s4,v0`, which re-confirms it is local-alloc and not the temp count.
+// Redo-lane round: unparked and re-measured the round-587 body unchanged at 90.67 / 1324
+// bytes / 331 insns (retail's exact size and count), 84 differing lines, so every note
+// above still stands. Four more spellings measured this round, all dead:
+//  - s32 nSector temp, pScratch = (u8*)nSector and the global store reading nSector
+//    (so the store and the pointer are two live pseudos, retail's `addu v0,s4,v0` +
+//    `move s0,v0`): BYTE-IDENTICAL, 90.67, 84 lines - local-alloc coalesces it
+//    whatever the spelling;
+//  - pSection->id store between the blockCount load and nRemaining (so sched1 could
+//    fill retail's `lhu v0,4(s2)` slot): 88.73, 160 lines;
+//  - pSection->id store after nRemaining: 90.02, 90 lines;
+//  - swapping the payload store and the nextSectionId increment in the arm-1 success
+//    path: BYTE-IDENTICAL, 90.67, 84 lines.
+// Two byte-identical results confirm the round-687 reading: in a straight-line block
+// this unit's sched1/sched2 pick the order from the RTL stream, not the statement
+// order, so the residual (the pScratch copy, the lhu 8(s0) hoist, the id store slot,
+// the arm-1 nextId load position and the queue-arm index in s1 rather than v0) has no
+// source statement-order handle left.
 /*
 s32 func_80028F30(s32* pDataOut, s32* pSectionOut) {
     s32 i;
@@ -925,6 +942,8 @@ search:
     return 0;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/libarchive", func_80028F30);
+
+
 
 
 
