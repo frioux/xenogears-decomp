@@ -753,6 +753,17 @@ void BattleSetTextColor(s32 arg) {
 //    So retail's three lis need the if arm's blue constant to sit AFTER the two loads (or reorg hoists it out) AND to
 //    differ in mode from the else's - but 255 has only QI/HI/SI and the subu forces SI, so with plain constants one
 //    pair always merges.  Unexplored: a reorg COPY (an insn left in both the delay slot and its block).
+// round 671: re-measured 96.88 / 124 / 31 (retail 128 / 32). NOT A PRESET QUESTION, screened on this exact body:
+//    gcc-2.7.2-cdk 96.88, -O3 96.88, gcc-2.6.0 96.88 - all three identical to Default, so the missing li is not a
+//    compiler-version or scheduling artefact.
+//    NEW: giving blue its own 255 object costs the LOAD ADJACENCY that the 96.88 body buys.  `u8 blue = 0xFF;` in the
+//    if arm (white stays SI at entry) -> 87.66 / 124 / 31: blue's li DOES appear (retail's position, but $v1), and in
+//    the same compile the plain second read of g_SpuChannelMask stops hoisting above `sb blue` - it sinks below the
+//    first sll/addu/sll chain into the green statement.  So the two adjacent loads at the top exist ONLY in the body
+//    where `white` is the single 255 object, which is precisely the body whose blue use cse serves from it.  The two
+//    facts are one fact: retail needed blue's 255 to be a different object AND the loads adjacent, and cc1 will not
+//    give both.  (Same measurement for the 87.66 family already in the note above: the load hoist is the first thing
+//    lost.)  No new best; residual unchanged: ONE missing `li v0,0xff` before `sb v0,g_BattleTextBlue`.
 /*
 void func_8007EE68(s32 arg) {
     s32 white = 0xFF;
@@ -771,6 +782,8 @@ void func_8007EE68(s32 arg) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EE68);
+
+
 
 
 
