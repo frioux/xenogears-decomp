@@ -2430,12 +2430,32 @@ int FieldSetRangeByDelta(int* pCur, int* pNext, int n) {
 // reports 7 convertible of 7 stubs (none BLOCKED) and config/field.yaml gives misc4 its own
 // '[0x9C, .rodata, main/misc4]', so the jtbl_8006FBAC switch is the unit's own table and a
 // C switch is layout-safe here - the blocker is this body, not the data.
+// Round 723 (park lane) re-measured this body: 93.65% / 1692 bytes / 423 insns / 218 differing
+// lines, i.e. the park's own number, so nothing above is stale. THE FRAME IS NOT THE RESIDUAL:
+// cc1's own .frame line for this body reads 'vars= 64, regs= 10/0, args= 24', the ten saves sit
+// at 0x58..0x7C and both incoming stack args read at 0x90/0x94, all retail's. The only frame
+// difference is the 5 reload spills at 0x30..0x50 against retail's 0x28..0x48, plus retail's
+// unread 0x50 slot against this body's dead array at 0x28 - a uniform +8 over 12 accesses that
+// closes nothing by itself (see the round-616 correction below).
+// MEASURED AND CLOSED THIS ROUND: the sibling func_8007BEF4's round-586 lever - the early exit
+// written as 'if (nTri == -1) goto returnMinusOne;' with the label on the final 'return -1;' -
+// compiles BYTE-IDENTICALLY here (1692 / 423 / 218), because cc1 already cross-jumps this early
+// exit to the tail's 'addiu v0,zero,-1'. Do not spend a lane porting that lever to this function
+// or to func_8007BEF4's other neighbours.
+// THE RESIDUAL IS EXACTLY 3 INSTRUCTIONS (retail 1704 / 426) and each is named:
+//  (1)+(2) retail's early exit is 'bne s0,-1,body' over an out-of-line 'j epilogue / li v0,-1';
+//    cc1 emits 'beq s0,-1,<tail li v0,-1>' instead.
+//  (3) retail copies BOTH pointers at entry ('move t1,a0 / move t0,a1', so pPos is in t0 and its
+//    first load target is a1, which retail reuses as scratch from its second instruction). This
+//    body's pPos stays in its home $5 because its third use - the pRef->vz reload - is the last
+//    pPos touch; posX holds $6 here against retail's a1. One register and one move, an
+//    allocator tie on the same 5-slot spill set.
 /*
 int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pRef, int nMode) {
     FieldWalkmeshTriangleRecord* pTri;
     FieldWalkmeshVertexRecord* pVerts;
     VECTOR normal;
-    u_long unusedFrame[2];  // dead: retail's frame is 8 bytes bigger than any store in it
+    u_long unusedFrame[2];  // dead: stands in for retail's unread 0x50 var slot
     s32 posX;
     s32 posZ;
     s32 nSavedTri;
@@ -2578,7 +2598,6 @@ int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     return -1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007C694);
-
 
 
 
