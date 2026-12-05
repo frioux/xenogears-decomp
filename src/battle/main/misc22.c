@@ -7,6 +7,9 @@
 
 #define BATTLE_TWEEN_STEP_MAX 7
 #define BATTLE_PART_NO_JOINT 0xFFFF
+// Top of the interpolation level the BattleOffsetBy* helpers walk and BattleScale/BlendImageRegion
+// scale by: func_80026F44 clamps the level it is handed here.
+#define BATTLE_INTERPOLATE_FRAME_MAX 32
 
 typedef struct {
     /* 0x0 */ struct _BattleMisc22Spr *pSprites;
@@ -264,7 +267,7 @@ s16 BattleOffsetBySin(s16 angle, s16 divisor, s16 base) {
 s16 BattleOffsetByAngleClamped(s16 angle, s16 divisor, s16 base) {
     s16 value = base + angle / divisor;
 
-    if (value >= 33) {
+    if (value > BATTLE_INTERPOLATE_FRAME_MAX) {
         return -1;
     }
     return value;
@@ -284,7 +287,7 @@ s16 BattleOffsetByNegatedAngle(s16 angle, s16 divisor, s16 base) {
     return base - angle / divisor;
 }
 s16 BattleCountdownOffsetByAngle(s16 angle, s16 divisor, s16 base) {
-    s16 value = 0x20 - angle / divisor;
+    s16 value = BATTLE_INTERPOLATE_FRAME_MAX - angle / divisor;
 
     if (value < base) {
         value = base;
@@ -749,7 +752,7 @@ void BattleScaleImageRegion(BattleMisc22Image *pArg, s16 scale) {
         for (j = 0; j < pArg->rect28.w; j++) {
             s16 *pRow = pArg->pRows[pArg->rect28.y + i].pixels;
 
-            pRow[pArg->rect28.x + j] = *pSrc * scale / 32;
+            pRow[pArg->rect28.x + j] = *pSrc * scale / BATTLE_INTERPOLATE_FRAME_MAX;
             pSrc++;
         }
     }
@@ -764,7 +767,7 @@ void BattleBlendImageRegion(BattleMisc22Image *pArg, s16 scale) {
         for (j = 0; j < pArg->rect28.w; j++) {
             s16 *pRow = pArg->pRows[pArg->rect28.y + i].pixels;
 
-            pRow[pArg->rect28.x + j] = *pSrc2 + (*pSrc1 - *pSrc2) * scale / 32;
+            pRow[pArg->rect28.x + j] = *pSrc2 + (*pSrc1 - *pSrc2) * scale / BATTLE_INTERPOLATE_FRAME_MAX;
             pSrc1++;
             pSrc2++;
         }
