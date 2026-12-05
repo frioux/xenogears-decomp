@@ -19,6 +19,10 @@ typedef struct {
 // Height of the highlight quad drawn behind a menu row
 #define MENU_ROW_QUAD_HEIGHT 13
 
+// Screen position every selection-menu and submenu choice prim is built at
+#define MENU_CHOICE_PRIM_X 0xA0
+#define MENU_CHOICE_PRIM_Y 0x96
+
 // Distance between one party slot's prims and the next in g_Menu->pPrimBuffer
 // Resource id offset to the selected (filled) variant of a menu row's cursor
 #define MENU_SELECTED_RESOURCE_OFFSET 0xD
@@ -407,28 +411,28 @@ void MenuInitializeIconQuads(void) {
     s32 i;
 
     for (i = 0; i < MENU_ICON_COUNT; i++) {
-        offset = (i * 2 + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET;
+        offset = (i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET;
         MenuInitializePolyFt4((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer));
-        ((POLY_FT4*)((i * 2 + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->x0 = g_MenuIconQuadX + i * 0xC;
-        ((POLY_FT4*)((i * 2 + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->y0 = g_MenuIconQuadY;
-        ((POLY_FT4*)((i * 2 + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->x1 = g_MenuIconQuadX + i * 0xC + 0xC;
-        ((POLY_FT4*)((i * 2 + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->y1 = g_MenuIconQuadY;
-        ((POLY_FT4*)((i * 2 + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->x2 = g_MenuIconQuadX + i * 0xC;
-        ((POLY_FT4*)((i * 2 + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->y2 = g_MenuIconQuadY + 0x10;
-        ((POLY_FT4*)((i * 2 + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->x3 = g_MenuIconQuadX + i * 0xC + 0xC;
-        ((POLY_FT4*)((i * 2 + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->y3 = g_MenuIconQuadY + 0x10;
-        ((POLY_FT4*)((i * 2 + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->u0 = i * 0x10;
-        ((POLY_FT4*)((i * 2 + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->v0 = 0xF0;
-        ((POLY_FT4*)((i * 2 + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->u1 = i * 0x10 + 0xC;
-        ((POLY_FT4*)((i * 2 + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->v1 = 0xF0;
-        ((POLY_FT4*)((i * 2 + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->u2 = i * 0x10;
-        ((POLY_FT4*)((i * 2 + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->v2 = 0xFF;
-        ((POLY_FT4*)((i * 2 + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->u3 = i * 0x10 + 0xC;
-        ((POLY_FT4*)((i * 2 + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->v3 = 0xFF;
+        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->x0 = g_MenuIconQuadX + i * 0xC;
+        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->y0 = g_MenuIconQuadY;
+        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->x1 = g_MenuIconQuadX + i * 0xC + 0xC;
+        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->y1 = g_MenuIconQuadY;
+        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->x2 = g_MenuIconQuadX + i * 0xC;
+        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->y2 = g_MenuIconQuadY + 0x10;
+        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->x3 = g_MenuIconQuadX + i * 0xC + 0xC;
+        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->y3 = g_MenuIconQuadY + 0x10;
+        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->u0 = i * 0x10;
+        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->v0 = 0xF0;
+        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->u1 = i * 0x10 + 0xC;
+        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->v1 = 0xF0;
+        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->u2 = i * 0x10;
+        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->v2 = 0xFF;
+        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->u3 = i * 0x10 + 0xC;
+        ((POLY_FT4*)((i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28 + MENU_ICON_PRIM_OFFSET + (u32)g_Menu->pPrimBuffer))->v3 = 0xFF;
         // The index needs a temp: a plain address expression folds to index-first addu.
-        ((POLY_FT4*)((u8*)g_Menu->pPrimBuffer + (primIndex = (i * 2 + g_Menu->renderContext) * 0x28) + MENU_ICON_PRIM_OFFSET))->tpage =
+        ((POLY_FT4*)((u8*)g_Menu->pPrimBuffer + (primIndex = (i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28) + MENU_ICON_PRIM_OFFSET))->tpage =
             GetTPage(0, 0, 0x140, 0x80);
-        ((POLY_FT4*)((u8*)g_Menu->pPrimBuffer + (primIndex = (i * 2 + g_Menu->renderContext) * 0x28) + MENU_ICON_PRIM_OFFSET))->clut =
+        ((POLY_FT4*)((u8*)g_Menu->pPrimBuffer + (primIndex = (i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext) * 0x28) + MENU_ICON_PRIM_OFFSET))->clut =
             GetClut(0, 0x1C0);
     }
 }
@@ -459,7 +463,7 @@ void MenuDrawCharacterSlots(s32 arg0) {
 
 void MenuUpdateCharacterWindow(s32 arg0, u_char arg1) {
     MenuClearGlyphTexture();
-    if (arg0 != 0xFF) {
+    if (arg0 != MENU_SLOT_NONE) {
         if (arg1 != 0) {
             MenuDrawCharacterSlots(arg0);
             MenuBuildGlyphTexture(arg0);
@@ -619,7 +623,7 @@ void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s3
     // assignment (the loop counter and the attribute word trade registers).
     u32 attr = flags;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         pPoly = &pStringList->polys[i];
         color = 0;
 
@@ -776,7 +780,7 @@ void MenuRevealSelectionMenu(s32 count, s32* pEntries) {
             for (j = 0; j < i; j++) {
                 g_Menu->pSelectionMenu->numCursors = func_8002675C(g_Menu->resources, pEntries[j * 2],
                     &g_Menu->pSelectionMenu->polysCursors[g_Menu->pSelectionMenu->numCursors * 2],
-                    g_Menu->renderContext, 0xA0, 0x96, 0x1000) + g_Menu->pSelectionMenu->numCursors;
+                    g_Menu->renderContext, MENU_CHOICE_PRIM_X, MENU_CHOICE_PRIM_Y, 0x1000) + g_Menu->pSelectionMenu->numCursors;
             }
             g_Menu->pSelectionMenu->cursorsRenderCtx = g_Menu->renderContext;
         }
@@ -785,7 +789,7 @@ void MenuRevealSelectionMenu(s32 count, s32* pEntries) {
             for (j = 0; j < i - 1; j++) {
                 g_Menu->pSelectionMenu->numTexts = func_8002675C(g_Menu->resources, pEntries[j * 2 + 1],
                     &g_Menu->pSelectionMenu->polysTexts[g_Menu->pSelectionMenu->numTexts * 2],
-                    g_Menu->renderContext, 0xA0, 0x96, 0x1000) + g_Menu->pSelectionMenu->numTexts;
+                    g_Menu->renderContext, MENU_CHOICE_PRIM_X, MENU_CHOICE_PRIM_Y, 0x1000) + g_Menu->pSelectionMenu->numTexts;
             }
             g_Menu->pSelectionMenu->textsRenderCtx = g_Menu->renderContext;
         }
@@ -953,10 +957,10 @@ void MenuSetSelectionMenuPrims(u_char count, u_char selected, s32* pEntries) {
         }
         g_Menu->pSelectionMenu->numCursors = func_8002675C(g_Menu->resources, index,
             &g_Menu->pSelectionMenu->polysCursors[g_Menu->pSelectionMenu->numCursors * 2],
-            g_Menu->renderContext, 0xA0, 0x96, 0x1000) + g_Menu->pSelectionMenu->numCursors;
+            g_Menu->renderContext, MENU_CHOICE_PRIM_X, MENU_CHOICE_PRIM_Y, 0x1000) + g_Menu->pSelectionMenu->numCursors;
         g_Menu->pSelectionMenu->numTexts = func_8002675C(g_Menu->resources, pEntries[i * 2 + 1],
             &g_Menu->pSelectionMenu->polysTexts[g_Menu->pSelectionMenu->numTexts * 2],
-            g_Menu->renderContext, 0xA0, 0x96, 0x1000) + g_Menu->pSelectionMenu->numTexts;
+            g_Menu->renderContext, MENU_CHOICE_PRIM_X, MENU_CHOICE_PRIM_Y, 0x1000) + g_Menu->pSelectionMenu->numTexts;
     }
     g_Menu->pSelectionMenu->cursorsRenderCtx = g_Menu->renderContext;
     g_Menu->pSelectionMenu->textsRenderCtx = g_Menu->renderContext;
@@ -977,11 +981,11 @@ void MenuSetSubMenuChoicePrims(u_char selected) {
         }
         g_Menu->pSubmenuPrims->polys0PrimCount = func_8002675C(g_Menu->resources, index,
             &g_Menu->pSubmenuPrims->polys0[g_Menu->pSubmenuPrims->polys0PrimCount * 2],
-            g_Menu->renderContext, 0xA0, 0x96, 0x1000) + g_Menu->pSubmenuPrims->polys0PrimCount;
+            g_Menu->renderContext, MENU_CHOICE_PRIM_X, MENU_CHOICE_PRIM_Y, 0x1000) + g_Menu->pSubmenuPrims->polys0PrimCount;
         g_Menu->pSubmenuPrims->polys500PrimCount = func_8002675C(g_Menu->resources,
             g_MenuSubMenuChoiceTextIds[(selected + g_Menu->mainMenuChoice) * 8 + i * 2],
             &g_Menu->pSubmenuPrims->polys500[g_Menu->pSubmenuPrims->polys500PrimCount * 2],
-            g_Menu->renderContext, 0xA0, 0x96, 0x1000) + g_Menu->pSubmenuPrims->polys500PrimCount;
+            g_Menu->renderContext, MENU_CHOICE_PRIM_X, MENU_CHOICE_PRIM_Y, 0x1000) + g_Menu->pSubmenuPrims->polys500PrimCount;
     }
     g_Menu->pSubmenuPrims->polys0RenderCtx = g_Menu->renderContext;
     g_Menu->pSubmenuPrims->polys500RenderCtx = g_Menu->renderContext;
