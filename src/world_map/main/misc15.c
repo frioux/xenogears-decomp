@@ -428,6 +428,15 @@ extern s16 D_8009C818;
 // a VECTOR *pVec for the 0x1F800020 frame (same); -O3 and gcc-2.7.2-cdk 39.61; two
 // 4-minute permuter runs (base 465 -> 380 -> 365, their load-order and temp-copy edits
 // are in this body).
+// ROUND 683 - the source-ordering axis is closed for good: writing the three negates as
+// `*(volatile s16 *)0x1F800040 = -(u16)p->x;` (etc.) and dropping the barrier does NOT pin
+// them - volatile makes sched1 hoist the whole negate group above the nine loads and it
+// takes v1/a2/t6 for the three %lo bases: 69.35% / 516 bytes / 129 insns (vs 508 / 127).
+// So round 664's two ends are the only two and this body is the better one: un-park at
+// 96.17% / 508 / 127 (retail's exact size and count). The residual is retail's
+// `lui a0,0x1F80 / ori a0,a0,0x48` hoisted 68 instructions before the ApplyMatrix jal (a0
+// live across the nine loads), which needs that jal's block to start after the third
+// VectorNormal; the same body also fixes the three input `lh` pairs' order.
 /*
 void func_80097244(Misc15Frame *p) {
     MATRIX *pMtx;
@@ -484,8 +493,6 @@ void func_80097244(Misc15Frame *p) {
     TransMatrix(pMtx, (VECTOR *)0x1F800000);
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc15", func_80097244);
-
-
 
 
 
