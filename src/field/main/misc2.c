@@ -9,6 +9,21 @@
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
 
+// FieldScene.flags: the two interpolations FieldCameraUpdateFromTarget steps, beside
+// FIELD_SCENE_INTERPOLATING_SCREEN_Z in include/field/main.h
+#define FIELD_SCENE_INTERPOLATING_SCALE 0x1
+#define FIELD_SCENE_INTERPOLATING_DIP 0x8
+
+// One of the eight movement directions in 4096-step angle units (4096 / 8)
+#define FIELD_ANGLE_DIRECTION_STEP 0x200
+// Frames a scene angle interpolation runs for
+#define FIELD_SCENE_ANGLE_FRAME_COUNT 8
+
+// g_FieldCameraMode: the dolly camera
+#define FIELD_CAMERA_MODE_DOLLY 2
+// The at/eye step distances decay down to this and stop there
+#define FIELD_CAMERA_STEP_DISTANCE_MIN 8
+
 extern s16 g_FieldFogEnabled;
 extern u_char g_FieldDirectionMasks[]; // Bit mask of each of the eight movement directions
 extern u16 g_FieldP1ButtonsPressed; // Buttons pressed this frame (player 1)
@@ -144,8 +159,8 @@ int FieldFindClearDirectionForward(u_int mask, int dir) {
     int i;
     int offset;
 
-    for (i = 0, offset = 0; i < 8; i++, offset++) {
-        if (!(mask & g_FieldDirectionMasks[dir++ & 7])) {
+    for (i = 0, offset = 0; i < NUM_8DIR_MOVEMENT_DIRECTIONS; i++, offset++) {
+        if (!(mask & g_FieldDirectionMasks[dir++ & MASK_8DIR_MOVEMENT_NUM_DIRECTIONS])) {
             return offset;
         }
     }
@@ -156,8 +171,8 @@ int FieldFindClearDirectionBackward(u_int mask, int dir) {
     int i;
     int offset;
 
-    for (i = 0, offset = 0; i < 8; i++, offset++) {
-        if (!(mask & g_FieldDirectionMasks[dir-- & 7])) {
+    for (i = 0, offset = 0; i < NUM_8DIR_MOVEMENT_DIRECTIONS; i++, offset++) {
+        if (!(mask & g_FieldDirectionMasks[dir-- & MASK_8DIR_MOVEMENT_NUM_DIRECTIONS])) {
             return offset;
         }
     }
@@ -445,9 +460,9 @@ void FieldUpdateSceneDollyAngle(void) {
             if (g_Scene.dollySet & g_FieldDirectionMasks[((u_int)g_Scene.sceneAngle.vy & FIELD_ANGLE_MASK) >> 9]) {
                 if (g_Scene.sceneAngleStep != -0x400000 && g_Scene.sceneAngleStep != 0x400000) {
                     g_Scene.sceneAngleStep = 0x400000;
-                    g_Scene.sceneAngleYTarget += 0x200;
+                    g_Scene.sceneAngleYTarget += FIELD_ANGLE_DIRECTION_STEP;
                 }
-                g_Scene.sceneAngleFrames = 8;
+                g_Scene.sceneAngleFrames = FIELD_SCENE_ANGLE_FRAME_COUNT;
             }
             if (g_Scene.dollyStop & g_FieldDirectionMasks[((u_int)g_Scene.sceneAngle.vy & FIELD_ANGLE_MASK) >> 9]) {
                 offset = FieldFindClearDirectionForward(g_Scene.dollyStop,
@@ -455,31 +470,31 @@ void FieldUpdateSceneDollyAngle(void) {
                 if (FieldFindClearDirectionBackward(g_Scene.dollyStop,
                         ((u_int)g_Scene.sceneAngle.vy & FIELD_ANGLE_MASK) >> 9) < offset) {
                     g_Scene.sceneAngleStep = -0x400000;
-                    g_Scene.sceneAngleYTarget -= 0x200;
+                    g_Scene.sceneAngleYTarget -= FIELD_ANGLE_DIRECTION_STEP;
                 } else {
                     g_Scene.sceneAngleStep = 0x400000;
-                    g_Scene.sceneAngleYTarget += 0x200;
+                    g_Scene.sceneAngleYTarget += FIELD_ANGLE_DIRECTION_STEP;
                 }
-                g_Scene.sceneAngleFrames = 8;
+                g_Scene.sceneAngleFrames = FIELD_SCENE_ANGLE_FRAME_COUNT;
             }
         }
 
-        if (g_FieldP1ButtonsPressed & 0x4) {
-            if (!(g_Scene.flags & 0x8000) && g_Scene.sceneAngleFrames == 0) {
-                if (!(g_Scene.dollyStop & g_FieldDirectionMasks[((g_Scene.sceneAngle.vy - 0x200) & FIELD_ANGLE_MASK) >> 9])) {
+        if (g_FieldP1ButtonsPressed & CTRL_BTN_L1) {
+            if (!(g_Scene.flags & FIELD_SCENE_ENCOUNTER_FLAG) && g_Scene.sceneAngleFrames == 0) {
+                if (!(g_Scene.dollyStop & g_FieldDirectionMasks[((g_Scene.sceneAngle.vy - FIELD_ANGLE_DIRECTION_STEP) & FIELD_ANGLE_MASK) >> 9])) {
                     g_Scene.sceneAngleStep = -0x400000;
-                    g_Scene.sceneAngleFrames = 8;
-                    g_Scene.sceneAngleYTarget -= 0x200;
+                    g_Scene.sceneAngleFrames = FIELD_SCENE_ANGLE_FRAME_COUNT;
+                    g_Scene.sceneAngleYTarget -= FIELD_ANGLE_DIRECTION_STEP;
                 }
             }
         }
 
-        if (g_FieldP1ButtonsPressed & 0x8) {
-            if (!(g_Scene.flags & 0x8000) && g_Scene.sceneAngleFrames == 0) {
-                if (!(g_Scene.dollyStop & g_FieldDirectionMasks[((g_Scene.sceneAngle.vy + 0x200) & FIELD_ANGLE_MASK) >> 9])) {
+        if (g_FieldP1ButtonsPressed & CTRL_BTN_R1) {
+            if (!(g_Scene.flags & FIELD_SCENE_ENCOUNTER_FLAG) && g_Scene.sceneAngleFrames == 0) {
+                if (!(g_Scene.dollyStop & g_FieldDirectionMasks[((g_Scene.sceneAngle.vy + FIELD_ANGLE_DIRECTION_STEP) & FIELD_ANGLE_MASK) >> 9])) {
                     g_Scene.sceneAngleStep = 0x400000;
-                    g_Scene.sceneAngleFrames = 8;
-                    g_Scene.sceneAngleYTarget += 0x200;
+                    g_Scene.sceneAngleFrames = FIELD_SCENE_ANGLE_FRAME_COUNT;
+                    g_Scene.sceneAngleYTarget += FIELD_ANGLE_DIRECTION_STEP;
                 }
             }
         }
@@ -562,7 +577,7 @@ int FieldCameraUpdateFromTarget(VECTOR* pPos, int param) {
         FieldRotateEyeAboutAt(pEye, pAt);
     }
 
-    if (g_Scene.flags & 0x1) {
+    if (g_Scene.flags & FIELD_SCENE_INTERPOLATING_SCALE) {
         if (g_Scene.sceneScaleFrames != 0) {
             g_Scene.sceneScaleCurrent += g_Scene.sceneScaleStep;
             g_Scene.sceneScale = g_Scene.sceneScaleCurrent >> 16;
@@ -572,7 +587,7 @@ int FieldCameraUpdateFromTarget(VECTOR* pPos, int param) {
         }
     }
 
-    if (g_Scene.flags & 0x8) {
+    if (g_Scene.flags & FIELD_SCENE_INTERPOLATING_DIP) {
         s32 flags = g_Scene.flags;
         g_Scene.sceneDIPCurrent += g_Scene.sceneDIPStep;
         g_Scene.sceneDIP = g_Scene.sceneDIPCurrent >> 16;
@@ -738,7 +753,7 @@ void FieldCameraUpdate(void) {
 
     pMode = &g_FieldCameraMode;
     switch (*pMode) {
-    case 2:
+    case FIELD_CAMERA_MODE_DOLLY:
         g_FieldCameraStepDecayCounter = 0;
         if (++g_FieldCameraDollyFrameCounter >= FIELD_CAMERA_DOLLY_FRAME_COUNT) {
             *pMode = 0;
@@ -748,12 +763,12 @@ void FieldCameraUpdate(void) {
         g_FieldCameraDollyFrameCounter = 0;
         if ((g_FieldCameraStepDecayCounter & 3) == 0) {
             if (g_CamInterpolationAtStep < 9) {
-                g_CamInterpolationAtStep = 8;
+                g_CamInterpolationAtStep = FIELD_CAMERA_STEP_DISTANCE_MIN;
             } else {
                 g_CamInterpolationAtStep -= 2;
             }
             if (g_CamInterpolation.eyeStepDistance < 9) {
-                g_CamInterpolation.eyeStepDistance = 8;
+                g_CamInterpolation.eyeStepDistance = FIELD_CAMERA_STEP_DISTANCE_MIN;
             } else {
                 g_CamInterpolation.eyeStepDistance -= 2;
             }
@@ -774,7 +789,7 @@ void FieldCameraUpdate(void) {
             }
         }
         pCameraMode = &g_FieldCameraMode;
-        if (*pCameraMode == 2) {
+        if (*pCameraMode == FIELD_CAMERA_MODE_DOLLY) {
             atDistance = FieldGetVec2Magnitude((s16)(g_CameraAt2.vx >> 16) - (s16)(g_CameraAt.vx >> 16),
                 (s16)(g_CameraAt2.vz >> 16) - (s16)(g_CameraAt.vz >> 16));
             eyeDistance = FieldGetVec2Magnitude((s16)(g_CameraEye2.vx >> 16) - (s16)(g_CameraEye.vx >> 16),
@@ -1158,16 +1173,16 @@ void FieldClearAndSwapOTagInternal(void) {
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD)
         asm("break 0x400");
 
-    g_FieldCurRenderContextIndex = (g_FieldCurRenderContextIndex + 1) % 2;
+    g_FieldCurRenderContextIndex = (g_FieldCurRenderContextIndex + 1) % FIELD_RENDER_CONTEXT_COUNT;
     g_FieldCurRenderContext = &g_FieldRenderContexts[g_FieldCurRenderContextIndex];
     ClearOTagR(g_FieldCurRenderContext->ot3, 0x8);
 }
 
 void FieldClearAndSwapOTag(void) {
     FieldClearAndSwapOTagInternal();
-    ClearOTagR(g_FieldCurRenderContext->ot1, 0x1000);
+    ClearOTagR(g_FieldCurRenderContext->ot1, FIELD_OT_MAX_SIZE);
     if (g_FieldRenderContextUseOT2) {
-        ClearOTagR(g_FieldCurRenderContext->ot2, 0x1000);
+        ClearOTagR(g_FieldCurRenderContext->ot2, FIELD_OT_MAX_SIZE);
     }
 }
 
@@ -1652,7 +1667,7 @@ void FieldPollControllers(void) {
     }
 
     if (g_FieldMapChangeGate == 0) {
-        g_FieldP1ButtonsReleased &= 0xFF7F;
+        g_FieldP1ButtonsReleased &= ~CTRL_BTN_SQUARE;
     }
 }
 
@@ -2376,13 +2391,13 @@ void FieldSnapPartyToPlayer(void) {
     D_800B2368 = 0;
     D_800B2364 = 0;
     g_FieldSpriteUpdateIndex = 0;
-    for (i = 0; i < 0x20; i++) {
+    for (i = 0; i < 32; i++) {
         func_80081C54(g_PlayerActorIndex);
     }
 }
 
 void FieldLoadFont(void) {
-    if (g_FieldSystemMode == 0) {
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         FontSetExternalBuffer((void*)0x80270000);
         FontLoadFont(0x10, 0x10, 0x130, 0xE0, 0x400, 4, 0x3C0, 0x100, 0x100, 0x1FF, 0);
     }
