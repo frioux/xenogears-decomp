@@ -1424,6 +1424,38 @@ extern u8 g_WorldMapQuadPrims[];
 // only expands li/%hi), so the 39 base+offset stores need a cc1 that keeps a constant base in a
 // register: cdk, 90.34% here and fatal to four matched neighbours. That is a unit split, not a
 // source spelling - closed for source work after nine rounds.
+// ROUND 699 (redo lane): un-parked and re-measured this body from scratch: 26.13%, 424 vs retail's
+// 272 bytes, 106 vs 68 insns - identical to rounds 399/412/426/551/596/636/660/678.
+// New measurements this round (cc1_probe on an isolated snippet, so the unit's other functions
+// cannot interfere):
+// - 2.7.2-cdk -O2 -G8 scores 90.34 and gets FOUR of retail's five constant registers right already
+//   (0xFF7A70 to a0, 0xC03745 to v1, 8 to a2, 0x38 to a1, base in v0). Its single residual: the
+//   0xFFF5E0 pseudo is allocated v0, the same register as the base, so cdk has to hoist the F5E0
+//   store group above the la (retail: F5E0 in a1 with the groups in source order, 7A70 first). That
+//   is one allocator choice, not a source fact, and no spelling decides which value competes for v0.
+// - a volatile u8 pointer is byte-identical to the plain pointer form (424/106, 26.13): cse's address
+//   fold is not blocked by volatility, so that is not the escape either.
+// - SCHEDULING, measured on the same snippet (the four cells retail is judged on are: constants
+//   hoisted to the top / stores in source order / nine absolute plus thirty-nine base-register /
+//   constant registers a0,a1,v1,a2,0x38-in-a1):
+//     retail          hoisted  source-order  mixed            a0 a1 v1 a2 a1
+//     2.7.2 sched     hoisted  F5E0 group first  all absolute  -     (the unit preset, 26.13)
+//     2.7.2 nosched   first use  source-order  all absolute    -
+//     cdk sched       hoisted  F5E0 group first  mixed (1 store folded)  4 of 5 match (90.34)
+//     cdk nosched     first use  source-order  mixed (the +4 store folded)  F5E0 in v1
+//   So -fno-schedule-insns on cdk gives retail's store order AND retail's address mix, and leaves
+//   only the constant-load placement, the 0xFFF5E0 register and that one offset-0 store - i.e. no
+//   installed compiler is retail's, and the closest one (cdk, with or without scheduling) is a
+//   preset the unit cannot take. Do not re-derive this matrix; it is 4 probes of this body.
+// - decode confirmed against PSY-Q macro order: each 0x24 entry is a POLY_G4 in GP0 wire order - tag
+//   with len 8 at +3, then per vertex a colour word at +4/+0xC/+0x14/+0x1C and an xy word at
+//   +8/+0x10/+0x18/+0x20 (the existing WorldMapQuadPrim fields unk4/unkC/unk14/unk1C and xy0..xy3);
+//   the code byte 0x38 lands at +7, the top byte of the +4 colour word, which is why retail stores
+//   that word first and then fixes +7 with a separate sb.
+// Verdict unchanged: retail needs a cc1 that both keeps a constant base in a register (2.7.2 and
+// 2.6.0 fold it away, re-measured this round) and leaves the store groups in source order. cdk is the
+// former only, and switching the unit to it puts WorldMapInitGfxEnv at 65.09 and three more matched
+// neighbours below 100, so this is a unit-split decision for the orchestrator, not a source spelling.
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800736DC);
 /*
 void func_800736DC(void) {
@@ -1480,6 +1512,8 @@ void func_800736DC(void) {
     p[0xFF] = 0x38;
 }
 */
+
+
 
 
 
