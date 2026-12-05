@@ -839,6 +839,17 @@ extern void BattleWaitAndFreeActorBuffers(void);
 // NEXT, if anyone retries: the surviving `count < 1` proves a NON-eq tree to zero is what gets past the jump
 // pass, so the missing shape is an eq-shaped tree gcc does not recognise as the same comparison - not a
 // register/spelling question, and not a permuter one (the permuter mutates expressions, not the CFG guard).
+// ROUND 677 re-measured LIVE: 99.97% / 592 bytes / 148 insns = retail's exact size, ONE differing line
+// (`beqz s1` = i here against retail's `beqz s2` = count). Three spellings measured this round, all 146 / 584 /
+// 98.65 with the second guard deleted together with its delay-slot `move a1,zero` exactly as before: plain
+// `if (count == 0) continue;` (the deletion reproduces), the inverted flat form
+// `if (count != 0) { func_800BE790(); }`, and - the one that settles the mechanism - a REAL BASIC-BLOCK
+// BOUNDARY in front of the guard (`while (count != 0) { func_800BE790(); break; }`, whose loop head is a
+// CODE_LABEL reached by fall-through): the branch still goes. So the redundancy proof is NOT block-local and no
+// label between the call and the test can keep it; only a DIFFERENT PSEUDO could, and retail's s0-s6 are all
+// occupied (s0 slots base, s1 i, s2 count, s3 flag, s4 bitmask hi, s5 g_BattleActors, s6 pWork), so a second
+// copy of count costs a save and the frame. The park closes on that argument, not on spellings. No permuter run:
+// three are already recorded on this exact body (base=90 best=90).
 /*
 s32 func_800C0314(void) {
     SpriteData *slots[BATTLE_SLOT_COUNT];
