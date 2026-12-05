@@ -1000,6 +1000,14 @@ void BattleInitSpriteRectTable(void) {
 //    add itself (which folds half) or dead (removed). What to look for is a shape that starts
 //    shade's live range in the entry block with no instruction of its own. Do not re-run the
 //    permuter: three runs on this family (base 666 -> 455 -> 445) found nothing structural.
+//    Round 684: re-measured the round-504 "arm-local color" body here (the add as the else arm's first
+//    statement, "grow = shade + 0x40" and "color = grow" deleted from the entry block): 88.33% / 508
+//    bytes / 127 insns - retail's exact SIZE, but it does NOT bring back the missing
+//    "addiu t0,t0,-0x40": cc1 emits "sra a1,a1,4" on shade there too, because cse records the arm's
+//    "t0 = shade + 0x40" and folds the subtract inside the single insn that does it, so the -0x40 is
+//    unreachable from either placement of the add. That makes the round-504/622 note's claim that the
+//    arm-local body carries the missing instruction stale: no spelling tried in five rounds (entry-block
+//    add, arm-local add, split statements, unsigned cast) produces it, so this park stays at 96.42.
 /*
 void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
     BattleSprite* pSprite;
