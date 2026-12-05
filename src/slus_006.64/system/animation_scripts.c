@@ -479,6 +479,19 @@ void SpriteSetAnimFile(SpriteData* pSprite, SpriteAnimPackageFileHeader* pAnimPa
 // group, a0 for the arm offset it then doubles in place) where our compile always coalesces the arm
 // offset into index's dead register. u8/s16 offset are the two ways to block that coalescing and both
 // cost more than they buy; do not re-try them or (z).
+// 
+// ROUND 679 (redo): re-measured 76.16% (672 / 168; retail 688 / 172) - the round-637 body is honest.
+// Two shapes the earlier notes listed as never measured, each on its own this round:
+//  (aa) an s16 PARAMETER (`void func_800223B0(SpriteData* pSpriteData, s16 animId)`, the note's own
+//       never-measured hypothesis, with the `anim` local and the (s16) casts dropped): 75.75 / 668 /
+//       167 - the entry copy disappears entirely (the parity chain runs in $v0 while $a1 stays live
+//       for the arms, exactly the (k)/(t) shape), so an s16 parameter is NOT what retail had.
+//  (bb) the two arm locals block-scoped inside their case bodies (`case 1: { s32 offset; u8 group;`)
+//       so their pseudo numbers change: 62.84 / 744 / 186 - gcc then keeps the whole arm index at
+//       s32 and loses the tail merge; much worse. Do not re-try.
+// The residual is unchanged and is the two per-arm copies (retail keeps index, group AND the arm
+// offset in three registers: `move a3,v0; move a0,v0`; our compile coalesces offset into index
+// because offset == index until the >= arm reassigns one of them).
 /*
 void func_800223B0(SpriteData* pSpriteData, s32 animId) {
     s32 prevGroup;
@@ -579,6 +592,8 @@ void func_800223B0(SpriteData* pSpriteData, s32 animId) {
     *(u32*)((u8*)pSpriteData + 0x3C) = field0x3C;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/animation_scripts", func_800223B0);
+
+
 
 
 
