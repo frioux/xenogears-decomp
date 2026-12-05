@@ -1286,6 +1286,21 @@ cellsDone:
 // a u16 local gives two `sh` in its place (measured in an earlier round at 83.10). Do not
 // re-brief residual (3); (1), (2), (4), (5) stand as written above.
 
+// ROUND 689 re-measured this body LIVE (un-parked, real compile): 95.30 percent, 1224 bytes / 306
+//    insns against retail's 1228 / 307, 87 differing lines, frame 0xB0 - unchanged.
+//    NEW, and it closes the nop residual's ATTRIBUTION: retail's two rect blocks that load y from
+//    the word slot (0x38 tile, 0x40 strip) have the SAME instruction multiset as this body (x store,
+//    the y load, w, h, the call-setup addiu) - the only difference is the load's MODE. Retail's
+//    `lhu t1,0x80(sp)` cannot be followed by the `sh t1` that uses t1, so its delay slot must be a
+//    nop and its call-setup `addiu a0,sp,0x38` stays at the block head; our `lw t1,0x80(sp)` lets
+//    reorg pull that same addiu into the slot. So the missing 4 bytes is DOWNSTREAM of the reload
+//    mode (residual 3), not a separate sched2 placement problem - do not chase the addiu.
+//    Measured dead on this body: `(u16)` casts on the two y stores are BYTE-IDENTICAL (95.30 /
+//    1224 / 306), so the HImode view is not castable from source either; tileRect's fields written in
+//    retail's emitted order (x, w, h, y) = 94.59 / 1224 / 91 lines, so x,y,w,h source order stands;
+//    `pId = arg1; pValue = arg2;` moved to the top of the body = 91.88 / 1216 / 304, i.e. exactly the
+//    declaration-initialiser spelling, and it is the LATE assignment that produces the three
+//    0x68/0x70/0x78 param homes. Four scored runs this round, no new best: parked.
 /*
 void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     RECT glyphRect;
@@ -1389,6 +1404,8 @@ void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     g_BattleDisplayState->unkB7 = 4;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_800930AC);
+
+
 
 
 
