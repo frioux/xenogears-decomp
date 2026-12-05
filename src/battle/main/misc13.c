@@ -927,6 +927,15 @@ done:
 // worth recording for the next lane: -dl puts NINE call-crossing pseudos for NINE callee-saved registers (s0-s8),
 // so the hand-out is a total order with no spare and the arg1/r mirror is one inversion in it; a permuter run is
 // not the tool (six minutes already measured base 355 -> 260 that does not transfer).
+// Round 697 redo: re-measured 95.45 / 424 bytes / 106 insns (unchanged; the round-700 number is current).
+// Two things measured this round, both for residual (2), the three moved tail instructions:
+//   - hoisting the two unmasked argument chains into s32 locals ("x = 0xC8 - arg1 * 0x10; u = q * 0x78;"
+//     declared at the top, then "x & 0xFFF8, u & 0xF8" at the call) is BYTE-IDENTICAL to the body below:
+//     gcc re-inlines a single-use local back into the argument, so forward per-argument expansion cannot be
+//     reordered that way. Retail's order (a2 chain, a3 chain, then the three masks in argument order) is not
+//     reachable by hoisting.
+//   - a "do { } while (0);" barrier between the y statement and the BattleSetPolyFT4RectH13 call, the depot's
+//     block-boundary lever: WORSE, 91.25 / 424 / 44 differing lines - it rotates the whole saved set.
 /*
 s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     s32 y;
@@ -959,6 +968,8 @@ s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     return arg1 + 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086028);
+
+
 
 
 
