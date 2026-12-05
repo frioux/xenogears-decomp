@@ -2140,12 +2140,15 @@ extern u_char g_FieldPartyMoveInProgress;
 // right after it. So the source needs `normal` allocated first and one dead 8-byte slot
 // allocated right after it; declaring the pad first (measured above) does not do that.
 // Round 653 redo re-measured: 94.08% / 1916 bytes (retail's exact size) / 211 differing lines; the park's number is current. NEW this round: the full sp-operand histogram of both objects - retail 0x28:4 0x30:3 0x38:4 0x40:4 0x48:4 0x50:5 0x58:3, then the ten saves at 0x68..0x8C and an unread hole at 0x60..0x67; this body carries the SAME seven values with the SAME access counts shifted +8 (0x30..0x60) plus the dead pad at 0x28. So the eighth slot is the entire residual and it is a reload-era slot, not an expand object. Retail's callee set here is NormalClip x6 plus FieldGetTrianglePlaneHeight x1, all scalar returns, so the hole cannot be a -fpcc-struct-return temp for a discarded aggregate (the only late-RTL way to get an unreferenced slot). Presets already screened on this body: gcc 2.6.0 94.04, gcc 2.7.2-cdk 85.42, both worse. Not a permuter job - no random edit adds a stack slot.
+// Round 693 (park lane) re-measured the park as-is: 94.08% / 1916 bytes (retail's exact size) / 211 differing lines, so the note above is current. Two NEW measurements this round, both read off the sp map in build/src/field/main/misc4.c.s:
+// (1) `u_long unusedFrame[2]` declared LAST (it was 4th, right after `normal`) moves `normal` from sp+0x20 onto retail's sp+0x18 (`addu $2,$sp,24`) at the same 94.08% and the same 0x90 frame, so the parked body below carries that declaration order. On THIS preset (gcc-2.7.2-psx -O2 -G8, NOT cdk) the dead array lands at 0x28 - BELOW the reload spills, not above them - so the cdk find in levers.md k-an-unused-aggregate-local-fills-retail-s-unreferenced-frame-hole does not transfer here.
+// (2) With NO pad at all the frame is 0x88 and the slot map is retail's for EVERY slot retail references: normal@0x18, one dead slot@0x20, and the seven spills at 0x28..0x58 on retail's exact offsets, with retail's access counts (5/3/4/4/4/5/3) except 0x28 reading 5 times against retail's 4 - one extra pPos reload. That body measures 94.07% / 219 lines. Consequence: the entire frame residual is retail's ONE unreferenced 8-byte var slot at 0x60..0x67 and the 0x90 frame it makes, i.e. a slot allocated AFTER the reload spills, while every decl-order position for a dead array allocates before them.
+// Still open, unchanged from the notes above: the prologue's narrow `lh 10(pPos)` where retail keeps the full word (`lw 8(pPos)` + `sra 16`), retail storing nStop as one `sw 1` per path where cc1 stores 0 then 1, and retail's fail block sitting before the loop head.
 /*
 int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pOut, int nMode, s32* pFlags) {
     FieldWalkmeshTriangleRecord* pTri;
     FieldWalkmeshVertexRecord* pVerts;
     VECTOR normal;
-    u_long unusedFrame[2];
     s32 nSavedTri;
     s32 nFlagMask;
     s32 nPos;
@@ -2158,6 +2161,7 @@ int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     s32 vA;
     s32 vB;
     s32 vC;
+    u_long unusedFrame[2];
 
     nTri = pActor->walkmeshTriIds[pActor->walkmeshId];
     pTri = g_FieldWalkmeshTriangles[pActor->walkmeshId];
@@ -2303,6 +2307,8 @@ returnMinusOne:
     return -1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007BEF4);
+
+
 
 
 
