@@ -216,19 +216,19 @@ void SpriteEnsureDirTransforms(SpriteData* pSpriteData) {
 // PARK 93.04% (1440 bytes / 360 insns; retail 1452 / 363, frame 0x78 vars=64 vs retail 0x68 vars=48).
 //   ROUND 684 un-parked and re-measured the best body LIVE: 93.04% / 1440 bytes / 360 insns, 317 differing
 //   lines - reproducible, unchanged since round 630. Nothing in the body was changed this round.
-//   NEW AND IMPORTANT FOR THE FRAME (read this before proposing a slot spelling): retail eight values occupy
-//   exactly 0x10..0x3F, i.e. vars 0x30 = 48 bytes, so the frame gap is NOT an extra live value. Two of the slots
-//   are 8-aligned (0x20 defaultMode via sh/lhu, 0x38 the second pSpriteData pseudo via sw/lw) and the 4-byte
-//   holes at 0x1C and 0x34 are their alignment pads. That is the signature of a RECYCLED freed BLKmode temp slot
-//   (gcc rounds a BLKmode temp to BIGGEST_ALIGNMENT = 8 on MIPS and then reuses the hole for a later smaller
-//   value), not of a decl slot. It is also why the round-539 volatile probe closed the frame but re-loaded after
-//   each store: volatile turns the values into DECLS (uniform 8-apart slots), whereas retail keeps them as spill
-//   slots that happen to land in recycled 8-aligned holes. Consequence: the frame is a function of the call
-//   sites temp history, not of any source declaration, so no spelling of the eight locals packs them 4-apart -
-//   do not spend another round searching for one.
-//   The aggregate-struct hypothesis of round 664 is also dead on layout grounds: a struct with members at
-//   +0x10 and +0x28 is 8-aligned only if those members are 8-byte types, and retail stores a u16 at +0x10 and a
-//   pointer at +0x28. So it cannot be one local struct with natural C layout.
+//   FRAME, read with the lever j-slot-spacing-tells-decl-from-spill (rounds 415/539/665): retail's 0x10
+//   0x14 0x18 0x28 0x2C 0x30 are 4-apart = SIX of the eight values were EXPAND-TIME LOCALS in retail, and only
+//   0x20 defaultMode and 0x38 the pSpriteData pseudo are 8-apart spill slots (their 8-alignment is what leaves
+//   the holes at 0x1C and 0x34), giving vars 0x30 / frame 0x68. This body spills ALL eight at 0x10,0x18,...,0x48
+//   (vars 64 / frame 0x78), which is why every sp-relative operand and the whole s-register map is one place
+//   off. Round 539 proved the frame closes exactly with `volatile` on those six and drops to 82.53 only because
+//   a volatile slot re-loads right after its own store; retail stores each once in the preheader and reads it
+//   once far away, i.e. addressable-but-not-volatile residency, and nothing in this body takes a local's address.
+//   UNTESTED IDEA WITH THE RIGHT SHAPE (cheap, do this first next round): declare the six as one-element ARRAYS
+//   (u16 texY[1]; u32 color[1]; u32 count[1]; u8 unkFlag[1]; plus pFrames/pOffsets) and index element 0. An array
+//   is addressable at expand time so it gets a 4-apart DECL slot, and an element access is an ordinary memory
+//   reference, so there is no volatile-style forced re-load. If that closes the frame the score jumps and only
+//   the instruction gap below is left.
 //   Instruction gap (2 of the 3): retail two andi 0x100 / sll 0x10 / sra 0x14 HImode sign-extend pairs against
 //   this body srl 4 / andi 0x10 at both texPage sites; the (s16) cast and the s16-local spellings are measured
 //   at 92.64 (round 5xx). One further instruction is unlocalised.
