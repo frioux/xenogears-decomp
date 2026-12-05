@@ -349,6 +349,39 @@ extern s32 D_800C35C4[3]; // the offset ApplyMatrixLV rotates, its z jittered pe
 // MEASURED DEAD THIS ROUND: `scale = (dist << 11) / radius;` as two statements
 // (the permuter's old 1096-byte variant); fully-parenthesised pSprite address (84.55);
 // plain left-assoc pSprite address (84.55/271).
+// ROUND 673 RE-PARK - 95.72% / 1100 bytes / 275 insns (retail's exact size and count), 44
+// differing lines, against round 664's 91.67 / 60 lines. TWO SOURCE-VISIBLE EDITS:
+//  a) `angle += rand() % 1024;` MUST COME BEFORE the `dist = (dist << 11) / radius;
+//     scale = dist - 0x20;` group. Retail's stream is ratan2 -> rand (angle jitter) ->
+//     div -> rand (scale jitter); with the div written first gcc sinks it into the
+//     ratan2 call region, dist dies before angle is born and ONE callee-saved register
+//     covers both. 91.67 -> 94.77.
+//  b) `i = 0;` as its own statement BEFORE `colMask = colCoord & 0x3F;` (the loop then
+//     runs `for (; i != 2; i++)`): retail emits `move s6,zero` in the jal-rand delay
+//     slot with the `andi s1,s7,0x3f` after it. 94.77 -> 95.72 / 48 -> 44 lines.
+// RESIDUAL, NAMED (44 lines):
+//  1) ~22 lines, the angle accumulator: retail materialises the jittered angle as a
+//     pseudo of its own ($s0: `move s0,v0`, `addiu s0,s0,1536`, then `addu s3,s0,v0`)
+//     where this body coalesces angle with the accumulator ($s3: `addiu s3,v0,1536`,
+//     `addu s3,s3,v0`). That one fewer live pseudo is why dist is $s0 here and $s1 in
+//     retail (retail angle $s0 / dist $s1 / sum $s3; here dist $s0 / colMask $s1 /
+//     angle-and-sum $s3); the three names are one cycle out, nothing else differs.
+//  2) ~4 lines, schedule only: the pass == 0 poly arm emits sb u0, sb u1 and then both
+//     `lbu 84(sp)` of rowCoord, where retail interleaves them (u0, lbu, u1, v0, lbu,
+//     u2, v2, j, v1). This unit runs -fschedule-insns2.
+//  3) 2 lines: pSprite's `addu v1,v1,t0` vs `addu v0,t0,v0`; round 664 already
+//     measured the other two groupings (plain left-assoc 80.08/271, fully
+//     parenthesised 84.55).
+// MEASURED DEAD THIS ROUND: `angles.vz = angle + rand() % 1024;` 87.82 / 275 (stores
+// angles.vz early, loses the div block's order); a separate
+// `s32 drawAngle = angle + rand() % 1024;` local is COALESCED (byte-identical 95.72 / 44
+// lines), so retail's two-pseudo shape cannot be bought from C here. The -da/-dl/-dg
+// read round 664 proposed cannot settle residual 1 either: the pseudo COUNT differs,
+// not the priority order.
+// Earlier history, still true: rowNext assigned LATE (just before the poly loop) keeps
+// radius in the 0x48 slot; the preset is right (gcc 2.6.0 gives 63.64 here and breaks
+// 20 of the unit's 22 matches, -O3 71.66 and breaks 7); do not run the permuter (this
+// unit owns jtbl tables and it asserts on R_MIPS_PC16).
 /*
 BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
     VECTOR vec;
@@ -413,9 +446,9 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
                 pSprite->unk64 = (radius / 32 - dist) / 0x800;
                 pSprite->unk64 = dist / 0x400;
                 angle = ratan2(pSprite->unk14, pSprite->unk10) + 0x600;
+                angle += rand() % 1024;
                 dist = (dist << 11) / radius;
                 scale = dist - 0x20;
-                angle += rand() % 1024;
                 scale += rand() % 64;
                 angles.vx = 0;
                 angles.vy = scale;
@@ -426,11 +459,12 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
                 pSprite->unk8 = (rand() & 0xFF) - 0x7F;
                 pSprite->unkA = (rand() & 0xFF) - 0x7F;
                 pSprite->unkC = (rand() & 0x1FF) - 0xFF;
+                i = 0;
                 colMask = colCoord & 0x3F;
                 colMaskNext = colMask + 0x10;
                 rowNext = rowCoord + 0x10;
                 texX = colCoord;
-                for (i = 0; i != 2; i++) {
+                for (; i != 2; i++) {
                     pPoly = &pSprite->polys[i];
                     SetPolyFT3(pPoly);
                     SetShadeTex(pPoly, 0);
@@ -467,9 +501,10 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
         pass++;
     }
     return pWork;
-}
-*/
+}*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7424);
+
+
 
 
 
