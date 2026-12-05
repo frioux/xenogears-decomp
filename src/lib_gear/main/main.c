@@ -944,7 +944,7 @@ void func_801DCEC8(Model* pModel, MATRIX* pLightMatrix, MATRIX* pViewMatrix, s32
 
         swingVec.vx = -g_LibGearSwingScale * rsin(pRoot->rotation.vy + quarterTurn) / 0x1000;
         swingVec.vz = g_LibGearSwingScale * rcos(pRoot->rotation.vy + quarterTurn) / 0x1000;
-        swingVec.vy = pModel->unk3E;
+        swingVec.vy = pModel->swingOffsetY;
 
         CompMatrix(&pRoot->localTransform, &pRoot[pListEntry->jointIndex].globalTransform, pScratch);
         SetRotMatrix(pScratch);
@@ -1142,7 +1142,7 @@ void func_801DCEC8(Model* pModel, MATRIX* pLightMatrix, MATRIX* pViewMatrix, s32
 // PARK_NOTE 7 — phase 3 (0x1450-0x16B4), model-list loop: 'for (i = 0; i <
 // pModel->numModelListEntries; i++)' over 'Temp9 pModel->pModelListEntries' (stride 0x24),
 // skipped when 'entry->unk0 < 0'. Per entry: an SVECTOR at sp+0x60 = '{
-// (s16)((-g_LibGearSwingScale * rsin(*(s16*)(entry+0x56) + 0x400)) >> 12), pModel->unk3E,
+// (s16)((-g_LibGearSwingScale * rsin(*(s16*)(entry+0x56) + 0x400)) >> 12), pModel->swingOffsetY,
 // (s16)((g_LibGearSwingScale * rcos(...)) >> 12) }' (note the '+0xFFF' before 'sra 12'
 // signed-divide fixup); 'CompMatrix(&pSkeleton->localTransform,
 // &pSkeleton[entry->unk0].globalTransform, lightScratch)'; MVMVA+swc2 $25-$27 into a stack
@@ -4248,7 +4248,7 @@ void func_801E3534(Model* pModel, s32 arg1, u32 arg2, u32 arg3) {
     pModel->sourceModelSlot = 0;
     pModel->unk35 = 0;
     pModel->useScaledMatrices = 0;
-    pModel->unk38 = 0;
+    pModel->isBusy = 0;
     pModel->animationBitMask = negOne;
     pModel->rotOffset[0] = 0;
     pModel->rotOffset[1] = 0;
@@ -4265,7 +4265,7 @@ void func_801E3534(Model* pModel, s32 arg1, u32 arg2, u32 arg3) {
     pModel->posX = 0;
     pModel->posY = 0;
     pModel->posZ = 0;
-    pModel->unk8E = one;
+    pModel->moveDistance = one;
     pModel->skipGroundSnap = 0;
     pModel->unk1E = negOne;
 }*/
