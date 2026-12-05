@@ -3,6 +3,17 @@
 #include "system/memory.h"
 #include "system/menu.h"
 
+// Pixels a window grows by per frame while its opening tween runs
+#define MENU_WINDOW_OPEN_STEP 0x20
+// MenuLoadCharacterNameTexture id of a gear's name: its gearId plus this
+#define MENU_GEAR_NAME_TEXTURE_OFFSET 0xB
+// Transition sounds, played as the menu animation starts; system/menu.h's MENU_SOUND_*
+// group is the input feedback sounds
+#define MENU_SOUND_MENU_OPEN 0x5B
+#define MENU_SOUND_MENU_CLOSE 0x5C
+#define MENU_SOUND_CHARACTER_WINDOWS_OPEN 0x5D
+#define MENU_SOUND_MAIN_MENU_OPEN 0x5E
+
 extern u8 g_MenuOverlayIndex;
 
 void MenuRenderFrame(void);
@@ -81,26 +92,26 @@ void MenuUpdateTransitionEffect(void) {
     SystemMenu *pMenu = g_Menu;
 
     switch (pMenu->transitionEffectState) {
-        case 4:
+        case MENU_CLOSE_ANIMATION_START:
             pMenu->translation.vz = 0x200;
             pMenu->rotation.vx = pMenu->rotation.vy = pMenu->rotation.vz = 0;
             pMenu->translation.vx = pMenu->translation.vy = 0;
-            pMenu->transitionEffectState = 2;
+            pMenu->transitionEffectState = MENU_CLOSE_ANIMATION;
             break;
-        case 3:
+        case MENU_OPEN_ANIMATION_START:
             pMenu->translation.vz = 0x800;
             pMenu->rotation.vx = pMenu->rotation.vy = pMenu->rotation.vz = 0;
             pMenu->translation.vx = pMenu->translation.vy = 0;
-            pMenu->transitionEffectState = 1;
+            pMenu->transitionEffectState = MENU_OPEN_ANIMATION;
             break;
-        case 2:
+        case MENU_CLOSE_ANIMATION:
             pMenu->rotation.vy -= 0x60;
             pMenu->translation.vz += 0x40;
             if (pMenu->translation.vz >= 0xE00) {
-                pMenu->transitionEffectState = 0;
+                pMenu->transitionEffectState = MENU_ANIMATION_DONE;
             }
             break;
-        case 1:
+        case MENU_OPEN_ANIMATION:
             pMenu->rotation.vx += 0x7C;
             pMenu->translation.vz -= 0x30;
             if (pMenu->translation.vz < 0x200) {
@@ -108,7 +119,7 @@ void MenuUpdateTransitionEffect(void) {
                 pMenu->rotation.vz = 0;
                 pMenu->rotation.vx = 0;
                 pMenu->rotation.vy = 0;
-                pMenu->transitionEffectState = 0;
+                pMenu->transitionEffectState = MENU_ANIMATION_DONE;
             }
             break;
     }
@@ -119,14 +130,14 @@ void MenuUpdateTransitionEffect(void) {
 }
 void MenuStartOpenAnimation(void) {
     g_Menu->transitionEffectState = MENU_OPEN_ANIMATION_START;
-    MenuPlaySoundEffect(0x5B);
+    MenuPlaySoundEffect(MENU_SOUND_MENU_OPEN);
 }
 void MenuStartCloseAnimation(void) {
     g_Menu->transitionEffectState = MENU_CLOSE_ANIMATION_START;
-    MenuPlaySoundEffect(0x5C);
+    MenuPlaySoundEffect(MENU_SOUND_MENU_CLOSE);
 }
 void MenuMovePointerCursor(s32 slot, u8 doInit) {
-    func_8002675C(g_Menu->resources, 0x108, g_Menu->pCursorPrims->polysPointerCursor, g_Menu->renderContext, g_MenuCursorXPositions[slot], g_MenuCursorYPositions[slot], 0x1000);
+    func_8002675C(g_Menu->resources, MENU_TEX_POINTER_CURSOR, g_Menu->pCursorPrims->polysPointerCursor, g_Menu->renderContext, g_MenuCursorXPositions[slot], g_MenuCursorYPositions[slot], 0x1000);
     g_Menu->pCursorPrims->cursorRenderContext = (u8)g_Menu->renderContext;
 
     if (doInit) {
@@ -165,8 +176,8 @@ void MenuSetupPointerCursors(u_char a0) {
             g_Menu->pCursors->shouldUpdatePosition[0] = 1;
             g_Menu->pCursors->shouldUpdatePosition[1] = 1;
         case 2:
-            for (i = 0; i < 4; i++) {
-                func_8002675C(g_Menu->resources, 0x108, &g_Menu->pCursors->polysCursor[i * 2],
+            for (i = 0; i < MENU_MAX_NUM_CURSORS; i++) {
+                func_8002675C(g_Menu->resources, MENU_TEX_POINTER_CURSOR, &g_Menu->pCursors->polysCursor[i * 2],
                               g_Menu->renderContext, D_801E9A58[i], D_801E9A68[i], 0x800);
                 g_Menu->pCursors->renderContexts[i] = (u_char)g_Menu->renderContext;
             }
@@ -174,7 +185,7 @@ void MenuSetupPointerCursors(u_char a0) {
         case 1:
             break;
         case 3:
-            func_8002675C(g_Menu->resources, 0x108, g_Menu->pCursors->polysCursor,
+            func_8002675C(g_Menu->resources, MENU_TEX_POINTER_CURSOR, g_Menu->pCursors->polysCursor,
                           g_Menu->renderContext, 0, 0, 0x800);
             g_Menu->pCursors->renderContexts[0] = (u_char)g_Menu->renderContext;
             break;
@@ -195,7 +206,7 @@ void MenuLoadSubMenuChoiceStrings(u_char a0) {
     if (a0 != 0) {
         MenuUploadStringTextures(g_Menu->subMenuChoiceStrings, D_801EA534, 4, 6);
         for (i = 0; i < 3; i++) {
-            MenuSetQuadVertices(g_Menu->subMenuChoiceStrings[i + 3].vertices, D_801E9E4C[i * 2], D_801E9E58[i * 2], g_Menu->subMenuChoiceStrings[i + 3].width, 0xD);
+            MenuSetQuadVertices(g_Menu->subMenuChoiceStrings[i + 3].vertices, D_801E9E4C[i * 2], D_801E9E58[i * 2], g_Menu->subMenuChoiceStrings[i + 3].width, FONT_LETTER_HEIGHT);
             g_Menu->subMenuChoiceStrings[i + 3].renderContext = (u_char)g_Menu->renderContext;
             g_Menu->subMenuChoiceStrings[i + 3].hasVertices = 1;
             g_Menu->pManager->shouldRenderSubMenuChoiceStrings[i + 3] = 1;
@@ -292,14 +303,14 @@ void MenuTweenCharacterWindows(u_char isCreate, u_char isSubmenuOpening) {
     while (!((MenuWindowTween*)g_Menu->windowTweens)[0].isComplete
         && !((MenuWindowTween*)g_Menu->windowTweens)[1].isComplete
         && !((MenuWindowTween*)g_Menu->windowTweens)[2].isComplete) {
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < MENU_CHARACTER_WINDOW_COUNT; i++) {
             characterId = g_Menu->pManager->currentCharacterIDs[i];
             if (characterId != CHARACTER_ID_NONE) {
                 MenuSetCharacterWindowContents(i, characterId);
             }
         }
         MenuRenderFrame();
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < MENU_CHARACTER_WINDOW_COUNT; i++) {
             if (g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
                 MenuUpdateWindowTween(i);
             }
@@ -319,13 +330,13 @@ void MenuTweenCharacterWindows(u_char isCreate, u_char isSubmenuOpening) {
             ((MenuWindowTween*)g_Menu->windowTweens)[1].offsetY = 0;
         ((MenuWindowTween*)g_Menu->windowTweens)[2].offsetX =
             ((MenuWindowTween*)g_Menu->windowTweens)[2].offsetY = 0;
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < MENU_CHARACTER_WINDOW_COUNT; i++) {
             characterId = g_Menu->pManager->currentCharacterIDs[i];
             if (characterId != CHARACTER_ID_NONE) {
                 MenuSetCharacterWindowContents(i, characterId);
             }
         }
-        MenuPlaySoundEffect(0x5D);
+        MenuPlaySoundEffect(MENU_SOUND_CHARACTER_WINDOWS_OPEN);
         if (!isSubmenuOpening) {
             MenuCreateGoldWindow();
         }
@@ -358,17 +369,17 @@ void MenuCreateMainMenu(void) {
             bzero(g_Menu->windowParameters[i], sizeof(MenuWindowParameters));
             MenuInitializeWindowGraphics(i);
         }
-        MenuPlaySoundEffect(0x5E);
+        MenuPlaySoundEffect(MENU_SOUND_MAIN_MENU_OPEN);
     }
 
-    for (j = 0; j < 3; j++) {
+    for (j = 0; j < MENU_CHARACTER_WINDOW_COUNT; j++) {
         menuCharacterId = g_Menu->pManager->currentCharacterIDs[j];
         if (menuCharacterId != CHARACTER_ID_NONE) {
             characterIndex = j;
             MenuLoadCharacterNameTexture(menuCharacterId, characterIndex * 2);
             gearId = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[j]].gearId;
             if (gearId != GEAR_ID_NONE) {
-                MenuLoadCharacterNameTexture(gearId + 0xB, 6 + (j << 1));
+                MenuLoadCharacterNameTexture(gearId + MENU_GEAR_NAME_TEXTURE_OFFSET, 6 + (j << 1));
             } else {
                 MenuLoadCharacterNameTexture(GEAR_ID_NONE, 6 + (j << 1));
             }
@@ -456,7 +467,7 @@ void MenuCreateScrollHandle(s32 a0, s32 a1, s32 a2) {
         g_Menu->pScrollHandle = HeapAlloc(0x74, 0);
         bzero(g_Menu->pScrollHandle, 0x74);
     }
-    func_8002675C(g_Menu->resources, 0x107, (POLY_FT4*)g_Menu->pScrollHandle, g_Menu->renderContext, a0, a1, 0x1000);
+    func_8002675C(g_Menu->resources, MENU_TEX_SCROLL_BAR_HANDLE, (POLY_FT4*)g_Menu->pScrollHandle, g_Menu->renderContext, a0, a1, 0x1000);
     MenuSetQuadVertices(g_Menu->pScrollHandle->vertices, a0, a1, 8, a2);
     // the original reads renderContext as a byte here, but as a word for the arg above
     g_Menu->pScrollHandle->renderContext = (u_char)g_Menu->renderContext;
@@ -480,7 +491,7 @@ void MenuCreateShoulderButtonUi(u_char a0, u_char a1) {
     }
 
     for (i = 0; i < 2; i++) {
-        func_8002675C(g_Menu->resources, 0x164 + i, &g_Menu->pShoulderButtonUi->polys[i * 4], g_Menu->renderContext, g_MenuShoulderButtonArrowX[i], g_MenuShoulderButtonArrowY[a0], 0x1000);
+        func_8002675C(g_Menu->resources, MENU_TEX_L1_RED_ARROW + i, &g_Menu->pShoulderButtonUi->polys[i * 4], g_Menu->renderContext, g_MenuShoulderButtonArrowX[i], g_MenuShoulderButtonArrowY[a0], 0x1000);
     }
 
     for (i = 0; i < 4; i++) {
@@ -526,7 +537,7 @@ void MenuSetStringTexturePrims(MenuString* pString, u_char index, u_char isGlyph
     } else {
         width = 0x60;
         pString->polys[g_Menu->renderContext].clut =
-            ((g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].gearId + 0xB) & 1) ? g_SystemPalette2 : g_SystemPalette1;
+            ((g_GameState.characters[g_Menu->pManager->currentCharacterIDs[index]].gearId + MENU_GEAR_NAME_TEXTURE_OFFSET) & 1) ? g_SystemPalette2 : g_SystemPalette1;
         originY = D_801EA17C[row] - 0x30;
         u = D_801EA584[index] << 2;
         v = g_MenuGlyphSjisTable[index * 4];
@@ -576,18 +587,18 @@ void MenuUpdateWindowAnimations(void) {
         if ((g_Menu->pManager->isWindowOpening[i]) && pWindowInfo->isOpen == 0) {
             flag = 0;
 
-            if ((pWindowInfo->curWidth + 32) >= pWindowInfo->width) {
+            if ((pWindowInfo->curWidth + MENU_WINDOW_OPEN_STEP) >= pWindowInfo->width) {
                 pWindowInfo->curWidth = pWindowInfo->width;
                 flag += 1;
             } else {
-                pWindowInfo->curWidth += 32;
+                pWindowInfo->curWidth += MENU_WINDOW_OPEN_STEP;
             }
 
-            if ((pWindowInfo->curHeight + 32) >= pWindowInfo->height) {
+            if ((pWindowInfo->curHeight + MENU_WINDOW_OPEN_STEP) >= pWindowInfo->height) {
                 pWindowInfo->curHeight = pWindowInfo->height;
                 flag += 1;
             } else {
-                pWindowInfo->curHeight += 32;
+                pWindowInfo->curHeight += MENU_WINDOW_OPEN_STEP;
             }
 
             if (flag == 2) {
