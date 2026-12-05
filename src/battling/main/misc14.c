@@ -961,6 +961,22 @@ s16 BattleStepAngleToward(s32 arg0, s32 arg1, s32 arg2) {
 // A second 3-minute permuter run from this body: base=20 best=20, 1264 iterations, PERMUTER_NONE
 // (independent of round 639 1151-iteration run). All of the round-658 five spellings plus presets, loop
 // forms and the block barrier stand. Park 99.90 is the ceiling for this function.
+// Round 678 redo: un-parked and re-measured 99.90 / 764 bytes / 191 insns (retail 764 / 191) - the same
+// 6 differing lines, the tail compare hand-out only. The own-cc1 dumps settle it with the allocator's own
+// numbers instead of a third theory of the source: -dl shows block 34 (the whole residual) as exactly three
+// block-LOCAL qtys - 198 pConfig (mem/s:SI, 2 refs, live 3 insns), 201 position (2 refs, live 3), 203 length
+// (2 refs, live 2) - in RTL order 477 lw pConfig / 483 lh position / 485 lh length / 487 bne, and the
+// post-allocation listing prints 'Register 198 in 2 / 201 in 3 / 203 in 2'; retail needs 198 in 2 / 203 in 3 /
+// 201 in 4, i.e. ONLY the order of 201 and 203 inverted. local-alloc hands the block's caller-saved registers
+// out along its qty order keyed on n_refs/live_length, and the emitted load order (position before length)
+// makes position's live range one insn LONGER than length's, so the pair ranks the same way under every
+// spelling that keeps retail's instruction order; spelling 3 (length qty created first) does invert the pair
+// and is the 99.34 body, paying a nop for it. That is round 668's mechanism read off the dump: no shape in
+// this block is free, and everything else in the function is already byte-identical.
+// Dump recipe (needs report mode; one container run, no make): copy build/src/<unit>.c.i into build/.dumpX and
+// run tools/gcc-2.7.2-psx/cc1 with the unit's cc_flags from build.ninja plus -O2 -G8 -da -dl -dg; the .greg
+// file holds the global hand-out and .lreg the per-block/local one.
+// A third 3-minute permuter run from this body: base=20 best=20, 1676 iterations, PERMUTER_NONE.
 /*
 s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
     Misc14AnimEntry *pEntry;
