@@ -102,22 +102,39 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
    'nSyncStatus = ArchiveDataSync(); nResult = -1;' then four 'if (guard) goto
    done;' and 'done: return nResult;' - the -1 store has to be unconditional and
    before the first test.
-   The mirror is local-alloc's copy suggestion for the call result, not a
-   priority contest, so no spelling moves it: measured 87.57 with the do/while(0)
-   barrier dropped, 77.70 with 'return nResult' in the post-call arm (148
-   bytes), 77.27 / 160 with 's32 nResult = -1;' at declaration, 78.38 either way
-   for five separate returns and for the '||' chain (gcc propagates the constant
-   into every arm, 5 li's, and flips guards 1 and 5), 90.68 / 144 for the
-   if-else-if chain whose -1 gets re-materialised in three slots (36 insns, one
-   short, cannot link), 87.57 under -O3 (this lane), and the earlier 4-minute
-   permuter run 84.49. Presets: 2.6.0 90.68, 2.7.2-cdk 80.81, -G0 90.68, -O3
-   87.57.
-   Do not re-derive the -1 CSE: retail's single 'addiu v0,zero,-1' sits in the
-   delay slot of guard 2's bnez and guards 3-5 reach the epilogue with v0 still
-   holding the call result, which is a reorg/branch-target artefact rather than
-   a C shape. The one thing left is forcing nResult into $v0 ahead of the
-   call-return pseudo, and every shape measured gives $v0 to the pseudo born at
-   the call.
+   ROUND 676 (redo lane) re-measured 87.57 un-parked and then READ THE cc1 RTL
+   instead of guessing, which closes both halves:
+   `tools/gcc-2.7.2-psx/cc1` with this unit's cc_flags + -O2 -G8 -dl on the body
+   shows the post-call copy IS NOT IN THE RTL AT ALL: expand_call sets
+   '(reg:SI 2 v0) (call ArchiveDataSync)' and the single use was folded, so the
+   test is literally '(ne:SI (reg:SI 2 v0) (const_int 0))'. Retail's
+   'addu v1,v0,zero' is the hard-reg-to-pseudo copy local-alloc emits when a
+   call-result pseudo survives, so any body that tests the sync result ONCE
+   compiles without it and is 36 insns at best - no spelling can buy the byte.
+   A SECOND USE cannot exist either: jumpopt has already proved the value 0 on
+   the fall-through of that test, so a repeated test is deleted (measured: a
+   duplicated 'if (nSyncStatus != 0) goto done;' is byte-identical to one).
+   The other half is the -dl hand-out: pseudo 73 (nResult, "used 3 times across
+   10 insns", live at the start of blocks 3,4,5,7) LOSES $v0 to the four
+   single-block 2-ref guard-load pseudos ("used 2 times across 4 insns in block
+   N", each printed ';; Register 75 in 2' etc.), so it takes $v1 and every
+   epilogue jump pays a move. Flipping that order is the mirror of the same
+   fact: it needs nSyncStatus to hold $v1, which needs the copy that is folded.
+   Probed in a standalone snippet (same cc1, same flags) and all NEGATIVE, none
+   produces a 'move $3,$2' after the jal: 5 separate 'return -1' (a
+   re-materialised li $2,-1 in three slots, guard 1 and guard 5 flipped), the
+   '||' chain (identical to that), a do/while(0)+break chain (5 li's),
+   'switch (nSyncStatus)' with case 0/default, 'while (nSyncStatus != 0) goto
+   done', 'if (ArchiveDataSync() != 0)' with no variable, and moving the -1
+   store after guard 2's test (that one spills nResult to $s0 and grows the
+   frame to 'sw ra,20(sp); sw s0,16(sp)').
+   Measured earlier on this body: 90.68% / 144 for the if-else-if chain whose -1
+   is re-materialised in three slots (36 insns, one short, cannot link), 77.70
+   with the tail 'return -(...)' computed straight into $v0 (that DOES give
+   retail's tail and -1-in-$v0, and loses the three guard moves' worth of
+   bytes), 77.27 / 160 for 's32 nResult = -1;' at declaration, 78.38 for five
+   separate returns, 87.57 under -O3, 84.49 from a 4-minute permuter run.
+   Presets: 2.6.0 90.68, 2.7.2-cdk 80.81, -G0 90.68. Do not re-derive.
    Parked body (87.57%):
    s32 func_80078BC8(void) {
        s32 nSyncStatus;
@@ -144,8 +161,8 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
    done:
        return nResult;
    }
-   The 90.68% / 144-byte alternative is the same four guards as an if-else-if
-   chain with every arm 'return -1' and a final 'else return -(...)'. */
+*/
+
 
 extern s16 g_Unknown_800B2344;
 void FieldOrVramStripPixels(void) {
