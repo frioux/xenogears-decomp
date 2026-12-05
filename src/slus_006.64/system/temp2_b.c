@@ -108,6 +108,18 @@ extern void* g_GfxCurWorkBufferEnd;
 // lever a future round needs is the tie itself (retail's priority order puts x0 in s3 and v in s4
 // while every body gives v the lower register), plus one delay-slot nit: retail's second beqz
 // takes sw zero,20(sp) (the i = 0 store) and this body puts the li 4 there.
+// Round 692 (redo lane) re-measured this park live from a full unpark: 91.88% / 552 bytes /
+// 138 insns, i.e. retail's exact size and instruction count, unchanged - the 69.32 the round brief
+// quotes is the collapsed u-masked variant below, not this body. Three new shapes against the two
+// named ties, all worse:
+//   - the texPageX raw temp moved off u onto h (h = pData->texPageX;), so u's live range starts
+//     late and should lose the spill contest: 84.64% / 548 bytes / 137 insns.
+//   - a separate `u16 px` local for the 0xFFC0 mask: byte-identical to this body (cc1 eliminates
+//     the temp), so that register is decided by the raw load's pseudo, not by a new one.
+//   - the in-place two-statement mask (temp1's round-662 lever, same XenoGraphics preset):
+//     texPageX = pData->texPageX & 0xFFC0; texPageX = (s16)texPageX + texPageX_lsb;
+//     79.60% / 548 bytes / 137 insns - without u as the early temp, h spills as in round 536.
+// So the in-place mask and u's early live start stay mutually exclusive; that is the wall.
 /*
 void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* ot) {
     MenuResourceDirentTextureMetadata* pDirent;
