@@ -473,6 +473,9 @@ void MenuOverlayMain(void) {
 //    reading if (c != 0x0A) with the newline block out of line, lineCountDelta as a local
 //    (otherwise li a0,0xa / li a1,0xffff swap order), and pInfo for the two tail stores (inline
 //    g_Menu->menuUnk2 there is 93.02% at 520 bytes, 5 insns too many). Park on the arithmetic.
+// Round 681 un-parked and re-measured: 98.62% / 500 bytes / 125 vs 125 insns, 52 differing lines,
+//    all of them the s0/s1/s2 rotation; the note below is confirmed current, and `register` on the
+//    three locals is one more spelling that leaves it at 98.62 (dead axis).
 /*
 void func_801C6400(void) {
     u8* pBuffer;
