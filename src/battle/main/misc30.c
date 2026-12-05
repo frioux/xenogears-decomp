@@ -587,6 +587,32 @@ void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code) {
 // is BYTE-IDENTICAL to this body (copy propagation coalesces it back into the switch variable), so
 // retail's 'move s0,s1' at that arm's entry is the allocator splitting the row code across the block
 // boundary, not a source-level local. Parked again; this body is still the ceiling.
+// ROUND 681 (park lane): 99.18% (was 98.72), 1576 bytes = retail's exact size, 394 insns both sides,
+// 90 differing lines (was 128).  TWO levers closed 38 lines; both are documented in this unit for other
+// functions and both had been measured dead here on an older body.
+// 1. THE A8 HALF OF THE SLOT INDEX IS A NAMED LOCAL AT EVERY SITE, AC HALF INLINE, AC-FIRST operand order:
+//    'targetA8 = pTarget->flags_0xA8 >> 30;' then
+//    '.slotAnimIds[((pTarget->flags_0xAC.flags & 3) << 2) | targetA8]'.  This is the round-641 lever
+//    (func_800B905C) applied to the DISPLACEMENT-feeding sites the round-627 note called unwinnable: it
+//    closed the slotAnimIds site, the code>=0x10 arm's mode subscript, the initialActorIndex compare and
+//    the FIRST of the two '1 <<' mask operands.  98.72 -> 98.87 -> 98.97 -> 99.02 in four probes.
+//    ONE LOCAL PER SITE (targetA8 / modeA8 / indexA8 / spriteA8, four separate allocations, each dying at
+//    use); reusing a single local at two sites makes it one allocno again and loses the gain.
+// 2. THE HEAD, 0xFB AND 0xFC ROW READS GO THROUGH BATTLE_COMMAND_ROW_FROM WITH A BASE LOCAL, not
+//    BATTLE_COMMAND_ROW_AT: 'pBase = g_BattleStateWork;' then BATTLE_COMMAND_ROW_FROM(pBase, ...).  That is
+//    the idiom BattleApplyCommandRowSetup (matched, this file) already uses to materialise the base's lui
+//    BEFORE the index's; the AT macro expands index-first and emits the two lui's in retail's reverse
+//    order.  Function-scope pBase at the head (retail keeps it in $s3, used again by the default arm and
+//    the mode subscript), block-scoped in the 0xFB/0xFC arms.  99.02 -> 99.07 -> 99.12 -> 99.18.
+// Residual, 5 real lines, all register ties: (1) the archive arm - retail copies code s1->s0 ('addu s0,s1'
+// in the bnez slot) and takes $s1 for &g_BattleActorArchiveBuffer, ours keeps code in $s1 and puts the
+// buffer in $s0, and retail defers 'lui a0,%hi(g_BattleState)' into the beqz delay slot where ours emits it
+// at the bnez; (2) the SECOND '1 <<' mask operand still or's on the A8 side.
+// Tried on this body and reverted, each alone: naming the target's A8 half as a fifth local (98.41 - it
+// hoists the pTargetEntitySprite 0x74 load), the two-statement 'mask = 1 << ...; mask |= 1 << ...' form
+// (97.70), AC-first on the target's operand only (98.15).  Permuter 3 min on this body: PERMUTER_NONE
+// base=306 best=306 (the fourth run on this function, do not run again).
+/*
 void func_800B9508(BattleActorSprite* pSprite) {
     BattleActorSprite* pTarget;
     SpriteData* pSlotSprite;
@@ -751,7 +777,9 @@ void func_800B9508(BattleActorSprite* pSprite) {
             g_BattleCommandRowIndex += 1;
             return;
     }
-}
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9508);
+
 
 
 
