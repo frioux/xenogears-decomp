@@ -754,12 +754,12 @@ typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 // row-index multiply, this compile hoists it), 0xCA/0xCB 18 rows (retail gives `pArgs + word` its
 // own register $s0 and keeps $s1; this compile coalesces onto $s1 because $s1 dies at the addu).
 // Nothing here is a wrong statement, so the park carries the 77.04 body. PARKED.
-/*
 void func_800C11CC(SpriteData *pSpriteData) {
     u8 *pArgs;
     u8 code;
     s32 frames;
     s32 count;
+    s32 slot;
     s32 counter;
     s32 offset;
     SVECTOR vec;
@@ -966,9 +966,9 @@ animLoopScan:
             pSpriteData->flags_0xA8 &= mask;
             return;
         case 0xF8:
-            count = (((u32)((SpriteData *)pSpriteData->pTargetEntitySprite)->flags_0xAC.flags & 3) << 2) |
-                    ((u32)((SpriteData *)pSpriteData->pTargetEntitySprite)->flags_0xA8 >> 30);
-            offset = g_BattleStateWork[(g_BattleCommandRowIndex - 1) * 0x48 + count + 0x150];
+            slot = (((u32)((SpriteData *)pSpriteData->pTargetEntitySprite)->flags_0xAC.flags & 3) << 2) |
+                   ((u32)((SpriteData *)pSpriteData->pTargetEntitySprite)->flags_0xA8 >> 30);
+            offset = g_BattleStateWork[(g_BattleCommandRowIndex - 1) * 0x48 + slot + 0x150];
             switch (pArgs[2] & 0x7F) {
             case 8:
                 count = D_800C4928 != 0;
@@ -1111,6 +1111,9 @@ animLoopScan:
             break;
         case 0x80:
             mask = BATTLE_ANIM_MODE_HIGH_MASK;
+        // Both reset opcodes run this block in retail, which enters it with a jump
+        // from 0x81 instead of carrying a second copy.
+        animDefaultReset:
             pSpriteData->flags_0xA8 &= mask;
             if (pSpriteData->field_0x68 != NULL) {
                 ((SpriteScriptCallback)pSpriteData->field_0x68)(pSpriteData);
@@ -1146,16 +1149,7 @@ animLoopScan:
         case 0x81:
             if ((s8)pSpriteData->flags_0xAC.bytes[3] == BATTLE_ANIM_ID_DEFAULT) {
                 mask = BATTLE_ANIM_MODE_HIGH_MASK;
-                pSpriteData->flags_0xA8 &= mask;
-                if (pSpriteData->field_0x68 != NULL) {
-                    ((SpriteScriptCallback)pSpriteData->field_0x68)(pSpriteData);
-                    return;
-                }
-                if ((s8)pSpriteData->flags_0xB0.bytes[0] >= 0) {
-                    SpritePlayAnimation(pSpriteData, (s8)pSpriteData->flags_0xB0.bytes[0]);
-                }
-                pSpriteData->flags_0xA8 &= mask;
-                return;
+                goto animDefaultReset;
             }
             pSpriteData->animScriptWaitTimer = 0;
             if (pSpriteData->field_0x68 != NULL) {
@@ -1202,12 +1196,11 @@ animLoopScan:
         }
         pSpriteData->pSpriteBytecode = (u8 *)pSpriteData->pSpriteBytecode + g_AnimScriptCommandLengths[code];
     }
-    if (pSpriteData->animScriptWaitTimer == 0) {
-        goto animLoopScan;
-    }
+    // Only the head tests the wait timer in retail, so the back edge is plain.
+    goto animLoopScan;
 animLoopDone:
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C11CC);
+}
+
 
 
 
