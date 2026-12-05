@@ -411,6 +411,7 @@ next:
 // ROUND 658 re-measure: 98.70% again, 400 bytes / 100 insns = retail's EXACT size, unit gcc-2.6.0 -O2 -G8, first run, body unchanged. The residual is still ONE thing: the palette block's {prim, product, work} triple is allocated one register-step over (retail prim=+v0, product=+v1, work=+v0; ours prim=+v1, product=+v0, work=+v1), 30 register-name lines and nothing else.
 // NEW THIS ROUND, the reason no spelling can reach it: the two builds' RTL is IDENTICAL - same insn stream, same size, same frame, same saved set, and both arms/join emit the maspsx macro form (2 insns) rather than an la (3), so the only difference is WHICH of the equal-priority qtys local-alloc processes first, and our cc1 processes the PRODUCT before the prim load while retail's processes the prim first. That order is the qsort tie order over qty_compare_1 (all four block-1 qtys tie on floor_log2(refs)*2/3, quoted from round 432's -dl), i.e. an implementation detail of the sort, not a source shape: the product cannot be created before the value it multiplies, so the one knob the an-exact-refs-and-live-tie lever names is structurally unavailable here.
 // Measured dead across rounds (do not retry): u8*+0x14E spelling (=98.70, pre-446 body), typed [prim+8].clut (=98.70, this body), base-first index '[8 + prim]' (no change), u16 pal local per arm (85.09 / 94 insns, kills the arm merge), per-arm ofs local (91.35 / 104), function-scope prim pointer, POLY_FT4*+subscript, statement/declaration order, volatile store, -O3, -G0, 2.7.2, 2.7.2-cdk (9 callee-saved), 1618-iteration permuter base=130 best=130.
+// ROUND 678 re-measure: 98.70%, 400 bytes / 100 insns = retail's exact size, unit gcc-2.6.0 -O2 -G8, body unchanged, first run. Residual = the palette block's `{prim, product, work}` triple one register-step over (retail prim=$v0 product=$v1 work=$v0, ours prim=$v1 product=$v0 work=$v1), 30 register-name lines and nothing else. NEW THIS ROUND, the preset question closed with numbers: try_flags on this body scores 55.79 under gcc-2.7.2-cdk and 81.95 under gcc-2.7.2 against 98.70 under the unit's 2.6.0, so no compiler in the repo hands the pair out retail's way. Every spelling the earlier notes list stays dead (u8*+0x14E, typed [prim+8].clut, base-first [8+prim], u16 pal per arm, per-arm ofs local, function-scope prim pointer, POLY_FT4*+subscript, statement/declaration order, volatile, -O3, -G0, 1618-iteration permuter base=130 best=130).\n
 /*
 void func_80090310(u8 arg0, u8 arg1) {
     s32 index;
@@ -433,6 +434,8 @@ void func_80090310(u8 arg0, u8 arg1) {
     BattleSetPolyFT4RectH13((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims + (g_BattlePrimStartIndex[0] + 10), 0x84, 0x33, (index % 2 << 6 | vofs) & 0xD0, v & 0xFF, 0x10);
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_80090310);
+
+
 
 
 
