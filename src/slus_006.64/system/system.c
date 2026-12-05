@@ -1931,6 +1931,12 @@ extern u16 g_SystemFontDummyGlyph[];
 // NEXT: un-park the PLAIN body under such a preset (plain = delete 'u32 bitsW;' and
 // 'bitsW = word;', read every 'bitsW' in the macro as 'word') and hunt the tenth register there.
 // ROUND 700 redo lane: un-parked and re-measured 82.73% / 419 insns / 1676 bytes (retail 424 / 1696), 515 differing lines. Re-tried the pAbove source pointer (81.81 / 416 / 1664): it does NOT mint above+4 only, it replaces the above giv with a recomputed 'addu pDest+4' in the bnez delay slot, so the register set is just as wrong and the body is 3 insns shorter. m2c_draft gives the four-pointer form already measured at 62.89. twin_for: no twin in the repo. Single-register residual as described above: retail carries the above-row base in t2 (displacements 0/2/4); no spelling reached mints it without also minting a +4 companion giv, and its absence is what forces this body's mask/bits pair into a1/a3 instead of retail's v1/a1.
+// ROUND 700 (b): a THIRD spelling, 'pAbove = pDest;' taken BEFORE the 'pDest += rowStride' (so the
+// pointer needs no subtraction at all, the value retail's 'subu t2,a2,v1' produces) measures 77.85 / 416 /
+// 1664: loop.c still mints the +4 companion ('addu t4,pAbove,4', cleared row read through it), so the loop
+// carries FIVE pointers and two of retail's four lose their registers. With three uses at 0/2/4 on an
+// independent source pointer this cc1 always picks the HIGH address (+4, displacements -4/-2/0) while
+// retail's t2 is the +0 giv; the current row is the only one where both agree.
 /*
 void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int plane) {
     u16* pGlyph;
