@@ -305,6 +305,14 @@ extern s32 g_FieldPortraitSlotCursor; // which portrait slot the next allocation
 //    fields (the round-575 idiom): 82.67% / 960 bytes / 240 insns - the named offset
 //    does NOT defeat the reduction inside a loop, it spills to s8 (sw s8,20(sp)).
 //    So (d) this 85.45 body is the park; the residual is unchanged.
+// 85.45% (932 of 996 bytes, 233 of 249 insns) - unchanged best; see the round 662 note above.
+//    Round 671 (redo lane) re-measured it live and tried ONE mechanism the notes had
+//    not: a volatile read of the rect fields (`volatile FieldPortraitTIMRect *pRects`
+//    with the cast at the assignment). It reaches retail's EXACT 249 insns / 996
+//    bytes and every read is STILL one register (s0 holds the walker), so the 16
+//    'recovered' insns are the lhu + sll/sra 0x10 pair that a volatile read of an s16
+//    field emits (the narrow type's range info is lost), not the seven addu: 77.25%.
+//    Byte-count parity under volatile is fake - do not read it as progress.
 /*
 s32 func_8009C154(s32 faceId) {
     FieldPortraitTIMRect* pRects;
@@ -395,6 +403,8 @@ s32 func_8009C154(s32 faceId) {
     return -1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box", func_8009C154);
+
+
 
 
 
