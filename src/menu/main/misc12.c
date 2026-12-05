@@ -296,6 +296,20 @@ void func_801E6CFC(u8 index, u8* pEntry) {
 //  as unreachable when the scaled offset is a hoisted loop invariant, and round 646 measured that
 //  no call or block boundary moves the prim-base pair past the LHS address. Below 99%, so the
 //  permuter is not licensed here; two earlier runs found only new_var temporaries. Park closed.
+// Round 687 park lane (this tree): un-parked, re-measured 88.60% / 600 bytes / 150 insns (retail's
+//  exact size and count); the body below is still the best. One ROOT CAUSE is now named for both
+//  residuals, and it is one cause, not two: the prim base is a source STATEMENT, so gcc computes
+//  `addiu a2,s1,0xA98 / addu t1,a2,a0` at the head of the if body and the base load (a0) then dies
+//  there - its last use is the counter address, so the allocator coalesces that address' own
+//  destination with the base and `swap_commutative_operands_with_target` fires, printing
+//  `addu a0,s1,a0` where retail (base still live for the late `addu v0,v0,a2`) has `addu a0,a2,s1`.
+//  Retail's order - counter address, x, 0x1000, THEN the prim base - is only reachable if the prim
+//  sum is not a statement before the +=, so one new spelling measured here: the prim base and the
+//  whole `index * MENU_SLOT_PRIM_STRIDE + 0xA98` sum embedded as an argument assignment
+//  `(pPrims = (u8*)((index * MENU_SLOT_PRIM_STRIDE + 0xA98) + (u32)g_Menu->pPrimBuffer))` is
+//  78.44% / 604 / 151 - it does move the pair late but the frame/plan shifts and it costs one
+//  instruction, so it is reverted. That closes the last statement-order route to the residual; the
+//  inline-argument forms are already measured at 82.95 (round 599) and 82.70 (round 437).
 /*
 void func_801E6F5C(u8 index, u8* pEntry) {
     u8* pPrims;
