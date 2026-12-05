@@ -306,7 +306,10 @@ an overlay with every function at 100: a body a few bytes off in size or out of 
 order; a C `switch` in a unit that does not own its tables, or added to a unit that
 already has converted tables (alignment chain); converting a callee that let gcc shorten
 an already-matched caller; park surgery that swallowed the next function (`park.py
-unpark`/`repark` can do this - read `git diff --stat` after one); a worker re-splitting
+unpark`/`repark` can do this - read `git diff --stat` after one), and `unpark` on the
+note-above-`/*` `}*/` shape prints `no unpark state found` and **exits 1 after it has already
+un-parked the file** (round 681), so the exit status is not a "nothing happened" signal: grep the
+unit for its `INCLUDE_ASM` line afterwards; a worker re-splitting
 a field of a shared header. Expect to bisect by reverting one worker's file at a time.
 
 ## Harness facts

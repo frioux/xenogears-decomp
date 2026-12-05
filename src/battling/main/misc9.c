@@ -124,7 +124,7 @@ extern s32 BattleClearOrderingTable();
 extern void func_80030A30(s32 index, Poly9* pPoly);
 extern void func_80083310(s32 arg0);
 extern void BattleSaveActorVectors(s32);
-extern void func_8007AC3C(void);
+extern void BattleRestoreSavedPositions(void);
 extern void BattleInitRenderScene(s16* p);
 extern void BattleSetScreenTileBlack(void);
 extern void BattleDrawTextPrims(void* p);
@@ -1020,7 +1020,7 @@ void BattleSetScreenMode(s32 mode) {
         BattleSaveActorVectors(g_BattleTransitionFrames);
         break;
     case 8:
-        func_8007AC3C();
+        BattleRestoreSavedPositions();
         break;
     case 6:
         pA = &g_BattleCombatant1DownCount;
