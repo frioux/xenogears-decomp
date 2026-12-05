@@ -743,7 +743,7 @@ extern void* g_PartyDataBuffers[MAX_PARTY_MEMBERS];
 extern u_char g_FieldDisableActorRender;
 extern u_long* g_MenuGfxEnvOtBuffer0[2];
 extern u16 D_8006BE2C[MAX_PARTY_MEMBERS];
-extern u16 D_800ADCB0[FIELD_FRAMEBUFFER_STRIP_COUNT * 2];
+extern s16 D_800ADCB0[FIELD_FRAMEBUFFER_STRIP_COUNT * 2];
 extern s16 D_800ADCC8[FIELD_FRAMEBUFFER_STRIP_COUNT * 2];
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 arg1, s32 arg2);
 extern int ArchiveDecodeAlignedSize(u32 entryIndex);
@@ -926,6 +926,45 @@ extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
 //  LINK-IDENTICAL, reloc names only (do not touch): g_FieldColorFillTiles[1]
 //  vs D_800AFE64, the rect y/w/h stores vs D_800AFE4E/50/52 (27 lines of the
 //  108), g_MenuGfxEnvOtBuffer0[1] vs D_8005A4B0.
+// ROUND 680 (redo, un-parked and re-measured 99.33% / 2680 bytes / 670 insns
+// = retail): ONE REAL FIX, then the same single-allocno residual.
+// FIXED, and it was wrong code, not a tie: the SECOND strip loop reads its rect
+// from D_800ADCC8 and passes D_800ADCB0 to MoveImage, i.e. the OPPOSITE of the
+// first loop (which draws rect from ADCB0 and MoveImage from ADCC8). Every
+// partial copy of this function - the note below included - had loop 2 spelled
+// like loop 1. With the tables swapped both loops emit retail`s two lhu (rect)
+// and two lh (MoveImage args), so BOTH strip tables are s16: `extern u16
+// D_800ADCB0[]` was the second half of the fix (lhu vs lh). 99.33 -> 99.36, the
+// strip-loop hunks are gone from the diff.
+// WHAT IS LEFT IS ONE LOCAL-ALLOC LOCK-IN, measured with `-da -dl -dg`
+// (-dumpbase build/da/misc4; the cc1-dump recipe is in levers.md):
+//  p.233 = the 0x140 constant (rect.w in fade block A, *and* pRect->x = 0x140 in
+//    block B after two calls): 3 refs / 18 insns, `in block 22; crosses 2 calls`,
+//    so local_alloc - not global_alloc - hands it the LOWEST FREE callee-saved
+//    register, $s0. Insn range 847..873.
+//  p.82 = pRect: 13 refs / 49 insns, `dies in 3 places; crosses 10 calls`, a
+//    GLOBAL allocno, so it is allocated AFTER and gets $s1.
+//  Retail is the mirror: pointer $s0, the 0x140 const $s1. The rest of block
+//  22`s block-local consts are ALREADY retail`s: p.243 (0x100) $s0 and p.244
+//  (0x40) $s1, exactly as the object has them. p.233`s range (847..873) does not
+//  overlap p.243`s (925..947), so local_alloc hands 233 $s0 by construction;
+//  retail`s $s1 needs $s0 to be OCCUPIED during block 22 by a value this
+//  instruction stream does not contain, i.e. it is not reachable from source
+//  while the stream is retail`s (same class as the round-553/623 world_map
+//  lock-in lever). Everything else in the 104 differing lines is a reloc NAME
+//  only (link-identical): D_800AFE64 for tiles+0x10, D_800AFE4E/50/52 for
+//  rect+2/4/6, D_8005A4B0 for g_MenuGfxEnvOtBuffer0+4.
+// MEASURED DEAD THIS ROUND (each at retail`s 2680 / 670 unless noted):
+//  `do { } while (0);` between MoveImage(pRect,0x140,0) and FieldRenderSync
+//  (99.36, identical), and after pRect->x = 0x140 (98.77, 106 lines);
+//  `register RECT* pRect` and pRect declared first among the locals (both
+//  byte-identical); a second pointer local for the fade blocks (98.69 / 669);
+//  one pRect definition for all three fade blocks (99.08 / 668, so retail really
+//  does re-form the address three times); shared `nScratch = 0x300` hoisted out
+//  of the first FieldMoveImageAndSync argument (99.48 but 669 insns / 2676 bytes
+//  - one instruction SHORT, so not linkable; that is the permuter candidate).
+// PERMUTER (4 min, -j2 on this body): base=455 best=365 = exactly that 0x300
+// candidate. Rejected for the missing instruction, so do not re-run it here.
 /*
 void func_800799D4(void) {
     RECT rect;
@@ -1096,9 +1135,9 @@ void func_800799D4(void) {
     for (i = 0; i < FIELD_FRAMEBUFFER_STRIP_COUNT; i++) {
         rect.w = 0x40;
         rect.h = 0x20;
-        rect.x = D_800ADCB0[i * 2];
-        rect.y = D_800ADCB0[i * 2 + 1];
-        MoveImage(&rect, D_800ADCC8[i * 2], D_800ADCC8[i * 2 + 1]);
+        rect.x = D_800ADCC8[i * 2];
+        rect.y = D_800ADCC8[i * 2 + 1];
+        MoveImage(&rect, D_800ADCB0[i * 2], D_800ADCB0[i * 2 + 1]);
         DrawSync(0);
     }
 
@@ -1179,6 +1218,8 @@ void func_800799D4(void) {
     g_FieldPendingRequestCount = 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_800799D4);
+
+
 
 
 
