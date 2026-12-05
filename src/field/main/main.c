@@ -737,6 +737,24 @@ void FieldUpdateFrame(void) {
 // 'li 1') before global-alloc (the cross-block result), so the guards always take v0/v1 first and the result
 // pseudo is left with a0. Every source shape that keeps a single zero in v0 makes the guards take a0/v1 the
 // other way round. Permuter: 2076 iterations from this body, base 240 best 240.
+// ROUND 689 re-measured 96.67% / 120 bytes / 30 insns (best; retail's exact size and count). The body above
+// is unchanged and still the best of ~17 shapes. NEW, and the whole residual in one sentence: retail is
+// EXACTLY this file's single-exit-candidate register set with the default zero's pseudo moved from a0 to v0
+// - nothing else changes. Measured maps (retail, then each body):
+//   retail           load1=a0 const=v1 zero=v0 load2=v1 tail 'negu v0,v0'    (zero's slot: bne1 slot, bnez2 slot nop)
+//   96.67 this body  load1=v0 const=v1 zero=v0 load2=v0 TWO zero copies
+//   96.33 's32 result = 0; if (a == 1 && b == 0) result = -(...); return result;'
+//                    load1=v0 const=v1 zero=a0 load2=v0 tail 'negu a0,v0 / move v0,a0' (kills the second copy)
+//     + a dead new_var above the test: same map, only bne1's slot changes -> 96.33, 18 lines
+//   96.00 the same result-local WITHOUT the dead new_var: load1=v1 const=v0 zero=a0 load2=v0, 20 lines
+//   91.50 'if (good) result = -(...); else result = 0;' (tested this round, the untried axis from round 620):
+//         128 bytes / 32 insns - it DOES put the zero in bne1's slot but each arm gets its own exit and its 'j'.
+//   91.50 ternary '? -1 : 0' as a return
+// So: retail's zero (the only one) lands in v0, i.e. its pseudo is allocated BEFORE block 0's load and the
+// constant 1. Every source shape we can write hands the three caller-saved registers out with the zero LAST.
+// try_flags -O3 on this unit does not even compile, so that axis is closed too. Permuter ran 2076 iterations
+// from the 96.67 body (base 240 best 240). No shape is left that changes the allocno order, so this is parked
+// as a blocker: a 3-register hand-out in a 30-insn function, second best is 0.34% away.
 /*
 s32 func_80077E10(void) {
     int new_var;
@@ -746,6 +764,9 @@ s32 func_80077E10(void) {
     }
     return -((FIELD_ACTORS[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) != 0);
 }*/
+INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077E10);
+
+
 // ROUND 660 re-measured 96.67% / 120 bytes / 30 insns (park intact, retail's exact size and count).
 // Three shapes measured, none a new best, all 120 bytes / 30 insns:
 // - if/else with the default in the THEN arm ('if (a != 1 || b != 0) result = 0; else result = -(compute);'):
@@ -761,7 +782,6 @@ s32 func_80077E10(void) {
 // is allocated BEFORE the const and the load. Every cross-block result spelling hands it $a0; every direct
 // 'return 0' spelling duplicates the zero into both branch paths. The if/else body above already fixes the
 // tail, so the entire residual is that three-pseudo hand-out.
-INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077E10);
 
 
 
