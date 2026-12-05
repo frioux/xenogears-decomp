@@ -3308,6 +3308,18 @@ s16 LibGearInterpolateFallClamped(s16 a, s16 b, s16 c) {
 // nothing but a semantics change. New lead worth a lane: shape 1's 296 differing lines is the lowest
 // measured, so if the widening can be blocked (an explicit '(u16)' on the narrow copy read from the
 // wide local) the 534-instruction body might come in under 310.
+// Round 698 (park lane): re-measured the body unchanged at 86.40% / 2136 bytes / 534 insns (retail's exact
+// size), 310 differing lines - the note is live, and the lead at the end of it is now CLOSED:
+// 'u32 width = argWidth; u32 height = argHeight; u16 w = width; u16 h = height;' with the clamps written
+// 'if ((u16)width == 0)' is BYTE-IDENTICAL to the parked body (86.40 / 2136 / 534 / 310), because gcc
+// proves (u16)width == w and folds the wide local, its 0x78/0x80 home and the word test away together, so
+// the explicit cast cannot block the widening. Round 634's exact-size shape 4 ('if ((u16)width == 0) {
+// w = 0x100; } else { w = width; }', narrow copies not initialised at the top) also does NOT transfer to
+// the pSrcRow loops round 669 added: 84.29 / 2168 / 542 / 473 lines. So the residual stays the two copy
+// loops' caller-saved rotation - in the case-2 arms it is a 3-way (retail magic 0x5556 $t1 / (s16)w $t0 /
+// (s16)y $t2, this body $t2 / $t1 / $t3) and retail keeps 'w<<16' live in $t3 across the pattern-fill loop
+// where this body re-forms 'sll v0,s3,16' in-loop - i.e. the 2.6.0 allocno order of
+// a-whole-caller-saved-rotation-in-a-counting-loop, not a spelling. 86% is below the permuter's 99% gate.
 /*
 Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* pRows, s16 x0, s16 y0,
                      s16 colour0, s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth, u32 argHeight,
@@ -3491,7 +3503,6 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
     return pTexture;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E0A00);
-
 
 
 
