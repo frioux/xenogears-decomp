@@ -601,6 +601,12 @@ void BattleActorResetUnk15D8(UnkStruct1* p) {
 //    (2) the statement order in the post-barrier block is 'p->flags &= clearMask; stateFlags &= ~3; p->stateFlags = stateFlags;' with ONE 'do { } while (0);' between 'p->facingOffset = p->sideBaseAngle + 0x800;' and that block. With the barrier before 'stateFlags &= ~3;' instead, the second and stays up in block A (95.62); with no barrier the whole stateFlags cluster hoists to the top and its store sinks early (95.12); mask statement first in block A is 93.99; barrier right after 'stateFlags = p->stateFlags & ~0xC;' is 93.56.
 //    RESIDUAL, 3 rows, pure sched2 placement in that block: (a) retail pulls the mask RMW's 'lw v0,208' up to right after the first flags store ('sw v0,208'), ours leaves it two slots later after 'addiu/sh'; (b) consequently our store pair is 'sw v0,208; sw a1,212' where retail has 'sw a1,212; sw v0,208'. Every statement-order variant that fixes (b) breaks (a) or the and-adjacency: 'stateFlags &= ~3; p->stateFlags = stateFlags; p->flags &= clearMask;' is 97.74 (mask and moves after the store), and 'stateFlags &= ~3; p->flags &= clearMask; p->stateFlags = stateFlags;' is the same 97.74. No permuter run: the body is below the 99% gate.
 //    The five gauge stores still use the typed g_BattleSlotGauges[(p->flags >> 27) & 1].field where retail's object names D_80096FC0/FBC/FC4/FC8 (SECOND EXCEPTION - the overlay links both as absolute addresses, so a byte-identical body would still read ~99.x here; check_bin is the only judge).
+// ROUND 672 re-measure and four more shapes, all on the SAME 780-byte / 195-insn body: baseline (the round-663/638 body) 98.71% / 780 / 195, three differing rows; every variant below keeps 780 / 195 unless noted, so none of them is a size problem, all are sched2 placement in ONE block:
+//   (1) "p->stateFlags = stateFlags & ~3;" merged (no local update) 98.64 -> worse: clearMask is allocated to a1 instead of a2 and the early stateFlags and moves to the block bottom.
+//   (2) barrier moved to BEFORE "p->facingOffset" instead of after it: store pair order becomes retail's (sw a1,212 then sw v0,208) but clearMask lands in a1 and the lhu/and reorder - worse.
+//   (3) "stateFlags &= ~3; p->stateFlags = stateFlags; p->flags &= clearMask;" (store pair in retail order): the flags AND sinks AFTER the a1 store, 4 rows.
+//   (4) a named "u32 flagsCleared; flagsCleared = p->flags & clearMask; ... p->flags = flagsCleared;" spanning the stateFlags store: THE STORE PAIR AND THE AND/AND ADJACENCY BECOME EXACTLY RETAIL'S (and a1; and; sw a1,212; sw v0,208) and 98.64% is all that is left because the flags value then gets $v1 and the -4 mask $v0, the mirror of retail (retail: flags $v0 from the hoisted "lw v0,208", -4 in $v1).
+//   So the whole residual is ONE artifact: retail's "lw v0,208" (the flags reload) is the FIRST instruction of the block after the store in every variant measured here, ours always lands after "addiu/sh" (three slots later), and the $v0/$v1 assignment follows that. Getting that load hoisted is the remaining handle and it has resisted all four spellings above plus the round-638 permuter run; do not re-try (1)-(4).
 /*
 void func_80078F00(Actor* p) {
     ActorPart* pPart;
@@ -704,6 +710,8 @@ void func_80078F00(Actor* p) {
     p->stateFlags &= ~0x40;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_80078F00);
+
+
 
 
 
