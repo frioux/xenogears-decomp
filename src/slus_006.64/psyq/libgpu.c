@@ -543,6 +543,10 @@ int StoreImage(RECT *rect, u_long *p) {
 // packet stores so wh precedes size gives 53.00% / 188 bytes with a different branch tree.
 // So retail's schedule needs the tail block to hold ONLY the two vtable loads, which no source
 // spelling reaches: the barrier that pins the load also moves the arg setup down.
+// ROUND 689: fresh unpark re-measured 95.69% (196 bytes, 49 insns = retail); re-parked unchanged, every lever above still current.
+// One new spelling measured: arg0 read through a volatile struct cast
+// (((volatile GpuSysFuncs *)g_GpuSysFuncs)->unk18) is BYTE-IDENTICAL 95.69 -- cc1 2.7.2's sched1
+// does not pin a volatile READ against the plain stores, so volatile cannot buy this slot.
 /*
 int MoveImage(RECT *rect, int x, int y) {
     u_long *pPacket;
@@ -559,6 +563,10 @@ int MoveImage(RECT *rect, int x, int y) {
     return g_GpuSysFuncs->unk08(g_GpuSysFuncs->unk18, pPacket - 2, 0x14, 0);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu", MoveImage);
+
+
+
+
 
 
 
