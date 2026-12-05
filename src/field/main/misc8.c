@@ -157,6 +157,38 @@ extern int rand(void);
 // re-derivation, 6 insns to our 7), the walkmesh-loop preheader is -1 (retail's move s1,s2), and one more
 // -1 elsewhere. Not a source-order question any more: the mask constants' caller-saved hand-out and the
 // biv choice are the two remaining axes and both were measured in the notes below.
+// PARKED 85.56% / 1228 bytes / 307 insns against retail 1232 / 308, 173 differing
+//    lines (re-measured this round; the round-552 body, unpark/re-measure reproduces it).
+//    NEW THIS ROUND - the round-552 claim "order A = 83.44 / 1224 / 306" is STALE. Order A
+//    (flags12C_0x10 = 0; then the three flags130 ANDs then flags12C_0x12 = 0;) re-measures
+//    84.94% / 1236 bytes / 309 insns / 135 differing lines - the fewest differing lines of any
+//    body ever measured here, and the only one with BOTH of retail's flag shapes at once:
+//    (i) the 0x12C RMW SPLIT as retail has it (lw 300 / and / sw 300 / lw 300 / and / sw 300,
+//        11 instructions for the 12C+130 group, retail 11), which B trades away by writing the
+//        two bitfield clears adjacently (one load/store pair, 9), and
+//    (ii) the four prologue mask constants materialised in retail's order 0xFFFCFFFF,
+//         0xF007FFFF, 0xFFF801FF, 0xF003FFFF (B emits FFFCFFFF, F003FFFF, F007FFFF, FFF801FF).
+//    B parks only because the redo rule takes the highest percentage; a lane that wants
+//    retail's structure should start from A.
+//    MEASURED DEAD (this round): an empty do-while after flags12C_0x10 = 0; in order A, to
+//    force the split out of B's adjacency - 75.18% / 1236 / 309. The barrier stops sched1
+//    hoisting the four mask constants to the prologue, so they re-materialise in the second
+//    block; the split and the mask order are only reachable together through the plain
+//    statement order A. The two halves of this residual are one lever, not two.
+//    REMAINING RESIDUALS on A (allocator/scheduler, named from the instruction diff):
+//    (1) walkmesh-loop preheader -1: retail shares one base (addiu s2,sp,24 + move s1,s2,
+//        points at 64/66/68(s2), normals walked addiu s1,s1,16); ours bases points at sp+0x58
+//        (addiu s2,sp,88) and recomputes sp+0x18 + i*16 inside the loop
+//        (sll v1,s3,4 / addu s1,v0,v1), which is +1 in the body and -1 in the preheader.
+//    (2) curTriNormal triple +1: ours stores .vy in the load-delay slot (lw v0,4(v0) / nop /
+//        sw v0,84) where retail keeps it in v1 across the .vz address re-derivation and stores
+//        it after (lw v1,4(v0) / lh v0,16(s0) / nop / sll / addu / sw v1,84) - a store that has
+//        to move LATER, which the barrier levers cannot do.
+//    (3) the prologue masks still land a1/a2 mirrored against retail (a2/a1), and the loop
+//        entry swaps retail's lw g_FieldWalkmeshTriCount with move s3,zero (reorg puts our
+//        sw a0,300 in the blez slot).
+//    Not a preset question (round 441/552: cdk 69.55, 2.6.0 70.98, -O3 75.58, -G0 identical).
+//    No permuter run: the lane rule allows one only at 99% or better.
 /*
 void func_80080A74(int actorIndex) {
     ActorData* pActor;
@@ -301,6 +333,8 @@ void func_80080A74(int actorIndex) {
     } while (0);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80080A74);
+
+
 
 
 
