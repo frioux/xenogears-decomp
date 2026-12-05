@@ -279,6 +279,13 @@ void MenuComputeCharacterStats(MenuDressingRoom* pDressingRoom, u8 characterId);
 // (a-two-init-near-tie-flips-one-pair-not-the-other: the refresh/pItemId mirror is a 2.22-vs-0.47 quotient gap with the
 // -dg/-dl numbers already measured; k-gcc-26-folds-symbol-plus: the itemIDs clear needs a RUNTIME addend, probed 12 ways),
 // so this is parked at retail's byte count with only an operand-order/allocator tie left. No permuter run (below 99%).
+// ROUND 681: re-measured 98.45% / 1068 bytes / 267 insns (retail's exact size) from the body below; the long note above is current and was not re-opened.
+// CORRECTION to the arithmetic the earlier rounds quote for residual (a): the sort key is floor_log2(refs)*refs/live_length with NO size term, read this round off cc1's own dumps of THIS body (2.6.0 -O2 -G8: -da -dl -dg, greg/lreg in the container):
+//   ;; 20 regs to allocate: 76 74 123 179 87 82 81 77 83 73 84 131 80 75 71 72 86 129 120 78
+//   ;; Register dispositions: 73 in 4  74 in 2  75 in 30  76 in 16  77 in 19  80 in 23
+//   ;;                        81 in 18  82 in 3  83 in 20  84 in 21  85 in 2  87 in 17
+// i.e. pItemId(87) = 2*5/18 = 0.556 and refresh(81) = 4*17/144 = 0.472, processed 5th and 7th with 82 (3/6 = 0.500) between them. So the mirror is a 17.8% gap, NOT the "4.7x" the earlier notes quote (that figure dropped the log term), and the exact thresholds are pItemId live 18 -> 22 insns or refresh live 144 -> 122. Both are pinned by retail's own stream: pItemId's def is the case-4 preheader addu (retail 16BB4) and its use is the call's `lbu a2,0(s2)` (16BD8), and refresh is born in the flags test and dies at 16C3C. Every other slot of the hand-out is already retail's (76 -> $s0, result $s3, slot $s4, active $s5, fp $fp), so one pair is the whole residual, which is lever a-pair-flip-needs-two-more-refs-on-the-losing-side's "when the arithmetic says no, park" case.
+// Residuals (b) the itemIDs clear operand order and (c) the two sunk `move`s ride on (a) and stay closed (levers k-gcc-26-folds-symbol-plus and h-sched2-is-on-so-order-is-the-schedulers). No permuter run (below 99%). Do not re-brief.
 /*
 u8 func_801DB920(s32 arg0, s32 arg1) {
     MenuShopItem* pItem;
@@ -408,6 +415,8 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DB920);
+
+
 
 
 
