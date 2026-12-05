@@ -1638,6 +1638,11 @@ typedef struct {
 // from R566/R575/R615/R641/R642; the only instruction still against us is the surplus
 // lh v0,82(sp) reload of delta.vy after ratan2, where retail narrows the value it kept in
 // s0 out of a bnez delay slot. No new spelling tried this round beyond R641 (D)/(E).
+// R693: re-measured LIVE 97.16% / 1436 / 359 (retail 1432 / 358), unchanged from R566/R575/R615/R641/R642/R663. Three new measured negatives this round, and one new lead worth reading before the next attempt:
+// (A) 's32 dy' SImode carrier for the delta.vy difference ('dy = ...; delta.vy = dy;' then '... - (s16)dy - 0x800'): 95.64% / 1448 bytes / 362 insns. What it PROVES is useful: in this spelling the g_FieldActors base pointer DOES take retail's $a1 (all three chains read addu v0,v0,a1) and the only things left are dy's register (it gets callee-saved $s7, pushing actorIndex to $s8 = +1 saved word = +4 bytes) and the two rotation loads, which narrow from retail's lhu to lh because cc1 propagates the s16 truncation into the operands. So the residual is one allocno, not the index chain.
+// (B) 'u32 dy' with the same (s16) cast: BYTE-IDENTICAL to (A) (1448 / 362 / 95.64), and 'register s32 dy' is byte-identical again - so the carrier's signedness and the register keyword do not move that hand-out.
+// (C) 'pTracked = &g_FieldActors[pActor->canInteract];' with pTracked->rotation.x/y/z instead of base + index: 90.58% / 1340 bytes / 335 insns - gcc folds the index chain into the address (lhu v0,80(a0), no addu chain), so the base + g_FieldActors[i] form is load-bearing.
+// Reading of retail that (A) supports: retail's 'sh a0,82(sp)' followed by a later 'sll a0,a0,0x10' is store-to-load forwarding of the SImode difference into the (s16) form of the angle, i.e. retail's source is probably the base form and its build simply KEPT the value in caller-saved $a0; my base build instead gives $a0 to the g_FieldActors base and reloads with 'lh v0,82(sp)'. So the next attempt should target the BASE pointer's register, not the dy spelling - anything that makes the base take $a1 in the base (no-dy) body closes both the extra reload and the a0/a1 residual.
 /*
 void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     IVEC3 moveVec;
@@ -1770,6 +1775,8 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80082620);
+
+
 
 
 
