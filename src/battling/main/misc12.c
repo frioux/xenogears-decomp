@@ -547,6 +547,9 @@ extern int g_SpuChannelMaskReload __asm__("g_SpuChannelMask");
 // kept the 98.14% body. Confirms round 641's conclusion from a second direction: the only way to the 8 bytes
 // is a dead read of g_SpuChannelMask that cc1 will not delete, and every such spelling (volatile alias,
 // pointer local, seed) either costs a third instruction for the address or forces a live callee-saved value.
+// Also screened this round on the round-693 body: gcc-2.6.0-psx -O2 -G0 scores 98.14, identical to the unit's
+// own flags, so this function is not a preset-split candidate (round 610 measured the same identity on the
+// older 96.84% body, and cdk -G0 was already 47.91). The 8 bytes are a source wall, not a compiler one.
 /*
 void func_80088E90(void) {
     DISPENV disp;
