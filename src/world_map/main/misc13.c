@@ -403,7 +403,7 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80092DF8);
 // (same 118 instructions) by putting the 0xFFFFFF mask in $a3 where retail has $a1, and
 // the macro's addr:24 bitfield write is what materialises that mask before the
 // g_WorldMapRenderContext load. Do not expand it.
-s32 func_80092FD8(s32 index) {
+s32 WorldMapUpdateMode4AreaNameString(s32 index) {
     WorldMapMenuSlot* pSlot;
 
     pSlot = (WorldMapMenuSlot*)(g_WorldMapSlots + index * sizeof(WorldMapMenuSlot));
