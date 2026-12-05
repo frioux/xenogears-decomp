@@ -1383,6 +1383,11 @@ void BattleRenderActorStatDigits(s32 slot, u8 arg1) {
 // column-major vs row-major, volatile globals, the mid-chain [2]/[3] stores moved
 // into the final sb block.
 //
+// ROUND 676: 90.49% / 1100 bytes / 275 insns against retail's 1096 / 274 (best ever for this function; the old row-major park was 86.50 / 1036 / 259).
+// THE STORE DELETION IS CLOSED: declaring the FIRST store of each digit pair as a VOLATILE CAST lvalue ('*(volatile u16 *)&D_800D2D38 = value;', the LAST store of each group plain, per the round-676 volatile-store lever) keeps ALL EIGHT mid-chain stores (sh 2D38 x2, sh 2FE0 x2, sw 3018 x4 - grep the .s; cse deletes 5 of them without it, which is what the 86.50 body lost). cc1_probe on a stripped chain proved the mechanism: plain pair = 1 store, volatile-cast pair = 2 stores with no reload, read-back pair = 2 stores PLUS 2 reloads (retail has none), pointer store = 1, __asm__ alias = 2.
+// Measured this round and DEAD: all EIGHT stores volatile-cast (keeps the stores but 77.24% / 1068 / 267, frame 0, no callee-saved at all - the volatile lvalues wreck the allocator, which is why the 'last store plain' half of the lever matters).
+// THE RESIDUAL NOW: +1 instruction / +4 bytes. Retail holds 0x51EB851F in s0, 0x66666667 in s1 and 0xFF in s2 (a 0x10 frame saving three), formed on both edges of the ratio ladder's branches; this body keeps them in caller-saved t-registers and the frame stays smaller. Also open: retail re-forms the sll/sra sign-extension pair around each digit before the sb block.
+// Preset re-screened: cdk 50.30, 2.7.2 drops matched neighbours, so the unit stays 2.6.0.
 /*
 s32 func_80072F38(s32 slot, u8 arg1) {
     s16 hp;
@@ -1435,7 +1440,7 @@ s32 func_80072F38(s32 slot, u8 arg1) {
     value = D_800D2D38;
     hpDigit0 = value / 100;
     value = value - hpDigit0 * 100;
-    D_800D2D38 = value;
+    *(volatile u16 *)&D_800D2D38 = value;
     hpDigit1 = value / 10;
     value = value - hpDigit1 * 10;
     D_800D2D38 = value;
@@ -1443,7 +1448,7 @@ s32 func_80072F38(s32 slot, u8 arg1) {
     maxValue = D_800D2FE0;
     maxHpDigit0 = maxValue / 100;
     maxValue = maxValue - maxHpDigit0 * 100;
-    D_800D2FE0 = maxValue;
+    *(volatile u16 *)&D_800D2FE0 = maxValue;
     maxHpDigit1 = maxValue / 10;
     maxValue = maxValue - maxHpDigit1 * 10;
     D_800D2FE0 = maxValue;
@@ -1451,13 +1456,13 @@ s32 func_80072F38(s32 slot, u8 arg1) {
     scaledValue = D_800D3018;
     scaledDigit0 = scaledValue / 10000;
     scaledValue = scaledValue - scaledDigit0 * 10000;
-    D_800D3018 = scaledValue;
+    *(volatile s32 *)&D_800D3018 = scaledValue;
     scaledDigit1 = scaledValue / 1000;
     scaledValue = scaledValue - scaledDigit1 * 1000;
-    D_800D3018 = scaledValue;
+    *(volatile s32 *)&D_800D3018 = scaledValue;
     scaledDigit2 = scaledValue / 100;
     scaledValue = scaledValue - scaledDigit2 * 100;
-    D_800D3018 = scaledValue;
+    *(volatile s32 *)&D_800D3018 = scaledValue;
     scaledDigit3 = scaledValue / 10;
     scaledValue = scaledValue - scaledDigit3 * 10;
     D_800D3018 = scaledValue;
@@ -1498,6 +1503,8 @@ s32 func_80072F38(s32 slot, u8 arg1) {
     return result;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80072F38);
+
+
 
 
 void BattleRenderActorValueDigits(s32 slot) {
