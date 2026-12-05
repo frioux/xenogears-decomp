@@ -977,6 +977,14 @@ extern u16 D_800D3360;
 // (`lui $21,%hi(g_BattleSlotVectors)` then `addiu $22,$21,%lo(...)`) with the +0 load written
 // `lhu $3,%lo(g_BattleSlotVectors)($21)`, and that cc1 has no -mno-split-addresses (it answers
 // "Invalid option `no-split-addresses'"), so retail's one-register base cannot be had there either.
+// ROUND 690 (r690-b25 lane): un-parked, re-measured 96.47% / 612 bytes / 153 insns against retail 604 / 151 and read the WHOLE
+// diff: the residual is still exactly the two A.vy (+2) sites, and the compiled object shows why in one glance - the
+// offset-0 sites DO use the live la'd base (lhu v1,0(s6), lhu v0,0(s6)) while each +2 site gets its own fresh
+// lui v0,%hi(g_BattleSlotVectors) + lh/lhu v0,2(v0) pair (one extra instruction each, +4 bytes per site). That is
+// precisely the construct lever a-nonzero-field-offset-off-a-symbol-never-uses-the-base-register records as closed
+// under 2.6.0/2.7.2 (expand-time fold, escape-to-a-call the only leak and it costs an addiu), so no new spelling was
+// spent on it. Byte-neutral rows that remain and need no work: andi v0,v0,0xffff for retail's sll v0,v0,0x10 (the u16
+// return type this TU gives BattleIsPointWithinBounds) and sll v0,s3,0x10 for retail's sll v0,v0,0x10. Body kept as-is.
 /*
 s16 func_800B0B14(s32 index) {
     u8 work[0x10];
@@ -1022,6 +1030,8 @@ s16 func_800B0B14(s32 index) {
     return vec[1];
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc25", func_800B0B14);
+
+
 
 
 
