@@ -4490,66 +4490,11 @@ void LibGearPlayAnimationScript(Model* pModel, Temp7* pEntry, s32 arg2) {
     }
 }
 
-// Returns a sound-bank base id (record field 0x14) selected by `type`, or 2 for
-// an unknown type. Best 94.07% (104 bytes against retail's 108, 26 insns of 27).
-// ONE residual, named: retail's entry `bnez $a1` delay slot is a `nop`; this build
-// steals the next block's `li v0,1` into it, so the body is 4 bytes short.
-// The structure is settled and is what the 94.07 is measured on: retail's block
-// order is [arm 0, `goto` tail][test type != 1, beq arm 1][test type == 2, bne
-// exit][arm 2 pointer loads][shared tail: lhu // 0x14, sll 16, j epilogue][arm 1
-// pointer loads, its own tail copy][jr ra], i.e. arm 1's body is emitted last and
-// its tail is a SECOND copy of the shared one. The load-bearing part is that the
-// two copies must be RTL-unequal: with both written as `pBank->angle << 16`
-// jump.c merges all three copies into the last block (71.67% / 88 bytes /
-// 22 insns), and the `goto` label that puts the shared tail between the arms does
-// not stop it. Reading arm 1's field through a volatile u16 pointer keeps them
-// apart and is what reaches 94.07; that spelling is a PROBE, not shippable source
-// - a realistic spelling that keeps the tails unequal was not found. Earlier
-// rounds, all at 71.67 / 88 bytes unless noted: three separate returns in an 0,1,2
-// chain 61.93; one pTexture local with a single return in 0,2,1 order 64.59 (wrong
-// test order too); `if (type != 0) { nested }` 0.00 at 96; the same nested form
-// 0,1,2 54.41; a `switch` on type 19.74; arm 0 as a full-expression return with a
-// pTexture local for arms 1/2 and an `else return 2;` 61.93; arm 1 as a
-// full-expression return 61.93; & 0xFFFF, * 0x10000, (x << 8) << 8, a u32 id
-// local and a u16* alias all fold to the same body. Preset legs closed this round
-// on the 94.07 body: gcc-2.7.2-cdk -O2 -G0 also 94.07, so the missing nop is not
-// a compiler version. A return-type lever does not apply: the function already
-// returns s32 and every arm sets v0. Round 641 re-measured the park at 94.07 and
-// ran the permuter on it (4 min, 2245 iterations, base=162 best=162: no edit of
-// the body moves it), so the residual is not a spelling of these statements. It
-// is reorg's eager delay-slot fill: the entry `bnez $a1` takes the leading
-// `li v0,1` of its own only-successor target block, which is legal and deletes
-// the instruction; retail's target block keeps it and leaves the slot a `nop`,
-// i.e. retail's fill was refused for an RTL reason this body does not reproduce.
-// A short-circuit barrier before the compare cannot express it (a statement
-// expression is not C89 here: cc1 exit 33), and reorg fills a TAKEN branch only
-// from the target, never from arm 0's fall-through `lui`, so the two spellings
-// differ by exactly that one instruction and 4 bytes. Round 663 re-measured the
-// 94.07 and tried the twin's own body: BattleGetSoundBankId's four bare
-// `if (type == N) return ...->angle << 16;` chain with the fourth arm replaced by
-// `return 2` is 61.93% / 88 bytes / 22 insns, because in THIS unit gcc cross-jumps
-// all three tails into one (the twin's retail keeps its fourth arm's copy apart
-// only because that arm loads a different global), so the twin form does not
-// transfer; arm 0 as a full-expression return (cross-jumping its tail onto arm
-// 2's) is 84.26% / 112 bytes, and a u32 return type is byte-identical to the s32
-// park.
-/*
-s32 func_801E5CD8(Model* pModel, s32 type) {
-    Temp8* pBank;
-
-    if (type == 0) {
-        return g_BattleSoundBankMain->angle << 16;
-    } else if (type != 1) {
-        if (type == 2) {
-            pBank = ((Temp8*)pModel->pSoundBank2)->pStartPixels;
-            return pBank->angle << 16;
-        }
-    } else {
-        pBank = ((Temp8*)pModel->pSoundBank1)->pStartPixels;
-        return pBank->angle << 16;
-    }
-}
-*/
+// Returns the SEDS base id (record field 0x14) of the sound bank `type` selects, 0
+// being the global main bank. There is NO default return: retail's `li v0,2` for the
+// last compare is what an unknown type returns, and adding `return 2;` both shifts
+// this arm order (the type == 1 arm must be the else, so its body is emitted last)
+// and lets cc1 fill the unknown-type branch's delay slot with arm 2's pointer load.
 s32 func_801E5CD8(Model* pModel, s32 type) {
     Temp8* pBank;
 
