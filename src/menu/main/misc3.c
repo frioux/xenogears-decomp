@@ -2538,6 +2538,12 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBD90);
 // memcpy vs a byte copy, the shared-exit rebuild before erase.
 // NOT TRIED: the permuter (81.5% is far below its floor); the exact source of the
 // extra live value above.
+// PARKED 83.71% (best). Retail is 3028 bytes / 757 insns; this body is 2992 / 748, so it is 9 instructions SHORT (the older notes below that say 'retail 2960 bytes' are stale: the stub .s spans 0x76D8..0x82AC = 3028 bytes).
+// Frame 0x530, the saved set (ra,$fp,s0-s7) and every stack slot match retail: otherPath 0x10, ownPath 0x50, readPath 0x58, tempPath 0x98 ($fp = pTempName), otherPrefix 0xD8, block 0xE0, headerBlock 0x2E0, ownCard 0x4E0, ready 0x4E8, result 0x4F0, chunkMissing 0x4F8.
+// RESIDUAL: 'ok' is spilled to 0x500 (6 sb + 6 lbu) where retail keeps it in $s7 (andi $v0,$s7,0xFF), so otherCard lands in $s5 against retail's $s4 and every later register is shifted; that spill alone is +12 bytes, so ~15 instructions are also missing somewhere.
+// CLOSED THIS ROUND (+2.14%): (1) ownCard takes literal 0/1 in the two prefix arms - retail never stores the selectedSlot/10 quotient, the first division is only 'otherCard = (selectedSlot / MENU_CARD_SLOT_COUNT) == 0;'; (2) the prefix copy is memcpy(&x, &g_MenuCardPathPrefixN, 6), this file's own idiom (lw+lh+sw+sh) - a struct assignment reads 8 bytes (lw+lw+sw+sw); (3) u8 block[0x200] must be declared BEFORE u8 headerBlock[0x200]; (4) the arms are spelled 'if (otherCard != 0) {prefix0, ownCard=0} else {prefix1, ownCard=1}' so retail's fall-through is the otherCard!=0 arm; (5) 'repeat = 1;' is the FIRST initialisation, before chunkMissing/ready/result.
+// ALSO SEEN: the tail's chunkMissing test has the opposite polarity in retail (its delay slot holds 0xAC and jumps over the 0x44 line) - flipping those if arms not tried.
+// NOT TRIED: where the 9 missing instructions are; any type or declaration-order change that gets 'ok' into $s7; the permuter (83.7% is below its floor while structure is still moving).
 /*
 u_char func_801CC6D8(void) {
     char otherPath[0x40];
@@ -2545,8 +2551,8 @@ u_char func_801CC6D8(void) {
     char ownPath[0x40];
     char tempPath[0x40];
     MenuCardPrefix ownPrefix;
-    u8 headerBlock[0x200];
     u8 block[0x200];
+    u8 headerBlock[0x200];
     s32 ownCard;
     s32 otherCard;
     u_char ready;
@@ -2567,12 +2573,12 @@ u_char func_801CC6D8(void) {
     s32 i;
     char *pTempName;
 
+    repeat = 1;
     chunkMissing = 0;
     ready = 1;
     result = 0;
     MenuResetSlotSelection();
     pTempName = tempPath;
-    repeat = 1;
     while (repeat) {
         if (func_801C93A8() & 0xFF) {
             result = 1;
@@ -2600,8 +2606,7 @@ u_char func_801CC6D8(void) {
         case 1:
             g_Menu->pCursors->shouldUpdatePosition[0] = 0;
             g_Menu->menuUnk2->cardPollMode = 0;
-            ownCard = g_Menu->menuUnk2->selectedSlot / MENU_CARD_SLOT_COUNT;
-            otherCard = ownCard == 0;
+            otherCard = (g_Menu->menuUnk2->selectedSlot / MENU_CARD_SLOT_COUNT) == 0;
             ok = 1;
             if (otherCard == 0) {
                 textId = 0x47;
@@ -2640,12 +2645,14 @@ u_char func_801CC6D8(void) {
             }
             if (ok) {
                 otherCard = (g_Menu->menuUnk2->selectedSlot / MENU_CARD_SLOT_COUNT) == 0;
-                if (otherCard == 0) {
-                    ownPrefix = g_MenuCardPathPrefix0;
-                    otherPrefix = g_MenuCardPathPrefix1;
+                if (otherCard != 0) {
+                    memcpy(&ownPrefix, &g_MenuCardPathPrefix0, 6);
+                    memcpy(&otherPrefix, &g_MenuCardPathPrefix1, 6);
+                    ownCard = 0;
                 } else {
-                    ownPrefix = g_MenuCardPathPrefix1;
-                    otherPrefix = g_MenuCardPathPrefix0;
+                    memcpy(&ownPrefix, &g_MenuCardPathPrefix1, 6);
+                    memcpy(&otherPrefix, &g_MenuCardPathPrefix0, 6);
+                    ownCard = 1;
                 }
                 if (g_Menu->menuUnk2->cardErrorCodes[otherCard] == -2) {
                     if (MenuWaitForCardStatusChange(otherCard) != 0) {
