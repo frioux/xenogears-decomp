@@ -1262,6 +1262,9 @@ void BattleAddPrimListToOT(POLY_FT4 *pPrim, s32 count, s32 primStart) {
 //    block and only a reorder of the latch could stop it, which no source shape reaches (a use of the
 //    counter in the last store's address is what strength-reduces the loop). PARK, do not re-brief.
 // ROUND 689 re-measure: 95.62% / 348 bytes / 87 insns against retail's 356 / 89 (expected/asm header) - TWO instructions short, not one: retail keeps a nop in BOTH the last chain's 'lw g_BattlePrimStartIndex' load-delay slot and the 'bnez' slot, and this body fills both (addiu s2,s2,1 / sb zero,6). One mechanism produces both rows, as the reorg.c steal model predicts: reorg may steal a later block insn into a non-jump delay slot only when nothing between the load and it mentions the loaded register, so the loop increment is eligible here and its removal from the block tail is what makes the b0 'sb' the 'bnez' slot candidate. A spelling that blocks the steal must reference the loop counter between the load and the increment, and every such spelling is the strength-reduction family already measured dead (inline i*2 88.36, i*2+g 89.10, prim = i + i for the last store subsumed by those). No new spelling tried this round; note stays honest.
+// ROUND 710: the pre-increment loop shape ('i = first; if (i < last) { do { ... } while (++i < last); }')
+// is BYTE-IDENTICAL to the for-loop body below (95.62% / 348 bytes / 87 insns), so the loop SPELLING does
+// not decide where the increment lands - both reorg steals stand whatever the counter's shape.
 /*
 void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
     s32 i;
@@ -1406,6 +1409,10 @@ void BattleRenderActorStatDigits(s32 slot, u8 arg1) {
 // The 0xFF of the three zero-suppression loops must be a LITERAL in each loop (no 'u8 blank' local): that alone took it from 90.49 / 1100 / 275 to 91.62, because cse then hoists ONE copy into s2 for the first loop and re-forms 0xFF in a1 for the other two, exactly as retail does.
 // Measured dead on the same body: 'u8 blank = 0xFF' assigned before the sb block = 90.49 / 1100 / 275; assigned at the top = 89.55 / 1100 / 275 (materialisation moves to the prologue).
 // RESIDUAL: retail keeps 0x51EB851F in s0, 0x66666667 in s1, 0xFF in s2 and the shade mode in t9; this body keeps the mode in s1, so local_alloc only has s0 for the 0x66666667 magic and 0x51EB851F falls to t7 (re-formed twice, plus one 'move'). Read off a -da -dl -dg dump of this cc1 (build/src/battle/main/misc1.c.i.lreg/.greg): the mode is global allocno 89, 6 refs over 209 insns = 0.057, 21st of 22 in the hand-out and the 0xFF allocno 22nd, yet the mode still takes s1; the two magics are block-17 locals (172: 4 refs / 98 insns) that get s0/s1 only when global_alloc leaves them free. Demoting the mode below the 0xFF allocno needs its quotient at ~3 refs (0.014) or a live range it does not have, and both are pinned by retail's own stream. Preset re-screened earlier: cdk 50.30, 2.7.2 drops matched neighbours, so the unit stays 2.6.0.
+// ROUND 710: writing the two volatile mid-chain stores as EMBEDDED ASSIGNMENTS
+// ('*(volatile u16 *)&D_800D2D38 = value = value - hpDigit0 * 100;', likewise D_800D2FE0) is BYTE-IDENTICAL
+// to the body below (91.62% / 1104 / 276) - the two 'move t8' copies that make the body 2 insns long survive
+// it, so they are not a statement-shape question.
 /*
 s32 func_80072F38(s32 slot, u8 arg1) {
     s16 hp;
