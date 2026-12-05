@@ -1115,6 +1115,8 @@ void BattleBuildSlotGaugePrims(void) {
 //     the for-clause into a statement above it (`actorOff = flagsOff = 0;` then `for (slot = 0; ...)`) = 95.46
 //     / 136 lines, so the in-clause order flagsOff, actorOff stays the best. No new best; residual unchanged:
 //     the qsort-tie hand-out read in 522(3)/601(c).
+// PARKED 96.31% / 2784 bytes / 696 insns (= retail's exact size), 90 differing lines. Only THREE constructs left, all scheduler placement (identical instruction multiset) - see the notes above and the ROUND note below the stub.
+// PARKED 96.33% / 2784 bytes / 696 insns (= retail's exact size), 88 differing lines. Only THREE constructs left, all scheduler placement (identical instruction multiset) - see the ROUND 704b2 note below the stub for what was measured.
 /*
 void func_80075938(void) {
     s32 slot;
@@ -1126,7 +1128,9 @@ void func_80075938(void) {
 
     BattleBuildSlotGaugePrims();
     g_BattleDisplayState->unk82 = 0;
-    for (slot = 0, flagsOff = 0, actorOff = 0; slot < 3; slot++, actorOff += 0x1C, flagsOff += 8) {
+    for (slot = 0; slot < 3; slot++) {
+        actorOff = slot * 0x1C;
+        flagsOff = slot * 8;
         if (g_BattleSlotActorIds[actorOff] != BATTLE_SLOT_CHARACTER_NONE) {
             if (width[slot] < 0) {
                 width[slot] = 0;
@@ -1186,7 +1190,8 @@ void func_80075938(void) {
                 }
                 *(volatile u16 *)&((POLY_GT4 *)((u32)g_BattleGraphicsWork + 0x5A0))
                      [slot * 2 + g_BattlePrimStartIndexVolatile].clut = clut;
-                g_BattleDisplayState->panelActive[slot] = 1;
+                pState = g_BattleDisplayState;
+                pState->panelActive[slot] = 1;
             } else {
                 width[slot] = (100 - g_BattleSlotCountdownTimers[slot]) * 5600 / 10000;
                 if (g_BattleSlotFlags[flagsOff] != 0 && g_BattleActorCharIds[slot] != 7) {
@@ -1246,6 +1251,37 @@ void func_80075938(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80075938);
+
+
+
+// ROUND 704b2 (redo lane): 95.47 -> 96.33% / 2784 bytes / 696 insns (retail's exact size), 134 -> 88
+// differing lines. **THE GIV LEVER, and it retires the "allocator/qsort wall" reading above.** Writing
+// the two byte offsets as STATEMENTS at the top of the body instead of as for-clause IVs:
+//     for (slot = 0; slot < 3; slot++) { actorOff = slot * 0x1C; flagsOff = slot * 8; ...
+// makes loop.c strength-reduce BOTH products, so their init copies are emitted at the END of the
+// preheader (`move t6,zero` / `move t5,zero`, exactly retail's positions 20 and 23) instead of at
+// source position 2. With that one change the whole 33-instruction preheader AND the 8-IV loop bottom
+// (addiu t2,368 / t4,2 / a3,2 / t3,96 / t7,2 / t6,28 / t1,1 / t5,8 in the bnez slot) are now
+// byte-identical to retail, and the register hand-out that rounds 522/583/601/660/680 called a
+// priority-tie/qsort wall is identical too (0x1A $s0, 0x1E $s1, 0xC $s2, flagsOff $t5, actorOff $t6,
+// pLimit $t7, magic $t8). So "cc1 2.6.0 will not strength-reduce slot * 0x1C" (round 476, note above)
+// is true only while the product is written INLINE in the subscript.
+// WHAT IS LEFT: three constructs, all SCHEDULER placement at retail's instruction count and multiset.
+// (1) arm A: retail stores width[slot] before loading g_BattlePrimStartIndex and builds the poly index
+//     below the mult/mfhi chain; this body fills the mult latency hole with that load (so the index
+//     register is $a0 here, $v0 there). `do { } while (0);` between the width store and the first prim
+//     store MEASURED DEAD: 697 insns / 177 lines / 94.22 - barriers cost code in this body (same as the
+//     round-660(b) arm-B barrier), so do not re-try them.
+// (2) arm A: retail hoists the g_BattleDisplayState load for `panelActive[slot] = 1` above the clut
+//     index chain ($a0 + early `addu a0,a0,t1`); this body emits it after the volatile clut store ($v0).
+// (3) arm B: retail adds the panel quad's +6 to the prim INDEX (`addiu v1,v1,6`, then displacement
+//     0x5AE); gcc folds the 6*0x34 into the displacement (0x6E6). MEASURED DEAD: `s32 panelSlot =
+//     6 + g_BattlePrimStartIndexVolatile;` makes gcc hoist the whole index chain out of the loop and
+//     collapses the function to 569 insns / 76.71 - never spell it with a local.
+// (4) cosmetic leftovers: the texture-byte pair is $a0/$v0 swapped twice, and one reorg row
+//     (`sll a2,t1,0x2` in the beqz slot vs `li v0,0x7`).
+
+
 
 
 
