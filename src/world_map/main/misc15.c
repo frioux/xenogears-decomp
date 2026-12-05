@@ -437,6 +437,15 @@ extern s16 D_8009C818;
 // `lui a0,0x1F80 / ori a0,a0,0x48` hoisted 68 instructions before the ApplyMatrix jal (a0
 // live across the nine loads), which needs that jal's block to start after the third
 // VectorNormal; the same body also fixes the three input `lh` pairs' order.
+// ROUND 692 - re-measured live at 96.17% / 508 / 127 and the lever file agrees this is a
+// park: levers.md `a-constant-call-argument-cannot-be-given-an-early-live-range` (round
+// 643) and its round-681 addendum name this exact function and close the multi-ref escape.
+// Two more measured dead this round: (1) the realistic nine-load order (m0..m8 address
+// order) with NO barrier is 83.39% / 504 / 126 (the a0 pair lands right and sched2 hoists
+// the negate group into the loads, taking t4/t5 as temps); (2) forcing retail's input `lh`
+// order with a source temp (`d = p->x; pDelta->vx = p->targetX - d;` x3) is byte-identical
+// at 96.17 - cc1/cp emits p->targetX first regardless, so that 6-line residue is not
+// source-reachable either.
 /*
 void func_80097244(Misc15Frame *p) {
     MATRIX *pMtx;
@@ -493,6 +502,8 @@ void func_80097244(Misc15Frame *p) {
     TransMatrix(pMtx, (VECTOR *)0x1F800000);
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc15", func_80097244);
+
+
 
 
 
