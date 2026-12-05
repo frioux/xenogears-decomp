@@ -658,8 +658,20 @@ void WorldMapClearGroupEntryFlag(s32 groupIndex) {
 // DO NOT CONVERT: 452 against retail's 456 cannot link. WorldMapEmitSpriteTrailEntries also ENDS WITH A CALL
 // to this function, so a conversion is a caller-shortening hazard and would have to be proved with
 // check_bin.sh world_map.
+// ROUND 690 (second redo lane): re-measured 94.29 / 452 / 113 and then CLOSED THE FRAME GAP: retail's
+// `addiu sp,-0x10 / sw s0,8(sp)` is `vars= 8`, not outgoing args, and an UNUSED 8-byte aggregate local
+// (`SVECTOR unusedVec;` below) reproduces it exactly - 94.32 / 452 / 113 with the prologue, the epilogue
+// and every other line unchanged. cc1_probe.sh on this unit (`.frame $sp,24 # vars=0, regs=1/0, args=16`
+// for a function whose only call takes ONE argument) shows cc1 reserves the 16-byte argument home area
+// for any call at all, so the 8 bytes under retail's save cannot be an argument area: the inlined-call
+// reading recorded in tools/rounds/levers.md is measured wrong, an unused aggregate local is the cause.
+// The sra still does not appear: a dead second use of the extended value (`flags = count;` at the arm's
+// end, the mechanism that would inhibit combine's fold and then be removed by flow) is deleted before
+// combine and changes nothing. Residual is now exactly ONE instruction - the `sra a1,v0,0x10` - plus
+// register naming, and 452 cannot link, so this stays a park.
 /*
 void func_80089580(void) {
+    SVECTOR unusedVec; // unused: reproduces retail's 8-byte frame slot
     WorldMapTrailEntry* pEntry;
     WorldMapSprite* pSprite;
     s32 i;
@@ -680,7 +692,9 @@ void func_80089580(void) {
     for (i = WORLD_MAP_TRAIL_ENTRY_COUNT - 1; i != -1; i--) {
         flags = pEntry->trailFlags.flags;
         if ((flags >> 16) != 0) {
-            if ((s16)flags > 0) {
+            s32 count = (s16)flags;
+
+            if (count > 0) {
                 x = pEntry->x;
                 y = pEntry->y;
                 z = pEntry->z;
@@ -738,6 +752,7 @@ void func_80089580(void) {
 }
 */
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_80089580);
+
 
 
 
