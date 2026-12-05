@@ -825,6 +825,7 @@ typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 //      plus the build.ninja cc_flags) with -da -dl -dg -dumpbase <name>; .greg has the hand-out list
 //      and dispositions (16=$s0 .. 23=$s7), .lreg the per-allocno refs/insns/bytes.
 //
+// r696-b35 park lane: BEST 88.24% / 3652 bytes / 913 insns against retail's 3708 / 927, 757 differing lines (was 87.47 / 3656 / 914 / 778). THREE MEASURED FINDINGS, all kept. (a) 0xCA's Factory-offset is a TERNARY IN THE CALL, not an if/else into the shared offset local: 'BattleStartScreenFade(pBuffer[3] >> 1, pBuffer[4] != 0 ? pBuffer[4] - 1 : BattleGetActorFlag41(), ...)' gives retail's 'bnez v0 / addiu v0,v0,-1 (delay slot) / jal / move a1,v0' - the branch target IS the move, so both paths land in a1 and the extra 'move a1,a2' the if/else needed is gone: 87.47 -> 87.59, 3656 -> 3652 bytes. (b) and (c) 0x97 AND 0x9D READ THE POSITION THROUGH THE WORD, NOT THE s16 xWhole FIELD: 'pointA[0] = pSpriteData->position.x >> 16;' and 'g_BattleSlotVectors.vx = pSpriteData->position.x >> 16;' give retail's 'lh v1,2(s2)' (lever e-narrow-load-vs-shift-then-narrow: cc1 folds word >> 16 + narrowing store into lh; the BattleFixed16Vector.xWhole halfword read always emits lhu, and the 0x9D/0x97 lh-vs-lhu row the last four lanes carried was this, not gcc narrowing as the old notes claimed). 87.59 -> 87.77 (0x97, 4 rows) then 88.24 (0x9D, 6 rows). MEASURED DEAD, reverted: giving 0xE3 its own typed expression '((SpriteData *)pSpriteData->pTargetEntitySprite)->flags_0xAC.bytes[3] = BATTLE_ANIM_ID_DEFAULT; func_80023538((SpriteData *)pSpriteData->pTargetEntitySprite, ...)' instead of the shared pTarget local is BYTE-IDENTICAL to the local (87.59 / 3652 / 913), so the 0xE3 arm's 'move a0,s0' is the shared-pTarget allocno, not a cast the arm can drop. WHAT IS LEFT is the old list minus the lh rows: the s5/s6 swap of code/frames (still not ref-count driven), 0xCA/0xCB's pBuffer coalescing onto s1 (retail's 'addu s0,s1,v0' plus 'lb s0,1(s1)' - retail keeps the word temp AND pBuffer in callee-saved s0 while ours uses v0/v1 then s1, a local-alloc preference, not liveness: retail's s1 is dead at the addu too), and the 13-instruction / 56-byte deficit. PARKED.
 /*
 void func_800C11CC(SpriteData *pSpriteData) {
     u8 *pArgs;
@@ -899,12 +900,8 @@ animLoopScan:
             break;
         case 0xCA:
             pBuffer = (u8 *)(pArgs + SCRIPT_WORD_AT(pArgs));
-            if (pBuffer[4] != 0) {
-                offset = pBuffer[4] - 1;
-            } else {
-                offset = BattleGetActorFlag41();
-            }
-            BattleStartScreenFade(pBuffer[3] >> 1, offset, pBuffer[0], pBuffer[1], pBuffer[2]);
+            BattleStartScreenFade(pBuffer[3] >> 1, pBuffer[4] != 0 ? pBuffer[4] - 1 : BattleGetActorFlag41(),
+                                  pBuffer[0], pBuffer[1], pBuffer[2]);
             break;
         case 0xCB:
             pBuffer = (u8 *)(pArgs + SCRIPT_WORD_AT(pArgs));
@@ -928,13 +925,13 @@ animLoopScan:
         case 0x9D:
             // retail duplicates the three position copies in both arms instead of sharing one tail
             if (((pSpriteData->field_0x40 >> 13) & BATTLE_ANIM_GROUP_MASK) == BATTLE_ANIM_GROUP_A) {
-                g_BattleSlotVectors.vx = ((BattleSpriteState *)pSpriteData)->position.xWhole;
-                g_BattleSlotVectors.vy = ((BattleSpriteState *)pSpriteData)->position.yWhole;
-                g_BattleSlotVectors.vz = ((BattleSpriteState *)pSpriteData)->position.zWhole;
+                g_BattleSlotVectors.vx = pSpriteData->position.x >> 16;
+                g_BattleSlotVectors.vy = pSpriteData->position.y >> 16;
+                g_BattleSlotVectors.vz = pSpriteData->position.z >> 16;
             } else {
-                g_BattleSlotVectorsB.vx = ((BattleSpriteState *)pSpriteData)->position.xWhole;
-                g_BattleSlotVectorsB.vy = ((BattleSpriteState *)pSpriteData)->position.yWhole;
-                g_BattleSlotVectorsB.vz = ((BattleSpriteState *)pSpriteData)->position.zWhole;
+                g_BattleSlotVectorsB.vx = pSpriteData->position.x >> 16;
+                g_BattleSlotVectorsB.vy = pSpriteData->position.y >> 16;
+                g_BattleSlotVectorsB.vz = pSpriteData->position.z >> 16;
             }
             break;
         case 0x99:
@@ -990,10 +987,10 @@ animLoopScan:
                 return;
             }
             SpriteSetMoveSpeed(pSpriteData, 0);
-            pointA[0] = ((BattleSpriteState *)pSpriteData)->position.xWhole;
-            pointA[1] = ((BattleSpriteState *)pSpriteData)->position.zWhole;
-            pointB[0] = ((BattleSpriteState *)pTarget)->position.xWhole;
-            pointB[1] = ((BattleSpriteState *)pTarget)->position.zWhole;
+            pointA[0] = pSpriteData->position.x >> 16;
+            pointA[1] = pSpriteData->position.z >> 16;
+            pointB[0] = pTarget->position.x >> 16;
+            pointB[1] = pTarget->position.z >> 16;
             SpriteSetDirection(pSpriteData, SCRIPT_ANGLE(pointA, pointB));
             func_800223B0(pSpriteData, SCRIPT_ANGLE(pointA, pointB));
             SpriteSetDirection(pTarget, SCRIPT_ANGLE(pointB, pointA));
@@ -1275,19 +1272,3 @@ animLoopScan:
 animLoopDone:
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C11CC);
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
