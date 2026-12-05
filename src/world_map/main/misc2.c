@@ -598,6 +598,21 @@ void WorldMapSyncGearRideActors(void) {
 // permuter 3 min PERMUTER_BETTER only through dead code (99.04, not shippable). Preset is
 // right: try_flags 2.6.0 96.21 / 2.7.2-cdk 85.17. cc1 -da -dl -dg on this unit's flags says
 // the -dg processing order is not the hand-out order (see levers.md).
+// ROUND 670 isolates the root cause and it is ONE register: zone's. retail has zone in $v1
+// across the walk AND the in-place row shift (sll v1,v1,0x4), so $a0 is free at pDst's birth
+// (pDst -> $a0), pSrc is born only after zone dies (pSrc -> $v1, reusing it) and pEnd takes
+// $a1. Ours puts zone in $a0, which makes the whole prologue rotate: pDst -> $a1 (a0 busy),
+// pEnd -> $a0. Two bodies measured this round that buy the REST of the function but not this:
+// (a) 'zone <<= 4;' in place plus 'pSrc = (s32)g_WorldMapTileGroupData[index] + 0x200 + zone;'
+// with the pick counter still merged into zone: 95.89 / 540 / 135, pick loop exact, prologue
+// keeps the constant on the row instead of the group ('addiu v0,a0,512' vs 'addiu v0,v0,512');
+// (b) the same shift with a SEPARATE 'count' for the pick loop: 96.15 / 540 / 135 - the pick
+// loop is then instruction-identical (mfhi v1 / addiu v1,v1,1 coalesced / move a0,a1 / bgtz v1),
+// pSrc lands in $v1, and the whole residual is 'zone in $a0 instead of $v1' plus the constant's
+// operand. So the pick loop and the prologue can each be bought alone and only zone's register
+// buys both; inlining the limit global (dropping the pLimit local) changes nothing (96.15).
+// In-place shift is what makes $v1 unavailable: zone stays live across the walk into the
+// prologue, its allocno quotient drops below the limit pointer's, and it loses $v1.
 // PARKED 97.85%: copy prologue pDst/pSrc/pEnd rotation, see note above.
 /*
 s32 func_80075E7C(s32 arg0, s32 arg1) {
@@ -656,6 +671,7 @@ s32 func_80075E7C(s32 arg0, s32 arg1) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc2", func_80075E7C);
+
 
 
 
