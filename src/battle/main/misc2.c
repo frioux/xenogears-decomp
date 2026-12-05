@@ -3,6 +3,16 @@
 #include "battle/battle_work.h"
 #include "battle/actor.h"
 
+// Byte stride of one slot's record in g_BattleSlotFlags (the 8-byte BattleSlotFlag
+// records misc7 walks).
+#define BATTLE_SLOT_FLAGS_STRIDE 8
+// Packages the panel list built at gfx+0x46A0 holds; BattleAddSpriteColumnPrimLists
+// adds all of them every frame.
+#define BATTLE_PANEL_LIST_PACKAGE_COUNT 20
+// Steps a move advances per frame: BattleInitPanelMove queues this many, each adding
+// xStep / yStep to the sprite's offsets.
+#define BATTLE_MOVE_STEPS_PER_FRAME 6
+
 // The colour ramp the pulse triangles fade along: the whole word is stepped,
 // the low byte is the shade written into the triangle vertices.
 typedef union {
@@ -443,11 +453,11 @@ void BattleRenderSlotStatDigits(void) {
     s32 offset;
     s32 value;
 
-    for (i = 0, offset = 0; i < 3; i++, offset += 0x1C) {
+    for (i = 0, offset = 0; i < MAX_PARTY_MEMBERS; i++, offset += BATTLE_ACTOR_SLOT_STRIDE) {
         if (g_BattleDisplayState->slotMarks[i] != 0) {
             g_BattleDisplayState->statSpriteCount[i] = 0;
             g_BattleDisplayState->valueSpriteCount[i] = 0;
-            flagOfs = i * 8; // also what keeps retail's sll in the 0x7F test's delay slot
+            flagOfs = i * BATTLE_SLOT_FLAGS_STRIDE; // also what keeps retail's sll in the 0x7F test's delay slot
             if (g_BattleSlotActorIds[offset] != BATTLE_SLOT_CHARACTER_NONE) {
                 BattleRenderActorValueDigits(i);
                 value = func_80072F38(i, g_BattleSlotFlags[flagOfs]);
@@ -593,7 +603,8 @@ void BattleAddSpriteColumnPrimLists(void) {
         return;
     }
 
-    BattleAddPrimListToOT(g_BattleSpriteColumnWork->unk46A0, 20, g_BattleSpriteColumnWork->panelPrimStart);
+    BattleAddPrimListToOT(g_BattleSpriteColumnWork->unk46A0, BATTLE_PANEL_LIST_PACKAGE_COUNT,
+                  g_BattleSpriteColumnWork->panelPrimStart);
     BattleAddPrimListToOT(g_BattleSpriteColumnWork->unk0, g_BattleSpriteColumnWork->packageCount[0],
                   g_BattleSpriteColumnWork->primStart[15]);
     BattleAddPrimListToOT(g_BattleSpriteColumnWork->unk1720, g_BattleSpriteColumnWork->packageCount[4],
@@ -874,7 +885,7 @@ void BattleBuildSlotGaugePrims(void) {
     u8 *pGraphics;
     u8 *pSlotGraphics;
 
-    for (slot = 0; slot < 3; slot++) {
+    for (slot = 0; slot < MAX_PARTY_MEMBERS; slot++) {
         pGraphics = (u8 *)g_BattleGraphicsWork;
         pSlotGraphics = pGraphics + slot * 0x1E4;
         // 0x853D is the slot's (0x1E4 stride) status byte in the graphics work block.
@@ -1330,7 +1341,7 @@ void BattleInitPanelMove(s32 slot) {
     g_BattleDisplayState->y = 0x1C;
     offset = base + 0x48;
     g_BattleDisplayState->x = slot * 0x60 + offset;
-    if (g_BattleSlotFlags[slot * 8] != 0 && g_BattleActorCharIds[slot] != 7) {
+    if (g_BattleSlotFlags[slot * BATTLE_SLOT_FLAGS_STRIDE] != 0 && g_BattleActorCharIds[slot] != 7) {
         offset2 = *pOrigin + 0x44;
         g_BattleDisplayState->y = 0x24;
         g_BattleDisplayState->x = slot * 0x60 + offset2;
@@ -1346,7 +1357,7 @@ void BattleInitPanelMove(s32 slot) {
     divisor = pWork->yStep;
     scaled = (pWork->xStep << 8) / divisor;
     pWork->panelScale = 0x800;
-    g_BattleDisplayState->moveSteps = 6;
+    g_BattleDisplayState->moveSteps = BATTLE_MOVE_STEPS_PER_FRAME;
     pWork->yStep = 0x100;
     do { // a unit so the cluster keeps retail's place after the 0x5C pair
         pWork->xOffset = 0;
