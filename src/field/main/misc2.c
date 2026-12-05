@@ -1419,6 +1419,25 @@ typedef struct {
 // latch copy; the tail's late D_800B1E00 base) - all four are pre-regalloc insert/move decisions or
 // reorg slot fills and nothing tried in five rounds moves any of them. permute.sh still cannot parse
 // this body ('conversion to non-scalar type requested').
+// Round 672 lane (park lane): un-parked, re-measured 97.44% / 1432 bytes / 358 insns against retail's 357 - the note above is not stale and nothing on it was re-tried except item (1) below.
+// NEW MEASUREMENT THIS ROUND, and it CONTRADICTS the six-round conclusion that loop 3's copy is
+// loop.c's move_movables decision: writing loop 3 with a GOTO BACK EDGE
+// ('i = 0x15; pQuad = D_800B0FEC; ScreenOverlayQuad: FieldRenderQuad(ot, pQuad, &matProj, idx);
+// pQuad++; i++; if (i < 0x19) goto ScreenOverlayQuad;') is 96.80% / 1432 bytes / 358 insns - i.e.
+// the goto proves loop.c did NOT run (its 0x80D4 hoist is gone: 'li $4,0x80d4' and the context
+// reload now sit INSIDE the body, which retail also has) yet the 'move $5,$17' argument copy is
+// STILL in the preheader with a duplicate in the back-edge delay slot. So the copy's placement is
+// not loop.c's movable pass at all, and the goto lever (g-a-goto-back-edge-stops-loop-c-hoisting-
+// an-invariant-symbol-address) does NOT reach it. The cost of the goto form is the lost constant
+// hoist, so it is strictly worse.
+// Where that leaves the residual: the 0x80D4 hoist and the copy placement are TWO different passes.
+// Retail's loop 2 keeps the copy in the preheader+latch (as ours does for BOTH loops) and retail's
+// loop 3 keeps it in the body, so the pass that differs is the one that runs after loop.c and
+// before/inside regalloc - unmeasured candidates: reorg's thread-slot fill (retail's slot holds the
+// tail's fresh 'lui a3,0xFF0000', ours the copy) and the allocator's handling of an argument that is
+// a plain copy of a biv. A future lane should look at cc1's post-loop dumps (dbr/reorg) rather than
+// at any more loop-3 spellings: nine spellings and one preset screen have all been measured.
+// 
 /*
 void func_80074108(void) {
     MATRIX matProj; // 0x10: projection matrix, t[2] holds the screen distance
@@ -1550,6 +1569,8 @@ void func_80074108(void) {
     SetGeomScreen(g_Scene.sceneScrZ);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80074108);
+
+
 
 
 
