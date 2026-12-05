@@ -2104,6 +2104,24 @@ void MenuCreateListWindow(u_char arg0, u_char arg1) {
 // instructions we are short, i.e. residual A is downstream of B/C and no declaration can reach it.
 // Retail's ori $v0,0x5 in the bnez delay slot of the arg4 test (one 5 shared by both arms) is what
 // our single page != 5 already produces. Body stays parked.
+// ROUND 690: un-parked and re-measured 95.01% / 2768 bytes / 692 vs 706 insns - unchanged; three facts
+// added, no residual reopened, re-parked at the same body.
+//   (i) Residual D is sched2, measured not assumed: hoisting 'pDressingRoom = g_Menu->pDressingRoom;
+//       pPanelIds = (u8*)g_Menu->pEquipmentPanel;' ABOVE 'page = 5; limit = ...;' in BOTH arg3==0 arms is
+//       BYTE-IDENTICAL to the body below (95.01 / 2768 / 692, same 376 differing lines), so retail's earlier
+//       lui/lw g_Menu there is not a statement order - same verdict as round 637's move of 'refresh = 0'.
+//   (ii) The 8-insn cross-jump residual is LOCALISED to a BACKWARD thread between the two 'pages 1..4' arms:
+//       the GEAR arm ends 'lbu $2,0($19) / j $L260 / sltu $2,$2,50' and jumps back into the WEAPON 1..4
+//       arm's '$L260: bne $2,$0,$L258 / andi $2,$16,0xff' pair (build/src/menu/main/misc9.c.s lines 2991
+//       and 2845). The piece actually shared is the trailing 'sltu' + branch-to-\$L258 pair; the other 3 of the
+//       round-583 count of 8 are the arm's own 'nop'/'andi'/'j'/'li' copy, sighted the same way at the second
+//       site. Both arms' source is the same three-term AND chain, so this is jump.c extent, not a spelling
+//       (and the entry needs a runtime value, which is why the symbol+constant fold probes could not reach it).
+//   (iii) The frame's missing 8 bytes are DImode-shaped: both objects' spill sets are the same 14 slots
+//       0x30..0x9C with the same access counts (plus the arg4 word copy at 0x98), so retail's 0xA8 of locals
+//       against our 0xA0 is an 8-byte 8-ALIGNED object at 0xA0 that no instruction touches - nothing this
+//       source declares is 8 bytes and 8-aligned except a DImode temp. Unchanged from round 627.
+// Everything else in the note above stands; do not re-brief residuals (a)/(b)/(c).
 /*
 s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     RECT rect;
@@ -2330,6 +2348,8 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     return count;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DE5CC);
+
+
 
 
 
