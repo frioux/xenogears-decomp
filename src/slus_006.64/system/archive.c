@@ -1732,6 +1732,17 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B5D0);
  * ROUND 665 (family-leader lane) re-measured the body above live, with
  * ARCHIVE_READ_RETRY_MAX in place of the literal 3: unchanged at 97.47 / 736 bytes
  * / 184 insns, the same three rows and nothing else. Family stays closed; no lane.
+ *
+ * ROUND 682 (family-leader lane) re-measured the body below LIVE once more:
+ * 97.47 / 736 bytes / 184 insns, the same eight differing lines in the same three
+ * rows, so the park is accurate and not a stale object. No new spelling was
+ * measured because the one class of spelling left for row 1 is ruled out by the
+ * evidence already here: retail's `move s2,v0` survives only while the LOAD temp
+ * keeps a use besides the copy, every instruction of retail's loop head is already
+ * accounted for, and a copy with the add reading the copy is the serialized shape
+ * the two-statement spelling produces - at 183 insns / 732 bytes, four bytes short.
+ * Rows 2 and 3 stay the c-a-call-argument-constant reorg fill. FAMILY CLOSED:
+ * func_8002B2F0 and func_8002B5D0 need no further lane.
  */
 
 
