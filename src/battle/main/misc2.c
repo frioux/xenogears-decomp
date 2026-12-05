@@ -804,9 +804,28 @@ void BattleAddPrimAndRenderObject(void) {
 // order is s1,s2,s3,s0 and ours emits s3,s2,s1,s0), which no spelling measured this lane moved.
 // Tried this lane and worse: arm A reads '[0]' + '[off]' mixed (still cse-shared, 89.26); guard 'i == 0' in the goto
 // body (89.32); try_flags.sh on this body: gcc-2.7.2 -O2 -G8 = 86.97, gcc-2.7.2-cdk = 66.40, so XenoLibrary 2.6.0 stands.
+// Round r678-b2 (redo lane): 92.54 -> 98.05% / 352 bytes / 88 insns (retail 344 / 87), 9 differing lines, by ONE
+// edit the eight earlier notes never tried: the order of the prologue assignments. Retail's saves are
+// 'sw s1 / move s1,zero / sw s2 / lui-addiu s2 = g_BattlePrimBuffer / sw s3 / lui-addiu s3 = g_BattleCurOT /
+// sw s0 / move s0,zero / sw ra', i.e. the source initialised i, then pBuffer, then pOT, then off - the park had
+// 'pOT, pBuffer, i, off' and paid 17 differing lines for nothing. With 'i = 0; pBuffer = ...; pOT = ...; off = 0;'
+// the whole prologue comes out exact. (The old note's warning still holds: pOT must stay above 'off = 0'.)
+// Residual after that, all of it arm A/B: (i) the arm split tests $s0 (off) where retail tests $s1 (i) - the
+// round-523/587 notes measure every route to the 'i == 0' guard, and it is only free with 'off == 0' here;
+// (ii) arm B keeps its OWN 'andi a1,a1,0xffff' so the mask exists twice (the surplus instruction). Measured this
+// lane, all worse: 88.28 / 348 / 87 (retail's exact size and count, the merged 'andi/jal/sw' tail and the arm's
+// 'addu a0,a0,s2' in the j slot all EXACT) by giving the sixth argument a shared 'u8 dx' local - the merge needs
+// one pseudo for both arms' arg 6 - but cc1 2.6.0 then hoists both 'g_BattleTextSlotFlags[off]' loads to the TOP
+// of their arm into $t0 and the allocation rotates (22 differing lines, 'sw t0,20(sp)' in the tail);
+// 83.68 / 348 / 87 for the same body with the prim-index load made volatile to pin the load order (the
+// 'g_BattlePrimStartIndexVolatile' global this unit already has) - the chain then splits instead;
+// 88.28 for the dx body with the prim pointer in a 'POLY_FT4 *pPrim' local (identical - the load still hoists).
+// So the mask merge and the arg-6 load position are mutually exclusive in 2.6.0 and 98.05 is the wall: with the
+// exact size (352) it cannot link, and the 348-byte body is the only linkable shape measured but 10 points worse.
+// Preset: try_flags.sh on the 98.05 body, gcc-2.7.2-cdk = 71.47, so XenoLibrary 2.6.0 stands (round 587: 2.7.2 = 86.97).
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_8007500C);
 
-/* 92.54% / 352 bytes / 88 insns (retail 344 / 87), 23 differing lines.
+/* 98.05% / 352 bytes / 88 insns (retail 344 / 87), 9 differing lines.
     s32 i;
     s32 off;
     s32 x;
@@ -814,9 +833,9 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_8007500C);
     u8 *pBuffer;
     u8 **pOT;
 
-    pOT = g_BattleCurOT;
-    pBuffer = g_BattlePrimBuffer;
     i = 0;
+    pBuffer = g_BattlePrimBuffer;
+    pOT = g_BattleCurOT;
     off = 0;
 again:
     if (g_BattleTextSlotVisible[off] != 0) {
