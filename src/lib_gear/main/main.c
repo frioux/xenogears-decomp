@@ -1441,6 +1441,21 @@ typedef struct {
 // order a0,a1,a2,a3 (every secondary reload offset follows from it), and the frame is 0xB0 against
 // retail's 0xB8 with the same ten saves (the 8 bytes are unused padding above our spills - R643
 // closed the dead-local route). Below 99%, so no permuter run per the brief.
+// R697 (lib_gear lane): un-parked and RE-MEASURED live - 98.25% / 4888 bytes (retail's exact
+// size) / 1221 insns, so the R666 numbers below are not stale and the body in the park IS the
+// best known. One new fact read off this unit's own compiled .s (build/src/.../main.c.s), which
+// names the residual exactly: OUR body puts 'result' in $s6 (22 refs: 'move $22,$0' at the
+// prologue, 18 'ori $22,$22,<bit>' accumulations, 'move $2,$22' in the epilogue) and puts a
+// MOVE_BASE arm delta in $s5 ('subu $21,$3,$2; mult $21,$21' ... 'subu $4,$0,$21'), while
+// retail has 'result' in $s5 ('addu $s5,$zero,$zero', 'addu $v0,$s5,$zero') and spends $s6
+// on a SECOND pObject allocno. Our body emits ZERO 'addu $s6,$s0' copies against retail's ten,
+// and our MOVE_BASE moveX lands in $s5 where retail has it in $s3 - i.e. the whole residual is
+// one rank permutation of the same callee-saved set (s0=pObject, s1=pJoint are the same on both
+// sides; the save set and ra are identical), not a missing value. That is the 'do not reorder
+// locals to move a callee-saved hand-out' lever (all six declaration orders measured unchanged on
+// the twin body) plus the round-593 arg-home-slot appendix for the a0,a2,a3,a1 vs a0..a3 stores,
+// both already closed by measurement. Below 99%, so no permuter run per the brief; the twin
+// func_800A0838 ran one on this identical body in R666 and both candidates were dead code.
 /*
 s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
     s32 result;
@@ -1930,6 +1945,8 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
     return result;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DDBF8);
+
+
 
 
 
