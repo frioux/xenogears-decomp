@@ -1306,6 +1306,12 @@ void MenuSetUnk430PanelShading(u_char arg0) {
 // and the arg2/group tie stays unreachable, as rounds 385/451/465/478 established.
 // ROUND 652 (redo lane): un-parked and re-measured 95.96% / 1940 bytes / 485 insns vs retail's 485 / 1940, 188 differing lines - the body in the file IS the historical best, so round 581's 95.84 reading came from a stale measurement, not from a different body. Every residual line is still a callee-saved register NAME (retail refresh s1 / arg2->found s2 / group s3 / mask s4 / slot s5; ours arg2+group s1 / mask s2 / refresh s3 / slot s4 / found s5), and the temp rotation inside the arms is a knock-on.
 // Two spellings measured this round, both no-ops: (1) 's32 arg2' in the definition and the file-scope prototype (484 insns / 1936 bytes / 95.01) - the switch's mask 'andi v1,s2,0xff' disappears, so retail's arg2 really is the u_char the prototype says; (2) swapping the two inits to 'refresh = 1; mask = 1;' is score-identical (95.96 / 1940 / 188 lines) and only moves which 'li' comes first in the prologue. Neither moves the (refresh, group) pair, which is the round-478/481 quotient gap (refresh 2880 against group 3636, mask 3108 - retail hands out refresh first and mask fourth, so its REF SETS differ from any body that emits these 485 instructions). No permuter run: below the 99% threshold. Do not re-brief.
+// ROUND 672 (redo lane): un-parked and re-measured 95.96% / 1940 bytes / 485 insns vs retail's
+// 485 / 1940 with 188 differing lines, every one a callee-saved register NAME - the round-478
+// body is still the historical best and nothing here is stale. ONE new spelling measured:
+// 'group = arg2 & 0xFF;' (the explicit mask, which is what retail's 'andi s3,s2,0xff' looks like)
+// folds to the plain copy and is BYTE-IDENTICAL at 95.96 / 1940 / 188, so the arg2/group
+// coalescing is not breakable from the mask. Preset already closed by round 451's sweep.
 /*
 void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
     MenuPointerCursors* pCursors;
