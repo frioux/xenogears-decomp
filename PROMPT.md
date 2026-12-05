@@ -128,7 +128,9 @@ One worker = one clone = **one `.c` file**. A round is one long rolling launch.
 - A launch that dies in the first second touched no clone: fix the args and relaunch.
   Known causes: a second `args` wrapper, a `unit` with spaces or parentheses, a raw
   backtick in `extra`, a non-matching worker shape sent to `brief.js`, clones not yet
-  created, and `Background children require the host npm package` (pi moved to a managed
+  created,
+  `workflow args exceed 16384 bytes` (a repeated per-lane `extra` hint inflates the args: emit
+  compact JSON and keep the hint under ~350 characters - trim the hint, not the lanes), and `Background children require the host npm package` (pi moved to a managed
   install; fix with `ln -sfn ~/.pi/agent/install/releases/$(cat ~/.pi/agent/install/current-version)/node_modules/@earendil-works/pi-coding-agent /opt/homebrew/lib/node_modules/@earendil-works/pi-coding-agent`).
 - If `make check` fails: `tools/scripts/culprit.sh <bin>` names the functions,
   `tools/scripts/sizes.py` names a wrong size. Revert that function to its stub,
@@ -228,7 +230,12 @@ it guesses at story purpose; a wrong name is worse than a placeholder.
   yours, with no clones out; do not add an include to a file that does not have it.
 - Names are applied only while no clones are out, with the three commands in "The
   round". The names file keeps the form `NAME func_ADDR NewName - evidence`. Both tools
-  exit 1 on a SKIP; read the block and leave the 4-8 skips a round as `func_`. grep
+  exit 1 on a SKIP; read the block and leave the 4-8 skips a round as `func_`.
+  Run `lint_sources.py` AFTER the renames, not only before the commit: a function converted from a `.s`
+  stub has no `symbol_addrs` entry, so `rename_sym.py` has nothing to rename and `name_addrs.py` SKIPs
+  with 'no C definition of the old name' - the C is renamed and the symbol file is never written (round
+  670 shipped exactly that; two lanes flagged it). Add `Name = 0xADDR;` by hand in address order, then
+  `make check`. grep
   every proposed psyq name in `include/psyq/` first (a macro name is a compile error).
   `rename_data.py` files a new global under the binary whose C references it, which is wrong for a
   main-exe address reached from an overlay; the duplicate shows up only as a splat failure with no

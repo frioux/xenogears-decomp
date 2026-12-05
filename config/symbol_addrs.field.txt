@@ -76,6 +76,7 @@ FieldScriptWriteActorFlags4 = 0x8008E054;
 FieldScriptVMConditionalJump6 = 0x8008E0DC;
 FieldScriptVMConditionalJump5 = 0x8008E148;
 FieldScriptWriteActorDistance = 0x8008E1B4;
+FieldLoadCharacterWdsBank = 0x8008F7B8;
 FieldScriptWaitForCameraMovement = 0x8008FA38;
 FieldScriptSetCameraInterpolationStep = 0x8008FD40;
 FieldScriptResetCameraTargetMovement = 0x8008FDD0;
