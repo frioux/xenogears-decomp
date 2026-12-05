@@ -9,6 +9,21 @@
 #include "field/graphics.h"
 #include "field/particles.h"
 
+// Sprite slots in the g_FieldSpriteSlots list (the dimensions of SpriteList)
+#define FIELD_SPRITE_SLOT_COUNT 33
+// Screen overlay polygons and screen strip columns built by the init functions below
+#define FIELD_OVERLAY_POLY_COUNT 3
+#define FIELD_SCREEN_STRIP_COUNT 5
+// One font glyph is a 9x16 cell; the glyph atlas holds 7 cells per row
+#define FIELD_GLYPH_WIDTH 9
+#define FIELD_GLYPH_HEIGHT 16
+#define FIELD_GLYPH_ATLAS_COLUMNS 7
+// First code of the font's own glyph range, and the number of codes in it
+#define FIELD_FONT_GLYPH_CODE_BASE 0x8540
+#define FIELD_FONT_GLYPH_COUNT 0x340
+// Characters one text row holds
+#define FIELD_TEXT_ROW_CHAR_COUNT 28
+
 
 s32 FieldActorModelComputeCenterAndSize(FieldActorModelData* pModel) {
     s32 minX;
@@ -78,7 +93,7 @@ s32 FieldActorModelIsOnScreen(FieldActorModelData* pModel) {
     y2 = sxy >> 16;
     x2 = (s16)sxy;
 
-    if (y1 < g_FieldScreenScrollY + 0xE0 && -g_FieldScreenScrollY < y2 && x1 < g_FieldScreenScrollX + 0x140 && -g_FieldScreenScrollX < x2) {
+    if (y1 < g_FieldScreenScrollY + 224 && -g_FieldScreenScrollY < y2 && x1 < g_FieldScreenScrollX + 320 && -g_FieldScreenScrollX < x2) {
         return 0;
     }
     return -1;
@@ -104,7 +119,7 @@ void FieldInitSpriteList(void) {
     rect.w = 0xFF;
     rect.h = 0xFF;
     
-    for (i = 0; i < 0x21; i++) {
+    for (i = 0; i < FIELD_SPRITE_SLOT_COUNT; i++) {
         SetDrawMode(&g_FieldSpriteSlots->drModes[i][0], 0, 0, GetTPage(0, 0, 0x3C0, 0x100) & 0xFFFF, &rect);
         SetDrawMode(&g_FieldSpriteSlots->drModes[i][1], 0, 0, GetTPage(0, 0, 0x3C0, 0x140) & 0xFFFF, &rect);
         pSprite = &g_FieldSpriteSlots->sprites[i][0];
@@ -187,7 +202,7 @@ void FieldInitScreenOverlayPrims(void) {
         *pSprite2 = *pSprite;
     }
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < FIELD_OVERLAY_POLY_COUNT; i++) {
         pPoly = &g_FieldScreenOverlayPolys->polys[i][0];
         pPoly2 = pPoly + 1;
         SetPolyFT4(pPoly);
@@ -255,7 +270,7 @@ void FieldDrawScreenOverlayPrims(int color) {
         addPrim(g_FieldCurRenderContext->ot3, &g_FieldScreenOverlaySprites->drModes[i][g_FieldCurRenderContextIndex]);
     }
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < FIELD_OVERLAY_POLY_COUNT; i++) {
         setRGB0(&g_FieldScreenOverlayPolys->polys[i][g_FieldCurRenderContextIndex & 1], color, color, color);
         addPrim(g_FieldCurRenderContext->ot3, &g_FieldScreenOverlayPolys->polys[i][g_FieldCurRenderContextIndex]);
         addPrim(g_FieldCurRenderContext->ot3, &g_FieldScreenOverlayPolys->drModes[i][g_FieldCurRenderContextIndex]);
@@ -655,14 +670,14 @@ void FieldInitScreenStripSprites(void) {
     rect.w = 0xFF;
     rect.h = 0xFF;
     
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < FIELD_SCREEN_STRIP_COUNT; i++) {
         SetDrawMode(&g_FieldScreenStripSprites.drModes[i][0], 0, 0, GetTPage(1, 0, 0x280 + (i * 0x40), 0), &rect);
         SetDrawMode(&g_FieldScreenStripSprites.drModes[i][1], 0, 0, GetTPage(1, 0, 0x280 + (i * 0x40), 0), &rect);
         SetSprt(&g_FieldScreenStripSprites.sprites[i][0]);
         setRGB0(&g_FieldScreenStripSprites.sprites[i][0], 0x80, 0x80, 0x80);
         setXY0(&g_FieldScreenStripSprites.sprites[i][0], i * 0x80, 0x0);
         setUV0(&g_FieldScreenStripSprites.sprites[i][0], 0x0, 0x0);
-        setWH(&g_FieldScreenStripSprites.sprites[i][0], 0x80, 0xE0);
+        setWH(&g_FieldScreenStripSprites.sprites[i][0], 0x80, SCREEN_HEIGHT);
         SetSemiTrans(&g_FieldScreenStripSprites.sprites[i][0], 0);
         (&g_FieldScreenStripSprites.sprites[i][0])->clut = GetClut(0, 0xE8);
         g_FieldScreenStripSprites.sprites[i][1] = g_FieldScreenStripSprites.sprites[i][0];
@@ -675,7 +690,7 @@ void FieldDrawScreenStripSprites(void) {
     int i;
 
     if (g_FieldScreenStripSpritesEnabled) {
-        for (i = 0; i < 5; i++) {
+        for (i = 0; i < FIELD_SCREEN_STRIP_COUNT; i++) {
             addPrim(g_FieldCurRenderContext->ot3, &g_FieldScreenStripSprites.sprites[i][g_FieldCurRenderContextIndex]);
             addPrim(g_FieldCurRenderContext->ot3, &g_FieldScreenStripSprites.drModes[i][g_FieldCurRenderContextIndex]);
         }
@@ -686,9 +701,9 @@ s32 FieldDecodeFontGlyph(u_char* pData, s32* pIsGlyph) {
     u_short code;
 
     code = (pData[0] << 8) | pData[1];
-    if ((u_short)(code - 0x8540) < 0x340) {
+    if ((u_short)(code - FIELD_FONT_GLYPH_CODE_BASE) < FIELD_FONT_GLYPH_COUNT) {
         *pIsGlyph = 1;
-        return code - 0x8540;
+        return code - FIELD_FONT_GLYPH_CODE_BASE;
     }
     *pIsGlyph = 0;
     return Krom2RawAdd(code);
@@ -735,8 +750,8 @@ void* FieldDrawTextRow(void* pData, s32 x, s32 frameIndex) {
     int index;
     int line;
 
-    rect.w = 9;
-    rect.h = 0x10;
+    rect.w = FIELD_GLYPH_WIDTH;
+    rect.h = FIELD_GLYPH_HEIGHT;
     rect.y = frameIndex << 4;
 
     for (i = 0; i < 0x40; i++) {
@@ -751,7 +766,7 @@ void* FieldDrawTextRow(void* pData, s32 x, s32 frameIndex) {
         line = 0;
     } else {
         line = 0;
-        while (line < 0x1C) {
+        while (line < FIELD_TEXT_ROW_CHAR_COUNT) {
             if (text[index] == 0xD) {
                 index++;
                 break;
@@ -759,14 +774,14 @@ void* FieldDrawTextRow(void* pData, s32 x, s32 frameIndex) {
             glyphCode = FieldDecodeFontGlyph(&text[index], &isGlyph);
             index += 2;
             if (isGlyph == 1) {
-                srcRect.w = 9;
-                srcRect.h = 0x10;
-                srcRect.x = glyphCode % 7 * 9 + 0x380;
-                srcRect.y = glyphCode / 7 * 0x10 + 0x100;
-                MoveImage(&srcRect, x + line * 9, frameIndex << 4);
+                srcRect.w = FIELD_GLYPH_WIDTH;
+                srcRect.h = FIELD_GLYPH_HEIGHT;
+                srcRect.x = glyphCode % FIELD_GLYPH_ATLAS_COLUMNS * FIELD_GLYPH_WIDTH + 0x380;
+                srcRect.y = glyphCode / FIELD_GLYPH_ATLAS_COLUMNS * FIELD_GLYPH_HEIGHT + 0x100;
+                MoveImage(&srcRect, x + line * FIELD_GLYPH_WIDTH, frameIndex << 4);
             } else {
                 FieldExpandGlyphBitmap(glyph, glyphCode);
-                rect.x = x + line * 9;
+                rect.x = x + line * FIELD_GLYPH_WIDTH;
                 LoadImage(&rect, glyph);
             }
             DrawSync(0);
@@ -777,8 +792,8 @@ void* FieldDrawTextRow(void* pData, s32 x, s32 frameIndex) {
     for (i = 0x11F; i >= 0; i--) {
         glyph[i] = 0;
     }
-    for (; line < 0x1C; line++) {
-        rect.x = x + line * 9;
+    for (; line < FIELD_TEXT_ROW_CHAR_COUNT; line++) {
+        rect.x = x + line * FIELD_GLYPH_WIDTH;
         LoadImage(&rect, glyph);
         DrawSync(0);
     }
