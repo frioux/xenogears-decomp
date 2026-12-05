@@ -447,7 +447,41 @@ extern u8 *D_800C3000[];
 // (retail `s5`, this body `s6`). s1=j, s2=level, s3=&listIndex, s4=r, s7=i*2 and fp=&codes already
 // match retail. So the whole residual is one swap: the 2-use symbol address must outrank the
 // many-use &listIndex copy, which is the `floor_log2(refs)*refs/live` quotient reading of
-// `a-pair-flip-needs-two-more-refs-on-the-losing-side` - read `-dl` before spelling at it.
+// ROUND 693 (this round) TOOK THE `-dl` READ THE NOTE ASKED FOR, AND THE PAIR IS A 4.5% NEAR-TIE,
+// SO IT IS REACHABLE - AND IT FLIPPED. cc1 -da/-dl/-dg on this exact body (gcc-2.6.0, numbers print
+// in build/<input>.lreg/.greg, dumps land next to the INPUT so compile and print in one container
+// run): the two contested allocnos are adjacent in the priority list (positions 15 and 16 of 25) and
+// their quotients are `14 refs / 270 insns` = 0.1556 for the &listIndex copy and `11 refs / 216` =
+// 0.1528 for the &g_BattlePrimStartIndex address - 1.8%, not the 10x wall the levers call closed.
+// TWO EDITS (both in the parked body) flipped the whole saved-set map: s5 = &g_BattlePrimStartIndex,
+// s6 = &listIndex copy, s1 = j, s2 = level, s3 = &listIndex copy2, s4 = record iv, s7 = i*2,
+// fp = &codes - retail's map exactly, 160 -> 143 differing lines.
+// - `pPrimStart = &g_BattlePrimStartIndex;` moved INSIDE the `if (j < count*2)` wrapper (the loop
+//   preheader) instead of standing in the arm before it: the `lui/addiu` then lands after the entry
+//   test, which is where retail has it, and the address pseudo's live range drops 222 -> 216. That
+//   alone measured 94.47% / 1692 bytes / 423 insns = retail's exact size, 156 differing lines, with
+//   the pair still mirrored.
+// - the b0 store reads the scalar through `*pPrimStart` instead of re-forming the symbol, because
+//   retail really does: its pointer is `lw v1,0(s5)` at the two call args AND `lw v0,0(s5)` at the b0
+//   store, while only the r0/g0/tpage sites re-form `lui/lw`. That fourth ref takes the address
+//   pseudo 11 -> 12 refs, quotient 0.1528 -> 0.1667, above the 0.1556 it had to beat - and the pair
+//   flips. THE TPAGE SITE MUST KEEP THE RE-FORMED SYMBOL: spelling it through `*pPrimStart` too is
+//   94.50 at 1684 / 421, 160 differing lines (worse on both counts).
+// THE RESIDUAL IS NOW ONE INSTRUCTION, and it is a gcc PLACEMENT choice, not a spelling: retail's
+// single for-clause `r++` is EDGE-SPLIT - one copy in arm A's `j .L8008DB88` delay slot (`addiu
+// s4,s4,4`, the 4-byte biv doubled at the use by `sll v0,s4,0x1`), one as the shared `.L8008DB84`
+// block that arm B falls into and that the `action == 0xFF` `continue` (beq to +0x5EC) targets -
+// while cc1 places the same increment once at the loop HEAD here (`addiu s4,s4,8` before the cmd
+// re-read, no `sll`). So the current body is 422 insns / 1688 bytes against retail's 423 / 1692 and
+// CAN NEVER LINK AS IS; the exact-size 94.47% variant (both other edits minus the b0 one) is the one
+// to diff against if a lane needs retail's byte count, and it is the SAME body plus the re-formed b0
+// store. The increment placement also explains the `sll s0,s4,0x1` / `addiu s4,s4,4` pair in the old
+// note: the biv is retail's 4-byte form because gcc kept it at the tail, not because of the index
+// scale (round 684 closed the index-scale axis for good). Do not spend a lane re-spelling the loop:
+// the for-clause increment is the only C form that keeps `continue` semantics, and cc1 picked the
+// head.
+// MEASURED THIS ROUND, worse (do not redo): the tpage store through `*pPrimStart` (above).
+/*
 s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
     u16 listIndex[2];
     u8 codes[2];
@@ -544,6 +578,8 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
     }
     return g_BattlePrimStartIndex;
 }
+*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008D598);
 
 
 
