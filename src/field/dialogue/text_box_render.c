@@ -787,6 +787,7 @@ extern RECT D_800ADE9C[];
 // slot, so a body that genuinely walks the D_800ADE9C rect table in one place and indexes it in
 // another (which is retail's mixture: x from a spilled walker, h from a register walker at +6, y/w
 // from base+i*8) is the untried direction.
+// PARKED 74.90% (round 695, re-measured live from HEAD): 1780 bytes / 445 insns against retail 1952 / 488, frame 0x68 against retail 0x70. NAMED RESIDUAL: gcc hoists the anchor 'g_FieldTextBoxes + 0xAC' into a callee-saved register (s3) for the whole function and derives every call argument with one addiu; retail never keeps it - it re-forms lui/addiu sym+0xAC per block (twice already inside the first block, right after the s2 slot is overwritten with g_FieldContinueArrowFrameRects) and pays 'addiu delta' plus 'addu stride' per argument, which is the whole 35-instruction / 172-byte deficit. Retail's nine callee-saved registers hold index (s6), index times 0x498 (s0 before the loop, s4 inside it), i (s5), i times 8 (s3), the border-h walker (s7), pRect (fp) and five spilled offsets at 0x20/0x28/0x30/0x38/0x40; this body has one spare, so the anchor wins it. Measured this round and dead: the m2c-derived walker mix (rect.x from a spilled D_800ADE9C walker, y/w from D_800ADE9C[i], h from a register walker at +6, do-while loop) = 74.10 / 1812 / 453 - the walkers do buy the 8 extra instructions but lose 0.8 points. New evidence for the next round (from tools/scripts/m2c_draft.sh on this stub): the border loop really is a do-while, and retail reads the same rect table three different ways (walker for x, base+i times 8 for y and w, a second walker at +6 for h), so a body that walks the table in one place and indexes it in another is confirmed retail's own mixture, not an artifact. Try next: break the shared anchor by writing every primitive address as a member expression of its own sub-struct (background, cursor, continueArrow, borders drawModes1/sprites, portrait) so no single symbolic base covers the function and gcc has to re-form per family. Earlier rounds, all measured: pointer locals per sub-struct 56.13; longhand 63.05; pRect plus a pHeight walker 61.89; walking pointers for all four border arrays 61.54; folding the anchor into per-use offsets 70.57; a pSrcRect walker for rect.x only 74.55; goto-form loop 68.29 and 72.15 (the round-657 body, 1780 bytes, is this one). Presets: 2.6.0 66.33, -G0 63.05, 2.7.2-cdk and -O3 fail to compile this unit. Permuter PERMUTER_NONE (839 iterations, round 640).
 /*
 void FieldTextBoxInitializePrimitives(int index) {
     RECT rect;
@@ -887,6 +888,8 @@ void FieldTextBoxInitializePrimitives(int index) {
     *(POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x3C0) = *(POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x398);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitializePrimitives);
+
+
 
 
 
