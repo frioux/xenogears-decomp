@@ -321,14 +321,25 @@ void BattleFreeActorSpriteTask(u8 *pEntry) {
 // sits in $v0 only because the or-result does. The shift (158) is processed second, finds $v0 taken and takes $a0.
 // Retail's map (or in-place on $a0 with the word, shift in $v0) therefore needs 158 processed BEFORE 159: either
 // 158's live range at 2 insns (it is 3 - the sll, the sched1-hoisted lw v1,172 and the or) or 159's at 4 (it is 2 -
-// the or and its store). Both counts are pinned by retail's own 124 instructions, so no spelling of this stream ranks
-// them retail's way: the RTL-two-pseudos case of a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step.
+// the or and its store). Both counts are pinned by retail's own 124 instructions: the RTL-two-pseudos case of
+// a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step (see the R682 paragraph, which reaches the
+// 2-insn adjacency and shows what it costs).
 // One spelling measured this round: reading pSprite->flags_0xAC.flags into a u32 local above the pair is
 // BYTE-IDENTICAL to the body below (creating the 0xAC load's def earlier does not move the RTL - sched1 puts it back
 // between the sll and the or). Levers read: the one above, the-dg-processing-order-is-not-the-hand-out-order-for-
 // caller-saved-allocnos (read the dispositions against what is free, do not argue from the quotients), and
 // a-pair-flip-needs-two-more-refs-on-the-losing-side. At 98.10, under the permuter gate (a 3-minute run from this
 // body is on record, R460), and closed on the arithmetic. Park.
+// R682 also measured the flip from the other side, and it says exactly where the residual lives: computing the whole
+// flags_0xA8 word into a u32 local, then the flags_0xAC statement, then storing the local, is 88.44% at the same
+// 496 bytes / 124 insns - and the register pair DOES flip there (`and v1,v1,a1` / `sll v0,s5,0x1e` / `or v1,v1,v0`
+// adjacent, i.e. the shift in $v0 and the word in $v1). Two things follow. (1) The tie at 1.0 is real: when the sll
+// ends up ADJACENT to its or (live 2), the shift wins $v0 on uid order against the or-result and the rest of retail's
+// map follows - so what the base body needs is not a different operand or a different local but the sched1 slot
+// between the sll and the or closed, and the 0xAC load (pseudo 160, `lw v1,172`) is what sched1 parks in it. (2) No
+// source order buys that slot alone: any body that gets the adjacency ends up putting the 0xAC store before the
+// 0xA8 one, which costs 22 differing lines (retail stores 168 before 172), because the interposing chain in retail's
+// own stream (`srl`, `lw v1,172`, `andi`) is scheduled, not stored. Park on that coupling rather than on the tie.
 /*
 void func_800BB350(u32 slot) {
     u8 *pBase;
