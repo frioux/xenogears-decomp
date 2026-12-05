@@ -3572,6 +3572,7 @@ INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E0A00);
 // Round 629 re-measured: 93.34% / 1032 bytes / 258 insns stays the best score (retail 1028 / 257), and the exact-size alternative below is confirmed at 91.31% / 1028 / 257 / 138 differing lines by splitting the loop-2 source expression into its own statement ('pSrcRow = (u16*)pTexture->pRows + 3 * (srcRect.y + y) + (srcRect.x + x); *(u16*)(...) = *pSrcRow;'). Its residuals, read off the diff: (i) the equal-path exit, retail's 'beq s1,v0 / nop' against our 'beq s1,v0 / sll v0,v0,0x10' (the same one-instruction fold the notes above measure dead three ways); (ii) 'lw t1,0(s0)' against our 'lw t0,0(s0)', i.e. the caller-saved hand-out rotated one slot (retail t1=pSource, t2=pResultPixels, t3=pSource->pPixels, t0=y, a3=x); (iii) the entry's 'sll v0,s2,0x10' against our 'sll v0,v0,0x10', a copy-propagation difference with no size cost. Nothing new measured this round; keep the 93.34 body because it is the recorded score and the exact-size body scores 2 points lower for the same blocker set.
 // ROUND 661: re-measured live, still 93.34% / 1032 / 258 (retail 1028 / 257, so this body is ONE instruction OVER; the exact-size alternative is the 91.31 body above). Read off the whole diff this round: the two inner copy loops differ only in the caller-saved hand-out. Retail gives the three loop-invariant pointers t1=pSource, t2=pTexture->pResultPixels, t3=pSource->pPixels; this body gets t1=pSource, t2=pPixels, a1=pResultPixels, i.e. the third invariant is handed DOWN to a1 instead of UP to t3, and that one-slot shift is what drags 'mflo a2' to a0, 'mflo v1' to v0 and the interleaving of the two address chains with it (retail also keeps 'sll a2,a3,0x1', the dst row offset, in the loop head). Both loads already sit in retail's order ('lw 4(t1)' then 'lw 12(s0)'), so this is not a statement order. Nothing else measured this round.
 // Round 585 (park repair + one new measurement): un-parked the round-508 body and re-measured it as-is, so the note's number is live, not stale. Preset screened with try_flags --sweep: gcc-2.6.0 -O2 (the unit's own preset) 93.34 is the best cell of the whole sweep - 2.7.2 91.16, 2.7.2-cdk 88.21, -O1 62.4, -G4/-G8 and -mcpu=3000/r8000 all identical - so the preset is right and this residual is source shaping only. Measured: 's32 func_801E1258' return type is 261 / 1044 / 89.89 and WORSE - it does free the equal path's nop (retail's shape) but folds that exit to 'move v0,s1' + a 'j' and pushes the two frame exits through 'move v0,s1', +3 net. So the equal-path nop cannot be bought from the return type; retail's '.L801E163C' sign-extension pair is reached only by the frame exits, and its beq goes straight to the epilogue.
+// Round 684: re-measured live at 93.34% / 1032 bytes / 258 insns (retail 1028 / 257, so this body is ONE instruction over and cannot link). The exact-size alternative (loop 2's pSrcRow split into its own statement) re-measures 91.31% / 1028 / 257 / 138 differing lines, so the two bodies trade a link-legal size for 2 points of register agreement. NEW this round, measured dead: swapping the pDstBase/pSrcBase DECLARATION order is byte-identical (93.34 / 1032 / 258) - the caller-saved hand-out (retail t3=pSource->pPixels, t2=pTexture->pResultPixels; ours t2=pPixels, a1=pResultPixels sunk) is not a pseudo-order question either. Residual enumerated from the whole diff: (a) the two inner loops' caller-saved hand-out (retail t1=pSource t2=pResultPixels t3=pPixels a3=x t0=y), (b) loop 2 recomputes x*2 in the bnez delay slot in retail and in the body here (that recompute is the extra nop's counterpart), (c) loop 2's dstRect.x load followed by a load-hazard nop where retail interleaves 'lw a0,0x1C(s0)'. Same wall as the battle twin func_800A3E98.
 /*
 s16 func_801E1258(Temp8* pTexture, s32 frameStep) {
     Temp8* pSource;
@@ -3690,6 +3691,8 @@ s16 func_801E1258(Temp8* pTexture, s32 frameStep) {
     return prevFrame;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E1258);
+
+
 
 
 
@@ -4226,6 +4229,7 @@ s16 (*LibGearGetInterpolationFunc(s32 type))(s16, s16, s16) {
 // locals byte-identical; three single-use -1 locals cse-merged to one def; volatile destination cast pins the store
 // at 14 but leaves the home at 5 (round 631); 4 presets (2.6.0, 2.7.2, 2.7.2-cdk, -O1 sweep) swept; permuter 783
 // iters NONE (round 62).
+// Round 684: re-measured live, 94.87% / 156 bytes / 39 insns and the WHOLE diff is 2 lines (our li v1,-1 at slot 0 is retail's; only sh v1,0x98 sits at 8 and retail has 14). THREE new measurements, the first is new evidence about the retail source: (a) with 'pModel->frame = negOne;' written as statement 11 (retail's store order) AND a probe duplicate 'pModel->animationBitMask = negOne;' as statement 1, the compile emits li v1,-1 at slot 0, sh v1,0x98 at slot 14 and sh v1,0x3A at slot 19 - retail's exact three -1 store slots AND its exact constant home - at 97.44% / 160 bytes / 40 insns, where the ONE residual is the extra statement-1 store. So the retail source really did have the frame store as its 11th statement and its -1 home is a BLOCK-HEAD constant materialisation that emits no store, which is the reason no honest source form reaches it (an honest form either sinks the def to its first use or needs a store retail does not have). (b) the retail-store-order body without the duplicate ('frame = negOne' 11th) is 74.36% / 156 / 39 with li v1,-1 at slot 6, interleaved between the 3rd and 4th li v0 - and the PRESET SCREEN IS NOW DONE ON THAT BODY TOO: gcc-2.7.2-cdk 74.36 (identical), gcc-2.7.2 74.36 (identical), gcc-2.7.2-cdk -O3 does not compile the unit. Prior screens were only on the frame-first body. (c) 's16 negOne;' plus a separate 'negOne = -1;' statement first, on the retail-order body, is byte-identical to the declaration-initialiser form (74.36, li at 6) - the assignment sinks to the first use like the initialiser does.
 /*
 void func_801E3534(Model* pModel, s32 arg1, u32 arg2, u32 arg3) {
     s16 negOne = -1;
@@ -4266,6 +4270,8 @@ void func_801E3534(Model* pModel, s32 arg1, u32 arg2, u32 arg3) {
     pModel->unk1E = negOne;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E3534);
+
+
 
 
 
