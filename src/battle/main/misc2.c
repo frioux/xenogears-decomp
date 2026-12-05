@@ -834,9 +834,20 @@ void BattleAddPrimAndRenderObject(void) {
 // So the mask merge and the arg-6 load position are mutually exclusive in 2.6.0 and 98.05 is the wall: with the
 // exact size (352) it cannot link, and the 348-byte body is the only linkable shape measured but 10 points worse.
 // Preset: try_flags.sh on the 98.05 body, gcc-2.7.2-cdk = 71.47, so XenoLibrary 2.6.0 stands (round 587: 2.7.2 = 86.97).
+// Round r699-b2 (redo lane): re-measured the r678 body - 98.05% / 352 bytes / 88 insns, 9 differing lines, not stale.
+// The wall is ONE thing, not two: arm A's '+ pBuffer' add must be emitted AFTER the volatile flags#2 load (retail's arm
+// A is chain, lui/lbu, j, 'addu a0,a0,s2' in the slot). Ours emits it before, so reorg fills arm A's j slot with a COPY of
+// arm B's trailing 'andi a1,a1,0xffff' - that copy is the surplus instruction, and it is also why our join block is
+// 'jal/sw' where retail's is 'andi/jal/sw'. Measured this lane, all 98.05 or worse: guard 'i == 0' with arm A on 'i * 0x60'
+// = 94.83 / 352 / 88, 21 lines (the branch-equiv fold makes cse hold the address in one 'la t0' instead of retail's two
+// bare 'lbu $v0,%lo(sym)'; the guard's $s1 does come out right, so the guard is not the wall); same 94.83 for a literal
+// '[0]'; an explicit 'x & 0xFFFF' argument is byte-identical to the park (so the andi is not a cross-jump operand
+// question); '(POLY_FT4 *)pBuffer + g_BattlePrimStartIndex' (realistic 40-byte-stride spelling) is 98.05 but emits
+// 'addu a0,s2,a0' base-first, so the (s32) offset-first sum is what retail's operand order needs (levers.md addu lever).
+// Still open: a spelling that puts the add after the load without splitting chain and add into two statements.
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_8007500C);
 
-/* 98.05% / 352 bytes / 88 insns (retail 344 / 87), 9 differing lines.
+/* 98.05% / 352 bytes / 88 insns (retail 348 / 87), 9 differing lines.
     s32 i;
     s32 off;
     s32 x;
@@ -867,8 +878,6 @@ again:
     if (i < 8) goto again;
 }
 */
-
-
 
 
 
