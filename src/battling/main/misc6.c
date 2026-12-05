@@ -78,7 +78,7 @@ typedef struct {
 } BattleQueueRecord; // Size: 0xC
 
 extern BattleFilterEntry* D_80092874;
-extern BattleQueueRecord D_80091964[];
+extern BattleQueueRecord g_BattleQueueRecords[];
 extern s32** g_BattleEntries;
 extern s32 g_BattleEntryCount;
 
@@ -811,7 +811,7 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EE68);
 
 // best 90.10% (204 bytes = retail's exact size), re-measured this round after 4 spellings.
 //    THE RESIDUAL IS ONE EMISSION-ORDER FACT, and the register hand-out follows it:
-//    our cc1 ALWAYS emits `la $5,D_80091964` before `lw $4,D_80092874`, and the
+//    our cc1 ALWAYS emits `la $5,g_BattleQueueRecords` before `lw $4,D_80092874`, and the
 //    pseudo created first takes a1 (=$5), the second a0 (=$4). Retail emits the
 //    FILTER load first (lui a1 / lw a1) and the record address second (lui a0 /
 //    addiu a0), i.e. the exact mirror, and its `move a3,v0` for pQueue sits right
@@ -828,19 +828,19 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EE68);
 // re-measured 90.10% (204 bytes = retail's exact size, 51 insns) after un-parking; the lever 'an symbol address is always hoisted above the load in the preheader' (round 480) names this exact function and is still the cause, so no new spelling was spent on the la/lw order.
 // re-measured 90.45% / 204 bytes = retail's exact size / 51 insns (round 506: two new spellings, both dead ends).
 //    NAMED RESIDUAL: the hoisted record base `la` is inserted ABOVE the source-position filter load, so the entry
-//    block comes out `la a1,D_80091964 / lw a0,D_80092874 / move a3,v0` where retail has `move a3,v0 / lui a1+lw a1 /
+//    block comes out `la a1,g_BattleQueueRecords / lw a0,D_80092874 / move a3,v0` where retail has `move a3,v0 / lui a1+lw a1 /
 //    lui a0+addiu a0` - three rows, one cause (lever an-symbol-address-is-always-hoisted-above-the-load-in-the-preheader,
 //    round 480, this function).
-//    New this round: (1) the record address taken as `&D_80091964[i]` off a typed `extern BattleQueueRecord D_80091964[]`
+//    New this round: (1) the record address taken as `&g_BattleQueueRecords[i]` off a typed `extern BattleQueueRecord g_BattleQueueRecords[]`
 //    (LSR walks it by 0xC so retail's `addiu a0,a0,12` stays in the bnez slot) and (2) BOTH tables indexed, no pointer
-//    locals at all (`D_80092874[i].requiredProgress`, `&D_80091964[i]`) - one and the same 51-insn stream, the la still
+//    locals at all (`D_80092874[i].requiredProgress`, `&g_BattleQueueRecords[i]`) - one and the same 51-insn stream, the la still
 //    hoisted first; the 90.10 -> 90.45 is the reloc rows only. gcc-2.6.0 gives the identical 90.45, cdk 77.49, -G0
 //    does not compile. The indexed body is kept because it is the realistic form (two typed tables, no casts).
 // re-measured 90.45% (204 bytes, 51 insns) this round; four runs, no new best. The explicit pointer-walk body
-//    (`pFilter = D_80092874; pRecord = D_80091964;` before the loop, `pFilter++`/`pRecord++` in the body) does move the
+//    (`pFilter = D_80092874; pRecord = g_BattleQueueRecords;` before the loop, `pFilter++`/`pRecord++` in the body) does move the
 //    la OFF the front of the entry block but rotates the hand-out instead - record la first, then `move i,zero`, the
 //    filter `lw`, then `move a3,v0`, with a0/a1/a2 = filter/i/record: 89.71%. The comma-init form
-//    (`for (i = 0, pFilter = D_80092874, pRecord = D_80091964; i < 0x31; i++, pFilter++, pRecord++)`, the round-453
+//    (`for (i = 0, pFilter = D_80092874, pRecord = g_BattleQueueRecords; i < 0x31; i++, pFilter++, pRecord++)`, the round-453
 //    preheader lever) gives back the indexed body's stream exactly at 89.86%. So the source order of the initialisers
 //    does not decide the la/lw pair (round 480's finding), and the parked indexed body stays the best at 90.45%.
 // best 90.45% / 204 bytes = retail's EXACT size / 51 insns (re-measured this round from the indexed body).
@@ -863,9 +863,9 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EE68);
 //    a callee-saved register (77.63 / 212 / 52), so the counter is initialised after the call.
 // round 654 (redo lane): un-parked, re-measured 90.45% / 204 bytes = retail's size / 51 insns, 18 rows, and four
 //    more bodies scored with no new best. The order is NOT source-controlled at all, which the earlier rounds could
-//    only infer: with both pointer inits written INSIDE the loop body (`pFilter = D_80092874; pRecord = D_80091964;`
+//    only infer: with both pointer inits written INSIDE the loop body (`pFilter = D_80092874; pRecord = g_BattleQueueRecords;`
 //    as the body's first two statements, the round-418/436 "move the invariants into the loop, in source order"
-//    trick) the stream is IDENTICAL to the parked body - `move a2,zero / la a1,D_80091964 / lw a0,D_80092874 /
+//    trick) the stream is IDENTICAL to the parked body - `move a2,zero / la a1,g_BattleQueueRecords / lw a0,D_80092874 /
 //    move a3,v0` - so loop.c emits the symbol `la` first regardless of where the statement sits, and the 90.45.
 //    Also measured: filter as a source pointer local with the record indexed, 85.55% / 208 bytes / 52 insns (the
 //    `la` still first, the filter load then takes $v1, one register short); record as a pointer local with the
@@ -875,7 +875,7 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EE68);
 // round 674 (redo lane): re-measured 90.45% / 204 bytes / 51 insns (retail's exact size and count) on the indexed
 //    body; four more bodies scored, no new best. The entry-block ORDER is not source-controlled at all, and not
 //    because of loop.c:
-//    (a) the two global stores written BELOW both pointer inits (`pFilter = D_80092874; pRecord = D_80091964;`
+//    (a) the two global stores written BELOW both pointer inits (`pFilter = D_80092874; pRecord = g_BattleQueueRecords;`
 //        then `g_BattleEntries = pQueue; g_BattleEntryCount = 0;`) -> byte-identical stream, 90.10 / 204 / 51;
 //    (b) the same as a GOTO loop (`loop:` label, `pFilter++ / i++ / pRecord++`, `if (i < 0x31) goto loop;`, so
 //        there is no NOTE_INSN_LOOP_BEG and loop.c never runs) -> the same 18 rows, 90.10 / 204 / 51, i.e. the
@@ -883,8 +883,8 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EE68);
 //        loop.c, so the round-480 lever's mechanism is upstream of every loop pass;
 //    (c) no `pQueue` local at all (`g_BattleEntries = HeapAlloc(0xC4, 1);` and `g_BattleEntries[...]` in the
 //        body) -> identical stream again, 90.10.
-//    Every spelling emits `move i,zero / la a1,D_80091964 / lw a0,D_80092874 / move a3,v0`, where retail has
-//    `move i,zero / move a3,v0 / lui+lw a1,D_80092874 / lui+addiu a0,D_80091964`: same 51 insns, permuted, and
+//    Every spelling emits `move i,zero / la a1,g_BattleQueueRecords / lw a0,D_80092874 / move a3,v0`, where retail has
+//    `move i,zero / move a3,v0 / lui+lw a1,D_80092874 / lui+addiu a0,g_BattleQueueRecords`: same 51 insns, permuted, and
 //    the permutation ignores statement order, the loop form and the presence of the pQueue pseudo.
 //    try_flags --opt '-O2 -fno-schedule-insns2' COMPILE-FAILS under 2.7.2, so sched2 could not be isolated as
 //    the reordering pass; that is the one experiment left on this function (cc1_probe a two-statement preheader
@@ -908,7 +908,7 @@ void func_8007EEE8(s32 arg) {
     g_BattleEntryCount = 0;
     for (; i < 0x31; i++) {
         if (arg == 0 || D_80092874[i].requiredProgress <= limit) {
-            pQueue[g_BattleEntryCount++] = (s32*)&D_80091964[i];
+            pQueue[g_BattleEntryCount++] = (s32*)&g_BattleQueueRecords[i];
         }
     }
     if (arg != 0) {
