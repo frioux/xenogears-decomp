@@ -213,6 +213,16 @@ extern u8 g_BattleGearRowValues[];
 // steps its glyph offsets by.
 #define BATTLE_STATUS_COLUMN_ENTRY_COUNT 2
 
+// The first status row of each per-slot action-row table: an entry is row count times column entry
+// plus its position, added to the table's first row. The character table's block runs
+// BATTLE_STATUS_ROW_COUNT rows from its first, the gear table's one row lower.
+#define BATTLE_STATUS_CHARACTER_ROW_FIRST 0x16
+#define BATTLE_STATUS_GEAR_ROW_FIRST 0x15
+
+// The first of the action rows BattleDrawActionRowIcons reads out of the gear table; battle/main/misc16
+// names the same first row of its four.
+#define BATTLE_ACTION_ROW_FIRST 0x25
+
 // The sprite packages BattleBuildSpriteColumn8 draws down one column, each 8 pixels below the last.
 #define BATTLE_SPRITE_COLUMN_PACKAGE_COUNT 8
 
@@ -222,6 +232,11 @@ extern u8 g_BattleGearRowValues[];
 // The bytes one drawn package occupies in the display state's package block: the block's
 // package counter times this is where the next package is drawn.
 #define BATTLE_SPRITE_PACKAGE_SIZE 80
+
+// The battle columns g_BattleSpriteColumnIds holds a sprite id for, which BattleBuildMenuColumnPackages
+// walks whole, and the entry in a column list that draws nothing.
+#define BATTLE_SPRITE_COLUMN_COUNT 16
+#define BATTLE_SPRITE_COLUMN_NONE 0xFF
 
 // The row's power is in twentieths: `power * amount / this` leaves the action's amount unchanged,
 // and BattleComputeActionAmount forces exactly that rate on a row whose actionFlags has 0x400.
@@ -649,7 +664,7 @@ void BattleDrawSlotStatusDigits(u8 arg0, u8 arg1, s32 arg2) {
         0x20, 0xA4, u, v, 0x60, 0x10);
     g_BattleGraphicsWork->pPacketPrims[0x66E] = 0;
     if (g_BattleActorCharIds[(u8)arg2] == 1) {
-        BattleParseNumberToDigits(func_8009A258((u8)arg2, s + 0x16));
+        BattleParseNumberToDigits(func_8009A258((u8)arg2, s + BATTLE_STATUS_CHARACTER_ROW_FIRST));
         for (i = 0, k = 0x8C; i < BATTLE_STATUS_DIGIT_COUNT; k += BATTLE_STATUS_DIGIT_WIDTH) {
             c = D_800C3CFA[i++];
             if (c == BATTLE_VALUE_DIGIT_NONE) {
@@ -676,10 +691,10 @@ void BattleDrawSlotStatusCellIcons(u8 arg0, u8 arg1, u8 arg2) {
     // one expression cc1 puts the address addu's destination on the slot register, retail's
     // is on the row one.
     if (g_BattleSlotFlags[arg0 * 8] == 0) {
-        rowOff = arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT + arg1 + 0x16;
+        rowOff = arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT + arg1 + BATTLE_STATUS_CHARACTER_ROW_FIRST;
         flags = *(u16 *)(g_BattleCellActionRows + rowOff * 0x28 + arg0 * 0x5F0);
     } else {
-        rowOff = arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT + arg1 + 0x15;
+        rowOff = arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT + arg1 + BATTLE_STATUS_GEAR_ROW_FIRST;
         flags = *(u16 *)(g_BattleActionRows + rowOff * 0x28 + arg0 * 0x690);
     }
     if (flags & 0x4000) {
@@ -856,14 +871,14 @@ void BattleBuildMenuColumnPackages(u8 arg0, u8 *arg1) {
     g_BattleDisplayState->menuColumnPackageCount = 0;
     pCursor = arg1;
 scanColumn:
-    if (*pCursor++ != 0xFF) {
+    if (*pCursor++ != BATTLE_SPRITE_COLUMN_NONE) {
         g_BattleDisplayState->menuColumnPackageCount += BattleDrawSpritePackage(g_BattleSpriteColumnIds[column],
-            (u8 *)g_BattleGraphicsWork + (g_BattleDisplayState->menuColumnPackageCount * 0x50 + 0x1E68),
+            (u8 *)g_BattleGraphicsWork + (g_BattleDisplayState->menuColumnPackageCount * BATTLE_SPRITE_PACKAGE_SIZE + 0x1E68),
             (*pColumns)[0], D_800C3404[column][0]);
     }
     column++;
     pColumns++;
-    if (column < 0x10) {
+    if (column < BATTLE_SPRITE_COLUMN_COUNT) {
         goto scanColumn;
     }
     g_BattleDisplayState->menuColumnPrimStart = g_BattlePrimStartIndex[0];
@@ -1152,7 +1167,7 @@ void BattleDrawSpriteColumnBorder(u8 arg0, u8 arg1) {
             (u8 *)g_BattleGraphicsWork + 0xBA8, 0x56, 0x38);
     }
     g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(digits[1] + 0x67,
-        (u8 *)g_BattleGraphicsWork + 0xBA8 + g_BattleDisplayState->spriteColumnPackageCount * 0x50, 0x5E, 0x38);
+        (u8 *)g_BattleGraphicsWork + 0xBA8 + g_BattleDisplayState->spriteColumnPackageCount * BATTLE_SPRITE_PACKAGE_SIZE, 0x5E, 0x38);
     // x1/x2 are pixel positions kept left-justified by 16, the shape BattleDrawSpritePackage's
     // rows use in this overlay (battle/main/misc14 keeps its pitch the same way).
     i = 0;
@@ -1164,11 +1179,11 @@ drawSlotCell:
         goto cellsDone;
     }
     g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(D_800C3DE1[n] + 0x39,
-        (u8 *)g_BattleGraphicsWork + 0xBA8 + g_BattleDisplayState->spriteColumnPackageCount * 0x50, x1 >> 16,
+        (u8 *)g_BattleGraphicsWork + 0xBA8 + g_BattleDisplayState->spriteColumnPackageCount * BATTLE_SPRITE_PACKAGE_SIZE, x1 >> 16,
         0x4A);
     if (i != 0) {
         g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(0xA,
-            (u8 *)g_BattleGraphicsWork + 0xBA8 + g_BattleDisplayState->spriteColumnPackageCount * 0x50,
+            (u8 *)g_BattleGraphicsWork + 0xBA8 + g_BattleDisplayState->spriteColumnPackageCount * BATTLE_SPRITE_PACKAGE_SIZE,
             x2 >> 16, 0x4A);
     }
     x2 += 0x20 << 16;
@@ -1449,7 +1464,7 @@ void BattleDrawActionRowIcons(u8 arg0, u8 arg1) {
     BattleSetPolyFT4Rect((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
                                      (((s32 *)g_BattlePrimStartIndex)[0] * 0x28 + 0x140)),
                          0x7C, 0xA4, 0, (u8)(arg1 * 0x10), 0x60, 0x10);
-    off = (arg1 + 0x25) * 0x28 + arg0 * 0x690;
+    off = (arg1 + BATTLE_ACTION_ROW_FIRST) * 0x28 + arg0 * 0x690;
     flags = *(u16 *)(g_BattleActionRows + off);
     if (flags & 0x4000) {
         row = 9;
