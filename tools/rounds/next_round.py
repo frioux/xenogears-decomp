@@ -259,7 +259,12 @@ def classify(stubs, twin_rows, clusters, items):
                 by[k]["family"] = [n for n in names if n != k]
     for s in stubs:
         p = s["pct"]
-        if s["parked"] and p is not None and p >= 99.995:
+        # A park note that MENTIONS 100.00% is not a 100.00% park: field/main/misc3
+        # FieldLoad's says the config store block uses ~30 distinct splat symbols, so
+        # objdiff can never reach 100 under typed C, and round 700 spent a 60-minute
+        # park100 lane on it (it is 82.96). Require the figure to be the note's headline.
+        if s["parked"] and p is not None and p >= 99.995 and \
+                re.search(r"(?:PARKED|BEST|Best|best|Attempt)[^0-9%]{0,15}100(?:\.0+)?%", s["note"]):
             s["cls"] = "park100"
         elif s["twin"]:
             s["cls"] = "twin"
