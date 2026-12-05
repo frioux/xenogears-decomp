@@ -2006,6 +2006,15 @@ extern void MenuSaveSlotWriteGameState(MenuSaveSlotHeader* pSlot);
 // (retail's own statements as far as the C can say; the barrier is only an allocation barrier). That body gives retail's map (pText $s0, i $s1) and keeps every other instruction, so the 'quotient is unreachable from the source' verdict in the older notes is WRONG - see levers.md a-do-while-barrier-around-a-group-reorders-the-callee-saved-hand-out. Measured dead on the way (all 836 bytes / 209 insns unless noted): the for-init form 'for (i = 0, pText = ...)' 96.50 / 48 rows (no flip), an empty do-while(0) between the stores and the walker 96.50, a barrier around the char-loop if-arm 96.50, a barrier around the three header stores alone 96.50, a barrier around {mask store, walker} with the two byte stores after it 96.77 / 14 rows (flip, but the preheader order is worse), and 'pText = (u8*)&g_GameState;' (same la) 98.01 / 10 rows identical to the strings spelling.
 // RESIDUAL (10 rows, one cause): the preheader's instruction ORDER. Retail emits move i,0 / &inBuf / &outBuf / lw mask / la walker / sb / sb / sw; this body emits la walker FIRST, then move i,0 / &inBuf / lw mask / &outBuf / sb / sb / sw. So the walker's la sits 5 slots early (and the &outBuf giv 2 late) - the la is placed at the head of the loop preheader whatever the source order (measured from three different source positions, including inside the barrier before and after the mask store), i.e. it is loop.c inserting the invariant at the preheader head. Every spelling that moved the OTHER insns moved nothing for the la. Reporting it as the single remaining blocker rather than hunting more.
 /*
+// ROUND 675 re-measured 98.01% / 836 bytes / 209 insns (retail's exact size and count), 10 differing rows: ONLY the
+// preheader order of the walker's la (ours at the block head, retail's after the mask lw). Two new dead knobs measured
+// this round, both on the 98.01 body (836 / 209 unless noted): (a) the mask load hoisted into a source local
+// ('s32 mask; pSlot->spuChannelMask = mask = g_SpuChannelMask;') is BYTE-IDENTICAL, 98.01 / 10 rows - so the mask lw is
+// not a source-position knob either; (b) swapping the inner copy loop's two statements ('outBuf[j] = 0;' before
+// 'inBuf[j] = pText[j];') is 97.44 / 28 rows - it moves the movable hand-out (s4/s2 swap homes) and leaves the la exactly
+// where it was. The la/lw preheader order is the same source-insensitive wall levers.md records under
+// an-symbol-address-is-always-hoisted-above-the-load-in-the-preheader (proven there over four bodies); below the 99% gate,
+// so no permuter run. Do not un-park without a mechanism for the la position itself.
 void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
     u8 inBuf[0x14];
     u8 outBuf[0x14];
