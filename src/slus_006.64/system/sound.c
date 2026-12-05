@@ -12,9 +12,12 @@ s32 SoundEnvelopeStepTriangleHalfRate(AudioEnvelope* pEnvelope);
 #define SOUND_EFFECT_CHANNEL_COUNT_MIN      4
 #define SOUND_EFFECT_CHANNEL_COUNT_MAX      16
 #define SOUND_SPU_MEMORY_SIZE               0x80000 // end of SPU RAM, the address space the block list tiles
+#define SOUND_HEAP_SIZE                     0x6300  // the sound heap SoundInitialize carves out of g_SoundHeapStorage
 #define SOUND_VOLUME_MAX                    0x7FFF  // 16-bit signed volume ceiling
 #define SOUND_PAN_CENTER                    0x4000
 #define SOUND_PAN_MAX                       0x7F00
+#define SOUND_MASTER_VOLUME_DEFAULT         0x3FFF  // master volume SoundInitialize starts the game at
+#define SOUND_CD_MIX_VOLUME_DEFAULT         0x80    // CD mix level SoundInitialize applies, full scale on a CdlATV
 #define SOUND_FILE_VERSION                  0x101   // .sed file format version SoundValidateFile expects
 #define SOUND_ERR_HEAP_ALLOC_FAILED         0x1E    // SoundHandleError id for a failed sound-heap allocation
 // SoundHandleError ids, each one naming the failure its call site has just detected
@@ -38,11 +41,13 @@ s32 SoundEnvelopeStepTriangleHalfRate(AudioEnvelope* pEnvelope);
 #define SOUND_MANAGER_BACKUP_RESTORE        2
 // g_SoundControlFlags bits (the handler bit 2 is SOUND_CTL_FLAG_IRQ_HANDLER in sound.h)
 #define SOUND_CTL_FLAG_EVENT_ENABLED        (1 << 0)  // g_unk_SoundEvent is enabled
+#define SOUND_CTL_FLAG_ERROR_REPORTED       (1 << 3)  // SoundHandleError has already loaded and played the error sounds
 #define SOUND_CTL_FLAG_SKIP_DUPLICATE_CHECK (1 << 7)  // SoundAddSedsEntry adds files whose sedId is already in the list
 #define SOUND_CTL_FLAG_REVERB_TRANSFER      (1 << 5)  // the reverb work area upload is in progress
 #define SOUND_CTL_FLAG_MUTED                (1 << 6)  // every voice silenced, the timer handler does nothing
 #define SOUND_CTL_FLAG_SOUND_EFFECT_ENABLED (1 << 11) // gate the SoundPlaySoundEffect* family tests
 #define SOUND_CTL_FLAG_REVERB_ENABLED       (1 << 12) // managers apply their reverb settings to the SPU
+#define SOUND_CTL_FLAG_CD_MIX               (1 << 14) // the CD input mix is pushed to the SPU on init and on every volume mode change
 #define SOUND_CTL_MASK_VOLUME_MODE          ((1 << 8) | (1 << 9) | (1 << 10)) // SoundGetVolumeMode decodes it and reports 0 while it is clear
 // AudioManager.flags bits (bit 15 is what SoundAudioManagerIsActive reports)
 #define SOUND_MANAGER_FLAG_IN_PLACE         (1 << 14) // manager lives in caller-provided memory, do not free it
@@ -94,6 +99,7 @@ s32 SoundEnvelopeStepTriangleHalfRate(AudioEnvelope* pEnvelope);
 #define SOUND_PERCUSSION_TABLE_SIZE         0x180   // tail added to a manager's allocation when it carries a percussion map
 #define SOUND_UPLOAD_BUFFER_SIZE            0x840   // SoundInitiateReverbWorkAreaTransfer's SPU write buffer, sized so a whole tail fits
 #define SOUND_UPLOAD_CHUNK_SIZE             0x800   // largest SPU write SoundExecuteReverbWorkAreaTransfer queues at a time
+#define SOUND_TRANSFER_QUEUE_PENDING_LIMIT  6       // SoundTransferQueueSync reports busy at this many queued commands, short of SOUND_TRANSFER_QUEUE_SIZE
 #define SOUND_TICKS_PER_WHOLE_NOTE          192     // a beat divisor of 4 splits this into 48 ticks per beat
 #define SOUND_DEFAULT_BEATS_PER_BAR         4       // beatsPerBar (and its mirror at 0x3E) before a time signature command
 #define SOUND_DEFAULT_BEAT_DIVISOR          4       // beatDivisor that makes ticksPerBeat SOUND_TICKS_PER_WHOLE_NOTE / 4
@@ -385,7 +391,7 @@ void SoundInitialize(s32 flags) {
 
     g_SoundControlFlags = flags | 0xB801;
     SpuInitMalloc(4, g_SoundSpuMemoryTableStart);
-    SoundHeapInitialize(g_SoundHeapStorage, 0x6300);
+    SoundHeapInitialize(g_SoundHeapStorage, SOUND_HEAP_SIZE);
     SoundSpuMemoryInitialize();
     g_SoundTransferQueue = SoundHeapAllocate(SOUND_TRANSFER_QUEUE_SIZE * sizeof(SoundTransferCommand));
     SoundClearVoiceDataPointers();
@@ -416,10 +422,10 @@ void SoundInitialize(s32 flags) {
     SoundSpuMemoryAllocateBlockAtAddress(0x2000, 0x10000, 4);
     SoundSetVolumeMode(1);
     SoundSetCdAttr(0, 1);
-    SoundSetMasterVolumeWithFade(0x3FFF, 0);
-    SoundSetCdVolumeWithFade(0x7FFF, 0);
-    if (g_SoundControlFlags & 0x4000) {
-        SoundSetupCdMix(0x80);
+    SoundSetMasterVolumeWithFade(SOUND_MASTER_VOLUME_DEFAULT, 0);
+    SoundSetCdVolumeWithFade(SOUND_VOLUME_MAX, 0);
+    if (g_SoundControlFlags & SOUND_CTL_FLAG_CD_MIX) {
+        SoundSetupCdMix(SOUND_CD_MIX_VOLUME_DEFAULT);
     }
 
     g_SoundEffectAudioManager = SoundCreateAudioManagerForElementCount(SOUND_EFFECT_ELEMENT_COUNT);
@@ -791,11 +797,11 @@ void SoundSetVolumeMode(s32 mode) {
 
     pManager = g_SoundAudioManagerListHead;
     while (pManager != NULL) {
-        unk_SoundSetFlagsOnActiveVoices(0x100, pManager);
+        unk_SoundSetFlagsOnActiveVoices(SOUND_STATUS_VOLUME_CHANGE, pManager);
         pManager = pManager->next;
     }
 
-    if (g_SoundControlFlags & 0x4000) {
+    if (g_SoundControlFlags & SOUND_CTL_FLAG_CD_MIX) {
         SoundSetupCdMix(g_SoundVolumeController.cdMixVolume);
     }
 
@@ -3203,7 +3209,7 @@ int SoundTransferQueueSync() {
     if (nWriteIndex < g_SoundTransferQueueReadIndex) {
         nWriteIndex += SOUND_TRANSFER_QUEUE_SIZE;
     }
-    return (nWriteIndex - g_SoundTransferQueueReadIndex < 6) ^ 1;
+    return (nWriteIndex - g_SoundTransferQueueReadIndex < SOUND_TRANSFER_QUEUE_PENDING_LIMIT) ^ 1;
 }
 
 void SoundNop4(void) {}
@@ -4019,7 +4025,8 @@ u8* SoundScriptLoopExitIfDone(u8* pScript, AudioManager* pAudioManager, AudioEle
 }
 
 u8* SoundScriptSendCommandByIdWithLevels(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
-    SoundSendCommandByIdWithLevels(pScript[0] | (pScript[1] << 8), 0x7F, 0x40);
+    // the callee shifts both up by 8, i.e. SOUND_MANAGER_VOLUME_MAX and SOUND_PAN_CENTER
+    SoundSendCommandByIdWithLevels(pScript[0] | (pScript[1] << 8), SOUND_MANAGER_VOLUME_MAX >> 8, SOUND_PAN_CENTER >> 8);
     return pScript + 3;
 }
 
@@ -6054,8 +6061,8 @@ extern u16 D_80050924;
 extern u8 g_SoundErrorWdsFile[];
 
 void SoundHandleError(s16 errorId) {
-    if (!(g_SoundControlFlags & 0x88)) {
-        g_SoundControlFlags |= 0x8;
+    if (!(g_SoundControlFlags & (SOUND_CTL_FLAG_SKIP_DUPLICATE_CHECK | SOUND_CTL_FLAG_ERROR_REPORTED))) {
+        g_SoundControlFlags |= SOUND_CTL_FLAG_ERROR_REPORTED;
         g_SoundSpuErrorId = errorId;
         SoundSpuMemoryFreeBlock(0x10000);
         SoundLoadWdsFile(g_SoundErrorWdsFile, NULL);
