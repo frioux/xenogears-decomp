@@ -335,6 +335,9 @@ void FieldTextBoxSetPortraitQuad(POLY_FT4* pPoly, int x, int y, int width, int h
 // groups; every remaining row is that register-pressure class plus the head keeping index*0x498
 // in $t0 where retail has its dying incoming $a2. The addPrim loop, both SetDrawMode/GetTPage
 // pairs, the clamps and the 8-piece layout are already retail exact.
+// ROUND 671 re-measure: 87.98%, 3096 bytes, 774 insns (retail 3148 / 787) - the round-662 body below is still the best, unchanged.
+// Axis closed this round: retail's dead var area 0x44..0x7F (a $sp census of the stub shows no access above 0x43) is a spill-era phantom, and levers.md j-an-expand-time-slot-is-always-the-lowest measured the dead-local route on THIS function (dead scratch[12] grows the frame to 0xA8 but pushes every used local up by 0x30: 68.34), so the frame cannot be closed from source.
+// Residual, named: retail SPILLS its four window locals and reloads them (x 0x28: 3 sw / 6 lw, y 0x30: 3 / 5, w 0x38: 1 / 3, h 0x40: 1 / 3) because its nine callee-saved registers hold table-slice constants (sym+0x18 in s4, sym+0x1EC in s0, sym+0xFC in s1) plus index*0x498 in s6; this body keeps x/y/w/h in callee-saved registers instead. That is the whole 787-vs-774 instruction delta and most of the ~520 differing rows, and it is the allocator's register priority, not a statement or declaration shape: the head, the scaling block, the borders sprite block (symbol+immediate stores through $at, retail exact), both SetDrawMode/GetTPage pairs, the clamps and the addPrim loop all agree modulo which temp holds the piece height.
 /*
 void func_8007E1C0(u_long* pOt, int ctx, int index, u_long primAddr) {
     s32 x;
@@ -505,6 +508,8 @@ void func_8007E1C0(u_long* pOt, int ctx, int index, u_long primAddr) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007E1C0);
+
+
 
 
 
