@@ -384,6 +384,32 @@ extern RECT g_FieldSpriteSlotRects[5];
 //    compile re-derives it with one `sll` in the INNER preheader. That is a 1-instruction
 //    difference, so the missing 19 are still the two loop.c address copies (s6 = pY, s2 = pW),
 //    the six unmerged `addu` and the 5th spill slot, exactly as round 636 concluded.
+// BEST 77.37% (580 bytes / 145 insns, retail 668 / 164; frame 0x60 vs retail 0x80). Re-measured
+//    LIVE from the park body this round, so the number is not stale.
+//    ROUND 678 (redo lane, two NEW measurements, both worse - recorded so they are not retried):
+//    (a) GOTO-BACK-EDGE outer loop (scan: ... if (slot < 5) goto scan;, i.e. no
+//    NOTE_INSN_LOOP_BEG so loop.c does nothing): 72.34 / 572 bytes / 143 insns. That is the
+//    WRONG direction here - it kills retail's slot*8 giv (an extra sll per slot) as well as
+//    the copies, so the 19-insn deficit is loop.c MOVABLE COPIES, not a hoist.
+//    (b) declaration order pH,pW,pY,pRect (the walker chain rooted at &g_FieldSpriteSlotRects[0].h,
+//    which reproduces retail's first three preheader insns lui/addiu +6 / -2 / -4 exactly) WITH
+//    the inner-loop bound spelled g_FieldSpriteSlotRects[slot].h: 75.70 / 596 bytes / 149 insns.
+//    The bound address comes out as `lui $at / addu $at,at,slot*8 / lh 6(at)` re-formed EVERY
+//    iteration instead of retail's preheader-held s4, and pRect stays register-resident (s7)
+//    where retail spills it to 0x48 - so the corrected chain and the extra giv do not add up to
+//    retail's live set either.
+//    THE RESIDUAL, as the .s now reads: retail's inner loop never touches the walkers. Its
+//    preheader makes TWO moves - move s6,s7 (pY) and move s2,s8 (pW) - which are loop.c movable
+//    copies of the outer bivs, and it forms the bound address ONCE into s4 (addu s4,s5,fresh
+//    %hi/%lo g_FieldSpriteSlotRects+6). Across the inner loop retail therefore holds pH,pW,pY (3
+//    regs) + pRect in memory at 0x48 + those two copies + s4 + slot*8 (s5) = seven values where
+//    this cc1 carries five, and that surplus is exactly the five spill slots (0x28 pFile,
+//    0x30 pImage, 0x38 slot, 0x48 pRect, 0x50 slot*8) plus the $fp use. Every spelling tried so
+//    far has this cc1 declining the copies; the copies, not the base register and not the
+//    declaration order, are the handle the next lane should attack.
+//    Everything else about the body is settled (field assignment order x/y/w/h, the two *pW
+//    loads, the (j + *pY)*0x50 source and the *pW/4 dst step, the array-spelled x term). No twin
+//    in the repo (twin_for.py).
 /*
 void func_800AB808(void) {
     TIM_IMAGE tim;
@@ -434,6 +460,8 @@ void func_800AB808(void) {
     HeapFree(pImage);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AB808);
+
+
 
 
 
