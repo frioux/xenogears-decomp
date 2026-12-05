@@ -43,12 +43,12 @@ typedef union {
     /* 0x0 */ struct {
         /* 0x0 */ u32 random : 8;
         /* 0x0 */ u32 unk2C_8 : 1;
-        // The outcome of the rand() 0xFF roll func_8008F7B8 takes against each
+        // The outcome of the rand() 0xFF roll FieldLoadCharacterWdsBank takes against each
         // of the work's action chances.
         /* 0x0 */ u32 actionChance0Roll : 1;
         /* 0x0 */ u32 actionChance1Roll : 1;
         /* 0x0 */ u32 actionChance2Roll : 1;
-        // The rand() & 1 coin flip func_8008F7B8 takes: BattleUpdateWorkState0 sends the
+        // The rand() & 1 coin flip FieldLoadCharacterWdsBank takes: BattleUpdateWorkState0 sends the
         // actor into state 1 (approach and queue messages) when it reads set and
         // into state 2 when it reads clear.
         /* 0x0 */ u32 attackRoll : 1;
@@ -86,7 +86,7 @@ typedef struct {
     // (rand() % 1536 + 0x100 at state entry, compared with g_BattleActorDistance2D).
     /* 0x28 */ s32 actionDistance;
     /* 0x2C */ BattleWorkFlags flags;
-    // The owner's moveCount as of the last func_8008F7B8, which the state-0
+    // The owner's moveCount as of the last FieldLoadCharacterWdsBank, which the state-0
     // handler compares with the live one.
     /* 0x30 */ s16 savedMoveCount;
     /* 0x32 */ u16 pad32;
@@ -203,7 +203,7 @@ extern void BattleTryQueueMessage5(BattleActor* p);
 extern void BattleQueueMessage(BattleActor* p, s32 arg1);
 extern u8 g_BattleOptionOn;
 extern u32 BattleGetGridCellAtPosition(Vec4* p);
-extern void func_8008F7B8(BattleWork* pWork);
+extern void FieldLoadCharacterWdsBank(BattleWork* pWork);
 extern s32 BattleRollActorFlag8000(BattleActor* pActor, s32 arg1);
 extern s32 g_BattleActorDistance2D;
 extern s32 BattleTryUpdateFacingFromPosition(BattleActor* pActor, BattleWork* pWork);
@@ -298,7 +298,7 @@ s32 BattleRollActorFlag8000(BattleActor* pActor, s32 arg1) {
         return 1;
     }
     return ((rand() & 0xFF) < pWork->actionChance3);
-}void func_8008F7B8(BattleWork* pWork) {
+}void FieldLoadCharacterWdsBank(BattleWork* pWork) {
     pWork->flags.bits.actionChance0Roll = (rand() & 0xFF) < pWork->actionChance0;
     pWork->flags.bits.actionChance1Roll = (rand() & 0xFF) < pWork->actionChance1;
     pWork->flags.bits.attackRoll = rand() & 1;
@@ -418,7 +418,7 @@ void BattleEnterWorkState0(BattleActor* pActor) {
     pWork->phase = 0;
     pWork->state = 0;
     pWork->delay = (2 - pWork->difficulty) * 30 + 0x5A;
-    func_8008F7B8(pWork);
+    FieldLoadCharacterWdsBank(pWork);
 }
 void BattleUpdateWorkState0(BattleActor* pActor, BattleWork* pWork) {
     s32 distance;
@@ -499,7 +499,7 @@ void BattleQueueMessagesAndSetScaledDelay(BattleActor* pActor, BattleWork* pWork
         BattleQueueRandomMessages(pActor);
         pWork->delay = (2 - pWork->difficulty) * 20 + (rand() % 20 + one);
     }
-    func_8008F7B8(pWork);
+    FieldLoadCharacterWdsBank(pWork);
 }
 s32 BattleQueueActionMessages(BattleActor* pActor, BattleWork* pWork) {
     s32 n;
@@ -534,7 +534,7 @@ s32 BattleQueueActionMessages(BattleActor* pActor, BattleWork* pWork) {
     }
     one = 1;
     pWork->delay = (2 - pWork->difficulty) * 20 + (rand() % 20 + one);
-    func_8008F7B8(pWork);
+    FieldLoadCharacterWdsBank(pWork);
     return 0;
 }
 
@@ -555,7 +555,7 @@ void BattleEnterWorkState1(BattleActor* pActor) {
     }
     pWork->maxDistance = 0;
     pWork->setFlag8000 = 0;
-    func_8008F7B8(pWork);
+    FieldLoadCharacterWdsBank(pWork);
 }
 
 s32 BattleDecideActorAction(BattleActor* pActor, BattleWork* pWork) {
@@ -645,7 +645,7 @@ void BattleEnterWorkState3(BattleActor* pActor, s32 arg1) {
     r = rand();
     pWork->ticks = r % 4 + 1;
     pWork->delay = 0;
-    func_8008F7B8(pWork);
+    FieldLoadCharacterWdsBank(pWork);
     pWork->setFlag8000 = BattleRollActorFlag8000(pActor, 1);
     pWork->flags.bytes.unk2E = 0;
 }
@@ -726,7 +726,7 @@ void BattleEnterWorkState2(BattleActor* pActor, s32 arg1) {
     pWork->actionDistance = rand() % 1536 + 0x100;
     pWork->delay = 0;
     pWork->ticks = rand() % 5 + 3;
-    func_8008F7B8(pWork);
+    FieldLoadCharacterWdsBank(pWork);
     pWork->setFlag8000 = BattleRollActorFlag8000(pActor, 0);
     pWork->flags.bytes.unk2E = 0;
 }

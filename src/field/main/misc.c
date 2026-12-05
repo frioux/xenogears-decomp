@@ -3790,7 +3790,7 @@ void FieldScriptLoadCharacterData0(void) {
         g_FieldScriptVMStopFlag = 1;
     } else {
         g_GameAudioFadeInPending.value = 0;
-        func_8008F7B8();
+        FieldLoadCharacterWdsBank();
     }
 }
 
@@ -3799,7 +3799,7 @@ void FieldScriptLoadCharacterDataMinus1(void) {
         g_FieldScriptVMStopFlag = 1;
     } else {
         g_GameAudioFadeInPending.value = -1;
-        func_8008F7B8();
+        FieldLoadCharacterWdsBank();
     }
 }
 
@@ -3808,7 +3808,7 @@ extern void FieldFreePendingAudioManager(void);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
 extern void FieldStartWdsBankLoad(int, int);
 
-void func_8008F7B8(void) {
+void FieldLoadCharacterWdsBank(void) {
     s32 stopValue;
     int characterId = FieldScriptVMGetArgument(1);
 
