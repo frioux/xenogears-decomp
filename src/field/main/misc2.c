@@ -349,6 +349,13 @@ extern VECTOR g_CameraEye;
 //     `sw a0,16(sp)`/`lw v0,16(sp)` around the jal (frame 0x20 vs retail's 0x18).
 //     Closes the "typed struct spelling might form the base" idea: any typed spelling
 //     emits absolute %lo accesses for the same reason.
+// ROUND 687 (redo lane) re-measured on this tree: 91.81 percent / 408 bytes / 102 insns vs retail 412 / 103.
+// The diff is exactly the round-439/647 picture: lui a0/addiu a0 plus sw a0,16(sp) before the jal, lw v0,16(sp)
+// after it, the whole post-call block re-based on $v0 with $v1 as the constant register, and the frame teardown
+// filling the jr delay slot where retail has a nop (so the missing instruction is the same allocator decision).
+// lever.py a-address-taken-pointer-can-never already lists every local spelling as measured dead on this body
+// (plain, register, mem_addr, dead parameter, array alias, second launder read-back, literal address, -fno-function-cse,
+// cdk/2.6.0/G4/G8/O1/O3 sweeps), and no global pointer datum exists in 0x800AF858..0x800AFAC4 to load the base from.
 /*
 void func_8007254C(void) {
     u_char* pCam = (u_char*)&g_CamInterpolation;
@@ -416,6 +423,8 @@ void func_8007254C(void) {
     *(s16*)(pCam - 0x24) = 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_8007254C);
+
+
 
 
 
