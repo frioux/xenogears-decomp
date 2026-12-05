@@ -379,6 +379,22 @@ extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
 // 77.55. The t[1]/t[2] store groups come out t[2]-first because gcc sinks the
 // points[walkmeshId].vy load past the first pair.
 // PARK round 682: 82.51% / 656 bytes / 164 insns (retail 664 / 166); see the note above.
+// ROUND 702 re-measured the three-base form with retail's store order (t[0] pair through
+// one base, then t[1] pair through a second, then t[2] pair through a third) at 81.76% /
+// 668 bytes / 167 insns, i.e. retail's instruction multiset and store order one insn over,
+// so the shape is NOT what this body is missing. The single surplus instruction is the
+// post-call reload of g_FieldScriptVMCurActor, which gcc schedules INTO the
+// `jal FieldActorGetWalkmeshTriMaterial` delay slot (`jal` then `lw $4,g_FieldScriptVMCurActor`
+// in the .s) and which therefore costs a `#nop` after it as well; retail has a plain `nop`
+// in that slot and the reload as `lui a1/lw a1` after the call. It can only be filled
+// because the reload and the call argument are the same register ($a0) in this body -
+// retail's reload is $a1, the mirror. So the size gap and the 145-line a0/a1 mirror are
+// ONE residual, not two.
+// Measured dead in round 702 on that same body: `nWalkY = points[pActor->walkmeshId].vy;`
+// hoisted above `offset = ...` (2-base form 75.87 / 660 / 165; 3-base form 75.52 / 672 /
+// 168 - it does stop gcc sinking the vy load, and rotates the whole map with it); and an
+// empty do-while between the material call and `pActor = g_FieldScriptVMCurActor;`
+// (76.94 / 676 / 169 - it does push the reload out of the jal slot, and pays two for it).
 /*
 void func_8009E574(s32 nX, s32 nY) {
     VECTOR normals[4];
