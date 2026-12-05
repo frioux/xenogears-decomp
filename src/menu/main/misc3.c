@@ -2240,6 +2240,26 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBA4C);
 // (e) the retry loops: retail branches `beqz fd` at the second `open(path, 2)` exhaust where this
 // body branches `bnez` -- try the nested `if (fd == 0) { retry--; ... } else { break; }` shape.
 // Permuter not run: the residual is a register/spill decision and rc order, not statement order.
+// ROUND 699 (park lane): re-un-parked and re-diffed the body below honestly -- 90.71% / 2348 bytes /
+// 587 insns against retail's 2376 / 594, frame 0xE8 vs 0x100. The 90.71 note is not stale. Re-tested
+// the one engine blocker with new evidence: `u_char none;` declared with the locals and assigned
+// `none = MENU_SLOT_NONE;` as the first statement after MenuResetSlotSelection() (retail's
+// `ori $fp,$zero,0xFF` sits at 0x6DE0), all seven uses respelled -- BYTE-IDENTICAL 2348 / 587, and
+// build/src/menu/main/misc3.c.s shows the constant folded into a FRESH `li $5,0xff` / `li $7,0xff` at
+// every use. So cse substitutes a const_int into uses inside the loop, no pseudo survives for loop.c
+// to hoist, and lever g-hoisted-loop-invariant-constant cannot apply (it needs a `set reg,const`
+// movable; here there is no movable at all). Retail's $fp is written ONCE (0x6DE0) and read six
+// times, so it is a single-def constant pseudo this cc1 refuses to keep. Everything else in the diff
+// follows from that one home: retail spills arg0/repeat/fileFd/ready/result/chunkIndex (six 8-byte
+// slots) where this body spills four and keeps repeat in $s7, fileFd in $s8.
+// Read retail's `path` address off the same body while there: `addiu $s7,$sp,0x50` in the preheader
+// and `addu a0,$s7,zero` at exactly the three string-building sites (0x7220 strcpy, 0x7260 strcat,
+// 0x7274 erase) while the open/erase sites re-form `addiu a0,$sp,0x50` -- this body keeps &path in a
+// register at ALL sites, so its &path allocno is longer-lived than retail's (a second, separate
+// home difference, not the sentinel).
+// Presets stand (screened in earlier lanes): 2.6.0 -O1 70.6, -O3 51.9, 2.7.2 -O2 78.1, -O3 51.8,
+// 2.7.2-cdk 76.1. Permuter not run: below its 99% gate and the residual is a register home, not
+// statement order.
 /*
 u_char func_801CBD90(u_char a0) {
     char newPath[0x40];
@@ -2513,6 +2533,8 @@ u_char func_801CBD90(u_char a0) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBD90);
+
+
 
 
 
