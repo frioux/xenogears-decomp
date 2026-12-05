@@ -613,6 +613,12 @@ void WorldMapSyncGearRideActors(void) {
 // buys both; inlining the limit global (dropping the pLimit local) changes nothing (96.15).
 // In-place shift is what makes $v1 unavailable: zone stays live across the walk into the
 // prologue, its allocno quotient drops below the limit pointer's, and it loses $v1.
+// Round 695, two more measured dead on the 97.85 body: declaring pDst before pSrc is
+// byte-identical (so the prologue rotation is not a declaration-order effect), and the
+// parenthesised form '(s32)(g_WorldMapTileGroupData[index] + 0x200 + row)' WITH the row
+// local kept is 95.91 / 536 / 134 - gcc still folds 0x200+row into a single +496 and drops
+// the walk's 'addiu v1,v1,-1', so the row local protects the addiu only while the base and
+// the row stay two separate statements.
 // PARKED 97.85%: copy prologue pDst/pSrc/pEnd rotation, see note above.
 /*
 s32 func_80075E7C(s32 arg0, s32 arg1) {
