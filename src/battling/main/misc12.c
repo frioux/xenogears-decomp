@@ -224,61 +224,40 @@ s32 BattleSetFlag10000IfAllSlotBitsSet(void) {
 
 
 
-// Best attempt: objdiff 86.96% at retail's exact 184 bytes / 46 insns. With the
-// bitfield body below everything is retail: the single lw, the five clearing masks
-// (~0xF, ~0x10, ~0x20, ~0xFFFFC03F, ~0xFFFF1FFF), the four hoisted li masks in
-// retail order, the five value registers ($a2,$a1,$a0,$v1,$t0), the four
-// lbu/andi/sll/or chains and the final and t0,v1,t0. The residual is that gcc
-// stores each chain value right where it completes (sw a2 after and a1,a2,a1, ...)
-// while retail keeps the four dead stores together between and t0,v1,t0 and the
-// last andi/sll/or.
-// Round 492 CORRECTED the round 292 note: the store slots are sched2's, not source
-// order. cc1 on this unit .i with -fno-schedule-insns2 puts ONE load and all FIVE
-// stores at the END of the block (RTL order = stores last), i.e. retail's sched2
-// hoists the four up only 3 slots while ours hoists them ~18; -fschedule-insns is
-// a no-op on this body. -fno-schedule-insns2 is a diagnostic, not a preset flag.
-// Also measured dead this round: -O3 does not compile the body, cdk -G0 84.13,
-// 2.6.0 -G0 86.96 (identical to the unit flags), and a 3-minute permuter run
-// (base 1815 best 406 by its own metric) whose winning edit is a constant-1 local
-// and whose objdiff score is unchanged at 86.96.
-// Round 509: the do-while region boundary (levers h-do-while-is-the-store-barrier)
-// cannot move a store LATER here - wrapping each bitfield assignment in its own
-// `do { } while (0);` scores 51.80% / 188 bytes / 47 insns, because the boundary
-// makes cc1 copy the chain value into $a0 and re-form the 0xFFFF1FFF mask per
-// region. The store placement is sched2's hoist distance and has no source handle.
-// Shapes that move the OTHER way: five u32 temps then five stores makes gcc delete
-// four dead stores (168 bytes / 42 insns, 73.13%), and a volatile u32* keeps all
-// five stores (184 bytes) but coalesces the whole chain into one register
-// (64.43%).
-// ROUND 610 re-measure: confirmed 86.96% at retail's exact 184 bytes / 46 insns. The only
-// residual is the four-store cluster's position, which lever.py h-sched2 shows is sched2's
-// choice, not the source's.
-// ROUND 639 re-measured from the un-parked body: still 86.96% at 184 bytes / 46 insns, and
-// the store cluster is not source-movable. Eleven spellings, all giving this same store
-// layout (each `sw` hoisted to right after the NEXT field's `and`): the bitfield body below,
-// the global declared `BattleOptionBits` and assigned directly, per-statement casts, the five
-// assignments as one comma expression, two locals (a u32* then the cast), an empty
-// `do { } while (0);` between the matchCount and difficultyLevel assignments, and a
-// `do { } while (0);` around the first four (that one also loses the delay-slot mask hoist,
-// so it is worse). Five raw-mask memory assignments through a `u32*` collapse the whole chain
-// into one register. Presets on this body: unit flags 86.96, gcc-2.6.0 86.96, cdk 84.13,
-// -O1 37.78. First differing hunk is the `sw $a2` our build places after `and a1,a2,a1`;
-// retail parks it (with $a1/$a0/$v1) after the last chain `and t0,v1,t0`, i.e. retail's sched2
-// holds the four dead stores ~3 slots from the block end where ours lets each go at its own
-// chain position.
-
-// ROUND 660 re-measure: still 86.96% at retail's exact 184 bytes / 46 insns (6 differing lines, the four dead stores).
-// Settled the mechanism: cc1 on this unit with -fno-schedule-insns2 (scored 73.78% at 184 bytes)
-// puts the chain first and ALL FIVE stores at the block end, so the RTL already ends with the
-// store cluster and the sched2 pass is what lifts each store into the next lbu's delay slot. Retail's
-// sched2 left the four dead stores after the LAST load instead, which a store may only do if it cannot
-// be hoisted above the following scalar lbu's - i.e. retail's schedule saw a memory dependence our
-// compile does not. No source spelling reaches it: the same body's stores are placed identically by
-// gcc-2.6.0 -G0 (score 86.96) and cdk -G0 (84.13), so no available compiler reproduces the cluster.
-// ROUND 667 re-measure: 86.96% / 184 bytes / 46 insns, the same four dead stores. Retried the m2c
-// spelling (four chain temporaries storing at the end, masks on the symbol): gcc deletes three of the
-// four dead stores and reaches the symbol through $at, 62.39% / 176 bytes / 44 insns. The bitfield
-// body is still the best; the store cluster is sched2's and has no source handle.
+/* PARK 86.96% at retail's exact 184 bytes / 46 insns (retail: 184 / 46). Every
+   instruction is retail's except the POSITION of three of the four dead stores:
+   retail parks `sw a2 / sw a1 / sw a0` together after `and t0,v1,t0`, just before
+   the difficulty field's `andi/sll/or`; ours puts each `sw` right after the next
+   field's `and` (sw a2 after `and a1,a2,a1`, and so on). `sw v1` and `sw t0` match.
+   Mechanism (round 492/660): cc1's RTL for this body is ONE lw plus all FIVE stores
+   at the block end (that is what -fno-schedule-insns2 prints, 73.78%), so sched2 is
+   what lifts each store forward into the next field's chain gap. Retail's sched2 left
+   the four dead stores after the last load instead. The store placement therefore has
+   no source handle, and no available compiler reproduces it.
+   Spellings measured AT 86.96 (store layout identical to each other): this bitfield
+   body; g_BattleOptionFlags declared BattleOptionBits and assigned directly;
+   per-statement casts; the five assignments as one comma expression; two locals (a
+   u32* then the cast); an empty do { } while (0); between the matchCount and
+   difficultyLevel assignments; gcc-2.6.0 -O2 -G0; and a 3-minute permuter run (its
+   only winning edit was a constant-1 local, score unchanged).
+   WORSE: each assignment in its own do { } while (0); 51.80 / 188 / 47 (the region
+   boundary makes cc1 copy the chain value into $a0); five u32 temps then five stores
+   73.13 / 168 / 42 (gcc deletes four dead stores); volatile u32* 64.43; the m2c
+   spelling (four chain temps storing at the end, masks on the symbol) 62.39 / 176 /
+   44; -O1 37.78; gcc-2.7.2-cdk -G0 84.13.
+   ROUND 676, two new negatives, and together they show the trade is exactly between
+   retail's registers and retail's store position:
+   - `volatile BattleOptionBits*` for the first four assignments with a plain cast for
+     the last: 61.72 / 200 / 50. A volatile bitfield store re-reads the word, so cse
+     cannot merge the loads and four extra lw appear. Retail has ONE lw, so its fields
+     cannot be volatile.
+   - reading g_BattleDifficultyLevel into a u32 local at the top and storing
+     `level & 7`: 84.35 / 180 / 45. This one DOES put all five stores at the block end,
+     retail's position, but the extra live-across-the-stores pseudo makes gcc coalesce
+     the whole chain into $v1 and then drop the fifth store as redundant - 45 insns, so
+     it can never link.
+   So the bitfield body below stays the best: retail's five distinct value registers
+   ($a2,$a1,$a0,$v1,$t0) and the dead stores are mutually exclusive in this cc1. */
 /*
 void func_80088A40(void) {
     BattleOptionBits* pFlags;
@@ -295,6 +274,7 @@ void func_80088A40(void) {
 }
 */
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088A40);
+
 
 
 
