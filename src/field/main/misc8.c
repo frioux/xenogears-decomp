@@ -862,6 +862,7 @@ extern FieldPlayerActorPartySlotView g_FieldPlayerActorPartySlot;
 //    (2) SEMANTIC FIX: the forced-walk arm stores to g_FieldSpriteUpdateIndex[PARTYID], not [0] - retail loads index[0] ('lw v0,0x0(s6)') and stores through s1, which is &g_FieldSpriteUpdateIndex[partyId] (formed at the 'addu s1,v0,s6' after FieldCharacterIdToPartyId and unchanged until then), i.e. 'index[partyId] = (index[0] + 1) & 0x1F;'. The old body was wrong code.
 //    WHAT REMAINS, all compiler-side, 6 insns: (a) +3 prologue - retail emits a real 'la v1,%hi/%lo(g_FieldPlayerActorPartySlot)' (lui+addiu) then 'lh v0,0(v1) / nop / beqz / nop', this body gets the maspsx macro form 'lui v0 / lh v0,%lo(v0)' scheduled above the frame adjust with the saves filling both delay slots; re-measured this round: the (s16*)&global pointer spelling is folded back to the macro form (byte-identical), and a 'FieldPlayerActorPartySlotView*' pointer was already measured identical in R665, so no source spelling takes the address. (b) +2 - retail spends 'move s4,a2' (first loop) and 'move s4,a2' + 'lw s3,4(s4)' (second loop) because one value gets two pseudos; this body folds pFieldActor straight into the register it keeps, one insn shorter per loop. Both are allocator/scheduler outcomes, not spellings.
 //    Also still differing and NOT size: the 'curAnimationId == 6 arm' layout (retail 'beq' to a block placed after the other arm, this body 'bne' over an inlined arm - same 4 insns, R542 measured it as block order) and pFieldActor/pSpriteData colouring (retail s4/s3, this body s1/s4).
+// PARKED R685 94.02% (1612 bytes / 403 insns; retail 1636 / 409). SEMANTIC FIX this round, score unchanged: the arm-2 == test does NOT run on the forced-walk path. Retail's walkForced==1 arm is 'lw index0 / addiu / andi 0x1F / j .L8008191C / sw v0,0(s1)' - it jumps straight to the ringFlags&0x800 set/clear arm ('.L8008191C: andi v0,a2,0x800'), SKIPPING 'if (index[partyId] == index[0]) { ...; continue; }'. The R674 body had that arm falling into the == test (its j went to .L800818C8-equivalent) and cc1 then reused the delay-slot 'andi v0,a2,0x800' at the bne for the tail test, so the object carried ONE andi where retail has two. Spelling the walkForced arm as if/else with the whole 'if (!(ringFlags & 0x800)) {...}' block AND the == test nested inside the else is retail's CFG exactly, and the object now has retail's two andi (the second lands in the j delay slot where retail puts the 'sw', so the count is unchanged: 403 / 1612).
 /*
 void func_800815F0(void) {
     FieldActor* pFieldActor;
@@ -925,47 +926,50 @@ void func_800815F0(void) {
             walkmeshTriMaterial = pActorData->curWalkmeshTriMaterial;
             if (g_FieldPlayerWalkForced == 1) {
                 g_FieldSpriteUpdateIndex[partyId] = (g_FieldSpriteUpdateIndex[0] + 1) & 0x1F;
-            } else if (!(ringFlags & 0x800)) {
-                pActorData->flags &= ~0x1000;
-                if (!(walkmeshTriMaterial & 0x420000)) {
-                    if (D_800C3910 == -1) {
-                        if (pSpriteData->groundY == ((s16*)&pActorData->position)[3]) {
-                            if (pActorData->curAnimationId == 6) {
-                                pActorData->flags |= 0x1000;
+            } else {
+                if (!(ringFlags & 0x800)) {
+                    pActorData->flags &= ~0x1000;
+                    if (!(walkmeshTriMaterial & 0x420000)) {
+                        if (D_800C3910 == -1) {
+                            if (pSpriteData->groundY == ((s16*)&pActorData->position)[3]) {
+                                if (pActorData->curAnimationId == 6) {
+                                    pActorData->flags |= 0x1000;
+                                    continue;
+                                }
+                                if (pActorData->curAnimationId != pActorData->defaultAnimationId) {
+                                    pActorData->curAnimationId = pActorData->defaultAnimationId;
+                                    if (pActorData->curAnimationId < 0) {
+                                        pActorData->curAnimationId = 0;
+                                    }
+                                    FieldSetGearModelAnimationForActor(pSpriteData, pActorData->curAnimationId,
+                                        pFieldActor);
+                                }
                                 continue;
                             }
-                            if (pActorData->curAnimationId != pActorData->defaultAnimationId) {
-                                pActorData->curAnimationId = pActorData->defaultAnimationId;
-                                if (pActorData->curAnimationId < 0) {
-                                    pActorData->curAnimationId = 0;
-                                }
-                                FieldSetGearModelAnimationForActor(pSpriteData, pActorData->curAnimationId,
-                                    pFieldActor);
-                            }
-                            continue;
-                        }
-                    } else {
-                        int offset;
-
-                        if (partyId == 1) {
-                            offset = 10;
                         } else {
-                            offset = 20;
-                        }
-                        if (((g_FieldSpriteUpdateIndex[0] + offset) & 0x1F) != g_FieldSpriteUpdateIndex[partyId]) {
-                            continue;
+                            int offset;
+
+                            if (partyId == 1) {
+                                offset = 10;
+                            } else {
+                                offset = 20;
+                            }
+                            if (((g_FieldSpriteUpdateIndex[0] + offset) & 0x1F) !=
+                                g_FieldSpriteUpdateIndex[partyId]) {
+                                continue;
+                            }
                         }
                     }
                 }
-            }
-            if (g_FieldSpriteUpdateIndex[partyId] == g_FieldSpriteUpdateIndex[0]) {
-                pActorData->scriptFlags.flags &= ~0x800;
-                pActorData->curAnimationId = pActorData->defaultAnimationId;
-                if (pActorData->curAnimationId < 0) {
-                    pActorData->curAnimationId = 0;
+                if (g_FieldSpriteUpdateIndex[partyId] == g_FieldSpriteUpdateIndex[0]) {
+                    pActorData->scriptFlags.flags &= ~0x800;
+                    pActorData->curAnimationId = pActorData->defaultAnimationId;
+                    if (pActorData->curAnimationId < 0) {
+                        pActorData->curAnimationId = 0;
+                    }
+                    FieldSetGearModelAnimationForActor(pSpriteData, pActorData->curAnimationId, pFieldActor);
+                    continue;
                 }
-                FieldSetGearModelAnimationForActor(pSpriteData, pActorData->curAnimationId, pFieldActor);
-                continue;
             }
             if (ringFlags & 0x800) {
                 pActorData->scriptFlags.flags |= 0x800;
@@ -1012,6 +1016,8 @@ void func_800815F0(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800815F0);
+
+
 
 
 
