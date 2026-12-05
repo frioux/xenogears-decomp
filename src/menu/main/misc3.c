@@ -1572,6 +1572,28 @@ void MenuSetCellGridPanelState(u_char mode) {
 //  it sits in a call-saved register, costing the $s4 save/restore pair. No new spelling tried: the twin
 //  (temp3_b func_8001B970) records that (u8*)outBuf and ((u8*)&outBuf[0]) are the same rtx to gcc 2.x, so the
 //  cast direction cannot break that CSE either.
+// ROUND 682 re-measured 87.03% / 272 bytes / 68 insns (retail 264 / 66); all earlier notes hold.
+//  NEW MECHANISM FACT (corrects the round 635/661 wording): the extra callee-saved slot is NOT one
+//  pseudo live across the jal. The 87.03 body's own asm contains 'addiu s0,sp,40' TWICE (in the
+//  inner loop's exit beqz delay slot and again right before the call) plus 'move a1,s0', so gcc has
+//  given the frame address sp+40 - which is not a C local, it is the outBuf rtx in the jal argument
+//  and in the copy-back's giv preheader - a callee-saved register of its own choosing. &outBuf is the
+//  only value here that is not a C local, so the residual is 'gcc allocates the frame address sp+40 a
+//  register at all', not a cse across the call; the copy-loop's pointer init and the call's argument
+//  stay two separate rtx (two addius), they merely share the $s0 register.
+//  MEASURED THIS ROUND, XenoMenu260:
+//   - ((volatile u8*)outBuf)[j] as the copy source (a test of whether the merge is address cse - it
+//     survives a call because sp is not clobbered): BYTE-IDENTICAL 87.03 / 272 / 68. Dead end.
+//   - the 65-insn indexed body re-measured 85.48 / 260 / 65 with the full row diff read: its -1
+//     against retail is exactly the inBuf base. Retail hoists sp+16 in $s3 and does 'move a2,s3' per
+//     row (2 insns); that body emits 'addiu a2,sp,16' per row (1) because sp+40 took $s0 and is the
+//     copy-back's walk register. So it is retail minus the inBuf hoist, as the round 635 note says.
+//   - presets re-screened on the 87.03 body: 2.7.2 84.91, 2.7.2-cdk 67.61 (cdk now COMPILES this
+//     body - the older note said it rejected it - it is just much worse). Preset is settled.
+//  Untried and still the only handle: a source shape in which the outBuf address is used as a value
+//   whose register gcc cannot justify - every spelling that reaches the same rtx (pOut local before
+//   or after the call, (u8*)outBuf, &outBuf[0], a volatile pointee) measures byte-identical, and any
+//   spelling that changes the rtx changes the argument instruction away from 'addiu a1,sp,40'.
 /*
 void func_801CB184(void) {
     u8 inBuf[0x14];
@@ -1607,6 +1629,8 @@ void func_801CB184(void) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB184);
+
+
 
 
 
