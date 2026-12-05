@@ -1513,6 +1513,20 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B2F0);
  *     CdControlF(CdlNop, NULL);
  * }
  *
+ *
+ * ROUND 678 (family-leader lane) re-measured the body below LIVE (un-parked, so the
+ * number is not a stale object): 97.47 / 736 bytes / 184 insns, the same three rows,
+ * nothing else - the park is accurate.
+ * One new negative result, the only untried lever this family had left: the rounds
+ * 660/663/666 `do { ... } while (0)` GROUP BARRIER, which re-ranks allocnos and
+ * re-blocks a body from source alone. Wrapping the found-block's state store
+ * (`do { pCurrent->state = 1; } while (0);` as the then-arm's first statement) to try
+ * to make `li v0,1` the target block's first scheduled insn - and so retail's beq
+ * delay-slot fill - compiles BYTE-IDENTICALLY to the un-barriered body: 97.47 / 736
+ * / 184, the same 8 differing lines. cc1 drops the one-iteration loop before sched2
+ * here, so the barrier does not reach intra-block order (it only moves a
+ * callee-saved HAND-OUT, and this body's hand-out is already retail's). The family
+ * stays closed: both residual rows are reorg/sched2 on identical RTL.
  */
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B5D0);
