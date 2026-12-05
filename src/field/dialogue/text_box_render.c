@@ -1242,7 +1242,10 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
 // 81.48 / 1748 / 437, because cc1 copy-propagates a plain parameter copy - the round-490 lever
 // ('a loaded byte in its own local breaks an index cse') needs the two index TREES to differ, and
 // here both are the same parameter. No permuter run (81.48 < 99, and round 640 measured NONE).
+// PARKED 83.36% (round 706 re-do lane): 1740 bytes / 435 insns against retail 1804 / 451, 317 differing lines - NEW BEST over 81.48 / 1748 / 437 / 355, from ONE change: a second declaration of the same object, 'extern FieldTextBox g_FieldTextBoxWords[] __asm__("g_FieldTextBoxes");', used for the LAST two word stores of the 0x88 cluster and the halfword after them (_pad[0x3C], _pad[0x3E], _pad[0x40]) while _pad[0x38] and _pad[0x3A] keep the real name. Round 659's three-adjacent-word-stores promotion needs THREE word stores off ONE symbol_ref; splitting the cluster 2+2 makes each symbol_ref carry only two, so cc1 stops cse-ing g_FieldTextBoxes+0x88 into a callee-saved register and every store folds back to retail's lui $at / addu $at,$at,$s0 / op %lo(sym+off)($at) - round 690's lever ('a second extern of the same symbol stops cse hoisting its address') applied to the store cluster rather than to a base read. The alias declares the SAME symbol (__asm__ label), so relocations still name g_FieldTextBoxes+0x88/0x8C/0x90/0x94, unlike round 659's per-word D_800C2724/28/2C. Named residual, unchanged in kind: the stride textBoxIndex*0x498, which retail rematerialises at seven sites (0x10058, 0x100C0, 0x10124, 0x10258, 0x10320, 0x10490 plus 0xFEE0 into s0) but this body cse's into one callee-saved s0 for the whole function; retail's ninth callee-saved register holds a COPY of textBoxIndex (s5, 'addu s5,s1,zero' after the allocation loop, used only for the sll v0,s5,2 of the D_800ADF54[textBoxIndex] accesses), so retail is exactly one live-across-calls value ahead of this body and the stride loses the register - that extra copy is the quantity to attack, not a spelling of the stores. Also measured: the round-679 pActorData local plus this split is 1728/432 territory (round 688's overlap conclusion still holds). Frame here is 0x78 against retail's 0x70, the two spilled argument slots are swapped (top 0x38 vs retail 0x30, dialogIndex 0x30 vs retail 0x38 - no instruction cost), and the flags merge is 'andi $v0 / or $s3,$s3,$v0' against retail's 'andi $s3 / or $s3,$s3,$a0'.
 /*
+extern FieldTextBox g_FieldTextBoxWords[] __asm__("g_FieldTextBoxes");
+
 s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s32 height,
                   s32 curActorIndex, s32 actorIndex, s32 mode, u32 flags, u32 faceFlags) {
     FieldTextBoxAnchor anchor;
@@ -1280,10 +1283,10 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
 
     *(s32*)&g_FieldTextBoxes[textBoxIndex]._pad[0x38] = FieldScriptVMGetVariableValue(0x16);
     *(s32*)&g_FieldTextBoxes[textBoxIndex]._pad[0x3A] = FieldScriptVMGetVariableValue(0x18);
-    *(s32*)&g_FieldTextBoxes[textBoxIndex]._pad[0x3C] = FieldScriptVMGetVariableValue(0x1A);
+    *(s32*)&g_FieldTextBoxWords[textBoxIndex]._pad[0x3C] = FieldScriptVMGetVariableValue(0x1A);
     value = FieldScriptVMGetVariableValue(0x1C);
-    *(s32*)&g_FieldTextBoxes[textBoxIndex]._pad[0x3E] = value;
-    g_FieldTextBoxes[textBoxIndex]._pad[0x40] = value;
+    *(s32*)&g_FieldTextBoxWords[textBoxIndex]._pad[0x3E] = value;
+    g_FieldTextBoxWords[textBoxIndex]._pad[0x40] = value;
 
     if (mode == 2) {
         anchor.x = FIELD_TEXT_BOX_CENTER_X;
@@ -1365,6 +1368,8 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007F8DC);
+
+
 
 
 
