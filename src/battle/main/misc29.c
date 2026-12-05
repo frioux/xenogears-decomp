@@ -74,16 +74,6 @@ void BattleAllocWorkBuffer(void) {
     pWork->workEntry.unk4 = pWork;
     func_800B7424(pWork);
 }
-// Parked body history, kept because two later notes misread it: the 73.66% and
-// 71.49% bodies that sat here before round 454 were WRONG CODE - two rand() calls
-// where retail makes one (`D_800C35C4[2] = 0xFE0C0000;` then one `-=` whose store
-// gcc puts in the jal delay slot), the two pass constants swapped (retail's
-// `addiu v0,s7,-0x9B` is the pass == 0 path, `-0x95` the pass != 0 one), the two
-// row z snapshots swapped, and void where retail's tail is `lw v0,0xA0(sp)` - and
-// their percentages are not comparable with this body's. Also: park.py unpark
-// leaves the BattleEffectSprite typedef and the D_800C35C4 extern below intact,
-// they are outside the block.
-
 // One spawned effect sprite of the block func_800B7424 fills: the two textures it
 // draws (POLY_FT3s of the same tile), the 16.16 position the matrix pass measures,
 // and the matrix-transformed offset ApplyMatrixLV leaves at 0x68.
@@ -109,291 +99,54 @@ typedef struct {
 
 extern s32 D_800C35C4[3]; // the offset ApplyMatrixLV rotates, its z jittered per sprite
 
-// ROUND 454 (the previous body, superseded by the round 552 note below; its slot
-// map is still the one retail uses), with a `s32 rowNext = rowCoord + 0x10` local
-// used for v2 and for v1 in the pass != 0 arm: 72.39% / 1096 bytes / 274 insns.
-// RESIDUAL, NAMED: one register-allocation choice. Retail's innermost loop has
-// exactly ten live scalars (col, colCoord, i, pSprite, the poly byte offset,
-// pPoly, colCoord&0x3F, its +0x10, rowCoord+0x10, radius) for nine callee-saved
-// registers, and retail spills `radius` to 0x48(sp) - plus one dead
-// `sw $s7,0x60(sp)` colCoord spill, which is the single instruction that makes
-// retail 275 against this body's 274. This body keeps radius in $s8/fp instead
-// and spills `i` and the 0x10 constant to 0x6C/0x70, so every register and every
-// slot is renamed (327 differing lines) while the instruction list is retail's:
-// the residual is the allocator's preference between radius and i, not a
-// spelling of the address. Retail's slot map: 0x10 vec, 0x20 angles, 0x28
-// matrix, 0x48 radius, 0x4C row, 0x50 pass, 0x54 rowCoord, 0x58/0x5C
-// zRow0/zRow1, 0x60 colCoord, 0x64 rowBytes, 0x68/0x6C the two z accumulators,
-// 0x70 blockOffset; pWork lives in the arg slot at 0xA0. Retail writes
-// rowCoord+0x10 inline at both uses and cc1 hoists it into $s4 per col
-// iteration; the rowNext local forces that hoist, and dropping it costs the two
-// 0x10 slots and 8 bytes (71.49% / 1104 / 276).
-// Measured dead on this body: `volatile s32 radius` + rowNext 73.97% / 1080 / 270
-// but frame 0x98, 20 bytes short (radius does land in a slot, the body loses
-// elsewhere); rowNext also used for v1 in the pass == 0 arm 1076 / 269 / 78.03;
-// moving the register-only locals (`i` first) changes nothing at all; three
-// declaration permutations of the sixteen s32s 71.49 (one body identical).
-// Preset screened over the whole unit on this body: gcc 2.6.0 gives 63.64 here
-// and breaks 20 of the 22 matched functions, -O3 gives 71.66 and breaks 7 - the
-// preset is right. Next lever: a source shape that makes gcc's allocator keep
-// `i` over `radius` (both have three refs in the inner loop).
-// ROUND 552 RE-MEASURE - this body is the best parked attempt: 79.03% / 1076 bytes
-// / 269 insns against retail's 275 / 1100, up from round 454's 72.39 / 1096 / 274.
-// What bought it: rowNext (= rowCoord + 0x10) is ASSIGNED JUST BEFORE THE POLY
-// LOOP, late in the col-loop body, not at the row head. At the row head gcc
-// strength-reduces it into its own memory induction variable (slot 0x6C, += 0x10
-// per row) and radius stays in $fp; assigned late it stays in a register and
-// radius is spilled to the 0x48 slot, which is retail's arrangement.
-// RESIDUAL, NAMED: cc1 spills colCoord to a stack home. Retail keeps colCoord in
-// $s7 and ALSO writes it to a slot at the top of the poly loop (a dead store at
-// 0x76B4) plus one word reload for GetTPage's third argument (0x7744), and it
-// re-derives rowNext per col iteration with `lw t0,rowCoord slot; addiu
-// s4,t0,0x10` where this body keeps it in a register: those instructions are 6 of
-// retail's 275 and, with colCoord's 4-byte slot, the frame's 8 bytes (this body
-// 0x98, retail 0xA0). Everything else is register naming one slot apart: retail
-// s0 pPoly, s1 colMask, s2 pSprite, s3 poly byte offset, s4 rowNext, s5
-// colMask+0x10, s6 i, s7 colCoord, fp col, radius in the 0x48 slot; this body s0
-// pPoly, s3 colMask, s5 colMask+0x10, s6 rowNext, s7 colCoord, col/i in fp/s8. So
-// the remaining 250 differing lines are renames of registers with the same roles.
-// Also measured this round on this body: rowNext assigned at the top of the
-// col-loop body (before the pass branch) 74.07 / 1084 / 271. Round 454 measured:
-// rowNext at the row head 72.39 / 1096 / 274; rowCoord+0x10 written inline at
-// both poly stores 71.49 / 1104 / 276; `volatile s32 radius` plus rowNext 73.97 /
-// 1080 / 270 (frame 0x98, 20 bytes short); three declaration permutations of the
-// sixteen s32 locals 71.49. Preset screened for the whole unit: gcc 2.6.0 gives
-// 63.64 here and -O3 71.66, and each breaks already-matched functions, so the
-// preset is right. Next lever: a source shape that gives colCoord a stack home
-// while it keeps $s7. Park.py unpark leaves the BattleEffectSprite typedef and
-// the D_800C35C4 extern above intact - they are outside the block.
-// Two bodies that sat here before round 454 (73.66 and 71.49) were WRONG CODE
-// (two rand() calls where retail makes one, the two pass constants swapped, the
-// two row z snapshots swapped) and their numbers are not comparable with this one.
-// ROUND 561 RE-MEASURE (this is the best body): 84.11% / 1108 bytes / 277 insns
-// against retail's 275 / 1100 - it is 8 bytes OVER, so it is parked, not matched.
-// Two things this round proved, both source-visible, worth keeping in any retry:
-//  1. THE TEX-PAGE COPY IS REAL. Retail stores colCoord into its own stack home
-//     (0x76B4 `sw s7,0x60(sp)`) and reloads it for GetTPage's third argument
-//     (0x7744 `lw t0,0x60(sp)`), i.e. the poly loop has ELEVEN live quantities and
-//     colCoord's own register cannot cover the second use. A second local assigned
-//     `texX = colCoord;` just before the poly loop (and used only as `texX + 0x2C0`)
-//     reproduces it exactly - 79.03 -> 81.16 / 1084 / 271, and it is what brings
-//     the frame from 0x98 to 0xA0. Its DECLARATION must sit after zRow0/zRow1 and
-//     before rowBytes, because gcc hands out stack slots in declaration order and
-//     retail's home is 0x60 (between zRow1 at 0x5C and rowBytes at 0x64).
-//  2. ALL SIX u/v FIELD WRITES SIT INSIDE THE pass BRANCH. Retail tests `pass`
-//     FIRST (0x7778 bnez, before any u/v store) and both arms assign all six;
-//     the pass == 0 arm writes u0,u1,v0,u2,v2,v1 and the pass != 0 arm writes
-//     u0,u1,v1,u2,v2,v0 (v1/v2 both rowNext in the second). The old body kept only
-//     u0/v1 in the branch and the other four outside, and gcc hoisted them - worth
-//     81.17 -> 84.11 / 277.
-// RESIDUAL, NAMED, what is left of the 8 bytes and the 148 differing lines:
-//  a) two assembler load-delay nops that retail does not have, both where a `lw`
-//     of a row snapshot feeds a store: `lw t1,0x5C(sp)` then unk14 in the pass != 0
-//     arm of the row head, and the `lbu 0x54(sp)` feeding v0 in the pass != 0 arm of
-//     the poly loop. Retail fills both slots with the neighbouring li/sw stores,
-//     this body's scheduler emits li/sw 0x18 first and then needs the nop. They are
-//     a symptom of the stream not lining up, not a spelling.
-//  b) the register roles are swapped in two pairs: retail pSprite s2 / colMask s1
-//     and rowNext s4 / colMask+0x10 s5, this body has pSprite s1 / colMask s2 and
-//     colMask+0x10 s4 / rowNext s5. Every other role matches (polyOffset s3, i s6,
-//     colCoord s7, col s8, pPoly s0), so what is left is the allocator's
-//     pseudo-order tie-break, i.e. which loop-invariant the source creates first.
-// Dead on this body this round: the pSprite address written without the inner
-// parens (`pWork + blockOffset + rowBytes + col * 0x7C`, retail's own association)
-// 71.21 / 1068 / 267 - it also loses the rowBytes induction slot and puts radius in
-// $s8, so the parenthesised form is the one to keep.
-// Earlier history, still true: round 552's rowNext assigned LATE (just before the
-// poly loop, not at the row head) is what keeps radius in the 0x48 slot; the preset
-// is right (gcc 2.6.0 gives 63.64 here and breaks 20 of the unit's 22 matches, -O3
-// gives 71.66 and breaks 7); the two bodies before round 454 were WRONG CODE (two
-// rand() calls where retail makes one, the pass constants swapped, the z snapshots
-// swapped). park.py unpark leaves the BattleEffectSprite typedef and the
-// D_800C35C4 extern above intact - they are outside the block.
-// ROUND 601 RE-MEASURE (this is the best body): 90.96% / 1100 bytes / 275 insns
-// against retail's 275 / 1100 - it is now EXACTLY retail's size, so nothing here is
-// a missing or extra instruction; the whole residual is register naming plus one
-// scheduled block. Up from round 561's 84.11 / 1108 / 277. What bought the 6.8
-// points, all source-visible, all worth keeping in any retry:
-//  1. BOTH row-head pass arms must be written unk10, unk14, unk18 (round 561 had
-//     unk10, unk18, unk14). As unk10/unk14/unk18 the `lw t1,0x5C(sp)` z-snapshot
-//     load is no longer adjacent to its own store, which removes retail's-missing
-//     load-delay nop in the pass != 0 arm.
-//  2. In the poly loop's pass != 0 arm, `pPoly->v0 = rowCoord;` goes SECOND -
-//     between u0 and u1 - not last. That hoists the `lbu t1,0x54(sp)` off its
-//     store and removes the second load-delay nop. (Retail's own emission order is
-//     u0, [lbu], u1, v1, u2, v2, v0; putting the v0 assignment second in the C is
-//     what reproduces it.) 1+2 together: 277/1108 -> 275/1100.
-//  3. pSprite's address is `(u8 *)pWork + blockOffset + (rowBytes + col * 0x7C)`.
-//     Retail's tree is ((pWork + blockOffset) + ...) so pWork+blockOffset must be
-//     the left operand; the fully-parenthesised `(blockOffset + rowBytes + col*0x7C)`
-//     gives 87.57 and the plain left-assoc form (no inner parens) 80.08.
-//  4. The row head reads `col = 0; colCoord = col;` before zRow0/zRow1, not
-//     `colCoord = 0;` with `col = 0;` last (88.53 -> 88.58).
-//  5. The angle jitters are FOLDED INTO the variables, then copied to the SVECTOR:
-//     `angle += rand() % 1024; scale += rand() % 64; angles.vz = angle;
-//     angles.vy = scale;` - 88.58 -> 90.96, the single biggest jump this round.
-//     The one-expression spelling (`angles.vz = angle + rand() % 1024;`) makes gcc
-//     consume the value immediately and store angles.vz in the next jal's delay slot.
-// RESIDUAL, NAMED, what the remaining 112 differing lines are:
-//  a) a pure register-name permutation, two pairs swapped: retail pSprite $s2 /
-//     colMask $s1 and rowNext $s4 / colMask+0x10 $s5; this body pSprite $s1 /
-//     colMask $s2 and colMask+0x10 $s4 / rowNext $s5. Every other role matches
-//     (polyOffset $s3, i $s6, colCoord $s7, col $s8, radius in the 0x48 slot, pWork
-//     in the arg slot at 0xA0, and the whole retail slot map 0x48/0x4C/0x50/0x54/
-//     0x58/0x5C/0x60/0x64/0x68/0x6C/0x70). So it is the allocator's ordering
-//     tie-break between the col-loop's live scalars, not a spelling of an address.
-//  b) the ratan2/rand/angles block: retail copies `rand()` into $a0 for the `%1024`
-//     (`move v1,v0; move a0,v1; bgez; addiu a0,v1,0x3FF; sra v0,a0,0xa`) and defers
-//     all three `sh` of `angles` to immediately before RotMatrixZYX with the vz
-//     store in the jal delay slot. This body reuses $v0 for both `%` paths (so the
-//     `sra` lands in the bgez delay slot) and stores angles.vx early. Same size,
-//     different schedule.
-// PERMUTER (4 min, -j 2, from the 88.58 body): PERMUTER_BETTER 2911 -> 2653 was
-// `4 * (31 * col)` for `col * 0x7C` (byte-identical code, no change) + a
-// `do { } while (0);` barrier after `D_800C35C4[2] = -0x1F40000;` (no change) +
-// `i = (dist << 11) / radius; scale = i - 0x20;`. That last one ALONE compiles to
-// 1096 bytes / 274 insns - four bytes SHORT of retail - so it is a size loss, not a
-// find, and was rejected. Do not re-run the permuter expecting more from it.
-// Earlier history, still true: rowNext assigned LATE (just before the poly loop, not
-// at the row head) is what keeps radius in the 0x48 slot; the preset is right (gcc
-// 2.6.0 gives 63.64 here and breaks 20 of the unit's 22 matches, -O3 gives 71.66 and
-// breaks 7); the two bodies before round 454 were WRONG CODE (two rand() calls where
-// retail makes one, the pass constants swapped, the z snapshots swapped).
-// park.py unpark leaves the BattleEffectSprite typedef and the D_800C35C4 extern
-// above intact - they are outside the block.
-// ROUND 637 PARK - 92.28% / 1100 bytes / 275 insns (retail's exact size), up from
-// round 601's 90.96. This is the best size-exact body; nothing here is a missing
-// instruction, the whole residual is register naming plus two scheduled blocks.
-// NEW THIS ROUND, all source-visible and worth keeping in any retry:
-//  a) angles.vx = 0 MUST BE WRITTEN AFTER the two rand jitters, i.e. between
-//     'scale += rand() % 64;' and 'angles.vz = angle;'. At the top of that block (round
-//     601's order) the va store is hoisted early and it reads 90.96; moved down 92.25.
-//  b) angles.vy = scale; MUST COME BEFORE angles.vz = angle; in the source. That emits
-//     sh 34(sp) before the RotMatrixZYX jal and leaves sh 36(sp) in the jal delay slot,
-//     which is retail's 0x7664/0x766C pair. 92.25 -> 92.28. a+b are the 1.3 points.
-// RESIDUAL, NAMED, the 108 differing lines:
-//  1) two register pairs swapped, and that is ~100 of the lines: retail pSprite $s2 /
-//     colMask $s1 and rowNext $s4 / colMask+0x10 $s5; this body pSprite $s1 /
-//     colMask $s2 and colMask+0x10 $s4 / rowNext $s5. Every other role is retail's
-//     (pPoly $s0, polyOffset $s3, i $s6, colCoord $s7, col $s8, radius in the 0x48
-//     slot, pWork in the arg slot 0xA0, and the whole slot map 0x48..0x70). pSprite is
-//     created FIRST in the col-loop body and colMask inside the poly loop, yet retail
-//     gives the LATER pseudo the lower register, so creation order is not the rule.
-//  2) the first rand/angles block: retail keeps ratan2's result in $s0 and applies
-//     '+0x600' in the bgez delay slot of the %1024 test, and does the mod as
-//     'addu a0,v1' / bgez / 'addiu a0,v1,0x3FF' / 'sra v0,a0,10'; this body folds
-//     '+0x600' into an addu 6 insns earlier and its mod shape is
-//     'move v1,v0 / bgez / sra v0 / addiu v0,v1,1023 / sra v0'. Same size, different
-//     schedule (this unit runs -fschedule-insns2, so statement order is not the lever).
-// MEASURED DEAD THIS ROUND (do not redo):
-//  - explicit 's32 colMask; s32 colMaskNext;' locals assigned before rowNext: this DOES
-//    flip colMask+0x10 into retail's $s5 and rowNext into $s4 (so the C order of those
-//    two controls which of $s4/$s5 each gets - useful), but colMask stays $s2 against
-//    retail's $s1, and the body scores 91.48 / 100 differing lines. Rejected on
-//    percentage, but it is the one measured handle on the $s4/$s5 half of residual 1.
-//  - 'angle = ratan2(...); angle += 0x600;' as two statements: 92.24 (gcc folds it).
-//  - PERMUTER (4 min, -j 2, from this 92.28 body): PERMUTER_BETTER 1986 -> 1737 moved
-//    'pPoly->v1 = rowCoord;' from last to second in the pass == 0 arm (u0,u1,v0,v1,u2,v2).
-//    It scores objdiff 93.18% but emits 276 insns / 1104 bytes - a load-delay nop appears
-//    after the first lbu - so it is 4 bytes OVER retail and can never link. REJECTED as a
-//    size loss, not a find. It does prove the pass == 0 arm's store order is the knob for
-//    that nop: retail's emission is u0, [lbu], u1, v0, [lbu], u2, v2, j, v1(delay), and
-//    this body's scheduler sinks the lbu instead of filling its slot with sb u1.
-// Earlier history, still true: rowNext assigned LATE (just before the poly loop) keeps
-// radius in the 0x48 slot; pSprite's address is
-// '(u8 *)pWork + blockOffset + (rowBytes + col * 0x7C)'; both row-head arms write
-// unk10, unk14, unk18 in that order; the pass != 0 poly arm puts v0 SECOND; the preset is
-// right (gcc 2.6.0 gives 63.64 here and breaks 20 of the unit's 22 matches, -O3 gives
-// 71.66 and breaks 7); the bodies before round 454 were WRONG CODE (two rand() calls
-// where retail makes one, the pass constants swapped, the z snapshots swapped).
-// park.py unpark leaves the BattleEffectSprite typedef and the D_800C35C4 extern above
-// intact - they are outside the block.
-// ROUND 664 PARK - TWO NEW LEVERS, and the residual is now ONE register.
-// objdiff 91.67% / 1100 bytes / 275 insns (retail's exact size and count) with 60
-// differing lines, against round 663's 92.28% / 108 lines. The fuzzy number went
-// DOWN on a body that is strictly closer (the levers warn it is not monotone):
-// retail's whole callee-saved map now matches - pSprite $s2, colMask $s1,
-// colMask+0x10 $s5, rowNext $s4, pPoly $s0, polyOffset $s3, i $s6, colCoord $s7,
-// col $fp - where the old body had both pairs mirrored. Two source-visible edits did it:
-//  a) `dist = (dist << 11) / radius; scale = dist - 0x20;` instead of
-//     `scale = (dist << 11) / radius - 0x20;`. Retail's division result lands IN
-//     PLACE in the register that held dist (`sll v0,s1,0xb / div / mflo s1`), so the
-//     source must overwrite dist itself; the old one-expression spelling made a fresh
-//     pseudo and put the mflo in a scratch ($v1). This alone moved colMask into $s1
-//     and pSprite into $s2. 92.28 -> 92.48 / 108 -> 68 lines.
-//  b) explicit `s32 colMask; s32 colMaskNext;` assigned `colMask = colCoord & 0x3F;
-//     colMaskNext = colMask + 0x10;` BEFORE `rowNext = rowCoord + 0x10;` (round 637
-//     measured this alone at 91.48 and rejected it because colMask stayed in $s2 -
-//     with (a) in place it flips colMask+0x10 into retail's $s5 and rowNext into $s4,
-//     68 -> 60 lines). Both are needed; neither works alone.
-// RESIDUAL, NAMED (60 lines):
-//  1) ~30 lines: `dist` is $s0 here and $s1 in retail, so the whole SquareRoot0/
-//     unk64/%1024 block is shifted: retail does `lw v1,0x48(sp)` BEFORE the bgez and
-//     fills its delay slot with `move s1,v0`, this body emits `move s0,v0` first and a
-//     nop. $s0 is free across dist's live range in BOTH streams (&matrix `addiu
-//     s0,sp,0x28` is defined later), so this is the global/local alloc priority, not a
-//     spelling: every parked body since round 552 has had dist in $s0. Next step here
-//     is the -da/-dl/-dg priority read (lever 'a-pair-flip-needs-...' recipe), not
-//     another spelling.
-//  2) the %1024 expansion: retail is sra/sll/subu with a dead `move a0,v1` and a bgez
-//     that branches to the next instruction (no +1023 fixup); this body emits the
-//     honest fixup. Same instruction count, so it is not a size problem.
-//  3) 4 lines of scheduling: `move s6,zero` (i=0) sits in ApplyMatrixLV/rand's delay
-//     slot in retail and one store later here; the pass==0 arm's `lbu` of rowCoord is
-//     hoisted between u0 and u1 in retail. This unit runs -fschedule-insns2, so these
-//     are not source-order reachable.
-//  4) 1 line: the pSprite address is `addu v1,v1,t0` (base-first) in retail and
-//     `addu v0,t0,v0` (offset-first) here. Dropping the inner parens
-//     (`pWork + blockOffset + rowBytes + col * 0x7C`) measured 84.55% / 271 insns -
-//     DEAD, do not retry.
-// MEASURED DEAD THIS ROUND: `scale = (dist << 11) / radius;` as two statements
-// (the permuter's old 1096-byte variant); fully-parenthesised pSprite address (84.55);
-// plain left-assoc pSprite address (84.55/271).
-// ROUND 673 RE-PARK - 95.72% / 1100 bytes / 275 insns (retail's exact size and count), 44
-// differing lines, against round 664's 91.67 / 60 lines. TWO SOURCE-VISIBLE EDITS:
-//  a) `angle += rand() % 1024;` MUST COME BEFORE the `dist = (dist << 11) / radius;
-//     scale = dist - 0x20;` group. Retail's stream is ratan2 -> rand (angle jitter) ->
-//     div -> rand (scale jitter); with the div written first gcc sinks it into the
-//     ratan2 call region, dist dies before angle is born and ONE callee-saved register
-//     covers both. 91.67 -> 94.77.
-//  b) `i = 0;` as its own statement BEFORE `colMask = colCoord & 0x3F;` (the loop then
-//     runs `for (; i != 2; i++)`): retail emits `move s6,zero` in the jal-rand delay
-//     slot with the `andi s1,s7,0x3f` after it. 94.77 -> 95.72 / 48 -> 44 lines.
-// RESIDUAL, NAMED (44 lines):
-//  1) ~22 lines, the angle accumulator: retail materialises the jittered angle as a
-//     pseudo of its own ($s0: `move s0,v0`, `addiu s0,s0,1536`, then `addu s3,s0,v0`)
-//     where this body coalesces angle with the accumulator ($s3: `addiu s3,v0,1536`,
-//     `addu s3,s3,v0`). That one fewer live pseudo is why dist is $s0 here and $s1 in
-//     retail (retail angle $s0 / dist $s1 / sum $s3; here dist $s0 / colMask $s1 /
-//     angle-and-sum $s3); the three names are one cycle out, nothing else differs.
-//  2) ~4 lines, schedule only: the pass == 0 poly arm emits sb u0, sb u1 and then both
-//     `lbu 84(sp)` of rowCoord, where retail interleaves them (u0, lbu, u1, v0, lbu,
-//     u2, v2, j, v1). This unit runs -fschedule-insns2.
-//  3) 2 lines: pSprite's `addu v1,v1,t0` vs `addu v0,t0,v0`; round 664 already
-//     measured the other two groupings (plain left-assoc 80.08/271, fully
-//     parenthesised 84.55).
-// MEASURED DEAD THIS ROUND: `angles.vz = angle + rand() % 1024;` 87.82 / 275 (stores
-// angles.vz early, loses the div block's order); a separate
-// `s32 drawAngle = angle + rand() % 1024;` local is COALESCED (byte-identical 95.72 / 44
-// lines), so retail's two-pseudo shape cannot be bought from C here. The -da/-dl/-dg
-// read round 664 proposed cannot settle residual 1 either: the pseudo COUNT differs,
-// not the priority order.
-// Earlier history, still true: rowNext assigned LATE (just before the poly loop) keeps
-// radius in the 0x48 slot; the preset is right (gcc 2.6.0 gives 63.64 here and breaks
-// 20 of the unit's 22 matches, -O3 71.66 and breaks 7); do not run the permuter (this
-// unit owns jtbl tables and it asserts on R_MIPS_PC16).
-// ROUND 682 RE-MEASURE: 95.72% / 1100 bytes / 275 insns, retail's exact size and
-// count - unchanged from round 673, so this is still the best body and the residual is
-// still ONE fact: retail splits the angle accumulator into two pseudos (angle $s0 from
-// ratan2 to the sum, the jittered sum $s3 from there to the angles.vz store) while every
-// body here coalesces them into one ($s3), which is what hands dist $s0 instead of
-// retail's $s1 and rotates the 22-line SquareRoot0/unk64/%1024 block. MEASURED DEAD THIS
-// ROUND (do not redo): swapping the DECLARATION order of 'dist' and 'angle' is
-// BYTE-IDENTICAL (95.72 / 44 lines), so pseudo numbering from declaration order is not
-// the knob. Still true: the two spellings that buy the size (angle jitter before the
-// div group; 'i = 0;' before colMask) and the note that a separate drawAngle local is
-// coalesced. Do not run the permuter here (this unit owns jtbl tables, it asserts on
-// R_MIPS_PC16).
+// PARKED at 97.22% / 1100 bytes / 275 insns - retail's exact size and count, 38
+// differing lines. Source-visible levers already measured, keep them in any retry:
+//  a) rowNext (= rowCoord + 0x10) is ASSIGNED JUST BEFORE THE POLY LOOP, not at the
+//     row head: assigned late it stays in a register and radius is spilled to the
+//     0x48 slot, which is retail's arrangement (at the row head gcc strength-reduces
+//     it into its own memory induction variable and radius stays in $fp).
+//  b) both row-head pass arms write unk10, unk14, unk18 in that order (not
+//     unk10/unk18/unk14): the 0x5C(sp) z-snapshot load then stops sitting next to
+//     its own store, which removes a load-delay nop.
+//  c) pSprite's address is 'pWork + blockOffset + (rowBytes + col * 0x7C)' on a u8
+//     base: pWork+blockOffset must be the LEFT operand. Fully parenthesised measures
+//     84.55 / 271 insns, plain left-assoc 80.08.
+//  d) the angle jitters are folded into the variables and then copied to the SVECTOR
+//     (angle += rand() % 1024 ... angles.vz = angle), angles.vy is written BEFORE
+//     angles.vz, and angles.vx = 0 sits BETWEEN 'scale += rand() % 64' and
+//     'angles.vz = angle': the vy store then lands before the RotMatrixZYX jal and
+//     the vz store in its delay slot. One-expression spellings store vz early.
+//  e) the angle jitter rand() comes BEFORE the dist group, and 'i = 0;' is its own
+//     statement before 'colMask = colCoord & 0x3F;' (loop then 'for (; i != 2; i++)').
+//  f) the pass == 0 poly arm writes u0, v0, u1, v1, u2, v2 (rounded this round):
+//     retail emits sb u0, [lbu], sb u1, sb v0, [lbu], sb u2, sb v2, v1 in the j delay
+//     slot. The pass != 0 arm keeps v0 SECOND (u0, v0, u1, v1, u2, v2). 95.72 -> 97.22.
+//  g) 'dist = (dist << 11) / radius;' overwrites dist ITSELF (retail's mflo lands in
+//     dist's own register), and 'texX = colCoord;' just before the poly loop is
+//     retail's 0x60 tex-page copy (it is what makes the frame 0xA0).
+// RESIDUAL, NAMED: retail's two sums 'addu s3,s0,v0' (angle + jitter) and
+// 'addu s1,a0,v0' (scale + jitter) put the result in a register DIFFERENT from the
+// input, while every body here ties 'x += y' in place. angle therefore holds $s0 in
+// retail and the merged pseudo takes $s3 here, so dist lands in $s0 instead of $s1 and
+// the whole SquareRoot0 / unk64 / %1024 block rotates (~22 lines, including one nop
+// where retail fills the bgez slot with 'move s1,v0'). The other 2 lines are the
+// pSprite 'addu' operand order (see c).
+// Measured dead THIS round: hoisting the jitter into 'jitter = rand() % 1024;' and
+// applying 'angle += jitter;' after the div is BYTE-IDENTICAL - gcc folds the +0x600
+// into the sum register across the div; and 'angles.vz = angle + jitter;' in place of
+// the accumulator is 93.76 / 100 lines (the longer live range pushes the poly-loop
+// byte offset off $s3).
+// Measured dead earlier (do not redo): a separate 's32 drawAngle' local is coalesced
+// (byte-identical); an empty do{}while(0) barrier does nothing; 'volatile s32 radius'
+// 73.97 / 1080 / 270 with frame 0x98; swapping the dist/angle declaration order is
+// byte-identical; rowNext at the row head 72.39; rowNext inline at both stores 71.49;
+// three declaration permutations of the sixteen s32 locals 71.49; the permuter twice
+// (best candidate was 276 insns / 1104 bytes, a size loss, and it asserts on
+// R_MIPS_PC16 in this jtbl-owning unit - do not run it here); preset screened (gcc
+// 2.6.0 gives 63.64 and breaks 20 of the unit's 22 matched functions, -O3 71.66 and
+// breaks 7, so the cdk -G0 preset is right). Two bodies that sat here before round 454
+// were WRONG CODE (two rand() calls where retail makes one, the pass constants
+// swapped, the two row z snapshots swapped) and their percentages are not comparable.
 /*
 BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
     VECTOR vec;
@@ -416,6 +169,7 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
     s32 blockOffset;
     s32 dist;
     s32 angle;
+    s32 jitter;
     s32 scale;
     s32 col;
     s32 i;
@@ -458,8 +212,9 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
                 pSprite->unk64 = (radius / 32 - dist) / 0x800;
                 pSprite->unk64 = dist / 0x400;
                 angle = ratan2(pSprite->unk14, pSprite->unk10) + 0x600;
-                angle += rand() % 1024;
+                jitter = rand() % 1024;
                 dist = (dist << 11) / radius;
+                angle += jitter;
                 scale = dist - 0x20;
                 scale += rand() % 64;
                 angles.vx = 0;
@@ -487,11 +242,11 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
                     pPoly->tpage = GetTPage(2, 1, texX + 0x2C0, 0x100);
                     if (pass == 0) {
                         pPoly->u0 = colMask;
-                        pPoly->u1 = colMaskNext;
                         pPoly->v0 = rowCoord;
+                        pPoly->u1 = colMaskNext;
+                        pPoly->v1 = rowCoord;
                         pPoly->u2 = colMask;
                         pPoly->v2 = rowNext;
-                        pPoly->v1 = rowCoord;
                     } else {
                         pPoly->u0 = colMaskNext;
                         pPoly->v0 = rowCoord;
@@ -515,6 +270,8 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
     return pWork;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7424);
+
+
 
 
 
