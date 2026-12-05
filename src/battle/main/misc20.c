@@ -3,8 +3,9 @@
 #include "main/game.h"
 
 // The percent chance BattleAdjustSlotAmountByCondition halves an action's amount instead of adding
-// half of it, when the target's accessoryEffectFlags5 has 0x80; a target whose characterId is 0 is
-// rolled against the higher one.
+// half of it, when the target's accessoryEffectFlags5 has BATTLE_ACCESSORY_AMOUNT_HALVE_FLAG; a
+// target whose characterId is 0 is rolled against the higher one.
+#define BATTLE_ACCESSORY_AMOUNT_HALVE_FLAG 0x80
 #define BATTLE_AMOUNT_HALVE_CHANCE_PERCENT 60
 #define BATTLE_AMOUNT_HALVE_CHANCE_PERCENT_CHARACTER_0 80
 
@@ -151,7 +152,7 @@ void BattleAdjustSlotAmountByCondition(void) {
         if (g_BattleCurWorkBlock->rowIndex == 8) {
             *(u8 *)&g_BattleActingSlot->unk54 += 2;
         }
-        if (g_BattleCurWorkBlock->rowIndex == 0xB) {
+        if (g_BattleCurWorkBlock->rowIndex == 11) {
             *(u8 *)&g_BattleActingSlot->unk54 += 3;
         }
     }
@@ -169,7 +170,7 @@ void BattleAdjustSlotAmountByCondition(void) {
         }
     }
     if (g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] == 0) {
-        if (g_BattleTargetSlotEntry->accessoryEffectFlags5 & 0x80) {
+        if (g_BattleTargetSlotEntry->accessoryEffectFlags5 & BATTLE_ACCESSORY_AMOUNT_HALVE_FLAG) {
             if (g_BattleTargetSlotEntry->characterId == 0) {
                 percent = BATTLE_AMOUNT_HALVE_CHANCE_PERCENT_CHARACTER_0;
             } else {
@@ -211,11 +212,11 @@ void BattleSaveScriptCommandOperands(void) {
     }
 }
 void BattleAdvanceActionRow(void) {
-    if (g_BattleCurWorkBlock->rowIndex >= 0xC && g_BattleCurWorkBlock->rowIndex < 0xF &&
-        !(g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags & 0x80)) {
+    if (g_BattleCurWorkBlock->rowIndex >= 12 && g_BattleCurWorkBlock->rowIndex < 15 &&
+        !(g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG)) {
         g_BattleCurrentRow += 3;
     } else if (g_BattleCurWorkBlock->rowIndex < 3 &&
-               !(g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags & 0x80)) {
+               !(g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG)) {
         g_BattleCurrentRow += 15;
     }
 }
@@ -546,7 +547,7 @@ u16 BattleApplySlotPercentToValue(void) {
         if (n != 0 && v != 0) {
             v = v * (BATTLE_PERCENT_FULL - n) / BATTLE_PERCENT_FULL;
         }
-        if (g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags & 0x80) {
+        if (g_BattleCurWorkBlock->slots[g_BattleCurSlotIndex].state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) {
             ret = ret + v;
         }
         if ((g_BattleCurSlotState->activeEffectFlags2 | g_BattleCurSlotState->accessoryEffectFlags2) & 0x20) {
@@ -703,7 +704,7 @@ s8 BattleTryApplyCondition(u8 arg0) {
     if (kind == 0xB) {
         if (!(g_BattleCurSlotState->accessoryEffectFlags1 & 0x40)) {
             g_BattleCurSlotState->penaltyPercent += flags;
-            if (g_BattleCurSlotState->penaltyPercent >= BATTLE_PERCENT_ROLL_RANGE) {
+            if (g_BattleCurSlotState->penaltyPercent >= BATTLE_PERCENT_FULL) {
                 g_BattleCurSlotState->penaltyPercent = BATTLE_PENALTY_PERCENT_MAX;
             }
             kind = 0;
