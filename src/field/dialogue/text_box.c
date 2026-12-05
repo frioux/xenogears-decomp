@@ -330,7 +330,27 @@ extern s32 g_FieldPortraitSlotCursor; // which portrait slot the next allocation
 // it) plus the rounds 202/374/534/628/644/662/671 entries above (17 spellings, volatile,
 // aliased twin declarations, -G0, -O1/-O3, 2.6.0, cdk). Not re-tried this round: nothing
 // new is named by any lever that the notes have not already measured.
-// Round 712 (park lane): un-parked and re-measured live 85.45% / 932 of 996 bytes / 233 of 249 insns, i.e. the round-662/691 note is not stale. No new lever run yet.
+// Round 712 (park lane): un-parked and re-measured 85.45% / 932 of 996 bytes / 233 of 249 insns, so the
+// round-662/691 note is live, not stale. Then MEASURED the one lever named since this park was last
+// worked (levers.md a-goto-back-edge-stops-loop-c-hoisting, round 706): loop 1 rewritten as an entry
+// test plus a 'portraitSlot:' label and 'i++; if (i < 3) goto portraitSlot;', with pRects hoisted
+// before it. Result 74.10% / 964 bytes / 241 insns - 8 insns and 32 bytes closer to retail's 249/996
+// and it does drop the s6/s7 pair, but it loses the two slot walkers retail has, so the goto is NOT
+// the answer. It does settle WHAT the duplicate addus are: with loop.c switched off the compiled body
+// STILL forms the rect address once ('sll $2,$16,4' then 'addu $2,$2,$20') and reads all four fields
+// off it, so retail's three-to-seven copies are NOT recombine_givs and not a loop.c benefit model at
+// all - they are reload re-materialising a 'base + (i << 4)' pseudo that retail has no callee-saved
+// register left for. Retail's eight live values exhaust s0-s7 (s0 and s3 = the two slot walkers loop.c
+// builds from g_FieldPortraitSlots[i], s1 = the rect base, s4 = a SEPARATE walker used only for the .x
+// read, s2 = i, s6 = faceId, s5 = 1, s7 = 0x100), while this body spends one register on the walker
+// for all four loads and therefore has a home for the sum, which is why cse keeps it. So the residual
+// is REGISTER PRESSURE, not a spelling: the body needs one MORE live callee-saved value than it has
+// now AND the 2/4/6 reads must still form base + index. Spelling (e) (walker for .x plus pRects[i]
+// for the other seven, 84.07 / 948 / 237, retail's eight saves and 0x48 frame) buys that pressure but
+// loop.c then reduces pRects[i] to a SECOND biv of the same pointer instead of leaving the sum; the
+// untried combination is (e) with the goto back edge on loop 1, which is the one shape that keeps the
+// s4 walker AND stops loop.c reducing the indexed reads. Not measured: 2 scored runs and 8 minutes with
+// no new best, so the stop rule fired.
 /*
 s32 func_8009C154(s32 faceId) {
     FieldPortraitTIMRect* pRects;
