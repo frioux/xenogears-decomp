@@ -15,11 +15,34 @@
 // Dressing-room rows: one per stat the room shows, each with its own MenuString and
 // stat-value bar.
 #define MENU_DRESSING_ROOM_ROW_COUNT 13
-// Digit slots in one row's g_MenuRowDigitTextureIds entry; 0xFF means the slot is empty.
+// Digit slots in one row's g_MenuRowDigitTextureIds entry; MENU_DIGIT_NONE means
+// the slot is empty.
 #define MENU_DRESSING_ROOM_DIGIT_COUNT 5
 
 // Glyph code drawn where a digit is absent.
 #define MENU_GLYPH_BLANK 0xC3
+
+// Glyph code of the digit 0; a digit's glyph code is the digit value plus this.
+#define MENU_GLYPH_DIGIT_BASE 0x10
+
+// Accessory slots an equipped character or a gear has, the dimension of
+// accessorySlots[] in GameCharacter and GameGear.
+#define MENU_ACCESSORY_SLOT_COUNT 3
+// MenuShopAccessory.statFlags bits, tested through the halfword at 0xC so that the
+// effectAmount byte sits in the same load: one bit per stat the accessory's
+// effectAmount is added to. The 0x4000 bit adds to defenseFromEquipment, the 0x100
+// bit to defenseFromAccessories.
+#define MENU_ACCESSORY_STAT_ATTACK 0x8000
+#define MENU_ACCESSORY_STAT_DEFENSE 0x4000
+#define MENU_ACCESSORY_STAT_AGILITY 0x2000
+#define MENU_ACCESSORY_STAT_ETHER 0x1000
+#define MENU_ACCESSORY_STAT_ETHER_DEFENSE 0x800
+#define MENU_ACCESSORY_STAT_HIT_PERCENT 0x400
+#define MENU_ACCESSORY_STAT_EVADE_PERCENT 0x200
+#define MENU_ACCESSORY_STAT_DEFENSE_FLAT 0x100
+
+// subMenuPrevChoice while no submenu option has been selected yet
+#define MENU_CHOICE_NONE 0xFF
 
 extern u8 g_MenuUnk17E0StringIds[];
 extern u8 g_MenuUnk18E0StringIdSets[];
@@ -327,7 +350,7 @@ void MenuBuildDressingRoomRowPrims(u8 slot, u8 mode, u8* pWorkspace, u32 value) 
     case 1:
         for (i = 0; i < MENU_DRESSING_ROOM_DIGIT_COUNT; i++) {
             texId = g_MenuRowDigitTextureIds[slot * MENU_DRESSING_ROOM_DIGIT_COUNT + i];
-            if (texId != 0xFF) {
+            if (texId != MENU_DIGIT_NONE) {
                 ((MenuDressingRoomRowBlock*)g_Menu->unk438)->digitPrimCount[slot] +=
                     func_8002675C(g_Menu->resources, texId,
                         &((MenuDressingRoomRowBlock*)g_Menu->unk438)
@@ -346,8 +369,8 @@ void MenuBuildDressingRoomRowPrims(u8 slot, u8 mode, u8* pWorkspace, u32 value) 
         }
         tens = value / 10;
         if (tens != 0 || digitCodes[0] != 0) {
-            digitCodes[2] = tens + 0x10;
-            digitCodes[4] = value % 10 + 0x10;
+            digitCodes[2] = tens + MENU_GLYPH_DIGIT_BASE;
+            digitCodes[4] = value % 10 + MENU_GLYPH_DIGIT_BASE;
         } else {
             digitCodes[2] = MENU_GLYPH_BLANK;
             digitCodes[4] = MENU_GLYPH_BLANK;
@@ -890,7 +913,7 @@ u8 MenuRunCharacterDressingRoomLoop(void) {
     firstDraw = 1;
     slot = g_Menu->characterSlot;
     g_Menu->subMenuChoice = 2;
-    g_Menu->subMenuPrevChoice = 0xFF;
+    g_Menu->subMenuPrevChoice = MENU_CHOICE_NONE;
     MenuInitializeCharacterScreenBuffers();
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
@@ -951,7 +974,7 @@ u8 MenuRunCharacterDressingRoomLoop(void) {
             g_Menu->pManager->shouldRenderPanel[1] = 1;
             MenuMovePointerCursor(g_Menu->subMenuChoice + 7, 1);
             g_Menu->pManager->shouldRenderPointerCursor = 1;
-            g_Menu->subMenuPrevChoice = 0xFF;
+            g_Menu->subMenuPrevChoice = MENU_CHOICE_NONE;
             MenuCreateShoulderButtonUi(0, 0);
             break;
         case MENU_INPUT_BACK:
@@ -1275,7 +1298,7 @@ void MenuApplyEquippedItemBonuses(MenuDressingRoom* pDressingRoom, u8 charIndex)
     pChar->accessoryEffectFlags7 = 0;
     pChar->accessoryEffectFlags10 = 0;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
         /* Retail adds the index into the base in place (addu a2,a2,v0), which
            only a separate copy of the base reproduces. */
         pAccessory = pDressingRoom->pAccessoriesData;
@@ -1314,28 +1337,28 @@ void MenuApplyEquippedItemBonuses(MenuDressingRoom* pDressingRoom, u8 charIndex)
            the lh/lhu at 0xC (the 0x8000 test even through an s16 load), and
            plain `pAccessory->statFlags & 0x80` bit tests are 97.09%. */
         value = pAccessory->effectAmount;
-        if (*(s16*)&pAccessory->effectAmount & 0x8000) {
+        if (*(s16*)&pAccessory->effectAmount & MENU_ACCESSORY_STAT_ATTACK) {
             pChar->attackFromEquipment = value + pChar->attackFromEquipment;
         }
-        if (*(u16*)&pAccessory->effectAmount & 0x4000) {
+        if (*(u16*)&pAccessory->effectAmount & MENU_ACCESSORY_STAT_DEFENSE) {
             pChar->defenseFromEquipment = value + pChar->defenseFromEquipment;
         }
-        if (*(u16*)&pAccessory->effectAmount & 0x2000) {
+        if (*(u16*)&pAccessory->effectAmount & MENU_ACCESSORY_STAT_AGILITY) {
             pChar->agilityFromEquipment = value + pChar->agilityFromEquipment;
         }
-        if (*(u16*)&pAccessory->effectAmount & 0x1000) {
+        if (*(u16*)&pAccessory->effectAmount & MENU_ACCESSORY_STAT_ETHER) {
             pChar->etherFromEquipment = value + pChar->etherFromEquipment;
         }
-        if (*(u16*)&pAccessory->effectAmount & 0x800) {
+        if (*(u16*)&pAccessory->effectAmount & MENU_ACCESSORY_STAT_ETHER_DEFENSE) {
             pChar->etherDefenseFromEquipment = value + pChar->etherDefenseFromEquipment;
         }
-        if (*(u16*)&pAccessory->effectAmount & 0x400) {
+        if (*(u16*)&pAccessory->effectAmount & MENU_ACCESSORY_STAT_HIT_PERCENT) {
             pChar->hitPercentageFromEquipment = value + pChar->hitPercentageFromEquipment;
         }
-        if (*(u16*)&pAccessory->effectAmount & 0x200) {
+        if (*(u16*)&pAccessory->effectAmount & MENU_ACCESSORY_STAT_EVADE_PERCENT) {
             pChar->evadePercentageFromEquipment = value + pChar->evadePercentageFromEquipment;
         }
-        if (*(u16*)&pAccessory->effectAmount & 0x100) {
+        if (*(u16*)&pAccessory->effectAmount & MENU_ACCESSORY_STAT_DEFENSE_FLAT) {
             pChar->defenseFromAccessories = value + pChar->defenseFromAccessories;
         }
     }
@@ -1450,31 +1473,31 @@ void MenuCopyGearEquipmentSlots(MenuDressingRoom* pDressingRoom, u8 gearId) {
     MenuApplyGearWeapons(pDressingRoom, gearId);
     switch (gearId) {
     case 0:
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
             g_GameState.gears[1].accessorySlots[i] = g_GameState.gears[0].accessorySlots[i];
         }
         MenuApplyGearAccessories(pDressingRoom, 1);
         break;
     case 1:
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
             g_GameState.gears[15].accessorySlots[i] = g_GameState.gears[1].accessorySlots[i];
         }
         MenuApplyGearAccessories(pDressingRoom, 15);
         break;
     case 2:
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
             g_GameState.gears[10].accessorySlots[i] = g_GameState.gears[2].accessorySlots[i];
         }
         MenuApplyGearAccessories(pDressingRoom, 10);
         break;
     case 3:
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
             g_GameState.gears[11].accessorySlots[i] = g_GameState.gears[3].accessorySlots[i];
         }
         MenuApplyGearAccessories(pDressingRoom, 11);
         break;
     case 4:
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
             g_GameState.gears[12].accessorySlots[i] = g_GameState.gears[4].accessorySlots[i];
         }
         MenuApplyGearAccessories(pDressingRoom, 12);
@@ -1482,7 +1505,7 @@ void MenuCopyGearEquipmentSlots(MenuDressingRoom* pDressingRoom, u8 gearId) {
         MenuApplyGearWeapons(pDressingRoom, 12);
         break;
     case 5:
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
             g_GameState.gears[13].accessorySlots[i] = g_GameState.gears[5].accessorySlots[i];
         }
         MenuApplyGearAccessories(pDressingRoom, 13);
@@ -1493,7 +1516,7 @@ void MenuCopyGearEquipmentSlots(MenuDressingRoom* pDressingRoom, u8 gearId) {
         MenuApplyGearWeapons(pDressingRoom, 13);
         break;
     case 6:
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
             g_GameState.gears[14].accessorySlots[i] = g_GameState.gears[6].accessorySlots[i];
         }
         MenuApplyGearAccessories(pDressingRoom, 14);
