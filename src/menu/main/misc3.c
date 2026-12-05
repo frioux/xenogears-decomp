@@ -1633,18 +1633,20 @@ void func_801CB184(void) {
     u8 inBuf[0x14];
     u8 outBuf[0x14];
     u8* pIn;
+    u8* pInOdd;
     StringEntry* pEntry;
     s32 offset;
     s32 j;
 
     pIn = inBuf;
+    pInOdd = inBuf + 1;
     pEntry = g_GameState.strings;
     offset = 0;
     if (offset < 0x26C) {
     row:
         for (j = 0; j < 0x14; j += 2) {
             pIn[j] = ((u8*)pEntry)[j];
-            pIn[j + 1] = ((u8*)&g_GameState)[offset + j + 1];
+            pInOdd[j] = ((u8*)&g_GameState)[offset + j + 1];
             if (((u8*)pEntry)[j] == 0 && ((u8*)&g_GameState)[offset + j + 1] == 0) {
                 break;
             }
