@@ -1116,6 +1116,7 @@ void BattleBuildSlotGaugePrims(void) {
 //     / 136 lines, so the in-clause order flagsOff, actorOff stays the best. No new best; residual unchanged:
 //     the qsort-tie hand-out read in 522(3)/601(c).
 // PARKED 96.31% / 2784 bytes / 696 insns (= retail's exact size), 90 differing lines. Only THREE constructs left, all scheduler placement (identical instruction multiset) - see the notes above and the ROUND note below the stub.
+// PARKED 96.33% / 2784 bytes / 696 insns (= retail's exact size), 88 differing lines. Only THREE constructs left, all scheduler placement (identical instruction multiset) - see the ROUND 704b2 note below the stub for what was measured.
 /*
 void func_80075938(void) {
     s32 slot;
@@ -1189,7 +1190,8 @@ void func_80075938(void) {
                 }
                 *(volatile u16 *)&((POLY_GT4 *)((u32)g_BattleGraphicsWork + 0x5A0))
                      [slot * 2 + g_BattlePrimStartIndexVolatile].clut = clut;
-                g_BattleDisplayState->panelActive[slot] = 1;
+                pState = g_BattleDisplayState;
+                pState->panelActive[slot] = 1;
             } else {
                 width[slot] = (100 - g_BattleSlotCountdownTimers[slot]) * 5600 / 10000;
                 if (g_BattleSlotFlags[flagsOff] != 0 && g_BattleActorCharIds[slot] != 7) {
@@ -1250,7 +1252,9 @@ void func_80075938(void) {
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80075938);
 
-// ROUND 705 (redo lane): 95.47 -> 96.31% / 2784 bytes / 696 insns (retail's exact size), 134 -> 90
+
+
+// ROUND 704b2 (redo lane): 95.47 -> 96.33% / 2784 bytes / 696 insns (retail's exact size), 134 -> 88
 // differing lines. **THE GIV LEVER, and it retires the "allocator/qsort wall" reading above.** Writing
 // the two byte offsets as STATEMENTS at the top of the body instead of as for-clause IVs:
 //     for (slot = 0; slot < 3; slot++) { actorOff = slot * 0x1C; flagsOff = slot * 8; ...
