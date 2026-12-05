@@ -2101,6 +2101,9 @@ s32 BattleFreeBlock(BattleBlockPool* pPool, BattleBlock* pBlock) {
 // What it buys: the opcode load is pinned below sb v0,0(v1) by a WAR on $v0 (retail s own register) and cannot be SINKED across a store while the store cannot be hoisted above it, so the emitted order is the RTL order; both loads now sit in retail s slots.
 // ONLY RESIDUAL, both fills: the opcode load is one slot early - retail has sb inUse / sb flags / lbu v0 / lbu t0 / nop / sb t0 / sb v0, this body sb inUse / lbu v0 / sb flags / lbu t0 / nop / sb t0 / sb v0.
 // Measured DEAD this round, do not redo: the load statement placed after the flags store (retail s own slot) is copy-propagated into the opcode store and collapses to the 712 four-insn fill - three spellings (u8 temp, u32 temp, tag store between the load and its use); the load statement before sb inUse gives 720/180 but in $a0 a slot early the other way (97.72); an empty do-while around the flags store (712, and it moves pPool into $s5); the tag-as-temp pair (folds to 712); temp plus inline tag store (728/182).
+// Round 688 re-measure (redo lane), all against retail 720 bytes / 180 insns: this body 97.78% / 720 / 4 differing lines, nothing stale.
+// Also dead this round, one run each, do not redo: the temp AFTER the flags store with the tag store between it and its use (712 / 178, 98.64 - sched2 emits lbu tag / lbu opcode / sb tag / sb opcode, i.e. it swaps the two independent loads and the tag delay slot is filled by the opcode load); the DIRECT spelling with no temp at all (`pBlock->opcode = pBytes[N]; pBlock->tag = tagArg.tag;`, the round-597 lever that gives the lib_gear twin retail's fill) which is byte-identical to that 712 body here - same swap; and an empty do { } while (0); placed BETWEEN the opcode load and the tag store to pin the load order, byte-identical 712 (this unit's do-while barrier does nothing in this fill block: the swap it would have to block is between two independent LOADS, and sched2 only needs a register conflict to leave them alone, which two simultaneously-live temps cannot have).
+// The mechanism, stated once: in the 720 body the opcode load is pinned BETWEEN sb inUse (WAR on its own $v0) and sb flags (a store sched2 cannot sink a load across), so it keeps RTL order one slot early; drop sb flags below it (the 712 bodies) and the two loads become adjacent and swappable, and sched2 always swaps them because that hides both load delays and costs retail its nop. Retail's own order needs the tag load to depend on the opcode load, which no C spelling of two independent reads can express.
 /*
 s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, BattleTagArg tagArg) {
     BattleBlock* pBlock;
@@ -2213,6 +2216,8 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
     return 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2434);
+
+
 
 
 
