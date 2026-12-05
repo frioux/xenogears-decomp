@@ -1,0 +1,950 @@
+00003960 <func_801CC6D8>:
+    3960:	addiu	sp,sp,-1328
+    3964:	li	a3,0x1
+    3968:	sw	s1,1292(sp)
+    396c:	li	s1,0x1
+    3970:	sw	ra,1324(sp)
+    3974:	sw	s8,1320(sp)
+    3978:	sw	s7,1316(sp)
+    397c:	sw	s6,1312(sp)
+    3980:	sw	s5,1308(sp)
+    3984:	sw	s4,1304(sp)
+    3988:	sw	s3,1300(sp)
+    398c:	sw	s2,1296(sp)
+    3990:	sw	s0,1288(sp)
+    3994:	sb	zero,1272(sp)
+    3998:	sb	a3,1256(sp)
+    399c:	jal	0 <MenuEnumerateCardSaveFiles>
+			399c: R_MIPS_26	MenuResetSlotSelection
+    39a0:	sb	zero,1264(sp)
+    39a4:	addiu	s8,sp,152
+    39a8:	jal	0 <MenuEnumerateCardSaveFiles>
+			39a8: R_MIPS_26	func_801C93A8
+    39ac:	nop
+    39b0:	andi	v0,v0,0xff
+    39b4:	beqz	v0,39c4 <func_801CC6D8+0x64>
+    39b8:	li	a3,0x1
+    39bc:	j	44d4 <func_801CC6D8+0xb74>
+			39bc: R_MIPS_26	.text
+    39c0:	sb	a3,1264(sp)
+    39c4:	lbu	v0,1256(sp)
+    39c8:	nop
+    39cc:	beqz	v0,3a1c <func_801CC6D8+0xbc>
+    39d0:	nop
+    39d4:	lui	v0,0x0
+			39d4: R_MIPS_HI16	g_Menu
+    39d8:	lw	v0,0(v0)
+			39d8: R_MIPS_LO16	g_Menu
+    39dc:	nop
+    39e0:	lw	v0,828(v0)
+    39e4:	nop
+    39e8:	lbu	v0,51(v0)
+    39ec:	nop
+    39f0:	beqz	v0,3a00 <func_801CC6D8+0xa0>
+    39f4:	nop
+    39f8:	jal	0 <MenuEnumerateCardSaveFiles>
+			39f8: R_MIPS_26	MenuFreeWindow2Strings
+    39fc:	nop
+    3a00:	lui	v0,0x0
+			3a00: R_MIPS_HI16	g_Menu
+    3a04:	lw	v0,0(v0)
+			3a04: R_MIPS_LO16	g_Menu
+    3a08:	nop
+    3a0c:	lw	v0,1064(v0)
+    3a10:	sb	zero,1256(sp)
+    3a14:	li	a3,0x1
+    3a18:	sb	a3,320(v0)
+    3a1c:	jal	0 <MenuEnumerateCardSaveFiles>
+			3a1c: R_MIPS_26	MenuIsSlotUsable
+    3a20:	move	a0,zero
+    3a24:	bnez	v0,3a80 <func_801CC6D8+0x120>
+    3a28:	nop
+    3a2c:	jal	0 <MenuEnumerateCardSaveFiles>
+			3a2c: R_MIPS_26	MenuFindFirstValidSlot
+    3a30:	move	a0,zero
+    3a34:	lui	a0,0x0
+			3a34: R_MIPS_HI16	g_Menu
+    3a38:	lw	a0,0(a0)
+			3a38: R_MIPS_LO16	g_Menu
+    3a3c:	nop
+    3a40:	lw	v1,812(a0)
+    3a44:	li	a3,0xff
+    3a48:	bne	v0,a3,3a80 <func_801CC6D8+0x120>
+    3a4c:	sw	v0,20348(v1)
+    3a50:	lw	v0,1064(a0)
+    3a54:	li	a0,0x62
+    3a58:	sb	zero,320(v0)
+    3a5c:	lui	v0,0x0
+			3a5c: R_MIPS_HI16	g_Menu
+    3a60:	lw	v0,0(v0)
+			3a60: R_MIPS_LO16	g_Menu
+    3a64:	li	a1,0xff
+    3a68:	lw	v0,828(v0)
+    3a6c:	move	a2,zero
+    3a70:	jal	0 <MenuEnumerateCardSaveFiles>
+			3a70: R_MIPS_26	MenuLoadWindow2Text
+    3a74:	sb	zero,11(v0)
+    3a78:	j	44d4 <func_801CC6D8+0xb74>
+			3a78: R_MIPS_26	.text
+    3a7c:	nop
+    3a80:	lui	v0,0x0
+			3a80: R_MIPS_HI16	g_Menu
+    3a84:	lw	v0,0(v0)
+			3a84: R_MIPS_LO16	g_Menu
+    3a88:	move	a0,zero
+    3a8c:	lw	v1,828(v0)
+    3a90:	li	v0,0x1
+    3a94:	jal	0 <MenuEnumerateCardSaveFiles>
+			3a94: R_MIPS_26	MenuHandleCardSlotInput
+    3a98:	sb	v0,47(v1)
+    3a9c:	move	v1,v0
+    3aa0:	li	a3,0x1
+    3aa4:	beq	v1,a3,3abc <func_801CC6D8+0x15c>
+    3aa8:	li	v0,0x2
+    3aac:	beq	v1,v0,44c8 <func_801CC6D8+0xb68>
+    3ab0:	nop
+    3ab4:	j	44cc <func_801CC6D8+0xb6c>
+			3ab4: R_MIPS_26	.text
+    3ab8:	nop
+    3abc:	lui	v0,0x0
+			3abc: R_MIPS_HI16	g_Menu
+    3ac0:	lw	v0,0(v0)
+			3ac0: R_MIPS_LO16	g_Menu
+    3ac4:	nop
+    3ac8:	lw	v0,1064(v0)
+    3acc:	nop
+    3ad0:	sb	zero,324(v0)
+    3ad4:	lui	v0,0x0
+			3ad4: R_MIPS_HI16	g_Menu
+    3ad8:	lw	v0,0(v0)
+			3ad8: R_MIPS_LO16	g_Menu
+    3adc:	nop
+    3ae0:	lw	v0,812(v0)
+    3ae4:	nop
+    3ae8:	sb	zero,20454(v0)
+    3aec:	lui	v0,0x0
+			3aec: R_MIPS_HI16	g_Menu
+    3af0:	lw	v0,0(v0)
+			3af0: R_MIPS_LO16	g_Menu
+    3af4:	nop
+    3af8:	lw	v0,812(v0)
+    3afc:	lui	a0,0x8888
+    3b00:	lw	v1,20348(v0)
+    3b04:	ori	a0,a0,0x8889
+    3b08:	mult	v1,a0
+    3b0c:	mfhi	v0
+    3b10:	addu	v0,v0,v1
+    3b14:	sra	v0,v0,0x3
+    3b18:	sra	v1,v1,0x1f
+    3b1c:	subu	s4,v0,v1
+    3b20:	sltiu	s4,s4,1
+    3b24:	bnez	s4,3b3c <func_801CC6D8+0x1dc>
+    3b28:	li	s7,0x1
+    3b2c:	li	a0,0x47
+    3b30:	li	s0,0x4a
+    3b34:	j	3b48 <func_801CC6D8+0x1e8>
+			3b34: R_MIPS_26	.text
+    3b38:	li	s2,0x4d
+    3b3c:	li	a0,0xbb
+    3b40:	li	s0,0xbe
+    3b44:	li	s2,0xc1
+    3b48:	li	a1,0xff
+    3b4c:	jal	0 <MenuEnumerateCardSaveFiles>
+			3b4c: R_MIPS_26	MenuLoadWindow2Text
+    3b50:	li	a2,0x1
+    3b54:	andi	v0,v0,0xff
+    3b58:	bnez	v0,3b80 <func_801CC6D8+0x220>
+    3b5c:	andi	v0,s7,0xff
+    3b60:	lui	v0,0x0
+			3b60: R_MIPS_HI16	g_Menu
+    3b64:	lw	v0,0(v0)
+			3b64: R_MIPS_LO16	g_Menu
+    3b68:	nop
+    3b6c:	lw	v0,812(v0)
+    3b70:	move	s7,zero
+    3b74:	li	a3,0xff
+    3b78:	sw	a3,20352(v0)
+    3b7c:	andi	v0,s7,0xff
+    3b80:	beqz	v0,44a0 <func_801CC6D8+0xb40>
+    3b84:	nop
+    3b88:	lui	v0,0x0
+			3b88: R_MIPS_HI16	g_Menu
+    3b8c:	lw	v0,0(v0)
+			3b8c: R_MIPS_LO16	g_Menu
+    3b90:	nop
+    3b94:	lw	v0,812(v0)
+    3b98:	nop
+    3b9c:	addu	v0,v0,s4
+    3ba0:	lbu	v0,20452(v0)
+    3ba4:	nop
+    3ba8:	bnez	v0,3c0c <func_801CC6D8+0x2ac>
+    3bac:	andi	v0,s7,0xff
+    3bb0:	jal	0 <MenuEnumerateCardSaveFiles>
+			3bb0: R_MIPS_26	MenuCreateWindow2Strings
+    3bb4:	move	a0,s0
+    3bb8:	lui	v0,0x0
+			3bb8: R_MIPS_HI16	g_Menu
+    3bbc:	lw	v0,0(v0)
+			3bbc: R_MIPS_LO16	g_Menu
+    3bc0:	nop
+    3bc4:	lw	v0,812(v0)
+    3bc8:	nop
+    3bcc:	addu	v0,v0,s4
+    3bd0:	lbu	v0,20452(v0)
+    3bd4:	nop
+    3bd8:	bnez	v0,3c00 <func_801CC6D8+0x2a0>
+    3bdc:	nop
+    3be0:	li	s0,0xb3
+    3be4:	jal	0 <MenuEnumerateCardSaveFiles>
+			3be4: R_MIPS_26	Vsync
+    3be8:	move	a0,zero
+    3bec:	addiu	s0,s0,-1
+    3bf0:	bnez	s0,3be4 <func_801CC6D8+0x284>
+    3bf4:	nop
+    3bf8:	move	s7,zero
+    3bfc:	move	s1,zero
+    3c00:	jal	0 <MenuEnumerateCardSaveFiles>
+			3c00: R_MIPS_26	MenuFreeWindow2Strings
+    3c04:	nop
+    3c08:	andi	v0,s7,0xff
+    3c0c:	beqz	v0,44a0 <func_801CC6D8+0xb40>
+    3c10:	sll	v0,s4,0x2
+    3c14:	lui	v1,0x0
+			3c14: R_MIPS_HI16	g_MenuCardSlotTotals
+    3c18:	addiu	v1,v1,0
+			3c18: R_MIPS_LO16	g_MenuCardSlotTotals
+    3c1c:	addu	v1,v0,v1
+    3c20:	lw	v0,0(v1)
+    3c24:	nop
+    3c28:	slti	v0,v0,15
+    3c2c:	bnez	v0,3c64 <func_801CC6D8+0x304>
+    3c30:	andi	v0,s7,0xff
+    3c34:	li	a0,0xac
+    3c38:	li	a1,0xff
+    3c3c:	move	a2,zero
+    3c40:	lui	v0,0x0
+			3c40: R_MIPS_HI16	g_Menu
+    3c44:	lw	v0,0(v0)
+			3c44: R_MIPS_LO16	g_Menu
+    3c48:	move	s7,zero
+    3c4c:	sw	zero,0(v1)
+    3c50:	lw	v0,828(v0)
+    3c54:	move	s1,zero
+    3c58:	jal	0 <MenuEnumerateCardSaveFiles>
+			3c58: R_MIPS_26	MenuLoadWindow2Text
+    3c5c:	sb	zero,47(v0)
+    3c60:	andi	v0,s7,0xff
+    3c64:	beqz	v0,44a0 <func_801CC6D8+0xb40>
+    3c68:	nop
+    3c6c:	lui	v0,0x0
+			3c6c: R_MIPS_HI16	g_Menu
+    3c70:	lw	v0,0(v0)
+			3c70: R_MIPS_LO16	g_Menu
+    3c74:	nop
+    3c78:	lw	v0,812(v0)
+    3c7c:	lui	a0,0x8888
+    3c80:	lw	v1,20348(v0)
+    3c84:	ori	a0,a0,0x8889
+    3c88:	mult	v1,a0
+    3c8c:	mfhi	v0
+    3c90:	addu	v0,v0,v1
+    3c94:	sra	v0,v0,0x3
+    3c98:	sra	v1,v1,0x1f
+    3c9c:	subu	s4,v0,v1
+    3ca0:	sltiu	s4,s4,1
+    3ca4:	beqz	s4,3ce4 <func_801CC6D8+0x384>
+    3ca8:	li	a3,0x1
+    3cac:	lui	v0,0x0
+			3cac: R_MIPS_HI16	g_MenuCardPathPrefix0
+    3cb0:	lw	v0,0(v0)
+			3cb0: R_MIPS_LO16	g_MenuCardPathPrefix0
+    3cb4:	lui	v1,0x0
+			3cb4: R_MIPS_HI16	D_801C50AC
+    3cb8:	lh	v1,0(v1)
+			3cb8: R_MIPS_LO16	D_801C50AC
+    3cbc:	sw	v0,216(sp)
+    3cc0:	sh	v1,220(sp)
+    3cc4:	lui	v0,0x0
+			3cc4: R_MIPS_HI16	g_MenuCardPathPrefix1
+    3cc8:	lw	v0,0(v0)
+			3cc8: R_MIPS_LO16	g_MenuCardPathPrefix1
+    3ccc:	lui	v1,0x0
+			3ccc: R_MIPS_HI16	D_801C50B4
+    3cd0:	lh	v1,0(v1)
+			3cd0: R_MIPS_LO16	D_801C50B4
+    3cd4:	sw	v0,80(sp)
+    3cd8:	sh	v1,84(sp)
+    3cdc:	j	3d18 <func_801CC6D8+0x3b8>
+			3cdc: R_MIPS_26	.text
+    3ce0:	sw	zero,1248(sp)
+    3ce4:	lui	v0,0x0
+			3ce4: R_MIPS_HI16	g_MenuCardPathPrefix1
+    3ce8:	lw	v0,0(v0)
+			3ce8: R_MIPS_LO16	g_MenuCardPathPrefix1
+    3cec:	lui	v1,0x0
+			3cec: R_MIPS_HI16	D_801C50B4
+    3cf0:	lh	v1,0(v1)
+			3cf0: R_MIPS_LO16	D_801C50B4
+    3cf4:	sw	v0,216(sp)
+    3cf8:	sh	v1,220(sp)
+    3cfc:	lui	v0,0x0
+			3cfc: R_MIPS_HI16	g_MenuCardPathPrefix0
+    3d00:	lw	v0,0(v0)
+			3d00: R_MIPS_LO16	g_MenuCardPathPrefix0
+    3d04:	lui	v1,0x0
+			3d04: R_MIPS_HI16	D_801C50AC
+    3d08:	lh	v1,0(v1)
+			3d08: R_MIPS_LO16	D_801C50AC
+    3d0c:	sw	v0,80(sp)
+    3d10:	sh	v1,84(sp)
+    3d14:	sw	a3,1248(sp)
+    3d18:	lui	v0,0x0
+			3d18: R_MIPS_HI16	g_Menu
+    3d1c:	lw	v0,0(v0)
+			3d1c: R_MIPS_LO16	g_Menu
+    3d20:	nop
+    3d24:	lw	v1,812(v0)
+    3d28:	sll	v0,s4,0x2
+    3d2c:	addu	v0,v0,v1
+    3d30:	lw	v1,20340(v0)
+    3d34:	li	v0,-2
+    3d38:	bne	v1,v0,3dc0 <func_801CC6D8+0x460>
+    3d3c:	andi	v0,s7,0xff
+    3d40:	jal	0 <MenuEnumerateCardSaveFiles>
+			3d40: R_MIPS_26	MenuWaitForCardStatusChange
+    3d44:	andi	a0,s4,0xff
+    3d48:	andi	v0,v0,0xff
+    3d4c:	beqz	v0,3d9c <func_801CC6D8+0x43c>
+    3d50:	nop
+    3d54:	jal	0 <MenuEnumerateCardSaveFiles>
+			3d54: R_MIPS_26	MenuCreateWindow2Strings
+    3d58:	li	a0,0x26
+    3d5c:	jal	0 <MenuEnumerateCardSaveFiles>
+			3d5c: R_MIPS_26	format
+    3d60:	addiu	a0,sp,80
+    3d64:	beqz	v0,3d8c <func_801CC6D8+0x42c>
+    3d68:	nop
+    3d6c:	jal	0 <MenuEnumerateCardSaveFiles>
+			3d6c: R_MIPS_26	MenuFreeWindow2Strings
+    3d70:	nop
+    3d74:	li	a0,0x5c
+    3d78:	li	a1,0xff
+    3d7c:	jal	0 <MenuEnumerateCardSaveFiles>
+			3d7c: R_MIPS_26	MenuLoadWindow2Text
+    3d80:	move	a2,zero
+    3d84:	j	3dc0 <func_801CC6D8+0x460>
+			3d84: R_MIPS_26	.text
+    3d88:	andi	v0,s7,0xff
+    3d8c:	jal	0 <MenuEnumerateCardSaveFiles>
+			3d8c: R_MIPS_26	MenuFreeWindow2Strings
+    3d90:	move	s7,zero
+    3d94:	j	3dc0 <func_801CC6D8+0x460>
+			3d94: R_MIPS_26	.text
+    3d98:	andi	v0,s7,0xff
+    3d9c:	lui	v0,0x0
+			3d9c: R_MIPS_HI16	g_Menu
+    3da0:	lw	v0,0(v0)
+			3da0: R_MIPS_LO16	g_Menu
+    3da4:	nop
+    3da8:	lw	v1,1064(v0)
+    3dac:	li	v0,0x1
+    3db0:	j	44cc <func_801CC6D8+0xb6c>
+			3db0: R_MIPS_26	.text
+    3db4:	sb	v0,324(v1)
+    3db8:	j	3e90 <func_801CC6D8+0x530>
+			3db8: R_MIPS_26	.text
+    3dbc:	li	s0,0xff
+    3dc0:	beqz	v0,44a0 <func_801CC6D8+0xb40>
+    3dc4:	nop
+    3dc8:	lui	v1,0x0
+			3dc8: R_MIPS_HI16	g_Menu
+    3dcc:	lw	v1,0(v1)
+			3dcc: R_MIPS_LO16	g_Menu
+    3dd0:	nop
+    3dd4:	lw	v0,812(v1)
+    3dd8:	nop
+    3ddc:	addu	v0,v0,s4
+    3de0:	lbu	v0,20362(v0)
+    3de4:	nop
+    3de8:	blez	v0,3e90 <func_801CC6D8+0x530>
+    3dec:	move	s0,zero
+    3df0:	lw	a2,812(v1)
+    3df4:	nop
+    3df8:	lw	v0,20348(a2)
+    3dfc:	lui	a3,0x0
+			3dfc: R_MIPS_HI16	g_MenuCardSlotOrder
+    3e00:	addiu	a3,a3,0
+			3e00: R_MIPS_LO16	g_MenuCardSlotOrder
+    3e04:	sll	v0,v0,0x2
+    3e08:	addu	v0,v0,a3
+    3e0c:	lw	v1,0(v0)
+    3e10:	sll	v0,s4,0x4
+    3e14:	addu	v0,v0,s0
+    3e18:	sll	a1,v0,0x1
+    3e1c:	addu	a1,a1,v0
+    3e20:	sll	a1,a1,0x3
+    3e24:	subu	a1,a1,v0
+    3e28:	sll	a1,a1,0x2
+    3e2c:	addu	a1,a1,a2
+    3e30:	addu	v1,a2,v1
+    3e34:	lbu	v0,20398(v1)
+    3e38:	addiu	a1,a1,24
+    3e3c:	sll	a0,v0,0x1
+    3e40:	addu	a0,a0,v0
+    3e44:	sll	a0,a0,0x3
+    3e48:	subu	a0,a0,v0
+    3e4c:	sll	a0,a0,0x2
+    3e50:	addu	a0,a0,a2
+    3e54:	jal	0 <MenuEnumerateCardSaveFiles>
+			3e54: R_MIPS_26	strcmp
+    3e58:	addiu	a0,a0,24
+    3e5c:	beqz	v0,3db8 <func_801CC6D8+0x458>
+    3e60:	addiu	s0,s0,1
+    3e64:	lui	v1,0x0
+			3e64: R_MIPS_HI16	g_Menu
+    3e68:	lw	v1,0(v1)
+			3e68: R_MIPS_LO16	g_Menu
+    3e6c:	nop
+    3e70:	lw	v0,812(v1)
+    3e74:	nop
+    3e78:	addu	v0,v0,s4
+    3e7c:	lbu	v0,20362(v0)
+    3e80:	nop
+    3e84:	slt	v0,s0,v0
+    3e88:	bnez	v0,3df0 <func_801CC6D8+0x490>
+    3e8c:	nop
+    3e90:	li	a3,0xff
+    3e94:	bne	s0,a3,3eb4 <func_801CC6D8+0x554>
+    3e98:	andi	v0,s7,0xff
+    3e9c:	move	a0,s2
+    3ea0:	li	a1,0xff
+    3ea4:	jal	0 <MenuEnumerateCardSaveFiles>
+			3ea4: R_MIPS_26	MenuLoadWindow2Text
+    3ea8:	move	a2,zero
+    3eac:	move	s7,zero
+    3eb0:	andi	v0,s7,0xff
+    3eb4:	beqz	v0,44a0 <func_801CC6D8+0xb40>
+    3eb8:	nop
+    3ebc:	jal	0 <MenuEnumerateCardSaveFiles>
+			3ebc: R_MIPS_26	MenuCreateWindow2Strings
+    3ec0:	li	a0,0x41
+    3ec4:	lui	v0,0x0
+			3ec4: R_MIPS_HI16	g_Menu
+    3ec8:	lw	v0,0(v0)
+			3ec8: R_MIPS_LO16	g_Menu
+    3ecc:	nop
+    3ed0:	sb	zero,810(v0)
+    3ed4:	lui	v0,0x0
+			3ed4: R_MIPS_HI16	g_Menu
+    3ed8:	lw	v0,0(v0)
+			3ed8: R_MIPS_LO16	g_Menu
+    3edc:	nop
+    3ee0:	lw	v0,828(v0)
+    3ee4:	nop
+    3ee8:	sb	zero,47(v0)
+    3eec:	lui	v0,0x0
+			3eec: R_MIPS_HI16	g_Menu
+    3ef0:	lw	v0,0(v0)
+			3ef0: R_MIPS_LO16	g_Menu
+    3ef4:	nop
+    3ef8:	lw	v0,828(v0)
+    3efc:	nop
+    3f00:	sb	zero,11(v0)
+    3f04:	lui	v1,0x0
+			3f04: R_MIPS_HI16	g_Menu
+    3f08:	lw	v1,0(v1)
+			3f08: R_MIPS_LO16	g_Menu
+    3f0c:	nop
+    3f10:	lw	v0,812(v1)
+    3f14:	li	a3,0xff
+    3f18:	sw	a3,20352(v0)
+    3f1c:	lw	v0,812(v1)
+    3f20:	addiu	s1,sp,88
+    3f24:	li	a3,0xff
+    3f28:	sb	a3,20364(v0)
+    3f2c:	lui	v0,0x0
+			3f2c: R_MIPS_HI16	g_Menu
+    3f30:	lw	v0,0(v0)
+			3f30: R_MIPS_LO16	g_Menu
+    3f34:	move	a0,s1
+    3f38:	lw	v0,812(v0)
+    3f3c:	addiu	a1,sp,216
+    3f40:	jal	0 <MenuEnumerateCardSaveFiles>
+			3f40: R_MIPS_26	strcpy
+    3f44:	sb	a3,20365(v0)
+    3f48:	addiu	a0,sp,16
+    3f4c:	addiu	s0,sp,80
+    3f50:	jal	0 <MenuEnumerateCardSaveFiles>
+			3f50: R_MIPS_26	strcpy
+    3f54:	move	a1,s0
+    3f58:	move	a0,s8
+    3f5c:	jal	0 <MenuEnumerateCardSaveFiles>
+			3f5c: R_MIPS_26	strcpy
+    3f60:	move	a1,s0
+    3f64:	lui	v0,0x0
+			3f64: R_MIPS_HI16	g_Menu
+    3f68:	lw	v0,0(v0)
+			3f68: R_MIPS_LO16	g_Menu
+    3f6c:	nop
+    3f70:	lw	v1,812(v0)
+    3f74:	nop
+    3f78:	lw	v0,20348(v1)
+    3f7c:	lui	a3,0x0
+			3f7c: R_MIPS_HI16	g_MenuCardSlotOrder
+    3f80:	addiu	a3,a3,0
+			3f80: R_MIPS_LO16	g_MenuCardSlotOrder
+    3f84:	sll	v0,v0,0x2
+    3f88:	addu	v0,v0,a3
+    3f8c:	lw	v0,0(v0)
+    3f90:	nop
+    3f94:	addu	v0,v1,v0
+    3f98:	lbu	v0,20398(v0)
+    3f9c:	move	a0,s1
+    3fa0:	sll	a1,v0,0x1
+    3fa4:	addu	a1,a1,v0
+    3fa8:	sll	a1,a1,0x3
+    3fac:	subu	a1,a1,v0
+    3fb0:	sll	a1,a1,0x2
+    3fb4:	addu	a1,a1,v1
+    3fb8:	jal	0 <MenuEnumerateCardSaveFiles>
+			3fb8: R_MIPS_26	strcat
+    3fbc:	addiu	a1,a1,24
+    3fc0:	lui	v0,0x0
+			3fc0: R_MIPS_HI16	g_Menu
+    3fc4:	lw	v0,0(v0)
+			3fc4: R_MIPS_LO16	g_Menu
+    3fc8:	nop
+    3fcc:	lw	v1,812(v0)
+    3fd0:	nop
+    3fd4:	lw	v0,20348(v1)
+    3fd8:	lui	a3,0x0
+			3fd8: R_MIPS_HI16	g_MenuCardSlotOrder
+    3fdc:	addiu	a3,a3,0
+			3fdc: R_MIPS_LO16	g_MenuCardSlotOrder
+    3fe0:	sll	v0,v0,0x2
+    3fe4:	addu	v0,v0,a3
+    3fe8:	lw	v0,0(v0)
+    3fec:	li	s0,0x3
+    3ff0:	addu	v0,v1,v0
+    3ff4:	lbu	v0,20398(v0)
+    3ff8:	addiu	a0,sp,16
+    3ffc:	sll	a1,v0,0x1
+    4000:	addu	a1,a1,v0
+    4004:	sll	a1,a1,0x3
+    4008:	subu	a1,a1,v0
+    400c:	sll	a1,a1,0x2
+    4010:	addu	a1,a1,v1
+    4014:	jal	0 <MenuEnumerateCardSaveFiles>
+			4014: R_MIPS_26	strcat
+    4018:	addiu	a1,a1,24
+    401c:	lui	a1,0x0
+			401c: R_MIPS_HI16	D_801C50B8
+    4020:	addiu	a1,a1,0
+			4020: R_MIPS_LO16	D_801C50B8
+    4024:	jal	0 <MenuEnumerateCardSaveFiles>
+			4024: R_MIPS_26	strcat
+    4028:	move	a0,s8
+    402c:	addiu	a0,sp,88
+    4030:	jal	0 <MenuEnumerateCardSaveFiles>
+			4030: R_MIPS_26	open
+    4034:	li	a1,0x1
+    4038:	move	s1,v0
+    403c:	li	a3,-1
+    4040:	bne	s1,a3,4054 <func_801CC6D8+0x6f4>
+    4044:	nop
+    4048:	lbu	a0,1248(sp)
+    404c:	jal	0 <MenuEnumerateCardSaveFiles>
+			404c: R_MIPS_26	MenuWaitCardOperationFrames
+    4050:	move	s1,zero
+    4054:	bnez	s1,4070 <func_801CC6D8+0x710>
+    4058:	addiu	s0,s0,-1
+    405c:	andi	v0,s0,0xff
+    4060:	bnez	v0,4030 <func_801CC6D8+0x6d0>
+    4064:	addiu	a0,sp,88
+    4068:	j	4324 <func_801CC6D8+0x9c4>
+			4068: R_MIPS_26	.text
+    406c:	andi	v0,s7,0xff
+    4070:	move	s6,s1
+    4074:	li	s0,0x3
+    4078:	move	a0,s1
+    407c:	addiu	a1,sp,736
+    4080:	jal	0 <MenuEnumerateCardSaveFiles>
+			4080: R_MIPS_26	read
+    4084:	li	a2,0x200
+    4088:	li	a3,-1
+    408c:	bne	v0,a3,40a0 <func_801CC6D8+0x740>
+    4090:	nop
+    4094:	lbu	a0,1248(sp)
+    4098:	jal	0 <MenuEnumerateCardSaveFiles>
+			4098: R_MIPS_26	MenuWaitCardOperationFrames
+    409c:	move	s1,zero
+    40a0:	bnez	s1,40c4 <func_801CC6D8+0x764>
+    40a4:	addiu	s0,s0,-1
+    40a8:	andi	v0,s0,0xff
+    40ac:	bnez	v0,407c <func_801CC6D8+0x71c>
+    40b0:	move	a0,s1
+    40b4:	jal	0 <MenuEnumerateCardSaveFiles>
+			40b4: R_MIPS_26	close
+    40b8:	move	a0,s6
+    40bc:	j	4324 <func_801CC6D8+0x9c4>
+			40bc: R_MIPS_26	.text
+    40c0:	andi	v0,s7,0xff
+    40c4:	jal	0 <MenuEnumerateCardSaveFiles>
+			40c4: R_MIPS_26	erase
+    40c8:	addiu	a0,sp,152
+    40cc:	li	s0,0x1
+    40d0:	lbu	a1,739(sp)
+    40d4:	addiu	a0,sp,152
+    40d8:	sll	a1,a1,0x10
+    40dc:	jal	0 <MenuEnumerateCardSaveFiles>
+			40dc: R_MIPS_26	open
+    40e0:	ori	a1,a1,0x200
+    40e4:	move	s2,v0
+    40e8:	li	a3,-1
+    40ec:	bne	s2,a3,4100 <func_801CC6D8+0x7a0>
+    40f0:	nop
+    40f4:	move	s1,zero
+    40f8:	li	a3,0x1
+    40fc:	sb	a3,1272(sp)
+    4100:	bnez	s1,4120 <func_801CC6D8+0x7c0>
+    4104:	nop
+    4108:	addiu	s0,s0,-1
+    410c:	andi	v0,s0,0xff
+    4110:	bnez	v0,40d0 <func_801CC6D8+0x770>
+    4114:	nop
+    4118:	jal	0 <MenuEnumerateCardSaveFiles>
+			4118: R_MIPS_26	close
+    411c:	move	a0,s6
+    4120:	jal	0 <MenuEnumerateCardSaveFiles>
+			4120: R_MIPS_26	close
+    4124:	move	a0,s2
+    4128:	beqz	s1,4324 <func_801CC6D8+0x9c4>
+    412c:	andi	v0,s7,0xff
+    4130:	li	s0,0x3
+    4134:	addiu	a0,sp,152
+    4138:	jal	0 <MenuEnumerateCardSaveFiles>
+			4138: R_MIPS_26	open
+    413c:	li	a1,0x2
+    4140:	move	s2,v0
+    4144:	li	a3,-1
+    4148:	bne	s2,a3,415c <func_801CC6D8+0x7fc>
+    414c:	nop
+    4150:	move	s1,zero
+    4154:	jal	0 <MenuEnumerateCardSaveFiles>
+			4154: R_MIPS_26	MenuWaitCardOperationFrames
+    4158:	andi	a0,s4,0xff
+    415c:	bnez	s1,41c4 <func_801CC6D8+0x864>
+    4160:	addiu	s0,s0,-1
+    4164:	andi	v0,s0,0xff
+    4168:	bnez	v0,4138 <func_801CC6D8+0x7d8>
+    416c:	addiu	a0,sp,152
+    4170:	jal	0 <MenuEnumerateCardSaveFiles>
+			4170: R_MIPS_26	close
+    4174:	move	a0,s6
+    4178:	jal	0 <MenuEnumerateCardSaveFiles>
+			4178: R_MIPS_26	erase
+    417c:	addiu	a0,sp,152
+    4180:	j	4324 <func_801CC6D8+0x9c4>
+			4180: R_MIPS_26	.text
+    4184:	andi	v0,s7,0xff
+    4188:	jal	0 <MenuEnumerateCardSaveFiles>
+			4188: R_MIPS_26	close
+    418c:	move	a0,s6
+    4190:	jal	0 <MenuEnumerateCardSaveFiles>
+			4190: R_MIPS_26	close
+    4194:	move	a0,s2
+    4198:	move	a0,s8
+    419c:	jal	0 <MenuEnumerateCardSaveFiles>
+			419c: R_MIPS_26	strcpy
+    41a0:	addiu	a1,sp,80
+    41a4:	lui	a1,0x0
+			41a4: R_MIPS_HI16	D_801C50B8
+    41a8:	addiu	a1,a1,0
+			41a8: R_MIPS_LO16	D_801C50B8
+    41ac:	jal	0 <MenuEnumerateCardSaveFiles>
+			41ac: R_MIPS_26	strcat
+    41b0:	move	a0,s8
+    41b4:	jal	0 <MenuEnumerateCardSaveFiles>
+			41b4: R_MIPS_26	erase
+    41b8:	move	a0,s8
+    41bc:	j	4324 <func_801CC6D8+0x9c4>
+			41bc: R_MIPS_26	.text
+    41c0:	andi	v0,s7,0xff
+    41c4:	li	s0,0x3
+    41c8:	move	a0,s2
+    41cc:	addiu	a1,sp,736
+    41d0:	jal	0 <MenuEnumerateCardSaveFiles>
+			41d0: R_MIPS_26	write
+    41d4:	li	a2,0x200
+    41d8:	li	a3,-1
+    41dc:	bne	v0,a3,41f0 <func_801CC6D8+0x890>
+    41e0:	nop
+    41e4:	move	s1,zero
+    41e8:	jal	0 <MenuEnumerateCardSaveFiles>
+			41e8: R_MIPS_26	MenuWaitCardOperationFrames
+    41ec:	andi	a0,s4,0xff
+    41f0:	bnez	s1,4224 <func_801CC6D8+0x8c4>
+    41f4:	li	s3,0x200
+    41f8:	addiu	s0,s0,-1
+    41fc:	andi	v0,s0,0xff
+    4200:	bnez	v0,41cc <func_801CC6D8+0x86c>
+    4204:	move	a0,s2
+    4208:	jal	0 <MenuEnumerateCardSaveFiles>
+			4208: R_MIPS_26	close
+    420c:	move	a0,s6
+    4210:	jal	0 <MenuEnumerateCardSaveFiles>
+			4210: R_MIPS_26	close
+    4214:	move	a0,s2
+    4218:	move	s2,zero
+    421c:	jal	0 <MenuEnumerateCardSaveFiles>
+			421c: R_MIPS_26	erase
+    4220:	addiu	a0,sp,152
+    4224:	move	s0,zero
+    4228:	jal	0 <MenuEnumerateCardSaveFiles>
+			4228: R_MIPS_26	MenuSetCellGridPanelState
+    422c:	li	a0,0x1
+    4230:	li	s5,0x200
+    4234:	jal	0 <MenuEnumerateCardSaveFiles>
+			4234: R_MIPS_26	MenuRenderFrame
+    4238:	nop
+    423c:	bnez	s0,428c <func_801CC6D8+0x92c>
+    4240:	li	s0,0x3
+    4244:	move	a0,s1
+    4248:	addiu	a1,sp,224
+    424c:	jal	0 <MenuEnumerateCardSaveFiles>
+			424c: R_MIPS_26	read
+    4250:	li	a2,0x200
+    4254:	beq	v0,s5,4268 <func_801CC6D8+0x908>
+    4258:	nop
+    425c:	lbu	a0,1248(sp)
+    4260:	jal	0 <MenuEnumerateCardSaveFiles>
+			4260: R_MIPS_26	MenuWaitCardOperationFrames
+    4264:	move	s1,zero
+    4268:	bnez	s1,4284 <func_801CC6D8+0x924>
+    426c:	addiu	s0,s0,-1
+    4270:	andi	v0,s0,0xff
+    4274:	bnez	v0,4248 <func_801CC6D8+0x8e8>
+    4278:	move	a0,s1
+    427c:	j	4188 <func_801CC6D8+0x828>
+			427c: R_MIPS_26	.text
+    4280:	nop
+    4284:	j	4234 <func_801CC6D8+0x8d4>
+			4284: R_MIPS_26	.text
+    4288:	li	s0,0x1
+    428c:	move	a0,s2
+    4290:	addiu	a1,sp,224
+    4294:	jal	0 <MenuEnumerateCardSaveFiles>
+			4294: R_MIPS_26	write
+    4298:	li	a2,0x200
+    429c:	beq	v0,s5,42b0 <func_801CC6D8+0x950>
+    42a0:	nop
+    42a4:	move	s1,zero
+    42a8:	jal	0 <MenuEnumerateCardSaveFiles>
+			42a8: R_MIPS_26	MenuWaitCardOperationFrames
+    42ac:	andi	a0,s4,0xff
+    42b0:	bnez	s1,42d0 <func_801CC6D8+0x970>
+    42b4:	nop
+    42b8:	addiu	s0,s0,-1
+    42bc:	andi	v0,s0,0xff
+    42c0:	bnez	v0,4290 <func_801CC6D8+0x930>
+    42c4:	move	a0,s2
+    42c8:	j	4188 <func_801CC6D8+0x828>
+			42c8: R_MIPS_26	.text
+    42cc:	nop
+    42d0:	lbu	v0,739(sp)
+    42d4:	addiu	s3,s3,512
+    42d8:	sll	v0,v0,0xd
+    42dc:	slt	v0,s3,v0
+    42e0:	bnez	v0,4234 <func_801CC6D8+0x8d4>
+    42e4:	move	s0,zero
+    42e8:	jal	0 <MenuEnumerateCardSaveFiles>
+			42e8: R_MIPS_26	close
+    42ec:	move	a0,s2
+    42f0:	jal	0 <MenuEnumerateCardSaveFiles>
+			42f0: R_MIPS_26	close
+    42f4:	move	a0,s1
+    42f8:	move	a0,s8
+    42fc:	jal	0 <MenuEnumerateCardSaveFiles>
+			42fc: R_MIPS_26	strcpy
+    4300:	addiu	a1,sp,80
+    4304:	lui	a1,0x0
+			4304: R_MIPS_HI16	D_801C50B8
+    4308:	addiu	a1,a1,0
+			4308: R_MIPS_LO16	D_801C50B8
+    430c:	jal	0 <MenuEnumerateCardSaveFiles>
+			430c: R_MIPS_26	strcat
+    4310:	move	a0,s8
+    4314:	move	a0,s8
+    4318:	jal	0 <MenuEnumerateCardSaveFiles>
+			4318: R_MIPS_26	rename
+    431c:	addiu	a1,sp,16
+    4320:	andi	v0,s7,0xff
+    4324:	beqz	v0,44a0 <func_801CC6D8+0xb40>
+    4328:	nop
+    432c:	jal	0 <MenuEnumerateCardSaveFiles>
+			432c: R_MIPS_26	MenuSetCellGridPanelState
+    4330:	li	a0,0x2
+    4334:	jal	0 <MenuEnumerateCardSaveFiles>
+			4334: R_MIPS_26	MenuFreeWindow2Strings
+    4338:	nop
+    433c:	beqz	s1,4374 <func_801CC6D8+0xa14>
+    4340:	li	v1,0x1
+    4344:	li	a0,0x34
+    4348:	lui	v0,0x0
+			4348: R_MIPS_HI16	g_Menu
+    434c:	lw	v0,0(v0)
+			434c: R_MIPS_LO16	g_Menu
+    4350:	jal	0 <MenuEnumerateCardSaveFiles>
+			4350: R_MIPS_26	MenuPlaySoundEffect
+    4354:	sb	v1,810(v0)
+    4358:	li	a0,0x5c
+    435c:	li	a1,0xff
+    4360:	lui	v0,0x0
+			4360: R_MIPS_HI16	g_Menu
+    4364:	lw	v0,0(v0)
+			4364: R_MIPS_LO16	g_Menu
+    4368:	move	a2,zero
+    436c:	j	4390 <func_801CC6D8+0xa30>
+			436c: R_MIPS_26	.text
+    4370:	sb	zero,810(v0)
+    4374:	lbu	v0,1272(sp)
+    4378:	nop
+    437c:	bnez	v0,4388 <func_801CC6D8+0xa28>
+    4380:	li	a0,0xac
+    4384:	li	a0,0x44
+    4388:	li	a1,0xff
+    438c:	move	a2,zero
+    4390:	jal	0 <MenuEnumerateCardSaveFiles>
+			4390: R_MIPS_26	MenuLoadWindow2Text
+    4394:	nop
+    4398:	jal	0 <MenuEnumerateCardSaveFiles>
+			4398: R_MIPS_26	MenuSetCellGridPanelState
+    439c:	move	a0,zero
+    43a0:	lui	v0,0x0
+			43a0: R_MIPS_HI16	g_Menu
+    43a4:	lw	v0,0(v0)
+			43a4: R_MIPS_LO16	g_Menu
+    43a8:	nop
+    43ac:	lw	v1,812(v0)
+    43b0:	li	v0,0x2
+    43b4:	sb	v0,20454(v1)
+    43b8:	lui	v0,0x0
+			43b8: R_MIPS_HI16	g_Menu
+    43bc:	lw	v0,0(v0)
+			43bc: R_MIPS_LO16	g_Menu
+    43c0:	nop
+    43c4:	lbu	v0,806(v0)
+    43c8:	li	a3,0x1
+    43cc:	beq	v0,a3,43fc <func_801CC6D8+0xa9c>
+    43d0:	move	v1,zero
+    43d4:	li	s0,0x1
+    43d8:	jal	0 <MenuEnumerateCardSaveFiles>
+			43d8: R_MIPS_26	MenuRenderFrame
+    43dc:	nop
+    43e0:	lui	v0,0x0
+			43e0: R_MIPS_HI16	g_Menu
+    43e4:	lw	v0,0(v0)
+			43e4: R_MIPS_LO16	g_Menu
+    43e8:	nop
+    43ec:	lbu	v0,806(v0)
+    43f0:	nop
+    43f4:	bne	v0,s0,43d8 <func_801CC6D8+0xa78>
+    43f8:	move	v1,zero
+    43fc:	move	a0,zero
+    4400:	lui	v0,0x0
+			4400: R_MIPS_HI16	g_Menu
+    4404:	lw	v0,0(v0)
+			4404: R_MIPS_LO16	g_Menu
+    4408:	nop
+    440c:	lw	v0,812(v0)
+    4410:	nop
+    4414:	addu	v0,v0,v1
+    4418:	li	a3,0xff
+    441c:	sb	a3,20398(v0)
+    4420:	lui	v0,0x0
+			4420: R_MIPS_HI16	g_Menu
+    4424:	lw	v0,0(v0)
+			4424: R_MIPS_LO16	g_Menu
+    4428:	nop
+    442c:	lw	v0,812(v0)
+    4430:	nop
+    4434:	addu	v0,v0,v1
+    4438:	sb	zero,20366(v0)
+    443c:	lui	v0,0x0
+			443c: R_MIPS_HI16	g_Menu
+    4440:	lw	v0,0(v0)
+			4440: R_MIPS_LO16	g_Menu
+    4444:	nop
+    4448:	lw	v0,812(v0)
+    444c:	addiu	v1,v1,1
+    4450:	addu	v0,v0,a0
+    4454:	sb	zero,88(v0)
+    4458:	slti	v0,v1,32
+    445c:	bnez	v0,4400 <func_801CC6D8+0xaa0>
+    4460:	addiu	a0,a0,92
+    4464:	lui	v0,0x0
+			4464: R_MIPS_HI16	g_Menu
+    4468:	lw	v0,0(v0)
+			4468: R_MIPS_LO16	g_Menu
+    446c:	nop
+    4470:	lw	v0,812(v0)
+    4474:	nop
+    4478:	sb	zero,20360(v0)
+    447c:	lui	v0,0x0
+			447c: R_MIPS_HI16	g_Menu
+    4480:	lw	v0,0(v0)
+			4480: R_MIPS_LO16	g_Menu
+    4484:	nop
+    4488:	lw	v0,812(v0)
+    448c:	nop
+    4490:	sb	zero,20361(v0)
+    4494:	li	v0,0x1
+    4498:	lui	at,0x0
+			4498: R_MIPS_HI16	g_MenuCardSaveListStale
+    449c:	sb	v0,0(at)
+			449c: R_MIPS_LO16	g_MenuCardSaveListStale
+    44a0:	lui	v0,0x0
+			44a0: R_MIPS_HI16	g_Menu
+    44a4:	lw	v0,0(v0)
+			44a4: R_MIPS_LO16	g_Menu
+    44a8:	nop
+    44ac:	lw	v0,1064(v0)
+    44b0:	li	v1,0x1
+    44b4:	sb	v1,324(v0)
+    44b8:	lui	v0,0x0
+			44b8: R_MIPS_HI16	g_Menu
+    44bc:	lw	v0,0(v0)
+			44bc: R_MIPS_LO16	g_Menu
+    44c0:	nop
+    44c4:	sb	v1,810(v0)
+    44c8:	move	s1,zero
+    44cc:	bnez	s1,39a8 <func_801CC6D8+0x48>
+    44d0:	nop
+    44d4:	lui	v0,0x0
+			44d4: R_MIPS_HI16	g_Menu
+    44d8:	lw	v0,0(v0)
+			44d8: R_MIPS_LO16	g_Menu
+    44dc:	nop
+    44e0:	lw	v0,812(v0)
+    44e4:	li	a0,0x1
+    44e8:	sb	a0,20454(v0)
+    44ec:	lbu	a3,1264(sp)
+    44f0:	lui	v1,0x0
+			44f0: R_MIPS_HI16	g_Menu
+    44f4:	lw	v1,0(v1)
+			44f4: R_MIPS_LO16	g_Menu
+    44f8:	move	v0,a3
+    44fc:	sb	a0,820(v1)
+    4500:	lw	ra,1324(sp)
+    4504:	lw	s8,1320(sp)
+    4508:	lw	s7,1316(sp)
+    450c:	lw	s6,1312(sp)
+    4510:	lw	s5,1308(sp)
+    4514:	lw	s4,1304(sp)
+    4518:	lw	s3,1300(sp)
+    451c:	lw	s2,1296(sp)
+    4520:	lw	s1,1292(sp)
+    4524:	lw	s0,1288(sp)
+    4528:	addiu	sp,sp,1328
+    452c:	jr	ra
+    4530:	nop

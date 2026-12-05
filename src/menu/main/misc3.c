@@ -2607,7 +2607,6 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBD90);
 // CLOSED THIS ROUND (+2.14%): (1) ownCard takes literal 0/1 in the two prefix arms - retail never stores the selectedSlot/10 quotient, the first division is only 'otherCard = (selectedSlot / MENU_CARD_SLOT_COUNT) == 0;'; (2) the prefix copy is memcpy(&x, &g_MenuCardPathPrefixN, 6), this file's own idiom (lw+lh+sw+sh) - a struct assignment reads 8 bytes (lw+lw+sw+sw); (3) u8 block[0x200] must be declared BEFORE u8 headerBlock[0x200]; (4) the arms are spelled 'if (otherCard != 0) {prefix0, ownCard=0} else {prefix1, ownCard=1}' so retail's fall-through is the otherCard!=0 arm; (5) 'repeat = 1;' is the FIRST initialisation, before chunkMissing/ready/result.
 // ALSO SEEN: the tail's chunkMissing test has the opposite polarity in retail (its delay slot holds 0xAC and jumps over the 0x44 line) - flipping those if arms not tried.
 // NOT TRIED: where the 9 missing instructions are; any type or declaration-order change that gets 'ok' into $s7; the permuter (83.7% is below its floor while structure is still moving).
-/*
 u_char func_801CC6D8(void) {
     char otherPath[0x40];
     MenuCardPrefix otherPrefix;
@@ -2847,7 +2846,7 @@ u_char func_801CC6D8(void) {
                                     close(fileFd);
                                     close(destFd);
                                     erase(tempPath);
-                                    goto copyDone;
+                                    break;
                                 }
                             }
                             MenuSetCellGridPanelState(1);
@@ -2951,5 +2950,5 @@ u_char func_801CC6D8(void) {
     g_Menu->menuUnk2->cardPollMode = 1;
     g_Menu->unk334 = 1;
     return result;
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CC6D8);
+}
+
