@@ -1034,6 +1034,24 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023B84);
 // load-bearing: it is what puts retail's s1 on that dead read and gives the prologue retail's
 // s0/s1 hand-out. It is not source a 1998 programmer would write - a realistic sink for that
 // read is still owed, and it must not consume the loaded value.
+// ROUND 686: re-measured after unpark: 85.59%, 704 bytes / 176 insns vs retail 700 / 175, 173
+// differing rows, ONE construct (the pSpriteData hand-out). The -dl/-dg dump now names it and
+// proves the mechanism exactly: "8 regs to allocate: 87 88 86 81 89 82 90 85" with dispositions
+// "87 in 7  88 in 8  86 in 16  81 in 17  89 in 18  82 in 19  90 in 20  85 in 21" and
+// "Register 87 used 40 times across 115 insns; ... pointer" (pSpriteData), 88 = pTemplate
+// (20 refs / 83 insns), both GR_REGS with no call crossing. 87 conflict list is
+// "2 3 4 5 6 29 ..." - i.e. $4/$5/$6 are taken by the if-block locals and $7 IS FREE, so the
+// highest-priority allocno takes $7=a3 and everything under it shifts one register.
+// Retail needs $7 occupied by one more if-block local (its 0x7FF80 mask is in a3), which is the
+// only missing piece: 87 then falls to $8=t0 and 88 to $9=t1 exactly as retail.
+// Ours has three simultaneous locals ($4,$5,$6) because 0x7FF80 and 0x3FFFFFFF share one
+// register - their live ranges do not overlap in our scheduled stream, and in retail they do
+// because dbr hoisted the 0xA8 load (lw a0,168(t0)) and the 0x3FFFFFFF lui into earlier load
+// slots. So the knob is the SCHEDULE, not a spelling: this cc1 runs with -fschedule-insns AND
+// -fschedule-insns2 enabled (build/.../temp1.c.s "options enabled"), so statement order is not
+// decisive and the four prior lanes declaration-order screens could not have moved it.
+// Next lane: give the if-block a fourth simultaneous local (a source-level u32 that lives from
+// an early read to a late store in that block) - do NOT re-run declaration permutations.
 /*
 AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 jointTaskSize) {
     u8* pAnimationOffsets;
