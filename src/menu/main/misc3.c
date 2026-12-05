@@ -2666,6 +2666,36 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBD90);
 // division at the first site.
 // NOT TRIED: walking records by pointer in the final loop (residual 2), the permuter
 // (752 of retail's 757 instructions, so structure is still open).
+// PARKED 89.80% (best; REDO-lane re-measure). Retail 3028 bytes / 757 insns; this body
+// 3012 bytes / 753, so 4 instructions and 8 frame bytes (0x530 vs 0x528) SHORT - the
+// frame gap says retail owns one more stack local (its saves start at 0x508, ours at
+// 0x500), which is also where the missing instructions probably live.
+// CLOSED THIS ROUND, 88.98 -> 89.80 (+0.82):
+// (1) the final records-clearing loop uses its own local (record), not the function's
+// i: retail keeps i in a VOLATILE register there (v1) with a separate byte offset in
+// a0 ('addiu v1,v1,1 / addu v0,v0,a0 / sb zero,88(v0) / slti v0,v1,32 / addiu a0,a0,92'),
+// and only a variable whose live range is confined to that loop gets one - with the
+// shared i gcc kept i in $s0 and swapped the two roles (+0.67).  The loop is now
+// INSTRUCTION-IDENTICAL to retail.
+// (2) the headerBlock write-retry exhaustion does have retail's 'destFd = 0'
+// (0x7F90 'addu s2,zero,zero'): close(fileFd); close(destFd); destFd = 0;
+// erase(tempPath); break; (+0.15, 753 insns).
+// MEASURED AND REVERTED this round: ownCard as s32 ('sw' stores like retail at 0x4E0,
+// and 755 insns - closer to retail's 757) measures 88.79: the word store matches
+// retail's two 'sw' but the extra callee-saved/liveness reshuffles the whole register
+// assignment and loses more than the store wins.  ownCard stays u8.
+// RESIDUAL (all of it one register-assignment permutation, no structural diff left):
+// retail {s1 fd, s2 destFd, s3 offset, s4 otherCard, s5 0x200, s6 fileFd, s7 ok,
+// s8 pTempName}; this body {s1 destFd, s2 fd, s3 offset, s4 fileFd, s5 otherCard,
+// s6 0x200, s7 pTempName, s8 ok} - i.e. allocation priority puts destFd above fd,
+// fileFd above otherCard and pTempName above ok.  Register REUSE inside the first
+// arm (textCreateId/dupTextId in s1/s2, then fd/destFd in the same pair) is why the
+// textual diff overstates the mismatch.
+// Two other real (non-register) differences left: (a) gcc hoists &tempPath into s3
+// for the three tempPath uses ('addiu s3,sp,152' + 'move a0,s3' where retail re-forms
+// 'addiu a0,sp,0x98' each time, +1 insn); (b) the prefix copy reaches
+// g_MenuCardPathPrefix0 + 4 where retail names D_801C50AC (relocation only, same
+// bytes - the same accepted difference as MenuEnumerateCardSaveFiles above).
 /*
 u_char func_801CC6D8(void) {
     char otherPath[0x40];
@@ -2694,6 +2724,7 @@ u_char func_801CC6D8(void) {
     s32 offset;
     s32 i;
     char *pTempName;
+    s32 record;
 
     repeat = 1;
     chunkMissing = 0;
@@ -2907,6 +2938,7 @@ u_char func_801CC6D8(void) {
                                 if (retry == 0) {
                                     close(fileFd);
                                     close(destFd);
+                                    destFd = 0;
                                     erase(tempPath);
                                     break;
                                 }
@@ -2992,10 +3024,10 @@ u_char func_801CC6D8(void) {
                 while (g_Menu->cardCheckTimer != 1) {
                     MenuRenderFrame();
                 }
-                for (i = 0; i < MENU_CARD_RECORD_COUNT * MENU_CARD_COUNT; i++) {
-                    g_Menu->menuUnk2->slotRecordIndexes[i] = MENU_SLOT_NONE;
-                    g_Menu->menuUnk2->slotHasGameSave[i] = 0;
-                    g_Menu->menuUnk2->records[i].unk58 = 0;
+                for (record = 0; record < MENU_CARD_RECORD_COUNT * MENU_CARD_COUNT; record++) {
+                    g_Menu->menuUnk2->slotRecordIndexes[record] = MENU_SLOT_NONE;
+                    g_Menu->menuUnk2->slotHasGameSave[record] = 0;
+                    g_Menu->menuUnk2->records[record].unk58 = 0;
                 }
                 g_Menu->menuUnk2->cardEnumerated[0] = 0;
                 g_Menu->menuUnk2->cardEnumerated[1] = 0;
@@ -3014,5 +3046,7 @@ u_char func_801CC6D8(void) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CC6D8);
+
+
 
 
