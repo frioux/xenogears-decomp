@@ -857,6 +857,24 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EE68);
 //    filter indexed, 90.45% / 204 / 51 (identical stream); the `do { } while (i < 0x31)` pointer-walk on both
 //    cursors with the filter init written first, 90.10% / 204 / 51 (order unchanged, the latch walks lose their
 //    retail pairing: filter/i/record against ours record/i/filter). Nothing left on this axis: park stays closed.
+// round 674 (redo lane): re-measured 90.45% / 204 bytes / 51 insns (retail's exact size and count) on the indexed
+//    body; four more bodies scored, no new best. The entry-block ORDER is not source-controlled at all, and not
+//    because of loop.c:
+//    (a) the two global stores written BELOW both pointer inits (`pFilter = D_80092874; pRecord = D_80091964;`
+//        then `g_BattleEntries = pQueue; g_BattleEntryCount = 0;`) -> byte-identical stream, 90.10 / 204 / 51;
+//    (b) the same as a GOTO loop (`loop:` label, `pFilter++ / i++ / pRecord++`, `if (i < 0x31) goto loop;`, so
+//        there is no NOTE_INSN_LOOP_BEG and loop.c never runs) -> the same 18 rows, 90.10 / 204 / 51, i.e. the
+//        `la`-before-`lw` order and the a0/a1 cursor roles come from cc1's block emission itself, not from
+//        loop.c, so the round-480 lever's mechanism is upstream of every loop pass;
+//    (c) no `pQueue` local at all (`g_BattleEntries = HeapAlloc(0xC4, 1);` and `g_BattleEntries[...]` in the
+//        body) -> identical stream again, 90.10.
+//    Every spelling emits `move i,zero / la a1,D_80091964 / lw a0,D_80092874 / move a3,v0`, where retail has
+//    `move i,zero / move a3,v0 / lui+lw a1,D_80092874 / lui+addiu a0,D_80091964`: same 51 insns, permuted, and
+//    the permutation ignores statement order, the loop form and the presence of the pQueue pseudo.
+//    try_flags --opt '-O2 -fno-schedule-insns2' COMPILE-FAILS under 2.7.2, so sched2 could not be isolated as
+//    the reordering pass; that is the one experiment left on this function (cc1_probe a two-statement preheader
+//    snippet in both source orders first - if the snippet preserves order, the reorder is function-specific).
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EEE8);
 /*
 void func_8007EEE8(s32 arg) {
     s32 i;
@@ -877,7 +895,7 @@ void func_8007EEE8(s32 arg) {
         BattleAppendExtraQueueEntry();
     }
 }*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EEE8);
+
 
 
 
