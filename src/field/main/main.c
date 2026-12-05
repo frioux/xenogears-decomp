@@ -125,6 +125,12 @@ extern FieldUITextureRect D_800ADC44[];
 // $at, i.e. with no base register). No C spelling leaves the sum unshared for reload while keeping the base
 // in a register, so residual 2 needs loop.c's combine_givs to see four givs on one base register, which cc1
 // does not produce from any source tried here. Park stands at 88.91%.
+// ROUND 684 re-measure: unchanged at 88.91% / 432 bytes / 108 insns against retail's 428 / 107, same 59 differing
+// lines (residuals 1 and 2 only). One NEW spelling measured and dead: a `RECT* pRect = &D_800B004C;` local for the
+// four tail stores plus `StoreImage(pRect, D_800AFC08)` compiles BYTE-IDENTICALLY to the symbol spelling - cc1 folds
+// the local back to the symbol - so retail's `sh zero,0(a0)` (the RECT address in the register StoreImage reuses)
+// against this body's `sh zero,0(at)` reload is reorg scheduling of the low-priority zero store, not a source
+// question, and the tail's dead `addiu s1,s1,-4` still has no C. Park stands at 88.91.
 /*
 void FieldLoadUITextures(void) {
     u8* pBase;
@@ -172,6 +178,8 @@ void FieldLoadUITextures(void) {
     HeapFree(g_GameUITextureFileBuffer);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", FieldLoadUITextures);
+
+
 
 
 
@@ -572,6 +580,14 @@ extern FieldActorModelSlots g_FieldModelSlotScratch;
 // two jal delay slots holding pVector's giv increment and `nRow++` where retail has `pData++` and `i++`,
 // and the animId base through `$at` (symbol) where retail forms `addiu v1,s7,32` off pSlots.
 // try_flags on THIS body: gcc-2.7.2-cdk -O2 -G8 = 76.01, so the unit's Default preset is not the residual.
+// ROUND 684 re-measure: unparked and diffed, still 93.38% / 428 bytes / 107 insns (retail's exact size and
+// hand-out); the 20 differing lines are the same three items above. One NEW spelling measured and dead: the id
+// store reached through the OTHER struct field that lands on the same address (`pSlots->motionSteps[i - 12]`,
+// base 0x50 with the index shifted so the address is identical) still gets loop.c's biv - 89.50 / 436 / 109, with
+// a walking `addiu s4,s4,4`, frame 0x54 and a ninth saved register (s8). So the reduction is a property of the
+// pSlots base and not of the constant in the sum, which closes the last offset variant of the animId row. The
+// symbol `$at` form stays the best spelling (3 insns, retail's 3 through a register); head-trio placement is
+// sched2 and unchanged. Park stands at 93.38.
 /*
 void func_80077AB4(void) {
     FieldActorModelSlots* pSlots;
@@ -617,9 +633,10 @@ void func_80077AB4(void) {
         }
         HeapChangeCurrentUser(8, NULL);
     }
-}
-*/
+}*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077AB4);
+
+
 
 
 
