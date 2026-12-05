@@ -1017,6 +1017,24 @@ void BattleSetActorFlag34(u8 index) {
 //   (v) the fill setup emits 'li s0,0xa' before 'li v1,0xff'; retail is the reverse.
 // Preset leg (measured in an earlier round, not re-run): gcc-2.6.0 96.34 but it drops
 // BattleFindMinValueOtherSlot to 99.69 and BattleSetActorFlag34 to 97.00; cdk 85.02.
+// Round 676: 94.85 -> 95.14% at retail's EXACT size (1224 bytes / 306 insns), 84 -> 82
+// differing lines, from two edits to case 1's mask block that fight each other and must be
+// taken together: (a) 'pQueue += idx;' before the BattleSlotBitMask call gives retail's
+// in-place 'addu a1,a1,s2' (it fills the 'lbu v1,730(a1)' load delay slot, removing both the
+// separate addu and a nop) - ALONE that is 95.34% but 1220 bytes / 305 insns, ONE instruction
+// short, so it can never link. (b) The func_800877E0 argument re-spelled as the INDEXED
+// 'g_BattleCommandQueue[arg0 * 0x40 + 0x3C]' instead of '(pQueue + idx)[0x3C]' re-emits retail's
+// REDUNDANT 'sll s2,s1,0x6' at that call (retail recomputes the offset there even though 
+// still holds it); gcc will not CSE the indexed form with the 'idx' local, so this is the one
+// instruction the (a) body is short of. 95.34 -> 95.14 but 306/1224 = linkable.
+// MEASURED DEAD this round, do not repeat: case 2's row index written inline as
+// 'g_BattleCharacterRowValues[(info[1] + 0x16) * 0x28 + arg0 * 0x5F0]' (no 'i' local) is
+// 93.52% / 306 / 92 lines - the shared 'i' stays.
+// Residual is unchanged and still allocation/scheduler: (i) the random-target trio plus the
+// fill-loop tail ('move s1,s0' where retail has 'andi a0,s3,0xff' in the bnez delay slot);
+// (ii) case 1's base is $a1 where retail has $a0; (iii) case 2 keeps 'info[1] + 0x16' in
+// callee-saved $s0 where retail keeps it in $v0, mirroring the row/cost products;
+// (iv) the Fill setup emits 'li s0,0xa' before 'li v1,0xff' (retail reverse).
 /*
 void func_80080C94(u8 arg0) {
     u8 info[8];
@@ -1072,7 +1090,8 @@ void func_80080C94(u8 arg0) {
             g_BattleCommandSlotIds[g_BattleCommandQueue[0x2DA] * 0x48] = 0xFD;
             pQueue = g_BattleCommandQueue;
             *(u16 *)(g_BattleCommandSlotMasks + pQueue[0x2DA] * 0x48) = 0;
-            mask = BattleSlotBitMask((pQueue + idx)[0x3C]);
+            pQueue += idx;
+            mask = BattleSlotBitMask(pQueue[0x3C]);
             pQueue = g_BattleCommandQueue;
             *(u16 *)(g_BattleCommandRecords + pQueue[0x2DA] * 0x48) = mask;
             pQueue[0x2DA]++;
@@ -1083,7 +1102,7 @@ void func_80080C94(u8 arg0) {
             g_BattleCommandQueue[0x2DC] = info[1];
         }
         ret = 0;
-        r = func_800877E0(arg0, (g_BattleCommandQueue + idx)[0x3C]);
+        r = func_800877E0(arg0, g_BattleCommandQueue[arg0 * 0x40 + 0x3C]);
         BattleInitActorSlotAnimation(r, arg0, (g_BattleCommandQueue + idx)[0x3C], BattleFindMinValueOtherSlot(arg0));
         BattleAdvanceCommandStep(arg0, info[1] + 1);
         BattleQueueCommandFE(arg0);
@@ -1120,6 +1139,8 @@ void func_80080C94(u8 arg0) {
     D_800C204C = 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_80080C94);
+
+
 
 
 
