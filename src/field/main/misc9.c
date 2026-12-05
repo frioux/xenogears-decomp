@@ -410,6 +410,29 @@ extern RECT g_FieldSpriteSlotRects[5];
 //    Everything else about the body is settled (field assignment order x/y/w/h, the two *pW
 //    loads, the (j + *pY)*0x50 source and the *pW/4 dst step, the array-spelled x term). No twin
 //    in the repo (twin_for.py).
+// ROUND 699 (redo lane, all numbers measured LIVE from the body below). THREE new measurements,
+//    each a new best for this function, all recorded above the old 77.37:
+//    1. SOURCE-LEVEL COPIES of the two walkers read inside the inner loop -
+//       `pSlotW = pW; pSlotY = pY;` at the top of the per-slot block, the inner loop reading
+//       *pSlotW / *pSlotY while the store block still reads *pW / *pY. That is exactly retail's
+//       two inner-preheader copies (`move s6,s7`, `move s2,s8`): 77.37 -> 79.29 / 604 bytes / 151.
+//    2. WALKER ROOT ORDER pH,pW,pY,pRect (rounded note (1) of round 636, now WITH the copies):
+//       the preheader chain comes out as retail's `lui/addiu %hi+6; +6 then -2 then -4`, and
+//       pRect is spilled to 0x38: 79.29 -> 81.16 / 612 / 153.
+//    3. `pSrc = tim.paddr;` hoisted before the inner loop (PERMUTER_BETTER, ported): the 9th
+//       callee-saved register then goes to pSrc, pRect moves to 0x48 exactly as retail's:
+//       81.16 -> 84.34% / 624 bytes / 156 insns (retail 668 / 164, frame 0x70 vs 0x80).
+//    RESIDUAL (8 insns / 44 bytes): retail holds the inner-loop BOUND's address in s4
+//    (`addu s4,s5,fresh %hi/%lo g+6`, one `lh v0,0(s4)` per iteration) and keeps the slot
+//    counter in MEMORY at 0x38 (reloaded for FieldCheckSpriteSlotFlag and the tail), so its
+//    ninth register is the bound and its slot*8 (s5) is copied into a3 and spilled to 0x50
+//    around the memcpy. This cc1 hoists no inner-loop invariant: it re-forms the x term and
+//    any array-spelled bound with `$at` per iteration and spends the register on pSrc. Spelling
+//    the bound as g_FieldSpriteSlotRects[slot].h (measured, with the copies and this root order):
+//    79.66 / 628 / 157 - more instructions, lower score. A do{}while(0) barrier around the
+//    inner loop + the first three rect stores (PERMUTER_BETTER round 3): 628 bytes / 157 insns
+//    but objdiff 83.20, i.e. worse - reverted. Not retried; needs a mechanism that makes this
+//    cc1 hoist an inner-loop invariant address, not another spelling.
 /*
 void func_800AB808(void) {
     TIM_IMAGE tim;
@@ -420,6 +443,9 @@ void func_800AB808(void) {
     s16* pH;
     s16* pW;
     s16* pY;
+    s16* pSlotW;
+    s16* pSlotY;
+    u_long* pSrc;
     s32 slot;
     s32 j;
 
@@ -429,17 +455,20 @@ void func_800AB808(void) {
     pImage = HeapAlloc(0xF20, 0);
     OpenTIM(pFile);
     if (ReadTIM(&tim) != 0) {
-        pRect = &g_FieldSpriteSlotRects[0];
         pH = &g_FieldSpriteSlotRects[0].h;
         pW = &g_FieldSpriteSlotRects[0].w;
         pY = &g_FieldSpriteSlotRects[0].y;
+        pRect = &g_FieldSpriteSlotRects[0];
         slot = 0;
         do {
             if (FieldCheckSpriteSlotFlag(slot) == -1 && tim.paddr != NULL) {
+                pSlotW = pW;
+                pSlotY = pY;
                 pDst = pImage;
+                pSrc = tim.paddr;
                 for (j = 0; j < *pH; j++) {
-                    memcpy(pDst, (u_long*)tim.paddr + (j + *pY) * 0x50 + g_FieldSpriteSlotRects[slot].x / 4, *pW);
-                    pDst += *pW / 4;
+                    memcpy(pDst, pSrc + (j + *pSlotY) * 0x50 + g_FieldSpriteSlotRects[slot].x / 4, *pSlotW);
+                    pDst += *pSlotW / 4;
                 }
                 tim.prect->x = pRect->x / 2 + 0x300;
                 tim.prect->y = *pY + 0x100;
@@ -458,8 +487,10 @@ void func_800AB808(void) {
 
     HeapFree(pFile);
     HeapFree(pImage);
-}*/
+}
+*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AB808);
+
 
 
 
