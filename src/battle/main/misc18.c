@@ -389,6 +389,15 @@ void BattleSetSlotConditionActionValue(void) {
 // move) is BYTE-IDENTICAL to the body below - combine folds it back into the same andi+srl - so the elem2
 // allocno cannot be re-shaped by naming its intermediate. Park stays closed: 9 permuter runs (NONE) and the
 // -dl/-dg dumps above pin the rank pair.
+// ROUND 692: re-measured unchanged under XenoBattle260 (93.85% / 912 bytes = retail exact 0x390 / 227 vs 227
+// insns / 84 differing lines, every line a register name). FOUR new spellings, no new best: elem2 two-statement
+// in place (elem2 = m & 0xF00; elem2 >>= 8;) 90.87 / 164 lines (it puts andi+srl both in elem2 own register, so
+// the andi temp cannot die early as retail v1 does); m u32 93.79 / 916 bytes / 228 insns (rejected: wrong size);
+// if (pair & elemAtk) swapped test operands BYTE-IDENTICAL 93.85 (gcc already commutes, so the surviving
+// andi 0xff cannot be reached from operand order); dead elem2 initialiser analysed and skipped, both arms define
+// it so flow deletes it before local-alloc and the allocno is unchanged. Park stays CLOSED at the elem2
+// live-length axis: rounds 583/598 already read the quotients off -dl/-dg and both sides are pinned by
+// retail own 227-insn stream, so do not re-open this without a new idea about elem2 liveness.
 /*
 void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     u8 bitAtk;
@@ -510,8 +519,10 @@ void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     if (g_BattleTargetSlotEntry->accessoryEffectFlags5 & 0x10) {
         *pB += *pB / 5;
     }
-}*/
+}
+*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc18", func_80096494);
+
 
 
 
