@@ -1755,6 +1755,20 @@ extern volatile u16 g_WorldMapViewRotationYWords[] __asm__("g_WorldMapViewRotati
 // uvFlip without a copy; every combination measured so far trades one for the other.
 // Still the best 87.81% body below (uv/uvFlip |='s, one '(volatile s32*)&g_WorldMapPrimPacketIndex' read per pair, the
 // rotation angle read through the volatile array alias).
+// ROUND 692 (redo lane, re-measured live at 87.81% first: 812 bytes / 203 insns, 124 differing lines, unchanged).
+// Three new spellings, none a new best: (a) the pair-3 value through a separate local ('uvLo = uv | 0x3F00;')
+// so that uv DIES at that insn and combine's value record for uv is useless - 85.39% / 812 / 203: cc1 instead
+// hoists the ori to the top of the uv block and still folds pair 4, so liveness is not the knob either;
+// (b) 's32 nIdx;' declared before uv/uvFlip = BYTE-IDENTICAL to the body below (declaration order of the index
+// is not a knob); (c) 'nOffset = 0;' as a statement after SetTransMatrix instead of in the for-init =
+// 87.66% / 812 / 203 / 132 differing lines (worse - the move stays in the prologue and one more row shifts).
+// The two fixpoints, stated once: retail kills uv in place at pair 3 ('ori a3,a3,0x3f00'), after which
+// uvFlip's recorded value ((a3|0x80)) can no longer be substituted, so pair 4 keeps its two-step
+// 'ori t1,t1,0x3f00'; every spelling measured here keeps uv live (combine folds pair 4 to 'ori X,a2,0x3f80'),
+// which is why pair 3 cannot be in place. Same story in the prologue: our compile hoists the pair-1 constant
+// ('addiu v0,a3,80') into the prologue, retail emits 'addiu v1,t0,80' inline and computes pair 2's +0x58 from
+// the BARE base ('addiu t0,88') - that pinned v0 is what pushes the index load out of v1 into t1 and rotates
+// the whole six-register hand. So it is one fixpoint, not four defects.
 /*
 void func_80073B04(void) {
     WorldMapProjectionScratch* pScratch;
