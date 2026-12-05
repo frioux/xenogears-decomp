@@ -1191,24 +1191,46 @@ ROUND 682 PARK 87.52% / 1496 bytes / 374 insns (retail 1500 / 375) - ONE INSTRUC
 //    each cursor block passes (abs(step) << 6) / 0x24, NOT the 0x24 - abs form of the first; D_800912E0 is two
 //    8-byte s16 quads {1,-1,2,36} / {-1,-2,1,-36} indexed by `g_BattleCursorNStep >= 0`; the function takes no
 //    parameters; the six decay blocks, the 3rd/4th calls and the HUD tail are exact.
+// ROUND 700 PARK 88.18% / 1520 bytes / 380 insns (retail 1500 / 375). Supersedes the round-691 note below:
+//    that 88.98/1512/378 body had the read-back load HOISTED above the first store, i.e. it was missing the
+//    two instructions retail has there. This body is the instruction-complete one.
+//    FRAME SOLVED (+1 instruction, the whole prologue/epilogue): retail's 0x50 frame carries 0x20 of stack
+//    locals that nothing reads. `s32 tmp[8];` on its own reproduces it (measured 89.01% / 1512 / 378 with the
+//    hoisted read-back, 243 differing rows against 267 without it). It is in the park body; someone should
+//    still look for the real 0x20-byte local, it is not in the disassembly's stack accesses.
+//    READ-BACK: the round-691 `do { } while (0);` barrier DOES give retail's exact `sw Step / lw Step /
+//    sw Step / sw Offset` order once the loaded value is stored to Step again before Offset.
+//    OFFSET IS LOADED ONCE: `offset = g_BattleCursor0Offset; step = offset; if (step < 0) step = -step;
+//    shade = ((range - step) << 6) / 0x24;` with arg4 = `offset` gives retail's single `lw a3` plus
+//    `addu v1,a3,zero`, and the shade's `subu v1,s3,v1` count is right.
+//    RESIDUAL (+5, unlocated): aligning both 526-row streams by opcode shows every remaining differing row is
+//    a 1-for-1 replace - register hand-out or a reorg position - except ONE: retail keeps 0x38E38E39 in s2
+//    for the whole function (3 insns: a `lui` duplicated into the beqz delay slot, a `lui` after the store,
+//    then `ori`) where this body materialises it twice (4 insns). Everything else is (a) `delta` in $a1 where
+//    retail has $v1, which is also what flips the polarity `blez a1` vs retail's `bgtz v1` (same instruction
+//    count; round 633 measured three statement shapes identical), and (b) retail's `srl s0,s0,0x1f` (the
+//    `sign = step >= 0` of the shade block) and `addiu s1,s1,40` (pPkt++) sitting in the confirm-flag `bnez`
+//    delay slot where this body places them earlier - also same count. Next attempt should go at the s2 magic
+//    and the delta register, not the statement order.
 /*
 void func_8007F258(void) {
     POLY_FT4* pPkt;
+    s32 tmp[8]; // unused: reproduces the original's 0x20 of stack locals
     s32 delta;
     s32 mag;
     s32 step;
     s32 range;
     s32 shade;
     s32 sign;
+    s32 offset;
 
     pPkt = &D_80099DA8[g_BattleDrawBufferIndex * 10];
 
     delta = g_BattlePrevCursorIndex0 - g_BattleCursorIndex0;
     if (delta != 0) {
-        if (delta < 0) {
-            mag = -delta;
-        } else {
-            mag = delta;
+        mag = delta;
+        if (mag < 0) {
+            mag = -mag;
         }
         if (mag >= 4) {
             delta = -delta;
@@ -1219,14 +1241,16 @@ void func_8007F258(void) {
             step = 0x24;
         }
         g_BattleCursor0Step = step;
-        g_BattleCursor0Offset = g_BattleCursor0StepReadback[0];
+        do { } while (0);
+        step = g_BattleCursor0StepReadback[0];
+        g_BattleCursor0Step = step;
+        g_BattleCursor0Offset = step;
     }
     delta = g_BattlePrevCursorIndex1 - g_BattleCursorIndex1;
     if (delta != 0) {
-        if (delta < 0) {
-            mag = -delta;
-        } else {
-            mag = delta;
+        mag = delta;
+        if (mag < 0) {
+            mag = -mag;
         }
         if (mag >= 4) {
             delta = -delta;
@@ -1237,7 +1261,10 @@ void func_8007F258(void) {
             step = 0x24;
         }
         g_BattleCursor1Step = step;
-        g_BattleCursor1Offset = g_BattleCursor1StepReadback[0];
+        do { } while (0);
+        step = g_BattleCursor1StepReadback[0];
+        g_BattleCursor1Step = step;
+        g_BattleCursor1Offset = step;
     }
 
     step = g_BattleCursor0Step;
@@ -1279,14 +1306,15 @@ void func_8007F258(void) {
 
     range = 0x24;
     sign = g_BattleCursor0Step >= 0;
-    step = g_BattleCursor0Offset;
+    offset = g_BattleCursor0Offset;
+    step = offset;
     if (step < 0) {
         step = -step;
     }
     shade = ((range - step) << 6) / 0x24;
     g_BattlePrevCursorIndex0 = g_BattleCursorIndex0;
     g_BattlePrevCursorIndex1 = g_BattleCursorIndex1;
-    func_8007F05C(g_BattleCursorIndex0, pPkt++, 0, g_BattleCursor0Offset, shade);
+    func_8007F05C(g_BattleCursorIndex0, pPkt++, 0, offset, shade);
     if ((g_BattleSlotConfirmFlags & 1) == 0) {
         step = g_BattleCursor0Step;
         if (step < 0) {
@@ -1299,12 +1327,13 @@ void func_8007F258(void) {
     }
 
     sign = g_BattleCursor1Step >= 0;
-    step = g_BattleCursor1Offset;
+    offset = g_BattleCursor1Offset;
+    step = offset;
     if (step < 0) {
         step = -step;
     }
     shade = ((range - step) << 6) / 0x24;
-    func_8007F05C(g_BattleCursorIndex1, pPkt++, 1, g_BattleCursor1Offset, shade);
+    func_8007F05C(g_BattleCursorIndex1, pPkt++, 1, offset, shade);
     if ((g_BattleSlotConfirmFlags & 2) == 0) {
         step = g_BattleCursor1Step;
         if (step < 0) {
@@ -1335,6 +1364,8 @@ void func_8007F258(void) {
     BattleSetTextColor(0);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007F258);
+
+
 
 
 
