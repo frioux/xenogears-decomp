@@ -871,13 +871,27 @@ void FieldScriptInitializeParticleSystemByActorIndex(void) {
 // The only spelling on record that flips it is the DImode mask lead (87.19% / 284, one dead
 // 'li v1,-1' so it can never link). A barrier moves the actor off a0 as well, but to a1 and at
 // +2 nops (73.47 / 288).
+// Round 690 redo: 87.90% / 280 bytes / 70 insns (retail's exact size, so this body CAN link).
+// The whole a0/a1/a2 residual above is CLOSED for the two constants by ONE pseudo merge: write the
+// first 0x12C read-modify-write through the SAME C local the flags130 read-modify-write uses
+// ('flags = ((u_int*)pCurActor)[0x4B] & 0xF003FFFF | (type << 24); ((u_int*)pCurActor)[0x4B] = flags;')
+// instead of a single-expression store. One pseudo instead of two frees a register, the 0xF003FFFF
+// constant now takes retail's a0 (it took a1 before) and the sll/and/or group matches retail
+// instruction for instruction: 79.41 -> 87.90 with no size change. Everything else above is unchanged
+// and still measured. REMAINING: the actor pointer is in a1 where retail has a2 (retail's tail masks
+// then move to a1/v1 vs a2's reuse), which is why the last block still starts the 0x12C group before
+// the 0x130 group. Tried and reverted this round on top of the new body: 'new_var = 8' for the << 8
+// (byte-identical, dropped - the shift count literal is right), the whole-word 0xFFFCFFFF|0x10000 tail
+// write (75.91), an empty barrier between the actor load and the 0x12C write (71.27, actor to a1),
+// a DImode 'long long' 0xF003FFFF mask local (71.34 / 284, extra 'li').
+// A 3-minute permute run (base=1310 best=715) found the merge; nothing it found relied on UB.
 /*
 void func_800888A4(void) {
     SpriteData* pSpriteData;
     ActorData* pCurActor;
     int type;
     int value;
-    int flags130;
+    int flags;
 
     pSpriteData = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
     do { } while (0);
@@ -886,13 +900,15 @@ void func_800888A4(void) {
     SpriteAllocClutRect(pSpriteData, 2, 0);
     ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[2] = type << 6;
     pCurActor = g_FieldScriptVMCurActor;
-    ((u_int*)pCurActor)[0x4B] = (((u_int*)pCurActor)[0x4B] & 0xF003FFFF) | (type << 24);
+    flags = (((u_int*)pCurActor)[0x4B] & 0xF003FFFF) | (type << 24);
+    ((u_int*)pCurActor)[0x4B] = flags;
     ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[3] = value;
-    flags130 = pCurActor->flags130;
-    pCurActor->flags130 = (flags130 & ~0x1FF) | (value & 0x1FF);
+    flags = pCurActor->flags130;
+    pCurActor->flags130 = (flags & ~0x1FF) | (value & 0x1FF);
     pCurActor->flags12C_0x10 = 1;
     pCurActor->scriptInstructionPointer += 5;
-}*/
+}
+*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800888A4);
 
 
