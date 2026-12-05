@@ -720,6 +720,13 @@ void MenuDrawStatTable(s32 arg0, u_char arg1, s32 arg2, s32 arg3) {
 // the loop-entry branch, i.e. the cursor's allocno priority/live range, and a body cannot reach it while the guard is a
 // plain `i < rowCount` test - the invariant group has to belong to the loop-head block. Next lane: attack that, not the
 // register names (all the register-name spellings above were measured dead).
+// AND the rowX residual has a measured answer this note does not use: lever
+// `spill-a-word-store-read-back-with-lhu-is-one-spilled-si-pseudo` (round 489, same 2.6.0 compiler) says a `sw` slot read
+// back with `lhu` in the SAME slot is ONE spilled SImode local used as a u16 rvalue - so retail's rowX IS word-typed and the
+// u16 body above is the wrong direction (its `sh`/`sh` cannot be retail). The s32 body's +2 instructions are therefore the
+// real residual to attack: with a word local the value gets HOISTED into a register and truncated per iteration
+// (`lw 0x28(sp)` + `andi 0xffff`) where retail reloads it with `lhu`; the fix is to keep that value in memory, i.e. raise
+// loop register pressure elsewhere, not to go back to u16.
 /*
 void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     s32 rowCount;
