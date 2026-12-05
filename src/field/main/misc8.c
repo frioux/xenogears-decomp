@@ -12,13 +12,44 @@
 #include "psyq/libcd.h"
 #include "field/particles.h"
 
+// Field-archive file ids this unit streams from: the WDS file it hands to SoundLoadWdsFile
+// and the menu SEDS file it stages in g_MenuSedsFile.
+#define FIELD_WDS_FILE_ID 3
+#define FIELD_MENU_SEDS_FILE_ID 0xA8
+
+// ActorData::flags134 bit set while pActor->pTargetTrack is allocated.
+#define FIELD_ACTOR_HAS_TARGET_TRACK 0x80
+
+// The actor sound slots: g_FieldActorSoundSlots holds the three actors whose proximity
+// sound is playing, and an unused slot has FIELD_SOUND_SLOT_EMPTY in both id fields.
+#define FIELD_SOUND_SLOT_COUNT 3
+#define FIELD_SOUND_SLOT_EMPTY 0xFFFF
+
+// g_FieldStreamId while no stream is playing (u_short, so the id never reaches 0xFF).
+#define FIELD_STREAM_ID_NONE 0xFF
+
+// frameOffset of the entry that terminates g_FieldSedsEntries.
+#define FIELD_SEDS_TABLE_END 0xFFFF
+
+// The WDS callback collects this many blocks into g_FieldWdsBlocks before loading them.
+#define FIELD_WDS_BLOCK_COUNT 4
+
+// Archive stream steps FieldRunArchiveStreamSteps runs per call before reporting pending.
+#define FIELD_ARCHIVE_STREAM_STEP_MAX 5
+
+// Model animation ids from FIELD_GEAR_ANIMATION_ID_BASE up are gear animations, indexed by
+// subtracting the base; the table g_FieldCurrentModelAnimationId covers models from
+// FIELD_FIRST_GEAR_MODEL_ID up, so it is indexed by subtracting that id.
+#define FIELD_GEAR_ANIMATION_ID_BASE 0x10
+#define FIELD_FIRST_GEAR_MODEL_ID 0xB1
+
 extern int g_FieldActiveActorCount;
 void FieldFreeActorData(int actorIndex) {
     ActorData* pActor;
 
     if (actorIndex < g_FieldActiveActorCount) {
         pActor = g_FieldActors[actorIndex].pActorData;
-        if (pActor->flags134 & 0x80) {
+        if (pActor->flags134 & FIELD_ACTOR_HAS_TARGET_TRACK) {
             HeapFree(pActor->pTargetTrack);
         }
         if (pActor->flags12C_0xD) {
@@ -1349,7 +1380,7 @@ void FieldSetGearModelAnimationForActor(int arg0, int actorId, FieldActor* pActo
     if (actorId != 3 && g_Unknown_800B2344 == 0) {
         pActor->pActorData->scriptFlags.flags &= ~0x800;
     }
-    if (actorId == 0xFF) {
+    if (actorId == ACTOR_ID_INVALID) {
         actorId = 0;
     }
     // The model-id table is the run of shorts ending at g_FieldCurrentModelAnimationId, which holds
@@ -1364,13 +1395,13 @@ void FieldSetGearModelAnimationForActor(int arg0, int actorId, FieldActor* pActo
         SpritePlayAnimation(arg0, actorId);
         return;
     }
-    if (actorId < 0x10) {
+    if (actorId < FIELD_GEAR_ANIMATION_ID_BASE) {
         LibGearSetModelAnimation(pActor->pActorData->flags12C_0xE, 0, g_FieldModelAnimationIdsByActor[actorId]);
-        g_FieldCurrentModelAnimationId[pActor->pActorData->flags12C_0xE - 0xB1] = g_FieldModelAnimationIdsByActor[actorId];
+        g_FieldCurrentModelAnimationId[pActor->pActorData->flags12C_0xE - FIELD_FIRST_GEAR_MODEL_ID] = g_FieldModelAnimationIdsByActor[actorId];
     } else {
-        actorId -= 0x10;
+        actorId -= FIELD_GEAR_ANIMATION_ID_BASE;
         LibGearSetModelAnimation(pActor->pActorData->flags12C_0xE, 0, actorId);
-        g_FieldCurrentModelAnimationId[pActor->pActorData->flags12C_0xE - 0xB1] = actorId;
+        g_FieldCurrentModelAnimationId[pActor->pActorData->flags12C_0xE - FIELD_FIRST_GEAR_MODEL_ID] = actorId;
     }
 }
 
@@ -2664,10 +2695,10 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
         goto next;
     hitBlock:
         if ((otherFlags & 0x10) == 0) {
-            if (pOther->hitTimer < 0x30) {
+            if (pOther->hitTimer < 48) {
                 pOther->hitTimer += 2;
             }
-            if (pOther->hitTimer >= 0x21) {
+            if (pOther->hitTimer >= 33) {
                 pOther->move.vx += pActor->moveModified.vx / 4;
                 pOther->move.vz += pActor->moveModified.vz / 4;
                 pActor->moveModified.vx = 0;
@@ -2717,9 +2748,9 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
     } else {
         g_FieldActors[pActor->canInteract].pActorData->flags |= 0x8000;
         if (savedCanInteract == ACTOR_ID_INVALID) {
-            if (!(pActor->flags134 & 0x80)) {
-                pActor->pTargetTrack = HeapAlloc(0xC, 0);
-                pActor->flags134 |= 0x80;
+            if (!(pActor->flags134 & FIELD_ACTOR_HAS_TARGET_TRACK)) {
+                pActor->pTargetTrack = HeapAlloc(sizeof(FieldActorTargetTrack), 0);
+                pActor->flags134 |= FIELD_ACTOR_HAS_TARGET_TRACK;
             }
             ((FieldActorTargetTrack*)pActor->pTargetTrack)->rotationX =
                 g_FieldActors[pActor->canInteract].rotation.x;
@@ -3390,7 +3421,7 @@ void FieldAdvanceSedsSequence(void) {
     u_short* pValue;
     u_short value;
 
-    if (g_FieldStreamId == 0xFF) {
+    if (g_FieldStreamId == FIELD_STREAM_ID_NONE) {
         return;
     }
     pDuration = &g_FieldSedsEntries[0].frameOffset;
@@ -3406,7 +3437,7 @@ loop:
 }
 
 void FieldStopSedsPlayback(void) {
-    if (g_FieldStreamId != 0xFF) {
+    if (g_FieldStreamId != FIELD_STREAM_ID_NONE) {
         SoundStopAllElements();
         SoundRemoveSedsEntry(g_FieldSedsFile);
         HeapFree(g_FieldSedsFile);
@@ -3426,7 +3457,7 @@ void FieldLoadStreamSeds(void) {
     SoundFile* pSoundFile;
 
     streamId = g_FieldStreamId;
-    if (streamId == 0xFF) {
+    if (streamId == FIELD_STREAM_ID_NONE) {
         return;
     }
     streamIndex = streamId;
@@ -3439,12 +3470,12 @@ void FieldLoadStreamSeds(void) {
     ArchiveCdDataSync(0);
     SoundAddSedsEntry(g_FieldSedsFile);
     SoundGetPendingSpuCommandType(0x10);
-    ArchiveSetIndex(4, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     i = 0;
     count = 0;
     if (streamIndex + 1 > 0) {
         pTable = g_FieldSedsEntries;
-        sentinel = 0xFFFF;
+        sentinel = FIELD_SEDS_TABLE_END;
     scan:
         pEntry = (FieldUnk800AE060*)(i * sizeof(FieldUnk800AE060) + (u32)pTable);
         while (1) {
@@ -3475,12 +3506,12 @@ void SoundAddSedsEntry(SoundFile* pSoundFile);
 void FieldLoadSedsFile(void) {
     int size;
 
-    ArchiveSetIndex(4, 0);
-    size = ArchiveDecodeAlignedSize(0xA8);
+    ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
+    size = ArchiveDecodeAlignedSize(FIELD_MENU_SEDS_FILE_ID);
     g_MenuSedsFile = HeapAlloc(size, 0);
     HeapPinBlock(g_MenuSedsFile);
     if (g_SoundSedsFileStaged == -1) {
-        ArchiveReadFileToBuffer(0xA8, g_MenuSedsFile, 0, 0x80);
+        ArchiveReadFileToBuffer(FIELD_MENU_SEDS_FILE_ID, g_MenuSedsFile, 0, 0x80);
         ArchiveCdDataSync(0);
     } else {
         memcpy(g_MenuSedsFile, g_SoundSedsFileBuffer, size);
@@ -3489,7 +3520,7 @@ void FieldLoadSedsFile(void) {
     }
     SoundAddSedsEntry(g_MenuSedsFile);
     SoundGetPendingSpuCommandType(0x10);
-    ArchiveSetIndex(4, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     g_SoundSedsFileStaged = -1;
 }
 
@@ -3532,14 +3563,14 @@ void FieldWdsStreamCallback(FieldWdsBlock* pBlock) {
             g_FieldWdsBlocks[bankIndex] = *pBlock;
             g_FieldWdsBlockIndex++;
             ArchiveReleaseStreamBlock(pBlock);
-            if (g_FieldWdsBlockIndex == 4) {
-                g_GameCurLoadedWDS = SoundLoadPartialWdsFile(g_FieldWdsBlocks, 0x2000, 0);
+            if (g_FieldWdsBlockIndex == FIELD_WDS_BLOCK_COUNT) {
+                g_GameCurLoadedWDS = SoundLoadPartialWdsFile(g_FieldWdsBlocks, FIELD_WDS_BLOCK_COUNT * sizeof(FieldWdsBlock), 0);
             }
             break;
         case 4:
             SoundGetPendingSpuCommandType(0x10);
             g_FieldWdsBlocks[0] = *pBlock;
-            SoundTransferWdsPart(g_FieldWdsBlocks, 0x800);
+            SoundTransferWdsPart(g_FieldWdsBlocks, sizeof(FieldWdsBlock));
             ArchiveReleaseStreamBlock(pBlock);
             break;
     }
@@ -3560,16 +3591,16 @@ void FieldStartWdsBankLoad(int arg0) {
         FieldReleaseWdsEntry();
     }
     streamId = D_800ADFCD[arg0 * 2 - 1];
-    if (streamId != 0xFF) {
+    if (streamId != FIELD_STREAM_ID_NONE) {
         index = streamId * 2 + 0x13;
         if (g_GameLoadedWdsStreamId != streamId) {
             FieldStartArchiveStream(index, 1, (void*)FieldWdsStreamCallback);
             g_GameWdsStreamInProgress = 1;
             g_FieldWdsBlockIndex = 0;
-            g_FieldWdsBlocks = HeapAlloc(0x2000, 1);
+            g_FieldWdsBlocks = HeapAlloc(FIELD_WDS_BLOCK_COUNT * sizeof(FieldWdsBlock), 1);
         }
     }
-    ArchiveSetIndex(4, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     g_GameWdsBankLoadState = -1;
     g_FieldWdsBankLoadQueued = 1;
 }
@@ -3577,7 +3608,7 @@ void FieldStartWdsBankLoad(int arg0) {
 int FieldRunArchiveStreamSteps(void) {
     int i;
 
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < FIELD_ARCHIVE_STREAM_STEP_MAX; i++) {
         if (FieldStepArchiveStream() == -1) {
             return 0;
         }
@@ -3635,7 +3666,7 @@ int FieldUpdateWdsAndAudioLoad(s32 arg0) {
             ArchiveSetIndex(ARCHIVE_DIR_FIELD_WDS, 0);
             ArchiveReadFileToBuffer(arg0 * 2 + 0x14, g_SoundBankLoadBuffer, 0, 0x80);
             g_GameWdsBankHeaderReadPending = 1;
-            ArchiveSetIndex(4, 0);
+            ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
         }
         g_FieldWdsBankLoadQueued = 0;
         return -1;
@@ -3707,7 +3738,7 @@ void FieldBeginWdsFileLoad(void) {
     pWdsFileBuffer = HeapAlloc(ArchiveDecodeAlignedSize(3), 1);
     g_FieldWdsFileBuffer = pWdsFileBuffer;
     ArchiveReadFileToBuffer(3, pWdsFileBuffer, 0, CdlModeSpeed);
-    ArchiveSetIndex(4, 0);
+    ArchiveSetIndex(ARCHIVE_DIR_FIELD, 0);
     g_GameWdsFileLoadState = 0x80;
 }
 
@@ -3728,7 +3759,7 @@ typedef struct {
     /* 0x4 */ u_short unk4;
 } FieldUnk800AFE88; // Size: 0x6
 
-extern FieldUnk800AFE88 g_FieldActorSoundSlots[3];
+extern FieldUnk800AFE88 g_FieldActorSoundSlots[FIELD_SOUND_SLOT_COUNT];
 
 extern s16 g_FieldSoundMaxDistance;
 
@@ -3758,7 +3789,7 @@ void FieldUpdateActorSoundSlot(int arg0, int arg1, int arg2, int arg3, int actor
     int screenY;
     int scaled;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < FIELD_SOUND_SLOT_COUNT; i++) {
         if (g_FieldActorSoundSlots[i].actorIndex == actorIndex) {
             FieldGetDistanceScaledValue(arg3, &value, arg1);
             FieldActorWorldToScreenPosition(actorIndex, &screenX, &screenY);
@@ -3805,8 +3836,8 @@ void FieldAssignActorSoundSlot(int arg0, int arg1, int arg2, int arg3, int actor
     int i;
     int scaled;
 
-    for (i = 0; i < 3; i++) {
-        if (g_FieldActorSoundSlots[i].soundElement == 0xFFFF) {
+    for (i = 0; i < FIELD_SOUND_SLOT_COUNT; i++) {
+        if (g_FieldActorSoundSlots[i].soundElement == FIELD_SOUND_SLOT_EMPTY) {
             g_FieldActorSoundSlots[i].soundElement = arg0;
             g_FieldActorSoundSlots[i].actorIndex = actorIndex;
             FieldGetDistanceScaledValue(arg3, (int*)&value, arg1);
@@ -3828,11 +3859,11 @@ void FieldAssignActorSoundSlot(int arg0, int arg1, int arg2, int arg3, int actor
 void FieldReleaseActorSoundSlot(u_int arg0) {
     int i;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < FIELD_SOUND_SLOT_COUNT; i++) {
         if (g_FieldActorSoundSlots[i].actorIndex == arg0) {
             SoundStopElementsByIndex(i * 2);
-            g_FieldActorSoundSlots[i].soundElement = 0xFFFF;
-            g_FieldActorSoundSlots[i].actorIndex = 0xFFFF;
+            g_FieldActorSoundSlots[i].soundElement = FIELD_SOUND_SLOT_EMPTY;
+            g_FieldActorSoundSlots[i].actorIndex = FIELD_SOUND_SLOT_EMPTY;
             break;
         }
     }
@@ -3844,7 +3875,7 @@ int FieldFindActorSoundSlot(int arg0, u_int arg1) {
     if (arg0 == -1) {
         return -1;
     }
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < FIELD_SOUND_SLOT_COUNT; i++) {
         if (g_FieldActorSoundSlots[i].actorIndex == arg1) {
             return i;
         }
@@ -3855,9 +3886,9 @@ int FieldFindActorSoundSlot(int arg0, u_int arg1) {
 void FieldClearActorSoundSlots(void) {
     int i;
 
-    for (i = 0; i < 3; i++) {
-        g_FieldActorSoundSlots[i].actorIndex = 0xFFFF;
-        g_FieldActorSoundSlots[i].soundElement = 0xFFFF;
+    for (i = 0; i < FIELD_SOUND_SLOT_COUNT; i++) {
+        g_FieldActorSoundSlots[i].actorIndex = FIELD_SOUND_SLOT_EMPTY;
+        g_FieldActorSoundSlots[i].soundElement = FIELD_SOUND_SLOT_EMPTY;
     }
 }
 
@@ -3867,9 +3898,9 @@ void FieldResetActorSoundSlots(void) {
     u_short* pFlags;
     int i;
 
-    for (i = 0; i < 3; i++) {
-        g_FieldActorSoundSlots[i].soundElement = 0xFFFF;
-        g_FieldActorSoundSlots[i].actorIndex = 0xFFFF;
+    for (i = 0; i < FIELD_SOUND_SLOT_COUNT; i++) {
+        g_FieldActorSoundSlots[i].soundElement = FIELD_SOUND_SLOT_EMPTY;
+        g_FieldActorSoundSlots[i].actorIndex = FIELD_SOUND_SLOT_EMPTY;
     }
     i = 0;
     pFlags = &g_FieldSoundElementMask;
@@ -3911,7 +3942,7 @@ void FieldUpdateNearestActorSounds(VECTOR* pPosition) {
     s32 soundStateNone;
     int i;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < FIELD_SOUND_SLOT_COUNT; i++) {
         slots.distance[i] = 0xFFFF;
         slots.soundId[i] = -1;
         slots.assigned[i] = 0;
@@ -3924,7 +3955,7 @@ void FieldUpdateNearestActorSounds(VECTOR* pPosition) {
         s32 slot;
         ActorData* pActor;
 
-        soundStateNone = 0xFF;
+        soundStateNone = FIELD_ACTOR_SOUND_STATE_NONE;
         pActor = g_FieldActors[i].pActorData;
 
         if (pActor->soundState != soundStateNone) {
@@ -3953,11 +3984,11 @@ void FieldUpdateNearestActorSounds(VECTOR* pPosition) {
                 *(s16*)(slot * 8 + (u32)&slots.delta[0][0] + 4) = (delta = lastDelta);
             }
         } else {
-            pActor->soundState = 0xFF;
+            pActor->soundState = FIELD_ACTOR_SOUND_STATE_NONE;
         }
     }
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < FIELD_SOUND_SLOT_COUNT; i++) {
         s32 slot = FieldFindActorSoundSlot(slots.soundId[i], slots.actorIndex[i]);
         if (slot != -1) {
             slots.inUse[slot] = 1;
@@ -3965,19 +3996,19 @@ void FieldUpdateNearestActorSounds(VECTOR* pPosition) {
         }
     }
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < FIELD_SOUND_SLOT_COUNT; i++) {
         if (slots.inUse[i] == 0) {
-            if (g_FieldActorSoundSlots[i].soundElement != 0xFFFF) {
+            if (g_FieldActorSoundSlots[i].soundElement != FIELD_SOUND_SLOT_EMPTY) {
                 SoundStopElementsByIndex(i * 2);
-                g_FieldActorSoundSlots[i].soundElement = 0xFFFF;
-                g_FieldActorSoundSlots[i].actorIndex = 0xFFFF;
+                g_FieldActorSoundSlots[i].soundElement = FIELD_SOUND_SLOT_EMPTY;
+                g_FieldActorSoundSlots[i].actorIndex = FIELD_SOUND_SLOT_EMPTY;
             }
         }
     }
 
     i = 0;
     pDelta = slots.delta[0];
-    for (; i < 3; pDelta += 4, i++) {
+    for (; i < FIELD_SOUND_SLOT_COUNT; pDelta += 4, i++) {
         if (slots.soundId[i] == -1) {
             continue;
         }
