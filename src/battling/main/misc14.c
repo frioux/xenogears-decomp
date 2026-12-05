@@ -1120,12 +1120,24 @@ void BattleFreeWorkBuffer(void *pMem) {
 // Round 614: re-measured 94.29 / 28 bytes / 7 insns (only $t0/$t1 vs $v0/$v1), and confirmed in-tree that the handwritten claim is literal: asm/battling/nonmatchings/main/misc14/func_8008BB3C.s line 1 is splat's '/* Handwritten function */' and that routine's first two stores are $sp -> g_BattleDebugSavedSp and $a0 -> g_BattleDebugSavedArg, i.e. these two globals are a hand-written register/stack dump's scratch words. func_8008BB00 and its sibling func_8008BB1C are hand-written code, not cc1 output, so the register choice is the region author's and no spelling reaches it. Closed; do not give this pair another lane.
 // Park: 94.29% / 28 bytes / 7 insns = retail's exact size; only the two load temps differ (retail $t0/$t1 = $8/$9, ours $v0/$v1), every instruction and the order identical. Retail's registers are a +6 shift of the whole hand-out, not a mirror swap, so it needs $2-$7 LIVE at the load group - impossible in a 7-insn leaf that never reaches global_alloc; see lever a-call-free-single-block-temp-in-t0-is-a-compiler-trait (this function and its sibling func_8008BB1C are the only lui $t0 hits in the unit, and the glabel right after them, func_8008BB3C, is a marked handwritten register-file dump to these same two globals). Round 652 re-measured 94.29 / 28 / 7 (struct-field body, best), 94.29 under gcc-2.6.0, and a u32* + pDst[0]/pDst[1] body at 52.14 / 32 / 8 (it reuses one temp and slides the store between the loads). Also dead before: -G0, gcc-2.7.2-cdk, cdk with -G0 (76.25), -O1/-O3, an 8-byte struct copy (70.71), a struct pointer, a cc1_probe sweep and a 2-minute permuter run. Do not give this pair another lane.
 // Round 672 redo: un-parked and re-measured 94.29 / 28 bytes / 7 insns (retail 28 / 7), diff identical to rounds 557-652 (only the two load temps, retail $t0/$t1 against our $v0/$v1). The lever's cheap screen re-run this round - 'lui $t0' appears in the whole unit only in this stub, its sibling func_8008BB1C and the marked-handwritten func_8008BB3C - so the preset branch does not apply; below 99% means no permuter run (two already NONE). Closed; do not give this pair another lane.
+// ROUND 693 REDO (this lane's one assigned function): un-parked, first output read whole (no COMPILE FAILED), re-measured
+// 94.29% / 28 bytes / 7 insns = retail 28 / 7, 12 differing lines, every one of them only the temp NAME: retail
+// $t0/$t1 = $8/$9, ours $v0/$v1. Named residual: a call-free one-block leaf never reaches global_alloc, so
+// local-alloc hands both load QTYs the lowest free register, and every cc1 in tools/ starts that scan at $2.
+// Re-measured this round on top of the round-672 record: gcc-2.6.0 -O2 -G8 = 94.29 (the same $v0 body), gcc-2.7.2-cdk
+// -O2 -G8 = compile-failed unit-wide (declarations after statements, so NOT a score for this body), and lever.py
+// a-call-free-single-block-temp-in-t0-is-a-compiler-trait re-read in full.
+// Below 99%, so per the lane rules no permuter run (two earlier runs NONE). The region is the retail author's
+// hand-written code: the next glabel, func_8008BB3C, carries splat's Handwritten-function marker and dumps $sp and
+// $a0 to these same two globals. Closed - do not give this pair another lane.
 /*
 void func_8008BB00(Misc14Entry *pDst) {
     pDst->unk0 = g_BattleDebugSavedSp;
     pDst->color = g_BattleDebugSavedArg;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
+
+
 
 
 
