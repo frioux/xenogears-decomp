@@ -478,50 +478,53 @@ void MenuUpdateCharacterWindow(s32 arg0, u_char arg1) {
 // the other two are always derivations of the one la. The hybrid left open above (struct
 // for the rects + a separate D_801EA8C4 extern) is 224 insns by construction - one la +
 // one addiu + one la - so it cannot reach 226 and was not spent.
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E78C8);
-// Round 628 redo. The old body re-measures 84.42% / 948 bytes / 237 insns; the one
-// below is 89.73% / 892 / 223 against retail's 904 / 226 (XenoMenu260, gcc-2.6.0).
-// It is 3 insns SHORT, and the missing three are address materialisations, not source:
-// retail forms &D_801EA8E4, &D_801EA8E4+2 and &D_801EA8C4 as three INDEPENDENT 2-insn
-// `la`s (228E4, 22910, 2294C) and stores rect.x through the rect's register
-// (sh v0,0(s0)); a whole-symbol pointer local (`RECT* p = &D_801EA8E4`) is folded back
-// by cc1 to `lui $at / sh %lo(sym)` and measures 87.46% / 904 / 226 = retail's exact
-// size with the wrong store form. The struct-member spelling below is what makes the
-// store go through a register (lever a-pointer-local-to-a-scalar-global-always-folds,
-// round 442: only a pointer to a member at a nonzero addend survives), but gcc then
-// DERIVES the sibling rect and the buffer from that one base (addiu s4,s5,8 /
-// addiu s2,s5,-32) instead of la-ing them. Three `la`s cannot be had from one struct:
-// with a single base gcc derives, and with three separate symbols the addend-0
-// pointers fold. Untested: the hybrid (struct for the two rects + a separate
-// D_801EA8C4 extern for the buffer) - it would be 224 insns.
-// Two spellings in the body are load-bearing and measured (+3.80 alone, 85.93 ->
-// 89.73): `pMenu = g_Menu;` before the switch reproduces retail's `lui %hi(g_Menu)`
-// hoist into a1 with a bare `lw v0,812(a1)` per store (re-reading the global emits
-// three insns per store), and the `uvBase`/`uv` locals assigned inside the upload loop
-// make the switch arms reuse the loop's +0x80 instead of recomputing it per arm.
-// The addu operand order in the arms is base-first in retail (addu v0,a3,v1) and
-// offset-first here (addu v0,v1,a0) - the plain `records[index]` spelling; not chased.
-// Dead ends carried over from rounds 111/488/501 (all re-measured on the old body,
-// all still true shape-wise): a `RECT* pRect` alias for the rect stores folds back to
-// the plain symbol store + la (byte identical, 948 / 237); the rect1 x expression must
-// stay `index * 4 + 0x140 - (index / 0x10) * 0x40` (the other association emits
-// addiu +320); the preset is not the cause (2.7.2 80.35, 2.7.2-cdk 79.11, 2.6.0 on the
-// unit's flags = the body here, so XenoMenu260 is right); a single `uv`-style local
-// shared by the loop and all six arm stores closes the per-arm recompute but rotates
-// the whole plan (78.99 / 936).
-/*
-// Scratch upload block at 0x801EA8C0: the CLUT a save chunk's icon is copied into
-// and the RECTs it and the chunk's texture blocks are uploaded to.
+// Scratch upload block at 0x801EA8C0: the CLUT a save chunk's icon is copied
+// into, and the RECTs it and the chunk's texture blocks are uploaded to.
 typedef struct {
-    // 0x00 u8 glyphIsDoubleByte;
-    // 0x01 u8 pad1[3];
-    // 0x04 u8 clut[0x20];
-    // 0x24 RECT textureRect;
-    // 0x2C RECT clutRect;
+    /* 0x0 */ u8 glyphIsDoubleByte;
+    /* 0x1 */ u8 pad1[3];
+    /* 0x4 */ u8 clut[0x20];
+    /* 0x24 */ RECT textureRect;
+    /* 0x2C */ RECT clutRect;
 } MenuGlyphUpload; // Size: 0x34
 
+// The block's base address is the flag byte misc11 already names.
 extern MenuGlyphUpload g_MenuGlyphUpload __asm__("g_MenuGlyphIsDoubleByte");
 
+// Best: 89.73% at 892 bytes / 223 insns against retail's 904 / 226 (XenoMenu260,
+// gcc-2.6.0). The body below is that one. It is 3 insns SHORT, and all three are
+// address materialisations: retail forms &D_801EA8E4, &D_801EA8C4 and &D_801EA8EC
+// as THREE INDEPENDENT 2-insn la's (s0, s1, s0 again) plus addiu s7,s0,2 for the
+// loop's y store = 7 insns, where a one-struct view of the 0x801EA8C0 block gives
+// one la of the block base plus addiu clutRect / addiu clut and stores y as 2(s5)
+// = 4. The split is a pressure decision, not a spelling one: an addend-0 pointer
+// local (&D_801EA8E4, &D_801EA8EC) is FOLDED to lui $at / sh %lo(sym) because
+// gcc prefers to rematerialise a 2-insn la at the use over spending a
+// callee-saved register, while a pointer to a struct member at a NONZERO addend
+// keeps the register store but lets gcc derive every sibling from that one la.
+// Round 684 measured the mixed spelling - struct only for the textureRect pointer
+// (register store, correct), separate D_801EA8EC / D_801EA8C4 externs for the
+// clutRect pointer and the CLUT - at 87.15% / 900 bytes / 225 insns: the clut
+// x store goes back to $at and the la is rematerialised into a0 at the LoadImage
+// call, i.e. the two halves of retail's plan really are exclusive in this cc1.
+// Also measured on the old body: the three-symbol spelling (all three externs,
+// pTextureRect->x and ->y through the pointers, .w/.h as direct member stores) is
+// 87.46% / 904 / 226 = retail's exact size with BOTH rect x stores as $at stores.
+// Two spellings in the body below are load-bearing (+3.80 alone, 85.93 -> 89.73):
+// pMenu = g_Menu before the switch reproduces retail's lui %hi(g_Menu) hoist into
+// a1 with a bare lw 812(a1) per store, and the uvBase/uv locals assigned inside
+// the upload loop make the switch arms reuse the loop's +0x80 instead of
+// recomputing it per arm. Remaining non-address residual: the loop head computes
+// sll a1,i,0x5 inside the body where retail has it in the bgez delay slot (a
+// consequence of the same register plan), and the switch arms' addu operand order
+// is offset-first here against retail's base-first.
+// Dead ends carried over (rounds 111/488/501/628/646/664): a RECT* alias for the
+// rect stores folds back byte-identically (948 / 237 on the old body); the rect1
+// x expression must stay index * 4 + 0x140 - (index / 0x10) * 0x40; the preset is
+// not the cause (2.7.2 80.35, 2.7.2-cdk 79.11, and 2.6.0 on the unit's own flags
+// reproduces this body); one uv-style local shared by the loop and all six arms
+// rotates the whole plan (78.99 / 936).
+/*
 void func_801E78C8(s32 index) {
     RECT* pTextureRect;
     RECT* pClutRect;
@@ -587,10 +590,8 @@ void func_801E78C8(s32 index) {
     if (shouldClear) {
         g_Menu->menuUnk2->records[index].unk58 = 0;
     }
-}
-
-*/
-
+}*/
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E78C8);
 static inline void MenuSetSystemPalette(void* pPrim, u8 flag) {
     POLY_FT4* pPoly = pPrim;
     pPoly->clut = flag ? g_SystemPalette2 : g_SystemPalette1;
