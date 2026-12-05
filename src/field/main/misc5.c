@@ -1716,6 +1716,21 @@ void FieldUpdateSpriteSheetPrims(void) {
 // la. So retail's six duplicate adds are a post-cse (reload or loop.c) artifact no spelling reproduces, and the size-exact 92.01 body
 // that pays the two andi stays the best. Do not re-run the goto form: it trades the andi for a 16-byte hole.
 // ROUND 679 (redo lane): re-measured live at 92.01% / 772 bytes / 193 insns. THE 'SIZE-EXACT' CLAIM IN EVERY NOTE BELOW IS WRONG: retail is 0x800A8BA4..0x800A8EAC = 0x308 = 776 bytes / 194 insns, so the park is 4 bytes SHORT (one instruction) and can never link. The size ledger, reconciled instruction by instruction this round: park = retail - 1 (the y read is lui/addu/at + lhu instead of lui/addiu/la + addu + lhu), - 2 (cse merges retail's THREE identical 'addu pRect+nRect' into one add plus three displacements), + 2 (the two andi the u8 counter pays for). Retail's redundant triple add is POST-CSE (three byte-identical instructions in one basic block with no store between them - cse1 cannot emit that), so it is not reachable from any source spelling; the park's arithmetic is otherwise retail's own. New measurements this round on the CURRENT body (not the 85% one the old notes screened): -G0 92.01 identical, gcc-2.6.0 90.32, gcc-2.7.2-cdk compile-fails, -O3 compile-fails. Also read the exact register rotation for the next lane: both bodies save ra+fp+s0-s7 and use the same NINE values (pPoly s0, poly offset, nQuad, loop counter, nABR, pRect base, polycopy, quad base, flags base), so the diff's 135 lines are one cyclic shift of that set - retail [fp=flags, s7=quad, s6=polycopy, s5=pRect], ours [fp=pRect, s7=flags, s6=quad, s5=polycopy] - not a missing value. Park stands: closed by the andi/cse ledger above, not by a spelling nobody tried.
+// BODY BELOW: best known, 92.01% / 772 bytes / 193 insns against retail's 776 / 194 (0x800A8BA4..0x800A8EAC =
+// 0x308) - one instruction SHORT, so it cannot link as C; only the parking keeps the unit's bytes.
+// ROUND 700 (park lane): un-parked and re-measured live at 92.01 / 772 / 193, unchanged; no spelling tried, on purpose.
+// The residual is closed by two entries in tools/rounds/levers.md, not by a spelling nobody tried:
+//  - the two / three duplicate `addu base,idx` per iteration (retail re-forms them, we cse them to one) is exactly
+//    lever a-duplicated-source-level-sum-is-folded-before-loop-c-sees-it: for a source-level `base + offset` cse1
+//    folds the sum before loop.c runs and -fno-rerun-cse-after-loop / -fno-strength-reduce leave the body
+//    byte-identical (measured there on field/main/main FieldLoadUITextures and twice more in this repo).
+//  - the y read's la-into-a-register shape is lever a-pointer-local-to-a-scalar-global-always-folds: a pointer
+//    local to a symbol folds unless the BASE OBJECT is declared with a struct type, and here the rect table's
+//    u_short spelling (g_FieldSpriteSheetRects, 0x800AEB68) is shared with the already-matched FieldSetSpriteUVs
+//    above, so retyping it is out of bounds for this function (it would move a matched neighbour). None of the
+//    other levers apply: -G0 92.01 identical, 2.6.0 90.32, cdk and -O3 do not compile the body (round 679).
+// Size ledger, unchanged: park = retail -1 (y read) -2 (merged duplicate adds) +2 (the two andi the u8 nQuad pays).
+// Below 99%, so no permuter run.
 /*
 void func_800A8BA4(void) {
     POLY_FT4* pPoly;
@@ -1806,6 +1821,8 @@ void func_800A8BA4(void) {
     g_FieldSpritePrimsAllocated = 1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc5", func_800A8BA4);
+
+
 
 
 
