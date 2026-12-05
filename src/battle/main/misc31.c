@@ -340,6 +340,13 @@ void BattleFreeActorSpriteTask(u8 *pEntry) {
 // source order buys that slot alone: any body that gets the adjacency ends up putting the 0xAC store before the
 // 0xA8 one, which costs 22 differing lines (retail stores 168 before 172), because the interposing chain in retail's
 // own stream (`srl`, `lw v1,172`, `andi`) is scheduled, not stored. Park on that coupling rather than on the tie.
+// R703 re-measured 98.10% at 496 bytes / 124 insns (un-parked, whole first output read): no drift, the
+// word/shift mirror and the store position are the residual named above. One unmeasured spelling tried: BOTH
+// flag words in their own u32 locals (wordA8 = ...; wordAC = ...; store wordA8; store wordAC;), which is the
+// only ordering that keeps retail's 168-before-172 store order AND lengthens the word's live range across the
+// 0xAC chain - BYTE-IDENTICAL to the body below (cc1 folds both locals back, 98.10 / 496 / 124), so the store
+// position is sched1/sched2's and not reachable from the two-statement spelling. Below the 99% permuter gate;
+// closed. Re-parked.
 /*
 void func_800BB350(u32 slot) {
     u8 *pBase;
