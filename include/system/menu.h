@@ -37,6 +37,9 @@
 #define MENU_ITEM_DESC_IMAGE_BUFFER_SIZE 0x618
 // Bytes one party slot's prim context occupies in g_Menu->pPrimBuffer
 #define MENU_SLOT_PRIM_STRIDE 0x87C
+// Render contexts every menu prim block holds a copy of each prim for; the copy
+// drawn is the one g_Menu->renderContext selects.
+#define MENU_RENDER_CONTEXT_COUNT 2
 
 #include "psyq/libgpu.h"
 #include "system/menu_resources.h"

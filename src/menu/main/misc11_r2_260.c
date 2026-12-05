@@ -33,10 +33,6 @@
 // uploaded to the rect above.
 #define MENU_GLYPH_TEXTURE_SIZE 0x1000
 
-// Render contexts every prim block holds a copy of each prim for; the copy drawn
-// is the one g_Menu->renderContext selects.
-#define MENU_RENDER_CONTEXT_COUNT 2
-
 // Cells one row of the menu glyph atlas holds, the length of D_801E9994.
 #define MENU_GLYPH_ATLAS_COLUMN_COUNT 21
 

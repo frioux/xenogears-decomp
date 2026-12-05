@@ -318,7 +318,7 @@ void MenuInitializeWindowGraphics(u_char windowIndex) {
     g_Menu->pManager->isWindowOpening[windowIndex] = 0;
 
     // Window background
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         SetPolyG4(&pWindow->polysBackground[i]);
         setRGB0(&pWindow->polysBackground[i], 104, 104, 104);
         setRGB1(&pWindow->polysBackground[i], 104, 104, 104);
