@@ -465,6 +465,9 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         break;
     case 97: {
         BattleScriptActorSlot* pSlotBase;
+        SpriteData* pAnimSprite;
+        s32 gravityStep;
+        s32 value;
 
         pAnimSprite = pSpriteData->pTargetEntitySprite;
         pSpriteData->position.y = (pSpriteData->groundY - 1) << 16;
