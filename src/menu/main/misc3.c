@@ -658,6 +658,12 @@ s32 MenuFindFirstValidSlot(s32 a0) {
 // is what differs. Making the counter explicit ('k = i + 1; while (k < 0x1E) { ... k++; }' with the
 // store 'pMenu->selectedSlot = k') is 96.30 / 736 / 184 with 32 lines and the same rotation.
 // ROUND 664 re-measured 97.47% / 736 bytes / 184 insns = retail's EXACT size and count (XenoMenu260); residual unchanged (case 1 phase 2 caller-saved rotation {retail value a0, pMenu a1, biv a2} vs this build {pMenu a0, biv a1, value a2}, plus case 0 exit-block placement). Measured dead this round: the derived-giv spelling for(n = i+1; n < 0x1E; n++) with D_801E9820[n-1] and the store on n = 93.15% / 724 / 181 (loses three instructions: the n-1 index is not strength-reduced the way retail's sll a1,2 is); a one-iteration do-while barrier around the continue arm's i++ (levers.md a-do-while-around-the-arm-that-continues) is byte-identical at 97.47 / 736 / 184. The empty-barrier lever therefore does not re-rank this block, consistent with the -dg reading recorded above that the post-allocation RTL order is already retail's and only the three hard-reg names differ.
+// ROUND 693 re-measured 97.47% / 736 bytes / 184 insns = retail's exact size and count (XenoMenu260);
+// residual unchanged (case 1 phase 2 caller-saved rotation {retail value a0, pMenu a1, biv a2} vs this
+// build {pMenu a0, biv a1, value a2}, plus case 0 exit-block placement). Measured dead this round:
+// round 660's do-while barrier around an if ARM - one do-while wrapping case 1 phase 2's nested
+// 'if (i < 0x1E) { if (i + 1 < 0x1E) { while ... } }' group - is BYTE-IDENTICAL at 97.47 / 736 / 184,
+// so the barrier does not re-rank these three caller-saved allocnos.
 /*
 void func_801C9EF4(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
@@ -748,6 +754,8 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C9EF4);
 
 
 
+
+
 // Best attempt: 96.84% / 684 bytes / 171 insns = retail's EXACT size and count (50 differing
 // lines) under XenoMenu260 (gcc-2.6.0 -O2). Structure is settled: each case is a step-3 search over
 // the one s32 table D_801E9810/9818/9820/9828 (indices +0/+2/+4/+6) whose hit stores i - 3 (i - 1
@@ -803,6 +811,14 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C9EF4);
 //  93.15% / 688 / 172, 91 differing lines. gcc keeps the hoisted load (one extra insn), so the range does grow
 //  but the load is no longer inside the loop, which is what retail has; the UB read was free only because gcc
 //  deleted the whole `if`. Direction closed - do not retry a hoisted pMenu load.
+// ROUND 693 re-measured 96.84% / 684 bytes / 171 insns, retail's exact size and count (XenoMenu260), 50
+//  differing lines: both residuals unchanged, and the case-1 mirror is now the SAME closed class as the
+//  sibling func_801C9EF4's (retail {value a0, pMenu a2, biv a3} in phase 1, {value a0, pMenu a1, biv a2} in
+//  phase 2, against {value a2, pMenu a0, biv a3} and {value a2, pMenu a0, biv a1} here; this build copies the
+//  guard's `i - 3` into a2 where retail copies it into a0). Case 0 of both functions keeps retail's registers,
+//  so the contest is case 1's pMenu-vs-value global-alloc order, which -dg evidence in the sibling note shows
+//  is cross-block retention, not priority. Residual (b), case 0 phase 2's hit block emitted after case 2
+//  instead of before its head, is 2 instructions of block placement and has survived every body shape.
 /*
 void func_801CA1D4(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
