@@ -623,6 +623,29 @@ void MenuDrawStatTable(s32 arg0, u_char arg1, s32 arg2, s32 arg3) {
 // reachable from a word-typed local here and the u16 body (which owns the `lhu`) stays.
 //  + `pExtraId = pExtraIds;` as a statement before the loop instead of in the for-init ->
 //    byte-identical to the stored body (98.93 / 2140 / 535).
+// ROUND 674 (re-measured un-parked: 98.93% / 2140 bytes / 535 insns against retail 2144 / 536, 111 differing lines)
+// NORMALIZED-DIFF PROOF that this park has exactly two residuals and no third: read the whole diff and canonicalise
+// every s-register/argument register name, and of the 111 differing lines only these are real - (a) the two rowX
+// stores `sw t0,0x28(sp)` vs `sh` (0xD0 and 0x28, and retail's call reads the same slot with `lhu a1,0x28(sp)` at
+// 14648), and (b) ONE preheader window: retail emits `lw t0,32(sp) / nop / beqz / move s2,v0 / andi s7,s4,0xff /
+// andi s1,s1,0xff / [texX base s6] / [glyph base s5] / sw s1,80(sp) / move s1,zero / lw s4,64(sp)`, ours emits
+// `lw t0,32(sp) / lw s7,64(sp) / beqz / move s2,v0 / andi s6,s4,0xff / andi s1,s1,0xff / sw s1,80(sp) /
+// [texX base s5] / [glyph base s4] / move s1,zero`. Every other differing line is a branch-target offset shifted
+// by the one missing instruction (all `+0x...` operands read 4 lower on ours) - there is NO other structural
+// difference, so the function is one preheader order away plus the rowX pair, and the two are independent.
+// The rotation is therefore ONE fact: among {cursor, texX base, glyph base, arg1&0xff} retail hands out s4/s5/s6/s7
+// and ours s7 for the cursor and s4/s5/s6 for the other three, i.e. exactly retail's list rotated by one with the
+// cursor last. Both allocator-placed insns (the cursor's `lw 64(sp)` and the masked-arg0 spill `sw s1,80(sp)`)
+// sit EARLY in ours and LATE in retail, which says retail's preheader RTL is [hoisted invariants][loop init] and
+// ours has the cursor's definition ahead of the invariant motion - the note's open question stands.
+// New this round, measured dead: `for (i = 0, pExtraId = pExtraIds; i < rowCount; i++, pExtraId++)` (the cursor
+// increment moved into the for-clause, i.e. the spelling that could make it a loop.c biv init) -> 111 differing
+// lines, 2140 / 535, byte-identical to the stored body.
+// Do not re-try (all measured on this body or the earlier if-chain body): u16->s32/u32 rowX (98.48 / 2152 / 538 and
+// 93.10), `pExtraId = pExtraIds;` hoisted out of the for-init (identical), the `if (rowCount > 0)` guard (537),
+// a do-while barrier between the split init and the loop (identical), the two table bases as source pointer locals
+// (95.80 / 2148 / 537), u_char rowGroup (identical), -O1/-O3, 2.7.2, 2.7.2-cdk, and a 4-minute permuter run.
+// Below 99% there is no permuter run, so the next lane should re-measure once, read this note, and leave.
 /*
 void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     s32 rowCount;
@@ -745,6 +768,8 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     HeapFree(pHeap);
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc8", func_801D8EA4);
+
+
 
 
 
