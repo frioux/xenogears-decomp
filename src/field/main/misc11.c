@@ -566,6 +566,7 @@ void FieldSetGearModelAnimationForActor(int, int, FieldActor*);
 // with the index's there) and the prologue's `li v0,-1` / `li a0,8` placement, all downstream of the same
 // hand-out. One instruction (the nop in the lhu load-delay slot) is what makes 912 != 908, so nothing on
 // this body can link short of the whole map.
+// ROUND 690 (park lane): re-measured 96.68% / 912 / 228 (retail 908 / 227) - unchanged; lever.py's own entry (a-global-allocno-priority-is, ROUND 643 paragraph) says a rotation whose closing needs the reference the arg copy itself introduces is CLOSED, so no block shapes re-measured. No permuter run (below the 99% gate).\n
 /*
 s32 func_80092894(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     FieldActor* pFieldActor;
@@ -664,6 +665,8 @@ walk:
     goto arrived;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc11", func_80092894);
+
+
 
 
 
