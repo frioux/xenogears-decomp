@@ -1343,6 +1343,28 @@ void MenuSetUnk430PanelShading(u_char arg0) {
 // 'group = arg2 & 0xFF;' (the explicit mask, which is what retail's 'andi s3,s2,0xff' looks like)
 // folds to the plain copy and is BYTE-IDENTICAL at 95.96 / 1940 / 188, so the arg2/group
 // coalescing is not breakable from the mask. Preset already closed by round 451's sweep.
+// ROUND 692 (redo lane): un-parked and re-measured the round-478 body: 95.96% / 1940 bytes / 485
+// insns = retail's exact size and count, 188 differing lines, every one a callee-saved register
+// NAME (retail s1=refresh s2=arg2->found s3=group s4=mask s5=slot; ours s1=arg2+group s2=mask
+// s3=refresh s4=slot s5=found). THREE new spellings measured, none move it:
+// (1) s32 arg2 in the file-scope prototype AND the definition, with "switch ((u_char)arg2)" to
+// keep retail's switch andi: 485 / 1940 / 188 lines but 95.28 - the instruction count survives and
+// the arg2->group truncation STILL coalesces ("andi s1,s1,0xff", one allocno), so a cross-mode
+// argument does not break the tie (gcc 2.6 ties a QI subreg of an SI pseudo); the prologue
+// move/li delay-slot rotation also changed.
+// (2) hoisting "slot = arg0; group = arg2;" OUT of the loop, to just above "while (mask)" -
+// retail's own preheader placement (andi s5,s0,0xff / andi s3,s2,0xff at 0x18958/0x1895C):
+// 484 / 1936 / 308 lines, 94.83. One instruction SHORT because the hoisted copy CSEs with the
+// switch's own "arg2 & 0xff" (retail has the two in different blocks, so two andis), which also
+// settles that the copies belong INSIDE the loop, as the park has them.
+// (3) "u16 group" (cross-mode, so combine_regs must refuse the tie): 488 / 1952 / 94.45 - the tie
+// breaks but it costs three "andi 0xff" at the u_char call sites, because gcc 2.6 does not carry
+// the narrow nonzero_bits across the block.
+// So the residual stays round 478's finding: retail has SIX cross-call values here and our RTL
+// has five, because arg2 dies at the copy. Making arg2 live past it costs an instruction in every
+// spelling measured (round 478's two-arg2-test probe 489 / 92.68, (2) 484, (3) 488). No lever.py
+// entry names this shape beyond the generic tie knobs rounds 478/581/652/672 already measured. No
+// permuter run (below the 99% threshold). Not worth another lane.
 /*
 void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
     MenuPointerCursors* pCursors;
@@ -1493,6 +1515,8 @@ void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
     MenuFreeWindow(2);
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DD790);
+
+
 
 
 
