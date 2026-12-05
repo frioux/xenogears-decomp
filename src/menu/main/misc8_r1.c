@@ -4,7 +4,6 @@
 #include "system/menu.h"
 #include "psyq/libcd.h"
 
-#define MENU_CARD_CHECK_INTERVAL_FRAMES 60
 
 extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered with
 extern u16 D_801EA53C[]; // String IDs of the menu strings

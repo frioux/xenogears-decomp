@@ -11,16 +11,6 @@
 #define BATTLE_MENU_NAME_BUFFER_SIZE 57
 #define BATTLE_COMMAND_ROW_NAME_BUFFER_SIZE 27
 
-// VRAM x of the text page the menu's name and digit strips are uploaded into, and the
-// height of one text row, which is also the row pitch. battle/main/misc3 names both for
-// the same page.
-#define BATTLE_TEXT_TEX_PAGE_X 0x3C0
-#define BATTLE_TEXT_ROW_HEIGHT 13
-
-// Bytes of a text buffer BattleAllocTextBuffer hands out, cleared ahead of the render
-// that fills it. battle/main/misc3 and battle/main/misc17 clear the same size.
-#define BATTLE_TEXT_BUFFER_BYTES 0x30C
-
 // The width of one digit glyph: its atlas x is the digit times it, and it is drawn this
 // wide. battle/main/misc17 names the same glyph for the status digits.
 #define BATTLE_STATUS_DIGIT_WIDTH 8

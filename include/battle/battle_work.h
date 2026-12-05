@@ -143,4 +143,11 @@ typedef struct {
     /* 0x7F4 */ u8 primIndex;
 } BattlePrimPool; // Size: 0x7F5
 
+// VRAM x of the text texture page the battle text slots are loaded into and drawn from.
+#define BATTLE_TEXT_TEX_PAGE_X 0x3C0
+// Height of one text-slot row in VRAM, which is also the row pitch (slot / 2) * this.
+#define BATTLE_TEXT_ROW_HEIGHT 13
+// Bytes of a text buffer BattleAllocTextBuffer hands out, cleared ahead of the render.
+#define BATTLE_TEXT_BUFFER_BYTES 0x30C
+
 #endif

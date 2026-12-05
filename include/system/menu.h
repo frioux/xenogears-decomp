@@ -30,6 +30,8 @@
 #define MENU_CARD_SLOT_COUNT 15
 #define MENU_CARD_COUNT 2 // memory card slots, the dimension of cardStatus[]/cardEnumerated[]
 #define MENU_CARD_RECORD_COUNT 16 // save records per card; index / this is the card
+// Frames between two polls of the memory card slots (g_Menu->cardCheckTimer's reload).
+#define MENU_CARD_CHECK_INTERVAL_FRAMES 60
 #define MENU_WINDOW_TEXT_NONE 0xFF // MenuLoadWindow2Text's no-second-text argument
 #define MENU_CARD_SLOT_STATE_READY 2 // g_Menu->cardSlotState once the slot list is built
 // One card slot's save chunk, the size of MenuUnk2ImageChunk

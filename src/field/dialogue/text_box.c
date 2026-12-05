@@ -5,8 +5,6 @@
 #include "field/script_vm.h"
 #include "field/text_box.h"
 
-// The text box table this unit indexes; field/main/misc6.c spells it the same way.
-#define FIELD_TEXTBOX_COUNT 4
 // ActorData::faceId while the actor has no portrait face.
 #define FIELD_FACE_ID_NONE 0xFF
 // g_FieldRequestCode while no field request is pending.

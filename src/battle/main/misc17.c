@@ -31,9 +31,6 @@
 // words whose flag bits the row's conditionFlags carry.
 #define BATTLE_CONDITION_KIND_CLEAR_STATUS 0x6E
 
-// The accessoryEffectFlags5 bit the chance pair below is rolled for.
-#define BATTLE_ACCESSORY_AMOUNT_HALVE_FLAG 0x80
-
 // The percent chance BattleResolveSlotActionState halves an action's amount instead of
 // adding half of it, when the target's accessoryEffectFlags5 has BATTLE_ACCESSORY_AMOUNT_HALVE_FLAG;
 // a target whose characterId is 0 is rolled against the higher one. battle/main/misc20 names

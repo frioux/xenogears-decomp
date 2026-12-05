@@ -16,8 +16,6 @@
 #define MENU_WINDOW_OPEN_STEP 0x20
 // Frames a modal dialog that is not a yes/no prompt waits for a keypress (1 second)
 #define MENU_MODAL_TIMEOUT_FRAMES 60
-// Frames between two polls of the memory card slots
-#define MENU_CARD_CHECK_INTERVAL_FRAMES 60
 // Available characters needed before the shoulder button UI is shown
 #define MENU_SHOULDER_BUTTON_MIN_CHARACTERS 2
 

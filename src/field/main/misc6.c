@@ -57,7 +57,6 @@ extern void FieldUpdateRandomSkinSelection(void);
 extern s16 g_Unknown_800B2344;
 
 #define FIELD_ENCOUNTER_HOLD_FRAMES 0x20 // Frames a held confirm repeats as a press
-#define FIELD_TEXTBOX_COUNT 4
 // Script variables holding a party member's stored map id and position: three per
 // member (map, x, z), six apart, the first member's map at 0x2A.
 #define FIELD_SCRIPT_VAR_PARTY_MAP(member) (0x2A + (member) * 6)

@@ -3,9 +3,7 @@
 #include "main/game.h"
 
 // The percent chance BattleAdjustSlotAmountByCondition halves an action's amount instead of adding
-// half of it, when the target's accessoryEffectFlags5 has BATTLE_ACCESSORY_AMOUNT_HALVE_FLAG; a
-// target whose characterId is 0 is rolled against the higher one.
-#define BATTLE_ACCESSORY_AMOUNT_HALVE_FLAG 0x80
+// to it; a target whose characterId is 0 is rolled against the higher one.
 #define BATTLE_AMOUNT_HALVE_CHANCE_PERCENT 60
 #define BATTLE_AMOUNT_HALVE_CHANCE_PERCENT_CHARACTER_0 80
 

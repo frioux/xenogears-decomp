@@ -84,5 +84,7 @@ typedef struct {
 } FieldTextBox;
 
 extern FieldTextBox g_FieldTextBoxes[4];
+// Entries of g_FieldTextBoxes: the boxes the dialogue code walks each frame.
+#define FIELD_TEXTBOX_COUNT 4
 
 #endif

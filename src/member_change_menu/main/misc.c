@@ -13,8 +13,6 @@
 // mainMenuPrevChoice while no option has been selected yet
 // Pixels a window grows by per frame while its opening tween runs
 #define MENU_WINDOW_OPEN_STEP 0x20
-// Frames between two polls of the memory card slots
-#define MENU_CARD_CHECK_INTERVAL_FRAMES 60
 // START is the one input id the MENU_INPUT_* group in system/menu.h has no name for
 #define MENU_INPUT_START 0xB
 // g_MenuResourcesFile archive entries, in the order LoadResources decompresses them

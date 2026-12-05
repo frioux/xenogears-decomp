@@ -9,6 +9,9 @@
 #define BATTLE_AGILITY_MAX 16
 // accessoryEffectFlags5 bit that doubles every condition timer the slot starts.
 #define BATTLE_ACCESSORY_TIMER_DOUBLE_FLAG 0x40
+// The accessoryEffectFlags5 bit that makes an action's amount be halved instead of
+// raised by half (BattleAdjustSlotAmountByCondition).
+#define BATTLE_ACCESSORY_AMOUNT_HALVE_FLAG 0x80
 
 #include "psyq/libgte.h"
 #include "field/actor.h"

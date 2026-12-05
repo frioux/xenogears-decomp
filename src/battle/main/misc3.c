@@ -9,20 +9,12 @@
 // POLY_G3 at +0x0 and the fade ramp and flags that follow them at +0xE0.
 #define BATTLE_PULSE_TRIANGLE_POOL_SIZE 0xEC
 
-// Height of one text-slot row in VRAM: the slot rects are 13 px tall
-// (BattleInitTextSlotGraphics sets h = 0xD) and the row's y offset is (slot / 2) * 13.
-#define BATTLE_TEXT_ROW_HEIGHT 13
 
 // Bytes of one slot's text buffer: the size BattleAllocTextBuffer is asked for and
 // the capacity SystemRenderStringEntry renders the slot's string into.
 #define BATTLE_TEXT_SLOT_BUFFER_SIZE 0x39
 
-// Bytes of a text buffer BattleAllocTextBuffer hands out, cleared ahead of the render
-// that fills it (misc17.c and misc16_r2.c clear their buffers to the same size).
-#define BATTLE_TEXT_BUFFER_BYTES 0x30C
 
-// VRAM x of the text texture page the slot textures are loaded into and drawn from.
-#define BATTLE_TEXT_TEX_PAGE_X 0x3C0
 
 // The action-row graphics BattleLoadActionRowGraphics builds: one text buffer per
 // row, each rendered with room for this many characters.
