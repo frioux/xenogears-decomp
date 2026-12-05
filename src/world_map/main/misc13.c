@@ -932,6 +932,30 @@ s32 WorldMapGetTilePlaneHeight(s32 x, s32 z) {
 // scratch in the arms 63.88, one shared height variable 66.24, s16 heights 67.35, 2x2 loop 46.68,
 // x1/z1 inlined into the angle sums 71.71, quotients written back into the parameters 91.23,
 // pEdge as a VECTOR* alias 93.41 (see above).
+// ROUND 674 (best: objdiff 94.51% / 1076 bytes / 269 insns against retail's 1072 / 268; 108 differing lines, down from 116 at 94.37).
+// Two levers from levers.md's in-place family closed the instruction-SHAPE residuals (both kept in the body below):
+// we-a-two-statement-in-place-mask-raises-a-pseudos-refs-across-the-floor_log2-step: 'xa = ((u32)x >> 19) & 7;'
+// in one expression makes cc1 shift into a scratch ('srl v1 / andi s5'); writing 'xa = (u32)x >> 19; xa &= 7;' emits
+// retail's in-place 'srl sN,sN,0x13 / andi sN,sN,0x7' (94.37 -> 94.37 alone, but it is what the allocator rows below are
+// relative to).
+// we-an-in-place-division-pulls-a-whole-callee-saved-pair-into-retails-order (same axis, shift instead of div):
+// 'xa = (xa + 1) << 9;' emits 'addiu v0,s5,1 / sll s5,v0,0x9' through a temp, retail has both in place; writing
+// 'xa = xa + 1; xa <<= 9;' gives 'addiu sN,sN,1 / sll sN,sN,0x9' and 94.37 -> 94.51 (116 -> 108 differing lines).
+// NAMED RESIDUAL, 269 vs 268 and all but a few rows: the callee-saved hand-out of the six grid locals. Retail homes
+// za,xa,z0,x0,phase,angle in s0,s1,s2,s3,s4,s5; this body homes z0,x0,phase,za,xa,angle in s0,s1,s2,s3,s4,s5 - i.e.
+// retail is the same priority list rotated so that za/xa come FIRST and phase drops to fifth. The relative order inside
+// each pair (za above xa, z0 above x0) and angle's s5 already agree, so only the group order differs. Measured dead on
+// this body: the def order of the pairs (xa/za defined before x0/z0 or interleaved) is BYTE-IDENTICAL, matching the
+// levers' register-choice entries that say statement and declaration order do not move a hand-out whose allocnos are
+// created in the same instruction stream. Next lane: read the -dg hand-out list (';; N regs to allocate: ...' plus
+// 'Register dispositions') before spelling again; per a-pair-flip-needs-two-more-refs-on-the-losing-side the quotient is
+// floor_log2(refs)*refs/live, and za/xa now have retail's own in-place ref counts, so the flip has to come from live
+// length, not from more references.
+// The one INSTRUCTION shortfall is still the tail's 'beqz' delay-slot nop: retail hoists the else arm's 'li v1,0x80'
+// into it, this body materialises it inside the arm; the else arm's two statements in either order is byte-identical
+// (sched2 ranks the lhu chain first), so that slot is not a statement-order question.
+// Everything else in the body is unchanged from ROUND 665 (see the note above the stub, which lists the nine earlier
+// spellings and their percentages).
 /*
 s32 func_80093A5C(s32 x, s32 z) {
     WorldMapTileZoneCell* pCell;
@@ -947,21 +971,25 @@ s32 func_80093A5C(s32 x, s32 z) {
 
     pCell = (WorldMapTileZoneCell*)WorldMapGetTileEntry(x, z);
     pScratch = (WorldMapTileGridScratch*)0x1F800000;
-    xa = ((u32)x >> 19) & 7;
+    xa = (u32)x >> 19;
+    xa &= 7;
+    za = (u32)z >> 19;
+    za &= 7;
     x0 = xa << 9;
-    za = ((u32)z >> 19) & 7;
     z0 = za << 9;
 
     angle = g_WorldMapGridAngle + x0;
     phase = (rcos(g_WorldMapGridShadePhase + z0) << 4) >> 3;
     WORLD_MAP_TILE_POS[0].vy = (rcos(angle) * phase >> 20) + (pCell[0].height * 8);
 
-    xa = (xa + 1) << 9;
+    xa = xa + 1;
+    xa <<= 9;
     angle = g_WorldMapGridAngle + xa;
     phase = (rcos(g_WorldMapGridShadePhase + z0) << 4) >> 3;
     WORLD_MAP_TILE_POS[1].vy = (rcos(angle) * phase >> 20) + (pCell[1].height * 8);
 
-    za = (za + 1) << 9;
+    za = za + 1;
+    za <<= 9;
     angle = g_WorldMapGridAngle + x0;
     phase = (rcos(g_WorldMapGridShadePhase + za) << 4) >> 3;
     WORLD_MAP_TILE_POS[2].vy = (rcos(angle) * phase >> 20) + (pCell[9].height * 8);
@@ -1024,6 +1052,8 @@ s32 func_80093A5C(s32 x, s32 z) {
     return ((WorldMapPos*)&pScratch->edges[1])->y << 12;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80093A5C);
+
+
 
 
 
