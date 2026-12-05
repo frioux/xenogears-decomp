@@ -215,6 +215,17 @@ Headings are ordered by what a worker SEES in a diff. Each heading has a `sympto
   struct copy, which only happens when local-alloc leaves `$a0` free, i.e. the copy loads (born before
   the call in source order) must not take it - so a constant argument that must hold a register ACROSS
   earlier code in the same block is unreachable from source, ref count included.
+
+  ROUND 692 addendum (fourth redo lane on world_map/main/misc15 func_80097244, re-measured live at
+  96.17% / 508 / 127): the OTHER two residues of that body are also closed. The realistic nine-load
+  order (m0..m8 in address order, i.e. retail's statement order) with NO barrier is 83.39% / 504 / 126
+  - the a0 pair lands where retail has it but sched2 hoists the negate group into the loads (which is
+  why this park keeps the m8-first order), so barrier position and the a0 head-of-block placement are
+  one axis and the barrier is worth more. And the three input `lh` pairs (retail loads `p->x` first,
+  `p->targetX` second; we always emit targetX first) are not source-reachable: `d = p->x;
+  pDelta->vx = p->targetX - d;` x3 is byte-identical at 96.17, cc1/cp folds the temp away and expand
+  emits op0's load first whichever way the operands are spelled. So do not re-brief the lh-order
+  family on this function.
 - id: a-single-ref-quantity-ties-at-priority-zero-and-qsort-decides | keywords: regalloc, tie, qsort, priority, floor_log2, constant, const, argument, hoist, single-ref, one-ref
   **A ONE-REFERENCE QUANTITY HAS PRIORITY `floor_log2(1)*1/live` = 0, so two of them in one block are not ranked at all and local-alloc's `qsort` over equal keys decides which register each gets - which is why a `li` that retail materialises at the block head and one of its own copy loads swap `$a0` between bodies with the SAME instruction order, and neither a barrier nor a statement order reaches it** (round 638, field/main/misc3 func_8006FDEC, Default = gcc-2.7.2-psx, parked 98.45% / 668 bytes / 167 insns against retail's 672 / 168; the whole residual is a 20-byte struct copy whose four loads take `v0/v1/a0/a2` instead of retail's `v0/v1/a2/a3`, plus the displaced `li a0,0x2` sitting in the `jal` slot where retail has it 22 insns earlier and a `nop` there instead). Read it as: when two or more single-ref quantities of one block contest a register, the winner is only the position of its pseudo in the qty table, so a spelling that adds or removes ANY one-reference local in that block can flip it - and a `do { } while (0)` label there is not a way to scope it, because the label both pins the surrounding insns and drops the const out of its allocation pass. Two probes on the same body that are worth knowing: marking the struct copy `volatile` to make an aliasing barrier does NOT pin it, gcc turns a volatile aggregate assignment into a `memcpy` CALL (161 insns, 76.35%); and chaining the two copies (`a[1] = a[2] = a[0];`) does block `$a0` for the copy loads but then reads the second group from 0x160 instead of 0x138 and lets the group float above the preceding store (95.15%).
 
