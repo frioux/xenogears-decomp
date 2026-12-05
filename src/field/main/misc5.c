@@ -25,13 +25,19 @@
 #define FIELD_SCREEN_VRAM_Y 0x100
 
 // g_FieldZoomFadeScale is ramped by FIELD_ZOOM_FADE_SCALE_STEP per frame, up to
-// FIELD_ZOOM_FADE_SCALE_MAX (0x1000 is 1:1)
+// FIELD_ZOOM_FADE_SCALE_MAX; at FIELD_ZOOM_FADE_SCALE_UNITY the zoom fade draws
+// its tiles 1:1
 #define FIELD_ZOOM_FADE_SCALE_MAX 0x22C0
 #define FIELD_ZOOM_FADE_SCALE_STEP 0x20
+#define FIELD_ZOOM_FADE_SCALE_UNITY 0x1000
 
 // The field fades between black and FIELD_FADE_COLOR_MAX, a 16.16 fixed point
 // polygon colour (so >> 16 is the 0..0xFF channel value)
 #define FIELD_FADE_COLOR_MAX 0x800000
+
+// Frames a fade lasts when a scene teardown resets the fade duration to its
+// default
+#define FIELD_FADE_DURATION_DEFAULT 32
 
 #define FIELD_SCREEN_CENTER_X (SCREEN_WIDTH / 2)
 #define FIELD_SCREEN_CENTER_Y (SCREEN_HEIGHT / 2)
@@ -39,10 +45,11 @@
 // Angles are a 4096-step turn counter; every sum of angles is wrapped back
 // into it
 
-// Particle primitive grid, one 16x16 tile per entry, indexed i *
-// FIELD_PARTICLE_GRID_COLUMNS + j
+// Particle primitive grid, one FIELD_PARTICLE_TILE_SIZE square tile per entry,
+// indexed i * FIELD_PARTICLE_GRID_COLUMNS + j
 #define FIELD_PARTICLE_GRID_ROWS 14
 #define FIELD_PARTICLE_GRID_COLUMNS 20
+#define FIELD_PARTICLE_TILE_SIZE 16
 
 // Bytes from the first primitive of one render context's copy of the grid to
 // the first primitive of the next copy
@@ -292,14 +299,14 @@ dispatch:
         ((void (*)(int, int))FieldZoomFadeEffectLoadTextures)(1, 1);
         g_FieldFadeIsWhite = 1;
         FieldFadeToBlack(g_FieldScriptFadeDuration);
-        nColor = 0x800000;
+        nColor = FIELD_FADE_COLOR_MAX;
         for (i = 0; i < g_FieldScriptFadeDuration; i++) {
             FieldUpdateFrame();
             FieldZoomFadeEffectUpdate();
             func_8007554C();
             FieldTickSkipCounter();
             FieldZoomFadeEffectSetPolygonColor(nColor >> 16);
-            nColor -= 0x800000 / g_FieldScriptFadeDuration;
+            nColor -= FIELD_FADE_COLOR_MAX / g_FieldScriptFadeDuration;
             if (nColor < 0) {
                 nColor = 0;
             }
@@ -320,7 +327,7 @@ dispatch:
             func_8007554C();
             FieldTickSkipCounter();
             FieldZoomFadeEffectSetPolygonColor(nColor >> 16);
-            nColor += 0x800000 / g_FieldScriptFadeDuration;
+            nColor += FIELD_FADE_COLOR_MAX / g_FieldScriptFadeDuration;
         }
         break;
     default:
@@ -592,7 +599,7 @@ void FieldUnloadSceneAndFade(void) {
         FieldRestoreScreenImage();
     }
     g_FieldFadeMode = 2;
-    g_FieldFadeDuration = 0x20;
+    g_FieldFadeDuration = FIELD_FADE_DURATION_DEFAULT;
     g_FieldActive = 0;
     FieldLoadFont();
     HeapConsolidate();
@@ -624,7 +631,7 @@ void FieldZoomFadeEffectUpdate(void) {
 
     for (i = 0; i < FIELD_ZOOM_FADE_TILE_COUNT; i++) {
         nOffset = i * 2;
-        if (g_FieldZoomFadeScale != 0x1000) {
+        if (g_FieldZoomFadeScale != FIELD_ZOOM_FADE_SCALE_UNITY) {
             RotAverage4(&g_FieldZoomFadeEffect.vectors[i * 4], &g_FieldZoomFadeEffect.vectors[i * 4 + 1],
                 &g_FieldZoomFadeEffect.vectors[i * 4 + 2], &g_FieldZoomFadeEffect.vectors[i * 4 + 3],
                 (long*)(g_FieldZoomFadeEffect.polygons + nOffset + g_FieldCurRenderContextIndex) + 2,
@@ -646,7 +653,7 @@ void FieldZoomFadeEffectInitialize(int nSemiTrans, int nABR) {
     SVECTOR* pVector;
     int i;
 
-    g_FieldZoomFadeScale = 0x1000;
+    g_FieldZoomFadeScale = FIELD_ZOOM_FADE_SCALE_UNITY;
     g_FieldZoomFadeRotation.vx = 0;
     D_800B00BA = 0;
     D_800B00BC = 0;
@@ -852,11 +859,11 @@ void FieldInitializeParticlePrimitives(void) {
             pPrims->cornerColor3[nIndex] = 0x80;
             SetPolyGT4(pPoly);
 
-            nX = j * 0x10;
+            nX = j * FIELD_PARTICLE_TILE_SIZE;
             pPoly->x0 = nX;
             pPoly->x2 = nX;
             nU = nX & 0x3F;
-            nU1 = nU + 0x10;
+            nU1 = nU + FIELD_PARTICLE_TILE_SIZE;
             pPoly->r0 = 0x80;
             pPoly->g0 = 0x80;
             pPoly->b0 = 0x80;
@@ -869,20 +876,20 @@ void FieldInitializeParticlePrimitives(void) {
             pPoly->r3 = 0x80;
             pPoly->g3 = 0x80;
             pPoly->b3 = 0x80;
-            pPoly->y0 = i * 0x10;
-            pPoly->x1 = nX + 0x10;
-            pPoly->y1 = i * 0x10;
-            pPoly->y2 = i * 0x10 + 0x10;
-            pPoly->x3 = nX + 0x10;
-            pPoly->y3 = i * 0x10 + 0x10;
+            pPoly->y0 = i * FIELD_PARTICLE_TILE_SIZE;
+            pPoly->x1 = nX + FIELD_PARTICLE_TILE_SIZE;
+            pPoly->y1 = i * FIELD_PARTICLE_TILE_SIZE;
+            pPoly->y2 = i * FIELD_PARTICLE_TILE_SIZE + FIELD_PARTICLE_TILE_SIZE;
+            pPoly->x3 = nX + FIELD_PARTICLE_TILE_SIZE;
+            pPoly->y3 = i * FIELD_PARTICLE_TILE_SIZE + FIELD_PARTICLE_TILE_SIZE;
             pPoly->u0 = nU;
-            pPoly->v0 = i * 0x10;
+            pPoly->v0 = i * FIELD_PARTICLE_TILE_SIZE;
             pPoly->u1 = nU1;
-            pPoly->v1 = i * 0x10;
+            pPoly->v1 = i * FIELD_PARTICLE_TILE_SIZE;
             pPoly->u2 = nU;
-            pPoly->v2 = i * 0x10 + 0x10;
+            pPoly->v2 = i * FIELD_PARTICLE_TILE_SIZE + FIELD_PARTICLE_TILE_SIZE;
             pPoly->u3 = nU1;
-            pPoly->v3 = i * 0x10 + 0x10;
+            pPoly->v3 = i * FIELD_PARTICLE_TILE_SIZE + FIELD_PARTICLE_TILE_SIZE;
             nU1 = GetTPage(0x2, 0x1, j / 4 * 0x40 + 0x2C0, 0x100);
             pPoly->tpage = nU1;
             SetSemiTrans(pPoly, 0x1);
@@ -1480,7 +1487,7 @@ void FieldRunStreamedSequence(void) {
         g_FieldScriptDataStreamActive = 0;
         FieldStartScriptDataStream();
         FieldFreeScriptDataStream();
-        g_FieldScriptFadeDuration = 32;
+        g_FieldScriptFadeDuration = FIELD_FADE_DURATION_DEFAULT;
         g_FieldScriptFadeMode = 1;
     }
     FieldStopSedsPlayback();
