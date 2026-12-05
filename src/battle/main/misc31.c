@@ -311,6 +311,24 @@ void BattleFreeActorSpriteTask(u8 *pEntry) {
 // parameter-register preference; `slot` is in $s5 here, so it does not apply). The reachable threshold is a
 // strictly greater shift priority, i.e. 3 refs at a 2-insn live range - one instruction retail does not have - so
 // this stays parked. Below the 99% gate: no permuter run.
+// R682 re-measured 98.10% at 496 bytes / 124 insns (un-parked, whole first output read): no drift.
+// The -dl/-dg read (recipe: this unit's cc1 -O2 -G0 -da -dl -dg on build/src/battle/main/misc31.c.i) CORRECTS the
+// older framing of this park: the tie is not word-vs-shift. The flag region's block-local pseudos are
+// 155 = the flags_0xA8 load, 2 refs / 12 insns = 0.166; 156 = its and, 2/4 = 0.5; 158 = the slot<<30 sll, 2/3 = 0.667;
+// 159 = the OR result, 2/2 = 1.0; 160 = the flags_0xAC load, 2/8 = 0.25; 163 = the slot>>2 srl, 2/2 = 1.0.
+// Dispositions print 157 in 3, 158 in 4, 159 in 2, 160 in 3, 161 in 3, 163 in 2, so the OR RESULT (159) is processed
+// first at the top priority, takes $v0, and the load (155) and its and (156) are TIED onto 159's register - the word
+// sits in $v0 only because the or-result does. The shift (158) is processed second, finds $v0 taken and takes $a0.
+// Retail's map (or in-place on $a0 with the word, shift in $v0) therefore needs 158 processed BEFORE 159: either
+// 158's live range at 2 insns (it is 3 - the sll, the sched1-hoisted lw v1,172 and the or) or 159's at 4 (it is 2 -
+// the or and its store). Both counts are pinned by retail's own 124 instructions, so no spelling of this stream ranks
+// them retail's way: the RTL-two-pseudos case of a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step.
+// One spelling measured this round: reading pSprite->flags_0xAC.flags into a u32 local above the pair is
+// BYTE-IDENTICAL to the body below (creating the 0xAC load's def earlier does not move the RTL - sched1 puts it back
+// between the sll and the or). Levers read: the one above, the-dg-processing-order-is-not-the-hand-out-order-for-
+// caller-saved-allocnos (read the dispositions against what is free, do not argue from the quotients), and
+// a-pair-flip-needs-two-more-refs-on-the-losing-side. At 98.10, under the permuter gate (a 3-minute run from this
+// body is on record, R460), and closed on the arithmetic. Park.
 /*
 void func_800BB350(u32 slot) {
     u8 *pBase;
@@ -364,6 +382,8 @@ void func_800BB350(u32 slot) {
     pSprite->flags_0xAC.flags = (pSprite->flags_0xAC.flags & ~3) | ((slot >> 2) & 3);
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB350);
+
+
 
 
 
