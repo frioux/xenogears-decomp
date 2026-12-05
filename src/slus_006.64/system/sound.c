@@ -3618,6 +3618,25 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 // `sltu v0,v0,50`, `jr`), never a chain, so retail's chain is NOT a switch statement and the
 // park's if/else-if order was already right. Do not retry a switch here.
 // Body below is the 76.28% s32 cmd / u8 selector / s32 note spelling.
+// ROUND 686 redo lane: re-measured live at 76.28% / 1444 B / 361 insns (retail 1436 / 359, 241 differing lines). Two more spellings measured, no new best:
+//   s16 code (a SEPARATE HImode local for the chain compares, s32 cmd kept): 73.63% / 1460 B /
+//     365 insns. gcc coalesces it back with cmd (the truncation is free) and still folds, so the
+//     two-pseudo split is not the mechanism either.
+//   s16 cmd (round 657's recommendation), re-measured in this exact file: 75.22% / 1468 B / 367.
+// CORRECTION TO LEVER e-a-sign-extend-pair-implied-by-casts (its round-639 paragraph): with s16 cmd
+// this body does NOT get retail's chain-compare sll/sra 16 pair. Read the generated .s: the 16/16
+// pair it produces is the LENGTHS index (the same pair the s32 body already has, '(s16)(cmd-0x80)'),
+// the handler index does gain retail's addiu/sll 16/sra 14, and every chain compare is a 'move'
+// copy with a rematerialised li. So the only extension that s16 buys is the handler index, and it
+// costs +6 elsewhere.
+// SHARPEST FORM OF THE WALL (686): retail extends at three sites - chain compares (16/16 of the raw
+// byte), handler index (addiu -0x80, 16/14) and lengths index (addiu -0x80, 16/16). The last two are
+// explainable: '(s16)(cmd - 0x80)' has range -128..127, sign bit unknown, so gcc must extend. The
+// chain-compare extension is of the RAW byte, whose sign bit gcc proves zero after any lbu, so NO
+// declaration of a variable assigned from '*pScript' can produce it - the source compared a HImode
+// value whose sign it could not bound, and this C has no such value. Not a switch (round 685: a
+// 50-entry jump table), not a preset (2.7.2 74.47, cdk cc1 exit 33), no twin (twin_for). Keep the
+// s32 body.
 /*
 void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
     u8* pScript;
