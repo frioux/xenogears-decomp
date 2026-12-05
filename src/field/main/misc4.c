@@ -1378,6 +1378,27 @@ extern Quad D_800B0FEC[];
 // body (it confirms retail stores vy = 0 before vx per vertex and that the block
 // move's limit is pPoly + 0x20) - the vy-first order was measured at 73.31 in round
 // 426, so it is not the residual. twin_for: no twin.
+// Round 692 (redo, re-measured 77.28 / 568 bytes / 142 insns; retail 560 / 140, frame 0x58 vs 0x50).
+// Two facts read off the compiled .s of this body, so nobody re-derives them.
+// (1) The body is CORRECT code: the block move takes pPoly's register (the base
+// pseudo / movstr-source merge of the lever), and the visible price is
+// "addiu s0,s2,32" re-forming the poly pointer in the LOOP HEAD every iteration,
+// where retail initialises it once in its preheader and advances it +0x70 with the
+// quad (retail's pPoly is a giv with two sets, which is exactly what stops
+// combine_regs merging the movstr source into it; ours has one set because the
+// merge already happened - that is the circle no copy spelling breaks, since the
+// only statement that could use pPoly after the copy, SetSemiTrans, would then miss
+// polys[1] and be wrong code).
+// (2) The 142 vs 140 is fully accounted: +1 loop-head addiu, +3 for ADE70+7 spilled
+// to 0x28(sp) (2 lw + 1 sw per iteration), -3 of retail's four-instruction copy
+// setup (addiu v1,s1,40 / move a3,v1 / move a2,s1 / addiu t0,s1,32), which our
+// single "addiu a2,s2,72" buys back, +1 prologue/epilogue for that spill slot.
+// Retail keeps nine loop-live values (quad, quad+0x20, i, ADE30, ADE30+i*16,
+// ADE30+0xE+i*16, ADE70, ADE70+i*8, ADE70+7+i*8) in its nine callee-saved registers;
+// ours has a tenth (the quad+0x40 vertex base == block limit) and loses
+// ADE70+7+i*8 to the stack. Not a spelling: parted on bytes, so any retry must
+// reach 560 / 140, and every objdiff-preferred body here is 500/125, 600/150 or
+// 608/152.
 /*
 void func_8007A5C4(void) {
     int i;
@@ -1417,8 +1438,6 @@ void func_8007A5C4(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007A5C4);
-
-
 
 
 
