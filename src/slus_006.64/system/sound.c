@@ -1450,6 +1450,12 @@ int SoundSpuMemoryAllocateBlockFit(int size) {
 // proves its zero is pre-loop (the 'move a2,zero' sits four insns before 'beqz v0,.L80039644'), so it is not
 // shippable. Verdict: no body emitting these 74 instructions ranks the pair retail's way; park on the arithmetic.
 // Round 658 re-measured the un-parked body: 98.82% / 296 bytes / 74 insns / 30 differing lines, exactly round 604's reading (the mirrored pPrevBlock/address pair and nothing else). Read the round 604 note above in full before re-entering: the pair is pinned by -dl arithmetic (8 refs both; live 44 vs 43), so the flip needs 9 refs or <=42 insns, i.e. an instruction retail does not have. lever.py points back at a-temporary-only-zeroed-inside-the-loop-flips-a-saved-pair (round 510, this very function) whose only flipping spelling is UB and unshippable. Not permuted again (round 428's run found only that UB edit).
+// Round 678: re-measured un-parked at 98.82% / 296 bytes / 74 insns / 30 differing lines = round 658's reading (the mirrored pPrevBlock/address saved pair, nothing else).
+// NEW axis measured this round: the block-barrier lever (rounds 612/637 - a do-while around a group that CONTAINS A BRANCH, which the round 604 note's straight-line insert group and empty do-while do not cover). Both shapes are worse, and neither flips the pair:
+// (1) the whole insert tail (SoundSpuMemoryGetFreeBlock + its if + the six stores) in one do-while(0) = 87.95% / 296 / 74 with 42 differing lines: the jal group sinks below the store group, so the barrier does move blocks here but not the saved pair;
+// (2) the while body in one do-while(0) = 75.61% / 296 / 74 with 35 differing lines (the jal moves up into the nSpace arm's slot). Reverted to the plain body.
+// So the barrier axis is measured-dead on this body; round 433/604's refs-over-live arithmetic (8 refs both, live 44 against 43) still stands as the reason.
+// Worth reading before re-entering: the matched neighbour SoundSpuMemoryAllocateBlock (same unit, 0x29BB8) is the near-twin of this function and DID match with retail's hand-out, but its live value is a LOCAL (address, 5 refs, $s0) against a 6-ref pointer ($s1) - i.e. its two saved pseudos rank the opposite way to this function's param-vs-pointer pair, so its arrangement does not transfer.
 /*
 int SoundSpuMemoryAllocateBlockAtAddress(int size, int address, int unkArg) {
     SoundSpuMemoryBlock* pPrevBlock = g_SoundSpuMemoryBlocks;
@@ -1493,6 +1499,8 @@ int SoundSpuMemoryAllocateBlockAtAddress(int size, int address, int unkArg) {
     return address;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", SoundSpuMemoryAllocateBlockAtAddress);
+
+
 
 
 
