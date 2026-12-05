@@ -313,6 +313,23 @@ extern s32 g_FieldPortraitSlotCursor; // which portrait slot the next allocation
 //    'recovered' insns are the lhu + sll/sra 0x10 pair that a volatile read of an s16
 //    field emits (the narrow type's range info is lost), not the seven addu: 77.25%.
 //    Byte-count parity under volatile is fake - do not read it as progress.
+// Round 691 (park lane): un-parked, re-measured live 85.45% / 932 of 996 bytes / 233 of 249
+// insns (matches the round-662 entry, so the note is not stale), then re-parked unchanged.
+// Residual, exact accounting against the .s: retail keeps the rect table base in s1 AND a
+// walker s4 (= &D_800AEAE4[i], advanced 0x10 in the latch), computes i*0x10 once in s0
+// (sll, reusing the dead state-pointer register) and then emits ONE addu per field site -
+// 3 for call 1 (+2/+4/+6), 3 for each arm of call 2 (+8/A/C/E, one of them in the bnez/j
+// delay slot). This cc1's recombine_givs folds all eight onto the single walker (lh K(s0)),
+// so the body is 7 addu + 1 sll short; the rest of the 16-insn gap is the same phenomenon
+// in the pEntries/archive tail (retail re-forms D_800AE1E0+1+faceId*2 as addiu/addu and
+// the D_800B00C8 base per store through lui $at; this body keeps a base register, which is
+// one instruction cheaper at each site and hands it s4, i.e. exactly the register retail
+// spends on the rect walker - the two halves are one register-pressure story).
+// Closed by levers.md a-giv-reduction-follows-the-base-register-and-not-the-addend (round
+// 684: the reduction follows the base, not the addend, so no offset/spelling trick reaches
+// it) plus the rounds 202/374/534/628/644/662/671 entries above (17 spellings, volatile,
+// aliased twin declarations, -G0, -O1/-O3, 2.6.0, cdk). Not re-tried this round: nothing
+// new is named by any lever that the notes have not already measured.
 /*
 s32 func_8009C154(s32 faceId) {
     FieldPortraitTIMRect* pRects;
@@ -403,6 +420,8 @@ s32 func_8009C154(s32 faceId) {
     return -1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box", func_8009C154);
+
+
 
 
 
