@@ -1095,16 +1095,37 @@ extern s32 g_BattleSlot1TextColor;
 void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade);
 s32 BattleTestSlotBit(s32 slot);
 
-// round 662: un-parked and re-measured 86.78% / 1500 bytes / 375 insns - the note is current, retail's exact size
-//    and insn count, 254 of 375 lines differ on register hand-outs alone (retail keeps a cursor's offset global
-//    in $v0 and re-reads the step global through a fresh lui, ours hand out $t0/$a3 and hoist a sra 0x1f into the
-//    middle of the sign block).  No spelling was spent this round: everything left is the alias read-back (1) plus
-//    the allocator pressure it causes, so the next attempt should start from a pointer live across the store.
+/*
+ROUND 682 PARK 87.52% / 1496 bytes / 374 insns (retail 1500 / 375) - ONE INSTRUCTION SHORT, so this is a
+   starting point, not a candidate. It replaces round 545's 86.78% / 1500 / 375 body (still described in the
+   note below) because it fixes the first divergence in the stream.
+   WHAT CHANGED: the magnitude of the cursor index delta gets its OWN local (`mag`), separate from the `step`
+   that takes the -0x24/0x24. With one local for both, cc1 merged them, negated in place and duplicated the
+   `slti` into the `bgez` delay slot; with two locals the abs block is retail's exactly (bgez / move v0 delay /
+   negu / slti / bnez) and the stream stops differing at 0x68. It also loses the instruction the old body spent
+   on that duplicate, hence 374.
+   THE READ-BACK IS NOW ANSWERED, and it is not the whole story: retail's `sw Step / lw Step / sw Step /
+   sw Offset` is a genuine read-back that cse forwards in plain C. Marking the four step/offset externs
+   `volatile` reproduces the `lw` (88.60% / 1512 / 378); making the source read the global back into `step` and
+   store it again reproduces all four instructions (89.17% / 1528 / 382). Both overshoot by 3 and 7, and a
+   whole-declaration volatile is not shippable here (main/misc7.c declares the same symbols plain), so neither
+   is parked. Read them as the probe that the residual is a read-back plus an allocator cascade.
+   So "our 374 + 4 = retail" is wrong: retail spends its 375 differently. Whatever spelling closes the pair
+   must give back the duplicate s2 magic (0x38E38E39 materialised twice, retail once, -2) and the two
+   `sra v1,v1,0x1f` displacements in the shade region at the same time.
+   ALSO MEASURED, do not re-run: the decay blocks' delta-in-$a1 against retail's $v1 is a global_alloc choice
+   (statement order, `step = delta; if (step < 0) step = -step;` and the ternary all measure identical);
+   dividing the shade expressions by the `range` local instead of the literal 0x24 is 82.30 / 1428 / 357,
+   because cc1 stops folding the magic.
+   FACTS: the offset table is indexed at the use, D_800912E0[sign].indexDeltaN; the second call of each cursor
+   block passes (abs(step) << 6) / 0x24, NOT the 0x24 - abs form of the first; D_800912E0 is two 8-byte s16
+   quads {1,-1,2,36} / {-1,-2,1,-36} indexed by `g_BattleCursorNStep >= 0`; the function takes no parameters.
+*/
 /*
 void func_8007F258(void) {
-    s32 tmp[8]; // unused: reproduces the original's 0x50 frame
     POLY_FT4* pPkt;
     s32 delta;
+    s32 mag;
     s32 step;
     s32 range;
     s32 shade;
@@ -1115,11 +1136,11 @@ void func_8007F258(void) {
     delta = g_BattlePrevCursorIndex0 - g_BattleCursorIndex0;
     if (delta != 0) {
         if (delta < 0) {
-            step = -delta;
+            mag = -delta;
         } else {
-            step = delta;
+            mag = delta;
         }
-        if (step >= 4) {
+        if (mag >= 4) {
             delta = -delta;
         }
         if (delta > 0) {
@@ -1133,11 +1154,11 @@ void func_8007F258(void) {
     delta = g_BattlePrevCursorIndex1 - g_BattleCursorIndex1;
     if (delta != 0) {
         if (delta < 0) {
-            step = -delta;
+            mag = -delta;
         } else {
-            step = delta;
+            mag = delta;
         }
-        if (step >= 4) {
+        if (mag >= 4) {
             delta = -delta;
         }
         if (delta > 0) {
@@ -1242,8 +1263,10 @@ void func_8007F258(void) {
     }
     BattleByteRegTestReg((u8*)g_BattleEntries[g_BattleCursorIndex1][2]);
     BattleSetTextColor(0);
-}*/
+}
+*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007F258);
+
 
 // PARKED 86.78% / 1500 bytes / 375 insns - EXACTLY retail's size (round 545, Default).
 //   Round 545 progress: the old 86.07/1496 body re-read each cursor's offset global twice (once
