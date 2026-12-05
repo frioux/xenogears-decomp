@@ -1020,23 +1020,25 @@ animLoopScan:
                 GfxQueueSpriteTileData(pSpriteData->pBase->pFramesData);
             }
             offset = SCRIPT_U24_AT(pArgs);
-            if (offset == 0) {
+            // Retail tests the zero offset forward and keeps the two NULL stores at the
+            // arm's end, so the non-zero path is the fall-through.
+            if (offset != 0) {
+                pFrames = pArgs + offset;
+                size = BattleGetPrimitiveBufferSize(BattleGetFrame(pFrames, 0));
+                pBuffer = HeapAlloc(size * 2, 0);
+                if (pSpriteData->field_0x3A != 0) {
+                    BattleModelScaleParts(BattleGetFrame(pFrames, 0), 3);
+                }
+                BattleExpandModelPrims(BattleGetFrame(pFrames, 0), pBuffer,
+                                       ((BattleSpriteState *)pSpriteData)->flags >> 29, pSpriteData->prim & 1);
+                memcpy(pBuffer + size, pBuffer, size);
+                pSpriteData->pBase->pFramesData = pBuffer;
+                pSpriteData->pBase->pCurRenderFramesData = pBuffer + size;
+                pSpriteData->pBase->pDirTransforms = (SpriteDirectionTransforms *)BattleGetFrame(pFrames, 0);
+            } else {
                 pSpriteData->pBase->pFramesData = NULL;
                 pSpriteData->pBase->pDirTransforms = NULL;
-                break;
             }
-            pFrames = pArgs + offset;
-            size = BattleGetPrimitiveBufferSize(BattleGetFrame(pFrames, 0));
-            pBuffer = HeapAlloc(size * 2, 0);
-            if (pSpriteData->field_0x3A != 0) {
-                BattleModelScaleParts(BattleGetFrame(pFrames, 0), 3);
-            }
-            BattleExpandModelPrims(BattleGetFrame(pFrames, 0), pBuffer, ((BattleSpriteState *)pSpriteData)->flags >> 29,
-                                   pSpriteData->prim & 1);
-            memcpy(pBuffer + size, pBuffer, size);
-            pSpriteData->pBase->pFramesData = pBuffer;
-            pSpriteData->pBase->pCurRenderFramesData = pBuffer + size;
-            pSpriteData->pBase->pDirTransforms = (SpriteDirectionTransforms *)BattleGetFrame(pFrames, 0);
             break;
         case 0x8B:
             BattleUpdateCommandRows();
