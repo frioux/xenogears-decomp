@@ -808,6 +808,39 @@ s32 WorldMapGetTilePlaneHeight(s32 x, s32 z) {
     WorldMapInterpolatePlaneHeight(&a, &b, &c);
     return a.y << 3;
 }
+/* ROUND 686 (this lane): ENTERED AT 94.51% (1076 / 269) and the quotient-locals change below
+   took it to 96.73% / 1076 bytes / 269 insns against retail's 1072 / 268, 108 -> 34 differing
+   lines. Everything in this note stack older than this paragraph describes bodies that scored
+   71-94%; the numbers in them are history, the tried-shape lists are still valid.
+   WHAT CLOSED IT (kept in the body below): the two sub-cell quotients get their OWN locals
+   (`subX = (u16)(x / 8); subZ = (u16)(z / 8);`) instead of being written back into xa/za.
+   That does two things at once, both of which retail shows: the quotients land in a0/a1
+   (retail's `sra v0,a0,3 / andi a0,v0,0xffff`, `andi a1,v1,0xffff`, dead across the arms only),
+   and xa/za now DIE at the last quad arm instead of being resurrected mid-function, which is
+   what flips the whole callee-saved hand-out into retail's order - compare the `-dg` reading
+   in levers.md (a-global-allocno-priority-is: priority is floor_log2(refs)*refs/live, so a
+   name reused at the tail stretches the live range of the value that owns it).
+   NAMED RESIDUALS, all that is left (34 lines):
+   1. ONE instruction (269 vs 268, the reason it cannot link): retail hoists the else arm's
+      `li v1,0x80` into the `beqz` delay slot, this body leaves a nop and materialises the
+      constant inside the arm. Measured: the two statements of the else arm in EITHER order
+      (`height = ...; x = 0x80;` and `x = 0x80; height = ...;`) are BYTE-IDENTICAL, so the
+      arm's source order is not the knob - reorg does not steal the constant from a block
+      whose head is the lhu. The same one-instruction shortfall was reported by round 656.
+   2. The tail join's block order: retail `sw z / sll 16 / sra 16 / sw y / ori a0 / ori a1 /
+      jal + move a2`, this body `sll / sra / ori a0 / ori a1 / move a2 / sw z / jal + sw y` -
+      reorg sinks our two stores into the call's delay region and puts the third argument
+      copy before it instead. Not a statement-order question (measured).
+   3. `sll s3,s1,0x9` (x0) sits two instructions later in this body than in retail. The def
+      order of the two pairs was re-measured here: grouping (xa,za then x0,z0) and
+      interleaving (xa,x0 then za,z0) are BYTE-IDENTICAL, i.e. sched2 decides it, confirming
+      the round-674 note.
+   NOT residuals, relocation-only (levers.md SECOND-EXCEPTION class, identical linked bytes):
+   `g_WorldMapTileDiagonalAxes+0x10/+0x18/+0x8` against retail's D_8009B254 / D_8009B25C /
+   D_8009B24C, and `addiu s0,s1,32` against retail's `%lo(D_1F800020)`.
+   Try next: a `-da -dl -dg` read of this body is the only lever left for residual 3, and
+   residual 1 needs a body whose else-block head IS the constant load.
+*/
 /* Round 597 re-measured this body un-parked: 71.71%, 1080 bytes / 270 insns against
    retail's 1072 / 268 - the round-427 numbers still stand, no shape below improved them.
    best: 71.71% (RE-MEASURED round 427 from this exact text: 1080 bytes vs retail 1072
@@ -973,14 +1006,16 @@ s32 func_80093A5C(s32 x, s32 z) {
     s32 phase;
     s32 height;
     s32 sum;
+    s32 subX;
+    s32 subZ;
 
     pCell = (WorldMapTileZoneCell*)WorldMapGetTileEntry(x, z);
     pScratch = (WorldMapTileGridScratch*)0x1F800000;
     xa = (u32)x >> 19;
     xa &= 7;
+    x0 = xa << 9;
     za = (u32)z >> 19;
     za &= 7;
-    x0 = xa << 9;
     z0 = za << 9;
 
     angle = g_WorldMapGridAngle + x0;
@@ -1003,10 +1038,10 @@ s32 func_80093A5C(s32 x, s32 z) {
     phase = (rcos(g_WorldMapGridShadePhase + za) << 4) >> 3;
     WORLD_MAP_TILE_POS[3].vy = (rcos(angle) * phase >> 20) + (pCell[10].height * 8);
 
-    xa = (u16)(x / 8);
-    za = (u16)(z / 8);
+    subX = (u16)(x / 8);
+    subZ = (u16)(z / 8);
     if (pCell->flags & WORLD_MAP_ZONE_CELL_UP_CORNER) {
-        sum = xa * g_WorldMapTileDiagonalAxes[1].x + (-za) * g_WorldMapTileDiagonalAxes[1].z;
+        sum = subX * g_WorldMapTileDiagonalAxes[1].x + (-subZ) * g_WorldMapTileDiagonalAxes[1].z;
         if (sum < 0) {
             *(s32*)0x1F800000 = 0x80;
             *(s32*)0x1F800008 = -0x80;
@@ -1023,7 +1058,7 @@ s32 func_80093A5C(s32 x, s32 z) {
             *(s32*)0x1F800014 = WORLD_MAP_TILE_POS[3].vy - WORLD_MAP_TILE_POS[0].vy;
         }
     } else {
-        sum = (xa - 0x10000) * g_WorldMapTileDiagonalAxes[0].x + (-za) * g_WorldMapTileDiagonalAxes[0].z;
+        sum = (subX - 0x10000) * g_WorldMapTileDiagonalAxes[0].x + (-subZ) * g_WorldMapTileDiagonalAxes[0].z;
         if (sum < 0) {
             *(s32*)0x1F800000 = -0x80;
             *(s32*)0x1F800008 = -0x80;
@@ -1057,6 +1092,8 @@ s32 func_80093A5C(s32 x, s32 z) {
     return ((WorldMapPos*)&pScratch->edges[1])->y << 12;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80093A5C);
+
+
 
 
 
