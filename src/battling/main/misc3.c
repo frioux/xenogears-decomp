@@ -29,6 +29,17 @@
 #define BATTLE_PART_INDEX_NONE 0xFF
 // Half a turn of the 12-bit angle rcos/rsin/ratan2 work in.
 #define BATTLE_ANGLE_HALF_TURN 0x800
+// A quarter turn of it: BattleUpdateActorMoveInput reads the raw stick axes in the other
+// argument order, so it turns that angle a quarter to compare it with direction.
+#define BATTLE_ANGLE_QUARTER_TURN 0x400
+// An unsigned stick axis reads this at rest; BattleUpdateActorMoveInput subtracts it to get
+// a signed deflection.
+#define BATTLE_STICK_AXIS_CENTER 0x80
+// A stick deflection under this is no input at all: the input handler zeroes both the angle
+// and the distance it derives from the ramps.
+#define BATTLE_INPUT_DEAD_ZONE 0x30
+// The four input ramps run 0..this and their resultant distance is clamped to it.
+#define BATTLE_INPUT_RAMP_FULL 0x100
 // The lowest vy a step may reach: func_80077584 clamps the fall to it.
 #define BATTLE_ACTOR_VY_MIN (-0x82)
 
@@ -812,7 +823,7 @@ short BattleTryQueueMessage5(BattleActor* p) {
         return;
     }
     flags = p->flags;
-    if (flags & 0x1000000) {
+    if (flags & BATTLE_ACTOR_FLAG_FACING_AWAY) {
         return;
     }
     if (!(flags & 0x40000)) {
@@ -911,10 +922,10 @@ s32 BattleUpdateActorMoveInput(BattleActor* p) {
         BattleResetMessageQueue(p);
         BattleQueueMessage(p, 4);
     }
-    if (buttons & 0x40) {
+    if (buttons & CTRL_BTN_CROSS) {
         p->flags |= 0x8000;
     }
-    if (released & 0x40) {
+    if (released & CTRL_BTN_CROSS) {
         BattleResetMessageQueue(p);
     }
     decayStep = p->inputDecayStep;
@@ -940,14 +951,14 @@ s32 BattleUpdateActorMoveInput(BattleActor* p) {
     } else {
         enabled = 1;
     }
-    stickY2 = (stickY - 0x80) * 2;
-    stickX2 = (stickX - 0x80) * 2;
+    stickY2 = (stickY - BATTLE_STICK_AXIS_CENTER) * 2;
+    stickX2 = (stickX - BATTLE_STICK_AXIS_CENTER) * 2;
     angle = ratan2(stickY2, stickX2) + p->facingOffset;
     if (buttons & (CTRL_BTN_UP | CTRL_BTN_RIGHT | CTRL_BTN_DOWN | CTRL_BTN_LEFT)) {
         if ((buttons & CTRL_BTN_UP) && enabled) {
             p->inputUp += rampStep;
-            if (p->inputUp > 0x100) {
-                p->inputUp = 0x100;
+            if (p->inputUp > BATTLE_INPUT_RAMP_FULL) {
+                p->inputUp = BATTLE_INPUT_RAMP_FULL;
             }
         } else {
             p->inputUp -= decayStep;
@@ -957,8 +968,8 @@ s32 BattleUpdateActorMoveInput(BattleActor* p) {
         }
         if ((buttons & CTRL_BTN_DOWN) && enabled) {
             p->inputDown += rampStep;
-            if (p->inputDown > 0x100) {
-                p->inputDown = 0x100;
+            if (p->inputDown > BATTLE_INPUT_RAMP_FULL) {
+                p->inputDown = BATTLE_INPUT_RAMP_FULL;
             }
         } else {
             p->inputDown -= decayStep;
@@ -968,8 +979,8 @@ s32 BattleUpdateActorMoveInput(BattleActor* p) {
         }
         if ((buttons & CTRL_BTN_LEFT) && enabled) {
             p->inputLeft += rampStep;
-            if (p->inputLeft > 0x100) {
-                p->inputLeft = 0x100;
+            if (p->inputLeft > BATTLE_INPUT_RAMP_FULL) {
+                p->inputLeft = BATTLE_INPUT_RAMP_FULL;
             }
         } else {
             p->inputLeft -= decayStep;
@@ -979,8 +990,8 @@ s32 BattleUpdateActorMoveInput(BattleActor* p) {
         }
         if ((buttons & CTRL_BTN_RIGHT) && enabled) {
             p->inputRight += rampStep;
-            if (p->inputRight > 0x100) {
-                p->inputRight = 0x100;
+            if (p->inputRight > BATTLE_INPUT_RAMP_FULL) {
+                p->inputRight = BATTLE_INPUT_RAMP_FULL;
             }
         } else {
             p->inputRight -= decayStep;
@@ -992,7 +1003,7 @@ s32 BattleUpdateActorMoveInput(BattleActor* p) {
             angle = 0;
         }
     } else {
-        if (SquareRoot0(stickY2 * stickY2 + stickX2 * stickX2) < 0x30) {
+        if (SquareRoot0(stickY2 * stickY2 + stickX2 * stickX2) < BATTLE_INPUT_DEAD_ZONE) {
             angle = 0;
         }
         if (stickY2 < 0 && enabled) {
@@ -1046,10 +1057,10 @@ s32 BattleUpdateActorMoveInput(BattleActor* p) {
     stickX2 = p->inputRight - p->inputLeft;
     direction = ratan2(stickX2, stickY2);
     distance = SquareRoot0(stickY2 * stickY2 + stickX2 * stickX2);
-    if (distance > 0x100) {
-        distance = 0x100;
+    if (distance > BATTLE_INPUT_RAMP_FULL) {
+        distance = BATTLE_INPUT_RAMP_FULL;
     }
-    if (distance < 0x30) {
+    if (distance < BATTLE_INPUT_DEAD_ZONE) {
         distance = 0;
     }
     p->distance = distance;
@@ -1066,7 +1077,7 @@ s32 BattleUpdateActorMoveInput(BattleActor* p) {
         p->flags &= ~BATTLE_ACTOR_FLAG_FACING_AWAY;
     }
     if ((p->flags & 0x80000) && p->distance != 0) {
-        diff = __builtin_abs((direction & 0xFFF) - ((ratan2(stickY - 0x80, stickX - 0x80) + 0x400) & 0xFFF));
+        diff = __builtin_abs((direction & 0xFFF) - ((ratan2(stickY - BATTLE_STICK_AXIS_CENTER, stickX - BATTLE_STICK_AXIS_CENTER) + BATTLE_ANGLE_QUARTER_TURN) & 0xFFF));
         if (diff >= 0x201) {
             p->flags |= 0x80000;
         }
@@ -1212,7 +1223,7 @@ s32 BattleUpdateActorStatus(BattleActor* p) {
     p->gaugeDrain = 0;
     if (g_BattleMode != 4 && p->gaugeValue == 0 && g_BattleMode != 6 && !(p->flags & 0x800000)) {
         p->modelIndex = 0xD;
-        p->prevPartIndex = 0xFF;
+        p->prevPartIndex = BATTLE_PART_INDEX_NONE;
         p->state = 5;
         p->actionPhase = 0;
         *(volatile u32 *)&p->flags |= 0x1000;
@@ -1446,7 +1457,7 @@ void BattleUpdateActorState(BattleActor* p) {
             if (!(p->state & 2)) {
                 if (pEntry[0] != 0) {
                     p->modelIndex = pEntry[0] + 0x12;
-                    p->prevPartIndex = 0xFF;
+                    p->prevPartIndex = BATTLE_PART_INDEX_NONE;
                     flags = p->flags | 0x1000;
                     p->flags = flags;
                     if (pEntry[1] != 0) {
@@ -1455,7 +1466,7 @@ void BattleUpdateActorState(BattleActor* p) {
                     p->flags = flags | 1;
                     p->actionPhase = 2;
                     p->pActionEntry = pEntry;
-                    p->gaugePercent = p->pActionData->points[p->actionIndex] * p->pActionData->scale / 100;
+                    p->gaugePercent = p->pActionData->points[p->actionIndex] * p->pActionData->scale / BATTLE_PERCENT_SCALE;
                 } else {
                     p->actionWaitTimer = 0xF;
                     BattleResetMessageQueue(p);
@@ -1472,7 +1483,7 @@ void BattleUpdateActorState(BattleActor* p) {
                 } else {
                     p->modelIndex = 3;
                 }
-                p->prevPartIndex = 0xFF;
+                p->prevPartIndex = BATTLE_PART_INDEX_NONE;
                 p->flags |= 0x1000;
                 // empty loop is a scheduling boundary: without it gcc hoists the
                 // constant above the flags read-modify-write (levers.md, round 433)
@@ -1496,7 +1507,7 @@ void BattleUpdateActorState(BattleActor* p) {
             break;
         case 5:
             p->modelIndex = 0xF;
-            p->prevPartIndex = 0xFF;
+            p->prevPartIndex = BATTLE_PART_INDEX_NONE;
             p->flags |= 0x1000;
             BattlePlayActorSoundPair((u8*)p, 0xE, p, 2);
             p->actionPhaseTimer = 6;
@@ -1639,7 +1650,7 @@ void BattleActorUpdateVelocity(BattleActor* p) {
     angle = p->stepDistance;
     target = g_BattleFacingAngle;
     if (p->flags & 0x8000000) {
-        target += 0x800;
+        target += BATTLE_ANGLE_HALF_TURN;
     }
     if (p->state == 0) {
         if (p->angleOffset != 0) {
