@@ -1550,6 +1550,17 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
 // Also measured dead this round on the three-barrier body: a fourth barrier after case 1's unk5C
 // store, 82.28% / 1664 / 416 - it costs the same delta twice.
 // The existing explanation of this 83.15 body follows.
+//
+// Round 691 re-measured live: 83.15% / 1604 bytes / 401 insns (retail 1672 / 418), 312 differing
+// lines - the best body, no barriers.
+// Re-ran round 677's lead (one do-while after the unk3C store in cases 1, 5 AND 9): reproduced
+// exactly, 82.50% / 1664 bytes / 416 insns, 313 lines - retail's arm-copy count, two instructions
+// short. Attacking its arm tails (the point of the lead) measured dead: a further barrier after the
+// CameraHeight store in cases 5 and 9 is 80.82% / 1632 / 408, i.e. that one splits the block that
+// held the slot's 0x58/0x40 pair and merges MORE (the pair already lands in a shared tail with the
+// angle's sll in the j delay slot, while retail keeps that pair inline and instead shares the
+// SCROLL-TARGET Z pair across 5/9/7/10 - the two shares are mirror images, so the difference is
+// which pair jump.c found a matching block for, not a statement). Nothing beat 83.15; park stays.
 /*
 s32 func_800828DC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -1753,6 +1764,8 @@ s32 func_800828DC(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800828DC);
+
+
 
 
 
