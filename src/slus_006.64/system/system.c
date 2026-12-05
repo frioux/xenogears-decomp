@@ -879,6 +879,30 @@ void SystemStringSetCurrentData(SystemString* pString, void* pData) {
 //    merged, so the un-merge is not reachable from a `sign`/`plus` spelling. 3 insns.
 //  - retail's frame is 0x48 with a dead 8-byte slot at 0x20..0x27; this body's 0x40.
 // Preset re-screened on THIS body: gcc-2.7.2-cdk 84.55, so no (Default stands).
+// ROUND 703, un-parked and re-measured from round 682's body (93.08 / 2008 / 502 insns,
+// confirming it) then taken to 94.03 / 2012 bytes / 503 insns (retail 508 / 2032).
+// THE FIND, and it is a live-pseudo count, exactly as round 632 predicted: retail keeps FOUR
+// values from the loop head's one byte, so the allocator puts pCur in a1 (ours had it in a2).
+// Adding an extra live pseudo that carries the same byte across the dispatch,
+// 'byte = pCur[0]; byteValue = byte; opcode = byteValue;' with 'secondByte = byte' in the
+// inline-glyph path (retail masks a0 there: andi a1,a0,0xff), flipped the whole downstream
+// register set: 93.08 -> 93.64 with 'opcode = load; byte = opcode', then 94.03 with the
+// s32 hop in between. pCur now sits in a1 (retail's) and the branch targets' low halves
+// line up (112c etc.). NOT realistic C yet: byteValue is a pure copy of byte - the next
+// agent should look for the construct that gives the same live-pseudo count honestly.
+// WHAT THE LAST TWO INSTRUCTIONS OF THE PAIR REALLY ARE: retail is 'andi a3,a0,0xff' then
+// 'andi v1,a3,0xffff' (QImode value of UNKNOWN range -> SImode, then S->H truncation).
+// Ours is 'move a0,a2; andi v1,a0,0xffff' - same count, and the move is there BECAUSE the
+// s32 hop exists. An explicit '(s32)byte' cast instead of the extra variable folds back to
+// 93.08 (byte-identical to the round-682 body), so the extra VARIABLE, not the conversions,
+// is what the allocator reacts to. Four spellings of the range-unknown mask were probed in
+// rounds 458/555 and none reaches andi 0xff; do not re-probe.
+// REMAINING, unchanged: retail's duplicated [lw v0,28(s0)/j/move a2,zero] glyph-arm tail
+// (3 insns, jump.c cross-jumped ours; a sign/plus spelling did not stop it in round 682 and
+// case-0x4's 'lh v1,128(s0); move a1,v1' vs our 'lhu a1,128(s0)' (the struct field
+// stringRef may really be s16 - ours loads lhu, so it is declared u16 here), and the 8-byte
+// frame gap (0x48 vs 0x40, dead slot at 0x20..0x27, no instruction touches it).
+// Preset re-screened on this body by rounds 682/702: cdk 84.55, 2.6.0 88.68, -O3 82.91.
 /*
 void func_80033DF0(SystemString* pString) {
     s32 count;
@@ -888,6 +912,8 @@ void func_80033DF0(SystemString* pString) {
     s32 advance;
     u16 width;
     u16 opcode;
+    u8 byte;
+    s32 byteValue;
     s32 row;
     s32 charIndex;
     s16 stringRef;
@@ -934,7 +960,9 @@ void func_80033DF0(SystemString* pString) {
     }
 
     while (--count != -1) {
-        opcode = ((u8*)pString->pCur)[0];
+        byte = ((u8*)pString->pCur)[0];
+        byteValue = byte;
+        opcode = byteValue;
 
         if (opcode == 0x0) {
             // end of the entry: go back to the data the override replaced, or stop
@@ -1118,7 +1146,7 @@ void func_80033DF0(SystemString* pString) {
 
             if (opcode < g_SystemFontLeadByte) {
                 firstByte = 0;
-                secondByte = opcode;
+                secondByte = byte;
             } else {
                 firstByte = opcode;
                 secondByte = ((u8*)pString->pCur)[1];
@@ -1142,6 +1170,8 @@ void func_80033DF0(SystemString* pString) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80033DF0);
+
+
 
 
 
