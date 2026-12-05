@@ -1245,6 +1245,35 @@ extern u8 g_FieldModelSlotScratch[];
 // symbols there because retail reaches three of those stores (config.unk4,
 // config.unk10, params.unk0) off ONE base register held in s2 = 0x800B0084, so
 // a per-symbol spelling costs one lui per store and changes the hand-out.
+// ROUND 682 (un-parked, re-measured, re-parked): 82.38% / 3468 bytes / 867 insns
+// against retail's 3484 / 871 - the round-662 body and number are current, not stale.
+// NEW this round, from a reloc-name-blind instruction diff of the two objects
+// (objdump both ways, mnemonics with registers/immediates normalised, symbol names
+// dropped): after forgetting every relocation name there are still 259 differing
+// slots, and the classes are exactly the three the notes above name - the head
+// loops' register hand-out (retail s3=count s5=pSpawn s0=i*0x5C vs ours s2/s4/s0),
+// the 4 missing instructions (the s5 save/restore pair plus 2 in the walkmesh and
+// spawn-loop regions, where retail derives &walkmesh.unk2C off one base and we
+// reuse a register), and the store-order/hand-out class. So the residual is NOT
+// relocation spelling alone: no spelling of the 150 reloc-only lines can lift this
+// body past ~85% because the instruction stream itself is 4 short.
+// CEILING MEASURED THIS ROUND (the important part): misc3's FieldLoad can never
+// reach objdiff 100.00% under realistic typed C. Retail's stores in the
+// config/params zeroing block each carry a DISTINCT splat symbol (D_800B0082,
+// 0x84, 0x86, ... , D_800B00A1..A9, D_800B0094/98, D_800B00AC/AE/B0) because
+// splat names the absolute address an $at-based bare-symbol store reaches, and
+// our typed struct access emits one base + addend; objdiff compares objects, so it
+// scores every one of those ~30 stores (and the 3 CLUT-loop loads, base
+// g_FieldSpritePlacements, +2/+6 = D_800B1F7A/D_800B1F7E) as a mismatch no matter
+// what the C says. The gate for this function is therefore check_bin.sh, not
+// objdiff: it needs the exact 871 instructions with retail's registers, i.e. both
+// the missing 4 and the hand-out, which is the work nine rounds have not closed.
+// Everything else re-confirmed this round: the CLUT loop's texX/clutLoaded/texY
+// load order is already retail's (round 662), the pSpawn cursor sits in a
+// callee-saved register on both sides (retail s5, ours s4 - a numbering shift, not
+// a missing local), and the divide by 14 expansion, the inverted
+// 'if ((status & 0x40) == 0)' and the D_800AFD10 pointer-difference statement are
+// all present.
 /*
 void FieldLoad(void) {
     FieldActor* pActor;
@@ -1504,6 +1533,8 @@ void FieldLoad(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc3", FieldLoad);
+
+
 
 
 
