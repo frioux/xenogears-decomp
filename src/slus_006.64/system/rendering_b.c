@@ -104,6 +104,7 @@ SVEC2* SpriteNextVramSlot(SVEC2* pDest, s32 amount) {
 //    coalesces hop 1 with the BASE and hop 2 with neither, and the whole 38-line rotation
 //    (parameter copy target a1 vs t0, pFrame a0 vs a1, the second division's v0/v1 mirror)
 //    follows. See levers.md a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register.
+// Round 681 re-measured: 97.95% / 244 bytes / 61 insns (retail's exact size, identical instruction multiset), body unchanged, still the best. No new spelling tried on purpose: levers.md a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register parks this function and rounds 468/469/470/640/660 closed the axes (operand order byte-identical, named u32 offset temp 240 bytes one insn short, chain local, base-inline two fresh sums 97.79, cdk). NEW this round: hop 2's sum does not even take the base in our body (addu a1,v0,v1, a FRESH a1) while hop 1 ties to the base, and retail ties BOTH to the offset pseudo - so the destination is the allocator's in both blocks, and 'tie it to the other operand' is not expressible; combined with the parameter copy (retail a1 with v0/v1 free, sibling func_8001F6B0 t1 with v0/v1/a1/a2 free) this unit's two originals disagree in both directions on preference. Next real step is the cc1 -da -dl local-alloc qty list, not another shape.
 /*
 void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ) {
     u8* pFrame;
@@ -136,6 +137,8 @@ void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pO
     *pOutX = pFrame[2] * pSpriteData->scale / 0x1000;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F5BC);
+
+
 
 
 
@@ -238,6 +241,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F5BC);
 //    unchanged: the pCurRenderFramesData load dest coalesces onto the dying pBase register
 //    (retail 'lw a0,48(v1)' = the register the flags srl freed, ours 'lw v1,48(v1)'), and the
 //    whole 4-cycle follows - levers.md a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register.
+// Round 681 re-measured: 97.38% / 160 bytes / 40 insns (retail's exact size, identical instruction multiset), body unchanged, still the best. No new spelling tried on purpose: levers.md a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register already parks this function, and rounds 442/468/469/470/660 measured the axes (two-statement shift +- named pBase, block-scoped frames pointer, pCur pointer walk, statement order, cdk). NEW this round, closing source-level register preference as the explanation: retail hands the parameter copy t1 here with v0/v1/a1/a2 all free, while sibling func_8001F5BC gets a1 for the same copy with v0/v1 free, so this unit's two original bodies disagree in both directions and no ordering of the C produces both. Next real step is the cc1 -da -dl local-alloc qty list, not another shape.
 /*
 void func_8001F6B0(SpriteData* pSpriteData) {
     SpriteFrameData* pFrameData;
@@ -270,6 +274,8 @@ void func_8001F6B0(SpriteData* pSpriteData) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F6B0);
+
+
 
 
 
