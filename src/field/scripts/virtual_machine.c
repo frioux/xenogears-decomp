@@ -551,6 +551,25 @@ extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
 // mandatory too; (c) with the full two-insn address the volatile delta load DOES land in the
 // `lw a0,%lo(g_FieldActors)` delay slot in all six blocks - reorg cannot move a volatile load into a
 // slot, so retail's placement came from sched2 and the remaining tie is sched2's, not the spelling's.
+// ROUND 674 (re-measured, unchanged): 90.51% / 604 bytes / 151 insns against retail 592 / 148; the whole deficit is four hazard nops.
+// ROUND 674 NEW MEASUREMENT, closing the 'delta load first' family for good: the delta read hoisted into a
+// shared s32 nDelta one statement before each update (both groups) measures 83.05 / 612 / 153 - the SAME
+// number the note above records, and it shows WHY: the load lands early (retail's slot) but the allocator
+// then hands the delta $a0 and the element $v1, so the block reads 'addu v1,a1,v1 / lw v0,F(a1+v1) /
+// addu v0,v0,a0' against retail's element-in-$a0. So the two families are exclusive: retail's REGISTER
+// assignment comes from the delta load being emitted AFTER the field load (this body), and retail's
+// POSITION comes from it being emitted BEFORE the addu. Nothing in the source has both.
+// The four bad blocks are all mid-block, and retail's six blocks are UNIFORM ([lw a0,%lo(g_FieldActors)]
+// [lw v1,-K(a2)][addu a0,a1,a0][lw v0,F(a0)][nop][addu][sw]), i.e. in retail that order is EXPAND order,
+// not sched2's: this body's t[0] blocks (which start a new EBB after beqz/bnez) come out in exactly that
+// shape, so sched2 reproduces retail whenever the load is hoistable, and the four mid-block ones cannot be
+// because the previous update's 'sw' pins them. reorg cannot fill a load delay slot with a volatile load,
+// and a 2-insn address is required for it to be hoistable at all (round 666, 88.00 / 600 / 150).
+// NOT RUN: the permuter. This unit still cannot be permuted (the file-scope
+// 'extern s32 g_FieldNumActorsWords[] __asm__("g_FieldNumActors");' that func_800A3C8C needs makes the
+// permuter's parser fail with 'conversion to non-scalar type requested' - permute.sh --minutes 0 reproduces
+// it), so the 99%-and-better permuter rule cannot be exercised here at all. Presets: cdk 90.50 (best),
+// 2.6.0 76.86, cdk -G0 75.60 - all below this body, so not a preset question either.
 /*
 void func_800A24C4(void) {
     u_long unusedFrame[4];
@@ -601,6 +620,8 @@ void func_800A24C4(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A24C4);
+
+
 
 
 
