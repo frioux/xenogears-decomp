@@ -1252,10 +1252,45 @@ u8 BattleCheckActorCommandAvailable(s32 arg0, u8 arg1) {
 //    callee-saved register there is no spare register at the id load). Do not re-brief without a mechanism
 //    for making cc1 skip the rect biv; the preset screen is dead already (gcc-2.6.0 91.87 and the unit
 //    cannot switch).
+// ROUND 683 lane: 87.15 -> 91.41% / 784 bytes / 196 insns (= retail's exact .size; the old body was
+//    also 784/196, so the size was never the problem). THE RECT BIV IS GONE.
+//    What closed it: the digit scan written as a GOTO back edge (no NOTE_INSN_LOOP_BEG, so loop.c
+//    never strength-reduces rects[count] into a callee-saved accumulator) plus the ids walk and its
+//    bound as SOURCE pointer locals (pDigit/pDigitEnd), which buys back everything loop.c provided -
+//    `addiu s1,s8,4` in the preheader and the walked cursor s8 both come out exactly; the one thing
+//    it cannot buy is retail's signed `slt v0,s8,s1` (a source pointer compare is `sltu`).
+//    The loop now reproduces retail exactly at: the per-iteration `$at` form at
+//    g_BattleDigitImageBuffers, count reloaded from 0x48 every iteration, `addiu t0,t0,1` with
+//    `sw t0,72(sp)` in the jal delay slot, and - with the digit rects declared as members of the
+//    BattleValueDigitRects struct below (header RECT at 0x0, digits at 0x8, frame still 0x78) -
+//    retail's STORE addressing: anchor `addiu a1,sp,24` (= &header) + giv count*8, four stores at
+//    disp 8/0xA/0xC/0xE.
+//    Residual (26 differing lines), named:
+//    1. gcc folds the digit rect's +8 into the CALL's base (`addiu a0,a0,8; addu a0,a1,a0`) where
+//       retail folds it into the ARRAY base (`addiu a0,sp,32` in the beq delay slot, then
+//       `addu a0,a0,v1`).
+//    2. `sltu` where retail has `slt` - retail's loop IS loop.c-derived, so a goto spelling cannot
+//       produce it.
+//    3. the pre-loop block's scheduling (`andi s1,s1,0xff` / `lw t0,64(sp)` / `lui s0` order, and
+//       retail's `lw v1,0(s0)` last).
+//    The OTHER spelling measured this round: the same goto loop with the old declarations
+//    (`RECT rect; RECT rects[4]`) gets residual 1 RIGHT (`addiu a0,sp,32` in the delay slot, matching)
+//    but then gcc collapses both anchors onto sp+0x20, the store disp becomes 0..6 and the body is
+//    one instruction SHORT: 93.52% / 780 / 195. So both halves of retail's two-base split are
+//    reachable, just not in one compile - retail's source had two bases 8 apart.
+//    Dead, do not retry: the rects[5] / rects[count+1] single array with this goto loop
+//    (91.36% / 788 / 197 - the +1 goes into the GIV as (count+1)*8, two instructions over), and
+//    `rects.digits + count` as the call argument (byte-identical to the subscript).
 /*
+typedef struct {
+    // 0x0
+    RECT header;
+    // 0x8
+    RECT digits[BATTLE_VALUE_DIGIT_COUNT];
+} BattleValueDigitRects; // Size: 0x28
+
 s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
-    RECT rect;
-    RECT rects[BATTLE_VALUE_DIGIT_COUNT];
+    BattleValueDigitRects rects;
     s32 count;
     s32 q;
     s32 r;
@@ -1264,7 +1299,8 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     s32 x;
     s32 len;
     s32 primStart;
-    s32 i;
+    u8 *pDigit;
+    u8 *pDigitEnd;
 
     count = 0;
     q = arg1 / 2;
@@ -1276,11 +1312,11 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
         (u8 *)GetStringEntryFromBank1C(g_BattleSlotTextIndex[(u8)arg0 * 0x170],
                                        g_BattleCommandStatusMasks[(u8)arg3]),
         *arg4, 0x1B, r);
-    rect.x = q * 0x1E + 0x3C0;
-    rect.y = 0x1A;
-    rect.w = 0x1E;
-    rect.h = 0xD;
-    LoadImage(&rect, *arg4);
+    rects.header.x = q * 0x1E + 0x3C0;
+    rects.header.y = 0x1A;
+    rects.header.w = 0x1E;
+    rects.header.h = 0xD;
+    LoadImage(&rects.header, *arg4);
     primStart = ((s32 *)g_BattlePrimStartIndex)[0];
     BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2 + primStart) * 0x28 +
                                               (0x5550 + (s32)g_BattleSpriteColumnWork)),
@@ -1289,17 +1325,20 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     func_80076D58((u8 *)(s32)(ofs + (0x5C80 + (s32)g_BattleSpriteColumnWork)), 0, 3);
     BattleParseNumberToDigits(*(u16 *)((u8 *)g_BattlePrimStartIndex + (u8)arg3 * 2 + 0x60D8));
     x = arg1 * 8 + 0x3DE;
-    for (i = 0; i < BATTLE_VALUE_DIGIT_COUNT; i++) {
-        if (g_BattleValueDigitSpriteIds[i] != BATTLE_VALUE_DIGIT_NONE) {
-            rects[count].x = x;
-            rects[count].y = 0;
-            rects[count].w = 6;
-            rects[count].h = 0xD;
-            x += 2;
-            BattleLoadImageAndSync(&rects[count], g_BattleDigitImageBuffers[g_BattleValueDigitSpriteIds[i]]);
-            count++;
-        }
+    pDigit = g_BattleValueDigitSpriteIds;
+    pDigitEnd = g_BattleValueDigitSpriteIds + BATTLE_VALUE_DIGIT_COUNT;
+digit:
+    if (*pDigit != BATTLE_VALUE_DIGIT_NONE) {
+        rects.digits[count].x = x;
+        rects.digits[count].y = 0;
+        rects.digits[count].w = 6;
+        rects.digits[count].h = 0xD;
+        x += 2;
+        BattleLoadImageAndSync(&rects.digits[count], g_BattleDigitImageBuffers[*pDigit]);
+        count++;
     }
+    pDigit++;
+    if (pDigit < pDigitEnd) goto digit;
     primStart = ((s32 *)g_BattlePrimStartIndex)[0];
     BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2 + primStart) * 0x28 +
                                               (0x5C80 + (s32)g_BattleSpriteColumnWork)),
@@ -1311,6 +1350,8 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     return arg1 + 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086C88);
+
+
 
 
 
