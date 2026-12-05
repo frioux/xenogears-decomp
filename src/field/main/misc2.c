@@ -1447,6 +1447,10 @@ typedef struct {
 // a plain copy of a biv. A future lane should look at cc1's post-loop dumps (dbr/reorg) rather than
 // at any more loop-3 spellings: nine spellings and one preset screen have all been measured.
 // 
+// Round 692 lane (park lane): un-parked, re-measured 97.44% / 1432 bytes / 358 insns (retail 357). twin_for: no twin; preset leg already closed (cdk 78.20, 2.6.0 97.44), not re-run.
+// NEW SYNTHESIS - this re-classifies three of the five remaining hunks and is the lead for the next lane: the 0x00FFFFFF mask pseudo (FIELD_PRIM_WORD_MASK - needed in the guard chain's two branch delay slots, at the loop-3 exit and three times in the tail) is allocated $a3 in retail and $t1 ($9) here, and nearly everything left follows from that ONE register choice. Hunk 2 is the same block with 'lui/ori a3' vs 'lui/ori t1' in the same slots; the whole tail differs only by which pseudo has which register (retail: a1 = hi/lo base of D_800B1E00 loaded FIRST, v1 = index chain, a2 = render context, a3 = mask, 'addu v1,v1,a1', 'lw a1,0(v1)'; ours: base folded into the index chain, context in a3, mask in t1). So the earlier note's '4 ordering swaps, all pre-regalloc' is wrong about these: they are one allocator decision, not statement order.
+// The loop-3 back-edge slot follows from it too. Pre-reorg cc1 output has 'bne $2,$0,$L186' followed by 'li $9,0x00ff0000'; reorg duplicated the target's 'move $5,$17' into the slot instead of moving that 'li $9' in, while retail moves the equivalent 'lui a3,0xff' down. So the slot fill is conditional on the mask's register (a3 is fillable there, $9 is not), NOT loop.c's copy decision - which is consistent with the goto-form measurement below that killed the loop.c theory.
+// Therefore: the next lane should attack the mask pseudo's register (force its first def into $a3 - e.g. reorder the two tail statements, or move the first use of the mask into a block where $9 is live), not loop-3 spellings; ten of those are measured. Still 358 vs 357 bytes, so nothing here can link.
 /*
 void func_80074108(void) {
     MATRIX matProj; // 0x10: projection matrix, t[2] holds the screen distance
@@ -1578,6 +1582,8 @@ void func_80074108(void) {
     SetGeomScreen(g_Scene.sceneScrZ);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80074108);
+
+
 
 
 
