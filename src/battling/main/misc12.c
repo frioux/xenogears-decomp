@@ -537,6 +537,19 @@ extern int g_SpuChannelMaskReload __asm__("g_SpuChannelMask");
 // and ours hoists the g_BattleDrawBuffers base into $a2 at the loop top where retail re-forms it
 // into $v1 between the two address computations.
 // ROUND 661 redo (park lane): re-measured the round-641 body as 98.14% / 808 bytes / 202 insns against retail's 816 / 204, 52 differing lines - unchanged. One new measurement, and it closes the base-position residual: dropping the pBuf local and indexing g_BattleDrawBuffers at both sites (the round-457 two-array-site form of the count-gated hoist lever) DOES hit retail's exact 816 bytes / 204 insns, but at 94.98%, because loop.c still hoists the base - now into $s3, which pushes pWork to a fifth save ($s4 save/restore pair): the two instructions that replaced retail's dead preheader load. So the hoist is not declined at two sites in this loop and retail's in-body lui/addiu into $v1 cannot be spelled; keep the pBuf local. Remaining residuals are the three named register ties (retail's dead preheader lw, pWork/prevMask $s2/$s3 swapped, the divu's 60-constant and g_BattleDebugFlags test mirroring retail's $v0 into $a0).
+// ROUND 693 re-measure (park lane): unchanged at 98.14% / 808 bytes / 202 insns against retail's 816 / 204.
+// One new measurement on the dead preheader load, the 8 bytes that keep this body from linking: SEEDING
+// prevMask in the preheader (`prevMask = g_SpuChannelMask;` after BattleCreateWorkBlock) DOES reach retail's
+// exact 816 bytes / 204 insns, but at 97.52% (a 34-line diff instead of 52), because the seed load goes into
+// prevMask's own callee-saved register ($s2 here) and is LIVE, so retail's dead `lui v0 / lw v0` is still
+// not produced and the pWork/prevMask $s2/$s3 tie and the 60/flags $a0/$v0 tie both stay swapped. It also
+// removes the uninitialised read the parked body relies on, so it is the more honest body but the worse one;
+// kept the 98.14% body. Confirms round 641's conclusion from a second direction: the only way to the 8 bytes
+// is a dead read of g_SpuChannelMask that cc1 will not delete, and every such spelling (volatile alias,
+// pointer local, seed) either costs a third instruction for the address or forces a live callee-saved value.
+// Also screened this round on the round-693 body: gcc-2.6.0-psx -O2 -G0 scores 98.14, identical to the unit's
+// own flags, so this function is not a preset-split candidate (round 610 measured the same identity on the
+// older 96.84% body, and cdk -G0 was already 47.91). The 8 bytes are a source wall, not a compiler one.
 /*
 void func_80088E90(void) {
     DISPENV disp;
@@ -599,7 +612,8 @@ void func_80088E90(void) {
         PutDispEnv(pBuf = &disp);
         DrawOTagEnv(g_BattleRootOrderingTable, &g_BattleDrawSlot->drawEnv);
     }
-}*/
+}
+*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088E90);
 
 void* BattleLoadArchiveEntry(s32 entryIndex) {
