@@ -200,6 +200,7 @@ void BattleExpandSlotRects(void) {
 // ROUND 658 re-measure: 89.25% again, retail's EXACT 452 bytes / 113 insns, first run under the unit's gcc-2.6.0, body unchanged from rounds 446/471/485/551/595 - every note below stands (not schedulers, not -O3/-G0/2.7.2/2.7.2-cdk, not statement order, and the 5th parameter is a scalar per the caller).
 // NEW STRUCTURAL READING THIS ROUND, from the .s alone, which explains why no source spelling moved it: retail's two later parameter copies are NOT in the entry block at all. Its entry block ends at the 'beqz s2,.L8008FCD0' with 'addu s5,a2,zero' in the DELAY SLOT, and 'addu s0,a3,zero' is the first insn of the fall-through block (0x8008FC64, immediately before the loop head at .L8008FC68 with 'ori a0,zero,0x65'). A delay slot filled from the fall-through IS a cross-block move (reorg fill_slots_from_thread), so retail's RTL had arg2's copy and arg3's copy AFTER the branch, while our build has all four copies in the entry block (per the entry-order diff: ours is lbu s2, move s3, move s4, move s5, move s0, move s1, sw ra, beqz; retail is move s1, move s3, move s4, sw ra, sw s5, sw s2, sw s0, store, lbu, beqz). So the residual is PARM-COPY PLACEMENT per basic block, which neither a statement order nor a do-while barrier can produce (the barrier would have to sit between the parm copies and the branch, and the copies are emitted before the body RTL exists).
 // Do not re-brief the measured-dead list: s32/u8 count locals (88.84/456, adds move s2,v1), arg3+=8 in the for-increment (identical), i=0 statement order (identical 89.25/21 lines/113), -fno-schedule-insns and explicitly ENABLED schedulers (byte-identical), the {2.6.0,2.7.2,2.7.2-cdk} x {-O2,-O3} x {-G8,-G0} grid (our entry order in every combination that keeps retail's callee-saved set).
+// ROUND 678 re-measure: 89.25% again, retail's EXACT 452 bytes, 21 differing lines = the entry block only, first run under the unit's gcc-2.6.0, body unchanged (all notes below stand; not schedulers, not -O3/-G0/2.7.2/2.7.2-cdk, not statement order, 5th parm is a scalar per the matched caller). THIS ROUND's full entry diff, for whoever picks it up: ours = 'subu sp' / 'sw s2' / 'lbu s2,0x60(sp)' / state load / s3,s4,s5,s0 copies / 'sw s1'+'move s1,zero' / 'sw ra' / beqz with the count store IN the delay slot; retail = state load / 'subu sp' / saves+copies s1,s3,s4 / 'sw ra' / 'sw s5' / 'sw s2' / 'sw s0' / count store / 'lbu s2,0x60(sp)' / maspsx nop / beqz with 'move s5,a2' in the slot and 'move s0,a3' as the preheader's first insn. So the single cause is assign_parms' EAGER load of the 5th (stack) parm at BB_HEAD, which pushes the state load below the frame adjust and pulls the a2/a3 copies into the entry block; retail's compiler defers that load to the pre-loop guard at the end of the entry block. Same evidence the round-471 note drew from the matched neighbour BattleDrawColumnSpriteCells (no incoming stack arg -> it DOES hoist the state load above the frame adjust). Dead and measured, do not retry: u8/s32 count locals (88.84/456), offset/i=0 statement orders (identical), -fno-schedule-insns and schedulers enabled (byte-identical), the {2.6.0,2.7.2,2.7.2-cdk} x {-O2,-O3} x {-G8,-G0} grid (our entry order whenever retail's callee-saved set is kept).\n
 /*
 void func_8008FC1C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u8 arg4) {
     s32 i;
@@ -223,6 +224,8 @@ void func_8008FC1C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u8 arg4) {
     g_BattleDisplayState->menuColumnPending = 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8008FC1C);
+
+
 
 
 
@@ -411,6 +414,7 @@ next:
 // ROUND 658 re-measure: 98.70% again, 400 bytes / 100 insns = retail's EXACT size, unit gcc-2.6.0 -O2 -G8, first run, body unchanged. The residual is still ONE thing: the palette block's {prim, product, work} triple is allocated one register-step over (retail prim=+v0, product=+v1, work=+v0; ours prim=+v1, product=+v0, work=+v1), 30 register-name lines and nothing else.
 // NEW THIS ROUND, the reason no spelling can reach it: the two builds' RTL is IDENTICAL - same insn stream, same size, same frame, same saved set, and both arms/join emit the maspsx macro form (2 insns) rather than an la (3), so the only difference is WHICH of the equal-priority qtys local-alloc processes first, and our cc1 processes the PRODUCT before the prim load while retail's processes the prim first. That order is the qsort tie order over qty_compare_1 (all four block-1 qtys tie on floor_log2(refs)*2/3, quoted from round 432's -dl), i.e. an implementation detail of the sort, not a source shape: the product cannot be created before the value it multiplies, so the one knob the an-exact-refs-and-live-tie lever names is structurally unavailable here.
 // Measured dead across rounds (do not retry): u8*+0x14E spelling (=98.70, pre-446 body), typed [prim+8].clut (=98.70, this body), base-first index '[8 + prim]' (no change), u16 pal local per arm (85.09 / 94 insns, kills the arm merge), per-arm ofs local (91.35 / 104), function-scope prim pointer, POLY_FT4*+subscript, statement/declaration order, volatile store, -O3, -G0, 2.7.2, 2.7.2-cdk (9 callee-saved), 1618-iteration permuter base=130 best=130.
+// ROUND 678 re-measure: 98.70%, 400 bytes / 100 insns = retail's exact size, unit gcc-2.6.0 -O2 -G8, body unchanged, first run. Residual = the palette block's `{prim, product, work}` triple one register-step over (retail prim=$v0 product=$v1 work=$v0, ours prim=$v1 product=$v0 work=$v1), 30 register-name lines and nothing else. NEW THIS ROUND, the preset question closed with numbers: try_flags on this body scores 55.79 under gcc-2.7.2-cdk and 81.95 under gcc-2.7.2 against 98.70 under the unit's 2.6.0, so no compiler in the repo hands the pair out retail's way. Every spelling the earlier notes list stays dead (u8*+0x14E, typed [prim+8].clut, base-first [8+prim], u16 pal per arm, per-arm ofs local, function-scope prim pointer, POLY_FT4*+subscript, statement/declaration order, volatile, -O3, -G0, 1618-iteration permuter base=130 best=130).\n
 /*
 void func_80090310(u8 arg0, u8 arg1) {
     s32 index;
@@ -433,6 +437,8 @@ void func_80090310(u8 arg0, u8 arg1) {
     BattleSetPolyFT4RectH13((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims + (g_BattlePrimStartIndex[0] + 10), 0x84, 0x33, (index % 2 << 6 | vofs) & 0xD0, v & 0xFF, 0x10);
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_80090310);
+
+
 
 
 
