@@ -877,6 +877,31 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pLightMatrix, MATRIX* pViewMat
    check_bin.sh battle, not diff_func. */
 
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A0838);
+// Round 678: un-parked and re-measured the R658 body below: it still reads 98.25% / 4888
+// bytes / 1221 insns against retail's 4888 / 1222, so the R658 numbers are not stale. No
+// new match. Three facts pinned this round, all from retail's `.s`, that narrow the one
+// residual further than the notes above:
+// 1. WHICH SITES NEED $s6. All ten `addu $s6,$s0` copies feed a block that reaches the
+//    same object through BOTH registers: the MOVE_BASE arm's trailing curFrame block
+//    (`.L800A0F1C: lh $v0,0x10($s6)`, there because maxStep has taken $s0); the
+//    LOOPED-ACCUMULATE `targetX/Y/Z = 0` triple (`sh $zero,0xA/0xC/0xE($s6)` three
+//    instructions after the same block does `sh $v0,0x10($s0)`, .L800A0FE0); and the SCALE
+//    STEP arm's lerp, where the whole `.L800A1970` block reads 0x4/0x6/0x8 through $s6 while
+//    its exit delay slot stores `sh $zero,0x10($s0)`. The rest of the function, including
+//    the merged tail at .L800A0F48, reads pObject straight out of $s0. So the copies are
+//    cross-jump's price for merging those three blocks, not a source-level second pointer.
+// 2. THE REGISTER THE COPIES TARGET IS `result` HERE. Retail keeps `result` in $s5
+//    (`addu $s5,$zero,$zero` in the prologue, `addu $v0,$s5,$zero` in the epilogue) and
+//    spends $s6 on the second pObject allocno; this body puts `result` in $s6, so the
+//    conflict is pObject-copy vs `result` for $s6 as much as maxStep vs pObject for $s0.
+// 3. THE STACK SLOTS ARE THE SAME SIX, only their occupants differ. Retail's 0x30(sp) is
+//    `pJoint`'s spill (the prologue's `sw $a1,0x30` is pJoint = pSkeleton, and the back
+//    edge does `lw $t3,0x30(sp)` / `addiu $t3,0x7C` / `sw $t3,0x30(sp)`), not an incoming
+//    arg home; pSkeleton itself has no home. Both bodies use {0x28 pPool, 0x30, 0x38
+//    objectType, 0x40, 0x48 i, 0x50 numChildren} and differ only in which of {pJoint,
+//    objectType, scale} takes 0x30/0x38/0x40. So the whole frame difference is the 8 unused
+//    bytes between our spills (top 0x54) and the saves, which start at 0x88 here and 0x90 in
+//    retail - R643 already measured that no dead local reaches that (it shifts every slot).
 // Round 658: NEW BEST 98.25% / 4888 bytes / 1221 insns (retail 4888 / 1222; was 97.43%).
 // The one measured gain: the SCALE channel's tail does NOT re-read `pObject->opcode`.
 // Retail caches the masked value at the channel entry and reuses it in the tail:
