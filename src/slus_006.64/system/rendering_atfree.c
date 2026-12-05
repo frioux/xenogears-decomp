@@ -1192,6 +1192,7 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     s32 height;
     s32 texX;
     s32 texXPrev;
+    s32 texWidth;
     s32 texY;
     s32 texHeight;
     s32 clip;
@@ -1299,7 +1300,7 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
             texHeight -= clip;
         }
         texX = pFrameData[i].texX;
-        width = pFrameData[i].width;
+        texWidth = pFrameData[i].width;
         if (pPrim->x3 < pPrim->x0) {
             texXPrev = texX - 1;
             if (texXPrev >= 0) {
@@ -1307,11 +1308,11 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
             } else {
                 texXPrev = 0;
                 texX = texXPrev;
-                width--;
+                texWidth--;
             }
         }
-        pPrim->u1 = texX + width;
-        pPrim->u3 = texX + width;
+        pPrim->u1 = texX + texWidth;
+        pPrim->u3 = texX + texWidth;
         pPrim->u0 = texX;
         pPrim->u2 = texX;
         pPrim->v0 = texY;
