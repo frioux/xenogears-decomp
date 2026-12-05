@@ -2615,7 +2615,7 @@ u_char func_801CC6D8(void) {
     MenuCardPrefix ownPrefix;
     u8 block[0x200];
     u8 headerBlock[0x200];
-    s32 ownCard;
+    u8 ownCard;
     s32 otherCard;
     u_char ready;
     u_char result;
@@ -2762,6 +2762,8 @@ u_char func_801CC6D8(void) {
                     recordIndex = g_Menu->menuUnk2->slotRecordIndexes[recordIndex];
                     strcat(ownPath, g_Menu->menuUnk2->records[recordIndex].ids);
                     retry = 3;
+                    recordIndex = g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot];
+                    recordIndex = g_Menu->menuUnk2->slotRecordIndexes[recordIndex];
                     strcat(otherPath, g_Menu->menuUnk2->records[recordIndex].ids);
                     strcat(pTempName, D_801C50B8);
                     while (1) {
