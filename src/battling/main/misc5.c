@@ -1335,6 +1335,22 @@ void BattleInitSpriteBuffers(void) {
 // (c) the two norm copies are merged ('lw v0,16(sp) / lw v1,24(sp) / sw / sw') where retail has load/nop/store pairs: -2 insns.
 // (d) still ONE induction register: mine anchors s1 at the slot base (x stored at 0(s1), y 2, z 4, life 6, vx 8, vz 9, vy 10) where retail keeps s7 = base for x and s1 = base+2 for y..vy. Round 662's probe says no field-access spelling of one pointer produces the +2 giv; the untried shape is a second SOURCE pointer 2 bytes into the entry.
 // Register allocation is off by one slot (retail pA in s6 / dy in s3 / i in fp vs this body s5 / s7 / s6) and follows from (a)-(d), not from the source.
+// Round 691: re-measured the parked body un-parked at 84.75% / 928 / 232 - the note above is NOT stale - and
+// spent the round on the last untried spelling round 662 named for (d), a SECOND SOURCE POINTER 2 bytes into the
+// entry. Result: it is not a source pointer, it is loop.c's own derived-giv offset, and gcc's choice on this field
+// set is always base+4. Two bodies measured, neither better than the park:
+//   1. the plain pointer walk with this body's field types and the round-671 statement order/negation fixes:
+//      84.63% / 952 bytes / 238 insns (retail 940 / 235) - the walk does not even reproduce the 940 / 235 that
+//      round 638 saw, because the /7 sign-correction residual (b) and the merged norm copies (c) came back with it.
+//   2. the same walk with the y..vy group reached through a typed view of the entry starting at &pSlot->y
+//      (`BattleSpriteMotion *pMotion = (BattleSpriteMotion *)&pSlot->y;`, offsets 0..8): the derived giv STILL
+//      lands at base+4 (`addiu s1,s3,4`, life read as `lh 2(s1)`, x at -4(s1)), so a +2 source pointer does not
+//      shift it; the extra live pointer costs a saved register (frame 0x70 against retail's 0x68) and spills the
+//      hoisted dy/2 to sp+0x40. Percentage not read (reverted on the frame alone).
+// So (d) is closed for every spelling: no source form makes gcc anchor a giv at +2 here, and the walk form cannot
+// keep dy/2 in the loop once it has the extra register. The park stands at 84.75%; what is left is (b) - gcc folds
+// the `q = spread - (len2 >> 31)` correction into the preheader AND leaves a copy in the loop, two insns retail
+// does not spend - and (c), the merged `norm.vx`/`norm.vz` copy pair.
 /*
 void func_8007DC74(VECTOR *pA, VECTOR *pB) {
     VECTOR vec;
