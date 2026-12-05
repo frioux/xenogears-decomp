@@ -121,7 +121,7 @@ u8 BattleByteRegCopyToMatchedSlot(BattleCommand **p, u8 index, u8 arg2) {
     u8 ret = arg2;
     u8 value = BattleFindFirstFlagTableMatch(g_BattleSlotRegs[index].wordRegs[(*p)->operand3]);
 
-    if (value < 3) {
+    if (value < MAX_PARTY_MEMBERS) {
         g_BattleCommandArgs[0].opcode = 0x20;
         ret = arg2 + 1;
     } else {
@@ -140,7 +140,7 @@ u8 BattleWordRegCopyToMatchedSlot(BattleCommand **p, u8 index, u8 arg2) {
     u8 ret = arg2;
     u8 value = BattleFindFirstFlagTableMatch(pField[(*p)->operand3]);
 
-    if (value < 3) {
+    if (value < MAX_PARTY_MEMBERS) {
         g_BattleCommandArgs[0].opcode = 0x20;
         ret = arg2 + 1;
     } else {
@@ -165,7 +165,7 @@ u8 BattleSlotArgsStoreDwordFromReg(BattleCommand **p, u8 index, u8 arg2) {
     u8 ret = arg2;
     u8 value = BattleFindFirstFlagTableMatch(g_BattleSlotRegs[index].wordRegs[(*p)->operand3]);
 
-    if (value < 3) {
+    if (value < MAX_PARTY_MEMBERS) {
         g_BattleCommandArgs[0].opcode = 0x20;
         ret = arg2 + 1;
     } else if ((*p)->operand2 == 0) {
@@ -240,26 +240,26 @@ void BattleClearWordRegs(u8 index) {
     }
 }
 void BattleSlotStoreWord0(BattleCommand **p, u8 index) {
-    s32 slot = index + 3;
+    s32 slot = index + MAX_PARTY_MEMBERS;
     s32 hi = (*p)->operand2 << 8;
 
     g_BattleSlotFileCount[slot].unk4C = (*p)->operand1 | hi;
 }
 void BattleSlotStoreWord7A(BattleCommand **p, u8 index) {
     u32 value = (*p)->operand1 | ((*p)->operand2 << 8);
-    s32 slot = index + 3;
+    s32 slot = index + MAX_PARTY_MEMBERS;
 
     g_BattleSlotFileCount[slot].unk56 = value;
 }
 void BattleSlotStoreWordHighBytes(BattleCommand **p, u8 index) {
-    s32 slot = index + 3;
+    s32 slot = index + MAX_PARTY_MEMBERS;
 
     g_BattleSlotFileCount[slot].unk55 = (*p)->operand1;
     g_BattleSlotFileCount[slot].unk53 = (*p)->operand2;
     g_BattleSlotFileCount[slot].unk51 = (*p)->operand3;
 }
 void BattleSlotStoreWordLowBytes(BattleCommand **p, u8 index) {
-    s32 slot = index + 3;
+    s32 slot = index + MAX_PARTY_MEMBERS;
 
     g_BattleSlotFileCount[slot].unk54 = (*p)->operand1;
     g_BattleSlotFileCount[slot].unk52 = (*p)->operand2;
@@ -287,13 +287,13 @@ void BattleWordRegSetRandomRange(BattleCommand **p, u8 index) {
 // The second copy of the row pointer is load-bearing (retail re-forms it in
 // the store path; one variable leaves it in a1 and costs the frame).
 void BattlePickRandomFreeCharSlot(BattleCommand **p, u8 index) {
-    u8 buf[3];
+    u8 buf[MAX_PARTY_MEMBERS];
     u16 *pField = (u16 *)(g_BattleSlotWordRegs + index * 0x40);
 
     buf[0] = buf[1] = buf[2] = 0;
     pField[(*p)->operand1] = 0;
     while ((buf[0] & buf[1] & buf[2]) == 0) {
-        s32 slot = GameRandomByteRange(0, 2);
+        s32 slot = GameRandomByteRange(0, MAX_PARTY_MEMBERS - 1);
         u8 idx = slot;
         u8 tried = buf[idx];
         u16 *pLoopField = (u16 *)(g_BattleSlotWordRegs + index * 0x40);
@@ -316,17 +316,17 @@ void BattlePickRandomFreeCharSlot(BattleCommand **p, u8 index) {
 // the mem address.
 // screened: cdk 77.76% and 2.6.0 76.81% against 76.81% Default - not close.
 void BattlePickFreeCharSlotWithSameTag(BattleCommand **p, u8 index) {
-    u8 buf[3];
+    u8 buf[MAX_PARTY_MEMBERS];
 
     buf[0] = buf[1] = buf[2] = 0;
     g_BattleSlotRegs[index].wordRegs[(*p)->operand1] = 0;
     while ((buf[0] & buf[1] & buf[2]) == 0) {
-        s32 slot = GameRandomByteRange(0, 2);
+        s32 slot = GameRandomByteRange(0, MAX_PARTY_MEMBERS - 1);
         u8 idx = slot;
 
         if (buf[idx] == 0) {
             if (BattleSlotFlagsC002ClearRecordIdle(idx, (*p)->operand2) != 0
-                && g_BattleSlotRecords[index + 3].tag == g_BattleSlotRecords[idx].tag
+                && g_BattleSlotRecords[index + MAX_PARTY_MEMBERS].tag == g_BattleSlotRecords[idx].tag
                 && g_BattleSlotFlags[idx].inUse == 0) {
                 g_BattleSlotRegs[index].wordRegs[(*p)->operand1] = BattleSlotBitMask(idx);
                 break;
@@ -344,17 +344,17 @@ void BattlePickFreeCharSlotWithSameTag(BattleCommand **p, u8 index) {
 // screened: 2.6.0 gives 72.75% vs 65.42% Default, still far off; cdk 65.48%.
 void BattlePickFreeActorSlotWithSameTag(BattleCommand **p, u8 index) {
     u8 buf[8];
-    s32 i = 3;
+    s32 i = MAX_PARTY_MEMBERS;
     s32 count = 0;
     s32 lastIndex;
     u16 *pField = g_BattleSlotRegs[index].wordRegs;
 
     pField[(*p)->operand1] = 0;
-    for (; i < 0xB; i++) {
+    for (; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         u8 idx = i;
 
         if (BattleSlotFlagsC002ClearRecordIdle(idx, (*p)->operand2) != 0
-            && g_BattleSlotRecords[index + 3].tag == g_BattleSlotRecords[i].tag
+            && g_BattleSlotRecords[index + MAX_PARTY_MEMBERS].tag == g_BattleSlotRecords[i].tag
             && g_BattleSlotFlags[i].inUse == 0) {
             buf[count++] = idx;
         }
