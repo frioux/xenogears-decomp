@@ -2,6 +2,26 @@
 #include "main/game.h"
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
+#include "system/controller.h"
+
+// an angle is a 4096-step turn counter. Owned by misc8_b.c (identical value); this unit does
+// not include it. WorldMapFindStepDirection walks the whole turn in these steps looking for a
+// facing the slot can step in.
+#define WORLD_MAP_ANGLE_FULL_TURN 0x1000
+#define WORLD_MAP_ANGLE_SEARCH_STEP 0x100
+
+// the two ramp counters (unk58, unk5C) climb and fall by this much per frame and stop at
+// WORLD_MAP_ROT_RAMP_MAX; they are the per-frame steps added to the YXZ group rotation
+#define WORLD_MAP_ROT_RAMP_STEP 4
+#define WORLD_MAP_ROT_RAMP_MAX 0x80
+// the slot command that starts the climb and the one that starts the fall, and the states
+// the ramp runs through: rest -> rise (both counters climb) -> raised, rest <- fall <- raised
+#define WORLD_MAP_ROT_RAMP_COMMAND_RAISE 9
+#define WORLD_MAP_ROT_RAMP_COMMAND_LOWER 10
+#define WORLD_MAP_ROT_RAMP_STATE_REST 0
+#define WORLD_MAP_ROT_RAMP_STATE_RISE 1
+#define WORLD_MAP_ROT_RAMP_STATE_FALL 2
+#define WORLD_MAP_ROT_RAMP_STATE_RAISED 3
 
 extern s32 func_80095414(s32 *pPos, s32 *pRot, s32 *pOut, s32 nSpeed, s32 nMode);
 extern void WorldMapSetSpriteSetParent(int, int);
@@ -157,7 +177,7 @@ s32 WorldMapFindStepDirection(s32 *pPos, s32 *pDir, s32 nSpeed) {
     s32 out[4];
     s32 rot[4];
 
-    for (nAngle = 0; nAngle < 0x1000; nAngle += 0x100) {
+    for (nAngle = 0; nAngle < WORLD_MAP_ANGLE_FULL_TURN; nAngle += WORLD_MAP_ANGLE_SEARCH_STEP) {
         rot[0] = rcos(nAngle);
         rot[2] = -rsin(nAngle);
         if (func_80095414(pPos, rot, out, nSpeed, 2) == 1) {
@@ -1398,9 +1418,9 @@ s32 WorldMapModeInitActorRotation(s32 idx) {
     pPlayer->unk54 = 0x40;
     if (nMode < 8) {
         if (nMode >= 4) {
-            pPlayer->state = 3;
-            pPlayer->unk5C = 0x80;
-            pPlayer->unk58 = 0x80;
+            pPlayer->state = WORLD_MAP_ROT_RAMP_STATE_RAISED;
+            pPlayer->unk5C = WORLD_MAP_ROT_RAMP_MAX;
+            pPlayer->unk58 = WORLD_MAP_ROT_RAMP_MAX;
         }
     }
     return 1;
@@ -1412,11 +1432,6 @@ int WorldMapModeInitSpriteSets2And3(void) {
     return 1;
 }
 
-// the two ramp counters (unk58, unk5C) climb and fall by this much per frame and stop at
-// WORLD_MAP_ROT_RAMP_MAX; they are the per-frame steps added to the YXZ group rotation
-#define WORLD_MAP_ROT_RAMP_STEP 4
-#define WORLD_MAP_ROT_RAMP_MAX 0x80
-
 s32 WorldMapUpdateSlotRotationRamp(s32 idx) {
     WorldMapPlayer *pPlayer;
     WorldMapRot *pRotA;
@@ -1427,19 +1442,19 @@ s32 WorldMapUpdateSlotRotationRamp(s32 idx) {
     pPlayer = g_WorldMapSlots + idx;
     pRotA = &g_WorldMapGroups->entry[2];
     pRotB = &g_WorldMapGroups->entry[3];
-    if (pPlayer->command == 9) {
+    if (pPlayer->command == WORLD_MAP_ROT_RAMP_COMMAND_RAISE) {
         pPlayer->command = 0;
-        pPlayer->state = 1;
-    } else if (pPlayer->command == 0xA) {
+        pPlayer->state = WORLD_MAP_ROT_RAMP_STATE_RISE;
+    } else if (pPlayer->command == WORLD_MAP_ROT_RAMP_COMMAND_LOWER) {
         pPlayer->command = 0;
-        pPlayer->state = 2;
+        pPlayer->state = WORLD_MAP_ROT_RAMP_STATE_FALL;
     }
     switch (pPlayer->state) {
-    case 0:
+    case WORLD_MAP_ROT_RAMP_STATE_REST:
         pPlayer->unk58 = 0;
         pPlayer->unk5C = 0;
         break;
-    case 1:
+    case WORLD_MAP_ROT_RAMP_STATE_RISE:
         pPlayer->unk58 += WORLD_MAP_ROT_RAMP_STEP;
         if (pPlayer->unk58 >= 0x11) {
             pPlayer->unk5C += WORLD_MAP_ROT_RAMP_STEP;
@@ -1451,10 +1466,10 @@ s32 WorldMapUpdateSlotRotationRamp(s32 idx) {
             pPlayer->unk5C = WORLD_MAP_ROT_RAMP_MAX;
         }
         if ((pPlayer->unk58 >= WORLD_MAP_ROT_RAMP_MAX) & (pPlayer->unk5C >= WORLD_MAP_ROT_RAMP_MAX)) {
-            pPlayer->state = 3;
+            pPlayer->state = WORLD_MAP_ROT_RAMP_STATE_RAISED;
         }
         break;
-    case 2:
+    case WORLD_MAP_ROT_RAMP_STATE_FALL:
         pPlayer->unk58 -= WORLD_MAP_ROT_RAMP_STEP;
         if (pPlayer->unk58 < 0x70) {
             pPlayer->unk5C -= WORLD_MAP_ROT_RAMP_STEP;
@@ -1466,7 +1481,7 @@ s32 WorldMapUpdateSlotRotationRamp(s32 idx) {
             pPlayer->unk5C = 0;
         }
         if ((pPlayer->unk58 == 0) & (pPlayer->unk5C == 0)) {
-            pPlayer->state = 0;
+            pPlayer->state = WORLD_MAP_ROT_RAMP_STATE_REST;
         }
         break;
     }
@@ -1487,7 +1502,7 @@ void WorldMapUpdateL2R2PressEdge(void) {
     s32 state;
 
     keys = g_WorldMapPad1Held;
-    if ((keys & 1) && (keys & 2)) {
+    if ((keys & CTRL_BTN_L2) && (keys & CTRL_BTN_R2)) {
         g_WorldMapL2R2Pressed = 1;
     } else {
         g_WorldMapL2R2Pressed = 0;
