@@ -47,7 +47,7 @@ void MenuBuildCharacterLabelsAndPortrait(MenuCharacter* pCharacter, u_char chara
                 0x1000);
         }
     }
-    func_8002675C(g_Menu->resources, localIndex + 0x14B, pCharacter->polysPortraitSmall,
+    func_8002675C(g_Menu->resources, localIndex + MENU_TEX_PORTRAIT_PARTY_MEMBER_1, pCharacter->polysPortraitSmall,
                   g_Menu->renderContext, pPositionsX[9], localIndex * 0x38 + ((s32*)arg4)[9], 0x1000);
     MenuInitializePolyFt4(&pCharacter->polys4B0[g_Menu->renderContext]);
     pCharacter->polys4B0[g_Menu->renderContext].tpage = GetTPage(0, 0, 0x180, 0);
@@ -233,7 +233,7 @@ void MenuRenderPointerCursors(void) {
     MenuPointerCursors* pCursors;
 
     if (g_Menu->pManager->shouldRenderCursors) {
-        for (i = 0; i < 4; i++) {
+        for (i = 0; i < MENU_MAX_NUM_CURSORS; i++) {
             pCursors = g_Menu->pCursors;
             if (pCursors->shouldRender[i]) {
                 // The prim address is summed in integer space, then added to the block:
@@ -623,16 +623,16 @@ void MenuAddCardSlotCellPrims(void) {
     long interpolated;
     long flag;
 
-    if (g_Menu->cardSlotState != 2) {
+    if (g_Menu->cardSlotState != MENU_CARD_SLOT_STATE_READY) {
         return;
     }
     character = g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]];
-    for (i = 0; i < 0x20; i++) {
+    for (i = 0; i < MENU_CARD_COUNT * MENU_CARD_RECORD_COUNT; i++) {
         u8 valid = 1;
         if (character != g_Menu->menuUnk2->slotRecordIndexes[i]) {
             continue;
         }
-        if (character == 0xFF) {
+        if (character == MENU_SLOT_NONE) {
             valid = i == g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot];
         }
         if (!valid) {
@@ -755,7 +755,7 @@ void MenuRenderCardSlotPrims(void) {
             pData = g_Menu->menuUnk2;
             if (pData->cardStatus[i] && g_Menu->pManager->isPanelActive[5]) {
                 useAlt = 1;
-                if (g_Menu->pManager->shouldRenderCursors && i == g_MenuCardSlotOrder[pData->selectedSlot] / 16) {
+                if (g_Menu->pManager->shouldRenderCursors && i == g_MenuCardSlotOrder[pData->selectedSlot] / MENU_CARD_RECORD_COUNT) {
                     useAlt = 0;
                 }
                 if (useAlt) {
@@ -806,18 +806,18 @@ void MenuDrawCardSlotCellLines(void) {
         return;
     }
     character = g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]];
-    for (i = 0; i < 0x20; i++) {
+    for (i = 0; i < MENU_CARD_COUNT * MENU_CARD_RECORD_COUNT; i++) {
         pBlock = (MenuCellPrimBlock*)g_Menu->pCellPrimBlocks[i];
-        if (!g_Menu->menuUnk2->cardStatus[i / 16]) {
+        if (!g_Menu->menuUnk2->cardStatus[i / MENU_CARD_RECORD_COUNT]) {
             continue;
         }
         if (i / 16 * 16 == i - 15) {
             continue;
         }
         valid = 0;
-        if (character == g_Menu->menuUnk2->slotRecordIndexes[i] && g_Menu->cardSlotState == 2) {
+        if (character == g_Menu->menuUnk2->slotRecordIndexes[i] && g_Menu->cardSlotState == MENU_CARD_SLOT_STATE_READY) {
             valid = 1;
-            if (character == 0xFF) {
+            if (character == MENU_SLOT_NONE) {
                 valid = i == g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot];
             }
         }
