@@ -3922,6 +3922,36 @@ typedef struct {
 // Preset screened on this body: gcc-2.7.2 70.58, gcc-2.7.2-cdk 68.48, -O3 compile-failed
 // against the unit preset's 71.13 - not a preset question.
 // NOT a statement shape: the source this body needs is not yet found.
+// Round 681 re-measured from the un-parked body under the unit preset: 565 of retail's 569
+// instructions, 2260 of 2276 bytes, objdiff 71.13 - identical to rounds 554/603/638/660/668,
+// so nothing above needs re-checking. What this round added is the compiled .s read against
+// retail's, which names the residual exactly rather than as 'four instructions':
+// - this body's j-loop latch is
+//     addiu v1,v1,1 / addiu s6,s6,1 / addu a2,a2,t3 / addiu s7,s7,1 / slt / bnez /
+//     addu a1,a1,t3   (t3 = rowStep after `andi t3,a0,0xffff`)
+//   i.e. exactly the two strength-reduced givs (`rowStep*j` -> a2, `rowStep*(j+1)` -> a1;
+//   a1 is `texY + rowStep*(j+1)` and a2 `texY + rowStep*j`, offset by texY in the preheader).
+//   Retail's latch has no addu with rowStep at all, only `addu s0,v1,zero` (j = j+1) and
+//   `addiu s6,s6,1`, and all four segment-loop mult/mflo pairs are present (`mult a1,s0` and
+//   `mult a1,v0` in the first k loop, `mult s4,s0` and `mult s4,v1` in the second, each with its
+//   mflo). So the 4-instruction gap is not allocation: it is loop.c strength-reducing a loop
+//   retail did not reduce, at the cost of two adds, and the register maps above follow from it.
+// - Also visible: retail's second k loop reuses `addiu v1,s0,1` (the `j + 1` of that loop's
+//   stores) AS the loop increment (`addu s0,v1,zero`), which confirms both that the source has
+//   `j + 1` in the second group of stores and that the increment is a plain j++.
+// LEAD FOR THE NEXT ATTEMPT (untested, and the first mechanism-level lead that fits both halves
+// of the contradiction): loop.c's move_movables AND strength_reduce both consult per-loop
+// register availability before moving or reducing a giv. Retail's j loop has all ten call-saved
+// registers spoken for (s0 j, s1/s4 poly cursors, s2 k, s3 texY+rowStep*j, s5 pSeg+4, s6 u,
+// s7 pSeg, fp texX+uStart) plus a1/a2/a3/t0..t6 spilled around every SetPolyGT3, so there is no
+// free saved register for a reduced giv - while this body spills pEntry and rowBase and dedicates
+// two saved registers to the givs. Increasing the j loop's live values (or keeping pEntry and
+// rowBase in saved registers the way retail does) is the one source-side lever left that could
+// make loop.c decline the reduction while keeping the hoists retail does have. The goto-loop
+// experiment below fails because it removes the hoists, not because the idea is wrong.
+// Nothing else was tried this round: no spelling of the mults themselves is left (u16 j,
+// s16/s32 rowStep and a named product local all contradict retail's `slt` test, `sh` home and
+// `mult a1,s0` operand order), and the function is far below the 99% permuter exception.
 /*
 void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
     s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0, u8 green0,
@@ -4114,6 +4144,7 @@ void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s
     }
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E1A14);
+
 
 
 
