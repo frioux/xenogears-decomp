@@ -1425,6 +1425,30 @@ extern u_short g_FieldP1ButtonsReleased;
 // Round 587 measured, both new: naming the addPrim argument alone (u_long* pDrawMode used by addPrim, the masked value still written as its own full address expression) is 92.55 / 1424 / 356 - the named local makes gcc coalesce the address pseudo with the masked value, so six instructions vanish (same failure as the round-531 (a) variant which also reused it for the mask); and hoisting the masked value into a u_long primAddr local assigned AFTER the addPrim line is BYTE-IDENTICAL to this body (95.91 / 1452 / 363), so the store order does not decide the register.
 // Diagnosis unchanged: this is the local allocator handing $a2 to the i copy instead of to the prim address. Giving the prim address a2 would free $t0 for the mask and close the whole function; the round-531 (b) variant (primAddr local assigned BEFORE addPrim) does reach retail's exact 1448 / 362 but hoists ctx*12 into the bnez delay slot (92.72).
 // PARKED 95.91% (round 661 re-measured; unchanged from 531/587): 1452 bytes against retail's 1448, 363 insns against 362, frame 0x58. Residual is ONE allocator decision in the ORDER loop's draw block, both halves measured apart this round: THIS body keeps the prim address in $t0 and the i copy in $a2, so $t1 carries the 0xff000000 mask AND the base re-form and the mask is re-materialised (lui t1,0xff00 twice, +1 insn / +4 bytes). NEW measurement: putting 'primAddr = (u_long)&g_FieldTextBoxes[i].drawModes[ctx] & 0xFFFFFF;' before addPrim in the ORDER LOOP ONLY (first loop left inline) is 96.14 / 1440 bytes / 360 insns - it buys the single mask load retail has, but cse then keeps the fresh 'lui/addiu g_FieldTextBoxes' in one register across both chains where retail re-forms it twice, so it is 8 bytes SHORT and cannot link. Retail needs BOTH: one mask materialisation (variant (b), order loop only) and TWO base re-forms (this body), i.e. exactly one free caller-saved register more than either spelling gives. Variant (b) in both loops is 92.72 / 1448 / 362 (exact size, but ctx*12 hoists into the bnez slot at .L800801E0). Permuter: two runs from this body (3 min 1267 iters, 4 min 1557 iters) both PERMUTER_NONE, so do not re-run below 99%.
+// PARKED 95.91% (round 689 re-measured LIVE, unchanged from 531/587/661): 1452 bytes
+// against retail 1448, 363 insns against 362, frame 0x58. Round 689 read the two
+// draw blocks against retail instruction by instruction and pinned what is left,
+// which is not a missing value: the ADDRESS TREE IS ALREADY RETAIL-S - the p chain
+// is index-first then base (addu p,s0,ctx12 / addu p,p,base) and the masked chain
+// is base-first then index in both compiles, and ctx*12 is computed once per block
+// in both. What differs is exactly (1) one allocator hand-out: retail keeps the p
+// pointer in a2 (the register the late move a2,s2 for func_8007E1C0 arg 3 takes)
+// and the 0xff000000 mask in t0, ours keeps p in t0 and the i copy in a2 from the
+// top of the block, so the mask is materialised twice (lui t1,0xff00 x2, the one
+// surplus instruction); (2) three schedule moves inside the same block: retail
+// masks the address before the tag load and stores before the second lw ot, ours
+// sinks the store below the masked chain and hoists the arg copies. Both blocks
+// carry the identical residual, so one source spelling would close both.
+// Round 689 preset screens (new): this unit does not compile under
+// gcc-2.7.2-cdk-psx or gcc-2.6.0-psx at all (try_flags.sh prints compile-failed for
+// func_8008004C under both), so the hand-out is not a preset question here.
+// Do not re-spend on these, all measured (531/587/661/689): pDrawMode for the
+// addPrim argument 92.55 (locally coalesces with the masked value, 6 insns lost);
+// primAddr local before addPrim 92.72 / 1448 / 362 - RETAIL-S EXACT SIZE, fails only
+// because loop.c then hoists ctx*12 out of the draw block into the bnez delay slot
+// at the loop head; primAddr assigned after the addPrim line BYTE-IDENTICAL to this
+// body; primAddr in the ORDER loop only 96.14 / 1440 / 360 (8 bytes short); pBuffer
+// and pString variants 89-92; permuter twice (1267 and 1557 iters) PERMUTER_NONE.
 /*
 void func_8008004C(u_long* pOt, int ctx) {
     s32 order[4];
@@ -1528,6 +1552,8 @@ void func_8008004C(u_long* pOt, int ctx) {
     addPrim(pOt, (u_long*)&D_800B1DF4[g_FieldCurRenderContextIndex][0]);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8008004C);
+
+
 
 
 
