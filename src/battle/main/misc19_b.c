@@ -244,7 +244,11 @@ void BattleInitItemInventoryAndConditionMasks(void) {
 // the mflo destinations are reload scratch under 2.7.2. permute.sh cannot
 // help this body: its randomizer rejects it before the first candidate ("conversion to
 // non-scalar type requested" from the randomized base), while the parked base.c compiles
-// clean under the unit's own cc1, so the casts are what the randomizer chokes on.
+// clean under the unit's own cc1. Round 695: that is the permuter's own cpp, not the casts -
+// its preprocessed temp is 2489 lines where plain `cpp` on the same base.c gives 2241, so the
+// base never reaches cc1. Also measured in round 695: an explicit `u32 offset = i * sizeof(...)`
+// local in the loop is byte-identical (97.74 / 536 / 134), and 2.7.2-cdk with -G0 compiles this
+// body and scores 91.12.
 /*
 void func_8009B46C(u16* arg0) {
     u8 count = 0;
@@ -306,6 +310,8 @@ void func_8009B46C(u16* arg0) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc19_b", func_8009B46C);
+
+
 
 
 
