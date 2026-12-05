@@ -14,6 +14,10 @@
 // which are the ones the slot register file is indexed from 0 for.
 #define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS)
 
+// The one script opcode BattleExecScriptOpcode has no handler for: it only marks the script, which
+// BattleScriptScanForOpcode62 (misc4.c) scans for.
+#define BATTLE_SCRIPT_OPCODE_MARKER 0x62
+
 // The per-slot battle register file (g_BattleSlotRegs[slot]): the dword, word and
 // byte registers the script's comparison ops test against, indexed by the
 // operand byte that follows the opcode.
@@ -596,7 +600,7 @@ s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, s32 row) {
     case 0x61:
         BattlePickPartySlotFromOperatorWordWithFlagTag1(ppCommand, slot);
         break;
-    case 0x62: // no handler: opcode 0x62 only marks the script (BattleScriptScanForOpcode62)
+    case BATTLE_SCRIPT_OPCODE_MARKER: // no handler: it only marks the script (BattleScriptScanForOpcode62)
         break;
     case 0x63:
         BattleSetSlotRecordByteAndRelease(ppCommand, slot);
