@@ -878,6 +878,11 @@ void BattleSetAnimTaskShort(s16 value) {
 // Older measured facts still valid: far branch is 'sra >> 14' not '/ 0x4000' and builds the scale in two statements (one line costs 4 insns); the RotTransPers radius keeps dx=sxy.vx*4 / dy=sxy.vy*4 as s32 locals; the three slot-walk pointer pairs are separate variables (loop 3 must not share with loops 1-2, but loops 1 and 2 may); there is NO pWork local - g_BattleStateWork is re-formed per loop; farScreen is declared and dead on purpose (its slot keeps the frame identical); preset confirmed right (2.6.0 74.63, -O3 57.54, -G8 does not compile); arm 2's second project is 'vertex.vy -= pSprite->height;' (compound) not one expression.
 // PARK 90.96% - 1604 bytes / 401 insns, BOTH IDENTICAL TO RETAIL (R692: up from 88.69, 227 differing lines, same size). NEW MEASURED FIX - KEEP IT: the two far/near arm tails now carry the sums in THREE s16 LOCALS (sumX/sumY/sumZ) declared beside minZ, assigned in each arm, and written to BOTH the groupA fields and the g_BattleAnimGroupStates stores from those locals. That let gcc cross-jump the whole arm tail: the near arm now ends 'j' into ONE shared subu/addu/subu block (retail's .L800BCA20) instead of duplicating the arithmetic, and the g[0] store reads a register instead of reloading the struct (88.69 -> 90.96). The dead 'groupA = total' stores retail has ARE reachable but cost the frame: writing groupA/groupB = total as six field stores ABOVE the sums is 91.69% at 1616 bytes / 404 insns (three insns over retail, so it can never link - total is then loaded twice, once for the sums and again for the group stores), so the three-instruction tail block is the one to keep. Rejected this round: s16 dx/dy in the RotTransPers radius (85.52% / 1652 bytes / 413 insns - the s16 product then needs its own sll 16/sra 16 per component, 12 insns, exactly what item 2 of the older note warned about).
 // RESIDUAL after R692, in size order: (a) the loop-1/loop-2 preheader and guard register permutation (a0/a1/t0/a3 against t0/t1/a1/a0 - identical instruction sequences, allocation only); (b) the lh-vs-lhu trio (retail lh 2/6/A(s0)' against lhu - the s32-staging lever measured 86.80 and the field is already s16, so a plain (s16) cast changes nothing); (c) the radius mult shape ((s16)(x*4) sll 18/sra 16 against sign_extend16(x)*4 sll 16/sra 14) with the s16 spelling now measured worse; (d) loop 3's preheader (this body bases the row pointer at +8, retail at +0: 'addiu s3,s4,8' / 'lbu -1(s3)' / 'lbu 0(s3)' against retail's 'addiu s3,v0,lo' / 'move s4,s3' / 'lbu 7(s3)' / 'lbu 8(s3)'); (e) the tail still reloads total for the groupB stores where retail reuses the sum loads' registers, and retail's g[0] store is symbol-relative ('sh a1,0(v0)' off a hoisted %hi) where this body forms the address first.
+// PARK 91.40% - 1604 bytes / 401 insns, BOTH IDENTICAL TO RETAIL (R702 lane: up from 90.96, 227 -> 221 differing lines, same size).
+// R702 NEW MEASURED FIX - KEEP IT: loop 3's three vertex reads are THROUGH THE WORD, not the halfword field: 'vertex.vx = *(s32 *)&pSprite->position.xFrac >> 16;' (likewise yFrac/zFrac). cc1 folds that to retail's 'lh v0,2(s0)' / 'lh v0,6(s0)' / 'lh v0,A(s0)'; the BattleFixed16Vector.xWhole halfword read emits 'lhu' and no cast fixes it. This is levers.md e-narrow-load-vs-shift-then-narrow, filed from battle/misc35 - now confirmed a second time. Residual (b) of the R692 note is CLOSED.
+// R702 MEASURED AND REJECTED: (1) s16 dx/dy in the RotTransPers radius = 88.27% / 1652 bytes / 413 insns, confirms the older rejection; (2) 'pRowC = (BattleSlotWorkRow *)pSlotWorkC;' and (3) swapping the pSlotWorkC/pRowC assignment order are BYTE-IDENTICAL to the stored body (91.40 / 1604 / 401 / 221 lines), so loop 3's 'addiu s3,s4,8' + 'lbu -1(s3)' base choice is giv rewriting, not source order.
+// RESIDUAL NOW, in size order: (a) the loop-1/loop-2 preheader register permutation (retail pRow=a0 / pSlotWork=a1 / 0x8C8C=t0 / 11=a3 against this body's t0/t1/a1/a0, identical instruction sequence, allocation only - the two constants outrank the two pointers here and outrank nothing in retail); (c) the radius mult shape ((s16)(x*4) via sll 18/sra 16 against sign_extend16(x)*4 via sll 16/sra 14) with the s16 spelling now measured worse for the third time; (d) loop 3's +8 row base in the preheader; (e) the tail: retail's shared block is 20 insns off six loads and carries retail's six DEAD groupA/groupB=total stores plus its g[4..6] stores on the same a2/a3/t0, while this body has no dead stores and reloads total three times for groupB - adding the dead stores costs 3 insns (1616/404, measured last round), so the tail cannot be closed without also removing the reloads, and groupA/groupB's addresses are taken (BattleBuildMatrixFromThreeVectors / ApplyMatrix) so gcc may not disambiguate them from total's stack slot.
+// Older measured facts still valid: far branch is 'sra >> 14' not '/ 0x4000' and builds the scale in two statements; dx=sxy.vx*4 / dy=sxy.vy*4 stay s32 locals; the three slot-walk pointer pairs are separate variables; there is NO pWork local; farScreen is declared and dead on purpose; the three sum locals (sumX/sumY/sumZ, s16) are what makes gcc cross-jump the two arm tails into retail's .L800BCA20 block; arm 2's second project is 'vertex.vy -= pSprite->height;' (compound); preset confirmed right (2.6.0 74.63, -O3 57.54, -G8 does not compile).
 /*
 void func_800BC460(u32 actorMask) {
     VECTOR total;
@@ -1014,9 +1019,9 @@ void func_800BC460(u32 actorMask) {
             pSpriteReach = pSlotWorkC + 0x8C8C;
             pSprite = *(BattleActorSprite **)pSpriteReach;
             if (pSprite != NULL) {
-                vertex.vx = pSprite->position.xWhole;
-                vertex.vy = pSprite->position.yWhole;
-                vertex.vz = pSprite->position.zWhole;
+                vertex.vx = *(s32 *)&pSprite->position.xFrac >> 16;
+                vertex.vy = *(s32 *)&pSprite->position.yFrac >> 16;
+                vertex.vz = *(s32 *)&pSprite->position.zFrac >> 16;
                 RotTransPers(&vertex, (long *)&sxy, &gteOut[0], &gteOut[1]);
                 sxy.vx -= 160;
                 sxy.vy -= 164;
@@ -1088,6 +1093,8 @@ void func_800BC460(u32 actorMask) {
     pGroupStates[2] = groupB.vz;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BC460);
+
+
 
 
 
