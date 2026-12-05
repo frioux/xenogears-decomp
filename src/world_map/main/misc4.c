@@ -374,6 +374,32 @@ s32 WorldMapResetActorSlotWithSound(s32 index) {
     p->stateTimer = 24;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
+// ROUND 675: 95.49 -> 99.06% (1060 bytes = retail's EXACT size, 265 insns, 76 -> 56 differing lines).
+//   NEW LEVER, and it is the round-615 one applied to a fence body: REPLACE THE EMPTY do{}while(0) BARRIER WITH A
+//   volatile STORE ON THE STATEMENT IT WAS PINNING. The barrier pins the store but ALSO blocks sched2's hoist of
+//   the following call's argument setup; the volatile cast pins the store the same way and lets the setup hoist.
+//   Three measured steps, each 1060 bytes / 265 insns:
+//     - entry, 'do{}while(0); p->unk54 = grid;' -> '*(volatile s32 *)&p->unk54 = grid;'  95.49 -> 95.49 (entry
+//       alone swaps one residual for another: grid now lands in retail's , the sw moves above the sll)
+//     - case 0, fence after 'p->state = p->state + 1;' -> '*(volatile u16 *)&p->state = p->state + 1;'
+//       97.32 / 62 lines, and case 0 becomes EXACTLY retail: li a0,8 / ori a1,s1,0xa0 / move a2,zero at the arm
+//       head and li v0,-0x20D late
+//     - tail, the three per-pair fences -> five '*(volatile s32 *)&pDst[n].field = ...' plus the SIXTH store PLAIN
+//       98.45 / 1064 -> 99.06 / 1060 / 56 lines. The sixth must stay plain or reorg leaves a nop (the round-634
+//       lever: a volatile store is never moved into a jal delay slot); the five volatile ones pin the pair order,
+//       which lets sched2 hoist move a0,s1 / ori a1,s1,0x10 to the head of the if block as retail has them and
+//       leaves sw v1,24(s1) to fill retail's jal slot. The tail is now instruction-identical to retail.
+//   THE ONE REMAINING RESIDUAL IS THE ENTRY, 5 rows, and it is now a pure ORDER/register trade:
+//     retail   lw v0,80 / lui a0 / addiu a0 / sra v0 / sll v1,v0,3 / addu a0,v1,a0 / sw v0,84
+//     this body lw v0,80 / lui v1 / addiu v1 / sra v0 / sw v0,84 / sll v0,v0,3 / addu a0,v0,v1
+//   i.e. the volatile store bought retail's grid in , and the price is that sched2 now emits the sw BEFORE the
+//   sll (grid dies at the store, so the sll reuses  and the la can only get ). With the fence the sw stays
+//   last (retail's order) but grid goes to  and the la takes  - measured this round again, both with a
+//   plain and with a volatile store after the fence (identical to the old 95.49 entry block). So the entry needs
+//   the sw AFTER the addu without a fence; fence+volatile is byte-identical to fence+plain, i.e. the fence, not
+//   the volatility, decides the family. NEXT LANE: try to pin the sw after the sll without a barrier - e.g. give
+//   the store an operand that only becomes available after the address computation, or split the la onto its own
+//   statement so its allocno precedes the load temp.
 /*
 s32 func_80077E68(s32 index) {
     WorldMapActor *p;
@@ -388,8 +414,7 @@ s32 func_80077E68(s32 index) {
     pScratch = (s32 *)PSX_SCRATCH;
     grid = p->unk50 >> 12;
     pPoint = &g_WorldMapCameraPathPoints[grid];
-    do { } while (0);
-    p->unk54 = grid;
+    *(volatile s32 *)&p->unk54 = grid;
     if (pPoint[2].unk6 != -1) {
         pVec = (SVECTOR *)((u8 *)pScratch + 0xA0);
         pVec[0].vx = pPoint[0].vx;
@@ -424,8 +449,7 @@ s32 func_80077E68(s32 index) {
             break;
         }
         p->unk58 = 0x80;
-        p->state = p->state + 1;
-        do { } while (0);
+        *(volatile u16 *)&p->state = p->state + 1;
         pVec = (SVECTOR *)((u8 *)pScratch + 0xA0);
         pVec->vy = -0x20D;
         pVec->vx = (g_WorldMapCameraTarget >> 12) + 0x32;
@@ -481,9 +505,12 @@ s32 func_80077E68(s32 index) {
     p->unk50 = p->unk50 + p->unk58;
     if ((s16)p->state < 6) {
         pDst = (WorldMapPos4 *)pScratch;
-        do { pDst[0].x = D_8009BD48 << 12; pDst[0].y = D_8009BD4A << 12; } while (0);
-        do { pDst[0].z = D_8009BD4C << 12; pDst[1].x = g_WorldMapPathFrame << 12; } while (0);
-        do { pDst[1].y = D_8009BD42 << 12; pDst[1].z = D_8009BD44 << 12; } while (0);
+        *(volatile s32 *)&pDst[0].x = D_8009BD48 << 12;
+        *(volatile s32 *)&pDst[0].y = D_8009BD4A << 12;
+        *(volatile s32 *)&pDst[0].z = D_8009BD4C << 12;
+        *(volatile s32 *)&pDst[1].x = g_WorldMapPathFrame << 12;
+        *(volatile s32 *)&pDst[1].y = D_8009BD42 << 12;
+        pDst[1].z = D_8009BD44 << 12;
         dist = WorldMapGetTileDistance((s32 *)&pDst[0], (s32 *)&pDst[1]) >> 3;
         pScratch[8] = dist;
         SoundSetElementVolumeById((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0xA4, 0x87 - dist);
@@ -491,6 +518,32 @@ s32 func_80077E68(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80077E68);
+
+
+
+// ROUND 675 redo lane: un-parked, whole first diff read, re-measured 95.49% / 1060 bytes (retail's exact
+// size) / 265 insns / 76 differing lines - the note below is honest, not a stale-object reading.
+// The 76 lines are 3 real residuals plus ~30 rows of label/jtbl NAMING (retail's .L80078194+0x2c vs our
+// <func_80077E68+0x358>, jtbl_8006FB40 vs .rodata), which objdiff cannot fold.
+// NEW measurements this round:
+// - The entry two-read form 'pPoint = &g_WorldMapCameraPathPoints[p->unk50 >> 12];' + fence +
+//   'p->unk54 = p->unk50 >> 12;' (no grid local) is BYTE-IDENTICAL to the stored body: same 1060 bytes,
+//   so cc1 still merges the two field reads into ONE lw across the fence. Two consequences: the
+//   do{}while(0) fence does NOT split a block for cse, and the entry register-family rotation
+//   (retail grid v0 / base a0 / shifted v1 vs ours v1 / v0 / a0) is invariant to the two-read spelling as
+//   well, not just to the single-temp ones the round-654 note lists.
+// - WHAT THE FENCE ACTUALLY IS: a sched2 fence with no effect on cse, which is why every residual below is
+//   a scheduling decision and not statement order.
+// - The TWO remaining non-naming residuals are the SAME construct at the two call sites: the argument setup
+//   (case 0: li a0,8 / ori a1,s1,0xa0 / move a2,zero; tail: move a0,s1 / ori a1,s1,0x10) sits at the arm
+//   head in retail and after the fence in our compile. Fence-free the hoist happens but the store positions
+//   are lost (94.96, round 654); with the fence the store positions are retail's and the hoist is lost
+//   (95.49). Arg locals cannot buy it back: gcc rematerialises the copies at the call (round 654, 95.49
+//   identical). Case 0's other half is a one-for-one swap in that hoisted set (retail hoists the three
+//   copies and leaves li v0,-0x20D late; we hoist li v0,-0x20D and leave move a2,zero late).
+// So the three residuals are one closed wall, not three. Do not re-spell statement order on this body.
+
+
 
 // ROUND 655 (redo lane: un-parked, whole first diff read, re-measured) - still 95.49% / 1060
 //   bytes / 265 insns, 76 differing lines, which is retail's exact size. Four further spellings,
