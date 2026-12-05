@@ -1049,7 +1049,7 @@ s32 WorldMapInitPartyActorSlotTrail(s32 index) {
     pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], 0x100, 0x1E0, 0x140, 0x100, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
     SpriteSetScale(pActor->pSprite, 0x1800);
-    ((WorldMapActorSprite*)pActor->pSprite)->flags &= ~4;
+    ((WorldMapActorSprite*)pActor->pSprite)->flags &= ~0x4;
     pActor->hidden = 0;
     pActor->x = g_GameState.fieldScriptMemory[0] << 12;
     pActor->z = g_GameState.fieldScriptMemory[1] << 12;
@@ -1111,7 +1111,7 @@ s32 WorldMapInitPartyActorSlotTrail(s32 index) {
     g_GameState.worldMapPosX = pActor->x >> 12;
     g_GameState.worldMapPosZ = pActor->z >> 12;
     g_GameState.worldMapPlayerRotation = pActor->angle;
-    return 1;
+    return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
 
@@ -1129,7 +1129,7 @@ s32 WorldMapInitPartyActorSlotSprite(s32 arg0) {
     pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], 0x100, 0x1E0, 0x140, 0x100, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
     SpriteSetScale(pActor->pSprite, 0x1800);
-    ((WorldMapActorSprite*)pActor->pSprite)->flags &= ~4;
+    ((WorldMapActorSprite*)pActor->pSprite)->flags &= ~0x4;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
@@ -1149,7 +1149,7 @@ s32 WorldMapInitPartyActorSlotFromSavedState(s32 arg0) {
     pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], 0x100, 0x1E0, 0x140, 0x100, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
     SpriteSetScale(pActor->pSprite, 0x1800);
-    ((WorldMapActorSprite*)pActor->pSprite)->flags &= ~4;
+    ((WorldMapActorSprite*)pActor->pSprite)->flags &= ~0x4;
     pActor->x = g_GameState.worldMapPosX << 12;
     pActor->z = g_GameState.worldMapPosZ << 12;
     pActor->y = WorldMapGetTilePlaneHeight(pActor->x, pActor->z);
