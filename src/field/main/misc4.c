@@ -145,6 +145,16 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
    and 'li s0,-1' after the call. Local-alloc gives the three single-block guard
    loads $v0 before the cross-block nResult gets anything, which is the whole
    mirror; nothing in C changes that order.
+   ROUND 705 (redo lane) re-measured the goto body un-parked at 87.57% (37/37,
+   148 bytes) and scored four shapes the note above did not list - all WORSE, so
+   nothing here contradicts the -dl finding: the '&&' chain with one trailing
+   'return -1' is 79.73% / 144 / 36 insns (still one short), the hybrid
+   'if (ArchiveDataSync() != 0) return -1;' followed by a shared nResult is
+   77.57% / 148 / 37, m2c's draft ('nResult = -1;' before the '&&' chain, so the
+   -1 is live across the jal) is 74.46% / 156 / 39, and the same draft with the
+   tail written as a single 'return -(partyModel != 0xFF);' is 79.73% / 144.
+   The copy 'addu v1,v0,zero' needs the call-result pseudo to survive, which no
+   single-use body allows, so this is final until a different compiler shows up.
    Parked body (87.57%):
    s32 func_80078BC8(void) {
        s32 nSyncStatus;
