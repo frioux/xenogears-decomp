@@ -349,6 +349,14 @@ a field of a shared header. Expect to bisect by reverting one worker's file at a
 - A park-note line that lost its `//` prefix passes `lint_sources.py` **and** objdiff (report mode
   skips the asm) and only `check_bin.sh` catches it, as a cc1 parse error. That is the gate for
   comment edits, not lint.
+- **A timed-out lane can also have committed a BROKEN conversion.** Round 702's glm lane committed
+  two measured gains (88.24 -> 88.78) and then an unverified C conversion of the same function;
+  the merge took all three and `make check` failed with 2733 differing bytes in the battle
+  overlay (`culprit.sh battle` named the function, the shift moved the whole rodata tail).
+  Recovery is `git checkout <the merge's parent> -- src/<unit>.c`, keep the lane's lever/note
+  additions, commit, and say in the tracker row which commit still holds the good body. So a
+  timed-out lane should be told to commit each measured gain AND to leave the stub in place unless
+  `check_bin.sh` prints OK.
 - `make check` green on all eleven is the only definition of done. Never edit
   `config/checksum.sha`, `expected/` or the extracted binaries. Never commit `asm/`,
   `build/`, `expected/`, `linker/`, `objdiff.json`, `build.ninja`, `disc/` or notes.
