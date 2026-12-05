@@ -1147,6 +1147,16 @@ void WorldMapDrawFadeFrames(s32 count, s32 color, s32 colorStep, s32 abr) {
 //    +0x30) and 5 words + the 4-byte align pad tile [0x4,0x50) exactly.
 // Round 663: re-measured live at 93.68% / 144 bytes / 36 insns; nothing new, confirming the notes above.
 //    New datapoint: -O1 = 81.18 (still merges the arms), so the -O level is not the route either. Do not reopen.
+// Round 684: re-measured live at 93.68% / 144 bytes / 36 insns, and CORRECTED this note's claim that the a1-vs-v0
+//    residual is downstream of the merge - it is not, they are two independent walls. Two diagnostics (both reverted):
+//    (1) case 4 given a DIFFERENT constant (8, wrong code, never shipped) splits the two arms and measures 152 bytes /
+//    38 insns = retail's exact size at 98.79%, and the value is STILL $a1 in all four arms, in both else-branch
+//    assignments and in the store, so an unmerged body has the register residual too;
+//    (2) 's32 func_80073300(void)' + 'return nMode;' (no caller uses a value, ghidra says void) measures 88.42% /
+//    152 bytes: gcc emits 'move v0,a1' after the store and the quantity stays in $a1, so FUNCTION_VALUE/$2 is not
+//    the lever either - this cc1's local_alloc never hands $v0 to this quantity in any spelling measured.
+//    Both halves are therefore compiler properties (jump.c's unconditional tail merge; the register handed out by
+//    local_alloc), not source shapes. Nothing left to try from source on this stub in this tree.
 /*
 void func_80073300(void) {
     s32 nMode;
