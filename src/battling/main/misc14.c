@@ -1127,6 +1127,7 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
 // scan takes the lowest free general register (every cc1 here starts at $2), and retail's $t0 is the region
 // author's or its allocator's choice. Do not give this function another lane.
 // Round 661 redo: un-parked and re-measured 97.50 / 32 bytes / 8 insns (retail 32 / 8); residual unchanged - the reused load temp is $t0 in retail, $v0 here, at both loads and both stores. lever.py re-read (a-call-free-single-block-temp-in-t0-is-a-compiler-trait): its round-550 probe result closes the last degree of freedom on this shape - local-alloc's leaf hand-out is a strict {$2,$3,...} walk and even forcing $v0 busy only moves the pseudo to $v1, never to $8, so no source spelling, preset or register-pressure trick reaches retail's register. The region is the retail author's (func_8008BB3C after it is a marked handwritten register-file dump). Do not give this function another lane.
+// Round 670: re-measured 97.50 / 32 bytes / 8 insns (retail 32 / 8); only the reused load temp differs, retail $t0 against our $v0 at both loads and both stores. Applied the two ROUND-670 checks before accepting the closed verdict: (a) statement position - the only reorder is read-both-then-store-both, which with one shared local IS this body and with two locals is 73.12 / 32 / 8 (both loads hoisted, $v0/$v1); (b) a block-scoped local per store instead of the shared function-scope one measures the same 73.12 / 32 alive (both loads hoisted). Arithmetic closes it: local-alloc hands the lowest free general register, so retail's $8 needs $2-$7 live at the load group and an 8-instruction leaf with one 2-ref qty cannot occupy six. Region is hand-written (func_8008BB3C after it is a marked handwritten register-file dump to these same two globals; the sibling func_8008BB00 puts an ADDRESS in $t0). Closed; do not give this function another lane.
 /*
 void func_8008BB1C(Misc14Entry *pSrc) {
     u32 value;
@@ -1137,6 +1138,8 @@ void func_8008BB1C(Misc14Entry *pSrc) {
     g_BattleDebugSavedArg = value;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB1C);
+
+
 
 
 
