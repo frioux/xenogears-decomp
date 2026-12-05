@@ -677,6 +677,28 @@ void BattleResetActorDrawState(u8 arg0) {
 // percentage, same two named residuals); what would close this is keeping the delay-slot 'sll'
 // AND making gcc re-form the base through $at, which needs a body the tail loop's $s1/$s3 pair
 // gives up (measured: named byte-offset form byte-identical, round 575).
+// Round 681: re-measured the round-624 body unchanged: 98.10% / 2444 bytes / 611 insns
+// against retail's 0x984 = 2436 / 609, so the note above is live. NEW AND EXACT: the surplus
+// is accounted per OPCODE, not only per site. Counting instruction lines against the original
+// object gives, mine/retail: addiu 9/8, andi 36/35, move 14/12, lbu 45/46, nop 100/101,
+// i.e. mine is +1 addiu, +1 andi, +2 move, -1 lbu, -1 nop = exactly the +2. The sites:
+//   +1 addiu: the tail loop's base hoist ('lui s3' + 'addiu s3' is the la) where retail
+//             re-forms 'lui at,%hi / addu at,at,v0 / lbu %lo(at)' per access; $s3 is free in
+//             this body because arg0 lives only in $s2 and $s1 there.
+//   +1 andi: the charId == 4 block's third store, 'andi v0,s2,0xff / sll v0,v0,0x6' where
+//            retail reuses the $a1 it masked in the charId == 7 bne delay slot.
+//   +2 move, +1 andi, -1 nop: the post-loop tail. Mine forms the panelMode/panelActive index
+//            in $v1 ('andi v1,s2,0xff'), COPIES it ('move s0,v1'), truncates the s32 'slot'
+//            local a second time at the u8 parameter ('andi s0,s0,0xff'), and fills the clamp
+//            bnez delay slot with 'move a0,s0'; retail masks arg0 a second time instead
+//            ('andi s0,s2,0xff', in the beqz delay slot), leaves a nop in the bnez slot and
+//            puts its 'move a0,s0' after it. So the s32 'slot' local that bought round 624's
+//            win is what costs a truncation here - a u8 parameter mask retail does per use.
+//   -1 lbu: the only place retail has MORE instructions is the targetSlotId pair ('lbu
+//           a0,0x3c' + 'lbu v1,0x3c'); the s32 'v' local gives one load.
+// Left a stub: 2 instructions over retail's .size, so no spelling of this body can link.
+// Not re-run this round, all measured dead earlier: 2.6.0 (96.34) and cdk (85.02) screens,
+// and the permuter (four runs, best base 245 -> 40).
 /*
 void func_80080160(u8 arg0) {
     u8 gauge;
