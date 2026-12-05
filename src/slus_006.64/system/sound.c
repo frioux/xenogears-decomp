@@ -2728,6 +2728,23 @@ void SoundInitializeAudioManager(AudioManager* manager) {
 // source-order question. Residual is one sched2 placement: retail hoists 'lhu v1,16(s8)' + 'addiu
 // a0,s1,96' to cluster positions 3-4 and keeps the soundId store adjacent to its load, ours sinks the
 // store+the scriptOffset load 8 slots to the end of the zero run. No park-budget left to re-open it.
+// Round 683 NEW BEST body: 98.01% / 544 bytes / 136 insns (retail's exact size) / 6 differing lines, up from
+// round 627/659's 94.00 / 12 lines. The axis that was missing: the script-offset read belongs at the TOP of the
+// cluster, not between durationBias and detune, and the soundId load wants its own u16 local declared before
+// requestFlags and stored after elementIndex ('soundId = *(u16*)(pSeqData + 0x10); pElement->requestFlags = 0x10;
+// pElement->elementIndex = i; pElement->soundId = soundId; scriptOffset = *pScriptOffset;'). That re-creates
+// retail's whole opening store order (status_flags, rampFlags, requestFlags, elementIndex, soundId, scriptOffset
+// read, octave) AND puts the soundId value in $v1 exactly as retail does; the round-627 note's 'sink the store 8
+// slots' residual is gone. Measured dead on the way here: the soundId local WITHOUT moving scriptOffset early
+// (92.13 / 14 lines, the store still sinks), requestFlags before the soundId load (98.38 fuzzy but 8 lines: the
+// load lands in $v0 and the requestFlags store slides under the load), and a 'AudioEnvelope* pEnvelopes' base for
+// the zero loop (98.01 / 8 lines, the addiu just moves to s1+312).
+// NAMED RESIDUAL, two scheduler placements plus one tie: (1) our 'addiu a0,s1,96' (zero-loop envelope base) sits at
+// slot 0 of the merge block where retail puts it 5 slots later, after the soundId load - and retail's slot 0 is
+// the 'li v0,0x10' for requestFlags, which ours emits 4 slots later instead. (2) 'addu v1,v1,s8' vs retail's
+// 'addu v1,s8,v1' - round 659 already proved both source orders give the same 'addu v1,v1,s8', so it is the
+// local-alloc tie of lever b-a-dying-temp-result-is-tied-by-local-alloc. All registers, the frame and every other
+// instruction are retail's. PARKED 98.01%.
 /*
 void func_8003B424(AudioManager* pManager) {
     s32 count = pManager->elementCount;
@@ -2735,6 +2752,7 @@ void func_8003B424(AudioManager* pManager) {
     AudioElement* pElement;
     u16* pScriptOffset;
     SoundWDSEntry* pWds;
+    u16 soundId;
     u16 scriptOffset;
     u32 ip;
     u32 aliveBits;
@@ -2771,9 +2789,11 @@ void func_8003B424(AudioManager* pManager) {
 
             pElement->status_flags = 0x170;
             pElement->rampFlags = 0;
+            soundId = *(u16*)(pSeqData + 0x10);
             pElement->requestFlags = 0x10;
             pElement->elementIndex = i;
-            pElement->soundId = *(u16*)(pSeqData + 0x10);
+            pElement->soundId = soundId;
+            scriptOffset = *pScriptOffset;
             pElement->octave = 0x3C;
             pElement->gateRatio = 0xF;
             pElement->loopIndex = 0xFFFF;
@@ -2785,7 +2805,6 @@ void func_8003B424(AudioManager* pManager) {
             pElement->unk_0x22 = 0;
             pElement->fermataDuration = 0;
             pElement->durationBias = 0;
-            scriptOffset = *pScriptOffset;
             pElement->detune = 0;
             pElement->currentNote = 0;
             pElement->pan = 0x4000;
@@ -2826,6 +2845,8 @@ void func_8003B424(AudioManager* pManager) {
     pManager->activeElementMask = aliveBits;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
+
+
 
 
 
@@ -4668,6 +4689,11 @@ u8* SoundScriptSetTriangleEnvelope1(u8* pScript, AudioManager* pAudioManager, Au
 // while mode's 7 refs / 30 insns outrank it; the split 'index' body that fixes the quota order coalesces index
 // back onto mode's register.
 // Round 663 re-measured the in-place body un-parked: 92.95% / retail's exact 244 bytes / 61 insns / 26 differing lines (round 585/627's number exactly). NEW axis measured and dead: making the SUM its own local so volume dies at it (retail's move s2,a1 write-back read as a separate pseudo) - 's16 level = volume + volume*volume/64' is 84.11% / 236 bytes / 59 insns (loses the write-back copy AND retail's sll/sra arg pair, element pushed to $s2, level to $s1) and 's32 level' with (s16)level at the call is 83.13% / 236 / 59; both keep 52 differing lines, so the split costs 2 instructions and cannot be the shape. No new best, quotient-closed per lever a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step (volume pinned at 5 mentions, mode at 7). PARKED 92.95%.
+// Round 683 re-measured the in-place body: 92.95% / retail's exact 244 bytes / 61 insns / 26 differing
+// lines (rounds 585/627/629/650/663's number exactly), volume-s3/mode-s2 mirror and the delay-slot chain it
+// implies. No new axis attempted: the park's own -da/-dl/-dg read (round 629) and lever
+// a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step pin it - volume's five stream mentions
+// give quotient 3846 against mode's 4666, and retail's own stream fixes both counts. PARKED 92.95%.
 /*
 u8* func_8003DD24(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     short volume = pScript[0];
@@ -4700,6 +4726,8 @@ u8* func_8003DD24(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     return pScript + 3;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003DD24);
+
+
 
 
 
