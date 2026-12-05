@@ -920,144 +920,7 @@ s32 SpriteAnimPackageGetFrameCount(u16* pFlags) {
    Needs #include "psyq/libgpu.h" for POLY_FT4 and
    `extern SVECTOR g_BattleSpriteQuadCorners[4];` (0x20 bytes, defined by
    asm/slus_006.64/data/3F290.sdata.s, so no data definition is needed here).
-
-   extern SVECTOR g_BattleSpriteQuadCorners[4];
-
-   void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
-          SpriteFrameData* pFrameData;
-       POLY_FT4* pPrim;
-       s32 n;
-       s32 count;
-       s32 z;
-       s32 i;
-       s32 zDepth;
-       s32 flag;
-       s32 tileX;
-       s32 tileY;
-       s32 width;
-       s32 height;
-       s32 texX;
-       s32 texY;
-       s32 texHeight;
-       s32 clip;
-       u32 spriteFlags;
-       s32 yMin;
-       s32 yMax;
-
-       n = (pSpriteData->field_0x40 >> 8) & 0x1F;
-       z = depth << n;
-       count = (pSpriteData->field_0x40 >> 2) & 0x3F;
-       pFrameData = pSpriteData->pBase->pCurRenderFramesData;
-       if ((u8*)g_GfxCurWorkBuffer + count * sizeof(POLY_FT4) >= (u8*)g_GfxCurWorkBufferEnd) {
-           return;
-       }
-       if (count == 0) {
-           return;
-       }
-
-          for (i = 0; i < (*(u8*)((u8*)pSpriteData + 0x40) >> 2); i++, pFrameData++) {
-           pPrim = g_GfxCurWorkBuffer;
-           g_GfxCurWorkBuffer = pPrim + 1;
-           pPrim->code = 9;
-           *(u32*)&pPrim->r0 = pFrameData->colorAndCode;
-           pPrim->tpage = pFrameData->texPage;
-           pPrim->clut = pFrameData->clutID;
-           tileX = pFrameData->tileX;
-           width = pFrameData->width;
-           width += (s8)pFrameData->deltaWidth;
-           tileY = pFrameData->tileY;
-           height = pFrameData->height;
-           height += (s8)pFrameData->deltaHeight;
-           n = (pSpriteData->field_0x40 >> 8) & 0x1F;
-           width <<= n;
-           height <<= n;
-           tileX <<= n;
-           spriteFlags = pSpriteData->field_0x3C;
-           tileY <<= n;
-           if (spriteFlags & 8) {
-               width = -width;
-               tileX = -tileX;
-           }
-           if (spriteFlags & 0x10) {
-               height = -height;
-               tileY = -tileY;
-           }
-           if (!(pFrameData->flags & 0x10)) {
-               g_BattleSpriteQuadCorners[0].vx = tileX;
-               g_BattleSpriteQuadCorners[1].vx = tileX + width;
-               g_BattleSpriteQuadCorners[2].vx = tileX + width;
-               g_BattleSpriteQuadCorners[3].vx = tileX;
-           } else {
-               g_BattleSpriteQuadCorners[0].vx = tileX + width;
-               g_BattleSpriteQuadCorners[1].vx = tileX;
-               g_BattleSpriteQuadCorners[2].vx = tileX;
-               g_BattleSpriteQuadCorners[3].vx = tileX + width;
-           }
-
-           if (height > 0) {
-               yMin = tileY;
-               yMax = tileY + height;
-           } else {
-               yMin = tileY + height;
-               yMax = tileY;
-           }
-           if (z < yMin) {
-               continue;
-           }
-           if (z < yMax) {
-               clip = yMax - z;
-           } else {
-               clip = 0;
-           }
-           height -= clip;
-           if (height < 0) {
-               tileY -= clip;
-           }
-
-           if (!(pFrameData->flags & 0x20)) {
-               g_BattleSpriteQuadCorners[0].vy = tileY;
-               g_BattleSpriteQuadCorners[1].vy = tileY;
-               g_BattleSpriteQuadCorners[2].vy = tileY + height;
-               g_BattleSpriteQuadCorners[3].vy = tileY + height;
-           } else {
-               g_BattleSpriteQuadCorners[0].vy = tileY + height;
-               g_BattleSpriteQuadCorners[1].vy = tileY + height;
-               g_BattleSpriteQuadCorners[2].vy = tileY;
-               g_BattleSpriteQuadCorners[3].vy = tileY;
-           }
-
-           RotAverage4(pVerts, &g_BattleSpriteQuadCorners[1], &g_BattleSpriteQuadCorners[2], &g_BattleSpriteQuadCorners[3], (long*)&pPrim->x0, (long*)&pPrim->x1,
-               (long*)&pPrim->x3, (long*)&pPrim->x2, &zDepth, &flag);
-
-           n = (pSpriteData->field_0x40 >> 8) & 0x1F;
-           texY = pFrameData->texY;
-           clip >>= n;
-           if (height > 0) {
-               texHeight = pFrameData->height - clip;
-           } else {
-               texY -= clip;
-               texHeight = pFrameData->height - clip;
-           }
-           texX = pFrameData->texX;
-           if (pPrim->x3 < pPrim->x0) {
-               if (--texX < 0) {
-                   texX = 0;
-                   width = pFrameData->width - 1;
-               }
-           }
-           pPrim->u1 = texX + width;
-           pPrim->u3 = texX + width;
-           pPrim->u0 = texX;
-           pPrim->u2 = texX;
-           pPrim->v0 = texY;
-           pPrim->v1 = texY;
-           pPrim->v2 = texY + texHeight;
-           pPrim->v3 = texY + texHeight;
-
-           pPrim->tag = (pPrim->tag & 0xFF000000) | (*pOt & 0xFFFFFF);
-           *pOt = (*pOt & 0xFF000000) | ((u32)pPrim & 0xFFFFFF);
-       }
-   }
+   (The 0.00% body that used to sit here is superseded by the 95.81% PARK below.)
 */
 // Best attempt: 93.85% (848 bytes; retail is 844 = 211 instructions, so ONE
 //    instruction over). Round 457, measured under XenoRenderingAtfree (cdk -G0).
@@ -1177,6 +1040,43 @@ s32 SpriteAnimPackageGetFrameCount(u16* pFlags) {
 // number, not stale), then the z split -> 95.12 / 103 lines. Next axes worth a run, in this order:
 // the tileX/width pair (2) by the same ref-count trick on `width` (it is an lbu+lb add, so spell it
 // as two statements), then the texY/texHeight pair (3).
+// ROUND 686 (park lane, redo): 95.81% / 844 bytes = retail's EXACT 211 instructions, 73 differing
+// lines (the round-670 park was 95.12 / 103, the same body 4 bytes heavier at 848 before
+// round 630). TWO FIXES THAT LANDED, one scored run each, both pure source shape:
+//  (1) THE UV BLOCK NEEDS ITS OWN WIDTH LOCAL. `width = pFrameData[i].width;` in the uv block
+//      became `texWidth = pFrameData[i].width;` (5 uses renamed with it). That closes the
+//      tileX/width `$a2`/`$a3` mirror COMPLETELY: retail is tileX=$a2 width=$a3 and the
+//      `addu v0,a2,a3` edgeX and both `negu`s now agree to the instruction. Cause: with one
+//      shared `width`, the second def in a different block made the pseudo a global allocno
+//      whose long live range lost the local-alloc qty race in the flip block, so `width` took
+//      the lower register. Splitting the variable per block (a-variable-assigned-in-two-blocks
+//      lever, in reverse) is what fixes it - note the round-670 plan (a ref-count trick on
+//      width's lbu+lb def) was measured WORSE, 92.70 / 840 / 210 insns.
+//  (2) THE TEXHEIGHT HAND-OUT: the post-call block must spell the duplicated load as two
+//      statements, `texHeight = pFrameData[i].height; texHeight -= clip;` in BOTH arms. That
+//      raises texHeight's refs and lands retail's map, texY=$t0 texHeight=$a3 (was the
+//      reverse): 95.12 -> 95.43 / 87 lines, and note the `lbu 5(s3)` / `lbu 7(s3)` pair now
+//      matches retail exactly.
+// MEASURED DEAD this round, full scored runs: a `flags40 = pSpriteData->field_0x40;` local
+// feeding both the n and the count expressions - BYTE-IDENTICAL (cc1 folds it, and the
+// preheader keeps its single `lw`); making z's neighbour `width` a two-statement lbu+lb def
+// (92.70, see above).
+// WHAT IS LEFT, and the key reading: nearly all of it is DOWNSTREAM OF ONE ENTRY-BLOCK MIRROR.
+// Retail loads the flags word into $v1 and masks n into $v0; this body has the word in $v0 and
+// n in $v1. Because n dies at the last `sllv`, retail re-uses $v0 for the flags shifts
+// (`srl v0,v1,0x3`, `srl v0,v1,0x4`), for edgeX/edgeY (`addu v0,a2,a3`, `addu v0,a1,s2`) and
+// then frees $v1 for the uv sums (`addu v1,a1,a2`); this body mirrors every one of those
+// (flags word $a0 with a load-delay nop, edgeX/edgeY $v1, uv sum $v0). So the flip block's
+// missing slot fill, the edgeX/edgeY destination and the uv-block order are ONE tie, not four:
+// flipping n into $v0 in the preheader would probably take most of the 73 lines with it.
+// The local-alloc arithmetic says it is not reachable by ref count (n 2 refs, the word 3, and
+// both live ranges are pinned by retail's own stream), which is why the two spellings tried
+// here are dead; a -dg dump of the preheader is the next step, not another spelling.
+// Still open from rounds 650/663: the loop head is one SHORT (retail's load base coalesces
+// into $s0, `lui s0 / lw s0,0(s0)`, and the bump re-forms the address through $at; this body
+// keeps the base in $v1 for both) against the flip block being one OVER - the pair balances to
+// retail's 211 instructions.
+// PARK 95.81% (844 bytes = retail's 211 instructions, 73 differing lines).
 /*
 void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
@@ -1193,6 +1093,7 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     s32 height;
     s32 texX;
     s32 texXPrev;
+    s32 texWidth;
     s32 texY;
     s32 texHeight;
     s32 clip;
@@ -1292,13 +1193,15 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
         texY = pFrameData[i].texY;
         clip >>= n;
         if (height > 0) {
-            texHeight = pFrameData[i].height - clip;
+            texHeight = pFrameData[i].height;
+            texHeight -= clip;
         } else {
             texY -= clip;
-            texHeight = pFrameData[i].height - clip;
+            texHeight = pFrameData[i].height;
+            texHeight -= clip;
         }
         texX = pFrameData[i].texX;
-        width = pFrameData[i].width;
+        texWidth = pFrameData[i].width;
         if (pPrim->x3 < pPrim->x0) {
             texXPrev = texX - 1;
             if (texXPrev >= 0) {
@@ -1306,11 +1209,11 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
             } else {
                 texXPrev = 0;
                 texX = texXPrev;
-                width--;
+                texWidth--;
             }
         }
-        pPrim->u1 = texX + width;
-        pPrim->u3 = texX + width;
+        pPrim->u1 = texX + texWidth;
+        pPrim->u3 = texX + texWidth;
         pPrim->u0 = texX;
         pPrim->u2 = texX;
         pPrim->v0 = texY;
@@ -1322,6 +1225,8 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE88);
+
+
 
 
 
