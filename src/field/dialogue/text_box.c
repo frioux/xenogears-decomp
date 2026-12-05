@@ -5,6 +5,15 @@
 #include "field/script_vm.h"
 #include "field/text_box.h"
 
+// The text box table this unit indexes; field/main/misc6.c spells it the same way.
+#define FIELD_TEXTBOX_COUNT 4
+// ActorData::faceId while the actor has no portrait face.
+#define FIELD_FACE_ID_NONE 0xFF
+// g_FieldRequestCode while no field request is pending.
+#define FIELD_REQUEST_CODE_NONE 0xFF
+// ActorData::dialogCursorPosition while the box uses the script's column range.
+#define FIELD_DIALOG_CURSOR_NONE 0xFF
+
 extern s32 g_FieldPartyActorSlots;
 extern s32 D_8005A448;
 extern s32 D_8005A44C;
@@ -66,7 +75,7 @@ void FieldScriptVMHandlerSetTextBoxCursorColumns(void) {
         if (SystemStringGetUnk6B(TEXT_BOX_STRING(index)) == 1 ||
             (TEXT_BOX_STRING(index)->unk84 != 0 && TEXT_BOX_STRING(index)->unk6C != 0)) {
             g_FieldTextBoxes[index].cursor.visibility = 0;
-            g_FieldScriptVMCurActor->dialogCursorPosition = 0xFF;
+            g_FieldScriptVMCurActor->dialogCursorPosition = FIELD_DIALOG_CURSOR_NONE;
             columns = SCRIPT_READ_U8_REL(1);
             g_FieldTextBoxes[index].cursor.startPosition = columns >> 4;
             g_FieldTextBoxes[index].cursor.maxPosition = (SCRIPT_READ_U8_REL(1) & 0xF) - (columns >> 4) + 1;
@@ -456,7 +465,7 @@ INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box", func_8009C154);
 int FieldTextBoxCheckPortraitIdAvailable(int targetId) {
     int i;
     
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < FIELD_TEXTBOX_COUNT; i++) {
         if (g_FieldTextBoxes[i].visibility || g_FieldTextBoxes[i].portrait.shouldRenderPortrait != 1) {
             continue;
         }
@@ -504,6 +513,9 @@ extern void func_8007F8DC(short x, short y, u16 dialogIndex, s32 textBoxIndex, s
 #define FIELD_TEXT_BOX_POSITION_ABOVE 1
 #define FIELD_TEXT_BOX_POSITION_BELOW 2
 
+// Narrowest window the layout will draw.
+#define FIELD_TEXT_BOX_MIN_WIDTH 24
+
 // Opens the text box a script instruction asked for: picks the slot, sizes the
 // window from the dialog string and the instruction's mode, and records the
 // layout in the text box table. Returns 0 when a box was opened, -1 otherwise.
@@ -528,13 +540,13 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
     g_FieldScriptMaxInstructionCount += 0x20;
 
     if (g_FieldArchiveStreamActive != 0 || g_FieldActive != 0 || D_800C4268 != 0 ||
-        g_FieldRequestCode != 0xFF ||
+        g_FieldRequestCode != FIELD_REQUEST_CODE_NONE ||
         (g_FieldStreamSceneActive == 0 && FieldArchiveTryDataSync() != 0)) {
         g_FieldScriptVMStopFlag = 1;
         return -1;
     }
 
-    if (g_FieldScriptVMCurActor->faceId != 0xFF && func_8009C154(g_FieldScriptVMCurActor->faceId) == -1) {
+    if (g_FieldScriptVMCurActor->faceId != FIELD_FACE_ID_NONE && func_8009C154(g_FieldScriptVMCurActor->faceId) == -1) {
         g_FieldScriptVMStopFlag = 1;
         return -1;
     }
@@ -562,7 +574,7 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
     i = 0;
     visibleCount = 0;
     flagsUnion = 0;
-    for (; i < 4; i++) {
+    for (; i < FIELD_TEXTBOX_COUNT; i++) {
         if (g_FieldTextBoxes[i].visibility == 0) {
             visibleCount++;
             flagsUnion |= g_FieldTextBoxes[i].flags;
@@ -617,10 +629,10 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
                 y = 0x14;
                 x = 0xA0;
             }
-            if (g_FieldScriptVMCurActor->faceId != 0xFF && !(faceFlags & 0x2)) {
+            if (g_FieldScriptVMCurActor->faceId != FIELD_FACE_ID_NONE && !(faceFlags & 0x2)) {
                 height = 4;
-                if (width < 0x18) {
-                    width = 0x18;
+                if (width < FIELD_TEXT_BOX_MIN_WIDTH) {
+                    width = FIELD_TEXT_BOX_MIN_WIDTH;
                 }
                 width += 0x11;
                 y = 0x10;
@@ -643,9 +655,9 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
                 y = 0x94;
                 x = 0xA0;
             }
-            if (g_FieldScriptVMCurActor->faceId != 0xFF && !(faceFlags & 0x2)) {
-                if (width < 0x18) {
-                    width = 0x18;
+            if (g_FieldScriptVMCurActor->faceId != FIELD_FACE_ID_NONE && !(faceFlags & 0x2)) {
+                if (width < FIELD_TEXT_BOX_MIN_WIDTH) {
+                    width = FIELD_TEXT_BOX_MIN_WIDTH;
                 }
                 width += 0x11;
                 height = 4;
@@ -691,7 +703,7 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
         if (g_FieldScriptVMCurActor->dialogHeight != 0) {
             height = g_FieldScriptVMCurActor->dialogHeight;
         }
-        if (g_FieldScriptVMCurActor->faceId != 0xFF && !(faceFlags & 0x2)) {
+        if (g_FieldScriptVMCurActor->faceId != FIELD_FACE_ID_NONE && !(faceFlags & 0x2)) {
             height = 4;
         }
     }
@@ -731,7 +743,7 @@ void FieldTextBoxMarkInUse(int arg0) {
 int FieldTextBoxFindCurrentActorTextBox(int* pTextBoxIndex) {
     int i;
 
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < FIELD_TEXTBOX_COUNT; i++) {
         if (g_FieldTextBoxes[i].ownerActorID == g_FieldCurActorIndex && g_FieldTextBoxes[i].visibility == 0) {
             *pTextBoxIndex = i;
             return 0;
