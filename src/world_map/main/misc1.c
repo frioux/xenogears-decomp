@@ -1400,6 +1400,21 @@ extern u8 g_WorldMapQuadPrims[];
 // goes out `lui $at,%hi(g+NN)` + `sw %lo(at)`, 106 insns. Plain 2.7.2 `--gp -G0` also measures
 // 26.13, so -G0 does not split this address into a base register either. Closed for source work.
 // best 26.13% (424 vs 272 bytes, 106 vs 68 insns).
+// ROUND 678 (redo lane): re-measured 26.13% (424 vs retail's 272 bytes, 106 vs 68 insns), checked
+// against m2c (same all-symbolic shape, folds the same way) and re-parked unchanged. Decode check
+// no earlier round made: the region is eight PSY-Q POLY_G4s at 0x8009D194 (0x24 bytes each: tag,
+// code 0x38 at +7, len 8 at +3, colours at +4/+0xC/+0x14/+0x1C), i.e. FOUR quads of two
+// double-buffered packets, func_800737EC selecting the second with g_WorldMapPrimPacketIndex *
+// 0x24 - so the round-412 note's "+0x10/+0x18" is a slip and +0x14/+0x1C is right. Per-quad
+// colours: quad 0 = 7A70,7A70,F5E0,F5E0; quad 1 = C03745,C03745,7A70,7A70; quads 2,3 = C03745
+// x4. Retail's store order is provably not source order: the two quads with one colour come out
+// r3,r2,r1,r0 while the mixed quads come out r1,r0,r3,r2, i.e. cc1 groups stores by the constant
+// it holds - exactly what this 2.7.2 build does (it emits the F5E0 group before the 7A70 group
+// whatever the source order). maspsx has no base-register pass either (tools/maspsx/maspsx.py
+// only expands li/%hi), so the 39 base+offset stores need a cc1 that keeps a constant base in a
+// register: cdk, 90.34% here and fatal to four matched neighbours. That is a unit split, not a
+// source spelling - closed for source work after nine rounds.
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800736DC);
 /*
 void func_800736DC(void) {
     u8* p;
@@ -1453,8 +1468,9 @@ void func_800736DC(void) {
     p[0xDB] = 0x38;
     p[0xFB] = 8;
     p[0xFF] = 0x38;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800736DC);
+}
+*/
+
 
 
 
