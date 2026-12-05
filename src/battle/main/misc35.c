@@ -787,6 +787,35 @@ typedef void (*SpriteScriptCallback)(SpriteData *pSpriteData);
 // pass the field expression directly; it needs a local and one shared local across five arms lands
 // in s0), the 0x97 arm's `lh` vs our `lhu` position reads, and 0xCA/0xCB's `pArgs + word` register.
 // The 0x80/0x81, 0x9D, 0xF3 and 0xBE arms now match retail's block layout. PARKED.
+// r687-b35 redo lane: BEST 87.47% / 3656 bytes / 914 insns against retail's 3708 / 927 (unchanged
+// from r678). ONE NEW MEASUREMENT, both bodies re-run this round:
+//  (a) THE STORED FLAGS WORD'S OR WRITES INTO THE MASKED TEMP IN RETAIL. Retail's head block is
+//      'lw v0,168(s2) / and a1,v0,a2 / srl v0,v0,0x16 ... / or a1,a1,a0 / sh v1,158(s2) / bnez v0 /
+//      sw a1,168(s2)', i.e. the masked word is a pseudo of its own (a1) that the '|' updates in
+//      place; this body keeps the raw load (a3) and lets the '|' write back into it. Splitting the
+//      mask into its own local ('masked = flags & MASK; masked |= counter << 22; store masked;' and
+//      the counter==0 fixup re-read from masked) DOES reproduce retail's and/or/sw tie exactly, but
+//      it hoists the 'sw 168(s2)' out of the bnez delay slot (retail 'sh,v1,158(s2)' then 'bnez' then
+//      'sw' in the slot; the split body is 'or / sw / addu / bnez / sh') and costs 0.32 objdiff
+//      points: measured 87.15% / 3656 bytes / 914 insns with 762 differing lines against this body's
+//      87.47 / 3656 / 914 / 778. Same instruction count and multiset either way; reverted to the
+//      higher-percentage body (a later lane that judges by differing lines may prefer the split).
+//      Placement of the mask statement (before the counter chain vs after the wait-timer add) is
+//      byte-identical - the scheduler decides, as usual in this unit.
+//  (b) WHOLE-INSTRUCTION CENSUS of the best body, retail vs ours: lh 22/11 - lhu 29/39 (the 11 lost
+//      signed halfword loads are the 16.16 position reads - 0x9D x3, 0x97 x4 and the two 0xBE
+//      reads - gcc shortens a load only stored back as 16 bits, so the struct's s16 type is right and
+//      no spelling of the field fixes it), lb 11/10, lbu 43/41, lw 87/86, nop 65/62, addu 30/28,
+//      sll 45/43, move 67/66, or 24/25, bne 5/6, beq 4/3, addiu 50/49 (927 vs 914 insns).
+//  (c) The s5/s6 swap of code/frames is NOT a ref-count question: retail's code (s5) and this body's
+//      code (s6) have the SAME use count (9 emitted uses: lbu, andi 0xff, andi 0xf x3, sltiu 64, and
+//      the three tail uses 'move a1,sX' / 'addu v0,sX,v0' for g_AnimScriptCommandLengths[code]), and
+//      both live from the head to the tail add, so floor_log2(refs)*refs/live is equal and only the
+//      allocno numbering decides. 'frames' is the shorter-lived side. Dump recipe that works here:
+//      copy build/src/battle/main/misc35.c.i, then the unit's own cc1 (gcc-2.7.2-cdk-psx, -O2 -G0
+//      plus the build.ninja cc_flags) with -da -dl -dg -dumpbase <name>; .greg has the hand-out list
+//      and dispositions (16=$s0 .. 23=$s7), .lreg the per-allocno refs/insns/bytes.
+//
 /*
 void func_800C11CC(SpriteData *pSpriteData) {
     u8 *pArgs;
@@ -1237,6 +1266,8 @@ animLoopScan:
 animLoopDone:
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C11CC);
+
+
 
 
 
