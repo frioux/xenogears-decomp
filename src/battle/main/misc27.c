@@ -979,6 +979,7 @@ void BattleSetActorDirectionMatrix(SpriteData* pSpriteData, s32 index, MATRIX* p
 // identity copy into $a1's qty in every one of those blocks, which is why retail's
 // surviving 'move t0,a1' cannot be spelled - the merge, not the schedule, is what
 // deletes it. Left a stub.
+// Round 670 addendum (re-measured live): the parked body is still 94.64 / 220 B / 55 insns with 14 differing lines. One new spelling tried this round and dead: BOTH pointer inits placed before the three guards, pYz first and pX second - 96.45 / 216 B, i.e. the same shape as the known one-pointer-before-the-guards variant (the +4 folds into a guard delay slot and $a1 is never copied), 4 bytes short so it cannot link. The addendum's conclusion stands and is now precise: a copy is only materialised when the +4 pseudo takes $a1 FIRST and pOut dies at that addiu, so the copy must precede the addiu in the RTL stream; every source order tried in rounds 627, 661 and 670 lets combine_regs merge the identity into $a1 instead. Below 99%, so no permuter run.
 /*
 void func_800B50D4(SpriteData* pSpriteData, SVECTOR* pOut) {
     s16* pX;
@@ -1019,6 +1020,8 @@ void func_800B50D4(SpriteData* pSpriteData, SVECTOR* pOut) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B50D4);
+
+
 
 
 
