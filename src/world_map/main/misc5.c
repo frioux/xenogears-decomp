@@ -419,6 +419,33 @@ int WorldMapInitActorScrollScale(int idx) {
 // the pair's `state` value lands in $v1 and the first constant in $a0; plus the epilogue's load
 // interleave and the state-5 arm reaching g_WorldMapViewRotationY through `lui at` instead of
 // retail's held $a3 (6 instructions either way, so it is an even swap, not a size residual).
+// ROUND 695 (89.04 -> 93.25 at retail's 1068 bytes / 267 insns, 130 differing lines; the file
+// is otherwise unchanged): the empty-do-while barrier also works INSIDE the arms, and hoisting
+// independent loads into locals is what pins retail's store order. Two measured sites:
+// (1) case 4 (state 4), a barrier between the PathFrame vx store and the D_8009BD4C/D_8009BD48
+//     zero pair (89.04 -> 92.77) plus the two loads that retail hoists to the arm's top written
+//     as locals BEFORE the store group - `nOffsetZ = pPlayer->unk5C;` then
+//     `nAngle = g_WorldMapCameraTargetY >> 12;` above the zero pair (92.77 -> 93.25). That closes
+//     case 4 instruction-exact, including retail's held $a2 for &g_WorldMapCameraTarget.z.
+//     Moving only nAngle up is worse (92.39): BOTH loads have to move or the pointer register
+//     mirror ($a1 here, $a2 retail) stays wrong.
+// (2) case 5 (command 6), one barrier between `pPlayer->state = 4` and the unk58 store (92.77 ->
+//     92.87); removing either of the arm's two barriers drops to 93.15 / 91.64, and an epilogue
+//     barrier between the D_8009BD48 and D_8009BD42 updates that pins the two zero stores is 88.35,
+//     so every region boundary in this function is load-bearing and measured.
+// RESIDUAL, 3 clusters, all sched2: case 5 of the first switch still materialises its two
+// constants after the position load where retail hoists `lui v1,0xC7C00/ori` + `lui a0,0x3E0000`
+// above the command/state store pair and sinks `li v1,1` past the PlayerPositionZ load; the
+// state-5 arm reaches g_WorldMapViewRotationY through `lui at` where retail holds it in $a3 (an
+// even instruction swap, only reachable under -G0, which breaks four matched neighbours); and the
+// epilogue keeps the PathFrame vx store after the D_8009BD48 store while hoisting the BD4A load.
+// PERMUTER (4 min, -j 2): PERMUTER_BETTER 1265 -> 1075 by replacing the second
+// `pScratchPos[0x51]` read with a local - it reads 94.36% but at 1064 bytes / 266 insns, i.e. it
+// DELETES an instruction retail has (two separate `lhu ...,162(s1)` loads), so it cannot link.
+// The way it wins is the lead for the next round: the epilogue wants that scratch value live
+// across the D_8009BD48 store, which is a register-pressure wall, not statement order. Reading
+// the value once into a local and re-reading the scratchpad for the second use keeps the byte
+// count (93.19), so the trade is real and the epilogue is not reachable by reordering.
 /*
 int func_8007ADD4(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
@@ -428,6 +455,7 @@ int func_8007ADD4(s32 idx) {
     s16 nState;
     s16 nAngle;
     s16 nCameraRot;
+    s32 nOffsetZ;
 
     nState = pPlayer->command - 1;
     switch (nState) {
@@ -469,6 +497,7 @@ int func_8007ADD4(s32 idx) {
     case 5:
         pPlayer->command = 0;
         pPlayer->state = 4;
+        do { } while (0);
         pPlayer->unk58 = g_WorldMapPlayerPosition + 0xC7C00;
         do { } while (0);
         g_WorldMapRotationMatrixValid = 1;
@@ -518,12 +547,14 @@ int func_8007ADD4(s32 idx) {
             pPlayer->state = 0;
         }
         g_WorldMapPathFrame[0].vx = (pPlayer->unk58 - g_WorldMapCameraTarget) >> 12;
+        do { } while (0);
+        nOffsetZ = pPlayer->unk5C;
+        nAngle = g_WorldMapCameraTargetY >> 12;
         D_8009BD4C = 0;
         D_8009BD48 = 0;
-        nAngle = g_WorldMapCameraTargetY >> 12;
         D_8009BD4A = nAngle;
         D_8009BD42 = nAngle - 0x40;
-        D_8009BD44 = (*pTargetZ - pPlayer->unk5C) >> 12;
+        D_8009BD44 = (*pTargetZ - nOffsetZ) >> 12;
         func_80097244((s32 *)&g_WorldMapPathFrame[0]);
         WorldMapExtractRotationFromMatrix(&g_WorldMapViewMatrix, (SVECTOR *)&g_WorldMapCameraRot);
         break;
@@ -546,6 +577,8 @@ int func_8007ADD4(s32 idx) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5", func_8007ADD4);
+
+
 
 
 
