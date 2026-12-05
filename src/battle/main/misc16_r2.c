@@ -201,6 +201,21 @@ void BattleExpandSlotRects(void) {
 // NEW STRUCTURAL READING THIS ROUND, from the .s alone, which explains why no source spelling moved it: retail's two later parameter copies are NOT in the entry block at all. Its entry block ends at the 'beqz s2,.L8008FCD0' with 'addu s5,a2,zero' in the DELAY SLOT, and 'addu s0,a3,zero' is the first insn of the fall-through block (0x8008FC64, immediately before the loop head at .L8008FC68 with 'ori a0,zero,0x65'). A delay slot filled from the fall-through IS a cross-block move (reorg fill_slots_from_thread), so retail's RTL had arg2's copy and arg3's copy AFTER the branch, while our build has all four copies in the entry block (per the entry-order diff: ours is lbu s2, move s3, move s4, move s5, move s0, move s1, sw ra, beqz; retail is move s1, move s3, move s4, sw ra, sw s5, sw s2, sw s0, store, lbu, beqz). So the residual is PARM-COPY PLACEMENT per basic block, which neither a statement order nor a do-while barrier can produce (the barrier would have to sit between the parm copies and the branch, and the copies are emitted before the body RTL exists).
 // Do not re-brief the measured-dead list: s32/u8 count locals (88.84/456, adds move s2,v1), arg3+=8 in the for-increment (identical), i=0 statement order (identical 89.25/21 lines/113), -fno-schedule-insns and explicitly ENABLED schedulers (byte-identical), the {2.6.0,2.7.2,2.7.2-cdk} x {-O2,-O3} x {-G8,-G0} grid (our entry order in every combination that keeps retail's callee-saved set).
 // ROUND 678 re-measure: 89.25% again, retail's EXACT 452 bytes, 21 differing lines = the entry block only, first run under the unit's gcc-2.6.0, body unchanged (all notes below stand; not schedulers, not -O3/-G0/2.7.2/2.7.2-cdk, not statement order, 5th parm is a scalar per the matched caller). THIS ROUND's full entry diff, for whoever picks it up: ours = 'subu sp' / 'sw s2' / 'lbu s2,0x60(sp)' / state load / s3,s4,s5,s0 copies / 'sw s1'+'move s1,zero' / 'sw ra' / beqz with the count store IN the delay slot; retail = state load / 'subu sp' / saves+copies s1,s3,s4 / 'sw ra' / 'sw s5' / 'sw s2' / 'sw s0' / count store / 'lbu s2,0x60(sp)' / maspsx nop / beqz with 'move s5,a2' in the slot and 'move s0,a3' as the preheader's first insn. So the single cause is assign_parms' EAGER load of the 5th (stack) parm at BB_HEAD, which pushes the state load below the frame adjust and pulls the a2/a3 copies into the entry block; retail's compiler defers that load to the pre-loop guard at the end of the entry block. Same evidence the round-471 note drew from the matched neighbour BattleDrawColumnSpriteCells (no incoming stack arg -> it DOES hoist the state load above the frame adjust). Dead and measured, do not retry: u8/s32 count locals (88.84/456), offset/i=0 statement orders (identical), -fno-schedule-insns and schedulers enabled (byte-identical), the {2.6.0,2.7.2,2.7.2-cdk} x {-O2,-O3} x {-G8,-G0} grid (our entry order whenever retail's callee-saved set is kept).\n
+// ROUND 699 re-measure: 89.25% again, retail's EXACT 452 bytes / 113 insns (retail 114), first run
+// under the unit's gcc-2.6.0, body unchanged. Residual unchanged and still entry-block-only (21 lines).
+// NEW THIS ROUND, and it closes the last axis: a minimal cc1_probe snippet with the same signature
+// (four register parms + one u8 stack parm used only as a loop bound) emits
+// 'subu sp / lbu $2,24(sp) / sw $0,g_Count / andi / blez' - gcc 2.6.0 places the stack parm's load
+// IMMEDIATELY after the frame adjust at BB_HEAD for ANY source shape, so retail's deferred
+// 'lbu s2,0x60(sp)' (at the END of the entry block, after the count store) is unreachable from C on
+// this compiler. Together with the round-471/658 fact that this same cc1 DOES hoist a global load
+// above the frame adjust when there is no incoming stack parm (matched neighbour
+// BattleDrawColumnSpriteCells), the whole residual - the hoisted state load, the a2/a3 copies left in
+// the entry block, the count store in the beqz delay slot - is that one assign_parms artefact.
+// Do not re-brief the measured-dead list of the notes above: s32/u8 count locals, statement and
+// declaration order, -O1/-O3/-G0, the 2.6.0/2.7.2/2.7.2-cdk grid, schedulers explicitly on and off.
+// Lever j-the-callers-single-sw-rules-out-the-aggregate-parameter names this function by address and
+// says park on it (the 5th argument is a scalar: the matched caller passes 'ori v0,zero,0xE').
 /*
 void func_8008FC1C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u8 arg4) {
     s32 i;
@@ -224,6 +239,8 @@ void func_8008FC1C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u8 arg4) {
     g_BattleDisplayState->menuColumnPending = 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8008FC1C);
+
+
 
 
 
