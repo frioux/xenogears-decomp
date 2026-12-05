@@ -274,11 +274,9 @@ and you decide.
   directory** (`--report`, then `--check-unit <unit> --gcc <dir>` for the
   already-matched-functions test; results in `~/xw/cc-sweep.tsv`; private clone only,
   one run at a time). Measured 2026-11-21 over 62 parks and ten compilers:
-  - **Two units pass the test for gcc 2.6.0 and are not on it yet: `battle/main/misc2`
-    (park `func_80073FB8` 99.9 -> 100.00, all 17 matched functions stay 100.00) and
-    `menu/main/misc3` (park `func_801CA8C0` -> 100.00, all 11 stay).** Do the switch
-    procedure above on each as the first act of the next round with no clones out,
-    then let the planner re-brief the unit's other parks, whose percentages are now stale.
+  - The two switches that test names are DONE, parks matched and named: `battle/main/misc2`
+    is XenoLibrary (`func_80073FB8` -> `BattleAddPanelAndSlotPrimLists`) and
+    `menu/main/misc3` is XenoMenu260 (`func_801CA8C0`). Do not re-test the pair.
   - `battle/main/misc19` also reaches 100.00 on one park under 2.6.0 but 6 of its 13
     matched functions regress: a split case, not a switch.
   - The other old-gcc builds (2.6.3, 2.7.0, 2.7.1, 2.7.2.1, 2.7.2.2, 2.7.2.3, 2.8.0)
