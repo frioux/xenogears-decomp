@@ -1731,13 +1731,10 @@ extern void func_8007A768(Actor* p);
 // ROUND 641: re-un-parked and re-measured from the live body: 96.45% / 468 bytes / 117 insns = retail's EXACT size and insn count, 6 differing lines, all in the final select (retail bnez + move a0,a3 in the delay slot + move a0,t0 in the arm + nop in the jal slot; this body nop, move a3,t0, move a0,a3 in the jal slot). local-alloc merges the pActor copy with the &g_BattleActor0 pseudo in a3, so the copy moves from the bnez delay slot to the jal slot; byte count and insn count are identical, so only the placement of one move differs. No new shape found this round (the round-609/618 list stands: pDefault copy and gcc-2.7.2-cdk both measured dead).
 // ROUND 661: re-un-parked and re-measured 96.45% / 468 bytes / 117 insns = retail's EXACT size and insn count, the same 6 differing lines (nop + move a3,t0 + move a0,a3 in the jal slot against retail's move a0,a3 in the bnez slot + move a0,t0 + nop). Three more tail spellings measured dead on this body, all keeping the mid 'pActor = &g_BattleActor0;' that fixes the copy addresses: (1) copy 8 reading *pActor plus the select handed straight to the call as a ternary - 88.89% / 472 / 118, the g_BattleResultSide load leaves its retail position above copy 8 (copy 8 must read *(VECTOR*)&g_BattleActor0); (2) the same select as an EMBEDDED assignment, func_8007A768(pActor = cond ? ... : ...) - byte-identical 96.45 / 468 / 117, the coalescer ties pActor to the a3 address pseudo exactly as it does for a plain if/else; (3) the arms INVERTED (if (g_BattleResultSide != 0) pActor = &g_BattleActor0; else ...) - 87.35% / 476 / 119, block order rotates and the beqz lands after copy 8. The residual is therefore confirmed unsourceable, not unexplored: lever a-a-surviving-copy-of-a-live-pointer-re-allocates-the-whole-function records the same finding on this very function ('a copy of an ADDRESS coalesces into the per-copy pseudo').
 void func_8007AC3C(void) {
-    Actor* pActor;
-
     g_BattleTransitionCountdown = 150;
     g_BattleMotionSpeedScale = 0x100;
     SetGeomScreen(0x200);
     *(VECTOR*)&g_BattleActor1 = *(VECTOR*)&g_BattleSavedPositions;
-    pActor = &g_BattleActor0;
     *(VECTOR*)&g_BattleActor0 = *(VECTOR*)&D_80092A44;
     *(VECTOR*)&D_80099068 = *(VECTOR*)&D_80092A54;
     *(VECTOR*)&D_8009794C = *(VECTOR*)&D_80092A64;
@@ -1746,10 +1743,9 @@ void func_8007AC3C(void) {
     *(VECTOR*)&D_80098798 = *(VECTOR*)&g_BattleActor1;
     *(VECTOR*)&D_8009707C = *(VECTOR*)&g_BattleActor0;
     if (g_BattleResultSide == 0) {
-        pActor = &g_BattleActor1;
-        func_8007A768(pActor);
+        func_8007A768(&g_BattleActor1);
     } else {
-        func_8007A768(pActor);
+        func_8007A768(&g_BattleActor0);
     }
 }
 
