@@ -849,6 +849,17 @@ extern void func_80024730(AnimTask* pAnimTask);
 // NEXT LANE: the residual is that one tie in local-alloc, and no source text tried here reaches it;
 // the untried direction is the 0xA8 block load order (retail loads tgt A8 first, then src A8, src
 // AC; every spelling tried here keeps src-first), not more 0x40 spellings.
+// ROUND 683 CLOSED BOTH of those untried directions, neither moves the score:
+//   - the 0xA8 load order IS reachable - `sharedA8 = pTarget->flags_0xA8 & 0x3FFFFFFF;` on its own
+//     statement before the `flags = ...` line makes retail's tgt-A8 load the block's first
+//     instruction exactly as retail has it (and the tgt-AC load stays after the `srl`) - but the
+//     0x40 tie's register cascade is unaffected: 90.45% / 1108 bytes / 277 insns, 118 rows, i.e.
+//     the same score and the same row count as this body. So the A8 order is NOT part of the
+//     residual; it shifts rows around inside the block and buys nothing. Keep this simpler body.
+//   - the 0x40 AND written in place (`flags &= 0xFFFE1FFF; pTarget->field_0x40 = flags | ...`) is
+//     worse: 87.88% / 1108 / 277 with 124 rows, because the mask still takes a0 and -7937 now also
+//     needs a fresh a2 hoisted to the block head. Confirms the tie is on the mask pseudo, not on
+//     the statement shape.
 /*
 SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimPackage) {
     AnimTask* pAnimTask;
