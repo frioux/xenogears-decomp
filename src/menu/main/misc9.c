@@ -2688,154 +2688,9 @@ void MenuReturnWeaponToInventory(u_char arg0, u_char arg1) {
         }
     }
 }
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801E05D0);
-
-/* Best: 98.88%, 2468 bytes (retail 2472), 617 vs 618 insns - 4 bytes short, so
-   PARKED. Everything in the body below is retail's: the prologue save order, all
-   three redraw guards, both switches with retail's case-body order (outer: 5, 4,
-   0/2, 1, 3, 9, 10; inner: 5, 4, 1, 3), the eight setXYWH stores with their
-   reloaded `g_Menu->pCursors`, and every call argument.
-   ROUND 594: re-measured, 98.88 / 2468 / 617 under gcc-2.6.0 is current. The
-   residual is sched2, not gas: cc1's own output (build/src/menu/main/misc9.c.s:5018)
-   already has `li $16,1` between `lw $2,g_Menu` and `lw $2,828($2)`, so the
-   `li` is scheduled into the load-use hole inside cc1 and maspsx then has nothing
-   to pad. NEW SPELLING measured dead this round: wrapping the assignment itself in
-   its own loop block (`do { closeList = 1; } while (0);`, as opposed to the
-   barrier BETWEEN the two statements the earlier rounds tried) is BYTE-IDENTICAL
-   to the plain body - 98.88 / 2468 / 617 - so the loop note does not pin the `li`
-   either. With no dependency to hang it on, no source order reaches retail's
-   position for that constant.
-   THE ONE MISSING INSTRUCTION IS A GAS LOAD-DELAY `nop`, and it is a scheduler
-   tie, not a structure error: in the inner switch's shared tail retail keeps
-   `lui v0,g_Menu / lw v0,0(v0) / nop / lw v0,0x33C(v0)` (a load-use hole gas
-   pads) and has its `li s0,0x1` for `closeList` ten insns EARLIER, right after
-   the `MenuCopyEquipmentFrom/ToPanel` call; our compile sinks that `li` into the
-   hole, so gas has nothing to pad and the function is one insn short.
-   MEASURED SPELLINGS of the closeList/shouldRender pair: `closeList = 1;` then a
-   separate `g_Menu->pCursors->shouldRender[0] = 1;` (either statement order)
-   cse's the two constants into one, so the store becomes `sb s0,0x140` and the
-   body is 615 insns (2464 bytes, 98.39%); the order `shouldRender[0] = 1;` then
-   `closeList = 1;` (what the body below uses) keeps retail's TWO `li 1` - `li
-   t0` for the store, `li s0` for closeList - but still sinks the `li s0`
-   (617/2468); the embedded form `closeList = g_Menu->pCursors->shouldRender[0]
-   = 1;` gives the same shape as that, and `store = closeList = 1` or a
-   `do { } while (0);` around the pair are worse (615/2464). Putting
-   `closeList = 1;` BEFORE the `MenuCopyEquipmentToPanel(arg0, kind)` call in the
-   same arm breaks the arm: 620 insns, 2480 bytes, 93.26%. An 8-minute permute.sh
-   run on the 98.42% body (2205 iterations) found only the slotRow change below,
-   so this tie is not reachable by random statement reordering. Round 419 measured
-   two more orders, both 616 insns / 2464 bytes / 98.71: `closeList = 1;` between
-   the MenuCopyEquipmentToPanel call and `cursorVisible = 0;`, and between
-   `cursorVisible = 0;` and the shouldRender store - in both, cse merges the two QI
-   1s (lever c-moved-constant-merges-then-sinks).
-   ROUND 432: un-parked and re-measured, the note's number is current (98.88%,
-   2468 bytes, 617 insns under gcc-2.6.0). One new spelling measured: closeList
-   = 1 FIRST, then MenuBuildArrowCursorPrim, then the shouldRender store (i.e.
-   the store moved below the call so cse cannot merge the two QI 1s) - 617
-   insns / 2468 bytes / 98.00, so no merge and both `li 1`s survive, but cc1 then
-   sinks the store below the call (`jal / lw g_Menu / #nop / lw 0x33C / li s0 /
-   sb s0,0x140`) and the arm loses retail's shape without gaining the nop. Worth
-   knowing for the next attempt: the BACK arm of this same function ALREADY has
-   retail's shape - on the current body cc1 hoists its `li s0,1` above the
-   cursor-prim argument setup AND keeps both `li 1`s (emission: `jal
-   MenuCopyEquipmentFromPanel / li s0,1 / move a0,0 / move a1,row / lw g_Menu /
-   li a2,3 / sb $0,col / lw pCursors / move a3,0 / li t0,1 / jal`) - so the
-   hoist is reachable in this unit and the residual is only why cse merges the
-   pair in the CONFIRM arm; every order that puts closeList first merges it.
-   PROLOGUE: the init block must assign prevRow = 0xFF and row = 0 AFTER
-   listOpen = 0, not before needsPanel - that is worth 98.56 to 98.88. The two
-   prologue rows still differing are the `sb t0,0x38` (active) and `sb t0,0x40`
-   (needsWindow) stores, emitted about two insns later than retail's among the
-   callee-save spills; the statement order already equals retail's, so those are
-   the same scheduler floating stores and not a source shape to hunt.
-   PRESET RULED OUT (round 396, this body): 98.56 on the unit's gcc-2.6.0, 98.3
-   on plain 2.7.2, 95.0 on 2.7.2-cdk, 71.7 on 2.6.0 -O3, and 2.6.0 -G0 does not
-   compile the unit at all.
-   Also needed and already in: prevChar is u_char and group is u_char (retail
-   masks both sides of every `!= prevChar` and does `andi ...s6,0xff` at the
-   calls); `scrollY = 100 * row / count; scrollY = scrollY / 2;` as two
-   statements (one expression puts the div result in v0, retail uses a1); the
-   y-row table read via `(pSlotY = &g_MenuEquipmentSlotRowY[...][0])[0]` inside the setXYWH
-   argument (a separate statement hoists the index math into the two load-delay
-   slots and costs two more nops; 4 lhu of it, so the address - not the value -
-   is what retail CSEs into $s0), and that row index in its own `s32 slotRow`
-   local at the 2nd and 3rd y store, which is what closed the old v0/v1-vs-v1/v0
-   swap of the table and prim addresses (98.42 -> 98.56; found by permute.sh).
-   JUMP TABLE (round 419, MEASURED - this replaces the old "C .rodata lands before
-   asm .rodata" reading, which is the REPORT-mode artifact lever
-   i-jtbl-offset-follows-file-position describes): this stub owns jtbl_801C515C at
-   +0x60 of the unit's .rodata range (0xFC..0x18C, three 0x30-byte tables:
-   func_801DBE54's at +0x00, func_801DDF24's at +0x30, this one last; 11 cases =
-   44 bytes plus 4 of pad each). Unparking this body and building in MATCHING mode
-   (check_bin.sh menu) gives an object .rodata of 0x8C with the two asm tables at
-   +0x00 and +0x30 and this function's C table at +0x60 - retail's EXACT address -
-   because cc1 emits function_rodata after its own function's body
-   (build/src/menu/main/misc9.c.s ends with the .align 3 table, i.e. after the two
-   earlier stubs' .include'd .rodata). The only thing missing is the trailing
-   4-byte zero word, so the unit's .rodata is 4 short of its range and
-   `culprit.sh menu` then lists every function of the overlay as shifted - exactly
-   the misc10 case config/menu.yaml already fixes with a 4-byte carve
-   (`[0x248, rodata]` there). So this function ships iff (a) the C reaches retail's
-   2472 bytes and (b) `[0x188, rodata]` is added before main/misc10's range.
-   Semantics: the character/gear equipment panel - arg2 != 0 is the gear panel,
-   arg1 asks for the open animation, and group (toggled by LEFT/RIGHT on
-   character id 4 and by a successful equip) selects the weapon vs accessory page
-   whose four row y's are g_MenuEquipmentSlotRowY[group][slot]. Slot 0 is the weapon, 1..3 the
-   accessories; for gears (arg2 != 0) with group != 0 slots 1 and 2 are skipped.
-   ROUND 551: un-parked and re-measured - 98.88% / 2468 / 617 is current under
-   gcc-2.6.0 (this function IS lever c-moved-constant-merges-then-sinks; the
-   class is c-two-loads-hoist-the). TWO NEW spellings measured dead on the
-   CONFIRM arm, both at 617 insns / 2468 bytes: a `do { } while (0);` between
-   `closeList = 1;` and the shouldRender store DOES stop the cse merge (both
-   `li 1`s survive - the store keeps `li t0`) but the loop note then floats the
-   `cursorVisible = 0` store BELOW the cursor-prim call, so the emission becomes
-   `jal / sb t0,0x140 / lw g_Menu / li s0 / sb $0,0x50 / lw 0x33C` = 98.56%
-   (128 differing lines); the same barrier with the natural store-then-closeList
-   order is byte-identical to the body below (98.88%, 126 lines - the barrier is
-   folded away). So the arm's early `li s0` is not reachable from a barrier
-   either, and the residual is exactly the sourced/sinked `li` in the
-   `lw g_Menu` load hole.
-   SHIP CONDITION, re-checked this round against config/menu.yaml: this stub is
-   convertible (tools/scripts/convertible.py prints OK, 630 insns) but its
-   jtbl_801C515C has to land at +0x60 of the unit's [0xFC,0x18C) = 0x90-byte
-   rodata range, and a C table is 0x2C with no trailing zero word, so the unit's
-   .rodata comes out 4 short: it needs a `[0x188, rodata]` carve before
-   main/misc10's [0x18C, .rodata] (the misc10 case at [0x248, rodata] is the
-   same fix) AND the 2472-byte body. Do not hunt the last instruction without
-   that carve.
-   ROUND 634: LAYOUT QUESTION SETTLED BY MEASUREMENT, and the round-525 reading is
-   the WRONG one. Un-parked this body and built in MATCHING mode: the unit object's
-   .rodata is 0x8C and `objdump -s -j .rodata` shows the two asm tables at +0x00 and
-   +0x30 (12 words each, retail's trailing zero word included) and THIS function's
-   C table THIRD, at +0x60 = retail's jtbl_801C515C address, with 11 words / 0x2C.
-   So an owner's C table lands where its function sits in the file and converting
-   this stub alone does NOT permute the range (round 419 was right); the range is 4
-   bytes short only because the C table lacks retail's twelfth (zero) word, and
-   `culprit.sh menu` starts at the first byte of .text (0x801CC6EA), not inside the
-   blob, i.e. no table moved. Ship condition, both halves still open: the 2472-byte
-   body AND a 4-byte anonymous carve `[0x188, rodata]` (misc9 range shortened to
-   [0xFC, .rodata, main/misc9] ..0x188), exactly the misc10 precedent at 0x248.
-   THE ONE MISSING INSTRUCTION, reconfirmed from the object: the entire body differs
-   from retail only in the prologue's two floated stores (0x38/0x40) and this arm's
-   sunk `li s0,1`; retail's `li s0,1` sits right after the MenuCopyEquipmentToPanel
-   delay slot and gas then pads the `lw g_Menu / lw 0x33C` load hole with the nop,
-   ours sinks the `li` into the hole. NEW DEAD END measured: declaring closeList
-   `u32` with `if ((u8)closeList)` (a QI/SI mode mismatch, which DOES stop the cse
-   merge that kills the closeList-first order) is 97.98 / 2468 / 617 with 140
-   differing lines - sched2 sinks the `li` anyway, so the mode of the flag is not the
-   handle.
-   ROUND 658, three more barrier placements measured dead (the residual is a scheduler
-   rank tie: a set of a constant read only outside this block has rank 1, so sched2
-   always parks it in the load hole; retail's early position needs a block boundary
-   that the empty-statement barrier cannot supply here): `do { } while (0);` at the
-   HEAD of the arm with the closeList-first order is 98.71 / 2464 / 616 (the label
-   does not stop the QI-constant cse merge, so the second `li 1` is lost); the same
-   barrier between the shouldRender store and the cursor-prim call, retail's store
-   order kept, is byte-identical to the body below (98.88, the barrier folds away);
-   and `closeList = 1;` moved to the END of the arm, after the shouldRenderArrowCursor
-   store, is 98.45 / 2468 / 617 with 200 differing lines (the store then loses its
-   jal delay slot). Do not re-spell this arm without a new idea about the block
-   boundary. */
+// ROUND 678: un-parked and re-measured 98.88% / 2468 bytes / 617 insns against retail's 2472 / 618, i.e. the note above is current and nothing new was found.
+// The single missing instruction, read off the diff this round: retail keeps 'li s0,1' (closeList) right after the MenuCopyEquipmentToPanel delay slot and THEN the 'lui/lw g_Menu / nop / lw 0x33C' pair, while this compile puts the same 'li s0,1' INTO that load hole (verified in cc1's own output, pre-maspsx), so gas emits no nop and the body is 4 bytes short. Same residual as rounds 594/634, and the dead-spelling list above (both statement orders, cse-killed pairs, u32/volatile modes, four barrier placements, three orders in the arm) is complete: this is the sched2 rank tie on a constant whose only use is the loop test, not a source shape.
+// SHIP CONDITION, both halves still open and neither is a C question: the 2472-byte body above, AND a 4-byte anonymous rodata carve '[0x188, rodata]' before main/misc10's range, because this stub's C jump table is 0x2C with no trailing zero word and the unit's [0xFC,0x18C) range comes out 0x8C (precedent: main/misc10's [0x248, rodata]). Worth nothing alone even at 100.00 - do not re-brief without that carve. No permuter run (below the 99% threshold).
 /*
 void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
     u8 active;
@@ -3078,5 +2933,154 @@ void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
     }
     MenuHidePointerCursors();
     MenuFreeArrowCursor(0);
-}
-*/
+}*/
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801E05D0);
+
+
+/* Best: 98.88%, 2468 bytes (retail 2472), 617 vs 618 insns - 4 bytes short, so
+   PARKED. Everything in the body below is retail's: the prologue save order, all
+   three redraw guards, both switches with retail's case-body order (outer: 5, 4,
+   0/2, 1, 3, 9, 10; inner: 5, 4, 1, 3), the eight setXYWH stores with their
+   reloaded `g_Menu->pCursors`, and every call argument.
+   ROUND 594: re-measured, 98.88 / 2468 / 617 under gcc-2.6.0 is current. The
+   residual is sched2, not gas: cc1's own output (build/src/menu/main/misc9.c.s:5018)
+   already has `li $16,1` between `lw $2,g_Menu` and `lw $2,828($2)`, so the
+   `li` is scheduled into the load-use hole inside cc1 and maspsx then has nothing
+   to pad. NEW SPELLING measured dead this round: wrapping the assignment itself in
+   its own loop block (`do { closeList = 1; } while (0);`, as opposed to the
+   barrier BETWEEN the two statements the earlier rounds tried) is BYTE-IDENTICAL
+   to the plain body - 98.88 / 2468 / 617 - so the loop note does not pin the `li`
+   either. With no dependency to hang it on, no source order reaches retail's
+   position for that constant.
+   THE ONE MISSING INSTRUCTION IS A GAS LOAD-DELAY `nop`, and it is a scheduler
+   tie, not a structure error: in the inner switch's shared tail retail keeps
+   `lui v0,g_Menu / lw v0,0(v0) / nop / lw v0,0x33C(v0)` (a load-use hole gas
+   pads) and has its `li s0,0x1` for `closeList` ten insns EARLIER, right after
+   the `MenuCopyEquipmentFrom/ToPanel` call; our compile sinks that `li` into the
+   hole, so gas has nothing to pad and the function is one insn short.
+   MEASURED SPELLINGS of the closeList/shouldRender pair: `closeList = 1;` then a
+   separate `g_Menu->pCursors->shouldRender[0] = 1;` (either statement order)
+   cse's the two constants into one, so the store becomes `sb s0,0x140` and the
+   body is 615 insns (2464 bytes, 98.39%); the order `shouldRender[0] = 1;` then
+   `closeList = 1;` (what the body below uses) keeps retail's TWO `li 1` - `li
+   t0` for the store, `li s0` for closeList - but still sinks the `li s0`
+   (617/2468); the embedded form `closeList = g_Menu->pCursors->shouldRender[0]
+   = 1;` gives the same shape as that, and `store = closeList = 1` or a
+   `do { } while (0);` around the pair are worse (615/2464). Putting
+   `closeList = 1;` BEFORE the `MenuCopyEquipmentToPanel(arg0, kind)` call in the
+   same arm breaks the arm: 620 insns, 2480 bytes, 93.26%. An 8-minute permute.sh
+   run on the 98.42% body (2205 iterations) found only the slotRow change below,
+   so this tie is not reachable by random statement reordering. Round 419 measured
+   two more orders, both 616 insns / 2464 bytes / 98.71: `closeList = 1;` between
+   the MenuCopyEquipmentToPanel call and `cursorVisible = 0;`, and between
+   `cursorVisible = 0;` and the shouldRender store - in both, cse merges the two QI
+   1s (lever c-moved-constant-merges-then-sinks).
+   ROUND 432: un-parked and re-measured, the note's number is current (98.88%,
+   2468 bytes, 617 insns under gcc-2.6.0). One new spelling measured: closeList
+   = 1 FIRST, then MenuBuildArrowCursorPrim, then the shouldRender store (i.e.
+   the store moved below the call so cse cannot merge the two QI 1s) - 617
+   insns / 2468 bytes / 98.00, so no merge and both `li 1`s survive, but cc1 then
+   sinks the store below the call (`jal / lw g_Menu / #nop / lw 0x33C / li s0 /
+   sb s0,0x140`) and the arm loses retail's shape without gaining the nop. Worth
+   knowing for the next attempt: the BACK arm of this same function ALREADY has
+   retail's shape - on the current body cc1 hoists its `li s0,1` above the
+   cursor-prim argument setup AND keeps both `li 1`s (emission: `jal
+   MenuCopyEquipmentFromPanel / li s0,1 / move a0,0 / move a1,row / lw g_Menu /
+   li a2,3 / sb $0,col / lw pCursors / move a3,0 / li t0,1 / jal`) - so the
+   hoist is reachable in this unit and the residual is only why cse merges the
+   pair in the CONFIRM arm; every order that puts closeList first merges it.
+   PROLOGUE: the init block must assign prevRow = 0xFF and row = 0 AFTER
+   listOpen = 0, not before needsPanel - that is worth 98.56 to 98.88. The two
+   prologue rows still differing are the `sb t0,0x38` (active) and `sb t0,0x40`
+   (needsWindow) stores, emitted about two insns later than retail's among the
+   callee-save spills; the statement order already equals retail's, so those are
+   the same scheduler floating stores and not a source shape to hunt.
+   PRESET RULED OUT (round 396, this body): 98.56 on the unit's gcc-2.6.0, 98.3
+   on plain 2.7.2, 95.0 on 2.7.2-cdk, 71.7 on 2.6.0 -O3, and 2.6.0 -G0 does not
+   compile the unit at all.
+   Also needed and already in: prevChar is u_char and group is u_char (retail
+   masks both sides of every `!= prevChar` and does `andi ...s6,0xff` at the
+   calls); `scrollY = 100 * row / count; scrollY = scrollY / 2;` as two
+   statements (one expression puts the div result in v0, retail uses a1); the
+   y-row table read via `(pSlotY = &g_MenuEquipmentSlotRowY[...][0])[0]` inside the setXYWH
+   argument (a separate statement hoists the index math into the two load-delay
+   slots and costs two more nops; 4 lhu of it, so the address - not the value -
+   is what retail CSEs into $s0), and that row index in its own `s32 slotRow`
+   local at the 2nd and 3rd y store, which is what closed the old v0/v1-vs-v1/v0
+   swap of the table and prim addresses (98.42 -> 98.56; found by permute.sh).
+   JUMP TABLE (round 419, MEASURED - this replaces the old "C .rodata lands before
+   asm .rodata" reading, which is the REPORT-mode artifact lever
+   i-jtbl-offset-follows-file-position describes): this stub owns jtbl_801C515C at
+   +0x60 of the unit's .rodata range (0xFC..0x18C, three 0x30-byte tables:
+   func_801DBE54's at +0x00, func_801DDF24's at +0x30, this one last; 11 cases =
+   44 bytes plus 4 of pad each). Unparking this body and building in MATCHING mode
+   (check_bin.sh menu) gives an object .rodata of 0x8C with the two asm tables at
+   +0x00 and +0x30 and this function's C table at +0x60 - retail's EXACT address -
+   because cc1 emits function_rodata after its own function's body
+   (build/src/menu/main/misc9.c.s ends with the .align 3 table, i.e. after the two
+   earlier stubs' .include'd .rodata). The only thing missing is the trailing
+   4-byte zero word, so the unit's .rodata is 4 short of its range and
+   `culprit.sh menu` then lists every function of the overlay as shifted - exactly
+   the misc10 case config/menu.yaml already fixes with a 4-byte carve
+   (`[0x248, rodata]` there). So this function ships iff (a) the C reaches retail's
+   2472 bytes and (b) `[0x188, rodata]` is added before main/misc10's range.
+   Semantics: the character/gear equipment panel - arg2 != 0 is the gear panel,
+   arg1 asks for the open animation, and group (toggled by LEFT/RIGHT on
+   character id 4 and by a successful equip) selects the weapon vs accessory page
+   whose four row y's are g_MenuEquipmentSlotRowY[group][slot]. Slot 0 is the weapon, 1..3 the
+   accessories; for gears (arg2 != 0) with group != 0 slots 1 and 2 are skipped.
+   ROUND 551: un-parked and re-measured - 98.88% / 2468 / 617 is current under
+   gcc-2.6.0 (this function IS lever c-moved-constant-merges-then-sinks; the
+   class is c-two-loads-hoist-the). TWO NEW spellings measured dead on the
+   CONFIRM arm, both at 617 insns / 2468 bytes: a `do { } while (0);` between
+   `closeList = 1;` and the shouldRender store DOES stop the cse merge (both
+   `li 1`s survive - the store keeps `li t0`) but the loop note then floats the
+   `cursorVisible = 0` store BELOW the cursor-prim call, so the emission becomes
+   `jal / sb t0,0x140 / lw g_Menu / li s0 / sb $0,0x50 / lw 0x33C` = 98.56%
+   (128 differing lines); the same barrier with the natural store-then-closeList
+   order is byte-identical to the body below (98.88%, 126 lines - the barrier is
+   folded away). So the arm's early `li s0` is not reachable from a barrier
+   either, and the residual is exactly the sourced/sinked `li` in the
+   `lw g_Menu` load hole.
+   SHIP CONDITION, re-checked this round against config/menu.yaml: this stub is
+   convertible (tools/scripts/convertible.py prints OK, 630 insns) but its
+   jtbl_801C515C has to land at +0x60 of the unit's [0xFC,0x18C) = 0x90-byte
+   rodata range, and a C table is 0x2C with no trailing zero word, so the unit's
+   .rodata comes out 4 short: it needs a `[0x188, rodata]` carve before
+   main/misc10's [0x18C, .rodata] (the misc10 case at [0x248, rodata] is the
+   same fix) AND the 2472-byte body. Do not hunt the last instruction without
+   that carve.
+   ROUND 634: LAYOUT QUESTION SETTLED BY MEASUREMENT, and the round-525 reading is
+   the WRONG one. Un-parked this body and built in MATCHING mode: the unit object's
+   .rodata is 0x8C and `objdump -s -j .rodata` shows the two asm tables at +0x00 and
+   +0x30 (12 words each, retail's trailing zero word included) and THIS function's
+   C table THIRD, at +0x60 = retail's jtbl_801C515C address, with 11 words / 0x2C.
+   So an owner's C table lands where its function sits in the file and converting
+   this stub alone does NOT permute the range (round 419 was right); the range is 4
+   bytes short only because the C table lacks retail's twelfth (zero) word, and
+   `culprit.sh menu` starts at the first byte of .text (0x801CC6EA), not inside the
+   blob, i.e. no table moved. Ship condition, both halves still open: the 2472-byte
+   body AND a 4-byte anonymous carve `[0x188, rodata]` (misc9 range shortened to
+   [0xFC, .rodata, main/misc9] ..0x188), exactly the misc10 precedent at 0x248.
+   THE ONE MISSING INSTRUCTION, reconfirmed from the object: the entire body differs
+   from retail only in the prologue's two floated stores (0x38/0x40) and this arm's
+   sunk `li s0,1`; retail's `li s0,1` sits right after the MenuCopyEquipmentToPanel
+   delay slot and gas then pads the `lw g_Menu / lw 0x33C` load hole with the nop,
+   ours sinks the `li` into the hole. NEW DEAD END measured: declaring closeList
+   `u32` with `if ((u8)closeList)` (a QI/SI mode mismatch, which DOES stop the cse
+   merge that kills the closeList-first order) is 97.98 / 2468 / 617 with 140
+   differing lines - sched2 sinks the `li` anyway, so the mode of the flag is not the
+   handle.
+   ROUND 658, three more barrier placements measured dead (the residual is a scheduler
+   rank tie: a set of a constant read only outside this block has rank 1, so sched2
+   always parks it in the load hole; retail's early position needs a block boundary
+   that the empty-statement barrier cannot supply here): `do { } while (0);` at the
+   HEAD of the arm with the closeList-first order is 98.71 / 2464 / 616 (the label
+   does not stop the QI-constant cse merge, so the second `li 1` is lost); the same
+   barrier between the shouldRender store and the cursor-prim call, retail's store
+   order kept, is byte-identical to the body below (98.88, the barrier folds away);
+   and `closeList = 1;` moved to the END of the arm, after the shouldRenderArrowCursor
+   store, is 98.45 / 2468 / 617 with 200 differing lines (the store then loses its
+   jal delay slot). Do not re-spell this arm without a new idea about the block
+   boundary. */
+
