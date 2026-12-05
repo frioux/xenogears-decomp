@@ -223,6 +223,18 @@ u8 g_MenuSavedMainMenuChoice;
 //    (4) Untried and last: make the fifth save cost something. The 0x58 frame is 0x40 of locals + ra + four regs =
 //    0x54 rounded up, i.e. it already has the spare word a fifth save needs, which is why 2.7.2 always takes it
 //    instead of rematting; a body whose local map leaves no spare word would force reload to remat.
+// ROUND 687 (park lane): re-measured 91.57%, 404 bytes, 101 insns (retail 412 / 103) - unchanged, re-parked.
+//    Round 671's last open item ('make the fifth save cost something') is now MEASURED and closed: the 0x58 frame
+//    pays for FIVE callee-saved registers for free. With pInOdd restored (pIn = inBuf; pInOdd = inBuf + 1;
+//    pInOdd[j] = ...) the prologue is still addiu sp,sp,-88 and the saves move to 84/80/76/72/68 with s4 added -
+//    i.e. ra + 5 saves = 0x18 under the 0x3C-byte local map still rounds to 0x58, so a fifth save costs exactly the
+//    sw/lw pair (+2 insns) and never the frame. That is 90.09% / 424 bytes / 106 insns (round 583's number,
+//    re-confirmed here): retail's 4-save body requires &outBuf to be SPILLED by global_alloc (reload then substitutes
+//    its (frame + 0x28) equivalence, giving retail's two addiu a?,sp,40 per row), and a spill can only be reached when
+//    the callee-saved class runs out - gcc 2.7.2 has s0-s7, so 5 or 6 live-across-call pseudos all get registers
+//    instead. Adding candidates cannot force the spill; only making &outBuf NOT a single cross-call pseudo would, and
+//    (u8*)outBuf / (u8*)&outBuf[0] / a pOut local are one rtx (measured byte-identical, rounds 630/647/671). So the
+//    gap is not source-reachable from this direction: it needs 5 saved values in retail's 4-save frame. Do not re-try.
 /*
 void func_8001B970(void) {
     u8 inBuf[0x14];
@@ -277,6 +289,8 @@ void func_8001B970(void) {
     g_GameResumeScene = 0;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp3_b", func_8001B970);
+
+
 
 
 
