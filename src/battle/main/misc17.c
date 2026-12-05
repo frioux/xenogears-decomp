@@ -460,6 +460,17 @@ extern u8 g_BattleGearRowValues[];
 //    addiu v0,sp,0x48 / addu s0,v0,s2 shows) is 96.49% / 1444 bytes / 361 insns with a 208-byte frame and
 //    arg0 in s7, because the slot pointer is then live across bzero/BattleLoadImageAndSync - the same
 //    register-pressure tie as groups (a) and (b).
+// ROUND 694 (park lane): un-parked and re-measured LIVE on this exact body - 98.31% / 1440 bytes / 360 insns,
+//    retail exact size, the same 10 differing lines in the same three hunks: both scan arms' sum is in the beqz
+//    delay slot in $v1 where retail emits it in $v0 after the sb, and the third loop's move s2,zero (bufOff = 0)
+//    precedes the loop.c-hoisted arg0*0x170 group where retail has it after. Hunks 1+2 are ONE cause: the sum
+//    scheduled first in the block cannot take $v0 because the li v0,1 constant is live there, so the position and
+//    the register are the same residual (round 643 localised it to the allocator tie). Round 694 re-read the
+//    residual against the levers index and found nothing untried: the caller-saved barrier lever
+//    (a-one-iteration-do-while-around-a-store-group) is the round-578 item 3 no-op on this body, and the inline
+//    subscript that does put the sum in retail's slot is 97.69 / 1452 / 363 (symbol base becomes a giv, frame
+//    208, arg0 in s7). No permuter run: below the 99 percent park-lane threshold and two sweeps (2982 + 1861
+//    iters) already returned nothing past base=180.
 /*
 void func_80091064(u8 arg0) {
     RECT nameRect;
@@ -595,6 +606,8 @@ void func_80091064(u8 arg0) {
 }
 */
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80091064);
+
+
 
 
 
