@@ -1205,6 +1205,40 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA480);
 // instruction; only the register names differ). Closing it needs pMenu at 10 refs or live <= 19, or the biv
 // at 7 refs, and each of those is one instruction retail does not have. Two 4-minute permuter runs on the
 // older bodies came back base=best (NONE); no third run was spent on the arithmetic-closed pair.
+// ROUND 681 (XenoMenu260 = gcc-2.6.0 -O2, re-measured from a clean unpark): the 99.09% body still measures
+// 99.09 / 352 bytes / 88 insns (retail's exact size and count) / 26 differing lines, so the note above holds.
+// NEW FIND - case 2 needs its pointer defined in the INNERMOST block, not at the case head and not folded into
+// the test:
+//     if (g_Menu->menuUnk2->cardStatus[(a1 - 1) / MENU_CARD_SLOT_COUNT] != 0) {
+//         i = a1 - 1;
+//         if (i >= 0) { pMenu = g_Menu->menuUnk2; pMenu->selectedSlot = i; }
+//     }
+// The test keeps the inline expression and the def is the pointer's ONLY use, so pMenu is a block-local pseudo
+// there and case 2 comes out INSTRUCTION-EXACT (lui v1 / lw v1 / sra a0 / lw v1,812(v1) / sw a1,20348(v1) =
+// retail's in-place reuse) at retail's 88 insns / 352 bytes: 99.01% / 22 differing lines. That beats the recorded
+// case-2-own-variable split (95.83 / 340 / 85), which cost the three instructions case 1's hit store loses to the
+// cross-jump with case 0, and it is not the sibling's dead 'case 2 with no pointer local' (where BOTH uses are
+// inline). The body parked below is this 22-line one, not the 99.09 two-cluster one: one residual cluster and
+// retail's byte count.
+// RESIDUAL NOW: case 1 alone - this build {counter a2, biv a1, pMenu v1}, retail {counter a0, pMenu a1, biv a2},
+// a three-way rotation with a0 left FREE. Case 0's pMenuFirst (a0) and all of case 2 are instruction-exact.
+// CC1 ARITHMETIC for THIS function (fresh -da -dl -dg on the 99.09 body, not the sibling's numbers): priority list
+// '75 98 125 76 71 130 73 126 78 74 108 72 123 92 89 102', pMenu = 'used 9 times across 20 insns; dies in 2
+// places; pointer' -> 3*9/20 = 1.35 against loop.c's strength-reduced table biv '15 times across 28 insns' ->
+// 3*15/28 = 1.61. pMenu needs ELEVEN refs (3*11/20 = 1.65; ten is 1.5 because floor_log2(10) is still 3) or a
+// live range of 16 or less.
+// MEASURED DEAD THIS ROUND (88 insns unless noted):
+//  * the pointer's def moved AFTER the divide (an s32 idx = (a1 - 1) / MENU_CARD_SLOT_COUNT; local before it) =
+//    BYTE-IDENTICAL 99.09 / 88 / 352: gcc's live length is a SUM OF BLOCK LENGTHS, so moving a def inside its own
+//    block does not shorten it - the live-range half of that arithmetic is unreachable while pMenu is live in the
+//    case-2 block at all.
+//  * the def in the OUTER if block with the test inline = 95.23 / 340 / 85 insns: the two loads CSE into one
+//    pointer live across the divide and gcc hoists g_Menu's load to the case head.
+//  * a redundant second 'pMenu = g_Menu->menuUnk2;' before the store = BYTE-IDENTICAL (folded before allocation,
+//    no ref gain), so the +2-refs side is not buyable from a no-op copy the way the round-670 lever buys one.
+// NEXT LEVER: case 1 has a0 free, so its hand-out is no longer the shared-pseudo contest described above - push
+// case 1's pointer to 11 refs, or find the spelling that puts the counter back in a0, and case 1 should fall.
+// Two permuter runs (4 min each, NONE) are on record on the older bodies; no third was spent here.
 /*
 void func_801CA5F0(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
@@ -1237,10 +1271,10 @@ void func_801CA5F0(s32 a0, s32 a1) {
         }
         break;
     case 2:
-        pMenu = g_Menu->menuUnk2;
-        if (pMenu->cardStatus[(a1 - 1) / MENU_CARD_SLOT_COUNT] != 0) {
+        if (g_Menu->menuUnk2->cardStatus[(a1 - 1) / MENU_CARD_SLOT_COUNT] != 0) {
             i = a1 - 1;
             if (i >= 0) {
+                pMenu = g_Menu->menuUnk2;
                 pMenu->selectedSlot = i;
             }
         }
@@ -1248,6 +1282,8 @@ void func_801CA5F0(s32 a0, s32 a1) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA5F0);
+
+
 
 
 
