@@ -985,6 +985,29 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0314);
 // best=800, its best edits read a pointer that never advances - wrong code, rejected).
 // Below-99 levers were not re-tried; the residual map in the notes above (s2/s3 mirror, +7 anchor,
 // jtbl base out of the prologue) is what the diff still shows.
+// ROUND 683 re-measured LIVE and re-parked at 92.67% / 384 bytes / 96 insns - retail's exact size and
+// instruction count, so every instruction of this body is retail's and the ONLY residual is one register alias.
+// THE CAUSE IS NOW NAMED. pSlot and pSpriteSlot are both initialised from pBase, so cse unifies the pair and
+// re-expresses pSlot as pSpriteSlot + 7 (offsetof(flags)): retail's `move s2,s8 / move s4,s2` plus
+// `lbu v0,8(s2)` / `lbu v0,7(s2)` become `move s4,s8 / addu s3,s4,7` plus `lbu v0,1(s3)` / `lbu v0,0(s3)`.
+// That single fold mirrors the s2/s3 pair (i in s2 here, pSlot in s2 in retail) and parks the jtbl base s7 in the
+// rescan block where retail hoists it into the prologue. Every other register, the frame (10 saved, 0x38) and all
+// 18 nops match. (The ROUND 659 count of "100 insns" was a stale-object reading; this body is 96.)
+// ROUND 683 ALSO MEASURED, all dead, on this exact body:
+//  (1) both addresses indexed off the symbol - `*(SpriteData **)((u8 *)g_BattleStateWork + i * 4 + 0x8C8C)` with
+//      `pSlot = &g_BattleStateWork[i]`: 79.47% / 392 / 98. loop.c strength-reduces NEITHER giv when the loop holds
+//      two calls and only one is indexed, so both addresses are rebuilt with `sll/subu/sll/addu` every iteration
+//      and fp is not even needed (9 saved regs) - and the 0x8C8C folds into the symbol as
+//      `g_BattleStateWork+35980`, an extra lui/addiu pair.
+//  (2) `pSpriteSlot = pBase;` instead of `(u8 *)pSlot`: BYTE-IDENTICAL to this body, so the old note is right.
+//  (3) typed `SpriteData **pSpriteSlot` walker (+ `pSpriteSlot++`) with `pSlot = g_BattleStateWork`: 86.51% / 372 /
+//      93 - the cse merges the pair into ONE walker, drops fp and 3 instructions, which is the fold (1)-style
+//      loss in its extreme form.
+//  (4) explicit pSlot walker + sprite indexed off pBase: 89.75% / 392 / 98 - again no strength reduction for the
+//      sprite giv, two instructions over.
+// So the residual is not reachable by pointer spelling: no source form found keeps retail's two independent
+// 4- and 0x1C-stride walkers, because cc1 unifies any two walkers initialised from the same value and folds the
+// first field offset into the survivor. Below 99%, so no permuter run. Do not re-try (1)-(4).
 /*
 void func_800C0564(void) {
     u8 *pBase;
@@ -1000,7 +1023,7 @@ void func_800C0564(void) {
     i = 0;
 rescan:
     pSlot = (BattleActorSlot *)pBase;
-    pSpriteSlot = (u8 *)pSlot;
+    pSpriteSlot = pBase;
     do {
             pSpriteEntry = pSpriteSlot + 0x8C8C;
             pSprite = *(SpriteData **)pSpriteEntry;
@@ -1044,10 +1067,6 @@ rescan:
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0564);
-
-
-
-
 
 
 s32 BattleComputeVectorDistance(VECTOR *pVec0, VECTOR *pVec1) {
