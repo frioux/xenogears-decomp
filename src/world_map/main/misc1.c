@@ -1157,6 +1157,11 @@ void WorldMapDrawFadeFrames(s32 count, s32 color, s32 colorStep, s32 abr) {
 //    the lever either - this cc1's local_alloc never hands $v0 to this quantity in any spelling measured.
 //    Both halves are therefore compiler properties (jump.c's unconditional tail merge; the register handed out by
 //    local_alloc), not source shapes. Nothing left to try from source on this stub in this tree.
+// Round 712: re-measured live at 93.68% / 144 bytes / 36 insns (unchanged) and closed one more route: dropping
+//    'case 0:' so the table's entry 0 is the default block measures 61.92% / 164 bytes / 41 insns - the table gets
+//    BIGGER, so the arm list above is retail's as written. Also note why the round-570 rtx-difference lever (give one
+//    copy of a duplicated tail a pointer local) cannot reach this stub: a constant arm's entire body IS the
+//    CONST_INT, so only a different VALUE makes the two arms rtx-different, and that is wrong code.
 /*
 void func_80073300(void) {
     s32 nMode;
