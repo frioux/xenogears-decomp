@@ -172,7 +172,7 @@ extern void* g_pCurModelVertices;
 extern void* g_BattleCurOrderingTableCursor;
 extern s32 g_BattleFramePolyCount;
 extern void* g_BattlePacketNodeCursor;
-extern void func_8008BD70(u8* pData, void* pPacket, void* pUnk, void* pVertices);
+extern void func_8008BD70(WorkData* pData, void* pPacket, void* pUnk, void* pVertices);
 extern void func_8008C620(VertexIndexSet* pVerts, s16 n);
 extern void func_800732AC(void* pDst, void* pSrc, s32 n);
 extern void func_8008C4B0(VertexIndexSet* pVerts, s16 n);
@@ -285,15 +285,17 @@ void BattleProjectShadowVerts(RenderRecord* pRecord, u8* pDst) {
 // `lw t0,16(a0)` / `lhu v1,4(a0)` where retail has `lw v1,16(a0)` / `lhu a0,4(a0)`.
 // (Swapping the two locals' declaration order measures identically.) One `v1` assignment
 // would fix both halves at once; nothing written so far moves it off $t0.
+// Typed with WorkData* the same body measures 95.82 too (no change), so the park below is
+// in the realistic form; the caller BattleQueueNodePrims stays 100.00 either way.
 /*
-void func_8008BD70(u8* pData, void* pPacket, void* pUnk, void* pVertices) {
+void func_8008BD70(WorkData* pData, void* pPacket, void* pUnk, void* pVertices) {
     s32 i;
     u8* pNode;
     u8* pNext;
 
-    i = *(u16*)(pData + 6);
-    pNext = *(u8**)(pData + 0x10);
-    g_BattleFramePolyCount += *(u16*)(pData + 4);
+    i = pData->nodeCount;
+    pNext = (u8*)pData->pNodes;
+    g_BattleFramePolyCount += pData->polyCount;
     g_pCurModelPacket = pPacket;
     g_BattleCurOrderingTableCursor = pUnk;
     g_pCurModelVertices = pVertices;
