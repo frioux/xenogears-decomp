@@ -1748,6 +1748,21 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B5D0);
  * the two-statement spelling produces - at 183 insns / 732 bytes, four bytes short.
  * Rows 2 and 3 stay the c-a-call-argument-constant reorg fill. FAMILY CLOSED:
  * func_8002B2F0 and func_8002B5D0 need no further lane.
+ *
+ * ROUND 702 (family-leader lane, this clone) re-measured the body below LIVE:
+ * 97.47 / 736 bytes / 184 insns, the same eight lines in the same three rows, so the
+ * park is accurate. One new negative result, the twin's found-block ORDER taken
+ * whole: ArchiveStreamLoadSection (matched, 400 bytes, asm
+ * sh state / lhu nextId / sll / addiu / sh id / sh nextId) reads the id into a
+ * `u16 nSectionId` local, stores the state in between, then reads the counter a
+ * second time into `u16 nNextSectionId` - the intervening store blocks the CSE, so
+ * the two volatile casts are not needed. Written that way here
+ * (`nSectionId = g_ArchiveStreamNextSectionId; pCurrent->state = 1;
+ * nNextSectionId = g_ArchiveStreamNextSectionId + 1; pCurrent->id = nSectionId;
+ * g_ArchiveStreamNextSectionId = nNextSectionId;`) the memory order of the then-block
+ * is retail's and the body is permuter-parsable, but gcc coalesces both locals into
+ * the read temps: 97.46 / 728 bytes / 182 insns, eight bytes short, so it cannot
+ * link. No new best; the three rows are unchanged and stay the two named ceilings.
  */
 
 
