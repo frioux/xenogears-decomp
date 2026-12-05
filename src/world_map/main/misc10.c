@@ -76,6 +76,21 @@ extern void func_80089580(void);
 // The two flag bits the trail prim's ABR field is filled from.
 #define WORLD_MAP_SPRITE_ABR_MASK 0x3
 
+// Where the party actor's sprite sheet sits in VRAM: SpriteAllocFromAnimFile's first four
+// arguments are the sheet's clut (x, y) and its texture (x, y) - the field unit's own callers
+// pass texX/texY in the last two slots. The fifth argument, 0x40, is left literal: nothing in
+// this unit shows what it is.
+#define WORLD_MAP_PLAYER_SPRITE_CLUT_X 0x100
+#define WORLD_MAP_PLAYER_SPRITE_CLUT_Y 0x1E0
+#define WORLD_MAP_PLAYER_SPRITE_TEX_X 0x140
+#define WORLD_MAP_PLAYER_SPRITE_TEX_Y 0x100
+// The scale the party actor's sprite is drawn at, 12.12 fixed point: 1.5. A sprite straight
+// out of SpriteAllocFromAnimFile is at 0x1000.
+#define WORLD_MAP_PLAYER_SPRITE_SCALE 0x1800
+// World units the party actor advances per frame; WorldMapMoveActorTowardTarget (misc11.c)
+// halves it for the step.
+#define WORLD_MAP_PLAYER_MOVE_SPEED 8
+
 typedef struct {
     /* 0x0 */ s32 w[4];
 } Block16; // Size: 0x10
@@ -1058,9 +1073,11 @@ s32 WorldMapInitPartyActorSlotTrail(s32 index) {
     s32 angle;
 
     pActor = &g_WorldMapSlots[index];
-    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], 0x100, 0x1E0, 0x140, 0x100, 0x40);
+    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], WORLD_MAP_PLAYER_SPRITE_CLUT_X,
+                                              WORLD_MAP_PLAYER_SPRITE_CLUT_Y, WORLD_MAP_PLAYER_SPRITE_TEX_X,
+                                              WORLD_MAP_PLAYER_SPRITE_TEX_Y, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
-    SpriteSetScale(pActor->pSprite, 0x1800);
+    SpriteSetScale(pActor->pSprite, WORLD_MAP_PLAYER_SPRITE_SCALE);
     ((WorldMapActorSprite*)pActor->pSprite)->flags &= ~0x4;
     pActor->hidden = 0;
     pActor->x = g_GameState.fieldScriptMemory[0] << 12;
@@ -1071,7 +1088,7 @@ s32 WorldMapInitPartyActorSlotTrail(s32 index) {
     pActor->dirZ = 0;
     pActor->dirY = 0;
     pActor->dirX = 0;
-    pActor->moveSpeed = 8;
+    pActor->moveSpeed = WORLD_MAP_PLAYER_MOVE_SPEED;
     // volatile: without it gcc folds the drawAngle re-read into the angle shift
     *(volatile s16*)&pActor->angle = angle;
     pActor->drawAngle = pActor->angle;
@@ -1138,9 +1155,11 @@ s32 WorldMapInitPartyActorSlotTrail(s32 index) {
 s32 WorldMapInitPartyActorSlotSprite(s32 arg0) {
     WorldMapPlayer* pActor = &g_WorldMapSlots[arg0];
 
-    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], 0x100, 0x1E0, 0x140, 0x100, 0x40);
+    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], WORLD_MAP_PLAYER_SPRITE_CLUT_X,
+                                              WORLD_MAP_PLAYER_SPRITE_CLUT_Y, WORLD_MAP_PLAYER_SPRITE_TEX_X,
+                                              WORLD_MAP_PLAYER_SPRITE_TEX_Y, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
-    SpriteSetScale(pActor->pSprite, 0x1800);
+    SpriteSetScale(pActor->pSprite, WORLD_MAP_PLAYER_SPRITE_SCALE);
     ((WorldMapActorSprite*)pActor->pSprite)->flags &= ~0x4;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
@@ -1158,9 +1177,11 @@ s32 WorldMapInitPartyActorSlotFromSavedState(s32 arg0) {
     s32 i;
 
     pActor = &g_WorldMapSlots[arg0];
-    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], 0x100, 0x1E0, 0x140, 0x100, 0x40);
+    pActor->pSprite = SpriteAllocFromAnimFile(g_WorldMapPartyActorAnimFileSets[0], WORLD_MAP_PLAYER_SPRITE_CLUT_X,
+                                              WORLD_MAP_PLAYER_SPRITE_CLUT_Y, WORLD_MAP_PLAYER_SPRITE_TEX_X,
+                                              WORLD_MAP_PLAYER_SPRITE_TEX_Y, 0x40);
     SpritePlayAnimation(pActor->pSprite, 0);
-    SpriteSetScale(pActor->pSprite, 0x1800);
+    SpriteSetScale(pActor->pSprite, WORLD_MAP_PLAYER_SPRITE_SCALE);
     ((WorldMapActorSprite*)pActor->pSprite)->flags &= ~0x4;
     pActor->x = g_GameState.worldMapPosX << 12;
     pActor->z = g_GameState.worldMapPosZ << 12;
@@ -1169,7 +1190,7 @@ s32 WorldMapInitPartyActorSlotFromSavedState(s32 arg0) {
         u16 nAngle = g_GameState.worldMapPlayerRotation;
 
         pActor->hidden = 1;
-        pActor->moveSpeed = 8;
+        pActor->moveSpeed = WORLD_MAP_PLAYER_MOVE_SPEED;
         pActor->dirZ = 0;
         pActor->dirY = 0;
         pActor->dirX = 0;
