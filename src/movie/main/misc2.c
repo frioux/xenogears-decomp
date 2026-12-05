@@ -195,6 +195,20 @@ void MovieClearFrameBuffer(void) {
 // loops and rotates the whole allocation (the-goto-loop-that-kills-loopc-also-kills-
 // the-rotation in levers.md), so it is strictly worse and this body stays.
 // RE-MEASURED this round (lane 671): 96.91% / 1532 bytes / 383 insns, unchanged on the best body above; the switch spelling of the HDD magic test ('switch (pHeader->magic) { case 0x160: ... }') is BYTE-IDENTICAL to the 'if' (121 differing lines either way), so the hoist does not come from a one-case switch's block split.
+// ROUND 690 (park lane): un-parked this body and re-measured it: 96.91% / 1532 bytes /
+// 383 insns against retail's 1528 / 382, the same 121 differing lines - the note holds, and
+// lever.py on the residual returns a-loop-invariant-compare-constant-that-retail-materialises-
+// inside-the-loop-is-a-pressure-artifact, i.e. park, not a permuter job (four permuter runs on
+// this exact body are already recorded: NONE, base=40 best=40). One fact this lane adds, for
+// whoever reopens it: retail's CD path is NOT uniformly one spelling. It reads the header
+// sp-relatively wherever the address folded (lhu fp,0x1E(sp) for the frame size, lw v0,0x20(sp)
+// and lhu v0,0x1C(sp) in the FIRST found-check) and through s1 wherever a register already held
+// buffer (lw v0,0x8(s1) and lhu v0,0x4(s1) in the SECOND found-check and in the scan-loop guard;
+// s1 is set at 0x4F80 only to pass buffer as the call's a1). So the round-561 all-casts variant
+// (92.68) is not over-applying a source style - the sp-vs-s1 split inside one function is
+// CSE/allocation luck and cannot be spelled. Items 1 and 2 must close together: item 2 alone
+// (the duplicated sltu in the second found-check's delay slot) leaves the body +2 insns, since
+// it pays back exactly the one insn item 1's two hoisted li's add.
 /*
 s32 func_80074BA4(s32 nFrame) {
     u8 buffer[0x1000];
