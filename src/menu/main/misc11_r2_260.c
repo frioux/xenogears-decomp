@@ -400,6 +400,21 @@ void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_c
 //     [s2][j*0x50][j*4][primOffset] where retail has [j*0x50][j*4][primOffset][s2]: the
 //     single residual is the slot of one init in loop.c's list, not a sum, a size or a
 //     register. Park stands at the best body (97.58).
+// ROUND 691 (redo lane) re-measured this body: 97.58 / 672 / 168, the same single
+// displaced pair sw s2,40(sp) / move s2,zero, so the note is not stale. Two datapoints.
+// (1) The round-596 body-top-giv shape re-measured at 97.45 / 672 / 168: its pair comes out
+//     AFTER the hoisted g_MenuSlotResourceIds base but FIRST in the giv-init group
+//     ([base][s2][j*0x50][j*4][primOffset]), i.e. offset's init has two reachable slots
+//     (before the hoist as a front-end biv init, first in the giv group as a test-created
+//     giv init) and retail's last-in-group slot is neither of them.
+// (2) NEW: `for (j = 0; j < 3; j++) { offset = j * MENU_SLOT_PRIM_STRIDE; ... }` - a local
+//     offset giv with the loop test left on j, which would create offset's giv at the first
+//     body mult (retail's last-in-group slot) and let loop.c rewrite `j < 3` to
+//     `slti s2,6516` - does NOT work: 93.79 / 676 / 169, biv j survives in $s6, the test
+//     stays `slti s6,3`, the frame grows to 72 and $s7 is saved. Biv elimination only fires
+//     when every use of j is an inline mult (round 439's 97.17 route), so a test on j plus a
+//     local `offset` is unreachable, and keeping the test on offset forces offset's init into
+//     one of the two slots in (1). Park stands at the best body (97.58).
 /*
 void func_801E61B0(void) {
     s32 i;
