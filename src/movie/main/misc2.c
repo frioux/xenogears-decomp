@@ -194,6 +194,7 @@ void MovieClearFrameBuffer(void) {
 // not rematerialise 0x160 in the loop, it drops the biv strength reduction in both
 // loops and rotates the whole allocation (the-goto-loop-that-kills-loopc-also-kills-
 // the-rotation in levers.md), so it is strictly worse and this body stays.
+// RE-MEASURED this round (lane 671): 96.91% / 1532 bytes / 383 insns, unchanged on the best body above; the switch spelling of the HDD magic test ('switch (pHeader->magic) { case 0x160: ... }') is BYTE-IDENTICAL to the 'if' (121 differing lines either way), so the hoist does not come from a one-case switch's block split.
 /*
 s32 func_80074BA4(s32 nFrame) {
     u8 buffer[0x1000];
