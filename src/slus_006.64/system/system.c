@@ -1887,6 +1887,29 @@ extern u16 g_SystemFontDummyGlyph[];
 //  (a) pAbove as a SOURCE POINTER ASSIGNED ONCE PER ITERATION at the loop top ('u16* pAbove;' + 'pAbove = pDest - rowStride;' as the first statement of the body), so the three 'subu v1,a2,t4' become one per iteration and the above-row accesses are pAbove[0..2] at displacements 0/2/4: 412 insns / 1648 bytes / 82.09%, 542 differing lines - WORSE. It also loses the +4 giv but the allocator then keeps the below pointer in t2 and 'word' in t0, so it does not reach retail's register set either.
 //  (b) the glyph word read as a u32 and truncated ('bitsW = *pGlyph++; word = bitsW;', dropping the 'bitsW = word;' at the second group): this DELETES the three 'andi t1,t0,0xffff' per iteration, so every bit test runs on t0 in both groups exactly as retail's stream reads: 411 insns / 1644 bytes / 76.67%, 575 differing lines - MUCH worse. cse then merges the SImode tests with the HImode ones (the andi histogram falls from 91 to ~58) and rebuilds the cross-block tie the mode split was bought to break, which confirms the HImode 'word' + SImode copy 'bitsW = word' (i.e. the 'andi ...,0xffff' the mode split pays for) is what reproduces retail's 91-andi loop. Retail emits no 0xffff inside the loop at all ('grep -o andi' on its .s: the four 0xffff are entry-code argument masks), so the andis it does have are the recomputations, and no spelling reached in nine rounds both recomputes and skips the extension.
 // Everything under this note still stands: the residual is ONE REGISTER (retail carries t1 below / t2 above / t3 pDest+4 / t4 stride / t5 i / a0 glyph; this body has no above-row register and re-forms 'subu v1,a2,t4' three times per iteration), plus the two 'sll 1' of rowStride*2, the 4,0,2 vs 0,4,2 pre-loop clear and 'move t0,a0' after the 5th-argument load. Preset re-confirmed not the question (82.73 Default / 82.91 -O3 / 81.90 cdk / 88.68 is func_80033DF0, not this). Below 99%, so the permuter does not apply.
+// ROUND 698, two scored runs, best unchanged: 82.73% / 419 insns / 1676 bytes / 515 differing lines
+// re-confirmed from the un-parked body (retail 424 / 1696).
+// NEW, MEASURED AND REJECTED: 'bitsW = word;' moved from its mid-group position (right after the
+// first above/below store pair) to the loop top, immediately after the glyph load: 82.45% /
+// 419 / 1676, 523 differing lines - worse. Keep the copy where the second group starts; the
+// placement is the difference between the copy dying into the second group's tests and being
+// live across the whole first group.
+// NEW NEGATIVE, AND THE FLAG QUESTION NARROWED: hand-ran the unit's own cc1 (gcc-2.7.2-psx,
+// unit flags plus -fno-cse-skip-blocks) on the current .i and read the raw .s. The flag still
+// folds the preheader to 'sll 16 / sra 0xf' with ONE 'sll 1' for pDest's advance. Retail's
+// preheader instead is 'sll v1,a3,16 / sra v1,16' then TWO 'sll 1' ('sll v0,v1,1' feeding
+// addu a2 / move t4, and 'sll v1,v1,1' feeding 'subu t2,a2,v1'), both recomputations of the
+// same (sext(rowStride) << 1) inside ONE basic block with no branch between. cse merges
+// same-block identical expressions in every configuration, so that second sll cannot come
+// from any source spelling of the offset nor from the flag - it can only have been minted
+// AFTER cse, by loop.c creating the above-row giv's initial value, i.e. retail's t2 came
+// from strength-reducing source-level '(pDest - rowStride)[k]' accesses (no pAbove source
+// variable), which this gcc does not perform (this body re-forms 'subu v1,a2,t4' per group
+// instead). Practical consequence for the c-range split proposal: a -fno-cse-skip-blocks
+// preset would fix the andi count and free the tenth register but would STILL leave the
+// preheader (sra 0xf + one sll, no 'subu t2' setup, no t2 live) short of retail's, so the
+// flag split is necessary and NOT sufficient; the function's original compile differs from
+// the unit preset in more than that one flag.
 // ROUND 674, the flag matrix measured (best unchanged under unit flags). try_flags.sh cannot
 // pass a two-token --opt (it word-splits `opts=($opt)`), so each row below is a hand-run cc1
 // with the unit flags plus one change, scored with objdiff-cli against
@@ -1934,6 +1957,8 @@ void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034FFC);
+
+
 
 
 
