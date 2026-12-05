@@ -735,6 +735,25 @@ void MenuFreeGearScreenBuffers(void) {
 // were measured in round 418).
 // No permuter run: this body is byte-identical to the one rounds 483/546/602/637 ran six times
 // (base=145 best=145 every time, 797-1541 iterations). Treat as closed. DO NOT RE-BRIEF.
+// ROUND 701 (redo lane, ninth on this park) re-measured un-parked: 99.66 percent, 1812 bytes,
+// 453 insns. Re-proved the mirror claim mechanically rather than trusting a note: dump both objects with
+// mips-linux-gnu-objdump, swap s1 and s2 in the compiled side, and the remaining 86 differing lines are
+// 100 percent branch-target labels (retail .L801Exxxx vs func+0xNNN, same targets), the jtbl_801C518C vs
+// .rodata reloc, and the prologue/epilogue save order - which is the same s1/s2 mirror showing up in the
+// sw slots. So this C emits retail's exact 453-instruction stream and the one adjacent allocno pair is the
+// only residual. Quotients unchanged and re-checked: slot 5*40/290 = 0.690, lastSlot 3*15/224 = 0.201, a
+// 3.4x gap; lastSlot would need 32 refs (has 15) or a live range under 65 insns (it is 224, the
+// loop-carried value's sum of live-block lengths), slot 15 refs (has 40) or live over 995 (the function is
+// 453 insns), and retail's own stream pins both. Ran the six redo levers against it: block barrier
+// (measured byte-identical in round 637, and the groups here are straight-line), loop.c invariant hoist
+// (no symbol address is hoisted into a preheader here), constant definition site (no constant is the
+// residual), shared-pseudo split (a truncated copy of slot before the inner switch is one extra
+// instruction = 1816 bytes, and coalesced it is a no-op - the andi a0,s2,0xff sites are the callee's u8
+// parameter, not a local), array-vs-scalar (the pair holds a loop index and a slot number, not an
+// address), check_bin (the two bodies differ in register NUMBER, so no linker fold can make them equal).
+// Types are right too: retail's andi v0,s1,0xff at the compare pins lastSlot QI and slot the wider type,
+// exactly as the body declares them - a u8 slot would delete that andi. No permuter run: this is the same
+// body rounds 483/546/602/637 permuted six times (base=145 best=145 every time).
 /*
 u8 func_801E23CC(void) {
     u8 active;
@@ -873,6 +892,8 @@ u8 func_801E23CC(void) {
     return 1;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E23CC);
+
+
 
 
 
