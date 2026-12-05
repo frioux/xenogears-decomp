@@ -545,6 +545,19 @@ typedef struct {
 // and retail's '$s1 = $s0' needs a callee-saved home without crossing a call, which this cc1 will not produce.
 // Do not re-run the permuter (rounds 429/455: NONE) and do not re-route without a compiler whose allocator differs.
 // Round 651 redo: un-parked and re-measured 97.55% / 588 bytes / 147 insns (retail 592 / 148). The whole diff read this round is the entry copy chain only - retail 'move t1,a0' + 'move s0,t1' before the first call + 'move s1,s0' after the HeapAlloc return, ours 'move s1,a0' + 'move s0,s1' and no third copy - plus its consequence in the prologue (our 'sw s1,36(sp)' is hoisted to the first line because our $s1 IS the parm pseudo) and the label/jtbl-name shifts that follow from being 4 bytes short. lever.py's e-a-second-copy-between-two-callee-saved-pseudos-cannot-exist entry is this function and gives the mechanism: a copy is DELETED (merged) when its source crosses a call, and KEPT but CALLER-saved when neither end crosses one, so retail's callee-saved 'addu s1,s0,zero' needs one end crossing a call while the other end is not the same pseudo, and no statement position gives that. Do not re-brief: six positions, both source variables, both types, cdk and -G0 and 2.6.0 presets and two permuter runs are all measured in the note above.
+// Round 671 redo: un-parked and re-measured 97.55% / 588 bytes / 147 insns (retail 592 / 148), diff identical
+// to round 651's. One NEW mechanism datapoint, which corrects the note above: a 'do { } while (0)' barrier
+// around the copy DOES stop combine_regs from merging it, and the surviving copy's register class then depends
+// only on whether it crosses a call. Measured this round, all three with source pCfg:
+//  - barrier copy between HeapSetCurrentContentType and HeapAlloc (crosses the HeapAlloc call): the copy
+//    SURVIVES IN RETAIL'S $s1 ('move s1,s0' right after the sw s0,0(s3) delay slot) - 96.82 / 588 / 147, i.e.
+//    the right register but one call too early, and the entry hop 'move t1,a0' is still missing;
+//  - barrier copy one statement after the HeapAlloc return (retail's position, crosses no call): kept but
+//    CALLER-saved ($t4) and the whole callee-saved hand-out rotates (pAnim s3 -> s2, frame 0x30) - 92.12 / 580 / 145;
+//  - entry barrier 'do { pSrc = pScript; } while (0); pCfg = (Misc14AnimCfg *)pSrc;' does NOT produce retail's
+//    'move t1,a0' hop (pSrc still merges) but adds a nop: retail's exact 592 / 148 at 94.19%.
+// So retail's 'addu s1,s0,zero' sits after the HeapAlloc return yet must cross a call, and there is no call
+// after it: the position residual is now closed in BOTH directions rather than only one. Park 97.55 / 588 stands.
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B13C);
 /*
 void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
