@@ -197,6 +197,23 @@ extern s16 D_800AFB08;
 // Still 98.45% and one instruction short: retail's needs the const live ACROSS the copies (a0 blocked, copies
 // v0/v1/a2/a3) and the copies inside one region below the last colour's sh, and a region boundary can only
 // give one of the two. gcc 2.7.2, -O2 (sched1+sched2 both on), Default preset.
+// Round 681 (park lane): 98.45% / 668 / 167 re-measured first, then the ALLOCNO-BIRTH axis, which is new and
+// is now closed too. Retail's `li a0,0x2` is a REMATERIALISED constant (single use, at the jal), so it only
+// reaches the region head when local-alloc leaves $a0 free; the copy loads win it because their pseudos are
+// born earlier (the copy statement precedes the call in source). Three spellings aimed at birthing the const
+// pseudo BEFORE the copies, all dead:
+// (a) the skip moved below the call (`func_80030A30(2, pLight2); pData++;`) -> 98.21% / 672 / 168: retail's
+//     SIZE, but the tie is untouched (copy still v0/v1/a0/a2) and the skip is now a second addiu, so the
+//     4 bytes are paid in the wrong place.
+// (b) an `s32 lightIndex` set to 2 before the third light and used twice (`pData += lightIndex;` + the call)
+//     -> 98.45 / 668 / 167: cse replaces BOTH uses with the constant (its qty_const tracking does not
+//     cost-check), the pseudo dies and the stream is the parked body's exactly (`addiu s0,s0,6` there was the
+//     probe's own arithmetic error, and it shows the fold happened). A single-use const local is
+//     copy-propagated (round 479), so no spelling gives a constant call argument a live range here.
+// (c) hence the tie is not reachable at all: retail's allocation needs $a0 free at local-alloc time and the
+//     only quantity that can hold it is the const itself, which the compiler cannot keep. Same conclusion as
+//     round 638, now measured from the pseudo-birth side. Not the permuter (round 479: PERMUTER_NONE) and not
+//     a preset (round 471 screen).
 /*
 void func_8006FDEC(s16* pData) {
     FieldLight* pLights;
