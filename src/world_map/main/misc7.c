@@ -427,6 +427,16 @@ void WorldMapSetPrimColors(POLY_FT4 *pPrim, s32 count, s32 a, s32 b, s32 c) {
 // Round 664 re-measured live (94.87%, 156 / 39 = retail's exact, 2 rows): spelling the
 // first call's argument `&pGroup[0]` is byte-identical, so the address-of form is not the
 // slot either. Left parked.
+// Round 686 redo: re-measured live, 94.87% / 156 bytes / 39 insns = retail's exact, 2 rows (the
+// first call's arg copy alone). New measured shapes this round, both dead: (1) 'WorldMapEntry *pArg = pGroup;'
+// assigned between the pos.x and pos.y stores and used as the call's receiver AND argument is
+// BYTE-IDENTICAL - copy propagation deletes the copy and re-creates it at the call; (2) no do-while
+// barrier plus a volatile Z read (meant to pin the load below the pos.y store) is 92.64 / 12 rows,
+// identical to the plain no-barrier body, so volatility does not pin that load either.
+// Mechanism, now located: in every body the arg copy's LUID is later than the Z load's, and sched2's
+// tie-break keeps the load first, so the copy never reaches the pos.y constant's delay slot; retail's
+// copy must have been created BEFORE the Z load in RTL, which no spelling that survives copy
+// propagation produces. The lever lookup 'move copy missing extra' has nothing on this.
 /*
 s32 func_80080A28(s32 index) {
     WorldMapEntry *pGroup = g_WorldMapGroups;
@@ -447,7 +457,6 @@ s32 func_80080A28(s32 index) {
     return 3;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_80080A28);
-
 
 
 
