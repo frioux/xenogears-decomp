@@ -4987,6 +4987,20 @@ u8* SoundScriptSetTriangleEnvelope2(u8* pScript, AudioManager* pAudioManager, Au
 // away), declaration and store order (byte-identical). lever 'an-in-place-division-...retails-order'
 // CONFIRMS this body: retail's mult dividend is a copy (move v0,s2 .. mflo a1) and the sum is written
 // back in place (move s2,a1), exactly this shape. Below 99%, so no permuter run.
+// Round 690 re-measured the un-parked in-place body: 92.95% / 244 bytes = retail's exact size / 61
+// insns = retail's / 26 differing lines, i.e. rounds 497/587/629/648/650/668/671 again, so the park
+// is not stale. NEW axis measured this round and now closed: the pair is not reachable by moving
+// VOLUME's last use (the reload store, `sh s2,298`) earlier in the RTL. Hoisting the call into its
+// own `s32 delta` local and writing the store group reload / delayReload / delta / rampStep first
+// (`delta = SoundCalculateEnvelopeDelta(...); pEnvelope->reload = volume; pEnvelope->delayReload
+// = 0; pEnvelope->delta = delta; pEnvelope->rampStep = ...;`) re-measures 92.95% / 244 / 61 / 26
+// lines - BYTE-IDENTICAL to this body, with sched2 emitting retail's store order and the clone pairs
+// unmoved. So the hand-out is not global-alloc's live-length contest at all here: the whole body is
+// ONE basic block, so local_alloc allocates volume and mode before global_alloc runs and it orders
+// them by refs then death (mode 7 refs and dies last at `sb s3,0x135` vs volume 5 refs dying at
+// `sh s2,0x12a`), both ends pinned by retail's own stream - same conclusion as round 526's
+// "preferences: 17" / round 629's split-body local-alloc claim, now from the store side. Below 99%,
+// no permuter run.
 /*
 u8* func_8003E04C(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     short volume = pScript[0];
