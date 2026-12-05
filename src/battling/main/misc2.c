@@ -350,6 +350,13 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800731F8);
 // pointer, while form) all emit lw $2, and round 550 measured a register u32 staged load
 // and a volatile word copy byte-identical; 2.6.0 also 98.75, cdk compile-fails the unit,
 // 2.8.1 breaks six matched functions. Below 99 so no permuter run.
+// Round 678 (REDO lane, un-parked and re-measured): 98.75% / 32 bytes / 8 insns,
+// retail exact size and count; the only rows are still the load temp - retail lw t0,0(a1) /
+// sw t0,0(a0), ours $v0. One new typing measured this round: mem_addr parameters with an
+// `end = p1 + n` local (the address-as-integer shape) is 96.25% / 32 bytes / 8 rows, the end
+// pointer lands in $v1 and the addu operands swap, so pointer parameters stay the best
+// spelling. levers.md o-281-is-not-an plus round 595 cc1_probe census (ten spellings) close
+// this class; below 99 so no permuter run.
 /*
 void func_800732AC(u32 *p0, u32 *p1, s32 n) {
     n += (s32)p1;
@@ -360,6 +367,8 @@ void func_800732AC(u32 *p0, u32 *p1, s32 n) {
     } while ((s32)p1 != n);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800732AC);
+
+
 
 
 
@@ -672,6 +681,17 @@ void BattleStoreSlotPositions(BattleQuad *p0, BattleQuad *p1, s32 arg2, u8 *p3, 
 // 10 rows - the sum still lands in $v1 and only the addu operand order changes
 // (addu v1,a1,v0), so the embedded form does not tie the sum to $a1 either. Below 99 so
 // no permuter run per the park lane.
+// Round 678 (REDO lane, un-parked and re-measured): 98.61% / 72 bytes / 18 insns, retail
+// exact size and count; the 8 rows are the hand-out pair only - retail addu a1,v1,a1 /
+// slti v1,a1,4097 (the sum in the dying parameter $a1, the freed load register taking the
+// slti) against ours addu v1,v1,a1 / slti v0,v1,4097. One shape not in the notes, measured
+// this round: the ternary return `return (t < 4097) ? 1 : ((t - 0xFF1) / 20) < gaugeValue`
+// is 70.83% / 80 bytes / 20 insns - it inverts the branch and duplicates the division, so
+// the if-then-return form stays the body. Root cause unchanged and already named:
+// a-parameter-home-register-is-abandoned-when-its-block-sets-it - the only spelling that
+// gives the sum the incoming $a1 is an in-place parameter update, and cc1 2.7.2 renames it
+// to a fresh pseudo. Measured dead rounds 288/333/394/410/425/438/550/599/637/654 plus a
+// five-spelling cc1 probe and two permuter runs. Below 99 so no permuter run.
 /*
 s32 func_80073DE4(Actor *p0, s32 arg1) {
     s32 t;
@@ -684,6 +704,8 @@ s32 func_80073DE4(Actor *p0, s32 arg1) {
     return 1;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80073DE4);
+
+
 
 
 
