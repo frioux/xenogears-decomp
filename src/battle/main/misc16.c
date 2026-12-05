@@ -931,6 +931,28 @@ void BattleBuildTileRow3Prims(u8 arg0, s32 arg1, s32 arg2, s32 arg3, BattleRowSi
 //    4-byte BLKmode aggregate cannot be built in a register and the SImode spelling that
 //    can (union) costs the frame 8 bytes and drops the matched BattleBuildTileRow3Prims
 //    to 99.20%. Verdict: park at 70.89%; no new lever measured.
+// ROUND 6xx (redo lane 3, 3 scored runs, no new best; best 70.89 / 536 / 134):
+//    RESIDUAL (b) IS NOW EVIDENCE, NOT A GUESS - the retail caller and the retail callee
+//    disagree about the 5th parameter's width, i.e. they were compiled in different TUs:
+//    the matched BattleBuildTileRow3Prims loads its 5th argument with `lhu a0,0x30(sp)`
+//    (a 2-byte parameter), while retail's caller here writes 4 bytes with ONE
+//    `sw s4,0x10(sp)`. So the caller's TU had a 4-byte prototype for that argument
+//    (BattleDrawSpriteQuad and BattleBuildTileRow1Prims agree: both `sw` from here, and
+//    Row1 loads its 5th argument with `lw`). One C file cannot declare both, so this
+//    stub can only reach 132 / 528 by changing the matched callee's 5th parameter type -
+//    an integration decision, not a spelling.
+//    MEASURED WORSE: SImode coordinates (`s32 x,y,w,h,right,bottom` off the same u16
+//    parameters): 68.06% / 532 bytes / 133 insns - it DOES close (b), one `sw` for the
+//    stack argument, but the raw SImode parameters then stay live next to four masked
+//    copies: s0-s7 all live, 64-byte frame, and the masks are still not in place
+//    (`andi s2,a1,0xffff` + `move a1,s2`).
+//    MEASURED BYTE-IDENTICAL (do not redo): moving `bottom = y + h;` out of the entry
+//    block down to just before its first store (retail's `addu t1,t1,s4` sits between the
+//    third and fourth stores) - same object, 70.89 / 536 / 134, cc1 hoists the sum anyway.
+//    RESIDUAL (a), unchanged: the four `andi 0xffff` land in the ENTRY block writing fresh
+//    pseudos (`andi s6,t0,0xffff` / `move a1,s6`) where retail masks in place after each
+//    value's last raw store; retail can therefore hide the masks in load-delay slots and
+//    the whole hand-out rotates from that one extra live value.
 /*
 void func_8008F6E4(s32 arg0, u16 arg1, u16 arg2, u16 arg3, u16 arg4) {
     BattleSlotGraphics *p;
@@ -968,6 +990,8 @@ void func_8008F6E4(s32 arg0, u16 arg1, u16 arg2, u16 arg3, u16 arg4) {
     g_BattleDisplayState->primFlags[index] = 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008F6E4);
+
+
 
 
 
