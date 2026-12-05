@@ -1076,6 +1076,22 @@ s32 SpriteAnimPackageGetFrameCount(u16* pFlags) {
 // into $s0, `lui s0 / lw s0,0(s0)`, and the bump re-forms the address through $at; this body
 // keeps the base in $v1 for both) against the flip block being one OVER - the pair balances to
 // retail's 211 instructions.
+// ROUND 697 (park lane): found the ONE-EDIT spelling that closes the entry-block $v0/$v1 mirror and
+// measured it: writing the entry shift INLINE, `z = depth << ((pSpriteData->field_0x40 >> 8) & 0x1F);`
+// in place of `n = ...; z = depth; z <<= n;` (the spelling the matched neighbour at the top of this
+// file uses) gives the entry block retail's EXACT stream - `lw v1,64(sN) / srl v0,v1,0x8 / andi
+// v0,v0,0x1f / sllv sZ,a2,v0 / srl v1,v1,0x2 / andi a1,v1,0x3f` - i.e. 96.84% / 840 bytes, but ONE
+// INSTRUCTION SHORT (210 vs 211) with 104 differing lines, so unlinkable as it stands. Two things
+// move together when the `n` local disappears from the entry block: (1) the loop head loses a `lui`
+// (retail re-forms g_GfxCurWorkBuffer's address for the `sw` through $at while this body keeps the
+// CSE'd base in $v1 for both - the probe `POLY_FT4* p = g; g = p + 1;` under this unit's own cc1
+// reuses one base, so preventing that CSE is what buys the instruction), and (2) the callee-saved
+// map rotates (retail pSpriteData $s6 / z $s5 / i $s7, that body $s5 / $s7 / $s6) because `n`'s
+// allocno now starts in the loop instead of the entry block. The 95.81 body below is the 211-instn
+// alternative: retail's saved set already, one local_alloc tie on $v0/$v1 in the entry block.
+// Also measured dead this round: `n = pSpriteData->field_0x40 >> 8; n &= 0x1F;` (the in-place-mask
+// ref-count lever) is BYTE-IDENTICAL to the park (cc1 already emits the srl in place, so there is no
+// second def to win).
 // PARK 95.81% (844 bytes = retail's 211 instructions, 73 differing lines).
 /*
 void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
