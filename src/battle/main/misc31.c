@@ -838,6 +838,9 @@ void BattleSetAnimTaskShort(s16 value) {
 // RESIDUAL NOW: a pure four-register permutation of loop 1's preheader, no shape difference left in it. Retail pRow=a0 / pSlotWork=a1 / const 0x8C8C=t0 / const 11=a3; this body pRow=t0 / pSlotWork=t1 / const 0x8C8C=a1 / const 11=a0 (identical instruction sequence otherwise, including 'lw s0,0(v0)'). All five s-registers already agree (s0 sprite, s1 bit, s2 i, s3 actorMask, count=a2), so only the call-clobbered picks differ: global_alloc hands retail's a0/a1 to the two POINTERS and this body's to the two CONSTANTS - i.e. the pointers' priority is too low here, which is a live-length question (whether loops 1 and 2 share pRow/pSlotWork), not a source-order one; item 6 below and note item 3/6 (loop 1 and loop 2 sharing one pair is the best measured) already fix that. Everything else still open from the older note: the lh/lhu trio above, loop 3's preheader building 'addiu s3,s4,8' + 'lbu -1(s3)' where retail has 'addiu s3,v0,lo' + 'move s4,s3' + 'lbu 0x7(s3)', and the tail's g_BattleAnimGroupStates store order.
 // Older measured facts still valid: far branch is 'sra >> 14' not '/ 0x4000' and builds the scale in two statements (one line costs 4 insns); the RotTransPers radius keeps dx=sxy.vx*4 / dy=sxy.vy*4 as s32 locals; the three slot-walk pointer pairs are separate variables (loop 3 must not share with loops 1-2, but loops 1 and 2 may); there is NO pWork local - g_BattleStateWork is re-formed per loop; farScreen is declared and dead on purpose (its slot keeps the frame identical); preset confirmed right (2.6.0 74.63, -O3 57.54, -G8 does not compile).
 // 
+// PARK 87.82% - 1604 bytes / 401 insns, BOTH IDENTICAL TO RETAIL (R671: up from 87.80, 219 -> 217 differing lines, same size). R671 NEW MEASURED FIX - KEEP IT: arm 2's second project is 'vertex.vy -= pSprite->height;' (compound), NOT 'vertex.vy = pSprite->position.yWhole - pSprite->height;'. Retail re-reads the STORED vertex.vy from the stack ('lhu v0,98(sp)') before subtracting the volatile height; the one-expression spelling rematerialises the sprite read ('lhu v0,6(s0)') instead. 87.80 -> 87.82.
+// R671 MEASURED AND REJECTED: 'sxy.vx *= 4; sxy.vy *= 4; radius = sxy.vx * sxy.vx + sxy.vy * sxy.vy;' in both arms = 84.68% / 1652 bytes / 413 insns (12 insns over retail), so the dx/dy local spelling (item 2 of the previous note) stands; the masked-vs-unmasked difference it leaves (retail's mult operand is (s16)(x*4) = 'sll 18/sra 16', this body's is sign_extend16(x)*4 = 'sll 16/sra 14', and retail's *4 SH store uses the unmasked value while this body stores the masked one, which is why retail's vy*4 store fits the beqz delay slot and this body leaves a nop) has no source spelling found: an s16 dx/dy would make the store masked too, and the 4-value shape (s32 for the store + (s16) for the mult) is what retail's registers show but gcc 2.7.2-cdk only produces it via the store-then-reload spelling that costs 12 insns.
+// REMAINING RESIDUAL is allocation only: every instruction count, byte, frame and call is retail's; loop 1's preheader is a four-register permutation (retail pRow=a0/pSlotWork=a1/const 0x8C8C=t0/const 11=a3, this body t0/t1/a1/a0 - identical sequence), loop 3's preheader builds 'addiu s3,s4,8' where retail keeps s3=row and s4=row copy, and the tail's g_BattleAnimGroupStates stores permute a1/a2.
 /*
 void func_800BC460(u32 actorMask) {
     VECTOR total;
@@ -984,7 +987,7 @@ void func_800BC460(u32 actorMask) {
                     distance = radius;
                 }
                 if (pRowC->unk8 != 0 && D_800C3688 == 0) {
-                    vertex.vy = pSprite->position.yWhole - pSprite->height;
+                    vertex.vy -= pSprite->height;
                     RotTransPers(&vertex, (long *)&sxy, &gteOut[0], &gteOut[1]);
                     sxy.vx -= 160;
                     sxy.vy -= 164;
@@ -1040,6 +1043,8 @@ void func_800BC460(u32 actorMask) {
     pGroupStates[2] = groupB.vz;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BC460);
+
+
 
 
 
