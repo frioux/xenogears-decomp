@@ -755,6 +755,23 @@ void FieldUpdateFrame(void) {
 // try_flags -O3 on this unit does not even compile, so that axis is closed too. Permuter ran 2076 iterations
 // from the 96.67 body (base 240 best 240). No shape is left that changes the allocno order, so this is parked
 // as a blocker: a 3-register hand-out in a 30-insn function, second best is 0.34% away.
+// ROUND 699 redo lane: un-parked and re-measured 96.67% / 120 bytes / 30 insns (best; retail's exact
+// size and count - the round's brief said "0.34%", which was a stale reading, not a new body).
+// Two untried shapes, neither a new best, both 120 bytes / 30 insns:
+// - the if/else form WITH the dead new_var (round 620's untried axis combined): compiles BYTE-IDENTICALLY
+//   to the two-return+dead-var body below (96.67%, same 14 differing lines), so the if/else write-up in the
+//   round-463 note ("the 0 in the bne1 slot exactly, guards v1/v0") is really this same map: load1=v0,
+//   const=v1, load2=v0, TWO zero copies. Nothing to choose between them.
+// - the ternary arm ('? -1 : 0') WITH the dead new_var: 96.00%, 20 differing lines. Retail's two delay
+//   slots come out exact ('move v1,zero' in the bne slot, 'nop' in the bnez slot) but the hand-out is
+//   load1=v0, const=a0, zero=v1, load2=v0 and the tail costs 'negu v1,v0 / move v0,v1'.
+// The invariant across every body measured in five rounds: load1 gets $v0 in ours and $a0 in retail, so
+// retail's result pseudo is allocated BEFORE block 0's load. cc1 2.7.2's local-alloc runs first and cannot
+// see a cross-block allocno's register, so the only way retail's zero can win $v0 is that its value is not
+// an allocno at all in block 0 (a hard-reg-2 write, i.e. a `return 0`-shaped construct in that block),
+// which the two-return bodies show cc1 will not merge into the predecessor (two zero copies, 96.33).
+// Parked as a genuine blocker; second best is 0.34% away. The registered twin (FieldGetPlayerActorDirection,
+// field/main/misc7) is only a 0.60 loose match, no body to port.
 /*
 s32 func_80077E10(void) {
     int new_var;
@@ -765,6 +782,7 @@ s32 func_80077E10(void) {
     return -((FIELD_ACTORS[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) != 0);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077E10);
+
 
 
 // ROUND 660 re-measured 96.67% / 120 bytes / 30 insns (park intact, retail's exact size and count).
