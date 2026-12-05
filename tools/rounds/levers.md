@@ -1912,6 +1912,9 @@ therefore merged into `$a1`'s quantity in every block position, so the MERGE - n
 
 ## sign/zero extension and narrow types
 
+- id: a-sign-bit-test-spelled-as-a-comparison-widens-the-load | keywords: andi, lhu, s16, mask, narrow, sign, cast, comparison, 0x8000
+  **A SIGN-BIT TEST ON AN s16 FIELD WRITTEN AS A COMPARISON (`if ((u16)value < 0x8000)`) IS NOT THE SAME BODY AS MASKING IT: the cast makes the load zero-extending and the body two instructions longer, so an `andi 0x8000` in retail means the source wrote `value & 0x8000`** (round 689, field/main/misc8 func_800831F4, Default preset: the mask spelling is 144 bytes / 36 insns, the `(u16)current < 0x8000` spelling 152 / 38 at 88.65%). Measure this before blaming a load width on the field's type.
+
 - id: e-a-halfword-move-into-a-halfword-field-emits-lhu-where-retail-has-lh | keywords: lh, lhu, s16, narrow, shift, fixed-point, high-halfword, move, store
   **AN s16 FIELD ASSIGNED STRAIGHT FROM ANOTHER s16 IS AN HImode MOVE, WHICH gcc-2.7.2 EMITS AS `lhu`; WHEN RETAIL HAS `lh` THE ORIGINAL EXTRACTED THE HALFWORD OUT OF A WORD WITH `>> 16`, SO SPELL THE FIXED-POINT INVERSE INSTEAD OF A CAST** (round 682, field/main/misc6 func_8009E574, Default preset: `pActor->curYPos = ((s16 *)&pActor->position)[3];` compiles to `lhu v0,0x26(a1)` against retail's `lh v0,0x26(a1)`, and `pActor->curYPos = pActor->position.vy >> 16;` gives retail's sign-extending high-halfword extract exactly - 82.19 -> 82.51, differing lines unchanged; a `s32` local holding the same read is byte-identical to the cast, so the axis is the expression, not a temp). Read before blaming a struct type on a mixed-width body: retail loading ONE `points[i].vy` twice `lh` (the value used as `<< 16`) and twice `lhu` (HImode moves into s16 fields) is per-USE signedness, not a wrong field type.
 
