@@ -382,6 +382,18 @@ extern s32 D_800C35C4[3]; // the offset ApplyMatrixLV rotates, its z jittered pe
 // radius in the 0x48 slot; the preset is right (gcc 2.6.0 gives 63.64 here and breaks
 // 20 of the unit's 22 matches, -O3 71.66 and breaks 7); do not run the permuter (this
 // unit owns jtbl tables and it asserts on R_MIPS_PC16).
+// ROUND 682 RE-MEASURE: 95.72% / 1100 bytes / 275 insns, retail's exact size and
+// count - unchanged from round 673, so this is still the best body and the residual is
+// still ONE fact: retail splits the angle accumulator into two pseudos (angle $s0 from
+// ratan2 to the sum, the jittered sum $s3 from there to the angles.vz store) while every
+// body here coalesces them into one ($s3), which is what hands dist $s0 instead of
+// retail's $s1 and rotates the 22-line SquareRoot0/unk64/%1024 block. MEASURED DEAD THIS
+// ROUND (do not redo): swapping the DECLARATION order of 'dist' and 'angle' is
+// BYTE-IDENTICAL (95.72 / 44 lines), so pseudo numbering from declaration order is not
+// the knob. Still true: the two spellings that buy the size (angle jitter before the
+// div group; 'i = 0;' before colMask) and the note that a separate drawAngle local is
+// coalesced. Do not run the permuter here (this unit owns jtbl tables, it asserts on
+// R_MIPS_PC16).
 /*
 BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
     VECTOR vec;
@@ -503,6 +515,8 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
     return pWork;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7424);
+
+
 
 
 
