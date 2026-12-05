@@ -30,6 +30,9 @@ ask has stopped working.
 ## Start of a session
 
     colima status || colima start --vz-rosetta
+    colima ssh -- sudo fstrim -av    # AFTER `docker image prune -f`: the colima disk image never
+                                    # returns deleted blocks. Rounds 674-675 filled the HOST disk to
+                                    # 480 MiB and failed lanes with ENOSPC; the trim gave back 30 GiB.
     docker ps --format '{{.RunningFor}}\t{{.Mounts}}'    # kill containers >2 h old that are not r-permute or r-cl-*
     make check                                           # all ELEVEN outputs OK before you touch anything
     grep -rho 'INCLUDE_ASM(' src --include=*.c | wc -l   # the scoreboard: 757 at round 387
