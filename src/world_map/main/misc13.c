@@ -357,6 +357,7 @@ void WorldMapFreeAreaNameString(void) {
 // D5, D8, DA, DC, DD, then BC-BE, then the two calls) = 92.28 / 480 / 120, 46 rows. So the store order
 // retail emits really is the source order: cc1 does not reorder these stores, it only hoists each li
 // above the previous group's pair, which is the round-601/643 conclusion from one more direction. Park.
+// Round 700 re-measured live: 98.05% / 480 bytes / 120 insns, 16 differing rows; the only residual is retail's li t0,0x98 sitting ONE instruction above the 0x2BF store (ours sits one below, in v1), which rotates 0x98/0x128 through v1/v0. Store order, tail struct copy and every other row are retail's. See the note above for the 7 statement orders, chained assignments, constant locals and presets already measured; do not redo them.
 /*
 s32 func_80092DF8(void) {
     extern u16 g_WorldMapMode4AreaNamePanelFlags[] __asm__("g_WorldMapAreaNamePanelFlags");
@@ -521,6 +522,7 @@ void WorldMapFreeMode4AreaNameString(void) {
 // load-bearing for retail's 92 insns); the do-while barrier moved to wrap only the store line (the rgb
 // bytes outside it) 70.71 / 404 bytes / 96 insns. The round-657 qty argument and every earlier measurement
 // stand, so this is parked at 92.71 with the body below.
+// Round 700 re-measured live: 92.71% / 380 bytes / 92 insns, 76 differing rows. The whole residual is the a1 hand-out: retail copies pDst into t5 at entry (move t5,a1) leaving a1 for the fr*t mflo result and a0 for the OR accumulator, while this body keeps pOut in a1 and puts the same products in t5/t4/t2/t0/v1 with the accumulator in v1. The round-657 -da quotient table says no body emitting retail's 92 insns ranks pOut above five of the six mult results, so the difference is which RTL retail's products came from, not a spelling; every statement order, local type, alias, preset and two permuter runs measured above stand.
 /*
 void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
     s32 i;
@@ -567,6 +569,8 @@ void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_800931D8);
+
+
 
 
 
