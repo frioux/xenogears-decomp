@@ -1445,6 +1445,28 @@ extern DR_TPAGE g_WorldMapFadeTpageArr[] __asm__("g_WorldMapFadeTpage");
 // ROUND 661 re-measured the documented body from a clean unpark: 95.64% / 1600 bytes / 400 insns against retail 1604 / 401 - the note is exact, so this stays a park. New measurements this round (both add knowledge, neither matches):
 // - u16 nRet reaches retail's 1604 bytes / 401 insns but 95.35% and 290 differing lines: the tail is STILL 'lhu v1 / addu v0,s1 / addiu v1 / sh v1' (so u16 nRet does not touch the timer temp), and the 4th instruction comes from the addPrim block instead, which is why the size is right for the wrong reason. Reverted.
 // - WHICH PASS DECIDES THE TAIL (cc1 -da -dl -dg dump of this unit, recipe in the park above): at .rtl the insn order is exactly retail's - lhu(807), SI add(809), HI trunc(811), sh(813), THEN the return copy(816), use(817), jump(818) - so the source's RTL is retail's and the 'copy before the addiu' order is made AFTER register allocation by the post-regalloc jump2 pass (it merges the block with the return label, moves the copy up and deletes the jump). The .lreg dump proves local-alloc allocated NOTHING in that tail block: pseudos 377/378/379 survive to global-alloc, which hands them $v1. So the residual is local-alloc declining this block, not the statement order - and no source spelling of the increment changes that, which is why every spelling above measured byte-identical.
+// ROUND 689 re-measured the documented body from a clean unpark: 95.64% / 1600 bytes / 400 insns
+//   against retail 1604 / 401, XenoWorldMap (the note below is exact), and CORRECTED its pass
+//   attribution from a fresh -da -dl -dg dump of this unit (recipe below). The mover is sched1,
+//   NOT the post-regalloc jump2:
+//   - .rtl / .flow hold retail's order: 807 lhu -> 811 SI add -> 813 sh -> 816 the return copy
+//     (813's next is 816; the copy is already in the same block as the store, no separate
+//     return block for the timer path), then jump1 deletes the trailing jump and moves label 826 up;
+//   - .sched (post-sched1) has the copy at position 2: 807 next=816, 816 next=811 - sched1 hoisted
+//     the independent copy above the add. Everything downstream follows from there:
+//   - .lreg (post-local-alloc, BEFORE global-alloc) therefore hands 377/379 $v1, because the copy
+//     (set (reg/i:SI 2 v0) (reg/v:SI 77)) sits inside 377's live range 807..811, so $v0 is
+//     unavailable; .greg dispositions read '371 in 2 373 in 3 377 in 3 379 in 3' and local-alloc
+//     DID allocate this block (the round-661 note's 'local-alloc allocated nothing' is wrong);
+//   - so the residual is sched1's priority for one independent insn, and no spelling of the
+//     increment or of the return can reach it (every one tried measured byte-identical).
+//   The remaining candidate axis is the RTL the scheduler is handed: if retail's tail block still
+//   had the (use (reg/i:SI 2 v0)) inside it at sched1 time (ours is pushed out by jump1), the
+//   copy would carry a successor priority. Measured this round, both 95.64 / 1600 / 400 /
+//   271 differing lines (identical bytes, so reverted): 'pPlayer->stateTimer = (s32)pPlayer->stateTimer + 1;'
+//   (95.64) and a three-statement s32 local read/inc/store (95.50, one extra SI pseudo).
+// best: 95.64% (objdiff, round 689), 1600 bytes / 400 insns / 271 differing lines against
+//   retail 1604 / 401. One instruction short, so it cannot link; park it.
 /*
 s32 func_800925A0(s32 idx) {
     // retail's frame is 0xE0 with only ra/s0/s1 saved: it reserves 0xC0 of stack that no
@@ -1533,6 +1555,8 @@ updateTimer:
     return nRet;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_800925A0);
+
+
 
 
 
