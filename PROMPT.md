@@ -113,8 +113,10 @@ One worker = one clone = **one `.c` file**. A round is one long rolling launch.
   in under 30 minutes, double `--queue`; if it hit `timeoutMs` with entries unstarted,
   halve it. An unstarted queue entry leaves an untouched clone, which merges as nothing.
 - **Take the planner's output as is.** Its classes, in priority order: `twin` (a matched
-  near-copy exists: PORT, then TEMPLATE), `cluster` (stub families), `park` (99+ first,
-  down to 80), `fresh` (never written, under 350 instructions), `big` (never written,
+  near-copy exists: PORT, then TEMPLATE), `cluster` (stub families), `park` (lowest percentage
+  first - the <95% band is where a body is structurally wrong and one insight jumps it to 100,
+  while the 96-99% band is a closed allocator wall that took 40 lanes for 0 matches in rounds
+  674-678), `fresh` (never written, under 350 instructions), `big` (never written,
   350+, one function, 60 minutes, phased) and `redo` (parks under 80 and stubs with only
   a note: re-measured, then rewritten from an m2c draft with the old body as a
   reference). It

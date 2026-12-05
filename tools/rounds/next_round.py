@@ -13,7 +13,7 @@ subagent({workflow: "tools/rounds/brief.js", async: true, args: ...}). One lane 
   1 park100   parks whose note records 100.00% (probably free: un-park, verify)
   2 twin      stubs with a matched twin >= 0.98 (PORT) then 0.80-0.98 (TEMPLATE), see twin_for.py
   3 cluster   smallest member of a stub-stub family (>= 0.90 alike), so one match solves them all
-  4 park      parks >= 99%, then 80-99%
+  4 park      parks under 95% first (wrong-code band), then the 95-99% allocator walls
   5 fresh     never-written stubs under 350 instructions, smallest first, 2-5 per lane
   6 big       never-written stubs of 350+ instructions, one per 60-minute lane
   7 redo      parks under 80% (or with no percentage) and noted stubs: re-measure, then rewrite
@@ -424,9 +424,18 @@ def candidate_lanes(cls, elig):
             chosen = pick(fs, lambda f: f["insns"], 1, 0)
             lanes.append(((-len(chosen[0]["family"]), chosen[0]["insns"]), unit, chosen))
         elif cls == "park":
-            hi = [f for f in fs if f["pct"] >= 99]
-            chosen = pick(hi or fs, lambda f: (-f["pct"], f["insns"]), 2, 450)
-            lanes.append(((0 if hi else 1, -chosen[0]["pct"], chosen[0]["insns"]), unit, chosen))
+            # Lowest percentage first, not highest. Rounds 674-678 spent 40 lanes on 96-99% parks for
+            # ZERO matches while round 681 matched an 81.45% park outright (battling/misc4
+            # func_8007AC3C) and left the 99.09% park in the same round parked: the high band is a
+            # closed allocator/hand-out wall whose remaining lines are register names, while the low
+            # band is where a body is structurally WRONG (a bad field, a select that should have been
+            # a duplicated call) and one insight jumps it straight to 100. Rounds 617-623 measured the
+            # same split from the other side (23 lanes on 96%+ -> one match; four low-band redo lanes
+            # -> 7.5 points and two mechanisms).
+            lo = [f for f in fs if f["pct"] is not None and f["pct"] < 95]
+            pct = lambda f: f["pct"] if f["pct"] is not None else 0.0
+            chosen = pick(lo or fs, lambda f: (pct(f), f["insns"]), 2, 450)
+            lanes.append(((0 if lo else 1, pct(chosen[0]), chosen[0]["insns"]), unit, chosen))
         elif cls == "fresh":
             chosen = pick(fs, lambda f: f["insns"], 5, 450)
             lanes.append(((sum(f["insns"] for f in chosen) / len(chosen),), unit, chosen))
