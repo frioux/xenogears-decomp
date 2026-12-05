@@ -507,10 +507,14 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     case 88:
         BattleSetBattleStateBit(0);
         break;
-    case 86:
+    case 86: {
+        BattleScriptActorSlot* pSlotBase;
+        s32 slotIndex;
+
         if (g_BattleActorArchiveReady != 0) {
-            pSlot = &((BattleScriptActorSlot*)g_BattleStateWork)[BATTLE_SCRIPT_SLOT_INDEX(pSpriteData)];
-            value = pSlot->unk6;
+            slotIndex = BATTLE_SCRIPT_SLOT_INDEX(pSpriteData);
+            pSlotBase = (BattleScriptActorSlot*)g_BattleStateWork;
+            value = pSlotBase[slotIndex].unk6;
             if (value == 9) {
                 value = 2;
             }
@@ -526,6 +530,7 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
             }
         }
         break;
+    }
     case 84:
         func_801FC898();
         break;
