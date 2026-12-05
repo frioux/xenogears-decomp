@@ -748,90 +748,35 @@ s32 BattleEffectPackKey(s32 a0, s32 a1, s32 a2, s32 a3) {
     return (a3 & 0x7F) | ((a0 << 7) & 0x80) | (a1 << 24) | ((a2 << 8) & 0xFFFF00);
 }
 
-/* Best attempt: objdiff 85.67%. Everything matches except the scheduling of the
-   0x64/0x66/0x68 stores against the u/v byte-pair writes: retail fills their
-   load-delay slots with the t1 = slot + 0x28 / t2 = slot + 0x20 / a2 = slot
-   address setup of the SlotMotion copy and hoists the pVec and g_BattleEffectSpawnTick loads,
-   gcc leaves nop there and keeps each load next to its store. Tried: the u/v
-   pair in ascending order, unk68 stored with vy instead of after unk6A, the
-   u/v block before the unk64/68 stores, and slot->unk0 in place of a pMotion
-   pointer (all 82-85%); the first two halves of the function and the trailing
-   search loop are byte-identical.
-   RE-MEASURED round 475: 85.67 does not reproduce; the plain body is 82.95% /
-   144 insns / 576 bytes. THE FIND: the type-2 (two-vertex beam) slot's two
-   dupe-check fields are the wrong WIDTH in BattleSlot and that is the whole
-   instruction deficit. Retail reads the field at 0x6C with lh and stores it with
-   sh (a 16-bit g_BattleDrawFlags copy) and the field at 0x70 with lw and stores it
-   with sw (the BattleEffectPackKey); BattleSlot has them the other way round
-   (u32 unk6C, u16 unk70), because 0x6C and 0x70 are where the TYPE 1 slot keeps
-   its unk6C and unk70. Writing the accesses 16-bit/32-bit (the casts below, a
-   probe form) gives 84.53% / 143 insns / 572 bytes. The real fix is a union over
-   0x6C..0x73 holding a beam view (0x6C u16 drawFlags, 0x6E pad, 0x70 u32 key)
-   beside the line view the struct has now (0x6C u32 unk6C, 0x70 u16 unk70,
-   0x72 s16 drawFlags); BattleEffectAddLineSlot's asm really does touch 0x72/0x78, so the
-   two views cannot both be plain fields. Do the union first, then re-measure.
-   RESIDUAL after the widths: the block between the pPos stores and the
-   packets[1] struct copy. Retail fills the load-delay slots of the
-   g_BattleEffectClutX, g_BattleEffectClutY, g_BattleEffectTpage and
-   g_BattleEffectSpawnTick loads with the next load or with the u/v store pairs
-   and spreads the move a2,t0, addiu t1,t0,40 and addiu t2,t0,32 address setups
-   through the block; ours emits a nop after each of those loads and pairs each
-   load with its store, ending 2 instructions / 8 bytes longer. Both scan loops
-   and the trailing search loop are byte-identical apart from the first loop's
-   anchor: retail names D_80092B44 (= g_BattleEffectSlots + 0x6C), we name
-   g_BattleEffectSlots, same linked bytes. */
-// PARK 86.91% at retail's EXACT size (564 bytes, 141 instructions; the old note's
-// 85.67% was the 16-bit-cast form which read 572 bytes / 143). Two fixes this round:
-// the duplicate check reads 0x6C SIGNED ('lh' in retail, 'lhu' before) so the cast is
-// (s16 *)&pEntry->unk6C, and the u setup belongs BETWEEN the unk64 and the vy store -
-// 'u = g_BattleEffectClutX[0] * 4 + 8; pSlot->vy = pVec->vy; u += arg0 * 4;' - which
-// removes the two extra 'nop' load-delay slots (the +8 bytes). The two scan loops,
-// both loop tails, the 0x28-byte packets[0]->packets[1] block copy and the whole
-// creation head are now instruction-identical; the first loop's anchor is written
-// g_BattleEffectSlots+0x6C where retail names D_80092B44 (same linked bytes).
-// REMAINING, entirely the tail's load/store interleaving: retail front-loads the
-// value setup - addiu t1,t0,40 right after 'lw v0,0(a2)', then lw v1,4(a2),
-// lw a1,8(a2) (pVec->vz), lw a0,g_BattleEffectSpawnTick and lhu g_BattleEffectTpage all
-// ABOVE the u/v byte-pair groups, plus 'move a2,t0' and 'sw a3,112' before them -
-// while our body pairs each load with the store that uses it. Measured dead this
-// round: hoisting 'pSlot->unk6A = g_BattleEffectSpawnTick; pSlot->unk68 = pVec->vz;'
-// above the u/v groups (142 insns / 568 bytes / 86.42, and the third loop's
-// registers shift). That makes it a scheduler question, not a statement-order one.
-// Also measured dead: the peephole form 'link |= ...' style reordering is N/A here;
-// preset screens were 2.6.0 84.5x / cdk does not compile this unit.
-// PARK 90.81% (round 501), 564 bytes / 141 insns = retail's exact size, up from the
-// 86.91% this note described. THE FIX: the two beam-view stores carry retail's LOADS
-// with them - 'pSlot->unk68 = pVec->vz;' then 'pSlot->unk6A = g_BattleEffectSpawnTick;'
-// (in that order) placed AFTER the u setup and BEFORE the u/v byte-pair groups. A load
-// cannot be hoisted above a store, so retail's 'lw a1,8(a2)' / 'lw a0,spawnTick' sitting
-// ABOVE the byte stores proves the source read those two there and the scheduler sank the
-// stores; putting the whole statement there (not just the load) reproduced retail's load
-// order, its a1 for pVec->vz, and moved the diff from 48 to 36 lines. The earlier
-// 'hoist both statements' measurement that read 568 bytes was in the other order
-// (unk6A first). REMAINING, all store-sink distance in the same tail: retail's scheduler
-// pushes the 0x70 / 0x60 / 0x6A / 0x68 / 0x16 / 0xE / 0x7 bundle BELOW the v byte-pair
-// group and ours leaves 0x6A/0x68 between the u and v groups and 0x70 above the v group;
-// ours also hoists 'sll a0,a0,0x2' into the tail's first delay slot where retail forms
-// 'addiu t1,t0,40' (pMotion) there and shifts arg0*4 after the vy store; the copy loop,
-// both scans and the whole head (frameCount/type/active/frame/x/y/z/unk6C/unk64/vy) are
-// now instruction-identical, and the first scan's anchor is the only relocation-only
-// line (we name g_BattleEffectSlots+0x6C, retail names D_80092B44; same linked bytes).
-// Measured this round and dead: forming 'pMotion = &pSlot->packets[0];' right after the
-// unk64 store (byte-identical to this body, 90.81); -G0 scored 86.91 on the PRE-fix body,
-// i.e. the same as its unit flags, so the gp setting is not the residual; -O3 makes cc1
-// reject the body. The old note's 2.6.0 screen (84.5x) and cdk non-compile still stand.
-// STILL OWED if this is ever matched: 0x6C is a 16-bit s16 here (retail reads it with
-// lh and writes it with sh) and 0x70 a 32-bit key, while BattleSlot still spells
-// 0x6C u32 unk6C / 0x70 u16 unk70 / 0x72 s16 drawFlags for the type-1 line quad - the
-// union over 0x6C..0x73 that both views need (line: u32 partner, u16 spawnTick, s16
-// drawFlags; beam: s16 drawFlags, u16 pad6E, u32 key) is still not written.
-// PARK 90.81% (round 501 measure reproduced round 529), 564 bytes / 141 insns = retail's exact size and count. Round 529 re-measured the two shapes the note left open and both are dead: moving 'pSlot->unk6A = g_BattleEffectSpawnTick; pSlot->unk68 = pVec->vz;' down to retail's store position (after 'pSlot->unk60 = 0;') reads 86.91% / 48 differing lines, i.e. it takes the loads down with it - the loads must stay above the u byte-pair group while the stores sit below the v group, which no source order expresses. RESIDUAL, unchanged and now fully named: (1) retail computes arg0*4 into v1 ('sll v1,a0,0x2', arg0 still live) and loads g_BattleEffectSpawnTick into a0, ours computes it into a0 ('sll a0,a0,0x2') and puts spawnTick in v1, so the addu operands swap with it; (2) that frees retail's delay slot after 'lw v0,0(a2)' for 'addiu t1,t0,40' (pMotion = &packets[0]) where ours emits the sll, and retail forms 'addiu t2,t0,32' after the clutY lbu where ours emits 'sw a3,112' and 'move a2,t0'; (3) our 0x6A/0x68 stores land between the u and v byte groups, retail's after the v group. First scan's anchor is relocation-only (we name g_BattleEffectSlots+0x6C, retail names D_80092B44, same linked bytes). Preset screens from the earlier rounds stand (2.6.0 84.5x, cdk does not compile the body, -G0 no change, -O3 cc1 rejects).
-// PARK 90.81% (round 619 re-measure: 564 bytes / 141 insns = retail's exact size, 36 differing lines; whole first output read, no compile errors). Round 619 measured and dead: the BattleEffectAddLineSlot find does NOT transfer - writing the active store through a local ("v = 1; pSlot->active = v;") reads 89.11% / 52 lines at the same 564/141, so the caller-saved re-ranking that closed C880 is specific to that body. Residual is unchanged from round 529 and is the load/store interleaving after the pPos stores: arg0*4 in a0 vs retail v1 (and spawnTick then in v1 vs a0, so the addu operands swap), retail fills the lw 0(a2) delay slot with addiu t1,t0,40 (pMotion) where we emit the sll and forms addiu t2,t0,32 after the clutY lbu where we emit sw a3,112 + move a2,t0, and our 0x6A/0x68 stores land between the u and v byte groups where retail's are after. First scan anchor is relocation-only (we name g_BattleEffectSlots+0x6C, retail D_80092B44, same linked bytes).
-// PARK 98.51% (564 bytes / 141 insns = retail's exact size and count; 8 differing lines, one of them the first scan's relocation-only anchor).
-// ROUND 637 FIX (90.81 -> 98.51), two edits: (1) the two beam-view values are READ into locals where retail reads them and STORED where retail stores them - 'vz = pVec->vz; tick = g_BattleEffectSpawnTick;' between the unk64 store and 'u += arg0 * 4;', then 'pSlot->unk6A = tick; pSlot->unk68 = vz;' in retail's bundle order after 'pSlot->unk60 = 0;'. One statement each (load and store together) can never match: -fschedule-insns2 is ON in this unit (gcc 2.x -O2 enables it, and build.ninja carries no -fschedule flag at all, which is why four rounds read this as an allocator tie), so the scheduler interleaves load and store and no statement order expresses it. (2) 'pMotion->clut = g_BattleEffectClutId;' must precede 'pMotion->code &= 0xFE;' - that alone fixes the clutId register (v1, not v0) and retail's sh-then-sb order.
-// REMAINING, exactly ONE displaced instruction: our scheduler puts 'sw a3,112(t0)' (the unk70 store) in the clutY load-delay slot, above the v byte group; retail puts 'addiu t2,t0,32' there and 'sw a3,112' after 'move a2,t0' (the tpage load slot). Measured dead this round: an empty do-while barrier between the v group and the unk70 store (88.15%, it splits the block and re-ranks every pseudo); the -G0 / 2.6.0 / cdk preset screens from the earlier notes still stand. Next step is a permuter run - one store against one delay slot.
-// PARK 98.51% HELD (round 648 redo lane): un-parked and re-measured 98.51% / 564 bytes / 141 insns = retail's exact size and count, 8 differing lines (one the first scan's relocation-only anchor). The residual is the ONE displaced 'sw a3,112(t0)': ours schedules it right after the clutY load ('addiu t2,t0,32' then 'sw a3,112'), retail puts it after 'move a2,t0' (the tpage lhu delay slot). Round 648 measured dead: a 3-minute permuter run from this body (PERMUTER_NONE, base=70 best=70, 1609 iterations) - nothing better; MOVING the unk70 store later in source (after 'pSlot->unk68 = vz;', i.e. retail's own statement slot) compiles BYTE-IDENTICALLY at 98.51, so its position in the schedule is sched2 rank and not statement order; an empty do-while barrier between the unk68 store and the tpage store is 90.23% / 568 bytes / 142 insns (it also splits the copy loop, so 'addiu t1,t0,40' loses its delay slot); a barrier after the clutY load is 88.15% / 568 / 142 (reproduced the earlier round's number). ALIAS-SET LEAD still untested and worth one run if this is briefed again: the store is spelled '*(u32 *)&pSlot->unk70 = arg3' (a u32 MEM against u8 MEMs on the same base, so sched2 sees no anti-dependency and is free to hoist it) while retail's 0x70 is likely a typed u32 slot member - needs the union over 0x6C..0x73 that the note above already owes, which is why it was not attempted inside a redo lane. Move the park text above to a single block if this is re-parked. Preset screens stand: 2.6.0 84.5x, cdk does not compile, -G0 no change, -O3 cc1 rejects.
-// PARK 98.51% (round 668 re-measure: un-parked, whole first output read, no compile errors; 98.51% / 564 bytes / 141 insns = retail's EXACT size and count, 8 differing lines, one of them the first scan's relocation-only anchor). Round 668 measured die: (1) the ALIAS-SET LEAD recorded below is DEAD BY INSPECTION - '*(u32 *)&pSlot->unk70 = arg3' and a typed u32 union member emit the identical SImode MEM (sw at 0x70), and gcc 2.7.2 runs -fno-strict-aliasing so both are alias set 0; the union over 0x6C..0x73 would change the spelling and nothing in the RTL, so the schedule cannot move from it. (2) Moving the unk70 store UP to just after the u byte group (before 'v = g_BattleEffectClutY[0]') keeps 98.51% / 564 / 141 but the store then lands after the LAST u sb and before the clutY 'lui' - i.e. sched2 does follow source order for a store that is early, and the baseline hoist is sched2 delaying the four v sb's by the clutY lbu latency and filling those slots with the store, which no statement position inside the block reaches. RESIDUAL, unchanged: retail emits 'addiu t2,t0,32' in the clutY lbu delay slot and then the four v sb's, ours emits the same delay-slot filler and then 'sw a3,112(t0)'; everything else is instruction-identical. Dead in earlier rounds: 3-min permuter (PERMUTER_NONE base=70, 1609 iters), empty do-while barriers (88.15 / 90.23), the store moved later in source (byte-identical), -G0, 2.6.0 (84.5x), cdk (does not compile), -O3 (cc1 rejects).
+// PARK 98.51% (round 677 re-measure: un-parked, whole first output read, no compile errors;
+// 98.51% / 564 bytes / 141 insns = retail's EXACT size and count, 8 differing lines, one of
+// them the first scan's relocation-only anchor, where we name g_BattleEffectSlots+0x6C and
+// retail names D_80092B44 - same linked bytes).
+// RESIDUAL: exactly ONE displaced instruction, the 0x70 store. Retail emits
+// 'lbu clutY / addiu t2,t0,32 (delay slot) / sb v0 x4 / lhu tpage / move a2,t0 /
+// sw a3,112(t0) / sw zero,96(t0) / sh 0x6A / sh 0x68 / sh 0x16 / ...'; this body emits the
+// same delay-slot filler and the same bundle but sched2 hoists 'sw a3,112(t0)' into the slot
+// the four v sb's would take, pushing them one later. Both scan loops, both loop tails, the
+// 0x28-byte packets[0]->packets[1] block copy and the whole creation head are
+// instruction-identical.
+// DEAD, measured (do not repeat): 3-minute permuter run (PERMUTER_NONE, base=70 best=70,
+// 1609 iters); empty do-while barriers between the v group and the store (88.15% / 568 /
+// 142) and between the unk68 store and the tpage store (90.23% / 568 / 142) - both split
+// the copy loop and cost 'addiu t1,t0,40' its delay slot; the store moved +2 statements
+// later in source (BYTE-IDENTICAL, so +/-2 positions do not reach it) and moved up after the
+// u byte group (lands after the last u sb) - source position is clamped by sched2 priority
+// and never lands between those two; -G0 no change, gcc 2.6.0 84.5x, gcc-2.7.2-cdk does not
+// compile the body, -O3 is rejected by cc1. Round 677: '*(volatile u32 *)&pSlot->unk70 = arg3'
+// is BYTE-IDENTICAL, i.e. a volatile store is not a scheduling barrier in 2.7.2 either, and
+// the alias-set lead is dead by inspection (both spellings emit the same SImode MEM, and
+// -fno-strict-aliasing puts them in the same alias set).
+// STILL OWED if this is ever matched: the union over 0x6C..0x73 that the two slot views need
+// (line: u32 partner, u16 spawnTick, s16 drawFlags; beam: s16 drawFlags, u16 pad6E, u32 key),
+// since BattleSlot spells 0x6C u32 / 0x70 u16 / 0x72 s16 for the type-1 quad.
+// LOAD-BEARING in this body: the two beam values are READ into locals above the u group
+// ('vz = pVec->vz; tick = g_BattleEffectSpawnTick;') and STORED in the bundle
+// ('pSlot->unk6A = tick; pSlot->unk68 = vz;'), and 'pMotion->clut' must precede the
+// 'code &= 0xFE' set; one read+store statement each measures 90.81%.
 /*
 void func_8007CD44(s32 arg0, VECTOR *pPos, VECTOR *pVec, u32 arg3) {
     BattleSlot *pSlot = g_BattleEffectSlots;
@@ -908,6 +853,8 @@ void func_8007CD44(s32 arg0, VECTOR *pPos, VECTOR *pVec, u32 arg3) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007CD44);
+
+
 
 
 
