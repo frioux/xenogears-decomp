@@ -135,6 +135,16 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
    bytes), 77.27 / 160 for 's32 nResult = -1;' at declaration, 78.38 for five
    separate returns, 87.57 under -O3, 84.49 from a 4-minute permuter run.
    Presets: 2.6.0 90.68, 2.7.2-cdk 80.81, -G0 90.68. Do not re-derive.
+   ROUND 685 (redo lane) re-measured this body at 87.57 (37/37 insns) with the
+   diff in front of it and re-screened the presets on THIS body: 2.6.0 87.57,
+   2.7.2-cdk 80.81 (the note's 90.68/80.81 were the if-else variant, so the
+   preset wall holds on the goto body too). One shape the note did not list,
+   also NEGATIVE: the -1 store moved to before the call (unconditional, above
+   ArchiveDataSync) makes nResult live across the jal, so global-alloc keeps it
+   in $s0 - 74.46% / 156 bytes / 39 insns, frame 'sw ra,20(sp); sw s0,16(sp)'
+   and 'li s0,-1' after the call. Local-alloc gives the three single-block guard
+   loads $v0 before the cross-block nResult gets anything, which is the whole
+   mirror; nothing in C changes that order.
    Parked body (87.57%):
    s32 func_80078BC8(void) {
        s32 nSyncStatus;
