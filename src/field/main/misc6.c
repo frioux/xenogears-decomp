@@ -9,6 +9,13 @@
 #include "field/main.h"
 #include "field/camera.h"
 
+// ActorData::flags bit 20, and a script slot's flags_0x12 while it holds no priority: the
+// same two names src/field/scripts/virtual_machine.c uses for this slot bookkeeping.
+#define ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE 0x100000
+#define ACTOR_SCRIPT_PRIORITY_NONE 0xF
+// g_FieldRequestCode while no request is pending; field/main/main.c arms one from here.
+#define FIELD_REQUEST_CODE_NONE 0xFF
+
 extern void func_80076AC0(s32, s32, void*, s32, s32, s32, s32);
 extern void FieldActorApplyPositionTransform();
 extern int ArchiveGetDiscNumber(void);
@@ -87,7 +94,7 @@ void FieldScriptVMHandlerDisableAndHideActor(void) {
     if (FieldScriptVMGetActorIndex(1) != ACTOR_ID_INVALID) {
         pActor = g_FieldActors[FieldScriptVMGetActorIndex(1)].pActorData;
         pActor->scriptFlags.fields.scriptFlags_0x0 = 0x1;
-        pActor->flags |= 0x100000;
+        pActor->flags |= ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE;
         pFieldActor = &g_FieldActors[FieldScriptVMGetActorIndex(1)];
         pFieldActor->status |= ACTOR_STATUS_INVISIBLE;
         if (FieldTextBoxFindCurrentActorTextBox(&nTextBoxIndex) == 0) {
@@ -156,7 +163,7 @@ void FieldScriptVMHandlerShowActorById(void) {
 
     if (FieldScriptVMGetActorIndex(1) != ACTOR_ID_INVALID) {
         pFieldActor = &g_FieldActors[FieldScriptVMGetActorIndex(1)];
-        if (!(pFieldActor->pActorData->flags & 0x100000)) {
+        if (!(pFieldActor->pActorData->flags & ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE)) {
             pFieldActor->status &= ~ACTOR_STATUS_INVISIBLE;
             pFieldActor->pActorData->flags &= ~0x2000000;
         }
@@ -486,7 +493,7 @@ void FieldScriptVMHandlerSetActorCollisionSize(void) {
 
 void FieldScriptVMHandlerSnapshotIndirectArguments(void) {
     if (!g_FieldScriptVMCurActor->flags12C_0xD) {
-        g_FieldScriptVMCurActor->pScriptArgs = HeapAlloc(0x10, 0x0);
+        g_FieldScriptVMCurActor->pScriptArgs = HeapAlloc(sizeof(FieldScriptArgs), 0x0);
     }
     g_FieldScriptVMCurActor->flags12C_0xD = 1;
     g_FieldScriptVMCurActor->pScriptArgs->arg1 = FieldScriptArgument1(1, SCRIPT_READ_U8_REL(0x11));
@@ -519,16 +526,16 @@ void FieldScriptVMHandlerStartActorScript(void) {
     int i;
     int curScriptId;
 
-    if (FieldScriptVMGetActorIndex(1) != 0xFF) {
+    if (FieldScriptVMGetActorIndex(1) != ACTOR_ID_INVALID) {
         actorIndex = FieldScriptVMGetActorIndex(1);
         pActor = g_FieldActors[actorIndex].pActorData;
-        if (pActor->flags & 0x100000) {
+        if (pActor->flags & ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE) {
             curScriptId = g_FieldScriptVMCurActor->curScriptIndex;
             g_FieldScriptVMCurActor->scripts[curScriptId].state = SCRIPT_STATE_IDLE;
             pActor->scripts[g_FieldScriptVMCurActor->waitScriptIndex].isInUse = 0;
         } else if (FieldActorGetScriptStatus(pActor, SCRIPT_READ_U8_REL(2) & 0x1F) != ACTOR_SCRIPT_EXISTS) {
             for (i = 0; i < ACTOR_MAX_NUM_SCRIPTS; i++) {
-                if (pActor->scripts[i].flags_0x12 != 0xF || pActor->scripts[i].isInUse) {
+                if (pActor->scripts[i].flags_0x12 != ACTOR_SCRIPT_PRIORITY_NONE || pActor->scripts[i].isInUse) {
                     continue;
                 }
                 
@@ -556,7 +563,7 @@ void FieldScriptVMHandlerStartActorScriptAndWait(void) {
     
     actorIndex = FieldScriptVMGetActorIndex(1);
     pActor = g_FieldActors[actorIndex].pActorData;
-    if (pActor->flags & 0x100000) {
+    if (pActor->flags & ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE) {
         g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].state = SCRIPT_STATE_IDLE;
         pActor->scripts[g_FieldScriptVMCurActor->waitScriptIndex].isInUse = 0;
     } else {
@@ -567,7 +574,7 @@ void FieldScriptVMHandlerStartActorScriptAndWait(void) {
             }
             
             for (i = 0; i < ACTOR_MAX_NUM_SCRIPTS; i++) {
-                if (pActor->scripts[i].flags_0x12 != 0xF || pActor->scripts[i].isInUse) {
+                if (pActor->scripts[i].flags_0x12 != ACTOR_SCRIPT_PRIORITY_NONE || pActor->scripts[i].isInUse) {
                     continue;
                 }
                 pActor->scripts[i].currentIP = FieldScriptGetBytecodeOffset(actorIndex, SCRIPT_READ_U8_REL(2) & 0x1F);
@@ -580,7 +587,7 @@ void FieldScriptVMHandlerStartActorScriptAndWait(void) {
             }
             return;
         case 1:
-            if ((pActor->curScriptIndex == g_FieldScriptVMCurActor->waitScriptIndex) || pActor->scripts[g_FieldScriptVMCurActor->waitScriptIndex].flags_0x12 == 0xF) {
+            if ((pActor->curScriptIndex == g_FieldScriptVMCurActor->waitScriptIndex) || pActor->scripts[g_FieldScriptVMCurActor->waitScriptIndex].flags_0x12 == ACTOR_SCRIPT_PRIORITY_NONE) {
                 g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
                 g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].state = SCRIPT_STATE_IDLE;
                 pActor->scripts[g_FieldScriptVMCurActor->waitScriptIndex].isInUse = 0;
@@ -608,7 +615,7 @@ void FieldScriptVMHandlerStartActorScriptAndWait2(void) {
     
     actorIndex = FieldScriptVMGetActorIndex(1);
     pActor = g_FieldActors[actorIndex].pActorData;
-    if (pActor->flags & 0x100000) {
+    if (pActor->flags & ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE) {
         g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].state = SCRIPT_STATE_IDLE;
         pActor->scripts[g_FieldScriptVMCurActor->waitScriptIndex].isInUse = 0;
     } else {
@@ -620,7 +627,7 @@ void FieldScriptVMHandlerStartActorScriptAndWait2(void) {
             }
             
             for (i = 0; i < ACTOR_MAX_NUM_SCRIPTS; i++) {
-                if (pActor->scripts[i].flags_0x12 != 0xF || pActor->scripts[i].isInUse) {
+                if (pActor->scripts[i].flags_0x12 != ACTOR_SCRIPT_PRIORITY_NONE || pActor->scripts[i].isInUse) {
                     continue;
                 }
                 pActor->scripts[i].currentIP = FieldScriptGetBytecodeOffset(actorIndex, SCRIPT_READ_U8_REL(2) & 0x1F);
@@ -633,14 +640,14 @@ void FieldScriptVMHandlerStartActorScriptAndWait2(void) {
             }
             break;
         case 1:
-            if ((pActor->curScriptIndex == g_FieldScriptVMCurActor->waitScriptIndex) || pActor->scripts[g_FieldScriptVMCurActor->waitScriptIndex].flags_0x12 == 0xF) {
+            if ((pActor->curScriptIndex == g_FieldScriptVMCurActor->waitScriptIndex) || pActor->scripts[g_FieldScriptVMCurActor->waitScriptIndex].flags_0x12 == ACTOR_SCRIPT_PRIORITY_NONE) {
                 g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].state = 2;
                 return;
             }
             g_FieldScriptVMStopFlag = 1;
             break;
         case 2:
-            if (pActor->scripts[g_FieldScriptVMCurActor->waitScriptIndex].flags_0x12 == 0xF) {
+            if (pActor->scripts[g_FieldScriptVMCurActor->waitScriptIndex].flags_0x12 == ACTOR_SCRIPT_PRIORITY_NONE) {
                 g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].state = SCRIPT_STATE_IDLE;
                 pActor->scripts[g_FieldScriptVMCurActor->waitScriptIndex].isInUse = 0;
                 g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
@@ -727,7 +734,7 @@ void FieldScriptVMHandlerCheckActorInteraction(void) {
     ActorData* pActor;
 
     nAngle = 0;
-    if (g_FieldScriptVMCurActor->scriptFlags.flags & 0x4000) {
+    if (g_FieldScriptVMCurActor->scriptFlags.flags & FIELD_SCRIPT_FLAG_PLAYER_ACTOR) {
         for (nTextBoxIndex = 0; nTextBoxIndex < FIELD_TEXTBOX_COUNT; nTextBoxIndex++) {
             if (g_FieldTextBoxes[nTextBoxIndex].cursor.visibility == 0) {
                 break;
@@ -752,7 +759,7 @@ void FieldScriptVMHandlerCheckActorInteraction(void) {
                 g_FieldTalkIdleFrames = FIELD_ENCOUNTER_HOLD_FRAMES;
                 if ((g_FieldP1ButtonsPressed & 0x80)
                     && !(g_FieldScriptVMCurActor->scriptFlags.flags & 0x1800)
-                    && g_FieldRequestCode == 0xFF) {
+                    && g_FieldRequestCode == FIELD_REQUEST_CODE_NONE) {
                     goto confirm;
                 }
             }
@@ -762,7 +769,7 @@ void FieldScriptVMHandlerCheckActorInteraction(void) {
             if (!(g_FieldP1ButtonsReleased & 0x80)
                 || (g_FieldScriptVMCurActor->scriptFlags.flags & 0x1800)
                 || (g_FieldScriptVMCurActor->curWalkmeshTriMaterial & 0x400000)
-                || g_FieldRequestCode != 0xFF) {
+                || g_FieldRequestCode != FIELD_REQUEST_CODE_NONE) {
                 goto buttons;
             }
         confirm:
@@ -773,7 +780,7 @@ void FieldScriptVMHandlerCheckActorInteraction(void) {
             goto buttons;
         talk:
             if ((g_FieldP1ButtonsReleased & 0x80) && D_800B2342 == 0
-                && g_FieldRequestCode == 0xFF
+                && g_FieldRequestCode == FIELD_REQUEST_CODE_NONE
                 && !FieldActorTestMaterialScriptMask(g_FieldScriptVMCurActor)) {
                 pActor = g_FieldScriptVMCurActor;
                 *(volatile u32*)&pActor->scriptFlags.flags |= 0x800;
@@ -794,7 +801,7 @@ void FieldScriptVMHandlerCheckActorInteraction(void) {
             if (!(nAngle & 0x8000)) {
                 s32 nCameraAngle = g_CamInterpolation.targetAngleY;
 
-                nAngle = (nAngle - nCameraAngle) & 0xFFF;
+                nAngle = (nAngle - nCameraAngle) & FIELD_ANGLE_MASK;
             }
             g_FieldScriptVMCurActor->rotation.vx = nAngle;
         } else {
@@ -813,7 +820,7 @@ int FieldCharacterIdToPartyId(int characterId) {
         return -1;
     }
     
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_GamePartyMembers[i] == CHARACTER_ID_NONE)
             return -1;
         
@@ -996,7 +1003,7 @@ extern s32 g_FieldPartyActorIndices[];
 int FieldGetPartySlotByActorIndex(int actorIndex) {
     int i;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_FieldPartyActorIndices[i] == actorIndex) {
             return i;
         }
@@ -1007,8 +1014,8 @@ int FieldGetPartySlotByActorIndex(int actorIndex) {
 
 void FieldScriptPartyMemberRideGear(void) {
     int index = FieldScriptVMGetArgument(1);
-    if (index >= 3) {
-        index = 2;
+    if (index >= MAX_PARTY_MEMBERS) {
+        index = MAX_PARTY_MEMBERS - 1;
     }
     g_pGameState->gearRide[index] = 1;
     FieldScriptResetPartyMemberPosition(index);
@@ -1017,8 +1024,8 @@ void FieldScriptPartyMemberRideGear(void) {
 
 void FieldScriptPartyMemberDisembarkGear(void) {
     int index = FieldScriptVMGetArgument(1);
-    if (index >= 3) {
-        index = 2;
+    if (index >= MAX_PARTY_MEMBERS) {
+        index = MAX_PARTY_MEMBERS - 1;
     }
     g_pGameState->gearRide[index] = 0;
     FieldScriptResetPartyMemberPosition(index);
@@ -1153,8 +1160,8 @@ void FieldScriptVMHandlerSwitchPartyLeader(void) {
 
     pFieldActor = &g_FieldActors[g_FieldCurActorIndex];
     partyIndex = FieldScriptVMGetArgument(1);
-    if (partyIndex >= 3) {
-        partyIndex = 2;
+    if (partyIndex >= MAX_PARTY_MEMBERS) {
+        partyIndex = MAX_PARTY_MEMBERS - 1;
     }
     g_FieldPartyActorIndices[partyIndex] = g_FieldCurActorIndex;
     nFlag = 1;
@@ -1177,7 +1184,7 @@ void FieldScriptVMHandlerSwitchPartyLeader(void) {
         }
         pFieldActor->status = (pFieldActor->status & 0xF07F) | 0x200;
         func_80076AC0(g_FieldCurActorIndex, partyIndex, g_PartyDataBuffers[partyIndex], 1, 0, partyIndex, 1);
-        g_FieldActors[g_FieldCurActorIndex].status &= 0xFFDF;
+        g_FieldActors[g_FieldCurActorIndex].status &= ~ACTOR_STATUS_INVISIBLE;
         if ((g_GameSceneMapNum & 0xFFF) != (nMapData & 0x3FFF)) {
             g_FieldScriptVMCurActor->walkmeshId = 0;
         }
@@ -1255,17 +1262,17 @@ void FieldScriptVMHandlerSetActorModelFromPartyMember(void) {
         pStatusActor = (FieldActor*)(nOffset + (s32)g_FieldActors);
         nStatus = pStatusActor->status;
         D_800AFD20 = -0xC0;
-        pStatusActor->status = nStatus & 0xFFDF;
+        pStatusActor->status = nStatus & ~ACTOR_STATUS_INVISIBLE;
         FieldActorApplyPositionTransform();
         g_FieldScriptVMCurActor->scriptFlags.flags |= 0x100;
         g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x80;
-        g_FieldActors[g_FieldCurActorIndex].status &= 0xFFDF;
+        g_FieldActors[g_FieldCurActorIndex].status &= ~ACTOR_STATUS_INVISIBLE;
     } else {
         func_80076AC0(g_FieldCurActorIndex, 0, g_PartyDataBuffers[0], 1, 0, 0, 1);
         g_FieldScriptVMCurActor->scriptFlags.fields.scriptFlags_0x0 = 1;
         g_FieldScriptVMScriptEndFlag = 1;
         g_FieldScriptVMStopFlag = 1;
-        g_FieldScriptVMCurActor->flags |= 0x100000;
+        g_FieldScriptVMCurActor->flags |= ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE;
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
 }
@@ -1343,7 +1350,7 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
             g_FieldScriptVMCurActor->scriptFlags.flags |= 0x400;
             g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x300;
         }
-        g_FieldActors[g_FieldCurActorIndex].status &= 0xFFDF;
+        g_FieldActors[g_FieldCurActorIndex].status &= ~ACTOR_STATUS_INVISIBLE;
         D_800AFD20 = -0xC0;
         func_8009FA54(FieldScriptVMGetVariableValue(2));
         FieldActorApplyPositionTransform();
@@ -1353,7 +1360,7 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
         g_FieldScriptVMCurActor->scriptFlags.flags |= 0x1;
         g_FieldScriptVMScriptEndFlag = 1;
         g_FieldScriptVMStopFlag = 1;
-        g_FieldScriptVMCurActor->flags |= 0x100000;
+        g_FieldScriptVMCurActor->flags |= ACTOR_SCRIPT_FLAG_EXCLUDE_ROUTINE;
     }
     g_FieldScriptVMCurActor->scriptFlags.flags |= 0x20000;
     g_FieldScriptVMCurActor->flags |= 0x400;
