@@ -1103,9 +1103,24 @@ extern void SoundAddSedsEntry(void *);
 extern void BattleAllocActorEntryArray(BattleActor *);
 extern void BattleSnapActorToGround(BattleActor *);
 
+// ROUND 674 (best): 93.96% / 2380 bytes / 595 instructions against retail's 2384 / 596.
+// The ONE remaining size hole is the mode argument, and it is a signed-extension, not a
+// comparison: with `u16 mode` and the SELF-REFERENTIAL compare
+//     mode = 0; if ((flags & 0x40) == 0) { mode = 1; mode = (pActor->flags4A & 0x4) < mode; }
+// cc1 now emits retail's `andi v0,v0,0x4 / sltiu v0,v0,1` (that `u16` destination + the
+// self-compare is the lever d-combine-folds-mask-eq-zero, round 424/590) - 93.41 -> 93.96,
+// 459 -> 457 differing lines - but it writes `sltiu v0` and passes `move a1,v0`, where
+// retail has `sltiu s4,v0,1` then `sll a1,s4,0x10 / sra a1,a1,0x10`: gcc PROVES the joined
+// 0/1 value's range, so the sign extension to the call's s16 argument is free, and retail's
+// pseudo reached global-alloc with an unproven HImode range. Same wall as lib_gear's
+// func_801E742C (levers.md e-a-sign-extend-pair-implied-by-casts, round 590): no declaration
+// of the destination reaches it. `s16 mode` gives `slti` (signed) instead of `sltiu`, and a
+// `s32 sel` intermediate for the self-compare drops the sltiu back to `slti` (93.65 both).
+// Since the body is 4 bytes SHORT it cannot link, so this stays a park.
+// What closed 90.05 -> 93.41 (round 654): the scan loop as a goto loop (kills the peel), and
+// the pModelSource `&&` form. Earlier rounds kept here for the shapes they measured dead:
 // 90.05% (unit preset: gcc 2.6.0 -G0 --expand-div), 2400 bytes / 600 instructions
-// against retail's 2384 / 596. Body fully recovered; the residual is the whole
-// callee-saved hand-out plus 4 instructions of size.
+// against retail's 2384 / 596.
 // WHAT CLOSED 89.84 -> 90.05 (round 507), keep it: the first HeapAlloc's result went
 // through the `pModelFile` local, which the final block REASSIGNS, so that one pseudo
 // needed a callee-saved register for the whole function. Retail keeps nothing there
@@ -1222,7 +1237,7 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
     BattleModelPartList *pPartList;
     Misc23ModelHeader *pHeader;
     BattleActor *pActor;
-    s16 mode;
+    u16 mode;
     u8 *pImage;
     u8 *pFile;
     u8 *pFileEnd;
@@ -1283,7 +1298,8 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
         blockSize = pFileEnd - pFile;
         mode = 0;
         if ((flags & 0x40) == 0) {
-            mode = (pActor->flags4A & 0x4) == 0;
+            mode = 1;
+            mode = (pActor->flags4A & 0x4) < mode;
         }
         func_8002DDE4(pImage, mode, arg4, arg5, mode, arg6, arg7);
         D_800C3B70 = HeapAlloc(blockSize, 1);
