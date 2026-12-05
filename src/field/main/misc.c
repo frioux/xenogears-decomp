@@ -1870,6 +1870,12 @@ void FieldScriptSetCameraRotation(void) {
 // after it (independent of the rotation; measured on every body so far).
 // Prior rounds: declaration order (487/553) byte-identical; s32 argIndex byte-identical; s16 du/dv
 // wrong (93.62); do-while around the FIRST argument read 96.59; dead if/else at the tail byte-identical.
+// Round 670: re-measured 98.30% / 704 bytes / 176 insns = retail's exact size, unchanged.
+// Residual is still only the pData/pPrev $s2/$s1 swap (retail s1=pData s2=pPrev), the
+// pModel pointer in $a0 against retail's $a1, and the prologue addiu's position; all
+// three are one allocno hand-out. No new source knob tried this round (the round-661
+// note lists the measured dead ones); a permuter run found the barrier in 4 minutes.
+
 /*
 void func_8008B5D4(void) {
     FieldActorModelData* pModel;
@@ -1964,6 +1970,8 @@ void func_8008B5D4(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008B5D4);
+
+
 
 
 
@@ -3800,70 +3808,8 @@ extern void FieldFreePendingAudioManager(void);
 extern void SoundFreeLoadedWdsAndAudioManager(void);
 extern void FieldStartWdsBankLoad(int, int);
 
-// PARKED 92.24% (320 bytes against retail's 340, 80 insns against 85). Every
-// guard, call, load and branch matches. Retail stores g_FieldScriptVMStopFlag
-// TWICE: one block at .L8008F85C shared by the FieldArchiveTryDataSync/gate arms
-// (source register $v0) and its own store at .L8008F8EC for the final arm
-// (source register $v1, which still holds the 1 built for the
-// g_GameWdsStreamInProgress == 1 compare). This build cross-jumps all three into
-// ONE store at the function tail, so the whole 20-byte gap (5 insns) is that
-// second lui+sw pair plus the j/nop that retail's early block needs, minus one
-// li v0,1 that the merged block hoists into the loadState branch delay slot.
-// The mechanism is the source register: at post-regalloc jump time the two
-// stores are only mergeable when both read the same constant-1 pseudo, and the
-// merged block's live range across the else code is what makes cse reuse it there.
-// Measured, all 320 bytes / 92.24%: the two conditions split into separate
-// else-ifs; a flat early-return form; an empty do-while around each arm; a
-// volatile store on the else body (cc1 folds it back to the plain sw); the
-// (s32)1 cast. Preset screen: 2.7.2 92.24, cdk 92.24, 2.6.0 92.24.
-// Decisive A/B: writing the else arm as `= 0` instead of `= 1` keeps retail's
-// exact block shape and scores 98.41% / 336 bytes (84 insns) - the only delta
-// left is retail's extra `li v1,1` - so the shared body is right and nothing but
-// the store's source register is in the way.
-// Round 489 added the missing quadrant: an if/else-if/else chain whose store is
-// the THEN block (`else if (stream == 1 || loadState == -1) { stop; } else
-// { body; }`) DOES separate the two stores - retail's `sw $v1` register comes
-// out exactly, and the first block keeps `sw $v0` + its own `j` - but gcc emits
-// the then block before the else body, so the third store lands mid-function and
-// pays a j+nop: 344 bytes / 86 insns / 90.82%. The store-as-`else` form merges
-// again (92.24), with or without a `return;` in the then block. So both halves
-// of retail's shape are reachable, never in one body: the block split needs the
-// store to be a then-block, the position needs it to be the else/exit tail.
-// Round 502 addendum: two more shapes measured dead on this body. Storing the
-// condition itself (g_FieldScriptVMStopFlag = stream == 1 || loadState == -1)
-// re-tests both globals and lands at 87.00% / 372 bytes / 93 insns. The
-// preset screen was already run (2.7.2 92.24, cdk 92.24, 2.6.0 92.24).
-// Round 579: two more shapes measured on this body. A volatile cast on the first
-// store (*(volatile s32 *)&g_FieldScriptVMStopFlag = 1) is BYTE-IDENTICAL to the
-// plain store - 320 bytes / 92.24% - so the merge is not jumped over by a
-// volatile attribute. The two-return form (store+return for the gate arm, then
-// `if (stream == 1 || loadState == -1) { stop = 1; return; }`, body, `+= 3;`)
-// DOES split the stores into two blocks - the first keeps `sw $v0` + j, the
-// second is `sw $v1` + j - but gcc emits the second block BEFORE the body, so
-// it pays a j+nop: 344 bytes / 86 insns / 90.82%. That is the same 1-instruction
-// gap round 489 reported, and the residual is now named exactly: retail's second
-// store block sits AFTER the body and falls through into the epilogue, which is
-// the else-tail position, and every spelling that reaches that position
-// cross-jumps the two stores into one.
-// Round 650: two more shapes measured on this body, both dead, both NEW to the
-// note. (a) The round-404 nested-polarity trick of the same repo's menu/misc9
-// (`if (TDS == 0 && gate != 0) { if (stream != 1 && loadState != -1) { body }
-// else { stop; } } else { stop; }` - one store as the inner else, one as the
-// outer else) compiles BYTE-IDENTICAL to the body below: 320 bytes / 80 insns /
-// 92.24%, so the front end normalizes the nesting away and the two stores are
-// still one tail block. (b) The SHARED-PSEUDO split (lever 4: retail keeps the
-// two store values in DIFFERENT registers, $v0 and $v1, so give the source two
-// variables instead of the literal) IS worse, not better: `int stopFlag = 1;
-// int streamFlag = 1;` with the first store writing stopFlag and the tail store
-// writing streamFlag (streamFlag also the compare operand) is 87.65% / 332
-// bytes / 83 insns, because cc1 keeps streamFlag in a callee-saved register
-// across the body: the frame grows to 0x28 with a fourth saved register ($s2
-// for -1) and the tail store is still the merged one (`sw s1`). So the split
-// buys a register, not a block, and the merge is rtx-level: the two `sw const 1`
-// insns are the same register here while retail's differ ($v0 against $v1), and
-// every spelling of the store itself was measured dead in rounds 502/579.
-/*
 void func_8008F7B8(void) {
+    s32 stopValue;
     int characterId = FieldScriptVMGetArgument(1);
 
     if (g_FieldEntryRoutineFinished == 0) {
@@ -3880,7 +3826,8 @@ void func_8008F7B8(void) {
         g_FieldScriptVMStopFlag = 1;
         return;
     }
-    if (g_GameWdsStreamInProgress != 1 && g_GameWdsBankLoadState != -1) {
+    stopValue = TRUE;
+    if (g_GameWdsStreamInProgress != stopValue && g_GameWdsBankLoadState != -1) {
         if (characterId != g_GameRequestedWdsBankIndex) {
             SoundFreeLoadedWdsAndAudioManager();
             g_GameRequestedWdsBankIndex = characterId;
@@ -3888,11 +3835,11 @@ void func_8008F7B8(void) {
             FieldStartWdsBankLoad(characterId, 0);
         }
         g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
-        return;
+    } else {
+        g_FieldScriptVMStopFlag = stopValue;
     }
-    g_FieldScriptVMStopFlag = 1;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008F7B8);
+}
+
 
 
 
