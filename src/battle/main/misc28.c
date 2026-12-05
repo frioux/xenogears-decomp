@@ -371,6 +371,20 @@ void BattleActorFaceTarget(BattleSpriteState *pActor) {
 //    Verdict unchanged: the two abs sites want opposite things and one shared
 //    `mag` (with the source-operand negu) is the spelling that keeps retail's
 //    delta homes and the 600-byte size.
+
+//    Round 6xx (redo lane, same 98.03 / 600 / 150): three fresh spellings, none a
+//    new best; the first is another useful byte-identical negative.
+//    - `mag = 0 - mag;` in both blocks: BYTE-IDENTICAL to `mag = -mag;` (98.03,
+//      same 30 rows) - combine canonicalises the two, so the negu's source
+//      operand is not reachable by writing the subtraction out.
+//    - the z delta as three in-place statements (`delta = (u16)rot.vz -
+//      (u16)curRot.vz; delta <<= 20; delta >>= 20;`): 94.61 / 604 / 151 - the
+//      in-place pair does not keep delta's home, it moves rate to $a0 and adds an
+//      instruction.
+//    - the z delta as two statements (`delta = (u16)rot.vz - (u16)curRot.vz
+//      << 20; delta >>= 20;`): 94.65 / 604 / 151, delta homes in $a0.
+//    So the ref-count route (levers a-two-statement-in-place-mask) that closes
+//    other pairs cannot be paid for on this body either.
 /*
 void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
     SVECTOR rot;
@@ -450,6 +464,8 @@ void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
     pSprite->step.z = out.vz << 7;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc28", func_800B65B0);
+
+
 
 
 
