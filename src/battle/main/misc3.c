@@ -275,8 +275,9 @@ void BattleSetPolyFT4Rect(POLY_FT4 *p, s16 x, s16 y, u8 u, u8 v, s16 dx, s16 dy)
    the copy with it, 82 / 328 / 90.98; try_flags 2.7.2 92.31, cdk compile-failed, -O1 82.36,
    -O3 compile-failed. The typed spelling is 91.65, so the raw u8* cursor (as retail's own
    register map implies) stays. */
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc3", func_80076D58);
-
+// ROUND 730: re-measured 93.89% / 344 bytes / 86 insns (retail 332 / 83) - unchanged, still the best.
+// Also measured this round: typed walker POLY_FT4 *pPrim (all r0/g0/b0/tpage/clut through it) with the test kept SIGNED (end = (s32)pInfo + 0x50; (s32)pPrim < end) = 85.55% / 348 / 87. The signed test does give retail's slt, but cc1 then forms the address giv at +14 ('addiu s0,s1,14', byte stores as 'sb s4,-10(s0)'), adds a for-loop pre-test retail does not have, and still keeps both cursors.
+// MECHANISM, now named: retail's stream is a biv ELIMINATION - one register holds the pointer with increment 40, the call args AND all four memory refs read it, and the only extra is the per-iteration 'addu v1,s0,zero' copy for the offset-14 clut store (a derived giv/cse'd cast). Our compile loses maybe_eliminate_biv because the call arguments use the biv as a VALUE while the address giv is DEST_ADDR-only, so both the biv and the address giv survive: two increments, a preheader copy and a 6th save. That is a loop.c decision, and no spelling in two rounds (raw cursor, typed cursor, signed and pointer tests, cast hoisted to the loop top, hoisted bound) moves it; the -fno-strength-reduce probe (82 / 328, retail's frame, copy coalesced) says the unit was not built with the flag either.
 /*
 void func_80076D58(u8 *pInfo, u8 flag, u8 mode) {
     POLY_FT4 *pPrim;
@@ -308,13 +309,8 @@ void func_80076D58(u8 *pInfo, u8 flag, u8 mode) {
         pPrim->clut = (flag != 0) ? g_SystemPalette2 : g_SystemPalette1;
         p += 0x28;
     } while ((s32)p < (s32)pInfo + 0x50);
-}
-*/
-
-
-
-
-
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc3", func_80076D58);
 
 
 
