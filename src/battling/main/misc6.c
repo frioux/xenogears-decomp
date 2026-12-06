@@ -1311,6 +1311,20 @@ ROUND 682 PARK 87.52% / 1496 bytes / 374 insns (retail 1500 / 375) - ONE INSTRUC
 //    -> 87.05 / 1508 / 377, 280 differing rows (worse); a `do { } while (0);` barrier between the 4th
 //    decay block and `range = 0x24;` -> byte-identical object.  Presets re-screened: gcc-2.6.0 87.92,
 //    gcc-2.7.2-cdk 80.99, -G0 89.04 (tie with Default) - Default stands.
+// ROUND 729 PARK 89.81% / 1504 bytes / 376 insns (retail 1500 / 375) - best; supersedes 89.04.
+//    WHAT CHANGED (-1 insn, 266 -> 239 differing rows): `mag = __builtin_abs(delta);` instead of
+//    `mag = delta; if (mag < 0) mag = -mag;` in BOTH decay blocks.  The if-form leaves the abs a
+//    two-def pseudo, so gcc branches on the COPY (`move v0,v1 / bgez v0, nop / negu v0,v0`, 4 insns);
+//    the builtin defines it once and mips.md's abssi2 pattern gives retail's in-place-on-first-operand
+//    `bgez v1 / move v0,v1 / negu v0,v0` (3 insns).  See levers.md, an-if-shape-abs-... .
+//    RESIDUAL NOW EXACTLY +1: the 0x38E30000/0x8E39 magic is still materialised twice (once per cursor
+//    block) where retail materialises it once for all four divisions.  Everything else is a 1-for-1
+//    replace: the decay block's step constant is in t0 and gcc inverts the test (`blez v1 / li t0,0x24`
+//    then `li t0,-36`) where retail has `bgtz v1 / li v0,-36` then `li v0,0x24`, plus reorg placements
+//    of `srl s0,s0,0x1f` / `addiu s1,s1,40` / `sra v1` in the confirm-flag delay slots.
+//    NEXT: try the step assignment as a conditional expression (`step = delta > 0 ? -0x24 : 0x24;`) for
+//    retail's branch polarity and the v0 hand-out; then the per-EBB magic, which no statement shape or
+//    block barrier has moved (see the round-720 note below).
 /*
 void func_8007F258(void) {
     POLY_FT4* pPkt;
@@ -1327,10 +1341,7 @@ void func_8007F258(void) {
 
     delta = g_BattlePrevCursorIndex0 - g_BattleCursorIndex0;
     if (delta != 0) {
-        mag = delta;
-        if (mag < 0) {
-            mag = -mag;
-        }
+        mag = __builtin_abs(delta);
         if (mag >= 4) {
             delta = -delta;
         }
@@ -1347,10 +1358,7 @@ void func_8007F258(void) {
     }
     delta = g_BattlePrevCursorIndex1 - g_BattleCursorIndex1;
     if (delta != 0) {
-        mag = delta;
-        if (mag < 0) {
-            mag = -mag;
-        }
+        mag = __builtin_abs(delta);
         if (mag >= 4) {
             delta = -delta;
         }
@@ -1465,6 +1473,8 @@ void func_8007F258(void) {
     BattleSetTextColor(0);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007F258);
+
+
 
 
 
