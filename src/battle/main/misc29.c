@@ -131,6 +131,16 @@ extern s32 D_800C35C4[3]; // the offset ApplyMatrixLV rotates, its z jittered pe
 // the whole SquareRoot0 / unk64 / %1024 block rotates (~22 lines, including one nop
 // where retail fills the bgez slot with 'move s1,v0'). The other 2 lines are the
 // pSprite 'addu' operand order (see c).
+// Round 713 re-measured the park (97.22 / 1100 / 275, 38 lines) and added four dead
+// variants: 'angles.vy = dist - 0x20 + (rand() % 64);' with 'angles.vz = angle + jitter;'
+// is 92.79 / 1104 / 276; the vy rewrite ALONE 93.24 / 1104 / 276 (so the vy sum must stay
+// an accumulator); dropping the pSprite parens to plain left-assoc 88.17 / 1076 / 269 (the
+// note's (c) is right, keep them); and 'angles.vz = angle + 0x600 + jitter;' with
+// 'angle = ratan2(...)' un-offset gives retail's two-instruction copy+add for the +0x600
+// but 96.69 / 1104 / 276 - it buys that block and loses the register rotation (pSprite
+// moves s2->s3). The +0x600 fold is the whole rotation: with it fused into the copy gcc
+// ties the jitter sum in place, without it the sum gets a fresh register but the add
+// escapes the delay slots.
 // Measured dead THIS round: hoisting the jitter into 'jitter = rand() % 1024;' and
 // applying 'angle += jitter;' after the div is BYTE-IDENTICAL - gcc folds the +0x600
 // into the sum register across the div; and 'angles.vz = angle + jitter;' in place of
