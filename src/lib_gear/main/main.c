@@ -3320,6 +3320,19 @@ s16 LibGearInterpolateFallClamped(s16 a, s16 b, s16 c) {
 // (s16)y $t2, this body $t2 / $t1 / $t3) and retail keeps 'w<<16' live in $t3 across the pattern-fill loop
 // where this body re-forms 'sll v0,s3,16' in-loop - i.e. the 2.6.0 allocno order of
 // a-whole-caller-saved-rotation-in-a-counting-loop, not a spelling. 86% is below the permuter's 99% gate.
+// Round 718 (park lane): re-measured live at 86.40% / 2136 bytes / 534 insns = retail's EXACT size, 310
+// differing instructions - the round-680 body, note still current. Three shapes scored, none a new best:
+// 1. the unit's own offset-first addu lever (func_801E1258's 'dstX*2 + (u32)base') applied to the copy
+//    loops' row source, 'pSrcRow = (s16*)(3 * ((s16)y0 + row) * 2 + (u32)pRows);' DOES print retail's
+//    offset-first 'addu v0,t6' (dest register only differs), but it is 86.44 / 2136 / 534 with the SAME
+//    310 differing lines: the 'lw t6,48(sp)' hoist above the 'sll' and the inner-entry 'blez' sinking
+//    below the row base in that block are unchanged, so the percentage move is fuzzy noise. Reverted.
+// 2. hoisting the pattern-fill bound into one shared 's16 cols' ('cols = w;' per arm, used by both the
+//    inner 'col < cols' and 'pixel += cols') does NOT unify retail's single hoisted (s16)w with the
+//    in-loop test: 85.59 / 2144 / 536 / 356 lines - two instructions MORE, not four fewer. Reverted.
+// 3. preset screen: gcc-2.7.2 is 81.95 for this function AND breaks already-matched neighbours in the
+//    unit (LibGearComputeJointMatrices 99.81, LibGearRenderModel 97.62, LibGearAllocJointObject 70.74),
+//    so the unit's 2.6.0 XenoLibraryDiv preset is right and a switch is not available.
 /*
 Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* pRows, s16 x0, s16 y0,
                      s16 colour0, s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth, u32 argHeight,
@@ -3503,6 +3516,8 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
     return pTexture;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E0A00);
+
+
 
 
 
