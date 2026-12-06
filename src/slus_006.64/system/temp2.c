@@ -725,6 +725,12 @@ gp loads; that reorder is what puts pPrim in s1 instead of s3.
 // QUOTIENT-CLOSED per levers a-global-allocno-priority-is (2x-or-more parks). What is left is the
 // documented inversion and its satellites (retail s1 = xOffset then nWidth, s3 = pPrim; ours mirrored,
 // plus nWidth a2, nHalf a0, the srav result t0, li a3,1 and the late move a1) - see round 670.
+// Round 723: re-measured unchanged at 93.30% / 460 bytes / 115 insns = retail's exact size, 54 differing
+// lines. This is a DEAD END, not a lane: the round-557 -dl dump puts xOffset at 0.18, pSpriteData 1.48
+// and pPrim 2.80, and retail's required hand-out (134 s0, 87 s1, 81 s2, 83 s3) needs xOffset above BOTH
+// pointers, i.e. 12+ refs or a 2-insn live range where retail's own stream has one def and one use.
+// Do not re-brief; the eight spellings on record are closed (statement/declaration order, barriers,
+// use-site read, s32 type, tail pointer, nTPageSize) and the three presets are screened.
 /*
 void func_80025544(WorkListEntry* pTask) {
     SpriteData* pSpriteData;
@@ -808,6 +814,8 @@ void func_80025544(WorkListEntry* pTask) {
     AddPrim(&g_GfxCurOT[nOTOffset], pPrimTPage);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025544);
+
+
 
 
 
