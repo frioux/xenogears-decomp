@@ -51,10 +51,19 @@
 // Weapon ids from this one up are the extra guns GameCharacter.extraWeaponIds holds
 #define MENU_EXTRA_WEAPON_ID_START 50
 
+// Billy is character 4: the only one whose attack is the sum of his four guns
+#define MENU_CHARACTER_ID_BILLY 4
+
+// Sound effect played when a purchase or a sale is applied
+#define MENU_SOUND_TRANSACTION_COMPLETE 0xD1
+
 // Item slots of each type in a shop's entry block, so the type of slot i is
 // i / SHOP_ITEMS_PER_TYPE
 #define SHOP_ITEM_TYPE_COUNT 3
 #define SHOP_ITEMS_PER_TYPE 30
+
+// Bytes one shop's entry block occupies in g_Menu->pShopEntries
+#define MENU_SHOP_ENTRY_SIZE 0x5C
 
 // Font glyph codes SystemDecodeGlyphCodesN turns into texture tiles: '0'..'9' start at
 // 0x10 and a digit cell that holds no digit is drawn as the blank glyph.
@@ -347,7 +356,7 @@ void ShopMenuLoadResources(void) {
     metadata[FIELD_TPAGE_X(1)] += 0xC;
     pData = LZSSHeapDecompress((void *)pFileHandle[5], 1);
 
-    for(i = 0; i < 3; i++) {
+    for(i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if(g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
             OpenTIM((void *)&pData[(g_Menu->pManager->currentCharacterIDs[i] * 0xB20)]);
             ReadTIM(&tim);
@@ -383,7 +392,7 @@ void ShopMenuInitialize(void) {
 
     g_Menu->mainMenuChoice = 4;
     g_Menu->mainMenuPrevChoice = MENU_CHOICE_NONE;
-    g_Menu->cardCheckTimer = 60;
+    g_Menu->cardCheckTimer = MENU_CARD_CHECK_INTERVAL_FRAMES;
     g_Menu->unk334 = 0;
     g_Menu->unk335 = 0;
 
@@ -423,7 +432,7 @@ void ShopMenuSetStringPrimitives(MenuString* pString, int index, s32 arg2, u32 a
     POLY_FT4* pPoly;
     u32 attr = attributes;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         pPoly = &pString->polys[i];
         var_s1 = 0;
 
@@ -631,7 +640,7 @@ void ShopMenuInitializeBackgrounds(void) {
 
     ShopMenuHidePointerCursor();
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         // Yellow -> Black gradient
         ShopMenuSetPolyGradientColor(&g_Menu->pCursorPrims->polyG4s[i], 128, 128, 0);
         SetSemiTrans(&g_Menu->pCursorPrims->polyG4s[i], 1);
@@ -708,7 +717,7 @@ void ShopMenuInitializeShopData(void) {
     j = 0;
 
     // Data for the items the shop we're loading is carrying
-    pShopItemData = &g_Menu->pShopEntries[g_ShopIndex * 0x5C];
+    pShopItemData = &g_Menu->pShopEntries[g_ShopIndex * MENU_SHOP_ENTRY_SIZE];
 
     for (i = 0; i < MAX_SHOP_ITEMS; i++) {
         g_Menu->shopItemIDs[i] = 0;
@@ -904,7 +913,7 @@ void ShopMenuInitializeWindowGraphics(u_char index) {
     g_Menu->pManager->isWindowOpening[index] = FALSE;
 
     // Window background
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         SetPolyG4(&pWindow->polysBackground[i]);
         setRGB0(&pWindow->polysBackground[i], 104, 104, 104);
         setRGB1(&pWindow->polysBackground[i], 104, 104, 104);
@@ -2724,7 +2733,7 @@ void ShopMenuComputeCharacterStats(MenuDressingRoom* pDressingRoom, u8 character
 
     pCharacter = &g_GameState.characters[characterIndex];
 
-    if (pCharacter->characterId == 4) {
+    if (pCharacter->characterId == MENU_CHARACTER_ID_BILLY) {
         pDressingRoom->statValues[0] = pCharacter->slots[0].attack + pCharacter->slots[3].attack;
     } else {
         pDressingRoom->statValues[0] = pCharacter->slots[0].attack + (pCharacter->attack + pCharacter->attackFromEquipment);
@@ -2736,7 +2745,7 @@ void ShopMenuComputeCharacterStats(MenuDressingRoom* pDressingRoom, u8 character
     pDressingRoom->statValues[4] = pCharacter->ether + pCharacter->etherFromEquipment;
     pDressingRoom->statValues[5] = MENU_STAT_PERCENT_MAX;
     pDressingRoom->statValues[6] = pCharacter->etherDefense + pCharacter->etherDefenseFromEquipment;
-    pDressingRoom->statValues[7] = 0xA;
+    pDressingRoom->statValues[7] = 10;
     pDressingRoom->statValues[8] = pCharacter->agility + pCharacter->agilityFromEquipment;
 
     if (pDressingRoom->statValues[0] >= MENU_STAT_THREE_DIGIT_MAX + 1) {
@@ -3166,8 +3175,8 @@ void ShopMenuComputeStatChange(s32* pDelta, s8* pIsImprovement, u8 itemId, u8 it
     switch (itemType) {
         case ITEM_TYPE_WEAPON:
             // Billy carries four guns, so both his current and his preview value are sums
-            characterIndex = 4;
-            if (characterId != 4) {
+            characterIndex = MENU_CHARACTER_ID_BILLY;
+            if (characterId != MENU_CHARACTER_ID_BILLY) {
                 pCurWeapon = &g_Menu->pDressingRoom->pWeaponsData[g_GameState.characters[characterId].weaponId[0]];
                 newValue[0] = pCurWeapon->attack + g_GameState.characters[characterId].attack;
                 pCurWeapon = &g_Menu->pDressingRoom->pWeaponsData[itemId];
@@ -3481,7 +3490,7 @@ void ShopMenuHandleBoughtItems(u_int newGoldnewWeaponAmount) {
     u_char newAccessorynewWeaponAmount;
     u_char newItemnewWeaponAmount;
 
-    ShopMenuPlaySoundEffect(0xD1);
+    ShopMenuPlaySoundEffect(MENU_SOUND_TRANSACTION_COMPLETE);
 
     g_GameState.gold = newGoldnewWeaponAmount;
     if (newGoldnewWeaponAmount > MAX_GOLD_AMOUNT) {
@@ -4030,7 +4039,7 @@ void ShopMenuHandleSoldItems(u_int newGoldAmount, u_char* pItemIds, u_char* pIte
     int j;
     u_char itemID;
 
-    ShopMenuPlaySoundEffect(0xD1);
+    ShopMenuPlaySoundEffect(MENU_SOUND_TRANSACTION_COMPLETE);
 
     g_GameState.gold = newGoldAmount;
     if (newGoldAmount > MAX_GOLD_AMOUNT) {
@@ -4155,7 +4164,7 @@ void ShopMenuSellMenu(s32 listLength, u8* pInventoryItemIds, u8* pInventoryQtys,
 
         if ((scrollOffset != newScrollOffset) || redrawTransactionSummary) {
             ShopMenuRenderSellItemRows(scrollOffset, pItemIds, pItemTypes, pItemSellQtys, pItemQtys);
-            ShopMenuUpdateScrollBarHandle(0xC, 0x32, 0x3C, itemCount, scrollOffset);
+            ShopMenuUpdateScrollBarHandle(12, 50, 60, itemCount, scrollOffset);
         }
 
         if ((rowIndex != newRowIndex) || (scrollOffset != newScrollOffset)) {
