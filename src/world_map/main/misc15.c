@@ -454,6 +454,11 @@ extern s16 D_8009C818;
 // byte-identical: gcc drops the empty do-while there, so the blocks stay fused and the `la` still
 // lands after the stores. The barrier only takes effect at the stores/negates seam.
 // (3) gcc-2.6.0 screens the body at 85.87 (the collapsed no-barrier shape), so it is not a preset.
+// ROUND 720 (sixth redo lane): un-parked and re-measured live at 96.17% / 508 bytes / 127 insns
+// (retail's exact size and count; the 22 differing rows are the three input `lh` pairs and the
+// `lui a0,0x1F80 / ori a0,a0,0x48` placed at the second block's head instead of the first). Body
+// checked for UB before re-parking: every one of m0..m8 and both pointer locals is assigned before
+// its first read on every path, so the percentage is not an uninitialised-local accident.
 /*
 void func_80097244(Misc15Frame *p) {
     MATRIX *pMtx;
