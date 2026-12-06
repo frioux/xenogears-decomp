@@ -716,6 +716,7 @@ void WorldMapBuildBasisMatrix(VECTOR* pVec, VECTOR* pWork, MATRIX* pMat) {
 // (lui s3 at 0x80087E48, use at 0x80087EA8, next jal at 0x80087EC4), so it does not cross a call and could
 // only have left the saved set by a different pre-allocation RTL. No new spelling tried: the barrier, split-
 // base, tileZ-drop, statement-order, 2.6.0/-O3/cdk axes are all on record above. Park kept, body unchanged.
+// Round 717 (redo lane): unparked cold and re-measured 97.30 / 756 bytes / 189 insns, the same 52 rows. One new axis measured dead: a POINTER-LOCAL spelling of the Z base (`u16* pTileZ = g_WorldMapWaypointTileZ;` assigned at the block head after the do/while(0) and used for the post-dist read, `tileZ` local dropped) is BYTE-IDENTICAL - 189/189 insns, 756 bytes, the identical 52 rows - which confirms the round-668 greg reading that the allocno and its ref count are properties of the emitted stream rather than of the source: cse builds the same symbol pseudo either way. Park kept, body unchanged.
 /*
 s32 func_80087C6C(s32 index) {
     WorldMapPlayer* pSlot;
@@ -784,6 +785,8 @@ s32 func_80087C6C(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_80087C6C);
+
+
 
 
 
