@@ -356,7 +356,11 @@ a field of a shared header. Expect to bisect by reverting one worker's file at a
   Recovery is `git checkout <the merge's parent> -- src/<unit>.c`, keep the lane's lever/note
   additions, commit, and say in the tracker row which commit still holds the good body. So a
   timed-out lane should be told to commit each measured gain AND to leave the stub in place unless
-  `check_bin.sh` prints OK.
+  `check_bin.sh` prints OK. Its uncommitted body is recoverable: the child's
+  `*_worker_transcript.jsonl` keeps every `tool_start` `argsPayload`, so a heredoc that wrote the
+  body re-runs verbatim (round 713's controller_c no-go: re-ran it, measured 78.01, re-parked the
+  block with the typedef's `/* 0x0 */` offset comments turned into `//` - a park block cannot hold
+  `/*` - and `check_bin.sh` passed). Measure it before merging it, never merge it live.
 - `make check` green on all eleven is the only definition of done. Never edit
   `config/checksum.sha`, `expected/` or the extracted binaries. Never commit `asm/`,
   `build/`, `expected/`, `linker/`, `objdiff.json`, `build.ninja`, `disc/` or notes.
