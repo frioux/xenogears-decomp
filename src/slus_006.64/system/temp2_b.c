@@ -134,7 +134,19 @@ extern void* g_GfxCurWorkBufferEnd;
 // re-ranks the nine s-values (86.46 / 86.05, rounds 683 and 692). That is the same feedback loop
 // as before: x0's live range ends at `sh s3,24` in retail (before v's last `sb`), so retail's
 // allocation gives x0 the lower register, while any body whose v group is emitted first gives v
-// the shorter range and x0 the higher register. Park here.
+// the shorter range and x0 the higher register.
+// Round 732 read the allocator's own numbers instead of spelling at the tie (cc1 -da -dl -dg on the
+// unit's cpp output: mips-linux-gnu-cpp -Iinclude -I build -DSKIP_ASM, then tools/gcc-2.7.2-cdk-psx/cc1
+// -O2 -G8 <unit cc_flags> -da -dl -dg -dumpbase X) and they re-name the residual: the pair is NOT
+// x0 against v, it is the CSE'd SUM against v. In this body `x0 + x` is its own block-local pseudo
+// (161: 8 refs / 7 insns) and v is 134 (10 refs / 27 insns); `;; Register dispositions:` reads
+// `91 in 20  134 in 19  161 in 20`, i.e. $s3 = v and $s4 = x0+x. Retail's `addu s3,s3,t0` keeps the
+// sum in x0's own register instead, so its $s3 IS x0+x and $s4 is v - the same two registers holding
+// the same two quantities, produced by the in-place spelling that measures 86.46 / 552 / 138 (round
+// 683). The `;; 12 regs to allocate:` line of that dump is exactly descending
+// floor_log2(refs)*refs/live over the globals (86 pData 4*28/29, 96 3.0, 97 0.857, 87 pPrim 0.8,
+// 101 0.72, ... 82 0.017), so the hand-out is arithmetic; this block-local pair is decided before
+// global_alloc runs and only the x0-in-place source moves it. Park here.
 /*
 void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* ot) {
     MenuResourceDirentTextureMetadata* pDirent;
@@ -214,6 +226,8 @@ void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* 
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_b", func_80026BA4);
+
+
 
 
 
