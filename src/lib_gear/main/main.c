@@ -3361,6 +3361,19 @@ s16 LibGearInterpolateFallClamped(s16 a, s16 b, s16 c) {
 // 3. preset screen: gcc-2.7.2 is 81.95 for this function AND breaks already-matched neighbours in the
 //    unit (LibGearComputeJointMatrices 99.81, LibGearRenderModel 97.62, LibGearAllocJointObject 70.74),
 //    so the unit's 2.6.0 XenoLibraryDiv preset is right and a switch is not available.
+// Round 739 (park lane): un-parked, whole first diff read, re-measured LIVE at 86.40% / 2136 bytes /
+// 534 insns = retail's EXACT size (retail 0x858 / 534), 310 differing instruction lines. The round-680
+// body below is still the best; every lever note above stands (the residual is the caller-saved hand-out
+// of the two copy loops and the two pattern-fill loops, a multiset-identical rotation).
+// NEW observation this round, from the copy loop's outer head, worth recording because it names a
+// residual the notes above describe only as 'rotation': retail's COL-LOOP ENTRY GUARD PRECEDES the row
+// base chain ('blez t5,<inner exit>' with 'move t1,t3' in its delay slot, THEN 'addu v1,t4,a3' / 'sll' /
+// 'addu' / 'lw t6,0x30(sp)' / 'addu t0,v0,t6'), while this body computes the whole chain first and sinks
+// the guard below it ('addu v1,t5,a3' ... 'lw t6,48(sp)' / 'move t0,t3' / 'blez t4,<inner exit>' before
+// 'addu t1,t6,v0'). Both are 2 instructions for the w<<16 copy plus the (s16)w extension; only the block
+// order differs, so this is sched2 inside the outer head block, not a spelling: a do{ }while(0) barrier
+// can only PIN the chain where it already is, so it cannot produce retail's guard-first order.
+// Not attempted further (function is at 86%, far below the 99% permuter gate); re-parked.
 /*
 Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* pRows, s16 x0, s16 y0,
                      s16 colour0, s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth, u32 argHeight,
@@ -3544,6 +3557,8 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
     return pTexture;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E0A00);
+
+
 
 
 
