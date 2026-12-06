@@ -117,6 +117,11 @@ extern s32 D_801EA048;
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E6CFC);
 // Round 713 park lane (this tree): un-parked and re-measured 88.75% / 608 bytes / 152 insns = retail's
 //  exact size and count; body unchanged, residual unchanged. Below 99%, so no permuter.
+// Round 733 park lane (this tree): re-measured 88.75% / 608 / 152 again. One new spelling measured for the
+//  four mirrored counter addresses, reverted: the BASE-FIRST INTEGER cast sum, *(u8*)((u32)g_Menu->pPrimBuffer
+//  + index * MENU_SLOT_PRIM_STRIDE + 0x130A), is BYTE-IDENTICAL to the paren form - round 488 measured the
+//  offset-term-first integer sum, so both integer orders plus pointer+int and the 2-D typed index all give
+//  retail the same offset-first `addu a0,s1,a0`. The operand order is the legitimiser's, not the source's.
 /* Best: 88.75% at 608 bytes, which IS retail's size (0x21CFC..0x21F5C; the
    "484 bytes" an older note here quoted was wrong). Three measured levers got it
    from 69% to here, keep them:
@@ -326,6 +331,11 @@ void func_801E6CFC(u8 index, u8* pEntry) {
 //  (typedef u8 MenuSlotPrims[MENU_SLOT_PRIM_STRIDE]; ((MenuSlotPrims*)g_Menu->pPrimBuffer)[index][0x130C]) is
 //  BYTE-IDENTICAL to the paren form, so the MEM(base,index,scale,disp) shape does not flip the addu either and
 //  residual (a) stays the legitimiser's. Below 99%, so no permuter.
+// Round 733 park lane (this tree): re-measured 88.60% / 600 / 150. Same new dead spelling as func_801E6CFC's
+//  round-733 note: the base-first INTEGER cast sum (*(u8*)((u32)g_Menu->pPrimBuffer + index *
+//  MENU_SLOT_PRIM_STRIDE + 0x130C)) is BYTE-IDENTICAL to the paren form, so with round 488's offset-first
+//  integer sum and round 713's 2-D typed index, every source order of that sum is measured and residual (a)
+//  cannot be reached from C. Residual (b), the prim-base pair's position, stays closed by round 687.
 /*
 void func_801E6F5C(u8 index, u8* pEntry) {
     u8* pPrims;
