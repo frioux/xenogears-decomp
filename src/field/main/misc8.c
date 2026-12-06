@@ -251,6 +251,21 @@ extern int rand(void);
 // load/store pair, and 'move t1,s0' is stolen into the script-loop block.
 // Preset settled again last round (Default -G0 85.56, cdk -G0 71.54). No permuter run:
 // the lane rule allows one only at 99% or better.
+// R725 redo lane: the 87.10 body re-measures 87.10 / 1228 / 307 (retail 1232 / 308), note not stale. Only
+// residual is still the one-instruction walkmesh-loop preheader deficit (ours: addiu s2,sp,88 for the
+// points iv plus addiu v1,sp,24 + move s1,v1 for normals; retail: addiu s2,sp,24 + move s1,s2, points at
+// 0x40(s2)). Three NEW spellings of the points z-group measured this round, all dead against 87.10:
+// (1) a pPoints local = (SVECTOR*)&normals[4] used only in the z-group, arg still &points[i]:
+//     83.86 / 1252 / 313.
+// (2) inline ((SVECTOR*)(normals + 4))[i].vx/vy/vz: 85.99 / 1236 / 309 but 153 differing lines - the
+//     FEWEST ever measured here and the only body that reproduces retail's 0x40-displacement z-group
+//     accesses; gcc still makes the loop index an i*8 value and re-adds sp+0x18 per iteration
+//     (addiu v0,sp,24 / addu v0,s2,v0) instead of walking one pointer by 8.
+// (3) inline ((SVECTOR*)(pNormals + 4))[i]: 84.25 / 1248 / 312.
+// Conclusion: retail's z-group base (sp+0x18, disp 0x40, walked +8) and its arg (re-derived as
+// sp+0x58 + i*8) cannot both fall out of two separate local arrays; only one aggregate local gives the
+// shared base, and that is measured dead twice (81.55 / 1256 / 314). Body (2) is the shape to restart
+// from if a lane wants differing-line count; this 87.10 body is the highest score.
 /*
 void func_80080A74(int actorIndex) {
     ActorData* pActor;
@@ -397,6 +412,8 @@ void func_80080A74(int actorIndex) {
     } while (0);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80080A74);
+
+
 
 
 
