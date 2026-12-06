@@ -7,10 +7,6 @@
 // Owned by include/system/menu.h, which this unit does not include.
 #define MENU_ITEM_DESC_IMAGE_BUFFER_SIZE 0x618
 
-// Byte stride of one slot's record in g_BattleSlotFlags: the slot's first flag byte is at its
-// index times this. battle/main/misc2 and misc12 name the same stride for the same array.
-#define BATTLE_SLOT_FLAGS_STRIDE 8
-
 // Bytes of one slot's text buffer: the size BattleAllocTextBuffer is asked for and the
 // capacity SystemRenderStringEntry renders the string into. battle/main/misc3 names the
 // same size for the same buffers.
@@ -64,11 +60,6 @@
 // BattleDrawSpriteColumnBorder's walk.
 #define BATTLE_QUEUED_ACTION_COUNT 7
 #define BATTLE_QUEUED_ACTION_NONE 0xFF
-
-// The low nibble of an action row's flags is the id of the icon in the row's second icon slot:
-// BattleDrawSlotStatusCellIcons and BattleDrawActionRowIcons switch on it to pick the icon out
-// of the icon tables, and an id with no case of its own draws the first icon.
-#define BATTLE_ACTION_ROW_ICON_MASK 0xF
 
 // Sprite work buffer (g_BattleDisplayState). battle_work.h's BattleWork names the same
 // block but stops at 0xA8, so the 0xB0/0xB7 flag bytes are declared here.

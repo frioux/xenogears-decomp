@@ -3,9 +3,6 @@
 #include "battle/battle_work.h"
 #include "battle/actor.h"
 
-// Byte stride of one slot's record in g_BattleSlotFlags (the 8-byte BattleSlotFlag
-// records misc7 walks).
-#define BATTLE_SLOT_FLAGS_STRIDE 8
 // Packages the panel list built at gfx+0x46A0 holds; BattleAddSpriteColumnPrimLists
 // adds all of them every frame.
 #define BATTLE_PANEL_LIST_PACKAGE_COUNT 20

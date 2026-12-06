@@ -56,6 +56,12 @@
 // The first of the action rows the actor's 42-row block holds (rows 0x25..0x28), read
 // by both the action-row tables and the gear table's icon rows.
 #define BATTLE_ACTION_ROW_FIRST 0x25
+// Byte stride of one slot's record in g_BattleSlotFlags (the 8-byte BattleSlotFlag records).
+#define BATTLE_SLOT_FLAGS_STRIDE 8
+// The low nibble of an action row's flags is the id of the icon in the row's second icon
+// slot: BattleDrawSlotStatusCellIcons and BattleDrawActionRowIcons switch on it to pick the
+// icon out of the icon tables, and an id with no case of its own draws the first icon.
+#define BATTLE_ACTION_ROW_ICON_MASK 0xF
 // g_BattleActorCharIds holds this in a slot no character occupies.
 #define BATTLE_SLOT_CHARACTER_NONE 0x7F
 // The hp stat's cap: BattleSetSlotConditionActionValue clamps maxHp to it.

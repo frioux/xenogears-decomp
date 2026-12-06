@@ -14,6 +14,7 @@
 #define BATTLE_ACTOR_SLOT_STRIDE 0x1C
 
 // Byte stride of one slot's record in g_BattleSlotFlags, the 8-byte record misc7 walks.
+// Owned by include/battle/actor.h; duplicated here because this unit does not include it.
 #define BATTLE_SLOT_FLAGS_STRIDE 8
 
 #define BATTLE_ACTOR_SLOT_COUNT 11
