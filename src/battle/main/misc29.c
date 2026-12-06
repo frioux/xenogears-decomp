@@ -157,6 +157,44 @@ extern s32 g_BattleEffectSparkOffset[3]; // the offset ApplyMatrixLV rotates, it
 // breaks 7, so the cdk -G0 preset is right). Two bodies that sat here before round 454
 // were WRONG CODE (two rand() calls where retail makes one, the pass constants
 // swapped, the two row z snapshots swapped) and their percentages are not comparable.
+// ROUND 737 closed 12 of those 38 lines (97.22 -> 97.36%, still 1100 / 275) with TWO
+// edits, both predictably allocator-side, and they are the base to build on:
+//  h) the vz sum must be a FRESH PSEUDO, not an accumulator: retail's 'addu s3,s0,v0'
+//     writes a register other than angle's ($s0), so keep a variable for the sum -
+//     'vzAngle = angle + jitter;' before the scale block and 'angles.vz = vzAngle;'
+//     after it (the store then schedules into the RotMatrixZYX delay slot as retail's
+//     does). 'angles.vz = angle + jitter;' in place of the accumulator measures
+//     95.68 / 44 lines because the store lands right after the sum, and a bare
+//     'angle += jitter;' ties in place (addu s3,s3,v0).
+//  i) 'angle += 0x600;' as its own statement BEFORE 'jitter = rand() % 1024;' raises
+//     angle's ref count across a floor_log2 step, which is what hands angle $s0 (retail)
+//     instead of dist: with h) alone dist=$s0 / angle=$s1. Together h)+i) give retail's
+//     exact map dist=$s1, angle=$s0, vzsum=$s3, pSprite=$s2, rowNext=$s4,
+//     colMaskNext=$s5, i=$s6, colCoord=$s7 - the same lever as round 637/662's
+//     'two statements on the same variable' and 664's fresh-pseudo rule.
+// RESIDUAL NOW (26 lines, three constructs, all named):
+//  1) the vy sum is still tied: retail 'addiu a0,s1,-32' + 'addu s1,a0,v0' (intermediate
+//     in a caller-saved temp, result reusing dist's dead $s1), ours 'addiu s1,s1,-32' +
+//     'addu s1,s1,v0'. Every fresh-pseudo spelling of it costs instructions:
+//     'scale = dist - 0x20 + (rand() % 64);' 93.04 / 1108 / 277; 'scale = dist-0x20;' +
+//     'vyScale = scale + rand()%64;' + 'angles.vy = vyScale;' 95.13 / 1100 / 34 lines.
+//     The two-statement accumulator must stay.
+//  2) ONE extra nop in the dist block. Retail loads radius into $v1 and puts
+//     'move s1,v0' (the SquareRoot0 result) in the 'bgez v1' delay slot; every body here
+//     copies into $s1 FIRST, loads radius into $v0, and leaves a nop in that slot (+1).
+//     This is why the parked body is exactly 275 only with the +0x600 FUSED
+//     ('addiu s0,v0,1536'): that fusion is one instruction short of retail's
+//     'move s0,v0' + 'addiu s0,s0,1536' and pays for the nop. So closing 2) and
+//     un-fusing the +0x600 are ONE job: splitting it ('angle = ratan2(...);' then
+//     'jitter = rand() % 1024;' then 'angle += 0x600;') gives retail's two-instruction
+//     copy+add and 98.29% / 33 lines but 276 insns - the structure is right and it is
+//     one instruction long. Fix 2) on that body and it is 275 with ~10 lines left.
+//  3) the pSprite 'addu' operand order (note c): typing the column index instead -
+//     '(BattleEffectSprite *)((u8 *)pWork + blockOffset + rowBytes) + col' gives retail's
+//     'addu v1,v1,t0' grouping but 88.32 / 1076 / 269, because gcc then strength-reduces
+//     the col loop away (six instructions and the 0x9B0 row step differ). Do not.
+// Measured dead this round besides those: a 'do { } while (0);' barrier between the
+// SquareRoot0 call and the first unk64 store 97.42 / 1104 / 111 lines.
 /*
 BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
     VECTOR vec;
@@ -180,6 +218,7 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
     s32 dist;
     s32 angle;
     s32 jitter;
+    s32 vzAngle;
     s32 scale;
     s32 col;
     s32 i;
@@ -221,15 +260,16 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
                 dist = SquareRoot0(vec.vx + vec.vy);
                 pSprite->unk64 = (radius / 32 - dist) / 0x800;
                 pSprite->unk64 = dist / 0x400;
-                angle = ratan2(pSprite->unk14, pSprite->unk10) + 0x600;
+                angle = ratan2(pSprite->unk14, pSprite->unk10);
+                angle += 0x600;
                 jitter = rand() % 1024;
                 dist = (dist << 11) / radius;
-                angle += jitter;
+                vzAngle = angle + jitter;
                 scale = dist - 0x20;
                 scale += rand() % 64;
                 angles.vx = 0;
                 angles.vy = scale;
-                angles.vz = angle;
+                angles.vz = vzAngle;
                 RotMatrixZYX(&angles, &matrix);
                 ApplyMatrixLV(&matrix, (VECTOR *)g_BattleEffectSparkOffset, (VECTOR *)pSprite->unk68);
                 pSprite->unk78 = 0x70800 - ((rand() % 1600) << 8);
@@ -280,6 +320,8 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
     return pWork;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7424);
+
+
 
 
 
