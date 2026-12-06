@@ -2757,6 +2757,10 @@ void SoundInitializeAudioManager(AudioManager* manager) {
 // not a tree shape. Also re-measured dead: retail's requestFlags/elementIndex store order (elementIndex assigned first)
 // is 97.93 / 8 lines - it fixes that store pair but pushes the addiu to slot 2 and the li to slot 6, further from
 // retail's 5 and 3. The residual is only where the two hoisted words ('addiu a0,s1,96', 'li v0,0x10') are disposed of.
+// Round 734 re-measure: 98.01% / 544 bytes / 136 insns / 6 differing lines, the three documented
+// residuals unchanged (the addiu a0,s1,96 and li v0,0x10 dispositions and the addu operand tie), so the park is
+// live. Nothing new attempted: rounds 450/463/552/561/583/604/627/637/659/683/695 measured the cluster orders,
+// the barrier forms, the typed-struct spelling and the pEnvelopes local, and the two permuter runs are NONE.
 /*
 void func_8003B424(AudioManager* pManager) {
     s32 count = pManager->elementCount;
@@ -2858,20 +2862,6 @@ void func_8003B424(AudioManager* pManager) {
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // Round 463 re-measure: 96.74%, retail's exact 748 bytes / 187 insns, the same 4 clusters and the
 // same single cause (srl v0,s8,0xf against srl v0,v0,0x16). No new spelling attempted: lever
 // d-combine-folds-through-any-intervening-statement measures that the fold survives copies,
@@ -2926,6 +2916,13 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
 // 'srl v0,s7,0xf') but scores 97.12% / 748 / 187 with 40 differing lines - 'level' becomes its own pseudo and
 // the hand-out rotates the other way (level s0, pWds s8, volume s7, count s6 against retail's volume s8, pWds
 // s7, count s6, element s0). Item 1 stays a global-alloc hand-out trade under every spelling tried so far.
+// Round 734 re-measure: 97.81% / retail's exact 748 bytes / 187 insns / the same 6 lines, park live.
+// NEW measurement this round: putting the volume computation IN PLACE ON THE PARAMETER (signature
+// "u32 volume" instead of "s32 level", the "u32 volume = level;" local deleted, and
+// "volume = (s16)volume * *tab; volume >>= 7;") keeps the fold closed but scores 97.20% / 748 / 187 with 42
+// differing lines - exactly round 637's rotated hand-out (volume s6, pWds s8, count s7 against retail's
+// volume s8, pWds s7, count s6). So the 3-def trade is the parameter's too, not an artefact of the local:
+// item 1 stays a global-alloc hand-out trade under every spelling tried (561/637/689/734).
 /*
 void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
     SoundFile* pSoundFile = g_SoundSedsLinkedList;
@@ -3029,11 +3026,6 @@ void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
     EnableEvent(g_unk_SoundEvent);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B644);
-
-
-
-
-
 
 void SoundFreeAudioManagerBackups(AudioManager* pManager) {
     AudioManager* pEntry = pManager->pBackup;
