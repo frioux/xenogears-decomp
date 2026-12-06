@@ -1538,6 +1538,17 @@ extern u_short g_FieldP1ButtonsReleased;
 // at the loop head; primAddr assigned after the addPrim line BYTE-IDENTICAL to this
 // body; primAddr in the ORDER loop only 96.14 / 1440 / 360 (8 bytes short); pBuffer
 // and pString variants 89-92; permuter twice (1267 and 1557 iters) PERMUTER_NONE.
+// PARKED 95.91% (round 732 re-measured LIVE, unchanged from 531/587/661/689): 1452 bytes / 363 insns against retail's 1448 / 362.
+// Round 732 measured the masked value as a STATEMENT (that is what the older (b) variant really changed): assigning
+// 'primAddr = (u_long)&g_FieldTextBoxes[i].drawModes[ctx] & 0xFFFFFF;' on the line before addPrim, with addPrim keeping
+// its own full-address argument and only the call taking primAddr, is 92.72 / 1448 / 362 - BYTE-IDENTICAL to (b), so
+// the 8 bytes (b) loses come from the statement, not from the call passing a local. The reason is visible in the diff:
+// as a statement it costs loop 1 its HOISTED 0xFF000000 constant (s5 in retail and in this body) and the mask becomes
+// 'lui t1,0xff00' inside the block. The same statement in the FIRST loop only is 95.27 / 1452 / 363 / 97 differing
+// lines, worse than this body, so retail's loop-1 shape (the mask AND emitted early, before the prim's lw) is the
+// post-reload scheduler's doing and cannot be bought with a source statement. Residual unchanged and unmoved: one
+// $a2/$t0 hand-out per draw block (retail's address in $a2 so the i copy lands late, ours the i copy in $a2 so the
+// mask register is re-materialised once in the order loop) plus two schedule rows. Permuter twice, PERMUTER_NONE.
 /*
 void func_8008004C(u_long* pOt, int ctx) {
     s32 order[4];
@@ -1641,6 +1652,8 @@ void func_8008004C(u_long* pOt, int ctx) {
     addPrim(pOt, (u_long*)&D_800B1DF4[g_FieldCurRenderContextIndex][0]);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8008004C);
+
+
 
 
 
