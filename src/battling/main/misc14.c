@@ -1165,12 +1165,17 @@ void BattleFreeWorkBuffer(void *pMem) {
 // Below 99%, so per the lane rules no permuter run (two earlier runs NONE). The region is the retail author's
 // hand-written code: the next glabel, func_8008BB3C, carries splat's Handwritten-function marker and dumps $sp and
 // $a0 to these same two globals. Closed - do not give this pair another lane.
+// Round 723: the un-parked body below measures 94.29% / 28 bytes / 7 insns (retail's exact size,
+// 12 differing lines) - the residual is only which temp takes each $v1/$t1 store.
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
+
 /*
 void func_8008BB00(Misc14Entry *pDst) {
     pDst->unk0 = g_BattleDebugSavedSp;
     pDst->color = g_BattleDebugSavedArg;
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
+}
+*/
+
 
 
 
