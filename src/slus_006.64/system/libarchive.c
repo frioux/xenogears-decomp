@@ -796,6 +796,22 @@ void ArchiveConsolidateStreamFileEntry(int sectionIndex) {
 // order, so the residual (the pScratch copy, the lhu 8(s0) hoist, the id store slot,
 // the arm-1 nextId load position and the queue-arm index in s1 rather than v0) has no
 // source statement-order handle left.
+// Round 728 redo: unparked and re-measured the round-587 body at 90.67 / 1324 bytes / 331 insns, 84
+// differing lines, so every note above still stands. New this round, all dead:
+// - a fresh s32 nIndex local for the queue arm (the round-617 seam, retried because a fresh name is
+// the only spelling that keeps that pseudo off i's s1): 90.61 / 1324 / 331, 88 differing lines, the
+// same 88-line shape round 617 measured for the pre-increment body, so 617's reading is confirmed;
+// - an empty do-while(0) between the g_ArchiveStreamNextSectionId increment and the payload sum (the
+// OTHER seam; 647 measured the queueIndex one): BYTE-IDENTICAL, 84 lines, so jump_optimize deletes a
+// straight-line barrier at this site too;
+// - try_flags.sh --all: 2.6.0 (the unit preset) 90.67 with all 25 matched functions at 100.00;
+// gcc-2.7.2-psx 90.49 AND it breaks matched neighbours (ArchiveReadHddFile 98.55,
+// ArchiveDecodeAlignedSize 81.00, ArchiveCheckStreamFileSectionStates 99.63,
+// ArchiveConsolidateStreamFileEntry 99.20), so the preset leg is closed;
+// - permute.sh cannot run this body at all: its parser dies on the g_ArchiveCdMode element access
+// with 'conversion to non-scalar type requested' (the unit declares 'extern u_char
+// g_ArchiveCdMode[];', an incomplete array). The sibling slus_006.64/system/archive func_8002B2F0
+// records the same limitation, so this park is hand-only.
 /*
 s32 func_80028F30(s32* pDataOut, s32* pSectionOut) {
     s32 i;
@@ -942,6 +958,8 @@ search:
     return 0;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/libarchive", func_80028F30);
+
+
 
 
 
