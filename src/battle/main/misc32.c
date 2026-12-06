@@ -811,6 +811,12 @@ extern void BattleStepEffectColorFadeFromBase(Misc32Task *pTask);
 // (offset 0, folds to the same copy); a `WorkListEntry *pTimerEntry = &pTask->timerEntry;` local
 // assigned before the `if` and passed instead (cse still forwards $s0). Nothing left to spell: the
 // store bases and the copy position are one decision, and it is inside local-alloc.
+// round 718: un-parked, re-measured at 91.60% / 100 bytes / 25 insns on XenoBattleTailCdk0 (the
+// same residual) and re-parked. The lever [a-store-base-merges-with-the-argument-copy] records this
+// exact function and residual as ONE local-alloc choice with no source handle (the arm's two store
+// address pseudos take the call's argument copy, which is why 'move a0,s0' sits one slot early),
+// and its verdict is not to re-brief it; the barrier spellings that do reach $s0 bases (rounds 477,
+// 504) cost retail's schedule (67.40 / 75.60). Nothing new left to spell.
 /*
 void func_800BDC14(Misc32Task *pTask) {
     s32 nextTimer;
@@ -824,7 +830,6 @@ void func_800BDC14(Misc32Task *pTask) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc32", func_800BDC14);
-
 
 
 
