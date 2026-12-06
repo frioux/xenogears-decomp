@@ -1417,6 +1417,11 @@ void BattleRenderActorStatDigits(s32 slot, u8 arg1) {
 // ('*(volatile u16 *)&D_800D2D38 = value = value - hpDigit0 * 100;', likewise D_800D2FE0) is BYTE-IDENTICAL
 // to the body below (91.62% / 1104 / 276) - the two 'move t8' copies that make the body 2 insns long survive
 // it, so they are not a statement-shape question.
+// ROUND 719 (redo lane): the body below re-measured at 91.62% / 1104 bytes / 276 insns against retail 1096 / 274, so the round-696 number is live, not stale, and the volatile-cast store spelling is still the best one.
+// NEW MEASURED FACTS: both compiles emit the EIGHT mid-chain stores in almost retail order - 2D38, 2FE0, then retail has 2D38, 3018, 3018, 3018, 2FE0, 3018 while this body has 3018, 3018, 2D38, 3018, 2FE0, 3018; only the SECOND 2D38 store floated three slots late, so the residual is placement plus the two copies, not a missing store.
+// THE TWO EXTRA INSTRUCTIONS: all FOUR s16 remainders (2D38 x2, 2FE0 x2) share ONE register here (t8, and both lhu loads land in t8 too), so each chain needs a copy into it - that is the move t8,a1 and move t8,a2. Retail keeps the chains in two registers (a0 for 2D38, t2 for 2FE0) whose live ranges overlap because retail hoists the second lhu above the first chain's last store. Getting two registers means making the two chains live at once, which the allocator refuses at this density.
+// DEAD THIS ROUND: a scheduling barrier (empty do-while) after each of the three chains - byte-identical, 91.62 / 1104 / 276.
+// Read off -da -dl -dg in round 696: the mode is global allocno 89 with the lowest density in the function, the two magic constants are block-17 locals that only get s0/s1 when global_alloc leaves them free, and this body's mode takes s1 anyway, which is what pushes 0x51EB851F into t7.
 /*
 s32 func_80072F38(s32 slot, u8 arg1) {
     s16 hp;
@@ -1530,6 +1535,8 @@ s32 func_80072F38(s32 slot, u8 arg1) {
     return result;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80072F38);
+
+
 
 
 
