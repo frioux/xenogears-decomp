@@ -993,6 +993,19 @@ done:
 // - a one-iteration 'do { } while (0);' barrier between 'r = arg1 % 2;' and the func_80076D58 call (the seam rounds 626/660/697 did not try): 73.41 / 424 / 80 differing lines - it rotates the entire saved set, so the entry block's statement split is not the knob either.
 // - declaration order with 'RECT rect;' declared first: BYTE-IDENTICAL 95.45 / 32 lines.
 // Nothing left in the spelling space; the two residuals are one problem (the tail order proves the RTL is not identical to retail's, and no probed spelling changes it). Do not re-brief without a new allocator idea. Presets (round 636): 2.6.0 99.23 (unit cannot switch), cdk 89.0.
+// Round 729 redo: un-parked, re-measured 95.45 / 424 bytes / 106 insns (retail's exact size). The two
+// residuals are unchanged: (1) the arg1/r callee-saved mirror (retail s3=arg1, s4=r; this body the other
+// way), (2) the tail group - retail emits the a2 chain, then the a3 sll, then andi a1/a2/a3 together,
+// while this body interleaves each andi with its own chain. Measured this round, all rejected, all at
+// 424 bytes:
+// - dropping the dead 'pColumnWork' assignment out of the a0 expression: BYTE-IDENTICAL 95.45 (kept - tidier).
+// - the three raw argument values hoisted into locals (y = arg2*0x10 + 0x50 + arg1*4; x = 0xC8 - arg1*0x10;
+//   w = q*0x78) with the masks left at the call: 94.96 / 424 / 46 differing lines. gcc re-inlines the
+//   single-use locals AND the two extra live values rotate s7/s8, so the mask grouping is not reachable
+//   from that side.
+// - 's32 r;' declared before 's32 q;': BYTE-IDENTICAL 95.45 (reverted).
+// Conclusion: residual (2) needs retail's three masks to be one RTL group separate from the raws, and
+// every single-use local is re-inlined, so no spelling in this body separates them.
 /*
 s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     s32 y;
@@ -1000,7 +1013,6 @@ s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     s32 r;
     s32 len;
     s32 rows;
-    u8 *pColumnWork;
     RECT rect;
 
     q = arg1 / 2;
@@ -1015,7 +1027,7 @@ s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     rows = arg5 + 1;
     arg2 = arg2 + rows;
     y = arg2 * 0x10 + 0x50;
-    BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2 + ((s32 *)g_BattlePrimStartIndex)[0]) * 0x28 + (0x5550 + (s32)(pColumnWork = g_BattleSpriteColumnWork))),
+    BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2 + ((s32 *)g_BattlePrimStartIndex)[0]) * 0x28 + (0x5550 + (s32)g_BattleSpriteColumnWork)),
                   (y + arg1 * 4) & 0xFFFC,
                   (0xC8 - arg1 * 0x10) & 0xFFF8,
                   (q * 0x78) & 0xF8,
@@ -1025,6 +1037,8 @@ s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     return arg1 + 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086028);
+
+
 
 
 
@@ -2498,6 +2512,19 @@ static inline s32 SlotRecordOffset(s32 slot) {
 // (b) the `ofs`/`i` s1/s2 mirror (~80 of the 89 differing lines; note retail's %a0 is spent on the
 // ladder's sel, so its spread needs a temp and its sel a copy), (c) the 0x30 frame vs retail's
 // 0x28 (2 spare words, instruction-free). Do not redo the dead list in the notes above.
+// Round 729 redo: un-parked, re-measured 95.83 / 732 bytes / 183 insns = retail's exact .size, so the round-709
+// note's number is current. THREE ladder spellings measured this round, all rejected:
+// - the CORRECT sense of the round-521 single-arm shape, 'sel = (arg0 >= 3) * 8; if (arg1 >= 3) sel = 0;':
+//   95.66 / 716 / 179 - it does emit retail's unconditional spread, but gcc keeps the arg1 offset in $a2
+//   across the ladder, so the join is a 'move s2,a2' instead of retail's four-instruction re-form
+//   (andi/sll/subu/sll), i.e. the 4 missing instructions. Note the only other 95.99/716/179 body in the
+//   notes above had this ladder with the sense INVERTED (wrong code), so this is the honest number for it.
+// - the two-arm if/else with the arms REVERSED ('if (arg1 >= 3) sel = 0; else sel = (arg0 >= 3) * 8;',
+//   expression inline rather than via a spread local): 94.76 / 732 / 183, 91 differing lines - same extra
+//   'j' as the live body (the spread stays inside the fall-through arm) AND a worse first-block split.
+// - the live body's arm order (arg1 < 3 first) remains the best at 95.83.
+// So the 183-insn pool is exactly two bodies: this one (re-form bought, extra 'j' paid) and the 179-insn
+// family (retail's ladder, no re-form). Nothing measured this round bridges them.
 /*
 void func_80087EDC(u8 arg0, u8 arg1) {
     s32 ofs;
@@ -2536,9 +2563,10 @@ void func_80087EDC(u8 arg0, u8 arg1) {
         *(u16 *)(g_BattleSlotPositions + ofs) = *(u16 *)(g_BattleSlotParamTable + (g_BattleSlotRecords[ofs] * 0x20 + D_800C3EB5[ofs] * 4) + 0x10);
         *(u16 *)(D_800C3EC0 + ofs) = *(u16 *)(g_BattleSlotParamTable + (g_BattleSlotRecords[ofs] * 0x20 + D_800C3EB5[ofs] * 4) + 0x12);
     }
-}
-*/
+}*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80087EDC);
+
+
 
 
 
