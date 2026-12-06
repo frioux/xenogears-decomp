@@ -261,7 +261,7 @@ extern void WorldMapInitSpriteSets(void);
 extern void WorldMapLoadTextureClut(void);
 extern void WorldMapLoadClutAndTpageIds(void);
 extern void func_800736DC(void);
-extern void func_800863E0(void);
+extern void WorldMapAllocTileVertexBuffers(void);
 extern void WorldMapInitTileAnimEntries(void);
 extern void WorldMapInitFrameAnimEntries(void);
 extern void WorldMapSetupMapPrims(void);
@@ -826,7 +826,7 @@ void WorldMapInitializeModeWithTerrainActors(void) {
     WorldMapLoadTextureClut();
     WorldMapLoadClutAndTpageIds();
     func_800736DC();
-    func_800863E0();
+    WorldMapAllocTileVertexBuffers();
     WorldMapInitTileAnimEntries();
     WorldMapInitFrameAnimEntries();
     WorldMapSetupMapPrims();
@@ -1632,7 +1632,7 @@ void WorldMapInitializeModeWithScaledGroups(void) {
     WorldMapLoadTextureClut();
     WorldMapLoadClutAndTpageIds();
     func_800736DC();
-    func_800863E0();
+    WorldMapAllocTileVertexBuffers();
     WorldMapInitTileAnimEntries();
     WorldMapInitFrameAnimEntries();
     WorldMapSetupMapPrims();

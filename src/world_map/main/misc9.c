@@ -110,7 +110,7 @@ typedef struct {
     /* 0x4 */ s32 count;
 } WorldMapTableEntry; // Size: 0x8
 
-// 0x10-byte tile position entry in the D_8009AF30 / D_8009AF38 tables
+// 0x10-byte tile position entry in the g_WorldMapTileVertexPosX / g_WorldMapTileVertexPosZ tables
 typedef struct {
     /* 0x0 */ s32 unk0;
     /* 0x4 */ s32 unk4;
@@ -134,8 +134,8 @@ typedef struct {
     /* 0x6 */ s16 pad6;
 } WorldMapPathEntry; // Size: 0x8
 
-extern WorldMapTilePos D_8009AF30[];
-extern WorldMapTilePos D_8009AF38[];
+extern WorldMapTilePos g_WorldMapTileVertexPosX[];
+extern WorldMapTilePos g_WorldMapTileVertexPosZ[];
 extern int rand(void);
 
 // The eight waypoint tiles of the current world map zone, in 1/4096 tile units
@@ -289,7 +289,7 @@ void WorldMapDrawGridTiles(void) {
 // distance is spelled with `x` instead of a scratch of its own: both are what put
 // s3 = pVertex, s2 = x and s2 = loop 2's distance (the tidy spellings hand s2 to
 // pVertex and land 93.98 / 392 / 98), so do not "fix" these two lines.
-void func_800863E0(void) {
+void WorldMapAllocTileVertexBuffers(void) {
     WorldMapPathEntry* pPath;
     s32 xoff;
     s32 yoff;
@@ -306,8 +306,8 @@ void func_800863E0(void) {
             xoff = x << 11;
             yoff = y << 11;
             for (i = 0; i < 5; i++, pVertex++) {
-                pVertex->x = (D_8009AF30[i].unk0 + xoff) << 12;
-                pVertex->z = (D_8009AF38[i].unk0 + yoff) << 12;
+                pVertex->x = (g_WorldMapTileVertexPosX[i].unk0 + xoff) << 12;
+                pVertex->z = (g_WorldMapTileVertexPosZ[i].unk0 + yoff) << 12;
                 pVertex->y = ((-(rand() >> 10) << 3) - 0x200) << 12;
             }
         }

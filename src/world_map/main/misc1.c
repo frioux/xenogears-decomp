@@ -634,7 +634,7 @@ extern void WorldMapInitSemiTransPrims(void);
 extern void WorldMapRelocateMapEntryOffsets(void);
 extern void GfxAllocateWorkBuffers(s32 size, s32 flags);
 extern void WorldMapAllocPrimBuffers(void);
-extern void func_800863E0(void);
+extern void WorldMapAllocTileVertexBuffers(void);
 extern void WorldMapInitTileAnimEntries(void);
 extern void WorldMapInitFrameAnimEntries(void);
 extern void WorldMapSetupMapPrims(void);
@@ -772,7 +772,7 @@ void func_80072238(void) {
     WorldMapRelocateMapEntryOffsets();
     GfxAllocateWorkBuffers(0x1400, 0);
     WorldMapAllocPrimBuffers();
-    func_800863E0();
+    WorldMapAllocTileVertexBuffers();
     WorldMapInitTileAnimEntries();
     WorldMapInitFrameAnimEntries();
     WorldMapSetupMapPrims();

@@ -463,7 +463,7 @@ extern void WorldMapLoadClutAndTpageIds(void);
 extern void func_800736DC(void);
 extern void WorldMapRelocateMapEntryOffsets(void);
 extern void WorldMapAllocSpritePrimBuffers(void);
-extern void func_800863E0(void);
+extern void WorldMapAllocTileVertexBuffers(void);
 extern void WorldMapInitTileAnimEntries(void);
 extern void WorldMapInitFrameAnimEntries(void);
 extern void WorldMapSetupMapPrims(void);
@@ -527,7 +527,7 @@ void WorldMapInitializeMode(void) {
     WorldMapLoadClutAndTpageIds();
     func_800736DC();
     WorldMapRelocateMapEntryOffsets();
-    func_800863E0();
+    WorldMapAllocTileVertexBuffers();
     WorldMapInitTileAnimEntries();
     WorldMapInitFrameAnimEntries();
     WorldMapSetupMapPrims();
@@ -852,7 +852,7 @@ void WorldMapInitializeModeWithSound(void) {
     WorldMapLoadTextureClut();
     WorldMapLoadClutAndTpageIds();
     func_800736DC();
-    func_800863E0();
+    WorldMapAllocTileVertexBuffers();
     WorldMapInitTileAnimEntries();
     WorldMapInitFrameAnimEntries();
     WorldMapSetupMapPrims();
