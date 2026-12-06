@@ -419,6 +419,7 @@ extern s32 func_800987AC(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, World
 // pB8 local at the vy group 1048, the five named-symbol inner points 1020-1036 at 74.88-82.32, pC8 pooled, the
 // 0xC8/0x40-spill route, preset grid (cdk 70.06, 2.6.0 69.89). Below 99 percent, so no permuter run per the lane
 // brief. Park is honest.
+// ROUND 735 (park lane): re-measured the round-715 body: 89.71% / 1040 bytes / 260 insns (retail 1036 / 259), 180 differing lines, correct code, identical to rounds 632/663/664/682/691/715. Lever.py lookup re-confirmed (j + a-constant-address-pseudo-cannot-be-made-to-spill): the +1 instruction is the 0xC0 inner point, materialised as lw base+ori+sw (3) where retail has addiu off live s2+sw (2), because retail spends its base spill on 0xB8 (lw+ori+sw) and gcc 2.7.2 gives any one body only one of the two derivations - measured both directions across rounds 350/383/469/495/632/663/664/682/691/715 (pScratch+0xB8 4th corner = 1036/259 exact size at 82.21 with frame 0x70->0x60 rotation; pC0 pooled 1028/257; both halves at once 80.94/1040). A constant-address pseudo is rematerialised by reload, not spilled, so retail's 0x38/0x40 spill pair is not reachable from C. Below 99%, no permuter per lane brief. Park is honest.
 /*
 void func_800983A0(WorldMapMisc16Struct* p) {
     u8* pScratch;
@@ -525,6 +526,8 @@ void func_800983A0(WorldMapMisc16Struct* p) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_800983A0);
+
+
 
 
 
