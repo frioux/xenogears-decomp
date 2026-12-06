@@ -18,6 +18,16 @@
 #define MENU_MODAL_TIMEOUT_FRAMES 60
 // Available characters needed before the shoulder button UI is shown
 #define MENU_SHOULDER_BUTTON_MIN_CHARACTERS 2
+// Cursor shade width while a submenu option is being chosen, MENU_CURSOR_SHADE_WIDTH otherwise
+#define MENU_SUBMENU_CURSOR_SHADE_WIDTH 0x4C
+// Character flag bits the gear shop lists characters from; one bit per character id
+#define MENU_GEAR_SHOP_CHARACTER_FLAG_MASK 0x77F
+// One character's portrait TIM block in the decompressed portrait archive
+#define MENU_CHARACTER_TIM_SIZE 0xB20
+// Entries of g_GearShopSubmenuTextureIds / D_801D69A4 one main-menu option owns
+#define MENU_SUBMENU_TEXTURE_STRIDE 8
+// g_Menu->windows[] slot of the modal confirmation dialog
+#define MENU_CONFIRMATION_WINDOW_INDEX 4
 
 /*
  * TODO: probably should be in a header for main program stuff since this is not coming from the overlay
@@ -261,7 +271,7 @@ void GearShopMenuLoadResources(void) {
 
     for(i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if(g_Menu->pManager->currentCharacterIDs[i] != CHARACTER_ID_NONE) {
-            OpenTIM((void *)&pData[(g_Menu->pManager->currentCharacterIDs[i] * 0xB20)]);
+            OpenTIM((void *)&pData[(g_Menu->pManager->currentCharacterIDs[i] * MENU_CHARACTER_TIM_SIZE)]);
             ReadTIM(&tim);
             tim.crect->x = metadata[FIELD_CLUT_X(i)];
             tim.crect->y = metadata[FIELD_CLUT_Y(i)];
@@ -299,7 +309,7 @@ void GearShopMenuFilterPartyMembers(void) {
     g_Menu->unk334 = 0;
     g_Menu->unk335 = 0;
 
-    flags = g_GameState.characterFlags & g_GameState.FrMask & 0x77F;
+    flags = g_GameState.characterFlags & g_GameState.FrMask & MENU_GEAR_SHOP_CHARACTER_FLAG_MASK;
 
     // Filter availableCharacters by if gearId != 0xff
     for(i = 0; i < 16; i++) {
@@ -332,7 +342,7 @@ void GearShopMenuInitializeMenuStringPolys(MenuString* pMenuString, s32 arg1, s3
     int i;
     POLY_FT4* quad;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         quad = &pMenuString->polys[i];
         tpage_offset = 0;
 
@@ -519,7 +529,7 @@ void GearShopMenuInitializeBackgrounds(void) {
     
     GearShopMenuResetSelectionCursor();
 
-    for(i = 0; i < 2; i++) {
+    for(i = 0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         GearShopMenuSetPolyGradientColor(&g_Menu->pCursorPrims->polyG4s[i], 0x80, 0x80, 0);
         SetSemiTrans(&g_Menu->pCursorPrims->polyG4s[i], 1);
         
@@ -840,7 +850,7 @@ void GearShopMenuInitializeWindowGraphics(u_char windowIndex) {
     g_Menu->pManager->isWindowOpening[windowIndex] = FALSE;
 
     // Window background
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         SetPolyG4(&pWindow->polysBackground[i]);
         setRGB0(&pWindow->polysBackground[i], 104, 104, 104);
         setRGB1(&pWindow->polysBackground[i], 104, 104, 104);
@@ -2310,8 +2320,8 @@ void GearShopMenuConfirmationWindowInitialize(u8 stringIndex) {
 
     xPosition = 0x50;
 
-    GearShopMenuInitializeWindow(4, 0x42, 0x46, 0xC0, 0x40, 1, 1, 4, 0);
-    pWindowParams = g_Menu->windowParameters[4];
+    GearShopMenuInitializeWindow(MENU_CONFIRMATION_WINDOW_INDEX, 0x42, 0x46, 0xC0, 0x40, 1, 1, 4, 0);
+    pWindowParams = g_Menu->windowParameters[MENU_CONFIRMATION_WINDOW_INDEX];
     while (!pWindowParams->isOpen) {
         GearShopMenuUpdateAndRender();
     }
@@ -2379,8 +2389,8 @@ void GearShopMenuConfirmationWindowInitialize(u8 stringIndex) {
 void GearShopMenuConfirmationWindowFree(void) {
     int i;
 
-    if (g_Menu->pManager->shouldRenderWindow[4]) {
-        GearShopMenuFreeWindow(4);
+    if (g_Menu->pManager->shouldRenderWindow[MENU_CONFIRMATION_WINDOW_INDEX]) {
+        GearShopMenuFreeWindow(MENU_CONFIRMATION_WINDOW_INDEX);
 
         g_Menu->pManager->shouldRenderModalStrings = 0;
 
@@ -2645,10 +2655,10 @@ void GearShopMenuInitializeSubmenu(u_char offset) {
         g_Menu->subMenuNumChoices = 0;
         
         for (j = 0; j < i; j++) {
-            if (g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * 8) + (j * 2)] != MENU_RESOURCE_NONE) {
+            if (g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * MENU_SUBMENU_TEXTURE_STRIDE) + (j * 2)] != MENU_RESOURCE_NONE) {
                 g_Menu->pSubmenuPrims->polys0PrimCount += func_8002675C(
                     g_Menu->resources, 
-                    g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * 8) + (j * 2)],
+                    g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * MENU_SUBMENU_TEXTURE_STRIDE) + (j * 2)],
                     &g_Menu->pSubmenuPrims->polys0[g_Menu->pSubmenuPrims->polys0PrimCount * 2], 
                     g_Menu->renderContext,
                     0xA0, 0x96,
@@ -2669,10 +2679,10 @@ void GearShopMenuInitializeSubmenu(u_char offset) {
         
         g_Menu->pSubmenuPrims->polys500PrimCount = 0;
         for (j = 0; j < i; j++) {
-            if (g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * 8) + j * 2] != MENU_RESOURCE_NONE) {
+            if (g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * MENU_SUBMENU_TEXTURE_STRIDE) + j * 2] != MENU_RESOURCE_NONE) {
                 g_Menu->pSubmenuPrims->polys500PrimCount += func_8002675C(
                     g_Menu->resources, 
-                    g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * 8) + j * 2 + 1],
+                    g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * MENU_SUBMENU_TEXTURE_STRIDE) + j * 2 + 1],
                     &g_Menu->pSubmenuPrims->polys500[g_Menu->pSubmenuPrims->polys500PrimCount * 2],
                     g_Menu->renderContext,
                     0xA0, 0x96, 
@@ -2741,10 +2751,10 @@ void GearShopMenuUpdateSubmenuTextures(u_char offset) {
         // The ball cursor for the menu option
         if(i == g_Menu->subMenuChoice) {
             // Active / selected variant
-            index = g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * 8) + (i * 2)] + FONT_LETTER_HEIGHT;
+            index = g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * MENU_SUBMENU_TEXTURE_STRIDE) + (i * 2)] + FONT_LETTER_HEIGHT;
         } else {
             // Inactive / non-selected variant
-            index = g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * 8) + (i * 2)];
+            index = g_GearShopSubmenuTextureIds[((offset + g_Menu->mainMenuChoice) * MENU_SUBMENU_TEXTURE_STRIDE) + (i * 2)];
         }
 
         g_Menu->pSubmenuPrims->polys0PrimCount += func_8002675C(
@@ -2760,7 +2770,7 @@ void GearShopMenuUpdateSubmenuTextures(u_char offset) {
         // The string texture for the menu option
         g_Menu->pSubmenuPrims->polys500PrimCount += func_8002675C(
             g_Menu->resources,
-            D_801D69A4[((offset + g_Menu->mainMenuChoice) * 8) + (i * 2)],
+            D_801D69A4[((offset + g_Menu->mainMenuChoice) * MENU_SUBMENU_TEXTURE_STRIDE) + (i * 2)],
             &g_Menu->pSubmenuPrims->polys500[g_Menu->pSubmenuPrims->polys500PrimCount*2],
             g_Menu->renderContext,
             0xA0,
@@ -2771,7 +2781,7 @@ void GearShopMenuUpdateSubmenuTextures(u_char offset) {
 
     g_Menu->pSubmenuPrims->polys0RenderCtx = g_Menu->renderContext;
     g_Menu->pSubmenuPrims->polys500RenderCtx = g_Menu->renderContext;
-    GearShopMenuSetSelectionCursor(g_Menu->subMenuChoice + 4, 1);
+    GearShopMenuSetSelectionCursor(g_Menu->subMenuChoice + MENU_GEAR_SHOP_MAIN_MENU_COUNT, 1);
     g_Menu->pManager->shouldRenderPointerCursor = TRUE;
 }
 
@@ -2834,7 +2844,7 @@ void GearShopMenuShopModeMain(void) {
                 
                 GearShopMenuResetSelectionCursor();
                 GearShopMenuClearStringRenderFlags(MENU_GEAR_SHOP_MAIN_MENU_COUNT, g_Menu->pManager->shouldRenderStrings);
-                g_Menu->pCursorPrims->shadeWidth = 0x4C;
+                g_Menu->pCursorPrims->shadeWidth = MENU_SUBMENU_CURSOR_SHADE_WIDTH;
                 isRunning = GearShopMenuShopModeMenuHandleSelectedOption();
                 g_Menu->pCursorPrims->shadeWidth = MENU_CURSOR_SHADE_WIDTH;
                 break;
