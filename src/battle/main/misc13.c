@@ -2136,6 +2136,14 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
 //   CALLEE-SAVED hand-out, and this function saves nothing (frame 0, no $sN) - the contest here is between two
 //   temp pseudos whose live ranges are pinned by retail's own stream, so the quotient arithmetic does not apply.
 //   Every hand spelling, permuter run and alternate preset in the round-695/704 notes below stands; not retried.
+// RE-MEASURED (round 722 redo lane): 82.46% / 456 bytes / 114 insns, unchanged - the round-695/704/705 body
+//   and its number are live. Two more spellings measured dead this round (both aimed at the named handle, the
+//   param-entry pointer in %a0):
+//   - a TYPED volatile pointer ('volatile u8 *pEntry;' with '*pEntry' at both sites) instead of the per-use casts:
+//     BYTE-IDENTICAL 456 / 114 / 82.46 / 84 lines.
+//   - the tail read spelled on the PARAMETER ('g_BattleActorCharIds[arg0 & 0xFF] == 4' instead of '[a]'), which is
+//     meant to kill 'a's cross-loop live range and free %a0 for pEntry: 81.40% / 456 / 114 / 122 lines, WORSE -
+//     the allocator re-rotates and nothing moves into a0. So the masked value stays live in a0 either way.
 /*
 s32 func_800877E0(s32 arg0, s32 arg1) {
     s32 o;
@@ -2179,6 +2187,8 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
     return res;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
+
+
 
 
 
