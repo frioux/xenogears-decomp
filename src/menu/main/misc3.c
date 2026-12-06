@@ -2744,6 +2744,32 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBD90);
 // 'addiu a0,sp,0x98' each time, +1 insn); (b) the prefix copy reaches
 // g_MenuCardPathPrefix0 + 4 where retail names D_801C50AC (relocation only, same
 // bytes - the same accepted difference as MenuEnumerateCardSaveFiles above).
+// PARKED 89.80% (best; re-measured this lane). Retail 3028 bytes / 757 insns; this
+// body 3012 bytes / 753. Frame 0x528 vs retail 0x530.
+// NEW THIS LANE (each measured, then reverted; the numbers are the value here):
+// (1) ownCard as s32 DOES reproduce retail's two word stores at 0x4E0 ('sw zero' /
+//     'sw a3'), but all three reads then come out 'lw a3,1248(sp)' where retail has
+//     'lbu a0,1248(sp)'. That variant is 3024 bytes / 756 insns (2 closer than this
+//     body on BOTH counts) yet objdiff 88.73, i.e. 1.07 BELOW this body, because the
+//     extra callee-saved liveness reshuffles the whole permutation. So retail's
+//     object has a WORD store and BYTE loads on the same slot 0x4E0: 'u8 ownCard'
+//     cannot give the 'sw' and 's32 ownCard' cannot give the 'lbu'. Neither
+//     declaration is the original one - that is the real open question here.
+// (2) retail's 'blez $v0' at 0x7B60 (cardSlotCounts guard) against this body's
+//     'beqz' is NOT reachable by casting: 'if ((s32)...->cardSlotCounts[otherCard] > 0)'
+//     is folded away by cc1 and yields a byte-identical object (same 446 diff lines,
+//     same 89.80); an s8 cast would emit 'lb', not retail's 'lbu'.
+// (3) THE FRAME GAP IS A DEAD SLOT, not a live buffer. Retail's four byte locals sit
+//     8 bytes apart at 0x4E0/0x4E8/0x4F0/0x4F8, so its save area starting at 0x508
+//     means one more 8-byte slot at 0x500 than this body has - and nothing in retail
+//     touches 0x500 at all ('grep 0x500($sp)' on the stub .s: no hits). The fifth byte
+//     local is DEAD in the final code. Do not chase it by spilling 'ok' to 0x500: the
+//     83.71% note above did exactly that and lost $s7, where retail keeps ok.
+// (4) NOT TRIED, strongest lead: retail holds g_Menu's VALUE in $v1 across the strcmp
+//     in the duplicate-record loop ('lw $a2,0x32C($v1)' every iteration, 0x7B68 against
+//     the call at 0x7BCC), while this body re-forms lui/lw g_Menu per iteration. gcc
+//     will not keep a global's value across a call, so the source must have cached it
+//     in a local pointer ('Menu *pMenu = g_Menu;') used by that loop.
 /*
 u_char func_801CC6D8(void) {
     char otherPath[0x40];
@@ -3094,6 +3120,8 @@ u_char func_801CC6D8(void) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CC6D8);
+
+
 
 
 
