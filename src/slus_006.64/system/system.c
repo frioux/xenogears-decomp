@@ -903,8 +903,29 @@ void SystemStringSetCurrentData(SystemString* pString, void* pData) {
 // stringRef may really be s16 - ours loads lhu, so it is declared u16 here), and the 8-byte
 // frame gap (0x48 vs 0x40, dead slot at 0x20..0x27, no instruction touches it).
 // Preset re-screened on this body by rounds 682/702: cdk 84.55, 2.6.0 88.68, -O3 82.91.
+// ROUND 723: re-measured the un-parked body at 94.03 / 2012 bytes / 503 insns (retail 2032 / 508),
+// then recovered retail's FRAME with the dead-array lever (tools/rounds/levers.md
+// 'an-unused-local-array-is-...'): adding 'u_long scratch[2];' as the first local takes the
+// frame 0x40 -> retail's 0x48 (vars 8 -> 16) and every save offset to retail's (0x28..0x44):
+// 94.06% / 2012 / 503, differing lines 229 -> 193, and the whole prologue + first 121
+// instructions now match. THAT LEVER IS THE ROUND'S FIND and it is not realistic C yet: retail's
+// 16 bytes of vars are dead (nothing touches 0x18..0x27), so the honest source is the 8-byte
+// local retail really had - the next agent should look for a used 8-byte local (a RECT-shaped
+// temp) that earns the slot instead.
+// REMAINING 20 BYTES = 5 INSTRUCTIONS, and they are ALL jump.c identity merges, not registers:
+//  (1) the three 0x6/0x7/0x8 arms: retail keeps its own 'addu a1,a3,zero' (index -> arg1) in
+//      each arm's j delay slot and 'count++' at the arm top; ours merges the four identical
+//      copies (incl. case 0xF) into one block 'move ,' + jal, so the delay slot takes the
+//      count++ instead. 2 insns.
+//  (2) the 0x9/0x9 arms: retail has TWO copies of [lw v0,28(s0) / j formatNumber / a2=0]; ours
+//      cross-jumped them into one shared block. 3 insns. Confirmed this round NOT to be a
+//      duplicated-source artifact: writing the formatNumber body out in all three arms (no
+//      goto) measures 91.25 / 2080 / 520 - gcc does not merge those bodies, so retail's source
+//      did not duplicate them either.
+//  (3) tried and dead this round: reordering 'case 0xA' to the end of the switch (92.49 / 201).
 /*
 void func_80033DF0(SystemString* pString) {
+    u_long scratch[2];
     s32 count;
     u16 index;
     u16 firstByte;
@@ -1170,6 +1191,8 @@ void func_80033DF0(SystemString* pString) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80033DF0);
+
+
 
 
 
