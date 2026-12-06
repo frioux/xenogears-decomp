@@ -285,10 +285,10 @@ void WorldMapDrawGridTiles(void) {
 }
 
 
-// The vertices are bumped in the inner for's increment list and loop 2's shift goes
-// through `x`, not `value`: the natural spellings (`pVertex++` as a body statement,
-// `pPath->z = -(value << 11)`) both land 93.98 / 392 / 98 by handing s2 to the wrong
-// pseudo and reordering the two bumps, so do not "tidy" these two lines.
+// The vertices are bumped in the inner for's increment list, and loop 2's random
+// distance is spelled with `x` instead of a scratch of its own: both are what put
+// s3 = pVertex, s2 = x and s2 = loop 2's distance (the tidy spellings hand s2 to
+// pVertex and land 93.98 / 392 / 98), so do not "fix" these two lines.
 void func_800863E0(void) {
     WorldMapPathEntry* pPath;
     s32 xoff;
@@ -296,7 +296,6 @@ void func_800863E0(void) {
     s32 x;
     s32 y;
     s32 i;
-    s32 value;
     WorldMapTileVertex* pVertex;
 
     g_WorldMapTileVertexBuffer = HeapAlloc(0x500, 0);
@@ -309,16 +308,14 @@ void func_800863E0(void) {
             for (i = 0; i < 5; i++, pVertex++) {
                 pVertex->x = (D_8009AF30[i].unk0 + xoff) << 12;
                 pVertex->z = (D_8009AF38[i].unk0 + yoff) << 12;
-                value = -(rand() >> 10);
-                pVertex->y = ((value << 3) - 0x200) << 12;
+                pVertex->y = ((-(rand() >> 10) << 3) - 0x200) << 12;
             }
         }
     }
     pPath = (WorldMapPathEntry*)g_WorldMapTileVertexSteps;
-    for (i = 0; i < 0x50; i++) {
-        value = (rand() & 3) + 1;
-        x = value;
-        pPath->x = value * 3547;
+    for (i = 0; i < WORLD_MAP_TILE_VERTEX_COUNT; i++) {
+        x = (rand() & 3) + 1;
+        pPath->x = x * 3547;
         pPath->z = -(x << 11);
         pPath->unk2 = rand() & 1;
         pPath++;
