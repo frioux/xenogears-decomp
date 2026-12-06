@@ -118,7 +118,7 @@ typedef struct {
 // The battle actor slot a sprite occupies: flags_0xA8 holds the high bits of the
 // index, flags_0xAC the low two.
 #define BATTLE_SCRIPT_SLOT_INDEX(pSpriteData)                                                    \
-    (((u32)(pSpriteData)->flags_0xA8 >> 30) | (((u32)(pSpriteData)->flags_0xAC.flags & 3) * 4))
+    ((((u32)(pSpriteData)->flags_0xAC.flags & 3) * 4) | ((u32)(pSpriteData)->flags_0xA8 >> 30))
 
 // One SVECTOR per trail corner: the direction-transform table, the corner array and the
 // segment count BattleEmitTrailSegments draws are all this long.
@@ -428,6 +428,31 @@ extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 //   (b) an arm-scoped 'u32 slotIndex' local in case 96: 99.48 / 803 (the case-86 lever does not transfer; case 96's residual is the
 //       lui/%lo coalesce, not an index order).
 // The sixth permuter run on this body (base 570, 3 min, -j 2) returned PERMUTER_NONE.
+// ROUND 717 (redo lane). Re-measured LIVE first: the round-716 body was NOT stale - 99.65 pct / 801 differing lines /
+// 4056 bytes (retail's exact size) / 1014 insns. It was then driven to 48 real differing rows (from 114) in four measured
+// steps; EVERY body below is 4056 bytes / 1014 insns, and the row count is an independent normaliser's diff of the two
+// instruction streams with labels, relocations and the epilogue j removed - quoted beside the pct because objdiff's fuzzy
+// pct is NOT monotone over these deltas (the parked body reads 98.26 pct with 48 rows while the round-716 body reads
+// 99.65 pct with 114).
+// (1) CASES 98 AND 86 CLOSED (case 98's and case 86's or-operand rows): hoist the flags_0xA8 half into an ARM-SCOPED local read FIRST and write
+//     the or as AC-first - 'u32 highBits = (u32)pSpriteData->flags_0xA8 >> 30;' then '...(((u32)pSpriteData->flags_0xAC.flags
+//     & 3) * 4) | highBits;'. Retail's or is AC-first ('or a0,a0,v0') while its A8 LOAD comes first, and one expression can
+//     only give one of the two; the two-statement form gives both. 114 -> 80 rows (case 98 then 86: 801 -> 799 -> 797 lines).
+// (2) CASE 97's chain registers: spelling the index AC-first makes the or's destination coalesce with the AC half and lands
+//     BOTH chain registers in retail's slots (v0=A8 / v1=AC). 80 -> 73 rows. Case 96 wants the same spelling inline
+//     ('((AC & 3) * 4) | (A8 >> 30)', giving v0=AC / v1=A8): 73 -> 62 rows.
+// (3) THE MACRO ITSELF is now AC-first - the animTask tail (cases 85 / 7 / 6 / 65) wanted it too. 62 -> 48 rows, 98.26 pct.
+//     The #define above carries that order; it has no other user, so it is inert while this function is parked.
+// WHAT IS LEFT (48 rows, 5 sites, ONE mechanism): retail forms a symbol's %hi pseudo LAST in the block and coalesces it into
+// the register that consumes it, and sched1 hoists the flags_0xA8 LOAD above the AC chain; this compile forms the %hi first
+// ('lui v0' + 'lw v1,0(v0)' where retail has 'lui v1' + 'lw v1,0(v1)', cases 68/69) and leaves the A8 load after the AC load
+// in cases 96/97 ('lw v1,172' first against retail's 'lw v0,168', with the shift left after the sll). Sites: 68/69's
+// g_DebugTable load (4 rows), case 96 (3), case 97 (3), the D_800C3E1C load in cases 85/65 (4), the three tail flag chains
+// (~30). NO source spelling found for the %hi coalesce in seven rounds.
+// MEASURED THIS ROUND AND DEAD: gcc-2.7.2-psx -O2 -G0 on this body is 85.84 pct (the unit's cdk preset is right); the
+// hoisted-A8 form at case 96 INSTEAD of the AC-first inline one (80 rows - it fixes the load order and re-opens the chain
+// mirror, so the inline spelling is the closer of the two there).
+// NO PERMUTER RUN THIS ROUND: six earlier runs on this body and its predecessors found only the round-676 pseudo merge.
 /*
 void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     u_long scratch[10];
@@ -486,9 +511,12 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
             BATTLE_SCRIPT_FLAGS(pSpriteData) |= 0x10000000;
         }
         break;
-    case 98:
-        BattleAttachCommandRowEffect((s32)BATTLE_SCRIPT_SLOT_INDEX(pSpriteData));
+    case 98: {
+        u32 highBits = (u32)pSpriteData->flags_0xA8 >> 30;
+
+        BattleAttachCommandRowEffect((((u32)pSpriteData->flags_0xAC.flags & 3) * 4) | highBits);
         break;
+    }
     case 97: {
         BattleScriptActorSlot* pSlotBase;
         SpriteData* pAnimSprite;
@@ -501,7 +529,8 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         value = (s8)pArgs[0] * pSpriteData->scale / 0x1000;
         posX = ((BattleSpriteState*)pAnimSprite)->position.xWhole;
         pSlotBase = (BattleScriptActorSlot*)g_BattleStateWork;
-        gravityStep = pSlotBase[BATTLE_SCRIPT_SLOT_INDEX(pAnimSprite)].x;
+        gravityStep = pSlotBase[(((u32)pAnimSprite->flags_0xAC.flags & 3) * 4) |
+                                ((u32)pAnimSprite->flags_0xA8 >> 30)].x;
         if (posX == gravityStep) {
             if (!(((u32)pSpriteData->flags_0xAC.flags >> 2) & 1)) {
                 value = -value;
@@ -521,7 +550,8 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         D_800C3564 = 1;
         break;
     case 96:
-        D_800C3564 = BATTLE_SCRIPT_SLOT_INDEX(pSpriteData) + 2;
+        D_800C3564 = ((((u32)pSpriteData->flags_0xAC.flags & 3) * 4) |
+                      ((u32)pSpriteData->flags_0xA8 >> 30)) + 2;
         break;
     case 89:
         g_BattleScreenFadeBlocked = 0;
@@ -538,9 +568,11 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     case 86: {
         BattleScriptActorSlot* pSlotBase;
         s32 slotIndex;
+        u32 highBits;
 
         if (g_BattleActorArchiveReady != 0) {
-            slotIndex = BATTLE_SCRIPT_SLOT_INDEX(pSpriteData);
+            highBits = (u32)pSpriteData->flags_0xA8 >> 30;
+            slotIndex = (((u32)pSpriteData->flags_0xAC.flags & 3) * 4) | highBits;
             pSlotBase = (BattleScriptActorSlot*)g_BattleStateWork;
             value = pSlotBase[slotIndex].unk6;
             if (value == 9) {
@@ -949,6 +981,8 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B3F04);
+
+
 
 
 
