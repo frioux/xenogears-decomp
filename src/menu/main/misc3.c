@@ -1628,6 +1628,12 @@ void MenuSetCellGridPanelState(u_char mode) {
 // Only residual: gcc gives the frame address sp+40 (the out buffer) a callee-saved home, costing
 // the $s4 save/restore pair; retail rematerialises it twice per row and keeps only the four real
 // values (pEntry $s0, offset $s1, inBuf+1 $s2, inBuf $s3). Un-park and re-measure before trusting.
+// ROUND 723 re-measured 87.03% / 272 bytes / 68 insns (retail 264 / 66); every earlier note holds. Two
+//  untried spellings measured dead this round, both byte-identical to the parked body: ONE 0x28-byte
+//  buffer for both halves ('SystemDecodeGlyphCodesN((u16*)buf, buf + 0x18, j / 2)' + 'buf[0x18 + j]'
+//  copy-back) = 87.00 / 272 / 68, and the out buffer declared at ROW-BLOCK scope instead of function
+//  scope = 87.03 / 272 / 68. So neither the rtx's base nor its scope moves the allocator: sp+40 still
+//  takes a callee-saved register, which is the whole residual (see the round-682 mechanism note).
 /*
 void func_801CB184(void) {
     u8 inBuf[0x14];
@@ -1661,9 +1667,10 @@ void func_801CB184(void) {
             goto row;
         }
     }
-}
-*/
+}*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB184);
+
+
 
 
 
