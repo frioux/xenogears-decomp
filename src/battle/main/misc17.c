@@ -1042,6 +1042,24 @@ scanColumn:
 // ROUND 690 re-measured this body LIVE (un-parked, real compile): 96.02 percent / 1012 bytes / 253 insns against retail's 1008 / 252, 43 differing lines, frame 0x90 exact - unchanged, and the levers.md entry for this function (a-one-iteration-do-while-around-a-store-group-re-ranks-four-temps, round 648 text) still describes the whole axis, so nothing was retried there.
 //    NEW reading of WHY the onesRect address escapes the hoist while the tensRect one does not: BOTH arms pass &onesRect and it is rematerialised at both (j ... / addiu a0,sp,0x20), because cross_jump merges the two identical ones-blit jal tails and duplicates the argument setup into each arm's delay slot AFTER loop.c ran. The two tens blits cannot merge (their a1 differs: the then arm's selected digit buffer against the else arm's workspace), so their &tensRect stays a single movable. That makes the residual a CALL-FLOW property, not a spelling one - a single-site tens blit removes the movable at the price of retail's second jal (94.33 / 255, measured round 647), and every offset form of the address folds to (plus sp 24).
 //    Not retried this round: the two glyph-arm store orders (retail's 'li t0,0x1e' before x-then-y) and the pBufs addu order - 8 of the 43 lines, cosmetic, and each is a sched2 hand-out that the earlier rounds measured as fixed.
+// ROUND 726 re-measured this body LIVE again: 96.02 percent / 1012 bytes / 253 insns against
+// retail 1008 / 252, frame 0x90 exact, 43 differing lines - unchanged, and the +1 instruction
+// is the single li of the 6 constant in the else arm. New reading of the axis, sharper than
+// before: retail needs exactly NINE loop values plus ra (s0 slot pointer, s1 i, s2 i/2*16,
+// s3 (i mod 2)*0x1E+0x380, s4 arg1 walk, s5 arg2 walk, s6 0xD, s7 arg0, fp 6), which fills all
+// ten callee-saved slots, so unlike the previous note claimed the spill risk is not the point.
+// The point is that ANY body whose two tens-blit arms name one variable gets one (plus sp 24)
+// rtx, loop.c hoists it into a register, and that register is worth -1 instruction at each
+// site and +1 in the preheader, i.e. exactly retail each way: retail forms addiu a0,sp,0x18
+// inside both jal delay slots (free) while a register-held address must be materialised
+// before the loop (one instruction retail does not spend). So even giving the address a
+// register while keeping 6 in fp cannot reach 252 - it only trades the evicted li for the
+// preheader addiu. The only shape that links is retail rematerialising twice, which needs two
+// distinct rtxs for one slot, and every spelling of one slot folds to (plus sp 24).
+// Also confirmed from the disassembly this round: the then arm digit==0 path and the else arm
+// pass the SAME two arguments (&tensRect, g_BattleTextWorkspace) yet retail keeps two separate
+// jals, so the tens blit really is duplicated per arm in the source (the ones blits, by
+// contrast, are merged into one jal with the a0 setup duplicated into every path).
 /*
 void func_80092784(u8 arg0, u8 *arg1, u8 *arg2) {
     RECT glyphRect;
@@ -1134,6 +1152,8 @@ nextTile:
     BattleDrawSlotStatusPanel();
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092784);
+
+
 
 
 
