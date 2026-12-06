@@ -750,6 +750,35 @@ void func_8001DAE8(SpriteData* pSpriteData, u16 animFrame, SpriteAnimPackage* pA
    pp probe; the open question is now only "what makes eight scalars addressable
    AND 4-aligned", which is a globals.c/function.c slot-kind question, not a
    spelling one.
+   Round 737: that slot-kind question is now ANSWERED, and it is neither a
+   spelling nor a preset matter - it is which ALLOCATION PATH a value takes.
+   Probes with this unit's real cc1 (cc1_probe.sh, seven word values per case):
+   reload SPILL slots round their size up to BIGGEST_ALIGNMENT, so they sit 8
+   apart; DECLARED memory objects - `volatile int`, seven address-taken `int`s,
+   and the seven fields of a local struct alike - all pack CONTIGUOUSLY 4 apart
+   (vars= 32 for seven words, 0x10,0x14,...,0x28). Retail's own census proves
+   which it used: its seven values are 0x28..0x40 contiguous 4 apart, i.e.
+   declared objects, while its unkFlag BYTE is at 0x48 - the next 8-aligned
+   address after the 0x44 end - which is exactly where a SPILLED byte lands.
+   Three bodies measured this round to close the question (all from the body
+   below, all now known to be dead ends):
+   - the seven `volatile`, unkFlag left plain so it still spills to 0x48: the
+     seven DO land on retail's exact 0x28,0x2C,0x30,0x34,0x38,0x3C,0x40 and vars
+     drops 88 -> 72, but volatile reloads per USE: 74.67% / 1708 bytes / 427
+     insns, worse than the spill body.
+   - the same seven ADDRESS-TAKEN but not volatile (`(void)&x` in a dead
+     `if (0)`; a measuring probe, not shippable C): same slots, CSE per block
+     like retail, still only 75.69% / 1676 bytes / 419 insns.
+   - that body plus the PARAMETER address-taken too (so pAnimPackage gets
+     retail's 0x80 home slot) and with the pCurPackage split removed: the frame
+     finally reads vars= 64 / args= 24 / regs= 10 (0x80; retail 0x78) with every
+     slot on retail's exact offset, and it scores 74.32% / 1676 bytes / 419
+     insns. So the frame IS reproducible, and it costs ~11 instructions the
+     spill body does not have (419 vs this body's 413 vs retail's 408). The
+     spill body wins on instruction count, which is why 80.81 stays the best.
+     A body that is both 4-apart and 408 insns has not been found; it would need
+     retail's exact CSE/allocator choices, not another spelling. Do not re-run
+     any of the three.
 */
 
 
