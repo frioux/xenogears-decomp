@@ -1237,6 +1237,21 @@ ROUND 682 PARK 87.52% / 1496 bytes / 374 insns (retail 1500 / 375) - ONE INSTRUC
 //    `sign = step >= 0` of the shade block) and `addiu s1,s1,40` (pPkt++) sitting in the confirm-flag `bnez`
 //    delay slot where this body places them earlier - also same count. Next attempt should go at the s2 magic
 //    and the delta register, not the statement order.
+// ROUND 720 REDO (un-parked, 4 scored runs, live): the round-710 body measures 89.04% / 1508 bytes /
+//    377 insns against retail 1500 / 375, and the whole residual is +2 INSTRUCTIONS, now accounted:
+//    retail materialises the 0x38E38E39 division magic ONCE for the entire function (a `lui s2` in the
+//    `beqz g_BattleCursor1Offset` delay slot + `lui s2` + `ori s2` = 3 insns, and all four `mult v1,s2`
+//    reuse s2 across the calls) and `range` once (`ori s3,zero,0x24`); this body materialises each once
+//    PER CURSOR BLOCK (`li s2,%hi`+`ori` twice = 4, `li s3,0x24` twice = 2, one of each pair being the
+//    reorg delay-slot duplicate). 6 against 4 = exactly +2, so no other part of the stream is over
+//    count: the decay read-backs, the eight calls and the HUD tail are instruction-exact.
+//    Sharing the magic between the two blocks is closed on the source side: the second cursor block
+//    begins a new cse extended basic block (.L8007F588 has two predecessors, the fall-through and the
+//    `bnez flags&2`), so the four divisions can never come out as one pseudo. Measured this round and
+//    reverted: `range = 0x24;` moved from the head of the shade region to retail's site (after the
+//    offset load) is byte-identical - sched1 hoists it back into the same delay slot - 88.48% fuzzy on
+//    the same 377 insns; gcc-2.6.0 screens at 87.92. Do not re-brief this function without a new idea
+//    for sharing a constant across extended basic blocks.
 // ROUND 710 PARK 89.04% / 1508 bytes / 377 insns (retail 1500 / 375) - the best; supersedes the
 //    round-700 88.18/1520/380 body, which had the same structure plus two found instructions.
 //    WHAT CHANGED (+1.9): each INNER shade block re-read its own step global for arg4
@@ -1423,8 +1438,6 @@ void func_8007F258(void) {
     BattleSetTextColor(0);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007F258);
-
-
 
 
 
