@@ -431,47 +431,68 @@ void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_c
 // increments are NOT evidence of source-level accumulators - the front-end-accumulator reading is
 // excluded, and retail's s2 init must be a loop.c giv init (rounds 439/452/596). Park stands at
 // the best body (97.58).
+// PARKED 99.58% / 672 bytes / 168 insns (= retail's exact size).
+// 
+// ROUND 732 (redo lane): NEW BEST. Un-parked the 97.58 body and re-measured it unchanged, then found the
+// body retail actually has: write EVERY offset as the raw mult (no 'offset' and no 'primOffset' local) and
+// let the loop test be 'j < 3'. loop.c then eliminates j and creates all FOUR givs from j, and because
+// primOffset is also inline the init group comes out in retail's order, [giv j*0x50][giv j*4]
+// [giv j*0x87C+0xA98][giv j*0x87C], i.e. the pair 'sw s2,40(sp) / move s2,zero' that the old body had
+// displaced is now in retail's slot. Retail's test 'slti s2,0x1974' comes for free.
+// Residual, and it is ONE class: all SEVEN 'pPrimBuffer + offset' sums come out 'addu v0,s2,v0' where
+// retail has base-first 'addu v0,v0,s2' (14 differing lines, everything else exact).
+// Corrects round 439's note below: the giv route's preheader IS retail's group when primOffset is inlined
+// too (439 kept a primOffset local, which is what put s2/s4 the wrong way round there, 97.17 / 18 lines).
+// 
+// WHY THE 7 SUMS ARE NOT ONE EDIT: this preset's legitimiser always puts a strength_reduce giv first
+// (lever b-strength-reduce-giv-is-always-first), and every base-first spelling is measured dead on this
+// body - index-first cast sum (397), 'base - (-(j * STRIDE))' (84.71, emits subu), a pointer local holding
+// the base (a MEM base that is a FIELD of a global pointer hoists the load: lever
+// b-inplace-flips-pointer-base-but-hoists-mem-base), and a body-assigned 'offset' local with the test on
+// j (691: 93.79, j survives in $s7, 676 bytes). So the two halves are exclusive: base-first sums need a
+// FRONT-END accumulator, whose init insn always emits ahead of loop.c's giv inits.
+// The front-end body that buys base-first sums is 97.58 / 672 / 168 with 4 differing lines (only the s2
+// init pair, retail wants it last): reintroduce 's32 offset; s32 primOffset;' with
+// 'for (j = 0, offset = 0; offset < 0x1974; j++, offset += MENU_SLOT_PRIM_STRIDE)' and
+// 'primOffset = j * MENU_SLOT_PRIM_STRIDE + sizeof(MenuSlotQuads)' at the top of the body. Both bodies are
+// closed; neither is one edit from 100%.
 /*
 void func_801E61B0(void) {
     s32 i;
     s32 j;
-    s32 offset;
-    s32 primOffset;
     s32 textureX;
-    s32 ctxPrimsOffset;
     u8 count;
 
-    for (j = 0, offset = 0; offset < 0x1974; j++, offset += MENU_SLOT_PRIM_STRIDE) {
-        primOffset = j * MENU_SLOT_PRIM_STRIDE + sizeof(MenuSlotQuads);
-        ((u8*)g_Menu->pPrimBuffer + offset)[0x1312] = 0;
+    for (j = 0; j < 3; j++) {
+        ((u8*)g_Menu->pPrimBuffer + j * MENU_SLOT_PRIM_STRIDE)[0x1312] = 0;
         for (i = 0; i < 9; i++) {
             if (g_MenuSlotResourceIds[i] != 0xFFFF) {
-                count = ((u8*)g_Menu->pPrimBuffer + offset)[0x1312];
-                ((u8*)g_Menu->pPrimBuffer + offset)[0x1312] +=
+                count = ((u8*)g_Menu->pPrimBuffer + j * MENU_SLOT_PRIM_STRIDE)[0x1312];
+                ((u8*)g_Menu->pPrimBuffer + j * MENU_SLOT_PRIM_STRIDE)[0x1312] +=
                     func_8002675C(g_Menu->resources, g_MenuSlotResourceIds[i],
                                   (POLY_FT4*)((u8*)g_Menu->pPrimBuffer +
-                                              (offset + sizeof(MenuSlotQuads)) +
+                                              (j * MENU_SLOT_PRIM_STRIDE + sizeof(MenuSlotQuads)) +
                                               (count * 0x50 + 0x50)),
                                   g_Menu->renderContext, j * 0x50 + g_MenuSlotResourceXs[i],
                                   g_MenuSlotResourceYs[i], 0x1000);
             }
         }
-        ctxPrimsOffset = 0x820;
-        ((u8*)g_Menu->pPrimBuffer + offset)[0x130E] = (u_char)g_Menu->renderContext;
-        MenuInitializePolyFt4((POLY_FT4*)((primOffset + (u32)g_Menu->pPrimBuffer) +
-                                          (g_Menu->renderContext * 0x28 + ctxPrimsOffset)));
-        *(u16*)((u8*)g_Menu->pPrimBuffer + (g_Menu->renderContext * 0x28 + offset) + 0x12CE) =
-            GetTPage(0, 0, 0x180, 0);
-        *(u16*)((u8*)g_Menu->pPrimBuffer + (g_Menu->renderContext * 0x28 + offset) + 0x12C6) =
-            g_SystemPalette1;
+        ((u8*)g_Menu->pPrimBuffer + j * MENU_SLOT_PRIM_STRIDE)[0x130E] = (u_char)g_Menu->renderContext;
+        MenuInitializePolyFt4((POLY_FT4*)((u8*)g_Menu->pPrimBuffer +
+                                          (j * MENU_SLOT_PRIM_STRIDE + sizeof(MenuSlotQuads)) +
+                                          (g_Menu->renderContext * 0x28 + 0x820)));
+        *(u16*)((u8*)g_Menu->pPrimBuffer + (g_Menu->renderContext * 0x28 + j * MENU_SLOT_PRIM_STRIDE) +
+                0x12CE) = GetTPage(0, 0, 0x180, 0);
+        *(u16*)((u8*)g_Menu->pPrimBuffer + (g_Menu->renderContext * 0x28 + j * MENU_SLOT_PRIM_STRIDE) +
+                0x12C6) = g_SystemPalette1;
         textureX = g_MenuSlotNameTextureX[j];
-        ctxPrimsOffset = 0x820;
-        MenuSetFt4QuadVertices((POLY_FT4*)((primOffset + (u32)g_Menu->pPrimBuffer) +
-                                          (g_Menu->renderContext * 0x28 + ctxPrimsOffset)),
+        MenuSetFt4QuadVertices((POLY_FT4*)((u8*)g_Menu->pPrimBuffer +
+                                          (j * MENU_SLOT_PRIM_STRIDE + sizeof(MenuSlotQuads)) +
+                                          (g_Menu->renderContext * 0x28 + 0x820)),
                                *(u16*)g_MenuSlotResourceXs + j * 0x50,
                                *(u16*)g_MenuSlotResourceYs + 7, (textureX << 2) & 0xFC,
                                g_MenuSlotNameTextureY[j * 4], 0x48, 0xD);
-        ((u8*)g_Menu->pPrimBuffer + offset)[0x1311] = (u_char)g_Menu->renderContext;
+        ((u8*)g_Menu->pPrimBuffer + j * MENU_SLOT_PRIM_STRIDE)[0x1311] = (u_char)g_Menu->renderContext;
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc11_r2_260", func_801E61B0);
