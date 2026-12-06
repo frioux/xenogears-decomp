@@ -112,23 +112,25 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/controller_c", func_80036718);
 // FontPrintf), so every argument read is `va_arg(ap, s32)`; that is what emits
 // retail's `addu ap,ap,4` / `lw v0,-4(ap)` pair. The spec struct is the 16 bytes at
 // D_8005A1CC (.bss) copied per conversion: flags word, width, prec, base.
-// PARKED - BEST 94.16% (1492 bytes / 373 insns against retail's 368). The body is
-// retail's apart from one mirrored callee-saved pair: retail keeps the work pointer
-// `p` in $s0 and `len` in $s1, this build has `len` in $s0 and `p` in $s1. Everything
-// else in the saved set is retail's exact map ($s2 = the copy-out end address, $s3 =
-// ap, $s4 = pFormat, $s5 = count, $s6 = '+', $s7 = '-'), the frame is 0x148 and the
-// 33-entry switch table is the stub's own jtbl_80018B58.
+// PARKED - BEST 94.16% (1492 bytes / 373 insns; retail is 1472 / 368, so the body is
+// 20 bytes long and cannot link as it stands). The body is retail's apart from one
+// mirrored callee-saved pair: retail keeps the work pointer `p` in $s0 and `len` in
+// $s1, this build has `len` in $s0 and `p` in $s1. Everything else in the saved set is
+// retail's exact map ($s2 = the copy-out end address, $s3 = ap, $s4 = pFormat, $s5 =
+// count, $s6 = '+', $s7 = '-'), the frame is 0x148 and the 33-entry switch table is
+// the stub's own jtbl_80018B58. The remaining 5 instructions are load-delay/j-slot
+// fills retail gets and this schedule does not, starting with the entry block (retail
+// emits `lbu a0,0(s4)` third, this body after the last save, so it pays a nop and puts
+// `move s5,zero` in the `beqz` slot where retail puts `sw s0,288(sp)`).
 // -dl on this body (build/src/slus_006.64/system/controller_c.c.lreg): p 76 refs /
 // 164 insns = 6*10000/165 = 363, len 72 / 89 = 666, so floor_log2(refs)*10000/live
 // puts len ahead of p and the hand-out gives it the lower register. Flipping it needs
-// len's live range over 164 insns (retail's own `move s1,zero` before the first number
-// loop pins it at 89) or a floor_log2 step on its 72 refs; neither is reachable from a
-// spelling that still emits retail's 368 instructions.
-// The other 5 instructions are load-delay nops this schedule pays and retail does not:
-// in the two digit-gathering loops, the '*' width arm and the hex arm retail has
-// `lbu a0,0(pFormat)` scheduled BEFORE the `sw` of the field it just computed, so no
-// nop is needed; here the store comes first and the load pays one. Same in the entry
-// block (retail loads *pFormat third, right after `move s4,a1`).
+// p above 666, i.e. len's live range over 166 insns or p at 1024 refs. Round 731
+// checked the length side against retail's own stream: len is defined once in each arm
+// (`addu s1,zero,zero` at 0x80036A04 and 0x80036B08) and p at exactly one site
+// (`addiu s0,sp,0x110` at 0x80036918), which is this body's 89 and 164, so retail's
+// own instruction stream pins both and no spelling that keeps the 368 instructions
+// moves the pair (lever.py regalloc/callee-saved/swapped tie agrees: unreachable).
 // WHAT CLOSED THE PARK 78.01 -> 94.16, keep all of it: the argument reads are
 // `va_arg(ap, ...)` (a plain `s32*` gives `lw` then `addiu`, retail has the reverse);
 // the shared number block is written AFTER `case 'u'/'w'` so `case 'b'` has its own
@@ -138,7 +140,10 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/controller_c", func_80036718);
 // the block-local it shares; the second pad loop increments `count` as well as `len`.
 // MEASURED WORSE, do not retry: a char* pEnd in the copy loop with `p < pEnd` (93.82,
 // also `sltu` where retail has `slt`); `if (PRECSET) memchr else strlen` with strlen
-// inline (91.50); the old 78.01 body with s32* pArgs and no `case 'w'`.
+// inline (91.50); the old 78.01 body with s32* pArgs and no `case 'w'`. Round 731:
+// `c = *pFormat;` written before `count = 0;` in the entry block is BYTE-IDENTICAL
+// (same 1492 bytes, same 262 differing lines), so the entry lbu and its nop are not a
+// statement-order question either.
 // twin_for.py: no twin (psyq/libc_sprintf's Sprintf is the same program, but it writes
 // a buffer with memmove instead of a controller print hook, so its body does not port).
 /*
@@ -153,16 +158,23 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/controller_c", func_80036718);
 // are read and rewritten whole, the character is byte 1 of the same word.
 typedef struct {
     union {
-        // 0x0 u32 flags;
+        // 0x0
+        u32 flags;
         struct {
-            // 0x0 u8 bits;
-            // 0x1 char sign;
-            // 0x2 u8 pad2[2];
+            // 0x0
+            u8 bits;
+            // 0x1
+            char sign;
+            // 0x2
+            u8 pad2[2];
         } byte;
     } u;
-    // 0x4 s32 width;
-    // 0x8 s32 prec;
-    // 0xC u32 base;
+    // 0x4
+    s32 width;
+    // 0x8
+    s32 prec;
+    // 0xC
+    u32 base;
 } ControllerPrintFormat; // Size: 0x10
 
 extern ControllerPrintFormat D_8005A1CC;
@@ -397,4 +409,5 @@ int func_80036718(char* pUnused, char* pFormat, va_list ap) {
 done:
     return count;
 }
+
 */
