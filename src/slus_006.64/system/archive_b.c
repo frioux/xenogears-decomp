@@ -88,65 +88,14 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_80037878);
 
 extern volatile u32 D_80050618[3];
 
-/* PARKED 96.00 (round 635 redo lane: un-parked, re-measured LIVE, whole first diff
-   read): 20 bytes / 5 insns = retail's exact size and instruction stream. The ONE
-   residual is the base register - retail lui/addiu $t0 then sw $a0,0($t0), ours
-   the same three instructions through $v0. NAMED residual construct:
-   a-call-free-single-block-temp-in-t0-is-a-compiler-trait - it is the retail
-   compiler's local-alloc hand-out, not a spelling. The target is one word:
-   g_FontClutData is 0x80050598..0x80050617 so 0x80050618 is the word after it, and
-   both callers (MainSystemInit, FieldScriptSetTransitionParams) pass 0.
-   NEW IN 635: the literal-address spelling, the one shape with no symbol
-   relocation at all, probed through cc1_probe - it still emits
-   li $2,-2147155968 / ori $2,$2,0x0618 / sw $4,0($2), i.e. $2 again, and maspsx
-   renders that as %hi/%lo of the same address, so splat could not have told the
-   two spellings apart. try_flags re-measured this round: 2.6.0 96.00,
-   2.7.2-cdk -G0 77.80, -O3 the harness reports compile-failed.
-   Earlier rounds, each with this same single differing line: twelve cc1_probe
-   spellings (plain deref, value through a local, struct alias, pointer local,
-   element through a local, mem_addr cast, non-volatile array, s32 array with an
-   int parameter, const pointer, assigned pointer, volatile scalar, struct offset)
-   all emit la $2, and forcing $2 busy moves the address to $3 and never to $8;
-   -O0/-O1/-O2 and 2.6.0 all give $2; 2.7.2-cdk, 2.8.1 and cdk -G0 fold to the bare
-   symbol macro (77.80, 16 bytes); permuter 5643 iterations base=20 best=20, and 20
-   is the floor because its score counts exactly this one differing line.
-   CONCLUSION: this tail of the module is hand-written assembler. The function
-   directly below, func_800379C8, is a bare j-to-FontPrintf thunk and gcc 2.7.2 has
-   no sibcall patterns in mips.md at all, so no C in this tree can produce either.
-   Compiler/assembler ceiling, not a source question: do not re-brief as a hand job.
-   ROUND 636 redo lane: un-parked and re-measured LIVE, 96.00% / 20 bytes / 5 insns
-   (retail's exact size), single differing line is the base register t0 vs v0.
-   NEW this round: 2.7.2-cdk at the unit's own flags (-O2 -G8) also folds to the bare
-   symbol macro (77.8, 16 bytes), so the cdk lead does not apply here either;
-   gcc-2.6.0 re-scored 96.0, same v0. PROVEN EXHAUSTED, leave as INCLUDE_ASM.
- */
-// PARKED 96.00 (round 678 redo lane: un-parked, re-measured LIVE, whole first diff
-//   read): 20 bytes / 5 insns = retail's exact size and instruction stream; the ONE
-//   residual is the symbol-address base register - retail lui/addiu $t0 then
-//   sw $a0,0($t0), ours the same three instructions through $v0.
-//   NEW IN 678: the whole address-pseudo hand-out was swept in one pass with
-//   cc1_probe.sh on `*D_80050618 = value;` (D_80050618 a volatile u32[3]) over
-//   gcc-2.7.2-psx, gcc-2.6.0-psx and gcc-2.7.2-cdk-psx x -O1/-O2/-O3 (-Os does not
-//   compile) x -G0/-G4/-G8. EVERY combination reports PROBE high=$2 low=$2; cdk
-//   splits the address itself into $2 (lui $2,%hi then sw $4,%lo($2)) and -O0 emits
-//   the bare symbol macro through $2 as well (sw $2,D_80050618). $8 is not reachable:
-//   rounds 448/550 recorded the same walk plus the pressure probe (forcing $v0 busy
-//   moves the pseudo to $v1, never to $t0), and a 5-instruction body cannot occupy
-//   $2-$7 - see levers.md a-leaf-call-free-one-block-body.
-//   The unit's NEXT glabel (func_800379C8) is a hand-written `j FontPrintf` thunk no
-//   gcc 2.x emits, so this tail of the module is not our cc1's output.
-//   INTERFACE: a plain one-word store. D_80050618 is the word right after
-//   g_FontClutData (0x80050598..0x80050617); both callers (MainSystemInit,
-//   FieldScriptSetTransitionParams) pass 0, and battling/main/misc12 reads it as an
-//   index into a pointer array. Compiler/assembler ceiling, not a source question:
-//   do not re-brief as a hand job.
-// PARKED 96.00 (round 698 redo lane: un-parked, re-measured LIVE, whole first diff read): 20 bytes / 5 insns = retail's exact size and instruction stream; the ONE residual is the address base register, retail lui/addiu $t0 then sw $a0,0($t0) against the same three instructions through $v0. Body reconfirmed this round by m2c (single store) and twin_for (no twin), so the C is not the question. lever.py a-call-free-single-block-temp-in-t0-is-a-compiler-trait covers it: its round-678 sweep (45 compiler/-O/-G cells) plus 12 spellings and the register-pressure probe are the proof - a call-free one-block body's QTYs get the first free register and every cc1 in tools/ starts at $2, so $8 is unreachable from source. The next glabel, func_800379C8, is a hand-written 8-byte j thunk, so this module tail is not cc1 output. Closed; do not re-brief.
-// PARKED 96.00 (round 718 redo lane: un-parked, re-measured LIVE, whole first diff read): 20 bytes / 5 insns = retail's exact stream; single residual is the address base register, retail lui/addiu $t0 then sw $a0,0($t0), ours the same three through $v0. Fresh evidence this round: m2c_draft gives the identical one-store body, twin_for reports no twin, ghidra_info confirms one 4-byte store at g_FontClutData+0x80. The unit screen the a-call-free-single-block-temp-in-t0-is-a-compiler-trait lever asks for: grep -l 'lui $t' over the unit's three stubs hits ONLY this one, and the next glabel (func_800379C8) is a hand-written 'j FontPrintf' thunk, so this module tail is not our cc1's output. 96.0 is under the 99 permuter exception and twelve spellings plus a 45-cell compiler/-O/-G sweep are already recorded; no new best, closed again.
+// PARKED 96.00 (round 738 redo lane: un-parked, re-measured LIVE, whole first diff read): 20 bytes / 5 insns = retail's exact size and instruction stream; the single residual is the symbol-address base register - retail lui/addiu $t0 then sw $a0,0($t0), ours the same three instructions through $v0. m2c_draft gives this identical one-store body and twin_for finds no twin, so the C is not the question: lever.py a-call-free-single-block-temp-in-t0-is-a-compiler-trait carries the proof (twelve cc1_probe spellings, the 45-cell compiler x -O x -G sweep, and the register-pressure probe that moves the address down to $v1 and never to $8 - a 5-instruction leaf cannot occupy $2-$7). The next glabel, func_800379C8, is a hand-written bare j FontPrintf thunk no gcc 2.x emits, so this module tail is not our cc1's output. Compiler/assembler ceiling, closed across rounds 448-718: do not re-brief as a hand job.
 /*
 void func_800379B4(u32 value) {
     *D_80050618 = value;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_800379B4);
+
+
 
 
 
