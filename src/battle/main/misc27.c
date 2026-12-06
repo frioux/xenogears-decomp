@@ -118,7 +118,7 @@ typedef struct {
 // The battle actor slot a sprite occupies: flags_0xA8 holds the high bits of the
 // index, flags_0xAC the low two.
 #define BATTLE_SCRIPT_SLOT_INDEX(pSpriteData)                                                    \
-    ((((u32)(pSpriteData)->flags_0xAC.flags & 3) * 4) | ((u32)(pSpriteData)->flags_0xA8 >> 30))
+    (((u32)(pSpriteData)->flags_0xA8 >> 30) | (((u32)(pSpriteData)->flags_0xAC.flags & 3) * 4))
 
 // One SVECTOR per trail corner: the direction-transform table, the corner array and the
 // segment count BattleEmitTrailSegments draws are all this long.
@@ -224,237 +224,44 @@ extern void BattleSetSpriteDrawWorkCallback(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleBeginAnimTask();
 extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 
-// The battle animation script interpreter: `mode` selects the opcode, which mostly
-// moves one value in or out of the sprite and its anim script state. 0 is not an
-// opcode; 1..0x6B are. A 107-case switch, almost every case two to six instructions.
-// 96.63% at RETAIL'S EXACT SIZE: 4056 bytes / 1014 insns (round 621). Both of the two
-// instructions this body was short are now written, and the arm that owns each one is
-// instruction-identical to retail:
-//   (1) case 106 was a source-ORDER question, not a scheduler wall. Retail's
-//       `sb g_BattleAudioFadeStarted` sits in the JAL delay slot, and sched2 cannot move a
-//       store across a call, so the source must set the flag BEFORE the call. Written that
-//       way (`FrameDrawSuppressed = 1; FadeStarted = 0; SoundSetAudioManagerVolumeWithFade(...)`)
-//       the arm becomes retail's 12 instructions exactly, +1 insn.
-//   (2) case 52 needed the multiplicand stored in a separate statement: `value <<= 5;
-//       gravity = value; gravity = value * ((ticks + 1) * (ticks + 1));`. cse does NOT
-//       delete the dead first store here, so retail's `mult / sw mulcand / mflo / sw product`
-//       pair comes out verbatim, +1 insn. The single-expression spelling cannot emit it.
-// Both arms stay as written below; nothing else in the file moved with them.
-// REMAINING RESIDUAL IS ALLOCATOR + the two documented ties, 65 left-only against 65
-// right-only instruction rows out of 1014 (net zero: no arm is missing or has a spare
-// instruction). The one shape the note below had not named: at the three sites where the
-// slot index also forms a base address (`g_BattleStateWork + idx * 0x1C`), retail hoists
-// `lui %hi(g_BattleStateWork)` into the `bgez` division-fixup delay slot and the `addiu %lo`
-// immediately after it, so the base lands in a0 and the bgez slot is not a nop; this body
-// forms the pair at the `addu` and gets v0 for it. That is not a source-order effect:
-// hoisting case 97's pSlot statement above its `value` computation measures 4044 bytes /
-// 1011 insns at 95.69% (worse, and 12 bytes short). The mirrored slot-index order was
-// re-measured at this size for the record: 95.08% at the same 4056 / 1014, so the order
-// this park holds (0xA8 half first) stays.
-// THE FRAME IS SOLVED (round 506): retail's 0x68 frame with vecA at 0x38 is a DEAD 0x28-byte
-// array local declared before vecA - `u_long scratch[10];`, never referenced, still gets a slot
-// at expand time (levers.md [j-an-unused-local-array-is]). The frame becomes 0x68, vecA/vecB land
-// on retail's 0x38/0x48, the prologue/epilogue and all 12 case-103 vector accesses become
-// instruction-identical, and 965 differing lines drop to 921. Only the size of the dead array
-// matters (0x28 = 40 bytes, rounded to 8 like every addressable local); its position must be
-// before vecA. This is the largest frame that lever has closed (previous rounds closed 8/16/24).
-// WHERE THE 28 SURPLUS BYTES WENT, and it is CLOSED (round 583): case 6 (mode 6) did NOT cross-jump
-// into case 7's shared tail the way retail does. Retail is 'lui v0,%hi(D_800C3E1C); lw v1,%lo(...);
-// j .L800B4E08' with the slot-index tail emitted ONCE at case 7 (.L800B4E04: lw v1,0x74(s1) falls
-// into it), so retail spends 4 instructions there and the old body spent 13 (+9). Duplicating the
-// tail in both arms (either spelling, through a pAnimSprite local or D_800C3E1C inline) never made
-// cc1 merge the two copies. Writing the tail ONCE at a label inside case 7's arm, with case 6
-// assigning pAnimSprite and `goto animTask`, reproduces retail's block for block - it is the
-// [c-a-switch-shared-tail-sits-at-a-label] lever - and costs exactly the 9 instructions: 4084
-// bytes / 1021 insns at 95.28% -> 4048 / 1012 at 96.17%, against retail's 4056 / 1014.
-// WHAT IS LEFT is 8 bytes (2 instructions) SHORT plus register-level rows: case 52 owns one of the
-// two stores retail emits for one assignment (sw v0,0x1C(s1) of the multiplicand before mflo, then
-// sw t1,0x1C(s1) of the product - a gcc expand_mult artifact, 4 spellings tried) and the second
-// was located by an objdiff instruction alignment - it is case 106's epilogue delay slot; both are
-// named in the note directly above the parked body. Nothing here can link at 4048, so park.
-// THE SLOT-INDEX MACRO IS A TWO-WAY SCHEDULER TIE, MEASURED. BATTLE_SCRIPT_SLOT_INDEX as (flags_0xA8 >> 30) | ((flags_0xAC.flags & 3) << 2) is what this park holds. Every number in this paragraph was measured on the PRE-goto body (95.26% / 4084 bytes / 1021 insns); the shared-tail goto above now costs 4048 / 1012, so the mirrored order is owed a re-measure. The mirrored order ((flags_0xAC.flags & 3) << 2) | (flags_0xA8 >> 30) scores 94.61% / 4048 bytes / 1012 insns (8 bytes SHORT of retail, fewest differing lines). Retail loads 0xA8 (0x168) FIRST and yet has the 0xAC half as the FIRST operand of the or (or a0,a0,v0); each spelling matches one and misses the other at all six sites, so the load order is post-reload scheduling (this preset has -fschedule-insns and -insns2), not the expression. A statement-expression accumulator - open brace, u32 i = AC << 2, i |= A8 >> 30, i, close brace - matches retail's or operand order at every site but scores 93.18% / 4060 bytes / 1015 insns; applied to case 98 ALONE it reproduces retail's or a0,a0,v0 exactly while the two loads then order opposite.
-// CASE 97 FIXED THIS ROUND: the s16 position halves must be read through an s32 local (targetX = xWhole + value, then field_0xA0 = targetX, likewise targetZ for field_0xA4). Stored straight into the 16-bit field, gcc narrows the loads to lhu; retail has lh 2(a2) and lh 0xA(a2). Took the arm from 6 differing instructions to 3, and the 3 left are allocator: retail stores through a0 after move a0,s1 where this body uses s1, and retail has a nop between lh and addu.
-// CASE 52 owns retail's missing store: retail has BOTH sw v0,0x1C(s1) (the multiplicand, before mflo) and sw t1,0x1C(s1) (the product) for one assignment - a gcc expand_mult artifact no source spelling reaches (4 spellings tried).
-// CASE 96: retail reads flags_0xAC with lw where every spelling here gets lbu (only the low two bits reach the use, so gcc narrows). Same value, different instruction.
-// REGISTER-LEVEL ONLY (same instructions, different registers): case 23 keeps one extra move a1,a0; cases 40, 68, 69, 77, 78, 79, 82, 86 and 98 hold the same values in different registers.
-// Established earlier and still true: vecA/vecB are VECTOR, case 100 sets flags_0xB0 bit 0x200, case 97 divides by 0x1000 with div, case 48 re-forms the direction-transform address per access, g_BattleActorSlotMask is u16, the sound calls pack id | (bank << 16).
-// 96.17 pct / 4048 bytes / 1012 insns against retail's 4056 / 1014: 8 bytes SHORT, and
-// BOTH missing instructions are now LOCATED by objdiff's instruction alignment (16 left-only
-// rows vs 14 right-only, net 2; every other insert/delete pair is a pure register rename):
-//   (1) case 106's epilogue tail. Retail emits sb FrameDraw / lui fade / li a2,120 / jal /
-//       sb fade (jal slot) / j / nop; this body emits li a2,120 / jal / sb FrameDraw (jal
-//       slot) / lui fade / j / sb fade (j slot). Same three statements, same registers, one
-//       instruction fewer: sched2 has a free move for the epilogue j's delay slot here and
-//       retail does not (its fade store is already pinned in the jal slot). XenoBattleTailCdk0
-//       runs -fschedule-insns/-insns2, so statement order is not the lever.
-//   (2) case 52: between mult v0,t1 and mflo t1 retail stores the MULTIPLICAND sw v0,0x1C(s1),
-//       then the product sw t1,0x1C(s1) in the j delay slot. Two stores to the same word with
-//       no intervening load, which one C statement cannot produce (4 spellings tried earlier).
-//       Note the first store's value is exactly the pre-multiply (v1/4096)<<5, i.e. retail's
-//       source plausibly wrote that value to the field before multiplying it - cse does not
-//       delete the dead first store, so a two-statement spelling is the untried direction.
-// Both sites are 4 bytes each, so the body cannot link until both close. Other measured
-// residuals are register-level only (case 97 stores through a0 after move a0,s1 and has a nop
-// between lh and addu; case 96 reads flags_0xAC with lw where every spelling gets lbu; the
-// slot-index or operand order at six sites and addu destination at two; case 23 keeps one
-// extra move a1,a0).
-// best 98.14 pct / 4056 bytes / 1014 insns (retail's exact size) under XenoBattleTailCdk0; see the round-630 note above.
-// ROUND 630 RE-MEASURED THE PARK AND CLOSED TWO GROUPS. The note above measured STALE at
-// 96.17 / 4048 / 1012; the body it holds is really 96.63% / 4056 bytes / 1014 insns, i.e.
-// retail's exact size. The load-order family (the six `step.x/z/y = ((s8)pArgs[0] * 0x10 *
-// field_0x82) / 0x1000 << N` arms and case 52) was TWO mirrors, not one: retail loads
-// `lb v0,0(s0)` (the argument) BEFORE `lh v1,0x82(s1)` and then scales IN PLACE (`sll v0,v0,4`).
-// Inline, sched1 hoists the field load above the scale and local-alloc hands the argument the
-// second register; naming the scaled argument in its own local (`stepSpeed = (s8)pArgs[0] * 0x10;`
-// then `stepSpeed * field_0x82`) reproduces retail's load order AND the in-place sll at all six
-// sites - 97.87%. The local must be SEPARATE from `scale` (case 12's variable): one C variable
-// used on two disjoint arms is one global allocno, so sharing `scale` costs `sll a0,v0,4` there;
-// a dedicated `stepSpeed` scores 97.90 and closes the group completely. Splitting the argument
-// from its scale (`scale = (s8)pArgs[0]; scale * 0x10 * field`) is 96.68 - the shift then gets
-// a register of its own. Case 52 takes the same treatment with a local of its own
-// (`gravityStep`, and `stepSpeed = (s8)pArgs[0] * 2`): 98.14% / 4056 / 1014, 857 differing lines.
-// WHAT IS LEFT is register or scheduling: case 97 (~20 rows: retail puts `lui a0,%hi(
-// g_BattleStateWork)` in the bgez delay slot and forms the address in a0 before the index chain)
-// and case 86 (~8 rows, the same address shape against v1); cases 65/7/101/8 (~20 rows, the
-// D_800C3E1C slot-index chain); case 10/11's in-place `lui v1 / lw v1` g_DebugTable load (4 rows);
-// case 96/98's `or` operand order (2 rows, the measured two-way tie); case 48 (2 rows); case 12
-// (4 rows, it wants scale in a1); and the jtbl operand (2 rows, benign - the linker resolves it).
-// MEASURED THIS ROUND AND DEAD: hoisting the base into a pointer local before the value
-// computation (`pWorkData = g_BattleStateWork;` then `pWorkData + index * 0x1C`, in cases 97 and
-// 86) puts the `lui` above the mflo instead of in the branch delay slot and loses 4 bytes -
-// 96.83% / 4048, worse than the body here. The preset for this function is confirmed cdk -G0:
-// try_flags gives 84.18 under 2.7.2 and 83.34 under 2.6.0.
-// ROUND 631: 98.60 pct / retail's exact 4056 bytes / 1014 insns under XenoBattleTailCdk0, 845 differing lines.
-// THREE CLOSED THIS ROUND, all one spelling each.
-// (1) THE SLOT-INDEX MACRO'S SCALE IS A MULTIPLY, NOT A SHIFT: '((flags_0xAC.flags & 3) * 4)' where the
-// old macro had '<< 2'. cc1's combine narrows a word load whose masked value is stored back to a byte
-// (levers.md [e-a-shift-and-let-combine]), so '<< 2' emitted 'lbu 0xAC(s1)' at case 96 where retail has
-// 'lw' - the multiply goes through expand_mult and keeps the word load (98.14 -> 98.34, same 4056 bytes).
-// This is exactly the round-475 TIM lever, one load width up.
-// (2) case 23's scale local is 's16', NOT 's32' (permuter, then confirmed by hand): with s32 the factor
-// takes a0, the arm's second 'mflo' also wants a0 for its product, and cc1 pays a 'move a1,a0' in the
-// bgez delay slot; s16 makes the factor a1 from the start, which is retail's 'sll a1,v0,0x2' plus a
-// plain 'nop' slot, and the three mults then read a1 as retail does (98.34 -> 98.42, 5 rows).
-// (3) case 65's two '1 << BATTLE_SCRIPT_SLOT_INDEX(...)' operands are SWAPPED (D_800C3E1C first):
-// retail loads D_800C3E1C into v0 with the base still live in a2, and the swap is what makes cc1 emit
-// that in-place 'lw v0,0(a2)' instead of 'lui v0' + 'lw v0,0(v0)' (98.42 -> 98.60). Same instruction
-// count; a commutative-or reorder, so no semantic change.
-// ALSO CLOSED, case 48: the second assignment is written through 'pSpriteData->pBase' on BOTH sides
-// ('pSpriteData->pBase->offsetX = ((BattleDirectionTransform*)pSpriteData->pBase->pDirTransforms)[...]')
-// instead of the pBase local on the left - retail reloads 0x20(s1) into a0 and uses that one register for
-// the load and the store; with the local on the left cc1 kept the old value in a0 and reloaded into v1.
-// MEASURED AND DEAD THIS ROUND: a 'slotOffset' local for case 97's scaled index (byte-identical - copy
-// propagation merges it back), turning case 23's local into a DEDICATED 'turnScale' (byte-identical to
-// 'scale', so the arm's variable was never shared), sharing 'stepSpeed' with case 23 (887 rows / 98.30,
-// worse - the round-630 rule that the six load-order sites need their own local), and the MIRRORED
-// slot-index operand order (96.79 pct on this body: retail wants A8 first even though its 'or' destination
-// is the AC half).
-// WHAT IS LEFT is allocator/scheduler only, at retail's exact size: case 97 (~14 rows - retail hoists
-// 'lui a0,%hi(g_BattleStateWork)' into the bgez delay slot and splits the pair, 'addiu a0,a0,%lo' after
-// the label; every spelling tried puts the pair together, late (inline) or above the mflo (pointer local,
-// 96.83/4048)), case 86 (~6 rows, the same address shape), case 96 (~8 rows, a register mirror), case 85
-// (~8 rows, the or/address registers), case 65 + the animTask tail (~15 rows), case 10/11's in-place
-// 'lui v1 / lw v1' g_DebugTable load (4 rows), and the jtbl operand (2 rows, benign - the linker
-// resolves it). The permuter ran three times on this body (base 1953 -> 1738 -> 1558 -> NONE, ~940
-// iterations each); it found (2) and nothing else.
-// ROUND 631 ADDENDUM: the two g_BattleStateWork slot addresses are now spelled the realistic way,
-// '&((BattleScriptActorSlot*)g_BattleStateWork)[BATTLE_SCRIPT_SLOT_INDEX(pSpriteData)]' (cases 97 and 86)
-// instead of the byte-offset cast 'g_BattleStateWork + index * sizeof(BattleScriptActorSlot)'. Measured
-// BYTE-IDENTICAL (845 rows / 98.60 pct / 4056 bytes both ways), so a later round inherits the typed form
-// with no matching work owed; nothing else about the address shape moves.
-// The remaining case-97 residual is unchanged and is the address PAIR's schedule, not its spelling:
-// retail splits it (lui in the bgez delay slot, addiu %lo after the label), and every spelling here emits
-// the pair adjacent - late inline, above the mflo as a pointer local (96.83/4048), or identical as a
-// scaled-index local. Do not retry the local family on it.
-// ROUND 655 (redo lane): the parked body still measures 98.91 pct / retail's exact 4056 bytes / 1014 insns.
-// NEW EVIDENCE: with this body LIVE (INCLUDE_ASM removed, so matching mode assembles the C) 'tools/scripts/check_bin.sh
-// battle' prints MISMATCH for build/out/battle.bin. The residual is therefore real instruction bytes, not only the
-// jtbl operand and the local-label rows objdiff folds - the note above is right that those two rows are benign, but
-// the body cannot link until the register rows in cases 97/96/86/65 close.
-// MEASURED AND DEAD: case 96 with the 0xA8 half read into a local FIRST and the 0xAC half as the or's first operand
-// ('u32 highBits = (u32)pSpriteData->flags_0xA8 >> 30; D_800C3564 = ((pSpriteData->flags_0xAC.flags & 3) * 4 | highBits) + 2;').
-// That spelling gives the two loads in retail's order ('lw v1,0x168' then 'lw v0,0x172') AND retail's or operand order
-// (0xAC chain first), but the chains then swap registers - retail has the 0xAC chain in v0 and 0xA8 in v1, that body the
-// reverse - for an equal 98.91 pct / 4056 bytes / 843 differing lines. So both of retail's properties are reachable in
-// the RTL at once and what is left at that site is the hand-out of a block-local caller-saved pair; reverted to the macro.
-// ROUND 640 (redo lane): 98.91 pct / retail's exact 4056 bytes / 1014 insns, 841 differing lines (was 98.60 / 4056 / 1014). CASE 97 IS NOW INSTRUCTION-IDENTICAL TO RETAIL apart from registers. Three spellings, all in case 97, each measured on its own: (1) the g_BattleStateWork base is its own statement - 'pSlot = (BattleScriptActorSlot*)g_BattleStateWork;' with the index left inline at the use - and sched1 then puts the 'lui' in the division's bgez DELAY SLOT and the 'addiu %lo' after the label, which is exactly retail's split; the old single '&((BattleScriptActorSlot*)g_BattleStateWork)[INDEX]' form emitted the pair adjacent, late, after the x28 chain. (2) the slot's x is read ONCE into a new 's32 slotX' local and both comparisons use it (retail loads 'lhu v0,0xE' once and reuses it in the slt); inline, the else-if reloaded it and cost an instruction (4060 bytes). Do not go back to 'pSlot->x' once pSlot holds the base: that reads element 0 and is WRONG CODE even where it scores. (3) 'pSpriteData->field_0xA2 = 0' is written AFTER the field_0xA4 store in source; retail's 'sh zero,0xA2(a0)' sits after 'addu a0,s1' and before the jal, and with the old order sched1 pulled it up into retail's nop after 'lh 0x2(a2)' (4052). CASE 97's residual is 7 register rows only: the %hi pair lands in v0 where retail uses a0 ('addiu a0,v0' vs 'addiu a0,a0'), the slot-index chain is v1/v0-mirrored, 'value' is a1 where retail has v1 (so the negu/slt/addu operands mirror), and the two position loads order lhu-then-lh against retail's lh-then-lhu. CASE 86 was re-measured this round and its 'base in its own statement' form is WORSE: it pulls the lui into the 'beqz g_BattleActorArchiveReady' delay slot where retail has a bare nop, 4052 bytes / 1013 insns, so retail builds that pair adjacent after the 'or' and it stays open. Everything below is the round-630/631 record and still applies.
-// ROUND 676 (redo lane): 98.92 pct / retail's exact 4056 bytes / 1014 insns, 839 differing lines.
-// 56 real instruction rows in 5 sites: case 97 (~14), case 96 (~10), the case 7/6/65/85 animTask tail (~17),
-// case 68/69's g_DebugTable load (4) and one commutative-or row in case 98. Every row is a register hand-out
-// or a load/schedule order; sizes, frames and instruction counts are exact.
-// NEW FINDING (kept in the body): the slot x that case 97 compares against position.xWhole must NOT have its
-// own local - reading it into the unused-in-this-arm 'gravityStep' (one local fewer, so one pseudo fewer)
-// makes gcc load position.xWhole BEFORE the slot x, which is retail's order, and drops 2 rows (98.91 -> 98.92,
-// 841 -> 839). A dedicated 's32 slotX' (the round-640 form) puts the loads the other way round. This is the
-// SHARED PSEUDO lever in its merge direction; retail's programmer plausibly reused a single scratch variable.
-// The compare/slt that follows stays mirrored (bne v1,v0 against retail's bne a0,v0) - swapping the equality
-// operands in the C changes nothing (measured, 839 rows both ways).
-// MEASURED AND DEAD THIS ROUND: a u8 local for case 96's slot index (98.74 / 843 rows, worse), a separate
-// numerator local for case 97's division ('scaledStep' - byte-identical, copy propagation merges it back),
-// an empty do-while-0 scheduling barrier between case 97's slot-x load and the if (byte-identical: this unit
-// runs with -fschedule-insns, and the barrier buys nothing here), and the equality-operand swap above.
-// PRESET SCREENED, not the problem: gcc-2.6.0-psx 85.52, -O3 98.91, and the unit's gcc-2.7.2-cdk -O2 -G0
-// 98.92 is the best of the four, so the compiler is right.
-// WHAT IS LEFT is the same allocator story the round-630/640 notes describe: retail coalesces a symbol's
-// high() pseudo into the register that consumes it ('lui a0,%hi(sym)' then 'sb %lo(sym)(a0)', 'lui v1' then
-// 'lw v1,%lo(v1)') where this compile materialises the address in a fresh temp and copies ('lui v0' then
-// 'addiu a0,v0', 'lui v0' then 'lw v1,0(v0)'). It shows at case 97's g_BattleStateWork pair, case 96's
-// D_800C3564 store and case 68/69's g_DebugTable load. No source spelling found for it in five rounds.
-// DO NOT re-run the permuter on this body without a new idea: three 4-minute runs in earlier rounds plus one
-// this round (base 1558 -> best 1080) found only the pseudo merge above, and the remaining candidates it
-// printed are semantic no-ops ('2 * (2 * x)' for '* 4', '+ -2' for '- 2') that measure identically.
-// ROUND 696 (redo): un-parked and re-measured 98.92 / 4056 bytes (retail's exact size) / 839 rows, then 99.43 / 4056 / 1014 / 807 rows with the two edits below. Everything here supersedes the round-676 note; its 98.92 was real.
-// CLOSED (1) CASE 97: the block-scoped base local the levers entry a-switch-arm-base-needs-a-block-scoped-local asks for - 'case 97: {' with 'BattleScriptActorSlot* pSlotBase;' INSIDE the braces, and pAnimSprite/gravityStep/value also arm-scoped (shadowing the function-scope ones). Base-only: 99.02 / 819. Adding arm-scoped pAnimSprite/gravityStep/value: 99.04 / 813 (arm-scoping pAnimSprite alone or gravityStep alone is byte-identical to base-only, so 'value' is the one that matters).
-// CLOSED (2) CASE 86, +0.39 in one edit: the SAME lever, but the base statement must come AFTER the index is computed and the index needs its own arm-scoped local - 'slotIndex = BATTLE_SCRIPT_SLOT_INDEX(pSpriteData); pSlotBase = (BattleScriptActorSlot*)g_BattleStateWork; value = pSlotBase[slotIndex].unk6;' inside a braced arm. That reproduces retail's order 'or a0,v0,v1' / 'lui v1' / 'addiu v1' / sll-subu-sll / addu. Round 640's 'base in its own statement' form failed because it put the base BEFORE the index (the lui then falls into the beqz delay slot, 4052 bytes).
-// MEASURED AND DEAD THIS ROUND: reading position.xWhole into an arm-scoped 'targetXWhole' used by both compares and the add (4048 bytes / 1012 insns / 98.92 - it removes the reload retail has); a 'SpriteData* pScriptSprite = D_800C3E1C' local in case 65 (byte-identical); arm-scoped index locals in cases 85 and 65 (98.60 / 813, worse - the animTask tail's hand-out is not an index-scoping question).
-// LEFT: 36 rows in 16 blocks, all register hand-outs or the lui coalesce, retail's exact size and instruction count. (a) case 97, 8 rows: the flags_0xA8/flags_0xAC chain is v0/v1-mirrored, and position.xWhole and slot x load in the opposite order (retail lh-then-lhu); (b) case 96, 8 rows: 'lui a0,%hi(D_800C3564)' must coalesce with the 'sb v0,0(a0)' base and it does not; (c) g_DebugTable (cases 68/69), 4 rows: same, retail's 'lui v1' / 'lw v1,0(v1)' vs our 'lui v0' / 'lw v1,0(v0)'; (d) the case 6/7/85/65 animTask tail, 16 rows: one index-chain mirror plus the D_800C3E1C load, where OUR compile coalesces the address ('lui v0' / 'lw v0,0(v0)') and retail splits it into a2 - the opposite direction from (b)/(c), which is why this whole class reads as an honest allocator tie.
-// DO NOT re-run the permuter without a new idea (five runs over previous rounds, the last base 1558 -> best 1080). The remaining lever nobody has tried is arm-scoping the REMAINING arms' locals one at a time; (1) and (2) show the mechanism works but only where an arm has a base+index pair.
-// ROUND 716 (redo lane): re-measured LIVE first at 99.43 / 4056 bytes (retail's exact size) / 1014 insns / 807 differing lines,
-// so the round-696 note is NOT stale; then 99.65 / 4056 / 1014 / 801 with ONE edit.
-// CLOSED (3) CASE 97's load/compare group: the compared position needs its OWN arm-scoped local, read BEFORE the slot-x
-// statement and used by BOTH compares but NOT by the add - 's32 posX;' plus 'posX = ((BattleSpriteState*)pAnimSprite)->position.xWhole;'
-// above 'pSlotBase = (BattleScriptActorSlot*)g_BattleStateWork;', with the add left as 'targetX =
-// ((BattleSpriteState*)pAnimSprite)->position.xWhole + value;' so it RELOADS the field as retail does. That reproduces retail's
-// 'lh a0,2(a2)' / 'lhu v0,14(v0)' / 'bne a0,v0' / 'slt v0,a0,v0' exactly (4 rows). Round 676's shared-gravityStep form no longer
-// gives that order on the 696 body, and 696's arm-scoped local used by the compares AND the add loses retail's reload (4048 bytes).
-// This is the SHARED PSEUDO lever in the split direction, with the added rule that the later statement must keep the field
-// expression, not the local.
-// LEFT: 19 rows in four sites, every one the same allocator tie: case 98 (1 row, 'or a0,a0,v0' vs 'or a0,v0,a0'), case 97's
-// flags_0xA8/flags_0xAC chain mirror (6 rows), case 86 (1 row, the same or order), case 96 (11 rows: the 'lui a0,%hi(D_800C3564)'
-// coalesce plus that chain mirror).
-// MEASURED AND DEAD THIS ROUND, all at retail's 4056:
-//   (a) the MIRRORED slot-index macro, '((AC & 3) * 4) | (A8 >> 30)', on this body: 97.80 / 795 rows. It gives retail's or operand
-//       order at every site but flips the LOAD order and the accumulator register at the others - the documented two-way tie.
-//   (b) an arm-scoped 'u32 slotIndex' local in case 96: 99.48 / 803 (the case-86 lever does not transfer; case 96's residual is the
-//       lui/%lo coalesce, not an index order).
-// The sixth permuter run on this body (base 570, 3 min, -j 2) returned PERMUTER_NONE.
-// ROUND 717 (redo lane). Re-measured LIVE first: the round-716 body was NOT stale - 99.65 pct / 801 differing lines /
-// 4056 bytes (retail's exact size) / 1014 insns. It was then driven to 48 real differing rows (from 114) in four measured
-// steps; EVERY body below is 4056 bytes / 1014 insns, and the row count is an independent normaliser's diff of the two
-// instruction streams with labels, relocations and the epilogue j removed - quoted beside the pct because objdiff's fuzzy
-// pct is NOT monotone over these deltas (the parked body reads 98.26 pct with 48 rows while the round-716 body reads
-// 99.65 pct with 114).
-// (1) CASES 98 AND 86 CLOSED (case 98's and case 86's or-operand rows): hoist the flags_0xA8 half into an ARM-SCOPED local read FIRST and write
-//     the or as AC-first - 'u32 highBits = (u32)pSpriteData->flags_0xA8 >> 30;' then '...(((u32)pSpriteData->flags_0xAC.flags
-//     & 3) * 4) | highBits;'. Retail's or is AC-first ('or a0,a0,v0') while its A8 LOAD comes first, and one expression can
-//     only give one of the two; the two-statement form gives both. 114 -> 80 rows (case 98 then 86: 801 -> 799 -> 797 lines).
-// (2) CASE 97's chain registers: spelling the index AC-first makes the or's destination coalesce with the AC half and lands
-//     BOTH chain registers in retail's slots (v0=A8 / v1=AC). 80 -> 73 rows. Case 96 wants the same spelling inline
-//     ('((AC & 3) * 4) | (A8 >> 30)', giving v0=AC / v1=A8): 73 -> 62 rows.
-// (3) THE MACRO ITSELF is now AC-first - the animTask tail (cases 85 / 7 / 6 / 65) wanted it too. 62 -> 48 rows, 98.26 pct.
-//     The #define above carries that order; it has no other user, so it is inert while this function is parked.
-// WHAT IS LEFT (48 rows, 5 sites, ONE mechanism): retail forms a symbol's %hi pseudo LAST in the block and coalesces it into
-// the register that consumes it, and sched1 hoists the flags_0xA8 LOAD above the AC chain; this compile forms the %hi first
-// ('lui v0' + 'lw v1,0(v0)' where retail has 'lui v1' + 'lw v1,0(v1)', cases 68/69) and leaves the A8 load after the AC load
-// in cases 96/97 ('lw v1,172' first against retail's 'lw v0,168', with the shift left after the sll). Sites: 68/69's
-// g_DebugTable load (4 rows), case 96 (3), case 97 (3), the D_800C3E1C load in cases 85/65 (4), the three tail flag chains
-// (~30). NO source spelling found for the %hi coalesce in seven rounds.
-// MEASURED THIS ROUND AND DEAD: gcc-2.7.2-psx -O2 -G0 on this body is 85.84 pct (the unit's cdk preset is right); the
-// hoisted-A8 form at case 96 INSTEAD of the AC-first inline one (80 rows - it fixes the load order and re-opens the chain
-// mirror, so the inline spelling is the closer of the two there).
-// The AC-first spellings inside cases 96 and 97 below are the #define's own expansion, kept inline because they sit in
-// a longer expression; un-parking can replace them with BATTLE_SCRIPT_SLOT_INDEX(pSpriteData) / (pAnimSprite) verbatim.
-// NO PERMUTER RUN THIS ROUND: six earlier runs on this body and its predecessors found only the round-676 pseudo merge.
+// PARKED 99.36% / 4056 bytes (retail's exact size) / 1014 insns. objdiff's own row list is 36
+// substantive rows. Do NOT judge this function by diff_func.sh's differing-line count: objdump
+// renders retail's `j .L800B4EC4` against our `j func_800B3F04+0xfc0` (the SAME instruction after
+// linking) and counts every `.L800Bxxxx:` symbol line as a row, so the closer body reads a LARGER
+// count. Get the rows from objdiff itself:
+//   tools/objdiff/objdiff-cli diff -1 expected/asm/battle/main/misc27.s.o -2 <object> -o - \
+//       --format json func_800B3F04
+// THE RESIDUAL IS ONE MECHANISM AT FIVE SITES PLUS FOUR lui/load COALESCES, all allocator:
+// (a) THE SLOT-INDEX CHAIN, cases 97 / 96 / 85 / 7 / 65. Retail is `lw A8` / `lw AC` / `srl A8` /
+//     `andi AC` / `sll AC` / `or AC,AC,A8`: the flags_0xA8 half is EVALUATED first while the or's
+//     destination coalesces with the flags_0xAC half. One C expression gives only one of the two -
+//     AC-first gives the `or` right and the load/srl order wrong, A8-first gives the order right and
+//     mirrors the `or`. MEASURED on this body: macro A8-FIRST 99.36% / 36 rows (parked, the better
+//     body); macro AC-first 98.26% / 38 rows; A8-first throughout INCLUDING cases 96/97 spelled
+//     inline A8-first, 98.61% / 38 rows. Round 717 switched the macro to AC-first on a differing-
+//     line count and moved the wrong way on objdiff AND on real rows; the A8-first #define above is
+//     deliberate, and cases 96/97 stay inline AC-first because that is their closer spelling.
+// (b) The round-717 two-statement form (`u32 highBits = flags_0xA8 >> 30;` above an AC-first `or`)
+//     CLOSES cases 98 and 86 outright - they are instruction-exact, keep them. It does not transfer
+//     to 96/97: there it fixes the instruction order and mirrors the register pair (+2 rows).
+// (c) Four `lui %hi(sym)`/load rows where retail's load destination IS the address register
+//     (`lui v1,%hi(g_DebugTable)` / `lw v1,%lo(v1)`) and ours splits them into v0/v1: cases 68 and
+//     69, the D_800C3E1C load in case 85, and the pTargetEntitySprite load in case 7. Case 65 is
+//     the OPPOSITE direction (ours coalesces the address, retail splits it into a2), so the class
+//     reads as an honest allocator tie rather than a misspelling.
+// ALREADY CLOSED HERE, do not re-open: the 0x68 frame (a dead `u_long scratch[10];` declared before
+// vecA, levers.md j-an-unused-local-array-is); case 6's `goto animTask` shared tail
+// (c-a-switch-shared-tail-sits-at-a-label); case 97's block-scoped pSlotBase with arm-scoped
+// pAnimSprite/gravityStep/value and its `posX` local read before the slot-x statement; case 86's
+// arm-scoped slotIndex/pSlotBase pair; case 23's `s16` scale local; case 65's two `1 <<` operand
+// order (D_800C3E1C first); the macro's `* 4` (a multiply, not a shift).
+// MEASURED DEAD on this body: gcc-2.7.2-psx -O2 -G0 (85.84%, so the unit's cdk -G0 preset is
+// right); an arm-scoped `u32 slotIndex` local in case 96 (99.48); a `targetXWhole` local for case
+// 97's two compares and its add (4048 bytes / 1012 insns); a `pScriptSprite` local for case 65
+// (byte-identical); arm-scoped index locals in cases 85 and 65 (98.60); a `u8` local for case 96's
+// index; hoisting case 97's pSlot statement above its `value` (4044 / 1011).
+// SIX permuter runs over this body and its predecessors found only the round-676 pseudo merge (the
+// last: base 570, 3 min, -j 2, PERMUTER_NONE) - do not re-run one without a new idea.
 /*
 void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     u_long scratch[10];
@@ -525,7 +332,6 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
         s32 posX;
         s32 gravityStep;
         s32 value;
-
         pAnimSprite = pSpriteData->pTargetEntitySprite;
         pSpriteData->position.y = (pSpriteData->groundY - 1) << 16;
         value = (s8)pArgs[0] * pSpriteData->scale / 0x1000;
@@ -983,6 +789,8 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B3F04);
+
+
 
 
 
