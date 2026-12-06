@@ -901,11 +901,7 @@ int FieldCharacterIdToPartyId(int characterId);
 void FieldSetSpriteStepFromAngle(SpriteData*, s16, FieldActor*);
 
 // This unit only tests the party slot against zero, and the original loads it signed.
-typedef struct {
-    /* 0x0 */ s16 value;
-} FieldPlayerActorPartySlotView;
-
-extern FieldPlayerActorPartySlotView g_FieldPlayerActorPartySlot;
+extern s16 g_FieldPlayerActorPartySlot;
 
 /* R542 88.19% (1664 bytes / 416 insns; retail 1636 / 409). The parked body did
 //    NOT COMPILE as stored (every ring decl - FieldActorRenderPacket, g_FieldSpriteUpdateRing,
@@ -980,9 +976,41 @@ extern FieldPlayerActorPartySlotView g_FieldPlayerActorPartySlot;
 //    WHAT REMAINS, all compiler-side, 6 insns: (a) +3 prologue - retail emits a real 'la v1,%hi/%lo(g_FieldPlayerActorPartySlot)' (lui+addiu) then 'lh v0,0(v1) / nop / beqz / nop', this body gets the maspsx macro form 'lui v0 / lh v0,%lo(v0)' scheduled above the frame adjust with the saves filling both delay slots; re-measured this round: the (s16*)&global pointer spelling is folded back to the macro form (byte-identical), and a 'FieldPlayerActorPartySlotView*' pointer was already measured identical in R665, so no source spelling takes the address. (b) +2 - retail spends 'move s4,a2' (first loop) and 'move s4,a2' + 'lw s3,4(s4)' (second loop) because one value gets two pseudos; this body folds pFieldActor straight into the register it keeps, one insn shorter per loop. Both are allocator/scheduler outcomes, not spellings.
 //    Also still differing and NOT size: the 'curAnimationId == 6 arm' layout (retail 'beq' to a block placed after the other arm, this body 'bne' over an inlined arm - same 4 insns, R542 measured it as block order) and pFieldActor/pSpriteData colouring (retail s4/s3, this body s1/s4).
 // PARKED R685 94.02% (1612 bytes / 403 insns; retail 1636 / 409). SEMANTIC FIX this round, score unchanged: the arm-2 == test does NOT run on the forced-walk path. Retail's walkForced==1 arm is 'lw index0 / addiu / andi 0x1F / j .L8008191C / sw v0,0(s1)' - it jumps straight to the ringFlags&0x800 set/clear arm ('.L8008191C: andi v0,a2,0x800'), SKIPPING 'if (index[partyId] == index[0]) { ...; continue; }'. The R674 body had that arm falling into the == test (its j went to .L800818C8-equivalent) and cc1 then reused the delay-slot 'andi v0,a2,0x800' at the bne for the tail test, so the object carried ONE andi where retail has two. Spelling the walkForced arm as if/else with the whole 'if (!(ringFlags & 0x800)) {...}' block AND the == test nested inside the else is retail's CFG exactly, and the object now has retail's two andi (the second lands in the j delay slot where retail puts the 'sw', so the count is unchanged: 403 / 1612).
+// R726 94.74% (1620 bytes / 405 insns; retail 1636 / 409) - NEW BEST, +0.72 over the R674/R685
+//    94.02, differing lines 250 -> 160, and the register allocation now matches retail exactly
+//    (a2 = the guard address temp, s4 = the walker, s0 = pActorData, s3 = pSpriteData).
+//    THE TWO MISSING COPIES WERE A TWO-VARIABLE SOURCE: retail copies the iteration address into
+//    the callee-saved walker with a real insn (loop 1: move s4,a2 after the bnez; loop 2:
+//    move s4,a2 IN the bnez delay slot) because its guards read the actor through one pseudo and
+//    the body carries another one across the calls. Spelling loop 1/2 with a guard-only local
+//    (pLoopActor = (FieldActor*)(i * sizeof(FieldActor) + (int)g_FieldActors); for the three
+//    continue guards, then pFieldActor = pLoopActor; before pActorData/pSpriteData) gives both
+//    moves: 94.02 -> 94.74, 1612 -> 1620 bytes, +2 insns. Every earlier single-variable form
+//    folded the pair into one pseudo and was one insn short per loop. pLoopActor is multi-def
+//    (both loops define it), which is why copy propagation keeps the assignment.
+//    RESIDUAL, 4 insns, both reorg/address-form, both re-measured this round:
+//    (a) +3 prologue: retail emits a real la (lui v1 / addiu v1,%lo(g_FieldPlayerActorPartySlot))
+//        then lh v0,0(v1) / nop / beqz / nop AFTER the ten saves, while this body gets the maspsx
+//        folded form lui v0 / lh v0,%lo(v0) scheduled ABOVE the frame adjust with the saves
+//        filling both slots. MEASURED DEAD this round: an unbounded array extern
+//        (extern s16 g_FieldPlayerActorPartySlot[]; then g_FieldPlayerActorPartySlot[0]) is
+//        BYTE-IDENTICAL - a single-use read folds through an array decl too, the
+//        k-unbounded-array-extern lever needs the address to be a VALUE, not one load - and
+//        a volatile s16 deref of the symbol also folds AND reads lhu where retail is lh (wrong).
+//    (b) +1 second-loop preheader: retail has lw v0,g_FieldActiveActorCount / nop / blez with
+//        its la of the normal base (s8) after the blez; this body fills that load-delay slot
+//        with the la, one insn shorter. MEASURED: assigning pRingNormal at its first use INSIDE
+//        the loop is 93.40 / 1628 bytes / 407 insns (gcse does not hoist it to retail's place and
+//        the extra live value rotates the s-block), so the la placement is not a source handle either.
+//    Also differing, no size: the three D_800B15xx ring relocations are spelled
+//    g_FieldSpriteUpdateRing+disp (diff_func folds them, objdiff cannot - see R652 (C)), and the
+//    curAnimationId == 6 arm is a beq to a block retail placed after the other arm where this
+//    body is a bne over an inlined arm (block order, same insns). The function CANNOT link:
+//    1620 bytes against retail 1636, all four missing insns in reorg slots.
 /*
 void func_800815F0(void) {
     FieldActor* pFieldActor;
+    FieldActor* pLoopActor;
     ActorData* pActorData;
     SpriteData* pSpriteData;
     u8* pRingNormal;
@@ -996,18 +1024,19 @@ void func_800815F0(void) {
     s32 positionY;
     s32 positionZ;
 
-    if (g_FieldPlayerActorPartySlot.value != 0) {
+    if (g_FieldPlayerActorPartySlot != 0) {
         for (i = 0; i < g_FieldActiveActorCount; i++) {
-            pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (int)g_FieldActors);
-            if (!(pFieldActor->pActorData->scriptFlags.flags & 0x1000000)) {
+            pLoopActor = (FieldActor*)(i * sizeof(FieldActor) + (int)g_FieldActors);
+            if (!(pLoopActor->pActorData->scriptFlags.flags & 0x1000000)) {
                 continue;
             }
             if (i == g_PlayerActorIndex) {
                 continue;
             }
-            if (pFieldActor->status & ACTOR_STATUS_INVISIBLE) {
+            if (pLoopActor->status & ACTOR_STATUS_INVISIBLE) {
                 continue;
             }
+            pFieldActor = pLoopActor;
             pActorData = pFieldActor->pActorData;
             pSpriteData = pFieldActor->pSpriteData;
             if (pActorData->curAnimationId != pActorData->defaultAnimationId) {
@@ -1022,16 +1051,17 @@ void func_800815F0(void) {
         pRingNormal = (u8*)&g_FieldSpriteUpdateRing[0].normal;
         pRingStep = (u8*)&g_FieldSpriteUpdateRing[0].step;
         for (i = 0; i < g_FieldActiveActorCount; i++) {
-            pFieldActor = (FieldActor*)(i * sizeof(FieldActor) + (int)g_FieldActors);
-            if (!(pFieldActor->pActorData->scriptFlags.flags & 0x1000000)) {
+            pLoopActor = (FieldActor*)(i * sizeof(FieldActor) + (int)g_FieldActors);
+            if (!(pLoopActor->pActorData->scriptFlags.flags & 0x1000000)) {
                 continue;
             }
             if (i == g_PlayerActorIndex) {
                 continue;
             }
-            if (pFieldActor->status & ACTOR_STATUS_INVISIBLE) {
+            if (pLoopActor->status & ACTOR_STATUS_INVISIBLE) {
                 continue;
             }
+            pFieldActor = pLoopActor;
             pActorData = pFieldActor->pActorData;
             pSpriteData = pFieldActor->pSpriteData;
             partyId = FieldCharacterIdToPartyId(pActorData->characterId);
@@ -1133,6 +1163,8 @@ void func_800815F0(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800815F0);
+
+
 
 
 
