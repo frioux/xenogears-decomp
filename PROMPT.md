@@ -131,7 +131,10 @@ One worker = one clone = **one `.c` file**. A round is one long rolling launch.
   lost two `redo` lanes to exactly this). Relaunching each failed tag as its own one-lane
   launch once its clone exists works.
 - A launch that dies in the first second touched no clone: fix the args and relaunch.
-  Known causes: a second `args` wrapper, a `unit` with spaces or parentheses, a raw
+  Known causes: an args object **retyped by hand** instead of pasted from the planner's JSON line
+  (`/tmp/round<N>.txt` line 6) - round 725's `rendering_atfree` lane went out as
+  `rendering_b`+`func_8001F1D4`, a unit/function pair that does not exist, and the worker spent
+  its first turns discovering that; `cat` the line out and paste the whole object, a second `args` wrapper, a `unit` with spaces or parentheses, a raw
   backtick in `extra`, a non-matching worker shape sent to `brief.js`, clones not yet
   created,
   `workflow args exceed 16384 bytes` (a repeated per-lane `extra` hint inflates the args: emit
