@@ -453,7 +453,10 @@ typedef union {
 
 extern int GpuMapTmdPrimitive(TmdPrimPacket *pPrim, TmdPrimObject *pObj);
 
-TmdPrimObject *func_8004726C(TmdPrimObject *pObj) {
+// TmdPrimObject in this file is byte-for-byte the SDK's TMD_PRIM (0x78), which is
+// what the header's prototype names.
+TMD_PRIM *ReadTMD(TMD_PRIM *pPrim) {
+    TmdPrimObject *pObj = (TmdPrimObject *)pPrim;
     TmdVector *pVert;
     TmdVector *pNorm;
     int size;
@@ -496,7 +499,7 @@ TmdPrimObject *func_8004726C(TmdPrimObject *pObj) {
     pObj->verts[3].y = pVert[pObj->vertIndex[3]].y;
     pObj->verts[3].z = pVert[pObj->vertIndex[3]].z;
 
-    return pObj;
+    return pPrim;
 }
 
 int GpuParseTimHeader(u_long *p, TIM_IMAGE *tim) {
