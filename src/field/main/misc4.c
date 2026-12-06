@@ -155,6 +155,14 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
    tail written as a single 'return -(partyModel != 0xFF);' is 79.73% / 144.
    The copy 'addu v1,v0,zero' needs the call-result pseudo to survive, which no
    single-use body allows, so this is final until a different compiler shows up.
+   ROUND 725 (redo lane) re-measured 87.57 on the hand-unparked body. park.py
+   cannot read this park's shape (the braces are indented, so DEF_STAR ends the
+   body at the first `}` line): unpark and repark by hand. New screens, all
+   NEGATIVE: gcc-2.6.0 87.57, gcc-2.7.2-cdk 80.81, -O1 69.73, -G0 87.57, so the
+   compiler-version hypothesis is closed. twin_for.py: no twin. -1 assigned
+   BEFORE the call (live across the jal) is 74.46% / 156 / 39 - the spill the note
+   predicted. A `do { } while (0);` barrier between the call and `nResult = -1;`
+   is byte-identical at 87.57 / 37 insns, so this is not a scheduling barrier.
    Parked body (87.57%):
    s32 func_80078BC8(void) {
        s32 nSyncStatus;
