@@ -103,244 +103,257 @@ void ControllerPrintChar(int c) {
     D_80050594(c);
 }
 
-// Best attempt at func_80036718 so far: matches every debug-format spec but
-// the frame, the state struct (16 bytes copied from D_8005A1CC, with the sign
-// char at offset 0x1 of the flags word) and the register allocation still
-// differ. Best objdiff: 24.96%.
+// Round 713: a 60-minute lane ported psyq/libc_sprintf.c's formatter (this is
+// ControllerPrintf; its output goes through ControllerPrintChar). That port
+// measures 78.01% / 1488 bytes / 372 insns against retail's 388 and names the
+// state struct (16 bytes copied from D_8005A1CC, the sign at byte 1 of the flags
+// word); what is left is the frame and the register allocation, not the algorithm.
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/controller_c", func_80036718);
 
 /*
-     extern char D_80018B30[];
-     extern char D_80018B44[];
-     extern void* memchr(u_char* pString, u_char c, int nLength);
+#define CONTROLLER_PRINT_WORK_SIZE 0x100
+#define CONTROLLER_PRINT_FLAG_LEFT 0x1
+#define CONTROLLER_PRINT_FLAG_PLUS 0x2
+#define CONTROLLER_PRINT_FLAG_ZERO 0x4
+#define CONTROLLER_PRINT_FLAG_PRECSET 0x8
 
-     typedef struct {
-          int nFlags;
-          char cSign;
-          u_char pad5[3];
-          int nWidth;
-          int nPrecision;
-          int nBase;
-          char* pPad;
-     } ControllerPrintState;
+// The flags word and the sign character share the spec's first word: the flags
+// are read and rewritten whole, the sign is byte 1 of the same word.
+typedef struct {
+    union {
+        // 0x0 u32 flags;
+        struct {
+            // 0x0 u8 bits;
+            // 0x1 char sign;
+            // 0x2 u8 pad2[2];
+        } byte;
+    } u;
+    // 0x4 s32 width;
+    // 0x8 s32 prec;
+    // 0xC s32 base;
+} ControllerPrintFormat; // Size: 0x10
 
-     int func_80036718(int nChannel, u_char* pFormat, int* pArgs) {
-         ControllerPrintState state;
-         u_char cBuffer[0x20];
-         u_char* pBuffer;
-         u_char* pCur;
-         char* pDigits;
-         int nValue;
-         int nBase;
-         int nCur;
-         int nEnd;
-         int i;
-         int nCount;
+extern ControllerPrintFormat D_8005A1CC;
+extern const char D_80018B30[]; // "0123456789ABCDEF"
+extern const char D_80018B44[]; // "0123456789abcdef"
+extern void* memchr(u_char* pSrc, u_char ch, int size);
 
-         nCount = 0;
-         for (; *pFormat != 0; pFormat++) {
-             if (*pFormat != '%') {
-                 ControllerPrintChar(*pFormat);
-                 nCount++;
-                 continue;
-             }
-             state.nFlags = 0;
-             state.cSign = 0;
-             while (1) {
-                 pFormat++;
-                 if (*pFormat == '-') {
-                     state.nFlags |= 1;
-                 } else if (*pFormat == '+') {
-                     state.nFlags |= 2;
-                 } else if (*pFormat == ' ') {
-                     state.cSign = ' ';
-                 } else if (*pFormat == '0') {
-                     state.nFlags |= 4;
-                 } else {
-                     break;
-                 }
-             }
-             if (*pFormat == '*') {
-                 pArgs++;
-                 if (*pArgs < 0) {
-                     state.nFlags |= 1;
-                     *pArgs = -*pArgs;
-                 }
-                 state.nWidth = *pArgs;
-                 pFormat++;
-             } else {
-                 while (*pFormat >= '0' && *pFormat <= '9') {
-                     state.nWidth = state.nWidth * 10 + (*pFormat - '0');
-                     pFormat++;
-                 }
-             }
-             if (*pFormat == '.') {
-                 pFormat++;
-                 if (*pFormat == '*') {
-                     pArgs++;
-                     state.nPrecision = *pArgs;
-                     pFormat++;
-                 } else {
-                     while (*pFormat >= '0' && *pFormat <= '9') {
-                         state.nPrecision = state.nPrecision * 10 + (*pFormat - '0');
-                         pFormat++;
-                     }
-                 }
-                 if (state.nPrecision >= 0) {
-                     state.nFlags |= 8;
-                 }
-             }
-             if (state.nFlags & 1) {
-                 state.nFlags &= ~4;
-             }
-             pBuffer = cBuffer + 0x20;
-             switch (*pFormat) {
-             case 'b':
-                 pArgs++;
-                 nValue = *pArgs;
-                 nBase = 2;
-                 goto unsignedNumber;
-             case 'd':
-             case 'i':
-                 pArgs++;
-                 nValue = *pArgs;
-                 if (nValue < 0) {
-                     nValue = -nValue;
-                     state.cSign = '-';
-                 } else if (state.nFlags & 2) {
-                     state.cSign = '+';
-                 }
-                 nBase = 10;
-                 goto number;
-             case 'u':
-                 pArgs++;
-                 nValue = *pArgs;
-                 nBase = 10;
-             unsignedNumber:
-                 state.cSign = 0;
-             number:
-                 state.nBase = nBase;
-                 if (!(state.nFlags & 8)) {
-                     if (state.nFlags & 4) {
-                         if (state.cSign != 0) {
-                             state.nPrecision = state.nWidth - 1;
-                         } else {
-                             state.nPrecision = state.nWidth;
-                         }
-                     }
-                     if (state.nPrecision <= 0) {
-                         state.nPrecision = 1;
-                     }
-                 }
-                 i = 0;
-                 while (nValue != 0) {
-                     pBuffer--;
-                     *pBuffer = nValue % state.nBase + '0';
-                     nValue /= state.nBase;
-                     i++;
-                 }
-                 if (i < state.nPrecision) {
-                     do {
-                         pBuffer--;
-                         *pBuffer = '0';
-                         i++;
-                     } while (i < state.nPrecision);
-                 }
-                 if (state.cSign != 0) {
-                     pBuffer--;
-                     *pBuffer = state.cSign;
-                     i++;
-                 }
-                 goto output;
-             case 'p':
-                 state.nPrecision = 8;
-                 state.nFlags |= 8;
+int func_80036718(char* pUnused, char* pFormat, s32* pArgs) {
+    char work[CONTROLLER_PRINT_WORK_SIZE];
+    ControllerPrintFormat fmt;
+    char* p;
+    u_char* pEnd;
+    const char* pDigit;
+    s32 c;
+    s32 count;
+    s32 len;
+    s32 base;
+    u32 value;
 
-             case 'X':
-                 pDigits = D_80018B30;
-                 goto hexNumber;
-             case 'x':
-                 pDigits = D_80018B44;
-             hexNumber:
-                 pArgs++;
-                 nValue = *pArgs;
-                 if (!(state.nFlags & 8)) {
-                     if (state.nFlags & 4) {
-                         state.nPrecision = state.nWidth;
-                     }
-                     if (state.nPrecision <= 0) {
-                         state.nPrecision = 1;
-                     }
-                 }
-                 i = 0;
-                 while (nValue != 0) {
-                     pBuffer--;
-                     *pBuffer = pDigits[nValue & 0xF];
-                     nValue >>= 4;
-                     i++;
-                 }
-                 if (i < state.nPrecision) {
-                     do {
-                         pBuffer--;
-                         *pBuffer = '0';
-                         i++;
-                     } while (i < state.nPrecision);
-                 }
-                 goto output;
-             case 'c':
-                 pArgs++;
-                 pBuffer--;
-                 *pBuffer = *pArgs;
-                 i = 1;
-                 goto output;
-             case 't':
-                 pArgs++;
-                 pBuffer = (u_char*)*pArgs;
-                 if (state.nFlags & 8) {
-                     pCur = memchr(pBuffer, 0, state.nPrecision);
-                     i = pCur - pBuffer;
-                     if (pCur == 0) {
-                         i = state.nPrecision;
-                     }
-                 } else {
-                     i = strlen((char*)pBuffer);
-                 }
-                 goto output;
-             case 'n':
-                 pArgs++;
-                 *pArgs = nCount;
-                 continue;
-             default:
-                 if (*pFormat != '%') {
-                     return nCount;
-                 }
-                 ControllerPrintChar(*pFormat);
-                 nCount++;
-                 continue;
-             }
-         output:
-             if (i < state.nWidth && !(state.nFlags & 1)) {
-                 do {
-                     ControllerPrintChar(' ');
-                     nCount++;
-                     state.nWidth--;
-                 } while (i < state.nWidth);
-             }
-             if (i > 0) {
-                 nCur = (int)pBuffer;
-                 nEnd = i + nCur;
-                 do {
-                     ControllerPrintChar(*(u_char*)nCur);
-                     nCur++;
-                 } while (nCur < nEnd);
-             }
-             nCount += i;
-             while (i < state.nWidth) {
-                 ControllerPrintChar(' ');
-                 i++;
-                 nCount++;
-             }
-         }
-         return nCount;
-     }
+    count = 0;
+    c = *pFormat;
+    while (c != 0) {
+        if (c != '%') {
+            ControllerPrintChar(c);
+            count++;
+            goto next;
+        }
+        fmt = D_8005A1CC;
+        for (;;) {
+            c = *++pFormat;
+            if (c == '-') {
+                fmt.u.flags |= CONTROLLER_PRINT_FLAG_LEFT;
+                continue;
+            }
+            if (c == '+') {
+                fmt.u.flags |= CONTROLLER_PRINT_FLAG_PLUS;
+                continue;
+            }
+            if (c == ' ') {
+                fmt.u.byte.sign = ' ';
+                continue;
+            }
+            if (c == '0') {
+                fmt.u.flags |= CONTROLLER_PRINT_FLAG_ZERO;
+                continue;
+            }
+            break;
+        }
+        if (c == '*') {
+            fmt.width = *pArgs++;
+            if (fmt.width < 0) {
+                fmt.width = -fmt.width;
+                fmt.u.flags |= CONTROLLER_PRINT_FLAG_LEFT;
+            }
+            c = *++pFormat;
+        } else {
+            while ((u32)(c - '0') < 10) {
+                fmt.width = fmt.width * 10 + (c - '0');
+                c = *++pFormat;
+            }
+        }
+        if (c == '.') {
+            c = *++pFormat;
+            if (c == '*') {
+                fmt.prec = *pArgs++;
+                c = *++pFormat;
+            } else {
+                while ((u32)(c - '0') < 10) {
+                    fmt.prec = fmt.prec * 10 + (c - '0');
+                    c = *++pFormat;
+                }
+            }
+            if (fmt.prec >= 0)
+                fmt.u.flags |= CONTROLLER_PRINT_FLAG_PRECSET;
+        }
+        p = &work[CONTROLLER_PRINT_WORK_SIZE];
+        if (fmt.u.flags & CONTROLLER_PRINT_FLAG_LEFT)
+            fmt.u.flags &= ~CONTROLLER_PRINT_FLAG_ZERO;
+
+        switch (c) {
+            case 'b':
+                value = *pArgs++;
+                base = 2;
+
+            unsignedNumber:
+                fmt.u.byte.sign = 0;
+
+            number:
+                fmt.base = base;
+                if (!(fmt.u.flags & CONTROLLER_PRINT_FLAG_PRECSET)) {
+                    if (fmt.u.flags & CONTROLLER_PRINT_FLAG_ZERO) {
+                        fmt.prec = fmt.width;
+                        if (fmt.u.byte.sign != 0)
+                            fmt.prec--;
+                    }
+                    if (fmt.prec <= 0)
+                        fmt.prec = 1;
+                }
+                len = 0;
+                while (value != 0) {
+                    *--p = value % fmt.base + '0';
+                    value /= fmt.base;
+                    len++;
+                }
+                while (len < fmt.prec) {
+                    *--p = '0';
+                    len++;
+                }
+                if (fmt.u.byte.sign != 0) {
+                    *--p = fmt.u.byte.sign;
+                    len++;
+                }
+                goto copyOut;
+
+            case 'd':
+            case 'i':
+                value = *pArgs++;
+                if ((s32)value < 0) {
+                    value = -value;
+                    fmt.u.byte.sign = '-';
+                } else if (fmt.u.flags & CONTROLLER_PRINT_FLAG_PLUS) {
+                    fmt.u.byte.sign = '+';
+                }
+                base = 10;
+                goto number;
+
+            case 'u':
+                value = *pArgs++;
+                base = 10;
+                goto unsignedNumber;
+
+            case 'p':
+                fmt.prec = 8;
+                fmt.u.flags |= CONTROLLER_PRINT_FLAG_PRECSET;
+                // fall through
+
+            case 'X':
+                pDigit = D_80018B30;
+                goto hex;
+
+            case 'x':
+                pDigit = D_80018B44;
+
+            hex:
+                value = *pArgs++;
+                if (!(fmt.u.flags & CONTROLLER_PRINT_FLAG_PRECSET)) {
+                    if (fmt.u.flags & CONTROLLER_PRINT_FLAG_ZERO)
+                        fmt.prec = fmt.width;
+                    if (fmt.prec <= 0)
+                        fmt.prec = 1;
+                }
+                len = 0;
+                while (value != 0) {
+                    *--p = pDigit[value & 0xF];
+                    value >>= 4;
+                    len++;
+                }
+                while (len < fmt.prec) {
+                    *--p = '0';
+                    len++;
+                }
+                goto copyOut;
+
+            case 'c':
+                *--p = *pArgs++;
+                len = 1;
+                goto copyOut;
+
+            case 's':
+                p = (char*)*pArgs++;
+                if (fmt.u.flags & CONTROLLER_PRINT_FLAG_PRECSET) {
+                    pEnd = (u_char*)memchr((u_char*)p, 0, fmt.prec);
+                    if (pEnd != NULL)
+                        len = pEnd - (u_char*)p;
+                    else
+                        len = fmt.prec;
+                } else {
+                    len = strlen(p);
+                }
+                goto copyOut;
+
+            case 'n':
+                p = (char*)*pArgs++;
+                *(s32*)p = count;
+                goto next;
+
+            default:
+                if (c != '%')
+                    goto done;
+                ControllerPrintChar(c);
+                count++;
+                goto next;
+        }
+
+    copyOut:
+        if (len < fmt.width) {
+            if (!(fmt.u.flags & CONTROLLER_PRINT_FLAG_LEFT)) {
+                do {
+                    ControllerPrintChar(' ');
+                    count++;
+                } while (len < --fmt.width);
+            }
+        }
+        if (len > 0) {
+            pEnd = (u_char*)p + len;
+            do {
+                ControllerPrintChar(*p);
+                p++;
+            } while ((u_char*)p < pEnd);
+        }
+        count += len;
+        if (len < fmt.width) {
+            do {
+                ControllerPrintChar(' ');
+            } while (++len < fmt.width);
+        }
+
+    next:
+        c = *++pFormat;
+    }
+
+done:
+    return count;
+}
 */
+
