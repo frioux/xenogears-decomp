@@ -3597,6 +3597,13 @@ void FieldStreamStartImage(void) {
 // identical 480. Confirms round 640: the missing instruction is retail's pre-mask copy 'move v1,v0' for
 // the raw store, which needs the mask to be destructive on the call result while the raw value is live.
 // Round 686: re-measured 94.74% / 480 bytes / 120 insns against retail's 484 / 121 - still exactly ONE instruction short, so this body cannot link whatever its score. Re-confirmed the tail residual too: the park's plain g_FieldStreamLoopPlayback = 0 does NOT put retail's lhu 0xCC / li v1,1 after that sh here (they are hoisted above it), so round 323's 'the tail matches' line is stale for this body; it is moot while the head is 4 bytes short anyway. The missing instruction remains retail's pre-mask copy into v1 for the raw g_FieldStreamType store (head shape: copy, destructive andi 0xF on the call result, sh raw from the copy, destructive andi 0xC0 on the copy), which needs the call-result pseudo allocated away from v0 while it is still live - measured dead over rounds 322-661 (SImode/u16/copy local/statement orders) and by cc1_probe.
+// Round 725 re-measured the u16 park live: 94.74% / 480 bytes / 120 insns against retail's 484 / 121, i.e.
+// still exactly ONE instruction short, and the head diff names it precisely: retail opens with the pre-mask
+// copy 'move v1,v0' (value lives in v1, the type mask is destructive on the call result in v0) where this
+// body has no copy at all and instead pays the park's 'andi v1,v0,0xffff' (the HImode->SImode promotion of
+// the cse'd store value, which OCCUPIES the missing instruction's slot at the switch). No new spelling tried
+// beyond the recorded 322-705 set: the copy needs the call-result pseudo allocated away from v0 while still
+// live, which is the wall this park has documented six ways.
 // Round 705 re-measured the u16 park 94.74 / 480 (retail 484, ONE instruction short). One new spelling, reverted: both stores routed through an escaping 'u16 *pType = &g_FieldStreamType' so cse cannot delete the raw one -> 90.16 / 476 / 119 insns. It DOES keep both sh's (raw from v0 early, masked from v1 at retail's site) but gcc still masks non-destructively and sinks the raw store below the flags sw, so it is two instructions short and worse. Confirms the recorded wall: retail's 'move v1,v0' pre-mask copy needs the call-result pseudo tied to the destructive andi while the raw value is live, which 2.7.2 never does.
 /*
 void func_8008EC30(void) {
