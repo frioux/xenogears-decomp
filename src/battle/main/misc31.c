@@ -347,6 +347,20 @@ void BattleFreeActorSpriteTask(u8 *pEntry) {
 // 0xAC chain - BYTE-IDENTICAL to the body below (cc1 folds both locals back, 98.10 / 496 / 124), so the store
 // position is sched1/sched2's and not reachable from the two-statement spelling. Below the 99% permuter gate;
 // closed. Re-parked.
+// R724 re-measured 98.10% at 496 bytes / 124 insns (un-parked, whole first output read): no drift, the
+// word/shift mirror plus the store it drags with it, exactly as R682 left it. Two spellings measured this round,
+// both from locals created above the pair (the only region no earlier round touched): creating the 0xAC statement's
+// HALFWORD (`hi = (slot >> 2) & 3;` above the pair, then `... | hi`) is 97.62% at the same 496 / 124 and rotates the
+// whole tail one register (v1 for the srl/andi/and/or chain against retail's v0), i.e. the srl's live range is what
+// moves, not the word/shift pair. Creating the 0xAC statement's MASKED WORD (`hi = pSprite->flags_0xAC.flags & ~3;`
+// above the pair, then `hi | ((slot >> 2) & 3)`) is BYTE-IDENTICAL to the body below - the `and` rides along with
+// the load, so R682's load-only result extends to the masked value. Also measured: the whole-function preset screen
+// `tools/scripts/try_flags.sh battle/main/misc31 func_800BB350 --gcc gcc-2.6.0-psx --gp -G0` is 79.19%, so this is
+// not a compiler question (cdk -O3 was already 98.10). Lever read: creating-the-rival-first-only-lets-sched1-
+// lengthen-its-live-range (this function, round 660) plus its R703 addendum - the closure stands, the reachable
+// threshold is still a strictly greater shift priority (3 refs at a 2-insn range) or an or-result live range of 4,
+// and retail's own 124 instructions pin both. Below the 99% permuter gate (a 3-minute run from this body, R460).
+// Closed.
 /*
 void func_800BB350(u32 slot) {
     u8 *pBase;
@@ -400,6 +414,7 @@ void func_800BB350(u32 slot) {
     pSprite->flags_0xAC.flags = (pSprite->flags_0xAC.flags & ~3) | ((slot >> 2) & 3);
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB350);
+
 
 
 
