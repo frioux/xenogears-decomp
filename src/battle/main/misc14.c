@@ -28,6 +28,13 @@
 #define BATTLE_SOUND_MENU_CANCEL 0x4E
 // The g_BattleMenuEvent id that says the menu is gone, not a key that was pressed.
 #define BATTLE_MENU_EVENT_EXIT 0xFF
+// A slot's display value (g_BattleSlotDisplayValue) is clamped at it; the debug key in
+// BattlePollMenuEvent sets the first three slots to it.
+#define BATTLE_SLOT_DISPLAY_VALUE_MAX 28
+// The sub-image scroll BattleUpdateImageUpload animates: it steps up to the first of these,
+// then rewinds to the second and counts back down.
+#define BATTLE_UPLOAD_SCROLL_MAX 129
+#define BATTLE_UPLOAD_SCROLL_REWIND 124
 // The source word offset BattleUploadImageFrame wraps at: the end of the sub-image source.
 #define BATTLE_UPLOAD_SOURCE_WORD_LIMIT 199
 
@@ -666,9 +673,9 @@ void BattlePollMenuEvent(s32 arg0) {
                 } else if ((g_C1ButtonStateReleased & CTRL_BTN_L2) != 0) {
                     event = 0xC;
                     if (*g_DebuggerState != -1) {
-                        g_BattleSlotDisplayValue = 0x1C;
-                        D_800D32A8 = 0x1C;
-                        D_800D32B0 = 0x1C;
+                        g_BattleSlotDisplayValue = BATTLE_SLOT_DISPLAY_VALUE_MAX;
+                        D_800D32A8 = BATTLE_SLOT_DISPLAY_VALUE_MAX;
+                        D_800D32B0 = BATTLE_SLOT_DISPLAY_VALUE_MAX;
                         /* the three per-slot records run 0x170 apart, the stride of
                            g_BattleWorkBlock's slots (BattleSetSlotFields148And162 in
                            src/battle/main/misc19.c writes these same two bytes) */
@@ -756,8 +763,8 @@ void BattleUpdateImageUpload(u8 arg0) {
     if (g_BattleGraphicsWork->scrollActive != 0) {
         if (g_BattleGraphicsWork->scrollDir == 0) {
             g_BattleGraphicsWork->scrollOffset += 4;
-            if (g_BattleGraphicsWork->scrollOffset >= 0x81) {
-                g_BattleGraphicsWork->scrollOffset = 0x7C;
+            if (g_BattleGraphicsWork->scrollOffset >= BATTLE_UPLOAD_SCROLL_MAX) {
+                g_BattleGraphicsWork->scrollOffset = BATTLE_UPLOAD_SCROLL_REWIND;
                 g_BattleGraphicsWork->scrollDir = 1;
             }
         } else {
