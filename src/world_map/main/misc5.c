@@ -478,6 +478,12 @@ int WorldMapInitActorScrollScale(int idx) {
 // across the D_8009BD48 store, which is a register-pressure wall, not statement order. Reading
 // the value once into a local and re-reading the scratchpad for the second use keeps the byte
 // count (93.19), so the trade is real and the epilogue is not reachable by reordering.
+// ROUND 726: case 5's two constants spelled as s32 locals defined at the top of the arm
+// (`nOffsetX = 0xC7C00; nOffsetZ = 0x3EC400;` before the unk58 sum) is 92.69, i.e. cse
+// substitutes them straight back into the immediates and the arm's register run gets worse, so
+// naming a constant does not hoist it (same mechanism as levers.md
+// a-constant-call-argument-cannot-be-given-an-early-live-range). The live body stays at 93.25
+// / 1068 bytes = retail's exact size, committed here as the park.
 /*
 int func_8007ADD4(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
