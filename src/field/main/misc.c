@@ -897,6 +897,21 @@ void FieldScriptInitializeParticleSystemByActorIndex(void) {
 // RESIDUAL (unchanged, named): the actor pointer is allocated a1 where retail has a2, so the
 // tail's 0xFFFCFFFF and 0x10000 fall to v1/v0 instead of a1 and sched2 runs the 0x12C bit-16
 // chain before the flags130 chain (retail: lw 304 then 300, three loads then three stores).
+// Round 726 redo: 87.90% / 280 bytes / 70 insns, retail's exact size; unparked, re-measured and
+// re-parked. Three shapes measured, all reverted:
+//   - permuter (4 min, -j 2) went base=715 best=585 by wrapping the whole tail group in one
+//     'do { ... } while (0);' - objdiff reads the SAME 87.90% / 280 and the only change it made was
+//     pulling 'move a0,s2' out of the SpriteAllocClutRect delay slot (worse), so its score is not
+//     objdiff-monotone here: nothing ported.
+//   - the 0x12C bit-16 write moved above the flags130 pair: 82.81% / 280 (52 differing lines).
+//   - the second 0x12C write reusing the merged 'flags' local
+//     'flags = (flags & ~0x30000) | 0x10000;' then '((u_int*)pCurActor)[0x4B] = flags;': 77.67% / 276,
+//     one instruction short, so it can never link.
+// WALL NAMED ONE LEVEL DEEPER: retail materialises 0xFFFCFFFF and 0x10000 in the SAME register (a1)
+// - the mask dies at 'and a0,a0,a1' and local-alloc hands the freed a1 straight to the or's
+// constant. Here the mask lands in v1 and is still live when 0x10000 is born, so 0x10000 takes v0
+// and sched2 has to hoist it to the top of the block; that is the same "two pseudos busy when
+// local-alloc runs" residual, now located at the constant-reuse level.
 /*
 void func_800888A4(void) {
     SpriteData* pSpriteData;
