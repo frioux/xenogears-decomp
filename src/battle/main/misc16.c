@@ -498,6 +498,18 @@ extern u8 *D_800C3000[];
 // with the increment at the body's end moves it AFTER the cmd load and breaks `continue`'s target.
 // NOT re-tried (already measured worse/equal above): tpage through `*pPrimStart`, u16-view record
 // indexing, `r += 4` index scaling, the wrapper-test/`first` variants, the do/while rewrite.
+// ROUND 726 added two more dead shapes, both aiming at the arm-A increment copy: (a) the GOTO BACK
+// EDGE (`cmd = ...; if (cmd != 0xFFFF) { runCommand: ... advanceCommand: r++; cmd = ...; if (cmd !=
+// 0xFFFF) goto runCommand; }`, `continue` -> `goto advanceCommand`) puts the increment in its own
+// block exactly as retail's `.L8008DB84` - and is 86.57% / 1604 bytes / 401 insns, because with no
+// loop note loop.c never strength-reduces: the three `counts[listIndex[i]] * 2` chains and the prim
+// index lose their givs (the round-652 lever); (b) `while (cmd != 0xFFFF) { ... }` with BOTH the
+// `action == 0xFF` path and the body's end writing `r++; cmd = D_800C2F4C[codes[i]][r].cmd;` (two
+// source copies, so gcc must merge them into retail's shared tail) is 91.08% / 1684 / 421 and still
+// emits ONE `addiu s4,s4,8`; (c) `cmd = D_800C2F4C[codes[i]][++r].cmd` in the for clause is
+// byte-identical to this body. The increment is at the block START in retail and inside the
+// load-delay slot of the `lw` of `D_800C2F4C[codes[i]]` here, i.e. the residual is where cc1 places
+// it WITHIN the latch block, which no loop spelling reaches.
 /*
 s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
     u16 listIndex[2];
