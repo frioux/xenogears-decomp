@@ -4807,6 +4807,14 @@ u8* SoundScriptSetTriangleEnvelope1(u8* pScript, AudioManager* pAudioManager, Au
 // a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step pin it - volume's five stream mentions
 // give quotient 3846 against mode's 4666, and retail's own stream fixes both counts. PARKED 92.95%.
 // Round 716 re-measured the in-place body: 92.95% / retail's exact 244 bytes / 61 insns / 26 differing lines (rounds 585/627/629/650/663/683 again, so the note is not stale). Residual unchanged and identical to func_8003D9A4's: volume $s3 / mode $s2 against retail's volume $s2 / mode $s3, plus the masked-value formation (retail andi a2,s3,0xf + move s3,a2 before the jal, ours andi s2,s2,0xf and move a2,s2 in the slot). Quotient-closed (mode 7 refs / 30 insns outranks volume 5 / 26; the split-index body fixes that order but its index allocno carries preferences: 17 and takes element's register). Below 99%, no permuter run. PARKED 92.95%. 
+// Round 736 re-measured both bodies un-parked: the in-place body 92.95% / retail's exact 244 bytes / 61 insns
+// / 26 differing lines (identical to rounds 585/627/629/650/663/683/716) and the split-index body (index =
+// mode & 0xF, arg + sll + sb off it) 93.66% / 244 / 61 / 48 differing lines, so no new best and no new axis:
+// the split body still SHARES mode's register with the masked value (lbu s1,2(s4) then andi s1,s1,0xf) and
+// pushes element to $s2, whereas retail's andi a2,s3,0xf + move s3,a2 needs the masked value to be its own
+// pseudo that survives in $s3 - not reachable from this stream. Keep the in-place body (fewer differing
+// lines + retail's prologue save order), quotient-closed per lever
+// a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step. PARKED 92.95%.
 /*
 u8* func_8003DD24(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     short volume = pScript[0];
@@ -4839,6 +4847,7 @@ u8* func_8003DD24(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     return pScript + 3;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003DD24);
+
 
 
 
