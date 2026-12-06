@@ -131,6 +131,18 @@ extern FieldUITextureRect D_800ADC44[];
 // the local back to the symbol - so retail's `sh zero,0(a0)` (the RECT address in the register StoreImage reuses)
 // against this body's `sh zero,0(at)` reload is reorg scheduling of the low-priority zero store, not a source
 // question, and the tail's dead `addiu s1,s1,-4` still has no C. Park stands at 88.91.
+// ROUND 713 re-measure: 88.91% / 432 bytes / 108 insns vs retail's 428 / 107, the same 59 differing lines and
+// no other residual, so the two items above are current. One thing the earlier rounds did not state, read off
+// the FULL diff and worth the next lane's time: retail's four identical `addu v0/v1/a0/t0,s2,s0` are FOUR
+// RELOAD REMATERIALIZATIONS OF ONE ADDRESS PSEUDO, not four source sums - it is one value (`base + offset`)
+// that lost the allocation contest (retail's six callee-saved are exactly base/pX/pHeight/offset/pEntry/i)
+// and was re-formed per MEM operand, which is why cse never enters into it. This body's same sum gets `$v1`
+// because it is computed immediately before the calls and `$v1` is free there. So the goal is not to spell
+// four sums but to make that one pseudo lose a register - and the residual-1 arithmetic below says that needs
+// base at 16 refs, i.e. it is the same wall from the other side. Two head differences are statement order
+// only, both already covered above: `move s1,zero` (offset = 0) sits after the buffer load here and in
+// retail's ResolveArchiveEntryPointers jal slot, and pX's copy is `move s2,s5` after
+// ResolveArchiveEntryPointers here against retail's `move s3,s2` in the HeapUnpinBlock slot. Park at 88.91.
 /*
 void FieldLoadUITextures(void) {
     u8* pBase;
@@ -588,6 +600,7 @@ extern FieldActorModelSlots g_FieldModelSlotScratch;
 // pSlots base and not of the constant in the sum, which closes the last offset variant of the animId row. The
 // symbol `$at` form stays the best spelling (3 insns, retail's 3 through a register); head-trio placement is
 // sched2 and unchanged. Park stands at 93.38.
+// ROUND 713 re-measure: 93.38% / 428 bytes / 107 insns, unchanged, same 20 differing lines (the head trio and the animId $at form). One NEW spelling measured this round and dead: the animId store as the cast sum '(u8*)pSlots + 0x20 + i * 4' (the other operand order from round 589's measurement) is 89.50 / 436 / 109 - loop.c walks it like every other non-symbolic pSlots address, frame grows one word. Park stands.
 /*
 void func_80077AB4(void) {
     FieldActorModelSlots* pSlots;
