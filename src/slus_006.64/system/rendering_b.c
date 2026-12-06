@@ -124,6 +124,11 @@ SVEC2* SpriteNextVramSlot(SVEC2* pDest, s32 amount) {
 //    byte-identical, mem_addr cast on both chains 97.79, in-place pointer += 97.79, separate chain
 //    local 97.54, named u32 offset temp 94.84 / 240 / 60 insns (one SHORT, cannot link), base-inline
 //    two fresh sums 97.79, three permuter runs.
+// Round 734 re-measured live: 97.95% / 244 bytes / 61 insns = retail's exact size and instruction
+//    multiset, 38 differing lines, body unchanged and still the best. Read off the diff this round: the
+//    first difference is already the hop-1 sum's destination (retail `addu v1,v1,v0` reuses the loaded
+//    u16 offset's register, ours `addu v0,v0,v1` reuses the base) and the parameter copy (a1 vs t0) is a
+//    later row of the same rotation, not its cause - so the entry copy cannot be attacked first.
 // PARK 97.95% (244 bytes = retail's exact 61 insns; 38 differing lines; round 725).
 /*
 void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ) {
@@ -283,6 +288,12 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F5BC);
 //    shift + named pBase 95.50 / 164, named pBase local byte-identical, block-scoped frames pointer
 //    byte-identical, pCur pointer walk 94.80 / 164 / 41, statement-order swaps 97.12 and 85.20,
 //    u32 i 97.38, cdk 97.12, two permuter runs.
+// Round 734 re-measured live: 97.38% / 160 bytes / 40 insns, body unchanged, still the best. NEW dead
+//    axis this round: `s16 texPageBits` is 95.25 / 160 / 40 (44 differing lines, every hand-out moves).
+//    The two-statement shift was re-measured live at 95.50 / 164 / 41 and its extra instruction is now
+//    identified: the loop's giv init `move a0,v1` exists ONLY because pFrameData sits in v1 (the dying
+//    pBase register) instead of retail's a0 - it is the same load-dest coalesce, not a separate cost, so
+//    that shape cannot be rescued by statement order and stays a row below the one-statement body.
 // PARK 97.38% (160 bytes = retail's exact 40 insns; 38 differing lines; round 725).
 /*
 void func_8001F6B0(SpriteData* pSpriteData) {
