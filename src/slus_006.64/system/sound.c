@@ -4568,6 +4568,15 @@ u8* SoundScriptSetTriangleEnvelope0(u8* pScript, AudioManager* pAudioManager, Au
 // So the masked value is a single source-level local in retail too; the residual stays the one
 // mirrored pair above. Parked 90.52%.
 // Round 716: NEW BEST 93.51% / 268 bytes (retail's exact size) / 67 insns / 28 differing lines - the DD24 family note's port (split rateMask + pEnvelope local + in-place mode mask) applied here replaces the old direct-store park (90.52 / 30 lines). Residual is the family's ONE mirrored callee-saved pair, unchanged: retail velocity $s2 / masked mode $s3, ours velocity $s3 / mode $s2, and the three symptoms that follow it (retail's bgez slot holds sll a0,a0,0xe, ours schedules andi s0,s2,0x10 there; retail forms the masked value in the call-arg register then copies it home, andi a2,s3,0xf + move s3,a2, ours masks in place and copies in the jal slot). No new axis attempted: rounds 512/587/629/648/668/688 measured the quotient closure on this exact body (mode 7 refs / 30 insns = 0.467 against velocity 5 / 26 = 0.385, both pinned by retail's own 67-instruction stream), and the split-index body that fixes the quota order re-coalesces the index onto mode's register (91.24 / 50 lines here). Parked 93.51%. 
+// Round 725 re-measured the un-parked in-place body: 93.51% / 268 bytes / 67 insns / 28 differing lines (round 716's
+// number, so the note is not stale). Two NEW spellings measured, neither better: (1) a QI split index ('u8 index;'
+// assigned 'index = mode & 0xF;' and used at all three sites, i.e. round 716's s32 split rendered narrow so the dead
+// raw mode lets index reuse its register) is 90.42% / 268 bytes / 67 insns / 52 lines - it DOES emit retail's
+// andi a2,s3,0xf shape, but index takes $s1 and pushes element to $s2, exactly as the s32 split does; (2) 's32 mode'
+// instead of 'u8 mode' is BYTE-IDENTICAL to the QI body (93.51 / 268 / 67 / 28, same stream including the in-place
+// andi s2,s2,0xf plus the jal-slot 'move a2,s2'), so the QI pseudo is not what decides how the masked value is formed.
+// Residual stays the family's ONE mirrored callee-saved pair (retail velocity $s2 / masked mode $s3, ours the mirror)
+// with element $s1, flags $s0 and pScript $s4 already retail's; quotient-closed, no permuter below 99%. PARKED 93.51%.
 /*
 u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     s16 velocity = pScript[0];
@@ -4605,6 +4614,8 @@ u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     return pScript + 3;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003D9A4);
+
+
 
 
 
