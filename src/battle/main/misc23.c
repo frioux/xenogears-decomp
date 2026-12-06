@@ -1323,6 +1323,7 @@ extern void BattleSnapActorToGround(BattleActor *);
 // cc1 keeps the mode pseudo SImode (range [0,1] proven from the sltiu), so it drops the
 // widening; retail's mode pseudo reached global-alloc HImode with an UNPROVEN range. Confirms
 // round 632: a comparison spelling cannot produce sltiu + sll/sra together here.
+// ROUND 724 re-measured LIVE from scratch under XenoBattle260Div0: 93.96% / 2380 bytes / 595 insns (retail 2384 / 596) - the parked body still compiles and the note is current. The one instruction it is short is retail's sll a1,s4,0x10 / sra a1,a1,0x10 (ours move a1,v0): 12 rounds have now failed on it, and this round CLOSED the last named axis with a cc1_probe (tools/scripts/cc1_probe.sh battle/main/misc23, six spellings of the mode join in one snippet, all coalesced to move with no widening): u16 mode + the self-compare (the park), s16 mode with (s16) casts at the call, u16 with a s32 sel intermediate, u16 with a dedicated u16 held intermediate, s32 mode with (s16) casts, and the arm/else assignment order - every one gives andi / slt(u/s) / move. That is lever e-retails-sltiu-plus-sll-sra-on-a-0-1-flag-test-is-not-reachable-from-any-comparison-spelling, and its only remaining escape (a memory round trip or an opaque read, i.e. an HImode pseudo whose range cc1 cannot bound) costs sw+lw and retail's stream has neither, so no source reproduces this body at its own size. Do not re-open: the residual is the callee-saved hand-out that FOLLOWS from the missing sext (retail s1=pHeader, s4=mode; ours s7=pHeader, s4=blockSize).
 /*
 void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23ModelBuffer *pModelBuffer, s16 arg4,
                    s16 arg5, s16 arg6, s16 arg7, s16 *pSpawnPos) {
@@ -1524,6 +1525,8 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A8BF0);
+
+
 
 
 
