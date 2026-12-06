@@ -446,6 +446,21 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001D53C);
 //    MEASURED ALONGSIDE, new and reusable: on THIS unit's cc1 the decl slots are
 //    assigned in DECLARATION order (first declared = lowest address), so tex must
 //    be declared before rect and both before any struct that should start at 0x28.
+// Round 725: un-parked and re-measured LIVE - 80.81% / 1652 bytes / 413 insns (retail
+//    1632 / 408), frame 0x98 vars 88, reproducible. NEW this round: the exact slot census
+//    of OUR body, which sharpens the notes above (they said vars 88 = "8 x 4 bytes of
+//    slot alignment and nothing else"; it is alignment PLUS one surplus word value).
+//    ours: 0x28 pAnimPackage (sw a2 to 0x28(sp): a VARS spill, not the home slot),
+//    0x30 pFrameData, 0x38 pFrames, 0x40 color, 0x48 count (stored sh, read lhu),
+//    0x50, 0x58, 0x60, 0x68 unkFlag (sb, 8-aligned) = EIGHT word values 8 apart plus the byte.
+//    retail: 0x28 pFrames, 0x2C defaultMode, 0x30 color, 0x34 texX4, 0x38 texX8,
+//    0x3C tex, 0x40 count, 0x48 unkFlag = SEVEN word values 4 apart plus the byte.
+//    So the 32-byte deficit is one surplus word value (pAnimPackage, which retail reads
+//    from its o32 home slot 0x80 - see the round-384/537/705 home-slot entries) on top
+//    of the 8-apart-vs-4-apart slot kind; deleting that value alone still leaves 8 bytes.
+//    Both bodies agree exactly on tex 0x18 and rect 0x20, so nothing before 0x28 is in play.
+//    Not re-run (already measured, above): the volatile probes, the six-word struct local,
+//    the pp/address-taken probe, gcc 2.6.0 (vars 88, identical) and cdk (vars 64).
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001DAE8);
 /*
 void func_8001DAE8(SpriteData* pSpriteData, u16 animFrame, SpriteAnimPackage* pAnimPackage) {
@@ -615,6 +630,7 @@ void func_8001DAE8(SpriteData* pSpriteData, u16 animFrame, SpriteAnimPackage* pA
     }
 }
 */
+
 
 
 
