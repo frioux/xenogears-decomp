@@ -731,6 +731,9 @@ void BattleDrawMenuCell(u8 arg0, u8 arg1, u8 arg2) {
 // The wall, stated exactly: retail has the address in a register AND identical registers in both arms; the
 // only reachable materialisation in this cc1 is a volatile reference, and that reference is what unbalances
 // the two arms. Do not re-run the pointer family, volatile, or statement order.
+// ROUND 717 re-measure: 90.85% again, 596 bytes / 149 insns = retail's EXACT size, body unchanged, unit gcc-2.6.0 -O2 -G8.
+// NEW MEASURED THIS ROUND (one spelling, and it corrects round 630's mechanism): a FUNCTION-SCOPE 's32 *pIndex' assigned in BOTH arms (one pseudo, two defs, address taken by pointer decay so cc1 cannot fold it away) measures 87.64% / 580 bytes / 145 insns - BYTE-IDENTICAL to round 630's per-arm BLOCK-scope pointers, and the emitted arms still read 'lui v1,%hi / lw v1' with NO la, so cc1 folds pIndex[0] back to the bare symbolic mem either way. So round 630's reading ('the two arms' pointer objects differ, so the post-RA .jump2 tail merge no longer fires') is wrong about the cause: the arms never get the la at all, and the 4-instruction (16-byte) loss is the arms each keeping their own prims chain because the pointer def moved the chain boundary, not a merge failure from pointer identity.
+// Wall restated with both halves measured: retail's arms have BOTH the la ('lui a2 / addiu a2 / lw v0,0(a2)' then a reload 'lw v1,0(a2)') AND a firing tail merge (its two arms are instruction-identical, a2/a0/a1 in both), and every reachable la form in this cc1 (taking the address by & in four arm stores 87.81 / 620 / 155, or a volatile cast 87.81) mirrors the address/GraphicsWork a-registers between the arms, which truncates the merge. The bare form (90.85) has the merge but the maspsx macro pair instead of the la. Round 640's use-count mechanism stands: our tail materialises 'la s1' at 5 uses, the arms' 2 uses per block stay macro.
 /*
 void func_8009093C(s32 arg0) {
     s32 index;
@@ -757,6 +760,8 @@ void func_8009093C(s32 arg0) {
     g_BattleGraphicsWork->pPacketPrims[0x668] = g_BattlePrimStartIndex[0];
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8009093C);
+
+
 
 
 
