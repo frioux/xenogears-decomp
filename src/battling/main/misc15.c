@@ -299,15 +299,43 @@ void BattleProjectShadowVerts(RenderRecord* pRecord, u8* pDst) {
 // stop cross-jumping - 88.82 / 228 / 57. Moving the polyCount add, the pNodes assignment and
 // its store to any other preheader position is byte-identical at 95.82, so post-reload
 // scheduling owns that order. Five runs, no new best; report REGALLOC_TIE_VCURSOR.
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008BD70);
+// PARKED 95.82% (220 bytes = retail's exact size, 55 insns, frame 32, ra/s1/s0 at
+// 0x18/0x14/0x10). The residual is ONE register plus the sw/li order it implies:
+// retail's cursor pseudo is $v1 (`lw v1,16(a0)` in the preheader, `addu v1,v1,v0` +
+// `li v0,-1` + `sw v1` in the shared test block) and its polyCount lhu takes the dying
+// base, `lhu a0,4(a0)` + `addu v0,v0,a0`; our compile puts the cursor in $t0 and the
+// lhu in $v1 (`lw t0,16(a0)` / `lhu v1,4(a0)` / `addu t0,v1,v0` / `sw t0` / `li v0,-1`).
+// Round 722 read the cc1 -dl/-dg dumps for this body: the preheader is block 0 and its
+// only block-local quantities are reg81 = the polyCount lhu (allocated $v1) and reg82/83
+// = the g_BattleFramePolyCount load + its sum, coalesced onto $v0; reg78 (the loop-carried
+// cursor, live from block 0 into the test block) is a global allocno, so local_alloc has
+// already taken $v1 by the time global_alloc walks, and its recorded preference $a0 is
+// held by the body's `addiu a0,s0,4` / `sw a0`. So the polyCount lhu must leave $v1.
+// That register comes from local_alloc's FREE-REGISTER WALK, which the dying-base reuse
+// only replaces as a later tier: dropping the loop-carried pNext for a direct
+// `g_BattlePacketNodeCursor = ...` store at the latch (below) puts the pNodes load in $a0
+// (`lw a0,16(a0)`, the reused dying base) and the lhu in $v1 - but then the two source
+// cursor stores no longer cross-jump, 88.82% / 228 / 57. Reaching retail's pair needs the
+// walk to exhaust $v0 AND $v1 before the lhu, i.e. a third preheader temp retail's 55
+// instructions do not contain.
+// Round 722 also re-measured, all at 12 differing lines / 220 / 55 unless noted:
+//   - in-place latch (`pNext = (u8*)g_BattlePacketNodeCursor; pNext = (u8*)pNext + (count<<3);`)
+//     gives retail's `addu v1,v1,v0` shape in $t0: 95.45 / 220 / 55 / 16 lines.
+//   - an explicit `s32 polyCount;` local for the lhu: byte-identical at 95.82.
+//   - `&pNode->verts[pNode->count]` instead of re-reading the global: 88.82 / 220 / 55 /
+//     22 lines - cse forwards the body's own `pNodes` store into the latch, so retail
+//     really does reload g_BattlePacketNodeCursor (keep the reload).
+// This body is the typed form (`PacketNode*` / `VertexIndexSet*`, no casts, no `<< 3`) and
+// measures the same 95.82 as the old u8* park. Caller BattleQueueNodePrims stays 100.00.
+// Report REGALLOC_TIE_VCURSOR.
 /*
 void func_8008BD70(WorkData* pData, void* pPacket, void* pUnk, void* pVertices) {
     s32 i;
-    u8* pNode;
-    u8* pNext;
+    PacketNode* pNode;
+    VertexIndexSet* pNext;
 
     i = pData->nodeCount;
-    pNext = (u8*)pData->pNodes;
+    pNext = (VertexIndexSet*)pData->pNodes;
     g_BattleFramePolyCount += pData->polyCount;
     g_pCurModelPacket = pPacket;
     g_BattleCurOrderingTableCursor = pUnk;
@@ -317,19 +345,21 @@ void func_8008BD70(WorkData* pData, void* pPacket, void* pUnk, void* pVertices) 
     goto test;
 body:
     pNode = g_BattlePacketNodeCursor;
-    g_BattlePacketNodeCursor = pNode + 4;
-    if (*pNode & 8)
-        func_8008C620((VertexIndexSet*)(pNode + 4), *(s16*)(pNode + 2));
+    g_BattlePacketNodeCursor = pNode->verts;
+    if (pNode->flags & 8)
+        func_8008C620(pNode->verts, pNode->count);
     else
-        func_8008C4B0((VertexIndexSet*)(pNode + 4), *(s16*)(pNode + 2));
+        func_8008C4B0(pNode->verts, pNode->count);
     i--;
-    pNext = (u8*)g_BattlePacketNodeCursor + (*(s16*)(pNode + 2) << 3);
+    pNext = (VertexIndexSet*)g_BattlePacketNodeCursor + pNode->count;
     g_BattlePacketNodeCursor = pNext;
 test:
     if (i != -1)
         goto body;
-}
-*/
+}*/
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008BD70);
+
+
 void BattleInitWorkBlock(WorkBlock* pBlock, WorkData* pData) {
     s32 i;
     s32 j;
