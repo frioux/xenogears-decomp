@@ -333,7 +333,7 @@ void FieldScriptSetRecordByte(int index, int byteIndex, u_int value) {
 extern s32 g_FieldFrameDelay;
 extern s16 g_FieldTextScaleDivisor;
 
-void func_800925A0(void) {
+void FieldScriptVMHandlerSetFrameDelayAndTextScale(void) {
     int arg = FieldScriptVMGetArgument(1);
 
     g_FieldFrameDelay = arg;
@@ -1334,7 +1334,8 @@ void FieldScriptVMHandlerSetCurrentActorRotation(void) {
 }
 
 // Increase X Rotation of Actor g_FieldCurActorIndex
-void func_80094A5C(void) {
+// Increase X Rotation of Actor g_FieldCurActorIndex
+void FieldScriptVMHandlerAddCurrentActorRotX(void) {
     (&g_FieldActors[g_FieldCurActorIndex])->rotation.x += FieldScriptVMGetArgument(1);
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
     FieldActorApplyRotationAndScale(g_FieldCurActorIndex);

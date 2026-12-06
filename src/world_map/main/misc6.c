@@ -500,7 +500,7 @@ int WorldMapUpdateGroup16Actor(int index) {
     }
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
-void func_8007D918(void) {
+void WorldMapInitializeModeWithSlotActors(void) {
     RECT rect;
     s32 nIndex;
     s32 nOffset;

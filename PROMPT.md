@@ -249,6 +249,12 @@ it guesses at story purpose; a wrong name is worse than a placeholder.
   670 shipped exactly that; two lanes flagged it). Add `Name = 0xADDR;` by hand in address order, then
   `make check`. grep
   every proposed psyq name in `include/psyq/` first (a macro name is a compile error).
+  The twin-collision class (a C definition whose vaddr is an `INCLUDE_ASM` stub in another overlay) is
+  hand-renameable and is now most of the naming pool: edit only the owning unit's C and its binary's
+  `symbol_addrs`, leave the other overlay's `func_` stub alone, then `make check`. The symbol entry is
+  mandatory whenever a data table in that binary holds the address - rename it in the C only and the
+  link fails with `undefined reference to func_X` from `<data>.s` (round 729: `field`'s
+  `g_FieldScriptVMHandlers`, two entries).
   `rename_data.py` files a new global under the binary whose C references it, which is wrong for a
   main-exe address reached from an overlay; the duplicate shows up only as a splat failure with no
   `linker/<bin>.ld` written, and `lint_sources.py` names it. Check the address against the overlay's

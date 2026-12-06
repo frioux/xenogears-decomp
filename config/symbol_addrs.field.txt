@@ -1166,3 +1166,5 @@ FieldScriptRunActorRoutines = 0x800A2030;
 FieldScriptUpdateCameraMode = 0x8008FC4C;
 FieldScriptVMHandlerAllocateActorModelSlot = 0x800A1364;
 g_FieldTextBoxDrawModeRects = 0x800AFC80;
+FieldScriptVMHandlerSetFrameDelayAndTextScale = 0x800925A0;
+FieldScriptVMHandlerAddCurrentActorRotX = 0x80094A5C;
