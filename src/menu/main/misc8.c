@@ -412,6 +412,23 @@ s32 MenuMaxStatValue(s32 unusedArg, volatile u16* p0, volatile u16* p1) {
 // g_MenuStatBarValueWidth with lw (801D8A24 / 801D8A2C) while the value quad 0x27C bytes
 // earlier reads the SAME D_801E9D78 with lhu (801D87AC), so the original TU sees one address
 // through two typed objects and a u16-only declaration cannot give the delta site its lw.
+// ROUND 718 re-measure from a clean un-park: 92.26% / 1940 bytes / 485 insns (retail 1952 / 488), 267 differing lines, frame 0xA0.
+// WHAT THE REGISTER GAP IS, named exactly (this is the round's one finding): retail holds TWELVE cross-call
+// values and this body ELEVEN. Retail's set is j s0, i s1, digitX s2, a COPY of deltaPrimOfs s3, yOfs s4,
+// arg1 s5, arg2 s6, deltaPrimOfs s7, valuePrimOfs s8, plus the four spilled accumulators rowOfs 0x60 /
+// deltaVert 0x68 / colorOfs 0x70 / valueVert 0x78. The copy is real and visible: move s3,s7 immediately
+// before the delta digit loop (next to move s0,zero and li s2,0x28), used at the digit prim address
+// addu t0,s3,t0 where the tile-colors site 0x13D08 still uses s7. So colorOfs is spilled because the copy
+// takes the ninth register, not because of any spelling of colorOfs.
+// MEASURED: adding that copy as a source local (s32 digitPrimOfs, assigned deltaPrimOfs right after
+// MenuParseNumberToDigits(g_MenuStatBarDelta) and used at digitPrimOfs + unk35C + count*0x50) DOES reach
+// retail's frame 0xA8 and cuts differing lines 267 -> 234, but the new allocno wins its register off
+// deltaPrimOfs instead of off colorOfs (deltaPrim then reads lw 0x48(sp) at the copy site): 90.30% /
+// 1960 bytes / 490 insns, so 8 bytes over retail and not shippable. The next attempt should keep the copy
+// AND make colorOfs the loser - the two candidates for that are a colorOfs with a shorter live range or a
+// copy whose allocno ranks below deltaPrimOfs's (loop-depth weighting is what makes the in-loop copy win).
+// ALSO MEASURED DEAD this round: moving the rowOfs/colorOfs inits after valueVertOfs (byte-identical to the
+// parked body, 92.26 / 1940 / 485, slot order unchanged).
 /*
 void func_801D8644(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     u16* pStat;
@@ -545,9 +562,10 @@ void func_801D8644(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
             goto row;
         }
     }
-}
-*/
+}*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc8", func_801D8644);
+
+
 
 
 
