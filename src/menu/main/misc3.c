@@ -2280,6 +2280,25 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBA4C);
 // Presets stand (screened in earlier lanes): 2.6.0 -O1 70.6, -O3 51.9, 2.7.2 -O2 78.1, -O3 51.8,
 // 2.7.2-cdk 76.1. Permuter not run: below its 99% gate and the residual is a register home, not
 // statement order.
+// ROUND 719: unparked and measured again honestly -- 90.71% / 2348 bytes / 587 insns against retail's
+// 2376 / 594, frame 0xE8 vs 0x100. Read the FULL side-by-side hunk by hunk: every differing line
+// traces to the one documented cause, and nothing else is left. Retail's `li s8,0xff` ($fp) in the
+// loop preheader feeds six sites; this body emits `li a3,0xff` at each (six insns = 24 of the 28
+// missing bytes). The remaining effects downstream of that register: retail spills `repeat` as a
+// WORD (`sw a3,176(sp)` = 0xB0, reloaded for the loop test) and `fileFd` to 0xB8 (`sw s1,184(sp)` in
+// the open-retry loop, `lw a0,184(sp)` for close), because $fp is taken, and spills six scalars;
+// this body keeps repeat in $s7 and fileFd in $s8 and spills four. Same rotation after that: retail
+// card $s5 / freeChunk $s6, body card $s6 / freeChunk $s2. Two of the differing lines are the
+// typed-access relocation artefact, not a difference: the prefix memcpy's second half reads
+// g_MenuCardPathPrefix0 + 4 where retail names D_801C50AC (link-identical, see SECOND EXCEPTION).
+// The retry loops' exhaust branches (item (e) of the note above), the shared erase/close tail and
+// every block-loop hunk now MATCH apart from renumbered branch offsets, so (e) is closed by this
+// body. Item (d) (the
+// load-address `addu v0,v0,v1` at the chunks[].index chain) is closed by lever
+// b-a-dying-temp-result-is-tied-by-local-alloc: when both inputs of a load address die at the add,
+// local-alloc ties the result through the commutative constraint, so no parenthesisation flips it
+// (the embedded-assignment spellings are store-address levers only). Not re-tried: the sentinel
+// local spellings measured dead in rounds 663, 669 and 699.
 /*
 u_char func_801CBD90(u_char a0) {
     char newPath[0x40];
@@ -2553,6 +2572,8 @@ u_char func_801CBD90(u_char a0) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBD90);
+
+
 
 
 
