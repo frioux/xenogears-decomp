@@ -860,6 +860,22 @@ extern void func_80024730(AnimTask* pAnimTask);
 //     worse: 87.88% / 1108 / 277 with 124 rows, because the mask still takes a0 and -7937 now also
 //     needs a fresh a2 hoisted to the block head. Confirms the tie is on the mask pseudo, not on
 //     the statement shape.
+// ROUND 716 park at 90.64 percent (was 90.45), and the AND tie MOVED, which the ROUND 671/683 notes said no spelling reaches.
+// The in-place two-statement form (flags &= 0xFFFE1FFF; flags |= (nd & 0xF) << 13; pTarget->field_0x40 = flags;) is the
+// a-in-place-update-of-a-load-temp lever: it turns the first RMW's AND into retail's shape (retail 'and a0,a0,a1' then
+// 'move v1,a0'; this body 'and t0,t0,a0' then 'move v1,t0') where the one-expression body had the AND tied to the MASK.
+// What it does not buy is the mask's own register: the 0x40 word lands in t0 and mask1 in a0, so the two are still mirrored
+// by one, and every later caller-saved hand-out follows (mask2 a1 vs retail a2, -7937 a2 vs retail a1, -4/-5 t2/t1 vs
+// retail t1/t0). Retail has the WORD in a0 and both 0x40 masks in a1/a2, i.e. the constant pseudo must LOSE the lowest free
+// register; per a-literal-constant-outranks-the-hand-out a 2-ref/2-insn constant owns the maximum floor_log2(refs)*refs/live
+// quotient, and that entry's escape (hoist the constant into a named local) is measured DEAD here: 'u32 keepMask =
+// 0xFFFE1FFF; flags &= keepMask;' is BYTE-IDENTICAL (cse's qty_const substitutes it back). 1108 bytes / 277 insns =
+// retail's exact size; 124 differing rows against the one-expression body's 90.45 / 118 rows - objdiff prefers this body and
+// it is the one with retail's AND shape, so keep it.
+// MEASURED DEAD this round, all at 1108 / 277: splitting flags into two variables (flags for the 0x40 word, a8Bits for the
+// 0xA8 shift result) is 89.02 percent / 122 rows, so one C variable across those two whole-block defs IS retail's source and
+// that split must not be re-run; the named keepMask local (above) is byte-identical.
+// NEXT: only the constant-vs-word contest for a0 inside this block is left, which both levers above call a wall.
 /*
 SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimPackage) {
     AnimTask* pAnimTask;
@@ -887,7 +903,9 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
     flags = pTarget->field_0x40;
     pAnimPackage = pTarget->pVramData;
     pTarget->pVramData = pAnimPackage;
-    pTarget->field_0x40 = (flags & 0xFFFE1FFF) | ((numDirections & 0xF) << 13);
+    flags &= 0xFFFE1FFF;
+    flags |= (numDirections & 0xF) << 13;
+    pTarget->field_0x40 = flags;
     g_SpriteFlags0x3C(pTarget).flags = (g_SpriteFlags0x3C(pTarget).flags & ~3) | (type & 3);
     pTarget->field_0x40 = (pTarget->field_0x40 & ~0x1F00) | (pSpriteData->field_0x40 & 0x1F00);
     g_SpriteFlags0x3C(pTarget).flags =
@@ -949,6 +967,8 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
     return pTarget;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023B84);
+
+
 
 
 
