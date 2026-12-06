@@ -437,6 +437,10 @@ void WorldMapSetPrimColors(POLY_FT4 *pPrim, s32 count, s32 a, s32 b, s32 c) {
 // tie-break keeps the load first, so the copy never reaches the pos.y constant's delay slot; retail's
 // copy must have been created BEFORE the Z load in RTL, which no spelling that survives copy
 // propagation produces. The lever lookup 'move copy missing extra' has nothing on this.
+// Round 727 redo: re-measured live 94.87 / 156 bytes / 39 insns = retail's exact, the same 2 rows (the first call's arg copy only).
+// Presets re-screened this round: -O3 94.87 (identical object), cdk -G0 81.92, cdk -O3 does not compile, plain 2.7.2 -G0 does not compile.
+// Lever 'move copy missing extra' re-read (round 570's a-global-allocno-priority-is entry: 'get the arg copy emitted above the
+// stores, no source copy of the pointer survives copy-propagation') - there is no source copy left to try, so the slot stays sched2's.
 /*
 s32 func_80080A28(s32 index) {
     WorldMapEntry *pGroup = g_WorldMapGroups;
@@ -457,6 +461,8 @@ s32 func_80080A28(s32 index) {
     return 3;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_80080A28);
+
+
 
 
 
@@ -1384,6 +1390,10 @@ s32 WorldMapSetSlotScriptTable(s32 index) {
 // $v0, the FadeLevel `li` takes $a0 and `jr ra` takes `li v0,1` where retail has `sw a0,64(v1)`. So the
 // trade is confirmed from a third angle: retail's store order and retail's constant register are
 // exclusive on this stream. Park.
+// Round 727 redo: re-measured live 96.42 / 240 bytes / 60 insns = retail's exact, the same 8 rows (the 0x500000 constant's register + the one-slot
+// unk3C store). Presets re-screened this round on this body: -O3 96.42, -G0 96.42, cdk and gcc-2.6.0 do not compile. The sibling misc8 func_8008390C
+// (same head, parked 96.48 on the same two residues) has since measured the register contest from the -dg side and the 'load before the CameraHeight
+// store' side; its note is the reference for why the $a1 hand-out is unreachable here - park.
 /*
 s32 func_800827EC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -1429,6 +1439,8 @@ s32 func_800827EC(s32 index) {
 }
 */
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
+
+
 
 
 
