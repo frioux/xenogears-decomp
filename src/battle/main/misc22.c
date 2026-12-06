@@ -1081,6 +1081,7 @@ typedef struct {
 // Measured dead earlier: three separate rotFlat.t[0] = 0 statements instead of the chain (4 fewer differing lines, 0.00 points - kept, it is the shipped form); a "do while (0)" barrier around the nearScale projection is byte-identical; permute.sh cannot parse this body at all (the gte_ inline asm macros are a syntax error for its C parser); the earlier rounds 8-byte screen-pos record and (x + 0xFF) >> 8 spellings are worse.
 // ROUND 684 re-un-parked this body and re-scored it UNCHANGED: 90.76% / 2492 bytes / 617 insns, 394 differing lines against retail's 619, so the number above is live, not stale. The residual is still only the pArg/mask pair (and the 2-instruction knock-on), and re-reading the two streams confirms the allocno ORDER, not priority: the mask allocnos' priorities truncate to 0 exactly like pArg's 0.42, so the hand-out falls out of the allocno array and no spelling of the addPrim sites can move it. Parked again unmodified.
 // Parked: the pair is the whole remaining diff and three lanes found no source handle on it.
+// ROUND 716 (this lane) re-scored the body unchanged: 90.76% / 2492 bytes / 617 insns, 394 differing lines, so the note above is live. THEN MEASURED THE BARRIER LEVERS (rounds 637/660/666: a do/while(0) only moves the map when the wrapped group has a BRANCH, so the earlier straight-line GTE run was the wrong test) and they do not move the pArg/mask pair either: a do/while(0) inside the nclip if-arm is 90.85% / 380 lines (not bad code, but it leaves pArg in s2, so it is a different 14-line wobble and was not kept); inside the gradQuads[index] arm (cornerSxy.x < 0x1E0U) byte-identical to the park; around the faceSxy.y >= 0 group 87.83% / 2480 / 614; around the flatQuads[index+2] arm 89.44% / 458 lines; and computing vBase before uBase 89.38% / 2488 / 616. So the barrier axis is spent on this body too: the pair is the cluster split of the 0xFF000000 constant and four lanes have found no source handle on it.
 /*
 void func_800A4DB8(BattleMisc22RenderData *pArg, SVECTOR *pFrom, SVECTOR *pTo, MATRIX *pMatrix,
                    u_long *pOt, s32 index) {
@@ -1243,6 +1244,8 @@ void func_800A4DB8(BattleMisc22RenderData *pArg, SVECTOR *pFrom, SVECTOR *pTo, M
     addPrim(pOt, &pArg->otPrims[index]);
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A4DB8);
+
+
 
 
 
