@@ -830,20 +830,34 @@ extern RECT D_800ADE9C[];
 // from base+i*8) is the untried direction.
 // PARKED 74.90% (round 695, re-measured live from HEAD): 1780 bytes / 445 insns against retail 1952 / 488, frame 0x68 against retail 0x70. NAMED RESIDUAL: gcc hoists the anchor 'g_FieldTextBoxes + 0xAC' into a callee-saved register (s3) for the whole function and derives every call argument with one addiu; retail never keeps it - it re-forms lui/addiu sym+0xAC per block (twice already inside the first block, right after the s2 slot is overwritten with g_FieldContinueArrowFrameRects) and pays 'addiu delta' plus 'addu stride' per argument, which is the whole 35-instruction / 172-byte deficit. Retail's nine callee-saved registers hold index (s6), index times 0x498 (s0 before the loop, s4 inside it), i (s5), i times 8 (s3), the border-h walker (s7), pRect (fp) and five spilled offsets at 0x20/0x28/0x30/0x38/0x40; this body has one spare, so the anchor wins it. Measured this round and dead: the m2c-derived walker mix (rect.x from a spilled D_800ADE9C walker, y/w from D_800ADE9C[i], h from a register walker at +6, do-while loop) = 74.10 / 1812 / 453 - the walkers do buy the 8 extra instructions but lose 0.8 points. New evidence for the next round (from tools/scripts/m2c_draft.sh on this stub): the border loop really is a do-while, and retail reads the same rect table three different ways (walker for x, base+i times 8 for y and w, a second walker at +6 for h), so a body that walks the table in one place and indexes it in another is confirmed retail's own mixture, not an artifact. Try next: break the shared anchor by writing every primitive address as a member expression of its own sub-struct (background, cursor, continueArrow, borders drawModes1/sprites, portrait) so no single symbolic base covers the function and gcc has to re-form per family. Earlier rounds, all measured: pointer locals per sub-struct 56.13; longhand 63.05; pRect plus a pHeight walker 61.89; walking pointers for all four border arrays 61.54; folding the anchor into per-use offsets 70.57; a pSrcRect walker for rect.x only 74.55; goto-form loop 68.29 and 72.15 (the round-657 body, 1780 bytes, is this one). Presets: 2.6.0 66.33, -G0 63.05, 2.7.2-cdk and -O3 fail to compile this unit. Permuter PERMUTER_NONE (839 iterations, round 640).
 // Round 716 (redo lane, re-measured LIVE from HEAD: 74.90 / 1780 bytes / 445 insns against retail 1952 / 488, frame 0x68 against 0x70 - unchanged). Two new spellings measured and dead, both costing the shared anchor on purpose: (a) every primitive address written as a member expression of its own sub-struct (&..background.tiles[0], &..cursor.sprites[0], &..borders.sprites[1][i], &..portrait.polys[0]) with the borders loop left on the 0xAC counters = 72.98 / 1748 / 437 - gcc stops sharing the anchor and instead derives each block base with an extra addiu, exactly the 'member expression' idea the round-695 note proposed, so it is now measured dead; (b) the rect-table mixture with the h walker derived from the ARROW symbol the way retail does it (pSrcRect = D_800ADE9C walker for x, D_800ADE9C[i] for y and w, pHeightSrc = (u16*)((u_char*)g_FieldContinueArrowFrameRects - 0x62) for h, matching retail's 'addiu s7,s2,-0x62' off the arrow symbol) = 73.93 / 1808 / 452, seven instructions closer to retail's 488 but 0.97 lower - so the walker mixture buys instructions without buying the anchor re-form. Conclusion for the next round: the anchor 0xAC is genuinely CSE'd by retail too (its 'addiu s1,t2,0x318' after a fresh lui/addiu sym+0xAC is a RELOAD of the CSE'd anchor, not a different spelling), so the residual is purely how long that pseudo stays allocated; nothing in the source spelling measured so far moves it.
+// PARKED 79.44% (round 737 recovery, measured live): 1828 bytes / 457 insns against retail 1952 / 488, frame 0x68 against 0x70.
+// NEW BEST this round: a RECT* pSrcRect = D_800ADE9C local, assigned once before the borders loop and used for the loop's four rect reads, 78.58 -> 79.44 (the inherited HEAD body, without it, is 78.58 / 1864 / 466 and is 88 bytes short instead of 124). It takes the borders loop from 9 instructions over retail to 1 over; the remaining shortfall moves into the cursor block after its GetClut (4 over -> 15 short there).
+// NAMED RESIDUAL (all of it): retail REMATERIALISES la(g_FieldTextBoxes + 0xAC) in every block (its reload pass spills and re-forms the symbol, which is legal for a symbol address) and pays lui %hi + addiu %lo + addiu family-offset + addu stride = 4 insns per primitive argument; this body cse2s the anchor into one callee-saved register and precomputes anchor + index*0x498 in a second, so each argument is a single addiu. Measured per call block against the object this round: 16 short in the block after SetTile, 10 short in the arrow block after GetClut, 15 short in the cursor block after GetClut, 5-6 short at each GetTPage/SetDrawMode pair (x4), versus surpluses of only +2/+4/+5 at the three blocks whose member-lvalue stores go through the at-form.
+// Corroboration that the source is not a single pointer: retail folds THREE different symbol offsets into its hi/lo pairs - g_FieldTextBoxes + 0xAC (background, arrow, cursor, borders draw modes), + 0x1EC (portrait draw modes and SetPolyFT4) and + 0x2B4 (the borders sprite copy destination) - so each family carries its own la, i.e. the anchor pseudo is spilled, not held.
+// The u/v/w/h/x0/y0 stores are confirmed flat at-form member stores in retail too (lui at, addu at,at,index-offset, sb/sh), so the member-lvalue spelling inherited from the round-737 wip is correct and stays.
+// Also measured this round and dead: pSrcRect assigned before the loop but indexed for all four fields (this body) is the best 79.44; leaning on the indexed D_800ADE9C[i] form for x is the 78.58 variant; from earlier rounds (all re-measured live): sub-struct pointer locals 56.13, longhand 63.05, member expressions per sub-struct 72.98, rect-table mixture with an h walker derived from the arrow symbol 73.93, folding the anchor into per-use offsets 70.57, pSrcRect for rect.x only 74.55, goto-form loop 68.29/72.15. Presets: 2.6.0 66.33, -G0 63.05, 2.7.2-cdk and -O3 do not compile this unit. Permuter PERMUTER_NONE (round 640).
+// Try next: something that pushes the anchor out of its register - retail's live set at the arrow/cursor blocks is index, stride, i, the arrow symbol, the h walker, pRect and the rect base, against this body's index, stride, anchor, anchor+stride, i, pRect. Nothing that LOWERS the count has ever scored higher.
 /*
 void FieldTextBoxInitializePrimitives(int index) {
     RECT rect;
-    RECT* pRect = &rect;
-    int drawMode1Offset;
-    int drawMode2Offset;
+    RECT* pRect;
+    RECT* pSrcRect;
     int sprite1Offset;
     int sprite2Offset;
+    int drawMode2Offset;
+    int drawMode1Offset;
     int i;
 
     // Background
     SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x18), NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), NULL);
     SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x24), NULL, 0, GetTPage(0, 2, 0x280, 0x1F0), NULL);
     SetTile((TILE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x30));
+    pRect = &rect;
+    i = 0;
+    sprite1Offset = 0x140;
+    drawMode2Offset = 0xC8;
+    sprite2Offset = 0;
+    drawMode1Offset = 0x50;
     setRGB0((TILE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x30), g_SystemBackdropColor, D_800594D5, D_800594D6);
     SetSemiTrans((TILE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x30), 1);
     *(TILE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x40) = *(TILE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x30);
@@ -859,9 +873,11 @@ void FieldTextBoxInitializePrimitives(int index) {
     setRGB0((SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x334), 0x80, 0x80, 0x80);
     g_FieldTextBoxes[index].continueArrow.sprites[0].w = 0xC;
     g_FieldTextBoxes[index].continueArrow.sprites[0].clut = GetClut(0x100, 0xF6);
-    setUV0(&g_FieldTextBoxes[index].continueArrow.sprites[0], 0x80, 0xC0);
+    g_FieldTextBoxes[index].continueArrow.sprites[0].u0 = 0x80;
+    g_FieldTextBoxes[index].continueArrow.sprites[0].v0 = 0xC0;
     g_FieldTextBoxes[index].continueArrow.sprites[0].h = 0x8;
-    setXY0(&g_FieldTextBoxes[index].continueArrow.sprites[0], 0x0, 0x0);
+    g_FieldTextBoxes[index].continueArrow.sprites[0].x0 = 0x0;
+    g_FieldTextBoxes[index].continueArrow.sprites[0].y0 = 0x0;
     *(SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x348) = *(SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x334);
 
     // Cursor
@@ -875,25 +891,23 @@ void FieldTextBoxInitializePrimitives(int index) {
     setRGB0((SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x2F0), 0x80, 0x80, 0x80);
     g_FieldTextBoxes[index].cursor.sprites[0].h = 0xC;
     g_FieldTextBoxes[index].cursor.sprites[0].clut = GetClut(0x100, 0xF6);
-    setUV0(&g_FieldTextBoxes[index].cursor.sprites[0], 0x80, 0xC0);
+    g_FieldTextBoxes[index].cursor.sprites[0].u0 = 0x80;
+    g_FieldTextBoxes[index].cursor.sprites[0].v0 = 0xC0;
     g_FieldTextBoxes[index].cursor.sprites[0].w = 0x8;
-    setXY0(&g_FieldTextBoxes[index].cursor.sprites[0], 0x0, 0x0);
+    g_FieldTextBoxes[index].cursor.sprites[0].x0 = 0x0;
+    g_FieldTextBoxes[index].cursor.sprites[0].y0 = 0x0;
     *(SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x304) = *(SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x2F0);
     g_FieldTextBoxes[index].continueArrowTimer = 2;
 
     // Borders
-    drawMode1Offset = 0x50;
-    drawMode2Offset = 0xC8;
-    sprite1Offset = 0x140;
-    sprite2Offset = 0;
-    i = 0;
+    pSrcRect = D_800ADE9C;
     if (i < 8) {
     bordersLoop:
 
-        rect.x = D_800ADE9C[i].x;
-        rect.y = D_800ADE9C[i].y;
-        rect.w = D_800ADE9C[i].w;
-        rect.h = D_800ADE9C[i].h;
+        rect.x = pSrcRect[i].x;
+        rect.y = pSrcRect[i].y;
+        rect.w = pSrcRect[i].w;
+        rect.h = pSrcRect[i].h;
         SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + drawMode1Offset), NULL, 0,
                     GetTPage(0, 2, 0x280, 0x1F0), pRect);
         SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + drawMode2Offset), NULL, 0,
@@ -902,10 +916,12 @@ void FieldTextBoxInitializePrimitives(int index) {
         setRGB0((SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + sprite1Offset), 0x80, 0x80, 0x80);
         g_FieldTextBoxes[index].borders.sprites[0][i].clut = GetClut(0x100, 0xF4);
         SetSemiTrans((SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + sprite1Offset), 1);
-        setUV0(&g_FieldTextBoxes[index].borders.sprites[0][i], 0x80, 0xC0);
-        g_FieldTextBoxes[index].borders.sprites[0][i].w = D_800ADE9C[i].w;
-        setXY0(&g_FieldTextBoxes[index].borders.sprites[0][i], 0x0, 0x0);
-        g_FieldTextBoxes[index].borders.sprites[0][i].h = D_800ADE9C[i].h;
+        g_FieldTextBoxes[index].borders.sprites[0][i].u0 = 0x80;
+        g_FieldTextBoxes[index].borders.sprites[0][i].v0 = 0xC0;
+        g_FieldTextBoxes[index].borders.sprites[0][i].w = pSrcRect[i].w;
+        g_FieldTextBoxes[index].borders.sprites[0][i].x0 = 0x0;
+        g_FieldTextBoxes[index].borders.sprites[0][i].y0 = 0x0;
+        g_FieldTextBoxes[index].borders.sprites[0][i].h = pSrcRect[i].h;
         *(SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x208 + sprite2Offset) =
             *(SPRT*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + sprite1Offset);
         drawMode1Offset += 0xC;
@@ -921,8 +937,8 @@ void FieldTextBoxInitializePrimitives(int index) {
     rect.x = 0;
     rect.h = 0xFF;
     rect.w = 0xFF;
-    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x380), NULL, 0, GetTPage(1, 0, 0x2C0, 0x100), pRect);
-    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x38C), NULL, 0, GetTPage(1, 0, 0x2C0, 0x100), pRect);
+    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x380), NULL, 0, GetTPage(1, 0, 0x2C0, 0x100), &rect);
+    SetDrawMode((DR_MODE*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x38C), NULL, 0, GetTPage(1, 0, 0x2C0, 0x100), &rect);
     SetPolyFT4((POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x398));
     setRGB0((POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x398), 0x80, 0x80, 0x80);
     g_FieldTextBoxes[index].portrait.polys[0].clut = GetClut(0, 0xE0);
@@ -930,6 +946,8 @@ void FieldTextBoxInitializePrimitives(int index) {
     *(POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x3C0) = *(POLY_FT4*)((u_char*)&g_FieldTextBoxes[index] + 0xAC + 0x398);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitializePrimitives);
+
+
 
 
 
