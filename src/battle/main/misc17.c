@@ -7,6 +7,10 @@
 // Owned by include/system/menu.h, which this unit does not include.
 #define MENU_ITEM_DESC_IMAGE_BUFFER_SIZE 0x618
 
+// Byte stride of one slot's record in g_BattleSlotFlags: the slot's first flag byte is at its
+// index times this. battle/main/misc2 and misc12 name the same stride for the same array.
+#define BATTLE_SLOT_FLAGS_STRIDE 8
+
 // Bytes of one slot's text buffer: the size BattleAllocTextBuffer is asked for and the
 // capacity SystemRenderStringEntry renders the string into. battle/main/misc3 names the
 // same size for the same buffers.
@@ -60,6 +64,11 @@
 // BattleDrawSpriteColumnBorder's walk.
 #define BATTLE_QUEUED_ACTION_COUNT 7
 #define BATTLE_QUEUED_ACTION_NONE 0xFF
+
+// The low nibble of an action row's flags is the id of the icon in the row's second icon slot:
+// BattleDrawSlotStatusCellIcons and BattleDrawActionRowIcons switch on it to pick the icon out
+// of the icon tables, and an id with no case of its own draws the first icon.
+#define BATTLE_ACTION_ROW_ICON_MASK 0xF
 
 // Sprite work buffer (g_BattleDisplayState). battle_work.h's BattleWork names the same
 // block but stops at 0xA8, so the 0xB0/0xB7 flag bytes are declared here.
@@ -227,6 +236,11 @@ extern u8 g_BattleGearRowValues[];
 // walks whole, and the entry in a column list that draws nothing.
 #define BATTLE_SPRITE_COLUMN_COUNT 16
 #define BATTLE_SPRITE_COLUMN_NONE 0xFF
+
+// The sprite id of digit 0 in the set the status panel's two-digit value is drawn from:
+// BattleDrawSpriteColumnBorder asks for a digit's value plus this. battle/main/misc14 names
+// its own set's base the same way.
+#define BATTLE_STATUS_DIGIT_SPRITE_BASE 0x67
 
 // The row's power is in twentieths: `power * amount / this` leaves the action's amount unchanged,
 // and BattleComputeActionAmount forces exactly that rate on a row whose actionFlags has 0x400.
@@ -680,7 +694,7 @@ void BattleDrawSlotStatusCellIcons(u8 arg0, u8 arg1, u8 arg2) {
     // The row index stays a named local and the slot term is summed inside the address: as
     // one expression cc1 puts the address addu's destination on the slot register, retail's
     // is on the row one.
-    if (g_BattleSlotFlags[arg0 * 8] == 0) {
+    if (g_BattleSlotFlags[arg0 * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
         rowOff = arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT + arg1 + BATTLE_STATUS_CHARACTER_ROW_FIRST;
         flags = *(u16 *)(g_BattleCellActionRows + rowOff * 0x28 + arg0 * 0x5F0);
     } else {
@@ -694,7 +708,7 @@ void BattleDrawSlotStatusCellIcons(u8 arg0, u8 arg1, u8 arg2) {
     } else {
         row = 8;
     }
-    switch (flags & 0xF) {
+    switch (flags & BATTLE_ACTION_ROW_ICON_MASK) {
     case 0:
         col = 0xC;
         break;
@@ -735,7 +749,7 @@ void BattleDrawSlotStatusText(u8 arg0, u8 arg1, u8 arg2) {
     s32 len1;
     s32 len2;
 
-    if (g_BattleSlotFlags[arg0 * 8] == 0) {
+    if (g_BattleSlotFlags[arg0 * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
         index = g_BattleActorCharIds[arg0] * 0x20 + (arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT + arg1) * 2;
     } else {
         index = g_GameState.characters[g_BattleActorCharIds[arg0]].gearId * 0x20 + (arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT + arg1) * 2;
@@ -759,7 +773,7 @@ void BattleDrawSlotStatusText(u8 arg0, u8 arg1, u8 arg2) {
 void BattleDrawCharStatusIfFlagged(u8 arg0, u8 arg1, u8 arg2) {
     u8 ret = 0;
 
-    if (g_BattleSlotFlags[arg0 * 8] == 0) {
+    if (g_BattleSlotFlags[arg0 * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
         ret = (u16)BattleMaskHasStatusBit(
                   (u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].characterConditionMask,
                   arg1 + arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT) != 0;
@@ -1153,10 +1167,10 @@ void BattleDrawSpriteColumnBorder(u8 arg0, u8 arg1) {
     digits[1] = arg1 - tens * 10;
     g_BattleDisplayState->spriteColumnPackageCount = 0;
     if (digits[0] != 0) {
-        g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(digits[0] + 0x67,
+        g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(digits[0] + BATTLE_STATUS_DIGIT_SPRITE_BASE,
             (u8 *)g_BattleGraphicsWork + 0xBA8, 0x56, 0x38);
     }
-    g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(digits[1] + 0x67,
+    g_BattleDisplayState->spriteColumnPackageCount += BattleDrawSpritePackage(digits[1] + BATTLE_STATUS_DIGIT_SPRITE_BASE,
         (u8 *)g_BattleGraphicsWork + 0xBA8 + g_BattleDisplayState->spriteColumnPackageCount * BATTLE_SPRITE_PACKAGE_SIZE, 0x5E, 0x38);
     // x1/x2 are pixel positions kept left-justified by 16, the shape BattleDrawSpritePackage's
     // rows use in this overlay (battle/main/misc14 keeps its pitch the same way).
@@ -1463,7 +1477,7 @@ void BattleDrawActionRowIcons(u8 arg0, u8 arg1) {
     } else {
         row = 8;
     }
-    switch (flags & 0xF) {
+    switch (flags & BATTLE_ACTION_ROW_ICON_MASK) {
     case 0:
         col = 0xC;
         break;
