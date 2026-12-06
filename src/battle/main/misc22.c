@@ -324,6 +324,21 @@ extern void HeapChangeCurrentUser(u_int userTag, char **pContentTypes);
 // names this function and the same split: the wide read that promotes them costs the 15-32
 // widened narrow copies (2168 / 542 measured again), so the spill and the 'lhu home' identity
 // are not reachable together from source. Nothing new measured; parked by the STOP RULE.
+// ROUND 736 RE-MEASURE: un-parked and re-scored UNCHANGED at 90.22% / 2116 bytes / 529 insns
+// against retail 2136 = 0x858 / 534, frame 0xF0 against 0x108. The stored note is live.
+// ROUND 736 NEW READING OF RETAIL'S PROLOGUE (instruction by instruction, the whole 0x108
+// frame): retail makes FOUR word copies of stack parameters into its OWN frame before the first
+// jal - sw width 0x78 / sw height 0x80 / sw pRows 0x30 / sw pInterpolate 0x88, each preceded by an
+// lw of the caller's slot (0x13C, 0x140, 0x118, 0x150), plus the register-param spills
+// (sw a3 0x28 = effects, sw a1 0x18 = pSource, sh s4 0x20 = mode) and the eight narrow u16 arg
+// homes at 0x38..0x70, and it re-reads pRows from 0x30 TWICE
+// inside the two copy loops (0x3B70, 0x3D1C) and width/height wide for the clamps (0x378C,
+// 0x37A4). This cc1 keeps those four SImode stack params as MEM references to the CALLER's slot
+// (ours: lhu s3,0x124(sp) in place, frame 0x18 smaller = exactly the three missing word slots),
+// so the gap IS assign_parms promoting four SImode MEM params to pseudos, i.e. pressure, as the
+// levers.md entries already concluded (round 544's cc1_probe found no source spelling promotes
+// them; round 665's (s16)width clamp buys the homes and pays 15 widened narrow copies).
+// Nothing new measured this round; no untried spelling has a mechanism left, so parked again.
 /*
 BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, s32 mode, s32 effects,
                                  BattleMisc22ImageRow *pRows, u16 areaX0, u16 areaY0, u16 red0,
@@ -508,6 +523,8 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, s32 mod
     return pArg;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3640);
+
+
 
 
 
