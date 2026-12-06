@@ -446,8 +446,13 @@ does); splat then puts each `jtbl_` into the `.s` of the stub that uses it. Conv
 as usual (`diff_func.sh` shows `jtbl_X` vs `.rodata` operands, expected) and judge with
 `check_bin.sh <bin>`. Tables are emitted after their function in file order, so mixing
 converted and unconverted stubs is safe. Applied to battle (23 units), battling (10),
-world_map (11), menu (5); `make check` stays all OK. Proven: `battle/main/misc12`
-`func_80082F7C` matched with the other 10 stubs still asm.
+world_map (11), menu (5), and the main exe (`slus_006.64/system/controller_c`, round 713:
+`func_80036718`'s table sat in the generic `[0x9358, rodata]` blob); `make check` stays all
+OK. Proven: `battle/main/misc12`
+`func_80082F7C` matched with the other 10 stubs still asm. The main exe needs its
+segment's file start: a yaml subsegment offset is a FILE offset, so vram `A` is at
+`A - vram_base + 0x800` there (overlays start at 0). Before round 713 the tool wrote
+`A - vram_base`, which cut the range 0x800 early and swallowed the following strings.
 
 Limits: run it before converting (it finds tables through the stubs' `.s`; a converted
 stub's table is invisible, so an edge table would be left out of the range). Refused:

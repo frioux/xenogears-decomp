@@ -52,6 +52,17 @@ def vram_base(text):
     return int(re.search(r'^\s*vram:\s*(0x[0-9A-Fa-f]+)', text, re.M).group(1), 16)
 
 
+def file_start(binary, base):
+    """File offset of vram `base`, calibrated from a data blob: gears names it by its offset and its
+    first dlabel gives that offset's vram. Overlays start at 0 and the main exe at 0x800."""
+    for f in sorted((ROOT / f"asm/{binary}/data").glob("*.rodata.s")):
+        m = re.match(r'([0-9A-F]+)', f.stem)
+        first = re.search(r'^\s*/\* [0-9A-F]+ ([0-9A-F]{8})', f.read_text(), re.M)
+        if m and first:
+            return int(m.group(1), 16) - (int(first.group(1), 16) - base)
+    return 0
+
+
 def blob_labels(binary):
     """Sorted [(vram, name)] for every dlabel in the overlay's asm rodata blobs and unit-owned stubs."""
     labels = {}
@@ -97,6 +108,7 @@ def plan(binary, unit, ytext, labels):
     if not stubs:
         return "NOJTBL", "no stub references a jtbl_", None
     base = vram_base(ytext)
+    st0 = file_start(binary, base)  # a yaml offset is a file offset: vram = base + off - st0
     lines = ytext.splitlines()
     for _, _, _, t, name in entries(lines):
         if t == '.rodata' and name == unit:
@@ -118,8 +130,8 @@ def plan(binary, unit, ytext, labels):
     ents = entries(lines)
     blob = None
     for k, (i, ind, st, t, name) in enumerate(ents):
-        if t == 'rodata' and base + st <= lo and k + 1 < len(ents):
-            nxt = base + ents[k + 1][2]
+        if t == 'rodata' and base + st - st0 <= lo and k + 1 < len(ents):
+            nxt = base + ents[k + 1][2] - st0
             if lo < nxt:
                 blob = (st, nxt)
     if not blob:
@@ -133,19 +145,20 @@ def plan(binary, unit, ytext, labels):
     return "OK", f"{len(tabs)} tables {lo:08X}..{hi:08X}, {len(stubs)} stubs", (lo, hi)
 
 
-def apply(ytext, unit, lo, hi):
+def apply(binary, ytext, unit, lo, hi):
     base = vram_base(ytext)
+    st0 = file_start(binary, base)
     lines = ytext.split('\n')
     ents = entries(lines)
     for k, (i, ind, st, t, name) in enumerate(ents):
-        nxt = base + ents[k + 1][2] if k + 1 < len(ents) else None
-        if t == 'rodata' and nxt and base + st <= lo and hi <= nxt:
+        nxt = base + ents[k + 1][2] - st0 if k + 1 < len(ents) else None
+        if t == 'rodata' and nxt and base + st - st0 <= lo and hi <= nxt:
             new = []
-            if base + st < lo:
+            if base + st - st0 < lo:
                 new.append(f"{ind}- [0x{st:X}, rodata]")
-            new.append(f"{ind}- [0x{lo - base:X}, .rodata, {unit}]")
+            new.append(f"{ind}- [0x{lo - base + st0:X}, .rodata, {unit}]")
             if hi < nxt:
-                new.append(f"{ind}- [0x{hi - base:X}, rodata]")
+                new.append(f"{ind}- [0x{hi - base + st0:X}, rodata]")
             lines[i:i + 1] = new
             return '\n'.join(lines)
     raise SystemExit("internal: no blob for range")
@@ -187,7 +200,7 @@ def main():
             bad += 1
             continue
         if not a.report:
-            ytext = apply(ytext, u, *rng)
+            ytext = apply(binary, ytext, u, *rng)
             # later units look for a blob again; labels are unchanged (addresses are stable)
     if not a.report:
         ypath.write_text(ytext)

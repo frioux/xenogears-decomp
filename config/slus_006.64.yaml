@@ -77,7 +77,7 @@ segments:
       - [0x927C, .rodata, system/system]
       - [0x92BC, rodata]
       # NB: this is a jumptable consumed by the asm segment at 0x26644
-      - [0x9358, rodata]
+      - [0x9358, .rodata, system/controller_c]
       - [0x93DC, .rodata, system/sound]
       - [0x93F0, rodata]
       - [0x9418, .rodata, psyq/libc_sprintf] # the 45-word jtbl is Sprintf's
