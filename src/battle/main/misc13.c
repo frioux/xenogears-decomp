@@ -49,6 +49,7 @@ extern u16 g_BattleStateFlags;
 extern u8 g_BattleSlotEnabledFlags[];
 extern u8 g_BattleSlotCurveRunning;
 extern u16 g_BattleSlotFlag8000Mask;
+extern u16 g_BattleSlotFlag8000MaskWord[] __asm__("g_BattleSlotFlag8000Mask");
 extern u16 g_BattleActionSlotMask;
 extern u16 g_BattleActionStateFlags;
 extern u16 g_BattleActionParam;
@@ -543,7 +544,6 @@ extern s32 BattleUpdateFrame(void);
 //   index sum is ready before the branch and fills the slot), not a source one.
 //   Everything in the round-685/694/705 notes stands (arm order 0/5/7/8, 2, 1/9, 3, 10, 11; 'continue' for
 //   1/9/3/default; the 0x8000 RMW's lui a0/addiu a0 split; ~40 reloc-name-only rows; not a preset question).
-/*
 void func_80085618(u8 arg0) {
     s32 i;
     u16 v;
@@ -555,6 +555,7 @@ void func_80085618(u8 arg0) {
     u8 *pSlot;
     u8 slot;
     s32 ofs;
+    u8 *pIds;
 
     ofs = arg0 * 0x48;
     pRows = g_BattleCommandRows;
@@ -567,10 +568,11 @@ void func_80085618(u8 arg0) {
             continue;
         }
         if (g_BattleSlotEntriesBase[i].activeEffects[0].active & 0x8000) {
-            g_BattleSlotFlag8000Mask |= BattleSlotBitMask(i);
+            g_BattleSlotFlag8000MaskWord[0] |= BattleSlotBitMask(i);
             continue;
         }
-        switch (g_BattleActorCommandIds[ofs + i]) {
+        pIds = g_BattleActorCommandIds + ofs;
+        switch (pIds[i]) {
         case 0:
         case 5:
         case 7:
@@ -653,8 +655,8 @@ void func_80085618(u8 arg0) {
         }
         g_BattleCommandQueue[i + 0x2EB] = 1;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
+}
+
 
 
 
