@@ -1354,6 +1354,38 @@ void BattleInitSpriteBuffers(void) {
 // Round 703 re-measure of this body un-parked: 84.75% / 928 bytes / 232 insns against retail 940 / 235 - the note above is NOT stale, whole first output read, no compile errors. Two untried questions settled with cc1_probe.sh this round (no diffs spent, and neither is a source spelling):
 // (b) CLOSED as a spelling question: `if (len2 < 0x10) len2 = 0; spread = len2 / 7;` in this unit cc1 still emits the `sra v1,s3,0x1f / subu` sign correction, so gcc 2.7.2 carries no sign range out of that clamp; the correction is absent in retail, which needs an explanation other than the clamp. The unsigned routes are not it either: `(unsigned)len2 / 7` and `len2 / 7u` both emit the unsigned magic 0x24924925 with `multu/srl`, where retail has the signed 0x92492493 with `mult/mfhi/addu/sra`.
 // (a, divisor half) `rand() % (dy / 2)` inside a loop that also contains a call IS hoisted to the preheader by this cc1 (probe: `srl/addu/sra` before the loop, only the `rem` left inside), so retail recomputing the divisor in the loop is not what this expression produces here - the loop tail must come from a different third statement.
+// PARK 85.84% (round 720 re-measure, 936 bytes / 234 insns against retail's 940 / 235; whole
+// first output read, no compile errors). Three scored runs this round, one real gain:
+//   (1) EMPTY do { } while (0); BETWEEN THE TWO norm COPIES ('norm.vx = vec.vx;' /
+//       'norm.vz = vec.vz;') - 84.75 -> 85.84%, 928 -> 936 bytes / 232 -> 234 insns. The
+//       barrier stops sched2 merging the two loads, so the copies emit retail's
+//       'lw a2,0x10(sp) / nop / sw a2,0x20(sp)' shape and maspsx supplies ONE of the two
+//       load-hazard nops retail has. barrier lever, measured worth +1.09.
+//   (2) DEAD, measured: the clamp as a ternary ('len2 = (len2 < 0x10) ? 0 : len2;' after
+//       the if) = 83.99% / 948 / 237 - it re-materialises the clamp instead of removing
+//       the /7 sign correction.
+//   (3) DEAD, measured: named locals for the two spawn sums ('t = pA->vx - 0x10;' ...
+//       'q = pA->vz - 0x10;') = 84.88% / 932 / 233 - the -0x10 still folds after the
+//       '% 32' chain.
+// WHAT IS LEFT, exactly, read off the 234/235 and 936/940:
+//   (a) ONE missing instruction: retail keeps TWO induction registers into the 0xC slot
+//       table (s7 = base for the x store, s1 = base + 2 for y..vy, both +12 in the latch);
+//       this body keeps one (s1 = base, x at 0, y at 2 ...). Rounds 662/691 closed every
+//       source spelling of the +2 anchor (pointer walk, member struct at &pSlot->y, typed
+//       view) - do not re-measure.
+//   (b) the /7 sign correction is still ours: 'spread = len2 / 7;' emits
+//       'sra v1,len2,31 / mult / mfhi / addu / sra 2 / subu' where retail's is the bare
+//       4-insn chain (levers say the clamp carries no range in this cc1, and the unsigned
+//       route gives the wrong magic 0x24924925 - round 703). Retail's absent correction
+//       is still unexplained and is the only other size difference: -2 here against
+//       (a)'s -1.
+//   (c) retail's in-loop 'srl/addu/sra' divisor for 'rand() % (dy / 2)': this cc1 hoists
+//       the /2 to the preheader (2 insns there, net 0 with (b)).
+//   (d) the second hazard nop (z's 'lw a2,0x28(sp)') and retail's 'addiu a1,v0,-0x10' in
+//       the bgez delay slot of each spawn sum: ours folds the -0x10 after the '% 32'
+//       chain. Tried (3) above and a temp earlier in the round; not reachable by spelling.
+// Not a preset question this round (2.6.0 / cdk / -G0 / -O3 all measured worse in rounds
+// 551-703). Below the permuter's 99% gate.
 /*
 void func_8007DC74(VECTOR *pA, VECTOR *pB) {
     VECTOR vec;
@@ -1391,6 +1423,8 @@ void func_8007DC74(VECTOR *pA, VECTOR *pB) {
     if (vec.vz != 0 || vec.vx != 0) {
         VectorNormal(&vec, &vec);
         norm.vx = vec.vx;
+        do {
+        } while (0);
         norm.vz = vec.vz;
     }
 
@@ -1438,6 +1472,8 @@ void func_8007DC74(VECTOR *pA, VECTOR *pB) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007DC74);
+
+
 
 
 
