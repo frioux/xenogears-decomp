@@ -1954,6 +1954,13 @@ MOVABLE (coalesces into the anchor register, no copy) AND a second giv derived f
 to a displacement), and no source spelling measured gives both - the movable form folds the pair, the symbol form
 copies. Do not reopen this park for a spelling; only a mechanism that separates "movable base" from "foldable giv pair"
 in loop.c would.
+  ROUND 714 (sixth lane, re-measured LIVE before re-parking): unchanged at 97.80% / 588 bytes / 147 insns, the preheader
+still `lui v0,%hi(D_800AFC84)` / `addiu v0,v0,%lo` / `sw s2,40(sp)` / `move s2,v0` against retail's `lui s2` / `addiu s2`
+/ `sw s2,40(sp)`, and every other row identical including both latches. The clip pair's two bases are the x and w fields
+of ONE 8-byte RECT array (D_800AFC84 == g_FieldTextBoxDrawModeRects + 4), so the one-RECT spelling is the same code and
+is measured at 87.63; the two-giv preheader retail has cannot come from a single RECT* chain. No measurement this round
+adds a spelling - treat the function as closed until loop.c's local-alloc coalescing of a one-use symbol temp into a
+DEST_REG giv register can be moved, which no source shape in six lanes reached.
 
 - id: a-shared-buffer-local-hoists-a-global-load | keywords: move, copy, extra, hoist, sched, local, guard, buffer
   **AN EXTRA `move $aN,$aM` OF AN ENTRY PARAMETER PLUS ONE SAVED REGISTER IS OFTEN A GLOBAL LOAD THE SCHEDULER HOISTED ABOVE THE PARAMETER'S LAST USE, AND GIVING EACH PRIM/STAGE ITS OWN BUFFER LOCAL STOPS IT** (round 456, battle/main/misc27 func_800B51B0, XenoBattleTailCdk0, parked 84.19%): the head is six `sh` copies of the two VECTOR parameters into SVECTOR locals, then `pBuf = g_GfxCurWorkBuffer;` and a `pBuf + 0x10 >= g_GfxCurWorkBufferEnd` guard. With ONE `u8 *pBuf` reused for both guards, `-fschedule-insns` hoists the `lui %hi(g_GfxCurWorkBuffer)`/`lw` up into the load-delay slot of the second `lw` of the compare, which clobbers `$a0` (the first parameter) and costs `move a2,a0` at entry plus a different address register for the store back; splitting into `pLineBuf`/`pQuadBuf` (`pLine = (LINE_F2 *)pLineBuf;`) removes both and makes the whole head instruction-identical. Companion spelling fact measured on the same function: a global read added AFTER a call (`depth += g_Sym[0];` written below the call) puts the `lh` after the `jal`; retail's `lh` before the call with the `addu` stolen into the delay slot is the same statement written BEFORE the call.

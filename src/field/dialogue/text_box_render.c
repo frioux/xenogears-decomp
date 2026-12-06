@@ -168,6 +168,7 @@ void func_8007DCF8(int index, u_long* pOt, int ctx) {
 // So retail needs one giv init emitted as a movable (which coalesces into s2) AND a second one
 // derived from it in the preheader (which does not fold into a displacement), and no source
 // spelling measured gives both: the movable form folds the pair, the symbol form copies.
+// PARKED 97.80% (round 714, sixth lane, re-measured LIVE): 588 bytes / 147 insns against retail 584 / 146. Residual unchanged: the preheader symbol materialisation for the D_800AFC84 giv pair.
 /*
 void FieldTextBoxInitialize(void) {
     int i;
@@ -213,6 +214,8 @@ void FieldTextBoxInitialize(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitialize);
+
+
 
 
 
