@@ -664,6 +664,7 @@ s32 MenuFindFirstValidSlot(s32 a0) {
 // round 660's do-while barrier around an if ARM - one do-while wrapping case 1 phase 2's nested
 // 'if (i < 0x1E) { if (i + 1 < 0x1E) { while ... } }' group - is BYTE-IDENTICAL at 97.47 / 736 / 184,
 // so the barrier does not re-rank these three caller-saved allocnos.
+// ROUND 733 re-measured 97.47% / 736 bytes / 184 insns = retail's EXACT size and count (XenoMenu260); residuals unchanged: (a) case 1 phase 2's caller-saved rotation - retail {value a0, pMenu a1, biv a2}, this build {value a2, pMenu a0, biv a1}; (b) case 0 phase 2's store block placed after case 2's head (same 2-insn placement residual as the sibling func_801CA1D4). NEW READING this round, from retail's own phase-2 preheader (0x50A8-0x50F4): it is monotone LOCAL-ALLOC 'lowest free register in program order' - 'addu a3,a0,zero' frees a0 for the value giv ('addiu a0,v1,4' at 0x50E4), the biv then takes a2 because a1 still holds i until the 'sll' at 0x50F0, and pMenu takes the just-dead a1 in the loop body. This build's value takes a2, which needs BOTH a0 and a1 live at the giv's birth, i.e. the same giv is a global allocno that keeps a2 from an earlier block rather than being placed here - the cross-block retention the sibling's -dg dump (round 641) names. So retail's hand-out is reachable only if the giv is born with a0 already dead, and no spelling moves the 'move a3,a0' copy (loop.c emits it at the preheader, after the giv) above the giv. MEASURED THIS ROUND, dead: the positive 'if (slotRecordIndexes[j] != 0xFF && slotHasGameSave[j] != 0) { store; break; } / i++;' form of the phase-2 loop = 91.74% / 728 bytes / 182 insns, 97 differing lines - it loses the two instructions of the inverted fail path (the store's own 'j end; sw v0,...' block disappears and the store is folded into the loop), so the fail-path shape is load-bearing and must stay. Previously dead: phase-2-only pointer (96.55), j load before the pMenu load (97.41), declaration order, per-case split, cdk (74.56), derived for-loop count (93.15), do-while barriers in both arms (byte-identical), 4-minute permuter (PERMUTER_NONE base=200 best=200; the 97.37 find reads an uninitialised local - UB).
 /*
 void func_801C9EF4(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
@@ -744,6 +745,8 @@ void func_801C9EF4(s32 a0, s32 a1) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C9EF4);
+
+
 
 
 
