@@ -571,6 +571,17 @@ void FieldSetGearModelAnimationForActor(int, int, FieldActor*);
 // hand-out. One instruction (the nop in the lhu load-delay slot) is what makes 912 != 908, so nothing on
 // this body can link short of the whole map.
 // ROUND 690 (park lane): re-measured 96.68% / 912 / 228 (retail 908 / 227) - unchanged; lever.py's own entry (a-global-allocno-priority-is, ROUND 643 paragraph) says a rotation whose closing needs the reference the arg copy itself introduces is CLOSED, so no block shapes re-measured. No permuter run (below the 99% gate).\n
+// ROUND 733 (park lane): re-measured 96.68% / 912 / 228 (retail 908 / 227), unchanged. Two things measured new:
+//   - the entry element address's INDEX-FIRST spelling `pFieldActor = g_PlayerActorIndex + g_FieldActors;`
+//     (lever b-pointer-plus-index) is BYTE-IDENTICAL, so that lever does not reach a POINTER GLOBAL: cc1's
+//     pointer_int_sum re-canonicalises `int + ptr` to base-first exactly as for `&p[ i ]`. The entry
+//     `addu v0,v0,v1` row stays downstream of the hand-out.
+//   - the cc1 banner in build/src/field/main/misc11.c.s lists the arguments: NO -fschedule-insns and no
+//     -fschedule-insns2, so instruction order here is cc1's own emission (plus reorg for branch delay slots),
+//     and the position of the call's arg copy relative to the two dead stores is not a scheduling artifact that
+//     a source order could expose. Retail's `move a0,s7` in the lhu slot is that same copy pulled up by aspsx.
+// The residual stands as ROUND 643 named it (one fact, not two), so no block shapes were re-measured and there
+// is no permuter run (below the 99% gate).
 /*
 s32 func_80092894(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     FieldActor* pFieldActor;
@@ -669,6 +680,8 @@ walk:
     goto arrived;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc11", func_80092894);
+
+
 
 
 
