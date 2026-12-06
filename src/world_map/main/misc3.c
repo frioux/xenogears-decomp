@@ -676,6 +676,16 @@ s32 WorldMapExitMode(void) {
 //    bases (x through $a1, Y and Z through $at) therefore rule a struct copy out and prove three
 //    separate statements. (b) `g_WorldMapRotationMatrixValid = 0;` BETWEEN the x statement and the
 //    Y statement is byte-identical to 97.57 (it is a no-op there too, like before and after).
+//    Round 736 (redo lane, 3 scored runs, no new best): re-checked the two note claims that looked
+//    dubious and closed one untried spelling. (a) `g_WorldMapRotationMatrixValid = 0;` moved to AFTER
+//    the triple is 97.57 with the SAME two differing lines, so that claim holds (sched2 restores the
+//    RMV, Z, x, Y head). (b) Permuting the three pointer local declarations (pName, pRot, pSlot) is
+//    97.57 with the same residual: pseudo numbering is not the knob. (c) A single barrier store,
+//    `*(volatile s32 *)&g_WorldMapRotationMatrixValid = 0;` (between the a1 address and the x store,
+//    untried), is 97.57 with the same residual - sched2 does not read it as a boundary either. That
+//    puts this in the round-727 displaced-store class (retail's store crossed the two others, ours
+//    did not: a sched2 dependence question, not a block split), so it parks: 97.57%, 93 insns /
+//    372 bytes = retail's exact size, ONE swapped store slot, 91 of 93 rows identical.
 /*
 s32 func_8007756C(s32 arg0) {
     u8 *pSlot = (u8 *)g_WorldMapSlots + (arg0 << 7);
@@ -701,7 +711,6 @@ s32 func_8007756C(s32 arg0) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc3", func_8007756C);
-
 
 
 
