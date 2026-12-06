@@ -12,6 +12,8 @@
 #define MENU_SELECTION_TINT_NORMAL 0x80 // r0/g0/b0 of an enabled one
 #define MENU_GLYPH_CELL_COUNT 0x20 // glyph cells of the menu font, one quad pair each in the prim buffer
 #define MENU_ICON_COUNT 16 // icon quads packed in the shared prim buffer
+#define MENU_PLAY_TIME_GLYPH_COUNT 11 // glyph quads of the play time string in the shared prim buffer
+#define MENU_TEX_BALL_CURSOR_13_ACTIVE 0x122 // MENU_TEX_BALL_CURSOR_13 in its active form, drawn beside the selected memory card
 
 void MenuParseNumberToDigits(u32 number);
 s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
@@ -759,10 +761,10 @@ void MenuRenderCardSlotPrims(void) {
                     useAlt = 0;
                 }
                 if (useAlt) {
-                    func_8002675C(g_Menu->resources, 0x115, ((MenuCardPrimBlock*)((u8*)g_Menu->menuUnk2 + base))->cursors,
+                    func_8002675C(g_Menu->resources, MENU_TEX_BALL_CURSOR_13, ((MenuCardPrimBlock*)((u8*)g_Menu->menuUnk2 + base))->cursors,
                                   g_Menu->renderContext, x0, y, scale);
                 } else {
-                    func_8002675C(g_Menu->resources, 0x122, ((MenuCardPrimBlock*)((u8*)g_Menu->menuUnk2 + base))->cursors,
+                    func_8002675C(g_Menu->resources, MENU_TEX_BALL_CURSOR_13_ACTIVE, ((MenuCardPrimBlock*)((u8*)g_Menu->menuUnk2 + base))->cursors,
                                   g_Menu->renderContext, x0, y, scale);
                 }
                 count = func_8002675C(g_Menu->resources, i + 0x162,
@@ -811,7 +813,7 @@ void MenuDrawCardSlotCellLines(void) {
         if (!g_Menu->menuUnk2->cardStatus[i / MENU_CARD_RECORD_COUNT]) {
             continue;
         }
-        if (i / 16 * 16 == i - 15) {
+        if (i / MENU_CARD_RECORD_COUNT * MENU_CARD_RECORD_COUNT == i - 15) {
             continue;
         }
         valid = 0;
@@ -904,8 +906,8 @@ void MenuScrollCellGridRow(void) {
 }
 void MenuAddCellGridPrims(void) {
     MenuAddCardSlotCellPrims();
-    MenuBuildCellGlyphQuads(0, 0, 0x10);
-    MenuBuildCellGlyphQuads(0x10, 0x10, 0x20);
+    MenuBuildCellGlyphQuads(0, 0, MENU_CARD_RECORD_COUNT);
+    MenuBuildCellGlyphQuads(MENU_CARD_RECORD_COUNT, MENU_CARD_RECORD_COUNT, MENU_CARD_COUNT * MENU_CARD_RECORD_COUNT);
     MenuDrawCardSlotCellLines();
     MenuRenderCardSlotPrims();
     MenuScrollCellGridRow();
@@ -964,7 +966,7 @@ typedef struct {
     /* 0x0A00 */ POLY_FT4 slotHighlightQuads[2]; // Quad behind a party slot, one per render context
     /* 0x0A50 */ POLY_G4 slotHighlightShades[2]; // Dim quad drawn behind the highlight
     /* 0x0A98 */ MenuSlotPrimBlock slots[MAX_PARTY_MEMBERS];
-    /* 0x240C */ POLY_FT4 playTimeGlyphs[11][2];
+    /* 0x240C */ POLY_FT4 playTimeGlyphs[MENU_PLAY_TIME_GLYPH_COUNT][2];
     /* 0x277C */ POLY_FT4 iconQuads[MENU_ICON_COUNT][2];
     /* 0x2C7C */ POLY_FT4 unk2C7C[4][2];
     /* 0x2DBC */ u8 slotPrimsBuilt; // Set by misc12's MenuUpdateCharacterWindow once the slots were packed
@@ -1043,7 +1045,7 @@ void MenuAddCharacterSlotPrims(void) {
                             ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[i].highlightRenderContext]);
             }
         }
-        MenuRenderString(11, ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->playTimeGlyphs[0],
+        MenuRenderString(MENU_PLAY_TIME_GLYPH_COUNT, ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->playTimeGlyphs[0],
                          ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[0].renderContext);
         MenuRenderString(4, ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->unk2C7C[0],
                          ((MenuPrimBuffer*)g_Menu->pPrimBuffer)->slots[0].renderContext);
