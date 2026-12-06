@@ -220,12 +220,44 @@ extern int rand(void);
 //        sw a0,300 in the blez slot).
 //    Not a preset question (round 441/552: cdk 69.55, 2.6.0 70.98, -O3 75.58, -G0 identical).
 //    No permuter run: the lane rule allows one only at 99% or better.
+// ROUND 716 park lane: the 85.56 body re-measures 85.56 / 1228 / 307 / 173.
+// NEW BEST 87.10% - 307 insns / 1228 bytes against retail 308 / 1232, 155 differing
+// lines (the body below). ONE edit from the 85.56 body: a function-scope pointer local
+// for the walkmesh loop's normal array - 'VECTOR* pNormals = normals;' before the loop,
+// used as '&pNormals[i]' in the func_8007B1C4 argument and as 'pNormals[i].vx/.vy/.vz'
+// in the zero group. That is the FIRST body in which gcc walks BOTH arrays instead of
+// re-deriving normals per iteration: the loop now has retail's 'addiu s1,s1,16' walker
+// for normals (the arg is 'sw s1,16(sp)') plus a second walker 'addiu s2,s2,8' for
+// points, where retail re-derives the points address per iteration
+// ('sll a3,s3,3 / addiu v0,sp,88 / addu a3,v0,a3'). The remaining ONE-instruction
+// deficit is the shared preheader: retail seeds BOTH bivs from one base
+// ('addiu s2,sp,24' = normals base, 'move s1,s2') and reaches points at disp 0x40 off
+// it, while our two bivs have separate inits ('addiu s2,sp,88' + 'addiu v1,sp,24' plus
+// 'move s1,v1').
+// Measured this round, all dead against 87.10:
+// (1) a single local struct 'wm' holding normals[4] then points[4] (the one-base-pseudo
+//     idea) plus pNormals: 81.55 / 1256 / 314, frame grows to 0xA8 - dead as in R667.
+// (2) flags order A (0x10, three flags130 ANDs, 0x12) plus pNormals: 86.48 / 1236 / 309
+//     with 117 differing lines - the FEWEST lines ever measured here, and the only body
+//     with BOTH retail's 0x12C load/and/store/RELOAD/and/store split AND retail's mask
+//     creation order (0xFFFCFFFF, 0xF007FFFF, 0xFFF801FF, 0xF003FFFF). Order A is the
+//     structure body if a lane wants line count; order B (parked) scores higher.
+// (3) the curTriNormal triple respelled as 'pNormals[pActor->walkmeshId].vx/.vy/.vz'
+//     (subscript instead of the offset-first cast): 84.40 / 1232 / 308 - retail's EXACT
+//     size and count for the first time with pNormals in place, but 202 differing lines;
+//     the cast spelling keeps retail's 'addu v1,v1,a0' operand order.
+// Still allocator/sched, not statement order: the hoisted mask constants land a1/a2
+// mirrored (retail a2 = 0xFFFCFFFF then a1 = 0xF007FFFF), the 0x12C RMW merges to one
+// load/store pair, and 'move t1,s0' is stolen into the script-loop block.
+// Preset settled again last round (Default -G0 85.56, cdk -G0 71.54). No permuter run:
+// the lane rule allows one only at 99% or better.
 /*
 void func_80080A74(int actorIndex) {
     ActorData* pActor;
     FieldActor* pFieldActor;
     VECTOR normals[4];
     SVECTOR points[4];
+    VECTOR* pNormals;
     s32 i;
     s16 tri;
 
@@ -322,17 +354,18 @@ void func_80080A74(int actorIndex) {
     pActor->walkmeshTriIds[1] = 0;
     pActor->walkmeshTriIds[0] = 0;
 
+    pNormals = normals;
     for (i = 0; i < g_FieldWalkmeshTriCount - 1; i++) {
         pFieldActor = (FieldActor*)(actorIndex * sizeof(FieldActor) + (u32)g_FieldActors);
         tri = func_8007B1C4((s16)pFieldActor->transformMatrix.t[0], (s16)pFieldActor->transformMatrix.t[2],
-                            i, &points[i], &normals[i]);
+                            i, &points[i], &pNormals[i]);
         pActor->walkmeshTriIds[i] = tri;
         if (tri != -1 && (u32)tri >= D_800AFB44[i]) {
             D_800AFB44[i] = 0;
-            normals[i].vx = 0;
+            pNormals[i].vx = 0;
             do {
-                normals[i].vy = 0;
-                normals[i].vz = 0;
+                pNormals[i].vy = 0;
+                pNormals[i].vz = 0;
             } while (0);
             points[i].vx = 0;
             points[i].vy = 0;
@@ -364,6 +397,8 @@ void func_80080A74(int actorIndex) {
     } while (0);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80080A74);
+
+
 
 
 
