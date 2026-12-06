@@ -105,6 +105,26 @@ SVEC2* SpriteNextVramSlot(SVEC2* pDest, s32 amount) {
 //    (parameter copy target a1 vs t0, pFrame a0 vs a1, the second division's v0/v1 mirror)
 //    follows. See levers.md a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register.
 // Round 681 re-measured: 97.95% / 244 bytes / 61 insns (retail's exact size, identical instruction multiset), body unchanged, still the best. No new spelling tried on purpose: levers.md a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register parks this function and rounds 468/469/470/640/660 closed the axes (operand order byte-identical, named u32 offset temp 240 bytes one insn short, chain local, base-inline two fresh sums 97.79, cdk). NEW this round: hop 2's sum does not even take the base in our body (addu a1,v0,v1, a FRESH a1) while hop 1 ties to the base, and retail ties BOTH to the offset pseudo - so the destination is the allocator's in both blocks, and 'tie it to the other operand' is not expressible; combined with the parameter copy (retail a1 with v0/v1 free, sibling func_8001F6B0 t1 with v0/v1/a1/a2 free) this unit's two originals disagree in both directions on preference. Next real step is the cc1 -da -dl local-alloc qty list, not another shape.
+// Round 725 re-measured live: 97.95% / 244 bytes / 61 insns = retail's EXACT size and instruction
+//    multiset, 38 differing lines, all register names. Residual unchanged and already parked by
+//    levers.md a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register: retail sums each
+//    hop in the DYING operand's register (addu v1,v1,v0 with v1 the just-loaded u16 offset, then
+//    addu v0,v0,v1) and contracts pFrames into pFrame (addu a0,v0,a0); this body puts hop 1's sum
+//    on the BASE (addu v0,v0,v1), hop 2's on a FRESH a1 and pFrame in a1 as well.
+//    NEW MEASURED THIS ROUND, preset closed for good on this function: gcc-2.7.2 -O3 97.95,
+//    gcc-2.7.2-cdk-psx -O2 97.95, gcc-2.7.2 -G0 97.95 - every variant byte-identical to the unit
+//    preset, so the hand-out is not a compiler-version, -O or -G question here.
+//    NEW OBSERVATION, and it is the useful one: this unit's TWO unmatched stubs diverge from retail
+//    in the SAME place - the parameter copy target. Retail copies the incoming a0 for func_8001F5BC
+//    to a1 and for func_8001F6B0 to t1; this cc1 puts BOTH copies in t0, because global_alloc hands
+//    the register retail gave the parameter (a1 / t1) to the pFrame chain (func_8001F5BC) or to the
+//    pCurRenderFramesData load (func_8001F6B0) instead. One cc1 property, two bodies, so it is the
+//    allocator stream and not a spelling of either function.
+//    NOT retried (already measured dead by rounds 468/469/470/640/660/681): operand order
+//    byte-identical, mem_addr cast on both chains 97.79, in-place pointer += 97.79, separate chain
+//    local 97.54, named u32 offset temp 94.84 / 240 / 60 insns (one SHORT, cannot link), base-inline
+//    two fresh sums 97.79, three permuter runs.
+// PARK 97.95% (244 bytes = retail's exact 61 insns; 38 differing lines; round 725).
 /*
 void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ) {
     u8* pFrame;
@@ -137,6 +157,8 @@ void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pO
     *pOutX = pFrame[2] * pSpriteData->scale / 0x1000;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F5BC);
+
+
 
 
 
@@ -242,6 +264,26 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F5BC);
 //    (retail 'lw a0,48(v1)' = the register the flags srl freed, ours 'lw v1,48(v1)'), and the
 //    whole 4-cycle follows - levers.md a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register.
 // Round 681 re-measured: 97.38% / 160 bytes / 40 insns (retail's exact size, identical instruction multiset), body unchanged, still the best. No new spelling tried on purpose: levers.md a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register already parks this function, and rounds 442/468/469/470/660 measured the axes (two-statement shift +- named pBase, block-scoped frames pointer, pCur pointer walk, statement order, cdk). NEW this round, closing source-level register preference as the explanation: retail hands the parameter copy t1 here with v0/v1/a1/a2 all free, while sibling func_8001F5BC gets a1 for the same copy with v0/v1 free, so this unit's two original bodies disagree in both directions and no ordering of the C produces both. Next real step is the cc1 -da -dl local-alloc qty list, not another shape.
+// Round 725 re-measured live: 97.38% / 160 bytes / 40 insns = retail's EXACT size and instruction
+//    multiset, 38 differing lines, all register names. Residual unchanged and already parked by
+//    levers.md a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register: retail keeps the
+//    pCurRenderFramesData load's dest in a0 (the register the flags word freed), i in t0 and the
+//    sll temp in v1; this body's load dest lands on the dying pBase register (lw v1,48(v1)), so
+//    pFrameData is v1, i takes a0 and the sll temp takes a2.
+//    NEW MEASURED THIS ROUND, one full scored run: dropping the pPackage local and writing
+//    tex = ((SpriteAnimPackage*)pSpriteData->pVramData)->tex; is BYTE-IDENTICAL (97.38 / 160 / 40,
+//    38 differing lines), so the pVramData load's block-local qty is not what pushes pFrameData off
+//    a0 - pPackage coalesced away either way.
+//    NEW OBSERVATION (shared with func_8001F5BC, see its note): both of this unit's unmatched stubs
+//    differ from retail at the parameter copy - retail copies the incoming a0 to t1 here and to a1
+//    in func_8001F5BC, this cc1 puts both copies in t0 because global_alloc gives the parameter's
+//    retail register to the pCurRenderFramesData load / the pFrame chain instead. One allocator
+//    property across two independent bodies, so it is the cc1 stream, not either function's C.
+//    NOT retried (rounds 442/468/469/470/660/681): two-statement shift 95.50 / 164, two-statement
+//    shift + named pBase 95.50 / 164, named pBase local byte-identical, block-scoped frames pointer
+//    byte-identical, pCur pointer walk 94.80 / 164 / 41, statement-order swaps 97.12 and 85.20,
+//    u32 i 97.38, cdk 97.12, two permuter runs.
+// PARK 97.38% (160 bytes = retail's exact 40 insns; 38 differing lines; round 725).
 /*
 void func_8001F6B0(SpriteData* pSpriteData) {
     SpriteFrameData* pFrameData;
@@ -274,6 +316,8 @@ void func_8001F6B0(SpriteData* pSpriteData) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F6B0);
+
+
 
 
 
