@@ -2524,6 +2524,10 @@ int FieldSetRangeByDelta(int* pCur, int* pNext, int n) {
 // against retail 0x28..0x48 (uniform +8, 12 accesses) with the frame itself, all ten saves at 0x58..0x7C and
 // both stack-arg reads at 0x90/0x94 already retail-exact. lever.py "frame stack prologue spill unreferenced
 // hole" re-run this round and its round-693 negative IS this unit, so the 0x50 hole stays unrequestable.
+// Lane r-r733-f4: NEW BEST 97.54% (1700 bytes / 425 insns; retail 1704 / 426 = ONE insn short), 209 differing lines - up from 95.77 / 213. The lever was the SIBLING func_8007CD80's proven four-local prologue group, applied here: read ALL FOUR halves (posX/movX/posZ/movZ) into locals before the first pRef store, not just the two pPos halves. That reproduces retail's contiguous 'lw a1,0(t0) / lw v1,0(t1) / lw a3,8(t0) / lw a0,8(t1)' and its position-first 'addu v1,a1,v1', and it cost nothing (same 1700 bytes). Keep the pRef->vz sum reading pPos->vz + pVec->vz INLINE: that is what keeps retail's two post-store reloads.
+// RESIDUAL (unchanged in kind, and all allocator): (1) the ONE missing instruction is retail's second entry copy 'move t1,a0' - retail copies BOTH params (t1 = pVec, t0 = pPos) so a0/a1 are free for load targets; here cc1 copies pPos only and keeps pVec in its home a0, so the four load targets are a2,v1,a3,a1 against retail's a1,v1,a3,a0 and the scratch register is t1 against retail's t2. (2) the five spill slots sit at 0x30..0x50 against retail 0x28..0x48: retail's reload-slot allocation starts at the TOP of the var area and its FIRST slot (0x50) is the unread hole, i.e. retail has one more reload-spill pseudo than this body, not one more live value (round 616 measured that). (3) the andi 3 / andi 7 mask lands on the nFlags side here and the flags side in retail - same instruction count, 4 lines, not source-controllable (both operand orders measured).
+// MEASURED AND DEAD THIS LANE on the 97.54 body, all byte-identical or worse: the dead 'u_long unusedFrame[2]' deleted (97.52 / 239 lines) or moved to LAST in the declaration list (byte-identical); 'nFlagMask = 0;' moved before 'pRef->vy = 0;' (byte-identical - the scheduler decides); the four prologue locals declared FIRST (byte-identical).
+// 
 /*
 int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pRef, int nMode) {
     FieldWalkmeshTriangleRecord* pTri;
@@ -2531,7 +2535,9 @@ int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     VECTOR normal;
     u_long unusedFrame[2];  // dead: stands in for retail's unread 0x50 var slot
     s32 posX;
+    s32 movX;
     s32 posZ;
+    s32 movZ;
     s32 nSavedTri;
     s32 nFlagMask;
     s32 nPos;
@@ -2552,9 +2558,11 @@ int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     }
 
     posX = pPos->vx;
+    movX = pVec->vx;
     posZ = pPos->vz;
-    pRef->vx = (posX + pVec->vx) >> 16;
-    nRef = (pRef->vx << 16) + ((posZ + pVec->vz) >> 16);
+    movZ = pVec->vz;
+    pRef->vx = (posX + movX) >> 16;
+    nRef = (pRef->vx << 16) + ((posZ + movZ) >> 16);
     pRef->vy = 0;
     pRef->vz = (pPos->vz + pVec->vz) >> 16;
     nPos = ((posX >> 16) << 16) + (posZ >> 16);
