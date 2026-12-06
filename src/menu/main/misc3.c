@@ -2806,6 +2806,21 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBD90);
 //     opportunity: retail RELOADS g_Menu on the loop back-edge (0x7BDC, after the
 //     strcmp), so the source has no 'Menu *pMenu = g_Menu;' local there and that
 //     spelling was not worth a run.
+// NEW THIS LANE (each measured, then reverted):
+// (5) 's32 ownCard' -> 3024 bytes / 756 insns, objdiff 88.73. The word stores at 0x4E0
+//     DO appear ('sw $0' / 'sw $7'), but the three call-site reads then take TWO
+//     instructions, 'lw $7,1248($sp)' plus 'andi $4,$7,0xFF' in the jal delay slot,
+//     never retail's single 'lbu $a0'. gcc narrows a load to lbu only when the memory
+//     reference is already QImode: cc1_probe with 'void h(int *p) { g(*p); }' and
+//     g(u_char) gives 'lbu $4,0($4)' under 2.6.0, 2.7.2 and cdk, so the narrowing
+//     exists - it just cannot fire for an int-typed variable. That leaves retail's
+//     'sw' store plus 'lbu' load on ONE slot as two variables sharing slot 0x4E0
+//     (a dead word one plus the byte ownCard), which no C spelling reproduces.
+// (6) PRESET SCREENED AND DEAD: under gcc-2.7.2-psx the unit's matched functions do
+//     not hold (MenuEnumerateCardSaveFiles 92.23, MenuLoadCardChunk 99.82,
+//     MenuHandleCardSlotInput 99.89, MenuBuildSaveTitleSlotNumber 99.89) and this body
+//     scores 89.35 there against 88.73 on 2.6.0, so the preset is not the answer.
+// PARKED 89.80% (best; re-measured this lane). Retail 3028 bytes / 757 insns; this body 3012 / 753.
 /*
 u_char func_801CC6D8(void) {
     char otherPath[0x40];
@@ -3156,6 +3171,8 @@ u_char func_801CC6D8(void) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CC6D8);
+
+
 
 
 
