@@ -408,13 +408,33 @@ void BattleSetSlotConditionActionValue(void) {
 // it so flow deletes it before local-alloc and the allocno is unchanged. Park stays CLOSED at the elem2
 // live-length axis: rounds 583/598 already read the quotients off -dl/-dg and both sides are pinned by
 // retail own 227-insn stream, so do not re-open this without a new idea about elem2 liveness.
+// ROUND 724: NEW BEST BODY (instruction-wise). objdiff reads 93.21% (912 bytes, retail-exact 0x390) but only 72 differing
+// lines against the round-609 body's 84, and objdiff fuzzy is non-monotone, so judge by the instruction diff: the first 72
+// instructions of this body are BYTE-IDENTICAL to retail and four of the five registers are retail's (elemAtk t1, elemDef t2,
+// hitB t0, mul a3, mul2 t3, weak t6). THE FIND: elemDef and elem2 are ONE SOURCE VARIABLE, not two. Retail gives elemDef t2 at
+// 26A28 and elem2 t2 at 26B1C, i.e. the same register reused across a death - ours had elemDef a0 / elem2 v1 because they were
+// two pseudos, and elem2's short high-priority allocno then won v1 and rotated the whole chain. Reusing one u8 for both
+// assignments (elemDef = (pair & 0xF00) >> 8 in each arm, then elemDef << 8 for mask) deletes the elem2 allocno and the
+// rotation collapses: 93.85 -> 93.21 only because objdiff weights the three remaining regions differently.
+// Residual after the find, three regions and one tie:
+// 1. ONE extra 'andi v0,t1,0xff' after 'move t1,v1' (elemAtk = pair, QI = HI truncation). Retail's elemAtk is never truncated
+//    after the move, yet retail DOES truncate it for the ==0 test and again for the switch, so retail's elemAtk is not QI at
+//    the and. Measured this round: elemAtk u16 with an explicit '& 0xFF' at the ==0 test and at the switch (the only
+//    spelling that reproduces both retail andis) is 89.61 / 932 bytes / 232 insns - rejected, gcc keeps the whole variable
+//    HImode and pays sll/srl elsewhere; elemAtk u16 with plain tests loses retail's two andis (not measured, superseded).
+// 2. m's home: retail copies it into v1 (pair's dead home) and lets the andi use v1 as scratch, ours copies it into a0 and the
+//    andi clobbers v0. Giving m pair's role (one 'pair' variable reused as m) is 92.73 / 916 / 228 - rejected, wrong size.
+// 3. the switch comparison tail: retail emits 'bne' where we emit 'beq' for case 8 and orders the 0x400/0x800/0x100 andis
+//    differently; source case order is byte-identical (round 609) so this is downstream of the two regions above.
+// STILL CLOSED: everything in the earlier notes below (9 permuter runs NONE, block barriers, case order, widths).
+// NEXT IDEA for whoever lands here: with elemDef/elem2 now one variable, re-run the permuter from THIS body - the allocno
+// landscape is different from the one the nine earlier runs explored.
 /*
 void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     u8 bitAtk;
     u8 bitDef;
     u8 elemAtk;
     u8 elemDef;
-    u8 elem2;
     u8 weak = 0;
     u8 hitA = 0;
     u8 hitB;
@@ -460,17 +480,17 @@ void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     hitB = 0;
     if (bitAtk == 0) {
         m = g_BattleTargetSlotEntry->activeEffectFlags7 | g_BattleTargetSlotEntry->accessoryEffectFlags7;
-        elem2 = (m & 0xF00) >> 8;
+        elemDef = (m & 0xF00) >> 8;
         hitB = (m >> 1) & 1;
     } else {
         m = ((BattleSlotState *)g_BattleCurSlotState)->activeEffectFlags3 |
             ((BattleSlotState *)g_BattleCurSlotState)->accessoryEffectFlags3;
-        elem2 = (m & 0xF00) >> 8;
+        elemDef = (m & 0xF00) >> 8;
         if (m & 2) {
             hitB = 1;
         }
     }
-    if (elemAtk & elem2) {
+    if (elemAtk & elemDef) {
         if (weak) {
             mul -= 3;
             if (m & 4) {
@@ -481,7 +501,7 @@ void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
             }
         }
     }
-    if (elemAtk & elem2) {
+    if (elemAtk & elemDef) {
         if (hitB) {
             mul -= 3;
             if (m & 4) {
@@ -492,7 +512,7 @@ void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
             }
         }
     }
-    mask = elem2 << 8;
+    mask = elemDef << 8;
     switch (elemAtk) {
     case 1:
         if (mask & 0x200) {
@@ -529,9 +549,10 @@ void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     if (g_BattleTargetSlotEntry->accessoryEffectFlags5 & 0x10) {
         *pB += *pB / 5;
     }
-}
-*/
+}*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc18", func_80096494);
+
+
 
 
 
