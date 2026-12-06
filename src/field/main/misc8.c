@@ -3096,6 +3096,10 @@ extern const char D_8006FC74[]; // "ERROR ID0 ACT=%d\n"
 // (d) prologue: our 'move s1,a3' is at entry, retail's is in the 'bne s6,a1' delay slot at 0x80084AB4 (0 net bytes).
 // Preset unchanged (screened R432/R553, re-checked: Default is the unit's; this function alone 2.6.0 93.29, cdk 93.99, -O3 90.1, and 2.6.0 drops seven matched unit functions). No permuter run: below 99%. Residuals (1)/(d) of the R570/R630 notes stay closed - do not redo them.
 // R695 re-measured live: 92.88% (2684 bytes / 671 insns vs retail 2700 / 676, 333 differing lines, was 335). One REAL fix landed: the finishWalk copy's mask was ~0x40001000, retail is 0xFFBFEFFF = ~0x401000 (same mask as the other copy at the top of the function); that line now matches. Remaining residual is NOT missing code - an opcode census of the two objects shows ours spends +2 insns on the posY load (retail lh a2,0x38(s1); ours lhu + sll + sra) and +2 lui on g_FieldWalkmesh* addresses, and is 7 nops short (retail pads load-delay slots we fill), which is where the whole -5 comes from. Residuals unchanged from R686: (a) bubble-sort caller-saved registers, (b) the g_FieldWalkmeshTriCount la-form at 0x80084D28/0x8008..., (d) prologue move s1,a3 placement. No permuter run: below 99%. Preset screened R432/R553, this function alone 2.6.0 93.29, cdk 93.99.
+// PARKED R721 92.88% (2684 bytes / 671 insns vs retail 2700 / 676, 333 differing lines) - unchanged after unpark+re-measure, so the R695 note is accurate.
+// NEW THIS ROUND, and it corrects a claim three older notes repeat: the posY preheader is NOT unreachable-with-a-local. Declaring 'posY' as 's32' (not 's16') makes cc1 emit retail's single 'lh $7,0x26($17)' instead of 'lhu + sll 16 + sra 16', i.e. -2 insns exactly as R695 predicted, 671 -> 669. It scores 92.78 / 2676 though, LOWER than 92.88 / 2684: the byte deficit against retail grows from -16 to -24 because the two removed insns were improving the alignment elsewhere, and the remaining gap is nop counts, not code. The s16 form is parked because it measures higher; if a later agent closes the nop gap (retail pads 7 load-delay slots this compile fills) the s32 form is the honest spelling and should be re-tested with it.
+// So the old 'any assignment to a local costs lhu+sll+sra' line is only true for an s16 destination: the 16-bit local is loaded in HImode (lhu) and sign-extended at each use; an s32 destination lets the extendhisi2 pattern become 'lh'. Measured, one run each.
+// Residuals otherwise unchanged from R686/R695: (a) bubble-sort caller-saved registers; (b) the g_FieldWalkmeshTriCount la-form; (d) prologue 'move s1,a3' placement; and the deficit is 7 nops retail has that this compile fills with useful instructions. No permuter run (below 99%). Preset screened R432/R553: Default is the unit's; this function alone 2.6.0 93.29, cdk 93.99, -O3 90.1, -G0 no change.
 /*
 s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 arg4) {
     SpriteData* pSprite;
@@ -3359,6 +3363,8 @@ finishWalk:
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80084A40);
+
+
 
 
 
