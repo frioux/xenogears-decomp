@@ -1780,6 +1780,19 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B5D0);
  * is retail's and the body is permuter-parsable, but gcc coalesces both locals into
  * the read temps: 97.46 / 728 bytes / 182 insns, eight bytes short, so it cannot
  * link. No new best; the three rows are unchanged and stay the two named ceilings.
+ *
+ * ROUND 722 (family-leader lane, this clone) confirmed the twinship and re-measured
+ * the body below LIVE against THIS stub (previously every number above was taken on
+ * func_8002B2F0): 97.47 / 736 bytes / 184 insns, and after stripping the address
+ * column the two stubs' .s differ only in glabel/.size and the branch targets, so
+ * twin_for's 1.000 is exact. The three rows are the same three (loop head
+ * `addiu v1,v0,1` before the `move s2,v0`; `li a1,0x200` instead of `li v0,0x1` in
+ * the beq slot; `sll a0,s2,0xb` after the write-pointer load instead of after
+ * `lhu a2`). No new spelling was measured: rounds 403/418/431/551/591/592/633/702
+ * already took six spelling families to only two reachable RTLs, and the copy's
+ * existence is explained by the index being live in $s2 across the CdGetSector and
+ * CdPosToInt calls while local_alloc will not load straight into it here. The park
+ * is accurate for both stubs; the family stays closed.
  */
 
 
