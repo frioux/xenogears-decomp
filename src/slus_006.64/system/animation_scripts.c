@@ -503,6 +503,22 @@ void SpriteSetAnimFile(SpriteData* pSprite, SpriteAnimPackageFileHeader* pAnimPa
 // The residual is unchanged and is the two per-arm copies (retail keeps index, group AND the arm
 // offset in three registers: `move a3,v0; move a0,v0`; our compile coalesces offset into index
 // because offset == index until the >= arm reassigns one of them).
+// ROUND 719 (redo): re-measured the round-637 body at 76.16% (672 / 168; retail 688 / 172), then a new
+// BEST 77.08% (668 / 167) with ONE edit: in case 0 the frame word is loaded BEFORE the field_0x5C
+// store (frameOffset = *(u16*)(pAnimation + 4); then field_0x5C = pAnimation + 6;). That fills
+// retail's lhu delay slot and deletes our one extra `nop` (672 -> 668), and retail's own order shows
+// the load really precedes the +6 store in the source. Two compositions of the old notes, each measured
+// this round on its own and both worse than 77.08:
+//  (ee) (cc)+(u) TOGETHER, which is the shape that should break the entry deadlock (parameter written in
+//       place so `index` cannot be copy-propagated into it, arms reading index): 76.50 / 664 / 166 -
+//       gcc still lands the parity chain in $v0 and frees $a1 for index, exactly as (u) alone did.
+//  (ff) (cc) alone on top of the case-0 reorder (arms read (s16)index, parameter untouched): 76.50 / 664 /
+//       166 - byte-identical to (ee), so the two spellings are the same object; the entry copy is lost.
+//  (gg) preset screen: cdk -O3 -G8 scores the same 76.16 on the pre-reorder body (never measured before),
+//       so the residual is not the unit's -O level either.
+// The residual after the reorder is the same 5 instructions: retail's entry copy into $a3 (with its parity
+// chain running in place in $a1), its two per-arm copies (move a3,v0 / move a0,v0) and case 0's
+// move v1,a2 - four places where retail keeps a second live copy of a value our allocator coalesces.
 /*
 void func_800223B0(SpriteData* pSpriteData, s32 animId) {
     s32 prevGroup;
@@ -543,8 +559,8 @@ void func_800223B0(SpriteData* pSpriteData, s32 animId) {
         }
         pAnimation = pSpriteData->pCurAnimation;
         pSpriteData->flags_0xA8 &= 0xFFF1FFFF;
-        pSpriteData->field_0x5C = (u32)(pAnimation + 6);
         frameOffset = *(u16*)(pAnimation + 4);
+        pSpriteData->field_0x5C = (u32)(pAnimation + 6);
         pSpriteData->field_0x54 = (u32)(pAnimation + 4) + frameOffset;
         break;
     case 1:
@@ -603,6 +619,8 @@ void func_800223B0(SpriteData* pSpriteData, s32 animId) {
     *(u32*)((u8*)pSpriteData + 0x3C) = field0x3C;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/animation_scripts", func_800223B0);
+
+
 
 
 
