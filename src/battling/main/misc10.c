@@ -2128,6 +2128,11 @@ extern u8 D_80092864;
 //   MEASURED THIS ROUND, do not repeat: the head group's six &D_80095698[4] accesses (setlen, code, SetXY0/UV0/XY1, clut) spelled off a pTpl = &D_80095698[4] local declared before them (the &D[4] quantity retail keeps live
 //   in s2 from the second LoadImage slot) is BYTE-IDENTICAL to the body below - 87.13 / 1344 / 336 - gcc folds the local back into absolute subscripts, so that base cannot be pinned from the source either.
 // ROUND 713 (park lane): un-parked and re-measured live at 87.13% / 1344 bytes / 336 insns (retail 1348/337); the ROUND 700 body is still the best. NEW EVIDENCE: retail's D[6] xy0 store is a HALFWORD (0x86B10 'sh v0,%lo(D_80095790)'), i.e. the source is 'D_80095698[6].x0 = 0x123;' and leaves y0 at the copied 9 - the Misc10SetXY0 word store in the body below writes y0=0, which retail never does. Measured: the faithful halfword spelling is 86.82% / 1344 / 336 (gcc materialises 'la $16,D_80095698+248' and stores 'sh $2,0($16)' where retail uses the $at absolute form, and the extra s0 live range rotates the map). So the best-scoring body is semantically wrong on one field and a future round should start from the halfword spelling. Also measured, do not repeat: pBase = &D_80095698[0] used for the two group-1 call args and the three head copies as pBase[5]=pBase[4] / [6]=[5] / [7]=[6] (field stores left as subscripts) is 87.23% / 1332 bytes / 333 insns - four instructions SHORT (every base folds into an addiu off the live &D[0] register, t0=s1+240 / a2=s1+280 forms appear, but each lui/addiu pair that retail re-forms is lost).
+// ROUND 722 (park lane): un-parked and re-measured the body below live at 87.13% / 1344 bytes / 336 insns (retail 1348 / 337, 229 differing lines) - round 700 is still the best body and every number above holds. NEW EVIDENCE this lane, read off the retail .s ($s2 tracker), and it accounts for the missing instruction exactly:
+//   retail's copy group forms /D[4] (copy 1's SOURCE) in the SECOND LoadImage delay slot of the first group (addiu s2,s1,0xA0) and /D[6] (copy 2's DEST) as ONE 'addiu t0,s1,240' off the still-live array base, and fills the SECOND group's LoadImage delay slot with 'addiu s2,s0,-0xA0' (= /D[8] off /D[12]). Our body has NONE of those three: it forms /D[4] inside the copy block (addiu v1,s1,160), /D[6] absolutely (lui+addiu, so 2 insns where retail spends 1), and leaves the second group's LoadImage slot a nop. All three are one cause: our body has no /D[4]-valued pseudo live before the first copy group, so reorg fills the FIRST group's LoadImage slot with the /D[8] base instead (s3 = s1+320) and the second slot stays empty.
+//   Corollary that closes the 'retail folds nothing' question: retail keeps /D[6] in s2 (lui/addiu at 0x86AFC) yet its D[6].x0 store 5 insns later is still 'sh $2,%lo(D_80095790)' through $at. A base-relative value (base+240) does NOT cse the absolute store address symbol+248, while a symbol-derived one (the element subscript we write) does - which is why every pointer-local spelling above trades the register map for instructions. So the tail's bases really are cse substitutions off the array base, not C pointer locals, and no C spelling reaches them.
+//   Verified in the same pass: all 40 retail field stores land on POLY_FT4 fields (tag.len +3, code +7, xy0 +8 word, u0/v0 +0xC halfword, clut +0xE halfword, xy1 +0x10 word), so the types and the Misc10Set* helpers are right; the one semantic gap is the round-713 one below (retail's D[6].x0 store is a halfword, the best body writes the xy0 word).
+//   Do not re-measure these: pTpl for the head group's six accesses, one-use pTpl as copy-1 source, pSrc+pBar, pBar as XY1's arg, pBase for group-1 + head copies - all in the notes above, all byte-identical to this body or worse.
 /*
 void func_800868E0(Misc10TextureArchive* pArchive) {
     TIM_IMAGE tim;
@@ -2199,6 +2204,8 @@ void func_800868E0(Misc10TextureArchive* pArchive) {
     LoadImage(&rect, (u_long*)D_80091814);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800868E0);
+
+
 
 
 
