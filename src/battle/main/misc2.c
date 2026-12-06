@@ -842,6 +842,21 @@ void BattleAddPrimAndRenderObject(void) {
 // question); '(POLY_FT4 *)pBuffer + g_BattlePrimStartIndex' (realistic 40-byte-stride spelling) is 98.05 but emits
 // 'addu a0,s2,a0' base-first, so the (s32) offset-first sum is what retail's operand order needs (levers.md addu lever).
 // Still open: a spelling that puts the add after the load without splitting chain and add into two statements.
+// Round r719-b2 (redo lane): re-measured the r678 body live - 98.05% / 352 bytes / 88 insns, 9 differing lines,
+// nothing stale. Two things closed this lane. (1) A SINGLE BattleSetPolyFT4RectH13 call placed AFTER the if/else (with
+// x/y/dx/flags/pPrim as shared locals) measures 78.02% / 332 / 83: it does give the one shared andi the park needs, but
+// the per-arm sw to the 0x10(sp) argument slot then moves into the merged tail, so retail's two calls are confirmed.
+// (2) THE MERGED TAIL IS REACHABLE: giving the SIXTH argument a shared u8 dx local ('..., dx = g_BattleTextSlotFlags[off]')
+// measures 88.28% / 348 bytes / 87 insns = RETAIL'S EXACT SIZE AND COUNT, with the andi/jal/sw tail merged and arm A's
+// j slot holding 'addu a0,a0,s2' exactly as retail. The whole residual is then ONE thing: cc1 2.6.0 emits BOTH volatile
+// g_BattleTextSlotFlags loads adjacent at the TOP of each arm (arg2's then arg6's) because a volatile MEM argument is
+// precomputed left-to-right before the other arguments, where retail has arg2's load early and arg6's load AFTER the
+// prim-index mulchain and just before the j slot. So the cross-jump merge extent is downstream of the arg6 LOAD POSITION,
+// not of the truncation: fix the load position and the 87-insn body closes. Tried this lane on the 88.28 body, none moved
+// the load: the pointer as a POLY_FT4 *pPrim local assigned in each arm (88.28, identical), the pointer and dx as
+// statements in arm order x/pPrim/dx (88.28, identical - single-use locals fold back into the arg list, so their
+// lw/mulchain/addu rejoin arg1 and still land after the precomputed load). Two calls is confirmed, so one call plus
+// per-arm stores is not the answer. try_flags not re-run: round r699 measured 2.7.2 = 86.97 and cdk = 66.40.
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_8007500C);
 
 /* 98.05% / 352 bytes / 88 insns (retail 348 / 87), 9 differing lines.
@@ -875,6 +890,7 @@ again:
     if (i < 8) goto again;
 }
 */
+
 
 
 
