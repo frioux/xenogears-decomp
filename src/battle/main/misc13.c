@@ -544,11 +544,36 @@ extern s32 BattleUpdateFrame(void);
 //   index sum is ready before the branch and fills the slot), not a source one.
 //   Everything in the round-685/694/705 notes stands (arm order 0/5/7/8, 2, 1/9, 3, 10, 11; 'continue' for
 //   1/9/3/default; the 0x8000 RMW's lui a0/addiu a0 split; ~40 reloc-name-only rows; not a preset question).
+// PARKED 94.96% (1196 bytes / 299 insns = retail's EXACT size and count). Round 731 lane, from the round-722 92.69/1192/298 body, TWO measured edits:
+//   1. the switch selector: 'pIds = g_BattleActorCommandIds + ofs;' assigned INSIDE the loop right before the
+//      switch, switch on 'pIds[i]' -> buys retail's 5-insn selector exactly (lui v0 / addiu v0 / addu v0,s8,v0 /
+//      addu v0,v0,i / lbu v1,0(v0) / nop) where the old 'g_BattleActorCommandIds[ofs + i]' folded the index sum
+//      into the early-out beqz delay slot (4 insns). 92.69/1192/298 -> 93.70/1200/300 (now ONE OVER).
+//   2. the 0x8000 early-out RMW through an array extern with an asm label, declared beside the scalar:
+//      extern u16 g_BattleSlotFlag8000MaskWord[] __asm__("g_BattleSlotFlag8000Mask");
+//      ... g_BattleSlotFlag8000MaskWord[0] |= BattleSlotBitMask(i);
+//      That keeps the address pseudo alive so gcc materialises it ONCE in a0 and reuses it: lui a0 / addiu a0 /
+//      lhu v1,0(a0) / or / j / sh v1,0(a0) - retail's exact shape, with the sh in the j delay slot - where the
+//      scalar spelling gave the two-macro form (lui v1+lhu v1 then lui at+sh) and an extra instruction.
+//      -1 -> 94.96 / 1196 / 299. Both spellings were required; either alone is one insn the wrong side.
+//   Measured DEAD on this body (byte-identical to the macro form): 'u16 *pMask = &g_BattleSlotFlag8000Mask;' with
+//   '*pMask |= BattleSlotBitMask(i)', and the two-statement form 'v = BattleSlotBitMask(i); pMask = &...;
+//   *pMask = *pMask | v;' (gcc rematerialises a scalar's address per use); swapping the declaration order of the
+//   's32 i' / 's16 *pRow' locals.
+//   REMAINING RESIDUAL: (a) the callee-saved MIRROR i<->pRow (retail i=$s2, pRow=$s3, this body the other way,
+//   so every use, the prologue save order and the latch increment order differ: retail 'addiu s3,s3,2 /
+//   addiu s6,s6,368 / addiu s4,s4,368 / addiu s0,s0,368 / addiu s2,s2,1', ours 's4 first'); same ref set on both
+//   sides, so it is the local_alloc tie the levers describe - no spelling found this round; (b) ~40 reloc-name
+//   rows (jtbl_80070250 vs .rodata, g_BattleSlotEntriesBase vs D_800CCD36/38/C4/EC/F0/08 - zero bytes, SECOND
+//   EXCEPTION). Every arm is now instruction-identical to retail's.
+//   Everything in the round-685/694/705/722 notes stands except their 'the reload cannot be had' and 'the selector
+//   is a reorg fact' claims, which the two edits above falsify.
+/*
 void func_80085618(u8 arg0) {
     s32 i;
+    s16 *pRow;
     u16 v;
     u32 u;
-    s16 *pRow;
     u16 *pRows;
     u16 *pMeter;
     u8 *pRec;
@@ -655,7 +680,9 @@ void func_80085618(u8 arg0) {
         }
         g_BattleCommandQueue[i + 0x2EB] = 1;
     }
-}
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
+
 
 
 
