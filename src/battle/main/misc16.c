@@ -478,6 +478,26 @@ extern u8 *D_800C3000[];
 // the for-clause increment is the only C form that keeps `continue` semantics, and cc1 picked the
 // head.
 // MEASURED THIS ROUND, worse (do not redo): the tpage store through `*pPrimStart` (above).
+// ROUND 713 (redo lane) re-measured both end states of the round-684 result and PARKED THE
+// EXACT-SIZE ONE: with the b0 store re-formed (`(j + g_BattlePrimStartIndex)`, the body below) the
+// body is 94.47% / 1692 bytes / 423 insns / 156 differing lines - retail's exact size, so it is the
+// only variant of this function that can LINK if a lane ever closes it, and it also scores above the
+// 94.35 / 1688 / 422 body round 684 parked (which is the same body plus the b0 read through
+// `*pPrimStart`, and is 4 bytes short). The trade is the round-684 callee-saved flip: the re-formed
+// b0 leaves `lw a2,0(s5)` = &listIndex against retail's s6 while the symbol address sits in s6
+// (retail s5), which is the 156-vs-143 differing-line difference, and the b0 edit buys 13 lines by
+// spending the 4 bytes. Both are the SAME residual, so a lane that fixes the arm-A increment copy
+// should apply the b0 edit on top and re-measure.
+// ROUND 713 accounted the size trade, which the note above left as "one placement choice": retail
+// carries TWO `addiu s4,s4,4` (arm A's, moved into the `j .L8008DB88` delay slot, and the shared
+// `.L8008DB84` that arm B falls into and `continue` targets) and this body carries ONE
+// `addiu s4,s4,8`, so the exact-size body is short one increment copy and long one `lui/lw`
+// re-form at the tpage site (`lw v0,0(s5)` in retail, which reuses the address it already has in a
+// register after the b0 store). Getting both right at once is what no spelling so far does: the
+// for-clause increment is one instruction the loop.c latch emits once, and a `while (cmd != 0xFFFF)`
+// with the increment at the body's end moves it AFTER the cmd load and breaks `continue`'s target.
+// NOT re-tried (already measured worse/equal above): tpage through `*pPrimStart`, u16-view record
+// indexing, `r += 4` index scaling, the wrapper-test/`first` variants, the do/while rewrite.
 /*
 s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
     u16 listIndex[2];
@@ -547,7 +567,7 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
                         ((POLY_FT4 *)((j + g_BattlePrimStartIndex) * sizeof(POLY_FT4) +
                                       (listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
                                        g_BattleGraphicsWork)))->g0 = level;
-                        ((POLY_FT4 *)((*pPrimStart + j) * sizeof(POLY_FT4) +
+                        ((POLY_FT4 *)((j + g_BattlePrimStartIndex) * sizeof(POLY_FT4) +
                                       (listIndex[i] * BATTLE_TILE_PRIM_LIST_STRIDE + BATTLE_TILE_PRIM_LIST_BASE +
                                        g_BattleGraphicsWork)))->b0 = level;
                         ((POLY_FT4 *)((j + g_BattlePrimStartIndex) * sizeof(POLY_FT4) +
@@ -577,6 +597,7 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
 }
 */
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008D598);
+
 
 
 
