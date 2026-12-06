@@ -239,6 +239,17 @@ void BattleExpandSlotRects(void) {
 // Measured dead earlier and still standing: s32/u8 count locals, statement and declaration order,
 // -O1/-O3/-G0, the 2.6.0/2.7.2/2.7.2-cdk grid, schedulers explicitly enabled and disabled, and
 // every scalar parm spelling loads at BB_HEAD (assign_parms, not a schedule).
+// ROUND 739 re-measure: 89.25% again, retail's EXACT 452 bytes / 113 insns (retail 114),
+// 21 differing lines = the entry block only, first run under the unit's gcc-2.6.0, body unchanged
+// since round 446. One NEW spelling measured this round and dead: a WORD bound local
+// ('s32 n; ... n = arg4; for (offset = arg3; i < n; i++)') is 88.84% / 456 bytes / 114 insns - it
+// loads 'lbu v1,96(sp)' then 'andi s2,v1,0xff' and 'blez', i.e. exactly the extra 4 bytes the
+// 'u8 count; count = arg4;' local cost in round 446, so widening the copy does not defer the load
+// either. Every note below stands: the residual is assign_parms' eager BB_HEAD load of the narrow
+// 5th (stack) parameter, which is why retail's lui/lw g_BattleDisplayState hoists above the frame
+// adjust and its a2/a3 copies land in the beqz delay slot / after the branch. Round 718 proved the
+// only reachable route (a 4-byte BLKmode aggregate parameter) costs both matched callers their
+// 'ori v0,zero,0xE' + 'sw v0,0x10(sp)', so this is a SIGNATURE CONFLICT: park, keep the scalar.
 /*
 void func_8008FC1C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u8 arg4) {
     s32 i;
@@ -262,6 +273,8 @@ void func_8008FC1C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u8 arg4) {
     g_BattleDisplayState->menuColumnPending = 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8008FC1C);
+
+
 
 
 
