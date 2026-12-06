@@ -496,6 +496,31 @@ s32 GfxProjectQuadBanks(Temp2RenderBlock* pBlock, SVECTOR* pFrom, SVECTOR* pTo,
 // re-measured under u16 width is 95.67 / 1088 / 272: it does move width to retail's a0 (and gives
 // srl a0 in the clamp arm) but drops both the clamp copy AND retail's move v1,a3, so it is two
 // instructions short. Everything in the earlier notes still stands.
+//
+// ROUND 727 (this lane) - the clamp arm's TWO-STATEMENT spelling buys retail's width home:
+//     width = (u16)pBlock->unk328;
+//     width -= col;
+// instead of the one-statement `width = (u16)pBlock->unk328 - col;` measures 95.87% / 1092 / 273
+// (from 95.78 / 1092 / 273) and drops the differing rows 105 -> 97. width now lives in retail's
+// $a0 (the one-statement form homes it in $a2) and the store block's `width + u` sum is retail's
+// `move v1,a3` widening plus the sum in $v0 against retail's $a0 - i.e. the whole `home` half of
+// the residual above is closed by the split statement. WHAT IS LEFT IS ONE LOAD REGISTER: retail
+//     lhu v0,808(s1) / nop / subu v0,v0,s3 / move a0,v0 / sll v0,a0,16
+// keeps the field load in its own $v0 and subtracts in place (exactly the shape the non-clamp
+// arm's `0x100 - u` gets), while this body folds the load into width's home (lhu a0,808(s1) /
+// subu a0,a0,s3) and therefore saves the copy. MEASURED DEAD THIS LANE (do not repeat): a
+// `do { } while (0);` between the two statements is byte-identical (95.87 / 1092 / 273 - gcc
+// deletes it), and routing the load through the already-declared `remainder`
+// (`remainder = (u16)pBlock->unk328; width = remainder - col;`) is 95.74 / 1092 / 273 at 107 rows.
+// A separate `u16 limit16` local for the load (`limit16 = (u16)pBlock->unk328; width = limit16 -
+// col;`) DOES put the load in its own $v0 - retail's `lhu v0` - but the extra allocno drops width
+// straight back to $a2: 95.78 / 1092 / 273 at 108 rows. Adding `width = limit16;` between them to
+// force the HI copy is folded by copy propagation (byte-identical to the cell above).
+// -dg on the 95.87 body: pseudo 86 = width, 16 refs / 40 insns (4*16/40 = 1.6), 5th in the order,
+// `86 in 4` ($a0); height is `87 in 6` ($a2). On the one-statement body width is 12 refs / 39
+// insns (0.92), 10th, `86 in 6`. So the remaining lever is one that keeps width's 16 refs AND
+// separates the load's HI def from width's home - the two halves cannot be had together in this
+// body, since width only outranks height for $a0 while the load's def IS width.
 /*
 void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
                    u_long* pOT, s32 bank) {
@@ -544,7 +569,8 @@ void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
         u = (col + uOffset) & ((0x100 >> pBlock->unk338) - 1);
         width = 0x100 - u;
         if (pBlock->unk328 < col16 + (s16)width) {
-            width = (u16)pBlock->unk328 - col;
+            width = (u16)pBlock->unk328;
+            width -= col;
         }
         remainder = ((s16)width << 8) / (span + 0x100);
         height = remainder;
@@ -585,7 +611,6 @@ void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_r1", func_800278F8);
-
 
 
 
