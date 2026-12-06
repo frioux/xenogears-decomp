@@ -1456,6 +1456,25 @@ typedef struct {
 // the twin body) plus the round-593 arg-home-slot appendix for the a0,a2,a3,a1 vs a0..a3 stores,
 // both already closed by measurement. Below 99%, so no permuter run per the brief; the twin
 // func_800A0838 ran one on this identical body in R666 and both candidates were dead code.
+// R734 (lib_gear park lane): re-measured live, NEW BEST 98.53% / 4876 bytes / 1218 insns against retail's
+// 4888 / 1222, 668 differing lines (the R666/R697 parked body read 98.25 / 4888 / 683). The gain is the
+// R602 literal-path fix restored: 'value = low | (delta << 8); pJoint->rotation.vX = value;' through a
+// shared 's32 value;' makes all three rotation literal sites emit retail's 'lb 0x2(v1)' + 'sll v0,v0,0x8'
+// instead of 'lbu' + 'sll 24' + 'sra 16' - a s16 destination lets cc1 load the high byte unsigned.
+// New on the R666 body, so nobody retries it: '*(s8*)&pCursor[1]' and '*(s8*)(pCursor + 1)' both fold
+// back to lbu+sll24+sra16 at those three sites (byte-identical, 98.25), so the 32-bit intermediate is
+// what the spelling needs, not a signed load; the translation channel always matched because its
+// destination (LVEC3) is 32-bit.
+// The cost is 12 bytes: this body is 3 instructions SHORT of retail, and the diff names the deficit
+// exactly - only THREE '-move s6,s0' rows remain (retail copies pObject into $s6 at three arm exits
+// whose 'j' delay slots our body fills with the next arm's first operation). 1218 + 3 = retail's 1222.
+// Residual is therefore three named constructs, all closed by measurement in the notes below:
+// (1) those three copies (one allocator hand-out; R521 per-channel pointer locals 95.46, R582 re-reading
+// the field 2 insns per channel, R697 the compiled .s read), (2) incoming arg home slots landing
+// a0,a2,a3,a1 against retail's a0,a1,a2,a3, (3) frame 0xB0 against retail's 0xB8 with the same saves.
+// Parked at 98.53 rather than R666's exact-size 98.25 (4888) because it scores higher AND its only
+// remaining size delta is the named one; a round that wants a linkable-size body instead can restore
+// that variant from git. Below 99%, so no permuter run per the brief.
 /*
 s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
     s32 result;
@@ -1481,6 +1500,7 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
     s32 moveY;
     s32 moveZ;
     s16 turnAngle;
+    s32 value;
 
     result = 0;
     numChildren = pSkeleton->numChildren;
@@ -1523,8 +1543,9 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
                         pObject->value.step.pCursor++;
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
-                        delta = pCursor[1];
-                        pJoint->rotation.vx = low | (delta << 8);
+                        delta = *(s8*)(pCursor + 1);
+                        value = low | (delta << 8);
+                        pJoint->rotation.vx = value;
                     }
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
@@ -1536,8 +1557,9 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
                         pObject->value.step.pCursor++;
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
-                        delta = pCursor[1];
-                        pJoint->rotation.vy = low | (delta << 8);
+                        delta = *(s8*)(pCursor + 1);
+                        value = low | (delta << 8);
+                        pJoint->rotation.vy = value;
                     }
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
@@ -1549,8 +1571,9 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
                         pObject->value.step.pCursor++;
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
-                        delta = pCursor[1];
-                        pJoint->rotation.vz = low | (delta << 8);
+                        delta = *(s8*)(pCursor + 1);
+                        value = low | (delta << 8);
+                        pJoint->rotation.vz = value;
                     }
                 }
                 break;
@@ -1945,6 +1968,8 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
     return result;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DDBF8);
+
+
 
 
 
