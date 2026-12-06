@@ -903,8 +903,8 @@ void SystemStringSetCurrentData(SystemString* pString, void* pData) {
 // stringRef may really be s16 - ours loads lhu, so it is declared u16 here), and the 8-byte
 // frame gap (0x48 vs 0x40, dead slot at 0x20..0x27, no instruction touches it).
 // Preset re-screened on this body by rounds 682/702: cdk 84.55, 2.6.0 88.68, -O3 82.91.
-/*
 void func_80033DF0(SystemString* pString) {
+    u_long scratch[2];
     s32 count;
     u16 index;
     u16 firstByte;
@@ -1168,8 +1168,8 @@ void func_80033DF0(SystemString* pString) {
             pString->pChars[pString->charIndex].rowWidth = pString->lineWidth;
         }
     }
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80033DF0);
+}
+
 
 
 
