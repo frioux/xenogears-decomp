@@ -923,7 +923,6 @@ void SystemStringSetCurrentData(SystemString* pString, void* pData) {
 //      goto) measures 91.25 / 2080 / 520 - gcc does not merge those bodies, so retail's source
 //      did not duplicate them either.
 //  (3) tried and dead this round: reordering 'case 0xA' to the end of the switch (92.49 / 201).
-/*
 void func_80033DF0(SystemString* pString) {
     u_long scratch[2];
     s32 count;
@@ -1139,10 +1138,11 @@ void func_80033DF0(SystemString* pString) {
                 pString->charDelay = index;
                 return;
             case 0xF: // render the string a button's name comes from
-                index = g_ControllerButtonMappings[((u8*)pString->pCur)[2]];
-                count++;
+                index = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 2;
-                SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[0x31], index));
+                count++;
+                SystemStringSetCurrentData(pString,
+                                           GetStringEntry(g_SystemDataEntries->entries[0x31], g_ControllerButtonMappings[index]));
                 break;
             }
         } else if (opcode == 0x2) {
@@ -1189,8 +1189,8 @@ void func_80033DF0(SystemString* pString) {
             pString->pChars[pString->charIndex].rowWidth = pString->lineWidth;
         }
     }
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80033DF0);
+}
+
 
 
 
