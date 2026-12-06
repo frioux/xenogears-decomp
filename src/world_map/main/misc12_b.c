@@ -1417,6 +1417,10 @@ extern DR_TPAGE g_WorldMapFadeTpageArr[] __asm__("g_WorldMapFadeTpage");
 //   (95.64) and a three-statement s32 local read/inc/store (95.50, one extra SI pseudo).
 // best: 95.64% (objdiff, round 689), 1600 bytes / 400 insns / 271 differing lines against
 //   retail 1604 / 401. One instruction short, so it cannot link; park it.
+// ROUND 733: THE TAIL RESIDUAL IS CLOSED - an empty 'do { } while (0);' between the stateTimer increment and 'return nRet;' splits the block, so sched1 can no longer hoist the independent return copy above the add, the lhu keeps $v0 and reorg is forced to leave retail's load-delay nop: the tail is now exactly retail's 'lhu v0,0x22(s0) / nop / addu v0,v0,1 / sh v0 / move v0,s1'. That is worth one instruction, so the body now measures retail's own 1604 bytes / 401 insns (the old park was 95.64 / 1600 / 400, one insn short and therefore unlinkable).
+//   New best 96.25% / 1604 bytes / 401 insns / 244 differing lines: pCtx inlined straight into the two addPrim calls ('addPrim(g_WorldMapRenderContext->pOt[0], pPrim);') with pPrim kept as a local - the inlined spelling is what makes gcc load g_WorldMapRenderContext ONCE into a register, as retail does, while the pPrim local keeps the size at retail's 1604. Re-measured this round on the same new tail: the documented both-locals body is 96.08 / 1604 / 401 / 262, pCtx local with pPrim inlined is 96.45 / 1596 / 399 and both inlined is 96.56 / 1596 / 399 - the two 1596 shapes cannot link.
+//   Residual is the documented addPrim live-count tie and nothing else: retail keeps pCtx in $a1, the 0xFF000000 mask in $a2, 0x00FF0000 in $a3 and the prim pointer in the scratch $v1 (its prim base is formed into $v0 BEFORE the index load, so the index math accumulates in $v1); ours keeps the 0xFF000000 mask in $a1, pCtx in $a2 and the prim pointer in $t0 because the la of g_WorldMapFadePrims lands in $v1. The 0x00FF0000 mask already matches in $a3.
+//   Still load-bearing: the 0xE0 frame comes from the unusedFrame local, the twelve Gouraud stores re-read pPlayer->unk50 through a volatile s32, the command switch lists 0xD before 0xC, and the fade-done store is shared through the goto.
 /*
 s32 func_800925A0(s32 idx) {
     // retail's frame is 0xE0 with only ra/s0/s1 saved: it reserves 0xC0 of stack that no
@@ -1460,10 +1464,9 @@ s32 func_800925A0(s32 idx) {
         g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].r3 = *(volatile s32 *)&pPlayer->unk50;
         g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].g3 = *(volatile s32 *)&pPlayer->unk50;
         g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].b3 = *(volatile s32 *)&pPlayer->unk50;
-        pCtx = g_WorldMapRenderContext;
         pPrim = &g_WorldMapFadePrims[g_WorldMapPrimPacketIndex];
-        addPrim(pCtx->pOt[0], pPrim);
-        addPrim(pCtx->pOt[0], g_WorldMapFadeTpageArr);
+        addPrim(g_WorldMapRenderContext->pOt[0], pPrim);
+        addPrim(g_WorldMapRenderContext->pOt[0], g_WorldMapFadeTpageArr);
         pPlayer->unk50 -= g_WorldMapDrawMode;
         if (pPlayer->unk50 < 0) {
             nRet = 3;
@@ -1484,10 +1487,9 @@ s32 func_800925A0(s32 idx) {
         g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].r3 = *(volatile s32 *)&pPlayer->unk50;
         g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].g3 = *(volatile s32 *)&pPlayer->unk50;
         g_WorldMapFadePrims[g_WorldMapPrimPacketIndex].b3 = *(volatile s32 *)&pPlayer->unk50;
-        pCtx = g_WorldMapRenderContext;
         pPrim = &g_WorldMapFadePrims[g_WorldMapPrimPacketIndex];
-        addPrim(pCtx->pOt[0], pPrim);
-        addPrim(pCtx->pOt[0], g_WorldMapFadeTpageArr);
+        addPrim(g_WorldMapRenderContext->pOt[0], pPrim);
+        addPrim(g_WorldMapRenderContext->pOt[0], g_WorldMapFadeTpageArr);
         pPlayer->unk50 += g_WorldMapDrawMode;
         if (pPlayer->unk50 >= WORLD_MAP_FADE_LEVEL_MAX) {
             pPlayer->unk50 = WORLD_MAP_FADE_LEVEL_MAX;
@@ -1502,9 +1504,12 @@ fadeDone:
     g_WorldMapFadeActive = 0;
 updateTimer:
     pPlayer->stateTimer++;
+    do { } while (0);
     return nRet;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_800925A0);
+
+
 
 
 
