@@ -8356,6 +8356,13 @@ Retail's loop head is a test block that both the preheader and the latch store i
 
 - id: a-store-written-once-in-both-if-arms-loses-the-per-iteration-copy-a-single-ternary-store-buys-back | keywords: copy, missing, extra, ternary, if, else, arms, jump-opt, store, 2.6.0
   **WHEN RETAIL HAS A PER-ITERATION COPY OF THE LOOP CURSOR WHOSE ONLY USE IS ONE STORE IN EACH ARM (`beqz` delay slot `addu v1,s0,zero`, then `sh v0,0xE(v1)` twice) AND YOUR BODY HAS NO COPY AT ALL, WRITE THE STORE ONCE AS A CONDITIONAL EXPRESSION - `pPrim->clut = (flag != 0) ? g_SystemPalette2 : g_SystemPalette1;` - INSTEAD OF THE SAME STORE IN BOTH ARMS: gcc 2.6.0 emits the copy and jump-opt duplicates the store back into the two arms, giving retail's exact palette section. The if/else form never emits the copy: its two identical address rtxes are what loop.c turns into a strength-reduced giv instead** (round 690, battle/main/misc3 func_80076D58, XenoBattle260 = gcc-2.6.0; 92.31% / 344 bytes / 86 insns -> 93.89% / same size, 85 -> 77 differing lines, and the two arm stores plus `sh v0,0x16(s0)` became retail's). What it does not fix: the byte stores keep a second cursor (`move s0,s1` in the preheader, `addiu s0,s0,0x28` in the latch) and its 6th save, so retail is still 3 instructions short - the giv is a separate residual from the copy, and here they were never both absent in one body.
+  Round 721 addendum (same function, re-parked at 93.89% / 344 / 86 after three more shapes): the round-690 body is a LOCAL
+  optimum - `POLY_FT4 *p` with `->r0`/`->tpage`/`->clut` over a typed cursor is 91.65% / 344 / 86 (the typed pointer also makes the
+  loop test `sltu` where retail's `(s32)p` cast gives `slt`), `pPrim` assigned at the TOP of the loop with `->tpage` in all four
+  switch arms is 92.31%, and hoisting the bound to `s32 pEnd = (s32)pInfo + 0x50;` measures 92.81% / 340 / 85 - the giv SURVIVES
+  the change and the only thing bought is retail's in-loop `addiu v0,sN,0x50` gone, i.e. closer in size and further in shape, the
+  documented size-vs-shape trap. So on this body only the `-fno-strength-reduce` build (82 = retail minus the coalesced copy) is
+  left, which is a preset, not a spelling: do not re-spell it.
 ## appendix: a second extern breaks cse's address promotion, and an early stack read fixes a displaced load, round 690 (field/camera/camera_movement)
 
 - id: a-second-extern-of-the-same-symbol-stops-cse-hoisting-its-address | keywords: regalloc, cse, address, callee-saved, hoist, symbol, extern, alias
@@ -12116,6 +12123,13 @@ Retail's loop head is a test block that both the preheader and the latch store i
 
 - id: a-store-written-once-in-both-if-arms-loses-the-per-iteration-copy-a-single-ternary-store-buys-back | keywords: copy, missing, extra, ternary, if, else, arms, jump-opt, store, 2.6.0
   **WHEN RETAIL HAS A PER-ITERATION COPY OF THE LOOP CURSOR WHOSE ONLY USE IS ONE STORE IN EACH ARM (`beqz` delay slot `addu v1,s0,zero`, then `sh v0,0xE(v1)` twice) AND YOUR BODY HAS NO COPY AT ALL, WRITE THE STORE ONCE AS A CONDITIONAL EXPRESSION - `pPrim->clut = (flag != 0) ? g_SystemPalette2 : g_SystemPalette1;` - INSTEAD OF THE SAME STORE IN BOTH ARMS: gcc 2.6.0 emits the copy and jump-opt duplicates the store back into the two arms, giving retail's exact palette section. The if/else form never emits the copy: its two identical address rtxes are what loop.c turns into a strength-reduced giv instead** (round 690, battle/main/misc3 func_80076D58, XenoBattle260 = gcc-2.6.0; 92.31% / 344 bytes / 86 insns -> 93.89% / same size, 85 -> 77 differing lines, and the two arm stores plus `sh v0,0x16(s0)` became retail's). What it does not fix: the byte stores keep a second cursor (`move s0,s1` in the preheader, `addiu s0,s0,0x28` in the latch) and its 6th save, so retail is still 3 instructions short - the giv is a separate residual from the copy, and here they were never both absent in one body.
+  Round 721 addendum (same function, re-parked at 93.89% / 344 / 86 after three more shapes): the round-690 body is a LOCAL
+  optimum - `POLY_FT4 *p` with `->r0`/`->tpage`/`->clut` over a typed cursor is 91.65% / 344 / 86 (the typed pointer also makes the
+  loop test `sltu` where retail's `(s32)p` cast gives `slt`), `pPrim` assigned at the TOP of the loop with `->tpage` in all four
+  switch arms is 92.31%, and hoisting the bound to `s32 pEnd = (s32)pInfo + 0x50;` measures 92.81% / 340 / 85 - the giv SURVIVES
+  the change and the only thing bought is retail's in-loop `addiu v0,sN,0x50` gone, i.e. closer in size and further in shape, the
+  documented size-vs-shape trap. So on this body only the `-fno-strength-reduce` build (82 = retail minus the coalesced copy) is
+  left, which is a preset, not a spelling: do not re-spell it.
 ## appendix: a second extern breaks cse's address promotion, and an early stack read fixes a displaced load, round 690 (field/camera/camera_movement)
 
 - id: a-second-extern-of-the-same-symbol-stops-cse-hoisting-its-address | keywords: regalloc, cse, address, callee-saved, hoist, symbol, extern, alias
