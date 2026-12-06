@@ -631,56 +631,35 @@ void WorldMapClearGroupEntryFlag(s32 groupIndex) {
     }
 }
 
-// 94.29% (452 bytes / 113 insns against retail 456 / 114), the best this stub has scored (was 82.36).
-// THE WHOLE GAIN IS THE ARM'S SIX SUMS AS IN-PLACE UPDATES OF SIX LOCALS loaded straight from the entry,
-// with the six stores at the arm's end:
-//   x = pEntry->x; ... velZ = pEntry->velZ; color = pEntry->color; colorStep = pEntry->colorStep;
-//   pEntry->trailFlags.status.count--;
-//   x = x + velX; z = z + velZ; velX = velX + pEntry->accelX; velZ = velZ + pEntry->accelZ;
-//   y = y + velY; velY = velY + pEntry->accelY;
-// That add order is retail's own (t6=nx, t8=nz, t3=nvelX, t5=nvelZ, t7=ny, t4=nvelY), it needs no staging
-// locals and no `do {} while (0)` barrier (the barrier only mattered while the sums were separate locals),
-// and it gets all 11 arm loads hoisted into one group at the arm head like retail.
-// SECOND FINDING, same edit: `r = (color & 0xFF) + (s8)pEntry->colorStep;` has to be written INLINE off the
-// struct; through a `colorStep` local cc1 emits `sll 0x18 / sra 0x18` where retail has `lb v1,64(a2)`.
-// RESIDUAL 1 (the whole 4-byte gap): retail materialises the sign-extension of the flags word's low half
-// (`sll v0,a1,0x10 / sra a1,v0,0x10 / blez a1`); every body here folds it to `sll v0 / blez v0`.
-// cc1_probe.sh on this unit measured every single-use spelling folding: (s16)flags inline, `s32 lo =
-// (s16)flags` (inside the arm and above the test), `s16 lo = flags` then `lo > 0`, `>= 1`, and `s32 lo =
-// flags << 16 >> 16` (that one becomes two `lh` loads). `(s16)flags != 0 && (s16)flags > 0` does keep the
-// sra but adds a second test. A second consumer of the extended value is the only thing that keeps the
-// pair, and the arm has none, so the 4 bytes are not reachable from the source as written. Retail's frame
-// is also 8 bytes larger (addiu sp,-0x10 / sw s0,8(sp) against -0x8 / 0(sp)), consistent with one more
-// live pseudo in its TU.
-// RESIDUAL 2 (register naming only, no instruction difference): the three velocities land in t4/t5/t3 where
-// retail has t3/t4/t5 (a rotation), the colour word in a0 against retail's a1, the scaleX/scaleY loads one
-// slot apart, the else arm's v0/v1 swapped, the entry pointer in a1 against retail's t9. A
-// register-permutation job - permute from this body, it is the first base whose instruction multiset is
-// retail's apart from the one folded extension.
-// MEASURED THIS LANE: count-- between color and colorStep 89.27 (also loses the lb fold); count-- before the
-// six loads 89.27; `s16 count = flags` + `count > 0` 94.29 (byte-identical to the inline cast); staging
-// accelZ/velY in locals 82.36 (the previous park). Earlier rounds: 76.18 / 79.72 / 82.21 came from statement
-// order plus one scheduling barrier; compound `pEntry->x += pEntry->velX` reaches retail's exact 456 / 114
-// at 69.44; preset screened (gcc 2.6.0 58.47, 2.7.2-cdk 79.69, -G0 79.72, -O3 79.72), so the preset is right.
-// ROUND 657 (redo lane): un-parked and re-measured at 94.29 / 452 / 113, unchanged. The sanctioned 3-minute
-// permute.sh run (base 823 -> best 583) found only UB - `if (r)` on a not-yet-assigned local duplicating the
-// arm, which gcc then cross-jumps back into one arm; it reads 96.15% at the SAME 452 bytes and still has no
-// `sra`, so it buys register naming only and cannot be shipped. RESIDUAL 1 is therefore not reachable from
-// source: cc1 folds `sra` into `blez` on the shifted register for every zero-test spelling of the low half.
-// DO NOT CONVERT: 452 against retail's 456 cannot link. WorldMapEmitSpriteTrailEntries also ENDS WITH A CALL
-// to this function, so a conversion is a caller-shortening hazard and would have to be proved with
-// check_bin.sh world_map.
-// ROUND 690 (second redo lane): re-measured 94.29 / 452 / 113 and then CLOSED THE FRAME GAP: retail's
-// `addiu sp,-0x10 / sw s0,8(sp)` is `vars= 8`, not outgoing args, and an UNUSED 8-byte aggregate local
-// (`SVECTOR unusedVec;` below) reproduces it exactly - 94.32 / 452 / 113 with the prologue, the epilogue
-// and every other line unchanged. cc1_probe.sh on this unit (`.frame $sp,24 # vars=0, regs=1/0, args=16`
-// for a function whose only call takes ONE argument) shows cc1 reserves the 16-byte argument home area
-// for any call at all, so the 8 bytes under retail's save cannot be an argument area: the inlined-call
-// reading recorded in tools/rounds/levers.md is measured wrong, an unused aggregate local is the cause.
-// The sra still does not appear: a dead second use of the extended value (`flags = count;` at the arm's
-// end, the mechanism that would inhibit combine's fold and then be removed by flow) is deleted before
-// combine and changes nothing. Residual is now exactly ONE instruction - the `sra a1,v0,0x10` - plus
-// register naming, and 452 cannot link, so this stays a park.
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_80089580);
+// 99.05% (456 bytes / 114 insns = retail's exact size and count), up from 94.32 / 452 / 113.
+// ROUND 732 CLOSED THE MISSING `sra`: retail materialises the sign extension of the flags word's
+// low half in the SAME block as the high-half test, so combine never sees the shift and the
+// compare adjacent and the fold to `blez` on the shifted value cannot fire. The spelling is the
+// idiom this unit's own WorldMapEmitSpriteTrailEntries uses - ONE variable for the packed pair,
+// the word first, then the high half, then the reassignment to the narrow half:
+//   flags = pEntry->trailFlags.flags;  count = flags >> 16;  flags = (s16)flags;
+//   if (count != 0) { if (flags > 0) {
+// That body alone is 456 / 114 (95.64). Measured dead on it: `s32 c = (s16)flags` above the test
+// makes cse re-read the halfword (`lh v1,0(a2)`, 448 bytes, 92.49); `s16 c = flags` is
+// byte-identical to the inline cast (94.29); the union fields `trailFlags.status.active` and
+// `.count` are two `lh` loads (448 bytes, 84.51), so the word load is what retail's stream shows.
+// Two permuter reuse-for-scratch edits took the rest, each 2 points at retail's 456: `flags =
+// pEntry->colorStep` in the arm (`flags` is dead after the two tests) and staging
+// `count = pEntry->accelZ` between the x and z sums (`count` is dead after the test).
+// RESIDUAL (register naming only - same 114 instructions, same bytes): the high-half temp is v1
+// against retail's t2, the arm's `color` load lands last where retail loads it seventh (right
+// after velZ), and the else arm's v0/v1 are swapped. Three 3-minute permuter runs stop here
+// (base 525 -> 320 -> 120 -> 120, PERMUTER_NONE), so this is an allocator naming tie, not a
+// missing construct. Moving the `count--` above the colorStep load reads 99.07 but grows the
+// frame to 0x18 (spill), so it cannot link.
+// HISTORY (superseded numbers): 82.36 and 94.29 both came from statement order; compound
+// `pEntry->x += pEntry->velX` reaches retail's exact 456 / 114 at 69.44; the unused `SVECTOR
+// unusedVec` reproduces retail's 8-byte frame slot (the cc1_probe `.frame` line shows `vars= 8`
+// for the counter local, and the 16-byte argument home area is separate), and the preset was
+// screened at the 94% body (2.6.0 58.47, 2.7.2-cdk 79.69, -G0 / -O3 79.72).
+// WorldMapEmitSpriteTrailEntries ENDS WITH A CALL to this function, so converting it is a
+// caller-shortening hazard: prove any future match with check_bin.sh world_map.
 /*
 void func_80089580(void) {
     SVECTOR unusedVec; // unused: reproduces retail's 8-byte frame slot
@@ -688,6 +667,7 @@ void func_80089580(void) {
     WorldMapSprite* pSprite;
     s32 i;
     s32 flags;
+    s32 count;
     s32 x;
     s32 y;
     s32 z;
@@ -695,7 +675,6 @@ void func_80089580(void) {
     s32 velY;
     s32 velZ;
     s32 color;
-    s32 colorStep;
     s32 r;
     s32 g;
     s32 b;
@@ -703,10 +682,10 @@ void func_80089580(void) {
     pEntry = g_WorldMapTrailEntries;
     for (i = WORLD_MAP_TRAIL_ENTRY_COUNT - 1; i != -1; i--) {
         flags = pEntry->trailFlags.flags;
-        if ((flags >> 16) != 0) {
-            s32 count = (s16)flags;
-
-            if (count > 0) {
+        count = flags >> 16;
+        flags = (s16)flags;
+        if (count != 0) {
+            if (flags > 0) {
                 x = pEntry->x;
                 y = pEntry->y;
                 z = pEntry->z;
@@ -714,17 +693,18 @@ void func_80089580(void) {
                 velY = pEntry->velY;
                 velZ = pEntry->velZ;
                 color = pEntry->color;
-                colorStep = pEntry->colorStep;
+                flags = pEntry->colorStep;
                 pEntry->trailFlags.status.count--;
                 x = x + velX;
+                count = pEntry->accelZ;
                 z = z + velZ;
                 velX = velX + pEntry->accelX;
-                velZ = velZ + pEntry->accelZ;
+                velZ = velZ + count;
                 y = y + velY;
                 velY = velY + pEntry->accelY;
                 r = (color & 0xFF) + (s8)pEntry->colorStep;
-                g = ((color >> 8) & 0xFF) + (s8)(colorStep >> 8);
-                b = ((color >> 16) & 0xFF) + (s8)(colorStep >> 16);
+                g = ((color >> 8) & 0xFF) + (s8)(flags >> 8);
+                b = ((color >> 16) & 0xFF) + (s8)(flags >> 16);
                 pEntry->scaleX += pEntry->scaleStepX;
                 pEntry->scaleY += pEntry->scaleStepY;
                 if (r < 0) {
@@ -763,7 +743,7 @@ void func_80089580(void) {
     }
 }
 */
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_80089580);
+
 
 
 
