@@ -1130,6 +1130,11 @@ void BattleBuildSlotGaugePrims(void) {
 //     the qsort-tie hand-out read in 522(3)/601(c).
 // PARKED 96.31% / 2784 bytes / 696 insns (= retail's exact size), 90 differing lines. Only THREE constructs left, all scheduler placement (identical instruction multiset) - see the notes above and the ROUND note below the stub.
 // PARKED 96.33% / 2784 bytes / 696 insns (= retail's exact size), 88 differing lines. Only THREE constructs left, all scheduler placement (identical instruction multiset) - see the ROUND 704b2 note below the stub for what was measured.
+// ROUND 733 (redo lane): un-parked, re-measured 96.33 percent / 2784 bytes / 696 insns = retail's exact size, 88 differing lines - the same body and number as round 704b2. Three spellings measured dead on THIS body:
+// (a) DEAD: the u1/u3 texture sum written byte-first, '((((u8*)gfx)[0xA244] & 0x3F) + width[slot]) * 2', at all four sites, is BYTE-IDENTICAL (96.33 / 88 lines), so the lbu pair's $a0/$v0 mirror is not an operand-order question.
+// (b) DEAD: arm B's panel-quad index written 'g_BattlePrimStartIndexVolatile + 6' instead of '6 + ...' at all 17 sites is BYTE-IDENTICAL as well, so the +6-folded-into-the-displacement residual is not an operand-order question either.
+// (c) DEAD: hoisting arm A's 'pState = g_BattleDisplayState;' above the clut if/else chain (the obvious way to get retail's ds load in front of the index chain) makes gcc put the load in the beqz delay slot ABOVE the diamond and drops one instruction: 96.62 percent / 2780 bytes / 695 insns - cannot link. Do not retry it without a way to stop the hoist.
+// Residual unchanged and now three measured constructs: arm A fills the mult/mfhi hole with the prim-index load (retail stores width[slot] first), arm A's ds-load/clut register mirror, arm B's +6 fold.
 /*
 void func_80075938(void) {
     s32 slot;
@@ -1264,6 +1269,8 @@ void func_80075938(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80075938);
+
+
 
 
 
