@@ -315,6 +315,15 @@ extern void HeapChangeCurrentUser(u_int userTag, char **pContentTypes);
 // case-0/1 arm keeps the case-2 fill colour in $a0 with the fill counter in $a3 ('or
 // a0,v1,v0'); this body keeps colour in $s1 and the counter in $a0, and the same 'colour'
 // local also serves the case-4/5 arm where retail does use $s1.
+// ROUND 715 RE-MEASURE: un-parked and re-scored UNCHANGED at 90.22% / 2116 bytes / 529 insns
+// against retail 2136 / 534, frame 0xF0 against 0x108, so the number above is live. Read the
+// retail prologue instruction by instruction: the whole 5-instruction / 24-byte gap IS the
+// three word homes (width 0x78, height 0x80, pRows 0x30 = 2 'lw'+'sw' pairs each, 6 insns, one
+// of ours spent elsewhere), and each exists only because cc1 2.6.0 promoted that incoming parm
+// to a SImode pseudo and then spilt it. levers.md's e-a-narrow-copy-of-a-wide-parameter entry
+// names this function and the same split: the wide read that promotes them costs the 15-32
+// widened narrow copies (2168 / 542 measured again), so the spill and the 'lhu home' identity
+// are not reachable together from source. Nothing new measured; parked by the STOP RULE.
 /*
 BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, s32 mode, s32 effects,
                                  BattleMisc22ImageRow *pRows, u16 areaX0, u16 areaY0, u16 red0,
