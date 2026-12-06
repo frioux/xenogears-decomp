@@ -2772,6 +2772,9 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007CD80);
 // the 146 differing lines are LABEL/RELOC text (retail prints '<.L8007D5A8+4>', ours '<func_8007D3D4+0x284>', and
 // the switch operand is jtbl_8006FBEC against .rodata).
 // Best: 93.12% / 1092 bytes = retail's exact size, 146 differing lines (frame 0x78 vs retail 0x80). See the long note above.
+// Lane f4 re-measured the body below: 93.12% / 1092 bytes = retail's exact size, 146 differing lines. The body IS the round-691/park-lane shape (four-local hoist, out.vy = 0 last, negated && chain in the tail), so nothing above is stale.
+// THE FRAME RESIDUAL, now with cc1's own numbers: the compiled .s opens '.frame $sp,120' (vars=56, regs=10, args=24) where retail is 128 (vars=64), i.e. retail's local area holds ONE MORE unreferenced 8-byte object than ours, at 0x50. A dead 'u_long unusedFrame[2]' still gives vars=64 and the right 0x80 frame but lands at 0x20 (expand-time objects are allocated before reload's six spill slots, so they can never take the top slot); measured again this lane on the improved body: 93.11% / 132 lines, the tie the note above records.
+// TWO MORE SPELLINGS MEASURED BYTE-IDENTICAL this lane (do not retry): a 's32* pYOut = pY;' alias used for both the final store and the FieldSetRangeByDelta argument, and the moveModified test as a ternary ('? out.vy : (s16)pActor->curYPos'). Both are 93.12% / 1092 / 146.
 /*
 s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex, s32* pYMax) {
     FieldWalkmeshTriangleRecord* pTri;
@@ -2902,6 +2905,8 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007D3D4);
+
+
 
 
 
