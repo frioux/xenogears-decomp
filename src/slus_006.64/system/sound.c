@@ -4567,12 +4567,15 @@ u8* SoundScriptSetTriangleEnvelope0(u8* pScript, AudioManager* pAudioManager, Au
 // andi, and 'mode = pScript[2] & 0xF' with the 0x10 test re-reading pScript[2] is 81.84% / 276 / 69.
 // So the masked value is a single source-level local in retail too; the residual stays the one
 // mirrored pair above. Parked 90.52%.
+// Round 716: NEW BEST 93.51% / 268 bytes (retail's exact size) / 67 insns / 28 differing lines - the DD24 family note's port (split rateMask + pEnvelope local + in-place mode mask) applied here replaces the old direct-store park (90.52 / 30 lines). Residual is the family's ONE mirrored callee-saved pair, unchanged: retail velocity $s2 / masked mode $s3, ours velocity $s3 / mode $s2, and the three symptoms that follow it (retail's bgez slot holds sll a0,a0,0xe, ours schedules andi s0,s2,0x10 there; retail forms the masked value in the call-arg register then copies it home, andi a2,s3,0xf + move s3,a2, ours masks in place and copies in the jal slot). No new axis attempted: rounds 512/587/629/648/668/688 measured the quotient closure on this exact body (mode 7 refs / 30 insns = 0.467 against velocity 5 / 26 = 0.385, both pinned by retail's own 67-instruction stream), and the split-index body that fixes the quota order re-coalesces the index onto mode's register (91.24 / 50 lines here). Parked 93.51%. 
 /*
 u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     s16 velocity = pScript[0];
     s32 note = (s8)pScript[1];
     u8 mode = pScript[2];
+    AudioEnvelope* pEnvelope;
     s32 flags;
+    s32 rateMask;
 
     if (note != 0) {
         if (velocity != 0) {
@@ -4581,25 +4584,29 @@ u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
             } else {
                 note = note * note;
             }
-            velocity = velocity + ((s16)velocity * (s16)velocity) / 64;
-            flags = ((mode & 0x10) == 0) * 2;
+            velocity += ((s16)velocity * (s16)velocity) / 64;
+            rateMask = mode & 0x10;
             mode &= 0xF;
-            pAudioElements->envelopes[0].delta = SoundCalculateEnvelopeDelta(note << 14, velocity, mode);
-            pAudioElements->envelopes[0].rampStep = SOUND_ENVELOPE_RAMP_SCALE;
-            pAudioElements->envelopes[0].reload = velocity;
-            pAudioElements->envelopes[0].delayReload = 0;
-            pAudioElements->envelopes[0].pStepHandler = g_SoundEnvelopeStepHandlers[mode];
-            pAudioElements->envelopes[0].handlerIndex = mode;
-            pAudioElements->envelopes[0].target = 0;
-            pAudioElements->envelopes[0].flags = flags + 1;
+            flags = (rateMask == 0) * 2;
+            pEnvelope = &pAudioElements->envelopes[0];
+            pEnvelope->delta = SoundCalculateEnvelopeDelta(note << 14, (s16)velocity, mode);
+            pEnvelope->rampStep = SOUND_ENVELOPE_RAMP_SCALE;
+            pEnvelope->reload = velocity;
+            pEnvelope->delayReload = 0;
+            pEnvelope->pStepHandler = g_SoundEnvelopeStepHandlers[mode];
+            pEnvelope->handlerIndex = mode;
+            pEnvelope->target = 0;
+            pEnvelope->flags = flags + 1;
             pAudioElements->activeEnvelopeMask |= 0x1;
-            SoundResetEnvelope(&pAudioElements->envelopes[0]);
+            SoundResetEnvelope(pEnvelope);
         }
     }
 
     return pScript + 3;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003D9A4);
+
+
 
 
 
@@ -4766,6 +4773,7 @@ u8* SoundScriptSetTriangleEnvelope1(u8* pScript, AudioManager* pAudioManager, Au
 // implies. No new axis attempted: the park's own -da/-dl/-dg read (round 629) and lever
 // a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step pin it - volume's five stream mentions
 // give quotient 3846 against mode's 4666, and retail's own stream fixes both counts. PARKED 92.95%.
+// Round 716 re-measured the in-place body: 92.95% / retail's exact 244 bytes / 61 insns / 26 differing lines (rounds 585/627/629/650/663/683 again, so the note is not stale). Residual unchanged and identical to func_8003D9A4's: volume $s3 / mode $s2 against retail's volume $s2 / mode $s3, plus the masked-value formation (retail andi a2,s3,0xf + move s3,a2 before the jal, ours andi s2,s2,0xf and move a2,s2 in the slot). Quotient-closed (mode 7 refs / 30 insns outranks volume 5 / 26; the split-index body fixes that order but its index allocno carries preferences: 17 and takes element's register). Below 99%, no permuter run. PARKED 92.95%. 
 /*
 u8* func_8003DD24(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     short volume = pScript[0];
@@ -4798,6 +4806,8 @@ u8* func_8003DD24(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     return pScript + 3;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003DD24);
+
+
 
 
 
