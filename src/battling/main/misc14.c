@@ -757,6 +757,13 @@ extern void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode
 // New this round, both dead: a second empty 'do { } while (0);' barrier AFTER the BattleSetNodeModelPart call (the round-578 barrier around it already fixes the loop-1 move order) is byte-identical 93.14 / 580 / 145; a barrier BETWEEN that call and the BattleAttachModelPart call likewise (measured in the same run, reverted).
 // Mechanism read off the two reachable RTL states, both measured in earlier rounds: with the +0x10 on the BASE side (this body) gcc derives 'pModelData+0x10', spills it and keeps pScripts (580/145); with the +0x10 on the INDEX side (round 523) the RAW pModelData is the spill victim and pScripts still keeps a register (576/144, 91.16). Retail's own ranking puts pModelData ABOVE pScripts, which no source shape reached in rounds 478-702, and the live ranges are the same in both states - so this is the global_alloc ranking, not a spelling. Presets 2.6.0 / 2.7.2-cdk / -O3 / -G0 and two permuter runs are already measured dead (rounds 429/455/637/661). Do not re-route without a cc1 whose spill ranking differs.
 // Quirk worth keeping: the retail tail loads the anim buffer into $a1 and then copies it to $s0 ('move a1,v0' / 'sw a1,8(s6)' / 'move s0,a1'), i.e. two pseudos; round 564 measured splitting it into pBuffer+pAnim at 91.72 / 576 / 144 because gcc coalesces them. 
+// Round 723 redo: un-parked, first output read whole (no COMPILE FAILED), re-measured 93.14 / 580 bytes / 145 insns (retail 592 / 148), byte-identical diff to rounds 661/702 (59 lines, same 3 groups).
+// One NEW axis measured this round, the two-pseudo split of the script table (the only source shape that could explain retail's
+// 'sw v0,24(sp)' at entry AND its 'lw s4,24(sp)' in-loop base): block 2 re-based through a second local, 'Misc14ScriptTable *pTable = pScripts;'
+// feeding the HeapAlloc count, animCount and the loop: gcc COALESCES pTable into the spilled pScripts (no second pseudo), the ranking
+// rotates wholesale, and the body measures 88.46 / 592 bytes / 148 insns - retail's exact size but pScripts in the 0x10 slot, pNode in
+// $s8 and count in $s6. Adding retail's index-side arithmetic on top ('pModelData + (idx*0x38 + 0x10)', run 523's form) is 87.07 / 596 / 149.
+// So retail's pScripts-in-a-register-while-spilled is not two source pseudos; the ranking flip stands as the residual. Park 93.14 stands.
 /*
 Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
     u8 *pModelData = (u8 *)pBlock->pModelData;
@@ -818,6 +825,8 @@ Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
     return pNode;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B38C);
+
+
 
 
 
@@ -1156,12 +1165,17 @@ void BattleFreeWorkBuffer(void *pMem) {
 // Below 99%, so per the lane rules no permuter run (two earlier runs NONE). The region is the retail author's
 // hand-written code: the next glabel, func_8008BB3C, carries splat's Handwritten-function marker and dumps $sp and
 // $a0 to these same two globals. Closed - do not give this pair another lane.
+// Round 723: the un-parked body below measures 94.29% / 28 bytes / 7 insns (retail's exact size,
+// 12 differing lines) - the residual is only which temp takes each $v1/$t1 store.
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
+
 /*
 void func_8008BB00(Misc14Entry *pDst) {
     pDst->unk0 = g_BattleDebugSavedSp;
     pDst->color = g_BattleDebugSavedArg;
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
+}
+*/
+
 
 
 
