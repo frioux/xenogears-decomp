@@ -143,6 +143,7 @@ extern FieldUITextureRect D_800ADC44[];
 // only, both already covered above: `move s1,zero` (offset = 0) sits after the buffer load here and in
 // retail's ResolveArchiveEntryPointers jal slot, and pX's copy is `move s2,s5` after
 // ResolveArchiveEntryPointers here against retail's `move s3,s2` in the HeapUnpinBlock slot. Park at 88.91.
+// ROUND 733 re-measure: 88.91% / 432 bytes / 108 insns vs retail 428 / 107, the same 59 differing lines (residuals 1 and 2 only; both walls above are current). One NEW axis measured and dead: DECLARATION ORDER rewritten to retail's register rank (pEntry, offset, pBase, pX, pHeight, i) is BYTE-IDENTICAL to the parked body, closing the last untried spelling of residual 1's mirror from the source side. Park stands at 88.91.
 /*
 void FieldLoadUITextures(void) {
     u8* pBase;
@@ -190,6 +191,8 @@ void FieldLoadUITextures(void) {
     HeapFree(g_GameUITextureFileBuffer);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", FieldLoadUITextures);
+
+
 
 
 
@@ -601,6 +604,7 @@ extern FieldActorModelSlots g_FieldModelSlotScratch;
 // symbol `$at` form stays the best spelling (3 insns, retail's 3 through a register); head-trio placement is
 // sched2 and unchanged. Park stands at 93.38.
 // ROUND 713 re-measure: 93.38% / 428 bytes / 107 insns, unchanged, same 20 differing lines (the head trio and the animId $at form). One NEW spelling measured this round and dead: the animId store as the cast sum '(u8*)pSlots + 0x20 + i * 4' (the other operand order from round 589's measurement) is 89.50 / 436 / 109 - loop.c walks it like every other non-symbolic pSlots address, frame grows one word. Park stands.
+// ROUND 733 re-measure: 93.38% / 428 bytes / 107 insns = retail's exact size and hand-out, the same 20 differing lines (the head trio after the lbu vs after the arg stores, the two jal slots holding s6/s3 against s2/s4, and the animId base through $at where retail forms addiu v1,s7,32 / addu s1,s1,v1 off pSlots). All three residuals are the walls rounds 550-713 closed: every pSlots-provenance spelling of the animId row (member, cast-sum both orders, pointer local, motionSteps[i-12]) gets loop.c's walker and costs a ninth saved register, and every scheduling spelling of the head trio (fused nRow++, source local before the call, barrier positions) swaps it for the arg-copy sink. Note for the next lane: retail's ModelPointers access uses the SAME $at shape ours does, so retail's animId row is the one address in this loop that was NOT spelled symbol+reg in retail's source - the unreduced pSlots+0x20 recompute through caller-saved v1 needs a pSlots-based address loop.c declines to reduce, and no C spelling tried in seven rounds produces that. Park stands at 93.38.
 /*
 void func_80077AB4(void) {
     FieldActorModelSlots* pSlots;
@@ -648,6 +652,8 @@ void func_80077AB4(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077AB4);
+
+
 
 
 
