@@ -241,6 +241,21 @@ void MovieClearFrameBuffer(void) {
 // CSE/allocation luck and cannot be spelled. Items 1 and 2 must close together: item 2 alone
 // (the duplicated sltu in the second found-check's delay slot) leaves the body +2 insns, since
 // it pays back exactly the one insn item 1's two hoisted li's add.
+// ROUND 734 (park lane, fifth redo): un-parked, re-measured live at 96.91% / 1532 bytes /
+// 383 insns against retail's 1528 / 382, same 121 differing lines. Two facts this lane adds.
+// (a) The steal is per-loop and lands in DIFFERENT registers: the HDD scan loop hoists
+// 'li $21,0x160' (s5) and the CD scan loop 'li $22,0x160' (s6) - both dead ranges of
+// nFileIndex / nSectorSize, so the constant costs no extra save. That means item 3's s6/s7
+// swap is DOWNSTREAM of item 1: the CD loop's constant allocno takes s6 and pushes nBest to
+// s7, so item 3 closes only together with item 1 and is not a separate axis to work.
+// (b) Item 1 is specific to the two scan loops: the CD path's two found-checks materialise
+// the same 0x160 in $2 ('li $2,0x160' immediately before the 'bne'), exactly as retail's
+// 'ori v0,zero,0x160' does, so the source spelling of the compare is NOT what differs - only
+// loop.c's decision to make the constant a movable differs. Together with round 650's goto
+// spelling (kills loop.c, 95.97% / 1512 / 378) that closes the loop.c axis from both sides.
+// A 'volatile u16 magic = 0x160' local does not help either: cse's qty_const substitutes a
+// known constant into every use (levers.md, round 681), and a volatile one becomes a real
+// 'lhu' where retail has 'ori'. PARKED.
 /*
 s32 func_80074BA4(s32 nFrame) {
     u8 buffer[0x1000];
@@ -406,6 +421,8 @@ s32 func_80074BA4(s32 nFrame) {
     }
 }*/
 INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80074BA4);
+
+
 
 
 
