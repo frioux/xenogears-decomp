@@ -539,7 +539,53 @@ s32 WorldMapSetActorParams(s32 arg0) {
     return 1;
 }
 
+/*
+s32 func_8008390C(s32 arg0) {
+    WorldMapActor *pActor = &g_WorldMapSlots[arg0];
+    s32 cameraHeight;
+    s32 v;
+    u32 angleZ;
+    u8 *p = (u8 *)pActor;
+
+    *(s32 *)(p + 0x7C) = 0x1000;
+    v = g_WorldMapPlayerPosition[0];
+    g_WorldMapCameraTarget = v;
+    g_WorldMapScrollTargetX = v;
+    pActor->x = v;
+    v = g_WorldMapPlayerPositionY;
+    g_WorldMapCameraTargetY = v;
+    g_WorldMapScrollTargetY = v;
+    pActor->y = v;
+    v = g_WorldMapPlayerPositionZ;
+    cameraHeight = 0x960000;
+    g_WorldMapCameraTargetZ = v;
+    g_WorldMapScrollTargetZ = v;
+    pActor->z = v;
+    v = -0x20;
+    do {
+        pActor->state = 0;
+        pActor->command = 0;
+        *(s32 *)(p + 0x5C) = cameraHeight;
+    } while (0);
+    g_WorldMapCameraRot = v;
+    *(volatile u16 *)&g_WorldMapViewRotationY = 0x400;
+    *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
+    *(s32 *)(p + 0x50) = -0x20000;
+    *(s32 *)(p + 0x38) = -0x20000;
+    v = (s16)g_WorldMapViewRotationY;
+    g_WorldMapRotationMatrixValid = 0;
+    g_WorldMapCameraHeight = cameraHeight;
+    *(s32 *)(p + 0x54) = v << 12;
+    angleZ = g_WorldMapViewRotationZ;
+    *(s32 *)(p + 0x3C) = v << 12;
+    v = angleZ;
+    g_WorldMapFadeLevel = 0x78;
+    *(s32 *)(p + 0x58) = v << 12;
+    *(s32 *)(p + 0x40) = v << 12;
+    return 1;
+}*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_8008390C);
+
 
 
 
@@ -666,52 +712,34 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_8008390C);
 //   The read does not sink back (a volatile store is a barrier, which is also
 //   why retail's lh can only sit after the g_WorldMapViewRotationZ store at
 //   all) and the constant stays in $a0, so the two residuals are independent.
-/*
-s32 func_8008390C(s32 arg0) {
-    WorldMapActor *pActor = &g_WorldMapSlots[arg0];
-    s32 cameraHeight;
-    s32 v;
-    u32 angleZ;
-    u8 *p = (u8 *)pActor;
+// Round 723 re-measured the body live (96.48, 244 bytes / 61 insns = retail's
+// exact, same 8 lines) and landed the FIRST source shape that reaches retail's
+// $a1 for the 0x960000 at all, which also proves what the $a0/$a1 axis costs:
+// the store that ends the constant's range must sit AFTER the angleZ `lh`, and
+// that is exactly residual 2 - the two residuals are one knob, measured:
+// - g_WorldMapCameraHeight = cameraHeight; moved BELOW angleZ = ViewRotationZ
+//   (so the constant's last use follows the lh, letting local_alloc hand 79 the
+//   $a0 they now share): 90.15, 61 insns / 244, 10 lines - and the constant IS
+//   in $a1, `lui a1,0x96` / `sw a1,92(v1)` / `sw a1,g_WorldMapCameraHeight`
+//   exactly retail's. The 10 lines are purely ROWS: the sched2 stream reads
+//   sll / sw84 / lh / sw-CameraHeight / sw60 where retail has sw-CameraHeight /
+//   sll / sw84 / sw60 / lh. The store cannot be hoisted back above the two
+//   `sw v0,NN(v1)` stores (a 4-byte store through the untyped `u8 *p` is not
+//   provably disjoint from a symbol store), so retail's rows and retail's $a1
+//   are mutually exclusive from source: retail's own RTL must have had the
+//   store after the lh and its sched2 moved it up, which this body cannot.
+// - the same with the read moved above the store but BOTH shifted stores after
+//   it (so nothing overlaps the constant's range): 89.43, 61 / 244, 22 lines -
+//   the constant is back in $a0, `lh a0` / `sll a0` correct and the whole tail
+//   (RotationMatrixValid store, sll, sw84, sw60, li v0,120) one block late.
+// - both shifted stores before the read and the CameraHeight store after it
+//   (the complement of the above, no overlap with the lh but the p stores in
+//   between): 86.97, 54 lines - pActor rotates to $a1, the constant to $v1 and
+//   the closing `li v0,1` lands in the jr slot. Do not repeat.
+// So the round-696 reading is now confirmed from source in both directions and
+// with the price named: overlap -> $a1 + 3 rows wrong (90.15), no overlap ->
+// $a0 with retail's rows (96.48). The 96.48 body is the better half of the tie.
 
-    *(s32 *)(p + 0x7C) = 0x1000;
-    v = g_WorldMapPlayerPosition[0];
-    g_WorldMapCameraTarget = v;
-    g_WorldMapScrollTargetX = v;
-    pActor->x = v;
-    v = g_WorldMapPlayerPositionY;
-    g_WorldMapCameraTargetY = v;
-    g_WorldMapScrollTargetY = v;
-    pActor->y = v;
-    v = g_WorldMapPlayerPositionZ;
-    cameraHeight = 0x960000;
-    g_WorldMapCameraTargetZ = v;
-    g_WorldMapScrollTargetZ = v;
-    pActor->z = v;
-    v = -0x20;
-    do {
-        pActor->state = 0;
-        pActor->command = 0;
-        *(s32 *)(p + 0x5C) = cameraHeight;
-    } while (0);
-    g_WorldMapCameraRot = v;
-    *(volatile u16 *)&g_WorldMapViewRotationY = 0x400;
-    *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
-    *(s32 *)(p + 0x50) = -0x20000;
-    *(s32 *)(p + 0x38) = -0x20000;
-    v = (s16)g_WorldMapViewRotationY;
-    g_WorldMapRotationMatrixValid = 0;
-    g_WorldMapCameraHeight = cameraHeight;
-    *(s32 *)(p + 0x54) = v << 12;
-    angleZ = g_WorldMapViewRotationZ;
-    *(s32 *)(p + 0x3C) = v << 12;
-    v = angleZ;
-    g_WorldMapFadeLevel = 0x78;
-    *(s32 *)(p + 0x58) = v << 12;
-    *(s32 *)(p + 0x40) = v << 12;
-    return 1;
-}
-*/
 
 
 
