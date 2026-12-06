@@ -28,6 +28,18 @@
 #define MENU_SUBMENU_TEXTURE_STRIDE 8
 // g_Menu->windows[] slot of the modal confirmation dialog
 #define MENU_CONFIRMATION_WINDOW_INDEX 4
+// Menu screen size, and the offset GearShopMenuSetVertices subtracts to make a vertex
+// relative to the centre of the screen
+#define MENU_SCREEN_WIDTH 320
+#define MENU_SCREEN_HEIGHT 224
+#define MENU_SCREEN_CENTER_X (MENU_SCREEN_WIDTH / 2)
+#define MENU_SCREEN_CENTER_Y (MENU_SCREEN_HEIGHT / 2)
+// MenuManager.finalPriceRenderState values
+#define MENU_FINAL_PRICE_OFF 0
+#define MENU_FINAL_PRICE_DRAWN 1
+#define MENU_FINAL_PRICE_BUILT 2
+// MenuManager.mainMenuChoice value of the option that opens the buy submenu
+#define MENU_MAIN_CHOICE_BUY 2
 
 /*
  * TODO: probably should be in a header for main program stuff since this is not coming from the overlay
@@ -285,12 +297,12 @@ void GearShopMenuLoadResources(void) {
     DrawSync(0);
     HeapFree(pData);
     if (g_MenuDebugEnabled) {
-        ArchiveSetIndex(0x10, 2);
+        ArchiveSetIndex(ARCHIVE_DIR_MENUS, 2);
         pSoundFile = HeapAlloc(ArchiveDecodeAlignedSize(5U), 0U);
         g_MenuSedsFile = pSoundFile;
         ArchiveReadFileToBuffer(5, (s32) pSoundFile, 0U, 0x80U);
         ArchiveCdDataSync(0);
-        ArchiveSetIndex(0x10, 0);
+        ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0);
         SoundAddSedsEntry(g_MenuSedsFile);
     }
     g_Menu->pSoundFile = g_MenuSedsFile;
@@ -541,10 +553,10 @@ void GearShopMenuInitializeBackgrounds(void) {
 
         SetPolyF4(&g_Menu->pCursorPrims->polysDimEffect[i]);
         setXY4(&g_Menu->pCursorPrims->polysDimEffect[i],
-            0,   0,
-            320, 0,
-            0,   224,
-            320, 224
+            0,                0,
+            MENU_SCREEN_WIDTH, 0,
+            0,                MENU_SCREEN_HEIGHT,
+            MENU_SCREEN_WIDTH, MENU_SCREEN_HEIGHT
         );
         setRGB0(&g_Menu->pCursorPrims->polysDimEffect[i], 128, 128, 128);
 
@@ -617,54 +629,54 @@ void GearShopMenuLoadGearShopInventory(void) {
 
     pShopDef = &g_Menu->pGearShopEntries[g_ShopIndex];
 
-    g_GearShopInventoryCounts[0] = 0;
+    g_GearShopInventoryCounts[ITEM_TYPE_GEAR_ARMOR] = 0;
     for(i = 0; i < MAX_GEAR_SHOP_ITEMS; i++) {
-        g_Menu->pShop->gearShopItemTables[0].itemIds[i] = pShopDef->armorIds[i];
-        if(g_Menu->pShop->gearShopItemTables[0].itemIds[i] != 0) {
-            g_GearShopInventoryCounts[0]++;
+        g_Menu->pShop->gearShopItemTables[ITEM_TYPE_GEAR_ARMOR].itemIds[i] = pShopDef->armorIds[i];
+        if(g_Menu->pShop->gearShopItemTables[ITEM_TYPE_GEAR_ARMOR].itemIds[i] != 0) {
+            g_GearShopInventoryCounts[ITEM_TYPE_GEAR_ARMOR]++;
         }
     }
     i = 0;
-    g_GearShopInventoryCounts[1] = 0;
+    g_GearShopInventoryCounts[ITEM_TYPE_GEAR_FRAME] = 0;
     for(; i < MAX_GEAR_SHOP_ITEMS; i++) {
-        g_Menu->pShop->gearShopItemTables[1].itemIds[i] = pShopDef->frameIds[i];
-        if(g_Menu->pShop->gearShopItemTables[1].itemIds[i] != 0) {
-            g_GearShopInventoryCounts[1]++;
-        }
-    }
-
-    i = 0;
-    g_GearShopInventoryCounts[2] = 0;
-    for(; i < MAX_GEAR_SHOP_ITEMS; i++) {
-        g_Menu->pShop->gearShopItemTables[2].itemIds[i] = pShopDef->engineIds[i];
-        if(g_Menu->pShop->gearShopItemTables[2].itemIds[i] != 0) {
-            g_GearShopInventoryCounts[2]++;
+        g_Menu->pShop->gearShopItemTables[ITEM_TYPE_GEAR_FRAME].itemIds[i] = pShopDef->frameIds[i];
+        if(g_Menu->pShop->gearShopItemTables[ITEM_TYPE_GEAR_FRAME].itemIds[i] != 0) {
+            g_GearShopInventoryCounts[ITEM_TYPE_GEAR_FRAME]++;
         }
     }
 
     i = 0;
-    g_GearShopInventoryCounts[3] = 0;
+    g_GearShopInventoryCounts[ITEM_TYPE_GEAR_ENGINE] = 0;
     for(; i < MAX_GEAR_SHOP_ITEMS; i++) {
-        g_Menu->pShop->gearShopItemTables[3].itemIds[i] = pShopDef->accessoryIds[i];
-        if(g_Menu->pShop->gearShopItemTables[3].itemIds[i] != 0) {
-            g_GearShopInventoryCounts[3]++;
+        g_Menu->pShop->gearShopItemTables[ITEM_TYPE_GEAR_ENGINE].itemIds[i] = pShopDef->engineIds[i];
+        if(g_Menu->pShop->gearShopItemTables[ITEM_TYPE_GEAR_ENGINE].itemIds[i] != 0) {
+            g_GearShopInventoryCounts[ITEM_TYPE_GEAR_ENGINE]++;
         }
     }
 
     i = 0;
-    g_GearShopInventoryCounts[4] = 0;
+    g_GearShopInventoryCounts[ITEM_TYPE_GEAR_ACCESSORY] = 0;
     for(; i < MAX_GEAR_SHOP_ITEMS; i++) {
-        g_Menu->pShop->gearShopItemTables[4].itemIds[i] = pShopDef->weaponIds[i];
-        if(g_Menu->pShop->gearShopItemTables[4].itemIds[i] != 0) {
-            g_GearShopInventoryCounts[4]++;
+        g_Menu->pShop->gearShopItemTables[ITEM_TYPE_GEAR_ACCESSORY].itemIds[i] = pShopDef->accessoryIds[i];
+        if(g_Menu->pShop->gearShopItemTables[ITEM_TYPE_GEAR_ACCESSORY].itemIds[i] != 0) {
+            g_GearShopInventoryCounts[ITEM_TYPE_GEAR_ACCESSORY]++;
+        }
+    }
+
+    i = 0;
+    g_GearShopInventoryCounts[ITEM_TYPE_GEAR_WEAPON] = 0;
+    for(; i < MAX_GEAR_SHOP_ITEMS; i++) {
+        g_Menu->pShop->gearShopItemTables[ITEM_TYPE_GEAR_WEAPON].itemIds[i] = pShopDef->weaponIds[i];
+        if(g_Menu->pShop->gearShopItemTables[ITEM_TYPE_GEAR_WEAPON].itemIds[i] != 0) {
+            g_GearShopInventoryCounts[ITEM_TYPE_GEAR_WEAPON]++;
         }
     }
 
     HeapFree(g_Menu->pGearShopEntries);
-    GearShopMenuShopDataManager(0);
+    GearShopMenuShopDataManager(SHOP_DATA_INITIALIZE);
 
     for(j = 0; j < 9; j++) {
-        for(i = 0; i < 2; i++) {
+        for(i = 0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
             SetLineF3(&g_Menu->pShop->linesPortraitHighlight1[(j*2)+i]);
             setRGB0(&g_Menu->pShop->linesPortraitHighlight1[(j*2)+i], 0xFF, 0, 0);
             SetLineF3(&g_Menu->pShop->linesPortraitHighlight2[(j*2)+i]);
@@ -686,7 +698,7 @@ void GearShopMenuLoadGearShopInventory(void) {
 
     func_8002675C(g_Menu->resources, 0x166, (POLY_FT4* ) g_Menu->menuUnk8->unk80, g_Menu->renderContext, 0x108, 0x18, 0x1000U);
 
-    for(j = 0; j < 2; j++) {
+    for(j = 0; j < MENU_RENDER_CONTEXT_COUNT; j++) {
         SetPolyFT4(&g_Menu->menuUnk8->unk0.polys[j]);
         SetSemiTrans(&g_Menu->menuUnk8->unk0.polys[j], 0);
         SetShadeTex(&g_Menu->menuUnk8->unk0.polys[j], 0);
@@ -713,20 +725,20 @@ void GearShopMenuLoadGearShopInventory(void) {
 }
 
 void GearShopMenuSetVertices(SVECTOR* pVertices, u_short x, u_short y, u_short width, u_short height) {
-    pVertices[0].vx = x - 160;
-    pVertices[0].vy = y - 112;
+    pVertices[0].vx = x - MENU_SCREEN_CENTER_X;
+    pVertices[0].vy = y - MENU_SCREEN_CENTER_Y;
     pVertices[0].vz = 0;
 
-    pVertices[1].vx = x + width - 160;
-    pVertices[1].vy = y - 112;
+    pVertices[1].vx = x + width - MENU_SCREEN_CENTER_X;
+    pVertices[1].vy = y - MENU_SCREEN_CENTER_Y;
     pVertices[1].vz = 0;
 
-    pVertices[2].vx = x - 160;
-    pVertices[2].vy = y + height - 112;
+    pVertices[2].vx = x - MENU_SCREEN_CENTER_X;
+    pVertices[2].vy = y + height - MENU_SCREEN_CENTER_Y;
     pVertices[2].vz = 0;
 
-    pVertices[3].vx = x + width - 160;
-    pVertices[3].vy = y + height - 112;
+    pVertices[3].vx = x + width - MENU_SCREEN_CENTER_X;
+    pVertices[3].vy = y + height - MENU_SCREEN_CENTER_Y;
     pVertices[3].vz = 0;
 }
 
@@ -2246,7 +2258,7 @@ void GearShopMenuUpdateAndRender(void) {
 
     g_Menu->pGfxEnv = (g_Menu->pGfxEnv == g_Menu->gfxEnvs) ? &g_Menu->gfxEnvs[1] : g_Menu->gfxEnvs;
     g_Menu->renderContext = g_Menu->renderContext == 0;
-    ClearOTagR((u32 *)g_Menu->pGfxEnv->ot, 0x10);
+    ClearOTagR((u32 *)g_Menu->pGfxEnv->ot, ARRAY_COUNT(g_Menu->pGfxEnv->ot));
     ClearOTagR((u32* )g_Menu->pGfxEnv->otBuffer, 0x400);
     GearShopMenuUpdateCameraMatrices();
     GearShopMenuRenderDebugValues();
@@ -2379,8 +2391,8 @@ void GearShopMenuConfirmationWindowInitialize(u8 stringIndex) {
     g_Menu->pManager->shouldRenderModalStrings = 1;
     HeapFree(g_Menu->modalStrings[0]->pVramBuffer);
     HeapFree(g_Menu->modalStrings[2]->pVramBuffer);
-    if (g_Menu->pManager->finalPriceRenderState == 2) {
-        g_Menu->pManager->finalPriceRenderState = 1;
+    if (g_Menu->pManager->finalPriceRenderState == MENU_FINAL_PRICE_BUILT) {
+        g_Menu->pManager->finalPriceRenderState = MENU_FINAL_PRICE_DRAWN;
     }
     GearShopMenuUpdateAndRender();
     GearShopMenuUpdateAndRender();
@@ -2398,7 +2410,7 @@ void GearShopMenuConfirmationWindowFree(void) {
             HeapFree(g_Menu->modalStrings[i]);
         }
     }
-    g_Menu->pManager->finalPriceRenderState = 0;
+    g_Menu->pManager->finalPriceRenderState = MENU_FINAL_PRICE_OFF;
     GearShopMenuUpdateAndRender();
 }
 
@@ -2825,7 +2837,7 @@ void GearShopMenuShopModeMain(void) {
     g_Menu->pManager->isPanelActive[0] = 1;
 
     // Options here are "Tune up", "Buy", "Sell", "Exit"
-    g_Menu->mainMenuChoice = 2; // Start cursor at "Buy" option
+    g_Menu->mainMenuChoice = MENU_MAIN_CHOICE_BUY; // Start cursor at "Buy" option
     GearShopMenuInitializeShopModeSelectionMenu(5, &g_GearShopMainMenuTextureIds);
 
     GearShopMenuRenderMenuStringsToVram(MENU_GEAR_SHOP_MAIN_MENU_COUNT, g_Menu->optionStrings, &g_GearShopMainMenuStringIds[0], g_Menu->pManager->shouldRenderStrings);
@@ -2900,8 +2912,8 @@ void GearShopMenuMain(void) {
     GearShopMenuMenuUnk8Manager(MENU_DATA_INITIALIZE);
     g_Menu->pSelectionMenu->vramRect.x = MENU_SCREEN_VRAM_X;
     g_Menu->pSelectionMenu->vramRect.y = MENU_SCREEN_VRAM_Y;
-    g_Menu->pSelectionMenu->vramRect.w = 0x140;
-    g_Menu->pSelectionMenu->vramRect.h = 0xE0;
+    g_Menu->pSelectionMenu->vramRect.w = MENU_SCREEN_WIDTH;
+    g_Menu->pSelectionMenu->vramRect.h = MENU_SCREEN_HEIGHT;
     g_Menu->pCursorPrims->shadeWidth = MENU_CURSOR_SHADE_WIDTH;
     g_Menu->translation.vz = 0x200;
     g_Menu->rotation.vz = 0;
