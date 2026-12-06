@@ -1817,6 +1817,7 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DD790);
 // INCLUDE_ASM stub in this tree and its own park is 99.84, so even the pair cannot land. Do not brief
 // func_801DDF24 again until func_801DBE54 is matched and committed (its conversion ALONE is
 // layout-exact - round 631 proved it with check_bin + culprit).
+// ROUND 727: redo lane, un-parked and re-measured 94.87% / 888 bytes / 222 insns = retail's EXACT size and insn count; residual is the documented tie (levers.md a-shared-const-argument-outranks-a-three-ref-byte-flag). NEW this round, two shapes measured, neither kept: (1) the loop.c-hoisting lever (spell the do-while as if(active){loop: ...; if(active) goto loop;}) removes the loop note and gives retail's EXACT 0x68 frame (vars=24, 10 regs) but costs an instruction - 91.06% / 884 bytes / 221 insns, 211 differing lines; (2) passing the masked 'kind' local to MenuBuildUnk430PanelColumns/MenuBuildEquipmentColumn/MenuStepPartySlot/func_801DD790 instead of raw arg2 (drops one live value to free a register for needsOpen) is 93.18% / same 888 bytes. Also this round: the goto variant's dump shows the const-1 is NOT loop.c's doing - with no NOTE_INSN_LOOP_BEG gcc still sinks 'li 1' into the if(needsOpen) block and spends a callee-saved register on it across the four MenuCreateWindow calls, so the lever's premise does not explain this residue. NOT COMMITTABLE ALONE even at 100%: its jtbl_801C512C must sit at +0x30 of [0xFC, .rodata, main/misc9] and C rodata lands first, so it needs func_801DBE54 (99.84%, five reg-field bytes) in the same change. Do not re-brief.
 /*
 void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     u8 active;
@@ -1915,6 +1916,8 @@ void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     MenuFreeArrowCursor(0);
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DDF24);
+
+
 
 
 
