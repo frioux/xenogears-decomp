@@ -2485,6 +2485,41 @@ int FieldSetRangeByDelta(int* pCur, int* pNext, int n) {
 //    body's pPos stays in its home $5 because its third use - the pRef->vz reload - is the last
 //    pPos touch; posX holds $6 here against retail's a1. One register and one move, an
 //    allocator tie on the same 5-slot spill set.
+// Round 724 (park lane): unparked and re-measured exactly - 93.65% / 1692 bytes / 423 insns /
+// 218 differing lines, frame 0x80, saves 0x58..0x7C, args 0x90/0x94. Nothing above is stale.
+// LEVER LOOKUP RE-RUN THIS ROUND (lever.py "frame stack prologue spill unreferenced hole"):
+// returns k-an-unused-aggregate-local-fills-retail-s-unreferenced-frame-hole, whose round-693
+// negative IS this unit - on Default a dead aggregate lands BELOW the reload spills whatever its
+// declaration position (measured byte-identical last round), so retail hole 0x50..0x57 is still
+// unrequestable. Verified again from the .s sp histogram this round: retail references
+// 0x10:1 0x28:4 0x30:4 0x38:3 0x40:4 0x48:5 with 0x50 absent, and gcc allocates expand-era slots
+// ascending BEFORE reload-era ones, so the only object that can sit at 0x50 is one allocated after
+// reload - nothing in source asks for that. FRAME AXIS CLOSED, do not re-measure it.
+// Also re-confirmed this round: no twin (twin_for.py), 7 stubs in the unit, and retail 442 lines
+// against this body 423 - the 3-insn residual (early-exit cross-jump, inline fail block, the
+// pPos/t0+posX/a1 register tie) is unchanged from the round-723 note below.
+// Round 724 (park lane): NEW BEST 95.77% / 1700 bytes / 425 insns / 213 differing lines (retail 1704 / 426) -
+// up from 93.65 / 1692 / 423 / 218. Everything the old note called unreachable still is (the +8 spill
+// shift, the second prologue move, the early-exit cross-jump); what closed 2.12 points is the MATERIAL-FLAG
+// TEST written as THREE SEPARATE ifs, each with its own "nTri = -1; break;", instead of the single negated
+// "||" chain of "!= 0" tests.
+// WHY IT WORKS: a bitwise "&" expression cannot short-circuit, so each condition is evaluated whole and
+// branched on once - which is exactly retail - whereas the "||"-of-"!= 0" form made cc1 short-circuit inside
+// the condition. This also brought retail back the out-of-line cold-block placement for free: the early exit
+// is now retail obeys-shape "bne s0,v1,body / j epilogue / li v0,-1" and the shared fail block sits at +0x78
+// (retail .L8007C710) instead of inline, so the 3-instruction residual the old note chased dropped to ONE:
+// retail 426 vs this body 425, and the missing instruction is the second entry copy (retail "move t1,a0 /
+// move t0,a1", this body "move t0,a0" only - pPos stays in its home a1).
+// MEASURED THIS ROUND AND REJECTED, all on the new body: (a) the pad deleted entirely - 95.76% / 1700 /
+// 245 lines, i.e. same bytes and 32 MORE differing lines, so the dead 8-byte pad still pays (keep it);
+// (b) the two bit tests with the operands swapped ("(nFlags >> 3) & ((flags >> 9) & 3)") - 95.27% / 1692 /
+// 423 insns / 211 lines, two instructions LOST: worse, do not swap.
+// RESIDUAL, all allocator/scheduler: (1) the one missing entry copy above; (2) the "andi 3" / "andi 7" mask
+// lands on the nFlags side here and on the scriptFlags side in retail (same instruction count, 2 lines, both
+// operand orders measured - not source-controllable); (3) the five reload-spill slots sit at 0x30..0x50
+// against retail 0x28..0x48 (uniform +8, 12 accesses) with the frame itself, all ten saves at 0x58..0x7C and
+// both stack-arg reads at 0x90/0x94 already retail-exact. lever.py "frame stack prologue spill unreferenced
+// hole" re-run this round and its round-693 negative IS this unit, so the 0x50 hole stays unrequestable.
 /*
 int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pRef, int nMode) {
     FieldWalkmeshTriangleRecord* pTri;
@@ -2585,9 +2620,15 @@ int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
         }
 
         nFlags = g_FieldWalkmeshMaterialFlags[pTri[nTri].material] & nFlagMask;
-        if ((((pActor->scriptFlags.flags >> 9) & 3) & (nFlags >> 3)) != 0
-            || (((pActor->scriptFlags.flags >> 8) & 7) & (nFlags >> 5)) != 0
-            || ((nFlags & 0x800000) != 0 && pActor->walkmeshId == 0)) {
+        if (((pActor->scriptFlags.flags >> 9) & 3) & (nFlags >> 3)) {
+            nTri = -1;
+            break;
+        }
+        if (((pActor->scriptFlags.flags >> 8) & 7) & (nFlags >> 5)) {
+            nTri = -1;
+            break;
+        }
+        if ((nFlags & 0x800000) && pActor->walkmeshId == 0) {
             nTri = -1;
             break;
         }
@@ -2633,6 +2674,10 @@ int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     return -1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007C694);
+
+
+
+
 
 
 
