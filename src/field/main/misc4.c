@@ -2706,10 +2706,19 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007CD80);
 //      'sw v0,0(a0)'; cc1 puts nY in a0, so pY needs a second reload (into t0) for the store and the slot gets a
 //      nop. One register tie at equal instruction count; the same tie as round 723's item (3). No spelling found
 //      for it in four rounds. Preset axis closed (round 671: 2.6.0 91.70, cdk 80.76, -O3 59.21, -G0 byte-identical).
+// Round 722f4 re-measured the live body at 93.12% / 1092 bytes / 146 differing lines (retail 273 insns, same
+// bytes) and then closed the one lever class the earlier rounds had not tried on the TAIL JOIN: the empty
+// `do { } while (0);` block boundary, which round 564/578 used to re-rank block-local temps at equal size. Three
+// placements were measured and ALL are byte-identical to the plain body (93.12%, 146 lines): the barrier between
+// `*pY = nY;` and the FieldSetRangeByDelta call, the store wrapped in its own do-while block, and both statements
+// inside one. So the tail tie (retail a0=pY kept across the store into the jal delay slot / v0=nY; this body
+// a0=nY, t0=pY, a second pY reload and a `nop` in the slot) is NOT a block-boundary artifact - it is local-alloc's
+// choice of which of the two one-reference pseudos takes $a0, and no source shape tried in five rounds moves it.
 // Not re-run because the shape is already retail's: the three NCLIP tests, all eight switch arms with their shared
 // tails, the loop tail, the plane-height call and the shared 0x7FFFFFFF block are instruction-identical; most of
 // the 146 differing lines are LABEL/RELOC text (retail prints '<.L8007D5A8+4>', ours '<func_8007D3D4+0x284>', and
 // the switch operand is jtbl_8006FBEC against .rodata).
+// Best: 93.12% / 1092 bytes = retail's exact size, 146 differing lines (frame 0x78 vs retail 0x80). See the long note above.
 /*
 s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex, s32* pYMax) {
     FieldWalkmeshTriangleRecord* pTri;
@@ -2840,6 +2849,8 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007D3D4);
+
+
 
 
 
