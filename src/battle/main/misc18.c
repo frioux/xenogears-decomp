@@ -12,19 +12,30 @@
 #define BATTLE_SWAP_CHANCE_PERCENT_CHARACTER_0 60
 
 // The countdown BattleSelectActionRow hands back: a base minus this much per point of agility the
-// slot is short of its row's, floored at the base minus the minimum.
+// slot is short of its row's, floored at the base minus the minimum, then jittered by a rand()
+// 0..7 shifted down by BATTLE_ACTION_COUNTDOWN_JITTER.
 #define BATTLE_ACTION_COUNTDOWN_BASE 165
 #define BATTLE_ACTION_COUNTDOWN_MIN 5
 #define BATTLE_ACTION_COUNTDOWN_PER_AGILITY 9
+#define BATTLE_ACTION_COUNTDOWN_JITTER 4
 
 // The attack amount factor BattleComputeActionAttackValue scales by is a rate in quarters of full:
-// it starts at full and every product it scales is divided by it.
+// it starts at full and every product it scales is divided by it. An effect flag raises it one
+// quarter above full.
 #define BATTLE_ATTACK_FACTOR_FULL 4
+#define BATTLE_ATTACK_FACTOR_RAISED (BATTLE_ATTACK_FACTOR_FULL + 1)
 
 // The row's power is in twentieths: `hp * power / this` leaves the action's amount unchanged.
 
 // The agility stat's cap: BattleResetSlotConditionCounters clamps an agility its equipment bonuses
 // pushed past it back down to it.
+
+// The agility BattleResetSlotConditionCounters puts character 8's stat back to.
+#define BATTLE_STAT_AGILITY_RESET 7
+
+// The g_BattleCommandCellFlags bit BattleApplyActionRowToSlot sets when a slot's script condition
+// skips the row, and BattleInitActiveSlotActions then reads to queue its own action instead.
+#define BATTLE_COMMAND_CELL_SKIPPED_FLAG 0x8000
 
 // The two per-actor action row tables BattleWorkBlock carries (see BattleRow): the character one
 // at +0x1058 with 0x5F0 bytes per actor, the gear one at +0x2228 with 0x690. rowIndex picks the
@@ -795,7 +806,7 @@ s16 BattleComputeActionAttackValue(void) {
     if (g_BattleCurrentRow->actionFlags & 0x100) {
         factor = BATTLE_ATTACK_FACTOR_FULL;
         if ((g_BattleActingSlot->activeEffectFlags4 | g_BattleActingSlot->accessoryEffectFlags4) & 0x8000) {
-            factor = 5;
+            factor = BATTLE_ATTACK_FACTOR_RAISED;
         }
         if (g_BattleActingSlot->activeEffectFlags2 & 0x400) {
             factor--;
@@ -808,7 +819,7 @@ s16 BattleComputeActionAttackValue(void) {
         pair = g_BattleActingSlot->activeEffectFlags3 | g_BattleActingSlot->accessoryEffectFlags3;
         factor = BATTLE_ATTACK_FACTOR_FULL;
         if (pair & 0x2000) {
-            factor = 5;
+            factor = BATTLE_ATTACK_FACTOR_RAISED;
         }
         if (g_BattleActingSlot->activeEffectFlags1 & 0x200) {
             factor--;
@@ -1377,7 +1388,7 @@ void BattleResetSlotConditionCounters(void) {
     }
 
     flag = (u16)g_GameState.conditionRows[8].statusFlags;
-    g_GameState.characters[8].agility = 7;
+    g_GameState.characters[8].agility = BATTLE_STAT_AGILITY_RESET;
     if (flag & 0x2000) {
         g_GameState.conditionRows[8].characterConditionMask |= 0x800;
     }
@@ -1447,7 +1458,7 @@ u8 BattleSelectActionRow(u8 sel) {
         v = BATTLE_ACTION_COUNTDOWN_BASE - BATTLE_ACTION_COUNTDOWN_MIN;
     }
     v = BATTLE_ACTION_COUNTDOWN_BASE - v;
-    d = rand() % 8 - 4;
+    d = rand() % (BATTLE_ACTION_COUNTDOWN_JITTER * 2) - BATTLE_ACTION_COUNTDOWN_JITTER;
     v -= d;
     BattleRestoreSlotConditionFlags();
     return v;
@@ -1468,7 +1479,7 @@ void BattleInitActiveSlotActions(u8 sel) {
 
     *(u16 *)((u8 *)g_BattleCurWorkBlock + 0x5FB0) = D_800D220E[sel].unk0;
 
-    if (g_BattleCommandCellFlags & 0x8000) {
+    if (g_BattleCommandCellFlags & BATTLE_COMMAND_CELL_SKIPPED_FLAG) {
         g_BattleActionParam = 0xC2;
     }
 }
@@ -1523,7 +1534,7 @@ void BattleApplyActionRowToSlot(u8 slot, u8 row) {
     }
     if ((g_BattleSlotConditions[slot][0] & 0x80) && pAction->flags != 1) {
         g_BattleWaitSkipFlag = 0x30;
-        g_BattleCommandCellFlags |= 0x8000;
+        g_BattleCommandCellFlags |= BATTLE_COMMAND_CELL_SKIPPED_FLAG;
         return;
     }
     if (pAction->flags & 0x2000) {
