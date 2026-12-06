@@ -987,6 +987,14 @@ s32 BattleRunQueuedSlotCommands(u8 arg0) {
 // therefore not bought by removing the local; it is a property of retail's own RTL (a biv with no constant
 // term plus a spilled addend), so park stays at 86.30.
 // BEST 86.30% (1200 bytes = retail size)
+// Round 724 re-measured the park live (86.30% / 1200 bytes / 300 insns = retail's exact size) and tried the
+// one spelling the notes above had not: volatile s32 slotOff, because retail reloads slotOff from 0x60(sp)
+// on every iteration (lw t0,0x60(sp)) where this body keeps it in a register. It does emit that per-iteration
+// reload, but the whole saved-set rotation moves further from retail's: 84.78% / 1200 bytes / 346 differing
+// lines, and a volatile local is not shippable C either. Park stays 86.30; the residual is the callee-saved
+// rotation the note above already names (retail spends its ninth value on the hoisted reload of the spilled
+// arg0 in s5 and pays %hi/%lo for the cost table per iteration, this body folds 0x118 into the symbol as
+// la s4,D_800CDE6F and reloads arg0 into a caller-saved v0). 
 /*
 u8 func_8008C81C(u8 arg0) {
     u8 cmdIdx[8];
@@ -1123,6 +1131,8 @@ u8 func_8008C81C(u8 arg0) {
     return result - 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc15", func_8008C81C);
+
+
 
 
 
