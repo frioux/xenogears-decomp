@@ -1030,6 +1030,20 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0314);
 // So the residual is not reachable by pointer spelling: no source form found keeps retail's two independent
 // 4- and 0x1C-stride walkers, because cc1 unifies any two walkers initialised from the same value and folds the
 // first field offset into the survivor. Below 99%, so no permuter run. Do not re-try (1)-(4).
+// ROUND 728 re-measured LIVE: 92.67% / 384 bytes / 96 insns = retail's exact size, 71 differing lines.
+// TWO NEW SHAPES MEASURED, both dead and both still biased at +7, both ONE instruction long (97 insns / 388 bytes, unlinkable):
+// (1) SPLIT INITS: pSpriteSlot = pBase in the prologue plus pSpriteSlot = pBase again in the needsWait arm (so the
+// rescan block holds only pSlot = pBase and cse never sees the pair together): 87.29% / 388 / 97 - pSlot STILL comes
+// out addiu s3,s6,7 (reads 0/1), and pBase going live from the prologue rotates the whole callee-saved map
+// (base s8->s6, jtbl s7->s8). The tail re-init lands between jal and j, NOT in the beqz delay slot (a set of a live
+// register is not delay-slot-fillable from inside the arm), so it costs its own instruction.
+// (2) VALUE-BREAK at the label: pSpriteSlot = (u8 *)pSlot + needsWait (needsWait is provably 0 at rescan on both
+// entries, so it is exact): 93.08% / 388 / 97 - pSlot is an operand of the addu and STILL does not materialize: its
+// value goes to a scratch (move v0,s8 / addu s5,s4,v0) and the walker is again addiu s3,v0,7 with reads 0(s3)/1(s3).
+// So the +7 walker init is a derived giv the loop pass creates for the two loads at 7/8 off pSlot whenever pSlot's
+// value is expressible off a live base register; the only thing that pins pSlot at +0 in its own register is a
+// SURVIVING move s4,s2, and cse2 rewrites any pseudo-to-pseudo copy back to the hard-reg source (s8), so no chain
+// spelling reaches retail's pair. The 92.67 / 96 body stays the best linkable one. Below 99%: no permuter run.
 /*
 void func_800C0564(void) {
     u8 *pBase;
@@ -1089,6 +1103,8 @@ rescan:
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0564);
+
+
 
 
 s32 BattleComputeVectorDistance(VECTOR *pVec0, VECTOR *pVec1) {

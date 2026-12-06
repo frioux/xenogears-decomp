@@ -8376,6 +8376,17 @@ Retail's loop head is a test block that both the preheader and the latch store i
   strength reduction, so the only pass that could be denied it is cse itself. Also re-measured dead: swapping the two
   init statements (`pSpriteSlot = pBase;` before `pSlot = ...`) is BYTE-IDENTICAL at 92.67 / 71 differing lines, which
   confirms the representative is not chosen by source order.
+  ROUND 728 addendum (same park, two more shapes, both dead at 97 insns / 388 bytes = ONE OVER retail, unlinkable, and
+  both still biased at +7): (1) SPLIT INITS - pSpriteSlot = pBase in the prologue plus a re-init in the needsWait arm so
+  the rescan block holds only pSlot = pBase: 87.29% / 388 / 97, bias still addiu s3,s6,7, and pBase live from the
+  prologue rotates the whole callee-saved map (base s8->s6, jtbl s7->s8); the arm's re-init is a SET of a live register
+  so the scheduler will not put it in the beqz delay slot - it costs its own instruction between jal and j.
+  (2) VALUE-BREAK at the label - pSpriteSlot = (u8 *)pSlot + needsWait (needsWait provably 0 at rescan on both entries,
+  so exact): 93.08% / 388 / 97; pSlot is an operand of the addu and STILL does not materialize (move v0,s8 / addu
+  s5,s4,v0, then addiu s3,v0,7). So the +7 walker init is created whenever pSlot's value is expressible off a live base
+  register, even when pSlot feeds another computation; the only pin is a SURVIVING move s4,s2, and cse2 rewrites any
+  pseudo-to-pseudo copy back to the hard-reg source, so no chain spelling reaches retail's pair. Read this as: the
+  walker-unification story is incomplete - the load pair at 7/8 alone recreates the bias once pSlot is foldable.
 ## appendix: a store that sinks with its load is fixed by giving the loaded value a local ABOVE the neighbouring stores, and by moving the pointer-mirror read up with it, round 683 (slus_006.64/system/sound)
 
 - id: a-mid-cluster-load-store-pair-that-sinks-to-the-cluster-end-needs-a-local-and-its-mirror-read-hoisted | keywords: store, load, sink, sched, local, cluster, order, mirror, halfword
