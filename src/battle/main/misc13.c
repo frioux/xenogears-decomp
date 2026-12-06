@@ -1444,6 +1444,34 @@ typedef struct {
 //    pre-block sched2 order). The typedef above and the two BATTLE_VALUE_DIGIT defines are LIVE
 //    file-scope declarations the body needs to compile - without them an un-park is a cc1 parse error.
 
+// ROUND 724 lane: 91.41 -> 91.74% / 784 bytes / 196 insns (retail 784 / 196, size exact), 26 -> 24
+//    differing lines. ONE measured change, kept: the ids walk's bound test written as a SIGNED compare,
+//    `if ((s32)pDigit < (s32)pDigitEnd) goto digit;`, which emits retail's `slt v0,s8,s1` in place of the
+//    `sltu` a plain pointer compare produces. So round 683's claim that retail's slt is unreachable from a
+//    goto spelling is WRONG - it needs the cast to kill the pointer-mode compare. (Cost: the two casts are
+//    not the 1998 source's shape, so this function is ROUGH even when it links.)
+//    THE STORE BLOCK IS NOW MEASURED FROM BOTH SIDES, and it is a hard either/or:
+//    - struct form (BattleValueDigitRects rects, stores `rects.digits[count].x`, call `&rects.digits[count]`,
+//      the body below): retail's STORE addressing exactly (anchor &header, giv count*8, disp 8/0xA/0xC/0xE)
+//      but the call argument folds to (&header + giv) + 8, i.e. `addiu a0,a0,8` + `addu a0,a1,a0` where
+//      retail hoists the constant `addiu a0,sp,32` into the beq delay slot and then `addu a0,a0,v1`:
+//      784 / 196 / 91.74.
+//    - SEPARATE locals (`RECT header; RECT digits[4];`, stores `(&header)[count + 1].x`, call
+//      `&digits[count]`, and the header fields `header.x` ...): reproduces BOTH of retail's anchors (stores
+//      at sp+0x18 + giv with disp 8, call base sp+0x20 + giv) and retail's 784 bytes / 196 insns, but the
+//      register ROLES swap (count*8 lands in a0 and the store base in v1, retail the other way round) and the
+//      `addiu sp,32` is scheduled AFTER the four stores instead of in the branch delay slot: 90.20.
+//      Binding that address to a local assigned BEFORE the stores (`pRect = &digits[count];` then
+//      `BattleLoadImageAndSync(pRect, ...)`) compiles BYTE-IDENTICALLY to it - the value is folded back, so
+//      the schedule is sched2's, not the source's.
+//    Dead this round, do not retry: the call argument through a pointer local assigned once outside the loop
+//      (`pDigitRect = rects.digits;` ... `&pDigitRect[count]`) - 90.84% / 788 / 197, it takes the register
+//      retail keeps the ids bound in and the bound is then rematerialised per iteration;
+//      `rects.digits + count` as the argument - byte-identical to `&rects.digits[count]` (91.74 either way).
+//    Remaining, unchanged in kind: the store block above (10 lines), the pre-block sched2 order (4 lines,
+//      `lw v1,0(s0)` for primStart is hoisted to just after `lui s0` here, retail loads it last), and the
+//      `andi a1,a1,0xfffe` / `sll-subu a2` order in both BattleSetPolyFT4RectH13 argument blocks (retail
+//      defers the andi, this body emits it first).
 /*
 s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     BattleValueDigitRects rects;
@@ -1494,7 +1522,7 @@ digit:
         count++;
     }
     pDigit++;
-    if (pDigit < pDigitEnd) goto digit;
+    if ((s32)pDigit < (s32)pDigitEnd) goto digit;
     primStart = ((s32 *)g_BattlePrimStartIndex)[0];
     BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2 + primStart) * 0x28 +
                                               (0x5C80 + (s32)g_BattleSpriteColumnWork)),
@@ -1504,8 +1532,10 @@ digit:
     g_BattleSpriteColumnWork[0x5D80]++;
     g_BattleSpriteColumnWork[0x5D82]++;
     return arg1 + 1;
-}*/
+}
+*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086C88);
+
 
 
 
