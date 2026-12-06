@@ -522,6 +522,11 @@ void WorldMapFreeMode4AreaNameString(void) {
 // load-bearing for retail's 92 insns); the do-while barrier moved to wrap only the store line (the rgb
 // bytes outside it) 70.71 / 404 bytes / 96 insns. The round-657 qty argument and every earlier measurement
 // stand, so this is parked at 92.71 with the body below.
+// Round 721 re-measured live: 92.71% / 380 bytes / 92 insns, 76 differing rows (retail's size and
+// insn count both). One new spelling measured and dead: `pOut = (u16*)pDst;` placed ABOVE the three
+// `fr/fg/fb = pFactors[n];` loads is BYTE-IDENTICAL to the body below, so the entry block's statement
+// order is not what creates retail's entry `addu t5,a1,zero` - the copy is the allocator's, as the
+// round-657 quotient table says. Park stays.
 // Round 700 re-measured live: 92.71% / 380 bytes / 92 insns, 76 differing rows. The whole residual is the a1 hand-out: retail copies pDst into t5 at entry (move t5,a1) leaving a1 for the fr*t mflo result and a0 for the OR accumulator, while this body keeps pOut in a1 and puts the same products in t5/t4/t2/t0/v1 with the accumulator in v1. The round-657 -da quotient table says no body emitting retail's 92 insns ranks pOut above five of the six mult results, so the difference is which RTL retail's products came from, not a spelling; every statement order, local type, alias, preset and two permuter runs measured above stand.
 /*
 void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
@@ -747,6 +752,16 @@ s32 WorldMapGetTilePlaneHeight(s32 x, s32 z) {
     WorldMapInterpolatePlaneHeight(&a, &b, &c);
     return a.y << 3;
 }
+// Round 721: re-measured the body below at 96.73% / 1076 bytes / 269 insns (34 differing lines) and read
+// cc1's OWN stream (build/src/world_map/main/misc13.c.s) at the tail branch. It corrects the round-686
+// residual 1 reading: our else block head IS the constant (`lhu $2,170($17) / li $3,0x80 / sw $3,32($17)`
+// under `$L108:`), but the beqz delay slot is taken by the FALL-THROUGH steal of the then arm's volatile
+// `lhu $2,162($17)` (`beq $2,$0,$L108` + that lhu), so reorg never considers the target block. Retail's
+// slot holds the TARGET's `addiu v1,zero,0x80` and its then arm keeps a bare `lhu` - i.e. the residual is
+// reorg's CHOICE OF SLOT SOURCE (fall-through steal vs target thread), not the arm's block head and not
+// the arm's statement order (both measured byte-identical in rounds 665/686). For retail's shape the
+// fall-through steal has to FAIL while the else block's first scheduled insn is the li; nothing in the
+// body below suppresses that steal (a do-while around the then arm leaves the same next-insn stream).
 /* ROUND 686 (this lane): ENTERED AT 94.51% (1076 / 269) and the quotient-locals change below
    took it to 96.73% / 1076 bytes / 269 insns against retail's 1072 / 268, 108 -> 34 differing
    lines. Everything in this note stack older than this paragraph describes bodies that scored
