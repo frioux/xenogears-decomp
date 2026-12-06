@@ -110,6 +110,8 @@ extern s32 D_801EA044;
 extern s32 D_801EA048;
 
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E6CFC);
+// Round 713 park lane (this tree): un-parked and re-measured 88.75% / 608 bytes / 152 insns = retail's
+//  exact size and count; body unchanged, residual unchanged. Below 99%, so no permuter.
 /* Best: 88.75% at 608 bytes, which IS retail's size (0x21CFC..0x21F5C; the
    "484 bytes" an older note here quoted was wrong). Three measured levers got it
    from 69% to here, keep them:
@@ -314,6 +316,11 @@ void func_801E6CFC(u8 index, u8* pEntry) {
 //  78.44% / 604 / 151 - it does move the pair late but the frame/plan shifts and it costs one
 //  instruction, so it is reverted. That closes the last statement-order route to the residual; the
 //  inline-argument forms are already measured at 82.95 (round 599) and 82.70 (round 437).
+// Round 713 park lane (this tree): un-parked and re-measured 88.60% / 600 bytes / 150 insns = retail's exact
+//  size and count. One new spelling measured: the counter accesses as a 2-D typed index over a stride view
+//  (typedef u8 MenuSlotPrims[MENU_SLOT_PRIM_STRIDE]; ((MenuSlotPrims*)g_Menu->pPrimBuffer)[index][0x130C]) is
+//  BYTE-IDENTICAL to the paren form, so the MEM(base,index,scale,disp) shape does not flip the addu either and
+//  residual (a) stays the legitimiser's. Below 99%, so no permuter.
 /*
 void func_801E6F5C(u8 index, u8* pEntry) {
     u8* pPrims;
