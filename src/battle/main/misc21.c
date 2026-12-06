@@ -1158,6 +1158,26 @@ typedef struct {
 // TWO instructions SHORT of retail, so it cannot link; rejected and this exact-size body kept.
 // Frame is 0xB0 here against retail's 0xB8 and the four parameter homes come out a0/a2/a3/a1
 // against retail's a0/a1/a2/a3, i.e. the same allocno hand-out that the residual below describes.
+// Round 718: re-measured this body at 98.53% / 4876 bytes / 1218 insns (retail 4888 / 1222) and
+// replaced the "668 differing lines" reading with objdiff's per-instruction census, which is the
+// whole residual in one line: 1069 instructions identical, 142 DIFF_ARG_MISMATCH (register
+// operands only), 5 DIFF_DELETE, 6 DIFF_REPLACE, 2 DIFF_INSERT. Only 13 rows are structural; every
+// other row is the allocno hand-out below. Two measurements are new:
+// - The five parameter/home slots are the same set, assigned in a different order: this body spills
+//   a0->0x28, a2->0x30, a3->0x38, a1->0x40, i->0x48 and has vars=120 (frame 0xB0); retail spills
+//   a0->0x28, a1->0x30, a2->0x38, a3->0x40, i->0x48, numChildren->0x50 with vars=128 (frame 0xB8).
+//   numChildren gets no home here (it stays in a register), so retail's 8 extra frame bytes and its
+//   nine `lw $t3,0x38(sp)` objectType reloads are one consequence of that hand-out, not a second
+//   residual. The ApplyMatrix site is the same shape on both sides (`lw $t4,<home of pSkeleton>` /
+//   `addiu $a0,$t4,0x2C`), so the source is equivalent there.
+// - turnAngle as a 32-bit local is the shape of retail's LOAD (`lh $v1,0x52($s1)`; the s16 local
+//   needs `lhu` + `sll` + `sra`), and that is what the permuter's only edit pointed at (u32
+//   turnAngle, base 3186 -> 3003 over 1027 iterations). MEASURED, s32 and u32 spellings both:
+//   98.46% / 4868 bytes / 1216 insns - the load becomes one instruction and the body then lacks two
+//   MORE than it already does, so it moves 8 bytes further from retail and cannot link. Rejected;
+//   the s16 spelling stays because it is the closer size. Same trap as R697's `literal` temp: on a
+//   body 12 bytes SHORT, any change that shortens is wrong by construction, and PERMUTER_BETTER on
+//   this function is a falling mismatch count, not a find.
 /*
 s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
     s32 result;
