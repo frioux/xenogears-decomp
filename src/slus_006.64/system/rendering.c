@@ -234,6 +234,13 @@ void SpriteEnsureDirTransforms(SpriteData* pSpriteData) {
 //   at 92.64 (round 5xx). One further instruction is unlocalised.
 //   Everything else (rounds 415/430/491/530/539/630 measurements, the arms, the five hand-packed ORs, the
 //   signed /0x1000 divisions) is unchanged and exhaustive - do not redo those.
+// ROUND 717: un-parked and re-measured 93.04% / 1440 bytes / 360 insns (reproducible), then measured the round-684
+//   UNTESTED IDEA, which does NOT fire - do not redo it: declaring the six 4-apart candidates as ONE-ELEMENT ARRAYS
+//   (`u8* pFrames[1];` ... used as `pFrames[0]`) gives a BYTE-IDENTICAL object (1440 / 360 / 317 differing lines,
+//   frame 0x78 vars=64), because gcc-2.7.2 folds `T x[1]` back to the scalar at -O2, so the decl never becomes an
+//   addressable expand-time slot. Combined with the two measured alternatives (volatile: frame exact but 82.53;
+//   one 6-field struct: offsets exact but 77.09) the 'addressable but not volatile' slot kind is not reachable from
+//   source in this compiler, so the 0x78-vs-0x68 frame and the whole s-register mirror stay.
 /*
 void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimPackage) {
     u32 i;
@@ -395,6 +402,7 @@ void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimP
     pSpriteData->field_0x40 = (pSpriteData->field_0x40 & ~0xFC) | ((i & 0x3F) << 2);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001D53C);
+
 
 
 
