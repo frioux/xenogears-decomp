@@ -371,6 +371,23 @@ extern s32 g_FieldPortraitSlotCursor; // which portrait slot the next allocation
 // more live value': this body saves 7 callee-saved registers (s0-s6, frame 0x40) against retail's 8 (s0-s7,
 // 0x48), the missing one is the rect walker s4, and each spelling that buys it loses another value retail
 // keeps - so the residual is the loop.c/register-pressure wall the rounds 202-712 entries describe.
+// Round 741 (park lane): un-parked and re-measured live 85.45% / 932 of 996 bytes / 233 of 249 insns, so the
+// round-662/691/712/740 notes are live, not stale. The one direction levers.md still named - the walker-for-.x
+// spelling (e) COMBINED with the goto back edge - was measured in round 740 (75.85 / 976 / 244) and the lever
+// entry is stale on that point, so nothing in the lever file is untried.
+// New measurement this round, full DIFF_FULL read of the tail: THIS BODY SPENDS s4 ON THE D_800B00C8 BASE.
+// It keeps `lui s4,%hi(D_800B00C8) / addiu s4,s4,%lo` live across the whole tail and stores `sh a0,0(s4)` in the
+// ArchiveDecodeAlignedSize delay slot, and reads the second pEntries byte as `lbu a0,1(s0)` off the folded base
+// (D_800AE1E0 + faceId * 2 + 1), where retail re-forms the D_800B00C8 address through `lui $at` at each store,
+// spends that register on the rect walker instead, and pays `addiu s0,s0,1 / addu a0,s1,s0 / lbu v1,0(a0)` for
+// the second pEntries byte. So the free register is not unallocated - it is allocated LOWER in the function,
+// which is why every tail site here is one instruction CHEAPER than retail while the top is eight short, and it
+// confirms the rounds-691/712 reading that the two halves are ONE register-pressure story: the top can only get
+// retail s addus back if the tail stops holding bases in registers, and no source spelling separates them (the
+// D_800B00C8 stores already come out as retail lui $at per store except the two that use the live base).
+// Residual unchanged and source-unreachable: retail re-forms `s1 + (i << 4)` at 3 sites in call 1 and 4 per arm
+// of call 2 and keeps a separate walker s4 for the offset-0 read; this cc1 either folds all eight onto one
+// walker (this body) or, with a source walker, reduces the indexed reads to a SECOND biv of the same pointer.
 /*
 s32 func_8009C154(s32 faceId) {
     FieldPortraitTIMRect* pRects;
