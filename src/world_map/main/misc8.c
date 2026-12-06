@@ -780,6 +780,11 @@ s32 func_8008390C(s32 arg0) {
 // The m2c draft of this stub differs from the parked body only by the constructs rounds
 // 601-659 measured as the barrier set and the volatile-Z/local-Z reads; that plain shape is
 // the round-556 body's 69.12, so the parked body stays. residual (a) and JTBL_LAYOUT stand.
+// ROUND 720 (redo lane) re-measured this body live: 83.75 percent, 1508 bytes / 377 insns = retail's exact, 197 differing lines; every note above still stands. Three new measurements, one scored run each, do not repeat:
+// - a s32 rot local assigned BETWEEN the state store and the command store (retail's own li v0,-32 slot, not the round-601 'assigned before the barrier' position): the li is hoisted to the TOP of the arm in $a1, before li v0,1, and the store still lands after redStep: 83.63, 209 lines. The li's slot is sched2's whatever position the assignment takes.
+// - a u16 *pShake = &D_8009BD42 assigned between the modulo and the 'shake -= unk7C >> 13' statement (the one tail axis the notes left open): folded straight back to the two-address form, byte-identical object, 83.75 / 197.
+// - JTBL_LAYOUT re-verified from the OBJECT, not from the note: build/src/world_map/main/misc8.c.o .rodata is 0x4C bytes with this function's tables at +0x00 (5 words), +0x18 (6 words), +0x30 (7 words) and a 4-byte zero pad at +0x14; retail (disc 0x98C..0x9D8) has +0x00, +0x14, +0x2C and its zero word at +0x48. The unit's C rodata range starts at file offset 0x98C (config/world_map.yaml main/misc8), which is 4 mod 8, so cc1's SECTION-RELATIVE .align 3 before each table can never place the second one at 4 mod 8. Byte-exact therefore needs that range split at 0x98C..0x9A0 (this function's tables then start 8-aligned at 0x9A0 and chain without padding) - not reachable from this unit's C.
+// measure: tools/scripts/diff_func.sh world_map/main/misc8 func_80083A00
 /*
 s32 func_80083A00(s32 arg0) {
     u8 *pScratch = (u8 *)PSX_SCRATCH;
@@ -977,6 +982,8 @@ s32 func_80083A00(s32 arg0) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_80083A00);
+
+
 
 
 // ROUND 637: best score 78.38 percent, 245 differing lines, but 1492 bytes / 373
