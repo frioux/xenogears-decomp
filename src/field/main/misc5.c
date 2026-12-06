@@ -1736,13 +1736,31 @@ void FieldUpdateSpriteSheetPrims(void) {
 //    u_short spelling (g_FieldSpriteSheetRects, 0x800AEB68) is shared with the already-matched FieldSetSpriteUVs
 //    above, so retyping it is out of bounds for this function (it would move a matched neighbour). None of the
 //    other levers apply: -G0 92.01 identical, 2.6.0 90.32, cdk and -O3 do not compile the body (round 679).
-// Size ledger, unchanged: park = retail -1 (y read) -2 (merged duplicate adds) +2 (the two andi the u8 nQuad pays).
-// Below 99%, so no permuter run.
+// ROUND 720 (park lane): the round-700 note's "merged duplicate adds" verdict was WRONG, and so was the
+// `a-duplicated-source-level-sum-is-folded` reading of it: what makes cse fold the rect block is the pRect
+// POINTER LOCAL, not the arithmetic. Retail writes the rect table's SYMBOL at each use, and so does the
+// already-matched FieldSetSpriteUVs just above (`nY = D_800AEB6A[nRect]; nW = D_800AEB6C[nRect];`), so the
+// honest spelling is the symbol; with `pRect` dropped, gcc emits retail's THREE `addu base,idx` off the rect
+// base (and the quad block already had its three). 92.01 / 772 / 193 -> 94.71% / 788 bytes / 197 insns, 83
+// differing lines (from 135). Retail is 776 / 194, so the body is now 3 insns OVER, ledgered exactly:
+//   +2 the two `andi 0xff` the u8 nQuad pays (retail's counter is masked nowhere),
+//   +2 the srcX read: `D_800AEB6C[nRect - 2]` folds its -2 into a SYMBOL (la D_800AEB68, 2 insns) where retail
+//      keeps it as the -4 displacement off its 6C base, so we carry one extra own-symbol la pair,
+//   -1 the y read goes through `$at` (lui at / addu at,at,v0 / lhu %lo(at), 3 insns) where retail la's
+//      D_800AEB6A into t3 and does `addu v0,v0,t3` (4). Both are one read each, and the -1 half is the ROUGH
+//      cast-and-offset form the earlier notes measured; the +2 half wants the y base as a VALUE while srcX
+//      wants it as a DISPLACEMENT, which no one spelling of the same table reaches.
+// Measured this round on the 94.71 body: a `u_short* pRect` local for the srcX read ALONE 93.55 / 796 / 199
+// (gcc then splits BOTH rect symbols, la 6C and la 6E), and `nH = D_800AEB6E[nRect]` 92.72 / 792 / 198.
+// Presets re-screened this round on the live body: gcc-2.7.2-cdk 89.94, cdk -G0 86.74, unit flags with -G0
+// 92.01 identical, so the preset is not the answer either (-O3/cdk had been 'compile fails' on the older body).
+// To reach 776 exactly three things must all land at once: no andi (an int counter costs the mult giv, measured
+// 87.05 / 732 / 183), srcX as a -4 displacement, and the y read as an la+addu - the first and third have each
+// been measured unreachable in isolation, so this stays parked at 94.71. Below 99%, so no permuter run.
 /*
 void func_800A8BA4(void) {
     POLY_FT4* pPoly;
     POLY_FT4* pPolyNext;
-    u_short* pRect;
     int i;
     u8 nQuad;
     int nRect;
@@ -1764,7 +1782,6 @@ void func_800A8BA4(void) {
 
     nQuad = 0;
     nPolyOffset = 0;
-    pRect = D_800AEB6C;
     for (i = 0; i < FIELD_SPRITE_POLY_COUNT; i++) {
         pPoly = (POLY_FT4*)((u8*)g_FieldSpritePolys[0] + nPolyOffset);
         pPolyNext = (POLY_FT4*)((u8*)g_FieldSpritePolysCopy + nPolyOffset);
@@ -1789,9 +1806,9 @@ void func_800A8BA4(void) {
         nX = g_FieldSpriteSheetQuads[nQuad * 4 - 2];
         nY = g_FieldSpriteSheetQuads[nQuad * 4 - 1];
         nRect = g_FieldSpriteSheetQuads[nQuad * 4] * 4;
-        nW = pRect[nRect];
-        nH = pRect[nRect + 1];
-        nSrcX = pRect[nRect - 2];
+        nW = D_800AEB6C[nRect];
+        nH = D_800AEB6C[nRect + 1];
+        nSrcX = D_800AEB6C[nRect - 2];
         nSrcY = D_800AEB6A[nRect];
 
         pPoly->x0 = nX;
@@ -1828,6 +1845,7 @@ void func_800A8BA4(void) {
     g_FieldSpritePrimsAllocated = 1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc5", func_800A8BA4);
+
 
 
 
