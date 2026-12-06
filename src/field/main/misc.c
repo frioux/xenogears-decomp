@@ -1027,6 +1027,12 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800888A4);
 //     (86.58 / 428 / 107), cse folding the local back into the single RMW. So the refs/live quotient of
 //     the actor pointer (8 uses over one block) is untouchable from this source, which is the park.
 // Round 686: re-measured 86.58% / 428 bytes / 107 insns = retail's exact size; residual unchanged (actor in a1 here, retail's a2, so the two mask constants fall to v1/a2 and sched2 serialises the last block's three RMWs: retail's three loads then three stores against this body's completed 0x12C chain). The mask in v1 is the downstream effect of the actor taking a1 at the entry block, where a0 is still busy. No new spelling tried this round beyond the recorded ones.
+// Round 725: re-measured 86.58% / 428 bytes / 107 insns = retail's exact size, and ported the round-690
+// pseudo-merge that closed the SIBLING func_800888A4 (79.41 -> 87.90) - it does NOT transfer: one shared
+// 'u_int flags' local across the 12C RMW and the three 130 RMWs is 83.44 / 428 / 107 (68 differing lines,
+// the actor then takes $a0 and the masks $a1/$a2, i.e. one register FURTHER from retail than the park), and
+// the merge on the first 12C RMW alone 86.58 / 50 lines, BYTE-IDENTICAL to the park body. So on this body the
+// merge moves the actor the wrong way and the residual stays the a1/a2 ranking below.
 // Round 705: re-measured 86.58% / 428 bytes / 107 insns = retail's exact size. One spelling the notes had only tried on the sibling: the 0x12C type write through the header's bitfield (pCurActor->flags12C_0x12 = type << 6, replacing the whole-word ((u_int*)pCurActor)[0x4B] RMW) -> 80.02 / 428 / 107, 70 differing lines: gcc cse-s the << 6 with the sprite rect store and emits the 10-bit insert as a mask+shift pair, exactly the 77.56 / 280 the sibling note records, so the whole-word form is the right one. Residual unchanged and named: the actor pointer is allocated a1 here and a2 in retail, so the two mask constants fall to a2/v1 instead of a0/a3/a1 and sched2 interleaves the final three RMWs (retail: three loads, then three stores). No statement order or construct tried across rounds 645/646/686/705 moves that ranking.
 /*
 void func_800889BC(void) {
