@@ -174,7 +174,7 @@ typedef struct _Temp8 {
 // the entries as the trail each section leaves behind.
 typedef struct {
     /* 0x0  */ s16 swingWeight; // scales the displacement func_801E22F8 adds to the point's x/y/z; 0: the point is not moved, and the builder ends a run with it
-    /* 0x2  */ s16 unk2;
+    /* 0x2  */ s16 yOffset; // added to the point's y when func_801E22F8 measures it against a section; the builder stores a base from the resource plus one byte per point
     /* 0x4  */ u16 x;
     /* 0x6  */ u16 y;
     /* 0x8  */ u16 z;
@@ -188,7 +188,7 @@ typedef struct {
     /* 0x8 */ u16 x;
     /* 0xA */ u16 y;
     /* 0xC */ u16 z;
-    /* 0xE */ u16 unkE;
+    /* 0xE */ u16 radius; // func_801E22F8 keeps a trail point within radius * scale >> 12 of the section's position; the section record reads it from the resource
 } Temp9Section; // Size: 0x10
 
 // Per-model list entry, Model::unk114 entries
@@ -239,7 +239,8 @@ typedef struct {
 typedef struct {
     /* 0x0  */ u8 unk0[0x2];
     /* 0x2  */ u16 frameCount; // frames the script runs before it restarts
-    /* 0x4  */ u8 unk4[0xE];
+    /* 0x4  */ u8 unk4[0xC];
+    /* 0x10 */ s16 moveDistance; // distance the animation covers per frame at scale 4096; func_801E39F0 multiplies it into Model::moveDistance
     /* 0x12 */ u16 numCommands; // commands the script holds
     /* 0x14 */ u32 dataOffset; // offset from the start of this entry
 } Temp7; // Size: 0x18
@@ -248,7 +249,7 @@ typedef struct {
     /* 0x0   */ ModelMesh* pMesh;
     /* 0x4   */ ModelJoint* pSkeleton; // Array of joints
     /* 0x8   */ u32* pAnimTable; // address of the entry table a queued animation id indexes
-    /* 0xC   */ Temp8* unkC;
+    /* 0xC   */ Temp8* pSecondaryWad; // the record whose pPixels is the table of animation values for ids from 0x50 up, indexed id - 0x4E
     /* 0x10  */ u32 animValue; // the table entry that id selects
     /* 0x14  */ Temp7** pEntryTableLow; // entries for animation ids below 0x40 (indexed id + 1)
     /* 0x18  */ Temp7** pEntryTableHigh; // and from 0x40 up (indexed id - 0x3F)
@@ -348,7 +349,7 @@ typedef struct {
     /* 0xA  */ u16 unkA;
     /* 0xC  */ u16 numRotFrames; // rotation keyframes that follow the header
     /* 0xE  */ u16 numTransFrames; // translation keyframes that follow them
-    /* 0x10 */ u16 unk10;
+    /* 0x10 */ u16 moveDistance; // the same 16 bits as Temp7::moveDistance: the animation's per-frame distance
     /* 0x12 */ u16 unk12;
     /* 0x14 */ u16 unk14;
     /* 0x16 */ u16 unk16;

@@ -4106,14 +4106,14 @@ void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s
         pPoints[i] = pPoint;
         for (j = 0; j < *pCount; j++) {
             pPoint->swingWeight = *pData++ * scale / 4096;
-            pPoint->unk2 = *pIndex++ + rowBase;
+            pPoint->yOffset = *pIndex++ + rowBase;
             pPoint->x = pVectors[i].vx;
             pPoint->y = pVectors[i].vy;
             pPoint->z = pVectors[i].vz;
             pPoint++;
         }
         pPoint->swingWeight = 0;
-        pPoint->unk2 = 0;
+        pPoint->yOffset = 0;
         pPoint->x = pVectors[i].vx;
         pPoint->y = pVectors[i].vy;
         pPoint->z = pVectors[i].vz;
@@ -4214,7 +4214,7 @@ void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s
                 pSection[i].x = 0;
                 pSection[i].y = 0;
                 pSection[i].z = 0;
-                pSection[i].unkE = 0;
+                pSection[i].radius = 0;
             }
         }
     } else {
@@ -4316,7 +4316,7 @@ void func_801E3534(Model* pModel, s32 arg1, u32 arg2, u32 arg3) {
     pModel->parentModelSlot = 0xFF;
     pModel->depthShade = 0x6B;
     pModel->pAnimTable = (u32*)arg2;
-    pModel->unkC = 0;
+    pModel->pSecondaryWad = 0;
     pModel->animValue = 0;
     pModel->pEntryTableLow = (Temp7**)arg3;
     pModel->pEntryTableHigh = NULL;
@@ -4368,7 +4368,7 @@ void LibGearSetAnimation(Model* pModel, Model* pSource, s32 arg2, s32 arg3) {
             if (arg3 < LIBGEAR_ANIM_ID_WAD_BASE) {
                 pModel->animValue = pSource->pAnimTable[arg3];
             } else {
-                pModel->animValue = ((u32*)pSource->unkC->pPixels)[arg3 - LIBGEAR_ANIM_WAD_INDEX_OFFSET];
+                pModel->animValue = ((u32*)pSource->pSecondaryWad->pPixels)[arg3 - LIBGEAR_ANIM_WAD_INDEX_OFFSET];
             }
 
             pModel->repeatCount = 0;
@@ -5810,7 +5810,7 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
 
             for (j = 0; j < count; j++) {
                 pEntry->pSections[j].vector.pad = *pCur++;
-                pEntry->pSections[j].unkE = *pCur++;
+                pEntry->pSections[j].radius = *pCur++;
                 pEntry->pSections[j].vector.vx = *pCur++;
                 pEntry->pSections[j].vector.vy = *pCur++;
                 pEntry->pSections[j].vector.vz = *pCur++;
