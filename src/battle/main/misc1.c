@@ -1440,6 +1440,9 @@ void BattleRenderActorStatDigits(s32 slot, u8 arg1) {
 // THE TWO EXTRA INSTRUCTIONS: all FOUR s16 remainders (2D38 x2, 2FE0 x2) share ONE register here (t8, and both lhu loads land in t8 too), so each chain needs a copy into it - that is the move t8,a1 and move t8,a2. Retail keeps the chains in two registers (a0 for 2D38, t2 for 2FE0) whose live ranges overlap because retail hoists the second lhu above the first chain's last store. Getting two registers means making the two chains live at once, which the allocator refuses at this density.
 // DEAD THIS ROUND: a scheduling barrier (empty do-while) after each of the three chains - byte-identical, 91.62 / 1104 / 276.
 // Read off -da -dl -dg in round 696: the mode is global allocno 89 with the lowest density in the function, the two magic constants are block-17 locals that only get s0/s1 when global_alloc leaves them free, and this body's mode takes s1 anyway, which is what pushes 0x51EB851F into t7.
+// ROUND 728 (redo lane): re-measured live at 91.62% / 1104 bytes / 276 insns against retail 1096 / 274; the round-696 number is current.
+// NEW MECHANISM, proven in isolation with cc1_probe.sh on this unit's own cc1: the +2 instructions are the price of volatile, not an allocator tie. The intermediate store to each s16 display global is DEAD with this compiler and no non-volatile spelling keeps it - a plain pair ('D_A = v; ... D_A = v2;'), the same pair through a pointer local, and the read-back pair all compile to ONE store (probe: 'subu $4,$4,$3 / sh $4,D_A' only). A volatile HImode store DOES keep both, but expand/store forces the value into a fresh HImode pseudo, so each volatile store of a still-live s16 emits an extra 'move' - that is exactly our 'move $24,$5 / sh $24,D_800D2D38' and 'move $24,$6 / sh $24,D_800D2FE0'. Both remaining differences therefore come from the same cause: retail has 8 stores and ZERO copies, i.e. retail's mid-chain stores were not deletable at all, which no source shape reproduces here. The u16 vs s16 cast of the volatile store is BYTE-IDENTICAL (measured this round), so the cast is not a knob.
+// MEASURED DEAD THIS ROUND: 'D_... = v; do { } while (0);' (a block barrier in place of volatile) is 87.03% / 1040 bytes / 260 insns - it loses sixteen instructions (the deleted stores plus the two remaining groups), so the barrier is not an alternative to volatile.
 /*
 s32 func_80072F38(s32 slot, u8 arg1) {
     s16 hp;
@@ -1491,7 +1494,7 @@ s32 func_80072F38(s32 slot, u8 arg1) {
     value = D_800D2D38;
     hpDigit0 = value / 100;
     value = value - hpDigit0 * 100;
-    *(volatile u16 *)&D_800D2D38 = value;
+    *(volatile s16 *)&D_800D2D38 = value;
     hpDigit1 = value / 10;
     value = value - hpDigit1 * 10;
     D_800D2D38 = value;
@@ -1499,7 +1502,7 @@ s32 func_80072F38(s32 slot, u8 arg1) {
     maxValue = D_800D2FE0;
     maxHpDigit0 = maxValue / 100;
     maxValue = maxValue - maxHpDigit0 * 100;
-    *(volatile u16 *)&D_800D2FE0 = maxValue;
+    *(volatile s16 *)&D_800D2FE0 = maxValue;
     maxHpDigit1 = maxValue / 10;
     maxValue = maxValue - maxHpDigit1 * 10;
     D_800D2FE0 = maxValue;
@@ -1553,6 +1556,8 @@ s32 func_80072F38(s32 slot, u8 arg1) {
     return result;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80072F38);
+
+
 
 
 
