@@ -1287,6 +1287,21 @@ void BattleAddPrimListToOT(POLY_FT4 *pPrim, s32 count, s32 primStart) {
 // ROUND 710: the pre-increment loop shape ('i = first; if (i < last) { do { ... } while (++i < last); }')
 // is BYTE-IDENTICAL to the for-loop body below (95.62% / 348 bytes / 87 insns), so the loop SPELLING does
 // not decide where the increment lands - both reorg steals stand whatever the counter's shape.
+// ROUND 730 re-measure: 95.62% / 348 bytes / 87 insns against retail's 356 / 89 (expected/asm header),
+//    unchanged from rounds 643-710. NEW DATAPOINT: gcc 2.6.0 -O3 -G8 -mcpu=3000 (try_flags.sh --opt -O3)
+//    scores the SAME 95.62, so the optimisation level does not decide the tail either.
+//    NEW OBSERVATION, and it narrows the cause: in the compiled body the THIRD chain holds the loaded base
+//    in v0 and the shifted temp in v1, while retail holds the base in v1 and the temp in v0 - same for the
+//    two arms. reorg runs LAST and is deterministic, so identical pre-reorg RTL cannot produce different
+//    register allocation OR different slot filling: the pre-reorg stream itself differs, and the only place
+//    it can differ without changing any non-slot instruction is the position of the loop increment, which
+//    is what moves it into the third chain's 'lw g_BattlePrimStartIndex' load-delay slot (retail keeps the
+//    maspsx load-hazard nop there, and its 'bnez' slot nop follows because the b0 'sb' is then not adjacent
+//    to the 'slt'). Blocking the steal needs a use of the counter between that load and the increment, and
+//    every such spelling is the strength-reduction family already measured dead (inline i*2 88.36,
+//    i*2+g 89.10, while-loop/do-while/pre-increment identical, volatile store 95.17 / 352, volatile load
+//    identical, 2.7.2 89.26, cdk 88.04, -O1 80.93, -O3 95.62, 3-min permuter's win was wrong code).
+//    The frame matches exactly: .frame $sp,48, vars=0, regs=7, args=16, so the prologue is not the delta.
 /*
 void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
     s32 i;
@@ -1306,6 +1321,8 @@ void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80072938);
+
+
 
 
 
