@@ -452,6 +452,8 @@ extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 // MEASURED THIS ROUND AND DEAD: gcc-2.7.2-psx -O2 -G0 on this body is 85.84 pct (the unit's cdk preset is right); the
 // hoisted-A8 form at case 96 INSTEAD of the AC-first inline one (80 rows - it fixes the load order and re-opens the chain
 // mirror, so the inline spelling is the closer of the two there).
+// The AC-first spellings inside cases 96 and 97 below are the #define's own expansion, kept inline because they sit in
+// a longer expression; un-parking can replace them with BATTLE_SCRIPT_SLOT_INDEX(pSpriteData) / (pAnimSprite) verbatim.
 // NO PERMUTER RUN THIS ROUND: six earlier runs on this body and its predecessors found only the round-676 pseudo merge.
 /*
 void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
