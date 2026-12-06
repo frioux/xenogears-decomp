@@ -3678,6 +3678,34 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 // value whose sign it could not bound, and this C has no such value. Not a switch (round 685: a
 // 50-entry jump table), not a preset (2.7.2 74.47, cdk cc1 exit 33), no twin (twin_for). Keep the
 // s32 body.
+// ROUND 728 redo lane: this body measures 76.28% / 1444 B / 361 insns live (retail 1436 / 359). Its
+// callee-saved homes ARE retail's for s0-s6 (pElement+2, pScript, pElement, activeFlags, pManager,
+// noteStarted, count); only the two hoisted constants are swapped (retail s7=1 / fp=0x90, this body
+// s7=0x90 / fp=1). Four spellings measured this round, none better:
+//   u8 note (proves retail's note local is u8-width - it reproduces retail's 'andi a2,v0,0xff', which
+//     feeds BOTH the percussion argument and 'note << 8'): 75.32% / 1456 / 364. gcc then homes the
+//     local in a2 ('move a2,v0' + 'sb a2,99(s0)' where retail has a bare 'sb v0,99(s0)') and the
+//     body grows 3 insns, so it lands on the wrong side of the tie.
+//   u32 selector (for the u8 one): 76.20% / 1440 / 360 - removes this body's spurious
+//     'andi v1,v1,0xff' (retail instead copies the index with 'move a0,a1') but loses elsewhere.
+//   s16 cmd: 75.22% / 1468 / 367 (round 686's number reproduced); s16 cmd + u8 note: 74.26% / 1480.
+//   the chain written 'while (cmd >= 0x80) { arms; cmd = *pScript; }' instead of do-while:
+//     49.40% / 1400 / 350 insns - the do-while (test-at-bottom, assignment in the condition) is the
+//     right form and must be kept.
+//   AudioElement.durationBias declared u8 in include/system/sound.h with 'ticks = (s8)pElement->
+//     durationBias + fermataDuration': no change at all (still 'lb' plus the extra bias copy), so the
+//     header's signedness is not the lever; the header was left alone.
+// WHERE THE RESIDUAL IS, per instruction: (1) the handler index - retail
+//   'addiu v0,a2,-0x80; sll v0,v0,16; sra v0,v0,14' vs this body's 'addu v0,a2,-128; sll v0,v0,2'
+//   (needs a HImode value, i.e. s16 cmd, which costs more than it buys); (2) the 0x90 arm duplicates
+//   the loop-bottom test ('lbu a2,0(s1); slti; bnez; bne') - exactly the 2 insns this body is over;
+//   (3) the durationBias block: retail 'lbu a2,0x5e; lhu v1,0x5a; sll 24; sra 24; addu a0' plus a
+//   ticks copy 'addu a1,a0,zero', this body 'lb' plus a bias copy; (4) the gateRatio if-chain is laid
+//   out in the opposite order (retail 'beq v1,v0' to the 0xF arm which sits after the 0x10 arm).
+// (5) LARGEST ITEM, block order: retail puts the 0x80 / 0x81 / activeElementMask arm bodies OUT OF
+//   LINE BEFORE the chain's loop head and shares a single latch (.L8003CA48); this body inlines the
+//   arms with 'j's. That is why an LCS cannot align ~66 instructions of the chain at all, which is
+//   most of the 76% - attack the block order, not the register allocation.
 /*
 void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
     u8* pScript;
@@ -3871,6 +3899,8 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
     } while ((s16)next != 0);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003C6E8);
+
+
 
 
 
