@@ -613,6 +613,20 @@ extern u32 func_80026FE8(s32 count, s32 level, u16 *pDst, u16 *pSrc, u16 *pSrc2)
 // is what makes the size (a second return costs 4 bytes / 2 insns), `u16 level`
 // (not s32) is worth +1%, and loop B's source address keeps its own chain so the
 // load stays in the inner loop.
+// LANE b22: re-un-parked and re-measured at exactly round 688's numbers (92.69% /
+// 1028 bytes / 257 insns = retail's size, 62 differing rows). Four more bodies, all
+// BYTE-IDENTICAL to the park (so none of them is a lead):
+// - `do { <inner body> } while (0);` around loop A's five statements;
+// - an empty `do { } while (0);` between loop A's address chain and its store;
+// - `frame = (level = pArg->pInterpolate(...));` as one statement, which is the
+//   other plausible spelling of the two-variable truncation (the residual
+//   `sll v0,v0,0x10` against retail's `sll v0,s2,0x10` is copy propagation of the
+//   just-returned call value and is not reachable through the assignment form);
+// - gcc 2.7.2-cdk re-screened: 83.59 (was 86.68 on an older body), so the residual
+//   is not a preset question either.
+// The barrier lever (do-while re-ranks a caller-saved block) is neutral here: loop
+// A's rect fields and both base pointers are single-block locals already, so the
+// block boundary has nothing to re-rank. Parking as allocator-closed.
 /*
 s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
     BattleMisc22Image *pSource;
@@ -724,6 +738,8 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
     return (s16)level;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3E98);
+
+
 
 
 
