@@ -220,6 +220,25 @@ void BattleExpandSlotRects(void) {
 // declaration order, -O1/-O3/-G0, the 2.6.0/2.7.2/2.7.2-cdk grid, schedulers explicitly on and off.
 // Lever j-the-callers-single-sw-rules-out-the-aggregate-parameter names this function by address and
 // says park on it (the 5th argument is a scalar: the matched caller passes 'ori v0,zero,0xE').
+// ROUND 718 re-measure: 89.25% again, retail's EXACT 452 bytes, 114 vs our 113 insns, 21 differing
+// lines = the entry block only, first run under the unit's gcc-2.6.0, body unchanged since round 446.
+// NEW THIS ROUND: the aggregate route of lever j-a-narrow-stack-argument-is was measured on THIS
+// unit's compiler with cc1_probe.sh on the same body shape. With the 5th parameter a 4-byte BLKmode
+// aggregate, cc1 2.6.0 emits 'subu sp' then the count store then 'lbu $2,0x40(sp)' - retail's
+// deferred order, past the store - while the scalar u8 variant of the same snippet loads at BB_HEAD
+// before the store, which is exactly our build. So retail's entry block IS reachable from C, and the
+// only thing barring it is the signature: that route needs the 5th parameter declared a 4-byte
+// struct, and BOTH call sites in this unit are already matched 100% and hand the argument over as a
+// bare word - BattleInitMenuColumnPrims 'ori v0,zero,0xE' + 'sw v0,0x10(sp)' in the jal delay slot,
+// and BattleBuildCommandGridText the same 'ori' + 'sw v0,0x10(sp)' pair before its jal. Measured
+// this round with cc1_probe.sh on the unit's flags: a 4-byte struct passed on from a struct
+// parameter is handed over as 'sw $4,0x20(sp)' + 'lwl/lwr' + 'swl/swr' (four insns), never one
+// 'ori' + 'sw'; levers.md also records 'sh' + 'sh' from a braced compound literal. Taking the route
+// would cost two matched callers to buy at most this one, so it is a SIGNATURE CONFLICT: park here
+// and keep the scalar parameter.
+// Measured dead earlier and still standing: s32/u8 count locals, statement and declaration order,
+// -O1/-O3/-G0, the 2.6.0/2.7.2/2.7.2-cdk grid, schedulers explicitly enabled and disabled, and
+// every scalar parm spelling loads at BB_HEAD (assign_parms, not a schedule).
 /*
 void func_8008FC1C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u8 arg4) {
     s32 i;
