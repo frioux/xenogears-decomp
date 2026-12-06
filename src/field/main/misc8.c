@@ -1007,6 +1007,13 @@ extern s16 g_FieldPlayerActorPartySlot;
 //    curAnimationId == 6 arm is a beq to a block retail placed after the other arm where this
 //    body is a bne over an inlined arm (block order, same insns). The function CANNOT link:
 //    1620 bytes against retail 1636, all four missing insns in reorg slots.
+// R736 94.74% (1620 bytes / 405 insns; retail 1636 / 409) - re-measured from the R726 body, unchanged. Six rounds (R632/R665/R674/R685/R726/R736) have measured this residual; it is compiler-side. Do not re-brief without a new mechanism.
+//    WHAT REMAINS, 4 insns: (a) +3 prologue - retail is 'addiu sp,-96 / lui v1,%hi(partySlot) / addiu v1,v1,%lo / 10 saves / lh v0,0(v1) / nop / beqz / nop', i.e. cc1 materialised the ADDRESS into a register; this body gets the folded macro form 'lui v0,%hi / lh v0,%lo(v0)' emitted FIRST (before the frame adjust) with the saves filling both delay slots. (b) +1 second-loop preheader - retail reloads g_FieldActiveActorCount and puts the normal-base la after the blez, this body fills that load-delay slot with it.
+//    R736 EVIDENCE THAT (a) IS UPSTREAM OF THE SOURCE SPELLING: build/src/field/main/misc8.c.s (cc1's own output) has 'lh $2,g_FieldPlayerActorPartySlot' as the FIRST instruction of the body, i.e. cc1 emits the bare macro load and maspsx expands it into the 2-instruction folded form; retail's object instead carries a cc1-emitted la pair plus a register-indirect lh. tools/scripts/cc1_probe.sh on this unit's real flags gives the same bare macro for 'if (g != 0)', 's16* p = &g; if (*p != 0)' and 's16 v = g; if (v != 0)', identical under -G8 and -G0, so every source spelling of a HImode global read folds.
+//    R736 NEW SPELLING MEASURED DEAD: the round-474 array-decay alias (extern s16 g_FieldPartySlotAlias[] __asm__("g_FieldPlayerActorPartySlot"); then 'pPartySlot = g_FieldPartySlotAlias; if (*pPartySlot != 0)') is BYTE-IDENTICAL at 94.74 / 1620 / 405 - a single deref copy-propagates back into the symbolic MEM, so the alias lever needs two accesses (it worked on a read-modify-write, not on one load).
+//    R736 PRESET SCREEN, all at or below the current 94.74: gcc-2.7.2-cdk 86.19, gcc-2.6.0 94.72, -O3 94.74, -G0 94.74. try_flags with a --maspsx variant (--expand-li, --aspsx-version=2.56 or 2.67, --dont-force-G0) fails to assemble, so the macro expansion cannot be re-shaped from the assembler flags either.
+//    Also differing, no size: the three D_800B15xx ring relocations are spelled g_FieldSpriteUpdateRing+disp (diff_func folds them, objdiff cannot - R652 (C)), and the curAnimationId == 6 arm is a beq to a block retail placed after the other arm where this body is a bne over an inlined arm.
+//    The function CANNOT LINK at 1620 against retail's 1636: all four missing insns sit in reorg slots.
 /*
 void func_800815F0(void) {
     FieldActor* pFieldActor;
@@ -1163,6 +1170,10 @@ void func_800815F0(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800815F0);
+
+
+
+
 
 
 
