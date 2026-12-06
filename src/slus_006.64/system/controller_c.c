@@ -2,6 +2,8 @@
 #include "system/controller.h"
 #include "system/memory.h"
 
+#include "psyq/stdarg.h"
+
 typedef void (*ControllerPrintFunc)(int);
 
 extern ControllerPrintFunc D_80050594;
@@ -103,22 +105,52 @@ void ControllerPrintChar(int c) {
     D_80050594(c);
 }
 
-// Round 713: a 60-minute lane ported psyq/libc_sprintf.c's formatter (this is
-// ControllerPrintf; its output goes through ControllerPrintChar). That port
-// measures 78.01% / 1488 bytes / 372 insns against retail's 388 and names the
-// state struct (16 bytes copied from D_8005A1CC, the sign at byte 1 of the flags
-// word); what is left is the frame and the register allocation, not the algorithm.
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/controller_c", func_80036718);
 
+// ControllerPrintf: retail's printf formatter, output through ControllerPrintChar.
+// The third parameter is the caller's va_list (font.c passes `args` straight from
+// FontPrintf), so every argument read is `va_arg(ap, s32)`; that is what emits
+// retail's `addu ap,ap,4` / `lw v0,-4(ap)` pair. The spec struct is the 16 bytes at
+// D_8005A1CC (.bss) copied per conversion: flags word, width, prec, base.
+// PARKED - BEST 94.16% (1492 bytes / 373 insns against retail's 368). The body is
+// retail's apart from one mirrored callee-saved pair: retail keeps the work pointer
+// `p` in $s0 and `len` in $s1, this build has `len` in $s0 and `p` in $s1. Everything
+// else in the saved set is retail's exact map ($s2 = the copy-out end address, $s3 =
+// ap, $s4 = pFormat, $s5 = count, $s6 = '+', $s7 = '-'), the frame is 0x148 and the
+// 33-entry switch table is the stub's own jtbl_80018B58.
+// -dl on this body (build/src/slus_006.64/system/controller_c.c.lreg): p 76 refs /
+// 164 insns = 6*10000/165 = 363, len 72 / 89 = 666, so floor_log2(refs)*10000/live
+// puts len ahead of p and the hand-out gives it the lower register. Flipping it needs
+// len's live range over 164 insns (retail's own `move s1,zero` before the first number
+// loop pins it at 89) or a floor_log2 step on its 72 refs; neither is reachable from a
+// spelling that still emits retail's 368 instructions.
+// The other 5 instructions are load-delay nops this schedule pays and retail does not:
+// in the two digit-gathering loops, the '*' width arm and the hex arm retail has
+// `lbu a0,0(pFormat)` scheduled BEFORE the `sw` of the field it just computed, so no
+// nop is needed; here the store comes first and the load pays one. Same in the entry
+// block (retail loads *pFormat third, right after `move s4,a1`).
+// WHAT CLOSED THE PARK 78.01 -> 94.16, keep all of it: the argument reads are
+// `va_arg(ap, ...)` (a plain `s32*` gives `lw` then `addiu`, retail has the reverse);
+// the shared number block is written AFTER `case 'u'/'w'` so `case 'b'` has its own
+// `goto unsignedNumber` (retail's 'b' arm jumps over 'd'/'i'/'u'); the copy-out end is
+// an `s32 nEndAddr` computed in the copy loop (retail's `addu s2,s1,s0` + signed
+// `slt`), NOT a char* bound, which is also what puts p in a callee-saved slot above
+// the block-local it shares; the second pad loop increments `count` as well as `len`.
+// MEASURED WORSE, do not retry: a char* pEnd in the copy loop with `p < pEnd` (93.82,
+// also `sltu` where retail has `slt`); `if (PRECSET) memchr else strlen` with strlen
+// inline (91.50); the old 78.01 body with s32* pArgs and no `case 'w'`.
+// twin_for.py: no twin (psyq/libc_sprintf's Sprintf is the same program, but it writes
+// a buffer with memmove instead of a controller print hook, so its body does not port).
 /*
 #define CONTROLLER_PRINT_WORK_SIZE 0x100
-#define CONTROLLER_PRINT_FLAG_LEFT 0x1
-#define CONTROLLER_PRINT_FLAG_PLUS 0x2
-#define CONTROLLER_PRINT_FLAG_ZERO 0x4
-#define CONTROLLER_PRINT_FLAG_PRECSET 0x8
 
-// The flags word and the sign character share the spec's first word: the flags
-// are read and rewritten whole, the sign is byte 1 of the same word.
+#define CONTROLLER_PRINT_FLAG_LEFT    0x01
+#define CONTROLLER_PRINT_FLAG_PLUS    0x02
+#define CONTROLLER_PRINT_FLAG_ZERO    0x04
+#define CONTROLLER_PRINT_FLAG_PRECSET 0x08
+
+// The flags and the sign/pad character share the spec's first word: the flags
+// are read and rewritten whole, the character is byte 1 of the same word.
 typedef struct {
     union {
         // 0x0 u32 flags;
@@ -130,24 +162,24 @@ typedef struct {
     } u;
     // 0x4 s32 width;
     // 0x8 s32 prec;
-    // 0xC s32 base;
+    // 0xC u32 base;
 } ControllerPrintFormat; // Size: 0x10
 
 extern ControllerPrintFormat D_8005A1CC;
 extern const char D_80018B30[]; // "0123456789ABCDEF"
 extern const char D_80018B44[]; // "0123456789abcdef"
-extern void* memchr(u_char* pSrc, u_char ch, int size);
 
-int func_80036718(char* pUnused, char* pFormat, s32* pArgs) {
+int func_80036718(char* pUnused, char* pFormat, va_list ap) {
     char work[CONTROLLER_PRINT_WORK_SIZE];
     ControllerPrintFormat fmt;
     char* p;
-    u_char* pEnd;
+    char* pEnd;
+    s32 nEndAddr;
     const char* pDigit;
     s32 c;
     s32 count;
     s32 len;
-    s32 base;
+    u32 base;
     u32 value;
 
     count = 0;
@@ -180,7 +212,7 @@ int func_80036718(char* pUnused, char* pFormat, s32* pArgs) {
             break;
         }
         if (c == '*') {
-            fmt.width = *pArgs++;
+            fmt.width = va_arg(ap, s32);
             if (fmt.width < 0) {
                 fmt.width = -fmt.width;
                 fmt.u.flags |= CONTROLLER_PRINT_FLAG_LEFT;
@@ -195,7 +227,7 @@ int func_80036718(char* pUnused, char* pFormat, s32* pArgs) {
         if (c == '.') {
             c = *++pFormat;
             if (c == '*') {
-                fmt.prec = *pArgs++;
+                fmt.prec = va_arg(ap, s32);
                 c = *++pFormat;
             } else {
                 while ((u32)(c - '0') < 10) {
@@ -212,8 +244,32 @@ int func_80036718(char* pUnused, char* pFormat, s32* pArgs) {
 
         switch (c) {
             case 'b':
-                value = *pArgs++;
+                do {
+                    value = va_arg(ap, s32);
+                } while (0);
                 base = 2;
+                goto unsignedNumber;
+
+            case 'd':
+            case 'i':
+                do {
+                    value = va_arg(ap, s32);
+                } while (0);
+                if ((s32)value < 0) {
+                    value = -value;
+                    fmt.u.byte.sign = '-';
+                } else if (fmt.u.flags & CONTROLLER_PRINT_FLAG_PLUS) {
+                    fmt.u.byte.sign = '+';
+                }
+                base = 10;
+                goto number;
+
+            case 'u':
+            case 'w':
+                do {
+                    value = va_arg(ap, s32);
+                } while (0);
+                base = 10;
 
             unsignedNumber:
                 fmt.u.byte.sign = 0;
@@ -245,23 +301,6 @@ int func_80036718(char* pUnused, char* pFormat, s32* pArgs) {
                 }
                 goto copyOut;
 
-            case 'd':
-            case 'i':
-                value = *pArgs++;
-                if ((s32)value < 0) {
-                    value = -value;
-                    fmt.u.byte.sign = '-';
-                } else if (fmt.u.flags & CONTROLLER_PRINT_FLAG_PLUS) {
-                    fmt.u.byte.sign = '+';
-                }
-                base = 10;
-                goto number;
-
-            case 'u':
-                value = *pArgs++;
-                base = 10;
-                goto unsignedNumber;
-
             case 'p':
                 fmt.prec = 8;
                 fmt.u.flags |= CONTROLLER_PRINT_FLAG_PRECSET;
@@ -275,7 +314,9 @@ int func_80036718(char* pUnused, char* pFormat, s32* pArgs) {
                 pDigit = D_80018B44;
 
             hex:
-                value = *pArgs++;
+                do {
+                    value = va_arg(ap, s32);
+                } while (0);
                 if (!(fmt.u.flags & CONTROLLER_PRINT_FLAG_PRECSET)) {
                     if (fmt.u.flags & CONTROLLER_PRINT_FLAG_ZERO)
                         fmt.prec = fmt.width;
@@ -295,25 +336,25 @@ int func_80036718(char* pUnused, char* pFormat, s32* pArgs) {
                 goto copyOut;
 
             case 'c':
-                *--p = *pArgs++;
+                *--p = va_arg(ap, s32);
                 len = 1;
                 goto copyOut;
 
             case 's':
-                p = (char*)*pArgs++;
-                if (fmt.u.flags & CONTROLLER_PRINT_FLAG_PRECSET) {
-                    pEnd = (u_char*)memchr((u_char*)p, 0, fmt.prec);
+                p = va_arg(ap, char*);
+                if (!(fmt.u.flags & CONTROLLER_PRINT_FLAG_PRECSET)) {
+                    len = strlen(p);
+                } else {
+                    pEnd = memchr(p, 0, fmt.prec);
                     if (pEnd != NULL)
-                        len = pEnd - (u_char*)p;
+                        len = pEnd - p;
                     else
                         len = fmt.prec;
-                } else {
-                    len = strlen(p);
                 }
                 goto copyOut;
 
             case 'n':
-                p = (char*)*pArgs++;
+                p = va_arg(ap, char*);
                 *(s32*)p = count;
                 goto next;
 
@@ -335,16 +376,17 @@ int func_80036718(char* pUnused, char* pFormat, s32* pArgs) {
             }
         }
         if (len > 0) {
-            pEnd = (u_char*)p + len;
+            nEndAddr = (s32)p + len;
             do {
                 ControllerPrintChar(*p);
                 p++;
-            } while ((u_char*)p < pEnd);
+            } while ((s32)p < nEndAddr);
         }
         count += len;
         if (len < fmt.width) {
             do {
                 ControllerPrintChar(' ');
+                count++;
             } while (++len < fmt.width);
         }
 
@@ -356,4 +398,3 @@ done:
     return count;
 }
 */
-
