@@ -404,6 +404,21 @@ extern s32 func_800987AC(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, World
 // C: the missing instruction is the 0xC0/0xB8 base derivation, and a symbol_ref or register-plus-constant pseudo
 // is rematerialised by reload rather than spilled, so retail's two spill slots (0x38/0x40) cannot be forced from
 // source. Below 99%, so no permuter run (the park-lane brief's STOP RULE after one lever lookup).
+// ROUND 715 (redo lane): re-measured 89.71% / 1040 bytes = retail's 1036 + 4 / 260-260 insns / 180 differing
+// lines, correct code, identical to rounds 664/682/691. The +1 instruction was re-confirmed instruction by
+// instruction off build/src/world_map/main/misc16.c.o: it is exactly the 0xC0 inner point, materialised here as
+// lw t6,0x38(sp) + ori t6,t6,0xC0 + sw (3) where retail has addiu t6,s2,0xC0 + sw (2). Every other address costs
+// retail's exact count (0xA0/0xA8/0xB0 are lui+ori+sw and 0xB8 is lui+ori+sw against retail's lw+ori+sw; 0xC8's
+// two lui+addiu pairs cost the same 4 as retail's addiu+sw plus two lw; 0xD0/0xD8/0xE0 are addiu off s2).
+// ONE EXPERIMENT THIS ROUND - the only spelling that reaches retail's exact size from this body: the 4th corner as
+// (WorldMapMisc16Point*)(pScratch + 0xB8) instead of &pQuad[3] measures 82.21 / 1036 bytes / 259-259 insns, and gcc
+// then DOES derive 0xB8 from the spilled 0x1F800000 qty with ori (retail's shape) - but the col loop is left one
+// live value short, so the frame collapses 0x70 -> 0x60, the base moves s2 -> s1 and pClip loses its saved register
+// to t6: the map rotates. That reproduces round 350's 81.45 on the pre-632 body and round 682's 80.94 with pC0
+// pooled alongside it. Not retried (measured in rounds 350/383/469/495/632/663/664/682/691): pC0 pooled 1028,
+// pB8 local at the vy group 1048, the five named-symbol inner points 1020-1036 at 74.88-82.32, pC8 pooled, the
+// 0xC8/0x40-spill route, preset grid (cdk 70.06, 2.6.0 69.89). Below 99 percent, so no permuter run per the lane
+// brief. Park is honest.
 /*
 void func_800983A0(WorldMapMisc16Struct* p) {
     u8* pScratch;
