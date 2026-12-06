@@ -526,6 +526,23 @@ extern s32 BattleUpdateFrame(void);
 //   D_800CCD36/38/C4/EC/F0/08 - splat artifacts, zero bytes, SECOND EXCEPTION). Not a preset question (2.6.0
 //   89.34 and it breaks the unit's matched functions; cdk 58.11). The round-694 findings all stand (the arm
 //   order 0/5/7/8, 2, 1/9, 3, 10, 11; 'continue' for 1/9/3/default; pSlot must keep walking).
+// PARKED 92.69% (1192 bytes / 298 insns; retail 1196 / 299 - ONE SHORT). Round 722 redo: NEW BEST, from
+//   the round-694 91.98 / 1180 / 295 body, by ONE edit - THE CASE-10 STORE'S ROW READ IS VOLATILE:
+//   'g_BattleSlotEntriesBase[i].unk90 = pMeter[i * 0xB8] - *(volatile u16 *)&pRow[i];' while the TEST above it
+//   keeps the plain read. That buys the row RELOAD and its load-delay nop retail has (lhu v1,0(s6) / lhu v0,0(s3) /
+//   subu / blez / lhu v0,0(s3) / nop / subu / sh) for retail's OWN store address (s4 = pRec + i*0x170 + 0x90), so
+//   the round-694 claim that the reload 'cannot be had without a 6-insn store address' is WRONG: 295 -> 298 insns
+//   at +12 bytes, and the case-10 arm is now instruction-identical. The volatile also rotated the callee-saved map
+//   (i is now $s3 and pRow $s2, retail has i $s2 / pRow $s3), which is why the differing-line count rose to 323.
+//   THE ONE MISSING INSTRUCTION, re-derived: the switch selector. Retail builds 'lui v0,%hi / addiu v0,%lo /
+//   addu v0,s8,v0 [base+ofs] / addu v0,v0,s2 [+i] / lbu v1,0(v0)' and leaves the early-out beqz's delay slot a
+//   'nop'; this body instead computes the index sum 'addu v0,s8,s3' IN that delay slot and then adds the base in
+//   one 'addu at,at,v0', so the read is 4 insns against retail's 5 + its nop. Measured identical (298 / 1192 /
+//   92.69, byte for byte) this round: '(g_BattleActorCommandIds + ofs)[i]' for the subscript, and a 'u8 cmd;'
+//   local read before the switch - both fold to the same tree. So the last instruction is a reorg fact (the
+//   index sum is ready before the branch and fills the slot), not a source one.
+//   Everything in the round-685/694/705 notes stands (arm order 0/5/7/8, 2, 1/9, 3, 10, 11; 'continue' for
+//   1/9/3/default; the 0x8000 RMW's lui a0/addiu a0 split; ~40 reloc-name-only rows; not a preset question).
 /*
 void func_80085618(u8 arg0) {
     s32 i;
@@ -619,7 +636,7 @@ void func_80085618(u8 arg0) {
             continue;
         case 10:
             if (pMeter[i * 0xB8] - *(u16 *)&pRow[i] > 0) {
-                g_BattleSlotEntriesBase[i].unk90 = pMeter[i * 0xB8] - *(u16 *)&pRow[i];
+                g_BattleSlotEntriesBase[i].unk90 = pMeter[i * 0xB8] - *(volatile u16 *)&pRow[i];
             } else {
                 g_BattleSlotEntriesBase[i].unk90 = 0;
             }
@@ -638,6 +655,8 @@ void func_80085618(u8 arg0) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
+
+
 
 
 
