@@ -993,6 +993,16 @@ s16 BattleStepAngleToward(s32 arg0, s32 arg1, s32 arg2) {
 // an-exact-refs-and-live-tie-makes-the-hand-out-pure-qty-order (its advice on an exact-tie park is to quote the tie and
 // park), a FOURTH 3-minute permuter run from this body is base=20 best=20, 1357 iterations, PERMUTER_NONE, and the
 // single-return ternary 'return (position == length) ? (arg2 == 1) : 0;' is 98.30 / 768 / 192 (an extra jal + slot).
+// Round 717 redo: un-parked and re-measured 99.90 / 764 bytes / 191 insns (retail 764 / 191) - the same 6
+// differing lines, tail compare hand-out only: retail 'lh a0,18(s4)' position + 'lh v1,0(v0)' length + 'bne a0,v1',
+// ours position in $v1 and length reusing $v0, i.e. retail keeps THREE registers ($2 cfg, $3 length, $4 position)
+// where ours reuses $2 for length - so retail's local-alloc processed length before position while the RTL order
+// (lw cfg, lh position, lh length) is the same in both bodies. Newly measured dead this round: the reversed
+// comparison 'if (pAnim->pConfig->length != pAnim->position)' 99.31 / 768 / 192 (a nop, it is round 668's
+// spelling 3 again), and 'pos = pAnim->position; do { } while (0); if (pos != pAnim->pConfig->length)' 98.85 /
+// 768 / 192 (the named local becomes a global allocno and rotates the arg1-branch pair a1/v1 as well). Presets on
+// this body: -O3 68.97, -G0 does not compile it. FIFTH 3-minute permuter run: base=20 best=20, 1179 iterations,
+// PERMUTER_NONE. Park 99.90 stands; the residual needs a compiler whose allocator differs, not a spelling.
 /*
 s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
     Misc14AnimEntry *pEntry;
@@ -1084,9 +1094,10 @@ s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
         }
         return arg2 == 1;
     }
-}
-*/
+}*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B730);
+
+
 
 // A swapped-out execution context: the register file func_8008BB3C restores
 // (word 0x1C $gp, 0x1D $sp, 0x1E $fp, 0x1F $ra) and the stack it runs on.
