@@ -819,6 +819,7 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C9EF4);
 //  so the contest is case 1's pMenu-vs-value global-alloc order, which -dg evidence in the sibling note shows
 //  is cross-block retention, not priority. Residual (b), case 0 phase 2's hit block emitted after case 2
 //  instead of before its head, is 2 instructions of block placement and has survived every body shape.
+// ROUND 733 re-measured 96.84% / 684 bytes / 171 insns = retail's EXACT size and count (XenoMenu260). Both residuals unchanged: (a) case 1's {value,pMenu,biv} triple rotated (retail {value a0, pMenu a2, biv a3} phase 1 and {value a0, pMenu a1, biv a2} phase 2, this build {value a2, pMenu a0, biv a3} / {value a2, pMenu a0, biv a1}); (b) case 0 phase 2's hit block placed after case 2 instead of before its head. The rotation is a global-alloc quotient, not a qty-order tie: -da in round 641 prints the phase-2 preheader RTL already in retail's order (a3=a0 g_Menu, a2=v1+4 store value, a1=v0+v1 biv) with a0 free, so the value giv loses a0 to the in-loop pMenu reload because pMenu's live_length inside the loop body is the shorter one and its quotient (floor_log2(refs)*refs/live_length) is the higher - raising the giv or shortening pMenu both need an instruction retail does not have. Measured dead across rounds 631-693 and not retried: block-scoped value counter (95.79), hoisted pMenu load (93.15), no pointer local (95.97), per-case pointer locals (byte-identical), declaration order (byte-identical), derived-count for-loop (91.32), cdk / plain 2.7.2 / 2.6.0 screens, 4-minute permuter (PERMUTER_NONE base=200 best=200; its 97.37 find reads an uninitialised pMenu - UB, not shippable).
 /*
 void func_801CA1D4(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
@@ -896,6 +897,8 @@ void func_801CA1D4(s32 a0, s32 a1) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA1D4);
+
+
 
 
 
