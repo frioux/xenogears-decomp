@@ -382,6 +382,15 @@ extern VECTOR g_CameraEye;
 //     shape: the frame is still 0x20 with `sw a0,16(sp)` / `lw v0,16(sp)` and the post-call base in $v0, and the
 //     extra instruction versus 2.7.2 is the nop 2.6.0 leaves in the jr delay slot (2.7.2 puts addiu sp,sp,32
 //     there). So the size matches by coincidence and 2.6.0 is not a split candidate for this function.
+// ROUND 739 (redo lane) re-measured on this tree: 91.81 percent / 408 bytes / 102 insns vs retail 412 / 103 - unchanged.
+// ONE NEW SPELLING MEASURED DEAD, the class round 439 left open (a base whose ADDRESS EXPRESSION is symbol+const rather
+// than a bare symbol, i.e. rtx_cost 2, which was the last reason cse might have declined to substitute):
+// `u_char* pCam = (u_char*)&g_CameraEye + 0x104;` - a PLAIN pointer (no address-taken launder) - is 61.91 / 520 bytes /
+// 130 insns, i.e. byte-for-byte the plain-symbol body: cse substitutes the whole `(symbol_ref g_CameraEye + 260)` into
+// every post-call store as `lui $at,%hi(g_CameraEye+K) / sw %lo(...)($at)`, exactly as it does for a bare symbol, so the
+// cost-2 hypothesis is dead too. Note it DOES keep the base in $a0 for the pre-call group and gets retail's frame 0x18
+// (a caller-saved register, because a constant pseudo needs no saving across the jal) - so the frame size alone was
+// never the missing piece; retail's $s0 is the same register-count story as rounds 439/647.
 /*
 void func_8007254C(void) {
     u_char* pCam = (u_char*)&g_CamInterpolation;
@@ -447,8 +456,10 @@ void func_8007254C(void) {
     *(s16*)(pCam - 0x48) = 0;
     *(s16*)(pCam - 0x46) = 0;
     *(s16*)(pCam - 0x24) = 0;
-}*/
+}
+*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_8007254C);
+
 
 
 
