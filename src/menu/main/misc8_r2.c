@@ -387,6 +387,7 @@ void MenuFreeUnk42CPanel(void) {
 // this function's own entries, i.e. nothing new to try; body left exactly as measured. Do not un-park this
 // without a new compiler-side idea: the flag leg, the preset leg, the single-index-local leg and two
 // permuter runs are all closed above.
+// ROUND 726 re-measure of the same body under XenoMenu260: 94.84% / 996 bytes / 249 insns against retail's 1004 / 251, 106 differing lines - unchanged from rounds 660/694, so the whole note above stands. Nothing new is source-side; levers, flags, presets, single-local spellings and two permuter runs are all closed above, and the flag/preset legs are moot anyway because the preset is fixed and per-function flags are forbidden. The residual is ONE construct: loop.c combines the invariant giv 'arg0 * 2' with the biv 'i' into s4 (preheader 'sll s4,s0,0x1', latch 'addiu s4,s4,1') where retail recomputes 'arg0 * 2 + i' twice per iteration (sll v0,s6,0x1 / addu v1,v0,s2, then sll s1,s6,0x1 / addu s1,s1,s2 kept in s1 across LoadImage/DrawSync); that register rotates the callee-saved hand-out (arg0 s0 vs s6, pWorkspace s6 vs s5, 0x800 s5 vs s4) and precedes a second SCHEDULE-level residual: our compile emits the '(i / 2) * 0x10 | 0xE' y term (sll s1,v0,0x4 / ori s1,s1,0xe) BEFORE the i%2 chain while retail finishes the i%2 chain first (10 insns both ways) - that is the allocator, not source order, since the body assigns x before y.
 /*
 void func_801DA5BC(s32 arg0) {
     u8 digitCodes[4];
