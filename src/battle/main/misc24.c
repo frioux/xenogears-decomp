@@ -262,6 +262,16 @@ s16 (*BattleGetAngleOffsetFunction(s32 arg0))(s16 angle, s16 divisor, s16 base) 
 // retail and unlinkable. So the sink of a first-written -1 store to slot 8 is the whole remaining obstacle:
 // every first-written -1 store lands at slot 8, and retail has no store there, so its home must come from
 // an RTL artifact no spelling reproduces. Best remains the 94.87 body below.
+// Round 727 re-measure (unpark, full diff read): 94.87% / 156 bytes / 39 vs 39 insns = retail's exact size,
+// ONE displaced store (sh v1,152 at slot 8 here, slot 14 in retail); the -1 home li v1,-1@0 and the other two
+// -1 stores (0x3A@19, 0x1E in the jr delay slot) are already retail's. NEW this round: the block-boundary lever
+// was measured on this body and does NOT reach it - one empty do{}while(0) between the isBusy store and the
+// savedActorMask store is byte-identical (94.87), and the same barrier before AND after it is byte-identical too;
+// cc1 2.6.0 deletes the boundary on a straight-line initialiser, so the store's slot is sched2's, not a block's.
+// The residual is the sink of a first-written -1 store, which parks closed under rounds 688/724 measurements
+// (retail's own source slot for the 0x98 store gives 74.36 with li@6; a surviving first store gives 93.33; a
+// duplicate gives 97.44 at 160 bytes / 40 insns = 4 over retail and unlinkable). Twin func_801E3534 (lib_gear) is
+// on the same 94.87 wall from the other binary. 4 scored runs this round, no new best -> STOP RULE.
 /*
 void func_800AA898(BattleActor *pActor, s32 arg1, s32 arg2, s32 arg3) {
     s16 negOne = -1;
@@ -302,6 +312,8 @@ void func_800AA898(BattleActor *pActor, s32 arg1, s32 arg2, s32 arg3) {
     pActor->groundTriangleIndex = negOne;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc24", func_800AA898);
+
+
 
 
 
