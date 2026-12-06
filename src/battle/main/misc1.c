@@ -728,6 +728,20 @@ typedef struct {
 // (a-height-constant-that-holds-aN for A+B+C, c-a-base-first-addu-off-a-pointer-global for
 // D) both say park this shape rather than re-spell it. Nothing else was tried.
 // 95.01%
+// ROUND 727 (redo lane, re-measured live from the round-687 body): 95.01% / 1744 B / 436 insns /
+// 123 differing lines against retail's 1756 / 439 - unchanged, the note is not stale, and the
+// 3-instruction gap is still the same three. Row-by-row re-read of the prim-store group: the gap
+// is ONE register choice, not three. Retail's x1 store is 'lw v0,PrimStart / nop / sll a0,v0,1 ... /
+// lbu v0,723(t0) / addu a0,a0,a3' - the actor read's destination is $v0, which the pending primStart
+// load also owns, so no instruction can fill that load-delay slot and gas leaves the nop; our body
+// reads the actor into $a1 (free, because our height constant took $t1) and that lbu fills the slot.
+// Retail's $a1 is the y height ('li a1,0x8' for y0/y1). Measured on this same body: the x4 store's
+// 'li a1,0x20' is ALREADY retail's register, so only the FIRST height group's constant loses $a1 -
+// the contest is one block-local pair (height constant, 2 refs, against the actor lbu, 2 refs) and
+// this function's register pressure hands the load the lower register. No new spelling tried:
+// lever.py's a-height-constant-that-holds-aN (round 655, this function) and
+// c-a-base-first-addu-off-a-pointer-global (round 664) both say park, and the typed, pointer-local
+// and addu-order spellings in the notes above are already measured dead. PARK.
 /*
 void func_80071B94(u8 arg0) {
     u8 *pClear;
@@ -855,6 +869,8 @@ void func_80071B94(u8 arg0) {
     g_BattleCountdownsEnabled = 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80071B94);
+
+
 
 
 
@@ -1696,6 +1712,20 @@ void BattleRenderActorValueDigits(s32 slot) {
 //    locals (a rematerialisation-cost guess, not measured). That count is fixed by retail's code
 //    shape - one 9th argument per call - so the register cannot be reached from source. PARK.
 // ROUND 689 re-measure: 96.74% / 1316 bytes / 329 insns against retail's 1312 / 328 (diff header) - one instruction LONG, unchanged; park current. All five residual rows accounted for, none of them new: (a) case 1's 9th argument 'li t1,0xc00 / sw t1,32(sp)' per call against retail's one 'ori s0,zero,0xC00' + two 'sw s0,32(sp)', i.e. the +1 instruction - closed by a-stack-argument-constant-is-a-store-operand-not-an-allocno (constant store operands have no allocno; the scale/angle use-count difference 4 vs 2 is fixed by retail's shape); (b) the prologue save pair reads 'sw s6,64(sp) / move s6,zero' before 'sw s7,68(sp) / li s7,0x1000' where retail has them the other way round - free, no byte, a local-alloc pair order; (c) case 3's two stores land in the opposite layout from retail's shared-target beq/beq + j-with-sb, 2 rows, no byte; (d) the branch targets, all downstream of (a). Nothing here is measurable against the +4 bytes, so no spelling was tried; do not re-brief.
+// ROUND 727 (redo lane, re-measured live from the round-689 body): 96.74% / 1316 B / 329 insns
+// against retail's 1312 / 328 - unchanged; the notes above are not stale, and the whole 4-byte gap
+// is still case 1's 9th stack argument (`li t1,0xc00 / sw t1,32(sp)` per call where retail has one
+// `li s0,0xc00` reused by both `sw s0,32(sp)`). MEASURED THIS ROUND, and it closes the last open
+// theory: it is NOT cc1's constant-propagation ref-count rule. A cc1_probe.sh snippet with this
+// exact shape (a `short angle = 0xC00;` used as the 9th argument of two calls, same ref counts)
+// emits `li $17,0xc00` once and reuses it across both calls - i.e. the 2-use constant KEEPS its own
+// register when nothing else competes for one. So the body's rematerialisation is global-alloc's
+// spill cost at THIS function's pressure (2 uses = 2 `li`s is cheaper than `li` + the save/restore
+// pair of a tenth callee-saved register), and retail's `$s0` holding angle then `first` is a dying
+// -register reuse local-alloc made for free. That is not reachable from source: raising angle's ref
+// count would need a third `sw` of it, which retail does not have. Both other readings measured dead
+// (block-scope declaration, assignment next to `scale = 0x1000`, and the scale/angle use-count
+// trade) are in the notes above. PARK.
 /*
 void func_80073538(void) {
     s32 actorOff;
@@ -1770,6 +1800,8 @@ void func_80073538(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80073538);
+
+
 
 
 
