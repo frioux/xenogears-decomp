@@ -619,6 +619,16 @@ extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
 // allocno live-length enumeration (two values only, not applicable), round 692 barrier-breaks-hoist (the
 // opposite direction, not applicable). Presets unchanged from round 694 (cdk 90.50, 2.6.0 76.86, cdk -G0
 // 75.60) and the permuter still cannot read this file (file-scope `__asm__` label alias in func_800A3C8C).
+// ROUND 736: re-unparked and re-measured 90.51% / 604 bytes / 151 insns (retail 592 / 148), unchanged.
+// ONE NEW measurement, the last shape rounds 505/660/716 had not covered: the round-665 volatile-load lever
+// (read the delta as the LAST statement of the previous region, arithmetic inside the following barrier:
+// `t[n] += *(volatile s32*)(pShake - K); nDelta = *(volatile s32*)(pShake - K2); do { } while (0);
+//  t[n+1] += nDelta; ...`) is WORSE - 85.75% / 604 bytes / 151 insns, 101 differing lines. With the read
+// in the earlier region sched2 keeps it there (it cannot be pulled back across the region edge), so the four
+// mid-block blocks put the delta load one slot EARLY instead of one late, and the two t[0] blocks lose their
+// verbatim shape. So the barrier does not make t[1]/t[2] a new scheduling region (round 716's finding) and
+// moving the read does not either: the residual needs the delta load BETWEEN `lw a0,%lo(g_FieldActors)` and
+// the `addu`, which is expand order, not scheduling. Tie stays closed.
 /*
 void func_800A24C4(void) {
     u_long unusedFrame[4];
@@ -673,6 +683,8 @@ void func_800A24C4(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A24C4);
+
+
 
 
 
