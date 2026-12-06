@@ -1107,6 +1107,24 @@ s32 SpriteAnimPackageGetFrameCount(u16* pFlags) {
 // ref-count lever) is BYTE-IDENTICAL to the park (cc1 already emits the srl in place, so there is no
 // second def to win).
 // PARK 95.81% (844 bytes = retail's 211 instructions, 73 differing lines).
+// ROUND 734 (park lane): 95.81 re-measured first (not stale). Then the round-697 spelling was retried as
+// `z = depth; z <<= (pSpriteData->field_0x40 >> 8) & 0x1F;` - the raised ref count WITHOUT dropping a named
+// `n` local - which is 97.25% / 840 bytes / 210 insns / 72 differing lines: it gives retail's entry stream
+// (`lw v1,64(s6)` with n in $v0) AND retail's saved set (z=s5, pSpriteData=s6, i=s7) AND the flip block
+// verbatim (`lw v1,60(s6)` / `sllv a1,a1,v0` in its load slot / `beqz` slot `srl v0,v1,0x4`), all three
+// residuals the 95.81 note lists. The body below is that one, kept because it is the closer base, but note
+// it is ONE INSTRUCTION SHORT (210 vs 211) so it cannot link as it stands; the ONLY thing missing is
+// retail's `lui at,%hi(g_GfxCurWorkBuffer)` / `sw v0,0(at)` re-form in the loop head (retail's store does
+// NOT share the load's address pseudo: `lui s0 / lw s0,0(s0)` + `lui at / sw`; ours keeps one base in $v1
+// for both, `lui v1 / lw s0,0(v1) / sw v0,0(v1)`). Everything downstream of the loop head is a -4 shift,
+// which is where the uv block's `addu v1,a1,a2` vs `addu v0,a1,a2` comes from.
+// Measured dead this round on the 97.25 body, one scored run each: a `do { } while (0);` between
+// `pPrim = g_GfxCurWorkBuffer;` and the store - BYTE-IDENTICAL (gcc deletes the boundary, as round 726
+// found on an invariant-global store); the array-alias store lever from levers.md
+// (`extern void* g_GfxCurWorkBufferStore[] __asm__("g_GfxCurWorkBuffer");` + `g_GfxCurWorkBufferStore[0]
+// = pPrim + 1;`) - 96.28 / 840 / 75, it gives the store its OWN register ($v1) instead of collapsing to
+// the bare `sw` macro, so cdk -G0 splits every symbol address and the `$at` form is not reachable this
+// way (the round-663 verdict on the sibling stands for the 97.25 body too).
 /*
 void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
@@ -1133,9 +1151,8 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     s32 edgeX;
     s32 edgeY;
 
-    n = (pSpriteData->field_0x40 >> 8) & 0x1F;
     z = depth;
-    z <<= n;
+    z <<= (pSpriteData->field_0x40 >> 8) & 0x1F;
     count = (pSpriteData->field_0x40 >> 2) & 0x3F;
     pFrameData = pSpriteData->pBase->pCurRenderFramesData;
     if ((u8*)g_GfxCurWorkBuffer + count * sizeof(POLY_FT4) >= (u8*)g_GfxCurWorkBufferEnd) {
@@ -1255,6 +1272,7 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE88);
+
 
 
 
