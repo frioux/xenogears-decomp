@@ -1325,6 +1325,32 @@ ROUND 682 PARK 87.52% / 1496 bytes / 374 insns (retail 1500 / 375) - ONE INSTRUC
 //    NEXT: try the step assignment as a conditional expression (`step = delta > 0 ? -0x24 : 0x24;`) for
 //    retail's branch polarity and the v0 hand-out; then the per-EBB magic, which no statement shape or
 //    block barrier has moved (see the round-720 note below).
+// ROUND 730 PARK 95.20% / 1508 bytes / 377 insns (retail 1500 / 375), 196 differing rows - BEST
+//    PERCENTAGE; supersedes the round-729 89.81 / 1504 / 376 body (whose only advantage is being one
+//    instruction shorter, and which is not a match either).
+//    TWO MOVES, both measured against the 89.81 body:
+//    1. `sign = g_BattleCursorNStep >= 0;` MOVED AFTER the shade division in BOTH shade blocks (it is
+//       not used until the arrow block's `g_BattleCursorArrowOffsets[sign]`).  The join block then loads
+//       the OFFSET global before the STEP global - retail's order (`lui a3,%hi(Offset)` first, `lui
+//       v0,%hi(Step)` after the mult, then `nor s0,zero,v0`), where the 89.81 body had sched1 hoist the
+//       Step load to the top of the block: 89.81 -> 93.84%, 239 -> 200 rows, but +1 insn (1504 ->
+//       1508), because with the Step load no longer first nothing is left for reorg to steal into the
+//       last decay block's `beqz` delay slot (that slot is a `nop`; retail fills it with `lui s2`).
+//    2. the decay arms written as `if (delta <= 0) { step = 0x24; } else { step = -0x24; }` (identical
+//       semantics, and `delta` there is the already-negated value).  This is what gives retail's
+//       `bgtz v1,<+0x84>` with fall-through `li v0,-36` and taken `li v0,0x24`; the `if (delta > 0)`
+//       form emits `blez` with the arms the other way round: 93.84 -> 95.20%, 200 -> 196 rows.
+//    RESIDUAL: (a) in all six decay blocks the `step` pseudo is `$t0` where retail has `$v0`; this is
+//    the whole of the +1 above, since retail's `lui %hi(0x38E38E39)` then fills the delay slot;
+//    (b) the magic is still materialised once per cursor block where retail materialises it once for
+//    all four `mult`s (round 720: .L8007F588 starts an ebb, so the sharing is unreachable from source).
+//    MEASURED DEAD THIS ROUND (against the body above): `step = delta > 0 ? -0x24 : 0x24;`
+//    byte-identical to the if/else; `range = 0x24;` hoisted to the top of the function 89.78 / 263
+//    rows, and moved to retail's site after the offset load 94.30 / 1512 / 378; `s32 step` declared
+//    first among the locals byte-identical; the decay written as `g = step > 0 ? step - 2 : step + 2;`
+//    92.80 / 1476 / 369 (two instructions SHORT - the ternary folds the two `addiu`s into one arm).
+//    NEXT: the `$t0`/`$v0` hand-out is the remaining gap, and it is a local-alloc choice made
+//    separately in each of the six decay blocks (declaration order and the arm swap both leave it).
 /*
 void func_8007F258(void) {
     POLY_FT4* pPkt;
@@ -1345,10 +1371,10 @@ void func_8007F258(void) {
         if (mag >= 4) {
             delta = -delta;
         }
-        if (delta > 0) {
-            step = -0x24;
-        } else {
+        if (delta <= 0) {
             step = 0x24;
+        } else {
+            step = -0x24;
         }
         g_BattleCursor0Step = step;
         do { } while (0);
@@ -1362,10 +1388,10 @@ void func_8007F258(void) {
         if (mag >= 4) {
             delta = -delta;
         }
-        if (delta > 0) {
-            step = -0x24;
-        } else {
+        if (delta <= 0) {
             step = 0x24;
+        } else {
+            step = -0x24;
         }
         g_BattleCursor1Step = step;
         do { } while (0);
@@ -1412,13 +1438,13 @@ void func_8007F258(void) {
     }
 
     range = 0x24;
-    sign = g_BattleCursor0Step >= 0;
     offset = g_BattleCursor0Offset;
     step = offset;
     if (step < 0) {
         step = -step;
     }
     shade = ((range - step) << 6) / 0x24;
+    sign = g_BattleCursor0Step >= 0;
     g_BattlePrevCursorIndex0 = g_BattleCursorIndex0;
     g_BattlePrevCursorIndex1 = g_BattleCursorIndex1;
     func_8007F05C(g_BattleCursorIndex0, pPkt++, 0, offset, shade);
@@ -1434,13 +1460,13 @@ void func_8007F258(void) {
         func_8007F05C(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta2, pPkt++, 0, 0x24, 0);
     }
 
-    sign = g_BattleCursor1Step >= 0;
     offset = g_BattleCursor1Offset;
     step = offset;
     if (step < 0) {
         step = -step;
     }
     shade = ((range - step) << 6) / 0x24;
+    sign = g_BattleCursor1Step >= 0;
     func_8007F05C(g_BattleCursorIndex1, pPkt++, 1, offset, shade);
     if ((g_BattleSlotConfirmFlags & 2) == 0) {
         step = g_BattleCursor1Step;
@@ -1473,6 +1499,8 @@ void func_8007F258(void) {
     BattleSetTextColor(0);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007F258);
+
+
 
 
 
