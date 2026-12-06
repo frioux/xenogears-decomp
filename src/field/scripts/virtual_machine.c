@@ -601,6 +601,24 @@ extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
 //   body are forced, not lazy, and are what the original compiled.
 // - the anim preheader's remaining tie is only the blez delay slot (retail andi a0,s1,0xFFFF, ours
 //   addiu s2,v0,-128) plus the player-block register names; both are reorg/allocator ties at equal insn count.
+// ROUND 716 (re-measured after unparking): 90.51% / 604 bytes / 151 insns against retail 592 / 148,
+// 53 differing lines - exactly the body the round-694 note left, so the tie below still stands.
+// NEW MEASUREMENT - the load-bearing part of the parked body is the STATEMENT BOUNDARY, not the
+// `do { X; } while (0)` wrapper: the same six updates written as plain statements with nothing between
+// them measure 76.66% / 572 bytes / 143 insns, because gcc then CSEs the per-statement reload of
+// g_FieldActors and retail's six `lw a0,0(a0)` disappear (retail reloads the base once per update: the
+// store through the pointer may alias the pointer global itself). One empty `do { } while (0);` between
+// every pair of updates restores 90.51 / 604 / 151 BYTE-IDENTICALLY, and a wrapper plus an empty barrier
+// together are identical again, so one barrier per boundary is all the work and this body keeps the plain
+// statements instead of the six wrappers (`[do X while 0]` is worth 0.00% here, the barrier is everything).
+// The empty-barrier spelling was tried on purpose to let sched2 hoist the mid-block delta load into the
+// `lw a0,0(a0)` delay slot (levers round 647 pinned this file's CLUT arms with exactly this idiom): it does
+// not - the barrier restores only the reload/CSE boundary, and within the resulting region the delta load is
+// still emitted after the field load, so the four t[1]/t[2] blocks keep their extra hazard nop (+4 insns,
+// -1 for the preheader nop = the +3 deficit). Levers consulted: round 647/604 barrier idiom, round 677
+// allocno live-length enumeration (two values only, not applicable), round 692 barrier-breaks-hoist (the
+// opposite direction, not applicable). Presets unchanged from round 694 (cdk 90.50, 2.6.0 76.86, cdk -G0
+// 75.60) and the permuter still cannot read this file (file-scope `__asm__` label alias in func_800A3C8C).
 /*
 void func_800A24C4(void) {
     u_long unusedFrame[4];
@@ -637,20 +655,26 @@ void func_800A24C4(void) {
             }
         } else {
             if ((pShake[0] & 0x7F) == 0) {
-                do { g_FieldActors[i].transformMatrix.t[0] += *(volatile s32*)(pShake - 0x16); } while (0);
-                do { g_FieldActors[i].transformMatrix.t[1] += *(volatile s32*)(pShake - 0x12); } while (0);
-                do { g_FieldActors[i].transformMatrix.t[2] += *(volatile s32*)(pShake - 0xE); } while (0);
+                g_FieldActors[i].transformMatrix.t[0] += *(volatile s32*)(pShake - 0x16);
+                do { } while (0);
+                g_FieldActors[i].transformMatrix.t[1] += *(volatile s32*)(pShake - 0x12);
+                do { } while (0);
+                g_FieldActors[i].transformMatrix.t[2] += *(volatile s32*)(pShake - 0xE);
             }
         }
 
         if ((pShake[0] & 0x7F) == 1) {
-            do { g_FieldActors[i].transformMatrix.t[0] += *(volatile s32*)(pShake - 0x16); } while (0);
-            do { g_FieldActors[i].transformMatrix.t[1] += *(volatile s32*)(pShake - 0x12); } while (0);
-            do { g_FieldActors[i].transformMatrix.t[2] += *(volatile s32*)(pShake - 0xE); } while (0);
+            g_FieldActors[i].transformMatrix.t[0] += *(volatile s32*)(pShake - 0x16);
+            do { } while (0);
+            g_FieldActors[i].transformMatrix.t[1] += *(volatile s32*)(pShake - 0x12);
+            do { } while (0);
+            g_FieldActors[i].transformMatrix.t[2] += *(volatile s32*)(pShake - 0xE);
         }
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A24C4);
+
+
 
 
 
