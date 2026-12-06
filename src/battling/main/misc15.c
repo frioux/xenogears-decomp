@@ -328,6 +328,18 @@ void BattleProjectShadowVerts(RenderRecord* pRecord, u8* pDst) {
 // This body is the typed form (`PacketNode*` / `VertexIndexSet*`, no casts, no `<< 3`) and
 // measures the same 95.82 as the old u8* park. Caller BattleQueueNodePrims stays 100.00.
 // Report REGALLOC_TIE_VCURSOR.
+// Round 733 (un-parked and re-measured): base 95.82% / 220 bytes / 55 insns / frame 32,
+// the same 12 rows. Presets closed on this body: cdk 95.82, 2.6.0 95.36, -G0 95.82, so it
+// is not a compiler question. The one unmeasured axis was local-alloc's qty order, and it
+// does not reach retail either: naming the global load ahead of the polyCount read
+// (`framePolys = g_BattleFramePolyCount; g_BattleFramePolyCount = framePolys +
+// pData->polyCount;`) does move the `lhu` AFTER the `lui/lw` - so the qty order really is
+// source-schedulable - but the `lhu` still takes $v1 and the cursor still $t0 (92.27% / 220 /
+// 55, the moved `lhu` itself costing the rest). That is the mechanism: local_alloc skips a
+// register that is live AT the insn, and $a0 is the `lhu`'s own base, so retail's
+// dying-base `lhu a0,4(a0)` sits below the free-register walk from either qty order; the
+// walk goes $v0 (global sum) -> $v1 (lhu) -> $t0 (cursor) unless the lhu leaves $v1, and
+// nothing in C takes it out. Parked; report REGALLOC_TIE_VCURSOR.
 /*
 void func_8008BD70(WorkData* pData, void* pPacket, void* pUnk, void* pVertices) {
     s32 i;
