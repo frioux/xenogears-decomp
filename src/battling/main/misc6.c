@@ -895,6 +895,13 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EE68);
 //    same $a1/$a0 hand-out as this function), so the order is cc1's block emission, not a function-specific shape.
 //    try_flags on this body: -O3 90.45, -O1 51.25, so no -O level reaches it either. Lever
 //    an-symbol-address-is-always-hoisted-above-the-load-in-the-preheader carries the measurement.
+// round 715 (redo lane): re-measured 90.45% / 204 bytes = retail's size / 51 insns, 20 differing rows - unchanged.
+//    ONE spelling the six earlier rounds never measured is now closed: the fully typed POINTER WALK with the RECORD
+//    initialiser written FIRST (`pRecord = g_BattleQueueRecords; pFilter = D_80092874;` above the loop, then
+//    `pRecord++; pFilter++;` at the tail) is byte-for-byte the same 90.45 / 204 / 51, with the `la a1` still ahead of
+//    `lw a0` and the a0/a1 roles still mirrored - only the two LSR latch walks follow the roles into the other slot
+//    (`addiu a1,a1,12` in the body, `addiu a0,a0,32` in the bnez slot). So the `la`-before-`lw` pair is dead from
+//    both initialiser orders in both the indexed and the walked form; the park stays closed at 90.45.
 /*
 void func_8007EEE8(s32 arg) {
     s32 i;

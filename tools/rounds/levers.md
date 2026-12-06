@@ -466,6 +466,14 @@ try: regalloc callee-saved swapped tie
   after the two byte stores (source order sb, sb, sw, walker - retail's own emitted store order) the load lands
   after the byte stores and the `&outBuf` addiu stays 2 slots late, 96.77 / 836 / 209 with 14 rows. So the
   multiset of the preheader is retail's in every body and only its ORDER differs; nothing in the source moves it.
+  Round 715 addendum (battling/main/misc6 func_8007EEE8, Default, park re-measured 90.45% / retail-exact 204 bytes /
+  51 insns, 20 rows): the one preheader-order spelling the six rounds above had not tried - the FULLY TYPED POINTER
+  WALK WITH THE RECORD (symbol-address) INITIALISER WRITTEN FIRST, `pRecord = g_BattleQueueRecords; pFilter =
+  D_80092874;` above the loop with `pRecord++; pFilter++;` at the tail - is byte-for-byte the same 90.45 / 204 / 51:
+  `la a1` still ahead of `lw a0`, the a0/a1 roles still mirrored, and only the two LSR latch walks follow the roles
+  into the opposite branch-delay slot (`addiu a1,a1,12` in the body, `addiu a0,a0,32` in the bnez slot, against
+  retail's `addiu a1,a1,32` / `addiu a0,a0,12`). So the pair is dead from both initialiser orders in both the
+  indexed and the walked form: when the residual is `la`-before-`lw`, do not re-price the initialiser ORDER again.
 - id: a-two-statement-pointer-add-hoists-the-global-load-above-the-frame | keywords: regalloc, hoist, prologue, frame, load, pointer, index, preheader, emission
   **A GLOBAL LOAD CAN BE HOISTED ABOVE THE FRAME SETUP BY cc1, AND WHAT DECIDES IT IS WHETHER THE INDEXED POINTER IS BUILT IN ONE EXPRESSION OR TWO: `p = table[idx] + n;` KEEPS THE INDEX IN `$a0` AND EMITS `lw $a0,<global>` AFTER `addiu $sp` (with a `move $a0,<param>` before the next call), WHILE `p = table[idx]; p += n;` EMITS `lw $v1,<global>` BEFORE THE FRAME AND PUTS THE `addu p,p,n` IN THE CALL'S DELAY SLOT** (round 493, battling/main/misc6 func_8007E964, Default; 81.04% / 508 bytes in the one-expression spelling, 96.77% / 516 bytes in the two-statement one, same semantics and same instruction count ordering everywhere else). Two inline reads of the global CSE into the one-expression shape, so "no local at all" is not a way out either. Corollary worth checking before parking any body that is a few instructions short: the old park here was also MISSING A STORE (`setlen(p, 9)` = retail's `li $2,9 / sb $2,3(s0)`), 8 of its 12 missing bytes - count the stores in the `.s` against the C rather than believing a note that calls the gap "load-delay nops".
 - id: a-cross-mode-declaration-breaks-a-copy-tie-but-pays-an-andi | keywords: regalloc, tie, coalesce, copy, parameter, mode, qi, si, andi, truncation
