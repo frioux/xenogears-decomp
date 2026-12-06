@@ -547,6 +547,14 @@ int StoreImage(RECT *rect, u_long *p) {
 // One new spelling measured: arg0 read through a volatile struct cast
 // (((volatile GpuSysFuncs *)g_GpuSysFuncs)->unk18) is BYTE-IDENTICAL 95.69 -- cc1 2.7.2's sched1
 // does not pin a volatile READ against the plain stores, so volatile cannot buy this slot.
+// ROUND 731: fresh unpark re-measured 95.69% (196 bytes, 49 insns = retail's); the displaced
+// instruction is still arg0's "lw a0,24(v1)". One new spelling: a GpuSysFuncs *pSys local
+// assigned AFTER the size store (pSys->unk08(pSys->unk18, ...)) is BYTE-IDENTICAL 95.69 -- gcc
+// copy-propagates the single-use local, so the vtable load stays in the head block either way,
+// the mirror of the round-479 arg0-local result. Barrier family confirmed a LIMIT by lever
+// h-do-while-is-the-store-barrier / round 627: retail hoists the call's arg copies (li a2,20;
+// move a3,zero; lui/lw v1) into the head block AND keeps arg0's load in the tail, and cc1 emits
+// the arg copies at the call site, so any boundary that buys the tail also moves them down.
 /*
 int MoveImage(RECT *rect, int x, int y) {
     u_long *pPacket;
