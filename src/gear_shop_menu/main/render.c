@@ -1230,7 +1230,7 @@ void GearShopMenuRenderSellItemRows(s32 scrollOffset, u8* pItemIds, u8* pItemTyp
 void GearShopMenuFinalizeSalesTransaction(s32 newBalance, u8* pItemIds, u8* pItemSellQtys, s32 listLength, u8* pInventoryItemIds, u8* pInventoryQtys, u8* pUnused, u8 isBulkSale, u8 ignored) {
     s32 cartIndex, inventoryIndex;
 
-    GearShopMenuPlaySoundEffect(0xD1);
+    GearShopMenuPlaySoundEffect(MENU_SOUND_TRANSACTION_COMPLETE);
     g_GameState.gold = (u32) newBalance;
     if ((u32) newBalance > MAX_GOLD_AMOUNT) {
         g_GameState.gold = MAX_GOLD_AMOUNT;
@@ -2227,7 +2227,7 @@ void GearShopMenuFinalizePurchase(u32 newBalance) {
     s32 itemIndex;
     u8 notFound;
 
-    GearShopMenuPlaySoundEffect(0xD1);
+    GearShopMenuPlaySoundEffect(MENU_SOUND_TRANSACTION_COMPLETE);
     g_GameState.gold = newBalance;
 
     if (newBalance > MAX_GOLD_AMOUNT) {
@@ -2632,7 +2632,7 @@ void GearShopMenuTuneUpFuel(void) {
     }
     if (var_s4 != FALSE) {
         g_GameState.gears[g_gearShopCurrentGearId].hp = g_GameState.gears[g_gearShopCurrentGearId].maxHp;
-        GearShopMenuPlaySoundEffect(0xD1);
+        GearShopMenuPlaySoundEffect(MENU_SOUND_TRANSACTION_COMPLETE);
     }
     GearShopMenuFreePointerCursors(0);
     g_Menu->pManager->isPanelActive[1] = 0;

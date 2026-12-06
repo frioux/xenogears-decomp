@@ -137,6 +137,7 @@
 #define MENU_SOUND_CONFIRM  2
 #define MENU_SOUND_CURSOR   1
 #define MENU_SOUND_CANCEL   3
+#define MENU_SOUND_TRANSACTION_COMPLETE 0xD1 // purchase/sale applied (shop_menu, gear_shop_menu)
 
 /*
  * Menu Resource type definitions

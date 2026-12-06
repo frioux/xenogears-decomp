@@ -55,7 +55,6 @@
 #define MENU_CHARACTER_ID_BILLY 4
 
 // Sound effect played when a purchase or a sale is applied
-#define MENU_SOUND_TRANSACTION_COMPLETE 0xD1
 
 // Item slots of each type in a shop's entry block, so the type of slot i is
 // i / SHOP_ITEMS_PER_TYPE
