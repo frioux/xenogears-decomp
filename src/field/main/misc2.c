@@ -1477,6 +1477,10 @@ typedef struct {
 // NEW SYNTHESIS - this re-classifies three of the five remaining hunks and is the lead for the next lane: the 0x00FFFFFF mask pseudo (FIELD_PRIM_WORD_MASK - needed in the guard chain's two branch delay slots, at the loop-3 exit and three times in the tail) is allocated $a3 in retail and $t1 ($9) here, and nearly everything left follows from that ONE register choice. Hunk 2 is the same block with 'lui/ori a3' vs 'lui/ori t1' in the same slots; the whole tail differs only by which pseudo has which register (retail: a1 = hi/lo base of D_800B1E00 loaded FIRST, v1 = index chain, a2 = render context, a3 = mask, 'addu v1,v1,a1', 'lw a1,0(v1)'; ours: base folded into the index chain, context in a3, mask in t1). So the earlier note's '4 ordering swaps, all pre-regalloc' is wrong about these: they are one allocator decision, not statement order.
 // The loop-3 back-edge slot follows from it too. Pre-reorg cc1 output has 'bne $2,$0,$L186' followed by 'li $9,0x00ff0000'; reorg duplicated the target's 'move $5,$17' into the slot instead of moving that 'li $9' in, while retail moves the equivalent 'lui a3,0xff' down. So the slot fill is conditional on the mask's register (a3 is fillable there, $9 is not), NOT loop.c's copy decision - which is consistent with the goto-form measurement below that killed the loop.c theory.
 // Therefore: the next lane should attack the mask pseudo's register (force its first def into $a3 - e.g. reorder the two tail statements, or move the first use of the mask into a block where $9 is live), not loop-3 spellings; ten of those are measured. Still 358 vs 357 bytes, so nothing here can link.
+// Round 734 lane (park lane): un-parked, re-measured, then NEW BEST 97.49% / 61 differing lines / 1432 bytes / 358 insns against retail's 357 (was 97.44 / 63 lines). The mover: loop 1's increment moved into the for clause as 'pQuad++, i++' (pointer first, counter second) with the call passing 'pQuad' - retail's body order 'move a1,s1' / 'addiu a2,sp,0x70' / 'addiu s1,s1,0x70' / 'addiu s0,s0,1' now matches exactly; 'i++, pQuad++' (counter first) gives 'move a1,s1' / 'addiu a2' / 'addiu s0,s0,1' / 'addiu s1,s1,0x70' and 97.43, and 'pQuad++' inside the call gives the original 63-line order. So loop 1's in-block order IS source-sensitive and the for-clause order is the knob.
+// NEW STRUCTURAL FACT that kills the round-692 'one allocator decision' synthesis: hunk 1 (loop 1's preheader, the misplaced 'li s2,0x80D4' relative to the 'lui/addiu s1' base init) sits at 0x80074398, BEFORE the mask pseudo's first definition at 0x80074494, so the mask register cannot cause it - there are TWO independent residuals, not one. Loop 1's remaining half is only the preheader order: retail emits the hoisted 0x80D4 const before the biv base init, ours the reverse (loop.c movable-vs-biv-init emission order; no source handle found).
+// Also measured this round, all byte-identical to the 61-line body (1432 / 358): swapping the tail's two leading statements ('pOverlayTag = ...' before 'pRenderContext = g_FieldCurRenderContext;'), which retail's own insn order ('lui/addiu a1' base first, then the index chain) suggests - so the base-early-vs-base-late tail difference is not statement order either.
+// Blocking residual unchanged: the loop-3 back-edge slot. Retail's slot holds the mask pair's 'lui a3,0xff' MOVED from the fall-through; ours holds a DUPLICATE of the loop head's 'move a1,s1' plus a separate 'lui t1' after it - that duplicate is the 358th instruction and the only thing keeping the body from linking. Both compiles are instruction-identical at that point apart from the mask's register, so the reorg decision is downstream of the mask hand-out (a3 vs t1), and the tail's map follows it (retail a1=base/a2=context/a3=mask, ours v0=base/a3=context/t1=mask). Eleven loop-3 spellings and one preset screen have now been measured; the remaining route is the mask pseudo's register, which no spelling tried has moved.
 /*
 void func_80074108(void) {
     MATRIX matProj; // 0x10: projection matrix, t[2] holds the screen distance
@@ -1551,8 +1555,8 @@ void func_80074108(void) {
 
     if (g_FieldCompassDisabled == 0 && g_FieldSkipCounter == 0 && g_FieldDisableCompassRender == 0) {
         pQuad = D_800B0F7C;
-        for (i = 0x14; i < 0x15; i++) {
-            FieldRenderQuad(g_FieldCurRenderContext->ot3, pQuad++, &matCoord,
+        for (i = 0x14; i < 0x15; pQuad++, i++) {
+            FieldRenderQuad(g_FieldCurRenderContext->ot3, pQuad, &matCoord,
                 g_FieldCurRenderContextIndex);
         }
     }
@@ -1608,6 +1612,8 @@ void func_80074108(void) {
     SetGeomScreen(g_Scene.sceneScrZ);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80074108);
+
+
 
 
 
