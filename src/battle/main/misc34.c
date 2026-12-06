@@ -587,6 +587,28 @@ void BattleCreateSlotAnimationTask(SpriteData *pActor, s32 arg1) {
 // Residual: the s0/s1 (pSprite vs anim-temp) and s2/s3 (pSlot vs sprite walker) mirrors are exact ties - equal refs and live
 // length in phase 1 - plus the phase-2 +0x10 and phase-4 +7 pointer anchors and phase 4's per-iteration base remat.
 
+// ROUND 728 re-measured LIVE (86.50 / 1228 / 307, 265 lines) then IMPROVED: 86.73% / 1228 bytes / 307 insns = retail's exact
+// size, differing lines 265 -> 251. THE OR-LEVER FROM THIS FILE'S func_800C0314 PARK (levers.md f-a-half-hoisted-operand-
+// in-its-own-local-gives-retail-or-destination) APPLIES HERE TOO and is now in the body at both BATTLE_SLOT_INDEX sites:
+// - PHASE 1's bitmask-clear site takes the C0314 shape exactly - block-scoped u32 slotHigh, the A8 half in a statement of
+//   its own, the | written AC-half-LEFT (BATTLE_SLOT_INDEX_LOW | slotHigh) - and the whole nor/and/sh block is now SHARED
+//   CONTEXT with retail. That site is closed.
+// - PHASE 4's done-mask site cannot take a separate statement (the A8 load must stay inside the condAnim == 0x15 arm of
+//   the ||), so the high half is an EMBEDDED assignment inside the shift and the | TREE ORDER decides the or destination:
+//   HIGH-left, ((slotHigh = BATTLE_SLOT_INDEX_HIGH(pSprite)) | BATTLE_SLOT_INDEX_LOW(pSprite)), gives retail's LOAD ORDER
+//   (lw a0,168 before lw v0,172, srl before andi/sll) = 86.73 / 251 lines, the kept body; LOW-left, (LOW | (slotHigh =
+//   HIGH)), gives retail's or DESTINATION (or v1,v1,a0, AC side) but hoists the andi/sll above the srl and swaps the two
+//   loads: 85.15 / 251 lines. Load order and or-destination are exclusive from the tree order at this embedded site.
+// - PHASE 4 residual left: ours or a0,a0,v1 + srav v0,v0,a0 (index in a0 = the high half's own register, done mask in v0)
+//   against retail or v0,v0,a0 + srav v1,v1,v0 - the same dest/register mirror. NEXT STEP, untried: un-nest the || so the
+//   assignment can be a real statement inside the arm (if (pSlot->inUse == 0) { if (condAnim == 0x15) slotHigh = ...; if
+//   (condAnim != 0x15 || (mask >> (LOW | slotHigh)) ...) } ) - attempted this round and reverted when the extra brace
+//   broke the build mid-edit; measure it before assuming the branch shape survives.
+// Also re-measured dead this round: the chain spelling pSpriteSlots = (u8 *)pSlot in phase 2 is BYTE-IDENTICAL to the
+// direct init (same as func_800C0564's note). Everything else unchanged from round 687: the phase-2 +0x10 and phase-4 +7
+// pointer anchors are the load-pair bias family (see this round's func_800C0564 lever addendum: the bias is created
+// whenever the walker's value is expressible off a live base register, and only a surviving move copy pins it at +0),
+// plus the s2/s3 increment-order ties. Below 99%: no permuter run.
 /*
 void func_800BFE48(void) {
     BattleActorSlot *pSlot;
@@ -611,6 +633,8 @@ void func_800BFE48(void) {
     pSpriteSlots = (u8 *)g_BattleStateWork;
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (pSlot->inUse == 0) {
+            u32 slotHigh;
+
             pSpriteReach = pSpriteSlots + 0x8C8C;
             pSprite = *(SpriteData **)pSpriteReach;
             if (pSprite != NULL && BattleGetActorConditionCode(i) != 8) {
@@ -623,7 +647,8 @@ void func_800BFE48(void) {
                     anim = (s8)pSprite->flags_0xAC.bytes[3];
                     if (anim != g_BattleConditionAnimIds[BattleGetActorConditionCode(i)]) {
                         SpritePlayAnimation(pSprite, 0x10);
-                        g_BattleSlotBitMask &= ~(1 << BATTLE_SLOT_INDEX(pSprite));
+                        slotHigh = BATTLE_SLOT_INDEX_HIGH(pSprite);
+                        g_BattleSlotBitMask &= ~(1 << (BATTLE_SLOT_INDEX_LOW(pSprite) | slotHigh));
                     }
                     break;
                 }
@@ -669,6 +694,8 @@ void func_800BFE48(void) {
     pSlot = g_BattleStateWork;
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (pSlot->inUse == 0) {
+            u32 slotHigh;
+
             pSprite = pSprites->sprites[i];
             if (pSprite != NULL) {
                 if ((s8)pSprite->flags_0xAC.bytes[3] != 0x15) {
@@ -679,7 +706,10 @@ void func_800BFE48(void) {
                     condAnim = g_BattleConditionAnimIds[BattleGetActorConditionCode(i)];
                     if (pSlot->inUse == 0 &&
                         (condAnim != 0x15 ||
-                         ((g_BattleActorSlotDoneMask >> BATTLE_SLOT_INDEX(pSprite)) & 1) != 0)) {
+                         ((g_BattleActorSlotDoneMask >>
+                           ((slotHigh = BATTLE_SLOT_INDEX_HIGH(pSprite)) |
+                            BATTLE_SLOT_INDEX_LOW(pSprite))) &
+                          1) != 0)) {
                         if (condAnim == 1) {
                             condAnim = (s8)pSprite->flags_0xB0.bytes[0];
                         }
@@ -750,6 +780,8 @@ void func_800BFE48(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800BFE48);
+
+
 
 
 
