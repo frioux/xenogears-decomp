@@ -1386,6 +1386,31 @@ void BattleInitSpriteBuffers(void) {
 //       chain. Tried (3) above and a temp earlier in the round; not reachable by spelling.
 // Not a preset question this round (2.6.0 / cdk / -G0 / -O3 all measured worse in rounds
 // 551-703). Below the permuter's 99% gate.
+// PARK 87.73% (round 729: 948 bytes / 237 insns against retail's 940 / 235; whole first output
+// read, no compile errors) - up from this park's 85.84 (936 / 234).
+// THE FIND, and it closes what the notes above call unreachable: retail's SECOND INDUCTION
+// REGISTER (s1 = base+2, advanced in the latch next to s7 = base) is not a field-access spelling
+// of one pointer (rounds 662/691) but TWO ADDRESS FAMILIES in the loop - x through the walking
+// pointer `pSlot->x` and the y..vy group through the INDEX `pSlots[i]`. The preheader then mints
+// the second giv ('move s3,s1' here against retail's 'addiu s1,s7,2'), and, because the extra live
+// pointer raises pressure, the loop also keeps retail's in-loop 'srl/addu/sra' + 'div' for
+// `rand() % (dy / 2)`, which the old body hoisted to the preheader. So round 720's open items (a)
+// and (c) are both gone.
+// WHAT IS LEFT: +2 insns / +8 bytes, exactly the DOUBLED /7 SIGN CORRECTION. Retail's preheader
+// holds the UNCORRECTED quotient ('mult/mfhi/addu/sra 2') and applies 'sra len2,31 / subu' once in
+// the loop (in the rand delay slot); `spread = len2 / 7` here is corrected in the preheader and the
+// source-level `q = spread - (len2 >> 31)` adds a second pair in the loop. Everything else is
+// register naming: both givs anchor at base+0 here where retail anchors the second at base+2 (so
+// the y..vy offsets read +2), and the callee-saved set is rotated one slot.
+// MEASURED THIS ROUND, dead: the division written inside the loop (`q = len2 / 7;`, no spread
+// local) = 82.28% / 932 / 233, gcc hoists the whole expansion to the preheader and drops a saved
+// register (frame 0x60); `q = spread;` with no correction = 86.47% / 932 / 233; the y-group through
+// a typed view anchored at y (`BattleSpriteMotion` cast onto `&pSlots[i].y`, offsets 0..8) =
+// 84.52% / 952 / 238, gcc anchors that giv at 0 too and the extra pointer costs 3 insns.
+// NEXT: the +2 anchor. Both givs sit at 0 here, so the source's second family needs a +2 bias gcc
+// can see - a member struct inside BattleSpriteSlot that starts at y, i.e. the y..vy group written
+// `pSlots[i].motion.*`. Not tried: it splits a struct the matched functions of this file already
+// use. The permuter is not allowed below 99%.
 /*
 void func_8007DC74(VECTOR *pA, VECTOR *pB) {
     VECTOR vec;
@@ -1436,49 +1461,38 @@ void func_8007DC74(VECTOR *pA, VECTOR *pB) {
 
     spread = len2 / 7;
 
-    for (i = 0; i < 0x218; i++) {
-        pSlot = &pSlots[i];
+    for (i = 0, pSlot = pSlots; i < 0x218; i++, pSlot++) {
         if (steps == 0) {
             break;
         }
-        if (pSlot->life != 0) {
+        if (pSlots[i].life != 0) {
             continue;
         }
         if (len2 != 0) {
             t = rand() % 0x1000;
             q = spread - (len2 >> 31);
             if (rand() & 1) {
-                pSlot->vx = (norm.vx * t >> 14) + q;
-                pSlot->vz = (norm.vz * t >> 14) + q;
+                pSlots[i].vx = (norm.vx * t >> 14) + q;
+                pSlots[i].vz = (norm.vz * t >> 14) + q;
             } else {
-                pSlot->vx = -((norm.vx * t) >> 14) - q;
-                pSlot->vz = -((norm.vz * t) >> 14) - q;
+                pSlots[i].vx = -((norm.vx * t) >> 14) - q;
+                pSlots[i].vz = -((norm.vz * t) >> 14) - q;
             }
         } else {
-            pSlot->vx = (rand() & 0xF) - 8;
-            pSlot->vz = (rand() & 0xF) - 8;
+            pSlots[i].vx = (rand() & 0xF) - 8;
+            pSlots[i].vz = (rand() & 0xF) - 8;
         }
         if (dy >= 9) {
-            pSlot->vy = -(rand() % (dy / 2)) + 1;
-            pSlot->life = count;
+            pSlots[i].vy = -(rand() % (dy / 2)) + 1;
+            pSlots[i].life = count;
         } else {
-            pSlot->vy = -4;
-            pSlot->life = 0x14;
+            pSlots[i].vy = -4;
+            pSlots[i].life = 0x14;
         }
-        pSlot->x = pA->vx - 0x10 + (rand() % 32) + pSlot->vx * 2;
-        pSlot->y = -0x10;
-        pSlot->z = pA->vz - 0x10 + (rand() % 32) + pSlot->vz * 2;
+        pSlot->x = pA->vx - 0x10 + (rand() % 32) + pSlots[i].vx * 2;
+        pSlots[i].y = -0x10;
+        pSlot->z = pA->vz - 0x10 + (rand() % 32) + pSlots[i].vz * 2;
         steps--;
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007DC74);
-
-
-
-
-
-
-
-
-
-
