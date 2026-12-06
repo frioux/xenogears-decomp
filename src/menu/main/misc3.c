@@ -2765,11 +2765,12 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBD90);
 //     touches 0x500 at all ('grep 0x500($sp)' on the stub .s: no hits). The fifth byte
 //     local is DEAD in the final code. Do not chase it by spilling 'ok' to 0x500: the
 //     83.71% note above did exactly that and lost $s7, where retail keeps ok.
-// (4) NOT TRIED, strongest lead: retail holds g_Menu's VALUE in $v1 across the strcmp
-//     in the duplicate-record loop ('lw $a2,0x32C($v1)' every iteration, 0x7B68 against
-//     the call at 0x7BCC), while this body re-forms lui/lw g_Menu per iteration. gcc
-//     will not keep a global's value across a call, so the source must have cached it
-//     in a local pointer ('Menu *pMenu = g_Menu;') used by that loop.
+// (4) LEAD EXAMINED AND KILLED: this body emits a SECOND 'lui/lw g_Menu' (3 insns)
+//     before the duplicate-record loop where retail reuses the value it loaded at
+//     0x7B40 for the guard - a CSE miss on our side. It is NOT a cached-pointer
+//     opportunity: retail RELOADS g_Menu on the loop back-edge (0x7BDC, after the
+//     strcmp), so the source has no 'Menu *pMenu = g_Menu;' local there and that
+//     spelling was not worth a run.
 /*
 u_char func_801CC6D8(void) {
     char otherPath[0x40];
