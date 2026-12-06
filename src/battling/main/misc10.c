@@ -1743,6 +1743,14 @@ extern u16 D_800917F4[];
 // constants retail keeps in separate registers (0x1E in v1, the len 5 in a0) given named locals at the top of the function (u16 yInner = 0x1E; u8 lenMeter = 5;) is 94.60 / 1524 bytes / 381 insns - each
 // local costs its own li, so the collapse retail has is cse's, not a source variable. Do not re-try the named-local spelling.
 // ROUND 710 (redo lane): re-measured LIVE, first diff read whole: 96.78% / 379 vs 379 insns / 1516 bytes (retail exact). The residual is unchanged and is ALL of the 72 diff lines: it lives in the single straight-line meter block after the gauge loop, i.e. the sched1 position of the 'lhu 0x292' load (retail hoists it between the 0x13 group and the 0x1E group; ours sinks it below the len-5 group) plus the block-local hand-out it drives (our nine meter words start two registers low and the ninth is rematerialised). NEW THIS ROUND, the PRESET axis is measured dead on the CURRENT bodies, not on an old one: gcc-2.6.0 scores this function 96.20 (not the 99.24 in the older note) AND drops the already-matched BattleBuildFlippedTexturedQuad to 99.22, so the unit cannot switch. Do not re-run the 2.6.0/2.7.2-cdk screen on this unit and do not re-brief the barrier, volatile, named-local or store-at-tail spellings; all are measured dead in the notes above.
+// ROUND 733 (park lane): re-measured LIVE, first diff read whole: 96.78% / 379 vs 379 insns / 1516 bytes (retail exact). The
+// SOURCE-POSITION axis for the two decrements is now measured EMPTY, not merely dead: with both 'pEnv->gaugeMirror[1].y0--;'
+// and '.x2--;' moved from their retail positions to the TOP of the meter block (before meter[0].SetRGBC) the compiled unit is
+// BYTE-IDENTICAL to this body (diff of two diff_func runs is empty, 72 lines both), i.e. sched1 places those two loads and the
+// source statement order inside the block is worth nothing. Also measured this round: the two '--' made ADJACENT at y0's own
+// position (x2 moved up next to it) is byte-identical again, 96.78 / 72 lines. So the only remaining knob is the one the note
+// above names (which registers are live when local-alloc scans the nine merged meter constants) and no reordering of those
+// statements reaches it. Do not re-brief source order for this block.
 /*
 void func_80085EC8(Misc10GaugeEnv* pEnv) {
     s32 i;
