@@ -1653,6 +1653,7 @@ int WorldMapUpdateSlotActor(int index) {
 // (1) the pStateFrames constant (0x80) in a named single-use local with 'return 3' INSIDE the do-block (aim: break the constant's glue that makes the 88.66 return-inside shape mis-order its stores) = 93.39 / 164 / 41. The named constant does survive cse and does hoist to the block head, but into $a0 - not $v0 - so the 3 still sinks past the transient constants (v0) and the only change from 93.41 is the constant load's position/split (li a0,128 first, then x's lui/ori in v0, z's in v1, the 3 after the pStateIds store).
 // (2) 'do { nResult = 3; } while (0);' placed BEFORE the store group, body outside the block (aim: a label between the set and the return so cprop cannot substitute the constant) = 88.66 / 164 / 41. The loop optimizer deletes the empty do-block before cse, so no label survives, the set is folded to the return and the store group degrades to the no-block order (state after pStateFrames). This closes the last 'put a block boundary between the 3 and the return' idea; note that gcc also deletes a do-block whose body is only the constant assignment, i.e. the block cannot be used as an EBB fence.
 // Both measured on the live body with the unit's own flags; no permuter run (93.41 is below the 99% threshold and rounds 202/312 already ran 2111+ iterations from this exact body). PARKED at h-a-return-constant-leads-the-store-group-only-in-retail; the residual stays one circular cause: the 3 must be born in RTL before the store constants to take $v0, and every source value that could do that is either deleted by cse or sinks after v0's last use.
+// best 93.41% (164 bytes = retail's 41 insns). Round 730 park lane re-measured this body live at 93.41 / 164 / 41 and read the tail against retail's: the emitted constant/store interleave is already retail's 1-for-1 (x, y, pStateIds, pStateFrames-const, state, z, stateIndex, pStateFrames-store), so the residual is ONE cause - retail's (set (reg 2) (const 3)) is live before the group, so its four constants rotate through $v1 and z through $a0 while ours take $v0/$v1 and the 3 is emitted last. levers.md h-a-return-constant-leads-the-store-group-only-in-retail owns it: every 'return const' set is emitted after the last register-needing store (measured 93.41), 'return 3' inside the do-block gives the 3 early but loses the store order (88.66), a named pStateFrames constant plus return-inside is 93.39 ($a0, not $v0), all 24 trailing-store source orders keep the 3 last, the EBB-fence do-block before the group is deleted by loop.c (88.66), and -O3 93.41 / cdk -G0 82.8 close the preset axis. No permuter run: 93.41 is below the 99% threshold and rounds 202/312 already ran 2111+ iterations from this exact body. Stub is convertible (no dlabel, nothing after .size); park stands at that lever.
 /*
 int func_8007FC8C(int index) {
     WorldMapRoot *pRoot = g_WorldMapGroups;
@@ -1672,6 +1673,8 @@ int func_8007FC8C(int index) {
     return 3;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc6", func_8007FC8C);
+
+
 
 
 
