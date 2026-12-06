@@ -371,6 +371,17 @@ extern VECTOR g_CameraEye;
 // lever.py a-address-taken-pointer-can-never already lists every local spelling as measured dead on this body
 // (plain, register, mem_addr, dead parameter, array alias, second launder read-back, literal address, -fno-function-cse,
 // cdk/2.6.0/G4/G8/O1/O3 sweeps), and no global pointer datum exists in 0x800AF858..0x800AFAC4 to load the base from.
+// ROUND 718 re-measured on this tree: 91.81 percent / 408 bytes / 102 insns vs retail 412 / 103 - unchanged.
+// Three more spellings measured dead today, each closing a class the notes above left open:
+// (1) a VOLATILE base (`volatile u_char* pCam = (volatile u_char*)&g_CamInterpolation;`, every store volatile) is
+//     62.01 / 520 bytes / 130 insns: cc1 folds a known-constant address into disp($at) for volatile stores too, so
+//     volatility is not the knob that stops the substitution.
+// (2) the PLAIN body under gcc-2.6.0 -O2 -G0 is 62.01 / 520, i.e. 2.6.0 folds exactly like 2.7.2 - the 93.88 the
+//     notes quote is the LAUNDER body, so 2.6.0 does not rescue the plain spelling.
+// (3) the LAUNDER body under gcc-2.6.0 -O2 -G0 is 93.88 / 412 bytes / 103 insns. That is retail's SIZE but not its
+//     shape: the frame is still 0x20 with `sw a0,16(sp)` / `lw v0,16(sp)` and the post-call base in $v0, and the
+//     extra instruction versus 2.7.2 is the nop 2.6.0 leaves in the jr delay slot (2.7.2 puts addiu sp,sp,32
+//     there). So the size matches by coincidence and 2.6.0 is not a split candidate for this function.
 /*
 void func_8007254C(void) {
     u_char* pCam = (u_char*)&g_CamInterpolation;
