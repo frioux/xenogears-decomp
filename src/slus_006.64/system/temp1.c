@@ -1094,7 +1094,11 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023B84);
 // on the old body), a do{}while(0) barrier before it (178 insns / 712 bytes, 82.67).
 // NEXT: a spelling whose or's FIRST term is the target word while the 0x7FF80 constant is created
 // first - i.e. build the template term in a statement of its own before the or.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023FD8);
+// ROUND 721: 91.93% / 700 bytes / 175 insns = retail .size exactly (linkable), 52 differing rows. The parked body read 92.54 / 700 / 175 at 60 rows, so judge this one by the rows: objdiff fuzzy is not monotone.
+// WHAT MOVED (the note above asked for it): the 0x7FF80 term of the flags_0xAC RMW broken into a statement of its own, u32 tplFlags = pTemplate->flags_0xAC.flags & 0x7FF80; before the or. That creates the 0x7FF80 pseudo first and the mask mirror is GONE - retail a3 = 0x7FF80 (lui in the second beqz delay slot) and a2 = 0xFFF8007F come out exactly, and the whole 0xAC chain including the 0xA8/0xAC 2-bit swap then matches retail instruction for instruction (60 -> 52 rows).
+// RESIDUALS left, in size order. (a) the flags join of the 0xA8 block is mirrored but instruction-identical: retail or v0,v0,v1 / sll v1,v0,0x1e / or a0,a0,v1, this body or v1,v1,v0 / sll v0,v1,0x1e / or a0,a0,v0. (b) the tail block emits the 0x3C read-modify-write chain before the 0x40 chain where retail emits 0x40 first, and retail hoists BOTH tail word loads and the g_GfxWorkListCapacity lhu to the block head (lw a0,64 / lw v1,60 / lui+lhu a1) while this body loads the 0x40 word and the lhu late. (c) one schedule slot: retail fills the load-delay after lw v0,116(t1) with lui a2,0xfff8; the body has li a0,-7937 there and the lui two instructions later.
+// MEASURED DEAD this round, all at 700 / 175 unless noted: the commuted join for (a), flags = ((tpl & 3) << 2) | (tplA8 >> 30), is 86.47% / 704 bytes / 176 insns / 177 rows - it rotates the whole function, so operand order is not the lever for (a); the two tail words named into u32 locals and stored afterwards (cc1 folds both back, 90.97, same 52 rows); the typed view g_SpriteFlags0x3C(pSpriteData).flags for the 0x3C RMW (90.97, same 52 rows, costs the a1/v0 mask hand-out - raw cast kept).
+// The body still carries the pAnimFile = pSpriteData->pVramData round-trip (load-bearing for retail s1) and the raw (*(u32*)((u8*)pSpriteData + 0x3C)) casts, so it is ROUGH.
 /*
 AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 jointTaskSize) {
     u8* pAnimationOffsets;
@@ -1120,6 +1124,7 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
         pTemplate = D_800C3E1C;
         if (pTemplate) {
             u32 a8Flags;
+            u32 tplFlags;
 
             pSpriteData->pCurAnimFile = pTemplate->pCurAnimFile;
             pSpriteData->pDefaultAnimFile = pTemplate->pDefaultAnimFile;
@@ -1133,8 +1138,8 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
             pSpriteData->scale = pTemplate->scale;
             (*(u32*)((u8*)pSpriteData + 0x3C)) = ((*(u32*)((u8*)pSpriteData + 0x3C)) | 0x4000000) & ~4;
             pSpriteData->flags_0xAC.flags = (pSpriteData->flags_0xAC.flags & ~4) | (pTemplate->flags_0xAC.flags & 4);
-            pSpriteData->flags_0xAC.flags =
-                (pSpriteData->flags_0xAC.flags & 0xFFF8007F) | (pTemplate->flags_0xAC.flags & 0x7FF80);
+            tplFlags = pTemplate->flags_0xAC.flags & 0x7FF80;
+            pSpriteData->flags_0xAC.flags = (pSpriteData->flags_0xAC.flags & 0xFFF8007F) | tplFlags;
             pSpriteData->field_0x7C = pTemplate->field_0x7C;
             pSpriteData->field_0x7C = pTemplate->field_0x7C;
             flags = ((u32)pTemplate->flags_0xA8 >> 30) | ((pTemplate->flags_0xAC.flags & 3) << 2);
@@ -1159,8 +1164,10 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
     func_80023538(pSpriteData, pAnimEntry);
     func_80024730(pAnimTask);
     return pAnimTask;
-}
-*/
+}*/
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023FD8);
+
+
 
 
 
