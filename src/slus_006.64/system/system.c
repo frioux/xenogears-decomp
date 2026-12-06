@@ -1967,6 +1967,23 @@ extern u16 g_SystemFontDummyGlyph[];
 // carries FIVE pointers and two of retail's four lose their registers. With three uses at 0/2/4 on an
 // independent source pointer this cc1 always picks the HIGH address (+4, displacements -4/-2/0) while
 // retail's t2 is the +0 giv; the current row is the only one where both agree.
+// ROUND 720: THE ABOVE-ROW GIV IS REACHABLE, AND THE HANDLE IS PLUS vs MINUS, not a source pointer.
+// loop.c's general_induction_var makes a giv out of '(pDest + invariant)' (which is why retail's BELOW
+// row comes out as one register at 0/2/4 displacements, as this body's already does) but declines
+// '(pDest - invariant)', which is why every 'pDest - rowStride' spelling recomputes 'subu v1,a2,t4'
+// per group. So negate the stride into a local and ADD it: 's16 backStride = -rowStride;' with the
+// three above-row stores written '(pDest + backStride)[k]' gives retail's FOUR-pointer loop for the
+// first time (preheader 'addu t2,a2,t5' below / 'addu t3,a2,v0' above / 'addiu t4,a2,4' current+4, and
+// the loop tail advancing all four: 'addu t4,t4,t5 / addu t2,t2,t5 / addu t3,t3,t5 / ... addu a2,a2,t5
+// in the bnez slot' = retail's shape). MEASURED 82.42 / 1676 bytes / 419 insns, 575 differing lines -
+// slightly WORSE than the park below (82.73 / 515 lines) because it costs one 'negu t1,a3' and that
+// negu takes $t1, so the three pointers land one register higher than retail's {t1 below, t2 above,
+// t3 cur+4} (ours are {t2,t3,t4}) while the preheader re-forms 2*stride as 'sll v0,t1,0x10 / sra 0xf'
+// instead of retail's 'sll v1,v1,1 / subu t2,a2,v1'. NEXT on this: free $t1 - the negu's live range
+// ends in the preheader but overlaps the below pointer's initial value, so the SPACING of the two
+// giv inits is what to attack (they are emitted in giv-record order: below's first loop access is the
+// row clear, above's is group 1, so below is born first and t1 is taken). Moving the negu down to just
+// before the 'plane' test instead: 82.04 / 1680 / 420 insns (worse - it stops being a delay-slot fill).
 /*
 void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int plane) {
     u16* pGlyph;
