@@ -270,10 +270,18 @@ s32 BattleSetFlag10000IfAllSlotBitsSet(void) {
    So the 184-byte body with retail's store positions does not exist: the cluster and
    retail's two-insn symbol loads are mutually exclusive. Best stays the body below,
    with retail's five distinct value registers ($a2,$a1,$a0,$v1,$t0). */
+//    ROUND 717 (redo lane) un-parked and re-measured 86.96 / 184 / 46, three more
+//    negatives: hoisting all four u8 globals into u32 locals, then the five field
+//    assignments, is 73.13 / 168 / 42 (the hoist deletes the loads that sit between the
+//    stores, so cse drops four of the five as redundant); hoisting only
+//    g_BattleDifficultyLevel, as a u8 this time, is 84.35 / 180 / 45 - the four stores do
+//    land in retail's cluster, but with no load left between sw v1 and sw t0 cse deletes
+//    sw v1; and -fschedule-insns (pre-RA scheduler on top of -O2) is 86.96, the same
+//    schedule. So retail's cluster needs a memory load between every adjacent pair of
+//    stores, and with 2-insn symbol loads sched2 spends those gaps on the stores instead.
 /*
 void func_80088A40(void) {
     BattleOptionBits* pFlags;
-
     if (g_BattleTransitionFlag == 0) {
         return;
     }
@@ -285,6 +293,8 @@ void func_80088A40(void) {
     pFlags->difficultyLevel = g_BattleDifficultyLevel & 7;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088A40);
+
+
 
 
 
