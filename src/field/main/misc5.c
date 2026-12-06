@@ -1757,6 +1757,7 @@ void FieldUpdateSpriteSheetPrims(void) {
 // To reach 776 exactly three things must all land at once: no andi (an int counter costs the mult giv, measured
 // 87.05 / 732 / 183), srcX as a -4 displacement, and the y read as an la+addu - the first and third have each
 // been measured unreachable in isolation, so this stays parked at 94.71. Below 99%, so no permuter run.
+// ROUND 729 (park lane): un-parked and re-measured live at 94.71 / 788 bytes / 197 insns (retail 776 / 194); three measured attempts, none a new best, so the body below is unchanged. (1) lever g-source-local-holding-the-doubled-index applied with a source int local for the product, both placements: `int quadIndex = nQuad * 4;` after SetPolyFT4 with the u8 counter is 92.62 / 800 / 200 (the local itself becomes a biv - two extra `addiu sN,sN,8` latches), and `int nQuad` + the same local as the loop body's FIRST statement is 90.93 / 776 / 194 - SIZE-EXACT with retail but 136 differing lines, because the givs come back (s2/s4 stepped by 8, no per-iteration sll) and the register set shifts; so that lever does not transfer to a product that is also a symbol address in this unit. (2) the y read moved onto the srcX base symbol (`nSrcY = g_FieldSpriteSheetRects[nRect + 1]`, i.e. one la instead of two intended) is BYTE-IDENTICAL in size and score to the park: 94.71 / 788 / 197, gcc re-forms the symbol+index as ONE memory operand (`lhu t0,2(at)`, the assembler's $at macro) instead of reusing the hoisted t3 base it already has for srcX - lever g-at-symbol-plus-register-is-assembler-only, whose only remaining trace is the reloc name (g_FieldSpriteSheetRects instead of D_800AEB6A, same linked bytes). Reverted to the D_800AEB6A spelling, which is the matched neighbour's. (3) the re-measure of the park body itself: 94.71 / 788 / 197, identical to rounds 700/720. Ledger to link is still exactly +2 andi (u8 counter, retail masks nowhere), +2 srcX own-symbol la, -1 y \$at; the first and third are each measured unreachable in isolation, so this stays parked. Below 99%, so no permuter run.
 /*
 void func_800A8BA4(void) {
     POLY_FT4* pPoly;
@@ -1845,6 +1846,8 @@ void func_800A8BA4(void) {
     g_FieldSpritePrimsAllocated = 1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc5", func_800A8BA4);
+
+
 
 
 
