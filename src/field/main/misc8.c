@@ -1792,6 +1792,21 @@ typedef struct {
 // (B) 'u32 dy' with the same (s16) cast: BYTE-IDENTICAL to (A) (1448 / 362 / 95.64), and 'register s32 dy' is byte-identical again - so the carrier's signedness and the register keyword do not move that hand-out.
 // (C) 'pTracked = &g_FieldActors[pActor->canInteract];' with pTracked->rotation.x/y/z instead of base + index: 90.58% / 1340 bytes / 335 insns - gcc folds the index chain into the address (lhu v0,80(a0), no addu chain), so the base + g_FieldActors[i] form is load-bearing.
 // Reading of retail that (A) supports: retail's 'sh a0,82(sp)' followed by a later 'sll a0,a0,0x10' is store-to-load forwarding of the SImode difference into the (s16) form of the angle, i.e. retail's source is probably the base form and its build simply KEPT the value in caller-saved $a0; my base build instead gives $a0 to the g_FieldActors base and reloads with 'lh v0,82(sp)'. So the next attempt should target the BASE pointer's register, not the dy spelling - anything that makes the base take $a1 in the base (no-dy) body closes both the extra reload and the a0/a1 residual.
+// R734: re-measured LIVE 97.16% / 1436 / 359, unchanged from R566/R575/R615/R641/R642/R663/R693.
+// Three more measured negatives, all on the R693 lead (make the base take $a1 by giving the
+// delta.vy value a home that does not cross a call) - the lead is now CLOSED:
+// (F) 'deltaVy = delta.vy;' (s16) placed right AFTER the chain-4 rotationY store, angle reads
+//     deltaVy: 95.13% / 1452 / 363, regs=10. cc1 still reloads the field ('lhu $21,82(sp)') rather
+//     than forwarding the store, gives deltaVy callee-saved $s5, and pushes actorIndex to $fp.
+// (G) an s32 carrier that is narrowed before the calls ('deltaY = <diff>; delta.vy = deltaY;'
+//     then 'deltaVy = deltaY;' at chain 4, angle reading deltaVy): 95.64% / 1448 / 362, regs=10 -
+//     cc1 SINKS the (s16) conversion to the use after ratan2 ('sll $2,$23,16 / sra $2,$2,16'), so
+//     deltaY crosses both calls in $s7 anyway and actorIndex moves to $fp. Sinking a conversion to
+//     its use is not controllable from C, so no carrier spelling can keep the SImode value in a
+//     caller-saved register the way retail's a0 does.
+// (H) the 0x400000 arm's statements reordered to retail's machine order (move.vx += stepX; rotation
+//     |= 0x8000; move.vz += stepZ): 97.13% / 1436 / 359, same 55 differing lines - the interleave is
+//     reorg's, source order does not reach it. Reverted.
 /*
 void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     IVEC3 moveVec;
