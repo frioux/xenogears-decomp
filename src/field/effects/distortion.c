@@ -186,54 +186,36 @@ void FieldDistortionSetTarget(int t1, int t2, int t3, int t4, int t5, int t6, in
 //    park keeps the instruction-count-accurate one because objdiff's fuzzy number is
 //    documented non-monotone and 510 of 515 emitted instructions is the base that
 //    closes.
-INCLUDE_ASM("asm/field/nonmatchings/effects/distortion", FieldDistortionDraw);
-
-//    BEST ATTEMPT: 85.65% / 2024 bytes / 506 insns against retail's 2060 / 515,
-//    475 differing lines - the fewest lines ever measured here (was 489).
-//    ROUND 678: re-measured the live 510-insn body and FOUND TWO WRONG STORES, both
-//    fixed, then re-parked the variant with the better number.
-//    (a) The "finished and out of time" arm zeroed `delta1..delta6`; retail zeroes
-//    `v1..v6` (offsets 0x8..0x1C, descending) and leaves the deltas alone. The
-//    parked bodies since round 643 had the wrong six fields.
-//    (b) `unk3C` is read with `lhu` in retail and `lh` here, so the source read it as
-//    an unsigned halfword: `(u_short)g_FieldEffects.distortion.unk3C + angle6`.
-//    With (a)+(b) the `s32 lastIndex` body is 81.91% / 2040 bytes / 510 insns (545
-//    differing lines, was 557) and the inline-index body below is 85.65% / 2024 bytes
-//    / 506 insns / 475 differing lines, so the park is the inline one: it is the best
-//    number AND the fewest differing lines ever measured on this function (previous
-//    best 489 lines at 85.53%). The five instructions still missing are retail's
-//    spill traffic for the lastIndex INDEX and the row byte offset around the two
-//    inner-loop rsins: retail keeps lastIndex in stack slot 0x60 and reloads it after
-//    each `jal rsin` (`lw a2,112(sp)` then `sll v1,a2,2`), where any body that names
-//    `s32 lastIndex` gives it $s7 and emits 510 insns / 2040 bytes / 81.91% because
-//    the extra callee-saved live value pushes offsetY out of $s6.
-//    Verified against the objects, not the note: retail's prologue is 168 bytes with
-//    10 saves, retail's col==19 arm is `sll/addu/lw/sll/addu` off the stacked index
-//    (the *40 rescale), and mine in the 510 body does the same rescale off $s7, so
-//    the two bodies differ only in WHERE the index lives.
-//    ROUND 687: un-parked and re-measured the parked 506 body: 85.65% / 2024 bytes /
-//    506 insns (retail 2060 / 515), so the note is accurate and the body compiles.
-//    Two measurements it did not carry, both dead: (1) `s32 lastIndex` PLUS both
-//    constant-base clamp arms (`DISTORTION_GRID_ROWS * 16 + col` /
-//    `* 13 + col`) is 82.10% / 2044 bytes / 511 insns / 554 differing lines - the
-//    round-669 note published that combination only as an instruction count and it
-//    is the count-accurate body with the worst score of all three; (2) one
-//    function-scope `offsetY` shared by both loops (round 669's edit 1 reverted, the
-//    rest identical) is 84.84% / 2020 bytes / 505 insns / 490 lines, so the per-loop
-//    block-scoped declaration really is worth 0.8 points and one instruction here.
-//    ROUND 7xx: un-parked and re-measured the live body: 85.65% / 2024 bytes / 506
-//    insns / 475 differing lines (retail 2060 / 515), frame 168 vars 112 - i.e.
-//    identical to round 687, so the note is accurate and the body compiles. The
-//    two round-678 fixes are present in it (the finished arm zeroes v1..v6, and
-//    unk3C is read as u_short). ONE new measurement, dead: writing loop 1's row==16
-//    clamp through `pPrim->y3/y2` instead of a fresh
-//    `&DISTORTION_PRIM_BUFFER()[row * DISTORTION_GRID_ROWS + col]` is 84.66% / 1996
-//    bytes / 499 insns / 516 lines - it deletes the arm's own 0x3200 byte-offset IV
-//    ($s6) and costs 7 instructions, so that IV is load-bearing exactly as retail's
-//    `$s7` is. Read the remaining 9 instructions as the documented 10-live-values /
-//    9-callee-saved tie (retail spends its spare register on offsetY and stack-slots
-//    the 0xFFFFFF mask; this body does the mirror), plus the two col==19 arms'
-//    index-vs-byte-offset IV, which is the same tie seen from the other side.
+//    ROUND 728: un-parked and re-measured 85.65% / 2024 bytes / 506 insns / 475
+//    differing lines, so the note is accurate. ONE correction and ONE new lead.
+//    CORRECTION to the round-532/660 reading "retail spills the 0xFFFFFF mask and
+//    reloads it from 0x74": that is true in LOOP 1 only. In LOOP 2 slot 0x74 holds
+//    the PRIM buffer-array BASE ADDRESS `&g_FieldEffects.distortion.buffer2` (it is
+//    `addiu t1,v0,8` off `&g_FieldEffects+0x3C` in the inter-loop section), i.e. a
+//    loop-invariant ADDRESS spilled in the two `jal rsin` delay slots and reloaded -
+//    retail is `lw t1,0x74(sp); sll v1,ctx,2; addu v1,v1,t1; lw a1,0(v1)`. Loop 2's
+//    0xFFFFFF is a SEPARATE pseudo rematerialised per inner iteration into a
+//    caller-saved register (`lui a0,(0xFFFFFF>>16)` in the `bne` delay slot +
+//    `ori a0,a0,0xffff` at .L800A541C), never a callee-saved one. So retail has three
+//    distinct 0xFFFFFF pseudos (loop 1's spilled in t1, the 15-entry move-buffer
+//    loop's in a2, loop 2's rematerialised) and the live body above hoists a single
+//    one into $fp across the whole function - that hoist, not the spill set, is the
+//    loop-2 residual. Retail's loop-2 outer body also COPIES its two index IVs into
+//    fresh slots each row (`lw t3,0x48(sp); sw t3,0x30(sp)` for lastIndex 0x13+0x14n,
+//    `lw t3,0x40(sp); sw t3,0x38(sp)` for row*800), 2 stores per row that the body
+//    above does not have.
+//    NEW LEAD, measured: hoisting that base into a local for loop 2 only
+//    (`POLY_FT4** ppPrimBuffer = (POLY_FT4**)&g_FieldEffects.distortion.buffer2;`
+//    then `ppPrimBuffer[g_FieldCurRenderContextIndex]` in place of the macro, loop 1
+//    left as it is) gives retail's loop-2 shape exactly - the address spilled at
+//    0x84(sp) and reloaded around both rsins - and 2056 bytes / 514 insns against
+//    retail's 2060 / 515: EIGHT instructions and 32 bytes closer than any body ever
+//    measured here. It scores only 82.53% / 589 differing lines because the frame
+//    grows to 184 bytes / vars 128 (retail 168 / 112), which shifts every sp-relative
+//    line by 8-16. So the frame is the gate on the close body, not the map: the next
+//    attempt is to hoist the base AND get vars back to 112 (4 slots over), e.g. by
+//    finding what else in this body holds a slot retail does not pay for.
+// PARK: best 85.65% / 2024 bytes / 506 insns (retail 2060 / 515); see the notes above and below.
 /*
 void FieldDistortionDraw(void) {
     s32 angle1;
@@ -401,8 +383,57 @@ advance:
     }
 
     addPrim(&g_FieldCurRenderContext->ot1[1], &g_FieldOtagPacket[g_FieldCurRenderContextIndex]);
-}
-*/
+}*/
+INCLUDE_ASM("asm/field/nonmatchings/effects/distortion", FieldDistortionDraw);
+
+
+//    BEST ATTEMPT: 85.65% / 2024 bytes / 506 insns against retail's 2060 / 515,
+//    475 differing lines - the fewest lines ever measured here (was 489).
+//    ROUND 678: re-measured the live 510-insn body and FOUND TWO WRONG STORES, both
+//    fixed, then re-parked the variant with the better number.
+//    (a) The "finished and out of time" arm zeroed `delta1..delta6`; retail zeroes
+//    `v1..v6` (offsets 0x8..0x1C, descending) and leaves the deltas alone. The
+//    parked bodies since round 643 had the wrong six fields.
+//    (b) `unk3C` is read with `lhu` in retail and `lh` here, so the source read it as
+//    an unsigned halfword: `(u_short)g_FieldEffects.distortion.unk3C + angle6`.
+//    With (a)+(b) the `s32 lastIndex` body is 81.91% / 2040 bytes / 510 insns (545
+//    differing lines, was 557) and the inline-index body below is 85.65% / 2024 bytes
+//    / 506 insns / 475 differing lines, so the park is the inline one: it is the best
+//    number AND the fewest differing lines ever measured on this function (previous
+//    best 489 lines at 85.53%). The five instructions still missing are retail's
+//    spill traffic for the lastIndex INDEX and the row byte offset around the two
+//    inner-loop rsins: retail keeps lastIndex in stack slot 0x60 and reloads it after
+//    each `jal rsin` (`lw a2,112(sp)` then `sll v1,a2,2`), where any body that names
+//    `s32 lastIndex` gives it $s7 and emits 510 insns / 2040 bytes / 81.91% because
+//    the extra callee-saved live value pushes offsetY out of $s6.
+//    Verified against the objects, not the note: retail's prologue is 168 bytes with
+//    10 saves, retail's col==19 arm is `sll/addu/lw/sll/addu` off the stacked index
+//    (the *40 rescale), and mine in the 510 body does the same rescale off $s7, so
+//    the two bodies differ only in WHERE the index lives.
+//    ROUND 687: un-parked and re-measured the parked 506 body: 85.65% / 2024 bytes /
+//    506 insns (retail 2060 / 515), so the note is accurate and the body compiles.
+//    Two measurements it did not carry, both dead: (1) `s32 lastIndex` PLUS both
+//    constant-base clamp arms (`DISTORTION_GRID_ROWS * 16 + col` /
+//    `* 13 + col`) is 82.10% / 2044 bytes / 511 insns / 554 differing lines - the
+//    round-669 note published that combination only as an instruction count and it
+//    is the count-accurate body with the worst score of all three; (2) one
+//    function-scope `offsetY` shared by both loops (round 669's edit 1 reverted, the
+//    rest identical) is 84.84% / 2020 bytes / 505 insns / 490 lines, so the per-loop
+//    block-scoped declaration really is worth 0.8 points and one instruction here.
+//    ROUND 7xx: un-parked and re-measured the live body: 85.65% / 2024 bytes / 506
+//    insns / 475 differing lines (retail 2060 / 515), frame 168 vars 112 - i.e.
+//    identical to round 687, so the note is accurate and the body compiles. The
+//    two round-678 fixes are present in it (the finished arm zeroes v1..v6, and
+//    unk3C is read as u_short). ONE new measurement, dead: writing loop 1's row==16
+//    clamp through `pPrim->y3/y2` instead of a fresh
+//    `&DISTORTION_PRIM_BUFFER()[row * DISTORTION_GRID_ROWS + col]` is 84.66% / 1996
+//    bytes / 499 insns / 516 lines - it deletes the arm's own 0x3200 byte-offset IV
+//    ($s6) and costs 7 instructions, so that IV is load-bearing exactly as retail's
+//    `$s7` is. Read the remaining 9 instructions as the documented 10-live-values /
+//    9-callee-saved tie (retail spends its spare register on offsetY and stack-slots
+//    the 0xFFFFFF mask; this body does the mirror), plus the two col==19 arms'
+//    index-vs-byte-offset IV, which is the same tie seen from the other side.
+
 
 
 
