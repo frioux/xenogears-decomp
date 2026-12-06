@@ -1221,8 +1221,8 @@ void func_80097D5C(void) {
         ((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 8))[0x102C] = g_BattleActingSlot->ether;
         ((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 8))[0x102D] = g_BattleActingSlot->etherDefense;
         ((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 8))[0x102E] = g_BattleActingSlot->agility;
-        ((u32 *)((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 8)))[0x3F4] = ((u32 *)&g_BattleActingSlot->unk3C[0])[0];
-        ((u32 *)((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 8)))[0x3F5] = ((u32 *)&g_BattleActingSlot->unk3C[4])[0];
+        ((u32 *)((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 8)))[0x3F4] = g_BattleActingSlot->unk3C;
+        ((u32 *)((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 8)))[0x3F5] = g_BattleActingSlot->unk40;
         ((u16 *)((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 4)))[0x800] = g_BattleActingSlot->maxHp;
         pSlot = g_BattleActingSlot;
         effectFlags = 0;

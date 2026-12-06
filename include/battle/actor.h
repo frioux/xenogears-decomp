@@ -146,8 +146,8 @@ typedef struct {
 // include/field/actor.h). Battle code reads the integer half of the 16.16
 // position and does a whole-word read-modify-write on the 0x3C flag word, which
 // the shared header's IVEC3 and bitfield spelling cannot express; that spelling
-// is left alone because other units' matches depend on it. Only the words
-// src/battle/main's misc28, misc30 and misc31 touch are named.
+// is left alone because other units' matches depend on it. The fields from 0x28
+// down keep the spelling SpriteData gives the same bytes of the record.
 typedef struct {
     /* 0x00 */ BattleFixed16Vector position;
     /* 0x0C */ IVEC3 step;
@@ -155,16 +155,43 @@ typedef struct {
     /* 0x1C */ u32 gravity;
     /* 0x20 */ SpriteDataI1* pBase;
     /* 0x24 */ void* pVramData; // the SpriteAnimPackage whose pFrames the animation test reads
-    /* 0x28 */ u8 unk28[0x6];
+    /* 0x28 */ u8 red;
+    /* 0x29 */ u8 green;
+    /* 0x2A */ u8 blue;
+    /* 0x2B */ u8 prim;
+    /* 0x2C */ s16 scale;
     /* 0x2E */ s16 otDepth; // the sprite's projected depth, 0 when the projection clips
     /* 0x30 */ s16 otDepthOffset; // added to that depth
     /* 0x32 */ s16 direction;
-    /* 0x34 */ u8 unk34[0x2];
+    /* 0x34 */ s16 curSpriteFrame;
     /* 0x36 */ u16 height; // BattleGetActorHeight for this sprite
     /* 0x38 */ u16 halfHeight; // height >> 1
     /* 0x3A */ u16 unk3A;
     /* 0x3C */ u32 flags;
-    /* 0x40 */ u8 unk40[0x60];
+    /* 0x40 */ u8 unk40[0x8]; // [0] >> 2 is the number of frame records BattleScriptOffsetFrameCluts offsets, so its low two bits are flags
+    /* 0x48 */ void* pDefaultAnimFile;
+    /* 0x4C */ void* pSpecialAnimFile; // used when the animation id is negative
+    /* 0x50 */ u32 unk50;
+    /* 0x54 */ u32 unk54;
+    /* 0x58 */ void* pCurAnimation; // the SpriteAnimPackageAnimationsData entry the animation id selected
+    /* 0x5C */ u32 unk5C;
+    /* 0x60 */ u32 unk60;
+    /* 0x64 */ void* pSpriteBytecode; // the animation script instruction pointer
+    /* 0x68 */ void* pCallback; // the slot SpriteSetCallback stores into
+    /* 0x6C */ void* unk6C;
+    /* 0x70 */ void* unk70;
+    /* 0x74 */ void* pTargetEntitySprite; // the sprite this one is pointed at
+    /* 0x78 */ u32 unk78;
+    /* 0x7C */ void* pAnimState; // the sprite's animation state record
+    /* 0x80 */ s16 unk80;
+    /* 0x82 */ s16 unk82;
+    /* 0x84 */ s16 groundY; // the y the sprite settles against: its position is clamped to groundY << 16
+    /* 0x86 */ u16 allocatedDataSize;
+    /* 0x88 */ u32 unk88;
+    /* 0x8C */ u8 stackIndex;
+    /* 0x8D */ u8 unk8D;
+    /* 0x8E */ u8 stack[0x10];
+    /* 0x9E */ s16 animScriptWaitTimer;
     /* 0xA0 */ SVEC targetPosition;
     /* 0xA6 */ u8 unkA6[0x2];
 } BattleSpriteState; // Size: 0xA8
@@ -203,7 +230,7 @@ typedef struct {
     /* 0x039 */ u8 depthShade; // set from the OT depth every frame (BattleDrawActor), and func_800AE2A4 scales it into the actor's sound volume
     /* 0x03A */ s16 savedActorMask; // command 0x6F stores g_BattleCommandActorMask here (-1 when its operand is 0); command 0x70 branches only while it still matches
     /* 0x03C */ u16 blockTag; // func_800A0838 compares it with each queued block's tag and sets that block's result bits
-    /* 0x03E */ u16 unk3E;
+    /* 0x03E */ u16 swingOffsetY; // vy of the swing vector BattleDrawActor displaces every trail point by; an actor script opcode stores it, as in libgear's Model at this offset
     /* 0x040 */ u16 frameTimer; // the wait opcode's frame counter: incremented by the frame count and reset when it reaches the operand
     /* 0x042 */ u16 repeatCount; // the repeat opcode's counter: incremented per re-entry and reset when it reaches the operand
     /* 0x044 */ u16 waitTimer; // frames elapsed of the wait that resumes at pWaitScript
@@ -367,7 +394,13 @@ typedef struct {
     /* 0x036 */ u16 unk36;
     /* 0x038 */ u16 element; // the slot's own element mask in the low 6 bits, as the row's element: bit 0x40 raises the affinity multiplier from 15 to 18
     /* 0x03A */ u16 actionCount; // the per-action counter of the character record at this offset: BattleResolveSlotActionState adds one per action that landed and clamps it at 0xFDE8
-    /* 0x03C */ u8 unk3C[0x10];
+    // The four words GameCharacter keeps at these offsets (include/main/game.h): the two wide
+    // numbers the gear window draws and the two a jump-table case of BattleApplyActionRowToSlot
+    // stores 1 into. misc18 copies the first two into the work block as whole words.
+    /* 0x03C */ u32 unk3C;
+    /* 0x040 */ u32 unk40;
+    /* 0x044 */ s32 unk44;
+    /* 0x048 */ s32 unk48;
     /* 0x04C */ u16 hp;
     /* 0x04E */ u16 maxHp; // both scaled by BATTLE_ACTOR_HP_SCALE into state.hp / state.maxHp
     /* 0x050 */ u16 mp; // the same current/max pair as hp/maxHp: scaled by 10 into slotAmounts
