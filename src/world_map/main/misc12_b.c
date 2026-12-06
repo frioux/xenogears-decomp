@@ -1421,6 +1421,19 @@ extern DR_TPAGE g_WorldMapFadeTpageArr[] __asm__("g_WorldMapFadeTpage");
 //   New best 96.25% / 1604 bytes / 401 insns / 244 differing lines: pCtx inlined straight into the two addPrim calls ('addPrim(g_WorldMapRenderContext->pOt[0], pPrim);') with pPrim kept as a local - the inlined spelling is what makes gcc load g_WorldMapRenderContext ONCE into a register, as retail does, while the pPrim local keeps the size at retail's 1604. Re-measured this round on the same new tail: the documented both-locals body is 96.08 / 1604 / 401 / 262, pCtx local with pPrim inlined is 96.45 / 1596 / 399 and both inlined is 96.56 / 1596 / 399 - the two 1596 shapes cannot link.
 //   Residual is the documented addPrim live-count tie and nothing else: retail keeps pCtx in $a1, the 0xFF000000 mask in $a2, 0x00FF0000 in $a3 and the prim pointer in the scratch $v1 (its prim base is formed into $v0 BEFORE the index load, so the index math accumulates in $v1); ours keeps the 0xFF000000 mask in $a1, pCtx in $a2 and the prim pointer in $t0 because the la of g_WorldMapFadePrims lands in $v1. The 0x00FF0000 mask already matches in $a3.
 //   Still load-bearing: the 0xE0 frame comes from the unusedFrame local, the twelve Gouraud stores re-read pPlayer->unk50 through a volatile s32, the command switch lists 0xD before 0xC, and the fade-done store is shared through the goto.
+// ROUND 730 (re-park lane): re-measured the documented best from a clean unpark: 96.25% /
+//   1604 bytes / 401 insns / 244 differing lines against retail 1604 / 401, XenoWorldMap, i.e.
+//   retail's own size and one instruction count - the only unlinkable thing left is the bytes
+//   inside the two addPrim groups, not a missing statement.
+//   One new spelling tried and rejected this round: pPrim assigned ABOVE the twelve Gouraud
+//   stores in each arm (retail sinks the prim base la to store 11 of 12, so la-vs-index-reload
+//   order looked like a schedule tie) -> 93.37% / 1564 bytes / 391 insns: gcc CSEs the index
+//   load with the first store's, so the group loses two instructions and the frame stays 0xE0.
+//   The residual is unchanged and is the four-value caller-saved hand-out the rounds above
+//   document: retail pCtx $a1 / mask 0xFF000000 $a2 / mask 0x00FFFFFF $a3 / pPrim $v1, ours
+//   maskHi $a1 / pCtx $a2 / maskLo $a3 / pPrim $t0. No permuter run: 96.25 is below the 99%
+//   gate, and rounds 487/500/584/629/645/661/689/733 already measured the barrier, the two
+//   inline shapes, the base-pointer local and both statement and declaration orders.
 /*
 s32 func_800925A0(s32 idx) {
     // retail's frame is 0xE0 with only ra/s0/s1 saved: it reserves 0xC0 of stack that no
@@ -1508,6 +1521,8 @@ updateTimer:
     return nRet;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_800925A0);
+
+
 
 
 
