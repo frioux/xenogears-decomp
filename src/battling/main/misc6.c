@@ -902,6 +902,14 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EE68);
 //    `lw a0` and the a0/a1 roles still mirrored - only the two LSR latch walks follow the roles into the other slot
 //    (`addiu a1,a1,12` in the body, `addiu a0,a0,32` in the bnez slot). So the `la`-before-`lw` pair is dead from
 //    both initialiser orders in both the indexed and the walked form; the park stays closed at 90.45.
+// round 736 (park lane): re-measured 90.45% / 204 bytes = retail's exact size / 51 insns, 20 differing rows, no new best.
+//    One spelling not in the earlier notes is now closed too: the inverted guard with an explicit continue
+//    ('if (arg != 0 && limit < D_80092874[i].requiredProgress) continue;' + an unguarded store) is the same
+//    90.45 / 204 / 51 stream, so the || and the early-continue forms are one shape to cc1.
+//    Everything on the entry-block/cursor axis is measured dead: the retail loop keeps the FILTER cursor in $a1
+//    and the record base in $a0 while cc1 hands the address of g_BattleQueueRecords $a1 and the hoisted D_80092874
+//    load $a0; both pointer walks exist in retail, so they come from loop.c's strength reduction and the
+//    preheader emission order is not source-controlled (see rounds 480/654/674/694/715).
 /*
 void func_8007EEE8(s32 arg) {
     s32 i;
@@ -923,6 +931,8 @@ void func_8007EEE8(s32 arg) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EEE8);
+
+
 
 
 
