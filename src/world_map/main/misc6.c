@@ -80,6 +80,13 @@
 // as the value left in g_WorldMapTpageAbr (same define as misc4.c).
 #define WORLD_MAP_TPAGE_ABR_HALF_FRONT 2
 
+// the other two ambient rates of that table: 1 draws the front whole, which
+// WorldMapUpdateSlotStateMachine leaves in g_WorldMapTpageAbr for its fade transitions, and
+// 3 subtracts it, which the group templates WorldMapInitGroup1Actor and WorldMapInitSlotActor
+// are built with (misc3.c names the first two of the three)
+#define WORLD_MAP_TPAGE_ABR_FULL 1
+#define WORLD_MAP_TPAGE_ABR_SUBTRACTIVE 3
+
 // the level g_WorldMapFadeLevel sits at, the level each slot handler starts its mode at
 // (same define as misc4.c)
 #define WORLD_MAP_FADE_LEVEL_BASE 0x78
@@ -679,7 +686,7 @@ int WorldMapUpdateSlotStateMachine(int index) {
         break;
     case 6:
         WorldMapStartSlot(0, 0xD);
-        g_WorldMapTpageAbr = 1;
+        g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         g_WorldMapDrawMode = 0x40;
         pActor->state = 1;
         break;
@@ -691,7 +698,7 @@ int WorldMapUpdateSlotStateMachine(int index) {
         WorldMapStartSlot(7, 4);
         WorldMapStartSlot(8, 4);
         WorldMapStartSlot(0, 0xC);
-        g_WorldMapTpageAbr = 1;
+        g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         g_WorldMapDrawMode = 0x40;
         pActor->state = 1;
         break;
@@ -701,13 +708,13 @@ int WorldMapUpdateSlotStateMachine(int index) {
         break;
     case 9:
         WorldMapStartSlot(0, 0xD);
-        g_WorldMapTpageAbr = 1;
+        g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         g_WorldMapDrawMode = 0x80;
         pActor->state = 1;
         break;
     case 10:
         WorldMapStartSlot(0, 0xC);
-        g_WorldMapTpageAbr = 1;
+        g_WorldMapTpageAbr = WORLD_MAP_TPAGE_ABR_FULL;
         g_WorldMapDrawMode = 0x80;
         WorldMapStartSlot(9, 1);
         WorldMapStartSlot(2, 7);
@@ -1041,9 +1048,12 @@ int WorldMapInitGroup1Actor(int index) {
     WorldMapSetSpriteSetParent(1, 3);
     pRoot = g_WorldMapGroups;
     pActor = &g_WorldMapSlots[index];
-    WorldMapBuildPolyFT4Templates(&pRoot->groups[1], (u8 *)pRoot->groups[1].pPrims[0], pRoot->groups[1].pPrimHeader->count, 3);
-    WorldMapBuildPolyFT4Templates(&pRoot->groups[2], (u8 *)pRoot->groups[2].pPrims[0], pRoot->groups[2].pPrimHeader->count, 3);
-    WorldMapBuildPolyFT4Templates(&pRoot->groups[3], (u8 *)pRoot->groups[3].pPrims[0], pRoot->groups[3].pPrimHeader->count, 1);
+    WorldMapBuildPolyFT4Templates(&pRoot->groups[1], (u8 *)pRoot->groups[1].pPrims[0], pRoot->groups[1].pPrimHeader->count,
+                                 WORLD_MAP_TPAGE_ABR_SUBTRACTIVE);
+    WorldMapBuildPolyFT4Templates(&pRoot->groups[2], (u8 *)pRoot->groups[2].pPrims[0], pRoot->groups[2].pPrimHeader->count,
+                                 WORLD_MAP_TPAGE_ABR_SUBTRACTIVE);
+    WorldMapBuildPolyFT4Templates(&pRoot->groups[3], (u8 *)pRoot->groups[3].pPrims[0], pRoot->groups[3].pPrimHeader->count,
+                                 WORLD_MAP_TPAGE_ABR_FULL);
     pGroup = &g_WorldMapGroups->groups[1];
     pRot = &pGroup->rot;
     pMatrix = &pGroup->mat;
@@ -1406,9 +1416,9 @@ int WorldMapInitSlotActor(int index) {
     int nAbr;
 
     if (nType == 4) {
-        nAbr = 1;
+        nAbr = WORLD_MAP_TPAGE_ABR_FULL;
     } else {
-        nAbr = 3;
+        nAbr = WORLD_MAP_TPAGE_ABR_SUBTRACTIVE;
     }
     WorldMapBuildPolyFT4Templates(pGroup, pGroup->pPrims[0], pGroup->pPrimHeader->count, nAbr);
     pActor->dirX = -WORLD_MAP_SLOT_FACING_SIN;
