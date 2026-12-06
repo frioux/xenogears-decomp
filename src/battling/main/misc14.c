@@ -1012,6 +1012,7 @@ s16 BattleStepAngleToward(s32 arg0, s32 arg1, s32 arg2) {
 // 768 / 192 (the named local becomes a global allocno and rotates the arg1-branch pair a1/v1 as well). Presets on
 // this body: -O3 68.97, -G0 does not compile it. FIFTH 3-minute permuter run: base=20 best=20, 1179 iterations,
 // PERMUTER_NONE. Park 99.90 stands; the residual needs a compiler whose allocator differs, not a spelling.
+// Lane redo: re-measured 99.90 / 764 / 191 (retail 764 / 191), same 6 lines (tail compare hand-out). Three more shapes byte-identical 99.90: a block-scoped 'Misc14AnimCfg *pCfg' feeding the compare, a named 's16 endPos' for position, and the plain body. SIXTH 3-minute permuter run base=20 best=20, 1061 iters NONE. Park stands: retail needs position in $a0 with $v0/$v1 both busy, i.e. a local-alloc qty-order flip no spelling reaches.
 /*
 s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
     Misc14AnimEntry *pEntry;

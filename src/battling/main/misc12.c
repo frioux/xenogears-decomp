@@ -279,6 +279,13 @@ s32 BattleSetFlag10000IfAllSlotBitsSet(void) {
 //    sw v1; and -fschedule-insns (pre-RA scheduler on top of -O2) is 86.96, the same
 //    schedule. So retail's cluster needs a memory load between every adjacent pair of
 //    stores, and with 2-insn symbol loads sched2 spends those gaps on the stores instead.
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088A40);
+// ROUND 7xx (redo lane) re-measured the parked body at 86.96 / 184 / 46, retail's exact
+// size, and re-measured the m2c draft spelling fresh: 62.39 / 176 / 44 (it collapses the
+// chain into one register and drops a store), so the bitfield body below stays the best.
+// No new lever applies - levers.md already carries this function as the eleven-probe
+// dead-store cluster wall (rounds 492/639/660/676/697/717), and its store position is the
+// one residual: retail's four dead stores sit together after the last chain `and`.
 /*
 void func_80088A40(void) {
     BattleOptionBits* pFlags;
@@ -291,8 +298,9 @@ void func_80088A40(void) {
     pFlags->player2Vibration = g_BattlePlayer2Vibration & 1;
     pFlags->matchCount = g_BattleMatchCount & 0x7F;
     pFlags->difficultyLevel = g_BattleDifficultyLevel & 7;
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088A40);
+}
+*/
+
 
 
 

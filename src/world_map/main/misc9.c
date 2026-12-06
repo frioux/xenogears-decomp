@@ -657,6 +657,16 @@ void WorldMapBuildBasisMatrix(VECTOR* pVec, VECTOR* pWork, MATRIX* pMat) {
 // only have left the saved set by a different pre-allocation RTL. No new spelling tried: the barrier, split-
 // base, tileZ-drop, statement-order, 2.6.0/-O3/cdk axes are all on record above. Park kept, body unchanged.
 // Round 717 (redo lane): unparked cold and re-measured 97.30 / 756 bytes / 189 insns, the same 52 rows. One new axis measured dead: a POINTER-LOCAL spelling of the Z base (`u16* pTileZ = g_WorldMapWaypointTileZ;` assigned at the block head after the do/while(0) and used for the post-dist read, `tileZ` local dropped) is BYTE-IDENTICAL - 189/189 insns, 756 bytes, the identical 52 rows - which confirms the round-668 greg reading that the allocno and its ref count are properties of the emitted stream rather than of the source: cse builds the same symbol pseudo either way. Park kept, body unchanged.
+// Round 737 (redo lane): unparked cold and re-measured 97.30 / 756 bytes / 189 insns - the same 52 rows
+// (s2/s3 mirror 34, entry-block prologue/load order 2, six trail relocations that link identically).
+// Two new measurements this round, both dead. (1) a do { } while (0) barrier immediately AFTER the first
+// statement is 97.14 / 756 / 189: it moves sw s0,32(sp) down to join the other saves, so the entry-block
+// rows are sched2's slot choice for the lui/lw pair (retail slot 3, this body slot 1) and not source order.
+// (2) try_flags --gcc gcc-2.7.2-cdk-psx scores 71.8, so the mirror is not a compiler question either.
+// One correction to the earlier reasoning worth a future round: allocno live lengths are computed on the
+// pre-sched2 RTL, so an identical FINAL 189-instruction stream does not strictly pin pPos's 182 / the Z
+// base's 20 - but no spelling can move the Z base's formation earlier without turning retail's $at reads
+// at 0x7E04 / 0x7E2C into base-register reads, so the pair stays inverted. Park kept, body unchanged.
 /*
 s32 func_80087C6C(s32 index) {
     WorldMapPlayer* pSlot;
@@ -725,6 +735,8 @@ s32 func_80087C6C(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_80087C6C);
+
+
 
 
 
