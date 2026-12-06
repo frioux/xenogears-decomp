@@ -1297,6 +1297,20 @@ ROUND 682 PARK 87.52% / 1496 bytes / 374 insns (retail 1500 / 375) - ONE INSTRUC
 //    calls and the HUD tail are exact; the unused `s32 tmp[8]` is what reproduces retail's 0x20 of
 //    stack locals and the 0x50 frame; dividing by the `range` local instead of the literal is 82.30
 //    (round 633); presets are settled on Default (round 691).
+// ROUND 729 REDO (un-parked, 5 scored runs): re-measured 89.04% / 1508 bytes / 377 insns (retail
+//    1500 / 375) - the round-710 body is still the best, and its account of the +2 is now confirmed at
+//    cc1 level (build/src/battling/main/misc6.c.s): the two extra insns are exactly (a) the 0x38E30000 /
+//    0x8E39 pair emitted TWICE, once per cursor block, and (b) `li $19,0x24` emitted twice - the real
+//    range load at the decay join plus a reorg delay-slot copy of it into the 4th decay block's `beq`.
+//    Retail's join block begins with `lui s2`, so reorg copied the MAGIC into that delay slot and its
+//    `ori s3,$0,0x24` sits after the offset load; ours begins with the range load.  A fix has to make
+//    the range load follow the magic's expansion (or stop reorg copying it); no statement shape does.
+//    Measured and reverted this round (all against the 89.04 baseline): decay abs as if/else and as
+//    `mag = delta; if (delta < 0) mag = -delta;` -> byte-identical stream (the fold does not make ABS_EXPR
+//    in 2.7.2, so the branch keeps testing the copy); `shade = (range - step) << 6; shade /= 0x24;`
+//    -> 87.05 / 1508 / 377, 280 differing rows (worse); a `do { } while (0);` barrier between the 4th
+//    decay block and `range = 0x24;` -> byte-identical object.  Presets re-screened: gcc-2.6.0 87.92,
+//    gcc-2.7.2-cdk 80.99, -G0 89.04 (tie with Default) - Default stands.
 /*
 void func_8007F258(void) {
     POLY_FT4* pPkt;
@@ -1451,6 +1465,8 @@ void func_8007F258(void) {
     BattleSetTextColor(0);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007F258);
+
+
 
 
 
