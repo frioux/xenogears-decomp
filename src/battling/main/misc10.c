@@ -2127,6 +2127,7 @@ extern u8 D_80092864;
 //   we re-form each base with lui/addiu and walk the copies in caller-saved a2/a3/v0. Nothing in the C picks which base register cse substitutes from; that is the -dg wall the rounds above already measured.
 //   MEASURED THIS ROUND, do not repeat: the head group's six &D_80095698[4] accesses (setlen, code, SetXY0/UV0/XY1, clut) spelled off a pTpl = &D_80095698[4] local declared before them (the &D[4] quantity retail keeps live
 //   in s2 from the second LoadImage slot) is BYTE-IDENTICAL to the body below - 87.13 / 1344 / 336 - gcc folds the local back into absolute subscripts, so that base cannot be pinned from the source either.
+// ROUND 713 (park lane): un-parked and re-measured live at 87.13% / 1344 bytes / 336 insns (retail 1348/337); the ROUND 700 body is still the best. NEW EVIDENCE: retail's D[6] xy0 store is a HALFWORD (0x86B10 'sh v0,%lo(D_80095790)'), i.e. the source is 'D_80095698[6].x0 = 0x123;' and leaves y0 at the copied 9 - the Misc10SetXY0 word store in the body below writes y0=0, which retail never does. Measured: the faithful halfword spelling is 86.82% / 1344 / 336 (gcc materialises 'la $16,D_80095698+248' and stores 'sh $2,0($16)' where retail uses the $at absolute form, and the extra s0 live range rotates the map). So the best-scoring body is semantically wrong on one field and a future round should start from the halfword spelling. Also measured, do not repeat: pBase = &D_80095698[0] used for the two group-1 call args and the three head copies as pBase[5]=pBase[4] / [6]=[5] / [7]=[6] (field stores left as subscripts) is 87.23% / 1332 bytes / 333 insns - four instructions SHORT (every base folds into an addiu off the live &D[0] register, t0=s1+240 / a2=s1+280 forms appear, but each lui/addiu pair that retail re-forms is lost).
 /*
 void func_800868E0(Misc10TextureArchive* pArchive) {
     TIM_IMAGE tim;
@@ -2198,6 +2199,8 @@ void func_800868E0(Misc10TextureArchive* pArchive) {
     LoadImage(&rect, (u_long*)D_80091814);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800868E0);
+
+
 
 
 
