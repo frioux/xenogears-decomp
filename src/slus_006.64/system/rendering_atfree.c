@@ -726,6 +726,13 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E3D
 // Round 685: un-parked and re-measured: 94.07% / 1176 bytes / 294 insns (retail 1196 / 299), so the body below is current and nothing in the round-506/583/629/661 notes is stale.
 // One preset variant the earlier rounds never ran, measured dead this round: -O1 under this unit's own compiler (gcc-2.7.2-cdk, -G0) is 50.77.
 // Re-read from the .s this round, and it settles the mechanism: retail's prim block uses the SAME -G0 bare-MEM-with-split-address form for BOTH accesses of g_GfxCurWorkBuffer (lui s0 plus lw s0,0(s0) for the load, lui at plus sw v0,0(at) for the store), i.e. ONE address pseudo, exactly as this body's compile has it (lui v1 plus lw s0,0(v1) / sw v0,0(v1)). Retail's allocator coalesced that pseudo into the load's destination, so the store had to re-form it through at; here the allocator keeps it in its own register and at is never needed. No source spelling picks that tie-break. The four draw copies are the same story (retail: move t0,t1 then negu t0,t1, with t1 dead after it). Five instructions, one cause: allocator ties on identical RTL - why rounds 346-661 measured every spelling dead and both permuter families came back as wrong code.
+// Round 726: un-parked and re-measured 94.07% / 1176 bytes / 294 insns (retail 1196 / 299), body unchanged.
+// Two more uv-association spellings measured dead this round (each a full scored run, both BYTE-IDENTICAL 94.07 / 1176):
+// write the +0xFF sum with the size first  (pPrim->u1 = width + (texX + 0xFF);) and with the constant first
+// (pPrim->u1 = 0xFF + texX + width;). cc1 folds the 0xFF onto the size operand in every association, so retail's
+// lbu texX / lbu width / addiu texX,255 / addu width+that is not reachable from the source text; the 8 differing
+// lines of the uv block stay as they are. Stop rule fired on the same five missing instructions as rounds 346-685
+// (four draw copies + the g_GfxCurWorkBuffer lui-at store re-form).
 /*
 void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
     MATRIX mat;
@@ -863,6 +870,8 @@ void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E9BC);
+
+
 
 
 
