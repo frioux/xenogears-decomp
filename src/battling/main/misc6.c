@@ -1056,6 +1056,19 @@ void BattleInitSpriteRectTable(void) {
 //    should go at why the entry-block allocno picks the free $a1 over the equally free $t0 (the load
 //    can only reach prologue slot 2 if its register is free before the `move s0,a1`), e.g. by giving
 //    something else in the entry block a claim on $a1.
+// ROUND 724: both known skeletons re-measured unchanged - this park 96.42 / 504 / 126, the round-704
+//    in-place body 87.56 / 508 / 127. New facts on the SPRITE-BASE half of the residual (it differs in
+//    BOTH bodies, so fixing shade alone would not close the function): retail has `lw a0,0(v0)` (count
+//    in $a0, the register idx dies in) then `lui v1/lw v1` (base in a TEMP) then the whole *20 scale,
+//    then `addu s1,v1,v0`. The `lui v1` base temp appears ONLY from the single-expression form
+//    `pSprite = &g_BattleSpriteRects[count];` (the two-step `pSprite = g_BattleSpriteRects; pSprite =
+//    &pSprite[count];` coalesces base into s1: `addu s1,s1,v0`), but that form also gives count $v1,
+//    so cc1 needs a `nop` for the reuse and sched1 splits the scale AROUND the base load:
+//    `lw v1,0(v0) / nop / sll v0,v1,0x2 / addu v0,v0,v1 / lui v1 / lw v1 / sll v0,v0,0x2` = 512 / 128,
+//    84.88 in the 508-shade context (do not re-run). Removing the `count` local entirely
+//    (`pSprite = &g_BattleSpriteRects[*g_BattleEntries[idx]];`) is byte-identical to the count-local
+//    form, so the pseudo is not the handle: two pseudos die in the same slot and local-alloc hands
+//    both $v1. Next attempt must move BOTH registers (count->$a0, shade->$t0 in prologue slot 2).
 /*
 void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
     BattleSprite* pSprite;
