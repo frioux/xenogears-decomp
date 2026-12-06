@@ -1158,3 +1158,4 @@ g_BattleGearRowValues = 0x800CEF23;
 g_BattleSpriteColumnIds = 0x800C33B4;
 g_BattleSlotPositions = 0x800C3EBE;
 g_BattleCommandRowWaitTimer = 0x800C3614;
+g_BattleEffectSparkOffset = 0x800C35C4;

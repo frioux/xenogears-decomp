@@ -97,7 +97,7 @@ typedef struct {
     /* 0x78 */ s32 unk78;
 } BattleEffectSprite; // Size: 0x7C
 
-extern s32 D_800C35C4[3]; // the offset ApplyMatrixLV rotates, its z jittered per sprite
+extern s32 g_BattleEffectSparkOffset[3]; // the offset ApplyMatrixLV rotates, its z jittered per sprite
 
 // PARKED at 97.22% / 1100 bytes / 275 insns - retail's exact size and count, 38
 // differing lines. Source-visible levers already measured, keep them in any retry:
@@ -215,8 +215,8 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
                     pSprite->unk14 = zRow1;
                     pSprite->unk18 = 0x4000;
                 }
-                D_800C35C4[2] = -0x1F40000;
-                D_800C35C4[2] += -(rand() % 1000) << 16;
+                g_BattleEffectSparkOffset[2] = -0x1F40000;
+                g_BattleEffectSparkOffset[2] += -(rand() % 1000) << 16;
                 Square0((VECTOR *)&pSprite->unk10, &vec);
                 dist = SquareRoot0(vec.vx + vec.vy);
                 pSprite->unk64 = (radius / 32 - dist) / 0x800;
@@ -231,7 +231,7 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
                 angles.vy = scale;
                 angles.vz = angle;
                 RotMatrixZYX(&angles, &matrix);
-                ApplyMatrixLV(&matrix, (VECTOR *)D_800C35C4, (VECTOR *)pSprite->unk68);
+                ApplyMatrixLV(&matrix, (VECTOR *)g_BattleEffectSparkOffset, (VECTOR *)pSprite->unk68);
                 pSprite->unk78 = 0x70800 - ((rand() % 1600) << 8);
                 pSprite->unk8 = (rand() & 0xFF) - 0x7F;
                 pSprite->unkA = (rand() & 0xFF) - 0x7F;
