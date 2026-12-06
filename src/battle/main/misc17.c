@@ -1862,7 +1862,7 @@ void BattleRunCurrentActionRow(void) {
         g_BattleCurWorkBlock->rowIndex < BATTLE_STAT_WEIGHT_COUNT) {
         if (g_BattleActingSlot->statWeights[g_BattleCurWorkBlock->rowIndex] <= BATTLE_STAT_WEIGHT_MAX) {
             g_BattleActingSlot->statWeights[g_BattleCurWorkBlock->rowIndex] +=
-                ((u8 *)&g_BattleActingSlot->unk54)[1] + g_BattleActingSlot->accessoryEffectFlags10;
+                g_BattleActingSlot->statWeightBonus + g_BattleActingSlot->accessoryEffectFlags10;
         }
     }
     BattleAccumulateSlotValueByRowFlag();

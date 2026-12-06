@@ -142,16 +142,16 @@ void BattleAdjustSlotAmountByCondition(void) {
             g_BattleCommandCounter[0] = g_BattleCommandCharIndex + 0xFD;
         }
         if (g_BattleCurWorkBlock->rowIndex >= 3 && g_BattleCurWorkBlock->rowIndex < 12) {
-            *(u8 *)&g_BattleActingSlot->unk54 += (u32)g_BattleCurWorkBlock->rowIndex / 3;
+            g_BattleActingSlot->comboCount += (u32)g_BattleCurWorkBlock->rowIndex / 3;
         }
         if (g_BattleCurWorkBlock->rowIndex == 5) {
-            *(u8 *)&g_BattleActingSlot->unk54 += 1;
+            g_BattleActingSlot->comboCount += 1;
         }
         if (g_BattleCurWorkBlock->rowIndex == 8) {
-            *(u8 *)&g_BattleActingSlot->unk54 += 2;
+            g_BattleActingSlot->comboCount += 2;
         }
         if (g_BattleCurWorkBlock->rowIndex == 11) {
-            *(u8 *)&g_BattleActingSlot->unk54 += 3;
+            g_BattleActingSlot->comboCount += 3;
         }
     }
     if (g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] == 0) {

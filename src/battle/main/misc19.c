@@ -330,7 +330,7 @@ void func_8009A2D4(u8 arg0) {
         amount++;
     }
     new_var3 = 0x40;
-    amount = (amount & 0xFF) * (*(u8*)&pEntry->unk54 + 5);
+    amount = (amount & 0xFF) * (pEntry->comboCount + 5);
     if ((g_GameState.unk22B6 & 0x4000) == 0) {
         amount = 0;
     }
@@ -380,7 +380,7 @@ void func_8009A2D4(u8 arg0) {
         if (--g_BattleWorkBlock[arg0].state.conditionTimers[7] == 0) {
             pState->activeEffectFlags2 &= 0xBFFF;
             *new_var2 = 0;
-            *(u8*)&pEntry->unk54 = 0;
+            pEntry->comboCount = 0;
         }
     } else {
         pWork->stateCode = *pCondition;

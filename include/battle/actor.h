@@ -287,7 +287,7 @@ typedef struct {
     /* 0x49 */ u8 pad49;
     /* 0x4A */ u8 weightPenalty; // subtracted from agility when the slot's stats are built (func_80097D5C), as in GameGear
     /* 0x4B */ u8 pad4B;
-    /* 0x4C */ u8 unk4C;
+    /* 0x4C */ u8 damageReductionFromEquipment; // added into damageReduction (0x9C) when the slot's stats are built, as the other bonuses beside it are
     /* 0x4D */ u8 responsivenessFromEquipment; // added into responsiveness (0x9F) when the slot's stats are built
     /* 0x4E */ u8 agilityFromEquipment; // added into agility, minus weightPenalty
     /* 0x4F */ u8 unk4F;
@@ -338,7 +338,13 @@ typedef struct {
     /* 0x000 */ u16 flags;
     /* 0x002 */ u8 chance; // percent, rolled against rand() % 100 by BattleTryApplySlotCondition
     /* 0x003 */ u8 conditionKind; // passed as that function's kind word; its bits pick the condition word to clear
-    /* 0x004 */ u8 unk04[0x24];
+    // The four equipped-weapon records GameCharacter keeps at 0x00 (GameCharacterSlot): the
+    // cached attack of each sits at +0x4 of its record, which is what func_80097D5C sums into
+    // the snapshot attack of character 4, the one with four guns (records 0 and 3).
+    /* 0x004 */ u8 weaponSlot0Attack; // GameCharacterSlot.attack of the first record
+    /* 0x005 */ u8 unk05[0x3]; // the rest of that record: unk5, characterId, unk7
+    /* 0x008 */ GameCharacterSlot weaponSlots[3]; // records 1-3
+    /* 0x020 */ u8 unk20[0x8]; // GameCharacter.unk20: no code reads or writes it
     // The equipment bonuses of the character record these 0xA4 bytes are (include/main/game.h,
     // GameCharacter at the same offsets): misc18's func_80097D5C adds each to the stat it names.
     /* 0x028 */ u8 attackFromEquipment;
@@ -360,7 +366,8 @@ typedef struct {
     /* 0x04E */ u16 maxHp; // both scaled by BATTLE_ACTOR_HP_SCALE into state.hp / state.maxHp
     /* 0x050 */ u16 mp; // the same current/max pair as hp/maxHp: scaled by 10 into slotAmounts
     /* 0x052 */ u16 maxMp; // drawn as a gauge target like maxHp; the growth copy caps mp and maxMp at 99
-    /* 0x054 */ u16 unk54;
+    /* 0x054 */ u8 comboCount; // BattleAdjustSlotAmountByCondition raises it by the action's row and func_8009A2D4 multiplies the amount by 5 + it
+    /* 0x055 */ u8 statWeightBonus; // added into statWeights[rowIndex] beside accessoryEffectFlags10
     /* 0x056 */ u8 characterId; // indexes the per-character g_GameState table
     /* 0x057 */ u8 unk57;
     /* 0x058 */ u8 attack;
@@ -487,7 +494,9 @@ typedef struct {
     /* 0x5FAC */ u16 activeSlotMask; // the slots the current row runs for; BattleFilterSlotMaskByGroup narrows it
     /* 0x5FAE */ u16 slotMask; // the same mask before that filter
     /* 0x5FB0 */ u16 unk5FB0;
-    /* 0x5FB2 */ u8 unk5FB2[0xA];
+    /* 0x5FB2 */ u8 unk5FB2[0x4];
+    /* 0x5FB6 */ u16 unk5FB6; // one bit per slot, set when the action's flag 0x100 wipes that slot's status words
+    /* 0x5FB8 */ u8 unk5FB8[0x4];
     /* 0x5FBC */ u8 unk5FBC;
     /* 0x5FBD */ u8 unk5FBD;
     /* 0x5FBE */ u8 element; // the current action's element: the row's byte, with its low 6 bits filled from the affinity nibble when the row left them clear
