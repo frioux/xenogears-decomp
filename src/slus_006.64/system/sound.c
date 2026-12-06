@@ -5221,6 +5221,7 @@ u8* SoundScriptNop5(u8* pScript, AudioManager* pAudioManager, AudioElement* pAud
 // `addu v0,s1,zero` pair, because the sum then has a use across the call. That confirms round 644's cause: the pair needs
 // the incremented pseudo to survive a call, and retail's post-call increment has no such use, so the source shape is not
 // reachable with 2.6.0 (lever 'a-parameter-home-register-is-abandoned-when-its-block-sets-it'). Do not re-permute.
+// Park-lane re-measure: 95.31% / 124 bytes / 31 insns vs retail 32 - residual unchanged (retail keeps the cursor add in place, 'addiu s1,s1,1' in the lhu load-delay slot, and copies it out; ours coalesces into 'addiu v0,s1,1' and pushes the flags/mask temps to v1/a0). Three new spellings this round, all <= 95.31: a copy local 'u8* pCursor = pScript' incremented at the end (93.84 / 31, rotates the s-block), '(u8*)((u32)pScript + 1)' (folds, 95.31 / 31), and the copy-out confirmed by the matched neighbour SoundScriptSetNoiseClock: that pair exists there only because its incremented cursor is live ACROSS the jal (so it must sit in a callee-saved reg), which retail's post-call add here is not. Do not re-permute (two runs, best 150).
 /*
 u8* func_8003E360(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     u8 index = *pScript;
@@ -5229,12 +5230,14 @@ u8* func_8003E360(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
 
     SoundResetEnvelope(pEnvelope);
     pEnvelope->flags |= 0x1;
-    pScript += 1;
+    pScript++;
     mask = 1 << index;
     pAudioElements->activeEnvelopeMask |= mask;
     return pScript;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E360);
+
+
 
 
 
