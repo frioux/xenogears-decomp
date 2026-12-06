@@ -1076,6 +1076,17 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0314);
 // value is expressible off a live base register; the only thing that pins pSlot at +0 in its own register is a
 // SURVIVING move s4,s2, and cse2 rewrites any pseudo-to-pseudo copy back to the hard-reg source (s8), so no chain
 // spelling reaches retail's pair. The 92.67 / 96 body stays the best linkable one. Below 99%: no permuter run.
+// ROUND 738 re-measured LIVE (un-parked, this exact body): 92.67% / 384 bytes / 96 insns, 71 differing lines - the
+// stored numbers are real. TWO MORE SHAPES MEASURED, both BYTE-IDENTICAL to this body (92.67 / 384 / 96 / 71 lines):
+//  (1) the two walker inits swapped (`pSpriteSlot = pBase;` first, `pSlot = (BattleActorSlot *)pBase;` second);
+//  (2) an empty `do { } while (0);` barrier between the two init statements (the sched/cse barrier that closed
+//      battle/misc33 func_800BF3E8 and world_map/misc6_b func_80080578). Neither moves the cse survivor, so the fold is
+//      not order-sensitive. Pipeline sanity-checked in the same lane: `while (i != 10)` scores 92.66 / 73 lines, so the
+//      two identical readings above came from a live compile, not a stale object.
+// The prologue is also worth not re-litigating: retail spends `move s2,s8` + `move s4,s2` and this body `move s4,s8` +
+// `addiu s3,s4,7`, i.e. BOTH bodies are exactly 21 instructions before the loop body, and every exit branch here names
+// the same offset retail's .L800C0680 does (+0x11C). So there is no duplicated exit block on this body (round 659's
+// count belongs to a different one) and no size delta to recover: the whole residual is the s2/s3 + bias permutation.
 /*
 void func_800C0564(void) {
     u8 *pBase;

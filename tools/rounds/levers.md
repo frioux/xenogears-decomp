@@ -8466,6 +8466,13 @@ Retail's loop head is a test block that both the preheader and the latch store i
   register, even when pSlot feeds another computation; the only pin is a SURVIVING move s4,s2, and cse2 rewrites any
   pseudo-to-pseudo copy back to the hard-reg source, so no chain spelling reaches retail's pair. Read this as: the
   walker-unification story is incomplete - the load pair at 7/8 alone recreates the bias once pSlot is foldable.
+  ROUND 738 addendum (same park, re-measured LIVE at 92.67% / 384 / 96 = retail's exact size, 71 differing lines):
+  an empty `do { } while (0);` placed BETWEEN the two init statements is BYTE-IDENTICAL (92.67 / 384 / 96 / 71), so the
+  statement barrier that closes scheduling residuals elsewhere (battle/misc33 func_800BF3E8 93.38 -> 100.00,
+  world_map/misc6_b func_80080578 88.82 -> 100.00) is inert on this class: the bias is cse1's, formed before sched1
+  ever runs, and only denying cse its equivalence could move the representative. The lane's pipeline sanity check for
+  that reading: `while (i != 10)` on the same body scores 92.66 / 73 lines, so the identical numbers came from a live
+  compile and not a stale object.
 ## appendix: a store that sinks with its load is fixed by giving the loaded value a local ABOVE the neighbouring stores, and by moving the pointer-mirror read up with it, round 683 (slus_006.64/system/sound)
 
 - id: a-mid-cluster-load-store-pair-that-sinks-to-the-cluster-end-needs-a-local-and-its-mirror-read-hoisted | keywords: store, load, sink, sched, local, cluster, order, mirror, halfword
