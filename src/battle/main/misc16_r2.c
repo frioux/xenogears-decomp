@@ -514,10 +514,10 @@ void BattleDrawCommandCellIcons(u8 arg0, u8 arg1) {
     }
     BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
                                         (g_BattlePrimStartIndex[0] * 0x28 + 0x320)),
-                            0xA8, 0x33, D_800D2F6A[row * 4], D_800D2F6B[row * 4],
-                            g_BattleActionRowIconSprites[row * 4]);
+                            0xA8, 0x33, D_800D2F6A[row * BATTLE_ACTION_ROW_ICON_STRIDE], D_800D2F6B[row * BATTLE_ACTION_ROW_ICON_STRIDE],
+                            g_BattleActionRowIconSprites[row * BATTLE_ACTION_ROW_ICON_STRIDE]);
     pRec = g_BattleGraphicsWork->pPacketPrims - (-(g_BattlePrimStartIndex[0] * 0x28));
-    if (D_800D2F69[row * 4] != 0) {
+    if (D_800D2F69[row * BATTLE_ACTION_ROW_ICON_STRIDE] != 0) {
         pal = g_SystemPalette2;
     } else {
         pal = g_SystemPalette1;
@@ -525,10 +525,10 @@ void BattleDrawCommandCellIcons(u8 arg0, u8 arg1) {
     *(u16 *)(pRec + 0x32E) = pal;
     BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
                                         (g_BattlePrimStartIndex[0] * 0x28 + 0x370)),
-                            0xD0, 0x33, D_800D2F6A[col * 4], D_800D2F6B[col * 4],
-                            g_BattleActionRowIconSprites[col * 4]);
+                            0xD0, 0x33, D_800D2F6A[col * BATTLE_ACTION_ROW_ICON_STRIDE], D_800D2F6B[col * BATTLE_ACTION_ROW_ICON_STRIDE],
+                            g_BattleActionRowIconSprites[col * BATTLE_ACTION_ROW_ICON_STRIDE]);
     pRec = g_BattleGraphicsWork->pPacketPrims - (-(g_BattlePrimStartIndex[0] * 0x28));
-    if (D_800D2F69[col * 4] != 0) {
+    if (D_800D2F69[col * BATTLE_ACTION_ROW_ICON_STRIDE] != 0) {
         pal = g_SystemPalette2;
     } else {
         pal = g_SystemPalette1;

@@ -41,9 +41,7 @@
 // at +0x1058 with 0x5F0 bytes per actor, the gear one at +0x2228 with 0x690. rowIndex picks the
 // row in either.
 #define BATTLE_CHAR_ROW_OFFSET 0x1058
-#define BATTLE_CHAR_ROW_STRIDE 0x5F0
 #define BATTLE_GEAR_ROW_OFFSET 0x2228
-#define BATTLE_GEAR_ROW_STRIDE 0x690
 
 extern u16 g_BattleSavedSlotUnk7A[];
 extern u8 g_BattleSlotUnk98Deltas[];
@@ -640,7 +638,7 @@ void BattleRollPercentAndSwapActiveActor(void) {
     g_BattleCurSlotIndex = s;
     // row table at +0x1378, 0x5F0 bytes per slot (inside BattleWorkBlock's
     // unk450, so it is reached by offset)
-    g_BattleCurrentRow = (BattleRow *)((u8 *)g_BattleCurWorkBlock + g_BattleTargetSlotIndex * BATTLE_CHAR_ROW_STRIDE + 0x1378);
+    g_BattleCurrentRow = (BattleRow *)((u8 *)g_BattleCurWorkBlock + g_BattleTargetSlotIndex * BATTLE_ACTOR_ROW_STRIDE + 0x1378);
     g_BattleCurWorkBlock->slotStates[g_BattleTargetSlotIndex] = 7;
     g_BattleCurWorkBlock->slotAmounts[g_BattleTargetSlotIndex] = 0;
     g_BattleCurWorkBlock->commandCode = 0x34;
@@ -1427,7 +1425,7 @@ u8 BattleSelectActionRow(u8 sel) {
 
     if (sel < MAX_PARTY_MEMBERS) {
         if ((pActor->state.flags & BATTLE_SLOT_GEAR_STATUS_FLAG) == 0) {
-            pRow = (BattleRow *)((u8 *)(sel * BATTLE_CHAR_ROW_STRIDE + rowOffset) + (s32)pBase +
+            pRow = (BattleRow *)((u8 *)(sel * BATTLE_ACTOR_ROW_STRIDE + rowOffset) + (s32)pBase +
                                  pBase->rowIndex * sizeof(BattleRow));
             g_BattleCurrentRow = pRow;
             other = pActor->agility;

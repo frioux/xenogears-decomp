@@ -5,7 +5,6 @@
 // The battle work block's per-actor gear action-row table: 0x2A rows of 0x28 bytes
 // per actor at +0x2228.
 #define BATTLE_GEAR_ROW_TABLE 0x2228
-#define BATTLE_GEAR_ROW_STRIDE 0x690
 // The action work record the current action is built in, inside the block's work area.
 #define BATTLE_ACTION_WORK_TABLE 0x5F24
 

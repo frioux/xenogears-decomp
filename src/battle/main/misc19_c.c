@@ -4,9 +4,7 @@
 // The battle work block's per-actor action-row tables: 0x26 rows of 0x28 bytes per
 // actor at +0x1058 and 0x2A rows per actor at +0x2228, three actors each.
 #define BATTLE_ACTOR_ROW_TABLE 0x1058
-#define BATTLE_ACTOR_ROW_STRIDE 0x5F0
 #define BATTLE_GEAR_ROW_TABLE 0x2228
-#define BATTLE_GEAR_ROW_STRIDE 0x690
 
 extern BattleWorkBlock* g_BattleCurWorkBlock;
 extern BattleRow* g_BattleCurrentRow;

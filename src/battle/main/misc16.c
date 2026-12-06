@@ -43,7 +43,6 @@
 // row term and reach both fields off one base register (464 bytes against retail's
 // 468, 87.56%), where retail forms the row term first and re-forms the symbol for
 // each read.
-#define BATTLE_ACTION_ROW_STRIDE 0x690
 // The commands a slot can be given, one per status condition BattleTryUseSlotCommand
 // gates on it: statusMasks, codes and damage hold one entry each, the menu's cursor
 // walks all of them, and a slot's text index maps to the first of its command codes.
@@ -172,7 +171,7 @@ u8 BattleTryUseSlotCommand(u8 arg0, u8 arg1) {
     statusMasks[3] = D_800C323A;
     ret = 0;
     flag = 1;
-    idx = (arg1 + BATTLE_ACTION_ROW_FIRST) * sizeof(BattleRow) + arg0 * BATTLE_ACTION_ROW_STRIDE;
+    idx = (arg1 + BATTLE_ACTION_ROW_FIRST) * sizeof(BattleRow) + arg0 * BATTLE_GEAR_ROW_STRIDE;
     trigger = *(u16 *)(g_BattleActionRows + idx + 0x24); // row's commandPointCost
     cur = D_800CCDC4[arg0].flags;
     dmg = *(u16 *)(g_BattleActionRows + idx); // row's flags
@@ -233,7 +232,7 @@ u8 BattleRunSlotCommandMenu(u8 arg0) {
             (g_BattleSlotStatusRows[arg0].flags & statusMasks[i]) == 0) {
             codes[i] = g_BattleSlotTextIndex[arg0 * 0x170] * BATTLE_SLOT_COMMAND_COUNT + i;
             firstRow = BATTLE_ACTION_ROW_FIRST;
-            damage[i] = *(u16 *)((u8 *)D_800CEF34 + (firstRow + i) * sizeof(BattleRow) + arg0 * BATTLE_ACTION_ROW_STRIDE);
+            damage[i] = *(u16 *)((u8 *)D_800CEF34 + (firstRow + i) * sizeof(BattleRow) + arg0 * BATTLE_GEAR_ROW_STRIDE);
         }
     }
     g_BattleDisplayState->primListsPending = 0;

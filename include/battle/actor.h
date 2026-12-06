@@ -56,6 +56,13 @@
 // The first of the action rows the actor's 42-row block holds (rows 0x25..0x28), read
 // by both the action-row tables and the gear table's icon rows.
 #define BATTLE_ACTION_ROW_FIRST 0x25
+// Byte stride of one actor's block in the character action-row table (g_BattleCellActionRows
+// and the class/gear row tables next to it): indexed by the actor slot.
+#define BATTLE_ACTOR_ROW_STRIDE 0x5F0
+// Byte stride of one actor's block in the gear action-row table (g_BattleActionRows).
+#define BATTLE_GEAR_ROW_STRIDE 0x690
+// Byte stride of one icon record in the action-row icon tables.
+#define BATTLE_ACTION_ROW_ICON_STRIDE 4
 // Byte stride of one slot's record in g_BattleSlotFlags (the 8-byte BattleSlotFlag records).
 #define BATTLE_SLOT_FLAGS_STRIDE 8
 // The low nibble of an action row's flags is the id of the icon in the row's second icon

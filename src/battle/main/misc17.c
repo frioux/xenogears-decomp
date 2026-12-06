@@ -220,8 +220,6 @@ extern u8 g_BattleGearRowValues[];
 // BattleDrawSlotStatusCellIcons reads one actor's block of the character table and of the gear
 // one, BattleDrawActionRowIcons the gear one, and BattleRunCurrentActionRow reaches the character
 // table inside the work block at +0x1058 with the same stride. battle/main/misc19 names the pair.
-#define BATTLE_ACTOR_ROW_STRIDE 0x5F0
-#define BATTLE_GEAR_ROW_STRIDE 0x690
 
 // The bytes of one icon's entry in the row-icon tables: D_800D2F69/6A/6B are three byte views of
 // the four-byte records BattleLoadActionRowGraphics fills, and the two icon drawers below index
