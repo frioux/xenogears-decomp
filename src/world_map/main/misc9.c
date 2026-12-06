@@ -347,6 +347,13 @@ void WorldMapDrawGridTiles(void) {
 //    to v1 and the negu stays split, so retail's coalescing is not spellable from a source local.
 // Loop 2's rows are cascade from the mirror alone: retail frees x's home s2 and puts `value` there, this body frees
 // pVertex's home s2 and puts the loop-2 counter there, leaving value in v1. Park kept, body unchanged.
+// Round 721 (redo lane): unparked cold and re-measured 93.98 / 392 bytes / 98 insns, the same 46 rows, so the park
+// reproduces. One new axis closed: dropping the xoff/yoff locals for the inline spelling
+// `(D_8009AF30[i].unk0 + (x << 11)) << 12` is BYTE-IDENTICAL (98 / 392, the same 46 rows) - cse plus the giv
+// reconstructs the same one-shift-per-x, so x's refs stay pinned. Re-read the quotient against the -dg dispositions:
+// x takes s2 only at 16 refs (the floor_log2 cliff: 4*16/28 = 2.29 against pVertex's 1.88) and pVertex loses it only
+// with live_length above 43 (it is 34), and retail's own 98-instruction stream pins both terms, so the pair is closed.
+// Park kept, body unchanged.
 /*
 void func_800863E0(void) {
     WorldMapPathEntry* pPath;
@@ -384,6 +391,8 @@ void func_800863E0(void) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_800863E0);
+
+
 
 
 
