@@ -1364,6 +1364,7 @@ void MenuSetUnk430PanelShading(u_char arg0) {
 // spelling measured (round 478's two-arg2-test probe 489 / 92.68, (2) 484, (3) 488). No lever.py
 // entry names this shape beyond the generic tie knobs rounds 478/581/652/672 already measured. No
 // permuter run (below the 99% threshold). Not worth another lane.
+// ROUND 727 (redo lane): un-parked and re-measured 95.96% / 1940 bytes / 485 insns = retail's EXACT size and insn count, 188 differing lines, every one a callee-saved register NAME (retail s1=refresh s2=found s3=group s4=mask s5=slot; ours s1=arg2+group s2=mask s3=refresh s4=slot s5=found). ONE new spelling measured: hoisting only 'group = arg2;' to just above 'while (mask)' (round 692 measured both slot and group) is a NO-OP - 95.96 / 1940 / 485 / the same 188 lines, so loop.c already places that copy where retail's 'andi s3,s2,0xff' sits and the residual is not its placement. The wall is round 478's coalescing tie: pseudo arg2 and group are one allocno in our RTL and two registers in retail's, so retail needs a SIXTH cross-call value; every spelling that makes arg2 live past the copy costs an instruction (s32 arg2 486/1956, u16 group 488/1952, arg2 in two 'group != 2' tests 489/1956, cross-mode subreg s32+switch cast 485 but 95.28), and all of them break the tie into a different permutation. Presets closed (round 451: -O3 95.96, -G0 95.96, cdk 84.55). Do not re-brief without a new idea for a reference to arg2 that emits no instruction.
 /*
 void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
     MenuPointerCursors* pCursors;
@@ -1514,6 +1515,8 @@ void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
     MenuFreeWindow(2);
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DD790);
+
+
 
 
 
