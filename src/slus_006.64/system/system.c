@@ -923,6 +923,23 @@ void SystemStringSetCurrentData(SystemString* pString, void* pData) {
 //      goto) measures 91.25 / 2080 / 520 - gcc does not merge those bodies, so retail's source
 //      did not duplicate them either.
 //  (3) tried and dead this round: reordering 'case 0xA' to the end of the switch (92.49 / 201).
+// ROUND 733: 94.06 -> 97.00 (2012 -> 2020 bytes, 503 -> 505 insns; retail 2032 / 508, 3 insns left).
+// THE FIND: case 0xF's lookup index must go through the u16 local -
+// 'index = pCur[2]; pCur += 2; count++; GetStringEntry(entries[0x31], g_ControllerButtonMappings[index])'
+// instead of 'index = g_ControllerButtonMappings[pCur[2]]'. Retail masks the byte first
+// ('andi v0,a3,0xFFFF' before 'addu at,at,v0'), because the index EXPRESSION is u16 there;
+// ours had no mask at all. Routing it through 'index' earns retail's andi and re-arranges the
+// whole arm set (2012 -> 2020 bytes). Generalises: the mask in front of a table index is
+// decided by the type of the index expression, not by the array element type.
+// 'count++;' first in the 0x6/0x7/0x8 arms is byte-identical again on THIS body (2020 / 505),
+// so sched2 and not the source order decides where count++ lands.
+// REMAINING 3 insns, one per 0x6/0x7/0x8 arm: retail keeps 'addiu s3,s3,1' at the arm top and
+// its own 'addu a1,a3,zero' in the j delay slot (3 insns/arm); ours sinks count++ into that
+// delay slot and hoists the a1 copy into the shared 'jal GetStringEntry' block (2 insns/arm).
+// case 0xF now loads a1 straight from the lookup (retail's shape), so the hoist is purely the
+// three arms agreeing on the value. Not reachable by reordering count++.
+// Preset re-screen on THIS body: gcc-2.6.0 96.83, gcc-2.7.2-cdk 86.82 - Default stands.
+/*
 void func_80033DF0(SystemString* pString) {
     u_long scratch[2];
     s32 count;
@@ -1079,21 +1096,21 @@ void func_80033DF0(SystemString* pString) {
                 count++;
                 break;
             case 0x6: // render a string of the weapon bank
-                index = ((u8*)pString->pCur)[2];
                 count++;
+                index = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 2;
                 SystemStringSetCurrentData(pString,
                                            GetStringEntry(g_SystemDataEntries->entries[SYSTEM_STRING_BANK_WEAPON], index));
                 break;
             case 0x7: // render a string of bank 0x18
-                index = ((u8*)pString->pCur)[2];
                 count++;
+                index = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 2;
                 SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[0x18], index));
                 break;
             case 0x8: // render a string of bank 0x19
-                index = ((u8*)pString->pCur)[2];
                 count++;
+                index = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 2;
                 SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[0x19], index));
                 break;
@@ -1189,7 +1206,9 @@ void func_80033DF0(SystemString* pString) {
             pString->pChars[pString->charIndex].rowWidth = pString->lineWidth;
         }
     }
-}
+}*/
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80033DF0);
+
 
 
 
