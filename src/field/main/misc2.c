@@ -391,6 +391,13 @@ extern VECTOR g_CameraEye;
 // cost-2 hypothesis is dead too. Note it DOES keep the base in $a0 for the pre-call group and gets retail's frame 0x18
 // (a caller-saved register, because a constant pseudo needs no saving across the jal) - so the frame size alone was
 // never the missing piece; retail's $s0 is the same register-count story as rounds 439/647.
+// SECOND NEW SPELLING MEASURED DEAD (the aggregate-type mechanism the unit's own FieldCameraInterpolateAndShake note
+// documents for VECTOR globals - 'the VECTOR spelling makes cse keep the address in a register'): the base typed as a
+// POINTER TO A STRUCT (`typedef struct { u_char unk[0x100]; } CamWork; CamWork* pCam = (CamWork*)&g_CamInterpolation;`,
+// every store reached through it or a u_char* cast of it) does NOT hold a base register either - cc1 emits
+// `lui $at,%hi(g_CamInterpolation+K) / sw %lo(...)($at)` per store, now with an ADDEND on the symbol (it even renders the
+// backward accesses as g_CamInterpolation-260 rather than folding to g_CameraEye), so the aggregate probe reproduces the
+// plain body's 130-insn shape and not retail's 47 `disp($s0)` stores. The address is in $a0 for the pre-call group only.
 /*
 void func_8007254C(void) {
     u_char* pCam = (u_char*)&g_CamInterpolation;
