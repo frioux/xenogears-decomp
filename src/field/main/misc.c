@@ -912,6 +912,14 @@ void FieldScriptInitializeParticleSystemByActorIndex(void) {
 // constant. Here the mask lands in v1 and is still live when 0x10000 is born, so 0x10000 takes v0
 // and sched2 has to hoist it to the top of the block; that is the same "two pseudos busy when
 // local-alloc runs" residual, now located at the constant-reuse level.
+// Round 735: unparked, re-measured 87.90% / 280 bytes / 70 insns (retail's exact size, both residuals above
+// unchanged: the actor in a1 where retail has a2, and the head's 'addiu sp' placed after the index load).
+// Two more shapes measured this round, both reverted:
+//   - 'do { ... } while (0);' around ONLY the last three statements (flags130 group, 12C_0x10, scriptIP):
+//     71.11% / 288 / 72 - it does put retail's 'lw 304' before 'lw 300' in the tail, but each block
+//     split in this tail adds a load-hazard nop, so it is +8 bytes and can never link.
+//   - the 'pCurActor = g_FieldScriptVMCurActor;' assignment hoisted above the rect[2] store (retail's
+//     emitted order): BYTE-IDENTICAL to the body below, 87.90 - the actor's birth position is not the tie.
 /*
 void func_800888A4(void) {
     SpriteData* pSpriteData;
