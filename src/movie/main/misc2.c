@@ -995,9 +995,10 @@ typedef struct {
     /* 0x90  */ RECT clearRect;
     /* 0x98  */ u8 unk98[0x200];
     /* 0x298 */ RECT moveRect;
-} MovieRenderLocals; // Size: 0x2A0
+    /* 0x2A0 */ u8 unk2A0[0x8];
+} MovieRenderLocals; // Size: 0x2A8
 
-// func_80076488: best 94.35%, 276 insns / 1104 bytes, frame 0x308 - SAME size as retail, so resume from this body.
+// func_80076488: the notes below are the history from 94.35%; the current best body and residuals are the ROUND 726 lines at the bottom of this note.
 // Round 531 gains (both kept). (1) The loop-flag argument is NOT a ?: - retail duplicates the three-insn call prefix (move a0 / lui+addiu t0 / sw mode,0x14) into BOTH arms of `bnez g_MovieLoopPlayback` and shares the argument tail, which is what two whole func_801D37CC calls under if/else with the literals 1 and 0 give after gcc cross-jumps them (85.79 -> 93.70). A single call with `? 1 : 0` folds to sltu. (2) The inner loop bound is the expression `i < nRate / 10`, not an nFrames local: the expression gives retail's `subu v0,v0,v1 / blez v0 / move s6,v0` copy (276 insns, 94.35); an nFrames local gives `subu s6,v0,v1` and 275 insns.
 // RESIDUAL 1, loop preheader order (dominant, ~20 lines): retail emits divide then preheader (mult in the bnez delay slot, sra/mfhi/sra/subu, blez, move i, move nFrames, lui+addiu D_800773BC, lui+addiu g_MovieFrameStamps, li nCounter,1). Ours emits the two lui+addiu pairs and li nCounter,1 before sra/mfhi, because the pointer/nCounter statements precede the hoisted divide and gcc fills the mult gap with them. Retail i=nCounter=s4/s0 follows from that order. MEASURED no change: swapping the pTimeA/pTimeB statements (only register numbers move); strength-reducing by hand - array indexing g_MovieFrameStamps[nCounter] and D_800773BC[nCounter] instead of the pointer locals hoists both bases out of the OUTER loop into s8, one extra insn, worse.
 // RESIDUAL 2, prologue: retail's `lui v0,%hi(g_MovieStreamArchiveSection) / lw v0` is the FIRST instruction, before `addiu sp`, which is why its clearRect copy then uses a2/v1/a0; ours sinks the load to its first use after the copy and uses a1/v0/v1. Source order already matches retail (state load, clearRect copy, the two zero stores, branch) and moving the load earlier in the source compiles byte-identically.
@@ -1008,7 +1009,14 @@ typedef struct {
 // ROUND 629 (park lane) re-measure: body unchanged, 94.35% / 276 vs 276 insns / 1104 bytes = retail's exact size, 66 differing lines, the same two residuals (RESIDUAL 2's prologue load and RESIDUAL 1's preheader order). One negative MEASURED THIS ROUND CORRECTS (b) ABOVE: with the three inits written inside the loop body, gcc 2.6's loop.c does NOT hoist them - they re-run every iteration, emitting two `sw ...,0(at)` through $at per pass with no callee-saved pointer bivs, 261 insns / 89.86% and WRONG CODE - so (b)'s 93.70 figure was some other spelling; do not treat inits-in-body as a candidate. (a) re-confirmed 275 / 93.95%, and the unit's own cc1 output shows why it cannot fix the order: with `nFrames = nRate / 10;` as the FIRST statement of the block the emitted order is still `la D_800773BC / la g_MovieFrameStamps / li 1 / sra / mfhi / sra / subu / blez`, i.e. gcc places the divide after the inits whatever the source order says, so retail's divide-first preheader is a compiler placement and not reachable from C. Permuter not run: 94.35 is below the 99% cut for a park lane.
 // ROUND 665 (park lane): body unchanged, 94.35% / 276 vs 276 / 1104 = retail's exact size. Two more measured negatives: writing the index init as a statement (`i = 0;` then `for (; i < nRate / 10; i++)`) and putting an empty `do { } while (0);` between the three inits and the `for` both compile BYTE-IDENTICAL to this body (the front end drops the empty loop, so it creates no block boundary for sched2 to respect). Diagnosis sharpened, and it is one fact for both residuals: retail's three inits sit AFTER its `blez` entry test, i.e. they are loop.c's giv inits in the LOOP-START block, while ours are preheader statements in the same block as the divide, so sched2 lifts the two `lui/addiu` pairs and `li 1` above the mult/mfhi chain (retail's `mult` starts in the `bnez` delay slot). The register hand-out differs the same way: retail pTimeB=s2 pTimeA=s1 temp=s3 i=s4 nCounter=s0, this body pTimeB=s4 pTimeA=s3 temp=s1 i=s0 nCounter=s2 - one rotation, same saved-set size, so both residuals are the sched2/loop.c block placement and not a spelling.
 // ROUND 686 (park lane): body unchanged, 94.35% / 276 vs 276 / 1104 = retail's exact size. Three more measured negatives. (d) A for-init comma form, `for (i = 0, nCounter = 1, pTimeB = D_800773BC, pTimeA = g_MovieFrameStamps; i < nRate / 10; i++)`, compiles BYTE-IDENTICAL to this body - the front end normalises it back into preheader statements, so it is not a way to reach loop.c's giv-init placement. (e) Variant (c) re-measured exactly (it was 93.44 in the round-543 note; with `g_MovieFrameStamps[i * 2] = v0; D_800773BC[i * 2] = v1;` and only `nCounter += 2;` in the body it is 93.80%, 276 insns) and the MECHANISM is now named: it does give retail's preheader order (`blez / move i / move nFrames / move s1,s8`), but the giv-init constant `&g_MovieFrameStamps` is invariant w.r.t. the OUTER loop, so gcc hoists its `lui+addiu` into s8 in the outer preheader and copies it per pass (`move s1,s8`) where retail re-forms it in place, and the second array also loses its strength reduction (`lui at / addu at,at,v0 / sw v1,0(at)`). Retail's in-place `lui+addiu` pair proves the address is computed inside the outer loop and never hoisted, i.e. a hand pointer biv - and a hand pointer biv being initialised only once is exactly what puts its init in the preheader before the entry test. The two shapes are mutually exclusive in gcc 2.6.0. (f) -O3 screened for the whole unit (try_flags --all --opt -O3): this function stays 94.35 and the already-matched neighbours break (MovieResetPlaybackAndClearScreen 99.55, MovieInitGteState 96.60, MovieBuildViewMatrix 98.57, MovieDebugSectorViewer 94.70), so the unit's -O2 is confirmed and the residual is not a flag.
-// func_80076488: PARKED at best 94.35% (276 insns / 1104 bytes = retail's exact size); the two named residuals and every measured negative are the lines above.
+// ROUND 726 (park lane): 94.35 -> 97.77% by moving the inner-loop preheader into its own BLOCK. Three edits, each measured:
+// (1) `nFrames = nRate / 10;` then `if (nFrames > 0) { ...inits...; do { body } while (++i < nFrames); }` - the if/do-while split puts the pointer inits in the block AFTER the entry test, which is retail's order (`blez` first, then i=0, then the inits); 94.35 -> 96.80% at retail's 276 insns / 1104 bytes.
+// (2) MovieRenderLocals is 0x2A8, not 0x2A0: with an 8-byte tail the frame becomes retail's 0x308 and every save offset matches (ra at 0x304); 96.80 -> 96.88% at retail's exact size. Nothing in the code reads the tail, so it is `u8 unk2A0[0x8]`; the type has no other user (grepped).
+// (3) `nCount = nFrames;` inside the if with the loop bound on nCount gives retail's `subu v0,v0,v1 / blez v0 / ... / move s6,v0` - nFrames' live range ends at the copy so it stays in v0 - and with `i = 0;` written FIRST in the if block this is 97.77% at 277 insns / 1108 bytes, 53 differing rows, register map retail's except i/temp swapped (retail temp=s3 i=s4; this body temp=s4 i=s3).
+// RESIDUALS on that body: (A) the blez delay slot is a `nop` where retail has the i=0 move, so reorg did not fill from the fall-through block - that nop IS the whole +4 bytes over retail; (B) the i/temp one-slot swap above; (C) the entry block: retail hoists `lui v0/lw v0 (g_MovieStreamArchiveSection)` ABOVE `addiu sp` while our compile keeps it after the clearRect copy (26 of the 53 rows) - the statement order already matches retail's, and the already-matched MovieCheckStreamFileHeader in this file DOES get that hoist from an identical first statement, so it is reachable from C but not through statement order.
+// Measured negatives this round: `if (nFrames > 0) { inits; for (i = 0; i < nFrames; i++) }` = 277 / 1108 / 96.30% (the for's own entry test is not folded into the if's); `if (nRate / 10 > 0)` guard with `do { ... } while (++i < nRate / 10)` = 277 / 1108 / 96.59% (divide recomputed); `nCount = nFrames` before `i = 0` = 97.28% with i=0 scheduled last.
+// The pre-726 body (no nCount, i=0 last in the if block) is 96.88% at retail's exact 276 / 1104 with 64 rows - one line of edit away from this one if the exact size matters more than the percentage.
+// func_80076488: PARKED at best 97.77% (277 insns / 1108 bytes, retail 276 / 1104); residuals (A) (B) (C) and every measured negative are the lines above.
 /*
 s32 func_80076488(void) {
     MovieRenderLocals locals;
@@ -1018,6 +1026,8 @@ s32 func_80076488(void) {
     s32 i;
     s32 nCounter;
     s32 nRate;
+    s32 nFrames;
+    s32 nCount;
     s32 v0;
     s32 v1;
     s32* pTimeA;
@@ -1070,20 +1080,25 @@ s32 func_80076488(void) {
     SetDispMask(1);
     for (;;) {
         if (D_80077020 == 0) {
-            pTimeB = D_800773BC;
-            pTimeA = g_MovieFrameStamps;
-            nCounter = 1;
-            for (i = 0; i < nRate / 10; i++) {
-                v0 = Vsync(1);
-                func_801D3F7C();
-                v1 = Vsync(1);
-                if (nCounter < 0x20) {
-                    *pTimeA = v0;
-                    *pTimeB = v1;
-                }
-                nCounter += 2;
-                pTimeB += 2;
-                pTimeA += 2;
+            nFrames = nRate / 10;
+            if (nFrames > 0) {
+                i = 0;
+                nCount = nFrames;
+                pTimeB = D_800773BC;
+                pTimeA = g_MovieFrameStamps;
+                nCounter = 1;
+                do {
+                    v0 = Vsync(1);
+                    func_801D3F7C();
+                    v1 = Vsync(1);
+                    if (nCounter < 0x20) {
+                        *pTimeA = v0;
+                        *pTimeB = v1;
+                    }
+                    nCounter += 2;
+                    pTimeB += 2;
+                    pTimeA += 2;
+                } while (++i < nCount);
             }
             nRate = nRate % 10;
         }
