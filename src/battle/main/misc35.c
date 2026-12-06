@@ -349,6 +349,7 @@ void BattleFreeWdsEntry(void) {
 // the 'and v0,v0,sN' (408 bytes / 102 insns, 91.76% under the unit preset, 88.93 / 88.83 under the other two).
 // So retail's AND was folded away AFTER the constant was hoisted: the constant can be produced from source here,
 // the fold cannot, and 101 insns stays out of reach. Parked as a compiler residual.
+// ROUND r726-b35: re-measured the parked body at 94.50% / 400 bytes / 100 insns (retail 404 / 101) - the note above is current. TWO BARRIER PLACEMENTS MEASURED THIS ROUND (lever a-one-iteration-do-while-around-a-store-group-re-ranks-four-temps), both no new best: an empty do{}while(0) between the two global stores and the WDS store = 88.55% / 400 / 100 (it splits the wds arm's head and moves the debug %hi hand-out the wrong way), and one between the WDS store and the wait loop = 94.50% / 400 / 100 with the identical 39 rows (gcc drops it, so the wait loop's block structure is not the lever's target). The residual is the preheader invariant choice plus sv[1] landing on 0x1C/0x1E, both closed by measurement in the rounds above. Parked as a compiler residual.
 /*
 SoundFile *func_800C0FAC(SoundArchiveBuffer *pBuffer) {
     SVEC2 sv[2];
@@ -398,6 +399,8 @@ SoundFile *func_800C0FAC(SoundArchiveBuffer *pBuffer) {
     return pSeds;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C0FAC);
+
+
 
 
 
