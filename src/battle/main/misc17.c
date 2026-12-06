@@ -1349,6 +1349,7 @@ cellsDone:
 //    `pId = arg1; pValue = arg2;` moved to the top of the body = 91.88 / 1216 / 304, i.e. exactly the
 //    declaration-initialiser spelling, and it is the LATE assignment that produces the three
 //    0x68/0x70/0x78 param homes. Four scored runs this round, no new best: parked.
+// ROUND 727 (redo lane) re-measured this body live: 95.30% / 1224 bytes (retail 1228) / 306 insns (307) / 87 differing lines - unchanged. twin_for: no twin. THE BLOCK-BOUNDARY LEVER (empty do/while(0)) MEASURED HERE, four placements: between the alloc and bzero - BYTE-IDENTICAL (95.30/87); between bzero and the tileRect block - BYTE-IDENTICAL; between 'tileRect.y = i*16+0x100' and 'tileRect.w = 0x1B' - 95.06 / 1220 / 305 / 92 lines; between 'tileRect.h = 0x10' and the BattleLoadImageAndSync call - 90.69 / 1224 / 139 lines. So the barrier does bite in this function, but only at the rect-block/call boundary and only downward: the good interleave (a1 load, then all four field stores, then the address materialisation pulled into the lhu's slot) is exactly what retail has, and separating the stores from the call setup destroys it. A 'RECT *pTile = &tileRect' local inserted before the stores and used as the call's argument is BYTE-IDENTICAL to &tileRect (cc1 folds it), and so is writing all four fields THROUGH it ('pTile->x = 0x380; ...') with pTile passed to the call - i.e. cc1 re-forms every store sp-relative and leaves the address to the call setup, so the address's early position in retail cannot be bought from source either way. Residuals (1) mirrored s-reg set, (2) the 4-byte nop downstream of the lw-vs-lhu reload mode, (4) the pBufs+i address formed 3 insns early, (5) the final v0/v1 tie all stand as written above; (3) is closed in levers.md (a-word-store-read-as-a-halfword-needs-the-subreg-fold-not-a-word-local). Stopped on the STOP RULE: no new best after four scored runs.
 /*
 void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     RECT glyphRect;
@@ -1452,6 +1453,8 @@ void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     g_BattleDisplayState->unkB7 = 4;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_800930AC);
+
+
 
 
 
