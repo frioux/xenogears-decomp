@@ -1615,6 +1615,13 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_800263E4);
 // No new spelling leg left: the note above already measures the declaration order (byte-identical), x0 + nWidth (byte-identical),
 // the u32/u16/s32 forms of nWidth and x0/x1 (byte-identical), the localY move (byte-identical), the do-while barrier (worse, 94.97)
 // and one 3-minute permuter run (base 420 best 325, declaration noise only). Below the 99% permuter threshold, so no second run.
+// Round 734 re-measured unchanged: 97.55% / 688 bytes / 172 insns (retail 688 / 172), 34 differing lines, and added the plain-2.7.2
+// leg the note was missing: try_flags gcc-2.7.2-psx on this body is 91.00, so the unit's cdk preset is the closer of the two and
+// this is not a PRESET case either. The two head deltas have ONE cause, not two: sched1 materialises the scale `lhu` at position 3
+// instead of just before the `beqz`, and because mips.md's branch-delay `define_delay` excludes loads, reorg then fills the delay
+// slot with the freed `sh t1,24(sp)` of localY (retail's slot is a nop and its `lhu` fills the `lh` load-delay slot instead). No
+// source order moves a load within one basic block under -fschedule-insns, and the mflo hand-out and the x1 addu order are the
+// downstream register/combine choices of that same stream.
 // Park closed: the body is retail's byte for byte; only the scheduler's preheader order and two register hand-outs differ.
 /*
 s32 func_8002675C(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
