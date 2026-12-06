@@ -400,7 +400,7 @@ typedef struct {
 } WorldMapTableEntry; // Size: 0x8
 
 extern u16 g_WorldMapLevelThresholds[];
-extern u16 D_8009B566;
+extern u16 g_WorldMapLevelCutoffs;
 extern WorldMapTableEntry g_WorldMapLevelTable;
 extern WorldMapTableEntry g_WorldMapAreaTable;
 extern s32 g_WorldMapLevelIndex;
@@ -422,7 +422,7 @@ void WorldMapSetLevelFileIndices(s32 arg0, s32 arg1) {
     if (arg0 < 8) {
         nLevel = 1;
         pTable = g_WorldMapLevelThresholds;
-        if (arg1 >= D_8009B566) {
+        if (arg1 >= g_WorldMapLevelCutoffs) {
             pTable++;
             do {
                 pTable++;
