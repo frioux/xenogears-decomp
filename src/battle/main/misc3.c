@@ -249,55 +249,34 @@ void BattleSetPolyFT4Rect(POLY_FT4 *p, s16 x, s16 y, u8 u, u8 v, s16 dx, s16 dy)
     p->u3 = u + dx;
     p->v3 = v + dy;
 }
-// 92.31% (344 bytes / 86 insns against retail's 332 / 83, XenoBattle260 = gcc 2.6.0). Retail is this
-// body plus ONE per-iteration instruction: its palette store goes through
-// 'sh v0,0xE(v1)' where v1 is a per-iteration 'addu v1,s0,zero' copy of the cursor, retail has NO
-// strength_reduce giv for the store address, 5 saves and a 0x28 frame; this body gets a preheader giv
-// 'addiu s0,s1,0xE', a 6th save (s5) and a 0x30 frame. Round 489: the typed pPrim stores, the ternary
-// palette choice and the plain u8* body are all byte-identical. Round 630 (preset leg, closed with
-// cc1_probe): the plain body and the typed body with pPrim assigned below the switch give retail's
-// 0x28 frame / 5 saves / 'sh 0xE(s0)' at 82 insns (-fno-strength-reduce, also -G8), i.e. retail minus
-// the copy; pPrim at the top of the loop keeps the copy but takes a 6th save; '*(volatile u16
-// *)&pPrim->clut' kills the giv but spills (87.94 / 89); the goto-loop spelling removes the giv but
-// also loop.c's invariant motion (82 / 328 / 90.98); try_flags 2.7.2 92.31, cdk compile-failed, -O1
-// 82.36, -O3 compile-failed. So retail ran loop.c with no giv AND kept a base copy.
-// Round 670: a block-scoped pClut in EACH arm is byte-identical to this body (cse folds the copy), and
-// a second lockstep walker ('pClut++' used only at the palette store, tpage spelled
-// '((POLY_FT4 *)p)->tpage') is worse - gcc strength-reduces BOTH addresses ('addiu s0,s1,0x16' and
-// 'addiu s3,s1,0xE' in the preheader plus 'addiu s3,s3,0x28' in the latch) and combine_givs does not
-// merge them: 87.47 / 360 / 90. Untested combination that would give retail's copy: that two-walker
-// body under -fno-strength-reduce (no such flag exists in gears.toml; the plain body under it is 82).
-// 93.89% (344 bytes / 86 insns against retail's 332 / 83, XenoBattle260 = gcc 2.6.0; NEW best, was 92.31). The clut store written as ONE ternary
-// ('pPrim->clut = (flag != 0) ? g_SystemPalette2 : g_SystemPalette1;') is what buys retail's per-iteration copy: retail's
-// beqz slot holds 'addu v1,s0,zero' and both arms then store 'sh v0,0xE(v1)', and this body now emits the same copy, the same
-// two-arm stores and retail's 'sh v0,0x16(s0)'. Residual (3 insns) is loop.c strength reduction: gcc keeps TWO cursors -
-// s1 = the biv p (loop test + 'addiu s1,s1,0x28') and s0 = a giv copy of p used for the byte stores and the tpage store
-// ('move s0,s1' in the preheader, 'addiu s0,s0,0x28' in the latch) - so retail minus the giv is 83 and this is 86 with a
-// 6th save (s5) and a 0x30 frame. Retail's own map is 5 saved regs: s0=p (biv, all addresses), s1=mode, s2=pInfo, s3=0x80,
-// s4=flag.
-// Measured this round: the two identical arm stores (if/else) instead of the ternary -> 92.31 / 86, giv = 'addiu s0,s1,0xE'
-// with the byte stores folded to -0xA/-0x9/-0x8 (no v1 copy at all); ternary with pPrim assigned after the switch and
-// if/else arms (no cast-free pPrim in the switch) -> also 92.31. Earlier rounds: 489/630/670 (see the round list below).
-// Earlier finding: retail has NO strength_reduce giv here, and '-fno-strength-reduce' (not available in gears.toml) gives
-// 82 / 328 with retail's frame - i.e. retail minus the copy, so even the giv-free body is one instruction short: retail's
-// C kept the copy AND ran loop.c without a giv, which no spelling measured so far gives at the same time.
-// 
-// 92.31% (344 bytes / 86 insns against retail's 332 / 83, XenoBattle260 = gcc 2.6.0). Retail is this
-// body plus ONE per-iteration instruction: its palette store goes through
-// 'sh v0,0xE(v1)' where v1 is a per-iteration 'addu v1,s0,zero' copy of the cursor, retail has NO
-// strength_reduce giv for the store address, 5 saves and a 0x28 frame; this body gets a preheader giv
-// 'addiu s0,s1,0xE', a 6th save (s5) and a 0x30 frame. Round 489: the typed pPrim stores, the ternary
-// palette choice and the plain u8* body are all byte-identical. Round 630 (preset leg, closed with
-// cc1_probe): the plain body and the typed body with pPrim assigned below the switch give retail's
-// 0x28 frame / 5 saves / 'sh 0xE(s0)' at 82 insns (-fno-strength-reduce, also -G8), i.e. retail minus
-// the copy; pPrim at the top of the loop keeps the copy but takes a 6th save; '*(volatile u16
-// *)&pPrim->clut' kills the giv but spills (87.94 / 89); the goto-loop spelling removes the giv but
-// also loop.c's invariant motion (82 / 328 / 90.98); try_flags 2.7.2 92.31, cdk compile-failed, -O1
-// 82.36, -O3 compile-failed. So retail ran loop.c with no giv AND kept a base copy.
-// Round 670: a block-scoped pClut in EACH arm is byte-identical to this body (cse folds the copy), and
-// a second lockstep walker ('pClut++' used only at the palette store, tpage spelled
-// '((POLY_FT4 *)p)->tpage') is worse - gcc strength-reduces BOTH addresses and combine_givs does not
-// merge them: 87.47 / 360 / 90.
+/* Park: 93.89% (344 bytes / 86 insns against retail's 332 / 83, XenoBattle260 = gcc-2.6.0).
+   Retail keeps p in ONE callee-saved register (s0) for every address, for the SetPolyFT4/
+   SetSemiTrans/SetShadeTex argument AND for the loop test, five saves and a 0x28 frame, and its
+   one instruction more than a giv-free body is the per-iteration 'addu v1,s0,zero' in the beqz
+   delay slot that both palette arms store through (sh v0,14(v1)). The body below reproduces that
+   copy and the two arm stores - the single ternary clut store is what buys them, the identical
+   if/else arms make loop.c turn the repeated store address into a giv and lose it (92.31) - but
+   loop.c also keeps a SECOND cursor here: s1 = the biv p (loop test, 'addiu s1,s1,40') and
+   s0 = a giv copy of p for the byte and tpage stores ('move s0,s1' in the preheader,
+   'addiu s0,s0,40' in the latch), which costs 2 insns plus a 6th save (s5 holds flag instead of
+   s4) and a 0x30 frame.
+   The residual is the PASS, not the source: the same text under -fno-strength-reduce is 82 insns /
+   328 bytes / retail's frame and 'sh 2,14(16)' with the giv gone - retail minus the copy, because
+   with no giv the copy coalesces into the biv register - so the flag reaches 82 and never 83.
+   Measured this round (no new best): typed POLY_FT4 *p with ->r0/->tpage/->clut 91.65 (and the
+   pointer compare makes the test sltu where retail has slt), pPrim assigned at the TOP of the loop
+   with ->tpage in all four arms 92.31, loop bound hoisted to 's32 pEnd = (s32)pInfo + 0x50' 92.81 /
+   340 (the giv survives, the in-loop 'addiu v0,sX,80' retail has is gone).
+   Measured earlier, do not repeat: typed p->clut 91.65; 'u16 *pClut' + pClut[7] 92.31; block-scoped
+   pClut in EACH arm is byte-identical to this body (cse folds it); a second lockstep walker
+   (pClut++) 87.47 / 360 / 90 (loop.c gives BOTH address sums their own giv and combine_givs does
+   not merge them); 'for (i = 0; i < 2; i++, p++)' 91.52 (slti plus an index register); '*(volatile
+   u16 *)&pPrim->clut' kills the giv but spills, 87.94 / 89; the goto back edge removes the giv and
+   the copy with it, 82 / 328 / 90.98; try_flags 2.7.2 92.31, cdk compile-failed, -O1 82.36,
+   -O3 compile-failed. The typed spelling is 91.65, so the raw u8* cursor (as retail's own
+   register map implies) stays. */
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc3", func_80076D58);
+
 /*
 void func_80076D58(u8 *pInfo, u8 flag, u8 mode) {
     POLY_FT4 *pPrim;
@@ -329,8 +308,8 @@ void func_80076D58(u8 *pInfo, u8 flag, u8 mode) {
         pPrim->clut = (flag != 0) ? g_SystemPalette2 : g_SystemPalette1;
         p += 0x28;
     } while ((s32)p < (s32)pInfo + 0x50);
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc3", func_80076D58);
+}
+*/
 
 
 
