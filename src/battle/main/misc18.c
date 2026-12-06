@@ -1178,10 +1178,10 @@ void func_80097D5C(void) {
         }
         if (g_BattleActingSlot->characterId == 4) {
             pDst = (u8 *)g_BattleCurWorkBlock + i * 8;
-            pDst[0x1028] = g_BattleActingSlot->unk04[0] + g_BattleActingSlot->unk04[0x18];
+            pDst[0x1028] = g_BattleActingSlot->weaponSlot0Attack + g_BattleActingSlot->weaponSlots[2].attack;
         } else {
             pDst = (u8 *)(pWorkBlock = g_BattleCurWorkBlock) + i * 8;
-            pDst[0x1028] = g_BattleActingSlot->attack + g_BattleActingSlot->unk04[0];
+            pDst[0x1028] = g_BattleActingSlot->attack + g_BattleActingSlot->weaponSlot0Attack;
         }
         ((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 8))[0x1029] = g_BattleActingSlot->evade;
         ((u8 *)g_BattleCurWorkBlock + (snapOffset = i * 8))[0x102A] = g_BattleActingSlot->defense + g_BattleActingSlot->defenseFromAccessories;
@@ -1234,7 +1234,7 @@ void func_80097D5C(void) {
         g_BattleTargetSlotState->valueBonus += g_BattleTargetSlotState->etherDefenseFromEquipment;
         g_BattleTargetSlotState->weight += g_BattleTargetSlotState->weightFromEquipment
                                           + g_BattleTargetSlotState->unk46;
-        g_BattleTargetSlotState->damageReduction += g_BattleTargetSlotState->unk4C;
+        g_BattleTargetSlotState->damageReduction += g_BattleTargetSlotState->damageReductionFromEquipment;
         g_BattleTargetSlotState->responsiveness += g_BattleTargetSlotState->responsivenessFromEquipment;
         g_BattleTargetSlotState->agility += g_BattleTargetSlotState->agilityFromEquipment - g_BattleTargetSlotState->weightPenalty;
         g_BattleTargetSlotState->amountMultiplier += g_BattleTargetSlotState->statBonuses[4];
@@ -1522,7 +1522,7 @@ void BattleApplyActionRowToSlot(u8 slot, u8 row) {
         pSlot->activeEffectFlags4 = 0;
         pSlot->activeEffectFlags7 = 0;
         pSlot->hp = pSlot->maxHp * pAction->power / 10;
-        ((u16 *)&g_BattleCurWorkBlock->unk5FB2)[2] |= 1 << slot;
+        g_BattleCurWorkBlock->unk5FB6 |= 1 << slot;
     }
     if (pAction->flags & 0x800) {
         pSlot->activeEffectFlags3 |= pAction->conditionFlags;
