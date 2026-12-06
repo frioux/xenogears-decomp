@@ -985,6 +985,11 @@ extern u16 D_800D3360;
 // under 2.6.0/2.7.2 (expand-time fold, escape-to-a-call the only leak and it costs an addiu), so no new spelling was
 // spent on it. Byte-neutral rows that remain and need no work: andi v0,v0,0xffff for retail's sll v0,v0,0x10 (the u16
 // return type this TU gives BattleIsPointWithinBounds) and sll v0,s3,0x10 for retail's sll v0,v0,0x10. Body kept as-is.
+// ROUND 733: un-parked and re-measured once more: 96.47% / 612 bytes / 153 insns vs retail 604 / 151, the diff still the
+// two +2 loads and nothing else. lever.py on the residual returns a-nonzero-field-offset-off-a-symbol-never-uses-the-base-
+// register, which names this function as closed ('do not spend a lane re-proving it'), and the arithmetic agrees: a
+// register-based +2 load needs either an escaped address or a base loaded from memory, one extra instruction each, so the
+// floor is 608 against retail's 604. No new spelling spent; parked again at the body below.
 /*
 s16 func_800B0B14(s32 index) {
     u8 work[0x10];
