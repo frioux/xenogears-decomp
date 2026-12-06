@@ -448,6 +448,14 @@ extern RECT g_FieldSpriteSlotRects[5];
 //    inner loop + the first three rect stores (PERMUTER_BETTER round 3): 628 bytes / 157 insns
 //    but objdiff 83.20, i.e. worse - reverted. Not retried; needs a mechanism that makes this
 //    cc1 hoist an inner-loop invariant address, not another spelling.
+// ROUND 717: un-parked and re-measured LIVE from this body = 84.34% / 624 bytes / 156 insns
+//    (retail 668 / 164, frame 0x70 vs 0x80), so the number above is not stale. Preset screened
+//    (new this round): gcc-2.6.0 = 80.43, gcc-2.7.2-cdk = 77.17, -G0 = 84.34 (identical) - so
+//    this is NOT a preset question either. Residual, restated as the handle a next lane needs:
+//    retail keeps the inner-loop bound in TWO pseudos (entry test through the walking pH, loop
+//    test through a preheader giv s4 = slot*8 + &g_FieldSpriteSlotRects[0].h, which this cc1
+//    shares) and spills slot*8 (s5 -> 0x50) around memcpy, while this cc1 hoists the *pY load,
+//    folds *0x50 then *4 into *0x140 and keeps the slot counter in a register: 8 insns short.
 /*
 void func_800AB808(void) {
     TIM_IMAGE tim;
@@ -516,6 +524,8 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AB808);
 
 
 
+
+
 typedef struct {
     s32 mapNum;
     s32 unk4;
@@ -570,6 +580,14 @@ extern void func_800AB808();
 //    them, so only a pass AFTER cse could re-form five - reload would, but only for a
 //    SPILLED sum pseudo, and a spill emits a stack load, not an addu. STOP RULE hit: do not
 //    re-attempt the five-addu residual without a new mechanism.
+// ROUND 717: re-measured LIVE from this body = 93.34% / 608 bytes / 152 insns (retail 668 / 160,
+//    frame 0x38 vs 0x40). The 60-byte deficit is the missing fifth callee-saved register: retail
+//    holds the table BASE in s2 for the whole function (lui/addiu in the prologue, scan-loop
+//    walker in a0) and index*0x20 in s1, and re-forms addu reg,s2,s1 at each of seven uses; this
+//    cc1 folds base+ofs into one pseudo (s1), drops the base and runs 8 insns short. Presets are
+//    excluded already (round 585: 2.6.0 identical 93.34, cdk 93.18); no twin (twin_for.py). No
+//    new mechanism found this round - the note above is a complete negative list, so do not
+//    re-attempt it without one.
 /*
 void func_800ABA98(void) {
     RECT rect;
@@ -648,6 +666,8 @@ void func_800ABA98(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800ABA98);
+
+
 
 
 
