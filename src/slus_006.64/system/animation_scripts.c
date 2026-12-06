@@ -519,6 +519,10 @@ void SpriteSetAnimFile(SpriteData* pSprite, SpriteAnimPackageFileHeader* pAnimPa
 // The residual after the reorder is the same 5 instructions: retail's entry copy into $a3 (with its parity
 // chain running in place in $a1), its two per-arm copies (move a3,v0 / move a0,v0) and case 0's
 // move v1,a2 - four places where retail keeps a second live copy of a value our allocator coalesces.
+// ROUND 728 (redo): re-measured the round-719 body at 77.08% (668 / 167; retail 688 / 172), then a new BEST 77.17% (668 / 167, 167 differing lines) with ONE edit: moving the s16 extension and the parity chain (anim = (s16)animId; parity = (anim + 0x400) & 1;) ABOVE the index copy and the field_0x80 store. The store then reads the index register (sh a0,128) instead of the parameter, so the parameter is dead earlier; the size and instruction count do not change, only the ordering similarity.
+//  (hh) the same body with the three arm chains reading the s16 local (index = ((anim + 0x600) >> 10) & 0x3, anim then live across the switch): 77.08 / 668 / 167 - the extra live value does not buy the entry copy, and it is otherwise the same object. Do not re-try.
+//  (ii) m2c draft re-read this round: same structure as (l) above (flag word through a temp, body wrapped in if (!= NULL)) and its arm-test inversion, already measured 60.69. Nothing new.
+// The residual is unchanged: 5 instructions (retail's entry copy move a3,a1 with the parity chain running in place in a1, retail's per-arm move a3,v0 / move a0,v0 pairs and case 0's move v1,a2). Every spelling reaches 668/167 or worse; the gap is the allocator keeping ONE live copy of the id where retail keeps two.
 /*
 void func_800223B0(SpriteData* pSpriteData, s32 animId) {
     s32 prevGroup;
@@ -536,10 +540,10 @@ void func_800223B0(SpriteData* pSpriteData, s32 animId) {
     s32 scriptIndex;
     void* pOldBytecode;
 
-    index = animId;
-    pSpriteData->field_0x80 = animId;
     anim = (s16)animId;
     parity = (anim + 0x400) & 1;
+    index = animId;
+    pSpriteData->field_0x80 = animId;
     prevGroup = ((u32)pSpriteData->flags_0xA8 >> 17) & 0x7;
     if (parity) {
         pSpriteData->flags_0xAC.flags |= 4;
@@ -619,6 +623,8 @@ void func_800223B0(SpriteData* pSpriteData, s32 animId) {
     *(u32*)((u8*)pSpriteData + 0x3C) = field0x3C;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/animation_scripts", func_800223B0);
+
+
 
 
 
