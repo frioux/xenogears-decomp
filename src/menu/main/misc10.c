@@ -754,6 +754,13 @@ void MenuFreeGearScreenBuffers(void) {
 // Types are right too: retail's andi v0,s1,0xff at the compare pins lastSlot QI and slot the wider type,
 // exactly as the body declares them - a u8 slot would delete that andi. No permuter run: this is the same
 // body rounds 483/546/602/637 permuted six times (base=145 best=145 every time).
+// ROUND 721 (redo lane, tenth on this park): un-parked, whole first diff read - 99.66 percent,
+// 1812 bytes = retail size, 453 insns; residual still ONLY the s1/s2 mirror plus .L/jtbl labels.
+// lever.py "regalloc callee-saved swapped tie" adds nothing new (its two new members are equal-ref
+// pairs and a tail-write-back case, neither of which is this pair: slot keeps 40 refs and lastSlot is
+// loop-carried, so no 3.4x quotient move exists). Eighth permuter run on this body: PERMUTER_NONE
+// base=145 best=145, 1165 iterations in 181 s - identical to rounds 431/483/546/602/637. CLOSED;
+// do not re-brief without a different compiler.
 /*
 u8 func_801E23CC(void) {
     u8 active;
@@ -892,6 +899,8 @@ u8 func_801E23CC(void) {
     return 1;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E23CC);
+
+
 
 
 
