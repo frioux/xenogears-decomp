@@ -1060,9 +1060,6 @@ extern s32 D_800AFC44;
 extern s32 D_800AFC48;
 extern s32 D_800AFC4C;
 
-// The motion slot working area g_FieldMotionSlotSteps lives in; the second
-// FieldSetMatrix layout sits 0x20 bytes in front of it
-extern u8 g_FieldModelSlotScratch[];
 
 #define STAGED_FILE ((ActorFile*)((u8*)g_GameStagedFileBuffer + 0x10C))
 // The actor table is a volatile pointer, so retail re-reads it at every use
@@ -1319,7 +1316,28 @@ extern u8 g_FieldModelSlotScratch[];
 // (offset first) is not reachable that way; and a pActor local for the spawn loop's
 // `status & 0x40` test (so the invisible arm reuses it) measures 82.91% / 876
 // differing lines, slightly worse than the body above.
-INCLUDE_ASM("asm/field/nonmatchings/main/misc3", FieldLoad);
+// ROUND 720: unparked, re-measured 82.96% (871 insns / 3484 bytes), then a NEW LEVER
+// landed: the three matrix calls at 0x800B2184..0x800B223C are ONE base register in
+// retail (s0 = &g_FieldMotionSlotSteps, then 'move a0,s0', 'addiu a0,s0,-0x20',
+// 'addiu a0,s0,-0xB8'), and spelling them as three separate symbols (g_FieldMotionSlotSteps,
+// g_FieldModelSlotScratch + 0x30, &g_FieldRotationVector) pays a lui/addiu pair for
+// each. One typed pointer at the LAST of the three offsets reproduces retail exactly:
+//   pSteps = g_FieldMotionSlotSteps; FieldSetMatrix(pSteps, ...);
+//   FieldSetMatrix(pSteps - 16, ...); RotMatrix((SVECTOR*)(pSteps - 92), ...);
+// -> 84.20% / 3476 bytes / 869 insns (differing lines 872 -> 854). The same change
+// written as a struct anchored at 0x800B2184 measures 84.19% and is byte-identical
+// in shape, but it needs a second symbol at an existing address (no duplicates exist
+// in symbol_addrs.field.txt), so the pointer form is kept.
+// Residual now: the body is 2 instructions SHORT of retail (869 vs 871) and the frame
+// is still 0x98 against 0xA0 with s0-s4 against s0-s5 - the missing 6th callee-saved
+// value of rounds 541/634/691, still the global allocno hand-out (retail s3=count,
+// s4=i at the head, ours swapped). Unchanged residuals: the per-field-symbol store
+// block at 0x800B0080..0x800B00B1 and the CLUT loop's g_FieldSpritePlacements+2/+6
+// loads are relocation-spelling-only; the walkmesh header is 3 instructions short
+// (&triangles/&vertices derived from &materialFlags) and the spawn-loop tail 3 long.
+// RIP: do not restore the three-symbol spelling; it is 82.96 by measurement.
+// The .rodata const has to be commented out while FieldLoad is a stub (see above),
+// so restoring it is the first step of any unpark.
 /*
 void FieldLoad(void) {
     FieldActor* pActor;
@@ -1336,6 +1354,7 @@ void FieldLoad(void) {
     s32 count;
     s32 i;
     s32 j;
+    s16* pSteps;
     u16 value;
     FieldVector3 defaultVector;
 
@@ -1502,8 +1521,9 @@ void FieldLoad(void) {
     GfxAllocateWorkBuffers(0x3C00, 0);
     WorkListsReset();
     HeapChangeCurrentUser(8, 0);
-    FieldSetMatrix(g_FieldMotionSlotSteps, 0x800, 0, 0, 0x800, 0, 0, 0x800, 0, 0);
-    FieldSetMatrix((s16*)(g_FieldModelSlotScratch + 0x30), 0x1F8, -0xFC1, -0x1F8, 0, 0, 0, 0, 0, 0);
+    pSteps = g_FieldMotionSlotSteps;
+    FieldSetMatrix(pSteps, 0x800, 0, 0, 0x800, 0, 0, 0x800, 0, 0);
+    FieldSetMatrix(pSteps - 16, 0x1F8, -0xFC1, -0x1F8, 0, 0, 0, 0, 0, 0);
 
     g_FieldBackgroundB = 0x1E;
     g_FieldBackgroundG = 0x1E;
@@ -1536,7 +1556,7 @@ void FieldLoad(void) {
 
     func_800A28D4();
     g_FieldEntryRoutineFinished = 1;
-    RotMatrix(&g_FieldRotationVector, &D_800AFC30);
+    RotMatrix((SVECTOR*)(pSteps - 92), &D_800AFC30);
     D_800AFC4C = 0;
     D_800AFC48 = 0;
     D_800AFC44 = 0;
@@ -1579,6 +1599,9 @@ void FieldLoad(void) {
         }
     }
 }*/
+INCLUDE_ASM("asm/field/nonmatchings/main/misc3", FieldLoad);
+
+
 
 
 
