@@ -206,11 +206,27 @@ extern u8 g_BattleGearRowValues[];
 // steps its glyph offsets by.
 #define BATTLE_STATUS_COLUMN_ENTRY_COUNT 2
 
+// The strings one status entry holds: its first string is its position times this and its second
+// the index after it, which is what the `index | altEntry` pairs in the two text drawers render.
+#define BATTLE_STATUS_STRING_COUNT 2
+
 // The first status row of each per-slot action-row table: an entry is row count times column entry
 // plus its position, added to the table's first row. The character table's block runs
 // BATTLE_STATUS_ROW_COUNT rows from its first, the gear table's one row lower.
 #define BATTLE_STATUS_CHARACTER_ROW_FIRST 0x16
 #define BATTLE_STATUS_GEAR_ROW_FIRST 0x15
+
+// The byte strides of those tables' per-actor blocks (BattleRow records, include/battle/actor.h):
+// BattleDrawSlotStatusCellIcons reads one actor's block of the character table and of the gear
+// one, BattleDrawActionRowIcons the gear one, and BattleRunCurrentActionRow reaches the character
+// table inside the work block at +0x1058 with the same stride. battle/main/misc19 names the pair.
+#define BATTLE_ACTOR_ROW_STRIDE 0x5F0
+#define BATTLE_GEAR_ROW_STRIDE 0x690
+
+// The bytes of one icon's entry in the row-icon tables: D_800D2F69/6A/6B are three byte views of
+// the four-byte records BattleLoadActionRowGraphics fills, and the two icon drawers below index
+// those and g_BattleActionRowIconSprites with the icon's id times this.
+#define BATTLE_ACTION_ROW_ICON_STRIDE 4
 
 
 // The sprite packages BattleBuildSpriteColumn8 draws down one column, each 8 pixels below the last.
@@ -687,10 +703,10 @@ void BattleDrawSlotStatusCellIcons(u8 arg0, u8 arg1, u8 arg2) {
     // is on the row one.
     if (g_BattleSlotFlags[arg0 * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
         rowOff = arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT + arg1 + BATTLE_STATUS_CHARACTER_ROW_FIRST;
-        flags = *(u16 *)(g_BattleCellActionRows + rowOff * 0x28 + arg0 * 0x5F0);
+        flags = *(u16 *)(g_BattleCellActionRows + rowOff * sizeof(BattleRow) + arg0 * BATTLE_ACTOR_ROW_STRIDE);
     } else {
         rowOff = arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT + arg1 + BATTLE_STATUS_GEAR_ROW_FIRST;
-        flags = *(u16 *)(g_BattleActionRows + rowOff * 0x28 + arg0 * 0x690);
+        flags = *(u16 *)(g_BattleActionRows + rowOff * sizeof(BattleRow) + arg0 * BATTLE_GEAR_ROW_STRIDE);
     }
     if (flags & 0x4000) {
         row = 9;
@@ -714,18 +730,18 @@ void BattleDrawSlotStatusCellIcons(u8 arg0, u8 arg1, u8 arg2) {
         break;
     }
     BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims + (((s32 *)g_BattlePrimStartIndex)[0] * 0x28 + 0x320)),
-                           0xDA, 0xAA, D_800D2F6A[row * 4], D_800D2F6B[row * 4], g_BattleActionRowIconSprites[row * 4]);
+                           0xDA, 0xAA, D_800D2F6A[row * BATTLE_ACTION_ROW_ICON_STRIDE], D_800D2F6B[row * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconSprites[row * BATTLE_ACTION_ROW_ICON_STRIDE]);
     pRec = g_BattleGraphicsWork->pPacketPrims - (-(((s32 *)g_BattlePrimStartIndex)[0] * 0x28));
-    if (D_800D2F69[row * 4] != 0) {
+    if (D_800D2F69[row * BATTLE_ACTION_ROW_ICON_STRIDE] != 0) {
         pal = g_SystemPalette2;
     } else {
         pal = g_SystemPalette1;
     }
     *(u16 *)(pRec + 0x32E) = pal;
     BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims + (((s32 *)g_BattlePrimStartIndex)[0] * 0x28 + 0x370)),
-                           0xFE, 0xAA, D_800D2F6A[col * 4], D_800D2F6B[col * 4], g_BattleActionRowIconSprites[col * 4]);
+                           0xFE, 0xAA, D_800D2F6A[col * BATTLE_ACTION_ROW_ICON_STRIDE], D_800D2F6B[col * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconSprites[col * BATTLE_ACTION_ROW_ICON_STRIDE]);
     pRec = g_BattleGraphicsWork->pPacketPrims - (-(((s32 *)g_BattlePrimStartIndex)[0] * 0x28));
-    if (D_800D2F69[col * 4] != 0) {
+    if (D_800D2F69[col * BATTLE_ACTION_ROW_ICON_STRIDE] != 0) {
         pal = g_SystemPalette2;
     } else {
         pal = g_SystemPalette1;
@@ -741,9 +757,9 @@ void BattleDrawSlotStatusText(u8 arg0, u8 arg1, u8 arg2) {
     s32 len2;
 
     if (g_BattleSlotFlags[arg0 * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
-        index = g_BattleActorCharIds[arg0] * 0x20 + (arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT + arg1) * 2;
+        index = g_BattleActorCharIds[arg0] * 0x20 + (arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT + arg1) * BATTLE_STATUS_STRING_COUNT;
     } else {
-        index = g_GameState.characters[g_BattleActorCharIds[arg0]].gearId * 0x20 + (arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT + arg1) * 2;
+        index = g_GameState.characters[g_BattleActorCharIds[arg0]].gearId * 0x20 + (arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT + arg1) * BATTLE_STATUS_STRING_COUNT;
     }
     altEntry = 1;
     pBuf = (u8 *)BattleAllocTextBuffer(BATTLE_TEXT_SLOT_BUFFER_SIZE);
@@ -1482,7 +1498,7 @@ void BattleDrawActionRowIcons(u8 arg0, u8 arg1) {
     BattleSetPolyFT4Rect((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
                                      (((s32 *)g_BattlePrimStartIndex)[0] * 0x28 + 0x140)),
                          0x7C, 0xA4, 0, (u8)(arg1 * 0x10), 0x60, 0x10);
-    off = (arg1 + BATTLE_ACTION_ROW_FIRST) * 0x28 + arg0 * 0x690;
+    off = (arg1 + BATTLE_ACTION_ROW_FIRST) * sizeof(BattleRow) + arg0 * BATTLE_GEAR_ROW_STRIDE;
     flags = *(u16 *)(g_BattleActionRows + off);
     if (flags & 0x4000) {
         row = 9;
@@ -1506,18 +1522,18 @@ void BattleDrawActionRowIcons(u8 arg0, u8 arg1) {
         break;
     }
     BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims + (((s32 *)g_BattlePrimStartIndex)[0] * 0x28 + 0x320)),
-                            0x24, 0xA6, D_800D2F6A[row * 4], D_800D2F6B[row * 4], g_BattleActionRowIconSprites[row * 4]);
+                            0x24, 0xA6, D_800D2F6A[row * BATTLE_ACTION_ROW_ICON_STRIDE], D_800D2F6B[row * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconSprites[row * BATTLE_ACTION_ROW_ICON_STRIDE]);
     pRec = g_BattleGraphicsWork->pPacketPrims - (-(((s32 *)g_BattlePrimStartIndex)[0] * 0x28));
-    if (D_800D2F69[row * 4] != 0) {
+    if (D_800D2F69[row * BATTLE_ACTION_ROW_ICON_STRIDE] != 0) {
         pal = g_SystemPalette2;
     } else {
         pal = g_SystemPalette1;
     }
     *(u16 *)(pRec + 0x32E) = pal;
     BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims + (((s32 *)g_BattlePrimStartIndex)[0] * 0x28 + 0x370)),
-                            0x48, 0xA6, D_800D2F6A[col * 4], D_800D2F6B[col * 4], g_BattleActionRowIconSprites[col * 4]);
+                            0x48, 0xA6, D_800D2F6A[col * BATTLE_ACTION_ROW_ICON_STRIDE], D_800D2F6B[col * BATTLE_ACTION_ROW_ICON_STRIDE], g_BattleActionRowIconSprites[col * BATTLE_ACTION_ROW_ICON_STRIDE]);
     pRec = g_BattleGraphicsWork->pPacketPrims - (-(((s32 *)g_BattlePrimStartIndex)[0] * 0x28));
-    if (D_800D2F69[col * 4] != 0) {
+    if (D_800D2F69[col * BATTLE_ACTION_ROW_ICON_STRIDE] != 0) {
         pal = g_SystemPalette2;
     } else {
         pal = g_SystemPalette1;
@@ -1532,7 +1548,7 @@ void BattleDrawSlotStatusTextEntry3(u8 arg0, u8 arg1) {
     s32 len1;
     s32 len2;
 
-    index = (g_BattleSlotTextIndex[arg0 * 0x170] * BATTLE_SLOT_COMMAND_COUNT + arg1) * 2;
+    index = (g_BattleSlotTextIndex[arg0 * sizeof(BattleTableEntry)] * BATTLE_SLOT_COMMAND_COUNT + arg1) * BATTLE_STATUS_STRING_COUNT;
     altEntry = 1;
     pBuf = (u8 *)BattleAllocTextBuffer(BATTLE_TEXT_SLOT_BUFFER_SIZE);
     bzero(pBuf, MENU_ITEM_DESC_IMAGE_BUFFER_SIZE);
@@ -1811,11 +1827,11 @@ void BattleRunCurrentActionRow(void) {
     }
     if (g_BattleTargetSlotIndex < MAX_PARTY_MEMBERS) {
         g_BattleCurrentRow = (BattleRow *)((u8 *)g_BattleCurWorkBlock +
-                                          (g_BattleTargetSlotIndex * 0x5F0 + 0x1058) +
-                                          g_BattleCurWorkBlock->rowIndex * 0x28);
+                                          (g_BattleTargetSlotIndex * BATTLE_ACTOR_ROW_STRIDE + 0x1058) +
+                                          g_BattleCurWorkBlock->rowIndex * sizeof(BattleRow));
     } else {
         g_BattleCurrentRow = (BattleRow *)((u8 *)g_BattleCurWorkBlock +
-                                          (g_BattleCurWorkBlock->rowIndex * 0x28 + 0x35D8));
+                                          (g_BattleCurWorkBlock->rowIndex * sizeof(BattleRow) + 0x35D8));
     }
     BattleSetSlotEntryFieldsTo2000(g_BattleTargetSlotIndex, 1);
     pRow = g_BattleCurrentRow;
