@@ -876,6 +876,32 @@ extern void func_80024730(AnimTask* pAnimTask);
 // 0xA8 shift result) is 89.02 percent / 122 rows, so one C variable across those two whole-block defs IS retail's source and
 // that split must not be re-run; the named keepMask local (above) is byte-identical.
 // NEXT: only the constant-vs-word contest for a0 inside this block is left, which both levers above call a wall.
+// ROUND 736 park at 90.68% (was 90.64), 118 differing rows (was 124), retail's exact 1108 bytes / 277
+// insns. WHAT CLOSED: the 0x7FF80 term of the flags_0xAC RMW broken into a statement of its own
+// (u32 tplFlags = pSpriteData->flags_0xAC.flags & 0x7FF80; before the or) - the same edit that closed the
+// unit's func_80023FD8 twin in round 721. It creates the 0x7FF80 pseudo first, so the two mask
+// constants stop mirroring inside this block.
+// NAMED RESIDUAL, ONE construct: the whole remaining diff is the register cascade that starts at the
+// field_0x40 read-modify-write. Retail: word in a0, masks 0xFFFE1FFF in a1 and 0xFFFBFFFF in a2, a1
+// REUSED for -7937, -4 in t1, -5 in t0. This body: mask1 a0, mask2 a1, -7937 a2, -4 t2, -5 t1, word
+// t0 - every caller-saved hand-out shifted one register because the word lost a0.
+// MECHANISM (cc1 -dg/-dl on this body, named for the first time here): ";; 12 regs to allocate:
+// 88 84 86 80 82 83 87 112 140 107 85 81" - 88 (the 0x40 word, 9 refs / 16 insns) is the FIRST
+// global allocno yet takes $8=t0, and its conflict list carries the block-local pseudos 4 5 6, i.e.
+// local-alloc already holds a0/a1/a2 with BLOCK-LOCAL quantities (the two mask constants are
+// force_reg'd block-local pseudos; local-alloc runs before global-alloc). Retail's word sits in a0,
+// so retail's word was itself a block-local quantity allocated ahead of the masks. The shared
+// 'flags' variable is why ours is global: it is reused for the later 0xA8/0xAC join.
+// MEASURED this round on this body, all at retail's exact 1108 / 277 unless noted: the 0xA8 in-place
+// two-statement chain (a8Flags = tgt & 0x3FFFFFFF; a8Flags |= flags << 30; store) that closed the
+// 23FD8 twin is BYTE-IDENTICAL here (90.64 / 124 rows on the pre-tplFlags body) - because 'flags' is
+// shared across the two blocks, unlike the twin's; splitting the 0x40 word into its own local
+// ('word40', leaving 'flags' to the 0xA8 join) does make it a local allocno but lands it in $3=v1,
+// losing retail's 'move v1,a0' for a reload: 90.25% / 116 rows (fewer rows, worse shape - extra lw).
+// Earlier rounds: 671/683 (0xA8 load order, mask materialisation), 686 (-dg/-dl of the twin),
+// 716 (the in-place chain, 90.45 -> 90.64; keepMask local byte-identical).
+// NEXT: give the 0x40 word a block-local allocno that is processed BEFORE the two mask constants -
+// nothing in the source tried so far reaches that order, and the -dg numbers above say why.
 /*
 SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimPackage) {
     AnimTask* pAnimTask;
@@ -885,6 +911,7 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
     s32 type;
     u32 flags;
     u32 flagBit;
+    u32 tplFlags;
 
     savedWorkListAdds = g_FlagTimerWorkListAdds;
     pSpriteData->flags_0xB0.flags |= 0x800;
@@ -930,8 +957,8 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
     pTarget->flags_0xAC.flags = (pTarget->flags_0xAC.flags & ~3) | (flags >> 2);
     pTarget->flags_0xB0.flags = (pTarget->flags_0xB0.flags & ~0x100) | (pSpriteData->flags_0xB0.flags & 0x100);
     pTarget->flags_0xAC.flags = (pTarget->flags_0xAC.flags & ~0x40) | (pSpriteData->flags_0xAC.flags & 0x40);
-    pTarget->flags_0xAC.flags =
-        (pTarget->flags_0xAC.flags & 0xFFF8007F) | (pSpriteData->flags_0xAC.flags & 0x7FF80);
+    tplFlags = pSpriteData->flags_0xAC.flags & 0x7FF80;
+    pTarget->flags_0xAC.flags = (pTarget->flags_0xAC.flags & 0xFFF8007F) | tplFlags;
     pTarget->flags_0xA8 &= ~1;
     pTarget->flags_0xAC.flags = (pTarget->flags_0xAC.flags & ~4) | (pSpriteData->flags_0xAC.flags & 4);
     if (!(pSpriteData->flags_0xA8 & 1)) {
@@ -967,6 +994,8 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
     return pTarget;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023B84);
+
+
 
 
 
