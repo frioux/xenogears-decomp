@@ -1798,3 +1798,5 @@ g_FieldSpriteUpdateRing = 0x800B14F0;
 g_InitPadFlag = 0x80056414;
 g_PadIntrEntry = 0x8005A200;
 g_pJoyDataRegister = 0x80056418;
+g_BattleWordTable = 0x8005A3A0;
+g_MenuBattleWordTableShadow = 0x8006F958;

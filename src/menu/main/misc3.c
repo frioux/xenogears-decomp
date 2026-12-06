@@ -17,8 +17,8 @@ extern s32 D_801E9810[];
 extern s32 D_801E9818[];
 extern s32 D_801E9820[];
 extern s32 D_801E9828[];
-extern u16 D_8005A3A0[0x10];
-extern u16 D_8006F958[0x10];
+extern u16 g_BattleWordTable[0x10];
+extern u16 g_MenuBattleWordTableShadow[0x10];
 extern int g_SpuChannelMask;
 extern int MenuSaveSlotReadGameState(u32*, void*);
 extern int MenuCreateWindow2Strings(u_char);
@@ -138,7 +138,7 @@ int MenuReadFileChunk(u8* pPath, u8* pBuffer) {
 }
 
 extern void MenuWaitCardOperationFrames(u_char index);
-extern u32 D_801C50E0[];
+extern u32 g_MenuSaveTitleTemplate[];
 extern u8 g_MenuCardSaveListStale;
 extern u8 g_MenuCardChangeDetectionEnabled;
 extern u8 g_MenuWindowTextBackPressed;
@@ -1347,12 +1347,12 @@ s32 MenuHandleCardSlotInput(s32 a0) {
     return result;
 }
 
-void func_801CA8C0(u_char a0) {
+void MenuBuildSaveTitleSlotNumber(u_char a0) {
     s32 n;
     s32 tens;
 
     n = a0 + 1;
-    memcpy(g_Menu->menuUnk2->saveTitle, D_801C50E0, 0x1B);
+    memcpy(g_Menu->menuUnk2->saveTitle, g_MenuSaveTitleTemplate, 0x1B);
     g_Menu->menuUnk2->saveTitle[0x1A] = 0x82;
     tens = n / 10;
     g_Menu->menuUnk2->saveTitle[0x1B] = tens + 0x4F;
@@ -1690,7 +1690,7 @@ void MenuApplySaveSlot(u32* pSrc) {
     MenuSaveSlotReadGameState(pSrc, g_Menu->pDressingRoom);
     g_SpuChannelMask = *pSrc;
     for (i = 0; i < 0x10; i++) {
-        D_8005A3A0[i] = D_8006F958[i];
+        g_BattleWordTable[i] = g_MenuBattleWordTableShadow[i];
     }
     func_801CB184();
 }
@@ -2067,11 +2067,11 @@ extern void MenuSaveSlotWriteGameState(MenuSaveSlotHeader* pSlot);
    zero-filling a 0x14-byte out buffer (byte arrays, so the zero fill is sb),
    calling SystemEncodeGlyphCodes and copying the buffer back; the "id == 0xFF"
    arm is out of line at the end of the body (beq to it). Fixed-width copy of
-   0x10 halfwords from D_8005A3A0 to D_8006F958 at the top. */
+   0x10 halfwords from g_BattleWordTable to g_MenuBattleWordTableShadow at the top. */
 // MEASURED DEAD (round 580): reaching the walker's flip by EXTENDING THE INDEX'S live range
 // upward instead of shortening the walker's - sharing one variable for the 0x10-entry
-// halfword copy loop and the later loops ('for (i = 0; i < 0x10; i++) D_8006F958[i] =
-// D_8005A3A0[i];' instead of the separate 'n') scores 95.12% / 836 bytes / 209 insns with
+// halfword copy loop and the later loops ('for (i = 0; i < 0x10; i++) g_MenuBattleWordTableShadow[i] =
+// g_BattleWordTable[i];' instead of the separate 'n') scores 95.12% / 836 bytes / 209 insns with
 // 56 differing rows: the copy loop's counter leaves $a1 for a saved register and the
 // $s0/$s1 pair does NOT flip. So neither end of that quotient is reachable from the source;
 // the walker needs 12 refs (it has 11) or live_length <= 34 (it has 36).
@@ -2138,7 +2138,7 @@ void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
     s32 discNumber;
 
     for (n = 0; n < 0x10; n++) {
-        D_8006F958[n] = D_8005A3A0[n];
+        g_MenuBattleWordTableShadow[n] = g_BattleWordTable[n];
     }
     for (i = 0; i < 3; i++) {
         if (g_Menu->pManager->currentCharacterIDs[i] != 0xFF) {
@@ -2194,7 +2194,7 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBA4C);
 // then renaming it to prefix+gameSerialCode+chunkDigit.
 // FIXED THIS LANE (88.70 -> 88.91, +8 bytes, +2 insns): the free chunk the copy targets is a
 // SECOND variable, not a reuse of chunkIndex. Retail keeps MenuFindFreeChunkIndex's result in
-// $s6 (used twice: chunkDigit[0] = free + 0x30 at 0x7210 and func_801CA8C0(free) at 0x7358),
+// $s6 (used twice: chunkDigit[0] = free + 0x30 at 0x7210 and MenuBuildSaveTitleSlotNumber(free) at 0x7358),
 // while the record's own chunk index goes to the 0xD0 stack slot (lbu a3,0xD0 for the call's
 // arg1 at 0x71F4) - so `freeChunk = MenuFindFreeChunkIndex(card, chunkIndex);` with the later
 // uses off freeChunk spills chunkIndex like retail. One value spanning the call as both input
@@ -2471,7 +2471,7 @@ u_char func_801CBD90(u_char a0) {
             if (fd == 0) {
                 goto freeWindow;
             }
-            func_801CA8C0(freeChunk);
+            MenuBuildSaveTitleSlotNumber(freeChunk);
             retry = 3;
             while (1) {
                 if (write(fd, g_Menu->menuUnk2->saveFileMagic, 0x100) == -1) {

@@ -3,7 +3,7 @@
 #include "battle/actor.h"
 
 extern u8 *g_BattleDisplayState;
-extern u16 D_8005A3A0[];
+extern u16 g_BattleWordTable[];
 extern u8 g_BattleSlotWordRegs[];
 extern u8 g_BattleSlotRows[];
 extern u8 g_BattleSlotEnabledFlags[];
@@ -445,7 +445,7 @@ void BattleDwordRegSetImm(BattleCommand **pCommand, u8 arg1) {
 void BattleWordTableStoreImm(BattleCommand **pCommand) {
     BattleCommand *p = *pCommand;
 
-    D_8005A3A0[p->operand1] = p->operand2;
+    g_BattleWordTable[p->operand1] = p->operand2;
 }
 void BattleByteRegAddImmClamp(BattleCommand **pCommand, u8 arg1) {
     BattleCommand *p = *pCommand;

@@ -29,7 +29,7 @@ typedef struct {
 
 extern BattleOpRegs g_BattleSlotRegs[];
 extern u8 g_BattleSlotWordRegs[];
-extern u16 D_8005A3A0[];
+extern u16 g_BattleWordTable[];
 
 // One of the 8-byte per-slot "can be picked" records at g_BattleSlotFlags; only
 // its first byte is read here.
@@ -178,13 +178,13 @@ u8 BattleSlotArgsStoreDwordFromReg(BattleCommand **p, u8 index, u8 arg2) {
 void BattleWordTableLoadReg(BattleCommand **p, u8 index) {
     BattleCommand *pCmd = *p;
 
-    g_BattleSlotRegs[index].wordRegs[pCmd->operand1] = D_8005A3A0[pCmd->operand2];
+    g_BattleSlotRegs[index].wordRegs[pCmd->operand1] = g_BattleWordTable[pCmd->operand2];
 }
 void BattleWordTableStoreReg(BattleCommand **p, u8 index) {
     u16 *pField = g_BattleSlotRegs[index].wordRegs;
     BattleCommand *pCmd = *p;
 
-    D_8005A3A0[pCmd->operand2] = pField[pCmd->operand1];
+    g_BattleWordTable[pCmd->operand2] = pField[pCmd->operand1];
 }
 void BattleByteRegSetReg(BattleCommand **p, u8 index) {
     u8 *pTable = g_BattleSlotRegs[index].byteRegs;
