@@ -1,0 +1,2515 @@
+	.file	1 "build/src/menu/main/misc3.c.i"
+
+ # GNU C 2.6.0 [AL 1.1, MM 40] Sony Playstation compiled by GNU C
+
+ # Cc1 defaults:
+ # -mgas -msoft-float
+
+ # Cc1 arguments (-G value = 8, Cpu = 3000, ISA = 1):
+ # -O2 -G8 -mips1 -mcpu=3000 -w -funsigned-char -fpeephole -ffunction-cse
+ # -fpcc-struct-return -fcommon -fverbose-asm -msoft-float -mgas -fgnu-linker
+ # -quiet -fno-schedule-insns -o -fno-schedule-insns2
+
+gcc2_compiled.:
+__gnu_compiled_c:
+	.text
+	.align	2
+	.globl	MenuEnumerateCardSaveFiles
+	.align	2
+	.globl	MenuRunCardSlotOperations
+	.align	2
+	.globl	MenuReadFileChunk
+	.align	2
+	.globl	MenuLoadCardChunk
+	.align	2
+	.globl	MenuMarkSlotsWithGameSave
+	.align	2
+	.globl	MenuIsSlotUsable
+	.align	2
+	.globl	MenuFindFirstValidSlot
+	.align	2
+	.globl	MenuHandleCardSlotInput
+	.align	2
+	.globl	func_801CA8C0
+	.align	2
+	.globl	MenuWaitWindowInputOrCardChange
+	.align	2
+	.globl	MenuLoadWindow2Text
+	.align	2
+	.globl	MenuResetSlotSelection
+	.align	2
+	.globl	MenuSetCellGridPanelState
+	.align	2
+	.globl	MenuApplySaveSlot
+	.align	2
+	.globl	func_801CB304
+	.align	2
+	.globl	MenuWaitForCardStatusChange
+	.align	2
+	.globl	MenuFindFreeChunkIndex
+
+	.extern	D_8006F958, 32
+	.extern	D_8005A3A0, 32
+	.extern	g_SpuChannelMask, 4
+	.extern	g_MenuCardSaveListStale, 1
+	.extern	g_MenuWindowTextBackPressed, 1
+	.extern	g_MenuCardChangeDetectionEnabled, 1
+	.extern	g_MenuCardChunkData, 4
+	.extern	g_MenuCardPathPrefix1, 8
+	.extern	g_MenuCardPathPrefix0, 8
+	.extern	g_Menu, 4
+
+	.text
+
+	.loc	1 2511
+LM1:
+	.ent	MenuEnumerateCardSaveFiles
+MenuEnumerateCardSaveFiles:
+	.frame	$sp,80,$31		# vars= 48, regs= 4/0, args= 16, extra= 0
+	.mask	0x80070000,-4
+	.fmask	0x00000000,0
+	subu	$sp,$sp,80
+	sw	$18,72($sp)
+	move	$18,$4
+	andi	$2,$18,0x00ff
+	sll	$3,$2,2
+	li	$7,0x00000005		# 5
+	move	$4,$0
+	sll	$6,$2,4
+	li	$8,0x000000ff		# 255
+	la	$2,g_MenuCardChunkInUse
+	addu	$5,$6,$2
+	sw	$31,76($sp)
+	sw	$17,68($sp)
+	sw	$16,64($sp)
+	sw	$0,g_MenuCardSlotTotals($3)
+$L5:
+	lw	$2,g_Menu
+	addu	$3,$6,$4
+	lw	$2,812($2)
+	addu	$4,$4,1
+	addu	$2,$2,$3
+	sb	$8,20398($2)
+	sb	$0,0($5)
+	slt	$2,$4,16
+	.set	noreorder
+	.set	nomacro
+	bne	$2,$0,$L5
+	addu	$5,$5,1
+	.set	macro
+	.set	reorder
+
+	andi	$2,$18,0x00ff
+	bne	$2,$0,$L7
+	lw	$2,g_MenuCardPathPrefix0
+	lh	$3,g_MenuCardPathPrefix0+4
+	sw	$2,56($sp)
+	sh	$3,60($sp)
+	.set	noreorder
+	.set	nomacro
+	j	$L19
+	addu	$7,$7,-1
+	.set	macro
+	.set	reorder
+
+$L7:
+	lw	$2,g_MenuCardPathPrefix1
+	lh	$3,g_MenuCardPathPrefix1+4
+	sw	$2,56($sp)
+	sh	$3,60($sp)
+	addu	$7,$7,-1
+$L19:
+	.set	noreorder
+	.set	nomacro
+	beq	$7,$0,$L20
+	andi	$2,$16,0x00ff
+	.set	macro
+	.set	reorder
+
+	move	$16,$0
+	addu	$4,$sp,56
+	.set	noreorder
+	.set	nomacro
+	jal	firstfile
+	addu	$5,$sp,16
+	.set	macro
+	.set	reorder
+
+	addu	$3,$sp,16
+	.set	noreorder
+	.set	nomacro
+	bne	$2,$3,$L11
+	andi	$2,$18,0x00ff
+	.set	macro
+	.set	reorder
+
+	sll	$17,$2,4
+	andi	$2,$16,0x00ff
+$L21:
+	addu	$2,$17,$2
+	sll	$4,$2,1
+	addu	$4,$4,$2
+	sll	$4,$4,3
+	subu	$4,$4,$2
+	lw	$3,g_Menu
+	sll	$4,$4,2
+	lw	$2,812($3)
+	addu	$5,$sp,16
+	addu	$4,$4,$2
+	.set	noreorder
+	.set	nomacro
+	jal	strcpy
+	addu	$4,$4,24
+	.set	macro
+	.set	reorder
+
+	addu	$16,$16,1
+	.set	noreorder
+	.set	nomacro
+	jal	nextfile
+	addu	$4,$sp,16
+	.set	macro
+	.set	reorder
+
+	addu	$3,$sp,16
+	.set	noreorder
+	.set	nomacro
+	beq	$2,$3,$L21
+	andi	$2,$16,0x00ff
+	.set	macro
+	.set	reorder
+
+$L11:
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	andi	$3,$18,0x00ff
+	addu	$2,$2,$3
+	sb	$16,20362($2)
+	andi	$2,$16,0x00ff
+$L20:
+	lw	$31,76($sp)
+	lw	$18,72($sp)
+	lw	$17,68($sp)
+	lw	$16,64($sp)
+	addu	$sp,$sp,80
+	j	$31
+	.end	MenuEnumerateCardSaveFiles
+
+	.loc	1 2542
+LM2:
+	.ent	MenuRunCardSlotOperations
+MenuRunCardSlotOperations:
+	.frame	$sp,24,$31		# vars= 0, regs= 1/0, args= 16, extra= 0
+	.mask	0x80000000,-8
+	.fmask	0x00000000,0
+	lw	$2,g_Menu
+	subu	$sp,$sp,24
+	sw	$31,16($sp)
+	lw	$3,812($2)
+	#nop
+	lbu	$4,20454($3)
+	li	$2,0x00000001		# 1
+	.set	noreorder
+	.set	nomacro
+	beq	$4,$2,$L24
+	li	$2,0x00000002		# 2
+	.set	macro
+	.set	reorder
+
+	beq	$4,$2,$L29
+	j	$L23
+$L24:
+	lbu	$2,20360($3)
+	#nop
+	bne	$2,$0,$L25
+	.set	noreorder
+	.set	nomacro
+	jal	MenuEnumerateCardSaveFiles
+	move	$4,$0
+	.set	macro
+	.set	reorder
+
+	andi	$2,$2,0x00ff
+	.set	noreorder
+	.set	nomacro
+	beq	$2,$0,$L26
+	li	$2,0x00000001		# 1
+	.set	macro
+	.set	reorder
+
+	lw	$3,g_Menu
+	#nop
+	sb	$2,820($3)
+$L26:
+	lw	$2,g_Menu
+	#nop
+	lw	$3,812($2)
+	li	$2,0x00000001		# 1
+	sb	$2,20360($3)
+$L25:
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	#nop
+	lbu	$2,20361($2)
+	#nop
+	bne	$2,$0,$L23
+	.set	noreorder
+	.set	nomacro
+	jal	MenuEnumerateCardSaveFiles
+	li	$4,0x00000001		# 1
+	.set	macro
+	.set	reorder
+
+	andi	$2,$2,0x00ff
+	.set	noreorder
+	.set	nomacro
+	beq	$2,$0,$L34
+	li	$2,0x00000001		# 1
+	.set	macro
+	.set	reorder
+
+	lw	$3,g_Menu
+	.set	noreorder
+	.set	nomacro
+	j	$L34
+	sb	$2,820($3)
+	.set	macro
+	.set	reorder
+
+$L29:
+	lbu	$2,20360($3)
+	#nop
+	bne	$2,$0,$L30
+	.set	noreorder
+	.set	nomacro
+	jal	MenuEnumerateCardSaveFiles
+	move	$4,$0
+	.set	macro
+	.set	reorder
+
+	lw	$2,g_Menu
+	#nop
+	lw	$3,812($2)
+	li	$2,0x00000001		# 1
+	sb	$2,20360($3)
+$L30:
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	#nop
+	lbu	$2,20361($2)
+	#nop
+	bne	$2,$0,$L23
+	.set	noreorder
+	.set	nomacro
+	jal	MenuEnumerateCardSaveFiles
+	li	$4,0x00000001		# 1
+	.set	macro
+	.set	reorder
+
+$L34:
+	lw	$2,g_Menu
+	#nop
+	lw	$3,812($2)
+	li	$2,0x00000001		# 1
+	sb	$2,20361($3)
+$L23:
+	lw	$31,16($sp)
+	addu	$sp,$sp,24
+	j	$31
+	.end	MenuRunCardSlotOperations
+
+	.loc	1 2570
+LM3:
+	.ent	MenuReadFileChunk
+MenuReadFileChunk:
+	.frame	$sp,32,$31		# vars= 0, regs= 3/0, args= 16, extra= 0
+	.mask	0x80030000,-8
+	.fmask	0x00000000,0
+	subu	$sp,$sp,32
+	sw	$17,20($sp)
+	move	$17,$5
+	li	$5,0x00000003		# 3
+	sw	$31,24($sp)
+	.set	noreorder
+	.set	nomacro
+	jal	open
+	sw	$16,16($sp)
+	.set	macro
+	.set	reorder
+
+	move	$16,$2
+	li	$2,-1			# 0xffffffff
+	.set	noreorder
+	.set	nomacro
+	beq	$16,$2,$L38
+	move	$4,$16
+	.set	macro
+	.set	reorder
+
+	move	$5,$17
+	.set	noreorder
+	.set	nomacro
+	jal	read
+	li	$6,0x00000200		# 512
+	.set	macro
+	.set	reorder
+
+	li	$3,0x00000200		# 512
+	bne	$2,$3,$L37
+	.set	noreorder
+	.set	nomacro
+	jal	close
+	move	$4,$16
+	.set	macro
+	.set	reorder
+
+	.set	noreorder
+	.set	nomacro
+	j	$L38
+	move	$2,$0
+	.set	macro
+	.set	reorder
+
+$L37:
+	.set	noreorder
+	.set	nomacro
+	jal	close
+	move	$4,$16
+	.set	macro
+	.set	reorder
+
+	li	$2,-1			# 0xffffffff
+$L38:
+	lw	$31,24($sp)
+	lw	$17,20($sp)
+	lw	$16,16($sp)
+	addu	$sp,$sp,32
+	j	$31
+	.end	MenuReadFileChunk
+
+	.loc	1 2588
+LM4:
+	.ent	MenuLoadCardChunk
+MenuLoadCardChunk:
+	.frame	$sp,128,$31		# vars= 80, regs= 7/0, args= 16, extra= 0
+	.mask	0x803f0000,-8
+	.fmask	0x00000000,0
+	subu	$sp,$sp,128
+	sw	$20,112($sp)
+	move	$20,$4
+	sw	$21,116($sp)
+	move	$21,$5
+	sw	$19,108($sp)
+	li	$19,0x00000001		# 1
+	andi	$2,$20,0x00ff
+	sw	$31,120($sp)
+	sw	$18,104($sp)
+	sw	$17,100($sp)
+	.set	noreorder
+	.set	nomacro
+	bne	$2,$0,$L40
+	sw	$16,96($sp)
+	.set	macro
+	.set	reorder
+
+	lw	$2,g_MenuCardPathPrefix0
+	lh	$3,g_MenuCardPathPrefix0+4
+	sw	$2,16($sp)
+	sh	$3,20($sp)
+	.set	noreorder
+	.set	nomacro
+	j	$L53
+	addu	$18,$sp,24
+	.set	macro
+	.set	reorder
+
+$L40:
+	lw	$2,g_MenuCardPathPrefix1
+	lh	$3,g_MenuCardPathPrefix1+4
+	sw	$2,16($sp)
+	sh	$3,20($sp)
+	addu	$18,$sp,24
+$L53:
+	move	$4,$18
+	.set	noreorder
+	.set	nomacro
+	jal	strcpy
+	addu	$5,$sp,16
+	.set	macro
+	.set	reorder
+
+	andi	$17,$20,0x00ff
+	sll	$16,$17,4
+	andi	$2,$21,0x00ff
+	addu	$16,$16,$2
+	sll	$5,$16,1
+	addu	$5,$5,$16
+	sll	$5,$5,3
+	subu	$5,$5,$16
+	lw	$2,g_Menu
+	sll	$5,$5,2
+	lw	$2,812($2)
+	move	$4,$18
+	addu	$5,$5,$2
+	.set	noreorder
+	.set	nomacro
+	jal	strcat
+	addu	$5,$5,24
+	.set	macro
+	.set	reorder
+
+	sll	$16,$16,9
+	addu	$16,$16,2964
+$L44:
+	lw	$2,g_Menu
+	#nop
+	lw	$5,812($2)
+	addu	$4,$sp,24
+	.set	noreorder
+	.set	nomacro
+	jal	MenuReadFileChunk
+	addu	$5,$16,$5
+	.set	macro
+	.set	reorder
+
+	li	$3,-1			# 0xffffffff
+	.set	noreorder
+	.set	nomacro
+	bne	$2,$3,$L43
+	addu	$19,$19,-1
+	.set	macro
+	.set	reorder
+
+	beq	$19,$0,$L43
+	.set	noreorder
+	.set	nomacro
+	jal	MenuWaitCardOperationFrames
+	move	$4,$17
+	.set	macro
+	.set	reorder
+
+	j	$L44
+$L43:
+	andi	$17,$20,0x00ff
+	sll	$3,$17,4
+	andi	$7,$21,0x00ff
+	lw	$5,g_Menu
+	addu	$3,$3,$7
+	lw	$2,812($5)
+	sll	$3,$3,9
+	addu	$2,$2,$3
+	lbu	$2,2967($2)
+	#nop
+	.set	noreorder
+	.set	nomacro
+	blez	$2,$L49
+	move	$6,$0
+	.set	macro
+	.set	reorder
+
+$L51:
+	lw	$3,812($5)
+	#nop
+	lw	$2,20356($3)
+	sll	$4,$17,4
+	addu	$2,$4,$2
+	addu	$3,$3,$2
+	addu	$2,$21,$4
+	sb	$2,20398($3)
+	lw	$5,g_Menu
+	#nop
+	lw	$3,812($5)
+	#nop
+	lw	$2,20356($3)
+	addu	$4,$4,$7
+	addu	$2,$2,1
+	sw	$2,20356($3)
+	lw	$2,812($5)
+	sll	$4,$4,9
+	addu	$2,$2,$4
+	lbu	$2,2967($2)
+	addu	$6,$6,1
+	slt	$2,$6,$2
+	bne	$2,$0,$L51
+$L49:
+	lw	$31,120($sp)
+	lw	$21,116($sp)
+	lw	$20,112($sp)
+	lw	$19,108($sp)
+	lw	$18,104($sp)
+	lw	$17,100($sp)
+	lw	$16,96($sp)
+	addu	$sp,$sp,128
+	j	$31
+	.end	MenuLoadCardChunk
+
+	.loc	1 2614
+LM5:
+	.ent	MenuMarkSlotsWithGameSave
+MenuMarkSlotsWithGameSave:
+	.frame	$sp,0,$31		# vars= 0, regs= 0/0, args= 0, extra= 0
+	.mask	0x00000000,0
+	.fmask	0x00000000,0
+	move	$5,$0
+	sll	$6,$4,4
+$L58:
+	lw	$2,g_Menu
+	addu	$3,$6,$5
+	lw	$2,812($2)
+	addu	$5,$5,1
+	addu	$2,$2,$3
+	sb	$0,20366($2)
+	slt	$2,$5,16
+	.set	noreorder
+	.set	nomacro
+	bne	$2,$0,$L58
+	sll	$3,$4,4
+	.set	macro
+	.set	reorder
+
+	li	$10,0x00000001		# 1
+	la	$2,g_MenuCardChunkInUse
+	addu	$12,$3,$2
+	move	$8,$3
+	addu	$11,$8,15
+$L63:
+	lw	$2,g_Menu
+	#nop
+	lw	$6,812($2)
+	move	$5,$0
+	addu	$2,$6,$8
+	lbu	$3,20398($2)
+	li	$9,0x00000001		# 1
+	sll	$2,$3,1
+	addu	$2,$2,$3
+	sll	$2,$2,3
+	subu	$2,$2,$3
+	sll	$2,$2,2
+	addu	$7,$6,$2
+	addu	$2,$7,$5
+$L72:
+	addu	$3,$6,$5
+	lbu	$4,24($2)
+	lbu	$2,20430($3)
+	#nop
+	beq	$4,$2,$L66
+	.set	noreorder
+	.set	nomacro
+	j	$L65
+	move	$9,$0
+	.set	macro
+	.set	reorder
+
+$L66:
+	addu	$5,$5,1
+	slt	$2,$5,12
+	.set	noreorder
+	.set	nomacro
+	bne	$2,$0,$L72
+	addu	$2,$7,$5
+	.set	macro
+	.set	reorder
+
+$L65:
+	beq	$9,$0,$L62
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	#nop
+	addu	$2,$2,$8
+	sb	$10,20366($2)
+	lw	$2,g_Menu
+	#nop
+	lw	$3,812($2)
+	#nop
+	addu	$2,$3,$8
+	lbu	$2,20398($2)
+	#nop
+	sll	$2,$2,9
+	addu	$2,$2,2964
+	addu	$2,$2,$3
+	addu	$3,$2,256
+	sw	$3,g_MenuCardChunkData
+	lbu	$2,291($2)
+	#nop
+	addu	$2,$12,$2
+	sb	$10,0($2)
+$L62:
+	addu	$8,$8,1
+	slt	$2,$8,$11
+	bne	$2,$0,$L63
+	j	$31
+	.end	MenuMarkSlotsWithGameSave
+
+	.loc	1 2649
+LM6:
+	.ent	MenuIsSlotUsable
+MenuIsSlotUsable:
+	.frame	$sp,0,$31		# vars= 0, regs= 0/0, args= 0, extra= 0
+	.mask	0x00000000,0
+	.fmask	0x00000000,0
+	lw	$2,g_Menu
+	#nop
+	lw	$5,812($2)
+	li	$6,0x00000001		# 1
+	lw	$7,20348($5)
+	.set	noreorder
+	.set	nomacro
+	beq	$4,$6,$L80
+	slt	$2,$4,2
+	.set	macro
+	.set	reorder
+
+	beq	$2,$0,$L91
+	.set	noreorder
+	.set	nomacro
+	beq	$4,$0,$L75
+	li	$3,-65536			# 0xffff0000
+	.set	macro
+	.set	reorder
+
+	j	$L74
+$L91:
+	li	$2,0x00000002		# 2
+	.set	noreorder
+	.set	nomacro
+	beq	$4,$2,$L86
+	sll	$2,$7,2
+	.set	macro
+	.set	reorder
+
+	j	$L74
+$L75:
+	lw	$2,20360($5)
+	#nop
+	and	$2,$2,$3
+	.set	noreorder
+	.set	nomacro
+	beq	$2,$0,$L95
+	sll	$2,$7,2
+	.set	macro
+	.set	reorder
+
+	lw	$3,g_MenuCardSlotOrder($2)
+	#nop
+	.set	noreorder
+	.set	nomacro
+	bgez	$3,$L78
+	move	$2,$3
+	.set	macro
+	.set	reorder
+
+	addu	$2,$3,15
+$L78:
+	sra	$2,$2,4
+	addu	$2,$5,$2
+	lbu	$2,20452($2)
+	#nop
+	.set	noreorder
+	.set	nomacro
+	beq	$2,$0,$L95
+	addu	$2,$5,$3
+	.set	macro
+	.set	reorder
+
+	lbu	$3,20398($2)
+	li	$2,0x000000ff		# 255
+	bne	$3,$2,$L74
+	.set	noreorder
+	.set	nomacro
+	j	$L74
+	move	$6,$0
+	.set	macro
+	.set	reorder
+
+$L80:
+	lw	$2,20360($5)
+	li	$3,-65536			# 0xffff0000
+	and	$2,$2,$3
+	.set	noreorder
+	.set	nomacro
+	beq	$2,$0,$L95
+	sll	$2,$7,2
+	.set	macro
+	.set	reorder
+
+	lw	$3,g_MenuCardSlotOrder($2)
+	#nop
+	.set	noreorder
+	.set	nomacro
+	bgez	$3,$L83
+	move	$2,$3
+	.set	macro
+	.set	reorder
+
+	addu	$2,$3,15
+$L83:
+	sra	$2,$2,4
+	addu	$2,$5,$2
+	lbu	$2,20452($2)
+	#nop
+	.set	noreorder
+	.set	nomacro
+	beq	$2,$0,$L95
+	addu	$4,$5,$3
+	.set	macro
+	.set	reorder
+
+	lbu	$3,20398($4)
+	li	$2,0x000000ff		# 255
+	beq	$3,$2,$L95
+	lbu	$2,20366($4)
+	j	$L96
+$L86:
+	lw	$2,g_MenuCardSlotOrder($2)
+	#nop
+	bgez	$2,$L88
+	addu	$2,$2,15
+$L88:
+	sra	$2,$2,4
+	addu	$2,$5,$2
+	lbu	$2,20452($2)
+$L96:
+	bne	$2,$0,$L74
+$L95:
+	move	$6,$0
+$L74:
+	beq	$6,$0,$L92
+	lw	$3,g_Menu
+	li	$2,0x00000002		# 2
+	sb	$2,1240($3)
+$L92:
+	.set	noreorder
+	.set	nomacro
+	j	$31
+	move	$2,$6
+	.set	macro
+	.set	reorder
+
+	.end	MenuIsSlotUsable
+
+	.loc	1 2694
+LM7:
+	.ent	MenuFindFirstValidSlot
+MenuFindFirstValidSlot:
+	.frame	$sp,0,$31		# vars= 0, regs= 0/0, args= 0, extra= 0
+	.mask	0x00000000,0
+	.fmask	0x00000000,0
+	li	$9,0x000000ff		# 255
+	lw	$5,g_Menu
+	li	$8,0x00000001		# 1
+	lw	$2,812($5)
+	li	$11,0x0000001e		# 30
+	lbu	$3,20452($2)
+	lbu	$2,20453($2)
+	sltu	$3,$3,1
+	subu	$3,$0,$3
+	.set	noreorder
+	.set	nomacro
+	bne	$2,$0,$L100
+	andi	$3,$3,0x000f
+	.set	macro
+	.set	reorder
+
+	li	$11,0x0000000f		# 15
+$L100:
+	move	$6,$3
+	slt	$2,$6,$11
+	beq	$2,$0,$L102
+	move	$10,$5
+	li	$13,-65536			# 0xffff0000
+	la	$3,g_MenuCardSlotOrder
+	li	$12,0x000000ff		# 255
+	sll	$2,$6,2
+	addu	$7,$2,$3
+$L104:
+	beq	$8,$0,$L102
+	li	$2,0x00000001		# 1
+	.set	noreorder
+	.set	nomacro
+	beq	$4,$2,$L112
+	slt	$2,$4,2
+	.set	macro
+	.set	reorder
+
+	beq	$2,$0,$L122
+	beq	$4,$0,$L107
+	.set	noreorder
+	.set	nomacro
+	j	$L127
+	addu	$6,$6,1
+	.set	macro
+	.set	reorder
+
+$L122:
+	li	$2,0x00000002		# 2
+	beq	$4,$2,$L117
+	.set	noreorder
+	.set	nomacro
+	j	$L127
+	addu	$6,$6,1
+	.set	macro
+	.set	reorder
+
+$L107:
+	lw	$5,812($10)
+	#nop
+	lw	$2,20360($5)
+	#nop
+	and	$2,$2,$13
+	beq	$2,$0,$L125
+	lw	$3,0($7)
+	#nop
+	.set	noreorder
+	.set	nomacro
+	bgez	$3,$L110
+	move	$2,$3
+	.set	macro
+	.set	reorder
+
+	addu	$2,$3,15
+$L110:
+	sra	$2,$2,4
+	addu	$2,$5,$2
+	lbu	$2,20452($2)
+	#nop
+	.set	noreorder
+	.set	nomacro
+	beq	$2,$0,$L103
+	addu	$2,$5,$3
+	.set	macro
+	.set	reorder
+
+	lbu	$2,20398($2)
+	#nop
+	beq	$2,$12,$L103
+	.set	noreorder
+	.set	nomacro
+	j	$L125
+	move	$9,$6
+	.set	macro
+	.set	reorder
+
+$L112:
+	lw	$5,812($10)
+	#nop
+	lw	$2,20360($5)
+	#nop
+	and	$2,$2,$13
+	beq	$2,$0,$L125
+	lw	$3,0($7)
+	#nop
+	.set	noreorder
+	.set	nomacro
+	bgez	$3,$L115
+	move	$2,$3
+	.set	macro
+	.set	reorder
+
+	addu	$2,$3,15
+$L115:
+	sra	$2,$2,4
+	addu	$2,$5,$2
+	lbu	$2,20452($2)
+	#nop
+	.set	noreorder
+	.set	nomacro
+	beq	$2,$0,$L103
+	addu	$3,$5,$3
+	.set	macro
+	.set	reorder
+
+	lbu	$2,20398($3)
+	#nop
+	beq	$2,$12,$L103
+	lbu	$2,20366($3)
+	j	$L126
+$L117:
+	lw	$2,0($7)
+	lw	$3,812($10)
+	bgez	$2,$L119
+	addu	$2,$2,15
+$L119:
+	sra	$2,$2,4
+	addu	$2,$3,$2
+	lbu	$2,20452($2)
+$L126:
+	beq	$2,$0,$L103
+	move	$9,$6
+$L125:
+	move	$8,$0
+$L103:
+	addu	$6,$6,1
+$L127:
+	slt	$2,$6,$11
+	.set	noreorder
+	.set	nomacro
+	bne	$2,$0,$L104
+	addu	$7,$7,4
+	.set	macro
+	.set	reorder
+
+$L102:
+	lw	$3,g_Menu
+	li	$2,0x00000002		# 2
+	sb	$2,1240($3)
+	.set	noreorder
+	.set	nomacro
+	j	$31
+	move	$2,$9
+	.set	macro
+	.set	reorder
+
+	.end	MenuFindFirstValidSlot
+
+	.loc	1 2750
+LM8:
+	.ent	MenuHandleCardSlotInput
+MenuHandleCardSlotInput:
+	.frame	$sp,24,$31		# vars= 0, regs= 2/0, args= 16, extra= 0
+	.mask	0x80010000,-4
+	.fmask	0x00000000,0
+	lw	$2,g_Menu
+	subu	$sp,$sp,24
+	sw	$31,20($sp)
+	sw	$16,16($sp)
+	lbu	$3,805($2)
+	#nop
+	sltu	$2,$3,6
+	.set	noreorder
+	.set	nomacro
+	beq	$2,$0,$L129
+	move	$16,$0
+	.set	macro
+	.set	reorder
+
+	sll	$2,$3,2
+	lw	$2,$L136($2)
+	#nop
+	j	$2
+	.rdata
+	.align	3
+$L136:
+	.word	$L132
+	.word	$L134
+	.word	$L133
+	.word	$L135
+	.word	$L130
+	.word	$L131
+	.text
+$L130:
+	.set	noreorder
+	.set	nomacro
+	j	$L129
+	li	$16,0x00000001		# 1
+	.set	macro
+	.set	reorder
+
+$L131:
+	.set	noreorder
+	.set	nomacro
+	j	$L129
+	li	$16,0x00000002		# 2
+	.set	macro
+	.set	reorder
+
+$L132:
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	#nop
+	lw	$5,20348($2)
+	jal	func_801C9EF4
+	j	$L129
+$L133:
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	#nop
+	lw	$5,20348($2)
+	jal	func_801CA1D4
+	j	$L129
+$L134:
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	#nop
+	lw	$5,20348($2)
+	jal	func_801CA480
+	j	$L129
+$L135:
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	#nop
+	lw	$5,20348($2)
+	jal	func_801CA5F0
+$L129:
+	lw	$2,g_Menu
+	#nop
+	lw	$3,812($2)
+	#nop
+	lw	$4,20348($3)
+	lw	$2,20352($3)
+	#nop
+	.set	noreorder
+	.set	nomacro
+	beq	$4,$2,$L138
+	sll	$2,$4,2
+	.set	macro
+	.set	reorder
+
+	lw	$2,g_MenuCardSlotOrder($2)
+	#nop
+	addu	$2,$3,$2
+	lbu	$4,20398($2)
+	lbu	$5,20366($2)
+	jal	MenuUpdateCharacterWindow
+	lw	$2,g_Menu
+	#nop
+	lw	$3,812($2)
+	#nop
+	lw	$2,20348($3)
+	#nop
+	sw	$2,20352($3)
+$L138:
+	move	$2,$16
+	lw	$31,20($sp)
+	lw	$16,16($sp)
+	addu	$sp,$sp,24
+	j	$31
+	.end	MenuHandleCardSlotInput
+
+	.loc	1 2780
+LM9:
+	.ent	func_801CA8C0
+func_801CA8C0:
+	.frame	$sp,24,$31		# vars= 0, regs= 1/0, args= 16, extra= 0
+	.mask	0x80000000,-8
+	.fmask	0x00000000,0
+	subu	$sp,$sp,24
+	lw	$2,g_Menu
+	andi	$4,$4,0x00ff
+	sw	$31,16($sp)
+	lw	$2,812($2)
+	addu	$4,$4,1
+	la	$7,D_801C50E0
+	lw	$3,0($7)
+	lw	$5,4($7)
+	lw	$6,8($7)
+	sw	$3,19352($2)
+	sw	$5,19356($2)
+	sw	$6,19360($2)
+	lw	$3,12($7)
+	lw	$5,16($7)
+	lw	$6,20($7)
+	sw	$3,19364($2)
+	sw	$5,19368($2)
+	sw	$6,19372($2)
+	lh	$3,24($7)
+	lb	$5,26($7)
+	sh	$3,19376($2)
+	sb	$5,19378($2)
+	li	$3,0x66666667		# 1717986919
+	mult	$4,$3
+	mfhi	$3
+	#nop
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	li	$6,0x00000082		# 130
+	sb	$6,19378($2)
+	sra	$2,$4,31
+	sra	$3,$3,2
+	subu	$3,$3,$2
+	lw	$2,g_Menu
+	#nop
+	lw	$5,812($2)
+	addu	$2,$3,79
+	sb	$2,19379($5)
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	#nop
+	sb	$6,19380($2)
+	lw	$2,g_Menu
+	#nop
+	lw	$5,812($2)
+	sll	$2,$3,2
+	addu	$2,$2,$3
+	sll	$2,$2,1
+	subu	$4,$4,$2
+	addu	$4,$4,79
+	sb	$4,19381($5)
+	lw	$2,g_Menu
+	#nop
+	lw	$3,812($2)
+	li	$2,0x00000081		# 129
+	sb	$2,19382($3)
+	lw	$2,g_Menu
+	#nop
+	lw	$3,812($2)
+	li	$2,0x00000040		# 64
+	sb	$2,19383($3)
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	#nop
+	sb	$0,19384($2)
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	#nop
+	sb	$0,19385($2)
+	lw	$2,g_Menu
+	#nop
+	lw	$5,812($2)
+	#nop
+	addu	$4,$5,19352
+	.set	noreorder
+	.set	nomacro
+	jal	strcat
+	addu	$5,$5,20476
+	.set	macro
+	.set	reorder
+
+	lw	$31,16($sp)
+	addu	$sp,$sp,24
+	j	$31
+	.end	func_801CA8C0
+
+	.loc	1 2796
+LM10:
+	.ent	MenuWaitWindowInputOrCardChange
+MenuWaitWindowInputOrCardChange:
+	.frame	$sp,56,$31		# vars= 8, regs= 7/0, args= 16, extra= 0
+	.mask	0x803f0000,-8
+	.fmask	0x00000000,0
+	lw	$3,g_Menu
+	subu	$sp,$sp,56
+	sw	$31,48($sp)
+	sw	$21,44($sp)
+	sw	$20,40($sp)
+	sw	$19,36($sp)
+	sw	$18,32($sp)
+	sw	$17,28($sp)
+	sw	$16,24($sp)
+	lw	$2,812($3)
+	#nop
+	lbu	$2,20452($2)
+	#nop
+	sb	$2,16($sp)
+	lw	$2,812($3)
+	#nop
+	lbu	$2,20453($2)
+	#nop
+	sb	$2,17($sp)
+	lbu	$2,g_MenuCardChangeDetectionEnabled
+	#nop
+	.set	noreorder
+	.set	nomacro
+	beq	$2,$0,$L141
+	li	$19,0x00000001		# 1
+	.set	macro
+	.set	reorder
+
+	lw	$3,812($3)
+	li	$2,0x00000002		# 2
+	sb	$2,20454($3)
+$L141:
+	sb	$0,g_MenuWindowTextBackPressed
+	move	$16,$0
+	li	$18,0x000000b4		# 180
+	andi	$20,$4,0x00ff
+	li	$17,0x00000001		# 1
+	li	$21,0x00000005		# 5
+$L144:
+	bne	$20,$0,$L145
+	lw	$2,g_Menu
+	#nop
+	lw	$2,1064($2)
+	#nop
+	sb	$0,322($2)
+	lw	$2,g_Menu
+	#nop
+	lw	$2,1064($2)
+	#nop
+	sb	$0,323($2)
+	lw	$2,g_Menu
+	#nop
+	lbu	$3,805($2)
+	li	$2,0x00000008		# 8
+	bne	$3,$2,$L143
+	addu	$18,$18,-1
+	andi	$2,$18,0x00ff
+	beq	$2,$0,$L143
+$L145:
+	jal	MenuRenderFrame
+	beq	$20,$0,$L148
+	lbu	$2,g_MenuCardChangeDetectionEnabled
+	#nop
+	beq	$2,$0,$L148
+	lw	$2,g_Menu
+	#nop
+	lw	$4,812($2)
+	lbu	$3,16($sp)
+	lbu	$2,20452($4)
+	#nop
+	beq	$3,$2,$L149
+	sb	$0,20360($4)
+	lw	$2,g_Menu
+	#nop
+	sb	$21,805($2)
+	sb	$17,g_MenuCardSaveListStale
+$L149:
+	lw	$2,g_Menu
+	#nop
+	lw	$4,812($2)
+	lbu	$3,17($sp)
+	lbu	$2,20453($4)
+	#nop
+	.set	noreorder
+	.set	nomacro
+	beq	$3,$2,$L148
+	li	$2,0x00000005		# 5
+	.set	macro
+	.set	reorder
+
+	sb	$0,20361($4)
+	lw	$3,g_Menu
+	#nop
+	sb	$2,805($3)
+	sb	$17,g_MenuCardSaveListStale
+$L148:
+	lw	$4,g_Menu
+	#nop
+	lbu	$3,805($4)
+	li	$2,0x00000002		# 2
+	.set	noreorder
+	.set	nomacro
+	beq	$3,$2,$L154
+	slt	$2,$3,3
+	.set	macro
+	.set	reorder
+
+	beq	$2,$0,$L158
+	.set	noreorder
+	.set	nomacro
+	beq	$3,$0,$L155
+	andi	$2,$19,0x00ff
+	.set	macro
+	.set	reorder
+
+	j	$L161
+$L158:
+	li	$2,0x00000004		# 4
+	beq	$3,$2,$L152
+	.set	noreorder
+	.set	nomacro
+	beq	$3,$21,$L153
+	andi	$2,$19,0x00ff
+	.set	macro
+	.set	reorder
+
+	j	$L161
+$L152:
+	.set	noreorder
+	.set	nomacro
+	j	$L151
+	move	$19,$0
+	.set	macro
+	.set	reorder
+
+$L153:
+	move	$16,$0
+	sb	$17,g_MenuWindowTextBackPressed
+	.set	noreorder
+	.set	nomacro
+	j	$L151
+	move	$19,$0
+	.set	macro
+	.set	reorder
+
+$L154:
+	lw	$2,1064($4)
+	#nop
+	sb	$17,322($2)
+	lw	$2,g_Menu
+	#nop
+	lw	$2,1064($2)
+	li	$16,0x00000001		# 1
+	.set	noreorder
+	.set	nomacro
+	j	$L151
+	sb	$0,323($2)
+	.set	macro
+	.set	reorder
+
+$L155:
+	lw	$2,1064($4)
+	#nop
+	sb	$0,322($2)
+	lw	$2,g_Menu
+	#nop
+	lw	$2,1064($2)
+	move	$16,$0
+	sb	$17,323($2)
+$L151:
+	andi	$2,$19,0x00ff
+$L161:
+	bne	$2,$0,$L144
+$L143:
+	lw	$2,g_Menu
+	#nop
+	lw	$2,1064($2)
+	#nop
+	sb	$0,322($2)
+	lw	$2,g_Menu
+	#nop
+	lw	$2,1064($2)
+	#nop
+	sb	$0,323($2)
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	#nop
+	sb	$0,20454($2)
+	move	$2,$16
+	lw	$31,48($sp)
+	lw	$21,44($sp)
+	lw	$20,40($sp)
+	lw	$19,36($sp)
+	lw	$18,32($sp)
+	lw	$17,28($sp)
+	lw	$16,24($sp)
+	addu	$sp,$sp,56
+	j	$31
+	.end	MenuWaitWindowInputOrCardChange
+
+	.loc	1 2864
+LM11:
+	.ent	MenuLoadWindow2Text
+MenuLoadWindow2Text:
+	.frame	$sp,40,$31		# vars= 0, regs= 5/0, args= 16, extra= 0
+	.mask	0x800f0000,-8
+	.fmask	0x00000000,0
+	subu	$sp,$sp,40
+	sw	$17,20($sp)
+	move	$17,$5
+	sw	$16,16($sp)
+	move	$16,$6
+	andi	$4,$4,0x00ff
+	sw	$31,32($sp)
+	sw	$19,28($sp)
+	.set	noreorder
+	.set	nomacro
+	jal	MenuCreateWindow2Strings
+	sw	$18,24($sp)
+	.set	macro
+	.set	reorder
+
+	li	$19,0x00000001		# 1
+	lw	$2,g_Menu
+	andi	$18,$16,0x00ff
+	lw	$2,1064($2)
+	move	$4,$18
+	.set	noreorder
+	.set	nomacro
+	jal	MenuWaitWindowInputOrCardChange
+	sb	$19,323($2)
+	.set	macro
+	.set	reorder
+
+	.set	noreorder
+	.set	nomacro
+	jal	MenuFreeWindow2Strings
+	move	$16,$2
+	.set	macro
+	.set	reorder
+
+	andi	$4,$17,0x00ff
+	li	$2,0x000000ff		# 255
+	.set	noreorder
+	.set	nomacro
+	beq	$4,$2,$L163
+	andi	$2,$16,0x00ff
+	.set	macro
+	.set	reorder
+
+	beq	$2,$0,$L164
+	jal	MenuCreateWindow2Strings
+	lw	$2,g_Menu
+	#nop
+	lw	$2,1064($2)
+	move	$4,$18
+	.set	noreorder
+	.set	nomacro
+	jal	MenuWaitWindowInputOrCardChange
+	sb	$19,323($2)
+	.set	macro
+	.set	reorder
+
+	.set	noreorder
+	.set	nomacro
+	jal	MenuFreeWindow2Strings
+	move	$16,$2
+	.set	macro
+	.set	reorder
+
+$L163:
+	andi	$2,$16,0x00ff
+$L164:
+	lw	$31,32($sp)
+	lw	$19,28($sp)
+	lw	$18,24($sp)
+	lw	$17,20($sp)
+	lw	$16,16($sp)
+	addu	$sp,$sp,40
+	j	$31
+	.end	MenuLoadWindow2Text
+
+	.loc	1 2878
+LM12:
+	.ent	MenuResetSlotSelection
+MenuResetSlotSelection:
+	.frame	$sp,0,$31		# vars= 0, regs= 0/0, args= 0, extra= 0
+	.mask	0x00000000,0
+	.fmask	0x00000000,0
+	lw	$3,g_Menu
+	#nop
+	lw	$4,812($3)
+	li	$2,0x000000ff		# 255
+	sw	$2,20352($4)
+	lw	$2,812($3)
+	#nop
+	sw	$0,20348($2)
+	lw	$3,812($3)
+	#nop
+	lbu	$2,20452($3)
+	#nop
+	bne	$2,$0,$L166
+	lbu	$2,20453($3)
+	#nop
+	.set	noreorder
+	.set	nomacro
+	beq	$2,$0,$L166
+	li	$2,0x0000000f		# 15
+	.set	macro
+	.set	reorder
+
+	sw	$2,20348($3)
+$L166:
+	j	$31
+	.end	MenuResetSlotSelection
+
+	.loc	1 2897
+LM13:
+	.ent	MenuSetCellGridPanelState
+MenuSetCellGridPanelState:
+	.frame	$sp,48,$31		# vars= 0, regs= 4/0, args= 32, extra= 0
+	.mask	0x80070000,-4
+	.fmask	0x00000000,0
+	subu	$sp,$sp,48
+	andi	$4,$4,0x00ff
+	li	$2,0x00000001		# 1
+	sw	$31,44($sp)
+	sw	$18,40($sp)
+	sw	$17,36($sp)
+	.set	noreorder
+	.set	nomacro
+	beq	$4,$2,$L171
+	sw	$16,32($sp)
+	.set	macro
+	.set	reorder
+
+	slt	$2,$4,2
+	beq	$2,$0,$L176
+	beq	$4,$0,$L169
+	j	$L168
+$L176:
+	li	$2,0x00000002		# 2
+	beq	$4,$2,$L172
+	j	$L168
+$L169:
+	lw	$2,g_Menu
+	#nop
+	lw	$3,828($2)
+	#nop
+	lbu	$2,82($3)
+	#nop
+	beq	$2,$0,$L168
+	.set	noreorder
+	.set	nomacro
+	jal	MenuRenderFrame
+	sb	$0,82($3)
+	.set	macro
+	.set	reorder
+
+	lw	$2,g_Menu
+	#nop
+	lw	$4,1100($2)
+	jal	HeapFree
+	j	$L168
+$L171:
+	li	$4,0x000007bc		# 1980
+	.set	noreorder
+	.set	nomacro
+	jal	HeapAlloc
+	move	$5,$0
+	.set	macro
+	.set	reorder
+
+	move	$4,$2
+	lw	$3,g_Menu
+	li	$5,0x000007bc		# 1980
+	.set	noreorder
+	.set	nomacro
+	jal	bzero
+	sw	$2,1100($3)
+	.set	macro
+	.set	reorder
+
+	lw	$3,g_Menu
+	#nop
+	lw	$2,776($3)
+	#nop
+	sll	$4,$2,1
+	addu	$4,$4,$2
+	lw	$2,1100($3)
+	sll	$4,$4,3
+	.set	noreorder
+	.set	nomacro
+	jal	SetPolyF4
+	addu	$4,$4,$2
+	.set	macro
+	.set	reorder
+
+	lw	$2,g_Menu
+	li	$5,0x000000a0		# 160
+	lw	$3,776($2)
+	lw	$4,1100($2)
+	sll	$2,$3,1
+	addu	$2,$2,$3
+	sll	$2,$2,3
+	addu	$2,$2,$4
+	sb	$5,4($2)
+	lw	$2,g_Menu
+	li	$18,0x000000a0		# 160
+	lw	$3,776($2)
+	lw	$4,1100($2)
+	sll	$2,$3,1
+	addu	$2,$2,$3
+	sll	$2,$2,3
+	addu	$2,$2,$4
+	sb	$5,5($2)
+	lw	$2,g_Menu
+	li	$17,0x00000064		# 100
+	lw	$3,776($2)
+	lw	$4,1100($2)
+	sll	$2,$3,1
+	addu	$2,$2,$3
+	sll	$2,$2,3
+	addu	$2,$2,$4
+	sb	$0,6($2)
+	lw	$2,g_Menu
+	li	$16,0x00001000		# 4096
+	lw	$6,1100($2)
+	li	$5,0x00000160		# 352
+	sw	$18,16($sp)
+	sw	$17,20($sp)
+	sw	$16,24($sp)
+	lw	$4,732($2)
+	lw	$7,776($2)
+	.set	noreorder
+	.set	nomacro
+	jal	func_8002675C
+	addu	$6,$6,48
+	.set	macro
+	.set	reorder
+
+	lw	$2,g_Menu
+	#nop
+	lw	$6,1100($2)
+	li	$5,0x00000161		# 353
+	sw	$18,16($sp)
+	sw	$17,20($sp)
+	sw	$16,24($sp)
+	lw	$4,732($2)
+	lw	$7,776($2)
+	.set	noreorder
+	.set	nomacro
+	jal	func_8002675C
+	addu	$6,$6,1008
+	.set	macro
+	.set	reorder
+
+	lw	$2,g_Menu
+	#nop
+	lw	$3,1100($2)
+	lbu	$2,776($2)
+	#nop
+	sb	$2,1976($3)
+	lw	$2,g_Menu
+	#nop
+	lw	$3,828($2)
+	li	$2,0x00000001		# 1
+	sb	$2,82($3)
+	lw	$4,g_Menu
+	#nop
+	lw	$3,1100($4)
+	li	$2,0x00000008		# 8
+	sw	$2,1972($3)
+	lw	$2,740($4)
+	#nop
+	lhu	$4,20($2)
+	#nop
+	sll	$4,$4,16
+	.set	noreorder
+	.set	nomacro
+	jal	SoundPlaySoundEffectOnFreePair
+	ori	$4,$4,0x00e0
+	.set	macro
+	.set	reorder
+
+	lw	$2,g_Menu
+	#nop
+	lw	$2,740($2)
+	#nop
+	lhu	$4,20($2)
+	#nop
+	sll	$4,$4,16
+	.set	noreorder
+	.set	nomacro
+	jal	SoundPlaySoundEffectOnFreePair
+	ori	$4,$4,0x00e1
+	.set	macro
+	.set	reorder
+
+	lw	$2,g_Menu
+	#nop
+	lw	$2,740($2)
+	#nop
+	lhu	$4,20($2)
+	#nop
+	sll	$4,$4,16
+	.set	noreorder
+	.set	nomacro
+	jal	SoundPlaySoundEffectOnFreePair
+	ori	$4,$4,0x008f
+	.set	macro
+	.set	reorder
+
+	j	$L168
+$L172:
+	lw	$4,g_Menu
+	#nop
+	lw	$2,828($4)
+	#nop
+	lbu	$2,82($2)
+	#nop
+	.set	noreorder
+	.set	nomacro
+	beq	$2,$0,$L168
+	li	$2,0x00000100		# 256
+	.set	macro
+	.set	reorder
+
+	lw	$3,1100($4)
+	#nop
+	sw	$2,1968($3)
+	lw	$4,1100($4)
+	#nop
+	lbu	$3,1976($4)
+	#nop
+	sll	$2,$3,1
+	addu	$2,$2,$3
+	sll	$2,$2,3
+	addu	$2,$2,$4
+	sb	$0,4($2)
+	lw	$2,g_Menu
+	#nop
+	lw	$4,1100($2)
+	#nop
+	lbu	$3,1976($4)
+	#nop
+	sll	$2,$3,1
+	addu	$2,$2,$3
+	sll	$2,$2,3
+	addu	$2,$2,$4
+	li	$3,0x000000a0		# 160
+	sb	$3,5($2)
+	lw	$2,g_Menu
+	#nop
+	lw	$4,1100($2)
+	#nop
+	lbu	$3,1976($4)
+	#nop
+	sll	$2,$3,1
+	addu	$2,$2,$3
+	sll	$2,$2,3
+	addu	$2,$2,$4
+	sb	$0,6($2)
+	lw	$2,g_Menu
+	#nop
+	lw	$3,828($2)
+	li	$2,0x00000002		# 2
+	sb	$2,82($3)
+$L168:
+	lw	$31,44($sp)
+	lw	$18,40($sp)
+	lw	$17,36($sp)
+	lw	$16,32($sp)
+	addu	$sp,$sp,48
+	j	$31
+	.end	MenuSetCellGridPanelState
+
+	.loc	1 2937
+LM14:
+	.ent	MenuApplySaveSlot
+MenuApplySaveSlot:
+	.frame	$sp,24,$31		# vars= 0, regs= 2/0, args= 16, extra= 0
+	.mask	0x80010000,-4
+	.fmask	0x00000000,0
+	lw	$2,g_Menu
+	subu	$sp,$sp,24
+	sw	$16,16($sp)
+	sw	$31,20($sp)
+	lw	$5,816($2)
+	.set	noreorder
+	.set	nomacro
+	jal	MenuSaveSlotReadGameState
+	move	$16,$4
+	.set	macro
+	.set	reorder
+
+	move	$5,$0
+	la	$4,D_8005A3A0
+	lw	$2,0($16)
+	la	$3,D_8006F958
+	sw	$2,g_SpuChannelMask
+$L181:
+	lhu	$2,0($3)
+	addu	$3,$3,2
+	addu	$5,$5,1
+	sh	$2,0($4)
+	slt	$2,$5,16
+	.set	noreorder
+	.set	nomacro
+	bne	$2,$0,$L181
+	addu	$4,$4,2
+	.set	macro
+	.set	reorder
+
+	jal	func_801CB184
+	lw	$31,20($sp)
+	lw	$16,16($sp)
+	addu	$sp,$sp,24
+	j	$31
+	.end	MenuApplySaveSlot
+
+	.loc	1 2946
+LM15:
+	.ent	func_801CB304
+func_801CB304:
+	.frame	$sp,136,$31		# vars= 80, regs= 10/0, args= 16, extra= 0
+	.mask	0xc0ff0000,-4
+	.fmask	0x00000000,0
+	subu	$sp,$sp,136
+	li	$7,0x00000001		# 1
+	sb	$7,88($sp)
+	li	$7,0x00000001		# 1
+	sw	$23,124($sp)
+	li	$23,0x00000001		# 1
+	sw	$31,132($sp)
+	sw	$fp,128($sp)
+	sw	$22,120($sp)
+	sw	$21,116($sp)
+	sw	$20,112($sp)
+	sw	$19,108($sp)
+	sw	$18,104($sp)
+	sw	$17,100($sp)
+	sw	$16,96($sp)
+	.set	noreorder
+	.set	nomacro
+	jal	MenuResetSlotSelection
+	sw	$7,80($sp)
+	.set	macro
+	.set	reorder
+
+	li	$fp,0x000000ff		# 255
+$L186:
+	jal	func_801C93A8
+	andi	$2,$2,0x00ff
+	bne	$2,$0,$L185
+	lw	$7,80($sp)
+	#nop
+	beq	$7,$0,$L188
+	lw	$2,g_Menu
+	#nop
+	lw	$2,828($2)
+	#nop
+	lbu	$2,51($2)
+	#nop
+	beq	$2,$0,$L189
+	jal	MenuFreeWindow2Strings
+$L189:
+	lw	$2,g_Menu
+	sw	$0,80($sp)
+	lw	$2,1064($2)
+	li	$7,0x00000001		# 1
+	sb	$7,320($2)
+$L188:
+	.set	noreorder
+	.set	nomacro
+	jal	MenuIsSlotUsable
+	li	$4,0x00000001		# 1
+	.set	macro
+	.set	reorder
+
+	bne	$2,$0,$L190
+	.set	noreorder
+	.set	nomacro
+	jal	MenuFindFirstValidSlot
+	li	$4,0x00000001		# 1
+	.set	macro
+	.set	reorder
+
+	lw	$4,g_Menu
+	#nop
+	lw	$3,812($4)
+	.set	noreorder
+	.set	nomacro
+	bne	$2,$fp,$L190
+	sw	$2,20348($3)
+	.set	macro
+	.set	reorder
+
+	lw	$2,828($4)
+	#nop
+	sb	$0,47($2)
+	lw	$2,g_Menu
+	#nop
+	lw	$2,828($2)
+	li	$4,0x00000062		# 98
+	sb	$0,11($2)
+	lw	$3,g_Menu
+	li	$2,0x00000001		# 1
+	sb	$2,1240($3)
+	lw	$2,g_Menu
+	li	$5,0x000000ff		# 255
+	sb	$0,88($sp)
+	lw	$2,828($2)
+	move	$6,$0
+	.set	noreorder
+	.set	nomacro
+	jal	MenuLoadWindow2Text
+	sb	$0,11($2)
+	.set	macro
+	.set	reorder
+
+	j	$L185
+$L190:
+	lw	$2,g_Menu
+	li	$16,0x00000001		# 1
+	lw	$2,828($2)
+	li	$4,0x00000001		# 1
+	.set	noreorder
+	.set	nomacro
+	jal	MenuHandleCardSlotInput
+	sb	$16,47($2)
+	.set	macro
+	.set	reorder
+
+	move	$3,$2
+	li	$7,0x00000001		# 1
+	.set	noreorder
+	.set	nomacro
+	beq	$3,$7,$L193
+	li	$2,0x00000002		# 2
+	.set	macro
+	.set	reorder
+
+	beq	$3,$2,$L227
+	j	$L184
+$L193:
+	lw	$2,g_Menu
+	#nop
+	lw	$2,1064($2)
+	#nop
+	sb	$0,324($2)
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	#nop
+	sb	$0,20454($2)
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	#nop
+	lw	$2,20348($2)
+	#nop
+	slt	$2,$2,15
+	.set	noreorder
+	.set	nomacro
+	beq	$2,$0,$L194
+	move	$21,$0
+	.set	macro
+	.set	reorder
+
+	lw	$2,g_MenuCardPathPrefix0
+	lh	$3,g_MenuCardPathPrefix0+4
+	sw	$2,16($sp)
+	sh	$3,20($sp)
+	j	$L195
+$L194:
+	lw	$2,g_MenuCardPathPrefix1
+	lh	$3,g_MenuCardPathPrefix1+4
+	sw	$2,16($sp)
+	sh	$3,20($sp)
+	li	$21,0x00000001		# 1
+$L195:
+	lw	$2,g_Menu
+	#nop
+	lw	$3,812($2)
+	#nop
+	lw	$2,20348($3)
+	#nop
+	sll	$2,$2,2
+	lw	$2,g_MenuCardSlotOrder($2)
+	#nop
+	addu	$2,$3,$2
+	lbu	$2,20398($2)
+	addu	$4,$sp,16
+	sll	$5,$2,1
+	addu	$5,$5,$2
+	sll	$5,$5,3
+	subu	$5,$5,$2
+	sll	$5,$5,2
+	addu	$5,$5,$3
+	.set	noreorder
+	.set	nomacro
+	jal	strcat
+	addu	$5,$5,24
+	.set	macro
+	.set	reorder
+
+	li	$4,0x00000065		# 101
+	li	$5,0x000000ff		# 255
+	.set	noreorder
+	.set	nomacro
+	jal	MenuLoadWindow2Text
+	li	$6,0x00000001		# 1
+	.set	macro
+	.set	reorder
+
+	andi	$2,$2,0x00ff
+	bne	$2,$0,$L197
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	.set	noreorder
+	.set	nomacro
+	j	$L198
+	sw	$fp,20352($2)
+	.set	macro
+	.set	reorder
+
+$L199:
+	.set	noreorder
+	.set	nomacro
+	jal	close
+	move	$4,$22
+	.set	macro
+	.set	reorder
+
+	j	$L200
+$L201:
+	.set	noreorder
+	.set	nomacro
+	jal	MenuLoadResourceSet
+	li	$4,0x00000001		# 1
+	.set	macro
+	.set	reorder
+
+	.set	noreorder
+	.set	nomacro
+	jal	MenuApplySaveSlot
+	move	$4,$17
+	.set	macro
+	.set	reorder
+
+	.set	noreorder
+	.set	nomacro
+	jal	MenuLoadResourceSet
+	li	$4,0x00000011		# 17
+	.set	macro
+	.set	reorder
+
+	j	$L200
+$L197:
+	.set	noreorder
+	.set	nomacro
+	jal	MenuCreateWindow2Strings
+	li	$4,0x0000003b		# 59
+	.set	macro
+	.set	reorder
+
+	li	$16,0x00000005		# 5
+	lw	$2,g_Menu
+	li	$17,-1			# 0xffffffff
+	sb	$0,810($2)
+$L202:
+	addu	$4,$sp,16
+	.set	noreorder
+	.set	nomacro
+	jal	open
+	li	$5,0x00000001		# 1
+	.set	macro
+	.set	reorder
+
+	move	$18,$2
+	bne	$18,$17,$L205
+	move	$18,$0
+	.set	noreorder
+	.set	nomacro
+	jal	MenuWaitCardOperationFrames
+	andi	$4,$21,0x00ff
+	.set	macro
+	.set	reorder
+
+$L205:
+	.set	noreorder
+	.set	nomacro
+	bne	$18,$0,$L203
+	move	$22,$18
+	.set	macro
+	.set	reorder
+
+	addu	$16,$16,-1
+	andi	$2,$16,0x00ff
+	bne	$2,$0,$L202
+$L203:
+	.set	noreorder
+	.set	nomacro
+	beq	$18,$0,$L208
+	move	$19,$0
+	.set	macro
+	.set	reorder
+
+	lw	$2,g_Menu
+	li	$4,0x00002100		# 8448
+	lw	$2,828($2)
+	li	$5,0x00000001		# 1
+	.set	noreorder
+	.set	nomacro
+	jal	HeapAlloc
+	sb	$0,47($2)
+	.set	macro
+	.set	reorder
+
+	move	$20,$2
+	lw	$2,g_Menu
+	move	$17,$20
+	lw	$2,828($2)
+	li	$4,0x00000001		# 1
+	.set	noreorder
+	.set	nomacro
+	jal	MenuSetCellGridPanelState
+	sb	$0,11($2)
+	.set	macro
+	.set	reorder
+
+$L209:
+	.set	noreorder
+	.set	nomacro
+	jal	MenuRenderFrame
+	li	$16,0x00000005		# 5
+	.set	macro
+	.set	reorder
+
+	move	$4,$18
+$L232:
+	move	$5,$17
+	.set	noreorder
+	.set	nomacro
+	jal	read
+	li	$6,0x00000100		# 256
+	.set	macro
+	.set	reorder
+
+	li	$7,0x00000100		# 256
+	beq	$2,$7,$L214
+	move	$18,$0
+	.set	noreorder
+	.set	nomacro
+	jal	MenuWaitCardOperationFrames
+	andi	$4,$21,0x00ff
+	.set	macro
+	.set	reorder
+
+$L214:
+	.set	noreorder
+	.set	nomacro
+	bne	$18,$0,$L231
+	addu	$16,$16,-1
+	.set	macro
+	.set	reorder
+
+	andi	$2,$16,0x00ff
+	.set	noreorder
+	.set	nomacro
+	bne	$2,$0,$L232
+	move	$4,$18
+	.set	macro
+	.set	reorder
+
+	j	$L199
+$L231:
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	addu	$19,$19,256
+	lbu	$2,19351($2)
+	#nop
+	sll	$2,$2,13
+	slt	$2,$19,$2
+	.set	noreorder
+	.set	nomacro
+	bne	$2,$0,$L209
+	addu	$17,$17,256
+	.set	macro
+	.set	reorder
+
+	.set	noreorder
+	.set	nomacro
+	jal	close
+	move	$4,$18
+	.set	macro
+	.set	reorder
+
+	addu	$17,$20,256
+	move	$3,$0
+	li	$4,0x00001efe		# 7934
+$L220:
+	lbu	$2,0($17)
+	addu	$17,$17,1
+	addu	$4,$4,-1
+	addu	$2,$3,$2
+	.set	noreorder
+	.set	nomacro
+	bgez	$4,$L220
+	move	$3,$2
+	.set	macro
+	.set	reorder
+
+	lbu	$2,0($17)
+	andi	$3,$3,0x00ff
+	.set	noreorder
+	.set	nomacro
+	beq	$3,$2,$L201
+	addu	$17,$20,256
+	.set	macro
+	.set	reorder
+
+	move	$18,$0
+$L200:
+	.set	noreorder
+	.set	nomacro
+	jal	HeapFree
+	move	$4,$20
+	.set	macro
+	.set	reorder
+
+$L208:
+	.set	noreorder
+	.set	nomacro
+	jal	MenuSetCellGridPanelState
+	li	$4,0x00000002		# 2
+	.set	macro
+	.set	reorder
+
+	jal	MenuFreeWindow2Strings
+	.set	noreorder
+	.set	nomacro
+	beq	$18,$0,$L225
+	li	$3,0x00000001		# 1
+	.set	macro
+	.set	reorder
+
+	move	$23,$0
+	lw	$2,g_Menu
+	li	$4,0x00000034		# 52
+	.set	noreorder
+	.set	nomacro
+	jal	MenuPlaySoundEffect
+	sb	$3,810($2)
+	.set	macro
+	.set	reorder
+
+	li	$4,0x0000005c		# 92
+	li	$5,0x000000ff		# 255
+	lw	$2,g_Menu
+	move	$6,$0
+	.set	noreorder
+	.set	nomacro
+	jal	MenuLoadWindow2Text
+	sb	$0,810($2)
+	.set	macro
+	.set	reorder
+
+	j	$L226
+$L225:
+	li	$4,0x0000003e		# 62
+	li	$5,0x000000ff		# 255
+	.set	noreorder
+	.set	nomacro
+	jal	MenuLoadWindow2Text
+	move	$6,$0
+	.set	macro
+	.set	reorder
+
+	lw	$2,g_Menu
+	#nop
+	lw	$3,812($2)
+	li	$2,0x00000002		# 2
+	sb	$2,20454($3)
+$L226:
+	.set	noreorder
+	.set	nomacro
+	jal	MenuSetCellGridPanelState
+	move	$4,$0
+	.set	macro
+	.set	reorder
+
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	#nop
+	sb	$0,20360($2)
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	#nop
+	sb	$0,20361($2)
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	#nop
+	sb	$fp,20364($2)
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	#nop
+	sb	$fp,20365($2)
+$L198:
+	lw	$2,g_Menu
+	#nop
+	lw	$3,1064($2)
+	li	$2,0x00000001		# 1
+	.set	noreorder
+	.set	nomacro
+	j	$L184
+	sb	$2,324($3)
+	.set	macro
+	.set	reorder
+
+$L227:
+	lw	$2,g_Menu
+	move	$23,$0
+	sb	$0,88($sp)
+	sb	$16,810($2)
+$L184:
+	bne	$23,$0,$L186
+$L185:
+	lw	$2,g_Menu
+	#nop
+	lw	$2,812($2)
+	li	$3,0x00000001		# 1
+	sb	$3,20454($2)
+	lw	$2,g_Menu
+	#nop
+	sb	$3,820($2)
+	lbu	$7,88($sp)
+	#nop
+	move	$2,$7
+	lw	$31,132($sp)
+	lw	$fp,128($sp)
+	lw	$23,124($sp)
+	lw	$22,120($sp)
+	lw	$21,116($sp)
+	lw	$20,112($sp)
+	lw	$19,108($sp)
+	lw	$18,104($sp)
+	lw	$17,100($sp)
+	lw	$16,96($sp)
+	addu	$sp,$sp,136
+	j	$31
+	.end	func_801CB304
+
+	.loc	1 3098
+LM16:
+	.ent	MenuWaitForCardStatusChange
+MenuWaitForCardStatusChange:
+	.frame	$sp,40,$31		# vars= 8, regs= 4/0, args= 16, extra= 0
+	.mask	0x80070000,-4
+	.fmask	0x00000000,0
+	lw	$3,g_Menu
+	subu	$sp,$sp,40
+	sw	$31,36($sp)
+	sw	$18,32($sp)
+	sw	$17,28($sp)
+	sw	$16,24($sp)
+	lw	$2,812($3)
+	#nop
+	lbu	$2,20452($2)
+	#nop
+	sb	$2,16($sp)
+	lw	$2,812($3)
+	#nop
+	lbu	$2,20453($2)
+	#nop
+	sb	$2,17($sp)
+	andi	$2,$4,0x00ff
+	sll	$4,$2,1
+	addu	$4,$4,$2
+	addu	$4,$4,41
+	.set	noreorder
+	.set	nomacro
+	jal	MenuCreateWindow2Strings
+	andi	$4,$4,0x00ff
+	.set	macro
+	.set	reorder
+
+	lw	$3,g_Menu
+	li	$2,0x00000008		# 8
+	sb	$2,805($3)
+	lw	$2,g_Menu
+	move	$18,$0
+	lw	$3,812($2)
+	li	$2,0x00000002		# 2
+	sb	$2,20454($3)
+	lw	$2,g_Menu
+	#nop
+	lbu	$3,805($2)
+	li	$2,0x00000008		# 8
+	.set	noreorder
+	.set	nomacro
+	bne	$3,$2,$L235
+	move	$16,$0
+	.set	macro
+	.set	reorder
+
+	li	$17,0x00000008		# 8
+$L236:
+	jal	MenuRenderFrame
+	lw	$5,g_Menu
+	#nop
+	lw	$4,812($5)
+	lbu	$3,16($sp)
+	lbu	$2,20452($4)
+	#nop
+	bne	$3,$2,$L238
+	lbu	$3,17($sp)
+	lbu	$2,20453($4)
+	#nop
+	beq	$3,$2,$L234
+$L238:
+	.set	noreorder
+	.set	nomacro
+	j	$L235
+	li	$16,0x00000001		# 1
+	.set	macro
+	.set	reorder
+
+$L234:
+	lbu	$2,805($5)
+	#nop
+	beq	$2,$17,$L236
+$L235:
+	jal	MenuFreeWindow2Strings
+	andi	$2,$16,0x00ff
+	.set	noreorder
+	.set	nomacro
+	bne	$2,$0,$L241
+	andi	$2,$18,0x00ff
+	.set	macro
+	.set	reorder
+
+	li	$4,0x0000002f		# 47
+	li	$5,0x000000ff		# 255
+	.set	noreorder
+	.set	nomacro
+	jal	MenuLoadWindow2Text
+	li	$6,0x00000001		# 1
+	.set	macro
+	.set	reorder
+
+	move	$18,$2
+	andi	$2,$18,0x00ff
+$L241:
+	lw	$31,36($sp)
+	lw	$18,32($sp)
+	lw	$17,28($sp)
+	lw	$16,24($sp)
+	addu	$sp,$sp,40
+	j	$31
+	.end	MenuWaitForCardStatusChange
+
+	.loc	1 3124
+LM17:
+	.ent	MenuFindFreeChunkIndex
+MenuFindFreeChunkIndex:
+	.frame	$sp,0,$31		# vars= 0, regs= 0/0, args= 0, extra= 0
+	.mask	0x00000000,0
+	.fmask	0x00000000,0
+	andi	$5,$5,0x00ff
+	li	$2,0x000000ff		# 255
+	.set	noreorder
+	.set	nomacro
+	bne	$5,$2,$L243
+	move	$6,$0
+	.set	macro
+	.set	reorder
+
+	move	$5,$0
+	andi	$2,$4,0x00ff
+	la	$3,g_MenuCardChunkInUse
+	sll	$2,$2,4
+	addu	$3,$2,$3
+$L247:
+	lbu	$2,0($3)
+	#nop
+	beq	$2,$0,$L251
+	addu	$5,$5,1
+	slt	$2,$5,15
+	.set	noreorder
+	.set	nomacro
+	bne	$2,$0,$L247
+	addu	$3,$3,1
+	.set	macro
+	.set	reorder
+
+$L245:
+	.set	noreorder
+	.set	nomacro
+	j	$L250
+	andi	$2,$6,0x00ff
+	.set	macro
+	.set	reorder
+
+$L251:
+	.set	noreorder
+	.set	nomacro
+	j	$L245
+	move	$6,$5
+	.set	macro
+	.set	reorder
+
+$L243:
+	move	$2,$5
+$L250:
+	j	$31
+	.end	MenuFindFreeChunkIndex
