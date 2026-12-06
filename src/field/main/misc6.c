@@ -403,6 +403,7 @@ extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
 // splitting the call result into an 's32 nMaterial' local stored through the global before 'pActor = g_FieldScriptVMCurActor'
 // - byte-identical (82.51 / 656 / 164), the reload pseudo still coalesces with the argument. The lever is the one below
 // (v0/a0 coalescing of a post-call reload with its own call argument), and three rounds of shapes have not moved it.
+// Round 731: re-measured unchanged at 82.51% / 656 bytes / 164 insns (retail 664 / 166; .s 167 lines), 177 differing lines. One new reading of the mirror from this dump: retail's post-call block allocates the &normals[0] address pseudo (`addiu a0,sp,24`) to $a0 and the pActor reload to $a1 even though the reload is born FIRST in RTL, so the pair is not birth order in that block; lever a-mirrored-caller-saved-pair-inside-one-block-is-local-allocs-qty-order applies and says the handle is the loser's live range, which three rounds have already overshot. No new shapes tried: rounds 653/662/682/702/711 measured eleven.
 /*
 void func_8009E574(s32 nX, s32 nY) {
     VECTOR normals[4];
@@ -464,6 +465,8 @@ void func_8009E574(s32 nX, s32 nY) {
     pActor->scriptFlags.flags = (pActor->scriptFlags.flags & ~0x40000) | 0x400000;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009E574);
+
+
 
 
 
