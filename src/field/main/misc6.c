@@ -973,6 +973,7 @@ int FieldCharacterIdToPartyId(int characterId) {
 // exit block AFTER the stores, and retail's entry delay-slot copy is reorg duplicating it. That set owning $v0 is what
 // pushes CurActor to $a0 and the rotation to $a1 with the 'move v1,a1' load-delay fill, so all three residuals are
 // that one fact. No permuter run: below 99%.
+// Round 731: re-measured 90.86% (316 / 324 bytes, 79 / 81 insns). New datapoint: the three rotation stores as ONE chained assignment ('rotation.vx = rotation.vy = rotation.vz = nRotation;') = 90.84%, byte-identical shape (so the store grouping does not move the a0/a1 tie). Cause unchanged and named: retail's two angle pseudos stay separate ('andi v0; sll a1,v0,9') where cc1 coalesces the shift result into v0, which is what hands the rotation a0 and CurActor v0 here; lever a-mirrored-caller-saved-pair-inside-one-block-is-local-allocs-qty-order and h-sched2 both say this shape is not spelling-fixable.
 /*
 s32 func_8009FA54(s32 nInstructionOffset) {
     s32 nOffset;
@@ -1013,6 +1014,8 @@ s32 func_8009FA54(s32 nInstructionOffset) {
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009FA54);
+
+
 
 
 
