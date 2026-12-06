@@ -285,76 +285,10 @@ void WorldMapDrawGridTiles(void) {
 }
 
 
-// Best: 93.98% (392 bytes = retail's exact size; the instruction multiset is identical, so
-// the whole residual is the s2/s3 mirror: retail keeps pVertex in s3 and x in s2, this body the
-// reverse, which is also what moves addiu s1,pVertex+4 past move s0,zero and the pVertex
-// increment up behind the x store. Both Rand loops, the 0x54/0x50 bounds, the
-// (D_8009AF30[i]/D_8009AF38[i]) strength-reduced strides and the double HeapAlloc prologue are
-// exact. Round 442 measured the cause with the -da/-dl dumps and it is NOT a spelling question:
-// the allocnos are processed 133 138 79 75 130 72 76 73 77 74, i.e. by
-// floor_log2(refs)*refs/live, and 79 = pVertex (16 refs / 34 insns = 1.88) sits ahead of 75 = x
-// (14 refs / 28 insns = 1.50), so pVertex takes s2 and x is pushed to s3. The mirror needs x at
-// 16 refs (one floor_log2 step) or 8 fewer live insns; no spelling of this body changes either.
-// Measured on the way: 2.6.0 93.78, cdk 81.80, loop 1's value written inline (retail negates in
-// place in v0) 91.28, and the earlier permuter runs 926->721 with no ZERO.
-// Best: 93.98% (392 bytes = retail's exact size, 98/98 insns, identical multiset). Re-measured round 470:
-// the ONLY rows are the s2/s3 mirror (pVertex x, retail's pVertex s3) plus the loop-2 value
-// pseudo (retail s2 = x's freed home, ours v1) and the two artefacts of that: ours emits
-// negu v1,v0 / sll v0,v1,3 where retail negates in place, and the outer back-edge delay slot is
-// nop where retail has a SECOND copy of x=0 (move s2,zero). That duplicate init is one more
-// candidate explanation for the mirror than the earlier rounds' quotient note: retail's x is
-// referenced twice by initialisers. Measured this round at 93.98 / 392: the middle loop as a
-// do/while body, and x reset at the END of the outer body with for(;x<4;x++) (that one is 90.87 /
-// 404, gcc emits the duplicate init but three instructions worse). Removing the redundant
-// standalone x = 0 before the loops is byte-identical, so the body below is the shorter spelling.
-// Best: 93.98% (392 bytes = retail's exact size, 98/98 insns, identical multiset). Round 471 re-measured the park: unchanged. Lever read: a-a-near-miss-allocno-quotient says a 4% quotient gap is two instructions of live range; this pair is 1.88 (pVertex, 16 refs/34 insns) against 1.50 (x, 14 refs/28 insns), a 25% gap, and the round-442 -da/-dl dump already pins every term to retail's own instruction stream - park on the arithmetic, do not re-spell.
-// Round 560: 93.98 / 392 / 98 unchanged. Three more axes measured dead on this body, all byte-identical
-// at the same 46 differing lines: an explicit `x = 0;` at the top of the y loop with `for (; x < 4; x++)`
-// (loop.c normalises both spellings to one RTL), the unit flags with -gp -G0, and pVertex declared first
-// among the locals (the quotient gap, not the pseudo number, decides the hand-out). The duplicate x=0
-// retail shows in the outer back-edge slot is still unexplained.
-// Round 607 re-measured: 93.98 / 392 bytes / 98 insns, the same 46-line s2/s3 mirror (retail
-// pVertex s3 + x s2, this body the reverse). Two more axes measured dead: `yoff = y << 11` moved to
-// the outer-loop top (where retail emits sll s6,s4,0xb) is WORSE at 91.94 / 392 and also loses the
-// addiu s1,pVertex+4 slot, and wrapping the pVertex load in `do { } while (0)` for a block boundary
-// is 89.85 / 52 lines. Park on the quotient arithmetic: pVertex 16 refs / 34 insns (1.88) has to
-// fall to 15 refs (1.32) to lose s2, and retail's own instruction stream pins all 16.
-// Round 641: re-measured 93.98 / 392 / 98, and tested the duplicate-init explanation this note has carried
-// since round 470. It IS the pair's cause and it is not free: hoisting x's init out of the inner loop
-// (`x = 0;` before the y loop plus a reset at the end of the y body) reproduces retail's LATCH copy
-// (move sN,zero in the outer back-edge slot, so the structure is retail's) AND flips x/pVertex into
-// retail's s2/s3, but costs a zero-trip guard (slti/beqz at the outer head): 101 insns / 404 bytes / 90.87.
-// A `do { } while (++x < 4)` inner loop removes that guard and is 98 / 392 again at 92.60% with retail's
-// exact block structure, and there the pair is mirrored once more - so retail's s2 = x is not reachable
-// from this instruction stream via the quotient, whichever way the init is spelled. Also dead this round:
-// loop 1's `value` local inlined (negu v0,v0 in place of the copy) is 91.28 on this body and 89.90 on the
-// do/while body, because it drags loop 2's value out of its register and reorders the multiply chain.
-// Round 664: re-measured 93.98 / 392 / 98 unchanged, then tested the block-barrier lever (round 661's
-// `do { pVertex++; } while (0);` around the bump, which demotes a walking pointer's allocno elsewhere):
-// 92.35 / 396 / 99, it keeps the mirror AND costs an instruction. Also dead: pVertex assigned before the
-// second HeapAlloc to lengthen its live range (91.07 / 388 / 97 - retail's `lw s3` sits after that call's
-// return store, so moving it shortens the stream instead). No twin in the repo (twin_for: no twin).
-// Round 683 (redo lane, unparked cold then re-parked): 93.98 / 392 bytes / 98 insns, the same 46 rows, so the park
-// reproduces on a fresh measure. Three axes measured and closed this round, all at 392 / 98:
-//  - the round-670 no-emit-copy lever (`xoff = x; xoff <<= 11;`) is BYTE-IDENTICAL to the base body: the copy folds
-//    away and adds its refs to the shift's DESTINATION allocno (xoff, uncontested), while the mirrored pair is the
-//    shift's SOURCE (x, 14 refs) against pVertex (16 refs) - the lever cannot reach it.
-//  - loop 1's `value` as its own local with loop 2 keeping a separate block-scoped one
-//    (`pVertex->y = ((-(rand() >> 10) << 3) - 0x200) << 12;`): 91.28 / 50 rows. It does emit retail's `negu v0,v0`
-//    in loop 1, but loop 2's value drops out of s2 into v1 and the multiply chain reorders - the same 91.28 the
-//    note above recorded for the inlined form, so the two loops' values are one variable in retail too.
-//  - loop 1's negation as two statements (`value = rand() >> 10; value = -value;`): 93.88 / 48 rows, the sra moves
-//    to v1 and the negu stays split, so retail's coalescing is not spellable from a source local.
-// Loop 2's rows are cascade from the mirror alone: retail frees x's home s2 and puts `value` there, this body frees
-// pVertex's home s2 and puts the loop-2 counter there, leaving value in v1. Park kept, body unchanged.
-// Round 721 (redo lane): unparked cold and re-measured 93.98 / 392 bytes / 98 insns, the same 46 rows, so the park
-// reproduces. One new axis closed: dropping the xoff/yoff locals for the inline spelling
-// `(D_8009AF30[i].unk0 + (x << 11)) << 12` is BYTE-IDENTICAL (98 / 392, the same 46 rows) - cse plus the giv
-// reconstructs the same one-shift-per-x, so x's refs stay pinned. Re-read the quotient against the -dg dispositions:
-// x takes s2 only at 16 refs (the floor_log2 cliff: 4*16/28 = 2.29 against pVertex's 1.88) and pVertex loses it only
-// with live_length above 43 (it is 34), and retail's own 98-instruction stream pins both terms, so the pair is closed.
-// Park kept, body unchanged.
-/*
+// The vertices are bumped in the inner for's increment list, and loop 2's random
+// distance is spelled with `x` instead of a scratch of its own: both are what put
+// s3 = pVertex, s2 = x and s2 = loop 2's distance (the tidy spellings hand s2 to
+// pVertex and land 93.98 / 392 / 98), so do not "fix" these two lines.
 void func_800863E0(void) {
     WorldMapPathEntry* pPath;
     s32 xoff;
@@ -362,7 +296,6 @@ void func_800863E0(void) {
     s32 x;
     s32 y;
     s32 i;
-    s32 value;
     WorldMapTileVertex* pVertex;
 
     g_WorldMapTileVertexBuffer = HeapAlloc(0x500, 0);
@@ -372,25 +305,23 @@ void func_800863E0(void) {
         for (x = 0; x < 4; x++) {
             xoff = x << 11;
             yoff = y << 11;
-            for (i = 0; i < 5; i++) {
+            for (i = 0; i < 5; i++, pVertex++) {
                 pVertex->x = (D_8009AF30[i].unk0 + xoff) << 12;
                 pVertex->z = (D_8009AF38[i].unk0 + yoff) << 12;
-                value = -(rand() >> 10);
-                pVertex->y = ((value << 3) - 0x200) << 12;
-                pVertex++;
+                pVertex->y = ((-(rand() >> 10) << 3) - 0x200) << 12;
             }
         }
     }
     pPath = (WorldMapPathEntry*)g_WorldMapTileVertexSteps;
-    for (i = 0; i < 0x50; i++) {
-        value = (rand() & 3) + 1;
-        pPath->x = value * 3547;
-        pPath->z = -(value << 11);
+    for (i = 0; i < WORLD_MAP_TILE_VERTEX_COUNT; i++) {
+        x = (rand() & 3) + 1;
+        pPath->x = x * 3547;
+        pPath->z = -(x << 11);
         pPath->unk2 = rand() & 1;
         pPath++;
     }
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_800863E0);
+}
+
 
 
 
