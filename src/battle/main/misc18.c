@@ -608,7 +608,7 @@ void BattleRollPercentAndSwapActiveActor(void) {
     g_BattleCurSlotIndex = s;
     // row table at +0x1378, 0x5F0 bytes per slot (inside BattleWorkBlock's
     // unk450, so it is reached by offset)
-    g_BattleCurrentRow = (BattleRow *)((u8 *)g_BattleCurWorkBlock + g_BattleTargetSlotIndex * 0x5F0 + 0x1378);
+    g_BattleCurrentRow = (BattleRow *)((u8 *)g_BattleCurWorkBlock + g_BattleTargetSlotIndex * BATTLE_CHAR_ROW_STRIDE + 0x1378);
     g_BattleCurWorkBlock->slotStates[g_BattleTargetSlotIndex] = 7;
     g_BattleCurWorkBlock->slotAmounts[g_BattleTargetSlotIndex] = 0;
     g_BattleCurWorkBlock->commandCode = 0x34;
@@ -815,9 +815,9 @@ s16 BattleComputeActionAttackValue(void) {
             total = (u16)total * 6 / 10;
         }
         if (g_BattleCurrentRow->actionFlags & 0x100) {
-            amount = ether * g_BattleCurrentRow->power / 20;
+            amount = ether * g_BattleCurrentRow->power / BATTLE_ACTION_POWER_FULL;
         } else {
-            amount = (total + attack) * g_BattleCurrentRow->power / 20;
+            amount = (total + attack) * g_BattleCurrentRow->power / BATTLE_ACTION_POWER_FULL;
         }
         break;
     }
@@ -1513,7 +1513,7 @@ void BattleApplyActionRowToSlot(u8 slot, u8 row) {
         pSlot->conditionFlags &= ~0x20;
     }
     if (pAction->flags & 0x100) {
-        if (g_BattleSlotBank14TextRows[slot * 0x170] == 2) {
+        if (g_BattleSlotBank14TextRows[slot * sizeof(BattleTableEntry)] == 2) {
             BattleSetSlotEntryFieldsTo2000(slot, 0);
         }
         pSlot->activeEffectFlags1 = 0;
@@ -1526,12 +1526,12 @@ void BattleApplyActionRowToSlot(u8 slot, u8 row) {
     }
     if (pAction->flags & 0x800) {
         pSlot->activeEffectFlags3 |= pAction->conditionFlags;
-        BattleSetSlotConditionTimer(slot, 5, pAction->conditionFlags, 5);
+        BattleSetSlotConditionTimer(slot, 5, pAction->conditionFlags, BATTLE_CONDITION_TIMER_FIXED_COUNT);
         BattleSetCommandCodeForSlotKindFlag(5, pAction->conditionFlags);
     }
     if (pAction->flags & 0x400) {
         pSlot->activeEffectFlags4 |= pAction->conditionFlags;
-        BattleSetSlotConditionTimer(slot, 7, pAction->conditionFlags, 5);
+        BattleSetSlotConditionTimer(slot, 7, pAction->conditionFlags, BATTLE_CONDITION_TIMER_FIXED_COUNT);
         BattleSetCommandCodeForSlotKindFlag(7, pAction->conditionFlags);
     }
     if (pAction->flags & 0x200) {
@@ -1540,7 +1540,7 @@ void BattleApplyActionRowToSlot(u8 slot, u8 row) {
             if ((pSlot->accessoryEffectFlags7 & 0xF000) == 0) {
                 pSlot->activeEffectFlags7 &= 0xFFF;
                 pSlot->activeEffectFlags7 |= pAction->conditionFlags;
-                BattleSetSlotConditionTimer(slot, 9, pAction->conditionFlags, 5);
+                BattleSetSlotConditionTimer(slot, 9, pAction->conditionFlags, BATTLE_CONDITION_TIMER_FIXED_COUNT);
                 BattleSetCommandCodeForSlotKindFlag(9, pAction->conditionFlags);
             }
         }
@@ -1548,7 +1548,7 @@ void BattleApplyActionRowToSlot(u8 slot, u8 row) {
             if ((pSlot->accessoryEffectFlags7 & 0xF00) == 0) {
                 pSlot->activeEffectFlags7 &= 0xF0FF;
                 pSlot->activeEffectFlags7 |= pAction->conditionFlags;
-                BattleSetSlotConditionTimer(slot, 9, pAction->conditionFlags, 5);
+                BattleSetSlotConditionTimer(slot, 9, pAction->conditionFlags, BATTLE_CONDITION_TIMER_FIXED_COUNT);
                 BattleSetCommandCodeForSlotKindFlag(9, pAction->conditionFlags);
             }
         }
