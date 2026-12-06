@@ -859,6 +859,24 @@ void BattleUploadAndFreeImageResources(void) {
 // the tail sll16/sra16 pair), not in the loops - the five HeapAllocs and sizes, the four failure tails,
 // both div expansions, the sltu nSegs pick, both k-loop store orders and the eight section clears all
 // agree instruction for instruction.
+// ROUND 723 (redo): re-measured the parked body un-parked under the unit preset - 71.57 / 2268 bytes /
+// 567 of retail's 569 insns / frame 0x130 / 802 differing lines, unchanged from round 703, so it is
+// still the best base (same instruction and byte count, retail frame and vars). Three more spellings
+// measured, none better. Its mult count is 5 against retail's 8 (retail recomputes rowStep*(j+1) after
+// each SetPolyGT3 in the first k loop and both products in the second; loop.c turns ours into two
+// strength-reduced givs, the two extra addu rowStep in the j-loop latch).
+//   volatile u16 rowStep: 14.47 / 2320 / 580 and 11 mults. It does break the givs, but it re-loads
+//     rowStep at every use, so the reloads cost far more than the three mults buy. That is not the route
+//     to the missing products.
+//   register s32 texX, register s32 texY, register s32 texZ on the parameters: 71.57 / 2268 / 567,
+//     byte-identical to the parked body - gcc 2.6.0 ignores REG_USERVAR when it allocates here.
+//   copies at entry (s32 texU/texV/texW assigned from texX/texY/texZ before HeapChangeCurrentUser, the
+//     vector loop narrowing and using the copies): 71.57 / 2268 / 567, also byte-identical - gcc
+//     coalesces the copies straight back into the parameters, so retail's entry loads at
+//     0x70BC-0x70C4 remain unreachable from source.
+// The twin lib_gear/main/main func_801E1A14 park (the s32-numSections spelling of this body, 565 / 2260
+// / frame 0x138) reached the same wall from the other side. Residual unchanged: one allocator decision
+// at entry.
 /*
 void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
                    s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
