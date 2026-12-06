@@ -1034,85 +1034,30 @@ s32 WorldMapModeUpdateCameraPath(s32 idx) {
 
 
 
-// best: 92.80%, 576 bytes / 144 insns against retail's 572 / 143 (ONE instruction
-// long). The whole structure is decoded and every relocation is right; what is left
-// is gcc allocation and scheduling:
-// - the three callee-saved roles are permuted: retail nX=s3, nBest=s4, i=s5, this body
-//   rotates them (nBest=s3, i=s4, nX=s5), so the prologue save order, the tail 'move
-//   v0,s5' / 'lw s5,16(sp)' pair and the outer loop's 'slti s5,3' all differ.
-// - 'lui v0,0xfff8' (the 0xFFF80000 mask) is hoisted to the top of the block here and
-//   used as an early t0; retail emits it late and uses it twice.
-// - retail fills the 'beqz' delay slot of the inner 'if (nZ < nBest)' with the
-//   'sw v1,4(s1)'; this body leaves a nop there.
-// - the tail abs: retail is 'subu v0,v0,v1 / bgez v0 / nop / negu v0,v0 / slti'. This
-//   body computes the difference in a fresh v1 and reorg COPIES the slti into the bgez
-//   delay slot, which is the one extra instruction. Writing the tail as two statements
-//   ('nZ = tbl[nLimit] + nBase; nZ -= nDist;') makes it worse: 145 insns / 90.49.
-// Round 476 measured, from the 92.10 body:
-// - the 4th argument to WorldMapBuildPathFrame must be a CONSTANT-derived address,
-//   '(u16 *)(pScratch + 0xA8)': then cse merges its 'lui 0x1f80' with the one already
-//   in s1 and emits the single 'addiu a3,s1,0xA8'. Retail's object shows that same
-//   instruction with a %lo reloc on the D_1F8000A8 symbol, i.e. the linked bytes are
-//   identical. Writing '&D_1F8000A8' costs a whole extra lui/addiu pair (92.10 -> 92.80,
-//   145 -> 144 insns).
-// - the extern for this function had to be fixed to 'u16 *pIn' (the body's type;
-//   Ghidra agrees): with 's16 *' cc1 exits 33 with a conflicting-type error and
-//   diff_func silently scores the stale object at the old percentage.
-// A permuter run is NOT the next step here (below 99); the register rotation is the
-// only handle and it needs a spelling that changes the allocno set.
-// best: 94.16%, 572 bytes / 143 insns = retail's exact size (was 92.80/576/144).
-// Round 489 closed two things and PROVED the rest shut with -da/-dl (recipe: cpp
-// with -DSKIP_ASM, then tools/gcc-2.7.2-psx/cc1 with the unit cc_flags + -O2 -G8
-// -da -dl; read the ';; Function func_80091FF8' section of m.i.lreg/.greg):
-// - the inner-loop store is UNCONDITIONAL in retail - it sits in the beqz delay
-//   slot, i.e. it executes on both paths, so the source had
-//   'nZ = *(s8 *)WorldMapGetTileEntry(...); *(s32 *)(pScratch + 4) = nZ; if (nZ <
-//   nBest) nBest = nZ;'. Keeping the store inside the if left a nop in that slot
-//   and cost the extra instruction (144). Nothing in the function reads
-//   scratch+4, so the unconditional store is safe to write.
-// - the tail's abs needs its own BLOCK-LOCAL ('s32 nDiff;' at the top of the if
-//   block, one expression): then it comes out as retail's
-//   'subu v0,v0,v1 / bgez v0 / nop / negu v0,v0 / slti v0,v0,65'. Writing it into
-//   the function-level nZ put the result in v1 and reorg duplicated the slti into
-//   the bgez delay slot (144 insns).
-// LEFT: the three-way callee-saved rotation (retail nX=s3, nBest=s4, i=s5; this
-// body nBest=s3, i=s4, nX=s5) and nothing else. It is QUOTIENT-CLOSED, not a
-// spelling: -dl gives pseudo 78 (nX) 5 refs / 31 insns = 2*5*4/31 = 1.29, pseudo
-// 80 (nBest) 12 / 56 = 3*12*4/56 = 2.57, pseudo 82 (i) 10 / 86 = 3*10*4/86 = 1.40,
-// and find_reg hands s3,s4,s5 out in ascending regno along the
-// ';; 16 regs to allocate: 81 84 139 76 83 136 80 82 78 75 73 74 127 77 72 110'
-// order, so retail needs nX first (>= 2.57, i.e. live <= 15 insns or 9 refs) where
-// the stream pins it at 31/5. Both the refs term and the live length are fixed by
-// retail's own instructions, which this body already reproduces one for one, so no
-// source spelling reaches the order (declaration order and statement order both
-// measure byte-identical). Do not re-brief this park.
-// Also measured this round: the 'nBest = 0;' statement order (before or after the
-// *pIn store) is byte-identical, try_flags cdk 81.45 / -O3 compile-fails / -G0
-// 92.80 on the old body, so the preset is right.
-// Round 502 re-measured this exact body: 94.16%, 572 bytes / 143 insns = retail's size,
-// 63 differing lines and every one is the s3/s4/s5 rotation. Lever lookups ('regalloc
-// callee-saved swapped rotation', 'do-while block barrier') name a three-way rotation
-// quotient-closed: nX would need 8 refs (3 instructions retail does not have) or a
-// 15-insn live range. Re-parked unchanged.
-// ROUND 583 re-measured the documented body at 94.16% / 572 bytes / 143 insns = retail's exact size; every one of the 63 differing lines is the s3/s4/s5 rotation (retail nX=s3, nBest=s4, i=s5; body nBest=s3, i=s4, nX=s5). Nothing new tried this round beyond confirming the size: the -dl quotients recorded above still read nX 5 refs / 31 insns against nBest 12 / 56, so nX would need 8 refs (3 instructions retail does not have) to overtake - park on the arithmetic. Also checked and NOT applicable: the array-decay alias that moved the sibling WorldMapModeUpdateCameraPath this round (its g_WorldMapCameraRot sites) has no counterpart here - this body's only global addresses are the 0x1F800000 constants and g_WorldMapPathPointHeights, which already live in registers.
-// ROUND 627 re-measured from a clean unpark: 94.16% / 572 bytes / 143 insns = retail's exact
-// size, 63 differing lines, all of them the documented s3/s4/s5 rotation. Two more spellings
-// measured BYTE-IDENTICAL to this body (so the schedule is stable, not one variant of many):
-// the nX and nY statements swapped, and `nBest = 0;` moved below the `*pIn` store. The
-// residual is also not the load/mask detail the instruction diff shows next to the rotation
-// (retail's PathFrame loads into $v1 and D_8009BD44 into $v0 with the 0xFFF80000 lui late in
-// $v0 used twice; this body loads PathFrame into $v0, D_8009BD44 into $v1 and takes the mask
-// in $t0 early) - that is the same hand-out, and the alternative quotients are unreachable:
-// the tie-break puts nBest (12 refs) first and nX (5 refs) last, and nX would need 13 refs to
-// overtake nBest at equal floor_log2, or 31 to cross a step on its own. Park stays.
-// ROUND 663 re-measured 94.16% / 572 bytes / 143 insns and tested the round-660
-// do-while-block-barrier lever on all three groups that could hold nX's def: around the
-// k-loop body 83.94% / 592 / 148 (the barrier gives the 0x80000 constant its own allocno,
-// so the frame grows 72->80 and 0x8 lands in s6), around the j-loop body 84.78% / 592 / 148
-// (same constant hoist), and around the break-if 82.09% / 536 / 134 (the wrapped `break`
-// becomes a jump out of the do-while and the loop loses its exit test, i.e. wrong code).
-// So the barrier route is closed here too: this body is already instruction-identical to
-// retail apart from the s3/s4/s5 names, and every barrier placement perturbs it. Park stays.
+// best: 98.57%, 572 bytes / 143 insns = retail's exact size, 5 differing lines. ROUND 725
+// CLOSED THE THREE-WAY CALLEE-SAVED ROTATION that rounds 476-663 parked as quotient-closed:
+// the losing allocno (nX, which needs +3 refs to cross its floor_log2 step) buys them from a
+// TWO-STATEMENT MASK SPLIT WITH BOTH MASKS APPLIED AFTER BOTH SUMS -
+//   nX = g_WorldMapCameraTarget + ((g_WorldMapPathFrame - 0x180) << 12);
+//   nY = g_WorldMapCameraTargetZ - ((D_8009BD44 + 0x180) << 12);
+//   nX &= 0xFFF80000;
+//   nY &= 0xFFF80000;
+// 94.16 -> 98.57%, 63 -> 5 differing lines, same 572/143, retail's nX=s3 / nBest=s4 / i=s5.
+// Applying only nX's mask in its own statement is the intermediate step (43 lines).
+// The outer loop is a `while (i < 3)` with `i++; pIn++; pTrack++; pOfs++;` at the bottom; a
+// `for (i = 0; i < 3; i++)` latch puts the i++ last instead of first and displaces three
+// instructions (43 -> 5 lines).
+// LEFT: ONE instruction displaced - retail's `move s4,zero` (the loop head's nBest = 0) sits
+// after the WorldMapBuildPathFrame address setup and before the `*pIn` load; this body hoists
+// it to the block top. Moving `nBest = 0;` below the `*pIn` store is byte-identical (re-measured
+// this round). The other 2 differing lines, `addiu a3,s1,168` against retail's `addiu a3,s1,0`
+// + R_MIPS_LO16 D_1F8000A8, link to the same bytes.
+// History, do not re-try: the -da/-dl quotient arithmetic on the OLD body (nX 5 refs / 31 insns
+// vs nBest 12 / 56 and i 10 / 86) is what made this look closed - the pseudo set was the
+// problem, not the numbers. The do-while barrier was measured worse in all three placements
+// (83.94 / 84.78 / 82.09) and try_flags gave cdk 81.45, -O3 compile-fails, -G0 92.80 on the old
+// body, so the preset is right.
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_80091FF8);
 /*
 s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs) {
     s32 *pTrack;
@@ -1134,12 +1079,15 @@ s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs) {
     *(u16 *)0x1F8000AC = a;
     pScratch = (u8 *)0x1F800000;
     pTrack = g_WorldMapPathPointHeights;
-    for (i = 0; i < 3; i++) {
+    i = 0;
+    while (i < 3) {
         nBest = 0;
         *(u16 *)(pScratch + 0xA8) = *pIn;
         WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, *pTrack - (g_WorldMapProjectionDistance / 2 << 12), (u16 *)(pScratch + 0xA8));
-        nX = (g_WorldMapCameraTarget + ((g_WorldMapPathFrame - 0x180) << 12)) & 0xFFF80000;
-        nY = (g_WorldMapCameraTargetZ - ((D_8009BD44 + 0x180) << 12)) & 0xFFF80000;
+        nX = g_WorldMapCameraTarget + ((g_WorldMapPathFrame - 0x180) << 12);
+        nY = g_WorldMapCameraTargetZ - ((D_8009BD44 + 0x180) << 12);
+        nX &= 0xFFF80000;
+        nY &= 0xFFF80000;
         *(s32 *)(pScratch + 8) = nY;
         for (j = 0; j < 6; j++) {
             *(s32 *)pScratch = nX;
@@ -1157,6 +1105,7 @@ s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs) {
         if (*(s16 *)pOfs + nBase + 0x50 < (nBest << 3)) {
             break;
         }
+        i++;
         pIn++;
         pTrack++;
         pOfs++;
@@ -1173,8 +1122,9 @@ s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs) {
         }
     }
     return i;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_80091FF8);
+}
+*/
+
 
 
 
