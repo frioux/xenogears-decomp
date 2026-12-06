@@ -571,17 +571,26 @@ void FieldSetGearModelAnimationForActor(int, int, FieldActor*);
 // hand-out. One instruction (the nop in the lhu load-delay slot) is what makes 912 != 908, so nothing on
 // this body can link short of the whole map.
 // ROUND 690 (park lane): re-measured 96.68% / 912 / 228 (retail 908 / 227) - unchanged; lever.py's own entry (a-global-allocno-priority-is, ROUND 643 paragraph) says a rotation whose closing needs the reference the arg copy itself introduces is CLOSED, so no block shapes re-measured. No permuter run (below the 99% gate).\n
-// ROUND 733 (park lane): re-measured 96.68% / 912 / 228 (retail 908 / 227), unchanged. Two things measured new:
-//   - the entry element address's INDEX-FIRST spelling `pFieldActor = g_PlayerActorIndex + g_FieldActors;`
-//     (lever b-pointer-plus-index) is BYTE-IDENTICAL, so that lever does not reach a POINTER GLOBAL: cc1's
-//     pointer_int_sum re-canonicalises `int + ptr` to base-first exactly as for `&p[ i ]`. The entry
-//     `addu v0,v0,v1` row stays downstream of the hand-out.
-//   - the cc1 banner in build/src/field/main/misc11.c.s lists the arguments: NO -fschedule-insns and no
-//     -fschedule-insns2, so instruction order here is cc1's own emission (plus reorg for branch delay slots),
-//     and the position of the call's arg copy relative to the two dead stores is not a scheduling artifact that
-//     a source order could expose. Retail's `move a0,s7` in the lhu slot is that same copy pulled up by aspsx.
-// The residual stands as ROUND 643 named it (one fact, not two), so no block shapes were re-measured and there
-// is no permuter run (below the 99% gate).
+// ROUND 733 (park lane): 96.68 -> 98.93% / 912 bytes / 228 insns (retail 908 / 227), 59 -> 45 differing lines.
+// THE WIN: the entry element address was the one row that was NOT downstream of the hand-out, and the CAST-SUM
+// spelling closes it - `pFieldActor = (FieldActor*)(g_PlayerActorIndex * sizeof(FieldActor) + (s32)g_FieldActors);`
+// gives retail's index-first `addu v0,v0,v1`, exactly as levers.md's round-574 addendum measured for the same global
+// in field/scripts/virtual_machine. The plain subscript AND the `g_PlayerActorIndex + g_FieldActors` form are both
+// byte-identical base-first (`addu v1,v1,v0`), because pointer_int_sum re-canonicalises `int + ptr`; the `(s32)` cast
+// is what makes the sum an INTEGER add, which cc1 keeps in source order. `sizeof(FieldActor)` is 0x5C (the multiply
+// chain sll/addu/sll/subu/sll is unchanged).
+// Also measured: the cc1 banner in build/src/field/main/misc11.c.s lists NO -fschedule-insns/-fschedule-insns2, so
+// instruction order is cc1's own emission (plus reorg for branch delay slots) and the position of the call's arg copy
+// relative to the two dead stores is not a scheduling artifact a source order could expose - retail's `move a0,s7` in
+// the lhu slot is that same copy pulled up by aspsx.
+// WHAT IS LEFT is the single fact ROUND 643 named, now the ONLY family of rows: pSpriteData takes $s3 (4th free saved)
+// where retail has $s7 (last), and arg1/arg0/curX/curZ rotate up one ($s4/$s5/$s6/$s7 vs retail $s3/$s4/$s5/$s6),
+// which also produces the `sh`-block `addu s0,s0,s5`-vs-`s4` mirror, the `nop` instead of retail's `move a0,s7` in the
+// lhu load-delay slot plus its `sw zero,24(a0)`, the prologue's save order and every branch offset: 912 != 908, one
+// instruction, and nothing on this body links short of the whole map. The allocno arithmetic is unchanged (ours 5 refs
+// -> floor_log2*refs/live 0.104 against arg1's 0.055; retail's 3 refs give 0.031, i.e. the arg copy that spares the
+// store's own reference IS the store-through-$a0 shape), so this needs the reference the store shape would remove.
+// Below the 99% gate, so no permuter run.
 /*
 s32 func_80092894(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     FieldActor* pFieldActor;
@@ -599,7 +608,7 @@ s32 func_80092894(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     s32 curZ;
 
     g_FieldControl.isRandomEncountersEnabled = -1;
-    pFieldActor = &g_FieldActors[g_PlayerActorIndex];
+    pFieldActor = (FieldActor*)(g_PlayerActorIndex * sizeof(FieldActor) + (s32)g_FieldActors);
     pActorData = pFieldActor->pActorData;
     pSpriteData = pFieldActor->pSpriteData;
     pActorData->flags |= 0x38;
@@ -680,6 +689,8 @@ walk:
     goto arrived;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc11", func_80092894);
+
+
 
 
 
