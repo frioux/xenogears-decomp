@@ -234,6 +234,13 @@ void SpriteEnsureDirTransforms(SpriteData* pSpriteData) {
 //   at 92.64 (round 5xx). One further instruction is unlocalised.
 //   Everything else (rounds 415/430/491/530/539/630 measurements, the arms, the five hand-packed ORs, the
 //   signed /0x1000 divisions) is unchanged and exhaustive - do not redo those.
+// ROUND 717: un-parked and re-measured 93.04% / 1440 bytes / 360 insns (reproducible), then measured the round-684
+//   UNTESTED IDEA, which does NOT fire - do not redo it: declaring the six 4-apart candidates as ONE-ELEMENT ARRAYS
+//   (`u8* pFrames[1];` ... used as `pFrames[0]`) gives a BYTE-IDENTICAL object (1440 / 360 / 317 differing lines,
+//   frame 0x78 vars=64), because gcc-2.7.2 folds `T x[1]` back to the scalar at -O2, so the decl never becomes an
+//   addressable expand-time slot. Combined with the two measured alternatives (volatile: frame exact but 82.53;
+//   one 6-field struct: offsets exact but 77.09) the 'addressable but not volatile' slot kind is not reachable from
+//   source in this compiler, so the 0x78-vs-0x68 frame and the whole s-register mirror stay.
 /*
 void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimPackage) {
     u32 i;
@@ -395,6 +402,7 @@ void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimP
     pSpriteData->field_0x40 = (pSpriteData->field_0x40 & ~0xFC) | ((i & 0x3F) << 2);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001D53C);
+
 
 
 
@@ -878,6 +886,19 @@ extern u8 g_GfxSpritesUseBaseMatrix;
 //    our pMat is born in the prologue (live range about the whole body, so it ranks last) where
 //    retail's is born mid-block; every mid-block spelling measures 86.0-86.2 because cse then folds
 //    the address into the three t[] READS as well.
+// PARK 91.05% (332 bytes; retail 336, 83 vs 84 insns, so 4 bytes / one instruction short). Round 717 un-parked and
+//   re-measured 91.05 / 332 / 83 (reproducible), then measured two NEW spellings, both worse - do not redo:
+//   - yOffset before xOffset (which IS retail's order: lb 0x3D before lb 0x3C, mult s3 before mult s2): 90.89 /
+//     332 / 83. The mirror does not move, so the order can only cost.
+//   - the pMat local removed entirely (ApplyMatrix(&g_GfxBaseMatrix, ...) and g_GfxBaseMatrix.t[n] at the three
+//     reads): 86.18 / 332 / 83, byte-identical to the mid-block-birth figure round 170 recorded, because gcc then
+//     re-forms lui/addiu at all THREE post-call reads. So 'direct global' and 'local born mid-block' are the same
+//     shape, and the 91.05 body is the ONLY spelling that keeps one register across the ApplyMatrix call.
+//   Residual, unchanged and named: pMat is born in the prologue (s3, live the whole body) where retail forms
+//   lui/addiu mid-block into s1, and gcc folds the pBase+0xC pseudo into the three store displacements
+//   (0x20/0x24/0x28(a1)) with its addiu dropped into the second load-delay slot - that dropped addiu IS retail's
+//   nop, i.e. the whole 4-byte deficit. Both are consequences of the birth point, and every late-birth spelling
+//   (including the array asm-label alias, round 170) rematerialises instead of keeping the register.
 /*
 void func_8001E148(SpriteData* pSpriteData) {
     MATRIX* pMat = &g_GfxBaseMatrix;
@@ -917,6 +938,7 @@ void func_8001E148(SpriteData* pSpriteData) {
     SetTransMatrix(pMatrix);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001E148);
+
 
 
 
