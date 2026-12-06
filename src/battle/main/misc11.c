@@ -1094,12 +1094,33 @@ void BattleSetActorFlag34(u8 index) {
 // rows, 95.96) - gcc copy-propagates the single-use copy away, so residual (i)'s missing
 // 'move s1,s0' cannot be bought that way; the only shape that emits retail's copy is the
 // in-body 'slot = i; i++;' form, which puts the addiu before the call (round 690).
+// Round 732: 95.96 -> 96.06% / 1224 bytes / 306 insns (retail's exact .size and count), 80 -> 74 differing lines, from TWO source-shape edits:
+//   (a) case 2's 'ret = 0;' moved AFTER the BattleQueueOneActorCommand call (retail's 'move s4,zero'
+//       sits just before that jal and its 'move a0,s1' after the bnez): 95.96 -> 96.02, 80 -> 76 lines.
+//       Case 1's identical edit was round 690's win, so 'ret = 0;' last-in-arm is this function's idiom.
+//   (b) THE FILL VALUE IS ITS OWN LOCAL ASSIGNED BEFORE THE for STATEMENT: 'blank = 0xFF;' then
+//       'for (i = 0xA; i >= 0; i--) buf[i] = blank;' gives retail's preheader order ('li v1,0xff'
+//       BEFORE 'li s0,0xa'), where the inline 'buf[i] = 0xFF;' emits the counter's constant first.
+//       96.02 -> 96.06, 76 -> 74 lines, and that hunk is now instruction-identical.
+// MEASURED DEAD this round, do not repeat: case 2's D_800CCD38 slot offset in its own local
+// ('slot = arg0 * 0x170;', the per-use-local lever) is 92.17% / 74 lines - it hoists the 0x170 product
+// and the D_800CCD38 load ABOVE the row-values load, where retail loads the row value first; and the
+// same PLUS a separate 'row = info[1] + 0x16;' for the row index is 95.45% / 64 lines, which reorders
+// the 0x5F0/0x170 products to retail's registers ($a0/$v1) but still emits them before the 'lbu 17(sp)'.
+// A 3-minute permuter run on this body is PERMUTER_BETTER base=1431 best=1246 and the only edit is
+// 'new_var = pBuf++; *new_var = i;', i.e. the store split that earlier rounds measured byte-identical - no lead.
+// Residual, all allocator hand-outs, unchanged in kind: the pair-scan trio (retail i=s0 slot=s1 pBuf=s2 with
+// a 'move s1,s0' copy; this body i=s0 pBuf=s1 and the store reads i), the random-target trio rotation,
+// BattleRollActorActionCondition's base/offset in $a2/$v0 (retail $v0/$a2), case 1's post-call mask base
+// in $a1 against retail's $a0, and case 2's row index in callee-saved $s0 where retail keeps it in $v0.
+// Left a stub: 96.06 with retail's exact 306 instructions, so every remaining row is a register name.
 /*
 void func_80080C94(u8 arg0) {
     u8 info[8];
     u8 buf[0xB];
     u8 *pBuf;
     u8 *pQueue;
+    u8 blank;
     u8 cost;
     u8 ret = 1;
     s32 idx;
@@ -1110,8 +1131,9 @@ void func_80080C94(u8 arg0) {
     u16 mask;
 
     BattleUpdateFrame();
+    blank = 0xFF;
     for (i = 0xA; i >= 0; i--) {
-        buf[i] = 0xFF;
+        buf[i] = blank;
     }
     g_BattleCommandQueue[0x2EA] = 1;
     g_BattleCommandQueue[0x2DE] = 0;
@@ -1172,8 +1194,8 @@ void func_80080C94(u8 arg0) {
         if (*(u16 *)(D_800CCD38 + i) >= cost) {
             *(u16 *)(D_800CCD38 + i) -= cost;
             g_BattleCommandQueue[0x2E6] = info[1];
-            ret = 0;
             BattleQueueOneActorCommand(arg0);
+            ret = 0;
         }
         break;
     case 4:
@@ -1197,6 +1219,8 @@ void func_80080C94(u8 arg0) {
     D_800C204C = 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_80080C94);
+
+
 
 
 
