@@ -1532,6 +1532,23 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B2F0);
  * rows. Preset screen re-run on this exact body: gcc-2.7.2-cdk-psx 95.67,
  * `--opt -O3` 82.52 (2.6.0-psx does not compile this unit). No new direction
  * found; the family stays closed.
+ *
+ * ROUND 718 (family-leader lane, this clone) re-measured the body below LIVE:
+ * 97.47 / 736 bytes / 184 insns, the same eight differing lines in the same three
+ * rows, so the park is accurate and not a stale object. Two new negative results:
+ *  - the found-block's size constant shared with the else arm (a `u32 nSectorWords =
+ *    CD_SECTOR_SIZE / 4;` set before `pLoc = &g_ArchiveSectorLocation;` and passed to
+ *    both CdGetSector calls) compiles BYTE-IDENTICALLY: 97.47 / 736 / 184. gcc
+ *    rematerialises the constant per use, so `li a1,0x200` stays in the found block
+ *    and still wins the beq slot - row 2 is not reachable by sharing the constant.
+ *  - a cleaner spelling of the double negation, `u32 nWritePointer;
+ *    nWritePointer = *(volatile u32*)&g_ArchiveStreamWritePointer;` followed by
+ *    `CdGetSector((u8*)(entryIndex * CD_SECTOR_SIZE + nWritePointer), CD_SECTOR_SIZE
+ *    / 4)` measures the same 97.47 / 736 / 184, so it is a drop-in for the body below
+ *    whenever this is un-parked again (the plain non-volatile read without it is the
+ *    already-recorded 96.81 / 740 / 185 row); permute.sh still refuses the body
+ *    ('conversion to non-scalar type requested'), so the family cannot be permuted.
+ * Rows 1 and 2 remain the two scheduler ceilings named above: FAMILY STAYS CLOSED.
  */
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B5D0);
