@@ -516,7 +516,6 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E78C8);
 // folds back byte-identically; the preset is not the cause (2.7.2 80.35,
 // 2.7.2-cdk 79.11); one uv-style local shared by the loop and all six switch arms
 // rotates the whole plan (78.99 / 936).
-// Parked: 88.39% / 900 bytes / 225 insns (retail 904 / 226), one instruction short\n
 /*
 void func_801E78C8(s32 index) {
     RECT* pTextureRect;
