@@ -81,7 +81,9 @@ typedef struct {
     // No code in the program reads or writes these six bytes. The battle copy of this
     // record (BattleTableEntry, include/battle/actor.h) names them blockFlags, unk36 and
     // element.
-    /* 0x34 */ u8 unk34[0x6];
+    /* 0x34 */ u16 blockFlags;
+    /* 0x36 */ u16 unk36;
+    /* 0x38 */ u16 element;
     // The per-action counter the battle slot keeps at this same offset (it is incremented
     // and clamped at 0xFDE8 by BattleResolveSlotActionState) and copies into the character
     // record after the battle, see func_8009BE0C.
@@ -120,10 +122,13 @@ typedef struct {
     /* 0x5F */ u_char evadePercentage;
     // The battle copy of this record names this byte conditionChance and the one after it
     // padding (BattleTableEntry); nothing here reads or writes either.
-    /* 0x60 */ undefined16 unk60;
+    /* 0x60 */ u8 conditionChance;
+    /* 0x61 */ u8 pad61;
     /* 0x62 */ u_char level;
     /* 0x63 */ undefined8 unk63; // drawn as a 3-digit number beside the level digits into the same g_Menu->digits[6..8] slots (green in the member change menu), see MenuSetCharacterLevelDigits; nothing in the program writes it
-    /* 0x64 */ undefined8 unk64[0x6];
+    // No code in the program reads or writes these six bytes; the battle copy of this
+    // record pads them too (BattleTableEntry.pad64).
+    /* 0x64 */ u8 pad64[0x6];
     /* 0x6A */ undefined8 weaponId[0x5];
     /* 0x6F */ undefined8 extraWeaponIds[0x5]; // Billy's four guns are summed, so all four slots are weapons
     /* 0x74 */ undefined8 accessorySlots[0x3];
