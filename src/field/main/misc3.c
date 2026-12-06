@@ -1338,12 +1338,42 @@ extern s32 D_800AFC4C;
 // RIP: do not restore the three-symbol spelling; it is 82.96 by measurement.
 // The .rodata const has to be commented out while FieldLoad is a stub (see above),
 // so restoring it is the first step of any unpark.
+// ROUND 729 (un-parked, measured, re-parked): 84.63% / 3476 bytes / 869 insns against retail's 3484 / 871 - a NEW best over round 720's 84.20, differing lines 854 -> 840.
+// The one change: the model-file site now allocates into a LOCAL and assigns the
+// global from it (pModelFile = HeapAlloc(size,0); g_FieldModelFile = pModelFile;
+// FieldLZSSDecompress(size, src, pModelFile);) instead of reading g_FieldModelFile
+// back out of memory as the third argument, and the resolve loop then walks
+// pModelFile while its bound still reads the global. Retail holds the ADDRESS of
+// g_FieldModelFile in s0 (lui/addiu s0 before the jal, then sw v0,0(s0) and, after
+// it, lw s2,0(s0) for the loop base plus a fresh lui/lw of the global for the
+// bound) - the local form is the closest C gets without an address local.
+// PRESET RE-SCREEN (the '$at'/G0 lead): -G0 measures 84.2, i.e. the SAME body and
+// score as -G8, so the gp-vs-absolute wall is not this function's problem; an
+// already-matched neighbour (FieldLZSSDecompress) stays 100.0 under -G0. Default
+// stays. (Round 558's 2.6.0 = 80.39 and cdk = 74.37 still stand.)
+// STILL 2 INSTRUCTIONS SHORT, and they are exactly the $s5 save/restore pair: the
+// frame is 0x98 against retail's 0xA0 and we save s0-s4 against retail's s0-s5.
+// Census of this round (all from the two .s files): the spawn loop uses five
+// callee-saved values on BOTH sides - retail s0=pModel s1=temp s2=i*0x5C s4=i
+// s5=pSpawn, ours s0=pModel s1=temp s2=i*0x5C s3=i s4=pSpawn - so the 6th allocno
+// is not in the spawn loop; the zero-loop shape is identical too (retail
+// s0=count*23 as both the HeapAlloc arg via sll a0,s0,2 and the loop bound, ours
+// s0=count*23 for the arg plus a move a1,s0 copy for the bound - the round-691
+// 'one word-count local' retry is still measured worse, do not redo it).
+// NEW FACT for the next lane: retail's tail derives &g_FieldActors as
+// 'addiu s1,a1,0x250' off the g_CameraAt2 base register it just formed for the
+// three g_CameraAt2 stores, i.e. in the original source g_FieldActors sat 0x250
+// past g_CameraAt2 in ONE declared object. That is the only remaining place where
+// retail has an address in an s-register that our C cannot express with two
+// separate extern scalars.
+// The .rodata const has to be commented out while FieldLoad is a stub (see above),
+// so restoring it is the first step of any unpark.
 /*
 void FieldLoad(void) {
     FieldActor* pActor;
     FieldActorModelData* pModel;
     ModelPart* pModelPart;
-    ActorFile* pFile;
+    u8* pModelFile;
     FieldWalkmesh* pWalk;
     u16* pSpawn;
     s32* pOffsets;
@@ -1404,10 +1434,11 @@ void FieldLoad(void) {
     HeapFree(pClutData);
 
     size = STAGED_FILE->modelDataSize + 0x10;
-    g_FieldModelFile = HeapAlloc(size, 0);
-    FieldLZSSDecompress((void*)size, (u8*)g_GameStagedFileBuffer + STAGED_FILE->modelDataOffset, g_FieldModelFile);
+    pModelFile = HeapAlloc(size, 0);
+    g_FieldModelFile = pModelFile;
+    FieldLZSSDecompress((void*)size, (u8*)g_GameStagedFileBuffer + STAGED_FILE->modelDataOffset, pModelFile);
     for (i = 0; i < *(s32*)g_FieldModelFile; i++) {
-        ModelResolvePointers((ModelFileHeader*)((u8*)g_FieldModelFile + ((s32*)g_FieldModelFile)[i + 1]));
+        ModelResolvePointers((ModelFileHeader*)(pModelFile + ((s32*)pModelFile)[i + 1]));
     }
 
     FieldLZSSDecompress((void*)(STAGED_FILE->unk3Size + 0x10),
@@ -1600,6 +1631,8 @@ void FieldLoad(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc3", FieldLoad);
+
+
 
 
 
