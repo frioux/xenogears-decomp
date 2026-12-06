@@ -1571,6 +1571,9 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
 // / `0x6d8` / `0x1dd` - interleaved between the ViewRotationZ lh and its sll); cases 7->10 are already retail's merge
 // (survivor is the last-emitted copy, i.e. case 10's). Closing those 3 copies is the whole 17-insn gap and would give
 // retail's 418 insns / 1672 bytes.
+// Round 720: NEW LEVER - the arm-head store group of the five rotation arms (cases 1/5/7/9/10: command/state/unk5C, plus case 5's shakeAmount) is written through volatile casts, and that is what pins it to the arm top in source order. sched2 had sunk that group below the camera stores (and case 1's below the ViewRotationY lh), which misaligned every arm-head diff row. 83.15 -> 88.88 percent / 1616 bytes / 404 insns (retail 1672 / 418), differing lines 312 -> 299. Kept as best percent.
+// Barrier variants measured on top of the volatile heads, all rejected on percent but informative: a do-while after the volatile Z-rotation store pins retail's Z-store-above-unk50/38 position (84.87 / 1624 / 406); adding one after the unk3C store in cases 1, 5 AND 9 gives 83.95 / 1680 / 420 insns and 273 differing lines, the best STRUCTURE seen (2 instructions over retail, case 1's whole angle block within one delay slot and the store positions) - percentage and structure still trade on this function. Volatile READS of the two angle globals (to pin the unk50/unk38 pair above the lh) is dead: 77.96 / 1796 / 449.
+// Remaining residual on this body: case 1's angle block - retail keeps the unk50/unk38 pair above the ViewRotationY lh, the CameraHeight store in the Z lh delay slot and the nop in the Y lh slot; this build hoists the pair below the lh, CameraHeight above the Z lh and the nop into the Z slot - and the angle tail is still ONE shared copy where retail owes three (cases 1/5/9).
 /*
 s32 func_800828DC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -1588,9 +1591,9 @@ s32 func_800828DC(s32 index) {
         pSlot->unk58 = pSlot->unk40;
         break;
     case 1:
-        pSlot->command = 0;
-        pSlot->state = 0;
-        pSlot->unk5C = 0x3E0000;
+        *(volatile s16 *)&pSlot->command = 0;
+        *(volatile s16 *)&pSlot->state = 0;
+        *(volatile s32 *)&pSlot->unk5C = 0x3E0000;
         g_WorldMapCameraRot = -0x20;
         *(volatile s16 *)&g_WorldMapViewRotationY = 0xD70;
         *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
@@ -1618,10 +1621,10 @@ s32 func_800828DC(s32 index) {
         pSlot->state = 4;
         break;
     case 5:
-        pSlot->state = 5;
-        pSlot->shakeAmount = 0x1000;
-        pSlot->command = 0;
-        pSlot->unk5C = 0x320000;
+        *(volatile s16 *)&pSlot->state = 5;
+        *(volatile s32 *)&pSlot->shakeAmount = 0x1000;
+        *(volatile s16 *)&pSlot->command = 0;
+        *(volatile s32 *)&pSlot->unk5C = 0x320000;
         g_WorldMapCameraRot = 0x40;
         *(volatile s16 *)&g_WorldMapViewRotationY = 0xD40;
         *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
@@ -1644,9 +1647,9 @@ s32 func_800828DC(s32 index) {
         pSlot->state = 6;
         break;
     case 7:
-        pSlot->state = 7;
-        pSlot->command = 0;
-        pSlot->unk5C = 0x100000;
+        *(volatile s16 *)&pSlot->state = 7;
+        *(volatile s16 *)&pSlot->command = 0;
+        *(volatile s32 *)&pSlot->unk5C = 0x100000;
         g_WorldMapCameraRot = -0x90;
         *(volatile s16 *)&g_WorldMapViewRotationY = -0x510;
         *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
@@ -1669,9 +1672,9 @@ s32 func_800828DC(s32 index) {
         pSlot->state = 8;
         break;
     case 9:
-        pSlot->state = 9;
-        pSlot->command = 0;
-        pSlot->unk5C = 0x320000;
+        *(volatile s16 *)&pSlot->state = 9;
+        *(volatile s16 *)&pSlot->command = 0;
+        *(volatile s32 *)&pSlot->unk5C = 0x320000;
         g_WorldMapCameraRot = -0x160;
         *(volatile s16 *)&g_WorldMapViewRotationY = 0xDE0;
         *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
@@ -1690,9 +1693,9 @@ s32 func_800828DC(s32 index) {
         pSlot->pos.z = 0x06D8A000;
         break;
     case 10:
-        pSlot->state = 10;
-        pSlot->command = 0;
-        pSlot->unk5C = 0x290000;
+        *(volatile s16 *)&pSlot->state = 10;
+        *(volatile s16 *)&pSlot->command = 0;
+        *(volatile s32 *)&pSlot->unk5C = 0x290000;
         g_WorldMapCameraRot = -0x1A0;
         *(volatile s16 *)&g_WorldMapViewRotationY = 0x160;
         *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
@@ -1774,6 +1777,8 @@ s32 func_800828DC(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800828DC);
+
+
 
 
 
