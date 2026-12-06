@@ -235,6 +235,13 @@ u8 g_MenuSavedMainMenuChoice;
 //    instead. Adding candidates cannot force the spill; only making &outBuf NOT a single cross-call pseudo would, and
 //    (u8*)outBuf / (u8*)&outBuf[0] / a pOut local are one rtx (measured byte-identical, rounds 630/647/671). So the
 //    gap is not source-reachable from this direction: it needs 5 saved values in retail's 4-save frame. Do not re-try.
+// ROUND 717 (park lane): unparked and re-measured 91.57%, 404 bytes, 101 insns (retail 412 / 103) - unchanged, re-parked,
+//    and the notes are accurate (nothing here is a stale number). The residual now has a REPO-LEVEL lever, measured the hard
+//    way on another unit: tools/rounds/levers.md 'a-frame-address-in-both-a-call-argument-and-a-copy-base-wins-a-callee-saved-
+//    register-over-a-real-value' (round 709, menu/main/misc3 func_801CB184) proves on gcc 2.6.0 what this park proved on
+//    2.7.2 - &outBuf is ONE cross-call allocno whose priority beats a real value, retail's double remat is reload's
+//    frame-address equivalence, and no spelling of the same expression (`outBuf`, `(u8*)outBuf`, `&outBuf[0]`, a pOut local)
+//    changes it. So this is a two-toolchain mechanism, not a unit quirk: do not spend another lane on the register shape.
 /*
 void func_8001B970(void) {
     u8 inBuf[0x14];
