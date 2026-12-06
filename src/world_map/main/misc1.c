@@ -1461,6 +1461,19 @@ extern u8 g_WorldMapQuadPrims[];
 // 2.6.0 fold it away, re-measured this round) and leaves the store groups in source order. cdk is the
 // former only, and switching the unit to it puts WorldMapInitGfxEnv at 65.09 and three more matched
 // neighbours below 100, so this is a unit-split decision for the orchestrator, not a source spelling.
+// ROUND 720 (redo lane): re-measured this body after a real unpark - it compiled, and the number is
+// not stale: 26.13%, 424 vs retail's 272 bytes, 106 vs 68 insns, as in rounds 399/412/426/551/596/
+// 636/660/678/699. twin_for: no twin. m2c_draft: byte-identical all-symbolic shape to the round-678
+// check (it types the forty stores D_8009D198.unkNN and folds the same way). Only 2.6.0, 2.7.2 and
+// 2.7.2-cdk are installed (no 2.8.1), so round 699's four-cell compiler matrix is the complete
+// search space. One symptom to add to that matrix: retail's LAST store (sb $a1,0xFF($v0)) sits in
+// the jr delay slot and the fold loses that too - the compile ends nop.
+// Verdict closed on every axis: retail needs a cc1 that keeps a constant base in a register (cdk
+// only) AND leaves the store groups in source order (2.7.2 only). cdk -fno-schedule-insns gets
+// both (round 699), so the remaining route is a unit split for the orchestrator, not a source
+// spelling: cdk puts WorldMapInitGfxEnv at 65.09, WorldMapFreeAreaResources 95.10,
+// WorldMapDecompressMapTables 97.53, func_800737EC 82.37, and cannot compile misc1.c as it stands
+// (mixed declarations elsewhere in the file, cc1 exit 33).
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800736DC);
 /*
 void func_800736DC(void) {
@@ -1517,6 +1530,8 @@ void func_800736DC(void) {
     p[0xFF] = 0x38;
 }
 */
+
+
 
 
 
