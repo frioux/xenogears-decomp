@@ -12383,3 +12383,10 @@ try: frame stack prologue spill local struct size tail
 
 - id: j-a-frame-8-short-with-every-save-shifted-is-the-local-struct-s-own-tail | keywords: frame, local, struct, size, tail, saves, prologue, stack, short
   **WHEN THE COMPILE'S FRAME IS 8 BYTES SHORT OF RETAIL'S, EVERY SAVED-REGISTER OFFSET IS SHIFTED BY 8 AND EVERY LOCAL OFFSET (struct member, `RECT`, outgoing args) MATCHES, THE FUNCTION'S LOCAL STRUCT IS 8 BYTES BIGGER IN RETAIL: the gap sits between the struct's last member and the saves, so the fix is a never-read tail member, not an args-area hunt** (round 726, movie/main/misc2 func_80076488: `MovieRenderLocals` was declared 0x2A0 with `moveRect` at 0x298, and one `u8 unk2A0[0x8]` tail gave retail's exact 0x308 frame, ra at 0x304 and every save offset equal; 96.80 -> 96.88%). Grep the type first - growing a shared local type changes its other functions' frames; here it had exactly one user.
+
+## appendix: -G0 does not change an extern global's address, round 729
+
+symptoms: preset, G0, at, absolute, lui, gp, absolute-symbol
+try: preset g0 at absolute
+- id: o-g0-is-a-no-op-for-extern-globals | keywords: preset, g0, gp, absolute, extern, at, symbol, dollar-at
+  **A BODY WHOSE RETAIL USES `lui`-FORMED ABSOLUTE SYMBOLS (OR `$at`) IS NOT EVIDENCE FOR `-G0`: `-G` only decides the addressing of data the COMPILER DEFINES, so an `extern` global gets the same `lui %hi / sw %lo` macro in both modes and a `--gp -G0` re-score reproduces the `-G8` score exactly** (round 729, field/main/misc3 FieldLoad, Default = gcc-2.7.2-psx `-O2 -G8`: 84.2 under both, with the already-matched neighbour FieldLZSSDecompress at 100.0 under `-G0` and FieldResetState failing to compile under it). So run `try_flags.sh <unit> <Func> --gp -G0` once when a park note blames `$at` and expect it to be free of effect unless the function touches a small global DEFINED in the same unit; the residual then belongs to the relocation-spelling class (see the struct/typed-spelling heading), not to the preset.
