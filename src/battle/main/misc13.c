@@ -497,6 +497,26 @@ extern s32 BattleUpdateFrame(void);
 //    stores at pSlot + i*0x170 + 0x8E84 / +0x8E88 / +0x8F14 / +0x8F3C ARE entriesBase[i].hp / .unk4 /
 //    .unk90 / .unkB8 (pSlot = g_BattleCommandRows - 0x138, rows + 0x8D4C = entriesBase), so pSlot must
 //    keep walking: 'pSlot + K' without the i*0x170 term would be loop-invariant and wrong.
+// PARKED 91.98% (1180 bytes / 295 insns; retail 1196 / 299 - 4 SHORT). Round 705 redo lane: un-parked, re-measured
+//   the round-694 body at 91.98 / 1180 / 295, unchanged - the note's number is live, not stale.
+//   RE-DERIVED this round from the .s rather than trusting the note, and the note's own insn count is right
+//   (the file's 311 instruction lines minus the 12 jtbl .word entries = retail's 299; .text 0x15B28..0x15FD4).
+//   THE FOUR MISSING INSTRUCTIONS, confirmed as the note states, both pure CSE/allocation facts:
+//   1. CASE 10 (.L800859CC) IS 3 SHORT: retail does lhu v1,0(s6)[+0x90] / lhu v0,0(s3)[row] / subu / blez /
+//      lhu v0,0(s3) RELOAD / nop / subu / sh - the row load is repeated after the branch, and the first copy is
+//      destroyed by the in-place subu. This body keeps the row in one register (lhu a0,0(s6) / lhu v1,0(s3)), so
+//      gcc never re-issues it. NOT reachable by respelling the store: the note's pSlot spelling buys the reload
+//      but the store address then costs 3 insns more than retail's 'lui at,1 / addu at,s4,at / sh' (s4 = the
+//      walking pRec+i*0x170, which the four far stores share) - net zero and a lower fuzzy score (91.54).
+//   2. THE 0x8000 EARLY-OUT RMW IS 1 SHORT: retail 'la a0,<flag>' then lhu/or/j/sh through a0; this body gets
+//      lui v1 + lhu v1,0(v1) and lui at + sh v1,0(at) (assembler-macro form, same count as retail's la pair but
+//      one extra lhu/sh base). The inner arms' '*((u16 *)((u8 *)pRows + 0x900)) |= mask' already reproduces
+//      retail's lhu v1,2304(s7) / sh v1,2304(s7), so the two sites provably cannot share one spelling.
+//   So the function has no linkable body: every spelling measured lands at 295 (4 short) or at 299 with the
+//   store address +3/-3 netting zero. ~40 sites still differ only by reloc name (g_BattleSlotEntriesBase+K vs
+//   D_800CCD36/38/C4/EC/F0/08 - splat artifacts, zero bytes, SECOND EXCEPTION). Not a preset question (2.6.0
+//   89.34 and it breaks the unit's matched functions; cdk 58.11). The round-694 findings all stand (the arm
+//   order 0/5/7/8, 2, 1/9, 3, 10, 11; 'continue' for 1/9/3/default; pSlot must keep walking).
 /*
 void func_80085618(u8 arg0) {
     s32 i;
@@ -609,6 +629,8 @@ void func_80085618(u8 arg0) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
+
+
 
 
 
@@ -2074,6 +2096,18 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
 //    li v0,0xff INSIDE the loop and keeps masked arg0 in t2; here the 0xff is hoisted into t3 and the
 //    masked value is re-masked at the tail, so the loop holds 7 live values against retail's 8).
 
+// PARKED 82.46%, 456 bytes / 114 insns = retail's exact size and count (round 705 redo lane: un-parked, re-measured
+//   the round-695 body at 82.46 / 456 / 114, unchanged - the note's number is live, not stale).
+//   RESIDUAL, one unnamed class of difference: the loop-body ALLOCATION. Retail masks arg0 into $t2 in the
+//   preheader (`andi v0,a0,0xff' / `move t2,v0') and spends %a0 on `pEntry + i' inside loop 2; this body keeps
+//   masked arg0 rematerialisable (its source %a0 stays live across the loop) and spends its instruction on a
+//   tail `andi v0,a0,0xff' that lands in the loop-exit branch slot, so pEntry lives in a temp and 0xFF is
+//   hoisted into $t3 instead of being re-materialised per iteration as retail's in-loop `li v0,0xff'. 84 of
+//   114 instructions differ, all of them order/register, same size, same branch targets.
+//   lever.py [register choice / allocator tie] read this round: its `floor_log2(refs)*refs/live_length' key governs
+//   CALLEE-SAVED hand-out, and this function saves nothing (frame 0, no $sN) - the contest here is between two
+//   temp pseudos whose live ranges are pinned by retail's own stream, so the quotient arithmetic does not apply.
+//   Every hand spelling, permuter run and alternate preset in the round-695/704 notes below stands; not retried.
 /*
 s32 func_800877E0(s32 arg0, s32 arg1) {
     s32 o;
@@ -2117,6 +2151,8 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
     return res;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
+
+
 
 
 
