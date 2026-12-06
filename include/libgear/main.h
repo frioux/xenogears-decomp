@@ -173,7 +173,7 @@ typedef struct _Temp8 {
 // of LibGearRenderFrame writes the projected x/y/z into it and func_801E22F8 walks
 // the entries as the trail each section leaves behind.
 typedef struct {
-    /* 0x0  */ s16 unk0;
+    /* 0x0  */ s16 swingWeight; // scales the displacement func_801E22F8 adds to the point's x/y/z; 0: the point is not moved, and the builder ends a run with it
     /* 0x2  */ s16 unk2;
     /* 0x4  */ u16 x;
     /* 0x6  */ u16 y;

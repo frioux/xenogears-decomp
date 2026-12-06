@@ -4059,14 +4059,14 @@ void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s
     for (i = 0; i < pEntry->numVectors; i++) {
         pPoints[i] = pPoint;
         for (j = 0; j < *pCount; j++) {
-            pPoint->unk0 = *pData++ * scale / 4096;
+            pPoint->swingWeight = *pData++ * scale / 4096;
             pPoint->unk2 = *pIndex++ + rowBase;
             pPoint->x = pVectors[i].vx;
             pPoint->y = pVectors[i].vy;
             pPoint->z = pVectors[i].vz;
             pPoint++;
         }
-        pPoint->unk0 = 0;
+        pPoint->swingWeight = 0;
         pPoint->unk2 = 0;
         pPoint->x = pVectors[i].vx;
         pPoint->y = pVectors[i].vy;
