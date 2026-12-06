@@ -1411,6 +1411,27 @@ void BattleInitSpriteBuffers(void) {
 // can see - a member struct inside BattleSpriteSlot that starts at y, i.e. the y..vy group written
 // `pSlots[i].motion.*`. Not tried: it splits a struct the matched functions of this file already
 // use. The permuter is not allowed below 99%.
+// ROUND 733 (this clone): un-parked and re-measured 87.73% / 948 bytes / 237 insns (retail 940 / 235),
+// whole first output read, no compile errors - the park below is NOT stale. Two probe results and one
+// scored run this round, all closing routes rather than opening them:
+//   (1) PROBE, masked dividend: `(s32)(u16)n / 7` emits the UNSIGNED magic (0x24924925, multu) and
+//       `(n & 0xFFFF) / 7` emits the signed 0x92492493 but WITH the `sra 31 / subu` correction right
+//       next to the `sra 2`, so masking the dividend is neither an unsigned nor a correction-free route;
+//       it extends the round-703 lever entry to the mask spellings, which had not been probed.
+//   (2) PROBE, deferred correction: with `spread = n / 7;` and `q = spread - (n >> 31);` in the SAME
+//       loop block, cc1 cse's the shared `sra n,31` and hoists the whole 7-insn cluster to the preheader
+//       - it never leaves the `subu` behind, so retail's 4-in-preheader + 2-in-loop split of one /7 is
+//       not produced by any spelling of one division (see (3)).
+//   (3) SCORED, dead: that same shape in this function (`spread = len2 / 7;` moved into the loop's
+//       `len2 != 0` arm, above `t = rand() % 0x1000;`) = 81.09% / 936 bytes / 234 insns, 6.6 points
+//       worse than the park.
+// ONE UNTRIED SPELLING LEFT FOR THE +2 GIV, and it is now a legality question rather than a mystery:
+// BattleSpriteSlot is declared in THIS .c (line 144), not in include/, so splitting the y..vy group into
+// a member struct at offset 2 (`s16 x; BattleSpriteMotion motion;`, motion = y,z,life,vx,vz,vy) keeps the
+// offsets and is layout-legal - but every already-matched function in this file that names `.y/.z/.life`
+// (BattleInitSpriteBuffers, func_8007D918) would have to be edited to `.motion.*`, which this lane may not
+// touch. Whoever owns the file should measure that split as one unit-wide edit; it is the only source shape
+// left that hands gcc a base+2 anchor for the second induction register.
 /*
 void func_8007DC74(VECTOR *pA, VECTOR *pB) {
     VECTOR vec;
@@ -1496,3 +1517,5 @@ void func_8007DC74(VECTOR *pA, VECTOR *pB) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007DC74);
+
+
