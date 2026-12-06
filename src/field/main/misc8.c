@@ -2209,6 +2209,7 @@ void FieldSetSpriteStepFromAngle(SpriteData*, s16, FieldActor*);
 // PARKED R637 97.03% (144 bytes / 36 insns vs retail 148 / 37). Re-measured live after unpark: identical diff to R432/R602 (retail's HImode copy lh v0/0x106 - move v1,v0 - andi v0,v0,0x8000 vs our lh v1/andi v0,v1,0x8000; same registers, only the load destination differs). R637 lever.py (move/copy/missing/extra/HImode/load/promoted) returns no new mechanism. Closed: do not reopen without a new lever.
 // PARKED R659 97.03% (144 bytes / 36 insns vs retail 148 / 37). Re-measured live after unpark: identical diff to R432/R602/R637 (retail lh v0,0x106 / move v1,v0 / andi v0,v0,0x8000 vs ours lh v1 / andi v0,v1,0x8000). NEW axis measured this round: an explicit SImode local fed from the HImode local and used for the ternary arithmetic ('current = ...vy; if (!(current & 0x8000)) { wide = current; angle = (wide + delta) & 0xFFF; }') is BYTE-IDENTICAL (144 / 36) - gcc's sign-extending HImode->SImode promotion of an lh result is a free subreg, so no copy is materialised, which closes the last two-variable route. Also re-confirmed the s16 masked-local spelling is 90.14 / 152 / 38 (lhu + sll/sra). Mechanism, now precise: retail's allocator put the lh result and the andi destination in the SAME register (v0) and therefore had to copy the value to v1 for the second (arith) use; gcc 2.7.2 here gives the load v1 and the andi destination v0, so no copy is needed and none is emitted. The copy can only appear if the source makes the test operand and the arith operand two DIFFERENT pseudos, and cse1 unifies every two-variable spelling measured (six rounds). Closed.
 // PARKED R689 97.03% (144 bytes / 36 insns vs retail 148 / 37), re-measured LIVE after unpark: identical to R432/R602/R637/R659 (retail lh v0,0x106 / move v1,v0 / andi v0,v0,0x8000 vs ours lh v1 / andi v0,v1,0x8000). One fresh spelling this round, negative: the test as an unsigned comparison 'if ((u16)current < 0x8000)' = 88.65% / 152 bytes / 38 insns, because the cast makes the load lhu and adds a width fixup - the andi form is the right one. Closed: retail's move is the allocator's in-place-andi choice (the andi input dies there in retail's allocation), every two-pseudo spelling is cse-unified, 4 permuter runs found nothing.
+// PARKED R732 97.03% (144 bytes / 36 insns vs retail 148 / 37). Unparked and re-measured LIVE this round: identical residual to R432/R602/R637/R659/R689 - retail 'lh v0,262(s0) / nop / move v1,v0 / andi v0,v0,0x8000 / bnez' against our 'lh v1,262(s0) / nop / andi v0,v1,0x8000 / bnez', every other instruction and the 0x20 frame with the 8 unused stack bytes exact. ONE fresh negative measured: the ternary arithmetic re-reading the field across the branch ('angle = (pActorData->rotation.vy + ((direction & 1) ? -0x400 : 0x400)) & 0xFFF;' with 'current' still read for the test) is BYTE-IDENTICAL to the one-local body (144 / 36) - cse1 substitutes the loaded pseudo for the second mem read even though the andi in retail destroys it, so that route to a distinct arithmetic pseudo is closed too. Mechanism stays: retail's two pseudos were the tested value (load+andi in v0, dead at the andi) and the arithmetic value (copied to v1); no C spelling measured in seven rounds makes gcc keep them apart, because every copy is copy-propagated and every second read is cse-folded. Do not reopen without a new lever.
 /*
 void func_800831F4(SpriteData* pSprite, ActorData* pActorData, FieldActor* pActor, int direction) {
     s16 angle;
@@ -2234,6 +2235,8 @@ void func_800831F4(SpriteData* pSprite, ActorData* pActorData, FieldActor* pActo
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800831F4);
+
+
 
 
 
@@ -2926,6 +2929,7 @@ extern s32 g_FieldActorUpdateComplete;
 // while this body slot-fills the 13th -1 (beq plus li v0,-1) and leaves the zero block out
 // of line - one reorg block-placement swap with no size cost and no source handle.
 // PARKED R689 96.01% (276 bytes / 69 insns = retail's exact size and count), re-measured LIVE after unpark: unchanged since R462. New measurements this round, both negative: the flags&2 arm as one combined condition 'if ((new_var->flags & 2) && pActor->walkmeshId == 1) return -1;' is byte-identical (96.01/276/69) - so the nested if is not what pins the block order - and the tail as a single 'return (new_var->flags & 4) ? -(pActor->walkmeshId == 2) : 0;' is likewise byte-identical. Preset screen on this body (each a whole-unit compile, matched neighbours unaffected): cdk 91.88, 2.6.0 94.28, -O3 96.01, so Default stands. Residual restated from the live diff: both bodies are 69 insns and differ ONLY in which one-instruction return block is placed out of line - retail keeps the flags&2 arm's 'addiu v0,-1' at .L80084A34 after the j and folds the 'move v0,zero' of the flags&4 miss into that beqz's delay slot, while this body puts 'li v0,-1' in the beq slot and leaves 'move v0,zero' as the last block. One reorg block-placement swap, no size cost, no source handle found (lever.py 'delay slot nop block order out-of-line reorg return' returns only the cse/offset classes).
+// PARKED R732 96.01% (276 bytes / 69 insns = retail's exact size and count), re-measured LIVE after unpark: unchanged since R462. The live diff decoded exactly: our body's beqz-of-flags-and-2 delay slot holds the new_var copy ('move a1,a0', retail has 'nop' there) and the flags-and-2 arm's -1 block is delay-slot-filled into its own beq ('li v0,-1') leaving 'move v0,zero' as the last block, while retail leaves the -1 block out of line at .L80084A34 and puts the flags-and-4 miss's 'move v0,zero' in that beqz's slot. Everything else, including 'lh v1,16 / li v0,1 / beq' and the xori/sltiu/negu tail, is instruction-identical. THREE new negatives this round, all measured live: (a) nested tail 'if (flags&4) { if (walkmeshId != 2) return 0; return -1; } return 0;' is BYTE-IDENTICAL to the park (96.01/276/69) - jump2 merges the two return-0 sites the same way; (b) the same tail without the else is likewise byte-identical; (c) the early-return tail 'if (!(flags&4)) return 0; if (walkmeshId == 2) return -1; return 0;' is 94.93/268/67 (two insns short) and moving the new_var assignment one test earlier (before the flags-and-1 test) is 94.20/276/69 with 20 differing lines. So the residual is one reorg/slot-fill choice between two one-instruction return blocks at equal size, with no source handle found in seven rounds; do not reopen without a new lever.
 /*
 int func_8008492C(ActorData* pActor) {
     ActorData* new_var;
@@ -2965,11 +2969,12 @@ int func_8008492C(ActorData* pActor) {
     }
     if (new_var->flags & 4) {
         return -(pActor->walkmeshId == 2);
-    } else {
-        return 0;
     }
+    return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008492C);
+
+
 
 
 
