@@ -141,11 +141,14 @@ extern volatile u32 D_80050618[3];
 //   index into a pointer array. Compiler/assembler ceiling, not a source question:
 //   do not re-brief as a hand job.
 // PARKED 96.00 (round 698 redo lane: un-parked, re-measured LIVE, whole first diff read): 20 bytes / 5 insns = retail's exact size and instruction stream; the ONE residual is the address base register, retail lui/addiu $t0 then sw $a0,0($t0) against the same three instructions through $v0. Body reconfirmed this round by m2c (single store) and twin_for (no twin), so the C is not the question. lever.py a-call-free-single-block-temp-in-t0-is-a-compiler-trait covers it: its round-678 sweep (45 compiler/-O/-G cells) plus 12 spellings and the register-pressure probe are the proof - a call-free one-block body's QTYs get the first free register and every cc1 in tools/ starts at $2, so $8 is unreachable from source. The next glabel, func_800379C8, is a hand-written 8-byte j thunk, so this module tail is not cc1 output. Closed; do not re-brief.
+// PARKED 96.00 (round 718 redo lane: un-parked, re-measured LIVE, whole first diff read): 20 bytes / 5 insns = retail's exact stream; single residual is the address base register, retail lui/addiu $t0 then sw $a0,0($t0), ours the same three through $v0. Fresh evidence this round: m2c_draft gives the identical one-store body, twin_for reports no twin, ghidra_info confirms one 4-byte store at g_FontClutData+0x80. The unit screen the a-call-free-single-block-temp-in-t0-is-a-compiler-trait lever asks for: grep -l 'lui $t' over the unit's three stubs hits ONLY this one, and the next glabel (func_800379C8) is a hand-written 'j FontPrintf' thunk, so this module tail is not our cc1's output. 96.0 is under the 99 permuter exception and twelve spellings plus a 45-cell compiler/-O/-G sweep are already recorded; no new best, closed again.
 /*
 void func_800379B4(u32 value) {
     *D_80050618 = value;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_800379B4);
+
+
 
 
 
