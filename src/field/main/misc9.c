@@ -456,6 +456,21 @@ extern RECT g_FieldSpriteSlotRects[5];
 //    test through a preheader giv s4 = slot*8 + &g_FieldSpriteSlotRects[0].h, which this cc1
 //    shares) and spills slot*8 (s5 -> 0x50) around memcpy, while this cc1 hoists the *pY load,
 //    folds *0x50 then *4 into *0x140 and keeps the slot counter in a register: 8 insns short.
+// ROUND 726 (no new mechanism found): re-measured the restored body LIVE = 84.34% / 624 bytes /
+//    156 insns (retail 668 / 164), so that number is not stale. Two untried spellings, both
+//    worse, recorded so they are not retried:
+//    (a) slot*8 as a FOURTH s16* walker (pX = &g_FieldSpriteSlotRects[0].x, memcpy x term
+//    *pX / 4): ten live values against nine callee-saved registers. cc1 DID spill the slot
+//    counter to memory as retail has it, but the walker's outer-latch addu cost more than the
+//    reload it saved - 79.81 / 620 / 155.
+//    (b) the RETAIL-SHAPE COMBINATION the notes above never measured together: indexed bound
+//    g_FieldSpriteSlotRects[slot].h AND no pSrc hoist (tim.paddr read from its 0x20(sp) home
+//    inside the inner loop), i.e. retail's own live set - 79.66 / 628 / 157. cc1 then keeps
+//    slot*8 in a callee-saved register and re-forms `g_FieldSpriteSlotRects(s3)` and
+//    `g+6(s3)` through $at every iteration instead of making retail's s4 bound giv, so the
+//    second bound pseudo is still not source-reachable.
+//    With the negative list above (rounds 585/629/636/663/678/684/699/717) this leaves no
+//    mechanism for the 8-insn deficit that is not pure allocation. STOP RULE: parked.
 /*
 void func_800AB808(void) {
     TIM_IMAGE tim;
