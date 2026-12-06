@@ -1320,6 +1320,22 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC3AC);
 //        88.39 / 532 / 133 - it lands on round 686-(b)'s body (532 / 133, two saves) and the outer tail again degenerates,
 //        so the counter/walker tail and the two-register inner address are indeed inseparable from the arg spelling.
 //    Everything above still stands; the residual is unchanged.
+// ROUND 728 (redo lane): the park body re-measured LIVE at 91.90 / 496 bytes / 124 insns (retail 500 / 125),
+//    frame 0, no s-register, so the number is not stale. Round 676's alternative was also re-measured live to make
+//    sure the split it reported is real, not a stale object: the body with both addPrim args spelled through the
+//    inline-global `&((FieldTextRowPrims*)(primBlocks + i))->sprites[ctx][j]` is 79.51 / 504 / 126, exactly as
+//    recorded, and its +1 is exactly `addiu v0,counter,4096` + `slt v0,row,v0` in place of retail's
+//    `slti v0,counter,4096`, with a nop where retail increments the row walker in the bnez slot. So the two bodies
+//    bracket retail (124 / 126 around 125) and both halves of the function have a body that reproduces them.
+//    Detailed count of the park's residual, for the next lane: retail's inner loop spends 3 insns forming
+//    `&pBlock->sprites[ctx][j]` per iteration (addu base+ctx*0x50, addu that+scaled-j-giv, addiu the j giv) plus a
+//    separate `addiu` for the tag-address giv t2; the park spends 1 (addiu its own pointer walker) + 1 (addiu the
+//    unscaled j counter) and pays the other one back as a `move a1,v1` in the OUTER head, which is the whole of the
+//    -1. Neither half can be converted into the other from source: every arg spelling that produces the inner
+//    pair (676/707) also lets loop.c eliminate the outer biv, and every spelling that keeps the biv (this park,
+//    686a, 707b) keeps one pointer walker too many. Nothing measured this round beat 91.90; not retried, all dead
+//    above: the walker bodies (686a 80.70, 686b 88.19, 707b 88.39), pointer/element locals, byte arithmetic,
+//    -G0 and cdk. No twin in the repo.
 /*
 void func_800AC99C(void) {
     int ctx;
