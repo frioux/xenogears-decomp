@@ -792,6 +792,15 @@ void FieldUpdateFrame(void) {
 // - a guard block 'do { if (a != 1) break; if (b != 0) break; result = ...; } while (0); return result;': 96.00, 20 lines - the do/while note does NOT stop the constant 0 being propagated into the two break exits either.
 // Presets screened on this body: gcc-2.6.0 96.67, gcc-2.7.2-cdk 86.00, -G0 96.67 - the preset axis is closed, not the source.
 // The realistic spelling of this function ('if (a != 1) return 0; if (b != 0) return 0; return -(...);', no dead local) is 96.33; the park keeps the 96.67 dead-new_var body only because it is the higher number.
+// ROUND 728 redo lane: un-parked, re-measured 96.67% / 120 bytes / 30 insns (retail's exact size and
+// count); still the best of ~21 shapes over seven rounds. One new shape measured, not a new best:
+// - two 'return result;' guards off an 's32 result = 0;' (never tried: the pseudo is READ on both exits,
+//   not just written): 96.33%, 16 differing lines. gcc propagates the constant into both exits anyway
+//   (two 'move v0,zero' delay-slot copies) and the hand-out becomes load1=v1, const=v0, load2=v0.
+// The residual is unchanged and is a three-caller-saved hand-out: retail's ONE zero/result pseudo owns v0
+// ACROSS both guards (its copy sits in the first bne's delay slot and the second bnez's is a nop), so
+// retail's entry load takes a0 and load2 takes v1; every body we can write hands result a0 or splits the
+// zero into two hard-reg-2 writes. Registered twin FieldGetPlayerActorDirection is only a 0.60 loose match.
 /*
 s32 func_80077E10(void) {
     int new_var;
@@ -802,6 +811,7 @@ s32 func_80077E10(void) {
     return -((FIELD_ACTORS[g_PlayerActorIndex].pActorData->scriptFlags.flags & 0x800) != 0);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077E10);
+
 
 
 
