@@ -1467,6 +1467,9 @@ void BattleRenderActorStatDigits(s32 slot, u8 arg1) {
 // ROUND 728 (redo lane): re-measured live at 91.62% / 1104 bytes / 276 insns against retail 1096 / 274; the round-696 number is current.
 // NEW MECHANISM, proven in isolation with cc1_probe.sh on this unit's own cc1: the +2 instructions are the price of volatile, not an allocator tie. The intermediate store to each s16 display global is DEAD with this compiler and no non-volatile spelling keeps it - a plain pair ('D_A = v; ... D_A = v2;'), the same pair through a pointer local, and the read-back pair all compile to ONE store (probe: 'subu $4,$4,$3 / sh $4,D_A' only). A volatile HImode store DOES keep both, but expand/store forces the value into a fresh HImode pseudo, so each volatile store of a still-live s16 emits an extra 'move' - that is exactly our 'move $24,$5 / sh $24,D_800D2D38' and 'move $24,$6 / sh $24,D_800D2FE0'. Both remaining differences therefore come from the same cause: retail has 8 stores and ZERO copies, i.e. retail's mid-chain stores were not deletable at all, which no source shape reproduces here. The u16 vs s16 cast of the volatile store is BYTE-IDENTICAL (measured this round), so the cast is not a knob.
 // MEASURED DEAD THIS ROUND: 'D_... = v; do { } while (0);' (a block barrier in place of volatile) is 87.03% / 1040 bytes / 260 insns - it loses sixteen instructions (the deleted stores plus the two remaining groups), so the barrier is not an alternative to volatile.
+// ROUND 749 (redo lane): re-measured live at 91.62% / 1104 bytes / 276 insns against retail 1096 / 274 - the round-696 number is current and the volatile-cast store spelling is still the best one.
+// NEW MEASURED THIS ROUND (both worse, both useful): giving each s16 chain its OWN remainder variable ('s16 hpRem; hpRem = value - hpDigit0 * 100; *(volatile s16 *)&D_800D2D38 = hpRem; hpDigit1 = hpRem / 10; hpRem = hpRem - hpDigit1 * 10;') moves the shade mode out of s1 into RETAIL'S t9 and drops the frame from 0x10/3 saved to 0x8/2 saved, so the body comes out at retail's EXACT 274 insns / 1096 bytes - but 87.08% / 318 differing lines, because only two callee-saved registers are handed out and 0x51EB851F stays in t7. Doing it for the hp chain ONLY is 91.16% / 1104 / 276 (the copies survive and the mode stays in s1). So the two +1 copies and the s1/t9 role of the mode are ONE trade: every body that removes the copies loses a saved register, and vice versa.
+// THE MODE-VS-MAGIC TIE IS NOW NAMED EXACTLY: retail = {s0 0x51EB851F, s1 0x66666667, s2 0xFF, t9 mode}; the best body = {s0 0x66666667, s1 mode, s2 0xFF, t7 0x51EB851F}; the remainder-variable body = {s0 0x66666667, s1 0xFF, t7 0x51EB851F, t9 mode}. Both constants are li'd at the same two sites as retail's, so the def positions already agree and the difference is pure density ranking - read the -dl/-dg numbers (round 696's dump: mode = global allocno 89, 6 refs / 209 insns = 0.057, 21st of 22) before spelling at it again.
 /*
 s32 func_80072F38(s32 slot, u8 arg1) {
     s16 hp;
@@ -1580,6 +1583,8 @@ s32 func_80072F38(s32 slot, u8 arg1) {
     return result;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80072F38);
+
+
 
 
 
