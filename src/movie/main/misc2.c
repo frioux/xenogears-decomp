@@ -1033,7 +1033,11 @@ typedef struct {
 // RESIDUALS on that body: (A) the blez delay slot is a `nop` where retail has the i=0 move, so reorg did not fill from the fall-through block - that nop IS the whole +4 bytes over retail; (B) the i/temp one-slot swap above; (C) the entry block: retail hoists `lui v0/lw v0 (g_MovieStreamArchiveSection)` ABOVE `addiu sp` while our compile keeps it after the clearRect copy (26 of the 53 rows) - the statement order already matches retail's, and the already-matched MovieCheckStreamFileHeader in this file DOES get that hoist from an identical first statement, so it is reachable from C but not through statement order.
 // Measured negatives this round: `if (nFrames > 0) { inits; for (i = 0; i < nFrames; i++) }` = 277 / 1108 / 96.30% (the for's own entry test is not folded into the if's); `if (nRate / 10 > 0)` guard with `do { ... } while (++i < nRate / 10)` = 277 / 1108 / 96.59% (divide recomputed); `nCount = nFrames` before `i = 0` = 97.28% with i=0 scheduled last.
 // The pre-726 body (no nCount, i=0 last in the if block) is 96.88% at retail's exact 276 / 1104 with 64 rows - one line of edit away from this one if the exact size matters more than the percentage.
-// func_80076488: PARKED at best 97.77% (277 insns / 1108 bytes, retail 276 / 1104); residuals (A) (B) (C) and every measured negative are the lines above.
+// ROUND 741 (park lane): 97.77 -> 98.24%, now at retail's exact 276 insns / 1104 bytes, 28 differing rows ALL in the entry block.
+// The fix was residual (A): write `i = 0;` BEFORE the `if (nFrames > 0)` instead of first inside it. The blez delay-slot nop is gone (reorg fills it with retail's move s4,zero), the loop body is instruction-identical, and the +4 bytes over retail are recovered. 97.77 -> 98.24%.
+// Residual left, and it is a wall: retail hoists `lui v0/lw v0 (g_MovieStreamArchiveSection)` ABOVE `addiu sp`, keeps it in v0, and that is why its clearRect copy uses a2/v1/a0 where ours uses a1/v0/v1 (the load is the only difference; everything from the bnez down matches). MEASURED this round: three source orders of the same four entry statements compile BYTE-IDENTICALLY - (state load first), (copy first), (load, two zero stores, copy) - all 276 / 1104 / 98.24%, so the entry-block order is sched2's placement and not reachable from statement order. MovieCheckStreamFileHeader's identical first statement does get the hoist only because its entry block has no memory copy for the scheduler to sink the load behind.
+// (A)/(B)/(C) of the round-726 note below: (A) fixed above; (B) the i/temp register swap disappeared with it; (C) is the residual line above.
+// func_80076488: PARKED at best 98.24% (276 insns / 1104 bytes = retail); the one residual is the entry-block load hoist, and every measured negative is in the lines above.
 /*
 s32 func_80076488(void) {
     MovieRenderLocals locals;
@@ -1098,8 +1102,8 @@ s32 func_80076488(void) {
     for (;;) {
         if (D_80077020 == 0) {
             nFrames = nRate / 10;
+            i = 0;
             if (nFrames > 0) {
-                i = 0;
                 nCount = nFrames;
                 pTimeB = D_800773BC;
                 pTimeA = g_MovieFrameStamps;
@@ -1148,6 +1152,8 @@ s32 func_80076488(void) {
     return 0;
 }*/
 INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80076488);
+
+
 
 
 
