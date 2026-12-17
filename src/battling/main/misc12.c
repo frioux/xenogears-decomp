@@ -581,6 +581,19 @@ extern int g_SpuChannelMaskReload __asm__("g_SpuChannelMask");
 // Also screened this round on the round-693 body: gcc-2.6.0-psx -O2 -G0 scores 98.14, identical to the unit's
 // own flags, so this function is not a preset-split candidate (round 610 measured the same identity on the
 // older 96.84% body, and cdk -G0 was already 47.91). The 8 bytes are a source wall, not a compiler one.
+// ROUND 742 re-measure (park lane): unchanged at 98.14% / 808 bytes / 202 insns against retail's 816 / 204.
+// Two new spellings of the seed closed, both re-measured on this exact body:
+// - the preheader seed written through the `__asm__` alias (`prevMask = g_SpuChannelMaskReload;` after
+//   BattleCreateWorkBlock) is BYTE-IDENTICAL to round 693's plain seed: 97.52% / 816 / 204, 34 rows. The
+//   alias only keeps the two IN-LOOP reads unmerged; as a preheader initialiser it is still one live
+//   callee-saved value, so retail's dead $v0 pair does not appear and the honest 816-byte body stays
+//   the worse score. (That 816-byte body is also the one that carries retail's exact size; its 34 rows are
+//   the same three ties, with the mask load and the 60 constant landing in $a0/$v1 against retail's
+//   $v1/$a0 and no fifth register, so a tie fix there would still need the seed dropped to be retail's.)
+// - swapping which of the two loop reads uses the alias (`60 / (g_SpuChannelMaskReload - prevMask)` with
+//   `prevMask = g_SpuChannelMask;`) is 98.14% / 808 / 202 with the identical 52 rows - the alias' only job
+//   is to be a different gcc object, and either side can carry it.
+// best 98.14% / 808 bytes / 202 insns vs retail's 816 / 204: retail's dead preheader lw of g_SpuChannelMask + three allocator ties; see the note above.
 /*
 void func_80088E90(void) {
     DISPENV disp;
