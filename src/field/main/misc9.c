@@ -471,6 +471,27 @@ extern RECT g_FieldSpriteSlotRects[5];
 //    second bound pseudo is still not source-reachable.
 //    With the negative list above (rounds 585/629/636/663/678/684/699/717) this leaves no
 //    mechanism for the 8-insn deficit that is not pure allocation. STOP RULE: parked.
+// ROUND 746 (park lane): re-measured the body below LIVE = 84.34% / 624 bytes / 156 insns
+//    (retail 668 / 164), so the number was not stale. -O3 measured 57.68 (retail's preset is
+//    not the answer either). THREE new spellings, all recorded so they are not retried:
+//    (a) the x term behind its own per-slot pointer local (`pSlotX = &g_FieldSpriteSlotRects
+//    [slot].x;` beside the pW/pY copies, `*pSlotX / 4` in the memcpy) - 75.03 / 612 / 153:
+//    cc1 keeps slot*8 in a register (s6) but the pointer costs the copies their slots.
+//    (b) an INNER-LOOP BOUND COPY, `pSlotH = pH;` beside the pW/pY copies and `j < *pSlotH`:
+//    82.62 / 648 / 162 - the STRUCTURALLY closest body any round has measured (retail 164;
+//    it reproduces retail's two bound pseudos, entry test through pH (s3) and back-edge
+//    through the copy (s5), and keeps the slot counter in a register retail spills), but
+//    objdiff scores it 1.7 lower than the 84.34 body because the x term still re-forms
+//    through $at every inner iteration. Best landing pad for a next lane, not a match.
+//    (c) (b) with the bound indexed instead of copied (`pSlotH = &g_...Rects[slot].h`):
+//    80.13 / 644 / 161; and (b) with NO pSrc hoist: 82.08 / 628 / 157. So the pSrc hoist is
+//    worth 5 insns and the copy is worth a pseudo.
+//    What (b) proves about the residual: retail's 8 extra instructions ARE the slot*8 giv
+//    (s5) plus the bound giv built from it (s4, 3 insns in the inner preheader) plus the
+//    `move a3,s5` + `sw/lw a3,0x50` spill pair around memcpy - i.e. the inner loop must
+//    INDEX TWICE (bound + x term) for loop.c to keep slot*8 and spill the slot counter, and
+//    that combination (both indexed, with the copies and the pSrc hoist) is the one
+//    measurement this round did not take.
 /*
 void func_800AB808(void) {
     TIM_IMAGE tim;
@@ -528,6 +549,7 @@ void func_800AB808(void) {
 }
 */
 INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AB808);
+
 
 
 
