@@ -1366,6 +1366,41 @@ extern s32 D_800AFC4C;
 // past g_CameraAt2 in ONE declared object. That is the only remaining place where
 // retail has an address in an s-register that our C cannot express with two
 // separate extern scalars.
+// ROUND 739 (un-parked, four spellings measured, re-parked): the baseline park is
+// still the best score (84.63% / 3476 bytes / 869 insns / 840 differing lines), but
+// the LAST TWO MISSING INSTRUCTIONS are now identified exactly, from the tail loop
+// region of the two objects: retail holds &g_FieldActors in $s1 across the loop's
+// RotMatrix calls (`addiu s1,a1,592`, derived from the &g_CameraAt2 base it forms
+// for the vx store) and reads the loop bound as `lw v0,-4(s1)`, i.e. g_FieldNumActors
+// is the word immediately BEFORE the g_FieldActors pointer in one declared record
+// (+0x24C and +0x250 past g_CameraAt2). Our body re-forms both addresses with
+// `lui/lw` per iteration, which is the +2.
+// MEASURED THIS ROUND (each one compile, whole body, const live):
+//  - `extern FieldActor* g_FieldActorsAddr[] __asm__("g_FieldActors");` + a
+//    `ppActors = g_FieldActorsAddr;` local used only for the loop's FIRST read
+//    (levers.md a-an-asm-label-array-extern): 83.58% / 3484 / 871 - retail's EXACT
+//    byte and instruction count for the first time, with the address in $s1, but it
+//    costs a `lui/addiu` pair for the formation (retail spends one `addiu`) and the
+//    hand-out shifts, so the score falls.
+//  - `ppActors = (FieldActor* volatile*)((u8*)&g_CameraAt2 + 0x250);`: 84.02% /
+//    3480 / 870 / 839 differing lines - the closest instruction stream this function
+//    has ever had (best differing-line count; objdiff's fuzzy is not monotone) and
+//    the formation becomes `addiu s1,v1,592` off the camera base as in retail. The
+//    remaining single instruction of the size gap is the loop bound above.
+//  - the same tail written through a declared record
+//    (FieldActorTableRecord { VECTOR cameraAt2; pad to 0x24C; s32 numActors;
+//    FieldActor* volatile pActors; } anchored as `(FieldActorTableRecord*)&g_CameraAt2`
+//    with `ppActors = &pActorRecord->pActors;` and `i < pActorRecord->numActors`):
+//    83.89% / 3476 / 869 - gcc folds the field address back into the ordinary symbol
+//    form (the levers.md struct-symbol no-op), so the record has to be a real symbol
+//    at g_CameraAt2's address to pay off, and symbol_addrs.field.txt has no way to
+//    declare a second name at an existing address.
+// NEXT LANE: the untried combination is the `+0x250` cast formation together with the
+// bound written as the same record's count (`*(s32*)((u8*)&g_CameraAt2 + 0x24C)`),
+// which should close the last size gap; it needs the record symbol (or that cast) to
+// be acceptable. Everything else - the per-field-symbol store block, the CLUT loop's
+// +2/+6 loads and the `addu a1,a1,v1` operand mirrors - is relocation spelling and
+// caps this body below objdiff 100 by construction.
 // The .rodata const has to be commented out while FieldLoad is a stub (see above),
 // so restoring it is the first step of any unpark.
 /*
