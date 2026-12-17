@@ -459,8 +459,15 @@ extern s16 D_8009C818;
 // `lui a0,0x1F80 / ori a0,a0,0x48` placed at the second block's head instead of the first). Body
 // checked for UB before re-parking: every one of m0..m8 and both pointer locals is assigned before
 // its first read on every path, so the percentage is not an uninitialised-local accident.
-/*
-void func_80097244(Misc15Frame *p) {
+// ROUND 744 (seventh redo lane): re-measured live at 96.17% / 508 bytes / 127 insns again. One new
+// probe, the only barrier position the notes had not combined: barrier before the fill WITH pMtx
+// still assigned above it is exactly round 664 (a) - 95.69 / 508 / 127, la g_WorldMapViewMatrix at
+// the fill block's head, the a0 pair still at the negates seam. Independent confirmation of WHY
+// this is structural: the constant's `li` pair is emitted where the value is USED, and the only
+// uses are the copy and the call, both in the block after the stores - a value used only there
+// cannot be live across the nine loads. levers.md
+// `a-constant-call-argument-cannot-be-given-an-early-live-range` names this function; park it.
+/*void func_80097244(Misc15Frame *p) {
     MATRIX *pMtx;
     MATRIX *pScratch;
     VECTOR *pVec;
