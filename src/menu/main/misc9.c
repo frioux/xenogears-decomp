@@ -2155,6 +2155,7 @@ void MenuCreateListWindow(u_char arg0, u_char arg1) {
 //       source declares is 8 bytes and 8-aligned except a DImode temp. Unchanged from round 627.
 // Everything else in the note above stands; do not re-brief residuals (a)/(b)/(c).
 // ROUND 727: un-parked and re-measured 95.01% / 2768 bytes / 692 vs retail 2824 / 706 insns - note below current. ONE new measurement this round, the loop.c-hoisting lever (a-...-no-loop-note) applied to the RENDER loop only (spelled i = 0; j = arg1; render: { ...; i++; j++; } if (i < 8) goto render;): it DOES close residual B - with no NOTE_INSN_LOOP_BEG gcc stops hoisting the loop-invariant 'page' load and emits retail's two 'lbu ...,0x50(sp)' reloads inside the arms, the shared 'li v0,5' lands in the arg4-test delay slot, and the object gains 5 of the 14 missing instructions (697 insns / 2788 bytes) - but it also demotes the loop's second index from retail's biv in $s4 to a MEMORY counter ('lw 8,72(sp) / addu / sw 8,72(sp)' every iteration, j), so the net is 92.04% over 455 differing lines and it was reverted. Whoever reopens residual B must keep j a biv while removing the loop note - that is the one shape not yet found. Residuals A/C/D and the 8-insn cross-jump extent are unchanged and stay closed (rounds 627/690).
+// ROUND 748: un-parked and re-measured unchanged at 95.01% / 2768 bytes / 692 vs retail 706 insns. One new measurement, a NEGATIVE result: 'volatile u8 page' - the direct attack on residual B (retail reloads page from 0x50(sp) twice inside the render loop where ours hoists it to s7) - is 89.62% / 2812 bytes / 703 insns, because retail keeps page in a REGISTER ($s2) across the whole inventory scan loop ('addu s2,v1,zero' at 0x19838, 'slti v0,s2,5' in the arms), so volatility reloads it at 6 sites retail reads once. That closes volatile as an explanation of residual B: retail's in-loop reload is pressure (a 15th spill), not a volatile object. Also re-read: the 8-insn cross-jump of the id-check tail in rounds 583/727 is 'lbu v0,0(s6) / nop / sltiu v0,v0,0x32' followed by 'beqz' in the page-0 arm and 'bnez' in the 1-4 arm, BOTH branching to .L801DEC60 - same three insns, same target, so jump.c merges them in every spelling; retail's non-merge is a pass extent, not source. Residuals A (frame +8, an untouched 8-byte slot above 0x98), B (page hoisted), the 8-insn cross-jump and D (sched2) all stay closed. Do not re-brief. Body stays parked.
 /*
 s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     RECT rect;
@@ -2381,6 +2382,8 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     return count;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DE5CC);
+
+
 
 
 
