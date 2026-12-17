@@ -1606,6 +1606,18 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
 // Residual: the angle tail (sll Y / sll Z / sw 54 / sw 3C / sw 58 / sw 40) is still ONE
 // copy shared by cases 1/5/9 where retail keeps three inline copies; cases 7/10's share
 // already is retail's .L80082C40. Earlier rounds' measurements stand (see above).
+// Round 749 re-measured live: 89.43% / 1640 bytes / 410 insns vs retail 1672 / 418, compiles.
+// New fact for the next lane - the residual is NOT spread evenly: of the 177 differing diff rows,
+// 144 are inside the FIRST switch (11 arms, ~13 rows each) and only 30 are in the second (state)
+// switch, 3 at the tail. So the second switch is essentially done and the first switch's per-arm
+// scheduled slots are the whole gap. Case 0/1 example: retail keeps 'sh zero,ViewRotationZ' and
+// 'sh <const>,ViewRotationY' adjacent at the arm top and the CameraHeight lui/sw in the ViewRotationZ
+// lh delay slot; this build sinks the Z store below the ViewRotationY lh/sll/sw pair and the
+// CameraHeight pair below the Z lh, and it hoists case 1's shared 'lui 0x3e' into case 0's j delay slot.
+// Prior measurements (all still standing): do-while barrier in case 1 only = this body (89.43);
+// barrier in 1+5 86.89 / 414, 1+9 88.24 / 414, 1+5+9 83.95 / 420 (best STRUCTURE, worst percent);
+// volatile store cast on case 1's last angle store = byte-identical; all five pArg/0xFFF80000-local
+// shapes identical; permuter 1887 iters NONE; presets cdk 87.51 / 2.6.0 87.15 / -O3 identical.
 /*
 s32 func_800828DC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -1810,6 +1822,8 @@ s32 func_800828DC(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800828DC);
+
+
 
 
 
