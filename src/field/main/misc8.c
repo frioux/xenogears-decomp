@@ -73,6 +73,14 @@ typedef struct {
     /* 0xD */ s8 stepHeight;
 } FieldWalkmeshTriangle; // Size: 0xE
 
+typedef struct {
+    /* 0x00 */ undefined8 unk0[0xC];
+    /* 0x0C */ FieldWalkmeshTriangle* triTables[4];
+    /* 0x1C */ undefined8 unk1C[0x10];
+    /* 0x3C */ s16 triCount;
+} FieldWalkmesh; // Size: 0x3E
+
+extern FieldWalkmesh g_FieldWalkmesh;
 extern FieldWalkmeshTriangle* g_FieldWalkmeshTriangles[];
 extern u_int* g_FieldWalkmeshMaterialFlags;
 
@@ -3191,6 +3199,9 @@ extern const char D_8006FC74[]; // "ERROR ID0 ACT=%d\n"
 // NEW THIS ROUND, and it corrects a claim three older notes repeat: the posY preheader is NOT unreachable-with-a-local. Declaring 'posY' as 's32' (not 's16') makes cc1 emit retail's single 'lh $7,0x26($17)' instead of 'lhu + sll 16 + sra 16', i.e. -2 insns exactly as R695 predicted, 671 -> 669. It scores 92.78 / 2676 though, LOWER than 92.88 / 2684: the byte deficit against retail grows from -16 to -24 because the two removed insns were improving the alignment elsewhere, and the remaining gap is nop counts, not code. The s16 form is parked because it measures higher; if a later agent closes the nop gap (retail pads 7 load-delay slots this compile fills) the s32 form is the honest spelling and should be re-tested with it.
 // So the old 'any assignment to a local costs lhu+sll+sra' line is only true for an s16 destination: the 16-bit local is loaded in HImode (lhu) and sign-extended at each use; an s32 destination lets the extendhisi2 pattern become 'lh'. Measured, one run each.
 // Residuals otherwise unchanged from R686/R695: (a) bubble-sort caller-saved registers; (b) the g_FieldWalkmeshTriCount la-form; (d) prologue 'move s1,a3' placement; and the deficit is 7 nops retail has that this compile fills with useful instructions. No permuter run (below 99%). Preset screened R432/R553: Default is the unit's; this function alone 2.6.0 93.29, cdk 93.99, -O3 90.1, -G0 no change.
+// PARKED R741 93.21% (2684 bytes / 671 insns against retail 2700 / 676, 329 differing lines), was 92.88 / 333 lines.
+// NEW MECHANISM, one edit (cost 2 min, +0.33): THE TAIL'S TWO g_FieldWalkmesh GLOBALS ARE FIELDS OF ONE STRUCT. Retail reaches 'g_FieldWalkmeshTriangles[id]' as 'lw v1,-0x30(v1)' OFF the 'g_FieldWalkmeshTriCount' base it just formed for the loop test (0x800AFB24 = 0x800AFB54 - 0x30), i.e. ONE address materialisation for both, while the bare 'extern FieldWalkmeshTriangle* g_FieldWalkmeshTriangles[]' spelling costs a second 'lui at,%hi(triangles)' + 'addu at,at,v1' at 0x8008521C. Declaring 'typedef struct { u8 unk0[0xC]; FieldWalkmeshTriangle* triTables[4]; u8 unk1C[0x10]; s16 triCount; } FieldWalkmesh' (base 0x800AFB18 = the existing 'g_FieldWalkmesh' symbol; triTables at +0xC, triCount at +0x3C, size 0x3E) and writing 'pWalkmesh = &g_FieldWalkmesh; if (k == pWalkmesh->triCount - 1) { nStep = pWalkmesh->triTables[id][triId].stepHeight * 4; }' deletes the $at chain: differing lines 333 -> 329, same 2684 bytes. STILL SHORT ONE: ours emits the test's count as a DIRECT 'lui v0,%hi(g_FieldWalkmesh)' + 'lh v0,60(v0)' and forms the base only for the indexed table, retail forms the la ONCE and loads 'lh v0,0(a1)' through it - only reachable if the C's base is the ZERO-offset symbol, which would need the count declared before the tables (negative offsets), so not spellable with a sane struct. Parked at the higher number.
+// Everything else in the R721 note still stands unchanged: (a) bubble-sort caller-saved registers, (b) the first-site la form, (c) posY s32 = 92.78 / 2676 (lower), (d) prologue 'move s1,a3' slot; deficit is nop counts, not missing code. Preset screened again R432/R553/R721: Default is the unit's; 2.6.0 93.29 and cdk 93.99 for this function alone, both of which break already-matched unit functions. No permuter run: below 99%.
 /*
 s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 arg4) {
     SpriteData* pSprite;
@@ -3211,6 +3222,7 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
     s32 k;
     s16 posY;
     s16* pTriCount;
+    FieldWalkmesh* pWalkmesh;
 
     pSprite = g_FieldActors[actorIndex].pSpriteData;
     if (actorIndex == g_PlayerActorIndex) {
@@ -3383,8 +3395,9 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
         }
     }
     nStep = 0;
-    if (k == g_FieldWalkmeshTriCount - 1) {
-        nStep = g_FieldWalkmeshTriangles[pActor->walkmeshId]
+    pWalkmesh = &g_FieldWalkmesh;
+    if (k == pWalkmesh->triCount - 1) {
+        nStep = pWalkmesh->triTables[pActor->walkmeshId]
                     [pActor->walkmeshTriIds[pActor->walkmeshId]]
                         .stepHeight *
                 4;
@@ -3454,6 +3467,8 @@ finishWalk:
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80084A40);
+
+
 
 
 
