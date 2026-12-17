@@ -526,7 +526,7 @@ extern s32 g_FieldArchiveStreamActive;
 extern s32 g_FieldRequestCode;
 extern s32 g_FieldStreamSceneActive;
 extern s32 g_FieldActive;
-extern s32 D_800C4268;
+extern s32 g_FieldTextBoxOpenCount;
 
 // The dialog data the two text size lookups read; system.c owns its layout.
 typedef struct FieldDialogData FieldDialogData;
@@ -582,7 +582,7 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
 
     g_FieldScriptMaxInstructionCount += 0x20;
 
-    if (g_FieldArchiveStreamActive != 0 || g_FieldActive != 0 || D_800C4268 != 0 ||
+    if (g_FieldArchiveStreamActive != 0 || g_FieldActive != 0 || g_FieldTextBoxOpenCount != 0 ||
         g_FieldRequestCode != FIELD_REQUEST_CODE_NONE ||
         (g_FieldStreamSceneActive == 0 && FieldArchiveTryDataSync() != 0)) {
         g_FieldScriptVMStopFlag = 1;
@@ -594,7 +594,7 @@ s32 FieldTextBoxOpen(s32 actorIndex, s32 mode) {
         return -1;
     }
 
-    D_800C4268++;
+    g_FieldTextBoxOpenCount++;
 
     if (FieldTextBoxFindCurrentActorTextBox(&foundIndex) != -1) {
         goto textBoxOpen;

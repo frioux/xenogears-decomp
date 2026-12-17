@@ -71,7 +71,7 @@ extern s16 g_WorldMapCameraPathAnglesMode7[];
 extern s16 g_WorldMapCameraPathHeightsModes1To5[];
 extern s16 g_WorldMapCameraPathHeightsMode7[];
 extern s32 g_WorldMapCameraTargetY;
-extern SVECTOR D_8009BD48;
+extern SVECTOR g_WorldMapPathFrameCopy;
 extern s32 g_WorldMapRotationMatrixValid;
 extern s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs);
 

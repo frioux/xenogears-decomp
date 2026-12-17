@@ -37,7 +37,7 @@ extern int g_FieldTextBoxAllocationStates[4];
 
 // Cursor up/down input for the text box holding the top message; moves the
 // cursor within maxPosition and forwards the line offset to the string.
-void func_8007DCF8(int index, u_long* pOt, int ctx) {
+void FieldTextBoxUpdateCursorInput(int index, u_long* pOt, int ctx) {
     if (g_FieldTextBoxes[index].cursor.visibility == 0) {
         if (g_FieldTextBoxes[index].windowOpenTimer == 0) {
             if (g_FieldTextBoxes[index].order == 0) {
@@ -126,7 +126,7 @@ void func_8007DCF8(int index, u_long* pOt, int ctx) {
 // Round 640 exhausted the remaining handles: PERMUTER_NONE (839 iterations,
 // base=177 unchanged, 3 min, -j 2) so it is not permutable; try_flags screens put
 // FieldTextBoxInitialize at 97.80 under gcc-2.6.0 (and break every matched
-// function of the unit: func_8007DCF8 97.69, FieldProjectActorPointToScreen
+// function of the unit: FieldTextBoxUpdateCursorInput 97.69, FieldProjectActorPointToScreen
 // 98.40) and at 71.06 under gcc-2.7.2-cdk, so the unit preset (Default) is right
 // and the residual is not a compiler-version signature. Prior rounds' dead
 // spellings are in the two notes above (pointer locals for both clip stores,
@@ -1122,7 +1122,7 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
 //     register (la $3,g_FieldTextBoxes+24 / addu $16,$16,$3) so that EVERY later box
 //     access came out off(reg) instead of flat. Probed with cc1_probe.sh on this unit's
 //     cc1: five typed member accesses share one index register and are all flat (exactly
-//     func_8007DCF8's matched shape), and _pad[K] casts are flat too EXCEPT for
+//     FieldTextBoxUpdateCursorInput's matched shape), and _pad[K] casts are flat too EXCEPT for
 //     CONTIGUOUS offsets, where gcc derives them from the first
 //     (la $17,g_FieldTextBoxes+136 / addu $3,$17,4 / addu $3,$16,$3). The body now spells
 //     the string fields as _pad[K] casts and keeps the macro only for the
@@ -1483,7 +1483,7 @@ extern u_short g_FieldP1ButtonsReleased;
 // LONG, so that spelling over-shoots and is not the answer either.
 // Older rounds, still true: the second argument is the render context (drawModes[ctx],
 // ctx*0xC); the string helpers take the box's _pad[0] (box+0xA8 is its pBuffer);
-// func_8007DCF8 takes three arguments (retail sets a0=i, a1=pOt, a2=ctx) though its
+// FieldTextBoxUpdateCursorInput takes three arguments (retail sets a0=i, a1=pOt, a2=ctx) though its
 // body reads only the first. gcc 2.7.2-cdk scores 69.63 and -O3 is unchanged, so the
 // preset is right. Round 478/491 (order address as the biv, pString variants, alias
 // decls for the order reads) are summarised in the round-491 note this replaces.
@@ -1632,7 +1632,7 @@ void func_8008004C(u_long* pOt, int ctx) {
             }
             addPrim(pOt, (u_long*)&g_FieldTextBoxes[i].drawModes[ctx]);
             func_8007E1C0(pOt, ctx, i, (u_long)&g_FieldTextBoxes[i].drawModes[ctx] & 0xFFFFFF);
-            func_8007DCF8(i, pOt, ctx);
+            FieldTextBoxUpdateCursorInput(i, pOt, ctx);
         }
     }
 
@@ -1664,7 +1664,7 @@ void func_8008004C(u_long* pOt, int ctx) {
                     }
                     addPrim(pOt, (u_long*)&g_FieldTextBoxes[i].drawModes[ctx]);
                     func_8007E1C0(pOt, ctx, i, (u_long)&g_FieldTextBoxes[i].drawModes[ctx] & 0xFFFFFF);
-                    func_8007DCF8(i, pOt, ctx);
+                    FieldTextBoxUpdateCursorInput(i, pOt, ctx);
                 }
                 if (g_FieldTextBoxes[i].order == TEXT_BOX_UNINITIALIZED) {
                     order[i] = TEXT_BOX_UNINITIALIZED;

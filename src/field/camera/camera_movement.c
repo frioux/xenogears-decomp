@@ -32,7 +32,7 @@
 
 extern s16 g_CamEyeMovementDuration[];
 extern s16 g_CamAtMovementDuration[];
-extern FieldCameraState D_800AF930;
+extern FieldCameraState g_FieldScriptedCamera;
 extern s16 g_FieldCameraMode;
 extern s32 g_FieldCameraSnapFrames[];
 extern VECTOR g_CamAtMovementFrom;
@@ -85,11 +85,11 @@ void FieldScriptSetSceneAngleY(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
 }
 
-void func_8008FB28(void) {
-    D_800AF930.circleScale = 0x1000;
-    D_800AF930.angleY = g_Scene.sceneAngle.vy;
-    D_800AF930.dip = g_Scene.sceneDIP;
-    D_800AF930.distance = ((s32)g_Scene.sceneScrZ * g_Scene.sceneScale) >> 12;
+void FieldScriptInitializeCameraFromScene(void) {
+    g_FieldScriptedCamera.circleScale = 0x1000;
+    g_FieldScriptedCamera.angleY = g_Scene.sceneAngle.vy;
+    g_FieldScriptedCamera.dip = g_Scene.sceneDIP;
+    g_FieldScriptedCamera.distance = ((s32)g_Scene.sceneScrZ * g_Scene.sceneScale) >> 12;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
 }
 
@@ -97,13 +97,13 @@ void FieldScriptSetCameraInterpolationMode(void) {
     g_FieldCameraMode = 1;
     g_FieldScriptMaxInstructionCount += 4;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 1;
-    D_800AF930.circleScale = 0x1000;
+    g_FieldScriptedCamera.circleScale = 0x1000;
     g_CamInterpolation.atStepDistance = FIELD_CAMERA_STEP_DISTANCE_DEFAULT;
     g_CamInterpolation.eyeStepDistance = FIELD_CAMERA_STEP_DISTANCE_DEFAULT;
-    D_800AF930.distance = ((s32)g_Scene.sceneScrZ * g_Scene.sceneScale) >> 12;
+    g_FieldScriptedCamera.distance = ((s32)g_Scene.sceneScrZ * g_Scene.sceneScale) >> 12;
     g_Scene.flags |= 0x8000;
-    D_800AF930.angleY = g_Scene.sceneAngle.vy;
-    D_800AF930.dip = g_Scene.sceneDIP;
+    g_FieldScriptedCamera.angleY = g_Scene.sceneAngle.vy;
+    g_FieldScriptedCamera.dip = g_Scene.sceneDIP;
 }
 
 // A volatile view of g_CamMovementFlags. Retail emits the flag read-modify-write
@@ -451,9 +451,9 @@ void FieldScriptWriteCameraTweenPosition(void) {
 
 void FieldScriptWriteOrSetCameraAngleY(void) {
     if (SCRIPT_READ_U8_REL(3) == 0) {
-        FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), D_800AF930.angleY);
+        FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), g_FieldScriptedCamera.angleY);
     } else {
-        D_800AF930.angleY = FieldScriptVMGetInstructionArgument(1);
+        g_FieldScriptedCamera.angleY = FieldScriptVMGetInstructionArgument(1);
     }
     g_FieldScriptMaxInstructionCount += 1;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
@@ -461,9 +461,9 @@ void FieldScriptWriteOrSetCameraAngleY(void) {
 
 void FieldScriptWriteOrSetCameraDIP(void) {
     if (SCRIPT_READ_U8_REL(3) == 0) {
-        FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), D_800AF930.dip);
+        FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), g_FieldScriptedCamera.dip);
     } else {
-        D_800AF930.dip = FieldScriptVMGetInstructionArgument(1);
+        g_FieldScriptedCamera.dip = FieldScriptVMGetInstructionArgument(1);
     }
     g_FieldScriptMaxInstructionCount += 1;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
@@ -471,18 +471,18 @@ void FieldScriptWriteOrSetCameraDIP(void) {
 
 void FieldScriptWriteOrSetCameraDistance(void) {
     if (SCRIPT_READ_U8_REL(3) == 0) {
-        FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), D_800AF930.distance);
+        FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), g_FieldScriptedCamera.distance);
     } else {
-        D_800AF930.distance = SCRIPT_IMM_ARG(1);
+        g_FieldScriptedCamera.distance = SCRIPT_IMM_ARG(1);
     }
     g_FieldScriptMaxInstructionCount += 1;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 4;
 }
 
 void FieldScriptWriteCameraDistanceDipAndAngle(void) {
-    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), D_800AF930.angleY);
-    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(2), D_800AF930.dip);
-    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(3), D_800AF930.distance);
+    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), g_FieldScriptedCamera.angleY);
+    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(2), g_FieldScriptedCamera.dip);
+    FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(3), g_FieldScriptedCamera.distance);
     g_FieldScriptMaxInstructionCount += 1;
     g_FieldScriptVMCurActor->scriptInstructionPointer += 7;
 }
@@ -513,7 +513,7 @@ void FieldScriptWriteCameraMovementDestAnglesAndDistance(void) {
     );
     halfDistance = distance / 2;
     
-    D_800AF930.circleScale = 0x1000;
+    g_FieldScriptedCamera.circleScale = 0x1000;
 
     // Cursed angle math
     yawAngle = ratan2(camAtDest.vz - camEyeDest.vz, camAtDest.vx - camEyeDest.vx);
@@ -575,8 +575,8 @@ void FieldScriptWriteRotatedCirclePointFromArgs(void) {
     angle = ((temp * 0xB60) >> 8) + 0xC00;
 
     // (number << 5) >> 0x10 is division by 0x800 = 180 degrees
-    vecResult.vy = ((-((rsin(angle) * factor) << 5) >> 0x10) * D_800AF930.circleScale * 0x10) + parameter.vy;
-    vecResult.vz = ((((rcos(angle) * factor) << 5) >> 0x10) * D_800AF930.circleScale * 0x10) + parameter.vz;
+    vecResult.vy = ((-((rsin(angle) * factor) << 5) >> 0x10) * g_FieldScriptedCamera.circleScale * 0x10) + parameter.vy;
+    vecResult.vz = ((((rcos(angle) * factor) << 5) >> 0x10) * g_FieldScriptedCamera.circleScale * 0x10) + parameter.vz;
     vecResult.vx = parameter.vx;
 
     FieldRotateVectorAroundPointY(&vecResult, &parameter, yAngle);
@@ -630,8 +630,8 @@ void FieldScriptWriteRotatedCirclePointFromMovement(void) {
     angle = ((temp_s1 * 0xB60) >> 8) + 0xC00;
 
     // (number << 5) >> 0x10 is division by 0x800 = 180 degrees
-    vecResult.vy = ((-((rsin(angle) * factor) << 5) >> 0x10) * D_800AF930.circleScale * 0x10) + parameter.vy;
-    vecResult.vz = ((((rcos(angle) * factor) << 5) >> 0x10) * D_800AF930.circleScale * 0x10) + parameter.vz;
+    vecResult.vy = ((-((rsin(angle) * factor) << 5) >> 0x10) * g_FieldScriptedCamera.circleScale * 0x10) + parameter.vy;
+    vecResult.vz = ((((rcos(angle) * factor) << 5) >> 0x10) * g_FieldScriptedCamera.circleScale * 0x10) + parameter.vz;
     vecResult.vx = parameter.vx;
 
     // Rotate difference between parameter value and the result vector by Y angle,

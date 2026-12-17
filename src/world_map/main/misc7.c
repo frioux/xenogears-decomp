@@ -301,7 +301,7 @@ extern s32 func_800828DC(s32 index);
 extern s32 WorldMapApproachValue(s32 value, s32 target, s32 step);
 extern void WorldMapApproachViewRotation(WorldMapSlot *pSlot, s32 *pScratch);
 extern void WorldMapApproachHeight(WorldMapSlot *pSlot, s32 *pScratch);
-extern void func_80076FA8(WorldMapSlot *pSlot, s32 *pScratch);
+extern void WorldMapApproachScrollTarget(WorldMapSlot *pSlot, s32 *pScratch);
 extern void WorldMapWrapPosition(s32 *pPos);
 extern s32 WorldMapSetupSpriteSetPrims(s32 index);
 extern s32 WorldMapUpdateSpriteSetPrims(s32 index);
@@ -1796,7 +1796,7 @@ s32 func_800828DC(s32 index) {
     }
     WorldMapApproachViewRotation(pSlot, (s32 *)pScratch);
     WorldMapApproachHeight(pSlot, (s32 *)pScratch);
-    func_80076FA8(pSlot, (s32 *)pScratch);
+    WorldMapApproachScrollTarget(pSlot, (s32 *)pScratch);
     shake = rand() % (pSlot->shakeAmount >> 12) - (pSlot->shakeAmount >> 13);
     *(s16 *)(pScratch + 0xA2) = shake;
     D_8009BD42[0] = D_8009BD42[0] + shake;

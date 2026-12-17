@@ -74,7 +74,7 @@ extern s16 g_WorldMapCameraPathAnglesMode7[];
 extern s16 g_WorldMapCameraPathHeightsModes1To5[];
 extern s16 g_WorldMapCameraPathHeightsMode7[];
 extern s32 g_WorldMapCameraTargetY;
-extern SVECTOR D_8009BD48;
+extern SVECTOR g_WorldMapPathFrameCopy;
 extern s32 g_WorldMapRotationMatrixValid;
 extern s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs);
 
@@ -893,7 +893,7 @@ s32 WorldMapModeInitActorAngleSets(s32 idx) {
     return 1;
 }
 // MATCHED (round 610): 992 bytes / 248 insns = retail's exact size. objdiff reads 99.92%
-// because the D_8009BD48 fields below are typed (SVECTOR .vy/.vz = the D_8009BD4A/D_8009BD4C
+// because the g_WorldMapPathFrameCopy fields below are typed (SVECTOR .vy/.vz = the D_8009BD4A/D_8009BD4C
 // addresses splat names), an addend-only relocation; diff_func prints MATCH.
 // Three levers closed it, each measured from a 93.27 / 976 / 244 body:
 // - the command-switch arms assign `command = 0` BEFORE the pCameraPathHeights store, which is
@@ -1013,9 +1013,9 @@ s32 WorldMapModeUpdateCameraPath(s32 idx) {
         WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, pRot);
         break;
     case 2:
-        D_8009BD48.vx = 0;
-        D_8009BD48.vz = 0;
-        D_8009BD48.vy = g_WorldMapCameraTargetY >> 12;
+        g_WorldMapPathFrameCopy.vx = 0;
+        g_WorldMapPathFrameCopy.vz = 0;
+        g_WorldMapPathFrameCopy.vy = g_WorldMapCameraTargetY >> 12;
         break;
     case 3:
         pRot = g_WorldMapCameraRotArr;

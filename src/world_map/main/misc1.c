@@ -166,7 +166,7 @@ extern u8 g_ShopIndex;
 extern int ControllerPopState(void);
 extern int ControllerGetType(int controllerIndex);
 extern s16 WorldMapGetTileHalfIndex(void* p);
-extern s32 func_80075E7C(void* p, s32 arg1);
+extern s32 WorldMapPickWeightedTile(void* p, s32 arg1);
 extern s32 WorldMapUpdateLoadQueue(void);
 extern void WorldMapWaitForQueuedLoads(void);
 extern void WorldMapUpdateSlots(void);
@@ -273,7 +273,7 @@ void WorldMapMainLoop(void) {
             && g_WorldMapAreaId == WORLD_MAP_AREA_NONE
             && g_WorldMapMode4AreaId == g_WorldMapAreaId && g_WorldMapLoopActive != 0
             && g_WorldMapExpiredTimerCount != 0
-            && func_80075E7C(&g_WorldMapScrollTargetX, g_GameState.fieldScriptMemory[0]) == 1) {
+            && WorldMapPickWeightedTile(&g_WorldMapScrollTargetX, g_GameState.fieldScriptMemory[0]) == 1) {
             // a mode 4 map's script ended: hand its party state and gear ride back to the
             // free-roaming map
             g_WorldMapLoopActive = 0;

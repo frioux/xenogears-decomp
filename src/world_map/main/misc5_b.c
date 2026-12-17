@@ -117,7 +117,7 @@ extern s16 g_WorldMapViewRotationZ;
 extern SVECTOR g_WorldMapPathFrame[];
 extern u16 D_8009BD42;
 extern u16 D_8009BD44;
-extern u16 D_8009BD48;
+extern u16 g_WorldMapPathFrameCopy;
 extern u16 D_8009BD4A;
 extern u16 D_8009BD4C;
 extern s32 D_8009BD50;
@@ -519,7 +519,7 @@ s32 func_8007C7D8(s32 idx) {
         WorldMapInterpolateQuadraticVector(nOffset & 0xFFF, (s16 *)pPoint,
                                            (s16 *)&pPoint[1], (s16 *)&pPoint[2], pScratch);
         D_8009BD4C = 0;
-        D_8009BD48 = 0;
+        g_WorldMapPathFrameCopy = 0;
         D_8009BD58 = 0;
         do {
         } while (0);

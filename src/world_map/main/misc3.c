@@ -149,7 +149,7 @@ typedef s32 (*WorldMapScriptHandler)(WorldMapScriptSlot* pSlot, s32 arg1, s16 ar
 extern WorldMapScriptHandler g_WorldMapScriptOpHandlers[];
 
 // World map player (stride 0x80), the scroll and height fields
-// WorldMapApproachViewRotation, func_80076FA8 and WorldMapApproachHeight touch. Same layout
+// WorldMapApproachViewRotation, WorldMapApproachScrollTarget and WorldMapApproachHeight touch. Same layout
 // as misc12.c's local WorldMapPlayer.
 typedef struct {
     /* 0x00 */ u8 unk0[0x28];
@@ -197,7 +197,7 @@ typedef struct {
 extern void WorldMapWrapDelta(WorldMapScrollDelta* pDelta);
 extern void WorldMapBuildPathFrame(s16* pOut, s32* pSrc, s32 nHeight, u16* pAngles);
 extern s32 g_WorldMapFadeLevel;
-extern s32 D_8009BD48;
+extern s32 g_WorldMapPathFrameCopy;
 extern s32 g_WorldMapCameraTargetY;
 extern s32 g_WorldMapCameraTargetZ;
 extern s32 g_WorldMapScrollTargetX;
@@ -389,7 +389,7 @@ void WorldMapApproachHeight(WorldMapPlayer* pPlayer) {
         }
     }
 }
-void func_80076FA8(WorldMapPlayer* pPlayer, WorldMapScrollDelta* pDelta) {
+void WorldMapApproachScrollTarget(WorldMapPlayer* pPlayer, WorldMapScrollDelta* pDelta) {
     if ((pPlayer->x != g_WorldMapScrollTargetXTable[0]) | (pPlayer->y != g_WorldMapScrollTargetY) |
         (pPlayer->z != g_WorldMapScrollTargetZ)) {
         pDelta->x = g_WorldMapScrollTargetXTable[0] - pPlayer->x;
@@ -710,8 +710,8 @@ s32 func_8007756C(s32 arg0) {
     g_WorldMapCameraTargetZ = g_WorldMapPlayerPositionZ;
     WorldMapBuildPathFrame((s16 *)pName, g_WorldMapCameraTargetTable, g_WorldMapCameraHeight, (u16 *)pRot);
     *(WorldMapName8 *)0x1F8000A0 = *(WorldMapName8 *)pName;
-    *(WorldMapName8 *)pName = *(WorldMapName8 *)&D_8009BD48;
-    *(WorldMapName8 *)&D_8009BD48 = *(WorldMapName8 *)0x1F8000A0;
+    *(WorldMapName8 *)pName = *(WorldMapName8 *)&g_WorldMapPathFrameCopy;
+    *(WorldMapName8 *)&g_WorldMapPathFrameCopy = *(WorldMapName8 *)0x1F8000A0;
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc3", func_8007756C);
@@ -727,7 +727,7 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc3", func_8007756C);
 extern u16 g_WorldMapPad1Released;
 extern u16 g_WorldMapPad1Held;
 extern s32 g_WorldMapProjectionDistance;
-extern s32 D_8009BD48;
+extern s32 g_WorldMapPathFrameCopy;
 
 // Best attempt: 97.71%, 158 instructions / 632 bytes; retail is 157 / 628. ONE instruction left.
 //    What moved it here from the old 94.04% park: the ASM-LABEL ARRAY spellings
@@ -793,8 +793,8 @@ s32 WorldMapUpdateFrameWithScrollInput(s32 arg0) {
     g_WorldMapViewRotationY = *(s32*)(pSlot + 0x3C) >> 12;
     WorldMapBuildPathFrame(pName, pTarget, g_WorldMapCameraHeight, (u16*)g_WorldMapCameraRotTable);
     *(WorldMapName8*)(pScratch + 0xA0) = *pName;
-    *pName = *(WorldMapName8*)&D_8009BD48;
-    *(WorldMapName8*)&D_8009BD48 = *(WorldMapName8*)(pScratch + 0xA0);
+    *pName = *(WorldMapName8*)&g_WorldMapPathFrameCopy;
+    *(WorldMapName8*)&g_WorldMapPathFrameCopy = *(WorldMapName8*)(pScratch + 0xA0);
     g_WorldMapViewRotationY = (g_WorldMapViewRotationY + WORLD_MAP_ANGLE_HALF_TURN) & WORLD_MAP_ANGLE_MASK;
     SetGeomScreen(g_WorldMapProjectionDistance);
     return 1;

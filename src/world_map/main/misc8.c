@@ -288,7 +288,7 @@ extern u16 D_8009BD4A;
 extern void WorldMapBuildPathFrame(s16 *pOut, s32 *pSrc, s32 nHeight, u16 *pAngles);
 extern void WorldMapApproachViewRotation(WorldMapActor *pActor, void *pScratch);
 extern void WorldMapApproachHeight(WorldMapActor *pActor, void *pScratch);
-extern void func_80076FA8(WorldMapActor *pActor, void *pScratch);
+extern void WorldMapApproachScrollTarget(WorldMapActor *pActor, void *pScratch);
 extern void WorldMapDeactivateSpriteGroup(s32 arg0);
 extern s32 WorldMapApproachValue(s32 arg0, s32 arg1, s32 arg2);
 extern void WorldMapInitSpriteGroupSprites(s32 arg0, SVECTOR *pPos, s16 *pRot);
@@ -1019,7 +1019,7 @@ s32 func_80083A00(s32 arg0) {
     }
     WorldMapApproachViewRotation(pActor, pScratch);
     WorldMapApproachHeight(pActor, pScratch);
-    func_80076FA8(pActor, pScratch);
+    WorldMapApproachScrollTarget(pActor, pScratch);
     shake = rand() % (pActor->unk7C >> 12);
     shake -= pActor->unk7C >> 13;
     *(s16 *)(pScratch + 0xA2) = shake;

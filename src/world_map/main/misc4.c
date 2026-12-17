@@ -303,7 +303,7 @@ extern s32 WorldMapGetTileDistance(s32 *, s32 *);
 // own match and will have to reconcile this when it is converted.
 extern s16 D_8009BD42;
 extern s16 D_8009BD44;
-extern s16 D_8009BD48;
+extern s16 g_WorldMapPathFrameCopy;
 extern s16 D_8009BD4A;
 extern s16 D_8009BD4C;
 extern s32 D_8009BD50;
@@ -430,14 +430,14 @@ s32 func_80077E68(s32 index) {
                                            (s16 *)&pVec[2], pScratch);
         // the interpolated position becomes the path frame's vx/vy/vz (16.16 -> 12.4)
         D_8009BD4C = 0;
-        D_8009BD48 = 0;
+        g_WorldMapPathFrameCopy = 0;
         D_8009BD58 = 0;
         D_8009BD50 = 0;
         D_8009BD54 = -0x1000;
         ((SVECTOR *)&g_WorldMapPathFrame)->vx = pScratch[0] >> 16;
         D_8009BD44 = -(pScratch[2] >> 16);
         D_8009BD42 = pScratch[1] >> 16;
-        ((SVECTOR *)&D_8009BD48)->vy = g_WorldMapCameraTargetY >> 12;
+        ((SVECTOR *)&g_WorldMapPathFrameCopy)->vy = g_WorldMapCameraTargetY >> 12;
     }
     func_80097244(&g_WorldMapPathFrame);
     WorldMapExtractRotationFromMatrix(&g_WorldMapViewMatrix, &g_WorldMapCameraRot);
@@ -505,7 +505,7 @@ s32 func_80077E68(s32 index) {
     p->unk50 = p->unk50 + p->unk58;
     if ((s16)p->state < 6) {
         pDst = (WorldMapPos4 *)pScratch;
-        *(volatile s32 *)&pDst[0].x = D_8009BD48 << 12;
+        *(volatile s32 *)&pDst[0].x = g_WorldMapPathFrameCopy << 12;
         *(volatile s32 *)&pDst[0].y = D_8009BD4A << 12;
         *(volatile s32 *)&pDst[0].z = D_8009BD4C << 12;
         *(volatile s32 *)&pDst[1].x = g_WorldMapPathFrame << 12;
@@ -654,7 +654,7 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80077E68);
 //   extra sw, 1064 bytes). Preset ruled out: gcc-2.6.0 89.83, gcc-2.7.2-cdk 80.85, -O3 does
 //   not compile.
 // g_WorldMapPathFrame/D_8009BD42/D_8009BD44 are the SVECTOR at 0x8009BD40 and
-//   D_8009BD48/4A/4C the one at 0x8009BD48; D_8009BD50/54/58 are the three words of the
+//   g_WorldMapPathFrameCopy/4A/4C the one at 0x8009BD48; D_8009BD50/54/58 are the three words of the
 //   vector at 0x8009BD50. WorldMapInterpolateQuadraticVector takes the s32* out as its last
 //   (stack) argument, as misc5's caller does. The jump table is at the START of this unit's
 //   .rodata range and its 8th word is the .align 3 pad before jtbl_8006FB60, so the C switch
@@ -961,7 +961,7 @@ s32 WorldMapInitActorSlotTimer40(s32 index) {
 //      case 4 - 'lhu a0,0xA2(s3)' sits after the next statement's 'lui v1,%hi(D_8009BD4A)' where
 //        retail puts it directly after 'lhu v0,D_8009BD42' (before that lui);
 //      case 5 - 'lhu a0,0xA0(s3)' likewise sits after 'lui v1,%hi(D_8009BD4A)' where retail puts it
-//        directly after 'lhu v0,D_8009BD48'.
+//        directly after 'lhu v0,g_WorldMapPathFrameCopy'.
 //    Both are the LAST store group of the block: group 1 of the same block (the 0xA0 reads) already
 //    comes out retail's byte for byte, so the difference is only which insn fills the load-delay of
 //    the group's first global load (mine 'lui v1', retail the volatile 'lhu a0'). Pre-reload those
@@ -1043,7 +1043,7 @@ s32 func_80078EA4(s32 index) {
         *(u16 *)(pScratch + 0xA0) = rand() % 12 - 6;
         *(u16 *)(pScratch + 0xA2) = rand() % 12 - 6;
         *pFrame += *(volatile u16 *)(pScratch + 0xA0);
-        D_8009BD48 += *(volatile u16 *)(pScratch + 0xA0);
+        g_WorldMapPathFrameCopy += *(volatile u16 *)(pScratch + 0xA0);
         do {
             D_8009BD42 += *(volatile u16 *)(pScratch + 0xA2);
             D_8009BD4A += *(volatile u16 *)(pScratch + 0xA2);
@@ -1068,7 +1068,7 @@ s32 func_80078EA4(s32 index) {
         do {
             *pFrame += *(volatile u16 *)(pScratch + 0xA0);
             D_8009BD42 += *(volatile u16 *)(pScratch + 0xA2);
-            D_8009BD48 += *(volatile u16 *)(pScratch + 0xA0);
+            g_WorldMapPathFrameCopy += *(volatile u16 *)(pScratch + 0xA0);
             D_8009BD4A += *(volatile u16 *)(pScratch + 0xA2);
         } while (0);
         if ((s16)p->stateTimer > 0) {
@@ -1181,22 +1181,22 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80078EA4);
    - D_8009BD42/48/4A can stay `s16` (the u16 the old note asked for is not needed: `+=` of a
      u16 load into an s16 global emits retail's lhu/sll-free sh pair).
    THE RESIDUAL (cases 4 and 5, ~8 insns each): retail groups the four loads, then the two
-     `addu`s, then the two stores (`lhu v1,0(s0); lhu a1,0xA0(s3); lui/lhu D_8009BD48;
-     lhu a2,0xA0(s3); addu v1,v1,a1; addu a0,a0,a2; sh v1,0(s0); sh a0,D_8009BD48`) and
+     `addu`s, then the two stores (`lhu v1,0(s0); lhu a1,0xA0(s3); lui/lhu g_WorldMapPathFrameCopy;
+     lhu a2,0xA0(s3); addu v1,v1,a1; addu a0,a0,a2; sh v1,0(s0); sh a0,g_WorldMapPathFrameCopy`) and
      issues the arm's SECOND `rand()` before that group, in that jal's delay slot, so its
      `% 12` multiply chain interleaves with the loads. Measured here:
        - both `rand()` stores first (`*(volatile ...0xA0) = rand()%12-6;` then `...0xA2`):
          84.05%/1592, the second jal lands in retail's place but the loads are NOT hoisted
          (a `nop` after each single load);
        - retail's source order with the second value held in an `s32 jitter` local and stored
-         after the pathFrame/D_8009BD48 updates (THE BODY BELOW): 85.84%/1592, the loads still
+         after the pathFrame/g_WorldMapPathFrameCopy updates (THE BODY BELOW): 85.84%/1592, the loads still
          not hoisted and the jx store is not moved into the jal's delay slot (+1 insn);
        - the plain order (jx store, jx updates, then `rand()`): 85.71%/1592.
      So the remaining difference is sched2's choice of load grouping, not a source shape:
      below the 99% permuter gate, park it.
    NAMED CAUSE OF THE MISSING HOIST (round 531): in BOTH arms retail's FIRST global load
-     (D_8009BD48 in case 4, D_8009BD42 in case 5) is issued BEFORE the pathFrame store -
-     `lhu v1,0(s0); lhu a1,0xA0(s3); lui/lhu D_8009BD48; lhu a2,0xA0(s3)`, i.e. that global
+     (g_WorldMapPathFrameCopy in case 4, D_8009BD42 in case 5) is issued BEFORE the pathFrame store -
+     `lhu v1,0(s0); lhu a1,0xA0(s3); lui/lhu g_WorldMapPathFrameCopy; lhu a2,0xA0(s3)`, i.e. that global
      load is what fills the second volatile load's delay slot - while every LATER global load
      sits at its own statement. `sh 0(s0)` is a store through a pointer that may alias the
      globals, so cc1 cannot hoist a global load above it: by levers.md's

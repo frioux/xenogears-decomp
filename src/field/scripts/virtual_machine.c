@@ -297,7 +297,7 @@ void FieldScriptVMRun(int maxInstructionCount) {
 extern s32 g_FieldMode;
 extern s32 g_FieldActiveActorCount;
 extern s32 g_FieldPlayerInputEnabled;
-extern s32 D_800C4268;
+extern s32 g_FieldTextBoxOpenCount;
 extern u_char g_FieldPartyMoveInProgress;
 extern s32 g_FieldPartyActorSlots[MAX_PARTY_MEMBERS];
 extern FieldActor* g_FieldScriptVMCurFieldActor;
@@ -320,7 +320,7 @@ void FieldScriptRunActorRoutines(void) {
         nActorCount = g_FieldActiveActorCount;
     }
     g_FieldPlayerInputEnabled = 0;
-    D_800C4268 = 0;
+    g_FieldTextBoxOpenCount = 0;
 
     for (i = 0; i < nActorCount; i++) {
         pFieldActor = (volatile FieldActor*)(i * sizeof(FieldActor) + (s32)g_FieldActors);
@@ -743,7 +743,7 @@ void FieldLoadActorAnimationFiles(void) {
     }
 }
 
-extern void func_800A3474(void);
+extern void FieldRestoreStateFromSaveBlock(void);
 extern void func_80076AC0(int actorIndex, int spriteId, void* pAnimFile, int modelKind, int clutIndex, int spriteVariant,
                           int skipAnimTick);
 extern void SpriteAllocClutRect(SpriteData* pSpriteData, s32 count, u_int allocFlags);
@@ -944,7 +944,7 @@ void func_800A28D4(void) {
     int i;
 
     if (g_GamePartySkinsInitialized) {
-        func_800A3474();
+        FieldRestoreStateFromSaveBlock();
 
         for (i = 0; i < g_FieldActiveActorCount; i++) {
             pActor = g_FieldActors[i].pActorData;
@@ -1254,7 +1254,7 @@ extern void SpriteSaveAnimState(SpriteData* pSpriteData, void* pState);
 // `lw g_FieldActors` above it, which costs the function one instruction and the link), the two
 // HeapAlloc results keep their `do {} while (0)` blocks, and taking `pFieldActor` once per iteration
 // is what makes the rotation copy's destination address base-first, as retail has it.
-void func_800A3474(void) {
+void FieldRestoreStateFromSaveBlock(void) {
     int i;
     void* pScriptWorkWords;
     ActorData* pActorData;

@@ -113,8 +113,8 @@ extern s32 g_WorldMapScrollTargetZ;
 
 extern s32 WorldMapGetTileGroup(s32 arg0);
 extern s32 WorldMapGetTileHalfIndex(s32 arg0);
-extern s16 D_8009A3A0[];
-extern u16 D_8009B578[];
+extern s16 g_WorldMapTileGroupHalf4Remap[];
+extern u16 g_WorldMapTileZoneCutoffs[];
 extern u8* g_WorldMapTileGroupData[];
 extern u8 g_GameSkinRecords[];
 extern u8 g_GameSelectedSkinIndex;
@@ -577,7 +577,7 @@ void WorldMapSyncGearRideActors(void) {
 // 1..sum, then decrement the next non-zero tile once per unit. The base/row split into two
 // statements is load-bearing (one expression lets gcc fold 0x200 and zone-1 into +0x1F0 and
 // lose the walk's addiu; separate variables also give retail's addu operand order).
-s32 func_80075E7C(s32 arg0, s32 arg1) {
+s32 WorldMapPickWeightedTile(s32 arg0, s32 arg1) {
     u8 buf[0x10];
     s32 zone;
     u16* pLimit;
@@ -593,10 +593,10 @@ s32 func_80075E7C(s32 arg0, s32 arg1) {
 
     index = (s16)WorldMapGetTileGroup(arg0);
     if ((s16)WorldMapGetTileHalfIndex(arg0) == 4) {
-        index = D_8009A3A0[index];
+        index = g_WorldMapTileGroupHalf4Remap[index];
     }
     zone = 1;
-    pLimit = D_8009B578;
+    pLimit = g_WorldMapTileZoneCutoffs;
     while (arg1 >= pLimit[zone]) {
         zone++;
     }
