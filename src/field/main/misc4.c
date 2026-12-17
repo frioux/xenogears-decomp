@@ -2528,6 +2528,7 @@ int FieldSetRangeByDelta(int* pCur, int* pNext, int n) {
 // RESIDUAL (unchanged in kind, and all allocator): (1) the ONE missing instruction is retail's second entry copy 'move t1,a0' - retail copies BOTH params (t1 = pVec, t0 = pPos) so a0/a1 are free for load targets; here cc1 copies pPos only and keeps pVec in its home a0, so the four load targets are a2,v1,a3,a1 against retail's a1,v1,a3,a0 and the scratch register is t1 against retail's t2. (2) the five spill slots sit at 0x30..0x50 against retail 0x28..0x48: retail's reload-slot allocation starts at the TOP of the var area and its FIRST slot (0x50) is the unread hole, i.e. retail has one more reload-spill pseudo than this body, not one more live value (round 616 measured that). (3) the andi 3 / andi 7 mask lands on the nFlags side here and the flags side in retail - same instruction count, 4 lines, not source-controllable (both operand orders measured).
 // MEASURED AND DEAD THIS LANE on the 97.54 body, all byte-identical or worse: the dead 'u_long unusedFrame[2]' deleted (97.52 / 239 lines) or moved to LAST in the declaration list (byte-identical); 'nFlagMask = 0;' moved before 'pRef->vy = 0;' (byte-identical - the scheduler decides); the four prologue locals declared FIRST (byte-identical).
 // 
+// Lane r-r742-f4 (park lane): un-parked and re-measured as-is - 97.54% / 1700 bytes / 425 insns / 209 differing lines (retail 1704 / 426), so the number above is current. No twin (twin_for.py). Three further spellings measured BYTE-IDENTICAL this lane, all rejected: the four prologue halves read through explicit pointer locals (pMove/pPosition - folded back by copy propagation), the reads in movX/posX/movZ/posZ order (load order moved, registers and bytes did not), and the four locals declared in reverse order. So the prologue tie is not reachable from declaration order or from naming the params, and the residual set is unchanged: retail's second entry copy (which additionally gives it the t2 loop scratch and frees a0/a1 as the four load targets), the +8 shift of the five spill slots with retail's 0x50 hole, and the andi 3 / andi 7 operand side.
 /*
 int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pRef, int nMode) {
     FieldWalkmeshTriangleRecord* pTri;
@@ -2686,6 +2687,8 @@ int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     return -1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007C694);
+
+
 
 
 
