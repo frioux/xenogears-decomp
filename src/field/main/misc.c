@@ -3658,6 +3658,7 @@ void FieldStreamStartImage(void) {
 // beyond the recorded 322-705 set: the copy needs the call-result pseudo allocated away from v0 while still
 // live, which is the wall this park has documented six ways.
 // Round 705 re-measured the u16 park 94.74 / 480 (retail 484, ONE instruction short). One new spelling, reverted: both stores routed through an escaping 'u16 *pType = &g_FieldStreamType' so cse cannot delete the raw one -> 90.16 / 476 / 119 insns. It DOES keep both sh's (raw from v0 early, masked from v1 at retail's site) but gcc still masks non-destructively and sinks the raw store below the flags sw, so it is two instructions short and worse. Confirms the recorded wall: retail's 'move v1,v0' pre-mask copy needs the call-result pseudo tied to the destructive andi while the raw value is live, which 2.7.2 never does.
+// Round 745: NEW BEST body, 95.24% / 480 bytes / 120 insns (retail 484 / 121) - up from 94.74. One edit: the switch reads the global back ('switch (g_FieldStreamType)' after 'g_FieldStreamType &= 0xF;', semantically identical) instead of the 'type' local. That makes cc1 emit retail's SECOND copy ('move v1,v0' for the switch operand, at exactly retail's site) and drops the park's 'andi v1,v0,0xffff' promotion, so the tail's beq/slt shape is retail's; 31 -> 29 differing lines. Still ONE instruction short: retail also copies the call result into v1 ('move v1,v0' in the jal delay slot) and masks v0 destructively ('andi v0,v0,0xf') before the raw 'sh v1', where this body stores the raw value from v0 and masks v0 in place. So the raw-store copy remains the wall (rounds 322-705 list every shape that fails to produce it).
 /*
 void func_8008EC30(void) {
     u16 value;
@@ -3678,7 +3679,7 @@ void func_8008EC30(void) {
         D_800C3A34 = 0x100;
         g_FieldStreamType &= 0xF;
         g_FieldStreamFrameBase = 1;
-        switch (type) {
+        switch (g_FieldStreamType) {
             case 0:
                 g_FieldStreamImageX1 = 0x140;
                 g_FieldStreamImageY1 = 0;
@@ -3712,6 +3713,8 @@ void func_8008EC30(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008EC30);
+
+
 
 
 
