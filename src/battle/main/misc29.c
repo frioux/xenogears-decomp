@@ -195,6 +195,24 @@ extern s32 g_BattleEffectSparkOffset[3]; // the offset ApplyMatrixLV rotates, it
 //     the col loop away (six instructions and the 0x9B0 row step differ). Do not.
 // Measured dead this round besides those: a 'do { } while (0);' barrier between the
 // SquareRoot0 call and the first unk64 store 97.42 / 1104 / 111 lines.
+// ROUND 746 re-measured the UN-FUSED base and it is the better park: 98.29% / 1104
+// bytes / 276 insns / 33 differing lines (the body below), against 97.36 / 1100 / 275 for the
+// fused one this note used to carry. Un-fusing the +0x600 as 'angle = ratan2(...); jitter =
+// rand() % 1024; angle += 0x600;' gives retail's TWO-instruction copy+add ('move s0,v0' then
+// 'addiu s0,s0,1536'), so note item 2's job is half done by it; what is left of that block is
+// position only, and it is sched2's: our addiu lands after 'mflo s1' and 'move a0,v1' takes
+// the bgez delay slot, retail has 'move a0,v1' before the bgez and the addiu in its slot.
+// SO THE WHOLE RESIDUAL IS ONE INSTRUCTION OF SIZE: the dist block, where ours costs six
+// (copy s1<-v0 / lw radius / nop / bgez / nop / addiu) and retail five (lw radius / nop /
+// bgez / copy in the slot / addiu). The copy must sit at the HEAD OF A SUCCESSOR block for
+// reorg to steal it into the slot, i.e. sched1 has to sink the call-result copy past the
+// radius load, and it emits it at the assignment instead - the same coin-flip as item 1's vy
+// tie, and the reason both bodies are unlinkable (275 with the fused addiu, 276 without).
+// Measured dead this round: 'pSprite->unk64 = (radius / 32 - (dist = SquareRoot0(...))) /
+// 0x800;' (the c-embedded-assignment probe, 96.58 / 1108 / 277) and '(radius >> 5)' in place
+// of '(radius / 32)' (96.78 / 1088 / 272 / 123 lines - the shift changes the div expansion's
+// promotion). Not re-run: the permuter (it asserts on R_MIPS_PC16 in this jtbl-owning unit),
+// pSprite's parens, the vy fresh-pseudo spellings, presets.
 /*
 BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
     VECTOR vec;
@@ -261,8 +279,8 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
                 pSprite->unk64 = (radius / 32 - dist) / 0x800;
                 pSprite->unk64 = dist / 0x400;
                 angle = ratan2(pSprite->unk14, pSprite->unk10);
-                angle += 0x600;
                 jitter = rand() % 1024;
+                angle += 0x600;
                 dist = (dist << 11) / radius;
                 vzAngle = angle + jitter;
                 scale = dist - 0x20;
@@ -320,6 +338,8 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
     return pWork;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7424);
+
+
 
 
 
