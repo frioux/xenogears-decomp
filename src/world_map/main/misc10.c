@@ -62,8 +62,11 @@ extern void func_80089580(void);
 // The slot machine states these enter and update handlers hand back, each as the slot's next
 // state: WorldMapUpdateSlots (misc15.c) switches on them, and the level slot tables pair an
 // enter handler with an update handler. State 1 runs the slot's update handler every frame;
-// state 3 does nothing further, which is what the no-op pair WorldMapReturnThreeA/B returns.
+// state 2 counts stateTimer down and falls back to state 1 (misc15.c's WorldMapSetSlotWaitFrames
+// is what arms it); state 3 does nothing further, which is what the no-op pair
+// WorldMapReturnThreeA/B returns.
 #define WORLD_MAP_SLOT_STATE_UPDATE 1
+#define WORLD_MAP_SLOT_STATE_WAIT 2
 #define WORLD_MAP_SLOT_STATE_IDLE 3
 
 // Bits of WorldMapSprite.flags, tested by WorldMapEmitSpriteTrailEntries.
@@ -1098,7 +1101,7 @@ s32 WorldMapInitPartyActorSlotTrail(s32 index) {
         }
         break;
     case 7:
-        pActor->state = 2;
+        pActor->state = WORLD_MAP_SLOT_STATE_WAIT;
         pActor->hidden = 1;
         if (g_GameState.partyMembers[0] != CHARACTER_ID_NONE) {
             g_GameState.gearRide[0] = 1;
@@ -1174,7 +1177,7 @@ s32 WorldMapInitPartyActorSlotFromSavedState(s32 arg0) {
         pActor->dirZ = 0;
         pActor->dirY = 0;
         pActor->dirX = 0;
-        pActor->state = 2;
+        pActor->state = WORLD_MAP_SLOT_STATE_WAIT;
         g_WorldMapTrailCursor = 0;
         pActor->angle = nAngle;
     }
