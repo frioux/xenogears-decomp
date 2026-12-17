@@ -736,6 +736,15 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E3D
 // lbu texX / lbu width / addiu texX,255 / addu width+that is not reachable from the source text; the 8 differing
 // lines of the uv block stay as they are. Stop rule fired on the same five missing instructions as rounds 346-685
 // (four draw copies + the g_GfxCurWorkBuffer lui-at store re-form).
+// Round 746: un-parked and re-measured 94.07% / 1176 bytes / 294 insns (retail 1196 / 299), body unchanged.
+// The unit's cc1 line says '-fschedule-insns -fschedule-insns2' (build/src/<unit>.c.s header), so this body's
+// statement order NEVER reaches the instruction stream: that is the mechanism behind rounds 346-726 finding every
+// reorder/no-op spelling byte-identical (round 349's interleaved copies, the load order of the four lbu/lh in the
+// preheader, the uv block's texX-vs-width load order). Do not spend another round reordering statements here; only
+// the register/quantity side is reachable, and rounds 583/629/661/685 already showed it has no source handle.
+// Re-measured presets this round: -O3 under cdk = 94.07 (unchanged), gcc-2.7.2-psx = 86.86, gcc-2.6.0 = compile-failed.
+// So the preset is right and the residual is the five missing instructions (four draw copies + the
+// g_GfxCurWorkBuffer 'lui at' store re-form).
 /*
 void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
     MATRIX mat;
@@ -873,6 +882,8 @@ void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E9BC);
+
+
 
 
 
