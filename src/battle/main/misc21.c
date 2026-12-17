@@ -877,6 +877,36 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pLightMatrix, MATRIX* pViewMat
    check_bin.sh battle, not diff_func. */
 
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A0838);
+
+// Round 740 (battle family-leader lane): un-parked and re-measured the body below at
+// 98.53% / 4876 bytes / 1218 insns against retail's 4888 / 1222 - the R697/R734 numbers
+// are not stale, and this body is still the best known for BOTH units that carry this
+// function (twin_for.py func_800A0838 -> func_801DDBF8 ratio 1.000; the two .s files are
+// instruction-for-instruction identical apart from the free callee, LibGearFreeJointObject
+// there and BattleFreeBlock here, so the port is exactly the two substitutions in the
+// comment below and nothing else).
+// NEW THIS ROUND, the residual as an instruction census instead of a percentage: of 1304
+// diff rows only 12 differ in MNEMONIC, every other row is a register operand. Retail-only
+// instructions, nine: EIGHT `addu $s6,$s0` (the pObject second-allocno copies; four of the
+// eight sit in front of an `addu $a3,$a0` that this body also has) and ONE
+// `ori $v0,$zero,0x1` at 0x31440, the TRUE the merged `doRotate`/`doTransform` store pair
+// wants, which retail loads in a `beqz` delay slot. Body-only, five: the rotation
+// literal-site `sll $v1,$s2,0x10` + `sra $v1,$v1,0x10` pair (retail re-reads
+// `lh $v1,0x52($s1)` after the ratan2 jal instead - see the R734 note for why the s16
+// rotation field pays for the pair), the `move $a1,$v1` retail keeps in a `bnez` delay slot
+// and this body leaves a nop in, one `andi 0x10` + `bnez` pair in the rotation RELATIVE arm
+// (the next arm's test repeated), and one `j` that the diff pairs against this body's
+// arm-tail `sh`. Nine minus five is the 4 instructions / 12 bytes.
+// So the deficit stays one allocator decision: retail splits pObject into two allocnos (the
+// copies ARE that split) and keeps `result` in $s5; this body spends $s6 on `result` and
+// gives pObject one register. The undefined-behaviour check passes on this body (every local is
+// assigned before use on every path: `opcode`/`command` per channel, `delta`/`low`/`literal`
+// in the RELATIVE arms, `frame` in the INTERPOLATE arms, `turnAngle` in MOVE_BASE,
+// `vec.vx/vy/vz` in each `if`/`else` of the translation ADD arm, `result` initialised at
+// entry), so 98.53 is a real score. Three declaration orders were re-measured this round -
+// `result` first (shipped), `result` last, and pJoint/pObject swapped - all byte-identical
+// at 98.53 / 4876 / 1218, so local declaration order is not the knob.
+
 // Round 697: NEW BEST BODY below, 98.53% / 4876 bytes / 1218 insns against retail's
 // 4888 / 1222 - 12 bytes (3-4 instructions) SHORT, so it cannot link yet, but it is
 // retail's shape at the three sites the old body got wrong and the only thing left is
