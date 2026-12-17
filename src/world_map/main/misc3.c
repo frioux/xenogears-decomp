@@ -20,6 +20,10 @@
 // the archive directory this overlay's files are read through (same define as misc4.c)
 #define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
 
+// ArchiveDataSync reports the reads still queued (libarchive.c); both mode initialisers spin
+// while at least this many are pending.
+#define WORLD_MAP_ARCHIVE_PENDING_BUSY 3
+
 // the grid angle advances by this step every rendered frame (same define as misc1.c)
 #define WORLD_MAP_GRID_ANGLE_STEP 64
 
@@ -506,7 +510,7 @@ void WorldMapInitializeMode(void) {
     DrawSync(0);
     WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP,
                            WORLD_MAP_TPAGE_ABR_HALF_FRONT);
-    while (ArchiveDataSync() >= 3) {
+    while (ArchiveDataSync() >= WORLD_MAP_ARCHIVE_PENDING_BUSY) {
     }
     WorldMapDecompressMapTables();
     WorldMapAllocSlotPool();
@@ -840,7 +844,7 @@ void WorldMapInitializeModeWithSound(void) {
     DrawSync(0);
     WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP,
                            WORLD_MAP_TPAGE_ABR_FULL);
-    while (ArchiveDataSync() >= 3) {
+    while (ArchiveDataSync() >= WORLD_MAP_ARCHIVE_PENDING_BUSY) {
     }
     WorldMapDecompressMapData();
     WorldMapAllocSlotPool();
