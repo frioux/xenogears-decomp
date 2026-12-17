@@ -53,6 +53,19 @@
 // The directions a slot menu moves in: BattleFindTargetSlotInDirection's mode, one pulse-triangle
 // indicator byte per direction in BattleRunTargetSlotSelection.
 #define BATTLE_TARGET_DIRECTION_COUNT 4
+// The ids BattlePollMenuEvent (src/battle/main/misc14.c) posts for a cursor move and for each
+// of the face buttons, then for the frame in which no key produced one; every handler below
+// switches on them. misc14 carries the same names file-local, so they are repeated here; they
+// belong in include/battle/battle_work.h.
+#define BATTLE_MENU_EVENT_CURSOR_RIGHT 0
+#define BATTLE_MENU_EVENT_CURSOR_DOWN 1
+#define BATTLE_MENU_EVENT_CURSOR_LEFT 2
+#define BATTLE_MENU_EVENT_CURSOR_UP 3
+#define BATTLE_MENU_EVENT_CIRCLE 4
+#define BATTLE_MENU_EVENT_CROSS 5
+#define BATTLE_MENU_EVENT_SQUARE 6
+#define BATTLE_MENU_EVENT_TRIANGLE 7
+#define BATTLE_MENU_EVENT_IDLE 8
 // No event at all: the value g_BattleMenuEvent never holds. BattleRunTargetSlotSelection
 // starts its "the event changed" check from it so the first frame draws the indicators.
 #define BATTLE_MENU_EVENT_NONE 0xFE
@@ -183,18 +196,18 @@ void BattleAdvanceSlotMenuState(u8 arg0) {
 
     a = arg0;
     switch (g_BattleMenuEvent) {
-    case 4:
-    case 6:
-    case 7:
+    case BATTLE_MENU_EVENT_CIRCLE:
+    case BATTLE_MENU_EVENT_SQUARE:
+    case BATTLE_MENU_EVENT_TRIANGLE:
         BattleMarkSlotReleased(a);
         ((BattleActorSlots *)g_BattleCommandQueue)->eventHandled = 1;
         break;
-    case 0:
+    case BATTLE_MENU_EVENT_CURSOR_RIGHT:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[5] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 7;
             break;
         }
-        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == 0) {
+        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == BATTLE_MENU_EVENT_CURSOR_RIGHT) {
             if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[9] != 0) {
                 BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
             } else {
@@ -206,19 +219,19 @@ void BattleAdvanceSlotMenuState(u8 arg0) {
         ((BattleActorSlots *)g_BattleCommandQueue)->repeatPending = 1;
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 1:
+    case BATTLE_MENU_EVENT_CURSOR_DOWN:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[11] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 8;
             break;
         }
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 2:
+    case BATTLE_MENU_EVENT_CURSOR_LEFT:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[8] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 9;
             break;
         }
-        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == 2) {
+        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == BATTLE_MENU_EVENT_CURSOR_LEFT) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 3;
             ((BattleActorSlots *)g_BattleCommandQueue)->repeatPending = 0;
             break;
@@ -226,7 +239,7 @@ void BattleAdvanceSlotMenuState(u8 arg0) {
         ((BattleActorSlots *)g_BattleCommandQueue)->repeatPending = 1;
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 3:
+    case BATTLE_MENU_EVENT_CURSOR_UP:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[10] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 4;
             break;
@@ -244,9 +257,9 @@ void BattleSetActorSlotDisplayMode(u8 arg0) {
 
     a = arg0;
     switch (g_BattleMenuEvent) {
-    case 4:
-    case 6:
-    case 7:
+    case BATTLE_MENU_EVENT_CIRCLE:
+    case BATTLE_MENU_EVENT_SQUARE:
+    case BATTLE_MENU_EVENT_TRIANGLE:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].targetSlot == BATTLE_SLOT_NONE) {
             BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
             break;
@@ -257,22 +270,22 @@ void BattleSetActorSlotDisplayMode(u8 arg0) {
         BattleInitPulseTrianglePrims();
         g_BattleSoundEnabled = 0;
         break;
-    case 1:
+    case BATTLE_MENU_EVENT_CURSOR_DOWN:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[12] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x11;
             break;
         }
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 2:
+    case BATTLE_MENU_EVENT_CURSOR_LEFT:
         ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x12;
         break;
-    case 3:
+    case BATTLE_MENU_EVENT_CURSOR_UP:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[6] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x13;
             break;
         }
-        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == 3) {
+        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == BATTLE_MENU_EVENT_CURSOR_UP) {
             if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[4] != 0) {
                 BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
             } else {
@@ -284,7 +297,7 @@ void BattleSetActorSlotDisplayMode(u8 arg0) {
         ((BattleActorSlots *)g_BattleCommandQueue)->repeatPending = 1;
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 0:
+    case BATTLE_MENU_EVENT_CURSOR_RIGHT:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[13] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x15;
             break;
@@ -298,31 +311,31 @@ void BattleSetActorSlotMenuMode(u8 arg0) {
 
     a = arg0;
     switch (g_BattleMenuEvent) {
-    case 4:
-    case 6:
-    case 7:
+    case BATTLE_MENU_EVENT_CIRCLE:
+    case BATTLE_MENU_EVENT_SQUARE:
+    case BATTLE_MENU_EVENT_TRIANGLE:
         if (BattleRunTwoSlotCommandMenu(a) != 0) {
             BattleActivateSelectedCommand(a);
         } else {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x11;
         }
         break;
-    case 0:
+    case BATTLE_MENU_EVENT_CURSOR_RIGHT:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[9] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x10;
             break;
         }
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 2:
+    case BATTLE_MENU_EVENT_CURSOR_LEFT:
         ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x12;
         break;
-    case 3:
+    case BATTLE_MENU_EVENT_CURSOR_UP:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[6] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x13;
             break;
         }
-        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == 3) {
+        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == BATTLE_MENU_EVENT_CURSOR_UP) {
             if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[4] != 0) {
                 BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
             } else {
@@ -334,7 +347,7 @@ void BattleSetActorSlotMenuMode(u8 arg0) {
         ((BattleActorSlots *)g_BattleCommandQueue)->repeatPending = 1;
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 1:
+    case BATTLE_MENU_EVENT_CURSOR_DOWN:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[12] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x16;
             break;
@@ -350,9 +363,9 @@ void BattleAdvanceSlotMenuStateCounter(u8 arg0) {
 
     a = arg0;
     switch (g_BattleMenuEvent) {
-    case 4:
-    case 6:
-    case 7:
+    case BATTLE_MENU_EVENT_CIRCLE:
+    case BATTLE_MENU_EVENT_SQUARE:
+    case BATTLE_MENU_EVENT_TRIANGLE:
         BattleSetSlotFlag15A1(a);
         g_BattleSlotEntries[a].counter = g_BattleSlotEntries[a].counter + g_BattleSlotCounterStep;
         if (g_BattleSlotEntries[a].counter > g_BattleSlotEntries[a].counterLimit) {
@@ -362,26 +375,26 @@ void BattleAdvanceSlotMenuStateCounter(u8 arg0) {
         ((BattleActorSlots *)g_BattleCommandQueue)->menuRunning = 0;
         ((BattleActorSlots *)g_BattleCommandQueue)->eventHandled = 1;
         break;
-    case 0:
+    case BATTLE_MENU_EVENT_CURSOR_RIGHT:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[9] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x10;
             break;
         }
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 1:
+    case BATTLE_MENU_EVENT_CURSOR_DOWN:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[12] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x11;
             break;
         }
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 3:
+    case BATTLE_MENU_EVENT_CURSOR_UP:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[6] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x13;
             break;
         }
-        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == 3) {
+        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == BATTLE_MENU_EVENT_CURSOR_UP) {
             if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[4] != 0) {
                 BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
             } else {
@@ -393,7 +406,7 @@ void BattleAdvanceSlotMenuStateCounter(u8 arg0) {
         ((BattleActorSlots *)g_BattleCommandQueue)->repeatPending = 1;
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 2:
+    case BATTLE_MENU_EVENT_CURSOR_LEFT:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[8] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x17;
             break;
@@ -410,9 +423,9 @@ void BattleAdvanceSlotMenuStateAE(u8 arg0) {
 
     a = arg0;
     switch (g_BattleMenuEvent) {
-    case 4:
-    case 6:
-    case 7:
+    case BATTLE_MENU_EVENT_CIRCLE:
+    case BATTLE_MENU_EVENT_SQUARE:
+    case BATTLE_MENU_EVENT_TRIANGLE:
         BattleLoadStringTableAE(a);
         if (BattleRunFourSlotCommandMenu(a) != 0) {
             BattleQueueOneActorCommand(a);
@@ -420,24 +433,24 @@ void BattleAdvanceSlotMenuStateAE(u8 arg0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x13;
         }
         break;
-    case 0:
+    case BATTLE_MENU_EVENT_CURSOR_RIGHT:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[9] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x10;
             break;
         }
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 1:
+    case BATTLE_MENU_EVENT_CURSOR_DOWN:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[12] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x11;
             break;
         }
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 2:
+    case BATTLE_MENU_EVENT_CURSOR_LEFT:
         ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x12;
         break;
-    case 3:
+    case BATTLE_MENU_EVENT_CURSOR_UP:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[4] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x18;
             break;
@@ -452,9 +465,9 @@ void BattleAdvanceSlotMenuStateSlotFlags(u8 arg0) {
 
     a = arg0;
     switch (g_BattleMenuEvent) {
-    case 4:
-    case 6:
-    case 7:
+    case BATTLE_MENU_EVENT_CIRCLE:
+    case BATTLE_MENU_EVENT_SQUARE:
+    case BATTLE_MENU_EVENT_TRIANGLE:
         if ((g_BattleSlotEntries[a].stateActiveEffectFlags2 & 0x8000) != 0) {
             g_BattleSlotEntries[a].stateActiveEffectFlags2 &= 0x7FFF;
             g_BattleSlotEntries[a].activeEffectFlags3 &= 0x7FFF;
@@ -466,19 +479,19 @@ void BattleAdvanceSlotMenuStateSlotFlags(u8 arg0) {
         }
         ((BattleActorSlots *)g_BattleCommandQueue)->eventHandled = 1;
         break;
-    case 1:
+    case BATTLE_MENU_EVENT_CURSOR_DOWN:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[12] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x16;
             break;
         }
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 2:
+    case BATTLE_MENU_EVENT_CURSOR_LEFT:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[8] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x17;
             break;
         }
-        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == 2) {
+        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == BATTLE_MENU_EVENT_CURSOR_LEFT) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x12;
             ((BattleActorSlots *)g_BattleCommandQueue)->repeatPending = 0;
             break;
@@ -486,12 +499,12 @@ void BattleAdvanceSlotMenuStateSlotFlags(u8 arg0) {
         ((BattleActorSlots *)g_BattleCommandQueue)->repeatPending = 1;
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 3:
+    case BATTLE_MENU_EVENT_CURSOR_UP:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[4] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x18;
             break;
         }
-        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == 3) {
+        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == BATTLE_MENU_EVENT_CURSOR_UP) {
             if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[6] != 0) {
                 BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
             } else {
@@ -503,7 +516,7 @@ void BattleAdvanceSlotMenuStateSlotFlags(u8 arg0) {
         ((BattleActorSlots *)g_BattleCommandQueue)->repeatPending = 1;
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 0:
+    case BATTLE_MENU_EVENT_CURSOR_RIGHT:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[9] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x10;
             break;
@@ -517,21 +530,21 @@ void BattleAdvanceSlotMenuStateSubMode(u8 arg0) {
 
     a = arg0;
     switch (g_BattleMenuEvent) {
-    case 4:
-    case 6:
-    case 7:
+    case BATTLE_MENU_EVENT_CIRCLE:
+    case BATTLE_MENU_EVENT_SQUARE:
+    case BATTLE_MENU_EVENT_TRIANGLE:
         if (BattleRunTwoSlotCommandMenu(a) != 0) {
             BattleActivateSelectedCommand(a);
         } else {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x16;
         }
         break;
-    case 0:
+    case BATTLE_MENU_EVENT_CURSOR_RIGHT:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[13] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x15;
             break;
         }
-        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == 0) {
+        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == BATTLE_MENU_EVENT_CURSOR_RIGHT) {
             if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[9] != 0) {
                 BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
             } else {
@@ -543,12 +556,12 @@ void BattleAdvanceSlotMenuStateSubMode(u8 arg0) {
         ((BattleActorSlots *)g_BattleCommandQueue)->repeatPending = 1;
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 2:
+    case BATTLE_MENU_EVENT_CURSOR_LEFT:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[8] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x17;
             break;
         }
-        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == 2) {
+        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == BATTLE_MENU_EVENT_CURSOR_LEFT) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x12;
             ((BattleActorSlots *)g_BattleCommandQueue)->repeatPending = 0;
             break;
@@ -556,12 +569,12 @@ void BattleAdvanceSlotMenuStateSubMode(u8 arg0) {
         ((BattleActorSlots *)g_BattleCommandQueue)->repeatPending = 1;
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 3:
+    case BATTLE_MENU_EVENT_CURSOR_UP:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[4] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x18;
             break;
         }
-        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == 3) {
+        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == BATTLE_MENU_EVENT_CURSOR_UP) {
             if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[6] != 0) {
                 BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
             } else {
@@ -573,7 +586,7 @@ void BattleAdvanceSlotMenuStateSubMode(u8 arg0) {
         ((BattleActorSlots *)g_BattleCommandQueue)->repeatPending = 1;
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 1:
+    case BATTLE_MENU_EVENT_CURSOR_DOWN:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[12] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x11;
             break;
@@ -589,20 +602,20 @@ void BattleAdvanceSlotMenuStateRandom(u8 arg0) {
 
     a = arg0;
     switch (g_BattleMenuEvent) {
-    case 4:
-    case 6:
-    case 7:
+    case BATTLE_MENU_EVENT_CIRCLE:
+    case BATTLE_MENU_EVENT_SQUARE:
+    case BATTLE_MENU_EVENT_TRIANGLE:
         if (BattleResetRowIndexAndMaybeRefreshStats(((BattleActorSlots *)g_BattleCommandQueue)->actorIndex) != 0) {
             g_BattleExitState = 0x40;
         }
         ((BattleActorSlots *)g_BattleCommandQueue)->eventHandled = 1;
         break;
-    case 0:
+    case BATTLE_MENU_EVENT_CURSOR_RIGHT:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[13] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x15;
             break;
         }
-        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == 0) {
+        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == BATTLE_MENU_EVENT_CURSOR_RIGHT) {
             if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[9] != 0) {
                 BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
             } else {
@@ -614,19 +627,19 @@ void BattleAdvanceSlotMenuStateRandom(u8 arg0) {
         ((BattleActorSlots *)g_BattleCommandQueue)->repeatPending = 1;
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 1:
+    case BATTLE_MENU_EVENT_CURSOR_DOWN:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[12] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x16;
             break;
         }
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 3:
+    case BATTLE_MENU_EVENT_CURSOR_UP:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[4] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x18;
             break;
         }
-        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == 3) {
+        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == BATTLE_MENU_EVENT_CURSOR_UP) {
             if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[6] != 0) {
                 BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
             } else {
@@ -638,7 +651,7 @@ void BattleAdvanceSlotMenuStateRandom(u8 arg0) {
         ((BattleActorSlots *)g_BattleCommandQueue)->repeatPending = 1;
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 2:
+    case BATTLE_MENU_EVENT_CURSOR_LEFT:
         ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x12;
         break;
     }
@@ -650,9 +663,9 @@ void BattleAdvanceSlotMenuStateText(u8 arg0) {
 
     a = arg0;
     switch (g_BattleMenuEvent) {
-    case 4:
-    case 6:
-    case 7:
+    case BATTLE_MENU_EVENT_CIRCLE:
+    case BATTLE_MENU_EVENT_SQUARE:
+    case BATTLE_MENU_EVENT_TRIANGLE:
         BattleLoadStringTable96(a);
         if (BattleRunSlotCommandMenu(a) != 0) {
             BattleQueueOneActorCommand(a);
@@ -660,12 +673,12 @@ void BattleAdvanceSlotMenuStateText(u8 arg0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x18;
         }
         break;
-    case 0:
+    case BATTLE_MENU_EVENT_CURSOR_RIGHT:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[13] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x15;
             break;
         }
-        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == 0) {
+        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == BATTLE_MENU_EVENT_CURSOR_RIGHT) {
             if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[9] != 0) {
                 BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
             } else {
@@ -677,19 +690,19 @@ void BattleAdvanceSlotMenuStateText(u8 arg0) {
         ((BattleActorSlots *)g_BattleCommandQueue)->repeatPending = 1;
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 1:
+    case BATTLE_MENU_EVENT_CURSOR_DOWN:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[12] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x16;
             break;
         }
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 2:
+    case BATTLE_MENU_EVENT_CURSOR_LEFT:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[8] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x17;
             break;
         }
-        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == 2) {
+        if (((BattleActorSlots *)g_BattleCommandQueue)->repeatPending != 0 && g_BattleLastMenuEvent == BATTLE_MENU_EVENT_CURSOR_LEFT) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x12;
             ((BattleActorSlots *)g_BattleCommandQueue)->repeatPending = 0;
             break;
@@ -697,7 +710,7 @@ void BattleAdvanceSlotMenuStateText(u8 arg0) {
         ((BattleActorSlots *)g_BattleCommandQueue)->repeatPending = 1;
         BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DENIED);
         break;
-    case 3:
+    case BATTLE_MENU_EVENT_CURSOR_UP:
         if (((BattleActorSlots *)g_BattleCommandQueue)->slot[a].commandFlags[6] == 0) {
             ((BattleActorSlots *)g_BattleCommandQueue)->menuState = 0x13;
             break;
@@ -1269,41 +1282,41 @@ s32 BattleSelectTargetSlotLoop(u8 arg0) {
 
     b = ((BattleActorSlots *)g_BattleCommandQueue)->targetSlot;
     state = 2;
-    g_BattleMenuEvent = 8;
+    g_BattleMenuEvent = BATTLE_MENU_EVENT_IDLE;
     while (1) {
-        while (g_BattleMenuEvent == 8) {
+        while (g_BattleMenuEvent == BATTLE_MENU_EVENT_IDLE) {
             m = b;
             BattleBeginAnimTask(BattleSlotBitMask(arg0) | BattleSlotBitMask(m));
             BattleApplySlotMaskToEffects(BattleSlotBitMask(m));
             BattleUpdateFrame();
         }
         switch (g_BattleMenuEvent) {
-        case 4:
-        case 6:
-        case 7:
+        case BATTLE_MENU_EVENT_CIRCLE:
+        case BATTLE_MENU_EVENT_SQUARE:
+        case BATTLE_MENU_EVENT_TRIANGLE:
             state = 1;
             ((BattleActorSlots *)g_BattleCommandQueue)->slot[arg0].targetSlot = b;
             break;
-        case 5:
+        case BATTLE_MENU_EVENT_CROSS:
             BattleBeginAnimTask(BattleSlotBitMask(arg0) |
                           BattleSlotBitMask(((BattleActorSlots *)g_BattleCommandQueue)->slot[arg0].targetSlot));
             state = 0;
             BattleApplySlotMaskToEffects(BattleSlotBitMask(((BattleActorSlots *)g_BattleCommandQueue)->slot[arg0].targetSlot));
             break;
-        case 0:
+        case BATTLE_MENU_EVENT_CURSOR_RIGHT:
             b = BattleFindTargetSlotInDirection(b, 0);
             break;
-        case 1:
+        case BATTLE_MENU_EVENT_CURSOR_DOWN:
             b = BattleFindTargetSlotInDirection(b, 1);
             break;
-        case 2:
+        case BATTLE_MENU_EVENT_CURSOR_LEFT:
             b = BattleFindTargetSlotInDirection(b, 2);
             break;
-        case 3:
+        case BATTLE_MENU_EVENT_CURSOR_UP:
             b = BattleFindTargetSlotInDirection(b, 3);
             break;
         }
-        g_BattleMenuEvent = 8;
+        g_BattleMenuEvent = BATTLE_MENU_EVENT_IDLE;
         if (state != 2) {
             break;
         }
@@ -1448,39 +1461,39 @@ u8 BattleRunTargetSlotSelection(u16 arg0, u8 arg1, u8 arg2) {
             break;
         }
         switch (g_BattleMenuEvent) {
-        case 5:
+        case BATTLE_MENU_EVENT_CROSS:
             state = 1;
             break;
-        case 4:
+        case BATTLE_MENU_EVENT_CIRCLE:
             g_BattleTargetSlotMask = mask;
             state = 2;
             break;
-        case 0:
+        case BATTLE_MENU_EVENT_CURSOR_RIGHT:
             best = BattleFindTargetSlotInDirection(g_BattleTargetSlot, 0);
             if (BattleMaskHasSlotBit(g_BattleTargetSlotMask, best) != 0) {
                 g_BattleTargetSlot = best;
             }
             break;
-        case 1:
+        case BATTLE_MENU_EVENT_CURSOR_DOWN:
             best = BattleFindTargetSlotInDirection(g_BattleTargetSlot, 1);
             if (BattleMaskHasSlotBit(g_BattleTargetSlotMask, best) != 0) {
                 g_BattleTargetSlot = best;
             }
             break;
-        case 2:
+        case BATTLE_MENU_EVENT_CURSOR_LEFT:
             best = BattleFindTargetSlotInDirection(g_BattleTargetSlot, 2);
             if (BattleMaskHasSlotBit(g_BattleTargetSlotMask, best) != 0) {
                 g_BattleTargetSlot = best;
             }
             break;
-        case 3:
+        case BATTLE_MENU_EVENT_CURSOR_UP:
             best = BattleFindTargetSlotInDirection(g_BattleTargetSlot, 3);
             if (BattleMaskHasSlotBit(g_BattleTargetSlotMask, best) != 0) {
                 g_BattleTargetSlot = best;
             }
             break;
-        case 6:
-        case 7:
+        case BATTLE_MENU_EVENT_SQUARE:
+        case BATTLE_MENU_EVENT_TRIANGLE:
             break;
         }
         if (g_BattleMenuEvent != last) {
