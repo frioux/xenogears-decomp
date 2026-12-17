@@ -164,6 +164,12 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/controller_c", func_80036718);
 // PRESET screened round 740: gcc 2.6.0 gives 93.37 for this function AND drops the
 // already-matched ControllerMergeStates to 85.15, so the unit cannot switch; cdk does not
 // compile the unit at all. The preset is not the answer here.
+// ROUND 749 re-measured live (not stale): 94.16% / 1492 bytes / 373 insns, the same diff.
+// New negative on the round-740 LEAD: `ControllerPrintFormat fmt;` declared BEFORE
+// `char work[0x100];` (the reading where p = &work[0x100] no longer lands on &fmt, so the
+// two cannot alias) is 94.01% / 1492 bytes / 373 insns with 372 differing lines - the stack
+// offsets move, so the retailer's work-then-fmt order is load-bearing and the aliasing
+// question is not reachable by declaration order either. `-O3` screens 89.39.
 // LEAD for the next body: all 5 residuals are the same question -- what lets this cc1
 // hoist a `char*` load above a store to a fmt stack slot. The one spelling not tried is a
 // fmt home the compiler can see p cannot reach; note that `p = &work[0x100]` sits exactly
