@@ -429,6 +429,15 @@ s32 MenuMaxStatValue(s32 unusedArg, volatile u16* p0, volatile u16* p1) {
 // copy whose allocno ranks below deltaPrimOfs's (loop-depth weighting is what makes the in-loop copy win).
 // ALSO MEASURED DEAD this round: moving the rowOfs/colorOfs inits after valueVertOfs (byte-identical to the
 // parked body, 92.26 / 1940 / 485, slot order unchanged).
+// ROUND 740: the accumulator INCREMENTS at the bottom of the row loop are emitted in SOURCE order on 2.6.0,
+// and writing them in retail's order (deltaPrimOfs, rowOfs, yOfs, deltaVertOfs, colorOfs, valueVertOfs,
+// [0x32EA store], i++, valuePrimOfs) makes the whole 0x801D8D40 tail - including the valuePrimOfs += 0x140
+// reorg pulls into the loop's delay slot - INSTRUCTION-IDENTICAL to retail; 92.26 -> 92.30, still 1940 / 485,
+// 267 differing lines (the tail's only remaining difference is which sp slot each accumulator owns).
+// Re-measured with that order in place, the round-718 digitPrimOfs copy is still a loss: 90.52 / 1960 / 490,
+// 244 differing lines - the copy wins the ninth callee-saved register off deltaPrimOfs (which then reads
+// 0x48(sp) at the copy site) instead of off colorOfs, exactly as round 718 measured at 90.30.
+// 92.30 (was 92.26)
 /*
 void func_801D8644(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     u16* pStat;
@@ -549,21 +558,23 @@ void func_801D8644(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
                 ((u8*)g_Menu->unk35C)[0x32F2] = 1;
             }
         }
-        ((u8*)g_Menu->unk35C + i)[0x32EA] = 1;
-        rowOfs += 0x140;
-        valuePrimOfs += 0x140;
         deltaPrimOfs += 0x140;
+        rowOfs += 0x140;
+        yOfs += MENU_DIGIT_SPACING;
+        deltaVertOfs += 0x80;
         colorOfs += 0x48;
         valueVertOfs += 0x80;
-        deltaVertOfs += 0x80;
-        yOfs += MENU_DIGIT_SPACING;
+        ((u8*)g_Menu->unk35C + i)[0x32EA] = 1;
         i++;
+        valuePrimOfs += 0x140;
         if (i < MENU_STAT_LABEL_ROW_COUNT - arg4) {
             goto row;
         }
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc8", func_801D8644);
+
+
 
 
 
