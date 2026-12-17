@@ -45,6 +45,9 @@
 #define BATTLE_ELEMENT_MASK 0x3F
 // The slotStates byte that means no state at all: what BattleClearAllSlotStates fills.
 #define BATTLE_SLOT_STATE_CLEARED 0xFF
+// The slotStates entry a slot is left in when its action does not run: the condition roll failed,
+// an effect on the target cancelled it, or its amount source has nothing to apply.
+#define BATTLE_SLOT_STATE_SKIPPED 6
 // A digit table entry that leaves its position blank.
 #define BATTLE_VALUE_DIGIT_NONE 0xFF
 // The digit positions BattleParseNumberToDigits fills g_BattleValueDigitSpriteIds
@@ -94,6 +97,9 @@
 // the actor's activeEffectFlags4.
 #define BATTLE_GEAR_EFFECT_FLAG 0x2000
 #define BATTLE_ACTOR_EFFECT_FLAG 0x400
+// The row's actionFlags bit that makes the action an ether one: its amount is scaled from the
+// slot's ether (or its etherDefense), and the two active slots are left unswapped for it.
+#define BATTLE_ROW_FLAG_ETHER_ACTION 0x100
 
 // A queued movement/rotation command, allocated by BattleAllocBlock and linked
 // into the owning sprite's p70 slot.

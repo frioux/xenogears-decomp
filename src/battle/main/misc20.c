@@ -79,7 +79,7 @@ void BattleExecuteActionRow(void) {
     actor = g_BattleCurWorkBlock->actorIndex;
     g_BattleAmountThirdFlag = 0;
     g_BattleCommandCounter = &g_BattleCurWorkBlock->slots[actor].state.commandCounter;
-    if (g_BattleCurrentRow->actionFlags & 0x100) {
+    if (g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION) {
         if (g_BattleActingSlot->characterId == 1) {
             BattleRollPercentAndSetState38();
         }
@@ -300,7 +300,7 @@ void BattleComputeActionAmountFromSlotStates(void) {
     if (g_BattleCurrentRow->actionFlags & 0x400) {
         rate = BATTLE_ACTION_POWER_FULL;
     }
-    if (g_BattleCurrentRow->actionFlags & 0x100) {
+    if (g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION) {
         mulAtk = 5;
         mulDef = 4;
     } else {
@@ -351,7 +351,7 @@ void BattleComputeActionAmountFromSlotStates(void) {
         break;
     }
     if (g_BattleAmountThirdFlag != 0) {
-        if ((g_BattleCurrentRow->actionFlags & 0x100) && amount != 0) {
+        if ((g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION) && amount != 0) {
             amount /= 3;
         }
     }
@@ -363,14 +363,14 @@ void BattleComputeActionAmountFromSlotStates(void) {
     }
     g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = amount;
 }
-void BattleSetCurrentSlotState6(void) {
+void BattleSkipCurrentSlotAction(void) {
     BattleWorkBlock *p;
     u8 i;
 
     if (BattleTryApplyCondition(0) == 0) {
         p = g_BattleCurWorkBlock;
         i = g_BattleCurSlotIndex;
-        p->slotStates[i] = 6;
+        p->slotStates[i] = BATTLE_SLOT_STATE_SKIPPED;
     }
 }
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc20", func_8009D3A0);
@@ -519,7 +519,7 @@ u16 BattleScaleValueByMultiplierByte(void) {
     u16 f;
     u32 b;
     s32 n;
-    if (g_BattleCurrentRow->actionFlags & 0x100) {
+    if (g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION) {
         f = g_BattleTargetSlotState->activeEffectFlags1;
         b = g_BattleTargetSlotState->amountMultiplier;
         if ((f & 0x100) || b == 0) {
@@ -539,7 +539,7 @@ u16 BattleApplySlotPercentToValue(void) {
     u16 v;
     u8 n;
 
-    if (g_BattleCurrentRow->actionFlags & 0x100) {
+    if (g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION) {
         n = g_BattleCurSlotState->penaltyPercent;
         v = g_BattleCurSlotState->valueBonus;
         if (n != 0 && v != 0) {

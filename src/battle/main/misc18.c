@@ -41,15 +41,6 @@
 // skips the row, and BattleInitActiveSlotActions then reads to queue its own action instead.
 #define BATTLE_COMMAND_CELL_SKIPPED_FLAG 0x8000
 
-// The actionFlags bit that makes the row's action an ether one: BattleComputeActionAttackValue
-// scales its amount from the slot's ether and BattleComputeSlotActionAmount from its etherDefense,
-// and BattleRollPercentAndSwapActiveActor leaves the two slots unswapped for it.
-#define BATTLE_ROW_FLAG_ETHER_ACTION 0x100
-
-// The slotStates entry a slot is left in when its action does not run: the condition roll failed,
-// an effect on the target cancelled it, or its amount source has nothing to apply.
-#define BATTLE_SLOT_STATE_SKIPPED 6
-
 // The two per-actor action row tables BattleWorkBlock carries (see BattleRow): the character one
 // at +0x1058 with 0x5F0 bytes per actor, the gear one at +0x2228 with 0x690. rowIndex picks the
 // row in either.

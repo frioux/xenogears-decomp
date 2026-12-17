@@ -1858,7 +1858,7 @@ void BattleRunCurrentActionRow(void) {
         return;
     }
     g_BattleAmountThirdFlag = 0;
-    if (g_BattleCurrentRow->actionFlags & 0x100) {
+    if (g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION) {
         if (g_BattleActingSlot->characterId == 1) {
             BattleRollPercentAndSetState38();
         }
@@ -1956,7 +1956,7 @@ void BattleResolveSlotActionState(void) {
                 g_BattleTargetSlotEntry->activeEffectFlags2 &= ~BATTLE_GEAR_EFFECT_FLAG;
             }
         }
-        if (g_BattleCurrentRow->actionFlags & 0x100) {
+        if (g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION) {
             if (g_BattleTargetSlotEntry->unk36 & 0x4000) {
                 g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 2;
             }
@@ -2090,7 +2090,7 @@ void BattleComputeActionAmount(void) {
     u32 blocked;
 
     rate = g_BattleCurrentRow->power;
-    if (g_BattleCurrentRow->actionFlags & 0x100) {
+    if (g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION) {
         blocked = g_BattleTargetSlotEntry->blockFlags & 0x4000;
     } else {
         blocked = g_BattleTargetSlotEntry->blockFlags & 0x8000;
@@ -2158,7 +2158,7 @@ void BattleComputeActionAmount(void) {
         rate = BATTLE_ACTION_POWER_FULL;
     }
     func_80096494(&atkValue, &defValue, &command);
-    if (g_BattleCurrentRow->actionFlags & 0x100) {
+    if (g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION) {
         mulAtk = 5;
         mulDef = 4;
     } else {
@@ -2210,7 +2210,7 @@ void BattleComputeActionAmount(void) {
         break;
     }
     if (g_BattleAmountThirdFlag != 0) {
-        if ((g_BattleCurrentRow->actionFlags & 0x100) && amount != 0) {
+        if ((g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION) && amount != 0) {
             amount /= 3;
         }
     }

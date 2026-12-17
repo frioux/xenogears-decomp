@@ -96,7 +96,7 @@ void BattleSetSlotEntryFieldsTo2000(u8 arg0, u8 arg1) {
     BattleTableEntry* r;
     u16 f;
 
-    if (arg1 != 0 && !(g_BattleCurrentRow->actionFlags & 0x100)) {
+    if (arg1 != 0 && !(g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION)) {
         return;
     }
     p = &g_BattleCurWorkBlock->slots[arg0];
