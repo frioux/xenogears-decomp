@@ -1450,6 +1450,14 @@ extern DR_TPAGE g_WorldMapFadeTpageArr[] __asm__("g_WorldMapFadeTpage");
 //     93.37% / 1564 / 391 (cc1 then CSEs five of the store loads with that local).
 //   So the prim block's index reload is not reachable from any spelling that also keeps 1604
 //   bytes: adding a local that survives the twelve volatile stores costs more loads than it buys.
+//   UNTRIED LEAD for the next lane (needs report mode; could not be measured here because the
+//   mandatory check_bin left the tree in matching mode): src/world_map/main/misc1.c round 628
+//   solved the SAME missing-reload residual in the same unit with a volatile index read -
+//   `nIdx = *(volatile s32 *)&g_WorldMapPrimPacketIndex;` gives retail one fresh load per use.
+//   Here only the prim block's load needs to be fresh, so try
+//   `pPrim = &g_WorldMapFadePrims[*(volatile s32 *)&g_WorldMapPrimPacketIndex];` in both arms and
+//   check whether it lands the prim pointer in $v1 and pCtx back in $a1 at 1604 / 401. If it does
+//   and it costs nothing, then find the shippable spelling; if it overshoots, that is the answer.
 /*
 s32 func_800925A0(s32 idx) {
     // retail's frame is 0xE0 with only ra/s0/s1 saved: it reserves 0xC0 of stack that no
