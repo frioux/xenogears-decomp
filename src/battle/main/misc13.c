@@ -1058,6 +1058,28 @@ done:
 // - 's32 r;' declared before 's32 q;': BYTE-IDENTICAL 95.45 (reverted).
 // Conclusion: residual (2) needs retail's three masks to be one RTL group separate from the raws, and
 // every single-use local is re-inlined, so no spelling in this body separates them.
+// Round 749 redo: NEW BEST 96.33% / 424 bytes / 106 insns = retail's EXACT size and count (the
+// round-729 body was 95.45). Its conclusion that the three masks cannot be one RTL group is FALSE.
+// Three measurements this round, in order:
+// - the x and w arguments masked into locals ('u16 x = (0xC8 - arg1 * 0x10) & 0xFFF8;' and
+//   'u8 w = (q * 0x78) & 0xF8;', y masked inline at the call): 93.52 / 424 / 106, and the andi
+//   group comes out CONTIGUOUS in retail's own order (a1,a2,a3) after both chains - residual (2)
+//   of the note above was a body-shape fact, not an RTL one. The price is that the y chain
+//   (sll/addiu/addu) slides below the x/w chains.
+// - adding 'y = y + arg1 * 4;' as its own statement and masking at the call ('y & 0xFFFC'):
+//   96.33 / 424 / 106 with the andi group still retail's - the whole of residual (2) is gone.
+// - keeping only 'w' as a local with x inline at the call: 94.49 / 424 / 106 (the andi group is
+//   right but the x chain re-forms in place), so both masked locals are load-bearing.
+// What is left is ONE 4-way callee-saved rotation: retail s1=arg0 s2=arg2 s3=arg1 s4=r, this body
+// s1=arg2 s2=arg0 s3=r s4=arg1. Read off the .lreg dump of the 95.45 body (all quantities are
+// "in block 0" and global_alloc had 1 reg to place, so local-alloc's block order decides):
+// arg1 9 refs / 71 insns / 5 calls, q 4 / 28 / 3, r 3 / 22 / 2 - not ref-ordered, and the whole
+// saved set re-rotates when the local set changes, so the next lane must dump THIS body
+// (cpp the unit, then cc1 with -da -dl -dg) before spelling anything.
+// Presets re-screened this round (try_flags --all --gcc gcc-2.6.0-psx): 2.6.0 scores 99.23 on
+// this stub but breaks nine already-matched functions of the unit (BattleBeginActorStatAnimation
+// 93.18, BattleReleaseCharSlot 92.28, BattleAllocCharSlot 86.75, and six more at 99.2-99.8), so the
+// unit cannot switch - and a split would buy a 99.23 stub at best, which is not a match.
 /*
 s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     s32 y;
@@ -1065,6 +1087,8 @@ s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     s32 r;
     s32 len;
     s32 rows;
+    u16 x;
+    u8 w;
     RECT rect;
 
     q = arg1 / 2;
@@ -1079,16 +1103,21 @@ s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     rows = arg5 + 1;
     arg2 = arg2 + rows;
     y = arg2 * 0x10 + 0x50;
+    y = y + arg1 * 4;
+    x = (0xC8 - arg1 * 0x10) & 0xFFF8;
+    w = (q * 0x78) & 0xF8;
     BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2 + ((s32 *)g_BattlePrimStartIndex)[0]) * 0x28 + (0x5550 + (s32)g_BattleSpriteColumnWork)),
-                  (y + arg1 * 4) & 0xFFFC,
-                  (0xC8 - arg1 * 0x10) & 0xFFF8,
-                  (q * 0x78) & 0xF8,
+                  y & 0xFFFC,
+                  x,
+                  w,
                   0x1A,
                   len);
     g_BattleSpriteColumnWork[0x5D80]++;
     return arg1 + 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086028);
+
+
 
 
 
