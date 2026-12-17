@@ -609,6 +609,25 @@ void BattleCreateSlotAnimationTask(SpriteData *pActor, s32 arg1) {
 // pointer anchors are the load-pair bias family (see this round's func_800C0564 lever addendum: the bias is created
 // whenever the walker's value is expressible off a live base register, and only a surviving move copy pins it at +0),
 // plus the s2/s3 increment-order ties. Below 99%: no permuter run.
+// ROUND 749 re-measured LIVE at 86.73 / 1228 / 307, then IMPROVED to 86.75% / 1228 bytes / 307 insns (retail's exact
+// size and count), differing lines 251 -> 249: phase 3's sprite read now goes through its own pSprite3. That split does NOT
+// change the score by itself (+0.02) but it moves phase 3's sprite value out of callee-saved s1 into CALLER-saved a0, where
+// retail has caller-saved v1 - i.e. s1 no longer has a phase-3 live range to keep alive across the loop. Residual there is now
+// a pure a0/v1 mirror: retail base walker a0 + sprite v1, ours base walker v1 + sprite a0, with a1=11, a2=-65, a3=0x8c8c and
+// the preheader constant order already retail's except that the base lui/addiu still comes FIRST (retail emits it last).
+// Measured dead this round on the 86.75 body: (a) the phase-3 walker bump moved into the for-increment list
+// (for (i = 0; i != 11; i++, pSpriteSlots3 += 4)) is BYTE-IDENTICAL - same 86.75 / 249 rows; (b) phase 3 reusing the shared
+// pSpriteSlots walker instead of pSpriteSlots3 is 85.45 / 1224 / 306, one instruction SHORT and unlinkable.
+// NEW RESIDUAL MAP (worth more than the phase-4 or-destination note below): the phase-4 callee-saved hand-out is
+// {retail: s5=pSlot walker, s6=clearedBits, s8=&g_BattleStateWork, NO table register} against {ours: s5=clearedBits,
+// s6=pSlot+7, s8=.rodata+72, base re-formed from the symbol per iteration}. The two are CAUSALLY LINKED: retail's s6 still
+// holds clearedBits when the first phase-4 bit loop starts, so loop.c has no free callee-saved register and retail re-forms
+// jtbl_80070B50 in t0 INSIDE the loop; ours frees s6 (clearedBits took s5) and hoists the table into it, then pays a
+// lui/addiu of g_BattleStateWork per iteration for the sprite address instead. Closing the s5/s6 pSlot-vs-clearedBits tie
+// is therefore worth more than it looks: it should close the phase-4 table row AND the per-iteration base remat together.
+// Its evidence in retail is the same cse alias this file's func_800C0564 park already documented (round 683): pSlot/pSprites
+// are two source walkers from one value, so cse re-expresses one as a biased alias - here addiu s6,a3,7 with lbu 1(s6) and
+// lbu 0(s6), the +0x10 bias in phase 2 and the plain move in retail being the same family.
 /*
 void func_800BFE48(void) {
     BattleActorSlot *pSlot;
@@ -616,6 +635,7 @@ void func_800BFE48(void) {
     SpriteDataI3 *pAnimState;
     u8 *pSpriteSlots;
     u8 *pSpriteSlots3;
+    SpriteData *pSprite3;
     u8 *pSpriteReach;
     BattleSpriteSlots *pSprites;
     s32 anim;
@@ -684,9 +704,9 @@ void func_800BFE48(void) {
     pSpriteSlots3 = (u8 *)g_BattleStateWork;
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
         pSpriteReach = pSpriteSlots3 + 0x8C8C;
-        pSprite = *(SpriteData **)pSpriteReach;
-        if (pSprite != NULL) {
-            pSprite->flags_0xAC.flags &= ~0x40;
+        pSprite3 = *(SpriteData **)pSpriteReach;
+        if (pSprite3 != NULL) {
+            pSprite3->flags_0xAC.flags &= ~0x40;
         }
         pSpriteSlots3 += 4;
     }
