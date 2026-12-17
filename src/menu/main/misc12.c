@@ -498,31 +498,40 @@ void MenuUpdateCharacterWindow(s32 arg0, u_char arg1) {
     }
 }
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E78C8);
-// Parked: 91.06% at retail's EXACT size (904 bytes / 226 insns; the previous park
-// was 88.39 / 900 / 225). The missing instruction was the entry-block hoist of the
-// texture RECT's y address, s7 = s0 + 2: retail then stores y through it and derives
-// LoadImage's RECT argument from it, addiu a0,s7,-2, so pTextureRect itself never
-// needs a register inside the loop. What produces that: a u16* local for y whose
-// init is &pTextureRect->y, a store through it, and a first LoadImage argument
-// spelled (RECT*)(pTextureY - 1) - the derived form is what cc1 turns into
-// addiu a0,s7,-2.
-// The residual is now the callee-saved hand-out only, at retail's exact size and
-// with retail's derived argument: retail gives the transient texture-RECT base
-// s0 and REUSES s0 for the clut RECT (la $16 twice), i.e. index gets s2 and clut
-// s1; here the texture base lands in caller-saved a2, index in s1, clut in s4.
-// Measured on this body:
-//   two pointer locals pTextureRect / pClutRect and LoadImage(pTextureRect) ->
-//     228 / 912, a ninth saved register (s8).
-//   LoadImage((RECT*)pTextureRect) -> 228 / 912, same ninth register.
-//   one reused RECT* pRect for both rects -> 85.38 / 904 / 226.
-//   (RECT*)(pTextureY - 1) with pClutRect's la left at the top -> 88.98 / 904.
-// Moving pClutRect = D_801EA8EC below the texture w/h stores (retail's la order)
-// is what took 88.98 to 91.06 and cut differing lines 260 -> 212.
-// Dead ends carried over: the three-part INCOMPLETE ARRAY extern spelling of the
-// 0x801EA8C4 block is required (a struct view folds to one la: 89.73 / 892 / 223);
-// the rect x expression must stay index * 4 + 0x140 - (index / 0x10) * 0x40; the
-// preset is not the cause (2.7.2 80.35, 2.7.2-cdk 79.11); one uv-style local shared
-// by the loop and all six switch arms rotates the whole plan (78.99 / 936).
+
+// Parked: 91.06% at retail's EXACT size (904 bytes / 226 insns; the park before it
+// was 88.39 / 900 / 225). Retail's shape, all of which this body already emits: the
+// entry-block hoist s7 = s0 + 2 is the texture RECT's y address (pTextureY), the y
+// store goes through it and LoadImage's RECT argument is derived from it,
+// addiu a0,s7,-2, so the RECT base needs no register inside the loop.
+// THE WHOLE RESIDUAL IS THE CALLEE-SAVED HAND-OUT, at retail's exact size and insn
+// count (212 differing lines, every one a register rename). Retail hands out
+// s0 = pTextureRect (REUSED as uv) s1 = pClut (REUSED as uvBase) s2 = index s3 = i
+// s4 = the 0x80 stride s5 = the chunk base s6 = shouldClear s7 = pTextureY; this
+// body gets uv = s0 index = s1 i = s2 stride = s3 pClut = s4 s5 s6 s7. Read this
+// round off the unit's own cc1 dumps (cpp the .i, then cc1 with -da -dl -dg): the
+// hand-out order is exactly floor_log2(refs)*refs/live - index 30 refs/173 insns =
+// 0.690, i 9/48 = 0.551, pTextureRect 15/89 = 0.500, pClut 7/51 = 0.269, chunk 4/45
+// = 0.174, shouldClear 5/105 = 0.094, pTextureY 5/118 = 0.084 - so the one register
+// that has to move is pClut, from 5th to 2nd, i.e. above index, and at 7 refs that
+// needs a live range under 19 insns. Retail's own la for it sits in the entry block
+// (0x22910) and its last use is LoadImage after memmove, so no statement position
+// retail's stream allows gets there; a 226-instruction body at retail's size has no
+// source handle on this rotation, hence the park.
+// Re-measured this round, so it is not re-tried: one reused RECT* pRect for BOTH
+// rects (it does become a call-crossing allocno, since LoadImage takes it after
+// memmove, and does get a callee-saved register) -> 85.38 / 904 / 226, pRect = s2
+// after index and i, exactly the old park's number.
+// Dead ends carried over, all still true: two RECT pointer locals with
+// LoadImage(pTextureRect) or LoadImage((RECT*)pTextureRect) -> 228 / 912 with a
+// ninth saved register; pClutRect's la left at the top -> 88.98; moving that la
+// below the texture w/h stores (retail's la order) is what took 88.98 to 91.06 and
+// cut differing lines 260 -> 212; the three-part INCOMPLETE ARRAY extern spelling
+// of the 0x801EA8C4 block is required (a struct view folds to one la, 89.73 / 892 /
+// 223); the rect x expression must stay index * 4 + 0x140 - (index / 0x10) * 0x40;
+// the preset is not the cause (2.7.2 80.35, 2.7.2-cdk 79.11); one uv-style local
+// shared by the loop and all six switch arms rotates the whole plan (78.99 / 936).
+
 /*
 void func_801E78C8(s32 index) {
     RECT* pTextureRect;
@@ -591,37 +600,7 @@ void func_801E78C8(s32 index) {
     if (shouldClear) {
         g_Menu->menuUnk2->records[index].unk58 = 0;
     }
-}
-*/
-// Parked: 88.39% at 900 bytes / 225 insns against retail's 904 / 226. The body
-// below is exactly ONE instruction short of retail and every other instruction
-// matches; the missing one is the loop-invariant hoist `addiu s7,s0,2`. Retail
-// keeps the texture RECT's address in s0 only through the entry-block x store,
-// gives the loop's y address its own register (s7 = that address), derives the
-// LoadImage argument from it (`addiu a0,s7,-2`) and reuses s0 for the clut RECT;
-// gcc here keeps the base in s6 for the whole function and stores y as `sh
-// v0,2(s6)`, so the two RECT pointers stay live at once. Same eight callee-saved
-// registers either way.
-// What produced retail's THREE independent la's: the block's three parts declared
-// as INCOMPLETE ARRAY symbols (see the D_801EA8C4 / D_801EA8E4 / D_801EA8EC
-// externs), which keeps each address a real value. As scalar RECTs, or as members of
-// a struct view of the block, the addend-0 member folds to a `sh v0,0($at)` store
-// and the other two become addiu derivations of that single la: the struct view
-// view scores higher fuzzy (89.73% / 892 / 223) but is THREE insns short instead.
-// Measured on this body, all aimed at the missing hoist:
-//   u16* pY = &pTextureRect->y, store through *pY -> the hoist does come out as
-//     retail's `addiu s7,s0,2` and the store as `sh v0,0(s7)`, but the loop's
-//     LoadImage then takes a fresh 2-insn la where retail has the derived
-//     addiu, and pY keeps the base live: 227 / 908.
-//   the same with LoadImage(pTextureRect) -> 228 / 912 (a ninth saved register).
-//   LoadImage(D_801EA8E4) with the pointer store -> 225 / 900 plus that same
-//     2-insn la inside the loop (227): the symbol form is not the fold either.
-// Dead ends from earlier rounds, all still true: the rect1 x expression must stay
-// index * 4 + 0x140 - (index / 0x10) * 0x40; a RECT* alias for the rect stores
-// folds back byte-identically; the preset is not the cause (2.7.2 80.35,
-// 2.7.2-cdk 79.11); one uv-style local shared by the loop and all six switch arms
-// rotates the whole plan (78.99 / 936).
-
+}*/
 
 static inline void MenuSetSystemPalette(void* pPrim, u8 flag) {
     POLY_FT4* pPoly = pPrim;
