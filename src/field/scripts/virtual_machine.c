@@ -931,6 +931,20 @@ extern FieldActorTable g_FieldActorTable __asm__("g_FieldActors");
 // twin_for.py reports NO TWIN for this function. The residual is the same six CLUT-arm 'addu' destinations,
 // loop 3's missing lui/addiu preheader and the reorg nop that rounds 640-687 measured; nothing in this lane moved
 // them, so treat the body as closed rather than one edit short.
+// ROUND 748 - CLOSED THE ONE SPELLING THE NOTES HAD NOT TRIED, un-parked and re-measured at 95.34 / 1756 / 439 /
+// 150 (honest, same as rounds 687/695). The lever reading was b-in-place-addu-flips-but-loads-base-early: the six
+// CLUT-arm statements want BOTH retail's in-place destination (`addu v0,s0,v0`) AND its index-first operand order,
+// and the two are mutually exclusive in this cc1. Measured both ways on the arm statements only (the dispatch and
+// the loops left alone):
+//  - two statements `pFieldActor = (FieldActor*)(u32)g_FieldActors; pFieldActor = (FieldActor*)(i *
+//    sizeof(FieldActor) + (u32)pFieldActor);` DOES buy the in-place tie (`addu v1,v1,s0` - dest on the base) but
+//    flips the operands to base-first: 95.00% / 1756 bytes / 439 insns / 174 differing lines.
+//  - the `pFieldActor = (FieldActor*)(u32)g_FieldActors; pFieldActor += i;` form is BYTE-IDENTICAL to it (95.00 /
+//    174 lines), so cc1 canonicalises the `+=` back into the cast sum; the one-statement cast sum above is the only
+//    spelling that keeps index-first, and it is the one that keeps a fresh $v1 destination.
+// So the arm residual is a choice between the right destination and the right operand order, not a spelling hunt;
+// the 4-instruction shortfall (2 preheader + reorg nop + 1) is untouched by it. Nothing else in this lane moved the
+// body, which is the 11th round to measure it unchanged: leave it parked.
 /*
 void func_800A28D4(void) {
     ActorData* pActor;
