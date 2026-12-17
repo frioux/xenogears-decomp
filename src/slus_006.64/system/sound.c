@@ -5257,6 +5257,8 @@ u8* SoundScriptNop5(u8* pScript, AudioManager* pAudioManager, AudioElement* pAud
 // the incremented pseudo to survive a call, and retail's post-call increment has no such use, so the source shape is not
 // reachable with 2.6.0 (lever 'a-parameter-home-register-is-abandoned-when-its-block-sets-it'). Do not re-permute.
 // Park-lane re-measure: 95.31% / 124 bytes / 31 insns vs retail 32 - residual unchanged (retail keeps the cursor add in place, 'addiu s1,s1,1' in the lhu load-delay slot, and copies it out; ours coalesces into 'addiu v0,s1,1' and pushes the flags/mask temps to v1/a0). Three new spellings this round, all <= 95.31: a copy local 'u8* pCursor = pScript' incremented at the end (93.84 / 31, rotates the s-block), '(u8*)((u32)pScript + 1)' (folds, 95.31 / 31), and the copy-out confirmed by the matched neighbour SoundScriptSetNoiseClock: that pair exists there only because its incremented cursor is live ACROSS the jal (so it must sit in a callee-saved reg), which retail's post-call add here is not. Do not re-permute (two runs, best 150).
+// Round 747 re-measure (fresh object, un-parked): 95.31% / 124 bytes / 31 insns vs retail's 32 - the round-450/644/746 residual exactly (retail keeps the cursor add in place, addiu s1,s1,1 in the lhu load-delay slot, then move v0,s1; every body coalesces to addiu v0,s1,1 and pushes the flags/mask temps to v1/a0). No new axis found this round; cause unchanged and named: lever 'a-parameter-home-register-is-abandoned-when-its-block-sets-it' - the copy-out pair needs the incremented pseudo live ACROSS a call and retail's post-call increment has no such use. Do not re-permute (two runs, best 150).
+// Round 747 new axis measured dead: the mask local declared u32 instead of u16 is 94.84% / 124 bytes / 31 insns (19 differing lines against 17) - widening it keeps the same addiu v0,s1,1 and costs two more mirrored rows, so the mask pseudo's type is not the knob either. Residual and cause unchanged: lever 'a-parameter-home-register-is-abandoned-when-its-block-sets-it' (the copy-out pair needs the incremented pseudo live ACROSS a call, which retail's post-call increment is not). Do not re-permute (two runs, best 150).
 /*
 u8* func_8003E360(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     u8 index = *pScript;
@@ -5271,6 +5273,10 @@ u8* func_8003E360(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     return pScript;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E360);
+
+
+
+
 
 
 
@@ -5567,6 +5573,7 @@ two instructions retail does not have, so this is a proof and not a tie - do not
 // Round 678: re-measured un-parked at 98.51% / retail's exact 604 bytes / 151 insns / 72 differing lines = round 658's reading, the three residuals (a) t0/t1 base-vs-counter mirror, (b) the one-operand adsr arm temp order, (c) the giv and post-loop reload that follow (a).
 // NEW axis measured this round, on the round 612/637 block-barrier lever (a do-while(0) around a group that CONTAINS A BRANCH; the earlier barrier attempts on this body were never logged): the whole if (flags != 0) arm group wrapped in one do-while(0) is WORSE - 97.68% / 604 / 151 with 102 differing lines against 72, i.e. the barrier does move the map but rotates the arms' a-registers further from retail. Reverted. Combined with round 433's -dg arithmetic (pVoice 8 refs/96 insns, counter 13/95; the flip needs 14 or 8 refs) the t0/t1 mirror stays closed.
 // Reading aid for the next lane: the neighbour SoundSpuMemoryAllocateBlock and SoundApplyPendingKeyOff in this unit are matched 2.6.0 bodies with the same loop shape, so the arm temp order is about the ONE-operand adsr arms only (rounds 596/636): fix (b) alone lands about 99.2 and (a) is the wall.
+// Round 747 re-measure: 98.51% / retail's exact 604 bytes / 151 insns / 72 differing lines, round 658's three residuals unchanged ((a) t0 voice-base vs t1 counter mirror, (b) the one-operand adsr arms keep one register for the load-AND-sum chain where retail keeps the word in a0 and the AND in a fresh v1, (c) the a2 giv and post-loop reload that follow (a)). No new axis attempted this round and none available: round 433's -dg arithmetic (pVoice 8 refs/96 insns, counter 13/95; the flip needs 14 or 8) is a proof, round 678's do-while(0) barrier on the whole arm group measured 97.68, and (b) alone lands about 99.2 so it cannot close the function. No permuter run (98.51 < 99, and one 4-minute run on this body was base=225 best=225).
 /*
 void func_8003E900(void) {
     SpuUnion* pSpu;
@@ -5662,6 +5669,8 @@ void func_8003E900(void) {
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E900);
+
+
 
 
 
