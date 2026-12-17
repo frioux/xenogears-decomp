@@ -509,6 +509,15 @@ extern u8 *D_800C3000[];
 // byte-identical to this body. The increment is at the block START in retail and inside the
 // load-delay slot of the `lw` of `D_800C2F4C[codes[i]]` here, i.e. the residual is where cc1 places
 // it WITHIN the latch block, which no loop spelling reaches.
+// ROUND 746: re-measured the exact-size body (94.47% / 1692 bytes / 423 insns, 156 differing lines) and, for
+// the first time, SCREENED THE PRESET for this function: gcc 2.6.0 -O2 94.47 (and -O3 94.47, identical code),
+// gcc 2.7.2 91.88, gcc 2.7.2-cdk 87.38 - so XenoBattle260 is the right compiler and the residual is source-level.
+// The two named residuals are ONE residual: retail's s4 steps by 4 and is doubled by sll at BOTH of its only
+// two uses (the entry test and the latch test), so the load-delay slot of the lw of the table entry holds the
+// sll and the increment sits at the block start; this body's step-8 biv has no sll, so the increment fills that
+// slot instead. gcc 2.6.0 canonicalises a record index of any source scale to a step-8 byte biv, so the mult-4
+// biv that retail has (and the sll it implies, and the delay-slot copy reorg makes of the block-leading
+// increment) is not reachable from C. Body unchanged this round.
 /*
 s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
     u16 listIndex[2];
@@ -608,6 +617,8 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
 }
 */
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008D598);
+
+
 
 
 
