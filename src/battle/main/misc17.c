@@ -495,6 +495,23 @@ extern u8 g_BattleGearRowValues[];
 //    subscript that does put the sum in retail's slot is 97.69 / 1452 / 363 (symbol base becomes a giv, frame
 //    208, arg0 in s7). No permuter run: below the 99 percent park-lane threshold and two sweeps (2982 + 1861
 //    iters) already returned nothing past base=180.
+// ROUND 742 (park lane): un-parked and re-measured LIVE on this exact body - 98.31% / 1440 bytes / 360 insns
+//    (retail's exact size and count), the identical 10 differing lines in the same three hunks the round-643/694
+//    notes name. Nothing new measured; below the 99 percent permuter threshold, and the two sweeps on record
+//    (2982 + 1861 iterations) already returned nothing past base=180.
+//    ONE CORRECTION to the round-643/694 causality, for whoever takes this next: the round-643 reading (the sum
+//    cannot take v0 because the li v0,1 constant is live across it) presupposes that the sum is emitted BEFORE
+//    the constant store in the then-arm's RTL. This body's source order is active[i] = 1 then the sum, and this
+//    preset (XenoBattle260: Default cc_flags, NO -fschedule-insns/-fschedule-insns2 - see build.ninja's cc rule)
+//    has no pass that reorders a store past arithmetic, so the emitted order here should be li/sb then addu.
+//    That makes hunk (a) a DELAY-SLOT ELIGIBILITY question, not an allocno one: reorg fills this slot from the
+//    head of the fall-through thread but rejects a store (it does not execute on the taken path), so the first
+//    eligible insn is the addu - which is why every register and every address spelling probed in rounds
+//    568-694 measured flat, and why the inline-subscript form only ever bought the position by spending a
+//    register. The untried probe on this body is a cc1 RTL dump (-da -dj of the .c.i) of that block: rounds
+//    568-694 all reasoned from the final .s, which cannot separate 'reorg skipped li' from 'addu emitted first'.
+//    Hunk (b), the third loop's move s2,zero before the loop.c-hoisted arg0*0x170 group, is the same pass-order
+//    class as round 568 documented and needs a bufOff whose init loop.c emits; no shape found.
 /*
 void func_80091064(u8 arg0) {
     RECT nameRect;
@@ -627,9 +644,10 @@ void func_80091064(u8 arg0) {
     *(u16 *)(g_BattleGraphicsWork->pPacketPrims + 0x176) = g_SystemPalette1;
     g_BattleGraphicsWork->pPacketPrims[0x669] = 1;
     g_BattleDisplayState->unkB7 = 1;
-}
-*/
+}*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80091064);
+
+
 
 
 
