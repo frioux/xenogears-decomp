@@ -2026,6 +2026,22 @@ extern u16 g_SystemFontDummyGlyph[];
 // giv inits is what to attack (they are emitted in giv-record order: below's first loop access is the
 // row clear, above's is group 1, so below is born first and t1 is taken). Moving the negu down to just
 // before the 'plane' test instead: 82.04 / 1680 / 420 insns (worse - it stops being a delay-slot fill).
+// ROUND 740 (redo lane), three scored runs, best unchanged: the body below re-measures 82.73 / 419 insns
+// / 1676 bytes / 515 differing lines (retail 424 / 1696). Re-tried the round-720 negated-stride body two
+// ways and found WHERE ITS EXTRA REGISTER GOES, which is the useful part:
+//   's16 backStride = -rowStride;' as the declaration initializer   82.42 / 419 / 1676, 575 lines
+//   'backStride = -rowStride;' as the first statement of the macro preheader   82.33 / 420 / 1680, 554
+// Both give retail's four row pointers with the above row at displacements 0/2/4 off ONE register (the
+// shape '(pDest - rowStride)[k]' never reaches), but the whole set sits one register high: ours
+// {below t2, above t3, cur+4 t4, stride t5, i t6} against retail's {t1..t5}. The preheader variant proves
+// the negu is NOT the thief (there it is a two-instruction $2 scratch); the thief is THE MODE SPLIT: the
+// SImode copy 'bitsW = word' is allocated $9 = t1 in every body that has it ('andi $9,$8,0xffff', once per
+// iteration), and t1 is exactly retail's below-row giv register. So the trick that reproduces retail's
+// 91-andi loop also takes the register that makes retail's pointer set line up; the copy-free plain body
+// under -fno-cse-skip-blocks lands in the same place (82.72 / 418 / 1672), so the flag only trades one
+// offset for another. NEXT: a recomputation spelling that needs NO loop-carried SImode copy - two copies
+// of the bit tests where only one is HImode and the other re-reads the word, or the lhu'd value tested
+// directly in one group and through the u32 copy nowhere. Do not re-probe the negu's placement.
 /*
 void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int plane) {
     u16* pGlyph;
@@ -2053,6 +2069,8 @@ void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034FFC);
+
+
 
 
 
