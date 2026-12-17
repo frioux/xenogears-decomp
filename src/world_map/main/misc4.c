@@ -978,6 +978,15 @@ s32 WorldMapInitActorSlotTimer40(s32 index) {
 //   state store as the j delay slot). So case 17's position and its internal load/li order really
 //   do come from different block memberships, as round 673 concluded; do not re-brief it as an
 //   unmeasured shape.
+// ROUND 742 (park-lane re-measure): unparked and re-measured 98.33% / 1588 bytes = retail's exact
+//   size / 397 insns, THREE displaced instructions, unchanged from rounds 664 / 673 / 697.
+//   lever.py on 'delay-slot load reorder displaced volatile sched' returns the
+//   c-a-displaced-pointer-load-pair family, whose answer for this function is already recorded
+//   in the ROUND 583 probe above (-fno-schedule-insns2 86.07, -fno-schedule-insns 73.40, both
+//   off 63.15, so retail's final order is only reachable through sched1+sched2).
+//   One more dead shape this round: case 5's four read-modify-writes as TWO 2-statement blocks
+//   (the natural reading, splitting at the group boundary) is 96.74 / 1588 / 124 differing
+//   lines - keep the single 4-statement block. Parked below 99 percent, so no permuter run.
 /*
 s32 func_80078EA4(s32 index) {
     WorldMapActor *p;
@@ -1133,6 +1142,8 @@ s32 func_80078EA4(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80078EA4);
+
+
 
 
 
