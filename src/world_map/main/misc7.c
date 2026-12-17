@@ -1395,6 +1395,11 @@ s32 WorldMapSetSlotScriptTable(s32 index) {
 // unk3C store). Presets re-screened this round on this body: -O3 96.42, -G0 96.42, cdk and gcc-2.6.0 do not compile. The sibling misc8 func_8008390C
 // (same head, parked 96.48 on the same two residues) has since measured the register contest from the -dg side and the 'load before the CameraHeight
 // store' side; its note is the reference for why the $a1 hand-out is unreachable here - park.
+// Round 748 re-measured live: 96.42 / 240 bytes / 60 insns = retail's exact, the same 8 rows, and the two shapes round 471 and 676 had measured reproduce to the digit
+// (Z read after both <<12 stores 93.33 / 48 lines, whole map rotates; 0x500000 as two literals 93.07 / 8 lines), so those numbers are trustworthy. Untried axis this round was the local-alloc
+// QTY ORDER: to hand the constant $a1 the Z-angle pseudo must be processed FIRST in block 0, and the only handle on that is its live length/refs, i.e. the early read - which is round 458's
+// 89.90. The constant's own priority cannot be lowered (its refs are pinned by retail's two sw) and two named constants are CSE'd into one pseudo. Nine rounds + a 2056-iteration permuter
+// run + the preset screen stand: park at 96.42.
 /*
 s32 func_800827EC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
