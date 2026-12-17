@@ -573,54 +573,10 @@ void WorldMapSyncGearRideActors(void) {
     }
 }
 
-// 97.85% (540 bytes, 135/135 insns; retail 135/135): the walk block (the limit scan) is
-// now retail's exactly and both loops, the pick scan and the memcpy are instruction-identical.
-// Residual: the copy prologue's three-way rotation only. retail pDst=$a0 / pSrc=$v1 /
-// pEnd=$a1, ours $a1/$a0/$v1 - all three rotated one slot, because retail shifts the row IN
-// PLACE on zone's $v1 (sll v1,v1,0x4) so pSrc coalesces into $v1 and the group+0x200 addiu
-// then reuses $v0 in place, while our compile spends $a0 (pLimit's dead register) on
-// group+0x200 before the shift and so needs a fresh $v0 for the row.
-// What CLOSED the walk (new, round 661): give the pick counter the SAME variable as the walk
-// counter - one allocno over two disjoint live ranges - and zone takes $v1 and the limit
-// pointer $a0 exactly as retail: 97.59 -> 97.85%, 32 -> 22 differing lines. Merging pSrc into
-// that variable too un-fixes it (97.15%). Measured on THIS body, all 97.85% / 540 / 135 with
-// the same 22 lines: row computed before pSrc, pSrc assigned before pDst, inline
-// 'pSrc += zone << 4;' instead of the row local (drop the row local with it), and the typed
-// 'u8 *pSrc/pDst/pEnd' variant (that one 97.19 + sltu, see round 605). Worse: the single
-// expression '(s32)g_WorldMapTileGroupData[index] + 0x200 + row' is 95.91% / 536 / 134 (gcc
-// folds the deleted zone into +496 and loses the addiu -1, same trap as before); hoisting
-// pDst above the walk is 96.36%.
-// Why the rotation resists: $a0 is free at pSrc's birth yet gcc hands it $a0, so this hand-out
-// is priority-ordered (pSrc 4 refs, pDst 2, pEnd 1), not first-come; retail's map needs pDst
-// allocated first, which no same-instruction body expresses. Earlier rounds, do not redo:
-// s16 zone 92.25 (+3 insns); pointer-increment walk 95.07; indexed walk 'for (;
-// arg1 >= pLimit[zone]; zone++)' and the twin misc1 walk shape byte-identical to the old park;
-// permuter 3 min PERMUTER_BETTER only through dead code (99.04, not shippable). Preset is
-// right: try_flags 2.6.0 96.21 / 2.7.2-cdk 85.17. cc1 -da -dl -dg on this unit's flags says
-// the -dg processing order is not the hand-out order (see levers.md).
-// ROUND 670 isolates the root cause and it is ONE register: zone's. retail has zone in $v1
-// across the walk AND the in-place row shift (sll v1,v1,0x4), so $a0 is free at pDst's birth
-// (pDst -> $a0), pSrc is born only after zone dies (pSrc -> $v1, reusing it) and pEnd takes
-// $a1. Ours puts zone in $a0, which makes the whole prologue rotate: pDst -> $a1 (a0 busy),
-// pEnd -> $a0. Two bodies measured this round that buy the REST of the function but not this:
-// (a) 'zone <<= 4;' in place plus 'pSrc = (s32)g_WorldMapTileGroupData[index] + 0x200 + zone;'
-// with the pick counter still merged into zone: 95.89 / 540 / 135, pick loop exact, prologue
-// keeps the constant on the row instead of the group ('addiu v0,a0,512' vs 'addiu v0,v0,512');
-// (b) the same shift with a SEPARATE 'count' for the pick loop: 96.15 / 540 / 135 - the pick
-// loop is then instruction-identical (mfhi v1 / addiu v1,v1,1 coalesced / move a0,a1 / bgtz v1),
-// pSrc lands in $v1, and the whole residual is 'zone in $a0 instead of $v1' plus the constant's
-// operand. So the pick loop and the prologue can each be bought alone and only zone's register
-// buys both; inlining the limit global (dropping the pLimit local) changes nothing (96.15).
-// In-place shift is what makes $v1 unavailable: zone stays live across the walk into the
-// prologue, its allocno quotient drops below the limit pointer's, and it loses $v1.
-// Round 695, two more measured dead on the 97.85 body: declaring pDst before pSrc is
-// byte-identical (so the prologue rotation is not a declaration-order effect), and the
-// parenthesised form '(s32)(g_WorldMapTileGroupData[index] + 0x200 + row)' WITH the row
-// local kept is 95.91 / 536 / 134 - gcc still folds 0x200+row into a single +496 and drops
-// the walk's 'addiu v1,v1,-1', so the row local protects the addiu only while the base and
-// the row stay two separate statements.
-// PARKED 97.85%: copy prologue pDst/pSrc/pEnd rotation, see note above.
-/*
+// Weighted random pick from the 16 tile counts in the group's zone row: pick a value in
+// 1..sum, then decrement the next non-zero tile once per unit. The base/row split into two
+// statements is load-bearing (one expression lets gcc fold 0x200 and zone-1 into +0x1F0 and
+// lose the walk's addiu; separate variables also give retail's addu operand order).
 s32 func_80075E7C(s32 arg0, s32 arg1) {
     u8 buf[0x10];
     s32 zone;
@@ -632,6 +588,7 @@ s32 func_80075E7C(s32 arg0, s32 arg1) {
     s32 index;
     s32 sum;
     s32 row;
+    s32 base;
     s32 i;
 
     index = (s16)WorldMapGetTileGroup(arg0);
@@ -645,10 +602,10 @@ s32 func_80075E7C(s32 arg0, s32 arg1) {
     }
     zone--;
     sum = 0;
+    base = (s32)g_WorldMapTileGroupData[index] + 0x200;
     pDst = (s32)buf;
-    pSrc = (s32)g_WorldMapTileGroupData[index] + 0x200;
     row = zone << 4;
-    pSrc += row;
+    pSrc = base + row;
     pEnd = pSrc + 0x10;
     do {
         *(u8*)pDst = *(u8*)pSrc;
@@ -675,8 +632,8 @@ s32 func_80075E7C(s32 arg0, s32 arg1) {
     memcpy(g_GameSkinRecords, g_WorldMapTileGroupData[index], 0x200);
     g_GameSelectedSkinIndex = i;
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc2", func_80075E7C);
+}
+
 
 
 
