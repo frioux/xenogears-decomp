@@ -361,6 +361,13 @@ void BattleFreeActorSpriteTask(u8 *pEntry) {
 // threshold is still a strictly greater shift priority (3 refs at a 2-insn range) or an or-result live range of 4,
 // and retail's own 124 instructions pin both. Below the 99% permuter gate (a 3-minute run from this body, R460).
 // Closed.
+// R745 re-measured 98.10% at 496 bytes / 124 insns after un-parking (whole first output read): no
+// drift, the word/shift mirror and the store position it drags with it are the residual, exactly as
+// R473/R682 named them. One new spelling measured from this body: the merge as '+' instead of '|'
+// (`pSprite->flags_0xA8 = (flags & 0x3FFFFFFF) + (slot << 30)`) is 97.74% at the same 496 / 124 with
+// `addu v0,v0,a0` where retail has `or` - the instruction itself changes, so the arithmetic spelling
+// is ruled out and '|' is retail's. Re-verified the note's own 88.44% for the swapped-statement body
+// (22 differing lines). Still below the 99% permuter gate; closed.
 /*
 void func_800BB350(u32 slot) {
     u8 *pBase;
