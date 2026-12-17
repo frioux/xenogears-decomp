@@ -272,6 +272,13 @@ s16 (*BattleGetAngleOffsetFunction(s32 arg0))(s16 angle, s16 divisor, s16 base) 
 // (retail's own source slot for the 0x98 store gives 74.36 with li@6; a surviving first store gives 93.33; a
 // duplicate gives 97.44 at 160 bytes / 40 insns = 4 over retail and unlinkable). Twin func_801E3534 (lib_gear) is
 // on the same 94.87 wall from the other binary. 4 scored runs this round, no new best -> STOP RULE.
+// Round 747 re-measure (unpark, full diff read): 94.87% / 156 bytes / 39 vs 39 insns = retail's exact size,
+// ONE displaced store - li v1,-1@0 and li v0,1@7 are already retail's slots, sh v1,0x3A@19 and sh v1,0x1E in the
+// jr delay slot match; only sh v1,0x98 sits at slot 8 where retail has 14 (retail's slot 8 is sw a2,8(a0)).
+// Lever lookup this round: h-constant-home-hoist-is-capped-at-nine-insns names this exact function and says park;
+// below 99% so no permuter run. Nothing new attempted - the shape space (11 source slots, three-literal and
+// three-single-use-local forms, probe duplicate store at 97.44/160/40 = 4 bytes over, volatile destination,
+// 4 presets, 2 permuter runs) was already closed in this binary and in twin func_801E3534.
 /*
 void func_800AA898(BattleActor *pActor, s32 arg1, s32 arg2, s32 arg3) {
     s16 negOne = -1;
