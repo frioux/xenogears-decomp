@@ -2240,6 +2240,22 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
 //   - the tail read spelled on the PARAMETER ('g_BattleActorCharIds[arg0 & 0xFF] == 4' instead of '[a]'), which is
 //     meant to kill 'a's cross-loop live range and free %a0 for pEntry: 81.40% / 456 / 114 / 122 lines, WORSE -
 //     the allocator re-rotates and nothing moves into a0. So the masked value stays live in a0 either way.
+// ROUND 742 redo lane: best is STILL the round-695 body at 82.46% / 456 / 114 (retail 456 / 114).
+// Two more spellings measured this round (both aimed at retail's 'addiu v0,v0,320 / addu a0,v0,a3'
+// entry-address pair, i.e. index AT THE LOAD instead of inside pEntry):
+// - round-560's index-at-load handle combined with the round-695 VOLATILE record reads (that
+//   combination had never been measured): pEntry = m2c base + 0x140, both reads
+//   '*(volatile u8 *)(pEntry + i)', third site left non-volatile - 82.37% / 456 / 114 / 74 differing
+//   lines (FEWER lines than this body, lower fuzzy). It DOES emit the pair, lands pEntry in v1
+//   (retail a0) and keeps the tail 'andi v0,a0,0xff' in the loop-exit slot, so the residual is
+//   unchanged in kind. Also flips the addu order at the two later sites ('addu v1,v1,a1' vs
+//   retail 'addu v1,a1,v1') because the two later trees differ from site 1's.
+// - all THREE loop-2 sites on one pEntry base ('*(volatile u8 *)(pEntry + i)' x3): 67.26% / 368 /
+//   92 - cc1 CSEs the three to one load and drops two address builds, do not retry.
+// Residual stands as the round-705 note names it: retail's preheader 'move t2,v0' (masked arg0 home)
+// plus the two variable-home copies, everything else downstream. Not retried: permuter (round 695
+// PERMUTER_NONE), cdk/2.6.0 screens (drop six matched functions of the unit), inline helpers,
+// __asm__ alias splits, goto back edge, barriers, s32 a, typed volatile pointer, tail on arg0.
 /*
 s32 func_800877E0(s32 arg0, s32 arg1) {
     s32 o;
@@ -2283,6 +2299,8 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
     return res;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
+
+
 
 
 
