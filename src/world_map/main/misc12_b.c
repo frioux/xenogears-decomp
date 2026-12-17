@@ -1434,6 +1434,22 @@ extern DR_TPAGE g_WorldMapFadeTpageArr[] __asm__("g_WorldMapFadeTpage");
 //   maskHi $a1 / pCtx $a2 / maskLo $a3 / pPrim $t0. No permuter run: 96.25 is below the 99%
 //   gate, and rounds 487/500/584/629/645/661/689/733 already measured the barrier, the two
 //   inline shapes, the base-pointer local and both statement and declaration orders.
+// ROUND 741 (park lane) re-measured the documented body from a clean unpark: 96.25% / 1604 bytes /
+//   401 insns / 244 differing lines - the note is exact, so this stays a park.
+//   THE RESIDUAL IS A LOAD-CSE DIFFERENCE, which is why no statement shape moves it: retail's
+//   prim block loads g_WorldMapPrimPacketIndex FRESH (`lui a0,%hi / lw a0` right after its
+//   `lui v0,%hi(g_WorldMapFadePrims) / addiu`, index into $a0, math accumulating in $v1 = the prim
+//   pointer), so its 13 index loads are all separate. Ours always merges the prim block's load
+//   with the twelfth store's (`sll v0,v1,0x3 ...` off the store's $v1), which is what hands pPrim a
+//   fresh $t0 instead of retail's $v1 and cascades into the $a1/$a2 mask hand-out. Two new
+//   measurements this round, both worse and both on the same axis:
+//   (a) pPrim above the twelve stores with an empty `do { } while (0);` between it and the store
+//     group (the barrier does not stop the merge) -> 92.08% / 1572 / 393;
+//   (b) the index read into an `s32` local at the arm head and used only for pPrim
+//     (`nPacket = g_WorldMapPrimPacketIndex;` ... `pPrim = &g_WorldMapFadePrims[nPacket];`) ->
+//     93.37% / 1564 / 391 (cc1 then CSEs five of the store loads with that local).
+//   So the prim block's index reload is not reachable from any spelling that also keeps 1604
+//   bytes: adding a local that survives the twelve volatile stores costs more loads than it buys.
 /*
 s32 func_800925A0(s32 idx) {
     // retail's frame is 0xE0 with only ra/s0/s1 saved: it reserves 0xC0 of stack that no
@@ -1521,6 +1537,8 @@ updateTimer:
     return nRet;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_800925A0);
+
+
 
 
 
