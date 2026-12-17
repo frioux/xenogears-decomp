@@ -731,6 +731,31 @@ gp loads; that reorder is what puts pPrim in s1 instead of s3.
 // pointers, i.e. 12+ refs or a 2-insn live range where retail's own stream has one def and one use.
 // Do not re-brief; the eight spellings on record are closed (statement/declaration order, barriers,
 // use-site read, s32 type, tail pointer, nTPageSize) and the three presets are screened.
+// Round 744: the round-724 lever (two locals with disjoint live ranges are ONE source variable) is the
+// missing piece of the round-723 note's xOffset hand-out. Assigning the s32 nWidth the xOffset at
+// the top and then reusing it for the width makes those two values ONE allocno: 14 refs / 45 insns
+// = 0.933, first in the -dg list, so it takes retail's $s1 and everything below shifts down one.
+// 93.30 -> 95.17% / 460 bytes / 115 insns (retail's exact size), 52 differing lines.
+// What is left is ONE pair, the pPrim/pSpriteData mirror, and the gap is 25%, not the 1.9x the
+// round-723 note quotes. -dg processing order for this body (refs/live from -dl):
+//   93 nWidth+xOffset 14/45 = 0.933 -> s1   (retail s1)  OK
+//   135 pMatrix        5/15 = 0.667 -> s0   (retail s0)  OK
+//   90  x0             6/20 = 0.600 -> a2
+//   141 pSxy2          3/5  = 0.600 -> v1
+//   83  pPrim          8/52 = 0.462 -> s2   (retail s3)  <-- mirrored
+//   87  pTile          3/7  = 0.429 -> a1   (retail a1)  OK
+//   81  pSpriteData   10/81 = 0.370 -> s3   (retail s2)  <-- mirrored
+//   96  flag           3/13 = 0.231 -> v1
+//   95  pPrimTPage     4/27 = 0.148 -> a3
+// pPrim has to fall to 6 refs (0.231) or its live window has to exceed 65 insns (it is 52) for the
+// pair to exchange. Retail's own stream mentions $s3 six times; ours has eight, and the extra is
+// the y0 read -- retail emits 'lhu v1,10(a1)' (through the pTile copy, which is emitted BEFORE it)
+// where ours emits 'lhu v1,10(s2)' and puts 'move a1,s2' four insns later. So get the pTile copy
+// above the nHalf divide (source order does not do it; the scheduler places it) and the pair
+// should flip, taking the srav result (a3 vs retail a2), nHalf (a0 vs v0), the li 1 and the
+// interleaved subu/sh pair with it.
+// Closed before this round: statement and declaration order, do-while barriers at both sites,
+// use-site field read, s32 xOffset, tail pointer, nTPageSize, presets 2.7.2 / 2.6.0 / cdk.
 /*
 void func_80025544(WorkListEntry* pTask) {
     SpriteData* pSpriteData;
@@ -745,7 +770,6 @@ void func_80025544(WorkListEntry* pTask) {
     SVECTOR sxy1;
     long sxy2;
     long flag;
-    u16 xOffset;
     u16 x0;
     u16 y0;
     u32 color;
@@ -758,7 +782,7 @@ void func_80025544(WorkListEntry* pTask) {
     if (((SpriteDataView*)pSpriteData)->curSpriteFrame != 0) {
         return;
     }
-    xOffset = ((SpriteDataView*)pSpriteData)->xOffset;
+    nWidth = ((SpriteDataView*)pSpriteData)->xOffset;
     pPrim = g_GfxCurWorkBuffer;
     pNewBufferHead = pPrim + 1;
     if (!(pNewBufferHead < g_GfxCurWorkBufferEnd)) {
@@ -776,7 +800,7 @@ void func_80025544(WorkListEntry* pTask) {
     SetTransMatrix(pMatrix);
 
     vecOffset = vec;
-    *(u16*)&vecOffset.vx += xOffset;
+    *(u16*)&vecOffset.vx += nWidth;
     nOTOffset = RotTransPers3(&vec, &vecOffset, &vec, (long*)&pPrim->x0,
                               (long*)&sxy1, pSxy2, &flag, &flag) >> g_GfxOTDepthShift;
     pTile = pPrim;
@@ -814,6 +838,8 @@ void func_80025544(WorkListEntry* pTask) {
     AddPrim(&g_GfxCurOT[nOTOffset], pPrimTPage);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025544);
+
+
 
 
 
@@ -1742,7 +1768,6 @@ s32 ResourceHelperBuildSprites(MenuResourceDirectory* dir, u32 index, SPRT* pSpr
     MenuResourceDirentTextureMetadata* pDirent;
     SPRT* pPrim;
     MenuResourceTextureMetadata* pData;
-    u16 xOffset;
     u16 x0;
     u16 y0;
     u16 u0;
