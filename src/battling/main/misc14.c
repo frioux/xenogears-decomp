@@ -764,6 +764,22 @@ extern void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode
 // rotates wholesale, and the body measures 88.46 / 592 bytes / 148 insns - retail's exact size but pScripts in the 0x10 slot, pNode in
 // $s8 and count in $s6. Adding retail's index-side arithmetic on top ('pModelData + (idx*0x38 + 0x10)', run 523's form) is 87.07 / 596 / 149.
 // So retail's pScripts-in-a-register-while-spilled is not two source pseudos; the ranking flip stands as the residual. Park 93.14 stands.
+// Round 743 redo: un-parked, read the whole first output (no COMPILE FAILED), re-measured 93.14% / 580 bytes / 145 insns
+// (retail 592 / 148) - the same 59 differing lines in the same three groups (the spill pair, the loop-1 move pair, the
+// tail a1/s0 chain that follows from the spill). Two new measurements this round, both dead:
+//  - the embedded-assignment form 'BattleSetNodeModelPart(pPart, pModelPart = BattleCreateModelPart());' is 92.87 /
+//    580 / 145: the assignment temp does not move the a0/s0 pair, and it breaks the 'lh v0,2(s2)' / 'move a0,s0' order
+//    that follows the call;
+//  - dropping the round-578 'do { } while (0);' barrier is also 92.87 / 580 / 145. It DOES give retail's 'move a0,s1'
+//    before 'move s0,v0' - the round-578 line above has that direction inverted, WITH the barrier our order is s0-then-a0
+//    where retail is a0-then-s0 - but the two instructions after BattleSetNodeModelPart then swap instead, so the barrier
+//    stays as the better body for a different reason than round 578 recorded: it trades that move pair for one a single
+//    instruction later.
+// So the park is three hunks, and only the first is load-bearing: wholesale, pScripts stays in $s5 and the DERIVED
+// 'pModelData + 0x10' takes retail's 24(sp) slot, where retail spills pScripts to 24(sp) and keeps pModelData in $s4.
+// lever.py on 'regalloc callee-saved swapped tie spill global_alloc' returns only the two transient-local_alloc-occupant
+// entries (rounds 553, 623, 680) whose conclusion is the one this park already states: the flip needs an allocno that
+// retail's own instruction stream does not contain. Park 93.14 stands; do not re-route without a different cc1.
 /*
 Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
     u8 *pModelData = (u8 *)pBlock->pModelData;
@@ -825,6 +841,8 @@ Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
     return pNode;
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B38C);
+
+
 
 
 
