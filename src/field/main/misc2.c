@@ -1499,6 +1499,10 @@ typedef struct {
 // NEW STRUCTURAL FACT that kills the round-692 'one allocator decision' synthesis: hunk 1 (loop 1's preheader, the misplaced 'li s2,0x80D4' relative to the 'lui/addiu s1' base init) sits at 0x80074398, BEFORE the mask pseudo's first definition at 0x80074494, so the mask register cannot cause it - there are TWO independent residuals, not one. Loop 1's remaining half is only the preheader order: retail emits the hoisted 0x80D4 const before the biv base init, ours the reverse (loop.c movable-vs-biv-init emission order; no source handle found).
 // Also measured this round, all byte-identical to the 61-line body (1432 / 358): swapping the tail's two leading statements ('pOverlayTag = ...' before 'pRenderContext = g_FieldCurRenderContext;'), which retail's own insn order ('lui/addiu a1' base first, then the index chain) suggests - so the base-early-vs-base-late tail difference is not statement order either.
 // Blocking residual unchanged: the loop-3 back-edge slot. Retail's slot holds the mask pair's 'lui a3,0xff' MOVED from the fall-through; ours holds a DUPLICATE of the loop head's 'move a1,s1' plus a separate 'lui t1' after it - that duplicate is the 358th instruction and the only thing keeping the body from linking. Both compiles are instruction-identical at that point apart from the mask's register, so the reorg decision is downstream of the mask hand-out (a3 vs t1), and the tail's map follows it (retail a1=base/a2=context/a3=mask, ours v0=base/a3=context/t1=mask). Eleven loop-3 spellings and one preset screen have now been measured; the remaining route is the mask pseudo's register, which no spelling tried has moved.
+// Round 745 lane (park lane): un-parked, re-measured 97.49% / 61 differing lines / 1432 bytes / 358 insns against retail's 357 - the round-734 note is NOT stale, and the round-692/734 synthesis (mask pseudo a3 vs t1) is confirmed as the register half of the residual.
+// NEW MEASUREMENTS THIS ROUND, do not redo: LOCAL DECLARATION ORDER IS NOT A HANDLE. Two permutations, both byte-identical to the 61-line body (97.49 / 1432 / 358): (1) 'u32 *pOverlayTag; RenderContext *pRenderContext;' moved to the TOP of the scalar block (ahead of pCamera/pActor/pQuad), which is the knob AGENTS.md 3.4 names for register allocation; (2) the whole scalar block moved ABOVE the MATRIX/SVECTOR/VECTOR block with every int/pointer declaration reversed and 'i','k' first. Retail's mask-register hand-out and loop-1's preheader order survive both, so neither is qty-number driven - they come from the RTL's own qty birth order, not from declaration order.
+// State of the three residuals (all previously measured, none moved): (a) loop-1 preheader - retail emits the hoisted 0x80D4 const before the biv base init, ours the reverse; (b) the mask pseudo in $a3 (retail) vs $t1 (ours) at three sites; (c) the loop-3 back-edge slot, retail 'lui a3,0xff' moved from the fall-through, ours a DUPLICATE of the loop head's 'move a1,s1' - the 358th instruction and the only thing keeping the body from linking. (a) sits at 0x80074398, before the mask's first def at 0x80074494, so (a) and (b)/(c) are independent: BOTH must close and only (a) has no handle in twelve rounds. 100% is therefore not reachable from any source spelling measured so far; see tools/rounds/levers.md g-movable-copy-hoist-is-context-not-spelling.
+// Still open for a future lane: cc1's post-loop dumps (dbr/reorg) on this body, i.e. what makes reorg prefer a target duplicate over the fall-through move. permute.sh cannot parse the body ('conversion to non-scalar type requested'), so the permuter has never run on it.
 /*
 void func_80074108(void) {
     MATRIX matProj; // 0x10: projection matrix, t[2] holds the screen distance
@@ -1630,6 +1634,8 @@ void func_80074108(void) {
     SetGeomScreen(g_Scene.sceneScrZ);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80074108);
+
+
 
 
 
