@@ -1549,6 +1549,21 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B2F0);
  *    already-recorded 96.81 / 740 / 185 row); permute.sh still refuses the body
  *    ('conversion to non-scalar type requested'), so the family cannot be permuted.
  * Rows 1 and 2 remain the two scheduler ceilings named above: FAMILY STAYS CLOSED.
+ *
+ * ROUND 740 (family-leader lane, this clone) un-parked the body below and measured it
+ * LIVE: 97.47 / 736 bytes / 184 insns, the same eight differing lines in the same
+ * three rows - the park is accurate and func_8002B2F0 is still the instruction-for-
+ * instruction twin of func_8002B5D0.
+ * One new negative result, on the one lever every earlier round recorded as untried:
+ * "permute.sh cannot run this body, so a parsability re-spelling is a prerequisite".
+ * The round-702 spelling (id locals instead of the two volatile casts, plain
+ * `entryIndex * CD_SECTOR_SIZE + (mem_addr)g_ArchiveStreamWritePointer` instead of
+ * the double negation) was written live and measured 97.46 / 728 bytes / 182 insns,
+ * and permute.sh on it dies with the SAME 'conversion to non-scalar type requested',
+ * reported against the preprocessed text rather than the extracted body. So the
+ * refusal is not the volatile read or the double negation, and re-spelling the body
+ * does not open the permuter here: the permuter path is closed for the family, not
+ * merely blocked on this body.
  */
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B5D0);
