@@ -254,6 +254,16 @@ ROUND 717 extends this to the source SHAPE of that base: replacing the third `g_
   commutes by itself, so a surviving `andi 0xff` cannot be reached from operand order), and a dead initialiser
   for a value that both arms of an if/else define is deleted before local-alloc, so it does not stretch its
   live range.
+  ROUND 744 found the reachable handle on battle/main/misc18 func_80096494: a DEAD COPY OF A FLAG INTO A WIDER
+  VARIABLE RIGHT BEFORE ITS TEST (`mask = hitB; if (mask)`, and `mask = weak; if (mask)`, mask being the u16 temp
+  overwritten later by `mask = elemDef << 8;`) deletes both `andi v0,tN,0xff` truncations at those tests and reads
+  93.85 -> 93.79 on objdiff but 84 -> 68 differing lines (0.79% off the fuzzy score, 16 rows off the instruction
+  diff - trust the rows). It makes the u8 flag HImode-shaped at the test, which is retail's `move v0,t6` /
+  `move v0,t0`. A third find of the same family, `flagBit = 2; if (m & flagBit)` with the temp `unsigned int`/`int`
+  (u16 is BYTE-IDENTICAL to the literal), moved m into retail's `$v1` and read 95.52% / 83 rows - but the body came
+  out 228 insns / 916 bytes against retail's 227 / 0x390, so it cannot link: the SI temp also stops the else arm's
+  failing path from cross-jumping onto the shared `and v0,t1,t2`, which the current 227-insn body gets for free.
+  Both shapes are allocator nudges, not the original source; say so in the park.
 - id: an-in-place-mask-gives-up-the-early-start-temp-that-owned-the-spill-slot | keywords: regalloc, in-place, mask, spill, live-range, temp, priority, u16, callee-saved
   **THE MIRROR OF THE ROUND-662 IN-PLACE-MASK LEVER: WHEN A LOADED FIELD IS ONLY A RAW TEMP FOR A MASK-SHIFT (a vertex u coordinate used as `u << 16 >> 0x12`, then re-loaded separately for the stores) AND THE FRAME HAS ONE MORE LIVE VALUE THAN S-REGISTERS, DEFINING THAT RAW TEMP ON THE SAME VARIABLE THAT CARRIES THE VALUE ACROSS THE CALLS IS WHAT DECIDES WHICH VALUE IS SPILLED - the in-place spelling is retail's own instruction shape and still costs 12 points, because the temp that dies at the mask is exactly the pseudo whose early live start made the OTHER value lose** (round 692, slus_006.64/system/temp2_b func_80026BA4, XenoGraphicsDiv = gcc-2.7.2-cdk `-O2 -G8`, parked 91.88% / 552 bytes / 138 insns = retail's exact size and count). Retail spills `u` (`sw v1,0x20(sp)` in the GetClut delay slot) and keeps h in `$s7`; spelling the texPageX mask in place on a dedicated local, which gives retail's `andi s1,s1,0xffc0 / sll / sra / addu s1,s1,v1` chain exactly, measures 79.60% / 548 / 137 with h spilled instead; the same chain behind a `u16` temp local is byte-identical to 91.88 (the temp is eliminated, so the mask's register is set by the raw load's pseudo, not by a new one); and moving the raw temp onto another live-across-the-call value (`h = pData->texPageX;`) is 84.64% / 548 / 137. So when a body already spills retail's own victim, prefer the ugly "reuse a variable as the raw temp" spelling over the in-place one, and treat an in-place mask chain as a hint about the source, not a win.
 - id: a-do-while-around-the-arm-that-continues-shortens-a-walking-pointers-allocno | keywords: regalloc, callee-saved, rotation, pointer, loop, barrier, do-while, continue
