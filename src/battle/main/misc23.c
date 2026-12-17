@@ -1327,6 +1327,20 @@ extern void BattleSnapActorToGround(BattleActor *);
 // widening; retail's mode pseudo reached global-alloc HImode with an UNPROVEN range. Confirms
 // round 632: a comparison spelling cannot produce sltiu + sll/sra together here.
 // ROUND 724 re-measured LIVE from scratch under XenoBattle260Div0: 93.96% / 2380 bytes / 595 insns (retail 2384 / 596) - the parked body still compiles and the note is current. The one instruction it is short is retail's sll a1,s4,0x10 / sra a1,a1,0x10 (ours move a1,v0): 12 rounds have now failed on it, and this round CLOSED the last named axis with a cc1_probe (tools/scripts/cc1_probe.sh battle/main/misc23, six spellings of the mode join in one snippet, all coalesced to move with no widening): u16 mode + the self-compare (the park), s16 mode with (s16) casts at the call, u16 with a s32 sel intermediate, u16 with a dedicated u16 held intermediate, s32 mode with (s16) casts, and the arm/else assignment order - every one gives andi / slt(u/s) / move. That is lever e-retails-sltiu-plus-sll-sra-on-a-0-1-flag-test-is-not-reachable-from-any-comparison-spelling, and its only remaining escape (a memory round trip or an opaque read, i.e. an HImode pseudo whose range cc1 cannot bound) costs sw+lw and retail's stream has neither, so no source reproduces this body at its own size. Do not re-open: the residual is the callee-saved hand-out that FOLLOWS from the missing sext (retail s1=pHeader, s4=mode; ours s7=pHeader, s4=blockSize).
+// ROUND 745 (park lane): un-parked and re-measured 93.96 percent / 2380 / 595 - the note was
+// current. ONE NEW AXIS MEASURED AND CLOSED: the extern's PARAMETER TYPES. misc34.c and
+// rendering_pause_text.c both declare func_8002DDE4 with s32/int formals, so the call was
+// re-measured with 'extern void func_8002DDE4(void *, s32, s32, s32, s32, s32, s32)' and s16
+// mode: 93.65 percent / 2380 / 595, still 'move a1,v0' with no widening (and the join drops to
+// 'slti', signed, because s16 mode makes the self-compare signed - retail's 'sltiu' is the
+// unsigned join the u16 park already has). A cc1_probe with all three prototypes side by side
+// (implicit declaration/default argument promotion, s16 formals, s32 formals) shows the same:
+// 'sltu/sltiu $2,$2,1' then 'move $5,$2', a1 = the same register, no sll/sra at any of them.
+// gcc substitutes the SImode join value for the HImode variable before the allocator sees it,
+// so the prototype is not the axis either. Also re-probed the lib_gear twin's exact spelling
+// ('s32 i' + a separate 'u16 flatBits' + 'i = flatBits < (u16)i'): same, and its join is
+// 'sltu $5,$2,1' where retail has 'sltiu $s4,$2,1'. Parked at 93.96; the missing sext stays
+// the single blocker.
 /*
 void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23ModelBuffer *pModelBuffer, s16 arg4,
                    s16 arg5, s16 arg6, s16 arg7, s16 *pSpawnPos) {
