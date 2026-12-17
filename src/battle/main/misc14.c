@@ -28,6 +28,22 @@
 #define BATTLE_SOUND_MENU_CANCEL 0x4E
 // The g_BattleMenuEvent id that says the menu is gone, not a key that was pressed.
 #define BATTLE_MENU_EVENT_EXIT 0xFF
+// The g_BattleMenuEvent ids BattlePollMenuEvent posts for a cursor move and for each of the
+// four face buttons, then for the debugger's page turn and slot reset, select and start.
+#define BATTLE_MENU_EVENT_CURSOR_RIGHT 0
+#define BATTLE_MENU_EVENT_CURSOR_DOWN 1
+#define BATTLE_MENU_EVENT_CURSOR_LEFT 2
+#define BATTLE_MENU_EVENT_CURSOR_UP 3
+#define BATTLE_MENU_EVENT_CIRCLE 4
+#define BATTLE_MENU_EVENT_CROSS 5
+#define BATTLE_MENU_EVENT_SQUARE 6
+#define BATTLE_MENU_EVENT_TRIANGLE 7
+// What the poll posts when no key produced one; the menus' own loops wait on it.
+#define BATTLE_MENU_EVENT_IDLE 8
+#define BATTLE_MENU_EVENT_DEBUG_PAGE 0xB
+#define BATTLE_MENU_EVENT_DEBUG_SLOT 0xC
+#define BATTLE_MENU_EVENT_SELECT 0xD
+#define BATTLE_MENU_EVENT_START 0xE
 // A slot's display value (g_BattleSlotDisplayValue) is clamped at it; the debug key in
 // BattlePollMenuEvent sets the first three slots to it.
 #define BATTLE_SLOT_DISPLAY_VALUE_MAX 28
@@ -582,7 +598,7 @@ void BattlePollMenuEvent(s32 arg0) {
     u8 muted;
     u8 prevEvent;
 
-    event = 8;
+    event = BATTLE_MENU_EVENT_IDLE;
     waiting = 1;
     muted = 0;
     do {
@@ -630,49 +646,49 @@ void BattlePollMenuEvent(s32 arg0) {
                 } else if ((g_C1ButtonStatePressedOnce & CTRL_BTN_RIGHT) != 0) {
                     BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_MOVE);
                     prevEvent = pEvent->last;
-                    event = 0;
+                    event = BATTLE_MENU_EVENT_CURSOR_RIGHT;
                     pEvent->last = event;
                     pEvent->previous = prevEvent;
                     break;
                 } else if ((g_C1ButtonStatePressedOnce & CTRL_BTN_DOWN) != 0) {
                     BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_MOVE);
                     prevEvent = pEvent->last;
-                    event = 1;
+                    event = BATTLE_MENU_EVENT_CURSOR_DOWN;
                     pEvent->last = event;
                     pEvent->previous = prevEvent;
                     break;
                 } else if ((g_C1ButtonStatePressedOnce & CTRL_BTN_LEFT) != 0) {
                     BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_MOVE);
                     prevEvent = pEvent->last;
-                    event = 2;
+                    event = BATTLE_MENU_EVENT_CURSOR_LEFT;
                     pEvent->last = event;
                     pEvent->previous = prevEvent;
                     break;
                 } else if ((g_C1ButtonStatePressedOnce & CTRL_BTN_UP) != 0) {
                     BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_MOVE);
                     prevEvent = pEvent->last;
-                    event = 3;
+                    event = BATTLE_MENU_EVENT_CURSOR_UP;
                     pEvent->last = event;
                     pEvent->previous = prevEvent;
                     break;
                 } else if ((g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) != 0) {
-                    event = 4;
+                    event = BATTLE_MENU_EVENT_CIRCLE;
                     BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DECIDE);
                     break;
                 } else if ((g_C1ButtonStateReleased & CTRL_BTN_CROSS) != 0) {
-                    event = 5;
+                    event = BATTLE_MENU_EVENT_CROSS;
                     BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_CANCEL);
                     break;
                 } else if ((g_C1ButtonStateReleased & CTRL_BTN_SQUARE) != 0) {
-                    event = 6;
+                    event = BATTLE_MENU_EVENT_SQUARE;
                     BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DECIDE);
                     break;
                 } else if ((g_C1ButtonStateReleased & CTRL_BTN_TRIANGLE) != 0) {
-                    event = 7;
+                    event = BATTLE_MENU_EVENT_TRIANGLE;
                     BattlePlaySoundIfEnabled(BATTLE_SOUND_MENU_DECIDE);
                     break;
                 } else if ((g_C1ButtonStateReleased & CTRL_BTN_L2) != 0) {
-                    event = 0xC;
+                    event = BATTLE_MENU_EVENT_DEBUG_SLOT;
                     if (*g_DebuggerState != -1) {
                         g_BattleSlotDisplayValue = BATTLE_SLOT_DISPLAY_VALUE_MAX;
                         D_800D32A8 = BATTLE_SLOT_DISPLAY_VALUE_MAX;
@@ -693,7 +709,7 @@ void BattlePollMenuEvent(s32 arg0) {
                         if (++g_DebugPageIndex >= BATTLE_DEBUG_PAGE_COUNT) {
                             g_DebugPageIndex = 0;
                         }
-                        event = 0xB;
+                        event = BATTLE_MENU_EVENT_DEBUG_PAGE;
                         if (g_BattleDebugFontLoaded == 0) {
                             FontSetExternalBuffer((void*)0x80200000);
                             FontLoadFont(0x10, 0x10, 0x140, 0x100, 0x3E8, 0, 0x340, 0, 0x340, 0x20, 0);
@@ -702,13 +718,13 @@ void BattlePollMenuEvent(s32 arg0) {
                     }
                     break;
                 } else if ((g_C1ButtonStateReleased & CTRL_BTN_SELECT) != 0) {
-                    event = 0xD;
+                    event = BATTLE_MENU_EVENT_SELECT;
                     break;
                 }
                 if ((g_C1ButtonStateReleased & CTRL_BTN_START) == 0) {
                     continue;
                 }
-                event = 0xE;
+                event = BATTLE_MENU_EVENT_START;
                 if (g_BattleSceneRunning != 0) {
                     if (g_BattlePauseActive == 0) {
                         GraphicsDrawPauseLetters(0x88, 0x64);
@@ -848,7 +864,7 @@ void BattleUpdatePauseMenu(u8 arg0) {
                         }
                     }
                 } else if ((g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) != 0) {
-                    g_BattleMenuEvent = 4;
+                    g_BattleMenuEvent = BATTLE_MENU_EVENT_CIRCLE;
                     break;
                 }
                 if ((g_C1ButtonStateReleased & CTRL_BTN_START) == 0) {
@@ -915,7 +931,7 @@ void BattleUpdatePauseAndEffectTimers(u8 arg0) {
         } else {
             while (ControllerPopState() != 0) {
                 if ((g_C1ButtonStateReleased & CTRL_BTN_CIRCLE) != 0) {
-                    g_BattleMenuEvent = 4;
+                    g_BattleMenuEvent = BATTLE_MENU_EVENT_CIRCLE;
                     break;
                 }
                 if ((g_C1ButtonStateReleased & CTRL_BTN_START) == 0) {
