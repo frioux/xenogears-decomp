@@ -169,6 +169,10 @@ void func_8007DCF8(int index, u_long* pOt, int ctx) {
 // derived from it in the preheader (which does not fold into a displacement), and no source
 // spelling measured gives both: the movable form folds the pair, the symbol form copies.
 // PARKED 97.80% (round 714, sixth lane, re-measured LIVE): 588 bytes / 147 insns against retail 584 / 146. Residual unchanged: the preheader symbol materialisation for the D_800AFC84 giv pair.
+// PARKED 97.80% (round 741, seventh lane, re-measured LIVE before re-parking): 588 bytes / 147 insns
+// against retail 584 / 146, the same single surplus preheader `move s2,v0`. Every spelling on the
+// levers entry a-invariant-global-as-an-array-element-hoists-to-a-copy and on rounds 605/640/660/696/705/714
+// is measured dead; do not un-park this body again for a spelling.
 /*
 void FieldTextBoxInitialize(void) {
     int i;
