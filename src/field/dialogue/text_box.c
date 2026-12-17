@@ -191,6 +191,9 @@ typedef struct {
 
 extern FieldPortraitSlot g_FieldPortraitSlots[3];
 extern FieldPortraitTIMRect D_800AEAE4[3];
+// A second view of the rect table under its own cc1 symbol, so cse cannot
+// equate the .x walker with the indexed reads (round-471 alias lever).
+extern FieldPortraitTIMRect D_800AEAE4_x[] __asm__("D_800AEAE4");
 extern FieldArchiveRequest D_800B00C8[];
 extern u8 D_800AE1E0[]; // the two archive entry indices of each portrait face
 extern u_long* D_800ADB10;
@@ -388,6 +391,16 @@ extern s32 g_FieldPortraitSlotCursor; // which portrait slot the next allocation
 // Residual unchanged and source-unreachable: retail re-forms `s1 + (i << 4)` at 3 sites in call 1 and 4 per arm
 // of call 2 and keeps a separate walker s4 for the offset-0 read; this cc1 either folds all eight onto one
 // walker (this body) or, with a source walker, reduces the indexed reads to a SECOND biv of the same pointer.
+// Round 739 (redo lane) re-measured live 85.45 / 932 / 233 (note live), then measured the one combination round 740
+// left open - goto back edge PLUS source-level slot walkers (pState = pHasSecond - 1 and both += 3 in the latch,
+// reproducing retail's s0 = s3-2 pair and its two +6 latch adds) PLUS spelling (e)'s pRect walker PLUS the round-471
+// __asm__ alias for the seven indexed reads: 80.20 / 960 / 240, and with a clutWidth = 0x100 local to give the lost
+// constant a home (loop.c's s5/s7 hoisting dies with the goto): 83.58 / 964 / 241. Findings: the alias DOES stop
+// cse folding the indexed reads onto the walker, and each basic block re-forms base + i * 0x10 as sll + addu
+// (index-first, retail's operand order) - but cse still shares ONE address per block, 2 sll + 2 addu for the whole
+// arm against retail's 1 sll + 7 addu, confirming the per-site addus are post-cse loop.c emit (round 374) and
+// therefore unreachable under the goto, which is the only spelling that stops the fold. The goto family tops at
+// 83.58, two points under this body, so the park is unchanged.
 /*
 s32 func_8009C154(s32 faceId) {
     FieldPortraitTIMRect* pRects;
@@ -478,6 +491,8 @@ s32 func_8009C154(s32 faceId) {
     return -1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box", func_8009C154);
+
+
 
 
 
