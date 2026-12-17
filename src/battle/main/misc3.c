@@ -278,6 +278,12 @@ void BattleSetPolyFT4Rect(POLY_FT4 *p, s16 x, s16 y, u8 u, u8 v, s16 dx, s16 dy)
 // ROUND 730: re-measured 93.89% / 344 bytes / 86 insns (retail 332 / 83) - unchanged, still the best.
 // Also measured this round: typed walker POLY_FT4 *pPrim (all r0/g0/b0/tpage/clut through it) with the test kept SIGNED (end = (s32)pInfo + 0x50; (s32)pPrim < end) = 85.55% / 348 / 87. The signed test does give retail's slt, but cc1 then forms the address giv at +14 ('addiu s0,s1,14', byte stores as 'sb s4,-10(s0)'), adds a for-loop pre-test retail does not have, and still keeps both cursors.
 // MECHANISM, now named: retail's stream is a biv ELIMINATION - one register holds the pointer with increment 40, the call args AND all four memory refs read it, and the only extra is the per-iteration 'addu v1,s0,zero' copy for the offset-14 clut store (a derived giv/cse'd cast). Our compile loses maybe_eliminate_biv because the call arguments use the biv as a VALUE while the address giv is DEST_ADDR-only, so both the biv and the address giv survive: two increments, a preheader copy and a 6th save. That is a loop.c decision, and no spelling in two rounds (raw cursor, typed cursor, signed and pointer tests, cast hoisted to the loop top, hoisted bound) moves it; the -fno-strength-reduce probe (82 / 328, retail's frame, copy coalesced) says the unit was not built with the flag either.
+// ROUND 740: re-measured 93.89% / 344 / 86 - unchanged, still the best. New measurement: the goto back edge
+// PLUS two if/else arms each spelling its own '(POLY_FT4 *)p' cast (the hypothesis that retail's 'addu v1,s0,zero'
+// is cse hoisting a shared cast out of the two arms) is 90.98% / 328 / 82 - the same goto number as before, and it
+// proves the copy is NOT a source-level cast: with no giv, cse leaves 'sh v0,14(s0)' in both arms and a nop in the
+// beqz slot. The same body also loses the 'li s3,0x80' hoist (the byte stores become an in-loop 'li v0,0x80'), so
+// retail really does have a loop note and the giv/copy pair is loop.c's; 5 saves / 0x28 frame (retail 6 / 0x28).
 /*
 void func_80076D58(u8 *pInfo, u8 flag, u8 mode) {
     POLY_FT4 *pPrim;
