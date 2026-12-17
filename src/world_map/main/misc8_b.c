@@ -75,6 +75,27 @@
 // misc14.c (identical value); this unit does not include it.
 #define WORLD_MAP_STEP_NONE (-1)
 
+// The sprite groups this unit's actor states start and deactivate: every
+// WorldMapDeactivateSpriteGroup / WorldMapInitSpriteGroupSprites argument and every
+// g_WorldMapGroups index below is one set's id
+#define WORLD_MAP_SPRITE_GROUP3 3
+#define WORLD_MAP_SPRITE_GROUP4 4
+#define WORLD_MAP_SPRITE_GROUP5 5
+#define WORLD_MAP_SPRITE_GROUP6 6
+#define WORLD_MAP_SPRITE_GROUP7 7
+#define WORLD_MAP_SPRITE_GROUP8 8
+#define WORLD_MAP_SPRITE_GROUP9 9
+#define WORLD_MAP_SPRITE_GROUP10 10
+#define WORLD_MAP_SPRITE_GROUP11 11
+#define WORLD_MAP_SPRITE_GROUP12 12
+#define WORLD_MAP_SPRITE_GROUP13 13
+#define WORLD_MAP_SPRITE_GROUP14 14
+
+// the y WorldMapUpdateSlotSpriteGroups moves the slot toward in each of its state arms,
+// and the step it takes off it each frame
+#define WORLD_MAP_ACTOR_TARGET_Y 0xFFE80000
+#define WORLD_MAP_ACTOR_STEP_Y (-0x400)
+
 typedef struct {
     /* 0x00 */ u32 unk0;
     /* 0x04 */ s16 command;
@@ -369,7 +390,7 @@ extern void AnimScriptTick(void *p);
 
 s32 WorldMapUpdateSlotSpriteGroups(s32 arg0) {
     WorldMapActor *pActor = &g_WorldMapSlots[arg0];
-    WorldMapEntry *pEntry = &g_WorldMapGroups[7];
+    WorldMapEntry *pEntry = &g_WorldMapGroups[WORLD_MAP_SPRITE_GROUP7];
     u8 *pScratch = (u8 *)PSX_SCRATCH;
     s32 x;
     s32 y;
@@ -379,79 +400,79 @@ s32 WorldMapUpdateSlotSpriteGroups(s32 arg0) {
     case 1:
         pActor->command = 0;
         pActor->state = 1;
-        g_WorldMapGroups[8].hidden = 0;
-        g_WorldMapGroups[7].hidden = 0;
+        g_WorldMapGroups[WORLD_MAP_SPRITE_GROUP8].hidden = 0;
+        g_WorldMapGroups[WORLD_MAP_SPRITE_GROUP7].hidden = 0;
         break;
     case 2:
         pActor->command = 0;
         pActor->state = 2;
-        WorldMapDeactivateSpriteGroup(3);
-        WorldMapDeactivateSpriteGroup(5);
-        WorldMapDeactivateSpriteGroup(6);
-        WorldMapDeactivateSpriteGroup(7);
-        WorldMapDeactivateSpriteGroup(10);
+        WorldMapDeactivateSpriteGroup(WORLD_MAP_SPRITE_GROUP3);
+        WorldMapDeactivateSpriteGroup(WORLD_MAP_SPRITE_GROUP5);
+        WorldMapDeactivateSpriteGroup(WORLD_MAP_SPRITE_GROUP6);
+        WorldMapDeactivateSpriteGroup(WORLD_MAP_SPRITE_GROUP7);
+        WorldMapDeactivateSpriteGroup(WORLD_MAP_SPRITE_GROUP10);
         break;
     case 3:
         pActor->command = 0;
         pActor->state = 3;
-        WorldMapDeactivateSpriteGroup(7);
-        WorldMapDeactivateSpriteGroup(8);
-        WorldMapDeactivateSpriteGroup(9);
+        WorldMapDeactivateSpriteGroup(WORLD_MAP_SPRITE_GROUP7);
+        WorldMapDeactivateSpriteGroup(WORLD_MAP_SPRITE_GROUP8);
+        WorldMapDeactivateSpriteGroup(WORLD_MAP_SPRITE_GROUP9);
         break;
     case 4:
         pActor->command = 0;
         pActor->state = 4;
-        WorldMapDeactivateSpriteGroup(5);
-        WorldMapDeactivateSpriteGroup(6);
-        WorldMapDeactivateSpriteGroup(7);
-        WorldMapDeactivateSpriteGroup(10);
-        WorldMapDeactivateSpriteGroup(11);
-        WorldMapDeactivateSpriteGroup(12);
+        WorldMapDeactivateSpriteGroup(WORLD_MAP_SPRITE_GROUP5);
+        WorldMapDeactivateSpriteGroup(WORLD_MAP_SPRITE_GROUP6);
+        WorldMapDeactivateSpriteGroup(WORLD_MAP_SPRITE_GROUP7);
+        WorldMapDeactivateSpriteGroup(WORLD_MAP_SPRITE_GROUP10);
+        WorldMapDeactivateSpriteGroup(WORLD_MAP_SPRITE_GROUP11);
+        WorldMapDeactivateSpriteGroup(WORLD_MAP_SPRITE_GROUP12);
         break;
     }
     switch (pActor->state) {
     case 0:
         break;
     case 1:
-        pActor->y = WorldMapApproachValue(pActor->y, 0xFFE80000, -0x400);
+        pActor->y = WorldMapApproachValue(pActor->y, WORLD_MAP_ACTOR_TARGET_Y, WORLD_MAP_ACTOR_STEP_Y);
         *(s16 *)(pScratch + 0xA0) = pActor->x >> 12;
         *(s16 *)(pScratch + 0xA4) = pActor->z >> 12;
         *(s16 *)(pScratch + 0xA2) = pActor->y >> 12;
-        WorldMapInitSpriteGroupSprites(3, (SVECTOR *)(pScratch + 0xA0), 0);
-        WorldMapInitSpriteGroupSprites(5, (SVECTOR *)(pScratch + 0xA0), 0);
-        WorldMapInitSpriteGroupSprites(6, (SVECTOR *)(pScratch + 0xA0), 0);
-        WorldMapInitSpriteGroupSprites(7, (SVECTOR *)(pScratch + 0xA0), 0);
-        WorldMapInitSpriteGroupSprites(10, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP3, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP5, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP6, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP7, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP10, (SVECTOR *)(pScratch + 0xA0), 0);
         break;
     case 2:
-        pActor->y = WorldMapApproachValue(pActor->y, 0xFFE80000, -0x400);
+        pActor->y = WorldMapApproachValue(pActor->y, WORLD_MAP_ACTOR_TARGET_Y, WORLD_MAP_ACTOR_STEP_Y);
         *(s16 *)(pScratch + 0xA0) = pActor->x >> 12;
         *(s16 *)(pScratch + 0xA4) = pActor->z >> 12;
         *(s16 *)(pScratch + 0xA2) = pActor->y >> 12;
-        WorldMapInitSpriteGroupSprites(7, (SVECTOR *)(pScratch + 0xA0), 0);
-        WorldMapInitSpriteGroupSprites(8, (SVECTOR *)(pScratch + 0xA0), 0);
-        WorldMapInitSpriteGroupSprites(9, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP7, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP8, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP9, (SVECTOR *)(pScratch + 0xA0), 0);
         break;
     case 3:
-        pActor->y = WorldMapApproachValue(pActor->y, 0xFFE80000, -0x400);
+        pActor->y = WorldMapApproachValue(pActor->y, WORLD_MAP_ACTOR_TARGET_Y, WORLD_MAP_ACTOR_STEP_Y);
         *(s16 *)(pScratch + 0xA0) = pActor->x >> 12;
         *(s16 *)(pScratch + 0xA4) = pActor->z >> 12;
         *(s16 *)(pScratch + 0xA2) = pActor->y >> 12;
-        WorldMapInitSpriteGroupSprites(5, (SVECTOR *)(pScratch + 0xA0), 0);
-        WorldMapInitSpriteGroupSprites(6, (SVECTOR *)(pScratch + 0xA0), 0);
-        WorldMapInitSpriteGroupSprites(7, (SVECTOR *)(pScratch + 0xA0), 0);
-        WorldMapInitSpriteGroupSprites(10, (SVECTOR *)(pScratch + 0xA0), 0);
-        WorldMapInitSpriteGroupSprites(11, (SVECTOR *)(pScratch + 0xA0), 0);
-        WorldMapInitSpriteGroupSprites(12, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP5, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP6, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP7, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP10, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP11, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP12, (SVECTOR *)(pScratch + 0xA0), 0);
         break;
     case 4:
-        pActor->y = WorldMapApproachValue(pActor->y, 0xFFE80000, -0x400);
+        pActor->y = WorldMapApproachValue(pActor->y, WORLD_MAP_ACTOR_TARGET_Y, WORLD_MAP_ACTOR_STEP_Y);
         *(s16 *)(pScratch + 0xA0) = pActor->x >> 12;
         *(s16 *)(pScratch + 0xA4) = pActor->z >> 12;
         *(s16 *)(pScratch + 0xA2) = pActor->y >> 12;
-        WorldMapInitSpriteGroupSprites(13, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP13, (SVECTOR *)(pScratch + 0xA0), 0);
         *(s16 *)(pScratch + 0xA2) = 0;
-        WorldMapInitSpriteGroupSprites(14, (SVECTOR *)(pScratch + 0xA0), 0);
+        WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP14, (SVECTOR *)(pScratch + 0xA0), 0);
         break;
     }
     x = pActor->x >> 12;
@@ -552,7 +573,7 @@ void WorldMapInitSpriteSets(void) {
     g_GfxOTDepthShift = 2;
     g_WorldMapStepTriangleIndex = WORLD_MAP_STEP_NONE;
     g_WorldMapStepSpriteSet = WORLD_MAP_STEP_NONE;
-    g_WorldMapGroups[4].hidden = 1;
+    g_WorldMapGroups[WORLD_MAP_SPRITE_GROUP4].hidden = 1;
 }
 
 void WorldMapFreeSpriteSets(void) {
