@@ -1474,7 +1474,34 @@ extern u8 g_WorldMapQuadPrims[];
 // spelling: cdk puts WorldMapInitGfxEnv at 65.09, WorldMapFreeAreaResources 95.10,
 // WorldMapDecompressMapTables 97.53, func_800737EC 82.37, and cannot compile misc1.c as it stands
 // (mixed declarations elsewhere in the file, cc1 exit 33).
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800736DC);
+// ROUND 740 (redo lane): un-parked and re-measured this body from scratch - 26.13%, 424 bytes
+// against retail's 272, 106 insns against 68, as in rounds 399/412/426/551/596/636/660/678/699/720.
+// Three measurements this round, all negative, all recorded so nobody re-runs them:
+// (1) BLOCK BOUNDARY (the round-599 'def in another block keeps the la' handle): an empty
+// do-while-0 between 'p = &D_8009D198;' and the first store is BYTE-IDENTICAL - 26.13 / 424 / 106.
+// gcc deletes the barrier in this straight-line body, and retail has no branch that could put the
+// definition in a real earlier block, so the 599 route needs a function with control flow, not this one.
+// (2) STRUCT-TYPED BASE, cc1_probe on four spellings: 'extern QuadPrimTable g;' with '&g.unk0[4]'
+// (nonzero addend, the round-442 survival shape), '&g_QuadTable[0].unk4', and a WorldMapQuadPrim*
+// element pointer (both p->unk4 and raw (u8*)p + NN stores). All four fold EVERY displacement to
+// 'sym+const' (sw $2,g_WorldMapQuadPrims+4 / +39 / +76 / +280): with several constant displacements
+// of one base in one block, the addend does not block the fold, so this is round 552's ceiling and
+// not round 442's survival.
+// (3) gcc-2.8.1-psx (decompals/old-gcc 0.17, sha256 f6f6e883...e1be0, unzipped to
+// tools/gcc-2.8.1-psx, then removed again) is now measured instead of assumed: 90.34% on this body
+// - the SAME number and shape as cdk 2.7.2 (base kept, 0xFFF5E0 competing for $v0). The unit
+// screened under it is not a 2.8.1 unit by a wide margin (WorldMapModeInitNop 100.00;
+// WorldMapUpdateFrameWithSlotProjection 97.15, WorldMapDecompressMapTables 95.77,
+// WorldMapFreeAreaResources 92.02, func_800737EC 85.56, WorldMapInitGfxEnv 63.84, the rest 61-97),
+// so 2.8.1 is closed for this overlay and the 90.34 class is what every non-2.7.2 cc1 in reach gives.
+// DECODE (verified against PSY-Q POLY_G4 this round): the region is g_WorldMapQuadPrims
+// (0x8009D194) = FOUR WorldMapQuadPrims of 0x48, each holding two 0x24 POLY_G4 packets
+// (g_WorldMapPrimPacketIndex picks one - func_800737EC). Per packet the stores are the four vertex
+// colour words at +4/+0xC/+0x14/+0x1C (0x00FF7A70, 0x00FFF5E0, 0x00C03745 against vertex RGB),
+// the packet length byte 8 at +3 (top byte of the tag word) and the POLY_G4 code 0x38 at +7 (top
+// byte of the +4 colour word, which is why retail stores that word before fixing +7 with an sb).
+// The body below is in retail store order and is ROUGH by necessity: the region has no C struct for
+// the tag/colour words, so it is u8* plus u32 casts.
 /*
 void func_800736DC(void) {
     u8* p;
@@ -1528,8 +1555,10 @@ void func_800736DC(void) {
     p[0xDB] = 0x38;
     p[0xFB] = 8;
     p[0xFF] = 0x38;
-}
-*/
+}*/
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800736DC);
+
+
 
 
 
