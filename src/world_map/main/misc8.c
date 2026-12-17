@@ -813,6 +813,7 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_8008390C);
 // - a u16 *pShake = &D_8009BD42 assigned between the modulo and the 'shake -= unk7C >> 13' statement (the one tail axis the notes left open): folded straight back to the two-address form, byte-identical object, 83.75 / 197.
 // - JTBL_LAYOUT re-verified from the OBJECT, not from the note: build/src/world_map/main/misc8.c.o .rodata is 0x4C bytes with this function's tables at +0x00 (5 words), +0x18 (6 words), +0x30 (7 words) and a 4-byte zero pad at +0x14; retail (disc 0x98C..0x9D8) has +0x00, +0x14, +0x2C and its zero word at +0x48. The unit's C rodata range starts at file offset 0x98C (config/world_map.yaml main/misc8), which is 4 mod 8, so cc1's SECTION-RELATIVE .align 3 before each table can never place the second one at 4 mod 8. Byte-exact therefore needs that range split at 0x98C..0x9A0 (this function's tables then start 8-aligned at 0x9A0 and chain without padding) - not reachable from this unit's C.
 // measure: tools/scripts/diff_func.sh world_map/main/misc8 func_80083A00
+// ROUND 740 (redo lane): re-measured live, 83.75 percent, 1508 bytes / 377 insns = retail's exact, 197 differing lines. Every note below stands; the two blocks are LAYOUT and sched2, neither reachable from this unit's C. ONE new measurement, do not repeat: residual (b) spelled as a pointer local in case 2 (pScroll = &g_WorldMapScrollX; *pScroll += 0x1700000; *pScroll -= g_WorldMapPlayerPosition[0]) folds back to the direct form in cc1 - build/src/world_map/main/misc8.c.s reads lw $2,g_WorldMapScrollX / sw $2,g_WorldMapScrollX with no lui/addiu base register, byte-identical object, 83.75 / 197. So retail's base-register form (a1/a0/v1/a3) really is unreachable: cse always rewrites (mem (reg)) to (mem (symbol_ref)) when the pointer is a function-scope address. Residual (a) is sched2 too: retail's per-arm li v0,<cameraRot> sits in the slot right after the state store (v0's last use) while this compile places it after the redStep store; a rot local makes it float to the top of the arm in $a1 (83.63), so the slot is the scheduler's, not the source's. UNBLOCK RECIPE (config, not C, and not mine to make): split config/world_map.yaml main/misc8's rodata range at 0x98C..0x9A0 so this function's first table starts 8-aligned and chains at +0x14/+0x2C, and add '- [0x9D4, rodata]' for retail's trailing zero word; without that, even an instruction-exact body shifts 23 rodata bytes and check_bin fails.
 /*
 s32 func_80083A00(s32 arg0) {
     u8 *pScratch = (u8 *)PSX_SCRATCH;
@@ -1010,6 +1011,8 @@ s32 func_80083A00(s32 arg0) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_80083A00);
+
+
 
 
 
