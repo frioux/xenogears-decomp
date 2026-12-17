@@ -1080,13 +1080,37 @@ void BattleInitSpriteRectTable(void) {
 //    (`pSprite = &g_BattleSpriteRects[*g_BattleEntries[idx]];`) is byte-identical to the count-local
 //    form, so the pseudo is not the handle: two pseudos die in the same slot and local-alloc hands
 //    both $v1. Next attempt must move BOTH registers (count->$a0, shade->$t0 in prologue slot 2).
+// ROUND 744 PARK 87.83% / 508 bytes / 127 insns = retail's EXACT size, 46 differing lines, ONE residual (a register).
+//    This supersedes the 96.42% / 504 / 126 body quoted in the pile above. That body reads a HIGHER fuzzy but is one
+//    instruction SHORT of retail's 127, so it can never link, and it carries two residuals; this one is
+//    instruction-complete and carries one. Both numbers were re-measured this round.
+//    WHAT CHANGED, and it closes the count / sprite-base half that every earlier round called a residual: retail's
+//    `lw a0,0(v0)` (the record's sprite index), the rects base in the `lui v1` / `lw v1` temp and `addu s1,v1,v0` now
+//    all come out. The spelling is to REUSE THE PARAMETER for the sprite index - `idx = *g_BattleEntries[idx];`
+//    `pSprite = &g_BattleSpriteRects[idx];` - not a fresh `count` local. local-alloc keeps the redefinition in the
+//    register the old value died in ($a0 held idx), which is the levers.md rule "a caller-saved temp in $a0 is a
+//    redefinition of the variable already there" applied to a LOADED count. A fresh `count` (either
+//    `count = *g_BattleEntries[idx]` or the single-expression base) put the count in $v1 and the base in $s1 instead:
+//    58 -> 46 differing lines at retail's exact 508 / 127.
+//    THE ONE REMAINING RESIDUAL IS shade. Retail loads it into $t0 in prologue slot 2 and keeps $t0 through the body;
+//    ours loads it into $a1 after the `move s0,a1` (the register that move frees) and every downstream hand-out rotates
+//    with it: half $a0 against retail $t0, x0 $a1 against $a0, y0 $v0 in both, the y0<<16 temp $a2 against $a1, grow
+//    $a0 against $a2. Same statements in the same order, same instruction count - global_alloc's hand-out, not a shape.
+//    ALSO MEASURED THIS ROUND, both dead: the local declaration order (byte-identical, as levers.md already predicts)
+//    and dropping the now-unused `count` local (no change, 87.83 on both runs).
+//    THE ONLY HANDLE LEFT: shade's live range has to start before the `move s0,a1` for $a1 to be unavailable when the
+//    register is handed out, and only an entry-block use of shade does that - but every entry-block use tried (the
+//    entry-block `grow = shade + 0x40`, the 504-byte body) loses retail's `addiu t0,t0,-0x40`. Presets were settled in
+//    earlier rounds on Default (2.6.0 87.92, 2.7.2-cdk 80.99, -G0 a tie, all on the old body).
+//    FACTS still true: the if arm is `shade == 0x40` and the else arm grows shade in place; `half = (shade - 0x40) >> 4`
+//    has to be written against the SAME pseudo (the self-referential value-table entry is what keeps the `-0x40`); the
+//    HUD tail (uv words, GetClut, GetTPage, AddPrim) is exact; the frame is 0x20 with s0/s1/ra.
 /*
 void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
     BattleSprite* pSprite;
-    s32 count;
-    s32 color;
     s32 half;
     s32 grow;
+    s32 color;
     s32 n;
     s32 u;
     s32 x0;
@@ -1106,11 +1130,8 @@ void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
     if (idx < 0) {
         idx += n;
     }
-    pSprite = g_BattleSpriteRects;
-    count = *g_BattleEntries[idx];
-    grow = shade + 0x40;
-    pSprite = &pSprite[count];
-    color = grow;
+    idx = *g_BattleEntries[idx];
+    pSprite = &g_BattleSpriteRects[idx];
     if (shade == 0x40) {
         setlen(pPkt, 9);
         pPkt->code = 0x2D;
@@ -1119,9 +1140,10 @@ void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
         *(u_long*)&pPkt->x2 = x | (0x70 << 16);
         *(u_long*)&pPkt->x3 = (x + 0x3C) | (0x70 << 16);
     } else {
+        shade = shade + 0x40;
         setlen(pPkt, 9);
-        *(u_long*)&pPkt->r0 = color | (color << 8) | (color << 16) | 0x2C000000;
-        half = (color - 0x40) >> 4;
+        *(u_long*)&pPkt->r0 = shade | (shade << 8) | (shade << 16) | 0x2C000000;
+        half = (shade - 0x40) >> 4;
         x0 = x + 4 - half;
         y0 = 0x34 - half;
         grow = half * 2;
@@ -1143,6 +1165,8 @@ void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
     AddPrim(g_BattleRootOrderingTable, pPkt);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007F05C);
+
+
 
 
 
