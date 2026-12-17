@@ -358,6 +358,15 @@ void WorldMapFreeAreaNameString(void) {
 // retail emits really is the source order: cc1 does not reorder these stores, it only hoists each li
 // above the previous group's pair, which is the round-601/643 conclusion from one more direction. Park.
 // Round 700 re-measured live: 98.05% / 480 bytes / 120 insns, 16 differing rows; the only residual is retail's li t0,0x98 sitting ONE instruction above the 0x2BF store (ours sits one below, in v1), which rotates 0x98/0x128 through v1/v0. Store order, tail struct copy and every other row are retail's. See the note above for the 7 statement orders, chained assignments, constant locals and presets already measured; do not redo them.
+// Round 742 re-measured live at 98.05% / 480 / 120 / 16 rows and closed the two axes the notes above never
+// measured: (a) the one-iteration `do { } while (0);` BARRIER (levers.md round 583/564) between the 0x2C store
+// and the 0x70 pair is 93.00% / 480 / 120 / 22 rows - it cannot help, because the residual wants a li EARLIER
+// (before the 0x2BF store) and a block boundary only lets an li sink; (b) both 0x98 stores written before the
+// 0x2BF store (a permutation no note lists) is 91.42% / 480 / 120 / 26 rows. cc1's own stream for the shipped
+// body (build/src/world_map/main/misc13.c.s) confirms the mechanism: it emits `li 44 / sb 2BF / li 112 / li 152
+// / sh 2C2 / sh 2CA / li 296 ...` where retail has `li 44 / li 152 / sb 2BF / li 112 / li 296 / sh 2C2 / sh 2CA`,
+// i.e. retail hoisted EVERY li above the previous group's stores, which is why its 112 and 296 overlap and take
+// v0/v1 while ours reuse v0 throughout. Park at 98.05.
 /*
 s32 func_80092DF8(void) {
     extern u16 g_WorldMapMode4AreaNamePanelFlags[] __asm__("g_WorldMapAreaNamePanelFlags");
