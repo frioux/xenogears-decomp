@@ -1128,6 +1128,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023B84);
 // RESIDUALS left, in size order. (a) the flags join of the 0xA8 block is mirrored but instruction-identical: retail or v0,v0,v1 / sll v1,v0,0x1e / or a0,a0,v1, this body or v1,v1,v0 / sll v0,v1,0x1e / or a0,a0,v0. (b) the tail block emits the 0x3C read-modify-write chain before the 0x40 chain where retail emits 0x40 first, and retail hoists BOTH tail word loads and the g_GfxWorkListCapacity lhu to the block head (lw a0,64 / lw v1,60 / lui+lhu a1) while this body loads the 0x40 word and the lhu late. (c) one schedule slot: retail fills the load-delay after lw v0,116(t1) with lui a2,0xfff8; the body has li a0,-7937 there and the lui two instructions later.
 // MEASURED DEAD this round, all at 700 / 175 unless noted: the commuted join for (a), flags = ((tpl & 3) << 2) | (tplA8 >> 30), is 86.47% / 704 bytes / 176 insns / 177 rows - it rotates the whole function, so operand order is not the lever for (a); the two tail words named into u32 locals and stored afterwards (cc1 folds both back, 90.97, same 52 rows); the typed view g_SpriteFlags0x3C(pSpriteData).flags for the 0x3C RMW (90.97, same 52 rows, costs the a1/v0 mask hand-out - raw cast kept).
 // The body still carries the pAnimFile = pSpriteData->pVramData round-trip (load-bearing for retail s1) and the raw (*(u32*)((u8*)pSpriteData + 0x3C)) casts, so it is ROUGH.
+// ROUND 741 re-measure after un-park: 91.93% / 700 bytes / 175 insns (retail's exact .size and count: linkable), 52 differing rows - no drift from the R721 body. Measured this round, all at 700 / 175 and every one of them 52 rows: the two tail RMW statements swapped in source order (byte-identical, sched decides, as R721 predicted for the twin); both tail words named into u32 locals read before the four zero stores (cc1 folds them back, 90.97); the capacity read hoisted into a u16 local at the block head (90.97, the same fold); the 0xA8/0xAC flags join as an in-place two-statement chain in retail's commuted operand order ((ac&3)<<2 first, then |= a8>>30) - which IS retail's in-place or v0,v0,v1 - but it rotates the block and reads 86.47 / 704 / 176 / 177 rows, so (a) is a genuine tie: retail's in-place or and retail's ((a8>>30)|...) operand order are mutually exclusive from source, exactly as R721 concluded. REMAINING residual unchanged: (a) the flags join mirror (6 rows), (b) the tail block's load/register schema (44 rows: retail hoists BOTH tail words and the capacity lhu to the block head with 0xFFFE1FFF in v0 and -4 created late at its use, this body materialises -4 at the head which is one register too many for the 0x40 load to hoist), (c) one load-delay slot (lui a2,0xfff8 vs li a0,-7937). Below the 99% permuter gate; four earlier lanes plus this one have not moved it.
 /*
 AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 jointTaskSize) {
     u8* pAnimationOffsets;
@@ -1195,12 +1196,6 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
     return pAnimTask;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023FD8);
-
-
-
-
-
-
 
 
 
