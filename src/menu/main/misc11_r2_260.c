@@ -36,6 +36,16 @@
 // Cells one row of the menu glyph atlas holds, the length of D_801E9994.
 #define MENU_GLYPH_ATLAS_COLUMN_COUNT 21
 
+// Glyphs one row of the glyph texture MenuBuildGlyphTexture renders into holds: a
+// glyph's column in it is its index modulo this, its row the quotient.
+#define MENU_GLYPH_TEXTURE_COLUMN_COUNT 16
+
+// Shift-JIS code range MenuGetGlyphKromAddress sorts a glyph's first byte by: below
+// the single-byte minimum there is no glyph, and the two-byte lead bytes start at
+// the double-byte minimum.
+#define MENU_GLYPH_SJIS_SINGLE_BYTE_MIN 0x20
+#define MENU_GLYPH_SJIS_DOUBLE_BYTE_MIN 0x80
+
 // Cell position in the menu glyph atlas: 21 cells per row, the row's y in
 // D_801E99E8.
 typedef struct {
@@ -178,7 +188,7 @@ void MenuInitializeGlyphQuadPrims(void) {
 
     for (i = 0, pCellX = D_801E9994, pCellY = D_801E99E8;
          i < (s32)ARRAY_COUNT(g_Menu->pCellPrimBlocks); i++) {
-        for (j = 0; j < 2; j++) {
+        for (j = 0; j < MENU_RENDER_CONTEXT_COUNT; j++) {
             offsetTmp = (i * 2 + j) * 0x28;
             offset = offsetTmp;
             MenuInitializePolyFt4((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer));
@@ -196,14 +206,14 @@ void MenuInitializeGlyphQuadPrims(void) {
             ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->x3 =
                 pCellX[col].coord + row * 8 + 0xC;
             ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->y3 = pCellY[row].coord + 0x10;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->u0 = (i % 0x10) * 0x10;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->v0 = (i / 0x10) * 0x10 - 0x20;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->u1 = (i % 0x10) * 0x10 + 0xC;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->v1 = (i / 0x10) * 0x10 - 0x20;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->u2 = (i % 0x10) * 0x10;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->v2 = (i / 0x10) * 0x10 - 0x11;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->u3 = (i % 0x10) * 0x10 + 0xC;
-            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->v3 = (i / 0x10) * 0x10 - 0x11;
+            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->u0 = (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10;
+            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->v0 = (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x20;
+            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->u1 = (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 + 0xC;
+            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->v1 = (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x20;
+            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->u2 = (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10;
+            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->v2 = (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x11;
+            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->u3 = (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 + 0xC;
+            ((POLY_FT4*)(offset + (u32)g_Menu->pPrimBuffer))->v3 = (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x10 - 0x11;
             ((POLY_FT4*)((u8*)g_Menu->pPrimBuffer + offset))->tpage = GetTPage(0, 0, 0x140, 0x80);
             ((POLY_FT4*)((u8*)g_Menu->pPrimBuffer + offset))->clut = GetClut(0, 0x1C0);
         }
@@ -552,8 +562,8 @@ s32 MenuGetGlyphKromAddress(u8* p) {
     hi = p[0];
     lo = p[1];
     g_MenuGlyphIsDoubleByte = TRUE;
-    if (hi < 0x80) {
-        if (hi >= 0x20) {
+    if (hi < MENU_GLYPH_SJIS_DOUBLE_BYTE_MIN) {
+        if (hi >= MENU_GLYPH_SJIS_SINGLE_BYTE_MIN) {
             lo = *(u8*)&g_MenuGlyphSjisTable[hi];
             hi = g_MenuGlyphSjisTable[hi] >> 8;
             g_MenuGlyphIsDoubleByte = FALSE;
@@ -603,8 +613,8 @@ void MenuBuildGlyphTexture(s32 index) {
             MenuCompressGlyphRows(pBits);
             for (row = 0; row < MENU_GLYPH_ROW_COUNT; row++) {
                 for (col = 0; col < MENU_GLYPH_COMPRESSED_ROW_BYTES; col++) {
-                    pTexture[row * 0x40 + col / 4 + (i % 0x10) * 4 +
-                             (i / 0x10) * 0x400] |=
+                    pTexture[row * 0x40 + col / 4 + (i % MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 4 +
+                             (i / MENU_GLYPH_TEXTURE_COLUMN_COUNT) * 0x400] |=
                         pBits[row * MENU_GLYPH_ROW_BYTES + col] << ((col % 4) * 4);
                 }
             }
