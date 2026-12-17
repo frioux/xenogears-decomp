@@ -1973,7 +1973,8 @@ void FieldScriptSetCameraRotation(void) {
 // not a source-visible order); (2) pModel takes $a0 where retail has $a1 (a block-local
 // pseudo's local-alloc pick, 'lw a1,0(v0)' vs 'lw a0,0(v0)' and the two addu that use it).
 // Measured dead this round: the same do-while barrier on the post-if 'pData++;' (byte-identical
-// 98.30), on both loop 'pData += 2;' (87.83 / 744 bytes).
+// 98.30), on both loop 'pData += 2;' (87.83 / 744 bytes), and dropping the ctx local (indexing
+// pPrimitiveBuffers with g_FieldCurRenderContextIndex twice, cse folds it) (byte-identical 98.75).
 /*
 void func_8008B5D4(void) {
     FieldActorModelData* pModel;
