@@ -644,12 +644,25 @@ extern u32 func_80026FE8(s32 count, s32 level, u16 *pDst, u16 *pSrc, u16 *pSrc2)
 // The barrier lever (do-while re-ranks a caller-saved block) is neutral here: loop
 // A's rect fields and both base pointers are single-block locals already, so the
 // block boundary has nothing to re-rank. Parking as allocator-closed.
+// ROUND 744: the two-variable split is NOT needed - a SINGLE `s16 frame` assigned
+// the callback's s32 return (`frame = pArg->pInterpolate(...)`, `pArg->prevFrame =
+// frame;`, every return `return frame;`) is BYTE-IDENTICAL to the u16-level body
+// (92.69 / 1028 / 257 / 62 rows), including retail's `sh s2,0x18(s0)` store, so the
+// wide value has no source reality either; the parked body below is that simpler
+// form. Cluster 1 is consequently not a variable-identity question at all: the
+// `sll` reads the just-returned `$v0` under every spelling (single s16 frame,
+// two-variable, cast, assignment-expression).
+// Also measured this round on loop A (neither is a lead): pointer-chain spelling
+// (`pDst = pDstBase + (dstRect.y + y) * pSource->rect28.w + dstRect.x + x;` with a
+// `*pDst = *pSrc;` store) is 92.58 / 1028 / 62 rows, same size, worse; and naming
+// the two row products first (`dstRow = (dstRect.y + y) * pSource->rect28.w * 2;`
+// before the base chains, address = `dstRow + dstAddr`) is BYTE-IDENTICAL to the
+// park - the row mults are tree temporaries, so their statement position is free.
 /*
 s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
     BattleMisc22Image *pSource;
     BattleMisc22Rect srcRect;
     BattleMisc22Rect dstRect;
-    u16 level;
     s16 frame;
     s16 pixelCount;
     s32 y;
@@ -664,15 +677,14 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
     }
 
     pArg->angle += pArg->angleStep * (arg1 + 1);
-    level = pArg->pInterpolate(pArg->angle, pArg->divisor, pArg->offset);
-    frame = level;
+    frame = pArg->pInterpolate(pArg->angle, pArg->divisor, pArg->offset);
     if (frame < 0) {
         BattleFreeImageEntry(pArg);
         return frame;
     }
 
     if (frame != pArg->prevFrame) {
-        pArg->prevFrame = level;
+        pArg->prevFrame = frame;
 
         switch (pArg->mode) {
         case 0:
@@ -698,10 +710,10 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
 
         pSource = pArg->pSource;
         if (pSource == 0) {
-            return (s16)level;
+            return frame;
         }
         if (pSource->isLoaded == 0) {
-            return (s16)level;
+            return frame;
         }
 
         // Clip the copy to the overlap of the two regions
@@ -752,7 +764,7 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
             }
         }
     }
-    return (s16)level;
+    return frame;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3E98);
 
