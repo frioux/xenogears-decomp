@@ -20,6 +20,14 @@
 #define MENU_RES_TEXTURES 2
 #define MENU_RES_TEXTURE_TABLE 3
 #define MENU_RES_STRING_BANK 4
+// The menu's SEDS sound bank: its index in the ARCHIVE_DIR_MENUS directory, sized and read
+// by LoadResources and handed to SoundAddSedsEntry
+#define MENU_ARCHIVE_SEDS_ENTRY 5
+// Windows 0 and 1 are allocated by the menu setup, so InitializeWindow allocates only from
+// this index up
+#define MENU_PREALLOCATED_WINDOW_COUNT 2
+// Entries in g_MemberChangeMenuStatLabelGlyphIndexes: the "LV", "HP/" and "MP/" glyphs
+#define MENU_STAT_LABEL_GLYPH_COUNT 9
 
 // Bit masks
 extern u_short g_MemberChangeMenuCharacterBitMasks[];
@@ -197,8 +205,8 @@ void MemberChangeMenuLoadResources(void) {
 
     if (g_MenuDebugEnabled) {
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0x2);
-        g_MenuSedsFile = HeapAlloc(ArchiveDecodeAlignedSize(0x5), 0);
-        ArchiveReadFileToBuffer(0x5, g_MenuSedsFile, 0, 0x80);
+        g_MenuSedsFile = HeapAlloc(ArchiveDecodeAlignedSize(MENU_ARCHIVE_SEDS_ENTRY), 0);
+        ArchiveReadFileToBuffer(MENU_ARCHIVE_SEDS_ENTRY, g_MenuSedsFile, 0, 0x80);
         ArchiveCdDataSync(0);
         ArchiveSetIndex(ARCHIVE_DIR_MENUS, 0x0);
         SoundAddSedsEntry(g_MenuSedsFile);
@@ -269,7 +277,7 @@ void MemberChangeMenuInitializeMenuStringPolys(MenuString* pString, int index, s
     POLY_FT4* pPoly;
     u32 attr  = attributes;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         pPoly = &pString->polys[i];
         var_s1 = 0;
 
@@ -421,7 +429,7 @@ void MemberChangeMenuInitializeBackground(void) {
 
     MemberChangeMenuResetSelectionCursor();
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         // Unknown effect, seems to be unused
         MemberChangeMenuSetPolyGradientColor(&g_Menu->pCursorPrims->polyG4s[i], 128, 128, 0);
         SetSemiTrans(&g_Menu->pCursorPrims->polyG4s[i], 1);
@@ -489,7 +497,7 @@ void MemberChangeMenuInitializeWindowGraphics(unsigned char index) {
     g_Menu->pManager->isWindowOpening[index] = 0;
 
     // Window background
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         SetPolyG4(&pWindow->polysBackground[i]);
         setRGB0(&pWindow->polysBackground[i], 104, 104, 104);
         setRGB1(&pWindow->polysBackground[i], 104, 104, 104);
@@ -633,8 +641,8 @@ void MemberChangeMenuInitializeWindowBorderCorners(unsigned char index, u_short 
         -16, 16
     );
 
-    for (i = 0; i < 4; i++) {
-        MemberChangeMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderCorners[i * 2 + g_Menu->renderContext]);
+    for (i = 0; i < MENU_WINDOW_BORDER_CORNER_COUNT; i++) {
+        MemberChangeMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderCorners[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext]);
     }
 }
 
@@ -654,7 +662,7 @@ void MemberChangeMenuSetWindowBorderTop(unsigned char index, u_short x, u_short 
         7, 148
     );
     setUV4(
-        &pWindow->polysWindowBorderTop[2 + g_Menu->renderContext],
+        &pWindow->polysWindowBorderTop[MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext],
         0, 132,
         7, 132,
         0, 148,
@@ -681,7 +689,7 @@ void MemberChangeMenuSetWindowBorderTop(unsigned char index, u_short x, u_short 
     );
 
     for (i = 0; i < 2; i++) {
-        MemberChangeMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderTop[i * 2 + g_Menu->renderContext]);
+        MemberChangeMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderTop[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext]);
     }
 }
 
@@ -701,32 +709,32 @@ void MemberChangeMenuSetWindowBorderBottom(u_char index, u_short x, u_short y, u
     );
 
     setUV4(
-        &pWindow->polysWindowBorderBottom[2 + g_Menu->renderContext],
+        &pWindow->polysWindowBorderBottom[MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext],
         8, 132,
         15, 132,
         8, 148,
         15, 148
     );
 
-    innerWidth = width - 16;
+    innerWidth = width - (MENU_WINDOW_BORDER_SIZE * 2);
     width = innerWidth / 2;
-    height = y + height - 8;
+    height = y + height - MENU_WINDOW_BORDER_SIZE;
 
     MemberChangeMenuSetVertices(
         pWindow->vertsWindowBorderBottom1,
-        x + 8,
+        x + MENU_WINDOW_BORDER_SIZE,
         height,
-        width, 16
+        width, MENU_WINDOW_BORDER_SIZE * 2
     );
     MemberChangeMenuSetVertices(
         pWindow->vertsWindowBorderBottom2,
-        x + 8 + width,
+        x + MENU_WINDOW_BORDER_SIZE + width,
         height,
-        width, 16
+        width, MENU_WINDOW_BORDER_SIZE * 2
     );
 
     for (i = 0; i < 2; i++) {
-        MemberChangeMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderBottom[i * 2 + g_Menu->renderContext]);
+        MemberChangeMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderBottom[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext]);
     }
 }
 
@@ -747,29 +755,29 @@ void MemberChangeMenuSetWindowBorderLeft(u_char index, u_short x, u_short y, u_s
     );
 
     setUV4(
-        &pWindow->polysWindowBorderLeft[2 + g_Menu->renderContext],
+        &pWindow->polysWindowBorderLeft[MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext],
         16, 132,
         32, 132,
         16, 139,
         32, 139
     );
 
-    innerHeight = height - 16;
+    innerHeight = height - (MENU_WINDOW_BORDER_SIZE * 2);
     halfInnerHeight = innerHeight / 2;
 
     MemberChangeMenuSetVertices(
         pWindow->vertsWindowBorderLeft1,
-        x - 8, y + 8,
-        16, halfInnerHeight
+        x - MENU_WINDOW_BORDER_SIZE, y + MENU_WINDOW_BORDER_SIZE,
+        MENU_WINDOW_BORDER_SIZE * 2, halfInnerHeight
     );
     MemberChangeMenuSetVertices(
         pWindow->vertsWindowBorderLeft2,
-        x - 8, y + 8 + halfInnerHeight,
-        16, halfInnerHeight
+        x - MENU_WINDOW_BORDER_SIZE, y + MENU_WINDOW_BORDER_SIZE + halfInnerHeight,
+        MENU_WINDOW_BORDER_SIZE * 2, halfInnerHeight
     );
 
     for (i = 0; i < 2; i++) {
-        MemberChangeMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderLeft[i * 2 + g_Menu->renderContext]);
+        MemberChangeMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderLeft[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext]);
     }
 }
 
@@ -790,30 +798,30 @@ void MemberChangeMenuSetWindowBorderRight(u_char index, u_short x, u_short y, u_
     );
 
     setUV4(
-        &pWindow->polysWindowBorderRight[2 + g_Menu->renderContext],
+        &pWindow->polysWindowBorderRight[MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext],
         16, 140,
         32, 140,
         16, 147,
         32, 147
     );
 
-    width = x + width - 8;
-    innerHeight = height - 16;
+    width = x + width - MENU_WINDOW_BORDER_SIZE;
+    innerHeight = height - (MENU_WINDOW_BORDER_SIZE * 2);
     halfInnerHeight = innerHeight / 2;
 
     MemberChangeMenuSetVertices(
         pWindow->vertsWindowBorderRight1,
-        width, y + 8,
-        16, halfInnerHeight
+        width, y + MENU_WINDOW_BORDER_SIZE,
+        MENU_WINDOW_BORDER_SIZE * 2, halfInnerHeight
     );
     MemberChangeMenuSetVertices(
         pWindow->vertsWindowBorderRight2,
-        width, y + 8 + halfInnerHeight,
-        16, halfInnerHeight
+        width, y + MENU_WINDOW_BORDER_SIZE + halfInnerHeight,
+        MENU_WINDOW_BORDER_SIZE * 2, halfInnerHeight
     );
 
     for (i = 0; i < 2; i++) {
-        MemberChangeMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderRight[i * 2 + g_Menu->renderContext]);
+        MemberChangeMenuSetWindowBorderPrimitive(&pWindow->polysWindowBorderRight[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext]);
     }
 }
 
@@ -848,7 +856,7 @@ void MemberChangeMenuFreeWindow(u_char index) {
 void MemberChangeMenuInitializeWindow(u_char windowIndex, u_short x, u_short y, u_short width, u_short height, u_char shouldInitializeHandle, u8 arg6, int zIndex, u_char hasScrollBar) {
     MenuWindowParameters* pWindowParams;
 
-    if (windowIndex >= 2) {
+    if (windowIndex >= MENU_PREALLOCATED_WINDOW_COUNT) {
         g_Menu->windows[windowIndex] = HeapAlloc(sizeof(MenuWindow), 0);
         bzero(g_Menu->windows[windowIndex], sizeof(MenuWindow));
         g_Menu->windowParameters[windowIndex] = HeapAlloc(sizeof(MenuWindowParameters), 0);
@@ -926,7 +934,7 @@ void MemberChangeMenuDrawCursors(void) {
             if (g_Menu->pCursors->shouldRender[i]) {
                 if (g_Menu->pCursors->shouldUpdatePosition[i]) {
                     setXY4(
-                        &g_Menu->pCursors->polysCursor[i * 2 + g_Menu->pCursors->renderContexts[i]],
+                        &g_Menu->pCursors->polysCursor[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->pCursors->renderContexts[i]],
                         g_MemberChangeMenuPointerCursorBoxX[g_MemberChangeMenuPointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 8,
                         g_MemberChangeMenuPointerCursorBoxY[g_MemberChangeMenuPointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] - 6,
                         g_MemberChangeMenuPointerCursorBoxX[g_MemberChangeMenuPointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 24,
@@ -940,7 +948,7 @@ void MemberChangeMenuDrawCursors(void) {
 
                 AddPrim(
                     &g_Menu->pGfxEnv->ot[4],
-                    &g_Menu->pCursors->polysCursor[i * 2 + g_Menu->pCursors->renderContexts[i]]
+                    &g_Menu->pCursors->polysCursor[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->pCursors->renderContexts[i]]
                 );
             }
         }
@@ -1018,42 +1026,42 @@ void MemberChangeMenuRenderCharacter(MenuCharacter* pCharacter, u_char isBenched
         for (i = 0; i < pCharacter->descriptionStringsLength; i++) {
             AddPrim(
                 &g_Menu->pGfxEnv->ot[4],
-                &pCharacter->polysDescriptionStrings[i * 2 + pCharacter->renderContext]
+                &pCharacter->polysDescriptionStrings[i * MENU_RENDER_CONTEXT_COUNT + pCharacter->renderContext]
             );
         }
 
         for (i = 0; i < pCharacter->levelStringLength; i++) {
             AddPrim(
                 &g_Menu->pGfxEnv->ot[4],
-                &pCharacter->polysLevelString[i * 2 + pCharacter->renderContext]
+                &pCharacter->polysLevelString[i * MENU_RENDER_CONTEXT_COUNT + pCharacter->renderContext]
             );
         }
 
         for (i = 0; i < pCharacter->hpStringLength; i++) {
             AddPrim(
                 &g_Menu->pGfxEnv->ot[4],
-                &pCharacter->polysHpString[i * 2 + pCharacter->renderContext]
+                &pCharacter->polysHpString[i * MENU_RENDER_CONTEXT_COUNT + pCharacter->renderContext]
             );
         }
 
         for (i = 0; i < pCharacter->maxHpStringLength; i++) {
             AddPrim(
                 &g_Menu->pGfxEnv->ot[4],
-                &pCharacter->polysMaxHpString[i * 2 + pCharacter->renderContext]
+                &pCharacter->polysMaxHpString[i * MENU_RENDER_CONTEXT_COUNT + pCharacter->renderContext]
             );
         }
 
         for (i = 0; i < pCharacter->mpStringLength; i++) {
             AddPrim(
                 &g_Menu->pGfxEnv->ot[4],
-                &pCharacter->polysMpString[i * 2 + pCharacter->renderContext]
+                &pCharacter->polysMpString[i * MENU_RENDER_CONTEXT_COUNT + pCharacter->renderContext]
             );
         }
 
         for (i = 0; i < pCharacter->maxMpStringLength; i++) {
             AddPrim(
                 &g_Menu->pGfxEnv->ot[4],
-                &pCharacter->polysMaxMpString[i * 2 + pCharacter->renderContext]
+                &pCharacter->polysMaxMpString[i * MENU_RENDER_CONTEXT_COUNT + pCharacter->renderContext]
             );
         }
 
@@ -1061,7 +1069,7 @@ void MemberChangeMenuRenderCharacter(MenuCharacter* pCharacter, u_char isBenched
             for (i = 0; i < pCharacter->polys2D0PrimCount; i++) {
                 AddPrim(
                     &g_Menu->pGfxEnv->ot[4],
-                    &pCharacter->polys2D0[i * 2 + pCharacter->renderContext]
+                    &pCharacter->polys2D0[i * MENU_RENDER_CONTEXT_COUNT + pCharacter->renderContext]
                 );
             }
         }
@@ -1117,16 +1125,16 @@ void MemberChangeMenuRenderTopWindowBorder(int index) {
         &pWindow->vertsWindowBorderTop2[1],
         &pWindow->vertsWindowBorderTop2[2],
         &pWindow->vertsWindowBorderTop2[3],
-        (long*) &pWindow->polysWindowBorderTop[2 + pWindow->renderContext].x0,
-        (long*) &pWindow->polysWindowBorderTop[2 + pWindow->renderContext].x1,
-        (long*) &pWindow->polysWindowBorderTop[2 + pWindow->renderContext].x2,
-        (long*) &pWindow->polysWindowBorderTop[2 + pWindow->renderContext].x3,
+        (long*) &pWindow->polysWindowBorderTop[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x0,
+        (long*) &pWindow->polysWindowBorderTop[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x1,
+        (long*) &pWindow->polysWindowBorderTop[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x2,
+        (long*) &pWindow->polysWindowBorderTop[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x3,
         &interpolated,
         &flag
     );
     AddPrim(
         &g_Menu->pGfxEnv->ot[pWindow->zIndex],
-        &pWindow->polysWindowBorderTop[2 + pWindow->renderContext]
+        &pWindow->polysWindowBorderTop[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext]
     );
 }
 
@@ -1159,16 +1167,16 @@ void MemberChangeMenuRenderBottomWindowBorder(int index) {
         &pWindow->vertsWindowBorderBottom2[1],
         &pWindow->vertsWindowBorderBottom2[2],
         &pWindow->vertsWindowBorderBottom2[3],
-        (long*) &pWindow->polysWindowBorderBottom[2 + pWindow->renderContext].x0,
-        (long*) &pWindow->polysWindowBorderBottom[2 + pWindow->renderContext].x1,
-        (long*) &pWindow->polysWindowBorderBottom[2 + pWindow->renderContext].x2,
-        (long*) &pWindow->polysWindowBorderBottom[2 + pWindow->renderContext].x3,
+        (long*) &pWindow->polysWindowBorderBottom[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x0,
+        (long*) &pWindow->polysWindowBorderBottom[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x1,
+        (long*) &pWindow->polysWindowBorderBottom[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x2,
+        (long*) &pWindow->polysWindowBorderBottom[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x3,
         &interpolated,
         &flag
     );
     AddPrim(
         &g_Menu->pGfxEnv->ot[pWindow->zIndex],
-        &pWindow->polysWindowBorderBottom[2 + pWindow->renderContext]
+        &pWindow->polysWindowBorderBottom[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext]
     );
 }
 
@@ -1201,16 +1209,16 @@ void MemberChangeMenuRenderLeftWindowBorder(int index) {
         &pWindow->vertsWindowBorderLeft2[1],
         &pWindow->vertsWindowBorderLeft2[2],
         &pWindow->vertsWindowBorderLeft2[3],
-        (long*) &pWindow->polysWindowBorderLeft[2 + pWindow->renderContext].x0,
-        (long*) &pWindow->polysWindowBorderLeft[2 + pWindow->renderContext].x1,
-        (long*) &pWindow->polysWindowBorderLeft[2 + pWindow->renderContext].x2,
-        (long*) &pWindow->polysWindowBorderLeft[2 + pWindow->renderContext].x3,
+        (long*) &pWindow->polysWindowBorderLeft[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x0,
+        (long*) &pWindow->polysWindowBorderLeft[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x1,
+        (long*) &pWindow->polysWindowBorderLeft[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x2,
+        (long*) &pWindow->polysWindowBorderLeft[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x3,
         &interpolated,
         &flag
     );
     AddPrim(
         &g_Menu->pGfxEnv->ot[pWindow->zIndex],
-        &pWindow->polysWindowBorderLeft[2 + pWindow->renderContext]
+        &pWindow->polysWindowBorderLeft[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext]
     );
 }
 
@@ -1243,16 +1251,16 @@ void MemberChangeMenuRenderRightWindowBorder(int index) {
         &pWindow->vertsWindowBorderRight2[1],
         &pWindow->vertsWindowBorderRight2[2],
         &pWindow->vertsWindowBorderRight2[3],
-        (long*) &pWindow->polysWindowBorderRight[2 + pWindow->renderContext].x0,
-        (long*) &pWindow->polysWindowBorderRight[2 + pWindow->renderContext].x1,
-        (long*) &pWindow->polysWindowBorderRight[2 + pWindow->renderContext].x2,
-        (long*) &pWindow->polysWindowBorderRight[2 + pWindow->renderContext].x3,
+        (long*) &pWindow->polysWindowBorderRight[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x0,
+        (long*) &pWindow->polysWindowBorderRight[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x1,
+        (long*) &pWindow->polysWindowBorderRight[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x2,
+        (long*) &pWindow->polysWindowBorderRight[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x3,
         &interpolated,
         &flag
     );
     AddPrim(
         &g_Menu->pGfxEnv->ot[pWindow->zIndex],
-        &pWindow->polysWindowBorderRight[2 + pWindow->renderContext]
+        &pWindow->polysWindowBorderRight[MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext]
     );
 }
 
@@ -1294,17 +1302,17 @@ void MemberChangeMenuRenderWindowBorderCorners(int index) {
 
     pWindow = g_Menu->windows[index];
 
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < MENU_WINDOW_BORDER_CORNER_COUNT; i++) {
         // Project vertices to x0/y0 coordinates of the polygon
         RotTransPers4(
             &pWindow->vertsWindowBorderCorners[i * 4],
             &pWindow->vertsWindowBorderCorners[i * 4 + 1],
             &pWindow->vertsWindowBorderCorners[i * 4 + 2],
             &pWindow->vertsWindowBorderCorners[i * 4 + 3],
-            (long*) &pWindow->polysWindowBorderCorners[i * 2 + pWindow->renderContext].x0,
-            (long*) &pWindow->polysWindowBorderCorners[i * 2 + pWindow->renderContext].x1,
-            (long*) &pWindow->polysWindowBorderCorners[i * 2 + pWindow->renderContext].x2,
-            (long*) &pWindow->polysWindowBorderCorners[i * 2 + pWindow->renderContext].x3,
+            (long*) &pWindow->polysWindowBorderCorners[i * MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x0,
+            (long*) &pWindow->polysWindowBorderCorners[i * MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x1,
+            (long*) &pWindow->polysWindowBorderCorners[i * MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x2,
+            (long*) &pWindow->polysWindowBorderCorners[i * MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x3,
             &interpolated,
             &flag
         );
@@ -1312,7 +1320,7 @@ void MemberChangeMenuRenderWindowBorderCorners(int index) {
         // Queue polygon for rendering
         AddPrim(
             &g_Menu->pGfxEnv->ot[pWindow->zIndex],
-            &pWindow->polysWindowBorderCorners[i * 2 + pWindow->renderContext]
+            &pWindow->polysWindowBorderCorners[i * MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext]
         );
     }
 }
@@ -1332,16 +1340,16 @@ void MemberChangeMenuRenderScrollBar(int index) {
             &pWindow->vertsScrollBarEnds[i * 4 + 1],
             &pWindow->vertsScrollBarEnds[i * 4 + 2],
             &pWindow->vertsScrollBarEnds[i * 4 + 3],
-            &pWindow->polysScrollBarEnds[i * 2 + pWindow->renderContext].x0,
-            &pWindow->polysScrollBarEnds[i * 2 + pWindow->renderContext].x1,
-            &pWindow->polysScrollBarEnds[i * 2 + pWindow->renderContext].x2,
-            &pWindow->polysScrollBarEnds[i * 2 + pWindow->renderContext].x3,
+            &pWindow->polysScrollBarEnds[i * MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x0,
+            &pWindow->polysScrollBarEnds[i * MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x1,
+            &pWindow->polysScrollBarEnds[i * MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x2,
+            &pWindow->polysScrollBarEnds[i * MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext].x3,
             &interpolated,
             &flag
         );
         AddPrim(
             &g_Menu->pGfxEnv->ot[pWindow->zIndex],
-            &pWindow->polysScrollBarEnds[i * 2 + pWindow->renderContext]
+            &pWindow->polysScrollBarEnds[i * MENU_RENDER_CONTEXT_COUNT + pWindow->renderContext]
         );
     }
 
@@ -1674,7 +1682,7 @@ void MemberChangeMenuBuildCharacterLabelsAndPortrait(MenuCharacter* pCharacter, 
 
     // LV, HP/, MP/ strings
     pCharacter->descriptionStringsLength = 0;
-    for (i = 0; i < 9; i++) {
+    for (i = 0; i < MENU_STAT_LABEL_GLYPH_COUNT; i++) {
         if (g_MemberChangeMenuStatLabelGlyphIndexes[i] != MENU_RESOURCE_NONE) {
             pCharacter->descriptionStringsLength += func_8002675C(
                 g_Menu->resources, g_MemberChangeMenuStatLabelGlyphIndexes[i],
@@ -1762,8 +1770,8 @@ void MemberChangeMenuSetCharacterLevelStrings(MenuCharacter* pCharacter, u_char 
     }
 
     for (i = 0; i < pCharacter->polys5F0PrimCount; i++) {
-        SetShadeTex(&pCharacter->polys5F0[i * 2 + g_Menu->renderContext], 0);
-        setRGB0(&pCharacter->polys5F0[i * 2 + g_Menu->renderContext], 0, 128, 0);
+        SetShadeTex(&pCharacter->polys5F0[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext], 0);
+        setRGB0(&pCharacter->polys5F0[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->renderContext], 0, 128, 0);
     }
 }
 
