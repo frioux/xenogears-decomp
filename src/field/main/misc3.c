@@ -214,6 +214,26 @@ extern s16 D_800AFB08;
 //     only quantity that can hold it is the const itself, which the compiler cannot keep. Same conclusion as
 //     round 638, now measured from the pseudo-birth side. Not the permuter (round 479: PERMUTER_NONE) and not
 //     a preset (round 471 screen).
+// Round 742: NEW BEST 98.57% / 672 bytes / 168 insns (retail's exact size; was 98.45 / 668 / 167).
+// The 4 missing bytes and 16 of the 18 rows came from fixing where the skip sits: read the last colour as
+// `D_800AFB00 = (u_short)pData[0] << 3;` (NO bump, like the FB04/FB06/FB08 trio below it), put a
+// do{}while(0) barrier around THAT ONE STATEMENT, and write the merged skip as `pData += 2;` AFTER the call.
+// That leaves retail's nop in the FB00 `lhu` delay slot (nothing left to fill it) and hands the merged
+// `addiu s0,s0,4` to the jal slot, which is exactly retail's layout; every instruction in the light-2 tail
+// is now retail's except one register.
+// RESIDUAL (18 rows, all one cause): retail's `li a0,0x2` sits at the light-2 region head, so $a0 is held
+// across the two FieldLight copies and their third value loads into $a2/$a3; ours rematerialises the
+// constant in the jal slot, $a0 is free there and the copies take $a0/$a2.
+// Measured this round, all worse, closing the axis from both sides:
+// (i) NO barrier at all -> 95.24 / 668: the const DOES reach the region head and $a0/$a1 are reserved
+//     (copies v1/a2/a3/t0), but the copies then hoist ABOVE the FB00 sll/sh and $v0 still holds the lhu
+//     value, so their 4th value takes $t0;
+// (ii) copies written BEFORE the FB00 statement -> 89.88 / 672: sched2 leaves them there;
+// (iii) `func_80030A30(2, &pLights[2])` instead of the pLight2 local -> 97.52 / 676: the address is
+//     re-formed as `lui $at,%hi(g_Scene)` at the use, so pLight2 must stay a local.
+// So the barrier pins the copies and blocks the const, and only a whole block lets the const reach the head
+// and moves the copies: the two are still exclusive. Not the permuter (98.57 < 99, and round 479 was
+// PERMUTER_NONE), not a preset (round 471).
 /*
 void func_8006FDEC(s16* pData) {
     FieldLight* pLights;
@@ -260,14 +280,13 @@ void func_8006FDEC(s16* pData) {
     pData++;
     D_800AFAFC = (u_short)*pData++ << 3;
     D_800AFAFE = (u_short)*pData++ << 3;
-    D_800AFB00 = (u_short)*pData++ << 3;
-    pData++;
-
     do {
-        pLights[1] = pLights[0];
-        pLights[2] = pLights[0];
+        D_800AFB00 = (u_short)pData[0] << 3;
     } while (0);
+    pLights[1] = pLights[0];
+    pLights[2] = pLights[0];
     func_80030A30(2, pLight2);
+    pData += 2;
 
     do {
         color = (u_short)pData[0] << 4;
@@ -291,6 +310,8 @@ void func_8006FDEC(s16* pData) {
     SetTransMatrix(&g_Scene.worldToScreenMatrix);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc3", func_8006FDEC);
+
+
 
 
 
