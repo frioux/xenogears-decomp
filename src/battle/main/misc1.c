@@ -742,6 +742,7 @@ typedef struct {
 // lever.py's a-height-constant-that-holds-aN (round 655, this function) and
 // c-a-base-first-addu-off-a-pointer-global (round 664) both say park, and the typed, pointer-local
 // and addu-order spellings in the notes above are already measured dead. PARK.
+// ROUND 747 (redo lane) re-measured the round-687/727 body: 95.01% / 1744 B / 436 insns / 123 differing lines vs retail 1756 / 439, and measured the one untried spelling of the height constant - two u16 locals (yTop = 8, yBottom = 0x20) declared at the else block head and used by each pair of y stores: WORSE, 94.22% / 1752 B / 438 insns / 133 lines, because the two block-live locals steal a register from the origin index instead of taking $a1 - reverted. So every spelling of A/B/C is now measured dead exactly as round 655 read it: the residual is one local-alloc contest between the 8 constant (2 refs, $a1 in retail) and the actor lbu (2 refs, $v0 in retail), and this body's plot hands the load the lower register, which in turn leaves three load-delay nops unfilled (436 vs 439) and rotates every downstream register. D (the 0xB target loop's addu operand order) is the separate allocator tie rounds 664/687 closed. PARK.
 /*
 void func_80071B94(u8 arg0) {
     u8 *pClear;
@@ -869,6 +870,8 @@ void func_80071B94(u8 arg0) {
     g_BattleCountdownsEnabled = 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80071B94);
+
+
 
 
 
