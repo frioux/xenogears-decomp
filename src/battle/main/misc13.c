@@ -568,6 +568,27 @@ extern s32 BattleUpdateFrame(void);
 //   EXCEPTION). Every arm is now instruction-identical to retail's.
 //   Everything in the round-685/694/705/722 notes stands except their 'the reload cannot be had' and 'the selector
 //   is a reorg fact' claims, which the two edits above falsify.
+// PARKED 94.96% (1196 bytes / 299 insns = retail's exact size and count). Round 740 redo: un-parked and re-measured
+//   the round-731 body (94.96 / 1196 / 299, live number, every arm instruction-identical to retail); the whole
+//   residual is the callee-saved MIRROR of the two loop values - retail i=$s2 and the row walker $s3, this body
+//   the other way round (so its prologue save order, every ($sN) operand and the latch increment order differ),
+//   plus ~40 relocation-name rows (jtbl_80070250 vs .rodata, g_BattleSlotEntriesBase+K vs D_800CCD36/38/C4/EC/
+//   F0/08 - zero bytes, SECOND EXCEPTION).
+//   MEASURED THE TIE this round instead of estimating it: cc1 -da -dl -dg -dumpbase dump of the unit (the
+//   unit's own $gcc/$cc_flags out of build.ninja) gives ';; 26 regs to allocate: ... 681 74 680 688 682 78
+//   83' with '681 in 18' and '74 in 19' - the row walker and i are ADJACENT ranks (20 and 21 of 26), i.e. a
+//   near tie a spelling can still move, and the walker sits above i only because of the extra reference the
+//   case-10 volatile read adds to it: without that read the mirror is retail's own (round 722's 92.69 / 1192 /
+//   298 body). So the remaining job is to buy the reload WITHOUT a walker ref, not to find another spelling of
+//   the reload.
+//   Newly measured dead on this body: the case-10 store's row read spelled through the rows base instead of the
+//   walker, '*(volatile u16 *)((u8 *)pRows + ofs + i * 2)' = 92.92% / 1228 bytes / 307 insns (the address costs
+//   3 insns and the walker keeps its rank). Argued, not yet measured: a 'volatile u16 *pVol = &pRow[i];' copy
+//   in the arm should leave the walker's ref count unchanged (one use for the address plus two for pVol's
+//   loads), so it is not the spelling to try first.
+//   Everything in the round-685/694/705/722/731 notes stands (arm order 0/5/7/8, 2, 1/9, 3, 10, 11; 'continue'
+//   for 1/9/3/default; the 0x8000 RMW through the g_BattleSlotFlag8000Mask asm-label array; not a preset
+//   question: 2.6.0 89.34 and it breaks the unit's matched functions, cdk 58.11).
 /*
 void func_80085618(u8 arg0) {
     s32 i;
@@ -682,6 +703,8 @@ void func_80085618(u8 arg0) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
+
+
 
 
 
