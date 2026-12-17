@@ -479,9 +479,8 @@ typedef struct {
 
 // One 0x28-byte row of the per-actor action tables the battle work block holds
 // at +0x1058 (0x5F0 bytes per actor) and +0x2228 (0x690 bytes per actor). The
-// row currently in use is pointed to by g_BattleCurrentRow. Only the fields read by
-// src/battle/main/misc18 are named; +0x14 is read as a byte and +0x27 as an s8
-// by other units.
+// row currently in use is pointed to by g_BattleCurrentRow. The fields the battle
+// units read by name are the ones named here; +0x14 is read as a byte and +0x27 as an s8.
 typedef struct {
     /* 0x00 */ u16 flags;
     /* 0x02 */ u16 unk02;
@@ -491,11 +490,12 @@ typedef struct {
     /* 0x0C */ u8 unk0C[0x4];
     /* 0x10 */ u8 weaponSlotFlags; // which weapon slots the row needs a gear part for (character 4, the one with four guns): bit 0x80 extraWeaponIds[0], 0x10 and 0x20 extraWeaponIds[3]
     /* 0x11 */ u8 power; // multiplies the target's stat to give the action's amount
-    /* 0x12 */ u8 unk12[0x2];
+    /* 0x12 */ u8 unk12;
+    /* 0x13 */ u8 budgetCost; // what selecting or running the row costs: BattleTrySpendSlotActionBudget and misc11's queued-command handler compare it with the slot's command gauge (D_800CCD1C + 0x1C) and subtract it, misc17 draws it as the row's number, and func_80097D5C doubles or halves it for every row of both tables
     /* 0x14 */ u8 chanceBonus; // added to the acting slot's percent before the rand() % 100 roll
     /* 0x15 */ u8 evadeModifier; // read as s8, added to the defender's evade in the hit-chance roll
     /* 0x16 */ u8 opcode; // selects the handler from the D_800C34DC table
-    /* 0x17 */ u8 unk17;
+    /* 0x17 */ u8 comboCost; // what the row costs in the 7-cell combo menu: func_8008C81C reads it per command and subtracts it from g_BattleSlotDisplayValue[slot] when the command is picked
     /* 0x18 */ u8 chanceSource; // which field the condition chance is read from
     /* 0x19 */ u8 pad19;
     /* 0x1A */ u8 amountSource; // which stat the condition amount is scaled from
