@@ -521,6 +521,20 @@ s32 GfxProjectQuadBanks(Temp2RenderBlock* pBlock, SVECTOR* pFrom, SVECTOR* pTo,
 // insns (0.92), 10th, `86 in 6`. So the remaining lever is one that keeps width's 16 refs AND
 // separates the load's HI def from width's home - the two halves cannot be had together in this
 // body, since width only outranks height for $a0 while the load's def IS width.
+// ROUND 748 lane: re-measured live at 95.87% / 1092 bytes / 273 insns (retail 1096 / 274), 97
+// differing rows, so the round 727 body stands. MEASURED DEAD THIS LANE (do not repeat):
+// - `quotient = (u16)pBlock->unk328; width = quotient - col;` reusing the dead prologue s32
+//   allocno so no new pseudo is born: 95.69 / 1092 / 273 at 113 rows. The load keeps its own
+//   register ($v1) but width drops to $a2, so it is the limit16 cell with more ties.
+// - a fresh `s32 limit` local (the u16 limit16 cell retyped): 95.78 / 1092 / 273 at 105 rows -
+//   byte-for-byte the same shape as limit16, load in its own register, width in $a2.
+// - splitting the prologue modulo into its own s32 `texMod` local so it is a separate allocno
+//   from the loop's texColumn DOES buy retail's `lh v1,820(s1)` prologue home (the row becomes
+//   common context), but the extra allocno re-lays the whole hand-out: 90.04 / 1084 / 271 at
+//   131 rows, two instructions short, and the loop's `lhu 820` moves to $a0. So the prologue
+//   `lh t1,820` row is NOT a missing-pseudo problem; it is downstream of the same allocation.
+// The count residual is unchanged: one missing `move a0,v0` in the clamp arm.
+// PARKED 95.87% / 1092 bytes / 273 insns against retail's 1096 / 274 (round 748 lane re-measure; rounding: the round 727 best body, nothing newer).
 /*
 void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
                    u_long* pOT, s32 bank) {
@@ -611,6 +625,8 @@ void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_r1", func_800278F8);
+
+
 
 
 
