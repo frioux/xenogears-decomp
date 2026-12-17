@@ -778,15 +778,16 @@ void BattleSetTextColor(s32 arg) {
 //    mirrored li placement the round-662 note predicts; arms INVERTED (`if (arg == 0)` with the literal arm as the
 //    then block) = 14.53 / 128 / 32, branch polarity and both blocks swap; `(u8)white` for the blue store = 96.88 /
 //    124 / 31, cse folds the cast back to the SI constant.
-/*
 void func_8007EE68(s32 arg) {
     s32 white = 0xFF;
 
     if (arg != 0) {
         s32 channelMask;
+        u_short blue;
 
         channelMask = *(volatile s32*)&g_SpuChannelMask;
-        g_BattleTextBlue = white;
+        blue = 0xFF;
+        g_BattleTextBlue = blue;
         g_BattleTextRed = white - channelMask * 20;
         g_BattleTextGreen = white - g_SpuChannelMask * 20;
     } else {
@@ -794,8 +795,8 @@ void func_8007EE68(s32 arg) {
         g_BattleTextGreen = white;
         g_BattleTextBlue = white;
     }
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EE68);
+}
+
 
 
 
