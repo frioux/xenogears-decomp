@@ -413,6 +413,11 @@ void BattleActorFaceTarget(BattleSpriteState *pActor) {
 // - permuter: 1073 iterations, base=296 best=296, PERMUTER_NONE.
 // - both-do-while (this body) stays the ceiling; preset confirmed again
 //   (XenoBattleTailCdk0).
+// Round 742: re-measured 98.03 / 600 / 150 (30 rows, unchanged) and scored the
+// plain 2.7.2 toolchain on it (tools/scripts/try_flags.sh --gcc gcc-2.7.2-psx,
+// -G0 carried from the preset): 98.0, i.e. the two negu source operands are not
+// a compiler-version question either. Parked again; the levers entry says do not
+// re-brief.
 /*
 void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
     SVECTOR rot;
@@ -492,6 +497,8 @@ void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
     pSprite->step.z = out.vz << 7;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc28", func_800B65B0);
+
+
 
 
 
