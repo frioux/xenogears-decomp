@@ -147,6 +147,13 @@ extern void* g_GfxCurWorkBufferEnd;
 // floor_log2(refs)*refs/live over the globals (86 pData 4*28/29, 96 3.0, 97 0.857, 87 pPrim 0.8,
 // 101 0.72, ... 82 0.017), so the hand-out is arithmetic; this block-local pair is decided before
 // global_alloc runs and only the x0-in-place source moves it. Park here.
+// Round 743 (redo lane) re-measured this body live from a full unpark: 91.88% / 552 bytes /
+// 138 insns = retail's exact size and instruction count, the same 40 differing lines (the x0/v
+// pair, the texPageX raw temp in $v1 vs retail's in-place $s1, and the beqz slot taking
+// 'li 4' where retail takes 'sw zero,20(sp)'). ONE new shape: the prim stores written per
+// vertex (x0,v0,x1,v1,x2,v2,x3,v3) instead of retail's emitted order (x0,v0,v1,x1,x2,x3,v2,v3)
+// - byte-identical in size, instruction count and score, so the store order really is sched2's
+// output and not a source input. Nothing else new; the wall stands as round 732 named it.
 /*
 void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* ot) {
     MenuResourceDirentTextureMetadata* pDirent;
