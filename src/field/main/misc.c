@@ -920,6 +920,18 @@ void FieldScriptInitializeParticleSystemByActorIndex(void) {
 //     split in this tail adds a load-hazard nop, so it is +8 bytes and can never link.
 //   - the 'pCurActor = g_FieldScriptVMCurActor;' assignment hoisted above the rect[2] store (retail's
 //     emitted order): BYTE-IDENTICAL to the body below, 87.90 - the actor's birth position is not the tie.
+// Round 744: re-measured 87.90% / 280 bytes / 70 insns = retail's exact size, 46 differing lines. One new
+// spelling measured and reverted: the round-662 in-place split of the first 12C RMW
+// ('flags = ((u_int*)pCurActor)[0x4B] & 0xF003FFFF; flags |= type << 24; ((u_int*)pCurActor)[0x4B] = flags;')
+// is 87.76% / 280 / 70 with 48 lines - the extra ref does NOT lift the merged qty above the actor, because
+// the two ranges overlap in a1 so local-alloc must give one of them a2 anyway; the emitted code shows the
+// hand-out IS mask->a0, actor->a1, flags->a2, and the split only moves the 'and' result into flags' a2.
+// So the refs/floor_log2 axis of that lever is dead here. The wall restated as arithmetic: the actor is live
+// from its load to the last 'lhu 204', so whatever register it takes is denied to the tail's 0xFFFCFFFF and
+// 0x10000; retail gives it a2 and leaves a1 free from the SpriteAllocClutRect call to 'lui a1,0xfffc', i.e.
+// retail's own RTL held an a1 qty across part of the actor's range that its instruction stream does not
+// contain (the round-553 'allocno that does not survive to the final code' class). Do not re-spell the tail
+// before the actor's register moves.
 /*
 void func_800888A4(void) {
     SpriteData* pSpriteData;
@@ -942,10 +954,8 @@ void func_800888A4(void) {
     pCurActor->flags130 = (flags & ~0x1FF) | (value & 0x1FF);
     pCurActor->flags12C_0x10 = 1;
     pCurActor->scriptInstructionPointer += 5;
-}
-*/
+}*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800888A4);
-
 
 
 
