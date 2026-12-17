@@ -2313,6 +2313,17 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBA4C);
 // local-alloc ties the result through the commutative constraint, so no parenthesisation flips it
 // (the embedded-assignment spellings are store-address levers only). Not re-tried: the sentinel
 // local spellings measured dead in rounds 663, 669 and 699.
+// ROUND 740: un-parked and re-measured honestly -- 90.71% / 2348 bytes / 587 insns vs retail's
+// 2376 / 594, so the number above is not stale. Tried the lever-533 shape that closes this in
+// gcc 2.7.2 (lever a-constant-assigned-inside-the-loop-hoists-into-the-preheader): `u_char none;`
+// plus `none = MENU_SLOT_NONE;` as the loop body's FIRST statement (a real movable inside the loop,
+// which is also where retail's preheader `ori $fp,$zero,0xFF` sits) with its single use at the
+// FARTHEST site from the def (`previousCardSlotCounts[1] = none;`, retail 0x71FC) and the other five
+// sites left as literals. Measured 90.85% / 2344 bytes / 586 insns -- a percentage point up but 4
+// bytes further from retail's 2376, and the object still holds THIRTEEN fresh `li $5/$7,0xff` inside
+// func_801CBD90 and no callee-saved home, so cse substitutes the const into uses in blocks far beyond
+// its def and no movable reaches loop.c at all. That closes the last spelling of this residual for
+// 2.6.0; the honest body (five literals + one local read) is kept, not the 90.85 hack.
 /*
 u_char func_801CBD90(u_char a0) {
     char newPath[0x40];
