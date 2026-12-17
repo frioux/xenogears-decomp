@@ -1186,14 +1186,16 @@ void BattleFreeWorkBuffer(void *pMem) {
 // $a0 to these same two globals. Closed - do not give this pair another lane.
 // Round 723: the un-parked body below measures 94.29% / 28 bytes / 7 insns (retail's exact size,
 // 12 differing lines) - the residual is only which temp takes each $v1/$t1 store.
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
-
+// Round 745: un-parked, first output read whole (no COMPILE FAILED), re-measured 94.29% / 28 bytes / 7 insns = retail 28 / 7; the only residual is the temp NAME at both loads and both stores (retail $t0/$t1, ours $v0/$v1), every instruction, symbol and displacement identical. Same body and number as rounds 557-723, and the region is the retail author's hand-written dump code (func_8008BB3C after it carries splat's Handwritten marker and dumps $sp/$a0 to these same two globals). Below 99%, so per the lane rules no permuter run (two earlier NONE) and no check_bin.
 /*
 void func_8008BB00(Misc14Entry *pDst) {
     pDst->unk0 = g_BattleDebugSavedSp;
     pDst->color = g_BattleDebugSavedArg;
-}
-*/
+}*/
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
+
+
+
 
 
 
