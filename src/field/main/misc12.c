@@ -103,6 +103,7 @@ extern s32 g_FieldPartyActorSlots[];
 // 1080th byte therefore exists ONLY in the cur-first order, and the placement of the two symbol
 // loads inside that block is sched2's, not the source's: leave this parked.
 // ROUND 659 (redo lane) re-measured the barrier body LIVE: 98.11% / 1080 / 270, same six-row case-2 residual. Three more spellings byte-identical or worse: target-first operand order re-confirmed 97.20 / 1084 (a second nop after the sunk cur load), the FIELD_ACTORS() non-volatile lvalue at the case-2 table access byte-identical 98.11, and an incomplete-array asm-label alias for the cur global (extern ActorData* g_FieldScriptVMCurActorSlot[] __asm__("g_FieldScriptVMCurActor"); read as [0]->solidRange) byte-identical 98.11 - the cur pointer's pseudo still lands after lw s0, so the buy is cc1's expand order, not the declaration.
+// ROUND 742 (redo lane) re-measured the barrier body LIVE: 98.11% / 1080 / 270, same six-row case-2 residual. Two more spellings measured: target-first operand order with a barrier on BOTH sides of the pTargetActor statement is 97.20 / 1084 (identical to the single barrier - the second barrier is free), and in that target-first shape cc1 puts the target lhu in v1 (retail v0) and needs a nop after the sunk cur load, so retail's 1080 bytes exist only in the cur-first order. Nothing left; parked again.
 /*
 int func_80099AC0(int arg0) {
     FieldActor* pFieldActor;
@@ -207,6 +208,8 @@ int func_80099AC0(int arg0) {
     return -1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc12", func_80099AC0);
+
+
 
 void FieldScriptVMWriteCurCharacterID(void) {
     FieldScriptMemoryWriteU16(SCRIPT_IMM_ARG(1), g_FieldScriptVMCurActor->characterId);
