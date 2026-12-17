@@ -484,6 +484,22 @@ int WorldMapInitActorScrollScale(int idx) {
 // naming a constant does not hoist it (same mechanism as levers.md
 // a-constant-call-argument-cannot-be-given-an-early-live-range). The live body stays at 93.25
 // / 1068 bytes = retail's exact size, committed here as the park.
+// ROUND 746 (lane re-measure, no new best): 93.25% / 1068 bytes / 267 insns, the committed body,
+// the m2c draft and the twin search re-checked. Read with DIFF_FULL=1 the residual is much smaller
+// than the '130 differing lines' count suggests: the entry block, the whole first switch (cases 0-4
+// and 6) and the second switch's cases 0-4 are instruction-exact, and most of the row count is
+// objdiff's naming of the arm labels plus the extra `j` row it prints at each arm boundary. The real
+// residual is four clusters: (a) first switch case 5, retail hoists BOTH lui/ori constant pairs
+// above the arm's `li v0,4` (one basic block for retail) where this body's do-while barrier before
+// the unk58 store makes them a later block, so sched1 can only sink them to their use - the barrier
+// is worth more than the hoist (removing either barrier 93.15 / 91.64, round 695); (b) first switch
+// case 4's pTargetZ is the typed-address form (R_MIPS_HI16 g_WorldMapCameraTarget + addiu 8 against
+// retail's g_WorldMapCameraTargetZ + 0), same link bytes, the SECOND EXCEPTION; (c) second switch
+// case 5, retail holds &g_WorldMapViewRotationY in $a3 across the read and the store while this
+// body's pointer local is folded back to the symbol by cse and re-formed per use (`lui at`), 4
+// instructions either way; (d) the epilogue's jitter[1] store and the D_8009BD4A load trade slots.
+// All four are cse/local-alloc/sched choices given this stream, i.e. levers.md
+// h-sched2-is-on-so-order-is-the-schedulers-not-the-sources.
 /*
 int func_8007ADD4(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
