@@ -146,6 +146,28 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/controller_c", func_80036718);
 // statement-order question either.
 // twin_for.py: no twin (psyq/libc_sprintf's Sprintf is the same program, but it writes
 // a buffer with memmove instead of a controller print hook, so its body does not port).
+// Round 740 named the 5 extra instructions, and they are ONE signature: a `lbu` from
+// pFormat that retail hoists above a store to a fmt slot (and fills the load-delay with
+// that store) this schedule leaves after it with a nop. (1) entry: retail emits
+// `lbu a0,0(s4)` third (0x80036724), before eight saves, and puts `sw s0,288(sp)` in the
+// `beqz` slot; this body saves first, so it pays a nop and `move s5,zero` takes the
+// slot. (2)+(3) the width and the precision digit loops: retail's order is
+// `addu`/`lbu`/`sw ...(sp)`, this body's is `addu`/`sw`/`lbu`/`nop`. (4) the `*`
+// precision fetch: retail `lw v0,-4(s3)` then `lbu a0,0(s4)` then `sw v0,280(sp)` in
+// the `j` slot. (5) the default arm: this body adds `li a0,0x25` before the jal
+// (the cse-known constant rematerialised) where retail calls through a0 as it stands.
+// MEASURED round 740, do not retry: `while ((c = *pFormat) != 0)` with the entry load
+// folded into the condition is BYTE-IDENTICAL (1492 / 373, same diffs); hoisting the
+// digit into a local so the load precedes the store in source order
+// (`nDigit = c - '0'; c = *++pFormat; fmt.width = fmt.width * 10 + nDigit;`, same in the
+// precision loop) gives 88.64% / 1500 bytes.
+// PRESET screened round 740: gcc 2.6.0 gives 93.37 for this function AND drops the
+// already-matched ControllerMergeStates to 85.15, so the unit cannot switch; cdk does not
+// compile the unit at all. The preset is not the answer here.
+// LEAD for the next body: all 5 residuals are the same question -- what lets this cc1
+// hoist a `char*` load above a store to a fmt stack slot. The one spelling not tried is a
+// fmt home the compiler can see p cannot reach; note that `p = &work[0x100]` sits exactly
+// at &fmt, so the original source itself makes them alias.
 /*
 #define CONTROLLER_PRINT_WORK_SIZE 0x100
 
