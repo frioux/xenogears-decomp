@@ -539,6 +539,21 @@ s32 WorldMapSetActorParams(s32 arg0) {
     return 1;
 }
 
+// ROUND 743 re-measured the body live (96.48%, 244 bytes / 61 insns = retail's exact,
+// same 8 rows) and closed two more spelling axes, both BYTE-IDENTICAL (do not repeat):
+// - the 0x960000's assignment moved off the Z-position line to just above the
+//   do-block (so the constant is born after all three position stores, its live
+//   range 55..126 -> ~70..126): identical object, 96.48 - local_alloc's hand-out
+//   for qty 77 does not depend on where in the entry block it is born.
+// - the 0x5C store spelled as the TYPED field pActor->redStep instead of
+//   *(s32 *)(p + 0x5C): identical object, 96.48. (The typed spelling was reported
+//   as load-bearing at 77.97 only when ALL FOUR shifted stores were retyped; a
+//   single typed store is free, so the park keeps the raw spelling the note
+//   measured.)
+// Nothing else was left open: residual 1 needs an occupant of $a0 overlapping qty
+// 77's range that retail's own instruction stream does not contain, and round 723
+// priced that axis at 90.15 (rows wrong). The tie stands at 96.48.
+// measure: tools/scripts/diff_func.sh world_map/main/misc8 func_8008390C
 /*
 s32 func_8008390C(s32 arg0) {
     WorldMapActor *pActor = &g_WorldMapSlots[arg0];
@@ -585,6 +600,8 @@ s32 func_8008390C(s32 arg0) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_8008390C);
+
+
 
 
 
