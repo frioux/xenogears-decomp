@@ -995,6 +995,16 @@ s32 BattleRunQueuedSlotCommands(u8 arg0) {
 // rotation the note above already names (retail spends its ninth value on the hoisted reload of the spilled
 // arg0 in s5 and pays %hi/%lo for the cost table per iteration, this body folds 0x118 into the symbol as
 // la s4,D_800CDE6F and reloads arg0 into a caller-saved v0). 
+// BEST 87.10% (1200 bytes = retail size, 278 differing lines; was 86.30 / 282).
+// Round 744: nested the case-4 else arm  if (cmdIdx[cursor] != NONE) { pCost = &cmdCost[cursor]; if (remaining >= *pCost) }
+// instead of one ANDed test with pCost assigned above it: retail forms the cost address in the fall-through of the
+// cmdIdx compare (beq v0,s1 / addiu v0,sp,0x30 / addu a2,v0,v1 / lbu), and an ANDed condition makes gcc form it
+// before the test, which costs 2 instructions at the top of the arm. 86.30 -> 87.10 at retail's exact size, the arm
+// now instruction-for-instruction retail except its register names. Measured and rejected the same round: cmdCost[cursor]
+// written three times with no pointer local = 88.30% / 1204 bytes / 293 differing lines - objdiff likes it but gcc hoists
+// sp+0x30 into $s0 (a ninth callee-saved value) and duplicates the result=2 tail, so it is +4 bytes and cannot link.
+// Residual unchanged from the notes below (callee-saved rotation: retail s5 = the hoisted reload of spilled arg0 and
+// s4 = the 0x118 cost biv formed through $at, this body s7 = the pCond base and s4 = la D_800CDE6F).
 /*
 u8 func_8008C81C(u8 arg0) {
     u8 cmdIdx[8];
@@ -1012,8 +1022,8 @@ u8 func_8008C81C(u8 arg0) {
     s32 result;
     s32 i;
     s32 k;
-    u8 *pCost;
     u8 *pCell;
+    u8 *pCost;
 
     result = 0;
     cursor = 0;
@@ -1088,14 +1098,16 @@ u8 func_8008C81C(u8 arg0) {
                     result = 2;
                 }
             } else if (picked != BATTLE_COMBO_STEP_MAX) {
-                pCost = &cmdCost[cursor];
-                if (cmdIdx[cursor] != BATTLE_COMMAND_NONE && remaining >= *pCost) {
-                    g_BattleCommandQueue->unk2C4[picked] = cmdIdx[cursor];
-                    D_800C3DE0[picked] = cursor;
-                    backup[picked] = *pCost;
-                    picked++;
-                    dirty = 1;
-                    remaining -= *pCost;
+                if (cmdIdx[cursor] != BATTLE_COMMAND_NONE) {
+                    pCost = &cmdCost[cursor];
+                    if (remaining >= *pCost) {
+                        g_BattleCommandQueue->unk2C4[picked] = cmdIdx[cursor];
+                        D_800C3DE0[picked] = cursor;
+                        backup[picked] = *pCost;
+                        picked++;
+                        dirty = 1;
+                        remaining -= *pCost;
+                    }
                 }
             }
             break;
@@ -1131,6 +1143,8 @@ u8 func_8008C81C(u8 arg0) {
     return result - 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc15", func_8008C81C);
+
+
 
 
 
