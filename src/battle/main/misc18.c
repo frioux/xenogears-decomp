@@ -438,6 +438,32 @@ void BattleSetSlotConditionActionValue(void) {
 // STILL CLOSED: everything in the earlier notes below (9 permuter runs NONE, block barriers, case order, widths).
 // NEXT IDEA for whoever lands here: with elemDef/elem2 now one variable, re-run the permuter from THIS body - the allocno
 // landscape is different from the one the nine earlier runs explored.
+// BEST 93.79% / 912 bytes (retail 0x390) / 227 vs 227 insns / 68 differing lines, XenoBattle260.
+// ROUND 744: NEW BEST (was 93.21). Two permuter finds from the round-724 body, hand-ported, both REAL:
+//   (1) mask = hitB; if (mask)   in the second 'if (elemAtk & elemDef)' block -> 93.47, and
+//   (2) mask = weak; if (mask)   in the first one                            -> 93.79.
+//   A dead copy of the flag into the u16 mask before its test deletes both 'andi v0,tN,0xff' (retail has plain
+//   'move v0,t6' / 'move v0,t0'), i.e. it makes weak/hitB HImode-shaped at the test. mask is overwritten later
+//   by 'mask = elemDef << 8', so the copies are harmless.
+// THIRD permuter find, measured but NOT usable: 'flagBit = 2; if (m & flagBit)' in the bitAtk!=0 arm (an SI
+// temporary instead of the literal 2). It buys the m home (retail m in v1, ours was a0) and reads 95.52% /
+// 83 lines, but the body is 228 insns / 916 bytes -- retail is 227 / 0x390, so it can never link. int vs
+// unsigned int is identical; u16 flagBit is BYTE-IDENTICAL to this body (no change at all). The extra insn is
+// region 1's 'andi v0,t1,0xff' (see below): with the SI temp gcc also stops cross-jumping the else arm's
+// failing path onto the shared 'and v0,t1,t2' and duplicates it (retail does duplicate it too -- 26B60 delay
+// slot + 26B68 join -- so flagBit's arm region is instruction-exact; the +1 is region 1 alone).
+// NEXT IDEA for whoever lands here: body = this one + flagBit (95.52, everything but region 1 exact) MINUS one
+// instruction. Killing region 1's extra andi (below) would give 227 insns with retail's m home too.
+// REMAINING RESIDUAL (3 regions):
+// 1. 'andi v0,t1,0xff' after 'move t1,v1' (elemAtk = pair, QI truncation). Retail emits 'and v0,t1,v1' with the
+//    raw elemAtk and truncates elemAtk only for the '== 0' test and the switch. Measured this round: elemAtk u16
+//    with '& 0xFF' at the ==0 test and at the switch 90.12 / 932 / 232 (whole allocation rotates -- elemAtk is
+//    QI, do not widen it); 'if (elemAtk & pair & 0xFF)' and 'elemAtk = (u8)pair' both BYTE-IDENTICAL (no help).
+// 2. m's home is v1 (retail) in the flagBit body, a0 in this one; and the andi/srl/move order in the two arms
+//    differs by one slot.
+// 3. the switch tail: retail 'bne a0,v0' for case 8 with its body inline at 26C10, ours 'beq' (downstream of 2).
+// STILL CLOSED: 9 earlier permuter runs, block barriers, source case order, widths, elem2 live-length axis (all
+// in the notes below). Region 1 is the single instruction that stands between this park and a linkable 95.5+.
 /*
 void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     u8 bitAtk;
@@ -500,7 +526,8 @@ void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
         }
     }
     if (elemAtk & elemDef) {
-        if (weak) {
+        mask = weak;
+        if (mask) {
             mul -= 3;
             if (m & 4) {
                 mul -= 3;
@@ -511,7 +538,8 @@ void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
         }
     }
     if (elemAtk & elemDef) {
-        if (hitB) {
+        mask = hitB;
+        if (mask) {
             mul -= 3;
             if (m & 4) {
                 mul -= 3;
@@ -560,6 +588,8 @@ void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc18", func_80096494);
+
+
 
 
 
