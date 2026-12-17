@@ -701,6 +701,22 @@ void BattleResetActorDrawState(u8 arg0) {
 // Left a stub: 2 instructions over retail's .size, so no spelling of this body can link.
 // Not re-run this round, all measured dead earlier: 2.6.0 (96.34) and cdk (85.02) screens,
 // and the permuter (four runs, best base 245 -> 40).
+// Round 741 re-measured the round-624 body unchanged (98.10% / 2444 bytes / 611 insns), so the
+// note is live. NEW MEASUREMENT - the post-loop tail IS barrier-reachable, and a barrier there is
+// the only shape measured that gets the body to +1 instruction (retail 2436/609):
+//   one EMPTY 'do { } while (0);' between 'panelActive[arg0] = 0;' and 'slot = arg0;' gives
+//   97.84% / 2440 bytes / 610 insns / 226 differing lines. It moves the 'move $16,$3' copy OUT of
+//   the 0x2E3-beqz delay slot (gcc then fills that slot with retail's own instruction,
+//   'sll $5,$16,3', and emits the copy one statement earlier), so the tail's surplus drops from
+//   two instructions to one: the surviving one is 'andi $16,$16,0xff' in the
+//   BattleFreeStringTableAE jal delay slot where retail has a nop. That andi is the s32 'slot'
+//   local's u8 truncation at the call boundary, and retail pays for the same mask EARLIER
+//   ('andi s0,s2,0xff' as s0's definition, so nothing is truncated at the calls).
+//   'slot = arg0 & 0xFF' is byte-identical to 'slot = arg0' even with the barrier (the front end
+//   folds the AND: arg0 is already u8), and 'u8 slot' with the barrier is 98.05 / 2448 / 612 -
+//   i.e. the last instruction needs gcc to know s0's range, which the local's type does not give it.
+//   Parked at 98.10 because the higher percentage is this body's; the +1-insn body is one edit away
+//   (insert the barrier below 'panelActive[arg0] = 0;') if a later round wants the smaller size.
 /*
 void func_80080160(u8 arg0) {
     u8 gauge;
@@ -910,6 +926,8 @@ void func_80080160(u8 arg0) {
     D_800C4928 = 0;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_80080160);
+
+
 
 
 
