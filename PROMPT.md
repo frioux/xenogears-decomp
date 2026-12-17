@@ -228,8 +228,11 @@ it guesses at story purpose; a wrong name is worse than a placeholder.
   417-418: 18 non-psyq `func_` defs left, and the D_-densest files return only
   `DATA_INTERIOR` because their `D_` sit in parked bodies), so before briefing a file count
   its `D_` occurrences in comment-stripped C (the strip `raw_lines.py` uses) and skip the
-  file when that count is under ~5. The untapped half is the **psyq** pool (34 `func_`
-  definitions in `psyq/libgpu_b`, `libgpu_c`, `libapi`, `libapi_b`, `libgte`): an
+  file when that count is under ~5. The previous untapped half, the **psyq** pool (34
+  `func_` definitions in `psyq/libgpu_b`, `libgpu_c`, `libapi`, `libapi_b`, `libgte`), is
+  also at its floor: round 740 ran the two densest files (`libgpu_b` 10 defs, `libapi` 11)
+  and returned **0 names**, every one a `PAD.OBJ`/`GPU.OBJ` unexported static or the
+  already-rejected `SetDrawOffset`. Do not spend lanes there again. Where it did work, an
   instruction-word signature match against the Psy-Q objects in `~/xw/psyq-sigs` names the
   SDK export exactly (round 602: `SetDrawEnv` at 134/134 words, plus 15 `g_StrPrim*` debug
   strings). Two rules the round learned: the SDK's unexported statics have no name in any
