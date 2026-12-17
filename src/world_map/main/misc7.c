@@ -441,6 +441,7 @@ void WorldMapSetPrimColors(POLY_FT4 *pPrim, s32 count, s32 a, s32 b, s32 c) {
 // Presets re-screened this round: -O3 94.87 (identical object), cdk -G0 81.92, cdk -O3 does not compile, plain 2.7.2 -G0 does not compile.
 // Lever 'move copy missing extra' re-read (round 570's a-global-allocno-priority-is entry: 'get the arg copy emitted above the
 // stores, no source copy of the pointer survives copy-propagation') - there is no source copy left to try, so the slot stays sched2's.
+// Round 747: re-measured live 94.87 / 156 bytes / 39 insns = retail's exact, the same 2 rows (the first call's arg copy only: retail schedules 'move a0,s0' between 'lui v1,0xfff8' and the pos.y store, gcc puts it after the Z load and the -0x800 li, 4 slots later). New shape this round: direct 'pSlot->pos.z = g_WorldMapPlayerPositionZ;' with the pos.z store last and no early z local = 93.33 / 4 rows (the Z load sinks to its store). Below 99%, so no permuter run (1887 iterations already NONE at round 664). Residual is the scheduler slot for the call-arg copy; no source shape reaches it.
 /*
 s32 func_80080A28(s32 index) {
     WorldMapEntry *pGroup = g_WorldMapGroups;
