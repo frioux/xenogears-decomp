@@ -388,6 +388,16 @@ void MenuFreeUnk42CPanel(void) {
 // without a new compiler-side idea: the flag leg, the preset leg, the single-index-local leg and two
 // permuter runs are all closed above.
 // ROUND 726 re-measure of the same body under XenoMenu260: 94.84% / 996 bytes / 249 insns against retail's 1004 / 251, 106 differing lines - unchanged from rounds 660/694, so the whole note above stands. Nothing new is source-side; levers, flags, presets, single-local spellings and two permuter runs are all closed above, and the flag/preset legs are moot anyway because the preset is fixed and per-function flags are forbidden. The residual is ONE construct: loop.c combines the invariant giv 'arg0 * 2' with the biv 'i' into s4 (preheader 'sll s4,s0,0x1', latch 'addiu s4,s4,1') where retail recomputes 'arg0 * 2 + i' twice per iteration (sll v0,s6,0x1 / addu v1,v0,s2, then sll s1,s6,0x1 / addu s1,s1,s2 kept in s1 across LoadImage/DrawSync); that register rotates the callee-saved hand-out (arg0 s0 vs s6, pWorkspace s6 vs s5, 0x800 s5 vs s4) and precedes a second SCHEDULE-level residual: our compile emits the '(i / 2) * 0x10 | 0xE' y term (sll s1,v0,0x4 / ori s1,s1,0xe) BEFORE the i%2 chain while retail finishes the i%2 chain first (10 insns both ways) - that is the allocator, not source order, since the body assigns x before y.
+// ROUND 746: re-measured live at 94.84 / 996 / 249 (unchanged) and closed the GOTO BACK EDGE leg on this
+// body, the one lever direction rounds 652/740 leave open for a strength-reduced giv. Spelling the loop as
+// 'i = 0; itemRow: { ... } i++; if (i < 0x10) goto itemRow;' DOES give retail's per-iteration index
+// ('sll v0,s7,1 / addu v1,v0,s5 / addu a0,v1,a1' plus a fresh 'lui/addiu' of the g_GameState base, so
+// loop.c's giv is gone), but it also drops the two 0x80 row bivs retail has ('addiu s3,s3,0x80' in the
+// latch: the four 'pItemRows->itemNameStrings[i]' / 'itemQuantityStrings[i]' groups re-form 'sll _,s2,7'
+// per site instead), takes a 96-byte frame and rotates every callee-saved register: 82.80% / 996 bytes /
+// 249 insns, 218 differing lines. Retail needs loop.c ON for the 0x80 bivs and OFF for the index giv, and
+// a source-level walker for the rows would cost the per-site 'lw 0x42C(g_Menu)' reload retail does have,
+// so neither half is spellable: the goto form is strictly worse, do not retry it.
 /*
 void func_801DA5BC(s32 arg0) {
     u8 digitCodes[4];
