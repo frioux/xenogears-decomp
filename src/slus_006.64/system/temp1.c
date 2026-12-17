@@ -902,6 +902,22 @@ extern void func_80024730(AnimTask* pAnimTask);
 // 716 (the in-place chain, 90.45 -> 90.64; keepMask local byte-identical).
 // NEXT: give the 0x40 word a block-local allocno that is processed BEFORE the two mask constants -
 // nothing in the source tried so far reaches that order, and the -dg numbers above say why.
+// ROUND 745 re-measure of the R736 body after un-park: 90.68% / 1108 bytes / 277 insns, 118 differing
+// rows, no drift. The residual is unchanged and is ONE hand-out: retail's 0x40 word takes $a0, so the
+// two masks fall to $a1/$a2, -4/-5 to $t1/$t0 and -7937 is created LATE into
+// $a1 after mask1 dies; this body's word takes $t0, so the same constants land $a0/$a1/$a2/$t2/$t1 and
+// -7937 has to be materialised a slot early at the block head (that extra live value is the whole
+// register cascade). Give the word $a0 and every row below closes.
+// MEASURED DEAD this round, all at retail's exact 1108 / 277 unless noted - a block-scoped
+// `u32 word40 = pTarget->field_0x40;` placed between the 0x3C store and the 0x1F00 RMW and read back
+// from the local: 87.26% / 124 rows (local-alloc does give it a register of its own, $v1, so the
+// word's block-locality is NOT the knob); the load fused with the mask
+// (`flags = pTarget->field_0x40 & 0xFFFE1FFF;` then `|=`): 89.16% / 120 rows; the second 0x40
+// statement reading the LOCAL (`(flags & ~0x1F00) | (src & 0x1F00)`) instead of memory: 90.31% /
+// 1104 / 276 = one instruction SHORT and unlinkable - the load-bearing half of that statement is the
+// MEMORY read, whose cse forward of the just-stored word is what emits retail's `move v1,a0`.
+// Same family as the unit's func_80023804 park (lever a-flag-word-rmw-mask-can-never-take-v0): a
+// word-vs-mask register contest on a flag-word read-modify-write, closed by nothing tried in 9 rounds.
 /*
 SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimPackage) {
     AnimTask* pAnimTask;
