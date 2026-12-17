@@ -350,6 +350,13 @@ void BattleFreeWdsEntry(void) {
 // So retail's AND was folded away AFTER the constant was hoisted: the constant can be produced from source here,
 // the fold cannot, and 101 insns stays out of reach. Parked as a compiler residual.
 // ROUND r726-b35: re-measured the parked body at 94.50% / 400 bytes / 100 insns (retail 404 / 101) - the note above is current. TWO BARRIER PLACEMENTS MEASURED THIS ROUND (lever a-one-iteration-do-while-around-a-store-group-re-ranks-four-temps), both no new best: an empty do{}while(0) between the two global stores and the WDS store = 88.55% / 400 / 100 (it splits the wds arm's head and moves the debug %hi hand-out the wrong way), and one between the WDS store and the wait loop = 94.50% / 400 / 100 with the identical 39 rows (gcc drops it, so the wait loop's block structure is not the lever's target). The residual is the preheader invariant choice plus sv[1] landing on 0x1C/0x1E, both closed by measurement in the rounds above. Parked as a compiler residual.
+// ROUND r746-b35: re-measured the parked body at 94.50% / 400 bytes / 100 insns (retail 404 / 101) - the note above is current.
+// ONE SPELLING THE NOTES ABOVE LEFT UNSYMMETRIC: the mask was only ever measured on the LEFT ('0xFFFF0000 & (x << 16)'), so this
+// round measured the RIGHT-hand form in the 94.50 body, 'while (((SoundGetPendingSpuCommandType(0) << 16) & 0xFFFF0000) != 0)':
+// 91.76% / 408 bytes / 102 insns - identical to the left form (loop.c hoists lui 0xffff into a saved register, then cc1 KEEPS
+// 'and v0,v0,s3'). combine never folds the mask under cdk 2.7.2 either, and the right form also re-ranks the allocator (frame
+// 0x48, s5/s4/s3 all move). The dead-0xFFFF0000 route is now closed from both sides - do not repeat.
+// The residual is unchanged: the preheader invariant choice (1 insn / 4 bytes plus one saved register) and sv[1]'s 4 sh/lhu operands.
 /*
 SoundFile *func_800C0FAC(SoundArchiveBuffer *pBuffer) {
     SVEC2 sv[2];
@@ -399,6 +406,8 @@ SoundFile *func_800C0FAC(SoundArchiveBuffer *pBuffer) {
     return pSeds;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc35", func_800C0FAC);
+
+
 
 
 
