@@ -1203,6 +1203,7 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
             g_BattleSpriteQuadCorners[3].vx = edgeX;
         }
 
+        do {
         if (height > 0) {
             yMin = tileY;
             yMax = tileY + height;
@@ -1403,6 +1404,15 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE8
 // No permuter run: 93.97 is below the 99% gate and the residual is allocation, which the permuter cannot move.
 // A match here needs a DIFFERENT COMPILER STREAM, not a spelling: do not brief this function again without one.
 // PARK 93.97% (860 bytes = retail's EXACT 215 insns; 185 differing lines; round 684).
+// PARK 92.42% (860 bytes = retail's EXACT 215 insns; 111 differing lines) - ROUND 745, the best INSTRUCTION DIFF this function has ever had (the parked 93.97% body had 185 differing lines; objdiff's fuzzy number is not monotone, judge by the line count).
+// FIX THAT LANDED (the levers.md block barrier, 'a-do-while-barrier-around-a-group-reorders-the-callee-saved-hand-out', rounds 612/660): the note's two rotations were NOT quotient-closed. Two one-iteration barriers around IF groups re-ranked the whole callee-saved hand-out, no instruction and no byte changed:
+//   (1) do { if (z > yMin) { clip = z - yMin; } else { clip = 0; } } while (0);   -> z=$s5 pSpriteData=$s6 i=$s7 and the prologue save order become retail's (93.97 -> 94.38% / 161 lines on its own);
+//   (2) do { if (height > 0) { yMin = tileY; yMax = tileY + height; } else { ... } } while (0);   -> height=$s0 clip=$s1 pPrim=$s2, i.e. the lower trio, and 161 -> 111 lines.
+// Both together are what ships here: 92.42 / 860 / 215 / 111, and every remaining row is a register NAME except the three spots below. The barrier must sit around an IF; wrapping the clip-adjust if/else instead was measured 91.95 / 141 lines (the lower trio rotated the other way), and barrier (1) alone 94.38 / 161.
+// RESIDUAL (3 spots, 215 = 215 instructions):
+//   - the loop's shift count n is handed $v1 where retail has $v0, which is why the flip block's 'lw a0,60(s6)' is followed by a nop and tileY's sllv lands in the beqz slot (retail: sllv in the load slot, the second 'srl 0x4' in the beqz slot). Splitting the loop's n into its own local re-measured 214 insns / 856 bytes (one SHORT, unusable) - round 617's result, unchanged by the barriers.
+//   - the loop head's work-buffer store: retail re-forms lui at,%hi + sw through $at, cdk's cse reuses the load's base (1 instruction short there, paid for by the flip block's extra nop).
+// Preset screened AT THIS BODY (the note's numbers were from an older one): gcc-2.7.2 -G0 91.15, gcc-2.6.0 -G0 93.55, cdk -O3 93.97, cdk -O2 93.97 (this barrier body 92.42 by objdiff but 111 vs 185 lines, so do not read the preset row as better).
 /*
 void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
@@ -1479,21 +1489,25 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
             g_BattleSpriteQuadCorners[3].vx = edgeX;
         }
 
-        if (height > 0) {
-            yMin = tileY;
-            yMax = tileY + height;
-        } else {
-            yMin = tileY + height;
-            yMax = tileY;
-        }
+        do {
+            if (height > 0) {
+                yMin = tileY;
+                yMax = tileY + height;
+            } else {
+                yMin = tileY + height;
+                yMax = tileY;
+            }
+        } while (0);
         if (z > yMax) {
             continue;
         }
-        if (z > yMin) {
-            clip = z - yMin;
-        } else {
-            clip = 0;
-        }
+        do {
+            if (z > yMin) {
+                clip = z - yMin;
+            } else {
+                clip = 0;
+            }
+        } while (0);
         if (height > 0) {
             tileY += clip;
             height -= clip;
@@ -1554,6 +1568,8 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001F1D4);
+
+
 
 
 
