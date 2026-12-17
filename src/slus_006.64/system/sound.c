@@ -4599,6 +4599,7 @@ u8* SoundScriptSetTriangleEnvelope0(u8* pScript, AudioManager* pAudioManager, Au
 // andi s2,s2,0xf plus the jal-slot 'move a2,s2'), so the QI pseudo is not what decides how the masked value is formed.
 // Residual stays the family's ONE mirrored callee-saved pair (retail velocity $s2 / masked mode $s3, ours the mirror)
 // with element $s1, flags $s0 and pScript $s4 already retail's; quotient-closed, no permuter below 99%. PARKED 93.51%.
+// Round 745: re-measured 93.51% / 268 bytes (retail's exact size) / 67 insns / 28 differing lines, so round 716's park is not stale. ONE new axis measured and dead: the split-copy spelling ('maskedMode = mode & 0xF; mode = maskedMode;' with maskedMode as the call arg and mode at the two post-call sites) is BYTE-IDENTICAL (93.51 / 268 / 67 / 28) because cse copy-propagates the copy, so cc1 sees one in-place pseudo again. That measurement also pins WHY the pair mirrors: retail's mode HOME carries 5 refs (lbu def, andi read, copy def, sll read, sb read) with the masked value as a 2-ref block-local temp that local-alloc puts in a2 and copies home BEFORE the jal (andi a2,s3,0xf + addu s3,a2), so with 5 = 5 refs the tie goes to velocity's lower allocno number and velocity takes s2; our in-place andi makes mode one 7-ref pseudo and mode wins s2 instead. Any two-variable spelling that keeps the masked value a separate pseudo keeps it live across the call, so it needs a third saved register and rotates element (the round-648/725 split-index bodies) - so the 5-ref mode home is unreachable from C on this compiler. PARKED 93.51%.
 /*
 u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     s16 velocity = pScript[0];
@@ -4636,6 +4637,8 @@ u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     return pScript + 3;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003D9A4);
+
+
 
 
 
