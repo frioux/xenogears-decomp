@@ -1962,6 +1962,19 @@ void FieldScriptSetCameraRotation(void) {
 // live ranges and not another permuter run (round 661's 4-minute run is the one that found the
 // continue-arm barrier this body already has; rounds 487/553/601/640/661/670 measured
 // declaration order, s32 argIndex, s16 du/dv, dead if/else and both other barriers).
+// Round 742: NEW BEST 98.75% / 704 bytes / 176 insns = retail's exact size (was 98.30 / 34
+// differing lines). The lever a-losing-allocno-can-buy-its-floor-log2-step-from-a-copy-that-emits-nothing
+// CLOSED the pData/pPrev $s1/$s2 mirror: splitting each loop's 'pData += 2;' into two
+// 'pData++;' statements keeps the same single 'addiu s1,s1,8' but gives pData's allocno the
+// extra refs that re-rank it above pPrev, so pData now takes retail's $s1 and pPrev $s2.
+// Residual is TWO
+// things, 10 differing lines: (1) the entry 'addiu sp,sp,-56' sits after the g_FieldCurActorIndex
+// lui/lw load in ours and first in retail's stream (looks like a load-delay-slot fill of the lw,
+// not a source-visible order); (2) pModel takes $a0 where retail has $a1 (a block-local
+// pseudo's local-alloc pick, 'lw a1,0(v0)' vs 'lw a0,0(v0)' and the two addu that use it).
+// Measured dead this round: the same do-while barrier on the post-if 'pData++;' (byte-identical
+// 98.30), on both loop 'pData += 2;' (87.83 / 744 bytes), and dropping the ctx local (indexing
+// pPrimitiveBuffers with g_FieldCurRenderContextIndex twice, cse folds it) (byte-identical 98.75).
 /*
 void func_8008B5D4(void) {
     FieldActorModelData* pModel;
@@ -2019,7 +2032,8 @@ void func_8008B5D4(void) {
                 pPrevPoly3->v0 = pPoly3->v0;
                 pPrevPoly3->v1 = pPoly3->v1;
                 pPrevPoly3->v2 = pPoly3->v2;
-                pData += 2;
+                pData++;
+                pData++;
                 pPoly3++;
                 pPrevPoly3++;
             }
@@ -2045,7 +2059,8 @@ void func_8008B5D4(void) {
                 pPrevPoly4->v1 = pPoly4->v1;
                 pPrevPoly4->v2 = pPoly4->v2;
                 pPrevPoly4->v3 = pPoly4->v3;
-                pData += 2;
+                pData++;
+                pData++;
                 pPoly4++;
                 pPrevPoly4++;
             }
@@ -2056,6 +2071,8 @@ void func_8008B5D4(void) {
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008B5D4);
+
+
 
 
 
