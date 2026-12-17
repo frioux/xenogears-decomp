@@ -2133,6 +2133,16 @@ extern void MenuSaveSlotWriteGameState(MenuSaveSlotHeader* pSlot);
 // is not a source-position knob either; (b) swapping the inner copy loop's two statements ('outBuf[j] = 0;' before
 // 'inBuf[j] = pText[j];') is 97.44 / 28 rows - it moves the movable hand-out (s4/s2 swap homes) and leaves the la
 // exactly where it was.
+// ROUND 742 lane: re-measured 98.01% / 836 bytes / 209 insns (retail's exact size and count) and re-tried two more
+// preheader orders, both dead: pText assigned FIRST inside the barrier (before the two byte stores) is BYTE-IDENTICAL
+// 98.01 / 10 rows - the la's head-of-preheader slot does not follow source position; and the two byte stores in their
+// own do-while(0) with the mask store outside it and the walker in a third block is 96.77 / 836 / 209 with 14 rows
+// (the la still first, and &outBuf then lands after the lw). Preset screened too: the unit preset gcc-2.6.0 is the
+// best of the four (2.6.0 -O2 98.01, 2.6.0 -O3 98.01, 2.7.2 93.66, cdk -G8 80.13), so the preheader slot order is
+// not a compiler-version question. levers.md an-symbol-address-is-always-hoisted-above-the-load-in-the-preheader is
+// the named mechanism: a symbol-address initialiser is emitted ahead of a loaded one in the preheader whatever the
+// source order, and the slot order inside that block is sched2's. Parked at 98.01 with this one 2-slot residual.
+
 /*
 void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
     u8 inBuf[0x14];
@@ -2186,6 +2196,8 @@ void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
     func_801CB184();
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBA4C);
+
+
 
 
 

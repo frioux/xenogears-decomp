@@ -2938,6 +2938,13 @@ try: regalloc callee-saved swapped tie
   into the opposite branch-delay slot (`addiu a1,a1,12` in the body, `addiu a0,a0,32` in the bnez slot, against
   retail's `addiu a1,a1,32` / `addiu a0,a0,12`). So the pair is dead from both initialiser orders in both the
   indexed and the walked form: when the residual is `la`-before-`lw`, do not re-price the initialiser ORDER again.
+  Round 742 addendum (menu/main/misc3 func_801CBA4C re-measured at 98.01 / 836 / 209, 10 rows): the SLOT the `la`
+  owns inside the preheader is not source-positioned and not a version question. Putting the walker's initialiser
+  FIRST inside the existing one-iteration `do { } while (0)` barrier (before the two byte stores) is BYTE-IDENTICAL
+  to putting it last, and splitting the preheader into three blocks (byte stores / mask store / walker each in its
+  own `do { } while (0)`) is 96.77 / 836 / 209 with 14 rows - `la` still first, `&outBuf` pushed after the `lw`. The
+  preset screen on the 98.01 body: 2.6.0 `-O2` 98.01, 2.6.0 `-O3` 98.01, 2.7.2 93.66, cdk `-G8` 80.13, so neither
+  the `-O` level nor the compiler version moves it; the unit's preset is the right one and the park is closed.
 - id: a-two-statement-pointer-add-hoists-the-global-load-above-the-frame | keywords: regalloc, hoist, prologue, frame, load, pointer, index, preheader, emission
   **A GLOBAL LOAD CAN BE HOISTED ABOVE THE FRAME SETUP BY cc1, AND WHAT DECIDES IT IS WHETHER THE INDEXED POINTER IS BUILT IN ONE EXPRESSION OR TWO: `p = table[idx] + n;` KEEPS THE INDEX IN `$a0` AND EMITS `lw $a0,<global>` AFTER `addiu $sp` (with a `move $a0,<param>` before the next call), WHILE `p = table[idx]; p += n;` EMITS `lw $v1,<global>` BEFORE THE FRAME AND PUTS THE `addu p,p,n` IN THE CALL'S DELAY SLOT** (round 493, battling/main/misc6 func_8007E964, Default; 81.04% / 508 bytes in the one-expression spelling, 96.77% / 516 bytes in the two-statement one, same semantics and same instruction count ordering everywhere else). Two inline reads of the global CSE into the one-expression shape, so "no local at all" is not a way out either. Corollary worth checking before parking any body that is a few instructions short: the old park here was also MISSING A STORE (`setlen(p, 9)` = retail's `li $2,9 / sb $2,3(s0)`), 8 of its 12 missing bytes - count the stores in the `.s` against the C rather than believing a note that calls the gap "load-delay nops".
 - id: a-cross-mode-declaration-breaks-a-copy-tie-but-pays-an-andi | keywords: regalloc, tie, coalesce, copy, parameter, mode, qi, si, andi, truncation
