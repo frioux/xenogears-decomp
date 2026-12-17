@@ -857,40 +857,57 @@ void BattleAddPrimAndRenderObject(void) {
 // statements in arm order x/pPrim/dx (88.28, identical - single-use locals fold back into the arg list, so their
 // lw/mulchain/addu rejoin arg1 and still land after the precomputed load). Two calls is confirmed, so one call plus
 // per-arm stores is not the answer. try_flags not re-run: round r699 measured 2.7.2 = 86.97 and cdk = 66.40.
+// Round r739-b2 (redo lane): the r678/r719 parks were re-measured live; the 98.05 body is 352 bytes / 88 insns, so it
+// cannot link, and the linkable shape is the MERGED-TAIL one below at retail's exact 348 bytes / 87 insns.
+// Order of the arm's work in retail arm A (and arm B): read1 (x), primStart lw + mulchain, read2 (arg 6), j;addu in the
+// slot. Ours puts read2 next to read1 (4 insns early, into $t0 instead of retail's $v0) and sinks the prim chain below
+// it; the join block ('andi / jal / sw'), both j slots, the tail AddPrim block and the prologue are already EXACT.
+// Measured this lane, every one identical to the park (88.28 / 348 / 87): the arg-6 load hoisted into a u8 dx local
+// assigned in a statement AFTER a pPrim local statement (so it cannot be a call-site volatile MEM), and an empty
+// 'do { } while (0);' between those two statements (the levers.md block-boundary barrier is a no-op here - the RTL order
+// for statements and for the arg list compiles to the same insns, so the placement comes from the scheduler's tie, not
+// from expand_call's volatile precompute). Also measured: guard 'i == 0' with a literal '[0]' in arm A = 85.46 / 348 / 87
+// (cc1 then builds the address once with 'lui/addiu 0' and shares it, where retail keeps two bare 'lbu $v0,%lo(sym)'
+// macros) - so arm A's index-0 addressing needs the 'off == 0' guard, and that is also why retail's 'bnez s1' cannot be
+// had at the same time: the two are one fold. Nothing left in this arm is an allocator question.
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_8007500C);
 
-/* 98.05% / 352 bytes / 88 insns (retail 348 / 87), 9 differing lines.
-    s32 i;
-    s32 off;
-    s32 x;
-    u8 v;
-    u8 *pBuffer;
-    u8 **pOT;
+/* 88.28% / 348 bytes / 87 insns = retail's exact size and count, 22 differing lines.
+    void func_8007500C(void) {
+        s32 i;
+        s32 off;
+        s32 x;
+        u8 v;
+        u8 dx;
+        u8 *pPrim;
+        u8 *pBuffer;
+        u8 **pOT;
 
-    i = 0;
-    pBuffer = g_BattlePrimBuffer;
-    pOT = g_BattleCurOT;
-    off = 0;
-again:
-    if (g_BattleTextSlotVisible[off] != 0) {
-        if (off == 0) {
-            x = 0x40 - (g_BattleTextSlotFlags[off] >> 1);
-            BattleSetPolyFT4RectH13((POLY_FT4 *)(g_BattlePrimStartIndex * 40 + (s32)pBuffer),
-                                    x, 0x2C, 0, 0, g_BattleTextSlotFlags[off]);
-        } else {
-            x = 0x9A - (g_BattleTextSlotFlags[off] >> 1);
-            BattleSetPolyFT4RectH13((POLY_FT4 *)(off + (g_BattlePrimStartIndex * 40 + (s32)pBuffer)),
-                                    x, 0xCA, 0,
-                                    v = (13 * (i / 2)) & 0xFF, g_BattleTextSlotFlags[off]);
+        i = 0;
+        pBuffer = g_BattlePrimBuffer;
+        pOT = g_BattleCurOT;
+        off = 0;
+    again:
+        if (g_BattleTextSlotVisible[off] != 0) {
+            if (off == 0) {
+                x = 0x40 - (g_BattleTextSlotFlags[off] >> 1);
+                pPrim = (u8 *)(g_BattlePrimStartIndex * 40 + (s32)pBuffer);
+                dx = g_BattleTextSlotFlags[off];
+                BattleSetPolyFT4RectH13((POLY_FT4 *)pPrim, x, 0x2C, 0, 0, dx);
+            } else {
+                x = 0x9A - (g_BattleTextSlotFlags[off] >> 1);
+                pPrim = (u8 *)(off + (g_BattlePrimStartIndex * 40 + (s32)pBuffer));
+                dx = g_BattleTextSlotFlags[off];
+                BattleSetPolyFT4RectH13((POLY_FT4 *)pPrim, x, 0xCA, 0,
+                                        v = (13 * (i / 2)) & 0xFF, dx);
+            }
+            AddPrim(pOT[0] + 4, (u8 *)(off + (((s32 *)pOT)[12] * 40 + (s32)pBuffer)));
         }
-        AddPrim(pOT[0] + 4, (u8 *)(off + (((s32 *)pOT)[12] * 40 + (s32)pBuffer)));
+        i++;
+        off += 0x60;
+        if (i < 8) goto again;
     }
-    i++;
-    off += 0x60;
-    if (i < 8) goto again;
-}
 */
-
 
 
 
