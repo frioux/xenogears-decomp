@@ -1203,6 +1203,7 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
             g_BattleSpriteQuadCorners[3].vx = edgeX;
         }
 
+        do {
         if (height > 0) {
             yMin = tileY;
             yMax = tileY + height;
@@ -1403,7 +1404,6 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE8
 // No permuter run: 93.97 is below the 99% gate and the residual is allocation, which the permuter cannot move.
 // A match here needs a DIFFERENT COMPILER STREAM, not a spelling: do not brief this function again without one.
 // PARK 93.97% (860 bytes = retail's EXACT 215 insns; 185 differing lines; round 684).
-/*
 void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
     POLY_FT4* pPrim;
@@ -1479,21 +1479,25 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
             g_BattleSpriteQuadCorners[3].vx = edgeX;
         }
 
-        if (height > 0) {
-            yMin = tileY;
-            yMax = tileY + height;
-        } else {
-            yMin = tileY + height;
-            yMax = tileY;
-        }
+        do {
+            if (height > 0) {
+                yMin = tileY;
+                yMax = tileY + height;
+            } else {
+                yMin = tileY + height;
+                yMax = tileY;
+            }
+        } while (0);
         if (z > yMax) {
             continue;
         }
-        if (z > yMin) {
-            clip = z - yMin;
-        } else {
-            clip = 0;
-        }
+        do {
+            if (z > yMin) {
+                clip = z - yMin;
+            } else {
+                clip = 0;
+            }
+        } while (0);
         if (height > 0) {
             tileY += clip;
             height -= clip;
@@ -1552,8 +1556,8 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
 
         addPrim(pOt, pPrim);
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001F1D4);
+}
+
 
 
 
