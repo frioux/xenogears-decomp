@@ -215,6 +215,19 @@ void FieldDistortionSetTarget(int t1, int t2, int t3, int t4, int t5, int t6, in
 //    line by 8-16. So the frame is the gate on the close body, not the map: the next
 //    attempt is to hoist the base AND get vars back to 112 (4 slots over), e.g. by
 //    finding what else in this body holds a slot retail does not pay for.
+//    ROUND 749: un-parked and re-measured the parked body: 85.65% / 2024 bytes / 506
+//    insns / 475 differing lines (retail 2060 / 515 / 168-byte frame, vars 112), so
+//    the note is accurate and the body compiles. ONE new measurement, and it closes
+//    the round-728 lead rather than opening it: the round-728 hoist (`POLY_FT4**
+//    ppPrimBuffer` for loop 2) and the round-669 `s32 lastIndex` index form, applied
+//    TOGETHER, measure 81.34% / 2040 bytes / 510 insns - i.e. the hoisted base adds
+//    ZERO instructions on top of the index form, where it added 4 on top of this
+//    body (2056 / 514). The two edits are therefore not additive: they compete for
+//    the same stack slot / register, which is further evidence that the remaining 5
+//    instructions are one allocator decision (retail's loop-2 base spill at 0x84 and
+//    the 0x30/0x38 row copies), not five independent source misses. Do not retry any
+//    combination of these two spellings; the per-loop `s32 offsetY` change is the
+//    only edit measured to help (round 687), and it is already in this body.
 // PARK: best 85.65% / 2024 bytes / 506 insns (retail 2060 / 515); see the notes above and below.
 /*
 void FieldDistortionDraw(void) {
