@@ -789,7 +789,7 @@ void func_8007EE68(s32 arg) {
         blue = 0xFF;
         g_BattleTextBlue = blue;
         g_BattleTextRed = white - channelMask * 20;
-        g_BattleTextGreen = white - g_SpuChannelMask * 20;
+        g_BattleTextGreen = white - *(volatile s32*)&g_SpuChannelMask * 20;
     } else {
         g_BattleTextRed = white;
         g_BattleTextGreen = white;
