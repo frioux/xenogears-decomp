@@ -1538,6 +1538,12 @@ typedef struct {
 //      `lw v1,0(s0)` for primStart is hoisted to just after `lui s0` here, retail loads it last), and the
 //      `andi a1,a1,0xfffe` / `sll-subu a2` order in both BattleSetPolyFT4RectH13 argument blocks (retail
 //      defers the andi, this body emits it first).
+// ROUND 744 lane: 91.74% / 784 / 196 re-measured (unchanged), and the EITHER/OR is now measured under a third compiler, so do not re-derive it.
+//    - struct form (this body): retail's STORE addressing exactly (anchor sp+0x18, giv, disp 8/0xA/0xC/0xE) but the call arg is formed as (&rects.digits base) via addiu a0,a0,8 + addu, where retail hoists addiu a0,sp,32 into the beq delay slot then addu a0,a0,v1: 91.74 / 784 / 196.
+//    - SEPARATE locals written honestly (RECT header; RECT digits[4]; stores digits[count].x, call &digits[count]): retail's CALL anchor exactly (addiu a0,sp,32 in the beq delay slot, addu a0,a0,giv) but then gcc anchors the stores on the same base, so the disp is 0..6 and the missing second anchor costs an instruction: 93.83 / 780 / 195 under Default, and 95.92 / 780 / 195 under gcc-2.6.0 (retail is 784 / 196). One instruction short in both = cannot link.
+//    - Under gcc-2.6.0 this same struct body is 93.84 (so 2.6.0 is slightly kind to the function) and the unit's matched BattleDrawCommandRowSprites / BattleDrawSlotSpriteColumns stay 100.0 under it - a PRESET_260 lead for whoever screens the unit, NOT a match.
+//    - gcc-2.7.2-cdk is out: 67.45.
+//    Cause, one line: retail's compile kept TWO anchors 8 apart (sp+0x18 for the stores, sp+0x20 for the call); every source spelling tried makes gcc 2.7.2 CSE them into one, and the 788/197 pDigitRect spelling that does keep both takes the register retail keeps the ids bound in (note above).
 /*
 s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     BattleValueDigitRects rects;
@@ -1598,9 +1604,10 @@ digit:
     g_BattleSpriteColumnWork[0x5D80]++;
     g_BattleSpriteColumnWork[0x5D82]++;
     return arg1 + 1;
-}
-*/
+}*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086C88);
+
+
 
 
 
