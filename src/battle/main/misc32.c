@@ -817,6 +817,13 @@ extern void BattleStepEffectColorFadeFromBase(Misc32Task *pTask);
 // address pseudos take the call's argument copy, which is why 'move a0,s0' sits one slot early),
 // and its verdict is not to re-brief it; the barrier spellings that do reach $s0 bases (rounds 477,
 // 504) cost retail's schedule (67.40 / 75.60). Nothing new left to spell.
+// round 740: un-parked, re-measured 91.60% / 100 bytes / 25 insns on XenoBattleTailCdk0 (identical
+// six-line residual) and re-parked. One further spelling measured byte-identical: a
+// `register Misc32Task *pTask` parameter (REG_USERVAR_P is not in this allocator's priority either).
+// The matched twin right below (BattleStepEffectPosition) has the SAME arm shape minus the flags
+// RMW and only needs a `do { } while (0)` around its timer reset, i.e. what this body cannot get is
+// a copy slot at retail's position 2 (after `lui a1`) with a second byte store still in the jal's
+// block: one block, one combine decision, both already measured.
 /*
 void func_800BDC14(Misc32Task *pTask) {
     s32 nextTimer;
@@ -830,6 +837,8 @@ void func_800BDC14(Misc32Task *pTask) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc32", func_800BDC14);
+
+
 
 
 
