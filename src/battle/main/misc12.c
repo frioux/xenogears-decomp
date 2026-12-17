@@ -53,19 +53,6 @@
 // The directions a slot menu moves in: BattleFindTargetSlotInDirection's mode, one pulse-triangle
 // indicator byte per direction in BattleRunTargetSlotSelection.
 #define BATTLE_TARGET_DIRECTION_COUNT 4
-// The ids BattlePollMenuEvent (src/battle/main/misc14.c) posts for a cursor move and for each
-// of the face buttons, then for the frame in which no key produced one; every handler below
-// switches on them. misc14 carries the same names file-local, so they are repeated here; they
-// belong in include/battle/battle_work.h.
-#define BATTLE_MENU_EVENT_CURSOR_RIGHT 0
-#define BATTLE_MENU_EVENT_CURSOR_DOWN 1
-#define BATTLE_MENU_EVENT_CURSOR_LEFT 2
-#define BATTLE_MENU_EVENT_CURSOR_UP 3
-#define BATTLE_MENU_EVENT_CIRCLE 4
-#define BATTLE_MENU_EVENT_CROSS 5
-#define BATTLE_MENU_EVENT_SQUARE 6
-#define BATTLE_MENU_EVENT_TRIANGLE 7
-#define BATTLE_MENU_EVENT_IDLE 8
 // No event at all: the value g_BattleMenuEvent never holds. BattleRunTargetSlotSelection
 // starts its "the event changed" check from it so the first frame draws the indicators.
 #define BATTLE_MENU_EVENT_NONE 0xFE

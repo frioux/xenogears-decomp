@@ -149,5 +149,16 @@ typedef struct {
 #define BATTLE_TEXT_ROW_HEIGHT 13
 // Bytes of a text buffer BattleAllocTextBuffer hands out, cleared ahead of the render.
 #define BATTLE_TEXT_BUFFER_BYTES 0x30C
+// The ids BattlePollMenuEvent posts to g_BattleMenuEvent for a cursor move and for each of the
+// face buttons, then for the frame in which no key produced one.
+#define BATTLE_MENU_EVENT_CURSOR_RIGHT 0
+#define BATTLE_MENU_EVENT_CURSOR_DOWN 1
+#define BATTLE_MENU_EVENT_CURSOR_LEFT 2
+#define BATTLE_MENU_EVENT_CURSOR_UP 3
+#define BATTLE_MENU_EVENT_CIRCLE 4
+#define BATTLE_MENU_EVENT_CROSS 5
+#define BATTLE_MENU_EVENT_SQUARE 6
+#define BATTLE_MENU_EVENT_TRIANGLE 7
+#define BATTLE_MENU_EVENT_IDLE 8
 
 #endif

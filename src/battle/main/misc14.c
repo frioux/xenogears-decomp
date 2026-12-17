@@ -2,6 +2,7 @@
 #include "psyq/libgpu.h"
 #include "libgear/main.h"
 #include "battle/actor.h"
+#include "battle/battle_work.h"
 #include "system/controller.h"
 
 // The status and slot mask tables hold one entry per bit of a u16 mask word.
@@ -30,16 +31,7 @@
 #define BATTLE_MENU_EVENT_EXIT 0xFF
 // The g_BattleMenuEvent ids BattlePollMenuEvent posts for a cursor move and for each of the
 // four face buttons, then for the debugger's page turn and slot reset, select and start.
-#define BATTLE_MENU_EVENT_CURSOR_RIGHT 0
-#define BATTLE_MENU_EVENT_CURSOR_DOWN 1
-#define BATTLE_MENU_EVENT_CURSOR_LEFT 2
-#define BATTLE_MENU_EVENT_CURSOR_UP 3
-#define BATTLE_MENU_EVENT_CIRCLE 4
-#define BATTLE_MENU_EVENT_CROSS 5
-#define BATTLE_MENU_EVENT_SQUARE 6
-#define BATTLE_MENU_EVENT_TRIANGLE 7
 // What the poll posts when no key produced one; the menus' own loops wait on it.
-#define BATTLE_MENU_EVENT_IDLE 8
 #define BATTLE_MENU_EVENT_DEBUG_PAGE 0xB
 #define BATTLE_MENU_EVENT_DEBUG_SLOT 0xC
 #define BATTLE_MENU_EVENT_SELECT 0xD
