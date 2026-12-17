@@ -248,7 +248,11 @@ void BattleInitItemInventoryAndConditionMasks(void) {
 // its preprocessed temp is 2489 lines where plain `cpp` on the same base.c gives 2241, so the
 // base never reaches cc1. Also measured in round 695: an explicit `u32 offset = i * sizeof(...)`
 // local in the loop is byte-identical (97.74 / 536 / 134), and 2.7.2-cdk with -G0 compiles this
-// body and scores 91.12.
+// body and scores 91.12. Round 741 re-measured un-parked at 97.74 / 536 / 134 (96 differing
+// lines) and added two more byte-identical dead ends on the two axes the note's arithmetic
+// leaves open: the tail's three locals declared limit-first (the hand-out is quotient-monotone,
+// so the pseudo number does not matter), and `u32 offset` hoisted OUT of the loop and assigned
+// at its head (gcc forwards the single def, so the allocno is unchanged).
 /*
 void func_8009B46C(u16* arg0) {
     u8 count = 0;
