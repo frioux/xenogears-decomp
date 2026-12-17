@@ -778,24 +778,25 @@ void BattleSetTextColor(s32 arg) {
 //    mirrored li placement the round-662 note predicts; arms INVERTED (`if (arg == 0)` with the literal arm as the
 //    then block) = 14.53 / 128 / 32, branch polarity and both blocks swap; `(u8)white` for the blue store = 96.88 /
 //    124 / 31, cse folds the cast back to the SI constant.
-/*
 void func_8007EE68(s32 arg) {
     s32 white = 0xFF;
 
     if (arg != 0) {
         s32 channelMask;
+        u_short blue;
 
         channelMask = *(volatile s32*)&g_SpuChannelMask;
-        g_BattleTextBlue = white;
+        blue = 0xFF;
+        g_BattleTextBlue = blue;
         g_BattleTextRed = white - channelMask * 20;
-        g_BattleTextGreen = white - g_SpuChannelMask * 20;
+        g_BattleTextGreen = white - *(volatile s32*)&g_SpuChannelMask * 20;
     } else {
         g_BattleTextRed = white;
         g_BattleTextGreen = white;
         g_BattleTextBlue = white;
     }
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EE68);
+}
+
 
 
 
@@ -1361,7 +1362,6 @@ ROUND 682 PARK 87.52% / 1496 bytes / 374 insns (retail 1500 / 375) - ONE INSTRUC
 //    92.80 / 1476 / 369 (two instructions SHORT - the ternary folds the two `addiu`s into one arm).
 //    NEXT: the `$t0`/`$v0` hand-out is the remaining gap, and it is a local-alloc choice made
 //    separately in each of the six decay blocks (declaration order and the arm swap both leave it).
-/*
 void func_8007F258(void) {
     POLY_FT4* pPkt;
     s32 tmp[8]; // unused: reproduces the original's 0x20 of stack locals
@@ -1382,15 +1382,15 @@ void func_8007F258(void) {
             delta = -delta;
         }
         if (delta <= 0) {
-            step = 0x24;
+            mag = 0x24;
         } else {
-            step = -0x24;
+            mag = -0x24;
         }
-        g_BattleCursor0Step = step;
+        g_BattleCursor0Step = mag;
         do { } while (0);
-        step = g_BattleCursor0StepReadback[0];
-        g_BattleCursor0Step = step;
-        g_BattleCursor0Offset = step;
+        mag = g_BattleCursor0StepReadback[0];
+        g_BattleCursor0Step = mag;
+        g_BattleCursor0Offset = mag;
     }
     delta = g_BattlePrevCursorIndex1 - g_BattleCursorIndex1;
     if (delta != 0) {
@@ -1399,71 +1399,65 @@ void func_8007F258(void) {
             delta = -delta;
         }
         if (delta <= 0) {
-            step = 0x24;
+            mag = 0x24;
         } else {
-            step = -0x24;
+            mag = -0x24;
         }
-        g_BattleCursor1Step = step;
+        g_BattleCursor1Step = mag;
         do { } while (0);
-        step = g_BattleCursor1StepReadback[0];
-        g_BattleCursor1Step = step;
-        g_BattleCursor1Offset = step;
+        mag = g_BattleCursor1StepReadback[0];
+        g_BattleCursor1Step = mag;
+        g_BattleCursor1Offset = mag;
     }
 
-    step = g_BattleCursor0Step;
-    if (step != 0) {
-        if (step > 0) {
-            step -= 2;
+    mag = g_BattleCursor0Step;
+    if (mag != 0) {
+        if (mag > 0) {
+            mag -= 2;
         } else {
-            step += 2;
+            mag += 2;
         }
-        g_BattleCursor0Step = step;
+        g_BattleCursor0Step = mag;
     }
-    step = g_BattleCursor0Offset;
-    if (step != 0) {
-        if (step > 0) {
-            step -= 4;
+    mag = g_BattleCursor0Offset;
+    if (mag != 0) {
+        if (mag > 0) {
+            mag -= 4;
         } else {
-            step += 4;
+            mag += 4;
         }
-        g_BattleCursor0Offset = step;
+        g_BattleCursor0Offset = mag;
     }
-    step = g_BattleCursor1Step;
-    if (step != 0) {
-        if (step > 0) {
-            step -= 2;
+    mag = g_BattleCursor1Step;
+    if (mag != 0) {
+        if (mag > 0) {
+            mag -= 2;
         } else {
-            step += 2;
+            mag += 2;
         }
-        g_BattleCursor1Step = step;
+        g_BattleCursor1Step = mag;
     }
-    step = g_BattleCursor1Offset;
-    if (step != 0) {
-        if (step > 0) {
-            step -= 4;
+    mag = g_BattleCursor1Offset;
+    if (mag != 0) {
+        if (mag > 0) {
+            mag -= 4;
         } else {
-            step += 4;
+            mag += 4;
         }
-        g_BattleCursor1Offset = step;
+        g_BattleCursor1Offset = mag;
     }
 
     range = 0x24;
     offset = g_BattleCursor0Offset;
-    step = offset;
-    if (step < 0) {
-        step = -step;
-    }
-    shade = ((range - step) << 6) / 0x24;
+    mag = __builtin_abs(offset);
+    shade = ((range - mag) << 6) / 0x24;
     sign = g_BattleCursor0Step >= 0;
     g_BattlePrevCursorIndex0 = g_BattleCursorIndex0;
     g_BattlePrevCursorIndex1 = g_BattleCursorIndex1;
     func_8007F05C(g_BattleCursorIndex0, pPkt++, 0, offset, shade);
     if ((g_BattleSlotConfirmFlags & 1) == 0) {
         step = g_BattleCursor0Step;
-        mag = step;
-        if (mag < 0) {
-            mag = -mag;
-        }
+        mag = __builtin_abs(step);
         shade = (mag << 6) / 0x24;
         func_8007F05C(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta0, pPkt++, 0, g_BattleCursorArrowOffsets[sign].xOffset + step, shade);
         func_8007F05C(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta1, pPkt++, 0, -0x24, 0);
@@ -1471,19 +1465,13 @@ void func_8007F258(void) {
     }
 
     offset = g_BattleCursor1Offset;
-    step = offset;
-    if (step < 0) {
-        step = -step;
-    }
-    shade = ((range - step) << 6) / 0x24;
+    mag = __builtin_abs(offset);
+    shade = ((range - mag) << 6) / 0x24;
     sign = g_BattleCursor1Step >= 0;
     func_8007F05C(g_BattleCursorIndex1, pPkt++, 1, offset, shade);
     if ((g_BattleSlotConfirmFlags & 2) == 0) {
         step = g_BattleCursor1Step;
-        mag = step;
-        if (mag < 0) {
-            mag = -mag;
-        }
+        mag = __builtin_abs(step);
         shade = (mag << 6) / 0x24;
         func_8007F05C(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[sign].indexDelta0, pPkt++, 1, g_BattleCursorArrowOffsets[sign].xOffset + step, shade);
         func_8007F05C(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[sign].indexDelta1, pPkt++, 1, -0x24, 0);
@@ -1507,8 +1495,8 @@ void func_8007F258(void) {
     }
     BattleByteRegTestReg((u8*)g_BattleEntries[g_BattleCursorIndex1][2]);
     BattleSetTextColor(0);
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007F258);
+}
+
 
 
 
