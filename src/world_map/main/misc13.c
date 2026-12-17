@@ -948,6 +948,9 @@ s32 WorldMapGetTilePlaneHeight(s32 x, s32 z) {
 // (sched2 ranks the lhu chain first), so that slot is not a statement-order question.
 // Everything else in the body is unchanged from ROUND 665 (see the note above the stub, which lists the nine earlier
 // spellings and their percentages).
+// ROUND 741: 97.35% / 1072 bytes / 268 insns = retail's size and insn count exactly (was 94.51 / 1076 / 269). The permuter found the last instruction: a named constant local 'new_var = 0x80' assigned before the tail flags test and used BOTH as the mask and as the else arm's stored x - that keeps 0x80 live across the branch in a register, so reorg fills the beqz delay slot with retail's 'li v1,128' instead of a nop, and the 4 bytes come back. Semantically identical to the literal (0x80 & flags, store 0x80). Rename new_var to a real constant name when the field round lands.
+// Residual, 29 differing lines, all but two families equivalent-or-scheduling: (1) the three g_WorldMapTileDiagonalAxes reads print 'lw v0,16/24/8(v0)' where retail names the absolute D_8009B254/B25C/B24C (same addresses, +0x10/+0x18/+0x8 of 0x8009B244 - typed-form/second-exception rows); (2) 'addiu s0,s1,32' against retail's 'addiu s0,s1,%lo(D_1F800020)' (same address); (3) retail emits 'sll s3,s1,0x9' (x0) before the z pair, this body after it - sched2, and the source order already matches retail's; (4) THE ONLY REAL ONE, the tail's three stores: retail keeps 'sw zero,40(s1)' and 'sw v0,36(s1)' before the ori a0/a1 pair and leaves 'move a2,s1' in the jal delay slot, this body sinks both stores past the arg setup and reorg then steals the slot for 'sw v0,36'. Measured this round and byte-identical in score: the two tail stores in either order (z,y and y,z both 97.35 / 268). No hand shape left that moves the store/arg-setup boundary.
+// Preset screened: gcc-2.7.2-cdk-psx is far worse (63.10 on this function; every already-matched function in the unit stays 100.00 under it), so the unit is not a cdk unit. Permuter this round: base=585 best=275 (823 iterations, 241 s) - the constant local above; run it again from this body before trying anything else.
 /*
 s32 func_80093A5C(s32 x, s32 z) {
     WorldMapTileZoneCell* pCell;
@@ -955,6 +958,7 @@ s32 func_80093A5C(s32 x, s32 z) {
     s32 xa;
     s32 za;
     s32 x0;
+    s32 new_var;
     s32 z0;
     s32 angle;
     s32 phase;
@@ -1033,12 +1037,13 @@ s32 func_80093A5C(s32 x, s32 z) {
     VectorNormal(pScratch->edges + 2, pScratch->edges);
     ((WorldMapPos*)&pScratch->edges[1])->x = (x >> 12) & 0x7F;
     ((WorldMapPos*)&pScratch->edges[1])->z = -((z >> 12) & 0x7F);
-    if (pCell->flags & WORLD_MAP_ZONE_CELL_UP_CORNER) {
+    new_var = 0x80;
+    if (pCell->flags & new_var) {
         height = (s16)pScratch->cornerHeight[1];
         ((WorldMapPos*)&pScratch->edges[2])->x = 0;
     } else {
         height = (s16)pScratch->cornerHeight[5];
-        ((WorldMapPos*)&pScratch->edges[2])->x = 0x80;
+        ((WorldMapPos*)&pScratch->edges[2])->x = new_var;
     }
     ((WorldMapPos*)&pScratch->edges[2])->z = 0;
     ((WorldMapPos*)&pScratch->edges[2])->y = height;
@@ -1046,6 +1051,8 @@ s32 func_80093A5C(s32 x, s32 z) {
     return ((WorldMapPos*)&pScratch->edges[1])->y << 12;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80093A5C);
+
+
 
 
 
