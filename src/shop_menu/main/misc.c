@@ -1269,7 +1269,7 @@ void ShopMenuFreeWindow(u_char index) {
 void ShopMenuInitializeWindow(u_char windowIndex, u_short x, u_short y, u_short width, u_short height, u_char shouldInitializeHandle, u8 arg6, int zIndex, u_char hasScrollBar) {
     MenuWindowParameters* pWindowParams;
 
-    if (windowIndex >= 2) {
+    if (windowIndex >= MENU_PREALLOCATED_WINDOW_COUNT) {
         g_Menu->windows[windowIndex] = HeapAlloc(sizeof(MenuWindow), 0);
         bzero(g_Menu->windows[windowIndex], sizeof(MenuWindow));
         g_Menu->windowParameters[windowIndex] = HeapAlloc(sizeof(MenuWindowParameters), 0);

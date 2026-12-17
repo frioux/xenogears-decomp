@@ -25,7 +25,6 @@
 #define MENU_ARCHIVE_SEDS_ENTRY 5
 // Windows 0 and 1 are allocated by the menu setup, so InitializeWindow allocates only from
 // this index up
-#define MENU_PREALLOCATED_WINDOW_COUNT 2
 // Entries in g_MemberChangeMenuStatLabelGlyphIndexes: the "LV", "HP/" and "MP/" glyphs
 #define MENU_STAT_LABEL_GLYPH_COUNT 9
 

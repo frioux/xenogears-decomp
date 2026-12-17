@@ -112,6 +112,9 @@
 // Modes for memory management functions
 #define MENU_DATA_INITIALIZE 0x1
 #define MENU_DATA_FREE 0x0
+// The window count g_Menu already holds ready-made; every *InitializeWindow only allocates the
+// windows at this index and above (member_change_menu, shop_menu, gear_shop_menu).
+#define MENU_PREALLOCATED_WINDOW_COUNT 2
 
 #define SHOP_DATA_INITIALIZE 0x0
 #define SHOP_DATA_FREE 0x10
