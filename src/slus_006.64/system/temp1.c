@@ -1129,6 +1129,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023B84);
 // MEASURED DEAD this round, all at 700 / 175 unless noted: the commuted join for (a), flags = ((tpl & 3) << 2) | (tplA8 >> 30), is 86.47% / 704 bytes / 176 insns / 177 rows - it rotates the whole function, so operand order is not the lever for (a); the two tail words named into u32 locals and stored afterwards (cc1 folds both back, 90.97, same 52 rows); the typed view g_SpriteFlags0x3C(pSpriteData).flags for the 0x3C RMW (90.97, same 52 rows, costs the a1/v0 mask hand-out - raw cast kept).
 // The body still carries the pAnimFile = pSpriteData->pVramData round-trip (load-bearing for retail s1) and the raw (*(u32*)((u8*)pSpriteData + 0x3C)) casts, so it is ROUGH.
 // ROUND 741 re-measure after un-park: 91.93% / 700 bytes / 175 insns (retail's exact .size and count: linkable), 52 differing rows - no drift from the R721 body. Measured this round, all at 700 / 175 and every one of them 52 rows: the two tail RMW statements swapped in source order (byte-identical, sched decides, as R721 predicted for the twin); both tail words named into u32 locals read before the four zero stores (cc1 folds them back, 90.97); the capacity read hoisted into a u16 local at the block head (90.97, the same fold); the 0xA8/0xAC flags join as an in-place two-statement chain in retail's commuted operand order ((ac&3)<<2 first, then |= a8>>30) - which IS retail's in-place or v0,v0,v1 - but it rotates the block and reads 86.47 / 704 / 176 / 177 rows, so (a) is a genuine tie: retail's in-place or and retail's ((a8>>30)|...) operand order are mutually exclusive from source, exactly as R721 concluded. REMAINING residual unchanged: (a) the flags join mirror (6 rows), (b) the tail block's load/register schema (44 rows: retail hoists BOTH tail words and the capacity lhu to the block head with 0xFFFE1FFF in v0 and -4 created late at its use, this body materialises -4 at the head which is one register too many for the 0x40 load to hoist), (c) one load-delay slot (lui a2,0xfff8 vs li a0,-7937). Below the 99% permuter gate; four earlier lanes plus this one have not moved it.
+// ROUND 741: 92.36% / 700 bytes / 175 insns (retail's exact .size and count, linkable), 36 differing rows - a NEW BEST over R721's 52 rows, and residual (a) is CLOSED. WHAT CLOSED IT is lever a-half-of-a-bitfield-index-hoisted-into-an-arm-local-orders-the-or: hoist the 0xA8 HALF into a block local READ FIRST (u32 highBits = (u32)pTemplate->flags_0xA8 >> 30;) and then write the or with the 0xAC half first (flags = ((pTemplate->flags_0xAC.flags & 3) << 2) | highBits;) - the or's destination then coalesces with the 0xAC half, which is retail's exact 'or v0,v0,v1 / sll v1,v0,0x1e / or a0,a0,v1', and the 0xAC 2-bit store's mirror goes with it. The plain commuted ONE-EXPRESSION spelling (86.47 / 704 / 176) fails because it creates the 0xAC term first and so rotates the whole function: the two-statement hoist is the only form that keeps retail's load order AND retail's or. REMAINING residual, ONE block, 34 of the 36 rows, all of it the tail: retail hoists BOTH tail words and the capacity lhu to the block head (lw a0,64 / lw v1,60 / lui+lhu a1) and creates its -4 mask LATE at that mask's own use, while this body materialises 0xFFFE1FFF and -4 at the head, and the -4 is the register that costs the second load its hoist (retail holds 4 values at the head: 0x40, 0x3C, capacity, mask; this body: 0x3C, mask1, -4, (type&3)). The 0x3C chain also stores before the 0x40 chain (retail's order is 0x40 then 0x3C; the two words are disjoint so sched may swap them freely). Plus (c), one load-delay slot: retail fills the slot after lw v0,116(t1) with lui a2,0xfff8, the body has li a0,-7937 there. MEASURED DEAD at 700 / 175 on the pre-R741 body (all 52 rows): tail RMW source order swapped (byte-identical), both tail words named into u32 locals (folded back, 90.97), capacity hoisted into a u16 local at the block head (folded back, 90.97). Below the 99% permuter gate; five earlier lanes plus this one have not moved the tail block.
 /*
 AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 jointTaskSize) {
     u8* pAnimationOffsets;
@@ -1155,6 +1156,7 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
         if (pTemplate) {
             u32 a8Flags;
             u32 tplFlags;
+            u32 highBits;
 
             pSpriteData->pCurAnimFile = pTemplate->pCurAnimFile;
             pSpriteData->pDefaultAnimFile = pTemplate->pDefaultAnimFile;
@@ -1172,7 +1174,8 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
             pSpriteData->flags_0xAC.flags = (pSpriteData->flags_0xAC.flags & 0xFFF8007F) | tplFlags;
             pSpriteData->field_0x7C = pTemplate->field_0x7C;
             pSpriteData->field_0x7C = pTemplate->field_0x7C;
-            flags = ((u32)pTemplate->flags_0xA8 >> 30) | ((pTemplate->flags_0xAC.flags & 3) << 2);
+            highBits = (u32)pTemplate->flags_0xA8 >> 30;
+            flags = ((pTemplate->flags_0xAC.flags & 3) << 2) | highBits;
             a8Flags = pSpriteData->flags_0xA8 & 0x3FFFFFFF;
             a8Flags |= flags << 30;
             pSpriteData->flags_0xA8 = a8Flags;
@@ -1196,6 +1199,8 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
     return pAnimTask;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023FD8);
+
+
 
 
 
