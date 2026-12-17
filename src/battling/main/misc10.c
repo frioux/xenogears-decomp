@@ -743,6 +743,13 @@ void BattleActorCreateRotatedPart(Misc10Actor* pActor) {
 // $s0 before global-alloc hands pActor a register (levers.md, local-alloc-before-global-alloc), so the whole
 // cascade is one closed hand-out, and the only shape that makes pNode global (its store moved past the
 // switch) is 95.02 / 852. No permuter run: 98.49 is below the 99% gate.
+// ROUND 748 (park lane): un-parked, re-measured LIVE at 98.49% / retail's exact 840 bytes (145 differing lines, all register names), then
+// ran lever.py 'regalloc callee-saved swapped tie' and tested the one axis the notes had left open on the CALLER-SAVED side:
+// moving the copy loop's 'row = 0;' before 'pDst = pBuf;' ('for (; row < 0x16; row++)') does NOT flip pDst/row's a1/a2
+// hand-out (98.42 / 840 / 145 lines, same a1=pDst a2=row), so the caller-saved assignment is not driven by def/emission
+// order either - it is the same closed allocator fact rounds 624/645/666 already mapped, and the four residuals stand
+// unchanged (pActor $s0 / pNode $s1 mirror, action loop a0/a1, copy loop a1/a2, pVisiblePartIndices addu operand order).
+// No permuter run: 98.49 is below the 99% gate.
 /*
 void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     RECT rect;
@@ -854,6 +861,8 @@ void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     LoadImage(&rect, (u_long*)(pData->pImage + 0x3E4));
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_80084C88);
+
+
 
 
 
