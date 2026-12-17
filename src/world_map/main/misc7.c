@@ -1586,6 +1586,20 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
 // Round 720: NEW LEVER - the arm-head store group of the five rotation arms (cases 1/5/7/9/10: command/state/unk5C, plus case 5's shakeAmount) is written through volatile casts, and that is what pins it to the arm top in source order. sched2 had sunk that group below the camera stores (and case 1's below the ViewRotationY lh), which misaligned every arm-head diff row. 83.15 -> 88.88 percent / 1616 bytes / 404 insns (retail 1672 / 418), differing lines 312 -> 299. Kept as best percent.
 // Barrier variants measured on top of the volatile heads, all rejected on percent but informative: a do-while after the volatile Z-rotation store pins retail's Z-store-above-unk50/38 position (84.87 / 1624 / 406); adding one after the unk3C store in cases 1, 5 AND 9 gives 83.95 / 1680 / 420 insns and 273 differing lines, the best STRUCTURE seen (2 instructions over retail, case 1's whole angle block within one delay slot and the store positions) - percentage and structure still trade on this function. Volatile READS of the two angle globals (to pin the unk50/unk38 pair above the lh) is dead: 77.96 / 1796 / 449.
 // Remaining residual on this body: case 1's angle block - retail keeps the unk50/unk38 pair above the ViewRotationY lh, the CameraHeight store in the Z lh delay slot and the nop in the Y lh slot; this build hoists the pair below the lh, CameraHeight above the Z lh and the nop into the Z slot - and the angle tail is still ONE shared copy where retail owes three (cases 1/5/9).
+// Best: 89.43%, 1640 bytes / 410 insns against retail's 1672 / 418 (round 741; up from
+// 88.88 / 1616 / 404). NEW: ONE do-while barrier in case 1 only, placed after its unk3C
+// store, splits that arm's angle tail off the shared one and buys the 6 insns and +0.55.
+// Barriers in cases 1+5 (86.89 / 1656 / 414) and 1+9 (88.24 / 1656 / 414) are WORSE, and
+// 1+5+9 is 83.95 (round 720), so objdiff's percent prefers exactly one split even though
+// retail has three copies.
+// Also measured dead this round: a volatile store cast on case 1's LAST angle store
+// (*(volatile s32 *)&pSlot->unk40) is BYTE-IDENTICAL to the plain store (88.88 / 1616 /
+// 404), i.e. a volatile MEM does not make that copy rtx-distinct for jump.c, so the
+// round-570 'give one copy a pointer local' handle has no equivalent here (all five arms
+// store through the same pSlot, which coalesces).
+// Residual: the angle tail (sll Y / sll Z / sw 54 / sw 3C / sw 58 / sw 40) is still ONE
+// copy shared by cases 1/5/9 where retail keeps three inline copies; cases 7/10's share
+// already is retail's .L80082C40. Earlier rounds' measurements stand (see above).
 /*
 s32 func_800828DC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -1613,6 +1627,7 @@ s32 func_800828DC(s32 index) {
         pSlot->unk38 = 0xFFFE0000;
         pSlot->unk54 = g_WorldMapViewRotationY << 12;
         pSlot->unk3C = g_WorldMapViewRotationY << 12;
+        do { } while (0); // splits case 1's angle tail off the shared one
         g_WorldMapCameraHeight = 0x3E0000;
         pSlot->unk58 = g_WorldMapViewRotationZ << 12;
         pSlot->unk40 = g_WorldMapViewRotationZ << 12;
@@ -1789,6 +1804,8 @@ s32 func_800828DC(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800828DC);
+
+
 
 
 
