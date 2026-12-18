@@ -210,6 +210,20 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E6CFC);
    instruction count and byte count as retail, so the residual is still only operand order
    and register names. No new spelling spent: twin_for.py's only twin is the 0.61-shape
    MenuDrawSlotResourceSprites, whose full port is measured below at 82.57 / 612.
+   Round 767 REDO lane (this tree): un-parked and re-measured 88.75 / 608 / 152 = retail's exact
+   size and count, so the body below stays the best. The twin's asm was read for the first time
+   (asm/menu/matchings/main/misc11_r2_b/MenuDrawSlotResourceSprites.s) and it DOES reach retail's
+   late prim-base pair with the same `primOffset`/`pPrims` statements, so two portings of it were
+   measured rather than assumed:
+   - the twin's embedded-assignment counter read `*((pCount = base + index * STRIDE) + 0x130A)`
+     for the `* 0x50` argument only, prim statements kept, is 82.76 / 612 / 153;
+   - the full twin shape (`== MENU_DIGIT_NONE) continue`, `*((pSlot = base + index * STRIDE) + K)
+     +=` LHS and the pCount argument) is 82.76 / 612 / 153, i.e. the same body.
+   Both move the pair the wrong way: gcc puts `addiu a2,s1,2712 / addu t1,a2,<base>` in the beq
+   DELAY SLOT (the twin's own slot holds `sll v0,s2,2`) and the base then dies there, so the twin's
+   late pair does not transfer to a body with two digit loops. That closes the twin route: the pair
+   has now been measured at all three source positions (statement 88.75, inline argument 82.95,
+   embedded assignment 78.44) and no loop-level statement can move it past the LHS address.
 void func_801E6CFC(u8 index, u8* pEntry) {
     u8* pPrims;
     s32 primOffset;
