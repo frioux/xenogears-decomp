@@ -865,6 +865,31 @@ extern void func_80024730(AnimTask* pAnimTask);
 // MEMORY read, whose cse forward of the just-stored word is what emits retail's `move v1,a0`.
 // Same family as the unit's func_80023804 park (lever a-flag-word-rmw-mask-can-never-take-v0): a
 // word-vs-mask register contest on a flag-word read-modify-write, closed by nothing tried in 9 rounds.
+// ROUND 772 re-measure after un-park: 90.68 percent, 1108 bytes / 277 insns = retail's exact .size and
+// instruction count, 118 differing rows, instruction multiset exact. No drift from the R736/R745 body.
+// THE WHOLE DIFF IS ONE HAND-OUT and every row derives from it. Retail: the 0x40 word takes $a0, so the
+// two mask constants fall to $a1/$a2 and -7937 is born LATE into $a1 (reusing it after mask1 dies at
+// its single use), leaving $t0/$t1 for -4/-5. This body: the word takes $t0, so mask1 holds $a0,
+// mask2 $a1 and -7937 is hoisted to the block head into $a2 (it is live from there to the flagBit arm),
+// which is the extra simultaneous live value the R686 -dg dump named; -4/-5 consequently land $t2/$t1.
+// THREE WAYS TO GIVE THE WORD $a0, ALL MEASURED DEAD HERE (checked this round against levers.md):
+// (1) a-mask-result-named-into-a-later-redefined-local is already satisfied by this body: the word IS the
+// shared 'flags' local redefined later in the A8/AC join, which is precisely what makes global-alloc
+// (not local-alloc) home it, and that is the wrong pool - the masks are local allocnos and take $a0/$a1
+// first. R736's 'word40' split (rolling it back to a block-local) lands $v1, 90.25 / 116 rows.
+// (2) the round-663 barrier route is a SIZE change: the -7937 constant is shared by the 0x1F00 RMW and
+// the flagBit arm, so splitting the block re-materialises the 32-bit constant (+2 insns, 1116 bytes,
+// unlinkable), and round 692's lever limit says a barrier cannot help a block whose residual is sched1
+// hoisting a constant word to its head.
+// (3) splitting -7937 into two C-level uses so the two constants get separate short-range local pseudos
+// would free $a0 for the word, but cse merges the two identical constants back into one, and if it did
+// not, the arm would materialise a second lui/ori (+2 insns, unlinkable) - the same trade as (2).
+// (4) MEASURED this round: the three masks named into u32 locals whose defs sit above a do{}while(0)
+// barrier and whose uses sit below it (the round-663 shape, aimed at moving them out of local-alloc's
+// pool so the word could claim $a0) reads 88.47 percent / 118 rows at the same 1108 / 277 - the masks
+// still take $a0/$a1 and the word still takes $t0, so that route is dead too.
+// Below the 99 percent permuter gate; this is the sixth lane on this function. Verdict: GIV_TIE on the
+// block-local constant count, not a spelling problem.
 /*
 SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimPackage) {
     AnimTask* pAnimTask;
@@ -957,6 +982,8 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
     return pTarget;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023B84);
+
+
 
 
 
