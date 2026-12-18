@@ -994,6 +994,18 @@ s32 WorldMapCheckTriangleEdgeSide(WorldMapPos *pPos, s32 yOffset, u16 setIndex, 
     return (pDst->vx ^ pDst->vy) >> 31;
 }
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8_b", func_80085760);
+// Round 754: re-measured, still 78.64% (1368 bytes). A fresh body written from
+// the .s with absolute literals for every scratchpad slot was WORSE both ways:
+// one `(VECTOR *)0x1F8000xx` per slot = 74.06% (1528 bytes), the same slots as
+// `*(s32 *)0x1F8000xx` scalars = 62.58% (1496 bytes). Both times gcc kept each
+// literal address in a callee-saved register (frame 0x40, s0-s7) instead of
+// emitting the bare-constant `sw $v0,(0x1F8000xx)($at)`, so the pointer-local
+// body below remains the best. What DID close in this unit (func_800848F4,
+// 68.77 -> 99.86) was: a struct over the scratchpad so gcc has ONE base, the
+// matrix translation at t[0..2] (not t[1..3]), gte_SetRotMatrixRows_gpr +
+// gte_SetTransMatrix_gpr instead of gte_SetRotMatrix/SetTransVector, and
+// gte_stflg(&slot) instead of gte_stflg_val + store - porting those four here is
+// the next move, not another spelling of the absolute addresses.
 // Best: 78.64% in 1368 bytes vs retail's 1400 (32 bytes / 8 insns short). The
 // body below is structurally right -- it is the register frame that is wrong:
 // retail's frame is 0x30 and it keeps only three scratchpad bases live
