@@ -1335,6 +1335,10 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
 // round-735 number is confirmed, not stale.
 extern FieldTextBox g_FieldTextBoxWords[] __asm__("g_FieldTextBoxes");
 // ROUND 764 (re-do lane): un-parked, diffed live and re-measured UNCHANGED at 83.36 / 1740 bytes / 435 insns against retail 1804 / 451 (the round-706/751 body, alias split intact), then parked again with no edit. No spelling tried this round: the sibling FieldTextBoxInitializePrimitives proved in the same session that the family-granular alias route buys the INSTRUCTION COUNT without buying the row alignment (14 source names -> 490 insns / 1960 bytes vs retail 488 / 1952 but 71.65%), and this function's residual is the same anchor/stride lifetime question (tools/rounds/levers.md, a-shared-symbol-anchor-with-addiu-deltas-is-a-cse-reload). Every lever that file records for a re-formed stride has been measured on this body in rounds 697/706/715 and is in the notes below.
+// ROUND 788 (re-do lane): un-parked, diffed live and re-measured UNCHANGED at 83.36 / 1740 bytes / 435 insns against retail 1804 / 451, frame 0x78 against 0x70 (the round-706/751 body, alias split intact). twin_for.py: no twin. m2c_draft.sh prints the FLATTENED form (`&g_FieldTextBoxes->_pad[0x38] + temp_s0` with one shared stride temp), i.e. the spelling already measured dead at 81.03, so it was not written.
+// CENSUS THIS ROUND, and it CORRECTS the named residual above: the body does NOT hold the stride in one register for the whole function. Counting the seven-instruction chain (sll 3 / addu / sll 2 / addu / sll 2 / subu / sll 3 = index * 0x498) in both objects: retail 7 chains, this body 6. Retail's are at 0x8007F9D0 (top store cluster, into s0), twice in the portrait arms, 0x8007FC2C (cursor.visibility, into s0), 0x8007FD48 (after GetStringEntry, into a0), one in the SetRect/inset region and 0x8007FFA0 (tail). The one this body is missing is the post-GetStringEntry re-derivation at 0x8007FD48: there retail forms the stride into $a0 and writes ALL eight tail fields (0x28 flags read-modify-write, 0xA8 string, 0x40E, 0x416, 0x418, 0x408, 0x412) through the at-triple, while this body keeps the stride in $16 across that call and adds it to a base it ALSO keeps live (`la $18,g_FieldTextBoxes+24`, formed from the SystemStringInit first argument), so two of the tail stores come out one instruction cheaper ('sb $4,0($5)' and 'sw $2,0($3)' instead of retail's lui/addu/store).
+// Access census: retail 34 box accesses (28 stores + 6 loads), this body 32 (25 + 6, the two missing being exactly the sb 0x80 and sw 0xA8 above); retail 36 at-triples, this body 30. So the 16-instruction deficit splits as -7 (the missing chain) and -9 (per-store address form: retail re-forms the element base per store, this body keeps two bases live in $16/$18).
+// Not run: the permuter (83.36 is far below the 99 gate; rounds 640 and 751 measured PERMUTER_NONE on this body). Every lever tools/rounds/levers.md records for a re-formed stride is measured on this body in rounds 697/706/715 (the a-loaded-byte-in-its-own-local-breaks-an-index-cse limit is explicit there: a stride whose multiplicand is a live parameter cannot be split by naming it twice), and the alias split that does work here is already in the body. Next attempt should target the $18 base (the string/textBox base kept live across GetStringEntry) rather than the stride: killing that base is what should both return the two folded stores and force the post-call re-derivation.
 /*
 s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s32 height,
                   s32 curActorIndex, s32 actorIndex, s32 mode, u32 flags, u32 faceFlags) {
@@ -1458,6 +1462,8 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007F8DC);
+
+
 
 
 
