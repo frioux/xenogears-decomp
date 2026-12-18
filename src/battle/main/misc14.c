@@ -17,6 +17,10 @@
 #define BATTLE_EFFECT_SLOT_COUNT 3
 // Stride of one slot's entry in the D_800CDCB8/BC/D0/D4 counter tables, one s32 each.
 #define BATTLE_EFFECT_SLOT_STRIDE 8
+// The bytes one drawn sprite package occupies in g_BattleSpriteColumnWork's package block:
+// a column's package counter times this is where its next package is drawn. Same meaning and
+// value as src/battle/main/misc17.c's constant of this name.
+#define BATTLE_SPRITE_PACKAGE_SIZE 80
 // Digit sprite ids are indices into the value glyph set that starts at this id.
 #define BATTLE_VALUE_DIGIT_SPRITE_BASE 0x92
 // Status icon sprite ids are indices into the icon set that starts at this id.
@@ -331,7 +335,7 @@ void BattleBuildFlaggedSlotSpriteColumn(void) {
     g_BattleSpriteColumnWork[0x5DA1] = 0;
     for (i = 0; i < BATTLE_STATUS_ICON_COUNT; i++) {
         if ((u16)BattleMaskHasStatusBit(g_BattleStatusFlags, i) != 0) {
-            off = g_BattleSpriteColumnWork[0x5DA1] * 0x50 + 0x4CE0;
+            off = g_BattleSpriteColumnWork[0x5DA1] * BATTLE_SPRITE_PACKAGE_SIZE + 0x4CE0;
             g_BattleSpriteColumnWork[0x5DA1] += BattleDrawSpritePackage(i + BATTLE_STATUS_ICON_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), 0xE0, pitch >> 16);
             pitch += 0xA0000;
         }
@@ -351,7 +355,7 @@ void BattleBuildBlendedSprite(void) {
     g_BattleSpriteColumnWork[0x5D75] = BattleDrawSpritePackage(arg0, (s32)(g_BattleSpriteColumnWork + 0x3AC0), 0xA0, 0x64);
     g_BattleSpriteColumnWork[0x5D84] = g_BattlePrimStartIndex;
     for (i = 0; i < g_BattleSpriteColumnWork[0x5D75]; i++) {
-        pEntry = (i * 2 + g_BattleSpriteColumnWork[0x5D84]) * 0x28 + 0x3AC0;
+        pEntry = (i * 2 + g_BattleSpriteColumnWork[0x5D84]) * sizeof(POLY_FT4) + 0x3AC0;
         BattleSetPrimGrey80BlendAdd((u8*)(pEntry + (s32)g_BattleSpriteColumnWork));
     }
 }
@@ -369,10 +373,10 @@ void BattleBuildGrey80BlendSpriteColumnPair(void) {
     g_BattleSpriteColumnWork[0x5D7F] = BattleDrawSpritePackage(slotB, (s32)(g_BattleSpriteColumnWork + 0x43D0), 0xA0, 0x64);
     g_BattleSpriteColumnWork[0x5D8E] = g_BattlePrimStartIndex;
     for (i = 0; i < g_BattleSpriteColumnWork[0x5D77]; i++) {
-        BattleSetPrimGrey80BlendAdd(g_BattleSpriteColumnWork + ((i * 2 + g_BattleSpriteColumnWork[0x5D86]) * 0x28 + 0x3E80));
+        BattleSetPrimGrey80BlendAdd(g_BattleSpriteColumnWork + ((i * 2 + g_BattleSpriteColumnWork[0x5D86]) * sizeof(POLY_FT4) + 0x3E80));
     }
     for (i = 0; i < g_BattleSpriteColumnWork[0x5D7F]; i++) {
-        BattleSetPrimGrey80BlendSub(g_BattleSpriteColumnWork + ((i * 2 + g_BattleSpriteColumnWork[0x5D8E]) * 0x28 + 0x43D0));
+        BattleSetPrimGrey80BlendSub(g_BattleSpriteColumnWork + ((i * 2 + g_BattleSpriteColumnWork[0x5D8E]) * sizeof(POLY_FT4) + 0x43D0));
     }
 }
 void BattleBuildGrey80BlendSpriteColumn5(void) {
@@ -385,14 +389,14 @@ void BattleBuildGrey80BlendSpriteColumn5(void) {
     while (i < 5) {
         s32 slot = D_800C3CF8[i++];
         if (slot != BATTLE_VALUE_DIGIT_NONE) {
-            off = g_BattleSpriteColumnWork[0x5D78] * 0x50 + 0x4E70;
+            off = g_BattleSpriteColumnWork[0x5D78] * BATTLE_SPRITE_PACKAGE_SIZE + 0x4E70;
             g_BattleSpriteColumnWork[0x5D78] += BattleDrawSpritePackage(slot + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0x46);
             pitch += 0x60000;
         }
     }
     g_BattleSpriteColumnWork[0x5D87] = g_BattlePrimStartIndex;
     for (i = 0; i < g_BattleSpriteColumnWork[0x5D78]; i++) {
-        BattleSetPrimGrey80BlendAdd((u8*)((off2 = (i * 2 + g_BattleSpriteColumnWork[0x5D87]) * 0x28 + 0x4E70) + (s32)g_BattleSpriteColumnWork));
+        BattleSetPrimGrey80BlendAdd((u8*)((off2 = (i * 2 + g_BattleSpriteColumnWork[0x5D87]) * sizeof(POLY_FT4) + 0x4E70) + (s32)g_BattleSpriteColumnWork));
     }
 }
 void BattleBuildGrey80BlendSpriteColumn6(void) {
@@ -412,19 +416,19 @@ void BattleBuildGrey80BlendSpriteColumn6(void) {
         while (i < 2) {
             s32 slot = D_800C3CFB[i++];
             if (slot != BATTLE_VALUE_DIGIT_NONE) {
-                off = g_BattleSpriteColumnWork[0x5D79] * 0x50 + 0x4FB0;
+                off = g_BattleSpriteColumnWork[0x5D79] * BATTLE_SPRITE_PACKAGE_SIZE + 0x4FB0;
                 g_BattleSpriteColumnWork[0x5D79] += BattleDrawSpritePackage(slot + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0x4E);
                 pitch += 0x60000;
                 n++;
             }
         }
-        g_BattleSpriteColumnWork[0x5D79] += BattleDrawSpritePackage(0x9D, (s32)((g_BattleSpriteColumnWork[0x5D79] * 0x50 + columnBase) + (s32)g_BattleSpriteColumnWork), (s16)(0x11A + n * 6), 0x4E);
+        g_BattleSpriteColumnWork[0x5D79] += BattleDrawSpritePackage(0x9D, (s32)((g_BattleSpriteColumnWork[0x5D79] * BATTLE_SPRITE_PACKAGE_SIZE + columnBase) + (s32)g_BattleSpriteColumnWork), (s16)(0x11A + n * 6), 0x4E);
     } else {
         g_BattleSpriteColumnWork[0x5D79] = BattleDrawSpritePackage(0xA2, (s32)(g_BattleSpriteColumnWork + 0x4FB0), 0x11A, 0x4E);
     }
     g_BattleSpriteColumnWork[0x5D88] = g_BattlePrimStartIndex;
     for (i = 0; i < g_BattleSpriteColumnWork[0x5D79]; i++) {
-        BattleSetPrimGrey80BlendAdd((u8*)((off2 = (i * 2 + g_BattleSpriteColumnWork[0x5D88]) * 0x28 + 0x4FB0) + (s32)g_BattleSpriteColumnWork));
+        BattleSetPrimGrey80BlendAdd((u8*)((off2 = (i * 2 + g_BattleSpriteColumnWork[0x5D88]) * sizeof(POLY_FT4) + 0x4FB0) + (s32)g_BattleSpriteColumnWork));
     }
 }
 void BattleBuildGrey80BlendSpriteColumn7(void) {
@@ -439,16 +443,16 @@ void BattleBuildGrey80BlendSpriteColumn7(void) {
     BattleParseNumberToDigits(D_800D2C36);
     for (i = 0; i < BATTLE_STATUS_DIGIT_COUNT; i++) {
         if (D_800C3CFA[i] != BATTLE_VALUE_DIGIT_NONE) {
-            off = g_BattleSpriteColumnWork[0x5D7A] * 0x50 + 0x50A0;
+            off = g_BattleSpriteColumnWork[0x5D7A] * BATTLE_SPRITE_PACKAGE_SIZE + 0x50A0;
             g_BattleSpriteColumnWork[0x5D7A] += BattleDrawSpritePackage(D_800C3CFA[i] + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0x56);
             pitch += 0x60000;
             n++;
         }
     }
-    g_BattleSpriteColumnWork[0x5D7A] += BattleDrawSpritePackage(0x9D, (s32)((g_BattleSpriteColumnWork[0x5D7A] * 0x50 + columnBase) + (s32)g_BattleSpriteColumnWork), (s16)(0x11A + n * 6), 0x56);
+    g_BattleSpriteColumnWork[0x5D7A] += BattleDrawSpritePackage(0x9D, (s32)((g_BattleSpriteColumnWork[0x5D7A] * BATTLE_SPRITE_PACKAGE_SIZE + columnBase) + (s32)g_BattleSpriteColumnWork), (s16)(0x11A + n * 6), 0x56);
     g_BattleSpriteColumnWork[0x5D89] = g_BattlePrimStartIndex;
     for (i = 0; i < g_BattleSpriteColumnWork[0x5D7A]; i++) {
-        off2 = (i * 2 + g_BattleSpriteColumnWork[0x5D89]) * 0x28 + 0x50A0;
+        off2 = (i * 2 + g_BattleSpriteColumnWork[0x5D89]) * sizeof(POLY_FT4) + 0x50A0;
         BattleSetPrimGrey80BlendAdd(&g_BattleSpriteColumnWork[off2]);
     }
 }
@@ -463,14 +467,14 @@ void BattleBuildGrey80BlendSpriteColumn2(void) {
     while (i < 2) {
         s32 slot = D_800C3CFB[i++];
         if (slot != BATTLE_VALUE_DIGIT_NONE) {
-            off = g_BattleSpriteColumnWork[0x5D7B] * 0x50 + 0x51E0;
+            off = g_BattleSpriteColumnWork[0x5D7B] * BATTLE_SPRITE_PACKAGE_SIZE + 0x51E0;
             g_BattleSpriteColumnWork[0x5D7B] += BattleDrawSpritePackage(slot + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0x5E);
             pitch += 0x60000;
         }
     }
     g_BattleSpriteColumnWork[0x5D8A] = g_BattlePrimStartIndex;
     for (i = 0; i < g_BattleSpriteColumnWork[0x5D7B]; i++) {
-        BattleSetPrimGrey80BlendAdd((u8*)((off2 = (i * 2 + g_BattleSpriteColumnWork[0x5D8A]) * 0x28 + 0x51E0) + (s32)g_BattleSpriteColumnWork));
+        BattleSetPrimGrey80BlendAdd((u8*)((off2 = (i * 2 + g_BattleSpriteColumnWork[0x5D8A]) * sizeof(POLY_FT4) + 0x51E0) + (s32)g_BattleSpriteColumnWork));
     }
 }
 
@@ -483,7 +487,7 @@ void BattleDrawSlotValueDigitColumns(u8 arg0) {
     while (i < BATTLE_VALUE_DIGIT_COUNT) {
         s32 slot = g_BattleValueDigitSpriteIds[i++];
         if (slot != BATTLE_VALUE_DIGIT_NONE) {
-            s32 off = g_BattleSpriteColumnWork[0x5D7C] * 0x50 + 0x5280;
+            s32 off = g_BattleSpriteColumnWork[0x5D7C] * BATTLE_SPRITE_PACKAGE_SIZE + 0x5280;
             g_BattleSpriteColumnWork[0x5D7C] += BattleDrawSpritePackage(slot + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0xCC);
         }
         pitch += 0x80000;
@@ -495,13 +499,13 @@ void BattleDrawSlotValueDigitColumns(u8 arg0) {
     pitch = 0x48 << 16;
     for (; i < BATTLE_VALUE_DIGIT_COUNT; i++) {
         if (g_BattleValueDigitSpriteIds[i] != BATTLE_VALUE_DIGIT_NONE) {
-            s32 off = g_BattleSpriteColumnWork[0x5D7D] * 0x50 + 0x53C0;
+            s32 off = g_BattleSpriteColumnWork[0x5D7D] * BATTLE_SPRITE_PACKAGE_SIZE + 0x53C0;
             g_BattleSpriteColumnWork[0x5D7D] += BattleDrawSpritePackage(g_BattleValueDigitSpriteIds[i] + BATTLE_VALUE_DIGIT_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), pitch >> 16, 0xCC);
             pitch += 0x80000;
         }
     }
     {
-        s32 off = g_BattleSpriteColumnWork[0x5D7D] * 0x50 + 0x53C0;
+        s32 off = g_BattleSpriteColumnWork[0x5D7D] * BATTLE_SPRITE_PACKAGE_SIZE + 0x53C0;
         g_BattleSpriteColumnWork[0x5D7D] += BattleDrawSpritePackage(0x9C, (s32)(off + (s32)g_BattleSpriteColumnWork), 0x41, 0xCC);
     }
     g_BattleSpriteColumnWork[0x5D8C] = g_BattlePrimStartIndex;
