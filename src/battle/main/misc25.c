@@ -990,6 +990,18 @@ extern u16 D_800D3360;
 // register, which names this function as closed ('do not spend a lane re-proving it'), and the arithmetic agrees: a
 // register-based +2 load needs either an escaped address or a base loaded from memory, one extra instruction each, so the
 // floor is 608 against retail's 604. No new spelling spent; parked again at the body below.
+// ROUND 763 (preset question, answered with measurements): un-parked, re-measured 96.47% / 612 bytes / 153 insns
+// vs retail 604 / 151, the same two +2 sites and nothing else. This function is NOT a cdk case even though its
+// neighbour BattleResolveFramePointers (misc25_cdk0) is one: cdk -G8 scores 97.36 and cdk -G0 83.71 (2.6.0 -G8
+// 96.47, 2.7.2 96.21), and cdk's own cc1 .s shows why the 0.9 point is unpayable - it prints retail's +2 load
+// (`lh $2,2($22)`) but materialises the base in TWO callee-saved registers, `lui $21,%hi(g_BattleSlotVectors)` /
+// `addiu $22,$21,%lo(...)` with the +0 loads as `lhu $3,%lo(g_BattleSlotVectors)($21)`, where retail has the tied
+// `lui s5,%hi` / `addiu s5,s5,%lo` and `lhu v1,0(s5)`: one register, so the extra callee-saved save/restore costs
+// exactly what the two folds cost. The unit cannot switch either - try_flags --all under cdk -G8 puts 12 matched
+// functions below 100 (BattleIsPointWithinBounds 79.38, BattleFindNearestActorForPoint 84.91,
+// BattleComputeScaledSine 88.95, BattleModelQueueTransformCommand 89.43, BattleGetActorActionEntry 96.08).
+// Verdict: PRESET_NONE - retail's tied `la` is the 2.6.0/maspsx macro form and the +2 fold is that compiler's
+// expand-time behaviour, so the residual stays the closed compiler axis the lever records. Body unchanged.
 /*
 s16 func_800B0B14(s32 index) {
     u8 work[0x10];
@@ -1035,6 +1047,7 @@ s16 func_800B0B14(s32 index) {
     return vec[1];
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc25", func_800B0B14);
+
 
 
 
