@@ -1088,6 +1088,36 @@ done:
 // this stub but breaks nine already-matched functions of the unit (BattleBeginActorStatAnimation
 // 93.18, BattleReleaseCharSlot 92.28, BattleAllocCharSlot 86.75, and six more at 99.2-99.8), so the
 // unit cannot switch - and a split would buy a 99.23 stub at best, which is not a match.
+// PARKED 99.23%, 424 bytes / 106 insns = retail's EXACT size and instruction count.
+//   Round 766 lane: NEW BEST 96.33 -> 99.23 in TWO measured steps, both pure allocno re-ranking
+//   (every instruction is retail's own, in retail's own order):
+//   1. the y argument's mask hoisted into its own local - 'yMasked = y & 0xFFFC;' right after
+//      'y = y + arg1 * 4;', passed to BattleSetPolyFT4RectH13 as yMasked instead of the inline
+//      'y & 0xFFFC': 96.33 -> 98.12. The inline mask is what made gcc slide the y chain's last
+//      addu below the x chain (residual (2) of every earlier note); with the mask in its own
+//      statement the emitted stream is retail's: complete y chain, x chain, then the andi group
+//      in argument order a1,a2,a3, 28 differing lines left = registers only.
+//   2. 'u32 yMasked' (was u16): 98.12 -> 99.23, and it also flipped the arg0/w pair into retail's
+//      s1 while y landed in s2. The width of that one local is the knob - a HImode allocno and an
+//      SImode one sort differently in block_alloc; measured on the same body: s32/u_int = 99.23
+//      (identical to u32), u16 = 98.12, and x/w widths are load-bearing the other way (x as
+//      u32/s32 or w as u32 = 97.34/95.x, so x must stay u16 and w u8).
+//   NAMED RESIDUAL: ONE mirrored callee-saved pair. Retail keeps arg1 in s3 and r = arg1 % 2 in
+//   s4; this body the other way (arg1 s4, r s3), so 7 of the 28 differing lines are the
+//   sll/srl/subu/addu/andi/move/addiu renames through those two registers. Everything else IS
+//   retail's map: s0 = q then len&0xFF, s1 = arg0 then w, s2 = y, s8 = arg1*4, s5 = arg3,
+//   s6 = arg5, s7 = arg4.
+//   -dl on this body: arg1 9 refs / 71 insns / 5 calls, y(arg2) 4 / 45, q 4 / 28, r 3 / 22,
+//   arg0 2 / 12 - and the save order (= block_alloc order) is arg1, arg2, q, r, arg0 in BOTH
+//   bodies, so only the register hand-out differs. Measured dead this round on this body, all at
+//   424 bytes: arg2 written back vs a 'slot' local vs 'arg2 += rows' (all 98.12), 'u8 charId =
+//   arg0' local (98.12), 's32 quad = arg1 * 4' (98.12), yMasked defined at the call site or last
+//   of the three derived locals (96.33), r as u32/u_int (99.23, no move), r as s16/u8
+//   (97.2/97.7), q as u32/s16 (97.3), rows as u16 (99.13), y as one expression, y in place,
+//   x-w before the y chain, '(arg1 << 4)' for the x chain, 'rows + arg2' operand order
+//   (90.7-95.1).
+//   Next lever for the last pair: a 3-minute permuter run on THIS body (not run: clock), then
+//   variants of one extra SImode local in the entry block, which is what step 2 was.
 /*
 s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     s32 y;
@@ -1097,6 +1127,7 @@ s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     s32 rows;
     u16 x;
     u8 w;
+    u32 yMasked;
     RECT rect;
 
     q = arg1 / 2;
@@ -1112,10 +1143,11 @@ s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     arg2 = arg2 + rows;
     y = arg2 * 0x10 + 0x50;
     y = y + arg1 * 4;
+    yMasked = y & 0xFFFC;
     x = (0xC8 - arg1 * 0x10) & 0xFFF8;
     w = (q * 0x78) & 0xF8;
     BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2 + ((s32 *)g_BattlePrimStartIndex)[0]) * 0x28 + (0x5550 + (s32)g_BattleSpriteColumnWork)),
-                  y & 0xFFFC,
+                  yMasked,
                   x,
                   w,
                   0x1A,
@@ -1124,6 +1156,8 @@ s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     return arg1 + 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086028);
+
+
 
 
 
