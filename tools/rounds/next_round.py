@@ -172,8 +172,30 @@ def is_finished(unit, func):
     return unit == "slus_006.64/system/menu" and func == "func_8001C76C"
 
 
+def closed_set():
+    """(unit, func) pairs a lane reported FAMILY CLOSED: measured unreachable from source, so no
+    further lane. tools/rounds/closed.tsv, one `unit<TAB>func` per line, '#' comments."""
+    out = set()
+    p = os.path.join(ROOT, "tools", "rounds", "closed.tsv")
+    if os.path.isfile(p):
+        for ln in open(p):
+            ln = ln.split("#", 1)[0].strip()
+            if ln:
+                unit, func = ln.split("\t")
+                out.add((unit.strip(), func.strip()))
+    return out
+
+
+CLOSED = None
+
+
 def stub_reason(path, binary, unit):
     """Why a stub .s must never be briefed, or None."""
+    global CLOSED
+    if CLOSED is None:
+        CLOSED = closed_set()
+    if (unit, os.path.basename(path)[:-2]) in CLOSED:
+        return "family-closed"
     text = open(path, errors="replace").read()
     if "Handwritten function" in text:
         return "handwritten"
