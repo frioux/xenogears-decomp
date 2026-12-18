@@ -8,6 +8,7 @@
 #define MENU_STAT_BAR_WIDTH_MAX 6400 // width a stat value is scaled into, see the stat bar quads
 #define MENU_STAT_LABEL_ROW_COUNT 7 // stat rows in one stat group, and the ids each group of labels owns
 #define MENU_STAT_LABEL_SHADE 0x40 // grey the labels of every other stat row are shaded with
+#define MENU_STAT_LABEL_PRIM_STRIDE (sizeof(POLY_FT4) * 2) // one prim per render context, so a row of them is two prims apart
 #define MENU_STAT_BAR_QUAD_HEIGHT 6 // height of one stat bar quad
 // Digits MenuParseNumberToDigits leaves in the tail of g_Menu->digits that the
 // stat bar value and the delta beside it are drawn from.
@@ -149,19 +150,19 @@ void MenuSetStatRowLabelQuads(s32 x, s32 y, u_char statGroup) {
     ((u8*)g_Menu->unk35C)[0x32F3] = 0;
     for (i = 0; i < MENU_STAT_LABEL_ROW_COUNT - statGroup; i++) {
         start = ((u8*)g_Menu->unk35C)[0x32F3];
-        ((u8*)g_Menu->unk35C)[0x32F3] += func_8002675C(g_Menu->resources, g_MenuStatRowLabelTexIds[statGroup * MENU_STAT_LABEL_ROW_COUNT + i], (POLY_FT4*)((u8*)g_Menu->unk35C + start * 0x50), g_Menu->renderContext, x + g_MenuStatRowLabelOffsetX[i], y + g_MenuStatRowLabelOffsetY[i], 0x1000);
+        ((u8*)g_Menu->unk35C)[0x32F3] += func_8002675C(g_Menu->resources, g_MenuStatRowLabelTexIds[statGroup * MENU_STAT_LABEL_ROW_COUNT + i], (POLY_FT4*)((u8*)g_Menu->unk35C + start * MENU_STAT_LABEL_PRIM_STRIDE), g_Menu->renderContext, x + g_MenuStatRowLabelOffsetX[i], y + g_MenuStatRowLabelOffsetY[i], 0x1000);
         if (i & 1) {
             for (j = start; j < ((u8*)g_Menu->unk35C)[0x32F3]; j++) {
-                SetShadeTex((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * 2) * 0x28), 0);
-                ((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * 2) * 0x28))->r0 = MENU_STAT_LABEL_SHADE;
-                ((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * 2) * 0x28))->g0 = MENU_STAT_LABEL_SHADE;
-                ((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * 2) * 0x28))->b0 = MENU_STAT_LABEL_SHADE;
+                SetShadeTex((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * 2) * sizeof(POLY_FT4)), 0);
+                ((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * 2) * sizeof(POLY_FT4)))->r0 = MENU_STAT_LABEL_SHADE;
+                ((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * 2) * sizeof(POLY_FT4)))->g0 = MENU_STAT_LABEL_SHADE;
+                ((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * 2) * sizeof(POLY_FT4)))->b0 = MENU_STAT_LABEL_SHADE;
             }
         }
     }
     for (i = 0; i < ((u8*)g_Menu->unk35C)[0x32F3]; i++) {
-        primOffset = (g_Menu->renderContext + i * 2) * 0x28;
-        MenuSetQuadVertices((SVECTOR*)((u8*)g_Menu->unk35C + 0x2420 + i * 0x20),
+        primOffset = (g_Menu->renderContext + i * 2) * sizeof(POLY_FT4);
+        MenuSetQuadVertices((SVECTOR*)((u8*)g_Menu->unk35C + 0x2420) + i * 4,
                       ((POLY_FT4*)((u8*)g_Menu->unk35C + primOffset))->x0,
                       ((POLY_FT4*)((u8*)g_Menu->unk35C + primOffset))->y0,
                       ((POLY_FT4*)((u8*)g_Menu->unk35C + primOffset))->x1 - ((volatile POLY_FT4*)(primOffset + (u32)g_Menu->unk35C))->x0,
