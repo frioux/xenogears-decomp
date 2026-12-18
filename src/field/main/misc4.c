@@ -2810,6 +2810,10 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007CD80);
 // Best: 93.12% / 1092 bytes = retail's exact size, 146 differing lines (frame 0x78 vs retail 0x80). See the long note above.
 // Lane f4 re-measured the body below: 93.12% / 1092 bytes = retail's exact size, 146 differing lines. The body IS the round-691/park-lane shape (four-local hoist, out.vy = 0 last, negated && chain in the tail), so nothing above is stale.
 // THE FRAME RESIDUAL, now with cc1's own numbers: the compiled .s opens '.frame $sp,120' (vars=56, regs=10, args=24) where retail is 128 (vars=64), i.e. retail's local area holds ONE MORE unreferenced 8-byte object than ours, at 0x50. A dead 'u_long unusedFrame[2]' still gives vars=64 and the right 0x80 frame but lands at 0x20 (expand-time objects are allocated before reload's six spill slots, so they can never take the top slot); measured again this lane on the improved body: 93.11% / 132 lines, the tie the note above records.
+// Lane r765 re-read the FULL 146-line diff: the frame's 8-byte deficit (retail 0x80, ours 0x78) is the bulk of it - every
+// saved-register and incoming-stack-arg offset is +8 in retail (0x58..0x7C vs 0x50..0x74, 0x90/0x94 vs 0x88/0x8C) - and the
+// rest is label/RELOC text plus the tail join. Because all six spill slots 0x20..0x48 and 'out' at 0x18 already agree, the
+// phantom slot is strictly above the last reload spill and below the saves, i.e. a 7th reload spill slot the C cannot ask for.
 // TWO MORE SPELLINGS MEASURED BYTE-IDENTICAL this lane (do not retry): a 's32* pYOut = pY;' alias used for both the final store and the FieldSetRangeByDelta argument, and the moveModified test as a ternary ('? out.vy : (s16)pActor->curYPos'). Both are 93.12% / 1092 / 146.
 /*
 s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex, s32* pYMax) {
