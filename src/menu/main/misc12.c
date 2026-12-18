@@ -122,7 +122,8 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E6CFC);
 //  + index * MENU_SLOT_PRIM_STRIDE + 0x130A), is BYTE-IDENTICAL to the paren form - round 488 measured the
 //  offset-term-first integer sum, so both integer orders plus pointer+int and the 2-D typed index all give
 //  retail the same offset-first `addu a0,s1,a0`. The operand order is the legitimiser's, not the source's.
-/* Best: 88.75% at 608 bytes, which IS retail's size (0x21CFC..0x21F5C; the
+/* PARK_LIVE: 88.75% 608 bytes / 152 insns, retail 608/152
+   Best: 88.75% at 608 bytes, which IS retail's size (0x21CFC..0x21F5C; the
    "484 bytes" an older note here quoted was wrong). Three measured levers got it
    from 69% to here, keep them:
    - the fifth/sixth/seventh parameters of func_8002675C must be declared s32 in
@@ -385,7 +386,7 @@ void func_801E6CFC(u8 index, u8* pEntry) {
 //  the y load. Both follow from (b): one register (the reloaded pPrimBuffer) has to serve the counter sum and
 //  the prims sum the way retail's $a2 does. Closed by rounds 318/394/437/488/599/687/713/733 and re-measured
 //  here.
-/*
+/* PARK_LIVE: 88.60% 600 bytes / 150 insns, retail 600/150
 void func_801E6F5C(u8 index, u8* pEntry) {
     u8* pPrims;
     s32 primOffset;
@@ -598,7 +599,7 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E78C8);
 // range, which needs ~16 references (7 gives 0.269) against a stream of three uses. Quotient-closed,
 // not spelling-closed: park, do not re-open on a source-shape hunch.
 
-/*
+/* PARK_LIVE: 91.06% 904 bytes / 226 insns, retail 904/226
 void func_801E78C8(s32 index) {
     RECT* pTextureRect;
     RECT* pClutRect;
@@ -858,7 +859,8 @@ void MenuRevealSelectionMenu(s32 count, s32* pEntries) {
 }
 
 // Triage r111: BUILDS, real score 99.79%, 688 bytes = retail's size. Only g_MenuSubMenuChoiceIds / g_MenuSubMenuChoiceIds+4 base order is left; a typed 2-word struct view is WRONG (retail's index math is the flat s32[] one: sll i,1 + sll (sel+choice),3 + addu + sll 2).
-/* Best: 99.79% (688 bytes, exact instruction multiset, only the two table
+/* PARK_LIVE: 99.79% 688 bytes / 172 insns, retail 688/172
+   Best: 99.79% (688 bytes, exact instruction multiset, only the two table
    bases swap). The missing structural piece: loop 2's guard tests the CURSOR
    word of the same entry, not the text word -- retail compares
    g_MenuSubMenuChoiceIds[idx] (computed off s4) but passes g_MenuSubMenuChoiceIds[idx+1] to
@@ -1107,7 +1109,7 @@ void MenuSetPrimShadingMode(POLY_FT4* pPoly, u_char mode) {
 // Call sites are the MenuWindow poly arrays at 0x0 (BorderCorners),
 // 0x140/0x1E0/0x280/0x320 (BorderTop/Bottom/Left/Right), 0x3C0 (ScrollBarEmpty),
 // 0x410 (ScrollBarEnds), indexed [i * 2 + renderContext].
-/*
+/* PARK_LIVE: 99.61% 612 bytes / 153 insns, retail 612/153
 void func_801E8F60(u8 arg0, u8 arg1) {
     s32 mode;
     s32 i;
@@ -1257,7 +1259,7 @@ void MenuReadPcFile(char* pName, char* pBuffer, int len) {
 // Round 659 (redo lane, this tree): un-parked and re-measured 98.39 / 768 / 192 (retail 772 / 193); the round 618 park is exact and still closed. NEW data point: the FIRST permuter run on this function (tools/scripts/permute.sh, 4 min, 1667 iterations, 243 s) returned base=172 best=172, i.e. no random edit of any kind reached the missing instruction, which confirms the residual is not a statement-order, integer-type or temporary knob. Three clusters, unchanged: (a) at the 0x15 site retail puts move a1,zero before the la s0 pair; (b) at the 0x18 read retail puts move a3,zero before the lui/lw of g_ArchiveTable and the slot this body fills with move a3,zero is where retail has the store it lacks; (c) the whole 4-byte gap: retail keeps a real result = 0 store in a LABEL-FREE block while 2.6.0 cse folds it into the return copy at the jump. Rounds 618/619 prove (c) survives only at a merge label and that shape loses retail's j plus one of its two return copies, so the two halves of retail's tail cannot coexist under this cc1. Do not re-probe the boundary family; do not re-run the permuter.
 // Round 679 (redo lane, this tree): un-parked and re-measured 98.39 / 768 / 192 on this body (retail 772 / 193); unchanged, so this body is still the best one and the park is
 // correct. One sharper datum for the next agent: in retail the missing store `addu s0,zero,zero` fills the LOAD-DELAY SLOT of `lw a1,%lo(g_ArchiveTable)`, and `move a3,zero` sits BEFORE the `lui a1` pair; this body has `move a3,zero` in that slot and no store at all (its `move v0,s0` return copy comes out as `move v0,zero`). So all three residuals are one fact - the store is absent, and the argument copies re-pack around the hole. The family is already proved closed here (lever a-dead-constant-store-retail-kept-is-a-basic-block-question, rounds 618/619/659: label-free constructs are threaded away before cse, the merge-label shape keeps the store but loses the j plus one of the two return copies at 96.81 / 764 / 191, and a 4-minute permuter run returned base=172 best=172). Under 99%, so no permuter licence. Park stays closed.
-/*
+/* PARK_LIVE: 98.39% 768 bytes / 192 insns, retail 772/193
 s32 func_801E93A0(s32 disc) {
     MenuSectorHeader header;
     CdlLOC pos;
