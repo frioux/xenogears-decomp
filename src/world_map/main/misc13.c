@@ -961,6 +961,18 @@ s32 WorldMapGetTilePlaneHeight(s32 x, s32 z) {
 // Residual, 29 differing lines, all but two families equivalent-or-scheduling: (1) the three g_WorldMapTileDiagonalAxes reads print 'lw v0,16/24/8(v0)' where retail names the absolute D_8009B254/B25C/B24C (same addresses, +0x10/+0x18/+0x8 of 0x8009B244 - typed-form/second-exception rows); (2) 'addiu s0,s1,32' against retail's 'addiu s0,s1,%lo(D_1F800020)' (same address); (3) retail emits 'sll s3,s1,0x9' (x0) before the z pair, this body after it - sched2, and the source order already matches retail's; (4) THE ONLY REAL ONE, the tail's three stores: retail keeps 'sw zero,40(s1)' and 'sw v0,36(s1)' before the ori a0/a1 pair and leaves 'move a2,s1' in the jal delay slot, this body sinks both stores past the arg setup and reorg then steals the slot for 'sw v0,36'. Measured this round and byte-identical in score: the two tail stores in either order (z,y and y,z both 97.35 / 268). No hand shape left that moves the store/arg-setup boundary.
 // Preset screened: gcc-2.7.2-cdk-psx is far worse (63.10 on this function; every already-matched function in the unit stays 100.00 under it), so the unit is not a cdk unit. Permuter this round: base=585 best=275 (823 iterations, 241 s) - the constant local above; run it again from this body before trying anything else.
 // best 98.30% (1072 bytes = retail 1072, 268 insns both; 25 differing rows, of which 21 are relocation-equivalent). NEW this round: wrapping the two tail edges[2] stores in do { ... } while (0) splits the tail block and keeps them BEFORE the call's ori pair (97.35 -> 98.30, 29 -> 25 rows); a second barrier between the two stores changes nothing (do-while around a lone store is folded). Remaining real residual, all scheduler position with an identical instruction multiset: (a) the tail's 'sw zero,40(s1)' (edges[2].z = 0) sits after the height sll/sra here and before them in retail, (b) sched2 sinks both prologue folds: retail 'srl/andi/sll/srl/andi/sll', ours 'srl/andi/srl/andi/sll/sll'. Both are rank_for_schedule (INSN_PRIORITY) decisions, the class levers.md c-a-call-argument-constant-beats/round-431 calls 'statement order is not the lever'; every statement order measured in the notes above stands. NOTE the do-while is a probe (emits nothing), not shippable C.
+// ROUND 766 re-measured: 98.30% / 1072 bytes / 268 insns = retail's exact size and instruction count, 25 differing rows (21 relocation-equivalent).
+// Two shapes measured this round on the fold-order residual, both dead:
+// (1) an empty do { } while (0); between 'x0 = xa << 9;' and the z pair DOES produce retail's fold order
+//     ('sll s3,s1,0x9' immediately after 'andi s1,s1,0x7') - the round-604 barrier-pin lever works here - but the
+//     region split spills the z PARAMETER: prologue becomes 'sw a1,16(sp)' with an 'lw a3,16(sp)' reload at each
+//     later use, 94.28% / 1092 bytes / 273 insns. Moving 'za = (u32)z >> 19; za &= 7;' to the near side of the
+//     barrier (only 'z0 = za << 9;' beyond it) is the same 94.28 with the same spill, so the cost is the barrier
+//     itself, not which quotient is split.
+// (2) computing 'angle' above the z pair (lazy z0) is BYTE-IDENTICAL to the body below: 98.30 / 1072 / 268, same
+//     two residuals - sched2 restores the source order, as every earlier prologue-order measurement found.
+// So the fold order IS reachable but no body pays for it without the parameter spill; the barrier axis is spent.
+// The two do-while blocks around the tail edges[2] stores are load-bearing for the 98.30 (plain stores = 97.35).
 /*
 s32 func_80093A5C(s32 x, s32 z) {
     WorldMapTileZoneCell* pCell;
@@ -1065,6 +1077,8 @@ s32 func_80093A5C(s32 x, s32 z) {
     return ((WorldMapPos*)&pScratch->edges[1])->y << 12;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80093A5C);
+
+
 
 
 
