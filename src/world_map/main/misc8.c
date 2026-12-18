@@ -900,6 +900,41 @@ extern s32 g_WorldMapScrollZWords[] __asm__("g_WorldMapScrollZ");
 // which in turn needs the misc8_c.c split recorded above. Not reachable from this unit's C.
 // The best body below is parked as a LEAD: case 5's 'scroll = *pScrollZ;' before the cameraHeight store
 // is what fills that arm's nop, and it is not how a programmer writes '*pScrollZ -= 0x100'.
+// ROUND 772 (redo lane): best 95.72 percent, 1508 bytes / 377 insns = retail's exact, 121 differing
+// lines (88.24 / 163 at unpark; both re-measured live this round). Three changes, in measured order:
+// 1. The arm's empty do { } while (0) barrier moved from BETWEEN redStep and cameraRot to just AFTER the
+//    cameraRot store, in all six arms: 88.24 -> 91.40. That barrier was what pinned retail's per-arm
+//    'li v0,<cameraRot>' two slots late (residual (a) of round 659): with it after the store the li comes
+//    out in retail's slot, right after sh v0,32(s0), in all six arms.
+// 2. A THIRD barrier in arms 4 and 5 (cases 4/5), between pActor->dirZ and the g_WorldMapCameraTargetY
+//    group: 91.40 -> 94.63. Without it sched2 sinks the Z 'sll / sw 88 / sw 64' pair below the three
+//    0xFFEF0000 stores; with it the pair keeps its own block, retail's order.
+// 3. The tail accumulator through an ARRAY-DECAY alias (D_8009BD42Words, the lever the two scroll words
+//    above already use): D_8009BD42Words[0] += shake: 94.63 -> 95.72. It gives retail's lui a3 / addiu a3
+//    base register for the lhu and the sh; a scalar, and a &D_8009BD42 pointer local, both fold back to
+//    the two-address form (rounds 699/720). D_8009BD4A stays a scalar - it is already exact.
+// MEASURED AND REJECTED on this body, one scored run each, do not repeat:
+// - arm 3's (case 2) g_WorldMapCameraHeight store moved above the barrier that follows the Z read, to
+//   fill the lh-Y nop: 94.60, 1508 / 377, same shape - the store still does not take the slot.
+// - case 3's ScrollX through the decayed alias (pScrollX = g_WorldMapScrollXWords; *pScrollX += 0x100;):
+//   94.76, 1516 / 379.
+// - the cases 4/5 ScrollZ pointer assigned at the arm head, and just after the redStep store, so its live
+//   range would start before the redStep constant's: both 94.28, 1516 / 379 - sched2 hoists the lui/addiu
+//   pair to the arm head and the pointer still lands in a1, not retail's v1.
+// - case 2's scroll update as THREE statements (scroll = *pScrollX + 0x1700000; scroll -= player[0];
+//   *pScrollX = scroll;): it does give retail's addu/subu with the store in the j slot, 96.52 percent and
+//   118 differing lines, but 1512 bytes / 378 insns - ONE INSTRUCTION LONG, so it can never link. The
+//   parked figure is the exact-size body; re-measure that form once the v0/v1 pair there is untangled.
+// STILL NAMED (register and schedule only): the per-arm redStep constant sits in v1 in arms 5/6 (retail
+// a0) because the ScrollZ pointer took a1 (retail v1); case 2's ScrollX/playerX pair is swapped (a0/v0
+// against retail's v0/a0); case 3's ScrollX is two-address where retail keeps it in a0; arm 3's
+// cameraHeight store still leaves the lh-Y slot a nop.
+// LAYOUT BLOCKER STANDS, and it is config, not C: the unit's rodata range starts at file offset 0x98C
+// (4 mod 8), so cc1's .align 3 before every table can never put this function's two tables at retail's
+// 0x9A0 / 0x9B8. The misc8_c.c split recipe in the rounds 761/767 notes is still the unblock, and
+// diff_func can never print MATCH here.
+// measure: tools/scripts/diff_func.sh world_map/main/misc8 func_80083A00
+/*
 s32 func_80083A00(s32 arg0) {
     u8 *pScratch = (u8 *)PSX_SCRATCH;
     WorldMapActor *pActor = &g_WorldMapSlots[arg0];
@@ -1103,7 +1138,8 @@ s32 func_80083A00(s32 arg0) {
     D_8009BD42Words[0] += shake;
     D_8009BD4A += *(u16 *)(pScratch + 0xA2);
     return 1;
-}
+}*/
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_80083A00);
 
 
 
