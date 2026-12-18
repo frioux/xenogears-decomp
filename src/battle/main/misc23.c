@@ -880,6 +880,38 @@ void BattleUploadAndFreeImageResources(void) {
 // The twin lib_gear/main/main func_801E1A14 park (the s32-numSections spelling of this body, 565 / 2260
 // / frame 0x138) reached the same wall from the other side. Residual unchanged: one allocator decision
 // at entry.
+// ROUND 762 (redo lane): body re-measured un-parked under XenoBattle260Div0 - 71.57 / 2268 bytes / 567 of
+// retail's 569 / frame 0x130 / vars 248 / 802 differing lines, unchanged from rounds 703 and 723, so the
+// note above is still accurate. Two measurements added:
+//  - The residual is NOT allocation alone, it is the same loop.c mult-giv reduction as the lib_gear twin:
+//    retail emits EIGHT mult/mflo pairs (three vector loop, one point loop, and four in the two segment
+//    k loops - `mult a1,s0` rowStep*j and `mult a1,v0` rowStep*(j+1) recomputed after every SetPolyGT3),
+//    this body emits FOUR. Its j-latch carries the two `addu <acc>,rowStep` givs instead. That accounts
+//    for the 2-instruction size hole and for retail's ten-used-up saved registers, and it is why this
+//    body's entry allocation cannot reach retail's (texX/texY/texZ in s0/s2/s3): the registers retail
+//    frees by recomputing the products are the ones those parameters get.
+//  - `s16 numSections` (instead of s32) DOES create retail's 0x18 home and puts tileX..clutY at retail's
+//    0x20..0x48 and the six colours at 0x50..0x78 - but the home copy comes out as `lhu/sh` where retail
+//    has `lw/sw`, the tail's two reads of the home CSE into one `lhu` where retail loads it twice
+//    (lhu for the s16 field store, lw + sll16/sra16 for the test), and the frame goes 304 -> 312
+//    (vars 248 -> 256): 70.69, 844 differing lines. Worse, so not the source.
+//  - `(s16)` casts on the s32 parameter (field store, test and the HeapAlloc multiply) are collapsed by
+//    gcc and measure byte-identical to the body: 71.57 / 2268 / 567. The s32 parameter is never homed, so
+//    retail's `lw 0x14C(sp) / sw 0x18(sp)` pair stays unreachable from this spelling.
+// UNTESTED LEAD (levers.md spill-a-word-store-read-back-with-lhu-is-one-spilled-si-pseudo, round 489):
+// retail's `lw 0x14C(sp) / sw 0x18(sp)` pair is not an arg home and not reachable from the parameter -
+// that lever's measured shape is `s32 copy = <the value>;` declared and initialised at the TOP of the
+// function, whose spilled slot then reads back `lhu` where the use is a u16 rvalue (the s16 field store)
+// and `lw` + `sll16`/`sra16` where the use is a narrowed s16 rvalue (the test and the HeapAlloc size).
+// That is exactly retail's trio at 0x7860/0x786C, and declaring `s32 sections = numSections;` at the top
+// with the tail reading `sections` is the one spelling this body has never been given. It will cost 8
+// frame bytes on this body as it stands (the parked body's vars 248 already ends at 0x104 + tileX at
+// 0x18, so the copy shifts tileX..clutY to retail's 0x20..0x48 and the colours to 0x50..0x78 and needs
+// retail to be spending 8 bytes less somewhere else), so measure the tail and the frame together.
+// Lead for the mult giv: break it with source, not with allocation - retail's four segment
+// products are the *un-reduced* form, so any spelling that stops loop.c combining them (without either
+// hoisting them out of the k loop or bringing back -fno-strength-reduce, both measured dead in the twin)
+// should also hand texX/texY/texZ their registers.
 /*
 void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
                    s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
