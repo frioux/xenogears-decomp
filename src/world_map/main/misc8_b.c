@@ -260,6 +260,20 @@ typedef struct {
     /* 0x18 */ s32 depth[WORLD_MAP_ACTOR_SLOT_COUNT];
 } WorldMapSpriteProjection; // Size: 0x118
 
+// The scratchpad region the triangle pass works in: the scale vector the matrix
+// is scaled by and the three MVMVA outputs, then three VECTORs the packed clip
+// words and the edge normals share.
+typedef struct {
+    /* 0x00 */ VECTOR vert0; // scale input, later the first MVMVA output
+    /* 0x10 */ VECTOR vert1; // second MVMVA output
+    /* 0x20 */ VECTOR vert2; // third MVMVA output
+    /* 0x30 */ VECTOR clipWords; // the three packed clip words, later an edge normal
+    /* 0x40 */ VECTOR dist; // the set's x/z distance from the view, later an edge normal
+    /* 0x50 */ VECTOR normal; // the third edge normal
+    /* 0x60 */ u8 unk60[0x90];
+    /* 0xF0 */ MATRIX mat;
+} WorldMapTriangleWork; // Size: 0x110
+
 // One sprite set definition inside the block g_WorldMapSpriteSetTable points at.
 typedef struct {
     /* 0x0 */ u16 partIndex; // index into ModelFileHeader::modelParts
@@ -993,146 +1007,97 @@ s32 WorldMapCheckTriangleEdgeSide(WorldMapPos *pPos, s32 yOffset, u16 setIndex, 
     ApplyMatrixLV(pLine, pNormal, pDst);
     return (pDst->vx ^ pDst->vy) >> 31;
 }
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8_b", func_80085760);
-// Round 754: re-measured, still 78.64% (1368 bytes). A fresh body written from
-// the .s with absolute literals for every scratchpad slot was WORSE both ways:
-// one `(VECTOR *)0x1F8000xx` per slot = 74.06% (1528 bytes), the same slots as
-// `*(s32 *)0x1F8000xx` scalars = 62.58% (1496 bytes). Both times gcc kept each
-// literal address in a callee-saved register (frame 0x40, s0-s7) instead of
-// emitting the bare-constant `sw $v0,(0x1F8000xx)($at)`, so the pointer-local
-// body below remains the best. What DID close in this unit (WorldMapDrawSpriteSets,
-// 68.77 -> 99.86) was: a struct over the scratchpad so gcc has ONE base, the
-// matrix translation at t[0..2] (not t[1..3]), gte_SetRotMatrixRows_gpr +
-// gte_SetTransMatrix_gpr instead of gte_SetRotMatrix/SetTransVector, and
-// gte_stflg(&slot) instead of gte_stflg_val + store - porting those four here is
-// the next move, not another spelling of the absolute addresses.
-// Best: 78.64% in 1368 bytes vs retail's 1400 (32 bytes / 8 insns short). The
-// body below is structurally right -- it is the register frame that is wrong:
-// retail's frame is 0x30 and it keeps only three scratchpad bases live
-// ($s1 = 0x1F800000, $s3 = 0x1F800010, $s0 = 0x1F800020, the gte_stlvnl
-// destinations), so 0x1F8000F0/0x30/0x40/0x50 are ABSOLUTE constant
-// expressions in the original (`sw $v0,64($at)`, `lui $a0,0x1F80; ori 0xF0`),
-// and the pack's vz reads are absolute too (`lui $a0,0x1F800008; lw 0($a0)`)
-// while its vx reads reuse the base register (`lhu 0($s1)`) -- i.e. the
-// original's vx and vz reads were *different expressions*, which is why the
-// pointer locals here push the frame to 0x40 and cost the 8 insns.
-// Everything else is mapped: a0 = a WorldMapPos used only by the switch arms,
-// a1 = the WorldMapPos the clip origin comes from, a2 = setIndex as s32 (no
-// andi before the *0x54 chain, unlike WorldMapCheckTriangleEdgeSide whose is u16), a3 =
-// triIndex. After the three MVMVA passes it packs (vz<<16)|(u16)vx for the
-// three vertices and the clip origin into the three longs at 0x1F800030 and
-// calls NormalClip(v0,v1,origin) -> bit 1, (v1,v2) -> bit 2, (v2,v0) -> bit 4;
-// switch (clip) { case 3: re-pack the origin from a0 (& 0xFFFF on x),
-// NormalClip(origin, v1, origin) != 0 -> clip = 1; case 5: same with v0 ->
-// clip = 4; case 6: same with v2 -> clip = 2; } then three edge normals at
-// 0x1F800030/40/50 each VectorNormal(n, n) and `return clip`. gte_stflg(&flag)
-// is already exact (cfc2 $12 = $t4, nop, sw through the address register).
-// The one clue to the original's spelling of those constants: the
-// VectorNormal argument is built as `addiu $a0,$s1,0x30` (and 0x40, 0x50), i.e.
-// pVert0 + 3/4/5 in VECTOR strides, while the clip origin's stores to
-// 0x1F800040 are absolute -- so the original mixed two typed views of the same
-// scratchpad slots and gcc kept them as separate pseudos. Reproduce that and
-// the saved registers come down to retail's five.
-/*
 s32 func_80085760(WorldMapPos *pPos, WorldMapPos *pRef, s32 setIndex, s32 triIndex) {
-    WorldMapEntry *pEntry;
+    WorldMapEntry *pEntry = &g_WorldMapGroups[setIndex];
+    WorldMapTriangleWork *pWork = (WorldMapTriangleWork *)0x1F800000;
     WorldMapMesh *pMesh;
     WorldMapTriangle *pTri;
     SVECTOR *pVerts;
-    VECTOR *pVert0 = (VECTOR *)0x1F800000;
-    VECTOR *pVert1 = (VECTOR *)0x1F800010;
-    VECTOR *pVert2 = (VECTOR *)0x1F800020;
-    VECTOR *pArgs = (VECTOR *)0x1F800030;
-    VECTOR *pPosVec = (VECTOR *)0x1F800040;
-    VECTOR *pNormal2 = (VECTOR *)0x1F800050;
-    MATRIX *pMat;
-    long flag;
-    s32 clip;
+    u32 clip;
 
-    pEntry = &g_WorldMapGroups[setIndex];
-    pPosVec->vx = (pRef->x >> 12) - pEntry->x;
-    pPosVec->vz = pEntry->z - (pRef->z >> 12);
-    pMat = (MATRIX *)0x1F8000F0;
-    *pMat = pEntry->mat;
-    pMat->t[2] = 0;
-    pMat->t[0] = 0;
-    pMat->t[1] = pEntry->y;
-    pVert0->vz = 0x800;
-    pVert0->vy = 0x800;
-    pVert0->vx = 0x800;
-    ScaleMatrix(pMat, pVert0);
-    SetRotMatrix(pMat);
-    SetTransMatrix(pMat);
+    pWork->dist.vx = (pRef->x >> 12) - pEntry->x;
+    pWork->dist.vz = pEntry->z - (pRef->z >> 12);
+    pWork->mat = pEntry->mat;
+    pWork->mat.t[2] = 0;
+    pWork->mat.t[0] = 0;
+    pWork->mat.t[1] = pEntry->y;
+    pWork->vert0.vz = WORLD_MAP_SPRITE_SET_SCALE;
+    pWork->vert0.vy = WORLD_MAP_SPRITE_SET_SCALE;
+    pWork->vert0.vx = WORLD_MAP_SPRITE_SET_SCALE;
+    ScaleMatrix(&pWork->mat, &pWork->vert0);
+    SetRotMatrix(&pWork->mat);
+    SetTransMatrix(&pWork->mat);
     pMesh = pEntry->pMesh;
-    pTri = &pMesh->tris[triIndex];
+    pTri = pMesh->tris;
+    pTri += triIndex;
     pVerts = pMesh->pVerts;
+    // the GTE flag reads land in the clip word retail then reuses
     gte_ldv0(&pVerts[pTri->vert[0]]);
     gte_mvmva(1, 0, 0, 0, 0);
-    gte_stlvnl(pVert0);
-    gte_stflg(&flag);
+    gte_stlvnl(&pWork->vert0);
+    gte_stflg(&clip);
     gte_ldv0(&pVerts[pTri->vert[1]]);
     gte_mvmva(1, 0, 0, 0, 0);
-    gte_stlvnl(pVert1);
-    gte_stflg(&flag);
+    gte_stlvnl(&pWork->vert1);
+    gte_stflg(&clip);
     gte_ldv0(&pVerts[pTri->vert[2]]);
     gte_mvmva(1, 0, 0, 0, 0);
-    gte_stlvnl(pVert2);
-    gte_stflg(&flag);
+    gte_stlvnl(&pWork->vert2);
+    gte_stflg(&clip);
     clip = 0;
-    pArgs->vx = (pVert0->vz << 16) | ((u16 *)pVert0)[0];
-    pArgs->vy = (pVert1->vz << 16) | ((u16 *)pVert1)[0];
-    pArgs->vz = (pPosVec->vz << 16) | ((u16 *)pPosVec)[0];
-    if (NormalClip(pArgs->vx, pArgs->vy, pArgs->vz) > 0) {
+    pWork->clipWords.vx = (pWork->vert0.vz << 16) | ((u16 *)&pWork->vert0)[0];
+    pWork->clipWords.vy = (pWork->vert1.vz << 16) | ((u16 *)&pWork->vert1)[0];
+    pWork->clipWords.vz = (pWork->dist.vz << 16) | ((u16 *)&pWork->dist)[0];
+    if (NormalClip(pWork->clipWords.vx, pWork->clipWords.vy, pWork->clipWords.vz) > 0) {
         clip |= 1;
     }
-    pArgs->vx = (pVert1->vz << 16) | ((u16 *)pVert1)[0];
-    pArgs->vy = (pVert2->vz << 16) | ((u16 *)pVert2)[0];
-    if (NormalClip(pArgs->vx, pArgs->vy, pArgs->vz) > 0) {
+    pWork->clipWords.vx = (pWork->vert1.vz << 16) | ((u16 *)&pWork->vert1)[0];
+    pWork->clipWords.vy = (pWork->vert2.vz << 16) | ((u16 *)&pWork->vert2)[0];
+    if (NormalClip(pWork->clipWords.vx, pWork->clipWords.vy, pWork->clipWords.vz) > 0) {
         clip |= 2;
     }
-    pArgs->vx = (pVert2->vz << 16) | ((u16 *)pVert2)[0];
-    pArgs->vy = (pVert0->vz << 16) | ((u16 *)pVert0)[0];
-    if (NormalClip(pArgs->vx, pArgs->vy, pArgs->vz) > 0) {
+    pWork->clipWords.vx = (pWork->vert2.vz << 16) | ((u16 *)&pWork->vert2)[0];
+    pWork->clipWords.vy = (pWork->vert0.vz << 16) | ((u16 *)&pWork->vert0)[0];
+    if (NormalClip(pWork->clipWords.vx, pWork->clipWords.vy, pWork->clipWords.vz) > 0) {
         clip |= 4;
     }
     switch (clip) {
     case 3:
-        pArgs->vx = ((pEntry->z - (pPos->z >> 12)) << 16) | (((pPos->x >> 12) - pEntry->x) & 0xFFFF);
-        pArgs->vy = (pVert1->vz << 16) | ((u16 *)pVert1)[0];
-        if (NormalClip(pArgs->vx, pArgs->vy, pArgs->vz) != 0) {
+        pWork->clipWords.vx = ((pEntry->z - (pPos->z >> 12)) << 16) | (((pPos->x >> 12) - pEntry->x) & 0xFFFF);
+        pWork->clipWords.vy = (pWork->vert1.vz << 16) | ((u16 *)&pWork->vert1)[0];
+        if (NormalClip(pWork->clipWords.vx, pWork->clipWords.vy, pWork->clipWords.vz) != 0) {
             clip = 1;
         }
         break;
     case 5:
-        pArgs->vx = ((pEntry->z - (pPos->z >> 12)) << 16) | (((pPos->x >> 12) - pEntry->x) & 0xFFFF);
-        pArgs->vy = (pVert0->vz << 16) | ((u16 *)pVert0)[0];
-        if (NormalClip(pArgs->vx, pArgs->vy, pArgs->vz) != 0) {
+        pWork->clipWords.vx = ((pEntry->z - (pPos->z >> 12)) << 16) | (((pPos->x >> 12) - pEntry->x) & 0xFFFF);
+        pWork->clipWords.vy = (pWork->vert0.vz << 16) | ((u16 *)&pWork->vert0)[0];
+        if (NormalClip(pWork->clipWords.vx, pWork->clipWords.vy, pWork->clipWords.vz) != 0) {
             clip = 4;
         }
         break;
     case 6:
-        pArgs->vx = ((pEntry->z - (pPos->z >> 12)) << 16) | (((pPos->x >> 12) - pEntry->x) & 0xFFFF);
-        pArgs->vy = (pVert2->vz << 16) | ((u16 *)pVert2)[0];
-        if (NormalClip(pArgs->vx, pArgs->vy, pArgs->vz) != 0) {
+        pWork->clipWords.vx = ((pEntry->z - (pPos->z >> 12)) << 16) | (((pPos->x >> 12) - pEntry->x) & 0xFFFF);
+        pWork->clipWords.vy = (pWork->vert2.vz << 16) | ((u16 *)&pWork->vert2)[0];
+        if (NormalClip(pWork->clipWords.vx, pWork->clipWords.vy, pWork->clipWords.vz) != 0) {
             clip = 2;
         }
         break;
     }
-    pArgs->vx = pVert1->vx - pVert0->vx;
-    pArgs->vy = 0;
-    pArgs->vz = pVert1->vz - pVert0->vz;
-    VectorNormal(pArgs, pArgs);
-    pPosVec->vx = pVert2->vx - pVert1->vx;
-    pPosVec->vy = 0;
-    pPosVec->vz = pVert2->vz - pVert1->vz;
-    VectorNormal(pPosVec, pPosVec);
-    pNormal2->vx = pVert0->vx - pVert2->vx;
-    pNormal2->vy = 0;
-    pNormal2->vz = pVert0->vz - pVert2->vz;
-    VectorNormal(pNormal2, pNormal2);
+    pWork->clipWords.vx = pWork->vert1.vx - pWork->vert0.vx;
+    pWork->clipWords.vy = 0;
+    pWork->clipWords.vz = pWork->vert1.vz - pWork->vert0.vz;
+    VectorNormal(&pWork->clipWords, &pWork->clipWords);
+    pWork->dist.vx = pWork->vert2.vx - pWork->vert1.vx;
+    pWork->dist.vy = 0;
+    pWork->dist.vz = pWork->vert2.vz - pWork->vert1.vz;
+    VectorNormal(&pWork->dist, &pWork->dist);
+    pWork->normal.vx = pWork->vert0.vx - pWork->vert2.vx;
+    pWork->normal.vy = 0;
+    pWork->normal.vz = pWork->vert0.vz - pWork->vert2.vz;
+    VectorNormal(&pWork->normal, &pWork->normal);
     return clip;
 }
-*/
 // Projects every visible actor slot through the camera, then draws the sprites
 // the projection kept on screen and slews each one's turn step toward its facing.
 //
