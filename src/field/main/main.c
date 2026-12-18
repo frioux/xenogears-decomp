@@ -807,6 +807,12 @@ void FieldUpdateFrame(void) {
 // ACROSS both guards (its copy sits in the first bne's delay slot and the second bnez's is a nop), so
 // retail's entry load takes a0 and load2 takes v1; every body we can write hands result a0 or splits the
 // zero into two hard-reg-2 writes. Registered twin FieldGetPlayerActorDirection is only a 0.60 loose match.
+// ROUND 769 redo lane: un-parked and re-measured 96.67% / 120 bytes / 30 insns (retail's exact size and
+// count); still the best of ~23 shapes over eight rounds, so the note below stands unchanged. twin_for gave
+// only the 0.60 loose FieldGetPlayerActorDirection (no body), m2c's draft ('s32 var_v0 = 0; if (a == 1 &&
+// b == 0) var_v0 = -(...); return var_v0;') is the already-measured 96.00 single-exit shape. One body measured
+// this round, not a new best: 's32 result = 0;' guards with 'return result;' in BOTH and the compute in a
+// direct 'return -(...)' - 96.33, 16 lines, the zero reaching a0 as in every cross-block spelling.
 /*
 s32 func_80077E10(void) {
     int new_var;
