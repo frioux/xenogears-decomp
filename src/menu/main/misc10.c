@@ -761,6 +761,20 @@ void MenuFreeGearScreenBuffers(void) {
 // loop-carried, so no 3.4x quotient move exists). Eighth permuter run on this body: PERMUTER_NONE
 // base=145 best=145, 1165 iterations in 181 s - identical to rounds 431/483/546/602/637. CLOSED;
 // do not re-brief without a different compiler.
+// ROUND 772 (redo lane, eleventh on this park): un-parked and re-measured - 99.66 percent, 1812
+// bytes = retail 1812 and 453 instructions, whole first diff read: every differing line is the
+// s1/s2 mirror (retail lastSlot in $s1 where this body has it in $s2), retail s .L branch-target
+// names, and jtbl_801C518C vs .rodata. Arithmetic re-derived from the -dg dumps quoted above (gcc
+// 2.6.0 sorts on floor_log2(refs)*refs/live with no size term, proved by allocno 96 SI 13/604
+// landing below 74 QI 12/300): slot 5*40/290 = 0.690 takes $s1 and lastSlot 3*15/224 = 0.201 takes
+// $s2, and retail needs the two exchanged. The reachable set is empty in both directions: slot would
+// need refs of 15 or fewer (it has 40, and 31 - one floor_log2 step - still reads 0.428) or a live
+// range over 995 insns (the function is 453); lastSlot would need 40 refs (it has 15) or a live range
+// under 65 insns (it is 224 and loop-carried). lever.py regalloc/callee-saved/swapped/tie re-read
+// this round: its open members are an equal-ref window enumeration and authored-ref/symbol-address
+// levers, none of which is a 3.4x gap. Ninth permuter run on this body (3 min, -j 2): PERMUTER_NONE
+// base=145 best=145, 1249 iterations, identical to the eight before it (rounds 431-721 all
+// base=145 best=145). Closed; re-brief only with a different compiler.
 /*
 u8 func_801E23CC(void) {
     u8 active;
@@ -899,6 +913,8 @@ u8 func_801E23CC(void) {
     return 1;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E23CC);
+
+
 
 
 
