@@ -59,6 +59,11 @@
 // first argument is a group index, as in misc4.c's WORLD_MAP_SPRITE_GROUP names)
 #define WORLD_MAP_SPRITE_GROUP14 14
 
+// WorldMapRunSlotScript advances the slot's s16* cursor by whatever an op handler returns, so a
+// handler's return value is the length of its command in halfwords: one word, or two.
+#define WORLD_MAP_SCRIPT_CMD_STEP 2
+#define WORLD_MAP_SCRIPT_CMD_STEP_LONG 4
+
 // One slot of the pool g_WorldMapSlots (stride 0x80), partial view: only the script
 // cursor and the wait countdown are used here. The cursor is halfword
 // addressed; 0x50 of a slot is a pointer to the current command word.
@@ -284,57 +289,57 @@ s32 WorldMapScriptOp01WaitFrames(WorldMapScriptSlot* pSlot, s32 arg1) {
 
 s32 WorldMapScriptOp02StartSlot(s32 arg0, s32 arg1, s32 arg2) {
     WorldMapStartSlot(arg1, arg2);
-    return 4;
+    return WORLD_MAP_SCRIPT_CMD_STEP_LONG;
 }
 
 s32 WorldMapScriptOp03SetPosition(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     *(s32*)g_WorldMapPlayerPosition = arg1 << 12;
     g_WorldMapPlayerPositionY = arg2 << 12;
     g_WorldMapPlayerPositionZ = arg3 << 12;
-    return 4;
+    return WORLD_MAP_SCRIPT_CMD_STEP_LONG;
 }
 
 s32 WorldMapScriptOp04SetScratchPosition(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     *(u16*)0x1F8000A0 = arg1;
     *(u16*)0x1F8000A2 = arg2;
     *(u16*)0x1F8000A4 = arg3;
-    return 4;
+    return WORLD_MAP_SCRIPT_CMD_STEP_LONG;
 }
 
 s32 WorldMapScriptOp05ActivateSpriteGroup(s32 arg0, s32 arg1) {
     WorldMapInitSpriteGroupSprites(arg1, (void*)0x1F8000A0, 0);
-    return 2;
+    return WORLD_MAP_SCRIPT_CMD_STEP;
 }
 
 s32 WorldMapScriptOp06DeactivateSpriteGroup(s32 arg0, s32 arg1) {
     WorldMapDeactivateSpriteGroup(arg1);
-    return 2;
+    return WORLD_MAP_SCRIPT_CMD_STEP;
 }
 
 s32 WorldMapScriptOp07ClearGroupEntries(s32 arg0, s32 arg1) {
     WorldMapClearGroupEntryFlag(arg1);
-    return 2;
+    return WORLD_MAP_SCRIPT_CMD_STEP;
 }
 
 s32 WorldMapScriptOp08FadeMasterVolume(void) {
     SoundSetAudioManagerVolumeWithFade(g_SoundAudioManager);
-    return 4;
+    return WORLD_MAP_SCRIPT_CMD_STEP_LONG;
 }
 
 s32 WorldMapScriptOp09PlaySound(s32 arg0, s32 arg1) {
     SoundPlaySoundEffectOnFreePair((g_MenuSedsFile->sedId << 16) | arg1);
-    return 2;
+    return WORLD_MAP_SCRIPT_CMD_STEP;
 }
 
 s32 WorldMapScriptOp10FadeSound(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     SoundFadeElementVolumeById((g_MenuSedsFile->sedId << 16) | arg1, arg2, arg3);
-    return 4;
+    return WORLD_MAP_SCRIPT_CMD_STEP_LONG;
 }
 
 s32 WorldMapScriptOp11SetDrawMode(s32 arg0, s32 arg1, s32 arg2) {
     g_WorldMapTpageAbr = arg1;
     g_WorldMapDrawMode = arg2;
-    return 4;
+    return WORLD_MAP_SCRIPT_CMD_STEP_LONG;
 }
 
 void WorldMapApproachViewRotation(WorldMapPlayer* pPlayer, WorldMapScrollDelta* pDelta) {
