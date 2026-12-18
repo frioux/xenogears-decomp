@@ -884,6 +884,10 @@ extern void func_80024730(AnimTask* pAnimTask);
 // (3) splitting -7937 into two C-level uses so the two constants get separate short-range local pseudos
 // would free $a0 for the word, but cse merges the two identical constants back into one, and if it did
 // not, the arm would materialise a second lui/ori (+2 insns, unlinkable) - the same trade as (2).
+// (4) MEASURED this round: the three masks named into u32 locals whose defs sit above a do{}while(0)
+// barrier and whose uses sit below it (the round-663 shape, aimed at moving them out of local-alloc's
+// pool so the word could claim $a0) reads 88.47 percent / 118 rows at the same 1108 / 277 - the masks
+// still take $a0/$a1 and the word still takes $t0, so that route is dead too.
 // Below the 99 percent permuter gate; this is the sixth lane on this function. Verdict: GIV_TIE on the
 // block-local constant count, not a spelling problem.
 /*
