@@ -307,7 +307,9 @@ typedef struct {
     // Eleven 0x20-byte per-character condition/command rows; the eleventh also runs over the
     // four bytes after it, which is what the eleven 0x20-byte rows at +0x16C0 of MenuResetConditionMasks cover.
     /* 0x16BC */ UnkGearState conditionRows[11];
-    /* 0x17FC */ undefined8 unk17FC[0x4];
+    // The four bytes the eleventh row runs into: the two resets and the save blob cover
+    // 0x16C0..0x181F, so the rows end at 0x181F and these are the bytes after them.
+    /* 0x181C */ undefined8 unk181C[0x4];
     // World map ground position in map units; << 12 gives the actor coordinate
     // WorldMapSetPositionFromState copies into g_WorldMapPlayerPosition.
     /* 0x1820 */ u16 worldMapPosX;
