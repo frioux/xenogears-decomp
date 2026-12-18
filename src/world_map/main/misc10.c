@@ -934,34 +934,42 @@ extern void WorldMapWrapDeltaScaled(s32* pDelta);
 #define WORLD_MAP_TRAIL_SCREEN_H 216
 #define WORLD_MAP_TRAIL_SZ_MAX 0xC00
 
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_80089C78);
-/* 85.25% first pass (1648 bytes against retail's 1616, frame 0x48 against retail's 0x50).
-   Structure recovered and byte-identical through the whole two-matrix head and the
-   per-sprite body: the 0x100-entry WorldMapTrailEntry walk, the identity/RotMatrixZ and
-   ScaleMatrix pair into 0x1F800048, the four 8-byte vertex moves out of the 0x8009B040
-   table (lwl/lwr, so the copy needs an alignment-1 8-byte aggregate - the
-   WorldMapSpriteQuadVertex byte-array below is what produces it), the wrap/delta/MVMVA
-   transform, the RTPT + RTPS pair, the screen and SZ3 gates and the addPrim tail.
-   The right macros exist and were the whole trick: gte_SetRotMatrixRows_gpr and
-   gte_SetRotTransMatrix_gpr in psyq/inline_c.h are EXACTLY retail's interleaved
-   $12/$13/$14 ctc2 sequences, gte_mvmva(1,0,0,3,0), gte_rtpt, gte_rtps, gte_stflg,
-   gte_stsxy3/gte_stsxy2, gte_stslvnl... i.e. gte_stlvnl, gte_stsz.
-   Residual (all allocator/ordering, nothing structural):
-   (1) retail keeps a SECOND induction pointer for pEntry: mine emits
-       `addiu s2,s2,76` in the loop tail on top of retail's `addiu s0,s0,76`, so the
-       body is one instruction long there - the pointer update wants to happen once.
-   (2) retail's prologue interleaves the callee-saved stores with the two matrix copies
-       (s1 = 0x1F800000 is saved and built FIRST); mine defers all of them past the
-       copies, which is most of the remaining frame/save-order delta.
-   (3) the scratch base lands in s0 here and s1 in retail.
-   Retail sources: 0x8009AFF0/0x8009AFF6 are the interleaved u/v quad (the fourth element
-   reached through its own symbol, hence the two names) and 0x8009B040/0x8009B058 the same
-   split for the four vertices.
+// 93.90% (1620 bytes / 402 insns; retail 1616 / 401). The body is retail's shape everywhere
+// except one instruction and the frame (mine 0x48, retail 0x50: retail has 8 more bytes of
+// vars). Four measured facts from this round:
+//  (1) THE VERTEX/UV INDEX IS READ FROM ENTRY+6, NOT ENTRY+0. Retail keeps its single
+//      induction pointer at entries+6 and reads the index with displacement 0 nine times
+//      (the "is this entry in use" gate and the eight table indexes). Spelling it
+//      pEntry->spriteIndex (entry+0) makes gcc open a SECOND induction pointer for the
+//      eight offset-0 loads (one extra insn, 1620 bytes, 89.49%); spelling it
+//      pEntry->trailFlags.status.active (entry+6) collapses to retail's one pointer
+//      (93.75%). UNRESOLVED DATA MODEL: the emitter (WorldMapEmitSpriteTrailEntries,
+//      matched, same file) stores the sprite loop index at entry+0, so the renderer
+//      reading +6 as the index is not that same field - either the entry has a second
+//      index halfword or the renderer has its own view of the table. Settle that before
+//      re-using this park.
+//  (2) The 0x1F800088 wrap/delta area must be ONE hoisted pointer local used for both
+//      WorldMapWrapDeltaScaled and gte_stlvnl (retail keeps it in fp); as two literal
+//      casts gcc rematerialises lui+ori twice per iteration (84.17%).
+//  (3) The sprite matrix copy and the two matrix calls must be spelled on the scratch
+//      struct - pScratch->sprite = pScratch->identity and pScratch->sprite - not as a
+//      copy between the literal addresses 0x1F800048 and 0x1F800068 with literal call
+//      arguments: that rematerialises both bases (also 84.17%). Retail really does
+//      address the three head matrices by literals; only the loop uses the s1 base.
+//  (4) ((u32)pEntry->colorStep >> 24) & 1 gives retail lbu (the signed field gives lb;
+//      93.75 -> 93.90).
+// NEXT: retail reads the three colour bytes with lbu at entry 0x40/0x41/0x42 (my s32
+// color & 0xFF / >>8 / >>16 is lw, lw+sra, lh - one instruction too many) and the third uv
+// word comes from s6+4 (D_8009AFF4) while my spelling materialises D_8009AFF4 and
+// D_8009AFF6 with lui+addiu, the last one through $at - the cdk -G0 signature, so run
+// try_flags with gcc-2.7.2-cdk-psx --gp -G0 before anything else. A u8* pVertTable local
+// holding D_8009B040 measured worse (90.89).
 /*
 void func_80089C78(void) {
     WorldMapTrailScratch* pScratch;
     WorldMapTrailEntry* pEntry;
     POLY_FT4* pPrim;
+    s32* pWrap;
     s32 camX;
     s32 camZ;
     s32 i;
@@ -972,6 +980,7 @@ void func_80089C78(void) {
     i = 0;
     camX = g_WorldMapCameraTarget >> 12;
     camZ = g_WorldMapCameraTargetZ >> 12;
+    pWrap = (s32*)0x1F800088;
     pPrim = (POLY_FT4*)g_WorldMapPrimTemplateBuffer[g_WorldMapPrimPacketIndex];
     for (pEntry = g_WorldMapTrailEntries; i < WORLD_MAP_TRAIL_ENTRY_COUNT; i++, pEntry++) {
         if (pEntry->trailFlags.status.active == 0) {
@@ -980,29 +989,29 @@ void func_80089C78(void) {
         pScratch->scale[0] = pEntry->scaleX;
         pScratch->scale[1] = pEntry->scaleY;
         pScratch->scale[2] = 0x1000;
-        *(MATRIX*)0x1F800048 = *(MATRIX*)0x1F800068;
-        if ((pEntry->colorStep >> 24) & 1) {
-            RotMatrixZ(pEntry->angle, (MATRIX*)0x1F800048);
+        pScratch->sprite = pScratch->identity;
+        if (((u32)pEntry->colorStep >> 24) & 1) {
+            RotMatrixZ(pEntry->angle, &pScratch->sprite);
         }
-        ScaleMatrix((MATRIX*)0x1F800048, (VECTOR*)&pScratch->scale[0]);
+        ScaleMatrix(&pScratch->sprite, (VECTOR*)&pScratch->scale[0]);
         *(WorldMapSpriteQuadVertex*)((u8*)pScratch + 0x00) =
-            *(WorldMapSpriteQuadVertex*)(D_8009B040 + pEntry->spriteIndex * 0x20);
+            *(WorldMapSpriteQuadVertex*)(D_8009B040 + pEntry->trailFlags.status.active * 0x20);
         *(WorldMapSpriteQuadVertex*)((u8*)pScratch + 0x08) =
-            *(WorldMapSpriteQuadVertex*)(D_8009B040 + pEntry->spriteIndex * 0x20 + 0x08);
+            *(WorldMapSpriteQuadVertex*)(D_8009B040 + pEntry->trailFlags.status.active * 0x20 + 0x08);
         *(WorldMapSpriteQuadVertex*)((u8*)pScratch + 0x10) =
-            *(WorldMapSpriteQuadVertex*)(D_8009B040 + pEntry->spriteIndex * 0x20 + 0x10);
+            *(WorldMapSpriteQuadVertex*)(D_8009B040 + pEntry->trailFlags.status.active * 0x20 + 0x10);
         *(WorldMapSpriteQuadVertex*)((u8*)pScratch + 0x18) =
-            *(WorldMapSpriteQuadVertex*)(D_8009B058 + pEntry->spriteIndex * 0x20);
+            *(WorldMapSpriteQuadVertex*)(D_8009B058 + pEntry->trailFlags.status.active * 0x20);
         pScratch->wrap[0] = (pEntry->x >> 12) - camX;
         pScratch->wrap[2] = (pEntry->z >> 12) - camZ;
-        WorldMapWrapDeltaScaled((s32*)0x1F800088);
+        WorldMapWrapDeltaScaled(pWrap);
         pScratch->delta.vx = pScratch->wrap[0];
         pScratch->delta.vz = -pScratch->wrap[2];
         pScratch->delta.vy = pEntry->y >> 12;
         gte_SetRotMatrixRows_gpr(&pScratch->view);
         gte_ldv0(&pScratch->delta);
         gte_mvmva(1, 0, 0, 3, 0);
-        gte_stlvnl((s32*)0x1F800088);
+        gte_stlvnl(pWrap);
         pScratch->sprite.t[0] = pScratch->wrap[0] + pScratch->view.t[0];
         pScratch->sprite.t[1] = pScratch->wrap[1] + pScratch->view.t[1];
         pScratch->sprite.t[2] = pScratch->wrap[2] + pScratch->view.t[2];
@@ -1031,10 +1040,10 @@ void func_80089C78(void) {
                     pPrim->g0 = (pEntry->color >> 8) & 0xFF;
                     pPrim->b0 = (pEntry->color >> 16) & 0xFF;
                     pPrim->tpage = pEntry->tpage;
-                    *(u16*)&pPrim->u0 = D_8009AFF0[pEntry->spriteIndex * 4 + 0];
-                    *(u16*)&pPrim->u1 = D_8009AFF0[pEntry->spriteIndex * 4 + 1];
-                    *(u16*)&pPrim->u2 = D_8009AFF0[pEntry->spriteIndex * 4 + 2];
-                    *(u16*)&pPrim->u3 = D_8009AFF6[pEntry->spriteIndex * 4];
+                    *(u16*)&pPrim->u0 = D_8009AFF0[pEntry->trailFlags.status.active * 4 + 0];
+                    *(u16*)&pPrim->u1 = D_8009AFF0[pEntry->trailFlags.status.active * 4 + 1];
+                    *(u16*)&pPrim->u2 = D_8009AFF0[pEntry->trailFlags.status.active * 4 + 2];
+                    *(u16*)&pPrim->u3 = D_8009AFF6[pEntry->trailFlags.status.active * 4];
                     addPrim(&g_WorldMapRenderContext->pOt[0][pScratch->otz >> 4], (P_TAG*)pPrim);
                     pPrim++;
                 }
@@ -1042,6 +1051,9 @@ void func_80089C78(void) {
         }
     }
 }*/
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_80089C78);
+
+
 // 100.00% (612 bytes, retail 612). The head's register contest (retail's `sll a2` /
 // base `v1` against the scalar spelling's `sll v0` / base `v0`) is decided by reading the
 // anim file as an ARRAY ELEMENT - see g_WorldMapPartyActorAnimFileSets' comment above.
