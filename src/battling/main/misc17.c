@@ -8,10 +8,25 @@
 #define BATTLE_SOUND_SLOT_COUNT 4
 // What a slot's frame timer saturates at: BattleIncrementSoundSlotTimers stops it here.
 #define BATTLE_SOUND_SLOT_TIMER_MAX 0xFFFF
+// A slot's volume falls linearly from full at distance 0 to silence at this GTE
+// depth, and a floor keeps it audible once the depth has gone past it.
+#define BATTLE_SOUND_DEPTH_MAX 0x3000
+#define BATTLE_SOUND_VOLUME_MIN 40
+// An element's volume and pan are 7-bit levels: SoundSetElementVolumeByIndex and
+// SoundSetElementPanByIndex shift them left 8, and pan is centred mid-range.
+#define SPU_VOL_MAX 0x7F
+#define SPU_PAN_MAX 0x7F
+#define SPU_PAN_CENTER 0x40
 // Half turn of the 12-bit angle space the actor's facing offset starts at.
 #define BATTLE_ANGLE_HALF_TURN 0x800 // same define as battle/misc3.c and battle/misc4.c; battle actor.h is not includable here
 // Denominator of a 0..255 gauge fraction (src/battling/main/misc2.c's BATTLE_GAUGE_FRACTION_SCALE).
 #define BATTLE_GAUGE_FRACTION_SCALE 255 // same define as battle/misc2.c; battle actor.h is not includable here
+// The framebuffer the effect image and the projected sound sprites are measured against.
+#define BATTLE_SCREEN_WIDTH 320
+// Where the effect image sits in VRAM: LoadImage uploads the rect there and the
+// prim's tpage names the same page.
+#define BATTLE_EFFECT_IMAGE_VRAM_X 0x140
+#define BATTLE_EFFECT_IMAGE_VRAM_Y 0x100
 // The battle effect image quad spans the whole screen (0x140 x 0xDA) and its
 // texture points run up to (0x6F, 0x2A).
 #define BATTLE_EFFECT_QUAD_WIDTH 0x140
@@ -21,6 +36,13 @@
 // The shade the effect is drawn at when it is not tinted: the quad is then drawn
 // as a raw texture (bit 0 of the primitive code) instead of a coloured one.
 #define BATTLE_EFFECT_SHADE_NEUTRAL 0x80
+
+// pWork->delay counts down one per frame before the AI state handler runs again, so
+// a handler's pause is this many frames: the message handlers wait a second, the
+// random facing ones half of it, and their rolls add BATTLE_ACTION_DELAY_MIN on top.
+#define BATTLE_ACTION_DELAY_LONG 60
+#define BATTLE_ACTION_DELAY_SHORT 30
+#define BATTLE_ACTION_DELAY_MIN 10
 
 // gcc 2.7.2 does not merge adjacent byte/halfword stores, so the effect prim
 // fields are written as the word stores its object has (the helpers
@@ -297,14 +319,14 @@ void BattleDrawEffectImage(u8* pOt, s32 shadeLevel, s32 drawTile) {
     BattleSetUV2Fast(pPrim, 0, BATTLE_EFFECT_TEX_V_MAX);
     BattleSetUV3Fast(pPrim, BATTLE_EFFECT_TEX_U_MAX, BATTLE_EFFECT_TEX_V_MAX);
     setSemiTrans(pPrim, 1);
-    pPrim->tpage = GetTPage(1, 1, 0x140, 0x100);
+    pPrim->tpage = GetTPage(1, 1, BATTLE_EFFECT_IMAGE_VRAM_X, BATTLE_EFFECT_IMAGE_VRAM_Y);
     pPrim->clut = GetClut(0, 0x1FD);
     AddPrim(pOt, pPrim);
-    setRECT(&rect, 0x140, 0x100, 0x38, 0x2B);
+    setRECT(&rect, BATTLE_EFFECT_IMAGE_VRAM_X, BATTLE_EFFECT_IMAGE_VRAM_Y, 0x38, 0x2B);
     LoadImage(&rect, g_BattleEffectImage);
     if (drawTile != 0) {
         pTile = &g_BattleEffectTiles[g_BattleDrawBufferIndex];
-        if (shadeLevel > 0x80) {
+        if (shadeLevel > BATTLE_EFFECT_SHADE_NEUTRAL) {
             shade = shadeLevel * 2;
             setlen(pTile, 3);
             BattleSetRGBCFast(pTile, shade, shade, shade, 0x60);
@@ -402,7 +424,7 @@ void BattleAcquireSoundSlot(u8* p0, u32 idx, u8* pData, u32 flags) {
     }
     pSlot->timer = 0;
     if (idx == 0) {
-        SoundPlaySoundEffectOnPairWithLevels(pSlot->spuAddr, pSlot->elementIndex, 0x7F, 0x40);
+        SoundPlaySoundEffectOnPairWithLevels(pSlot->spuAddr, pSlot->elementIndex, SPU_VOL_MAX, SPU_PAN_CENTER);
     }
 }
 void BattleUpdateSoundSlotPositions(void) {
@@ -443,17 +465,17 @@ void BattleUpdateSoundSlotPositions(void) {
         if (x < 0) {
             x = 0;
         }
-        if (x > 0x140) {
-            x = 0x140;
+        if (x > BATTLE_SCREEN_WIDTH) {
+            x = BATTLE_SCREEN_WIDTH;
         }
-        volume = (0x3000 - depth) * 127 / 0x3000;
-        if (volume < 0x28) {
-            volume = 0x28;
+        volume = (BATTLE_SOUND_DEPTH_MAX - depth) * SPU_VOL_MAX / BATTLE_SOUND_DEPTH_MAX;
+        if (volume < BATTLE_SOUND_VOLUME_MIN) {
+            volume = BATTLE_SOUND_VOLUME_MIN;
         }
-        if (volume > 0x7F) {
-            volume = 0x7F;
+        if (volume > SPU_VOL_MAX) {
+            volume = SPU_VOL_MAX;
         }
-        pan = x * 127 / 0x140;
+        pan = x * SPU_PAN_MAX / BATTLE_SCREEN_WIDTH;
         if (pSlot->timer != 0) {
             SoundSetElementPanByIndex(pSlot->elementIndex, pan);
             SoundSetElementVolumeByIndex(pSlot->elementIndex, volume);
@@ -610,15 +632,15 @@ void BattleUpdateActorApproach(BattleActor* pActor, s16 arg1, s16 arg2) {
 }
 void BattleCheckStateAndSetDelay60(BattleActor* pActor, BattleWork* pWork) {
     BattleTryQueueMessage5(pActor, pWork);
-    pWork->delay = 0x3C;
+    pWork->delay = BATTLE_ACTION_DELAY_LONG;
 }
 void BattleQueueRandomMessagesAndDelay(BattleActor* pActor, BattleWork* pWork, s32 flag) {
     BattleQueueRandomMessages(pActor, pWork, flag);
-    pWork->delay = flag ? 0x1E : 0xA;
+    pWork->delay = flag ? BATTLE_ACTION_DELAY_SHORT : BATTLE_ACTION_DELAY_MIN;
 }
 void BattleQueueMessage3AndDelay60(BattleActor* pActor, BattleWork* pWork) {
     BattleQueueMessage(pActor, 3);
-    pWork->delay = 0x3C;
+    pWork->delay = BATTLE_ACTION_DELAY_LONG;
 }
 void BattleToggleActionFlag2000(BattleActor* pActor, BattleWork* pWork) {
     u32 flags;
@@ -627,21 +649,21 @@ void BattleToggleActionFlag2000(BattleActor* pActor, BattleWork* pWork) {
     pWork->flags.flags = (flags & ~0x2000) | ((((flags >> 13) & 1) ^ 1) << 13);
     if (pWork->flags.flags & 0x2000) {
         pActor->flags |= 2;
-        pWork->delay = 0x3C;
+        pWork->delay = BATTLE_ACTION_DELAY_LONG;
     } else {
         pActor->flags &= ~2;
         pActor->flags &= ~0x38;
-        pWork->delay = 0x1E;
+        pWork->delay = BATTLE_ACTION_DELAY_SHORT;
     }
 }
 void BattleQueueMessages4Then3Delay60(BattleActor* pActor, BattleWork* pWork) {
     BattleQueueMessage(pActor, 4);
     BattleQueueMessage(pActor, 3);
-    pWork->delay = 0x3C;
+    pWork->delay = BATTLE_ACTION_DELAY_LONG;
 }
 void BattleQueueMessage4AndDelay60(BattleActor* pActor, BattleWork* pWork) {
     BattleQueueMessage(pActor, 4);
-    pWork->delay = 0x3C;
+    pWork->delay = BATTLE_ACTION_DELAY_LONG;
 }
 void BattleSetRandomFacingAround800(BattleActor* pActor, BattleWork* pWork) {
     u16 timer;
@@ -656,7 +678,7 @@ void BattleSetRandomFacingAround800(BattleActor* pActor, BattleWork* pWork) {
         return;
     }
     pWork->targetAngle = rand() % 0x600 + 0x500;
-    timer = rand() % 50 + 0xA;
+    timer = rand() % 50 + BATTLE_ACTION_DELAY_MIN;
     pWork->maxDistance = 0xFF;
     pWork->delay = timer;
 }
@@ -673,7 +695,7 @@ void BattleSetRandomFacingAround0(BattleActor* pActor, BattleWork* pWork) {
         return;
     }
     pWork->targetAngle = rand() % 0x600 - 0x300;
-    timer = rand() % 120 + 0xA;
+    timer = rand() % 120 + BATTLE_ACTION_DELAY_MIN;
     pWork->maxDistance = 0xFF;
     pWork->delay = timer;
 }
