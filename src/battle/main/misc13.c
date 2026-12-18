@@ -598,6 +598,7 @@ extern s32 BattleUpdateFrame(void);
 //   for 1/9/3/default; the 0x8000 RMW through the g_BattleSlotFlag8000Mask asm-label array; not a preset
 //   question: 2.6.0 89.34 and it breaks the unit's matched functions, cdk 58.11).
 /*
+// PARK_LIVE: 94.96% 1196 bytes / 299 insns, retail 1196/299
 void func_80085618(u8 arg0) {
     s32 i;
     s16 *pRow;
@@ -1148,6 +1149,7 @@ done:
 //    u16 = 98.12). NAMED RESIDUAL: the arg1/r callee-saved hand-out, unreachable from source.
 // 
 /*
+// PARK_LIVE: 99.23% 424 bytes / 106 insns, retail 424/106
 s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     s32 y;
     s32 q;
@@ -1650,6 +1652,7 @@ typedef struct {
 //    Cause, one line: retail's compile kept TWO anchors 8 apart (sp+0x18 for the stores, sp+0x20 for the call); every source spelling tried makes gcc 2.7.2 CSE them into one, and the 788/197 pDigitRect spelling that does keep both takes the register retail keeps the ids bound in (note above).
 // PARKED 93.84%, 784 bytes / 196 insns = retail's EXACT size and count (round 769 lane: un-parked, re-measured 91.74 then 93.84, 26 -> 20 differing lines). NEW BEST by transferring the func_80086028 round-749/766 MASKED-ARGUMENT-LOCAL lever, which closes BOTH BattleSetPolyFT4RectH13 andi groups: each call's y argument split into three statements (y = quad + (arg2 + 1) * 0x10; y = y + 0x86; yMasked = y & 0xFFFE;) with 'u32 yMasked' and a 'u16 xArg = (0xC8 - arg1 * 0x10) & 0xFFF8;' passed in place of the inline masks. Call 1 alone: 92.82. Call 2 needs its OWN locals (y2/y2Masked/xArg2), NOT a reuse of y/yMasked/xArg (that is 86.93 and re-rotates the whole saved set). Measured dead this round: hoisting the len mask as its own statement ('len = len & 0xFF;' before the primStart load) to move retail's early 'andi s1,s1,0xff' - 92.95 / 44 lines. Residual now, 20 lines, two classes: (1) 3 lines - the call-1 primStart load 'lw v1,0(s0)' is hoisted right after the lui/addiu here, retail defers it to just before its first use (after 'sw v0,16(sp)'), and retail masks len before 'lw t0,64(sp)'; (2) the digit store block is still the round-724 either/or - this struct body gets retail's STORE anchor (sp+24 + giv, disp 8/0xA/0xC/0xE) but forms the call arg as addiu a0,a0,8 + addu, where retail hoists addiu a0,sp,32 into the beq slot then addu a0,a0,v1. Separate locals (RECT header; RECT digits[4]) gets the call anchor and loses the store anchor at 780/195, one instruction short - cannot link.
 /*
+// PARK_LIVE: 93.84% 784 bytes / 196 insns, retail 784/196
 s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     BattleValueDigitRects rects;
     s32 count;
@@ -1882,6 +1885,7 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086C88);
 //    source-controlled (96.88 when swapped), 3) the tail constant goes through v0 because its value is
 //    known. Do not retry without a new mechanism for reorg's eager-fill choice at 0x80087100.
 /*
+// PARK_LIVE: 99.20% 2124 bytes / 531 insns, retail 2120/530
 s32 func_80086F98(u8 arg0, u8 arg1) {
     s32 i;
     u8 maskIdx;
@@ -2387,6 +2391,7 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
 // CONFIRMED ANEW (this is the real residual, unchanged): retail shares ONE masked pseudo between the ofsA chain and the tail index (one 'andi v0,a0,0xff', a home in t2 that stays live across loop 2) while every spelling here gets two separate RTL trees, so gcc re-emits 'andi v0,a0,0xff' in the loop-exit branch slot and takes its instruction back there. Size and count are already retail's; only the home differs. Do not redo the dead lists in the round-655/671/695/704/722/742 notes.
 // PARKED 82.46%, 456 bytes / 114 insns = retail's EXACT size and count (round 769 lane: un-parked, re-measured 82.46 / 456 / 114, unchanged - the round-695/705/757 body and number are live). Residual unchanged, one class: retail shares ONE masked-arg0 pseudo (preheader 'andi v0,a0,0xff' + 'move t2,v0', home t2 live across loop 2, spent on the tail 'g_BattleActorCharIds[t2]') and spends %a0 on 'addu a0,v0,a3' for pEntry+i; this body keeps arg0 itself live in %a0 and pays a loop-exit-slot 'andi v0,a0,0xff' instead, so pEntry takes a temp and 0xFF is hoisted where retail re-materialises it in-loop. Size and count are already retail's; only the homes differ (84/114 lines).
 /*
+// PARK_LIVE: 82.46% 456 bytes / 114 insns, retail 456/114
 s32 func_800877E0(s32 arg0, s32 arg1) {
     s32 o;
     s32 i;
@@ -2730,6 +2735,7 @@ static inline s32 SlotRecordOffset(s32 slot) {
 // So the 183-insn pool is exactly two bodies: this one (re-form bought, extra 'j' paid) and the 179-insn
 // family (retail's ladder, no re-form). Nothing measured this round bridges them.
 /*
+// PARK_LIVE: 95.83% 732 bytes / 183 insns, retail 732/183
 void func_80087EDC(u8 arg0, u8 arg1) {
     s32 ofs;
     u8 sel;
