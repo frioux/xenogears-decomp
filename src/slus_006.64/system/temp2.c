@@ -765,6 +765,31 @@ gp loads; that reorder is what puts pPrim in s1 instead of s3.
 // the only removable mention is the y0 load (retail reads lhu v1,10(a1) through the copy, ours
 // lhu v1,10(s2) because regmove retargets a load whose copy has no earlier use), i.e. the pair is a
 // fixed point: the copy cannot come earlier until the pair flips, and the pair cannot flip until it does.
+// Round 760: THE pPrim/pSpriteData MIRROR IS REACHABLE - the earlier notes called it a quotient
+// fixed point and they were wrong, because the gate is the a1 COPY POSITION and the block it lands in.
+// Best body re-measures 115 insns / 460 bytes = retail EXACT size, 28 differing rows (was 52 rows at
+// 95.17), objdiff 95.17 (the fuzzy number is NOT informative here: the 4-byte-short sibling body below
+// reads 97.74 with 37 rows, so judge by rows and by the byte count).
+// The change that flips it: `y0 = pTile->y0;` OUT of the one-iteration do-block, so the do-block starts
+// at the divide (`nHalf = nWidth / 2;`) and the y0 read is the head of the block before it. regmove then
+// inserts the `addu a1,s3,zero` copy at THAT block head - after the negu and with the following block not
+// fillable - which is retail exactly, AND the copy now exists early enough that pSpriteData keeps $s2 and
+// pPrim takes $s3 (retail map) instead of the mirror.
+// Related measurements that same lever produced, all on this body:
+// - divide INSIDE the tail do-block, y0 read left inside it: 114 insns / 456 bytes / 37 rows (97.74). The
+//   mirror is also retail here, but the copy then sits at the head of the NEGU block and reorg fills the
+//   bgez delay slot with it, so retail nop is lost and the body is 4 bytes short.
+// - divide in its own do-block + y0 in the next: 115 / 460 / 58 rows (94.47), copy lands late (4 rows of
+//   y0 additive), mirror back.
+// - a do-block around the `if (nWidth < 0)` arm: byte-identical to the 114 body.
+// - `pTile = pPrim;` written explicitly as the do-block head: byte-identical (coalesced), so an explicit
+//   copy cannot place it.
+// Residual now, and it is ONE cluster in the tail: retail reads y0 late and through the copy
+// (`lhu v1,10(a1)`) where this body reads it early and through pPrim (`lhu a0,10(s3)`), and the whole
+// caller-saved rotation rides on that (retail x0 in $a0, nHalf chain in $v0; here x0 in $a2, chain in $v1,
+// y0 in $a0), plus retail interleaves subu/store/subu/store where sched2 emits subu/subu/store/store.
+// Getting the y0 read back behind the divide chain without moving the copy back into the negu block is the
+// next knob, and it is a block-structure question, not a spelling one.
 /*
 void func_80025544(WorkListEntry* pTask) {
     SpriteData* pSpriteData;
@@ -823,9 +848,9 @@ void func_80025544(WorkListEntry* pTask) {
     if (nWidth < 0) {
         nWidth = -nWidth;
     }
-    nHalf = nWidth / 2;
+    y0 = pTile->y0;
     do {
-        y0 = pTile->y0;
+        nHalf = nWidth / 2;
         pTile->x0 = x0 - nHalf;
         pTile->y0 = y0 - nHalf;
 
@@ -847,6 +872,8 @@ void func_80025544(WorkListEntry* pTask) {
     AddPrim(&g_GfxCurOT[nOTOffset], pPrimTPage);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025544);
+
+
 
 
 
