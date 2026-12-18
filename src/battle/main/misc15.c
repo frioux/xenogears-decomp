@@ -1025,6 +1025,32 @@ s32 BattleRunQueuedSlotCommands(u8 arg0) {
 // BATTLE_CELL_ACTION_BLOCK_SIZE;), is 82.89% / 1220 bytes / 305 insns. Do not re-brief without an allocno-priority
 // (-da -dl) argument on the s4/s5/s6/s7 hand-out.
 // BEST 87.10% (1200 bytes = retail size)
+// Round 761 got the -da -dl allocno dump the note above asked for (unit cpp + the unit's cc1 with
+// -da -dl -dg -dumpbase, dumped next to the input). The global hand-out for this body is strictly
+// monotone in floor_log2(refs)*refs/live and reads, in gcc's own priority order: 84 4.50, 265 3.00,
+// 82 1.667 (i, 20 refs/48), 83 1.038 (k, 9/26), 79 0.8628 (cursor, 39/226), 290 0.6087 (7/23,
+// pointer - the strength-reduced cost ADDRESS &D_800CDD57+280), 78 0.2074 (remaining, 15/217),
+// 80 0.2009 (picked, 15/224), 76 0.1500 (pCond, 3/20), 81 0.1460 (result, 11/226) - which is exactly
+// the disposition line gcc printed (82 in 16, 127 in 17, 83 in 18, 79 in 19, 290 in 20, 78 in 21,
+// 80 in 22, 76 in 23, 81 in 30). So the s4/s5 rotation is arithmetic, not a tie and not declaration
+// order: retail's map needs TWO allocnos this body cannot create - a cost-offset biv whose init is
+// the constant 0x118 (q about 0.68, which would land in retail's s4) and a hoisted reload of the
+// spilled arg0 (q about 0.55, retail's s5) - AND needs this body's two ADDRESS allocnos (290 in s4,
+// pCond in s7) not to exist. Removing either address alone only shifts remaining/picked/pCond down
+// one register and hands result the wrong one, which is why every spelling in the notes above moves
+// the score by -0.5 to -3 points instead of closing it. The const biv is spellable in C (an explicit
+// costOff, D_800CDD57[slotOff + costOff]) but gcc then also hoists la D_800CDD57, and round 671
+// already measured inline+costOff at 83.71 / 1204 / 301 - it is the RTL, not the spelling, that
+// differs.
+// Round 761 also re-measured the inline mask chain (g_GameState.conditionRows[D_80059468[arg0]].commandMask
+// in place of pCond): 84.62% / 1196 bytes / 299 insns. It reproduces retail's mask chain REGISTER FOR
+// REGISTER (lui at,%hi(D_80059468) / addu at,at,arg0 / lbu / sll / lui at,%hi(g_GameState) /
+// addu at,at,idx*0x20 / lhu %lo+0x16C0(at) - 6 insns, retail's own shape), and it needs arg0 inside
+// the loop, but gcc does NOT hoist that reload: it re-materialises lbu 0x48(sp) at the loop head into
+// caller-saved v0, so the body is one instruction SHORT and dirty leaves memory for a callee-saved
+// register (s8), shifting every block after the loop. objdiff rewards the pCond body's 4 extra bytes
+// for alignment; the inline body's stream is closer. Park stays at retail's exact size.
+// BEST 87.10% (1200 bytes = retail size, 278 differing lines)
 /*
 u8 func_8008C81C(u8 arg0) {
     u8 cmdIdx[8];
@@ -1163,6 +1189,8 @@ u8 func_8008C81C(u8 arg0) {
     return result - 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc15", func_8008C81C);
+
+
 
 
 
