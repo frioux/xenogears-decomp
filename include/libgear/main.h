@@ -254,11 +254,11 @@ typedef struct {
     /* 0x14  */ Temp7** pEntryTableLow; // entries for animation ids below 0x40 (indexed id + 1)
     /* 0x18  */ Temp7** pEntryTableHigh; // and from 0x40 up (indexed id - 0x3F)
     /* 0x1C  */ s16 scale;
-    /* 0x1E  */ s16 unk1E;
+    /* 0x1E  */ s16 groundTriangleIndex; // the ground search's last hit, handed back to it as the next hint; -1 = none, which is what func_801E3534 stores
     /* 0x20  */ u8 modelSlot; // this model's index in g_LibGearModels
     /* 0x21  */ u8 linkedModelSlot; // the g_LibGearModels slot sourceModelSlot 0xFC resolves to
     /* 0x22  */ u8 unk22[0x1];
-    /* 0x23  */ u8 unk23;
+    /* 0x23  */ u8 isModelLoading; // non-zero while the model file's archive load is in flight; LibGearSetAnimation clears it
     /* 0x24  */ s16 height;
     /* 0x26  */ s16 width;
     /* 0x28  */ s16 depth;
@@ -291,7 +291,7 @@ typedef struct {
     /* 0x5E  */ s16 parentJointIndex;
     /* 0x60  */ s16 ground; // seems to be some kind of offset? maybe "below this point model will clip through the ground"?
     /* 0x62  */ u8 hasSedsEntry; // a SEDS entry is open for this model; LibGearFreeModel removes it
-    /* 0x63  */ u8 pad63[0x1];
+    /* 0x63  */ u8 hasSedsEntry2; // a SEDS entry is open for pSoundBank2; lib_gear only ever clears it
     /* 0x64  */ u16 localX; // the parent-relative position the parent matrix rotates into posX/posY/posZ
     /* 0x66  */ u16 localY;
     /* 0x68  */ u16 localZ;
