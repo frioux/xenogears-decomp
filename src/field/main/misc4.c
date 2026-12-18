@@ -89,7 +89,6 @@ extern s32 g_FieldScreenImageStored;
 extern s32 g_FieldSpecialAnimLoadPending;
 extern s32 g_FieldPartyModelLoadState;
 
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
 
 /* Best: 87.57% / 148 bytes / 37 insns - retail's exact size and insn count, and
    the byte diff is a pure TWO-PSEUDO MIRROR. Retail holds the shared -1 in $v0
@@ -163,34 +162,50 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
    BEFORE the call (live across the jal) is 74.46% / 156 / 39 - the spill the note
    predicted. A `do { } while (0);` barrier between the call and `nResult = -1;`
    is byte-identical at 87.57 / 37 insns, so this is not a scheduling barrier.
-   Parked body (87.57%):
-   s32 func_80078BC8(void) {
-       s32 nSyncStatus;
-       s32 nResult;
-
-       if (g_FieldArchiveStreamActive != 0) {
-           return -1;
-       }
-       nSyncStatus = ArchiveDataSync();
-       nResult = -1;
-       if (nSyncStatus != 0) {
-           goto done;
-       }
-       if (g_GameWdsBankLoadState != 0) {
-           goto done;
-       }
-       if (g_FieldSpecialAnimLoadPending != 0) {
-           goto done;
-       }
-       if (g_FieldScreenImageStored != 0) {
-           goto done;
-       }
-       nResult = -(g_FieldPartyModelLoadState != 0xFF);
-   done:
-       return nResult;
-   }
+   ROUND 769 (redo lane) re-measured this body un-parked at 87.57% / 148 /
+   37 insns (identical mirror) and scored two shapes the notes above do not
+   list, both NEGATIVE and both BYTE-IDENTICAL to the body above at 87.57:
+   (a) a single nBusy variable assigned from each guard and from the sync
+   result, so every guard read is one cross-block pseudo (that makes the
+   guard reads global-alloc's job, which is the only way they could lose $v0
+   to nResult - they do not: nBusy takes $v0 and nResult keeps $v1, so the
+   guard loads are not the tie, the -1 pseudo's own hand-out is);
+   (b) 'if (nSyncStatus != 0 || nSyncStatus < 0)' as a forced second use of the
+   call result - jumpopt folds it back to the single test, so the copy
+   'addu v1,v0,zero' still cannot be written. twin_for.py: no twin.
+   m2c's draft is the already-measured 74.46% shape ('nResult = -1;' before the
+   '&&' chain).
 */
+INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
 
+/* Parked body (87.57%):
+s32 func_80078BC8(void) {
+    s32 nSyncStatus;
+    s32 nResult;
+
+    if (g_FieldArchiveStreamActive != 0) {
+        return -1;
+    }
+    nSyncStatus = ArchiveDataSync();
+    nResult = -1;
+    if (nSyncStatus != 0) {
+        goto done;
+    }
+    if (g_GameWdsBankLoadState != 0) {
+        goto done;
+    }
+    if (g_FieldSpecialAnimLoadPending != 0) {
+        goto done;
+    }
+    if (g_FieldScreenImageStored != 0) {
+        goto done;
+    }
+    nResult = -(g_FieldPartyModelLoadState != 0xFF);
+done:
+    return nResult;
+}
+
+*/
 
 extern s16 g_Unknown_800B2344;
 void FieldOrVramStripPixels(void) {
