@@ -932,6 +932,15 @@ void FieldScriptInitializeParticleSystemByActorIndex(void) {
 // retail's own RTL held an a1 qty across part of the actor's range that its instruction stream does not
 // contain (the round-553 'allocno that does not survive to the final code' class). Do not re-spell the tail
 // before the actor's register moves.
+// Round 769: re-measured 87.90% / 280 bytes / 70 insns = retail's exact size, and CLOSED the register arm
+// on arithmetic instead of a spelling: read the quotient floor_log2(refs)*refs/live off retail's own
+// instruction stream and its hand-out is not monotone in it. Retail's values: actor 3*8/30 = 0.80 -> a2,
+// 0xFFFFFE00 1*2/4 = 0.50 -> v0, 0xF003FFFF 1*2/10 = 0.20 -> a0, 0xFFFCFFFF 1*2/10 = 0.20 -> a1,
+// 0x10000 1 ref -> a1. A monotone local-alloc over these ranges hands the actor the FIRST free register
+// (a0), which is what this body does before the round-690 merge and a1 after it; no ref count or live
+// range a body emitting these 70 instructions can reach puts two constants above the 8-ref actor. The only
+// measured shape that moved it, the round-543 DImode mask, did so by making a constant cost a register
+// PAIR (v0/v1) and therefore +4 bytes. Parked as the same 'hand-out from an RTL that is not this stream'.
 /*
 void func_800888A4(void) {
     SpriteData* pSpriteData;
@@ -956,6 +965,8 @@ void func_800888A4(void) {
     pCurActor->scriptInstructionPointer += 5;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800888A4);
+
+
 
 
 
@@ -1067,7 +1078,17 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800888A4);
 // the merge on the first 12C RMW alone 86.58 / 50 lines, BYTE-IDENTICAL to the park body. So on this body the
 // merge moves the actor the wrong way and the residual stays the a1/a2 ranking below.
 // Round 705: re-measured 86.58% / 428 bytes / 107 insns = retail's exact size. One spelling the notes had only tried on the sibling: the 0x12C type write through the header's bitfield (pCurActor->flags12C_0x12 = type << 6, replacing the whole-word ((u_int*)pCurActor)[0x4B] RMW) -> 80.02 / 428 / 107, 70 differing lines: gcc cse-s the << 6 with the sprite rect store and emits the 10-bit insert as a mask+shift pair, exactly the 77.56 / 280 the sibling note records, so the whole-word form is the right one. Residual unchanged and named: the actor pointer is allocated a1 here and a2 in retail, so the two mask constants fall to a2/v1 instead of a0/a3/a1 and sched2 interleaves the final three RMWs (retail: three loads, then three stores). No statement order or construct tried across rounds 645/646/686/705 moves that ranking.
-// Round 745: re-measured 86.58% / 428 bytes / 107 insns = retail's exact size; residual unchanged (actor in a1 here, a2 in retail, so 0xF007FFFF falls to a2 and 0xFFFCFFFF to v1; retail's hand-out is 0xF003FFFF a0 / 0xFFFCFFFF a1 / actor a2 / 0xF007FFFF a3, i.e. a clean descending floor_log2(refs)*refs/live order). No new spelling tried; the actor's quotient (9 refs) ranks above the 2-ref constant here and six prior rounds list every construct that does not move it.
+// Round 745: re-measured 86.58% / 428 bytes / 107 insns = retail's exact size; residual unchanged (actor in a1 here, a2 in retail, so 0xF007FFFF falls to a2 and 0xFFFCFFFF to v1; retail's hand-out is 0xF003FFFF a0 / 0xFFFCFFFF a1 / actor a2 / 0xF007FFFF a3). No new spelling tried; the actor's quotient (9 refs) ranks above the 2-ref constant here and six prior rounds list every construct that does not move it.
+// Round 769 re-measured 86.58% / 428 bytes / 107 insns and CORRECTS round 745's reading: retail's hand-out is
+// NOT a descending floor_log2(refs)*refs/live order. Read off retail's own stream the quotients are
+// actor 3*12/49 = 0.735 -> a2, 0xFFFCFFFF 1*2/15 = 0.133 -> a1, 0xF003FFFF 1*2/16 = 0.125 -> a0,
+// 0xFFF801FF 1*2/18 = 0.111 -> v1 then a0, 0xF007FFFF 1*2/44 = 0.045 -> a3: the two LOWEST quotients take
+// the two HIGHEST registers and the highest takes the third, which no local-alloc pass over these 107
+// instructions produces (it hands ascending registers down that list, i.e. actor a0 / 0xFFFCFFFF a2 /
+// 0xF003FFFF a3, the mirror of what the body emits). So this is the round-553 class - retail's dispositions
+// come from an RTL with a pseudo set that does not survive to the final code - and the pair is park-on-
+// arithmetic, not one spelling short. No new shape measured this round beyond the re-measure; rounds
+// 645-745 list every construct tried on the tail and the head's single size miss is closed by the barrier.
 /*
 void func_800889BC(void) {
     SpriteData* pSpriteData;
@@ -1097,6 +1118,8 @@ void func_800889BC(void) {
     pCurActor->flags12C_0x10 = 2;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800889BC);
+
+
 
 
 
