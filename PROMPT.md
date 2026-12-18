@@ -339,6 +339,13 @@ a field of a shared header. Expect to bisect by reverting one worker's file at a
   `rm -rf` the clones - deleting them first throws away every tag that did not merge
   (round 471 lost a finished match that way). `UNCOMMITTED <tag>` followed by `merged <tag>` means it merged.
 - A pool branch is based on `main`: `git -C ~/xw/r-<tag>/xenogears-decomp log --oneline main..HEAD`.
+- A running workflow's `status.json` `workflowChildren` lists only the lanes that have
+  **started**; `queue` entries appear there later, as workers free up. An args object whose
+  queue is missing from that list is not evidence the queue was dropped, so never hand-launch
+  a queue lane to replace it: round 751 pointed a second worker at `r-r751-t2` and
+  `r-r751-fm3` that way (a 20-minute permuter run duplicated, and two writers in one clone
+  that only got away with it because the duplicate committed nothing). To check a lane's real
+  state, read its clone: `log --oneline main..HEAD` and `status --porcelain`.
 - "needs attention / no activity for 300s" notices are noise; `Subagent timed out` is real.
 - `try_flags.sh` and `park_sweep.py` share scratch files: never two in one
   tree, and re-run a surprising `compile-failed`.
