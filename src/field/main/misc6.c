@@ -407,6 +407,34 @@ extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
 // (v0/a0 coalescing of a post-call reload with its own call argument), and three rounds of shapes have not moved it.
 // Round 731: re-measured unchanged at 82.51% / 656 bytes / 164 insns (retail 664 / 166; .s 167 lines), 177 differing lines. One new reading of the mirror from this dump: retail's post-call block allocates the &normals[0] address pseudo (`addiu a0,sp,24`) to $a0 and the pActor reload to $a1 even though the reload is born FIRST in RTL, so the pair is not birth order in that block; lever a-mirrored-caller-saved-pair-inside-one-block-is-local-allocs-qty-order applies and says the handle is the loser's live range, which three rounds have already overshot. No new shapes tried: rounds 653/662/682/702/711 measured eleven.
 // Round 756 redo lane: re-measured live at 82.51% / 656 bytes / 164 insns (retail 664 / 166), unchanged. twin_for.py finds no twin for this stub. m2c_draft.sh independently produces the same structure but with THREE &g_FieldActors[g_FieldCurActorIndex] base forms and retail's t0/t1/t2 store order - the shape rounds 662 and 702 already measured at 81.43-81.76 (668 bytes / 167 insns, one over retail), so the 8 missing bytes are not a missing base form. atfree.py reports every symbol access in this stub is the reachable lw $d,%lo(sym)($d) form (0 of 2 stubs unmatchable), so this is not the $at / assembler-expansion wall. No new shapes measured this round: the residual is still the a0/a1 mirror plus the jal-delay-slot fill, and eleven shapes are on record above.
+// PARK round 762: 81.73% / 664 bytes / 166 insns = RETAIL'S EXACT SIZE (the old park was 82.51 / 656 / 164,
+// which is 8 bytes SHORT and could never have linked). The 8 bytes were TWO residuals, both now closed:
+//   (1) the missing third `g_FieldActors` base form. Retail reloads it once per matrix pair because storing
+//       through the pointer can alias the global; the old body formed it twice, and its t[2] pair came out
+//       BEFORE t[1]. Fixed by a third `pFieldActor = (FieldActor*)(offset + (s32)g_FieldActors);`
+//       (rounds 662/702 measured that alone at 668 / 167 - one instruction over, because of (2)).
+//   (2) THE MISSING INSTRUCTION WAS THE `nop` AFTER THE curTriNormal.vz LOAD, not a jal slot. Retail's vz
+//       load goes into a FREE register (`lw v1,8(v0)`) and its store is sunk past the g_FieldCurActorIndex
+//       chain; our body loaded into the dying address register (`lw $2,8($2)`), so the store was the very
+//       next instruction and the mips1 load-use hazard cost a `#nop`. The handle is to give the store an
+//       independent instruction to sit behind: read vz into its own `s32 nVz` local BEFORE the do-while
+//       barrier and store it AFTER `offset = ...`. That emits `lw $5,8($2) / <index chain> / sw $5,88($4)`
+//       - retail's shape - and the nop goes: 668 -> 664, 167 -> 166.
+// So the instruction multiset, the store order (0x50/0x54/0x58 then t[0]/t[1]/t[2]) and the size are
+// retail's. The ONLY residual left is the `$a0`/`$a1` MIRROR of the post-call block (retail: the reload of
+// g_FieldScriptVMCurActor in `$a1` and `&normals[0]` in `$a0`; this body the mirror), plus one
+// `addiu a2,sp,88` vs `nop` placement. That pair is what rounds 653/662/682/702/711/731/756 could not move:
+// lever a-mirrored-caller-saved-pair-inside-one-block-is-local-allocs-qty-order says the handle is the
+// loser's live range, and the loser here is the reload, whose range is the whole tail.
+// Round 759's lever an-in-place-redefinition-of-the-argument-pseudo-is-what-moves-a-tN-hand-out does NOT
+// apply here: it moves an ARGUMENT pseudo's hand-out, while both members of this pair are born after the
+// call (the reload first, and it still takes `$a0`), and giving pActor an in-place definition before the
+// call as its own argument was measured dead in round 653 (80.18 - it forces pActor into a callee-saved
+// register across the call). Round 762 also measured dead on the 664-byte body: dropping the do-while
+// barrier (cc1 CSEs the third base form away, back to 656 / 164 / 79.78), and reading vz into an `s32`
+// local with the barrier between the vy pair and the read (store cannot sink past the index chain, 668).
+// NEXT STEP for whoever picks this up: only the a0/a1 mirror is left, and -dg on the two qtys is the one
+// experiment not on record for THIS body shape.
 /*
 void func_8009E574(s32 nX, s32 nY) {
     VECTOR normals[4];
@@ -416,6 +444,7 @@ void func_8009E574(s32 nX, s32 nY) {
     int i;
     FieldActor* pFieldActor;
     s16 nWalkY;
+    s32 nVz;
     s32 offset;
 
     pSprite = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
@@ -426,10 +455,11 @@ void func_8009E574(s32 nX, s32 nY) {
     pActor = g_FieldScriptVMCurActor;
     pActor->curTriNormal.vx = ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vx;
     pActor->curTriNormal.vy = ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vy;
-    pActor->curTriNormal.vz = ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vz;
+    nVz = ((VECTOR*)(pActor->walkmeshId * sizeof(VECTOR) + (u32)normals))->vz;
     do {
     } while (0);
     offset = g_FieldCurActorIndex * sizeof(FieldActor);
+    pActor->curTriNormal.vz = nVz;
     pFieldActor = (FieldActor*)(offset + (s32)g_FieldActors);
     pFieldActor->transformMatrix.t[0] = nX;
     pFieldActor->childMatrix.t[0] = nX;
@@ -437,6 +467,7 @@ void func_8009E574(s32 nX, s32 nY) {
     pFieldActor = (FieldActor*)(offset + (s32)g_FieldActors);
     pFieldActor->transformMatrix.t[1] = nWalkY;
     pFieldActor->childMatrix.t[1] = nWalkY;
+    pFieldActor = (FieldActor*)(offset + (s32)g_FieldActors);
     pFieldActor->transformMatrix.t[2] = nY;
     pFieldActor->childMatrix.t[2] = nY;
     pSprite->groundY = points[pActor->walkmeshId].vy;
@@ -466,7 +497,8 @@ void func_8009E574(s32 nX, s32 nY) {
     pActor->scriptYPos = 0;
     pActor->curYPos = pActor->position.vy >> 16;
     pActor->scriptFlags.flags = (pActor->scriptFlags.flags & ~0x40000) | 0x400000;
-}*/
+}
+*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009E574);
 
 
