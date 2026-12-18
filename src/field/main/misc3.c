@@ -1446,13 +1446,64 @@ extern s32 D_800AFC4C;
 //    back. The pFile reload is not reachable by either spelling this round; the
 //    869-instruction baseline stays parked because instruction count is the gate.
 // ROUND 751B (un-parked, two spellings, re-parked): baseline re-confirmed at 84.63% / 3476 bytes / 869 insns (retail 3484 / 871), so the park is current. Round 739's untried NEXT LANE (the +0x250 cast formation TOGETHER with the bound read off the same base) is now MEASURED and dead: 'pActorTable = (FieldActorTable*)((u8*)&g_CameraAt2 + 0x24C)' with pActorTable->numActors / ->pActors scores 84.61% / 3468 / 867 (gcc folds both fields back to the ordinary g_FieldActors / g_FieldNumActors symbol form, two instructions LOST), and the pointer form 'ppActors = (FieldActor* volatile*)((u8*)&g_CameraAt2 + 0x250)' with the bound as '*(s32*)((u8*)&g_CameraAt2 + 0x24C)' scores 84.02% / 3480 / 870 with the best differing-line count this function has had (839) - one instruction short, and objdiff's fuzzy prefers the shorter baseline. So the tail-base lead does not close the size gap either. THE CEILING STANDS (round 682): the ~30 config/params stores plus the CLUT loop's +2/+6 loads are relocation-spelling only, so objdiff can never print 100.00% for this body and the gate is check_bin; the closest instruction stream measured on this function is the round-751 walkmesh struct spelling at 863 insns, 8 short, so no spelling tried in ten rounds links. Everything else in the notes above is unchanged.
+// ROUND 752 (un-parked, three spellings measured, re-parked at a NEW BEST): 86.62% /
+// 3492 bytes / 873 insns / 834 differing lines, against retail 3484 / 871 and the
+// round-729..751B baseline 84.63% / 3476 / 869 / 840. TWO real levers landed, both in
+// the walkmesh block, and they are the "loop.c will not hoist a load through a
+// register pointer, but will hoist a load of a symbol" split this function kept
+// tripping on:
+//  (1) THE TRIANGLE LOOP'S BOUND MUST BE A STRUCT FIELD, NOT A SYMBOL. Written as
+//      'for (i = 0; i < g_FieldWalkmeshTriCount; i++)' the symbol load is hoisted
+//      into the preheader (one lh, tested against a register); written as
+//      'for (i = 0; i < g_FieldWalkmesh.triCount; i++)' gcc emits 'lh 60(base)' INSIDE
+//      the loop, exactly retail's per-iteration 'lh 0x30(a2)' reload, and the loop's
+//      whole 17-instruction stream then matches retail's multiset and order
+//      (lw/addiu/lw/addiu/addu/sw x2, lh, nop, slt, bnez, addiu). Alone that spelling
+//      measured 84.72% / 3472 / 868.
+//  (2) DROP THE pWalk LOCAL: spell the whole block with the plain global struct
+//      'g_FieldWalkmesh.pFile / .unk2C / .pMaterialFlags / .pTriangles / .pVertices /
+//      .triCount' and delete 'pWalk = &g_FieldWalkmesh;'. Retail reads pFile with a
+//      BARE symbol load ('lui v0,%hi(g_FieldWalkmesh); lw v0,%lo(...)(v0)') and stores
+//      pMaterialFlags through an la'd base register with the sw in the blez delay
+//      slot; the plain-global spelling reproduces both (a kept pWalk pointer makes
+//      them 'lw 0(reg)' and 'sw sym', costs the delay slot and shifts the hand-out).
+//      With the local: 85.77% / 3496 / 874. Without it AND with (1): the numbers above.
+// REGION TABLE, ours vs retail, by aligning both objects on the 65 jal targets
+// (left=retail, right=ours, delta ours-retail): prologue -1; walkmesh-preheader region
+// +1; four 1-instruction gaps in the LZSS/HeapAlloc chain +-1 five times; model-header
+// loop -2; actor-table alloc region +2; spawn-loop body -1; memcpy region -1; the
+// invisible arm +3; config block +1; tail RotMatrix loop +1; tail -1. Net +2.
+// WHAT IS LEFT, named, biggest first:
+//  - invisible arm (+3): retail reuses the value register it tested ('lhu v1,88(a0)'
+//    then 'andi v0,v1,0x40' then 'ori v0,v1,0x20; sh v0,88(a0)' through the actor
+//    pointer it already had); our 'ACTOR(i)->status |= ACTOR_STATUS_INVISIBLE;'
+//    re-reads the status and re-forms the actor address (lui/lw/addu/lhu extra). The
+//    untried spelling is ONE actor pointer plus ONE status local for that arm
+//    ('u16 status = pActor->status;' and 'pActor->status = status | ACTOR_STATUS_INVISIBLE').
+//    Round 700's measured-worse attempt used a pActor local WITHOUT the status value, so
+//    that is not the same experiment.
+//  - actor-table alloc (+2): ours materialises count*92 in one register and count*23 in
+//    another and pays a move; retail compares against sll-derived count*23 and derives
+//    the byte size from it (round 691's one-word-count local retried worse - do not).
+//  - walkmesh preheader (+1): retail anchors the preheader at &g_FieldWalkmeshMaterialFlags
+//    (a2), derives triangles as a2+4 and vertices as a2+0x14 and then reaches pFile and
+//    triCount as -0xC(a2)/0x30(a2) off the TRIANGLES register; our struct offsetting
+//    makes gcc spend one more addu deriving a second base for triCount.
+//  - model-header loop (-2): retail reads g_FieldModelFile twice per use-pair (bound and
+//    base) where our pModelFile local serves both - same class as the walkmesh loop, so
+//    the bound there should be spelled '((s32*)g_FieldModelFile)[0]' rather than off the
+//    local; not tried this round (the local is what round 729 needed for the third
+//    argument of FieldLZSSDecompress).
+// CEILING unchanged (round 682): the ~30 per-field-symbol stores in the config/params
+// block and the CLUT loop's g_FieldSpritePlacements+2/+6 loads are relocation spelling
+// only, so this body cannot print objdiff 100.00% and the gate is check_bin.
+// PARKED round 752 best 86.62% / 3492 bytes / 873 insns / 834 differing lines (retail 3484 / 871). See the ROUND 752 note above for the two spellings that landed and the named residual per region.
 /*
 void FieldLoad(void) {
     FieldActor* pActor;
     FieldActorModelData* pModel;
     ModelPart* pModelPart;
     u8* pModelFile;
-    FieldWalkmesh* pWalk;
     u16* pSpawn;
     s32* pOffsets;
     u32* pWord;
@@ -1540,18 +1591,17 @@ void FieldLoad(void) {
     g_FieldWalkmesh.pFile = HeapAlloc(size, 0);
     FieldLZSSDecompress((void*)size, (u8*)g_GameStagedFileBuffer + STAGED_FILE->walkmeshDataOffset, g_FieldWalkmesh.pFile);
 
-    pWalk = &g_FieldWalkmesh;
-    pWord = (u32*)pWalk->pFile + 1;
-    g_FieldWalkmeshTriCount = *(s32*)pWalk->pFile;
+    pWord = (u32*)g_FieldWalkmesh.pFile + 1;
+    g_FieldWalkmeshTriCount = *(s32*)g_FieldWalkmesh.pFile;
     for (i = 0; i < 4; i++) {
-        pWalk->unk2C[i] = *pWord++ / 14;
+        g_FieldWalkmesh.unk2C[i] = *pWord++ / 14;
     }
-    g_FieldWalkmeshMaterialFlags = (u32*)((u8*)pWalk->pFile + *pWord++);
-    for (i = 0; i < g_FieldWalkmeshTriCount; i++) {
-        g_FieldWalkmeshTriangles[i] = (u32*)((u8*)pWalk->pFile + *pWord++);
-        g_FieldWalkmeshVertices[i] = (u32*)((u8*)pWalk->pFile + *pWord++);
+    g_FieldWalkmesh.pMaterialFlags = (u32*)((u8*)g_FieldWalkmesh.pFile + *pWord++);
+    for (i = 0; i < g_FieldWalkmesh.triCount; i++) {
+        g_FieldWalkmesh.pTriangles[i] = (u32*)((u8*)g_FieldWalkmesh.pFile + *pWord++);
+        g_FieldWalkmesh.pVertices[i] = (u32*)((u8*)g_FieldWalkmesh.pFile + *pWord++);
     }
-    D_800AFD10 = g_FieldWalkmeshTriangles[0] - g_FieldWalkmeshMaterialFlags;
+    D_800AFD10 = g_FieldWalkmesh.pTriangles[0] - g_FieldWalkmesh.pMaterialFlags;
 
     size = STAGED_FILE->spriteDataSize + 0x10;
     g_FieldSpriteData = HeapAlloc(size, 0);
@@ -1709,3 +1759,5 @@ void FieldLoad(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc3", FieldLoad);
+
+
