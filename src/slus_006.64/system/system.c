@@ -2042,6 +2042,22 @@ extern u16 g_SystemFontDummyGlyph[];
 // offset for another. NEXT: a recomputation spelling that needs NO loop-carried SImode copy - two copies
 // of the bit tests where only one is HImode and the other re-reads the word, or the lhu'd value tested
 // directly in one group and through the u32 copy nowhere. Do not re-probe the negu's placement.
+// ROUND 756 (redo lane), re-measured and TRIED THE ROUND-740 'NEXT' - no new best, park stands.
+// Re-measured from the un-parked body: 82.73% / 419 insns / 1676 bytes / 515 differing lines (retail
+// 424 / 1696), so the parked number is real. Preset re-confirmed on THIS body: gcc-2.6.0 scores it
+// 81.71, so the unit's Default preset is right for it too.
+// THE 'NEXT' IS NOW MEASURED SHUT: backStride (round 720) plus THREE per-group SImode copies
+// ('u32 bitsW2/bitsW3/bitsW4', each assigned '= word' at its own group head) measures 81.85% / 422
+// insns / 1688 bytes / 538 lines. cse merges the three copies back into ONE loop-carried Imode value
+// - the .s has a single 'andi $8,$9,0xffff' per iteration - so a per-group copy cannot free a
+// register, and the body confirms round 740's diagnosis directly: it DOES now mint retail's
+// four-pointer preheader ('addu $10,$6,$13' below / 'addu $11,$6,$2' above, two 'sll 16 / sra 15'),
+// with the row pointers in $t2/$t3 = retail's $t1/$t2 shifted one high because 'word' and its SImode
+// copy hold $t1/$t0. Retail has NO zero-extension in the loop at all, so its source had no copy; no
+// spelling that keeps the recomputation (the mode split) also frees the register the copy costs.
+// Nothing else re-tried: every other axis this note lists as measured (declaration order, count++
+// placement, pAbove source pointer, negu placement, u32-load-then-truncate, -fno-cse-skip-blocks)
+// stays as recorded above.
 /*
 void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int plane) {
     u16* pGlyph;
