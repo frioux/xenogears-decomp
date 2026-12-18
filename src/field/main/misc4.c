@@ -1440,15 +1440,26 @@ extern Quad D_800B0FEC[];
 // (5) preset: gcc-2.7.2-cdk with -G0 is 71.57, identical to cdk at -G8, so the
 //     residual is not address formation (2.7.2 -G0 and 2.6.0 are byte-identical too).
 // Round 732 (redo, re-measured 77.28 / 568 / 142; retail 560 / 140, frame 0x58 vs 0x50) - the round-693 accounting stands unchanged. The two known-best shapes do NOT compose: pPolyNext (POLY_FT4* pPolyNext = &pQuad->polys[1], copy as *pPolyNext = *pPoly, the 76.96/572/143 shape) PLUS the do{}while(0) barrier between the last vertex store and setRGB0 (the 80.72/572/143 shape) measures 73.66 / 584 / 146 - two spills (ADE70+7 and the ADE70 base) and the vertex chain re-based on quad+0x2E again, so the barrier's 80.72 was a tie-break inside one combine chain, not a step toward retail's two givs.
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007A5C4);
+// Round 753 (redo): best is now 81.94% / 596 bytes / 149 insns (retail 560 / 140). NEW best percentage for this function (previous ceiling 80.72 / 572 and the retail-shaped 77.28 / 568).
+// The lever that moved it: give pPoly its OWN induction variable instead of recomputing it from pQuad
+//   for (i = 0, pQuad = D_800B0FEC, pPoly = pQuad->polys; i < 4; i++, pQuad++, pPoly = (POLY_FT4*)((u8*)pPoly + sizeof(Quad)))
+//   -> quad+0x20 is now a loop BIV (bumped +0x70 in the latch, the preheader keeps addu v0,quad,0x20), so the
+//   movstr source can no longer coalesce into it and retail's 'move a2,s1' shape appears. 77.28 -> 81.94.
+// Not enough: the loop still carries FOUR quad-family registers where retail has two (quad, quad+0x1C as the
+// vertex base, quad+0x20 the new biv, quad+0x40 the block-move limit), so ADE70's base AND ADE70+7 both spill
+// (frame 0x60) and the poly field stores are still re-based onto quad+0x40 with negative displacements, where
+// retail uses s1 = quad+0x20 with POSITIVE offsets and recomputes the limit per iteration ('addiu t0,s1,32').
+// Also measured this round, no change: 'SVECTOR* pVertex' advanced by sizeof(Quad) as a second biv next to the
+// pPoly one is BYTE-IDENTICAL to this body (cse unifies it with pQuad->vertices, 'addu $16,$20,28' = quad+0x1C
+// comes back), so the vertex base cannot be made a biv either.
 /*
 void func_8007A5C4(void) {
     int i;
     Quad* pQuad;
     POLY_FT4* pPoly;
 
-    for (i = 0, pQuad = D_800B0FEC; i < 4; i++, pQuad++) {
-        pPoly = &pQuad->polys[0];
+    for (i = 0, pQuad = D_800B0FEC, pPoly = pQuad->polys; i < 4;
+         i++, pQuad++, pPoly = (POLY_FT4*)((u8*)pPoly + sizeof(Quad))) {
         SetPolyFT4(pPoly);
 
         pQuad->vertices[0].vx = D_800ADE30[i * 8 + 0];
@@ -1478,8 +1489,10 @@ void func_8007A5C4(void) {
 
         pPoly[1] = pPoly[0];
     }
-}
-*/
+}*/
+INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007A5C4);
+
+
 
 extern SVec4 g_FieldTableQuadVertexXs[]; // X0 -> X3 positions
 extern SVec4 g_FieldTableQuadVertexZs[]; // Y0 -> Y3 positions
