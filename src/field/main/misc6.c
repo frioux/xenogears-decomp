@@ -62,8 +62,10 @@ extern s16 g_Unknown_800B2344;
 #define FIELD_SCRIPT_VAR_PARTY_MAP(member) (0x2A + (member) * 6)
 #define FIELD_SCRIPT_VAR_PARTY_X(member) (FIELD_SCRIPT_VAR_PARTY_MAP(member) + 2)
 #define FIELD_SCRIPT_VAR_PARTY_Z(member) (FIELD_SCRIPT_VAR_PARTY_MAP(member) + 4)
-// The two consecutive archive entries a model slot streams.
+// The two consecutive archive entries a model slot streams; a model's entry offset is
+// its index times the count.
 #define FIELD_ARCHIVE_MODEL_ENTRY 0x6BA
+#define FIELD_ARCHIVE_MODEL_ENTRY_COUNT 2
 
 void FieldScriptVMHandlerDisableDialogActivation(void) {
     g_FieldScriptVMCurActor->scriptFlags.fields.scriptFlags_0xA = 0x1;
@@ -543,7 +545,7 @@ int FieldActorGetScriptStatus(ActorData* pActor, int targetId) {
 
     for (i = 0; i < ACTOR_MAX_NUM_SCRIPTS; i++) {
         if (targetId == pActor->scripts[i].scriptId) {
-            return -1;
+            return ACTOR_SCRIPT_EXISTS;
         }
     }
     return 0;
@@ -597,7 +599,7 @@ void FieldScriptVMHandlerStartActorScriptAndWait(void) {
         pActor->scripts[g_FieldScriptVMCurActor->waitScriptIndex].isInUse = 0;
     } else {
         switch (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].state) {
-        case 0:
+        case SCRIPT_STATE_IDLE:
             if (FieldActorGetScriptStatus(pActor, SCRIPT_READ_U8_REL(2) & 0x1F) == ACTOR_SCRIPT_EXISTS) {
                 break;
             }
@@ -649,7 +651,7 @@ void FieldScriptVMHandlerStartActorScriptAndWait2(void) {
         pActor->scripts[g_FieldScriptVMCurActor->waitScriptIndex].isInUse = 0;
     } else {
         switch (g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].state) {
-        case 0:
+        case SCRIPT_STATE_IDLE:
             if (FieldActorGetScriptStatus(pActor, SCRIPT_READ_U8_REL(2) & 0x1F) == ACTOR_SCRIPT_EXISTS) {
                 g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
                 break;
@@ -1235,7 +1237,7 @@ void FieldScriptVMHandlerSwitchPartyLeader(void) {
         FieldActorApplyPositionTransform();
         g_FieldScriptVMCurActor->scriptFlags.flags = (g_FieldScriptVMCurActor->scriptFlags.flags | 0x400) & ~0x300;
         if (nFlag == 0) {
-            g_FieldActors[g_FieldCurActorIndex].status |= 0x20;
+            g_FieldActors[g_FieldCurActorIndex].status |= ACTOR_STATUS_INVISIBLE;
         }
     } else {
         FieldScriptVMHandlerSetActorModelFromSpriteIndex0();
@@ -1611,8 +1613,8 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
         case 1:
             LibGearFreeModel(g_FieldScriptVMCurActor->flags12C_0xE);
             nArg = FieldScriptVMGetArgument(5);
-            g_FieldActorModelSlotArchiveBase[nSlot] = nArg * 2;
-            D_800B2394[0].archiveIndex = nArg * 2 + FIELD_ARCHIVE_MODEL_ENTRY;
+            g_FieldActorModelSlotArchiveBase[nSlot] = nArg * FIELD_ARCHIVE_MODEL_ENTRY_COUNT;
+            D_800B2394[0].archiveIndex = nArg * FIELD_ARCHIVE_MODEL_ENTRY_COUNT + FIELD_ARCHIVE_MODEL_ENTRY;
             pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_FieldActorModelSlotArchiveBase[nSlot] + FIELD_ARCHIVE_MODEL_ENTRY), 0);
             g_FieldActorModelSlotDataBuffers[nSlot] = (s32)pBuffer;
             D_800B2394[0].pData = pBuffer;
@@ -1675,7 +1677,7 @@ void FieldScriptVMHandlerAllocateActorModelSlot(void) {
     arg = FieldScriptVMGetArgument(1);
     pSpriteData = g_FieldSpriteData;
     func_80076AC0(g_FieldCurActorIndex, 0, (void*)(pSpriteData->offsets[0] + (s32)pSpriteData), 0, 0, 0x80, 1);
-    arg *= 2;
+    arg *= FIELD_ARCHIVE_MODEL_ENTRY_COUNT;
     FieldActorApplyPositionTransform();
     g_FieldScriptVMCurActor->scriptInstructionPointer += 3;
     g_FieldScriptVMCurActor->scriptFlags.flags |= 0x100;
