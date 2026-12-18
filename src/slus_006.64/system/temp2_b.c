@@ -328,6 +328,25 @@ the `level >= 0x20` clamp shape is already right. What is left is reorg: retail
 leaves a nop in the clamp's bne frames slot where we have the sll, and fills the
 loop's `beq a0,t2` slot with the `lhu` where we emit a nop; plus the nine body
 values land in t0/v1/a1 instead of t5/t4/t3.
+Round 754 re-measured this body live from an unpark: 74.88% / 160 bytes / 39 insns
+(retail 164 bytes / 41 insns), the clamp, the loop-shape and the register
+residuals above all unchanged. The stub is NOT C AT ALL and the tell is now
+proved repo-wide rather than per-opcode: retail's `addi $a1,$zero,0x20` and
+`bne $zero,$t2` are mnemonics this toolchain cannot emit from C.
+  - maspsx.py has no `addi` anywhere (its li expansion writes addiu, and the
+    aspsx<2.30 flag is literally named addiu_at), and GAS's own `li` macro
+    expands to addiu/ori, so `level = 0x20;` assembles to `li a1,0x20` ->
+    addiu and can never be retail's addi. cc1_probe on this unit's real flags
+    confirms cc1 emits addu (never add) for every `+` in the body.
+  - `bne $zero,$reg` occurs in exactly ONE stub of the whole repo
+    (a grep for 'bne zero,' over every nonmatchings tree: this file only) and in ZERO of
+    the 4537 matched functions; `addi` (non-addiu) is in 15 nonmatchings, all
+    15 carrying splat's Handwritten marker, and in 3 matched functions, all
+    three psyq/libgte bodies transcribed as inline __asm__ (PushMatrix,
+    PopMatrix, func_80048DD8).
+So no spelling reaches 100% and the four nops retail keeps in its branch delay
+slots are the author's, not reorg's. Parked for good; do not re-brief this
+function as a C target.
 void func_80026F44(s32 count, s32 level, u16* pDst, u16* pSrc) {
     u16 color;
     s32 limit;
@@ -389,6 +408,18 @@ unit the disassembler marks "Handwritten function"):
    *in* from memory per field (andi v1,t4,0x1F / 0x3E0 / 0x7C00 each time)
    instead of keeping the three masked copies, so the register allocation of
    the nine body values differs on top of the loop.
+Round 754 re-measured this body live from an unpark: 64.58% / 184 bytes /
+45 insns against retail's 176 bytes / 44 insns, both walls above unchanged.
+Wall 2 is not a spelling problem - it is proof the stub is hand-written
+assembly: the body's `addi $t0,$t0,0x2` / `addi $a3,$a3,0x2` / `addi
+$a2,$a2,0x2` and its three signed `add`s are mnemonics no C reaches here.
+maspsx.py contains no `addi` at all (its li expansion is addiu; the aspsx<2.30
+switch is named addiu_at) and GAS's `li` macro expands to addiu/ori, while
+cc1_probe with this unit's real flags emits addu (never add) for the `+` in
+the re-add. Repo-wide: `addi` (non-addiu) appears in 15 nonmatchings, all
+marked Handwritten, and in 3 matched functions, all inline __asm__
+transcriptions in psyq/libgte. So the 64.58 residual is a floor, not a park.
+Do not re-brief this function as a C target.
 
 void func_80026FE8(s32 count, s32 level, u16* pDst, u16* pSrc, u16* pSrc2) {
     s32 i;
