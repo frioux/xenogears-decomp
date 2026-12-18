@@ -2098,8 +2098,38 @@ extern s32 g_WorldMapFadeLevel;
 //    callee-saved registers live this is where the last percent will be.
 // 5. `addiu a0,s3,184` vs retail's `addiu a0,s3,%lo(D_1F8000B8)`: retail reached &rotation through
 //    the scratchpad-base symbol; links identically, ours is the cheaper form.
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800740B8);
-
+// BEST 91.91% / 1248 bytes (retail's exact size) / 311 insns against retail's 310.
+// ROUND 762 - two gains over the round-761 91.48 body, both are ORDER OF ASSIGNMENT only,
+// no new construct; the five-item list above is what is left.
+// (a) 91.48 -> 91.77: assign the +0x1B2C visibility word FIRST, as a pointer
+//     (pTileFlags = (u32*)&g_GameState.fieldScriptMemory[0xFE]), so gcc anchors the
+//     g_GameState base at +0x1B2C and forms the three positions as retail's NEGATIVE addiu
+//     (addiu s5,a3,-768 / s4,-734 / s3,-744). With the three positive bases written first gcc
+//     anchored at +0x182C and the +0x1B2C word paid its own lui/addiu; 176 -> 130 differing lines.
+// (b) 91.77 -> 91.91: pTile++ belongs in the for-UPDATE, and the tail is
+//     nTileFlags >>= 1; pPosY += 2; pPosX += 2;  (pPosY BEFORE pPosX - retail's tail is
+//     addiu t4,t4,4 then addiu t3,t3,4 and t4 is the y pointer). The whole loop-2 tail is now
+//     instruction-identical to retail: srl, addiu t4, addiu t3, addiu s1, addiu t1, slti, bnez,
+//     addiu t2 (pTile) in the delay slot.
+// RESIDUAL is now only the caller-saved permutation plus item 1. Retail's loop 2 uses
+// t2 tile / t1 tile+0xA / t3+t4 positions / t6 ctx / a2 flags / a1 tpage address / a3+t5 the two
+// 0xFFFFFF copies / s2+t0 the two 0xFF000000; mine has the same instructions in the same order
+// with t2+t1 tile, t3+t6 positions, t5 ctx, a3 flags, a2+t4 0xFFFFFF. A pure permutation, driven
+// by the order gcc's local_alloc meets the pseudos in the preheader, which the C does not set.
+// 1. addPrim(ot, &g_WorldMapOverlayDrawTpage) costs 6 address insns against retail's 2: retail
+//    keeps a1 = &symbol in a register and uses it for the tag load, the tag store AND the
+//    & 0xFFFFFF term (and a1,a1,a3); gcc folds the store to the bare symbol macro (lui $at; sw)
+//    and re-forms the address for the mask. Measured dead in round 374 (the DR_TPAGE* local is
+//    byte-identical) and again in round 761.
+// 2. addiu a0,s3,184 beats retail's addiu a0,s3,%lo(D_1F8000B8); retail reached the scratchpad
+//    rotation through a symbol, ours is the cheaper form, and both link to the same bytes.
+// PRESET_G0 REJECTED for this unit (screen run this round, gcc-2.7.2 -O2 -G0): func_800740B8
+// 91.91 -> 93.47, but WorldMapQueueFileLoads 87.93, WorldMapQueueTwoFileLoads 96.83,
+// WorldMapInitGfxEnv 97.98, WorldMapInitSemiTransPrims 98.52, WorldMapQueueThreeFileLoads 99.52,
+// WorldMapSetPositionFromState 99.77, WorldMapQueuePartyActorAnimLoads 99.85, func_800737EC
+// 99.91, WorldMapDrawFadeFrames 99.94, WorldMapMainLoop 99.96. The XenoWorldMap flags are right.
+// gcc-2.7.2-cdk-psx still COMPILE-FAILS on this body (cc1 exit 33), and gcc-2.6.0-psx scored
+// 90.5 in round 761, so neither is the preset.
 /*
 void func_800740B8(void) {
     WorldMapScratch* pScratch;
@@ -2112,6 +2142,7 @@ void func_800740B8(void) {
     u16* pPlayerPos;
     u16* pPosX;
     u16* pPosY;
+    u32* pTileFlags;
     MATRIX* pGteMatrix;
     u32 nTileFlags;
     s32 nTransY;
@@ -2141,6 +2172,8 @@ void func_800740B8(void) {
         pTri++;
     }
 
+    // one bit per tile of this frame's grid; the state base below is formed off this word
+    pTileFlags = (u32*)&g_GameState.fieldScriptMemory[0xFE];
     // three tiles of the grid are pinned to a world position instead of the tile table:
     // the script position, the position a script set, and the player's saved position.
     pScriptPos = (u16*)&g_GameState.scriptPosX;
@@ -2149,9 +2182,9 @@ void func_800740B8(void) {
     pPosX = &D_8009B6F4[0].x;
     pPosY = &D_8009B6F4[0].y;
     addPrim(g_WorldMapRenderContext->pOt[0], &g_WorldMapOverlayDrawTpage);
-    nTileFlags = ((u32*)g_GameState.fieldScriptMemory)[0x7F];
+    nTileFlags = *pTileFlags;
     pTile = &g_WorldMapOverlayTiles[g_WorldMapPrimPacketIndex * 0x20];
-    for (i = 0; i < 0x20; i++) {
+    for (i = 0; i < 0x20; i++, pTile++) {
         if (nTileFlags & 1) {
             switch (i) {
             case 0x18:
@@ -2174,14 +2207,15 @@ void func_800740B8(void) {
             addPrim(g_WorldMapRenderContext->pOt[0], pTile);
         }
         nTileFlags >>= 1;
-        pTile++;
-        pPosX += 2;
         pPosY += 2;
+        pPosX += 2;
     }
     addPrim(g_WorldMapRenderContext->pOt[0], &g_WorldMapOverlayQuads[g_WorldMapPrimPacketIndex]);
-}
+}*/
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800740B8);
 
-*/
+
+
 
 
 /* DECODE NOTE (round 374). Its 82.80% / 1176-byte best is superseded: the round-757 note above
