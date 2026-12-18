@@ -28,7 +28,7 @@ typedef struct {
     /* 0x070 */ u8 unk70[0x4];
     /* 0x074 */ u8 panelPackageCounts[3]; // packages each slot's stat panel appended, x 0x50 into its prim area at gfx+0x2E08
     /* 0x077 */ u8 scaledPanelPackageCount; // the same count for the panel drawn at 1.0 scale, appended at gfx+0x3768
-    /* 0x078 */ u8 unk78[0x3];
+    /* 0x078 */ u8 slotPanelPackageCounts[3]; // packages each slot's panel appended, added at gfx + slot * 0x1E0 while panelPending[slot] is set
     /* 0x07B */ u8 actorSpritePackageCount; // packages built at gfx+0x9C8, one 0x50-byte row each
     /* 0x07C */ u8 slotMarks[3]; // per slot: raised when an action is queued for that slot
     /* 0x07F */ u8 panelActive[3]; // per slot: while set, the slot's stat panel prim is added to the ordering table
@@ -51,7 +51,7 @@ typedef struct {
     /* 0x09F */ u8 unk9F;
     /* 0x0A0 */ u8 effectTimersActive; // BattleUpdatePauseAndEffectTimers returns unless set; nothing writes it in retail
     /* 0x0A1 */ u8 unkA1;
-    /* 0x0A2 */ u8 unkA2;
+    /* 0x0A2 */ u8 slotPanelPrimStart; // prim index those slot panel packages were built at
     /* 0x0A3 */ u8 primStart; // prim index the 0x641C lists were built at
     /* 0x0A4 */ u8 actorSpritePrimStart; // prim index the 0x9C8 packages were built at
     /* 0x0A5 */ u8 spriteColumnPrimStart;
