@@ -518,6 +518,13 @@ extern u8 *D_800C3000[];
 // slot instead. gcc 2.6.0 canonicalises a record index of any source scale to a step-8 byte biv, so the mult-4
 // biv that retail has (and the sll it implies, and the delay-slot copy reorg makes of the block-leading
 // increment) is not reachable from C. Body unchanged this round.
+// ROUND 769 (park lane): un-parked and re-measured the parked body at 94.47% / 1692 bytes / 423 insns / 156
+// differing lines = retail's exact size, so the park is accurate and is restored unchanged. No new axis: the
+// size-neutral route to the flipped callee-saved pair does not exist, because every site spelled through
+// *pPrimStart costs one instruction (b0-only 1688 / 422, tpage-only 1684 / 421), so a flipped-pair body is
+// always 1-3 insns short of retail's 423 and can never link. Not re-tried (all measured worse above): r*4
+// with the sll, r += 4 over a byte index, u16-view record indexing, the goto back edge, two source copies of
+// r++.
 /*
 s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
     u16 listIndex[2];
