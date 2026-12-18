@@ -3202,6 +3202,14 @@ extern const char D_8006FC74[]; // "ERROR ID0 ACT=%d\n"
 // PARKED R741 93.21% (2684 bytes / 671 insns against retail 2700 / 676, 329 differing lines), was 92.88 / 333 lines.
 // NEW MECHANISM, one edit (cost 2 min, +0.33): THE TAIL'S TWO g_FieldWalkmesh GLOBALS ARE FIELDS OF ONE STRUCT. Retail reaches 'g_FieldWalkmeshTriangles[id]' as 'lw v1,-0x30(v1)' OFF the 'g_FieldWalkmeshTriCount' base it just formed for the loop test (0x800AFB24 = 0x800AFB54 - 0x30), i.e. ONE address materialisation for both, while the bare 'extern FieldWalkmeshTriangle* g_FieldWalkmeshTriangles[]' spelling costs a second 'lui at,%hi(triangles)' + 'addu at,at,v1' at 0x8008521C. Declaring 'typedef struct { u8 unk0[0xC]; FieldWalkmeshTriangle* triTables[4]; u8 unk1C[0x10]; s16 triCount; } FieldWalkmesh' (base 0x800AFB18 = the existing 'g_FieldWalkmesh' symbol; triTables at +0xC, triCount at +0x3C, size 0x3E) and writing 'pWalkmesh = &g_FieldWalkmesh; if (k == pWalkmesh->triCount - 1) { nStep = pWalkmesh->triTables[id][triId].stepHeight * 4; }' deletes the $at chain: differing lines 333 -> 329, same 2684 bytes. STILL SHORT ONE: ours emits the test's count as a DIRECT 'lui v0,%hi(g_FieldWalkmesh)' + 'lh v0,60(v0)' and forms the base only for the indexed table, retail forms the la ONCE and loads 'lh v0,0(a1)' through it - only reachable if the C's base is the ZERO-offset symbol, which would need the count declared before the tables (negative offsets), so not spellable with a sane struct. Parked at the higher number.
 // Everything else in the R721 note still stands unchanged: (a) bubble-sort caller-saved registers, (b) the first-site la form, (c) posY s32 = 92.78 / 2676 (lower), (d) prologue 'move s1,a3' slot; deficit is nop counts, not missing code. Preset screened again R432/R553/R721: Default is the unit's; 2.6.0 93.29 and cdk 93.99 for this function alone, both of which break already-matched unit functions. No permuter run: below 99%.
+// PARKED R759 93.46% (2688 bytes / 672 insns against retail 2700 / 676, 328 differing lines), was 93.21 / 2684 / 671 / 329.
+// CLOSED THIS ROUND, and it was a REAL SEMANTIC BUG in this body, not just a branch shape: the step-height guard at 0x80085224 came out of the park with an inverted test. Retail is 'bgez a1,.L80085248' (nStep >= 0 -> success) then v0 = ((posY - height) < (groundY + nStep)) and 'bnez v0,.L800852C0' (= restorePosition), so the source reads 'if (nStep < 0 && ((posY - height) < (groundY + nStep))) goto restorePosition;'. The park had an extra '!' in front of the second term, i.e. it went to restore on the OPPOSITE condition. Deleting the '!' reproduces retail's bgez/bnez pair exactly and puts retail's 'move s0,zero' (k = 0) in the bnez delay slot where ours had 'move a0,s1': 93.21 -> 93.46, +1 insn, -1 differing line.
+// MEASURED AND REJECTED AGAIN: 's32 posY'. With it the register-folded opcode census equals retail's multiset EXACTLY except +2 lui and -8 nop (retail's single 'lh a2,0x38(s1)' instead of lhu/sll16/sra16, 672 -> 670 insns), but it scores 92.92 / 2680 and produces the same 33 folded hunks. s16 is kept for the higher number; re-test s32 once the nop gap below is understood.
+// REMAINING RESIDUAL, decoded this round with a register-folded instruction diff (every $reg replaced by R, branch targets folded): 33 hunks, and the census says ours is retail's instruction multiset plus 2 extra 'lui %hi(g_FieldWalkmesh)' and minus 8 nops. No missing code is left.
+//  - the 2 lui: retail reaches 'triTables[id]' as 'lw v1,-0x30(v1)' off the g_FieldWalkmeshTriCount address it had already formed for the loop test, while our FieldWalkmesh struct base (the R741 lever) needs its own 'lui %hi(g_FieldWalkmesh)'. Retail's spelling needs the count at offset 0 of the ADDRESSED object with the tables at a negative offset, which no sane struct reproduces (unchanged from R741).
+//  - the 8 nops are instruction PLACEMENT, not missing code: our reorg pulls the 'lui/lw g_FieldActors' pair ~14 instructions early into a load-delay slot where retail leaves 'nop' (retail forms it after the 92*index chain), and the prologue 'move s1,a3' lands at entry instead of in the first 'bne s6,a1' slot (residual d). reorg's choice did not follow any source spelling tried across R570-R759. STOP rule fired: 3 scored runs this round, no new best beyond the polarity fix.
+// PRESET re-screened with the corrected body and Default confirmed: gcc-2.6.0 86.99, gcc-2.7.2-cdk 89.80 for this function alone (the older notes' 93.29/93.99 were measured on the inverted body, so they are stale - do not switch this unit).
+// Older notes below stay valid for the mechanisms they record: (a) bubble-sort caller-saved rotation, (c) the posY/height register pair, the la-form at 0x80084D28/0x800851C4.
 /*
 s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 arg4) {
     SpriteData* pSprite;
@@ -3402,7 +3410,7 @@ s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pAc
                         .stepHeight *
                 4;
         if ((nStep < 0) &&
-            !((((s16*)&pActor->position)[3] - pActor->height) < (pSprite->groundY + nStep))) {
+            ((((s16*)&pActor->position)[3] - pActor->height) < (pSprite->groundY + nStep))) {
             goto restorePosition;
         }
         pSprite->position.x = pActor->position.vx;
@@ -3467,6 +3475,8 @@ finishWalk:
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80084A40);
+
+
 
 
 
