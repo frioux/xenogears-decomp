@@ -667,6 +667,12 @@ void WorldMapBuildBasisMatrix(VECTOR* pVec, VECTOR* pWork, MATRIX* pMat) {
 // pre-sched2 RTL, so an identical FINAL 189-instruction stream does not strictly pin pPos's 182 / the Z
 // base's 20 - but no spelling can move the Z base's formation earlier without turning retail's $at reads
 // at 0x7E04 / 0x7E2C into base-register reads, so the pair stays inverted. Park kept, body unchanged.
+// Round 758 (redo lane): unparked cold, re-measured 97.30 / 756 bytes / 189 insns, the same 52 rows
+// (s2/s3 mirror 34, entry-block hoist 2, the six trail relocations that link identically). Two new
+// axes measured dead this round: permute.sh --minutes 4 -j 2 ran 1433 iterations and returned
+// PERMUTER_NONE base=230 best=230, so the register pair does not answer a local source edit either;
+// and try_flags --gcc gcc-2.7.2-cdk-psx --gp -G0 scores 70.79 (plain cdk was already 71.8/compile-fail).
+// twin_for.py reports no twin for this stub. Park kept, body unchanged.
 /*
 s32 func_80087C6C(s32 index) {
     WorldMapPlayer* pSlot;
@@ -735,6 +741,8 @@ s32 func_80087C6C(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_80087C6C);
+
+
 
 
 
