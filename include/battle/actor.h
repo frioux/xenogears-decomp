@@ -547,13 +547,13 @@ typedef struct {
     /* 0x5FAE */ u16 slotMask; // the same mask before that filter
     /* 0x5FB0 */ u16 unk5FB0;
     /* 0x5FB2 */ u8 unk5FB2[0x4];
-    /* 0x5FB6 */ u16 unk5FB6; // one bit per slot, set when the action's flag 0x100 wipes that slot's status words
+    /* 0x5FB6 */ u16 statusResetSlotMask; // one bit per slot, set for each slot whose status words the action's flag 0x100 wiped
     /* 0x5FB8 */ u8 unk5FB8[0x4];
     /* 0x5FBC */ u8 unk5FBC;
     /* 0x5FBD */ u8 unk5FBD;
     /* 0x5FBE */ u8 element; // the current action's element: the row's byte, with its low 6 bits filled from the affinity nibble when the row left them clear
     /* 0x5FBF */ u8 unk5FBF;
-    /* 0x5FC0 */ u8 unk5FC0;
+    /* 0x5FC0 */ u8 savedRowIndex; // the rowIndex the command operands were saved from
     /* 0x5FC1 */ u8 actorIndex; // selects the actor's row table (stride 0x690)
     /* 0x5FC2 */ u8 rowIndex; // selects the row in it (stride 0x28)
     /* 0x5FC3 */ u8 unk5FC3[4];
