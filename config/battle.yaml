@@ -162,6 +162,8 @@ segments:
       - [0x35E24, c, main/misc23]
       - [0x3AA24, c, main/misc24]
       - [0x3F7D4, c, main/misc25]
+      # func_800B15D8 (file offset 0x41AE8) is 100.00% only under cdk -G0 (round 753).
+      - [0x41AE8, c, main/misc25_cdk0]
       - [0x41B9C, c, main/misc26]
       # misc27 is split in three: func_800B5854 is the only function in the unit that
       # is 100% under gcc 2.7.2 and 93.71% under gcc 2.7.2-cdk (try_flags.sh), while the
