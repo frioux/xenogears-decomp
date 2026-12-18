@@ -347,7 +347,7 @@ extern void func_80089C78(void);
 extern void WorldMapDrawSlotSprites(void);
 extern void WorldMapDrawGridTiles(void);
 extern void func_800747DC(void);
-extern void func_800848F4(void);
+extern void WorldMapDrawSpriteSets(void);
 extern void WorldMapUpdateSlotGridOrigin(s32* p);
 extern void WorldMapBuildTileIdGrid(s32* p);
 extern void WorldMapWaitForLoadSlotFree(void);
@@ -373,7 +373,7 @@ s32 WorldMapUpdateFrameWithSlotProjection(void) {
     WorldMapDrawSlotSprites();
     WorldMapDrawGridTiles();
     func_800747DC();
-    func_800848F4();
+    WorldMapDrawSpriteSets();
     WorldMapUpdateSlotGridOrigin(&g_WorldMapScrollX);
     if (g_WorldMapSlotUpdateFlags != 0) {
         WorldMapBuildTileIdGrid(&g_WorldMapCameraTarget);

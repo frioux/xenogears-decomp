@@ -228,7 +228,7 @@ extern void WorldMapBuildRotationMatrix(void *p);
 extern void func_80097244(void *p);
 extern void WorldMapEmitSpriteTrailEntries(void);
 extern void func_80089C78(void);
-extern void func_800848F4(void);
+extern void WorldMapDrawSpriteSets(void);
 extern void WorldMapUpdateSlotGridOrigin(s32 *p);
 extern void WorldMapBuildTileIdGrid(s32 *p);
 extern void WorldMapWaitForLoadSlotFree(void);
@@ -778,7 +778,7 @@ s32 WorldMapUpdateFrameWithParticles(void) {
     }
     WorldMapEmitSpriteTrailEntries();
     func_80089C78();
-    func_800848F4();
+    WorldMapDrawSpriteSets();
     WorldMapUpdateSlotGridOrigin(&g_WorldMapScrollX);
     if (g_WorldMapSlotUpdateFlags != 0) {
         WorldMapBuildTileIdGrid(&g_WorldMapCameraTarget);

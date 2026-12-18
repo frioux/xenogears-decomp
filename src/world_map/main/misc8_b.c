@@ -215,7 +215,7 @@ typedef struct {
 // Partial view of the GTE work area in the scratchpad at 0x1F800000.
 extern s16 D_8009D718[];
 
-// The scratchpad slots the sprite-set pass of func_800848F4 works in.
+// The scratchpad slots the sprite-set pass of WorldMapDrawSpriteSets works in.
 typedef struct {
     /* 0x000 */ WorldMapPos delta; // sprite set's x/z distance from the camera
     /* 0x00C */ s32 unk0C;
@@ -606,7 +606,7 @@ void WorldMapFreeSpriteSets(void) {
 void WorldMapSetSpriteSetParent(s32 arg0, s32 arg1) {
     g_WorldMapGroups[arg1].pParent = &g_WorldMapGroups[arg0];
 }
-void func_800848F4(void) {
+void WorldMapDrawSpriteSets(void) {
     WorldMapCameraWork *pWork = (WorldMapCameraWork *)0x1F800000;
     WorldMapEntry *pChain;
     s32 camX;
@@ -1000,7 +1000,7 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8_b", func_80085760);
 // `*(s32 *)0x1F8000xx` scalars = 62.58% (1496 bytes). Both times gcc kept each
 // literal address in a callee-saved register (frame 0x40, s0-s7) instead of
 // emitting the bare-constant `sw $v0,(0x1F8000xx)($at)`, so the pointer-local
-// body below remains the best. What DID close in this unit (func_800848F4,
+// body below remains the best. What DID close in this unit (WorldMapDrawSpriteSets,
 // 68.77 -> 99.86) was: a struct over the scratchpad so gcc has ONE base, the
 // matrix translation at t[0..2] (not t[1..3]), gte_SetRotMatrixRows_gpr +
 // gte_SetTransMatrix_gpr instead of gte_SetRotMatrix/SetTransVector, and
