@@ -1502,6 +1502,17 @@ extern u8 g_WorldMapQuadPrims[];
 // byte of the +4 colour word, which is why retail stores that word before fixing +7 with an sb).
 // The body below is in retail store order and is ROUGH by necessity: the region has no C struct for
 // the tag/colour words, so it is u8* plus u32 casts.
+// ROUND 769 (redo lane): un-parked, re-measured from scratch: 26.13%, 424 bytes against retail
+// 272, 106 insns against 68 - as in rounds 399/412/426/551/596/636/660/678/699/720/740. Residual is
+// one named construct: 2.7.2 substitutes the SYMBOL_REF held by `p` into every store address, so all
+// 40 p[i] stores become `lui $at,%hi(D_8009D198+NN)` + store; retail keeps $v0 = &D_8009D198 and
+// writes 39 of them as NN($v0).
+// Two new negative measurements this round, both on an 8-store cc1 snippet, so they are the fold and
+// not the body: (1) gcc 2.7.2 cc1 has NO -fno-cse ("Invalid option"), so the register-holding-a-
+// symbol_ref propagation cannot be switched off from source or flags; -fforce-addr is byte-identical
+// (still every store absolute). (2) same snippet under 2.7.2-cdk does keep the base (`la $2` then
+// `sb $4,35($2)`), re-confirming that the split-unit route is a compiler question: cdk 90.34 on this
+// body, fatal to four matched neighbours, and misc1.c does not compile under it (cc1 exit 33).
 /*
 void func_800736DC(void) {
     u8* p;
@@ -1557,6 +1568,8 @@ void func_800736DC(void) {
     p[0xFF] = 0x38;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800736DC);
+
+
 
 
 
