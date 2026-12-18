@@ -26,6 +26,26 @@
 #define BATTLE_CAMERA_ORBIT_HEIGHT_MAX 768
 // g_BattleCameraLerpFrames is re-armed to this once the three lerp divisions are done.
 #define BATTLE_CAMERA_LERP_FRAMES_DEFAULT 100
+// The orbit BattleOrbitCameraAroundCombatants aims the camera along: its radius is two
+// thirds of the pair's separation above this base, and its height over the orbit point
+// is the separation above a base of its own.
+#define BATTLE_CAMERA_ORBIT_RADIUS_BASE 192
+#define BATTLE_CAMERA_HEIGHT_BASE 64
+// The camera target sits this far below the pair's midpoint.
+#define BATTLE_CAMERA_TARGET_Y_OFFSET 160
+// The camera is kept at least this far above the floor it is over, and is pushed straight
+// back until it is this far from the actor.
+#define BATTLE_CAMERA_FLOOR_CLEARANCE 256
+#define BATTLE_CAMERA_MIN_DISTANCE 512
+// The countdown value a transition pass starts at: BattleUpdateCombatantPairTransition
+// resets the scratch state on it, and re-arms to it once the countdown reaches -1.
+#define BATTLE_TRANSITION_PASS_START 149
+// Below this countdown an actor draws the alternate model (index 0x10) instead of model 0.
+#define BATTLE_TRANSITION_MODEL_SWITCH_COUNTDOWN 120
+// g_BattleStageLightIndex steps through its sequence over this many rounds.
+#define BATTLE_STAGE_LIGHT_ROUND_CYCLE 5
+// g_BattlePromptTimer is armed to this at the round reset.
+#define BATTLE_PROMPT_TIMER_DEFAULT 90
 
 extern s32 g_BattleMotionSpeedScale;
 extern s32 g_BattleBothCombatantsDownCount;
@@ -514,7 +534,7 @@ void BattleActorUpdateGroundMovement(Actor* p) {
     p->flags = (p->flags & ~BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) |
                (((BattleGetGridCellAtPosition(p) >> 24) & 3) << 29);
     if ((p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) {
-        p->timer = 0xF;
+        p->timer = 15;
     }
     BattleMovePointInsideRadius(p, &p->vx, 0x3E80);
     p->flags &= ~BATTLE_ACTOR_FLAG_GROUNDED;
@@ -914,10 +934,10 @@ void BattleOrbitCameraAroundCombatants(Actor* p1, Actor* p2) {
     g_BattleFacingAngle = angle;
     g_BattleActorDistance2D = dist2d;
     dist = BattleVectorDistance((Vec4*)p1, (Vec4*)p2);
-    radius = dist * 2 / 3 + 0xC0;
+    radius = dist * 2 / 3 + BATTLE_CAMERA_ORBIT_RADIUS_BASE;
     pTargetX = g_BattleCameraTargetAddr;
     *pTargetX = (p1->x + p2->x) / 2;
-    g_BattleCameraTargetY = (p1->y + p2->y) / 2 - 0xA0;
+    g_BattleCameraTargetY = (p1->y + p2->y) / 2 - BATTLE_CAMERA_TARGET_Y_OFFSET;
     pZ = &p2->z;
     g_BattleCameraTargetZ = (p1->z + *pZ) / 2;
 
@@ -950,7 +970,7 @@ void BattleOrbitCameraAroundCombatants(Actor* p1, Actor* p2) {
     if (dist > BATTLE_CAMERA_ORBIT_HEIGHT_MAX) {
         dist = BATTLE_CAMERA_ORBIT_HEIGHT_MAX;
     }
-    height = dist + 0x40;
+    height = dist + BATTLE_CAMERA_HEIGHT_BASE;
     posA.y = g_BattleCameraTargetY - height;
     posA.x = g_BattleCameraTarget + ((rcos(angle + g_BattleCameraAngleStep) * radius) >> 12);
     posA.z = g_BattleCameraTargetZ + ((rsin(angle + g_BattleCameraAngleStep) * radius) >> 12);
@@ -963,7 +983,7 @@ void BattleOrbitCameraAroundCombatants(Actor* p1, Actor* p2) {
     // Reusing lenA (dead since the length test) rather than a local of its own: a
     // fresh pseudo here lands in v0, and retail keeps the value in the s0 that the
     // camera position's address dies in.
-    lenA = BattleGetFloorHeightAtPosition((Vec4*)pCamPos, 0) - 0x100;
+    lenA = BattleGetFloorHeightAtPosition((Vec4*)pCamPos, 0) - BATTLE_CAMERA_FLOOR_CLEARANCE;
     if (lenA < posA.y) {
         posA.y = lenA;
     }
@@ -1012,7 +1032,7 @@ char BattleResetForNextRound(void) {    g_BattleActor1.sideBaseAngle = BATTLE_AN
     g_BattleRoundOver = 0;
     g_BattleRoundOverFrames = 0;
     g_BattleResultSide = 0;
-    g_BattlePromptTimer = 0x5A;
+    g_BattlePromptTimer = BATTLE_PROMPT_TIMER_DEFAULT;
     g_BattleTransitionFrames = 0;
     g_BattleEffectEntryCount = 0;
     BattleClearTextSpriteEntries();
@@ -1028,7 +1048,7 @@ char BattleResetForNextRound(void) {    g_BattleActor1.sideBaseAngle = BATTLE_AN
     SystemStringReset(g_BattleMessageWindow);
     g_BattleFrameRateLevel = 0;
     if (g_BattleTransitionFlag != 0) {
-        switch ((g_BattleRoundNumber - 1) % 5) {
+        switch ((g_BattleRoundNumber - 1) % BATTLE_STAGE_LIGHT_ROUND_CYCLE) {
         case 3:
             g_BattleStageLightIndex = 1;
             break;
@@ -1420,7 +1440,7 @@ void BattleUpdateCombatantPair(Actor* p1, Actor* p2) {
 
 void BattleActorSetModelByTimer(Actor* p) {
     g_BattleMotionSpeedScale = 0x100;
-    if (g_BattleTransitionCountdown < 0x78) {
+    if (g_BattleTransitionCountdown < BATTLE_TRANSITION_MODEL_SWITCH_COUNTDOWN) {
         p->animSpeed = 0x10;
         p->animSpeedBonus = 0;
         p->modelIndex = 0x10;
@@ -1660,7 +1680,7 @@ void BattleUpdateCameraPosition(Actor* p) {
     BattleMoveCameraPosTowardVector(&pos, 0x10);
 
     pCam = (Vec4*)&g_BattleCameraPos;
-    while (BattleVectorDistance(pCam, (Vec4*)p) < 0x200) {
+    while (BattleVectorDistance(pCam, (Vec4*)p) < BATTLE_CAMERA_MIN_DISTANCE) {
         g_BattleCameraPosY -= 2;
         pCam->x -= 2;
     }
@@ -1796,7 +1816,7 @@ void BattleUpdateCombatantPairTransition(Actor* p1, Actor* p2) {
     u16 buttons;
     s32 floorY;
 
-    if (g_BattleTransitionCountdown == 0x95) {
+    if (g_BattleTransitionCountdown == BATTLE_TRANSITION_PASS_START) {
         BattleResetScratchState();
     }
     p1->flags &= ~0x40;
@@ -1820,7 +1840,7 @@ void BattleUpdateCombatantPairTransition(Actor* p1, Actor* p2) {
             BattleSetScreenMode(2);
         } else {
             p1->flags |= 0x2000000;
-            g_BattleTransitionCountdown = 0x95;
+            g_BattleTransitionCountdown = BATTLE_TRANSITION_PASS_START;
             p2->flags |= 0x2000000;
         }
     }
