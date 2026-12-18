@@ -1884,8 +1884,21 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086C88);
 //    init's slot and the frame are ONE trade, 2) the icon-1 else arm's 'result = 1' position is not
 //    source-controlled (96.88 when swapped), 3) the tail constant goes through v0 because its value is
 //    known. Do not retry without a new mechanism for reorg's eager-fill choice at 0x80087100.
+// ROUND 779 re-verify lane: un-parked and re-measured 99.20% / 2124 bytes / 531 insns against retail 2120 / 530 (unchanged, the
+//    three residuals are exactly the round-602 set, no better and no worse). NEW MEASUREMENTS this round, all on this body:
+//    - permute.sh 5 min -j 2: RESULT PERMUTER_BETTER base=449 best=439, the winning edit a new local 'argCopy = arg0;' right
+//      after the 0x2D6 increment with every later arg0 use rewritten to it. Ported and re-measured: BYTE-IDENTICAL size
+//      (531 insns), objdiff 99.21, but the instruction diff grew 77 -> 89 differing lines - the permuter's weighted score is
+//      NOT monotone against the objdiff row count and the parameter copy buys nothing. Reverted; do not port it.
+//    - the icon-1 arm's second 'result = 1' (retail's 'ori s5,zero,1' in the jal delay slot at 0x800873E4, this body emits
+//      it at the top of the else block plus a nop in the jal slot: the +1). That store is the ELSE arm's own copy and sits
+//      at the END of the else block in retail; here sched2 hoists it to the block head, so it is the scheduler-priority
+//      family (lever: a-call-argument-constant-beats), not statement order - two stores per arm is correct and retail has
+//      two as well (0x8008731C + 0x800873E4). No spelling tried this round; do not re-brief as a store-order fix.
+//    Residuals stay: 1) loop init 'move s1,zero' loses its branch slot (lever round 473/562, closed: hoisting it costs the
+//    blez entry test and 8 frame bytes), 2) this sched2 store hoist, 3) the tail 'li v0,1' vs 'li s5,1; move v0,s5'
+//    (gcc knows the constant; closed in round 602).
 /*
-// PARK_LIVE: 99.20% 2124 bytes / 531 insns, retail 2120/530
 s32 func_80086F98(u8 arg0, u8 arg1) {
     s32 i;
     u8 maskIdx;
@@ -2031,6 +2044,8 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
     return 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
+
+
 
 
 
