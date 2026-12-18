@@ -1376,6 +1376,23 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC3AC);
 //    686a, 707b) keeps one pointer walker too many. Nothing measured this round beat 91.90; not retried, all dead
 //    above: the walker bodies (686a 80.70, 686b 88.19, 707b 88.39), pointer/element locals, byte arithmetic,
 //    -G0 and cdk. No twin in the repo.
+// ROUND 770 (redo lane): the round-638 park re-measured LIVE three times this round at 91.90 / 496 bytes / 124
+//    insns (retail 500 / 125), frame 0, no s-register - not stale. TWO new measurements, both worse:
+//    (a) a `do { } while (0);` BLOCK BARRIER between the y0 store group and the j loop (the block-boundary lever):
+//        83.46 / 496 / 124, same size but the whole preheader/loop register assignment moves off retail's.
+//    (b) the y0 group through a per-row `SPRT* pSpr = pBlock->sprites[ctx]` local (pSpr[0..3].y0) with both addPrim
+//        args left array-spelled on pBlock - the shape that should stop the y0 base and the tag-store walker from
+//        sharing one pseudo: 82.30 / 512 / 128, i.e. it costs a third sprite address register (round 585's body
+//        without the arg pointers), so the split is NOT reachable by naming the y0 base either.
+//    New structural reading of the .s, for the next lane: the compiler's whole register file is shifted (its j
+//    counter is $9 where retail's is t3, its 0xFFFFFF is $11 where retail's is t4), so even at 125 insns this body
+//    could not read near 100 - the diff is 151 lines of which the arithmetic is identical, only the names move.
+//    The one instruction is exactly retail's `addiu t5,t5,256` (pBlock walker) in the outer bnez slot where this
+//    body has a nop and re-forms `addu $4,$25,$13` (pBlock = primBlocks + i) in the outer head: i.e. retail walks
+//    the row base AND keeps a byte counter, and the park trades the walker for the re-formed addu plus the
+//    `move $6,$3` that starts the tag-store walker. Every walker spelling measured (686a 80.70, 686b 88.19,
+//    707b 88.39, 597 80.70) pays a frame or 8 inner-loop insns for it; every non-walker spelling (this park)
+//    is one short. Nothing in this round beat 91.90.
 /*
 void func_800AC99C(void) {
     int ctx;
@@ -1397,7 +1414,6 @@ void func_800AC99C(void) {
         pBlock->sprites[ctx][1].y0 = y;
         pBlock->sprites[ctx][2].y0 = y;
         pBlock->sprites[ctx][3].y0 = y;
-
         for (j = 0; j < 4; j++) {
             addPrim(g_FieldCurRenderContext->ot3, &pBlock->sprites[ctx][j]);
             addPrim(g_FieldCurRenderContext->ot3, &pBlock->drModes[ctx][j]);
@@ -1405,6 +1421,8 @@ void func_800AC99C(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC99C);
+
+
 
 
 
