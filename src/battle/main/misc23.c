@@ -898,7 +898,17 @@ void BattleUploadAndFreeImageResources(void) {
 //  - `(s16)` casts on the s32 parameter (field store, test and the HeapAlloc multiply) are collapsed by
 //    gcc and measure byte-identical to the body: 71.57 / 2268 / 567. The s32 parameter is never homed, so
 //    retail's `lw 0x14C(sp) / sw 0x18(sp)` pair stays unreachable from this spelling.
-// Lead for the next attempt: break the mult giv with source, not with allocation - retail's four segment
+// UNTESTED LEAD (levers.md spill-a-word-store-read-back-with-lhu-is-one-spilled-si-pseudo, round 489):
+// retail's `lw 0x14C(sp) / sw 0x18(sp)` pair is not an arg home and not reachable from the parameter -
+// that lever's measured shape is `s32 copy = <the value>;` declared and initialised at the TOP of the
+// function, whose spilled slot then reads back `lhu` where the use is a u16 rvalue (the s16 field store)
+// and `lw` + `sll16`/`sra16` where the use is a narrowed s16 rvalue (the test and the HeapAlloc size).
+// That is exactly retail's trio at 0x7860/0x786C, and declaring `s32 sections = numSections;` at the top
+// with the tail reading `sections` is the one spelling this body has never been given. It will cost 8
+// frame bytes on this body as it stands (the parked body's vars 248 already ends at 0x104 + tileX at
+// 0x18, so the copy shifts tileX..clutY to retail's 0x20..0x48 and the colours to 0x50..0x78 and needs
+// retail to be spending 8 bytes less somewhere else), so measure the tail and the frame together.
+// Lead for the mult giv: break it with source, not with allocation - retail's four segment
 // products are the *un-reduced* form, so any spelling that stops loop.c combining them (without either
 // hoisting them out of the k loop or bringing back -fno-strength-reduce, both measured dead in the twin)
 // should also hand texX/texY/texZ their registers.
