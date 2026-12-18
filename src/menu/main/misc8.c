@@ -16,8 +16,6 @@
 #define MENU_STAT_DELTA_DIGIT_COUNT 3
 #define MENU_STAT_VALUE_DIGIT_START (MENU_MAX_DIGITS - MENU_STAT_VALUE_DIGIT_COUNT)
 #define MENU_STAT_DELTA_DIGIT_START (MENU_MAX_DIGITS - MENU_STAT_DELTA_DIGIT_COUNT)
-// Strings of the sound mode submenu, which MenuRunSoundModeMenu loads into g_Menu->unk1BE0.
-#define MENU_SOUND_MODE_STRING_COUNT 4
 
 extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered with
 extern u16 D_801EA53C[]; // String IDs of the menu strings
@@ -943,7 +941,7 @@ s32 MenuRunSoundModeMenu(void) {
     do {
         MenuRenderFrame();
         if (firstPass != 0) {
-            MenuLoadStringsFromIds(MENU_SOUND_MODE_STRING_COUNT, g_Menu->unk1BE0, g_MenuSoundModeStringIds, g_Menu->pManager->shouldRenderStrings1BE0);
+            MenuLoadStringsFromIds(sizeof(g_Menu->pManager->shouldRenderStrings1BE0), g_Menu->unk1BE0, g_MenuSoundModeStringIds, g_Menu->pManager->shouldRenderStrings1BE0);
             func_801E86C8(0);
             g_Menu->subMenuPrevChoice = MENU_CHOICE_NONE;
             switch (SoundGetVolumeMode()) {
@@ -1000,7 +998,7 @@ s32 MenuRunSoundModeMenu(void) {
         }
         SoundSetVolumeMode(choice);
     }
-    MenuClearBytes(MENU_SOUND_MODE_STRING_COUNT, g_Menu->pManager->shouldRenderStrings1BE0);
+    MenuClearBytes(sizeof(g_Menu->pManager->shouldRenderStrings1BE0), g_Menu->pManager->shouldRenderStrings1BE0);
     g_Menu->pManager->shouldRenderPointerCursor = 0;
     g_Menu->pManager->unk3 = 0;
     return 1;
