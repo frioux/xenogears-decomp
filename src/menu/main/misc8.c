@@ -16,6 +16,8 @@
 #define MENU_STAT_DELTA_DIGIT_COUNT 3
 #define MENU_STAT_VALUE_DIGIT_START (MENU_MAX_DIGITS - MENU_STAT_VALUE_DIGIT_COUNT)
 #define MENU_STAT_DELTA_DIGIT_START (MENU_MAX_DIGITS - MENU_STAT_DELTA_DIGIT_COUNT)
+// Strings of the sound mode submenu, which MenuRunSoundModeMenu loads into g_Menu->unk1BE0.
+#define MENU_SOUND_MODE_STRING_COUNT 4
 
 extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered with
 extern u16 D_801EA53C[]; // String IDs of the menu strings
@@ -121,7 +123,7 @@ void MenuSetGearWindowQuads(s32 arg0, u_char arg1, u_char arg2) {
             func_8002675C(g_Menu->resources, g_MenuShoulderButtonIconTexIds[i],
                           (POLY_FT4*)((u8*)g_Menu->pGearWindowPrims + 0x1E00 + i * 0x50),
                           g_Menu->renderContext, 0x78 + i * 0x20, 0x5A, 0x1000);
-            off = (g_Menu->renderContext + i * 2) * 0x28;
+            off = (g_Menu->renderContext + i * MENU_RENDER_CONTEXT_COUNT) * 0x28;
             pBase = (u8*)g_Menu->pGearWindowPrims;
             pEntry = pBase + off;
             MenuSetQuadVertices((SVECTOR*)((u8*)g_Menu->pGearWindowPrims + 0x2AA0 + i * 0x20),
@@ -129,11 +131,11 @@ void MenuSetGearWindowQuads(s32 arg0, u_char arg1, u_char arg2) {
                           *(u16*)(pEntry + 0x1E10) - *(u16*)(pEntry + 0x1E08),
                           *(u16*)(pEntry + 0x1E22) - *(u16*)(pEntry + 0x1E0A));
         }
-        MenuSetPolySemiTransGrey((P_TAG*)((u8*)g_Menu->pGearWindowPrims + 0x1E00 + (g_Menu->renderContext + selected * 2) * 0x28));
-        *(u16*)((u8*)g_Menu->pGearWindowPrims - -((g_Menu->renderContext + selected * 2) * sizeof(POLY_FT4)) + 0x1E16) |= 0x20;
-        *(u8*)((u8*)g_Menu->pGearWindowPrims + (g_Menu->renderContext + selected * 2) * 0x28 + 0x1E04) = 0x20;
-        *(u8*)((u8*)g_Menu->pGearWindowPrims + (g_Menu->renderContext + selected * 2) * 0x28 + 0x1E05) = 0x20;
-        *(u8*)((u8*)g_Menu->pGearWindowPrims + (g_Menu->renderContext + selected * 2) * 0x28 + 0x1E06) = 0x20;
+        MenuSetPolySemiTransGrey((P_TAG*)((u8*)g_Menu->pGearWindowPrims + 0x1E00 + (g_Menu->renderContext + selected * MENU_RENDER_CONTEXT_COUNT) * 0x28));
+        *(u16*)((u8*)g_Menu->pGearWindowPrims - -((g_Menu->renderContext + selected * MENU_RENDER_CONTEXT_COUNT) * sizeof(POLY_FT4)) + 0x1E16) |= 0x20;
+        *(u8*)((u8*)g_Menu->pGearWindowPrims + (g_Menu->renderContext + selected * MENU_RENDER_CONTEXT_COUNT) * 0x28 + 0x1E04) = 0x20;
+        *(u8*)((u8*)g_Menu->pGearWindowPrims + (g_Menu->renderContext + selected * MENU_RENDER_CONTEXT_COUNT) * 0x28 + 0x1E05) = 0x20;
+        *(u8*)((u8*)g_Menu->pGearWindowPrims + (g_Menu->renderContext + selected * MENU_RENDER_CONTEXT_COUNT) * 0x28 + 0x1E06) = 0x20;
         ((u8*)g_Menu->pGearWindowPrims)[0x2AEE] = *(u8*)&g_Menu->renderContext;
         ((u8*)g_Menu->pGearWindowPrims)[0x2AED] = 2;
     }
@@ -153,15 +155,15 @@ void MenuSetStatRowLabelQuads(s32 x, s32 y, u_char statGroup) {
         ((u8*)g_Menu->unk35C)[0x32F3] += func_8002675C(g_Menu->resources, g_MenuStatRowLabelTexIds[statGroup * MENU_STAT_LABEL_ROW_COUNT + i], (POLY_FT4*)((u8*)g_Menu->unk35C + start * MENU_STAT_LABEL_PRIM_STRIDE), g_Menu->renderContext, x + g_MenuStatRowLabelOffsetX[i], y + g_MenuStatRowLabelOffsetY[i], 0x1000);
         if (i & 1) {
             for (j = start; j < ((u8*)g_Menu->unk35C)[0x32F3]; j++) {
-                SetShadeTex((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * 2) * sizeof(POLY_FT4)), 0);
-                ((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * 2) * sizeof(POLY_FT4)))->r0 = MENU_STAT_LABEL_SHADE;
-                ((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * 2) * sizeof(POLY_FT4)))->g0 = MENU_STAT_LABEL_SHADE;
-                ((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * 2) * sizeof(POLY_FT4)))->b0 = MENU_STAT_LABEL_SHADE;
+                SetShadeTex((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * MENU_RENDER_CONTEXT_COUNT) * sizeof(POLY_FT4)), 0);
+                ((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * MENU_RENDER_CONTEXT_COUNT) * sizeof(POLY_FT4)))->r0 = MENU_STAT_LABEL_SHADE;
+                ((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * MENU_RENDER_CONTEXT_COUNT) * sizeof(POLY_FT4)))->g0 = MENU_STAT_LABEL_SHADE;
+                ((POLY_FT4*)((u8*)g_Menu->unk35C + (g_Menu->renderContext + j * MENU_RENDER_CONTEXT_COUNT) * sizeof(POLY_FT4)))->b0 = MENU_STAT_LABEL_SHADE;
             }
         }
     }
     for (i = 0; i < ((u8*)g_Menu->unk35C)[0x32F3]; i++) {
-        primOffset = (g_Menu->renderContext + i * 2) * sizeof(POLY_FT4);
+        primOffset = (g_Menu->renderContext + i * MENU_RENDER_CONTEXT_COUNT) * sizeof(POLY_FT4);
         MenuSetQuadVertices((SVECTOR*)((u8*)g_Menu->unk35C + 0x2420) + i * 4,
                       ((POLY_FT4*)((u8*)g_Menu->unk35C + primOffset))->x0,
                       ((POLY_FT4*)((u8*)g_Menu->unk35C + primOffset))->y0,
@@ -198,7 +200,7 @@ void MenuSetStatBarQuadColors(POLY_G4* pPolys, u_char mode) {
         rgb[2] = 0xFF;
         break;
     }
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         pPoly = &pPolys[i];
         SetPolyG4(pPoly);
         pPoly->r0 = rgb[0];
@@ -236,7 +238,7 @@ void MenuSetStatBarTileColors(POLY_FT4* pPolys, u_char mode, u_char count, u_cha
         break;
     }
     for (i = 0; i < count; i++) {
-        pPoly = &pPolys[startIndex + i * 2];
+        pPoly = &pPolys[startIndex + i * MENU_RENDER_CONTEXT_COUNT];
         SetShadeTex(pPoly, 0);
         pPoly->r0 = rgb[0];
         pPoly->g0 = rgb[1];
@@ -904,7 +906,7 @@ s32 MenuStepPartySlot(s32 slot, u_char direction, u_char gearScreen) {
                 slot = 0;
             }
             if (gearScreen == 0) {
-                if (g_Menu->pManager->currentCharacterIDs[slot] != 0xFF) {
+                if (g_Menu->pManager->currentCharacterIDs[slot] != CHARACTER_ID_NONE) {
                     break;
                 }
             } else if (g_Menu->pManager->isGearScreenActive[slot] != 0) {
@@ -918,7 +920,7 @@ s32 MenuStepPartySlot(s32 slot, u_char direction, u_char gearScreen) {
                 slot = MENU_CHARACTER_SLOT_COUNT - 1;
             }
             if (gearScreen == 0) {
-                if (g_Menu->pManager->currentCharacterIDs[slot] != 0xFF) {
+                if (g_Menu->pManager->currentCharacterIDs[slot] != CHARACTER_ID_NONE) {
                     break;
                 }
             } else if (g_Menu->pManager->isGearScreenActive[slot] != 0) {
@@ -941,9 +943,9 @@ s32 MenuRunSoundModeMenu(void) {
     do {
         MenuRenderFrame();
         if (firstPass != 0) {
-            MenuLoadStringsFromIds(4, g_Menu->unk1BE0, g_MenuSoundModeStringIds, g_Menu->pManager->shouldRenderStrings1BE0);
+            MenuLoadStringsFromIds(MENU_SOUND_MODE_STRING_COUNT, g_Menu->unk1BE0, g_MenuSoundModeStringIds, g_Menu->pManager->shouldRenderStrings1BE0);
             func_801E86C8(0);
-            g_Menu->subMenuPrevChoice = 0xFF;
+            g_Menu->subMenuPrevChoice = MENU_CHOICE_NONE;
             switch (SoundGetVolumeMode()) {
             case 0:
                 choice = 0;
@@ -965,19 +967,19 @@ s32 MenuRunSoundModeMenu(void) {
             g_Menu->subMenuPrevChoice = g_Menu->subMenuChoice;
         }
         switch (g_Menu->input) {
-        case 4:
+        case MENU_INPUT_CONFIRM:
             accepted = 1;
-        case 5:
+        case MENU_INPUT_BACK:
             quit = 0;
             break;
-        case 1:
+        case MENU_INPUT_DOWN:
             if (g_Menu->subMenuChoice != 0) {
                 g_Menu->subMenuChoice--;
             } else {
                 g_Menu->subMenuChoice = g_Menu->subMenuNumChoices - 1;
             }
             break;
-        case 3:
+        case MENU_INPUT_UP:
             if (++g_Menu->subMenuChoice >= g_Menu->subMenuNumChoices) {
                 g_Menu->subMenuChoice = 0;
             }
@@ -998,7 +1000,7 @@ s32 MenuRunSoundModeMenu(void) {
         }
         SoundSetVolumeMode(choice);
     }
-    MenuClearBytes(4, g_Menu->pManager->shouldRenderStrings1BE0);
+    MenuClearBytes(MENU_SOUND_MODE_STRING_COUNT, g_Menu->pManager->shouldRenderStrings1BE0);
     g_Menu->pManager->shouldRenderPointerCursor = 0;
     g_Menu->pManager->unk3 = 0;
     return 1;
