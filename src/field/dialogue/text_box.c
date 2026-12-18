@@ -401,13 +401,32 @@ extern s32 g_FieldPortraitSlotCursor; // which portrait slot the next allocation
 // arm against retail's 1 sll + 7 addu, confirming the per-site addus are post-cse loop.c emit (round 374) and
 // therefore unreachable under the goto, which is the only spelling that stops the fold. The goto family tops at
 // 83.58, two points under this body, so the park is unchanged.
+// 88.26% (936 of 996 bytes, 234 of 249 insns) - round 769 best (was 85.45). Two measured edits got there:
+// (1) the two [requestIndex] request-table stores spelled as a NAMED BYTE OFFSET plus a cast sum
+// (`requestOffset = requestIndex * 8; *(s16*)((u8*)D_800B00C8 + requestOffset) = 0;`) - the round-575 lever does
+// transfer to this straight-line tail, and both sites then re-form through `lui $at` exactly as retail's do
+// (a typed `D_800B00C8[requestIndex].size` CSEs to one hoisted base register);
+// (2) a second `__asm__` view of the table for the ArchiveStartStreamQueue argument only
+// (`extern FieldArchiveRequest D_800B00C8_queue[] __asm__("D_800B00C8");`) - the base register the tail was
+// holding was created by the call's &table constant address being CSEd with the FIRST (zero-index) store's
+// address; splitting them costs nothing and buys one instruction plus the whole D_800B00C8 base register.
+// Still missing (234 of 249): the rect walker s4 (7 per-site `addu reg,s1,s0` + 1 sll), the pEntries
+// (base+1) register (retail's `addiu s0,s0,1` / `addu a0,s1,s0` against this body's `lbu a0,1(s0)`), and the
+// 8th save pair. Measured this round on top of (1)+(2): spelling (e)'s `pRect` walker for the .x read reaches
+// retail's EXACT 8-save set and 0x48 frame (238 insns) but scores 86.88 / 952 - the frame is not the win, and
+// its .x load lands a row early; (e) with the D_800AEAE4_x alias for that walker is byte-identical to this body
+// (gcc merges the two views at the same address anyway). `pEntriesSecond = &D_800AE1E0[1]; pEntriesSecond[faceId*2]`
+// changes nothing (the +1 stays a load displacement), so the pEntries re-form needs a genuinely separate symbol.
 /*
+extern FieldArchiveRequest D_800B00C8_queue[] __asm__("D_800B00C8");
 s32 func_8009C154(s32 faceId) {
     FieldPortraitTIMRect* pRects;
     u_long* pTimData;
     void* pBuffer;
     s32 entryIndex;
     s32 requestIndex;
+    s32 requestOffset;
+    u8* pEntriesSecond;
     int found;
     int i;
 
@@ -475,8 +494,9 @@ s32 func_8009C154(s32 faceId) {
     D_800B00C8[0].pBuffer = pBuffer;
 
     requestIndex = 1;
-    if (D_800AE1E0[faceId * 2 + 1] != D_800AE1E0[faceId * 2]) {
-        entryIndex = D_800AE1E0[faceId * 2 + 1] + 0x46;
+    pEntriesSecond = &D_800AE1E0[1];
+    if (pEntriesSecond[faceId * 2] != D_800AE1E0[faceId * 2]) {
+        entryIndex = pEntriesSecond[faceId * 2] + 0x46;
         g_FieldPortraitSlots[g_FieldPortraitSlotCursor].hasSecondTexture = 1;
         D_800B00C8[1].size = entryIndex;
         pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(entryIndex), 0);
@@ -485,12 +505,15 @@ s32 func_8009C154(s32 faceId) {
         requestIndex = 2;
     }
 
-    D_800B00C8[requestIndex].size = 0;
-    D_800B00C8[requestIndex].pBuffer = NULL;
-    ArchiveStartStreamQueue(D_800B00C8, 0, 0);
+    requestOffset = requestIndex * 8;
+    *(s16*)((u8*)D_800B00C8 + requestOffset) = 0;
+    *(void**)((u8*)D_800B00C8 + requestOffset + 4) = NULL;
+    ArchiveStartStreamQueue(D_800B00C8_queue, 0, 0);
     return -1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box", func_8009C154);
+
+
 
 
 
