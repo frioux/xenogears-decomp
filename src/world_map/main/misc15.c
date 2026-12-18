@@ -1,4 +1,5 @@
 #include "common.h"
+#include "main/game.h"
 #include "system/memory.h"
 #include "psyq/libgte.h"
 #include "psyq/libcd.h"
@@ -26,6 +27,29 @@
 
 // g_WorldMapGridTileIds is a WORLD_MAP_GRID_WIDTH square grid.
 #define WORLD_MAP_GRID_WIDTH 9
+
+// The states the enter/update handlers of misc4.c and misc10.c hand back as the slot's next
+// state (same defines as those files): state 0 runs the enter handler once, 1 runs the update
+// handler every frame, 2 counts stateTimer down and falls back to 1 (WorldMapSetSlotWaitFrames
+// arms it), 3 does nothing further.
+#define WORLD_MAP_SLOT_STATE_ENTER 0
+#define WORLD_MAP_SLOT_STATE_UPDATE 1
+#define WORLD_MAP_SLOT_STATE_WAIT 2
+#define WORLD_MAP_SLOT_STATE_IDLE 3
+
+// The CD request queues hold sixteen entries; the queue head indexes them and wraps at the end.
+#define WORLD_MAP_LOAD_QUEUE_MASK 0xF
+
+// The grid scroll words keep the position masked to this, the 23 bits below the 0x800000
+// coordinate wrap misc16.c defines.
+#define WORLD_MAP_COORD_MASK 0x7FFFFF
+
+// WorldMapLoadClutAndTpageIds scales the clut block it pulls out of VRAM into an image of
+// WORLD_MAP_CLUT_COUNT rows, a row per clut; each func_800931D8 call takes half of the rows.
+#define WORLD_MAP_CLUT_COUNT 64
+#define WORLD_MAP_CLUT_BLOCK_SIZE 0x400
+#define WORLD_MAP_CLUT_IMAGE_SIZE 0x8000
+#define WORLD_MAP_CLUT_TRANSFER_ROW_COUNT (WORLD_MAP_CLUT_COUNT / 2)
 
 typedef struct {
     /* 0x00 */ s16 state;
@@ -138,7 +162,7 @@ s32 WorldMapUpdateLoadQueue(void) {
         if (g_WorldMapFileLoadRequestQueue[g_WorldMapLoadQueueHead] != NULL) {
             WorldMapReadFileEntries(g_WorldMapFileLoadRequestQueue[g_WorldMapLoadQueueHead]);
             g_WorldMapFileLoadRequestQueue[g_WorldMapLoadQueueHead] = NULL;
-            g_WorldMapLoadQueueHead = (g_WorldMapLoadQueueHead + 1) & 0xF;
+            g_WorldMapLoadQueueHead = (g_WorldMapLoadQueueHead + 1) & WORLD_MAP_LOAD_QUEUE_MASK;
         }
     }
     return result;
@@ -159,7 +183,7 @@ s32 WorldMapStepCdReadState(void) {
     case 5:
         g_WorldMapCdReadState = 0;
         g_WorldMapCdRequestQueue[g_WorldMapLoadQueueHead] = NULL;
-        g_WorldMapLoadQueueHead = (g_WorldMapLoadQueueHead + 1) & 0xF;
+        g_WorldMapLoadQueueHead = (g_WorldMapLoadQueueHead + 1) & WORLD_MAP_LOAD_QUEUE_MASK;
         return 2;
     }
     return 3;
@@ -373,7 +397,7 @@ void WorldMapExtractRotationFromMatrix(MATRIX *pMtx, Misc15Rot *pRot) {
     if ((pAngles[6] | pAngles[8]) == 0) {
         return;
     }
-    pRot->rotY = ratan2((s16)pAngles[6], (s16)pAngles[8]) & 0xFFF;
+    pRot->rotY = ratan2((s16)pAngles[6], (s16)pAngles[8]) & WORLD_MAP_ANGLE_MASK;
     *(MATRIX *)0x1F8000F0 = *pMtx;
     *(MATRIX *)0x1F800110 = g_WorldMapIdentityMatrix;
     RotMatrixY(pRot->rotY, (MATRIX *)0x1F800110);
@@ -590,7 +614,7 @@ void WorldMapClearSlotPool(void) {
 }
 
 void WorldMapSetSlotEnterHandler(s32 (*pHandler)(s32), s32 index) {
-    g_WorldMapSlots[index].state = 0;
+    g_WorldMapSlots[index].state = WORLD_MAP_SLOT_STATE_ENTER;
     g_WorldMapSlots[index].pEnterHandler = pHandler;
 }
 
@@ -599,7 +623,7 @@ void WorldMapAddSlot(s32 (*pEnterHandler)(s32), s32 (*pUpdateHandler)(s32)) {
 
     for (i = 0; i < WORLD_MAP_SLOT_POOL_COUNT; i++) {
         if (g_WorldMapSlots[i].pUpdateHandler == 0) {
-            g_WorldMapSlots[i].state = 0;
+            g_WorldMapSlots[i].state = WORLD_MAP_SLOT_STATE_ENTER;
             g_WorldMapSlots[i].stateTimer = 0;
             g_WorldMapSlots[i].command = 0;
             g_WorldMapSlots[i].pEnterHandler = pEnterHandler;
@@ -617,7 +641,7 @@ s32 WorldMapStartSlot(s32 index, s16 value) {
     if (pSlot->command != 0) {
         return 0;
     }
-    pSlot->state = 1;
+    pSlot->state = WORLD_MAP_SLOT_STATE_UPDATE;
     pSlot->command = value;
     return 1;
 }
@@ -625,7 +649,7 @@ s32 WorldMapStartSlot(s32 index, s16 value) {
 void WorldMapSetSlotState3(s32 index) {
     Misc15Slot *pSlot = &g_WorldMapSlots[index];
 
-    pSlot->state = 3;
+    pSlot->state = WORLD_MAP_SLOT_STATE_IDLE;
 }
 
 void WorldMapSetSlotState4(s32 index) {
@@ -637,7 +661,7 @@ void WorldMapSetSlotState4(s32 index) {
 void WorldMapSetSlotWaitFrames(s32 index, u16 value) {
     Misc15Slot *pSlot = &g_WorldMapSlots[index];
 
-    pSlot->state = 2;
+    pSlot->state = WORLD_MAP_SLOT_STATE_WAIT;
     pSlot->stateTimer = value;
 }
 
@@ -652,18 +676,18 @@ void WorldMapUpdateSlots(void) {
             continue;
         }
         switch (pSlot->state) {
-        case 0:
+        case WORLD_MAP_SLOT_STATE_ENTER:
             pSlot->state = pSlot->pEnterHandler(i);
             break;
-        case 1:
+        case WORLD_MAP_SLOT_STATE_UPDATE:
             pSlot->state = pSlot->pUpdateHandler(i);
             break;
-        case 2:
+        case WORLD_MAP_SLOT_STATE_WAIT:
             if (--pSlot->stateTimer <= 0) {
-                pSlot->state = 1;
+                pSlot->state = WORLD_MAP_SLOT_STATE_UPDATE;
             }
             break;
-        case 3:
+        case WORLD_MAP_SLOT_STATE_IDLE:
             break;
         case 4:
             if (pSlot->pSprite != 0) {
@@ -741,8 +765,8 @@ void WorldMapLoadClutAndTpageIds(void) {
     HeapFree(g_WorldMapTexturePackData);
     i = 0;
     pClut = g_WorldMapTileClutIds;
-    pData = HeapAlloc(0x400, 1);
-    pDst = HeapAlloc(0x8000, 1);
+    pData = HeapAlloc(WORLD_MAP_CLUT_BLOCK_SIZE, 1);
+    pDst = HeapAlloc(WORLD_MAP_CLUT_IMAGE_SIZE, 1);
     rect.x = 0;
     rect.y = 0x1E0;
     rect.w = 0x100;
@@ -750,15 +774,16 @@ void WorldMapLoadClutAndTpageIds(void) {
     StoreImage(&rect, (u_long *)pData);
     DrawSync(0);
     pFactors = g_WorldMapColorFactors;
-    func_800931D8(pData, pDst, 0x20, pFactors);
-    func_800931D8(pData + 0x200, pDst + 0x4000, 0x20, pFactors);
+    func_800931D8(pData, pDst, WORLD_MAP_CLUT_TRANSFER_ROW_COUNT, pFactors);
+    func_800931D8(pData + WORLD_MAP_CLUT_BLOCK_SIZE / 2, pDst + WORLD_MAP_CLUT_IMAGE_SIZE / 2,
+                  WORLD_MAP_CLUT_TRANSFER_ROW_COUNT, pFactors);
     rect.x = 0;
     rect.y = 0x1B0;
     rect.w = 0x100;
-    rect.h = 0x40;
+    rect.h = WORLD_MAP_CLUT_COUNT;
     LoadImage(&rect, (u_long *)pDst);
     DrawSync(0);
-    for (; i < 0x40; i++, pClut++) {
+    for (; i < WORLD_MAP_CLUT_COUNT; i++, pClut++) {
         *pClut = GetClut(rect.x, rect.y);
         rect.y++;
     }
@@ -802,12 +827,12 @@ void WorldMapSetGridPosition(s32 *p) {
     *(volatile s32 *)&g_WorldMapScrollY = 0;
     *(volatile s32 *)&g_WorldMapGridAngle = 0;
     *(volatile s32 *)&g_WorldMapGridShadePhase = 0x400;
-    *(volatile s32 *)&g_WorldMapScrollX = x & 0x7FFFFF;
+    *(volatile s32 *)&g_WorldMapScrollX = x & WORLD_MAP_COORD_MASK;
     z = *(volatile s32 *)&p[2];
     *(volatile s16 *)&g_WorldMapGridOrigin = 2;
     *(volatile s16 *)&D_8009C83A = 0;
     *(volatile s16 *)&g_WorldMapGridTileRowOrigin = 2;
-    g_WorldMapScrollZ = z & 0x7FFFFF;
+    g_WorldMapScrollZ = z & WORLD_MAP_COORD_MASK;
     WorldMapBuildTileIdGrid((s32)p);
     WorldMapSubmitGridImageLoads();
 }
