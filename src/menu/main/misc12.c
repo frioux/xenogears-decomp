@@ -336,6 +336,17 @@ void func_801E6CFC(u8 index, u8* pEntry) {
 //  MENU_SLOT_PRIM_STRIDE + 0x130C)) is BYTE-IDENTICAL to the paren form, so with round 488's offset-first
 //  integer sum and round 713's 2-D typed index, every source order of that sum is measured and residual (a)
 //  cannot be reached from C. Residual (b), the prim-base pair's position, stays closed by round 687.
+// Round 758 REDO lane (this tree): un-parked and re-measured 88.60% / 600 / 150, retail's exact size and
+//  count, so this body is still the best. Two fresh bodies from m2c_draft.sh, both reverted:
+//  - the m2c shape (slot offset in a source VARIABLE, the base loaded into a local and kept across the
+//    call) is 65.15% / 536 / 134: the counter pointer lives across the jal, the frame grows and both
+//    loops lose retail's register plan - the same wall the round-318/437 slot-variable spellings hit.
+//  - reading the counter into a u8 local as the FIRST statement of the if body (which the round-488
+//    entry above calls BYTE-IDENTICAL - it is not) is 70.90% / 588 / 147: the value then has to survive
+//    the call in a saved register, the frame grows to 0x40 with s6 and the lbu's own addu comes out
+//    offset-first. So the += form (reload the counter after the call) is required, and statement order
+//    cannot move the prim-base pair: the pair is emitted before the x chain because primOffset/pPrims
+//    are statements, and every route that inlines them into the argument is measured at 82.9/78.4.
 /*
 void func_801E6F5C(u8 index, u8* pEntry) {
     u8* pPrims;
