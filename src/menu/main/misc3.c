@@ -1630,7 +1630,7 @@ void MenuSetCellGridPanelState(u_char mode) {
 //     (slus_006.64/system/temp3_b func_8001B970, same C, 91.57%, "not source-reachable from this
 //     direction"). No spelling of the two occurrences of 'outBuf' can change this: they are one rtx.
 //
-// PARKED 87.03% (272 bytes / 68 insns against retail's 264 / 66; frame 0x58 either way).
+// PARKED 98.76% (264 bytes / 66 insns = retail's exact size and count; frame 0x58 either way).
 // Only residual: gcc gives the frame address sp+40 (the out buffer) a callee-saved home, costing
 // the $s4 save/restore pair; retail rematerialises it twice per row and keeps only the four real
 // values (pEntry $s0, offset $s1, inBuf+1 $s2, inBuf $s3). Un-park and re-measure before trusting.
@@ -2063,7 +2063,7 @@ typedef struct {
 
 extern void MenuSaveSlotWriteGameState(MenuSaveSlotHeader* pSlot);
 
-/* Best attempt: 96.29% (836 bytes = retail's exact size, 209 = 209 instructions;
+/* Best attempt: 98.01% (836 bytes = retail's exact size, 209 = 209 instructions;
    everything matches except that retail has the text walker in $s0 and the loop
    index in $s1 and this build mirrors them, which also puts the g_GameState
    address formation one statement earlier in the preheader).
@@ -2135,7 +2135,7 @@ extern void MenuSaveSlotWriteGameState(MenuSaveSlotHeader* pSlot);
 //     SystemEncodeGlyphCodes call) leaves the saved set for $a1 ('move a1,zero' where retail has 'move s1,zero') and
 //     the freed $s1 goes to the &outBuf giv, so 68 rows of mirror replace the 48. Retail's single index variable is
 //     confirmed by its own two 'addu s1,zero,zero' at both loop heads. Do not retry either direction.
-// PARKED 96.29% (836 bytes vs retail's 836, 209 insns vs 209 - identical size; 48 differing rows are ONLY the $s0/$s1 swap).
+// PARKED 98.01% (836 bytes vs retail's 836, 209 insns vs 209 - identical size; 10 differing rows are ONLY the $s0/$s1 swap).
 // Retail: text walker pText in $s0, shared loop index i in $s1. This body mirrors them (i in $s0, pText in $s1).
 // CAUSE: gcc-2.6.0's allocno sort is floor_log2(refs)*refs/live_length with NO size term (levers.md
 // an-allocno-sorts-on-refs-times-log-refs-over-live-with-no-size-term): index 4*28/117 = 0.957, walker 3*11/36 =
