@@ -1015,6 +1015,16 @@ s32 BattleRunQueuedSlotCommands(u8 arg0) {
 // re-materialises that lbu per use (twice in the preheader) and keeps the pool base in $s7 instead. Freeing
 // $s7 makes picked land in $s6 and remaining in $s5 - the rotation is one register away from retail's, but
 // no spelling of the pool read both frees $s7 and keeps the body at 1200 bytes.
+// Round 760 (park lane) re-measured the 87.10 body live (1200 bytes / 300 insns = retail's exact size, 278 differing
+// lines) and closed the two spellings the notes above had not. pCond ASSIGNED INSIDE the mask loop
+// (pCond = &g_GameState.conditionRows[D_80059468[arg0]]; as the loop's first statement) compiles to the typed inline
+// form exactly - 84.62% / 1196 bytes / 299 insns - so the pointer local only buys its +3.6 points by being hoisted;
+// gcc folds the in-loop pointer back into the index chain and the body is then one instruction short (the loop-carried
+// reload of spilled arg0 that retail keeps in s5). The round-759 in-place-argument lever does NOT transfer to this
+// body: arg0 is never redefined, and its nearest analogue, an in-place slotOff chain (slotOff = arg0; slotOff *=
+// BATTLE_CELL_ACTION_BLOCK_SIZE;), is 82.89% / 1220 bytes / 305 insns. Do not re-brief without an allocno-priority
+// (-da -dl) argument on the s4/s5/s6/s7 hand-out.
+// BEST 87.10% (1200 bytes = retail size)
 /*
 u8 func_8008C81C(u8 arg0) {
     u8 cmdIdx[8];
@@ -1153,6 +1163,8 @@ u8 func_8008C81C(u8 arg0) {
     return result - 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc15", func_8008C81C);
+
+
 
 
 
