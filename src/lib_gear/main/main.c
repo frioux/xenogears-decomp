@@ -5627,6 +5627,14 @@ extern s32 g_LibGearMeshSlot;
 //     (the base is 230 now against 364/803 on the pre-668 bodies - the body is the issue).
 // Verdict: park. The remaining 4 bytes are a byte-0 read no source spelling reaches without
 // taking modelIndex's address (which re-lays the whole frame, 98.72%).
+// Round 750 (park lane): re-measured LIVE 99.86% / 2280 bytes / 570 insns - the note is current,
+// the residual is still the one construct (`lw t0,80(sp)` against retail's `lbu t0,80(sp)` plus its
+// dependent `sb t0,0x20(s3)` sitting 2nd of three instead of 5th). (a) The battle twin
+// battle/main/misc23 func_800A8BF0 is the SAME body but scores 93.96% / 2380 / 595 there (it is
+// short retail's `sll/sra` on the mode join), so there is nothing to port back - this unit's body
+// is the closer half. (b) FIFTH permuter run, 20 min / 7643 iterations: base 230, best 230, NONE -
+// five runs from this body (364, 803, 969 x2, 7643 iterations) have now found no candidate, so
+// the width half of the residual is a wall, not a spelling hunt. Do not re-open with hand shapes.
 /*
 void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive* pArchive, u16 offsetX, u16 offsetY, u16 offsetZ, u16 offsetW, SVECTOR* pPosition) {
     Model* pModel;
@@ -5863,6 +5871,8 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     }
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E742C);
+
+
 
 
 
