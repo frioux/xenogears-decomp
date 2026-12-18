@@ -523,40 +523,29 @@ void BattleQueueNodePrims(ObjectNode* pNode) {
     if (pNode->pChild90 != NULL)
         BattleQueueNodePrims(pNode->pChild90);
 }
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C3A8);
-/* Best C match, 76.55% (our 272 bytes against retail's 264 = 0x108, 65 vs 66 insns).
-   Two shapes in here are settled and must be kept:
-     - the MVMVA is `gte_nop(); gte_mvmva_b(1,0,0,0,0); gte_nop();` and NOT gte_mvmva:
-       retail is `nop / MVMVA / nop / lwc2 $0 / lwc2 $1` and gte_mvmva's two leading nops
-       put the whole loop body one slot out (73.52 -> 76.55 on that edit alone).
-     - the reference VECTOR is read with gte_ld3_gpr(tx, ty, tz, &g_BattleShadowPlaneNormal):
-       one `la` plus 0 / 4 / 8 displacements, which scalar field reads do not give.
-     - the loop is do/while over a signed count (`n--; while (n != 0)`); a u16 count makes
-       cc1 add `andi v0,a2,0xffff`.
-   Also settled by measurement (do not redo): try_flags --all gives 76.55 under
-   gcc-2.6.0-psx and 76.55 under gcc-2.7.2-cdk-psx, the same as the unit's 2.7.2, and both
-   alternatives break matched neighbours (2.6.0 drops BattleProjectShadowVerts to 99.05 and
-   BattleInitWorkBlock to 99.74; cdk drops BattleInitQuad4Prim to 92.26), so this is not a
-   preset split. Reporting PRESET_NONE.
-   The four constructs still missing, in the order they show up in the diff:
-     1. retail computes the first product (`mult t9,t5`) BEFORE the `beqz den` and lets
-        reorg sink it into that branch's delay slot; every body here puts both products
-        inside the `if`, so the delay slot is a nop and the two products are adjacent.
-     2. retail's MAC reads land in t8 / t9 / t3 and its products in t0 / t1 with the
-        divisor in t2; ours land in t0 / v1 / a0 with the products in v0 / v1 and the
-        divisor in a3, and because one mfc2 takes $a0 cc1 copies the source pointer with
-        `move t1,a0` at the top - a parameter copy retail does not have.
-     3. retail's second numerator is NEG(PLUS(NEG(z)*ty, tz*y)) - `negu t7,t3` at the leaf,
-        `addu t0,t3,t1`, `negu t0,t0` - while the symmetric `z * ty - tz * y` gives a plain
-        `subu`. The first numerator (which retail DOES spell `subu`) and the second
-        therefore differ in the original source, and no spelling of `z * ty - tz * y`
-        measured here produces the two negations.
-     4. retail advances pDst early and stores at -8 / -4(a1) (the self-reassigning
-        `base += K` shape of lever k), and the pDst / pSrc / n updates are duplicated into
-        both paths instead of shared after the join as cc1 emits them here.
-   The prototype must stay (SVECTOR*, SVECTOR*, s32) and the extern above it now matches;
-   the stored park did not compile because that extern was `(void*, void*, u16)` and cc1
-   exited 33 - do not restore it.
+// Best C match, 82.47% (our 268 bytes against retail 264 = 0x108, 65 vs 66 insns, frame 0 both).
+// Settled in this body, each measured, keep them:
+//   - the if body is spelled vx FIRST and the MAC3 read AFTER it. With gte_stmac3_val(z) as the first
+//     statement the volatile-asm read sits in the beqz delay slot as a nop and the whole loop is 76.55;
+//     vx first pulls mult x,ty into that slot exactly as retail has it: 80.03.
+//   - the shared tail order is n--; pSrc++; pDst++;  that reproduces retail zero-exit arm byte for byte
+//     (addiu a2,-1 / addiu a0,8 / bnez / slot addiu a1,8): 80.52 (pDst++,pSrc++,n-- was 80.03).
+//   - the second numerator MUST be the double negation -(-z * ty + tz * y): retail is negu t7,t3 /
+//     mult t7,t5 / addu / negu, and the plain (z * ty - tz * y) gives a single subu: 80.52 -> 82.47.
+// Measured dead, do not redo: -O3 (puts the MAC3 read after the vx store, same as ours), -fschedule-insns
+// and -fschedule-insns2 (byte-identical: the gte asm blocks pin every block), and
+// --aspsx-version=2.40, which is byte-identical too, so the extra nops are NOT maspsx nop_mflo_mfhi.
+// A body that splits the first numerator (num = x * ty; gte_stmac3_val(z); pDst->vx = (num - tx*y)/den;)
+// puts the MAC3 read at retail position and measures 82.18% at retail exact 264 bytes - the closest byte
+// match, one nop short of it. Keep either; they differ by 0.29 points.
+// Residual, all of it one mechanism: retail DUPLICATED this loop latch into the nonzero arm and reorg
+// then filled the arm delay slots with the loop updates (addiu a1,8 after the MAC3 read, addiu a2,-1 and
+// addiu a0,8 between the second numerator mults and the div), which is why retail has 66 insns and we
+// have 65 and why our nops sit exactly where retail has those increments. No source shape measured here
+// splits a join block, so this is the same ROTATED_ENTRY / latch-copy class the neighbour park recorded
+// (round 398). Second-order: retail stores at -8/-4(a1) on a pre-incremented pointer, we store at 0/4.
+// Proposed name: BattleProjectVertsToShadowPlane.
+/*
 void func_8008C3A8(SVECTOR* pSrc, SVECTOR* pDst, s32 n) {
     s32 tx;
     s32 ty;
@@ -578,16 +567,16 @@ void func_8008C3A8(SVECTOR* pSrc, SVECTOR* pDst, s32 n) {
         gte_stmac1_val(x);
         den = ty - y;
         if (den != 0) {
-            gte_stmac3_val(z);
             pDst->vx = (x * ty - tx * y) / den;
-            pDst->vz = (z * ty - tz * y) / den;
+            gte_stmac3_val(z);
+            pDst->vz = -(-z * ty + tz * y) / den;
         }
-        pDst++;
-        pSrc++;
         n--;
+        pSrc++;
+        pDst++;
     } while (n != 0);
-}
-*/
+}*/
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C3A8);
 
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C4B0);
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C620);
