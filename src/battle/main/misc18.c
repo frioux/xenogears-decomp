@@ -1586,7 +1586,7 @@ void BattleApplyActionRowToSlot(u8 slot, u8 row) {
         pSlot->activeEffectFlags4 = 0;
         pSlot->activeEffectFlags7 = 0;
         pSlot->hp = pSlot->maxHp * pAction->power / 10;
-        g_BattleCurWorkBlock->unk5FB6 |= 1 << slot;
+        g_BattleCurWorkBlock->statusResetSlotMask |= 1 << slot;
     }
     if (pAction->flags & 0x800) {
         pSlot->activeEffectFlags3 |= pAction->conditionFlags;
@@ -2013,7 +2013,7 @@ void BattleSaveScriptCommandOperandsFromActor(void) {
     g_BattleCurWorkBlock->unk5FBD = g_BattleCurrentRow->unk21;
     g_BattleCurWorkBlock->element = g_BattleCurrentRow->element;
     g_BattleCurWorkBlock->unk5FBF = g_BattleCurrentRow->unk23;
-    g_BattleCurWorkBlock->unk5FC0 = g_BattleCurWorkBlock->rowIndex;
+    g_BattleCurWorkBlock->savedRowIndex = g_BattleCurWorkBlock->rowIndex;
 
     ab >>= 12;
     if ((g_BattleCurWorkBlock->element & BATTLE_ELEMENT_MASK) == 0) {
