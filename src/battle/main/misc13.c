@@ -1124,6 +1124,29 @@ done:
 //   block structure, statement order, declaration order, local widths and the copy spellings are
 //   all measured dead, and the pair is decided by the qty list's register preference, which no
 //   source spelling reaches. Do not re-brief the pair; the body is retail's to the register name.
+// PARKED 99.23%, 424 bytes / 106 insns = retail's EXACT size and instruction count.
+//    The 28 differing lines are ONE mirrored callee-saved pair and nothing else: retail
+//    s3 = arg1 and s4 = arg1 % 2, this body the other way round. Every instruction is
+//    retail's own, in retail's own order, including the andi group a1,a2,a3; the -dl dump
+//    has every quantity "in block 0" and only 1 reg (arg1*4, qty 98) reaching global_alloc.
+//    Round 771 re-measured this body at 99.23 and added three measurements:
+//    - a "do { } while (0);" between "r = arg1 % 2;" and the first call (this splits the
+//      single block, so all six parameters become global_alloc allocnos): 77.04% / 424 / 106,
+//      the whole s-set re-rotates wholesale - so the pair is a local_alloc hand-out inside
+//      one block; do not re-try block barriers on it.
+//    - "r = arg1 - q * 2;" in place of "arg1 % 2": BYTE-IDENTICAL 99.23 (same divmod RTL).
+//    - "r = arg1 % 2;" written BEFORE "q = arg1 / 2;": 94.47% / 428 / 107 - it does put
+//      arg1 in retail's s3, but the remainder then no longer shares q's quotient and costs
+//      an extra move plus 4 bytes, so it cannot link.
+//    Permuter: round 767 (15 min, 8602 iterations) and round 771 (3 min, 1206) are both
+//    PERMUTER_NONE base=80 best=80 on this body - not a local-edit question.
+//    Presets: gcc-2.6.0 99.23 but it breaks nine already-matched functions of the unit,
+//    gcc-2.7.2-cdk 89.0.
+//    Dead already (rounds 465-471, 729, 749, 766): declaration order, statement order,
+//    "r = arg1 - q*2", arg1 % 2 inlined at both call sites, a dead "n = arg1" copy, and the
+//    masked-argument locals' widths (x must stay u16, w u8; yMasked u32/s32 = 99.23 against
+//    u16 = 98.12). NAMED RESIDUAL: the arg1/r callee-saved hand-out, unreachable from source.
+// 
 /*
 s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     s32 y;
@@ -1162,6 +1185,8 @@ s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     return arg1 + 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086028);
+
+
 
 
 
