@@ -361,6 +361,21 @@ void func_801E6CFC(u8 index, u8* pEntry) {
 //    offset-first. So the += form (reload the counter after the call) is required, and statement order
 //    cannot move the prim-base pair: the pair is emitted before the x chain because primOffset/pPrims
 //    are statements, and every route that inlines them into the argument is measured at 82.9/78.4.
+// Round 764 redo lane (this tree): twin port from the matched menu/main/misc11_r2_b
+//  MenuDrawSlotResourceSprites (func_8002675C digit loop, near-identical retail .s) measured 82.33% / 604 /
+//  151 with its pCounter/pSlot/pCount embedded-assignment idiom and 78.47 / 604 / 151 with the prims sum as
+//  one integer statement; both worse than this body, so reverted. A 's32 slot = index * MENU_SLOT_PRIM_STRIDE'
+//  source variable (round 318's probe recipe) is 75.59 / 568 / 142: local-alloc expands the product twice.
+//  The digit of BOTH loops read into a 'u8 digit' local is score-neutral (88.60 / 600 / 150, same 44 differing
+//  lines) and is kept as the realistic spelling. An empty 'do { } while (0);' between the prims sum and the
+//  += is BYTE-IDENTICAL under 2.6.0 (the barrier lever does not reach a scheduling choice made inside one
+//  statement). try_flags: gcc-2.7.2 88.60, gcc-2.7.2-cdk 87.77, so not a preset question.
+//  Residual, unchanged from the notes above: (a) retail forms the counter address base-first (addu v1,v1,s1 /
+//  addu a0,a2,s1) and this cc1 emits it index-first at all four sites; (b) the prims sum (addiu+addu) is
+//  hoisted into the beq delay slot and its base takes $a0/$t1, which in turn moves the x/scale stores and
+//  the y load. Both follow from (b): one register (the reloaded pPrimBuffer) has to serve the counter sum and
+//  the prims sum the way retail's $a2 does. Closed by rounds 318/394/437/488/599/687/713/733 and re-measured
+//  here.
 /*
 void func_801E6F5C(u8 index, u8* pEntry) {
     u8* pPrims;
@@ -371,11 +386,13 @@ void func_801E6F5C(u8 index, u8* pEntry) {
     MenuParseNumberToDigits((pEntry + index)[0x10]);
     ((u8*)g_Menu->pPrimBuffer + index * MENU_SLOT_PRIM_STRIDE)[0x130C] = 0;
     for (; i < MENU_MP_DIGIT_COUNT; i++) {
-        if (g_Menu->digits[MENU_MAX_DIGITS - MENU_MP_DIGIT_COUNT + i] != MENU_DIGIT_NONE) {
+        u8 digit = g_Menu->digits[MENU_MAX_DIGITS - MENU_MP_DIGIT_COUNT + i];
+
+        if (digit != MENU_DIGIT_NONE) {
             primOffset = index * MENU_SLOT_PRIM_STRIDE + 0xA98;
             pPrims = (u8*)(primOffset + (u32)g_Menu->pPrimBuffer);
             ((u8*)g_Menu->pPrimBuffer + index * MENU_SLOT_PRIM_STRIDE)[0x130C] += func_8002675C(
-                g_Menu->resources, g_Menu->digits[MENU_MAX_DIGITS - MENU_MP_DIGIT_COUNT + i],
+                g_Menu->resources, digit,
                 (POLY_FT4*)(pPrims + (((u8*)g_Menu->pPrimBuffer + index * MENU_SLOT_PRIM_STRIDE)[0x130C] * 0x50 + 0x6E0)),
                 g_Menu->renderContext, index * 0x50 + D_801EA03C + i * 8, D_801EA040, 0x1000);
         }
@@ -399,6 +416,8 @@ void func_801E6F5C(u8 index, u8* pEntry) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E6F5C);
+
+
 
 
 
