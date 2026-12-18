@@ -474,38 +474,8 @@ extern u32 g_GfxWorkListCapacity;
 extern u8 g_IsBattle;
 extern SpriteData* D_800C3E1C;
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023538);
-/* Best attempt: 99.89% (716 bytes, the original's size; every instruction identical except one
-   three-instruction register mirror at the tail). Two source facts are load-bearing and should be
-   kept: the animation entry must stay a u16* parameter (a `u16* pAnimHeader = pAnimEntry` local
-   defers the `move s1,a1` copy into the branch and loses the prologue), and each gravity stage
-   needs its OWN local (gravity / gravityStep / scaled) because retail gives the three products
-   three different registers. The remaining tie is the `(flags_0xA8 & 1) == 1U` test at the tail:
-   retail emits `andi v0,v0,1 / li v1,1 / bne v0,v1` (in place, constant in v1), this body
-   `andi v1,v0,1 / li v0,1 / bne v1,v0`. The `(u32)` cast + `1U` comparison is what makes cc1 keep
-   the `li` at all - a plain `(flags & 1) == 1` folds to `andi/beqz` and costs the function 4 bytes.
-   Tried for the tail tie: a s32/u32/u8 local for the masked value (copy instead of in place, the u8
-   one also reloads the field), a constant-first comparison, folding the two tests into one `&&`
-   (which is how the current shape was found - it is required), swapping the `&&` operands, and a
-   3-minute permuter run (1244 iterations, nothing). Also measured: `pBase` must be reassigned as
-   `pSpriteBase = pSpriteData->pBase` in the 0x3C block (one shared local keeps it in v1 and loses
-   the second load), and the three rotation stores must be rotation.z, rotation.x, rotation.y in
-   that order (that is what puts the third store in the jal delay slot).
-// pAnimEntry is an animation entry: u16 word 0 holds the direction/angle flags,
-// words 1 and 2 are byte offsets to the bytecode and to the frame script.
-
-   RE-MEASURED this round after unpark: 99.89%, 716 bytes (retail's size), 178 vs 178 insns, and the
-   only residual is the one in the paragraph above. Tried this round, all 99.89 / 716 bytes: the flag
-   test as a nested `if` whose block opens with a declaration-with-initialiser local
-   (`u32 flag = (u32)pSpriteData->flags_0xA8 & 1;`) - the lever for a mirrored load/derived-value pair
-   - and the last flags RMW through a `u32 flags` local used for both the store and the test.
-   Permuter, 3 minutes, 1085 iterations: base 20 best 20, no lead. gcc-2.6.0 screens this function at
-   96.45 and breaks matched neighbours (SpriteApplyMovementStep 98.46, SpriteComputeAngleFromPoints
-   81.05, AnimTaskCreate 88.14), so the preset is not the cause and the unit cannot be switched.
-   Verdict: GIV_TIE - retail's flags word dies in place at the `andi`, ours gets a second pseudo.
-   ROUND 558 un-park re-screen: compiles clean alone, re-scores 99.89 / 716 bytes / 178 insns (the
-   same six-line andi/li residual). cdk -O2 -G0 98.69, gcc-2.7.2-psx 97.54, gcc-2.6.0 96.45, so no
-   compiler hands this function the in-place andi; cdk -O2 -G8 stays the best preset.
+// ROUND 751 re-measure: 99.89% / 716 bytes / 178 insns (retail's exact size and count), six differing lines = the one mirrored andi/li pair at the tail. Fifth permuter run on the identical body (4 min, -j 2, 929 iterations): PERMUTER_NONE base=20 best=20 - the same verdict as rounds 421/534/558. CLOSED BY LEVERS, do not re-brief: see tools/rounds/levers.md 'an andi + li + bne pair whose only residual is the mirrored v0/v1' (round 421: the flags word here is a GLOBAL allocno live across the preceding beqz, so it keeps $2 occupied at the AND and the freed $2 goes to the li; the unit's block 18 test is retail's way only because ITS input is a same-block load) and 'a single-bit test whose retail shape is andi vN,vN,0x1 / li vM,1 / bne is not expressible' (round 534: the cast sweep is done - result-cast 99.89, operand-cast and the 1U mask 98.99 / 712 bytes with the li folded to beqz, s32 cast back to 99.89). Reaching the in-place andi by source would need the AND's input defined in the tail block, i.e. an extra lw of flags_0xA8 after the beqz (720 bytes), so it is not reachable at retail's size.
+/*
 void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
     SpriteDataI1* pBase;
     SpriteDataI1* pSpriteBase;
@@ -592,37 +562,10 @@ void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
         pOpaque->field_0x0 = 0;
         ((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC = 0;
     }
-}
+}*/
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023538);
 
-   ROUND 408: re-parked at 99.89% / 716 bytes / 178 insns (retail's size) after re-measuring from this
-   same body - unchanged. Preset question is now CLOSED with numbers: the unit's own gcc-2.7.2-cdk
-   scores this body 99.89 while plain gcc-2.7.2-psx drops it to 97.54 (and AnimScriptTick 94.75,
-   AnimTaskAlloc 79.92, AnimTaskCreate 88.14, func_80023468 86.41), and cdk -O3 collapses to 80.84, so
-   cdk -O2 is right and the tie is not a preset. Mechanism analysis of the residual: retail's
-   'andi v0,v0,0x1' ties its OUTPUT to the dying input (in place), ours allocates a fresh v1 because
-   mips.md's andsi3 output is '=d' with no matching constraint - so v0 is still occupied by the input
-   when the output is placed and the constant 1 then takes v0 (li v0,1) instead of retail's
-   addiu v1,zero,1. The constant-1 pseudo and the andi result die at the SAME bne, so their allocation
-   order is the coin flip. No C spelling of a pure test has been found that forces the in-place tie.
-   Verdict: GIV_TIE.
 
-   Also measured this round: the tail written as nested ifs with an in-place local
-   ("flags = pSpriteData->flags_0xA8; flags &= 1; if (flags == 1)") - still 99.89 / 716 bytes, the AND
-   again goes to a fresh v1, so even a compound assignment on a local does not force the in-place tie.
-
-   AUDIT-LANE RE-MEASURE: 99.89% / 716 bytes / 178 insns, the same six-line residual (only the
-   andi/li register pair). A fourth permuter run (4 min, 1488 iterations) came back base=20 best=20.
-   One new mechanism fact, measured here for the first time: the in-place andi and the un-folded
-   `li 1` are MUTUALLY EXCLUSIVE in this compiler. casting the AND's OPERAND instead of its result
-   (`((u32)pSpriteData->flags_0xA8 & 1) == 1`, and the same with a 1U mask) DOES give retail's
-   `andi v0,v0,0x1` in place, but cc1 then folds the same-type compare to `beqz v0` and the function
-   drops to 177 insns / 712 bytes / 98.99%. Keeping the li (needed: 178 insns) requires the AND's
-   operand and the comparison to disagree in type, which is exactly what makes the andi take a fresh
-   v1. So no single expression of this test emits retail's `andi v0,v0,1 / li v1,1 / bne` - park,
-   the tie is closed from the other side. See lever
-   a-unsigned-and-folds-its-own-compare-before-it-can-be-in-place.
-
-*/
 // Parked AUDIT round: 99.10% (312 bytes / 78 insns = retail exact size), re-measured from this
 // body after un-parking, unchanged. The residual is ONE mirrored caller-saved pair inside the two flag
 // read-modify-writes: retail keeps the 0xFFF8007F mask in v0 and the 0xAC word in v1 (and the 0xA8
