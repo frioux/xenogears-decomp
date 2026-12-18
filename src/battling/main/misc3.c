@@ -19,12 +19,22 @@
 // flags bit 17: the camera spin direction this actor's facing is already turned for,
 // compared with g_BattleCameraSpinDirection and set from it below (BattleUpdateActorMoveInput).
 #define BATTLE_ACTOR_FLAG_SPIN_DIR 0x20000
+// flags bit 18: the floor carries the actor this frame (misc4's BattleActorUpdateGroundMovement sets
+// it). The walk velocity and its push damping only apply while it is set, and message 5 needs both
+// actors on the ground.
+#define BATTLE_ACTOR_FLAG_GROUNDED 0x40000
+// flags bits 29-30: the grid cell type the ground movement shifted in for the actor's position (the
+// cell id times bit 29). The cell ids compared against that field stay raw.
+#define BATTLE_ACTOR_FLAGS_GRID_CELL_MASK 0x60000000
 // flags bits 20-22: the vertical direction of the step the actor is taking. It is
 // cleared and re-set to one of the two directions when BattleUpdateActorMovement
 // picks the step model for the goal it walks to, and cleared on the frame after.
 #define BATTLE_ACTOR_MOVE_DIR_MASK 0x700000
 #define BATTLE_ACTOR_MOVE_DIR_DOWN 0x100000
 #define BATTLE_ACTOR_MOVE_DIR_UP 0x200000
+// Both direction bits at once: what BattleUpdateActorStatus leaves in the field when the step's
+// move timer runs out, the stop animation.
+#define BATTLE_ACTOR_MOVE_DIR_STOP 0x300000
 // What prevPartIndex holds when the next model has to restart the part animation.
 #define BATTLE_PART_INDEX_NONE 0xFF
 // Half a turn of the 12-bit angle rcos/rsin/ratan2 work in.
@@ -32,6 +42,8 @@
 // A quarter turn of it: BattleUpdateActorMoveInput reads the raw stick axes in the other
 // argument order, so it turns that angle a quarter to compare it with direction.
 #define BATTLE_ANGLE_QUARTER_TURN 0x400
+// The most a facing turns in one frame: the step every BattleStepAngleToward call passes.
+#define BATTLE_ANGLE_STEP_PER_FRAME 0x100
 // An unsigned stick axis reads this at rest; BattleUpdateActorMoveInput subtracts it to get
 // a signed deflection.
 #define BATTLE_STICK_AXIS_CENTER 0x80
@@ -826,13 +838,13 @@ short BattleTryQueueMessage5(BattleActor* p) {
     if (flags & BATTLE_ACTOR_FLAG_FACING_AWAY) {
         return;
     }
-    if (!(flags & 0x40000)) {
+    if (!(flags & BATTLE_ACTOR_FLAG_GROUNDED)) {
         return;
     }
-    if (!(p->pTarget->flags & 0x40000)) {
+    if (!(p->pTarget->flags & BATTLE_ACTOR_FLAG_GROUNDED)) {
         return;
     }
-    if ((flags & 0x60000000) != 0x20000000 || (p->typeFlags & 2)) {
+    if ((flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) != 0x20000000 || (p->typeFlags & 2)) {
         BattleResetMessageQueue(p);
         BattleQueueMessage(p, 5);
     }
@@ -937,12 +949,12 @@ s32 BattleUpdateActorMoveInput(BattleActor* p) {
     } else {
         p->flags &= ~0x38;
     }
-    if ((p->flags & 0x60000000) == 0x60000000 && !(p->typeFlags & 4)) {
+    if ((p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x60000000 && !(p->typeFlags & 4)) {
         rampStep = p->inputRampStep / 2;
     } else {
         rampStep = p->inputRampStep;
     }
-    if ((p->flags & 0x60000000) == 0x20000000 && (p->typeFlags & 4)) {
+    if ((p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000 && (p->typeFlags & 4)) {
         rampStep = p->inputRampStep / 2;
     }
     if (p->flags & 0x100) {
@@ -1125,7 +1137,7 @@ s32 BattleUpdateActorStatus(BattleActor* p) {
         p->moveEndTimer--;
     } else {
         p->moveFrameCount = 0;
-        p->flags = (p->flags & 0xFF8FFFFF) | 0x300000;
+        p->flags = (p->flags & ~BATTLE_ACTOR_MOVE_DIR_MASK) | BATTLE_ACTOR_MOVE_DIR_STOP;
     }
     if (p->actionPhaseTimer != 0) {
         p->actionPhase = 4;
@@ -1138,13 +1150,13 @@ s32 BattleUpdateActorStatus(BattleActor* p) {
     }
     if (p->gaugePoints != 0) {
         if (p->state & 1) {
-            if ((p->flags & 0x60000000) == 0x60000000) {
+            if ((p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x60000000) {
                 if (p->typeFlags & 4) {
                     p->gaugePoints -= 8;
                 } else {
                     p->gaugePoints -= 2;
                 }
-            } else if ((p->flags & 0x60000000) == 0x20000000) {
+            } else if ((p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000) {
                 p->gaugePoints -= 6;
             } else {
                 p->gaugePoints -= 4;
@@ -1542,7 +1554,7 @@ void BattleUpdateActorState(BattleActor* p) {
             BattleActorSetFlag80000(p);
             break;
         }
-        p->angleOffset = BattleStepAngleToward(p->angleOffset, p->targetAngle, 0x100);
+        p->angleOffset = BattleStepAngleToward(p->angleOffset, p->targetAngle, BATTLE_ANGLE_STEP_PER_FRAME);
         break;
     case 1:
         p->animSpeedBonus = p->distance * p->moveSpeed / 4096;
@@ -1559,8 +1571,8 @@ void BattleUpdateActorState(BattleActor* p) {
             BattleActorSetFlag80000(p);
             break;
         }
-        p->angleOffset = BattleStepAngleToward(p->angleOffset, p->targetAngle, 0x100);
-        if ((p->flags & 0x60000000) == 0x20000000 && !(p->typeFlags & 2)) {
+        p->angleOffset = BattleStepAngleToward(p->angleOffset, p->targetAngle, BATTLE_ANGLE_STEP_PER_FRAME);
+        if ((p->flags & BATTLE_ACTOR_FLAGS_GRID_CELL_MASK) == 0x20000000 && !(p->typeFlags & 2)) {
             p->flags &= ~0x8000;
         }
         break;
@@ -1656,7 +1668,7 @@ void BattleActorUpdateVelocity(BattleActor* p) {
         if (p->angleOffset != 0) {
             p->facingAngle = target;
         } else {
-            p->facingAngle = BattleStepAngleToward(p->facingAngle, target, 0x100);
+            p->facingAngle = BattleStepAngleToward(p->facingAngle, target, BATTLE_ANGLE_STEP_PER_FRAME);
         }
         if (g_BattleCameraLerpFrames >= 5) {
             g_BattleCameraLerpFrames = 4;
@@ -1666,7 +1678,7 @@ void BattleActorUpdateVelocity(BattleActor* p) {
             if (p->angleOffset != 0) {
                 p->facingAngle = target;
             } else {
-                p->facingAngle = BattleStepAngleToward(p->facingAngle, target, 0x100);
+                p->facingAngle = BattleStepAngleToward(p->facingAngle, target, BATTLE_ANGLE_STEP_PER_FRAME);
             }
         }
         if (g_BattleCameraLerpFrames >= 3) {
@@ -1695,7 +1707,7 @@ void BattleActorUpdateVelocity(BattleActor* p) {
     } else {
         p->flags &= ~0x100;
     }
-    if (p->flags & 0x40000) {
+    if (p->flags & BATTLE_ACTOR_FLAG_GROUNDED) {
         p->vx = -(rcos(p->facingAngle + p->angleOffset) * angle) >> 12;
         p->vz = -(rsin(p->facingAngle + p->angleOffset) * angle) >> 12;
     } else {
@@ -1744,7 +1756,7 @@ void BattleActorUpdateVelocity(BattleActor* p) {
     if (p->state == 4) {
         alpha = 0xFF;
     }
-    if (p->flags & 0x40000) {
+    if (p->flags & BATTLE_ACTOR_FLAG_GROUNDED) {
         p->pushVx = p->pushVx * alpha / 256;
         p->pushVz = p->pushVz * alpha / 256;
     }
