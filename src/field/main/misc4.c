@@ -1452,6 +1452,19 @@ extern Quad D_800B0FEC[];
 // Also measured this round, no change: 'SVECTOR* pVertex' advanced by sizeof(Quad) as a second biv next to the
 // pPoly one is BYTE-IDENTICAL to this body (cse unifies it with pQuad->vertices, 'addu $16,$20,28' = quad+0x1C
 // comes back), so the vertex base cannot be made a biv either.
+// Round 761 (redo): re-measured 81.94 / 596 bytes / 149 insns (retail 560 / 140, frame 0x60 vs 0x50). The
+// register census below is now read off the compiled .s, so the residual is exact: the four quad-family givs are
+// $20 = quad (biv, +0x70), $18 = quad+0x20 (the pPoly biv, +0x70), $16 = quad+0x1C (the twelve vertex stores
+// re-based onto their LAST address) and $17 = quad+0x40 (the movstr limit). Retail keeps only the first two and
+// recomputes the limit inline ('addiu t0,s1,32'), which is why it has a register for ADE70+7 and we spill both
+// ADE70 base and ADE70+7 to 48(sp)/40(sp). The ADE30/ADE70 sides are already IDENTICAL to retail ($21/$23 = ADE30
+// invariant + giv, fp = ADE30+0xE giv), so the whole two-register deficit is those two quad-derived givs.
+// Measured this round, each worse: 'pQuad->polys[1] = pQuad->polys[0]' in this shape 81.75 / 596 / 149; explicit
+// 'u_char* pUV = D_800ADE70; u_char* pUVEnd = D_800ADE70 + 7' bivs for the eight UV arguments 75.54 / 588 / 147;
+// 'do { } while (0);' between the last vertex store and setRGB0 79.48 / 592 / 148 (it reorders statements only -
+// the preheader's four 'addu' givs are unchanged).
+INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007A5C4);
+
 /*
 void func_8007A5C4(void) {
     int i;
@@ -1489,8 +1502,9 @@ void func_8007A5C4(void) {
 
         pPoly[1] = pPoly[0];
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007A5C4);
+}
+*/
+
 
 
 
