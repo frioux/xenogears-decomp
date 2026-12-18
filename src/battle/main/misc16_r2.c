@@ -250,6 +250,7 @@ void BattleExpandSlotRects(void) {
 // adjust and its a2/a3 copies land in the beqz delay slot / after the branch. Round 718 proved the
 // only reachable route (a 4-byte BLKmode aggregate parameter) costs both matched callers their
 // 'ori v0,zero,0xE' + 'sw v0,0x10(sp)', so this is a SIGNATURE CONFLICT: park, keep the scalar.
+// ROUND 771 re-measure: 89.25% / retail's EXACT 452 bytes / 113 insns (retail 114), 21 differing lines = the entry block only, first run under the unit's gcc-2.6.0, body unchanged since round 446. Every note below stands; the residual is assign_parms' eager BB_HEAD load of the narrow 5th (stack) parameter (round 699 cc1_probe proved it for any source shape) and round 718 measured the only reachable route (a 4-byte BLKmode aggregate parameter) as a SIGNATURE CONFLICT: it would cost both matched callers in this unit their 'ori v0,zero,0xE' + 'sw v0,0x10(sp)'. Do not re-brief.
 /*
 void func_8008FC1C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u8 arg4) {
     s32 i;
@@ -273,6 +274,8 @@ void func_8008FC1C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u8 arg4) {
     g_BattleDisplayState->menuColumnPending = 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8008FC1C);
+
+
 
 
 
@@ -766,6 +769,9 @@ void BattleDrawMenuCell(u8 arg0, u8 arg1, u8 arg2) {
 // ROUND 717 re-measure: 90.85% again, 596 bytes / 149 insns = retail's EXACT size, body unchanged, unit gcc-2.6.0 -O2 -G8.
 // NEW MEASURED THIS ROUND (one spelling, and it corrects round 630's mechanism): a FUNCTION-SCOPE 's32 *pIndex' assigned in BOTH arms (one pseudo, two defs, address taken by pointer decay so cc1 cannot fold it away) measures 87.64% / 580 bytes / 145 insns - BYTE-IDENTICAL to round 630's per-arm BLOCK-scope pointers, and the emitted arms still read 'lui v1,%hi / lw v1' with NO la, so cc1 folds pIndex[0] back to the bare symbolic mem either way. So round 630's reading ('the two arms' pointer objects differ, so the post-RA .jump2 tail merge no longer fires') is wrong about the cause: the arms never get the la at all, and the 4-instruction (16-byte) loss is the arms each keeping their own prims chain because the pointer def moved the chain boundary, not a merge failure from pointer identity.
 // Wall restated with both halves measured: retail's arms have BOTH the la ('lui a2 / addiu a2 / lw v0,0(a2)' then a reload 'lw v1,0(a2)') AND a firing tail merge (its two arms are instruction-identical, a2/a0/a1 in both), and every reachable la form in this cc1 (taking the address by & in four arm stores 87.81 / 620 / 155, or a volatile cast 87.81) mirrors the address/GraphicsWork a-registers between the arms, which truncates the merge. The bare form (90.85) has the merge but the maspsx macro pair instead of the la. Round 640's use-count mechanism stands: our tail materialises 'la s1' at 5 uses, the arms' 2 uses per block stay macro.
+// ROUND 771 re-measure: 90.85% / 596 bytes / 149 insns = retail's EXACT size, first run under the unit's gcc-2.6.0, body unchanged (the typed POLY_FT4 spelling). Residual unchanged and still one cause: retail's arms materialise &g_BattlePrimStartIndex in a2 ('lui a2,%hi / addiu a2,%lo / lw v0,0(a2)' + the reload 'lw v1,0(a2)') where this body emits the maspsx macro pair 'lui v1 / lw v1' per read (same 4 insns per arm, so the size is exact); the arm register mirror (v0/v1 in the sll/addu/sh chain) and the arm's palette-before-GraphicsWork load order follow from it. Do not re-run the pointer family, the volatile cast, statement order or -G0 (all measured below, best 90.85).
+// NEW DEAD SPELLING THIS ROUND, the third volatile form: making the SHARED declaration
+// 'extern volatile s32 g_BattlePrimStartIndex[];' (levers.md an-incomplete-array-symbol-is-what-materialises-a-scalar-symbols-address / round 500, where volatile is the load-bearing half) is 90.45% / 596 bytes / 149 insns - it does NOT materialise the arm addresses (the arms still emit 'lui v1 / lw v1' twice) and it costs the tail its 'lbu v0,0(s1)' (retail's, from the u8* cast) in favour of 'lw'. So volatile is dead in all three reachable forms here (cast of the decay 87.81 or 90.76 first-read-only, __asm__ array alias byte-identical to 90.85 round 630, shared declaration 90.45), and the note above which calls the cast 'retail's address form' stands: the materialisation is reachable, but only the cast form reaches it and it mirrors the two arms.
 /*
 void func_8009093C(s32 arg0) {
     s32 index;
@@ -792,6 +798,8 @@ void func_8009093C(s32 arg0) {
     g_BattleGraphicsWork->pPacketPrims[0x668] = g_BattlePrimStartIndex[0];
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8009093C);
+
+
 
 
 
