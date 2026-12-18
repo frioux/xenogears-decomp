@@ -284,6 +284,7 @@ extern s16 g_WorldMapPathFrame;
 extern s32 g_WorldMapScrollX;
 extern s32 g_WorldMapScrollZ;
 extern u16 D_8009BD42;
+extern u16 D_8009BD42Words[] __asm__("D_8009BD42");
 extern u16 D_8009BD4A;
 extern void WorldMapBuildPathFrame(s16 *pOut, s32 *pSrc, s32 nHeight, u16 *pAngles);
 extern void WorldMapApproachViewRotation(WorldMapActor *pActor, void *pScratch);
@@ -1099,7 +1100,7 @@ s32 func_80083A00(s32 arg0) {
     shake = rand() % (pActor->unk7C >> 12);
     shake -= pActor->unk7C >> 13;
     *(s16 *)(pScratch + 0xA2) = shake;
-    D_8009BD42 += shake;
+    D_8009BD42Words[0] += shake;
     D_8009BD4A += *(u16 *)(pScratch + 0xA2);
     return 1;
 }
