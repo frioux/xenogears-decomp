@@ -1640,6 +1640,7 @@ void MenuSetCellGridPanelState(u_char mode) {
 //  copy-back) = 87.00 / 272 / 68, and the out buffer declared at ROW-BLOCK scope instead of function
 //  scope = 87.03 / 272 / 68. So neither the rtx's base nor its scope moves the allocator: sp+40 still
 //  takes a callee-saved register, which is the whole residual (see the round-682 mechanism note).
+// ROUND 757 redo lane: un-parked, re-measured 87.03% / 272 bytes / 68 insns (retail 264 / 66); every earlier note holds, no new spelling tried (the 87.03 body is the best).
 /*
 void func_801CB184(void) {
     u8 inBuf[0x14];
@@ -1675,6 +1676,8 @@ void func_801CB184(void) {
     }
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB184);
+
+
 
 
 
@@ -2844,6 +2847,7 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBD90);
 //     MenuHandleCardSlotInput 99.89, MenuBuildSaveTitleSlotNumber 99.89) and this body
 //     scores 89.35 there against 88.73 on 2.6.0, so the preset is not the answer.
 // PARKED 89.80% (best; re-measured this lane). Retail 3028 bytes / 757 insns; this body 3012 / 753.
+// ROUND 757 redo lane: un-parked, re-measured 89.80% / 3012 bytes / 753 insns (retail 3028 / 757); unchanged. Two NEW readings from an opcode-normalised LCS diff of the two dumps (registers and immediates folded), both in the same allocator class as (5): (a) at the strcmp de-dup loop's guard retail has 'blez v0' where this body has 'beq v0,zero' - retail's C compared that u_char count as '> 0' in a shape gcc 2.6.0 did NOT fold to != 0, so the comparison is spelled differently from ours (one instruction either way, no size effect); (b) the 4 missing instructions are the same frame-address-vs-register family as func_801CB184: retail re-forms 'addiu a0,sp,80' at each call site (O501/O515/O519) and this body hoists that stack buffer's address into $s3 and 'move a0,s3's it, which is what shifts the whole callee-saved map by one ($s4/$s5 and $s7/$s8 mirrored throughout, retail's sp+152 in $s8 vs this body's $s7).
 /*
 u_char func_801CC6D8(void) {
     char otherPath[0x40];
@@ -3194,11 +3198,3 @@ u_char func_801CC6D8(void) {
     return result;
 }*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CC6D8);
-
-
-
-
-
-
-
-
