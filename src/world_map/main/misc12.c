@@ -494,6 +494,7 @@ extern s32 g_WorldMapDrawMode;
 // REDO11 - THE MERGE MECHANISM, located exactly (this is what to attack). Un-parked and re-measured: 81.12%, 7976 bytes, 1994 insns vs retail 8312 / 2067 - the note above is accurate and the park is the best body known. In our object the whole state-0x29 pre-Init group ends with `li a0,1` and a bare `j func_8008E76C+0x1a1c` into the state-0x31 group, which then runs InitSpriteGroupSprites a0=4 / RotMatrixYXZ / RotMatrixYXZ once for both arms; retail emits the two copies in full. Retail's two post-Init tails (0x8008FE90-0x8008FEDC and 0x80090168-0x800901B4) are BYTE-identical including the nop after the final `j .L800905E8`, so retail's cc1 did not cross-jump blocks our cc1 does - the merge is a compiler-behaviour difference, not a source-expression one.
 // MEASURED REDO11, one line each: spelling case 0x31's two RotMatrixYXZ first arguments as (SVECTOR *)(pScratch + 0x28) instead of (SVECTOR *)&pScratchHalf[0x50] does NOT break the cross-jump - 80.86%, 7984 bytes, 1996 insns, so gcc folds the two spellings to the same RTL and merges anyway; revert and keep the park. Do not retry base-respelling to defeat the merge; the next thing to try is making one arm's tail differ by an INSTRUCTION (a real source difference), not by a different expression of the same address.
 // OLD NOTE, still valid: the top-level switch is retail's arm order via jtbl_80070A50 - index equals the state value, 0xF60 + state*4, so 0/1->EB30, 2->EB64, 3->EE78, 4->F274, 8->F690, 0xC->F6EC, 0x10->F72C, 0x14->F8D0, 0x20->F9D8, 0x21->FA74, 0x22->FAA4, 0x24->FAC4, 0x25->FBC8, 0x26->FC5C, 0x28->FC8C, 0x29->FD7C, 0x2A->FEE0, 0x30->8FF44, 0x31->90038, 0x32->901B8, 0x34->9021C, 0x35->902BC, 0x36->90300, 0x37->90424, 0x38->90510, rest -> .L80090620. Frame .frame 72 with retail's dead 0x10 stack slot spelled as the unused local. Jump table: retail's is 45 words at +0x58 of the unit's 0xF08 rodata range, 8-aligned, so cc1's .align 3 is not the obstacle; convert it only with check_bin.sh watching for a 4-byte JTBL_LAYOUT shift.
+// BEST 81.47% (8032 bytes, 2008 insns vs retail 8312 / 2067). REDO12 advanced the park from 81.12/1994 to 81.47/2008 with ONE edit: an empty 'do { } while (0);' in the state-0x29 (turnToTarget) tail, between the three pScratchHalf[0x50..0x52] stores and the RotMatrixYXZ pair - the barrier splits part of the cross-jump merge the note below describes (lever d-crossjump-tail-merge-stops / round 677: the barrier IS the handle for the merge COUNT). The SAME barrier in the mirror arm (state 0x31, before its RotMatrixYXZ pair) measures WORSE - 80.68% / 7980 bytes / 1995 insns - so the merge survivor is 0x31's copy: keep the barrier in 0x29 only. Still short 59 insns: the remaining merges are the state-0x22/0x24 tail ('sh state,0x20' + y=0x30000 + WorldMapGetGameStatePosition + RotMatrixYXZ pair), which retail emits TWICE (16 insns) and ours once, plus the prologue callee-saved set. The next thing to try is that barrier form on the 0x24 arm's RotMatrixYXZ pair, NOT on 0x22 (idleMode is reached by three arms and shares further back).
 /*
 s32 func_8008E76C(s32 idx) {
     WorldMapPlayer *pPlayer;
@@ -1201,6 +1202,7 @@ s32 func_8008E76C(s32 idx) {
         pScratchHalf[0x50] = -(pPlayer->unk70 >> 0xC);
         pScratchHalf[0x52] = g_WorldMapViewRotationZ[0];
         pScratchHalf[0x51] = pPlayer->angle;
+        do { } while (0);
         RotMatrixYXZ((SVECTOR *)&pScratchHalf[0x50], &g_WorldMapGroups->entry[0].matrix);
         RotMatrixYXZ((SVECTOR *)&pScratchHalf[0x50], &g_WorldMapGroups->entry[1].matrix);
         goto storeScroll;
@@ -1415,6 +1417,8 @@ s32 func_8008E76C(s32 idx) {
     return nRet;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12", func_8008E76C);
+
+
 
 
 
