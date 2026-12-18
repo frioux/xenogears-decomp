@@ -176,9 +176,19 @@ extern s32 g_FieldPartyModelLoadState;
    m2c's draft is the already-measured 74.46% shape ('nResult = -1;' before the
    '&&' chain).
 */
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
-
-/* Parked body (87.57%):
+/* Parked body (87.57%):  ROUND 779 re-measured 87.57 / 148 / 37 insns.
+Retail's register picture, read off the diff: $v0 holds the RETURN value (live
+across guards 2-4, which is why their loads take $v1 and their exits need no
+instruction) and the sync test is on a COPY in $v1 ('move v1,v0; bnez v1'), with
+-1 materialised in exactly TWO slots. Round 779 scored four new shapes:
+'return nSyncStatus' on guards 2-4 80.54 / 144 / 36 (folded to 'move v0,zero');
+'nResult=call; nSyncStatus=nResult;' 80.54 (coalesced, same fold);
+'nResult=-1' inside the sync-fail branch + goto 83.51 / 160 / 40 - the ONLY
+shape so far that emits retail's 'move v1,v0' (two locals for the call result),
+but it puts nResult in $v1 and copies v1->v0 at every exit. No body gets $v0
+live AND a $v1 test copy: gcc 2.7.2 folds the known-zero call result through the
+branch, so the guard exits always materialise a value. All earlier screens
+(2.6.0, cdk, -O1, -O3, -G0, permuter 84.49) still stand.
 s32 func_80078BC8(void) {
     s32 nSyncStatus;
     s32 nResult;
@@ -206,6 +216,8 @@ done:
 }
 
 */
+INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
+
 
 extern s16 g_Unknown_800B2344;
 void FieldOrVramStripPixels(void) {
@@ -807,7 +819,22 @@ extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
 
 // Loads everything a field map needs: the palette and stream data, the frame
 // buffer it was entered from, the render contexts and the party skin data
-// PARKED 95.44% (2676 bytes / 669 insns; retail 2680 / 670) - measured, compiles.
+// PARK_LIVE: 99.36% 2680 bytes / 670 insns, retail 2680/670.
+// ROUND 779 re-measured the parked body (the header below still said 95.44 / 2676 /
+// 669 and "one instruction missing" - BOTH ARE STALE; the body now carries the
+// do{}while(0) barrier added later and compiles at retail's EXACT size and insn
+// count). The whole residual is two things, both measured this round:
+//   (a) the pRect-vs-0x140 register tie: retail keeps pRect in $s0 and the 0x140
+//       const in $s1, this body the exact mirror (li s0,0x140 / move a0,s1 ...).
+//       ~20 lines of the diff are that swap alone; nothing else in those blocks.
+//   (b) reloc ADDEND spelling only (link-identical, SECOND EXCEPTION): retail names
+//       D_800AFE4E/50/52 where we emit rect+2/4/6, D_800AFE64 for tiles+0x10,
+//       D_8005A4B0 for g_MenuGfxEnvOtBuffer0+4.
+// So this is a $s0/$s1 global-alloc lock-in on a 670-insn body, NOT a missing
+// instruction and NOT a reorg delay-slot tie: the earlier "one nop short" reading
+// came from the 95.44 body. Do not re-run the permuter for size - any retry must
+// flip which of {pRect, the 0x140 const} takes $s0, and that needs a value retail
+// keeps live through the rect blocks that this stream does not have.
 // Frame 0x78, fp+s0-s7+ra, the prologue/epilogue, every call and branch is
 // retail's, and only ONE instruction (4 bytes) is missing. Round 630 solved the
 // last two structural residuals:
@@ -1008,6 +1035,7 @@ extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
 //  - one instruction SHORT, so not linkable; that is the permuter candidate).
 // PERMUTER (4 min, -j2 on this body): base=455 best=365 = exactly that 0x300
 // candidate. Rejected for the missing instruction, so do not re-run it here.
+// func_800799D4 park
 /*
 void func_800799D4(void) {
     RECT rect;
@@ -1261,6 +1289,8 @@ void func_800799D4(void) {
     g_FieldPendingRequestCount = 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_800799D4);
+
+
 
 
 
