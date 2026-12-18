@@ -1435,6 +1435,13 @@ void BattleInitSpriteBuffers(void) {
 // PARK 87.73% (round 750 re-measure of the un-parked body: 948 bytes / 237 insns against retail's 940 / 235, whole first output read, no compile errors) - the round-729 note is NOT stale. No new best this round, two closing measurements:
 // (1) PROBE (cc1_probe.sh, two snippets, no diffs spent): gcc 2.7.2 here NEVER elides the signed-division sign correction, not even when the dividend is in the same block as the clamp that proves it non-negative ('n = BattleVectorLength2D(0); if (n < 0x10) n = 0; ... n / 7' -> 'mult / sra n,31 / mfhi / addu / sra 2 / subu' with no call in between), nor after a mask (round 733). So retail's preheader holds an UNCORRECTED signed /7 quotient ('mult / mfhi / addu / sra 2', no 'subu') that no spelling of 'len2 / 7' in this cc1 produces - the doubled correction is not removable by rewriting the division. Retail's split therefore means the preheader value and the loop's 'subu' are two source constructs this compiler does not make from one division; closed, do not re-measure.
 // (2) The ONLY remaining size delta is that preheader pair; everything else in the diff is register naming (pA in s7 here vs s6 retail, and the whole callee-saved set rotated one slot because retail holds the second induction register separately) plus the sched2 interleave of the two 'norm.vx/norm.vz' mults. The +2 giv anchor (retail 'addiu s1,s7,2', this body 'move s3,s1' from base+0) still needs the y..vy member struct inside BattleSpriteSlot, which means editing the matched BattleInitSpriteBuffers/func_8007D918 field names - a unit-wide edit this lane may not make (round 733 e).
+// PARK 87.73% (round 765 re-measure, whole first output read, no compile errors): 948 bytes / 237 insns against
+// retail's 940 / 235 - the note above is NOT stale, no new best. THE +2 GIV IS NOT THE SIZE DELTA, so the
+// member-struct split is not worth the matched-C edit it costs: retail's second induction register is not even
+// missing from this body (its preheader 'move s3,s1' anchors at base+0, retail's 'addiu s1,s7,2' at base+2), and
+// re-anchoring it renames registers only - the 2 missing insns are the preheader /7 sign-correction pair, which
+// round 750's probe closed for every spelling of the division. So the split cannot reach 940 / 235, and the
+// 99%-relocation rescue does not apply either (the residual is the byte count, not an operand).
 /*
 void func_8007DC74(VECTOR *pA, VECTOR *pB) {
     VECTOR vec;
@@ -1520,3 +1527,5 @@ void func_8007DC74(VECTOR *pA, VECTOR *pB) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007DC74);
+
+
