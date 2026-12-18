@@ -269,23 +269,24 @@ s32 BattleSetFlag10000IfAllSlotBitsSet(void) {
      acquires a register base, and that base is what costs the four `addiu`.
    So the 184-byte body with retail's store positions does not exist: the cluster and
    retail's two-insn symbol loads are mutually exclusive. Best stays the body below,
-   with retail's five distinct value registers ($a2,$a1,$a0,$v1,$t0). */
-//    ROUND 717 (redo lane) un-parked and re-measured 86.96 / 184 / 46, three more
-//    negatives: hoisting all four u8 globals into u32 locals, then the five field
-//    assignments, is 73.13 / 168 / 42 (the hoist deletes the loads that sit between the
-//    stores, so cse drops four of the five as redundant); hoisting only
-//    g_BattleDifficultyLevel, as a u8 this time, is 84.35 / 180 / 45 - the four stores do
-//    land in retail's cluster, but with no load left between sw v1 and sw t0 cse deletes
-//    sw v1; and -fschedule-insns (pre-RA scheduler on top of -O2) is 86.96, the same
-//    schedule. So retail's cluster needs a memory load between every adjacent pair of
-//    stores, and with 2-insn symbol loads sched2 spends those gaps on the stores instead.
+   with retail's five distinct value registers ($a2,$a1,$a0,$v1,$t0).
+   ROUND 717, three more negatives: hoisting all four u8 globals into u32 locals, then
+   the five field assignments, is 73.13 / 168 / 42 (the hoist deletes the loads that sit
+   between the stores, so cse drops four of the five as redundant); hoisting only
+   g_BattleDifficultyLevel, as a u8, is 84.35 / 180 / 45 (the stores land in retail's
+   cluster but sw v1 is deleted); -fschedule-insns (pre-RA scheduler on top of -O2) is
+   86.96, the same schedule. The `sw a2/sw a1/sw a0` cluster needs a memory load between
+   every adjacent pair of stores, and with 2-insn symbol loads sched2 spends those gaps on
+   the stores instead.
+   ROUND 745 (redo lane) un-parked and re-measured 86.96 / 184 / 46 - the identical diff
+   (sw a2/sw a1/sw a0 one chain step early, sw v1 and sw t0 in place) - and re-measured
+   the m2c draft fresh at 62.39 / 176 / 44, so this body stays the best. Two spellings
+   this round confirms are NOT the handle: the -fno-schedule-insns2 RTL keeps all five
+   adjacent stores at the same 184 bytes (73.78%), so gcc does not delete them there and
+   the cluster is pure sched2 placement; and the chain values must be five distinct
+   pseudos, so any raw-mask `u32*` spelling collapses to one register rather than moving
+   the stores. Best remains the body below. */
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088A40);
-// ROUND 7xx (redo lane) re-measured the parked body at 86.96 / 184 / 46, retail's exact
-// size, and re-measured the m2c draft spelling fresh: 62.39 / 176 / 44 (it collapses the
-// chain into one register and drops a store), so the bitfield body below stays the best.
-// No new lever applies - levers.md already carries this function as the eleven-probe
-// dead-store cluster wall (rounds 492/639/660/676/697/717), and its store position is the
-// one residual: retail's four dead stores sit together after the last chain `and`.
 /*
 void func_80088A40(void) {
     BattleOptionBits* pFlags;
