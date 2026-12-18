@@ -154,6 +154,13 @@ extern void* g_GfxCurWorkBufferEnd;
 // vertex (x0,v0,x1,v1,x2,v2,x3,v3) instead of retail's emitted order (x0,v0,v1,x1,x2,x3,v2,v3)
 // - byte-identical in size, instruction count and score, so the store order really is sched2's
 // output and not a source input. Nothing else new; the wall stands as round 732 named it.
+// Round 765 re-measured this body live: 91.88% / 552 bytes / 138 insns, unchanged. ONE new spelling
+// for the sum's pseudo identity, the CHAINED store `pPrim->x0 = x0 = x0 + x;` with x1/x2/x3 read off
+// the updated x0 (`pPrim->x1 = x0 + w;` ...): 86.46% / 552 bytes / 138 insns - exactly round 683's
+// `x0 += x` number, because the same thing happens one step later: x0's new allocno takes $s5, v keeps
+// $s3, and texPageId is pushed off $s5 onto $s4, so the x group gains retail's in-place `addu s3,s3,t0`
+// and loses texPageId's register instead. So the in-place sum is a REGISTER TRADE, not a net gain, on
+// every spelling tried (683, 692, 765). The park is quotient-closed as round 732 read it.
 /*
 void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* ot) {
     MenuResourceDirentTextureMetadata* pDirent;
@@ -233,6 +240,8 @@ void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* 
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_b", func_80026BA4);
+
+
 
 
 
