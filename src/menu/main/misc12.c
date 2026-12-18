@@ -224,6 +224,15 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E6CFC);
    late pair does not transfer to a body with two digit loops. That closes the twin route: the pair
    has now been measured at all three source positions (statement 88.75, inline argument 82.95,
    embedded assignment 78.44) and no loop-level statement can move it past the LHS address.
+   Round 772 (this tree): un-parked, re-measured 88.75 / 608 / 152, then read the unit's own cc1
+   allocator dumps (-da -dl -dg on build/src/menu/main/misc12.c.i with tools/gcc-2.6.0-psx/cc1
+   -O2 -G8). The CALLEE-SAVED HAND-OUT IS EXACTLY RETAIL'S and this is now proof, not a guess:
+   -dg dispositions give s0 = i (pseudo 76, 20 refs/115), s1 = the slot offset (110, 8/43),
+   s2 = the masked index (104, 8/52), s3 = n (77, 7/59), s4 = index (71, QI 3/60), s5 = pEntry
+   (73, 3/62) against retail's s0=i s1=slot s2=masked s3=n s4=index s5=pEntry. So the residual is
+   NOT an allocator-priority question and no spelling that leaves the insn stream alone reaches it;
+   the ten differing instructions are the commutatiser's operand order plus the base load taking
+   $a0 instead of $a2, which follows from the prim-base statement preceding the counter address.
 void func_801E6CFC(u8 index, u8* pEntry) {
     u8* pPrims;
     s32 primOffset;
@@ -575,6 +584,19 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E78C8);
 // 223); the rect x expression must stay index * 4 + 0x140 - (index / 0x10) * 0x40;
 // the preset is not the cause (2.7.2 80.35, 2.7.2-cdk 79.11); one uv-style local
 // shared by the loop and all six switch arms rotates the whole plan (78.99 / 936).
+// Round 772 (this tree): un-parked, re-measured 91.06% / 904 / 226 again, then read the unit's own
+// cc1 allocator dumps (-da -dl -dg on build/src/menu/main/misc12.c.i with tools/gcc-2.6.0-psx/cc1
+// -O2 -G8). The hand-out is ONE allocno out of place, not a whole-plan rotation: -dg dispositions
+// give s0 = the RECT pointer (pseudo 73, block-local in the entry block, plus 78 = the texture
+// rect, 15 refs/89), s1 = index (71, 30/173), s2 = i (79, 9/54), s3 = the 0x80 stride (363, 7/31),
+// s4 = pClut (77, 7/51), s5 = chunk (128, 4/51), s6 = shouldClear (80, QI 5/105), s7 = pTextureY
+// (76, 5/118); retail is the same list with pClut SECOND (s1) and index/i/stride each one lower.
+// Retail reuses s0 for pTextureRect -> pClutRect -> uv and s1 for pClut -> uvBase, which this body
+// already reproduces (78 and 73 both land in $s0), so the only value that has to move is pClut and
+// the -dg position list is 116 324 74 330 71 78 79 363 319 [77] 84 341 82 128 80 72 76 75 - i.e.
+// it is 10th of 18 and must overtake index (30 refs / 173 insns = 0.694) at its own fixed 51-insn
+// range, which needs ~16 references (7 gives 0.269) against a stream of three uses. Quotient-closed,
+// not spelling-closed: park, do not re-open on a source-shape hunch.
 
 /*
 void func_801E78C8(s32 index) {
