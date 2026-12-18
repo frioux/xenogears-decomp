@@ -874,6 +874,12 @@ extern FieldTextBox g_FieldTextBoxPortrait[] __asm__("g_FieldTextBoxes");
 // four instructions, which needs the sum pseudo to DIE at every statement rather than to be re-spelled. That is why 14 source aliases compiled to 8 re-forms: an alias moves the
 // ANCHOR, never the sum's lifetime. Anchor census (this body vs retail): +0xAC 5 vs 10, +0x1EC 0 vs 4, +0x2B4 0 vs 1 - so 10 of retail's 15 anchor re-forms (20 of its instructions)
 // are bought purely by losing the sum, and the body's 32-instruction deficit is that plus the per-statement addiu/addu. Everything else in the note below stands unchanged.
+// ROUND 773 (re-do lane): un-parked and re-measured LIVE at 80.32 / 1824 bytes / 456 insns against retail 1952 / 488 - unchanged, still the best known. No new body from m2c_draft.sh: the draft spells the SAME single-live-anchor form (temp_s1 = temp_s0 + &g_FieldTextBoxes->_pad[0x4A], then +delta per statement) that this park already uses.
+// NEW CENSUS this round, from an aligned instruction diff of retail's .s against this body's cc1 .s - where the 32 missing instructions are:
+//  (1) ten re-forms of the +0xAC anchor in retail, 2 insns each (lui %hi + addiu %lo) = 20 of the 32. This body emits ONE 'la $18,g_FieldTextBoxes+172' and keeps it live across the whole function, so every block base is a single addu/addiu off it. Anchor addends: retail +0xAC x10, +0x1EC x4, +0x2B4 x1; this body +0xAC x5.
+//  (2) retail's +0x1EC (0xAC+0x140, borders sprites[0] base) and +0x2B4 (0xAC+0x208, the sprite-copy destination) are the same anchor with the constant folded in, and its sb/sh sprite-field stores are the at-form (lui at, addu at,at,stride, store) - this body emits those too, in the same shape.
+//  (3) the count difference that explains WHY retail loses the anchor: retail's live set is ONE value bigger than this body's. Retail spills sprite2Offset to frame slot 0x28 (lw / addiu 0x14 / sw every iteration) where this body holds it in $s6, and retail keeps a second rect walker for the height (s7 = &borderRects[0].h, formed before the loop as 'addiu s7,s2,-0x62' off the live arrow-symbol register) which this body does not have at all - frame 0x70 against this body's 0x68 is exactly those two words. With one spare callee-saved register the anchor wins it and is never rematerialised; retail has none, so reload rematerialises it.
+// Settled and not to be redone: presets (2.6.0 66.33, -G0 63.05, 2.7.2-cdk and -O3 do not compile this unit), the permuter (PERMUTER_NONE, 839 iterations, round 640), every alias/member/walker spelling listed above. Next round's two options: (a) buy the anchor's register away by introducing exactly retail's missing live value - a height walker formed BEFORE the borders loop and used for both 'rect.h' and the sprite h store - which round 716 measured only as part of a three-way rect mixture (73.93), never alone; (b) read the allocno priorities for the anchor and the stride out of cc1 -dl instead of re-spelling addresses.
 /*
 void FieldTextBoxInitializePrimitives(int index) {
     RECT rect;
@@ -983,6 +989,8 @@ void FieldTextBoxInitializePrimitives(int index) {
     *(POLY_FT4*)((u_char*)&g_FieldTextBoxPortrait[index] + 0xAC + 0x3C0) = *(POLY_FT4*)((u_char*)&g_FieldTextBoxPortrait[index] + 0xAC + 0x398);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitializePrimitives);
+
+
 
 
 
