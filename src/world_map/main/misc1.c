@@ -2047,6 +2047,27 @@ extern SVECTOR D_8009A340[];
 extern WorldMapTilePos D_8009B6F4[0x20];
 extern s32 g_WorldMapFadeLevel;
 
+// ROUND 761: 91.48% / 1248 bytes (retail's exact size) / 311 insns against retail's 310, from
+// 90.31 / 1236 / 308. Two changes, both new measurements:
+// (a) TWO 2-APART TILE-POSITION POINTERS ARE REACHABLE from C, and they are the missing 2 insns:
+//     `u16* pPosX = &D_8009B6F4[0].x; u16* pPosY = &D_8009B6F4[0].y;` with `pPosX += 2; pPosY += 2;`
+//     in the loop tail emits retail's `addiu t3,t3,4 / addiu t4,t4,4` (the `+= 2` is 2 u16 = 4
+//     bytes, so it reads as one element of the {x,y} table). 90.31 -> 91.16, 308 -> 310 insns.
+// (b) THE TILE-POSITION/FLAGS BLOCK COMES *AFTER* THE TILE-TABLE addPrim IN RETAIL: moving
+//     `addPrim(ot, &g_WorldMapOverlayDrawTpage)` above the nTileFlags load and the pTile base takes
+//     the byte count to retail's exact 1248 and the percentage to 91.48 (311 insns - the extra one
+//     is the tpage address, below). Dropping the DR_TPAGE* local for the symbol in the macro is
+//     byte-identical, so the local is gone.
+// RESIDUAL now: the tpage ADDRESS costs us 4 insns where retail spends 2. Retail keeps `a1 =
+// &g_WorldMapOverlayDrawTpage` in a register and uses it for the tag load, the tag store AND the
+// `(u32)p & 0xFFFFFF` term (`and a1,a1,a3`); we emit `lui %hi; lw`, then the bare symbol store
+// macro (`lui $at; sw`) and a fresh `lui/addiu` for the value - 6 insns. Re-measured dead this
+// round: the DR_TPAGE* local (byte-identical), so gcc 2.7.2 folds a constant-address store to the
+// symbol macro whatever the spelling. The 4 insns are paid back by 3 mask-constant copies that
+// retail keeps and we do not, hence only one insn net.
+// PRESET SCREEN this round: gcc-2.7.2-cdk-psx COMPILE-FAILS on this body, gcc-2.6.0-psx scores
+// 90.5 (below 91.48), so the unit's XenoWorldMap flags are right.
+// Everything below is the older map of the same body; items 1 and 5 are now answered.
 // ROUND 757: 90.31% (1236 bytes against retail's 1248, 308 vs 310 insns) - up from 82.80, and the
 // body is now SEMANTICALLY correct where every earlier park read the wrong fields.
 // SEMANTIC FIX: the three pinned tiles read three (x,z) pairs in g_GameState, and the old park had
