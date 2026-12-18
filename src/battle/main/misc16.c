@@ -1040,6 +1040,16 @@ void BattleBuildTileRow3Prims(u8 arg0, s32 arg1, s32 arg2, s32 arg3, BattleRowSi
 //    pseudos (`andi s6,t0,0xffff` / `move a1,s6`) where retail masks in place after each
 //    value's last raw store; retail can therefore hide the masks in load-delay slots and
 //    the whole hand-out rotates from that one extra live value.
+// ROUND 754 (redo lane): un-parked and re-measured: unchanged 70.89% / 536 bytes / 134 insns
+//   against retail 528 / 132. NEW DATUM (measured worse, do not retry): splitting the four
+//   call arguments into explicit SImode locals assigned after the store block (`s32 cx = x;`
+//   etc. before the first call, so the narrowing could be placed late) gives NINE
+//   callee-saved registers: 67.67% / 552 bytes / 138 insns, 64-byte frame.
+//   NEW DATUM (byte-identical, do not retry): writing the bottom sum as an embedded
+//   assignment in its first store (`->y2 = bottom = y + h;`) is the same object as the
+//   plain statement - cc1 hoists the sum into the entry block either way, so statement
+//   position cannot move it. That closes the last spelling axis for residual (a).
+//   Verdict: unchanged; the two residuals are the ones the notes below name.
 /*
 void func_8008F6E4(s32 arg0, u16 arg1, u16 arg2, u16 arg3, u16 arg4) {
     BattleSlotGraphics *p;
@@ -1077,6 +1087,8 @@ void func_8008F6E4(s32 arg0, u16 arg1, u16 arg2, u16 arg3, u16 arg4) {
     g_BattleDisplayState->primFlags[index] = 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008F6E4);
+
+
 
 
 
