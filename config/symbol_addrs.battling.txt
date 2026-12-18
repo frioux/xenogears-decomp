@@ -235,7 +235,7 @@ BattleSetTextColor = 0x8007EE08;
 func_8007EE68 = 0x8007EE68;
 func_8007EEE8 = 0x8007EEE8;
 BattleInitSpriteRectTable = 0x8007EFB4;
-func_8007F05C = 0x8007F05C;
+BattleDrawEntrySpriteQuad = 0x8007F05C;
 func_8007F258 = 0x8007F258;
 BattleClearTextSpriteEntries = 0x8007F834;
 

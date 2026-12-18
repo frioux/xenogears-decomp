@@ -998,7 +998,7 @@ void BattleInitSpriteRectTable(void) {
     }
 }
 
-void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
+void BattleDrawEntrySpriteQuad(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
     BattleSprite* pSprite;
     s32 grow;
     s32 xRight;
@@ -1095,7 +1095,7 @@ extern s32 g_BattleSlot1TextColor;
 extern s32 g_BattleCursor0StepReadback[] __asm__("g_BattleCursor0Step");
 extern s32 g_BattleCursor1StepReadback[] __asm__("g_BattleCursor1Step");
 
-void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade);
+void BattleDrawEntrySpriteQuad(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade);
 s32 BattleTestSlotBit(s32 slot);
 
 /*
@@ -1376,7 +1376,7 @@ void func_8007F258(void) {
     sign = g_BattleCursor0Step >= 0;
     g_BattlePrevCursorIndex0 = g_BattleCursorIndex0;
     g_BattlePrevCursorIndex1 = g_BattleCursorIndex1;
-    func_8007F05C(g_BattleCursorIndex0, pPkt++, 0, offset, shade);
+    BattleDrawEntrySpriteQuad(g_BattleCursorIndex0, pPkt++, 0, offset, shade);
     if ((g_BattleSlotConfirmFlags & 1) == 0) {
         step = g_BattleCursor0Step;
         mag = step;
@@ -1384,9 +1384,9 @@ void func_8007F258(void) {
             mag = -mag;
         }
         shade = (mag << 6) / 0x24;
-        func_8007F05C(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta0, pPkt++, 0, g_BattleCursorArrowOffsets[sign].xOffset + step, shade);
-        func_8007F05C(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta1, pPkt++, 0, -0x24, 0);
-        func_8007F05C(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta2, pPkt++, 0, 0x24, 0);
+        BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta0, pPkt++, 0, g_BattleCursorArrowOffsets[sign].xOffset + step, shade);
+        BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta1, pPkt++, 0, -0x24, 0);
+        BattleDrawEntrySpriteQuad(g_BattleCursorIndex0 + g_BattleCursorArrowOffsets[sign].indexDelta2, pPkt++, 0, 0x24, 0);
     }
 
     offset = g_BattleCursor1Offset;
@@ -1396,7 +1396,7 @@ void func_8007F258(void) {
     }
     shade = ((range - step) << 6) / 0x24;
     sign = g_BattleCursor1Step >= 0;
-    func_8007F05C(g_BattleCursorIndex1, pPkt++, 1, offset, shade);
+    BattleDrawEntrySpriteQuad(g_BattleCursorIndex1, pPkt++, 1, offset, shade);
     if ((g_BattleSlotConfirmFlags & 2) == 0) {
         step = g_BattleCursor1Step;
         mag = step;
@@ -1404,9 +1404,9 @@ void func_8007F258(void) {
             mag = -mag;
         }
         shade = (mag << 6) / 0x24;
-        func_8007F05C(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[sign].indexDelta0, pPkt++, 1, g_BattleCursorArrowOffsets[sign].xOffset + step, shade);
-        func_8007F05C(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[sign].indexDelta1, pPkt++, 1, -0x24, 0);
-        func_8007F05C(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[sign].indexDelta2, pPkt, 1, 0x24, 0);
+        BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[sign].indexDelta0, pPkt++, 1, g_BattleCursorArrowOffsets[sign].xOffset + step, shade);
+        BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[sign].indexDelta1, pPkt++, 1, -0x24, 0);
+        BattleDrawEntrySpriteQuad(g_BattleCursorIndex1 + g_BattleCursorArrowOffsets[sign].indexDelta2, pPkt, 1, 0x24, 0);
     }
 
     BattleSetTextCursor(0xA0, 0x78);
