@@ -999,9 +999,11 @@ typedef struct {
 } FieldVector3; // Size: 0x10
 
 // The default spawn orientation the loader copies onto the stack for the actors
-// it creates (misc3's only .rodata item). Commented out while FieldLoad is a
-// stub, because the stub's own .s supplies those 0x10 bytes; an unpark restores it.
-// const FieldVector3 D_8006FAF4 = {0, -100, 2000, 0};
+// it creates (misc3's only .rodata item). Only declared while FieldLoad is a stub,
+// because the stub's own .s supplies those 0x10 bytes; converting FieldLoad has to
+// replace this line with `const FieldVector3 D_8006FAF4 = {0, -100, 2000, 0};`
+// or the object loses the 0x10 bytes.
+extern const FieldVector3 D_8006FAF4;
 
 // The 0x100-byte block the loader copies into the sprite placement table
 typedef struct {
@@ -1424,6 +1426,25 @@ extern s32 D_800AFC4C;
 // caps this body below objdiff 100 by construction.
 // The .rodata const has to be commented out while FieldLoad is a stub (see above),
 // so restoring it is the first step of any unpark.
+// ROUND 751 (REPAIR lane, two spellings measured): the parked body did not compile
+// un-parked because D_8006FAF4 was undefined - its const had been commented out
+// (the stub's .s owns those 0x10 bytes). It is now DECLARED at file scope as
+// extern const FieldVector3 D_8006FAF4, which compiles in both states; a conversion
+// must still replace that line with the definition. Re-measured with the
+// declaration: 84.63% / 3476 bytes / 869 insns / 840 differing lines, i.e. the
+// round-729 body and number are current, not stale.
+// MEASURED THIS ROUND, on the walkmesh header (the 3-short region of the round-700
+// table) - both are WORSE at the link gate, do not redo them:
+//  - struct-pointer spelling (pWalk->triCount, pWalk->pMaterialFlags,
+//    pWalk->pTriangles[i], pWalk->pVertices[i], with the separate globals kept in the
+//    D_800AFD10 line): 85.27% / 3452 / 863. Best fuzzy score and best differing-line
+//    count (836) this function has had, but EIGHT instructions short: gcc hoists both
+//    pWalk->pFile loads out of the triangle loop, where retail reloads
+//    lw v1,-0xC(a2) (a2 = &pWalk->pTriangles[0]) once per store.
+//  - the same with u32** pTri/pVert destination-pointer locals, to make the stores
+//    untrackable and force that reload: 84.13% / 3460 / 865 - only 2 of the 8 come
+//    back. The pFile reload is not reachable by either spelling this round; the
+//    869-instruction baseline stays parked because instruction count is the gate.
 /*
 void FieldLoad(void) {
     FieldActor* pActor;
@@ -1687,16 +1708,3 @@ void FieldLoad(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc3", FieldLoad);
-
-
-
-
-
-
-
-
-
-
-
-
-
