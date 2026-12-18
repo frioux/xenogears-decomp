@@ -436,7 +436,7 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001D53C);
 //    six still land 8 apart, so on this body volatile is NOT the 4-apart switch
 //    that round 539 found on the sibling func_8001D53C.
 //    STRUCT-LOCAL PROBE DONE (round 686): a 6-word struct local (pFrames,
-//    defaultMode, color, texX4, texX8, texX as u8*/u32/u32/s32/s32/s32) does land
+//    defaultMode, color, texX4, texX8, texX as u8-ptr/int/u32/s32/s32/s32) does land
 //    retail's offsets - pFrames at 0x28, the rest 0x2C..0x3C, vars 88 -> 72, frame
 //    0x98 -> 0x88 - but it scores WORSE: 77.09% / 1688 bytes / 422 insns (measured
 //    twice, 77.03 with the struct declared first and 77.09 with it after tex/rect).
@@ -480,7 +480,33 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001D53C);
 // 0x48, and pAnimPackage is a 0x28 vars spill here against retail's frame+8 home slot. Rounds
 // 665/686/705/725/737 above list the measured dead ends (volatile, struct local, address-taken
 // probe, by-value pass, cdk); the index form was the one combination they did not test.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001DAE8);
+// Round 765: re-measured LIVE before parking: 87.97% / 1628 bytes / 407 insns (retail 1632 /
+//   408), frame 0x90 vars= 80. The old "Best attempt: 80.81%" line further up this file is STALE and
+//   belongs to the pre-round-753 body; the round-753 wins are real and reproduce (do not chase 80.81).
+//   FRAME QUESTION CLOSED this round with a 3-line probe, and the answer inverts the note above: the
+//   frame, byte count and insn count all become retail EXACTLY (0x78 / 1632 / 408) when EIGHT values are
+//   addressable-but-not-volatile - the seven scratch values (pFrames, defaultMode, color, texX4, texX8,
+//   texX, count) AND the pAnimPackage parameter:
+//       if (0) { (void)&pFrames; (void)&defaultMode; (void)&color; (void)&texX4;
+//                (void)&texX8; (void)&texX; (void)&count; (void)&pAnimPackage; }
+//   Measured in three steps, each from the round-753 indexed body:
+//   - the seven alone: frame 0x80, vars 64 (retail 56 plus one 8-byte slot, pAnimPackage still a vars
+//     spill), 82.00% / 1636 bytes / 409 insns. This reproduces retail 4-apart declared objects, so the
+//     slot-KIND mechanism of rounds 725/737 is CONFIRMED and the struct-local/volatile probes are dead:
+//     eight addressable scalars is the right shape.
+//   - adding (void)&pAnimPackage: frame 0x78, vars 56, args 24, saved 40 - RETAIL'S FRAME - because an
+//     addressable pointer parameter gets the o32 home slot at frame+8 with NO vars slot. This is the
+//     piece round 705 missed: their pp local was an extra pseudo and cost exactly the slot that probe
+//     was chasing. Result 80.41% / 1632 bytes / 408 insns / 128 differing lines, all code, no offsets.
+//   - that body's dominant residual is named and is NOT the frame: retail re-reads the parameter from its
+//     home slot in EVERY block, including the entry block, where retail does sw a2,128(sp) and then
+//     immediately lw t1,128(sp); the probe body stores the home slot but keeps reading through $a2
+//     (lw v0,0(a2), lw t0,12(a2), lhu v0,8(a2)). That is the whole 87.97 vs 80.41 gap on the fuzzy number
+//     while the bytes agree, so the next lever is a spelling that loads the parameter per BLOCK from
+//     memory but not per USE; the round-705 pp local also reloads per block but costs a vars slot, so
+//     what is wanted is an address-taken parameter that gcc does not also cache in a register.
+//   The 87.97 body is parked rather than the 80.41 probe because a dead if(0) is a measurement, not
+//   source; reproduce the probe from the eight (void)& lines above, it is two minutes of work.
 /*
 void func_8001DAE8(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage* pAnimPackage) {
     SpriteFrameData* pFrameData;
@@ -648,8 +674,10 @@ void func_8001DAE8(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage* pA
         pSpriteData->field_0x40 = (pSpriteData->field_0x40 & ~0xFC) | ((i & 0x3F) << 2);
         GfxQueueImageTransfer(0, tex.x, tex.y, pBlock[4], pBlock[5]);
     }
-}
-*/
+}*/
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001DAE8);
+
+
 
 
 
