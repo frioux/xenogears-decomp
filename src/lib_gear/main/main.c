@@ -3375,6 +3375,11 @@ s16 LibGearInterpolateFallClamped(s16 a, s16 b, s16 c) {
 // can only PIN the chain where it already is, so it cannot produce retail's guard-first order.
 // Not attempted further (function is at 86%, far below the 99% permuter gate); re-parked.
 // ROUND 757 (redo lane): un-parked the round-680 body, read the whole first diff, re-measured LIVE at 86.40% / 2136 bytes / 534 insns = retail's EXACT size, 310 differing instruction lines - the note above is still current, not stale. No new shape attempted (the lane spent its budget closing func_801E1258's loop 1; see that function's ROUND 757 note for the one lever that worked there: a SINGLE shared 's32 x2 = x * 2;' local consumed by both address chains, which stops cc1 reassociating x*2 away and lets it fill the load-delay slot). That is the first thing to try on this body's two copy loops (.L801E0EEC / .L801E1098): retail keeps 'sll t3,s3,0x10' (w<<16) live ACROSS the pattern-fill loop and hands the two (s16) narrow copies t5/t4 out of the same 3-way rotation this note calls unreachable, i.e. the same 'one pseudo needed by two chains' shape. Everything else in the round-739 note stands: the residual is the caller-saved hand-out of the two copy loops and the two pattern-fill loops, a multiset-identical rotation at retail's exact byte count, and the unit's 2.6.0 XenoLibraryDiv preset is right (2.7.2 breaks already-matched neighbours).
+// ROUND 769 (park lane): un-parked, read the whole first diff, re-measured LIVE at 86.40% / 2136 bytes / 534 insns = retail's EXACT size, 310 differing instruction lines. The round-680/739 body below is still the best this unit has and every note above stands.
+// Two shapes measured this round, neither a new best:
+// 1. a shared narrow loop bound ('s16 cols; cols = w;' consumed by BOTH the inner test and 'row * cols' in the two case-4/5 copy loops - the round-757 'one pseudo needed by two chains' lever from func_801E1258) is BYTE-IDENTICAL to the parked body (86.40 / 2136 / 534 / 310): cc1 folds '(s16)w' back into both chains, so the in-loop 'sll/sra' re-form is not a sharing problem. (Round 718 shape 2 measured the same fold on the pattern-fill arms, where it cost 2 insns.)
+// 2. splitting the flat-fill colour into its own 'u16 fillColour' local (retail keeps the packed value in $a0 in both FLAT-fill arms and in $s1 only in the case-4/5 PATTERN arms, which reads as two source variables) is WORSE: 86.36 / 2136 / 534 / 314 lines - the extra pseudo loses the a0 hand-out instead of winning it.
+// WHY THIS IS A WALL, stated precisely: retail's frame is 0x108 and holds FOUR word homes (width 0x78, height 0x80, pRows 0x30, pInterpolate 0x88). The frame size is emitted bytes ('addiu sp,sp,-264'), so a match REQUIRES the 0x108 frame, i.e. requires the SImode width/height pseudos that only appear when the clamps test the WIDE parameter ('if ((s16)argWidth == 0)', round 680 shape 1) - and that same shape widens the narrow copies to 'lw home' + 'move' (2168 / 542). Every shape that keeps retail's 'lhu' narrow copies reads them straight from the CALLER's arg slot and leaves the frame 16 bytes short (0xF8 against 0x108). So the frame and a 534-instruction body are mutually exclusive from source under cc1 2.6.0; this is below the permuter's 99% gate and was permuted once already (round 508, found only a semantics change). Re-parked under the STOP RULE.
 /*
 Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* pRows, s16 x0, s16 y0,
                      s16 colour0, s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth, u32 argHeight,
@@ -3558,6 +3563,8 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
     return pTexture;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E0A00);
+
+
 
 
 
