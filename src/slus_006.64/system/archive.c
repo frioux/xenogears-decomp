@@ -1593,6 +1593,19 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B2F0);
  * refusal is not the volatile read or the double negation, and re-spelling the body
  * does not open the permuter here: the permuter path is closed for the family, not
  * merely blocked on this body.
+ *
+ * ROUND 769 (family-leader lane, this clone) re-measured the body below LIVE:
+ * 97.47 / 736 bytes / 184 insns, the same eight differing lines in the same three
+ * rows, so the park is accurate. One new negative result, the one re-blocking tool
+ * not recorded here: the GOTO BACK EDGE on the scan loop (`i = 0; if (i < count) {
+ * scanLoop: ...; if (pCurrent->state != ARCHIVE_STREAM_FILE_NOT_LOADED) { i++;
+ * if (i < count) goto scanLoop; } }`), which removes the loop note and so the
+ * loop.c giv/hoist treatment. It is 95.59 / 732 bytes / 183 insns: the `move s2,v0`
+ * copy and the maspsx load-delay `nop` are both gone (the load coalesces into the
+ * callee-saved register, as in the round-551 two-statement row) and the whole
+ * register map mirrors - the `i` counter takes `$a1` where retail has `$a0`, the
+ * section count `$a2` where retail has `$a1`, so every downstream `slt`/`sw` operand
+ * swaps. Four bytes short, unlinkable. Rows 1 and 2 are unchanged: FAMILY CLOSED.
  */
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_8002B5D0);
