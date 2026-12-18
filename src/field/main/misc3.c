@@ -1498,6 +1498,24 @@ extern s32 D_800AFC4C;
 // block and the CLUT loop's g_FieldSpritePlacements+2/+6 loads are relocation spelling
 // only, so this body cannot print objdiff 100.00% and the gate is check_bin.
 // PARKED round 752 best 86.62% / 3492 bytes / 873 insns / 834 differing lines (retail 3484 / 871). See the ROUND 752 note above for the two spellings that landed and the named residual per region.
+// ROUND 771: un-parked, baseline re-confirmed current (86.62% / 3492 / 873 insns), then ONE
+// new lever landed: 87.00% / 3472 bytes / 868 insns / 835 differing lines. The invisible arm now
+// reads its status through one actor pointer and one value local --
+// pActor = ACTOR(i); status = pActor->status; if ((status & 0x40) == 0) { model arm }
+// else { pActor->status = status | ACTOR_STATUS_INVISIBLE; ... } with u16 status at the top of
+// the function -- because retail reuses the value it tested (ori v0,v1,0x20; sh v0,88(a0)) and the
+// pointer it tested through (a0). That takes the arm from 20 instructions to 15 (retail 18).
+// The 3 still missing are retail THREE nop load-delay fills in that arm: retail emits
+// lui v0, lw v0,0(v0), nop, addu v0,s2,v0, sh zero,80(v0) per rotation store, while our gcc hoists
+// all three address loads and interleaves them (lui v1, lw v1, ori, sh, lui v0, lw v0, addu v1...)
+// so no hazard is left and no nop is emitted. That is a scheduler difference inside one
+// 15-instruction arm, not a spelling; nothing tried moves it.
+// MEASURED DEAD this round: the model-header loop walk base spelled as the global
+// (g_FieldModelFile + ((s32*)g_FieldModelFile)[i + 1]) instead of the pModelFile local -- gcc CSEs
+// the global reads anyway, so it measures 86.61% / 868 / 849 differing lines, worse than the local.
+// The body is now 3 instructions SHORT of retail (868 vs 871) where the round-752 body was 2 LONG;
+// neither links, so this park keeps the better fuzzy score. Everything in the notes above (the
+// relocation-spelling ceiling, the s1..s5 hand-out shift, the missing s5 pair) still stands.
 /*
 void FieldLoad(void) {
     FieldActor* pActor;
@@ -1515,6 +1533,7 @@ void FieldLoad(void) {
     s32 j;
     s16* pSteps;
     u16 value;
+    u16 status;
     FieldVector3 defaultVector;
 
     defaultVector = D_8006FAF4;
@@ -1641,7 +1660,9 @@ void FieldLoad(void) {
         pActor->transformMatrix.t[2] = value;
         pActor->childMatrix.t[2] = value;
         pSpawn += 3;
-        if ((ACTOR(i)->status & 0x40) == 0) {
+        pActor = ACTOR(i);
+        status = pActor->status;
+        if ((status & 0x40) == 0) {
             j = *pSpawn;
             pModel = HeapAlloc(sizeof(FieldActorModelData), 0);
             ACTOR(i)->pModelData = pModel;
@@ -1660,7 +1681,7 @@ void FieldLoad(void) {
             }
             ModelFileTrimHeapBlock((ModelFileHeader*)pModel->pBounds);
         } else {
-            ACTOR(i)->status |= ACTOR_STATUS_INVISIBLE;
+            pActor->status = status | ACTOR_STATUS_INVISIBLE;
             ACTOR(i)->rotation.x = 0;
             ACTOR(i)->rotation.y = 0;
             ACTOR(i)->rotation.z = 0;
@@ -1759,5 +1780,7 @@ void FieldLoad(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc3", FieldLoad);
+
+
 
 
