@@ -3,6 +3,10 @@
 #include "main/game.h"
 #include "psyq/libgpu.h"
 
+// The hp, mp and fuel amounts BattleFillSlotEffectAmounts fills, in that order
+// (battle/main/misc19_r2.c): BattleBeginActorStatAnimation queues one action per
+// non-zero entry.
+#define BATTLE_EFFECT_AMOUNT_COUNT 3
 // The queue's command key: BattleClearCommandSlots clears these bytes and
 // BattleCheckCommandKeyStatusBit compares them against a command row's.
 #define BATTLE_COMMAND_KEY_LENGTH 7
@@ -25,6 +29,10 @@
 // Bytes of one command column's row text buffer: the size BattleAllocTextBuffer is asked for
 // each of the three g_BattleSlotTextBuffers.
 #define BATTLE_COMMAND_TEXT_BUFFER_SIZE 30
+// The text buffers a command column draws through, and the rows each one holds:
+// a drawn row picks its buffer with g_BattleSlotTextBuffers[row / BATTLE_TEXT_ROWS_PER_BUFFER].
+#define BATTLE_COMMAND_TEXT_BUFFER_COUNT 3
+#define BATTLE_TEXT_ROWS_PER_BUFFER 2
 // The most steps a linear move takes in one frame: BattleSetupLinearMove rolls
 // g_BattleLerpStepsPerFrame from 1 to it.
 #define BATTLE_LERP_STEPS_PER_FRAME_MAX 8
@@ -194,7 +202,7 @@ extern void BattleSetSlotRegistersFromActor(u8, u8);
 extern s32 BattleScriptScanForOpcode62(u8);
 // The three text buffers one command column renders its rows through: allocated per
 // draw, handed to func_80086028 in pairs, freed at the end.
-extern u_long *g_BattleSlotTextBuffers[3];
+extern u_long *g_BattleSlotTextBuffers[BATTLE_COMMAND_TEXT_BUFFER_COUNT];
 extern u8 g_BattleSlotConditions[];
 extern void *BattleAllocTextBuffer(s32);
 extern s32 func_80086C88(u8, s32, s32, u8, u_long **);
@@ -784,14 +792,14 @@ void BattleResetActorStatDisplay(s32 arg0) {
 }
 
 void BattleBeginActorStatAnimation(s32 arg0) {
-    s32 buf[3];
+    s32 buf[BATTLE_EFFECT_AMOUNT_COUNT];
     s32 i;
     u16 v;
     u8 *p;
 
     buf[0] = buf[1] = buf[2] = 0;
     if (BattleFillSlotEffectAmounts((u8)arg0, buf) != 0) {
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < BATTLE_EFFECT_AMOUNT_COUNT; i++) {
             if (buf[i] != 0) {
                 g_BattleCommandQueue[0x2DA] = 0;
                 BattleClearSlotCurveEntry();
@@ -951,7 +959,7 @@ s32 BattleCheckCommandKeyStatusBit(u8 arg0, u8 arg1) {
         j++;
     case 11:
         j++;
-    case 12:
+    case BATTLE_COMMAND_SLOT_COUNT - 1:
         pEntry = g_BattleCommandStatusBytes[g_BattleWorkBlock[arg1].characterId];
         if ((u16)BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].commandMask,
                                         pEntry[0xC - j]) != 0) {
@@ -1151,7 +1159,7 @@ void BattleDrawCommandSlotRows(u8 arg0, u8 arg1) {
     row = 0;
     drawn = 0;
     // a byte-offset walk of the three pointers: retail's counter steps by 4 and stops at 12
-    for (o = 0; o < 12; o += 4) {
+    for (o = 0; o < BATTLE_COMMAND_TEXT_BUFFER_COUNT * 4; o += 4) {
         *(u_long **)((u8 *)g_BattleSlotTextBuffers + o) = BattleAllocTextBuffer(BATTLE_COMMAND_TEXT_BUFFER_SIZE);
     }
     (g_BattleCommandQueue + g_BattleCommandQueue[0x2D6])[0x2CC] = arg0 + 0xFC;
@@ -1222,7 +1230,7 @@ void BattleDrawCommandSlotRows(u8 arg0, u8 arg1) {
         j++;
     case 11:
         j++;
-    case 12:
+    case BATTLE_COMMAND_SLOT_COUNT - 1:
         if ((u16)BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].commandMask,
                                         g_BattleCommandStatusBytes[g_BattleWorkBlock[arg1].characterId][0xC - j]) != 0) {
             if (*(u16 *)((g_BattleCommandQueue - -(arg1 * 0x40)) + 0x20) == 0) {
@@ -1236,7 +1244,7 @@ void BattleDrawCommandSlotRows(u8 arg0, u8 arg1) {
                 }
                 row = func_80086028(arg1, row, i,
                                     g_BattleCommandStatusBytes[g_BattleWorkBlock[arg1].characterId][0xC - j],
-                                    &g_BattleSlotTextBuffers[row / 2], 0);
+                                    &g_BattleSlotTextBuffers[row / BATTLE_TEXT_ROWS_PER_BUFFER], 0);
                 drawn = 1;
             }
         }
@@ -1248,7 +1256,7 @@ void BattleDrawCommandSlotRows(u8 arg0, u8 arg1) {
         g_BattleSpriteColumns->primStart[0xC] = g_BattlePrimStartIndex[0];
         g_BattleDisplayState[0xA8] = 1;
         BattleUpdateFrame();
-        for (o = 0; o < 12; o += 4) {
+        for (o = 0; o < BATTLE_COMMAND_TEXT_BUFFER_COUNT * 4; o += 4) {
             HeapFree(*(u_long **)((u8 *)g_BattleSlotTextBuffers + o));
         }
         return;
@@ -1282,7 +1290,7 @@ void BattleDrawCommandSlotRows(u8 arg0, u8 arg1) {
                                                 (i + 1) * 0x10 + 0x54, 0xD0 - row * 0x10);
                     row = func_80086028(arg1, row, i,
                                         g_BattleCommandStatusBytes[g_BattleWorkBlock[arg1].characterId][0x13 - j],
-                                        &g_BattleSlotTextBuffers[row / 2], 1);
+                                        &g_BattleSlotTextBuffers[row / BATTLE_TEXT_ROWS_PER_BUFFER], 1);
                 }
             }
         }
@@ -1309,7 +1317,7 @@ void BattleDrawCommandSlotRows(u8 arg0, u8 arg1) {
                                                 (i + 1) * 0x10 + 0x58, 0xD0 - row * 0x10);
                     func_80086028(arg1, row, i,
                                   g_BattleCommandStatusBytes[g_BattleWorkBlock[arg1].characterId][0x16 - j],
-                                  &g_BattleSlotTextBuffers[row / 2], 1);
+                                  &g_BattleSlotTextBuffers[row / BATTLE_TEXT_ROWS_PER_BUFFER], 1);
                 }
             }
         }
@@ -1319,7 +1327,7 @@ void BattleDrawCommandSlotRows(u8 arg0, u8 arg1) {
     g_BattleSpriteColumns->primStart[0xC] = g_BattlePrimStartIndex[0];
     g_BattleDisplayState[0xA8] = 1;
     BattleUpdateFrame();
-    for (o = 0; o < 12; o += 4) {
+    for (o = 0; o < BATTLE_COMMAND_TEXT_BUFFER_COUNT * 4; o += 4) {
         HeapFree(*(u_long **)((u8 *)g_BattleSlotTextBuffers + o));
     }
 }
