@@ -88,12 +88,14 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_80037878);
 
 extern volatile u32 D_80050618[3];
 
-// PARKED 96.00 (round 738 redo lane: un-parked, re-measured LIVE, whole first diff read): 20 bytes / 5 insns = retail's exact size and instruction stream; the single residual is the symbol-address base register - retail lui/addiu $t0 then sw $a0,0($t0), ours the same three instructions through $v0. m2c_draft gives this identical one-store body and twin_for finds no twin, so the C is not the question: lever.py a-call-free-single-block-temp-in-t0-is-a-compiler-trait carries the proof (twelve cc1_probe spellings, the 45-cell compiler x -O x -G sweep, and the register-pressure probe that moves the address down to $v1 and never to $8 - a 5-instruction leaf cannot occupy $2-$7). The next glabel, func_800379C8, is a hand-written bare j FontPrintf thunk no gcc 2.x emits, so this module tail is not our cc1's output. Compiler/assembler ceiling, closed across rounds 448-718: do not re-brief as a hand job.
+// PARKED 96.00 (round 769 redo lane: un-parked, re-measured LIVE, whole first diff read): 20 bytes / 5 insns = retail's exact size and instruction stream; the ONE residual is the symbol-address base register - retail lui/addiu $t0 then sw $a0,0($t0), ours the same three instructions through $v0. Residual NAMED construct: the address pseudo of a lone volatile-array store, local-alloc's first free register ($2) vs retail's $8. twin_for: no twin. m2c_draft: same one-store body, so the C is not the question. Tried (this round and earlier): twelve cc1_probe spellings (*A, value through a local, struct-typed __asm__ alias, pointer local over the array, p[0], mem_addr cast, volatile scalar extern, struct/offset forms), a 45-cell compiler x -O1/-O2/-O3 x -G0/-G4/-G8 sweep (all PROBE high=$2 low=$2), and a register-pressure probe that moves the address down to $v1 and never to $8. lever.py a-call-free-single-block-temp-in-t0-is-a-compiler-trait carries the proof; the unit's NEXT glabel func_800379C8 is a bare 'j FontPrintf' thunk no gcc 2.x emits, so this module tail is not our cc1's output. Compiler/hand-written-asm ceiling - closed, do not re-brief.
 /*
 void func_800379B4(u32 value) {
     *D_80050618 = value;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_800379B4);
+
+
 
 
 
