@@ -1031,6 +1031,15 @@ s16 BattleStepAngleToward(s32 arg0, s32 arg1, s32 arg2) {
 // this body: -O3 68.97, -G0 does not compile it. FIFTH 3-minute permuter run: base=20 best=20, 1179 iterations,
 // PERMUTER_NONE. Park 99.90 stands; the residual needs a compiler whose allocator differs, not a spelling.
 // Lane redo: re-measured 99.90 / 764 / 191 (retail 764 / 191), same 6 lines (tail compare hand-out). Three more shapes byte-identical 99.90: a block-scoped 'Misc14AnimCfg *pCfg' feeding the compare, a named 's16 endPos' for position, and the plain body. SIXTH 3-minute permuter run base=20 best=20, 1061 iters NONE. Park stands: retail needs position in $a0 with $v0/$v1 both busy, i.e. a local-alloc qty-order flip no spelling reaches.
+// Round 770 redo: un-parked and re-measured 99.90 / 764 / 191 (retail 764 / 191), the same 6 lines. The one escape the
+// notes left open - retail's third register coming from post-reload SCHEDULING reordering the two loads (its 'lh a0,18(s4)'
+// position load sits before 'lh v1,0(v0)' although length's qty must be created first to get $v1) - is now measured dead:
+// forcing -fschedule-insns and/or -fschedule-insns2 (EXTRA flags through try_flags' compile line) on the length-first bodies
+// changes neither the stream nor the score, and those bodies keep emitting length's load first with a nop after 'lw v0'. Scores
+// re-measured this round: swapped operands 'pAnim->pConfig->length != pAnim->position' 99.31 / 768 / 192; the two-local
+// length-then-position form is byte-identical to the park with s16 locals (99.90 / 764 / 191) and 99.34 / 768 / 192 with s32,
+// i.e. the s16 pair still allocates position's load first; under -fschedule-insns2, -fschedule-insns and both the swapped body is
+// 99.31 again, while -O3 through the same path reads 68.41, so the flag plumbing is live. Park stands; do not re-brief.
 /*
 s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
     Misc14AnimEntry *pEntry;
