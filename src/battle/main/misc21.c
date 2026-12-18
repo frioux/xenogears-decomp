@@ -4,6 +4,7 @@
 #include "libgear/main.h"
 #include "battle/actor.h"
 #include "psyq/inline_c.h"
+#include "system/memory.h"
 
 #define BATTLE_ACTOR_DEPTH_MAX 0x2D8
 #define BATTLE_ACTOR_SHADE_MAX 0x6B
@@ -12,6 +13,12 @@
 #define BATTLE_KEYFRAME_NO_ROTATION 0x1
 #define BATTLE_KEYFRAME_NO_TRANSLATION 0x2
 #define BATTLE_KEYFRAME_INDEX_NONE 0xFFFF
+// A BattleBlock whose tag is 0xFF has no tag (BattleFreeSpriteBlocksByTag is handed
+// the ones that do), and a skeleton entry whose index is 0xFFFF owns no mesh part.
+#define BATTLE_BLOCK_TAG_NONE 0xFF
+#define BATTLE_JOINT_INDEX_NONE 0xFFFF
+// The g_BattlePartSlots entries BattleDrawActor builds the actor's view rows from.
+#define BATTLE_PART_SLOT_COUNT 2
 
 typedef struct {
     /* 0x0 */ BattleBlock* pBlocks;
@@ -172,7 +179,7 @@ BattleModelPartList* BattleInitializeMesh(u8* pModel, BattleModelPartList* pList
     u32 count;
     u32 i;
 
-    HeapChangeCurrentUser(4, NULL);
+    HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
     count = ModelResolvePointers(pModel);
     pList->pParts = HeapAlloc(count * 4, 0);
     pList->count = count;
@@ -193,12 +200,12 @@ BattleSprite* BattleCreateModelSkeleton(BattleModelPartList* pMesh, BattleSkelet
     BattleSprite* pSprites;
     BattleSprite* pSprite;
 
-    HeapChangeCurrentUser(4, NULL);
+    HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
 
     pEntry = pEntries;
     partIndex = pEntry->partIndex;
     numSprites = 0;
-    while (partIndex < pMesh->count || partIndex == 0xFFFF) {
+    while (partIndex < pMesh->count || partIndex == BATTLE_JOINT_INDEX_NONE) {
         pEntry++;
         partIndex = pEntry->partIndex;
         numSprites++;
@@ -231,7 +238,7 @@ BattleSprite* BattleCreateModelSkeleton(BattleModelPartList* pMesh, BattleSkelet
     pSprites[0].scale.vz = 0x1000;
     pSprites[0].pParent = NULL;
     pSprites[0].isVisible = 0;
-    pSprites[0].jointIndex = 0xFFFF;
+    pSprites[0].jointIndex = BATTLE_JOINT_INDEX_NONE;
     pSprites[0].count = numSprites;
     pSprites[0].pModelPacketBuffer = NULL;
     pSprites[0].pCurModelPacket = NULL;
@@ -245,8 +252,8 @@ BattleSprite* BattleCreateModelSkeleton(BattleModelPartList* pMesh, BattleSkelet
     pSprites[0].p74 = NULL;
     pSprites[0].p78 = NULL;
 
-    while (partIndex < pMesh->count || partIndex == 0xFFFF) {
-        if (parentIndex == 0xFFFF) {
+    while (partIndex < pMesh->count || partIndex == BATTLE_JOINT_INDEX_NONE) {
+        if (parentIndex == BATTLE_JOINT_INDEX_NONE) {
             pSprite->pParent = NULL;
         } else {
             pSprite->pParent = &pSprites[parentIndex] + 1;
@@ -263,7 +270,7 @@ BattleSprite* BattleCreateModelSkeleton(BattleModelPartList* pMesh, BattleSkelet
         pSprite->scale.pad = 0;
         pSprite->jointIndex = partIndex;
 
-        if (partIndex != 0xFFFF) {
+        if (partIndex != BATTLE_JOINT_INDEX_NONE) {
             ModelAllocatePackets(pMesh->pParts[partIndex], &pSprite->pModelPacketBuffer, &pSprite->pCurModelPacket);
             if (pSprite->pModelPacketBuffer == NULL) {
                 BattleFreeModelSkeleton(pSprites);
@@ -484,7 +491,7 @@ void BattleRenderModel(BattleModelPartList* pMesh, BattleSprite* pSkeleton, MATR
     pSkeleton++;
 
     for (i = 1; i < numChildren; i++) {
-        if (pSkeleton->jointIndex != 0xFFFF) {
+        if (pSkeleton->jointIndex != BATTLE_JOINT_INDEX_NONE) {
             void* pPart;
             void* pPacket;
 
@@ -585,7 +592,7 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pLightMatrix, MATRIX* pViewMat
     scale = scale16;
     pSprites = pSprite;
     count = pSprites->count;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < BATTLE_PART_SLOT_COUNT; i++) {
         if (g_BattlePartSlots[i].inUse != 0) {
             s16 dx = g_BattlePartSlots[i].x - (u16)pSprite->pos[0];
             s16 dy = g_BattlePartSlots[i].y -
@@ -688,7 +695,7 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pLightMatrix, MATRIX* pViewMat
     MulMatrix0(pViewMatrix, &pSprite->globalTransform, pRotMatrix);
     pSprite++;
     for (i = 1; i < count; i++, pSprite++) {
-        if (pSprite->jointIndex != 0xFFFF && pSprite->isVisible != 0) {
+        if (pSprite->jointIndex != BATTLE_JOINT_INDEX_NONE && pSprite->isVisible != 0) {
             MulMatrix0(pRotMatrix, &pSprite->globalTransform, pMatrix);
             SetLightMatrix(pMatrix);
             CompMatrix(pTransMatrix, &pSprite->globalTransform, pMatrix);
@@ -1732,7 +1739,7 @@ s32 BattleApplySpriteAnimFrame(BattleSprite* pSprites, s16* pFrame) {
     countA = pHeader->countA;
     countB = pHeader->countB;
     animFlags = pHeader->flags;
-    pFrame += 12;
+    pFrame += sizeof(BattleAnimData) / sizeof(*pFrame);
     if (skipFirst) {
         stride = countA + 1;
         pFrame += stride * 3;
@@ -1741,14 +1748,14 @@ s32 BattleApplySpriteAnimFrame(BattleSprite* pSprites, s16* pFrame) {
     pSprite = pSprites;
     for (i = 0; i < numSprites; i++) {
         pSprite++;
-        if (!(animFlags & 1) && numA < countA) {
+        if (!(animFlags & BATTLE_KEYFRAME_NO_ROTATION) && numA < countA) {
             x = *pFrame++;
             y = *pFrame++;
             z = *pFrame++;
             numA++;
             if (pSprite->rot[0] != x || pSprite->rot[1] != y || pSprite->rot[2] != z) {
                 pBlock = pSprite->p70;
-                if (pBlock == NULL || pBlock->tag != 0xFF) {
+                if (pBlock == NULL || pBlock->tag != BATTLE_BLOCK_TAG_NONE) {
                     pSprite->rot[0] = x;
                     pSprite->rot[1] = y;
                     pSprite->rot[2] = z;
@@ -1757,14 +1764,14 @@ s32 BattleApplySpriteAnimFrame(BattleSprite* pSprites, s16* pFrame) {
                 }
             }
         }
-        if (!(animFlags & 2) && numB < countB) {
+        if (!(animFlags & BATTLE_KEYFRAME_NO_TRANSLATION) && numB < countB) {
             x = *pFrame++;
             y = *pFrame++;
             z = *pFrame++;
             numB++;
             if (pSprite->pos[0] != x || pSprite->pos[1] != y || pSprite->pos[2] != z) {
                 pBlock = pSprite->p74;
-                if (pBlock == NULL || pBlock->tag != 0xFF) {
+                if (pBlock == NULL || pBlock->tag != BATTLE_BLOCK_TAG_NONE) {
                     pSprite->pos[0] = x;
                     pSprite->pos[1] = y;
                     pSprite->pos[2] = z;
@@ -1990,7 +1997,7 @@ BattleBlockPool* BattleCreateBlockPool(BattleBlockPool* pPool, s32 count) {
         return NULL;
     }
     pPool->capacity = count;
-    HeapChangeCurrentUser(4, NULL);
+    HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
     pPool->pBlocks = HeapAlloc(count * sizeof(BattleBlock), 0);
     if (pPool->pBlocks != NULL) {
         BattleResetBlockPool(pPool);
@@ -2401,7 +2408,7 @@ s32 BattleSetupSpriteKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSpri
             pLoaded = pSprites->p70;
             if (pLoaded != NULL) {
                 pObject = pLoaded;
-                if (pObject->tag == 0xFF) {
+                if (pObject->tag == BATTLE_BLOCK_TAG_NONE) {
                     goto skipRotation;
                 }
             } else {
@@ -2440,7 +2447,7 @@ s32 BattleSetupSpriteKeyframeObjects(BattleBlockPool* pPool, BattleSprite* pSpri
             pLoaded = pSprites->p74;
             if (pLoaded != NULL) {
                 pObject = pLoaded;
-                if (pObject->tag == 0xFF) {
+                if (pObject->tag == BATTLE_BLOCK_TAG_NONE) {
                     goto skipTranslation;
                 }
             } else {
@@ -2496,17 +2503,17 @@ void BattleFreeAllSpriteBlocks(BattleBlockPool* pPool, BattleSprite* pSprites) {
     pSprite = pSprites;
     for (i = 0; i < count; i++, pSprite++) {
         pBlock = pSprite->p70;
-        if (pBlock != NULL && pBlock->tag != 0xFF) {
+        if (pBlock != NULL && pBlock->tag != BATTLE_BLOCK_TAG_NONE) {
             BattleFreeBlock(pPool, pBlock);
             pSprite->p70 = NULL;
         }
         pBlock = pSprite->p74;
-        if (pBlock != NULL && pBlock->tag != 0xFF) {
+        if (pBlock != NULL && pBlock->tag != BATTLE_BLOCK_TAG_NONE) {
             BattleFreeBlock(pPool, pBlock);
             pSprite->p74 = NULL;
         }
         pBlock = pSprite->p78;
-        if (pBlock != NULL && pBlock->tag != 0xFF) {
+        if (pBlock != NULL && pBlock->tag != BATTLE_BLOCK_TAG_NONE) {
             BattleFreeBlock(pPool, pBlock);
             pSprite->p78 = NULL;
         }
@@ -2539,7 +2546,7 @@ void BattleFreeSpriteBlocksByTag(BattleBlockPool* pPool, BattleSprite* pSprites,
     }
 }
 BattleSpritePool* BattleCreateSpritePool(BattleSpritePool* pPool, s32 count) {
-    HeapChangeCurrentUser(4, NULL);
+    HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
     pPool->count = count;
     pPool->unk6 = 0;
     pPool->pBlocks = HeapAlloc((count + 1) * sizeof(Vertex), 0);
