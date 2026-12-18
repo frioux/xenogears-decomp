@@ -3719,6 +3719,19 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 // at once (note and length are the two most likely to be folded into their single use). Do not
 // re-measure the switch form (round 685: 50-entry jump table), the separate s16 chain local
 // (round 686: coalesces back), or the preset (2.7.2 74.47, cdk cc1 exit 33).
+// ROUND 772 redo lane: re-measured this body live (76.28% / 1444 B / 361 insns, 241 differing lines)
+// and measured ONE new chain form: the same arms written as
+//   if (cmd >= 0x80) { for (;;) { arms; chainDone: cmd = *pScript; if (cmd < 0x80) break; } }
+// with a `goto chainDone` from the 0x99/0x9A arms instead of the do-while condition. IDENTICAL
+// output: 76.28% / 1444 B / 361 insns. So the extra dispatch block is NOT loop rotation of the
+// preheader: gcc emits the 0x90 / 0x80 / 0x81 test block TWICE (once from the guard, once on the
+// back edge) for both loop forms, while retail shares one head between the guard's fall-through
+// (.L8003C968 -> sll16 / li a3 / li a1) and the latch (.L8003CA48 -> beqz -> .L8003C998).
+// Two observations for whoever comes back: (a) that duplication plus retail's tighter slots (its
+// `bnez s1,.L8003CA48` delay slot holds `slti v0,a2,0x80` on the reloaded byte, ours leaves nops)
+// is the whole +2 instructions; (b) retail compares the SIGN-EXTENDED HImode (`beq v1,a3`), this
+// body the raw byte (`bne a2,s7`), so the chain's `li a3,0x80` / `li a1,0x81` still follow from the
+// HImode decision, as round 657 concluded. Body below unchanged.
 /*
 void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
     u8* pScript;
