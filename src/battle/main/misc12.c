@@ -33,6 +33,9 @@
 // The other group's slots, BATTLE_PARTY_SLOT_COUNT through BATTLE_ACTOR_SLOT_COUNT - 1:
 // the count each target search walks once the party group is done.
 #define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - BATTLE_PARTY_SLOT_COUNT)
+// Every slot's bit: the eligibility mask BattleSelectTargetCandidates uses when the target may
+// come from both groups, where the other two cases narrow it to one group.
+#define BATTLE_SLOT_MASK_ALL 0xFFFF
 
 // The slot id that means "no slot": an empty candidate list entry, a slot that
 // targets nothing.
@@ -51,8 +54,16 @@
 #define BATTLE_TARGET_FLAGS_GIVEN_SLOT 0x4000 // arg2's slot and nothing else
 #define BATTLE_TARGET_FLAGS_SINGLE_TARGET 0x8000 // one slot out of the eligible ones
 // The directions a slot menu moves in: BattleFindTargetSlotInDirection's mode, one pulse-triangle
-// indicator byte per direction in BattleRunTargetSlotSelection.
+// indicator byte per direction in BattleRunTargetSlotSelection. The slot menu passes DOWN for a
+// BATTLE_MENU_EVENT_CURSOR_DOWN move, and so on for the other three.
 #define BATTLE_TARGET_DIRECTION_COUNT 4
+#define BATTLE_TARGET_DIRECTION_RIGHT 0
+#define BATTLE_TARGET_DIRECTION_DOWN 1
+#define BATTLE_TARGET_DIRECTION_LEFT 2
+#define BATTLE_TARGET_DIRECTION_UP 3
+// Where BattleFindTargetSlotInDirection starts its search: no candidate has been accepted yet, so
+// the first one to pass the direction test wins it.
+#define BATTLE_TARGET_DISTANCE_NONE 0xFFFFFF
 // No event at all: the value g_BattleMenuEvent never holds. BattleRunTargetSlotSelection
 // starts its "the event changed" check from it so the first frame draws the indicators.
 #define BATTLE_MENU_EVENT_NONE 0xFE
@@ -1182,7 +1193,7 @@ u8 BattleFindTargetSlotInDirection(u8 arg0, u8 arg1) {
     s32 dist;
     s32 best;
 
-    best = 0xFFFFFF;
+    best = BATTLE_TARGET_DISTANCE_NONE;
     result = arg0;
     i = 0;
     do {
@@ -1191,17 +1202,17 @@ u8 BattleFindTargetSlotInDirection(u8 arg0, u8 arg1) {
             angle = ratan2(g_BattleSlotPositions[g_BattleTargetCandidates[i]].y - g_BattleSlotPositions[arg0].y,
                            g_BattleSlotPositions[g_BattleTargetCandidates[i]].x - g_BattleSlotPositions[arg0].x);
             switch (arg1) {
-            case 0:
+            case BATTLE_TARGET_DIRECTION_RIGHT:
                 if ((u16)(angle + 0x200) < 0x400) {
                     flag = 1;
                 }
                 break;
-            case 1:
+            case BATTLE_TARGET_DIRECTION_DOWN:
                 if ((u16)(angle + 0x600) < 0x400) {
                     flag = 1;
                 }
                 break;
-            case 2:
+            case BATTLE_TARGET_DIRECTION_LEFT:
                 if ((u16)(angle + 0x800) < 0x200) {
                     flag = 1;
                 }
@@ -1209,7 +1220,7 @@ u8 BattleFindTargetSlotInDirection(u8 arg0, u8 arg1) {
                     flag = 1;
                 }
                 break;
-            case 3:
+            case BATTLE_TARGET_DIRECTION_UP:
                 if ((u16)(angle - 0x200) < 0x400) {
                     flag = 1;
                 }
@@ -1291,16 +1302,16 @@ s32 BattleSelectTargetSlotLoop(u8 arg0) {
             BattleApplySlotMaskToEffects(BattleSlotBitMask(((BattleActorSlots *)g_BattleCommandQueue)->slot[arg0].targetSlot));
             break;
         case BATTLE_MENU_EVENT_CURSOR_RIGHT:
-            b = BattleFindTargetSlotInDirection(b, 0);
+            b = BattleFindTargetSlotInDirection(b, BATTLE_TARGET_DIRECTION_RIGHT);
             break;
         case BATTLE_MENU_EVENT_CURSOR_DOWN:
-            b = BattleFindTargetSlotInDirection(b, 1);
+            b = BattleFindTargetSlotInDirection(b, BATTLE_TARGET_DIRECTION_DOWN);
             break;
         case BATTLE_MENU_EVENT_CURSOR_LEFT:
-            b = BattleFindTargetSlotInDirection(b, 2);
+            b = BattleFindTargetSlotInDirection(b, BATTLE_TARGET_DIRECTION_LEFT);
             break;
         case BATTLE_MENU_EVENT_CURSOR_UP:
-            b = BattleFindTargetSlotInDirection(b, 3);
+            b = BattleFindTargetSlotInDirection(b, BATTLE_TARGET_DIRECTION_UP);
             break;
         }
         g_BattleMenuEvent = BATTLE_MENU_EVENT_IDLE;
@@ -1368,7 +1379,7 @@ u16 BattleSelectTargetCandidates(u16 flags, u16 arg1, u8 arg2, u8 arg3, u8 arg4)
     }
     if ((flags & BATTLE_TARGET_FLAGS_BOTH_GROUPS) != 0) {
         grp = 2;
-        mask = 0xFFFF;
+        mask = BATTLE_SLOT_MASK_ALL;
     }
     if (arg4 != 0) {
         g_BattleTargetSlot = BattleBuildTargetCandidateList(arg2);
@@ -1456,25 +1467,25 @@ u8 BattleRunTargetSlotSelection(u16 arg0, u8 arg1, u8 arg2) {
             state = 2;
             break;
         case BATTLE_MENU_EVENT_CURSOR_RIGHT:
-            best = BattleFindTargetSlotInDirection(g_BattleTargetSlot, 0);
+            best = BattleFindTargetSlotInDirection(g_BattleTargetSlot, BATTLE_TARGET_DIRECTION_RIGHT);
             if (BattleMaskHasSlotBit(g_BattleTargetSlotMask, best) != 0) {
                 g_BattleTargetSlot = best;
             }
             break;
         case BATTLE_MENU_EVENT_CURSOR_DOWN:
-            best = BattleFindTargetSlotInDirection(g_BattleTargetSlot, 1);
+            best = BattleFindTargetSlotInDirection(g_BattleTargetSlot, BATTLE_TARGET_DIRECTION_DOWN);
             if (BattleMaskHasSlotBit(g_BattleTargetSlotMask, best) != 0) {
                 g_BattleTargetSlot = best;
             }
             break;
         case BATTLE_MENU_EVENT_CURSOR_LEFT:
-            best = BattleFindTargetSlotInDirection(g_BattleTargetSlot, 2);
+            best = BattleFindTargetSlotInDirection(g_BattleTargetSlot, BATTLE_TARGET_DIRECTION_LEFT);
             if (BattleMaskHasSlotBit(g_BattleTargetSlotMask, best) != 0) {
                 g_BattleTargetSlot = best;
             }
             break;
         case BATTLE_MENU_EVENT_CURSOR_UP:
-            best = BattleFindTargetSlotInDirection(g_BattleTargetSlot, 3);
+            best = BattleFindTargetSlotInDirection(g_BattleTargetSlot, BATTLE_TARGET_DIRECTION_UP);
             if (BattleMaskHasSlotBit(g_BattleTargetSlotMask, best) != 0) {
                 g_BattleTargetSlot = best;
             }
