@@ -690,6 +690,17 @@ int ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel) {
 // PARKED: the $s0 hand-out (pLoc vs const-1) is unreachable for this instruction
 // stream by the allocator's own arithmetic; a permuter run cannot change ref counts
 // without changing the stream (round 552's run found only wrong code).
+// ROUND 763: 94.47 -> 96.22 with BLOCK BOUNDARIES ONLY (948 bytes / 237 insns unchanged,
+// 97 differing lines against 101). The store group wants THREE one-iteration do/while(0)
+// blocks, retail's store order inside each: [g_ArchiveStreamSections, D_80059F34=arg8]
+// [g_ArchivePendingReadCount=1 .. D_80059F2C=arg6] [image group, D_80059F38=arg9,
+// ArchiveClearStreamFileSections]. Measured on this body: one block 94.47; split after
+// D_80059F34 only 94.53; split before the image group only 94.28; both (the body below)
+// 96.22; a fourth boundary at statement 6/9/10/20/21 gives 95.97-96.22, never better.
+// SURVIVING RESIDUAL, named: one instruction over (the s32 nIndex copy cc1 does not CSE,
+// the extra 'move s4,s3') and the arg promotion - this body keeps arg4/arg5/arg8 in $s7/$s8/$s5 and
+// spills arg6/arg7/arg9, retail keeps arg4/arg5/arg6 in $s6/$s7/$s8 with the const 1 in $s5.
+// Dropping the nIndex copy on THIS shape is 95.71 / 936 / 234 (it loses a saved pair), so it stays.
 /*
 int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4, u16 arg5, u16 arg6, u16 arg7, u16 arg8, u16 arg9) {
     s16 i;
@@ -734,6 +745,8 @@ int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4
     do {
     g_ArchiveStreamSections = (ArchiveStreamFileSectionHeader*)(pStreamFile + 1);
     D_80059F34 = arg8;
+    } while (0);
+    do {
     g_ArchivePendingReadCount = 1;
     g_ArchiveCdChannel = channel & 0xFFFF;
     g_ArchiveStreamQueueIndex = 0;
@@ -746,6 +759,8 @@ int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4
     D_80059F24 = arg4;
     D_80059F28 = arg5;
     D_80059F2C = arg6;
+    } while (0);
+    do {
     g_ArchiveImageBlocksLeft = 0;
     g_ArchiveImageRectX = 0;
     g_ArchiveImageRectY = 0;
@@ -800,6 +815,8 @@ int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4
     return 0;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_80029EB0);
+
+
 
 
 
