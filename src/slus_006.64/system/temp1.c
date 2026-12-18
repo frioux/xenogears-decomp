@@ -588,6 +588,10 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023538);
 // ROUND 558 un-park re-screen: compiles clean alone, re-scores 99.10 / 312 bytes (same mirrored
 // v0/v1 mask-word pair). cdk -O2 -G0 96.54, gcc-2.7.2-psx 77.18, gcc-2.6.0 74.94, cdk -O3 does not
 // compile; the preset screen above stands and no compiler closes the tie.
+// ROUND 766 permuter lane: re-measured 99.10% / 312 bytes / 78 insns (retail exact, 18 differing
+// rows = the one mirrored v0/v1 mask-word pair) and ran the 8-minute permuter this body had never
+// been given from a lane: 4750 iterations, base=70 best=70, PERMUTER_NONE. The mirrored pair is
+// confirmed unreachable from source, so the round-558 verdict (GIV_TIE) stands. No other change.
 /*
 void func_80023804(SpriteData* pSpriteData) {
     u32* pFlagsA8;
@@ -1212,6 +1216,15 @@ void SpriteInitFromAnimFileWithClut(SpriteData* pSpriteData, void* pAnimFile, s1
 // ROUND 558 un-park re-screen: compiles clean alone, re-scores 99.63 / 456 bytes / 114 insns (the
 // same prologue (b) + header (c) residuals). cdk -O2 -G0 96.30, gcc-2.7.2-psx 95.41, gcc-2.6.0
 // 95.41; no compiler closes either residual, so the preset is confirmed.
+// ROUND 766 permuter lane: re-measured 99.63% / 456 bytes / 114 insns (retail exact) and ran a
+//    12-minute permuter from THIS body (previous runs had only ever started from the older 99.19
+//    base): 8 differing rows, base=10 best=10, PERMUTER_NONE. One extra spelling measured this
+//    round - the header read inlined with the sink kept, i.e.
+//    HeapAlloc(SpriteAnimPackageGetFrameCount((u16*)(*(u32*)(pAnimFileData + 8) +
+//    (mem_addr)pAnimFileData)) * sizeof(SpriteFrameData), 0) - is 99.19% / 20 rows, exactly
+//    round 549's mutual exclusion ((c) closes, (a) reopens). So (b) the prologue s0/s6 save order
+//    and (c) the header temp landing in v1 are both allocator/sched1: rounds 548/549/558 verdict
+//    stands, do not re-brief as a hand job.
 /*
 SpriteData* func_8002435C(SpriteData* pSpriteData, void* pAnimFile, s16 arg2, s16 arg3, s16 arg4,
                           s16 arg5, s16 arg6) {
