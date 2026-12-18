@@ -342,6 +342,16 @@ extern void HeapChangeCurrentUser(u_int userTag, char **pContentTypes);
 // levers.md entries already concluded (round 544's cc1_probe found no source spelling promotes
 // them; round 665's (s16)width clamp buys the homes and pays 15 widened narrow copies).
 // Nothing new measured this round; no untried spelling has a mechanism left, so parked again.
+// ROUND 772 REMEASURE: un-parked and re-scored UNCHANGED at 90.22% / 2116 bytes / 529 insns against
+// retail 2136 = 0x858 / 534, frame 0xF0 against 0x108, so the stored note is live. Checked levers.md for the
+// residual: a-frame-gap-made-of-word-slots-is-retail-promoting-and-spilling-a-32-bit-parameter names this
+// function and already closes this reading (retail's 0x78 width / 0x80 height / 0x30 pRows word homes are
+// SImode stack parms assign_parms promoted and then spilled under pressure, and this body reads them in
+// place from the caller's arg area), and e-a-truncating-wide-test-reaches-the-home-but-widens-the-narrow-copy
+// records the one spelling that buys them (89.82 wide test / 89.65 with the (s16) cast, both below 90.22) and
+// its price (every narrow copy widens to lw home + move, where retail has one lhu home). Body is honest C -
+// every 'colour' arm and both pixel accumulators are initialised on their path - so no UB is holding the
+// number up. Parked by the STOP RULE, no untried spelling left with a mechanism.
 /*
 BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, s32 mode, s32 effects,
                                  BattleMisc22ImageRow *pRows, u16 areaX0, u16 areaY0, u16 red0,
@@ -526,6 +536,8 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, s32 mod
     return pArg;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3640);
+
+
 
 
 
