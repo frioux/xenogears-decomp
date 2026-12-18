@@ -1020,6 +1020,9 @@ int FieldCharacterIdToPartyId(int characterId) {
 // pushes CurActor to $a0 and the rotation to $a1 with the 'move v1,a1' load-delay fill, so all three residuals are
 // that one fact. No permuter run: below 99%.
 // Round 731: re-measured 90.86% (316 / 324 bytes, 79 / 81 insns). New datapoint: the three rotation stores as ONE chained assignment ('rotation.vx = rotation.vy = rotation.vz = nRotation;') = 90.84%, byte-identical shape (so the store grouping does not move the a0/a1 tie). Cause unchanged and named: retail's two angle pseudos stay separate ('andi v0; sll a1,v0,9') where cc1 coalesces the shift result into v0, which is what hands the rotation a0 and CurActor v0 here; lever a-mirrored-caller-saved-pair-inside-one-block-is-local-allocs-qty-order and h-sched2 both say this shape is not spelling-fixable.
+// Round 765: un-parked, re-measured 90.86% (316 / 324 bytes, 79 / 81 insns), 4 scored runs, no new best.
+// NEW AND USEFUL: dropping the TRAILING 'return 0;' (leaving only the if-body's) is 93.27% / 316 bytes / 79 insns and its only diff at the top is the guard's delay slot going 'move v0,zero' -> 'nop' - i.e. that body is the park MINUS its one extra instruction, and it is UB (the guard path leaves $v0 untouched), so it cannot ship, but it isolates the residual exactly: retail's stream = that shape PLUS one 'set $v0,0' at the HEAD of the tail block (0x2FF60, BEFORE the 'lui/lw $a0,g_FieldScriptVMCurActor'), and the next round should look for a shape that puts a return-constant set at the head of a block that still falls through, not for the set itself.
+// Measured dead this round: 'if (...) { ...body...; return 0; } else { return 0; }' = 90.25% / 320 / 80, byte-identically the round-668 two-return body (explicit 'j' trampoline with the third 'sh' in its slot).
 /*
 s32 func_8009FA54(s32 nInstructionOffset) {
     s32 nOffset;
@@ -1060,6 +1063,8 @@ s32 func_8009FA54(s32 nInstructionOffset) {
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009FA54);
+
+
 
 
 
