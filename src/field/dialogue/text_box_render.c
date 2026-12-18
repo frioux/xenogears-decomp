@@ -861,6 +861,11 @@ extern FieldTextBox g_FieldTextBoxPortrait[] __asm__("g_FieldTextBoxes");
 // modes, 0xF52C for 0x334, 0xF558 for the 0x348 copy destination; cursor: 0xF630 for 0x2D0, 0xF694 for 0x2F0),
 // so the next lever is FINER granulation: give each statement family inside a block its own alias name. Not tried
 // yet - this round only had time for block granularity.
+// ROUND 764 (re-do lane): this 80.32 body is unchanged and re-measured live (456 insns / 1824 bytes, retail 488 / 1952). The round-751 park named one untried lever - FINER alias granulation, one symbol name per statement family - and it is now measured, both ways, and dead:
+//  (a) all nine extra names (BgColor, BgCopy, ArrowColor, ArrowCopy, CursorColor, CursorCopy, BorderCopy, PortraitPoly, PortraitCopy, each extern FieldTextBox[] __asm__("g_FieldTextBoxes")): 490 insns / 1960 bytes / 71.65%, 580 differing lines. The SIZE lands within 8 bytes of retail's for the first time, but the re-forms come out where gcc wants them (before the block, not before the call group) and the whole callee-saved set rotates (the stride moves from s1 to s0), so the rows do not align.
+//  (b) the six-way subset (drop the BgColor and the two Portrait splits): 486 insns / 1944 bytes / 72.34%, 518 differing lines - same story. (c) BorderCopy alone: 465 / 1860 / 78.89. No subset beats 80.32.
+// Why the count cannot be bought this way: 14 source aliases compile to only 8 la $N,g_FieldTextBoxes+K in the .s (7 of them +172), against retail's 14 re-forms - cc1 still unifies what it can, so the leftover deficit is the anchor pseudo's LIFETIME, not the number of names (tools/rounds/levers.md, a-shared-symbol-anchor-with-addiu-deltas-is-a-cse-reload, round 716 appendix, says the same).
+// Everything else in the park below stands. Next direction if this is tried again: read the allocno priorities out of cc1 -dl for the anchor and the stride rather than re-spelling addresses.
 /*
 void FieldTextBoxInitializePrimitives(int index) {
     RECT rect;
@@ -970,6 +975,8 @@ void FieldTextBoxInitializePrimitives(int index) {
     *(POLY_FT4*)((u_char*)&g_FieldTextBoxPortrait[index] + 0xAC + 0x3C0) = *(POLY_FT4*)((u_char*)&g_FieldTextBoxPortrait[index] + 0xAC + 0x398);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitializePrimitives);
+
+
 
 
 
@@ -1327,6 +1334,7 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
 // working; un-park, diff_func, re-park. Re-measured after the fix: 83.36 / 1740 / 435, i.e. the
 // round-735 number is confirmed, not stale.
 extern FieldTextBox g_FieldTextBoxWords[] __asm__("g_FieldTextBoxes");
+// ROUND 764 (re-do lane): un-parked, diffed live and re-measured UNCHANGED at 83.36 / 1740 bytes / 435 insns against retail 1804 / 451 (the round-706/751 body, alias split intact), then parked again with no edit. No spelling tried this round: the sibling FieldTextBoxInitializePrimitives proved in the same session that the family-granular alias route buys the INSTRUCTION COUNT without buying the row alignment (14 source names -> 490 insns / 1960 bytes vs retail 488 / 1952 but 71.65%), and this function's residual is the same anchor/stride lifetime question (tools/rounds/levers.md, a-shared-symbol-anchor-with-addiu-deltas-is-a-cse-reload). Every lever that file records for a re-formed stride has been measured on this body in rounds 697/706/715 and is in the notes below.
 /*
 s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s32 height,
                   s32 curActorIndex, s32 actorIndex, s32 mode, u32 flags, u32 faceFlags) {
@@ -1450,6 +1458,8 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007F8DC);
+
+
 
 
 
