@@ -3374,6 +3374,7 @@ s16 LibGearInterpolateFallClamped(s16 a, s16 b, s16 c) {
 // order differs, so this is sched2 inside the outer head block, not a spelling: a do{ }while(0) barrier
 // can only PIN the chain where it already is, so it cannot produce retail's guard-first order.
 // Not attempted further (function is at 86%, far below the 99% permuter gate); re-parked.
+// ROUND 757 (redo lane): un-parked the round-680 body, read the whole first diff, re-measured LIVE at 86.40% / 2136 bytes / 534 insns = retail's EXACT size, 310 differing instruction lines - the note above is still current, not stale. No new shape attempted (the lane spent its budget closing func_801E1258's loop 1; see that function's ROUND 757 note for the one lever that worked there: a SINGLE shared 's32 x2 = x * 2;' local consumed by both address chains, which stops cc1 reassociating x*2 away and lets it fill the load-delay slot). That is the first thing to try on this body's two copy loops (.L801E0EEC / .L801E1098): retail keeps 'sll t3,s3,0x10' (w<<16) live ACROSS the pattern-fill loop and hands the two (s16) narrow copies t5/t4 out of the same 3-way rotation this note calls unreachable, i.e. the same 'one pseudo needed by two chains' shape. Everything else in the round-739 note stands: the residual is the caller-saved hand-out of the two copy loops and the two pattern-fill loops, a multiset-identical rotation at retail's exact byte count, and the unit's 2.6.0 XenoLibraryDiv preset is right (2.7.2 breaks already-matched neighbours).
 /*
 Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* pRows, s16 x0, s16 y0,
                      s16 colour0, s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth, u32 argHeight,
@@ -3571,6 +3572,8 @@ INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E0A00);
 
 
 
+
+
 // objdiff 88.98%, 1048 bytes against retail's 1028. The whole structure is
 // reproduced: the unk14/angleStep advance with the pInterpolate callback, the
 // flush-on-negative path, the prevFrame latch, the four-way unk10 dispatch (0,1,4,5
@@ -3662,6 +3665,7 @@ INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E0A00);
 // Round 684: re-measured live at 93.34% / 1032 bytes / 258 insns (retail 1028 / 257, so this body is ONE instruction over and cannot link). The exact-size alternative (loop 2's pSrcRow split into its own statement) re-measures 91.31% / 1028 / 257 / 138 differing lines, so the two bodies trade a link-legal size for 2 points of register agreement. NEW this round, measured dead: swapping the pDstBase/pSrcBase DECLARATION order is byte-identical (93.34 / 1032 / 258) - the caller-saved hand-out (retail t3=pSource->pPixels, t2=pTexture->pResultPixels; ours t2=pPixels, a1=pResultPixels sunk) is not a pseudo-order question either. Residual enumerated from the whole diff: (a) the two inner loops' caller-saved hand-out (retail t1=pSource t2=pResultPixels t3=pPixels a3=x t0=y), (b) loop 2 recomputes x*2 in the bnez delay slot in retail and in the body here (that recompute is the extra nop's counterpart), (c) loop 2's dstRect.x load followed by a load-hazard nop where retail interleaves 'lw a0,0x1C(s0)'. Same wall as the battle twin func_800A3E98.
 // ROUND 724: un-parked and re-measured live at 93.34% / 1032 bytes / 258 insns (retail 1028 / 257, so this body is ONE instruction OVER and cannot link; the exact-size alternative is the 91.31 body). One new measurement, dead: hoisting the 'pSrcBase = (u16*)pTexture->pResultPixels;' load ABOVE the 'if (pSource->mode < 4)' (so both invariants sit in the entry block, retail's 'lw 4(t1)' / 'lw 12(s0)' order) is 91.55% / 1040 / 260 - the load becomes unconditional and the whole tail re-bases, so retail loaded it inside the branch. The residual remains the caller-saved hand-out (retail t1=pSource t2=pResultPixels t3=pPixels; here t2=pPixels and pResultPixels sinks to a1), which also costs the loop-2 bnez delay slot its 'sll a2,a3,0x1' (a 'nop' here). Same wall as the battle twin func_800A3E98 (92.69).
 // ROUND 744: NEW exact-size best. Writing loop 2's dst address as ONE store expression - '*(u16*)((dstRect.y + y) * pSource->rect.w * 2 + (x * 2 + dstRect.x * 2 + (u32)pDstBase))' - gives 93.17% / 1028 bytes / 257 insns = RETAIL'S EXACT SIZE with every branch offset matching (was 91.31 / 1028 / 257 for the pSrcRow-split form and 93.34 / 1032 / 258 for the two-statement form kept in the older notes). Named residual: cc1 FOLDS 'x * 2 + dstRect.x * 2' into ONE '(x + dstRect.x) * 2' ('lh a1,32(sp); addu a1,a3,a1; sll a1,a1,0x1'), which kills retail's live 2*x value, so retail's 'sll a1,a3,0x1' / 'sll a2,a3,0x1' rows become a load-delay nop after 'lh a0,32(sp)' in loop 1 and the nop in loop 2's bnez delay slot. Everything else - the caller-saved hand-out (retail t1=pSource t2=pResultPixels t3=pPixels; here t1=pSource t2=pPixels a2=pResultPixels) - is the same wall as before.
+// ROUND 757 (redo lane) NEW BEST: 94.57% / 1028 bytes / 257 insns = retail's EXACT size, 44 differing instruction lines (was 93.17 / 1028 / 257 with 78-114 lines, and 93.34 / 1032 / 258 before that). The edit that bought it: ONE shared loop-body local 's32 x2; x2 = x * 2;' used by BOTH the dst and the src address expressions in loop 1, with the additions written in retail's association order - '(dstRect.y + y) * pSource->rect.w * 2 + (dstRect.x * 2 + (u32)pDstBase + x2)' and the same for the src side off pSrcBase. That single pseudo is why retail materialises 'sll a1,a3,0x1' (2 refs) and fills the 'lh a0,0x20(sp)' load-delay slot with it: x*2 is needed by both chains, so gcc cannot reassociate it away. Loop 1 is now instruction-identical to retail with x2 and the row product MIRRORED in $a1/$a2 (retail x2=$a1, rowA=$a2; ours x2=$a2, rowA=$a1) plus the destination base add ordered x2-last ('addu a0,a2,a0' vs retail 'addu a0,a1,a0'). Loop 2 keeps the two-statement dst ('dstAddr = dstRect.x * 2 + (u32)pDstBase;' then '+ x * 2') because writing x2 there makes cc1 FOLD it into '(x + dstRect.x) * 2' (the round-744 residual) - loop 2's x*2 has a single use, so nothing stops the fold; with the two-statement form loop 2 reproduces retail's live 'sll a2,a3,0x1' in the loop preheader AND in the bnez delay slot. Measured dead this round, all at retail's exact 1028/257: x2 in loop 2 too (94.61 / 114 lines - the fold), 'do { } while (0);' between the x2 def and the store in loop 1 (byte-identical, 94.57 / 44 lines). WHAT IS LEFT is 44 rows in three groups: (1) the entry 'sll v0,v0,0x10' vs retail 'sll v0,s2,0x10' (copy-prop, no size cost); (2) the equal-path exit 'beq s1,v0' delay slot - retail nop, ours the truncating 'sll v0,v0,0x10'; (3) the loop-1 $a1/$a2 mirror + the loop-2 src-row term order ('lh a0,26(sp); addu a0,a0,t0' before 'mult' in retail, after it here).
 /*
 s16 func_801E1258(Temp8* pTexture, s32 frameStep) {
     Temp8* pSource;
@@ -3678,6 +3682,7 @@ s16 func_801E1258(Temp8* pTexture, s32 frameStep) {
     u16* pDstBase;
     u16* pSrcBase;
     u16* pSrcRow;
+    s32 x2;
 
     if (pTexture->isLoaded == 0) {
         return -1;
@@ -3754,18 +3759,16 @@ s16 func_801E1258(Temp8* pTexture, s32 frameStep) {
                 pSrcBase = (u16*)pTexture->pResultPixels;
                 for (y = 0; y < dstRect.h; y++) {
                     for (x = 0; x < dstRect.w; x++) {
-                        dstAddr = dstRect.x * 2 + (u32)pDstBase;
-                        srcAddr = srcRect.x * 2 + (u32)pSrcBase;
-                        dstAddr = x * 2 + dstAddr;
-                        srcAddr = x * 2 + srcAddr;
-                        *(u16*)((dstRect.y + y) * pSource->rect.w * 2 + dstAddr) =
-                            *(u16*)((srcRect.y + y) * pTexture->rect.w * 2 + srcAddr);
+                        x2 = x * 2;
+                        *(u16*)((dstRect.y + y) * pSource->rect.w * 2 + (dstRect.x * 2 + (u32)pDstBase + x2)) =
+                            *(u16*)((srcRect.y + y) * pTexture->rect.w * 2 + (srcRect.x * 2 + (u32)pSrcBase + x2));
                     }
                 }
             } else {
                 for (y = 0; y < dstRect.h; y++) {
                     for (x = 0; x < dstRect.w; x++) {
-                        *(u16*)((dstRect.y + y) * pSource->rect.w * 2 + (x * 2 + dstRect.x * 2 + (u32)pDstBase)) =
+                        dstAddr = dstRect.x * 2 + (u32)pDstBase;
+                        *(u16*)((dstRect.y + y) * pSource->rect.w * 2 + (dstAddr + x * 2)) =
                             *(pSrcRow = (u16*)pTexture->pRows + 3 * (srcRect.y + y) + (srcRect.x + x));
                     }
                 }
@@ -3778,6 +3781,8 @@ s16 func_801E1258(Temp8* pTexture, s32 frameStep) {
     return prevFrame;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E1258);
+
+
 
 
 
