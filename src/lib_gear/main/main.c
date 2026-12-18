@@ -4379,7 +4379,7 @@ void func_801E3534(Model* pModel, s32 arg1, u32 arg2, u32 arg3) {
     pModel->posZ = 0;
     pModel->moveDistance = one;
     pModel->skipGroundSnap = 0;
-    pModel->unk1E = negOne;
+    pModel->groundTriangleIndex = negOne;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E3534);
 
@@ -4413,7 +4413,7 @@ void LibGearSetAnimation(Model* pModel, Model* pSource, s32 arg2, s32 arg3) {
             pModel->pGroundScript = 0;
             pModel->pArrivalScript = 0;
             pModel->modelBitMask = g_LibGearModelBitMask;
-            pModel->unk23 = 0;
+            pModel->isModelLoading = 0;
             func_801E39F0(pModel, arg2, -1, 1, 0);
         }
     }
@@ -5691,7 +5691,7 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     }
 
     pModel->hasSedsEntry = 0;
-    pModel->pad63[0] = 0;
+    pModel->hasSedsEntry2 = 0;
 
     if (!(flags & 4)) {
         ResolveArchiveEntryPointers(pSource);
