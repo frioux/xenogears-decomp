@@ -812,6 +812,14 @@ void ArchiveConsolidateStreamFileEntry(int sectionIndex) {
 // with 'conversion to non-scalar type requested' (the unit declares 'extern u_char
 // g_ArchiveCdMode[];', an incomplete array). The sibling slus_006.64/system/archive func_8002B2F0
 // records the same limitation, so this park is hand-only.
+// Round 772 redo lane: BEST 91.29% - 1324 bytes / 331 insns (retail's exact size and count), 82 differing lines (every note above says 90.67 / 84: they are stale on the score only, their residuals still stand).
+// THE FIND (new): the debug-header read hoisted only its FIRST load above the two global stores. Giving the SECOND read a named local and storing THAT local later
+//   nPayloadSize = *(u16*)(pScratch + 8);
+//   g_ArchiveDebugStreamBlockCount = *(u16*)(pScratch + 6);
+//   D_8005A4B8 = nPayloadSize;
+// makes both lhu's precede both sh's - retail's exact order (lhu v1,6(s0) / lhu v0,8(s0) / sh v1,blockCount / sh v0,D_8005A4B8) - and buys 90.67 -> 91.29.
+// Dead this round, all measured on this body: a separate u8 *pBlock local for the debug block pointer with the sector store reading it 90.61 / 88 lines; nRemaining = pSection->size; then pSection->id = ...; then nRemaining -= nBlockCount (to put the id store in retail's lhu v0,4(s2) delay slot) 89.15 / 160 lines; a named s16 local for g_ArchiveDebugStreamSectionCount used by both queue-arm PCreads 86.80 / 329 insns (it removes retail's second lh, so retail did not share it).
+// Residual now (82 lines), unchanged from the notes above: the pScratch sum's addu v0/move s0 pair (retail keeps the sum in a temp and the store reads the pointer; every spelling of the temp coalesces), the pSection->id store slot (this build emits it before the blockCount lh, leaving a nop where retail fills the lhu 4(s2) slot), the arm-1 nextId load+increment position (retail does it before the payload store; statement order is byte-identical either way - sched1 decides), the two li a2,0x20 hoisted into the 'mode & 8' beqz delay slots (retail has nop there), and the queue arm's whole block (queue index in s1 instead of retail's v0, sectionCount/curFileSize load order).
 /*
 s32 func_80028F30(s32* pDataOut, s32* pSectionOut) {
     s32 i;
@@ -821,6 +829,7 @@ s32 func_80028F30(s32* pDataOut, s32* pSectionOut) {
     u8* pData;
     u8* pScratch;
     s32 nSections;
+    u16 nPayloadSize;
     s16 nBlockCount;
     s32 nOffset;
     s32 nRemaining;
@@ -870,8 +879,9 @@ s32 func_80028F30(s32* pDataOut, s32* pSectionOut) {
         pScratch = (u8*)(nOffset + g_ArchiveStreamWritePointer);
         g_ArchiveDebugStreamSector = nOffset + g_ArchiveStreamWritePointer;
         PCread(g_ArchiveDebugFileHandle, pScratch, ARCHIVE_DEBUG_BLOCK_HEADER_SIZE);
+        nPayloadSize = *(u16*)(pScratch + 8);
         g_ArchiveDebugStreamBlockCount = *(u16*)(pScratch + 6);
-        D_8005A4B8 = *(u16*)(pScratch + 8);
+        D_8005A4B8 = nPayloadSize;
 
         if (pSection->size < g_ArchiveDebugStreamBlockCount) {
             if (g_ArchiveCdMode[0] & 8) {
@@ -958,6 +968,8 @@ search:
     return 0;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/libarchive", func_80028F30);
+
+
 
 
 
