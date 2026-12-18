@@ -1012,63 +1012,75 @@ void SpriteDrawModelPartsInBaseMatrix(WorkListEntry* pTask) {
     }
 }
 
+// The scratchpad GTE work area the two colour blends stage through: the packed
+// output word at 0, the three source components GPF reads at 4, and the three
+// it returns at 0x14, which are compared as words and masked as halves.
+typedef union {
+    /* 0x00 */ s32 w[3];
+    /* 0x00 */ u16 h[6];
+} GfxGpfResult; // Size: 0xC
+
+typedef struct {
+    /* 0x00 */ volatile u16 color; // packed output, accumulated in place
+    /* 0x02 */ u16 unk2;
+    /* 0x04 */ s32 src[3]; // R, G and B of the source colour, staged for GPF
+    /* 0x10 */ s32 unk10;
+    /* 0x14 */ GfxGpfResult result; // GPF output
+} GfxBlendWork; // Size: 0x20
+
 // splat marks 80025C04, 80025D4C, 80026F44 and 80026FE8 "Handwritten
 // function", but only two of them really are: 80026F44 and 80026FE8 contain
 // trapping-immediate ALU ops that no gcc emits (80026F44 0x20050020 addi,
 // 80026FE8 three addi and three add). 80025C04 and 80025D4C are ordinary GTE
 // code and their mtc2/lwc2/swc2 all have macros in psyq/inline_c.h.
-// 80025C04 best attempt below: 87.30% at the original's exact 316 bytes.
-// Remaining, all allocator/scheduling, no structure left:
-//  - retail's scratchpad base is $t0 and holds it across the loop; ours parks
-//    the 0x1F800000 lui in $t1 and copies it to $t0 (one extra move).
-//  - the accumulator at 0x1F800000: retail stores the clamped red with sh and
-//    then RE-READS it in both arms of the green/blue ifs; gcc 2.7.2 keeps the
-//    stored value in a register (v1) and defers the sh past the loads. Making
-//    the u16 view volatile is the untried lever.
-// NOT reachable, whatever the C: splat renders the two GTE buffer addresses as
-// addiu $v0,$t0,%lo(D_1F800004) / %lo(D_1F800014), so the expected object
-// carries an R_MIPS_LO16 reloc there with a literal-zero immediate, while any
-// C spelling that keeps the base a runtime register emits addiu $v0,$t0,4 with
-// no reloc. Same linked bytes (retail's lui has no %hi reloc at all, splat
-// printed it as a raw (0x1F800000 >> 16)), but objdiff can never score them
-// equal. Naming the symbols instead (extern s32 D_1F800004; gte_ldlvl(&D_...))
-// does emit the %lo form, but then gcc gives the hi its own %hi reloc and a
-// separate register, and the score falls to 80.05% with 320 bytes.
+// Best attempt below: 93.90% (332 bytes; retail's are 328). One GfxBlendWork
+// pointer with a volatile accumulator is what reproduces retail's shape: the
+// single $t0 base for every scratchpad access (a second typed pointer costs the
+// extra move), the store of the red part left where it is written, and the
+// RE-READ of the accumulator in all four channel arms. A plain u16 field lets
+// gcc 2.7.2 forward the stores through a register instead: 89.07% and 312
+// bytes, four stores short.
+// What is left is the two jump delay slots: retail holds each arm's accumulator
+// store in them (ori; j; sh) and this body cannot, because reorg will not put a
+// volatile insn in a delay slot, so each arm costs a nop (+2) against the one
+// nop after `lw result.w[1]` that retail keeps and this body fills (-1). Tried
+// and no move: plain field (89.07/312); volatile on the whole pointer target;
+// the red clamp as if/else instead of the ternary; a value local per stage.
+// objdiff can never score the two GTE buffer addresses either: splat renders
+// them addiu $v0,$t0,%lo(D_1F800004) / %lo(D_1F800014), so the expected object
+// carries an R_MIPS_LO16 reloc where a constant base emits addiu $v0,$t0,4.
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025C04);
 /*
-// Interpolates 16-bit colours of pSrc into pDst through GPF: the source colour
-// is staged in the scratchpad as IR1-IR3, GPF blends it against the running
-// colour at 0x1F800000 and the result is clamped and packed back.
 void func_80025C04(s32 count, s32 intensity, u16 *pDst, u16 *pSrc) {
-    s32 *pScratch = (s32 *)PSX_SCRATCH;
-    u16 *pAcc = (u16 *)PSX_SCRATCH;
+    GfxBlendWork *pWork = (GfxBlendWork *)PSX_SCRATCH;
     u16 value;
 
     gte_lddp(intensity << 7);
     while (--count != -1) {
-        pScratch[1] = *pSrc & 0x1F;
-        pScratch[2] = *pSrc & 0x3E0;
-        pScratch[3] = *pSrc & 0x7C00;
-        gte_ldlvl(pScratch + 1);
+        pWork->src[0] = *pSrc & 0x1F;
+        pWork->src[1] = *pSrc & 0x3E0;
+        pWork->src[2] = *pSrc & 0x7C00;
+        gte_ldlvl(pWork->src);
         gte_gpf12();
-        gte_stlvl(pScratch + 5);
-        pAcc[0] = (pScratch[5] < 0x20) ? (pAcc[10] & 0x1F) : 0x1F;
-        if (pScratch[6] >= 0x3E1) {
-            pAcc[0] |= 0x3E0;
+        gte_stlvl(pWork->result.w);
+        pWork->color = (pWork->result.w[0] < 0x20) ? (pWork->result.h[0] & 0x1F) : 0x1F;
+        if (pWork->result.w[1] >= 0x3E1) {
+            pWork->color |= 0x3E0;
         } else {
-            pAcc[0] |= pAcc[12] & 0x3E0;
+            pWork->color |= pWork->result.h[2] & 0x3E0;
         }
-        if (pScratch[7] >= 0x7C01) {
-            pAcc[0] |= 0x7C00;
+        if (pWork->result.w[2] >= 0x7C01) {
+            pWork->color |= 0x7C00;
         } else {
-            pAcc[0] |= pAcc[14] & 0x7C00;
+            pWork->color |= pWork->result.h[4] & 0x7C00;
         }
-        value = pAcc[0] | (*pSrc++ & 0x8000);
-        pAcc[0] = value;
+        value = pWork->color | (*pSrc++ & 0x8000);
+        pWork->color = value;
         *pDst++ = value;
     }
 }
 */
+
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025D4C);
 /* Best parked version 87.89% (604 bytes, retail's exact size).
