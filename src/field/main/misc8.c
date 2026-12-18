@@ -1826,6 +1826,13 @@ typedef struct {
 // (H) the 0x400000 arm's statements reordered to retail's machine order (move.vx += stepX; rotation
 //     |= 0x8000; move.vz += stepZ): 97.13% / 1436 / 359, same 55 differing lines - the interleave is
 //     reorg's, source order does not reach it. Reverted.
+// R774: re-measured LIVE 97.16% / 1436 bytes / 359 insns (retail 1432 / 358), unchanged since R566/R575/R615/R641/R642/R663/R693/R734. Lever
+// j-a-call-crossing-narrow-delta-always-costs-a-new-saved-register covers exactly this body and says the reload body is the best reachable shape.
+// New measured negatives this round: (I) casting the whole vy difference at the store site,
+// 'delta.vy = (s16)(tracked.rotation.y - track->rotationY);', is BYTE-IDENTICAL to the park (97.16 / 1436 / 359, same 55 lines) - the field
+// stays the only home for the value, so no conversion is materialised early and no SImode value survives to be narrowed in the bnez delay
+// slot; (J) deleting the park's dead 'VECTOR unused;' local gives 97.10 / 1436 / 359 with 99 differing lines - that unused slot is
+// load-bearing for the stack/allocno layout, so it stays. Do not reopen without a new lever.
 /*
 void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     IVEC3 moveVec;
@@ -1958,6 +1965,8 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80082620);
+
+
 
 
 
