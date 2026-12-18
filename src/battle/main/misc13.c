@@ -2292,6 +2292,10 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
 // plus the two variable-home copies, everything else downstream. Not retried: permuter (round 695
 // PERMUTER_NONE), cdk/2.6.0 screens (drop six matched functions of the unit), inline helpers,
 // __asm__ alias splits, goto back edge, barriers, s32 a, typed volatile pointer, tail on arg0.
+// ROUND 757 redo lane: un-parked, re-measured 82.46 percent / 456 bytes / 114 insns = retail's EXACT .size and count, so the round-695/705/742 notes are live, not stale. TWO NEW spellings measured this round, both aimed at the one thing the notes never fixed - retail's loop-2 LOAD ORDER is recA, then the param table, then recB, where the m2c tree this body uses reads recB first:
+// 1. the cast sum with the PARAM term FIRST, at all THREE loop-2 sites, '(s32)(table + recA*0x40) + recB*8 + 0x140 + i' (and the matching '[0x140]' forms): it DOES emit retail's load order and retail's per-site addiu/addu chain, but measures 69.90 percent / 452 / 113 - ONE INSTRUCTION SHORT, because the preheader loses retail's ofsA copy and 'a' takes an unmasked home ('move t2,a0' then 'andi v1,t2,0xff' where retail has 'andi v0,a0,0xff' then 'move t2,v0'), so 84 differing lines become 87. Not the win it looks like.
+// 2. the same tree with the +i outside the cast at site 1, '(u8 *)(... + 0x140) + i', targeting retail's 'addiu v0,v0,320 / addu a0,v0,a3' order: BYTE-IDENTICAL to (1), 69.90 / 452 / 113. So the site-1 chain order is not a lever; the TERM ORDER is, and it buys the load order at the price of the preheader copy.
+// CONFIRMED ANEW (this is the real residual, unchanged): retail shares ONE masked pseudo between the ofsA chain and the tail index (one 'andi v0,a0,0xff', a home in t2 that stays live across loop 2) while every spelling here gets two separate RTL trees, so gcc re-emits 'andi v0,a0,0xff' in the loop-exit branch slot and takes its instruction back there. Size and count are already retail's; only the home differs. Do not redo the dead lists in the round-655/671/695/704/722/742 notes.
 /*
 s32 func_800877E0(s32 arg0, s32 arg1) {
     s32 o;
@@ -2335,6 +2339,8 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
     return res;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
+
+
 
 
 
