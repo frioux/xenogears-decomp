@@ -897,6 +897,21 @@ extern s32 WorldMapResolveStepAgainstTerrain();
 // exactly reversed from retail's $fp/$s7; `again = 1;` written as the walk case's
 // first statement (retail's preheader order, reorg moved it into the j delay slot) is
 // byte-identical to this body.
+// best: 74.59% (2108 bytes / 527 insns against retail's 2240 / 560).
+// ROUND 772: 73.93 -> 74.59 from ONE type change, the same family as round 762's
+// but WITHOUT its frame collapse: 's32 next, next2;' (keeping 'u16 triIndex' and
+// its '(s16)triIndex' casts) deletes the five rematerialised 'lhu t,0x6/0x8/0xA(v0)'
+// that sat beside retail's single 'lh' + register copy - the state 1 arm is now
+// 14/14 instructions, retail's - and puts pOut in $s3, retail's slot. Round 762's
+// variant widened triIndex to u32 as well and THAT is what collapsed the frame to
+// 104; u16 triIndex keeps retail's 0xB8 frame. What is left is unchanged: the walk's
+// const 1 takes $s4 where retail rematerialises 'addiu t1,zero,1' per arm, which
+// pushes 'again' to $s2 and pTri to $s1 (retail: again $s4, pTri $s2, state $s1),
+// plus the scratch-base/-1 mirror ($s7/$fp here, $fp/$s7 there) and retail's block
+// order (its shared resolve block sits between the dir[0] and dir[1] tails).
+// The walk's instruction COUNT from the preheader to the dir[0] tail is now 141
+// against retail's 141 (was 159); everything after it is still 60 short because
+// retail emits two copies of the kindMask tree and its own block order.
 /*
 s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
     WorldMapStepMesh* pMesh;
@@ -912,8 +927,8 @@ s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
     s32 kindMask;
     s32 state;
     s32 heightDelta;
-    s16 next;
-    s16 next2;
+    s32 next;
+    s32 next2;
     s16 setIndex;
     u16 triIndex;
 
@@ -1215,6 +1230,8 @@ s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
     return ret;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80095414);
+
+
 
 
 
