@@ -1052,6 +1052,16 @@ extern const char D_8006FB04[];
 // so the sweep ERROR row was stale, not a compile break. It is still not shippable: the whole
 // function switches $sp into the scratchpad around three calls (STACK_SWITCH) and the parked
 // body emulates that with asm volatile, which game code may not use. Not a C job at all.
+// round 755: un-parked and re-measured unchanged - BUILDS, 76.67%, 1136 bytes, 284 insns
+// against retail's 286. The base wall in detail: retail keeps ONE base ($s0 =
+// &g_CameraAt.vz, 0x800AF898) and reaches g_CameraEye.vx at -0x18, g_CameraUp at +8 and
+// g_Scene.viewMatrix at +0xF8 off it, while this body makes gcc materialise a SECOND base
+// ($s0 = &g_CameraEye+8) for the eye loads and re-form %hi/%lo for every other offset. The
+// camera block IS contiguous (g_CameraEye 0x800AF880 .. g_CameraAt2 0x800AF8C0 .. g_Scene
+// 0x800AF990, all +0x110 from that base), so a single struct declaration is the thing to try
+// - but retail also keeps g_CameraEye.vz and g_CameraAt2 ABSOLUTE in the same function, which
+// one struct cannot produce. Unreachable anyway: the three scratchpad $sp switches need
+// inline asm (STACK_SWITCH) and the function owns D_8006FB04, the unit .rodata head.
 /*
 void func_800739C0(void) {
     VECTOR eye;
