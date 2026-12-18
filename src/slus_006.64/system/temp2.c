@@ -790,6 +790,32 @@ gp loads; that reorder is what puts pPrim in s1 instead of s3.
 // y0 in $a0), plus retail interleaves subu/store/subu/store where sched2 emits subu/subu/store/store.
 // Getting the y0 read back behind the divide chain without moving the copy back into the negu block is the
 // next knob, and it is a block-structure question, not a spelling one.
+// PARKED 98.61% / 456 bytes / 114 insns (retail 460 / 115), 9 differing rows. The body below is
+// ONE DEFECT away: cc1's dbr fills the bgez delay slot with the tail's 'move a1,s3' where retail
+// keeps a nop and puts the copy after the negu. cc1's own .s shows it inside .set noreorder
+// ('bgez $17,$L120 / move $5,$19'), so the fill is dbr's, not the scheduler's, and the sole
+// remaining consequence row is the two branch offsets (0x1a8 vs 0x1ac). With the copy in the slot
+// the body is exactly 4 bytes short, which is why it cannot be converted.
+// WHAT GOT HERE (all re-measured this round, cdk preset): dropping the round-760 one-iteration
+// do-while around the tail and using a PLAIN block instead is the whole gain, 95.17 (28 rows) ->
+// 98.52 (13 rows) - the do-while's loop block is what mirrored the caller-saved rotation
+// (x0/nHalf/y0/OT in a2/v1/a0/a3 instead of retail's a0/v0/v1/a2). Keeping y0's read as a local
+// before the block, or writing 'pTile->y0 -= nHalf', or moving the read inside the block are all
+// BYTE-IDENTICAL to the body below. Using the literal 1 for the second packet (instead of the
+// round-650 'x0 = 1' reuse) is what turned the tail's 'li a0,1 / sb a0,3(a1)' into retail's
+// 'li v0,1 / sb v0,3(a1)', so the dead-x0 trick is no longer needed; the first packet's two x0
+// loads stay adjacent without it. Empty '/ do{}while(0) /' barriers between statements and inside
+// the if arm are dropped by cc1 (byte-identical), and '0 - nWidth' / an else-arm abs is
+// byte-identical too. A 4-minute permuter run (base 163 best 120) found nothing beyond the int
+// return below. Preset screen: gcc-2.7.2 95.90, gcc-2.6.0 95.72 (cdk is right).
+// THE ONE LEAD LEFT, and it is not shippable as-is: declaring the function 'int' instead of void
+// gives 460 bytes / 115 insns = retail's EXACT size in 4 rows, but the nop then appears in the
+// SECOND branch's delay slot (retail fills that one with 'li v0,1') while the bgez still takes the
+// copy - i.e. the same dbr fill decision, displaced. This callback's signature is void in
+// g_SpriteTaskHandlers, so it must not be parked as int; it is recorded here because it proves the
+// fill is sensitive to the function's return type, which a later round may exploit with a legal
+// spelling (worth one probe: does a 'return 0;'-less int body ever fill retail's way, or an
+// extern-visible prototype of another type?).
 /*
 void func_80025544(WorkListEntry* pTask) {
     SpriteData* pSpriteData;
@@ -805,7 +831,6 @@ void func_80025544(WorkListEntry* pTask) {
     long sxy2;
     long flag;
     u16 x0;
-    u16 y0;
     u32 color;
     s32 nWidth;
     s32 nHalf;
@@ -848,11 +873,10 @@ void func_80025544(WorkListEntry* pTask) {
     if (nWidth < 0) {
         nWidth = -nWidth;
     }
-    y0 = pTile->y0;
-    do {
+    {
         nHalf = nWidth / 2;
         pTile->x0 = x0 - nHalf;
-        pTile->y0 = y0 - nHalf;
+        pTile->y0 -= nHalf;
 
         color = *((u32*)&pSpriteData->red);
         setlen(pPrim, 3);
@@ -860,18 +884,19 @@ void func_80025544(WorkListEntry* pTask) {
         pPrim->h = nWidth;
         pTile->w = nWidth;
         AddPrim(&g_GfxCurOT[nOTOffset], pPrim);
-    } while (0);
+    }
 
     pPrimTPage = g_GfxCurWorkBuffer;
-    x0 = 1;
-    if (!((u8*)(pPrimTPage + x0) < (u8*)g_GfxCurWorkBufferEnd)) {
+    if (!((u8*)(pPrimTPage + 1) < (u8*)g_GfxCurWorkBufferEnd)) {
         return;
     }
-    g_GfxCurWorkBuffer = pPrimTPage + x0;
+    g_GfxCurWorkBuffer = pPrimTPage + 1;
     setDrawTPage(pPrimTPage, 0, 0, pSpriteData->field_0x3C_0 & 0x60);
     AddPrim(&g_GfxCurOT[nOTOffset], pPrimTPage);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025544);
+
+
 
 
 
