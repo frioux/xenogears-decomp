@@ -701,6 +701,16 @@ int ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel) {
 // the extra 'move s4,s3') and the arg promotion - this body keeps arg4/arg5/arg8 in $s7/$s8/$s5 and
 // spills arg6/arg7/arg9, retail keeps arg4/arg5/arg6 in $s6/$s7/$s8 with the const 1 in $s5.
 // Dropping the nIndex copy on THIS shape is 95.71 / 936 / 234 (it loses a saved pair), so it stays.
+// ROUND 768 (park lane): re-unparked and re-measured the body below at 96.22 / 948 bytes / 237 insns against retail 944 / 236 (97 differing lines) - unchanged, not stale. Two new measurements, both on this shape:
+// (1) The no-copy body (ArchiveDecodeSector(index) instead of the s32 nIndex copy) on THIS 3-block shape is 95.71 / 936 / 234 - still 2 insns SHORT of retail and it does reach retail's arg promotion (arg4/arg5/arg6 in $s6/$s7/$fp) plus arg8 promoted into $s4, so the copy is not what blocks the arg set.
+// (2) A fourth barrier between the retryCount store and the D_80059F24=arg4 store (statement 14 of the 24-statement group, NOT in round 763's 6/9/10/20/21 sweep) is 95.97 / 948 / 237.
+// THE MECHANISM IS NOW READ OFF -dl/-dg ON THIS BODY (cc1, -O2 -G8 -da -dl -dg on build/src/.../archive.c.i; dumps land as x.i.greg / x.i.lreg):
+//   objs: 20 regs to allocate: 130 135 88 129 73 91 72 114 90 102 92 93 123 84 74 76 78 80 82 86
+//   dispositions: 88 in 16  114 in 16  72 in 19  73 in 17  74 in 22  76 in 23  78 in 30  84 in 21  90 in 17  91 in 18  92 in 20  93 in 17
+//   88 = i (14 refs / 35 insns, 2 bytes), 114 = the const 1 (5 / 60), 93 = pLoc (3 refs), 84 = arg8 (3 / 44), 91 = nSections (5 / 47), 72 = index (7 / 77), 73 = pStreamFile (7 / 46, pointer).
+//   '114 conflicts: 72 74 76 78 80 86 91 93 114 2 4 5 29' - const1 conflicts with pLoc(93) but NOT with i(88), so gcc's find_reg hands it $s0, the register i already holds and no conflicting allocno needs. That share is exactly the 9th value in a slot retail spends a dedicated register on, i.e. retail's 236 vs our 234 (no-copy) is ONE save/restore pair: retail's const1 does not share.
+//   The only C-side lever left is ORDER, not a barrier: if pLoc outranked const1 it would claim $s0 first (it also does not conflict with i) and const1 would be pushed into a free numbered register - retail's shape. pLoc is 3 refs against const1's 5, and the distance is one floor_log2 step (a 4th reference), because 2*4/22 insns would outrank 2*5/60; retail's own 236-instruction stream contains no fourth reference to that address (def + the CdIntToPos arg + the CdControlF arg), so it is unreachable from C. The 948-byte body is 1 insn OVER retail (the s32 nIndex copy) and the 936-byte one is 2 UNDER (that copy plus the pair), so no body in between exists either.
+// PARKED on that arithmetic. Preset re-screened on this 948 body: Default 96.22, gcc-2.7.2-cdk 87.91, gcc-2.6.0 95.06 (and the unit cannot switch: ArchiveReadFile 99.93, ArchiveCdDriveCommandHandler 99.94 under 2.6.0). No permuter run: below the 99% bar, and round 552's run on this body found only wrong code.
 /*
 int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4, u16 arg5, u16 arg6, u16 arg7, u16 arg8, u16 arg9) {
     s16 i;
@@ -815,6 +825,8 @@ int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4
     return 0;
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_80029EB0);
+
+
 
 
 
