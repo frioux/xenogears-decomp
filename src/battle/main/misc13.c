@@ -1623,6 +1623,7 @@ typedef struct {
 //    - Under gcc-2.6.0 this same struct body is 93.84 (so 2.6.0 is slightly kind to the function) and the unit's matched BattleDrawCommandRowSprites / BattleDrawSlotSpriteColumns stay 100.0 under it - a PRESET_260 lead for whoever screens the unit, NOT a match.
 //    - gcc-2.7.2-cdk is out: 67.45.
 //    Cause, one line: retail's compile kept TWO anchors 8 apart (sp+0x18 for the stores, sp+0x20 for the call); every source spelling tried makes gcc 2.7.2 CSE them into one, and the 788/197 pDigitRect spelling that does keep both takes the register retail keeps the ids bound in (note above).
+// PARKED 93.84%, 784 bytes / 196 insns = retail's EXACT size and count (round 769 lane: un-parked, re-measured 91.74 then 93.84, 26 -> 20 differing lines). NEW BEST by transferring the func_80086028 round-749/766 MASKED-ARGUMENT-LOCAL lever, which closes BOTH BattleSetPolyFT4RectH13 andi groups: each call's y argument split into three statements (y = quad + (arg2 + 1) * 0x10; y = y + 0x86; yMasked = y & 0xFFFE;) with 'u32 yMasked' and a 'u16 xArg = (0xC8 - arg1 * 0x10) & 0xFFF8;' passed in place of the inline masks. Call 1 alone: 92.82. Call 2 needs its OWN locals (y2/y2Masked/xArg2), NOT a reuse of y/yMasked/xArg (that is 86.93 and re-rotates the whole saved set). Measured dead this round: hoisting the len mask as its own statement ('len = len & 0xFF;' before the primStart load) to move retail's early 'andi s1,s1,0xff' - 92.95 / 44 lines. Residual now, 20 lines, two classes: (1) 3 lines - the call-1 primStart load 'lw v1,0(s0)' is hoisted right after the lui/addiu here, retail defers it to just before its first use (after 'sw v0,16(sp)'), and retail masks len before 'lw t0,64(sp)'; (2) the digit store block is still the round-724 either/or - this struct body gets retail's STORE anchor (sp+24 + giv, disp 8/0xA/0xC/0xE) but forms the call arg as addiu a0,a0,8 + addu, where retail hoists addiu a0,sp,32 into the beq slot then addu a0,a0,v1. Separate locals (RECT header; RECT digits[4]) gets the call anchor and loses the store anchor at 780/195, one instruction short - cannot link.
 /*
 s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     BattleValueDigitRects rects;
@@ -1634,6 +1635,12 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     s32 x;
     s32 len;
     s32 primStart;
+    s32 y;
+    u32 yMasked;
+    u16 xArg;
+    s32 y2;
+    u32 y2Masked;
+    u16 xArg2;
     u8 *pDigit;
     u8 *pDigitEnd;
 
@@ -1653,10 +1660,13 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     rects.header.h = 0xD;
     LoadImage(&rects.header, *arg4);
     primStart = ((s32 *)g_BattlePrimStartIndex)[0];
+    y = quad + (arg2 + 1) * 0x10;
+    y = y + 0x86;
+    yMasked = y & 0xFFFE;
+    xArg = (0xC8 - arg1 * 0x10) & 0xFFF8;
     BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2 + primStart) * 0x28 +
                                               (0x5550 + (s32)g_BattleSpriteColumnWork)),
-                            (quad + (arg2 + 1) * 0x10 + 0x86) & 0xFFFE,
-                            (0xC8 - arg1 * 0x10) & 0xFFF8, (q * 0x78) & 0xF8, 0x1A, len & 0xFF);
+                            yMasked, xArg, (q * 0x78) & 0xF8, 0x1A, len & 0xFF);
     func_80076D58((u8 *)(s32)(ofs + (0x5C80 + (s32)g_BattleSpriteColumnWork)), 0, 3);
     BattleParseNumberToDigits(*(u16 *)((u8 *)g_BattlePrimStartIndex + (u8)arg3 * 2 + 0x60D8));
     x = arg1 * 8 + 0x3DE;
@@ -1675,16 +1685,20 @@ digit:
     pDigit++;
     if ((s32)pDigit < (s32)pDigitEnd) goto digit;
     primStart = ((s32 *)g_BattlePrimStartIndex)[0];
+    y2 = arg1 * 4 + (arg2 + 1) * 0x10;
+    y2 = y2 + 0xEA;
+    y2Masked = y2 & 0xFFFE;
+    xArg2 = (0xC8 - arg1 * 0x10) & 0xFFF8;
     BattleSetPolyFT4RectH13((POLY_FT4 *)(s32)((arg1 * 2 + primStart) * 0x28 +
                                               (0x5C80 + (s32)g_BattleSpriteColumnWork)),
-                            (arg1 * 4 + (arg2 + 1) * 0x10 + 0xEA) & 0xFFFE,
-                            (0xC8 - arg1 * 0x10) & 0xFFF8, (arg1 * 0x20 + 0x78) & 0xF8, 0,
-                            (count * 8) & 0xFF);
+                            y2Masked, xArg2, (arg1 * 0x20 + 0x78) & 0xF8, 0, (count * 8) & 0xFF);
     g_BattleSpriteColumnWork[0x5D80]++;
     g_BattleSpriteColumnWork[0x5D82]++;
     return arg1 + 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086C88);
+
+
 
 
 
@@ -2346,6 +2360,7 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
 // 1. the cast sum with the PARAM term FIRST, at all THREE loop-2 sites, '(s32)(table + recA*0x40) + recB*8 + 0x140 + i' (and the matching '[0x140]' forms): it DOES emit retail's load order and retail's per-site addiu/addu chain, but measures 69.90 percent / 452 / 113 - ONE INSTRUCTION SHORT, because the preheader loses retail's ofsA copy and 'a' takes an unmasked home ('move t2,a0' then 'andi v1,t2,0xff' where retail has 'andi v0,a0,0xff' then 'move t2,v0'), so 84 differing lines become 87. Not the win it looks like.
 // 2. the same tree with the +i outside the cast at site 1, '(u8 *)(... + 0x140) + i', targeting retail's 'addiu v0,v0,320 / addu a0,v0,a3' order: BYTE-IDENTICAL to (1), 69.90 / 452 / 113. So the site-1 chain order is not a lever; the TERM ORDER is, and it buys the load order at the price of the preheader copy.
 // CONFIRMED ANEW (this is the real residual, unchanged): retail shares ONE masked pseudo between the ofsA chain and the tail index (one 'andi v0,a0,0xff', a home in t2 that stays live across loop 2) while every spelling here gets two separate RTL trees, so gcc re-emits 'andi v0,a0,0xff' in the loop-exit branch slot and takes its instruction back there. Size and count are already retail's; only the home differs. Do not redo the dead lists in the round-655/671/695/704/722/742 notes.
+// PARKED 82.46%, 456 bytes / 114 insns = retail's EXACT size and count (round 769 lane: un-parked, re-measured 82.46 / 456 / 114, unchanged - the round-695/705/757 body and number are live). Residual unchanged, one class: retail shares ONE masked-arg0 pseudo (preheader 'andi v0,a0,0xff' + 'move t2,v0', home t2 live across loop 2, spent on the tail 'g_BattleActorCharIds[t2]') and spends %a0 on 'addu a0,v0,a3' for pEntry+i; this body keeps arg0 itself live in %a0 and pays a loop-exit-slot 'andi v0,a0,0xff' instead, so pEntry takes a temp and 0xFF is hoisted where retail re-materialises it in-loop. Size and count are already retail's; only the homes differ (84/114 lines).
 /*
 s32 func_800877E0(s32 arg0, s32 arg1) {
     s32 o;
@@ -2389,6 +2404,8 @@ s32 func_800877E0(s32 arg0, s32 arg1) {
     return res;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
+
+
 
 
 
