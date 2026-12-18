@@ -524,6 +524,18 @@ void SpriteSetAnimFile(SpriteData* pSprite, SpriteAnimPackageFileHeader* pAnimPa
 //  (ii) m2c draft re-read this round: same structure as (l) above (flag word through a temp, body wrapped in if (!= NULL)) and its arm-test inversion, already measured 60.69. Nothing new.
 // The residual is unchanged: 5 instructions (retail's entry copy move a3,a1 with the parity chain running in place in a1, retail's per-arm move a3,v0 / move a0,v0 pairs and case 0's move v1,a2). Every spelling reaches 668/167 or worse; the gap is the allocator keeping ONE live copy of the id where retail keeps two.
 // ROUND 756 (redo): re-measured the round-728 body at 77.17% (668 / 167; retail 688 / 172) - the note is honest - and confirmed the residual composition instruction by instruction: 2 of the 5 are the per-arm group/offset copies (retail move a3,v0 + move a0,v0 in case 1, addu a0/v1 + addu a3/v1 in case 2), 1 is case 0's move v1,a2 (pAnimation copied before its in-place +6), 1 is the entry move a3,a1, and 1 is the tail's fresh lw v0,168 after the switch (cse keeps our a2 across the switch where retail reloads). The head deadlock is circular, which is why every spelling lands at 167: the arms read (s16)animId, so the parameter is live into the switch and the s16 chain cannot run in place in a1 (it takes v0); making the arms read the copy (lever cc) lets the copy coalesce away, so the chain keeps its register but the move reappears. Two levers consulted, both closed: a-a-surviving-copy-of-a-live-pointer-re-allocates-the-whole-function (a copy that survives the coalescer costs a callee-saved register and mirrors everything) and a-global-that-retail-reloads-per-region-is-not-one-long-lived-cse-value (the 1-instruction tail reload). (jj) NEW this round: index as a declaration initialiser (s32 index = animId; at the top, statement removed) is 77.08 / 668 / 175 differing lines - the copy still does not survive at entry and only the ordering moves. convertible.py: the unit is convertible (1 stub left, func_8001FBE4), nothing here is BLOCKED.
+// ROUND 770 (redo): re-measured the round-728 body at 77.17% (668 / 167; retail 688 / 172) - the note is
+// honest. One new composition, the last untried route to retail's in-place parity chain: REASSIGN THE
+// PARAMETER for the chain and let the arms read a never-reassigned copy (`index = animId; pSpriteData->
+// field_0x80 = animId; animId = (s16)animId + 0x400; if (animId & 1)`, cases 1/2 reading `(s16)index`),
+// so that $a1 should fall free after the store and the chain should land in it. It does not: the copy is
+// LOST and the object is 76.50 / 664 / 166 (`sll v0,a1,16`, no `move`), because with the chain no longer
+// reading the original value `index` and `animId` are the same SSA value, so one pseudo holds both and
+// the chain takes $v0. That closes the axis: the copy survives only while the ARMS keep `animId` live
+// (which is what pins $a1 and forces the chain to $v0), and the whole 5-instruction residual is then one
+// {a0,a2,a3} rotation of the long-lived arm index - retail $a3 (offset $a0, pAnimation $a2), ours $a0
+// (pAnimation $a3) - i.e. global_alloc's choice for one cross-block pseudo, not a source statement.
+// Park stands at 77.17%. Do not re-brief.
 /*
 void func_800223B0(SpriteData* pSpriteData, s32 animId) {
     s32 prevGroup;
