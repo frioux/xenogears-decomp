@@ -2245,8 +2245,12 @@ typedef struct {
 // Round 673 measured dead: a 'u8 loops' local assigned from unk6 in each create arm (byte-identical to no local, 99.16 / 1144 / 286 - cse1 folds it back into the store's subreg), and a per-arm 'u16 frame = numFrames;' local used for endFrame (96.89 / 1140 / 285: the copy survives as 'move a1,t0', the load is still 'lw t0,0x10(sp)', and the store degrades to 'sh a1,18(a0)').
 // NAMED CAUSE, unchanged and now measured on both sites: levers.md j-a-byte-store-of-a-spilled-parameter-reloads-wide (a narrow store of a spilled s32 parm reloads the slot WIDE; only nominal_mode == passed_mode - i.e. a 1-byte aggregate - keeps a MEM whose use reloads narrow) plus e-a-slot-written-word-and-read-halfword for 0x10. The 4-byte-aggregate variant of the trick would narrow by (subreg:QI (mem:SI)) at offset 0, which on big-endian is the MSB, i.e. not the value; not attempted (wrong code).
 // No permuter run: this unit owns its .rodata ('[.., .rodata, ... main]' present in config/lib_gear.yaml) and levers.md records the permuter asserting on R_MIPS_PC16 there. Not at 100, so re-parked.
+// R778: 99.16% / 1144 bytes / 286 insns = retail's EXACT size and count, 8 differing lines at TWO sites, all four a NARROW RELOAD of a word stack slot at a narrow store (levers.md j-a + e-a):
+//   (a) lbu t0,0x8C(sp) x2 for 'pObject->loops = unk6' (6th param, word RMW at its own slot at entry);
+//   (b) lhu t0,0x10(sp) x2 for 'pObject->endFrame = numFrames' (slot written 'sw' twice).
+// Newly measured dead this round (on top of rounds 655/664/673/689): a union local 'union {s32 word; u16 half;} frame' whose .half is the endFrame source reads WIDE ('lw 64(sp)') and adds a slot, shifting every other stack slot by 8 (99.08 / 1144 / 286, 52 lines); '*(u16*)&numFrames' does emit the equivalent width but makes the parm addressable - frame 0x70, 1136 bytes / 284 insns, 96.14%. Two try_flags: 2.7.2 98.74, cdk 89.28. One 3-minute permuter run (1375 iterations, base 800) NONE.
+// Both sites need (subreg:QI/HI (mem:SI)) at byte 0 of a slot whose own stream is SImode - unreachable from source (the front end only ever asks for the lowpart, which reads offset 3/2, and retail reads offset 0, i.e. the MSB end). Do not re-spell.
 /*
-// PARK_LIVE: 99.16% 1144 bytes / 286 insns, retail 1144/286
 s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s32 numFrames,
                   s32 absolute, s32 unk6, JointObjectTypeArg typeArg) {
     Temp3* pObject;
@@ -2414,6 +2418,8 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
     return count;
 }*/
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF0B4);
+
+
 
 
 
