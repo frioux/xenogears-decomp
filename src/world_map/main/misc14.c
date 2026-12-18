@@ -841,6 +841,43 @@ extern s32 WorldMapResolveStepAgainstTerrain();
 // the loop end; g_WorldMapStepSpriteSet is the sprite set the step is resolved in
 // (-1 = none) and g_WorldMapStepTriangleIndex its current triangle, both s32 globals
 // holding 16-bit values; the outer case body source order is 0, 1, 2, 4, 3, 5, 6.
+// best: 73.93% (2120 bytes, 512 differing lines) - re-measured round 755 from the
+// parked 72.47% body (2124 bytes, 577 differing lines). Frame is retail's 0xB8.
+// THE FIND: `s32 ret;` and `s32 state;` must NOT be initialised at the top of the
+// function. The park carried `ret = 0;` before the mode select and `s32 state = 0;`,
+// and retail has neither: its s5 (ret) is only ever WRITTEN inside the switch
+// ('li s5,1' at .L80095580, 'addu s5,zero,zero' at .L8009565C/.L80095744, 'move
+// s5,v0' after each Resolve) and its s1 (state) starts at func_80085760's return
+// ('addu s1,v0,zero', .L800957A8). Dropping both initialisers moved 72.47 -> 73.93,
+// took the frame from 0xB0 to retail's 0xB8 (the extra 8-byte anonymous slot the
+// older notes could not reach) and cut 65 differing lines. The 'ret' path that would
+// read it uninitialised is the outer switch's unreachable mode==2 arm, and retail has
+// exactly that shape ('addu v0,s5,zero' at .L80095580/.L80095584), so this is the
+// original body's own UB, not a new one.
+// MEASURED UNCHANGED from the older park (all re-checked by alignment on the 16
+// call sites this round): the instruction count per region now matches retail's
+// instruction for instruction - the entry probe/pOut block (37/26/4/28/19/13/30/23/9/
+// 32/19), the walk (141/71/21/16) and the tail are identical counts left and right,
+// so what is left is REGISTER NAMES and BLOCK ORDER, not missing code.
+// WHAT IS LEFT (in priority order, all measured):
+//  1. THE THREE CALLEE-SAVED CONSTANTS ROTATE. Retail: base 0x1F800000 in $s8/fp,
+//     -1 in $s7, const 1 rematerialised per arm in $t1, pOut in $s3. This body: base
+//     $s7, -1 in $s8, and const 1 held in $s3 (serving both 'bne kind,1' per arm and
+//     nothing else), which pushes pOut to $s4 and again to $s2. See levers.md
+//     a-block-local-constant-that-crosses-a-call-is-the-s0-occupant: a block-local
+//     constant that crosses calls is handed the lowest free callee-saved slot by
+//     local_alloc before global_alloc runs. Every spelling of 'kind != 1' feeds the
+//     same const_int, so it cannot be broken from source (measured rounds 472/513).
+//  2. BLOCK ORDER: retail emits the walk's shared resolve block (.L80095B2C) between
+//     the dir[0] tail (.L80095A14) and the dir[1] tail (.L80095B84); this body emits
+//     all three align tails first. The 'resolve:' label position is inert (round 472).
+//  3. The mask dispatch tree: retail tests 'li t1,1 / beq / slti 2 / li t1,2 / beq /
+//     li v0,3', this body tests 'li t1,2 / beq / slti 3 / li v0,3'. Reordering the
+//     inner switch's labels to 1,2,3 measured identical (round 472).
+//  4. The 5 addiu a0,fp,%lo(g_WorldMapStepProbePos) sites (base+offset WITH a symbol
+//     reloc) that no C spelling gives; linked bytes identical, see func_80095CD4.
+// MEASURED AND REJECTED this round: gcc-2.7.2-cdk and gcc-2.6.0 (rounds 472/513);
+// triIndex as s16 (67.74); 'again = 1' moved inside the walk case (identical).
 /*
 s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
     WorldMapStepMesh* pMesh;
@@ -854,7 +891,7 @@ s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
     s32 i;
     s32 mask;
     s32 kindMask;
-    s32 state = 0;
+    s32 state;
     s32 heightDelta;
     s16 next;
     s16 next2;
@@ -873,7 +910,6 @@ s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
     WorldMapWrapPosition(pOut);
     pOut->y = WorldMapGetTilePlaneHeight(pOut->x, pOut->z) - 0x4000;
 
-    ret = 0;
     if (g_WorldMapStepSpriteSet == WORLD_MAP_STEP_NONE) {
         mode = WORLD_MAP_STEP_SEARCH;
     } else {
@@ -1160,6 +1196,8 @@ s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
     return ret;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80095414);
+
+
 
 
 

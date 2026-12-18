@@ -36,6 +36,8 @@
 
 // a sprite whose projected depth reaches this is not drawn
 #define WORLD_MAP_SPRITE_SZ_MAX 0xB00
+// the same depth test for a whole sprite set: one this far out is not drawn
+#define WORLD_MAP_SPRITE_SET_SZ_MAX 0xD80
 
 // CLUT ids WorldMapLoadTextureClut builds, one GetClut per row it fills
 #define WORLD_MAP_CLUT_ID_COUNT 16
@@ -212,6 +214,21 @@ typedef struct {
 
 // Partial view of the GTE work area in the scratchpad at 0x1F800000.
 extern s16 D_8009D718[];
+
+// The scratchpad slots the sprite-set pass of func_800848F4 works in.
+typedef struct {
+    /* 0x000 */ WorldMapPos delta; // sprite set's x/z distance from the camera
+    /* 0x00C */ s32 unk0C;
+    /* 0x010 */ VECTOR scale;
+    /* 0x020 */ s32 flag; // RTPS clip flag
+    /* 0x024 */ s32 unk24;
+    /* 0x028 */ s32 sz; // RTPS projected depth
+    /* 0x02C */ u8 unk2C[0x74];
+    /* 0x0A0 */ SVECTOR rot;
+    /* 0x0A8 */ u8 unkA8[0x48];
+    /* 0x0F0 */ MATRIX mat;
+    /* 0x110 */ MATRIX view;
+} WorldMapCameraWork; // Size: 0x130
 
 typedef struct {
     /* 0x00 */ VECTOR vert0; // first RotTrans output
@@ -589,7 +606,80 @@ void WorldMapFreeSpriteSets(void) {
 void WorldMapSetSpriteSetParent(s32 arg0, s32 arg1) {
     g_WorldMapGroups[arg1].pParent = &g_WorldMapGroups[arg0];
 }
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8_b", func_800848F4);
+void func_800848F4(void) {
+    WorldMapCameraWork *pWork = (WorldMapCameraWork *)0x1F800000;
+    WorldMapEntry *pChain;
+    s32 camX;
+    s32 camZ;
+    s32 scale;
+    s32 i;
+
+    scale = WORLD_MAP_SPRITE_SET_SCALE;
+    // the original writes the scale vector and the zeroed rotation vector as
+    // absolute scratchpad slots, not through the work block
+    *(s32 *)0x1F800018 = scale;
+    *(s32 *)0x1F800014 = scale;
+    *(s32 *)0x1F800010 = scale;
+    g_ModelRenderTestFlags = 3;
+    g_BattleFramePolyCount = 0;
+    g_BattleEmittedPacketCount = 0;
+    *(s16 *)0x1F8000A4 = 0;
+    *(s16 *)0x1F8000A2 = 0;
+    *(s16 *)0x1F8000A0 = 0;
+    camX = g_WorldMapCameraTarget >> 12;
+    camZ = g_WorldMapCameraTargetZ >> 12;
+    for (i = 0; i < g_WorldMapSpriteSetCount; i++) {
+        if (g_WorldMapGroups[i].hidden != 0) {
+            continue;
+        }
+        pWork->mat = g_WorldMapGroups[i].mat;
+        pWork->mat.t[0] = g_WorldMapGroups[i].x;
+        pWork->mat.t[1] = g_WorldMapGroups[i].y;
+        pWork->mat.t[2] = -g_WorldMapGroups[i].z;
+        pChain = &g_WorldMapGroups[i];
+        while (pChain->pParent != 0) {
+            pChain = pChain->pParent;
+            pChain->mat.t[0] = pChain->x;
+            pChain->mat.t[1] = pChain->y;
+            pChain->mat.t[2] = -pChain->z;
+            gte_SetRotMatrixRows_gpr(&pChain->mat);
+            gte_ldclmv(&pWork->mat.m[0][0]);
+            gte_mvmva(1, 0, 3, 3, 0);
+            gte_stclmv(&pWork->mat.m[0][0]);
+            gte_ldclmv(&pWork->mat.m[0][1]);
+            gte_mvmva(1, 0, 3, 3, 0);
+            gte_stclmv(&pWork->mat.m[0][1]);
+            gte_ldclmv(&pWork->mat.m[0][2]);
+            gte_mvmva(1, 0, 3, 3, 0);
+            gte_stclmv(&pWork->mat.m[0][2]);
+            gte_SetTransMatrix_gpr(&pChain->mat);
+            gte_ldlv0(&pWork->mat.t[0]);
+            gte_mvmva(1, 0, 0, 0, 0);
+            gte_stlvnl(&pWork->mat.t[0]);
+        }
+        pWork->delta.x = pWork->mat.t[0] - camX;
+        pWork->delta.z = -pWork->mat.t[2] - camZ;
+        WorldMapWrapDeltaScaled(&pWork->delta);
+        pWork->mat.t[0] = pWork->delta.x;
+        pWork->mat.t[2] = -pWork->delta.z;
+        ScaleMatrix(&pWork->mat, &pWork->scale);
+        CompMatrix(&g_WorldMapViewMatrix, &pWork->mat, &pWork->view);
+        SetRotMatrix(&pWork->view);
+        SetTransMatrix(&pWork->view);
+        gte_ldv0(&pWork->rot);
+        gte_rtps();
+        gte_stflg(&pWork->flag);
+        if (pWork->flag < 0) {
+            continue;
+        }
+        gte_stsz(&pWork->sz);
+        if (pWork->sz >= WORLD_MAP_SPRITE_SET_SZ_MAX) {
+            continue;
+        }
+        ModelRenderPacket(g_WorldMapGroups[i].pModel, g_WorldMapGroups[i].pPackets[g_WorldMapPrimPacketIndex],
+                          g_WorldMapRenderContext->pOt[0], D_8009AD2C[(s16)g_WorldMapGroups[i].flags]);
+    }
+}
 // Round 164: un-parked and repaired - the park did not compile (pScale and pB had
 // no declarations; both are the scale VECTOR at 0x1F800010, pB was pScale's
 // second name). It builds now and still measures 76.46%, 1060 bytes.
@@ -604,86 +694,7 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8_b", func_800848F4);
 // $12-$14 (gte_SetRotMatrix_gpr order), and its first matrix load reaches the
 // node through $t4-$t6, so gte_SetRotMatrix + gte_SetTransVector cannot
 // reproduce it as two macro calls.
-/*
-void func_800848F4(void) {
-    MATRIX *pMat;
-    MATRIX *pOut = (MATRIX *)0x1F800110;
-    SVECTOR *pRot = (SVECTOR *)0x1F8000A0;
-    VECTOR *pScale = (VECTOR *)0x1F800010;
-    WorldMapPos *pDelta = (WorldMapPos *)0x1F800000;
-    WorldMapEntry *pChain;
-    s32 camX;
-    s32 camZ;
-    s32 scale;
-    s32 i;
-    long flag;
 
-    scale = 0x800;
-    *(s32 *)&pScale->vz = scale;
-    *(s32 *)&pScale->vy = scale;
-    *(s32 *)&pScale->vx = scale;
-    g_ModelRenderTestFlags = 3;
-    g_BattleFramePolyCount = 0;
-    g_BattleEmittedPacketCount = 0;
-    pRot->vz = 0;
-    pRot->vy = 0;
-    pRot->vx = 0;
-    camX = g_WorldMapCameraTarget >> 12;
-    camZ = g_WorldMapCameraTargetZ >> 12;
-    for (i = 0; i < g_WorldMapSpriteSetCount; i++) {
-        if (g_WorldMapGroups[i].hidden != 0) {
-            continue;
-        }
-        *pMat = g_WorldMapGroups[i].mat;
-        pMat->t[1] = g_WorldMapGroups[i].x;
-        pMat->t[2] = g_WorldMapGroups[i].y;
-        pMat->t[3] = -g_WorldMapGroups[i].z;
-        pChain = g_WorldMapGroups[i].pParent;
-        while (pChain != 0) {
-            pChain->mat.t[1] = pChain->x;
-            pChain->mat.t[2] = pChain->y;
-            pChain->mat.t[3] = -pChain->z;
-            gte_SetRotMatrix(&pChain->mat);
-            gte_ldclmv(&pMat->m[0][0]);
-            gte_mvmva(1, 0, 3, 3, 0);
-            gte_stclmv(&pMat->m[0][0]);
-            gte_ldclmv(&pMat->m[0][1]);
-            gte_mvmva(1, 0, 3, 3, 0);
-            gte_stclmv(&pMat->m[0][1]);
-            gte_ldclmv(&pMat->m[0][2]);
-            gte_mvmva(1, 0, 3, 3, 0);
-            gte_stclmv(&pMat->m[0][2]);
-            gte_SetTransVector(&pChain->mat);
-            gte_ldlv0(&pMat->t[1]);
-            gte_rt();
-            gte_stlvnl(&pMat->t[1]);
-            pChain = pChain->pParent;
-        }
-        pDelta->x = pMat->t[1] - camX;
-        pDelta->z = -pMat->t[3] - camZ;
-        WorldMapWrapDeltaScaled(pDelta);
-        pMat->t[1] = pDelta->x;
-        pMat->t[3] = -pDelta->z;
-        ScaleMatrix(pMat, pScale);
-        CompMatrix(&g_WorldMapViewMatrix, pMat, pOut);
-        SetRotMatrix(pOut);
-        SetTransMatrix(pOut);
-        gte_ldv0(pRot);
-        gte_rtps();
-        gte_stflg_val(flag);
-        *(s32 *)0x1F800020 = flag;
-        if (*(s32 *)0x1F800020 < 0) {
-            continue;
-        }
-        gte_stsz((s32 *)0x1F800028);
-        if (*(s32 *)0x1F800028 >= 0xD80) {
-            continue;
-        }
-        ModelRenderPacket(g_WorldMapGroups[i].pModel, g_WorldMapGroups[i].pPackets[g_WorldMapPrimPacketIndex],
-                          *(u_long **)(g_WorldMapRenderContext + 0x70), D_8009AD2C[g_WorldMapGroups[i].flags]);
-    }
-}
-*/
 // Not attempted: 259 instructions, no C written, no percentage. splat already
 // labels the stub "Handwritten function" and the body is one GTE pipeline, so
 // this is the class AGENTS.md calls unmatchable blind; it needs the whole body
@@ -983,6 +994,18 @@ s32 WorldMapCheckTriangleEdgeSide(WorldMapPos *pPos, s32 yOffset, u16 setIndex, 
     return (pDst->vx ^ pDst->vy) >> 31;
 }
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8_b", func_80085760);
+// Round 754: re-measured, still 78.64% (1368 bytes). A fresh body written from
+// the .s with absolute literals for every scratchpad slot was WORSE both ways:
+// one `(VECTOR *)0x1F8000xx` per slot = 74.06% (1528 bytes), the same slots as
+// `*(s32 *)0x1F8000xx` scalars = 62.58% (1496 bytes). Both times gcc kept each
+// literal address in a callee-saved register (frame 0x40, s0-s7) instead of
+// emitting the bare-constant `sw $v0,(0x1F8000xx)($at)`, so the pointer-local
+// body below remains the best. What DID close in this unit (func_800848F4,
+// 68.77 -> 99.86) was: a struct over the scratchpad so gcc has ONE base, the
+// matrix translation at t[0..2] (not t[1..3]), gte_SetRotMatrixRows_gpr +
+// gte_SetTransMatrix_gpr instead of gte_SetRotMatrix/SetTransVector, and
+// gte_stflg(&slot) instead of gte_stflg_val + store - porting those four here is
+// the next move, not another spelling of the absolute addresses.
 // Best: 78.64% in 1368 bytes vs retail's 1400 (32 bytes / 8 insns short). The
 // body below is structurally right -- it is the register frame that is wrong:
 // retail's frame is 0x30 and it keeps only three scratchpad bases live

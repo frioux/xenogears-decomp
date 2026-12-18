@@ -506,6 +506,19 @@
 	: "r"( r0 )						\
 	: "$12", "$13", "$14" )
 
+/* Translation only, out of a MATRIX, interleaved through $12-$14: the tail of
+   gte_SetRotMatrix_gpr, for callers that leave the rotation rows loaded. */
+#define gte_SetTransMatrix_gpr( r0 ) __asm__ volatile ( \
+	"lw\t$12, 20( %0 );" \
+	"lw\t$13, 24( %0 );" \
+	"ctc2\t$12, $5;" \
+	"lw\t$14, 28( %0 );" \
+	"ctc2\t$13, $6;" \
+	"ctc2\t$14, $7" \
+	: \
+	: "r"( r0 ) \
+	: "$12", "$13", "$14" )
+
 /* Rotation rows without the translation, through $12-$14: the effect renderer
    loads its secondary matrix this way and sends TRX-TRZ separately. */
 #define gte_SetRotMatrixRows_gpr( r0 ) __asm__ volatile ( \
