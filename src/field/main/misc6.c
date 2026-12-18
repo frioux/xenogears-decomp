@@ -435,6 +435,11 @@ extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
 // local with the barrier between the vy pair and the read (store cannot sink past the index chain, 668).
 // NEXT STEP for whoever picks this up: only the a0/a1 mirror is left, and -dg on the two qtys is the one
 // experiment not on record for THIS body shape.
+// Round 765: un-parked and re-measured 81.73% / 664 bytes / 166 insns = retail's exact size, unchanged
+// (3 scored runs, no new best). Measured dead this round: the realistic `normals[pActor->walkmeshId].vx`
+// subscript in place of the three cast sums - 81.58% at the same 664 / 166, so the cast sum is not what
+// pins the tie; the array form only re-mirrors the base and index operands.
+// NEW READING OF THE MIRROR, from this round's dump: it is NOT confined to the tail block - the LOOP block has it too. Retail's loop tail is 'lui v1,%hi(CurActor); lw v1; sll a0,s0,1; addu a0,a0,v1; sh v0,8(a0)' (actor in $v1, index in $a0); this body emits 'sll $3,$16,1; lw $5,CurActor; addu $3,$3,$5' (index in $v1, actor in $a1). So the a0/a1 mirror the seven earlier rounds chased in the tail is the same per-block hand-out difference showing up one block earlier, and no tail-only spelling can move it. Lever a-mirrored-caller-saved-pair-inside-one-block-is-local-allocs-qty-order applies to both blocks; park on the tie.
 /*
 void func_8009E574(s32 nX, s32 nY) {
     VECTOR normals[4];
@@ -497,9 +502,10 @@ void func_8009E574(s32 nX, s32 nY) {
     pActor->scriptYPos = 0;
     pActor->curYPos = pActor->position.vy >> 16;
     pActor->scriptFlags.flags = (pActor->scriptFlags.flags & ~0x40000) | 0x400000;
-}
-*/
+}*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009E574);
+
+
 
 
 
