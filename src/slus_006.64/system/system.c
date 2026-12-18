@@ -61,6 +61,10 @@ typedef struct {
 // two character slots share a strip
 #define SYSTEM_GLYPH_STRIP_HEIGHT 13
 
+// A rendered row's width is counted in units of this many VRAM units: maxWidth,
+// lineWidth and rowWidth are width units, a packet's coordinates are VRAM units
+#define SYSTEM_STRING_VRAM_UNITS_PER_WIDTH 4
+
 // Width, in VRAM units, of one texture page: a row's sprites are split into a
 // first half up to this and a second half past it
 #define SYSTEM_TEXTURE_PAGE_WIDTH 0x100
@@ -239,7 +243,8 @@ void SystemStringInit(SystemString* pString, s16 vramX, s16 vramY, s16 x, s16 y,
     setlen(&pString->clearTile[0], SYSTEM_STRING_TILE_TAG_LEN);
     pString->clearTile[0].colorCode = SYSTEM_STRING_TILE_CODE << 24; // r,g,b = 0, code in the top byte
     setXY0Fast(&pString->clearTile[0], pString->x - SYSTEM_STRING_CLEAR_MARGIN_X, pString->y - SYSTEM_STRING_CLEAR_MARGIN_Y);
-    setWHFast(&pString->clearTile[0], pString->maxWidth * 4 + SYSTEM_STRING_CLEAR_PAD_WIDTH,
+    setWHFast(&pString->clearTile[0],
+              pString->maxWidth * SYSTEM_STRING_VRAM_UNITS_PER_WIDTH + SYSTEM_STRING_CLEAR_PAD_WIDTH,
               pString->maxChars * pString->lineHeight + SYSTEM_STRING_CLEAR_PAD_HEIGHT);
     SetSemiTrans(&pString->clearTile[0], 1);
     pString->clearTile[1] = pString->clearTile[0];
@@ -1300,7 +1305,7 @@ int SystemStringPushBuffer(SystemString* pString, void* pData) {
 }
 
 int SystemStringGetColumnOffset(SystemString* pString) {
-    return pString->x + pString->lineWidth * 4;
+    return pString->x + pString->lineWidth * SYSTEM_STRING_VRAM_UNITS_PER_WIDTH;
 }
 
 int SystemStringGetRowOffset(SystemString* pString) {
@@ -1648,7 +1653,7 @@ int SystemRenderStringEntry(void* pCur, void* pCharBuffer, int mode, int flag) {
     g_SystemString.maxWidth = mode;
     g_SystemString.maxChars = 1;
     g_SystemString.maxWidth = mode | 1;
-    g_SystemString.spriteWidth = (s16)(mode | 1) * 4;
+    g_SystemString.spriteWidth = (s16)(mode | 1) * SYSTEM_STRING_VRAM_UNITS_PER_WIDTH;
     primitiveCode = SYSTEM_STRING_RECT_CODE;
     g_SystemString.pCur = pCur;
     g_SystemString.imageWidth = (mode | 1) + SYSTEM_STRING_IMAGE_PAD_WIDTH;
@@ -1672,7 +1677,7 @@ int SystemRenderStringEntry(void* pCur, void* pCharBuffer, int mode, int flag) {
     // pString is what puts the group's lui/addiu for $a0 at its head.
     func_80033DF0(pString);
 
-    return g_SystemString.pChars->rowWidth * 4;
+    return g_SystemString.pChars->rowWidth * SYSTEM_STRING_VRAM_UNITS_PER_WIDTH;
 }
 
 
