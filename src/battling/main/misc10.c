@@ -2156,6 +2156,10 @@ extern u8 D_80092864;
 //   - the same body with the y0 term written as 0x9 (word value 0x90123) is 86.86% / 1348 bytes / 337 insns: retail's exact SIZE and COUNT for the first time, but the extra insn is a lui+ori constant and the store becomes base-relative (sw v0,0(s0)) where retail keeps the absolute sh, so the one missing instruction is not that constant. Size parity alone does not lift the score; the six copy loops' base/source rotation is most of the 228 lines.
 //   - a pDst6 = D_80095698[6] pointer local as copy 2's dest (assigned right after copy 1, so it is live across the copy-2 block - the candidate for retail's single 'addiu t0,s1,0xF0') is BYTE-IDENTICAL to the best body: cse folds the local back into the element subscript.
 //   The residual is unchanged and still the one thing the notes below name: the callee-saved hand-out (ours pArchive s2 / pBar s3, retail s3 / s2) and the base registers cse picks for the six copies, one instruction short. The -dg arithmetic in the round-600 note above (pArchive 1132 against pBar 327) is the wall; lever.py's quotient levers say a pair more than ~3x apart is closed.
+// ROUND 770 (park lane): re-un-parked and re-measured, then re-parked with the FAITHFUL body at 86.86% / 1348 bytes / 337 insns = retail's EXACT size and count, 228 differing lines. Two things this lane settled:
+//   1. ROUND 742's correction was WRONG. Misc10SetXY0 is a WORD-store macro (x0 | y0 << 0x10 into the x0 word, line 1569), so "Misc10SetXY0(&D_80095698[6], 0x123, 0)" emits sw 0x123 = x0 0x123, y0 0, NOT retail's 'sh v0,%lo(D_80095790)' which leaves y0 at the 9 copied from D[5]. The round-700 body is therefore semantically wrong on one field and is only 1344 bytes / 336 insns, ONE SHORT of retail. Verified that the other three XY0/UV0 sites really are word stores in retail (D[8].x0 = sw 0xB001E at D_800957E0, D[10].x0 = sw 0x1500E3 at D_80095830, D[10].u0 = sh 0x880 at D_80095834), so the macro is right everywhere except D[6], where retail stores x0 alone.
+//   2. The faithful halfword spelling 'D_80095698[6].x0 = 0x123;' measures 86.82% / 1344 / 336: the &D[6] address is shared with copy 3's base derivation, so cse materialises 'la $16,D_80095698+248' and stores through it where retail keeps the absolute symbol form through $at, and retail's 'lui at / sh %lo(at)' half is unreachable from C (levers.md round 752: $at is not an allocatable cc1 register). Writing the same value as a word store WITH the copied y0, 'Misc10SetXY0(&D_80095698[6], 0x123, 9)', is what reaches retail's 1348/337: the extra instruction is a lui+ori for 0x90123 instead of retail's ori, so 337 from the other side. THAT IS THE PARKED BODY BELOW (86.86).
+//   Residual list unchanged from rounds 700/722: callee-saved hand-out (ours pArchive $s2 / &D[0] $s1 / &D[8] $s3; retail pArchive $s3 / &D[0] $s1 / &D[4] $s2), the three tail copy groups' base/source rotation, and the copy loops walking caller-saved where retail walks $s0/$s1/$s2. Retail gets &D[4] into $s2 in the second group-1 LoadImage delay slot (addiu s2,s1,0xA0), which needs a &D[4]-valued pseudo live across the FieldSoundResetActorEffects/BattleBuildFlippedTexturedQuad pair; every pointer-local spelling of that base is measured dead in rounds 653/701/722 above.
 /*
 void func_800868E0(Misc10TextureArchive* pArchive) {
     TIM_IMAGE tim;
@@ -2186,7 +2190,7 @@ void func_800868E0(Misc10TextureArchive* pArchive) {
     D_80095698[4].clut = GetClut(0, 0x1F6);
     D_80095698[5] = D_80095698[4];
     D_80095698[6] = D_80095698[5];
-    Misc10SetXY0(&D_80095698[6], 0x123, 0);
+    Misc10SetXY0(&D_80095698[6], 0x123, 9);
     D_80095698[6].u0 = 0x20;
     D_80095698[6].clut = GetClut(0, 0x1F7);
     D_80095698[7] = D_80095698[6];
@@ -2227,7 +2231,6 @@ void func_800868E0(Misc10TextureArchive* pArchive) {
     LoadImage(&rect, (u_long*)D_80091814);
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800868E0);
-
 
 
 
