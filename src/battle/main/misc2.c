@@ -341,7 +341,7 @@ void func_80073B64(void) {
     for (; i < 3; i++) {
         if (g_BattleSlotActorIds[slotIdOfs] != BATTLE_SLOT_CHARACTER_NONE) {
             BattleAddPrimListToOT((u8 *)(slotListOfs + (u32)g_BattleGraphicsWork), 1,
-                                  g_BattleDisplayState->unk83);
+                                  g_BattleDisplayState->slotListPrimStart);
             if (g_BattleDisplayState->panelPending[i] != 0) {
                 BattleAddPrimListToOT((u8 *)(slotPanelOfs + (u32)g_BattleGraphicsWork),
                                       g_BattleDisplayState->slotPanelPackageCounts[i],

@@ -7,8 +7,6 @@
 
 // The status and slot mask tables hold one entry per bit of a u16 mask word.
 #define BATTLE_MASK_BIT_COUNT 16
-// The g_BattlePrimPool records the pause menu counts down, one timer each.
-#define BATTLE_PRIM_POOL_SLOT_COUNT 16
 // The debug pages g_DebugPageIndex cycles through.
 #define BATTLE_DEBUG_PAGE_COUNT 5
 // The status flag bits that get a column sprite: BattleBuildFlaggedSlotSpriteColumn
@@ -77,15 +75,6 @@ typedef struct {
     /* 0x6417 */ u8 unk6417[0x2539];
     /* 0x8950 */ RECT uploadRect[4];
 } BattleUploadWork; // Size: 0x8970 (lower bound: other units reach 0xA2C8)
-
-// The prim pool's head is a 0x38-stride table of per-slot records; only the two
-// fields this unit touches are named (see BattlePrimPool for the pool tail).
-typedef struct {
-    /* 0x00 */ u8 unk0[0x26];
-    /* 0x26 */ s16 timer; // counts down to 0 while timerActive
-    /* 0x28 */ u8 timerActive;
-    /* 0x29 */ u8 unk29[0xF];
-} BattlePrimPoolSlot; // Size: 0x38
 
 // Partial view of the per-slot battle actor reached through D_800D32F8: only the
 // four animation-done flags at 0x15F8 are named here.
