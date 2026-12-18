@@ -190,7 +190,7 @@ Tried and measured, do not repeat: the old base-first `g_BattleGraphicsWork + of
 0x853D (that one is semantic, not a lever).
 */
 // 89.56% (re-measured this round), retail's exact size and count: 201 insns / 804 bytes (0x4074..0x4398), frame 0x30, saves ra+s0-s4 exact. Nothing structural left: the 92 differing lines are register allocation across the six call loops plus the placement of the loop increments (retail puts each accumulator's addiu right after its last use and the OTHER increment in the jal delay slot; this body swaps that per loop).
-// Re-measured with every remaining raw cast replaced by the typed BattleWork field (panelPackageCounts[i], panelPrimStart[i], panelPending[i], unk78[i], valueSpritePrimStart[i], statDigitPrimStart[i]): identical instruction stream, 89.56% - the typed form is what this park now holds.
+// Re-measured with every remaining raw cast replaced by the typed BattleWork field (panelPackageCounts[i], panelPrimStart[i], panelPending[i], slotPanelPackageCounts[i], valueSpritePrimStart[i], statDigitPrimStart[i]): identical instruction stream, 89.56% - the typed form is what this park now holds.
 // Root residual, exactly: in loop 3 retail has off3 in $s1 and off in $s2, in loop 6 off2 in $s1, off in $s2 and off3 in $s3; this body gives off $s1 in both, so the increments land in the wrong slots. Retail's loop-6 preheader emits the for-init as off3, off, off2 (this body emits off, off2, off3) - reordering the init to off3/off/off2 was tried and is identical, and so was the old base-first gfx spelling (89.43).
 // A permuter run is the right next step (structure is right, all six loops present, exact size); it is out of scope for a lane that cannot exceed 99%.
 // Re-measured this round at 201 insns / 804 bytes = retail's exact size and instruction count, frame 0x30, saves ra+s0-s4 exact: 89.56%, 92 differing lines, all register allocation in loops 3 and 6 as described above.
@@ -344,8 +344,8 @@ void func_80073B64(void) {
                                   g_BattleDisplayState->unk83);
             if (g_BattleDisplayState->panelPending[i] != 0) {
                 BattleAddPrimListToOT((u8 *)(slotPanelOfs + (u32)g_BattleGraphicsWork),
-                                      g_BattleDisplayState->unk78[i],
-                                      g_BattleDisplayState->unkA2);
+                                      g_BattleDisplayState->slotPanelPackageCounts[i],
+                                      g_BattleDisplayState->slotPanelPrimStart);
                 AddPrim(pOT[0] + 4,
                         g_BattleGraphicsWork +
                             ((i * 2 + (s32)pOT[0xC]) * 36 + 0x740));
