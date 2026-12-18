@@ -31,6 +31,33 @@
 // words whose flag bits the row's conditionFlags carry.
 #define BATTLE_CONDITION_KIND_CLEAR_STATUS 0x6E
 
+// The six conditionFlags bits that function tests, each zeroing the effect word its name gives.
+#define BATTLE_CONDITION_FLAG_ACTIVE_EFFECT3 0x8000
+#define BATTLE_CONDITION_FLAG_ACCESSORY_EFFECT3 0x4000
+#define BATTLE_CONDITION_FLAG_ACTIVE_EFFECT4 0x2000
+#define BATTLE_CONDITION_FLAG_ACCESSORY_EFFECT4 0x1000
+#define BATTLE_CONDITION_FLAG_ACTIVE_EFFECT7 0x800
+#define BATTLE_CONDITION_FLAG_ACCESSORY_EFFECT7 0x400
+
+// The BattleRow.actionFlags bits BattleRunCurrentActionRow switches on once an action resolves:
+// the first three pick the slot effect the row leaves behind, and a row with the last set skips
+// the power scaling, BattleComputeActionAmount taking BATTLE_ACTION_POWER_FULL as its rate.
+#define BATTLE_ROW_FLAG_ACTOR_CONDITION_TIMER 0x800
+#define BATTLE_ROW_FLAG_SCRIPT_CONDITION_TIMER 0x4000
+#define BATTLE_ROW_FLAG_CLEAR_STATUS_WORDS 0x4
+#define BATTLE_ROW_FLAG_FULL_POWER 0x400
+
+// The target's blockFlags bits: a set bit nullifies the action before any amount is computed,
+// and the row's BATTLE_ROW_FLAG_ETHER_ACTION picks the bit an ether row tests.
+#define BATTLE_BLOCK_FLAG_ETHER_NULL 0x4000
+#define BATTLE_BLOCK_FLAG_ATTACK_NULL 0x8000
+
+// The target's accessory effect bits BattleResolveSlotActionState acts on after the amount is
+// computed: its accessoryEffectFlags3 bit doubles the acting slot's amount, its
+// accessoryEffectFlags4 bit zeroes it instead.
+#define BATTLE_ACCESSORY_AMOUNT_DOUBLE_FLAG 0x80
+#define BATTLE_ACCESSORY_AMOUNT_NULL_FLAG 0x200
+
 // The percent chance BattleResolveSlotActionState halves an action's amount instead of
 // adding half of it, when the target's accessoryEffectFlags5 has BATTLE_ACCESSORY_AMOUNT_HALVE_FLAG;
 // a target whose characterId is 0 is rolled against the higher one. battle/main/misc20 names
@@ -1897,11 +1924,11 @@ void BattleRunCurrentActionRow(void) {
             BattleResolveSlotActionState();
             if (g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] == 0) {
                 flags = g_BattleCurrentRow->actionFlags;
-                if (flags & 0x800) {
+                if (flags & BATTLE_ROW_FLAG_ACTOR_CONDITION_TIMER) {
                     BattleApplyActorConditionTimer();
-                } else if (flags & 0x4000) {
+                } else if (flags & BATTLE_ROW_FLAG_SCRIPT_CONDITION_TIMER) {
                     BattleApplyScriptConditionTimer();
-                } else if (flags & 4) {
+                } else if (flags & BATTLE_ROW_FLAG_CLEAR_STATUS_WORDS) {
                     BattleClearStatusWordsOnAction6E();
                 }
             }
@@ -2017,12 +2044,12 @@ void BattleResolveSlotActionState(void) {
             break;
         }
     }
-    if (g_BattleTargetSlotEntry->accessoryEffectFlags3 & 0x80) {
+    if (g_BattleTargetSlotEntry->accessoryEffectFlags3 & BATTLE_ACCESSORY_AMOUNT_DOUBLE_FLAG) {
         if (g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] == 2) {
             g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] <<= 1;
         }
     }
-    if (g_BattleTargetSlotEntry->accessoryEffectFlags4 & 0x200) {
+    if (g_BattleTargetSlotEntry->accessoryEffectFlags4 & BATTLE_ACCESSORY_AMOUNT_NULL_FLAG) {
         if (g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] == 1) {
             g_BattleCurWorkBlock->slotAmounts[g_BattleCurSlotIndex] = 0;
         }
@@ -2092,9 +2119,9 @@ void BattleComputeActionAmount(void) {
 
     rate = g_BattleCurrentRow->power;
     if (g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_ETHER_ACTION) {
-        blocked = g_BattleTargetSlotEntry->blockFlags & 0x4000;
+        blocked = g_BattleTargetSlotEntry->blockFlags & BATTLE_BLOCK_FLAG_ETHER_NULL;
     } else {
-        blocked = g_BattleTargetSlotEntry->blockFlags & 0x8000;
+        blocked = g_BattleTargetSlotEntry->blockFlags & BATTLE_BLOCK_FLAG_ATTACK_NULL;
     }
     if (blocked != 0) {
         g_BattleCurWorkBlock->slotStates[g_BattleCurSlotIndex] = 0;
@@ -2155,7 +2182,7 @@ void BattleComputeActionAmount(void) {
         atkValue -= atkValue >> 2;
         g_BattleActingSlot->activeEffectFlags2 &= ~0x80;
     }
-    if (g_BattleCurrentRow->actionFlags & 0x400) {
+    if (g_BattleCurrentRow->actionFlags & BATTLE_ROW_FLAG_FULL_POWER) {
         rate = BATTLE_ACTION_POWER_FULL;
     }
     func_80096494(&atkValue, &defValue, &command);
@@ -2286,22 +2313,22 @@ void BattleClearStatusWordsOnAction6E(void) {
     if (g_BattleCurrentRow->conditionKind != BATTLE_CONDITION_KIND_CLEAR_STATUS) {
         return;
     }
-    if (g_BattleCurrentRow->conditionFlags & 0x8000) {
+    if (g_BattleCurrentRow->conditionFlags & BATTLE_CONDITION_FLAG_ACTIVE_EFFECT3) {
         g_BattleTargetSlotEntry->activeEffectFlags3 = 0;
     }
-    if (g_BattleCurrentRow->conditionFlags & 0x4000) {
+    if (g_BattleCurrentRow->conditionFlags & BATTLE_CONDITION_FLAG_ACCESSORY_EFFECT3) {
         g_BattleTargetSlotEntry->accessoryEffectFlags3 = 0;
     }
-    if (g_BattleCurrentRow->conditionFlags & 0x2000) {
+    if (g_BattleCurrentRow->conditionFlags & BATTLE_CONDITION_FLAG_ACTIVE_EFFECT4) {
         g_BattleTargetSlotEntry->activeEffectFlags4 = 0;
     }
-    if (g_BattleCurrentRow->conditionFlags & 0x1000) {
+    if (g_BattleCurrentRow->conditionFlags & BATTLE_CONDITION_FLAG_ACCESSORY_EFFECT4) {
         g_BattleTargetSlotEntry->accessoryEffectFlags4 = 0;
     }
-    if (g_BattleCurrentRow->conditionFlags & 0x800) {
+    if (g_BattleCurrentRow->conditionFlags & BATTLE_CONDITION_FLAG_ACTIVE_EFFECT7) {
         g_BattleTargetSlotEntry->activeEffectFlags7 = 0;
     }
-    if (g_BattleCurrentRow->conditionFlags & 0x400) {
+    if (g_BattleCurrentRow->conditionFlags & BATTLE_CONDITION_FLAG_ACCESSORY_EFFECT7) {
         g_BattleTargetSlotEntry->accessoryEffectFlags7 = 0;
     }
     g_BattleCurWorkBlock->commandCode = 0x3A;
