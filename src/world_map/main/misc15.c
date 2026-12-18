@@ -8,6 +8,25 @@
 #define WORLD_MAP_TILE_PRIM_STRIDE 0x20
 #define WORLD_MAP_TILE_PRIM_COUNT (WORLD_MAP_TILE_PRIM_BUFFER_SIZE / WORLD_MAP_TILE_PRIM_STRIDE)
 
+// g_WorldMapSlots: WorldMapAllocSlotPool allocates this many Misc15Slot entries and
+// every walk of the pool in this file stops here.
+#define WORLD_MAP_SLOT_POOL_COUNT 64
+
+// CD read path. Same define as include/system/archive.h, whose header this unit does
+// not include; duplicated so the name is used, not the literal.
+#define CD_SECTOR_SIZE 0x800
+// A chunk starting this many sectors past the expected one is fetched with a fresh
+// Setloc instead of being read through.
+#define WORLD_MAP_CD_SEEK_GAP 19
+
+// A tile cell's file size; g_WorldMapTileCellPointers is indexed by tile id, so it
+// holds WORLD_MAP_TILE_CELL_COUNT entries.
+#define WORLD_MAP_TILE_SECTOR_SIZE 0x710 // same define as world_map/main/misc16.c, no shared header
+#define WORLD_MAP_TILE_CELL_COUNT 0x100
+
+// g_WorldMapGridTileIds is a WORLD_MAP_GRID_WIDTH square grid.
+#define WORLD_MAP_GRID_WIDTH 9
+
 typedef struct {
     /* 0x00 */ s16 state;
     /* 0x02 */ s16 stateTimer;
@@ -163,7 +182,7 @@ void WorldMapStartCdRead(Misc15CdRequest *p) {
     g_WorldMapCdRetryCount = 0;
     g_WorldMapCdExpectedSector = lba;
     g_WorldMapCdCurrentSector = lba;
-    g_WorldMapCdReadSectorsLeft = (size + 0x7FF) >> 11;
+    g_WorldMapCdReadSectorsLeft = (size + (CD_SECTOR_SIZE - 1)) >> 11;
     g_WorldMapCdReadBytesLeft = p->size;
     g_WorldMapCdReadDest = p->dest;
     CdIntToPos(lba, pLoc);
@@ -174,7 +193,7 @@ void WorldMapStartCdRead(Misc15CdRequest *p) {
 void WorldMapCdReadCallback(s32 mode, u8 *pResult) {
     CdlLOC *pLoc;
 
-    if (mode == 2) {
+    if (mode == CdlComplete) {
         switch (g_WorldMapCdReadState) {
         case 1:
             g_WorldMapCdReadState = 2;
@@ -196,11 +215,11 @@ void WorldMapCdReadCallback(s32 mode, u8 *pResult) {
                 CdControlF(CdlNop, NULL);
             } else {
                 CdControlF(CdlGetTN, NULL);
-                g_WorldMapCdReadState = 0xB;
+                g_WorldMapCdReadState = 11;
             }
             break;
         case 11:
-            g_WorldMapCdReadState = 0xC;
+            g_WorldMapCdReadState = 12;
             CdControlF(CdlPause, NULL);
             break;
         case 12:
@@ -212,11 +231,11 @@ void WorldMapCdReadCallback(s32 mode, u8 *pResult) {
         }
     } else {
         if (pResult[0] & CdlStatShellOpen) {
-            g_WorldMapCdReadState = 0xA;
+            g_WorldMapCdReadState = 10;
             g_WorldMapCdReadErrorCount++;
             CdControlF(CdlNop, NULL);
         } else {
-            g_WorldMapCdReadState = 0xB;
+            g_WorldMapCdReadState = 11;
             CdControlF(CdlGetTN, NULL);
         }
     }
@@ -228,27 +247,27 @@ void WorldMapCdReadyCallback(s32 mode, u8 *pResult) {
     s32 sector;
     s32 nextSector;
 
-    if (mode == 1) {
+    if (mode == CdlDataReady) {
         pSectorLoc = (CdlLOC *)&g_WorldMapCdSectorBuffer;
         CdGetSector(pSectorLoc, 3);
         sector = CdPosToInt(pSectorLoc);
         if (sector == g_WorldMapCdExpectedSector) {
             if (g_WorldMapCdCurrentSector == sector) {
-                if (g_WorldMapCdReadBytesLeft < 0x800) {
+                if (g_WorldMapCdReadBytesLeft < CD_SECTOR_SIZE) {
                     CdGetSector(g_WorldMapCdReadDest, g_WorldMapCdReadBytesLeft / 4);
-                    CdGetSector(g_WorldMapCdSectorRemainder, (0x800 - g_WorldMapCdReadBytesLeft) / 4);
+                    CdGetSector(g_WorldMapCdSectorRemainder, (CD_SECTOR_SIZE - g_WorldMapCdReadBytesLeft) / 4);
                 } else {
-                    CdGetSector(g_WorldMapCdReadDest, 0x200);
-                    g_WorldMapCdReadBytesLeft -= 0x800;
+                    CdGetSector(g_WorldMapCdReadDest, CD_SECTOR_SIZE / 4);
+                    g_WorldMapCdReadBytesLeft -= CD_SECTOR_SIZE;
                 }
                 if (--g_WorldMapCdReadSectorsLeft != 0) {
                     g_WorldMapCdCurrentSector++;
-                    g_WorldMapCdReadDest += 0x800;
+                    g_WorldMapCdReadDest += CD_SECTOR_SIZE;
                 } else {
                     pChunk = (Misc15CdChunk *)g_WorldMapCdRequestCursor;
                     nextSector = pChunk->sector;
                     g_WorldMapCdCurrentSector = nextSector;
-                    g_WorldMapCdReadSectorsLeft = (pChunk->size + 0x7FF) >> 11;
+                    g_WorldMapCdReadSectorsLeft = (pChunk->size + (CD_SECTOR_SIZE - 1)) >> 11;
                     g_WorldMapCdRequestCursor = (u8 *)(pChunk + 1);
                     g_WorldMapCdReadBytesLeft = pChunk->size;
                     g_WorldMapCdReadDest = pChunk->dest;
@@ -256,7 +275,7 @@ void WorldMapCdReadyCallback(s32 mode, u8 *pResult) {
                         g_WorldMapCdReadState = 3;
                         CdReadyCallback(NULL);
                         CdControlF(CdlPause, NULL);
-                    } else if (nextSector - g_WorldMapCdExpectedSector >= 0x13) {
+                    } else if (nextSector - g_WorldMapCdExpectedSector >= WORLD_MAP_CD_SEEK_GAP) {
                         g_WorldMapCdExpectedSector = nextSector;
                         g_WorldMapCdReadState = 1;
                         pLoc = &g_WorldMapCdReadLocation;
@@ -552,7 +571,7 @@ void WorldMapBuildRotationMatrix(Misc15Rot *p) {
 }
 
 void WorldMapAllocSlotPool(void) {
-    g_WorldMapSlots = HeapAlloc(0x2000, 0);
+    g_WorldMapSlots = HeapAlloc(WORLD_MAP_SLOT_POOL_COUNT * sizeof(Misc15Slot), 0);
     WorldMapClearSlotPool();
 }
 
@@ -563,7 +582,7 @@ void WorldMapFreeSlotPool(void) {
 void WorldMapClearSlotPool(void) {
     s32 i;
 
-    for (i = 0; i < 0x40; i++) {
+    for (i = 0; i < WORLD_MAP_SLOT_POOL_COUNT; i++) {
         g_WorldMapSlots[i].pSprite = 0;
         g_WorldMapSlots[i].pEnterHandler = 0;
         g_WorldMapSlots[i].pUpdateHandler = 0;
@@ -578,7 +597,7 @@ void WorldMapSetSlotEnterHandler(s32 (*pHandler)(s32), s32 index) {
 void WorldMapAddSlot(s32 (*pEnterHandler)(s32), s32 (*pUpdateHandler)(s32)) {
     s32 i;
 
-    for (i = 0; i < 0x40; i++) {
+    for (i = 0; i < WORLD_MAP_SLOT_POOL_COUNT; i++) {
         if (g_WorldMapSlots[i].pUpdateHandler == 0) {
             g_WorldMapSlots[i].state = 0;
             g_WorldMapSlots[i].stateTimer = 0;
@@ -628,7 +647,7 @@ void WorldMapUpdateSlots(void) {
     Misc15Slot *pSlot;
     s32 i;
 
-    for (i = 0, pSlot = g_WorldMapSlots; i < 0x40; i++, pSlot++) {
+    for (i = 0, pSlot = g_WorldMapSlots; i < WORLD_MAP_SLOT_POOL_COUNT; i++, pSlot++) {
         if (pSlot->pUpdateHandler == 0) {
             continue;
         }
@@ -812,7 +831,7 @@ void WorldMapRefreshGrid(s32 arg0) {
 void WorldMapFreeGridImages(void) {
     s32 i;
 
-    for (i = 0; i < 0x100; i++) {
+    for (i = 0; i < WORLD_MAP_TILE_CELL_COUNT; i++) {
         if (g_WorldMapTileCellPointers[i] != NULL) {
             HeapFree(g_WorldMapTileCellPointers[i]);
         }
@@ -843,21 +862,21 @@ void WorldMapSubmitGridImageLoads(void) {
         pSector = (u8 *)ArchiveDecodeSector(g_WorldMapGridImageFileIndex);
         for (i = 3; i < 6; i++) {
             for (j = 3; j < 6; j++) {
-                id = g_WorldMapGridTileIds[i * 9 + j];
+                id = g_WorldMapGridTileIds[i * WORLD_MAP_GRID_WIDTH + j];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
-                    g_WorldMapTileCellPointers[id] = HeapAlloc(0x710, 0);
-                    WorldMapAddCdRequest((s32)(pSector + id), 0x710, (s32)g_WorldMapTileCellPointers[id]);
+                    g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
+                    WorldMapAddCdRequest((s32)(pSector + id), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
                 }
             }
         }
         WorldMapAddCdRequest(0, 0, 0);
         WorldMapSubmitCdRequests();
-        for (i = 0; i < 9; i++) {
-            for (j = 0; j < 9; j++) {
-                id = g_WorldMapGridTileIds[i * 9 + j];
+        for (i = 0; i < WORLD_MAP_GRID_WIDTH; i++) {
+            for (j = 0; j < WORLD_MAP_GRID_WIDTH; j++) {
+                id = g_WorldMapGridTileIds[i * WORLD_MAP_GRID_WIDTH + j];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
-                    g_WorldMapTileCellPointers[id] = HeapAlloc(0x710, 0);
-                    WorldMapAddCdRequest((s32)(pSector + id), 0x710, (s32)g_WorldMapTileCellPointers[id]);
+                    g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
+                    WorldMapAddCdRequest((s32)(pSector + id), WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
                 }
             }
         }
@@ -865,12 +884,12 @@ void WorldMapSubmitGridImageLoads(void) {
         WorldMapSubmitCdRequests();
     } else {
         pPath = ArchiveGetFilePath(g_WorldMapGridImageFileIndex);
-        for (i = 0; i < 9; i++) {
-            for (j = 0; j < 9; j++) {
-                id = g_WorldMapGridTileIds[i * 9 + j];
+        for (i = 0; i < WORLD_MAP_GRID_WIDTH; i++) {
+            for (j = 0; j < WORLD_MAP_GRID_WIDTH; j++) {
+                id = g_WorldMapGridTileIds[i * WORLD_MAP_GRID_WIDTH + j];
                 if (g_WorldMapTileCellPointers[id] == NULL) {
-                    g_WorldMapTileCellPointers[id] = HeapAlloc(0x710, 0);
-                    WorldMapAddFileLoadRequest((s32)pPath, id << 11, 0x710, (s32)g_WorldMapTileCellPointers[id]);
+                    g_WorldMapTileCellPointers[id] = HeapAlloc(WORLD_MAP_TILE_SECTOR_SIZE, 0);
+                    WorldMapAddFileLoadRequest((s32)pPath, id << 11, WORLD_MAP_TILE_SECTOR_SIZE, (s32)g_WorldMapTileCellPointers[id]);
                 }
             }
         }
