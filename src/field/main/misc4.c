@@ -1478,6 +1478,22 @@ extern Quad D_800B0FEC[];
 // 'u_char* pUV = D_800ADE70; u_char* pUVEnd = D_800ADE70 + 7' bivs for the eight UV arguments 75.54 / 588 / 147;
 // 'do { } while (0);' between the last vertex store and setRGB0 79.48 / 592 / 148 (it reorders statements only -
 // the preheader's four 'addu' givs are unchanged).
+// Round 774 (redo): re-measured 81.94 / 596 bytes / 149 insns (retail 560 / 140) and finally took the cc1 dump
+// the round-753 note asked for (the unit's own cc1 with -dL; loop.c writes build/src/field/main/misc4.c.i.loop).
+// The residual is exact and it is loop.c, not the spelling. Retail registered NO dest-address givs for either field
+// chain: its 12 vertex stores are 'sh ..,N(s0)' with s0 = the pQuad biv and N = 0..0x1C, and its 6 poly stores are
+// 'sb/sh ..,N(s1)' with s1 = the pPoly biv and N = 4..0x16, ALL POSITIVE. Ours registers 11 dest givs for the quad biv
+// (dump: 'Insn N: dest address src reg 73 ... mult 1 add 2|4|8|10|12|16|18|20|24|26|28') and 6 for the poly biv
+// (add 4|5|6|14|22|32), and combine_givs merges each set into its LARGEST add_val ('giv at 141 combined with giv at
+// 156', 'giv at 334 reduced to (reg:SI 208)'), so the vertex chain bases on quad+0x1C and the poly chain on
+// poly+0x20 = quad+0x40. That is the whole 4-vs-2 quad-register count, and those two surplus registers are what spill
+// retail's second ADE70 pointer ('lw t0,40(sp)' twice per iteration, frame 0x60 vs 0x50).
+// Measured this round: retail's own per-vertex store order (vy = 0 first) in THIS 2-biv shape is 75.17 / 596 / 149,
+// so the store order is not an independent axis here (the giv set is identical, only the combine tie-break moves).
+// What the dump rules out for the next agent: no respelling of 'pQuad->vertices[k].vx = ...' can reach retail's
+// base-plus-positive-displacement form, because the loop's base IS the combine survivor and the survivor is always the
+// largest add_val of the chain; the only shape that reaches it is one where loop.c records no dest givs for that biv
+// at all, which no struct-field spelling tried in rounds 426-774 produces.
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007A5C4);
 
 /*
