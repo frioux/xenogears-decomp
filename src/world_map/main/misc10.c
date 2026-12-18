@@ -61,10 +61,12 @@ extern void func_80089580(void);
 
 // The slot machine states these enter and update handlers hand back, each as the slot's next
 // state: WorldMapUpdateSlots (misc15.c) switches on them, and the level slot tables pair an
-// enter handler with an update handler. State 1 runs the slot's update handler every frame;
-// state 2 counts stateTimer down and falls back to state 1 (misc15.c's WorldMapSetSlotWaitFrames
-// is what arms it); state 3 does nothing further, which is what the no-op pair
-// WorldMapReturnThreeA/B returns.
+// enter handler with an update handler. State 0 runs the enter handler once, which is the state
+// these handlers leave on the slot while they run; state 1 runs the slot's update handler every
+// frame; state 2 counts stateTimer down and falls back to state 1 (misc15.c's
+// WorldMapSetSlotWaitFrames is what arms it); state 3 does nothing further, which is what the
+// no-op pair WorldMapReturnThreeA/B returns.
+#define WORLD_MAP_SLOT_STATE_ENTER 0
 #define WORLD_MAP_SLOT_STATE_UPDATE 1
 #define WORLD_MAP_SLOT_STATE_WAIT 2
 #define WORLD_MAP_SLOT_STATE_IDLE 3
@@ -287,7 +289,7 @@ s32 WorldMapPlaceSlotInSpriteSetLayer(s32 arg0) {
     }
     pGroup = g_WorldMapGroups;
     pActor = &g_WorldMapSlots[arg0];
-    pActor->state = 0;
+    pActor->state = WORLD_MAP_SLOT_STATE_ENTER;
     if (g_GameState.fieldScriptMemory[0] == 0x99) {
         pActor->x = 0x2000000;
         pActor->z = 0x4120000;
