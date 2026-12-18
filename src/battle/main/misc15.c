@@ -1005,6 +1005,16 @@ s32 BattleRunQueuedSlotCommands(u8 arg0) {
 // sp+0x30 into $s0 (a ninth callee-saved value) and duplicates the result=2 tail, so it is +4 bytes and cannot link.
 // Residual unchanged from the notes below (callee-saved rotation: retail s5 = the hoisted reload of spilled arg0 and
 // s4 = the 0x118 cost biv formed through $at, this body s7 = the pCond base and s4 = la D_800CDE6F).
+// Round 759 re-measured the park live (87.10% / 1200 bytes / 300 insns = retail's exact size, 278 differing
+// lines) and then measured the shapes the notes had not paired with this 1200-byte body: the typed inline pool
+// read g_GameState.conditionRows[D_80059468[arg0]].commandMask in the mask loop is 84.62% / 1196 bytes /
+// 299 insns (it does reproduce retail's exact 4-instruction lui %hi/addu $at/lhu chain, but then the body is
+// one instruction SHORT and every block after the loop shifts, so objdiff aligns worse), and adding a u8 copy
+// of arg0 used by that loop is 83.48% / 1204 / 301. The preheader is where retail differs: retail hoists the
+// spilled-arg0 reload ONCE into $s5 and spends it as the D_80059468 index for every iteration, this body
+// re-materialises that lbu per use (twice in the preheader) and keeps the pool base in $s7 instead. Freeing
+// $s7 makes picked land in $s6 and remaining in $s5 - the rotation is one register away from retail's, but
+// no spelling of the pool read both frees $s7 and keeps the body at 1200 bytes.
 /*
 u8 func_8008C81C(u8 arg0) {
     u8 cmdIdx[8];
@@ -1143,6 +1153,7 @@ u8 func_8008C81C(u8 arg0) {
     return result - 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc15", func_8008C81C);
+
 
 
 
