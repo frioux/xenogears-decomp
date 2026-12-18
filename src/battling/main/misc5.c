@@ -1442,6 +1442,19 @@ void BattleInitSpriteBuffers(void) {
 // re-anchoring it renames registers only - the 2 missing insns are the preheader /7 sign-correction pair, which
 // round 750's probe closed for every spelling of the division. So the split cannot reach 940 / 235, and the
 // 99%-relocation rescue does not apply either (the residual is the byte count, not an operand).
+// ROUND 776 (this clone): un-parked, whole first output read, no compile errors; re-measured 87.73% /
+// 948 bytes / 237 insns against retail's 940 / 235 - the park is NOT stale. NEW READING OF THE RESIDUAL,
+// not in the notes above: retail's 4-insn preheader cluster stores the UNCORRECTED signed /7 quotient
+// ('mult 0x92492493 / mfhi / addu n / sra 2', no 'sra n,31 / subu'), and the loop's 'subu' is that SAME
+// division's sign correction moved to the use. This body instead applies the correction TWICE: 'spread'
+// is already corrected and 'q = spread - (len2 >> 31)' subtracts the sign a second time, which is only
+// value-identical to retail because the 'len2 < 0x10' clamp makes len2 >= 0. So 87.73 is a spelling retail
+// cannot have written, and the honest single-division body ('q = spread;') measures 86.47 / 932 / 233 (noted
+// above) - 8 bytes SHORT of retail rather than 8 over, which agrees with round 750's probe: no one-division
+// source shape in this cc1 puts the correction at the use (signed-division range info is not used - 'n & 0xFFFF'
+// still gets the correction), so retail's split is code motion this compiler does not perform, and the
+// remaining register rotation (pA s7 here vs s6 retail, callee-saved set shifted one slot) follows from it.
+// MEASURED THIS ROUND, dead: 'u32 spread;' with the same body = 87.73% / 948 / 237, byte-identical output.
 /*
 void func_8007DC74(VECTOR *pA, VECTOR *pB) {
     VECTOR vec;
