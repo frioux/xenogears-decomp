@@ -629,6 +629,23 @@ extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
 // verbatim shape. So the barrier does not make t[1]/t[2] a new scheduling region (round 716's finding) and
 // moving the read does not either: the residual needs the delta load BETWEEN `lw a0,%lo(g_FieldActors)` and
 // the `addu`, which is expand order, not scheduling. Tie stays closed.
+// ROUND 774 (re-park, re-measured): 90.51% / 604 bytes / 151 insns, retail 592 / 148 - unchanged from 716.
+// TWO NEW MEASUREMENTS, both on the barrier body, both recorded so the next lane does not repeat them:
+// (1) the six delta loads are NOT pinned by their volatile qualifier: rewriting them as plain
+//     '*(s32*)(pShake - K)' through the volatile u_char* pointer compiles BYTE-IDENTICALLY (90.51 / 604 / 151),
+//     so 'reorg will not fill a load-delay slot with a volatile load' is not the cause.
+// (2) the empty 'do { } while (0)' barrier is load-bearing for INSTRUCTION COUNT, not just for CSE: all six
+//     barriers removed is 83.30% / 588 bytes / 147 insns, and removing only the two after t[1] is
+//     85.77% / 580 / 145 - i.e. the barriers are worth six instructions of redundant volatile-global reloads.
+//     Moving each barrier from after its statement to before it measures 90.51 / 604 / 151 again, so only the
+//     NUMBER of boundaries matters, not their side. (The round-716 note's 'plain statements 76.66 / 572 / 143'
+//     reading is stale: g_FieldActors is 'FieldActor* volatile' in include/field/actor.h, so the per-statement
+//     reload is the volatile qualifier's, and the barriers' job is a different one.)
+// New raw-asm fact: cc1's own .s marks the 'lw $4,g_FieldActors' with '#.set volatile', and every one of the
+// six retail blocks puts the delta load in the load-delay placeholder directly after that volatile load, while
+// our cc1 emits the delta load after the field load in the four mid-block cases only (block 1 of each body is
+// already right) - so it is cc1's order in those four, not gas reorg, that has to change, and no spelling or
+// barrier placement measured here does. Cause stands as expand/scheduling region order. Tie stays closed.
 /*
 void func_800A24C4(void) {
     u_long unusedFrame[4];
@@ -665,24 +682,26 @@ void func_800A24C4(void) {
             }
         } else {
             if ((pShake[0] & 0x7F) == 0) {
-                g_FieldActors[i].transformMatrix.t[0] += *(volatile s32*)(pShake - 0x16);
+                g_FieldActors[i].transformMatrix.t[0] += *(s32*)(pShake - 0x16);
                 do { } while (0);
-                g_FieldActors[i].transformMatrix.t[1] += *(volatile s32*)(pShake - 0x12);
+                g_FieldActors[i].transformMatrix.t[1] += *(s32*)(pShake - 0x12);
                 do { } while (0);
-                g_FieldActors[i].transformMatrix.t[2] += *(volatile s32*)(pShake - 0xE);
+                g_FieldActors[i].transformMatrix.t[2] += *(s32*)(pShake - 0xE);
             }
         }
 
         if ((pShake[0] & 0x7F) == 1) {
-            g_FieldActors[i].transformMatrix.t[0] += *(volatile s32*)(pShake - 0x16);
+            g_FieldActors[i].transformMatrix.t[0] += *(s32*)(pShake - 0x16);
             do { } while (0);
-            g_FieldActors[i].transformMatrix.t[1] += *(volatile s32*)(pShake - 0x12);
+            g_FieldActors[i].transformMatrix.t[1] += *(s32*)(pShake - 0x12);
             do { } while (0);
-            g_FieldActors[i].transformMatrix.t[2] += *(volatile s32*)(pShake - 0xE);
+            g_FieldActors[i].transformMatrix.t[2] += *(s32*)(pShake - 0xE);
         }
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A24C4);
+
+
 
 
 
