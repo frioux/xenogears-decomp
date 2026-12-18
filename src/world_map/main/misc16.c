@@ -420,6 +420,25 @@ extern s32 func_800987AC(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, World
 // 0xC8/0x40-spill route, preset grid (cdk 70.06, 2.6.0 69.89). Below 99 percent, so no permuter run per the lane
 // brief. Park is honest.
 // ROUND 735 (park lane): re-measured the round-715 body: 89.71% / 1040 bytes / 260 insns (retail 1036 / 259), 180 differing lines, correct code, identical to rounds 632/663/664/682/691/715. Lever.py lookup re-confirmed (j + a-constant-address-pseudo-cannot-be-made-to-spill): the +1 instruction is the 0xC0 inner point, materialised as lw base+ori+sw (3) where retail has addiu off live s2+sw (2), because retail spends its base spill on 0xB8 (lw+ori+sw) and gcc 2.7.2 gives any one body only one of the two derivations - measured both directions across rounds 350/383/469/495/632/663/664/682/691/715 (pScratch+0xB8 4th corner = 1036/259 exact size at 82.21 with frame 0x70->0x60 rotation; pC0 pooled 1028/257; both halves at once 80.94/1040). A constant-address pseudo is rematerialised by reload, not spilled, so retail's 0x38/0x40 spill pair is not reachable from C. Below 99%, no permuter per lane brief. Park is honest.
+// ROUND 772 (park lane): re-measured this body twice: 89.71% / 1040 bytes / 260 insns (retail 1036 / 259), 180
+// differing lines, correct code, identical to rounds 632/663/664/682/691/715/735. NEW FACT THIS ROUND, and it RETIRES
+// the "named symbols in the 1998 source" reading that rounds 350-495 built the named-symbol family on: the five
+// addiu $tN,$s2,%lo(D_1F8000K) in the stub are SPLAT ARTIFACTS, not relocations. splat tracks the lui $s2,0x1F800000
+// and renders each addiu $tN,$s2,K as symbol+%lo because it knows the effective address, and
+// linker/undefined_syms_auto.world_map.txt carries a generated D_1F8000xx = 0x1F8000xx; for every scratchpad address
+// it saw that way (D_1F8000A0 through D_1F8000E8; none of them is in config/symbol_addrs.*). So retail original object
+// needed no symbol there: those bytes are a plain addiu off a register holding 0x1F800000, i.e. the 1998 source spelled
+// all nine points as constants (pScratch + K), exactly as this body does. Every spelling that turns the five inner
+// points into extern symbols therefore ADDS a reloc retail does not have - which is the real reason the all-five-named
+// body is 78.47 and the 0xC0-only body 82.32, not an allocator difference.
+// THE RESIDUAL, restated in those terms and unchanged: our compiler keeps the base in $18 and derives 0xD0 / 0xD8 / 0xE0
+// with addu $t,$18,K (retail shape), but folds the two SPILLED pointers 0xC0 and 0xC8 into constants and materialises
+// them with li (lui+ori) or la - +1 instruction in total, where retail derives both with addiu $tN,$s2,K off the same
+// register. Constant propagation decides per site and no source spelling withholds it: every scratchpad address in C is
+// a literal, so gcc 2.7.2 is always free to fold pScratch + K. Both directions are measured exhaustively (round 682
+// accounting; rounds 350/383/469/495/632/663/664/691/715): 257 / 258 / 260 / 261 insns are reachable at 87.14 / 89.27 /
+// 89.71 / 85.90, and the three 259-insn / 1036-byte spellings score 81.45 / 78.47 / 74.88. Preset grid re-confirmed dead
+// earlier (cdk 70.06, 2.6.0 69.89). Below 99%, so no permuter per the lane brief. Two scored runs, no new best, STOP RULE.
 /*
 void func_800983A0(WorldMapMisc16Struct* p) {
     u8* pScratch;
@@ -526,6 +545,8 @@ void func_800983A0(WorldMapMisc16Struct* p) {
     }
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_800983A0);
+
+
 
 
 
