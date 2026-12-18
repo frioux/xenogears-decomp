@@ -7,6 +7,9 @@
 
 #define BATTLE_TWEEN_STEP_MAX 7
 #define BATTLE_PART_NO_JOINT 0xFFFF
+// From this mode on the region is rendered through its rows (BattleScaleImageRegion and
+// BattleBlendImageRegion); the modes below it keep the pixel buffer as the image.
+#define BATTLE_IMAGE_MODE_ROW_BASED 4
 // Top of the interpolation level the BattleOffsetBy* helpers walk and BattleScale/BlendImageRegion
 // scale by: func_80026F44 clamps the level it is handed here.
 #define BATTLE_INTERPOLATE_FRAME_MAX 32
@@ -780,7 +783,7 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3E98);
 void BattleFreeImageEntry(BattleMisc22Image *pArg) {
     if (pArg->isLoaded != 0) {
         if (pArg->pPixels != 0) {
-            if (pArg->mode < 4) {
+            if (pArg->mode < BATTLE_IMAGE_MODE_ROW_BASED) {
                 LoadImage(&pArg->rect28, pArg->pPixels);
             }
             HeapFree(pArg->pPixels);
@@ -890,7 +893,7 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A4654);
 void BattleFreeSceneResources(void) {
     s32 i;
 
-    func_800A9FF0(0x1F);
+    func_800A9FF0(31); // the g_BattleActors slot it frees
     g_BattleSceneSpriteList = 0;
     i = 0;
     if (g_BattleStageData != 0) {
