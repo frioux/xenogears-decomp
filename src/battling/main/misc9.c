@@ -5,6 +5,7 @@
 #define BATTLE_OT_DEPTH_MAX 0x1C00 // depth limit before the prim is queued
 #define BATTLE_ANGLE_QUARTER_TURN 0x400 // a quarter turn in the 4096-step angle space
 #define BATTLE_CAMERA_LERP_FRAMES 100 // frames the camera lerp restarts with
+#define BATTLE_CAMERA_ROTATE_STEP 0x20 // angle one frame turns the camera while a pad direction is held
 #define BATTLE_CLUT_ENTRY_COUNT 0x100 // palette entries the backdrop TIM's CLUT holds
 #define BATTLE_SPRITE_PAIR_COUNT 0x40 // quads in the backdrop sprite pool
 #define BATTLE_GRID_STATE_MASK 0x3000000 // the two-bit corner-state field of a grid vertex word
@@ -19,7 +20,13 @@
 #define BATTLE_SCREEN_MODE_RESTORE_POSITIONS 8
 #define BATTLE_STAGE_LIGHT_ROW_SIZE 17 // bytes of one stage-light row: colour, back colour, far colour, fog, flag
 #define BATTLE_LIGHT_ALPHA_FADE_STEP 24 // light alpha the actor's light loses per frame
+#define BATTLE_ACTOR_STATE_EFFECT_COLOR 0x20 // actor state: its light takes its target's effect colour
 #define BATTLE_CAMERA_DROP_MAX 768 // furthest the camera is pushed below the combatants' midpoint
+// the screen area BattleClearScreen blacks out: the width is the horizontal
+// resolution mode the battle picked, the height covers both draw buffers
+#define BATTLE_SCREEN_WIDTH 320
+#define BATTLE_SCREEN_WIDTH_DOUBLED 640
+#define BATTLE_SCREEN_CLEAR_HEIGHT 480
 #define BATTLE_TIMER_FRAMES_PER_SECOND 30
 #define BATTLE_TIMER_FRAMES_PER_MINUTE 1800 // a minute of BATTLE_TIMER_FRAMES_PER_SECOND
 #define BATTLE_TIMER_HUNDREDTHS_MAX 99 // the hundredths field of the timer is two digits
@@ -764,10 +771,10 @@ void BattleRandomizeCameraPosition(void) {
 // flags are the pad buttons held this frame (misc4 hands it g_C1ButtonState)
 void BattleRotateCamera(s32 flags) {
     if (flags & CTRL_BTN_LEFT) {
-        g_BattleCameraAngle += 0x20;
+        g_BattleCameraAngle += BATTLE_CAMERA_ROTATE_STEP;
     }
     if (flags & CTRL_BTN_RIGHT) {
-        g_BattleCameraAngle -= 0x20;
+        g_BattleCameraAngle -= BATTLE_CAMERA_ROTATE_STEP;
     }
 }
 
@@ -1021,8 +1028,8 @@ void BattleClearScreen(s32 arg) {
 
     rect.x = 0;
     rect.y = 0;
-    rect.w = arg ? 0x280 : 0x140;
-    rect.h = 0x1E0;
+    rect.w = arg ? BATTLE_SCREEN_WIDTH_DOUBLED : BATTLE_SCREEN_WIDTH;
+    rect.h = BATTLE_SCREEN_CLEAR_HEIGHT;
     ClearImage(&rect, 0, 0, 0);
     DrawSync(0);
 }
@@ -1090,7 +1097,7 @@ void BattleFadeActorLights(Misc9LightGroup* pTable, Battler9* pActor, s32 idx) {
             pActor->lightAlpha = 0;
         }
     }
-    if (pActor->stateFlags & 0x20) {
+    if (pActor->stateFlags & BATTLE_ACTOR_STATE_EFFECT_COLOR) {
         pOwner->pLight->r = (pActor->pTarget->effectColorR * a) / 16;
         pOwner->pLight->g = (pActor->pTarget->effectColorG * a) / 16;
         pOwner->pLight->b = (pActor->pTarget->effectColorB * a) / 16;
