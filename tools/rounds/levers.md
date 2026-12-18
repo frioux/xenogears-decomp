@@ -503,6 +503,13 @@ try: regalloc callee-saved swapped tie
   into the opposite branch-delay slot (`addiu a1,a1,12` in the body, `addiu a0,a0,32` in the bnez slot, against
   retail's `addiu a1,a1,32` / `addiu a0,a0,12`). So the pair is dead from both initialiser orders in both the
   indexed and the walked form: when the residual is `la`-before-`lw`, do not re-price the initialiser ORDER again.
+  Round 772 addendum (battling/main/misc6 func_8007EEE8, park re-measured 90.45% / 204 / 51): the last
+  creation-order spelling on this pair is closed - the RECORD ADDRESS AS ITS OWN STATEMENT FIRST INSIDE THE LOOP
+  BODY (`pRecord = (s32*)&g_BattleQueueRecords[i];` as the body's first statement, `pFilter = D_80092874;` above
+  the loop, `pFilter++;` at the tail) is 90.10 / 204 / 51, `la a1` still first, the same `$a0`/`$a1` mirror, only
+  the two latch walks moved. Rounds 654/736 had only tried filter-first inside the body, so BOTH statement orders
+  are now measured in both placements and neither reaches the pair: the record base's `la` is created before any
+  source statement's load in the block, which is the whole lever.
   Round 742 addendum (menu/main/misc3 func_801CBA4C re-measured at 98.01 / 836 / 209, 10 rows): the SLOT the `la`
   owns inside the preheader is not source-positioned and not a version question. Putting the walker's initialiser
   FIRST inside the existing one-iteration `do { } while (0)` barrier (before the two byte stores) is BYTE-IDENTICAL
