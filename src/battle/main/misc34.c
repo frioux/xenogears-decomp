@@ -609,6 +609,14 @@ void BattleCreateSlotAnimationTask(SpriteData *pActor, s32 arg1) {
 // pointer anchors are the load-pair bias family (see this round's func_800C0564 lever addendum: the bias is created
 // whenever the walker's value is expressible off a live base register, and only a surviving move copy pins it at +0),
 // plus the s2/s3 increment-order ties. Below 99%: no permuter run.
+// ROUND 771 re-measured LIVE (un-parked, this exact body): 86.75% / 1228 bytes / 307 insns = retail's exact size and
+// count, 249 differing lines - the stored numbers are real and the body is LINKABLE-sized. READ THE TWO PARKS IN THIS
+// UNIT TOGETHER: this function's phase-4 residual (ours s6 = pSlot+7 biased walker, clearedBits pushed to s5, jtbl
+// hoisted into the freed register) is the SAME cse1 artifact that holds func_800C0564 at 92.67 - two source pointer
+// walkers of equal value get ONE register and the second one is re-expressed as a +offsetof(first field read) alias.
+// Both bodies are instruction-exact and neither is reachable by pointer spelling (see that park's rounds 683/708/728/738
+// and levers.md 'a-two-walkers-initialised-from-one-value-are-cse-ed-into-one-plus-a-biased-alias'). Closing one closes
+// the other; the untried direction is denying cse the equivalence, which no source shape in either park reached.
 // ROUND 749 re-measured LIVE at 86.73 / 1228 / 307, then IMPROVED to 86.75% / 1228 bytes / 307 insns (retail's exact
 // size and count), differing lines 251 -> 249: phase 3's sprite read now goes through its own pSprite3. That split does NOT
 // change the score by itself (+0.02) but it moves phase 3's sprite value out of callee-saved s1 into CALLER-saved a0, where
