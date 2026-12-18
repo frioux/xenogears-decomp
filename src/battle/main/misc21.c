@@ -885,6 +885,24 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pLightMatrix, MATRIX* pViewMat
 
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A0838);
 
+// Round 769 (family-leader lane): the body parked below is the R740 body with ONE change, and it
+// is the first source-shape finding in nine rounds: retail does NOT keep a separate `pJoint` local.
+// Its parameter home at 0x30(sp) is READ, INCREMENTED and STORED at the loop back edge
+// (`lw $t3,0x30(sp)` / `addiu $t3,$t3,0x7C` / `sw $t3,0x30(sp)`, .L800A1AF0), which only happens
+// when the SOURCE assigns the parameter, so the loop is `for (i = 0; i < numChildren; i++,
+// pSkeleton++)` with every `pJoint->` spelled `pSkeleton->`. Measured: 98.55% (was 98.53), 4876
+// bytes / 1218 insns (retail 4888 / 1222) and differing rows 668 -> 636, and it fixes the whole
+// frame layout the last five notes blamed on an allocator hand-out: the six homes now come out
+// a0->0x28, a1->0x30, a2->0x38, a3->0x40, i->0x48, numChildren->0x50 (retail's exactly) and the
+// back edge is instruction-for-instruction identical, so R718 fact 1 and R678 fact 3 are CLOSED -
+// the spill order was a source-shape difference, not a hand-out. The residual is unchanged and is
+// still only the register side: 8 `addu $s6,$s0` pObject copies + 1 `ori` against 5 body-only
+// instructions, and the 8-byte frame gap is dead space (retail's saves start at 0x90 against our
+// 0x88, so an extra var slot is allocated and unused - the same missing second allocno).
+// Also measured this round, dead: block-scoping `maxStep` inside the MOVE_BASE arm (gcc 2.6.0 with
+// `{ s32 maxStep; ... }`) is BYTE-IDENTICAL to the file-scope local - it was already block-local, so
+// the `local_alloc hands a block-local qty the lowest free callee-saved register` lever does not
+// reach retail's `addu $s0,...` maxStep.
 // Round 740 (battle family-leader lane): un-parked and re-measured the body below at
 // 98.53% / 4876 bytes / 1218 insns against retail's 4888 / 1222 - the R697/R734 numbers
 // are not stale, and this body is still the best known for BOTH units that carry this
@@ -1219,7 +1237,7 @@ typedef struct {
 s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
     s32 result;
     JointObject* pObject;
-    ModelJoint* pJoint;
+    // R769: no pJoint local, the parameter itself is the induction variable
     u32 i;
     u32 numChildren;
     s16 frame;
@@ -1244,30 +1262,30 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
 
     result = 0;
     numChildren = pSkeleton->numChildren;
-    pJoint = pSkeleton;
+    // R769: (pJoint = pSkeleton dropped)
 
-    for (i = 0; i < numChildren; i++, pJoint++) {
+    for (i = 0; i < numChildren; i++, pSkeleton++) {
 
         // Rotation channel
-        if (pJoint->pRotationObject != NULL) {
-            pObject = (JointObject*)pJoint->pRotationObject;
+        if (pSkeleton->pRotationObject != NULL) {
+            pObject = (JointObject*)pSkeleton->pRotationObject;
             opcode = pObject->opcode;
 
             switch (opcode & LIBGEAR_JOINT_OPCODE_MASK) {
             case LIBGEAR_JOINT_OBJECT_SET:
                 pCursor = pObject->value.step.pCursor;
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_X)) {
-                    pJoint->rotation.vx = *(u16*)pCursor;
+                    pSkeleton->rotation.vx = *(u16*)pCursor;
                     pCursor += 2;
                     pObject->value.step.pCursor += 2;
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
-                    pJoint->rotation.vy = *(u16*)pCursor;
+                    pSkeleton->rotation.vy = *(u16*)pCursor;
                     pCursor += 2;
                     pObject->value.step.pCursor += 2;
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
-                    pJoint->rotation.vz = *(u16*)pCursor;
+                    pSkeleton->rotation.vz = *(u16*)pCursor;
                     pCursor += 2;
                     pObject->value.step.pCursor += 2;
                 }
@@ -1277,7 +1295,7 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_X)) {
                     delta = *(s8*)pObject->value.step.pCursor++;
                     if (delta != LIBGEAR_SCRIPT_LITERAL) {
-                        pJoint->rotation.vx += delta;
+                        pSkeleton->rotation.vx += delta;
                     } else {
                         pCursor = pObject->value.step.pCursor;
                         pObject->value.step.pCursor++;
@@ -1285,13 +1303,13 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                         pObject->value.step.pCursor++;
                         delta = pCursor[1];
                         literal = low | (delta << 8);
-                        pJoint->rotation.vx = literal;
+                        pSkeleton->rotation.vx = literal;
                     }
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
                     delta = *(s8*)pObject->value.step.pCursor++;
                     if (delta != LIBGEAR_SCRIPT_LITERAL) {
-                        pJoint->rotation.vy += delta;
+                        pSkeleton->rotation.vy += delta;
                     } else {
                         pCursor = pObject->value.step.pCursor;
                         pObject->value.step.pCursor++;
@@ -1299,13 +1317,13 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                         pObject->value.step.pCursor++;
                         delta = pCursor[1];
                         literal = low | (delta << 8);
-                        pJoint->rotation.vy = literal;
+                        pSkeleton->rotation.vy = literal;
                     }
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
                     delta = *(s8*)pObject->value.step.pCursor++;
                     if (delta != LIBGEAR_SCRIPT_LITERAL) {
-                        pJoint->rotation.vz += delta;
+                        pSkeleton->rotation.vz += delta;
                     } else {
                         pCursor = pObject->value.step.pCursor;
                         pObject->value.step.pCursor++;
@@ -1313,7 +1331,7 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                         pObject->value.step.pCursor++;
                         delta = pCursor[1];
                         literal = low | (delta << 8);
-                        pJoint->rotation.vz = literal;
+                        pSkeleton->rotation.vz = literal;
                     }
                 }
                 break;
@@ -1321,17 +1339,17 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
             case LIBGEAR_JOINT_OBJECT_ADD:
                 pCursor = pObject->value.step.pCursor;
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_X)) {
-                    pJoint->rotation.vx += *(u16*)pCursor;
+                    pSkeleton->rotation.vx += *(u16*)pCursor;
                     pCursor += 2;
                     pObject->value.step.pCursor += 2;
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
-                    pJoint->rotation.vy += *(u16*)pCursor;
+                    pSkeleton->rotation.vy += *(u16*)pCursor;
                     pCursor += 2;
                     pObject->value.step.pCursor += 2;
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
-                    pJoint->rotation.vz += *(u16*)pCursor;
+                    pSkeleton->rotation.vz += *(u16*)pCursor;
                     pCursor += 2;
                     pObject->value.step.pCursor += 2;
                 }
@@ -1339,47 +1357,47 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
 
             case LIBGEAR_JOINT_OPCODE_INTERPOLATE:
                 frame = pObject->curFrame + 1;
-                pJoint->rotation.vx = pObject->value.lerp.startX +
+                pSkeleton->rotation.vx = pObject->value.lerp.startX +
                     (pObject->value.lerp.targetX * frame) / pObject->endFrame;
-                pJoint->rotation.vy = pObject->value.lerp.startY +
+                pSkeleton->rotation.vy = pObject->value.lerp.startY +
                     (pObject->value.lerp.targetY * frame) / pObject->endFrame;
-                pJoint->rotation.vz = pObject->value.lerp.startZ +
+                pSkeleton->rotation.vz = pObject->value.lerp.startZ +
                     (pObject->value.lerp.targetZ * frame) / pObject->endFrame;
                 break;
 
             case LIBGEAR_JOINT_OBJECT_STEP:
-                dx = (pObject->value.lerp.targetX - pJoint->rotation.vx) / pObject->endFrame;
-                dy = (pObject->value.lerp.targetY - pJoint->rotation.vy) / pObject->endFrame;
-                dz = (pObject->value.lerp.targetZ - pJoint->rotation.vz) / pObject->endFrame;
+                dx = (pObject->value.lerp.targetX - pSkeleton->rotation.vx) / pObject->endFrame;
+                dy = (pObject->value.lerp.targetY - pSkeleton->rotation.vy) / pObject->endFrame;
+                dz = (pObject->value.lerp.targetZ - pSkeleton->rotation.vz) / pObject->endFrame;
                 if ((dx == 0) && (dy == 0) && (dz == 0)) {
                     pObject->curFrame = pObject->endFrame;
-                    pJoint->rotation.vx = pObject->value.lerp.targetX;
-                    pJoint->rotation.vy = pObject->value.lerp.targetY;
-                    pJoint->rotation.vz = pObject->value.lerp.targetZ;
+                    pSkeleton->rotation.vx = pObject->value.lerp.targetX;
+                    pSkeleton->rotation.vy = pObject->value.lerp.targetY;
+                    pSkeleton->rotation.vz = pObject->value.lerp.targetZ;
                 } else {
-                    pJoint->rotation.vx += dx;
-                    pJoint->rotation.vy += dy;
-                    pJoint->rotation.vz += dz;
+                    pSkeleton->rotation.vx += dx;
+                    pSkeleton->rotation.vy += dy;
+                    pSkeleton->rotation.vz += dz;
                     pObject->curFrame = 0;
                 }
                 break;
 
             case LIBGEAR_JOINT_OBJECT_ACCUMULATE:
                 pObject->value.lerp.startX += pObject->value.lerp.targetX;
-                pJoint->rotation.vx += pObject->value.lerp.startX;
+                pSkeleton->rotation.vx += pObject->value.lerp.startX;
                 pObject->value.lerp.startY += pObject->value.lerp.targetY;
-                pJoint->rotation.vy += pObject->value.lerp.startY;
+                pSkeleton->rotation.vy += pObject->value.lerp.startY;
                 pObject->value.lerp.startZ += pObject->value.lerp.targetZ;
-                pJoint->rotation.vz += pObject->value.lerp.startZ;
+                pSkeleton->rotation.vz += pObject->value.lerp.startZ;
                 break;
 
             case LIBGEAR_JOINT_OPCODE_MOVE_BASE:
             case LIBGEAR_JOINT_OPCODE_MOVE_BASE + 1:
-                moveX = pObject->value.lerp.targetX - pJoint->translation.x;
-                moveY = pObject->value.lerp.targetY - pJoint->translation.y;
-                moveZ = pObject->value.lerp.targetZ - pJoint->translation.z;
+                moveX = pObject->value.lerp.targetX - pSkeleton->translation.x;
+                moveY = pObject->value.lerp.targetY - pSkeleton->translation.y;
+                moveZ = pObject->value.lerp.targetZ - pSkeleton->translation.z;
                 dist = SquareRoot0((moveX * moveX) + (moveY * moveY) + (moveZ * moveZ)) + 1;
-                turnAngle = pJoint->rotation.vy;
+                turnAngle = pSkeleton->rotation.vy;
                 angle = (ratan2(-moveX, -moveZ) - turnAngle) & LIBGEAR_ANGLE_MASK;
                 if (angle >= LIBGEAR_ANGLE_HALF_TURN) {
                     angle -= LIBGEAR_ANGLE_FULL_TURN;
@@ -1388,25 +1406,25 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                     ((dist + pObject->curFrame) * pObject->value.lerp.startZ) /
                         pObject->value.lerp.startX;
                 if ((angle < 0 ? -angle : angle) < maxStep) {
-                    pJoint->rotation.vy = turnAngle + angle;
+                    pSkeleton->rotation.vy = turnAngle + angle;
                 } else if (angle >= 0) {
-                    pJoint->rotation.vy = turnAngle + maxStep;
+                    pSkeleton->rotation.vy = turnAngle + maxStep;
                 } else {
-                    pJoint->rotation.vy = turnAngle - maxStep;
+                    pSkeleton->rotation.vy = turnAngle - maxStep;
                 }
                 if ((opcode & LIBGEAR_JOINT_OPCODE_MASK) == LIBGEAR_JOINT_OPCODE_MOVE_BASE) {
                     angle = (ratan2(moveY, SquareRoot0((moveX * moveX) + (moveZ * moveZ))) -
-                                pJoint->rotation.vx) &
+                                pSkeleton->rotation.vx) &
                         LIBGEAR_ANGLE_MASK;
                     if (angle >= LIBGEAR_ANGLE_HALF_TURN) {
                         angle -= LIBGEAR_ANGLE_FULL_TURN;
                     }
                     if ((angle < 0 ? -angle : angle) < maxStep) {
-                        pJoint->rotation.vx = pJoint->rotation.vx + angle;
+                        pSkeleton->rotation.vx = pSkeleton->rotation.vx + angle;
                     } else if (angle >= 0) {
-                        pJoint->rotation.vx = pJoint->rotation.vx + maxStep;
+                        pSkeleton->rotation.vx = pSkeleton->rotation.vx + maxStep;
                     } else {
-                        pJoint->rotation.vx = pJoint->rotation.vx - maxStep;
+                        pSkeleton->rotation.vx = pSkeleton->rotation.vx - maxStep;
                     }
                 }
                 if (pObject->curFrame < LIBGEAR_JOINT_FRAME_ACCUMULATE_MAX) {
@@ -1423,7 +1441,7 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                     }
                     result |= LIBGEAR_JOINT_UPDATE_FINISHED_ANY;
                     BattleFreeBlock(pPool, (BattleBlock*)pObject);
-                    pJoint->pRotationObject = NULL;
+                    pSkeleton->pRotationObject = NULL;
                 } else {
                     if (pObject->type == objectType) {
                         result |= LIBGEAR_JOINT_UPDATE_LOOPED;
@@ -1448,30 +1466,30 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                 result |= LIBGEAR_JOINT_UPDATE_ADVANCED_ANY;
             }
 
-            pJoint->doRotate = TRUE;
-            pJoint->doTransform = TRUE;
+            pSkeleton->doRotate = TRUE;
+            pSkeleton->doTransform = TRUE;
         }
 
         // Translation channel
-        if (pJoint->pTranslationObject != NULL) {
-            pObject = (JointObject*)pJoint->pTranslationObject;
+        if (pSkeleton->pTranslationObject != NULL) {
+            pObject = (JointObject*)pSkeleton->pTranslationObject;
             opcode = pObject->opcode;
 
             switch (opcode & LIBGEAR_JOINT_OPCODE_MASK) {
             case LIBGEAR_JOINT_OBJECT_SET:
                 pCursor = pObject->value.step.pCursor;
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_X)) {
-                    pJoint->translation.x = *(s16*)pCursor;
+                    pSkeleton->translation.x = *(s16*)pCursor;
                     pCursor += 2;
                     pObject->value.step.pCursor += 2;
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
-                    pJoint->translation.y = *(s16*)pCursor;
+                    pSkeleton->translation.y = *(s16*)pCursor;
                     pCursor += 2;
                     pObject->value.step.pCursor += 2;
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
-                    pJoint->translation.z = *(s16*)pCursor;
+                    pSkeleton->translation.z = *(s16*)pCursor;
                     pCursor += 2;
                     pObject->value.step.pCursor += 2;
                 }
@@ -1481,40 +1499,40 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_X)) {
                     delta = *(s8*)pObject->value.step.pCursor++;
                     if (delta != LIBGEAR_SCRIPT_LITERAL) {
-                        pJoint->translation.x += delta;
+                        pSkeleton->translation.x += delta;
                     } else {
                         pCursor = pObject->value.step.pCursor;
                         pObject->value.step.pCursor++;
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
                         delta = *(s8*)(pCursor + 1);
-                        pJoint->translation.x = low | (delta << 8);
+                        pSkeleton->translation.x = low | (delta << 8);
                     }
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Y)) {
                     delta = *(s8*)pObject->value.step.pCursor++;
                     if (delta != LIBGEAR_SCRIPT_LITERAL) {
-                        pJoint->translation.y += delta;
+                        pSkeleton->translation.y += delta;
                     } else {
                         pCursor = pObject->value.step.pCursor;
                         pObject->value.step.pCursor++;
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
                         delta = *(s8*)(pCursor + 1);
-                        pJoint->translation.y = low | (delta << 8);
+                        pSkeleton->translation.y = low | (delta << 8);
                     }
                 }
                 if (!(opcode & LIBGEAR_JOINT_OBJECT_NO_Z)) {
                     delta = *(s8*)pObject->value.step.pCursor++;
                     if (delta != LIBGEAR_SCRIPT_LITERAL) {
-                        pJoint->translation.z += delta;
+                        pSkeleton->translation.z += delta;
                     } else {
                         pCursor = pObject->value.step.pCursor;
                         pObject->value.step.pCursor++;
                         low = pCursor[0];
                         pObject->value.step.pCursor++;
                         delta = *(s8*)(pCursor + 1);
-                        pJoint->translation.z = low | (delta << 8);
+                        pSkeleton->translation.z = low | (delta << 8);
                     }
                 }
                 break;
@@ -1542,49 +1560,49 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                 } else {
                     vec.vz = 0;
                 }
-                vec.vx = (vec.vx * pJoint->scale.vx) >> 12;
-                vec.vy = (vec.vy * pJoint->scale.vy) >> 12;
-                vec.vz = (vec.vz * pJoint->scale.vz) >> 12;
-                ApplyMatrix(&pJoint->globalTransform, &vec, &out);
-                pJoint->translation.x += (scale * out.vx) >> 12;
-                pJoint->translation.y += (scale * out.vy) >> 12;
-                pJoint->translation.z += (scale * out.vz) >> 12;
+                vec.vx = (vec.vx * pSkeleton->scale.vx) >> 12;
+                vec.vy = (vec.vy * pSkeleton->scale.vy) >> 12;
+                vec.vz = (vec.vz * pSkeleton->scale.vz) >> 12;
+                ApplyMatrix(&pSkeleton->globalTransform, &vec, &out);
+                pSkeleton->translation.x += (scale * out.vx) >> 12;
+                pSkeleton->translation.y += (scale * out.vy) >> 12;
+                pSkeleton->translation.z += (scale * out.vz) >> 12;
                 break;
 
             case LIBGEAR_JOINT_OPCODE_INTERPOLATE:
                 frame = pObject->curFrame + 1;
-                pJoint->translation.x = pObject->value.lerp.startX +
+                pSkeleton->translation.x = pObject->value.lerp.startX +
                     (pObject->value.lerp.targetX * frame) / pObject->endFrame;
-                pJoint->translation.y = pObject->value.lerp.startY +
+                pSkeleton->translation.y = pObject->value.lerp.startY +
                     (pObject->value.lerp.targetY * frame) / pObject->endFrame;
-                pJoint->translation.z = pObject->value.lerp.startZ +
+                pSkeleton->translation.z = pObject->value.lerp.startZ +
                     (pObject->value.lerp.targetZ * frame) / pObject->endFrame;
                 break;
 
             case LIBGEAR_JOINT_OBJECT_STEP:
-                dx = (pObject->value.lerp.targetX - pJoint->translation.x) / pObject->endFrame;
-                dy = (pObject->value.lerp.targetY - pJoint->translation.y) / pObject->endFrame;
-                dz = (pObject->value.lerp.targetZ - pJoint->translation.z) / pObject->endFrame;
+                dx = (pObject->value.lerp.targetX - pSkeleton->translation.x) / pObject->endFrame;
+                dy = (pObject->value.lerp.targetY - pSkeleton->translation.y) / pObject->endFrame;
+                dz = (pObject->value.lerp.targetZ - pSkeleton->translation.z) / pObject->endFrame;
                 if ((dx == 0) && (dy == 0) && (dz == 0)) {
                     pObject->curFrame = pObject->endFrame;
-                    pJoint->translation.x = pObject->value.lerp.targetX;
-                    pJoint->translation.y = pObject->value.lerp.targetY;
-                    pJoint->translation.z = pObject->value.lerp.targetZ;
+                    pSkeleton->translation.x = pObject->value.lerp.targetX;
+                    pSkeleton->translation.y = pObject->value.lerp.targetY;
+                    pSkeleton->translation.z = pObject->value.lerp.targetZ;
                 } else {
-                    pJoint->translation.x += dx;
-                    pJoint->translation.y += dy;
-                    pJoint->translation.z += dz;
+                    pSkeleton->translation.x += dx;
+                    pSkeleton->translation.y += dy;
+                    pSkeleton->translation.z += dz;
                     pObject->curFrame = 0;
                 }
                 break;
 
             case LIBGEAR_JOINT_OBJECT_ACCUMULATE:
                 pObject->value.lerp.startX += pObject->value.lerp.targetX;
-                pJoint->translation.x += pObject->value.lerp.startX;
+                pSkeleton->translation.x += pObject->value.lerp.startX;
                 pObject->value.lerp.startY += pObject->value.lerp.targetY;
-                pJoint->translation.y += pObject->value.lerp.startY;
+                pSkeleton->translation.y += pObject->value.lerp.startY;
                 pObject->value.lerp.startZ += pObject->value.lerp.targetZ;
-                pJoint->translation.z += pObject->value.lerp.startZ;
+                pSkeleton->translation.z += pObject->value.lerp.startZ;
                 break;
             }
 
@@ -1596,7 +1614,7 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                     }
                     result |= LIBGEAR_JOINT_UPDATE_FINISHED_ANY;
                     BattleFreeBlock(pPool, (BattleBlock*)pObject);
-                    pJoint->pTranslationObject = NULL;
+                    pSkeleton->pTranslationObject = NULL;
                 } else {
                     if (pObject->type == objectType) {
                         result |= LIBGEAR_JOINT_UPDATE_LOOPED;
@@ -1621,21 +1639,21 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                 result |= LIBGEAR_JOINT_UPDATE_ADVANCED_ANY;
             }
 
-            pJoint->doTransform = TRUE;
+            pSkeleton->doTransform = TRUE;
         }
 
         // Scale channel; it has no script form, so its opcode starts at the interpolation
-        if (pJoint->pScaleObject != NULL) {
-            pObject = (JointObject*)pJoint->pScaleObject;
+        if (pSkeleton->pScaleObject != NULL) {
+            pObject = (JointObject*)pSkeleton->pScaleObject;
             command = pObject->opcode & LIBGEAR_JOINT_OPCODE_MASK;
             switch (command) {
             case LIBGEAR_JOINT_OPCODE_INTERPOLATE:
                 frame = pObject->curFrame + 1;
-                pJoint->scale.vx = pObject->value.lerp.startX +
+                pSkeleton->scale.vx = pObject->value.lerp.startX +
                     (pObject->value.lerp.targetX * frame) / pObject->endFrame;
-                pJoint->scale.vy = pObject->value.lerp.startY +
+                pSkeleton->scale.vy = pObject->value.lerp.startY +
                     (pObject->value.lerp.targetY * frame) / pObject->endFrame;
-                pJoint->scale.vz = pObject->value.lerp.startZ +
+                pSkeleton->scale.vz = pObject->value.lerp.startZ +
                     (pObject->value.lerp.targetZ * frame) / pObject->endFrame;
                 break;
 
@@ -1648,27 +1666,27 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                     pObject->endFrame;
                 if ((dx == 0) && (dy == 0) && (dz == 0)) {
                     pObject->curFrame = pObject->endFrame;
-                    pJoint->scale.vx = pObject->value.lerp.targetX;
-                    pJoint->scale.vy = pObject->value.lerp.targetY;
-                    pJoint->scale.vz = pObject->value.lerp.targetZ;
+                    pSkeleton->scale.vx = pObject->value.lerp.targetX;
+                    pSkeleton->scale.vy = pObject->value.lerp.targetY;
+                    pSkeleton->scale.vz = pObject->value.lerp.targetZ;
                 } else {
                     pObject->value.lerp.startX += dx;
                     pObject->value.lerp.startY += dy;
                     pObject->value.lerp.startZ += dz;
-                    pJoint->scale.vx = pObject->value.lerp.startX;
-                    pJoint->scale.vy = pObject->value.lerp.startY;
-                    pJoint->scale.vz = pObject->value.lerp.startZ;
+                    pSkeleton->scale.vx = pObject->value.lerp.startX;
+                    pSkeleton->scale.vy = pObject->value.lerp.startY;
+                    pSkeleton->scale.vz = pObject->value.lerp.startZ;
                     pObject->curFrame = 0;
                 }
                 break;
 
             case LIBGEAR_JOINT_OBJECT_ACCUMULATE:
                 pObject->value.lerp.startX += pObject->value.lerp.targetX;
-                pJoint->scale.vx += pObject->value.lerp.startX;
+                pSkeleton->scale.vx += pObject->value.lerp.startX;
                 pObject->value.lerp.startY += pObject->value.lerp.targetY;
-                pJoint->scale.vy += pObject->value.lerp.startY;
+                pSkeleton->scale.vy += pObject->value.lerp.startY;
                 pObject->value.lerp.startZ += pObject->value.lerp.targetZ;
-                pJoint->scale.vz += pObject->value.lerp.startZ;
+                pSkeleton->scale.vz += pObject->value.lerp.startZ;
                 break;
             }
 
@@ -1680,7 +1698,7 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                     }
                     result |= LIBGEAR_JOINT_UPDATE_FINISHED_ANY;
                     BattleFreeBlock(pPool, (BattleBlock*)pObject);
-                    pJoint->pScaleObject = NULL;
+                    pSkeleton->pScaleObject = NULL;
                 } else {
                     if (pObject->type == objectType) {
                         result |= LIBGEAR_JOINT_UPDATE_LOOPED;
@@ -1700,15 +1718,14 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
                 result |= LIBGEAR_JOINT_UPDATE_ADVANCED_ANY;
             }
 
-            pJoint->doRotate = TRUE;
-            pJoint->doTransform = TRUE;
+            pSkeleton->doRotate = TRUE;
+            pSkeleton->doTransform = TRUE;
         }
     }
 
     return result;
 }
 */
-
 // Three load-bearing shapes: `i` carries the unk06 read (`i = (s16)pHeader->unk06;
 // skipFirst = i == 0;`) so one pseudo spans both uses and the loop counter reuses its
 // register; the (s16) cast is needed because unk06 is a u16 field; and the s32 return
