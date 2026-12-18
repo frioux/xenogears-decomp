@@ -148,7 +148,7 @@ void BattleScriptOffsetFrameCluts(BattleSpriteState *pActor, u8 *p) {
     s32 lo;
     s32 hi;
 
-    n = pActor->unk40[0] >> 2;
+    n = pActor->frameCountAndFlags >> 2;
     pFrame = pActor->pBase->pCurRenderFramesData;
     for (i = 0; i != n; i++) {
         v = pFrame->clutID;

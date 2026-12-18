@@ -181,10 +181,12 @@ typedef struct {
     /* 0x38 */ u16 halfHeight; // height >> 1
     /* 0x3A */ u16 unk3A;
     /* 0x3C */ u32 flags;
-    /* 0x40 */ u8 unk40[0x8]; // [0] >> 2 is the number of frame records BattleScriptOffsetFrameCluts offsets, so its low two bits are flags
+    /* 0x40 */ u8 frameCountAndFlags; // >> 2 is the number of frame records BattleScriptOffsetFrameCluts offsets, so its low two bits are flags
+    /* 0x41 */ u8 unk41[0x3];
+    /* 0x44 */ void* pCurAnimFile; // the animation package being played, at the offset SpriteData keeps the field of this name at
     /* 0x48 */ void* pDefaultAnimFile;
     /* 0x4C */ void* pSpecialAnimFile; // used when the animation id is negative
-    /* 0x50 */ u32 unk50;
+    /* 0x50 */ u32 pSedsFile; // the SEDS bank BattleLoadSoundSeds hands this sprite (src/battle/main/misc30.c)
     /* 0x54 */ u32 unk54;
     /* 0x58 */ void* pCurAnimation; // the SpriteAnimPackageAnimationsData entry the animation id selected
     /* 0x5C */ u32 unk5C;
