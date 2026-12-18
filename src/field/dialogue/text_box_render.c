@@ -866,6 +866,14 @@ extern FieldTextBox g_FieldTextBoxPortrait[] __asm__("g_FieldTextBoxes");
 //  (b) the six-way subset (drop the BgColor and the two Portrait splits): 486 insns / 1944 bytes / 72.34%, 518 differing lines - same story. (c) BorderCopy alone: 465 / 1860 / 78.89. No subset beats 80.32.
 // Why the count cannot be bought this way: 14 source aliases compile to only 8 la $N,g_FieldTextBoxes+K in the .s (7 of them +172), against retail's 14 re-forms - cc1 still unifies what it can, so the leftover deficit is the anchor pseudo's LIFETIME, not the number of names (tools/rounds/levers.md, a-shared-symbol-anchor-with-addiu-deltas-is-a-cse-reload, round 716 appendix, says the same).
 // Everything else in the park below stands. Next direction if this is tried again: read the allocno priorities out of cc1 -dl for the anchor and the stride rather than re-spelling addresses.
+// ROUND 760 (re-do lane): un-parked and re-measured LIVE at 80.32 / 1824 bytes / 456 insns against retail 1952 / 488, unchanged. No fresh body was written from m2c_draft.sh: its draft
+// spells the same `_pad[0x4A]` (0xAC) anchor + delta this body already uses, per statement, so it is the parked spelling flattened. NEW MEASUREMENT, and it closes round 751's
+// 'finer alias granulation' direction at the MECHANISM (tools/scripts/cc1_probe.sh, ~10 s, snippet of four calls spelled `Call((char*)&g_S[index] + 0xAC + DELTA, 0)` with DELTA
+// 0x18/0x24/0x318/0x328): cc1 emits ONE `la $2,g_S+172`, ONE `addu $16,$16,$2` (index*16 + sym+0xAC, kept in a callee-saved register) and one `addu $4,$16,DELTA` per statement -
+// i.e. cc1 shares the SUM (anchor + stride) and gives each use a displacement. Retail pays the OTHER shape: `lui/addiu sym+0xAC` + `addiu t2,DELTA` + `addu s1,s0,t2` per statement,
+// four instructions, which needs the sum pseudo to DIE at every statement rather than to be re-spelled. That is why 14 source aliases compiled to 8 re-forms: an alias moves the
+// ANCHOR, never the sum's lifetime. Anchor census (this body vs retail): +0xAC 5 vs 10, +0x1EC 0 vs 4, +0x2B4 0 vs 1 - so 10 of retail's 15 anchor re-forms (20 of its instructions)
+// are bought purely by losing the sum, and the body's 32-instruction deficit is that plus the per-statement addiu/addu. Everything else in the note below stands unchanged.
 /*
 void FieldTextBoxInitializePrimitives(int index) {
     RECT rect;
@@ -975,6 +983,7 @@ void FieldTextBoxInitializePrimitives(int index) {
     *(POLY_FT4*)((u_char*)&g_FieldTextBoxPortrait[index] + 0xAC + 0x3C0) = *(POLY_FT4*)((u_char*)&g_FieldTextBoxPortrait[index] + 0xAC + 0x398);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitializePrimitives);
+
 
 
 
