@@ -1116,8 +1116,14 @@ done:
 //   (97.2/97.7), q as u32/s16 (97.3), rows as u16 (99.13), y as one expression, y in place,
 //   x-w before the y chain, '(arg1 << 4)' for the x chain, 'rows + arg2' operand order
 //   (90.7-95.1).
-//   Next lever for the last pair: a 3-minute permuter run on THIS body (not run: clock), then
-//   variants of one extra SImode local in the entry block, which is what step 2 was.
+//   Round 767 spent the permuter budget on THIS body: tools/scripts/permute.sh --minutes 15 -j 2
+//   came back PERMUTER_NONE base=80 best=80, 8602 iterations - flat. Round 706's own two 3-minute
+//   runs on the 95.45 body were 25/25 as well. Read together with round 706 (a branch-free body
+//   has one basic block, so no barrier or copy seam can move a statement) and the identity of the
+//   save order in both bodies (arg1, arg2, q, r, arg0), that closes the axes this lane can reach:
+//   block structure, statement order, declaration order, local widths and the copy spellings are
+//   all measured dead, and the pair is decided by the qty list's register preference, which no
+//   source spelling reaches. Do not re-brief the pair; the body is retail's to the register name.
 /*
 s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     s32 y;
@@ -1156,6 +1162,8 @@ s32 func_80086028(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u32 **arg4, u8 arg5) {
     return arg1 + 1;
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086028);
+
+
 
 
 
