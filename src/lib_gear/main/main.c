@@ -4031,6 +4031,15 @@ typedef struct {
 // - Also visible: retail's second k loop reuses `addiu v1,s0,1` (the `j + 1` of that loop's
 //   stores) AS the loop increment (`addu s0,v1,zero`), which confirms both that the source has
 //   `j + 1` in the second group of stores and that the increment is a plain j++.
+// Round 753 (redo lane) re-measured the body first (565 of 569 insns, 2260 of 2276 bytes, frame 0x138,
+// objdiff 71.13 - identical to rounds 554/603/638/660/668/681) and closed the COMPILER axis the
+// mult-giv note above left as the only mechanism lead: with `-O2 -fno-strength-reduce` on this unit's
+// cc edge (throwaway build.ninja edit, not a shippable preset) the identical body reproduces retail's
+// frame EXACTLY (0x130 against 0x138) and all EIGHT mult/mflo pairs, the four segment-loop ones
+// included - 560 insns / 2240 bytes - but the entry allocation moves further from retail's (pCur s2,
+// texZ s0, rowBase homed at 0x18, where retail has texX s0, pCur s1, rowBase s6) and it scores 65.23,
+// so the flag is not a direction: it CONFIRMS that the four missing multiplies and the +8 frame are
+// one loop.c decision (the mult givs the j-loop latch accumulates) and not two residuals.
 // LEAD FOR THE NEXT ATTEMPT (untested, and the first mechanism-level lead that fits both halves
 // of the contradiction): loop.c's move_movables AND strength_reduce both consult per-loop
 // register availability before moving or reducing a giv. Retail's j loop has all ten call-saved
