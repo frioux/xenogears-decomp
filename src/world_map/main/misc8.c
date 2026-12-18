@@ -878,6 +878,27 @@ extern s32 g_WorldMapScrollZWords[] __asm__("g_WorldMapScrollZ");
 // right after the state store, in $v0's last-use slot, and a rot local floats it to the arm top in
 // $a1 instead), case 3's lh-Y slot, cases 4/5's ScrollZ base register ($v1 in retail, $a1 here), and
 // the tail's D_8009BD42 accumulator ($a3 in retail, two-address here).
+// ROUND 767 (redo lane): best 88.24 percent, 1508 bytes / 377 insns = retail's exact 0x5E4 / 377, 163 differing lines. That is +0.84 over round 761 AND the size gate is cleared (that body was 1512 / 378, one instruction long, so it could never link even before the rodata question).
+// THE ONE NEW FINDING: case 2's read-modify-write written as TWO statements,
+//   scroll = *pScrollX + 0x1700000;  then  *pScrollX = scroll - g_WorldMapPlayerPosition[0];
+// gives retail's addu then subu. The one-expression form (round 753) is reassociated by cc1 to
+// ScrollX - (playerX - 0x1700000), subu then subu, and that reassociation is what kept round 761's
+// body one instruction long. Nothing else in the arms was touched.
+// Measured and rejected this round on THIS body, one scored run each, do not repeat:
+// - case 3's ScrollX through the decayed alias (pScrollX = g_WorldMapScrollXWords; *pScrollX += 0x100;):
+//   86.97 / 1516 / 379 - retail's base register for case 3 costs 8 bytes and 1.27 points.
+// - the six empty do-while barriers after pActor->redStep removed: 85.41 / 1508 / 377. The barrier is
+//   load-bearing; it is what keeps the per-arm rot li out of the arm top.
+// WHAT IS LEFT (all register and schedule, unchanged from round 761): the per-arm li v0,cameraRot one
+// slot late (sched2); case 2's ScrollX/playerX in a0/v0 where retail has v0/a0; case 3's ScrollX and
+// cases 4/5's ScrollZ two-address where retail keeps a base register; the tail's D_8009BD42 in a3.
+// LAYOUT IS STILL THE LINK BLOCKER, and it is config, not C: build/src/world_map/main/misc8.c.o .rodata
+// is 0x4C bytes with the tables at +0x00/+0x18/+0x30 and a pad at +0x14, while retail has
+// +0x00/+0x14/+0x2C and its zero word at +0x48. Even an instruction-exact body needs
+// config/world_map.yaml's main/misc8 rodata range split at 0x98C..0x9A0 plus a '- [0x9D4, rodata]' entry,
+// which in turn needs the misc8_c.c split recorded above. Not reachable from this unit's C.
+// The best body below is parked as a LEAD: case 5's 'scroll = *pScrollZ;' before the cameraHeight store
+// is what fills that arm's nop, and it is not how a programmer writes '*pScrollZ -= 0x100'.
 /*
 s32 func_80083A00(s32 arg0) {
     u8 *pScratch = (u8 *)PSX_SCRATCH;
@@ -887,7 +908,7 @@ s32 func_80083A00(s32 arg0) {
     s32 shake;
     s32 *pScrollX;
     s32 *pScrollZ;
-    s32 scrollZ;
+    s32 scroll;
 
     request = pActor->command - 1;
     switch (request) {
@@ -958,7 +979,8 @@ s32 func_80083A00(s32 arg0) {
         g_WorldMapCameraTarget = 0x1700000;
         g_WorldMapScrollTargetX = 0x1700000;
         pActor->x = 0x1700000;
-        *pScrollX = *pScrollX + 0x1700000 - g_WorldMapPlayerPosition[0];
+        scroll = *pScrollX + 0x1700000;
+        *pScrollX = scroll - g_WorldMapPlayerPosition[0];
         break;
     case 3:
         pActor->state = 4;
@@ -1045,9 +1067,9 @@ s32 func_80083A00(s32 arg0) {
         g_WorldMapCameraTargetZ = 0x1980000;
         g_WorldMapScrollTargetZ = 0x1980000;
         pActor->z = 0x1980000;
-        scrollZ = *pScrollZ;
+        scroll = *pScrollZ;
         g_WorldMapCameraHeight = 0x620000;
-        *pScrollZ = scrollZ - 0x100;
+        *pScrollZ = scroll - 0x100;
         break;
     }
     if (g_WorldMapRotationMatrixValid == 0) {
@@ -1081,6 +1103,8 @@ s32 func_80083A00(s32 arg0) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_80083A00);
+
+
 
 
 
