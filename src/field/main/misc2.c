@@ -398,6 +398,14 @@ extern VECTOR g_CameraEye;
 // `lui $at,%hi(g_CamInterpolation+K) / sw %lo(...)($at)` per store, now with an ADDEND on the symbol (it even renders the
 // backward accesses as g_CamInterpolation-260 rather than folding to g_CameraEye), so the aggregate probe reproduces the
 // plain body's 130-insn shape and not retail's 47 `disp($s0)` stores. The address is in $a0 for the pre-call group only.
+// ROUND 769 (redo lane) re-measured on this tree: 91.81 percent / 408 bytes / 102 insns vs retail 412 / 103 - unchanged.
+// Both lever entries covering this body (a-address-taken-pointer-can-never, a-symbol-base-holds-only-with-a-value-use)
+// were re-read: every route they name is already measured dead here, and the one class they leave open (a base whose value
+// comes from memory) needs a global pointer datum this unit cannot add. New detail from the precedent itself
+// (FieldCameraUpdateFromTarget, matched, same unit): its $s0 base survives three calls because it has TWO value uses
+// (addiu a0,s0,-0x14C and addiu a1,s0,-0x13C) on top of its memory reads, while func_8007254C has exactly ONE value use
+// (addiu a0,s0,0x2C) and retail's bytes hold no second addiu off $s0 - so the extra value use that promotes a pseudo to a
+// callee-saved REG here cannot be source-visible. Frontend constant propagation, not a spelling; do not re-spend a lane.
 /*
 void func_8007254C(void) {
     u_char* pCam = (u_char*)&g_CamInterpolation;
@@ -466,6 +474,8 @@ void func_8007254C(void) {
 }
 */
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_8007254C);
+
+
 
 
 
