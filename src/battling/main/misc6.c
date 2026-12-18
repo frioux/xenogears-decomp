@@ -932,6 +932,15 @@ void func_8007EE68(s32 arg) {
 //    and the record base in $a0 while cc1 hands the address of g_BattleQueueRecords $a1 and the hoisted D_80092874
 //    load $a0; both pointer walks exist in retail, so they come from loop.c's strength reduction and the
 //    preheader emission order is not source-controlled (see rounds 480/654/674/694/715).
+// round 772 (park lane): re-measured 90.45% / 204 bytes = retail's exact size / 51 insns, 20 rows; the named
+//    cause is unchanged and the lever an-symbol-address-is-always-hoisted-above-the-load-in-the-preheader (480/694,
+//    this function) closes it: the filter load and the record base are mirrored in $a0/$a1 and this lane's stream is
+//    exactly `move a2,zero / la a1,g_BattleQueueRecords / lw a0,D_80092874 / move a3,v0`. The one creation-order
+//    spelling the earlier rounds had not tried is now closed too: the RECORD ADDRESS AS ITS OWN STATEMENT FIRST INSIDE
+//    THE LOOP BODY (pRecord = (s32*)&g_BattleQueueRecords[i] as the body's first line, pFilter = D_80092874 above the
+//    loop, pFilter++ at the tail) is 90.10 / 204 / 51 with the la still first and the same a0/a1 mirror - it only
+//    moves the two latch walks into the other slots. Rounds 736 and earlier tried filter-first inside the body, so both
+//    orders are dead and no source shape reaches this pair.
 /*
 void func_8007EEE8(s32 arg) {
     s32 i;
@@ -953,6 +962,7 @@ void func_8007EEE8(s32 arg) {
     }
 }*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EEE8);
+
 
 
 
