@@ -492,6 +492,12 @@ extern RECT g_FieldSpriteSlotRects[5];
 //    INDEX TWICE (bound + x term) for loop.c to keep slot*8 and spill the slot counter, and
 //    that combination (both indexed, with the copies and the pSrc hoist) is the one
 //    measurement this round did not take.
+// ROUND 769 (park lane): re-measured LIVE at 84.34 / 624 bytes / 156 insns (retail 668 / 164).
+//    Took the one measurement round 746 listed as untaken - indexed bound g_FieldSpriteSlotRects[slot].h
+//    WITH the copies and the pSrc hoist: 78.25 / 648 / 162 (more insns, lower score), and the
+//    guard + do-while(++j) form of the same bound with the copies: 77.43 / 616 / 154. So indexing
+//    the bound does buy retail's instruction count but never its allocation; the two-pseudo bound
+//    is not reachable from here. No lever.py entry fits a 9-vs-10 register deficit. STOP RULE: parked.
 /*
 void func_800AB808(void) {
     TIM_IMAGE tim;
@@ -546,9 +552,10 @@ void func_800AB808(void) {
 
     HeapFree(pFile);
     HeapFree(pImage);
-}
-*/
+}*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AB808);
+
+
 
 
 
