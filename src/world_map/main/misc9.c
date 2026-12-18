@@ -673,6 +673,15 @@ void WorldMapBuildBasisMatrix(VECTOR* pVec, VECTOR* pWork, MATRIX* pMat) {
 // PERMUTER_NONE base=230 best=230, so the register pair does not answer a local source edit either;
 // and try_flags --gcc gcc-2.7.2-cdk-psx --gp -G0 scores 70.79 (plain cdk was already 71.8/compile-fail).
 // twin_for.py reports no twin for this stub. Park kept, body unchanged.
+// Round 770 (redo lane): unparked cold, re-measured 97.30 / 756 bytes / 189 insns (retail's exact size and
+// count), the same 52 rows: s2/s3 allocno mirror 34, entry-block sched hoist 2, six trail relocations that
+// link identically. No new spelling measured this round - instead the residual was closed by ARITHMETIC off
+// the round-668 greg dump using the no-size key floor_log2(refs)*refs/live: pPos 4*17/182 = 0.374 against the
+// g_WorldMapWaypointTileZ base 2*5/20 = 0.50, so the pair inverts only if pPos reaches 23 refs (has 17, and
+// the 189-instruction stream is retail's) or a live range under 136, or the Z base's live reaches 27, i.e. its
+// lui/addiu 7 instructions earlier than the stream puts them (they already sit at retail's own +0x1DC, right
+// beside the X base's at +0x1D4). All four terms are pinned, and convertibility is fine (convertible.py: no
+// dlabel, nothing after .size). Park kept, body unchanged.
 /*
 s32 func_80087C6C(s32 index) {
     WorldMapPlayer* pSlot;
@@ -741,6 +750,8 @@ s32 func_80087C6C(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_80087C6C);
+
+
 
 
 
