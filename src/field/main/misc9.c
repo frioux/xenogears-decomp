@@ -632,6 +632,15 @@ extern void func_800AB808();
 //    excluded already (round 585: 2.6.0 identical 93.34, cdk 93.18); no twin (twin_for.py). No
 //    new mechanism found this round - the note above is a complete negative list, so do not
 //    re-attempt it without one.
+// ROUND 769 (park lane): re-measured LIVE at 93.34 / 608 bytes / 152 insns (retail 668 / 160).
+//    ONE new measurement, recorded so it is not retried: spelling ONLY the post-HeapFree unk1C read
+//    through the bare global (g_FieldMapSpriteTable[index].unk1C, the other six stays on pTable)
+//    = 93.36 / 616 / 154. It is NOT the two-register split: cc1 emits lui $at / addu $at,at,s2 /
+//    lw 28(at) where retail has addu v0,s2,s1 / lw 28(v0), i.e. one insn WORSE at exactly the site
+//    that matters, so the +0.02 is noise and the body was reverted. Restating the handle from the
+//    .s for a next lane: retail's base s2 is CALLEE-SAVED and spans every call, ours is a1
+//    (call-clobbered) and is folded into one s1 = base+index*0x20 before the call; the six adds are
+//    cse1 merging five IDENTICAL base+ofs sums in one block, which this cc1 always does.
 /*
 void func_800ABA98(void) {
     RECT rect;
@@ -710,6 +719,8 @@ void func_800ABA98(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800ABA98);
+
+
 
 
 
