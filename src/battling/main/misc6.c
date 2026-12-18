@@ -1126,7 +1126,6 @@ void BattleInitSpriteRectTable(void) {
 //    FACTS still true: the if arm is `shade == 0x40` and the else arm grows shade in place; `half = (shade - 0x40) >> 4`
 //    has to be written against the SAME pseudo (the self-referential value-table entry is what keeps the `-0x40`); the
 //    HUD tail (uv words, GetClut, GetTPage, AddPrim) is exact; the frame is 0x20 with s0/s1/ra.
-/*
 void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
     BattleSprite* pSprite;
     s32 half;
@@ -1138,6 +1137,7 @@ void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
     s32 y0;
     s32 x1;
     s32 y1;
+    s32 edge;
 
     if (flag != 0) {
         x = x + 0xD3;
@@ -1164,15 +1164,17 @@ void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
         shade = shade + 0x40;
         setlen(pPkt, 9);
         *(u_long*)&pPkt->r0 = shade | (shade << 8) | (shade << 16) | 0x2C000000;
-        half = (shade - 0x40) >> 4;
-        x0 = x + 4 - half;
-        y0 = 0x34 - half;
-        grow = half * 2;
-        x1 = x0 + 0x34 + grow;
+        shade = shade - 0x40;
+        shade = shade >> 4;
+        x0 = x + 4 - shade;
+        y0 = 0x34 - shade;
+        *(u_long*)&pPkt->x0 = x0 | (y0 << 16);
+        edge = x0 + 0x34;
+        grow = shade * 2;
+        x1 = edge + grow;
+        *(u_long*)&pPkt->x1 = x1 | (y0 << 16);
         color = y0 + 0x38;
         y1 = color + grow;
-        *(u_long*)&pPkt->x0 = x0 | (y0 << 16);
-        *(u_long*)&pPkt->x1 = x1 | (y0 << 16);
         *(u_long*)&pPkt->x2 = x0 | (y1 << 16);
         *(u_long*)&pPkt->x3 = x1 | (y1 << 16);
     }
@@ -1184,8 +1186,8 @@ void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
     pPkt->clut = GetClut(pSprite->clutX, pSprite->clutY);
     pPkt->tpage = GetTPage(1, 0, pSprite->texX & 0xFF80, pSprite->texY);
     AddPrim(g_BattleRootOrderingTable, pPkt);
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007F05C);
+}
+
 
 
 
