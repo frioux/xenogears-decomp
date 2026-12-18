@@ -870,9 +870,30 @@ void BattleAddPrimAndRenderObject(void) {
 // (cc1 then builds the address once with 'lui/addiu 0' and shares it, where retail keeps two bare 'lbu $v0,%lo(sym)'
 // macros) - so arm A's index-0 addressing needs the 'off == 0' guard, and that is also why retail's 'bnez s1' cannot be
 // had at the same time: the two are one fold. Nothing left in this arm is an allocator question.
+// Round r769-b2 (redo lane): re-measured live, 88.28% / 348 bytes / 87 insns = retail's exact size and count, 22 differing
+// lines, nothing stale. The mechanism behind the r719/r739 residual is now measured, and it is NOT a precompute question:
+// this cc1 expands a call's arguments in source order, so a volatile MEM argument is emitted where the argument sits.
+// (A) arg6 as `g_BattleTextSlotFlags[off]` in the arg list = 98.05% / 352 / 88: the load lands AFTER the arg-1 chain, but
+// the base add `addu a0,a0,s2` (last op of arg1) is emitted BEFORE it, so reorg fills the j slot with a copy of arm B's
+// `andi a1,a1,0xffff` - that copy is the surplus instruction. (B) arg6 through the shared `u8 dx` statement (the park) =
+// 88.28 / 348 / 87: one shared andi in the join EXACTLY as retail, but the `dx = ...` statement is emitted before the call
+// and `pPrim` folds into arg1, so read2 comes BEFORE the chain and gets $t0 instead of retail's $v0. So the two halves of
+// retail's shape need read2 in a statement that is emitted after the chain - i.e. a non-folded arg1.
+// Measured this lane, all on the (A)/(B) bodies: (C) the arg6 read through a non-volatile array alias of the same object
+// (`extern u8 g_BattleTextSlotFlagsPlain[] __asm__("g_BattleTextSlotFlags")`) = 88.05 / 348 / 87 - legal to move across
+// the volatile read1, so the plain load lands even earlier, before read1; (D) a shared `s32 primOfs` assigned in each arm
+// with the base add left at the call site (`(POLY_FT4 *)(primOfs + (s32)pBuffer)`, the index-first integer sum this unit
+// needs) = 78.05 / 344 / 86: the non-folded statement does put the base add last (`addu a0,v0,s2`) as retail has it, but
+// primOfs takes $v0, read2 sinks ABOVE the mulchain, the body loses an instruction (86) and cannot link. Pointer-typed
+// `pBuffer + primOfs` in the same body is byte-identical but emits `addu a0,s2,v0` (base-first), so the integer sum is the
+// right spelling and the loss is not the addu order.
+// Still open, unchanged: the arm guard tests $s0 (off) where retail tests $s1 (i); `i == 0` was measured at 94.83 / 352 /
+// 88 by r699 because arm A's index-0 addressing then needs a shared `la t0` instead of retail's two bare `lbu %lo` macros.
+// A spelling that keeps arg1 as a real statement WITHOUT giving its value its own long-lived pseudo is the only route left;
+// every one measured here either folds (read2 early) or keeps the pseudo (allocator collapses).
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_8007500C);
 
-/* 88.28% / 348 bytes / 87 insns = retail's exact size and count, 22 differing lines.
+/* 88.28% / 348 bytes / 87 insns = retail's exact size and count, 22 differing lines (linkable).
     void func_8007500C(void) {
         s32 i;
         s32 off;
@@ -908,6 +929,7 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_8007500C);
         if (i < 8) goto again;
     }
 */
+
 
 
 
