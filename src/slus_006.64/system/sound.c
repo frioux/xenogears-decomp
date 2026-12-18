@@ -3698,6 +3698,27 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 //   LINE BEFORE the chain's loop head and shares a single latch (.L8003CA48); this body inlines the
 //   arms with 'j's. That is why an LCS cannot align ~66 instructions of the chain at all, which is
 //   most of the 76% - attack the block order, not the register allocation.
+// PARKED 76.28% / 1444 B / 361 insns (retail 1436 / 359).
+// ROUND 756 redo lane: re-measured this body live at exactly 76.28% / 1444 / 361, then ran the two
+// recorded chain forms to settle the round-687 lead for good. THE s16 ROUTE IS CLOSED BY THE FRAME,
+// NOT BY TASTE, and that is new and objective:
+//   s16 cmd + chain 'while (cmd >= 0x80) { arms; cmd = *pScript; }' (round 687's body, rebuilt here
+//     from scratch with the 0x99/0x9A arms restructured so no 'continue' skips the reload):
+//     48.47% / 1420 B / 355 insns - reproduces round 687 exactly (chain verbatim: delay-slot
+//     'sll 6,6,16', fp=0x90, 'sra 3,3,16' at the head, latch reload), BUT the frame grows to 88
+//     (vars 32 vs retail's 16) because the HImode and SImode views of cmd are both live and gcc
+//     spills four locals. Retail keeps the dual view in 72 bytes, so the dual view is not the C's
+//     fault alone: this body carries MORE live values than retail did.
+//   s32 cmd with the SAME while-at-top chain: 49.40% / 1400 B / 350 insns - the number round 728
+//     recorded; 9 insns UNDER retail, so the do-while form (this body, +2) is much closer in size.
+// NEXT ROUND, if anyone comes back: the s16 body is the only one with retail's chain, and it is
+// short by 4 insns and over budget by 16 bytes of stack. Since its chain is right and its size is
+// nearly right, the work is the SCAN loop's live set: this body declares length, selector, note,
+// ticks, delta, gateTicks, i, next, envelopeFlags, activeFlags, noteStarted, pLoop, pEnvelope and
+// an unused 'u32 spare[2]'; retail's 16-byte var area says its source held fewer live temporaries
+// at once (note and length are the two most likely to be folded into their single use). Do not
+// re-measure the switch form (round 685: 50-entry jump table), the separate s16 chain local
+// (round 686: coalesces back), or the preset (2.7.2 74.47, cdk cc1 exit 33).
 /*
 void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
     u8* pScript;
@@ -3891,6 +3912,8 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
     } while ((s16)next != 0);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003C6E8);
+
+
 
 
 
