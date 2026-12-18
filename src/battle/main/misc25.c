@@ -1263,42 +1263,71 @@ void BattleWaitForOtherActorAnimations(s32 arg0) {
         }
     }
 }
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc25", func_800B15D8);
-/* PRESET: 71.38% under this unit's flags (XenoBattle260Div, gcc 2.6.0 -G8),
-   100.00% under `--gcc gcc-2.7.2-cdk-psx --gp -G0` with this exact body.
-   Re-measured round 305 with tools/scripts/try_flags.sh (the old note's provenance
-   was suspect, the number stands), and the unit cannot switch: under cdk -G0 the
-   already-matched functions fall to 55-99.9 (BattleSnapActorToGround/
-   BattleFreeActorBuffer/BattleClearBlockSlots stay 100, BattleSetExtraMatrixFlag
-   55.00, BattleIsPointWithinBounds 78.96), so this stub needs a yaml split.
-   Why it is compiler-bound, from the diff: cc1 2.7.2-cdk splits the symbol address
-   itself, so retail gets `lui $v0,%hi(g_BattlePrimCount)` + `sw $zero,%lo(...)($v0)`
-   and reads D_800C3BD0's tail through `lw 8($a0)`/`lw 16($a0)` off one address
-   register, where 2.6.0 emits the bare `sw $zero,sym` macro (maspsx expands it
-   through $at) and re-forms the +8/+0x10 addresses as absolute D_800C3BD8/
-   D_800C3BE0 symbol refs; cdk also chunks the 7-word copy 3+3+1 like retail where
-   2.6.0 uses 4+3. Source shape confirmed either way: offset = index*0x1C + 0xC in
-   its own local (without it gcc folds +0xC into every displacement), unk0 read
-   through the plain symbol so its %hi is CSE'd with the copy's, unk8/unk10 through
-   the pDst local. Tried under 2.6.0: pointer local, whole-body local, global name
-   at every reference, no offset local, -G0 (identical 71.38), array extern
-   (identical).
+typedef struct {
+    /* 0x0 */ u32 unk0;
+    /* 0x4 */ u32 flags;
+    /* 0x8 */ u32 unk8;
+    /* 0xC */ BattleFrame frames[1];
+} BattleFrameTable;
+
+// ROUND 753 (redo lane): un-parked, re-measured 71.38% (196 bytes / 49 insns against retail's
+// 180 / 45) under this unit's XenoBattle260Div flags, and the body below is 100.00% (180 bytes /
+// 45 insns, every reloc retail's) under `tools/scripts/try_flags.sh battle/main/misc25
+// func_800B15D8 --gcc gcc-2.7.2-cdk-psx --gp -G0`, i.e. PRESET_CDK0 misc25 func_800B15D8 100.00 71.38.
+// THE UNIT CANNOT SWITCH TO cdk -G0 (screened with --all this round, matched functions only):
+// BattleComputeScaledSine 88.95, BattleFindFirstActorInMask 99.29, BattleResolveTargetSlot 99.82,
+// BattleGetActorActionEntry 96.08, BattleModelQueueTransformCommand 89.43, BattleSetModelNodeFlagRecursive
+// 96.44, BattleCreateModelPartTask 99.92, BattlePartMatrixTask 91.71, BattleApplyNodeOffset 92.44,
+// BattleReleaseBlockSlots 88.21, BattleSetBlockSlotCommand 87.39, BattleIsPointWithinBounds 78.96,
+// BattleFindNearestActorForPoint 84.91, BattleSteerActorsTowardPoint 99.84, BattlePushActorOutOfCircle
+// 93.20, BattleTestActorCommandMask 91.28, BattleWaitAndFreeActorBuffers 97.29, BattleSetExtraMatrixFlag
+// 55.00 (only BattleSnapActorToGround / BattleFreeActorBuffer / BattleClearBlockSlots stay 100.00),
+// so this stub needs the TAIL split out of the unit, not a preset flip.
+// SPLIT RECIPE (config/battle.yaml is not mine to edit): misc25's c range is [0x3F7D4, 0x41B9C) and
+// this function starts at file offset 0x41AE8 (its 0x41B9C is the next unit's start), so replace
+// `[0x3F7D4, c, main/misc25]` with `[0x3F7D4, c, main/misc25]` + `[0x41AE8, c, main/misc25_cdk0]`,
+// write src/battle/main/misc25_cdk0.c, and append `battle/main/misc25_cdk0.` to gears.toml
+// XenoBattleTailCdk0 (cdk + -G0 + --dont-expand-li) - that preset already holds the other battle
+// -G0 tails and must be the last path key. The stub owns no dlabel data (grep dlabel = 0) and has no
+// caller, so un-parking it in the new TU is a straight uncomment of the body below.
+// WHY 2.6.0 CANNOT DO IT (the residual, all four sites the same axis): retail materialises an absolute
+// symbol's address in a register and reaches it with a %lo displacement - `lw v0,%lo(D_800C3BD0)(a3)`,
+// `addiu a0,a3,%lo(D_800C3BD0)` (and that a0 is live across the branch, which is why the bnez delay
+// slot is not a nop), `lw v0,8(a0)` / `lw v1,16(a0)` / `sw v0,8(a0)`, `lui v0,%hi(g_BattlePrimCount)` +
+// `sw zero,%lo(...)(v0)`. 2.6.0 emits the bare `sw $zero,g_BattlePrimCount` macro at the store sites
+// (maspsx expands it through $at) and re-forms D_800C3BD8/D_800C3BE0 as fresh absolute symbol refs, so
+// the body is 4 insns over. `tools/scripts/atfree.py battle/main/misc25 asm/battle/nonmatchings/main/
+// misc25` lists this stub for exactly that reason, and lever a-nonzero-field-offset-off-a-symbol-never-
+// uses-the-base-register adds the second half: a register-based NON-ZERO offset off a symbol needs either
+// an escaped address or a base loaded from memory under both 2.6.0 and 2.7.2, neither of which this
+// function has. Secondary residual: retail chunks the 7-word copy 3+3+1, 2.6.0 4+3.
+// MEASURED DEAD under the unit's flags (one line each): the `s32 offset` spelling the earlier note used
+// (`pSrc = (BattleFrame *)(p + offset)` with `offset = index * 0x1C + 0xC`) is BYTE-IDENTICAL to the
+// `pTable->frames[index]` form below at 71.38, so the typed frame-table form is what is kept; a pointer
+// local for the destination, the struct copy spelled as 7 field copies (41.87 / 192 bytes, m2c's draft shape),
+// the whole body through one `BattleFrame *` local, the global's name at every reference, -G0 (identical
+// 71.38), an array-typed extern, and `D_800C3BD0[0].unk0` instead of `pDst->unk0` (byte-identical
+// under both presets, so the tidier field form is what is below). No permuter run: the residual is an
+// addressing-mode axis, not a register or statement-order tie.
+/*
 s32 func_800B15D8(u8 *p, s32 index) {
+    BattleFrameTable *pTable;
     BattleFrame *pSrc;
     BattleFrame *pDst;
-    s32 offset;
 
-    offset = index * 0x1C + 0xC;
-    pSrc = (BattleFrame *)(p + offset);
+    pTable = (BattleFrameTable *)p;
+    pSrc = &pTable->frames[index];
     pDst = D_800C3BD0;
     *pDst = *pSrc;
-    if ((*(u32 *)(p + 4) & 1) == 0) {
-        D_800C3BD0[0].unk0 = D_800C3BD0[0].unk0 + (mem_addr)pSrc;
+    if ((pTable->flags & 1) == 0) {
+        pDst->unk0 = pDst->unk0 + (mem_addr)pSrc;
         pDst->unk8 = pDst->unk8 + (mem_addr)pSrc;
         pDst->unk10 = pDst->unk10 + (mem_addr)pSrc;
     }
     g_BattlePrimCount = 0;
     g_BattlePrimCursor = pDst->unk10;
     return pSrc->unk14;
-}
-*/
+}*/
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc25", func_800B15D8);
+
+
