@@ -33,7 +33,7 @@ typedef struct {
     /* 0x07C */ u8 slotMarks[3]; // per slot: raised when an action is queued for that slot
     /* 0x07F */ u8 panelActive[3]; // per slot: while set, the slot's stat panel prim is added to the ordering table
     /* 0x082 */ u8 unk82;
-    /* 0x083 */ u8 unk83;
+    /* 0x083 */ u8 slotListPrimStart; // prim start of the one prim in the slot list at gfx + 0x818 + slot * 0x50
     /* 0x084 */ u8 panelPrimStart[3]; // prim index each slot's stat panel was built at
     /* 0x087 */ u8 scaledPanelPrimStart; // the same index for the panel drawn at 1.0 scale
     /* 0x088 */ u8 unk88[0x6];
@@ -134,10 +134,23 @@ typedef struct {
     /* 0x5A5 */ u8 unk5A5[0x3];
 } BattleSlotGraphics; // Size: 0x5A8
 
+// Records of the prim pool's head table (g_BattlePrimPool): the pause menu counts one timer
+// down per record, and BattleSetActorFlag34 raises the flag at +0x34 of the record it is given.
+#define BATTLE_PRIM_POOL_SLOT_COUNT 16
+typedef struct {
+    /* 0x00 */ u8 unk0[0x26];
+    /* 0x26 */ s16 timer; // counts down to 0 while timerActive
+    /* 0x28 */ u8 timerActive;
+    /* 0x29 */ u8 unk29[0xB];
+    /* 0x34 */ u8 unk34; // set to 1 by BattleSetActorFlag34 for its slot
+    /* 0x35 */ u8 unk35[0x3];
+} BattlePrimPoolSlot; // Size: 0x38
+
 // Prim pool for the sprite package drawn by BattleAddPrimAndRenderObject
 // (g_BattlePrimPool): prims holds the two POLY_FT4 primIndex selects between.
 typedef struct {
-    /* 0x000 */ u8 unk0[0x394];
+    /* 0x000 */ BattlePrimPoolSlot slots[BATTLE_PRIM_POOL_SLOT_COUNT];
+    /* 0x380 */ u8 unk380[0x14];
     /* 0x394 */ u16 workWords[0x208]; // the battle VM's word array, indexed by the script's operand
     /* 0x7A4 */ POLY_FT4 prims[2];
     /* 0x7F4 */ u8 primIndex;
