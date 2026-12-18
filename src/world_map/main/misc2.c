@@ -5,6 +5,37 @@
 #include "psyq/libgte.h"
 #include "system/memory.h"
 
+// the map display buffer the menu mode moves to and from the offscreen VRAM position
+// (same defines as misc4.c)
+#define WORLD_MAP_SCREEN_WIDTH 320
+#define WORLD_MAP_SCREEN_HEIGHT 216
+#define WORLD_MAP_SCREEN_VRAM_X 0x2C0
+#define WORLD_MAP_SCREEN_VRAM_Y 0x100
+
+// the menu-mode fade: WorldMapDrawFadeFrames takes a frame count and a per-frame shade
+// step, so the enter fade lifts the shade from 0 to WORLD_MAP_MENU_FADE_FRAMES *
+// WORLD_MAP_MENU_FADE_COLOR_STEP and the exit fade runs from that 0x80 back down; the abr
+// is the one the fade draws the map with (same defines as misc4.c)
+#define WORLD_MAP_MENU_FADE_FRAMES 16
+#define WORLD_MAP_MENU_FADE_COLOR_STEP 8
+#define WORLD_MAP_TPAGE_ABR_HALF_FRONT 2
+
+// the world map's own files are read through this archive directory (same define as misc4.c)
+#define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
+
+// the ordering table the frame is staged through, in prim tags
+#define WORLD_MAP_OT_TAG_COUNT 0x400
+
+// full SPU volume, what the world map's BGM is played at (same define as misc6.c and misc7.c)
+#define SPU_VOL_MAX 0x7F
+
+// the random timers are the SlotBlock the save slot copies whole: this many halfwords
+#define WORLD_MAP_RANDOM_TIMER_SLOTS 16
+
+// a tile group's record block: it is what WorldMapPickWeightedTile copies into the game's
+// skin records, and the zone rows of tile counts follow it
+#define WORLD_MAP_TILE_GROUP_SIZE 0x200
+
 extern int Vsync(int mode);
 extern int rand(void);
 extern void SoundStopAllAudioManagers(void);
@@ -257,7 +288,7 @@ void WorldMapInitRandomTimers(void) {
     u16 flags;
     s16* p;
 
-    i = 0xF;
+    i = WORLD_MAP_RANDOM_TIMER_SLOTS - 1;
     p = D_8009C872;
     for (; i >= 0; i--) {
         *p = 0;
@@ -425,7 +456,7 @@ void WorldMapEnterMenuMode(void) {
     pOut = (s16*)(pFlags + 3);
     *pFlags = 1;
     g_NextMapRotationY = (g_WorldMapViewRotationY + 0x2000) & 0x3FFF;
-    for (; i < 3; i++, pOut++) {
+    for (; i < MAX_PARTY_MEMBERS; i++, pOut++) {
         *pOut = g_GameState.gearRide[i];
     }
     g_WorldMapSavedModeFlag = g_FieldPlayerWalkmeshMaterial;
@@ -460,25 +491,26 @@ void WorldMapEnterMenuMode(void) {
     if (g_WorldMapPrimPacketIndex == 0) {
         rect.x = 0;
         rect.y = 0xD8;
-        rect.w = 0x140;
-        rect.h = 0xD8;
+        rect.w = WORLD_MAP_SCREEN_WIDTH;
+        rect.h = WORLD_MAP_SCREEN_HEIGHT;
         MoveImage(&rect, 0, 0);
     }
     rect.x = 0;
     rect.y = 0;
-    rect.w = 0x140;
-    rect.h = 0xD8;
-    MoveImage(&rect, 0x2C0, 0x100);
+    rect.w = WORLD_MAP_SCREEN_WIDTH;
+    rect.h = WORLD_MAP_SCREEN_HEIGHT;
+    MoveImage(&rect, WORLD_MAP_SCREEN_VRAM_X, WORLD_MAP_SCREEN_VRAM_Y);
     DrawSync(0);
-    WorldMapDrawFadeFrames(0x10, 0, 8, 2);
+    WorldMapDrawFadeFrames(WORLD_MAP_MENU_FADE_FRAMES, 0, WORLD_MAP_MENU_FADE_COLOR_STEP,
+                           WORLD_MAP_TPAGE_ABR_HALF_FRONT);
     do {
     } while (ArchiveDataSync() >= 2);
     LZSSDecompress(g_WorldMapCompressedMapData, g_WorldMapDecompressBuffer);
     HeapFree(g_WorldMapCompressedMapData);
     rect.x = 0;
     rect.y = 0;
-    rect.w = 0x140;
-    rect.h = 0xD8;
+    rect.w = WORLD_MAP_SCREEN_WIDTH;
+    rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, 0, 0xE0);
     DrawSync(0);
     ArchiveCdDataSync(0);
@@ -493,21 +525,22 @@ void WorldMapExitMenuMode(void) {
     w = 0x100;
     h = 0x140;
     HeapChangeCurrentUser(3, 0);
-    ArchiveSetIndex(0x24, 0);
+    ArchiveSetIndex(WORLD_MAP_ARCHIVE_DIRECTORY_INDEX, 0);
     HeapFree(g_MenuResourcesFile);
     HeapFree(g_WorldMapDecompressBuffer);
     WorldMapInitGfxEnv();
     pBuffer = HeapAlloc(ArchiveDecodeAlignedSize(g_WorldMapReloadFileIndex), 1);
     g_WorldMapLoadedFileData = pBuffer;
     ArchiveReadFileToBuffer(g_WorldMapReloadFileIndex, pBuffer, 0, 0);
-    WorldMapDrawFadeFrames(0x10, 0x80, -8, 2);
-    rect.x = 0x2C0;
+    WorldMapDrawFadeFrames(WORLD_MAP_MENU_FADE_FRAMES, 0x80, -WORLD_MAP_MENU_FADE_COLOR_STEP,
+                           WORLD_MAP_TPAGE_ABR_HALF_FRONT);
+    rect.x = WORLD_MAP_SCREEN_VRAM_X;
     rect.y = w;
     rect.w = h;
-    rect.h = 0xD8;
+    rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, 0, 0);
     MoveImage(&rect, 0, 0xD8);
-    ClearOTagR(*(u_long**)(g_WorldMapRenderContext + 0x70), 0x400);
+    ClearOTagR(*(u_long**)(g_WorldMapRenderContext + 0x70), WORLD_MAP_OT_TAG_COUNT);
     ArchiveCdDataSync(0);
     WorldMapLoadTextureClut();
     rect.x = 0x180;
@@ -544,7 +577,7 @@ void WorldMapSyncGearRideActors(void) {
     s32 i;
 
     pActors = g_WorldMapSlots;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         ride = g_GameState.gearRide[i];
         if (ride != ((u8*)g_GameState.savedGearRide)[i * 2]) {
             if (ride == 0) {
@@ -563,8 +596,8 @@ void WorldMapSyncGearRideActors(void) {
         }
     }
     count = 0;
-    for (i = 0; i < 3; i++) {
-        if (g_GameState.partyMembers[i] != 0xFF && g_GameState.gearRide[i] == 1) {
+    for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
+        if (g_GameState.partyMembers[i] != CHARACTER_ID_NONE && g_GameState.gearRide[i] == 1) {
             count++;
         }
     }
@@ -602,11 +635,11 @@ s32 WorldMapPickWeightedTile(s32 arg0, s32 arg1) {
     }
     zone--;
     sum = 0;
-    base = (s32)g_WorldMapTileGroupData[index] + 0x200;
+    base = (s32)g_WorldMapTileGroupData[index] + WORLD_MAP_TILE_GROUP_SIZE;
     pDst = (s32)buf;
     row = zone << 4;
     pSrc = base + row;
-    pEnd = pSrc + 0x10;
+    pEnd = pSrc + sizeof(buf);
     do {
         *(u8*)pDst = *(u8*)pSrc;
         sum += *(u8*)pSrc;
@@ -629,7 +662,7 @@ s32 WorldMapPickWeightedTile(s32 arg0, s32 arg1) {
     foundTile:
         buf[i] = cell - 1;
     } while (zone > 0);
-    memcpy(g_GameSkinRecords, g_WorldMapTileGroupData[index], 0x200);
+    memcpy(g_GameSkinRecords, g_WorldMapTileGroupData[index], WORLD_MAP_TILE_GROUP_SIZE);
     g_GameSelectedSkinIndex = i;
     return 1;
 }
@@ -692,8 +725,8 @@ void WorldMapWaitForButtonRelease(void) {
     if (g_WorldMapPrimPacketIndex == 0) {
         rect.x = 0;
         rect.y = 0xD8;
-        rect.w = 0x140;
-        rect.h = 0xD8;
+        rect.w = WORLD_MAP_SCREEN_WIDTH;
+        rect.h = WORLD_MAP_SCREEN_HEIGHT;
         MoveImage(&rect, 0, 0);
     }
     pDispEnv = &g_WorldMapGfxEnvs[1].dispEnv;
@@ -724,8 +757,8 @@ void WorldMapWaitForButtonRelease(void) {
     Vsync(0);
     rect.x = 0;
     rect.y = 0;
-    rect.w = 0x140;
-    rect.h = 0xD8;
+    rect.w = WORLD_MAP_SCREEN_WIDTH;
+    rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, 0, 0xD8);
     PutDispEnv(&g_WorldMapGfxEnvs[g_WorldMapPrimPacketIndex].dispEnv);
     PutDrawEnv(&g_WorldMapGfxEnvs[g_WorldMapPrimPacketIndex].drawEnv);
@@ -745,8 +778,8 @@ void WorldMapWaitForControllerConnected(void) {
     if (g_WorldMapPrimPacketIndex == 0) {
         rect.x = 0;
         rect.y = 0xD8;
-        rect.w = 0x140;
-        rect.h = 0xD8;
+        rect.w = WORLD_MAP_SCREEN_WIDTH;
+        rect.h = WORLD_MAP_SCREEN_HEIGHT;
         MoveImage(&rect, 0, 0);
     }
     pDispEnv = &g_WorldMapGfxEnvs[1].dispEnv;
@@ -777,8 +810,8 @@ void WorldMapWaitForControllerConnected(void) {
     Vsync(0);
     rect.x = 0;
     rect.y = 0;
-    rect.w = 0x140;
-    rect.h = 0xD8;
+    rect.w = WORLD_MAP_SCREEN_WIDTH;
+    rect.h = WORLD_MAP_SCREEN_HEIGHT;
     MoveImage(&rect, 0, 0xD8);
     PutDispEnv(&g_WorldMapGfxEnvs[g_WorldMapPrimPacketIndex].dispEnv);
     PutDrawEnv(&g_WorldMapGfxEnvs[g_WorldMapPrimPacketIndex].drawEnv);
@@ -791,7 +824,7 @@ void WorldMapPlayBgmFromBuffer(u8* pSrc, s32 index) {
     SoundDestroyAudioManager(g_SoundAudioManager);
     memcpy(g_SoundBankLoadBuffer, pSrc, ArchiveDecodeAlignedSize(index));
     g_SoundAudioManager = SoundCreateAudioManagerOnHeap(g_SoundBankLoadBuffer);
-    SoundPlayAudioManager(g_SoundAudioManager, 0x7F, 0);
+    SoundPlayAudioManager(g_SoundAudioManager, SPU_VOL_MAX, 0);
 }
 void WorldMapInterpolateQuadraticVector(s32 t, s16* pRow0, s16* pRow1, s16* pRow2, s32* pOut) {
     s32 s;
