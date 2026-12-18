@@ -1050,43 +1050,64 @@ void BattleBuildTileRow3Prims(u8 arg0, s32 arg1, s32 arg2, s32 arg3, BattleRowSi
 //   plain statement - cc1 hoists the sum into the entry block either way, so statement
 //   position cannot move it. That closes the last spelling axis for residual (a).
 //   Verdict: unchanged; the two residuals are the ones the notes below name.
-/*
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008F6E4);
+/* ROUND 759 (redo lane): un-parked, re-measured 70.89% / 536 bytes / 134 insns against
+//   retail 528 / 132, and the STOP RULE fired with no new best. NEW DATUMS, all measured,
+//   do not retry:
+//   - Using the ARGUMENTS DIRECTLY in the eight stores and the five calls (no x/y/w/h
+//     locals at all) is BYTE-IDENTICAL to the parked local-based body: 70.89 / 536 / 134.
+//     So the four locals are free and the argument-only form is the realistic spelling of the park.
+//   - One empty `do { } while (0);` around the eight store statements: BYTE-IDENTICAL
+//     (70.89 / 536 / 134). It does not move the four `andi`, so the entry-block placement
+//     is not a sched1 block-boundary artifact: cc1 2.6.0 emits the zero-extends -- the
+//     call-argument widenings of the four HImode parameters -- early in the RTL, and the
+//     `sw sN` prologue saves then cluster in front of them.
+//   - `s32 cx,cy,cw,ch` locals assigned from the four parameters after the store block
+//     (with the barrier above): 9 callee-saved, 64-byte frame, and the masks are STILL
+//     in the entry block -- 67.x%, so the SImode-argument route stays dead.
+//   RESIDUAL, named: retail masks each of the four HImode parameters IN PLACE
+//   (`andi s1,s1,0xffff`, `andi s0,s0`, `andi s5,s5`, `andi s4,s4`) immediately AFTER that
+//   value's last raw `sh`, so the widened value reuses the HImode value's register and the
+//   function needs only seven callee-saved slots. Ours gives each widening a fresh
+//   callee-saved register in the entry block (s6/s5/s3/s0) and keeps the raw values
+//   (t0/t1/t3/s4) alive for the stores, i.e. one extra save/restore pair (+8 bytes) and the
+//   whole hand-out rotates. In-place masking is only reachable when the widened pseudo and
+//   the HImode pseudo can share a register, which needs the masking to be after the last
+//   raw use -- and that is precisely what cc1 2.6.0 will not do for a widening it creates
+//   for a call argument in this straight-line body. Left parked.
+//   Second residual (unchanged, an integration decision): the Row3 5th argument as
+//   `(BattleRowSize){arg4, 0}` is two `sh` (0x10/0x12) where retail stores one word
+//   `sw s4,0x10(sp)`; a plain u16/narrow 5th parameter on BattleBuildTileRow3Prims would
+//   give the single `sw`, but that declaration belongs to the matched callee in this file.
 void func_8008F6E4(s32 arg0, u16 arg1, u16 arg2, u16 arg3, u16 arg4) {
     BattleSlotGraphics *p;
-    u16 x;
-    u16 y;
-    u16 w;
-    u16 h;
     u16 right;
     u16 bottom;
     u8 index;
 
-    x = arg1;
-    y = arg2;
-    w = arg3;
-    h = arg4;
-    right = x + w;
-    bottom = y + h;
     index = arg0;
+    right = arg1 + arg3;
+    bottom = arg2 + arg4;
     p = g_BattleSlotGraphics[index];
     g_BattleDisplayState->primFlags[index] = 0;
-    (g_BattlePrimStartIndex + p->prims)->x0 = x;
-    (g_BattlePrimStartIndex + p->prims)->y0 = y;
+    (g_BattlePrimStartIndex + p->prims)->x0 = arg1;
+    (g_BattlePrimStartIndex + p->prims)->y0 = arg2;
     (g_BattlePrimStartIndex + p->prims)->x1 = right;
-    (g_BattlePrimStartIndex + p->prims)->y1 = y;
-    (g_BattlePrimStartIndex + p->prims)->x2 = x;
+    (g_BattlePrimStartIndex + p->prims)->y1 = arg2;
+    (g_BattlePrimStartIndex + p->prims)->x2 = arg1;
     (g_BattlePrimStartIndex + p->prims)->y2 = bottom;
     (g_BattlePrimStartIndex + p->prims)->x3 = right;
     (g_BattlePrimStartIndex + p->prims)->y3 = bottom;
-    BattleDrawSpriteQuad(index, x, y, w, h);
-    BattleBuildTileRow0Prims(index, x, y, w);
-    BattleBuildTileRow1Prims(index, x, y, w, h);
-    BattleBuildTileRow2Prims(index, x, y, h);
-    BattleBuildTileRow3Prims(index, x, y, w, (BattleRowSize){h, 0});
+    BattleDrawSpriteQuad(index, arg1, arg2, arg3, arg4);
+    BattleBuildTileRow0Prims(index, arg1, arg2, arg3);
+    BattleBuildTileRow1Prims(index, arg1, arg2, arg3, arg4);
+    BattleBuildTileRow2Prims(index, arg1, arg2, arg4);
+    BattleBuildTileRow3Prims(index, arg1, arg2, arg3, (BattleRowSize){arg4, 0});
     p->packagePrimStart = *(u8 *)&g_BattlePrimStartIndex;
     g_BattleDisplayState->primFlags[index] = 1;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008F6E4);
+}
+*/
+
 
 
 
