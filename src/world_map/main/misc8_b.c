@@ -98,6 +98,14 @@
 #define WORLD_MAP_ACTOR_TARGET_Y 0xFFE80000
 #define WORLD_MAP_ACTOR_STEP_Y (-0x400)
 
+// WorldMapGetTriangleClipCode's clip code is a bit per triangle edge whose NormalClip
+// test put the triangle past it, so its switch arms are the two-edge codes (3, 5, 6).
+// misc14.c owns those same two-edge codes as WORLD_MAP_CLIP_EDGE01/EDGE02/EDGE12 and
+// reads the single-edge codes 1/2/4; this unit does not include it.
+#define WORLD_MAP_CLIP_PAST_EDGE01 0x1
+#define WORLD_MAP_CLIP_PAST_EDGE12 0x2
+#define WORLD_MAP_CLIP_PAST_EDGE02 0x4
+
 typedef struct {
     /* 0x00 */ u32 unk0;
     /* 0x04 */ s16 command;
@@ -1049,38 +1057,38 @@ s32 WorldMapGetTriangleClipCode(WorldMapPos *pPos, WorldMapPos *pRef, s32 setInd
     pWork->clipWords.vy = (pWork->vert1.vz << 16) | ((u16 *)&pWork->vert1)[0];
     pWork->clipWords.vz = (pWork->dist.vz << 16) | ((u16 *)&pWork->dist)[0];
     if (NormalClip(pWork->clipWords.vx, pWork->clipWords.vy, pWork->clipWords.vz) > 0) {
-        clip |= 1;
+        clip |= WORLD_MAP_CLIP_PAST_EDGE01;
     }
     pWork->clipWords.vx = (pWork->vert1.vz << 16) | ((u16 *)&pWork->vert1)[0];
     pWork->clipWords.vy = (pWork->vert2.vz << 16) | ((u16 *)&pWork->vert2)[0];
     if (NormalClip(pWork->clipWords.vx, pWork->clipWords.vy, pWork->clipWords.vz) > 0) {
-        clip |= 2;
+        clip |= WORLD_MAP_CLIP_PAST_EDGE12;
     }
     pWork->clipWords.vx = (pWork->vert2.vz << 16) | ((u16 *)&pWork->vert2)[0];
     pWork->clipWords.vy = (pWork->vert0.vz << 16) | ((u16 *)&pWork->vert0)[0];
     if (NormalClip(pWork->clipWords.vx, pWork->clipWords.vy, pWork->clipWords.vz) > 0) {
-        clip |= 4;
+        clip |= WORLD_MAP_CLIP_PAST_EDGE02;
     }
     switch (clip) {
-    case 3:
+    case WORLD_MAP_CLIP_PAST_EDGE01 | WORLD_MAP_CLIP_PAST_EDGE12:
         pWork->clipWords.vx = ((pEntry->z - (pPos->z >> 12)) << 16) | (((pPos->x >> 12) - pEntry->x) & 0xFFFF);
         pWork->clipWords.vy = (pWork->vert1.vz << 16) | ((u16 *)&pWork->vert1)[0];
         if (NormalClip(pWork->clipWords.vx, pWork->clipWords.vy, pWork->clipWords.vz) != 0) {
-            clip = 1;
+            clip = WORLD_MAP_CLIP_PAST_EDGE01;
         }
         break;
-    case 5:
+    case WORLD_MAP_CLIP_PAST_EDGE01 | WORLD_MAP_CLIP_PAST_EDGE02:
         pWork->clipWords.vx = ((pEntry->z - (pPos->z >> 12)) << 16) | (((pPos->x >> 12) - pEntry->x) & 0xFFFF);
         pWork->clipWords.vy = (pWork->vert0.vz << 16) | ((u16 *)&pWork->vert0)[0];
         if (NormalClip(pWork->clipWords.vx, pWork->clipWords.vy, pWork->clipWords.vz) != 0) {
-            clip = 4;
+            clip = WORLD_MAP_CLIP_PAST_EDGE02;
         }
         break;
-    case 6:
+    case WORLD_MAP_CLIP_PAST_EDGE12 | WORLD_MAP_CLIP_PAST_EDGE02:
         pWork->clipWords.vx = ((pEntry->z - (pPos->z >> 12)) << 16) | (((pPos->x >> 12) - pEntry->x) & 0xFFFF);
         pWork->clipWords.vy = (pWork->vert2.vz << 16) | ((u16 *)&pWork->vert2)[0];
         if (NormalClip(pWork->clipWords.vx, pWork->clipWords.vy, pWork->clipWords.vz) != 0) {
-            clip = 2;
+            clip = WORLD_MAP_CLIP_PAST_EDGE12;
         }
         break;
     }
