@@ -717,6 +717,12 @@ void BattleResetActorDrawState(u8 arg0) {
 //   i.e. the last instruction needs gcc to know s0's range, which the local's type does not give it.
 //   Parked at 98.10 because the higher percentage is this body's; the +1-insn body is one edit away
 //   (insert the barrier below 'panelActive[arg0] = 0;') if a later round wants the smaller size.
+// Round 764 un-parked and re-measured the round-624 body unchanged - MATCH: for the jtbl label plus
+// 98.10% / 2444 bytes / 611 insns - so the note is live, and no new body shape was tried (every
+// named residual above already has a measured-dead spelling). Preset leg closed again, with the
+// numbers this time: gcc-2.6.0 scores 99.08 here but the same screen drops the unit's matched
+// BattleFindMinValueOtherSlot to 99.69 and BattleSetActorFlag34 to 97.00, so the file cannot switch
+// preset (PRESET_NONE); cdk was measured at 85.02 in an earlier round.
 /*
 void func_80080160(u8 arg0) {
     u8 gauge;
