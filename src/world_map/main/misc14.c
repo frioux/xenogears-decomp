@@ -878,6 +878,25 @@ extern s32 WorldMapResolveStepAgainstTerrain();
 //     reloc) that no C spelling gives; linked bytes identical, see func_80095CD4.
 // MEASURED AND REJECTED this round: gcc-2.7.2-cdk and gcc-2.6.0 (rounds 472/513);
 // triIndex as s16 (67.74); 'again = 1' moved inside the walk case (identical).
+// ROUND 762 - THE FIVE EXTRA WALK LOADS ARE A TYPE, AND CLOSING THEM COSTS THE
+// FRAME: `s32 next, next2;` with `u32 triIndex;` (and the entry read spelled
+// `triIndex = (u16)g_WorldMapStepTriangleIndex;` so it stays retail's `lhu`) deletes
+// the five rematerialised `lhu t,0x6/0x8/0xA(v0)` that sit beside retail's single
+// `lh` + register copy, so every walk arm becomes instruction-exact (state 1 arm
+// 14/14) - and it also flips retail's $s3/$s4 map into place (pOut $s3, count/again
+// $s4, from the old $s4 pOut / $s3 count). cse still folds the arm's `kind != 1`
+// constant into `again`'s register ($s4) instead of retail's per-arm `addiu t1,zero,1`,
+// so it is not that constant holding $s3. The variant is NOT parked: its frame
+// collapses 184 -> 104 (this park holds retail's 184) and it reads 72.79% / 2100
+// bytes / 555 differing lines against this body's 73.93 / 2120 / 512. RETAIL'S EXTRA
+// 80 BYTES OF FRAME HOLD NOTHING: its only slots are 0x10 (5th outgoing arg), 0x18
+// setIndex, 0x20 pBase, 0x28 scale, and 0x30..0x8C is never addressed - the 184 is
+// the size of the locals region gcc laid out, not of any instruction.
+// RE-MEASURED from this park (round 762, 530 insns against retail's 560): the three
+// callee-saved constants are base 0x1F800000 in $s7 and the walk's -1 in $fp here,
+// exactly reversed from retail's $fp/$s7; `again = 1;` written as the walk case's
+// first statement (retail's preheader order, reorg moved it into the j delay slot) is
+// byte-identical to this body.
 /*
 s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
     WorldMapStepMesh* pMesh;
