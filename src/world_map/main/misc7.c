@@ -1618,11 +1618,26 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
 // barrier in 1+5 86.89 / 414, 1+9 88.24 / 414, 1+5+9 83.95 / 420 (best STRUCTURE, worst percent);
 // volatile store cast on case 1's last angle store = byte-identical; all five pArg/0xFFF80000-local
 // shapes identical; permuter 1887 iters NONE; presets cdk 87.51 / 2.6.0 87.15 / -O3 identical.
+// Best: 89.52%, 1644 bytes / 411 insns against retail's 1672 / 418, 306 differing lines (up
+// from 89.43 / 1640 / 410). NEW this round: a case-1-only `s16 angleZ` local read from
+// g_WorldMapViewRotationZ between the Y-angle pair and the two Z `<< 12` stores, with the
+// CameraHeight store placed between that load and its two uses - it materialises retail's
+// CameraHeight-in-the-Z-load-delay-slot shape and buys one instruction. Measured worse with the
+// same idiom repeated: case 5+9 as well 86.45 / 1664 / 416 / 327 lines (2 insns SHORT of retail,
+// the closest STRUCTURE so far but the worst percent), 1+5+9 83.75 / 1628 / 407, all five arms
+// 83.19 / 1652 / 413. Case 1's angleZ WITHOUT the do-while barrier is 88.22 / 1624 / 406 with the
+// fewest differing lines ever seen here (299) - percentage and line count still disagree.
+// Residual unchanged: the Z-angle tail is ONE shared copy across cases 5/9 where retail keeps two
+// inline copies, and each arm's constants land in the wrong block slot. All earlier measurements
+// (barrier sets 1 / 1+5 / 1+9 / 1+5+9, volatile head stores, array-alias scroll pointer, presets
+// cdk 87.51 / 2.6.0 87.15 / -O3 identical, permuter NONE) stand - this function has been worked
+// for many rounds and is parked at 89.52 percent.
 /*
 s32 func_800828DC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
     u8 *pScratch = (u8 *)0x1F800000;
     s16 request;
+    s16 angleZ;
     s32 shake;
 
     request = pSlot->command - 1;
@@ -1646,9 +1661,10 @@ s32 func_800828DC(s32 index) {
         pSlot->unk54 = g_WorldMapViewRotationY << 12;
         pSlot->unk3C = g_WorldMapViewRotationY << 12;
         do { } while (0); // splits case 1's angle tail off the shared one
+        angleZ = g_WorldMapViewRotationZ;
         g_WorldMapCameraHeight = 0x3E0000;
-        pSlot->unk58 = g_WorldMapViewRotationZ << 12;
-        pSlot->unk40 = g_WorldMapViewRotationZ << 12;
+        pSlot->unk58 = angleZ << 12;
+        pSlot->unk40 = angleZ << 12;
         break;
     case 2:
         pSlot->command = 0;
@@ -1822,6 +1838,8 @@ s32 func_800828DC(s32 index) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800828DC);
+
+
 
 
 
