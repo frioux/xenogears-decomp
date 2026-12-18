@@ -2047,6 +2047,27 @@ extern SVECTOR D_8009A340[];
 extern WorldMapTilePos D_8009B6F4[0x20];
 extern s32 g_WorldMapFadeLevel;
 
+// ROUND 761: 91.48% / 1248 bytes (retail's exact size) / 311 insns against retail's 310, from
+// 90.31 / 1236 / 308. Two changes, both new measurements:
+// (a) TWO 2-APART TILE-POSITION POINTERS ARE REACHABLE from C, and they are the missing 2 insns:
+//     `u16* pPosX = &D_8009B6F4[0].x; u16* pPosY = &D_8009B6F4[0].y;` with `pPosX += 2; pPosY += 2;`
+//     in the loop tail emits retail's `addiu t3,t3,4 / addiu t4,t4,4` (the `+= 2` is 2 u16 = 4
+//     bytes, so it reads as one element of the {x,y} table). 90.31 -> 91.16, 308 -> 310 insns.
+// (b) THE TILE-POSITION/FLAGS BLOCK COMES *AFTER* THE TILE-TABLE addPrim IN RETAIL: moving
+//     `addPrim(ot, &g_WorldMapOverlayDrawTpage)` above the nTileFlags load and the pTile base takes
+//     the byte count to retail's exact 1248 and the percentage to 91.48 (311 insns - the extra one
+//     is the tpage address, below). Dropping the DR_TPAGE* local for the symbol in the macro is
+//     byte-identical, so the local is gone.
+// RESIDUAL now: the tpage ADDRESS costs us 4 insns where retail spends 2. Retail keeps `a1 =
+// &g_WorldMapOverlayDrawTpage` in a register and uses it for the tag load, the tag store AND the
+// `(u32)p & 0xFFFFFF` term (`and a1,a1,a3`); we emit `lui %hi; lw`, then the bare symbol store
+// macro (`lui $at; sw`) and a fresh `lui/addiu` for the value - 6 insns. Re-measured dead this
+// round: the DR_TPAGE* local (byte-identical), so gcc 2.7.2 folds a constant-address store to the
+// symbol macro whatever the spelling. The 4 insns are paid back by 3 mask-constant copies that
+// retail keeps and we do not, hence only one insn net.
+// PRESET SCREEN this round: gcc-2.7.2-cdk-psx COMPILE-FAILS on this body, gcc-2.6.0-psx scores
+// 90.5 (below 91.48), so the unit's XenoWorldMap flags are right.
+// Everything below is the older map of the same body; items 1 and 5 are now answered.
 // ROUND 757: 90.31% (1236 bytes against retail's 1248, 308 vs 310 insns) - up from 82.80, and the
 // body is now SEMANTICALLY correct where every earlier park read the wrong fields.
 // SEMANTIC FIX: the three pinned tiles read three (x,z) pairs in g_GameState, and the old park had
@@ -2077,6 +2098,8 @@ extern s32 g_WorldMapFadeLevel;
 //    callee-saved registers live this is where the last percent will be.
 // 5. `addiu a0,s3,184` vs retail's `addiu a0,s3,%lo(D_1F8000B8)`: retail reached &rotation through
 //    the scratchpad-base symbol; links identically, ours is the cheaper form.
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800740B8);
+
 /*
 void func_800740B8(void) {
     WorldMapScratch* pScratch;
@@ -2087,8 +2110,8 @@ void func_800740B8(void) {
     u16* pScriptPos;
     u16* pMapPos;
     u16* pPlayerPos;
-    WorldMapTilePos* pPos;
-    DR_TPAGE* pDrawPage;
+    u16* pPosX;
+    u16* pPosY;
     MATRIX* pGteMatrix;
     u32 nTileFlags;
     s32 nTransY;
@@ -2118,16 +2141,16 @@ void func_800740B8(void) {
         pTri++;
     }
 
-    nTileFlags = ((u32*)g_GameState.fieldScriptMemory)[0x7F];
-    pTile = &g_WorldMapOverlayTiles[g_WorldMapPrimPacketIndex * 0x20];
     // three tiles of the grid are pinned to a world position instead of the tile table:
     // the script position, the position a script set, and the player's saved position.
     pScriptPos = (u16*)&g_GameState.scriptPosX;
     pMapPos = (u16*)&g_GameState.mapPosX;
     pPlayerPos = (u16*)&g_GameState.playerMapPosX;
-    pPos = D_8009B6F4;
-    pDrawPage = &g_WorldMapOverlayDrawTpage;
-    addPrim(g_WorldMapRenderContext->pOt[0], pDrawPage);
+    pPosX = &D_8009B6F4[0].x;
+    pPosY = &D_8009B6F4[0].y;
+    addPrim(g_WorldMapRenderContext->pOt[0], &g_WorldMapOverlayDrawTpage);
+    nTileFlags = ((u32*)g_GameState.fieldScriptMemory)[0x7F];
+    pTile = &g_WorldMapOverlayTiles[g_WorldMapPrimPacketIndex * 0x20];
     for (i = 0; i < 0x20; i++) {
         if (nTileFlags & 1) {
             switch (i) {
@@ -2144,19 +2167,22 @@ void func_800740B8(void) {
                 pTile->y0 = pPlayerPos[1] / 341 + 0x77;
                 break;
             default:
-                pTile->x0 = pPos->x + 0xD0;
-                pTile->y0 = pPos->y + 0x78;
+                pTile->x0 = *pPosX + 0xD0;
+                pTile->y0 = *pPosY + 0x78;
                 break;
             }
             addPrim(g_WorldMapRenderContext->pOt[0], pTile);
         }
         nTileFlags >>= 1;
         pTile++;
-        pPos++;
+        pPosX += 2;
+        pPosY += 2;
     }
     addPrim(g_WorldMapRenderContext->pOt[0], &g_WorldMapOverlayQuads[g_WorldMapPrimPacketIndex]);
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800740B8);
+}
+
+*/
+
 
 /* DECODE NOTE (round 374). Its 82.80% / 1176-byte best is superseded: the round-757 note above
    reads retail's real g_GameState fields and scores 90.31% / 1236 bytes. Every fact below is
