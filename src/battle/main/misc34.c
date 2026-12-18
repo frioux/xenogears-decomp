@@ -1101,7 +1101,12 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0314);
 //  (1) the two walker inits swapped (`pSpriteSlot = pBase;` first, `pSlot = (BattleActorSlot *)pBase;` second);
 //  (2) an empty `do { } while (0);` barrier between the two init statements (the sched/cse barrier that closed
 //      battle/misc33 func_800BF3E8 and world_map/misc6_b func_80080578). Neither moves the cse survivor, so the fold is
-//      not order-sensitive. Pipeline sanity-checked in the same lane: `while (i != 10)` scores 92.66 / 73 lines, so the
+//      not order-sensitive. ROUND 771 re-measured LIVE one more time: 92.67% / 384 bytes / 96 insns = retail's exact
+// size and count, 71 differing lines. Counted instruction by instruction, the whole diff is TWELVE instructions in three
+// groups, all downstream of the one cse choice: (a) prologue `move s4,s8` + `addiu s3,s4,7` for retail's `move s2,s8` +
+// `move s4,s2`; (b) the two field loads 1(s3)/0(s3) for 8(s2)/7(s2); (c) the jtbl base formed at the rescan label instead
+// of the prologue. Everything else is the s2/s3 role swap that (a) forces. Do not re-spell; the cause is named above.
+//      Pipeline sanity-checked in the same lane: `while (i != 10)` scores 92.66 / 73 lines, so the
 //      two identical readings above came from a live compile, not a stale object.
 // The prologue is also worth not re-litigating: retail spends `move s2,s8` + `move s4,s2` and this body `move s4,s8` +
 // `addiu s3,s4,7`, i.e. BOTH bodies are exactly 21 instructions before the loop body, and every exit branch here names
