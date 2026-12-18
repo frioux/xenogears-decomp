@@ -19,6 +19,11 @@
 // the 'G' glyph drawn after the gold amount
 #define MENU_TEX_GOLD_GLYPH 0x10
 
+// the play time is HHH:MM:SS, so the minutes start at digit slot 3 of
+// g_Menu->playTimeDigitIds and the seconds at slot 5
+#define MENU_PLAY_TIME_MINUTES_INDEX 3
+#define MENU_PLAY_TIME_SECONDS_INDEX 5
+
 
 
 
@@ -159,17 +164,17 @@ void MenuSetPlayTimeDigitPrims(s32 x, s32 y) {
     // Hours, minutes and seconds, each with its own x spacing. The slot address
     // is summed in integer space: `polys[i]` gives the commuted addu retail does
     // not have (MenuSetGoldDigits above has the same constraint).
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < MENU_PLAY_TIME_MINUTES_INDEX; i++) {
         func_8002675C(g_Menu->resources, g_Menu->playTimeDigitIds[i],
                       (POLY_FT4*)(i * sizeof(g_Menu->pPlayTimeDigits->polys[0]) + (s32)g_Menu->pPlayTimeDigits->polys),
                       g_Menu->renderContext, x + i * MENU_DIGIT_SPACING, y, 0x1000);
     }
-    for (i = 3; i < 5; i++) {
+    for (i = MENU_PLAY_TIME_MINUTES_INDEX; i < MENU_PLAY_TIME_SECONDS_INDEX; i++) {
         func_8002675C(g_Menu->resources, g_Menu->playTimeDigitIds[i],
                       (POLY_FT4*)(i * sizeof(g_Menu->pPlayTimeDigits->polys[0]) + (s32)g_Menu->pPlayTimeDigits->polys),
                       g_Menu->renderContext, x + i * MENU_DIGIT_SPACING + MENU_DIGIT_SPACING, y, 0x1000);
     }
-    for (i = 5; i < 7; i++) {
+    for (i = MENU_PLAY_TIME_SECONDS_INDEX; i < (s32)ARRAY_COUNT(g_Menu->playTimeDigitIds); i++) {
         func_8002675C(g_Menu->resources, g_Menu->playTimeDigitIds[i],
                       (POLY_FT4*)(i * sizeof(g_Menu->pPlayTimeDigits->polys[0]) + (s32)g_Menu->pPlayTimeDigits->polys),
                       g_Menu->renderContext, x + i * MENU_DIGIT_SPACING + MENU_DIGIT_SPACING * 2, y, 0x1000);
