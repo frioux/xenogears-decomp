@@ -144,6 +144,7 @@ extern FieldUITextureRect D_800ADC44[];
 // retail's ResolveArchiveEntryPointers jal slot, and pX's copy is `move s2,s5` after
 // ResolveArchiveEntryPointers here against retail's `move s3,s2` in the HeapUnpinBlock slot. Park at 88.91.
 // ROUND 733 re-measure: 88.91% / 432 bytes / 108 insns vs retail 428 / 107, the same 59 differing lines (residuals 1 and 2 only; both walls above are current). One NEW axis measured and dead: DECLARATION ORDER rewritten to retail's register rank (pEntry, offset, pBase, pX, pHeight, i) is BYTE-IDENTICAL to the parked body, closing the last untried spelling of residual 1's mirror from the source side. Park stands at 88.91.
+// ROUND 772 re-measure: 88.91% / 432 bytes / 108 insns against retail's 428 / 107, the same 59 differing lines (residuals 1 and 2 only). Two NEW spellings measured, both dead: (a) the middle four as the OFFSET-FIRST INTEGER cast sum '*(s16*)(offset + (u32)pBase + 2)' ... '+ 8)' (lever c-cast-sum-with-the-offset-term-first's form, never tried here because every earlier round used a pointer base) is 88.91 / 432 / 108 and its ONLY effect is flipping the single addu to index-first ('addu v1,s1,s5' against the parked body's 'addu v1,s5,s1') - so the operand-order lever works but the ADD COUNT does not follow: the sum is still one value. (b) the same four read into four s16 source locals first (rowY/clutX/clutY/clutWidth, then passed) is 83.56 / 440 / 110 - still one addu, and the s16 locals force 'lhu' + 'sll/sra' on the two fields the call narrows. Park stands at 88.91.
 /*
 void FieldLoadUITextures(void) {
     u8* pBase;
@@ -191,6 +192,8 @@ void FieldLoadUITextures(void) {
     HeapFree(g_GameUITextureFileBuffer);
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", FieldLoadUITextures);
+
+
 
 
 
@@ -605,6 +608,7 @@ extern FieldActorModelSlots g_FieldModelSlotScratch;
 // sched2 and unchanged. Park stands at 93.38.
 // ROUND 713 re-measure: 93.38% / 428 bytes / 107 insns, unchanged, same 20 differing lines (the head trio and the animId $at form). One NEW spelling measured this round and dead: the animId store as the cast sum '(u8*)pSlots + 0x20 + i * 4' (the other operand order from round 589's measurement) is 89.50 / 436 / 109 - loop.c walks it like every other non-symbolic pSlots address, frame grows one word. Park stands.
 // ROUND 733 re-measure: 93.38% / 428 bytes / 107 insns = retail's exact size and hand-out, the same 20 differing lines (the head trio after the lbu vs after the arg stores, the two jal slots holding s6/s3 against s2/s4, and the animId base through $at where retail forms addiu v1,s7,32 / addu s1,s1,v1 off pSlots). All three residuals are the walls rounds 550-713 closed: every pSlots-provenance spelling of the animId row (member, cast-sum both orders, pointer local, motionSteps[i-12]) gets loop.c's walker and costs a ninth saved register, and every scheduling spelling of the head trio (fused nRow++, source local before the call, barrier positions) swaps it for the arg-copy sink. Note for the next lane: retail's ModelPointers access uses the SAME $at shape ours does, so retail's animId row is the one address in this loop that was NOT spelled symbol+reg in retail's source - the unreduced pSlots+0x20 recompute through caller-saved v1 needs a pSlots-based address loop.c declines to reduce, and no C spelling tried in seven rounds produces that. Park stands at 93.38.
+// ROUND 772 re-measure: 93.38% / 428 bytes / 107 insns = retail's exact size, unchanged, the same 20 differing lines (the head trio, the two jal slots and the animId $at base). One NEW provenance measured and dead: the animId row as '((s32*)((u32)pSlots + 0x20))[i]' - the integer cast sum never tried here (every earlier round used a pointer or a member) - is 89.50 / 436 / 109 with the ninth saved register s8 and a walking 'addiu s4,s4,4'. So a '(u32)pointer + const' base is reduced by loop.c exactly like a typed member address: the walker is a property of the pSlots PROVENANCE, not of the spelling's shape, which closes the last form the store can be written in. Park stands at 93.38.
 /*
 void func_80077AB4(void) {
     FieldActorModelSlots* pSlots;
@@ -652,6 +656,8 @@ void func_80077AB4(void) {
     }
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/main", func_80077AB4);
+
+
 
 
 
