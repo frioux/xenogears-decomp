@@ -295,7 +295,13 @@ and you decide.
     matched functions regress: a split case, not a switch.
   - The other old-gcc builds (2.6.3, 2.7.0, 2.7.1, 2.7.2.1, 2.7.2.2, 2.7.2.3, 2.8.0)
     unlock nothing: 2.6.3 scores exactly as 2.6.0 and the rest only regress. Do not
-    re-test them. The original Psy-Q `CC1PSX.EXE` binaries (4.0 and 4.1, run under
+    re-test them.
+  - **Re-swept at `--min 95` (239 park rows, round 762) and closed:** the only 100.00
+    cells under any compiler are the three already-handled switches above. `--check-unit`
+    on the three units whose park scores higher under 2.6.0: `menu/main/misc8` is the only
+    one where all 10 matched functions stay 100.00 - and its park reaches 99.95, not a
+    match - while `world_map/misc10` regresses 14 of 21 and `battling/misc11` 6 of 24. So
+    no preset switch or split in the 95+ band yields a match; do not re-run `cc_sweep`. The original Psy-Q `CC1PSX.EXE` binaries (4.0 and 4.1, run under
     wibo) were tested too: 4.0 is identical to the 2.7.2 rebuild on every unit and
     every 99%+ park, and 4.1 differs from the cdk rebuild only in calling `memcpy`
     where the rebuild calls `bcopy` for a struct copy. So the allocator residuals are
