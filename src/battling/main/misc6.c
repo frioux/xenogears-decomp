@@ -19,6 +19,27 @@
 // GPU primitive code of the 4-vertex textured flat quad this file emits.
 #define BATTLE_FT4_CODE 0x2C
 
+// GPU primitive code of the flat-shaded line quad g_BattleLineQuads holds.
+#define BATTLE_LINE_F2_CODE 0x40
+
+// Line quads g_BattleLineQuads holds: the queue BattleQueueLineQuad fills and stops at.
+#define BATTLE_LINE_QUAD_MAX 100
+
+// Entries of the 0xC-byte sprite-slot table and of the 0xA-byte sprite-entry table
+// (same define as battling/main/misc5.c).
+#define BATTLE_SPRITE_SLOT_MAX 540
+#define BATTLE_SPRITE_ENTRY_MAX 255
+
+// Rows and columns of the square sprite-rect table BattleInitSpriteRectTable fills.
+#define BATTLE_SPRITE_RECT_GRID 7
+
+// POLY_FT4 slots of each g_BattleTextPrimBuffers buffer.
+#define BATTLE_TEXT_PRIM_MAX 100
+
+// Pen advance of one text line, and a colour channel's full intensity.
+#define BATTLE_TEXT_LINE_HEIGHT 20
+#define BATTLE_TEXT_COLOR_MAX 255
+
 // .sdata/.bss of the overlay (supplied by splat's asm segments)
 extern u8 g_BattleDrawBufferIndex;
 extern u8 g_BattleSpriteTimer;
@@ -129,7 +150,7 @@ typedef struct {
     u8 unk[8];
 } Bytes8;
 
-extern BattleQuad g_BattleLineQuads[100];
+extern BattleQuad g_BattleLineQuads[BATTLE_LINE_QUAD_MAX];
 extern s32 g_BattleLineQuadQueueCount;
 extern s32 g_BattleLineQuadDrawCount;
 
@@ -344,7 +365,7 @@ void func_8007E020(u32* pOt) {
 void BattleClearSpriteTables(void) {
     s32 i;
 
-    for (i = 0; i < 0x21C; i++) {
+    for (i = 0; i < BATTLE_SPRITE_SLOT_MAX; i++) {
         g_BattleSpriteSlots[i].life = 0;
         g_BattleSpriteSlots[i].z = 0;
         g_BattleSpriteSlots[i].y = 0;
@@ -352,7 +373,7 @@ void BattleClearSpriteTables(void) {
     }
     D_8009791B = 0;
     D_80099037 = 0;
-    for (i = 0; i < 0xFF; i++) {
+    for (i = 0; i < BATTLE_SPRITE_ENTRY_MAX; i++) {
         g_BattleSpriteEntries[i].life = 0;
         g_BattleSpriteEntries[i].z = 0;
         g_BattleSpriteEntries[i].y = 0;
@@ -364,9 +385,9 @@ void BattleResetLineQuadQueue(void) {
     BattleQuad* pQuad = g_BattleLineQuads;
     s32 i;
 
-    for (i = 0; i < 100; i++) {
+    for (i = 0; i < BATTLE_LINE_QUAD_MAX; i++) {
         pQuad[i].len = 3;
-        pQuad[i].code = 0x40;
+        pQuad[i].code = BATTLE_LINE_F2_CODE;
     }
     g_BattleLineQuadQueueCount = 0;
     g_BattleLineQuadDrawCount = 0;
@@ -375,7 +396,7 @@ void BattleResetLineQuadQueue(void) {
 void BattleQueueLineQuad(s32* pPos, s32* pPos2, u8* pColor) {
     BattleQuad* pQuad;
 
-    if (g_BattleLineQuadQueueCount < 100) {
+    if (g_BattleLineQuadQueueCount < BATTLE_LINE_QUAD_MAX) {
         pQuad = &g_BattleLineQuads[g_BattleLineQuadQueueCount];
         pQuad->v0.vx = pPos[0];
         pQuad->v0.vy = pPos[1];
@@ -462,7 +483,7 @@ void BattleLoadTextTimImages(BattleTimState* pState) {
 
     g_BattleTextPrimBuffers[0] = HeapAlloc(0xFA0, 0);
     g_BattleTextPrimBuffers[1] = HeapAlloc(0xFA0, 0);
-    for (i = 0; i < 100; i++) {
+    for (i = 0; i < BATTLE_TEXT_PRIM_MAX; i++) {
         setlen(&g_BattleTextPrimBuffers[0][i], 0);
         setlen(&g_BattleTextPrimBuffers[1][i], 0);
     }
@@ -623,7 +644,7 @@ void BattleDrawTextLeft(u8* pText) {
         pText++;
     }
     g_BattleTextCursorX = y;
-    g_BattleTextCursorY += 0x14;
+    g_BattleTextCursorY += BATTLE_TEXT_LINE_HEIGHT;
 }
 
 void BattleByteRegTestReg(u8* pText) {
@@ -635,7 +656,7 @@ void BattleByteRegTestReg(u8* pText) {
         pText++;
     }
     g_BattleTextCursorX = y;
-    g_BattleTextCursorY += 0x14;
+    g_BattleTextCursorY += BATTLE_TEXT_LINE_HEIGHT;
 }
 
 void BattleDrawTextRight(u8* pText) {
@@ -647,7 +668,7 @@ void BattleDrawTextRight(u8* pText) {
         pText++;
     }
     g_BattleTextCursorX = y;
-    g_BattleTextCursorY += 0x14;
+    g_BattleTextCursorY += BATTLE_TEXT_LINE_HEIGHT;
 }
 
 void BattleDrawTextRightOffset(u8* pText, s32 dy) {
@@ -660,14 +681,14 @@ void BattleDrawTextRightOffset(u8* pText, s32 dy) {
         pText++;
     }
     g_BattleTextCursorX = y;
-    g_BattleTextCursorY += 0x14;
+    g_BattleTextCursorY += BATTLE_TEXT_LINE_HEIGHT;
 }
 
 void BattleSetTextColor(s32 arg) {
-    s32 white = 0xFF;
+    s32 white = BATTLE_TEXT_COLOR_MAX;
 
     if (arg != 0) {
-        g_BattleTextGreen = 0xFF;
+        g_BattleTextGreen = BATTLE_TEXT_COLOR_MAX;
         g_BattleTextBlue = 0;
         g_BattleTextRed = g_SpuChannelMask * 20;
     } else {
@@ -779,14 +800,14 @@ void BattleSetTextColor(s32 arg) {
 //    then block) = 14.53 / 128 / 32, branch polarity and both blocks swap; `(u8)white` for the blue store = 96.88 /
 //    124 / 31, cse folds the cast back to the SI constant.
 void func_8007EE68(s32 arg) {
-    s32 white = 0xFF;
+    s32 white = BATTLE_TEXT_COLOR_MAX;
 
     if (arg != 0) {
         s32 channelMask;
         u_short blue;
 
         channelMask = *(volatile s32*)&g_SpuChannelMask;
-        blue = 0xFF;
+        blue = BATTLE_TEXT_COLOR_MAX;
         g_BattleTextBlue = blue;
         g_BattleTextRed = white - channelMask * 20;
         g_BattleTextGreen = white - *(volatile s32*)&g_SpuChannelMask * 20;
@@ -960,9 +981,9 @@ void BattleInitSpriteRectTable(void) {
     g_BattleSpriteRects = HeapAlloc(0x3D4, 0);
     pSprite = g_BattleSpriteRects;
     count = 0x1FF;
-    for (row = 0; row < 7; row++) {
+    for (row = 0; row < BATTLE_SPRITE_RECT_GRID; row++) {
         y = 0x1A0 + row * 0x20;
-        for (col = 0; col < 7; col++) {
+        for (col = 0; col < BATTLE_SPRITE_RECT_GRID; col++) {
             x = col * 0x40;
             pSprite->clutX = 0x200;
             pSprite->clutY = count--;
