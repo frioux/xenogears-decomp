@@ -845,6 +845,39 @@ extern s32 g_WorldMapScrollZWords[] __asm__("g_WorldMapScrollZ");
 // WHY +2 INSNS: the store through a base register stops sched2 hoisting the next symbol load into the following slot, so two arms end with a nop (case 3's ViewRotationY slot, case 5's ScrollZ load slot). Per-arm bookkeeping, not a source axis.
 // STILL THE BLOCKER, re-verified this round from the object: JTBL_LAYOUT. build/src/world_map/main/misc8.c.o .rodata is 0x4C bytes with the tables at +0x00 / +0x18 / +0x30 and the pad at +0x14, retail has +0x00 / +0x14 / +0x2C and its zero word at +0x48, so no body of this function can link without splitting config/world_map.yaml's main/misc8 rodata range at 0x98C..0x9A0 and adding a '- [0x9D4, rodata]' entry for retail's trailing zero word.
 // measure: tools/scripts/diff_func.sh world_map/main/misc8 func_80083A00
+// ROUND 761: best 87.40 percent, 1512 bytes / 378 insns against retail's 1508 / 377, 170 differing
+// lines. That is +0.80 and one instruction better than round 753's 86.60 / 1516 / 379.
+// THE ONE NEW FINDING: case 5's ScrollZ update read through a temp -
+//   scrollZ = *pScrollZ; g_WorldMapCameraHeight = 0x620000; *pScrollZ = scrollZ - 0x100;
+// - puts the lw ABOVE the cameraHeight store, so sched2 fills the load's delay slot with that store
+// (retail: lw v0,0(v1) / lui at + sw a0,cameraHeight / addiu / sw falling through .L80083E68) and the
+// arm's nop goes away. It is NOT the realistic spelling (a programmer writes *pScrollZ -= 0x100);
+// park it as a lead, not as shippable C. The same temp in case 4 changes nothing (that arm already
+// hoists its own load and shares the join).
+// Measured and rejected this round, one scored run each, do not repeat:
+// - case 5's RMW written BEFORE the cameraHeight store (plain source reorder): 85.67 / 1524 / 381.
+// - case 3's cameraHeight store moved above the third barrier: 86.44 / 1516 / 379. It does fill the
+//   lh-Y nop, but pays 4 bytes elsewhere; retail reuses $v1 = 0x180000 from the redStep store there
+//   (same constant as cameraHeight), and the store's SLOT is still sched2's, not the source's.
+// LAYOUT BLOCKER RE-VERIFIED FROM THE OBJECT THIS ROUND (it is config, not C, and no body of this
+// function can link without it): build/src/world_map/main/misc8.c.o .rodata is 0x4C bytes =
+// 5 words at +0x00 (WorldMapUpdateSpriteSetPrims' jtbl_8007047C) / 4-byte .align-3 pad at +0x14 /
+// 6 words at +0x18 / 7 words at +0x30. Retail's disc 0x98C..0x9D8 = 5 words at +0x00 / 6 words at
+// +0x14 / 7 words + a trailing zero word at +0x2C. Same total size, tables one word earlier, because
+// cc1 aligns every jump table to 8 and the earlier function's 5-word table ends at 4 mod 8.
+// THE UNBLOCK NEEDS THE .c SPLIT, not a yaml edit alone: both tables come from ONE object, and a
+// .rodata range places one object's section, so misc8.c cannot own two ranges. CONCRETE RECIPE:
+// 1) move func_8008390C + func_80083A00 (file offsets 0x13E1C..0x14578) into a new src/world_map/main/misc8_c.c;
+// 2) config/world_map.yaml: [0x13474, c, main/misc8] -> [0x13E1C, c, main/misc8_c], and
+//    [0x98C, .rodata, main/misc8] -> [0x98C, 0x9A0), [0x9A0, .rodata, main/misc8_c],
+//    [0x9D4, rodata] (retail's trailing zero word, the misc10 recipe), [0x9D8, .rodata, main/misc8_b] stays;
+// 3) gears.toml: add world_map/main/misc8_c. to XenoWorldMapDiv; 4) make check must be byte-identical
+// BEFORE any C changes. misc8_c's tables then land at +0x00/+0x18 = 0x9A0/0x9B8 = retail's, and the
+// 8-aligned start of its range is what makes them chain without the pad.
+// STILL NAMED (unchanged from round 753): every arm's cameraRot li sits one slot late (retail has it
+// right after the state store, in $v0's last-use slot, and a rot local floats it to the arm top in
+// $a1 instead), case 3's lh-Y slot, cases 4/5's ScrollZ base register ($v1 in retail, $a1 here), and
+// the tail's D_8009BD42 accumulator ($a3 in retail, two-address here).
 /*
 s32 func_80083A00(s32 arg0) {
     u8 *pScratch = (u8 *)PSX_SCRATCH;
@@ -854,6 +887,7 @@ s32 func_80083A00(s32 arg0) {
     s32 shake;
     s32 *pScrollX;
     s32 *pScrollZ;
+    s32 scrollZ;
 
     request = pActor->command - 1;
     switch (request) {
@@ -1011,8 +1045,9 @@ s32 func_80083A00(s32 arg0) {
         g_WorldMapCameraTargetZ = 0x1980000;
         g_WorldMapScrollTargetZ = 0x1980000;
         pActor->z = 0x1980000;
+        scrollZ = *pScrollZ;
         g_WorldMapCameraHeight = 0x620000;
-        *pScrollZ -= 0x100;
+        *pScrollZ = scrollZ - 0x100;
         break;
     }
     if (g_WorldMapRotationMatrixValid == 0) {
@@ -1046,6 +1081,8 @@ s32 func_80083A00(s32 arg0) {
     return 1;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_80083A00);
+
+
 
 
 
