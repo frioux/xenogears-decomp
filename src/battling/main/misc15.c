@@ -557,6 +557,20 @@ void BattleQueueNodePrims(ObjectNode* pNode) {
 //    to keep its own copy of `n--; pSrc++; pDst++; if (n) goto top;`, which gcc only emits when the two
 //    copies cannot be cross-jumped - and any spelling that differs enough to block the merge also differs
 //    in instruction count the other way.
+// Round 768 attacked the latch copy with the round-570 cross-jump breaker and found the exact half that is
+// reachable and the half that is not. Giving the nonzero arm its OWN destination pointer
+// (`SVECTOR* pOut = pDst; pOut->vx = ...; gte_stmac3_val(z); pOut->vz = ...; pOut++; n--; pSrc++; pDst = pOut;`)
+// or a redundant `continue` after the arm's own `n--; pSrc++; pDst++;` DOES stop find_cross_jump from merging
+// the increments - the then arm keeps its own `addiu a2,-1 / addiu a0,8` - but gcc then THREADS the arm's
+// test into the surviving copy, so its block ends `j <zero-arm test>` instead of retail's `bnez a2,top` +
+// `jr ra`: 68 insns / 276 bytes at 79.44% (pOut form, then-arm `addiu a1,a1,8` last) and 77.64% (pOut form
+// with `pOut++` first, and the redundant-continue form). So the missing piece is a distinguishable rtx in the
+// TEST+EXIT pair, and both arms test the same `n`, so no source spelling produces one; the increments alone
+// are breakable and the test is not. Also measured this round: a `do { } while (0);` barrier before the
+// per-arm tail (79.36 / 276 / 67, still one shared test; the barrier's presence also hoists a dead
+// `addiu a2,-1 / addiu a2,1` pair into the first beqz slot), and the split-numerator body re-confirmed at
+// 82.18% / 264 bytes = retail's exact size / 65 insns (one retail instruction is a nop in it, so it links
+// short too - keep it as the byte-exact alternative if a later round wants to build on retail's size).
 // Proposed name: BattleProjectVertsToShadowPlane.
 /*
 void func_8008C3A8(SVECTOR* pSrc, SVECTOR* pDst, s32 n) {
