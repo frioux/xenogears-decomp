@@ -1086,7 +1086,11 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025D4C);
 /* Best parked version 87.89% (604 bytes, retail's exact size).
 Re-parked after a re-measure under this unit's preset (XenoGraphicsDiv, gcc
 2.7.2-cdk): the parked body below still scores 87.89% at retail's exact 604
-bytes, identical to the gcc-2.6.0 number, so the preset is not the difference.
+bytes and 150 instructions, identical to the gcc-2.6.0 number, so the preset is
+not the difference. Round 758 also measured the do-while block barrier around
+the whole switch (the lever that flips callee-saved hand-outs elsewhere):
+87.66% and 152 differing lines, i.e. it rotates the map away from retail, so
+that lever is spent on this body.
 The permuter cannot be pointed at this stub: its base source is the unit's
 preprocessed file and the GTE macros are inline asm, which the permuter's C
 parser rejects ('Syntax error in base.c ... mtc2').
