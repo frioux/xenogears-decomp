@@ -1397,14 +1397,15 @@ void SpritePlayAnimation(SpriteData* pSpriteData, s32 animId) {
 // the block, so they have to be taken with it (they are what makes the unpark compile at all). With
 // them live it scores 82.67 / 400 bytes / 100 insns. cdk -O2 -G0 82.67, gcc-2.7.2-psx 59.52,
 // gcc-2.6.0 59.52; no compiler reaches 100.
-/*
 extern void func_800BC158(AnimTask* pAnimTask);
-extern void SpriteSetTaskHandler(WorkListEntry* pTask, s32 animType);
+extern void SpriteSetTaskHandler(WorkListEntry* pTask, s32 handlerIndex);
 extern IVEC3 g_BattleAnimPositionGroupA;
 extern IVEC3 g_BattleAnimPositionGroupB;
 
 #define ANIM_FIELD_TYPE_SHIFT 13
 
+// 82.67% (400 bytes / 100 insns; retail 420 / 105) - the 5 missing instructions are retail's parameter copy (addu a2,a0 at entry + addu a0,a2 before each of the 4 BattleInitAnimTask calls) and none of the shapes tried reproduces them: a plain pAnimTask arg folds to a0 with no copy, and an extra AnimTask* local initialised from the parameter ('pOwner', tested this round) is CSE'd straight back to a0 inside the arms while taking a1 at entry - 408 bytes / 102 insns, 80.55%, and the arm masks then also land in a1.
+/*
 void func_80024730(AnimTask* pAnimTask) {
     SpriteData* pSpriteData = &pAnimTask->spriteData;
     WorkListEntry* pTask = &pAnimTask->task2;
@@ -1470,4 +1471,6 @@ void func_80024730(AnimTask* pAnimTask) {
     SpriteSetTaskHandler(pTask, animType);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80024730);
+
+
 
