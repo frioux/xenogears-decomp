@@ -973,6 +973,12 @@ s32 WorldMapGetTilePlaneHeight(s32 x, s32 z) {
 //     two residuals - sched2 restores the source order, as every earlier prologue-order measurement found.
 // So the fold order IS reachable but no body pays for it without the parameter spill; the barrier axis is spent.
 // The two do-while blocks around the tail edges[2] stores are load-bearing for the 98.30 (plain stores = 97.35).
+// ROUND 767: re-measured 98.30% / 1072 bytes / 268 insns = retail's exact size and instruction count, 25 differing rows (21 relocation-equivalent; only the two sched2 placements below are real).
+// Ruled out this round: (a) the two masks from one expression (xa = ((u32)x >> 19) & 7, za likewise, slls on their own lines) is BYTE-IDENTICAL to the two-statement in-place form - 98.30 / 1072 / 268, same two rows - so the delayed x0 sll is a scheduler decision on an identical RTL, not a source-order one;
+// (b) a barrier around the y store only (plain z store, do-while on y) also lands 98.30 and the z store still sinks after the height sll/sra, so the block boundary is not what places it.
+// Permuter re-run from this body: base=155 best=155, 1221 iterations, 181 s, PERMUTER_NONE (the round-741 constant local is already in).
+// Preset screens: gcc-2.6.0-psx 92.39 (and it would drop the preset's --dont-expand-li), gcc-2.7.2-cdk-psx 63.10 - not a preset question.
+// NAMED RESIDUAL: sched2 placement only - retail 'sll s3,s1,0x9' (x0) sits immediately after its andi, ours after both z-pair folds; retail 'sw zero,40(s1)' (edges[2].z = 0) sits before the height sll/sra, ours after. Identical instruction multiset, identical registers, nothing spilled (frame 56, vars=0), so this is rank_for_schedule alone.
 /*
 s32 func_80093A5C(s32 x, s32 z) {
     WorldMapTileZoneCell* pCell;
@@ -1077,6 +1083,8 @@ s32 func_80093A5C(s32 x, s32 z) {
     return ((WorldMapPos*)&pScratch->edges[1])->y << 12;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80093A5C);
+
+
 
 
 
