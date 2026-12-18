@@ -121,6 +121,10 @@ typedef struct {
     /* 0xA238 */ BattleTileTexture tiles[6];
 } BattleGraphicsWork; // Size: 0xA2C8
 
+// The bytes one drawn package occupies in the display state's package block: the block's
+// package counter times this is where the next package is drawn (misc14.c, misc17.c).
+#define BATTLE_SPRITE_PACKAGE_SIZE 80
+
 // The per-slot draw block (g_BattleSlotGraphics[slot]): the tile primitives
 // BattleInitTilePrims fills, the two greyscale quads and their draw modes.
 typedef struct {

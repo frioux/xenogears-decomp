@@ -17,10 +17,6 @@
 #define BATTLE_EFFECT_SLOT_COUNT 3
 // Stride of one slot's entry in the D_800CDCB8/BC/D0/D4 counter tables, one s32 each.
 #define BATTLE_EFFECT_SLOT_STRIDE 8
-// The bytes one drawn sprite package occupies in g_BattleSpriteColumnWork's package block:
-// a column's package counter times this is where its next package is drawn. Same meaning and
-// value as src/battle/main/misc17.c's constant of this name.
-#define BATTLE_SPRITE_PACKAGE_SIZE 80
 // Digit sprite ids are indices into the value glyph set that starts at this id.
 #define BATTLE_VALUE_DIGIT_SPRITE_BASE 0x92
 // Status icon sprite ids are indices into the icon set that starts at this id.

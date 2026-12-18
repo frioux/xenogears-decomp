@@ -260,10 +260,6 @@ extern u8 g_BattleGearRowValues[];
 // The pixels between those packages: each is drawn this far below the one before it.
 #define BATTLE_SPRITE_COLUMN_ROW_STEP 8
 
-// The bytes one drawn package occupies in the display state's package block: the block's
-// package counter times this is where the next package is drawn.
-#define BATTLE_SPRITE_PACKAGE_SIZE 80
-
 // The battle columns g_BattleSpriteColumnIds holds a sprite id for, which BattleBuildMenuColumnPackages
 // walks whole, and the entry in a column list that draws nothing.
 #define BATTLE_SPRITE_COLUMN_COUNT 16
