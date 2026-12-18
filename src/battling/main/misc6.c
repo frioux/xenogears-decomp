@@ -998,146 +998,17 @@ void BattleInitSpriteRectTable(void) {
     }
 }
 
-// best 96.42% / 504 bytes / 126 insns - ONE INSTRUCTION SHORT of retail's 508/127, so it cannot link.
-//    THE HEAD IS NOW EXACT (prologue, `lw t0,48(sp)`, the idx wrap, g_BattleEntries) after two changes:
-//    (1) form the sprite base BEFORE the queue entry - `pSprite = g_BattleSpriteRects;` then
-//    `pSprite = &pSprite[*g_BattleEntries[idx]];` - which kills the old extra nop: 90.98 -> 93.65% and the body
-//    to retail's exact 508 bytes / 127 insns. (2) `x = x + 0xD3;` (not `x += 0xD3;`) plus reusing the dead
-//    `color` local for y1's partial sum (`color = y0 + 0x38; y1 = color + grow;`, a permuter find) gives
-//    retail's y1 pair `addiu v0,v0,56 / addu v0,v0,a2`: 96.42%, one instruction short.
-//    THE THREE RESIDUALS, named: retail `lw a0,0(v0)` with the rects base in v1, ours `lw v1,0(v0)` with the base
-//    in s1 (value and base columns swapped - allocator tie; inline indexing, the count local, base-first and
-//    value-first all measured); retail `addiu t0,t0,-0x40 / sra t0,t0,4` where cc1 folds `(color - 0x40) >> 4`
-//    back to `sra a0,t0,4` on shade (this IS the missing instruction); and our x1 folds 0x34 into grow's addiu
-//    (`addiu v1,a2,52 / addu v1,a1,v1`) where retail keeps `addiu v1,a0,52 / sll a2,t0,1 / addu v1,v1,a2`.
-//    Permuter, three runs this family (base 666 -> 455 -> 445); its best 445 body is this one with
-//    `half = 0x34; x1 = x0 + half + grow;` = 96.50% (a folding-constant local, still 504 bytes).
-//    Round 504: computing the color word's operand INSIDE the arm (`color = shade + 0x40;` as the else
-//    arm's first statement, `grow = shade + 0x40` deleted from before the if) DOES bring the missing
-//    `addiu t0,t0,-0x40` back and gives retail's exact 508 bytes / 127 insns, but it also moves the
-//    shade load out of the prologue (`lw t0,48(sp)` becomes `lw a1,48(sp)` after the saves), i.e. the
-//    whole hand-out rotates: 88.33%. So the -0x40 IS reachable only together with that rotation; the
-//    96.42% body keeps the prologue exact. Neither links.
-//    Dead ends measured this round, do not repeat: `x1 = x0 + 0x34; x1 += grow;` 83.94% / 512 / 128 (the
-//    allocator collapses and shade moves to a1), `color = x0 + 0x34; x1 = color + grow;` 78.43% / 512 / 128,
-//    and the parameter-reassignment shape (`shade += 0x40` inside the arm) 504 bytes / 126.
-//    Round 581: splitting the folding subtraction into two statements (`color = color - 0x40;
-//    half = color >> 4;`) is byte-identical to the one-expression form (96.42 / 504 / 126), so the
-//    fold is cse's value table following the copy through the entry block, not a statement shape.
-//    Round 622: re-measured 96.42 / 504 / 126 (retail 508 / 127), and re-ran the round-504 arm-local
-//    color together with retail's x0 association (`x0 = x - (half - 4);`, which does give retail's
-//    `addiu a0,t0,-4 / subu a0,a3,a0` pair): the -0x40 comes back at retail's exact 508 / 127 but the
-//    hand-out rotates as round 504 says - shade moves to a1 with its load at prologue slot 4 instead of
-//    slot 2 (retail reuses the shade pseudo in place, `addiu t0,t0,0x40`, because the fold does not
-//    happen there and shade dies at the add), 68 differing lines, 88.28%. One cause: the same body
-//    cannot both keep `lw t0,48(sp)` in the prologue and lose the cse fold of (color - 0x40).
-//    Round 643: re-measured 96.42 / 504 / 126 (retail 508 / 127) and pinned down WHY the fold is
-//    block-scoped, which reduces the whole gap to one regalloc decision:
-//     - the add `color = shade + 0x40` in the ENTRY block (this body) makes cc1 substitute shade
-//       into `(color - 0x40)` and emit `sra t0,4` on shade, and the add itself takes a fresh
-//       register (ours `addiu a2,t0,64`, retail `addiu t0,t0,64`) because shade stays live for the
-//       folded half.
-//     - the same add written INSIDE the else arm as a fresh local (`color = shade + 0x40;` as the
-//       arm's first statement) is NOT folded: retail's `addiu t0,t0,-0x40` then `sra t0,t0,4`
-//       appears and the body is retail's exact 508 bytes / 127 insns - but the shade pseudo then
-//       takes $a1 with its `lw a1,48(sp)` AFTER the saves instead of $t0 in prologue slot 2, and the
-//       sprite-rects base goes to s1 instead of v1: 88.33% / 508 / 127, 68 differing lines, every
-//       one of them cascading from that single register choice.
-//    New dead ends measured this round, on the 96.42 body (all 504 / 126): `(s32)((u32)color - 0x40) >> 4`
-//    identical 96.42; `half = (color - 0x40) / 16;` 85.50 / 516 / 129; half computed BEFORE the
-//    color word 90.12; and on the 508 body: half before the color word 82.39, and x0 written
-//    `x - (half - 4)` 88.28, so `x + 4 - half` is the better of those two equal-size spellings.
-//    Round 664: measured the single-expression sprite base under the entry-block add -
-//    `count = *g_BattleEntries[idx]; pSprite = &g_BattleSpriteRects[count];` - and it DOES give
-//    retail's exact 508 bytes / 127 insns, at 93.74%: the count/scale/base hand-out rotates
-//    (count to v1 with a `nop` and `sll/addu` on it BEFORE the base load; retail loads the base in
-//    count's load slot and scales after). Pairing it with the arm-local `color = shade + 0x40`
-//    is 85.65 / 512 / 128: the shade load goes back to a1 and the tail re-associates (y1 comes out
-//    `addiu t0,a0,56`), so that pairing is worse than either half. The base form does not unstick
-//    the -0x40 either: under it the arm-local add still folds half to `sra a1,a1,4` on shade.
-//    Nothing this round beat 96.42, and 96.42 is what is parked below.
-//    LEAD for the next round (same mechanism, new handle): the 508 body needs shade to keep $t0 and
-//    its stack load hoisted into prologue slot 2 WHILE the arm still computes the add. Only an
-//    entry-block use of shade hoists that load, and every entry-block use tried so far is either the
-//    add itself (which folds half) or dead (removed). What to look for is a shape that starts
-//    shade's live range in the entry block with no instruction of its own. Do not re-run the
-//    permuter: three runs on this family (base 666 -> 455 -> 445) found nothing structural.
-//    Round 684: re-measured the round-504 "arm-local color" body here (the add as the else arm's first
-//    statement, "grow = shade + 0x40" and "color = grow" deleted from the entry block): 88.33% / 508
-//    bytes / 127 insns - retail's exact SIZE, but it does NOT bring back the missing
-//    "addiu t0,t0,-0x40": cc1 emits "sra a1,a1,4" on shade there too, because cse records the arm's
-//    "t0 = shade + 0x40" and folds the subtract inside the single insn that does it, so the -0x40 is
-//    unreachable from either placement of the add. That makes the round-504/622 note's claim that the
-//    arm-local body carries the missing instruction stale: no spelling tried in five rounds (entry-block
-//    add, arm-local add, split statements, unsigned cast) produces it, so this park stays at 96.42.
-// ROUND 704: THE -0x40 IS REACHABLE AND THE ROUND-684 NOTE ABOVE IS WRONG ABOUT IT. The spelling is the
-//    parameter ITSELF: write the add IN PLACE as the else arm's first statement
-//    (`shade = shade + 0x40;` ... `half = (shade - 0x40) >> 4;`), not through a fresh local. A
-//    cc1_probe on this unit shows why: with a fresh destination (`grow = shade + 0x40`) cse knows
-//    reg = shade+0x40 and folds the subtract back to shade (that is the 96.42 body), while with the
-//    SAME pseudo on both sides the value-table entry is self-referential, cse keeps the set, and the
-//    arm emits retail's `addiu t0,t0,-0x40` / `sra t0,t0,4` (probe: `if (shade == 0x40) {..} else {
-//    shade = shade + 0x40; .. half = (shade - 0x40) >> 4; }` gives `bne $5,$2` with `addu $5,$5,64`
-//    in the delay slot and `addu $2,$5,-64` / `sra $2,$2,4` in the arm).
-//    MEASURED on this function: retail's exact 508 bytes / 127 insns at 87.56%, so the residual is now
-//    ONE hand-out: shade takes $a1 (its `lw a1,0x30(sp)` after the saves) where retail has $t0 with the
-//    load in prologue slot 2, and everything downstream follows (half $a0 vs $t0, x0 $a1 vs $a0, y0 $v0
-//    in both). Also measured on that body, do not repeat: the single-expression sprite base
-//    (`pSprite = &g_BattleSpriteRects[count];`) is 84.88 / 512 / 128 and hoisting shade into a source
-//    local at the top (`light = shade;`) is 85.28 / 512 / 128 - both cost an extra copy. Next attempt
-//    should go at why the entry-block allocno picks the free $a1 over the equally free $t0 (the load
-//    can only reach prologue slot 2 if its register is free before the `move s0,a1`), e.g. by giving
-//    something else in the entry block a claim on $a1.
-// ROUND 724: both known skeletons re-measured unchanged - this park 96.42 / 504 / 126, the round-704
-//    in-place body 87.56 / 508 / 127. New facts on the SPRITE-BASE half of the residual (it differs in
-//    BOTH bodies, so fixing shade alone would not close the function): retail has `lw a0,0(v0)` (count
-//    in $a0, the register idx dies in) then `lui v1/lw v1` (base in a TEMP) then the whole *20 scale,
-//    then `addu s1,v1,v0`. The `lui v1` base temp appears ONLY from the single-expression form
-//    `pSprite = &g_BattleSpriteRects[count];` (the two-step `pSprite = g_BattleSpriteRects; pSprite =
-//    &pSprite[count];` coalesces base into s1: `addu s1,s1,v0`), but that form also gives count $v1,
-//    so cc1 needs a `nop` for the reuse and sched1 splits the scale AROUND the base load:
-//    `lw v1,0(v0) / nop / sll v0,v1,0x2 / addu v0,v0,v1 / lui v1 / lw v1 / sll v0,v0,0x2` = 512 / 128,
-//    84.88 in the 508-shade context (do not re-run). Removing the `count` local entirely
-//    (`pSprite = &g_BattleSpriteRects[*g_BattleEntries[idx]];`) is byte-identical to the count-local
-//    form, so the pseudo is not the handle: two pseudos die in the same slot and local-alloc hands
-//    both $v1. Next attempt must move BOTH registers (count->$a0, shade->$t0 in prologue slot 2).
-// ROUND 744 PARK 87.83% / 508 bytes / 127 insns = retail's EXACT size, 46 differing lines, ONE residual (a register).
-//    This supersedes the 96.42% / 504 / 126 body quoted in the pile above. That body reads a HIGHER fuzzy but is one
-//    instruction SHORT of retail's 127, so it can never link, and it carries two residuals; this one is
-//    instruction-complete and carries one. Both numbers were re-measured this round.
-//    WHAT CHANGED, and it closes the count / sprite-base half that every earlier round called a residual: retail's
-//    `lw a0,0(v0)` (the record's sprite index), the rects base in the `lui v1` / `lw v1` temp and `addu s1,v1,v0` now
-//    all come out. The spelling is to REUSE THE PARAMETER for the sprite index - `idx = *g_BattleEntries[idx];`
-//    `pSprite = &g_BattleSpriteRects[idx];` - not a fresh `count` local. local-alloc keeps the redefinition in the
-//    register the old value died in ($a0 held idx), which is the levers.md rule "a caller-saved temp in $a0 is a
-//    redefinition of the variable already there" applied to a LOADED count. A fresh `count` (either
-//    `count = *g_BattleEntries[idx]` or the single-expression base) put the count in $v1 and the base in $s1 instead:
-//    58 -> 46 differing lines at retail's exact 508 / 127.
-//    THE ONE REMAINING RESIDUAL IS shade. Retail loads it into $t0 in prologue slot 2 and keeps $t0 through the body;
-//    ours loads it into $a1 after the `move s0,a1` (the register that move frees) and every downstream hand-out rotates
-//    with it: half $a0 against retail $t0, x0 $a1 against $a0, y0 $v0 in both, the y0<<16 temp $a2 against $a1, grow
-//    $a0 against $a2. Same statements in the same order, same instruction count - global_alloc's hand-out, not a shape.
-//    ALSO MEASURED THIS ROUND, both dead: the local declaration order (byte-identical, as levers.md already predicts)
-//    and dropping the now-unused `count` local (no change, 87.83 on both runs).
-//    THE ONLY HANDLE LEFT: shade's live range has to start before the `move s0,a1` for $a1 to be unavailable when the
-//    register is handed out, and only an entry-block use of shade does that - but every entry-block use tried (the
-//    entry-block `grow = shade + 0x40`, the 504-byte body) loses retail's `addiu t0,t0,-0x40`. Presets were settled in
-//    earlier rounds on Default (2.6.0 87.92, 2.7.2-cdk 80.99, -G0 a tie, all on the old body).
-//    FACTS still true: the if arm is `shade == 0x40` and the else arm grows shade in place; `half = (shade - 0x40) >> 4`
-//    has to be written against the SAME pseudo (the self-referential value-table entry is what keeps the `-0x40`); the
-//    HUD tail (uv words, GetClut, GetTPage, AddPrim) is exact; the frame is 0x20 with s0/s1/ra.
 void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
     BattleSprite* pSprite;
-    s32 half;
     s32 grow;
-    s32 color;
+    s32 xRight;
+    s32 yBottom;
     s32 n;
     s32 u;
     s32 x0;
     s32 y0;
     s32 x1;
     s32 y1;
-    s32 edge;
 
     if (flag != 0) {
         x = x + 0xD3;
@@ -1156,33 +1027,33 @@ void func_8007F05C(s32 idx, POLY_FT4* pPkt, s32 flag, s32 x, s32 shade) {
     if (shade == 0x40) {
         setlen(pPkt, 9);
         pPkt->code = 0x2D;
-        *(u_long*)&pPkt->x0 = x | (0x30 << 16);
-        *(u_long*)&pPkt->x1 = (x + 0x3C) | (0x30 << 16);
-        *(u_long*)&pPkt->x2 = x | (0x70 << 16);
-        *(u_long*)&pPkt->x3 = (x + 0x3C) | (0x70 << 16);
+        Misc6SetXY0(pPkt, x, 0x30);
+        Misc6SetXY1(pPkt, x + 0x3C, 0x30);
+        Misc6SetXY2(pPkt, x, 0x70);
+        Misc6SetXY3(pPkt, x + 0x3C, 0x70);
     } else {
         shade = shade + 0x40;
         setlen(pPkt, 9);
-        *(u_long*)&pPkt->r0 = shade | (shade << 8) | (shade << 16) | 0x2C000000;
+        Misc6SetRGBC(pPkt, shade, shade, shade, BATTLE_FT4_CODE);
         shade = shade - 0x40;
         shade = shade >> 4;
         x0 = x + 4 - shade;
         y0 = 0x34 - shade;
-        *(u_long*)&pPkt->x0 = x0 | (y0 << 16);
-        edge = x0 + 0x34;
+        Misc6SetXY0(pPkt, x0, y0);
+        xRight = x0 + 0x34;
         grow = shade * 2;
-        x1 = edge + grow;
-        *(u_long*)&pPkt->x1 = x1 | (y0 << 16);
-        color = y0 + 0x38;
-        y1 = color + grow;
-        *(u_long*)&pPkt->x2 = x0 | (y1 << 16);
-        *(u_long*)&pPkt->x3 = x1 | (y1 << 16);
+        x1 = xRight + grow;
+        Misc6SetXY1(pPkt, x1, y0);
+        yBottom = y0 + 0x38;
+        y1 = yBottom + grow;
+        Misc6SetXY2(pPkt, x0, y1);
+        Misc6SetXY3(pPkt, x1, y1);
     }
     u = pSprite->texX * 2;
-    *(u_short*)&pPkt->u0 = u | (pSprite->texY << 8);
-    *(u_short*)&pPkt->u1 = u + 0x3B | (pSprite->texY << 8);
-    *(u_short*)&pPkt->u2 = u | ((pSprite->texY + 0x3F) << 8);
-    *(u_short*)&pPkt->u3 = u + 0x3B | ((pSprite->texY + 0x3F) << 8);
+    Misc6SetUV0(pPkt, u, pSprite->texY);
+    Misc6SetUV1(pPkt, u + 0x3B, pSprite->texY);
+    Misc6SetUV2(pPkt, u, pSprite->texY + 0x3F);
+    Misc6SetUV3(pPkt, u + 0x3B, pSprite->texY + 0x3F);
     pPkt->clut = GetClut(pSprite->clutX, pSprite->clutY);
     pPkt->tpage = GetTPage(1, 0, pSprite->texX & 0xFF80, pSprite->texY);
     AddPrim(g_BattleRootOrderingTable, pPkt);
