@@ -260,6 +260,7 @@ void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimP
     s32 dir;
     s32 clutBase;
     SpriteAnimPackage* pCurPackage;
+    s32 scaled;
     s32 texX;
     u16 texY;
     u16 tpageMode;
@@ -461,9 +462,27 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001D53C);
 //    Both bodies agree exactly on tex 0x18 and rect 0x20, so nothing before 0x28 is in play.
 //    Not re-run (already measured, above): the volatile probes, the six-word struct local,
 //    the pp/address-taken probe, gcc 2.6.0 (vars 88, identical) and cdk (vars 64).
+// Round 753: 87.97% / 1628 bytes / 407 insns (retail 1632 / 408), frame still 0x90 vars= 80
+// against retail's 0x78 vars= 56. Three source-order wins this round, all from the sibling
+// func_8001D53C's mult/mflo lever (its note above): (1) INDEX the frame walk
+// (pFrameData[i].field, i++ at the loop end, no pFrameData++, and the 0x13 byte store as
+// ((u8*)&pFrameData[i])[0x13]) 80.81 -> 81.74 / 405 insns; (2) animFrame u16 -> s32, which
+// drops gcc's 'andi v1,s0,0xffff' before the slt (retail compares the raw word) 81.74 -> 83.85;
+// (3) retail's mult/mflo gap is SOURCE ORDER: the flags/unkFlag/count/pDescriptor/pEntry block
+// sits between the MULTIPLY of field_0x36 and its divide, so pBlock[3]*scale is hoisted into a
+// local ('scaled', declared before texX) and the '/' is a separate statement after the flags
+// block, with the field_0x38 division following 83.85 -> 84.32 -> 87.97, differing lines
+// 385 -> 369. MEASURED this round and NOT the answer: removing the pCurPackage split now that
+// the body is indexed gives retail's EXACT 408 insns / 1632 bytes but scores 80.95 (so the split
+// still pays); '&pPalette[prod + 2]' instead of 'pPalette + prod + 2' scores 80.21.
+// The residual is unchanged and is the FRAME: our seven scratch values are spill slots 8 apart
+// (0x28..0x60) where retail's are declared objects 4 apart (0x28..0x40) with unkFlag spilled to
+// 0x48, and pAnimPackage is a 0x28 vars spill here against retail's frame+8 home slot. Rounds
+// 665/686/705/725/737 above list the measured dead ends (volatile, struct local, address-taken
+// probe, by-value pass, cdk); the index form was the one combination they did not test.
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001DAE8);
 /*
-void func_8001DAE8(SpriteData* pSpriteData, u16 animFrame, SpriteAnimPackage* pAnimPackage) {
+void func_8001DAE8(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage* pAnimPackage) {
     SpriteFrameData* pFrameData;
     u8* pFrames;
     u8* pBlock;
@@ -483,6 +502,7 @@ void func_8001DAE8(SpriteData* pSpriteData, u16 animFrame, SpriteAnimPackage* pA
     u32 color;
     s32 clutBase;
     SpriteAnimPackage* pCurPackage;
+    s32 scaled;
     s32 texX;
     s32 texX4;
     s32 texX8;
@@ -520,25 +540,26 @@ void func_8001DAE8(SpriteData* pSpriteData, u16 animFrame, SpriteAnimPackage* pA
         if (((pSpriteData->field_0x40 >> 13) & 0xF) == 0xE) {
             SpriteNextVramSlot(&tex, pBlock[4]);
         }
-        pSpriteData->field_0x36 = pBlock[3] * pSpriteData->scale / 0x1000;
-        pSpriteData->field_0x38 = pBlock[1] * pSpriteData->scale / 0x1000;
-        defaultMode = *(u8*)((u8*)pSpriteData + 0x3C) >> 5;
-        color = *(u32*)&pSpriteData->red;
-        texX4 = (tex.x & 0x3F) << 2;
-        texX8 = (tex.x & 0x3F) << 1;
-        texX = tex.y;
+        scaled = pBlock[3] * pSpriteData->scale;
         flags = *pBlock;
         unkFlag = flags & 0x80;
         count = flags & 0x3F;
         pDescriptor = (u16*)(pBlock + 6);
         pEntry = pBlock + count * 4 + 6;
+        pSpriteData->field_0x36 = scaled / 0x1000;
+        pSpriteData->field_0x38 = pBlock[1] * pSpriteData->scale / 0x1000;
+        defaultMode = *(u8*)((u8*)pSpriteData + 0x3C) >> 5;
+        texX4 = (tex.x & 0x3F) << 2;
+        texX8 = (tex.x & 0x3F) << 1;
+        texX = tex.y;
+        color = *(u32*)&pSpriteData->red;
         dir = 4;
         i = 0;
         if (count != 0) {
             do {
-                pFrameData->deltaHeight = 0;
-                pFrameData->deltaWidth = 0;
-                pFrameData->flags &= ~0x20;
+                pFrameData[i].deltaHeight = 0;
+                pFrameData[i].deltaWidth = 0;
+                pFrameData[i].flags &= ~0x20;
                 while (1) {
                     entryFlags = *pEntry;
                     if (!(entryFlags & 0x80)) {
@@ -562,13 +583,13 @@ void func_8001DAE8(SpriteData* pSpriteData, u16 animFrame, SpriteAnimPackage* pA
                         }
                     } else {
                         if (entryFlags & 4) {
-                            pFrameData->flags |= 0x20;
+                            pFrameData[i].flags |= 0x20;
                         }
                         if (entryFlags & 1) {
-                            pFrameData->deltaWidth = *pEntry++;
+                            pFrameData[i].deltaWidth = *pEntry++;
                         }
                         if (entryFlags & 2) {
-                            pFrameData->deltaHeight = *pEntry++;
+                            pFrameData[i].deltaHeight = *pEntry++;
                         }
                     }
                 }
@@ -580,47 +601,46 @@ void func_8001DAE8(SpriteData* pSpriteData, u16 animFrame, SpriteAnimPackage* pA
                 pDescriptor += 2;
                 spriteFlags = *(u16*)(pSprite + 2);
                 if (spriteFlags & 1) {
-                    pFrameData->flags |= 8;
+                    pFrameData[i].flags |= 8;
                     vramWidth = *pSprite >> 1;
                     texX = texX8 + (rect.x * 2);
                 } else {
-                    pFrameData->flags &= ~8;
+                    pFrameData[i].flags &= ~8;
                     vramWidth = *pSprite >> 2;
                     texX = texX4 + (rect.x * 4);
                 }
-                pFrameData->texX = texX;
-                pFrameData->flags = (pFrameData->flags & ~7) | dir;
-                pFrameData->texY = rect.y + texX;
-                pFrameData->width = *pSprite;
-                pFrameData->height = pSprite[1];
-                pFrameData->flags = (pFrameData->flags & ~0x10) | ((*pEntry >> 2) & 0x10);
+                pFrameData[i].texX = texX;
+                pFrameData[i].flags = (pFrameData[i].flags & ~7) | dir;
+                pFrameData[i].texY = rect.y + texX;
+                pFrameData[i].width = *pSprite;
+                pFrameData[i].height = pSprite[1];
+                pFrameData[i].flags = (pFrameData[i].flags & ~0x10) | ((*pEntry >> 2) & 0x10);
                 tpageMode = (*pEntry >> 4) & 3;
                 clutBase = *pEntry & 0xF;
-                pFrameData->colorAndCode = color;
+                pFrameData[i].colorAndCode = color;
                 if (tpageMode == 0) {
                     tpageMode = defaultMode;
                 }
                 if (tpageMode != 0) {
-                    *(u8*)((u8*)pFrameData + 0x13) |= 2;
+                    ((u8*)&pFrameData[i])[0x13] |= 2;
                     tpageMode--;
                 }
                 texPage = ((spriteFlags & 1) << 7) | ((tpageMode & 3) << 5);
                 texPage |= (tex.y & 0x100) >> 4;
                 texPage |= (tex.x & 0x3FF) >> 6;
                 texPage |= (tex.y & 0x200) << 2;
-                pFrameData->texPage = texPage;
-                pFrameData->clutID = GetClut(pCurPackage->clut.x + clutBase * 16, pCurPackage->clut.y);
+                pFrameData[i].texPage = texPage;
+                pFrameData[i].clutID = GetClut(pCurPackage->clut.x + clutBase * 16, pCurPackage->clut.y);
                 GfxQueueImageTransfer((u_long*)(pSprite + 4), (s16)(tex.x + rect.x), (s16)(tex.y + rect.y),
                                       vramWidth, pSprite[1]);
                 if (unkFlag != 0) {
-                    pFrameData->tileX = pEntry[1] | ((s8)pEntry[2] << 8);
-                    pFrameData->tileY = pEntry[3] | ((s8)pEntry[4] << 8);
+                    pFrameData[i].tileX = pEntry[1] | ((s8)pEntry[2] << 8);
+                    pFrameData[i].tileY = pEntry[3] | ((s8)pEntry[4] << 8);
                     pEntry += 2;
                 } else {
-                    pFrameData->tileX = (s8)pEntry[1];
-                    pFrameData->tileY = (s8)pEntry[2];
+                    pFrameData[i].tileX = (s8)pEntry[1];
+                    pFrameData[i].tileY = (s8)pEntry[2];
                 }
-                pFrameData++;
                 i++;
                 pEntry += 3;
             } while (i != count);
@@ -630,6 +650,7 @@ void func_8001DAE8(SpriteData* pSpriteData, u16 animFrame, SpriteAnimPackage* pA
     }
 }
 */
+
 
 
 
