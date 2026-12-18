@@ -2058,6 +2058,29 @@ extern u16 g_SystemFontDummyGlyph[];
 // Nothing else re-tried: every other axis this note lists as measured (declaration order, count++
 // placement, pAbove source pointer, negu placement, u32-load-then-truncate, -fno-cse-skip-blocks)
 // stays as recorded above.
+// ROUND 770 (redo lane), best unchanged at 82.73% / 419 insns / 1676 bytes / 515 differing lines (retail 424 / 1696); re-measured from the un-parked body first.
+// TWO NEW MEASUREMENTS, both from round 674/720/756's open ends, neither a find:
+//  (a) backStride (round 720's 's16 backStride = -rowStride;' with '(pDest + backStride)[k]') COMBINED
+//      with the PLAIN body (round 674's shape: no 'u32 bitsW', every test on the u16 'word') under the
+//      unit preset: 74.27% / 398 insns / 1592 bytes / 525 lines. What it proves: the negated stride alone
+//      mints ALL FOUR row pointers with no mode split at all (preheader 'addu $8,$6,$15' below /
+//      'sll $2,$10,16 / sra $2,15 / addu $13,$6,$2' above / 'addu $14,$6,4' cur+4, tail advancing
+//      all four), so round 740's reading that the mode split buys the four-pointer shape is wrong - the
+//      plus-form giv does. The plain body loses only the recomputation (cse merges the two groups' tests
+//      back into one pseudo) and that is where the 8 points go.
+//  (b) the same body under -fno-cse-skip-blocks, measured through a patched try_flags (--opt cannot pass
+//      the two-token flag and maspsx rejects it, so the probe used a /tmp copy that keeps the opt string
+//      unsplit and strips -fno-* from the maspsx command line): 83.20%. That is the first measurement of
+//      the flag WITH the negated stride, i.e. round 674's named NEXT, and it CLOSES it: the flag restores
+//      the 91-andi recomputation but the pointers still do not land in retail's t1..t5, so the flag is
+//      necessary and not sufficient (round 698's conclusion holds with the giv now present).
+// The park below (mode split + inline '(pDest - rowStride)') still beats both shippable bodies at 82.73,
+// and no untried axis is left in the notes: giv geometry (pAbove pointer, backStride, per-iteration
+// re-form, four pointers as source variables), the mode split and its per-group variants, barriers,
+// declaration order, count++ placement, u32-load-then-truncate, and the flag matrix are all measured.
+// The 5-insn gap and the register set are downstream of retail having no zero-extension in the loop at
+// all (its source had no copy) while cse then needs the copy to recompute: a c-range-split preset is the
+// only remaining route and (b) shows even that stops ~17 points short.
 /*
 void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int plane) {
     u16* pGlyph;
@@ -2085,6 +2108,8 @@ void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int
     }
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034FFC);
+
+
 
 
 
