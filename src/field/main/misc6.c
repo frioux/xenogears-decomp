@@ -406,6 +406,7 @@ extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
 // - byte-identical (82.51 / 656 / 164), the reload pseudo still coalesces with the argument. The lever is the one below
 // (v0/a0 coalescing of a post-call reload with its own call argument), and three rounds of shapes have not moved it.
 // Round 731: re-measured unchanged at 82.51% / 656 bytes / 164 insns (retail 664 / 166; .s 167 lines), 177 differing lines. One new reading of the mirror from this dump: retail's post-call block allocates the &normals[0] address pseudo (`addiu a0,sp,24`) to $a0 and the pActor reload to $a1 even though the reload is born FIRST in RTL, so the pair is not birth order in that block; lever a-mirrored-caller-saved-pair-inside-one-block-is-local-allocs-qty-order applies and says the handle is the loser's live range, which three rounds have already overshot. No new shapes tried: rounds 653/662/682/702/711 measured eleven.
+// Round 756 redo lane: re-measured live at 82.51% / 656 bytes / 164 insns (retail 664 / 166), unchanged. twin_for.py finds no twin for this stub. m2c_draft.sh independently produces the same structure but with THREE &g_FieldActors[g_FieldCurActorIndex] base forms and retail's t0/t1/t2 store order - the shape rounds 662 and 702 already measured at 81.43-81.76 (668 bytes / 167 insns, one over retail), so the 8 missing bytes are not a missing base form. atfree.py reports every symbol access in this stub is the reachable lw $d,%lo(sym)($d) form (0 of 2 stubs unmatchable), so this is not the $at / assembler-expansion wall. No new shapes measured this round: the residual is still the a0/a1 mirror plus the jal-delay-slot fill, and eleven shapes are on record above.
 /*
 void func_8009E574(s32 nX, s32 nY) {
     VECTOR normals[4];
@@ -467,6 +468,8 @@ void func_8009E574(s32 nX, s32 nY) {
     pActor->scriptFlags.flags = (pActor->scriptFlags.flags & ~0x40000) | 0x400000;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009E574);
+
+
 
 
 
