@@ -264,9 +264,15 @@ def park_table():
                     mm = trail.search(text[:a], max(0, a - 3000))
                     region = text[(mm.start() if mm else a):b]
                     break
-                # the headline figure: after PARKED/Best/Attempt, else the first percentage written
-                # (a max over all of them picks up "100.00% under another preset" asides)
-                pm = (re.search(r"(?:PARKED|BEST|Best|best|Attempt)[^0-9%]{0,15}(\d{1,3}(?:\.\d+)?)%", region)
+                # The current figure. A note an audit lane has been through carries the truth as a
+                # machine-readable line (`PARK_LIVE: 76.28%`), because prose guesses fail: round 776
+                # audited 39 parks and six notes' first PARKED/BEST line is superseded by a later round
+                # (worst case 28 points low) while a "last percentage wins" rule is 4/10 wrong on the
+                # same set (notes end with rejected variants). Without the marker, fall back to the
+                # headline after PARKED/Best/Attempt, else the first percentage written (a max over all
+                # of them picks up "100.00% under another preset" asides).
+                pm = (re.search(r"PARK_LIVE:\s*(\d{1,3}(?:\.\d+)?)%", region)
+                      or re.search(r"(?:PARKED|BEST|Best|best|Attempt)[^0-9%]{0,15}(\d{1,3}(?:\.\d+)?)%", region)
                       or re.search(r"(\d{1,3}\.\d+)%", region) or re.search(r"(\d{1,3})%", region))
                 pct = float(pm.group(1)) if pm and float(pm.group(1)) <= 100 else None
                 table[(unit, name)] = (pct, " ".join(region.split())[:2000])
