@@ -899,7 +899,6 @@ extern s32 g_WorldMapScrollZWords[] __asm__("g_WorldMapScrollZ");
 // which in turn needs the misc8_c.c split recorded above. Not reachable from this unit's C.
 // The best body below is parked as a LEAD: case 5's 'scroll = *pScrollZ;' before the cameraHeight store
 // is what fills that arm's nop, and it is not how a programmer writes '*pScrollZ -= 0x100'.
-/*
 s32 func_80083A00(s32 arg0) {
     u8 *pScratch = (u8 *)PSX_SCRATCH;
     WorldMapActor *pActor = &g_WorldMapSlots[arg0];
@@ -916,8 +915,8 @@ s32 func_80083A00(s32 arg0) {
         pActor->state = 1;
         pActor->command = 0;
         pActor->redStep = 0x960000;
-        do { } while (0);
         g_WorldMapCameraRot = -0x20;
+        do { } while (0);
         *(volatile s16 *)&g_WorldMapViewRotationY = 0x400;
         *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
         pActor->red = -0x20000;
@@ -936,8 +935,8 @@ s32 func_80083A00(s32 arg0) {
         pActor->state = 2;
         pActor->command = 0;
         pActor->redStep = 0x180000;
-        do { } while (0);
         g_WorldMapCameraRot = 0x40;
+        do { } while (0);
         *(volatile s16 *)&g_WorldMapViewRotationY = 0x1A0;
         *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
         pActor->red = 0x40000;
@@ -960,8 +959,8 @@ s32 func_80083A00(s32 arg0) {
         pActor->state = 3;
         pActor->command = 0;
         pActor->redStep = 0x120000;
-        do { } while (0);
         g_WorldMapCameraRot = -0x2A0;
+        do { } while (0);
         *(volatile s16 *)&g_WorldMapViewRotationY = 0x6A0;
         *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
         pActor->red = -0x2A0000;
@@ -986,8 +985,8 @@ s32 func_80083A00(s32 arg0) {
         pActor->state = 4;
         pActor->command = 0;
         pActor->redStep = 0x180000;
-        do { } while (0);
         g_WorldMapCameraRot = -0x10;
+        do { } while (0);
         *(volatile s16 *)&g_WorldMapViewRotationY = 0xA50;
         *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
         pActor->red = -0x10000;
@@ -1018,8 +1017,8 @@ s32 func_80083A00(s32 arg0) {
         pActor->state = 5;
         pActor->command = 0;
         pActor->redStep = 0x260000;
-        do { } while (0);
         g_WorldMapCameraRot = -0x100;
+        do { } while (0);
         *(volatile s16 *)&g_WorldMapViewRotationY = 0x670;
         *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
         pActor->red = -0x100000;
@@ -1032,6 +1031,7 @@ s32 func_80083A00(s32 arg0) {
         pScrollZ = g_WorldMapScrollZWords;
         pActor->blue = angleZ << 12;
         pActor->dirZ = angleZ << 12;
+        do { } while (0);
         g_WorldMapCameraTargetY = -0x110000;
         g_WorldMapScrollTargetY = -0x110000;
         pActor->y = -0x110000;
@@ -1046,8 +1046,8 @@ s32 func_80083A00(s32 arg0) {
         pActor->state = 6;
         pActor->command = 0;
         pActor->redStep = 0x620000;
-        do { } while (0);
         g_WorldMapCameraRot = -0x80;
+        do { } while (0);
         *(volatile s16 *)&g_WorldMapViewRotationY = 0xA70;
         *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
         pActor->red = -0x80000;
@@ -1060,6 +1060,7 @@ s32 func_80083A00(s32 arg0) {
         pScrollZ = g_WorldMapScrollZWords;
         pActor->blue = angleZ << 12;
         pActor->dirZ = angleZ << 12;
+        do { } while (0);
         g_WorldMapCameraTargetY = -0x120000;
         g_WorldMapScrollTargetY = -0x120000;
         pActor->y = -0x120000;
@@ -1101,8 +1102,7 @@ s32 func_80083A00(s32 arg0) {
     D_8009BD42 += shake;
     D_8009BD4A += *(u16 *)(pScratch + 0xA2);
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_80083A00);
+}
 
 
 
