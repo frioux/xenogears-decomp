@@ -31,8 +31,17 @@
 // position form).
 #define WORLD_MAP_CAMERA_HEIGHT_BASE 0x200000
 
+// the offset a standing actor's y sits above the tile-plane height sampled under it
+// (WorldMapUpdateActorTerrainHeight; misc12.c adds the same value to the player's and the
+// camera path's height)
+#define WORLD_MAP_TERRAIN_HEIGHT_OFFSET 0x18000
+
 // the archive directory this overlay's files are read through
 #define WORLD_MAP_ARCHIVE_DIRECTORY_INDEX 0x24
+
+// ArchiveDataSync reports the reads still queued (libarchive.c); both mode initialisers spin
+// while at least this many are pending (same define as misc3.c and misc6.c)
+#define WORLD_MAP_ARCHIVE_PENDING_BUSY 3
 
 // the grid angle advances by this step every rendered frame (same define as misc1.c)
 #define WORLD_MAP_GRID_ANGLE_STEP 64
@@ -65,6 +74,18 @@
 #define WORLD_MAP_SPRITE_GROUP11 11
 #define WORLD_MAP_SPRITE_GROUP12 12
 #define WORLD_MAP_ACTOR_TIMER_FRAMES 96
+
+// the sprite group 9 handler lifts the group by this much every frame while its timer runs
+#define WORLD_MAP_SPRITE_GROUP9_LIFT_STEP 0x20000
+
+// the motion script func_80079778 runs: it slides z and the scroll accumulator by
+// WORLD_MAP_SLOT_SCROLL_Z_STEP every frame, grows the velocity it integrates by
+// WORLD_MAP_SLOT_VELOCITY_STEP, and leaves its rise/fall phase while y is under
+// WORLD_MAP_SLOT_LANDING_Y and its travel phase once z passes WORLD_MAP_SLOT_TRAVEL_END_Z.
+#define WORLD_MAP_SLOT_SCROLL_Z_STEP (-0x8000)
+#define WORLD_MAP_SLOT_VELOCITY_STEP 0x100
+#define WORLD_MAP_SLOT_LANDING_Y (-0x18000)
+#define WORLD_MAP_SLOT_TRAVEL_END_Z 0x1580000
 
 // The states every slot handler in this unit hands back as the slot's next state;
 // WorldMapUpdateSlots (misc15.c) stores it and runs the update handler every frame while it
@@ -806,7 +827,7 @@ void WorldMapInitializeModeWithTerrainActors(void) {
     DrawSync(0);
     WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP,
                            WORLD_MAP_TPAGE_ABR_HALF_FRONT);
-    while (ArchiveDataSync() >= 3) {
+    while (ArchiveDataSync() >= WORLD_MAP_ARCHIVE_PENDING_BUSY) {
     }
     WorldMapDecompressMapData();
     WorldMapAllocSlotPool();
@@ -890,15 +911,15 @@ s32 WorldMapInitActorSlotTimer40(s32 index) {
     g_WorldMapRotationMatrixValid = 0;
     p = p + index;
     scroll = -0xC0;
-    p->state = 0x10;
+    p->state = 16;
     p->unk58 = 0;
-    // the do/while blocks decide the store order and where the 0x40 lands
+    // the do/while blocks decide the store order and where the 64 lands
     do {
         p->unk54 = 0;
         p->unk50 = 0;
         g_WorldMapCameraRot = scroll;
         do { g_WorldMapViewRotationY = 0x680; } while (0);
-        timer = 0x40;
+        timer = 64;
         g_WorldMapViewRotationZ = 0;
     } while (0);
     p->stateTimer = timer;
@@ -1234,7 +1255,7 @@ s32 WorldMapUpdateActorTerrainHeight(s32 index) {
         g_WorldMapGroups->entry16.hidden = 1;
     }
     WorldMapWrapPosition(&p->x);
-    p->y = func_80093A5C(p->x, p->z) + 0x18000;
+    p->y = func_80093A5C(p->x, p->z) + WORLD_MAP_TERRAIN_HEIGHT_OFFSET;
     g_WorldMapGroups->entry16.pos.x = p->x >> 12;
     g_WorldMapGroups->entry16.pos.y = p->y >> 12;
     g_WorldMapGroups->entry16.pos.z = p->z >> 12;
@@ -1295,9 +1316,9 @@ s32 func_80079778(s32 index) {
         pVec->vz = p->z >> 12;
         WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP11, pVec, 0);
         p->y += 0x4000;
-        p->z += -0x8000;
-        g_WorldMapScrollZ[0] += -0x8000;
-        if (p->y < -0x18000) {
+        p->z += WORLD_MAP_SLOT_SCROLL_Z_STEP;
+        g_WorldMapScrollZ[0] += WORLD_MAP_SLOT_SCROLL_Z_STEP;
+        if (p->y < WORLD_MAP_SLOT_LANDING_Y) {
             break;
         }
         p->dirY = -0x4000;
@@ -1321,10 +1342,10 @@ s32 func_80079778(s32 index) {
         pEntries[0].rot.vx += 4;
         pEntries[0].rot.vz += 2;
         p->y += p->dirY;
-        p->dirY += 0x100;
-        p->z += -0x8000;
-        g_WorldMapScrollZ[0] += -0x8000;
-        if (p->y < -0x18000) {
+        p->dirY += WORLD_MAP_SLOT_VELOCITY_STEP;
+        p->z += WORLD_MAP_SLOT_SCROLL_Z_STEP;
+        g_WorldMapScrollZ[0] += WORLD_MAP_SLOT_SCROLL_Z_STEP;
+        if (p->y < WORLD_MAP_SLOT_LANDING_Y) {
             break;
         }
         p->dirZ = -0x8000;
@@ -1344,8 +1365,8 @@ s32 func_80079778(s32 index) {
         pEntries[0].rot.vz -= 1;
         p->z += p->dirZ;
         g_WorldMapScrollZ[0] += p->dirZ;
-        p->dirZ += 0x100;
-        if (p->z > 0x1580000) {
+        p->dirZ += WORLD_MAP_SLOT_VELOCITY_STEP;
+        if (p->z > WORLD_MAP_SLOT_TRAVEL_END_Z) {
             break;
         }
         p->stateTimer = 8;
@@ -1359,7 +1380,7 @@ s32 func_80079778(s32 index) {
         pEntries[0].rot.vz -= 1;
         p->z += p->dirZ;
         g_WorldMapScrollZ[0] += p->dirZ;
-        p->dirZ += 0x100;
+        p->dirZ += WORLD_MAP_SLOT_VELOCITY_STEP;
         p->stateTimer = p->stateTimer - 1;
         if ((s16)p->stateTimer > 0) {
             break;
@@ -1553,7 +1574,7 @@ s32 WorldMapUpdateSpriteGroup9Position(s32 index) {
     timer--;
     p->stateTimer = timer;
     if (timer > 0) {
-        p->z += 0x20000;
+        p->z += WORLD_MAP_SPRITE_GROUP9_LIFT_STEP;
         WORLD_MAP_TILE_POS->vx = p->x >> 12;
         WORLD_MAP_TILE_POS->vy = p->y >> 12;
         WORLD_MAP_TILE_POS->vz = p->z >> 12;
@@ -1623,7 +1644,7 @@ void WorldMapInitializeModeWithScaledGroups(void) {
     DrawSync(0);
     WorldMapDrawFadeFrames(WORLD_MAP_INIT_FADE_FRAMES, 0, WORLD_MAP_INIT_FADE_COLOR_STEP,
                            WORLD_MAP_TPAGE_ABR_HALF_FRONT);
-    while (ArchiveDataSync() >= 3) {
+    while (ArchiveDataSync() >= WORLD_MAP_ARCHIVE_PENDING_BUSY) {
     }
     WorldMapDecompressMapData();
     WorldMapAllocSlotPool();
