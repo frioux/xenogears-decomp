@@ -913,6 +913,11 @@ void BattleUploadAndFreeImageResources(void) {
 // products are the *un-reduced* form, so any spelling that stops loop.c combining them (without either
 // hoisting them out of the k loop or bringing back -fno-strength-reduce, both measured dead in the twin)
 // should also hand texX/texY/texZ their registers.
+// ROUND 772 (redo lane, this tree): NEW best base, measured LIVE. 71.27% / 2272 bytes / 568 of retail's 569 insns / FRAME 0x130 == retail / 801 differing lines, against the previous best 71.57 / 2268 / 567 / 0x130 / 802. objdiff reads 0.3 lower on register renames only; judge by size and structure. TWO structural facts found this round, both from retail's tail at 0x7860, and both now in the body:
+// (1) the 0x18 slot is a SImode COPY OF THE PARAMETER: retail writes it with a WORD copy at entry (lw 0x14C(sp) / sw 0x18(sp)) and reads it back NARROW TWICE (lhu 0x18 for the u16 field store, lw 0x18 + sll16 + sra16 for the signed compare and the HeapAlloc size). That is lever round 489 spill-a-word-store-read-back-with-lhu-is-one-spilled-si-pseudo, the spelling this park note had carried as UNTESTED since round 723. Declaring 's32 sections;' + 'sections = numSections;' as the FIRST statement and using 'sections' for the field store makes the tail's third test and the alloc size land exactly as retail's. Measured derivations of it, all byte-identical or worse: 'u32 sections;' BYTE-IDENTICAL to s32 (71.27 / 2272 / 568), so the store's reload width is not the local's signedness.
+// (2) the tail's pSections store belongs OUTSIDE the second test: retail has 'blez v0,.L800A7914' with 'sw a0,0x18(t6)' in the DELAY SLOT, i.e. the source stores pEntry->pSections = pSection right after the NULL check and then tests the field again. Moving the store out of the second if (it was inside) plus a do-while clear loop (retail's clear loop is a bottom-tested do-while: its guard 'lh v0,0xA' appears once at the top and once at the bottom) removed a DUPLICATED top test the old body had (569 -> the old for-loop spelling of the same body measured 569 / 2276 but with two top tests and the frame at 0x138).
+// REMAINING RESIDUAL, all of it one item: the store's reload width (ours 'lw t7,152(sp); sh', retail 'lhu t5,24(sp); sh') plus the register assignment it then cascades into. That is the ONLY instruction the body is short. Everything else in the tail now agrees: the bnez/NULL path, 'sh zero,10', the do-while with addiu 0x10, both 'lh v0,10' guards, the .L800A7908 pSections = NULL arm and the whole epilogue.
+// The body's slot for the copy is still 0x98, not retail's 0x18 (retail's 0x18 is the assign_parms home of the parameter, first in arg order, so retail's compiler homed numSections while ours homes only the 12 narrow params). The entry block therefore differs by that one slot and by the still-unclosed register wall the older notes describe at length (texX/texY reloaded in the preheader instead of held in s0/s2, pCur spilled around HeapAlloc/GetTPage, and the four missing segment mults). None of those were re-attacked this round. Note 's32 sections' at the top costs 8 frame bytes ONLY in the for-loop spelling; with the do-while tail the frame is retail's 0x130.
 /*
 void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
                    s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
@@ -941,9 +946,11 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
     s32 uEnd;
     s32 uRow;
     s32 nRow;
+    s32 sections;
     s32 i;
     s32 j;
     s32 k;
+    sections = numSections;
     pEntry->numVectors = *pCur++;
     pEntry->numSegments = *pCur++ << 1;
     HeapChangeCurrentUser(HEAP_USER_MASA, NULL);
@@ -1080,15 +1087,16 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
     pEntry->red1 = red1;
     pEntry->green1 = green1;
     pEntry->blue1 = blue1;
-    pEntry->numSections = numSections;
+    pEntry->numSections = sections;
     if (pEntry->numSections > 0) {
         pSection = HeapAlloc(pEntry->numSections * sizeof(Misc23PartEntry), 0);
         if (pSection == NULL) {
             pEntry->numSections = 0;
         }
+        pEntry->pSections = pSection;
         if (pEntry->numSections > 0) {
-            pEntry->pSections = pSection;
-            for (i = 0; i < pEntry->numSections; i++) {
+            i = 0;
+            do {
                 pSection[i].unk0 = 0;
                 pSection[i].unk2 = 0;
                 pSection[i].unk4 = 0;
@@ -1097,13 +1105,16 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
                 pSection[i].unkA = 0;
                 pSection[i].unkC = 0;
                 pSection[i].unkE = 0;
-            }
+                i++;
+            } while (i < pEntry->numSections);
         }
     } else {
         pEntry->pSections = NULL;
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A7064);
+
+
 
 
 
