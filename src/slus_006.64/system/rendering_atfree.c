@@ -1139,6 +1139,22 @@ s32 SpriteAnimPackageGetFrameCount(u16* pFlags) {
 // = pPrim + 1;`) - 96.28 / 840 / 75, it gives the store its OWN register ($v1) instead of collapsing to
 // the bare `sw` macro, so cdk -G0 splits every symbol address and the `$at` form is not reachable this
 // way (the round-663 verdict on the sibling stands for the 97.25 body too).
+// ROUND 752 (repair lane): THIS PARK DID NOT COMPILE. CAUSE: a stray unclosed one-iteration `do {` at the
+// head of the clip block (a block-barrier experiment left behind by round 734), so the body carried one extra
+// brace and cc1 reported 'syntax error before ;' at the END of the .i - that trailing semicolon is the NEXT
+// stub's INCLUDE_ASM, not this body. Removing the barrier also matters semantically: a `do { } while (0);`
+// there would have made the `continue` below target the one-iteration block instead of the loop, i.e. draw a
+// quad retail skips. With it gone the body re-measures 97.25% / 840 bytes / 210 insns / 72 differing lines,
+// exactly the number the note above claims, so nothing in it is stale.
+// Measured this round on the compiling body, one scored run each: the yMin/yMax `do { } while (0);` barrier
+// (the sibling func_8001F1D4's lever) -> 94.12 / 840 / 78 lines, WORSE; try_flags with plain
+// gcc-2.7.2-psx -G0 -> 92.42 against 97.25 under the unit's cdk preset, so cdk stays right and this is not a
+// mixed-unit case. The residual's CAUSE is now named: retail's loop head stores with `lui at` + `sw v0,0(at)`,
+// and $at is never an allocatable cc1 register, so that pair is an ASSEMBLER macro expansion of a bare
+// `sw v0,sym` - which only a non-cdk cc1 emits. cdk -G0 splits the address into a real register and CSEs it
+// with the load's, which is exactly the one instruction this body is short; plain 2.7.2 -G0 emits the bare
+// form but breaks the rest of the function (92.42). No C spelling bridges that; do not spend another round on
+// the loop head.
 /*
 void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
@@ -1214,7 +1230,6 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
             g_BattleSpriteQuadCorners[3].vx = edgeX;
         }
 
-        do {
         if (height > 0) {
             yMin = tileY;
             yMax = tileY + height;
@@ -1287,6 +1302,8 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE88);
+
+
 
 
 
