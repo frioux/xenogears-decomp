@@ -87,6 +87,10 @@
 #define WORLD_MAP_SLOT_LANDING_Y (-0x18000)
 #define WORLD_MAP_SLOT_TRAVEL_END_Z 0x1580000
 
+// WorldMapUpdateActorScrollAndGroupRotations slides the actor and the camera's scroll
+// accumulator back along z at half the rate the motion script's WORLD_MAP_SLOT_SCROLL_Z_STEP does
+#define WORLD_MAP_SLOT_ROTATION_Z_STEP 0x4000
+
 // The states every slot handler in this unit hands back as the slot's next state;
 // WorldMapUpdateSlots (misc15.c) stores it and runs the update handler every frame while it
 // is 1. State 3 does nothing further, which is what the no-op handlers return (same defines
@@ -727,8 +731,8 @@ s32 WorldMapUpdateActorScrollAndGroupRotations(s32 index) {
     SVECTOR *pRot;
 
     p = g_WorldMapSlots + index;
-    p->z -= 0x4000;
-    g_WorldMapScrollZ[0] -= 0x4000;
+    p->z -= WORLD_MAP_SLOT_ROTATION_Z_STEP;
+    g_WorldMapScrollZ[0] -= WORLD_MAP_SLOT_ROTATION_Z_STEP;
     WorldMapWrapPosition(&p->x);
     WORLD_MAP_WORK_POS->x = p->x >> 12;
     WORLD_MAP_WORK_POS->y = p->y >> 12;
@@ -1348,7 +1352,7 @@ s32 func_80079778(s32 index) {
         if (p->y < WORLD_MAP_SLOT_LANDING_Y) {
             break;
         }
-        p->dirZ = -0x8000;
+        p->dirZ = WORLD_MAP_SLOT_SCROLL_Z_STEP;
         p->state = p->state + 1;
         WorldMapInitSpriteGroupSprites(WORLD_MAP_SPRITE_GROUP12, pVec, 0);
         SoundPlaySoundEffectOnFreePair((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0x71);
