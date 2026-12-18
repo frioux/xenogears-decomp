@@ -1,0 +1,4 @@
+# The image only consumes requirements.txt; the repo is bind-mounted at run time.
+# Without this, every make check ships disc/ (1.3 GB) + asm/ + build/ as build context.
+*
+!requirements.txt

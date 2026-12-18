@@ -356,6 +356,15 @@ a field of a shared header. Expect to bisect by reverting one worker's file at a
 - `try_flags.sh` and `park_sweep.py` share scratch files: never two in one
   tree, and re-run a surprising `compile-failed`.
 - After editing a brief script: `node -e "new Function('args','runs',require('fs').readFileSync('tools/rounds/brief.js','utf8'))"`.
+- **Builds can degrade ~50x (round 770).** `make check` measured 14-33 min against the
+  documented ~30 s: `gears report` alone 12 min and `ninja -j6` 16 min for 1243 steps, with
+  every single step still fast (cc1 0.3 s, one maspsx 0.2 s). Cause is thousands of small
+  file ops through virtiofs while the HOST is under memory pressure (free pages near zero,
+  data volume 92% full) - not Rosetta (`colima restart --vz-rosetta` and the cc1 timing
+  ruled that out, and `docker build` context was cut to one file with a `.dockerignore`
+  because it had been shipping `disc/` + `asm/` + `build/`). Under it a lane's single
+  `check_bin.sh` gate costs ~28 min, so brief FEW lanes (3) with LONG `minutes` (60-75)
+  instead of 6x30, and expect little else from the round. Do not diagnose it again.
 - A worker's thinking level is set by a suffix on `model` (`...-background:medium`); the
   default is high. Leave it unless a tracker row gives a measured reason.
 - The permuter sweep (`tools/rounds/permute_sweep.py`) was measured dry twice; do not
