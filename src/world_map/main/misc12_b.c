@@ -340,7 +340,7 @@ s32 WorldMapUpdateSlotTurnAndPressEntry(WorldMapPlayer *pPlayer) {
 // with 0x5C as its angular velocity) toward the direction the pad asks for, tilts the pitch
 // accumulator 0x70 up/down, and rebuilds the slot's forward vector from both. The command
 // byte 0x64 is the phase: 0 seeds the ramp from the current angle, 1 runs it.
-// best: 99.56%, 1148 bytes / 287 insns = retail's exact size, frame and saved set exact.
+// best: 99.58%, 1148 bytes / 287 insns = retail's exact size, frame and saved set exact.
 // Round 476 took this from 98.71 to 99.56 with two edits, both measured:
 // - write the yaw ramp's store as 'ptr = cond ? a+b : a-b;' instead of assigning the
 //   same value to a local and then storing it (the ternary's result is what retail
@@ -349,20 +349,26 @@ s32 WorldMapUpdateSlotTurnAndPressEntry(WorldMapPlayer *pPlayer) {
 // - the clamp pair at 0x60 needs TWO locals, nLimit and nRange: retail keeps the
 //   negative limit in $v0 and the positive one in $v1, which one shared local cannot do
 //   (a single nLimit gave both the same register). That edit alone took 99.46 -> 99.56.
-// Left, and measured:
-// (1) the 'nTol = 0x1000' constant: retail emits 'li t2,4096' in the lh load-delay
-//     slot and a nop in the bgez slot, this body the reverse. Source order of the
-//     assignment does not move it (tried before and after the nDelta computation).
-// (2) ONE branch target: retail's second 'if (g_WorldMapPad1Held & 0x80)' (the clamp
-//     guard, a re-read of the global after the 0x60 store) jumps to the else-if ramp
-//     block at 0x340 when it fails; this body jumps past the ramp to 0x368. Every other
-//     instruction, both other branch targets included, is retail's. Duplicating the ramp
-//     as an 'else if (unk60 != 0)' inside the pad block does NOT get cross-jumped
-//     (295 insns / 1180 bytes / 96.78), so retail's source had one ramp block reached
-//     from both the outer and the inner test - not expressible as nested if/else.
-// A 4-minute permuter run from the 98.71 body found the ramp-store edit above; a second
-// run from this body is a fair next attempt. gcc-2.7.2-cdk drops three matched
-// neighbours and scores 93.66, so the preset is right.
+// CLOSED in round 764: the branch-target row. Retail's second 'if (g_WorldMapPad1Held &
+// 0x80)' (the clamp guard, a re-read of the global after the 0x60 store) jumps to the ramp
+// block when it fails - i.e. retail's source had ONE ramp block reached from both the
+// outer test's failure and the inner test's. The spelling that gives it is a LABEL at the
+// head of the outer 'else' block that the inner guard's 'else' jumps to ('else { goto
+// decay; }' on the clamp guard, '} else { decay: if (unk60 != 0) ... }' on the pad test):
+// every branch offset then matches and the score goes 99.56 -> 99.58. Duplicating the ramp
+// instead (nested 'else if (unk60 != 0)' inside the pad block, or two top-level pad ifs each
+// with its own ramp) is NOT cross-jumped: 295-296 insns / 1180-1184 bytes / 96.4-96.8.
+// That residual is the only one left:
+// (1) the 'nTol = 0x1000' constant: retail emits 'li t2,4096' in the lh load-delay slot
+//     and a nop in the bgez slot, this body the reverse - cc1 emits the li as the bgez
+//     delay slot in build/src/world_map/main/misc12_b.c.s, so it is a sched2 placement
+//     and not source order: unchanged by writing the assignment before the nDelta
+//     computation, after it, wrapped in a 'do { } while (0)' block, or joined to the
+//     delta's statement with a comma operator (all four compile byte-identically).
+// A 4-minute permuter run from the 98.71 body found the ramp-store edit above; a 3-minute
+// run from THIS body (1095 iterations, -j 2) found nothing (base=120 best=120), so the row
+// is parked at the last reachable shape. gcc-2.7.2-cdk drops three matched neighbours and
+// scores 93.66, so the preset is right.
 /*
 s32 func_80090FB4(WorldMapPlayer *pPlayer) {
     s16 *pRotY;
@@ -498,12 +504,17 @@ s32 func_80090FB4(WorldMapPlayer *pPlayer) {
             if (nRange < pPlayer->unk60) {
                 pPlayer->unk60 = nRange;
             }
-        }
-    } else if (pPlayer->unk60 != 0) {
-        if (pPlayer->unk60 < 0) {
-            pPlayer->unk60 += 0x1000;
         } else {
-            pPlayer->unk60 -= 0x1000;
+            goto decay;
+        }
+    } else {
+    decay:
+        if (pPlayer->unk60 != 0) {
+            if (pPlayer->unk60 < 0) {
+                pPlayer->unk60 += 0x1000;
+            } else {
+                pPlayer->unk60 -= 0x1000;
+            }
         }
     }
     pRotY = g_WorldMapViewRotationY;
@@ -529,6 +540,12 @@ s32 func_80090FB4(WorldMapPlayer *pPlayer) {
     return 0;
 }*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_80090FB4);
+
+
+
+
+
+
 
 s32 WorldMapModeInitSlotPositionAngle(s32 idx) {
     WorldMapPlayer *pPlayer;
