@@ -1296,9 +1296,16 @@ extern void SystemStringInit(void* pString, s32 vramX, s32 vramY, s32 x, s32 y, 
 // FRAME ACCOUNTING MEASURED THIS ROUND (answers round 715's open question 'which of this body's slots retail does not have'): cc1's own .frame line is vars=48, regs=10, args=32 -> 0x78; retail's object gives vars=40/0x28 -> 0x70, so the 8 surplus bytes are NOT a local slot - they are a REGISTER SPILL region. This body spills $s0 and $s1 to 0x48/0x4C (sw $17,76(sp) / sw $16,72(sp) and the two reloads at the end of that block) while retail has no such pair, i.e. one block of this body needs eleven callee-saved values and retail's body never exceeds ten. The spilled vars themselves are on retail's offsets modulo a swap: x sh 0x28 (retail 0x28), dialogIndex sw 0x38 (retail 0x30), top sh 0x38?/0x30 - see the round-706 note; anchor 0x20.
 // So the whole gap is ONE over-subscription, not a spilled local: retail's nine callee-saved registers hold eight long-lived values (textBoxIndex s1, its COPY s5, height s2, flags|lower s3, curActorIndex s4, width fp, plus x/top reloaded into s6/s7 after the two spills) and spend s0 on the box stride as scratch, re-deriving textBoxIndex*0x498 seven times; this body holds only seven long-lived values and therefore keeps the stride in a callee-saved s0 for the whole function, which is the 16-instruction / 64-byte deficit. Round 715 already measured the only source route to the eighth value (reuse the allocation loop's slot as 'slot = textBoxIndex;' -> s5, 81.12 / 1764 / 441) and it loses because the added value costs the very spill this note identifies.
 // Measured dead, do not retry: everything listed in the round-706/715 notes (alias split kept, pActorData local, per-word symbols, store-order and cast variants, presets -O3/-G0/2.6.0/cdk, permuter twice PERMUTER_NONE). No permuter run this round: 83.36 is far below the 99% gate.
-/*
+// PARKED 83.36% (round 751 repair lane): 1740 bytes / 435 insns against retail 1804 / 451, frame 0x78 against 0x70.
+// REPAIR (this round): the park did not compile at HEAD. Its body reads the box through a SECOND
+// symbol name for the same address ('extern FieldTextBox g_FieldTextBoxWords[] __asm__("g_FieldTextBoxes");',
+// which is what stops gcc CSE-ing every box access onto one base), and park.py drops every line above
+// the signature when it un-parks, so the alias extern vanished and cc1 failed with 'g_FieldTextBoxWords
+// undeclared'. The extern is now LIVE just above this note, outside the park, so park/unpark cycles keep
+// working; un-park, diff_func, re-park. Re-measured after the fix: 83.36 / 1740 / 435, i.e. the
+// round-735 number is confirmed, not stale.
 extern FieldTextBox g_FieldTextBoxWords[] __asm__("g_FieldTextBoxes");
-
+/*
 s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s32 height,
                   s32 curActorIndex, s32 actorIndex, s32 mode, u32 flags, u32 faceFlags) {
     FieldTextBoxAnchor anchor;
@@ -1421,6 +1428,8 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007F8DC);
+
+
 
 
 
