@@ -2047,11 +2047,120 @@ extern SVECTOR D_8009A340[];
 extern WorldMapTilePos D_8009B6F4[0x20];
 extern s32 g_WorldMapFadeLevel;
 
+// ROUND 757: 90.31% (1236 bytes against retail's 1248, 308 vs 310 insns) - up from 82.80, and the
+// body is now SEMANTICALLY correct where every earlier park read the wrong fields.
+// SEMANTIC FIX: the three pinned tiles read three (x,z) pairs in g_GameState, and the old park had
+// two of them one field off (it read playerMapPosX+4 = playerTileIndex and mapPosX+2 =
+// mapPosZFraction). Retail: case 0x18 = scriptPosX @0x182C / scriptPosZ @0x1830, case 0x19 =
+// mapPosX @0x184E / mapPosZ @0x1852, case 0x1A = playerMapPosX @0x1844 / playerMapPosZ @0x1846 -
+// which is also why retail forms three separate bases off g_GameState+0x1B2C (+0x182C, +0x184E,
+// +0x1844) and does UNSIGNED division by 315/341 (lhu -> multu 0xA01A01A1 / 0x80601807).
+// LEVER (new, the 82.80 -> 90.31 step): the old body kept the y value in a shared `u16 y` and stored
+// it after the switch; every arm then ended in the same /341 suffix and cross_jump merged the three
+// divisions into ONE copy (12 insns, 1176 bytes). Writing BOTH stores INSIDE each arm (retail's own
+// shape: x-div, sh x, y-div, sh y) leaves no shared suffix to merge and retail's three /341 copies
+// come out; 1236 bytes, 308 insns. Case order 0x19 / slti 0x1A / 0x18 tree and the 0xCF/0x77 vs
+// 0xD0/0x78 offsets are retail's.
+// RESIDUAL (2 insns / 12 bytes), all codegen placement, measured this round:
+// 1. retail keeps TWO tile-position pointers, t3 = D_8009B6F4 and t4 = t3+2, each +4 per iteration
+//    (two addiu in the loop tail); ours uses one WorldMapTilePos* and `->y` as displacement 2. That
+//    is retail's extra insn; no natural C spelling of a {x,y} struct gives two 2-apart bases.
+// 2. addPrim(ot, &g_WorldMapOverlayDrawTpage): retail keeps the ADDRESS in a1 and uses it for both
+//    the tag store and the OT link (`and a1,a1,a3`); ours folds the store to `lui $at; sw` and
+//    re-forms the address with a second lui/addiu. Both spellings (symbol and DR_TPAGE* local) were
+//    measured in round 374 and fold identically.
+// 3. Prologue save order is sched2 (retail s3,s2,s1,s5,s7,s4,s6,ra,s0 - neither ascending nor
+//    descending), and the loop-1 tail order (addiu s2,s2,24 / addiu s1,s1,1 around the jal) is the
+//    scheduler too; this unit runs with insn scheduling on.
+// 4. The doubled constants land in different registers (retail 0xA01A01A1 s0 / 0x80601807 t7 /
+//    0xFFFFFF t5+a3 / 0xFF000000 s2+t0; ours t7 / t6 / t4+a2 / s0+a3) - allocator, and with 9
+//    callee-saved registers live this is where the last percent will be.
+// 5. `addiu a0,s3,184` vs retail's `addiu a0,s3,%lo(D_1F8000B8)`: retail reached &rotation through
+//    the scratchpad-base symbol; links identically, ours is the cheaper form.
+/*
+void func_800740B8(void) {
+    WorldMapScratch* pScratch;
+    WorldMapTriPrim* pTri;
+    TILE* pTile;
+    SVECTOR* pVertex;
+    s32* pTarget;
+    u16* pScriptPos;
+    u16* pMapPos;
+    u16* pPlayerPos;
+    WorldMapTilePos* pPos;
+    DR_TPAGE* pDrawPage;
+    MATRIX* pGteMatrix;
+    u32 nTileFlags;
+    s32 nTransY;
+    s32 i;
+
+    pScratch = (WorldMapScratch*)0x1F800000;
+    pGteMatrix = (MATRIX*)0x1F8000F0;
+    // the scroll the camera follows is one x/y/z triple, so both ends come off one base
+    pTarget = &g_WorldMapScrollTargetX;
+    pTri = &g_WorldMapOverlayTriPrims[g_WorldMapPrimPacketIndex * 4];
+    pVertex = D_8009A340;
+    for (i = 0; i < 4; i++) {
+        pScratch->rotation.vy = 0;
+        pScratch->rotation.vx = 0;
+        pScratch->rotation.vz = g_WorldMapViewRotationY;
+        RotMatrix(&pScratch->rotation, pGteMatrix);
+        pScratch->matrixTransX = (pTarget[0] >> 12) / 315 + 0x30;
+        pScratch->matrixTransZ = g_WorldMapProjectionDistance;
+        nTransY = (pTarget[2] >> 12) / 341 + 0x78;
+        pScratch->matrixTransY = nTransY - g_WorldMapFadeLevel;
+        gte_SetRotTransMatrix_gpr(pGteMatrix);
+        gte_ldv3(pVertex, pVertex + 1, pVertex + 2);
+        gte_rtpt();
+        gte_stsxy3(&pTri->x0, &pTri->x1, &pTri->x2);
+        pVertex += 3;
+        addPrim(g_WorldMapRenderContext->pOt[0], pTri);
+        pTri++;
+    }
+
+    nTileFlags = ((u32*)g_GameState.fieldScriptMemory)[0x7F];
+    pTile = &g_WorldMapOverlayTiles[g_WorldMapPrimPacketIndex * 0x20];
+    // three tiles of the grid are pinned to a world position instead of the tile table:
+    // the script position, the position a script set, and the player's saved position.
+    pScriptPos = (u16*)&g_GameState.scriptPosX;
+    pMapPos = (u16*)&g_GameState.mapPosX;
+    pPlayerPos = (u16*)&g_GameState.playerMapPosX;
+    pPos = D_8009B6F4;
+    pDrawPage = &g_WorldMapOverlayDrawTpage;
+    addPrim(g_WorldMapRenderContext->pOt[0], pDrawPage);
+    for (i = 0; i < 0x20; i++) {
+        if (nTileFlags & 1) {
+            switch (i) {
+            case 0x18:
+                pTile->x0 = pScriptPos[0] / 315 + 0xCF;
+                pTile->y0 = pScriptPos[2] / 341 + 0x77;
+                break;
+            case 0x19:
+                pTile->x0 = pMapPos[0] / 315 + 0xCF;
+                pTile->y0 = pMapPos[2] / 341 + 0x77;
+                break;
+            case 0x1A:
+                pTile->x0 = pPlayerPos[0] / 315 + 0xCF;
+                pTile->y0 = pPlayerPos[1] / 341 + 0x77;
+                break;
+            default:
+                pTile->x0 = pPos->x + 0xD0;
+                pTile->y0 = pPos->y + 0x78;
+                break;
+            }
+            addPrim(g_WorldMapRenderContext->pOt[0], pTile);
+        }
+        nTileFlags >>= 1;
+        pTile++;
+        pPos++;
+    }
+    addPrim(g_WorldMapRenderContext->pOt[0], &g_WorldMapOverlayQuads[g_WorldMapPrimPacketIndex]);
+}*/
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800740B8);
-// ROUND 374: re-measured 82.80%, 1176 bytes against retail's 1248 (the note below says
-// 1240; the stub is 312 instructions, so retail is 1248).
-/* best: 82.80% (1176 bytes vs retail's 1240 - the body is 18 insns SHORT). Every decoded
-   fact below is confirmed against the .s; the two things left are both codegen-level.
+
+/* DECODE NOTE (round 374). Its 82.80% / 1176-byte best is superseded: the round-757 note above
+   reads retail's real g_GameState fields and scores 90.31% / 1236 bytes. Every fact below is
+   confirmed against the .s.
 
    What the function is: per frame it builds the map's GTE matrix in the scratchpad (rotY
    from g_WorldMapViewRotationY -> RotMatrix at 0x1F8000F0, then the three translation
@@ -2084,86 +2193,7 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800740B8);
    position table pointer (4) while retail keeps TWO position pointers 2 bytes apart;
    that one is cosmetic now that pPos is a pointer local.
 */
-/*
-void func_800740B8(void) {
-    WorldMapScratch* pScratch;
-    WorldMapTriPrim* pTri;
-    TILE* pTile;
-    SVECTOR* pVertex;
-    s32* pTarget;
-    u16* pPoint18;
-    u16* pPoint19;
-    u16* pPoint1A;
-    WorldMapTilePos* pPos;
-    DR_TPAGE* pDrawPage;
-    MATRIX* pGteMatrix;
-    u32 nTileFlags;
-    s32 nTransY;
-    u16 y;
-    s32 i;
 
-    pScratch = (WorldMapScratch*)0x1F800000;
-    pGteMatrix = (MATRIX*)0x1F8000F0;
-    // the scroll the camera follows is one x/y/z triple, so both ends come off one base
-    pTarget = &g_WorldMapScrollTargetX;
-    pTri = &g_WorldMapOverlayTriPrims[g_WorldMapPrimPacketIndex * 4];
-    pVertex = D_8009A340;
-    for (i = 0; i < 4; i++) {
-        pScratch->rotation.vy = 0;
-        pScratch->rotation.vx = 0;
-        pScratch->rotation.vz = g_WorldMapViewRotationY;
-        RotMatrix(&pScratch->rotation, pGteMatrix);
-        pScratch->matrixTransX = (pTarget[0] >> 12) / 315 + 0x30;
-        pScratch->matrixTransZ = g_WorldMapProjectionDistance;
-        nTransY = (pTarget[2] >> 12) / 341;
-        pScratch->matrixTransY = nTransY + 0x78 - g_WorldMapFadeLevel;
-        gte_SetRotTransMatrix_gpr(pGteMatrix);
-        gte_ldv3(pVertex, pVertex + 1, pVertex + 2);
-        gte_rtpt();
-        gte_stsxy3(&pTri->x0, &pTri->x1, &pTri->x2);
-        pVertex += 3;
-        addPrim(g_WorldMapRenderContext->pOt[0], pTri);
-        pTri++;
-    }
-
-    nTileFlags = ((u32*)g_GameState.fieldScriptMemory)[0x7F];
-    pTile = &g_WorldMapOverlayTiles[g_WorldMapPrimPacketIndex * 0x20];
-    // the three tiles the map script marks are replaced by script-set positions
-    pPoint18 = (u16*)&g_GameState.scriptPosX;
-    pPoint19 = &g_GameState.mapPosX;
-    pPoint1A = (u16*)&g_GameState.playerMapPosX;
-    pPos = D_8009B6F4;
-    pDrawPage = &g_WorldMapOverlayDrawTpage;
-    addPrim(g_WorldMapRenderContext->pOt[0], pDrawPage);
-    for (i = 0; i < 0x20; i++) {
-        if (nTileFlags & 1) {
-            switch (i) {
-            case 0x18:
-                pTile->x0 = pPoint18[0] / 315 + 0xCF;
-                y = pPoint18[2] / 341 + 0x77;
-                break;
-            case 0x19:
-                pTile->x0 = pPoint19[0] / 315 + 0xCF;
-                y = pPoint19[2] / 341 + 0x77;
-                break;
-            case 0x1A:
-                pTile->x0 = pPoint1A[0] / 315 + 0xCF;
-                y = pPoint1A[1] / 341 + 0x77;
-                break;
-            default:
-                pTile->x0 = pPos->x + 0xD0;
-                y = pPos->y + 0x78;
-                break;
-            }
-            pTile->y0 = y;
-            addPrim(g_WorldMapRenderContext->pOt[0], pTile);
-        }
-        nTileFlags >>= 1;
-        pTile++;
-        pPos++;
-    }
-    addPrim(g_WorldMapRenderContext->pOt[0], &g_WorldMapOverlayQuads[g_WorldMapPrimPacketIndex]);
-}*/
 
 extern void* g_WorldMapSlotPositions;
 extern void* g_WorldMapSlotPrims;
