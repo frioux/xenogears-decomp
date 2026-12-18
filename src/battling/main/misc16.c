@@ -5,6 +5,11 @@
 #include "psyq/inline_c.h"
 #include "system/memory.h"
 
+// Half of the 4096-step angle space; the effect work's view rotation is flipped with it.
+#define BATTLE_ANGLE_HALF_TURN 0x800 // same define as battle/misc3.c and battle/misc17.c; battle actor.h is not includable here
+// Palette entries g_BattleEffectClut holds.
+#define BATTLE_EFFECT_CLUT_ENTRY_COUNT 0x100
+
 typedef struct Misc16Work Misc16Work;
 
 struct Misc16Work {
@@ -223,7 +228,7 @@ Misc16Work* BattleEffectCreateWorkKind(s32 arg0, s32 arg1) {
     pWork->kindIndex = arg0;
     pWork->pHalveEntryCountIfBelow = g_BattleEffectHalveEntryCountFn;
     pWork->unk64 = 0;
-    pWork->entryLife = 0x64;
+    pWork->entryLife = 100;
     pWork->r = 0xFF;
     pWork->g = 0xFF;
     pWork->b = 0xFF;
@@ -522,7 +527,7 @@ void BattleEffectCreateWork(void) {
     pWork->depthRange = pWork->angleRange = 0x60;
     pWork->depthBase = initValue;
     pWork->unk68 = 0;
-    pWork->entryLife = 0x20;
+    pWork->entryLife = 32;
     g_BattleEffectWork = (s32)pWork;
 }
 void BattleEffectSetSpawnTimer(s32 arg0) {
@@ -535,7 +540,7 @@ void BattleEffectUpdate(u8* pArg0, u8* pArg1, MATRIX* pMat, Misc16Vec* pVec) {
     Misc16Work* pWork;
 
     pWork = (Misc16Work*)g_BattleEffectWork;
-    if (g_BattleEffectSpawnTimer >= 0x10) {
+    if (g_BattleEffectSpawnTimer >= 16) {
         BattleEffectCopyObjectMatrix((Misc16Object*)pArg1, 0x27, &matWork);
         MatrixNormal(&matWork, &matZero);
         matZero.t[2] = 0;
@@ -549,7 +554,7 @@ void BattleEffectUpdate(u8* pArg0, u8* pArg1, MATRIX* pMat, Misc16Vec* pVec) {
         pWork->extraRotZ = 0;
         pWork->rotX = 0;
         pWork->rotY = 0;
-        pWork->rotZ = 0x800;
+        pWork->rotZ = BATTLE_ANGLE_HALF_TURN;
         func_8008D680(pWork, &matZero, g_BattleEffectSpawnTimer >> 4);
         g_BattleEffectSpawnTimer -= 4;
     }
@@ -610,7 +615,7 @@ void BattleEffectInitResources(void) {
     for (i = 0; i < 0x1500; i++) {
         ((u8*)g_BattleEffectImage)[i] = 0;
     }
-    for (i = 0; i < 0x100; i++) {
+    for (i = 0; i < BATTLE_EFFECT_CLUT_ENTRY_COUNT; i++) {
         g_BattleEffectClut[i] |= 0x8000;
     }
     rect.x = 0;
