@@ -507,6 +507,21 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001D53C);
 //     what is wanted is an address-taken parameter that gcc does not also cache in a register.
 //   The 87.97 body is parked rather than the 80.41 probe because a dead if(0) is a measurement, not
 //   source; reproduce the probe from the eight (void)& lines above, it is two minutes of work.
+// Round 766: the address-taken parameter REALLY USED through its pointer is measured, and it is
+//   NOT the answer. 'SpriteAnimPackage** ppPackage = &pAnimPackage;' with all four read sites
+//   written '(*ppPackage)->field' (pFrames, pPalette, clut.x/.y in the palette block, the
+//   func_8001D53C argument) plus the seven (void)& scalars gives retail's frame EXACTLY -
+//   0x78 / vars 56 / args 24 / regs 10, 1632 bytes, 408 insns, i.e. retail's own numbers - at
+//   79.83 percent, 354 differing lines. cc1 still keeps the incoming copy: it emits the home store
+//   ('sw $6,128(sp)') but the entry block and the palette block read 'lw $2,0($6)' / 'lhu $2,8($6)'
+//   through a2 instead of reloading the slot, so the per-block reload shape of retail is not
+//   reachable this way either; only 'volatile' reloads from the slot and it reloads PER USE
+//   (77.87, round 537). Dropping the pCurPackage split from that same body: 78.92 / 1660 bytes /
+//   415 insns / vars 64, so the split still pays. Do not re-run the pp probe.
+//   Consequence for the next agent: this park (1628 bytes, 407 insns) can never link whatever its
+//   percentage, while the eight-addressable body is byte- and insn-EXACT (1632 / 408) and only
+//   differs in which register the reads use. If the object shape matters more than the objdiff
+//   number, that body is the one to build on (reproduce it from the eight (void)& lines above).
 /*
 void func_8001DAE8(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage* pAnimPackage) {
     SpriteFrameData* pFrameData;
