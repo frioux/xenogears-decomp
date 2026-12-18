@@ -756,6 +756,15 @@ gp loads; that reorder is what puts pPrim in s1 instead of s3.
 // interleaved subu/sh pair with it.
 // Closed before this round: statement and declaration order, do-while barriers at both sites,
 // use-site field read, s32 xOffset, tail pointer, nTPageSize, presets 2.7.2 / 2.6.0 / cdk.
+// Round 759: re-measured unchanged at 95.17% / 460 bytes / 115 insns = retail's exact size, 52 differing lines.
+// New shape measured and reverted: the pTile copy moved above the divide (pTile = pPrim right before
+// nHalf = nWidth / 2, x0 read through pPrim) is BYTE-IDENTICAL to the parked body, which proves the
+// 'move a1,s3' position is regmove's copy placement inside the do-block, not sched1 copy sinking -
+// no source position for the copy can move it. The round-744 read stands: pPrim (7 emitted mentions,
+// -dg 8 refs / 52 insns) needs to fall to 6 refs or past 65 insns to drop under pSpriteData (0.370);
+// the only removable mention is the y0 load (retail reads lhu v1,10(a1) through the copy, ours
+// lhu v1,10(s2) because regmove retargets a load whose copy has no earlier use), i.e. the pair is a
+// fixed point: the copy cannot come earlier until the pair flips, and the pair cannot flip until it does.
 /*
 void func_80025544(WorkListEntry* pTask) {
     SpriteData* pSpriteData;
@@ -838,6 +847,8 @@ void func_80025544(WorkListEntry* pTask) {
     AddPrim(&g_GfxCurOT[nOTOffset], pPrimTPage);
 }*/
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025544);
+
+
 
 
 
