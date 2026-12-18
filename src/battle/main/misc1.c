@@ -1760,6 +1760,21 @@ void BattleRenderActorValueDigits(s32 slot) {
 // count would need a third `sw` of it, which retail does not have. Both other readings measured dead
 // (block-scope declaration, assignment next to `scale = 0x1000`, and the scale/angle use-count
 // trade) are in the notes above. PARK.
+// ROUND 750 re-measure (lane redo): un-parked and scored live on the real unit:
+//    96.74% / 1316 bytes / 329 insns against retail's 1312 / 328 (read off the diff header this
+//    round) - the round-689/727 note is CURRENT, not stale, and the whole size gap is still the one
+//    instruction: retail materialises 0xC00 ONCE (`ori s0,zero,0xC00` at 0x3D70, stored into the 9th
+//    argument slot of both func_80025FA8 calls) while this body emits `li t1,0xc00 / sw t1,32(sp)`
+//    per call, i.e. reload scratches. `grep 0xC00` in the stub .s = 1 site, in the body = 2.
+//    Lever a-stack-argument-constant-is-a-store-operand-not-an-allocno was recorded ON THIS STUB
+//    (round 643) and closes it: the store operand is a const_int with no pseudo, so no placement,
+//    type or use count can move it into a callee-saved register, and the round-660 do-while-barrier
+//    lever cannot re-rank it because there is no allocno to rank. No new spelling tried this round:
+//    rounds 442-730 already measured block scope, function scope beside `scale = 0x1000`, s16/s32/
+//    u32, volatile store, while / do-while / pre-increment, gcc 2.7.2 (89.26), cdk (88.04), -O1
+//    (80.93), -O3 (95.62) and a 3-min permuter whose only win was wrong code. STOP RULE: parked,
+//    do not re-brief this stub - the remaining 4 bytes and the three ordering rows (prologue save
+//    pair order, case 1 arg-load order, case 3 arm layout) are all no-byte residuals.
 /*
 void func_80073538(void) {
     s32 actorOff;
@@ -1834,6 +1849,8 @@ void func_80073538(void) {
     }
 }*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80073538);
+
+
 
 
 
