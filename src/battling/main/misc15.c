@@ -544,6 +544,19 @@ void BattleQueueNodePrims(ObjectNode* pNode) {
 // have 65 and why our nops sit exactly where retail has those increments. No source shape measured here
 // splits a join block, so this is the same ROTATED_ENTRY / latch-copy class the neighbour park recorded
 // (round 398). Second-order: retail stores at -8/-4(a1) on a pre-incremented pointer, we store at 0/4.
+// Round 761 (this lane) attacked the duplicated latch directly; both shapes are worse, so the latch copy
+// really is out of C's reach and this park is the ceiling:
+//  - per-arm tail with DIFFERENT increment orders (replace the shared tail with pDst++; n--; pSrc++; in
+//    the nonzero arm and n--; pSrc++; pDst++; in the zero arm): the incs are independent, so gcc
+//    reorders them identically and threads the nonzero arm's tail into the zero arm's loop test
+//    (j into that test, one shared exit): 79.44% / 276 bytes / 67 insns.
+//  - retail's PRE-INCREMENTED STORE is reachable: `pDst++; pDst[-1].vx = ...; pDst[-1].vz = ...;` gives
+//    exactly retail's sh -8(a1) / sh -4(a1) (reorg then leaves the addiu a1,8 after the mflo instead of
+//    before the store), but the arm still threads into the zero arm's test: 77.05% / 280 / 68 insns.
+//    So the -8/-4 offsets and the latch copy are one mechanism, not two: they both need the nonzero arm
+//    to keep its own copy of `n--; pSrc++; pDst++; if (n) goto top;`, which gcc only emits when the two
+//    copies cannot be cross-jumped - and any spelling that differs enough to block the merge also differs
+//    in instruction count the other way.
 // Proposed name: BattleProjectVertsToShadowPlane.
 /*
 void func_8008C3A8(SVECTOR* pSrc, SVECTOR* pDst, s32 n) {
@@ -575,7 +588,8 @@ void func_8008C3A8(SVECTOR* pSrc, SVECTOR* pDst, s32 n) {
         pSrc++;
         pDst++;
     } while (n != 0);
-}*/
+}
+*/
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C3A8);
 
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C4B0);
