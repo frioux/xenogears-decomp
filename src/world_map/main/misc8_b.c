@@ -1007,7 +1007,7 @@ s32 WorldMapCheckTriangleEdgeSide(WorldMapPos *pPos, s32 yOffset, u16 setIndex, 
     ApplyMatrixLV(pLine, pNormal, pDst);
     return (pDst->vx ^ pDst->vy) >> 31;
 }
-s32 func_80085760(WorldMapPos *pPos, WorldMapPos *pRef, s32 setIndex, s32 triIndex) {
+s32 WorldMapGetTriangleClipCode(WorldMapPos *pPos, WorldMapPos *pRef, s32 setIndex, s32 triIndex) {
     WorldMapEntry *pEntry = &g_WorldMapGroups[setIndex];
     WorldMapTriangleWork *pWork = (WorldMapTriangleWork *)0x1F800000;
     WorldMapMesh *pMesh;

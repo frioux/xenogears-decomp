@@ -596,7 +596,7 @@ typedef struct {
 // within this many units of the height the step is being resolved at.
 #define WORLD_MAP_STEP_HEIGHT_TOLERANCE 11
 
-// func_80085760's clip code: inside the triangle, past edge 0/1/2, past the
+// WorldMapGetTriangleClipCode's clip code: inside the triangle, past edge 0/1/2, past the
 // corner between two of them, or outside the mesh altogether.
 #define WORLD_MAP_CLIP_INSIDE 0
 #define WORLD_MAP_CLIP_EDGE01 3
@@ -609,7 +609,7 @@ extern s32 g_WorldMapStepTriangleIndex;   // current triangle of that set
 extern s16 D_8009D718[]; // candidate triangles: a triangle index and its kind per pair
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
 extern s32 WorldMapFindSpriteSet(void* pPos, s16* pSet);
-extern s32 func_80085760(SVec* pPos, SVec* pRef, s32 setIndex, s32 triIndex);
+extern s32 WorldMapGetTriangleClipCode(SVec* pPos, SVec* pRef, s32 setIndex, s32 triIndex);
 extern s32 WorldMapCheckTriangleEdgeSide(SVec* pPos, s32 yOffset, u16 setIndex, u16 triIndex);
 
 
@@ -661,7 +661,7 @@ extern s32 WorldMapCheckTriangleEdgeSide(SVec* pPos, s32 yOffset, u16 setIndex, 
 //   - mesh triangle stride 0xE: vert[3] at 0x0, the three edge neighbours at
 //     0x6/0x8/0xA (-1 = none), a u16 at 0xC compared against 0 and 1.
 //     Neighbour[0] pairs with 0x1F800030, [1] with 0x40, [2] with 0x50.
-//   - func_80085760's clip code: 0 inside, 1/2/4 past an edge, 3/5/6 past a
+//   - WorldMapGetTriangleClipCode's clip code: 0 inside, 1/2/4 past an edge, 3/5/6 past a
 //     corner, 7 or more out of range. mask = which of the two neighbours exist,
 //     kindMask = which of them have the 0xC word == 0. The outer switch's table
 //     is EIGHT words wide (retail "sltiu state,8"), so state 7 is a real case
@@ -734,7 +734,7 @@ extern s32 WorldMapCheckTriangleEdgeSide(SVec* pPos, s32 yOffset, u16 setIndex, 
 //      i.e. the two lowest-priority callee-saved slots, decided by allocno number.
 //   b. pOut and {count,again} swap $s3/$s4 (retail pOut=$s3, count/again=$s4;
 //      this body pOut=$s4, count/again=$s3).
-//   c. 'state' (func_80085760's return) sits in $v1 here, retail keeps it in $s1
+//   c. 'state' (WorldMapGetTriangleClipCode's return) sits in $v1 here, retail keeps it in $s1
 //      ('addu s1,v0,zero') and this body's $s1 holds pTri; retail's pTri is $s2.
 //   d. FRAME 176 vs retail's 184: the four named slots agree and the saved set is
 //      retail's ten, so retail reaches one more 8-byte anonymous slot than this body.
@@ -847,7 +847,7 @@ extern s32 WorldMapResolveStepAgainstTerrain();
 // function. The park carried `ret = 0;` before the mode select and `s32 state = 0;`,
 // and retail has neither: its s5 (ret) is only ever WRITTEN inside the switch
 // ('li s5,1' at .L80095580, 'addu s5,zero,zero' at .L8009565C/.L80095744, 'move
-// s5,v0' after each Resolve) and its s1 (state) starts at func_80085760's return
+// s5,v0' after each Resolve) and its s1 (state) starts at WorldMapGetTriangleClipCode's return
 // ('addu s1,v0,zero', .L800957A8). Dropping both initialisers moved 72.47 -> 73.93,
 // took the frame from 0xB0 to retail's 0xB8 (the extra 8-byte anonymous slot the
 // older notes could not reach) and cut 65 differing lines. The 'ret' path that would
@@ -994,7 +994,7 @@ s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
         pTri = pMesh->tris;
         again = 1;
         do {
-            state = func_80085760(pBase, &pStep->probe, setIndex, (s16)triIndex);
+            state = WorldMapGetTriangleClipCode(pBase, &pStep->probe, setIndex, (s16)triIndex);
             switch (state) {
             case WORLD_MAP_CLIP_INSIDE:
                 ret = 1;
