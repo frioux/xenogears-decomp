@@ -1641,10 +1641,42 @@ void MenuSetCellGridPanelState(u_char mode) {
 //  scope = 87.03 / 272 / 68. So neither the rtx's base nor its scope moves the allocator: sp+40 still
 //  takes a callee-saved register, which is the whole residual (see the round-682 mechanism note).
 // ROUND 757 redo lane: un-parked, re-measured 87.03% / 272 bytes / 68 insns (retail 264 / 66); every earlier note holds, no new spelling tried (the 87.03 body is the best).
+// ROUND 770 park lane: THE 87.03 RESIDUAL IS BROKEN. 98.76% / 264 bytes / 66 insns - retail's EXACT
+// size and instruction count (was 272 / 68 for six rounds) - by ONE edit the permuter found: declare
+// `outBuf` BEFORE `inBuf` instead of after. permute.sh 3 min: PERMUTER_BETTER base=990 best=75, 1233
+// iterations, and the candidate diff was exactly that declaration swap.
+// MEASURED THIS ROUND, all XenoMenu260:
+//  - outBuf declared first: 98.76% / 264 / 66, four callee-saved (inBuf, inBuf+1, pEntry, offset) =
+//    retail's count. The &outBuf allocno is now spilled and reload rematerialises it twice per row
+//    (`addiu a0,sp,...` at the jal argument and again as the copy-back's walk) - retail's own emission.
+//    THE MECHANISM is the frame OFFSET, not the allocator's taste: the local that sits at the bottom of
+//    the local area (0x10, the virtual-stack-vars base) is rematerialised, the one at 0x28 is not. That
+//    is why six rounds of rtx-level spellings failed and a one-line declaration reorder works.
+//  - the twin's body ported (slus_006.64/system/temp3_b func_8001B970: pRow/pIn/pDst/k,
+//    `*pDst++ = outBuf[k++]`, pRow+0x14 limit) is 80.95% / 256 / 64: the `pIn[j + 1]` odd-destination
+//    spelling loses retail's separate inBuf+1 pointer (`sb v0,1(a0)` where retail copies the s2 pointer)
+//    and the dest walk repartitions the row block. Dead.
+//  - pointers declared before the two buffers (retail's frame order, different pseudo numbers) is
+//    87.03 / 272 / 68: pseudo numbering is not the knob, the frame slot is. Dead.
+//  - a `do { } while (0)` barrier around the pair loop's two stores plus one around the copy-back (the
+//    round-666 lever) is 79.36% / 272 / 68. Dead.
+// REMAINING RESIDUAL: 34 differing rows, TWO causes, both created by that same swap:
+//  (1) the frame slots are retail's mirror - outBuf sp+16 / inBuf sp+40 here, inBuf sp+16 / outBuf sp+40
+//    in retail (4 rows: the jal's `addiu a0,sp,40` against 16, and the copy-back's two addius). Reverting
+//    the declaration order restores retail's slots and the fifth save together, so the swap and the
+//    spill are ONE knob: the next lane needs a spelling whose inBuf is at 0x10, outBuf at 0x28, and whose
+//    &outBuf allocno is still left unallocated - i.e. an out buffer address rematerialised although it
+//    is not the frame base.
+//  (2) the $s0/$s1 mirror: pEntry in $s1 and offset in $s0 here, retail's pEntry $s0 / offset $s1 (the
+//    `move a1,s0` and `addu v0,s1,a0` rows). Same allocno-quotient class as the neighbour
+//    func_801CBA4C's note; untried from this body.
+// Still true from the older notes: pIn/pInOdd must stay two pointer variables (one `pIn[j + 1]` drops
+// the inBuf+1 save and the size with it), the odd read is `((u8*)&g_GameState)[offset + j + 1]` (retail's
+// `addu v0,s1,a0` / `addu v1,v0,t0` pair), and the row loop wants the goto.
 /*
 void func_801CB184(void) {
-    u8 inBuf[0x14];
     u8 outBuf[0x14];
+    u8 inBuf[0x14];
     u8* pIn;
     u8* pInOdd;
     StringEntry* pEntry;
@@ -1674,8 +1706,10 @@ void func_801CB184(void) {
             goto row;
         }
     }
-}*/
+}
+*/
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB184);
+
 
 
 
