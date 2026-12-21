@@ -2,6 +2,7 @@
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
 #include "psyq/inline_c.h"
+#include "system/temp_stack.h"
 
 // A timer work-list entry is stepped twice per frame, so an ease handed a frame
 // count runs twice that many steps.
@@ -127,6 +128,20 @@ extern BattleScaleTask *BattleGetScaleTask();
 extern void BattleStepScaleTask(BattleScaleTask *pTask);
 extern void BattleStartScreenFade(s32 frames, s32 abr, u8 r, u8 g, u8 b);
 extern void BattleSetActorRectParams(s32, s32, s32, s32, s32, s32);
+extern void* HeapAlloc(u32 allocSize, u32 allocFlags);
+extern BattleImageTask *WorkListsAddTasks(s32 allocSize, void *pData, void *pTimerCallback,
+                                          void *pDrawCallback, void *pFreeCallback);
+extern void BattleStepImageTaskValue(BattleImageTask *pArg);
+extern void BattleFreeImageTask(BattleImageTask *pTask);
+extern void BattleApplyImageTaskTint(WorkListEntry *pEntry);
+extern void BattleInitColorTintTable(void);
+// VRAM positions of the three actor-slot spawn areas.
+typedef struct {
+    s16 x;
+    s16 y;
+} BattleActorSlotPos;
+extern BattleActorSlotPos g_BattleActorSlotSpawnPos[3];
+extern RECT D_800C3C9C;
 extern void WorkListRemoveTask(void *pEntry);
 extern void TimerWorkListRemoveTask(void *pEntry);
 extern void WorkListAddTask(WorkListEntry *pData, WorkListEntry *pEntry);
@@ -1599,10 +1614,59 @@ void BattleApplyImageTaskTint(WorkListEntry *pEntry) {
 }
 
 
-// Switches the stack into its HeapAlloc block around BattleInitColorTintTable (sw $sp,0($t0),
-// then sp = the block; the old sp read back with lw $sp,0($sp)); no C statement
-// emits it.
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc26", func_800B3CD4);
-// Same alternate-stack idiom: HeapAlloc 0x1000, sp moved to the block at +0xEFC,
-// the three MoveImage calls made on it, then sp read back out of the block.
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc26", func_800B3E04);
+// Starts the image task's ease toward `end` over length frames, creating the task
+// (and the colour tint table it applies) if none is running.
+void func_800B3CD4(s32 end, s32 length, s32 blendMode, s16 r, u16 g, u16 b) {
+    BattleImageTask *pTask;
+    u8 *pBlock;
+
+    if (g_BattleImageTask == NULL) {
+        pTask = WorkListsAddTasks(sizeof(BattleImageTask), NULL, BattleStepImageTaskValue,
+                                  BattleApplyImageTaskTint, BattleFreeImageTask);
+        g_BattleImageTask = pTask;
+        pBlock = HeapAlloc(0x1000, 1);
+        SetTempStack(pBlock + 0xC00);
+        BattleInitColorTintTable();
+        ResetTempStack();
+        HeapFree(pBlock);
+        pTask->start = 0;
+        pTask->applied = 0;
+        pTask->current = 0;
+    } else {
+        pTask = g_BattleImageTask;
+        pTask->start = pTask->current;
+    }
+    pTask->end = end;
+    pTask->length = length * 2;
+    pTask->timer = length * 2;
+    pTask->r = r;
+    pTask->g = g;
+    pTask->b = b;
+    pTask->blendMode = blendMode;
+    BattleStepImageTaskValue(pTask);
+}
+// Copies the three actor-slot spawn areas of VRAM to the columns at x = 0x280,
+// 0x240 and 0x200.
+void func_800B3E04(void) {
+    u8 *pBlock;
+
+    pBlock = HeapAlloc(0x1000, 0);
+    SetTempStack(pBlock + 0xF00);
+    D_800C3C9C.x = 0x280;
+    D_800C3C9C.y = 0x100;
+    D_800C3C9C.w = 0x40;
+    D_800C3C9C.h = 0x100;
+    MoveImage(&D_800C3C9C, g_BattleActorSlotSpawnPos[0].x, g_BattleActorSlotSpawnPos[0].y);
+    D_800C3C9C.x = 0x240;
+    D_800C3C9C.y = 0x100;
+    D_800C3C9C.w = 0x40;
+    D_800C3C9C.h = 0x100;
+    MoveImage(&D_800C3C9C, g_BattleActorSlotSpawnPos[1].x, g_BattleActorSlotSpawnPos[1].y);
+    D_800C3C9C.x = 0x200;
+    D_800C3C9C.y = 0x100;
+    D_800C3C9C.w = 0x40;
+    D_800C3C9C.h = 0x100;
+    MoveImage(&D_800C3C9C, g_BattleActorSlotSpawnPos[2].x, g_BattleActorSlotSpawnPos[2].y);
+    ResetTempStack();
+    HeapFree(pBlock);
+}
