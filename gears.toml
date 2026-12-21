@@ -130,13 +130,14 @@ build_variables = {
 paths = [ "lib_gear/main/main." ]
 
 # system/rendering's original object expands small positive `li` constants with
-# addiu, not maspsx's ori, so let the assembler do the expansion.
+# addiu, not maspsx's ori, so let the assembler do the expansion. system/graphics is
+# the same: its only two `li` are GfxLoadImageAccelerated's, both addiu.
 [[build_preset]]
 name = "XenoRendering"
 build_variables = {
     maspsx_flags = "--dont-expand-li --use-comm-section --run-assembler"
 }
-paths = [ "{binary}/system/rendering.", "{binary}/system/rendering_b." ]
+paths = [ "{binary}/system/rendering.", "{binary}/system/rendering_b.", "{binary}/system/graphics." ]
 
 # The atfree run of system/rendering (func_8001E3D8 .. func_8001F1D4): four stubs
 # whose original object ends a `jal free` with the addiu in the delay slot, which
