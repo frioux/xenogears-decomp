@@ -351,6 +351,155 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7424);
 
 
 
+// The double-buffered frame block: the two buffers at g_BattleStateWork + 0xB70 and the
+// state at + 0x8000 that flips between them.
+typedef struct {
+    /* 0x00 */ DRAWENV drawEnv;
+    /* 0x5C */ DISPENV dispEnv;
+    /* 0x70 */ u_long ot[BATTLE_OT_TAG_COUNT];
+} BattleFrameBuffer; // Size: 0x4070
+typedef struct {
+    /* 0x000 */ u8 unk0[0xB70];
+    /* 0xB70 */ BattleFrameBuffer buffers[2];
+} BattleFrameBuffers;
+typedef struct {
+    /* 0x000 */ u8 unk0[0xC50];
+    /* 0xC50 */ BattleFrameBuffer *pBuffer;
+    /* 0xC54 */ u_long *pOt;
+    /* 0xC58 */ u8 unkC58[0x2C];
+    /* 0xC84 */ s32 bufferIndex;
+} BattleFrameState;
+
+// best 99.45%, 952 bytes, same size as retail. The scratchpad stack switch comes out as
+// retail's words through SetTempStack. Open: in the first buffer flip retail keeps
+// g_BattleStateWork in s0 and the +0x8000 state in s1 (this body swaps them) and copies
+// &buffers[0] into s4 before the compare.
+// Also blocking: the switch's jump table is jtbl_800709FC, carved out as plain rodata in
+// config/battle.yaml because with func_800B8098's table at +0x14 cc1's .align 3 cannot
+// place both from C (see the note there).
+// Unparking needs g_BattleStateWork's declaration (further down) above this body, and
+// system/temp_stack.h.
+/*
+void func_800B7870(void) {
+    RECT rect;
+    u8 *pStateBase;
+    BattleFrameState *pState;
+    BattleFrameState *pFrame;
+    BattleFrameState *pFade;
+    u8 *pFrameBase;
+    BattleFrameBuffer *pBuffer;
+    BattleFrameBuffer *pFirst;
+    BattleFrameBuffers *pBuffers;
+    BattleWorkBuffer *pWork;
+    u16 *pImage;
+    u16 *pPixel;
+    s32 frames;
+    s32 step;
+    s32 file;
+    s32 i;
+
+    frames = 0x56;
+    WorkListsReset();
+    step = 1;
+    file = 0;
+    pImage = HeapAlloc(0x30000, step);
+    pPixel = pImage;
+    rect.x = 0;
+    rect.y = 0;
+    rect.w = 0x140;
+    rect.h = 0xE0;
+    StoreImage(&rect, (u_long *)pImage);
+    DrawSync(file);
+    for (i = file; i != 0x14000; i++) {
+        *pPixel++ |= 0x8000;
+    }
+    rect.x = 0x2C0;
+    rect.y = 0x100;
+    rect.w = 0x140;
+    rect.h = 0xE0;
+    LoadImage(&rect, (u_long *)pImage);
+    DrawSync(0);
+    HeapFree(pImage);
+
+    pStateBase = (u8 *)g_BattleStateWork;
+    pFirst = (BattleFrameBuffer *)(pStateBase + 0xB70);
+    pState = (BattleFrameState *)(pStateBase + 0x8000);
+    pBuffer = pFirst;
+    if (pState->pBuffer == pFirst) {
+        pBuffer = (BattleFrameBuffer *)(pStateBase + 0x4BE0);
+    }
+    pState->pBuffer = pBuffer;
+    pState->pOt = pBuffer->ot;
+    ClearOTagR(pBuffer->ot, BATTLE_OT_TAG_COUNT);
+    pState->bufferIndex = 0;
+    pState->pBuffer = pFirst;
+    pBuffers = (BattleFrameBuffers *)pStateBase;
+    pBuffers->buffers[0].drawEnv.isbg = 1;
+    pBuffers->buffers[1].drawEnv.isbg = 1;
+    pBuffers->buffers[0].drawEnv.r0 = 0xFF;
+    pBuffers->buffers[1].drawEnv.r0 = 0xFF;
+    pBuffers->buffers[0].drawEnv.g0 = 0xFF;
+    pBuffers->buffers[1].drawEnv.g0 = 0xFF;
+    pBuffers->buffers[0].drawEnv.b0 = 0xFF;
+    pBuffers->buffers[1].drawEnv.b0 = 0xFF;
+    pWork = ((BattleWorkBuffer *(*)(void))BattleAllocWorkBuffer)();
+
+    while (frames != 0 || step != 5) {
+        if (frames > 0) {
+            frames--;
+        }
+        pFrameBase = (u8 *)g_BattleStateWork;
+        pFrame = (BattleFrameState *)(pFrameBase + 0x8000);
+        pBuffer = (BattleFrameBuffer *)(pFrameBase + 0xB70);
+        if (pFrame->pBuffer == pBuffer) {
+            pBuffer = (BattleFrameBuffer *)(pFrameBase + 0x4BE0);
+        }
+        pFrame->pBuffer = pBuffer;
+        pFrame->pOt = pBuffer->ot;
+        ClearOTagR(pBuffer->ot, BATTLE_OT_TAG_COUNT);
+        pFrame->bufferIndex = 1 - pFrame->bufferIndex;
+        g_BattleSavedGfxOT = pFrame->pOt;
+        if (ArchiveDataSync() == 0) {
+            switch (step) {
+            case 2:
+                step++;
+                ArchiveLoadStreamedFilePair();
+                break;
+            case 1:
+            case 3:
+            case 4:
+                func_801E5840(file);
+                file++;
+                step++;
+                break;
+            case 0:
+                break;
+            }
+        }
+        GameCheckAndHandleSoftReset();
+        SetTempStack(SCRATCH_STACK_TOP);
+        BattleUpdateEffectTable(pWork);
+        BattleDrawEffectTable(pWork);
+        ResetTempStack();
+        DrawSync(0);
+        Vsync(2);
+        pBuffers = (BattleFrameBuffers *)g_BattleStateWork;
+        pFade = (BattleFrameState *)((u8 *)pBuffers + 0x8000);
+        pBuffers->buffers[pFade->bufferIndex].drawEnv.r0 =
+            SpriteColorAddClamp(pBuffers->buffers[pFade->bufferIndex].drawEnv.r0, -0xC);
+        pBuffers->buffers[pFade->bufferIndex].drawEnv.g0 =
+            SpriteColorAddClamp(pBuffers->buffers[pFade->bufferIndex].drawEnv.g0, -0xC);
+        pBuffers->buffers[pFade->bufferIndex].drawEnv.b0 =
+            SpriteColorAddClamp(pBuffers->buffers[pFade->bufferIndex].drawEnv.b0, -0xC);
+        PutDispEnv(&pFade->pBuffer->dispEnv);
+        PutDrawEnv(&pFade->pBuffer->drawEnv);
+        DrawOTag(&pFade->pBuffer->ot[BATTLE_OT_TAG_COUNT - 1]);
+    }
+    BattleDrawSyncAndFree(pWork);
+    SetDispMask(0);
+    ArchiveCdDataSync(0);
+    func_801E5840(3);
+}*/
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7870);
 void BattleClearFlagD2FDC(void) {
     D_800D2FDC = 0;
