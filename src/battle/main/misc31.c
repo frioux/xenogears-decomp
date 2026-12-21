@@ -5,6 +5,7 @@
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
 #include "system/animation.h"
+#include "system/temp_stack.h"
 
 // The screen radius the slot projection keeps the group inside: under it the frame uses
 // the projection's own distance, over it the distance is scaled by radius / this.
@@ -462,54 +463,34 @@ void BattleSpawnActorSlot(BattleAnimWorkTask *pTask) {
         g_BattleAllActorTasksDone = 1;
     }
 }
-// PARK STACK_SWITCH - 64.32% / 76 bytes / 19 instructions against retail's 112 bytes / 28.
-// Every instruction retail has is reproduced except the heap stack switch, and the register pair and
-// frame it forces: retail saves the entry pointer in $s0/$s1 and runs the callee on the heap block
-// (addiu v0,s0,0xF00 / move t0,v0 / sw $sp,0(t0) / addiu t0,t0,-4 / move $sp,t0 ... addiu $sp,$sp,4 /
-// lw $sp,0($sp)). Without the switch gcc keeps the argument setup before the call and reuses one saved
-// register for pTask and pBlock, so the frame is 0x18 not 0x20 and $s1 is unused (2 instructions).
-// No C construct emits that group: __builtin_alloca(0x1000) gives addu $sp,$sp,-4096 plus a $fp frame
-// pointer and a char[0x1000] VLA a 4120-byte frame; neither touches a HeapAlloc'd block. All 9 stubs
-// in this repo with the same lw $sp,0($sp) are still INCLUDE_ASM.
-// measured with the typed pTask prototype and an ArchiveDataSync declaration in scope (2026 re-measure,
-// same body, same 64.32%): the park could not compile before, the externs above were void f(u8 *) and
-// ArchiveDataSync was never declared in this unit.
-/*
 void func_800BB620(BattleAnimWorkTask *pTask) {
     u8 *pBlock;
 
     if (ArchiveDataSync() == 0) {
         pBlock = HeapAlloc(0x1000, 1);
+        SetTempStack(pBlock + 0xF00);
         BattleSpawnActorSlot(pTask);
+        ResetTempStack();
         HeapFree(pBlock);
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB620);
+}
 
 void BattleAnimTaskAllocArchiveEntry(BattleAnimWorkTask *pTask) {
     func_800A9540(pTask->payload);
     g_BattleAnimTaskAllocCount++;
     TimerWorkListSetTaskCallback(pTask, func_800BB620);
 }
-// PARK STACK_SWITCH - 68.62% / 92 bytes / 23 instructions against retail's 128 bytes / 32.
-// The same residual as func_800BB620: the heap stack switch (7 instructions) plus the callee-saved
-// copy of the entry pointer it forces (2). Everything else is retail's, including the second guard
-// (lui/lbu on g_BattleAnimTaskAllocCount with its load-delay nop) and the two guards branching to one
-// shared exit label, which this && body reproduces.
-// measured with the typed pTask prototype and an ArchiveDataSync declaration in scope (2026 re-measure
-// of the same body, same 68.62%): the park could not compile before, the externs above were
-// void f(u8 *) and ArchiveDataSync was never declared in this unit.
-/*
 void func_800BB6E0(BattleAnimWorkTask *pTask) {
     u8 *pBlock;
 
     if (ArchiveDataSync() == 0 && g_BattleAnimTaskAllocCount == 0) {
         pBlock = HeapAlloc(0x1000, 1);
+        SetTempStack(pBlock + 0xF00);
         BattleAnimTaskAllocArchiveEntry(pTask);
+        ResetTempStack();
         HeapFree(pBlock);
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB6E0);
+}
 
 void BattleQueueActorSlotTask(u8 *pEntry) {
     u8 saved;

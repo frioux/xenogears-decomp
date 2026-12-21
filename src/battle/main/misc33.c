@@ -7,6 +7,9 @@
 #include "psyq/libgte.h"
 #include "field/actor.h"
 #include "psyq/libetc.h"
+#include "system/temp_stack.h"
+
+extern void BattleQueueActorCommand(u16 arg0, u16 arg1, void *arg2);
 
 // The number sprite BattleCreateNumberSpriteTask builds: how many frames it lives.
 #define BATTLE_NUMBER_SPRITE_LIFETIME 32
@@ -584,12 +587,15 @@ void BattleDestroyState(void) {
     g_BattleState = NULL;
     g_FlagTimerWorkListAdds = 0;
 }
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc33", func_800BEE2C);
-/* Not convertible: retail switches the stack pointer into the 0x1000-byte
-   HeapAlloc block for the BattleQueueActorCommand call (sw $sp,0($t0); addiu $t0,-4;
-   addu $sp,$t0, then addiu $sp,4; lw $sp,0($sp)), which the original source
-   wrote as inline asm -- the same shape as GfxLoadImageAccelerated in
-   system/graphics.  No C produces it. */
+void func_800BEE2C(s32 slot, s32 mask, s32 command) {
+    u8 *pBlock;
+
+    pBlock = HeapAlloc(0x1000, 1);
+    SetTempStack(pBlock + 0xF9C);
+    BattleQueueActorCommand(slot, mask, (void *)command);
+    ResetTempStack();
+    HeapFree(pBlock);
+}
 s32 BattleCollectMaskedSlotActors(u16 mask, void **pOut, s32 arg2) {
     u8 *pBase;
     BattleActorSprite *pSprite;

@@ -2,6 +2,17 @@
 #include "battle/actor.h"
 #include "psyq/libgte.h"
 #include "psyq/libgpu.h"
+#include "system/temp_stack.h"
+
+extern void* HeapAlloc(u32 allocSize, u32 allocFlags);
+extern u32 HeapFree(void* pMem);
+extern s16 g_BattleActorDelayCounter;
+extern u16 g_BattleActorSlotMask;
+extern SpriteData* D_800C3E1C;
+extern void BattleAllocateArchiveFilePair(s32 arg0);
+extern void func_800A9FF0(s32 arg0);
+extern void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4);
+extern void func_800BEE2C(s32 slot, s32 mask, s32 command);
 
 extern void TimerWorkListSetTaskCallback();
 extern void WorkListSetTaskCallback();
@@ -376,9 +387,41 @@ void BattleSetLinkedSpriteDrawWorkCallback(SpriteData* pSpriteData) {
     WorkListSetTaskCallback(&pTask->drawEntry, BattleDrawLinkedActorLinePrim);
     pSpriteData->prim = 0x40;
 }
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc27_b", func_800B61F8);
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc27_b", func_800B626C);
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc27_b", func_800B62C8);
+void func_800B61F8(s32 arg0, u8* pActor) {
+    u8* pBlock;
+
+    pBlock = HeapAlloc(0x4000, 1);
+    SetTempStack(pBlock + 0x3E00);
+    g_BattleActorDelayCounter = 0;
+    BattleAllocateArchiveFilePair(pActor[0]);
+    ResetTempStack();
+    HeapFree(pBlock);
+}
+void func_800B626C(void) {
+    u8* pBlock;
+
+    pBlock = HeapAlloc(0x4000, 1);
+    SetTempStack(pBlock + 0x3E00);
+    func_800A9FF0(0xB);
+    ResetTempStack();
+    HeapFree(pBlock);
+}
+void func_800B62C8(s32 arg0, u8* pActor) {
+    u8* pBlock;
+    u32 direction;
+
+    pBlock = HeapAlloc(0x4000, 1);
+    SetTempStack(pBlock + 0x3E00);
+    if (pActor[0] == 2) {
+        func_800A979C(0xB, 0x300, 0x100, 0, 0x1DB);
+        direction = (u32)D_800C3E1C->flags_0xA8 >> 30;
+        func_800BEE2C(0xB, 1 << ((((u32)D_800C3E1C->flags_0xAC.flags & 3) << 2) | direction), pActor[0]);
+    } else {
+        func_800BEE2C(0xB, g_BattleActorSlotMask, pActor[0]);
+    }
+    ResetTempStack();
+    HeapFree(pBlock);
+}
 void BattleScriptApplyRectParams(u8* pActor, s8* pScript) {
     BattleScriptOp* pOp;
 
