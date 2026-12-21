@@ -934,7 +934,7 @@ void func_800A4654(MATRIX *pMatrix, MATRIX *pLight, s32 arg2, u_long *pOt, s32 p
     for (i = 0; i < g_BattleImageList->numImages; i++, pImage++) {
         func_800A3E98(pImage, g_BattleActorStepIncrement);
     }
-    SetTempStack((void *)0x1F8003FC);
+    SetTempStack(SCRATCH_STACK_TOP);
     func_800A6AE8();
     ResetTempStack();
     for (i = 0; i < 2; i++) {

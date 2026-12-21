@@ -8,6 +8,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
+#include "system/temp_stack.h"
 
 // FieldScene.flags: the two interpolations FieldCameraUpdateFromTarget steps, beside
 // FIELD_SCENE_INTERPOLATING_SCREEN_Z in include/field/main.h
@@ -1037,41 +1038,18 @@ extern void SpriteSetDirection(SpriteData* pSpriteData, s16 direction);
 extern long FieldGetVec2Magnitude(long x, long z);
 extern const char D_8006FB04[];
 
-// The stack is switched into the scratchpad around three calls ($sp saved at
-// 0x1F8003FC, restored afterwards). Nothing in C makes gcc write $sp to memory, so
-// those three spots are `asm` - the only asm authorised in this unit.
-// PARK REPAIR (round 163): compiles again (the externs above are outside the block) and
-// re-measures at exactly the 76.67% its old note claimed - 1136 bytes, frame 0x50 vs
-// 0x48. Unparking it needs no other edit.
-// Beyond the register wall below, two things block it:
-//  - it owns D_8006FB04, the FIRST string of the unit .rodata, so the whole
-//    FB04..FB80 region has to move to C with it (see the note above FieldRenderActors);
-//  - its body switches $sp into the scratchpad around three calls (STACK_SWITCH): the
-//    three `asm volatile` sequences below are the only way to emit that, and inline
-//    asm is not allowed in game code, so this stub cannot become C at all.
-// The code itself is parked on the same $s0 camera-base wall as func_8007254C: the
-// original keeps ONE register ($s0 = &g_CameraAt+8) and reaches g_CameraEye.vx with
-// -0x18($s0), g_CameraUp with +8($s0) and g_Scene.viewMatrix with +0xF8($s0).
-// Spelling the base as `u_char* pCam = (u_char*)&g_CameraAt + 8` gets the lui/addiu
-// and the offset-0 loads right, but gcc folds every NONZERO offset back into a fresh
-// %hi/%lo base, which costs the frame and two instructions. Also still different: the
-// updateAngle/targetAngle block is laid out on the other side (the mat-based branch
-// first) and gcc reads rotation.vy/unk11E with lhu + sll/sra where the original is lh.
-// screened: Default 76.67 (best), cdk 59.23, 2.6.0 76.16 - not a preset question.
-// round 185: re-measured, the body BUILDS and reads 76.67% (1136 bytes against retail 1176) -
-// so the sweep ERROR row was stale, not a compile break. It is still not shippable: the whole
-// function switches $sp into the scratchpad around three calls (STACK_SWITCH) and the parked
-// body emulates that with asm volatile, which game code may not use. Not a C job at all.
-// round 755: un-parked and re-measured unchanged - BUILDS, 76.67%, 1136 bytes, 284 insns
-// against retail's 286. The base wall in detail: retail keeps ONE base ($s0 =
-// &g_CameraAt.vz, 0x800AF898) and reaches g_CameraEye.vx at -0x18, g_CameraUp at +8 and
-// g_Scene.viewMatrix at +0xF8 off it, while this body makes gcc materialise a SECOND base
-// ($s0 = &g_CameraEye+8) for the eye loads and re-form %hi/%lo for every other offset. The
-// camera block IS contiguous (g_CameraEye 0x800AF880 .. g_CameraAt2 0x800AF8C0 .. g_Scene
-// 0x800AF990, all +0x110 from that base), so a single struct declaration is the thing to try
-// - but retail also keeps g_CameraEye.vz and g_CameraAt2 ABSOLUTE in the same function, which
-// one struct cannot produce. Unreachable anyway: the three scratchpad $sp switches need
-// inline asm (STACK_SWITCH) and the function owns D_8006FB04, the unit .rodata head.
+// best 78.00%, 1136 bytes against retail's 1144 (284 / 286 insns). Both scratchpad stack
+// switches (FieldCameraUpdate, FieldMatrixCreateWorldToScreen) come out as retail's words
+// through SetTempStack; func_8007554C holds the unit's third.
+// Open: retail keeps ONE base ($s0 = &g_CameraAt.vz, 0x800AF898) and reaches g_CameraEye.vx
+// at -0x18, g_CameraUp at +8 and g_Scene.viewMatrix at +0xF8 off it (frame 0x48); this body
+// materialises a second base for the eye loads and saves s3 (frame 0x50). Retail also reads
+// g_CameraEye.vz and g_CameraAt2 absolute, so one struct over the camera block does not
+// explain it. Inlining pView/pUp (76.84%), a do/while(0) after pCam (75.24%) do not help.
+// The updateAngle/targetAngle block is laid out on the other side, and rotation.vy/unk11E
+// load with lhu + sll/sra where retail uses lh.
+// Converting it also means defining D_8006FB04 (the unit's first .rodata string) in C.
+// Presets screened before the switch was expressible: cdk and 2.6.0 both worse.
 /*
 void func_800739C0(void) {
     VECTOR eye;
@@ -1105,11 +1083,9 @@ void func_800739C0(void) {
             (g_CameraAt.vz - g_CameraEye.vz) >> 16),
         (g_CameraAt.vy - g_CameraEye.vy) >> 16);
 
-    asm volatile("lui $t1, 0x1F80\n\tori $t1, $t1, 0x3FC");
-    asm volatile("addu $t0, $t1, $zero\n\tsw $sp, 0($t0)\n\t"
-                 "addiu $t0, $t0, -4\n\taddu $sp, $t0, $zero");
+    SetTempStack(SCRATCH_STACK_TOP);
     FieldCameraUpdate();
-    asm volatile("addiu $sp, $sp, 4\n\tlw $sp, 0($sp)");
+    ResetTempStack();
 
     eye.vx = *(s32*)(pCam - 0x18);
     eye.vx += g_FieldCameraShakeOffset;
@@ -1132,11 +1108,9 @@ void func_800739C0(void) {
         FieldMatrixLookAt(&g_FieldPreviousViewMatrix, &eye, &at, pUp);
     }
 
-    asm volatile("lui $t1, 0x1F80\n\tori $t1, $t1, 0x3FC\n\t"
-                 "addu $t0, $t1, $zero\n\tsw $sp, 0($t0)\n\t"
-                 "addiu $t0, $t0, -4\n\taddu $sp, $t0, $zero");
+    SetTempStack(SCRATCH_STACK_TOP);
     FieldMatrixCreateWorldToScreen();
-    asm volatile("addiu $sp, $sp, 4\n\tlw $sp, 0($sp)");
+    ResetTempStack();
 
     for (i = 0; i < g_FieldActiveActorCount; i++) {
         pActor = (FieldActor*)(i * 0x5C + (int)g_FieldActors);
@@ -1183,7 +1157,8 @@ void func_800739C0(void) {
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         func_80281B00(D_8006FB04);
     }
-}*/
+}
+*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_800739C0);
 
 void FieldUpdateActorRenderModes(void) {
@@ -1849,9 +1824,122 @@ void FieldRenderScreenEffect(void) {
         g_FieldCurRenderContextIndex);
 }
 
-// Also switches the stack into the scratchpad (0x1F8003FC) around its
-// FieldRenderModels call; see the note above func_800739C0.
-INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_8007554C);
+// .rodata: the HDD frame profiler tags of func_8007554C.
+const char D_8006FB34[0xC] = "SEFFECT   ";
+const char D_8006FB40[0xC] = "MESSAGE   ";
+const char D_8006FB4C[0xC] = "FntPrint  ";
+const char D_8006FB58[0xC] = "ShapeTrans";
+const char D_8006FB64[0xC] = "LineScroll";
+
+extern s32 D_800ADB9C;
+extern s32 D_800ADBA0;
+extern s32 g_FieldScreenRestorePending;
+extern s32 g_FieldFadeMode;
+extern s32 g_FieldFrameDelay;
+extern u_char g_FieldClearColorR;
+extern u_char g_FieldClearColorG;
+extern u_char g_FieldClearColorB;
+extern RECT D_800AFC58;
+extern u_long* D_800AF87C;
+extern void FieldUpdateProximitySoundSlots(void);
+extern void FieldFadeUpdateAndDraw(u_long* ot, s32 contextIndex);
+extern void func_80074108(void);
+extern void FieldRenderModels(void);
+extern void FieldParticlesTickAndRender(void);
+extern void func_80281450(void);
+extern void FieldDistortionDraw(void);
+extern void FieldUpdateSpriteSheetPrims(void);
+extern void FieldDrawScreenStripSprites(void);
+extern void func_80281400(void);
+extern void GfxFlushImageList(void);
+extern void FieldUpdateLineScrolls(void);
+
+// Draws one field frame. The model, actor, particle and distortion passes run on
+// the scratchpad stack.
+void func_8007554C(void) {
+    RECT rect;
+    s32 vsync;
+    s32 now;
+    s32 wait;
+
+    D_800ADB9C = Vsync(1);
+    vsync = Vsync(-1);
+    func_800739C0();
+    FieldUpdateProximitySoundSlots();
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
+        func_80281B00(D_8006FB34);
+    }
+    FieldFadeUpdateAndDraw(g_FieldCurRenderContext->ot3, g_FieldCurRenderContextIndex);
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
+        func_80281B00(D_8006FB40);
+    }
+    func_80074108();
+    SetTempStack(SCRATCH_STACK_TOP);
+    FieldRenderModels();
+    FieldRenderActors();
+    FieldParticlesTickAndRender();
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
+        func_80281450();
+    }
+    FieldDistortionDraw();
+    ResetTempStack();
+    FieldUpdateSpriteSheetPrims();
+    FieldRenderScreenEffect();
+    FieldRenderGearFrame();
+    FieldDrawScreenStripSprites();
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
+        func_80281400();
+        func_80281B00(D_8006FB4C);
+    }
+    D_800ADBA0 = Vsync(1);
+    DrawSync(0);
+    FieldTextBoxUpdate();
+    func_8008004C(g_FieldCurRenderContext->ot3, g_FieldCurRenderContextIndex);
+    Vsync(0);
+    HeapTickDelayedFree();
+    if (g_FieldSkipCounter == 0) {
+        ClearImage(&g_FieldCurRenderContext->drawEnvs[1].clip, g_FieldClearColorR, g_FieldClearColorG,
+                   g_FieldClearColorB);
+    } else if (g_FieldFadeMode == 3) {
+        rect.x = 0x2C0;
+        rect.y = 0x100;
+        rect.w = 0x140;
+        rect.h = 0xE0;
+        MoveImage(&rect, 0, g_FieldCurRenderContextIndex << 8);
+    } else {
+        ClearImage(&g_FieldCurRenderContext->drawEnvs[1].clip, 0, 0, 0);
+    }
+    PutDispEnv(&g_FieldCurRenderContext->dispEnv);
+    PutDrawEnv(g_FieldCurRenderContext->drawEnvs);
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
+        D_800ADB9C = Vsync(1);
+    }
+    GfxFlushImageList();
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
+        func_80281B00(D_8006FB58);
+    }
+    FieldUpdateLineScrolls();
+    if (g_FieldScreenRestorePending != 0) {
+        LoadImage(&D_800AFC58, D_800AF87C);
+        g_FieldScreenRestorePending = 0;
+    }
+    if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
+        func_80281B00(D_8006FB64);
+    }
+    if (g_FieldSkipCounter == 0) {
+        if (g_FieldRenderContextUseOT2 != 0) {
+            FieldAddPrimitives(&g_FieldCurRenderContext->ot1[g_FieldScriptRenderContextIndex],
+                               g_FieldCurRenderContext->ot2, g_FieldScriptRenderContextIndex);
+        }
+        FieldAddPrimitives(&g_FieldCurRenderContext->ot3[7], g_FieldCurRenderContext->ot1,
+                           g_FieldScriptRenderContextIndex);
+    }
+    DrawOTag(&g_FieldCurRenderContext->ot3[7]);
+    do {
+        now = Vsync(-1);
+        wait = g_FieldFrameDelay + 2;
+    } while (now < vsync + wait);
+}
 
 extern s32 g_FieldFrameBufferIndex;
 

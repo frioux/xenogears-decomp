@@ -10,6 +10,9 @@
 // Always use as a pair, in one block, with nothing but calls (and the loads of
 // their arguments) in between: locals of the enclosing function that live on
 // its stack are not addressable there.
+// The stack top that puts the callees' frames at the end of the scratchpad.
+#define SCRATCH_STACK_TOP ((void*)0x1F8003FC)
+
 #define SetTempStack(pTop) __asm__ volatile (  \
     "move $8,%0\n"                             \
     "sw $29,0($8)\n"                           \
