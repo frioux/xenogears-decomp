@@ -176,9 +176,19 @@ extern s32 g_FieldPartyModelLoadState;
    m2c's draft is the already-measured 74.46% shape ('nResult = -1;' before the
    '&&' chain).
 */
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
-
-/* Parked body (87.57%):
+/* Parked body (87.57%):  ROUND 779 re-measured 87.57 / 148 / 37 insns.
+Retail's register picture, read off the diff: $v0 holds the RETURN value (live
+across guards 2-4, which is why their loads take $v1 and their exits need no
+instruction) and the sync test is on a COPY in $v1 ('move v1,v0; bnez v1'), with
+-1 materialised in exactly TWO slots. Round 779 scored four new shapes:
+'return nSyncStatus' on guards 2-4 80.54 / 144 / 36 (folded to 'move v0,zero');
+'nResult=call; nSyncStatus=nResult;' 80.54 (coalesced, same fold);
+'nResult=-1' inside the sync-fail branch + goto 83.51 / 160 / 40 - the ONLY
+shape so far that emits retail's 'move v1,v0' (two locals for the call result),
+but it puts nResult in $v1 and copies v1->v0 at every exit. No body gets $v0
+live AND a $v1 test copy: gcc 2.7.2 folds the known-zero call result through the
+branch, so the guard exits always materialise a value. All earlier screens
+(2.6.0, cdk, -O1, -O3, -G0, permuter 84.49) still stand.
 s32 func_80078BC8(void) {
     s32 nSyncStatus;
     s32 nResult;
@@ -206,6 +216,8 @@ done:
 }
 
 */
+INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
+
 
 extern s16 g_Unknown_800B2344;
 void FieldOrVramStripPixels(void) {
@@ -807,7 +819,22 @@ extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
 
 // Loads everything a field map needs: the palette and stream data, the frame
 // buffer it was entered from, the render contexts and the party skin data
-// PARKED 95.44% (2676 bytes / 669 insns; retail 2680 / 670) - measured, compiles.
+// PARK_LIVE: 99.36% 2680 bytes / 670 insns, retail 2680/670.
+// ROUND 779 re-measured the parked body (the header below still said 95.44 / 2676 /
+// 669 and "one instruction missing" - BOTH ARE STALE; the body now carries the
+// do{}while(0) barrier added later and compiles at retail's EXACT size and insn
+// count). The whole residual is two things, both measured this round:
+//   (a) the pRect-vs-0x140 register tie: retail keeps pRect in $s0 and the 0x140
+//       const in $s1, this body the exact mirror (li s0,0x140 / move a0,s1 ...).
+//       ~20 lines of the diff are that swap alone; nothing else in those blocks.
+//   (b) reloc ADDEND spelling only (link-identical, SECOND EXCEPTION): retail names
+//       D_800AFE4E/50/52 where we emit rect+2/4/6, D_800AFE64 for tiles+0x10,
+//       D_8005A4B0 for g_MenuGfxEnvOtBuffer0+4.
+// So this is a $s0/$s1 global-alloc lock-in on a 670-insn body, NOT a missing
+// instruction and NOT a reorg delay-slot tie: the earlier "one nop short" reading
+// came from the 95.44 body. Do not re-run the permuter for size - any retry must
+// flip which of {pRect, the 0x140 const} takes $s0, and that needs a value retail
+// keeps live through the rect blocks that this stream does not have.
 // Frame 0x78, fp+s0-s7+ra, the prologue/epilogue, every call and branch is
 // retail's, and only ONE instruction (4 bytes) is missing. Round 630 solved the
 // last two structural residuals:
@@ -1008,6 +1035,7 @@ extern RECT g_FieldColorFillRectAddr[] __asm__("g_FieldColorFillRect");
 //  - one instruction SHORT, so not linkable; that is the permuter candidate).
 // PERMUTER (4 min, -j2 on this body): base=455 best=365 = exactly that 0x300
 // candidate. Rejected for the missing instruction, so do not re-run it here.
+// PARK_LIVE: 99.36% 2680 bytes / 670 insns, retail 2680/670 (exact size; residual is the pRect-vs-0x140 $s0/$s1 tie plus reloc addend names)
 /*
 void func_800799D4(void) {
     RECT rect;
@@ -1274,6 +1302,8 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_800799D4);
 
 
 
+
+
 // Quad rendering
 // --------------------
 void FieldClampPolyFT4UVs(POLY_FT4* poly, short u0, short v0, short u1, short v1, short u2, short v2, short u3, short v3) {
@@ -1494,8 +1524,7 @@ extern Quad D_800B0FEC[];
 // base-plus-positive-displacement form, because the loop's base IS the combine survivor and the survivor is always the
 // largest add_val of the chain; the only shape that reaches it is one where loop.c records no dest givs for that biv
 // at all, which no struct-field spelling tried in rounds 426-774 produces.
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007A5C4);
-
+// PARK_LIVE: 81.94% 596 bytes / 149 insns, retail 560/140 (loop.c giv residual, see rounds 753-774)
 /*
 void func_8007A5C4(void) {
     int i;
@@ -1533,8 +1562,11 @@ void func_8007A5C4(void) {
 
         pPoly[1] = pPoly[0];
     }
-}
-*/
+}*/
+INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007A5C4);
+
+
+
 
 
 
@@ -1827,22 +1859,7 @@ extern FieldWalkmeshTriangleRecord* g_FieldWalkmeshTriangles[];
 extern FieldWalkmeshVertexRecord* g_FieldWalkmeshVertices[];
 extern s32 D_800AFB44[];
 
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007B1C4);
-// Best attempt: 96.31% (696 bytes, the original is 692; 171 vs 170 insns). Everything from
-//   the loop head down is instruction-identical: the three n0/n1/n2 halfword pairs, the three
-//   gte_ldsxy3/gte_nclip/gte_stopz triplets (mtc2 $12/$14/$13, the double nop, swc2 $24), the
-//   three bltz rejections, all nine halfword copies into v[3], the FieldGetTrianglePlaneHeight
-//   call and its delay slot, both exits. The residual is the FRAME, which no source shape
-//   reaches: retail allocates 0xA0 with v[3] at 0x48, ref at 0x60 and the three OPZ temps at
-//   0x68/0x6C/0x70, while the same body compiles to 0x60 with v[3] at 0x18. The 0x40 retail
-//   keeps extra is never touched by any instruction in the .s (all sp-relative accesses are
-//   listed above), so it cannot be locals the code uses; the second delta is prologue
-//   scheduling (gcc emits the three table loads vertices/counts/triangles, retail
-//   triangles/counts/vertices, and gcc hoists nRef out of the blez delay slot).
-//   Tried, in order: the three table assignments reordered to retail's load order (96.28);
-//   gcc 2.6.0 (96.31, same frame); gcc 2.7.2-cdk (88.28). A 0x40-of-dead-frame body cannot be
-//   spelled from C, so this is a park, not a permuter job.
-//   The typedefs and the three externs this body needs now sit above the stub, not below.
+// PARK_LIVE: 96.31% 696 bytes / 174 insns, retail 692/173 (note below says "171 vs 170" - the object is 173 insns, one MORE than we emit)
 /*
 int func_8007B1C4(int x, int z, int nWalkmesh, SVECTOR* pOut, VECTOR* pNormal) {
     SVECTOR v[3];
@@ -1918,6 +1935,24 @@ int func_8007B1C4(int x, int z, int nWalkmesh, SVECTOR* pOut, VECTOR* pNormal) {
     pNormal->vz = 0;
     return 0;
 }*/
+INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007B1C4);
+
+// Best attempt: 96.31% (696 bytes, the original is 692; 171 vs 170 insns). Everything from
+//   the loop head down is instruction-identical: the three n0/n1/n2 halfword pairs, the three
+//   gte_ldsxy3/gte_nclip/gte_stopz triplets (mtc2 $12/$14/$13, the double nop, swc2 $24), the
+//   three bltz rejections, all nine halfword copies into v[3], the FieldGetTrianglePlaneHeight
+//   call and its delay slot, both exits. The residual is the FRAME, which no source shape
+//   reaches: retail allocates 0xA0 with v[3] at 0x48, ref at 0x60 and the three OPZ temps at
+//   0x68/0x6C/0x70, while the same body compiles to 0x60 with v[3] at 0x18. The 0x40 retail
+//   keeps extra is never touched by any instruction in the .s (all sp-relative accesses are
+//   listed above), so it cannot be locals the code uses; the second delta is prologue
+//   scheduling (gcc emits the three table loads vertices/counts/triangles, retail
+//   triangles/counts/vertices, and gcc hoists nRef out of the blez delay slot).
+//   Tried, in order: the three table assignments reordered to retail's load order (96.28);
+//   gcc 2.6.0 (96.31, same frame); gcc 2.7.2-cdk (88.28). A 0x40-of-dead-frame body cannot be
+//   spelled from C, so this is a park, not a permuter job.
+//   The typedefs and the three externs this body needs now sit above the stub, not below.
+
 // 1 when the triangle pA/pB/pC winds consistently seen from pRef, -1 when it folds back
 int FieldGetTriangleWindingSign(SVECTOR* pA, SVECTOR* pB, SVECTOR* pC, SVECTOR* pRef) {
     VECTOR v;
@@ -2243,6 +2278,7 @@ extern u_char g_FieldPartyMoveInProgress;
 // Still open, unchanged from the notes above: the prologue's narrow `lh 10(pPos)` where retail keeps the full word (`lw 8(pPos)` + `sra 16`), retail storing nStop as one `sw 1` per path where cc1 stores 0 then 1, and retail's fail block sitting before the loop head.
 // Round 746 park lane re-measured the parked body as-is: 94.08% / 1916 bytes (retail's exact size) / 211 differing lines, so the note above is current and nothing moved. NEW this round: the score is NOT the frame. The no-pad 0x88 body (round 693) keeps retail's slot map for every slot retail references and still reads 94.07% / 219 differing lines, and this round's full diff shows the residual spread over the whole 479 instruction body, not a shifted loop: the PROLOGUE keeps pVec in a call-clobbered t0 in retail (move t0,a0) while our body reads pVec->vx and pVec->vz straight off the parameter register and reloads pPos/pActor from their home slots in a different order; nPos's low half comes back as lh 10(pPos) against retail's lw 8(pPos) plus sra 16, because retail loads the vz word twice instead of narrowing it; and the nStop block stores zero and then one where retail stores one once per path. Those three plus the +8 spill shift are the 211 lines. Nothing new tried this round - the park's own measured-dead list already covers decl order, pad position, gcc 2.6.0 (94.04) and gcc 2.7.2-cdk (85.42), and a fifth spelling of a frame slot no source construct allocates is not worth another run.
 // Round 746 also measured one NEW spelling of the nStop residual and it is dead: writing the flag as one expression, `nStop = (nFlags & 0x400000) != 0 || nMode == 0x80;`, instead of the parked body's `nStop = 0; if ((nFlags & 0x400000) || nMode == 0x80) { nStop = 1; }` pair compiles BYTE-IDENTICALLY - same 1916 bytes, same 94.08%, same 211 differing lines, and build/src/field/main/misc4.c.s still holds `sw zero,96(sp)` before `sw t1,96(sp)` - so cc1 2.7.2 materialises the boolean only one way and retail's one-store-per-path shape is not a source choice. The nStop item stays closed.
+// PARK_LIVE: 94.08% 1916 bytes / 479 insns, retail 1916/479 (exact size; residual is retail's 8th stack slot)
 /*
 int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pOut, int nMode, s32* pFlags) {
     FieldWalkmeshTriangleRecord* pTri;
@@ -2406,6 +2442,8 @@ returnMinusOne:
     return -1;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007BEF4);
+
+
 
 
 
@@ -2589,6 +2627,7 @@ int FieldSetRangeByDelta(int* pCur, int* pNext, int n) {
 // MEASURED AND DEAD THIS LANE on the 97.54 body, all byte-identical or worse: the dead 'u_long unusedFrame[2]' deleted (97.52 / 239 lines) or moved to LAST in the declaration list (byte-identical); 'nFlagMask = 0;' moved before 'pRef->vy = 0;' (byte-identical - the scheduler decides); the four prologue locals declared FIRST (byte-identical).
 // 
 // Lane r-r742-f4 (park lane): un-parked and re-measured as-is - 97.54% / 1700 bytes / 425 insns / 209 differing lines (retail 1704 / 426), so the number above is current. No twin (twin_for.py). Three further spellings measured BYTE-IDENTICAL this lane, all rejected: the four prologue halves read through explicit pointer locals (pMove/pPosition - folded back by copy propagation), the reads in movX/posX/movZ/posZ order (load order moved, registers and bytes did not), and the four locals declared in reverse order. So the prologue tie is not reachable from declaration order or from naming the params, and the residual set is unchanged: retail's second entry copy (which additionally gives it the t2 loop scratch and frees a0/a1 as the four load targets), the +8 shift of the five spill slots with retail's 0x50 hole, and the andi 3 / andi 7 operand side.
+// PARK_LIVE: 97.54% 1700 bytes / 425 insns, retail 1704/426 - FOUR bytes SHORT, cannot link. NOTE: the round-653 text below says retail is 1692/423, that is wrong by 12 bytes / 3 insns; this body is 8 bytes longer than the 93.65 one it describes and is the better base.
 /*
 int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoints, SVECTOR* pRef, int nMode) {
     FieldWalkmeshTriangleRecord* pTri;
@@ -2763,6 +2802,8 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007C694);
 
 
 
+
+
 extern int g_FieldScratchpadOffset;
 
 // Pointer into the scratchpad area for the script VM
@@ -2846,6 +2887,7 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007CD80);
 // rest is label/RELOC text plus the tail join. Because all six spill slots 0x20..0x48 and 'out' at 0x18 already agree, the
 // phantom slot is strictly above the last reload spill and below the saves, i.e. a 7th reload spill slot the C cannot ask for.
 // TWO MORE SPELLINGS MEASURED BYTE-IDENTICAL this lane (do not retry): a 's32* pYOut = pY;' alias used for both the final store and the FieldSetRangeByDelta argument, and the moveModified test as a ternary ('? out.vy : (s16)pActor->curYPos'). Both are 93.12% / 1092 / 146.
+// PARK_LIVE: 93.12% 1092 bytes / 273 insns, retail 1092/273 (exact size; note below says 92.07)
 /*
 s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s16* pTriIndex, s32* pYMax) {
     FieldWalkmeshTriangleRecord* pTri;
@@ -2976,6 +3018,8 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     return 0;
 }*/
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007D3D4);
+
+
 
 
 
