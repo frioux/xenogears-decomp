@@ -4,6 +4,7 @@
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
 #include "system/graphics.h"
+#include "system/temp_stack.h"
 
 #define BATTLE_TWEEN_STEP_MAX 7
 #define BATTLE_PART_NO_JOINT 0xFFFF
@@ -145,6 +146,22 @@ extern void HeapFreeIfNotNull(void *p);
 extern void GfxLineScrollFree(LineScroll *pLineScroll);
 extern void BattlePushActorOutOfCircle(void *pArg, s16 x, s16 y, s32 z);
 extern void HeapFree(void *pMem);
+
+// The battle image list's texture animation records.
+typedef struct {
+    /* 0x000 */ u8 unk0[0x10E];
+    /* 0x10E */ u8 numImages;
+    /* 0x10F */ u8 unk10F[0x9];
+    /* 0x118 */ BattleMisc22Image *pImages;
+} BattleMisc22ImageList;
+extern BattleMisc22ImageList *g_BattleImageList;
+extern s32 g_BattleActorStepIncrement;
+extern void *D_800C3E48; // the stage mesh func_800A48EC draws
+extern void func_800A6AE8(void);
+extern void func_800A48EC();
+extern void func_800A4DB8();
+extern s32 GfxProjectQuadBanks(void *pBlock, SVECTOR *pFrom, SVECTOR *pTo, MATRIX *pMatrix,
+                               u_long *pOt, s32 band);
 
 s32 BattleAllocSpriteSlot(BattleMisc22Unk *pArg, s16 arg1) {
     BattleMisc22Spr *pSpr;
@@ -901,7 +918,38 @@ void BattleTransformPartPositions(BattleActor **pArg) {
         k++;
     } while ((s32)pZ < (s32)D_800D3330);
 }
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A4654);
+// Draws the battle scene: advances the texture animations, rebuilds the colour
+// tint on the scratchpad stack, then draws the stage parts and ground layers.
+void func_800A4654(MATRIX *pMatrix, MATRIX *pLight, s32 arg2, u_long *pOt, s32 packetIndex,
+                   SVECTOR *pFrom, SVECTOR *pTo, s32 otIndex) {
+    BattleMisc22ImageList *pList;
+    BattleMisc22Image *pImage;
+    s32 i;
+
+    if (pLight != NULL) {
+        SetLightMatrix(pLight);
+    }
+    pList = g_BattleImageList;
+    pImage = pList->pImages;
+    for (i = 0; i < g_BattleImageList->numImages; i++, pImage++) {
+        func_800A3E98(pImage, g_BattleActorStepIncrement);
+    }
+    SetTempStack((void *)0x1F8003FC);
+    func_800A6AE8();
+    ResetTempStack();
+    for (i = 0; i < 2; i++) {
+        GfxLineScrollUpdate(&g_BattleLineScrolls[i]);
+    }
+    if (g_BattleSceneSpriteList != 0) {
+        func_800A48EC(D_800C3E48, g_BattleSceneSpriteList, pMatrix,
+                      pLight, arg2, pOt, packetIndex, otIndex);
+    }
+    for (i = 0; i < 2; i++) {
+        GfxProjectQuadBanks(g_BattlePartPrimBuffers[i], pFrom, pTo, pMatrix, pOt + otIndex - 1,
+                            packetIndex);
+    }
+    func_800A4DB8(g_BattleSpriteRenderData, pFrom, pTo, pMatrix, pOt + otIndex - 1, packetIndex);
+}
 void BattleFreeSceneResources(void) {
     s32 i;
 
