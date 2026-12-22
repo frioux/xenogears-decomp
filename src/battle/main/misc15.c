@@ -127,9 +127,9 @@ extern BattleCommandEntry g_BattleCommandEntries[];
 extern u8 g_BattleCommandGridAltUses[];
 extern u8 g_BattleCommandGridAltIds[];
 extern u8 BattleRunTargetSlotSelection(u16 arg0, u8 arg1, u8 arg2);
-extern s32 BattleIsCharacterInParty(s32 arg0);
-extern s32 BattleMaskHasStatusBit(s32 mask, u8 idx);
-extern void BattleFillPartySlotWeaponRecord(u8 arg0);
+extern s32 BattleIsCharacterInParty(); // called without a prototype
+extern u16 BattleMaskHasStatusBit(u16 mask, u8 idx);
+extern void BattleFillPartySlotWeaponRecord(); // called without a prototype
 extern u16 g_BattleActionSlotMask[]; // the array view keeps its address in a register, as retail does
 extern u16 g_BattleActionParam;
 extern u8 g_BattleSlotFlags[];
@@ -153,7 +153,7 @@ extern void BattleBeginActorAction(u8 arg0, u16 arg1, u16 arg2);
 extern s32 BattleFindMinValueOtherSlot(u8 arg0);
 extern void BattleInitActorSlotAnimation(s32 arg0, s32 slot, s32 arg2, s32 arg3);
 extern u8 func_8008C81C(u8 arg0);
-extern void BattleNoOpCallback(s32 arg0, s32 arg1);
+extern void BattleNoOpCallback(); // called without a prototype
 extern s32 func_800877E0(u8 from, u8 to);
 extern void func_80087EDC(u8 arg0, u8 arg1);
 extern void BattleSetupActorSlotDisplay(u8 arg0);
@@ -343,13 +343,13 @@ u8 BattleTrySpendSlotActionBudget(u8 arg0, u8 arg1, u8 arg2) {
         off = (arg2 * 2 + arg1 + 0x16) * sizeof(BattleActionRow) + arg0 * BATTLE_CELL_ACTION_BLOCK_SIZE;
         entry = ((BattleActionRow *)(g_BattleCellActionRows + off))->flags;
         count = g_BattleCharacterRowValues[off];
-        inParty = (u16)BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].characterConditionMask, bitIndex) != 0;
+        inParty = BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].characterConditionMask, bitIndex) != 0;
     } else {
         bitIndex = arg1 + arg2 * 2;
         off = (arg2 * 2 + arg1 + 0x15) * sizeof(BattleActionRow) + arg0 * BATTLE_ACTION_BLOCK_SIZE;
         entry = ((BattleActionRow *)(g_BattleActionRows + off))->flags;
         count = g_BattleGearRowValues[off];
-        if ((u16)BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].gearConditionMask, bitIndex) != 0) {
+        if (BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].gearConditionMask, bitIndex) != 0) {
             inParty = 1;
         }
     }
@@ -894,7 +894,7 @@ u8 func_8008C81C(u8 arg0) {
     }
     k = 0;
     for (i = 0; i < BATTLE_COMBO_STEP_MAX; i++) {
-        if ((u16)BattleMaskHasStatusBit(g_GameState.conditionRows[D_80059468[arg0]].commandMask, i) != 0) {
+        if (BattleMaskHasStatusBit(g_GameState.conditionRows[D_80059468[arg0]].commandMask, i) != 0) {
             pCost = &cmdCost[k];
             cmdIdx[k] = i;
             rowOff = (i + BATTLE_COMBO_STEP_MAX) * sizeof(BattleActionRow) + arg0 * BATTLE_CELL_ACTION_BLOCK_SIZE;

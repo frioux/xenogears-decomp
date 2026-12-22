@@ -2090,7 +2090,7 @@ extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 extern s32 BattleTestActorCommandMask(s32 arg0, s32 arg1);
 extern void BattleCreateModelPartTask(void *pAnimFile, s32 animIndex, void *pOffset, s16 direction, s16 scale,
                                       BattleStepAnimCommand *pInfo, BattleActor *pModel);
-extern void BattleStoreMinusOneS16(BattleActorEntry *pEntry, void *arg1);
+extern void BattleStoreMinusOneS16(); // called without a prototype
 extern s32 BattleSetupPositionTween(BattleActorEntry *pEntry, void *pPool, s16 spriteIndex, s32 project3D, s16 count,
                                     u16 divisor, u8 a, u8 b, u8 c, u8 d, u8 e, u8 f, s16 x0, s16 y0, s16 z0,
                                     s16 x1, s16 y1, s16 z1, u16 semiTrans);

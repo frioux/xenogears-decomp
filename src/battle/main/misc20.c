@@ -45,7 +45,7 @@ extern s8 BattleTryApplyCondition(u8);
 extern s16 BattleComputeSlotActionAmount(void);
 extern s32 func_8009D3A0(void);
 extern void func_80096494(u16 *, u16 *, u8 *);
-extern void BattleSetSlotEntryFieldsTo2000(u8);
+extern void BattleSetSlotEntryFieldsTo2000(); // called without a prototype
 extern void BattleRollPercentAndSetState38(void);
 
 void BattleSetActorMaskForSlotRecord3(void) {

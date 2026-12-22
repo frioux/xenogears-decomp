@@ -56,7 +56,7 @@ extern u8 g_BattleActionRows[];
 extern u8 D_800CCDC4[];
 extern u8 g_BattleSlotStatusRows[];
 extern u8 g_BattleActorCharIds[];
-extern s32 BattleMaskHasStatusBit(s32, u8);
+extern u16 BattleMaskHasStatusBit(u16, u8);
 extern u8 BattleRunTargetSlotSelection(u16 arg0, u8 arg1, u8 arg2);
 extern void BattleClearPrimFlagsThreeSlots(u8);
 extern void BattleSetPrimFlagsThreeSlots(u8);

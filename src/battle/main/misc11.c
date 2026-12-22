@@ -70,7 +70,7 @@ extern void BattleClearFlagC6(void);
 extern void BattleClearSlotFlagsIfChar4(u8 arg0, u8 arg1);
 extern u16 D_800D2C0C[];
 extern void func_8009A2D4(u8 arg0);
-extern void BattleBuildSpritePrimLists(u8 arg0);
+extern void BattleBuildSpritePrimLists(); // called without a prototype
 extern void BattleDrawSlotValueDigitColumns(u8 arg0);
 extern s32 BattleUpdateFrame(void);
 extern u8 BattlePairTargetable(u8 arg0, u8 arg1);
@@ -132,7 +132,7 @@ extern u16 D_800C3234[];
 extern u8 D_800D32A4[];
 extern u8 D_800C4928;
 extern void BattleClearCommandSlots(void);
-extern void BattleNoOpCallback(s32 arg0, s32 arg1);
+extern void BattleNoOpCallback(); // called without a prototype
 extern s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2);
 extern s32 BattleAdvanceSlotMenuStateEventCommand(u32 arg0);
 extern u32 func_80083948(u8 arg0);

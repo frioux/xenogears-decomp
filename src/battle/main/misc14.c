@@ -120,13 +120,13 @@ extern u16 D_800D2C3A;
 extern s32 D_800C2054[];
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 extern void BattleSetupLinearMove(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
-extern s32 BattleMaskHasStatusBit(s32 mask, u8 idx);
+extern u16 BattleMaskHasStatusBit(u16 mask, u8 idx);
 extern u8 g_BattlePrimStartIndex;
 // Array alias of the same storage: the scalar's & folds to the global at every use,
 // so only an array keeps a real pseudo whose address can be formed once.
 extern u8 g_BattlePrimStartIndexBytes[] __asm__("g_BattlePrimStartIndex");
 extern u8* g_BattleSpriteColumnWork;
-extern s32 BattleDrawSpritePackage(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
+extern s32 BattleDrawSpritePackage(); // called without a prototype
 extern void BattleSetPrimGrey80BlendAdd(u8* p);
 extern Temp8* g_BattleSoundBankMain;
 extern void SoundPlaySoundEffectOnLastPair(s32 arg0);
@@ -315,7 +315,7 @@ void BattleBuildFlaggedSlotSpriteColumn(void) {
 
     g_BattleSpriteColumnWork[0x5DA1] = 0;
     for (i = 0; i < BATTLE_STATUS_ICON_COUNT; i++) {
-        if ((u16)BattleMaskHasStatusBit(g_BattleStatusFlags, i) != 0) {
+        if (BattleMaskHasStatusBit(g_BattleStatusFlags, i) != 0) {
             off = g_BattleSpriteColumnWork[0x5DA1] * BATTLE_SPRITE_PACKAGE_SIZE + 0x4CE0;
             g_BattleSpriteColumnWork[0x5DA1] += BattleDrawSpritePackage(i + BATTLE_STATUS_ICON_SPRITE_BASE, (s32)(off + (s32)g_BattleSpriteColumnWork), 0xE0, pitch >> 16);
             pitch += 0xA0000;
@@ -534,7 +534,7 @@ u16 BattleStatusBitMaskInverted(u8 idx) {
 u16 BattleSlotBitMaskInverted(u8 idx) {
     return ~g_BattleSlotBitMasks[idx];
 }
-s32 BattleMaskHasStatusBit(s32 mask, u8 idx) {
+u16 BattleMaskHasStatusBit(u16 mask, u8 idx) {
     s32 flags;
 
     if (idx < BATTLE_MASK_BIT_COUNT) {

@@ -40,11 +40,11 @@ extern void TimerWorkListSetTaskCallback(void *pTask, void *pCallback);
 extern u16 g_BattleSlotBitMask;
 extern u16 g_BattleActorSlotDoneMask;
 extern u16 g_BattleConditionAnimIds[];
-extern s32 BattleGetActorConditionCode(s32 slot);
+extern s32 BattleGetActorConditionCode(); // called without a prototype
 extern void func_800C0564(void);
 extern s32 func_800C0314(void);
 extern void BattleActorSetFacingFromSideFlag(s32 index);
-extern u16 FieldScriptClearAnimationOverrideIfFlag16(s32 slot);
+extern u16 FieldScriptClearAnimationOverrideIfFlag16(); // called without a prototype
 
 // An absolute difference, spelled with the subtraction duplicated so gcc folds the
 // negate into a reversed subu rather than emitting negu on a named difference.

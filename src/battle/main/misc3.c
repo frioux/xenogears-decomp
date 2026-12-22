@@ -124,7 +124,7 @@ extern u16 g_SystemPalette2;
 
 extern s32 BattleAllocHeapBlock(s32, s32);
 extern s32 GetStringEntryFromBank12(s32);
-extern u16 BattleSelectActionRow(s32, s32);
+extern u16 BattleSelectActionRow(); // called without a prototype
 extern void BattleInitPacketPrimitives(void);
 extern u_int HeapFree(void* pMem);
 extern u8 *GetStringEntry(u8 *, s32);

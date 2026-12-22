@@ -294,7 +294,7 @@ extern void BattleStoreActorSlotMatchedTagMask(u8 **ppCommand, u8 slot);
 extern void BattleDwordRegAdd(u8 **ppCommand, u8 slot);
 extern void BattleDwordRegSub(u8 **ppCommand, u8 slot);
 extern void BattleDwordRegMulImm(u8 **ppCommand, u8 slot);
-extern void BattleSetStatusBitAllSlots(u8 **ppCommand, u8 slot);
+extern void BattleSetStatusBitAllSlots(); // called without a prototype
 
 extern void BattleScriptCursorSkipWord(u8 **ppCommand);
 // Comparison opcodes whose definitions live in misc9_260.c.

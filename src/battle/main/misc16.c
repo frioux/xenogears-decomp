@@ -135,7 +135,7 @@ extern u16 D_800C323A;
 extern BattleTableEntry g_BattleSlotStatusRows[];
 extern BattleTableEntry D_800CCDC4[];
 extern u8 g_BattleActorCharIds[];
-extern s32 BattleMaskHasStatusBit(s32, u8);
+extern u16 BattleMaskHasStatusBit(u16, u8);
 extern u8 BattleRunTargetSlotSelection(u16 arg0, u8 arg1, u8 arg2);
 extern void BattleClearPrimFlagsThreeSlots(u8);
 extern void BattleSetPrimFlagsThreeSlots(u8);
@@ -171,7 +171,7 @@ u8 BattleTryUseSlotCommand(u8 arg0, u8 arg1) {
     cur = D_800CCDC4[arg0].flags;
     dmg = *(u16 *)(g_BattleActionRows + idx); // row's flags
     if (cur >= trigger &&
-        (u16)BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].statusFlags, arg1) != 0 &&
+        BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].statusFlags, arg1) != 0 &&
         (g_BattleSlotStatusRows[arg0].flags & statusMasks[arg1]) == 0) {
         BattleClearPrimFlagsThreeSlots(1);
         g_BattleDisplayState->pulseTriangleActive = 1;
@@ -223,7 +223,7 @@ u8 BattleRunSlotCommandMenu(u8 arg0) {
         damage[i] = 0;
     }
     for (i = 0; i < (limit = BATTLE_SLOT_COMMAND_COUNT); i++) {
-        if ((u16)BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].statusFlags, i) != 0 &&
+        if (BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].statusFlags, i) != 0 &&
             (g_BattleSlotStatusRows[arg0].flags & statusMasks[i]) == 0) {
             codes[i] = g_BattleSlotTextIndex[arg0 * 0x170] * BATTLE_SLOT_COMMAND_COUNT + i;
             firstRow = BATTLE_ACTION_ROW_FIRST;

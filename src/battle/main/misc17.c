@@ -149,19 +149,19 @@ extern u8 g_BattleSpriteColumnIds[];  // 16 sprite ids, one per battle party col
 extern s16 D_800C33C4[][2];
 extern s16 D_800C3404[][2];
 
-void BattleReleaseEffectSlotIfChar4(void);
+void BattleReleaseEffectSlotIfChar4(); // called without a prototype
 void BattleSetSlotEntryFieldsTo2000(u8, u8);
 void BattleDrawSlotStatusDigits(u8, u8, s32);
 void BattleParseNumberToDigits(u32);
 void BattleSetPolyFT4RectH13(POLY_FT4 *, u16, u16, u8, u8, u8);
 void BattleSetPolyFT4Rect(POLY_FT4 *, s16, s16, u8, u8, s16, s16);
-s32 func_8009A258(u8, s32);
+s32 func_8009A258(); // called without a prototype
 void BattleDrawSlotStatusCellIcons(u8, u8, u8);
 void BattleDrawSlotStatusText(u8, u8, u8);
 void BattleDrawActionRowIcons(u8, u8);
 void BattleDrawSlotStatusTextEntry3(u8, u8);
 s32 BattleDrawSpritePackage(s32, u8 *, s16, s16);
-s32 BattleMaskHasStatusBit(s32, u8);
+u16 BattleMaskHasStatusBit(u16, u8);
 extern void *BattleAllocTextBuffer(s32);
 extern u8 *GetStringEntry(u8 *, s32);
 extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
@@ -296,7 +296,7 @@ void func_80091064(u8 arg0) {
         slot = arg0;
         slotOff = slot * 0x5F0;
         for (; i < BATTLE_STATUS_ROW_COUNT; i++) {
-            if ((u16)BattleMaskHasStatusBit(
+            if (BattleMaskHasStatusBit(
                     (u16)g_GameState.conditionRows[g_BattleActorCharIds[slot]].characterConditionMask,
                     i) != 0) {
                 active[i] = 1;
@@ -312,7 +312,7 @@ void func_80091064(u8 arg0) {
         slot = arg0;
         slotOff = slot * 0x690;
         for (; i < BATTLE_STATUS_ROW_COUNT; i++) {
-            if ((u16)BattleMaskHasStatusBit(
+            if (BattleMaskHasStatusBit(
                     (u16)g_GameState.conditionRows[g_BattleActorCharIds[slot]].gearConditionMask,
                     i) != 0) {
                 active[i] = 1;
@@ -496,10 +496,10 @@ void BattleDrawCharStatusIfFlagged(u8 arg0, u8 arg1, u8 arg2) {
     u8 ret = 0;
 
     if (g_BattleSlotFlags[arg0 * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
-        ret = (u16)BattleMaskHasStatusBit(
+        ret = BattleMaskHasStatusBit(
                   (u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].characterConditionMask,
                   arg1 + arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT) != 0;
-    } else if ((u16)BattleMaskHasStatusBit(
+    } else if (BattleMaskHasStatusBit(
                    (u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].gearConditionMask,
                    arg1 + arg2 * BATTLE_STATUS_COLUMN_ENTRY_COUNT) != 0) {
         ret = 1;
@@ -887,7 +887,7 @@ void BattleDrawCharStatusIfMaskUnset(u8 arg0, u8 arg1) {
     tbl[1] = D_800C3250;
     tbl[2] = D_800C3252;
     tbl[3] = D_800C323A;
-    if ((u16)BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].statusFlags,
+    if (BattleMaskHasStatusBit((u16)g_GameState.conditionRows[g_BattleActorCharIds[arg0]].statusFlags,
                            arg1)) {
         if ((g_BattleWorkBlock[arg0].conditionFlags & tbl[arg1]) == 0) {
             BattleDrawActionRowIcons(arg0, arg1);

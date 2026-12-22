@@ -577,7 +577,7 @@ void BattleAdvanceSlotMenuStateSubMode(u8 arg0) {
     }
 }
 extern u8 g_BattleExitState;
-extern s32 BattleResetRowIndexAndMaybeRefreshStats(u8);
+extern s32 BattleResetRowIndexAndMaybeRefreshStats(); // called without a prototype
 void BattleAdvanceSlotMenuStateRandom(u8 arg0) {
     u8 a;
 
@@ -637,7 +637,7 @@ void BattleAdvanceSlotMenuStateRandom(u8 arg0) {
         break;
     }
 }
-extern void BattleLoadStringTable96(u8);
+extern void BattleLoadStringTable96(); // called without a prototype
 extern u8 BattleRunSlotCommandMenu(u8);
 void BattleAdvanceSlotMenuStateText(u8 arg0) {
     u8 a;

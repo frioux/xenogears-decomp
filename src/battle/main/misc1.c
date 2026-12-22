@@ -121,14 +121,14 @@ extern u8 g_BattleCommandArgs;
 extern u8 g_BattleCommandTiles;
 extern void BattleResetActorStatDisplay(u8);
 extern void func_80071B94(u8);
-extern u16 BattleSelectActionRow(s32, s32);
+extern u16 BattleSelectActionRow(); // called without a prototype
 extern void BattleSetSlotFlagB4(u8 arg0);
 extern void BattleClearSlotFlagB4(u8 arg0);
 extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
 extern void BattleLoadImageAndSync(RECT *, u_long *);
 extern void BattleClearSlotCurveState(void);
 extern u16 BattleDecrementSlotConditionTimers(u8 slot);
-extern void BattleScriptResetActorState(u8, u16);
+extern void BattleScriptResetActorState(); // called without a prototype
 extern void BattleApplySlotMaskToEffects(u16);
 extern void BattleRunActiveSlotScripts(void);
 extern void BattleResetActorCountdown(void);
