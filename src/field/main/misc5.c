@@ -1445,17 +1445,17 @@ extern u_short g_FieldSpriteSheetRectWidths[];
 extern u_short g_FieldSpriteSheetRectHeights[];
 
 void FieldSetSpriteUVs(int nQuad, int uOffset, int vOffset) {
-    u_long unk[6];
+    u_long unusedLocals[6];
     POLY_FT4* pPoly;
     int nRect;
     int nY;
     int nW;
     int nX;
     int nH;
-    int u0;
-    int u1;
-    int v0;
-    int v1;
+    int uLeft;
+    int uRight;
+    int vTop;
+    int vBottom;
 
     nRect = g_FieldSpriteSheetQuads[nQuad * 4] * 4;
     nY = g_FieldSpriteSheetRectYs[nRect];
@@ -1464,11 +1464,11 @@ void FieldSetSpriteUVs(int nQuad, int uOffset, int vOffset) {
     pPoly = &g_FieldSpritePolys[g_FieldCurRenderContextIndex][nQuad];
     nH = g_FieldSpriteSheetRectHeights[nRect];
     nY += vOffset;
-    u0 = nX + uOffset;
-    u1 = u0 + nW;
-    v1 = nY + nH - 1;
-    v0 = nY - 1;
-    FieldClampPolyFT4UVs(pPoly, u0, v1, u1, v1, u0, v0, u1, v0);
+    uLeft = nX + uOffset;
+    uRight = uLeft + nW;
+    vBottom = nY + nH - 1;
+    vTop = nY - 1;
+    FieldClampPolyFT4UVs(pPoly, uLeft, vBottom, uRight, vBottom, uLeft, vTop, uRight, vTop);
 }
 
 extern long ratan2(long y, long x);
