@@ -49,10 +49,8 @@ extern MenuCardPrefix g_MenuCardPathPrefix1;
 /* Enumerate one memory card's save directory into records[]: the per-card index
    range is cleared to MENU_SLOT_NONE, the card's "buXX:" prefix is listed with
    firstfile/nextfile, and the record names are copied in.
-   The one-iteration do/while around the scan is load-bearing: without a label
-   between the scan and the cardSlotCounts store gcc gives the u_char parameter
-   $s1 and a0 * MENU_CARD_RECORD_COUNT $s2, and retail has that pair the other
-   way round (99.27% against 99.78%, retail's 368 bytes / 92 insns either way).
+   The retry loop always leaves on its first pass, but it has to be a loop: with a plain
+   `if` gcc swaps $s1 and $s2.
    The only remaining diff is a relocation: retail names D_801C50AC for prefix's
    s16, this reaches g_MenuCardPathPrefix0 + 4, the same address. */
 int MenuEnumerateCardSaveFiles(u_char a0) {
@@ -73,17 +71,16 @@ int MenuEnumerateCardSaveFiles(u_char a0) {
     } else {
         memcpy(&prefix, &g_MenuCardPathPrefix1, 6);
     }
-    if (--retry != 0) {
+    while (--retry != 0) {
         count = 0;
-        do {
-            if (firstfile((char*)&prefix, &dir) == &dir) {
-                do {
-                    strcpy(g_Menu->menuUnk2->records[a0 * MENU_CARD_RECORD_COUNT + count].ids, dir.name);
-                    count++;
-                } while (nextfile(&dir) == &dir);
-            }
-        } while (0);
+        if (firstfile((char*)&prefix, &dir) == &dir) {
+            do {
+                strcpy(g_Menu->menuUnk2->records[a0 * MENU_CARD_RECORD_COUNT + count].ids, dir.name);
+                count++;
+            } while (nextfile(&dir) == &dir);
+        }
         g_Menu->menuUnk2->cardSlotCounts[a0] = count;
+        break;
     }
     return count;
 }
@@ -269,11 +266,13 @@ extern u16 g_MenuCellPrimXs[];
 extern u16 g_MenuCellPrimYs[];
 extern s32 g_MenuCardSlotOrder[];
 
-// PARKED 99.70%, 2084 bytes = retail's size. Residual: retail has 'move s6,s4' (rebuildWindow
-// = waited, still unfolded) in the first branch's delay slot; here the copy stays below the
-// first if block. Writing the copy before that if folds rebuildWindow to zero (98.22%), also
-// with s32 types or do-while(0) barriers. The permuter cannot compile this body (POLY_FT4
-// cast). The two lh offset lines are relocation names only.
+// 99.70%, 2084 bytes = retail's size, 3 lines. Retail copies rebuildWindow = waited (move s6,s4)
+// before the first cardStatus test, in its delay slot, and still tests rebuildWindow at the end;
+// here the copy stays below that if block. Written before the test, cse folds the copy to 0 and
+// drops the later test (98.22). Ruled out: chained and separate assignments with all integer types
+// of both, != 0 / ?: / cast forms, assigning in the condition, copy in an else arm (folded too) or
+// in both arms, do-while(0) barriers. Lead: something hid waited == 0 from both cse passes, i.e. a
+// label between the two assignments that is gone in the output.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C93A8);
 #else
@@ -520,12 +519,6 @@ s32 MenuFindFirstValidSlot(s32 a0) {
     g_Menu->cardSlotState = MENU_CARD_SLOT_STATE_READY;
     return result;
 }
-// PARKED 97.80%, 736 bytes = retail's size. Same residual as func_801CA1D4: 10 lines, one 'j
-// end; sw selectedSlot' pair lands in the case 2 tail instead of after case 1's second loop.
-// Case 1 indexes the table and g_Menu->menuUnk2 inline (no j / pMenu locals).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C9EF4);
-#else
 void func_801C9EF4(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
     s32 i;
@@ -545,12 +538,10 @@ void func_801C9EF4(s32 a0, s32 a1) {
         }
         i = g_Menu->menuUnk2->selectedSlot + 3;
         if (i < 0x1E) {
-            if (i + 1 < 0x1E) {
-                for (; i + 1 < 0x1E; i++) {
-                    if (g_Menu->menuUnk2->slotRecordIndexes[D_801E9820[i]] != 0xFF) {
-                        g_Menu->menuUnk2->selectedSlot = i + 1;
-                        break;
-                    }
+            for (; i + 1 < 0x1E; i++) {
+                if (g_Menu->menuUnk2->slotRecordIndexes[D_801E9820[i]] != 0xFF) {
+                    g_Menu->menuUnk2->selectedSlot = i + 1;
+                    break;
                 }
             }
         }
@@ -571,36 +562,37 @@ void func_801C9EF4(s32 a0, s32 a1) {
         }
         i = g_Menu->menuUnk2->selectedSlot + 3;
         if (i < 0x1E) {
-            if (i + 1 < 0x1E) {
-                while (i + 1 < 0x1E) {
-                    if (g_Menu->menuUnk2->slotRecordIndexes[D_801E9820[i]] == 0xFF || g_Menu->menuUnk2->slotHasGameSave[D_801E9820[i]] == 0) {
-                        i++;
-                        continue;
-                    }
+            while (i + 1 < 0x1E) {
+                if (g_Menu->menuUnk2->slotRecordIndexes[D_801E9820[i]] == 0xFF || g_Menu->menuUnk2->slotHasGameSave[D_801E9820[i]] == 0) {
+                    i++;
+                    continue;
+                }
+                g_Menu->menuUnk2->selectedSlot = i + 1;
+                break;
+            }
+        }
+        break;
+    case 2:
+        if (g_Menu->menuUnk2->cardStatus[(a1 + 3) / 15] != 0) {
+            // The same scans as cases 0 and 1, taking the first slot without a test.
+            for (i = a1; i + 3 < 0x1E; i += 3) {
+                g_Menu->menuUnk2->selectedSlot = i + 3;
+                break;
+            }
+            if (i + 3 < 0x1E) {
+                break;
+            }
+            i = g_Menu->menuUnk2->selectedSlot + 3;
+            if (i < 0x1E) {
+                for (; i + 1 < 0x1E; i++) {
                     g_Menu->menuUnk2->selectedSlot = i + 1;
                     break;
                 }
             }
         }
         break;
-    case 2:
-        if (g_Menu->menuUnk2->cardStatus[(a1 + 3) / 15] != 0) {
-            i = a1 + 3;
-            if (i < 0x1E) {
-                g_Menu->menuUnk2->selectedSlot = i;
-            } else {
-                i = g_Menu->menuUnk2->selectedSlot + 3;
-                if (i < 0x1E) {
-                    if (i + 1 < 0x1E) {
-                        g_Menu->menuUnk2->selectedSlot = i + 1;
-                    }
-                }
-            }
-        }
-        break;
     }
 }
-#endif
 
 
 
@@ -615,13 +607,6 @@ void func_801C9EF4(s32 a0, s32 a1) {
 
 
 
-// PARKED 97.63%, 684 bytes = retail's size. Residual: 10 lines, one 'j end; sw selectedSlot'
-// pair sits in the case 2 tail instead of after case 1's second loop (cross-jump picks the
-// other copy). Ruled out: case 2 shapes (break/return/negated guard), case 0 inner-loop
-// shapes, permuter 5 min flat.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA1D4);
-#else
 void func_801CA1D4(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
     s32 i;
@@ -678,22 +663,25 @@ void func_801CA1D4(s32 a0, s32 a1) {
         break;
     case 2:
         if (g_Menu->menuUnk2->cardStatus[(a1 - 3) / MENU_CARD_SLOT_COUNT] != 0) {
-            i = a1 - 3;
+            // The same scans as cases 0 and 1, taking the first slot without a test.
+            for (i = a1; i - 3 >= 0; i -= 3) {
+                g_Menu->menuUnk2->selectedSlot = i - 3;
+                break;
+            }
+            if (i - 3 >= 0) {
+                break;
+            }
+            i = g_Menu->menuUnk2->selectedSlot - 3;
             if (i >= 0) {
-                g_Menu->menuUnk2->selectedSlot = i;
-            } else {
-                i = g_Menu->menuUnk2->selectedSlot - 3;
-                if (i >= 0) {
-                    if (i - 1 >= 0) {
-                        g_Menu->menuUnk2->selectedSlot = i - 1;
-                    }
+                for (; i - 1 >= 0; i--) {
+                    g_Menu->menuUnk2->selectedSlot = i - 1;
+                    break;
                 }
             }
         }
         break;
     }
 }
-#endif
 
 // Moves the card-slot cursor down one slot. Cases 0 and 2 index the table and g_Menu->menuUnk2
 // inline: a local there rotates the case 1 registers.
@@ -1022,44 +1010,38 @@ void MenuSetCellGridPanelState(u_char mode) {
     }
 }
 
-// PARKED 98.76%, 264 bytes / 66 insns = retail's size. Residual: inBuf and outBuf sit in each
-// other's frame slots (retail inBuf sp+0x10) and pEntry / offset swap $s0 / $s1. The body
-// declares outBuf first because with retail's order gcc also saves &outBuf (272 bytes). Ruled
-// out: merged / padded buffer arrays or structs, pointer-local, for / do / while / goto row
-// loops, walking pEntry from a base pointer plus index (the lever that matched func_801CBA4C).
+// 90.38%, 272 bytes vs retail 264 (68 vs 66 insns). The natural nested loops give retail's
+// registers, frame and row loop; the whole residual is that loop.c hoists &g_GameState + 1
+// (retail's $t0) out of the row loop as well as the inner one, which costs an extra saved register.
+// Lead: with 8 more insns in the row loop at loop time (measured with 8 dummy stores) the hoist is
+// refused and everything else is byte-exact, so the original has about 8 loop insns that vanish
+// later, or one more twice-hoisted constant ahead of it. Ruled out: 1500 combinations of
+// pointer/index spelling for the five accesses, index types, separate counters. A goto row loop
+// scores 98.76 but mirrors $s0/$s1 and the buffers.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB184);
 #else
 void func_801CB184(void) {
-    u8 outBuf[0x14];
     u8 inBuf[0x14];
-    u8* pIn;
-    u8* pInOdd;
-    StringEntry* pEntry;
-    s32 offset;
+    u8 outBuf[0x14];
+    u8* pText;
+    StringEntry* pStrings;
+    s32 i;
     s32 j;
 
-    pIn = inBuf;
-    pInOdd = inBuf + 1;
-    pEntry = g_GameState.strings;
-    offset = 0;
-    if (offset < 0x26C) {
-    row:
+    pStrings = g_GameState.strings;
+    for (i = 0; i < 0x1F; i++) {
+        pText = (u8*)&pStrings[i];
         for (j = 0; j < 0x14; j += 2) {
-            pIn[j] = ((u8*)pEntry)[j];
-            pInOdd[j] = ((u8*)&g_GameState)[offset + j + 1];
-            if (((u8*)pEntry)[j] == 0 && ((u8*)&g_GameState)[offset + j + 1] == 0) {
+            inBuf[j] = pText[j];
+            inBuf[j + 1] = ((u8*)&g_GameState)[i * 0x14 + j + 1];
+            if (pText[j] == 0 && ((u8*)&g_GameState)[i * 0x14 + j + 1] == 0) {
                 break;
             }
         }
         SystemDecodeGlyphCodesN((u16*)inBuf, outBuf, j / 2);
         for (j = 0; j < 0x14; j++) {
-            ((u8*)pEntry)[j] = outBuf[j];
-        }
-        pEntry++;
-        offset += 0x14;
-        if (offset < 0x26C) {
-            goto row;
+            ((u8*)&pStrings[i])[j] = outBuf[j];
         }
     }
 }
@@ -1093,13 +1075,6 @@ void MenuApplySaveSlot(u32* pSrc) {
     func_801CB184();
 }
 
-// PARKED 99.31%, 1448 bytes / 362 insns = retail's size. Residual: retry and the hoisted -1
-// (noFd) swap $s0 / $s1 (retail retry $s1, -1 $s0), and 'offset = 0' lands before the fd test
-// instead of just before HeapAlloc's jal. Ruled out: no noFd local, separate counters per
-// retry loop, while(1) loop shapes, statement order around the open loop, permuter 4 min.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB304);
-#else
 u_char func_801CB304(void) {
     char path[0x40];
     s32 ready;
@@ -1158,88 +1133,82 @@ u_char func_801CB304(void) {
                 card = 1;
             }
             strcat(path, g_Menu->menuUnk2->records[g_Menu->menuUnk2->slotRecordIndexes[g_MenuCardSlotOrder[g_Menu->menuUnk2->selectedSlot]]].ids);
-            if (MenuLoadWindow2Text(0x65, MENU_WINDOW_TEXT_NONE, 1) != 0) {
-                goto cardRead;
-            }
-            g_Menu->menuUnk2->previousSelectedSlot = MENU_SLOT_NONE;
-            goto updateCursor;
-        cardReadFailed:
-            close(fileFd);
-            goto freeBuffer;
-        cardChecksumOk:
-            MenuLoadResourceSet(1);
-            MenuApplySaveSlot((u32*)pData);
-            MenuLoadResourceSet(0x11);
-            goto freeBuffer;
-        cardRead:
-            MenuCreateWindow2Strings(0x3B);
-            retry = 5;
-            g_Menu->soundEffectsEnabled = 0;
-            fd = -1;
-            noFd = -1;
-            do {
-                fd = open(path, 1);
-                if (fd == noFd) {
-                    fd = 0;
-                    MenuWaitCardOperationFrames(card);
-                }
-                fileFd = fd;
-            } while (fd == 0 && --retry != 0);
-            offset = 0;
-            if (fd != 0) {
-                g_Menu->pManager->shouldRenderCursors = 0;
-                pBuffer = HeapAlloc(0x2100, 1);
-                pData = pBuffer;
-                g_Menu->pManager->characterWindowBuilt = 0;
-                MenuSetCellGridPanelState(1);
-                do {
-                    MenuRenderFrame();
-                    retry = 5;
-                    do {
-                        if (read(fd, pData, 0x100) != 0x100) {
-                            fd = 0;
-                            MenuWaitCardOperationFrames(card);
-                        }
-                    } while (fd == 0 && --retry != 0);
-                    if (fd == 0) {
-                        goto cardReadFailed;
-                    }
-                    offset += 0x100;
-                    pData += 0x100;
-                } while (offset < (g_Menu->menuUnk2->saveBlockCount << 13));
-                close(fd);
-                pData = pBuffer + 0x100;
-                sum = 0;
-                count = 0x1EFE;
-                do {
-                    sum += *pData++;
-                } while (--count >= 0);
-                if (sum == *pData) {
-                    pData = pBuffer + 0x100;
-                    goto cardChecksumOk;
-                }
-                fd = 0;
-            freeBuffer:
-                HeapFree(pBuffer);
-            }
-            MenuSetCellGridPanelState(2);
-            MenuFreeWindow2Strings();
-            if (fd != 0) {
-                repeat = 0;
-                g_Menu->soundEffectsEnabled = 1;
-                MenuPlaySoundEffect(0x34);
-                g_Menu->soundEffectsEnabled = 0;
-                MenuLoadWindow2Text(0x5C, MENU_WINDOW_TEXT_NONE, 0);
+            if (MenuLoadWindow2Text(0x65, MENU_WINDOW_TEXT_NONE, 1) == 0) {
+                g_Menu->menuUnk2->previousSelectedSlot = MENU_SLOT_NONE;
             } else {
-                MenuLoadWindow2Text(0x3E, MENU_WINDOW_TEXT_NONE, 0);
-                g_Menu->menuUnk2->cardPollMode = 2;
+                MenuCreateWindow2Strings(0x3B);
+                retry = 5;
+                g_Menu->soundEffectsEnabled = 0;
+                noFd = -1;
+                do {
+                    fd = open(path, 1);
+                    if (fd == noFd) {
+                        fd = 0;
+                        MenuWaitCardOperationFrames(card);
+                    }
+                } while (fd == 0 && --retry != 0);
+                fileFd = fd;
+                if (fd != 0) {
+                    g_Menu->pManager->shouldRenderCursors = 0;
+                    pBuffer = HeapAlloc(0x2100, 1);
+                    offset = 0;
+                    pData = pBuffer;
+                    g_Menu->pManager->characterWindowBuilt = 0;
+                    MenuSetCellGridPanelState(1);
+                    do {
+                        MenuRenderFrame();
+                        retry = 5;
+                        do {
+                            if (read(fd, pData, 0x100) != 0x100) {
+                                fd = 0;
+                                MenuWaitCardOperationFrames(card);
+                            }
+                        } while (fd == 0 && --retry != 0);
+                        if (fd == 0) {
+                            close(fileFd);
+                            goto freeBuffer;
+                        }
+                        offset += 0x100;
+                        pData += 0x100;
+                    } while (offset < (g_Menu->menuUnk2->saveBlockCount << 13));
+                    close(fd);
+                    // The file's second 0x100 block starts the save; its last byte is the checksum.
+                    do {
+                        pData = pBuffer + 0x100;
+                        sum = 0;
+                        for (count = 0; count < 0x1EFF; count++) {
+                            sum += *pData++;
+                        }
+                        if (sum == *pData) {
+                            pData = pBuffer + 0x100;
+                            MenuLoadResourceSet(1);
+                            MenuApplySaveSlot((u32*)pData);
+                            MenuLoadResourceSet(0x11);
+                            break;
+                        }
+                        fd = 0;
+                    } while (0);
+                freeBuffer:
+                    HeapFree(pBuffer);
+                }
+                MenuSetCellGridPanelState(2);
+                MenuFreeWindow2Strings();
+                if (fd != 0) {
+                    repeat = 0;
+                    g_Menu->soundEffectsEnabled = 1;
+                    MenuPlaySoundEffect(0x34);
+                    g_Menu->soundEffectsEnabled = 0;
+                    MenuLoadWindow2Text(0x5C, MENU_WINDOW_TEXT_NONE, 0);
+                } else {
+                    MenuLoadWindow2Text(0x3E, MENU_WINDOW_TEXT_NONE, 0);
+                    g_Menu->menuUnk2->cardPollMode = 2;
+                }
+                MenuSetCellGridPanelState(0);
+                g_Menu->menuUnk2->cardEnumerated[0] = 0;
+                g_Menu->menuUnk2->cardEnumerated[1] = 0;
+                g_Menu->menuUnk2->previousCardSlotCounts[0] = MENU_SLOT_NONE;
+                g_Menu->menuUnk2->previousCardSlotCounts[1] = MENU_SLOT_NONE;
             }
-            MenuSetCellGridPanelState(0);
-            g_Menu->menuUnk2->cardEnumerated[0] = 0;
-            g_Menu->menuUnk2->cardEnumerated[1] = 0;
-            g_Menu->menuUnk2->previousCardSlotCounts[0] = MENU_SLOT_NONE;
-            g_Menu->menuUnk2->previousCardSlotCounts[1] = MENU_SLOT_NONE;
-        updateCursor:
             g_Menu->pCursors->shouldUpdatePosition[0] = 1;
             break;
         case 2:
@@ -1253,7 +1222,6 @@ u_char func_801CB304(void) {
     g_Menu->unk334 = 1;
     return result;
 }
-#endif
 
 
 

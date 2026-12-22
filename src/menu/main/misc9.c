@@ -152,27 +152,16 @@ void MenuDrawStatTable(u8 arg0, u8 arg1, u8 arg2, u8 arg3);
 void MenuApplyEquippedItemBonuses(MenuDressingRoom* pDressingRoom, u8 characterId);
 void MenuComputeCharacterStats(MenuDressingRoom* pDressingRoom, u8 characterId);
 
-// 99.14%, 1068 bytes (retail's size). Not matched with plausible source. Matches with two priority probes: 'refresh |= 1' in two nested do-while(0) and 'active = 0' (case 5) in one, so refresh and active each need more references or a deeper loop; the itemIDs clear then also needs '*(u8*)(idx + (s32)(pQuantities + idOffset)) = 0' for retail's addu order. Tried: no pItemId local, a macro block around case 4 or the apply loop, wider flag types, do-while outer loop.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DB920);
-#else
 u8 func_801DB920(s32 arg0, s32 arg1) {
     MenuShopItem* pItem;
     MenuPointerCursors* pCursors;
-    s32 idx;
     s32 i;
     u16 result;
     u32 paged;
-    u16 mask;
-    u8* pQuantity;
-    u8* pQuantities;
     u8 refresh;
     u8 flags;
     s32 slot;
     u8 active;
-    u8 quantity;
-    s32 idOffset;
-    u8* pItemId;
 
     slot = g_Menu->characterSlot;
     g_MenuCharactersAllocated = 0;
@@ -193,9 +182,6 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
     }
     MenuCreateWindow(2, 0x10, 0xE, 0x90, 0xB0, 0, 0, 4, 0);
     while (active) {
-        pQuantities = g_GameState.itemQuantities;
-        idx = arg0 * 2 + arg1;
-        pQuantity = &pQuantities[idx];
         MenuRenderFrame();
         if (refresh) {
             refresh = 0;
@@ -208,7 +194,6 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
         pCursors->shouldRender[2] = 0;
         pCursors->shouldRender[1] = 0;
         pCursors->shouldRender[0] = 0;
-        idOffset = MAX_INVENTORY_ITEMS;
         result = 0;
         if (paged) {
             i = 0;
@@ -227,37 +212,33 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
             g_Menu->pCursors->shouldRender[slot] = 1;
         }
         g_Menu->pManager->shouldRenderCursors = 1;
-        if (*pQuantity == 0) {
+        if (g_GameState.itemQuantities[arg0 * 2 + arg1] == 0) {
             active = 0;
         }
-        if (active == 0) {
+        if (!active) {
             break;
         }
         switch (g_Menu->input) {
         case 4:
             refresh = 0;
-            i = 0;
-            pItemId = &g_GameState.itemIDs[idx];
-            for (; i < 3; i++) {
-                mask = MenuAndBitMaskLsbFirst(result, i);
-                if (mask != 0) {
+            for (i = 0; i < 3; i++) {
+                if (MenuAndBitMaskLsbFirst(result, i) != 0) {
                     if (func_801E31C0(g_Menu->pDressingRoom, g_Menu->pManager->currentCharacterIDs[i],
-                                      *pItemId) == 0) {
+                                      g_GameState.itemIDs[arg0 * 2 + arg1]) == 0) {
                         refresh |= 1;
                     }
                 }
             }
             if (refresh) {
                 MenuPlaySoundEffect(0x37);
-                quantity = *pQuantity - 1;
-                *pQuantity = quantity;
-                if (quantity == 0) {
-                    (pQuantities + idOffset)[idx] = 0;
+                if (--g_GameState.itemQuantities[arg0 * 2 + arg1] == 0) {
+                    g_GameState.itemIDs[arg0 * 2 + arg1] = 0;
                 }
+                refresh = 1;
             } else {
                 MenuPlaySoundEffect(4);
+                refresh = 1;
             }
-            refresh = 1;
             break;
         case 5:
             active = 0;
@@ -285,7 +266,6 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
     MenuFreeWindow(2);
     return result;
 }
-#endif
 
 
 
@@ -310,20 +290,13 @@ void MenuSwapInventoryItems(s32 index0, s32 index1) {
 }
 
 void MenuFitInventoryWindowToItems(void) {
-    s32 count;
     s32 index;
     s32 last;
 
-    index = 0;
-    count = 0;
-    while (count < MAX_INVENTORY_ITEMS) {
+    for (index = 0; index < MAX_INVENTORY_ITEMS; index++) {
         if (g_GameState.itemIDs[index] != 0) {
             last = index;
         }
-        count++;
-        index++;
-        do {
-        } while (0);
     }
 
     if (last < MENU_INVENTORY_PAGE_ITEM_COUNT) {
@@ -340,10 +313,6 @@ void MenuFitInventoryWindowToItems(void) {
     }
 }
 
-// 98.06%, 888 bytes vs retail 896. Not matched with plausible source. Matches with 'needsOpen = 0' in two nested do-while(0) (needsOpen needs more references than active) plus an empty do-while(0) after the case 5 if/else (keeps retail's extra j). Tried: macro blocks around the window setup or case 5, while/for on needsOpen, early-break shapes of case 5, wider flag types.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DBE54);
-#else
 s32 func_801DBE54(void) {
     u8 active;
     u8 needsOpen;
@@ -364,7 +333,7 @@ s32 func_801DBE54(void) {
     MenuFitInventoryWindowToItems();
     MenuInitializeArrowCursor(0);
     MenuInitializeArrowCursor(1);
-    do {
+    while (active) {
         MenuRenderFrame();
         if (row != prevRow) {
             func_801DA5BC(row);
@@ -388,16 +357,17 @@ s32 func_801DBE54(void) {
         case 4:
             if (selectedSlot == 0xFF) {
                 selectedSlot = row * 2 + col;
-            } else if (row * 2 + col == selectedSlot) {
-                if (func_801DB920(row, col) != 0) {
+            } else {
+                if (row * 2 + col == selectedSlot) {
+                    if (func_801DB920(row, col) != 0) {
+                        prevRow = 0xFF;
+                        prevCol = 0xFF;
+                    }
+                } else {
+                    MenuSwapInventoryItems(row * 2 + col, selectedSlot);
                     prevRow = 0xFF;
                     prevCol = 0xFF;
                 }
-                selectedSlot = 0xFF;
-            } else {
-                MenuSwapInventoryItems(row * 2 + col, selectedSlot);
-                prevRow = 0xFF;
-                prevCol = 0xFF;
                 selectedSlot = 0xFF;
             }
             break;
@@ -471,14 +441,13 @@ s32 func_801DBE54(void) {
             prevCol = 0xFF;
             break;
         }
-    } while (active);
+    }
     MenuHidePointerCursors();
     MenuFreeArrowCursor(0);
     MenuFreeArrowCursor(1);
     MenuClearBytes(8, g_Menu->pManager->shouldRenderStrings10E0);
     return 1;
 }
-#endif
 
 
 
@@ -749,10 +718,7 @@ void MenuBuildUnk430PanelColumns(u_char arg0, u_char arg1) {
 // prim adder in misc5 renders. arg2 selects the panel kind (item / gear list / gear two
 // columns) and with it the string id base and the dressing room record block.
 // arg1 is s32, not u_char: the body masks it itself, and a u_char parameter makes cc1
-// zero-extend it once more before the first use (483 insns against retail's 482). The
-// file-scope prototype follows this definition; func_801DD790's park wants u_char back
-// at its call site (retail masks $a1 there, 94.46 vs 94.14), so it must re-declare it
-// locally if that body is un-parked.
+// zero-extend it once more before the first use (483 insns against retail's 482).
 void MenuBuildEquipmentColumn(u_char arg0, s32 arg1, u_char arg2) {
     u8* pImage;
     MenuEquipmentSlotRecord* pRecord;
@@ -880,26 +846,16 @@ void MenuSetUnk430PanelShading(u_char arg0) {
     }
 }
 
-// 95.96%, 1940 bytes (retail's size); differences are saved-register names. Retail keeps arg2 (s2) apart from its loop copy 'group' (s3); ours coalesces them, so refresh/slot/mask rotate. 'do { found = 1; } while (0)' gives 96.07%. Tried: nesting on other flags, wider slot/group/parameter types, a short permuter run.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DD790);
-#else
 void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
     MenuPointerCursors* pCursors;
-    MenuEquipmentSlotRecord* pSlots;
     MenuEquipmentSlotRecord* pRecord;
     u8 refresh;
     u8 mask;
-    u8 slot;
-    u8 group;
     u8 found;
-    u8 column;
     s32 i;
     s32 charSlot;
     s32 flag;
     s32 heightAdd;
-    s32 value;
-    s32 maxValue;
 
     mask = 1;
     refresh = 1;
@@ -907,32 +863,26 @@ void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
     charSlot = g_Menu->characterSlot;
     switch (arg2) {
     case 0:
-        pSlots = g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[arg0]];
-        pRecord = &pSlots[arg1] + 22;
+        pRecord = (MenuEquipmentSlotRecord*)g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[arg0]] + arg1 + 22;
         break;
     case 1:
-        pSlots = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId];
-        pRecord = &pSlots[arg1] + 21;
+        pRecord = (MenuEquipmentSlotRecord*)g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId] + arg1 + 21;
         break;
     case 2:
-        pSlots = g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId];
         heightAdd = 0x18;
+        pRecord = (MenuEquipmentSlotRecord*)g_Menu->pDressingRoom->pGearBlocks[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId] + arg1 + 37;
         charSlot = arg0;
-        pRecord = &pSlots[arg1] + 37;
         break;
     }
     MenuCreateWindow(2, 0x10, 0xE, 0x90 + heightAdd, 0xB0, 0, 0, 4, 0);
     flag = pRecord->flags & 1;
     while (mask) {
-        slot = arg0;
-        group = arg2;
         MenuRenderFrame();
         if (refresh) {
-            MenuBuildUnk430PanelColumns(slot, group);
-            column = arg1;
-            MenuBuildEquipmentColumn(slot, column, group);
+            MenuBuildUnk430PanelColumns(arg0, arg2);
+            MenuBuildEquipmentColumn(arg0, (u8)arg1, arg2);
             MenuSetUnk430PanelShading(1);
-            MenuBuildPartyCharacterPrims(group);
+            MenuBuildPartyCharacterPrims(arg2);
             refresh = 0;
         }
         mask = 0;
@@ -957,13 +907,14 @@ void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
             g_Menu->pCursors->shouldRender[charSlot] = 1;
         }
         g_Menu->pManager->shouldRenderCursors = 1;
-        if (group != 2) {
-            value = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].mp - pRecord->mpCost;
+        if (arg2 != 2) {
+            if (g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].mp - pRecord->mpCost < 0) {
+                mask = 0;
+            }
         } else {
-            value = g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId].fuel - pRecord->fuelCost;
-        }
-        if (value < 0) {
-            mask = 0;
+            if (g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId].fuel - pRecord->fuelCost < 0) {
+                mask = 0;
+            }
         }
         if (mask == 0) {
             break;
@@ -975,43 +926,46 @@ void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
         case 4:
             found = 0;
             for (i = 0, refresh = 0; i < 3; i++) {
-                if (MenuAndBitMaskLsbFirst(mask, i) != 0) {
-                    if (group != 2) {
-                        value = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].hp;
-                        maxValue = g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].maxHp;
-                    } else {
-                        value = g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].gearId].hp;
-                        maxValue = g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg1]].gearId].maxHp;
-                    }
-                    if (value != maxValue) {
+                if (MenuAndBitMaskLsbFirst(mask, i) == 0) {
+                    refresh = 0;
+                    continue;
+                }
+                if (arg2 != 2) {
+                    if (g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].hp != g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].maxHp) {
                         found = 1;
                         refresh = 1;
                     }
-                    if (refresh) {
-                        MenuApplyDressingRoomSlotHpBonus(g_Menu->pDressingRoom, g_Menu->pManager->currentCharacterIDs[arg0], g_Menu->pManager->currentCharacterIDs[i], arg1, group);
+                } else {
+                    if (g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[i]].gearId].hp != g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg1]].gearId].maxHp) {
+                        found = 1;
+                        refresh = 1;
                     }
+                }
+                if (refresh) {
+                    MenuApplyDressingRoomSlotHpBonus(g_Menu->pDressingRoom, g_Menu->pManager->currentCharacterIDs[arg0], g_Menu->pManager->currentCharacterIDs[i], arg1, arg2);
                 }
                 refresh = 0;
             }
             if (found) {
-                if (group != 2) {
+                if (arg2 != 2) {
                     g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].mp -= pRecord->mpCost;
                 } else {
                     g_GameState.gears[g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId].fuel -= pRecord->fuelCost;
                 }
                 MenuPlaySoundEffect(0x37);
+                refresh = 1;
             } else {
                 MenuPlaySoundEffect(4);
+                refresh = 1;
             }
-            refresh = 1;
             break;
         case 1:
-            if (group == 0) {
+            if (arg2 == 0) {
                 charSlot = MenuStepPartySlot(charSlot, 0, 0);
             }
             break;
         case 3:
-            if (group == 0) {
+            if (arg2 == 0) {
                 charSlot = MenuStepPartySlot(charSlot, 1, 0);
             }
             break;
@@ -1032,12 +986,7 @@ void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
     }
     MenuFreeWindow(2);
 }
-#endif
 
-// 94.40%, 884 bytes vs retail 888 (99.95+ with a probe). Not matched with plausible source. Matches with 'needsOpen = 0' in three nested do-while(0): needsOpen needs about 8 weighted references to take s5 from the hoisted constant 1. The literal 4 (not a 'mode' local, which alone measures 94.87) and the u_short arg2 are both needed for that match. Tried: while/for on needsOpen, macro blocks around the window setup, wider flag types.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DDF24);
-#else
 void func_801DDF24(u_char arg0, u_char arg1, u_short arg2) {
     u8 active;
     u8 needsOpen;
@@ -1057,7 +1006,7 @@ void func_801DDF24(u_char arg0, u_char arg1, u_short arg2) {
     kind = arg2;
     MenuCreateUnk430Panel(kind);
     MenuInitializeArrowCursor(0);
-    do {
+    while (active) {
         MenuRenderFrame();
         if (slot != prevSlot) {
             MenuBuildUnk430PanelColumns(slot, arg2);
@@ -1075,7 +1024,6 @@ void func_801DDF24(u_char arg0, u_char arg1, u_short arg2) {
             MenuCreateWindow(5, 0xC, 0x86, 0xAC, 0x38, 0, 1, 4, 0);
             MenuCreateWindow(4, D_801E9794[kind][0], 0xA6, D_801E97A0[kind][0], 0x18, 0, 1, 4, 0);
             MenuCreateWindow(3, 0xC8, 0x86, 0x50, 0x18, 0, 1, 4, 0);
-            needsOpen = 0;
             if (arg1) {
                 MenuStartOpenAnimation();
                 MenuTweenCharacterWindows(0, 0);
@@ -1083,6 +1031,7 @@ void func_801DDF24(u_char arg0, u_char arg1, u_short arg2) {
             }
             g_Menu->pManager->playTimeDigitsActive = 0;
             g_Menu->pManager->shouldRenderWindow[1] = 0;
+            needsOpen = 0;
         }
         switch (g_Menu->input) {
         case 4:
@@ -1128,11 +1077,10 @@ void func_801DDF24(u_char arg0, u_char arg1, u_short arg2) {
             slot = MenuStepPartySlot(slot, 1, arg2);
             break;
         }
-    } while (active);
+    }
     MenuClearBytes(8, g_Menu->pManager->shouldRenderStrings10E0);
     MenuFreeArrowCursor(0);
 }
-#endif
 
 
 
@@ -1220,10 +1168,6 @@ void MenuCreateListWindow(u_char arg0, u_char arg1) {
     MenuCreateWindow(4, 0x10, 0xC, 0x80, label, 0, 1, 4, 0);
 }
 
-// 95.01%, 2768 bytes vs retail 2824 (692 vs 706 insns), frame 8 bytes short. Ours hoists 'page' into a saved register in the render loop where retail reloads it from the stack, and cross-jumps an id-check tail retail keeps twice. Tried: for-loop scan, wider groupMask, quantity local, do-while(0) barriers and nesting; none reduce the size gap usefully.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DE5CC);
-#else
 s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     RECT rect;
     u8 digitCodes[8];
@@ -1238,23 +1182,13 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     GearWeapon* pSlotGearWeapon;
     u16 slotGroup;
     u16 groupMask;
-    MenuDressingRoom* pDressingRoom;
     GearAccessory* pGearAccessory;
     u8* pWorkspace;
-    u8* pPanelIds;
-    u8* pIds;
-    u8* pQuantities;
-    u8* pName;
     u8 flag;
-    u8 itemId;
-    u32 quantity;
-    u8 tens;
     s32 i;
-    s32 j;
 
     digitCodes[1] = 0;
     digitCodes[3] = 0;
-    count = 0;
     if (arg3 != 0) {
         if (arg4 == 0) {
             page = arg2 + 1;
@@ -1269,13 +1203,12 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
         if (arg2 != 0) {
             page = 5;
             limit = MAX_INVENTORY_ACCESSORIES;
-            pDressingRoom = g_Menu->pDressingRoom;
-            pPanelIds = (u8*)g_Menu->pEquipmentPanel;
-            pAccessory = &pDressingRoom->pAccessoriesData[(pPanelIds + arg2)[MENU_PANEL_ACCESSORY_IDS - 1]];
-            slotGroup = pAccessory->equipGroup;
+            i = 0;
             groupMask = 0;
-            for (j = 0; j < MENU_ACCESSORY_SLOT_COUNT; j++) {
-                pAccessory = &pDressingRoom->pAccessoriesData[(pPanelIds + j)[MENU_PANEL_ACCESSORY_IDS]];
+            pAccessory = &g_Menu->pDressingRoom->pAccessoriesData[((u8*)g_Menu->pEquipmentPanel + arg2)[MENU_PANEL_ACCESSORY_IDS - 1]];
+            slotGroup = pAccessory->equipGroup;
+            for (; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
+                pAccessory = &g_Menu->pDressingRoom->pAccessoriesData[((u8*)g_Menu->pEquipmentPanel + i)[MENU_PANEL_ACCESSORY_IDS]];
                 groupMask |= pAccessory->equipGroup;
             }
         } else {
@@ -1286,13 +1219,12 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
         if (arg2 != 0) {
             page = 5;
             limit = MAX_INVENTORY_ITEMS;
-            pDressingRoom = g_Menu->pDressingRoom;
-            pPanelIds = (u8*)g_Menu->pEquipmentPanel;
-            pGearAccessory = &pDressingRoom->pGearAccessories[(pPanelIds + arg2)[MENU_PANEL_ACCESSORY_IDS - 1]];
-            slotGroup = pGearAccessory->equipGroup;
+            i = 0;
             groupMask = 0;
-            for (j = 0; j < MENU_ACCESSORY_SLOT_COUNT; j++) {
-                pGearAccessory = &pDressingRoom->pGearAccessories[(pPanelIds + j)[MENU_PANEL_ACCESSORY_IDS]];
+            pGearAccessory = &g_Menu->pDressingRoom->pGearAccessories[((u8*)g_Menu->pEquipmentPanel + arg2)[MENU_PANEL_ACCESSORY_IDS - 1]];
+            slotGroup = pGearAccessory->equipGroup;
+            for (; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
+                pGearAccessory = &g_Menu->pDressingRoom->pGearAccessories[((u8*)g_Menu->pEquipmentPanel + i)[MENU_PANEL_ACCESSORY_IDS]];
                 groupMask |= pGearAccessory->equipGroup;
             }
         } else {
@@ -1306,120 +1238,120 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
         g_DressingRoomItemQuantities[i] = 0;
     }
 
-    i = 0;
     count = page == 5;
-    if (limit != 0) {
-        pQuantities = &g_DressingRoomItemQuantities[count];
-        pIds = &g_DressingRoomItemIds[count];
-        i = 0;
-        do {
-            if (arg4 == 0) {
-                pAccessory = &g_Menu->pDressingRoom->pAccessoriesData[g_GameState.accessoryIDs[i]];
-                pWeapon = &g_Menu->pDressingRoom->pWeaponsData[g_GameState.weaponIDs[i]];
-            } else {
-                pGearWeapon = &g_Menu->pDressingRoom->pGearWeapons[g_GameState.gearWeaponsIds[i]];
-                pGearAccessory = &g_Menu->pDressingRoom->pGearAccessories[g_GameState.gearPartsIds[i]];
-            }
-            flag = 0;
-            if (arg4 == 0) {
-                switch (page) {
-                case 0:
-                    if (MenuAndBitMaskLsbFirst(pWeapon->equipFlags, g_Menu->pManager->currentCharacterIDs[arg0]) != 0
-                        && pWeapon->equipGroup < 5 && g_GameState.weaponIDs[i] < 0x32) {
-                        flag = 1;
-                    }
-                    break;
-                case 1:
-                case 2:
-                case 3:
-                case 4:
-                    if (MenuAndBitMaskLsbFirst(pWeapon->equipFlags, g_Menu->pManager->currentCharacterIDs[arg0]) != 0
-                        && pWeapon->equipGroup == pSlotWeapon->equipGroup && g_GameState.weaponIDs[i] >= 0x32) {
-                        flag = 1;
-                    }
-                    break;
-                case 5:
-                    if (MenuAndBitMaskLsbFirst(pAccessory->equipFlags, g_Menu->pManager->currentCharacterIDs[arg0]) != 0) {
-                        if (pAccessory->equipGroup == 0
-                            || (slotGroup & pAccessory->equipGroup) != 0
-                            || (groupMask & pAccessory->equipGroup) == 0) {
-                            flag = 1;
-                        }
-                    }
-                    break;
+    for (i = 0; i < limit; i++) {
+        if (arg4 == 0) {
+            pAccessory = &g_Menu->pDressingRoom->pAccessoriesData[g_GameState.accessoryIDs[i]];
+            pWeapon = &g_Menu->pDressingRoom->pWeaponsData[g_GameState.weaponIDs[i]];
+        } else {
+            pGearWeapon = &g_Menu->pDressingRoom->pGearWeapons[g_GameState.gearWeaponsIds[i]];
+            pGearAccessory = &g_Menu->pDressingRoom->pGearAccessories[g_GameState.gearPartsIds[i]];
+        }
+        flag = 0;
+        if (arg4 == 0) {
+            switch (page) {
+            case 0:
+                if (MenuAndBitMaskLsbFirst(pWeapon->equipFlags, g_Menu->pManager->currentCharacterIDs[arg0]) != 0
+                    && pWeapon->equipGroup < 5 && g_GameState.weaponIDs[i] < 0x32) {
+                    flag = 1;
                 }
-            } else {
-                switch (page) {
-                case 0:
-                    if (MenuAndBitMaskLsbFirst32(pGearWeapon->equipFlags, g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId) != 0
-                        && pGearWeapon->equipGroup < 5 && g_GameState.gearWeaponsIds[i] < 0x32) {
-                        flag = 1;
-                    }
-                    break;
-                case 1:
-                case 2:
-                case 3:
-                case 4:
-                    if (MenuAndBitMaskLsbFirst32(pGearWeapon->equipFlags, g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId) != 0
-                        && pGearWeapon->equipGroup == pSlotGearWeapon->equipGroup && g_GameState.gearWeaponsIds[i] >= 0x32) {
-                        flag = 1;
-                    }
-                    break;
-                case 5:
-                    if (MenuAndBitMaskLsbFirst32(pGearAccessory->equipFlags, g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId) != 0) {
-                        if (pGearAccessory->equipGroup == 0
-                            || (slotGroup & pGearAccessory->equipGroup) != 0
-                            || (groupMask & pGearAccessory->equipGroup) == 0) {
-                            flag = 1;
-                        }
-                    }
-                    break;
+                break;
+            case 1:
+            case 2:
+            case 3:
+            case 4:
+                if (MenuAndBitMaskLsbFirst(pWeapon->equipFlags, g_Menu->pManager->currentCharacterIDs[arg0]) != 0
+                    && pWeapon->equipGroup == pSlotWeapon->equipGroup && g_GameState.weaponIDs[i] >= 0x32) {
+                    flag = 1;
                 }
+                break;
+            case 5:
+                if (MenuAndBitMaskLsbFirst(pAccessory->equipFlags, g_Menu->pManager->currentCharacterIDs[arg0]) != 0) {
+                    if (pAccessory->equipGroup == 0) {
+                        flag = 1;
+                    } else if (slotGroup & pAccessory->equipGroup) {
+                        flag = 1;
+                    } else if ((groupMask & pAccessory->equipGroup) == 0) {
+                        flag = 1;
+                    }
+                }
+                break;
             }
+        } else {
+            switch (page) {
+            case 0:
+                if (MenuAndBitMaskLsbFirst32(pGearWeapon->equipFlags, g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId) != 0
+                    && pGearWeapon->equipGroup < 5 && g_GameState.gearWeaponsIds[i] < 0x32) {
+                    flag = 1;
+                }
+                break;
+            case 1:
+            case 2:
+            case 3:
+            case 4:
+                if (MenuAndBitMaskLsbFirst32(pGearWeapon->equipFlags, g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId) != 0
+                    && pGearWeapon->equipGroup == pSlotGearWeapon->equipGroup && g_GameState.gearWeaponsIds[i] >= 0x32) {
+                    flag = 1;
+                }
+                break;
+            case 5:
+                if (MenuAndBitMaskLsbFirst32(pGearAccessory->equipFlags, g_GameState.characters[g_Menu->pManager->currentCharacterIDs[arg0]].gearId) != 0) {
+                    if (pGearAccessory->equipGroup == 0) {
+                        flag = 1;
+                    } else if (slotGroup & pGearAccessory->equipGroup) {
+                        flag = 1;
+                    } else if ((groupMask & pGearAccessory->equipGroup) == 0) {
+                        flag = 1;
+                    }
+                }
+                break;
+            }
+        }
 
-            if (flag != 0) {
-                if (arg4 == 0) {
-                    if (page != 5) {
-                        *pIds = g_GameState.weaponIDs[i];
-                        *pQuantities = g_GameState.weaponQuantities[i];
-                    } else {
-                        *pIds = g_GameState.accessoryIDs[i];
-                        *pQuantities = g_GameState.accessoryQuantities[i];
-                    }
-                } else if (page != 5) {
-                    *pIds = g_GameState.gearWeaponsIds[i];
-                    *pQuantities = g_GameState.gearWeaponsQty[i];
+        if (flag != 0) {
+            if (arg4 == 0) {
+                if (page != 5) {
+                    g_DressingRoomItemIds[count] = g_GameState.weaponIDs[i];
+                    g_DressingRoomItemQuantities[count] = g_GameState.weaponQuantities[i];
                 } else {
-                    *pIds = g_GameState.gearPartsIds[i];
-                    *pQuantities = g_GameState.gearPartsQty[i];
+                    g_DressingRoomItemIds[count] = g_GameState.accessoryIDs[i];
+                    g_DressingRoomItemQuantities[count] = g_GameState.accessoryQuantities[i];
                 }
-                pQuantities++;
-                pIds++;
-                count++;
+            } else {
+                if (page != 5) {
+                    g_DressingRoomItemIds[count] = g_GameState.gearWeaponsIds[i];
+                    g_DressingRoomItemQuantities[count] = g_GameState.gearWeaponsQty[i];
+                } else {
+                    g_DressingRoomItemIds[count] = g_GameState.gearPartsIds[i];
+                    g_DressingRoomItemQuantities[count] = g_GameState.gearPartsQty[i];
+                }
             }
-            i++;
-        } while (i < limit);
+            count++;
+        }
     }
 
     pWorkspace = HeapAlloc(0x3F6, 0);
-    for (i = 0, j = arg1; i < 8; i++, j++) {
-        itemId = g_DressingRoomItemIds[j];
-        if (itemId != 0) {
+    for (i = 0; i < 8; i++) {
+        if (g_DressingRoomItemIds[arg1 + i] != 0) {
             if (arg4 == 0) {
                 if (page != 5) {
-                    pName = GetWeaponName(itemId);
+                    g_Menu->pCharacterSpriteRecords->unk0[i].width = SystemRenderStringEntry(GetWeaponName(g_DressingRoomItemIds[arg1 + i]), pWorkspace, 0x24, 0);
                 } else {
-                    pName = GetAccessoryName(itemId);
+                    g_Menu->pCharacterSpriteRecords->unk0[i].width = SystemRenderStringEntry(GetAccessoryName(g_DressingRoomItemIds[arg1 + i]), pWorkspace, 0x24, 0);
                 }
-            } else if (page != 5) {
-                pName = GetGearWeaponName(itemId);
             } else {
-                pName = GetGearAccessoryName(itemId);
+                if (page != 5) {
+                    g_Menu->pCharacterSpriteRecords->unk0[i].width = SystemRenderStringEntry(GetGearWeaponName(g_DressingRoomItemIds[arg1 + i]), pWorkspace, 0x24, 0);
+                } else {
+                    g_Menu->pCharacterSpriteRecords->unk0[i].width = SystemRenderStringEntry(GetGearAccessoryName(g_DressingRoomItemIds[arg1 + i]), pWorkspace, 0x24, 0);
+                }
             }
-            g_Menu->pCharacterSpriteRecords->unk0[i].width = SystemRenderStringEntry(pName, pWorkspace, 0x24, 0);
-            tens = g_DressingRoomItemQuantities[j] / 10;
-            digitCodes[0] = (tens != 0) ? tens + 0x10 : 0xC3;
-            digitCodes[2] = g_DressingRoomItemQuantities[j] % 10 + 0x10;
+            if (g_DressingRoomItemQuantities[arg1 + i] / 10 != 0) {
+                digitCodes[0] = g_DressingRoomItemQuantities[arg1 + i] / 10 + 0x10;
+            } else {
+                digitCodes[0] = 0xC3;
+            }
+            digitCodes[2] = g_DressingRoomItemQuantities[arg1 + i] % 10 + 0x10;
             SystemDecodeGlyphCodesN((u16*)digitCodes, text, 2);
             g_Menu->pCharacterSpriteRecords->unk400[i].width = SystemRenderStringEntry(text, pWorkspace, 0x24, 1);
             rect.x = 0x180 + (i & 1) * 0x18;
@@ -1448,7 +1380,6 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     }
     return count;
 }
-#endif
 
 
 
@@ -1863,7 +1794,14 @@ void MenuReturnWeaponToInventory(u_char arg0, u_char arg1) {
     }
 }
 
-// 99.08%, 2468 bytes vs retail 2472. Two residuals: in the two list-closing arms retail loads 'closeList = 1' before the lui/lw of g_Menu and leaves a nop in the load hole, ours puts the li in the hole; and two prologue 'sb' spills of the 1-initialised flags are ordered differently. Tried: do-while(0) barriers and nesting on closeList, six statement orders in each arm, s32 closeList. Also: a C jump table here would leave main/misc9's rodata range 4 bytes short, so a match needs a rodata carve in the yaml.
+// The character/gear equipment panel. arg2 != 0 is the gear panel, arg1 asks for the open
+// animation, and group (toggled by LEFT/RIGHT on character id 4 and by a successful equip)
+// selects the weapon or accessory page whose four row y's are g_MenuEquipmentSlotRowY[group][slot].
+// Slot 0 is the weapon, 1..3 the accessories; for gears with group != 0 slots 1 and 2 are skipped.
+// PARKED byte-exact (2472 bytes), only a config line is missing: add '- [0x188, rodata]' before
+// main/misc10's [0x18C, .rodata] in config/menu.yaml (the C jump table lacks retail's trailing zero
+// word), then un-park. With that line check_bin.sh menu prints OK; without it every address after
+// the table moves by 4.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801E05D0);
 #else
@@ -1893,13 +1831,13 @@ void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
     s32 slotRow;
 
     active = 1;
+    needsWindow = 1;
     needsOpen = 1;
     group = 0;
     prevChar = 0xFF;
     slot = 0;
-    needsWindow = 1;
-    col = 0;
     prevSlot = 0xFF;
+    col = 0;
     prevCol = 0xFF;
     needsPanel = 0;
     cursorVisible = 0;
@@ -1978,10 +1916,8 @@ void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
                     MenuRenderFrame();
                 }
             }
-            do {
-                g_Menu->pCursors->shouldRender[0] = 1;
-                g_Menu->pManager->playTimeDigitsActive = 0;
-            } while (0);
+            g_Menu->pCursors->shouldRender[0] = 1;
+            g_Menu->pManager->playTimeDigitsActive = 0;
             needsWindow = 0;
             g_Menu->pManager->shouldRenderWindow[1] = 0;
         }
@@ -2062,7 +1998,6 @@ void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
                 break;
             case MENU_INPUT_CONFIRM:
                 equipResult = MenuEquipItemFromPanel(arg0, slot, group, kind);
-                prevChar = 0xFF;
                 if (equipResult != 0) {
                     group ^= 1;
                     needsOpen = 1;
@@ -2074,6 +2009,7 @@ void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
                 g_Menu->pCursors->shouldRender[0] = 1;
                 closeList = 1;
                 MenuBuildArrowCursorPrim(0, row, 3, 0);
+                prevChar = 0xFF;
                 col = 0;
                 g_Menu->pManager->shouldRenderArrowCursor[0] = 0;
                 break;
@@ -2110,152 +2046,3 @@ void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
     MenuFreeArrowCursor(0);
 }
 #endif
-
-
-/* Best: 98.88%, 2468 bytes (retail 2472), 617 vs 618 insns - 4 bytes short, so
-   PARKED. Everything in the body below is retail's: the prologue save order, all
-   three redraw guards, both switches with retail's case-body order (outer: 5, 4,
-   0/2, 1, 3, 9, 10; inner: 5, 4, 1, 3), the eight setXYWH stores with their
-   reloaded `g_Menu->pCursors`, and every call argument.
-   ROUND 594: re-measured, 98.88 / 2468 / 617 under gcc-2.6.0 is current. The
-   residual is sched2, not gas: cc1's own output (build/src/menu/main/misc9.c.s:5018)
-   already has `li $16,1` between `lw $2,g_Menu` and `lw $2,828($2)`, so the
-   `li` is scheduled into the load-use hole inside cc1 and maspsx then has nothing
-   to pad. NEW SPELLING measured dead this round: wrapping the assignment itself in
-   its own loop block (`do { closeList = 1; } while (0);`, as opposed to the
-   barrier BETWEEN the two statements the earlier rounds tried) is BYTE-IDENTICAL
-   to the plain body - 98.88 / 2468 / 617 - so the loop note does not pin the `li`
-   either. With no dependency to hang it on, no source order reaches retail's
-   position for that constant.
-   THE ONE MISSING INSTRUCTION IS A GAS LOAD-DELAY `nop`, and it is a scheduler
-   tie, not a structure error: in the inner switch's shared tail retail keeps
-   `lui v0,g_Menu / lw v0,0(v0) / nop / lw v0,0x33C(v0)` (a load-use hole gas
-   pads) and has its `li s0,0x1` for `closeList` ten insns EARLIER, right after
-   the `MenuCopyEquipmentFrom/ToPanel` call; our compile sinks that `li` into the
-   hole, so gas has nothing to pad and the function is one insn short.
-   MEASURED SPELLINGS of the closeList/shouldRender pair: `closeList = 1;` then a
-   separate `g_Menu->pCursors->shouldRender[0] = 1;` (either statement order)
-   cse's the two constants into one, so the store becomes `sb s0,0x140` and the
-   body is 615 insns (2464 bytes, 98.39%); the order `shouldRender[0] = 1;` then
-   `closeList = 1;` (what the body below uses) keeps retail's TWO `li 1` - `li
-   t0` for the store, `li s0` for closeList - but still sinks the `li s0`
-   (617/2468); the embedded form `closeList = g_Menu->pCursors->shouldRender[0]
-   = 1;` gives the same shape as that, and `store = closeList = 1` or a
-   `do { } while (0);` around the pair are worse (615/2464). Putting
-   `closeList = 1;` BEFORE the `MenuCopyEquipmentToPanel(arg0, kind)` call in the
-   same arm breaks the arm: 620 insns, 2480 bytes, 93.26%. An 8-minute permute.sh
-   run on the 98.42% body (2205 iterations) found only the slotRow change below,
-   so this tie is not reachable by random statement reordering. Round 419 measured
-   two more orders, both 616 insns / 2464 bytes / 98.71: `closeList = 1;` between
-   the MenuCopyEquipmentToPanel call and `cursorVisible = 0;`, and between
-   `cursorVisible = 0;` and the shouldRender store - in both, cse merges the two QI
-   1s (lever c-moved-constant-merges-then-sinks).
-   ROUND 432: un-parked and re-measured, the note's number is current (98.88%,
-   2468 bytes, 617 insns under gcc-2.6.0). One new spelling measured: closeList
-   = 1 FIRST, then MenuBuildArrowCursorPrim, then the shouldRender store (i.e.
-   the store moved below the call so cse cannot merge the two QI 1s) - 617
-   insns / 2468 bytes / 98.00, so no merge and both `li 1`s survive, but cc1 then
-   sinks the store below the call (`jal / lw g_Menu / #nop / lw 0x33C / li s0 /
-   sb s0,0x140`) and the arm loses retail's shape without gaining the nop. Worth
-   knowing for the next attempt: the BACK arm of this same function ALREADY has
-   retail's shape - on the current body cc1 hoists its `li s0,1` above the
-   cursor-prim argument setup AND keeps both `li 1`s (emission: `jal
-   MenuCopyEquipmentFromPanel / li s0,1 / move a0,0 / move a1,row / lw g_Menu /
-   li a2,3 / sb $0,col / lw pCursors / move a3,0 / li t0,1 / jal`) - so the
-   hoist is reachable in this unit and the residual is only why cse merges the
-   pair in the CONFIRM arm; every order that puts closeList first merges it.
-   PROLOGUE: the init block must assign prevRow = 0xFF and row = 0 AFTER
-   listOpen = 0, not before needsPanel - that is worth 98.56 to 98.88. The two
-   prologue rows still differing are the `sb t0,0x38` (active) and `sb t0,0x40`
-   (needsWindow) stores, emitted about two insns later than retail's among the
-   callee-save spills; the statement order already equals retail's, so those are
-   the same scheduler floating stores and not a source shape to hunt.
-   PRESET RULED OUT (round 396, this body): 98.56 on the unit's gcc-2.6.0, 98.3
-   on plain 2.7.2, 95.0 on 2.7.2-cdk, 71.7 on 2.6.0 -O3, and 2.6.0 -G0 does not
-   compile the unit at all.
-   Also needed and already in: prevChar is u_char and group is u_char (retail
-   masks both sides of every `!= prevChar` and does `andi ...s6,0xff` at the
-   calls); `scrollY = 100 * row / count; scrollY = scrollY / 2;` as two
-   statements (one expression puts the div result in v0, retail uses a1); the
-   y-row table read via `(pSlotY = &g_MenuEquipmentSlotRowY[...][0])[0]` inside the setXYWH
-   argument (a separate statement hoists the index math into the two load-delay
-   slots and costs two more nops; 4 lhu of it, so the address - not the value -
-   is what retail CSEs into $s0), and that row index in its own `s32 slotRow`
-   local at the 2nd and 3rd y store, which is what closed the old v0/v1-vs-v1/v0
-   swap of the table and prim addresses (98.42 -> 98.56; found by permute.sh).
-   JUMP TABLE (round 419, MEASURED - this replaces the old "C .rodata lands before
-   asm .rodata" reading, which is the REPORT-mode artifact lever
-   i-jtbl-offset-follows-file-position describes): this stub owns jtbl_801C515C at
-   +0x60 of the unit's .rodata range (0xFC..0x18C, three 0x30-byte tables:
-   func_801DBE54's at +0x00, func_801DDF24's at +0x30, this one last; 11 cases =
-   44 bytes plus 4 of pad each). Unparking this body and building in MATCHING mode
-   (check_bin.sh menu) gives an object .rodata of 0x8C with the two asm tables at
-   +0x00 and +0x30 and this function's C table at +0x60 - retail's EXACT address -
-   because cc1 emits function_rodata after its own function's body
-   (build/src/menu/main/misc9.c.s ends with the .align 3 table, i.e. after the two
-   earlier stubs' .include'd .rodata). The only thing missing is the trailing
-   4-byte zero word, so the unit's .rodata is 4 short of its range and
-   `culprit.sh menu` then lists every function of the overlay as shifted - exactly
-   the misc10 case config/menu.yaml already fixes with a 4-byte carve
-   (`[0x248, rodata]` there). So this function ships iff (a) the C reaches retail's
-   2472 bytes and (b) `[0x188, rodata]` is added before main/misc10's range.
-   Semantics: the character/gear equipment panel - arg2 != 0 is the gear panel,
-   arg1 asks for the open animation, and group (toggled by LEFT/RIGHT on
-   character id 4 and by a successful equip) selects the weapon vs accessory page
-   whose four row y's are g_MenuEquipmentSlotRowY[group][slot]. Slot 0 is the weapon, 1..3 the
-   accessories; for gears (arg2 != 0) with group != 0 slots 1 and 2 are skipped.
-   ROUND 551: un-parked and re-measured - 98.88% / 2468 / 617 is current under
-   gcc-2.6.0 (this function IS lever c-moved-constant-merges-then-sinks; the
-   class is c-two-loads-hoist-the). TWO NEW spellings measured dead on the
-   CONFIRM arm, both at 617 insns / 2468 bytes: a `do { } while (0);` between
-   `closeList = 1;` and the shouldRender store DOES stop the cse merge (both
-   `li 1`s survive - the store keeps `li t0`) but the loop note then floats the
-   `cursorVisible = 0` store BELOW the cursor-prim call, so the emission becomes
-   `jal / sb t0,0x140 / lw g_Menu / li s0 / sb $0,0x50 / lw 0x33C` = 98.56%
-   (128 differing lines); the same barrier with the natural store-then-closeList
-   order is byte-identical to the body below (98.88%, 126 lines - the barrier is
-   folded away). So the arm's early `li s0` is not reachable from a barrier
-   either, and the residual is exactly the sourced/sinked `li` in the
-   `lw g_Menu` load hole.
-   SHIP CONDITION, re-checked this round against config/menu.yaml: this stub is
-   convertible (tools/scripts/convertible.py prints OK, 630 insns) but its
-   jtbl_801C515C has to land at +0x60 of the unit's [0xFC,0x18C) = 0x90-byte
-   rodata range, and a C table is 0x2C with no trailing zero word, so the unit's
-   .rodata comes out 4 short: it needs a `[0x188, rodata]` carve before
-   main/misc10's [0x18C, .rodata] (the misc10 case at [0x248, rodata] is the
-   same fix) AND the 2472-byte body. Do not hunt the last instruction without
-   that carve.
-   ROUND 634: LAYOUT QUESTION SETTLED BY MEASUREMENT, and the round-525 reading is
-   the WRONG one. Un-parked this body and built in MATCHING mode: the unit object's
-   .rodata is 0x8C and `objdump -s -j .rodata` shows the two asm tables at +0x00 and
-   +0x30 (12 words each, retail's trailing zero word included) and THIS function's
-   C table THIRD, at +0x60 = retail's jtbl_801C515C address, with 11 words / 0x2C.
-   So an owner's C table lands where its function sits in the file and converting
-   this stub alone does NOT permute the range (round 419 was right); the range is 4
-   bytes short only because the C table lacks retail's twelfth (zero) word, and
-   `culprit.sh menu` starts at the first byte of .text (0x801CC6EA), not inside the
-   blob, i.e. no table moved. Ship condition, both halves still open: the 2472-byte
-   body AND a 4-byte anonymous carve `[0x188, rodata]` (misc9 range shortened to
-   [0xFC, .rodata, main/misc9] ..0x188), exactly the misc10 precedent at 0x248.
-   THE ONE MISSING INSTRUCTION, reconfirmed from the object: the entire body differs
-   from retail only in the prologue's two floated stores (0x38/0x40) and this arm's
-   sunk `li s0,1`; retail's `li s0,1` sits right after the MenuCopyEquipmentToPanel
-   delay slot and gas then pads the `lw g_Menu / lw 0x33C` load hole with the nop,
-   ours sinks the `li` into the hole. NEW DEAD END measured: declaring closeList
-   `u32` with `if ((u8)closeList)` (a QI/SI mode mismatch, which DOES stop the cse
-   merge that kills the closeList-first order) is 97.98 / 2468 / 617 with 140
-   differing lines - sched2 sinks the `li` anyway, so the mode of the flag is not the
-   handle.
-   ROUND 658, three more barrier placements measured dead (the residual is a scheduler
-   rank tie: a set of a constant read only outside this block has rank 1, so sched2
-   always parks it in the load hole; retail's early position needs a block boundary
-   that the empty-statement barrier cannot supply here): `do { } while (0);` at the
-   HEAD of the arm with the closeList-first order is 98.71 / 2464 / 616 (the label
-   does not stop the QI-constant cse merge, so the second `li 1` is lost); the same
-   barrier between the shouldRender store and the cursor-prim call, retail's store
-   order kept, is byte-identical to the body below (98.88, the barrier folds away);
-   and `closeList = 1;` moved to the END of the arm, after the shouldRenderArrowCursor
-   store, is 98.45 / 2468 / 617 with 200 differing lines (the store then loses its
-   jal delay slot). Do not re-spell this arm without a new idea about the block
-   boundary. */
-

@@ -61,7 +61,6 @@ menu/main/misc7_r2	MenuSetGearWindowWideNumber2Prims	volatile-cast	4
 menu/main/misc7_r2	MenuSetGearWindowWideNumberPrims	volatile-cast	4
 menu/main/misc8	MenuSetGearWindowQuads	double-negate	1
 menu/main/misc8	MenuSetStatRowLabelQuads	volatile-cast	2
-menu/main/misc9	MenuFitInventoryWindowToItems	empty-do-while	1
 movie/main/misc1	MovieUpdateGlowPoly	volatile-cast	3
 slus_006.64/psyq/libapi	-	volatile-decl	1
 slus_006.64/psyq/libcd/bios	-	volatile-decl	2
