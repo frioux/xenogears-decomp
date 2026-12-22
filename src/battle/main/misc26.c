@@ -188,6 +188,45 @@ typedef struct {
     /* 0x24 */ u16 index[4]; // part indices func_800B1F6C transforms
 } BattleModelPrim; // Size: 0x2C
 
+// Current frame published to the rest of the battle code.
+typedef struct {
+    /* 0x0 */ mem_addr unk0;
+    /* 0x4 */ mem_addr unk4;
+    /* 0x8 */ mem_addr unk8;
+    /* 0xC */ mem_addr unkC;
+    /* 0x10 */ mem_addr unk10;
+    /* 0x14 */ s32 unk14;
+    /* 0x18 */ s32 unk18;
+} BattleFrame; // Size: 0x1C
+
+typedef struct {
+    /* 0x0 */ u32 unk0;
+    /* 0x4 */ u32 flags;
+    /* 0x8 */ u32 unk8;
+    /* 0xC */ BattleFrame frames[1];
+} BattleFrameTable;
+
+extern BattleFrame D_800C3BD0[];
+
+s32 BattleResolveFramePointers(u8 *p, s32 index) {
+    BattleFrameTable *pTable;
+    BattleFrame *pSrc;
+    BattleFrame *pDst;
+
+    pTable = (BattleFrameTable *)p;
+    pSrc = &pTable->frames[index];
+    pDst = D_800C3BD0;
+    *pDst = *pSrc;
+    if ((pTable->flags & 1) == 0) {
+        pDst->unk0 = pDst->unk0 + (mem_addr)pSrc;
+        pDst->unk8 = pDst->unk8 + (mem_addr)pSrc;
+        pDst->unk10 = pDst->unk10 + (mem_addr)pSrc;
+    }
+    g_BattlePrimCount = 0;
+    g_BattlePrimCursor = (u8 *)pDst->unk10;
+    return pSrc->unk14;
+}
+
 u8 *BattleGetFrame(u8 *pBase, s32 n) {
     return &pBase[n * 0x1C + 0xC];
 }

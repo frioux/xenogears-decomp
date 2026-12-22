@@ -7,15 +7,6 @@
 #include "system/archive.h"
 #include "psyq/libsn.h"
 
-/*
- * This unit's retail object materialises absolute symbol addresses into allocated
- * registers (lui $v0 / $v1 / $s0 ...) for every access, and it was assembled with
- * li left unexpanded (the XenoBattleTail preset's --dont-expand-li). At -G8 our
- * assembler expands a one-shot absolute store's address through $at; at -G0 gcc
- * splits it itself, which is what retail does: BattleClearFlagD2FDC, BattleSetSpriteTemplate and
- * BattleFreeActorArchiveAndSoundSeds are 100.00% under gcc 2.7.2-cdk -G0 and 45/45/81.63% at -G8.
- */
-
 // The battle's display region; the second of the two frame buffers starts one height down.
 #define BATTLE_DISP_WIDTH 320
 #define BATTLE_DISP_HEIGHT 224
@@ -346,10 +337,6 @@ void BattleInitStageDisplay(s32 arg0) {
    that frame's DISPENV 0x5C bytes later, then the frame's ordering table (the 0x1000
    tags BattleInitFrameRenderState clears with ClearOTagR at DRAWENV + 0x70). */
 
-// This unit is a cdk unit (XenoBattleTailCdk, per-file): retail rebases the tail
-// once (addiu $s0,$s0,-0xBCC off the DISPENV base = g_BattleStateWork) and then does eight
-// sh off that register, where plain 2.7.2 folds base+offset into one absolute
-// address per store and maspsx expands each through $at (16 insns instead of 11).
 // The pBase assignment must stay after the SetGeomOffset call: that is what puts
 // the three prologue saves in retail's order.
 void BattleInitDispEnvAndDrawEnv(void) {

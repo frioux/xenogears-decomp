@@ -447,9 +447,7 @@ void BattleInitPulseTrianglePrims(void) {
             ((u8 *)g_BattlePulseTrianglePrims)[(i * 2 + j) * sizeof(POLY_G3) + 0x16] = 0;
         }
     }
-    // The ramp word stays an untyped store: written as `->fade` (s32 or a union member
-    // alike) gcc 2.7.2 sinks it behind the two flag stores and hoists 0xFF late, 97.87%.
-    *(s32 *)(g_BattlePulseTrianglePrims + 0xE0) = 0xFF;
+    ((BattlePulseWork *)g_BattlePulseTrianglePrims)->fade = 0xFF;
     ((BattlePulseWork *)g_BattlePulseTrianglePrims)->fading = 1;
     ((BattlePulseWork *)g_BattlePulseTrianglePrims)->firstPrim = g_BattlePrimStartIndex[0];
     g_BattleDisplayState->pulseTriangleActive = 1;
@@ -626,9 +624,7 @@ void BattleInitTextSlotPrims(BattleSlotPrimBlock *pInfo, s32 slot) {
    (BattleScreenSlot *pSlot/pNext with ->rect/->pBuf) is structural, not a
    register tie: retail keeps one base register plus an offset giv where the
    typed access folds the destination into a small immediate, 82.41% / 84 insns;
-   the pure struct-array index form is 73.85% / 78 insns. Round 419's warning
-   that un-parking this grew BattleInitTextSlotPrims from 0xF4 to 0x114 does not reproduce
-   under this unit's 2.6.0 preset (it stays 0xF4, objdiff 100.00).
+   the pure struct-array index form is 73.85% / 78 insns.
    What the addresses say: the slot table is 0x60-byte rows of
    {RECT, pBuf, palette, enabled, textWidth, pad, POLY_FT4 polys[2]} (misc5.c's
    view), this loop runs over the even slots: it gives even slot i the rect and

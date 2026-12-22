@@ -7,15 +7,6 @@
 #include "system/archive.h"
 #include "system/temp_stack.h"
 
-/*
- * This unit's retail object materialises absolute symbol addresses into allocated
- * registers (lui $v0 / $v1 / $s0 ...) for every access, and it was assembled with
- * li left unexpanded (the XenoBattleTail preset's --dont-expand-li). At -G8 our
- * assembler expands a one-shot absolute store's address through $at; at -G0 gcc
- * splits it itself, which is what retail does: BattleClearFlagD2FDC, BattleSetSpriteTemplate and
- * BattleFreeActorArchiveAndSoundSeds are 100.00% under gcc 2.7.2-cdk -G0 and 45/45/81.63% at -G8.
- */
-
 // The battle's display region; the second of the two frame buffers starts one height down.
 #define BATTLE_DISP_WIDTH 320
 #define BATTLE_DISP_HEIGHT 224

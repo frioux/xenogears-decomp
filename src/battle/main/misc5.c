@@ -354,11 +354,6 @@ u8 BattleSlotFlagsC002ClearRecordIdle(u8 arg0, u8 arg1) {
     }
     return res;
 }
-/* The do-while is load-bearing: without it gcc 2.7.2 allocates res to v1 and the
-   arg0 * 0x170 offset to a0, the opposite of the original (res in a2, offset in
-   v1, reused for both flag words). activeEffectFlags3 is the original's
-   D_800CCD6C (the entry at 0x84), spelled through the entry struct, so objdiff
-   sees an addend difference only. */
 u8 BattleSlotFlagsC002Clear(u8 arg0, u8 arg1) {
     u8 res = 0;
 

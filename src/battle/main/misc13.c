@@ -5,7 +5,7 @@
 #include "psyq/libgpu.h"
 
 // The hp, mp and fuel amounts BattleFillSlotEffectAmounts fills, in that order
-// (battle/main/misc19_r2.c): BattleBeginActorStatAnimation queues one action per
+// (battle/main/misc19.c): BattleBeginActorStatAnimation queues one action per
 // non-zero entry.
 #define BATTLE_EFFECT_AMOUNT_COUNT 3
 // The queue's command key: BattleClearCommandSlots clears these bytes and

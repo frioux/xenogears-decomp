@@ -13,11 +13,6 @@ extern void TimerWorkListRemoveTask(void *pTask);
 extern void BattleSetSpriteColorFromAngle();
 extern MATRIX g_BattleViewMatrix;
 
-/* Built with XenoBattleTailCdk0 (gcc-2.7.2-cdk, -G0). With -G0 the cdk cc1 splits
-   every absolute symbol access itself (`lui $r,%hi(sym)` / `%lo(sym)($r)`, any free
-   register), which is what retail's "atfree" stubs contain; at -G8 it leaves the
-   bare macro to the assembler and emits `lui $at`. */
-
 // The sprite record a color-ramp task animates. x/y/z are the integer halves of
 // SpriteData's 16.16 IVEC3 position: this unit reads only those, with `lh`, so the low
 // half of each is an untouched pad here.
