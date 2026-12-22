@@ -1408,8 +1408,8 @@ s32 ResourceHelperBuildSprites(MenuResourceDirectory* dir, u32 index, SPRT* pSpr
     MenuResourceTextureMetadata* pData;
     u16 x0;
     u16 y0;
-    u16 u0;
-    u16 v0;
+    u16 texU;
+    u16 texV;
     u16 w;
     u16 h;
     int i = 0;
@@ -1425,14 +1425,14 @@ s32 ResourceHelperBuildSprites(MenuResourceDirectory* dir, u32 index, SPRT* pSpr
             SetShadeTex(pPrim, 1);
             x0 = x + pData->x;
             y0 = y + pData->y;
-            u0 = pData->u;
-            v0 = pData->v;
+            texU = pData->u;
+            texV = pData->v;
             w = pData->width;
             h = pData->height;
             pPrim->x0 = x0;
             pPrim->y0 = y0;
-            pPrim->u0 = u0;
-            pPrim->v0 = v0;
+            pPrim->u0 = texU;
+            pPrim->v0 = texV;
             pPrim->w = w;
             pPrim->h = h;
         }

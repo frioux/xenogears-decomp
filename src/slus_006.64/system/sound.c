@@ -1262,22 +1262,22 @@ void SoundHeapSetBlockMemory(void* pBlockMemory, void* pSrc, int size) {
     u32* pCurDst;
     u32* pNextSrc;
     u32* pNextDst;
-    u32 v0,v1,v2,v3;
+    u32 word0,word1,word2,word3;
 
     unsigned int nCount;
     pCurDst = pBlockMemory;
     pCurSrc = pSrc;
     
     for (nCount = size >> 4; nCount != 0; nCount--) {
-        v0 = pCurSrc[0];
-        v1 = pCurSrc[1];
-        v2 = pCurSrc[2];
-        v3 = pCurSrc[3];
+        word0 = pCurSrc[0];
+        word1 = pCurSrc[1];
+        word2 = pCurSrc[2];
+        word3 = pCurSrc[3];
         
-        pCurDst[0] = v0;
-        pCurDst[1] = v1;
-        pCurDst[2] = v2;
-        pCurDst[3] = v3;
+        pCurDst[0] = word0;
+        pCurDst[1] = word1;
+        pCurDst[2] = word2;
+        pCurDst[3] = word3;
 
         pCurSrc += 4;
         pCurDst += 4;
@@ -3936,16 +3936,16 @@ u8* SoundScriptSetVoiceFlags4000ClearMode(u8* pScript, AudioManager* pAudioManag
     return pScript;
 }
 
-int SoundScriptSkip3(int arg0) {
-    return arg0 + 3;
+int SoundScriptSkip3(int pScript) {
+    return pScript + 3;
 }
 
-s32 SoundScriptNop(s32 arg0) {
-    return arg0;
+s32 SoundScriptNop(s32 pScript) {
+    return pScript;
 }
 
-s32 SoundScriptNop2(s32 arg0) {
-    return arg0;
+s32 SoundScriptNop2(s32 pScript) {
+    return pScript;
 }
 
 // ADSR / Envelope Reset Handler?
