@@ -3185,56 +3185,52 @@ void LibGearRotateModelOffsets(Model** pModels) {
 INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E1A14);
 #else
 void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
-    s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0, u8 green0,
-    u8 blue0, u8 red1, u8 green1, u8 blue1) {
-    SVECTOR* pVectors;
+                   s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
+                   u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1) {
+    SVECTOR* pVector;
     Temp9Point** pPoints;
     Temp9Point* pPointData;
     Temp9Point* pPoint;
-    LibGearTrailSegment* pSegments;
     LibGearTrailSegment* pSeg;
-    POLY_GT3* pPoly;
+    Temp9Section* pSection;
     u16* pCount;
     u16* pData;
     u8* pIndex;
     s16 pageX;
     s16 pageY;
+    s16 texU;
+    s16 texV;
     u16 tpage;
     u16 clut;
     u16 rowStep;
     s16 uStep;
-    u16 nSegs;
-    s32 nRaw;
-    s32 uStart;
-    s32 uEnd;
-    s32 uRow;
-    s32 nRow;
+    u16 numExtra;
+    s32 numRows;
+    s32 row;
     s32 i;
     s32 j;
     s32 k;
-    Temp9Section* pSection;
 
     pEntry->numVectors = *pCur++;
     pEntry->numSegments = *pCur++ << 1;
     HeapChangeCurrentUser(HEAP_USER_MASA, HEAP_CONTENT_NULL);
 
-    pVectors = HeapAlloc(pEntry->numVectors * sizeof(SVECTOR), 0x0);
-    if (pVectors == NULL) {
+    pVector = HeapAlloc(pEntry->numVectors * sizeof(SVECTOR), 0);
+    if (pVector == NULL) {
         pEntry->pVectors = NULL;
         return;
     }
-    pEntry->pVectors = pVectors;
-
+    pEntry->pVectors = pVector;
     for (i = 0; i < pEntry->numVectors; i++) {
-        pVectors[i].vx = (*pCur++ + (s16)texX) * scale / 4096;
-        pVectors[i].vy = (*pCur++ + (s16)texY) * scale / 4096;
-        pVectors[i].vz = (*pCur++ + (s16)texZ) * scale / 4096;
+        pVector->vx = (*pCur++ + (s16)texX) * scale / 4096;
+        pVector->vy = (*pCur++ + (s16)texY) * scale / 4096;
+        pVector->vz = (*pCur++ + (s16)texZ) * scale / 4096;
+        pVector++;
     }
 
-    nRaw = pCur[pEntry->numVectors];
-    pEntry->numPoints = nRaw + pEntry->numVectors;
-
-    pPoints = HeapAlloc(pEntry->numVectors * sizeof(Temp9Point*), 0x0);
+    numExtra = pCur[pEntry->numVectors];
+    pEntry->numPoints = numExtra + pEntry->numVectors;
+    pPoints = HeapAlloc(pEntry->numVectors * sizeof(Temp9Point*), 0);
     if (pPoints == NULL) {
         pEntry->pVectors = NULL;
         HeapFree(NULL);
@@ -3242,105 +3238,95 @@ void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s
     }
     pEntry->pPoints = pPoints;
 
-    pData = pCur + pEntry->numVectors + 1;
-    pIndex = (u8*)(pData + nRaw);
-    pPointData = HeapAlloc(pEntry->numPoints * sizeof(Temp9Point), 0x0);
-    if (pPointData == NULL) {
-        HeapFree(NULL);
+    pCount = pCur;
+    pData = pCount + pEntry->numVectors + 1;
+    pIndex = (u8*)(pData + numExtra);
+    pPoint = HeapAlloc((numExtra + pEntry->numVectors) * sizeof(Temp9Point), 0);
+    if (pPoint == NULL) {
         pEntry->pVectors = NULL;
+        HeapFree(NULL);
         HeapFree(pEntry->pPoints);
-        HeapFree(pPointData);
         return;
     }
+    pPointData = pPoint;
 
-    pPoint = pPointData;
-    pCount = pCur;
+    pVector = pEntry->pVectors;
     for (i = 0; i < pEntry->numVectors; i++) {
-        pPoints[i] = pPoint;
+        *pPoints = pPoint;
         for (j = 0; j < *pCount; j++) {
             pPoint->swingWeight = *pData++ * scale / 4096;
             pPoint->yOffset = *pIndex++ + rowBase;
-            pPoint->x = pVectors[i].vx;
-            pPoint->y = pVectors[i].vy;
-            pPoint->z = pVectors[i].vz;
+            pPoint->x = pVector->vx;
+            pPoint->y = pVector->vy;
+            pPoint->z = pVector->vz;
             pPoint++;
         }
         pPoint->swingWeight = 0;
         pPoint->yOffset = 0;
-        pPoint->x = pVectors[i].vx;
-        pPoint->y = pVectors[i].vy;
-        pPoint->z = pVectors[i].vz;
+        pPoint->x = pVector->vx;
+        pPoint->y = pVector->vy;
+        pPoint->z = pVector->vz;
         pPoint++;
+        pPoints++;
         pCount++;
+        pVector++;
     }
 
-    pSegments = HeapAlloc(pEntry->numSegments * sizeof(LibGearTrailSegment), 0x0);
-    if (pSegments == NULL) {
-        HeapFree(NULL);
+    pCount = pCur;
+    pSeg = HeapAlloc(pEntry->numSegments * sizeof(LibGearTrailSegment), 0);
+    if (pSeg == NULL) {
         pEntry->pVectors = NULL;
+        HeapFree(NULL);
         HeapFree(pEntry->pPoints);
         HeapFree(pPointData);
         return;
     }
-    pEntry->pSegments = pSegments;
+    pEntry->pSegments = pSeg;
 
     pageX = tileX / 64 * 64;
     pageY = tileY / 256 * 256;
     tpage = GetTPage(0, 1, pageX, pageY);
     clut = GetClut(clutX, clutY);
-    texX = (tileX - pageX) * 4;
-    texY = tileY - pageY;
+    texU = (tileX - pageX) * 4;
+    texV = tileY - pageY;
     uStep = uSpan / (pEntry->numVectors - 1);
-    uStart = 0;
-    uEnd = uStep;
-    uRow = 0;
-    pCount = pCur;
-    pSeg = pSegments;
+    row = 0;
     for (i = 0; i < pEntry->numVectors - 1; i++) {
-        nSegs = pCount[1];
-        if (pCount[0] < nSegs) {
-            nSegs = pCount[0];
-        }
-        rowStep = vSpan / nSegs;
-        nRow = uRow;
-        for (j = 0; j < nSegs; j++) {
-            pSeg->unk0 = nRow;
-            pSeg->unk4 = nRow + 1;
-            pSeg->unk2 = nRow + *pCount + 1;
+        numRows = pCount[0] < pCount[1] ? pCount[0] : pCount[1];
+        rowStep = vSpan / numRows;
+        for (j = 0; j < numRows; j++) {
+            pSeg->unk0 = row + j;
+            pSeg->unk4 = row + j + 1;
+            pSeg->unk2 = row + j + *pCount + 1;
             for (k = 0; k < 2; k++) {
-                pPoly = &pSeg->polys[k];
-                SetPolyGT3(pPoly);
-                pPoly->tpage = tpage;
-                pPoly->u0 = texX + uStart;
-                pPoly->v0 = texY + rowStep * j;
-                pPoly->clut = clut;
-                pPoly->v1 = texY + rowStep * j;
-                pPoly->u2 = texX + uStart;
-                pPoly->u1 = texX + uEnd;
-                pPoly->v2 = texY + rowStep * (j + 1);
+                SetPolyGT3(&pSeg->polys[k]);
+                pSeg->polys[k].tpage = tpage;
+                pSeg->polys[k].u0 = texU + uStep * i;
+                pSeg->polys[k].v0 = texV + rowStep * j;
+                pSeg->polys[k].clut = clut;
+                pSeg->polys[k].v1 = texV + rowStep * j;
+                pSeg->polys[k].u2 = texU + uStep * i;
+                pSeg->polys[k].u1 = texU + uStep * (i + 1);
+                pSeg->polys[k].v2 = texV + rowStep * (j + 1);
             }
             pSeg++;
-            pSeg->unk0 = nRow + *pCount + 1;
-            pSeg->unk4 = nRow + 1;
-            pSeg->unk2 = nRow + *pCount + 2;
+            pSeg->unk0 = row + j + *pCount + 1;
+            pSeg->unk4 = row + j + 1;
+            pSeg->unk2 = row + j + *pCount + 2;
             for (k = 0; k < 2; k++) {
-                pPoly = &pSeg->polys[k];
-                SetPolyGT3(pPoly);
-                pPoly->tpage = tpage;
-                pPoly->u0 = texX + uEnd;
-                pPoly->u1 = texX + uEnd;
-                pPoly->clut = clut;
-                pPoly->u2 = texX + uStart;
-                pPoly->v0 = texY + rowStep * j;
-                pPoly->v1 = texY + rowStep * (j + 1);
-                pPoly->v2 = texY + rowStep * (j + 1);
+                SetPolyGT3(&pSeg->polys[k]);
+                pSeg->polys[k].tpage = tpage;
+                pSeg->polys[k].u0 = texU + uStep * (i + 1);
+                pSeg->polys[k].u1 = texU + uStep * (i + 1);
+                pSeg->polys[k].clut = clut;
+                pSeg->polys[k].u2 = texU + uStep * i;
+                pSeg->polys[k].v0 = texV + rowStep * j;
+                pSeg->polys[k].v1 = texV + rowStep * (j + 1);
+                pSeg->polys[k].v2 = texV + rowStep * (j + 1);
             }
             pSeg++;
-            nRow++;
         }
-        uStart += uStep;
-        uEnd += uStep;
-        uRow += pCount[0] + 1;
+        row += *pCount + 1;
         pCount++;
     }
 
@@ -3351,24 +3337,22 @@ void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s
     pEntry->green1 = green1;
     pEntry->blue1 = blue1;
     pEntry->numSections = numSections;
-    if (pEntry->numSections > 0) {
-        pSection = HeapAlloc(pEntry->numSections * sizeof(Temp9Section), 0x0);
-
+    if ((s16)numSections > 0) {
+        pSection = HeapAlloc((s16)numSections * sizeof(Temp9Section), 0);
         if (pSection == NULL) {
             pEntry->numSections = 0;
         }
-        if (pEntry->numSections > 0) {
-            pEntry->pSections = pSection;
-            for (i = 0; i < pEntry->numSections; i++) {
-                pSection[i].vector.vx = 0;
-                pSection[i].vector.vy = 0;
-                pSection[i].vector.vz = 0;
-                pSection[i].vector.pad = 0;
-                pSection[i].x = 0;
-                pSection[i].y = 0;
-                pSection[i].z = 0;
-                pSection[i].radius = 0;
-            }
+        pEntry->pSections = pSection;
+        for (i = 0; i < pEntry->numSections; i++) {
+            pSection->vector.vx = 0;
+            pSection->vector.vy = 0;
+            pSection->vector.vz = 0;
+            pSection->vector.pad = 0;
+            pSection->x = 0;
+            pSection->y = 0;
+            pSection->z = 0;
+            pSection->radius = 0;
+            pSection++;
         }
     } else {
         pEntry->pSections = NULL;
