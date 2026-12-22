@@ -277,13 +277,6 @@ void BattleAllocDrawBuffer(void) {
 // its command row, 0xFF blank, 0x83 the digit zero.
 #define STAT_DIGITS(slot) (g_BattleCommandQueue + ((slot) << 6))
 
-// PARKED 94.66% under 2.7.2 (468 bytes, retail 468). This body is 100% when the unit is
-// built with gcc-2.6.3-psx (battle.bin checksum OK with all of misc11 on it): the whole
-// residual is the compiler. Add "battle/main/misc11." to the XenoLibrary paths in
-// gears.toml, then park.py unpark.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_8007FF14);
-#else
 void func_8007FF14(u8 arg0) {
     s32 i;
     u8 v;
@@ -320,7 +313,6 @@ void func_8007FF14(u8 arg0) {
         g_BattleDisplayState[0xC7] = 1;
     }
 }
-#endif
 
 
 
@@ -337,13 +329,6 @@ void BattleResetActorDrawState(u8 arg0) {
     HeapFree(g_BattleSpriteColumnWork);
 }
 
-// PARKED 97.62% under 2.7.2 (2432 bytes, retail 2436). This body is 100% when the unit is
-// built with gcc-2.6.3-psx (battle.bin checksum OK with all of misc11 on it): the whole
-// residual is the compiler. Add "battle/main/misc11." to the XenoLibrary paths in
-// gears.toml, then park.py unpark.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_80080160);
-#else
 void func_80080160(u8 arg0) {
     s32 i;
     u8 target;
@@ -533,7 +518,6 @@ void func_80080160(u8 arg0) {
     ((BattleWork *)g_BattleDisplayState)->slotMarks[arg0] = 1;
     D_800C4928 = 0;
 }
-#endif
 
 s32 BattleFindMinValueOtherSlot(u8 arg0) {
     s32 best = 0xFF;
@@ -581,13 +565,6 @@ void BattleSetActorFlag34(u8 index) {
     pEntry[0x34] = 1;
 }
 
-// PARKED 97.22% under 2.7.2 (1216 bytes, retail 1224). This body is 100% when the unit is
-// built with gcc-2.6.3-psx (battle.bin checksum OK with all of misc11 on it): the whole
-// residual is the compiler. Add "battle/main/misc11." to the XenoLibrary paths in
-// gears.toml, then park.py unpark.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_80080C94);
-#else
 void func_80080C94(u8 arg0) {
     u8 info[8];
     u8 buf[0xB];
@@ -670,4 +647,3 @@ void func_80080C94(u8 arg0) {
     }
     D_800C204C = 0;
 }
-#endif
