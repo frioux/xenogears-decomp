@@ -1665,16 +1665,7 @@ typedef struct {
 
 extern MATRIX D_800AFC30;
 
-// PARKED (98.37%, retail size 451 insns). Highest floor height of the actor's model polygons
-// under (refX, refZ). Left: in the rotated case cc1 loads g_FieldActors for t[2] before
-// storing t[1] (retail pads the load slot with a nop and puts the 'addiu a0' of the
-// CompMatrix call after it); the parent case's g_FieldActors load lands in v0 with the
-// 'sll s1' ahead of the zero stores; two register picks (a1 for v1 at entry, v0 for a1
-// before the last CompMatrix). A do-while around the t[2] read reaches 99.09 but is two
-// instructions long.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80083288);
-#else
+// Highest floor height of the actor's model polygons under (refX, refZ); -1 if none is there
 s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight, VECTOR* pNormal) {
     FieldPolyCheckScratch* pScratch;
     FieldModelCommandWord* pCmd;
@@ -1695,10 +1686,7 @@ s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int 
     pScratch->pVertices = ((SVECTOR**)pBounds->unk8)[0];
     pScratch->sxyRef = (refX << 16) + refZ;
     pScratch->minHeight = FIELD_POLY_HEIGHT_NONE;
-    do {
-    } while (0);
-    pSlot = (FieldActor*)(actorIndex * sizeof(FieldActor) + (u32)g_FieldActors);
-    pActorData = pSlot->pActorData;
+    pActorData = g_FieldActors[actorIndex].pActorData;
     switch (pActorData->flags12C_0) {
     case 1:
         pScratch->rotation.vx = pActorData->hideModeParam;
@@ -1707,16 +1695,12 @@ s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int 
         goto rotate;
     case 2:
         pScratch->rotation.vx = 0;
-        do {
-        } while (0);
         pScratch->rotation.vy = g_FieldActors[actorIndex].pActorData->hideModeParam;
         pScratch->rotation.vz = 0;
         goto rotate;
     case 3:
         pScratch->rotation.vx = 0;
         pScratch->rotation.vy = 0;
-        do {
-        } while (0);
         pScratch->rotation.vz = g_FieldActors[actorIndex].pActorData->hideModeParam;
         break;
     default:
@@ -1727,8 +1711,6 @@ rotate:
     ppActorSlots = (FieldActor**)((u8*)&g_Scene + 0x180);
     MulMatrix2(&(*ppActorSlots)[actorIndex].transformMatrix, &pScratch->workMatrix);
     pScratch->workMatrix.t[0] = g_FieldActors[actorIndex].transformMatrix.t[0];
-    do {
-    } while (0);
     pScratch->workMatrix.t[1] = g_FieldActors[actorIndex].transformMatrix.t[1];
     pScratch->workMatrix.t[2] = g_FieldActors[actorIndex].transformMatrix.t[2];
     CompMatrix(&g_Scene.worldRotationMatrix, &pScratch->workMatrix, &pScratch->screenMatrix);
@@ -1741,11 +1723,9 @@ parent:
     pScratch->parentMatrix.t[1] = 0;
     pScratch->parentMatrix.t[0] = 0;
     slotOffset = actorIndex * sizeof(FieldActor);
-    do {
-    } while (0);
     pSlot = (FieldActor*)(slotOffset + (u32)g_FieldActors);
     pSourceMatrix = &pScratch->parentMatrix;
-    if (pSlot->pActorData->parentActorId != ACTOR_ID_INVALID) {
+    if (g_FieldActors[actorIndex].pActorData->parentActorId != ACTOR_ID_INVALID) {
         CompMatrix(&g_Scene.worldRotationMatrix, &D_800AFC30, pSourceMatrix);
         pSlots = g_FieldActors;
         pMatrix = pSourceMatrix;
@@ -1755,7 +1735,7 @@ parent:
     } else {
         CompMatrix(&g_Scene.worldRotationMatrix, &D_800AFC30, pSourceMatrix);
     }
-    pSlot = (FieldActor*)(slotOffset + (u32)g_FieldActors);
+    pSlot = (FieldActor*)((u32)g_FieldActors + slotOffset);
     CompMatrix(pSourceMatrix, &pSlot->transformMatrix, &pScratch->screenMatrix);
 setMatrices:
     SetRotMatrix(&pScratch->screenMatrix);
@@ -1836,7 +1816,6 @@ setMatrices:
     FieldFreeScratchpad(sizeof(FieldPolyCheckScratch));
     return 0;
 }
-#endif
 
 
 
