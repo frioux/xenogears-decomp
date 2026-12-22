@@ -122,7 +122,7 @@ typedef struct {
     /* 0x08 */ s32 modelIndex; // ParticleBank::modelIndex
     /* 0x0C */ s32 jointIndex; // ParticleBank::jointIndex
     /* 0x10 */ s32 bankIndex;
-    /* 0x14 */ undefined8 unk14[0xC];
+    /* 0x14 */ undefined8 pad14[0xC];
 } FieldParticleScript; // Size: 0x20
 
 extern FieldParticleScript g_FieldParticleScript;
