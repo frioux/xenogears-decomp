@@ -47,18 +47,6 @@ extern s32 BattlePushPointOutOfActors(u16 *, BattleQueryPoint *);
 extern s16 BattleGetCameraGroundHeight(s32 quadIndex);
 
 
-// Current frame published to the rest of the battle code.
-typedef struct {
-    /* 0x0 */ mem_addr parts;
-    /* 0x4 */ mem_addr partCount;
-    /* 0x8 */ mem_addr normals;
-    /* 0xC */ mem_addr unkC;
-    /* 0x10 */ mem_addr prims;
-    /* 0x14 */ s32 primCount;
-    /* 0x18 */ s32 flags;
-} BattleFrame; // Size: 0x1C
-
-extern BattleFrame g_BattleCurrentModelFrame[];
 
 s16 BattleProjectOntoAxis(s32 *pAxis, VECTOR *pV0, VECTOR *pV1, s32 divisor) {
     s32 normal[3];

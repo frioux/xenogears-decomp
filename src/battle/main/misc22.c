@@ -24,8 +24,6 @@ extern s16 g_BattleCircleCount;
 extern u16 *g_BattleCircles;
 extern s32 g_BattleStageSkeleton;
 extern int ModelRenderPacket(ModelPart* pModelPart, void* pPacket, u32* pOt, u32 renderMode);
-extern void *g_BattleStageQuadBanks[2];
-extern void *g_BattleBackdropData;
 extern LineScroll g_BattleLineScrolls[];
 extern s32 BattleGetActorRadius(void *pArg);
 extern void HeapFreeIfNotNull(void *p);
@@ -739,39 +737,6 @@ void BattlePushActorOutOfCircles(void *actor) {
         BattlePushActorOutOfCircle(actor, x, z, BattleGetActorRadius(actor) + radius);
     }
 }
-
-// A 12-byte primitive this function only ever chains into the ordering table; the
-// caller fills its two code words in.
-typedef struct {
-    /* 0x0 */ u_long tag;
-    /* 0x4 */ u_long code[2];
-} BattleBackdropOtPrim; // Size: 0xC
-
-// What BattleDrawScrollingBackdrop raises over a part: the scrolling texture grid it projects the
-// vertices of, and the primitives that frame it. The quads come in pairs per bank and
-// the flat/gradient ones carry their y coordinates from the projected corners, so the
-// caller only has to fill in the x's.
-typedef struct {
-    /* 0x000 */ s16 scrollX; // advanced by scrollStepX every frame; the texture grid slides with it
-    /* 0x002 */ s16 scrollY;
-    /* 0x004 */ s16 scrollStepX;
-    /* 0x006 */ s16 scrollStepY;
-    /* 0x008 */ s16 texPeriod; // the texture is one tile of texPeriod square texels, tiled
-    /* 0x00A */ s16 heightOffset; // subtracted from the eye's y before the grid is placed
-    /* 0x00C */ s16 farScale; // 8-bit scale of the corner that faces away
-    /* 0x00E */ s16 nearScale; // 8-bit scale of the corner that faces the camera
-    /* 0x010 */ s16 geomScreen;
-    /* 0x012 */ s16 pitchScale;
-    /* 0x014 */ s16 unk14;
-    /* 0x016 */ s16 topY;
-    /* 0x018 */ s16 faceScale; // 12-bit scale of the normal offset that gives the corners
-    /* 0x01A */ u8 pad1A[0xA];
-    /* 0x024 */ BattleBackdropOtPrim otPrims[4];
-    /* 0x054 */ SVECTOR verts[9][9]; // the grid; one row and one column more than the quad count
-    /* 0x2DC */ POLY_FT4 quads[2 * 64];
-    /* 0x16DC */ POLY_F4 flatQuads[4];
-    /* 0x173C */ POLY_G4 gradQuads[4];
-} BattleBackdrop; // Size: 0x17CC
 
 void BattleDrawScrollingBackdrop(BattleBackdrop *pArg, SVECTOR *pEye, SVECTOR *pLookAt, MATRIX *pMatrix,
                    u_long *pOt, s32 index) {

@@ -32,19 +32,6 @@ typedef struct WorkListEntry {
     /* 0x18 */ struct WorkListEntry *pNext;
 } WorkListEntry; // Size: 0x1C
 
-// One frame of a battle model, as BattleGetFrame hands it out: a header of
-// self-relative (offset, count) pairs into the same allocation, then the flags
-// word that records whether the part scales are already applied.
-typedef struct {
-    /* 0x00 */ s32 vertexOffset; // byte offset of the vertex array, from here
-    /* 0x04 */ s32 partCount;
-    /* 0x08 */ s32 normalsOffset; // byte offset of the part normal table, from here
-    /* 0x0C */ u32 unkC;
-    /* 0x10 */ s32 primsOffset; // byte offset of the primitive packet array
-    /* 0x14 */ s32 primCount;
-    /* 0x18 */ u32 flags; // BATTLE_MODEL_FLAG_VERTICES_SCALED once the scales are applied
-} BattleModelFrame; // Size: 0x1C
-
 // A three-component offset as the timed shake task keeps it: signed, because the
 // offset it eases to can be negative and the step subtracts one from the other.
 typedef struct {
@@ -183,42 +170,30 @@ typedef struct {
     /* 0x24 */ u16 index[4]; // part indices BattleDrawModelPrims transforms
 } BattleModelPrim; // Size: 0x2C
 
-// Current frame published to the rest of the battle code.
-typedef struct {
-    /* 0x0 */ mem_addr parts;
-    /* 0x4 */ mem_addr partCount;
-    /* 0x8 */ mem_addr normals;
-    /* 0xC */ mem_addr unkC;
-    /* 0x10 */ mem_addr prims;
-    /* 0x14 */ s32 primCount;
-    /* 0x18 */ s32 flags;
-} BattleFrame; // Size: 0x1C
-
 typedef struct {
     /* 0x0 */ u32 unk0;
     /* 0x4 */ u32 flags;
     /* 0x8 */ u32 unk8;
-    /* 0xC */ BattleFrame frames[1];
+    /* 0xC */ BattleModelFrame frames[1];
 } BattleFrameTable;
 
-extern BattleFrame g_BattleCurrentModelFrame[];
 
 s32 BattleResolveFramePointers(u8 *pData, s32 index) {
     BattleFrameTable *pTable;
-    BattleFrame *pSrc;
-    BattleFrame *pDst;
+    BattleModelFrame *pSrc;
+    BattleModelFrame *pDst;
 
     pTable = (BattleFrameTable *)pData;
     pSrc = &pTable->frames[index];
     pDst = g_BattleCurrentModelFrame;
     *pDst = *pSrc;
     if ((pTable->flags & 1) == 0) {
-        pDst->parts = pDst->parts + (mem_addr)pSrc;
-        pDst->normals = pDst->normals + (mem_addr)pSrc;
-        pDst->prims = pDst->prims + (mem_addr)pSrc;
+        pDst->vertexOffset = pDst->vertexOffset + (mem_addr)pSrc;
+        pDst->normalsOffset = pDst->normalsOffset + (mem_addr)pSrc;
+        pDst->primsOffset = pDst->primsOffset + (mem_addr)pSrc;
     }
     g_BattlePrimCount = 0;
-    g_BattlePrimCursor = (u8 *)pDst->prims;
+    g_BattlePrimCursor = (u8 *)pDst->primsOffset;
     return pSrc->primCount;
 }
 

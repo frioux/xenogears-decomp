@@ -107,6 +107,67 @@ typedef struct {
     /* 0x13 */ u8 followPart; // non-zero: the sprite keeps following that part
 } BattleStepAnimCommand; // Size: 0x14
 
+// A 12-byte primitive the backdrop only ever chains into the ordering table; the
+// caller fills its two code words in.
+typedef struct {
+    /* 0x0 */ u_long tag;
+    /* 0x4 */ u_long code[2];
+} BattleBackdropOtPrim; // Size: 0xC
+
+// What BattleDrawScrollingBackdrop raises over a part: the scrolling texture grid it projects the
+// vertices of, and the primitives that frame it. The quads come in pairs per bank and
+// the flat/gradient ones carry their y coordinates from the projected corners, so the
+// caller only has to fill in the x's.
+typedef struct {
+    /* 0x000 */ s16 scrollX; // advanced by scrollStepX every frame; the texture grid slides with it
+    /* 0x002 */ s16 scrollY;
+    /* 0x004 */ s16 scrollStepX;
+    /* 0x006 */ s16 scrollStepY;
+    /* 0x008 */ s16 texPeriod; // the texture is one tile of texPeriod square texels, tiled
+    /* 0x00A */ s16 heightOffset; // subtracted from the eye's y before the grid is placed
+    /* 0x00C */ s16 farScale; // 8-bit scale of the corner that faces away
+    /* 0x00E */ s16 nearScale; // 8-bit scale of the corner that faces the camera
+    /* 0x010 */ s16 geomScreen;
+    /* 0x012 */ s16 pitchScale;
+    /* 0x014 */ s16 unk14;
+    /* 0x016 */ s16 topY;
+    /* 0x018 */ s16 faceScale; // 12-bit scale of the normal offset that gives the corners
+    /* 0x01A */ u8 pad1A[0xA];
+    /* 0x024 */ BattleBackdropOtPrim otPrims[4];
+    /* 0x054 */ SVECTOR verts[9][9]; // the grid; one row and one column more than the quad count
+    /* 0x2DC */ POLY_FT4 quads[2 * 64];
+    /* 0x16DC */ POLY_F4 flatQuads[4];
+    /* 0x173C */ POLY_G4 gradQuads[4];
+} BattleBackdrop; // Size: 0x17CC
+
+extern BattleBackdrop *g_BattleBackdropData;
+
+// The prims of the quad banks GfxPanoramaCreate allocates (GfxQuadBanks in the main executable's
+// line_scroll.c, 0x34C bytes): what the battle tints.
+typedef struct {
+    /* 0x000 */ POLY_FT4 ft4[16];
+    /* 0x280 */ POLY_F4 f4[4];
+    /* 0x2E0 */ POLY_G4 g4[2];
+} BattleQuadBanks;
+
+extern BattleQuadBanks *g_BattleStageQuadBanks[2];
+
+// One frame of a battle model, as BattleGetFrame hands it out: a header of
+// self-relative (offset, count) pairs into the same allocation (addresses once
+// BattleResolveFramePointers has copied it to g_BattleCurrentModelFrame), then the flags
+// word that records whether the part scales are already applied.
+typedef struct {
+    /* 0x00 */ s32 vertexOffset; // byte offset of the vertex array, from here
+    /* 0x04 */ s32 partCount;
+    /* 0x08 */ s32 normalsOffset; // byte offset of the part normal table, from here
+    /* 0x0C */ u32 unkC;
+    /* 0x10 */ s32 primsOffset; // byte offset of the primitive packet array
+    /* 0x14 */ s32 primCount;
+    /* 0x18 */ u32 flags; // BATTLE_MODEL_FLAG_VERTICES_SCALED once the scales are applied
+} BattleModelFrame; // Size: 0x1C
+
+extern BattleModelFrame g_BattleCurrentModelFrame[];
+
 extern s32 BattleComputeJointMatrices(BattleSprite* pSprites, s32 scale);
 extern s32 BattleComputeScaledJointMatrices(BattleSprite* pSprites, s32 scale);
 extern void BattleDrawActor(BattleActor* pActor, MATRIX* pViewMatrix, MATRIX* pLightMatrix, s32 flags,

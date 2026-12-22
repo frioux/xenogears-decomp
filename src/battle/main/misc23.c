@@ -12,12 +12,6 @@
 
 extern u8 *g_BattleClearColorA;
 extern u8 *g_BattleClearColorB;
-extern u8 *g_BattleBackdropData;
-extern u8 *g_BattleStageQuadBanks; /* [2] in misc22; only element 0 is used here */
-/* Array view of the same symbol, for the two colour-tint functions. Their guards have to be pointer tests, and
-   over the scalar extern 'g_BattleStageQuadBanks[0] != NULL' tests a BYTE
-   (2 instructions and 8 bytes too many). */
-extern u8 *g_BattlePartPrimBuffersArray[2] __asm__("g_BattleStageQuadBanks");
 extern u16 g_BattleCurrentActorSlot;
 extern BattleActor *g_BattleActors[];
 
@@ -47,44 +41,6 @@ typedef struct {
     /* 0x5 */ s8 blue;
 } BattleColorTint; // Size: 0x6
 extern BattleColorTint g_BattleColorTintParams[4];
-
-// One 8-byte colour record of the sprite palette stream BattleRestoreUntintedColors copies the
-// tint bytes into: the three bytes it writes, then five the stream leaves unused.
-typedef struct {
-    /* 0x0 */ u8 red;
-    /* 0x1 */ u8 green;
-    /* 0x2 */ u8 blue;
-    /* 0x3 */ u8 pad3[5];
-} BattleColorRecord; // Size: 0x8
-
-// Four colour records per actor slot (stride 0x24).
-typedef struct {
-    /* 0x00 */ BattleColorRecord colours[4];
-    /* 0x20 */ u8 pad20[4];
-} BattleColorBlock; // Size: 0x24
-
-// One colour record per actor slot (stride 0x18).
-typedef struct {
-    /* 0x0  */ u8 red;
-    /* 0x1  */ u8 green;
-    /* 0x2  */ u8 blue;
-    /* 0x3  */ u8 pad3[0x15];
-} BattleColorSlot; // Size: 0x18
-
-// BattleRestoreUntintedColors's view of g_BattleBackdropData: the two per-slot colour
-// arrays it writes, at the two strides the renderer walks them with.
-typedef struct {
-    /* 0x0000 */ u8 unk0[0x16E0];
-    /* 0x16E0 */ BattleColorSlot flatColors[4];
-    /* 0x1740 */ BattleColorBlock gradColors[4];
-} BattleSpriteColorView; // Size: 0x17D0
-
-// The same function's view of g_BattleStageQuadBanks[0].
-typedef struct {
-    /* 0x284 */ u8 unk0[0x284];
-    /* 0x284 */ BattleColorSlot flatColors[4];
-    /* 0x2E4 */ BattleColorBlock gradColors[2];
-} BattlePartColorView; // Size: 0x32C
 
 
 extern s32 g_GfxOTDepthShift;
@@ -254,53 +210,53 @@ void BattleInitColorTintTable(void) {
     pDst = g_BattleColorTintBase;
     for (i = 0; i < 4; i++) {
         if (g_BattleBackdropData != NULL) {
-            pDst[0] = ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[0].red;
-            pDst[1] = ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[0].green;
-            pDst[2] = ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[0].blue;
+            pDst[0] = g_BattleBackdropData->gradQuads[i].r0;
+            pDst[1] = g_BattleBackdropData->gradQuads[i].g0;
+            pDst[2] = g_BattleBackdropData->gradQuads[i].b0;
             pDst += 4;
-            pDst[0] = ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[1].red;
-            pDst[1] = ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[1].green;
-            pDst[2] = ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[1].blue;
+            pDst[0] = g_BattleBackdropData->gradQuads[i].r1;
+            pDst[1] = g_BattleBackdropData->gradQuads[i].g1;
+            pDst[2] = g_BattleBackdropData->gradQuads[i].b1;
             pDst += 4;
-            pDst[0] = ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[2].red;
-            pDst[1] = ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[2].green;
-            pDst[2] = ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[2].blue;
+            pDst[0] = g_BattleBackdropData->gradQuads[i].r2;
+            pDst[1] = g_BattleBackdropData->gradQuads[i].g2;
+            pDst[2] = g_BattleBackdropData->gradQuads[i].b2;
             pDst += 4;
-            pDst[0] = ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[3].red;
-            pDst[1] = ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[3].green;
-            pDst[2] = ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[3].blue;
+            pDst[0] = g_BattleBackdropData->gradQuads[i].r3;
+            pDst[1] = g_BattleBackdropData->gradQuads[i].g3;
+            pDst[2] = g_BattleBackdropData->gradQuads[i].b3;
             pDst += 4;
-            pDst[0] = ((BattleSpriteColorView *)g_BattleBackdropData)->flatColors[i].red;
-            pDst[1] = ((BattleSpriteColorView *)g_BattleBackdropData)->flatColors[i].green;
-            pDst[2] = ((BattleSpriteColorView *)g_BattleBackdropData)->flatColors[i].blue;
+            pDst[0] = g_BattleBackdropData->flatQuads[i].r0;
+            pDst[1] = g_BattleBackdropData->flatQuads[i].g0;
+            pDst[2] = g_BattleBackdropData->flatQuads[i].b0;
             pDst += 4;
         } else {
             pDst += 0x14;
         }
-        if (g_BattlePartPrimBuffersArray[0] != NULL) {
-            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->flatColors[i].red;
-            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->flatColors[i].green;
-            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->flatColors[i].blue;
+        if (g_BattleStageQuadBanks[0] != NULL) {
+            pDst[0] = g_BattleStageQuadBanks[0]->f4[i].r0;
+            pDst[1] = g_BattleStageQuadBanks[0]->f4[i].g0;
+            pDst[2] = g_BattleStageQuadBanks[0]->f4[i].b0;
         }
         pDst += 4;
     }
     for (i = 0; i < 2; i++) {
-        if (g_BattlePartPrimBuffersArray[0] != NULL) {
-            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[0].red;
-            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[0].green;
-            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[0].blue;
+        if (g_BattleStageQuadBanks[0] != NULL) {
+            pDst[0] = g_BattleStageQuadBanks[0]->g4[i].r0;
+            pDst[1] = g_BattleStageQuadBanks[0]->g4[i].g0;
+            pDst[2] = g_BattleStageQuadBanks[0]->g4[i].b0;
             pDst += 4;
-            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[1].red;
-            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[1].green;
-            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[1].blue;
+            pDst[0] = g_BattleStageQuadBanks[0]->g4[i].r1;
+            pDst[1] = g_BattleStageQuadBanks[0]->g4[i].g1;
+            pDst[2] = g_BattleStageQuadBanks[0]->g4[i].b1;
             pDst += 4;
-            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[2].red;
-            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[2].green;
-            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[2].blue;
+            pDst[0] = g_BattleStageQuadBanks[0]->g4[i].r2;
+            pDst[1] = g_BattleStageQuadBanks[0]->g4[i].g2;
+            pDst[2] = g_BattleStageQuadBanks[0]->g4[i].b2;
             pDst += 4;
-            pDst[0] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[3].red;
-            pDst[1] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[3].green;
-            pDst[2] = ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[3].blue;
+            pDst[0] = g_BattleStageQuadBanks[0]->g4[i].r3;
+            pDst[1] = g_BattleStageQuadBanks[0]->g4[i].g3;
+            pDst[2] = g_BattleStageQuadBanks[0]->g4[i].b3;
             pDst += 4;
         } else {
 
@@ -338,53 +294,53 @@ void BattleRestoreUntintedColors(void) {
     pSrc = g_BattleColorTintBase;
     for (i = 0; i < 4; i++) {
         if (g_BattleBackdropData != NULL) {
-            ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[0].red = pSrc[0];
-            ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[0].green = pSrc[1];
-            ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[0].blue = pSrc[2];
+            g_BattleBackdropData->gradQuads[i].r0 = pSrc[0];
+            g_BattleBackdropData->gradQuads[i].g0 = pSrc[1];
+            g_BattleBackdropData->gradQuads[i].b0 = pSrc[2];
             pSrc += 4;
-            ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[1].red = pSrc[0];
-            ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[1].green = pSrc[1];
-            ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[1].blue = pSrc[2];
+            g_BattleBackdropData->gradQuads[i].r1 = pSrc[0];
+            g_BattleBackdropData->gradQuads[i].g1 = pSrc[1];
+            g_BattleBackdropData->gradQuads[i].b1 = pSrc[2];
             pSrc += 4;
-            ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[2].red = pSrc[0];
-            ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[2].green = pSrc[1];
-            ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[2].blue = pSrc[2];
+            g_BattleBackdropData->gradQuads[i].r2 = pSrc[0];
+            g_BattleBackdropData->gradQuads[i].g2 = pSrc[1];
+            g_BattleBackdropData->gradQuads[i].b2 = pSrc[2];
             pSrc += 4;
-            ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[3].red = pSrc[0];
-            ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[3].green = pSrc[1];
-            ((BattleSpriteColorView *)g_BattleBackdropData)->gradColors[i].colours[3].blue = pSrc[2];
+            g_BattleBackdropData->gradQuads[i].r3 = pSrc[0];
+            g_BattleBackdropData->gradQuads[i].g3 = pSrc[1];
+            g_BattleBackdropData->gradQuads[i].b3 = pSrc[2];
             pSrc += 4;
-            ((BattleSpriteColorView *)g_BattleBackdropData)->flatColors[i].red = pSrc[0];
-            ((BattleSpriteColorView *)g_BattleBackdropData)->flatColors[i].green = pSrc[1];
-            ((BattleSpriteColorView *)g_BattleBackdropData)->flatColors[i].blue = pSrc[2];
+            g_BattleBackdropData->flatQuads[i].r0 = pSrc[0];
+            g_BattleBackdropData->flatQuads[i].g0 = pSrc[1];
+            g_BattleBackdropData->flatQuads[i].b0 = pSrc[2];
             pSrc += 4;
         } else {
             pSrc += 0x14;
         }
-        if (g_BattlePartPrimBuffersArray[0] != NULL) {
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->flatColors[i].red = pSrc[0];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->flatColors[i].green = pSrc[1];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->flatColors[i].blue = pSrc[2];
+        if (g_BattleStageQuadBanks[0] != NULL) {
+            g_BattleStageQuadBanks[0]->f4[i].r0 = pSrc[0];
+            g_BattleStageQuadBanks[0]->f4[i].g0 = pSrc[1];
+            g_BattleStageQuadBanks[0]->f4[i].b0 = pSrc[2];
         }
         pSrc += 4;
     }
     for (i = 0; i < 2; i++) {
-        if (g_BattlePartPrimBuffersArray[0] != NULL) {
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[0].red = pSrc[0];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[0].green = pSrc[1];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[0].blue = pSrc[2];
+        if (g_BattleStageQuadBanks[0] != NULL) {
+            g_BattleStageQuadBanks[0]->g4[i].r0 = pSrc[0];
+            g_BattleStageQuadBanks[0]->g4[i].g0 = pSrc[1];
+            g_BattleStageQuadBanks[0]->g4[i].b0 = pSrc[2];
             pSrc += 4;
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[1].red = pSrc[0];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[1].green = pSrc[1];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[1].blue = pSrc[2];
+            g_BattleStageQuadBanks[0]->g4[i].r1 = pSrc[0];
+            g_BattleStageQuadBanks[0]->g4[i].g1 = pSrc[1];
+            g_BattleStageQuadBanks[0]->g4[i].b1 = pSrc[2];
             pSrc += 4;
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[2].red = pSrc[0];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[2].green = pSrc[1];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[2].blue = pSrc[2];
+            g_BattleStageQuadBanks[0]->g4[i].r2 = pSrc[0];
+            g_BattleStageQuadBanks[0]->g4[i].g2 = pSrc[1];
+            g_BattleStageQuadBanks[0]->g4[i].b2 = pSrc[2];
             pSrc += 4;
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[3].red = pSrc[0];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[3].green = pSrc[1];
-            ((BattlePartColorView *)g_BattlePartPrimBuffersArray[0])->gradColors[i].colours[3].blue = pSrc[2];
+            g_BattleStageQuadBanks[0]->g4[i].r3 = pSrc[0];
+            g_BattleStageQuadBanks[0]->g4[i].g3 = pSrc[1];
+            g_BattleStageQuadBanks[0]->g4[i].b3 = pSrc[2];
             pSrc += 4;
         } else {
             pSrc += 0x10;
@@ -507,26 +463,26 @@ void BattleApplyStageColorTints(void) {
         pData = g_BattleColorTintWork;
         for (j = 0; j < 4; j++) {
             if (g_BattleBackdropData != NULL) {
-                BattleApplyColorTint((mem_addr)g_BattleBackdropData + 0x173C + j * 0x24 + 4, i, (u8 *)pData++);
-                BattleApplyColorTint((mem_addr)g_BattleBackdropData + 0x173C + j * 0x24 + 0xC, i, (u8 *)pData++);
-                BattleApplyColorTint((mem_addr)g_BattleBackdropData + 0x173C + j * 0x24 + 0x14, i, (u8 *)pData++);
-                BattleApplyColorTint((mem_addr)g_BattleBackdropData + 0x173C + j * 0x24 + 0x1C, i, (u8 *)pData++);
-                BattleApplyColorTint((mem_addr)g_BattleBackdropData + 0x16DC + j * 0x18 + 4, i, (u8 *)pData++);
+                BattleApplyColorTint(&g_BattleBackdropData->gradQuads[j].r0, i, (u8 *)pData++);
+                BattleApplyColorTint(&g_BattleBackdropData->gradQuads[j].r1, i, (u8 *)pData++);
+                BattleApplyColorTint(&g_BattleBackdropData->gradQuads[j].r2, i, (u8 *)pData++);
+                BattleApplyColorTint(&g_BattleBackdropData->gradQuads[j].r3, i, (u8 *)pData++);
+                BattleApplyColorTint(&g_BattleBackdropData->flatQuads[j].r0, i, (u8 *)pData++);
             } else {
                 pData += 5;
             }
-            if (g_BattleStageQuadBanks != NULL) {
-                BattleApplyColorTint((mem_addr)g_BattleStageQuadBanks + 0x280 + j * 0x18 + 4, i, (u8 *)pData++);
+            if (g_BattleStageQuadBanks[0] != NULL) {
+                BattleApplyColorTint(&g_BattleStageQuadBanks[0]->f4[j].r0, i, (u8 *)pData++);
             } else {
                 pData += 1;
             }
         }
         for (j = 0; j < 2; j++) {
-            if (g_BattleStageQuadBanks != NULL) {
-                BattleApplyColorTint((mem_addr)g_BattleStageQuadBanks + 0x2E0 + j * 0x24 + 4, i, (u8 *)pData++);
-                BattleApplyColorTint((mem_addr)g_BattleStageQuadBanks + 0x2E0 + j * 0x24 + 0xC, i, (u8 *)pData++);
-                BattleApplyColorTint((mem_addr)g_BattleStageQuadBanks + 0x2E0 + j * 0x24 + 0x14, i, (u8 *)pData++);
-                BattleApplyColorTint((mem_addr)g_BattleStageQuadBanks + 0x2E0 + j * 0x24 + 0x1C, i, (u8 *)pData++);
+            if (g_BattleStageQuadBanks[0] != NULL) {
+                BattleApplyColorTint(&g_BattleStageQuadBanks[0]->g4[j].r0, i, (u8 *)pData++);
+                BattleApplyColorTint(&g_BattleStageQuadBanks[0]->g4[j].r1, i, (u8 *)pData++);
+                BattleApplyColorTint(&g_BattleStageQuadBanks[0]->g4[j].r2, i, (u8 *)pData++);
+                BattleApplyColorTint(&g_BattleStageQuadBanks[0]->g4[j].r3, i, (u8 *)pData++);
             } else {
                 pData += 4;
             }
