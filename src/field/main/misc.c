@@ -943,29 +943,39 @@ void FieldScriptInitializeParticleSystemByActorIndex(void) {
 // range a body emitting these 70 instructions can reach puts two constants above the 8-ref actor. The only
 // measured shape that moved it, the round-543 DImode mask, did so by making a constant cost a register
 // PAIR (v0/v1) and therefore +4 bytes. Parked as the same 'hand-out from an RTL that is not this stream'.
+// ActorData's words at 0x12C/0x130 as the bitfields the original source assigns.
+typedef struct {
+    u8 unk0[0x12C];
+    u32 unk12C_0 : 16;
+    u32 clutRectCount : 2;
+    u32 clutRow0 : 10;
+    u32 unk12C_28 : 4;
+    u32 clutSource0 : 9;
+    u32 clutRow1 : 10;
+    u32 clutSource1 : 9;
+    u32 unk130_28 : 4;
+} ActorClutBitsView;
+
+// 97.71% (284 bytes vs 280). Flag words 0x12C/0x130 are bitfields and type is u16. Residual: we emit 'li a0,1' for the first call up in the index load's delay slot (nop left in the jal slot). Lead: an empty do{}while(0) before 'type =' gives 280 bytes / 70 insns, leaving only the 'addiu sp' position (94.14%); it is a probe. do-while blocks around other statement ranges and a 5 min permuter run did not help.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800888A4);
 #else
 void func_800888A4(void) {
     SpriteData* pSpriteData;
     ActorData* pCurActor;
-    int type;
+    u16 type;
     int value;
-    int flags;
 
     pSpriteData = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
-    do { } while (0);
     type = FieldScriptVMGetArgument(1) & 0xF;
     value = ((FieldScriptVMGetArgument(1) >> 4) << 8) + FieldScriptVMGetArgument(3);
     SpriteAllocClutRect(pSpriteData, 2, 0);
     ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[2] = type << 6;
     pCurActor = g_FieldScriptVMCurActor;
-    flags = (((u_int*)pCurActor)[0x4B] & 0xF003FFFF) | (type << 24);
-    ((u_int*)pCurActor)[0x4B] = flags;
+    ((ActorClutBitsView*)pCurActor)->clutRow0 = type << 6;
     ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[3] = value;
-    flags = pCurActor->flags130;
-    pCurActor->flags130 = (flags & ~0x1FF) | (value & 0x1FF);
-    pCurActor->flags12C_0x10 = 1;
+    ((ActorClutBitsView*)pCurActor)->clutSource0 = value;
+    ((ActorClutBitsView*)pCurActor)->clutRectCount = 1;
     pCurActor->scriptInstructionPointer += 5;
 }
 #endif
@@ -1093,19 +1103,19 @@ void func_800888A4(void) {
 // come from an RTL with a pseudo set that does not survive to the final code - and the pair is park-on-
 // arithmetic, not one spelling short. No new shape measured this round beyond the re-measure; rounds
 // 645-745 list every construct tried on the tail and the head's single size miss is closed by the barrier.
+// 98.50% (432 bytes vs 428). Same residual as func_800888A4: 'li a0,1' is scheduled into the first load delay slot. Lead (probe): an empty do{}while(0) before 'type =' gives 428 bytes, 'addiu sp' misplaced (96.17%).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800889BC);
 #else
 void func_800889BC(void) {
     SpriteData* pSpriteData;
-    int type;
+    u16 type;
     int value;
-    int type2;
+    u16 type2;
     int value2;
     ActorData* pCurActor;
 
     pSpriteData = g_FieldActors[g_FieldCurActorIndex].pSpriteData;
-    do { } while (0);
     type = FieldScriptVMGetArgument(1) & 0xF;
     value = ((FieldScriptVMGetArgument(1) >> 4) << 8) + FieldScriptVMGetArgument(3);
     type2 = FieldScriptVMGetArgument(5) & 0xF;
@@ -1113,15 +1123,15 @@ void func_800889BC(void) {
     SpriteAllocClutRect(pSpriteData, 3, 0);
     ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[2] = type << 6;
     pCurActor = g_FieldScriptVMCurActor;
-    ((u_int*)pCurActor)[0x4B] = (((u_int*)pCurActor)[0x4B] & 0xF003FFFF) | (type << 24);
+    ((ActorClutBitsView*)pCurActor)->clutRow0 = type << 6;
     ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[3] = value;
-    pCurActor->flags130 = (pCurActor->flags130 & ~0x1FF) | (value & 0x1FF);
+    ((ActorClutBitsView*)pCurActor)->clutSource0 = value;
     ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[4] = type2 << 6;
-    pCurActor->flags130 = (pCurActor->flags130 & ~0x7FE00) | (type2 << 15);
+    ((ActorClutBitsView*)pCurActor)->clutRow1 = type2 << 6;
     ((u_short*)((SpriteDataI3*)pSpriteData->field_0x7C)->field_0x18)[5] = value2;
-    pCurActor->flags130 = (pCurActor->flags130 & ~0xFF80000) | ((value2 & 0x1FF) << 19);
+    ((ActorClutBitsView*)pCurActor)->clutSource1 = value2;
     pCurActor->scriptInstructionPointer += 9;
-    pCurActor->flags12C_0x10 = 2;
+    ((ActorClutBitsView*)pCurActor)->clutRectCount = 2;
 }
 #endif
 
