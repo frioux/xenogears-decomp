@@ -653,315 +653,16 @@ void SystemStringSetCurrentData(SystemString* pString, void* pData) {
     pString->flags |= SYSTEM_STRING_FLAG_DATA_OVERRIDE;
 }
 
-// Parking note, round 445 - all of it measured, not guessed.
-// SIZES: retail is 508 instructions (2032 bytes), frame 0x48, cc1 vars=16. This
-// body is 512 instructions (2048 bytes), frame 0x40, vars=8 -> 87.71%. The OLD
-// note's "521 against retail's 540, NINETEEN short" was wrong: those are objdump
-// line counts (label rows + relocations + the 16 jtbl words). Retail is 508 and the
-// old body was 521, so it was THIRTEEN TOO LONG. The old note's other point, the
-// 8-byte frame, is real: retail's source had two more spilled pseudos.
-// FIXED THIS ROUND, in order of what they bought:
-// 1. The row block recomputed the char offset once per store (77.74 -> 82.99). A
-//    local `index = pString->charIndex` and pChars[index].x five times is retail's
-//    shape: it keeps charIndex in t0 across all five stores and reloads only the
-//    pChars base, because the sb/sh stores alias the struct. Reading
-//    pString->charIndex each time makes gcc reload it after every store.
-// 2. The opcode 0 arm was SEMANTICALLY WRONG in the old park (82.99 -> 87.47). It is
-//    not `waitFrames = pCur[2]; pCur += 3`. Retail 0x34044: if (flags &
-//    DATA_OVERRIDE) { flags &= ~DATA_OVERRIDE; pCur = pPrev + 1; continue; } else
-//    { flags |= STOPPED; stopCode = 1; waiting = 1; return; }.
-// 3. Case 0x5: retail has ONE SystemStringSetCurrentData per arm (0x342D8) fed by a
-//    pData local, and the bridge's GetStringEntry (entries[0x1A], 0) is its own call
-//    site (0x34298). Writing it that way is 87.16 / 512; three separate calls is
-//    87.47 / 516 and gcc merges two of them into the shared tail. Kept the smaller
-//    one: neither links, and 512 is two instructions closer to 508.
-// 4. `u16 index`, not s32: retail tests `index < 0x80` with sltiu and s32 gave slti
-//    (87.16 -> 87.71, same bytes).
-// STILL OPEN: 4 extra instructions. (a) Retail has an `andi 0xFFFF` after the u8 load
-// in three places (the opcode test, case 0x1, case 0x5's index) that gcc emits for
-// no spelling tried here - it looks like a u8 -> u16 conversion of an int-punned
-// load, and the opcode test has an `andi 0xFF` in front of it as well. (b) The
-// frame/vars gap above. (c) Register allocation: retail holds pCur in a1 across the
-// loop head (lbu a0,0(a1), lbu v1,1(a1)) where this body uses v1, and the case index
-// is a3 there vs a1 here. (d) Case 0x9/0xA/0xC: retail sets the two
-// SystemFormatNumberGlyphs flag args in the case bodies before the shared tail
-// starts, so its tail begins at the index read; assigning them to locals first does
-// not reproduce it (gcc folds the constants back - measured, no change).
-// TRIED AND REJECTED: count++ placed after the SetCurrentData call (87.73 but 517
-// instructions); preset is right (this body 87.71, gcc-2.6.0 87.55, gcc-2.7.2-cdk
-// 80.76 - do not re-screen it).
-// STILL VALID FROM THE OLD NOTE: the outer dispatch is an if/else chain in the order
-// 0, 3, 0xF, 2, 1, draw (as a switch gcc emits a second jump table, 65.28%); the 0xF
-// sub-switch is a real 16-case switch in ascending order whose table lands at +0 of
-// this unit's .rodata range; `row` must be s32; textureV sums as `row / 2 * 13 +
-// textureY` but imageRect.y as `textureY + row / 2 * 13` (opposite addu operand
-// order, still open).
-// pCur is void* in SystemString (this file's own struct) so the script is read
-// through a u8 pointer; retyping pCur would not be safe for the matched neighbours.
-//
-// ROUND 458, re-measured from the un-parked body: 512 insns / 2048 bytes, 87.71%
-// (retail 508 / 2032). Two findings, both measured, one of them a dead end proven:
-// A. The `andi 0xFF` + `andi 0xFFFF` pair at the opcode test (0x34034) CANNOT be
-//    reached by any cast. cc1_probe.sh over this unit's cc1 (2.7.2): `u8 b = p[0];
-//    u16 opcode = b;`, `opcode = p[0] & 0xFF`, `opcode = (u16)(u8)p[0]`, and the
-//    same three inside a `for(;;)` loop over `u8*`/`u8**` all fold the range of the
-//    lbu and emit NEITHER mask. Retail's pair therefore means the byte's range was
-//    UNKNOWN to retail's cc1 - it did not come straight from that lbu - so no
-//    spelling of `opcode` alone will produce it. Stop looking there.
-// B. A `u8* pScript = pString->pCur;` local at the loop head, used for every read
-//    and every `pCur + N` store (lever a-second-pointer-alias-carries-the-reads-
-//    retail-names), collapses the body to 483 insns / 1932 bytes = 78.24%: retail
-//    demonstrably RE-READS pString->pCur after each struct store (`lw v0,0x1C(s0);
-//    addiu v0,v0,3; sw v0,0x1C(s0)` in every arm), so the local is wrong for the
-//    increment sites. Only the loop head (pCur held in a1 across the dispatch,
-//    `lbu v1,0x1(a1)` for the 0xF sub-opcode) and case 0x2's offset-1 read want one,
-//    so a pointer local is not the shape; the residual register tie in (c) above
-//    stays open.
-// ROUND 555, re-measured from the un-parked body: 512 insns / 2048 bytes, 87.82%
-// (retail 508 / 2032, frame 0x48 vs this body's 0x40). Everything in the round-445
-// and round-458 notes still holds; only the item below is new.
-// NEW, and it matched: the row block's index is its OWN s32 local, not the u16
-// `index` the script arms use. Retail loads the field with `lh` (0x246DC) and
-// keeps row in a3 with the index in t0; `u16 index = pString->charIndex` makes cc1
-// emit `lhu` and swap the two registers. A separate `s32 charIndex` reproduces
-// retail's load and roles and takes the whole row block to instruction-exact
-// (87.71 -> 87.82). The u16 `index` must stay for the script arms: case 0x5's
-// `sltiu` and its andi 0xffff depend on it.
-// TRIED THIS ROUND AND REJECTED:
-// - a `u8* pScript = pString->pCur` local at the loop head used ONLY for the
-//   opcode read and the 0xF sub-opcode read (retail holds pCur in a1 across the
-//   dispatch): no change at all, 87.82 / 512. gcc CSEs it back to the field.
-// - permuter, 4 min -j 2: base=7507 best=6527 PERMUTER_BETTER, but its edit moved
-//   case 0xF's `g_ControllerButtonMappings[pCur[2]]` read AFTER the `pCur += 2`
-//   store, i.e. it reads the wrong byte. Wrong code, not ported.
-// - cc1_probe with four spellings of the opcode read (unsigned-int:8 bitfield
-//   struct, plain byte struct, u8 pointer, bitfield through a byte-pointer cast):
-//   none emits the andi 0xFF + andi 0xFFFF pair. Round 458's verdict stands.
-// STILL OPEN: 4 instructions over. Retail has EIGHT jal sites to this body's SIX,
-// so its cross-jumping kept two GetStringEntry/SetCurrentData sites apart that
-// this body merges (case 0x5's bridge call and the number-glyph arms). That, the
-// 8-byte frame gap and the loop-head register tie are one problem: retail's source
-// had more live pseudos, which is why it spills two more vars and holds pCur in a1.
-// ROUND 556, re-measured from the un-parked body: 512 insns / 2048 bytes, 87.82%
-// (matches round 555). Then ONE new finding, which closed:
-// FIXED, and it matched: firstByte and secondByte are u16 locals, not s32. Retail
-// masks both at the SystemGetGlyphWidth use site (0x34500: andi s2,a3,0xffff,
-// andi s1,a1,0xffff); s32 locals emit NO mask, which is what the round-555 body was
-// missing there (87.82 -> 88.84, 512 -> 513 insns, 2052 bytes). It also brings the
-// glyph arms to retail shape (move s1,a1 / move s2,a1 for secondByte/firstByte).
-// Note the two masks are the SAME construct as the still-open opcode pair
-// (andi 0xff then andi 0xffff) and the case-0xF mapping index (andi v0,a3,0xffff
-// before the g_ControllerButtonMappings read): retail masks EVERY u16 use, so one
-// cause covers all of them and the five spellings probed in rounds 458/555 never
-// reached it.
-// TRIED AND REJECTED THIS ROUND: pString->pCur = (u8*)pString->pCur + advance
-// (swapped C operands, for retail 0x3457C addu v0,s5,v0): identical 88.84 / 513
-// insns / 2052 bytes, no change at all.
-// PARKED AT THE STOP RULE: 3 scored runs this round, best 88.84, 5 instructions and
-// 20 bytes over with retail frame 0x48 vs 0x40. Everything in the round-445/458/555
-// notes below still holds; the gap is the same one problem (retail source had more
-// live u16 pseudos, so it spills two more vars and keeps pCur in a1).
-// ROUND 632, three scored runs, no new best: still 513 insns / 2052 bytes / 88.84%.
-// PRESET IS NOT THE QUESTION: try_flags scores this exact body 88.84 under Default,
-// 88.68 under gcc-2.6.0, 81.90 under gcc-2.7.2-cdk and 82.91 at -O3. No gears.toml
-// change is wanted here.
-// THE FRAME GAP IS NOT A SAVED REGISTER: both bodies save s0-s6 + ra (7 regs, 32
-// bytes of saves) and both store exactly one outgoing stack word (0x10(sp),
-// func_80034FFC's 5th argument), yet retail's frame is 0x48 with its saves starting
-// at 0x28 and this body's 0x40 with them at 0x20. Retail therefore reserves EIGHT
-// more bytes of locals/args than this body, and no instruction in its body reads or
-// writes them (0x20..0x27). Both also compile the loop's `!= -1` constant into s6
-// identically (one `li s6,0x1` in the loop preheader, shared by case 0's two
-// 1-stores at 0x34074/0x3407C and the two `== 1` compares at 0x344BC/0x344CC), so
-// round 555's read that the extra frame is a hoisted constant is wrong.
-// THE RESIDUAL IS CROSS-JUMPING, and that is where the 5 instructions go: retail has
-// EIGHT jal sites, this body SIX. Retail keeps case 0x5's SetCurrentData call
-// (0x342D8, with `addu a0,s0,zero` already in the `sltiu 0x80` branch's delay slot)
-// and case 0x5's GetStringEntry fallback (0x342AC) apart from the shared
-// GetStringEntry + SetCurrentData tail (0x34474 / 0x34480) that cases 3, 4, 6, 7, 8
-// and 0xF jump to. This body merges both into that one tail, so case 0x5's count++
-// lands in the `bnez` delay slot instead of retail's SetCurrentData delay slot
-// (0x342DC), pString is not materialised in a0 at the branch, and the loop head ends
-// up with opcode in a1 / pCur in a2 where retail has opcode in a3 / pCur in a1 (retail
-// keeps a1 == pCur live across the whole dispatch: `lbu v1,1(a1)` for the 0xF
-// sub-opcode at 0x34090 and `lbu a1,1(a1)` for the inline glyph's second byte at
-// 0x344F8). 343 differing lines, all downstream of that one tie.
-// TRIED THIS ROUND AND REJECTED: local DECLARATION order (moved `opcode` to the top
-// of the list, for the allocator's pseudo-number tie-break): byte-identical output,
-// 88.84 / 2052. Everything else in the round-445/458/555/556 notes stands; the
-// 0xFF-then-0xFFFF opcode mask pair still has no spelling (probed five times).
-// ROUND 646, re-measured from the un-parked body: 513 insns / 2052 bytes / 88.84%
-// (retail 508 / 2032). Two new measurements, neither a find:
-// (a) `count++` moved between the pCur store and the SystemFormatNumberGlyphs call in
-//     cases 0x9/0xA/0xC (retail schedules the increment into that jal's delay slot,
-//     0x343C4, so its source order was store-then-increment): BYTE-IDENTICAL output,
-//     88.84 / 513. gcc hoists it to the top of the arm either way (one shared tail).
-// (b) `count++` moved to immediately BEFORE case 0x5's SystemStringSetCurrentData
-//     (after the if/else chain, not after the call as round 445 tried): 515 insns /
-//     2060 bytes / 88.39% - worse, reverted.
-// WHERE THE SIX jal SITES REALLY COME FROM: one SystemStringSetCurrentData call in
-// this body serves case 0x5's bridge, the 0x9/0xA/0xC glyph arms AND the 0x34480
-// tail, and one GetStringEntry serves case 0x5's fallback and the 0x34474 tail, so
-// the merge happens in jump optimization over whole call expressions - not in the
-// tail's spelling. The three things retail's source keeps apart are the ARGUMENT
-// setups (0x342DC `addiu s3,s3,1` in the call's delay slot, 0x343C8
-// `lui/addiu a1,%lo(g_SystemGlyphDecodeBuffer)`, 0x34484 `addu a1,v0,zero`), and both
-// count++ experiments above prove count++ is not what separates them. The one shape
-// not yet tried: give the glyph arms a `void*` local for g_SystemGlyphDecodeBuffer
-// (assigned once before the loop) so their `la` cannot fold into the tail's.
-// ALSO NEW, equal cost: the loop bottom sits one slot earlier here than in retail.
-// Retail 0x34478 puts `addiu s3,s3,-1` in the GetStringEntry jal delay slot and
-// `addiu v0,zero,-1` in the j delay slot; this body puts `addu $19,$19,-1` in the j
-// delay slot and falls into a shared `li v0,-1`. Both paths are 7 instructions.
-// Preset re-confirmed NOT the question: 88.84 Default / 88.68 gcc-2.6.0 / 81.90
-// gcc-2.7.2-cdk / 82.91 at -O3. All round-445/458/555/556/632 findings stand.
-// ROUND 662: re-measured from the un-parked body 88.84 / 2052 bytes / 513 insns
-// (retail 508 / 2032), then TWO edits took it to 90.65 / 2076 / 519 insns and the
-// call structure finally EQUALS retail's eight jal sites (GetStringEntry x2,
-// SystemStringSetCurrentData x3, SystemFormatNumberGlyphs, SystemGetGlyphWidth,
-// func_80034FFC).
-// (a) THE UNMERGE, +1.76 points: case 0x5 is written as three separate
-//     SystemStringSetCurrentData CALLS, one per arm of its if/else chain, with
-//     `count++;` after the chain and no pData local. A pData phi made case 0x5's
-//     call site rtx-identical to the shared tail's, so jump.c absorbed it; three
-//     call expressions stop that (levers: a-pointer-local-in-one-copy-of-a-
-//     twice-written-tail-breaks-the-cross-jump, and the write-the-two-arms-as-two-
-//     calls one). 88.84 / 2052 -> 90.60 / 2076 bytes, differing lines 343 -> 307.
-// (b) case 0x4 through a `s16 stringRef` local, +0.05: retail loads `lh 128(s0)`
-//     (signed field), keeps the raw value in a1 and masks a copy into v1 for the
-//     switch; reading it into the u16 `index` made gcc emit `lhu` and drop the a1
-//     copy. 90.65 / 2076, differing lines 307 -> 297.
-// RESIDUAL, each 1-2 instructions, none tried yet:
-//  - the loop head is one instruction SHORT: retail has `andi a3,a0,0xFF` then
-//    `andi v1,a3,0xFFFF` (QImode -> HImode -> SImode); this body emits only the
-//    second, so `u16 opcode = pCur[0]` is not retail's spelling (a u8 local in
-//    between folds away, not measured).
-//  - retail's six entry-string arms each end `j tail` + `move a1,a3` (index copied
-//    into the argument register, entry address already in a0); this body puts
-//    `addu s3,s3,1` in that slot instead, so its count++ sits in the arm while
-//    retail keeps count++ at the TOP of the arm.
-//  - BIGGEST, and the home of most of the +44 bytes: retail's three glyph arms
-//    (0x9/0xA/0xC) jump into a shared block that BEGINS at `lbu a3,2(v0)` (0x343A8),
-//    i.e. all three share the index read AND the pCur advance; this body repeats
-//    that six-instruction prefix in each arm and only shares from the
-//    SystemFormatNumberGlyphs jal onward.
-//  - retail's frame is 0x48 / vars 16 against this body's 0x40 / vars 8, and NEITHER
-//    body spills anything (only the 5th argument at 0x10(sp)), so the extra 8 bytes
-//    are a dead slot, not a local this body is missing.
-// Preset NOT the question (already measured 88.68 under gcc-2.6.0, 81.90 under cdk,
-// 82.91 at -O3); the jump table is this unit's own, so a full match here would print
-// MATCH with jtbl_80018A7C against .rodata and need check_bin.sh to sign it off.
-// ROUND 682: re-measured from an UN-PARKED body (90.65 / 2076 / 519 insns, which
-// reproduces rounds 662's number) and taken to 93.08 / 2008 bytes / 502 insns
-// (retail 508 / 2032). Three finds, all source shape, each measured alone:
-// (a) THE GLYPH ARMS SHARE A BLOCK. Written as `sign`/`plus` assignments plus
-//     `goto formatNumber`, case 0xC falling into the label, the label reading the
-//     index, advancing pCur, formatting and setting the data: that IS retail's
-//     0x343A8 block, and it removes 12 of the 16 repeated instructions.
-//     90.65 -> 91.77 / 2012.
-// (b) case 0xB is `pString->unk6D = ((u8*)pString->pCur)[2];` BEFORE the advance and
-//     not through an index local: the store between the two pCur reads stops the CSE
-//     and gives retail's double `lw v0,28(s0)` / `lw v1,28(s0)` pair. 91.77 -> 92.73.
-// (c) each of the three glyph arms loads the pointer into a `u8* pCur` local BETWEEN
-//     the `sign` and the `plus` assignment (retail: `move a1,zero; lw v0,28(s0);
-//     j 0x343A8; move a2,zero`), so pCur is live in a register across the dispatch.
-//     92.73 -> 93.08 / 2008.
-// RESIDUAL IS NOW 6 INSTRUCTIONS, each named and each measured against:
-//  - loop head misses retail's `andi a3,a0,0xff` (QImode -> HImode -> SImode). A
-//    `u8 opcodeByte` intermediate is BYTE-IDENTICAL (it folds, as the 646 note
-//    guessed); `pCur = (u8*)pString->pCur; opcode = pCur[0];` at the head scores
-//    93.04 with 246 differing lines (worse, reverted).
-//  - case 0x4: retail `lh v1,128(s0); move a1,v1; andi v1,v1,0xff00`, this body
-//    `lhu a1,128(s0); andi v1,a1,0xff00`. gcc proves the sign bits are dead (both uses
-//    masked) and picks the zero-extending load; the `move` is the allocator keeping the
-//    raw value in a1 for the six bank arms. No spelling found that moves it.
-//  - cases 0x6/0x7/0x8: retail keeps `addiu s3,s3,1` at the TOP of the arm and puts
-//    `move a1,a3` in the `j tail` delay slot; this body puts the increment in the slot.
-//    Writing `count++;` first in those three arms is BYTE-IDENTICAL (gcc sinks it).
-//  - the 0x9/0xA arms: retail has TWO copies of `lw v0,28(s0); j 0x343A8;
-//    move a2,zero`, this body ONE - jump.c cross-jumped the identical 3-instruction
-//    suffix of the two arms. (c) is what the arms should look like and it still
-//    merged, so the un-merge is not reachable from a `sign`/`plus` spelling. 3 insns.
-//  - retail's frame is 0x48 with a dead 8-byte slot at 0x20..0x27; this body's 0x40.
-// Preset re-screened on THIS body: gcc-2.7.2-cdk 84.55, so no (Default stands).
-// ROUND 703, un-parked and re-measured from round 682's body (93.08 / 2008 / 502 insns,
-// confirming it) then taken to 94.03 / 2012 bytes / 503 insns (retail 508 / 2032).
-// THE FIND, and it is a live-pseudo count, exactly as round 632 predicted: retail keeps FOUR
-// values from the loop head's one byte, so the allocator puts pCur in a1 (ours had it in a2).
-// Adding an extra live pseudo that carries the same byte across the dispatch,
-// 'byte = pCur[0]; byteValue = byte; opcode = byteValue;' with 'secondByte = byte' in the
-// inline-glyph path (retail masks a0 there: andi a1,a0,0xff), flipped the whole downstream
-// register set: 93.08 -> 93.64 with 'opcode = load; byte = opcode', then 94.03 with the
-// s32 hop in between. pCur now sits in a1 (retail's) and the branch targets' low halves
-// line up (112c etc.). NOT realistic C yet: byteValue is a pure copy of byte - the next
-// agent should look for the construct that gives the same live-pseudo count honestly.
-// WHAT THE LAST TWO INSTRUCTIONS OF THE PAIR REALLY ARE: retail is 'andi a3,a0,0xff' then
-// 'andi v1,a3,0xffff' (QImode value of UNKNOWN range -> SImode, then S->H truncation).
-// Ours is 'move a0,a2; andi v1,a0,0xffff' - same count, and the move is there BECAUSE the
-// s32 hop exists. An explicit '(s32)byte' cast instead of the extra variable folds back to
-// 93.08 (byte-identical to the round-682 body), so the extra VARIABLE, not the conversions,
-// is what the allocator reacts to. Four spellings of the range-unknown mask were probed in
-// rounds 458/555 and none reaches andi 0xff; do not re-probe.
-// REMAINING, unchanged: retail's duplicated [lw v0,28(s0)/j/move a2,zero] glyph-arm tail
-// (3 insns, jump.c cross-jumped ours; a sign/plus spelling did not stop it in round 682 and
-// case-0x4's 'lh v1,128(s0); move a1,v1' vs our 'lhu a1,128(s0)' (the struct field
-// stringRef may really be s16 - ours loads lhu, so it is declared u16 here), and the 8-byte
-// frame gap (0x48 vs 0x40, dead slot at 0x20..0x27, no instruction touches it).
-// Preset re-screened on this body by rounds 682/702: cdk 84.55, 2.6.0 88.68, -O3 82.91.
-// ROUND 723: re-measured the un-parked body at 94.03 / 2012 bytes / 503 insns (retail 2032 / 508),
-// then recovered retail's FRAME with the dead-array lever (tools/rounds/levers.md
-// 'an-unused-local-array-is-...'): adding 'u_long scratch[2];' as the first local takes the
-// frame 0x40 -> retail's 0x48 (vars 8 -> 16) and every save offset to retail's (0x28..0x44):
-// 94.06% / 2012 / 503, differing lines 229 -> 193, and the whole prologue + first 121
-// instructions now match. THAT LEVER IS THE ROUND'S FIND and it is not realistic C yet: retail's
-// 16 bytes of vars are dead (nothing touches 0x18..0x27), so the honest source is the 8-byte
-// local retail really had - the next agent should look for a used 8-byte local (a RECT-shaped
-// temp) that earns the slot instead.
-// REMAINING 20 BYTES = 5 INSTRUCTIONS, and they are ALL jump.c identity merges, not registers:
-//  (1) the three 0x6/0x7/0x8 arms: retail keeps its own 'addu a1,a3,zero' (index -> arg1) in
-//      each arm's j delay slot and 'count++' at the arm top; ours merges the four identical
-//      copies (incl. case 0xF) into one block 'move ,' + jal, so the delay slot takes the
-//      count++ instead. 2 insns.
-//  (2) the 0x9/0x9 arms: retail has TWO copies of [lw v0,28(s0) / j formatNumber / a2=0]; ours
-//      cross-jumped them into one shared block. 3 insns. Confirmed this round NOT to be a
-//      duplicated-source artifact: writing the formatNumber body out in all three arms (no
-//      goto) measures 91.25 / 2080 / 520 - gcc does not merge those bodies, so retail's source
-//      did not duplicate them either.
-//  (3) tried and dead this round: reordering 'case 0xA' to the end of the switch (92.49 / 201).
-// ROUND 733: 94.06 -> 97.00 (2012 -> 2020 bytes, 503 -> 505 insns; retail 2032 / 508, 3 insns left).
-// THE FIND: case 0xF's lookup index must go through the u16 local -
-// 'index = pCur[2]; pCur += 2; count++; GetStringEntry(entries[0x31], g_ControllerButtonMappings[index])'
-// instead of 'index = g_ControllerButtonMappings[pCur[2]]'. Retail masks the byte first
-// ('andi v0,a3,0xFFFF' before 'addu at,at,v0'), because the index EXPRESSION is u16 there;
-// ours had no mask at all. Routing it through 'index' earns retail's andi and re-arranges the
-// whole arm set (2012 -> 2020 bytes). Generalises: the mask in front of a table index is
-// decided by the type of the index expression, not by the array element type.
-// 'count++;' first in the 0x6/0x7/0x8 arms is byte-identical again on THIS body (2020 / 505),
-// so sched2 and not the source order decides where count++ lands.
-// REMAINING 3 insns, one per 0x6/0x7/0x8 arm: retail keeps 'addiu s3,s3,1' at the arm top and
-// its own 'addu a1,a3,zero' in the j delay slot (3 insns/arm); ours sinks count++ into that
-// delay slot and hoists the a1 copy into the shared 'jal GetStringEntry' block (2 insns/arm).
-// case 0xF now loads a1 straight from the lookup (retail's shape), so the hoist is purely the
-// three arms agreeing on the value. Not reachable by reordering count++.
-// Preset re-screen on THIS body: gcc-2.6.0 96.83, gcc-2.7.2-cdk 86.82 - Default stands.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80033DF0);
-#else
 void func_80033DF0(SystemString* pString) {
-    u_long scratch[2];
     s32 count;
-    u16 index;
-    u16 firstByte;
+    u16 code;
     u16 secondByte;
     s32 advance;
     u16 width;
-    u16 opcode;
-    u8 byte;
-    s32 byteValue;
+    s32 byte;
     s32 row;
     s32 charIndex;
     s16 stringRef;
-    void* pData;
     s32 sign;
     s32 plus;
     u8* pCur;
@@ -1003,12 +704,12 @@ void func_80033DF0(SystemString* pString) {
         return;
     }
 
+    // code holds the byte being interpreted, then whatever argument it takes
     while (--count != -1) {
         byte = ((u8*)pString->pCur)[0];
-        byteValue = byte;
-        opcode = byteValue;
+        code = (u8)byte;
 
-        if (opcode == 0x0) {
+        if (code == 0x0) {
             // end of the entry: go back to the data the override replaced, or stop
             if (pString->flags & SYSTEM_STRING_FLAG_DATA_OVERRIDE) {
                 pString->flags &= ~SYSTEM_STRING_FLAG_DATA_OVERRIDE;
@@ -1020,26 +721,26 @@ void func_80033DF0(SystemString* pString) {
             pString->stopCode = 1;
             pString->waiting = 1;
             return;
-        } else if (opcode == 0x3) {
+        } else if (code == 0x3) {
             // end of the entry
             pString->stopCode = 3;
             pString->flags |= SYSTEM_STRING_FLAG_STOPPED;
             pString->pCur = (u8*)pString->pCur + 1;
             return;
-        } else if (opcode == 0xF) {
+        } else if (code == 0xF) {
             switch (((u8*)pString->pCur)[1]) {
             case 0x0: // end of the entry: wait, then resume after these three bytes
                 pString->waitFrames = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 3;
                 return;
             case 0x1: // set the delay one glyph is drawn with
-                index = ((u8*)pString->pCur)[2];
+                code = ((u8*)pString->pCur)[2];
 
-                if (index != 0) {
-                    count += index;
+                if (code != 0) {
+                    count += code;
                     pString->unk6A = pString->unk68;
-                    pString->unk68 = index;
-                    pString->unk69 = index;
+                    pString->unk68 = code;
+                    pString->unk69 = code;
                 } else {
                     pString->unk68 = pString->unk6A;
                     pString->unk69 = pString->unk6A;
@@ -1054,17 +755,16 @@ void func_80033DF0(SystemString* pString) {
                 pString->waiting = 1;
                 return;
             case 0x3: // render a string of the bank the next byte names
-                index = ((u8*)pString->pCur)[2];
+                code = ((u8*)pString->pCur)[2];
                 secondByte = ((u8*)pString->pCur)[3];
                 count++;
                 pString->pCur = (u8*)pString->pCur + 3;
-                SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[index], secondByte));
+                SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[code], secondByte));
                 break;
             case 0x4: // render the string stringRef names
-                stringRef = pString->stringRef;
                 pString->pCur = (u8*)pString->pCur + 1;
 
-                switch (stringRef & 0xFF00) {
+                switch ((stringRef = pString->stringRef) & 0xFF00) {
                 case 0x000:
                     SystemStringSetCurrentData(
                         pString, GetStringEntry(g_SystemDataEntries->entries[SYSTEM_STRING_BANK_ITEM], stringRef & 0xFF));
@@ -1088,43 +788,43 @@ void func_80033DF0(SystemString* pString) {
                 }
                 break;
             case 0x5: // render one of the game state's strings
-                index = ((u8*)pString->pCur)[2];
+                code = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 2;
 
-                if (index < 0x80) {
-                    SystemStringSetCurrentData(pString, &g_GameState.strings[index]);
-                } else if (((u8*)&g_GameState.fieldScriptMemory[0x1C2])[index] == SYSTEM_STRING_INDEX_NONE) {
+                if (code < 0x80) {
+                    SystemStringSetCurrentData(pString, &g_GameState.strings[code]);
+                } else if (((u8*)&g_GameState.fieldScriptMemory[0x1C2])[code] == SYSTEM_STRING_INDEX_NONE) {
                     SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[0x1A], 0));
                 } else {
                     SystemStringSetCurrentData(
-                        pString, &g_GameState.strings[((u8*)&g_GameState.fieldScriptMemory[0x1C2])[index]]);
+                        pString, &g_GameState.strings[((u8*)&g_GameState.fieldScriptMemory[0x1C2])[code]]);
                 }
 
                 count++;
                 break;
             case 0x6: // render a string of the weapon bank
                 count++;
-                index = ((u8*)pString->pCur)[2];
+                code = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 2;
                 SystemStringSetCurrentData(pString,
-                                           GetStringEntry(g_SystemDataEntries->entries[SYSTEM_STRING_BANK_WEAPON], index));
+                                           GetStringEntry(g_SystemDataEntries->entries[SYSTEM_STRING_BANK_WEAPON], code));
                 break;
             case 0x7: // render a string of bank 0x18
                 count++;
-                index = ((u8*)pString->pCur)[2];
+                code = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 2;
-                SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[0x18], index));
+                SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[0x18], code));
                 break;
             case 0x8: // render a string of bank 0x19
                 count++;
-                index = ((u8*)pString->pCur)[2];
+                code = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 2;
-                SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[0x19], index));
+                SystemStringSetCurrentData(pString, GetStringEntry(g_SystemDataEntries->entries[0x19], code));
                 break;
             case 0x9: // draw one of the string's numbers
                 sign = 0;
-                pCur = (u8*)pString->pCur;
                 plus = 0;
+                pCur = (u8*)pString->pCur;
                 goto formatNumber;
             case 0xA: // draw one of the string's numbers, with a sign
                 sign = 1;
@@ -1140,10 +840,10 @@ void func_80033DF0(SystemString* pString) {
                 pCur = (u8*)pString->pCur;
                 plus = 1;
             formatNumber:
-                index = pCur[2];
+                code = pCur[2];
                 count++;
                 pString->pCur = pCur + 2;
-                SystemFormatNumberGlyphs(pString->args[index], sign, plus);
+                SystemFormatNumberGlyphs(pString->args[code], sign, plus);
                 SystemStringSetCurrentData(pString, g_SystemGlyphDecodeBuffer);
                 break;
             case 0xD: // end of the entry: wait on the upload before going on
@@ -1153,23 +853,21 @@ void func_80033DF0(SystemString* pString) {
                 pString->flags |= SYSTEM_STRING_FLAG_WAITING;
                 return;
             case 0xE: // set the delay between two glyphs
-                index = ((u8*)pString->pCur)[2];
                 pString->unk6A = pString->unk68;
                 pString->unk68 = 1;
                 pString->unk69 = 1;
+                pString->charDelay = pString->charDelayReload = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 3;
-                pString->charDelayReload = index;
-                pString->charDelay = index;
                 return;
             case 0xF: // render the string a button's name comes from
-                index = ((u8*)pString->pCur)[2];
+                code = ((u8*)pString->pCur)[2];
                 pString->pCur = (u8*)pString->pCur + 2;
                 count++;
                 SystemStringSetCurrentData(pString,
-                                           GetStringEntry(g_SystemDataEntries->entries[0x31], g_ControllerButtonMappings[index]));
+                                           GetStringEntry(g_SystemDataEntries->entries[0x31], g_ControllerButtonMappings[code]));
                 break;
             }
-        } else if (opcode == 0x2) {
+        } else if (code == 0x2) {
             // stop, and let the caller decide what to do with the string
             pString->stopCode = 2;
             pString->flags |= SYSTEM_STRING_FLAG_STOPPED | SYSTEM_STRING_FLAG_UPLOAD_HOLD;
@@ -1180,7 +878,7 @@ void func_80033DF0(SystemString* pString) {
             }
 
             return;
-        } else if (opcode == 0x1) {
+        } else if (code == 0x1) {
             // the line is full whatever is left of it: wrap on the next call
             pString->lineWidth = 100;
             pString->pCur = (u8*)pString->pCur + 1;
@@ -1189,16 +887,15 @@ void func_80033DF0(SystemString* pString) {
             // any other byte is a glyph code
             advance = 1;
 
-            if (opcode < g_SystemFontLeadByte) {
-                firstByte = 0;
-                secondByte = byte;
+            if (code < g_SystemFontLeadByte) {
+                code = 0;
+                secondByte = (u8)byte;
             } else {
-                firstByte = opcode;
                 secondByte = ((u8*)pString->pCur)[1];
                 advance = 2;
             }
 
-            width = SystemGetGlyphWidth(firstByte, secondByte);
+            width = SystemGetGlyphWidth(code, secondByte);
 
             // The glyph does not fit on this line: the wrap happens on the next call
             if (pString->maxWidth < pString->lineWidth + width) {
@@ -1206,15 +903,14 @@ void func_80033DF0(SystemString* pString) {
                 return;
             }
 
-            func_80034FFC(firstByte, secondByte, (u16*)pString->pCharBuffer + pString->lineWidth, pString->imageWidth,
+            func_80034FFC(code, secondByte, (u16*)pString->pCharBuffer + pString->lineWidth, pString->imageWidth,
                           pString->pChars[pString->charIndex].paletteIndex);
-            pString->pCur = advance + (u8*)pString->pCur;
+            pString->pCur = (void*)(advance + (mem_addr)pString->pCur);
             pString->lineWidth += width;
             pString->pChars[pString->charIndex].rowWidth = pString->lineWidth;
         }
     }
 }
-#endif
 
 
 
