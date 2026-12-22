@@ -75,7 +75,7 @@ extern u_int D_80056964[];     // draw-mode table: VRAM height per mode
 extern void GPU_cw(u_long value);
 extern u_char GpuResetGraph(int mode);
 extern void SetDrawEnvAligned(DR_ENV *pDrEnv, DRAWENV *pEnv);
-extern u_long func_80045C94(RECT *p);
+extern u_long get_dx(RECT *p);
 extern void GpuMemset(void *p, int value, int n);
 extern int DMACallback(int id, void (*pCallbackFn)());
 
@@ -667,7 +667,7 @@ DISPENV* PutDispEnv(DISPENV *env) {
         g_GpuPrintf(D_80019228, env);
 
     if (g_GraphType == 1 || g_GraphType == 2)
-        nCmd = ((env->disp.y & 0xFFF) << 12) | (func_80045C94(&env->disp) & 0xFFF) | 0x05000000;
+        nCmd = ((env->disp.y & 0xFFF) << 12) | (get_dx(&env->disp) & 0xFFF) | 0x05000000;
     else
         nCmd = ((env->disp.y & 0x3FF) << 10) | (env->disp.x & 0x3FF) | 0x05000000;
     g_GpuSysFuncs->unk10(nCmd);
