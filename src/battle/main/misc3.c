@@ -4,12 +4,9 @@
 #include "battle/actor.h"
 #include "battle/state.h"
 
-// Size of the pool BattleAllocPacketPrimitives hands out (g_BattleGraphicsWork's
-// pPacketPrims): the 0x50-byte POLY_FT4 pairs BattleInitPacketPrimitives fills,
 // Size of the pulse-triangle pool BattleInitPulseTrianglePrims clears: the eight
 // POLY_G3 at +0x0 and the fade ramp and flags that follow them at +0xE0.
 #define BATTLE_PULSE_TRIANGLE_POOL_SIZE 0xEC
-
 
 // Bytes of one slot's text buffer: the size BattleAllocTextBuffer is asked for and
 // the capacity SystemRenderStringEntry renders the slot's string into.

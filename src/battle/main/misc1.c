@@ -779,8 +779,8 @@ void BattleResetActorCommandSlots(void) {
             do {
                 *p++ = 0;
             } while (p < pEnd);
-            for (j = 0x8B8; j >= 0; j -= 0x48) {
-                g_BattleCommandSlotIds[j] = 0xFF;
+            for (j = 0; j < BATTLE_COMMAND_RECORD_COUNT; j++) {
+                g_BattleCommandRecords[j].command = 0xFF;
             }
             g_BattleCommandArgs = 4;
             g_BattleCommandTiles = 0x17;

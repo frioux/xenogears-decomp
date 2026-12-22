@@ -248,25 +248,20 @@ void BattleQueueCommandF3WithSlotMask(u16 slotMask, u8 actorSlot) {
     g_BattleCommandQueue->count = g_BattleCommandQueue->count + 1;
 }
 
-// Fills the four command-record pages with BATTLE_COMMAND_NONE, then queues the
+// Fills the 32 command records with BATTLE_COMMAND_NONE, then queues the
 // command the cursor picked (commandId picks the row, actorSlot the acting actor slot) and
 // spins until the queued command has finished.
-// `fillOff` is separate from `off` on purpose: one local shared by the fill loop and the arms
-// swaps the fill loop's constant registers.
 void BattleQueueOneActorCommand(u8 actorSlot) {
     s32 off;
     s32 i;
     u16 mask;
     u16 sel;
-    u8 value;
     BattleActionRow *pRow;
-    s32 fillOff;
 
     g_BattleSoundEnabled = 0;
     BattleApplySlotMaskToEffects(0);
-    value = 0xFF;
-    for (fillOff = 0x8B8; fillOff >= 0; fillOff -= 0x48) {
-        g_BattleCommandSlotIds[fillOff] = value;
+    for (i = 0; i < BATTLE_COMMAND_RECORD_COUNT; i++) {
+        g_BattleCommandRecords[i].command = 0xFF;
     }
     if (g_BattleSlotFlags[actorSlot * 8] == 0) {
         g_BattleCommandQueue->unk2DC = g_BattleCommandQueue->commandId + 0x17;
@@ -525,20 +520,17 @@ u8 BattleRunFourSlotCommandMenu(u8 arg0) {
     return result;
 }
 void BattleActivateSelectedCommand(u8 actorSlot) {
-    s32 off;
     s32 sel;
     u16 mask;
     s32 i;
-    u8 value;
     BattleCommandCellState *pCell;
     u8 *pUses;
     u8 *pIds;
 
     g_BattleSoundEnabled = 0;
     BattleApplySlotMaskToEffects(0);
-    value = BATTLE_COMMAND_NONE;
-    for (off = 0x8B8; off >= 0; off -= 0x48) {
-        g_BattleCommandSlotIds[off] = value;
+    for (i = 0; i < BATTLE_COMMAND_RECORD_COUNT; i++) {
+        g_BattleCommandRecords[i].command = BATTLE_COMMAND_NONE;
     }
     BattleInitActorSlotAnimation(1, actorSlot, g_BattleCommandQueue->slots[actorSlot].targetSlot, BattleFindMinValueOtherSlot(actorSlot));
     sel = g_BattleCommandEntries[g_BattleCommandQueue->commandId].flags & BATTLE_COMMAND_TARGET_MODE_MASK;
