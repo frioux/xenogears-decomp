@@ -548,7 +548,7 @@ typedef struct {
     /* 0x118 */ u_int spriteDataSize;
     /* 0x11C */ u_int clutDataSize;
     /* 0x120 */ u_int scriptsSize;
-    /* 0x124 */ u_int unk3Size;
+    /* 0x124 */ u_int skinRecordsSize;
     /* 0x128 */ u_int dialogsSize;
     /* 0x12C */ u_int triggersSize;
 
@@ -559,7 +559,7 @@ typedef struct {
     /* 0x13C */ u_int spriteDataOffset;
     /* 0x140 */ u_int clutDataOffset;
     /* 0x144 */ u_int scriptsOffset;
-    /* 0x148 */ u_int pUnk3Data;
+    /* 0x148 */ u_int skinRecordsOffset;
     /* 0x14C */ u_int dialogsOffset;
     /* 0x150 */ u_int triggersOffset;
     /* 0x154 */ FieldLightFileData lightData;
