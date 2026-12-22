@@ -126,8 +126,25 @@ extern s16 g_BattleSlotCountdownTimers[];
 extern BattleSlotGraphics *g_BattleSlotGraphics[];
 
 extern u8 g_BattlePrimBuffer[];
-extern volatile u8 g_BattleTextSlotVisible[];
-extern volatile u8 g_BattleTextSlotFlags[];
+
+// The draw state at g_BattleCurOT: the current ordering table and, 0x30 bytes in,
+// the prim index g_BattlePrimStartIndex names.
+typedef struct {
+    /* 0x00 */ u8 *pOT;
+    /* 0x04 */ u8 unk4[0x2C];
+    /* 0x30 */ s32 primStart;
+} BattleDrawState; // Size: 0x34
+extern BattleDrawState g_BattleDrawState __asm__("g_BattleCurOT");
+
+// The text slot table, 0x60 bytes per slot: the slot's two quads (from
+// g_BattlePrimBuffer), and further on its on-screen flag and text width.
+typedef struct {
+    /* 0x00 */ POLY_FT4 polys[2];
+    /* 0x50 */ u8 unk50[0x10];
+} BattleTextSlotPrims; // Size: 0x60
+extern BattleTextSlotPrims g_BattleTextSlotPrims[] __asm__("g_BattlePrimBuffer");
+extern u8 g_BattleTextSlotVisible[][0x60];
+extern u8 g_BattleTextSlotFlags[][0x60];
 
 extern s32 func_8002675C(void *pDir, s32 index, void *pPrims, s32 context, s16 x, s16 y, s16 scale);
 extern void BattleSetPolyFT4RectH13(POLY_FT4 *p, u16 x, s16 y, u8 u, u8 v, u8 dx);
@@ -713,225 +730,26 @@ void BattleAddPrimAndRenderObject(void) {
     }
 }
 
-/* History, still true: the body shapes that took this from 57 to 85.91 were (1) `off` as an
-   accumulator local, NOT an inline `i * 0x60` (the inline form makes loop.c build an address biv
-   per use site: four accumulators, 376 bytes, 57.11); (2) x as its own `s32` local assigned per
-   arm, which is what keeps retail's duplicated `subu a1,a1,v0` in each arm rather than one shared
-   copy at the join; (3) the 13*(i/2) value carried in a `u8 v` through an embedded assignment at
-   the argument (permuter find, 79.52 -> 85.91). A 5-minute permuter run from that body returned
-   only candidates that reuse `off` for x (wrong code, rejected).
-*/
-// 89.74% (this round; the old park measured 87.75 here, its 85.91 note was stale), 352 bytes / 88 insns against retail's 344 / 87.
-// Measured this round: (1) the 0x30 frame and the s3 slot came back with 'u8 **pOT = g_BattleCurOT' live across the loop (pOT[0] and ((s32*)pOT)[12] = g_BattlePrimStartIndex); (2) the i==0 arm's two flags loads form their address with a bare 'lui v0' ONLY when the guard is written 'if (off == 0)' - with 'if (i == 0)' gcc cannot fold off to 0 and both loads pay an 'addu at,at,s0' (88.07 else).
-// Residual, exactly: (a) the i==0 arm's 'andi a1,a1,0xffff' (the u16 conversion of x, which retail keeps ONCE at the join) is duplicated into that arm's jal delay slot, so its delay slot holds andi where retail holds 'addu a0,a0,s2' - one instruction and a placement; (b) the two 'addu a0,s0,a0' / 'addu a1,s0,a1' (offset first) where this cc1 emits base-first; (c) the prologue save order s1,s2,s3,s0,ra vs s3,s1,s0,s2,ra.
-// Tried and worse, do not repeat: writing the sum offset-first ('off + (idx*40 + base)', the spelling that WOULD give the operand order) makes loop.c build a second address biv for the sum (s4 + its own 'addiu s2,s2,96', 87.01 / 360 / 90); 'off == 0' plus that spelling 87.01; assigning pOT after 'off = 0' instead of before it re-forms the else arm's base as 'addu v1,s0,s2' (84.06). Also measured: inline 'i * 0x60' for the flags index (creates a biv), g_BattleTextSlotFlags[0] literal (gcc hoists the address into s3, 83.48). The double-negation lever does not apply - off is a strength-reduced giv.
-// Round 494 re-measured 89.74 / 352 bytes / 88 insns (27 differing lines) and pinned residual (a) down: it is a REORG
-// FILL, not a source shape. The body has TWO BattleSetPolyFT4RectH13 calls (one per arm), each carrying its own u16
-// truncation; cc1 merges the two identical call tails into one block (andi a1,a1,0xffff / jal / sw v0,0x14(sp)) and
-// reorg then ALSO copies that block's first insn into the if arm's j delay slot, where retail's slot holds
-// addu a0,a0,s2 - hence the mask twice and the one surplus instruction. Measured on this body: (1) writing the call ONCE
-// after the if/else with x/y/v assigned per arm collapses the whole argument setup into the shared block (78 insns /
-// 312 bytes / 59.66); (2) 'extern void BattleSetPolyFT4RectH13();' (K&R, so no caller-side truncation at all) drops
-// both masks but also re-orders the if arm and the prim-index load (77 differing lines, 68.99); (3) 'u16 xa; xa = x;'
-// before each call moves the mask off the argument and lands it on the wrong register (84.16). Retail needs two source
-// call sites AND a single mask, so the mask count cannot be steered from C.
-// Re-confirmed: the offset-first sum spelling that would give retail's addu operand order makes loop.c build the second
-// address biv (87.01 / 360 / 90), so residual (a) and (b) cannot both be honoured, and nothing measured moves the
-// prologue save order (c). The round-470 empty-statement reorg-parity knob (a trailing ';' at the end of either arm)
-// measures byte-identical to this body - 27 lines, 89.74 - so the duplicate is not that parity.
-// Round 510: re-measured 89.74 / 352 / 88 (retail 344 / 87), the same body and number the round-494 note
-// records, so nothing in it went stale. NEW measurement on residual (a): the arm's final 'addu a0,a0,s2' CAN be
-// steered into the j delay slot (87 insns, retail's count and no duplicated mask) by giving the sixth argument its
-// own 'u8 flags' local read after x - but cc1 then hoists both flags loads to the top of the arm (the second one
-// into $t0, the prim index into $v0) and the whole allocation rotates: 74.45 / 348 / 87. So (a) is reachable and
-// costs (b) plus the register plan, i.e. the two are exclusive after all; do not re-spell for (a) alone.
-// Also measured this round: a 'POLY_FT4 *pPrim' local per arm is byte-identical to the inline argument (89.74);
-// the offset-first sum on the AddPrim argument only, keeping the call site as-is, is 87.49 / 352 / 88 (it emits
-// 'addu v1,s0,s2' then 'addu a1,v1,a1', retail has one addu with s0 first) - the biv problem the note records for
-// the call site does not appear, but the operand order does not come out either.
-
-// Round 523 (redo lane) re-measured: 89.74% / 352 bytes / 88 insns, 27 differing lines - nothing in the round-510 note went stale.
-// The three fresh structures below all attack the one contradiction the old note never named: retail tests
-// 'bnez s1' (= i) at the arm split YET folds the flags index to 0 inside that arm, and only 'off == 0' gives
-// the fold - so retail appears to know 'i == 0' implies 'off == 0', which gcc cannot derive. Every route to
-// that fold while guarding on i was measured this round:
-// (a) drop the off local entirely and write every slot offset 'i * 0x60' (visible, both flags reads, both prim
-//     sums, AddPrim): 74.56% / 364 / 91, 98 lines. loop.c hoists one base pointer PER USE SITE into callee-saved
-//     registers (visible base, two flags bases, a primBuffer copy) plus an 'addiu sN,sN,96' accumulator each -
-//     do not re-try the all-inline form.
-// (b) guard 'if (i == 0)' with only arm A's two flags reads spelled 'g_BattleTextSlotFlags[i * 0x60]',
-//     everything else on off: 85.41% / 364 / 91, 54 lines. The multiply is NOT folded by value-range
-//     propagation; loop.c builds a biv for it (hoisted 'la s3' + 'addiu s3,s3,96' in the latch) and the guard
-//     does come out as retail's 'bnez s1'. So the multiply-inside-the-arm route to the fold is closed.
-// (c) guard 'if (i == 0)' with arm A written as a literal 'g_BattleTextSlotFlags[0]': 85.41% / 364 / 91,
-//     54 lines. gcc 2.6.0 hoists 'la s3,g_BattleTextSlotFlags' into a callee-saved register for a
-//     constant-index read of this volatile extern array instead of the 'lui v0,%hi' + 'lbu v0,%lo(v0)' form
-//     (that form only comes out of a giv whose value range is 0), so the literal costs save+restore+lui+addiu.
-// Untouched this round: the two 'addu s0-first' operand orders and the prologue save order, which the round-510
-// note already measures as inseparable from the duplicate 'andi' residual (74.45 when steered). Not permuted -
-// the redo-lane rule allows a permuter run only at 99% or better.
-// Round 587 (redo lane) re-measured the round-523 body: 89.74% / 352 bytes / 88 insns, 27 differing lines - nothing went stale.
-// NEW, and it corrects the round-523 (b) diagnosis: cc1's cse DOES fold a register multiply in the fall-through arm of
-// 'bnez i' (tools/scripts/cc1_probe.sh on a replica of this loop emits 'bne $3,$0,$L7' then 'lbu $2,0(base)' for the
-// i == 0 arm - the fold is record_jump_equiv, and it survives the volatile qualifier on the arrays). Measured in-body:
-// guard 'if (i == 0)' + arm A's three off sites on 'i * 0x60' gives retail's 'bnez s1' AND retail's bare
-// 'lbu $2,0(base)' reads, but 86.56% / 360 / 90, because the arm-A address is then loop-invariant and loop.c hoists
-// 'la g_BattleTextSlotFlags' into a callee-saved register (+save+restore) where retail forms it with 'lui %hi' twice.
-// So the fold is reachable and its price is the base hoist, not the multiply: that body under gcc-2.7.2 is 80.99 and
-// under 2.7.2-cdk 62.87 (try_flags.sh), so 2.6.0 stands. Still one instruction over: the shared call tail's 'andi
-// a1,a1,0xffff' is stolen into arm A's j delay slot (reorg fill) where retail's slot holds 'addu a0,a0,s2'.
-// Also closed by levers.md this round, do not re-spend: the double negation on the two 'addu s0'-order sites
-// ('[c-the-negation-does-not-survive-a-loop-index]' - the offset is the loop's own accumulator, so it buys a negative
-// step accumulator and an extra instruction).
-// Round 628 (redo lane) re-measured 89.74% / 352 bytes / 88 insns (27 differing lines) - nothing stale - and closed two
-// more spellings. (1) The levers.md reorg block-parity knob (an empty 'do { } while (0);' at the end of arm A) is
-// BYTE-IDENTICAL to this body: 27 lines, 89.74. (2) cc1 2.6.0's own .s (build/src/battle/main/misc2.c.s) shows WHY the
-// surplus andi exists and it is not the arm split: the CROSS-JUMPED join block here is only 'jal / sw v0,0x14(sp)', with
-// arm B owning its own 'andi $5,$5,0xffff' as its last insn, and reorg then takes that insn eagerly as a COPY for arm A's
-// 'j' delay slot (so the mask is executed once per path but occupies two instructions). Retail's join block is
-// 'andi / jal / sw' with ONE andi shared by both paths and arm A's slot holding its own 'addu a0,a0,s2' - i.e. retail's
-// cross-jumper merged the truncation into the shared tail and its reorg could then MOVE the arm's own last insn into the
-// slot. So the residual is a cross-jump/merge extent difference, not the mask count, and a spelling that gets the merge
-// to swallow the andi is what closes this park; the two 'addu <s0 first>' operand orders and the prologue save order are
-// behind it, as the round-510/523 notes say.
-// Round r658-b2 (redo lane): 89.74 -> 92.54 with the levers.md LOOP.C HOISTING lever, applied for a reason the earlier
-// notes did not have: with the body spelled as a real loop ('do { } while'), loop.c builds a SECOND address biv for
-// 'off + (idx*40 + pBuffer)' (the offset-first sum retail needs in arm B and in the AddPrim argument) and that biv
-// costs a save/restore plus a wrong addu order, which is why every earlier attempt had to choose between retail's
-// operand order and retail's register plan. With the back edge written as 'if (i < 8) goto again;' there is no
-// NOTE_INSN_LOOP_BEG, loop.c does nothing, and BOTH 'addu a0,s0,a0' / 'addu a1,s0,a1' come out exactly as retail's
-// (they no longer appear in the diff), as does the single 'off' accumulator and $s2 = &g_BattlePrimBuffer.
-// Measured this lane, in order: 89.74 (the round-628 body, re-confirmed) / 83.48 (fresh m2c shape: guard 'i == 0',
-// arm A literal '[0]' and no off term in arm A's prim - loop form hoists the flags base into $s3 and pushes
-// g_BattleCurOT to $s4, 368 / 92) / 86.56 (same, arm B + AddPrim offset-first, 360 / 90) / 89.32 (goto form of it:
-// operands right, but two const-index reads cse into one 'lui t0 / addiu t0' pair, 352 / 88) / 92.54 (goto form with
-// the guard on 'off', which is what folds arm A's two flags reads to the bare 'lui v0,%hi' + 'lbu v0,%lo(v0)' form).
-// Residual, all three named: (a) the arm split tests $s0 (off) where retail tests $s1 (i) - unavoidable: only 'off == 0'
-// folds off in the arm, and retail's bare 'lbu v0,%lo(v0)' reads (no 'addu at,at,s0') prove its arm A was folded;
-// (b) arm A's 'addu a0,a0,s2' is emitted one insn early (before the second flags read) so reorg takes the shared tail's
-// 'andi a1,a1,0xffff' for the j delay slot where retail's slot holds that addu (this is the 344 -> 352 insn);
-// (c) prologue save order: retail saves s1,s2,s3,s0 (this lane mis-read retail's order twice - the correct retail
-// order is s1,s2,s3,s0 and ours emits s3,s2,s1,s0), which no spelling measured this lane moved.
-// Tried this lane and worse: arm A reads '[0]' + '[off]' mixed (still cse-shared, 89.26); guard 'i == 0' in the goto
-// body (89.32); try_flags.sh on this body: gcc-2.7.2 -O2 -G8 = 86.97, gcc-2.7.2-cdk = 66.40, so XenoLibrary 2.6.0 stands.
-// Round r678-b2 (redo lane): 92.54 -> 98.05% / 352 bytes / 88 insns (retail 344 / 87), 9 differing lines, by ONE
-// edit the eight earlier notes never tried: the order of the prologue assignments. Retail's saves are
-// 'sw s1 / move s1,zero / sw s2 / lui-addiu s2 = g_BattlePrimBuffer / sw s3 / lui-addiu s3 = g_BattleCurOT /
-// sw s0 / move s0,zero / sw ra', i.e. the source initialised i, then pBuffer, then pOT, then off - the park had
-// 'pOT, pBuffer, i, off' and paid 17 differing lines for nothing. With 'i = 0; pBuffer = ...; pOT = ...; off = 0;'
-// the whole prologue comes out exact. (The old note's warning still holds: pOT must stay above 'off = 0'.)
-// Residual after that, all of it arm A/B: (i) the arm split tests $s0 (off) where retail tests $s1 (i) - the
-// round-523/587 notes measure every route to the 'i == 0' guard, and it is only free with 'off == 0' here;
-// (ii) arm B keeps its OWN 'andi a1,a1,0xffff' so the mask exists twice (the surplus instruction). Measured this
-// lane, all worse: 88.28 / 348 / 87 (retail's exact size and count, the merged 'andi/jal/sw' tail and the arm's
-// 'addu a0,a0,s2' in the j slot all EXACT) by giving the sixth argument a shared 'u8 dx' local - the merge needs
-// one pseudo for both arms' arg 6 - but cc1 2.6.0 then hoists both 'g_BattleTextSlotFlags[off]' loads to the TOP
-// of their arm into $t0 and the allocation rotates (22 differing lines, 'sw t0,20(sp)' in the tail);
-// 83.68 / 348 / 87 for the same body with the prim-index load made volatile to pin the load order (the
-// 'g_BattlePrimStartIndexVolatile' global this unit already has) - the chain then splits instead;
-// 88.28 for the dx body with the prim pointer in a 'POLY_FT4 *pPrim' local (identical - the load still hoists).
-// So the mask merge and the arg-6 load position are mutually exclusive in 2.6.0 and 98.05 is the wall: with the
-// exact size (352) it cannot link, and the 348-byte body is the only linkable shape measured but 10 points worse.
-// Preset: try_flags.sh on the 98.05 body, gcc-2.7.2-cdk = 71.47, so XenoLibrary 2.6.0 stands (round 587: 2.7.2 = 86.97).
-// Round r699-b2 (redo lane): re-measured the r678 body - 98.05% / 352 bytes / 88 insns, 9 differing lines, not stale.
-// The wall is ONE thing, not two: arm A's '+ pBuffer' add must be emitted AFTER the volatile flags#2 load (retail's arm
-// A is chain, lui/lbu, j, 'addu a0,a0,s2' in the slot). Ours emits it before, so reorg fills arm A's j slot with a COPY of
-// arm B's trailing 'andi a1,a1,0xffff' - that copy is the surplus instruction, and it is also why our join block is
-// 'jal/sw' where retail's is 'andi/jal/sw'. Measured this lane, all 98.05 or worse: guard 'i == 0' with arm A on 'i * 0x60'
-// = 94.83 / 352 / 88, 21 lines (the branch-equiv fold makes cse hold the address in one 'la t0' instead of retail's two
-// bare 'lbu $v0,%lo(sym)'; the guard's $s1 does come out right, so the guard is not the wall); same 94.83 for a literal
-// '[0]'; an explicit 'x & 0xFFFF' argument is byte-identical to the park (so the andi is not a cross-jump operand
-// question); '(POLY_FT4 *)pBuffer + g_BattlePrimStartIndex' (realistic 40-byte-stride spelling) is 98.05 but emits
-// 'addu a0,s2,a0' base-first, so the (s32) offset-first sum is what retail's operand order needs (levers.md addu lever).
-// Still open: a spelling that puts the add after the load without splitting chain and add into two statements.
-// Round r719-b2 (redo lane): re-measured the r678 body live - 98.05% / 352 bytes / 88 insns, 9 differing lines,
-// nothing stale. Two things closed this lane. (1) A SINGLE BattleSetPolyFT4RectH13 call placed AFTER the if/else (with
-// x/y/dx/flags/pPrim as shared locals) measures 78.02% / 332 / 83: it does give the one shared andi the park needs, but
-// the per-arm sw to the 0x10(sp) argument slot then moves into the merged tail, so retail's two calls are confirmed.
-// (2) THE MERGED TAIL IS REACHABLE: giving the SIXTH argument a shared u8 dx local ('..., dx = g_BattleTextSlotFlags[off]')
-// measures 88.28% / 348 bytes / 87 insns = RETAIL'S EXACT SIZE AND COUNT, with the andi/jal/sw tail merged and arm A's
-// j slot holding 'addu a0,a0,s2' exactly as retail. The whole residual is then ONE thing: cc1 2.6.0 emits BOTH volatile
-// g_BattleTextSlotFlags loads adjacent at the TOP of each arm (arg2's then arg6's) because a volatile MEM argument is
-// precomputed left-to-right before the other arguments, where retail has arg2's load early and arg6's load AFTER the
-// prim-index mulchain and just before the j slot. So the cross-jump merge extent is downstream of the arg6 LOAD POSITION,
-// not of the truncation: fix the load position and the 87-insn body closes. Tried this lane on the 88.28 body, none moved
-// the load: the pointer as a POLY_FT4 *pPrim local assigned in each arm (88.28, identical), the pointer and dx as
-// statements in arm order x/pPrim/dx (88.28, identical - single-use locals fold back into the arg list, so their
-// lw/mulchain/addu rejoin arg1 and still land after the precomputed load). Two calls is confirmed, so one call plus
-// per-arm stores is not the answer. try_flags not re-run: round r699 measured 2.7.2 = 86.97 and cdk = 66.40.
-// Round r739-b2 (redo lane): the r678/r719 parks were re-measured live; the 98.05 body is 352 bytes / 88 insns, so it
-// cannot link, and the linkable shape is the MERGED-TAIL one below at retail's exact 348 bytes / 87 insns.
-// Order of the arm's work in retail arm A (and arm B): read1 (x), primStart lw + mulchain, read2 (arg 6), j;addu in the
-// slot. Ours puts read2 next to read1 (4 insns early, into $t0 instead of retail's $v0) and sinks the prim chain below
-// it; the join block ('andi / jal / sw'), both j slots, the tail AddPrim block and the prologue are already EXACT.
-// Measured this lane, every one identical to the park (88.28 / 348 / 87): the arg-6 load hoisted into a u8 dx local
-// assigned in a statement AFTER a pPrim local statement (so it cannot be a call-site volatile MEM), and an empty
-// 'do { } while (0);' between those two statements (the levers.md block-boundary barrier is a no-op here - the RTL order
-// for statements and for the arg list compiles to the same insns, so the placement comes from the scheduler's tie, not
-// from expand_call's volatile precompute). Also measured: guard 'i == 0' with a literal '[0]' in arm A = 85.46 / 348 / 87
-// (cc1 then builds the address once with 'lui/addiu 0' and shares it, where retail keeps two bare 'lbu $v0,%lo(sym)'
-// macros) - so arm A's index-0 addressing needs the 'off == 0' guard, and that is also why retail's 'bnez s1' cannot be
-// had at the same time: the two are one fold. Nothing left in this arm is an allocator question.
-// Round r769-b2 (redo lane): re-measured live, 88.28% / 348 bytes / 87 insns = retail's exact size and count, 22 differing
-// lines, nothing stale. The mechanism behind the r719/r739 residual is now measured, and it is NOT a precompute question:
-// this cc1 expands a call's arguments in source order, so a volatile MEM argument is emitted where the argument sits.
-// (A) arg6 as `g_BattleTextSlotFlags[off]` in the arg list = 98.05% / 352 / 88: the load lands AFTER the arg-1 chain, but
-// the base add `addu a0,a0,s2` (last op of arg1) is emitted BEFORE it, so reorg fills the j slot with a copy of arm B's
-// `andi a1,a1,0xffff` - that copy is the surplus instruction. (B) arg6 through the shared `u8 dx` statement (the park) =
-// 88.28 / 348 / 87: one shared andi in the join EXACTLY as retail, but the `dx = ...` statement is emitted before the call
-// and `pPrim` folds into arg1, so read2 comes BEFORE the chain and gets $t0 instead of retail's $v0. So the two halves of
-// retail's shape need read2 in a statement that is emitted after the chain - i.e. a non-folded arg1.
-// Measured this lane, all on the (A)/(B) bodies: (C) the arg6 read through a non-volatile array alias of the same object
-// (`extern u8 g_BattleTextSlotFlagsPlain[] __asm__("g_BattleTextSlotFlags")`) = 88.05 / 348 / 87 - legal to move across
-// the volatile read1, so the plain load lands even earlier, before read1; (D) a shared `s32 primOfs` assigned in each arm
-// with the base add left at the call site (`(POLY_FT4 *)(primOfs + (s32)pBuffer)`, the index-first integer sum this unit
-// needs) = 78.05 / 344 / 86: the non-folded statement does put the base add last (`addu a0,v0,s2`) as retail has it, but
-// primOfs takes $v0, read2 sinks ABOVE the mulchain, the body loses an instruction (86) and cannot link. Pointer-typed
-// `pBuffer + primOfs` in the same body is byte-identical but emits `addu a0,s2,v0` (base-first), so the integer sum is the
-// right spelling and the loss is not the addu order.
-// Still open, unchanged: the arm guard tests $s0 (off) where retail tests $s1 (i); `i == 0` was measured at 94.83 / 352 /
-// 88 by r699 because arm A's index-0 addressing then needs a shared `la t0` instead of retail's two bare `lbu %lo` macros.
-// A spelling that keeps arg1 as a real statement WITHOUT giving its value its own long-lived pseudo is the only route left;
-// every one measured here either folds (read2 early) or keeps the pseudo (allocator collapses).
-/* 88.28% / 348 bytes / 87 insns = retail's exact size and count, 22 differing lines (linkable). */
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_8007500C);
-#else
+// One POLY_FT4 per visible text slot: slot 0 at the top of the screen, the
+// others along the bottom, two rows of text per texture row pair.
 void func_8007500C(void) {
     s32 i;
-    s32 off;
-    s32 x;
-    u8 v;
-    u8 dx;
-    u8 *pPrim;
-    u8 *pBuffer;
-    u8 **pOT;
 
-    i = 0;
-    pBuffer = g_BattlePrimBuffer;
-    pOT = g_BattleCurOT;
-    off = 0;
-again:
-    if (g_BattleTextSlotVisible[off] != 0) {
-        if (off == 0) {
-            x = 0x40 - (g_BattleTextSlotFlags[off] >> 1);
-            pPrim = (u8 *)(g_BattlePrimStartIndex * 40 + (s32)pBuffer);
-            dx = g_BattleTextSlotFlags[off];
-            BattleSetPolyFT4RectH13((POLY_FT4 *)pPrim, x, 0x2C, 0, 0, dx);
-        } else {
-            x = 0x9A - (g_BattleTextSlotFlags[off] >> 1);
-            pPrim = (u8 *)(off + (g_BattlePrimStartIndex * 40 + (s32)pBuffer));
-            dx = g_BattleTextSlotFlags[off];
-            BattleSetPolyFT4RectH13((POLY_FT4 *)pPrim, x, 0xCA, 0,
-                                    v = (13 * (i / 2)) & 0xFF, dx);
+    for (i = 0; i < 8; i++) {
+        if (g_BattleTextSlotVisible[i][0] != 0) {
+            if (i == 0) {
+                BattleSetPolyFT4RectH13(&g_BattleTextSlotPrims[i].polys[g_BattleDrawState.primStart],
+                                        0x40 - (g_BattleTextSlotFlags[i][0] >> 1), 0x2C, 0, 0,
+                                        g_BattleTextSlotFlags[i][0]);
+            } else {
+                BattleSetPolyFT4RectH13(&g_BattleTextSlotPrims[i].polys[g_BattleDrawState.primStart],
+                                        0x9A - (g_BattleTextSlotFlags[i][0] >> 1), 0xCA, 0,
+                                        (i / 2) * 13, g_BattleTextSlotFlags[i][0]);
+            }
+            AddPrim(g_BattleDrawState.pOT + 4, &g_BattleTextSlotPrims[i].polys[g_BattleDrawState.primStart]);
         }
-        AddPrim(pOT[0] + 4, (u8 *)(off + (((s32 *)pOT)[12] * 40 + (s32)pBuffer)));
     }
-    i++;
-    off += 0x60;
-    if (i < 8) goto again;
 }
-#endif
 
 
 
