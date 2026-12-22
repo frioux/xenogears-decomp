@@ -185,7 +185,6 @@ extern void SpriteSetDirection(BattleActorSprite* pSprite, s16 arg1);
 extern void SpriteApplyVerticalStep(BattleActorSprite* pSprite);
 extern s16 BattleAngleToSprite(BattleActorSprite *p0, BattleActorSprite *p1);
 extern void func_800223B0(BattleActorSprite* pSprite, s16 arg1);
-extern void BattleSetStateStep(s32 arg0);
 extern void BattleFaceActorsTowardEachOther(BattleActorSprite* p0, BattleActorSprite* p1);
 extern void WorkListsRemoveEntriesForData(void* pTask);
 extern void SpriteAnimFrameListRemove(void* pPayload);
@@ -197,16 +196,11 @@ extern void* BattleFindAnimationTask(void* pArg0, s32 arg1, s32 arg2);
 extern s32 g_NumFlaggedTimerWorkListEntries;
 extern u8 g_FlagTimerWorkListAdds;
 extern void BattleUnloadActorArchive(void);
-extern void BattleSetCameraPitch(s16 value);
 extern void BattleLoadActorArchiveFile(BattleActorSprite* pSprite);
 extern void BattleCollectRowActorsAndLinkTarget(BattleActorSprite* pSprite);
-extern void BattleLoadPendingImage(void);
 extern void BattleRunCommandRow(BattleActorSprite* pSprite);
 extern void SpriteSetCallback(BattleActorSprite* pSprite, void* pCallback);
 extern void BattleActorLoadStageFileDuringAnim(s32 arg0, BattleActorSprite* pSprite);
-extern void BattleFocusCameraOnSlots(s32 slotMask);
-extern void BattleWaitArchiveSync(void);
-extern void BattleQueueActorCommandOnTempStack(s32 arg0, s32 arg1, s32 arg2);
 extern void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code);
 
 void BattlePrepareCommandRow(void) {
@@ -588,7 +582,6 @@ extern s32 g_BattleStateStepRunning;
 extern BattleActorSprite* g_BattleActorList;
 extern s32 BattleComputeVectorDistance2D(DVECTOR vec0, DVECTOR vec1);
 extern void BattleStepActorAlongPath(BattleActorSprite* pActor, BattleActorSprite* pTarget);
-extern s32 BattleIsNumberSpriteTaskActive(void);
 
 void BattleUpdateStateStep(BattleState* pState) {
     BattleActorSprite* pSprite;

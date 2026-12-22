@@ -24,14 +24,12 @@ extern s32 g_BattleNumberSpriteTaskPtr;
 extern u8 g_FlagTimerWorkListAdds;
 extern SpriteAnimPackage g_SpriteAnimPackageDirs5;
 
-s32 BattleIsNumberSpriteTaskActive(void);
 extern void *BattleFindAnimationTask(SpriteData *pSprite, s32 arg1, s32 mode);
 extern void *g_TimerWorkList;
 extern s32 BattleSpriteDistanceToTarget(SpriteData *pSpriteData);
 extern void BattleSetActorTargetFromPathPosition(BattleSpriteState *pActor);
 extern void BattleActorSnapToTargetAndFace(SpriteData *pSprite, SpriteData *pTarget);
 extern void BattleStartMoveToTargetPosition(BattleSpriteState *pActor, s32 arg1);
-extern void BattleSetStateStep(s32 arg0);
 extern u8 *TimerWorkListAllocateTask(void *pList, s32 size);
 extern SpriteData *func_80023B84(SpriteData *pActor, u8 *pEntry, SpriteAnimPackage *pPackage);
 extern void TimerWorkListSetTaskCallback(void *pTask, void *pCallback);
@@ -53,7 +51,6 @@ static inline s32 BattleAbsDiff(s32 a, s32 b) {
 extern SpriteData *g_BattleActingSprite;
 extern void *g_BattleWdsEntry;
 extern u16 g_BattleActorSlotMask;
-extern void BattleFreeActorArchiveAndSoundSeds(void);
 extern void *SoundLoadWdsFile(void *pBuffer, s32 arg1);
 extern s16 SoundGetPendingSpuCommandType(s32 arg0);
 
@@ -266,7 +263,6 @@ void BattleTickCountersAndFreeExtraActor(void) {
         BattleFreeActor(0xB);
     }
 }
-extern void BattleWaitArchiveSync(void);
 extern int ArchiveDecodeAlignedSize(u32 entryIndex);
 extern s32 ArchiveReadFileToBuffer(s32 index, u8* pBuffer, u32 arg2, u32 flags);
 extern int func_8002DDE4(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
@@ -548,7 +544,6 @@ void BattleResetActorSpritesAfterAction(void) {
 }
 
 extern BattleActor *g_BattleActors[];
-extern void BattleQueueActorCommandOnTempStack(s32 slot, s32 mask, s32 command);
 
 s32 BattlePlayNewDeathAnimations(void) {
     SpriteData *slots[BATTLE_SLOT_COUNT];

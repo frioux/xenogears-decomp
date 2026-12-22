@@ -8,6 +8,7 @@
 // Declarations two or more units agree on; a unit whose own declaration differs keeps it.
 
 extern void BattleSetOverlayArg(u8 overlayArg);
+extern s32 BattleUpdateFrame(void);
 extern void BattleTickSlotCountdowns(void);
 extern void BattleRenderSlotHpAndMaxHpDigits(s32 slot, u8 shadeMode);
 extern void BattleRenderSlotGearHpDigits(s32 slot, u8 shadeMode);
@@ -27,6 +28,7 @@ extern void BattleSetPolyFT4Rect(POLY_FT4 *p, s16 x, s16 y, u8 u, u8 v, s16 w, s
 extern void BattleLoadActionRowGraphics(void);
 extern void BattleInitSlotPrims(u8 index);
 extern void BattleAllocPacketPrimitives(void);
+extern void BattleFreePacketPrimitives(void);
 extern void BattleInitPulseTrianglePrims(void);
 extern void BattleHidePulseTriangles(void);
 extern void BattleInitTileTextures(void);
@@ -39,6 +41,7 @@ extern void BattleQueueCommandF7(u8 param, u8 actorSlotId);
 extern void BattleLoadSlotStringTable(u8 slot);
 extern void BattleRunSlotTurnMenu(u8 slot);
 extern s32 BattleFindLowestCountdownOtherSlot(u8 slot);
+extern void BattleQueueCommandFE(u8 slot);
 extern void BattleFinishCommandAndFreeMenuAssets(void);
 extern void BattleSetActorFlag34(u8 index);
 extern void BattleRunAutoSlotCommand(u8 slot);
@@ -66,6 +69,7 @@ extern void BattleAdvanceSlotMenuStateGearCommand(u8 actorSlot);
 extern u32 BattleHandleGearAttackInput(u8 actorSlot);
 extern u8 BattlePairTargetable(u8 actorSlot, u8 targetSlot);
 extern u8 BattleBuildTargetCandidateListByArea(u8 actorSlot);
+extern u8 BattleFindTargetSlotInDirection(u8 fromSlot, u8 direction);
 extern void BattleEnsureTargetSlotInCandidateList(u8 actorSlot);
 extern u8 BattleRunTargetSlotSelection(u16 targetFlags, u8 actorSlot, u8 otherSlotsOnly);
 extern u32 BattleActorPosXGreaterThan(u8 slotA, u8 slotB);
@@ -87,7 +91,9 @@ extern s32 BattleBuildPathToSlotArea(u8 from, u8 to);
 extern void BattleResetCommandRecords(s32 actorSlot, s32 targetSlot);
 extern void BattleBeginSlotApproach(u8 actorSlot);
 extern s32 BattleAdvanceCommandStep(u8 actorSlot, u8 buttonIndex);
+extern void BattleMoveSlotToTargetArea(u8 slot, u8 target);
 extern void BattleMoveGearSlotToTargetArea(u8 slot, u8 target);
+extern void BattleLeaveSlotArea(u8 slot);
 extern void BattleClaimPartyGearArea(u8 slot);
 extern u8 BattleIsEnemyGearInSlotArea(u8 slot);
 extern void BattleDrawSlotSpriteColumns(void);
@@ -120,6 +126,9 @@ extern void BattleSetPrimFlagsThreeSlots(u8 actorSlot);
 
 extern u8 BattleRunSlotCommandMenu(u8 slot);
 extern s32 BattleBuildMenuPagePrims(u8 slot, u8 page, u8 colorShift);
+extern void BattleInitSlotGraphics(s32 slotIndex, s32 x, s32 y, s32 width, u16 height, u8 expand,
+                                   u8 updateFrame);
+extern void BattleFreeSlotBuffers(u8 slot);
 extern void BattleBuildMenuColumnFrame(s32 columnX, s32 topCapY, s32 bottomCapY, s32 bodyY, u8 rowCount);
 extern void BattleBuildCommandGridText(u8 slot, u8 page, u8 loadGraphics);
 extern void BattleDrawColumnSpriteCells(s32 scrollY);

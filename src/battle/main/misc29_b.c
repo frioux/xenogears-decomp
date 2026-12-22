@@ -609,7 +609,6 @@ void BattleEmptyHook(void) {
 }
 
 extern void *g_BattleWdsEntry;
-extern void BattleSetStateStep(s32 arg0);
 extern void BattlePostStateStep(void);
 extern void BattleSetActorTargetFromPathPosition(SpriteData *pSprite);
 extern void BattleLoadActorArchiveFile(SpriteData *pSprite);
@@ -708,7 +707,6 @@ void BattleUnloadActorArchive(void) {
     BattleFreeActorArchiveAndSoundSeds();
 }
 
-extern void BattleQueueActorCommandOnTempStack(s32 slot, s32 mask, s32 command);
 
 void BattleCancelActorAction(void) {
     BattleStateWork *pWork;
@@ -735,8 +733,6 @@ void BattleCancelActorAction(void) {
     BattleDestroyState();
 }
 
-extern void BattleSetPendingCameraMode(s32 value);
-extern void BattleSetCameraPitch(s16 value);
 
 void BattleTearDownState(void) {
     SpriteData *pSprite;

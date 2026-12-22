@@ -646,7 +646,6 @@ extern u8 g_BattleGearAttackLevel;
 // The per-command cost/limit table read by the confirm handler: one u16 row per
 // character, three rows of the table before the scalar at g_BattleGearAttackLevel.
 extern u16 g_BattleCommandCost[];
-extern void BattleQueueCommandFE(u8);
 typedef struct { u16 cost[0x15]; u8 charIndex; } BattleCostView;
 extern BattleCostView costView __asm__("g_BattleCommandCost");
 u32 BattleHandleGearAttackInput(u8 actorSlot) {
@@ -1112,9 +1111,6 @@ void BattleEnsureTargetSlotInCandidateList(u8 actorSlot) {
         g_BattleCommandQueue[0x2E8] = g_BattleTargetCandidates[0];
     }
 }
-extern void BattleFocusCameraOnSlots(s32 slotMask);
-extern s32 BattleUpdateFrame(void);
-extern u8 BattleFindTargetSlotInDirection(u8, u8);
 s32 BattleSelectTargetSlotLoop(u8 actorSlot) {
     u8 targetSlot;
     u8 markedSlot;
@@ -1268,7 +1264,6 @@ u16 BattleSelectTargetCandidates(u16 flags, u16 givenFlags, u8 slot, u8 flagsMod
     }
     return flags & 0xFFFF;
 }
-extern u8 BattleFindTargetSlotInDirection(u8, u8);
 extern u8 *g_BattlePulseTrianglePrims;
 u8 BattleRunTargetSlotSelection(u16 targetFlags, u8 actorSlot, u8 otherSlotsOnly) {
     s32 i;

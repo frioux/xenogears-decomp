@@ -515,7 +515,6 @@ void BattleRunFrame(void) {
 extern u8 g_BattleStageFileLoadDone;
 extern u8 g_BattleLoadedStageFileId;
 extern u8 g_BattleRequestedStageFileId;
-extern void BattleWaitArchiveSync(void);
 extern int ArchiveGetArchiveOffsetIndices(s32 *pAligned, s32 *pRemainder);
 
 // Reloads the battle backdrop sprite sheet when g_BattleRequestedStageFileId names a different

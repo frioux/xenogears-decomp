@@ -98,10 +98,6 @@ extern BattleCommandQueue *g_BattleCommandQueue;
 extern u8 g_BattleNumberDigits[];
 extern BattleDisplayState *g_BattleDisplayState;
 extern int ArchiveDataSync(void);
-extern s32 BattleUpdateFrame(void);
-extern void BattleFreePacketPrimitives(void);
-extern void BattleFreeSlotBuffers(u8 arg0);
-extern void BattleFocusCameraOnSlots(s32 slotMask);
 extern u16 g_BattleCommandSlotMasks[];
 extern u8 g_BattleSlotBlockFlags[];
 // The per-slot character id table the main exe holds (one byte per actor slot), which indexes
@@ -120,10 +116,8 @@ extern u16 g_BattleActionSlotMask[]; // the array view keeps its address in a re
 extern u8 g_BattleSlotMps[];
 extern u8 g_BattleSlotMaxHps[];
 extern u8 g_BattleSlotBlockFlags[];
-extern void BattleQueueCommandFE(u8 arg0);
 extern u8 BattleRunComboMenu(u8 arg0);
 extern void BattleNoOpCallback(); // called without a prototype
-extern void BattleMoveSlotToTargetArea(u8 arg0, u8 arg1);
 extern u8 g_BattleCommandCellRow;
 extern u8 g_BattleCommandCellColumn;
 
@@ -340,7 +334,6 @@ u8 BattleTrySpendSlotMp(u8 actorSlot, u8 column, u8 row) {
 }
 
 extern u8 BattleTrySpendSlotMp(u8 arg0, u8 arg1, u8 arg2);
-extern void BattleInitSlotGraphics(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u16 arg4, u8 arg5, u8 arg6);
 
 u8 BattleRunAbilityMenu(u8 actorSlot) {
     u8 i;

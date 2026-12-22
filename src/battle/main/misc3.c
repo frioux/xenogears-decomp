@@ -123,7 +123,6 @@ extern u8 *GetStringEntry(u8 *, s32);
 extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
 extern void ResourceHelperGetTexCoords(void *, u32, s32 *, s32 *, s32 *, s32 *, s32 *, s32 *);
 extern void* bzero(u_char* pDst, int size);
-extern void BattleInitSlotGraphics(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u16 arg4, u8 arg5, u8 arg6);
 extern u8 D_800D36C0[];
 extern BattleSlotGraphics *g_BattleSlotGraphics[];
 extern u8 g_SystemBackdropColor[];

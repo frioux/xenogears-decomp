@@ -141,7 +141,6 @@ void BattleDrawSlotCommandDescription(u8, u8);
 s32 BattleDrawSpritePackage(s32, u8 *, s16, s16);
 extern u8 *GetStringEntry(u8 *, s32);
 extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
-extern s16 BattleComputeActionAttackValue(void);
 extern s32 GetStringEntryFromBank(s32, s32);
 extern void *GetStringEntryFromBank34(s32);
 extern u_long *GetStringEntryFromBank12(s32);
@@ -158,10 +157,8 @@ extern u8 g_BattleActionRowResult; // cleared by BattleRunCurrentActionRow ahead
 void BattleAccumulateDamageTaken(void);
 void BattleRollStripTargetEffects(void);
 void BattleResolveSlotActionState(void);
-extern s32 BattleUpdateFrame(void);
 extern void *GetStringEntryFromBank14(s32);
 extern void *GetWeaponName(s32);
-extern void BattleInitSlotGraphics(s32 slotIndex, s32 x, s32 y, s32 width, u16 height, u8 expand, u8 updateFrame);
 extern void *GetStringEntryFromBank30(s32);
 
 // The largest amount the current action may deal; the tail of BattleComputeActionAmount clamps to it.

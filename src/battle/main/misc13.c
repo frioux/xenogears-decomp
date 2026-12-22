@@ -106,7 +106,6 @@ extern u8 GameRandomByteRange(s32, u8);
 extern u8 g_BattleCommandStepTable[][3];
 extern BattleCommandRow g_BattleSlotBlockFlags[];
 extern BattleTableEntry g_BattleWorkBlock[];
-extern void BattleMoveSlotToTargetArea(u8, u8);
 // g_BattleCommandQueue as this unit reads it: a 0x40-byte row per slot, then the pick state.
 typedef struct {
     u8 unk0[0x1C];
@@ -181,7 +180,6 @@ extern u_long *g_BattleSlotTextBuffers[BATTLE_COMMAND_TEXT_BUFFER_COUNT];
 extern u8 g_BattleSlotStateFlags[];
 extern s32 BattleDrawGearAttackChoiceRow(u8, s32, s32, u8, u_long **);
 extern u_int HeapFree(void* pMem);
-extern s32 BattleUpdateFrame(void);
 
 // Applies the amounts of queued command `row` to every slot: damage and healing of hp (the gear's when
 // the slot is in one), of the entry's +4/+6 pair and of its +0x90/+0x92 pair. A slot whose hp runs out

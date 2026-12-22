@@ -34,7 +34,6 @@ extern u32 g_BattleNonPartySlotAmounts[];
 extern u8 *g_BattlePrimPool;
 extern u8 *g_BattleSlotParamTable;
 extern BattleTableEntry g_BattleSlotDisabledCommands[];
-extern s32 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get);
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 
 void BattlePickPartySlotByWordVarBits(BattleCommand **ppCmd, u8 slot) {

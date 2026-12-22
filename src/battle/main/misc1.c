@@ -189,7 +189,6 @@ extern void ArchiveCdDataSync(s32);
 extern u_int HeapFree(void* pMem);
 extern void func_801E0A34(void);
 extern s32 *SoundCreateAndPlayAudioManager(u8 *, s32, s32);
-extern void BattleFocusCameraOnSlots(s32 slotMask);
 extern void SoundStopElementsForSoundFile(s32 *);
 extern void SoundRemoveSedsEntry(s32 *);
 extern void BattleUnloadActorArchive(void);

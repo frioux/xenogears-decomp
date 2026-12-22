@@ -46,9 +46,6 @@
 // row term and reach both fields off one base register (464 bytes against retail's
 // 468, 87.56%), where retail forms the row term first and re-forms the symbol for
 // each read.
-// The commands a slot can be given, one per status condition BattleTryUseSlotCommand
-// gates on it: statusMasks, codes and costs hold one entry each, the menu's cursor
-// walks all of them, and a slot's text index maps to the first of its command codes.
 extern u8 g_BattleGearRowFuelCosts[];
 
 // One sprite package of the per-slot draw block: the two POLY_FT4
@@ -89,7 +86,6 @@ extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 extern u8 g_BattleCommandCellPanelSprites[];
 
-extern s32 BattleUpdateFrame(void);
 extern u_int HeapFree(void* pMem);
 extern s32 BattleDrawSpritePackage(s32, u8 *, s16, s16);
 extern void* bzero(u_char* pDst, int size);
@@ -111,8 +107,6 @@ extern s32 func_800263E4(void *, s32, void *, s32, s16, s16, s32, s32, s32);
 // base and the slot's counter at +0 of the g_BattleSlotFuels base, 0x62 bytes later.
 extern BattleTableEntry g_BattleSlotDisabledCommands[];
 extern BattleTableEntry g_BattleSlotFuels[];
-extern void BattleFreePacketPrimitives(void);
-extern void BattleFreeSlotBuffers(u8);
 
 // Owned by include/system/menu.h, which this unit does not include.
 #define MENU_ITEM_DESC_IMAGE_BUFFER_SIZE 0x618
@@ -158,6 +152,9 @@ typedef struct {
 } BattleCommandEntry; // Size: 0x10
 extern BattleCommandEntry g_BattleCommandEntries[];
 
+// The commands a slot can be given, one per status condition BattleTryUseSlotCommand
+// gates on it: statusMasks, codes and costs hold one entry each, the menu's cursor
+// walks all of them, and a slot's text index maps to the first of its command codes.
 u8 BattleTryUseSlotCommand(u8 slot, u8 command) {
     u16 statusMasks[BATTLE_SLOT_COMMAND_COUNT];
     u8 denied;

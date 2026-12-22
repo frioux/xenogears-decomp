@@ -15,6 +15,8 @@ extern void BattleScriptRunTargetedSlotScripts(void);
 extern void BattleShowTextSlot(u8 slot);
 extern void BattleHideTextSlot(u8 slot);
 extern u8 BattleFindFirstMaskedSlot(u16 slotMask);
+extern s32 BattleSlotByteVarGetSet(u8 slot, u8 reg, u8 value, u8 get);
+extern s32 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get);
 extern u8 BattleSlotFlagsC002ClearRecordIdle(u8 slot, u8 ignoreFlag20);
 extern u8 BattleSlotFlagsC002Clear(u8 slot, u8 ignoreFlag20);
 extern u8 BattleSlotFlagsC000ClearRecordIdle(u8 slot);

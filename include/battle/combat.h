@@ -12,6 +12,7 @@ extern void BattleApplyElementAffinity(u16 *pAttack, u16 *pDefense, u8 *pHitResu
 extern void BattleRollWeakenedEther(void);
 extern void BattleRollCounterAttack(void);
 extern s32 BattleRollHitResult(void);
+extern s16 BattleComputeActionAttackValue(void);
 extern s16 BattleComputeActionDefenseValue(void);
 extern void BattleClearAllSlotStates(void);
 extern void BattlePatchInitialPartyStats(void);

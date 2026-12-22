@@ -27,9 +27,6 @@ typedef struct {
 extern BattleSlotPanelWork *g_BattleGraphicsWork;
 extern u8 *g_BattlePulseTrianglePrims;
 extern u8 g_BattleGearAttackLevel;
-extern u8 BattleFindTargetSlotInDirection(u8 arg0, u8 arg1);
-extern void BattleFocusCameraOnSlots(s32 slotMask);
-extern void BattleLeaveSlotArea(u8 arg0);
 extern u8 g_FieldPlayerWalkmeshMaterial;
 // A u16 field of the 0x48-byte records of queued commands.
 typedef struct {

@@ -68,15 +68,10 @@ extern BattleSlotScriptFlags g_BattleSlotScriptFlags[];
 extern BattleTableEntry g_BattleSlotEntries[];
 extern u16 g_BattleActionSlotMask[];
 extern s32* g_DebuggerState;
-extern void BattleMoveSlotToTargetArea(u8 arg0, u8 arg1);
-extern void BattleFocusCameraOnSlots(s32 slotMask);
 extern BattleCommandQueue *g_BattleCommandQueue;
 extern void BattleQueueCommandF8(u8 arg0);
-extern s32 BattleSlotWordVarGetSet(u8 arg0, u8 arg1, u16 arg2, u8 arg3);
-extern s32 BattleUpdateFrame(void);
 extern void BattleDispatchCommandRecords(u8 arg0);
 extern void BattleQueueCommand1BAndFE(u8 arg0);
-extern s32 BattleSlotByteVarGetSet(u8 arg0, u8 arg1, u8 arg2, u8 arg3);
 extern BattleTableEntry g_BattleSlotBlockFlags[];
 
 extern u8 g_BattleCommandSlotMasks[];

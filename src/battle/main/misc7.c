@@ -69,8 +69,6 @@ typedef struct {
 extern BattleCommandArg g_BattleCommandArgs[];
 
 u8 GameRandomByteRange(int, u8);
-extern s32 BattleSlotByteVarGetSet(u8 slot, u8 reg, u8 value, u8 get);
-extern s32 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get);
 
 void BattleByteRegSetFromMatchedSlot(BattleCommand **ppCommand, u8 slot) {
     u16 *pWordRegs = g_BattleSlotRegs[slot].wordRegs;

@@ -205,7 +205,6 @@ extern void BattleUpdateSpriteFollowTask();
 extern void BattleSetLinkedSpriteLineDraw(SpriteData* pSpriteData, u8* pArgs);
 extern void BattleStartSpritePolarMotionTask(SpriteData* pSpriteData);
 extern void BattleSetSpriteLineDraw(SpriteData* pSpriteData, u8* pArgs);
-extern void BattleFocusCameraOnSlots(s32 slotMask);
 extern void BattleClearSpriteDirectionTransforms(SpriteData* pSpriteData, u8* pArgs);
 
 extern long BattleSpriteDistanceToTarget(SpriteData* pSpriteData);
@@ -226,7 +225,6 @@ typedef struct {
 
 extern void* HeapAlloc(u_int allocSize, u_int allocFlags);
 extern u_int HeapFree(void* pMem);
-extern void BattleQueueActorCommandOnTempStack(s32 slot, s32 mask, s32 command);
 extern s32 g_GfxOTDepthShift;
 extern MATRIX g_GfxBaseMatrix;
 

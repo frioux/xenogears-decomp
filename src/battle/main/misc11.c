@@ -41,9 +41,6 @@ extern u_int HeapFree(void* pMem);
 extern void* bzero(u_char* pDst, int size);
 extern u8 *g_BattlePulseTrianglePrims;
 extern u8 g_BattleGearAttackLevel;
-extern u8 BattleFindTargetSlotInDirection(u8 arg0, u8 arg1);
-extern void BattleFocusCameraOnSlots(s32 slotMask);
-extern void BattleLeaveSlotArea(u8 arg0);
 extern u8 g_BattleSlotStateFlags[];
 extern u8 g_FieldPlayerWalkmeshMaterial;
 // A u16 field of the 0x48-byte records of queued commands.
@@ -54,7 +51,6 @@ typedef struct {
 extern BattleCommandMaskRecord g_BattleCommandSlotMasks[];
 extern u16 g_BattleActionRowCosts[];
 extern void BattleBuildSpritePrimLists(); // called without a prototype
-extern s32 BattleUpdateFrame(void);
 extern u8 BattleClearSlotGuard(u8 arg0);
 extern void BattleRollAutoCommand(u8 arg0, u8 *pInfo, u8 *pField);
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
