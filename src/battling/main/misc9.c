@@ -799,53 +799,6 @@ void func_80083310(s32 arg0) {
 }
 #endif
 
-// best 97.07% (908 bytes / 225 insns = retail's exact size; the instruction
-// stream below is identical to retail's except where the target-address `la` sits).
-// WHAT BOUGHT 84.34 -> 97.07, one edit: pos.vy's STATEMENT MUST FOLLOW pos.vz.
-// Written between the rcos and rsin statements its countdown reload plus the
-// sll/addu/sll/addiu/negu chain land between rcos's `mult` and the `jal rsin` and
-// push the whole delta block around (+3 instructions, 920 bytes); moved after
-// pos.vz it fills retail's own slots. Second edit, small but honest: `delta.vz`
-// reads the g_BattleCameraPosZ SYMBOL - retail's relocs at 0x3604 and 0x3630 both
-// name g_BattleCameraPosZ, so the old note's "folded g_BattleCameraPos+8 reloc"
-// was simply wrong (0.04, and it is the retail spelling).
-// RESIDUAL, pure register hand-out at retail's byte count: (a) retail hands out
-// s2=pA, s1=pB, s0=scale, s3=arg0 and reuses s1 for the target address, s0 for
-// floorY; this body gives target=s2, pA=s1, pB=s0, scale=a3, floorY=v0. (b) The
-// target pseudo wins s2, so its `la` is emitted at the def site (the block before
-// the scale if/else) where retail emits it 6 instructions later, in the load-delay
-// slot of `lw v0,4(s2)`: retail is one `nop` shorter there and one `la` longer
-// here, a straight slot swap.
-// ROUND 647, four spellings measured on this body, all worse, so the def stays at the
-// head of the body as written: (1) def moved to the oldX read WITH an array alias
-// (`extern VECTOR g_BattleCameraTargetVec[] __asm__("g_BattleCameraTarget");`) to stop
-// the address folding - 84.63% / 920 / 228, cc1 still cse's the pointer away and
-// rematerialises `lui t0; lw t0,4(t0)` per use, so a late def cannot carry a register
-// under this -G0 preset; (2) the six accesses as inline `((VECTOR*)&g_BattleCameraTarget)->vx`
-// with no pointer local - 81.30% / 924 / 229, same fold plus one more instruction;
-// (3) def moved to after the scale if/else (before `target.vx = pB->x;`) - 85.63% /
-// 928 / 230; (4) pTarget's declaration moved above pA/pB - byte-identical 97.07%, so
-// this hand-out is not declaration-order sensitive. With the def early the pseudo IS
-// kept (lui/addiu at the def site) and it takes $s2, i.e. it outranks pA (retail's $s2)
-// - the residual is the allocno ranking, and the def position is the only lever that
-// changes it, in the wrong direction.
-// MEASURED DEAD, do not redo: pTarget's def moved to just before `oldX = ...` (the
-// uses' block) - 84.63% / 920 / 228, cse then folds the symbolic base into bare MEM
-// operands (`lui t0; lw t0,4(t0)`) instead of keeping the register; def in the
-// entry block before the g_BattleResultSide diamond - 96.85% / 912 / 226, target
-// still takes s2 ahead of pA/pB and the `la` moves into the prologue. Preset axis
-// closed in round 632 (2.6.0-psx 78.07, cdk 75.45 against 2.7.2 -O2 -G0).
-// Load-bearing shapes: each interpolated component is FOUR statements (copy,
-// subtract, multiply, divide) - 2.7.2 has no dead-store pass and merging the
-// multiply into the divide reorders the three divides; x advances through the pos
-// pointer while z reads the g_BattleCameraPosZ symbol; the `if (arg0)` divides use
-// `/= 3` (the 0x55555556 magic).
-// Report ROUGH if this is ever finished: `pTarget`/`pCamPos` are VECTOR* casts over
-// scalar camera symbols; matched neighbours read the components as
-// g_BattleCameraTarget / ...TargetY / ...TargetZ scalars.
-
-
-
 void BattleRandomizeCameraSpin(void) {
     g_BattleCameraAngle = rand();
     g_BattleCameraSpinStep = rand() % 12 + 4;
