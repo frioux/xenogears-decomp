@@ -2737,11 +2737,9 @@ void func_8003B424(AudioManager* pManager) {
     pManager->activeElementMask = aliveBits;
 }
 #endif
-// PARKED 97.81%, 748 bytes / 187 insns, retail's size. Two residuals: the clamp test is folded to
-// `srl v0,v0,0x16` on the product (retail shifts the stored volume, `srl v0,s8,0xf`), and
-// `lhu t0,24(sp)` / `addiu a0,s1,96` come out in the other order. Building `value` from
-// `*pScriptOffset` in two statements and assigning `volume = value` fixes the second and not
-// the first (97.75%). Permuter: no improvement on this body.
+// PARKED, one instruction: the volume clamp's sign test shifts the pre->>7 product (srl v0,v0,0x16)
+// where retail shifts the stored volume (srl v0,s8,0xf). Store order of pan after elementVolume
+// closed the rest.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B644);
 #else
@@ -2810,6 +2808,7 @@ void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
             pElement->currentNote = 0;
             pElement->volume = volume;
             pElement->elementVolume = 0x7F000000;
+            pElement->pan = pan;
             pElement->slideFrames = 0;
             pElement->noteOffset = 0;
             pElement->volumeOffset = 0;
@@ -2817,7 +2816,6 @@ void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
             pElement->voice_data.unkC = 0;
             pElement->voice_data.unkE = 0;
             pElement->activeEnvelopeMask = 0;
-            pElement->pan = pan;
             pElement->scriptStartIP = value;
             pElement->pScriptIP = value;
 
@@ -2847,7 +2845,6 @@ void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
     EnableEvent(g_unk_SoundEvent);
 }
 #endif
-
 void SoundFreeAudioManagerBackups(AudioManager* pManager) {
     AudioManager* pEntry = pManager->pBackup;
 
