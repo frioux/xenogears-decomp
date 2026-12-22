@@ -19,10 +19,10 @@ subagent({workflow: "tools/rounds/brief.js", async: true, args: ...}). One lane 
   7 redo      parks under 80% (or with no percentage) and noted stubs: re-measure, then rewrite
               from m2c_draft.sh; 2-4 per 30-minute lane under 350 instructions, else one per 60
 
-Never emitted: config/not_c.tsv (handwritten, sdk, padding), finished units (slus_006.64/system/model, psyq libgte*/libapi*/libcard*),
-slus_006.64/system/menu func_8001C76C, convertible.py `insn after .size`
-walls, jump tables in units that do not own them, <15-insn literal-address data words, and
-atfree stubs of non-cdk-G0 units (except park100 and twin lanes).
+Never emitted: config/not_c.tsv (handwritten, sdk, padding), tools/rounds/closed.tsv, the NEVER
+table below, convertible.py `insn after .size` walls, jump tables in units that do not own them,
+sibling-call thunks, <15-insn literal-address data words, and atfree stubs of non-cdk-G0 units
+(except park100 and twin lanes).
 Cooldown: a function emitted in the last 12 rounds is skipped; one emitted 3+ times in the same
 class is skipped unless its park % has risen since. History: ~/xw/lane-history.tsv
 (round, unix time, unit, funcs, class, park pcts), or $LANE_HISTORY / --history.
@@ -158,20 +158,16 @@ def owns_tables(binary, unit):
     return re.search(r"\.rodata, %s\]" % re.escape(unit), cfg) is not None
 
 
-def is_finished(unit, func):
-    """Units whose stubs must never be briefed: they cannot become C."""
+# Stubs config/not_c.tsv does not list that still must never be briefed, each with its reason.
+NEVER = {
     # Round 586 re-measured func_80037878 live and proved it a maspsx label-order limit:
     # 79/79 insns and 316 bytes instruction-identical at 99.94, the only difference the
     # back-edge displacement from maspsx appending cc1's loop label AFTER the mflo hazard
     # nop. tools/maspsx is off limits and three lanes had already been spent, so it must
     # stop being offered (it was still appearing in redo lanes three rounds later).
-    if (unit, func) == ("slus_006.64/system/archive_b", "func_80037878"):
-        return True
-    tail = "/".join(unit.split("/")[-2:])
-    if unit == "slus_006.64/system/model" or (tail.startswith("psyq/") and tail[5:] in (
-            "libgte", "libgte_b", "libapi", "libapi_2", "libapi_3", "libcard", "libcard_b")):
-        return True
-    return unit == "slus_006.64/system/menu" and func == "func_8001C76C"
+    ("slus_006.64/system/archive_b", "func_80037878"): "maspsx-label-order",
+    ("slus_006.64/system/menu", "func_8001C76C"): "not-a-function",
+}
 
 
 def closed_set():
@@ -250,7 +246,7 @@ def census(history_rounds=None):
             if not os.path.isfile(spath):
                 continue
             pk = parks.get((unit, name))
-            reason = "finished" if is_finished(unit, name) else stub_reason(spath, binary, unit)
+            reason = NEVER.get((unit, name)) or stub_reason(spath, binary, unit)
             if reason is None and not in_cdk0(unit, cdk0) and atfree.unmatchable(spath):
                 reason = "atfree"
             noted = False

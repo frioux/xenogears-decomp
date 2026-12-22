@@ -369,9 +369,8 @@ a field of a shared header. Expect to bisect by reverting one worker's file at a
   runs native compilers, 7-20x faster. Re-run with long `--minutes` and `--retry` (without
   it, bodies already tried are skipped):
   `nohup tools/rounds/permute_sweep.py --retry --minutes 20 >> ~/xw/permute-sweep.log 2>&1 &`.
-- Never brief: `slus_006.64/system/model`, `psyq/{libgte,libgte_b,libapi,libapi_2,
-  libapi_3,libcard,libcard_b}`, `system/menu func_8001C76C` (not a function). The
-  planner knows.
+- Never brief a function listed in `config/not_c.tsv` or `tools/rounds/closed.tsv`. The
+  planner knows these and its other per-function exclusions.
 
 ## Ground rules
 

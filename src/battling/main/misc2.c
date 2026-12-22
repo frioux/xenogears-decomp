@@ -1080,6 +1080,8 @@ search:
 
 
 
+INCLUDE_RODATA("asm/battling/nonmatchings/main/misc2", D_8006FC10);
+
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80074678);
 
 void BattleUpdatePartDrawFlags(Actor *p0) {
