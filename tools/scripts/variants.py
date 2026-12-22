@@ -1,36 +1,38 @@
 #!/usr/bin/env python3
 """Score many candidate bodies of one function against retail in one compiler run.
 
-    tools/scripts/variants.py <unit> <Func> <candidates> [--top N] [--diff NAME]
+    tools/scripts/variants.py <unit> <Func> <candidates> [--top N] [--diff NAME] [--cc DIR] [--g 0|8]
     tools/scripts/variants.py field/main/misc3 FieldSetupFadeTimer /tmp/bodies/
 
 <candidates> is a directory with one `*.c` file per variant (the name is the file's), or one
 file holding several, each introduced by a line `//== name`. A variant is a whole definition of
 <Func>, live or parked. Declarations it needs go in the unit, above the function: every variant
 is compiled, renamed, into the same translation unit, with the unit's compiler and flags from
-build.ninja (which gears writes from gears.toml). 900 variants of a small function take about 5 s.
+build.ninja (which gears writes from gears.toml); --cc and --g score them under another compiler
+or -G instead. 900 variants of a small function take about 5 s.
 
-Each is compared instruction by instruction with the original, as diff_func.sh compares, and
-listed best first: the number of differing lines, then the difference in instruction count.
-MATCH needs confirming with diff_func.sh once the body is in the unit (and check_bin.sh if it
-has a `switch`, whose jump table is not compared here). A variant that does not compile is
-reported and the rest still run. Exit status 0 if any variant matches.
+Each is compared instruction by instruction with the original, as diff_func.sh compares
+(relocations applied, jump tables included), and listed best first: the number of differing
+lines, then the difference in instruction count. RELOC-ONLY ranks with MATCH: it differs only in
+symbols whose address is unknown. Confirm with diff_func.sh once the body is in the unit. A
+variant that does not compile is reported and the rest still run. Exit status 0 if any variant
+matches.
 
 Requires report mode (`make objdiff-config`).
 """
 import argparse
 import difflib
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "scripts"))
 import asm_dump  # noqa: E402
 import park  # noqa: E402
-
-WORK = "build/variants"
 
 
 def candidates(path):
@@ -84,11 +86,10 @@ def container(script):
     return subprocess.run(command, cwd=ROOT, capture_output=True, text=True, stdin=subprocess.DEVNULL)
 
 
-def compile_all(prefix, func, variants, values, defines, expected):
-    """Compile variants {key: text} in one unit. Returns ({key: lines}, original lines,
-    {key: first error} of those that had to be left out)."""
-    work = ROOT / WORK
-    work.mkdir(parents=True, exist_ok=True)
+def compile_all(work, prefix, func, variants, values, defines, expected):
+    """Compile variants {key: text} in one unit, in the directory `work` (relative to the root).
+    Returns (the compiled object, the original object, {key: first error} of those that had to
+    be left out)."""
     v = values
     script = " && ".join([
         "mips-linux-gnu-cpp -Iinclude -I build %s -DSKIP_ASM %s -o {w}/all.i {w}/all.c"
@@ -96,9 +97,9 @@ def compile_all(prefix, func, variants, values, defines, expected):
         "tools/%s/cc1 %s %s %s -o {w}/all.s {w}/all.i" % (v["gcc"], v["optimization_flag"], v["gp_flag"], v["cc_flags"]),
         "python3 tools/maspsx/maspsx.py %s %s -Iinclude -I build %s %s -march=r3000 -mtune=r3000 -no-pad-sections"
         " -o {w}/all.o {w}/all.s >&2" % (v["maspsx_flags"], v["endianness"], v["optimization_flag"], v["gp_flag"]),
-        "mips-linux-gnu-objdump -d -r --no-show-raw-insn {w}/all.o > {w}/all.dump",
-        "mips-linux-gnu-objdump -d -r --no-show-raw-insn %s > {w}/expected.dump" % expected,
-    ]).replace("{w}", WORK)
+        asm_dump.dump_command("{w}/all.o") + " > {w}/all.dump",
+        asm_dump.dump_command(expected) + " > {w}/expected.dump",
+    ]).replace("{w}", work)
     failed, live = {}, dict(variants)
     while live:
         source, spans = prefix, {}
@@ -106,12 +107,12 @@ def compile_all(prefix, func, variants, values, defines, expected):
             start = source.count("\n") + 1
             source += text.rstrip("\n") + "\n"
             spans[key] = range(start, source.count("\n") + 1)
-        (work / "all.c").write_text(source)
+        (ROOT / work / "all.c").write_text(source)
         result = container(script)
         if result.returncode == 0:
             break
         bad = {}
-        for line, message in re.findall(r"%s/all\.c:(\d+): (?!warning)(.*)" % WORK, result.stderr):
+        for line, message in re.findall(r"%s/all\.c:(\d+): (?!warning)(.*)" % re.escape(work), result.stderr):
             for key, span in spans.items():
                 if int(line) in span:
                     bad.setdefault(key, message)
@@ -121,33 +122,17 @@ def compile_all(prefix, func, variants, values, defines, expected):
         for key in bad:
             del live[key]
     if not live:
-        return {}, [], failed
-    ours = asm_dump.functions((work / "all.dump").read_text())
-    original = asm_dump.functions((work / "expected.dump").read_text()).get(func)
-    if not original:
-        sys.exit("variants: %s not found in %s" % (func, expected))
-    out = {key: [line.replace("<" + key, "<" + func) for line in ours[key]] for key in live if key in ours}
-    failed.update({key: "no code emitted for this variant" for key in live if key not in ours})
-    return out, original, failed
-
-
-def comparable(lines):
-    """A jump table is `.rodata+N` in our object and `jtbl_X` in the original: drop which."""
-    out = []
-    for line in lines:
-        if line.startswith("R_MIPS") and re.search(r"\s(\.rodata|jtbl_\w+)$", line):
-            line = line.split()[0] + "\tJTBL"
-            if out:
-                out[-1] = asm_dump.IMM.sub(r"0\2", out[-1])
-        out.append(line)
-    return out
+        return None, None, failed
+    ours = asm_dump.Object((ROOT / work / "all.dump").read_text())
+    original = asm_dump.Object((ROOT / work / "expected.dump").read_text())
+    failed.update({key: "no code emitted for this variant" for key in live if key not in ours.functions})
+    return ours, original, failed
 
 
 def score(original, ours):
     """(differing lines, difference in instruction count)"""
-    matcher = difflib.SequenceMatcher(None, original, ours, autojunk=False)
-    differing = sum(max(b - a, d - c) for tag, a, b, c, d in matcher.get_opcodes() if tag != "equal")
-    count = [sum(not line.startswith("R_MIPS") for line in side) for side in (original, ours)]
+    differing = max(map(len, asm_dump.compare(original, ours)))
+    count = [sum(not line.text.startswith("jump table") for line in side) for side in (original, ours)]
     return differing, count[1] - count[0]
 
 
@@ -158,6 +143,8 @@ def main():
     ap.add_argument("candidates", help="directory of *.c files, or one file with `//== name` markers")
     ap.add_argument("--top", type=int, default=20, help="rows to print (default 20)")
     ap.add_argument("--diff", metavar="NAME", help="also print that variant's diff against the original")
+    ap.add_argument("--cc", metavar="DIR", help="compiler directory under tools/ instead of the unit's, e.g. gcc-2.6.3-psx")
+    ap.add_argument("--g", choices=["0", "8"], help="-G value instead of the unit's")
     args = ap.parse_args()
 
     expected = "expected/asm/%s.s.o" % args.unit
@@ -168,9 +155,16 @@ def main():
     if not found:
         sys.exit("variants: no candidates in %s" % args.candidates)
     prefix, parked = unit_prefix(args.unit, args.func)
+    values = flags(args.unit)
+    if args.cc:
+        values["gcc"] = Path(args.cc).name
+        if not (ROOT / "tools" / values["gcc"] / "cc1").is_file():
+            sys.exit("variants: no tools/%s/cc1" % values["gcc"])
+    if args.g:
+        values["gp_flag"] = "-G" + args.g
 
     names, renamed = {}, {}
-    definition = re.compile(r"\b%s(?=\s*\([^;{}]*\)\s*\{)" % re.escape(args.func))
+    definition = re.compile(r"\b%s(?=%s)" % (re.escape(args.func), park.PARAMS))
     failed = {}
     for i, (name, text) in enumerate(found):
         key = "variant_%d_" % i
@@ -179,19 +173,35 @@ def main():
         if not n:
             del renamed[key]
             failed[key] = "no definition of %s" % args.func
-    out, original, errors = compile_all(prefix, args.func, renamed, flags(args.unit),
-                                        "-DNON_MATCHING" if parked else "", expected)
+    (ROOT / "build").mkdir(exist_ok=True)
+    work = tempfile.mkdtemp(prefix="variants.", dir=ROOT / "build")
+    try:
+        ours, original, errors = compile_all(str(Path(work).relative_to(ROOT)), prefix, args.func, renamed, values,
+                                             "-DNON_MATCHING" if parked else "", expected)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
     failed.update(errors)
 
-    target = comparable(original)
-    scores = {key: score(target, comparable(lines)) for key, lines in out.items()}
+    out, target = {}, []
+    if ours:
+        retail = asm_dump.Original(args.unit, args.func)
+        target, tables = asm_dump.original_lines(original, args.func, retail)
+        if target is None:
+            sys.exit("variants: %s not found in %s" % (args.func, expected))
+        for key in renamed:
+            if key in ours.functions:
+                # a variant stands where the function does, so it is compared under its address
+                retail.addresses[key] = retail.vram
+                out[key] = asm_dump.function_lines(ours, key, retail, tables)
+    scores = {key: score(target, lines) for key, lines in out.items()}
     ranked = sorted(scores, key=lambda k: (scores[k][0], abs(scores[k][1])))
     for key in ranked[:args.top]:
         differing, extra = scores[key]
         if differing:
             print("%5d lines %+4d insns  %s" % (differing, extra, names[key]))
         else:
-            print("MATCH                    %s" % names[key])
+            exact = [x.text for x in target] == [x.text for x in out[key]]
+            print("%-25s%s" % ("MATCH" if exact else "RELOC-ONLY", names[key]))
     if len(ranked) > args.top:
         print("(%d more)" % (len(ranked) - args.top))
     for key, message in failed.items():
@@ -200,7 +210,9 @@ def main():
         key = next((k for k in out if names[k] == args.diff), None)
         if not key:
             sys.exit("variants: no compiled variant named %s" % args.diff)
-        print("\n".join(difflib.unified_diff(target, comparable(out[key]), "original", args.diff, lineterm="")))
+        differ = asm_dump.compare(target, out[key])
+        sides = [asm_dump.listing(lines, d).splitlines() for lines, d in zip((target, out[key]), differ)]
+        print("\n".join(difflib.unified_diff(*sides, "original", args.diff, lineterm="")))
     return 0 if any(s[0] == 0 for s in scores.values()) else 1
 
 

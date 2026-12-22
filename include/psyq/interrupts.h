@@ -50,6 +50,7 @@ extern InterruptControl_t* g_pInterruptControl;
 extern VoidCallback_t g_VsyncInterruptCallbacks[MAX_INTERRUPT_CALLBACKS];
 extern VoidCallback_t g_DmaInterruptCallbacks[MAX_INTERRUPT_CALLBACKS];
 
+// incremented by the vblank interrupt handler trapIntrVSync
 extern volatile int g_VsyncInterruptCount;
 extern volatile int g_VsyncPrevInterruptCount;
 extern volatile int g_HsyncInterruptCount;

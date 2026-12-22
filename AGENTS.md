@@ -69,7 +69,7 @@ for running splat and the scripts on the host; the container has its own.
 | `tools/scripts/convertible.py <bin/unit>` | list the stubs of a unit that are safe to convert: it flags stubs whose `.s` has instructions after `.size` (padding that no C definition reproduces) or owns `dlabel` data. In `psyq/libgte` about 25 of 71 stubs are unlinkable for that reason, and they are invisible to objdiff. |
 | `tools/rounds/clone.sh` + `tools/rounds/brief.js` | the parallel-round harness: clone pool (`new`/`reset`/`merge`/`clean`) and the worker brief that carries the playbook and the mandatory gates. See section 7. |
 | `tools/scripts/not_c.py` | regenerate `config/not_c.tsv`, the functions that are not C (hand-written or SDK assembly, padding, data), by instruction evidence; splat's `Handwritten function` comment is not evidence (every GTE function has it). The planner skips them and the progress site reports a second "decompilable" figure without them. `make check` fails if the file is stale. |
-| `tools/scripts/probes.py` | list the live functions that hold a compiler-steering probe (section 6) that can be told mechanically (empty, nested or single-assignment `do { } while (0)`, identical `if`/`else` arms, `volatile` casts, `-(-x)`) in `reports/probes.tsv`; `--check` fails if the file is stale. The planner offers them as its `probe` class. Dead stores still need a reader. |
+| `tools/scripts/probes.py` | list the live functions that hold a compiler-steering probe (section 6) that can be told mechanically (empty, nested or single-assignment `do { } while (0)`, identical `if`/`else` arms, `volatile` casts and declarations, `-(-x)`) in `reports/probes.tsv`; `--check` fails if the file is stale. The planner offers them as its `probe` class. Dead stores still need a reader. |
 | `tools/scripts/lint_sources.py` | scan `src/` for source mistakes that only surface as a confusing link error (a function both `INCLUDE_ASM`'d and defined in C, an unclosed block comment, ...) and for inline assembly in `.c` files. `make check` runs it. |
 | `tools/scripts/check_bin.sh <bin>` | rebuild in matching mode and byte-check one output (~35 s). Use it when objdiff refuses to reach 100% for a function whose only difference is a relocation the linker resolves identically (a section-relative `.rodata` jump table against a named `jtbl_`). Leaves the tree in matching mode. |
 | `tools/scripts/permute.sh <unit> <Func> [--minutes N] [-j N]` | run [decomp-permuter](https://github.com/simonlindholm/decomp-permuter) on one function, parked or live: thousands of small random edits to the C, each compiled with the unit's compiler and scored against the original (0 = identical). For a body that is structurally right and a register or delay slot off. Prints `RESULT PERMUTER_ZERO\|BETTER\|NONE` and the best candidate's diff; port the change by hand and confirm with `diff_func.sh`. Fetches the permuter into `tools/decomp-permuter` (gitignored) on first use; needs report mode. `--minutes 0` only scores the body. On an arm64 host it runs native builds of the same `cc1`s (`tools/permuter-native/`, image built on first use) at about 7x the Rosetta speed on a 670-instruction function and 10-20x on smaller ones (roughly 70-250 candidates a second), so a 10-minute run is 40,000 to 150,000. `-j` defaults to every VM core; pass a smaller one when sharing the machine. |
@@ -78,7 +78,7 @@ for running splat and the scripts on the host; the container has its own.
 | `tools/scripts/own_rodata.py <bin>/<unit>` | give an overlay unit its own switch jump tables so a C `switch` links (section "Switch jump tables in overlays"). |
 | `tools/scripts/ghidra_info.py <Func\|addr>` | whole-program facts from a headless Ghidra pass: inferred prototype, callers across all eleven binaries with the constants they pass, callees, globals, strings, and the struct offsets reached through each parameter or global. `--struct <global>` / `--struct-of <Func> paramN` aggregate offsets over every function touching that base; `--leaves [--bin B]` lists unmatched functions leaf-first; `--c` appends Ghidra's C (reading aid only). Reads `~/xw/ghidra-out` (`GHIDRA_OUT`), keyed by address, and re-resolves names from the current `symbol_addrs`, so it survives renames. |
 | `tools/ghidra/run.sh [bin ...]` | regenerate that database (~80 s for all eleven; needs Ghidra, `brew install ghidra`, and `build/out/*.elf` from a matching build). Only needed after a splat boundary change or a new overlay, not after renames. |
-| `tools/scripts/variants.py <unit> <Func> <dir-or-file>` | score many candidate bodies of one function (live or parked) against retail in one compiler run, with the unit's preset: one `*.c` file per variant, or one file with `//== name` markers. Exact matches first. Needs report mode; 900 variants of a small function take about 5 s. |
+| `tools/scripts/variants.py <unit> <Func> <dir-or-file>` | score many candidate bodies of one function (live or parked) against retail in one compiler run, with the unit's preset (or `--cc`/`--g`): one `*.c` file per variant, or one file with `//== name` markers. Compares as `diff_func.sh` does; exact matches first. Needs report mode; 900 variants of a small function take about 5 s. |
 | `tools/scripts/cc1_probe.sh <unit> <snippet.c> [--gcc NAME] [--opt -O2] [--gp -G0]` | compile a self-contained snippet with one unit's real cc1 and flags (parsed out of `build.ninja`, so it needs report mode) and print the assembly, then one `PROBE <sym> high=<reg> low=<reg>` line per symbol address the snippet takes. Answers "which register does this spelling put the `%hi` in?" in ~10 s without editing the unit; `tools/scripts/probe_example.c` is a worked example. |
 | `make shell` | bash inside the build container with the repo mounted |
 | `make extract DISC=...` | pull binaries out of a disc image |
@@ -150,12 +150,13 @@ tools/scripts/diff_func.sh field/main/misc3 FieldSomething   # rebuilds that uni
 unit with ninja (a second or two) and shows the diff with the original on the left
 and your compile on the right, then one of three verdicts:
 
-- `MATCH` (exit 0): the disassembly is identical.
-- `RELOC-ONLY` (exit 1): mnemonics, registers, immediates and branch and jump-table
-  targets all agree and only relocation symbol names or addends differ (for example
-  `g_Block+0xA0` against the splat-named address of the same bytes; objdiff stays at
-  99.9x%). This is not yet a match: the linked bytes decide, so run
-  `tools/scripts/check_bin.sh <bin>`.
+- `MATCH` (exit 0): identical once relocations are applied: the same registers,
+  immediates, addresses, branch targets and jump-table cases. How a symbol is spelled
+  does not matter (`g_Block+0xA0` against the splat-named address of the same bytes;
+  objdiff may stay at 99.9x%).
+- `RELOC-ONLY` (exit 1): identical but for a symbol with no known address (a unit's own
+  `.rodata` or `.bss`, shown as `{name+addend}`). This is not yet a match: the linked
+  bytes decide, so run `tools/scripts/check_bin.sh <bin>`.
 - `MISMATCH` (exit 1): anything else.
 
 The diff of a long function is cut at 400 lines; `--full` lifts that. If `tools/objdiff/objdiff-cli`
@@ -563,6 +564,9 @@ arguments after the GTE command and gcc materialises them in the entry block.
   with its best plausible body, and the park note records the probe as a lead on
   what the compiler needs (more references to a variable, a deeper loop, a
   barrier), so the next attempt looks for the natural source that supplies it.
+  A `volatile` declaration in a header under `include/` whose comment (same or previous
+  line) names the interrupt or callback that shares the variable is the variable's true
+  type, not a probe; `probes.py` still lists use-site casts and `.c`-local declarations.
 - Do not hard-code addresses in C; name the symbol in `symbol_addrs` instead.
 - Do not edit `tools/gcc-*`, `tools/maspsx` (submodule) or `tools/gears/prebuilt`.
 - Do not commit anything from `disc/`.

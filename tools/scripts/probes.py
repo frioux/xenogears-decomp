@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """List the live functions that hold a compiler-steering probe, in reports/probes.tsv.
 
-    tools/scripts/probes.py            # rewrite reports/probes.tsv from src/
+    tools/scripts/probes.py            # rewrite reports/probes.tsv from src/ and include/
     tools/scripts/probes.py --check    # fail if it is not current
 
 Only live code counts: comments and parked bodies (`#ifndef NON_MATCHING` ...
 `#else`) are skipped. Macros defined in a .c file are expanded where they are
-used; macros from include/ are not looked at. The planner
+used; macros from include/ are not looked at, and include/ is read only for its volatile
+declarations. The planner
 (tools/rounds/next_round.py) offers the listed functions as its `probe` class.
 
 Kinds (AGENTS.md section 6); only what can be told mechanically, so a dead store
@@ -20,8 +21,12 @@ or a dead conditional assignment is not found:
   double-negate         -(-x), - -x, and subtraction of a negation such as p - (-(i * 4))
   volatile-decl-read    a variable declared volatile, read as a statement: x; or (void)x;
   volatile-decl         a volatile RAM symbol declared in a .c file (not a pointer to volatile);
-                        outside a function the row's function is "-", which the planner skips
+                        outside a function the row's function is "-", which the planner skips.
+                        Also one declared in a header, unless a comment on the same or previous
+                        line names the interrupt or callback that shares it: then volatile is
+                        the variable's true type
 """
+import argparse
 import collections
 import glob
 import os
@@ -41,6 +46,8 @@ TOKEN = re.compile(r"[A-Za-z_]\w*|0[xX][0-9A-Fa-f]+\w*|\d[\w.]*|\"\w*\"|<<=|>>=|
                    r"|[-+*/%&|^]=|\S")
 OPEN, CLOSE = {"(", "[", "{"}, {")", "]", "}"}
 FROM_MACRO = "\x01"  # suffixed to the `do` of an expanded macro
+# what a comment says when it explains who else writes a volatile variable
+SHARER = re.compile(r"interrupt|callback|handler|\bIRQ|vblank", re.I)
 
 
 def clean(text):
@@ -182,9 +189,24 @@ def discarded_reads(toks, names):
         if t not in names:
             continue
         start = i - 3 if toks[max(i - 3, 0):i] == ["(", "void", ")"] else i
-        if (start == 0 or toks[start - 1] in (";", "{", "}", ")")) and toks[operand_end(toks, i):][:1] == [";"]:
+        if starts_statement(toks, start) and toks[operand_end(toks, i):][:1] == [";"]:
             count += 1
     return count
+
+
+def starts_statement(toks, i):
+    """Whether toks[i] begins a statement. After a `)` it does only if that closes the condition
+    of an `if` or a loop; otherwise it is the operand of a cast."""
+    if i == 0 or toks[i - 1] in (";", "{", "}", "else", "do"):
+        return True
+    if toks[i - 1] != ")":
+        return False
+    depth = 0
+    for j in range(i - 1, 0, -1):
+        depth += (toks[j] == ")") - (toks[j] == "(")
+        if depth == 0:
+            return toks[j - 1] in ("if", "while", "for")
+    return False
 
 
 def volatile_cast(toks, i):
@@ -304,6 +326,24 @@ def functions(text):
     return out, top
 
 
+def unexplained_volatiles(text):
+    """How many volatile RAM symbols a header declares without a comment, on the same or the
+    previous line, naming the interrupt or callback that shares them."""
+    explained = set()  # the lines a comment naming one covers, and the line after
+    for m in LEXEME.finditer(text):
+        if m.group(0)[0] == "/" and SHARER.search(m.group(0)):
+            first = text.count("\n", 0, m.start())
+            explained.update(range(first, first + m.group(0).count("\n") + 2))
+    count = 0
+    code = DIRECTIVE.sub("", clean(text))
+    lines = text.split("\n")
+    for name, symbol in volatile_decls(TOKEN.findall(code), True):
+        declared = re.compile(r"\bvolatile\b[^;]*\b%s\b" % re.escape(name))
+        at = next((i for i, line in enumerate(lines) if declared.search(line)), None)
+        count += symbol and at not in explained
+    return count
+
+
 def scan():
     """[(unit, function, {kind: count})], sorted."""
     rows = []
@@ -323,6 +363,10 @@ def scan():
             found += ["volatile-decl-read"] * discarded_reads(body, names | {n for n, _ in decls})
             if found:
                 rows.append((unit, name, collections.Counter(found)))
+    for path in glob.glob(os.path.join(ROOT, "include", "**", "*.h"), recursive=True):
+        count = unexplained_volatiles(open(path, errors="replace").read())
+        if count:
+            rows.append((os.path.relpath(path, ROOT)[:-2], "-", collections.Counter({"volatile-decl": count})))
     return sorted(rows, key=lambda r: r[:2])
 
 
@@ -336,6 +380,9 @@ def load(path=OUT):
 
 
 def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--check", action="store_true", help="fail if reports/probes.tsv is not current")
+    args = ap.parse_args()
     rows = scan()
     text = "# unit\tfunction\tkinds\tcount  (generated by tools/scripts/probes.py; do not edit)\n"
     text += "".join("%s\t%s\t%s\t%d\n" % (unit, name, ",".join(sorted(kinds)), sum(kinds.values()))
@@ -343,7 +390,7 @@ def main():
     total = sum((kinds for _, _, kinds in rows), collections.Counter())
     summary = "probes: %d functions, %d sites (%s)" % (
         sum(name != "-" for _, name, _ in rows), sum(total.values()), ", ".join("%s %d" % kv for kv in sorted(total.items())) or "none")
-    if "--check" in sys.argv[1:]:
+    if args.check:
         if not os.path.exists(OUT) or open(OUT).read() != text:
             sys.exit("probes: reports/probes.tsv is stale; run tools/scripts/probes.py")
     else:
