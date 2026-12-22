@@ -133,6 +133,9 @@ typedef struct {
 } WorldMapPos; // Size: 0xC
 
 extern void WorldMapWrapDeltaScaled(WorldMapPos* p);
+extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
+extern void WorldMapBuildTilePlaneNormal(WorldMapPos* pNormal, s32 x, s32 z);
+extern s32 g_WorldMapPrimPacketIndex;
 extern Model* D_801E8670[];
 extern MATRIX D_8009A140;
 extern MATRIX g_WorldMapLightMatrix;
@@ -214,7 +217,148 @@ void WorldMapAddSlotPosition(s16 arg0, s32* pVec) {
     g_WorldMapSlotPositionIndex = (index + 1) & 0xF;
 }
 
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc2", func_800747DC);
+// The scratchpad layout of the slot shadow quad renderer.
+typedef struct {
+    /* 0x000 */ u8 unk0[0x30];
+    /* 0x030 */ VECTOR normal; // the ground plane normal under the slot
+    /* 0x040 */ VECTOR unitZ;
+    /* 0x050 */ VECTOR axisZ;
+    /* 0x060 */ VECTOR axisX;
+    /* 0x070 */ WorldMapPos pos;
+    /* 0x07C */ u8 unk7C[0x4];
+    /* 0x080 */ VECTOR scale; // the three corner depths after the projection
+    /* 0x090 */ u8 unk90[0x10];
+    /* 0x0A0 */ SVECTOR corners[3];
+    /* 0x0B8 */ u8 unkB8[0x20];
+    /* 0x0D8 */ SVECTOR corner3;
+    /* 0x0E0 */ u8 unkE0[0x10];
+    /* 0x0F0 */ MATRIX model;
+    /* 0x110 */ MATRIX composite;
+    /* 0x130 */ MATRIX view;
+    /* 0x150 */ MATRIX rotation;
+} WorldMapSlotScratch; // Size: 0x170
+
+// Draws a quad lying on the ground at every slot position added this frame, then
+// empties the list. The object differs from splat's only in the %lo(D_1F800xxx) names it
+// gave the scratchpad addiu immediates; the linked bytes are identical.
+// The load-bearing shapes: the empty case 0 (the switch's compare tree), pScratch set
+// inside the if (prologue order), and the composite matrix loaded as two macros (a third
+// use keeps 0x1F800110 in a register).
+void func_800747DC(void) {
+    long flag;
+    WorldMapSlotScratch* pScratch;
+    Vector16* pPos;
+    POLY_FT4* pPrim;
+    s32 camX;
+    s32 camZ;
+    s32 depth;
+    s32 i;
+
+    if (g_WorldMapSlotPositionIndex != 0) {
+        pScratch = (WorldMapSlotScratch*)0x1F800000;
+        pScratch->corners[0].vx = -0x10;
+        pScratch->corners[0].vz = 0x10;
+        pScratch->corners[1].vx = 0x10;
+        pScratch->corners[1].vz = 0x10;
+        pScratch->corners[2].vx = -0x10;
+        pScratch->corners[2].vz = -0x10;
+        pScratch->corner3.vx = 0x10;
+        pScratch->corner3.vz = -0x10;
+        pScratch->corners[0].vy = pScratch->corners[1].vy = pScratch->corners[2].vy = pScratch->corner3.vy = 0;
+        pScratch->view = g_WorldMapViewMatrix;
+        pPos = g_WorldMapSlotPositions;
+        i = g_WorldMapSlotPositionIndex;
+        pScratch->unitZ.vx = 0;
+        pScratch->unitZ.vy = 0;
+        pScratch->unitZ.vz = 0x1000;
+        pPrim = ((POLY_FT4**)&g_WorldMapSlotPrims)[g_WorldMapPrimPacketIndex];
+        camX = g_WorldMapCameraTarget;
+        camZ = g_WorldMapCameraTargetZ;
+        for (i--; i != -1; i--, pPos++) {
+            pScratch->pos.x = pPos->vx << 12;
+            pScratch->pos.z = pPos->vz << 12;
+            pScratch->pos.y = WorldMapGetTilePlaneHeight(pScratch->pos.x, pScratch->pos.z);
+            WorldMapBuildTilePlaneNormal((WorldMapPos*)&pScratch->normal, pScratch->pos.x, pScratch->pos.z);
+            OuterProduct12(&pScratch->unitZ, &pScratch->normal, &pScratch->axisZ);
+            VectorNormal(&pScratch->axisZ, &pScratch->axisX);
+            OuterProduct12(&pScratch->normal, &pScratch->axisX, &pScratch->scale);
+            VectorNormal(&pScratch->scale, &pScratch->axisZ);
+            pScratch->model.m[0][0] = pScratch->axisX.vx;
+            pScratch->model.m[0][1] = pScratch->axisX.vy;
+            pScratch->model.m[0][2] = pScratch->axisX.vz;
+            pScratch->model.m[1][0] = pScratch->normal.vx;
+            pScratch->model.m[1][1] = pScratch->normal.vy;
+            pScratch->model.m[1][2] = pScratch->normal.vz;
+            pScratch->model.m[2][0] = pScratch->axisZ.vx;
+            pScratch->model.m[2][1] = pScratch->axisZ.vy;
+            pScratch->model.m[2][2] = pScratch->axisZ.vz;
+            switch (pPos->vy) {
+                case 0:
+                    break;
+                case 1:
+                    pScratch->scale.vx = pScratch->scale.vy = pScratch->scale.vz = 0x1800;
+                    ScaleMatrix(&pScratch->model, &pScratch->scale);
+                    break;
+                case 2:
+                    pScratch->rotation = g_WorldMapIdentityMatrix;
+                    RotMatrixY(g_GameState.scriptAngle, &pScratch->rotation);
+                    MulMatrix(&pScratch->model, &pScratch->rotation);
+                    pScratch->scale.vx = 0x1800;
+                    pScratch->scale.vy = 0x1000;
+                    pScratch->scale.vz = 0x4800;
+                    ScaleMatrix(&pScratch->model, &pScratch->scale);
+                    break;
+            }
+            pScratch->model.t[0] = (pScratch->pos.x - camX) >> 12;
+            pScratch->model.t[2] = (camZ - pScratch->pos.z) >> 12;
+            pScratch->model.t[1] = pScratch->pos.y >> 12;
+
+            gte_SetRotMatrixRows_gpr(&pScratch->view);
+            gte_ldclmv(&pScratch->model);
+            gte_mvmva(1, 0, 3, 3, 0);
+            gte_stclmv(&pScratch->composite);
+            gte_ldclmv(&pScratch->model.m[0][1]);
+            gte_mvmva(1, 0, 3, 3, 0);
+            gte_stclmv(&pScratch->composite.m[0][1]);
+            gte_ldclmv(&pScratch->model.m[0][2]);
+            gte_mvmva(1, 0, 3, 3, 0);
+            gte_stclmv(&pScratch->composite.m[0][2]);
+            gte_SetTransMatrix_gpr(&pScratch->view);
+            gte_ldlv0(pScratch->model.t);
+            gte_mvmva(1, 0, 0, 0, 0);
+            gte_stlvnl(pScratch->composite.t);
+
+            gte_SetRotMatrixRows_gpr(&pScratch->composite);
+            gte_SetTransMatrix_gpr(&pScratch->composite);
+            gte_ldv3(&pScratch->corners[0], &pScratch->corners[1], &pScratch->corners[2]);
+            gte_rtpt();
+            gte_stflg(&flag);
+            if (flag >= 0) {
+                gte_stsxy3(&pPrim->x0, &pPrim->x1, &pPrim->x2);
+                gte_stsz3(&pScratch->scale.vx, &pScratch->scale.vy, &pScratch->scale.vz);
+                depth = pScratch->scale.vx;
+                if (pScratch->scale.vy < depth) {
+                    depth = pScratch->scale.vy;
+                }
+                if (pScratch->scale.vz < depth) {
+                    depth = pScratch->scale.vz;
+                }
+                gte_ldv0(&pScratch->corner3);
+                gte_rtps();
+                gte_stsxy(&pPrim->x3);
+                gte_stsz(&pScratch->scale.vx);
+                if (pScratch->scale.vx < depth) {
+                    depth = pScratch->scale.vx;
+                }
+                if (depth < 0x1000) {
+                    addPrim(&(*(u_long**)(g_WorldMapRenderContext + 0x70))[depth >> 4], pPrim);
+                    pPrim++;
+                }
+            }
+        }
+        g_WorldMapSlotPositionIndex = 0;
+    }
+}
 void WorldMapInitTileAnimEntries(void) {
     WorldMapEntry* pEntry;
     s32 count;
