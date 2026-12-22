@@ -189,53 +189,50 @@ s16 (*BattleGetAngleOffsetFunction(s32 arg0))(s16 angle, s16 divisor, s16 base) 
     }
     return BattleOffsetBySin;
 }
+// Clears an actor's script, movement and attach state; negOne is the caller's -1.
+#define BATTLE_RESET_ACTOR_STATE(pActor, pActions, pActionsLow, negOne) \
+    do { \
+        (pActor)->blockTag = 0xFFFF; \
+        (pActor)->parentActorSlot = 0xFF; \
+        (pActor)->depthShade = 0x6B; \
+        (pActor)->pActionTable = (pActions); \
+        (pActor)->pBuffer = 0; \
+        (pActor)->actionValue = 0; \
+        (pActor)->pActionTableLow = (pActionsLow); \
+        (pActor)->pActionTableHigh = 0; \
+        (pActor)->commandCount = 0; \
+        (pActor)->stepIndex = (negOne); \
+        (pActor)->followTargetId = 0; \
+        (pActor)->unk35 = 0; \
+        (pActor)->useScaledMatrices = 0; \
+        (pActor)->isBusy = 0; \
+        (pActor)->savedActorMask = (negOne); \
+        (pActor)->rotOffset[0] = 0; \
+        (pActor)->rotOffset[1] = 0; \
+        (pActor)->rotOffset[2] = 0; \
+        (pActor)->rotStep[0] = 0; \
+        (pActor)->rotStep[1] = 0; \
+        (pActor)->rotStep[2] = 0; \
+        (pActor)->posOffset[0] = 0; \
+        (pActor)->posOffset[1] = 0; \
+        (pActor)->posOffset[2] = 0; \
+        (pActor)->posStep[0] = 0; \
+        (pActor)->posStep[1] = 0; \
+        (pActor)->posStep[2] = 0; \
+        (pActor)->posX = 0; \
+        (pActor)->posY = 0; \
+        (pActor)->posZ = 0; \
+        (pActor)->moveDistance = 1; \
+        (pActor)->skipGroundSnap = 0; \
+        (pActor)->groundTriangleIndex = (negOne); \
+    } while (0)
+
 // Resets an actor's script state and points it at its action tables.
-// 74.36%, retail's size (39 insns). Only residual: retail has `li v1,-1` (negOne) as the first instruction,
-// ours is scheduled down to before its first store. Probe that matches: a dead
-// `if (arg1 == 0) { arg1 = (s32)g_BattleBlockPool; }` ahead of the stores (its branch puts negOne in a
-// basic block of its own until after sched1). Lead: something in the original ended a basic block there.
-// Ruled out: s32 negOne, assigning negOne late, literal -1, chained zero stores.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc24", func_800AA898);
-#else
 void func_800AA898(BattleActor *pActor, s32 arg1, s32 arg2, s32 arg3) {
     s16 negOne = -1;
 
-    pActor->blockTag = 0xFFFF;
-    pActor->parentActorSlot = 0xFF;
-    pActor->depthShade = 0x6B;
-    pActor->pActionTable = arg2;
-    pActor->pBuffer = 0;
-    pActor->actionValue = 0;
-    pActor->pActionTableLow = arg3;
-    pActor->pActionTableHigh = 0;
-    pActor->commandCount = 0;
-    pActor->stepIndex = negOne;
-    pActor->followTargetId = 0;
-    pActor->unk35 = 0;
-    pActor->useScaledMatrices = 0;
-    pActor->isBusy = 0;
-    pActor->savedActorMask = negOne;
-    pActor->rotOffset[0] = 0;
-    pActor->rotOffset[1] = 0;
-    pActor->rotOffset[2] = 0;
-    pActor->rotStep[0] = 0;
-    pActor->rotStep[1] = 0;
-    pActor->rotStep[2] = 0;
-    pActor->posOffset[0] = 0;
-    pActor->posOffset[1] = 0;
-    pActor->posOffset[2] = 0;
-    pActor->posStep[0] = 0;
-    pActor->posStep[1] = 0;
-    pActor->posStep[2] = 0;
-    pActor->posX = 0;
-    pActor->posY = 0;
-    pActor->posZ = 0;
-    pActor->moveDistance = 1;
-    pActor->skipGroundSnap = 0;
-    pActor->groundTriangleIndex = negOne;
+    BATTLE_RESET_ACTOR_STATE(pActor, arg2, arg3, negOne);
 }
-#endif
 
 // Appends one command byte to the actor's pending command queue, or, when the
 // queue is empty, seeds the actor's current command from the source actor's
