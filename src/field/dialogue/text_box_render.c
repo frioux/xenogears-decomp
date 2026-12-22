@@ -462,7 +462,7 @@ void FieldProjectActorPointToScreen(int actorIndex, int* pScreenX, int* pScreenY
 // The portrait index sits in bits 1-3 of ActorData's script flag word at 0x12C,
 // which the header declares only as bitfields (a bitfield read narrows the load).
 typedef struct {
-    /* 0x000 */ undefined8 unk0[0x12C];
+    /* 0x000 */ undefined8 pad0[0x12C];
     /* 0x12C */ u_int scriptFlags;
 } ActorScriptFlagWord;
 
