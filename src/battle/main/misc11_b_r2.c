@@ -93,7 +93,7 @@ extern void BattlePlaySoundIfEnabled(u8 arg0);
 extern void BattleSetupActorSlotDisplay(u8 arg0);
 extern void BattleEnsureTargetSlotInCandidateList(u8 arg0);
 extern void BattleInitPulseTrianglePrims(void);
-extern void BattleMarkSlotReleased(u8 arg0); 
+extern void BattleCallInGear(u8 arg0); 
 extern u8 BattleRunTwoSlotCommandMenu(u8 arg0);
 extern u8 BattleRunQueuedSlotCommands(u8 arg0);
 extern void BattleActivateSelectedCommand(u8 arg0);
@@ -348,7 +348,7 @@ void BattleAdvanceSlotMenuStateEventRandom(u8 arg0) {
 
 /* The `if` is wrapped in do/while(0) because sched1 otherwise sinks `g_BattleSlotFlags[arg0 * 8] = 2`
    below the condition's lbu (10 differing lines at the same 340 bytes). */
-void BattleMarkSlotReleased(u8 arg0) {
+void BattleCallInGear(u8 arg0) {
     s32 i;
     u8 *pWork;
 
