@@ -74,15 +74,15 @@ typedef struct {
 
 void MenuSetupPointerCursors(s32 mode);
 void MenuFreeScrollHandle(void);
-void MenuFreeWindow(s32 arg0);
-void MenuLoadResourceSet(s32 arg0);
-void MenuSetStatRowLabelQuads(s32 arg0, s32 arg1, u_char arg2);
+void MenuFreeWindow(s32 index);
+void MenuLoadResourceSet(s32 index);
+void MenuSetStatRowLabelQuads(s32 x, s32 y, u_char statGroup);
 void MenuDrawStatBars(u_char partySlot, s32 x, s32 y, u_char showDelta, u_char statGroup);
 void MenuLoadStringsFromIds(s32 count, void* pStrings, void* pStringIds, void* pFlags);
-void MenuSetRowQuadVertices(s32 arg0, void* pArg1, void* pArg2, void* pArg3, void* pArg4, u8 arg5, u8 arg6, u8 arg7);
+void MenuSetRowQuadVertices(s32 count, void* pRows, void* pStringIds, void* pXOffsets, void* pFlags, u8 row, u8 col, u8 mode);
 void func_801E86C8(s32 arg0);
-void MenuSetSubMenuChoicePrims(s32 arg0);
-void MenuClearBytes(s32 arg0, void* pArg1);
+void MenuSetSubMenuChoicePrims(s32 selected);
+void MenuClearBytes(s32 count, void* pBuffer);
 s32 SoundGetVolumeMode(void);
 void SoundSetVolumeMode(s32 arg0);
 void MenuClearGlyphTexture(void);
@@ -92,7 +92,7 @@ void Vsync(s32 mode);
 void MenuCloseCardEvents(void);
 void MenuRenderFrame(void);
 u_char func_801C93A8(void);
-void MenuCreateWindow2Strings(s32 arg0);
+void MenuCreateWindow2Strings(s32 stringIndex);
 void MenuFreeWindow2Strings(void);
 void MenuSetPrimShadingMode(POLY_FT4* pPoly, u_char mode);
 void MenuSetWindowBorderShading(s32 mode, u_char index);
@@ -682,7 +682,7 @@ extern s32 g_MenuGearCharacterLabelYPositions[]; // Y positions of the label gly
 void MenuBuildCharacterPrims(MenuCharacter* pCharacter, u_char characterId, u_char localIndex, s32 positionsX, s32 positionsY, u_char isGear);
 void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 void MenuSetRowQuadVertices(s32 count, void* pStrings, void* pStringIds, void* pXOffsets, void* pShouldRender,
-                            u8 arg5, u8 arg6, u8 arg7);
+                            u8 row, u8 col, u8 mode);
 void MenuAllocatePrimBuffer(void);
 void MenuCreateCellPrimBlocks(void);
 void MenuStartOpenAnimation(void);

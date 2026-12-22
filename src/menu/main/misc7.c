@@ -9,18 +9,18 @@
 
 void MenuParseNumberToDigits(u32 number);
 
-void MenuSetWindowScrollBar(u_char a0, u_short a1, u_short a2, u_short a3, u_short a4);
-void MenuInitializeWindowBorderCorners(u_char a0, u_short a1, u_short a2, u_short a3, u_short a4);
-void MenuSetWindowBorderTop(u_char a0, u_short a1, u_short a2, u_short a3);
-void MenuSetWindowBorderBottom(u_char a0, u_short a1, u_short a2, u_short a3, u_short a4);
-void MenuSetWindowBorderLeft(u_char a0, u_short a1, u_short a2, u_short a3);
-void MenuSetWindowBorderRight(u_char a0, u_short a1, u_short a2, u_short a3, u_short a4);
-void MenuSetCharacterPortraitPrims(u_char a0, u_char a1, s32 a2, s32 a3);
-void MenuSetCharacterWindowIcons(u_char a0, s32 a1, s32 a2);
-void MenuSetCharacterHpDigits(u_char a0, u_char a1, s32 a2, s32 a3);
-void MenuSetCharacterMpDigits(u_char a0, u_char a1, s32 a2, s32 a3);
-void MenuSetCharacterWideNumberDigits(u_char a0, u_char a1, s32 a2, s32 a3);
-void MenuSetCharacterLevelDigits(u_char a0, u_char a1, s32 a2, s32 a3);
+void MenuSetWindowScrollBar(u_char index, u_short x, u_short y, u_short width, u_short height);
+void MenuInitializeWindowBorderCorners(u_char index, u_short x, u_short y, u_short width, u_short height);
+void MenuSetWindowBorderTop(u_char index, u_short x, u_short y, u_short width);
+void MenuSetWindowBorderBottom(u_char index, u_short x, u_short y, u_short width, u_short height);
+void MenuSetWindowBorderLeft(u_char index, u_short x, u_short y, u_short height);
+void MenuSetWindowBorderRight(u_char index, u_short x, u_short y, u_short width, u_short height);
+void MenuSetCharacterPortraitPrims(u_char index, u_char characterId, s32 x, s32 y);
+void MenuSetCharacterWindowIcons(u_char index, s32 x, s32 y);
+void MenuSetCharacterHpDigits(u_char index, u_char characterId, s32 x, s32 y);
+void MenuSetCharacterMpDigits(u_char index, u_char characterId, s32 x, s32 y);
+void MenuSetCharacterWideNumberDigits(u_char index, u_char characterId, s32 x, s32 y);
+void MenuSetCharacterLevelDigits(u_char index, u_char characterId, s32 x, s32 y);
 extern s32 g_MenuCharacterIconX[];
 extern s32 g_MenuCharacterIconY[];
 extern s32 g_MenuGearWindowIconX[];

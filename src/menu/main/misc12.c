@@ -73,7 +73,7 @@ extern void ArchiveStopTransfer(int mode);
 extern s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSize, s32 arg3, u32 flags);
 
 void MenuClearGlyphTexture(void);
-void MenuBuildGlyphTexture(s32 arg0);
+void MenuBuildGlyphTexture(s32 index);
 void MenuDrawCharacterSlots(s32 chunkIndex);
 void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s32 flags);
 extern void* GetStringEntry(void* pStringData, u32 index);
@@ -98,7 +98,7 @@ extern MenuTexturePos g_MenuSlotNameTextureX[];
 extern MenuTexturePos g_MenuSlotNameTextureY[];
 extern void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
 extern s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
-extern void MenuMovePointerCursor(s32 arg0, s32 arg1);
+extern void MenuMovePointerCursor(s32 slot, s32 doInit);
 
 extern s32 g_MenuSlotHpDigitX;
 extern s32 g_MenuSlotHpDigitY;

@@ -16,14 +16,14 @@ u_char MenuRunSelectedChoice(u_char choiceBase);
 void MenuRenderFrame(void);
 void MenuPlaySoundEffect(u_char soundEffectId);
 void MenuResetSelectionCursorFlags(void);
-void MenuClearBytes(s32 arg0, void* pArg1);
-void MenuSetRowQuadVertices(s32 arg0, void* pArg1, void* pArg2, void* pArg3, void* pArg4, u_char arg5,
-    u_char arg6, u_char arg7);
+void MenuClearBytes(s32 count, void* pBuffer);
+void MenuSetRowQuadVertices(s32 count, void* pRows, void* pStringIds, void* pXOffsets, void* pFlags, u_char row,
+    u_char col, u_char mode);
 void MenuSetSelectionMenuPrims(u_char count, u_char selected, s32* pEntries);
-void MenuLoadStringsFromIds(s32 arg0, void* pArg1, void* pArg2, void* pArg3);
-void MenuRevealSelectionMenu(s32 arg0, void* pArg1);
+void MenuLoadStringsFromIds(s32 count, void* pStringList, void* pStringIdList, void* pUnused);
+void MenuRevealSelectionMenu(s32 count, void* pEntries);
 extern int ArchiveGetDiscNumber(void);
-void MenuWaitForDiscChange(u_char arg0);
+void MenuWaitForDiscChange(u_char index);
 s32 MenuLoadWindow2Text(u_char textId, u_char secondTextId, u_char waitForChoice);
 void MenuStartOpenAnimation(void);
 void MenuSetupPointerCursors(s32 mode);
@@ -49,7 +49,7 @@ extern u8 g_MenuSaveSlotForceDiscOne;
 extern u8 g_ShopIndex;
 extern u8 g_GameDiscChangeRequest;
 extern u8 g_MenuSavedMainMenuChoice;
-void MenuTweenCharacterWindows(s32 arg0, s32 arg1);
+void MenuTweenCharacterWindows(s32 isCreate, s32 isSubmenuOpening);
 
 void MenuStartCloseAnimation(void);
 void MenuFreeSubMenuPanels(u8 choiceBase);

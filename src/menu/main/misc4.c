@@ -15,11 +15,11 @@ extern void MenuHidePointerCursors(void);
 
 extern void MenuResetSlotSelection(void);
 extern u_char func_801C93A8(void);
-extern s32 MenuIsSlotUsable(s32 arg0);
-extern s32 MenuFindFirstValidSlot(s32 arg0);
-extern u_char MenuLoadWindow2Text(u_char arg0, u_char arg1, u_char arg2);
-extern s32 MenuHandleCardSlotInput(s32 arg0);
-extern void MenuCreateWindow2Strings(u_char arg0);
+extern s32 MenuIsSlotUsable(s32 filter);
+extern s32 MenuFindFirstValidSlot(s32 filter);
+extern u_char MenuLoadWindow2Text(u_char textId, u_char secondTextId, u_char waitForChoice);
+extern s32 MenuHandleCardSlotInput(s32 filter);
+extern void MenuCreateWindow2Strings(u_char stringIndex);
 extern void MenuFreeWindow2Strings(void);
 extern void MenuPlaySoundEffect(u_char soundEffectId);
 extern void MenuRenderFrame(void);
@@ -161,7 +161,7 @@ s32 MenuUpdateSubMenuChoice(u_char saveOnce) {
     return result;
 }
 
-#define MENU_LABEL_GLYPH_COUNT 9 // glyph ids per character label row (arg5 picks the row)
+#define MENU_LABEL_GLYPH_COUNT 9 // glyph ids per character label row (isGear picks the row)
 #define MENU_LABEL_GLYPH_NONE 0xFFFF // g_MenuCharacterLabelGlyphIds entry with no glyph
 #define MENU_EQUIPMENT_PANEL_ROW_COUNT 5 // rows of the equipment panel (g_Menu->pEquipmentPanel)
 #define MENU_CHARACTER_CELL_TIMER_FRAMES 15 // characterCellTimer wraps at this frame count
