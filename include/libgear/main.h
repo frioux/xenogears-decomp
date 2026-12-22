@@ -279,7 +279,7 @@ typedef struct {
     /* 0x2B  */ u8 commandCount; // appended model/animation changes, capped at 5
     /* 0x2C  */ u8 unk2C[0x2]; // the rest of the 5-byte queue commands starts
     /* 0x2E  */ u8 commandArgs[0x6]; // the argument queued alongside the command's model slot
-    /* 0x34  */ u8 doUpdate; // gates the per-frame animation update; inherited from the parent model
+    /* 0x34  */ u8 doUpdate; // gates the per-frame animation update and the drawing; inherited from the parent model
     /* 0x35  */ u8 unk35;
     /* 0x36  */ u8 skipGroundSnap; // non-zero: LibGearApplyGroundHeight leaves the root joint's y alone
     /* 0x37  */ u8 useScaledMatrices; // non-zero: the step uses LibGearComputeScaledJointMatrices
