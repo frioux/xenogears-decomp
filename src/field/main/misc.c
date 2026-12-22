@@ -184,61 +184,15 @@ extern RECT D_800AFC58[];
 extern s32 g_FieldScreenRestorePending;
 extern void func_80026F44(s32 count, s32 level, u16* pDst, u16* pSrc);
 
-// Captures or restores the screen region the script instruction describes: 0 grabs
-// it into two freshly allocated buffers, 1 copies one back with func_80026F44, 2
-// frees the buffers, 3 only advances the pointer.
-//
-// The dispatch must be a switch: an if/else chain compiles to a linear compare
-// chain (77.68%) while retail has gcc's comparison tree, and there is no jtbl_
-// relocation. Two shapes are load-bearing: case 1's shift has to stay a separate
-// operand (`offset = FieldScriptVMGetArgument(2);` then `(offset << 9)` at both
-// calls, or the copy folds into the `sll` and the body loses 4 bytes), and the rect
-// stores need D_800AFC58 as an unbounded RECT array (a scalar RECT keeps the
-// `lui at / sh %lo` form, and four s16 externs cannot produce retail's
-// `sh zero,0(a0)`).
-//
-// PARKED 99.59% (532 bytes: retail's exact size and instruction multiset, one
-// allocator tie). Case 0 keeps argument 2 (the y field) in $s1 and argument 4 (the
-// height) in $s2 in retail; this build emits the mirror image at every use - the
-// sll, the rect.y store and the rect.h store - with the instruction positions
-// identical. h is referenced once more than y (the sll plus rect.h), so it wins
-// global_alloc's priority contest (floor_log2(refs) * refs / live_length) here and
-// loses it in retail. Unmoved by: either declaration order, a separate `size`
-// local versus `h << 9` written twice, `u32 h`, `u16 y,h` (536 bytes), `s16
-// offset` in case 1 (98.23% / 540 bytes), and two permuter runs (base 25 best 25;
-// an earlier one reached 243 and proposed only the s16 shape).
-// Re-measured on this body (round 414): 99.59% / 532 bytes exactly as above;
-// gcc-2.6.0-psx 95.56 and gcc-2.7.2-cdk-psx 94.54, so the preset is not the
-// cause; `s32 h; s32 y;` (declaration order swapped, calls untouched) is
-// instruction-identical to `s32 y; s32 h;`, so the pseudo's declaration order
-// does not decide the tie either; `s16 h` costs the sll/sra pair (536 bytes,
-// 98.80); an empty `do { } while (0)` around the two HeapAlloc statements moves
-// the D_800AF87C store out of its slot (98.53); and a third permuter run on this
-// body is PERMUTER_NONE base=25 best=25 over 718 iterations.
-// Round 428: re-measured 99.59% / 532 bytes, 133 insns, 8 differing lines (both
-// moves, the sll, the two rect stores). The `size` local was measured again as a
-// separate `s32 size = h << 9;` with both HeapAllocs taking it: still 99.59 and
-// still the mirror, because h keeps TWO references either way (the sll and the
-// rect.h store), so the refs term of the priority quotient cannot be moved from
-// source - y has one reference and therefore a priority of 0 (floor_log2(1)), so
-// the pair can only flip if h's term is 0 too, which needs h referenced once,
-// which the rect.h store forbids. That is the levers.md quotient verdict
-// (a-global-allocno-priority-is) applied to this body: stop permuting it.
-// Round 546 audit: re-measured 99.59% / 532 bytes / 133 insns, same 8 differing
-// lines. A `do { } while (0)` around the four rect stores is 96.05% / 22 lines (it
-// sinks the D_800C3A48 reload below the stores, so the barrier only perturbs the
-// block, it does not re-rank the pair), and a FOURTH permuter run is
-// PERMUTER_NONE base=25 best=25 over 1481 iterations. Parked for good.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800871B0);
-#else
 void func_800871B0(void) {
     u8 command = SCRIPT_READ_U8_REL(1);
+
+    s32 h;
+    s32 offset;
 
     switch (command) {
     case 0: {
         s32 y;
-        s32 h;
 
         g_FieldScriptMaxInstructionCount += 0x20;
         y = FieldScriptVMGetArgument(2);
@@ -255,11 +209,11 @@ void func_800871B0(void) {
         break;
     }
     case 1: {
-        s32 offset;
 
         g_FieldScriptMaxInstructionCount += 0x20;
         offset = FieldScriptVMGetArgument(2);
-        func_80026F44(0x100, FieldScriptVMGetArgument(4), (u16*)(D_800AF87C + (offset << 9)),
+        h = FieldScriptVMGetArgument(4);
+        func_80026F44(0x100, h, (u16*)(D_800AF87C + (offset << 9)),
                       (u16*)(D_800C3A48 + (offset << 9)));
         g_FieldScreenRestorePending = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
@@ -277,7 +231,6 @@ void func_800871B0(void) {
         break;
     }
 }
-#endif
 
 extern u8 g_FieldActorModelSpriteRow[];
 
