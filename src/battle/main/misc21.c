@@ -1775,7 +1775,6 @@ s32 BattleFreeBlock(BattleBlockPool* pPool, BattleBlock* pBlock) {
     pBlock->inUse = 0;
     return index;
 }
-/* Round 583: 95.83%, 712 bytes vs retail's 720 / 178 insns vs 180 (the body in
 // PARKED 97.78% (720 bytes, retail 720; 4 differing lines). Residual: in both fills retail emits
 // `sb inUse / sb flags / lbu opcode 0(s5) / lbu tag 0x58(sp) / nop / sb tag / sb opcode`, this body
 // loads the opcode one slot early (before `sb flags`). Retail reloads the spilled tag with `lbu`, as
