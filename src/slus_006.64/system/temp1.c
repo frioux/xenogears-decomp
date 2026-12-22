@@ -566,38 +566,51 @@ void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
     }
 }
 #endif
+// SpriteData's flag words (0x3C, 0x40, 0xA8, 0xAC, 0xB0) as the bitfields this
+// unit copies between a sprite and the sprite it spawns.
+typedef struct {
+    u8 unk0[0x3C];
+    u32 type : 2;
+    u32 hidden : 1;
+    u32 flipX : 1;
+    u32 flipY : 1;
+    u32 unk3C_5 : 3;
+    u32 unk3C_8 : 8;
+    u32 unk3C_16 : 4;
+    u32 unk3C_20 : 4;
+    u32 unk3C_24 : 1;
+    u32 unk3C_25 : 1;
+    u32 unk3C_26 : 1;
+    u32 unk3C_27 : 5;
+    u32 unk40_0 : 2;
+    u32 unk40_2 : 6;
+    u32 unk40_8 : 5;
+    u32 animType : 4;
+    u32 unk40_17 : 1;
+    u32 unk40_18 : 1;
+    u32 unk40_19 : 13;
+    u8 unk44[0x64];
+    u32 unkA8_0 : 1;
+    u32 unkA8_1 : 16;
+    u32 unkA8_17 : 3;
+    u32 unkA8_20 : 10;
+    u32 unkA8_30 : 2;
+    u32 unkAC_0 : 2;
+    u32 unkAC_2 : 1;
+    u32 unkAC_3 : 3;
+    u32 unkAC_6 : 1;
+    u32 unkAC_7 : 12;
+    u32 unkAC_19 : 13;
+    u32 unkB0_0 : 8;
+    u32 unkB0_8 : 1;
+    u32 unkB0_9 : 1;
+    u32 unkB0_10 : 1;
+    u32 unkB0_11 : 1;
+    u32 unkB0_12 : 20;
+} SpriteBitsView;
 
-
-// Parked AUDIT round: 99.10% (312 bytes / 78 insns = retail exact size), re-measured from this
-// body after un-parking, unchanged. The residual is ONE mirrored caller-saved pair inside the two flag
-// read-modify-writes: retail keeps the 0xFFF8007F mask in v0 and the 0xAC word in v1 (and the 0xA8
-// word then takes the v0 the mask frees); ours compiles the mirror. Every other instruction, the
-// frame, the A8 mask in a0 and the bgez delay slot are exact.
-// Mechanism (lever a-flag-word-rmw-mask-can-never-take-v0, from cc1 -dl on the live body under this
-// unit cdk -O2 -G8): the loaded word is reg 83 "used 6 times across 6 insns", the mask reg 112
-// "2 times across 6", so local-alloc floor_log2(n_refs)*n_refs/live_length is 2.0 for the word
-// against 0.33 for the mask, and force_reg creates the mask pseudo AFTER the word one; the mask could
-// only win with 4 insns mentioning it, which the retail stream does not contain. Same flip as
-// func_8002435C, so one park covers the family.
-// Tried and measured (all 99.10% / 312 bytes / same pair unless noted): the 12-bit bitfield view,
-// (0x100 & 0xFFF) << 7 and the or with 0x8000, constant-first operand order, the mask in a declared
-// local, loaded-word temp (96.67), intermediate word-or-0x8000 (93.78), pFlagsA8[1] and [0] indexing
-// (67.63), every access cast through (u8*)pSpriteData (70-67, so keep exactly this mix), statement
-// swap (93.37), and the in-place chain on a named local (identical stream).
-// Presets: cdk -G0 96.54, gcc-2.6.0-psx 74.94, gcc-2.7.2-psx 77.18, cdk -O3 does not compile, so
-// XenoGraphics cdk -O2 -G8 is right. Permuter four runs (1309, 1001, 1342 and this round 4-minute
-// 1338 iterations): base 70 best 70 every time. Verdict: GIV_TIE, do not re-brief as a hand job.
-// ROUND 558 un-park re-screen: compiles clean alone, re-scores 99.10 / 312 bytes (same mirrored
-// v0/v1 mask-word pair). cdk -O2 -G0 96.54, gcc-2.7.2-psx 77.18, gcc-2.6.0 74.94, cdk -O3 does not
-// compile; the preset screen above stands and no compiler closes the tie.
-// ROUND 766 permuter lane: re-measured 99.10% / 312 bytes / 78 insns (retail exact, 18 differing
-// rows = the one mirrored v0/v1 mask-word pair) and ran the 8-minute permuter this body had never
-// been given from a lane: 4750 iterations, base=70 best=70, PERMUTER_NONE. The mirrored pair is
-// confirmed unreachable from source, so the round-558 verdict (GIV_TIE) stands. No other change.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023804);
-#else
 void func_80023804(SpriteData* pSpriteData) {
+    SpriteBitsView* pBits = (SpriteBitsView*)pSpriteData;
     u32* pFlagsA8;
     s32 cycles;
 
@@ -609,22 +622,22 @@ void func_80023804(SpriteData* pSpriteData) {
     pSpriteData->direction = 0;
     pSpriteData->curSpriteFrame = 0;
     pSpriteData->flags_0xA8 = 0;
-    *(u32*)((u8*)pSpriteData + 0x3C) &= ~4;
-    *(u32*)((u8*)pSpriteData + 0x3C) &= ~8;
-    *(u32*)((u8*)pSpriteData + 0x3C) &= ~0x10;
-    *(u32*)((u8*)pSpriteData + 0x3C) &= 0xFF0FFFFF;
-    *(u32*)((u8*)pSpriteData + 0x3C) &= 0xFEFFFFFF;
-    *(u32*)((u8*)pSpriteData + 0x3C) &= 0xFFF0FFFF;
-    *(u32*)((u8*)pSpriteData + 0x40) &= ~0xFC;
-    *(u32*)((u8*)pSpriteData + 0x40) &= ~0x1F00;
-    *(u32*)((u8*)pSpriteData + 0x40) &= 0xFFFE1FFF;
+    pBits->hidden = 0;
+    pBits->flipX = 0;
+    pBits->flipY = 0;
+    pBits->unk3C_20 = 0;
+    pBits->unk3C_24 = 0;
+    pBits->unk3C_16 = 0;
+    pBits->unk40_2 = 0;
+    pBits->unk40_8 = 0;
+    pBits->animType = 0;
     pFlagsA8 = (u32*)&pSpriteData->flags_0xA8;
     pFlagsA8[1] = 0;
     pFlagsA8[2] = 0;
-    *(u8*)((u8*)pSpriteData + 0xB0) = 0;
-    *(u8*)((u8*)pSpriteData + 0xAF) = 0;
-    pSpriteData->flags_0xAC.flags = (pSpriteData->flags_0xAC.flags & 0xFFF8007F) | (0x100 << 7);
-    pSpriteData->flags_0xA8 &= 0xFFF1FFFF;
+    pBits->unkB0_0 = 0;
+    pSpriteData->flags_0xAC.bytes[3] = 0;
+    pBits->unkA8_17 = 0;
+    pBits->unkAC_7 = 0x100;
     cycles = g_AnimScriptExtraTicks + 1;
     pSpriteData->gravity = (cycles * 0x4000) * cycles * pSpriteData->field_0x82 / 4096;
     pSpriteData->pSpriteBytecode = NULL;
@@ -637,7 +650,6 @@ void func_80023804(SpriteData* pSpriteData) {
     pSpriteData->field_0x6C = NULL;
     pSpriteData->field_0x50 = 0;
 }
-#endif
 
 
 
@@ -724,43 +736,6 @@ AnimTask* AnimTaskCreate(s32 arg0, s32 type, void* pAnimPackage, s32 size, void*
 extern u8 g_FlagTimerWorkListAdds;
 extern void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry);
 extern void func_80024730(AnimTask* pAnimTask);
-
-// SpriteData's flag words (0x3C, 0x40, 0xA8, 0xAC, 0xB0) as the bitfields this
-// unit copies between a sprite and the sprite it spawns.
-typedef struct {
-    u8 unk0[0x3C];
-    u32 type : 2;
-    u32 hidden : 1;
-    u32 flipX : 1;
-    u32 flipY : 1;
-    u32 unk3C_5 : 3;
-    u32 unk3C_8 : 8;
-    u32 unk3C_16 : 10;
-    u32 unk3C_26 : 1;
-    u32 unk3C_27 : 5;
-    u32 unk40_0 : 8;
-    u32 unk40_8 : 5;
-    u32 animType : 4;
-    u32 unk40_17 : 1;
-    u32 unk40_18 : 1;
-    u32 unk40_19 : 13;
-    u8 unk44[0x64];
-    u32 unkA8_0 : 1;
-    u32 unkA8_1 : 29;
-    u32 unkA8_30 : 2;
-    u32 unkAC_0 : 2;
-    u32 unkAC_2 : 1;
-    u32 unkAC_3 : 3;
-    u32 unkAC_6 : 1;
-    u32 unkAC_7 : 12;
-    u32 unkAC_19 : 13;
-    u32 unkB0_0 : 8;
-    u32 unkB0_8 : 1;
-    u32 unkB0_9 : 1;
-    u32 unkB0_10 : 1;
-    u32 unkB0_11 : 1;
-    u32 unkB0_12 : 20;
-} SpriteBitsView;
 
 // The 4-bit blend value is split across 0xA8 and 0xAC.
 static inline s32 GetSpriteBlend(SpriteBitsView* pBits) {
