@@ -30,8 +30,8 @@ extern s32 g_MenuStatBarValueWidth;
 extern s32 g_MenuStatBarDeltaWidth;
 extern u8 g_MenuStatBarDeltaColorMode;
 extern u8 g_MenuStatBarDeltaSignTexId;
-extern u16 D_801E9D78; // X offset of the stat bar value quads
-extern u16 D_801E9D7C; // Y offset of the stat bar value quad rows
+extern s32 D_801E9D78; // X offset of the stat bar value quads
+extern s32 D_801E9D7C; // Y offset of the stat bar value quad rows
 extern s32 D_801E9D80; // X offset of the stat bar value digits
 extern s32 D_801E9D84; // Y offset of the stat bar value digits
 extern CdlCB g_MenuSavedCdSyncCallback;
@@ -283,299 +283,131 @@ s32 MenuMaxStatValue(s32 unusedArg, volatile u16* p0, volatile u16* p1) {
     return max;
 }
 
-// PARKED 88.01% under XenoMenu260 (gcc 2.6.0): 1964 bytes / 491 insns against retail
-// 1952 / 488, frame 0xA0 against retail's 0xA8.
-//  WHAT IS RIGHT: the whole shape - the arg3 if/else picking pEquipmentPanel+0x280 against
-// pDressingRoom->statValues, MenuMaxStatValue, the MENU_STAT_LABEL_ROW_COUNT-arg4 row loop,
-// one MenuSetStatBarQuadColors + MenuSetQuadVertices + MenuParseNumberToDigits + 4-digit loop
-// per row, the digit-count quad loop reading the 0xEB8 prims into the 0x2A00 SVECTORs, the
-// every-other-row MenuSetStatBarTileColors, the arg3-gated delta block (0x2228 quad, 0x31E0
-// quad, 0x1770 prims, 3 delta digits, 0x2D80 SVECTORs) and the seven accumulators with their
-// 0x140/0x80/0x48/0x80/8 steps.
-//  WHAT MOVED IT: 85.02 first body; 85.69 after spelling every per-row byte access as
-// ((u8*)g_Menu->unk35C + i)[0x32C0] (the (p + i)[K] form is the only one that emits retail's
-// base-first addu, probed with cc1_probe.sh; p[K + i] emits index-first); 88.01 after
-// declaring pStat/pSaved u16* volatile.
-//  NAMED RESIDUAL (round 628 measurements): retail's frame has no expand-time local - its
-// nine local slots sit 8 bytes apart (0x20 max, 0x28 arg3, 0x30 arg4, 0x38 pStat, 0x40
-// pSaved, 0x60 rowOfs, 0x68 deltaVertOfs, 0x70 colorOfs, 0x78 valueVertOfs, in a 12 x 8 slot
-// var area with 0x48/0x50/0x58 allocated and never touched), so all nine are reload SPILLS
-// and it keeps exactly SEVEN values in registers (arg1 s5, arg2 s6, yOfs s4, valuePrim fp,
-// deltaPrim s7, i s1, j s0, with s2/s3 as reload targets). This body instead puts
-// pStat/pSaved in 4-byte decl slots at 0x20/0x24 (volatile -> put_var_into_stack pads them
-// to 4 while a plain spilled pointer gets an 8-byte reload slot) and keeps `max` in a
-// register, so the frame is 8 short and every sp operand differs; the slot count is what
-// forces the register numbering to rotate by one (arg1 s4 here, s5 in retail).
-//  MEASURED THIS ROUND, all against 88.01 / 1964 / 491:
-//   + volatile on max only -> 87.35% / 1968 / 492 (frame 0xA8 reached, but the pointers
-//     stay in registers)
-//   + volatile on max + all four accumulators -> 84.28% / 1968 / 492
-//   + volatile on all four accumulators, plain pStat/pSaved -> 83.80% / 1968 / 492 (396
-//     differing lines, the pointers never spill)
-//   dropping volatile from pStat/pSaved (plain body) -> 85.69% / 1968 / 492 but retail's
-//     EXACT 0xA8 frame, 304 differing lines. So the two ends are: volatile pointers buy the
-//     register set and lose the frame, plain pointers buy the frame and lose the register
-//     set, and no combination reaches retail's nine spills + seven registers on 2.6.0.
-//  ALSO TRIED (dead): an if around the loop instead of the early return (two blez, retail has
-// one); a do-while (83.76, moves the accumulator updates out of retail's order); quadX split
-// from digitX (kept, 85.09 -> 85.32); g_MenuStatRowLabelOffsetY[7..10] for D_801E9D78..84
-// (reverted, renames retail's R_MIPS_LO16 reloc); declaration order sorted into retail's slot
-// order with -fschedule-insns off (85.69, same as plain). Presets screened: 2.7.2 87.05,
-// -O1 53.95, -O3 30.90, cdk and -G0 do not compile.
-//  Smaller residual pieces: the two quad loops read their four u16 prim fields in a different
-// order (retail a1=0xEB8, a2=0xEBA, a3=0xEC0, v0=0xEB8, v1=0xEBA, v0=0xED2), and retail
-// reads D_801E9D78 / g_MenuStatBarValueWidth with lhu at the value quad (0x3100) but with lw
-// at the delta quad (0x31E0) where this body gets lhu at both.
-//  RE-MEASURED in a redo lane, all XenoMenu260, retail 488 insns / 1952 bytes:
-//   park as stored                          88.01% / 1964 b / 491 i / 329 diff lines, frame 0xA0
-//   park minus the redundant early return    86.95% / 1960 b / 490 i / 328, frame 0xA0. That guard
-//     duplicates the loop's own test: retail has ONE blez and recomputes 7-arg4 at the back edge,
-//     so removing it is structurally right and takes the body 8 bytes from retail, but objdiff
-//     scores the guard body's register set higher, so it is kept for now.
-//   plain pStat/pSaved (no volatile), no early return  85.75% / 1964 b / 491 i / 307 diff lines -
-//     the fewest differing lines of any variant, frame EXACTLY 0xA8 and vars 96, i.e. retail's
-//     twelve 8-byte slots with three unused. So the volatile pointers are what cost the 8 bytes:
-//     retail has NO addressable local at all (all nine slots are reload spills 8 apart), and the
-//     three unused 0x48/0x50/0x58 are the three pseudos that won registers: valuePrimOfs,
-//     deltaPrimOfs, yOfs.
-//   volatile on pStat/pSaved/max              87.35% / 1968 b / 492 i
-//   all four prim reads volatile (both quad loops)  87.95% / 1972 b / 493 i - the load order
-//     inside MenuSetQuadVertices' arguments stays wrong, so this is not the lever.
-//  CONCLUSION for the next attempt: the residual is WHICH pseudos spill. Retail spills rowOfs
-// (0x60), deltaVertOfs (0x68), colorOfs (0x70), valueVertOfs (0x78) and keeps valuePrimOfs (fp),
-// deltaPrimOfs (s7), yOfs (s4) plus arg1 (s5), arg2 (s6), i (s1), j (s0). Only the plain-pointer
-// body reaches that twelve-slot shape, but there pStat/pSaved/max take registers instead. What is
-// needed is a body where all twelve pseudos still want a spill slot while the three that win
-// registers are the accumulators - i.e. make pStat/pSaved/max cost a spill slot without the
-// 4-byte volatile slot.
-// Round 667 re-measured the three open variants, all XenoMenu260 against 88.01 / 1964 / 491:
-//   plain pStat/pSaved again 85.7x with retail's EXACT 0xA8 frame, and the diff shows WHY the
-//     pointers reach registers: with a plain pointer gcc 2.6.0 STRENGTH-REDUCES pStat[i] into an
-//     advancing pointer that it then stores at 0x70/0x78 and reloads every iteration, while retail
-//     re-forms `sll v1,i,1 / addu v0,v1,pStat` from the spilled base. So the two slots those giv
-//     copies take are exactly the two retail gives pStat/pSaved, and the spill decision follows
-//     from the giv, not the other way round.
-//   volatile deref ((volatile u16*)pStat)[i] (kills the giv, keeps plain pointers)
-//     86.15 / 1968 / 492.   u16* volatile pStat only 87.03 / 1964 / 491.
-//   u16* volatile pSaved only 87.55 / 1968 / 492 - 272 differing lines, the fewest of any variant
-//     measured so far, but 492 insns. Next idea to try: a spelling that keeps the loop reading the
-//     base pointer from its slot (no giv) AND gives it an 8-byte slot, which pSaved-only shows is
-//     possible for one pointer.
-// PARK 92.26% / 1940 bytes / 485 insns, 267 differing lines, under XenoMenu260
-// (gcc-2.6.0); retail is 1952 / 488, frame 0xA8 against this body's 0xA0.
-// WHAT THE THREE EDITS BELOW ARE (round 687, each measured on this body):
-//  1. plain `u16* pStat/pSaved` instead of `volatile` ones - the volatile pointers took
-//     4-byte expand-time slots at 0x20/0x24; plain ones spill as 8-byte reload slots.
-//  2. `volatile s32 max` - that is what allocates retail's FIRST slot (0x20) BEFORE the
-//     two u_char argument home slots, which then land at 0x28/0x30 exactly as retail has
-//     them. With it the frame is retail's 0xA8 in the for-loop form and the arg3==0/else
-//     pointer stores hit 0x38/0x40 like retail. This is the single finding of the round.
-//  3. the outer row loop spelled as `i = 0; if (i < N) { inits; row: ... i++; if (i < N)
-//     goto row; }` (lever a-goto-back-edge-stops-loop-c-hoisting-an-invariant-symbol-
-//     address): with no loop note, loop.c never strength-reduces pStat[i]/pSaved[i], so
-//     the two pointers keep their expand-time pseudos and take slots 0x38/0x40 (retail)
-//     instead of the giv pointer's late slot pair, and the accumulator inits are emitted
-//     AFTER the entry blez in retail's order. 85.75 (plain+volatile max, for loop) ->
-//     90.86 (goto) -> 92.26 with the inits moved inside the guard in retail's emission
-//     order (deltaPrim, deltaVert, yOfs, valuePrim, valueVert, rowOfs, colorOfs).
-// NAMED RESIDUAL: retail spills SIX values into 8-apart slots and keeps seven in the
-// callee-saved set (arg1 s5, arg2 s6, yOfs s4, valuePrim fp, deltaPrim s7, i s1, j s0);
-// this body spills five and keeps one more (colorOfs wins $s2), so the frame is 8 short
-// and every s-register number is one lower. The slot POSITIONS are otherwise identical:
-// max 0x20, arg3 0x28, arg4 0x30, pStat 0x38, pSaved 0x40, then retail's three
-// allocate-and-free temps 0x48/0x50/0x58 and its four accumulators at 0x60/0x68/0x70/
-// 0x78 where this body reuses 0x48/0x50/0x58 (assign_stack_temp reuses the freed slots)
-// and keeps colorOfs in a register. Not source-reachable by ref count: volatile
-// colorOfs (89.71) and volatile on the value quad reads (87.95) both cost more than they
-// buy. Remaining smaller pieces: the delta quad (0x31E0) loads D_801E9D78 and
-// g_MenuStatBarValueWidth with lw where this body gets lhu (the value quad, 0x3100, is
-// lhu in both), and the two inner count loops read their four prim u16 fields in retail's
-// order only sometimes.
-// Presets screened earlier and re-confirmed dead on this body by the round-628 note:
-// 2.7.2 87.05, -O1 53.95, -O3 30.90, cdk and -G0 do not compile.
-// ROUND 713 re-measured this body from a clean un-park: 92.26% / 1940 b / 485 insns, 267
-// differing lines, frame 0xA0, and CLOSED the frame accounting: cc1 says
-// ".frame $sp,160 # vars= 88, regs= 10/0, args= 32" against retail 0xA8, and BOTH bodies save
-// the SAME ten words (s0-s7, fp, ra), so the 8 bytes are one dead RELOAD slot, not a register.
-// Retail opens all twelve var slots - 0x20 max, 0x28/0x30 arg homes, 0x38/0x40 the pointers,
-// 0x48/0x50/0x58 allocated and never touched, 0x60/0x68/0x70/0x78 the four loser accumulators
-// (rowOfs, deltaVertOfs, colorOfs, valueVertOfs) - i.e. retail spills ALL FOUR and keeps only
-// three accumulators (yOfs s4, valuePrim fp, deltaPrim s7), while this body spills three and
-// keeps the fourth in $s6. That is the entire rotation, so the residual is spill PRESSURE
-// (three more slot-wanting pseudos in retail), not the frame size: an expand-time pad proves
-// the frame itself is reachable - "u_long pad[2];" as the FIRST declaration takes 0x28 and
-// gives exactly vars= 96 / frame 0xA8 with the ten save words on retail 0x80..0xA4 and 259
-// differing lines instead of 267 - but the score and size stay 92.26 / 1940 / 485 because it
-// fixes the frame without moving the spill set. Not shipped (a dead over-sized array is not
-// source the original wrote). The same pad declared LAST gets no slot at all, and a dead
-// SCALAR gets none either (frame stays 0xA0), so an expand-time pad only works first in the
-// list. NEW FACT about the unit data: the delta quad reads D_801E9D78 and
-// g_MenuStatBarValueWidth with lw (801D8A24 / 801D8A2C) while the value quad 0x27C bytes
-// earlier reads the SAME D_801E9D78 with lhu (801D87AC), so the original TU sees one address
-// through two typed objects and a u16-only declaration cannot give the delta site its lw.
-// ROUND 718 re-measure from a clean un-park: 92.26% / 1940 bytes / 485 insns (retail 1952 / 488), 267 differing lines, frame 0xA0.
-// WHAT THE REGISTER GAP IS, named exactly (this is the round's one finding): retail holds TWELVE cross-call
-// values and this body ELEVEN. Retail's set is j s0, i s1, digitX s2, a COPY of deltaPrimOfs s3, yOfs s4,
-// arg1 s5, arg2 s6, deltaPrimOfs s7, valuePrimOfs s8, plus the four spilled accumulators rowOfs 0x60 /
-// deltaVert 0x68 / colorOfs 0x70 / valueVert 0x78. The copy is real and visible: move s3,s7 immediately
-// before the delta digit loop (next to move s0,zero and li s2,0x28), used at the digit prim address
-// addu t0,s3,t0 where the tile-colors site 0x13D08 still uses s7. So colorOfs is spilled because the copy
-// takes the ninth register, not because of any spelling of colorOfs.
-// MEASURED: adding that copy as a source local (s32 digitPrimOfs, assigned deltaPrimOfs right after
-// MenuParseNumberToDigits(g_MenuStatBarDelta) and used at digitPrimOfs + unk35C + count*0x50) DOES reach
-// retail's frame 0xA8 and cuts differing lines 267 -> 234, but the new allocno wins its register off
-// deltaPrimOfs instead of off colorOfs (deltaPrim then reads lw 0x48(sp) at the copy site): 90.30% /
-// 1960 bytes / 490 insns, so 8 bytes over retail and not shippable. The next attempt should keep the copy
-// AND make colorOfs the loser - the two candidates for that are a colorOfs with a shorter live range or a
-// copy whose allocno ranks below deltaPrimOfs's (loop-depth weighting is what makes the in-loop copy win).
-// ALSO MEASURED DEAD this round: moving the rowOfs/colorOfs inits after valueVertOfs (byte-identical to the
-// parked body, 92.26 / 1940 / 485, slot order unchanged).
-// ROUND 740: the accumulator INCREMENTS at the bottom of the row loop are emitted in SOURCE order on 2.6.0,
-// and writing them in retail's order (deltaPrimOfs, rowOfs, yOfs, deltaVertOfs, colorOfs, valueVertOfs,
-// [0x32EA store], i++, valuePrimOfs) makes the whole 0x801D8D40 tail - including the valuePrimOfs += 0x140
-// reorg pulls into the loop's delay slot - INSTRUCTION-IDENTICAL to retail; 92.26 -> 92.30, still 1940 / 485,
-// 267 differing lines (the tail's only remaining difference is which sp slot each accumulator owns).
-// Re-measured with that order in place, the round-718 digitPrimOfs copy is still a loss: 90.52 / 1960 / 490,
-// 244 differing lines - the copy wins the ninth callee-saved register off deltaPrimOfs (which then reads
-// 0x48(sp) at the copy site) instead of off colorOfs, exactly as round 718 measured at 90.30.
-// 92.30 (was 92.26)
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc8", func_801D8644);
-#else
+// The stat value panel prims in g_Menu->unk35C (HeapAlloc(0x32F4) in misc10).
+typedef struct {
+    /* 0x0000 */ u8 unk0[0xEB0];
+    /* 0x0EB0 */ POLY_FT4 valuePrims[7][8];
+    /* 0x1770 */ POLY_FT4 deltaPrims[7][8];
+    /* 0x2030 */ POLY_G4 valueColors[7][2];
+    /* 0x2228 */ POLY_G4 deltaColors[7][2];
+    /* 0x2420 */ u8 unk2420[0x5E0];
+    /* 0x2A00 */ SVECTOR valueVerts[7][4][4];
+    /* 0x2D80 */ SVECTOR deltaVerts[7][4][4];
+    /* 0x3100 */ SVECTOR valueBar[7][4];
+    /* 0x31E0 */ SVECTOR deltaBar[7][4];
+    /* 0x32C0 */ u8 valueCount[7];
+    /* 0x32C7 */ u8 valueContext[7];
+    /* 0x32CE */ u8 deltaCount[7];
+    /* 0x32D5 */ u8 deltaContext[7];
+    /* 0x32DC */ u8 valueBarContext[7];
+    /* 0x32E3 */ u8 deltaBarContext[7];
+    /* 0x32EA */ u8 built[7];
+    /* 0x32F1 */ u8 unk32F1;
+    /* 0x32F2 */ u8 deltaDrawn;
+} MenuStatValuePrims;
+#define STAT_PRIMS ((MenuStatValuePrims*)g_Menu->unk35C)
+
+// Draws the stat bars of a stat panel: each row's value bar and digits and, when
+// arg3 is set, the delta bar and signed delta digits beside it. max is an array so
+// that it takes the first stack slot, as retail has it. digitCount counts the delta
+// digits drawn, so gcc derives their x position from it.
 void func_801D8644(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     u16* pStat;
     u16* pSaved;
-    volatile s32 max;
-    s32 rowOfs;
-    s32 valuePrimOfs;
-    s32 deltaPrimOfs;
-    s32 colorOfs;
-    s32 valueVertOfs;
-    s32 deltaVertOfs;
-    s32 yOfs;
-    s32 digitX;
+    s32 max[2];
+    s32 digitCount;
     s32 quadX;
-    s32 primOfs;
     s32 i;
     s32 j;
 
     if (arg3 == 0) {
-        pSaved = g_Menu->pDressingRoom->statValues;
-        pStat = pSaved;
+        pStat = pSaved = g_Menu->pDressingRoom->statValues;
     } else {
         pStat = (u16*)((u8*)g_Menu->pEquipmentPanel + 0x280);
         pSaved = g_Menu->pDressingRoom->statValues;
     }
-    max = MenuMaxStatValue(0, pStat, pSaved);
-    i = 0;
-    if (i < MENU_STAT_LABEL_ROW_COUNT - arg4) {
-        deltaPrimOfs = 0x1770;
-        deltaVertOfs = 0x2D80;
-        yOfs = 0;
-        valuePrimOfs = 0xEB0;
-        valueVertOfs = 0x2A00;
-        rowOfs = 0;
-        colorOfs = 0;
-    row:
-        ((u8*)g_Menu->unk35C + i)[0x32C0] = 0;
-        ((u8*)g_Menu->unk35C + i)[0x32CE] = 0;
-        MenuSetStatBarValues(pStat[i], pSaved[i], max);
-        MenuSetStatBarQuadColors((POLY_G4*)(colorOfs + 0x2030 + (u32)g_Menu->unk35C), 0);
-        MenuSetQuadVertices((SVECTOR*)(i * 0x20 + 0x3100 + (u32)g_Menu->unk35C),
+    max[0] = MenuMaxStatValue(0, pStat, pSaved);
+    for (i = 0; i < MENU_STAT_LABEL_ROW_COUNT - arg4; i++) {
+        STAT_PRIMS->valueCount[i] = 0;
+        STAT_PRIMS->deltaCount[i] = 0;
+        MenuSetStatBarValues(pStat[i], pSaved[i], max[0]);
+        MenuSetStatBarQuadColors(STAT_PRIMS->valueColors[i], 0);
+        MenuSetQuadVertices(STAT_PRIMS->valueBar[i],
                             D_801E9D78 + arg1,
-                            arg2 + D_801E9D7C + yOfs,
+                            arg2 + D_801E9D7C + i * MENU_DIGIT_SPACING,
                             g_MenuStatBarValueWidth, MENU_STAT_BAR_QUAD_HEIGHT);
-        ((u8*)g_Menu->unk35C + i)[0x32DC] = g_Menu->renderContext;
+        STAT_PRIMS->valueBarContext[i] = g_Menu->renderContext;
         MenuParseNumberToDigits(g_MenuStatBarValue);
         for (j = 0; j < MENU_STAT_VALUE_DIGIT_COUNT; j++) {
             if (g_Menu->digits[MENU_STAT_VALUE_DIGIT_START + j] != MENU_DIGIT_NONE) {
-                ((u8*)g_Menu->unk35C + i)[0x32C0] +=
+                STAT_PRIMS->valueCount[i] +=
                     func_8002675C(g_Menu->resources, g_Menu->digits[MENU_STAT_VALUE_DIGIT_START + j],
-                                  (POLY_FT4*)(valuePrimOfs + (u32)g_Menu->unk35C +
-                                              ((u8*)g_Menu->unk35C + i)[0x32C0] * 0x50),
+                                  &STAT_PRIMS->valuePrims[i][STAT_PRIMS->valueCount[i] * 2],
                                   g_Menu->renderContext,
                                   arg1 + D_801E9D80 + j * MENU_DIGIT_SPACING,
-                                  arg2 + D_801E9D84 + yOfs, 0x1000);
+                                  arg2 + D_801E9D84 + i * MENU_DIGIT_SPACING, 0x1000);
             }
         }
-        for (j = 0; j < ((u8*)g_Menu->unk35C + i)[0x32C0]; j++) {
-            primOfs = rowOfs + (g_Menu->renderContext + j * 2) * sizeof(POLY_FT4);
-            MenuSetQuadVertices((SVECTOR*)(valueVertOfs + (u32)g_Menu->unk35C + j * 0x20),
-                                *(u16*)((u8*)g_Menu->unk35C + primOfs + 0xEB8),
-                                *(u16*)((u8*)g_Menu->unk35C + primOfs + 0xEBA),
-                                *(u16*)((u8*)g_Menu->unk35C + primOfs + 0xEC0) -
-                                    *(volatile u16*)((u8*)g_Menu->unk35C + primOfs + 0xEB8),
-                                *(u16*)((u8*)g_Menu->unk35C + primOfs + 0xED2) -
-                                    *(volatile u16*)((u8*)g_Menu->unk35C + primOfs + 0xEBA));
+        for (j = 0; j < STAT_PRIMS->valueCount[i]; j++) {
+            MenuSetQuadVertices(STAT_PRIMS->valueVerts[i][j],
+                                STAT_PRIMS->valuePrims[i][j * 2 + g_Menu->renderContext].x0,
+                                STAT_PRIMS->valuePrims[i][j * 2 + g_Menu->renderContext].y0,
+                                STAT_PRIMS->valuePrims[i][j * 2 + g_Menu->renderContext].x1 -
+                                    STAT_PRIMS->valuePrims[i][j * 2 + g_Menu->renderContext].x0,
+                                STAT_PRIMS->valuePrims[i][j * 2 + g_Menu->renderContext].y3 -
+                                    STAT_PRIMS->valuePrims[i][j * 2 + g_Menu->renderContext].y0);
         }
         if (i & 1) {
-            MenuSetStatBarTileColors((POLY_FT4*)(valuePrimOfs + (u32)g_Menu->unk35C), 2,
-                                     ((u8*)g_Menu->unk35C + i)[0x32C0], g_Menu->renderContext);
+            MenuSetStatBarTileColors(STAT_PRIMS->valuePrims[i], 2, STAT_PRIMS->valueCount[i],
+                                     g_Menu->renderContext);
         }
-        ((u8*)g_Menu->unk35C + i)[0x32C7] = g_Menu->renderContext;
+        STAT_PRIMS->valueContext[i] = g_Menu->renderContext;
         if (arg3 != 0) {
-            MenuSetStatBarQuadColors((POLY_G4*)(colorOfs + 0x2228 + (u32)g_Menu->unk35C), g_MenuStatBarDeltaColorMode);
+            MenuSetStatBarQuadColors(STAT_PRIMS->deltaColors[i], g_MenuStatBarDeltaColorMode);
             if (g_MenuStatBarDeltaColorMode == 2) {
                 quadX = D_801E9D78 + arg1 + g_MenuStatBarValueWidth;
             } else {
                 quadX = D_801E9D78 + arg1 + g_MenuStatBarValueWidth - g_MenuStatBarDeltaWidth;
             }
-            MenuSetQuadVertices((SVECTOR*)(i * 0x20 + 0x31E0 + (u32)g_Menu->unk35C), quadX,
-                                arg2 + D_801E9D7C + yOfs,
+            MenuSetQuadVertices(STAT_PRIMS->deltaBar[i], quadX,
+                                arg2 + D_801E9D7C + i * MENU_DIGIT_SPACING,
                                 g_MenuStatBarDeltaWidth, MENU_STAT_BAR_QUAD_HEIGHT);
-            ((u8*)g_Menu->unk35C + i)[0x32E3] = g_Menu->renderContext;
+            STAT_PRIMS->deltaBarContext[i] = g_Menu->renderContext;
             if (arg3 != 0 && g_MenuStatBarDelta != 0) {
-                ((u8*)g_Menu->unk35C + i)[0x32CE] +=
+                STAT_PRIMS->deltaCount[i] +=
                     func_8002675C(g_Menu->resources, g_MenuStatBarDeltaSignTexId,
-                                  (POLY_FT4*)(deltaPrimOfs + (u32)g_Menu->unk35C),
+                                  STAT_PRIMS->deltaPrims[i],
                                   g_Menu->renderContext, arg1 + D_801E9D80 + 0x20,
-                                  arg2 + D_801E9D84 + yOfs, 0x1000);
+                                  arg2 + D_801E9D84 + i * MENU_DIGIT_SPACING, 0x1000);
                 MenuParseNumberToDigits(g_MenuStatBarDelta);
-                digitX = 0x28;
-                for (j = 0; j < MENU_STAT_DELTA_DIGIT_COUNT; j++) {
-                    if (g_Menu->digits[MENU_STAT_DELTA_DIGIT_START + j] == MENU_DIGIT_NONE) {
-                        continue;
+                for (j = 0, digitCount = 0; j < MENU_STAT_DELTA_DIGIT_COUNT; j++) {
+                    if (g_Menu->digits[MENU_STAT_DELTA_DIGIT_START + j] != MENU_DIGIT_NONE) {
+                        STAT_PRIMS->deltaCount[i] +=
+                            func_8002675C(g_Menu->resources, g_Menu->digits[MENU_STAT_DELTA_DIGIT_START + j],
+                                          &STAT_PRIMS->deltaPrims[i][STAT_PRIMS->deltaCount[i] * 2],
+                                          g_Menu->renderContext, arg1 + D_801E9D80 + 0x28 + digitCount * MENU_DIGIT_SPACING,
+                                          arg2 + D_801E9D84 + i * MENU_DIGIT_SPACING, 0x1000);
+                        digitCount++;
                     }
-                    ((u8*)g_Menu->unk35C + i)[0x32CE] +=
-                        func_8002675C(g_Menu->resources, g_Menu->digits[MENU_STAT_DELTA_DIGIT_START + j],
-                                      (POLY_FT4*)(deltaPrimOfs + (u32)g_Menu->unk35C +
-                                                  ((u8*)g_Menu->unk35C + i)[0x32CE] * 0x50),
-                                      g_Menu->renderContext, arg1 + D_801E9D80 + digitX,
-                                      arg2 + D_801E9D84 + yOfs, 0x1000);
-                    digitX += MENU_DIGIT_SPACING;
                 }
-                for (j = 0; j < ((u8*)g_Menu->unk35C + i)[0x32CE]; j++) {
-                    primOfs = rowOfs + (g_Menu->renderContext + j * 2) * sizeof(POLY_FT4);
-                    MenuSetQuadVertices((SVECTOR*)(deltaVertOfs + (u32)g_Menu->unk35C + j * 0x20),
-                                        *(u16*)((u8*)g_Menu->unk35C + primOfs + 0x1778),
-                                        *(u16*)((u8*)g_Menu->unk35C + primOfs + 0x177A),
-                                        *(u16*)((u8*)g_Menu->unk35C + primOfs + 0x1780) -
-                                            *(volatile u16*)((u8*)g_Menu->unk35C + primOfs + 0x1778),
-                                        *(u16*)((u8*)g_Menu->unk35C + primOfs + 0x1792) -
-                                            *(volatile u16*)((u8*)g_Menu->unk35C + primOfs + 0x177A));
+                for (j = 0; j < STAT_PRIMS->deltaCount[i]; j++) {
+                    MenuSetQuadVertices(STAT_PRIMS->deltaVerts[i][j],
+                                        STAT_PRIMS->deltaPrims[i][j * 2 + g_Menu->renderContext].x0,
+                                        STAT_PRIMS->deltaPrims[i][j * 2 + g_Menu->renderContext].y0,
+                                        STAT_PRIMS->deltaPrims[i][j * 2 + g_Menu->renderContext].x1 -
+                                            STAT_PRIMS->deltaPrims[i][j * 2 + g_Menu->renderContext].x0,
+                                        STAT_PRIMS->deltaPrims[i][j * 2 + g_Menu->renderContext].y3 -
+                                            STAT_PRIMS->deltaPrims[i][j * 2 + g_Menu->renderContext].y0);
                 }
-                MenuSetStatBarTileColors((POLY_FT4*)(deltaPrimOfs + (u32)g_Menu->unk35C),
-                                         g_MenuStatBarDeltaColorMode - 2, ((u8*)g_Menu->unk35C + i)[0x32CE],
-                                         g_Menu->renderContext);
-                ((u8*)g_Menu->unk35C + i)[0x32D5] = g_Menu->renderContext;
-                ((u8*)g_Menu->unk35C)[0x32F2] = 1;
+                MenuSetStatBarTileColors(STAT_PRIMS->deltaPrims[i], g_MenuStatBarDeltaColorMode - 2,
+                                         STAT_PRIMS->deltaCount[i], g_Menu->renderContext);
+                STAT_PRIMS->deltaContext[i] = g_Menu->renderContext;
+                STAT_PRIMS->deltaDrawn = 1;
             }
         }
-        deltaPrimOfs += 0x140;
-        rowOfs += 0x140;
-        yOfs += MENU_DIGIT_SPACING;
-        deltaVertOfs += 0x80;
-        colorOfs += 0x48;
-        valueVertOfs += 0x80;
-        ((u8*)g_Menu->unk35C + i)[0x32EA] = 1;
-        i++;
-        valuePrimOfs += 0x140;
-        if (i < MENU_STAT_LABEL_ROW_COUNT - arg4) {
-            goto row;
-        }
+        STAT_PRIMS->built[i] = 1;
     }
 }
-#endif
 
 
 

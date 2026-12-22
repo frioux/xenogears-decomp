@@ -398,9 +398,6 @@ void MenuFreeUnk42CPanel(void) {
 // 249 insns, 218 differing lines. Retail needs loop.c ON for the 0x80 bivs and OFF for the index giv, and
 // a source-level walker for the rows would cost the per-site 'lw 0x42C(g_Menu)' reload retail does have,
 // so neither half is spellable: the goto form is strictly worse, do not retry it.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc8_r2", func_801DA5BC);
-#else
 void func_801DA5BC(s32 arg0) {
     u8 digitCodes[4];
     u8 text[8];
@@ -465,7 +462,6 @@ void func_801DA5BC(s32 arg0) {
     HeapFree(pWorkspace);
     g_Menu->pManager->shouldRenderUnk42C = 1;
 }
-#endif
 
 
 
