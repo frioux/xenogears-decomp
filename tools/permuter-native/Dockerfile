@@ -20,10 +20,11 @@
 #   - -static -no-pie, which keeps code and heap below 4 GB for the K&R code that
 #     passes pointers through implicitly declared functions.
 
-# The base is named by its architecture-specific repository on purpose: this Docker store
-# holds one architecture per tag, so pulling the bare ubuntu:24.04 for arm64 would move
-# that tag and break the amd64 build every `make` target runs.
-FROM arm64v8/ubuntu:24.04 AS build
+# The base is deliberately an arm64-only repository and a dated tag. Anything that puts
+# arm64 content behind the local ubuntu:24.04 (pulling it for arm64, or using a base that
+# shares its layers) makes the legacy builder pick arm64 for the project's amd64
+# `docker build`, which breaks every `make` target.
+FROM arm64v8/ubuntu:noble-20250127 AS build
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates build-essential byacc curl patch
@@ -49,7 +50,7 @@ RUN ./build-cc1.sh gcc-2.6.0-psx /work/gcc-2.6.0
 RUN ./build-cc1.sh gcc-2.7.2-psx /work/gcc-2.7.2
 RUN ./build-cc1.sh gcc-2.7.2-cdk-psx /work/cdk-gcc-b18
 
-FROM arm64v8/ubuntu:24.04
+FROM arm64v8/ubuntu:noble-20250127
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 python3-toml binutils-mips-linux-gnu cpp-mips-linux-gnu \
