@@ -51,106 +51,14 @@ extern void ResolveArchiveEntryPointers(u32* header);
 extern void FieldLoadTIMWithClut(u_long* pTimData, short x, short y, short clutX, short clutY,
                                  short clutWidth, short clutHeight);
 
-typedef struct {
-    s16 x; s16 y; s16 clutX; s16 clutY; s16 clutWidth; s16 clutHeight;
-} FieldUITextureRect; // Size: 0xC
+// Six values per texture: x, y, clutX, clutY, clutWidth, clutHeight
+extern s16 D_800ADC44[];
+// The array view keeps the rect's address in a register, as the calls want it
+extern RECT D_800B004CView[] __asm__("D_800B004C");
 
-extern FieldUITextureRect D_800ADC44[];
-
-// 88.91% (432 bytes / 108 insns vs retail's 428 / 107). ROUND 508 took it 87.32 -> 88.91 by matching
-// retail's STATEMENT ORDER, which no earlier round had tried: this body assigns i = 0 first, then the
-// table base, then pHeight (base + 5 s16), then pX (base), and only then calls HeapUnpinBlock - retail's
-// `move s5,zero` / `lui+addiu base` / `addiu s4,base,0xA` / [HeapUnpinBlock jal slot] `move pX,base`.
-// The loop walks pEntry with an explicit `pEntry++` statement (retail increments it in the bnez delay
-// slot) and keeps pX/offset/pHeight as three walking values. Two runs measured the same bytes with pX
-// assigned either side of HeapUnpinBlock, so that one line is not load-bearing.
-// RESIDUAL 1 - the 6-way callee-saved ROTATION, and it is closed on the allocator's own arithmetic, so
-// do not spend spellings on it. cc1 -da/-dl/-dg on this body (Default flags): processing order
-// `6 regs to allocate: 75 76 73 74 77 72`, dispositions `75 in 16 (s0) 76 in 17 73 in 18 74 in 19 77
-// in 20 72 in 21` = pEntry, offset, pX, pHeight, i, base in $s0..$s5; retail needs offset, pEntry,
-// base, pX, pHeight, i. lreg: base 5 refs / 76 insns, i 7/40, pHeight 7/37, pX 7/34, offset 7/26,
-// pEntry 7/25. The priority is floor_log2(refs)*refs*size/live, so base must clear pX's quotient, which
-// takes base to 16 references at a 76-insn live range (or a live range under 24 insns): unreachable
-// from any spelling, since retail's own stream pins base's one def and its 4-5 uses. The offset/pEntry
-// pair is 1 insn of live range apart and would be the near-miss half if base could move at all.
-// RESIDUAL 2 - the middle four arguments, unchanged from earlier rounds: retail re-creates
-// base+offset FOUR times (`addu v0,s2,s0` / `addu v1` / `addu a0` / `addu t0`, then lh 2/4/6/8 off
-// each) where every C spelling cse-merges to one `addu` and reads all four off it. Six pointer/offset
-// spellings cleared with cc1_probe in round 476 plus four locals / int locals / struct-array indexing
-// (73-85%) before that; base+offset is ONE value in C, so this is not a spelling question.
-// PRESET: -O1 65.89, -O3 and gcc-2.7.2-cdk -G0 do not compile, gcc-2.6.0 identical to Default,
-// -G0 scores 92.09 BUT its body is 16 bytes SHORTER than retail and still has a single add, so that
-// number is diff-side (the RECT tail's base+disp stores), not progress on residual 2.
-// TAIL: retail stores rect.x through $a0 (the address it reuses for StoreImage) and y/w/h through the
-// FIELD symbols D_800B004E/50/52 - our struct spelling reaches those by folding, and the store order
-// differs only because reorg fills the loop's bnez slot with `li v0,0xFB`. Retail's object also carries
-// a dead `addiu s1,s1,-4` in the StoreImage delay slot that no C emits.
-// ROUND 530 re-measure: unparked and diffed, still exactly 88.91% / 432 bytes / 108 insns, so the number above is current.
-// ROUND 530 also cleared four more spellings of residual 2, all still ONE addu and all worse: the typed
-// form 'D_800ADC44[i].y/.clutX/.clutY/.clutWidth' kept alongside the pX/pHeight walkers is 80.39% / 452
-// bytes / 113 insns (it loses a saved word, frame 56) and 83.14 under -G0; the same four reads behind a
-// 'static inline s16 FieldUITextureHalf(u8* pBase, s32 offset, s32 disp)' helper is 85.75% with 61 diff
-// lines (cse folds the sum anyway). cc1 probes on this live body: -fno-rerun-cse-after-loop and
-// -fno-strength-reduce both leave FieldLoadUITextures BYTE-IDENTICAL (they do change other functions in
-// the unit), so the three missing adds are not a pass a flag switches off. The mechanism, for the next
-// lane: under -G8 cc1 keeps 'D_800ADC44 + index' as a symbolic MEM operand ('lh v0,D_800ADC44+2(s0)')
-// and never forms a register-register sum for loop.c to duplicate, while retail's four sums come from a
-// source-level 'base + offset' that cse1 folds here before loop.c sees it. Coupling worth recording: even
-// with the four adds, base's ref count only reaches about 8 (priority 3*8/76 = 0.32) against pX's
-// 2*7/34 = 0.41, so base would still land 5th - retail's own six-register hand-out is not predicted by
-// the refs/live formula either, i.e. residual 1 is not a ref-count question. Park stands.
-// ROUND 620 re-measure: unparked and diffed, still 88.91% / 432 bytes / 108 insns against retail's 428 / 107 (111 vs 108 instructions, 59 differing lines) - the number above is current, and the FULL diff of this body says the residual is exactly the two items the notes already name plus nothing else:
-// - the 3 missing adds: this body has ONE 'addu v1,s5,s1' and reads y/clutX/clutY/clutWidth off it ('lh a2,2' / 'lh a3,4' / 'lh v0,6' / 'lh v0,8' all (v1)), where retail has 'addu v0,s2,s0' / 'addu v1,s2,s0' / 'addu a0,s2,s0' / 'addu t0,s2,s0' with one 2/4/6/8 disp off each. The source structure matches retail's three-walker shape exactly (pX at +0, base+offset for the middle four, pHeight at +0xA, pEntry), so the adds are the only structural gap.
-// - the 6-register hand-out is a full MIRROR, not a rotation: retail base=s2 pX=s3 pHeight=s4 offset=s0 pEntry=s1 i=s5; this body base=s5 pX=s2 pHeight=s3 offset=s1 pEntry=s0 i=s4. Read the -dl numbers in the note above before spending a spelling on it.
-// - the RECT tail differs only in scheduling: retail emits 'li v0,0xFB' before 'sh zero,0(a0)' and this body fills the loop's bnez slot with 'li v0,0xFB'; retail's dead 'addiu s1,s1,-4' in the StoreImage delay slot has no C.
-// No new spelling tried this round; the four-adds lever (levers.md, 'a-duplicated-source-level-sum-is-folded-before-loop-c-sees-it') is settled on this function.
-// 88.91% (432 bytes / 108 insns vs retail's 428 / 107). ROUND 644: two NEW spellings measured, both worse, and both narrow the search: (a) middle four as typed 'D_800ADC44[i].y/.clutX/.clutY/.clutWidth' -> 77.60% / 448 bytes / 112 insns, and it DOES emit retail's FOUR separate adds - but each is 'lui at,%hi D_800ADC44+2k / addu at,at,s0 / lh 0(at)' because under -G8 cc1 forms 'symbol + reg' through $at instead of one base register; (b) same four through a 'FieldUITextureRect* pBase' variable -> 87.04% / 420 bytes / 105 insns: loop.c folds 'pBase + i*12' into ONE walking pointer biv ('lh 2(s0)/4/6/8', no adds) and the frame drops to 56 with five saved regs. So: the indexed form gives retail's four adds (needs a base register, not $at), the pointer form gives retail's base register (but no adds), and retail has BOTH - base in $s2 plus a scaled-index biv in $s0 plus four adds. That combination needs a source where the scaled index is shared by givs on different bases, which is what combine_givs stops. RECT tail unchanged (retail's dead addiu s1,s1,-4 in the StoreImage delay slot still has no C).
-// ROUND 664 re-measured at 88.91% / 432 bytes / 108 insns (unpark + full diff: unchanged, 59 differing
-// lines, every one of them residual 1 or 2). Two NEW spellings of residual 2, both narrow it further:
-//  (a) the middle four as 'pBase + (offset + 2)' - the only C spelling that puts the +2k INSIDE the sum -
-//      is 88.91% / 432 / 108 again and the ONLY change it makes is the addu's operand order ('addu v1,s1,s5',
-//      offset first, where retail and the ungrouped body both say 'addu v1,s5,s1'), so cc1's fold_rtx
-//      reassociates the grouped tree back to one canonical 'base + offset' and cse1 merges it exactly as
-//      before. Keep the ungrouped spelling: it has retail's operand order for free.
-//  (b) 'offset' replaced by inline 'i * 0xC' in the four ('*(s16*)(pBase + i * 0xC + 2)' ...) is 87.04% /
-//      420 / 105 insns with frame 0x38 and five saved regs: loop.c folds 'pBase + i*12' into ONE walking
-//      base biv ('lh 2(s0)/4/6/8') and the base register disappears entirely, i.e. the mult form is WORSE
-//      than the separate-offset biv, not better. Both spellings cost the base register; neither multiplies
-//      the addu.
-// With round 644 that closes the axis: a sum written 'base + offset' is shared by cse1, a sum written
-// 'base + i*C' is biv'd by loop.c, and only a SYMBOL base makes reload re-emit the add per MEM (through
-// $at, i.e. with no base register). No C spelling leaves the sum unshared for reload while keeping the base
-// in a register, so residual 2 needs loop.c's combine_givs to see four givs on one base register, which cc1
-// does not produce from any source tried here. Park stands at 88.91%.
-// ROUND 684 re-measure: unchanged at 88.91% / 432 bytes / 108 insns against retail's 428 / 107, same 59 differing
-// lines (residuals 1 and 2 only). One NEW spelling measured and dead: a `RECT* pRect = &D_800B004C;` local for the
-// four tail stores plus `StoreImage(pRect, D_800AFC08)` compiles BYTE-IDENTICALLY to the symbol spelling - cc1 folds
-// the local back to the symbol - so retail's `sh zero,0(a0)` (the RECT address in the register StoreImage reuses)
-// against this body's `sh zero,0(at)` reload is reorg scheduling of the low-priority zero store, not a source
-// question, and the tail's dead `addiu s1,s1,-4` still has no C. Park stands at 88.91.
-// ROUND 713 re-measure: 88.91% / 432 bytes / 108 insns vs retail's 428 / 107, the same 59 differing lines and
-// no other residual, so the two items above are current. One thing the earlier rounds did not state, read off
-// the FULL diff and worth the next lane's time: retail's four identical `addu v0/v1/a0/t0,s2,s0` are FOUR
-// RELOAD REMATERIALIZATIONS OF ONE ADDRESS PSEUDO, not four source sums - it is one value (`base + offset`)
-// that lost the allocation contest (retail's six callee-saved are exactly base/pX/pHeight/offset/pEntry/i)
-// and was re-formed per MEM operand, which is why cse never enters into it. This body's same sum gets `$v1`
-// because it is computed immediately before the calls and `$v1` is free there. So the goal is not to spell
-// four sums but to make that one pseudo lose a register - and the residual-1 arithmetic below says that needs
-// base at 16 refs, i.e. it is the same wall from the other side. Two head differences are statement order
-// only, both already covered above: `move s1,zero` (offset = 0) sits after the buffer load here and in
-// retail's ResolveArchiveEntryPointers jal slot, and pX's copy is `move s2,s5` after
-// ResolveArchiveEntryPointers here against retail's `move s3,s2` in the HeapUnpinBlock slot. Park at 88.91.
-// ROUND 733 re-measure: 88.91% / 432 bytes / 108 insns vs retail 428 / 107, the same 59 differing lines (residuals 1 and 2 only; both walls above are current). One NEW axis measured and dead: DECLARATION ORDER rewritten to retail's register rank (pEntry, offset, pBase, pX, pHeight, i) is BYTE-IDENTICAL to the parked body, closing the last untried spelling of residual 1's mirror from the source side. Park stands at 88.91.
-// ROUND 772 re-measure: 88.91% / 432 bytes / 108 insns against retail's 428 / 107, the same 59 differing lines (residuals 1 and 2 only). Two NEW spellings measured, both dead: (a) the middle four as the OFFSET-FIRST INTEGER cast sum '*(s16*)(offset + (u32)pBase + 2)' ... '+ 8)' (lever c-cast-sum-with-the-offset-term-first's form, never tried here because every earlier round used a pointer base) is 88.91 / 432 / 108 and its ONLY effect is flipping the single addu to index-first ('addu v1,s1,s5' against the parked body's 'addu v1,s5,s1') - so the operand-order lever works but the ADD COUNT does not follow: the sum is still one value. (b) the same four read into four s16 source locals first (rowY/clutX/clutY/clutWidth, then passed) is 83.56 / 440 / 110 - still one addu, and the s16 locals force 'lhu' + 'sll/sra' on the two fields the call narrows. Park stands at 88.91.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/main", FieldLoadUITextures);
-#else
+// Uploads the eight UI textures and their CLUTs, then keeps a copy of CLUT row 0xFB
 void FieldLoadUITextures(void) {
-    u8* pBase;
-    s16* pX;
-    s16* pHeight;
-    s32* pEntry;
-    s32 offset;
+    u_long** pHeader;
     int i;
 
     if (g_GameUITextureFileStaged == 0) {
@@ -159,10 +67,6 @@ void FieldLoadUITextures(void) {
         ArchiveReadFileToBuffer(0xA7, g_GameUITextureFileBuffer, 0, 0x80);
         ArchiveCdDataSync(0);
     }
-    i = 0;
-    pBase = (u8*)D_800ADC44;
-    pHeight = (s16*)pBase + 5;
-    pX = (s16*)pBase;
     HeapUnpinBlock(g_GameUITextureFileBuffer);
     g_GameUITextureFileStaged = 0;
     D_800C2692 = 0;
@@ -170,27 +74,20 @@ void FieldLoadUITextures(void) {
     D_800C38FE = 0;
     D_800C38FC = 0;
     ResolveArchiveEntryPointers(g_GameUITextureFileBuffer);
-    offset = 0;
-    pEntry = (s32*)((u8*)g_GameUITextureFileBuffer + 4);
-    for (; i < 8; i++) {
-        FieldLoadTIMWithClut((u_long*)pEntry[0], *pX, *(s16*)(pBase + offset + 2),
-            *(s16*)(pBase + offset + 4), *(s16*)(pBase + offset + 6),
-            *(s16*)(pBase + offset + 8), *pHeight);
-        pX += 6;
-        offset += 0xC;
-        pHeight += 6;
-        pEntry++;
+    pHeader = (u_long**)g_GameUITextureFileBuffer;
+    for (i = 0; i < 8; i++) {
+        FieldLoadTIMWithClut(*++pHeader, D_800ADC44[i * 6], D_800ADC44[i * 6 + 1], D_800ADC44[i * 6 + 2],
+                             D_800ADC44[i * 6 + 3], D_800ADC44[i * 6 + 4], D_800ADC44[i * 6 + 5]);
         DrawSync(0);
     }
-    D_800B004C.x = 0;
+    D_800B004CView->x = 0;
     D_800B004C.y = 0xFB;
     D_800B004C.w = 0x10;
     D_800B004C.h = 1;
-    StoreImage(&D_800B004C, D_800AFC08);
+    StoreImage(D_800B004CView, D_800AFC08);
     DrawSync(0);
     HeapFree(g_GameUITextureFileBuffer);
 }
-#endif
 
 
 
