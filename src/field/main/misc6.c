@@ -25,11 +25,8 @@ extern s32 g_FieldCurActorIndex; // Current actor index
 extern s32 g_FieldActorModelSlotCount[];
 extern u8 g_FieldActorModelSpriteRow[];
 extern s16 g_FieldActorModelSlotArchiveBase[];
-extern s32 g_FieldSceneReloadFlags;
-// An ARRAY alias of the same object (same symbol, so the same bytes): its base is a
-// real value, so cc1 keeps the lui/addiu in a register across two reads instead of
-// re-forming it per load, and the volatile is what keeps them two reads.
-extern volatile s32 g_FieldSceneReloadFlagsArray[] __asm__("g_FieldSceneReloadFlags");
+// Unbounded array, as g_FieldActorModelSlotCount above, so the base stays in a register
+extern s32 g_FieldSceneReloadFlags[];
 extern int g_GameSceneMapNum;
 extern void GameWaitForCdData(void);
 extern void GamePartySyncSkinData(void);
@@ -800,18 +797,12 @@ s32 func_8009FA54(s32 nInstructionOffset) {
 
 
 void FieldScriptVMHandlerReloadSceneMapData(void) {
-    ActorData* pActor;
-
     g_GameSceneMapNum |= 0xC000;
     GameWaitForCdData();
     GamePartySyncSkinData();
     GamePartySyncStreamedData();
-    pActor = g_FieldScriptVMCurActor;
-    g_FieldSceneReloadFlags = SCRIPT_READ_U8_REL(1);
-    // gcc schedules the store of the new IP after the script read only inside a block.
-    do {
-        pActor->scriptInstructionPointer += 2;
-    } while (0);
+    g_FieldSceneReloadFlags[0] = SCRIPT_READ_U8_REL(1);
+    g_FieldScriptVMCurActor->scriptInstructionPointer += 2;
 }
 
 extern s32 g_FieldPartyActorIndices[];
@@ -1087,10 +1078,6 @@ extern s16 g_FieldPlayerActorIndex16;
 extern s32 g_PlayerActorIndex;
 extern s32 func_8009FA54(s32 nInstructionOffset);
 
-// The flags word is read twice (the test and the arg-6 word), so the two reads go
-// through an ARRAY alias of it (g_FieldSceneReloadFlagsArray, top of file): its base
-// is a real value and cc1 keeps retail's lui/addiu in a register instead of folding
-// it into each load.
 // Load-bearing spellings: the partyId == 0 stores and the scriptFlags read-modify-write
 // sit in do{}while(0) blocks (otherwise cc1 hoists the flags load above the stores),
 // and the sprite offset is a separate byte-offset local, which is what keeps the
@@ -1120,7 +1107,7 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
             } while (0);
         }
         g_FieldPartyActorSlots[partyId] = g_FieldCurActorIndex;
-        nReloadFlags = g_FieldSceneReloadFlagsArray[0];
+        nReloadFlags = g_FieldSceneReloadFlags[0];
         if (nReloadFlags != 0) {
             // Declared here, not at the top: the offset chain folds into the load if
             // these allocnos are created earlier. The separate byte offset local is what
@@ -1130,7 +1117,7 @@ void FieldScriptVMHandlerSetActorModelFromPartySlot(void) {
             s32 nByteOffset = nReloadFlags * 4;
             pSprite = (void*)(*(s32*)((u8*)pOffsets + nByteOffset) + (s32)pSpriteData);
             func_80076AC0(g_FieldCurActorIndex, g_FieldCharacterSpriteIndices[characterId] + nReloadFlags, pSprite, 0, 0,
-                (g_FieldCharacterSpriteIndices[characterId] + g_FieldSceneReloadFlagsArray[0]) | 0x80, 1);
+                (g_FieldCharacterSpriteIndices[characterId] + g_FieldSceneReloadFlags[0]) | 0x80, 1);
             g_FieldScriptVMCurActor->scriptFlags.flags |= 0x400;
             g_FieldScriptVMCurActor->scriptFlags.flags &= ~0x300;
             if (g_pGameState->gearRide[partyId] != 0) {
