@@ -738,11 +738,64 @@ void BattleEffectAddLineSlot(s32 arg0, VECTOR *pVec, u32 arg2, s32 arg3) {
     }
 }
 
+// Draws the beam (type 2) slots: a quad from this slot's two ends to the partner slot's,
+// fading with age. `value` is one variable for the grey level and the masked packet
+// address: two would leave the grey level in $v0 and shift the whole register set. The
+// scratch halves are written as SVECTOR members so the draw-buffer index load can be
+// scheduled above the stores.
+void func_8007CAA4(MATRIX *pMatrix, MATRIX *pRotMatrix, u32 *pOt) {
+    u8 *pScratch = (u8 *)0x1F800000;
+    BattleSlot *pSlot;
+    SlotMotion *pPacket;
+    u32 *pLink;
+    u32 link;
+    u32 value;
+    s32 i;
+    SVECTOR *pV0;
+    SVECTOR *pV1;
 
+    gte_SetRotMatrix_gpr(pMatrix);
+    pSlot = g_BattleEffectSlots;
+    for (i = 0; i < 0x3C; i++, pSlot++) {
+        if (pSlot->active == 0 || pSlot->type != 2 || pSlot->unk60 == 0) {
+            continue;
+        }
+        pV0 = (SVECTOR *)0x1F800010;
+        pV1 = (SVECTOR *)0x1F800018;
+        ((SVECTOR *)(pScratch + 0x10))->vx = pSlot->x - *(s32 *)(pScratch + 0x00);
+        ((SVECTOR *)(pScratch + 0x10))->vy = pSlot->y - *(s32 *)(pScratch + 0x04);
+        ((SVECTOR *)(pScratch + 0x10))->vz = pSlot->z - *(s32 *)(pScratch + 0x08);
+        ((SVECTOR *)(pScratch + 0x18))->vx = pSlot->unk64 - *(s32 *)(pScratch + 0x00);
+        ((SVECTOR *)(pScratch + 0x18))->vy = pSlot->vy - *(s32 *)(pScratch + 0x04);
+        ((SVECTOR *)(pScratch + 0x18))->vz = pSlot->unk68 - *(s32 *)(pScratch + 0x08);
+        ((SVECTOR *)(pScratch + 0x20))->vx = ((BattleSlot *)pSlot->unk60)->x - *(s32 *)(pScratch + 0x00);
+        pPacket = &pSlot->packets[g_BattleDrawBufferIndex];
+        ((SVECTOR *)(pScratch + 0x20))->vy = ((BattleSlot *)pSlot->unk60)->y - *(s32 *)(pScratch + 0x04);
+        ((SVECTOR *)(pScratch + 0x20))->vz = ((BattleSlot *)pSlot->unk60)->z - *(s32 *)(pScratch + 0x08);
+        ((SVECTOR *)(pScratch + 0x28))->vx = ((BattleSlot *)pSlot->unk60)->unk64 - *(s32 *)(pScratch + 0x00);
+        ((SVECTOR *)(pScratch + 0x28))->vy = ((BattleSlot *)pSlot->unk60)->vy - *(s32 *)(pScratch + 0x04);
+        ((SVECTOR *)(pScratch + 0x28))->vz = ((BattleSlot *)pSlot->unk60)->unk68 - *(s32 *)(pScratch + 0x08);
 
+        gte_ldv3(pV0, pV1, (SVECTOR *)(pScratch + 0x20));
+        gte_rtpt();
+        gte_stsxy3(&pPacket->x0, &pPacket->x1, &pPacket->x2);
+        gte_stsz(pScratch + 0xB0);
+        gte_ldv0((SVECTOR *)(pScratch + 0x28));
+        gte_rtps();
+        gte_stsxy(&pPacket->x3);
 
+        value = 0x40 - pSlot->frame * 8;
+        pPacket->r = value;
+        pPacket->g = value;
+        pPacket->b = value;
 
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc5", func_8007CAA4);
+        pLink = (u32 *)((*(s32 *)(pScratch + 0xB0) >> 4) * 4 + (s32)pOt);
+        link = *pLink;
+        value = (u32)pPacket & 0xFFFFFF;
+        *pLink = value;
+        *(u32 *)value = link | 0x09000000;
+    }
+}
 
 s32 BattleEffectPackKey(s32 a0, s32 a1, s32 a2, s32 a3) {
     return (a3 & 0x7F) | ((a0 << 7) & 0x80) | (a1 << 24) | ((a2 << 8) & 0xFFFF00);
