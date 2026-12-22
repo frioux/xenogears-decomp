@@ -1221,208 +1221,12 @@ typedef struct {
     /* 0xA */ u_short unkA;
 } FieldActorTargetTrack; // Size: 0xC
 
-/* 96.26% (1436 bytes vs retail's 1424, 359 vs 358 insns: ONE instruction over,
-   so it cannot link). Round 461 re-measured this body LIVE and found the lever
-   that the old 95.34% note was missing: do NOT keep a dyAngle local -
-   write `delta.vy = <rotation.y - track->rotationY>;` and use `delta.vy` in the
-   angle expression. That reloads the halfword (`lh v0,0x52(sp)`) but frees the
-   callee-saved register the local held, which drops retail's 9th saved word
-   (the old body pushed $s8 for actorIndex and was 362 insns / 1448 bytes).
-   Measured, all 358-362 insns: `s16 dyAngle` local 95.34 / 1448 / 362 (+$s8),
-   the same with `s32 dyAngle = (s16)(...)` 95.19 / 1448 / 362, the chained
-   `delta.vy = dyAngle = ...` 95.34 / 1448 / 362, `delta.vy` alone 96.26 / 1436 /
-   359 - the park. So the two are mutually exclusive from source: retail truncates
-   the delta into a register EARLY (`sll a0,a0,16` right after the delta stores,
-   `sra s0,a0,16` in the `bnez` delay slot before FieldGetActorDistance2D) and
-   reuses $s0, which is dead stepX in that arm; every C body here either keeps the
-   value in a saved register of its own or reloads it from the stack.
-   Settled (from the round-448 note, still true): arg1 is FieldActor* used only for
-   pSpriteData; 0x74 is re-read at each of its six uses; g_FieldMaterialAngles is
-   u_short[8]; the height clamp must be written condition-inverted; the move
-   updates must re-form `targetPos + step - pos`, not `(targetPos - pos) + step`.
-   Diffs left on this body: the `lh` reload above; an allocator permutation in the
-   two zeroed stepX/stepZ registers and in `pActor->flags` (this body keeps flags
-   in $s1 and gets dead `andi v0,s1,0x8000` fillers in two delay slots where retail
-   has `sll v0,v1,0x1` / `nop`); and two store orders (the 0x400000 arm reads
-   move.vz before the rotation.vx `lhu`, where retail does the `lhu`/`ori`/`sh`
-   between the two `sw`s). */
-// Best 96.38% (1436 bytes against retail's 1424; 359 against 358 insns - ONE
-// instruction over: the `lh v0,0x52(sp)` reload of delta.vy in the angle, see the
-// note above). Round 462 re-measured this body LIVE and moved two residuals:
-// 1. DECLARATION ORDER OF THE ZERO-INITIALISED LOCALS IS THE PROLOGUE. Retail
-//    emits `move s0,zero` (stepX), `move s3,zero` (stepZ), `move s1,zero`
-//    (triMaterial) in that order and reorg drops the LAST one into the first
-//    `bnez` delay slot, so its `sw s1,92(sp)`/`move s1,zero` pair comes after
-//    `sw s3,100(sp)`. Declaring stepX and stepZ before triMaterial reproduces
-//    retail's whole prologue and save order: 96.26 -> 96.35, 71 -> 65 differing
-//    lines. The old body declared triMaterial first and had all three pairs in
-//    the wrong order.
-// 2. the 0x400000 arm: writing the `rotation.vx |= 0x8000` statement BEFORE
-//    `move.vx += stepX` is the permuter's find (base 1725 -> 1575, 1518 iters)
-//    and measures 96.35 -> 96.38. The three statements touch disjoint fields, so
-//    the reorder is semantics-preserving, but it still does not produce retail's
-//    interleaved `lw 0x40 / lhu 0x104 / addu / sw 0x40 / lw 0x48 / ori / sh /
-//    addu / sw 0x48`; that interleaving is reorg load hoisting, not statement
-//    order, in either spelling.
-// Also re-measured: the tracking test on rotation.vx must be the SIGNED
-// `pActor->rotation.vx & 0x8000` (`lh`), not the `((u_short*)&...)[0]` cast -
-// retail has `lh v1,260(s2)` there but `lhu` in the 0x400000 arm's |=, so the two
-// sites are spelled differently in the original source. The opcode now matches;
-// gcc still hoists the load 3 insns early (`lh a0,260(s2)` before `lw s4,32(s2)`)
-// where retail puts it in the load-delay slot of `lw v0,0x4C(v0)`, and takes a
-// `nop` on the `bnez` where retail has `sra s0,a0,0x10`.
-// Still open, unchanged: the g_FieldActors base lands in $a0 where retail has
-// $a1 (4 rows; both re-form the load at each of the four uses because
-// g_FieldActors is a volatile pointer), the delta.vy (s32)(s16) conversion, and
-// the three branch targets that shift +4 with the extra instruction.
-// R487: the surplus instruction is the `lh v0,82(sp)` delta.vy reload. Two NEW
-// spellings measured this round, both 1448 bytes / 362 insns (worse than 1436/359):
-// (1) keep the raw SImode delta in a local and cast at the use
-//     (`s32 deltaY; deltaY = tracked.rotation.y - track->rotationY; delta.vy = deltaY;`
-//     then `... - (s16)deltaY - 0x800`) = 94.86, 90 diff lines. cc1 keeps the SImode
-//     in $23 (s7) ACROSS FieldGetActorDistance2D and expands the (s16) after the call
-//     (`sll $2,$23,16 / sra $2,$2,16`), which pushes actorIndex out of s7 into $fp:
-//     one extra saved word, 4 extra insns.
-// (2) the same value written to `stepX` (the zero-init register retail reuses for its
-//     s0) = 94.59, 126 diff lines, also 1448/362 with $fp. So retail's s0 is NOT
-//     reachable by reusing the source variable whose allocno retail put in s0 - the
-//     global allocator hands the call-crossing allocno the next callee-saved in
-//     priority order (s7 here) either way.
-// MECHANISM, now measured rather than guessed: retail's `sll a0,a0,16` / `sra s0,a0,16`
-// is ONE call-crossing HImode conversion that its allocator landed on an
-// ALREADY-SAVED register (s0 was dead stepX), so the sra sits in the bnez delay slot
-// for free; from this body every spelling that keeps the value priced a NEW saved
-// register instead, so only the reload body stays at 1436/359. Allocator tie, not
-// source shape. Do not reopen without a new lever.
-// Unchanged residuals (see the R461/R462 blocks above): g_FieldActors base in a0
-// where retail has a1, rotation.vx loaded 5 insns early instead of in the
-// `lw v0,76(v0)` delay slot, and the 0x400000 arm's vx/rotation/vz interleave.
-// PARKED 96.98% (1436 bytes / 359 insns against retail's 1424 / 358: ONE instruction over,
-// so it cannot link). Round 510 re-measured the R461-R487 bodies and moved it 96.38 -> 96.98:
-// the permuter (base 1575 -> 1360, 1271 iters, 3 min) put targetPosX = pTarget->position.vx
-// BEFORE posX/posZ, which is semantics-preserving (four independent u32 loads) and buys
-// retail's `lw s4,32(s2) / lw s6,40(s2)` order; 65 -> 59 differing lines.
-// THE ONE INSTRUCTION IS STILL THE lh v0,0x52(sp) RELOAD OF delta.vy in the angle
-// expression. Retail instead truncates the delta into a register EARLY (`sll a0,a0,0x10`
-// right after the delta.vy store, `sra s0,a0,0x10` in the bnez delay slot before the
-// FieldGetActorDistance2D call) and reuses $s0, which is dead stepX there.
-// NEW MECHANISM, read off the allocator dumps rather than guessed (round 510): with a
-// 's16 dy' local carrying the value across the call the body is 96.06 / 1448 / 362 and
-// $fp appears, and cc1 -dg says why - the dy allocno (251) conflicts with HARD REGISTERS
-// 16 and 17 ($s0, $s1), while the angle allocno (149, 6 refs / 32 insns) does not:
-// ';; 251 conflicts: 72 74 83 84 85 86 251 277 2 3 4 5 16 17 29'. So no spelling that
-// keeps the value live across the call can take retail's $s0 from this body; it takes
-// $s7 and pushes actorIndex (72, 1 ref, processed last) to $fp, which costs the pair.
-// The conflict is with a LOCAL-alloc'd value in $s0/$s1 somewhere in dy's live range,
-// not with another global allocno, so it is invisible in the source's locals.
-// Dump recipe used (needs report mode): mips-linux-gnu-cpp -Iinclude -I build <unit.cpp_flags>
-// -DSKIP_ASM, then tools/gcc-2.7.2-psx/cc1 <unit.cc_flags> -O2 -G8 -da -dl -dg; read
-// <in>.greg for the process order + dispositions and <in>.lreg for refs/live length.
-// Tried and rejected this round (all measured): 's16 dy' + dy used in the angle 96.06 /
-// 1448 / 362; the same with the s16-dy body's earlier statement order 95.46 / 1448 / 362;
-// 's32 dy' / chained 'delta.vy = dy = ...' (R461/R487) 362; 'dy = delta.vy;' placed after
-// the target loads 94.86 / 1452 / 363 (cc1 re-expands the load AND the truncation).
-// R525 re-measured after unpark: 96.98% / 1436 bytes / 359 insns against retail's 1424 / 358,
-// unchanged - the one surplus instruction is the 'lh v0,82(sp)' reload of delta.vy in the
-// angle expression (retail's HImode conversion rides a freed callee-saved register). Lever
-// j-a-call-crossing-narrow-delta-always-costs-a-new-saved-register covers exactly this body
-// and says the reload body is the best reachable shape; no spelling was retried (see the
-// R461/R487/R510 blocks below for the measured variants, allocator dumps and permuter run).
-// Do not reopen without a new lever.
-
-// PARKED 97.16% (1436 bytes vs retail 1424; 359 vs 358 insns, one over so it
-// cannot link). Round 566 found the structural error the earlier parks had: the
-// triMaterial 0x8000 move arm belongs INSIDE the canInteract==0xFF block, not after
-// it. Retail guards it with the same 'bne v1,0xFF' that skips to the tracking block
-// (.L800828E0) and only re-tests canInteract at .L800828D0 for the second '!= 0xFF'
-// guard; with the arm outside, cc1 merges the two guards and the two 0x20000 arms'
-// delay slots fill differently (96.98 -> 97.16, 59 -> 55 differing lines).
-// Residuals left, all register allocation: (1) the 'lh v0,0x52(sp)' reload of
-// delta.vy where retail keeps the SImode difference in $a0 across the targetPosX/Z
-// loads and narrows it with 'sll a0,a0,16' / 'sra s0,a0,16' in the bnez delay slot
-// just before FieldGetActorDistance2D; (2) the g_FieldActors base lands in $a0 where
-// retail has $a1 (downstream of 1 - retail's $a0 is the SImode delta); (3) the
-// 0x400000 arm's 'lw vx / lhu rot / addu / sw / lw vz / ori / sh / addu / sw'
-// interleave is reorg, not statement order; (4) three branch targets shift +4 with
-// the surplus instruction.
-// Measured this round: 's16 deltaVy = delta.vy;' placed right after the delta.vz
-// store (i.e. where retail's 'sll a0,a0,16' sits) = 96.24 / 1448 / 362 with $s8 in
-// the prologue - the HImode value still needs a callee-saved register across the
-// distance call, exactly as R461/R487 recorded; and the 0x400000 arm written in
-// retail's literal order 'move.vx += stepX; rotation |= 0x8000; move.vz += stepZ;'
-// = 97.13 / 1436 (the rotation-first spelling in the park is better by 0.03).
-// PARKED R575 97.16% (1436 bytes / 359 insns vs retail 1432 / 358: ONE instruction
-// over, so it cannot link). Unparked and re-measured this round: the note below is
-// exact. Re-tried one new placement for the surplus 'lh v0,0x52(sp)': a 's16 dy'
-// assigned just before the 'if (!(rotation.vx & 0x8000))' guard (so the reload
-// sits where retail's 'sra s0,a0,0x10' fills the bnez delay slot) = 95.64 / 1452 /
-// 363 with $s8 in the prologue - the value then crosses FieldGetActorDistance2D,
-// needs a NINTH callee-saved register, and the register-pressure spill costs four
-// instructions. Consistent with lever
-// j-a-call-crossing-narrow-delta-always-costs-a-new-saved-register: this body uses
-// all eight ($s0 angle, $s1 distance, $s2 pActor, $s3 stepZ, $s4-$s7 target/pos/
-// actorIndex) exactly as retail does, so the only register retail's delta.vy can
-// ride is $s0, which retail chains out of the dead stepX - and global-alloc cannot
-// join two non-adjacent live ranges. Allocator tie; do not reopen without a new
-// lever.
-// PARKED R615 97.16% (1436 bytes / 359 insns vs retail 1432 / 358) - unparked and
-// re-measured LIVE, unchanged from R566/R575. Three carrier spellings measured this
-// round; none is better, but one changes what this function is waiting on:
-// (A) 's16 dy' assigned at the delta.y site and used in the angle = 96.24 / 1448 / 362
-//     with $s8 in the prologue - the R461/R510 result, reproduced on the R566 body.
-// (B) a FRESH 's32 dyCarrier' local = 96.63 / 1440 / 360: the carrier lands in $s7 and
-//     pushes actorIndex to $s8, so an SImode carrier is two instructions cheaper than
-//     an HImode one and still costs a saved word.
-// (C) the carrier REUSING the 'angle' variable (angle = target.y - track.y; delta.vy =
-//     angle; then '... - angle - 0x800') = 96.01 / 1432 / 358 - RETAIL'S EXACT SIZE, so
-//     358 insns is reachable - but it costs 174 differing lines, because with a carrier
-//     in the body cc1 narrows the whole difference to HImode ('lh a0,82(v0)' where
-//     retail has 'lhu v0,82(v0)' then 'sll a0,a0,0x10' then 'sra s0,a0,0x10') and the
-//     register map permutes to pActor $s1 / triMaterial $s2 / distance $s0 / angle $s2.
-// WHAT THIS SETTLES: the register that frees up is chosen by allocno priority, not by
-// the source variable. (B) leaves $s0 (dead stepX) and $s1 (dead triMaterial) both
-// unused inside the carrier's range yet still hands the carrier $s7; (C) gets the
-// carrier into $s2 only because def'ing 'angle' early reshuffles the priority order.
-// So retail's $s0-out-of-stepX cannot be requested from C, and gcc 2.7.2 -O2 will not
-// share the carrier with the angle allocno it dies in (lever
-// j-a-call-crossing-narrow-delta-always-costs-a-new-saved-register). Do not reopen
-// without a global-alloc control, e.g. a compiler whose REG_ALLOC_ORDER or priority
-// differs - this is now a compiler question, not a C question.
-// Unchanged residuals: the 0x400000 arm's vx/rotation/vz interleave is reorg, and the
-// surplus instruction makes the g_FieldActors base land in $a0 where retail has $a1.
-// R641: unparked and re-measured LIVE at 97.16% / 1436 bytes / 359 insns (retail 1432 / 358), unchanged. Two new carrier spellings measured, both worse: (D) a 's16 deltaVy' assigned from the difference with 'delta.vy = deltaVy' and the angle reading deltaVy (the narrowing done before the calls, which is what retail's early 'sll a0,a0,0x10' / 'sra s0,a0,0x10' pair looks like) = 96.24 / 1448 / 362, and it does NOT reach the SImode-in-a0 shape - cc1 puts the HImode pseudo in $s7, so actorIndex moves to $s8 (the ninth saved register), reproducing R461's (A) exactly; (E) the same with the angle split into 'angle = ... - deltaVy; angle -= 0x800;' is byte-identical to (D). Reading the retail .s settles WHY: retail never reloads delta.vy - it stores the SImode difference with 'sh a0,82(sp)' and keeps it in the CALLER-saved $a0 through the three index chains, narrowing into $s0 in the bnez delay slot - so its delta.vy pseudo has 2 refs (def + angle use) and colors to $s0, while any C local that is also stored into delta.vy has 3 refs and takes a callee-saved register. My body instead reloads with 'lh v0,82(sp)' after the ratan2 call (the +1 instruction). Getting both the store and the register read from ONE two-ref pseudo is the same allocator question R575/R615 recorded; parked at 97.16.
-// PARKED R642 97.16% (1436 bytes / 359 insns vs retail 1432 / 358) - unparked, re-measured LIVE, unchanged from R566/R575/R615/R641. New this round, one measured negative that CLOSES a line of attack: reusing 'angle' as the pre-call carrier ('angle = pTracked[..].rotation.y - track->rotationY; delta.vy = angle;' then '... - angle - 0x800') gives RETAIL'S EXACT SIZE 1432 / 358 at 96.01% with 174 differing lines, but it reaches 358 by DROPPING both halves of retail's truncation (no 'sll a0,a0,0x10' at the def, no 'sra s0,a0,0x10' in the bnez delay slot, 'subu v0,v0,s2' on the untruncated SImode), so it is NOT the same code and its only other residual is a pure pActor<->triMaterial mirror (pActor s1/triMaterial s2 against retail's s2/s1, and it drags distance to s0). 358 insns is therefore reachable but not honestly; do not re-port that body. Also measured and worse: 's32 dy; dy = delta.vy;' right after the delta.vz store, i.e. an explicit SImode carrier of the field (1440 / 360, dy lands in s8 and adds a ninth saved word) - the extend still is not hoisted, confirming R461/R510. Residuals unchanged: the surplus 'lh v0,0x52(sp)' (retail keeps the difference in caller-saved a0 and extends into s0 in the bnez delay slot of the rotation guard, which costs no instruction because both paths need it), the 0x400000 arm's vx/rotation/vz reorg interleave, and the g_FieldActors base landing in a0 where retail has a1. Allocator tie; do not reopen without a new lever.
-// R663: re-measured LIVE at 97.16% / 1436 bytes / 359 insns (retail 1432 / 358), unchanged
-// from R566/R575/R615/R641/R642; the only instruction still against us is the surplus
-// lh v0,82(sp) reload of delta.vy after ratan2, where retail narrows the value it kept in
-// s0 out of a bnez delay slot. No new spelling tried this round beyond R641 (D)/(E).
-// R693: re-measured LIVE 97.16% / 1436 / 359 (retail 1432 / 358), unchanged from R566/R575/R615/R641/R642/R663. Three new measured negatives this round, and one new lead worth reading before the next attempt:
-// (A) 's32 dy' SImode carrier for the delta.vy difference ('dy = ...; delta.vy = dy;' then '... - (s16)dy - 0x800'): 95.64% / 1448 bytes / 362 insns. What it PROVES is useful: in this spelling the g_FieldActors base pointer DOES take retail's $a1 (all three chains read addu v0,v0,a1) and the only things left are dy's register (it gets callee-saved $s7, pushing actorIndex to $s8 = +1 saved word = +4 bytes) and the two rotation loads, which narrow from retail's lhu to lh because cc1 propagates the s16 truncation into the operands. So the residual is one allocno, not the index chain.
-// (B) 'u32 dy' with the same (s16) cast: BYTE-IDENTICAL to (A) (1448 / 362 / 95.64), and 'register s32 dy' is byte-identical again - so the carrier's signedness and the register keyword do not move that hand-out.
-// (C) 'pTracked = &g_FieldActors[pActor->canInteract];' with pTracked->rotation.x/y/z instead of base + index: 90.58% / 1340 bytes / 335 insns - gcc folds the index chain into the address (lhu v0,80(a0), no addu chain), so the base + g_FieldActors[i] form is load-bearing.
-// Reading of retail that (A) supports: retail's 'sh a0,82(sp)' followed by a later 'sll a0,a0,0x10' is store-to-load forwarding of the SImode difference into the (s16) form of the angle, i.e. retail's source is probably the base form and its build simply KEPT the value in caller-saved $a0; my base build instead gives $a0 to the g_FieldActors base and reloads with 'lh v0,82(sp)'. So the next attempt should target the BASE pointer's register, not the dy spelling - anything that makes the base take $a1 in the base (no-dy) body closes both the extra reload and the a0/a1 residual.
-// R734: re-measured LIVE 97.16% / 1436 / 359, unchanged from R566/R575/R615/R641/R642/R663/R693.
-// Three more measured negatives, all on the R693 lead (make the base take $a1 by giving the
-// delta.vy value a home that does not cross a call) - the lead is now CLOSED:
-// (F) 'deltaVy = delta.vy;' (s16) placed right AFTER the chain-4 rotationY store, angle reads
-//     deltaVy: 95.13% / 1452 / 363, regs=10. cc1 still reloads the field ('lhu $21,82(sp)') rather
-//     than forwarding the store, gives deltaVy callee-saved $s5, and pushes actorIndex to $fp.
-// (G) an s32 carrier that is narrowed before the calls ('deltaY = <diff>; delta.vy = deltaY;'
-//     then 'deltaVy = deltaY;' at chain 4, angle reading deltaVy): 95.64% / 1448 / 362, regs=10 -
-//     cc1 SINKS the (s16) conversion to the use after ratan2 ('sll $2,$23,16 / sra $2,$2,16'), so
-//     deltaY crosses both calls in $s7 anyway and actorIndex moves to $fp. Sinking a conversion to
-//     its use is not controllable from C, so no carrier spelling can keep the SImode value in a
-//     caller-saved register the way retail's a0 does.
-// (H) the 0x400000 arm's statements reordered to retail's machine order (move.vx += stepX; rotation
-//     |= 0x8000; move.vz += stepZ): 97.13% / 1436 / 359, same 55 differing lines - the interleave is
-//     reorg's, source order does not reach it. Reverted.
-// R774: re-measured LIVE 97.16% / 1436 bytes / 359 insns (retail 1432 / 358), unchanged since R566/R575/R615/R641/R642/R663/R693/R734. Lever
-// j-a-call-crossing-narrow-delta-always-costs-a-new-saved-register covers exactly this body and says the reload body is the best reachable shape.
-// New measured negatives this round: (I) casting the whole vy difference at the store site,
-// 'delta.vy = (s16)(tracked.rotation.y - track->rotationY);', is BYTE-IDENTICAL to the park (97.16 / 1436 / 359, same 55 lines) - the field
-// stays the only home for the value, so no conversion is materialised early and no SImode value survives to be narrowed in the bnez delay
-// slot; (J) deleting the park's dead 'VECTOR unused;' local gives 97.10 / 1436 / 359 with 99 differing lines - that unused slot is
-// load-bearing for the stack/allocno layout, so it stays. Do not reopen without a new lever.
+// PARKED (98.70%, 358 insns = retail's size). Registers only, apart from one delay slot: retail
+// keeps the tracked actor's turn (delta.vy) in $s0, triMaterial in $s1 and pActor in $s2; ours has
+// $s2, $s2 and $s1. The turn is held in 'angle' and then folded into the final angle. A separate
+// variable for it reloads or is 2-4 insns long (s16/s32, reusing stepX or stepZ); without one the
+// body is 98.92% but one insn long. The 0x400000 arm's rotation |= 0x8000 goes after both move
+// stores.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80082620);
 #else
@@ -1500,9 +1304,9 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
             pSprite->unk10 = pActor->fallSpeed >> 1;
         }
         if (triMaterial & 0x400000) {
-            ((u_short*)&pActor->rotation.vx)[0] |= 0x8000;
             pActor->move.vx += stepX;
             pActor->move.vz += stepZ;
+            pActor->rotation.vx |= 0x8000;
         }
         if (pActor->canInteract == 0xFF) {
             if (triMaterial & 0x20000) {
@@ -1528,6 +1332,7 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
                 ((FieldActorTargetTrack*)pActor->pTargetTrack)->rotationX;
             delta.vy = pTracked[pActor->canInteract].rotation.y -
                 ((FieldActorTargetTrack*)pActor->pTargetTrack)->rotationY;
+            angle = delta.vy;
             delta.vz = pTracked[pActor->canInteract].rotation.z -
                 ((FieldActorTargetTrack*)pActor->pTargetTrack)->rotationZ;
             ((FieldActorTargetTrack*)pActor->pTargetTrack)->rotationY =
@@ -1542,7 +1347,7 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
                     FieldGetActorDistance2D(actorIndex, pActor->canInteract);
             }
             distance = ((FieldActorTargetTrack*)pActor->pTargetTrack)->distance;
-            angle = (s16)ratan2(targetPosZ - posZ, targetPosX - posX) - delta.vy - 0x800;
+            angle = (s16)ratan2(targetPosZ - posZ, targetPosX - posX) - angle - 0x800;
             pActor->move.vx += targetPosX + ((rsin(angle) * distance) << 4) - posX;
             pActor->move.vz += targetPosZ + ((rcos(angle) * distance) << 4) - posZ;
         }
