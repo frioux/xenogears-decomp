@@ -6,6 +6,7 @@
 #include "psyq/pc.h"
 #include "system/archive.h"
 #include "system/menu.h"
+#include "menu/main.h"
 
 // The 0x10-byte header of a file sector on the archive CD.
 typedef struct {
@@ -43,22 +44,8 @@ typedef struct {
 // Where those digits start in g_Menu->digits.
 #define MENU_SLOT_STAT_DIGIT_START (MENU_MAX_DIGITS - MENU_SLOT_STAT_DIGIT_COUNT)
 
-// The glyph-upload scratch block at 0x801EA8C0, whose base byte misc11 names: the
-// 0x20-byte CLUT a save chunk's icon is copied into at +0x4, and the two RECTs that
-// CLUT and the chunk's texture blocks are uploaded from at +0x24 and +0x2C. Declared
-// as incomplete arrays so each address stays a real value cc1 must materialise into a
-// register instead of folding the stores through lui $at.
-extern u8 g_MenuSlotIconClut[];
-extern RECT g_MenuSlotIconRect[];
-extern RECT g_MenuSlotIconClutRect[];
 extern s32 g_MenuCardSlotTotals[];
 extern MenuSectorHeader g_MenuEmptySectorHeader;
-extern char g_MenuPcDisc1ArchiveTablePath[];
-extern char g_MenuPcDisc1ArchiveHeaderPath[];
-extern char g_MenuPcDisc1ArchiveDebugTablePath[];
-extern char g_MenuPcDisc2ArchiveTablePath[];
-extern char g_MenuPcDisc2ArchiveHeaderPath[];
-extern char g_MenuPcDisc2ArchiveDebugTablePath[];
 
 extern u_char g_MenuCdStatus;
 /* The CD status byte read through a pointer stays a real value this way; as a
@@ -73,18 +60,14 @@ extern s32 ArchiveReadFileFromCdSector(s32 sector, void* pDestBuffer, s32 fileSi
 
 void MenuClearGlyphTexture(void);
 void MenuBuildGlyphTexture(s32 index);
-void MenuBuildSavePreview(s32 chunkIndex);
 void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s32 flags);
 extern void* GetStringEntry(void* pStringData, u32 index);
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 void MenuUploadStringTextures(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count);
-void MenuBuildSlotLabelPrims(void);
 void MenuBuildPlayTimePrims(MenuSaveSlot* pSave);
 void MenuDrawSlotSprite(u8 index, MenuSaveSlot* pSave);
 void MenuDrawSlotResourceSprites(u8 index, MenuSaveSlot* pSave);
-void MenuBuildSlotHpDigits(u8 index, MenuSaveSlot* pSave);
-void MenuBuildSlotMpDigits(u8 index, MenuSaveSlot* pSave);
 void MenuLoadSlotCharacterNameTexture(s32 index, MenuSaveSlot* pSave, s32 chunkIndex);
 void MenuInitializeIconQuads(void);
 
@@ -97,15 +80,6 @@ extern MenuTexturePos g_MenuSlotNameTextureY[];
 extern void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
 extern s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 context, s32 x, s32 y, s32 scale);
 extern void MenuMovePointerCursor(s32 slot, s32 doInit);
-
-extern s32 g_MenuSlotHpDigitX;
-extern s32 g_MenuSlotHpDigitY;
-extern s32 g_MenuSlotMaxHpDigitX;
-extern s32 g_MenuSlotMaxHpDigitY;
-extern s32 g_MenuSlotMpDigitX;
-extern s32 g_MenuSlotMpDigitY;
-extern s32 g_MenuSlotMaxMpDigitX;
-extern s32 g_MenuSlotMaxMpDigitY;
 
 // Draws a party slot's two three-digit stats.
 void MenuBuildSlotHpDigits(u8 index, MenuSaveSlot* pSave) {

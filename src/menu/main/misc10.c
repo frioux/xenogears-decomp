@@ -2,6 +2,7 @@
 
 #include "system/menu.h"
 #include "main/game.h"
+#include "menu/main.h"
 
 // Percentage at or above which a dressing-room row gets its stat-value bar drawn.
 #define MENU_STAT_PERCENT_BAR_MIN 50
@@ -35,12 +36,8 @@
 #define MENU_ACCESSORY_STAT_EVADE_PERCENT 0x200
 #define MENU_ACCESSORY_STAT_DEFENSE_FLAT 0x100
 
-
-extern u8 g_MenuCommandHeadingStringIds[];
-extern u8 g_MenuGearChoiceStringIdSets[];
 extern u8 g_GearPilotIds[];
 extern u8 g_MenuPanelRowXOffsets[];
-extern u32 g_MenuGearChoiceRowXOffsets[];
 extern u8 g_FieldPlayerWalkmeshMaterial;
 extern u8 g_MenuRowDigitTextureIds[];
 
@@ -61,12 +58,7 @@ void MenuRenderFrame(void);
 void MenuClearBytes(u8, u8*);
 void MenuLoadSubMenuChoiceStrings(u8);
 void MenuCreateShoulderButtonUi(u8, u8);
-void MenuRunEquipScreen(u8, u8, u8);
 void MenuShutdown(void);
-void MenuFreeAbilityPanel(u8);
-void MenuFreeItemPanel(void);
-void MenuFreeEquipList(void);
-void MenuFreeEquipMenu(void);
 void MenuClearSubMenuChoiceFlags(void);
 void MenuPlaySoundEffect(u8);
 s32 func_8002675C(MenuResourceDirectory*, u32, POLY_FT4*, s32, s32, s32, s32);
@@ -74,7 +66,6 @@ void SystemDecodeGlyphCodesN(u16*, u8*, int);
 s32 SystemRenderStringEntry(u8*, void*, s32, s32);
 void MenuSetStringPrimitives(MenuString*, s32, s32, s32);
 s32 MenuStepPartySlot(s32, u8, u8);
-void MenuInitializeCommandPanel(void);
 void MenuBuildDressingRoomRows(u8);
 void MenuSetRowQuadVertices(s32, void*, void*, void*, void*, u8, u8, u8);
 void MenuCreateWindow(u_char, u_char, u_char, u_char, u16, u_char, u_char, u32, u_char);
@@ -83,7 +74,6 @@ void MenuComputeCharacterStats(MenuDressingRoom*, u8);
 void MenuSetSubMenuChoiceStringVertices(void);
 void MenuTweenCharacterWindows(s32, s32);
 void MenuBuildEquipmentRows(u8, u8, u8, u8);
-void MenuRunAbilityScreen(u8, u8, u_short);
 void MenuRevealSubMenuChoicePrims(u8);
 void MenuStartOpenAnimation(void);
 void MenuResetSelectionCursorFlags(void);
@@ -282,13 +272,6 @@ void MenuBuildDressingRoomRowPrims(u8 slot, u8 mode, u8* pWorkspace, u32 value) 
     }
 }
 
-
-
-
-
-
-
-
 void MenuBuildDressingRoomRows(u8 slot) {
     RECT rect;
     u8 code[2];
@@ -374,10 +357,6 @@ void MenuBuildDressingRoomRows(u8 slot) {
     g_Menu->pManager->shouldRenderPanel[3] = 1;
 }
 
-
-
-
-
 u8 MenuRunCommandPanelLoop(u8 slot) {
     u8 active;
     u8 lastSlot;
@@ -414,7 +393,6 @@ u8 MenuRunCommandPanelLoop(u8 slot) {
     MenuFreeCommandPanel();
     return 1;
 }
-
 
 u8 MenuInitializeGearScreenBuffers(void) {
     u32 i;
@@ -583,16 +561,6 @@ u8 MenuRunGearScreen(void) {
     g_Menu->pManager->unk3 = 0;
     return 1;
 }
-
-
-
-
-
-
-
-
-
-
 
 void MenuInitializeCharacterScreenBuffers(void) {
     MenuLoadSubMenuChoiceStrings(1);
@@ -1165,7 +1133,6 @@ void MenuApplyGearFrame(MenuDressingRoom* pDressingRoom, u8 gearIndex) {
         pGear->hp = pGear->maxHp;
     }
 }
-
 
 void MenuApplyGearArmor(MenuDressingRoom* pDressingRoom, u8 gearIndex) {
     GameGear* pGear;

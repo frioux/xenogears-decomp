@@ -3,6 +3,7 @@
 #include "system/memory.h"
 #include "system/menu.h"
 #include "menu/gear_window.h"
+#include "menu/main.h"
 
 // gear hp/maxHp are 32-bit, so their window numbers have five digits
 #define MENU_GEAR_HP_DIGIT_COUNT 5
@@ -44,8 +45,6 @@ extern s32 g_MenuCharacterLevelDigitsY;
 extern s32 g_MenuCharacterUnk63DigitsX;
 extern s32 g_MenuCharacterUnk63DigitsY;
 extern u16 g_MenuCharacterPortraitX;
-extern u16 g_MenuGearWindowNameX;
-extern u16 g_MenuGearWindowNameY;
 extern u16 g_MenuCharacterPortraitY;
 extern s32 g_MenuNameTextureX[];
 extern u8 g_MenuNameTextureY[];
@@ -64,7 +63,6 @@ void MenuSetGearWindowMpDigits(u_char index, u_char isGear);
 void MenuSetGearWindowLevelDigits(u_char index, u_char isGear);
 void MenuSetGearWindowWideNumberPrims(u_char index, u_char isGear);
 void MenuSetGearWindowWideNumber2Prims(u_char index, u_char isGear);
-void MenuSetGearWindowWeightDigits(u_char index, u_char isGear);
 
 void MenuSetWindowScrollBar(u_char index, u_short x, u_short y, u_short width, u_short height) {
     MenuWindow* pWindow = g_Menu->windows[index];
@@ -598,10 +596,6 @@ void MenuSetGearWindowHpDigits(u_char index, u_char isGear) {
                                 GEAR_PRIMS->maxHpPrims[i * 2 + g_Menu->renderContext].y0);
     }
 }
-extern s32 g_MenuGearWindowMpX;
-extern s32 g_MenuGearWindowMpY;
-extern s32 g_MenuGearWindowMaxMpX;
-extern s32 g_MenuGearWindowMaxMpY;
 
 // The gear window's mp (character: two digits) or fuel (gear: four digits) numbers:
 // the same two digit-prim passes and quad pass as the stat numbers above.
@@ -732,8 +726,6 @@ extern s32 g_MenuGearWindowWideNumber3X;
 extern s32 g_MenuGearWindowWideNumber3Y;
 extern s32 g_MenuGearWindowWideNumber4X;
 extern s32 g_MenuGearWindowWideNumber4Y;
-extern s32 g_MenuGearWindowWeightX;
-extern s32 g_MenuGearWindowWeightY;
 // The gear window's two stat numbers (unk3C, unk40 of the character): each is
 // drawn as up to eight digits, then every prim it produced is grown to its glyph box.
 void MenuSetGearWindowWideNumberPrims(u_char index, u_char isGear) {

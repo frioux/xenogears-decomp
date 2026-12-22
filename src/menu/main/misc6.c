@@ -2,6 +2,7 @@
 
 #include "system/memory.h"
 #include "system/menu.h"
+#include "menu/main.h"
 
 // Pixels a window grows by per frame while its opening tween runs
 #define MENU_WINDOW_OPEN_STEP 0x20
@@ -44,14 +45,7 @@ void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s3
 
 extern u32 g_MenuMainSelectionResourceIds[];
 extern u32 g_MenuShoulderButtonArrowX[];
-// Entries 7 on of g_MenuCursorXPositions/YPositions, read as halfwords; indexing those arrays
-// instead grows MenuSetSubMenuChoiceStringVertices' stack frame by 0x30
-extern s16 g_MenuSubMenuCursorXPositions[][2];
-extern s16 g_MenuSubMenuCursorYPositions[][2];
-extern s16 g_MenuSubMenuChoiceLabelXOffsets[][2];
 extern u32 g_MenuShoulderButtonArrowY[];
-extern u32 g_MenuPointerCursorX[];
-extern u32 g_MenuPointerCursorY[];
 extern u32 g_MenuCursorXPositions[9]; // Cursor x positions
 extern s32 g_MenuCursorYPositions[9]; // Cursor y positions
 
@@ -59,9 +53,6 @@ void MenuInitializePolyFt4(POLY_FT4* pPoly);
 void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 extern s32 g_MenuNameTextureX[];
 extern u8 g_MenuNameTextureY[];
-extern u8 g_MenuGearNameTextureY[];
-extern s32 g_MenuPanelNameX[];
-extern s32 g_MenuGearNameTextureX[];
 extern u16 g_SystemPalette1;
 extern u16 g_SystemPalette2;
 
@@ -196,9 +187,6 @@ void MenuSetupPointerCursors(u_char mode) {
 void MenuHidePointerCursors(void) {
     g_Menu->pManager->shouldRenderCursors = 0;
 }
-extern u_char g_MenuSubMenuChoiceLabelStringIds[]; // String IDs of the menu strings
-extern u16 g_MenuSubMenuChoiceLabelX[];
-extern u16 g_MenuSubMenuChoiceLabelY[];
 
 void MenuUploadStringTextures(MenuString* pStringList, u_char* pStringIdList, s32 yOffset, s32 count);
 

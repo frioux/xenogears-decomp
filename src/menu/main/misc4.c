@@ -4,17 +4,14 @@
 #include "menu/gear_window.h"
 #include "menu/prim_buffer.h"
 #include "menu/stat_prims.h"
+#include "menu/main.h"
 
 extern u8 g_MenuOverlayIndex;
-extern u_char MenuLoadGameFromCard(void);
-extern u_char MenuSaveGameToCard(u_char saveOnce);
-extern u_char MenuCopyCardSaveFile(void);
 extern u_char MenuEraseCardSaveFile(void);
 extern void MenuSetupPointerCursors(s32 mode);
 extern void MenuHidePointerCursors(void);
 
 extern void MenuResetSlotSelection(void);
-extern u_char MenuReadCardSaves(void);
 extern s32 MenuIsSlotUsable(s32 filter);
 extern s32 MenuFindFirstValidSlot(s32 filter);
 extern u_char MenuLoadWindow2Text(u_char textId, u_char secondTextId, u_char waitForChoice);

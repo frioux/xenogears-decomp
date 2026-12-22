@@ -6,6 +6,7 @@
 #include "system/controller.h"
 #include "system/menu.h"
 #include "psyq/libsn.h"
+#include "menu/main.h"
 
 // Size of the selection menu's framebuffer rect; MenuRenderFrame copies it to the other
 // display buffer one MENU_SCREEN_HEIGHT further down in VRAM.
@@ -57,8 +58,6 @@ void MenuHidePointerCursors(void);
 s32 MenuCreateWindow2Strings(u8 stringIndex);
 s32 MenuFreeWindow2Strings(void);
 void MenuPauseCdDrive(void);
-s32 MenuLoadDiscArchive(s32 disc);
-void MenuInitializeCardState(void);
 void MenuBuildAvailableCharacters(void);
 void MenuResetRenderContext(void);
 void MenuResetAnimationCounters(void);

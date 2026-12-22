@@ -3,6 +3,7 @@
 #include "main/game.h"
 #include "system/archive.h"
 #include "system/memory.h"
+#include "menu/main.h"
 
 // Frames the load-game screen waits with no input before it asks for the second disc.
 #define MENU_DISC_CHANGE_IDLE_FRAMES 601
@@ -43,7 +44,6 @@ extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flag
 
 extern u8 g_MenuCardChangeDetectionEnabled;
 extern u8 g_MenuWindowTextBackPressed;
-extern u8 g_MenuSaveOnce;
 extern u8 g_MenuSaveSlotForceDiscOne;
 
 extern u8 g_ShopIndex;
@@ -54,13 +54,9 @@ void MenuTweenCharacterWindows(s32 isCreate, s32 isSubmenuOpening);
 void MenuStartCloseAnimation(void);
 void MenuFreeSubMenuPanels(u8 choiceBase);
 void MenuFreeShoulderButtonUi(void);
-s32 MenuRunAbilityMenu(u_char partySlot, u_char playOpenAnimation);
-int MenuRunEquipMenu(u8 partySlot, u8 playOpenAnimation);
 u8 MenuRunCharacterDressingRoomLoop(void);
 s32 MenuRunSubMenuChoiceLoop(s32 cancelFails, s32 saveOnce);
 s32 MenuRunSoundModeMenu(void);
-u8 MenuRunGearScreen(void);
-s32 MenuRunItemMenu(void);
 void func_8001B970(void);
 
 u_char MenuRunSelectedChoice(u_char choiceBase) {
@@ -776,7 +772,6 @@ typedef struct {
 extern int ArchiveDecodeAlignedSize(int entryIndex);
 extern void ArchiveCdDataSync(int arg0);
 extern void ResolveArchiveEntryPointers(u32*);
-extern void MenuSetGearRepairFuelCost(MenuDressingRoom* pDressingRoom, u8 gearId);
 
 // The gear id the character in party slot `slot` rides. Retail re-derives it at
 // every use in the gear-block loops below (it is spent across a

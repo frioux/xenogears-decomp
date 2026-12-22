@@ -6,6 +6,7 @@
 #include "system/graphics.h"
 #include "psyq/libcd.h"
 #include "main/game.h"
+#include "menu/main.h"
 
 #define MENU_STAT_BAR_WIDTH_MAX 6400 // width a stat value is scaled into, see the stat bar quads
 #define MENU_STAT_LABEL_SHADE 0x40 // grey the labels of every other stat row are shaded with
@@ -18,8 +19,6 @@
 #define MENU_STAT_DELTA_DIGIT_START (MENU_MAX_DIGITS - MENU_STAT_DELTA_DIGIT_COUNT)
 
 extern u8 g_MenuOverlayIndex; // Index of the menu overlay the menu was entered with
-extern u16 g_MenuSaveChoiceStringIds[]; // String IDs of the menu strings
-extern u16 g_MenuLoadChoiceStringIds[]; // String IDs of the menu strings
 extern u16 g_MenuItemRowStringIds[]; // String IDs of the menu strings
 extern s32 g_MenuCardSlotTotals[];
 extern s32 g_MenuStatBarValue;
@@ -29,18 +28,11 @@ extern s32 g_MenuStatBarValueWidth;
 extern s32 g_MenuStatBarDeltaWidth;
 extern u8 g_MenuStatBarDeltaColorMode;
 extern u8 g_MenuStatBarDeltaSignTexId;
-extern s32 g_MenuStatBarX; // X offset of the stat bar value quads
-extern s32 g_MenuStatBarY; // Y offset of the stat bar value quad rows
-extern s32 g_MenuStatDigitsX; // X offset of the stat bar value digits
-extern s32 g_MenuStatDigitsY; // Y offset of the stat bar value digits
 extern CdlCB g_MenuSavedCdSyncCallback;
 extern CdlCB g_MenuSavedCdReadyCallback;
 extern CdlCB g_MenuSavedCdReadCallback;
 extern u8 g_MenuSoundModeStringIds[];
-extern u8 g_MenuGearNameTextureY[];
-extern u16 g_MenuEquipmentRowY[][2]; // Y offset of each equipment row of the equipment panel
 extern s32 g_MenuNameTextureX[];
-extern s32 g_MenuGearNameTextureX[]; // name-strip texture X of the equipment rows
 extern u8 g_MenuSubMenuRowXOffsets[];
 extern s32 g_MenuShoulderButtonIconTexIds[]; // String IDs of the menu scroll bar textures
 extern s32 g_MenuStatRowLabelOffsetX[]; // X offset of each stat row of the stat table
@@ -76,7 +68,6 @@ void MenuFreeScrollHandle(void);
 void MenuFreeWindow(s32 index);
 void MenuLoadResourceSet(s32 index);
 void MenuSetStatRowLabelQuads(s32 x, s32 y, u_char statGroup);
-void MenuDrawStatBars(u_char partySlot, s32 x, s32 y, u_char showDelta, u_char statGroup);
 void MenuLoadStringsFromIds(s32 count, void* pStrings, void* pStringIds, void* pFlags);
 void MenuSetRowQuadVertices(s32 count, void* pRows, void* pStringIds, void* pXOffsets, void* pFlags, u8 row, u8 col, u8 mode);
 void MenuRevealSubMenuChoicePrims(s32 arg0);
@@ -90,7 +81,6 @@ void MenuFreePrimBuffer(void);
 void Vsync(s32 mode);
 void MenuCloseCardEvents(void);
 void MenuRenderFrame(void);
-u_char MenuReadCardSaves(void);
 void MenuCreateWindow2Strings(s32 stringIndex);
 void MenuFreeWindow2Strings(void);
 void MenuSetPrimShadingMode(POLY_FT4* pPoly, u_char mode);

@@ -2,6 +2,7 @@
 #include "system/menu.h"
 #include "menu/save_slot.h"
 #include "menu/prim_buffer.h"
+#include "menu/main.h"
 
 extern u8 g_GearPilotIds[];
 extern u8 MenuGetGearWeightClassExcess(u8 gearId);
@@ -556,7 +557,6 @@ void MenuCreateCellPrimBlocks(void) {
         MenuInitializeCellLinePrims(i);
     }
 }
-extern u16 g_MenuGlyphSjisTable[]; // Shift-JIS code of each single-byte character from 0x20 up
 extern u8 g_MenuGlyphIsDoubleByte;
 
 void MenuFreeCellPrimBlocks(void) {
@@ -597,9 +597,6 @@ void MenuInitializeGlyphQuadPrims(void) {
         }
     }
 }
-
-extern u16 g_MenuSlotHighlightX[];
-extern u16 g_MenuSlotHighlightY[];
 
 void MenuInitializeSlotHighlightPrims(void) {
     u16* pX;

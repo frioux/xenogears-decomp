@@ -1,6 +1,7 @@
 #include "common.h"
 
 #include "system/menu.h"
+#include "menu/main.h"
 
 extern void MenuRenderTransformedQuads(s32 count, SVECTOR* pVertices, POLY_FT4* pPolys, u_char renderContext);
 extern void MenuAddCharacterPrims(MenuCharacter* pCharacter, s32 flag);
@@ -8,34 +9,17 @@ extern void MenuRenderString(u_char length, void* pPolys, u_char renderContext);
 extern void MenuRenderQuad(SVECTOR* pVertices, POLY_FT4* pPolys, s32 polyIndex, s32 otIndex);
 extern void MenuRenderWindow(s32 menuIndex, u_char hasScrollBar);
 
-extern void MenuAddSubMenuPrims(void);
-extern void MenuAddCardScreenPrims(void);
-extern void MenuAddSavePreviewPrims(void);
 extern void MenuRenderWindows(void);
-extern void MenuAddTitleStringPrims(void);
 extern void MenuDelayLoop8(void);
 extern void MenuAddSubMenuStringPrims(void);
 extern void MenuDelayLoop6(void);
-extern void MenuAddItemRowStringPrims(void);
-extern void MenuAddCharacterRowStringPrims(void);
-extern void MenuAddCommandHeadingPrim(void);
-extern void MenuAddModalStringPrims(void);
-extern void MenuAddGearChoicePrims(void);
-extern void MenuAddSoundModePrims(void);
 extern void MenuAddSpriteGroupPrims(void);
 extern void MenuRenderSelectionCursor(void);
 extern void MenuRenderPointerCursors(void);
 extern void MenuAddSelectionMenuPrims(void);
 extern void MenuUpdateWindowAnimations(void);
 extern void MenuAddCharacterWindowPrims(void);
-extern void MenuAddGearWindowPrims(void);
-extern void MenuAddStatTablePrims(void);
-extern void MenuAddEquipmentPanelPrims(void);
 extern void MenuAddGoldAndPlayTimePrims(void);
-extern void MenuAddItemPanelPrims(void);
-extern void MenuAddAbilityPanelPrims(void);
-extern void MenuAddEquipListPrims(void);
-extern void MenuAddCommandPanelPrims(void);
 
 void MenuRenderWindow(s32 menuIndex, u_char hasScrollBar) {
     MenuWindow* pWindow;

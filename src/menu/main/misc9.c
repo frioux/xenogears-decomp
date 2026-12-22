@@ -4,6 +4,7 @@
 #include "psyq/libapi.h"
 #include "system/memory.h"
 #include "system/menu.h"
+#include "menu/main.h"
 
 // One page of the inventory window: 8 row panels of MENU_INVENTORY_ROW_ITEM_COUNT items each.
 #define MENU_INVENTORY_ROW_ITEM_COUNT 2
@@ -50,9 +51,6 @@ extern u8 g_MenuRowDigitTextureIds[]; // u8 [13][5] texture ids; the per-charact
 // One 16-bit column mask per character: column i of a character is drawn in the
 // ink colour unless its bit is clear.
 extern u16 g_MenuColumnShadeMasks[];
-extern u16 g_MenuAbilityListWindowWidth[][2];
-extern u16 g_MenuAbilityTotalWindowX[][2];
-extern u16 g_MenuAbilityTotalWindowWidth[][2];
 extern u8 g_ShopIndex;
 extern u16 g_MenuEquipmentSlotRowY[][2];
 // The value rows of the two quad groups of the ability panel, one 0x38-byte array per
@@ -72,17 +70,12 @@ typedef struct {
     /* 0x26 */ u8 unk26[0x2];
 } MenuEquipmentSlotRecord; // Size: 0x28
 
-void MenuBuildAbilityList(u_char partySlot, u_char panelKind);
-void MenuBuildAbilityDescription(u_char partySlot, s32 column, u_char panelKind);
-void MenuRunAbilityUseLoop(u_char partySlot, s32 column, u_char panelKind);
-void MenuInitializeItemPanel(void);
 void MenuCreateScrollHandle(s32 x, s32 y, s32 height);
 void MenuBuildArrowCursorPrim(s32 position, s32 topRow, u_char layout, u_char cursorIndex);
 void MenuFreeArrowCursor(u_char index);
 void MenuStartOpenAnimation(void);
 void MenuTweenCharacterWindows(s32 isCreate, s32 isSubmenuOpening);
 void MenuSwapInventoryItems(s32 index0, s32 index1);
-u_char MenuRunItemUseLoop(s32 topRow, s32 column);
 void MenuRenderFrame(void);
 void MenuHidePointerCursors(void);
 void MenuFreeWindow(s32 index);
@@ -102,11 +95,9 @@ void MenuSetWindowBorderShading(s32 mode, u_char index);
 u16 MenuAndBitMaskLsbFirst(u32 mask, u8 index);
 void MenuPlaySoundEffect(u_char soundEffectId);
 s32 MenuStepPartySlot(s32 slot, u_char direction, u_char gearScreen);
-void MenuBuildItemRows(s32 topRow);
 void MenuBuildItemPrims(s32 column, s32 topRow);
 void MenuSetAllPrimsShadingMode(s32 shadingMode);
 void MenuBuildPartyCharacterPrims(s32 panelKind);
-s32 MenuUseItemOnCharacter(MenuDressingRoom* pDressingRoom, u8 characterId, u8 itemId);
 void MenuSetStringPrimitives(MenuString* pStringList, s32 index, s32 yOffset, s32 flags);
 extern void* GetStringEntry(void* pStringData, u32 index);
 extern s32 SystemRenderStringEntry(u8* pSrc, void* pDst, s32 len, s32 mode);
@@ -119,7 +110,6 @@ void MenuSetStringTexturePrims(MenuString* pString, u_char index, u_char isGear,
 void MenuSetQuadVertices(SVECTOR* pVertices, u16 x, u16 y, u16 width, u16 height);
 void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_char v, s32 width, s32 height);
 void MenuBuildEquipmentRows(u8 partySlot, u8 layout, u8 fromPanel, u8 isGear);
-int MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_char isExtraGroup, u_char isGear);
 extern u8* GetWeaponName(s32 itemId);
 extern u8* GetAccessoryName(s32 itemId);
 extern u8* GetGearWeaponName(s32 itemId);
@@ -244,17 +234,6 @@ u8 MenuRunItemUseLoop(s32 topRow, s32 column) {
     MenuFreeWindow(2);
     return result;
 }
-
-
-
-
-
-
-
-
-
-
-
 
 void MenuSwapInventoryItems(s32 index0, s32 index1) {
     u_char tmp;
@@ -426,16 +405,6 @@ s32 MenuRunItemMenu(void) {
     MenuClearBytes(8, g_Menu->pManager->shouldRenderItemRowStrings);
     return 1;
 }
-
-
-
-
-
-
-
-
-
-
 
 void MenuCreateAbilityPanel(u_char panelKind) {
     s32 kind;
@@ -1059,21 +1028,6 @@ void MenuRunAbilityScreen(u_char partySlot, u_char playOpenAnimation, u_short pa
     MenuFreeArrowCursor(0);
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 s32 MenuRunAbilityMenu(u_char partySlot, u_char playOpenAnimation) {
     MenuRunAbilityScreen(partySlot, playOpenAnimation, 0);
     return 1;
@@ -1357,16 +1311,6 @@ s32 MenuBuildEquipCandidateRows(u_char partySlot, s32 topRow, s32 equipSlot, u_c
     }
     return count;
 }
-
-
-
-
-
-
-
-
-
-
 
 // Moves the item the equipment panel has selected into (or out of) the
 // inventory. isExtraGroup selects a weapon slot group (the extra weapon slots) and equipSlot

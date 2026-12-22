@@ -2,6 +2,7 @@
 
 #include "system/menu.h"
 #include "psyq/libapi.h"
+#include "menu/main.h"
 
 // The arrays pCardData indexes as card * MENU_CARD_RECORD_COUNT + record hold 16 records
 // per card, so a flat record index divides by it to get the card it is on.
@@ -21,17 +22,11 @@ extern int MenuSaveSlotReadGameState(u32*, void*);
 extern int MenuCreateWindow2Strings(u_char);
 extern u_char MenuWaitWindowInputOrCardChange(u_char);
 extern int MenuFreeWindow2Strings(void);
-extern void MenuDecodeGameStateStrings(void);
 extern int MenuEnumerateCardSaveFiles(u_char);
 extern void MenuRenderFrame(void);
 extern u_char MenuLoadWindow2Text(u_char, u_char, u_char);
 extern void SystemDecodeGlyphCodesN(u16* pInput, u8* pOutput, int count);
 extern s32 g_MenuCardSlotTotals[];
-extern void MenuMoveSlotCursorRight(s32 filter, s32 slot);
-extern void MenuMoveSlotCursorLeft(s32 filter, s32 slot);
-extern void MenuMoveSlotCursorDown(s32 filter, s32 slot);
-extern void MenuMoveSlotCursorUp(s32 filter, s32 slot);
-extern void MenuUpdateSavePreview(s32 chunkIndex, u_char drawSlots);
 
 // The memory card directory prefix a slot's filename is appended to: g_MenuCardPathPrefix0
 // reads "bu00:", g_MenuCardPathPrefix1 "bu10:".
@@ -81,11 +76,6 @@ int MenuEnumerateCardSaveFiles(u_char card) {
     }
     return count;
 }
-
-
-
-
-
 
 void MenuRunCardSlotOperations(void) {
     switch (g_Menu->pCardData->cardPollMode) {
@@ -198,10 +188,7 @@ void MenuMarkSlotsWithGameSave(int card) {
 }
 
 extern void MenuOpenCardEvents(void);
-extern void MenuLoadSlotIcon(s32 index);
 extern void Vsync(s32 count);
-extern u8 g_MenuCardTempFileName[];
-extern u8 g_MenuCardEventsOpen;
 extern u8 g_MenuCardCheckInterval;
 extern u16 g_MenuCellPrimXs[];
 extern u16 g_MenuCellPrimYs[];
@@ -357,9 +344,6 @@ u_char MenuReadCardSaves(void) {
     return waited;
 }
 #endif
-
-
-
 
 s32 MenuIsSlotUsable(s32 filter) {
     MenuCardData* pMenu = g_Menu->pCardData;
@@ -535,19 +519,6 @@ void MenuMoveSlotCursorRight(s32 filter, s32 slot) {
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
 void MenuMoveSlotCursorLeft(s32 filter, s32 slot) {
     MenuCardData* pMenu;
     s32 i;
@@ -664,26 +635,6 @@ void MenuMoveSlotCursorDown(s32 filter, s32 slot) {
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // Moves the card-slot cursor up one slot. Case 0 indexes through the table inline:
 // a `j` local there rotates the case 1 registers.
 void MenuMoveSlotCursorUp(s32 filter, s32 slot) {
@@ -725,22 +676,6 @@ void MenuMoveSlotCursorUp(s32 filter, s32 slot) {
         break;
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 s32 MenuHandleCardSlotInput(s32 filter) {
     s32 result;
@@ -1132,18 +1067,6 @@ u_char MenuLoadGameFromCard(void) {
     return result;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
 u_char MenuWaitForCardStatusChange(u_char card) {
     MenuCardData* pMenu;
     u8 prev[2];
@@ -1311,16 +1234,6 @@ void MenuBuildSaveData(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
     MenuSaveSlotWriteGameState(pSlot);
     MenuDecodeGameStateStrings();
 }
-
-
-
-
-
-
-
-
-
-
 
 // The card submenu's save routine: writes the game under a temp name, then renames
 // it over the slot's file. The reopen and rename retry loops must not erase inside
@@ -1961,5 +1874,4 @@ u_char MenuCopyCardSaveFile(void) {
     g_Menu->unk334 = 1;
     return result;
 }
-
 
