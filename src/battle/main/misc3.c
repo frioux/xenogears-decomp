@@ -2,6 +2,7 @@
 #include "psyq/libgpu.h"
 #include "battle/battle_work.h"
 #include "battle/actor.h"
+#include "battle/state.h"
 
 // Size of the pool BattleAllocPacketPrimitives hands out (g_BattleGraphicsWork's
 // pPacketPrims): the 0x50-byte POLY_FT4 pairs BattleInitPacketPrimitives fills,
@@ -69,19 +70,6 @@ typedef struct {
     /* 0x02 */ u8 unk2[6];
 } BattleCommandTile; // Size: 0x8
 
-// One 0x48-byte row of the command record table at g_BattleCommandRecords, as the
-// queueing tail of this unit writes it: the actor slot at +0xD, the word the
-// command carries at +0x24 and the command byte at +0x31.
-typedef struct {
-    /* 0x00 */ u8 unk0[0xD];
-    /* 0x0D */ u8 actorSlot;
-    /* 0x0E */ u8 unkE[0x16];
-    /* 0x24 */ u16 param;
-    /* 0x26 */ u8 unk26[0xB];
-    /* 0x31 */ u8 command;
-    /* 0x32 */ u8 unk32[0x16];
-} BattleCommandRecord; // Size: 0x48
-
 // One row of a battle sub-image: 198 halfwords of texels, uploaded as a 198x1
 // RECT because StoreImage takes its size from the rect.
 #define BATTLE_SUB_IMAGE_ROW_HALFWORDS 198
@@ -125,7 +113,6 @@ extern u8 *g_BattleSpriteArchive;
 extern BattleGraphicsWork *g_BattleGraphicsWork;
 extern u8 *g_BattleCommandQueue;
 extern BattleWork *g_BattleDisplayState;
-extern BattleCommandRecord g_BattleCommandRecords[];
 extern BattleCommandTile g_BattleCommandTiles[];
 extern s32 g_SystemSemiTransMode;
 extern u8 g_BattleSlotEnabledFlags[];

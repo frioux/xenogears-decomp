@@ -2,6 +2,7 @@
 #include "battle/battle_work.h"
 #include "main/game.h"
 #include "psyq/libgpu.h"
+#include "battle/state.h"
 
 // One slot's command row (g_BattleCommandQueue + slot * 0x40): the 16 status
 // words a slot's commands fill in, and the slot it is linked to.
@@ -64,7 +65,6 @@ typedef struct {
     /* 0x2 */ u8 unk2[0x46];
 } BattleCommandMaskRecord; // Size: 0x48
 extern BattleCommandMaskRecord g_BattleCommandSlotMasks[];
-extern BattleCommandMaskRecord g_BattleCommandRecords[];
 extern void BattleClearFlagC6(void);
 extern void BattleClearSlotFlagsIfChar4(u8 arg0, u8 arg1);
 extern u16 D_800D2C0C[];
@@ -606,7 +606,7 @@ void func_80080C94(u8 arg0) {
             g_BattleCommandCodes[SLOT_MENU->count * 0x48] = arg0;
             g_BattleCommandSlotIds[SLOT_MENU->count * 0x48] = 0xFD;
             g_BattleCommandSlotMasks[SLOT_MENU->count].mask = 0;
-            g_BattleCommandRecords[SLOT_MENU->count].mask =
+            g_BattleCommandRecords[SLOT_MENU->count].slotMask =
                 BattleSlotBitMask(SLOT_MENU->slot[arg0].targetSlot);
             SLOT_MENU->count++;
         }

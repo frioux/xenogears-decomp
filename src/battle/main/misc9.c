@@ -1,5 +1,6 @@
 #include "common.h"
 #include "battle/actor.h"
+#include "battle/state.h"
 
 // One slot of the per-slot operator register block at g_BattleSlotRegs (stride 0x40):
 // the same arguments in 32-, 16- and 8-bit form. g_BattleSlotRows, g_BattleSlotWordRegs and
@@ -22,20 +23,6 @@ typedef struct {
 // per non-party actor slot, which is what the loops that start at MAX_PARTY_MEMBERS walk.
 #define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS)
 
-// One of the 0x1C-byte per-slot tag records at g_BattleSlotRecords: tag at +0, the slot's
-// character at +2, flag byte at +3 (the byte BattleSetSlotRecordByteAndRelease writes), the
-// slot's position at +0xA (g_BattleSlotPositions is this +0xA, as in src/battle/main/misc8.c).
-typedef struct {
-    /* 0x0 */ u8 tag;
-    /* 0x1 */ u8 unk1;
-    /* 0x2 */ u8 charId; // BATTLE_SLOT_CHARACTER_NONE (0x7F) when no character holds the slot
-    /* 0x3 */ u8 flags;
-    /* 0x4 */ u8 unk4[6];
-    /* 0xA */ u16 x;
-    /* 0xC */ u16 y;
-    /* 0xE */ u8 unkE[0xE];
-} BattleSlotRecord; // Size: 0x1C
-
 // Per-slot "can be picked" flag these loops gate on, one 8-byte record per
 // battle slot; D_800D32B1 is the record the slot table is walked down from.
 typedef struct {
@@ -44,7 +31,6 @@ typedef struct {
 } BattleSlotFlag; // Size: 0x8
 
 extern BattleOpRegs g_BattleSlotRegs[];
-extern BattleSlotRecord g_BattleSlotRecords[];
 extern BattleSlotFlag g_BattleSlotFlags[];
 extern u32 D_800D2C60[];
 extern u8 g_BattleRowStatValues[];

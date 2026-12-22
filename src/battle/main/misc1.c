@@ -2,6 +2,7 @@
 #include "psyq/libgpu.h"
 #include "battle/actor.h"
 #include "battle/battle_work.h"
+#include "battle/state.h"
 
 typedef struct {
     /* 0x0 */ u8 unk0;
@@ -60,14 +61,6 @@ typedef struct {
     /* 0x2EB */ u8 charRedrawFlags[3]; // per party slot: copied into BattleWork.slotMarks
 } BattleCommandQueueState; // Size: 0x2F8
 
-// One 0x48-byte row of the command record table at g_BattleCommandRecords
-// (0x800C4000), as in misc13.c's view of it.
-typedef struct {
-    /* 0x00 */ u8 unk00[0x31];
-    /* 0x31 */ u8 command; // BATTLE_COMMAND_NONE when the row holds no command
-    /* 0x32 */ u8 unk32[0x16];
-} BattleCommandRecord; // Size: 0x48
-
 extern u8 g_BattleOverlayEnabled;
 extern u8 g_BattleExitState;
 // The same byte again as an array: its decay is a real address value, so cc1 keeps
@@ -77,7 +70,6 @@ extern s32 *g_BattleAudioManager;
 extern BattleCommandQueueState *g_BattleCommandQueue;
 extern BattleWork *g_BattleDisplayState;
 extern u8 g_BattleTextSlotVisible[];
-extern BattleCommandRecord g_BattleCommandRecords[];
 extern s32 g_BattleOverlayHeapBlock1;
 extern s32 g_BattleOverlayHeapBlock2;
 extern s32 *g_DebuggerState;
@@ -228,7 +220,6 @@ extern u8 g_BattleLastMenuEvent;
 extern u8 g_BattleSoundEnabled;
 extern u8 g_BattleDisplayMode;
 extern s32 *g_BattleSlotParamTable;
-extern s32 *g_BattleStateWork;
 extern u8 g_BattleResumeAudioFadePending;
 extern u8 g_DebugPageIndex;
 extern u8 D_800C3D44;
@@ -395,7 +386,7 @@ void BattleRunScene(void) {
         g_BattleAudioManager = SoundCreateAndPlayAudioManager(g_SoundBankLoadBuffer, 0x7F, 0);
     }
     g_BattleSlotParamTable = g_SystemStreamedFileData;
-    g_BattleStateWork = g_SystemStreamedFileData;
+    g_BattleStateWork.pStreamedData = (s32 *)g_SystemStreamedFileData;
     func_80077990();
     animFlags = g_BattleStateFlags;
     g_BattleCountdownsEnabled = 1;

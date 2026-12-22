@@ -1,5 +1,6 @@
 #include "common.h"
 #include "main/game.h"
+#include "battle/state.h"
 
 // The sound the battle menu plays when it refuses an input; battle/main/misc12 holds the same
 // define for the units that do not include include/battle/actor.h either.
@@ -126,16 +127,6 @@ typedef struct {
 extern BattleCommandEntry g_BattleCommandEntries[];
 extern u8 g_BattleCommandGridAltUses[];
 extern u8 g_BattleCommandGridAltIds[];
-// One 0x48-byte row of the command record table g_BattleCommandRecords: the slot mask the
-// queued command covers at +0. src/battle/main/misc13 declares the rest of the same record
-// (the actor slot at +0xD, the argument word at +0x24 and the command byte at +0x31, which
-// this unit reaches through g_BattleCommandCodes / g_BattleCommandSlotIds).
-typedef struct {
-    /* 0x00 */ u16 slotMask;
-    /* 0x02 */ u8 unk2[0x46];
-} BattleCommandRecord; // Size: 0x48
-
-extern BattleCommandRecord g_BattleCommandRecords[];
 extern u8 BattleRunTargetSlotSelection(u16 arg0, u8 arg1, s32 arg2);
 extern s32 BattleIsCharacterInParty(s32 arg0);
 extern s32 BattleMaskHasStatusBit(s32 mask, u8 idx);

@@ -35,7 +35,7 @@ typedef struct {
     /* 0x0C */ u16 z;
     /* 0x0E */ u16 y;
     /* 0x10 */ u8 unk10[0xC];
-} BattleActorSlot; // Size: 0x1C
+} BattleSlotPlace; // Size: 0x1C
 
 // One queued command (g_BattleCommandRows): what it does to each slot and how it plays.
 typedef struct {
@@ -78,12 +78,10 @@ typedef struct {
 } BattleCommandRecord; // Size: 0x48
 
 // The slot entries (BattleTableEntry, include/battle/actor.h) seen from +0x4C, where the
-// symbol g_BattleSlotEntriesBase starts them: the hp/mp pairs, the active effect words
-// (each followed by the accessory-granted copy of the same bits), and the scaled hp, fuel
-// and first effect word of the entry's state block.
+// symbol g_BattleSlotEntriesBase starts them.
 typedef struct {
     /* 0x0 */ u16 active;
-    /* 0x2 */ u16 accessory;
+    /* 0x2 */ u16 accessory; // the same bits as granted by a worn accessory
 } BattleSlotEffectFlags; // Size: 0x4
 
 typedef struct {
@@ -91,9 +89,17 @@ typedef struct {
     /* 0x002 */ u16 maxHp;
     /* 0x004 */ u16 mp;
     /* 0x006 */ u16 maxMp;
-    /* 0x008 */ u8 unk8[0x28];
+    /* 0x008 */ u8 unk8[2];
+    /* 0x00A */ u8 tag;              // BattleTableEntry.characterId
+    /* 0x00B */ u8 unkB[0x23];
+    /* 0x02E */ u16 conditionFlags; // g_BattleSlotStatusRows is this word's own base
     /* 0x030 */ BattleSlotEffectFlags activeEffects[5];
-    /* 0x044 */ u8 unk44[0x12C];
+    /* 0x044 */ u8 unk44[0x10];
+    /* 0x054 */ u8 gearId;          // the gear the slot's character has equipped
+    /* 0x055 */ u8 unk55[0x63];
+    /* 0x0B8 */ u32 scaledHp;       // the state block's hp
+    /* 0x0BC */ u32 scaledMaxHp;
+    /* 0x0C0 */ u8 unkC0[0xB0];
 } BattleSlotStatEntry; // Size: 0x170
 
 typedef struct {
@@ -110,7 +116,7 @@ typedef struct {
 
 typedef struct {
     /* 0x0000 */ s32 *pStreamedData; // the streamed battle file (battle/main/misc1)
-    /* 0x0004 */ BattleActorSlot slots[BATTLE_ACTOR_SLOT_COUNT];
+    /* 0x0004 */ BattleSlotPlace slots[BATTLE_ACTOR_SLOT_COUNT];
     /* 0x0138 */ BattleQueuedCommand commands[BATTLE_COMMAND_RECORD_COUNT];
     /* 0x0A38 */ u16 deadSlotMask; // g_BattleSlotFlag8000Mask
     /* 0x0A3A */ u8 unkA3A[2];
@@ -143,7 +149,7 @@ typedef struct {
 } BattleStateWork;
 
 extern BattleStateWork g_BattleStateWork;
-extern BattleActorSlot g_BattleSlotRecords[];
+extern BattleSlotPlace g_BattleSlotRecords[];
 extern BattleCommandRecord g_BattleCommandRecords[];
 
 #endif
