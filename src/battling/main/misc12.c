@@ -5,109 +5,11 @@
 #include "psyq/libgte.h"
 #include "system/controller.h"
 #include "battling/vblank.h"
+#include "battling/model.h"
 
 // The screen size BattleSetScaleMatrix scales a requested size from.
 #define BATTLE_SCREEN_BASE_WIDTH 320
 #define BATTLE_SCREEN_BASE_HEIGHT 240
-
-// Node of a singly linked list hung off a 0x98+ byte owner.
-typedef struct BattleListNode {
-    /* 0x00 */ u8 unk0[0x8C];
-    /* 0x8C */ struct BattleListNode* pParent;
-    /* 0x90 */ struct BattleListNode* pNextSibling;
-    /* 0x94 */ struct BattleListNode* pFirstChild;
-} BattleListNode;
-
-// Record pData in BattleMisc12Owner points at: the matrix BattleBuildScaledMatrixFromVectors fills.
-typedef struct {
-    /* 0x00 */ u8 unk0[0xC];
-    /* 0x0C */ MATRIX matrix;
-} BattleMisc12Data; // Size: 0x2C (only +0xC is reached)
-
-// Owner struct whose field 4 holds the pointer to that record.
-typedef struct {
-    /* 0x0 */ u32 unk0;
-    /* 0x4 */ BattleMisc12Data* pCameraNode;
-} BattleMisc12Owner; // Size: 0x8
-
-// 0x10-byte GPU tile packet: tag word (with its length byte), the primitive
-// code word, then the position and size halfwords.
-typedef struct {
-    /* 0x0 */ u8 tag[3];
-    /* 0x3 */ u8 len;
-    /* 0x4 */ u32 code;
-    /* 0x8 */ u16 x;
-    /* 0xA */ u16 y;
-    /* 0xC */ u16 w;
-    /* 0xE */ u16 h;
-} BattleTilePacket; // Size: 0x10
-
-// Slot table entry, 0xF8 bytes, indexed by slot number: the draw environment
-// BattleInitDrawEnvs fills with SetDefDrawEnv, the display environment
-// BattleConfigureScreenDisplays fills with SetDefDispEnv (a copy of it goes to PutDispEnv), and
-// the one-word root ordering table g_BattleRootOrderingTable points at. At +0x74
-// it carries the semi-transparent 16x16 sprite prim BattleInitSlotDrawEntry
-// initialises: tag with length 3 and code 0x7D (what setSprt16 does, plus the
-// semi-transparency bit), x0/y0, then the u0/v0 halfword and the clut. The same
-// prim is BattleTexBlock g_BattleTexturePrim in src/battling/main/misc1.c, which names
-// the colour bytes r0/g0/b0.
-typedef struct {
-    /* 0x00 */ DRAWENV drawEnv;
-    /* 0x5C */ DISPENV dispEnv;
-    /* 0x70 */ u_long ot;
-    /* 0x74 */ u8 tagAddr[3];
-    /* 0x77 */ u8 len;
-    /* 0x78 */ u8 r0;
-    /* 0x79 */ u8 g0;
-    /* 0x7A */ u8 b0;
-    /* 0x7B */ u8 code;
-    /* 0x7C */ u16 x0;
-    /* 0x7E */ u16 y0;
-    /* 0x80 */ u16 uv;
-    /* 0x82 */ u16 clut;
-    /* 0x84 */ u8 pad84[0x4C];
-    /* 0xD0 */ DR_AREA drawArea;         // draw area, from drawEnv.clip
-    /* 0xDC */ DR_OFFSET drawOffset;     // draw offset, from drawEnv.ofs
-    /* 0xE8 */ BattleTilePacket tile;  // the tile BattleConfigureScreenDisplays sets to the screen size
-} BattleEntry; // Size: 0xF8
-
-// Record set up by BattleSetOrderingTableViewport: a drawing-area and a drawing-offset draw
-// mode per draw buffer (0/1), plus a tile per buffer. The head is the record
-// src/battling/main/misc14.c declares as Misc14DisplayWork (and misc13.c as
-// Misc13Buffer): the double-buffered ordering table, prim area and their length.
-typedef struct {
-    /* 0x00 */ s32 unk0;
-    /* 0x04 */ u_long* pOt[2];     // ordering table, one per draw buffer
-    /* 0x0C */ u_long* pOtLast[2];   // prim area, one per draw buffer
-    /* 0x14 */ s16 count;          // ordering table length in words
-    /* 0x16 */ u8 flags;
-    /* 0x17 */ u8 depthShift;
-    /* 0x18 */ DR_AREA drawArea0;
-    /* 0x24 */ DR_AREA drawArea1;
-    /* 0x30 */ DR_OFFSET drawOffset0;
-    /* 0x3C */ DR_OFFSET drawOffset1;
-    /* 0x48 */ BattleTilePacket tile0;
-    /* 0x58 */ BattleTilePacket tile1;
-} BattleOrderingTablePair; // Size: 0x68
-
-// The 0x9C-byte object BattleCreateObject allocates and BattleResetObject clears;
-// src/battling/main/misc14.c declares the same record, and the
-// links at 0x8C are the ones BattleAppendListEntry walks.
-typedef struct {
-    /* 0x00 */ u32 state;
-    /* 0x04 */ void* pData;
-    /* 0x08 */ void (*pUpdate)(void);
-    /* 0x0C */ MATRIX localMatrix;
-    /* 0x2C */ SVECTOR sourcePos;
-    /* 0x34 */ VECTOR position;
-    /* 0x44 */ SVECTOR rotation;
-    /* 0x4C */ MATRIX rotMatrix;
-    /* 0x6C */ MATRIX matrix;
-    /* 0x8C */ BattleListNode* pParent;
-    /* 0x90 */ BattleListNode* pNextSibling;
-    /* 0x94 */ BattleListNode* pFirstChild;
-    /* 0x98 */ u32 unk98;
-} BattleModelNode; // Size: 0x9C
 
 extern MATRIX g_BattleBaseMatrix;
 extern MATRIX g_BattleScaleMatrix;
@@ -119,7 +21,6 @@ extern s16 g_BattleScreenHeight;
 extern s32 g_BattleHeapDumpScroll;
 extern s32 g_BattleGpuTime;
 extern s32 Vsync(s32 mode);
-extern BattleEntry g_BattleDrawBuffers[];
 
 extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flags);
 
@@ -163,13 +64,13 @@ void BattleDebugScrollHeapDump(void) {
 }
 
 void BattleInitSlotDrawEntry(s32 slot) {
-    BattleEntry* pEntry;
+    BattleDrawBuffer* pBuffer;
 
-    pEntry = &g_BattleDrawBuffers[slot];
-    pEntry->len = 3;
-    pEntry->code = 0x7D;
-    pEntry->uv = 0x3000;
-    pEntry->clut = GetClut(0x3F0, 0xC0);
+    pBuffer = &g_BattleDrawBuffers[slot];
+    setlen(&pBuffer->sprite, 3);
+    pBuffer->sprite.code = 0x7D;
+    *(u16*)&pBuffer->sprite.u0 = 0x3000;
+    pBuffer->sprite.clut = GetClut(0x3F0, 0xC0);
 }
 
 // The entry points BattleRunMainLoop can start its task at, indexed by g_BattlingMainTaskIndex. The only one,
@@ -177,8 +78,7 @@ void BattleInitSlotDrawEntry(s32 slot) {
 extern void* g_BattleTaskEntries[];
 extern u8 g_BattleHeapContentTypes[];
 extern s32 g_DebugTable;
-extern BattleEntry* g_BattleDrawSlot;
-extern BattleEntry* g_BattleDisplaySlot;
+extern BattleDrawBuffer* g_BattleDisplaySlot;
 extern s32 g_BattleDebugDrawMode;
 extern s16 g_BattleFrameWaitCount;
 extern s32 g_BattleMultiplyNodeMatrices;
@@ -356,10 +256,10 @@ void BattleConfigureScreenDisplays(s32 w, s32 h) {
     g_BattleScreenWidth = w;
     g_BattleScreenHeight = h;
     BattleSetScaleMatrix(g_BattleScreenWidth, g_BattleScreenHeight);
-    g_BattleDrawBuffers[0].tile.len = 3;
-    g_BattleDrawBuffers[0].tile.code = 0x60000000;
-    g_BattleDrawBuffers[0].tile.x = 0;
-    g_BattleDrawBuffers[0].tile.y = 0;
+    setlen(&g_BattleDrawBuffers[0].tile, 3);
+    *(u32*)&g_BattleDrawBuffers[0].tile.r0 = 0x60000000;
+    g_BattleDrawBuffers[0].tile.x0 = 0;
+    g_BattleDrawBuffers[0].tile.y0 = 0;
     g_BattleDrawBuffers[0].tile.w = w;
     g_BattleDrawBuffers[0].tile.h = h;
     g_BattleDrawBuffers[1].tile = g_BattleDrawBuffers[0].tile;
@@ -413,7 +313,7 @@ void BattleSetScreenResolution(s32 w, s32 h) {
     BattleInitDrawEnvs(w, h);
 }
 
-void BattleSetOrderingTableViewport(BattleOrderingTablePair* p, s32 x, s32 y, s32 w, s32 h, s32 bufferOffsetY) {
+void BattleSetOrderingTableViewport(BattleOrderingTablePair* pTables, s32 x, s32 y, s32 w, s32 h, s32 bufferOffsetY) {
     RECT rect;
     u_short ofs[2];
 
@@ -421,22 +321,22 @@ void BattleSetOrderingTableViewport(BattleOrderingTablePair* p, s32 x, s32 y, s3
     rect.y = y;
     rect.w = w;
     rect.h = h;
-    SetDrawArea(&p->drawArea0, &rect);
+    SetDrawArea(&pTables->drawAreas[0], &rect);
     rect.y = y + bufferOffsetY;
-    SetDrawArea(&p->drawArea1, &rect);
+    SetDrawArea(&pTables->drawAreas[1], &rect);
     ofs[0] = x;
     ofs[1] = y;
-    SetDrawOffset(&p->drawOffset0, ofs);
+    SetDrawOffset(&pTables->drawOffsets[0], ofs);
     ofs[1] = y + bufferOffsetY;
-    SetDrawOffset(&p->drawOffset1, ofs);
-    p->tile0.len = 3;
-    p->tile0.code = 0x60000000;
-    p->tile0.x = 0;
-    p->tile0.y = 0;
-    p->tile0.w = w;
-    p->tile0.h = h;
-    p->tile1 = p->tile0;
-    p->flags |= 0xC;
+    SetDrawOffset(&pTables->drawOffsets[1], ofs);
+    setlen(&pTables->tiles[0], 3);
+    *(u32*)&pTables->tiles[0].r0 = 0x60000000;
+    pTables->tiles[0].x0 = 0;
+    pTables->tiles[0].y0 = 0;
+    pTables->tiles[0].w = w;
+    pTables->tiles[0].h = h;
+    pTables->tiles[1] = pTables->tiles[0];
+    pTables->flags |= 0xC;
 }
 
 void BattleBuildScaledMatrixFromVectors(MATRIX* pMat, SVECTOR* pEye, SVECTOR* pTarget, SVECTOR* pUp) {
@@ -467,7 +367,7 @@ void BattleBuildScaledMatrixFromVectors(MATRIX* pMat, SVECTOR* pEye, SVECTOR* pT
     pMat->t[2] = -g_BattleMatrixWorkVector.vz;
 }
 
-void BattleSetCameraLookAt(BattleMisc12Owner* pOwner, VECTOR* pEye, VECTOR* pTarget) {
+void BattleSetCameraLookAt(BattleLightGroup* pGroup, VECTOR* pEye, VECTOR* pTarget) {
     SVECTOR up;
     SVECTOR eye;
     SVECTOR target;
@@ -482,7 +382,7 @@ void BattleSetCameraLookAt(BattleMisc12Owner* pOwner, VECTOR* pEye, VECTOR* pTar
     target.vz = 0;
     target.vx = 0;
     target.vy = 0;
-    BattleBuildScaledMatrixFromVectors(&pOwner->pCameraNode->matrix, &eye, &target, &up);
+    BattleBuildScaledMatrixFromVectors(&pGroup->pCameraNode->localMatrix, &eye, &target, &up);
 }
 
 BattleModelNode* BattleResetObject(BattleModelNode* pObj) {
@@ -491,7 +391,7 @@ BattleModelNode* BattleResetObject(BattleModelNode* pObj) {
     pObj->pFirstChild = 0;
     pObj->pNextSibling = 0;
     pObj->pUpdate = 0;
-    pObj->pData = 0;
+    pObj->payload.pData = 0;
     pObj->position.vz = 0;
     pObj->position.vy = 0;
     pObj->position.vx = 0;
@@ -501,8 +401,8 @@ BattleModelNode* BattleResetObject(BattleModelNode* pObj) {
     pObj->sourcePos.vz = 0;
     pObj->sourcePos.vy = 0;
     pObj->sourcePos.vx = 0;
-    pObj->matrix = g_BattleBaseMatrix;
-    pObj->rotMatrix = pObj->matrix;
+    pObj->worldMatrix = g_BattleBaseMatrix;
+    pObj->rotMatrix = pObj->worldMatrix;
     pObj->localMatrix = pObj->rotMatrix;
     return pObj;
 }
@@ -515,9 +415,9 @@ void BattleCreateObject(void) {
     BattleResetObject(pObj);
 }
 
-void BattleAppendListEntry(BattleListNode* pList, BattleListNode* pNode) {
-    BattleListNode* pFirst;
-    BattleListNode* pCur;
+void BattleAppendListEntry(BattleModelNode* pList, BattleModelNode* pNode) {
+    BattleModelNode* pFirst;
+    BattleModelNode* pCur;
 
     pNode->pParent = pList;
     pFirst = pList->pFirstChild;
@@ -532,10 +432,10 @@ void BattleAppendListEntry(BattleListNode* pList, BattleListNode* pNode) {
     pCur->pNextSibling = pNode;
 }
 
-void BattleRemoveListEntry(BattleListNode* pNode) {
-    BattleListNode* pList;
-    BattleListNode* pPrev;
-    BattleListNode* pCur;
+void BattleRemoveListEntry(BattleModelNode* pNode) {
+    BattleModelNode* pList;
+    BattleModelNode* pPrev;
+    BattleModelNode* pCur;
 
     if (pNode == 0) {
         return;

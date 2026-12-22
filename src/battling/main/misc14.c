@@ -4,6 +4,7 @@
 #include "system/memory.h"
 #include "system/archive.h"
 #include "system/model.h"
+#include "battling/model.h"
 
 // .bss/.sdata of the overlay (supplied by splat's asm segments)
 extern u8 g_BattleDrawBufferIndex;
@@ -13,10 +14,9 @@ extern s32 g_BattleTimerStartCount;
 extern u32 g_BattleCurrentOrderingTable;
 extern s32 g_GfxOTDepthShift;
 extern s32 g_ModelRenderTestFlags;
-extern s32 g_BattlePendingDisplayWork;
+extern BattleOrderingTablePair *g_BattlePendingDisplayWork;
 extern s32 g_BattleShadowColorChanged;
 extern u8 *g_BattleRootOrderingTable;
-extern DRAWENV *g_BattleDrawSlot; // misc12's draw buffer record, which starts with its DRAWENV
 
 extern void ModelSetDirectionalLight(s32 index, void *pLight);
 extern u32 GetGp(void);
@@ -42,32 +42,16 @@ void BattleDisableBackColor(void) {
 
 extern void ModelRenderPacket(void *pPart, void *pPacket, u_long *pOT, s32 flags);
 
-// One drawn model part (the record src/battling/main/misc13.c declares as
-// Misc13ModelPart): the part's flags and colours, the packet area to fill for
-// each draw buffer, and the model part itself.
-typedef struct {
-    /* 0x00 */ u32 flags;
-    /* 0x04 */ s32 renderMode;
-    /* 0x08 */ u8* pPacket[2]; // packet area, one per draw buffer
-    /* 0x10 */ s32 pPoseState;
-    /* 0x14 */ ModelPart* pModelPart;
-    /* 0x18 */ u8 r;
-    /* 0x19 */ u8 g;
-    /* 0x1A */ u8 b;
-    /* 0x1B */ u8 pad1B;
-    /* 0x1C */ s32 unk1C;
-} Misc14ModelPart; // Size: 0x20
-
-void BattleRenderActorModel(Misc14ModelPart *pPart) {
+void BattleRenderActorModel(BattleModelPart *pPart) {
     g_ModelRenderTestFlags = 0;
     if (g_BattleBackColorEnabled != 0) {
-        if (pPart->flags & 0x10) {
+        if (pPart->flags & BATTLE_MODEL_PART_OWN_COLOR) {
             gte_SetBackColor(pPart->r, pPart->g, pPart->b);
         } else {
             gte_SetBackColor(0x40, 0x40, 0x40);
         }
     }
-    ModelRenderPacket(pPart->pModelPart, pPart->pPacket[g_BattleDrawBufferIndex], (u_long *)g_BattleCurrentOrderingTable, pPart->renderMode);
+    ModelRenderPacket(pPart->pModelPart, pPart->pPackets[g_BattleDrawBufferIndex], (u_long *)g_BattleCurrentOrderingTable, pPart->renderMode);
 }
 
 // The colour word BattleSetShadowColor copies in one move; the fourth byte
@@ -88,58 +72,9 @@ void BattleSetShadowColor(u8 *pColor) {
     }
 }
 
-// The block a node composes its placement into, named by the node's 0x8C
-// pointer: the rotation matrix the node builds at 0x4C and the two it is
-// multiplied into, 0x6C first.
-typedef struct {
-    /* 0x00 */ u8 pad00[0x0C];
-    /* 0x0C */ MATRIX localMatrix;
-    /* 0x2C */ u8 pad2C[0x20];
-    /* 0x4C */ MATRIX rotMatrix;
-    /* 0x6C */ MATRIX worldMatrix;
-} Misc14ModelMatrices; // Size: 0x8C
-
-// A model node (also declared by src/battling/main/misc13.c):
-// a state tag, a payload whose type depends on the state, the matrices this
-// unit composes every frame, the block they are composed into and two children.
-typedef struct BattleModelNode {
-    /* 0x00 */ s32 state;
-    /* 0x04 */ void* pData;
-    /* 0x08 */ void (*pUpdate)(void);
-    /* 0x0C */ MATRIX localMatrix;
-    /* 0x2C */ SVECTOR sourcePos;
-    /* 0x34 */ VECTOR position;
-    /* 0x44 */ SVECTOR rotation;
-    /* 0x4C */ MATRIX rotMatrix;
-    /* 0x6C */ MATRIX worldMatrix;
-    /* 0x8C */ Misc14ModelMatrices* pParent;
-    /* 0x90 */ struct BattleModelNode* pNextSibling;
-    /* 0x94 */ struct BattleModelNode* pFirstChild;
-} BattleModelNode; // Size: 0x9C
-
-// The render record a state-5 payload points at (the record
-// src/battling/main/misc15.c declares as BattleShadowBuffers): the vertex area and
-// source data the shadow pass runs from, then one buffer of 0x14-byte entries
-// per draw buffer, whose word at +0x4 carries the colour they are drawn with.
-typedef struct {
-    /* 0x00 */ undefined16 vertexCount;
-    /* 0x02 */ s16 polyCount; // entries in each of the buffers at 0x10
-    /* 0x04 */ u8 pad04[0x4];
-    /* 0x08 */ u8* pShadowVerts;
-    /* 0x0C */ void* pData;
-    /* 0x10 */ Misc14Entry* pPackets[2]; // one entry buffer per draw buffer
-} BattleShadowBuffers; // Size: 0x18
-
-typedef struct {
-    /* 0x00 */ s32 sourceType;
-    /* 0x04 */ Misc14ModelMatrices* pSourceNode;
-    /* 0x08 */ u32 pad08;
-    /* 0x0C */ BattleShadowBuffers* pBuffers;
-} BattleShadowData; // Size: 0x10
-
 void BattleSetShadowPacketColor(BattleModelNode *pNode) {
     s32 bufferIndex = g_BattleDrawBufferIndex;
-    BattleShadowBuffers *pRender = ((BattleShadowData *)pNode->pData)->pBuffers;
+    BattleShadowBuffers *pRender = pNode->payload.pShadow->pBuffers;
     s32 count = pRender->polyCount;
     Misc14Entry *pPacket = pRender->pPackets[bufferIndex];
     u32 color = g_BattleShadowColor[bufferIndex];
@@ -157,21 +92,21 @@ extern VECTOR g_BattleViewOrigin;
 extern VECTOR g_BattleViewOriginY;
 extern void ModelSetLightMatrix(MATRIX* pMatrix);
 extern void BattleScaleMatrixColumns(MATRIX* pMatrix, SVECTOR* pVector);
-extern void BattleProjectShadowVerts(void* pSource, u8* pVerts);
+extern void BattleProjectShadowVerts(ModelPart* pModelPart, SVECTOR* pVerts);
 
 void BattleUpdateNodeTree(BattleModelNode* pNode) {
     if (pNode->pUpdate != NULL) {
         pNode->pUpdate();
     }
     switch (pNode->state) {
-    case 2:
+    case BATTLE_NODE_MODEL:
         RotMatrix(&pNode->rotation, &pNode->localMatrix);
         if (g_BattleMultiplyNodeMatrices != 0) {
             MulMatrix0(&pNode->pParent->localMatrix, &pNode->localMatrix, &pNode->worldMatrix);
         } else {
             pNode->worldMatrix = pNode->localMatrix;
         }
-        BattleScaleMatrixColumns(&pNode->localMatrix, (SVECTOR*)((u8*)pNode->pData + 0x10));
+        BattleScaleMatrixColumns(&pNode->localMatrix, &pNode->payload.pModel->scale);
         pNode->rotMatrix = pNode->localMatrix;
         pNode->rotMatrix.t[2] = 0;
         pNode->rotMatrix.t[1] = 0;
@@ -182,7 +117,7 @@ void BattleUpdateNodeTree(BattleModelNode* pNode) {
         CompMatrix(&pNode->pParent->localMatrix, &pNode->localMatrix, &pNode->localMatrix);
         break;
     case 0:
-    case 1:
+    case BATTLE_NODE_MODEL_PART:
         if (pNode->pParent != NULL) {
             pNode->position.vx = pNode->sourcePos.vx;
             pNode->position.vy = pNode->sourcePos.vy;
@@ -193,21 +128,21 @@ void BattleUpdateNodeTree(BattleModelNode* pNode) {
             CompMatrix(&pNode->pParent->rotMatrix, &pNode->localMatrix, &pNode->rotMatrix);
             CompMatrix(&pNode->pParent->localMatrix, &pNode->localMatrix, &pNode->localMatrix);
         }
-        if (pNode->state == 1 && (*(u32*)pNode->pData & 1) == 0) {
+        if (pNode->state == BATTLE_NODE_MODEL_PART && (pNode->payload.pModelPart->flags & BATTLE_MODEL_PART_HIDDEN) == 0) {
             ModelSetLightMatrix(&pNode->worldMatrix);
             gte_SetRotMatrix_gpr(&pNode->localMatrix);
-            BattleRenderActorModel(pNode->pData);
+            BattleRenderActorModel(pNode->payload.pModelPart);
         }
         break;
-    case 5:
-        if (((BattleShadowData*)pNode->pData)->sourceType == 1) {
-            pNode->localMatrix = ((BattleShadowData*)pNode->pData)->pSourceNode->rotMatrix;
+    case BATTLE_NODE_SHADOW:
+        if (pNode->payload.pShadow->sourceState == BATTLE_NODE_MODEL_PART) {
+            pNode->localMatrix = pNode->payload.pShadow->pSourceNode->rotMatrix;
             gte_SetRotMatrix_gpr(&pNode->localMatrix);
             if (g_BattleShadowColorChanged != 0) {
                 BattleSetShadowPacketColor(pNode);
             }
-            BattleProjectShadowVerts(((BattleShadowData*)pNode->pData)->pBuffers->pData,
-                                     ((BattleShadowData*)pNode->pData)->pBuffers->pShadowVerts);
+            BattleProjectShadowVerts(pNode->payload.pShadow->pBuffers->pModelPart,
+                                     pNode->payload.pShadow->pBuffers->pShadowVerts);
         }
         break;
     }
@@ -220,29 +155,14 @@ void BattleUpdateNodeTree(BattleModelNode* pNode) {
 }
 
 void BattleSetModelLights(BattleModelNode **pNodes) {
-    ModelSetDirectionalLight(0, pNodes[0]->pData);
-    ModelSetDirectionalLight(1, pNodes[1]->pData);
-    ModelSetDirectionalLight(2, pNodes[2]->pData);
+    ModelSetDirectionalLight(0, pNodes[0]->payload.pLight);
+    ModelSetDirectionalLight(1, pNodes[1]->payload.pLight);
+    ModelSetDirectionalLight(2, pNodes[2]->payload.pLight);
 }
 
-// The per-frame display work of one battle actor group (the pointer the group
-// carries at +0x284): a double-buffered ordering table and prim area, the
-// draw area and offset packets set up for it, and the prim queued when its 0x10 flag is set.
-typedef struct {
-    /* 0x00 */ s32 unk0;
-    /* 0x04 */ u_long* pOt[2];     // ordering table, one per draw buffer
-    /* 0x0C */ u_long* pOtLast[2];   // prim area, one per draw buffer
-    /* 0x14 */ s16 count;          // ordering table length in words
-    /* 0x16 */ u8 flags;
-    /* 0x17 */ u8 depthShift;
-    /* 0x18 */ DR_AREA drawAreas[2];     // one per draw buffer
-    /* 0x30 */ DR_OFFSET drawOffsets[2]; // one per draw buffer
-    /* 0x48 */ u8 prim48[2][0x10];
-} Misc14DisplayWork; // Size: 0x68
+extern BattleOrderingTablePair *g_BattlePendingDisplayWork;
 
-extern s32 g_BattlePendingDisplayWork;
-
-void BattleClearOrderingTable(Misc14DisplayWork *pWork) {
+void BattleClearOrderingTable(BattleOrderingTablePair *pWork) {
     s32 n = pWork->count;
 
     ClearOTagR(pWork->pOt[g_BattleDrawBufferIndex], n);
@@ -250,7 +170,7 @@ void BattleClearOrderingTable(Misc14DisplayWork *pWork) {
     g_GfxOTDepthShift = pWork->depthShift;
 }
 
-void BattleSetOrderingTableTarget(s32 pWork) {
+void BattleSetOrderingTableTarget(BattleOrderingTablePair *pWork) {
     g_BattlePendingDisplayWork = pWork;
 }
 
@@ -267,7 +187,7 @@ typedef struct {
 } BattlePrimTag; // Size: 0x4
 
 void BattleCompactOrderingTable(s32 frameWait) {
-    Misc14DisplayWork *pWork = (Misc14DisplayWork *)g_BattlePendingDisplayWork;
+    BattleOrderingTablePair *pWork = g_BattlePendingDisplayWork;
     s32 timeout;
     s32 start;
     s32 elapsed;
@@ -279,7 +199,7 @@ void BattleCompactOrderingTable(s32 frameWait) {
         return;
     }
     start = g_BattleTimerStartCount;
-    g_BattlePendingDisplayWork = 0;
+    g_BattlePendingDisplayWork = NULL;
     if (frameWait != 0) {
         timeout = ((frameWait << 4) - frameWait) << 4;
     } else {
@@ -313,17 +233,17 @@ void BattleCompactOrderingTable(s32 frameWait) {
     } while (i >= 4);
 }
 
-void BattleAttachActorPrims(Misc14DisplayWork *pWork) {
-    BattleSetOrderingTableTarget((s32)pWork);
+void BattleAttachActorPrims(BattleOrderingTablePair *pWork) {
+    BattleSetOrderingTableTarget(pWork);
     AddPrims(g_BattleRootOrderingTable, pWork->pOtLast[g_BattleDrawBufferIndex], pWork->pOt[g_BattleDrawBufferIndex]);
     if ((pWork->flags & 4) == 0) {
-        SetDrawArea(&pWork->drawAreas[g_BattleDrawBufferIndex], &g_BattleDrawSlot->clip);
+        SetDrawArea(&pWork->drawAreas[g_BattleDrawBufferIndex], &g_BattleDrawSlot->drawEnv.clip);
     }
     if ((pWork->flags & 8) == 0) {
-        SetDrawOffset(&pWork->drawOffsets[g_BattleDrawBufferIndex], (u_short*)g_BattleDrawSlot->ofs);
+        SetDrawOffset(&pWork->drawOffsets[g_BattleDrawBufferIndex], (u_short*)g_BattleDrawSlot->drawEnv.ofs);
     }
     if (pWork->flags & 0x10) {
-        AddPrim(g_BattleRootOrderingTable, pWork->prim48[g_BattleDrawBufferIndex]);
+        AddPrim(g_BattleRootOrderingTable, &pWork->tiles[g_BattleDrawBufferIndex]);
     }
     AddPrim(g_BattleRootOrderingTable, &pWork->drawOffsets[g_BattleDrawBufferIndex]);
     AddPrim(g_BattleRootOrderingTable, &pWork->drawAreas[g_BattleDrawBufferIndex]);
@@ -383,56 +303,12 @@ void BattleLoadRelocatedArchiveEntry(s32 entryIndex) {
     BattleRelocateBlockPointers(pBuffer);
 }
 
-// One spec in the block that follows a BattleAnimConfig header: the channel of a
-// node a value is driven into (3..5 its rotation x/y/z, 6..8 its source
-// position x/y/z), which node of the entry list it is, and the value.
-typedef struct {
-    /* 0x0 */ u8 channel;
-    /* 0x1 */ u8 nodeIndex;
-    /* 0x2 */ u16 value;
-} BattleAnimSpec; // Size: 0x4
-
-// The animation a part plays (the record src/battling/main/misc15.c drives with
-// BattleStepPartAnim): the per-part channel config, the entry list and the tracks.
-typedef struct {
-    /* 0x0 */ s16 length;
-    /* 0x2 */ s16 unk2;
-    /* 0x4 */ s16 entryCount;
-    /* 0x6 */ s16 trackCount;
-    /* 0x8 */ BattleAnimSpec specs[1]; // entryCount entry specs, then trackCount track specs
-} BattleAnimConfig; // Size: 0xC
-
-typedef struct {
-    /* 0x0 */ u16 *pValue;
-    /* 0x4 */ u16 target;
-    /* 0x6 */ s16 isAngle;
-} BattleAnimKey; // Size: 0x8
-
-typedef struct {
-    /* 0x00 */ u8 *pScriptStart;
-    /* 0x04 */ u8 *pScript;
-    /* 0x08 */ u16 *pValue;
-    /* 0x0C */ u16 wait;
-    /* 0x0E */ u16 value;
-    /* 0x10 */ u16 step;
-    /* 0x12 */ s16 isAngle;
-} BattleAnimTrack; // Size: 0x14
-
-typedef struct {
-    /* 0x00 */ BattleAnimConfig *pConfig;
-    /* 0x04 */ BattleAnimKey *pEntries;
-    /* 0x08 */ BattleAnimTrack *pTracks;
-    /* 0x0C */ u32 unkC;
-    /* 0x10 */ u16 unk10;
-    /* 0x12 */ s16 position;
-} Misc14Anim; // Size: 0x14
-
-void BattleResetPartAnim(Misc14Anim *pAnim) {
+void BattleResetPartAnim(BattleAnim *pAnim) {
     BattleAnimTrack *pTrack = pAnim->pTracks;
     s32 i;
 
     pAnim->unk10 = 0;
-    pAnim->position = 0;
+    pAnim->frame = 0;
     for (i = 0; i < pAnim->pConfig->trackCount; i++) {
         pTrack->wait = 0;
         pTrack->value = 0;
@@ -441,16 +317,6 @@ void BattleResetPartAnim(Misc14Anim *pAnim) {
         pTrack++;
     }
 }
-// The 0x10-byte part descriptor table BattleModelBlockHeader::pPartList points at: which
-// node the part is appended to, which model part record it uses, and the angles
-// it is placed with. -1 in either index means "the root node" and "no model
-// part".
-typedef struct {
-    /* 0x0 */ s16 parent;
-    /* 0x2 */ s16 modelIndex;
-    /* 0x4 */ u16 rotation[3];
-    /* 0xA */ u16 position[3];
-} BattlePartDesc; // Size: 0x10
 
 // BattleModelBlockHeader::pPartList: a count word and that many part descriptors.
 typedef struct {
@@ -465,26 +331,10 @@ typedef struct {
     /* 0x4 */ void *pScripts[1];
 } BattleScriptTable; // Size: 0x8
 
-// The entry list a model node owns: the node table built from the part
-// descriptors, the animation entries built from the script table, and the
-// descriptor table itself.
-typedef struct {
-    /* 0x00 */ u16 nodeCount;
-    /* 0x02 */ s16 animCount;
-    /* 0x04 */ BattleModelNode **pNodes;
-    /* 0x08 */ Misc14Anim *pEntries;
-    /* 0x0C */ s32 unk0C;
-    /* 0x10 */ s16 scaleX;
-    /* 0x12 */ s16 scaleY;
-    /* 0x14 */ s16 scaleZ;
-    /* 0x16 */ u16 pad16;
-    /* 0x18 */ BattlePartDesc *pPartDescs;
-} Misc14EntryList; // Size: 0x1C
-
-void BattleDecodePartAnim(BattleAnimSpec *pScript, Misc14Anim *pAnim, BattleModelNode *pNode) {
+void BattleDecodePartAnim(BattleAnimSpec *pScript, BattleAnim *pAnim, BattleModelNode *pNode) {
     u32 base = (u32)pScript;
     BattleAnimConfig *pCfg = (BattleAnimConfig *)pScript;
-    BattleModelNode **pNodes = ((Misc14EntryList *)pNode->pData)->pNodes;
+    BattleModelNode **pNodes = pNode->payload.pModel->pNodes;
     BattleAnimKey *pEntry;
     BattleAnimTrack *pTrack;
     BattleModelNode *pPart;
@@ -568,12 +418,12 @@ void BattleDecodePartAnim(BattleAnimSpec *pScript, Misc14Anim *pAnim, BattleMode
 extern u32 ModelResolvePointers(void *pModel);
 extern BattleModelNode *BattleCreateObject(void);
 extern void BattleAppendListEntry(BattleModelNode *pList, BattleModelNode *pNode);
-extern void BattleSetNodeModelPart(BattleModelNode *pNode, Misc14ModelPart *pData);
-extern void BattleSetNodeEntryList(BattleModelNode *pNode, Misc14EntryList *pData);
-extern Misc14EntryList *BattleCreateEntryList(void);
-extern Misc14ModelPart *BattleCreateModelPart(void);
-extern void BattleAttachModelPart(Misc14ModelPart *pPart, ModelPart *pModelPart);
-extern void BattleDecodePartAnim(BattleAnimSpec *pScript, Misc14Anim *pAnim, BattleModelNode *pNode);
+extern void BattleSetNodeModelPart(BattleModelNode *pNode, BattleModelPart *pData);
+extern void BattleSetNodeEntryList(BattleModelNode *pNode, BattleModel *pData);
+extern BattleModel *BattleCreateEntryList(void);
+extern BattleModelPart *BattleCreateModelPart(void);
+extern void BattleAttachModelPart(BattleModelPart *pPart, ModelPart *pModelPart);
+extern void BattleDecodePartAnim(BattleAnimSpec *pScript, BattleAnim *pAnim, BattleModelNode *pNode);
 
 BattleModelNode *BattleCreateModelTree(BattleModelBlockHeader *pBlock) {
     BattleModelNode *pRoot;
@@ -582,22 +432,22 @@ BattleModelNode *BattleCreateModelTree(BattleModelBlockHeader *pBlock) {
     BattleScriptTable *pScripts = (BattleScriptTable *)pBlock->pPointerList;
     u32 count = pParts->count;
     BattlePartDesc *pDesc = pParts->descs;
-    Misc14EntryList *pList;
+    BattleModel *pModel;
     BattleModelNode **pNodes;
     BattleModelNode *pPart;
-    Misc14ModelPart *pModelPart;
-    Misc14Anim *pAnim;
+    BattleModelPart *pModelPart;
+    BattleAnim *pAnim;
     u32 i;
 
     ModelResolvePointers(pData);
     HeapSetCurrentContentType(0x12);
     pNodes = HeapAlloc(count * 4, 0);
-    pList = BattleCreateEntryList();
+    pModel = BattleCreateEntryList();
     pRoot = BattleCreateObject();
-    BattleSetNodeEntryList(pRoot, pList);
-    pList->pNodes = pNodes;
-    pList->nodeCount = count;
-    pList->pPartDescs = pDesc;
+    BattleSetNodeEntryList(pRoot, pModel);
+    pModel->pNodes = pNodes;
+    pModel->nodeCount = count;
+    pModel->pPartDescs = pDesc;
     for (i = 0; i < count; i++) {
         pPart = BattleCreateObject();
         pNodes[i] = pPart;
@@ -622,9 +472,9 @@ BattleModelNode *BattleCreateModelTree(BattleModelBlockHeader *pBlock) {
         // pData, the model file above, carries the script table from here on.
         pData = pScripts;
         HeapSetCurrentContentType(0x11);
-        pAnim = HeapAlloc(((BattleScriptTable *)pData)->count * sizeof(Misc14Anim), 0);
-        pList->pEntries = pAnim;
-        pList->animCount = ((BattleScriptTable *)pData)->count;
+        pAnim = HeapAlloc(((BattleScriptTable *)pData)->count * sizeof(BattleAnim), 0);
+        pModel->pAnims = pAnim;
+        pModel->animCount = ((BattleScriptTable *)pData)->count;
         for (i = 0; i < ((BattleScriptTable *)pData)->count; i++) {
             if (((BattleScriptTable *)pData)->pScripts[i] != NULL) {
                 BattleDecodePartAnim(((BattleScriptTable *)pData)->pScripts[i], &pAnim[i], pRoot);
@@ -636,7 +486,7 @@ BattleModelNode *BattleCreateModelTree(BattleModelBlockHeader *pBlock) {
     return pRoot;
 }
 
-extern s32 BattleStepPartAnim(Misc14Anim *pAnim, s32 arg1, s32 arg2);
+extern s32 BattleStepPartAnim(BattleAnim *pAnim, s32 arg1, s32 arg2);
 
 void BattleStepPartAnimSnap(void *pAnim, s32 frames) {
     BattleStepPartAnim(pAnim, frames, 1);
@@ -699,24 +549,24 @@ s16 BattleStepAngleToward(s32 angle, s32 target, s32 step) {
     return result;
 }
 
-s32 BattleStepPartAnim(Misc14Anim *pAnim, s32 frames, s32 blendFrames) {
+s32 BattleStepPartAnim(BattleAnim *pAnim, s32 frames, s32 blendFrames) {
     BattleAnimKey *pEntry;
     BattleAnimTrack *pTrack;
     u8 *pScript;
     s8 code;
     s32 i;
     s32 j;
-    s32 position;
+    s32 startFrame;
 
     if (pAnim->pConfig == NULL) {
         return 1;
     }
     if (frames != 0) {
-        position = pAnim->position;
-        if (position + frames > pAnim->pConfig->length) {
-            frames = pAnim->pConfig->length - position;
+        startFrame = pAnim->frame;
+        if (startFrame + frames > pAnim->pConfig->length) {
+            frames = pAnim->pConfig->length - startFrame;
         }
-        pAnim->position += frames;
+        pAnim->frame += frames;
         blendFrames -= frames;
         if (blendFrames <= 0) {
             blendFrames = 1;
@@ -783,7 +633,7 @@ s32 BattleStepPartAnim(Misc14Anim *pAnim, s32 frames, s32 blendFrames) {
             i++;
             pTrack++;
         }
-        if (pAnim->position == pAnim->pConfig->length && blendFrames == 1) {
+        if (pAnim->frame == pAnim->pConfig->length && blendFrames == 1) {
             return 1;
         }
         return 0;
