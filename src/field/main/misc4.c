@@ -2610,6 +2610,10 @@ int FieldSetRangeByDelta(int* pCur, int* pNext, int n) {
 // 
 // Lane r-r742-f4 (park lane): un-parked and re-measured as-is - 97.54% / 1700 bytes / 425 insns / 209 differing lines (retail 1704 / 426), so the number above is current. No twin (twin_for.py). Three further spellings measured BYTE-IDENTICAL this lane, all rejected: the four prologue halves read through explicit pointer locals (pMove/pPosition - folded back by copy propagation), the reads in movX/posX/movZ/posZ order (load order moved, registers and bytes did not), and the four locals declared in reverse order. So the prologue tie is not reachable from declaration order or from naming the params, and the residual set is unchanged: retail's second entry copy (which additionally gives it the t2 loop scratch and frees a0/a1 as the four load targets), the +8 shift of the five spill slots with retail's 0x50 hole, and the andi 3 / andi 7 operand side.
 // - FOUR bytes SHORT, cannot link. NOTE: the round-653 text below says retail is 1692/423, that is wrong by 12 bytes / 3 insns; this body is 8 bytes longer than the 93.65 one it describes and is the better base.
+// Lane s3-f4: 98.87% / 1704 bytes = retail's exact size (was 97.54 / 1700). Writing 'pRef->vz = ...' BEFORE 'pRef->vy = 0' fixes the whole
+// prologue register assignment and the missing insn. Residual is only the frame: retail keeps an unreferenced 8-byte slot above the six reload
+// spills (0x50); the dead array here reproduces the 0x80 frame but sits below them, so every spill offset is +8 (0x30.. vs 0x28..). Without the array:
+// 98.86%, frame 0x78.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007C694);
 #else
@@ -2647,10 +2651,9 @@ int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     movZ = pVec->vz;
     pRef->vx = (posX + movX) >> 16;
     nRef = (pRef->vx << 16) + ((posZ + movZ) >> 16);
-    pRef->vy = 0;
     pRef->vz = (pPos->vz + pVec->vz) >> 16;
+    pRef->vy = 0;
     nPos = ((posX >> 16) << 16) + (posZ >> 16);
-
     nFlagMask = 0;
     if (!((pActor->flags >> (pActor->walkmeshId + 3)) & 1)) {
         nFlagMask = -(g_FieldPartyMoveInProgress < 1);
