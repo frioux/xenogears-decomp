@@ -110,8 +110,7 @@ One worker = one clone = **one `.c` file**. A round is one long rolling launch.
     tools/rounds/clone.sh merge <tags>
     python3 tools/scripts/lint_sources.py -q
     # collect NAME/DATA lines from the reports into a file, then, with NO clones out:
-    tools/scripts/rename_sym.py -f names.txt; tools/scripts/name_addrs.py -f names.txt
-    tools/scripts/rename_data.py -f names.txt
+    tools/scripts/rename_sym.py --bin <bin> -f names.<bin>.txt      # one file per binary
     make check
     git add -A && git commit && git push; git status --porcelain   # must print nothing
     rm -rf ~/xw/r-<tags>
@@ -269,28 +268,15 @@ it guesses at story purpose; a wrong name is worse than a placeholder.
   function in other units, or it is a conflicting-types error.
 - Hoisting a constant reported from two files into the header that owns the struct is
   yours, with no clones out; do not add an include to a file that does not have it.
-- Names are applied only while no clones are out, with the three commands in "The
-  round". The names file keeps the form `NAME func_ADDR NewName - evidence`. Both tools
-  exit 1 on a SKIP; read the block and leave the 4-8 skips a round as `func_`.
-  Run `lint_sources.py` AFTER the renames, not only before the commit: a function converted from a `.s`
-  stub has no `symbol_addrs` entry, so `rename_sym.py` has nothing to rename and `name_addrs.py` SKIPs
-  with 'no C definition of the old name' - the C is renamed and the symbol file is never written (round
-  670 shipped exactly that; two lanes flagged it). Add `Name = 0xADDR;` by hand in address order, then
-  `make check`. grep
+- Names are applied only while no clones are out, with the command in "The round".
+  A names file keeps the lines `NAME func_ADDR NewName - evidence` and
+  `DATA D_ADDR g_Name - evidence` of one binary. The tool writes nothing if any pair
+  has a problem; drop or fix the listed pairs and run it again.
+  Run `lint_sources.py` AFTER the renames, not only before the commit. `grep`
   every proposed psyq name in `include/psyq/` first (a macro name is a compile error).
-  The twin-collision class (a C definition whose vaddr is an `INCLUDE_ASM` stub in another overlay) is
-  hand-renameable and is now most of the naming pool: edit only the owning unit's C and its binary's
-  `symbol_addrs`, leave the other overlay's `func_` stub alone, then `make check`. The symbol entry is
-  mandatory whenever a data table in that binary holds the address - rename it in the C only and the
-  link fails with `undefined reference to func_X` from `<data>.s` (round 729: `field`'s
-  `g_FieldScriptVMHandlers`, two entries).
-  `rename_data.py` files a new global under the binary whose C references it, which is wrong for a
-  main-exe address reached from an overlay; the duplicate shows up only as a splat failure with no
-  `linker/<bin>.ld` written, and `lint_sources.py` names it. Check the address against the overlay's
-  `vram + size` before believing the tool.
-  After a rename, one grep over `src/` and `config/` for the old spelling: a function
-  also referenced as `D_<addr>` data from another binary, or called from another
-  overlay, needs its entry in that binary's `symbol_addrs` file too.
+  A rename is scoped to its binary: a same-address function or global in another
+  overlay is left alone and listed, and the `symbol_addrs` entry is added when the
+  binary has none.
 
 ## Compilers and presets
 
