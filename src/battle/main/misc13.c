@@ -209,8 +209,18 @@ extern s32 func_80086C88(u8, s32, s32, u8, u_long **);
 extern void HeapFree(void *);
 extern s32 BattleUpdateFrame(void);
 
-// The do/while (0) around the character-hp knock-out stores is what gives `i` and
-// `pRow` their registers (it raises the loop depth of the references inside).
+// 98.09% by diff_func, 1184 bytes against retail's 1196 (that score counts symbol-name differences too:
+// the matching body reads 99.16). Two probes match:
+// (1) do {} while (0) around the three statements of the character-hp knock-out (hp = 0; slot = i;
+// mask |=): without it `i` and `pRow` get other registers. Lead: a KNOCK_OUT macro or inline function
+// shared by both arms.
+// (2) *(volatile u16 *)pRow in case 10's store: retail loads *pRow again after the compare, cc1 reuses
+// it (12 bytes). Lead: something that may alias pRow between the two reads.
+// Ruled out: (u16)/s16 reads of pRow, *pMeter or compound store, a do {} while (0) in the second arm too,
+// storing the mask before slot.
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
+#else
 void func_80085618(u8 arg0) {
     s32 i;
     s16 *pRow;
@@ -249,11 +259,9 @@ void func_80085618(u8 arg0) {
                 if (g_BattleSlotEntriesBase[i].hp - *pRow > 0) {
                     g_BattleSlotEntriesBase[i].hp = g_BattleSlotEntriesBase[i].hp - *pRow;
                 } else {
-                    do {
                     g_BattleSlotEntriesBase[i].hp = 0;
                     slot = i;
                     *(u16 *)((u8 *)pRows + 0x900) |= BattleSlotBitMask(slot);
-                    } while (0);
                     g_BattleSlotEntriesBase[i].activeEffects[0].active |= 0x8000;
                     if (i >= BATTLE_CHAR_SLOT_COUNT) {
                         BattleReleaseCharSlot(slot);
@@ -306,7 +314,7 @@ void func_80085618(u8 arg0) {
             continue;
         case 10:
             if (*pMeter - *(u16 *)pRow > 0) {
-                g_BattleSlotEntriesBase[i].unk90 = *pMeter - *(volatile u16 *)pRow;
+                g_BattleSlotEntriesBase[i].unk90 = *pMeter - *(u16 *)pRow;
             } else {
                 g_BattleSlotEntriesBase[i].unk90 = 0;
             }
@@ -323,6 +331,7 @@ void func_80085618(u8 arg0) {
         (g_BattleCommandQueue + i)[0x2EB] = 1;
     }
 }
+#endif
 
 void BattleResetActorStatDisplay(s32 arg0) {
     s32 i = 2;
