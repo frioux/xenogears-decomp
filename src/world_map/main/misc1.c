@@ -1853,169 +1853,20 @@ void WorldMapSetupMapPrims(void) {
     tw.h = 0;
     SetTexWindow(&g_WorldMapTileDrawModes[1], &tw);
 }
-// The two tile prims this frame draws are POLY_FT4s out of g_WorldMapTilePrims, and their
-// corner u/v words scroll with the map's rotation: retail writes each u/v byte pair as one u16
-// word, 20 words per prim (one pair every 4 words), the second prim of the frame's pair two
-// prims further along. D_8009C750 is g_WorldMapTilePrims[0].u0, the first of those words.
-extern u16 D_8009C750[];
 
-// 79.63% (744 bytes against retail's 812, 41 differing instructions). Everything that is not
-// the u/v block matches, including the RotMatrixYXZ/CompMatrix/SetRotMatrix/SetTransMatrix
-// prologue, the 2-iteration RotTransPers4 loop and the four addPrim calls, so the residual is
-// the uv block plus the 8-byte frame and prologue order it drags in.
-//
-// The block is at retail's exact address set: retail keeps ONE register (t0 = &D_8009C750) and
-// emits, per store, `addiu v1,t0,<const>; addu v1,v0,v1; sh` with v0 = g_WorldMapPrimPacketIndex
-// * 0x28 computed separately and RELOADED per pair (four `lw g_WorldMapPrimPacketIndex`), and it
-// never folds a constant into the `sh` displacement. Measured dead spellings, all of which give
-// gcc a folded `sh a3,80(v0)` (8 of them, 716-744 bytes) or a `lui $at` MASPSX macro per store:
-//   - D_8009C750[idx * 0x14 + off]              (the body below: 3 addiu/addu, 1 folded)
-//   - D_8009C750[idx + 2].uvN / [idx].uvN on a 0x28-byte uv struct (symbol displacements)
-//   - pUv = D_8009C750; pUv[idx*0x14 + off]      (probeF: folds everything into one address)
-//   - *(u16 *)(idx * 0x28 + (0x50 + (s32)pUv))   (probeG: folds to `sh 80(v0)`)
-//   - the same with a volatile store lvalue       (probeH: still folds)
-//   - pointer locals for the base and for base+0x50, and the same in both source orders
-// A cc1 probe with the +0 store FIRST does give retail's `la $4,D_8009C750` plus three
-// addiu/addu stores, so the fold is only defeated for the stores whose constant does not match
-// the `la` constant; retail has none folded, which no spelling reached here. Next lever to try:
-// make the u/v words' base a value cc1 cannot constant-fold (a pointer loaded from a global).
-// ROUND 399: re-measured this body at 79.63% (744 bytes vs retail's 812; 186 vs 203 insns - it
-// lacks retail's four index reloads and two `move` copies). The missing 17 instructions are, in
-// order: retail RELOADS g_WorldMapPrimPacketIndex and recomputes idx*0x28 for every store pair
-// (4 x lui/lw + sll/addu/sll) plus two `move` copies (a2 = uv, a2 = uvFlip); cc1 instead hoists
-// the load above the whole block and CSEs the scaling, because it folds each store's constant
-// into a symbol of its own (D_8009C750 + 0x50 = D_8009C7A0) and two distinct symbols are proved
-// disjoint from g_WorldMapPrimPacketIndex. A spelling with ONE base symbol plus non-folded
-// offsets is what would force the reloads; none reached it. Reading the index through
-// *(volatile s32*)&g_WorldMapPrimPacketIndex does force the four reloads but overshoots to
-// 221 insns / 72.51% (it blocks the loop and addPrim CSE too). Preset is not the answer: cdk
-// 53.20, -O3 79.63, -G0 79.63, all measured on this body.
-// best 79.63%, 744 bytes against retail 812, 186 insns against 203, frame 72 against retail 64
-// (ROUND 412 re-measured: unchanged). The tail matches - the RotMatrixYXZ/CompMatrix/SetRot
-// Matrix/SetTransMatrix prologue, the 2-iteration RotTransPers4 loop and the four addPrim calls
-// (DR_MODE[1], TilePrims[idx], TilePrims[idx+2], DR_MODE[0]) are instruction-identical.
-// The whole residual is the eight uv stores (D_8009C750 is g_WorldMapTilePrims[0].u0, so the
-// offsets 0/8/0x10/0x18 are prim idx u0v0/u1v1/u2v2/u3v3 and 0x50/0x58/0x60/0x68 the same four
-// of prim idx+2). Retail, per pair: reload g_WorldMapPrimPacketIndex (lui+lw), sll/addu/sll to
-// idx*0x28, then addiu t0,CONST and addu addr,scaled,that - so EVERY store is sh val,0(reg), no
-// displacement anywhere - and it reloads the index FOUR times for eight stores, i.e. one read per
-// pair. This compile reloads it once (cse keeps it: nothing provably clobbers it) and folds the
-// +0x50 base into a second symbol, D_8009C7A0, formed with its own la at the top (hence
-// addiu v0,a2,-80 later); that fold plus one load instead of four is the 17 instructions.
-// Dead spellings measured earlier: index-first vs base-first, pointer locals for the base and for
-// base+0x50, a 0x28-byte uv struct, volatile on the index (forces the four reloads but overshoots
-// to 221 insns / 72.51 - it blocks the loop and addPrim cse too). Preset: cdk 53.20, -O3 79.63,
-// -G0 79.63. UNTRIED LEAD for the next lane: retail one-load-per-pair plus its two `move` copies
-// fits a CHAINED assignment, uv = .. written as *(u16 *)(pOff + idx * 0x28) = value, where one
-// statement holds both addresses and cse folds the single index read into both.
-// ROUND 426: the +0-store-FIRST variant (each pair written low-address first) gets retail's
-// ADDRESSING shape - la of the BARE symbol plus one `addiu reg,base,CONST; addu reg,scaled,reg`
-// per store, where the retail-order body gives la of D_8009C750+80 and addu reg,base,-80 - but it
-// scores the same 79.63% (186 insns, 744 bytes): the first store in the pair then goes out as
-// `lui at; addu at,at,scaled; sh`, and the index is still loaded ONCE. So load-hoisting is not a
-// consequence of the fold shape; the four reloads need cc1 to believe the stores may alias
-// g_WorldMapPrimPacketIndex, which no source spelling reaches in 2.7.2. Preset screen this round:
-// 2.6.0 -O2 = 73.71 (cdk 53.20, -O3 79.63, -G0 79.63 as before).
-// ROUND 551 (redo lane): the chained-assignment lead recorded above is real but not sufficient -
-// 80.23% (736 vs retail 812 bytes, 184 vs 203 insns), up from 79.63. Writing each pair as one
-// statement (pUv[i*0x14] = pUv[i*0x14 + 0x28] = uv, four of them) gives retail's ADDRESSING
-// exactly: addiu tXX,t0,CONST then addu addr,scaled,tXX per store with no displacement, retail's
-// store order and grouping, and the four oris. The residual is now only WHO OWNS THE INDEX LOAD:
-// retail reloads g_WorldMapPrimPacketIndex once per pair (4 loads, each after the previous pair's
-// stores) and 2.7.2 loads it once and hoists that load above the scratchpad sh zero,4(at) as
-// well; i.e. 2.7.2's cse proves the u16 stores into D_8009C750 cannot alias the s32 index global
-// and retail's compiler does not. Reading it as *(volatile s32*)&g_WorldMapPrimPacketIndex per
-// statement does force the four reloads but overshoots (219 insns / 69.65% re-measured on the
-// chained body: it also blocks the loop and addPrim cse). Remaining 8-byte frame overshoot and
-// s-register rotation (s0/s3 vs s2/s3) ride on the same load.
-// ROUND 596 (redo lane): the BLOCK-BOUNDARY lever (an empty `do { } while (0);` between each of
-// the four chained uv statements) does not reach it: 74.09%, 740 bytes, 185 insns - one extra
-// instruction and no second `lw g_WorldMapPrimPacketIndex`, so the barrier moves statements but
-// cannot break the cse that keeps the single index load. Body below is still the 80.23% one.
-// best 80.23% (736 vs 812 bytes, 184 vs 203 insns): see note above.
-// ROUND 628 (redo lane, was 80.23, re-measured live at 80.23 first): body below is 80.34% -
-// 808 bytes / 202 insns against retail's 812 / 203. THE INDEX LOAD IS SOLVED and the uv block now
-// has retail's shape: four `lw g_WorldMapPrimPacketIndex`, four sll/addu/sll recomputes, and per
-// store `addiu t0,CONST; addu addr,scaled,that; sh` with no displacement. The mechanism: the
-// per-statement volatile read above overshoots (8 loads) only because the CHAINED statement names
-// the index twice, so read it once per pair into a temp - `nIdx = *(volatile s32*)&
-// g_WorldMapPrimPacketIndex;` followed by the chained store gives exactly one load and one scaled
-// recompute per pair. The same trick applies to the second `lhu g_WorldMapViewRotationY` (retail
-// re-reads it after the uv stores; 2.7.2 cse's it otherwise).
-// REMAINING, all in the prologue: (1) retail copies the uv value per pair (`move a2,a3` then two
-// `sh a2,`, `move a2,t1` then two `sh a2,`) where this body stores t0/t1 directly - 2 insns, and
-// with them the whole register rotation (retail uv in a3, uvFlip in t1; ours t0/t1/t2);
-// (2) the volatile re-read re-forms the rotationY address (`lui v0,%hi`) where retail keeps it in
-// t2 across the block - 1 insn. That is the 1-insn/4-byte gap.
-// ALSO MEASURED this round, do not re-derive: (a) the same body WITHOUT the volatile rotationY read
-// = 80.63%, 199 insns / 796 bytes (one index load per pair but the rotY read cse'd, and one
-// instruction SHORT); (b) the eight stores as eight separate statements (same volatile temp per
-// pair) = 83.49%, 204 insns / 816 bytes - a HIGHER fuzzy score but structurally farther: it folds
-// the +0x50 base into a second symbol (D_8009C7A0), emits one `lui $at; addu $at,$at,v0` store and
-// grows the frame to 72, so objdiff's percentage is not monotone here.
-// An array alias of the rotation angle, so cc1 holds its address in a register: a read of the
-// scalar `g_WorldMapViewRotationY` is rematerialised as lui/addiu at each use.
+// best 95.54% (816 bytes / 204 insns vs retail 812 / 203, 67 differing lines).
+// The four reloads of g_WorldMapPrimPacketIndex need no volatile: storing through
+// `*(u16*)&g_WorldMapTilePrims[i].uN` (the u,v pair) produces them, and `s32 uv, uvFlip` kills
+// both in place as retail does (ori a3,a3,0x3f00 / ori t1,t1,0x3f00).
+// Residual: retail holds uv in a3, uvFlip in t1 and the chained-store copy in a2; here uvFlip and
+// the copy share a register, so `ori X,uv,0x80` lands after the first store pair (+1 insn) and
+// `move s1,zero` sits in the prologue instead of the RotMatrixYXZ delay slot (a nop here).
+// Measured: u16/s16 locals = 93.69% at the exact 812 bytes, but combine folds uvFlip|0x3F00 into
+// `ori X,uv,0x3f80`; u16 temps for the stored value, declaration order and the scalar rotation
+// angle are all no better.
+// The array alias of the rotation angle makes cc1 hold its address in a register, as retail does.
 extern volatile u16 g_WorldMapViewRotationYWords[] __asm__("g_WorldMapViewRotationY");
 
-// ROUND 644 (redo lane, was 80.23): best 87.81% - 812 bytes / 203 insns = retail's EXACT size and instruction count, 124 differing lines that are one
-// caller-saved register PERMUTATION plus three shape rows. Body: the four uv store pairs as chained assignments with the
-// index read once per pair through *(volatile s32*)&g_WorldMapPrimPacketIndex (that is what gives retail's four reloads),
-// uv |= 0x3F00 / uvFlip |= 0x3F00 between pairs 3 and 4 (that is what gives retail's per-pair `move` copy for pair 1 and
-// the in-place chain), and the rotation angle read through an ARRAY ALIAS
-// (`extern volatile u16 g_WorldMapViewRotationYWords[] __asm__("g_WorldMapViewRotationY")`) instead of the scalar, which
-// is what made cc1 hold its address in a register across the whole uv block (retail: `la t2` at the top, `lhu a3,0(t2)`
-// ... `lhu v0,0(t2)`) - that single change moved the body 84.09 -> 87.81 and closed the 8-byte/1-insn gap.
-// RESIDUAL, all one hand-out: retail {t2 rotYaddr, t0 base, a3 uv, t1 uvFlip, a2 copy}; this body {t0, a3, a2, t3, t2}
-// over the same six call-clobbered registers, our index in t1 where retail uses v1/v0, plus (a) pair 2's `move a2,t1`
-// copy missing (ours stores the uvFlip register twice), (b) uvFlip|0x3F00 folds to `ori X,a2,0x3f80` off uv where retail
-// does the two-step `ori t1,t1,0x3f00` - the fold keeps uv live past pair 3 and that is what stops uv's own `|= 0x3F00`
-// from being the in-place `ori a3,a3,0x3f00` retail has, and (c) `move s1,zero` sits in the prologue where retail has it
-// in the RotMatrixYXZ delay slot (ours a `nop` there).
-// MEASURED THIS ROUND, do not re-derive: 2.6.0 = 78.17, 2.7.2 -O3 = 84.09, cdk = compile-fail (all on this body);
-// 4-value (no |=) pair 3/4 = 80.34 / 808 bytes; separate i = 0; nOffset = 0; before the loop = byte-identical; naming the
-// pair value in a shared `u16 u` temp (to force the second `move`) = byte-identical; moving `*(u16*)0x1F800004 = 0;`
-// above the uv block = byte-identical. The PERMUTER CANNOT BE USED: permute.sh rejects the base with 'conversion to
-// non-scalar type requested' (the array alias decl), so the remaining knob is hand spelling only.
-// Also: our `addiu v0,s2,88` against retail's `addiu v0,s2,%lo(D_1F800058)` is the same bytes after linking
-// (lever a-constant-derived-address-folds-into-a-live-high-half), not a residual.
-// ROUND 645 (re-measured live: still 87.81%, 812 bytes / 203 insns = retail's exact size and count; 124 differing lines, ALL of them in the uv block, prologue and the two 0x1F8000 store positions - the loop, the CompMatrix/RotMatrixYXZ/SetRotMatrix/SetTransMatrix block and the four inlined addPrim chains are already exact).
-// ROOT CAUSE I DERIVED THIS ROUND (new, the previous note only named the symptoms):
-// (1) uv is the six-register problem. Retail kills uv in place at pair 3 (ori a3,a3,0x3f00) so its original value is dead and the pair-4 value CANNOT be folded - and because uv dies it needs only 3 live payload registers {a3 uv, t1 uvFlip, a2 chained-copy}, leaving t3 spare. This body's uvFlip |= 0x3F00 is folded to ori t3,a2,0x3f80 off uv, which keeps uv (a2) live past pair 3, so the block needs 6 live registers (a3 base, t0 rotYaddr, t1 idx, a2 uv, t2 copy, t3 uvFlip) and gcc pins v0 for the pair-1 base+0x50 constant (addiu v0,a3,80 hoisted into the prologue) - retail computes that addiu inline, which is what frees v1 to hold the index load (lw v1) where this body has to use t1.
-// (2) So the residual is ONE problem, not five: break the uvFlip fold and the whole rotation should fall in (retail order: base t0, rotYaddr t2, uv a3, uvFlip t1, chained copy a2, index in v0/v1).
-// (3) Not tried yet (next lane): a spelling that makes uvFlip's value opaque to cse/combine while keeping ori t1,t1,0x3f00 - e.g. keeping the pre-OR value in a local that the pair-4 statement reads through a different lvalue.
-// DO NOT RE-DERIVE (measured earlier): 2.6.0 = 78.17, 2.7.2 -O3 = 84.09, cdk compile-fail; 4-value (no |=) pairs = 80.34 / 808 bytes; separate i = 0; nOffset = 0; = byte-identical; a shared u16 temp for the pair value = byte-identical; moving the 0x1F800004 store above the uv block = byte-identical. The permuter cannot parse this body ('conversion to non-scalar type requested', from the array-alias decl), so this park is hand-spelling only.
-// The array alias of the rotation angle is load-bearing: a read of the scalar g_WorldMapViewRotationY is rematerialised as lui/addiu at each use, the alias makes cc1 hold its address in a register (that change was 84.09 -> 87.81).
-// addiu v0,s2,88 against retail's addiu v0,s2,%lo(D_1F800058) is the same bytes after linking (lever a-constant-derived-address-folds-into-a-live-high-half), not a residual.
-// Round 663: re-measured live - 87.81%, 812 bytes / 203 insns on BOTH sides (frame, loop, GTE block and the
-//    four addPrim chains exact); every differing line is in the uv block or the prologue. No new lever tried: the
-//    untried item (3) above needs a spelling that hides uvFlip's value from combine while still emitting
-//    'ori t1,t1,0x3f00', and combine tracks it through the defining insn for every spelling tried so far.
-// ROUND 672 (redo lane, re-measured live at 87.81% first, 812 bytes / 203 insns = retail's exact size and count; same body, unchanged).
-// NEW MEASUREMENTS this round, do not re-derive: (a) the two OR updates written INLINE in the store statements
-// ('D[i+8] = D[i+0x30] = (uv |= 0x3F00);') are BYTE-IDENTICAL to the separate statements - object cmp is equal, so the
-// source position of an '|=' is not the knob (the embedded-assignment lever does not reach it here).
-// (b) 'uvFlip += 0x3F00;' (+= instead of |=) DOES defeat the fold: the pair-4 instruction becomes 'ori <uvFlip reg>,...'
-// sourced off the uvFlip register, i.e. retail's shape, BUT it costs one extra 'move' (a second copy of uv|0x80 kept live
-// for the pair-2 stores) so the body is 204 insns / 816 bytes and scores 87.29%; uv is still not killed in place at
-// pair 3 ('ori t3,a2,0x3f00' off the pre-OR register). So breaking the fold alone is NOT sufficient - the +1 insn it
-// costs cancels the rotation it buys. Untried: a spelling that both kills uv in place at pair 3 and sources pair 4 from
-// uvFlip without a copy; every combination measured so far trades one for the other.
-// Still the best 87.81% body below (uv/uvFlip |='s, one '(volatile s32*)&g_WorldMapPrimPacketIndex' read per pair, the
-// rotation angle read through the volatile array alias).
-// ROUND 692 (redo lane, re-measured live at 87.81% first: 812 bytes / 203 insns, 124 differing lines, unchanged).
-// Three new spellings, none a new best: (a) the pair-3 value through a separate local ('uvLo = uv | 0x3F00;')
-// so that uv DIES at that insn and combine's value record for uv is useless - 85.39% / 812 / 203: cc1 instead
-// hoists the ori to the top of the uv block and still folds pair 4, so liveness is not the knob either;
-// (b) 's32 nIdx;' declared before uv/uvFlip = BYTE-IDENTICAL to the body below (declaration order of the index
-// is not a knob); (c) 'nOffset = 0;' as a statement after SetTransMatrix instead of in the for-init =
-// 87.66% / 812 / 203 / 132 differing lines (worse - the move stays in the prologue and one more row shifts).
-// The two fixpoints, stated once: retail kills uv in place at pair 3 ('ori a3,a3,0x3f00'), after which
-// uvFlip's recorded value ((a3|0x80)) can no longer be substituted, so pair 4 keeps its two-step
-// 'ori t1,t1,0x3f00'; every spelling measured here keeps uv live (combine folds pair 4 to 'ori X,a2,0x3f80'),
-// which is why pair 3 cannot be in place. Same story in the prologue: our compile hoists the pair-1 constant
-// ('addiu v0,a3,80') into the prologue, retail emits 'addiu v1,t0,80' inline and computes pair 2's +0x58 from
-// the BARE base ('addiu t0,88') - that pinned v0 is what pushes the index load out of v1 into t1 and rotates
-// the whole six-register hand. So it is one fixpoint, not four defects.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80073B04);
 #else
@@ -2028,22 +1879,19 @@ void func_80073B04(void) {
     s32 i;
     s32 nOtz;
     s32 nOffset;
-    u16 uv;
-    u16 uvFlip;
-    s32 nIdx;
+    s32 uv;
+    s32 uvFlip;
 
     uv = (g_WorldMapViewRotationYWords[0] >> 2) & 0x7F;
     uvFlip = uv | 0x80;
-    nIdx = *(volatile s32*)&g_WorldMapPrimPacketIndex;
-    D_8009C750[nIdx * 0x14] = D_8009C750[nIdx * 0x14 + 0x28] = uv;
-    nIdx = *(volatile s32*)&g_WorldMapPrimPacketIndex;
-    D_8009C750[nIdx * 0x14 + 4] = D_8009C750[nIdx * 0x14 + 0x2C] = uvFlip;
-    uv |= 0x3F00;
-    nIdx = *(volatile s32*)&g_WorldMapPrimPacketIndex;
-    D_8009C750[nIdx * 0x14 + 8] = D_8009C750[nIdx * 0x14 + 0x30] = uv;
-    uvFlip |= 0x3F00;
-    nIdx = *(volatile s32*)&g_WorldMapPrimPacketIndex;
-    D_8009C750[nIdx * 0x14 + 0xC] = D_8009C750[nIdx * 0x14 + 0x34] = uvFlip;
+    *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex].u0 =
+        *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex + 2].u0 = uv;
+    *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex].u1 =
+        *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex + 2].u1 = uvFlip;
+    *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex].u2 =
+        *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex + 2].u2 = uv |= 0x3F00;
+    *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex].u3 =
+        *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex + 2].u3 = uvFlip |= 0x3F00;
     pScratch = (WorldMapProjectionScratch*)PSX_SCRATCH;
     *(u16*)0x1F800004 = 0;
     pScratch->viewRotation.vx = 0;
