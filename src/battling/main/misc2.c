@@ -297,29 +297,22 @@ void BattleEffectInitContext(void) {
 }
 
 extern s32 g_BattleEffectEntryCount;
-extern s32 g_BattleEffectPosX;
-extern s32 g_BattleEffectPosY;
-extern s32 g_BattleEffectPosZ;
+/* One vector; misc3 writes it whole. */
+extern VECTOR g_BattleEffectPosX;
 extern MATRIX g_BattleBaseMatrix;
 extern void func_8008D680(BattleEffect *, MATRIX *, s32);
 extern void BattleEffectUpdateEntries(BattleEffect *, u8 *, MATRIX *);
 
 void BattleEffectSetMatrix(u8 *p0, MATRIX *p1) {
-    s32 n = g_BattleEffectEntryCount;
     BattleEffect *pEffect = g_BattleEffect;
 
-    /* The first two position stores are volatile on purpose: they are the
-       scheduling barriers that keep each global's load next to its own store
-       (plain field stores let gcc hoist all three loads, 63.89%), while the
-       third store has to stay movable to fill the call's delay slot (with it
-       volatile too, 95.19%). */
-    *(volatile s16 *)&pEffect->x = g_BattleEffectPosX;
-    *(volatile s16 *)&pEffect->y = g_BattleEffectPosY;
-    pEffect->z = g_BattleEffectPosZ;
+    pEffect->x = g_BattleEffectPosX.vx;
+    pEffect->y = g_BattleEffectPosX.vy;
+    pEffect->z = g_BattleEffectPosX.vz;
     pEffect->rotX = 0;
     pEffect->rotY = 0;
     pEffect->rotZ = 0;
-    func_8008D680(pEffect, &g_BattleBaseMatrix, n);
+    func_8008D680(pEffect, &g_BattleBaseMatrix, g_BattleEffectEntryCount);
     gte_SetTransRotMatrix_gpr(p1);
     BattleEffectUpdateEntries(pEffect, p0, p1);
 }
@@ -578,156 +571,11 @@ void BattleStoreSlotPositions(BattleQuad *p0, BattleQuad *p1, s32 arg2, u8 *p3, 
     g_BattleSlotStoreCount++;
 }
 
-/* 98.06%: inverting the condition (`if (t >= 0x1001)`) is what makes reorg put
-   `li v0,1` in the bnez delay slot instead of a separate block with a `j`, and
-   `hw + arg1` fixes the addu operand order. Left over: the original keeps the
-   sum in the parameter's $a1 and the hw temp in $v1 (`lh v1; addu a1,v1,a1;
-   slti v1,a1`), ours assigns the sum to $v1 and the temp to $v0. Also tried
-   `arg1 += hw` in place, a separate s32/s16 local, and `t` declared after the
-   load - the sum pseudo never coalesces back into $a1. Also retried this
-   session as `arg1 = *(s16 *)(p0 + 0xB6) + arg1` in place and with a `hw`
-   local (both 97.78%, operands come out swapped as well); 2.6.0 gives 97.22
-   and 2.7.2-cdk 97.78, so the preset is not the lever. Retested this session:
-   2.7.2-cdk -O2 98.06, -O3 98.06, -G0 98.06, cdk -O3 compile-failed. Round 199:
-   retail's allocation is OURS ONE REGISTER HIGHER - retail `lh v1,0xB6` + sum
-   in `$a1` (the parameter's own register, freed by the add) against ours
-   `lh v0` + sum in `$v1` - and `arg1 += hw;` / `arg1 += *(s16 *)(p0 + 0xB6);`
-   do NOT coalesce the sum into that `$a1` (both `addu v1,a1,v0`, 97.78), so the
-   in-place spelling is not the lever either. A single shared exit (`result`
-   variable) is worse: it grows the frame to 76 bytes and 84.17%.
-   Round 288: a 3-minute permuter run from this body (2072 iterations,
-   base=best=35) found nothing; see func_800732AC above for why the whole class
-   (a dying single-use temp taking our cc1's lowest free register, $v0 here for
-   the `lh` against retail's $v1) is a local_alloc difference, not a source
-   shape.
-   Round 333: 98.61% (72 bytes, retail's size) with the load and the sum spelled
-   as TWO statements and a bare declaration (`s32 t; t = *(s16 *)(p0 + 0xB6);
-   t = t + arg1;`) - that alone fixes retail's `lh v1,0xB6`. The two remaining
-   instructions are the DESTINATIONS: ours `addu v1,v1,a1` / `slti v0,v1,4097`
-   against retail `addu a1,v1,a1` / `slti v1,a1,4097`. Root cause measured this
-   round: with the sum spelled INLINE in the condition (`if ((t + arg1) >=
-   0x1001)`) cc1 DOES put the sum in the parameter's $a1 (`addu a1,v1,a1`, load
-   also in $v1), but then the sum has a single use, so the slti redefines $a1 in
-   place (`slti a1,a1,4097`) where retail used the dead $v1. Giving the sum its
-   second use (the division) is what moves it back to $v1 and the load to $v0
-   (98.06). Retail keeps a multi-use sum in the argument register across the
-   branch; our local_alloc will not, and that is why no spelling reaches 100.
-   Two permuter runs this round (from this body and from the inline one) only
-   re-found the inline form with the DIVISION reading the raw load instead of
-   the sum, i.e. by changing what the body computes.
-   Round 394: four more shapes at 72 bytes, all 18 instructions: `arg1 =
-   hw + arg1;` with the load as a separate statement 97.78 (97.22 under 2.6.0),
-   `s32 t = *(s16 *)(p0 + 0xB6) + arg1;` as one initialised declaration 98.06,
-   and `t = arg1; hw = *(s16 *)(p0 + 0xB6); t = t + hw;` (the copy-to-local
-   spelling that local-alloc ties) 97.78. The two-statement form above stays the
-   best at 98.61. Preset ruled out for this body: 2.6.0 98.06, 2.7.2-cdk
-   compile-failed (unit-wide), -O3 98.61, -O1 59.72, -G0 compile-failed. gcc
-   2.8.1 (Psy-Q 4.4) is ruled out for the whole unit: under it this body scores
-   61.39 and six of the unit's fourteen matched functions fall to 61-96
-   (BattleEffectInitContext 88.56, BattleStoreSlotPositions 86.87), so misc2 is
-   not a 2.8.1 unit. The residual is the one instruction pair: retail keeps a
-   multi-use sum in the dying parameter's $a1 (`addu a1,v1,a1`) and reuses the
-   dead $v1 for the slti, ours puts the sum in $v1 and the slti in $v0. The
-   neighbouring park above (99.91%) reports the same signature - "gcc 2.7.2's
-   local_alloc will not reuse an argument register that it charged to this
-   block; retail's compiler did" - so this unit has three stubs in one
-   allocator class; do not spend another lane hand-dialling it.
-   Round 394 also measured an empty `do { t = t + arg1; } while (0)` around the
-   sum: byte-identical 98.61, the tie does not move.
-   Round 410: un-parked and re-measured 98.61% / 72 bytes (retail's size). The
-   realistic typing of the same body - `Actor *p0`, `t = (s16)p0->gaugePoints`,
-   `p0->gaugeValue` and BATTLE_GAUGE_POINTS_PER_LEVEL (the parked body below) -
-   is byte-identical at 98.61, so the residual is not a typing artefact.
-   Also measured this round, both 18 insns / 72 bytes: writing the sum twice so
-   cse merges it into one two-use pseudo (`if ((t + arg1) >= 0x1001) return
-   ((t + arg1 - 0xFF1) / 20) < ...`) is 98.06 and still allocates the sum to
-   `$v1`; a `u32 amount = arg1` copy of the parameter (the parameter-copy
-   signedness lever) coalesces to no instruction and leaves the code identical.
-   One fact for a later lane: retail reads 0xB6 with `lh` here but with `lhu`
-   in BattleAccumulateGaugePoints (asm/battling/main/misc2.s line 986), so the
-   field is u16 and this function's original C read it as signed.
-   Round 425: re-parked at 98.61% / 72 bytes (retail's size, 18 insns). The
-   residual is ONE root cause, the sum's register: retail keeps it in the dying
-   parameter's $a1 (addu a1,v1,a1 / slti v1,a1,4097 / addiu v1,a1,-4081) and
-   ours puts it in the load temp's $v1 (addu v1,v1,a1 / slti v0,v1,4097), with
-   the bnez operand and the addiu following. Fresh evidence: the -da .lreg dump
-   for this exact body shows cc1's RTL makes the sum the SAME pseudo as the load
-   ((set (reg/v:SI 74) (plus:SI (reg/v:SI 74) (reg:SI 5 a1))), "Register 74
-   used 5 times across 7 insns", live into basic block 2), so it is a GLOBAL
-   allocno handed $v1 by REG_ALLOC_ORDER - the load temp never gets its own
-   register to lose. A cc1 probe (same cc_flags, -G8) of five other spellings -
-   arg1 += t, arg1 = arg1 + t, arg1 = t + arg1, s16 load + s32 sum, and an
-   initialised-declaration sum - emits lh $2 / addu $3 / slt $2 in all five,
-   i.e. load $v0, sum $v1, compare $v0, and none hands the sum the parameter's
-   $a1. Retail's hand-out needs an allocno preferenced to $a1 that our cc1 has
-   no source shape for: park it, do not re-dial.
-   Round 438 (REDO, un-parked and re-measured): the parked body is honest at
-   98.61% / 72 bytes / 18 insns (retail's size), confirmed twice. Two new
-   spellings, both 97.78% / 72 bytes / 10 differing lines, that pin the
-   allocator behaviour rather than guess at it: (a) `t = arg1; t += (s16)
-   p0->gaugePoints;` emits lh $v0 / addu $v1,a1,v0 / slti $v0 - so with the sum
-   as a pseudo DISTINCT from the load the allocator still hands the sum $v1 and
-   demotes $a1 to a source, never a destination; (b) `arg1 += (s16)
-   p0->gaugePoints;` (the parameter modified in place, i.e. the one spelling
-   that would give the sum $a1 for free) emits the identical 10 differences,
-   which is source-level proof of the local_alloc rule in the note above: cc1
-   2.7.2 abandons a parameter's incoming register once the parameter is set in
-   this block. Do not re-dial; the only lever left is a compiler whose
-   local_alloc keeps arguments' home registers, and no preset in the repo does
-   (2.6.0 98.06, -O3 98.61, 2.8.1 breaks six matched functions). */
-// Round 550 (REDO lane, un-parked and re-measured): 98.61% / 72 bytes / 18 insns,
-//    retail's exact size. The residual is one allocator pair - retail addu a1,v1,a1 /
-//    slti v1,a1,4097, ours addu v1,v1,a1 / slti v0,v1,4097 - and lever.py's
-//    a-two-use-sum-does-not-tie entry closes it: the sum is the load's own pseudo, a
-//    global allocno handed $v1 by REG_ALLOC_ORDER, and no source shape hands it the
-//    dying parameter's $a1. Already measured by a five-spelling cc1 probe, two
-//    permuter runs, and 2.6.0 / 2.7.2-cdk / -O3 / -G0 (97-98). Not re-dialled.
-// Round 599 (REDO lane, un-parked and re-measured): 98.61% / 72 bytes / 18 insns,
-// retail exact size and count; the four rows are the pair already named above - retail
-// addu a1,v1,a1 / slti v1,a1,4097 with the sum in the dying parameter $a1, ours
-// addu v1,v1,a1 / slti v0,v1,4097. Re-measured this round: the parameter-first
-// declaration-initialised sum (t = arg1 + (s16)p0->gaugePoints) is 97.78% / 72 bytes /
-// 10 rows, lh $v0 and sum $v1 - the distinct-pseudo form round 438 (a) measured, so the
-// coalesced 98.61 body is the best spelling this cc1 reaches and the residual stays the
-// allocator hand-out, not a structure error. Not re-dialled further; below 99 so no
-// permuter run (two already done above).
-// Round 637 (REDO lane, un-parked and re-measured): 98.61% / 72 bytes / 18 insns,
-//    retail's exact size and count; the four rows are still only the hand-out pair -
-//    retail addu a1,v1,a1 / slti v1,a1,4097 (the sum in the dying parameter's $a1, the
-//    freed load register taking the slti) against ours addu v1,v1,a1 / slti v0,v1,4097.
-//    levers.md 'a-two-use-sum-does-not-tie' is this exact function and closes the class
-//    (the -da dump shows the sum IS the load's own pseudo, a global allocno live into
-//    block 2, handed $v1 by REG_ALLOC_ORDER; a fresh sum pseudo is 97.78 with the load in
-//    $v0). Below 99 so no permuter run per the park lane; nothing re-dialled.
-// Round 654 (REDO lane, un-parked and re-measured): 98.61% / 72 bytes / 18 insns,
-// retail exact size and count; the 8 differing lines are the two named rows only -
-// retail addu a1,v1,a1 / slti v1,a1,4097 (sum in the dying parameter $a1) against
-// ours addu v1,v1,a1 / slti v0,v1,4097. levers.md a-two-use-sum-does-not-tie IS this
-// function and says do not measure the class again (the -da dump shows the two-statement
-// load+sum is one global allocno handed $v1; a distinct-pseudo sum is 97.78 with the load
-// in $v0). Below 99 so no permuter run per the park lane; nothing re-dialled.
-// Round 654 (REDO lane, un-parked and re-measured): 98.61% / 72 bytes / 18 insns,
-// retail exact size and count; the 8 differing lines are the two named rows only -
-// retail addu a1,v1,a1 / slti v1,a1,4097 (sum in the dying parameter $a1) against
-// ours addu v1,v1,a1 / slti v0,v1,4097. levers.md a-two-use-sum-does-not-tie IS this
-// function and says do not measure the class again (the -da dump shows the two-statement
-// load+sum is one global allocno handed $v1; a distinct-pseudo sum is 97.78 with the load
-// in $v0). One spelling not in that lever, measured this round: the sum embedded in the
-// condition, `if ((arg1 += (s16)p0->gaugePoints) >= 0x1001)`, is 97.78% / 72 bytes with
-// 10 rows - the sum still lands in $v1 and only the addu operand order changes
-// (addu v1,a1,v0), so the embedded form does not tie the sum to $a1 either. Below 99 so
-// no permuter run per the park lane.
-// Round 678 (REDO lane, un-parked and re-measured): 98.61% / 72 bytes / 18 insns, retail
-// exact size and count; the 8 rows are the hand-out pair only - retail addu a1,v1,a1 /
-// slti v1,a1,4097 (the sum in the dying parameter $a1, the freed load register taking the
-// slti) against ours addu v1,v1,a1 / slti v0,v1,4097. One shape not in the notes, measured
-// this round: the ternary return `return (t < 4097) ? 1 : ((t - 0xFF1) / 20) < gaugeValue`
-// is 70.83% / 80 bytes / 20 insns - it inverts the branch and duplicates the division, so
-// the if-then-return form stays the body. Root cause unchanged and already named:
-// a-parameter-home-register-is-abandoned-when-its-block-sets-it - the only spelling that
-// gives the sum the incoming $a1 is an in-place parameter update, and cc1 2.7.2 renames it
-// to a fresh pseudo. Measured dead rounds 288/333/394/410/425/438/550/599/637/654 plus a
-// five-spelling cc1 probe and two permuter runs. Below 99 so no permuter run.
+/* Parked at 98.61% (72 bytes, retail's size). Retail keeps the sum in the
+   parameter's $a1 (addu a1,v1,a1 / slti v1,a1,4097); ours puts it in the load's
+   $v1 (addu v1,v1,a1 / slti v0,v1,4097). No better: arg1 += points, a single
+   result variable, inverted test, an s16 sum, a quotient local; gcc 2.6.3 is
+   98.06 on the same body. */
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80073DE4);
 #else
