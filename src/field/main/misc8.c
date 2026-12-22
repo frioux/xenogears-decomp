@@ -598,12 +598,13 @@ void FieldSetSpriteStepFromAngle(SpriteData*, s16, FieldActor*);
 // This unit only tests the party slot against zero, and the original loads it signed.
 extern s16 g_FieldPlayerActorPartySlot;
 
-// PARKED (95.75%, 407 insns against retail 409). Replays the leader's recorded frames for
-// the other party actors. The do-while after pSlot keeps the guard block apart from the
-// prologue. Left: retail forms g_FieldPlayerActorPartySlot's address with la and reads it
-// through the register (ours reads the symbol directly), keeps one more copy of the actor
-// pointer in the second loop, and holds only the normal base (ring+0x30) in a saved
-// register while re-forming the step base (ring+0x20) each iteration (ours the reverse).
+// PARKED (97.03%, 405 of retail's 409 insns). Replays the leader's recorded frames for the other
+// party actors. Both loops match; the only difference left is the prologue: retail forms
+// g_FieldPlayerActorPartySlot's address with la before moving sp and reads it through $v1 (ours
+// reads the symbol directly), and it loads the ring's normal base into $s8 after the second loop's
+// guard. Lead: an empty do-while(0) after 'pSlot = &g_FieldPlayerActorPartySlot;' gives the la
+// (98.04%); it is a probe, so the natural source of a register-held address is still to be found. A
+// one-member struct view of the slot does not do it.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800815F0);
 #else
@@ -622,12 +623,8 @@ void func_800815F0(void) {
     s32 positionX;
     s32 positionY;
     s32 positionZ;
-    s16* pSlot;
 
-    pSlot = &g_FieldPlayerActorPartySlot;
-    do {
-    } while (0);
-    if (*pSlot != 0) {
+    if (g_FieldPlayerActorPartySlot != 0) {
         for (i = 0; i < g_FieldActiveActorCount; i++) {
             pLoopActor = (FieldActor*)(i * sizeof(FieldActor) + (int)g_FieldActors);
             if (!(pLoopActor->pActorData->scriptFlags.flags & 0x1000000)) {
@@ -682,18 +679,18 @@ void func_800815F0(void) {
                     if (!(walkmeshTriMaterial & 0x420000)) {
                         if (D_800C3910 == -1) {
                             if (pSpriteData->groundY == ((s16*)&pActorData->position)[3]) {
-                                if (pActorData->curAnimationId == 6) {
-                                    pActorData->flags |= 0x1000;
+                                if (pActorData->curAnimationId != 6) {
+                                    if (pActorData->curAnimationId != pActorData->defaultAnimationId) {
+                                        pActorData->curAnimationId = pActorData->defaultAnimationId;
+                                        if (pActorData->curAnimationId < 0) {
+                                            pActorData->curAnimationId = 0;
+                                        }
+                                        FieldSetGearModelAnimationForActor(pSpriteData, pActorData->curAnimationId,
+                                            pFieldActor);
+                                    }
                                     continue;
                                 }
-                                if (pActorData->curAnimationId != pActorData->defaultAnimationId) {
-                                    pActorData->curAnimationId = pActorData->defaultAnimationId;
-                                    if (pActorData->curAnimationId < 0) {
-                                        pActorData->curAnimationId = 0;
-                                    }
-                                    FieldSetGearModelAnimationForActor(pSpriteData, pActorData->curAnimationId,
-                                        pFieldActor);
-                                }
+                                pActorData->flags |= 0x1000;
                                 continue;
                             }
                         } else {
