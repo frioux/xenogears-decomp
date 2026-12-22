@@ -212,8 +212,8 @@ typedef struct {
 } BattleSpriteState; // Size: 0xA8
 
 // A battle participant. g_BattleActors[] holds one pointer per slot. Only the
-// fields read by src/battle/main/misc24 and misc25 are named; other battle
-// units reach past 0x186, so 0x1A0 is a lower bound on the real size. The gear
+// fields read by src/battle/main/misc24 and misc25 are named. The size is the one
+// func_800AAD54 allocates and copies when it clones an actor. The gear
 // side's Model (include/libgear/main.h) is the same layout and names the
 // height/attach/position fields below the same way.
 typedef struct {
@@ -255,8 +255,8 @@ typedef struct {
     /* 0x04C */ s32 pArrivalScript; // script offset resumed when the actor is within arrivalDistance
     /* 0x050 */ s32 pWaitScript; // script offset resumed when waitTimer reaches waitFrames
     /* 0x054 */ s32 pGroundScript; // script offset resumed when the ground projection puts the sprite lower than its gravity
-    /* 0x058 */ u16 followTargetId; // target id func_800AEF68 resolves every frame to write posX/posY/posZ from that actor's position; 0 = none
-    /* 0x05A */ u16 followJointIndex; // which of that actor's sprites the composed matrix comes from
+    /* 0x058 */ s16 followTargetId; // target id func_800AEF68 resolves every frame to write posX/posY/posZ from that actor's position; 0 = none
+    /* 0x05A */ s16 followJointIndex; // which of that actor's sprites the composed matrix comes from
     /* 0x05C */ u8 parentActorSlot; // g_BattleActors slot of the actor whose transform this one inherits; 0xFF = none
     /* 0x05D */ u8 isAttached;
     /* 0x05E */ s16 parentJointIndex; // which of the parent's sprites this one hangs off
@@ -276,7 +276,7 @@ typedef struct {
     /* 0x088 */ s16 posX;
     /* 0x08A */ s16 posY;
     /* 0x08C */ s16 posZ;
-    /* 0x08E */ u16 moveDistance; // the distance a move command stops at: the distance commands scale its operand by the actor's size, and command 0x2E copies it into arrivalDistance
+    /* 0x08E */ s16 moveDistance; // the distance a move command stops at: the distance commands scale its operand by the actor's size, and command 0x2E copies it into arrivalDistance
     /* 0x090 */ s16 textureOffsetX; // added to the material records' texture x, as in libgear's Model; negative = no offset
     /* 0x092 */ u16 textureOffsetY;
     /* 0x094 */ u16 blendOffsetX; // added to the command's x, as in libgear's Model (func_800AE2A4)
@@ -301,8 +301,7 @@ typedef struct {
     /* 0x110 */ mem_addr pEntries; // numEntries BattleActorEntry records
     /* 0x114 */ mem_addr pModelListEntries; // freed one by one with BattleFreeModelListEntryBuffers
     /* 0x118 */ Temp8* pTextures; // the libgear texture-upload records of the model: freed one by one with BattleFreeImageEntry
-    /* 0x11C */ u8 unk11C[0x84];
-} BattleActor; // Size: 0x1A0
+} BattleActor; // Size: 0x11C
 
 // The per-slot action state a slot entry carries at +0xA4 (0xCC bytes): the
 // status words, the scaled stats and the slot's copy of the equipped weapon
