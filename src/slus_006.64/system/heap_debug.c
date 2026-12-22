@@ -2,7 +2,7 @@
 #include "system/memory.h"
 #include "psyq/pc.h"
 
-extern void func_800379C8(u8*);
+extern void FontPrintfThunk(u8*);
 
 // .sbss
 int g_HeapDebugDumpFileHandle;
@@ -19,7 +19,7 @@ void HeapDumpToFile(char *pOutputFilePath) {
     g_HeapDebugDumpFileHandle = PCcreate(pOutputFilePath, 0);
     g_HeapDebugPrintfFn = (FnPrintf_t*)HeapWriteToDebugFile;
     HeapDebugDump(1, 0, 0, HEAP_DEBUG_PRINT_ALL);
-    g_HeapDebugPrintfFn = (FnPrintf_t*)func_800379C8;
+    g_HeapDebugPrintfFn = (FnPrintf_t*)FontPrintfThunk;
     PCclose(g_HeapDebugDumpFileHandle);
 }
 

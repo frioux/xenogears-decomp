@@ -77,7 +77,7 @@ extern void BattleEffectStepFire(void);
 extern void BattleDrawFighterSelection(void* pOt, s32 arg);
 extern void BattleDrawTextPrims(void* pOt);
 extern void BattleDrawEffectImage(void* pOt, s32 arg1, s32 arg2);
-extern void func_8008BC04(void);
+extern void BattleYieldTask(void);
 extern void SoundSetAudioManagerTempoScaleWithFade(s32 arg0, s32 arg1, s32 arg2);
 extern void BattleEffectFreeResources(void);
 extern void BattleClearScreen(s32 arg);
@@ -489,7 +489,7 @@ extern s32 BattleIsDefaultTextList(void);
 extern void BattleReloadSlotEntries(void);
 extern void BattleUpdateTextWindow(void);
 extern void ControllerMergeStates(void);
-extern void func_8008BC04(void);
+extern void BattleYieldTask(void);
 extern void SystemStringUpdateAndDraw(void* pString, void* pOt, s32 arg);
 extern void BattleUpdateFight(void* pActor1, void* pActor0);
 extern void BattleOrbitCameraAroundCombatants(void* pActor1, void* pActor0);
@@ -533,7 +533,7 @@ void BattleDrawEffectFrame(void) {
         BattleDrawFighterSelection(g_BattleRootOrderingTable, 0);
         BattleDrawTextPrims(g_BattleRootOrderingTable);
         BattleDrawEffectImage(g_BattleRootOrderingTable, 0xC0, 1);
-        func_8008BC04();
+        BattleYieldTask();
     }
 }
 
@@ -815,7 +815,7 @@ screenRelease:
     BattleSetBothSidesUser();
     g_BattleFrameWaitCount = 0;
     BattleSetScreenTileBlack();
-    func_8008BC04();
+    BattleYieldTask();
     goto reinit;
 
 sharedAudioManager:
@@ -843,7 +843,7 @@ audioManagerReady:
     HeapFree(pArchive);
     BattleInitSpriteRectTable();
     BattleInitMessageWindow();
-    func_8008BC04();
+    BattleYieldTask();
     g_BattleMultiplyNodeMatrices = 0;
 
 reinit:
@@ -956,7 +956,7 @@ runLoop:
             break;
         }
         BattleQueueActorPrims((Misc10Actor*)pScene);
-        func_8008BC04();
+        BattleYieldTask();
     }
 
 done:
@@ -1021,7 +1021,7 @@ newRound:
             BattleRenderCameraFrame(pScene);
             if (g_BattleScreenMode == 3) {
                 g_BattleFrameWaitCount = 0;
-                func_8008BC04();
+                BattleYieldTask();
                 goto case3;
             }
             break;
@@ -1084,7 +1084,7 @@ newRound:
         }
         FontSetPositionsByOffsetClamped(0x9E, 0);
         FontSetColor(0xFF, 0xFF, 0);
-        func_8008BC04();
+        BattleYieldTask();
     }
 
 }
@@ -1260,8 +1260,8 @@ void BattleInitGaugeEnv(Misc10GaugeEnv* pEnv) {
     BattleCopyVertexOffsetFlip(&g_BattleGaugeVertexOffsets[4], &pEnv->barPrim[5].x3);
 
     SetDrawTPage(&pEnv->barTpage, 0, 1, (u16)GetTPage(0, 1, 0, 0));
-    func_800732AC(&pEnv->barFront[0], &pEnv->barPrim[0], 0x90);
-    func_800732AC(&pEnv->barBack[0], &pEnv->barPrim[0], 0x90);
+    BattleCopyWords(&pEnv->barFront[0], &pEnv->barPrim[0], 0x90);
+    BattleCopyWords(&pEnv->barBack[0], &pEnv->barPrim[0], 0x90);
 
     for (i = 0; i < 6; i++) {
         pEnv->barFront[i].len = 5;

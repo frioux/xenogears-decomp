@@ -35,10 +35,10 @@ void func_80037878(u8* pData, s32 nCount, s32 nSize, ArchiveCompareFn pCompare) 
 #endif
 
 // Hand-written assembly: the address of the stored word is built in $t0.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_800379B4);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", BattlingSetMainTaskIndex);
 
 // Hand-written: `j FontPrintf` / `nop`, a tail call that no gcc 2.x MIPS port emits.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_800379C8);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", FontPrintfThunk);
 
 void ArchiveNoOp(void) {
 }

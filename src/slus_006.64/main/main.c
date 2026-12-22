@@ -28,7 +28,7 @@ extern void SoundGetPendingSpuCommandType(int);
 extern void SystemResetGlobalState(void);
 extern void GameStartEncounterLoad(void);
 extern void GfxResetWorkLists(void);
-extern void func_800379B4(int);
+extern void BattlingSetMainTaskIndex(int);
 extern void SystemNop(void);
 extern void GameShowSplashScreen(void);
 extern void ChangeGameState(unsigned int);
@@ -118,7 +118,7 @@ void MainSystemInit(void) {
     SystemResetGlobalState();
     GameStartEncounterLoad();
     GfxResetWorkLists();
-    func_800379B4(0);
+    BattlingSetMainTaskIndex(0);
 
     g_CurGameStateOverlayID = -1;
     g_CurGameStateOverlayBuffer = NULL;

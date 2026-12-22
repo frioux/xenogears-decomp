@@ -182,7 +182,7 @@ extern void BattleDrawActorShadow(void* pActor, u_long* pOt, MATRIX* pMatrix);
 extern void BattleDrawFrameHud(void* pActor);
 extern void BattleDrawTimedSpritePrims(s32 pOt);
 extern void BattleQueueGaugePrims(void* pA, void* pB);
-extern void func_80031678(void* pOt, void* pPrim);
+extern void AddPrimPolyG4(void* pOt, void* pPrim);
 extern MATRIX g_BattleBaseMatrix;
 
 void BattleDrawHexagonOutline(s32 posX, s32 posZ, s32 heading) {
@@ -523,7 +523,7 @@ extern u16 g_BattleRingClut;
 extern u16 g_BattleRingTpage;
 extern u16 g_BattleRingTexV;
 extern POLY_FT4* g_BattleDrawPrimPool1;
-extern void func_800732AC(void* pDst, void* pSrc, s32 n);
+extern void BattleCopyWords(void* pDst, void* pSrc, s32 n);
 
 void BattleInitViewOriginRing(u8* pArg) {
     TIM_IMAGE tim;
@@ -558,7 +558,7 @@ void BattleInitViewOriginRing(u8* pArg) {
         setUV4(p, 0x3F, g_BattleRingTexV + 0x3F, 0x3F, g_BattleRingTexV, 0, g_BattleRingTexV + 0x3F, 0, g_BattleRingTexV);
         p++;
     }
-    func_800732AC(g_BattleDrawPrimPool1, g_BattleDrawPrimPools[0], 0xA00);
+    BattleCopyWords(g_BattleDrawPrimPool1, g_BattleDrawPrimPools[0], 0xA00);
 }
 
 /* What this body cost to recover, all load-bearing:
@@ -1035,7 +1035,7 @@ done:
     BattleRenderShadedSpans(pWork->pOt[g_BattleDrawBufferIndex], g_BattleCameraTarget.vx, g_BattleCameraTarget.vz);
     BattleAttachActorPrims(pWork);
     BattleAddSharedPrim();
-    func_80031678(g_BattleRootOrderingTable, &g_BattleBackdropQuads[g_BattleDrawBufferIndex]);
+    AddPrimPolyG4(g_BattleRootOrderingTable, &g_BattleBackdropQuads[g_BattleDrawBufferIndex]);
     return 0;
 }
 

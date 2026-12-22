@@ -647,7 +647,7 @@ extern s32 BattleGetScreenMode(void);
 extern s32 Sprintf(char *, char *, ...);
 extern s32 BattleVectorDistance(u8 *, u8 *);
 extern s32 BattleVectorDistance2D(u8 *, u8 *);
-extern void func_800379C8(char*, ...);
+extern void FontPrintfThunk(char*, ...);
 extern u8 g_BattleActionEntryIndices[];
 extern u8 g_BattleActionEntryCircleIndices[];
 extern s32 g_BattleHitPointX;
@@ -740,7 +740,7 @@ void BattleActorApplyCenterPosition(Actor* p);
 
 /* Hand-written assembly, down to the nop after its return: the shaded grid renderer saves
    registers below $sp without a frame and has unpadded GTE commands and `add`. */
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80072D18);
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", BattleDrawGridSpans);
 
 /* The depth is consumed out of $a2 by gte_ldir123_dp_a2, so the third
    parameter must stay in place. */
@@ -771,13 +771,13 @@ void BattleScaleStridedSVectorGpf12(SVECTOR *pIn, SVECTOR *pOut, s32 scale) {
     gte_stir123_lh(pOut);
 }
 
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_8007313C);
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", BattleBlurImage);
 
 /* Hand-written assembly: hand-scheduled GTE loads and MVMVAs, temps $t1-$t6 with $v0/$v1 free. */
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800731F8);
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", BattleScaleMatrixColumns);
 
 /* Hand-written assembly: a leaf whose word-copy loop runs through $t0 with $v0 free. */
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800732AC);
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", BattleCopyWords);
 
 void BattleEffectInitContext(void) {
     BattleEffect *pEffect = BattleEffectCreateWorkKind(3, 0);
@@ -1965,11 +1965,11 @@ void BattlePrintMessageQueue(Actor* p) {
     s32 idx;
 
     idx = p->messageQueue.readIdx;
-    func_800379C8("%s:");
+    FontPrintfThunk("%s:");
     for (i = 0; i < p->messageQueue.count; i++) {
-        func_800379C8("%d", p->messageQueue.buf[(idx++) & (sizeof(p->messageQueue.buf) - 1)]);
+        FontPrintfThunk("%d", p->messageQueue.buf[(idx++) & (sizeof(p->messageQueue.buf) - 1)]);
     }
-    func_800379C8("\n");
+    FontPrintfThunk("\n");
 }
 
 // The combo of each action index, as the frame HUD prints it.
@@ -3831,10 +3831,10 @@ void BattleUpdateCameraPosition(Actor* p) {
         if (buttons & CTRL_BTN_R2) {
             g_BattleCameraRigRadius += 0x10;
         }
-        func_800379C8("ANG %x\n", g_BattleCameraRigAngleOffset & 0xFFF);
-        func_800379C8("REF %x\n", g_BattleCameraRigTargetYOffset);
-        func_800379C8("CAM %x\n", g_BattleCameraRigYOffset);
-        func_800379C8("LEN %x\n", g_BattleCameraRigRadius);
+        FontPrintfThunk("ANG %x\n", g_BattleCameraRigAngleOffset & 0xFFF);
+        FontPrintfThunk("REF %x\n", g_BattleCameraRigTargetYOffset);
+        FontPrintfThunk("CAM %x\n", g_BattleCameraRigYOffset);
+        FontPrintfThunk("LEN %x\n", g_BattleCameraRigRadius);
     }
 
     pos = p->midPosition;

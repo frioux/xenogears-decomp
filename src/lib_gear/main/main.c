@@ -132,8 +132,8 @@ extern s16 g_LibGearSwingAngle;
 extern s16 g_LibGearSwingScale;
 
 void LibGearRenderModelWithEffects(Model* pModel, MATRIX* pViewMatrix, MATRIX* pLightMatrix, s32 renderMode, s32 frameStep, u_long* pOt, s32 packetIndex);
-void func_80026F44(s32 count, s32 level, void* pDst, void* pSrc);
-void func_80026FE8(s32 count, s32 level, void* pDst, void* pSrc, void* pSrc2);
+void GfxFadePalette(s32 count, s32 level, void* pDst, void* pSrc);
+void GfxBlendPalette(s32 count, s32 level, void* pDst, void* pSrc, void* pSrc2);
 void LibGearUpdateModelAttachment(Model* pModel);
 extern LibGearTrailPool g_LibGearTrailPool;
 
@@ -2544,14 +2544,14 @@ s32 LibGearUpdateTextureAnimation(LibGearTextureAnimation* pTexture, s32 frameSt
 
         switch (pTexture->mode) {
             case 0:
-                func_80026F44(pTexture->pixelCount, frame, pTexture->pResultPixels, pTexture->pPixels);
+                GfxFadePalette(pTexture->pixelCount, frame, pTexture->pResultPixels, pTexture->pPixels);
                 if (pTexture->pTarget == NULL) {
                     LoadImage(&pTexture->rect, (u_long*)pTexture->pResultPixels);
                 }
                 break;
             case 1:
                 pixelCount = pTexture->pixelCount;
-                func_80026FE8(pixelCount, frame, pTexture->pResultPixels, pTexture->pStartPixels, pTexture->pPixels);
+                GfxBlendPalette(pixelCount, frame, pTexture->pResultPixels, pTexture->pStartPixels, pTexture->pPixels);
                 if (pTexture->pTarget == NULL) {
                     LoadImage(&pTexture->rect, (u_long*)pTexture->pResultPixels);
                 }

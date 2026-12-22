@@ -1056,13 +1056,13 @@ void SystemStringClearHighlightRow(SystemString* pString) {
 #define SYSTEM_STRING_FLAG_UPLOAD_WAIT 0x10 // an upload is in flight a frame longer
 
 // AddPrim inlined: the backdrop tile goes into the ordering table through the
-// two-word link below, the row sprites through func_80031798 and the draw mode
+// two-word link below, the row sprites through AddPrimSprt and the draw mode
 // through the AddPrim function itself.
 #define SystemLinkPrim(pOt, pPrim)                                                             \
     (*(u_long*)(pPrim) = (*(u_long*)(pPrim) & 0xFF000000) | (*(u_long*)(pOt) & 0xFFFFFF),       \
      *(u_long*)(pOt) = (*(u_long*)(pOt) & 0xFF000000) | ((u_long)(pPrim) & 0xFFFFFF))
 
-extern void func_80031798(void* pOt, void* pPrim);
+extern void AddPrimSprt(void* pOt, void* pPrim);
 
 
 void SystemStringUpdateAndDraw(SystemString* pString, u_long* pOt, int context) {
@@ -1135,7 +1135,7 @@ void SystemStringUpdateAndDraw(SystemString* pString, u_long* pOt, int context) 
             pString->pRows[row].sprt[context][1].y0 = pString->y + pString->lineHeight * i;
             pString->pRows[row].sprt[context][1].w =
                 (pString->pRows[row].rowWidth - SYSTEM_STRING_PAGE_SPLIT_WIDTH) * 4;
-            func_80031798(pOt, &pString->pRows[row].sprt[context][1]);
+            AddPrimSprt(pOt, &pString->pRows[row].sprt[context][1]);
         }
         row++;
     }
@@ -1161,7 +1161,7 @@ void SystemStringUpdateAndDraw(SystemString* pString, u_long* pOt, int context) 
             } else {
                 pString->pRows[row].sprt[context][0].w = pString->pRows[row].rowWidth * 4;
             }
-            func_80031798(pOt, &pString->pRows[row].sprt[context][0]);
+            AddPrimSprt(pOt, &pString->pRows[row].sprt[context][0]);
         }
         row++;
     }

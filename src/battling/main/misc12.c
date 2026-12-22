@@ -234,7 +234,7 @@ extern s32 g_ModelPolyCount;
 extern s32 g_ModelEmittedPacketCount;
 extern char g_BattleFrameRateFormat[];
 extern void* BattleCreateTask(void* pEntry, u32 arg1, u32 stackTop, s32 size);
-extern void func_8008BB3C(void* pWork);
+extern void BattleResumeTask(void* pWork);
 extern void GameCheckAndHandleSoftReset(void);
 extern void FontDrawLetters(void* pOt);
 extern void FontSetColor(s32 red, s32 green, s32 blue);
@@ -274,7 +274,7 @@ loop:
         g_BattleDebugDrawCallback(g_BattleRootOrderingTable);
     }
     FontDrawLetters(g_BattleRootOrderingTable);
-    func_8008BB3C(pWork);
+    BattleResumeTask(pWork);
     BattleReleaseFinishedSoundSlots();
     HeapTickDelayedFree();
     if (g_BattleControlFlags & 1) {

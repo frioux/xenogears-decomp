@@ -37,7 +37,7 @@ extern void BattleClearTextSpriteEntries(void);
 extern void BattleInitTutorialMessage(void);
 extern void BattleLoadSlotEntry(s32 slot, s32 entryId);
 extern void SoundStopAllElements(void);
-extern void func_8007313C(u16 *pPixels, u16 *pEnd);
+extern void BattleBlurImage(u16 *pPixels, u16 *pEnd);
 extern void BattlePlaySoundEffectById(s32 arg);
 extern void BattleSetScreenMode(s32 mode);
 extern void BattleResetTextListState(void);
@@ -191,7 +191,7 @@ void BattleRestoreScreenImage(void) {
         // The filter reads one 320-pixel row below each pixel, so it stops at
         // the last of the 218 rows.
         pPixels = (u16 *)g_BattleScreenImageBuffer;
-        func_8007313C(pPixels, pPixels + 217 * 320);
+        BattleBlurImage(pPixels, pPixels + 217 * 320);
         LoadImage(&rect, g_BattleScreenImageBuffer);
     }
 }
@@ -723,7 +723,7 @@ extern DR_TPAGE g_BattleDimTpagePrims[4];
 extern u8 g_BattleFogColors;
 extern Misc8DimSprites g_BattleDimSprites;
 extern void BattleInitDrawEnvPair(void);
-extern void func_800732AC(void *pDst, void *pSrc, s32 n);
+extern void BattleCopyWords(void *pDst, void *pSrc, s32 n);
 extern void BattleInitSpanBuffers(void);
 
 void BattleInitDrawResources(void) {
@@ -765,7 +765,7 @@ void BattleInitDrawResources(void) {
     setShadeTex(&pDim->sprt, 0);
     setSemiTrans(&pDim->sprt, 1);
 
-    func_800732AC(&pDim->copies[0], &pDim->sprt, sizeof(pDim->copies));
+    BattleCopyWords(&pDim->copies[0], &pDim->sprt, sizeof(pDim->copies));
 
     pDim->copies[1].u0 = pDim->copies[2].u0 = 0x80;
     pDim->copies[1].x0 = pDim->copies[2].x0 = 0x80;

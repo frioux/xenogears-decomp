@@ -14,7 +14,7 @@ extern u8 g_BattleDrawBufferIndex;
 extern VECTOR g_BattleViewOrigin;
 extern s32 BattleGetFloorHeightAtPosition(VECTOR *pPos, s32 fixHeights);
 extern void BattleCopyPlaneNormal(SVECTOR *pNormal);
-extern void func_800316C0(void *pOt, void *pPrim);
+extern void AddPrimLineF2(void *pOt, void *pPrim);
 
 // Entries in the per-scanline span tables: BattleClearSpanTables clears this many
 // and BattleAccumulateSpanColumns stops at this column.
@@ -75,8 +75,8 @@ extern BattlingSpanParams g_BattleSpanRenderParams;
 extern u8 *g_BattleSpanPrimPools[];
 extern u8 *g_BattleSpanBuffer;
 extern long MathGetLargestVectorComponent(long, long, long);
-extern void func_800732AC(void *, void *, s32);
-extern void func_80072D18(s32, s32, s32);
+extern void BattleCopyWords(void *, void *, s32);
+extern void BattleDrawGridSpans(s32, s32, s32);
 
 typedef struct {
     /* 0x00 */ s16 vx;
@@ -337,8 +337,8 @@ void BattleAccumulateSpanColumns(s32 startValue, s32 startIndex, s32 endValue, s
 void BattleRenderShadedSpans(s32 pOt, s32 x, s32 z) {
     g_NearColor = (g_NearColor & 0xFFFFFF) | 0x24000000;
     gte_ldrgb(&g_NearColor);
-    func_800732AC((void *)0x1F800120, &g_BattleSpanRenderParams, 0x30);
-    func_80072D18(pOt, x, z);
+    BattleCopyWords((void *)0x1F800120, &g_BattleSpanRenderParams, 0x30);
+    BattleDrawGridSpans(pOt, x, z);
 }
 
 void BattleInitSpanBuffers(void) {
@@ -355,7 +355,7 @@ void BattleInitSpanBuffers(void) {
         p[0] = 0x24;
         p += 0x20;
     }
-    func_800732AC(g_BattleSpanBuffer, g_BattleSpanPrimPools[0], 0xE100);
+    BattleCopyWords(g_BattleSpanBuffer, g_BattleSpanPrimPools[0], 0xE100);
 }
 /* The battle texture archive after LZSSHeapDecompress and
    ResolveArchiveEntryPointers: a pointer count, then one resolved pointer per
@@ -599,9 +599,9 @@ void BattleDrawTargetCrosses(u8 *pOt) {
         (g_BattleDrawBufferIndex + pEntry->prims)->line[2].tagLength = 3;
         *(u32 *)&(g_BattleDrawBufferIndex + pEntry->prims)->line[2].color.word = BATTLE_CROSS_LINE_BLUE;
 
-        func_800316C0(pOt, &(g_BattleDrawBufferIndex + pEntry->prims)->line[0]);
-        func_800316C0(pOt, &(g_BattleDrawBufferIndex + pEntry->prims)->line[1]);
-        func_800316C0(pOt, &(g_BattleDrawBufferIndex + pEntry->prims)->line[2]);
+        AddPrimLineF2(pOt, &(g_BattleDrawBufferIndex + pEntry->prims)->line[0]);
+        AddPrimLineF2(pOt, &(g_BattleDrawBufferIndex + pEntry->prims)->line[1]);
+        AddPrimLineF2(pOt, &(g_BattleDrawBufferIndex + pEntry->prims)->line[2]);
     }
     g_BattleTargetCrossCount = 0;
 }
@@ -668,7 +668,7 @@ void BattleDrawLineSlots(void *pOt) {
             gte_rtpt();
             gte_stsxy01(&pSlot->prim[g_BattleDrawBufferIndex].x0, &pSlot->prim[g_BattleDrawBufferIndex].x1);
             setLineF2(&pSlot->prim[g_BattleDrawBufferIndex]);
-            func_800316C0(pOt, &pSlot->prim[g_BattleDrawBufferIndex]);
+            AddPrimLineF2(pOt, &pSlot->prim[g_BattleDrawBufferIndex]);
         }
     }
 }

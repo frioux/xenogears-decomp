@@ -272,7 +272,7 @@ void BattleAttachModelPart(Misc13ModelPart* pPart, ModelPart* pModelPart) {
         ModelPacketSetBaseClut(g_BattleClutX, g_BattleClutY);
     }
     ModelInitializePacket(pPart->pModelPart, pPart->pPacketBuffer, 2);
-    func_800732AC(pPart->pCurrentPacket, pPart->pPacketBuffer, pPart->pModelPart->unk20[1].modelPacketSize);
+    BattleCopyWords(pPart->pCurrentPacket, pPart->pPacketBuffer, pPart->pModelPart->unk20[1].modelPacketSize);
     pPart->flags |= 0x2;
 }
 BattleLight* BattleCreateLight(void) {

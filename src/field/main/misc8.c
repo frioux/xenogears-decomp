@@ -1473,7 +1473,7 @@ void FieldCheckPlayerActorInteractions(int actorIndex, FieldActor* pFieldActor, 
 
 int FieldAllocScratchpad(int size);
 void FieldFreeScratchpad(int size);
-extern void func_800379C8(char* pFormat, ...);
+extern void FontPrintfThunk(char* pFormat, ...);
 extern void ControllerResetState(void);
 s32 FieldGetModelFloorHeight(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight,
                   VECTOR* pNormal);
@@ -1542,7 +1542,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
                 continue;
             }
             if (g_FieldSystemMode == 0) {
-                func_800379C8("POLYCHECK %d\n", i);
+                FontPrintfThunk("POLYCHECK %d\n", i);
             }
             pOther->flags |= 0x100;
             otherY = groundY + pOther->height;
@@ -1572,7 +1572,7 @@ void FieldUpdatePlayerActorContact(int actorIndex, FieldActor* pFieldActor, Acto
             }
             if (pActor->curWalkmeshTriMaterial & 0x400000) {
                 if (g_FieldSystemMode == 0) {
-                    func_800379C8("HITOFF\n");
+                    FontPrintfThunk("HITOFF\n");
                 }
                 continue;
             }
@@ -1816,7 +1816,7 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
         material = FieldActorGetWalkmeshTriMaterial(pActor);
         if (pActor->scriptFlags.walkmesh.move & (material >> 5)) {
             if (g_FieldSystemMode == 0) {
-                func_800379C8("ERROR ID1 ACT=%d\n", actorIndex);
+                FontPrintfThunk("ERROR ID1 ACT=%d\n", actorIndex);
             }
             if (actorIndex == g_PlayerActorIndex) {
                 g_FieldButtonPollMask = 0xFFF;
@@ -1826,7 +1826,7 @@ s32 FieldUpdateActorHeight(int actorIndex, int y, FieldActor* pFieldActor, Actor
         }
         if (material & 0x800000) {
             if (g_FieldSystemMode == 0) {
-                func_800379C8(g_StrFieldErrorId0Format, actorIndex);
+                FontPrintfThunk(g_StrFieldErrorId0Format, actorIndex);
             }
             if (actorIndex == g_PlayerActorIndex) {
                 g_FieldButtonPollMask = 0xFFF;

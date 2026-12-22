@@ -1172,7 +1172,7 @@ void BattleInitRenderScene(BattleActorView* pActor) {
     g_BattleRenderAngleY = pScript->angleY;
 }
 
-extern void func_8008BC04(void);
+extern void BattleYieldTask(void);
 extern void BattleClearTextSpriteEntries(void);
 extern void func_80030988(s32 a0, s32 a1, s32 a2, s32 a3);
 extern void BattleFreeLightGroup(void* p);
@@ -1185,7 +1185,7 @@ extern void* g_BattleLightGroup;
 extern void* g_BattleNodeTree;
 
 void BattleFreeRenderScene(void) {
-    func_8008BC04();
+    BattleYieldTask();
     BattleClearTextSpriteEntries();
     func_80030988(1, 1, 0x40, 0x40);
     BattleFreeLightGroup(g_BattleLightGroup);

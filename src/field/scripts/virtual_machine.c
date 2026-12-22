@@ -15,7 +15,7 @@
 #include "field/camera.h"
 #include "field/text_box.h"
 
-extern void func_800379C8(char*, ...);
+extern void FontPrintfThunk(char*, ...);
 extern char g_FieldScriptVMStackErrorFormat[]; // "STACKERR ACT=%d\n"
 
 // Script variable addresses this file writes, named for what the stored value is
@@ -59,7 +59,7 @@ void FieldScriptVMHandlerCallScript(void) {
 
     // Error
     if (g_FieldSystemMode == 0) {
-        func_800379C8(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
+        FontPrintfThunk(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
     }
     g_FieldScriptVMStopFlag = 1;
 }
@@ -75,7 +75,7 @@ void FieldScriptVMHandlerCallScriptShort(void) {
     
     // Error
     if (g_FieldSystemMode == 0) {
-        func_800379C8(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
+        FontPrintfThunk(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
     }
     g_FieldScriptVMStopFlag = 1;
 }
@@ -85,7 +85,7 @@ void FieldScriptVMHandlerReturn(void) {
     // Error, invalid stack value
     if (!g_FieldScriptVMCurActor->flags12C_0x6) {
         if (g_FieldSystemMode == 0) {
-            func_800379C8(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
+            FontPrintfThunk(g_FieldScriptVMStackErrorFormat, g_FieldCurActorIndex);
         }
         g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].flags_0x12 = 0xFF;
         g_FieldScriptVMCurActor->scripts[g_FieldScriptVMCurActor->curScriptIndex].scriptId = ACTOR_SCRIPT_SCRIPT_ID_NONE;
@@ -254,7 +254,7 @@ int FieldScriptVMRun(int maxInstructionCount) {
     for (nInstructionCount = 0; nInstructionCount < g_FieldScriptMaxInstructionCount; nInstructionCount++) {
         if (nInstructionCount > FIELD_SCRIPT_VM_INSTRUCTION_LIMIT) {
             if (g_FieldSystemMode == SYSTEM_PC_HARDDRIVE) {
-                func_800379C8("EVENTLOOP ERROR ACT=%d\n", g_FieldCurActorIndex); // Error printing
+                FontPrintfThunk("EVENTLOOP ERROR ACT=%d\n", g_FieldCurActorIndex); // Error printing
             }
             return;
         }
@@ -929,7 +929,7 @@ void FieldSaveStateToSaveBlock(void) {
     i = (s32)g_WorldMapSaveBlock;
     if (g_FieldSystemMode == 0) {
         nSaveSize -= i;
-        func_800379C8("SAVESIZE=%d %x\n", nSaveSize, nSaveSize);
+        FontPrintfThunk("SAVESIZE=%d %x\n", nSaveSize, nSaveSize);
     }
 }
 

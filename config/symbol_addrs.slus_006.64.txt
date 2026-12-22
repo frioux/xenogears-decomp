@@ -1026,8 +1026,8 @@ g_SoundSpuMemoryTableStart = 0x8006FAC8;
 
 // system/archive_b
 func_80037878 = 0x80037878;
-func_800379B4 = 0x800379B4;
-func_800379C8 = 0x800379C8;
+BattlingSetMainTaskIndex = 0x800379B4;
+FontPrintfThunk = 0x800379C8;
 ArchiveNoOp = 0x800379D0;
 ArchiveStartStreamedFilePair = 0x800379D8;
 
@@ -1900,3 +1900,26 @@ g_SystemBackdropColorGreenAlias = 0x800594D5;
 g_SystemBackdropColorBlueAlias = 0x800594D6;
 g_BattleCameraFocusDistance = 0x80059454;
 g_ComboMenuSlotCharacterIds = 0x80059468;
+AddPrimPolyF3 = 0x800315A0;
+AddPrimPolyFT3 = 0x800315C4;
+AddPrimPolyG3 = 0x800315E8;
+AddPrimPolyGT3 = 0x8003160C;
+AddPrimPolyF4 = 0x80031630;
+AddPrimPolyFT4 = 0x80031654;
+AddPrimPolyG4 = 0x80031678;
+AddPrimPolyGT4 = 0x8003169C;
+AddPrimLineF2 = 0x800316C0;
+AddPrimLineG2 = 0x800316E4;
+AddPrimLineF3 = 0x80031708;
+AddPrimLineG3 = 0x8003172C;
+AddPrimLineF4 = 0x80031750;
+AddPrimLineG4 = 0x80031774;
+AddPrimSprt = 0x80031798;
+AddPrimSprt8 = 0x800317BC;
+AddPrimSprt16 = 0x800317E0;
+AddPrimTile = 0x80031804;
+AddPrimTile1 = 0x80031828;
+AddPrimTile8 = 0x8003184C;
+AddPrimTile16 = 0x80031870;
+GfxFadePalette = 0x80026F44;
+GfxBlendPalette = 0x80026FE8;

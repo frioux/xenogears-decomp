@@ -37,7 +37,7 @@ extern void ArchiveCdDataSync(int);
 extern int ArchiveDecodeSizeAligned(int);
 extern int ArchiveDecodeSectorAligned(int);
 extern s32 g_ArchiveCurFileSector;
-extern void func_800379C8(char*, ...);
+extern void FontPrintfThunk(char*, ...);
 extern s32 g_ArchiveImageBlocksLeft;
 extern int g_ArchiveStreamFileHandle;
 extern CdlLOC g_ArchiveSectorLocation;
@@ -1453,10 +1453,10 @@ void ArchiveImageStreamProcessSector(void) {
 }
 
 void ArchivePrintDebugState(void) {
-    func_800379C8("F%8x A%8x S%8x\n", g_ArchiveTable, g_ArchiveStreamWritePointer, g_ArchiveStreamSections);
-    func_800379C8("%d %d %d %d\n", g_ArchiveStreamSectionCount, g_ArchiveStreamQueueIndex, g_ArchiveImageBlocksLeft, g_ArchiveImageChunksLeft);
-    func_800379C8("%d %d %d %8x\n", g_ArchiveImageRectX, g_ArchiveImageRectY, g_ArchiveImageRectW, g_ArchiveImageChunkHeights);
-    func_800379C8("%d %d %d\n", g_ArchiveImageChunkHeights[0], g_ArchiveImageChunkHeights[1], g_ArchiveImageChunkHeights[2]);
+    FontPrintfThunk("F%8x A%8x S%8x\n", g_ArchiveTable, g_ArchiveStreamWritePointer, g_ArchiveStreamSections);
+    FontPrintfThunk("%d %d %d %d\n", g_ArchiveStreamSectionCount, g_ArchiveStreamQueueIndex, g_ArchiveImageBlocksLeft, g_ArchiveImageChunksLeft);
+    FontPrintfThunk("%d %d %d %8x\n", g_ArchiveImageRectX, g_ArchiveImageRectY, g_ArchiveImageRectW, g_ArchiveImageChunkHeights);
+    FontPrintfThunk("%d %d %d\n", g_ArchiveImageChunkHeights[0], g_ArchiveImageChunkHeights[1], g_ArchiveImageChunkHeights[2]);
 }
 
 u32 ArchiveGetDebugTable(void) {

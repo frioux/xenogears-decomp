@@ -1478,45 +1478,46 @@ int ModelPartIsCulled(ModelPart* pModelPart, s32 testFlags) {
     return 1;
 }
 
-// The 21 functions from here to func_80031870 are the same hand-written packet
-// builder with a different command code: both constants are loaded through $at.
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_800315A0);
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_800315C4);
+// AddPrim with the packet length passed in: one hand-written function per libgpu primitive,
+// in setlen order, differing only in the length (both constants are loaded through $at).
+// GT4 writes 11 where libgpu's setPolyGT4 writes 12.
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyF3);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyFT3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_800315E8);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyG3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8003160C);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyGT3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031630);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyF4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031654);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyFT4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031678);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyG4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8003169C);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimPolyGT4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_800316C0);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimLineF2);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_800316E4);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimLineG2);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031708);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimLineF3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8003172C);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimLineG3);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031750);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimLineF4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031774);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimLineG4);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031798);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimSprt);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_800317BC);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimSprt8);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_800317E0);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimSprt16);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031804);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimTile);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031828);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimTile1);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8003184C);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimTile8);
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_80031870);
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", AddPrimTile16);

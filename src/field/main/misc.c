@@ -175,7 +175,7 @@ void FieldScriptSetCharacterStatusFlags(void) {
 
 extern s32 g_FieldSourcePaletteBuffer;
 extern s32 g_FieldFadedPaletteBuffer;
-extern void func_80026F44(s32 count, s32 level, u16* pDst, u16* pSrc);
+extern void GfxFadePalette(s32 count, s32 level, u16* pDst, u16* pSrc);
 
 void FieldScriptRunPaletteFade(void) {
     u8 command = SCRIPT_READ_U8_REL(1);
@@ -204,7 +204,7 @@ void FieldScriptRunPaletteFade(void) {
         g_FieldScriptMaxInstructionCount += 0x20;
         row = FieldScriptVMGetArgument(2);
         level = FieldScriptVMGetArgument(4);
-        func_80026F44(0x100, level, (u16*)(g_FieldFadedPaletteBuffer + (row << 9)),
+        GfxFadePalette(0x100, level, (u16*)(g_FieldFadedPaletteBuffer + (row << 9)),
                       (u16*)(g_FieldSourcePaletteBuffer + (row << 9)));
         g_FieldScreenRestorePending = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer += 6;
@@ -310,14 +310,14 @@ extern u8 g_BattlingRequestedStartEntry0;
 extern u8 g_BattlingRequestedStartEntry1;
 extern u8 g_BattleRequestedMatchCount;
 extern u8 g_BattleRequestedDifficultyLevel;
-extern void func_800379B4(int);
+extern void BattlingSetMainTaskIndex(int);
 
 void FieldScriptStartBattling(void) {
     if (g_FieldBattleGate == 0 || g_FieldWorldMapGate == 0 || g_FieldArchiveStreamActive != 0 || g_GameWdsBankLoadState == -1) {
         g_FieldScriptVMCurActor->scriptInstructionPointer -= 1;
         g_FieldScriptVMStopFlag = 1;
     } else {
-        func_800379B4(0);
+        BattlingSetMainTaskIndex(0);
         g_BattleTransitionFlag = FieldScriptVMGetArgument(1);
         g_BattleRequestedMode = FieldScriptVMGetArgument(3);
         g_BattlingRequestedStartEntry0 = FieldScriptVMGetArgument(5);

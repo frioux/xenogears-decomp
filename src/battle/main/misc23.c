@@ -576,7 +576,7 @@ void BattleApplyColorTint(u8 *pDst, s32 index, u8 *pSrc) {
 }
 
 extern void GfxShadeColorsTowards(s32, u16 *, u16 *, u16 *, s32, s32, s32, s32, s32);
-extern void func_80026F44(s32, s32, void *, void *);
+extern void GfxFadePalette(s32, s32, void *, void *);
 
 void BattleApplyStageColorTints(void) {
     u32 *pData;
@@ -606,7 +606,7 @@ void BattleApplyStageColorTints(void) {
                           g_BattleColorTintParams[i].blue, g_BattleColorTintParams[i].mode, g_BattleColorTintParams[i].weight);
             break;
         case 4:
-            func_80026F44(g_BattleStageImageWidth * g_BattleStageImageHeight, g_BattleColorTintParams[i].weight, g_BattleImage.pStartPixels,
+            GfxFadePalette(g_BattleStageImageWidth * g_BattleStageImageHeight, g_BattleColorTintParams[i].weight, g_BattleImage.pStartPixels,
                           g_BattleImage.pPixels);
             break;
         }

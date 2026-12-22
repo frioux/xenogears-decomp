@@ -153,8 +153,8 @@ struct _LibGearTextureAnimation;
 typedef struct _LibGearTextureAnimation {
     /* 0x0  */ struct _LibGearTextureAnimation* pTarget; // a second region the result is copied over, or NULL
     /* 0x4  */ u16* pPixels; // the region's own pixels: what a fade or blend reads, and what the upload writes back
-    /* 0x8  */ void* pStartPixels; // the colours a blend starts from; the fourth argument of func_80026FE8
-    /* 0xC  */ void* pResultPixels; // where a fade or blend writes: the third argument of func_80026F44/80026FE8, and what LoadImage uploads
+    /* 0x8  */ void* pStartPixels; // the colours a blend starts from; the fourth argument of GfxBlendPalette
+    /* 0xC  */ void* pResultPixels; // where a fade or blend writes: the third argument of GfxFadePalette/80026FE8, and what LoadImage uploads
     /* 0x10 */ u8 mode; // 0/1 raw copy, 4 fade, 5 blend
     /* 0x11 */ u8 isDirty; // set on the target once a copy has written into its pixels
     /* 0x12 */ s16 pixelCount; // pixels the upload writes; the GPF helpers loop this many times
