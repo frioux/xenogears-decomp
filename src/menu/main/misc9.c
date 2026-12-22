@@ -1220,10 +1220,11 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
         if (arg2 != 0) {
             page = 5;
             limit = MAX_INVENTORY_ACCESSORIES;
+            i = 0;
+            groupMask = 0;
             pAccessory = &g_Menu->pDressingRoom->pAccessoriesData[((u8*)g_Menu->pEquipmentPanel + arg2)[MENU_PANEL_ACCESSORY_IDS - 1]];
             slotGroup = pAccessory->equipGroup;
-            groupMask = 0;
-            for (i = 0; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
+            for (; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
                 pAccessory = &g_Menu->pDressingRoom->pAccessoriesData[((u8*)g_Menu->pEquipmentPanel + i)[MENU_PANEL_ACCESSORY_IDS]];
                 groupMask |= pAccessory->equipGroup;
             }
@@ -1235,10 +1236,11 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
         if (arg2 != 0) {
             page = 5;
             limit = MAX_INVENTORY_ITEMS;
+            i = 0;
+            groupMask = 0;
             pGearAccessory = &g_Menu->pDressingRoom->pGearAccessories[((u8*)g_Menu->pEquipmentPanel + arg2)[MENU_PANEL_ACCESSORY_IDS - 1]];
             slotGroup = pGearAccessory->equipGroup;
-            groupMask = 0;
-            for (i = 0; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
+            for (; i < MENU_ACCESSORY_SLOT_COUNT; i++) {
                 pGearAccessory = &g_Menu->pDressingRoom->pGearAccessories[((u8*)g_Menu->pEquipmentPanel + i)[MENU_PANEL_ACCESSORY_IDS]];
                 groupMask |= pGearAccessory->equipGroup;
             }
