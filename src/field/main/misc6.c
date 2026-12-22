@@ -1234,7 +1234,7 @@ extern s32 FieldArchiveTryDataSync(void);
 extern s32 ArchiveCdDataSync(s32 arg0);
 extern s32 ArchiveDecodeAlignedSize(u32 entryIndex);
 extern void ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 arg1, s32 arg2);
-extern void func_801E742C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s16 arg4, s32 arg5,
+extern void LibGearCreateModel(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s16 arg4, s32 arg5,
                           s32 arg6, s32 arg7, SVECTOR* pVector);
 extern StreamDataQueueEntry g_FieldModelStreamQueue[];
 extern s32 g_FieldActorModelSlotDataBuffers[];
@@ -1291,7 +1291,7 @@ void FieldScriptVMHandlerUpdateActorModelSlot(void) {
             if (ArchiveCdDataSync(1) == 0) {
                 FieldScriptVMGetArgument(2); // the original calls it and drops the result
                 nOffset = nSlot + g_FieldActorModelSpriteRow[nSlot];
-                func_801E742C(nSlot, 0, g_FieldActorModelSlotDataBuffers[nSlot], g_FieldActorModelSlotSpriteBuffers[nSlot],
+                LibGearCreateModel(nSlot, 0, g_FieldActorModelSlotDataBuffers[nSlot], g_FieldActorModelSlotSpriteBuffers[nSlot],
                     (s16)(0x240 - (nOffset << 6)), 0x100, 0,
                     (s16)(nSlot + 0xFC), &g_FieldState.modelSlotVectors[nSlot]);
                 g_FieldState.modelSlotScales[nSlot] = g_FieldActorModelPointers[nSlot]->scale;

@@ -169,8 +169,8 @@ extern s32* D_801E8644;
 extern void* g_FieldActorModelPointers[];
 
 extern void FieldRenderSyncAndFlush(void);
-extern void func_801E738C(s16 arg0);
-extern void func_801E742C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s16 arg4, s32 arg5, s32 arg6,
+extern void LibGearInitialize(s16 arg0);
+extern void LibGearCreateModel(s32 arg0, s32 arg1, s32 arg2, s32 arg3, s16 arg4, s32 arg5, s32 arg6,
                           s32 arg7, SVECTOR* pVector);
 
 // Loads each model slot's gear model from the buffers the stream filled
@@ -181,7 +181,7 @@ void FieldCreateStreamedObjectModels(void) {
     if (g_FieldActorModelSlotCount != 0) {
         FieldWaitForArchiveSync();
         FieldRenderSyncAndFlush();
-        func_801E738C(g_FieldGearObjectCapacity);
+        LibGearInitialize(g_FieldGearObjectCapacity);
         D_801E8644 = (s32*)&g_FieldLightColorMatrix;
         SetBackColor(g_FieldBackgroundR, g_FieldBackgroundG, g_FieldBackgroundB);
         for (i = 0; i < g_FieldActorModelSlotCount; i++) {
@@ -189,7 +189,7 @@ void FieldCreateStreamedObjectModels(void) {
             pVector->vx = 0;
             pVector->vy = 0;
             pVector->vz = 0;
-            func_801E742C(i, 0, g_FieldActorModelSlotDataBuffers[i], g_FieldActorModelSlotSpriteBuffers[i],
+            LibGearCreateModel(i, 0, g_FieldActorModelSlotDataBuffers[i], g_FieldActorModelSlotSpriteBuffers[i],
                           (s16)(0x240 - (i + g_FieldActorModelSpriteRow[i]) * 0x40), 0x100, 0,
                           (s16)(i + 0xFC), pVector);
             HeapFree((void*)g_FieldActorModelSlotSpriteBuffers[i]);
