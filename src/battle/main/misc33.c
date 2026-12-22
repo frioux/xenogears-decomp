@@ -948,5 +948,3 @@ void BattleCollectRowActorsAndLinkTarget(BattleActorSprite *p) {
         func_800223B0(pTarget, BattleAngleToPoint(p->pTargetSprite, p));
     }
 }
-
-

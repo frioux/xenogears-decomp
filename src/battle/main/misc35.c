@@ -287,18 +287,6 @@ SoundFile *func_800C0FAC(SoundArchiveBuffer *pBuffer) {
     return pSeds;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
 void BattleRemoveSedsEntries(s32 *pArg) {
     s32 *pEntry = pArg;
     s32 i = pEntry[0] - 3;
@@ -899,7 +887,3 @@ dispatch:
         goto dispatch;
     }
 }
-
-
-
-

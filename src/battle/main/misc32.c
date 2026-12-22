@@ -360,24 +360,6 @@ extern void TimerWorkListSetTaskCallback(void *pTask, void *pCallback);
 extern void BattleAttachEffectSprite(Misc32ActorSprite *pSprite, s32 value, s32 kind);
 extern void BattleAttachCommandRowEffect(s32 slot);
 
-// Parked at 92.59%, one instruction SHORT (228 bytes vs retail's 232), so it cannot
-// link: retail loads the slot's sprite into $t0 and copies it into $a0 in the jal's
-// delay slot (`move a0,t0`), while gcc here allocates the sprite straight to $a0,
-// deletes the copy and puts the g_BattleColorMode store in the slot instead. Every
-// other instruction is retail's, including the two differing addu operand orders
-// (`addu a3,slot*2,row` for the u16 arrays, `addu a1,row,slot` for the u8 ones) that
-// the typed row access reproduces and the raw pointer spelling does not: that older
-// form measured 91.07% and 236 bytes, one instruction LONG. The row is
-// g_BattleStateWork + (g_BattleCommandRowIndex - 1) * 0x48, re-derived after the call
-// because retail reloads the global there; its four per-slot arrays are the block
-// misc12 reaches as g_BattleCommandRows[], so the view below starts at
-// g_BattleStateWork and carries the 0x138 offset the arguments need.
-// Tried: one pointer reused for both index sums, (u32) casts of the sums, the row
-// base split over two statements, the `kind` local vs. the direct argument, both
-// store orders, and direct (u8 *) pointer arithmetic. Shapes that do force a real
-// argument copy need a second saved register (frame 0x28 instead of 0x20).
-// The battle work block as the command-row code sees it: this unit only reaches one
-// row's four 11-entry per-slot arrays.
 typedef struct {
     u8 unk0[0x138];        // 0x000
     u16 commandValues[11]; // 0x138 the value the slot's effect sprite draws
@@ -432,36 +414,34 @@ void BattleAttachCommandRowEffect(s32 slot) {
     pRow->commandValues[slot] = 0xFFFF;
 }
 
-void BattleUpdateCommandRows(void) {
-    u8 *pSlot;
-    u8 *pBase;
-    void **pEntry;
-    u8 flag;
-    mem_addr rowAddr;
-    s32 i;
+// The command rows again, as an array stepped from the first row's commandKinds. How
+// many there are is a guess: nothing this unit reads depends on it.
+typedef struct {
+    /* 0x00 */ u8 commandKinds[11];
+    /* 0x0B */ u8 unkB[0x3D];
+} BattleCommandRow; // Size: 0x48
 
-    flag = 0;
-    i = 0;
-    pSlot = g_BattleStateWork;
-    pBase = pSlot;
-    while (i != 0xB) {
-        rowAddr = (g_BattleCommandRowIndex - 1) * 0x48 + (mem_addr)pBase + i + 0x150;
-        if (*(u8 *)rowAddr == 7) {
-            flag = 1;
+// g_BattleStateWork, as far as the command rows and the slots' sprites go.
+typedef struct {
+    /* 0x0000 */ u8 unk0[0x150];
+    /* 0x0150 */ BattleCommandRow rows[9];
+    /* 0x03D8 */ u8 unk3D8[0x88B4];
+    /* 0x8C8C */ void *sprites[11];
+} BattleCommandWork; // Size: 0x8CB8
+
+void BattleUpdateCommandRows(void) {
+    s32 i;
+    u8 found;
+
+    found = 0;
+    for (i = 0; i != 11; i++) {
+        if (((BattleCommandWork *)g_BattleStateWork)->rows[g_BattleCommandRowIndex - 1].commandKinds[i] == 7) {
+            found = 1;
         }
-        pEntry = (void **)(pSlot + 0x8C8C);
-        if (*pEntry != NULL && (D_800C3E1C != *pEntry || !flag)) {
-            // Two copies of the call: loop.c counts the extra branch before jump
-            // opt merges them, which is what keeps the g_BattleCommandRowIndex address from
-            // being hoisted out of the loop.
-            if (flag) {
-                BattleAttachCommandRowEffect(i);
-            } else {
-                BattleAttachCommandRowEffect(i);
-            }
+        if (((BattleCommandWork *)g_BattleStateWork)->sprites[i] != NULL &&
+            (D_800C3E1C != ((BattleCommandWork *)g_BattleStateWork)->sprites[i] || !found)) {
+            BattleAttachCommandRowEffect(i);
         }
-        pSlot += 4;
-        i++;
     }
 }
 // Spawns the sprite-list effect that draws <value> next to <pSprite>. <kind> selects
@@ -743,27 +723,19 @@ void BattleStepEffectColorFade(Misc32Task *pTask) {
     }
 }
 
-extern u8 SpriteColorAddClamp(u8 arg0, s16 arg1);
+extern s32 SpriteColorAddClamp(s32 color, s32 value);
 
-// The effect task, reached through its own alias: retail keeps a second copy of the
-// task pointer in $s1 (0x20 frame) and makes the callback through it, so the fade
-// stores and the timer update must not share one variable. The two volatile
-// re-reads are required too: without them cse forwards call 1's stored result into
-// call 2's argument (86.00 instead of 100.00).
 void BattleStepEffectColorFadeFromBase(Misc32Task *pTask) {
-    Misc32Task *pEffect;
-    WorkListCallback_t pCallback;
+    WorkListEntry *pEntry = &pTask->timerEntry;
 
-    pEffect = pTask;
     BattleRefreshNumberSprite();
-    // the volatile re-reads are required: without them cse forwards the previous
-    // call's stored result into the next call's argument
-    pEffect->color.channels.red = SpriteColorAddClamp(pEffect->color.channels.red, -8);
-    pEffect->color.channels.green = SpriteColorAddClamp(*(volatile u8 *)&pTask->color.channels.red, -8);
-    pEffect->color.channels.blue = SpriteColorAddClamp(*(volatile u8 *)&pEffect->color.channels.red, -8);
-    if (--pTask->timer < 0 || (pTask->color.channels.red | pTask->color.channels.green | pEffect->color.channels.blue) == 0) {
-        pCallback = pTask->timerEntry.onFreeCallback;
-        pCallback(pEffect);
+    // green and blue are both derived from red: the effect fades as a grey
+    pTask->color.channels.red = SpriteColorAddClamp(pTask->color.channels.red, -8);
+    pTask->color.channels.green = SpriteColorAddClamp(pTask->color.channels.red, -8);
+    pTask->color.channels.blue = SpriteColorAddClamp(pTask->color.channels.red, -8);
+    if (--pTask->timer < 0 ||
+        (pTask->color.channels.red | pTask->color.channels.green | pTask->color.channels.blue) == 0) {
+        pEntry->onFreeCallback(pEntry);
     }
 }
 
@@ -779,15 +751,6 @@ void func_800BDC14(Misc32Task *pTask) {
         TimerWorkListSetTaskCallback(pTask, BattleStepEffectColorFadeFromBase);
     }
 }
-
-
-
-
-
-
-
-
-
 
 extern void func_800BDC14(Misc32Task *pTask);
 

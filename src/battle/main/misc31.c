@@ -146,7 +146,7 @@ typedef struct {
     /* 0x2E */ s16 otDepth; // projected depth + field_0x30, 0 when the projection clips
     /* 0x30 */ s16 field_0x30;
     /* 0x32 */ u8 unk32[0x4];
-    /* 0x36 */ volatile u16 height; // volatile: the original reloads it after the store
+    /* 0x36 */ u16 height;
     /* 0x38 */ u16 halfHeight;
     /* 0x3A */ u8 unk3A[0x6E];
     /* 0xA8 */ u32 flags_0xA8;
@@ -180,7 +180,7 @@ void BattleUpdateActorSpriteDepth(u8 *pTask) {
     pSprite = *(BattleActorSprite **)(pTask + 4);
     mode = pSprite->flags_0xA8 >> 30;
     pSprite->height = BattleGetActorHeight(((pSprite->flags_0xAC & 3) << 2) | mode);
-    pSprite->halfHeight = pSprite->height >> 1;
+    pSprite->halfHeight = pSprite->height / 2;
     whole = pSprite->position.xWhole;
     vec.vx = whole;
     whole2 = pSprite->position.yWhole;
@@ -203,92 +203,7 @@ void BattleFreeActorSpriteTask(u8 *pEntry) {
     TimerWorkListRemoveTask(pEntry);
     HeapFree(pEntry);
 }
-// 98.10% at the original's exact 496 bytes: all 124 instructions are present and in
-// retail's order, and only the closing group differs - the flags_0xA8 word ends in $v0
-// where retail keeps it in $a0, and its store lands after the 0xAC block's `andi`
-// instead of between that `andi` and its `and`. Measured: this body (98.10), the shift
-// operand first `(slot << 30) | (flags & 0x3FFFFFFF)` (97.78, which does get the store
-// position right but rotates all four registers), the two-statement
-// `&= 0x3FFFFFFF; |= slot << 30` split (98.10), the word in a u32 local read before the
-// two NULL file stores (98.10), the shift in its own local just above the store (96.49,
-// the 0x3FFFFFFF mask leaves $v1), the two flag statements swapped (88.44), the pair in a
-// do/while(0) block (91.40, which also pulls the masks into $s2/$s3 and moves a save) and
-// a VOLATILE lvalue on the flags_0xA8 store (98.10, and it is the wrong direction: the
-// store then lands straight after the `or`, before the 0xAC load, with the word still in
-// $v0 - retail's store sinks past the 0xAC load and its `andi`, so it has to stay a
-// movable plain store). A 3-minute permuter run from this body (1518 iterations) found
-// nothing, so the residual is where sched2 puts the store, not the C.
-// R396 re-measured 98.10 at 496 bytes: the whole difference is one register - retail
-// holds the flags_0xA8 word in $a0 and the slot<<30 temp in $v0, this body the other
-// way round, and the sunk store follows from it ($v0 is needed again by the 0xAC
-// block's srl). Also measured: the shift in a local computed above the pVramData
-// store (96.49, and the mask's ori moves).
-// R419 re-measured 98.10 at 496 bytes and measured three more spellings, all no better:
-// a `u32 slotBits = slot << 30;` statement above the flags store (96.49) and the same
-// with the flags word also in a local (96.49) - the shift's pseudo is created before the
-// load's in both, yet the load still takes $v0 and the shift $a0, so creation order is
-// not what local-alloc is sorting on here; `(slot << 30) | (flags & 0x3FFFFFFF)` 97.78.
-// The mirror is what the fourth spelling below cannot reach: retail's order is
-// shift->$v0, mask->$v1, load->$a0, ours load->$v0, mask->$v1, shift->$a0.
-// R434 re-measured 98.10 at 496 bytes: the whole residual is the mirror this note names.
-// One new spelling: the flipped operand order (slot << 30) | (flags & 0x3FFFFFFF) is
-// 97.78, and it shows why the register splits rotate - the 0x3FFFFFFF mask's pseudo
-// moves too (lui a0 instead of lui v1), so the very source order that gives the shift
-// $v0 hands the mask $a0. Per levers a-flag-word-rmw-mask-can-never-take-v0,
-// a-bitfield-store-is-the-same-rtl and a-single-use-constant-local-is-folded this is
-// the flag-word RMW allocator family: the masked word and the shift result tie at
-// priority 1.0 and the earlier-created pseudo (the load, here) takes $v0, so retail's
-// mirror needs the shift's pseudo created before the load's, which no spelling that
-// keeps the load first reaches.
-// R447 re-measured 98.10 at 496 bytes and added two more: the in-place chain on a NAMED
-// local (flags = pSprite->flags_0xA8; flags &= 0x3FFFFFFF; flags |= slot << 30; store) is
-// BYTE-IDENTICAL to the one-expression body, so a-in-place-chain-on-a-named-local does
-// not reach this one either; a do { } while (0) around only the flags_0xA8 store splits
-// the block and costs an instruction (87.65, 500 bytes). Retail's `sll v0,s5,0x1e` sits
-// in the $v0 whose address temp (s7+0x8CB8) dies two instructions earlier, so both bodies
-// hand that one dying register to one of the two pseudos and the RTL creation order
-// (load, then mask, then shift) decides which - retail's needs shift, mask, word, i.e.
-// the mask forced into a register BEFORE the word load, which expand_binop's andsi3 can
-// never do (its operand is the memory ref), so park here.
-// R460 re-measured 98.10 at 496 bytes and added three results. (1) The in-place-chain
-// lever's precondition (the load as its OWN statement, placed where retail's `lw a0,0xA8`
-// sits, right after the 0x8CB8 store) is byte-identical to the one-expression body, so
-// pinning the word's register first does not help here. (2) Creating the shift before the
-// load (`slotBits = slot << 30;` above the two NULL stores, then `flags = slotBits |
-// (flags_0xA8 & 0x3FFFFFFF)`) reaches 97.78 with a THREE-way rotation: mask $a0, word $v0,
-// shift $v1 - the mask follows whatever the other two pick, so only the word-versus-shift
-// pair decides and the mask can never be pinned independently. (3) Cross-check:
-// system/temp1 func_80023B84 is a MATCHED function with the same one-expression statement
-// and the same cdk compiler, and retail there holds the mask in $v0, the word in $a1 and
-// the shift in $a0 - i.e. the mask keeps the low register only when its live range is long
-// (created well above the load). So the residual is which of word/shift local-alloc sees
-// first after sched1, not the source order, and every spelling that gets the pair right
-// moves the mask. Park.
-// R473 re-measured 98.10% at 496 bytes / 124 insns (un-parked, whole first output read) and
-// named the MECHANISM behind the second diff row: the sunk `sw a0,0xA8(s0)` is NOT a separate
-// residual. Ours reuses $v0 for `srl v0,s5,0x2`, which is the register the OR just wrote, so
-// the WAW forces the store before that `srl`; retail's `srl` overwrites the shift's own dying
-// $v0 and nothing pins the store, so sched2 sinks it past the 0xAC block's `lw`/`andi`. Fix the
-// word/shift pair and the store position follows for free - do not spend a run trying to move
-// the store alone (which is what the earlier `volatile` spelling did, in the wrong direction).
-// With the priorities tied (word 3 refs / 3 insns, shift 2 refs / 2 insns, quotient 1.0 both)
-// only a strictly greater shift priority or a strictly smaller word priority reorders them, and
-// the one lever for the latter - lengthening the word's live range past the two NULL stores and
-// the sb - is what every measured spelling already contains. Park again; closed.
-// R553 re-measured 98.10% at 496 bytes / 124 insns (un-parked, whole first output read): the
-// residual is exactly the word/shift mirror of R473, no drift. One new probe: the whole-function
-// preset screen under -O3 scores the same 98.10 (gcc-2.7.2-cdk -O3 -G0), so this is not an
-// optimisation-level question - and the 114 instructions that already match pin the compiler.
-// No new spelling and no permuter run (a 3-minute run from this body is already recorded, and
-// 98.10 is under the 99% permuter gate). Closed.
-// R601 re-measured 98.10% at 496 bytes / 124 insns (un-parked, whole first output read): no drift,
-// the residual is the word/shift mirror named above and no new spelling was measured. One
-// correction to the record: the R460 cross-check is WRONG - system/temp1's func_80023B84 is not a
-// matched function but an 85.47% park, and both occurrences of this one-expression statement in
-// temp1.c (lines 819 and 954) sit inside its comment block, so it is not evidence about retail's
-// register order. The priority arithmetic in R473 (word 3 refs / 3 insns against shift 2 refs /
-// 2 insns, quotient 1.0 both, so creation order decides and the load is expanded first) stands on
-// its own. Closed.
+// Creates the sprite of an empty actor slot, standing at the slot's spawn point.
 
 void func_800BB350(u32 slot) {
     u8 *pBase;
@@ -325,9 +240,8 @@ void func_800BB350(u32 slot) {
     pSprite->position.x = ((BattleSlotWorkRow *)(pBase + slot * 0x1C))->x << 16;
     pSprite->position.z = ((BattleSlotWorkRow *)(pBase + slot * 0x1C))->z << 16;
     pSprite->position.y = 0;
-    // volatile on both halves: the original stores the height and then reloads it
-    *(volatile u16 *)&pSprite->field_0x36 = BattleGetActorHeight(slot);
-    pSprite->field_0x38 = *(volatile u16 *)&pSprite->field_0x36 >> 1;
+    pSprite->field_0x36 = BattleGetActorHeight(slot);
+    pSprite->field_0x38 = (u16)pSprite->field_0x36 / 2;
     pSprite->field_0x82 = scale;
     SpriteSetScale(pSprite, scale);
     pSprite->pVramData = &g_SpriteAnimPackageDirs5;
@@ -341,15 +255,6 @@ void func_800BB350(u32 slot) {
     ((SpriteBitsView *)pSprite)->unkA8_30 = slot;
     ((SpriteBitsView *)pSprite)->unkAC_0 = slot >> 2;
 }
-
-
-
-
-
-
-
-
-
 
 void BattleSpawnActorSlot(BattleAnimWorkTask *pTask) {
     s32 i;
@@ -495,9 +400,6 @@ void BattleDrawSlotVectors(void) {
                       &g_BattleSlotVectors, &g_BattleSlotVectorsB, 0x1000);
     }
 }
-
-
-
 
 // The animation-task tick's state half: the switch fills the two group positions for
 // the current state, the depth-cued block nudges the slot vectors along the gap, and the
