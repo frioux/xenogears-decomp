@@ -102,18 +102,13 @@ typedef struct {
 
 extern Misc15Slot *g_WorldMapSlots;
 extern void *g_WorldMapTileCellPointers[];
-extern MATRIX g_WorldMapIdentityMatrix;
-extern MATRIX g_WorldMapGridMatrix;
 extern u32 g_WorldMapTileCellPointersLast[];
 extern u8 *g_WorldMapTilePrimBuffer;
 extern u8 *g_WorldMapTilePrimBufferCopy;
-extern s32 g_WorldMapLoadQueueHead;
 extern s32 g_WorldMapCdReadRetryTimer;
-extern s32 g_WorldMapCdReadState;
 extern Misc15CdRequest *g_WorldMapCdRequestQueue[16];
-extern void *g_WorldMapFileLoadRequestQueue[16];
 extern void WorldMapBuildTileIdGrid(s32);
-extern void WorldMapSubmitGridImageLoads(void);
+extern void WorldMapSubmitTileCellLoads(void);
 
 extern void WorldMapClearSlotPool(void);
 extern CdlLOC g_WorldMapCdReadLocation;
@@ -124,8 +119,6 @@ extern s32 g_WorldMapCdReadBytesLeft;
 extern u8 *g_WorldMapCdReadDest;
 extern s32 D_8009BE48;
 extern s32 D_8009CCB0;
-extern s32 g_WorldMapCdReadErrorCount;
-extern s32 g_WorldMapCdRetryCount;
 extern void WorldMapCdReadCallback(s32 mode, u8 *pResult);
 extern void WorldMapCdReadyCallback(s32 mode, u8 *pResult);
 extern s32 g_WorldMapCdSectorBuffer;
@@ -401,7 +394,6 @@ void WorldMapExtractRotationFromMatrix(MATRIX *pMtx, Misc15Rot *pRot) {
 }
 
 
-extern MATRIX g_WorldMapViewMatrix;
 
 // Scratchpad work area of the look-at builder: the view axes, all length 0x1000.
 #define LOOK_AT_DELTA ((VECTOR *)0x1F800000)
@@ -447,7 +439,7 @@ void WorldMapBuildViewMatrix(WorldMapPathFrame *p) {
 
 
 
-void WorldMapBuildRotationMatrix(Misc15Rot *p) {
+void WorldMapBuildViewMatrixFromRotation(Misc15Rot *p) {
     MATRIX *pMtx = (MATRIX *)0x1F8000F0;
 
     *pMtx = g_WorldMapIdentityMatrix;
@@ -518,13 +510,13 @@ s32 WorldMapStartSlot(s32 index, s16 value) {
     return 1;
 }
 
-void WorldMapSetSlotState3(s32 index) {
+void WorldMapSetSlotIdle(s32 index) {
     Misc15Slot *pSlot = &g_WorldMapSlots[index];
 
     pSlot->state = WORLD_MAP_SLOT_STATE_IDLE;
 }
 
-void WorldMapSetSlotState4(s32 index) {
+void WorldMapSetSlotDestroySprite(s32 index) {
     Misc15Slot *pSlot = &g_WorldMapSlots[index];
 
     pSlot->state = 4;
@@ -613,8 +605,6 @@ extern void ModelLoadTextureBlock(void *pBlock);
 
 extern u8 *g_WorldMapTexturePackData;
 extern u8 g_WorldMapColorFactors[];
-extern u16 g_WorldMapTileClutIds[];
-extern u16 g_WorldMapTpageIds[];
 extern u16 g_WorldMapTpageIds2[];
 
 void WorldMapLoadClutAndTpageIds(void) {
@@ -696,7 +686,7 @@ void WorldMapSetGridPosition(VECTOR *p) {
     g_WorldMapGridOrigin.vy = 0;
     g_WorldMapGridOrigin.vz = 2;
     WorldMapBuildTileIdGrid((s32)p);
-    WorldMapSubmitGridImageLoads();
+    WorldMapSubmitTileCellLoads();
 }
 
 void WorldMapRefreshGrid(s32 pPosition) {
@@ -712,10 +702,10 @@ void WorldMapRefreshGrid(s32 pPosition) {
     g_WorldMapWaveAngle = 0;
     g_WorldMapWavePhase = 0x400;
     WorldMapBuildTileIdGrid(pPosition);
-    WorldMapSubmitGridImageLoads();
+    WorldMapSubmitTileCellLoads();
 }
 
-void WorldMapFreeGridImages(void) {
+void WorldMapFreeTileCells(void) {
     s32 i;
 
     for (i = 0; i < WORLD_MAP_TILE_CELL_COUNT; i++) {
@@ -725,16 +715,11 @@ void WorldMapFreeGridImages(void) {
     }
 }
 
-extern s32 g_WorldMapGridImageFileIndex;
 extern s16 g_WorldMapGridTileIds[];
 extern s32 ArchiveDecodeSector(s32 entryIndex);
 extern u8 *ArchiveGetFilePath(s32 entryIndex);
-extern s32 WorldMapAddCdRequest(s32 x, s32 y, s32 z);
-extern s32 WorldMapAddFileLoadRequest(s32 x, s32 y, s32 z, s32 w);
-extern s32 WorldMapSubmitCdRequests(void);
-extern s32 WorldMapSubmitFileLoads(void);
 
-void WorldMapSubmitGridImageLoads(void) {
+void WorldMapSubmitTileCellLoads(void) {
     u32 first;
     u32 second;
     s32 i;
@@ -746,7 +731,7 @@ void WorldMapSubmitGridImageLoads(void) {
     first = ArchiveGetDebugTable();
     second = ArchiveGetDebugTable();
     if ((first == 0) | (second == 0xFFFFFFFF)) {
-        pSector = (u8 *)ArchiveDecodeSector(g_WorldMapGridImageFileIndex);
+        pSector = (u8 *)ArchiveDecodeSector(g_WorldMapTileCellFileIndex);
         for (i = 3; i < 6; i++) {
             for (j = 3; j < 6; j++) {
                 id = g_WorldMapGridTileIds[i * WORLD_MAP_GRID_WIDTH + j];
@@ -770,7 +755,7 @@ void WorldMapSubmitGridImageLoads(void) {
         WorldMapAddCdRequest(0, 0, 0);
         WorldMapSubmitCdRequests();
     } else {
-        pPath = ArchiveGetFilePath(g_WorldMapGridImageFileIndex);
+        pPath = ArchiveGetFilePath(g_WorldMapTileCellFileIndex);
         for (i = 0; i < WORLD_MAP_GRID_WIDTH; i++) {
             for (j = 0; j < WORLD_MAP_GRID_WIDTH; j++) {
                 id = g_WorldMapGridTileIds[i * WORLD_MAP_GRID_WIDTH + j];

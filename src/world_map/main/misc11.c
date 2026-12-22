@@ -128,12 +128,8 @@ typedef struct {
 } WorldMapPos; // Size: 0xC
 
 extern WorldMapActor *g_WorldMapSlots;
-extern s32 g_WorldMapMode;
-extern s16 g_WorldMapZoneEntryCount;
 extern WorldMapEntry g_WorldMapZoneEntries[];
 extern void *g_WorldMapActorAnimFiles[];
-extern void *g_WorldMapCharacterAnimFiles;
-extern void *g_WorldMapCharacter2AnimFiles;
 // 0x8009CD38 and 0x8009CD3C are consecutive words of one per-character anim file set table.
 // The array-element spelling is load-bearing: read as scalars, cc1 gives the index shift $v0 and
 // sinks a stack-argument store (93.37%), the element form gives it $v1 as retail has it. Aliases
@@ -148,8 +144,6 @@ extern void WorldMapGetGameStatePosition(void *);
 extern void WorldMapDeactivateSpriteGroup(s32);
 extern s16 WorldMapGetTileHalfIndex(void *);
 extern s32 WorldMapGetTilePlaneHeight(s32, s32);
-extern void *g_WorldMapActorAnimFile1[];
-extern void *g_WorldMapActorAnimFile2[];
 extern WorldMapSprite *SpriteAllocFromAnimFile(void *, s16, s16, s16, s16, s16);
 extern void SpritePlayAnimation(void *, s32);
 extern void SpriteSetScale(void *, s16);
@@ -158,7 +152,6 @@ extern s32 rcos(s32);
 extern s32 rsin(s32);
 extern void WorldMapBuildDirectionFromPositions(WorldMapPos *, WorldMapPos *, s32 *, s16 *);
 extern s32 WorldMapStartSlot(s32, s32);
-extern s32 g_WorldMapPlayerRotation;
 extern WorldMapTrail g_WorldMapTrail[];
 extern u16 g_WorldMapPlayerAngle;
 extern s16 g_WorldMapTrailCursor;
@@ -168,17 +161,11 @@ extern s32 WorldMapUpdateSlotTurnAndZoneEntry(WorldMapActor *);
 extern s16 WorldMapGetTileKindValue(s16, s16);
 extern s32 WorldMapResolveStep(s32 *, s32 *, s32 *, s32, s32);
 extern s32 WorldMapSelectAreaAtPosition(WorldMapPos *, s32);
-extern s32 g_WorldMapQueuedCharacterCount;
-extern u16 g_WorldMapZoneTrailFlags[];
-extern s32 g_WorldMapLoopActive;
-extern s32 g_WorldMapAreaMode;
-extern u8 g_WorldMapZoneId;
-extern u8 g_WorldMapZoneProximity;
 extern void WorldMapFindZoneAtPosition(WorldMapPos *, s32, s32, u8 *, u8 *);
 extern void WorldMapUpdateSpriteGroupFromActor(s32, WorldMapActor *, WorldMapScreenPos *);
 extern int WorldMapMoveActorTowardTarget(WorldMapActor *);
 
-/* WorldMapModeUpdateActorSlot, WorldMapModeInitActorSlot, WorldMapModeInitActorSlot2, WorldMapInitPartyActorSlot and WorldMapUpdatePartyActorTrail
+/* WorldMapUpdateLeaderActorSlot, WorldMapModeInitActorSlot, WorldMapModeInitActorSlot2, WorldMapInitPartyActorSlot and WorldMapUpdateLeaderGearActorSlot
    each jr through a jtbl_ table of this unit; WorldMapUpdateActorSlot did too
    and is now C. The unit owns its .rodata (config/world_map.yaml), and cc1 emits a
    function's table where the function is in the file, so converting a stub keeps
@@ -207,7 +194,7 @@ extern int WorldMapMoveActorTowardTarget(WorldMapActor *);
 // the chained angle = drawAngle assignment in case 40; pActor[1].targetSlot / pActor[2].targetSlot in cases 8/9/16/17; the
 // trailing "case 0x40: break;" that gives the state table retail's 65 entries; the
 // WorldMapVec write-back for WorldMapResolveStep's output.
-int WorldMapModeUpdateActorSlot(int index) {
+int WorldMapUpdateLeaderActorSlot(int index) {
     s32 result = WORLD_MAP_SLOT_STATE_UPDATE;
     s32 *pScratch = (s32 *)WORLD_MAP_SCRATCH_ADDRESS;
     WorldMapActor *pActor = &g_WorldMapSlots[index];

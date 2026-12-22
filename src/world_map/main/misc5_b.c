@@ -42,12 +42,8 @@ typedef struct {
     /* 0x3C */ u32 dirY;
     /* 0x40 */ u32 dirZ; // added to z every update
     /* 0x44 */ u8 pad44[0xC];
-    /* 0x50 */ s32 unk50;
-    /* 0x54 */ s32 pad54;
-    /* 0x58 */ s32 pathSpeed;
-    /* 0x5C */ s32 pathEnd;
-    /* 0x60 */ s32 pathDecel; // taken off pathSpeed each frame
-    /* 0x64 */ u8 pad64[0x18];
+    /* 0x50 */ WorldMapSlotWork work;
+    /* 0x78 */ u8 pad78[0x4];
     /* 0x7C */ s32 shakeAmount; // 12.12 camera shake amplitude, walked between 0x1000 and 0xF000
 } WorldMapPlayer; // Size: 0x80
 
@@ -100,21 +96,16 @@ typedef struct {
 extern WorldMapPlayer *g_WorldMapSlots;
 extern WorldMapSceneLayer *g_WorldMapGroups;
 extern u16 g_WorldMapSlotStateIds[];
-extern u16 g_WorldMapSlotStateFrames[];
 extern WorldMapTrackPoint g_WorldMapGroup0PathPoints[];
-extern u16 g_WorldMapActorParamStateIds[];
-extern u16 g_WorldMapActorParamStateFrames[];
 // The three g_WorldMapCameraTarget words at 0x8009BE28 are one x/y/z triple. A field
 // address of a struct-typed symbol survives gcc's `*&x` fold where the address of the
 // plain global does not, and case 4 of WorldMapUpdateShakingCamera keeps that address in a register.
 extern WorldMapTrackPoint g_WorldMapCameraPathPoints[];
 extern void WorldMapWrapDelta(void *pVec);
-extern MATRIX g_WorldMapViewMatrix;
 extern void WorldMapBuildPathFrame(void *, void *, s32, void *);
 extern void WorldMapBuildViewMatrix(s32 *pPos);
 extern int rand(void);
 extern s32 g_WorldMapScreenCenterY;
-extern s32 g_WorldMapCameraHeight;
 extern s32 g_WorldMapRotationMatrixValid;
 extern SoundSedsBank *g_MenuSedsFile;
 extern s32 g_WorldMapWorkBuffer1;
@@ -130,44 +121,18 @@ extern void WorldMapSetSpriteSetParent(int, int);
 extern void HeapFree(void *pMem);
 extern void SoundStopAllElements(void);
 extern void SoundRemoveSedsEntry(void *p);
-extern void WorldMapFreeSpriteSets(void);
-extern void WorldMapFreeTileAnimEntries(void);
-extern void WorldMapFreeFrameAnimEntries(void);
-extern void WorldMapFreeSpriteGroupTable(void);
-extern void WorldMapFreePrimTemplateBuffers(void);
-extern void WorldMapFreeGridImages(void);
-extern void WorldMapFreeSlotPool(void);
 extern void WorldMapWrapPosition(void *p);
 extern s32 WorldMapGetWaveHeight(s32, s32);
 extern void WorldMapDeactivateSpriteGroup(s32);
 extern void WorldMapInitSpriteGroupSprites(s32, void *, s32);
 extern void WorldMapStartSlot(s32, s32);
-extern void WorldMapInterpolateQuadraticVector(s32, s16 *, s16 *, s16 *, s32 *);
 extern void WorldMapExtractRotationFromMatrix(MATRIX *, SVECTOR *);
 extern void SoundPlaySoundEffectOnFreePair(s32);
 extern void SoundSendCommandConstant(s32);
-extern s16 g_WorldMapSpriteGroup9Rotation[];
-extern MATRIX g_WorldMapIdentityMatrix;
-extern MATRIX g_WorldMapModeMatrix;
-extern s32 g_WorldMapTpageAbr;
-extern s32 g_WorldMapLoopActive;
-extern s32 g_WorldMapAreaMode;
-extern s32 g_WorldMapMode4EntryTriggered;
-extern void (*g_WorldMapWrapPositionsCallback)(void);
-extern void WorldMapInitGfxEnv(void);
+extern void (*g_WorldMapMoveCloudsCallback)(void);
 extern void WorldMapDrawFadeFrames(s32 arg0, s32 arg1, s32 arg2, s32 arg3);
 extern s32 ArchiveDataSync(void);
-extern void WorldMapDecompressMapData(void);
-extern void WorldMapAllocSlotPool(void);
-extern void WorldMapComputeClipPlaneVectors(void);
 extern s32 ArchiveCdDataSync(s32 arg0);
-extern void WorldMapLoadSedsBank(void);
-extern void WorldMapInitSpriteSets(void);
-extern void WorldMapLoadTextureClut(void);
-extern void WorldMapLoadClutAndTpageIds(void);
-extern void WorldMapInitTileAnimEntries(void);
-extern void WorldMapInitFrameAnimEntries(void);
-extern void WorldMapInitSpriteGroupTables(void);
 extern void SoundAddSedsEntry(void *pSeds);
 extern s32 ArchiveSetIndex(s32 arg0, s32 arg1);
 extern void WorldMapSetGridPosition(void *pPos);
@@ -175,20 +140,8 @@ extern s32 WorldMapGetQueuedLoadCount(void);
 extern void WorldMapUpdateLoadQueue(void);
 extern s32 Vsync(s32 arg0);
 extern void WorldMapAddSlot(void *p0, void *p1);
-extern void WorldMapInitTilePrimBuffers(void);
-extern void WorldMapInitPrimTemplateBuffers(void);
 extern void WorldMapModeInitFadeRect(void);
 extern void WorldMapUpdateScreenFade(void);
-extern int WorldMapInitActorParamsFromTable(int idx);
-extern int WorldMapSnapCameraToPlayer(int idx);
-extern int WorldMapInitGroup4Actor(int idx);
-extern int WorldMapUpdateGroup4Actor(int idx);
-extern int WorldMapInitGroup5Actor(int idx);
-extern int WorldMapUpdateGroup5Actor(int idx);
-extern int WorldMapInitGroup9Actor(int idx);
-extern int WorldMapUpdateGroup9Actor(int idx);
-extern int WorldMapInitGroup10Actor(int idx);
-extern int WorldMapUpdateGroup10Actor(int idx);
 extern void WorldMapInitGroup12Actor(void);
 extern void WorldMapUpdateGroup12Actor(void);
 extern void WorldMapInitGroup13Actor(void);
@@ -196,7 +149,7 @@ extern void WorldMapUpdateGroup13Actor(void);
 extern void WorldMapInitGroup16Actor(void);
 extern void WorldMapUpdateGroup16Actor(void);
 extern void WorldMapEnterNop(void);
-extern void WorldMapUpdateFrameWithParticles(void);
+extern void WorldMapUpdateFrameWithoutGridSprites(void);
 extern int WorldMapSetupPrimTemplates(void *pBlock, s32 arg, s32 arg2);
 
 // partial view of the scratchpad: the position handed to the sprite-group calls
@@ -205,10 +158,10 @@ typedef struct {
     /* 0xA0 */ SVECTOR pos;
 } WorldMapScratch;
 
-// The slot handler WorldMapAddSlot(WorldMapInitActorParamsFromTable, WorldMapUpdateActorParamState)
+// The slot handler WorldMapAddSlot(WorldMapStartGroupModeSequence, WorldMapUpdateGroupModeSequence)
 // registers: switches on pPlayer->state (65 cases). Its table has to sit at an 8-aligned
 // rodata offset, which is the only reason this unit is split out of main/misc5.
-s32 WorldMapUpdateActorParamState(s32 idx) {
+s32 WorldMapUpdateGroupModeSequence(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
     WorldMapScratch *pScratch = (WorldMapScratch *)0x1F800000;
 
@@ -217,9 +170,9 @@ s32 WorldMapUpdateActorParamState(s32 idx) {
         break;
     case 1:
         if ((s16)--pPlayer->stateTimer < 0) {
-            pPlayer->state = g_WorldMapActorParamStateIds[pPlayer->unk50];
-            pPlayer->stateTimer = g_WorldMapActorParamStateFrames[pPlayer->unk50];
-            pPlayer->unk50++;
+            pPlayer->state = g_WorldMapGroupModeStateIds[pPlayer->work.sequence.index];
+            pPlayer->stateTimer = g_WorldMapGroupModeStateFrames[pPlayer->work.sequence.index];
+            pPlayer->work.sequence.index++;
         }
         break;
     case 2:
@@ -302,8 +255,8 @@ int WorldMapSnapCameraToPlayer(int idx) {
     g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
     g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;
     g_WorldMapScrollTarget.vz = g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;
-    pPlayer->pathSpeed = 0x40;
-    pPlayer->unk50 = 0;
+    pPlayer->work.pathCamera.speed = 0x40;
+    pPlayer->work.pathCamera.position = 0;
     return 1;
 }
 
@@ -320,9 +273,9 @@ s32 WorldMapUpdatePathCamera(s32 idx) {
     switch (nCommand) {
     case 0:
         pPlayer->state = 1;
-        pPlayer->pathEnd = 0x8200;
+        pPlayer->work.pathCamera.end = 0x8200;
         pPlayer->command = 0;
-        pPlayer->pathDecel = 1;
+        pPlayer->work.pathCamera.decel = 1;
         break;
     case 1:
         pPlayer->command = 0;
@@ -334,17 +287,17 @@ s32 WorldMapUpdatePathCamera(s32 idx) {
         break;
     case 3:
         pPlayer->state = 5;
-        pPlayer->pathEnd = 0xA800;
+        pPlayer->work.pathCamera.end = 0xA800;
         pPlayer->command = 0;
-        pPlayer->pathDecel = 8;
+        pPlayer->work.pathCamera.decel = 8;
         break;
     case 4:
         break;
     case 5:
         pPlayer->state = 6;
         pPlayer->command = 0;
-        pPlayer->unk50 = 0;
-        pPlayer->pathSpeed = 0x40;
+        pPlayer->work.pathCamera.position = 0;
+        pPlayer->work.pathCamera.speed = 0x40;
         break;
     }
     if (g_WorldMapRotationMatrixValid == 0) {
@@ -353,15 +306,15 @@ s32 WorldMapUpdatePathCamera(s32 idx) {
     }
     switch (pPlayer->state) {
     case 2:
-        pPlayer->pathSpeed -= pPlayer->pathDecel;
-        if (pPlayer->pathSpeed < 0) {
-            pPlayer->pathSpeed = 0;
+        pPlayer->work.pathCamera.speed -= pPlayer->work.pathCamera.decel;
+        if (pPlayer->work.pathCamera.speed < 0) {
+            pPlayer->work.pathCamera.speed = 0;
             pPlayer->state = 0;
         }
         // fallthrough
     case 1:
-        pPlayer->unk50 += pPlayer->pathSpeed;
-        if (pPlayer->unk50 > pPlayer->pathEnd) {
+        pPlayer->work.pathCamera.position += pPlayer->work.pathCamera.speed;
+        if (pPlayer->work.pathCamera.position > pPlayer->work.pathCamera.end) {
             pPlayer->state = 2;
         }
         // fallthrough
@@ -377,7 +330,7 @@ s32 WorldMapUpdatePathCamera(s32 idx) {
         WorldMapWrapDelta(pScratch);
         *pScroll += pScratch[2];
         *pCamZ = *pScrollZ;
-        nOffset = pPlayer->unk50;
+        nOffset = pPlayer->work.pathCamera.position;
         pPoint = &g_WorldMapCameraPathPoints[33 + (nOffset >> 12)];
         break;
     }
@@ -403,7 +356,7 @@ s32 WorldMapUpdatePathCamera(s32 idx) {
         goto moveCamera;
     }
     case 5:
-        pPlayer->pathSpeed = 0x100;
+        pPlayer->work.pathCamera.speed = 0x100;
         pPlayer->state = 1;
         goto moveCamera;
     case 6: {
@@ -419,14 +372,14 @@ s32 WorldMapUpdatePathCamera(s32 idx) {
         g_WorldMapCameraTarget.vx = g_WorldMapScrollTarget.vx;
         g_WorldMapCameraTarget.vy = g_WorldMapScrollTarget.vy;
         *pCamZ = *pScrollZ;
-        pPlayer->unk50 += pPlayer->pathSpeed;
-        if (pPlayer->unk50 >= 0x4801) { // past the end of the walk
-            pPlayer->pathSpeed--;
-            if (pPlayer->pathSpeed < 0) {
-                pPlayer->pathSpeed = 0;
+        pPlayer->work.pathCamera.position += pPlayer->work.pathCamera.speed;
+        if (pPlayer->work.pathCamera.position >= 0x4801) { // past the end of the walk
+            pPlayer->work.pathCamera.speed--;
+            if (pPlayer->work.pathCamera.speed < 0) {
+                pPlayer->work.pathCamera.speed = 0;
             }
         }
-        nOffset = pPlayer->unk50;
+        nOffset = pPlayer->work.pathCamera.position;
         pPoint = &g_WorldMapCameraPathPoints[47 + (nOffset >> 12)];
         break;
     }

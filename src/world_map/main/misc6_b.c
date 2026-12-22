@@ -20,11 +20,8 @@ typedef struct {
     /* 0x44 */ undefined32 pad44;
     /* 0x48 */ undefined32 pad48;
     /* 0x4C */ undefined32 pad4C;
-    /* 0x50 */ int stateIndex; // into the per-state tables; other map modes reuse these four words
-    /* 0x54 */ u16 *pStateIds;
-    /* 0x58 */ u16 *pStateFrames;
-    /* 0x5C */ s32 scale;
-    /* 0x60 */ s32 unk60[7]; // 0x60..0x7B
+    /* 0x50 */ WorldMapSlotWork work;
+    /* 0x78 */ u8 pad78[0x4];
     /* 0x7C */ s32 shakeAmount;
 } WorldMapActor; // Size: 0x80
 
@@ -34,17 +31,11 @@ typedef struct {
 } SoundSedsBank; // Size: unknown, only +0x14 is read
 
 extern WorldMapActor *g_WorldMapSlots;
-extern u16 g_WorldMapScriptStateIds[];
-extern u16 g_WorldMapScriptStateFrames[];
 extern SoundSedsBank *g_MenuSedsFile;
-extern s32 g_WorldMapTpageAbr;
-extern s32 g_WorldMapLoopActive;
-extern s32 g_WorldMapAreaMode;
 extern void WorldMapStartSlot(s32, s32);
 extern void SoundPlaySoundEffectOnFreePair(s32);
 extern u32 g_WorldMapRotationMatrixValid;
 extern u32 g_WorldMapScreenCenterY;
-extern s32 g_WorldMapCameraHeight;
 extern int rand(void);
 extern void WorldMapBuildPathFrame(void *, void *, s32, void *);
 
@@ -61,9 +52,9 @@ int WorldMapUpdateSlotActorScriptState(int index) {
     case 1:
         pActor->stateTimer = pActor->stateTimer - 1;
         if ((s16)pActor->stateTimer < 0) {
-            pActor->state = g_WorldMapScriptStateIds[pActor->stateIndex];
-            pActor->stateTimer = g_WorldMapScriptStateFrames[pActor->stateIndex];
-            pActor->stateIndex = pActor->stateIndex + 1;
+            pActor->state = g_WorldMapScriptStateIds[pActor->work.sequence.index];
+            pActor->stateTimer = g_WorldMapScriptStateFrames[pActor->work.sequence.index];
+            pActor->work.sequence.index = pActor->work.sequence.index + 1;
         }
         break;
     case 2:
@@ -146,10 +137,10 @@ int WorldMapUpdateCameraSlot(int index) {
         g_WorldMapCameraRot->vx = 0x10;
         g_WorldMapCameraRot->vy = 0x8E0;
         g_WorldMapCameraRot->vz = 0;
-        pActor->stateIndex = 0x800000;
-        pActor->pStateIds = pActor->pStateFrames = (void *)(g_WorldMapCameraRot->vx << 12);
+        pActor->work.cameraEase.height = 0x800000;
+        pActor->work.cameraEase.targetPitch = pActor->work.cameraEase.pitch = (g_WorldMapCameraRot->vx << 12);
         g_WorldMapCameraHeight = 0x800000;
-        pActor->scale = pActor->unk60[0] = g_WorldMapCameraRot->vy << 12;
+        pActor->work.cameraEase.targetYaw = pActor->work.cameraEase.yaw = g_WorldMapCameraRot->vy << 12;
         break;
     case 2:
         pActor->state = 2;
@@ -167,31 +158,31 @@ int WorldMapUpdateCameraSlot(int index) {
     }
     switch (pActor->state) {
     case 1:
-        nDelta = (pActor->stateIndex = pActor->stateIndex - 0x10000);
+        nDelta = (pActor->work.cameraEase.height = pActor->work.cameraEase.height - 0x10000);
         if (nDelta <= 0x2FFFFF) {
-            pActor->stateIndex = 0x300000;
+            pActor->work.cameraEase.height = 0x300000;
         }
-        nDelta = pActor->stateIndex - g_WorldMapCameraHeight;
+        nDelta = pActor->work.cameraEase.height - g_WorldMapCameraHeight;
         if (nDelta != 0) {
             g_WorldMapCameraHeight += nDelta >> 5;
         }
-        nDelta = (s32)pActor->pStateIds - 0x4000;
-        pActor->pStateIds = (void *)nDelta;
+        nDelta = pActor->work.cameraEase.targetPitch - 0x4000;
+        pActor->work.cameraEase.targetPitch = nDelta;
         if (nDelta < -0x100000) {
-            pActor->pStateIds = (void *)-0x100000;
+            pActor->work.cameraEase.targetPitch = -0x100000;
         }
-        nDelta = (s32)pActor->pStateIds - (s32)pActor->pStateFrames;
+        nDelta = pActor->work.cameraEase.targetPitch - pActor->work.cameraEase.pitch;
         if (nDelta != 0) {
-            nValue = (s32)(pActor->pStateFrames = (void *)((s32)pActor->pStateFrames + (nDelta >> 4)));
+            nValue = (s32)(pActor->work.cameraEase.pitch = (pActor->work.cameraEase.pitch + (nDelta >> 4)));
             g_WorldMapCameraRot->vx = nValue >> 12;
         }
-        nDelta = (pActor->scale = pActor->scale - 0x10000);
+        nDelta = (pActor->work.cameraEase.targetYaw = pActor->work.cameraEase.targetYaw - 0x10000);
         if (nDelta <= 0x2DFFFF) {
-            pActor->scale = 0x2E0000;
+            pActor->work.cameraEase.targetYaw = 0x2E0000;
         }
-        nDelta = pActor->scale - pActor->unk60[0];
+        nDelta = pActor->work.cameraEase.targetYaw - pActor->work.cameraEase.yaw;
         if (nDelta != 0) {
-            nValue = (pActor->unk60[0] = pActor->unk60[0] + (nDelta >> 5));
+            nValue = (pActor->work.cameraEase.yaw = pActor->work.cameraEase.yaw + (nDelta >> 5));
             g_WorldMapCameraRot->vy = nValue >> 12;
         }
         break;

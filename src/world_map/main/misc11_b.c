@@ -43,7 +43,9 @@ typedef struct {
     /* 0x54 */ s32 targetZ;
     /* 0x58 */ s32 trailDelay;
     /* 0x5C */ s32 drawAngle;
-    /* 0x60 */ undefined32 unk60[8]; // 0x60..0x7F
+    /* 0x60 */ undefined32 pad60[6]; // 0x60..0x77
+    /* 0x78 */ s32 targetAngle;
+    /* 0x7C */ undefined32 pad7C;
 } WorldMapActor; // Size: 0x80
 
 typedef struct {
@@ -79,11 +81,8 @@ typedef struct {
 } WorldMapPos; // Size: 0xC
 
 extern WorldMapActor *g_WorldMapSlots;
-extern s32 g_WorldMapMode;
 extern WorldMapTrail g_WorldMapTrail[];
 extern s16 g_WorldMapTrailCursor;
-extern s32 g_WorldMapPlayerRotation;
-extern void *g_WorldMapActorAnimFile2[];
 
 extern s32 WorldMapInitPartyActorSlot(WorldMapActor *, s32);
 extern void WorldMapInitSpriteGroupSprites(s32, void *, void *);
@@ -266,7 +265,7 @@ int WorldMapUpdateGearActorSlot(int index) {
     case 48:
         WorldMapGetGameStatePosition(&pActor->x);
         pActor->hidden = 0;
-        angle = g_WorldMapSlots[7].unk60[6];
+        angle = g_WorldMapSlots[7].targetAngle;
         pActor->angle = angle;
         pScratch[0] = pActor->x + rcos(angle) * 0x60;
         pScratch[2] = pActor->z + (-rsin(pActor->angle)) * 0x60;

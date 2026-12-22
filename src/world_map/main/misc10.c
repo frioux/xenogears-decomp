@@ -5,7 +5,6 @@
 #include "psyq/inline_c.h"
 #include "world_map/world_map.h"
 
-extern s32 g_WorldMapLevelIndex;
 extern u16 g_WorldMapLevelSpriteSetIdsHeightOffset[];
 extern u16 g_WorldMapLevelSpriteSetIds[];
 extern void* g_WorldMapPrimTemplateBuffer[];
@@ -66,7 +65,7 @@ extern void WorldMapUpdateTrailEntries(void);
 // these handlers leave on the slot while they run; state 1 runs the slot's update handler every
 // frame; state 2 counts stateTimer down and falls back to state 1 (misc15.c's
 // WorldMapSetSlotWaitFrames is what arms it); state 3 does nothing further, which is what the
-// no-op pair WorldMapReturnThreeA/B returns.
+// no-op pair WorldMapIdleSlotEnter/Update returns.
 #define WORLD_MAP_SLOT_STATE_ENTER 0
 #define WORLD_MAP_SLOT_STATE_UPDATE 1
 #define WORLD_MAP_SLOT_STATE_WAIT 2
@@ -239,8 +238,6 @@ typedef struct WorldMapSceneLayer {
 } WorldMapSceneLayer; // Size: 0x54
 
 extern WorldMapSpriteGroup* g_WorldMapSpriteGroups;
-extern s32 g_WorldMapMode;
-extern s32 g_WorldMapPlayerRotation;
 extern WorldMapTrailEntry* g_WorldMapTrailEntries;
 extern WorldMapPlayer* g_WorldMapSlots;
 extern WorldMapSceneLayer* g_WorldMapGroups;
@@ -402,11 +399,11 @@ s32 WorldMapQueueZoneEntryHeight392(s32 slotIndex) {
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
 
-s32 WorldMapReturnThreeA(void) {
+s32 WorldMapIdleSlotEnter(void) {
     return WORLD_MAP_SLOT_STATE_IDLE;
 }
 
-s32 WorldMapReturnThreeB(void) {
+s32 WorldMapIdleSlotUpdate(void) {
     return WORLD_MAP_SLOT_STATE_IDLE;
 }
 
@@ -913,9 +910,6 @@ typedef struct {
     /* 0x70 */ u_long* pOt[2];
 } WorldMapRenderEnv; // partial view: this routine only links through the first table
 
-extern MATRIX g_WorldMapViewMatrix;
-extern MATRIX g_WorldMapIdentityMatrix;
-extern s32 g_WorldMapPrimPacketIndex;
 extern WorldMapTrailEntry* g_WorldMapTrailEntries;
 extern WorldMapRenderEnv* g_WorldMapRenderContext;
 extern void WorldMapWrapDeltaScaled(s32* pDelta);

@@ -34,18 +34,14 @@ typedef struct {
 
 extern int Vsync(int mode);
 extern u32 ArchiveGetDebugTable(void);
-extern s32 g_WorldMapLoadQueueHead;
 extern s32 g_WorldMapLoadQueueTail;
 extern s32 g_WorldMapLoadRecordCount;
 extern SVec* g_WorldMapCdRequestRecords;
 extern SVec4* g_WorldMapFileLoadRecords;
 extern void* g_WorldMapCdSectorRemainder;
 extern void* g_WorldMapCdRequestQueue[16];
-extern void* g_WorldMapFileLoadRequestQueue[16];
 extern WorldMapRect** g_WorldMapRects;
 extern void* g_WorldMapAreaRect;
-extern s16 g_WorldMapAreaId;
-extern s16 g_WorldMapMode4AreaId;
 extern void WorldMapSortCdRequestsBySector(SVec* pRecord);
 extern void WorldMapSortFileLoadsByOffset(SVec4* pRecord);
 extern void WorldMapUpdateLoadQueue(void);
@@ -540,8 +536,6 @@ typedef struct {
 #define WORLD_MAP_CLIP_EDGE12 6
 
 extern WorldMapStepSpriteSet* g_WorldMapGroups;
-extern s32 g_WorldMapStepSpriteSet;   // sprite set the step is being resolved in, -1 when none
-extern s32 g_WorldMapStepTriangleIndex;   // current triangle of that set
 extern s32 WorldMapGetTilePlaneHeight(s32 x, s32 z);
 extern s32 WorldMapFindSpriteSet(void* pPos, s16* pSet);
 extern s32 WorldMapGetTriangleClipCode(SVec* pPos, SVec* pRef, s32 setIndex, s32 triIndex);
@@ -941,7 +935,6 @@ done:
 extern void* g_WorldMapCdRequestQueueLast;
 extern void* g_WorldMapFileLoadRequestQueueLast;
 extern u8 g_WorldMapCdSyncResultLast;
-extern s32 g_WorldMapCdReadState;
 
 void WorldMapInitLoadQueues(void) {
     u32 first = ArchiveGetDebugTable();
@@ -1159,8 +1152,6 @@ extern int PClseek(int fd, int offset, int mode);
 extern int PCread(int fd, char* buff, int len);
 extern int PCclose(int fd);
 extern s32 D_8009BE48;
-extern s32 g_WorldMapCdRetryCount;
-extern s32 g_WorldMapCdReadErrorCount;
 extern s32 D_8009CCB0;
 
 void WorldMapReadFileEntries(WorldMapLoadEntry* pEntry) {

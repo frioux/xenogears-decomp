@@ -38,7 +38,9 @@ typedef struct {
     /* 0x54 */ s32 targetZ;
     /* 0x58 */ s32 trailDelay;
     /* 0x5C */ s32 drawAngle;
-    /* 0x60 */ undefined32 unk60[8]; // 0x60..0x7F
+    /* 0x60 */ undefined32 pad60[6]; // 0x60..0x77
+    /* 0x78 */ s32 targetAngle;
+    /* 0x7C */ undefined32 pad7C;
 } WorldMapActor; // Size: 0x80
 
 typedef struct {
@@ -85,12 +87,8 @@ typedef struct {
 } WorldMapPos; // Size: 0xC
 
 extern WorldMapActor *g_WorldMapSlots;
-extern s32 g_WorldMapMode;
-extern s16 g_WorldMapZoneEntryCount;
 extern WorldMapEntry g_WorldMapZoneEntries[];
 extern void *g_WorldMapActorAnimFiles[];
-extern void *g_WorldMapCharacterAnimFiles;
-extern void *g_WorldMapCharacter2AnimFiles;
 extern void WorldMapWrapDeltaScaled(WorldMapPos *);
 
 extern s32 WorldMapInitPartyActorSlot(WorldMapActor *, s32);
@@ -99,8 +97,6 @@ extern void WorldMapGetGameStatePosition(void *);
 extern void WorldMapDeactivateSpriteGroup(s32);
 extern s16 WorldMapGetTileHalfIndex(void *);
 extern s32 WorldMapGetTilePlaneHeight(s32, s32);
-extern void *g_WorldMapActorAnimFile1[];
-extern void *g_WorldMapActorAnimFile2[];
 extern WorldMapSprite *SpriteAllocFromAnimFile(void *, s16, s16, s16, s16, s16);
 extern void SpritePlayAnimation(void *, s32);
 extern void SpriteSetScale(void *, s16);
@@ -109,7 +105,6 @@ extern s32 rcos(s32);
 extern s32 rsin(s32);
 extern void WorldMapBuildDirectionFromPositions(WorldMapPos *, WorldMapPos *, s32 *, s16 *);
 extern s32 WorldMapStartSlot(s32, s32);
-extern s32 g_WorldMapPlayerRotation;
 extern WorldMapTrail g_WorldMapTrail[];
 extern u16 g_WorldMapPlayerAngle;
 extern s16 g_WorldMapTrailCursor;
@@ -119,12 +114,6 @@ extern s32 WorldMapUpdateSlotTurnAndZoneEntry(WorldMapActor *);
 extern s16 WorldMapGetTileKindValue(s16, s16);
 extern s32 WorldMapResolveStep(s32 *, s32 *, s32 *, s32, s32);
 extern s32 WorldMapSelectAreaAtPosition(WorldMapPos *, s32);
-extern s32 g_WorldMapQueuedCharacterCount;
-extern u16 g_WorldMapZoneTrailFlags[];
-extern s32 g_WorldMapLoopActive;
-extern s32 g_WorldMapAreaMode;
-extern u8 g_WorldMapZoneId;
-extern u8 g_WorldMapZoneProximity;
 extern void WorldMapFindZoneAtPosition(WorldMapPos *, s32, s32, u8 *, u8 *);
 extern void WorldMapUpdateSpriteGroupFromActor(s32, WorldMapActor *, WorldMapScreenPos *);
 extern int WorldMapMoveActorTowardTarget(WorldMapActor *);
@@ -193,7 +182,7 @@ s32 WorldMapInitPartyActorSlot(WorldMapActor *pActor, s32 index) {
 // than written as an else-if chain, which cc1 lays out arm-first (89.86%, 436 bytes).
 // The party angles are read through WorldMapPartyAngles: as a member access the load stays
 // after the three direction clears, as retail has it.
-s32 WorldMapInitPartyActorTrail(int index) {
+s32 WorldMapInitPartyActor0(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
     s32 result = WorldMapInitPartyActorSlot(pActor, 0);
     WorldMapTrail *pTrail;
@@ -273,7 +262,7 @@ int WorldMapInitPartyActorSprite0(int index) {
     pActor->angle = *(u16 *)&g_GameState.partyActorAngles[0];
     return 1;
 }
-int WorldMapUpdatePartyActorTrail(int index) {
+int WorldMapUpdateLeaderGearActorSlot(int index) {
     s32 result = 1;
     s32 *pScratch = (s32 *)0x1F800000;
     WorldMapActor *pActor = &g_WorldMapSlots[index];
@@ -534,7 +523,7 @@ int WorldMapUpdatePartyActorTrail(int index) {
     case 48:
         WorldMapGetGameStatePosition(&pActor->x);
         pActor->hidden = 0;
-        angle = g_WorldMapSlots[7].unk60[6];
+        angle = g_WorldMapSlots[7].targetAngle;
         pActor->angle = angle;
         pScratch[0] = pActor->x + rcos(angle) * 0x60;
         pScratch[2] = pActor->z + (-rsin(pActor->angle)) * 0x60;

@@ -46,16 +46,7 @@ typedef struct {
     /* 0x48 */ s16 angle;
     /* 0x4A */ u16 pad4A;
     /* 0x4C */ void *pSprite;
-    /* 0x50 */ s32 red; // sprite-set slots' tint red; script slots keep their command cursor here
-    /* 0x54 */ s32 green;
-    /* 0x58 */ s32 blue;
-    /* 0x5C */ s32 redStep; // sprite-set slots' red tint step; script slots keep the current facing angle here
-    /* 0x60 */ s32 greenStep;
-    /* 0x64 */ s32 pad64;
-    /* 0x68 */ s32 rotY;
-    /* 0x6C */ s32 scaleAngle;
-    /* 0x70 */ s32 scale;
-    /* 0x74 */ s32 scaleStep;
+    /* 0x50 */ WorldMapSlotWork work;
     /* 0x78 */ u32 pad78;
     /* 0x7C */ s32 shakeAmount;
 } WorldMapActor; // Size: 0x80
@@ -123,8 +114,6 @@ typedef struct WorldMapEntry {
 
 extern WorldMapActor *g_WorldMapSlots; // actors, 0x80 apart
 extern WorldMapEntry *g_WorldMapGroups; // sprite sets, 0x54 apart
-extern s16 g_WorldMapSpriteSetCount; // g_WorldMapGroups entry count
-extern s32 g_WorldMapPrimPacketIndex;
 typedef struct {
     /* 0x00 */ VECTOR scale;
     /* 0x10 */ u8 pad10[0x90];
@@ -178,22 +167,16 @@ typedef struct {
 extern ModelFileHeader *g_WorldMapModelData;
 extern WorldMapSpriteSetTable *g_WorldMapSpriteSetTable;
 extern s32 *g_WorldMapModelRelocs;
-extern s16 g_WorldMapModelPointerCount;
-extern MATRIX g_WorldMapLightMatrix;
 extern s32 g_GfxOTDepthShift;
-extern s32 g_WorldMapStepTriangleIndex;
-extern s32 g_WorldMapStepSpriteSet;
 
 extern void ModelPartFreeLightData(void *pModelPart);
 extern int Vsync(int mode);
-extern void WorldMapFreeGridImages(void);
 extern void WorldMapUpdateLoadQueue(void);
 extern void WorldMapSetGridPosition(void *p);
 extern s32 WorldMapGetQueuedLoadCount(void);
 extern s32 WorldMapFindTrianglesAtPosition(WorldMapPos *pPos, s32 setIndex);
 extern void WorldMapBuildSpritePrims(WorldMapEntry *pEntry, POLY_FT3 *pPrim, s32 count, s32 abr);
 extern s32 g_WorldMapRotationMatrixValid;
-extern s32 g_WorldMapCameraHeight;
 extern s32 g_WorldMapScreenCenterY;
 extern void HeapFree(void *pMem);
 extern void *HeapAlloc(u_int allocSize, u_int allocFlags);
@@ -209,46 +192,21 @@ extern s16 g_NextMapFlags;
 extern s32 g_WorldMapExitFlag;
 extern void SoundStopAllElements(void);
 extern void SoundRemoveSedsEntry(void *p);
-extern void WorldMapFreeTileAnimEntries(void);
-extern void WorldMapFreeFrameAnimEntries(void);
-extern void WorldMapFreeSpriteGroupTable(void);
-extern void WorldMapFreePrimTemplateBuffers(void);
-extern void WorldMapFreeSlotPool(void);
-extern void WorldMapFreeSpriteSets(void);
 extern void ModelLoadTextureBlock(void *pBlock);
-extern void *g_WorldMapLoadedFileData;
-extern u16 g_WorldMapTextureClutIds[];
 extern FadeParams g_WorldMapClutFadeFactors;
 
-extern MATRIX g_WorldMapIdentityMatrix;
-extern MATRIX g_WorldMapModeMatrix;
-extern s32 g_WorldMapTpageAbr;
-extern s32 g_WorldMapMode4EntryTriggered;
-extern void (*g_WorldMapWrapPositionsCallback)(void);
-extern void WorldMapInitGfxEnv(void);
+extern void (*g_WorldMapMoveCloudsCallback)(void);
 extern void WorldMapDrawFadeFrames(int, int, int, int);
 extern int ArchiveDataSync(void);
-extern void WorldMapDecompressMapData(void);
-extern void WorldMapAllocSlotPool(void);
-extern void WorldMapComputeClipPlaneVectors(void);
 extern int ArchiveCdDataSync(int);
-extern void WorldMapLoadSedsBank(void);
-extern void WorldMapLoadTextureClut(void);
-extern void WorldMapInitSpriteSets(void);
-extern void WorldMapLoadClutAndTpageIds(void);
-extern void WorldMapInitTileAnimEntries(void);
-extern void WorldMapInitFrameAnimEntries(void);
-extern void WorldMapInitSpriteGroupTables(void);
 extern void SoundAddSedsEntry(void *);
 extern int ArchiveSetIndex(int, int);
 extern void WorldMapAddSlot(void *, void *);
-extern void WorldMapInitTilePrimBuffers(void);
-extern void WorldMapInitPrimTemplateBuffers(void);
 extern void WorldMapModeInitFadeRect(void);
 extern void WorldMapUpdateScreenFade(void);
 extern void WorldMapRunSlotScript(void);
 extern void WorldMapEnterNop(void);
-extern void WorldMapUpdateFrameWithParticles(void);
+extern void WorldMapUpdateFrameWithoutGridSprites(void);
 extern s32 WorldMapInterpolatePlaneHeight(WorldMapPos *p0, WorldMapPos *p1, WorldMapPos *p2);
 extern void WorldMapBuildPathFrame(s16 *pOut, s32 *pSrc, s32 nHeight, u16 *pAngles);
 extern void WorldMapApproachViewRotation(WorldMapActor *pActor, void *pScratch);
@@ -257,10 +215,7 @@ extern void WorldMapApproachScrollTarget(WorldMapActor *pActor, void *pScratch);
 extern void WorldMapDeactivateSpriteGroup(s32 arg0);
 extern s32 WorldMapApproachValue(s32 arg0, s32 arg1, s32 arg2);
 extern void WorldMapInitSpriteGroupSprites(s32 arg0, SVECTOR *pPos, s16 *pRot);
-extern s32 WorldMapSetActorPosition(s32);
-extern s32 WorldMapUpdateSlotSpriteGroups(s32);
 extern u8 *g_WorldMapRenderContext;
-extern MATRIX g_WorldMapViewMatrix;
 extern void WorldMapWrapDelta(void *pDelta);
 extern void WorldMapWrapDeltaScaled(WorldMapPos *pDelta);
 extern void ModelRenderPacket(ModelPart *pPart, void *pPacket, u_long *pOt, s32 mode);
@@ -281,14 +236,14 @@ s32 WorldMapInitSceneScriptCamera(s32 slotIndex) {
     pActor->z = g_WorldMapScrollTarget.vz = g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;
     pActor->state = 0;
     pActor->command = 0;
-    pActor->redStep = 0x960000;
+    pActor->work.scriptCamera.cameraHeight = 0x960000;
     g_WorldMapCameraRot->vx = -0x20;
     g_WorldMapCameraRot->vy = 0x400;
     g_WorldMapCameraRot->vz = 0;
-    pActor->dirX = pActor->red = g_WorldMapCameraRot->vx << 12;
-    pActor->dirY = pActor->green = g_WorldMapCameraRot->vy << 12;
+    pActor->dirX = pActor->work.scriptCamera.targetRotX = g_WorldMapCameraRot->vx << 12;
+    pActor->dirY = pActor->work.scriptCamera.targetRotY = g_WorldMapCameraRot->vy << 12;
     g_WorldMapScreenCenterY = 0x78;
-    pActor->dirZ = pActor->blue = g_WorldMapCameraRot->vz << 12;
+    pActor->dirZ = pActor->work.scriptCamera.targetRotZ = g_WorldMapCameraRot->vz << 12;
     g_WorldMapRotationMatrixValid = 0;
     g_WorldMapCameraHeight = 0x960000;
     return 1;
@@ -303,53 +258,53 @@ s32 WorldMapUpdateSceneScriptCamera(s32 slotIndex) {
     case 1:
         pActor->state = 1;
         pActor->command = 0;
-        pActor->redStep = 0x960000;
+        pActor->work.scriptCamera.cameraHeight = 0x960000;
         g_WorldMapCameraRot->vx = -0x20;
         g_WorldMapCameraRot->vy = 0x400;
         g_WorldMapCameraRot->vz = 0;
         g_WorldMapCameraHeight = 0x960000;
-        pActor->dirX = pActor->red = g_WorldMapCameraRot->vx << 12;
-        pActor->dirY = pActor->green = g_WorldMapCameraRot->vy << 12;
-        pActor->dirZ = pActor->blue = g_WorldMapCameraRot->vz << 12;
+        pActor->dirX = pActor->work.scriptCamera.targetRotX = g_WorldMapCameraRot->vx << 12;
+        pActor->dirY = pActor->work.scriptCamera.targetRotY = g_WorldMapCameraRot->vy << 12;
+        pActor->dirZ = pActor->work.scriptCamera.targetRotZ = g_WorldMapCameraRot->vz << 12;
         break;
     case 2:
         pActor->state = 2;
         pActor->command = 0;
-        pActor->redStep = 0x180000;
+        pActor->work.scriptCamera.cameraHeight = 0x180000;
         g_WorldMapCameraRot->vx = 0x40;
         g_WorldMapCameraRot->vy = 0x1A0;
         g_WorldMapCameraRot->vz = 0;
         g_WorldMapCameraHeight = 0x180000;
-        pActor->dirX = pActor->red = g_WorldMapCameraRot->vx << 12;
-        pActor->dirY = pActor->green = g_WorldMapCameraRot->vy << 12;
-        pActor->dirZ = pActor->blue = g_WorldMapCameraRot->vz << 12;
+        pActor->dirX = pActor->work.scriptCamera.targetRotX = g_WorldMapCameraRot->vx << 12;
+        pActor->dirY = pActor->work.scriptCamera.targetRotY = g_WorldMapCameraRot->vy << 12;
+        pActor->dirZ = pActor->work.scriptCamera.targetRotZ = g_WorldMapCameraRot->vz << 12;
         pActor->y = g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = -0xA0000;
         break;
     case 3:
         pActor->state = 3;
         pActor->command = 0;
-        pActor->redStep = 0x120000;
+        pActor->work.scriptCamera.cameraHeight = 0x120000;
         g_WorldMapCameraRot->vx = -0x2A0;
         g_WorldMapCameraRot->vy = 0x6A0;
         g_WorldMapCameraRot->vz = 0;
         g_WorldMapCameraHeight = 0x120000;
-        pActor->dirX = pActor->red = g_WorldMapCameraRot->vx << 12;
-        pActor->dirY = pActor->green = g_WorldMapCameraRot->vy << 12;
-        pActor->dirZ = pActor->blue = g_WorldMapCameraRot->vz << 12;
+        pActor->dirX = pActor->work.scriptCamera.targetRotX = g_WorldMapCameraRot->vx << 12;
+        pActor->dirY = pActor->work.scriptCamera.targetRotY = g_WorldMapCameraRot->vy << 12;
+        pActor->dirZ = pActor->work.scriptCamera.targetRotZ = g_WorldMapCameraRot->vz << 12;
         pActor->x = g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = 0x1700000;
         g_WorldMapScroll.vx += 0x1700000 - g_WorldMapPlayerPosition.vx;
         break;
     case 4:
         pActor->state = 4;
         pActor->command = 0;
-        pActor->redStep = 0x180000;
+        pActor->work.scriptCamera.cameraHeight = 0x180000;
         g_WorldMapCameraRot->vx = -0x10;
         g_WorldMapCameraRot->vy = 0xA50;
         g_WorldMapCameraRot->vz = 0;
         g_WorldMapCameraHeight = 0x180000;
-        pActor->dirX = pActor->red = g_WorldMapCameraRot->vx << 12;
-        pActor->dirY = pActor->green = g_WorldMapCameraRot->vy << 12;
-        pActor->dirZ = pActor->blue = g_WorldMapCameraRot->vz << 12;
+        pActor->dirX = pActor->work.scriptCamera.targetRotX = g_WorldMapCameraRot->vx << 12;
+        pActor->dirY = pActor->work.scriptCamera.targetRotY = g_WorldMapCameraRot->vy << 12;
+        pActor->dirZ = pActor->work.scriptCamera.targetRotZ = g_WorldMapCameraRot->vz << 12;
         pActor->x = g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = 0x1800000;
         pActor->z = g_WorldMapScrollTarget.vz = g_WorldMapCameraTarget.vz = 0x1900000;
         pActor->y = g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = -0x80000;
@@ -359,14 +314,14 @@ s32 WorldMapUpdateSceneScriptCamera(s32 slotIndex) {
     case 5:
         pActor->state = 5;
         pActor->command = 0;
-        pActor->redStep = 0x260000;
+        pActor->work.scriptCamera.cameraHeight = 0x260000;
         g_WorldMapCameraRot->vx = -0x100;
         g_WorldMapCameraRot->vy = 0x670;
         g_WorldMapCameraRot->vz = 0;
         g_WorldMapCameraHeight = 0x260000;
-        pActor->dirX = pActor->red = g_WorldMapCameraRot->vx << 12;
-        pActor->dirY = pActor->green = g_WorldMapCameraRot->vy << 12;
-        pActor->dirZ = pActor->blue = g_WorldMapCameraRot->vz << 12;
+        pActor->dirX = pActor->work.scriptCamera.targetRotX = g_WorldMapCameraRot->vx << 12;
+        pActor->dirY = pActor->work.scriptCamera.targetRotY = g_WorldMapCameraRot->vy << 12;
+        pActor->dirZ = pActor->work.scriptCamera.targetRotZ = g_WorldMapCameraRot->vz << 12;
         pActor->y = g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = -0x110000;
         pActor->z = g_WorldMapScrollTarget.vz = g_WorldMapCameraTarget.vz = 0x1A80000;
         g_WorldMapScroll.vz += 0x180;
@@ -374,14 +329,14 @@ s32 WorldMapUpdateSceneScriptCamera(s32 slotIndex) {
     case 6:
         pActor->state = 6;
         pActor->command = 0;
-        pActor->redStep = 0x620000;
+        pActor->work.scriptCamera.cameraHeight = 0x620000;
         g_WorldMapCameraRot->vx = -0x80;
         g_WorldMapCameraRot->vy = 0xA70;
         g_WorldMapCameraRot->vz = 0;
         g_WorldMapCameraHeight = 0x620000;
-        pActor->dirX = pActor->red = g_WorldMapCameraRot->vx << 12;
-        pActor->dirY = pActor->green = g_WorldMapCameraRot->vy << 12;
-        pActor->dirZ = pActor->blue = g_WorldMapCameraRot->vz << 12;
+        pActor->dirX = pActor->work.scriptCamera.targetRotX = g_WorldMapCameraRot->vx << 12;
+        pActor->dirY = pActor->work.scriptCamera.targetRotY = g_WorldMapCameraRot->vy << 12;
+        pActor->dirZ = pActor->work.scriptCamera.targetRotZ = g_WorldMapCameraRot->vz << 12;
         pActor->y = g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = -0x120000;
         pActor->z = g_WorldMapScrollTarget.vz = g_WorldMapCameraTarget.vz = 0x1980000;
         g_WorldMapScroll.vz -= 0x100;
@@ -399,12 +354,12 @@ s32 WorldMapUpdateSceneScriptCamera(s32 slotIndex) {
     case 6:
         break;
     case 1:
-        pActor->red = WorldMapApproachValue(pActor->red, -0x400000, -0x8000);
-        pActor->green = WorldMapApproachValue(pActor->green, 0, -0x8000);
-        pActor->redStep = WorldMapApproachValue(pActor->redStep, 0x380000, 0xFFFF3000);
+        pActor->work.scriptCamera.targetRotX = WorldMapApproachValue(pActor->work.scriptCamera.targetRotX, -0x400000, -0x8000);
+        pActor->work.scriptCamera.targetRotY = WorldMapApproachValue(pActor->work.scriptCamera.targetRotY, 0, -0x8000);
+        pActor->work.scriptCamera.cameraHeight = WorldMapApproachValue(pActor->work.scriptCamera.cameraHeight, 0x380000, 0xFFFF3000);
         break;
     case 5:
-        pActor->red = WorldMapApproachValue(pActor->red, 0x200000, 0x2000);
+        pActor->work.scriptCamera.targetRotX = WorldMapApproachValue(pActor->work.scriptCamera.targetRotX, 0x200000, 0x2000);
         break;
     }
     WorldMapApproachViewRotation(pActor, pScratch);
@@ -418,7 +373,7 @@ s32 WorldMapUpdateSceneScriptCamera(s32 slotIndex) {
     return 1;
 }
 
-s32 WorldMapSetActorPosition(s32 slotIndex) {
+s32 WorldMapInitSlotSpriteGroups(s32 slotIndex) {
     WorldMapActor *pActor = &g_WorldMapSlots[slotIndex];
     s32 x;
     s32 y;
