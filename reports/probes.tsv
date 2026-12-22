@@ -5,12 +5,8 @@ battling/main/misc17	-	volatile-decl	1
 battling/main/misc3	BattleUpdateActorState	empty-do-while	1
 battling/main/misc6	-	volatile-decl	1
 battling/main/misc9	BattleRenderLightGroupFrame	identical-arms,single-stmt-do-while	2
-field/main/misc	-	volatile-decl	1
-field/main/misc	FieldScriptRemovePartyMemberSlot	volatile-cast	1
-field/main/misc	FieldScriptVMAdvanceInstruction	volatile-cast	1
-field/main/misc	FieldStreamStartImage	single-stmt-do-while	5
+field/main/misc	FieldStreamStartImage	single-stmt-do-while	1
 field/scripts/virtual_machine	FieldScriptMemoryWriteU16	identical-arms	1
-field/scripts/virtual_machine	FieldScriptRunActorRoutines	volatile-cast	1
 menu/main/misc11_r1	MenuSetGearHpScaled	volatile-cast	2
 menu/main/misc11_r2_260	MenuClearGlyphTexture	volatile-cast	1
 menu/main/misc11_r2_260	MenuFreePrimBuffer	volatile-cast	1
