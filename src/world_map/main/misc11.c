@@ -1,5 +1,6 @@
 #include "common.h"
 #include "main/game.h"
+#include "world_map/world_map.h"
 
 
 
@@ -144,7 +145,6 @@ extern void *g_WorldMapCharacter2AnimFiles;
 extern void *g_WorldMapCharacterAnimFileSets[] __asm__("g_WorldMapCharacterAnimFiles");
 extern void *g_WorldMapCharacter2AnimFileSets[] __asm__("g_WorldMapCharacter2AnimFiles");
 extern void WorldMapWrapDeltaScaled(WorldMapPos *);
-extern s32 SquareRoot0(s32);
 
 extern s32 WorldMapInitPartyActorSlot(WorldMapActor *, s32);
 extern void WorldMapInitSpriteGroupSprites(s32, void *, void *);
@@ -159,15 +159,11 @@ extern void SpritePlayAnimation(void *, s32);
 extern void SpriteSetScale(void *, s16);
 extern void WorldMapWrapPosition(void *);
 extern s32 rcos(s32);
-extern s32 ratan2(s32, s32);
 extern s32 rsin(s32);
 extern void WorldMapBuildDirectionFromPositions(WorldMapPos *, WorldMapPos *, s32 *, s16 *);
 extern void WorldMapAddSlotPosition(s16, s32 *);
 extern s32 WorldMapStartSlot(s32, s32);
-extern s32 g_WorldMapPlayerPosition;
-extern s32 g_WorldMapPlayerPositionZ;
 extern s32 g_WorldMapPlayerRotation;
-extern WorldMapVec g_WorldMapScrollTargetX;
 extern WorldMapTrail g_WorldMapTrail[];
 extern u16 g_WorldMapPlayerAngle;
 extern s16 g_WorldMapTrailCursor;
@@ -214,8 +210,7 @@ extern int WorldMapMoveActorTowardTarget(WorldMapActor *);
 // Also required, and still standing: "s32 result = 1;" declared FIRST (retail materialises
 // it at instruction 4 and pScratch's 0x1F800000 in the beq delay slot); pScratch + 0x24
 // written inline at each use (no pOut local) for retail's ori a0,s2,0x90 / lw v0,0x90(s2);
-// *(volatile s32 *)&pActor->y = WorldMapGetTilePlaneHeight() in case 40 for the y store's
-// load-delay nop; pActor[1].targetSlot / pActor[2].targetSlot in cases 8/9/16/17; the
+// the chained angle = drawAngle assignment in case 40; pActor[1].targetSlot / pActor[2].targetSlot in cases 8/9/16/17; the
 // trailing "case 0x40: break;" that gives the state table retail's 65 entries; the
 // WorldMapVec write-back for func_80095414's output.
 int WorldMapModeUpdateActorSlot(int index) {
@@ -316,7 +311,7 @@ int WorldMapModeUpdateActorSlot(int index) {
                 pActor->dirZ = 0;
                 pActor->dirY = 0;
                 pActor->dirX = 0;
-                g_WorldMapScrollTargetX = *(WorldMapVec *)&pActor->x;
+                g_WorldMapScrollTarget = *(VECTOR *)&pActor->x;
                 g_WorldMapPlayerAngle = pActor->angle;
                 break;
             }
@@ -385,7 +380,7 @@ int WorldMapModeUpdateActorSlot(int index) {
         if (WorldMapMoveActorTowardTarget(pActor) == 3) {
             pActor->state++;
         }
-        g_WorldMapScrollTargetX = *(WorldMapVec *)&pActor->x;
+        g_WorldMapScrollTarget = *(VECTOR *)&pActor->x;
         g_WorldMapPlayerAngle = pActor->angle;
         WorldMapUpdateSpriteGroupFromActor(index + WORLD_MAP_SLOT_SPRITE_GROUP_BASE, pActor, (WorldMapScreenPos *)pScratch);
         break;
@@ -433,10 +428,8 @@ int WorldMapModeUpdateActorSlot(int index) {
     case 40:
         pActor->x = g_GameState.fieldScriptMemory[0x16] << 12;
         pActor->z = g_GameState.fieldScriptMemory[0x17] << 12;
-        // volatile: keeps the y store above the drawAngle load, as retail has it
-        *(volatile s32 *)&pActor->y = WorldMapGetTilePlaneHeight(pActor->x, pActor->z);
-        pActor->drawAngle = *(u16 *)&g_GameState.partyActorAngles[0];
-        pActor->angle = *(u16 *)&g_GameState.partyActorAngles[0];
+        pActor->y = WorldMapGetTilePlaneHeight(pActor->x, pActor->z);
+        pActor->angle = pActor->drawAngle = ((WorldMapPartyAngles *)g_GameState.partyActorAngles)->angle[0];
         pScratch[0] = pActor->x + rcos((s16)pActor->angle) * 0x30;
         pScratch[2] = pActor->z + (-rsin(pActor->angle)) * 0x30;
         WorldMapBuildDirectionFromPositions(&pActor->x, (WorldMapPos *)pScratch, &pActor->dirX, &pActor->angle);
@@ -454,7 +447,7 @@ int WorldMapModeUpdateActorSlot(int index) {
             pActor->dirX = 0;
             pActor->state++;
         }
-        g_WorldMapScrollTargetX = *(WorldMapVec *)&pActor->x;
+        g_WorldMapScrollTarget = *(VECTOR *)&pActor->x;
         g_WorldMapPlayerAngle = pActor->angle;
         break;
     case 42:
@@ -551,9 +544,8 @@ int WorldMapModeInitActorSlot(int index) {
     case 2:
     case 3:
         if (g_GameState.gearRide[1] == 0) {
-            // volatile: keeps the g_WorldMapPlayerPositionZ load below this store, as retail has it
-            *(volatile s32 *)&pActor->x = g_WorldMapPlayerPosition;
-            pActor->z = g_WorldMapPlayerPositionZ;
+            pActor->x = g_WorldMapPlayerPosition.vx;
+            pActor->z = g_WorldMapPlayerPosition.vz;
             pActor->y = WorldMapGetTilePlaneHeight(pActor->x, pActor->z);
             pActor->angle = g_WorldMapPlayerRotation;
         } else {
@@ -791,9 +783,8 @@ int WorldMapModeInitActorSlot2(int index) {
     case 2:
     case 3:
         if (g_GameState.gearRide[2] == 0) {
-            // volatile: keeps the g_WorldMapPlayerPositionZ load below this store, as retail has it
-            *(volatile s32 *)&pActor->x = g_WorldMapPlayerPosition;
-            pActor->z = g_WorldMapPlayerPositionZ;
+            pActor->x = g_WorldMapPlayerPosition.vx;
+            pActor->z = g_WorldMapPlayerPosition.vz;
             pActor->y = WorldMapGetTilePlaneHeight(pActor->x, pActor->z);
             pActor->angle = g_WorldMapPlayerRotation;
         } else {

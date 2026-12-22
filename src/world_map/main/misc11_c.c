@@ -1,5 +1,6 @@
 #include "common.h"
 #include "main/game.h"
+#include "world_map/world_map.h"
 
 
 // World map view of the sprite object SpriteAllocFromAnimFile returns (SpriteData in
@@ -95,7 +96,6 @@ extern void *g_WorldMapActorAnimFiles[];
 extern void *g_WorldMapCharacterAnimFiles;
 extern void *g_WorldMapCharacter2AnimFiles;
 extern void WorldMapWrapDeltaScaled(WorldMapPos *);
-extern s32 SquareRoot0(s32);
 
 extern s32 WorldMapInitPartyActorSlot(WorldMapActor *, s32);
 extern void WorldMapInitSpriteGroupSprites(s32, void *, void *);
@@ -110,15 +110,11 @@ extern void SpritePlayAnimation(void *, s32);
 extern void SpriteSetScale(void *, s16);
 extern void WorldMapWrapPosition(void *);
 extern s32 rcos(s32);
-extern s32 ratan2(s32, s32);
 extern s32 rsin(s32);
 extern void WorldMapBuildDirectionFromPositions(WorldMapPos *, WorldMapPos *, s32 *, s16 *);
 extern void WorldMapAddSlotPosition(s16, s32 *);
 extern s32 WorldMapStartSlot(s32, s32);
-extern s32 g_WorldMapPlayerPosition;
-extern s32 g_WorldMapPlayerPositionZ;
 extern s32 g_WorldMapPlayerRotation;
-extern WorldMapVec g_WorldMapScrollTargetX;
 extern WorldMapTrail g_WorldMapTrail[];
 extern u16 g_WorldMapPlayerAngle;
 extern s16 g_WorldMapTrailCursor;
@@ -148,8 +144,6 @@ extern int WorldMapMoveActorTowardTarget(WorldMapActor *);
 // tail]; writing 'result = 3' inside case 1 instead lets cc1 cross-jump the tail and
 // keep the survivor there (95.87%). Case 7 shares case 5's body: retail's table sends 7
 // to the case-5 block, not to case 3's.
-// The two volatile stores in case 7 are load-order pins - without them cc1's scheduler
-// hoists both global loads above 'unk24 = 0' and stores x after the Z load.
 s32 WorldMapInitPartyActorSlot(WorldMapActor *pActor, s32 index) {
     s32 kind = g_GameState.partyMembers[index] != CHARACTER_ID_NONE;
     s32 result = 1;
@@ -189,11 +183,9 @@ s32 WorldMapInitPartyActorSlot(WorldMapActor *pActor, s32 index) {
     case 5:
     case 7:
         WorldMapInitActorSpriteBySlot(pActor, index);
-        // volatile: keeps the two global loads below it, as retail has them
-        *(volatile s16 *)&pActor->unk24 = 0;
-        // volatile: keeps the g_WorldMapPlayerPositionZ load below this store, as retail has it
-        *(volatile s32 *)&pActor->x = g_WorldMapPlayerPosition;
-        pActor->z = g_WorldMapPlayerPositionZ;
+        pActor->unk24 = 0;
+        pActor->x = g_WorldMapPlayerPosition.vx;
+        pActor->z = g_WorldMapPlayerPosition.vz;
         pActor->y = WorldMapGetTilePlaneHeight(pActor->x, pActor->z);
         g_GameState.fieldScriptMemory[0x15 + index * 3] = 0x400;
         break;
@@ -205,8 +197,8 @@ s32 WorldMapInitPartyActorSlot(WorldMapActor *pActor, s32 index) {
 // The gear arm sits AFTER the mode<8 test in retail, reached by a forward branch, and the
 // state arm after that, reached by a 'j' - so both arms are labelled and jumped to rather
 // than written as an else-if chain, which cc1 lays out arm-first (89.86%, 436 bytes).
-// The four volatile pins are this file's idiom; without them the three clears sink below
-// the mode load and the gear arm's stores sink into the position loads.
+// The party angles are read through WorldMapPartyAngles: as a member access the load stays
+// after the three direction clears, as retail has it.
 s32 WorldMapInitPartyActorTrail(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
     s32 result = WorldMapInitPartyActorSlot(pActor, 0);
@@ -214,11 +206,8 @@ s32 WorldMapInitPartyActorTrail(int index) {
     s32 mode;
     s32 i;
 
-    // volatile: keeps these three above the angle and mode loads, as retail has them
-    *(volatile s32 *)&pActor->dirZ = 0;
-    *(volatile s32 *)&pActor->dirY = 0;
-    *(volatile s32 *)&pActor->dirX = 0;
-    pActor->angle = *(u16 *)&g_GameState.partyActorAngles[0];
+    pActor->dirX = pActor->dirY = pActor->dirZ = 0;
+    pActor->angle = ((WorldMapPartyAngles *)g_GameState.partyActorAngles)->angle[0];
     pActor->moveSpeed = 0xC;
     pActor->drawAngle = pActor->angle;
     mode = g_WorldMapMode;
@@ -232,14 +221,12 @@ s32 WorldMapInitPartyActorTrail(int index) {
         goto setState;
     gear:
         if (g_GameState.gearRide[0] == 1) {
-            // volatile: keeps this above the position loads, as retail has it
-            *(volatile s16 *)&pActor->state = 1;
-            // volatile: keeps the g_WorldMapPlayerPositionZ load below this store, as retail has it
-            *(volatile s32 *)&pActor->x = g_WorldMapPlayerPosition;
-            pActor->z = g_WorldMapPlayerPositionZ;
+            pActor->state = 1;
+            pActor->x = g_WorldMapPlayerPosition.vx;
+            pActor->z = g_WorldMapPlayerPosition.vz;
             pActor->y = WorldMapGetTilePlaneHeight(pActor->x, pActor->z);
             pActor->angle = g_WorldMapPlayerRotation;
-            g_WorldMapScrollTargetX = *(WorldMapVec *)&pActor->x;
+            g_WorldMapScrollTarget = *(VECTOR *)&pActor->x;
             g_WorldMapPlayerAngle = pActor->angle;
             g_WorldMapTrailCursor = 0;
             for (i = 0, pTrail = g_WorldMapTrail; i < WORLD_MAP_TRAIL_COUNT; i++, pTrail++) {
@@ -287,9 +274,7 @@ int WorldMapInitPartyActorSprite0(int index) {
     pActor->z = g_GameState.fieldScriptMemory[0x17] << 12;
     pActor->y = WorldMapGetTilePlaneHeight(pActor->x, pActor->z);
     pActor->unk24 = 1;
-    pActor->dirZ = 0;
-    pActor->dirY = 0;
-    pActor->dirX = 0;
+    pActor->dirX = pActor->dirY = pActor->dirZ = 0;
     pActor->moveSpeed = 0xC;
     pActor->angle = *(u16 *)&g_GameState.partyActorAngles[0];
     return 1;
@@ -399,10 +384,8 @@ int WorldMapUpdatePartyActorTrail(int index) {
                                                &g_WorldMapZoneId);
                 }
                 WorldMapSelectAreaAtPosition((WorldMapPos *)&pActor->x, 1);
-                pActor->dirZ = 0;
-                pActor->dirY = 0;
-                pActor->dirX = 0;
-                g_WorldMapScrollTargetX = *(WorldMapVec *)&pActor->x;
+                pActor->dirX = pActor->dirY = pActor->dirZ = 0;
+                g_WorldMapScrollTarget = *(VECTOR *)&pActor->x;
                 g_WorldMapPlayerAngle = pActor->angle;
                 break;
             }
@@ -465,7 +448,7 @@ int WorldMapUpdatePartyActorTrail(int index) {
         if (WorldMapMoveActorTowardTarget(pActor) == 3) {
             pActor->state++;
         }
-        g_WorldMapScrollTargetX = *(WorldMapVec *)&pActor->x;
+        g_WorldMapScrollTarget = *(VECTOR *)&pActor->x;
         g_WorldMapPlayerAngle = pActor->angle;
         WorldMapUpdateSpriteGroupFromActor(0x2C, pActor, (WorldMapScreenPos *)pScratch);
         break;
@@ -542,9 +525,7 @@ int WorldMapUpdatePartyActorTrail(int index) {
         if (g_GameState.partyMembers[2] != CHARACTER_ID_NONE) {
             WorldMapStartSlot(6, 2);
         }
-        pActor->dirZ = 0;
-        pActor->dirY = 0;
-        pActor->dirX = 0;
+        pActor->dirX = pActor->dirY = pActor->dirZ = 0;
         pActor->state++;
         // falls through
     case 33:
@@ -572,12 +553,10 @@ int WorldMapUpdatePartyActorTrail(int index) {
     case 49:
         if (WorldMapMoveActorTowardTarget(pActor) == 3) {
             SpritePlayAnimation(pActor->pSprite, 0);
-            pActor->dirZ = 0;
-            pActor->dirY = 0;
-            pActor->dirX = 0;
+            pActor->dirX = pActor->dirY = pActor->dirZ = 0;
             pActor->state++;
         }
-        g_WorldMapScrollTargetX = *(WorldMapVec *)&pActor->x;
+        g_WorldMapScrollTarget = *(VECTOR *)&pActor->x;
         g_WorldMapPlayerAngle = pActor->angle;
         break;
     case 64:
@@ -607,20 +586,13 @@ int WorldMapUpdatePartyActorTrail(int index) {
 }
 
 
-// The four volatile pins are this file's idiom (see WorldMapInitPartyActorTrail). Without the three
-// zero clears' pins cc1 sinks them below the mode load (92.11%); without the state/x
-// pins the gear arm's stores sink into the position loads (85.33%). Both keep retail's
-// 304 bytes, so only the order tells.
 int WorldMapInitPartyActor1(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
     s32 result = WorldMapInitPartyActorSlot(pActor, 1);
     s32 mode;
 
-    // volatile: keeps these three above the angle and mode loads, as retail has them
-    *(volatile s32 *)&pActor->dirZ = 0;
-    *(volatile s32 *)&pActor->dirY = 0;
-    *(volatile s32 *)&pActor->dirX = 0;
-    pActor->angle = *(u16 *)&g_GameState.partyActorAngles[2];
+    pActor->dirX = pActor->dirY = pActor->dirZ = 0;
+    pActor->angle = ((WorldMapPartyAngles *)g_GameState.partyActorAngles)->angle[1];
     pActor->moveSpeed = 0xC;
     pActor->trailDelay = 0xF;
     mode = g_WorldMapMode;
@@ -628,11 +600,9 @@ int WorldMapInitPartyActor1(int index) {
     if (mode > 0) {
         if (mode < 4) {
             if (g_GameState.gearRide[1] == 1) {
-                // volatile: keeps this above the position loads, as retail has it
-                *(volatile s16 *)&pActor->state = 1;
-                // volatile: keeps the g_WorldMapPlayerPositionZ load below this store, as retail has it
-                *(volatile s32 *)&pActor->x = g_WorldMapPlayerPosition;
-                pActor->z = g_WorldMapPlayerPositionZ;
+                pActor->state = 1;
+                pActor->x = g_WorldMapPlayerPosition.vx;
+                pActor->z = g_WorldMapPlayerPosition.vz;
                 pActor->y = WorldMapGetTilePlaneHeight(pActor->x, pActor->z);
                 pActor->angle = g_WorldMapPlayerRotation;
             }
@@ -677,9 +647,7 @@ int WorldMapInitPartyActorSprite1(int index) {
     pActor->z = g_GameState.fieldScriptMemory[0x1A] << 12;
     pActor->y = WorldMapGetTilePlaneHeight(pActor->x, pActor->z);
     pActor->unk24 = 1;
-    pActor->dirZ = 0;
-    pActor->dirY = 0;
-    pActor->dirX = 0;
+    pActor->dirX = pActor->dirY = pActor->dirZ = 0;
     pActor->moveSpeed = 0xC;
     pActor->angle = *(u16 *)&g_GameState.partyActorAngles[2];
     return 1;

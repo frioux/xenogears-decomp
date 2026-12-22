@@ -6,6 +6,7 @@
 #include "system/memory.h"
 #include "libgear/main.h"
 #include "psyq/inline_c.h"
+#include "world_map/world_map.h"
 
 // the map display buffer the menu mode moves to and from the offscreen VRAM position
 // (same defines as misc4.c)
@@ -145,23 +146,10 @@ extern void LibGearRenderFrame(MATRIX* pMatrix, s32 arg1, s32* pOT, s32 arg3, s3
 
 extern u32 g_WorldMapSaveBlock[];
 extern u8 g_WorldMapTrail[];
-extern s32 g_WorldMapScrollX;
-extern s32 g_WorldMapScrollY;
-extern s32 g_WorldMapScrollZ;
-extern s32 g_WorldMapCameraRot;
-extern s32 g_WorldMapViewRotationZ;
 extern s32 g_WorldMapFadeLevel;
-extern s32 g_WorldMapCameraTarget;
-extern s32 g_WorldMapCameraTargetY;
-extern s32 g_WorldMapCameraTargetZ;
-extern s32 g_WorldMapGridOrigin;
-extern s32 g_WorldMapGridTileRowOrigin;
 extern s16 g_WorldMapTrailCursor;
 extern s32 g_WorldMapCameraHeight;
 extern s16 g_WorldMapPlayerAngle;
-extern s32 g_WorldMapScrollTargetX;
-extern s32 g_WorldMapScrollTargetY;
-extern s32 g_WorldMapScrollTargetZ;
 
 extern s32 WorldMapGetTileGroup(s32 arg0);
 extern s32 WorldMapGetTileHalfIndex(s32 arg0);
@@ -272,8 +260,8 @@ void func_800747DC(void) {
         pScratch->unitZ.vy = 0;
         pScratch->unitZ.vz = 0x1000;
         pPrim = ((POLY_FT4**)&g_WorldMapSlotPrims)[g_WorldMapPrimPacketIndex];
-        camX = g_WorldMapCameraTarget;
-        camZ = g_WorldMapCameraTargetZ;
+        camX = g_WorldMapCameraTarget.vx;
+        camZ = g_WorldMapCameraTarget.vz;
         for (i--; i != -1; i--, pPos++) {
             pScratch->pos.x = pPos->vx << 12;
             pScratch->pos.z = pPos->vz << 12;
@@ -500,27 +488,13 @@ void WorldMapUpdateRandomTimers(void) {
         }
     }
 }
-typedef struct {
-    /* 0x0 */ s32 w0;
-    /* 0x4 */ s32 w1;
-    /* 0x8 */ s32 w2;
-    /* 0xC */ s32 w3;
-} WorldMapQuad; // Size: 0x10
-
-typedef struct {
-    /* 0x0 */ s16 h0;
-    /* 0x2 */ s16 h2;
-    /* 0x4 */ s16 h4;
-    /* 0x6 */ s16 h6;
-} WorldMapShortQuad; // Size: 0x8
-
 // The world-map save slot at g_WorldMapSaveBlock: the actor block followed by the small
 // world-map globals. Each field is the save slot's copy of the world-map global of the
-// same name (WorldMapSaveState writes it, WorldMapLoadState restores it); the loader
-// reads cameraRot and gridOrigin back as halfword blocks.
+// same name (WorldMapSaveState writes it, WorldMapLoadState restores it); the save
+// writes cameraRot and gridOrigin as two words each.
 typedef struct {
     /* 0x0000 */ ActorBlock actors;
-    /* 0x2000 */ WorldMapQuad scrollTarget;
+    /* 0x2000 */ VECTOR scrollTarget;
     /* 0x2010 */ s32 playerAngle;
     /* 0x2014 */ s32 randomTimerPeriod;
     /* 0x2018 */ s32 randomTimerCount;
@@ -528,14 +502,12 @@ typedef struct {
     /* 0x2020 */ SlotBlock randomTimers;
     /* 0x2040 */ UnkBlock trail;
     /* 0x22C0 */ s32 trailCursor;
-    /* 0x22C4 */ s32 cameraRot;
-    /* 0x22C8 */ s32 viewRotationZ;
+    /* 0x22C4 */ SVECTOR cameraRot;
     /* 0x22CC */ s32 cameraHeight;
     /* 0x22D0 */ s32 fadeLevel;
-    /* 0x22D4 */ WorldMapQuad scroll;
-    /* 0x22E4 */ s32 gridOrigin;
-    /* 0x22E8 */ s32 unk22E8; // g_WorldMapGridTileRowOrigin
-    /* 0x22EC */ WorldMapQuad cameraTarget;
+    /* 0x22D4 */ VECTOR scroll;
+    /* 0x22E4 */ SVECTOR gridOrigin;
+    /* 0x22EC */ VECTOR cameraTarget;
 } WorldMapSaveData; // Size: 0x22FC
 
 void WorldMapSaveState(void) {
@@ -543,9 +515,9 @@ void WorldMapSaveState(void) {
 
     pSave = (WorldMapSaveData*)g_WorldMapSaveBlock;
     pSave->actors = *(ActorBlock*)g_WorldMapSlots;
-    pSave->scrollTarget.w0 = g_WorldMapScrollTargetX;
-    pSave->scrollTarget.w1 = g_WorldMapScrollTargetY;
-    pSave->scrollTarget.w2 = g_WorldMapScrollTargetZ;
+    pSave->scrollTarget.vx = g_WorldMapScrollTarget.vx;
+    pSave->scrollTarget.vy = g_WorldMapScrollTarget.vy;
+    pSave->scrollTarget.vz = g_WorldMapScrollTarget.vz;
     pSave->playerAngle = g_WorldMapPlayerAngle;
     pSave->randomTimerPeriod = g_WorldMapRandomTimerPeriod;
     pSave->randomTimerCount = g_WorldMapRandomTimerCount;
@@ -553,46 +525,44 @@ void WorldMapSaveState(void) {
     pSave->randomTimers = *(SlotBlock*)g_WorldMapRandomTimers;
     pSave->trail = *(UnkBlock*)g_WorldMapTrail;
     pSave->trailCursor = g_WorldMapTrailCursor;
-    pSave->cameraRot = g_WorldMapCameraRot;
-    pSave->viewRotationZ = g_WorldMapViewRotationZ;
+    *(s32*)&pSave->cameraRot.vx = *(s32*)&g_WorldMapCameraRot->vx;
+    *(s32*)&pSave->cameraRot.vz = *(s32*)&g_WorldMapCameraRot->vz;
     pSave->cameraHeight = g_WorldMapCameraHeight;
     pSave->fadeLevel = g_WorldMapFadeLevel;
-    pSave->gridOrigin = g_WorldMapGridOrigin;
-    pSave->unk22E8 = g_WorldMapGridTileRowOrigin;
-    pSave->scroll.w0 = g_WorldMapScrollX;
-    pSave->scroll.w1 = g_WorldMapScrollY;
-    pSave->scroll.w2 = g_WorldMapScrollZ;
-    pSave->cameraTarget.w0 = g_WorldMapCameraTarget;
-    pSave->cameraTarget.w1 = g_WorldMapCameraTargetY;
-    pSave->cameraTarget.w2 = g_WorldMapCameraTargetZ;
+    *(s32*)&pSave->gridOrigin.vx = *(s32*)&g_WorldMapGridOrigin.vx;
+    *(s32*)&pSave->gridOrigin.vz = *(s32*)&g_WorldMapGridOrigin.vz;
+    pSave->scroll.vx = g_WorldMapScroll.vx;
+    pSave->scroll.vy = g_WorldMapScroll.vy;
+    pSave->scroll.vz = g_WorldMapScroll.vz;
+    pSave->cameraTarget.vx = g_WorldMapCameraTarget.vx;
+    pSave->cameraTarget.vy = g_WorldMapCameraTarget.vy;
+    pSave->cameraTarget.vz = g_WorldMapCameraTarget.vz;
 }
 
-extern s32 g_WorldMapPlayerPosition;
 
 void WorldMapLoadState(void) {
     WorldMapSaveData* pSave;
 
     pSave = (WorldMapSaveData*)g_WorldMapSaveBlock;
     *(ActorBlock*)g_WorldMapSlots = pSave->actors;
-    *(WorldMapQuad*)&g_WorldMapPlayerPosition = pSave->scrollTarget;
-    *(WorldMapQuad*)&g_WorldMapScrollTargetX = pSave->scrollTarget;
+    g_WorldMapPlayerPosition = pSave->scrollTarget;
+    g_WorldMapScrollTarget = pSave->scrollTarget;
     *(SlotBlock*)g_WorldMapRandomTimers = pSave->randomTimers;
     g_WorldMapPlayerAngle = pSave->playerAngle;
     g_WorldMapRandomTimerPeriod = pSave->randomTimerPeriod;
     g_WorldMapRandomTimerCount = pSave->randomTimerCount;
     g_WorldMapRandomTimerCountdown = pSave->randomTimerCountdown;
     *(UnkBlock*)g_WorldMapTrail = pSave->trail;
-    *(WorldMapShortQuad*)&g_WorldMapCameraRot = *(WorldMapShortQuad*)&pSave->cameraRot;
-    *(WorldMapQuad*)&g_WorldMapScrollX = pSave->scroll;
-    *(WorldMapShortQuad*)&g_WorldMapGridOrigin = *(WorldMapShortQuad*)&pSave->gridOrigin;
-    *(WorldMapQuad*)&g_WorldMapCameraTarget = pSave->cameraTarget;
+    g_WorldMapCameraRot[0] = pSave->cameraRot;
+    g_WorldMapScroll = pSave->scroll;
+    g_WorldMapGridOrigin = pSave->gridOrigin;
+    g_WorldMapCameraTarget = pSave->cameraTarget;
     g_WorldMapTrailCursor = pSave->trailCursor;
     g_WorldMapCameraHeight = pSave->cameraHeight;
     g_WorldMapFadeLevel = pSave->fadeLevel;
 }
 
 extern s32 g_WorldMapPrimPacketIndex;
-extern u16 g_WorldMapViewRotationY;
 extern s16 g_NextMapRotationY;
 extern void* g_WorldMapTilePrimBuffer;
 extern void* g_WorldMapTilePrimBufferCopy;
@@ -617,12 +587,12 @@ void WorldMapEnterMenuMode(void) {
     pFlags = &g_GameState.worldMapMenuActive;
     pOut = (s16*)(pFlags + 3);
     *pFlags = 1;
-    g_NextMapRotationY = (g_WorldMapViewRotationY + 0x2000) & 0x3FFF;
+    g_NextMapRotationY = (g_WorldMapCameraRot->vy + 0x2000) & 0x3FFF;
     for (; i < MAX_PARTY_MEMBERS; i++, pOut++) {
         *pOut = g_GameState.gearRide[i];
     }
     g_WorldMapSavedModeFlag = g_FieldPlayerWalkmeshMaterial;
-    if ((s16)WorldMapGetTileHalfIndex((s32)&g_WorldMapScrollTargetX) == 4) {
+    if ((s16)WorldMapGetTileHalfIndex((s32)&g_WorldMapScrollTarget) == 4) {
         g_FieldPlayerWalkmeshMaterial = 1;
     }
     WorldMapWaitForQueuedLoads();
@@ -850,8 +820,8 @@ void func_80076098(void) {
 
     pDelta = (WorldMapPos*)0x1F800000;
     pDelta->y = 0xA0;
-    pDelta->x = 0x4E0E - (g_WorldMapCameraTarget >> 12);
-    pDelta->z = 0x1B68 - (g_WorldMapCameraTargetZ >> 12);
+    pDelta->x = 0x4E0E - (g_WorldMapCameraTarget.vx >> 12);
+    pDelta->z = 0x1B68 - (g_WorldMapCameraTarget.vz >> 12);
     WorldMapWrapDeltaScaled(pDelta);
 
     D_801E8670[0]->pSkeleton->translation.x = pDelta->x;

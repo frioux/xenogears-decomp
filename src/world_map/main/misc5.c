@@ -1,6 +1,7 @@
 #include "common.h"
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
+#include "world_map/world_map.h"
 
 // Tile coordinates the sprite-group calls below read out of the scratchpad: the
 // three halfwords at 0x1F8000A0 are one short vector, handed over by address.
@@ -135,24 +136,11 @@ extern u16 g_WorldMapSlotStateFrames[];
 extern WorldMapTrackPoint g_WorldMapGroup0PathPoints[];
 extern u16 g_WorldMapActorParamStateIds[];
 extern u16 g_WorldMapActorParamStateFrames[];
-extern s16 g_WorldMapCameraRot;
 // The three g_WorldMapCameraTarget words at 0x8009BE28 are one x/y/z triple. A field
 // address of a struct-typed symbol survives gcc's `*&x` fold where the address of the
 // plain global does not, and case 4 of func_8007ADD4 keeps that address in a register.
-extern WorldMapPos g_WorldMapCameraTargetTriple __asm__("g_WorldMapCameraTarget");
-extern s16 g_WorldMapViewRotationY;
-extern s16 g_WorldMapViewRotationZ;
 // the two offsets accumulated by the random jitter below: [0] the path frame
 // func_80097244 builds the view matrix from, [1] the one WorldMapBuildPathFrame fills
-extern SVECTOR g_WorldMapPathFrame[];
-extern u16 D_8009BD42;
-extern u16 D_8009BD44;
-extern u16 g_WorldMapPathFrameCopy;
-extern u16 D_8009BD4A;
-extern u16 D_8009BD4C;
-extern s32 D_8009BD50;
-extern s32 D_8009BD54;
-extern s32 D_8009BD58;
 extern WorldMapTrackPoint g_WorldMapCameraPathPoints[];
 extern void WorldMapWrapDelta(void *pVec);
 extern MATRIX g_WorldMapViewMatrix;
@@ -160,17 +148,7 @@ extern void WorldMapBuildPathFrame(void *, void *, s32, void *);
 extern void func_80097244(s32 *pPos);
 extern int rand(void);
 extern s32 g_WorldMapFadeLevel;
-extern s32 g_WorldMapCameraTarget;
-extern s32 g_WorldMapCameraTargetY;
-extern s32 g_WorldMapCameraTargetZ;
-extern s32 g_WorldMapPlayerPosition;
-extern s32 g_WorldMapPlayerPositionY;
-extern s32 g_WorldMapPlayerPositionZ;
 extern s32 g_WorldMapCameraHeight;
-extern s32 g_WorldMapScrollTargetX;
-extern s32 g_WorldMapScrollTargetY;
-extern s32 g_WorldMapScrollTargetZ;
-extern s32 g_WorldMapScrollZ;
 extern s32 g_WorldMapRotationMatrixValid;
 extern SoundSedsBank *g_MenuSedsFile;
 extern s32 g_WorldMapWorkBuffer1;
@@ -343,178 +321,26 @@ s32 WorldMapUpdateActorState(s32 idx) {
 
 int WorldMapInitActorScrollScale(int idx) {
     WorldMapPlayer *pPlayer;
-    s32 a;
-    s32 b;
-    s32 c;
 
-    a = g_WorldMapPlayerPosition;
-    b = g_WorldMapPlayerPositionY;
-    c = g_WorldMapPlayerPositionZ;
     g_WorldMapFadeLevel = WORLD_MAP_FADE_LEVEL_BASE;
     g_WorldMapCameraHeight = 0x1C0000;
-    g_WorldMapCameraRot = 0x40;
-    g_WorldMapViewRotationY = 0x480;
-    g_WorldMapViewRotationZ = 0;
+    g_WorldMapCameraRot->vx = 0x40;
+    g_WorldMapCameraRot->vy = 0x480;
+    g_WorldMapCameraRot->vz = 0;
     pPlayer = g_WorldMapSlots + idx;
-    g_WorldMapCameraTarget = a;
-    g_WorldMapScrollTargetX = a;
-    g_WorldMapCameraTargetY = b;
-    g_WorldMapScrollTargetY = b;
-    g_WorldMapCameraTargetZ = c;
-    g_WorldMapScrollTargetZ = c;
-    // volatile store pins the sw after the six copies, as retail has it
-    *(volatile s32 *)&pPlayer->unk50 = 0x1000;
+    g_WorldMapScrollTarget.vx = g_WorldMapCameraTarget.vx = g_WorldMapPlayerPosition.vx;
+    g_WorldMapScrollTarget.vy = g_WorldMapCameraTarget.vy = g_WorldMapPlayerPosition.vy;
+    g_WorldMapScrollTarget.vz = g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;
+    pPlayer->unk50 = 0x1000;
     return WORLD_MAP_SLOT_STATE_UPDATE;
 }
-// PARKED 84.96% (1068 bytes / 267 insns = retail's EXACT size and instruction count;
-// check_bin.sh world_map on the live body leaves the overlay 180422 bytes with all 216
-// differing bytes inside this function's code and the unit's rodata tables landing at
-// retail's own offsets, so the rodata layout is NOT a blocker here the way it is for
-// func_8007C3B8/func_8007C7D8). Structure is settled and matches retail block for block:
-// the first switch is command-1 over 7 cases with gcc cross-jumping case 0/4/6 into one
-// "command = 0; state = N" block, the second switch is state over 6 cases in which
-// WorldMapBuildPathFrame is called per case (0,1,2,3,5) and case 4 has its own tail that jumps past
-// it, and the jitter epilogue reads the two scratchpad halfwords twice each.
-// THE BYTE-COUNT FIX THIS ROUND (1076 -> 1068): retail reaches g_WorldMapCameraTargetZ
-// through an address kept in $a2 (lui+addiu, then lw 0(a2), sw 0(a2) in the beqz delay
-// slot and one re-read). Under -G8 cc1 folds `s32 *p = &g_ScalarGlobal;` back to the bare
-// symbol, which costs one insn for the store plus one for the rematerialised reload. The
-// fold is defeated by taking the address of a FIELD of a struct-typed declaration: extern
-// WorldMapPos g_WorldMapCameraTargetTriple __asm__("g_WorldMapCameraTarget"); plus
-// `pTargetZ = &g_WorldMapCameraTargetTriple.z;` emits `lui a1,%hi / addiu a1,%lo+8` and
-// loads/stores through $a1, and the function drops from 1076 to retail's 1068 bytes
-// (82.67 -> 84.96). REQUIRES A NONZERO FIELD OFFSET: the same trick on the rotation triple
-// (SVECTOR .vy, offset 2) emits `lui v0 / lhu v0,2(v0)` and rematerialises the store
-// through $at - a wash (84.94), so it was reverted.
-// RESIDUAL, all of it sched1/sched2's choice given our RTL - the -fno-schedule probes
-// below prove the order is not reachable from the source: case 2/3 keep retail's
-// command=0/state=0 store pair 2-4 slots late (retail: case 2 after the CameraRot store,
-// case 3 at the top of the case), case 5 (command 6) hoists the g_WorldMapRotationMatrixValid
-// store above both position loads and takes $a0/$a1 for 0xC7C00/0x3EC400 where retail uses
-// $v1/$a0, case 4's post-clamp block sinks the PathFrame vx subu/sra/sh below the
-// D_8009BD4C/g_WorldMapPathFrameCopy stores, state 5 increments g_WorldMapViewRotationY through a
-// rematerialised $at where retail holds it in $a3, and the epilogue's load interleave
-// differs. Reordering the case-2 statements compiles BYTE-IDENTICALLY, which is the
-// measurement that says the store order is the scheduler's output here.
-// Preset screens on THIS body: unit flags 84.96, -G0 86.25, 2.7.2-cdk 70.26 (park
-// history), -fno-schedule-insns 75.94, -fno-schedule-insns2 78.09, both 75.94-ish
-// (compile-failed), so scheduling is load-bearing and no preset reaches retail. NOTE the
-// old "-G0 86.32 needs a unit split" conclusion still stands but is no longer worth it:
-// -G8 with the struct alias is within 1.3 points of -G0 and the -G0 route breaks four
-// matched neighbours of this unit (WorldMapSnapCameraToPlayer 27.96, WorldMapUpdateActorState
-// 99.95, WorldMapUpdateGroup0Actor 99.82, WorldMapUpdateGroup4Actor 99.94).
-// Tried and rejected earlier: volatile on the two scratchpad stores (pins them, but a
-// volatile store may not fill the jal delay slot where retail keeps the 0xA0 store);
-// volatile on the case-5 rotation store; extern SVECTOR g_WorldMapPathFrame[] plus
-// WorldMapPos g_WorldMapCameraTarget[] (same score, broke WorldMapSnapCameraToPlayer).
-// REDO ROUND re-measured this body at 84.96% / 1068 bytes and adds four measurements:
-// gcc-2.6.0-psx 84.92 (so the 2.6.0 question is closed for this function); the m2c
-// draft's epilogue split (rand() % x into a local, its subtraction stored after the
-// PathFrame/g_WorldMapPathFrameCopy updates) is 82.60% / 1072 bytes, i.e. one instruction too many,
-// so the park's single-expression spelling is right; the m2c draft's case-2 statement
-// order (CameraHeight before command/state, which is the order retail's own block shows)
-// compiles BYTE-IDENTICALLY to the park's order, so case 2's displaced zero-store pair is
-// not source order; and case 5 spelled with an explicit s16 temp instead of the pointer
-// local is byte-identical too. lever.py: sched1 and sched2 are both on in this preset, so a
-// displaced store is the scheduler's judgement given our RTL, and this park's -fno-schedule
-// probes (75.94 / 78.09) already showed retail's order is not the unscheduled RTL order either.
-// ROUND 633: -O3 is BYTE-IDENTICAL to -O2 (84.96) and -O1 is 71.31, so the -O level question is
-// closed alongside the preset screens above; and writing case 5's g_WorldMapRotationMatrixValid
-// store LAST, after both position stores, compiles BYTE-IDENTICALLY to this park's middle
-// position - the store's hoist above both position loads is sched2's, so that cluster's register
-// mirror ($a0/$a1 here against retail's $v1/$a0, retail's constant pair hoisted together while
-// this body's second constant is sunk to first use) is the same wall as the rest. Both rodata
-// tables do land at retail's own +0x30/+0x50 offsets, so no layout residual is left; every
-// remaining row is a store slot or a register name.
-// ROUND 655 (84.96 -> 89.04 at retail's 1068 bytes, 162 differing lines): the empty-do-while
-// barrier is worth far more here than any statement reorder was, three sites, each measured:
-// (1) case 2, a barrier either side of the command/state pair plus the pair's own value moved
-//     into an s16 local (`nCameraRot = -0x1E0;` above the pair, `g_WorldMapCameraRot =
-//     nCameraRot;` below it) - barrier after CameraHeight, barrier after state, and the
-//     constant DEFINED in the pair's block so it is not rematerialised below it. Case 2 is now
-//     instruction-exact, including the `li v0,-480` that retail hoists above the pair. Barriers
-//     without the local: pair first 85.65, barrier only after CameraHeight 85.64 (and it SPLITS
-//     the pair, command store up / state store down), pair between two barriers 85.34 (pair
-//     right, `li` two slots late).
-// (2) case 3, one barrier after `state = 0` AND `g_WorldMapCameraTargetZ =
-//     g_WorldMapPlayerPositionZ;` written FIRST in the arm (retail's own load sits above the
-//     CameraHeight constant and its store is sunk to the end) - case 3 is instruction-exact.
-//     Without the move the constant load is one slot early.
-// (3) case 5 (command 6), one barrier between the `unk58` store and the
-//     `g_WorldMapRotationMatrixValid` store: 87.90 -> 89.04, and this is the site the ROUND 633
-//     paragraph above is wrong about - with the barrier, writing the rotValid store last is not
-//     byte-identical any more. Putting the two position stores ADJACENT and rotValid after both
-//     of them is 1072 bytes (one instruction too many, 88.35).
-// RESIDUAL now, all in case 5 of the first switch: retail materialises BOTH constants up front
-// ($v1 = 0xC7C00, $a0 = 0x3E0000/0x3EC400, both live at once, the ori split across the position
-// load by sched) where this body computes the second one after the first sum has been stored, so
-// the pair's `state` value lands in $v1 and the first constant in $a0; plus the epilogue's load
-// interleave and the state-5 arm reaching g_WorldMapViewRotationY through `lui at` instead of
-// retail's held $a3 (6 instructions either way, so it is an even swap, not a size residual).
-// ROUND 695 (89.04 -> 93.25 at retail's 1068 bytes / 267 insns, 130 differing lines; the file
-// is otherwise unchanged): the empty-do-while barrier also works INSIDE the arms, and hoisting
-// independent loads into locals is what pins retail's store order. Two measured sites:
-// (1) case 4 (state 4), a barrier between the PathFrame vx store and the D_8009BD4C/g_WorldMapPathFrameCopy
-//     zero pair (89.04 -> 92.77) plus the two loads that retail hoists to the arm's top written
-//     as locals BEFORE the store group - `nOffsetZ = pPlayer->unk5C;` then
-//     `nAngle = g_WorldMapCameraTargetY >> 12;` above the zero pair (92.77 -> 93.25). That closes
-//     case 4 instruction-exact, including retail's held $a2 for &g_WorldMapCameraTarget.z.
-//     Moving only nAngle up is worse (92.39): BOTH loads have to move or the pointer register
-//     mirror ($a1 here, $a2 retail) stays wrong.
-// (2) case 5 (command 6), one barrier between `pPlayer->state = 4` and the unk58 store (92.77 ->
-//     92.87); removing either of the arm's two barriers drops to 93.15 / 91.64, and an epilogue
-//     barrier between the g_WorldMapPathFrameCopy and D_8009BD42 updates that pins the two zero stores is 88.35,
-//     so every region boundary in this function is load-bearing and measured.
-// RESIDUAL, 3 clusters, all sched2: case 5 of the first switch still materialises its two
-// constants after the position load where retail hoists `lui v1,0xC7C00/ori` + `lui a0,0x3E0000`
-// above the command/state store pair and sinks `li v1,1` past the PlayerPositionZ load; the
-// state-5 arm reaches g_WorldMapViewRotationY through `lui at` where retail holds it in $a3 (an
-// even instruction swap, only reachable under -G0, which breaks four matched neighbours); and the
-// epilogue keeps the PathFrame vx store after the g_WorldMapPathFrameCopy store while hoisting the BD4A load.
-// PERMUTER (4 min, -j 2): PERMUTER_BETTER 1265 -> 1075 by replacing the second
-// `pScratchPos[0x51]` read with a local - it reads 94.36% but at 1064 bytes / 266 insns, i.e. it
-// DELETES an instruction retail has (two separate `lhu ...,162(s1)` loads), so it cannot link.
-// The way it wins is the lead for the next round: the epilogue wants that scratch value live
-// across the g_WorldMapPathFrameCopy store, which is a register-pressure wall, not statement order. Reading
-// the value once into a local and re-reading the scratchpad for the second use keeps the byte
-// count (93.19), so the trade is real and the epilogue is not reachable by reordering.
-// ROUND 726: case 5's two constants spelled as s32 locals defined at the top of the arm
-// (`nOffsetX = 0xC7C00; nOffsetZ = 0x3EC400;` before the unk58 sum) is 92.69, i.e. cse
-// substitutes them straight back into the immediates and the arm's register run gets worse, so
-// naming a constant does not hoist it (same mechanism as levers.md
-// a-constant-call-argument-cannot-be-given-an-early-live-range). The live body stays at 93.25
-// / 1068 bytes = retail's exact size, committed here as the park.
-// ROUND 746 (lane re-measure, no new best): 93.25% / 1068 bytes / 267 insns, the committed body,
-// the m2c draft and the twin search re-checked. Read with DIFF_FULL=1 the residual is much smaller
-// than the '130 differing lines' count suggests: the entry block, the whole first switch (cases 0-4
-// and 6) and the second switch's cases 0-4 are instruction-exact, and most of the row count is
-// objdiff's naming of the arm labels plus the extra `j` row it prints at each arm boundary. The real
-// residual is four clusters: (a) first switch case 5, retail hoists BOTH lui/ori constant pairs
-// above the arm's `li v0,4` (one basic block for retail) where this body's do-while barrier before
-// the unk58 store makes them a later block, so sched1 can only sink them to their use - the barrier
-// is worth more than the hoist (removing either barrier 93.15 / 91.64, round 695); (b) first switch
-// case 4's pTargetZ is the typed-address form (R_MIPS_HI16 g_WorldMapCameraTarget + addiu 8 against
-// retail's g_WorldMapCameraTargetZ + 0), same link bytes, the SECOND EXCEPTION; (c) second switch
-// case 5, retail holds &g_WorldMapViewRotationY in $a3 across the read and the store while this
-// body's pointer local is folded back to the symbol by cse and re-formed per use (`lui at`), 4
-// instructions either way; (d) the epilogue's jitter[1] store and the D_8009BD4A load trade slots.
-// All four are cse/local-alloc/sched choices given this stream, i.e. levers.md
-// h-sched2-is-on-so-order-is-the-schedulers-not-the-sources.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5", func_8007ADD4);
-#else
 int func_8007ADD4(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
     u16 *pScratchPos = (u16 *)PSX_SCRATCH;
-    s32 *pTargetZ;
     s16 *pViewRotationY;
-    s16 nState;
-    s16 nAngle;
-    s16 nCameraRot;
     s32 nOffsetZ;
 
-    nState = pPlayer->command - 1;
-    switch (nState) {
+    switch ((s16)(pPlayer->command - 1)) {
     case 0:
         pPlayer->command = 0;
         pPlayer->state = 1;
@@ -526,24 +352,20 @@ int func_8007ADD4(s32 idx) {
         break;
     case 2:
         g_WorldMapCameraHeight = 0x640000;
-        do { } while (0);
-        nCameraRot = -0x1E0;
         pPlayer->command = 0;
         pPlayer->state = 0;
-        do { } while (0);
-        g_WorldMapCameraRot = nCameraRot;
-        g_WorldMapViewRotationY = 0x480;
-        g_WorldMapViewRotationZ = 0;
+        g_WorldMapCameraRot->vx = -0x1E0;
+        g_WorldMapCameraRot->vy = 0x480;
+        g_WorldMapCameraRot->vz = 0;
         break;
     case 3:
         pPlayer->command = 0;
         pPlayer->state = 0;
-        do { } while (0);
-        g_WorldMapCameraTargetZ = g_WorldMapPlayerPositionZ;
+        g_WorldMapCameraTarget.vz = g_WorldMapPlayerPosition.vz;
         g_WorldMapCameraHeight = 0x1E0000;
-        g_WorldMapCameraRot = 0x40;
-        g_WorldMapViewRotationY = 0x418;
-        g_WorldMapViewRotationZ = 0;
+        g_WorldMapCameraRot->vx = 0x40;
+        g_WorldMapCameraRot->vy = 0x418;
+        g_WorldMapCameraRot->vz = 0;
         g_WorldMapRotationMatrixValid = 0;
         break;
     case 4:
@@ -553,11 +375,9 @@ int func_8007ADD4(s32 idx) {
     case 5:
         pPlayer->command = 0;
         pPlayer->state = 4;
-        do { } while (0);
-        pPlayer->unk58 = g_WorldMapPlayerPosition + 0xC7C00;
-        do { } while (0);
+        pPlayer->unk58 = g_WorldMapPlayerPosition.vx + 0xC7C00;
         g_WorldMapRotationMatrixValid = 1;
-        pPlayer->unk5C = g_WorldMapPlayerPositionZ + 0x3EC400;
+        pPlayer->unk5C = g_WorldMapPlayerPosition.vz + 0x3EC400;
         break;
     case 6:
         pPlayer->command = 0;
@@ -566,8 +386,8 @@ int func_8007ADD4(s32 idx) {
     }
     switch (pPlayer->state) {
     case 0:
-        WorldMapBuildPathFrame(&g_WorldMapPathFrame[0], &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
-                      &g_WorldMapCameraRot);
+        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
+                      g_WorldMapCameraRot);
         break;
     case 1:
         pPlayer->unk50 += 0x200;
@@ -575,8 +395,8 @@ int func_8007ADD4(s32 idx) {
             pPlayer->unk50 = 0x8000;
             pPlayer->state = 0;
         }
-        WorldMapBuildPathFrame(&g_WorldMapPathFrame[0], &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
-                      &g_WorldMapCameraRot);
+        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
+                      g_WorldMapCameraRot);
         break;
     case 2:
         pPlayer->unk50 -= 0x200;
@@ -584,8 +404,8 @@ int func_8007ADD4(s32 idx) {
             pPlayer->unk50 = 0x8000;
             pPlayer->state = 0;
         }
-        WorldMapBuildPathFrame(&g_WorldMapPathFrame[0], &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
-                      &g_WorldMapCameraRot);
+        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
+                      g_WorldMapCameraRot);
         break;
     case 3:
         pPlayer->unk50 -= 0x100;
@@ -593,46 +413,42 @@ int func_8007ADD4(s32 idx) {
             pPlayer->unk50 = 0x1000;
             pPlayer->state = 0;
         }
-        WorldMapBuildPathFrame(&g_WorldMapPathFrame[0], &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
-                      &g_WorldMapCameraRot);
+        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
+                      g_WorldMapCameraRot);
         break;
     case 4:
-        pTargetZ = &g_WorldMapCameraTargetTriple.z;
-        *pTargetZ += 0x3A000;
-        if (*pTargetZ > 0x77FFFFF) {
+        g_WorldMapCameraTarget.vz += 0x3A000;
+        if (g_WorldMapCameraTarget.vz > 0x77FFFFF) {
             pPlayer->state = 0;
         }
-        g_WorldMapPathFrame[0].vx = (pPlayer->unk58 - g_WorldMapCameraTarget) >> 12;
-        do { } while (0);
+        g_WorldMapPathFrame.eye.vx = (pPlayer->unk58 - g_WorldMapCameraTarget.vx) >> 12;
         nOffsetZ = pPlayer->unk5C;
-        nAngle = g_WorldMapCameraTargetY >> 12;
-        D_8009BD4C = 0;
-        g_WorldMapPathFrameCopy = 0;
-        D_8009BD4A = nAngle;
-        D_8009BD42 = nAngle - 0x40;
-        D_8009BD44 = (*pTargetZ - nOffsetZ) >> 12;
-        func_80097244((s32 *)&g_WorldMapPathFrame[0]);
-        WorldMapExtractRotationFromMatrix(&g_WorldMapViewMatrix, (SVECTOR *)&g_WorldMapCameraRot);
+        g_WorldMapPathFrame.at.vz = 0;
+        g_WorldMapPathFrame.at.vx = 0;
+        g_WorldMapPathFrame.at.vy = g_WorldMapCameraTarget.vy >> 12;
+        g_WorldMapPathFrame.eye.vy = (g_WorldMapCameraTarget.vy >> 12) - 0x40;
+        g_WorldMapPathFrame.eye.vz = (g_WorldMapCameraTarget.vz - nOffsetZ) >> 12;
+        func_80097244((s32 *)&g_WorldMapPathFrame);
+        WorldMapExtractRotationFromMatrix(&g_WorldMapViewMatrix, (SVECTOR *)g_WorldMapCameraRot);
         break;
     case 5:
-        pViewRotationY = &g_WorldMapViewRotationY;
+        pViewRotationY = &g_WorldMapCameraRot->vy;
         *pViewRotationY += 4;
         if (*pViewRotationY > 0x600) {
             pPlayer->state = 0;
         }
-        WorldMapBuildPathFrame(&g_WorldMapPathFrame[0], &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
-                      &g_WorldMapCameraRot);
+        WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
+                      g_WorldMapCameraRot);
         break;
     }
     pScratchPos[0x50] = rand() % (pPlayer->unk50 >> 12) - (pPlayer->unk50 >> 13);
     pScratchPos[0x51] = rand() % (pPlayer->unk50 >> 12) - (pPlayer->unk50 >> 13);
-    g_WorldMapPathFrame[0].vx += pScratchPos[0x50];
-    g_WorldMapPathFrameCopy += pScratchPos[0x50];
-    D_8009BD42 += pScratchPos[0x51];
-    D_8009BD4A += pScratchPos[0x51];
+    g_WorldMapPathFrame.eye.vx += pScratchPos[0x50];
+    g_WorldMapPathFrame.at.vx += pScratchPos[0x50];
+    g_WorldMapPathFrame.eye.vy += pScratchPos[0x51];
+    g_WorldMapPathFrame.at.vy += pScratchPos[0x51];
     return 1;
 }
-#endif
 
 
 
@@ -677,7 +493,6 @@ int WorldMapUpdateGroup4And5Scale(int idx) {
     s32 *pScale2 = &pPlayer->unk54;
     s32 px;
     s32 x;
-    s32 y;
     s32 z;
     s32 w;
 
@@ -686,16 +501,12 @@ int WorldMapUpdateGroup4And5Scale(int idx) {
         pLayer[5].hidden = 0;
         pLayer[4].hidden = 0;
     }
-    px = g_WorldMapPlayerPosition >> 12;
-    y = -0x40;
-    pLayer[5].pos.y = y;
-    pLayer[4].pos.y = y;
-    // the block pins the x stores before the z pair's load, as retail has them
-    do {
-        pLayer[5].pos.x = px;
-        pLayer[4].pos.x = px;
-    } while (0);
-    z = g_WorldMapPlayerPositionZ >> 12;
+    px = g_WorldMapPlayerPosition.vx >> 12;
+    pLayer[5].pos.y = -0x40;
+    pLayer[4].pos.y = -0x40;
+    pLayer[5].pos.x = px;
+    pLayer[4].pos.x = px;
+    z = g_WorldMapPlayerPosition.vz >> 12;
     pLayer[5].pos.z = z;
     pLayer[4].pos.z = z;
     pPlayer->unk50 += 0x180;
@@ -762,7 +573,6 @@ int WorldMapUpdateGroup6And7Scale(int idx) {
     s32 *pScale2 = &pPlayer->unk54;
     s32 px;
     s32 x;
-    s32 y;
     s32 z;
     s32 w;
 
@@ -771,16 +581,12 @@ int WorldMapUpdateGroup6And7Scale(int idx) {
         pLayer[7].hidden = 0;
         pLayer[6].hidden = 0;
     }
-    px = g_WorldMapPlayerPosition >> 12;
-    y = -0x40;
-    pLayer[7].pos.y = y;
-    pLayer[6].pos.y = y;
-    // the block pins the x stores before the z pair's load, as retail has them
-    do {
-        pLayer[7].pos.x = px;
-        pLayer[6].pos.x = px;
-    } while (0);
-    z = g_WorldMapPlayerPositionZ >> 12;
+    px = g_WorldMapPlayerPosition.vx >> 12;
+    pLayer[7].pos.y = -0x40;
+    pLayer[6].pos.y = -0x40;
+    pLayer[7].pos.x = px;
+    pLayer[6].pos.x = px;
+    z = g_WorldMapPlayerPosition.vz >> 12;
     pLayer[7].pos.z = z;
     pLayer[6].pos.z = z;
     pPlayer->unk50 += 0x180;
@@ -827,11 +633,11 @@ int WorldMapActivateSpriteGroup9Timed(int idx) {
             pPlayer->command = 0;
             pPlayer->stateTimer = WORLD_MAP_SPRITE_GROUP9_TIMER;
         } while (0);
-        position = g_WorldMapPlayerPosition;
+        position = g_WorldMapPlayerPosition.vx;
         pPlayer->x = position;
-        position = g_WorldMapPlayerPositionY;
+        position = g_WorldMapPlayerPosition.vy;
         pPlayer->y = position;
-        position = g_WorldMapPlayerPositionZ;
+        position = g_WorldMapPlayerPosition.vz;
         pPlayer->z = position;
     }
     timer = pPlayer->stateTimer;
@@ -847,7 +653,7 @@ int WorldMapActivateSpriteGroup9Timed(int idx) {
                       (s32)g_WorldMapSpriteGroup9Rotation);
     } else {
         pPlayer->stateTimer = WORLD_MAP_SPRITE_GROUP9_TIMER;
-        *(WorldMapPos *)&pPlayer->x = *(WorldMapPos *)&g_WorldMapPlayerPosition;
+        *(VECTOR *)&pPlayer->x = g_WorldMapPlayerPosition;
         WorldMapDeactivateSpriteGroup(WORLD_MAP_SPRITE_GROUP9);
         nResult = WORLD_MAP_SLOT_STATE_IDLE;
     }
@@ -1002,8 +808,8 @@ void WorldMapInitializeModeWithGroupActors(void) {
     WorldMapLoadSedsBank();
     pScratch = pPos;
     *pScratch = 0xD00000;
-    g_WorldMapPlayerPositionY = 0xFFF60000;
-    g_WorldMapPlayerPositionZ = 0x400000;
+    g_WorldMapPlayerPosition.vy = 0xFFF60000;
+    g_WorldMapPlayerPosition.vz = 0x400000;
     WorldMapInitSpriteSets();
     WorldMapLoadTextureClut();
     WorldMapLoadClutAndTpageIds();
@@ -1059,7 +865,7 @@ void WorldMapExitToMap111(void) {
     HeapFree(g_WorldMapTilePrimBufferCopy);
     HeapFree(g_WorldMapDecompressedMapData);
     WorldMapFreeSlotPool();
-    v = g_WorldMapViewRotationY;
+    v = g_WorldMapCameraRot->vy;
     g_NextMapId = 0x111;
     g_NextMapFlags = 2;
     g_WorldMapExitFlag = 1;

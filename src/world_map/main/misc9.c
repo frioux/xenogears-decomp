@@ -4,6 +4,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
+#include "world_map/world_map.h"
 
 // Entries of the prim-block table g_WorldMapPrimBlocks points at
 #define WORLD_MAP_PRIM_BLOCK_COUNT 256
@@ -42,14 +43,11 @@ extern u16 D_8009B626[];
 
 extern MATRIX g_WorldMapViewMatrix;
 extern MATRIX g_WorldMapIdentityMatrix;
-extern s16 g_WorldMapViewRotationZ;
 extern s16 g_WorldMapSpritePrimWriteIndex;
 extern u32* g_WorldMapRenderContext;
 extern u_char* g_WorldMapTileVertexSteps;
 extern s16 g_WorldMapGridCellClipResult[];
 extern s16 g_WorldMapGridTileIds[];
-extern s16 g_WorldMapGridOrigin;
-extern s16 g_WorldMapGridTileRowOrigin[];
 extern s32 g_WorldMapPrimPacketIndex;
 
 
@@ -258,7 +256,7 @@ void WorldMapDrawGridTiles(void) {
     ((SVECTOR*)0x1F800018)->vz = 0;
     *(MATRIX*)0x1F800028 = g_WorldMapViewMatrix;
     *(MATRIX*)0x1F800048 = g_WorldMapIdentityMatrix;
-    RotMatrixZ(-g_WorldMapViewRotationZ, (MATRIX*)0x1F800048);
+    RotMatrixZ(-g_WorldMapCameraRot->vz, (MATRIX*)0x1F800048);
     pSrc = g_WorldMapClutIds;
     pDst = (u16*)0x1F800000;
     for (i = 0; i < WORLD_MAP_CLUT_ID_COUNT; i++) {
@@ -266,7 +264,7 @@ void WorldMapDrawGridTiles(void) {
     }
     g_WorldMapSpritePrimWriteIndex = 0;
     row = 0;
-    pRowOrigin = g_WorldMapGridTileRowOrigin;
+    pRowOrigin = &g_WorldMapGridOrigin.vz;
     pTable = (WorldMapTableEntry*)g_WorldMapPrimBlocks;
     for (; row < WORLD_MAP_GRID_WINDOW; row++) {
         for (i = 0; i < WORLD_MAP_GRID_WINDOW; i++) {
@@ -275,7 +273,7 @@ void WorldMapDrawGridTiles(void) {
             }
             // the origin pair is addressed from the row; the column is the s16 below it
             id = g_WorldMapGridTileIds[(row + pRowOrigin[0]) * WORLD_MAP_GRID_WIDTH + i + pRowOrigin[-2]];
-            pEntry = pTable - (-id);
+            pEntry = (WorldMapTableEntry*)(id * sizeof(WorldMapTableEntry) + (s32)pTable);
             if (pEntry->count != 0) {
                 otHead = g_WorldMapRenderContext[0x1C];
                 func_80099BFC((u8*)pEntry->offset, pEntry->count, otHead,
@@ -427,11 +425,6 @@ extern void (*g_WorldMapWrapPositionsCallback)(void);
 extern SVECTOR D_8009ADB0[];
 extern SVECTOR D_8009AD50[];
 extern u16 D_8009AD40[];
-extern VECTOR g_WorldMapCameraTargetV __asm__("g_WorldMapCameraTarget");
-extern s16 g_WorldMapCameraRot;
-extern s16 g_WorldMapViewRotationY;
-extern s16 g_WorldMapPathFrame;
-extern s16 D_8009BD44;
 
 // Any corner inside the screen rectangle
 #define WORLD_MAP_QUAD_ON_SCREEN()                                                             \
@@ -452,15 +445,13 @@ extern s16 D_8009BD44;
         s->otz = s->sz[3];                                                                     \
     }
 
-// 98.50% (976 insns, retail's count; the ground renderer: three subdivision levels by depth). Logic and
-// instruction stream are retail's; what differs is register allocation and a frame 8 bytes too big (88 vs 80).
-// Residual: (1) the tile x delta / k counter is t0 where retail has a2 (the strength-reduced pPrim+0x24
-// pointers take a2 first, so they also move); (2) xy0-xy3 are t0/t1/t2/a3 where retail has t6-t9, which
-// also moves the flag pointer (ours t9, retail s0), the packed corner and the near grid's x0/z0/y0.
-// Measured: pinning xy0-xy3 with register asm("$14"/"$15"/"$24"/"$25") gives 99.04% with only (1), the near-grid
-// registers and the frame left, so everything else is right; not used (asm outside a header macro).
-// Making the mfc2 outputs read-write (live from entry) sends them to s2-s4 instead. Near grid: retail a0/a1/v1
-// for x0/z0/y0 and a2/a3 for the far corner, ours a3/a2/a0 and a1/v1.
+// PARKED at 98.44% (976 insns, retail's count): the ground renderer, three subdivision levels by
+// depth. Instruction stream is retail's; register allocation differs and the frame is 88 bytes vs
+// 80. (1) The tile x delta / k counter is t0 where retail has a2 (the strength-reduced pPrim+0x24
+// pointers take a2 first). (2) xy0-xy3 are t0/t1/t2/a3 where retail has t6-t9, which also moves the
+// flag pointer, the packed corner and the near grid's x0/z0/y0. Pinning xy0-xy3 with register
+// asm() (not used) leaves only (1), the near-grid registers and the frame. Making the mfc2 outputs
+// read-write sends them to s2-s4 instead.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_80086798);
 #else
@@ -491,24 +482,24 @@ void func_80086798(void) {
     for (i = 0; i < 8; i++) {
         s->uv[i] = D_8009AD40[i];
     }
-    s->camera.vx = g_WorldMapCameraTargetV.vx & 0x1FFFFFF;
-    s->camera.vz = g_WorldMapCameraTargetV.vz & 0x1FFFFFF;
-    s->cameraTile.vx = (g_WorldMapCameraTargetV.vx >> 12) & 0x7FF;
-    s->cameraTile.vz = (g_WorldMapCameraTargetV.vz >> 12) & 0x7FF;
+    s->camera.vx = g_WorldMapCameraTarget.vx & 0x1FFFFFF;
+    s->camera.vz = g_WorldMapCameraTarget.vz & 0x1FFFFFF;
+    s->cameraTile.vx = (g_WorldMapCameraTarget.vx >> 12) & 0x7FF;
+    s->cameraTile.vz = (g_WorldMapCameraTarget.vz >> 12) & 0x7FF;
     s->tile = g_WorldMapIdentityMatrix;
     s->view = s->tile;
     s->yaw = s->tile;
-    RotMatrixX((g_WorldMapCameraRot + 0x400) / 8, &s->tile);
-    RotMatrixY(-g_WorldMapViewRotationY, &s->view);
-    RotMatrixY(g_WorldMapViewRotationY, &s->yaw);
+    RotMatrixX((g_WorldMapCameraRot->vx + 0x400) / 8, &s->tile);
+    RotMatrixY(-g_WorldMapCameraRot->vy, &s->view);
+    RotMatrixY(g_WorldMapCameraRot->vy, &s->yaw);
     MulMatrix0(&s->tile, &s->view, &s->product);
     MulMatrix0(&s->yaw, &s->product, &s->tile);
-    s->edge0 = (rsin(g_WorldMapViewRotationY - 0x169) << 16) |
-               (rcos(g_WorldMapViewRotationY - 0x169) & 0xFFFF);
-    s->edge1 = (rsin(g_WorldMapViewRotationY + 0x169) << 16) |
-               (rcos(g_WorldMapViewRotationY + 0x169) & 0xFFFF);
-    s->origin.vx = g_WorldMapPathFrame * 2 + (-rcos(g_WorldMapViewRotationY) >> 1);
-    s->origin.vz = D_8009BD44 * 2 + (-rsin(g_WorldMapViewRotationY) >> 1);
+    s->edge0 = (rsin(g_WorldMapCameraRot->vy - 0x169) << 16) |
+               (rcos(g_WorldMapCameraRot->vy - 0x169) & 0xFFFF);
+    s->edge1 = (rsin(g_WorldMapCameraRot->vy + 0x169) << 16) |
+               (rcos(g_WorldMapCameraRot->vy + 0x169) & 0xFFFF);
+    s->origin.vx = g_WorldMapPathFrame.eye.vx * 2 + (-rcos(g_WorldMapCameraRot->vy) >> 1);
+    s->origin.vz = g_WorldMapPathFrame.eye.vz * 2 + (-rsin(g_WorldMapCameraRot->vy) >> 1);
 
     pPrim = (POLY_FT4*)g_WorldMapSemiTransPrims[g_WorldMapPrimPacketIndex];
     s->quadCount = 0;
@@ -1237,9 +1228,7 @@ s32 WorldMapInitializePlayerSlot(s32 index) {
 
         pSlot->y = 0xFFD80000;
         pSlot->x = mapX * 0x1000 + fracX;
-        do {
-            posZ = *(s16*)&g_GameState.mapPosZ * 0x1000 + g_GameState.mapPosZFraction;
-        } while (0);
+        posZ = *(s16*)&g_GameState.mapPosZ * 0x1000 + g_GameState.mapPosZFraction;
     }
     pSlot->z = posZ;
     do {

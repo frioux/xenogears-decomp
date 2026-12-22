@@ -5,6 +5,7 @@
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
 #include "system/model.h"
+#include "world_map/world_map.h"
 
 // the map display buffer copied into VRAM when the scene initialises, and the
 // VRAM position it is copied to
@@ -179,7 +180,6 @@ typedef struct {
 } WorldMapSpriteSetTable; // Size: 0x2
 
 extern u8 D_8009AC60[];
-extern s32 g_WorldMapPlayerPosition[]; // x then the two words below it; the y/z names are separate symbols
 extern ModelFileHeader *g_WorldMapModelData;
 extern WorldMapSpriteSetTable *g_WorldMapSpriteSetTable;
 extern s32 *g_WorldMapModelRelocs;
@@ -198,17 +198,6 @@ extern void WorldMapSetGridPosition(void *p);
 extern s32 WorldMapGetQueuedLoadCount(void);
 extern s32 func_80084DB8(WorldMapPos *pPos, s32 setIndex);
 extern void WorldMapBuildSpritePrims(WorldMapEntry *pEntry, POLY_FT3 *pPrim, s32 count, s32 abr);
-extern s32 g_WorldMapPlayerPositionY;
-extern s32 g_WorldMapPlayerPositionZ;
-extern s32 g_WorldMapCameraTarget;
-extern s32 g_WorldMapCameraTargetY;
-extern s32 g_WorldMapCameraTargetZ;
-extern s32 g_WorldMapScrollTargetX;
-extern s32 g_WorldMapScrollTargetY;
-extern s32 g_WorldMapScrollTargetZ;
-extern s16 g_WorldMapCameraRot;
-extern u16 g_WorldMapViewRotationY;
-extern s16 g_WorldMapViewRotationZ;
 extern s32 g_WorldMapRotationMatrixValid;
 extern s32 g_WorldMapCameraHeight;
 extern s32 g_WorldMapFadeLevel;
@@ -280,12 +269,6 @@ extern s32 WorldMapSetActorParams(s32);
 extern s32 func_8008390C(s32);
 extern s32 WorldMapInterpolatePlaneHeight(WorldMapPos *p0, WorldMapPos *p1, WorldMapPos *p2);
 extern s32 func_80083A00(s32);
-extern s16 g_WorldMapPathFrame;
-extern s32 g_WorldMapScrollX;
-extern s32 g_WorldMapScrollZ;
-extern u16 D_8009BD42;
-extern u16 D_8009BD42Words[] __asm__("D_8009BD42");
-extern u16 D_8009BD4A;
 extern void WorldMapBuildPathFrame(s16 *pOut, s32 *pSrc, s32 nHeight, u16 *pAngles);
 extern void WorldMapApproachViewRotation(WorldMapActor *pActor, void *pScratch);
 extern void WorldMapApproachHeight(WorldMapActor *pActor, void *pScratch);
@@ -301,8 +284,6 @@ extern void WorldMapWrapDelta(void *pDelta);
 extern void WorldMapWrapDeltaScaled(WorldMapPos *pDelta);
 extern void ModelRenderPacket(ModelPart *pPart, void *pPacket, u_long *pOt, s32 mode);
 extern s16 D_8009AD2C[];
-extern s32 g_WorldMapCameraTarget;
-extern s32 g_WorldMapCameraTargetZ;
 extern s32 g_ModelRenderTestFlags;
 extern s32 g_BattleFramePolyCount;
 extern s32 g_BattleEmittedPacketCount;
@@ -311,21 +292,11 @@ extern void SpriteDrawFrame(void *p, u32 *pTbl);
 extern void GfxSetBaseMatrix(MATRIX *p);
 extern void AnimScriptTick(void *p);
 
-// ROUND 743 re-measured the body live (96.48%, 244 bytes / 61 insns = retail's exact,
-// same 8 rows) and closed two more spelling axes, both BYTE-IDENTICAL (do not repeat):
-// - the 0x960000's assignment moved off the Z-position line to just above the
-//   do-block (so the constant is born after all three position stores, its live
-//   range 55..126 -> ~70..126): identical object, 96.48 - local_alloc's hand-out
-//   for qty 77 does not depend on where in the entry block it is born.
-// - the 0x5C store spelled as the TYPED field pActor->redStep instead of
-//   *(s32 *)(p + 0x5C): identical object, 96.48. (The typed spelling was reported
-//   as load-bearing at 77.97 only when ALL FOUR shifted stores were retyped; a
-//   single typed store is free, so the park keeps the raw spelling the note
-//   measured.)
-// Nothing else was left open: residual 1 needs an occupant of $a0 overlapping qty
-// 77's range that retail's own instruction stream does not contain, and round 723
-// priced that axis at 90.15 (rows wrong). The tie stands at 96.48.
-// measure: tools/scripts/diff_func.sh world_map/main/misc8_c func_8008390C
+// PARKED at 95.82% (objdiff), 244 bytes = retail's size. SIX words differ: the 0x960000 constant
+// takes a0 where retail has a1, and the pActor->dirY store lands before the camera roll load.
+// Ruled out: chained assignments for the position copies and rotation pairs (worse), either order
+// of the two camera-height stores. Lead (probe, not used): volatile stores to camera yaw/roll
+// pin that order.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8_c", func_8008390C);
 #else
@@ -337,18 +308,18 @@ s32 func_8008390C(s32 arg0) {
     u8 *p = (u8 *)pActor;
 
     *(s32 *)(p + 0x7C) = 0x1000;
-    v = g_WorldMapPlayerPosition[0];
-    g_WorldMapCameraTarget = v;
-    g_WorldMapScrollTargetX = v;
+    v = g_WorldMapPlayerPosition.vx;
+    g_WorldMapCameraTarget.vx = v;
+    g_WorldMapScrollTarget.vx = v;
     pActor->x = v;
-    v = g_WorldMapPlayerPositionY;
-    g_WorldMapCameraTargetY = v;
-    g_WorldMapScrollTargetY = v;
+    v = g_WorldMapPlayerPosition.vy;
+    g_WorldMapCameraTarget.vy = v;
+    g_WorldMapScrollTarget.vy = v;
     pActor->y = v;
-    v = g_WorldMapPlayerPositionZ;
+    v = g_WorldMapPlayerPosition.vz;
     cameraHeight = 0x960000;
-    g_WorldMapCameraTargetZ = v;
-    g_WorldMapScrollTargetZ = v;
+    g_WorldMapCameraTarget.vz = v;
+    g_WorldMapScrollTarget.vz = v;
     pActor->z = v;
     v = -0x20;
     do {
@@ -356,16 +327,16 @@ s32 func_8008390C(s32 arg0) {
         pActor->command = 0;
         *(s32 *)(p + 0x5C) = cameraHeight;
     } while (0);
-    g_WorldMapCameraRot = v;
-    *(volatile u16 *)&g_WorldMapViewRotationY = 0x400;
-    *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
+    g_WorldMapCameraRot->vx = v;
+    g_WorldMapCameraRot->vy = 0x400;
+    g_WorldMapCameraRot->vz = 0;
     *(s32 *)(p + 0x50) = -0x20000;
     *(s32 *)(p + 0x38) = -0x20000;
-    v = (s16)g_WorldMapViewRotationY;
+    v = (s16)g_WorldMapCameraRot->vy;
     g_WorldMapRotationMatrixValid = 0;
     g_WorldMapCameraHeight = cameraHeight;
     *(s32 *)(p + 0x54) = v << 12;
-    angleZ = g_WorldMapViewRotationZ;
+    angleZ = g_WorldMapCameraRot->vz;
     *(s32 *)(p + 0x3C) = v << 12;
     v = angleZ;
     g_WorldMapFadeLevel = 0x78;
@@ -386,7 +357,7 @@ s32 func_8008390C(s32 arg0) {
 // angleZ load; here the lui/lh land between the two stores.
 // What gained the 0.33 over the old 96.15 body: the two view-angle reads now
 // name their OWN symbols (g_WorldMapViewRotationY, g_WorldMapViewRotationZ)
-// instead of ((s16 *)&g_WorldMapCameraRot)[1] and [2], and the store-to-load
+// instead of ((s16 *)g_WorldMapCameraRot)[1] and [2], and the store-to-load
 // fold that used to eat retail's lui/lh/sll is defeated by making the two
 // stores VOLATILE (the read stays a plain load, so the tail keeps its lh).
 // That removes the 8 base+addend relocation diff lines the old body carried.
@@ -537,176 +508,13 @@ s32 func_8008390C(s32 arg0) {
 
 
 
-// ROUND 659: best 83.75 percent, 1508 bytes / 377 insns = RETAIL'S EXACT SIZE, 197 differing lines (78.62 / 1492 / 373 at unpark; 77.89 exact-size before that).
-// WHAT CLOSED 78.62 -> 83.63 (one scored run each, keep both):
-// 1. in arms 0-3 the Z-angle local read now sits BEFORE the g_WorldMapCameraHeight store, with an empty do { } while (0) BETWEEN the two:
-//        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
-//        do { } while (0);
-//        g_WorldMapCameraHeight = 0x120000;
-//        pActor->blue = angleZ << 12;
-//        pActor->dirZ = angleZ << 12;
-//    that barrier is the whole 5.01: without it 78.62, with the store first 78.38.
-// 2. arms 4/5 take the same through-a-local read instead of the inline g_WorldMapViewRotationZ << 12.
-// WHAT CLOSED 83.63 -> 83.75 and the last 4 bytes: case 2's scroll update written as TWO statements,
-//        g_WorldMapScrollX += 0x1700000;
-//        g_WorldMapScrollX -= g_WorldMapPlayerPosition[0];
-//    rather than one chained expression (the chain reassociates to ScrollX - (playerX - 0x1700000)).
-// Arms 0 and 1 are now instruction-exact apart from residual (a).
-// NAMED RESIDUALS:
-// (a) retail's per-arm li v0,<cameraRot> sits between the state store and the command store; here it is emitted one slot later, after the redStep store, in all six arms. A s16 rot local assigned after the state store is hoisted to the TOP of the arm in $a1 (83.63); moving the store statement itself above command/redStep puts the li in retail's slot but the lui/sh store group then follows it instead of sinking below the two stores (77.17). dbr_schedule, not source.
-// (b) arms 2 (g_WorldMapScrollX), 3 (g_WorldMapScrollX/ScrollZ) and 4/5 (g_WorldMapScrollZ) rematerialise the address per use (lui at + sw) where retail holds it in $a1/$a0/$v1 across the load and the store; a pointer local is byte-identical (re-measured for ScrollZ this round).
-// (c) the tail's D_8009BD42 address in $a3, same rematerialisation residue.
-// MEASURED AND REJECTED THIS ROUND, do not repeat: removing the barrier after redStep (74.48 / 261 lines); moving it to between command and redStep (77.66); the s16 rot local (83.63, see (a)); 's32 *pScrollZ' formed before the Z stores in arms 4/5 (identical object); a barrier between the two scroll updates of arm 3 (83.59 / 384 insns).
-// JUDGE WITH check_bin.sh: both switch tables live in this unit's rodata range (main/misc8), so diff_func can never print MATCH here, and jtbl_800704A8 carries a trailing 0 pad word after its 7 real entries (sltiu v1,7) - a JTBL_LAYOUT risk if this is ever converted.
-// measure: tools/scripts/diff_func.sh world_map/main/misc8_c func_80083A00
-// BEST BODY BELOW: 83.75 percent, 1508 bytes / 377 insns = retail's exact 0x5E4 / 377, 197 differing lines.
-// ROUND 679 re-measured it live after unpark: 83.75, 1508, 377 - the number is the object's, not stale.
-// TWO INDEPENDENT REASONS NOT TO SPEND ANOTHER LANE HERE:
-// 1. LAYOUT. This function's tables are the 2nd and 3rd in main/misc8's 0x4C-byte rodata range:
-//      retail      +0x00 [5 words, WorldMapUpdateSpriteSetPrims] +0x14 [6] +0x2C [7] +0x48 [1 zero word]
-//      this unit   +0x00 [5 words, same function]                 +0x18 [6] +0x30 [7], zero at +0x14
-//    (retail's words read out of disc/world_map.bin at 0x98C..0x9D8; the C offsets off objdiff's .rodata
-//    relocations). cc1 2.7.2 emits '.align 3' before EVERY jump table - probed with cc1_probe.sh on a
-//    three-switch snippet, three '.align 3' - so the 0x14-byte head table forces a 4-byte pad in front of mine.
-//    Both layouts are 0x4C bytes because retail's 4 pad bytes are the zero word at the END of the range. MEASURED
-//    END TO END: with this body live, matching mode builds build/out/world_map.bin at 180422 bytes = disc's
-//    180422 (the overlay does NOT shift), the first differing byte is 0x9A0, and the window reads
-//    [5 words][0][6][7] where retail has [5][6][7][0] - every differing byte is inside this function's .text
-//    (579) or the 0x4C-byte rodata window (23), nothing else moved. So the size, the byte count and objdiff all
-//    agree while the bytes differ; only check_bin.sh sees it, and it is not a register-allocation puzzle.
-//    Unblocking needs a unit split at 0x98C..0x9A0 (so misc8's C rodata starts
-//    8-aligned at 0x9A0 and the two tables chain 0x9A0 -> 0x9B8 with no pad) plus '- [0x9D4, rodata]' for
-//    retail's zero word; levers.md i-rodata-head-carve-moves has the round 679 addendum. Not worth it for a
-//    body at 83.75.
-// 2. THE C. The residual is dbr_schedule, not source order (round 455: -fno-schedule-insns2 reproduces
-//    retail's arms exactly but drops delay-slot filling, 62.11 overall), and arms 2-5 additionally
-//    rematerialise the scroll globals' addresses where retail keeps them in $a1/$a0/$v1.
-// So: JTBL_LAYOUT on top of a schedule wall. Leave the best body right here and do not reopen it.
-// ROUND 699 (redo lane) re-measured the body live at 83.75 percent / 1508 bytes / 377 insns,
-// 197 differing lines - the note above is current, not stale. Two cheap axes were still open
-// and are now closed:
-// - residual (b) is NOT a C spelling. A pointer local for the arm-3 scroll update formed at
-//   retail's own position (right after the Z load, before the cameraHeight store) is folded
-//   straight back to the bare symbol by cse: build/src/world_map/main/misc8.c.s then reads
-//   'lw $2,g_WorldMapScrollX' / 'sw $2,g_WorldMapScrollX', byte-identical object, 83.75 /
-//   197 lines. Retail's 'lui a1,%hi / addiu a1,%lo / lw v0,0(a1) / sw v0,0(a1)' is its
-//   assembler keeping the symbol's address in a register across the read-modify-write, which
-//   this unit's maspsx never does; the same applies to the tail's D_8009BD42 in $a3. So (b)
-//   and (c) cannot be reached from source with this toolchain - do not re-brief them.
-// - preset re-screen on THIS body (try_flags.sh, one run each): gcc-2.7.2-cdk -G8 82.52,
-//   gcc-2.7.2-cdk -G0 73.81, gcc-2.7.2 -G0 75.27. The unit's XenoWorldMapDiv preset (83.75)
-//   is the right one; unlike the usual ATFREE family this is not a -G0 stub.
-// The m2c draft of this stub differs from the parked body only by the constructs rounds
-// 601-659 measured as the barrier set and the volatile-Z/local-Z reads; that plain shape is
-// the round-556 body's 69.12, so the parked body stays. residual (a) and JTBL_LAYOUT stand.
-// ROUND 720 (redo lane) re-measured this body live: 83.75 percent, 1508 bytes / 377 insns = retail's exact, 197 differing lines; every note above still stands. Three new measurements, one scored run each, do not repeat:
-// - a s32 rot local assigned BETWEEN the state store and the command store (retail's own li v0,-32 slot, not the round-601 'assigned before the barrier' position): the li is hoisted to the TOP of the arm in $a1, before li v0,1, and the store still lands after redStep: 83.63, 209 lines. The li's slot is sched2's whatever position the assignment takes.
-// - a u16 *pShake = &D_8009BD42 assigned between the modulo and the 'shake -= unk7C >> 13' statement (the one tail axis the notes left open): folded straight back to the two-address form, byte-identical object, 83.75 / 197.
-// - JTBL_LAYOUT re-verified from the OBJECT, not from the note: build/src/world_map/main/misc8.c.o .rodata is 0x4C bytes with this function's tables at +0x00 (5 words), +0x18 (6 words), +0x30 (7 words) and a 4-byte zero pad at +0x14; retail (disc 0x98C..0x9D8) has +0x00, +0x14, +0x2C and its zero word at +0x48. The unit's C rodata range starts at file offset 0x98C (config/world_map.yaml main/misc8), which is 4 mod 8, so cc1's SECTION-RELATIVE .align 3 before each table can never place the second one at 4 mod 8. Byte-exact therefore needs that range split at 0x98C..0x9A0 (this function's tables then start 8-aligned at 0x9A0 and chain without padding) - not reachable from this unit's C.
-// measure: tools/scripts/diff_func.sh world_map/main/misc8_c func_80083A00
-// ROUND 740 (redo lane): re-measured live, 83.75 percent, 1508 bytes / 377 insns = retail's exact, 197 differing lines. Every note below stands; the two blocks are LAYOUT and sched2, neither reachable from this unit's C. ONE new measurement, do not repeat: residual (b) spelled as a pointer local in case 2 (pScroll = &g_WorldMapScrollX; *pScroll += 0x1700000; *pScroll -= g_WorldMapPlayerPosition[0]) folds back to the direct form in cc1 - build/src/world_map/main/misc8.c.s reads lw $2,g_WorldMapScrollX / sw $2,g_WorldMapScrollX with no lui/addiu base register, byte-identical object, 83.75 / 197. So retail's base-register form (a1/a0/v1/a3) really is unreachable: cse always rewrites (mem (reg)) to (mem (symbol_ref)) when the pointer is a function-scope address. Residual (a) is sched2 too: retail's per-arm li v0,<cameraRot> sits in the slot right after the state store (v0's last use) while this compile places it after the redStep store; a rot local makes it float to the top of the arm in $a1 (83.63), so the slot is the scheduler's, not the source's. UNBLOCK RECIPE (config, not C, and not mine to make): split config/world_map.yaml main/misc8's rodata range at 0x98C..0x9A0 so this function's first table starts 8-aligned and chains at +0x14/+0x2C, and add '- [0x9D4, rodata]' for retail's trailing zero word; without that, even an instruction-exact body shifts 23 rodata bytes and check_bin fails.
-// array views of the two scroll words: the decayed address keeps retail's
-// lw/sw pair on one base register instead of re-forming it per access
-extern s32 g_WorldMapScrollXWords[] __asm__("g_WorldMapScrollX");
-extern s32 g_WorldMapScrollZWords[] __asm__("g_WorldMapScrollZ");
-// ROUND 753: best 86.60 percent, 1516 bytes / 379 insns against retail's 1508 / 377, 171 differing lines (previous best was 83.75 / 1508 = retail's exact size, at round 740's commit). 
-// THE NEW FINDING: retail's per-arm scroll read-modify-write goes through a BASE REGISTER - case 2 lui a1 %hi + lw v0,0(a1) / sw v0,0(a1), cases 4/5 lui v1 - and an ARRAY-DECAY ALIAS of the same storage supplies it: the two g_WorldMapScroll*Words externs above, then pScrollX = g_WorldMapScrollXWords. A pointer local to the scalar (&g) still folds (rounds 699/740); the array decay does not (levers.md round 474, same overlay, and round 610).
-// Measured, one scored run each:
-// - alias in cases 2, 4, 5 with case 2's update as ONE expression (this park body): 86.60 / 1516 / 379.
-// - alias in cases 4,5 only: 86.29 / 1528. Alias in case 2 only: 84.51 / 1496, i.e. 3 insns SHORT. Alias in all four: 85.45 / 1524. No alias: 83.75 / 1508.
-// - case 2 as one expression (*pScrollX = *pScrollX + 0x1700000 - g_WorldMapPlayerPosition[0]) is what removes the double store, but cc1 reassociates it to ScrollX - (playerX - 0x1700000) (subu + subu) where retail has addu + subu.
-// - case 3 keeps the plain scalars: its ScrollZ is folded in retail (bare lui/lw plus lui/sw), and aliasing its ScrollX costs 8 bytes and 1.15 points.
-// WHY +2 INSNS: the store through a base register stops sched2 hoisting the next symbol load into the following slot, so two arms end with a nop (case 3's ViewRotationY slot, case 5's ScrollZ load slot). Per-arm bookkeeping, not a source axis.
-// STILL THE BLOCKER, re-verified this round from the object: JTBL_LAYOUT. build/src/world_map/main/misc8.c.o .rodata is 0x4C bytes with the tables at +0x00 / +0x18 / +0x30 and the pad at +0x14, retail has +0x00 / +0x14 / +0x2C and its zero word at +0x48, so no body of this function can link without splitting config/world_map.yaml's main/misc8 rodata range at 0x98C..0x9A0 and adding a '- [0x9D4, rodata]' entry for retail's trailing zero word.
-// measure: tools/scripts/diff_func.sh world_map/main/misc8_c func_80083A00
-// ROUND 761: best 87.40 percent, 1512 bytes / 378 insns against retail's 1508 / 377, 170 differing
-// lines. That is +0.80 and one instruction better than round 753's 86.60 / 1516 / 379.
-// THE ONE NEW FINDING: case 5's ScrollZ update read through a temp -
-//   scrollZ = *pScrollZ; g_WorldMapCameraHeight = 0x620000; *pScrollZ = scrollZ - 0x100;
-// - puts the lw ABOVE the cameraHeight store, so sched2 fills the load's delay slot with that store
-// (retail: lw v0,0(v1) / lui at + sw a0,cameraHeight / addiu / sw falling through .L80083E68) and the
-// arm's nop goes away. It is NOT the realistic spelling (a programmer writes *pScrollZ -= 0x100);
-// park it as a lead, not as shippable C. The same temp in case 4 changes nothing (that arm already
-// hoists its own load and shares the join).
-// Measured and rejected this round, one scored run each, do not repeat:
-// - case 5's RMW written BEFORE the cameraHeight store (plain source reorder): 85.67 / 1524 / 381.
-// - case 3's cameraHeight store moved above the third barrier: 86.44 / 1516 / 379. It does fill the
-//   lh-Y nop, but pays 4 bytes elsewhere; retail reuses $v1 = 0x180000 from the redStep store there
-//   (same constant as cameraHeight), and the store's SLOT is still sched2's, not the source's.
-// LAYOUT BLOCKER RE-VERIFIED FROM THE OBJECT THIS ROUND (it is config, not C, and no body of this
-// function can link without it): build/src/world_map/main/misc8.c.o .rodata is 0x4C bytes =
-// 5 words at +0x00 (WorldMapUpdateSpriteSetPrims' jtbl_8007047C) / 4-byte .align-3 pad at +0x14 /
-// 6 words at +0x18 / 7 words at +0x30. Retail's disc 0x98C..0x9D8 = 5 words at +0x00 / 6 words at
-// +0x14 / 7 words + a trailing zero word at +0x2C. Same total size, tables one word earlier, because
-// cc1 aligns every jump table to 8 and the earlier function's 5-word table ends at 4 mod 8.
-// THE UNBLOCK NEEDS THE .c SPLIT, not a yaml edit alone: both tables come from ONE object, and a
-// .rodata range places one object's section, so misc8.c cannot own two ranges. CONCRETE RECIPE:
-// 1) move func_8008390C + func_80083A00 (file offsets 0x13E1C..0x14578) into a new src/world_map/main/misc8_c.c;
-// 2) config/world_map.yaml: [0x13474, c, main/misc8] -> [0x13E1C, c, main/misc8_c], and
-//    [0x98C, .rodata, main/misc8] -> [0x98C, 0x9A0), [0x9A0, .rodata, main/misc8_c],
-//    [0x9D4, rodata] (retail's trailing zero word, the misc10 recipe), [0x9D8, .rodata, main/misc8_b] stays;
-// 3) gears.toml: add world_map/main/misc8_c. to XenoWorldMapDiv; 4) make check must be byte-identical
-// BEFORE any C changes. misc8_c's tables then land at +0x00/+0x18 = 0x9A0/0x9B8 = retail's, and the
-// 8-aligned start of its range is what makes them chain without the pad.
-// STILL NAMED (unchanged from round 753): every arm's cameraRot li sits one slot late (retail has it
-// right after the state store, in $v0's last-use slot, and a rot local floats it to the arm top in
-// $a1 instead), case 3's lh-Y slot, cases 4/5's ScrollZ base register ($v1 in retail, $a1 here), and
-// the tail's D_8009BD42 accumulator ($a3 in retail, two-address here).
-// ROUND 767 (redo lane): best 88.24 percent, 1508 bytes / 377 insns = retail's exact 0x5E4 / 377, 163 differing lines. That is +0.84 over round 761 AND the size gate is cleared (that body was 1512 / 378, one instruction long, so it could never link even before the rodata question).
-// THE ONE NEW FINDING: case 2's read-modify-write written as TWO statements,
-//   scroll = *pScrollX + 0x1700000;  then  *pScrollX = scroll - g_WorldMapPlayerPosition[0];
-// gives retail's addu then subu. The one-expression form (round 753) is reassociated by cc1 to
-// ScrollX - (playerX - 0x1700000), subu then subu, and that reassociation is what kept round 761's
-// body one instruction long. Nothing else in the arms was touched.
-// Measured and rejected this round on THIS body, one scored run each, do not repeat:
-// - case 3's ScrollX through the decayed alias (pScrollX = g_WorldMapScrollXWords; *pScrollX += 0x100;):
-//   86.97 / 1516 / 379 - retail's base register for case 3 costs 8 bytes and 1.27 points.
-// - the six empty do-while barriers after pActor->redStep removed: 85.41 / 1508 / 377. The barrier is
-//   load-bearing; it is what keeps the per-arm rot li out of the arm top.
-// WHAT IS LEFT (all register and schedule, unchanged from round 761): the per-arm li v0,cameraRot one
-// slot late (sched2); case 2's ScrollX/playerX in a0/v0 where retail has v0/a0; case 3's ScrollX and
-// cases 4/5's ScrollZ two-address where retail keeps a base register; the tail's D_8009BD42 in a3.
-// LAYOUT IS STILL THE LINK BLOCKER, and it is config, not C: build/src/world_map/main/misc8.c.o .rodata
-// is 0x4C bytes with the tables at +0x00/+0x18/+0x30 and a pad at +0x14, while retail has
-// +0x00/+0x14/+0x2C and its zero word at +0x48. Even an instruction-exact body needs
-// config/world_map.yaml's main/misc8 rodata range split at 0x98C..0x9A0 plus a '- [0x9D4, rodata]' entry,
-// which in turn needs the misc8_c.c split recorded above. Not reachable from this unit's C.
-// The best body below is parked as a LEAD: case 5's 'scroll = *pScrollZ;' before the cameraHeight store
-// is what fills that arm's nop, and it is not how a programmer writes '*pScrollZ -= 0x100'.
-// ROUND 772 (redo lane): best 95.72 percent, 1508 bytes / 377 insns = retail's exact, 121 differing
-// lines (88.24 / 163 at unpark; both re-measured live this round). Three changes, in measured order:
-// 1. The arm's empty do { } while (0) barrier moved from BETWEEN redStep and cameraRot to just AFTER the
-//    cameraRot store, in all six arms: 88.24 -> 91.40. That barrier was what pinned retail's per-arm
-//    'li v0,<cameraRot>' two slots late (residual (a) of round 659): with it after the store the li comes
-//    out in retail's slot, right after sh v0,32(s0), in all six arms.
-// 2. A THIRD barrier in arms 4 and 5 (cases 4/5), between pActor->dirZ and the g_WorldMapCameraTargetY
-//    group: 91.40 -> 94.63. Without it sched2 sinks the Z 'sll / sw 88 / sw 64' pair below the three
-//    0xFFEF0000 stores; with it the pair keeps its own block, retail's order.
-// 3. The tail accumulator through an ARRAY-DECAY alias (D_8009BD42Words, the lever the two scroll words
-//    above already use): D_8009BD42Words[0] += shake: 94.63 -> 95.72. It gives retail's lui a3 / addiu a3
-//    base register for the lhu and the sh; a scalar, and a &D_8009BD42 pointer local, both fold back to
-//    the two-address form (rounds 699/720). D_8009BD4A stays a scalar - it is already exact.
-// MEASURED AND REJECTED on this body, one scored run each, do not repeat:
-// - arm 3's (case 2) g_WorldMapCameraHeight store moved above the barrier that follows the Z read, to
-//   fill the lh-Y nop: 94.60, 1508 / 377, same shape - the store still does not take the slot.
-// - case 3's ScrollX through the decayed alias (pScrollX = g_WorldMapScrollXWords; *pScrollX += 0x100;):
-//   94.76, 1516 / 379.
-// - the cases 4/5 ScrollZ pointer assigned at the arm head, and just after the redStep store, so its live
-//   range would start before the redStep constant's: both 94.28, 1516 / 379 - sched2 hoists the lui/addiu
-//   pair to the arm head and the pointer still lands in a1, not retail's v1.
-// - case 2's scroll update as THREE statements (scroll = *pScrollX + 0x1700000; scroll -= player[0];
-//   *pScrollX = scroll;): it does give retail's addu/subu with the store in the j slot, 96.52 percent and
-//   118 differing lines, but 1512 bytes / 378 insns - ONE INSTRUCTION LONG, so it can never link. The
-//   parked figure is the exact-size body; re-measure that form once the v0/v1 pair there is untangled.
-// STILL NAMED (register and schedule only): the per-arm redStep constant sits in v1 in arms 5/6 (retail
-// a0) because the ScrollZ pointer took a1 (retail v1); case 2's ScrollX/playerX pair is swapped (a0/v0
-// against retail's v0/a0); case 3's ScrollX is two-address where retail keeps it in a0; arm 3's
-// cameraHeight store still leaves the lh-Y slot a nop.
-// LAYOUT BLOCKER STANDS, and it is config, not C: the unit's rodata range starts at file offset 0x98C
-// (4 mod 8), so cc1's .align 3 before every table can never put this function's two tables at retail's
-// 0x9A0 / 0x9B8. The misc8_c.c split recipe in the rounds 761/767 notes is still the unblock, and
-// diff_func can never print MATCH here.
-// measure: tools/scripts/diff_func.sh world_map/main/misc8_c func_80083A00
+// PARKED at 92.40% (objdiff), 1512 bytes vs retail 1508. Plain body: no volatile, no barriers.
+// Retail's camera-rotation li sits between the state and command stores, and it keeps the scroll
+// and D_8009BD42 addresses in registers where this rematerialises them. Lead (probes, not used):
+// an empty do{}while(0) between the roll read and the camera-height store in arms 0-3 is worth
+// about 3 points. Before converting: cc1's .align 3 cannot place this unit's second jump table at
+// retail's 4-mod-8 address, so config/world_map.yaml needs the misc8 rodata range split at
+// 0x98C..0x9A0, plus a rodata word at 0x9D4.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8_c", func_80083A00);
 #else
@@ -726,17 +534,16 @@ s32 func_80083A00(s32 arg0) {
         pActor->state = 1;
         pActor->command = 0;
         pActor->redStep = 0x960000;
-        g_WorldMapCameraRot = -0x20;
+        g_WorldMapCameraRot->vx = -0x20;
         do { } while (0);
-        *(volatile s16 *)&g_WorldMapViewRotationY = 0x400;
-        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
+        g_WorldMapCameraRot->vy = 0x400;
+        g_WorldMapCameraRot->vz = 0;
         pActor->red = -0x20000;
         pActor->dirX = -0x20000;
         do { } while (0);
-        pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
-        pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
+        pActor->dirY = pActor->green = g_WorldMapCameraRot->vy << 12;
         do { } while (0);
-        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
+        angleZ = g_WorldMapCameraRot->vz;
         do { } while (0);
         g_WorldMapCameraHeight = 0x960000;
         pActor->blue = angleZ << 12;
@@ -746,23 +553,22 @@ s32 func_80083A00(s32 arg0) {
         pActor->state = 2;
         pActor->command = 0;
         pActor->redStep = 0x180000;
-        g_WorldMapCameraRot = 0x40;
+        g_WorldMapCameraRot->vx = 0x40;
         do { } while (0);
-        *(volatile s16 *)&g_WorldMapViewRotationY = 0x1A0;
-        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
+        g_WorldMapCameraRot->vy = 0x1A0;
+        g_WorldMapCameraRot->vz = 0;
         pActor->red = 0x40000;
         pActor->dirX = 0x40000;
         do { } while (0);
-        pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
-        pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
+        pActor->dirY = pActor->green = g_WorldMapCameraRot->vy << 12;
         do { } while (0);
-        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
+        angleZ = g_WorldMapCameraRot->vz;
         do { } while (0);
         g_WorldMapCameraHeight = 0x180000;
         pActor->blue = angleZ << 12;
         pActor->dirZ = angleZ << 12;
-        g_WorldMapCameraTargetY = -0xA0000;
-        g_WorldMapScrollTargetY = -0xA0000;
+        g_WorldMapCameraTarget.vy = -0xA0000;
+        g_WorldMapScrollTarget.vy = -0xA0000;
         pActor->y = -0xA0000;
         do { } while (0);
         break;
@@ -770,85 +576,82 @@ s32 func_80083A00(s32 arg0) {
         pActor->state = 3;
         pActor->command = 0;
         pActor->redStep = 0x120000;
-        g_WorldMapCameraRot = -0x2A0;
+        g_WorldMapCameraRot->vx = -0x2A0;
         do { } while (0);
-        *(volatile s16 *)&g_WorldMapViewRotationY = 0x6A0;
-        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
+        g_WorldMapCameraRot->vy = 0x6A0;
+        g_WorldMapCameraRot->vz = 0;
         pActor->red = -0x2A0000;
         pActor->dirX = -0x2A0000;
         do { } while (0);
-        pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
-        pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
+        pActor->dirY = pActor->green = g_WorldMapCameraRot->vy << 12;
         do { } while (0);
-        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
+        angleZ = g_WorldMapCameraRot->vz;
         do { } while (0);
-        pScrollX = g_WorldMapScrollXWords;
+        pScrollX = &g_WorldMapScroll.vx;
         g_WorldMapCameraHeight = 0x120000;
         pActor->blue = angleZ << 12;
         pActor->dirZ = angleZ << 12;
-        g_WorldMapCameraTarget = 0x1700000;
-        g_WorldMapScrollTargetX = 0x1700000;
+        g_WorldMapCameraTarget.vx = 0x1700000;
+        g_WorldMapScrollTarget.vx = 0x1700000;
         pActor->x = 0x1700000;
         scroll = *pScrollX + 0x1700000;
-        *pScrollX = scroll - g_WorldMapPlayerPosition[0];
+        *pScrollX = scroll - g_WorldMapPlayerPosition.vx;
         break;
     case 3:
         pActor->state = 4;
         pActor->command = 0;
         pActor->redStep = 0x180000;
-        g_WorldMapCameraRot = -0x10;
+        g_WorldMapCameraRot->vx = -0x10;
         do { } while (0);
-        *(volatile s16 *)&g_WorldMapViewRotationY = 0xA50;
-        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
+        g_WorldMapCameraRot->vy = 0xA50;
+        g_WorldMapCameraRot->vz = 0;
         pActor->red = -0x10000;
         pActor->dirX = -0x10000;
         do { } while (0);
-        pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
-        pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
+        pActor->dirY = pActor->green = g_WorldMapCameraRot->vy << 12;
         do { } while (0);
-        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
+        angleZ = g_WorldMapCameraRot->vz;
         do { } while (0);
         g_WorldMapCameraHeight = 0x180000;
         pActor->blue = angleZ << 12;
         pActor->dirZ = angleZ << 12;
-        g_WorldMapCameraTarget = 0x1800000;
-        g_WorldMapScrollTargetX = 0x1800000;
+        g_WorldMapCameraTarget.vx = 0x1800000;
+        g_WorldMapScrollTarget.vx = 0x1800000;
         pActor->x = 0x1800000;
-        g_WorldMapCameraTargetZ = 0x1900000;
-        g_WorldMapScrollTargetZ = 0x1900000;
+        g_WorldMapCameraTarget.vz = 0x1900000;
+        g_WorldMapScrollTarget.vz = 0x1900000;
         pActor->z = 0x1900000;
-        g_WorldMapCameraTargetY = -0x80000;
-        g_WorldMapScrollTargetY = -0x80000;
+        g_WorldMapCameraTarget.vy = -0x80000;
+        g_WorldMapScrollTarget.vy = -0x80000;
         pActor->y = -0x80000;
         do { } while (0);
-        g_WorldMapScrollX += 0x100;
-        g_WorldMapScrollZ -= 0x100;
+        g_WorldMapScroll.vx += 0x100;
+        g_WorldMapScroll.vz -= 0x100;
         break;
     case 4:
         pActor->state = 5;
         pActor->command = 0;
         pActor->redStep = 0x260000;
-        g_WorldMapCameraRot = -0x100;
+        g_WorldMapCameraRot->vx = -0x100;
         do { } while (0);
-        *(volatile s16 *)&g_WorldMapViewRotationY = 0x670;
-        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
+        g_WorldMapCameraRot->vy = 0x670;
+        g_WorldMapCameraRot->vz = 0;
         pActor->red = -0x100000;
         pActor->dirX = -0x100000;
         do { } while (0);
-        pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
-        pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
+        pActor->dirY = pActor->green = g_WorldMapCameraRot->vy << 12;
         do { } while (0);
-        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
-        pScrollZ = g_WorldMapScrollZWords;
+        angleZ = g_WorldMapCameraRot->vz;
+        pScrollZ = &g_WorldMapScroll.vz;
         pActor->blue = angleZ << 12;
         pActor->dirZ = angleZ << 12;
         do { } while (0);
-        g_WorldMapCameraTargetY = -0x110000;
-        g_WorldMapScrollTargetY = -0x110000;
+        g_WorldMapCameraTarget.vy = -0x110000;
+        g_WorldMapScrollTarget.vy = -0x110000;
         pActor->y = -0x110000;
         do { } while (0);
-        g_WorldMapCameraTargetZ = 0x1A80000;
-        g_WorldMapScrollTargetZ = 0x1A80000;
+        g_WorldMapCameraTarget.vz = 0x1A80000;
+        g_WorldMapScrollTarget.vz = 0x1A80000;
         pActor->z = 0x1A80000;
         g_WorldMapCameraHeight = 0x260000;
         *pScrollZ += 0x180;
@@ -857,27 +660,26 @@ s32 func_80083A00(s32 arg0) {
         pActor->state = 6;
         pActor->command = 0;
         pActor->redStep = 0x620000;
-        g_WorldMapCameraRot = -0x80;
+        g_WorldMapCameraRot->vx = -0x80;
         do { } while (0);
-        *(volatile s16 *)&g_WorldMapViewRotationY = 0xA70;
-        *(volatile s16 *)&g_WorldMapViewRotationZ = 0;
+        g_WorldMapCameraRot->vy = 0xA70;
+        g_WorldMapCameraRot->vz = 0;
         pActor->red = -0x80000;
         pActor->dirX = -0x80000;
         do { } while (0);
-        pActor->green = ((s16)g_WorldMapViewRotationY) << 12;
-        pActor->dirY = ((s16)g_WorldMapViewRotationY) << 12;
+        pActor->dirY = pActor->green = g_WorldMapCameraRot->vy << 12;
         do { } while (0);
-        angleZ = *(s16 *)&g_WorldMapViewRotationZ;
-        pScrollZ = g_WorldMapScrollZWords;
+        angleZ = g_WorldMapCameraRot->vz;
+        pScrollZ = &g_WorldMapScroll.vz;
         pActor->blue = angleZ << 12;
         pActor->dirZ = angleZ << 12;
         do { } while (0);
-        g_WorldMapCameraTargetY = -0x120000;
-        g_WorldMapScrollTargetY = -0x120000;
+        g_WorldMapCameraTarget.vy = -0x120000;
+        g_WorldMapScrollTarget.vy = -0x120000;
         pActor->y = -0x120000;
         do { } while (0);
-        g_WorldMapCameraTargetZ = 0x1980000;
-        g_WorldMapScrollTargetZ = 0x1980000;
+        g_WorldMapCameraTarget.vz = 0x1980000;
+        g_WorldMapScrollTarget.vz = 0x1980000;
         pActor->z = 0x1980000;
         scroll = *pScrollZ;
         g_WorldMapCameraHeight = 0x620000;
@@ -886,7 +688,7 @@ s32 func_80083A00(s32 arg0) {
     }
     if (g_WorldMapRotationMatrixValid == 0) {
         WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight,
-                      (u16 *)&g_WorldMapCameraRot);
+                      (u16 *)g_WorldMapCameraRot);
     }
     switch (pActor->state) {
     case 0:
@@ -910,8 +712,8 @@ s32 func_80083A00(s32 arg0) {
     shake = rand() % (pActor->unk7C >> 12);
     shake -= pActor->unk7C >> 13;
     *(s16 *)(pScratch + 0xA2) = shake;
-    D_8009BD42Words[0] += shake;
-    D_8009BD4A += *(u16 *)(pScratch + 0xA2);
+    g_WorldMapPathFrame.eye.vy += shake;
+    g_WorldMapPathFrame.at.vy += *(u16 *)(pScratch + 0xA2);
     return 1;
 }
 #endif
@@ -1090,7 +892,7 @@ s32 func_80083A00(s32 arg0) {
 //
 // Re-measured (round 442), four more spellings, no new best - do not repeat:
 // - the body above re-measured: 67.51, 1380 bytes, 345 insns (retail 395).
-// - both view angles read through ((s16 *)&g_WorldMapCameraRot)[1]/[2] (the
+// - both view angles read through ((s16 *)g_WorldMapCameraRot)[1]/[2] (the
 //   store-to-load-fold escape that got func_8008390C to 96.15): 60.43, 1624
 //   bytes, 406 insns. It does defeat both folds, but cc1 then emits a second
 //   lh+sll for the second use of each angle, so it is 2 insns WORSE per arm.

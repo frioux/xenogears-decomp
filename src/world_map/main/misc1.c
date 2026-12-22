@@ -6,6 +6,7 @@
 #include "system/archive.h"
 #include "system/controller.h"
 #include "system/memory.h"
+#include "world_map/world_map.h"
 
 #define WORLD_MAP_TILE_GROUP_COUNT 16
 
@@ -87,9 +88,6 @@ extern s32 g_WorldMapReloadFileIndex;
 extern s32 g_WorldMapTexturePackFileIndex;
 extern s32 g_WorldMapPlayerRotation;
 extern void* g_WorldMapTexturePackData;
-extern s32 g_WorldMapPlayerPosition;
-extern s32 g_WorldMapPlayerPositionY;
-extern s32 g_WorldMapPlayerPositionZ;
 extern s32 g_WorldMapCompressedMapFileIndex;
 extern s32 g_WorldMapSedsBankFileIndex;
 extern StreamDataQueueEntry g_WorldMapStreamQueue;
@@ -138,7 +136,6 @@ extern s32 g_WorldMapPrimPacketIndex;
 extern s32 g_WorldMapLoopActive;
 extern WorldMapGfxEnv* g_WorldMapRenderContext;
 extern WorldMapGfxEnv g_WorldMapGfxEnvs[2];
-extern s32 g_WorldMapScrollTargetX;
 extern u8 g_FieldPlayerWalkmeshMaterial;
 extern u8 g_MenuDebugEnabled;
 extern u16 g_WorldMapPad1Held;
@@ -207,7 +204,6 @@ extern s32 g_WorldMapExitFlag;
 extern s32 D_8009BD0C;
 extern s32 D_8009C5A8;
 extern s32 g_WorldMapAreaIndex;
-extern u16 g_WorldMapViewRotationY;
 extern u16 g_WorldMapWaypointTileX[8];
 extern u16 g_WorldMapWaypointTileZ[8];
 extern u8 g_GfxSpritesUseBaseMatrix;
@@ -329,11 +325,11 @@ void func_80070CFC(void) {
         ChangeGameState(1);
         if (g_WorldMapExitFlag == 0) {
             if (g_WorldMapAreaRect->mode == 3) {
-                WorldMapFindAreaOfModeAtPosition(&g_WorldMapScrollTargetX, 3, g_GameState.fieldScriptMemory[0]);
+                WorldMapFindAreaOfModeAtPosition(&g_WorldMapScrollTarget, 3, g_GameState.fieldScriptMemory[0]);
             }
             pRect = g_WorldMapAreaRect;
             g_GameState.mapNum = pRect->kind;
-            g_GameState.entryAngle = g_WorldMapViewRotationY;
+            g_GameState.entryAngle = g_WorldMapCameraRot->vy;
             g_GameState.nextMapFlags = pRect->unkA;
         }
         g_GameState.fieldScriptMemory[2] = D_8009BD0C + 0x400;
@@ -417,7 +413,7 @@ void WorldMapMainLoop(void) {
             // L2+R2 leaves mode 4's map for the free-roaming map, but only from inside a
             // map whose player tile is a road end (half index 4 is the other kind)
             g_WorldMapL2R2PressEdge = 0;
-            if (WorldMapGetTileHalfIndex(&g_WorldMapScrollTargetX) != 4) {
+            if (WorldMapGetTileHalfIndex(&g_WorldMapScrollTarget) != 4) {
                 for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
                     g_GameState.savedGearRide[i] = g_GameState.gearRide[i];
                 }
@@ -454,7 +450,7 @@ void WorldMapMainLoop(void) {
             && g_WorldMapAreaId == WORLD_MAP_AREA_NONE
             && g_WorldMapMode4AreaId == g_WorldMapAreaId && g_WorldMapLoopActive != 0
             && g_WorldMapExpiredTimerCount != 0
-            && WorldMapPickWeightedTile(&g_WorldMapScrollTargetX, g_GameState.fieldScriptMemory[0]) == 1) {
+            && WorldMapPickWeightedTile(&g_WorldMapScrollTarget, g_GameState.fieldScriptMemory[0]) == 1) {
             // a mode 4 map's script ended: hand its party state and gear ride back to the
             // free-roaming map
             g_WorldMapLoopActive = 0;
@@ -515,10 +511,7 @@ int WorldMapModeInitNop(void) {
 }
 
 extern s32 g_WorldMapRotationMatrixValid;
-extern s32 g_WorldMapPathFrame;
 extern s16 g_WorldMapSlotUpdateFlags;
-extern s32 g_WorldMapScrollX;
-extern s32 g_WorldMapCameraTarget;
 extern s32 g_WorldMapGridAngle;
 
 extern void WorldMapBuildRotationMatrix(s32* p);
@@ -555,7 +548,7 @@ s32 WorldMapUpdateFrameWithSlotProjection(void) {
     WorldMapDrawGridTiles();
     func_800747DC();
     WorldMapDrawSpriteSets();
-    WorldMapUpdateSlotGridOrigin(&g_WorldMapScrollX);
+    WorldMapUpdateSlotGridOrigin(&g_WorldMapScroll);
     if (g_WorldMapSlotUpdateFlags != 0) {
         WorldMapBuildTileIdGrid(&g_WorldMapCameraTarget);
         WorldMapWaitForLoadSlotFree();
@@ -1361,10 +1354,10 @@ void WorldMapSetPositionFromState(void) {
     case 1:
     case 2:
         nPos = g_GameState.worldMapPosX << 12;
-        g_WorldMapPlayerPosition = nPos;
+        g_WorldMapPlayerPosition.vx = nPos;
         g_WorldMapPlayerRotation = g_GameState.worldMapPlayerRotation;
         nPos = g_GameState.worldMapPosZ << 12;
-        g_WorldMapPlayerPositionZ = nPos;
+        g_WorldMapPlayerPosition.vz = nPos;
         break;
     case 4:
     case 5:
@@ -1387,20 +1380,18 @@ void WorldMapSetPlayerPositionFromPoint(s32 arg0) {
         p = g_WorldMapPoints;
         while (*(s16*)&p->id != -1) {
             if ((s16)p->id == arg0) {
-                g_WorldMapPlayerPositionY = 0;
                 nPos = p->x << 12;
-                g_WorldMapPlayerPosition = nPos;
-                // the byte cast keeps gcc from hoisting this load above the two position
-                // stores; retail reads z after them (`lh v0,4(a2)` then a load-delay nop).
-                nPos = *(s16*)((u8*)p + offsetof(WorldMapPoint, z)) << 12;
-                g_WorldMapPlayerPositionZ = nPos;
+                g_WorldMapPlayerPosition.vy = 0;
+                g_WorldMapPlayerPosition.vx = nPos;
+                nPos = p->z << 12;
+                g_WorldMapPlayerPosition.vz = nPos;
                 return;
             }
             p++;
         }
-        g_WorldMapPlayerPosition = 0;
-        g_WorldMapPlayerPositionY = 0;
-        g_WorldMapPlayerPositionZ = 0;
+        g_WorldMapPlayerPosition.vx = 0;
+        g_WorldMapPlayerPosition.vy = 0;
+        g_WorldMapPlayerPosition.vz = 0;
     }
 }
 
@@ -1735,7 +1726,6 @@ void func_800736DC(void) {
 
 
 
-extern u16 g_WorldMapViewRotationY;
 extern MATRIX g_WorldMapViewMatrix;
 extern SVECTOR g_WorldMapQuadVertices[16];
 
@@ -1789,7 +1779,7 @@ void func_800737EC(void) {
     pScratch = (WorldMapProjectionScratch*)PSX_SCRATCH;
     *(u16*)0x1F800004 = 0;
     pScratch->viewRotation.vx = 0;
-    *(u16*)0x1F800002 = g_WorldMapViewRotationY;
+    *(u16*)0x1F800002 = g_WorldMapCameraRot->vy;
     RotMatrixYXZ(&pScratch->viewRotation, (MATRIX*)0x1F800028);
     *(s32*)0x1F800044 = 0;
     *(s32*)0x1F800040 = 0;
@@ -1864,9 +1854,10 @@ void WorldMapSetupMapPrims(void) {
 // Measured: u16/s16 locals = 93.69% at the exact 812 bytes, but combine folds uvFlip|0x3F00 into
 // `ori X,uv,0x3f80`; u16 temps for the stored value, declaration order and the scalar rotation
 // angle are all no better.
-// The array alias of the rotation angle makes cc1 hold its address in a register, as retail does.
-extern volatile u16 g_WorldMapViewRotationYWords[] __asm__("g_WorldMapViewRotationY");
 
+// PARKED at 96.20% (objdiff), 812 bytes vs retail 816.
+// The missing instruction is a re-read of the camera pitch. Lead (probe, not used): reading
+// g_WorldMapCameraRot[0].vy through *(volatile u16 *) gives 97.46% at 816 bytes.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80073B04);
 #else
@@ -1882,7 +1873,7 @@ void func_80073B04(void) {
     s32 uv;
     s32 uvFlip;
 
-    uv = (g_WorldMapViewRotationYWords[0] >> 2) & 0x7F;
+    uv = ((u16)g_WorldMapCameraRot[0].vy >> 2) & 0x7F;
     uvFlip = uv | 0x80;
     *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex].u0 =
         *(u16*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex + 2].u0 = uv;
@@ -1895,7 +1886,7 @@ void func_80073B04(void) {
     pScratch = (WorldMapProjectionScratch*)PSX_SCRATCH;
     *(u16*)0x1F800004 = 0;
     pScratch->viewRotation.vx = 0;
-    *(u16*)0x1F800002 = g_WorldMapViewRotationYWords[0];
+    *(u16*)0x1F800002 = g_WorldMapCameraRot->vy;
     RotMatrixYXZ(&pScratch->viewRotation, (MATRIX*)0x1F800038);
     *(s32*)0x1F800054 = 0;
     *(s32*)0x1F800050 = 0;
@@ -2082,10 +2073,10 @@ void func_800740B8(void) {
     pVertex = D_8009A340;
     pTri = &g_WorldMapOverlayTriPrims[g_WorldMapPrimPacketIndex * 4];
     // the scroll the camera follows is one x/y/z triple, so both ends come off one base
-    for (i = 0, pGteMatrix = (MATRIX*)0x1F8000F0, pTarget = &g_WorldMapScrollTargetX; i < 4; i++, pVertex += 3, pTri++) {
+    for (i = 0, pGteMatrix = (MATRIX*)0x1F8000F0, pTarget = &g_WorldMapScrollTarget; i < 4; i++, pVertex += 3, pTri++) {
         pScratch->rotation.vy = 0;
         pScratch->rotation.vx = 0;
-        pScratch->rotation.vz = g_WorldMapViewRotationY;
+        pScratch->rotation.vz = g_WorldMapCameraRot->vy;
         RotMatrix(&pScratch->rotation, pGteMatrix);
         pScratch->matrixTransX = (pTarget[0] >> 12) / 315 + 0x30;
         pScratch->matrixTransZ = g_WorldMapProjectionDistance;
