@@ -1025,14 +1025,8 @@ extern void SpriteSetTaskHandler(WorkListEntry* pTask, s32 handlerIndex);
 extern IVEC3 g_BattleAnimPositionGroupA;
 extern IVEC3 g_BattleAnimPositionGroupB;
 
-typedef struct {
-    u8 unk0[0x40];
-    u32 unk0x40_0 : 13;
-    u32 type : 4;
-} AnimTypeView;
-
 // PARK 90.19% (400 bytes / 100 insns; retail 420 / 105). The arm type is a bitfield
-// (AnimTypeView) stored through `newType`. Residual: retail copies the parameter to a2
+// (SpriteBitsView) stored through `newType`. Residual: retail copies the parameter to a2
 // at entry (`addu a2,a0`) and passes it to the four func_800BC158 calls with
 // `addu a0,a2`, while the two address computations and the case-7 call keep using a0;
 // ours leaves it in a0, so the arms have no copy and the mask/flags registers shift
@@ -1048,12 +1042,12 @@ void func_80024730(AnimTask* pAnimTask) {
     s32 animType;
     s32 newType;
 
-    animType = ((AnimTypeView*)pSpriteData)->type;
+    animType = ((SpriteBitsView*)pSpriteData)->animType;
     switch (animType) {
     case 12:
         pSpriteData->curSpriteFrame = 1;
-        newType = (((AnimTypeView*)pSpriteData)->type - 2) & 0xF;
-        ((AnimTypeView*)pSpriteData)->type = newType;
+        newType = (((SpriteBitsView*)pSpriteData)->animType - 2) & 0xF;
+        ((SpriteBitsView*)pSpriteData)->animType = newType;
         animType = newType;
         func_800BC158(pAnimTask);
         pSpriteData->position.x = g_BattleAnimPositionGroupA.x;
@@ -1069,8 +1063,8 @@ void func_80024730(AnimTask* pAnimTask) {
         break;
     case 13:
         pSpriteData->curSpriteFrame = 1;
-        newType = (((AnimTypeView*)pSpriteData)->type - 2) & 0xF;
-        ((AnimTypeView*)pSpriteData)->type = newType;
+        newType = (((SpriteBitsView*)pSpriteData)->animType - 2) & 0xF;
+        ((SpriteBitsView*)pSpriteData)->animType = newType;
         animType = newType;
         func_800BC158(pAnimTask);
         pSpriteData->position.x = g_BattleAnimPositionGroupA.x;
