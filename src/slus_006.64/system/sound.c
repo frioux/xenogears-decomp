@@ -3337,21 +3337,15 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 }
 
 // Per-element note step, run from the timer interrupt: reads the script of each element whose note
-// has ended, then sets up the next note's length, gate, slide and envelopes. PARKED 98.11%, 1436
-// bytes / 359 insns, retail's size; residual is a callee-saved register rotation and the block that
-// follows from it. The body MATCHES with two probes instead of the plain spellings here: (1)
-// `noteStarted = 0; continue;` in the stopped-element test (a dead store: the guard has to survive
-// the first jump pass so that the loop-exit blocks land before the chain loop; a meaningful `else`
-// form gets 99.19%, 1440 bytes), and (2) `bias` and `duration` read identically in both arms of the
-// `cmd < 0x80` if/else (retail has `lbu; sll; sra`, which combine folds to `lb` when the read is in
-// the same block). Tried without effect: do-while(0) around the block, switch, plain else, field
-// and local type changes. Unprototyped call from SoundTimerInterruptHandler: keep it that way, a
-// prototype with s16 count adds an andi there.
-// PARKED 98.60 (1440 bytes, retail 1436). Per-element note step, run from the timer interrupt.
-// Residual: callee-saved register rotation. A probe body matched (dead noteStarted = 0 before the
-// stopped-element continue; bias and duration read identically in both arms of the cmd < 0x80
-// if/else), so look for what those stand in for. Unprototyped call from SoundTimerInterruptHandler:
-// keep it so.
+// has ended, then sets up the next note's length, gate, slide and envelopes. Its call in
+// SoundTimerInterruptHandler is unprototyped: a prototype with s16 count adds an andi there.
+// PARKED: two leftovers. (1) After the script loop retail's stopped-element test is a bnez over a j
+// to the end of the outer loop, with the inner loops' exit blocks parked behind that j. A plain
+// continue is inverted by the first jump pass and loses the j; the else form here keeps it but also
+// keeps noteStarted = 0 (+1 insn, and that rotates s3/s4/s5). Any insn in the guard that flow
+// deletes gives retail's code (noteStarted = 0; continue; leaves only the next point), so look for
+// what stood there. (2) Retail stores active_flag before the lbu of durationBias, here after it;
+// the store has to follow the read in the source, or combine folds lbu/sll/sra to lb.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003C6E8);
 #else
@@ -3366,6 +3360,8 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElements, s16 count) {
     s32 note;
     u16 envelopeFlags;
     s32 ticks;
+    u8 bias;
+    u16 newFlags;
     s32 delta;
     s16 length;
     u16 gateTicks;
@@ -3468,16 +3464,17 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElements, s16 count) {
                         }
                     }
                     if (cmd < 0x80) {
-                        pElement->active_flag |= 0x1000;
+                        newFlags = pElement->active_flag | 0x1000;
                     } else {
-                        pElement->active_flag &= ~0x1000;
+                        newFlags = pElement->active_flag & ~0x1000;
                     }
-
-                    ticks = (s8)pElement->durationBias + pElement->fermataDuration;
+                    bias = pElement->durationBias;
+                    pElement->active_flag = newFlags;
+                    ticks = (s8)bias + pElement->fermataDuration;
                     length = ticks;
-                    if ((s16)ticks <= 0) {
+                    if (length <= 0) {
                         length = pElement->fermataDuration + ticks;
-                        pElement->durationBias += pElement->fermataDuration;
+                        pElement->durationBias = bias + pElement->fermataDuration;
                     }
 
                     if (pElement->active_flag & 0x600) {
