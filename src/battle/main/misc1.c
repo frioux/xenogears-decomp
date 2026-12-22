@@ -942,6 +942,10 @@ void BattleResetActorCommandSlots(void) {
     }
 }
 
+// 93.07% / 320 bytes vs retail 332. Residual: cc1 merges the entry read of g_BattleActorCountdownState with the identical read at the loop foot (3 insns: lui/addu/lbu). Lead (a probe, not source): an empty do-while(0) right after 'count = 0xB;' keeps the constant behind the load, the merge stops and the function matches byte for byte. Wanted: natural source that leaves an insn or a loop note between that read and the goto. Do-while(0) around the whole entry group or around the two-statement read does not do it.
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_800723E0);
+#else
 void func_800723E0(void) {
     u8 *pCurrent;
     s32 targetSlot;
@@ -963,10 +967,6 @@ void func_800723E0(void) {
             ready = 1;
             state = g_BattleActorCountdownState[targetSlot = D_800D2DD8[i]];
             count = 0xB;
-            // Probe: the loop note keeps the constant behind the load, which
-            // stops jump.c merging this test with the one at the loop's foot.
-            do {
-            } while (0);
             goto test;
             for (;;) {
                 i++;
@@ -992,6 +992,7 @@ void func_800723E0(void) {
         BattleResetActorCommandSlots();
     }
 }
+#endif
 
 
 
