@@ -2,6 +2,7 @@
 #include "psyq/libgte.h"
 #include "psyq/inline_c.h"
 #include "battle/actor.h"
+#include "battle/state.h"
 #include "system/math.h"
 #include "battle/combat.h"
 #include "battle/model.h"
@@ -27,7 +28,6 @@ extern SVECTOR g_BattleCameraLookAt;
 extern u8 g_BattleCurrentActorSlot;
 extern BattleBlock *g_BattleCameraTweens[];
 extern s32 g_BattlePrimCursor;
-extern u8 g_BattleActorCommandIds[];
 extern void *g_BattleStageData;
 
 extern u_int HeapFree(void* pMem);
@@ -78,16 +78,6 @@ struct BattleModelNode {
     /* 0x78 */ BattleBlock *pScaleTween;
 }; // Size: 0x7C
 
-// One 0x1C-byte row of the per-slot position table at g_BattleSlotPositions: x at +0, z at
-// +2 and the height y at +4 (misc12.c reads the first two of a row as a 2D pair).
-typedef struct {
-    /* 0x0 */ u16 x;
-    /* 0x2 */ u16 z;
-    /* 0x4 */ u16 y;
-    /* 0x6 */ u8 unk6[0x16];
-} BattleSlotPosition; // Size: 0x1C
-
-extern BattleSlotPosition g_BattleSlotPositions[];
 
 // Current frame published to the rest of the battle code.
 typedef struct {
@@ -594,9 +584,9 @@ void BattleStepCameraTweens(s32 pPool, s32 frames, s32 unused, s32 quadIndex) {
                     y = (u16)pSprite->pos[1] - (u16)pBlock->targetY;
                     z = (u16)pSprite->pos[2];
                 } else {
-                    x = g_BattleSlotPositions[pBlock->targetX].x;
-                    y = g_BattleSlotPositions[pBlock->targetX].y - (u16)pBlock->targetY;
-                    z = g_BattleSlotPositions[pBlock->targetX].z;
+                    x = g_BattleStateWork.slots[pBlock->targetX].x;
+                    y = g_BattleStateWork.slots[pBlock->targetX].y - (u16)pBlock->targetY;
+                    z = g_BattleStateWork.slots[pBlock->targetX].z;
                 }
                 if (pTween->targetZ >= 0) {
                     pTarget = g_BattleActors[pTween->targetZ];
@@ -606,9 +596,9 @@ void BattleStepCameraTweens(s32 pPool, s32 frames, s32 unused, s32 quadIndex) {
                         y = ((s16)y + pTargetSprite->pos[1] - pTween->targetY) / 2;
                         z = ((s16)z + pTargetSprite->pos[2]) / 2;
                     } else {
-                        x = ((s16)x + g_BattleSlotPositions[pTween->targetZ].x) / 2;
-                        y = ((s16)y + g_BattleSlotPositions[pTween->targetZ].y - pTween->targetY) / 2;
-                        z = ((s16)z + g_BattleSlotPositions[pTween->targetZ].z) / 2;
+                        x = ((s16)x + g_BattleStateWork.slots[pTween->targetZ].x) / 2;
+                        y = ((s16)y + g_BattleStateWork.slots[pTween->targetZ].y - pTween->targetY) / 2;
+                        z = ((s16)z + g_BattleStateWork.slots[pTween->targetZ].z) / 2;
                     }
                 }
             } else {
@@ -887,8 +877,7 @@ void BattlePushActorOutOfCircle(s32 index, s32 x, s32 z, s32 dist) {
 s32 BattleIsActorResultAllowed(s32 slot, s32 mask) {
     s32 result = 0;
     s32 matched;
-    u8 *pKinds = &g_BattleActorCommandIds[(g_BattleCommandRowIndex - 1) * 0x48];
-    u8 kind = pKinds[slot];
+    u8 kind = g_BattleStateWork.commands[g_BattleCommandRowIndex - 1].kinds[slot];
 
     if (kind < 6) {
         switch (kind) {

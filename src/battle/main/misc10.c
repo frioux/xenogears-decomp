@@ -1,5 +1,6 @@
 #include "common.h"
 #include "battle/actor.h"
+#include "battle/state.h"
 #include "main/game.h"
 #include "battle/menu.h"
 #include "battle/script.h"
@@ -18,7 +19,6 @@ typedef struct {
     /* 0x1 */ u8 unk1[3];
 } BattleStatusEntry; // Size: 0x4
 
-extern u8 g_BattleSlotRecordFlags[];
 extern u8 *g_BattleDisplayState;
 extern BattleStatusEntry g_BattleAreaOccupancy[];
 extern BattleSlotRegs g_BattleSlotRegs[];
@@ -135,7 +135,7 @@ s32 BattleOtherSlotsAllFlag80(void) {
 
     for (; i < BATTLE_OTHER_SLOT_COUNT; i++) {
         if ((g_BattleLivingSlotMask >> 5) != 0) {
-            if ((g_BattleSlotRecordFlags[flagOffset] & 0x80) == 0) {
+            if ((((BattleSlotPlace *)((u8 *)g_BattleStateWork.slots + flagOffset))->flags & 0x80) == 0) {
                 result = 0;
                 break;
             }
@@ -148,7 +148,7 @@ s32 BattleOtherSlotsAllFlag80(void) {
 s32 BattleActorSlotHasFlag80(u8 actorIndex) {
     s32 slot = actorIndex + MAX_PARTY_MEMBERS;
 
-    return g_BattleSlotRecordFlags[slot * BATTLE_ACTOR_SLOT_STRIDE] >> 7;
+    return g_BattleStateWork.slots[slot].flags >> 7;
 }
 // The per-opcode handlers BattleExecScriptOpcode dispatches to. They live in misc4..misc9.c
 // and in the still-unmatched stubs of this overlay; the grid-write ones take the

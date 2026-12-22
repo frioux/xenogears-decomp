@@ -728,9 +728,9 @@ void BattleCommitQueuedCommand(u8 actorSlotId, u8 argIndex) {
     u16 param;
 
     param = (g_BattleCommandArgValues[argIndex].valueHi << 8) | g_BattleCommandArgValues[argIndex].valueLo;
-    g_BattleCommandRecords[g_BattleCommandQueue->count].actorSlot = actorSlotId;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlotId;
     pQueue = g_BattleCommandQueue;
-    g_BattleCommandRecords[pQueue->count].param = param;
+    g_BattleStateWork.commands[pQueue->count].param = param;
     pQueue->count++;
 }
 // A slot is only taken while g_BattleTextSlotCount is below this, the number of
@@ -748,19 +748,19 @@ void BattleQueueCommandFA(u8 argIndex, u8 actorSlotId) {
                                     g_BattleTextSlotCount & 1);
         BattleLoadImageAndSync(&g_BattleTextSlotRects[g_BattleTextSlotCount].rect,
                                g_BattleTextSlotRects[g_BattleTextSlotCount].pBuf);
-        g_BattleCommandRecords[g_BattleCommandQueue->count].actorSlot = actorSlotId;
-        g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0xFA;
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlotId;
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xFA;
         pQueue = g_BattleCommandQueue;
-        g_BattleCommandRecords[pQueue->count].param = g_BattleTextSlotCount++;
+        g_BattleStateWork.commands[pQueue->count].param = g_BattleTextSlotCount++;
         pQueue->count++;
     }
 }
 void BattleQueueCommandF7(u8 param, u8 actorSlotId) {
     BattleCommandQueue *pQueue;
 
-    g_BattleCommandRecords[g_BattleCommandQueue->count].actorSlot = actorSlotId;
-    g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0xF7;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlotId;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xF7;
     pQueue = g_BattleCommandQueue;
-    g_BattleCommandRecords[pQueue->count].param = param;
+    g_BattleStateWork.commands[pQueue->count].param = param;
     pQueue->count++;
 }

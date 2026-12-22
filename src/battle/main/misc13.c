@@ -20,7 +20,7 @@
 // index through it (queued commands are 0xF4-0xFD, see battle/main/misc4.c).
 #define BATTLE_COMMAND_NONE 0xFF
 // Command id that goes with a slot's action: BattleAdvanceCommandStep writes it into
-// g_BattleCommandSlotIds beside the slot mask (battle/main/misc15.c names the same byte).
+// the command record beside the slot mask.
 #define BATTLE_COMMAND_ID_MARK_SLOTS_DONE 0xF3
 // Bit of a slot entry's blockFlags that marks the slot's
 // command as already queued; BattleAdvanceCommandStep only records its command when set.
@@ -29,8 +29,6 @@
 // one per key a queued command can match, the found-row ladder below counting down
 // from the last of them.
 #define BATTLE_COMMAND_SLOT_COUNT 13
-// The rows of the 0x48-byte command record table BattleResetCommandRecords clears.
-#define BATTLE_COMMAND_RECORD_COUNT 32
 // Bytes of one command column's row text buffer: the size BattleAllocTextBuffer is asked for
 // each of the three g_BattleSlotTextBuffers.
 #define BATTLE_COMMAND_TEXT_BUFFER_SIZE 30
@@ -62,8 +60,6 @@ extern void BattleRunItemAction(); // called without a prototype
 // Some declarations here name an object by this unit's own view type, where the definition has another.
 extern s32 BattleComputePeriodicLosses(u8, s32 *);
 extern s32 BattleDrawAttackNameRow(u8, s32, s32, u8, u32 **, u8);
-extern u8 g_BattleActorCommandIds[];
-extern u16 g_BattleCommandRows[];
 extern u8 *g_BattleGraphicsWork;
 extern s32 g_BattlePrimStartIndex[];
 extern u8 *g_BattleSpriteColumnWork;
@@ -269,8 +265,8 @@ void BattleApplyPeriodicLosses(u8 slot) {
             if (amounts[i] != 0) {
                 g_BattleCommandQueue->count = 0;
                 BattleClearQueuedCommandAmounts();
-                g_BattleActorCommandIds[slot] = i + 8;
-                g_BattleCommandRows[slot] = amounts[i];
+                g_BattleStateWork.commands[0].kinds[slot] = i + 8;
+                g_BattleStateWork.commands[0].amounts[slot] = amounts[i];
                 BattleApplyQueuedCommandAmounts(g_BattleCommandQueue->count);
             }
         }
@@ -893,9 +889,9 @@ void BattleResetCommandRecords(s32 actorSlot, s32 targetSlot) {
     s32 i;
 
     for (i = 0; i < BATTLE_COMMAND_RECORD_COUNT; i++) {
-        g_BattleCommandRecords[i].command = BATTLE_COMMAND_NONE;
-        g_BattleCommandRecords[i].actorSlot = actorSlot;
-        g_BattleCommandRecords[i].slotMask = BattleSlotBitMask(targetSlot);
+        g_BattleStateWork.commands[i].command = BATTLE_COMMAND_NONE;
+        g_BattleStateWork.commands[i].actorSlot = actorSlot;
+        g_BattleStateWork.commands[i].slotMask = BattleSlotBitMask(targetSlot);
     }
 }
 
@@ -950,18 +946,18 @@ s32 BattleAdvanceCommandStep(u8 actorSlot, u8 buttonIndex) {
     }
     slot = actorSlot;
     if (g_BattleWorkBlock.slots[g_BattleCommandQueue->slots[slot].targetSlot].blockFlags & BATTLE_COMMAND_ROW_FLAG_QUEUED) {
-        g_BattleCommandCodes[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = actorSlot;
-        g_BattleCommandSlotIds[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = BATTLE_COMMAND_ID_MARK_SLOTS_DONE;
-        g_BattleCommandRecords[g_BattleCommandQueue->count].param =
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlot;
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].command = BATTLE_COMMAND_ID_MARK_SLOTS_DONE;
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].param =
             BattleSlotBitMask(g_BattleCommandQueue->slots[slot].targetSlot);
         g_BattleCommandQueue->count = g_BattleCommandQueue->count + 1;
     }
     BattleBeginActorAction(slot, (u16)BattleSlotBitMask(g_BattleCommandQueue->slots[slot].targetSlot),
                            g_BattleCommandQueue->actionRowPlus1 - 1);
     count = g_BattleCommandQueue->count;
-    g_BattleCommandCodes[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = actorSlot;
-    g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleWorkBlock.activeSlotMask;
-    g_BattleCommandSlotIds[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = *(u8 *)&g_BattleWorkBlock.actionParam;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlot;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].slotMask = g_BattleWorkBlock.activeSlotMask;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = *(u8 *)&g_BattleWorkBlock.actionParam;
     g_BattleCommandQueue->count = g_BattleCommandQueue->count + 1;
     BattleSetSlotRegistersFromActor(slot, g_BattleCommandQueue->slots[slot].targetSlot);
     if (g_BattleCommandQueue->slots[slot].targetSlot >= BATTLE_CHAR_SLOT_COUNT) {
@@ -1046,8 +1042,8 @@ void BattleLeaveSlotArea(u8 slot) {
     if (g_BattleSlotMenuStatus[slot].inGear != 0) {
         sel |= 0x10;
     }
-    g_BattleCharSlots[g_BattleSlotRecords[slot].area + sel].users--;
-    g_BattleCharSlots[g_BattleSlotRecords[slot].area + sel].spots &= BattleSlotBitMaskInverted(g_BattleSlotRecords[slot].spot);
+    g_BattleCharSlots[g_BattleStateWork.slots[slot].area + sel].users--;
+    g_BattleCharSlots[g_BattleStateWork.slots[slot].area + sel].spots &= BattleSlotBitMaskInverted(g_BattleStateWork.slots[slot].spot);
 }
 
 /* The body below reproduces retail's TRAMPOLINE, which plain spellings miss: the
@@ -1064,7 +1060,7 @@ void BattleClaimPartyGearArea(u8 slot) {
     u8 sel;
     s32 i;
 
-    rec = g_BattleSlotRecords[slot].area;
+    rec = g_BattleStateWork.slots[slot].area;
     if (g_BattleCharSlots[rec + 0x10].users == 0) {
         sel = rec;
     } else {
@@ -1075,16 +1071,16 @@ void BattleClaimPartyGearArea(u8 slot) {
             }
         }
     }
-    g_BattleSlotRecords[slot].area = sel;
-    g_BattleSlotRecords[slot].spot = 0;
-    g_BattleCharSlots[g_BattleSlotRecords[slot].area + 0x10].spots = 1;
-    g_BattleCharSlots[g_BattleSlotRecords[slot].area + 0x10].users = 1;
-    g_BattleSlotRecords[slot].x = g_BattleSlotLayout->home[g_BattleSlotRecords[slot].area].x;
-    g_BattleSlotRecords[slot].z = g_BattleSlotLayout->home[g_BattleSlotRecords[slot].area].z;
+    g_BattleStateWork.slots[slot].area = sel;
+    g_BattleStateWork.slots[slot].spot = 0;
+    g_BattleCharSlots[g_BattleStateWork.slots[slot].area + 0x10].spots = 1;
+    g_BattleCharSlots[g_BattleStateWork.slots[slot].area + 0x10].users = 1;
+    g_BattleStateWork.slots[slot].x = g_BattleSlotLayout->home[g_BattleStateWork.slots[slot].area].x;
+    g_BattleStateWork.slots[slot].z = g_BattleSlotLayout->home[g_BattleStateWork.slots[slot].area].z;
 }
 
 u8 BattleIsEnemyGearInSlotArea(u8 slot) {
-    return g_BattleAreaOccupancy[(((u8 *)g_BattleSlotRecords)[slot * BATTLE_ACTOR_SLOT_STRIDE] + 0x18) << 2];
+    return g_BattleAreaOccupancy[(g_BattleStateWork.slots[slot].area + 0x18) << 2];
 }
 // Draws the two sprite-column halves of the slot display: two package draws per half
 // followed by the blend pass over the prims each one appended.

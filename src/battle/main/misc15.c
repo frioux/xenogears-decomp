@@ -51,7 +51,6 @@ typedef struct {
 extern u8 g_BattleNumberDigits[];
 extern BattleDisplayState *g_BattleDisplayState;
 extern int ArchiveDataSync(void);
-extern u16 g_BattleCommandSlotMasks[];
 // The per-slot character id table the main exe holds (one byte per actor slot), which indexes
 // g_GameState's condition rows: the work block's characterIds is a second copy.
 extern u8 g_ComboMenuSlotCharacterIds[];
@@ -131,9 +130,9 @@ void BattleQueueCommandF3WithSlotMask(u16 slotMask, u8 actorSlot) {
     if (mask == 0) {
         return;
     }
-    g_BattleCommandCodes[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = actorSlot;
-    g_BattleCommandSlotIds[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = 0xF3;
-    g_BattleCommandSlotMasks[g_BattleCommandQueue->count * 36] = mask;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlot;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xF3;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].param = mask;
     g_BattleCommandQueue->count = g_BattleCommandQueue->count + 1;
 }
 
@@ -150,7 +149,7 @@ void BattleQueueOneActorCommand(u8 actorSlot) {
     g_BattleSoundEnabled = 0;
     BattleSetHighlightedSlots(0);
     for (i = 0; i < BATTLE_COMMAND_RECORD_COUNT; i++) {
-        g_BattleCommandRecords[i].command = 0xFF;
+        g_BattleStateWork.commands[i].command = 0xFF;
     }
     if (g_BattleSlotMenuStatus[actorSlot].inGear == 0) {
         g_BattleCommandQueue->actionRowPlus1 = g_BattleCommandQueue->commandId + 0x17;
@@ -177,9 +176,9 @@ void BattleQueueOneActorCommand(u8 actorSlot) {
     mask = BattleSlotBitMask(actorSlot);
     BattleFocusCameraOnSlots(g_BattleWorkBlock.activeSlotMask | mask);
     BattleStartActorAction(1, actorSlot, g_BattleCommandQueue->slots[actorSlot].targetSlot, BattleFindLowestCountdownOtherSlot(actorSlot));
-    g_BattleCommandSlotIds[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = g_BattleWorkBlock.actionParam;
-    g_BattleCommandCodes[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = actorSlot;
-    g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleWorkBlock.activeSlotMask;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = g_BattleWorkBlock.actionParam;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlot;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].slotMask = g_BattleWorkBlock.activeSlotMask;
     for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (BattleMaskHasSlotBit(g_BattleWorkBlock.activeSlotMask, i) != 0) {
             BattleSetSlotRegistersFromActor(actorSlot, i);
@@ -408,7 +407,7 @@ void BattleActivateSelectedCommand(u8 actorSlot) {
     g_BattleSoundEnabled = 0;
     BattleSetHighlightedSlots(0);
     for (i = 0; i < BATTLE_COMMAND_RECORD_COUNT; i++) {
-        g_BattleCommandRecords[i].command = BATTLE_COMMAND_NONE;
+        g_BattleStateWork.commands[i].command = BATTLE_COMMAND_NONE;
     }
     BattleStartActorAction(1, actorSlot, g_BattleCommandQueue->slots[actorSlot].targetSlot, BattleFindLowestCountdownOtherSlot(actorSlot));
     targetMode = g_BattleWorkBlock.items[g_BattleCommandQueue->commandId].targetFlags & BATTLE_COMMAND_TARGET_MODE_MASK;
@@ -430,10 +429,10 @@ void BattleActivateSelectedCommand(u8 actorSlot) {
     g_BattleRestorePilotStats = 1;
     BattleResolveQueuedCommand(g_BattleCommandQueue->count);
     g_BattleRestorePilotStats = 0;
-    g_BattleCommandSlotIds[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = 0xF5;
-    g_BattleCommandSlotMasks[g_BattleCommandQueue->count * 36] = g_BattleWorkBlock.actionParam;
-    g_BattleCommandCodes[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = actorSlot;
-    g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleWorkBlock.activeSlotMask;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xF5;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].param = g_BattleWorkBlock.actionParam;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlot;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].slotMask = g_BattleWorkBlock.activeSlotMask;
     for (i = MAX_PARTY_MEMBERS; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (BattleMaskHasSlotBit(g_BattleWorkBlock.activeSlotMask, i) != 0) {
             BattleSetSlotRegistersFromActor(actorSlot, i);
@@ -680,7 +679,6 @@ void BattleSetPrimFlagsTwoSlotsMode3(u8 actorSlot) {
 u8 BattleRunQueuedSlotCommands(u8 actorSlot) {
     s32 result;
     s32 i;
-    s32 off;
 
     result = 1;
     if ((BattleRunComboMenu(actorSlot) & 0xFF) != 0) {
@@ -699,9 +697,9 @@ u8 BattleRunQueuedSlotCommands(u8 actorSlot) {
         g_BattleQueuedCommandsRunning = result;
         BattleBeginSlotApproach(actorSlot);
         if ((g_BattleWorkBlock.slots[g_BattleCommandQueue->slots[actorSlot].targetSlot].blockFlags & BATTLE_COMMAND_ROW_FLAG_QUEUED) != 0) {
-            g_BattleCommandCodes[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = actorSlot;
-            g_BattleCommandSlotIds[g_BattleCommandQueue->count * sizeof(BattleCommandRecord)] = BATTLE_COMMAND_ID_MARK_SLOTS_DONE;
-            g_BattleCommandSlotMasks[g_BattleCommandQueue->count * 36] = BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot);
+            g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlot;
+            g_BattleStateWork.commands[g_BattleCommandQueue->count].command = BATTLE_COMMAND_ID_MARK_SLOTS_DONE;
+            g_BattleStateWork.commands[g_BattleCommandQueue->count].param = BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot);
             g_BattleCommandQueue->count = g_BattleCommandQueue->count + 1;
         }
         for (i = 0; i < BATTLE_COMBO_STEP_MAX; i++) {
@@ -709,13 +707,9 @@ u8 BattleRunQueuedSlotCommands(u8 actorSlot) {
                 g_BattleCommandQueue->actionRowPlus1 = g_BattleCommandQueue->queuedActionIds[i] + 8;
                 BattleBeginActorAction(actorSlot, BattleSlotBitMask(g_BattleCommandQueue->slots[actorSlot].targetSlot), g_BattleCommandQueue->actionRowPlus1 - 1);
                 BattleResolveQueuedCommand(g_BattleCommandQueue->count);
-                // The queue count is re-read for each of the two records: the store between
-                // them can alias the queue, so the second index is not the first one's value.
-                off = g_BattleCommandQueue->count * sizeof(BattleCommandRecord);
-                g_BattleCommandSlotIds[off] = g_BattleCommandQueue->actionRowPlus1 - 1;
-                off = g_BattleCommandQueue->count * sizeof(BattleCommandRecord);
-                g_BattleCommandCodes[off] = actorSlot;
-                g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleWorkBlock.activeSlotMask;
+                g_BattleStateWork.commands[g_BattleCommandQueue->count].command = g_BattleCommandQueue->actionRowPlus1 - 1;
+                g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlot;
+                g_BattleStateWork.commands[g_BattleCommandQueue->count].slotMask = g_BattleWorkBlock.activeSlotMask;
                 g_BattleCommandQueue->count = g_BattleCommandQueue->count + 1;
             }
         }

@@ -15,8 +15,6 @@
 // The non-party actor slots: slot numbers MAX_PARTY_MEMBERS through BATTLE_ACTOR_SLOT_COUNT - 1,
 // which are the ones the slot register file is indexed from 0 for.
 #define BATTLE_OTHER_SLOT_COUNT (BATTLE_ACTOR_SLOT_COUNT - MAX_PARTY_MEMBERS)
-// The rows of the 0x48-byte command record table, all of which the clear loops below reset.
-#define BATTLE_COMMAND_RECORD_COUNT 32
 
 // One 8-byte battle command argument record, indexed by actor. Entry 0 sits at
 // g_BattleCommandArgs, the same address this unit clears as a 0x100-byte scratch buffer.
@@ -57,9 +55,9 @@ extern void BattleQueueCommandFB(u8 actorSlot, u8 argIndex, u8 targetSlot);
 
 void BattleQueueCommandF8(u8 actorSlot) {
     if (g_BattleTextSlotCount != 0) {
-        g_BattleCommandRecords[g_BattleCommandQueue->count].actorSlot = actorSlot;
-        g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0xF8;
-        g_BattleCommandRecords[g_BattleCommandQueue->count].param = g_BattleTextSlotCount - 1;
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlot;
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xF8;
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].param = g_BattleTextSlotCount - 1;
         g_BattleCommandQueue->count = g_BattleCommandQueue->count + 1;
     }
 }
@@ -70,16 +68,8 @@ void BattleQueueArgMessage(u8 argIndex, u8 actorSlot) {
         BattleQueueCommandF8(actorSlot);
     }
 }
-// 99.42%, 412 bytes and 103 instructions: retail's byte count and instruction count exactly. The whole
-// body is retail's; the remaining diff is reloc spelling only (this C names g_BattleCommandArgs + 1 and
-// g_BattleCommandRecords + 0x31 where the original object names D_800D2E5D and g_BattleCommandSlotIds, the
-// same addresses), so objdiff cannot read 100.00 for it - judge it with check_bin.sh.
-// What the loop needs, measured: ONE strength-reduced byte offset (a0) shared by both tables, and a TYPED
-// store, which is what lets gcc hoist the loop-invariant g_BattleCommandQueue load into the latch (the
-// move a2,v1 copy retail has). A raw *(u16 *)((u8 *)g_BattleCommandRecords + i) store blocks that hoist
-// and reloads the pointer every iteration (93.20 / 416), and g_BattleCommandSlotIds[n * 0x48] pairing with
-// a record-index walk makes gcc hoist the table BASE into s0 instead (95.38 / 412, frame 0x28 -> 0x30).
-// A pQueue local collapses the copy away (98.16 / 408, one instruction short, cannot link).
+// The loop relies on both the test and the store being typed: gcc then hoists the queue pointer load
+// out of it, where a store through a cast u16 pointer reloads it every iteration.
 void BattleBeginActionAndPatchQueueMask(u8 actorSlot, u8 argIndex, u8 targetSlot) {
     s32 n;
 
@@ -87,13 +77,13 @@ void BattleBeginActionAndPatchQueueMask(u8 actorSlot, u8 argIndex, u8 targetSlot
     g_BattleCommandQueue->actionRowPlus1 = g_BattleCommandArgs[argIndex].index + 1;
     BattleBeginActorAction(actorSlot, g_BattleCommandArgs[argIndex].slotMask, g_BattleCommandArgs[argIndex].actionParam);
     BattleResolveQueuedCommand(g_BattleCommandQueue->count);
-    g_BattleCommandSlotIds[g_BattleCommandQueue->count * 72] = g_BattleCommandArgs[argIndex].actionParam;
-    g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleWorkBlock.activeSlotMask;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = g_BattleCommandArgs[argIndex].actionParam;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].slotMask = g_BattleWorkBlock.activeSlotMask;
     BattleCommitQueuedCommand(actorSlot, argIndex);
     if (g_BattleCommandArgs[argIndex].slotMask != g_BattleWorkBlock.activeSlotMask) {
         for (n = 0; n < g_BattleCommandQueue->count; n++) {
-            if (g_BattleCommandRecords[n].command == 0xFD) {
-                g_BattleCommandRecords[n].slotMask = g_BattleWorkBlock.activeSlotMask;
+            if (g_BattleStateWork.commands[n].command == 0xFD) {
+                g_BattleStateWork.commands[n].slotMask = g_BattleWorkBlock.activeSlotMask;
                 break;
             }
         }
@@ -101,9 +91,9 @@ void BattleBeginActionAndPatchQueueMask(u8 actorSlot, u8 argIndex, u8 targetSlot
 }
 
 void BattleQueueCommandFD(u8 actorSlot, u8 argIndex, u8 targetSlot) {
-    g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0xFD;
-    g_BattleCommandRecords[g_BattleCommandQueue->count].param = 0;
-    g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleCommandArgs[argIndex].slotMask;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xFD;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].param = 0;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].slotMask = g_BattleCommandArgs[argIndex].slotMask;
     BattleBuildPathToSlotArea(actorSlot, targetSlot);
     if (g_BattleCommandArgs[argIndex].value != 1) {
         if (g_BattleSlotMenuStatus[actorSlot].inGear == 0) {
@@ -116,11 +106,11 @@ void BattleQueueCommandFD(u8 actorSlot, u8 argIndex, u8 targetSlot) {
     BattleCommitQueuedCommand(actorSlot, argIndex);
 }
 void BattleQueueCommandFC(u8 actorSlot, u8 argIndex, u8 targetSlot) {
-    g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0xFC;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xFC;
     BattleCommitQueuedCommand(actorSlot, argIndex);
 }
 void BattleQueueCommandFromRecordByte(u8 actorSlot, u8 argIndex, u8 targetSlot) {
-    g_BattleCommandRecords[g_BattleCommandQueue->count].command = g_BattleCommandArgs[argIndex].value;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = g_BattleCommandArgs[argIndex].value;
     BattleCommitQueuedCommand(actorSlot, argIndex);
 }
 
@@ -129,7 +119,7 @@ void BattleSetPendingActorMask(u8 actorSlot, u8 argIndex, u8 targetSlot) {
 }
 
 void BattleQueueCommandF9(u8 actorSlot, u8 argIndex, u8 targetSlot) {
-    g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0xF9;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xF9;
     BattleCommitQueuedCommand(actorSlot, argIndex);
     g_BattleActorCountdownState[actorSlot] = 0xFF;
     g_BattleSlotScriptFlags[actorSlot - MAX_PARTY_MEMBERS].removed = 1;
@@ -160,9 +150,9 @@ void BattleQueueCommandFB(u8 actorSlot, u8 argIndex, u8 targetSlot) {
     g_BattleSlotScriptFlags[actorSlot - MAX_PARTY_MEMBERS].hasScanScript = g_BattleSlotScriptFlags[slot - MAX_PARTY_MEMBERS].hasScanScript;
     g_BattleSlotScriptFlags[actorSlot - MAX_PARTY_MEMBERS].hasRunScript = g_BattleSlotScriptFlags[slot - MAX_PARTY_MEMBERS].hasRunScript;
     memmove(&g_BattleWorkBlock.slots[actorSlot], &g_BattleWorkBlock.slots[slot], sizeof(BattleTableEntry));
-    g_BattleCommandRecords[g_BattleCommandQueue->count].param = slot;
-    g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0xFB;
-    g_BattleCommandRecords[g_BattleCommandQueue->count].actorSlot = actorSlot;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].param = slot;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xFB;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlot;
     g_BattleCommandQueue->count = g_BattleCommandQueue->count + 1;
 }
 void BattleApplyCommandByteVar(u8 actorSlot, u8 argIndex, u8 targetSlot) {
@@ -187,12 +177,12 @@ void BattleAddCommandWordVar(u8 actorSlot, u8 argIndex, u8 targetSlot) {
 }
 void BattleQueueCommandF4(u8 actorSlot, u8 argIndex, u8 targetSlot) {
     BattleQueueArgMessage(argIndex, actorSlot);
-    g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0xF4;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xF4;
     BattleCommitQueuedCommand(actorSlot, argIndex);
 }
 void BattleQueueCommandF6(u8 actorSlot, u8 argIndex, u8 targetSlot) {
-    g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0xF6;
-    g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask = g_BattleCommandArgs[argIndex].slotMask;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xF6;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].slotMask = g_BattleCommandArgs[argIndex].slotMask;
     BattleCommitQueuedCommand(actorSlot, argIndex);
 }
 void BattlePrintLanguageErrorLoop(u8 actorSlot, u8 argIndex) {
@@ -201,7 +191,7 @@ void BattlePrintLanguageErrorLoop(u8 actorSlot, u8 argIndex) {
     s32 k;
 
     for (i = 0; i < BATTLE_COMMAND_RECORD_COUNT; i++) {
-        g_BattleCommandRecords[i].command = BATTLE_COMMAND_NONE;
+        g_BattleStateWork.commands[i].command = BATTLE_COMMAND_NONE;
     }
     j = 0;
     i = 0;
@@ -306,19 +296,19 @@ void BattleDispatchCommandRecords(u8 actorSlot) {
 }
 void BattleQueueCommand1BAndFE(u8 actorSlot) {
     if (g_BattleSlotMenuStatus[actorSlot].inGear != 0) {
-        g_BattleCommandRecords[g_BattleCommandQueue->count].actorSlot = actorSlot;
-        g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0x1B;
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlot;
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0x1B;
         g_BattleCommandQueue->count = g_BattleCommandQueue->count + 1;
     }
-    g_BattleCommandRecords[g_BattleCommandQueue->count].actorSlot = actorSlot;
-    g_BattleCommandRecords[g_BattleCommandQueue->count].command = 0xFE;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlot;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xFE;
     g_BattleSoundEnabled = 0;
 }
 void BattleRunActorCommands(u8 actorSlot) {
     g_BattleCommandQueue->count = 0;
     BattleClearSlotTotals();
     BattleClearQueuedCommandAmounts();
-    g_BattleCommandRecords[g_BattleCommandQueue->count].actorSlot = actorSlot;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = actorSlot;
     BattleUpdateFrame();
     BattleStartActorAction(1, actorSlot, 0, BattleFindLowestCountdownOtherSlot(actorSlot));
     BattleDispatchCommandRecords(actorSlot);
@@ -372,7 +362,7 @@ void BattleScriptRunActorTurn(u8 actorSlot) {
         *p++ = 0;
     } while (p < pEnd);
     for (i = 0; i < BATTLE_COMMAND_RECORD_COUNT; i++) {
-        g_BattleCommandRecords[i].command = BATTLE_COMMAND_NONE;
+        g_BattleStateWork.commands[i].command = BATTLE_COMMAND_NONE;
     }
     while (*pCursor != 0xFD) {
         if (*pCursor == 0xFF) {
@@ -438,11 +428,7 @@ done:
 // BattleExecScriptOpcode. The cursor and the two script-flag bytes come from typed tables; the two
 // 0x170-byte flag words below keep a byte offset, because reading them as
 // g_BattleWorkBlock.slots[slot].activeEffectFlags1 / g_BattleWorkBlock.slots[slot].blockFlags drops the loop's 0x170-byte induction
-// variable and rearranges the saved registers (88.08%, 496 bytes, retail 500). Measured against the
-// typed body, only the folded relocations differ: %hi(g_BattleSlotRegs) + 12 for D_800D340C and
-// %hi(g_BattleSlotScriptFlags) + 1/+2 for D_800C3D19/g_BattleSlotScriptTargetedFlags (99.76%, same 500 bytes, same link).
-// The g_BattleCommandSlotIds fill below is the command byte of every 0x48-byte record, walked as a byte offset
-// into the record table because the typed spelling loses the walk's induction variable.
+// variable and rearranges the saved registers (88.08%, 496 bytes, retail 500).
 void BattleScriptRunTargetedSlotScripts(void) {
     s32 i;
     s32 entryOffset;
@@ -481,7 +467,7 @@ void BattleScriptRunTargetedSlotScripts(void) {
             }
         }
         for (j = 0; j < BATTLE_COMMAND_RECORD_COUNT; j++) {
-            g_BattleCommandRecords[j].command = endOp;
+            g_BattleStateWork.commands[j].command = endOp;
         }
         pEnd = p + BATTLE_COMMAND_ARG_COUNT * sizeof(BattleCommandArg);
         do {

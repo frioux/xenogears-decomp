@@ -87,15 +87,6 @@ typedef struct {
 
 extern BattleState *g_BattleState;
 
-// A 0x48-byte row of the per-battle actor table that g_BattleStateWork + 0x108 starts;
-// misc25 indexes the same rows as g_BattleActorCommandIds[g_BattleCommandRowIndex - 1].
-typedef struct {
-    /* 0x00 */ u8 unk0[0x2F];
-    /* 0x2F */ u8 messageStringId; // 0xF7: queued but not dispatched yet, 0xFF: end of the queue (misc24 BattleGetQueuedCommandCode)
-    /* 0x30 */ u8 unk30[0x16];
-    /* 0x46 */ u16 slotMask;
-} BattleActorRow; // Size: 0x48
-
 extern BattleActorSprite *g_BattleActorList[];
 extern u8 *g_BattleSpriteArchive;
 extern s16 g_BattleActorSlotMask;

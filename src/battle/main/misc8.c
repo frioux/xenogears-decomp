@@ -26,7 +26,6 @@ typedef struct {
 
 extern BattleSlotRow g_BattleSlotRows[];
 extern s16 g_BattleSlotCountdownTimers[];
-extern u8 g_BattleSlotRecordFlags[];
 extern u8 *g_BattleSlotParamTable;
 extern u8 GameRandomByteRange(s32 arg0, u8 arg1);
 
@@ -41,7 +40,7 @@ void BattlePickPartySlotOnFootInOtherArea(BattleSlotArgs **ppArgs, u8 row) {
 
         if (tried[partySlot] == 0) {
             if (BattleSlotFlagsC002ClearRecordIdle(partySlot, (*ppArgs)->operand2) != 0
-                && g_BattleSlotRecords[row + 3].area != g_BattleSlotRecords[partySlot].area
+                && g_BattleStateWork.slots[row + 3].area != g_BattleStateWork.slots[partySlot].area
                 && g_BattleSlotMenuStatus[partySlot].inGear == 0) {
                 g_BattleSlotRows[row].wordRegs[(*ppArgs)->operand1] = BattleSlotBitMask(partySlot);
                 break;
@@ -61,7 +60,7 @@ void BattlePickActorSlotOnFootInOtherArea(BattleSlotArgs **ppArgs, u8 row) {
         u8 candidate = i;
 
         if (BattleSlotFlagsC002ClearRecordIdle(candidate, (*ppArgs)->operand2) != 0
-            && g_BattleSlotRecords[row + 3].area != g_BattleSlotRecords[i].area
+            && g_BattleStateWork.slots[row + 3].area != g_BattleStateWork.slots[i].area
             && g_BattleSlotMenuStatus[i].inGear == 0) {
             candidates[count++] = candidate;
         }
@@ -154,7 +153,7 @@ void BattlePickPartySlotInGearInSameArea(BattleSlotArgs **ppArgs, u8 row) {
 
         if (tried[partySlot] == 0) {
             if (BattleSlotFlagsC002ClearRecordIdle(partySlot, (*ppArgs)->operand2) != 0 && g_BattleSlotMenuStatus[partySlot].inGear != 0
-                && g_BattleSlotRecords[row + 3].area == g_BattleSlotRecords[partySlot].area) {
+                && g_BattleStateWork.slots[row + 3].area == g_BattleStateWork.slots[partySlot].area) {
                 g_BattleSlotRows[row].wordRegs[(*ppArgs)->operand1] = BattleSlotBitMask(partySlot);
                 break;
             }
@@ -215,7 +214,7 @@ void BattleStorePartySlotInAreaCount(BattleSlotArgs **ppArgs, u8 row) {
     s32 i;
 
     for (i = 0; i < 3; i++) {
-        if (BattleSlotFlagsC002ClearRecordIdle(i, 0) != 0 && g_BattleSlotRecords[i].area == (*ppArgs)->operand2) {
+        if (BattleSlotFlagsC002ClearRecordIdle(i, 0) != 0 && g_BattleStateWork.slots[i].area == (*ppArgs)->operand2) {
             count++;
         }
     }
@@ -226,7 +225,7 @@ void BattleStoreActorSlotInAreaCount(BattleSlotArgs **ppArgs, u8 row) {
     s32 i;
 
     for (i = 3; i < 0xB; i++) {
-        if (BattleSlotFlagsC002ClearRecordIdle(i, 0) != 0 && g_BattleSlotRecords[i].area == (*ppArgs)->operand2) {
+        if (BattleSlotFlagsC002ClearRecordIdle(i, 0) != 0 && g_BattleStateWork.slots[i].area == (*ppArgs)->operand2) {
             count++;
         }
     }
@@ -242,8 +241,8 @@ void BattleByteRegSetFromAreaPair(u8 **ppCommand, u8 slot) {
 
     targetSlot = BattleFindFirstMaskedSlot(pWordRegs[(*ppCommand)[2]]);
     pByteRegs = g_BattleSlotRows[slot].byteRegs;
-    targetArea = g_BattleSlotRecords[targetSlot].area;
-    slotArea = g_BattleSlotRecords[slot + 3].area;
+    targetArea = g_BattleStateWork.slots[targetSlot].area;
+    slotArea = g_BattleStateWork.slots[slot + 3].area;
     targetOffset = targetArea * 8;
     // the targetArea reassignment is load-bearing: it is what makes gcc emit retail's
     // operand order for the 0x40 slot stride and the table base addition
@@ -259,7 +258,7 @@ void BattleStorePartySlotSameAreaCount(BattleSlotArgs **ppArgs, u8 row) {
         if (BattleSlotFlagsC002ClearRecordIdle(i, 0) != 0) {
             u8 matchedSlot = BattleFindFirstMaskedSlot(pWordRegs[(*ppArgs)->operand2]);
 
-            if (g_BattleSlotRecords[i].area == g_BattleSlotRecords[matchedSlot].area) {
+            if (g_BattleStateWork.slots[i].area == g_BattleStateWork.slots[matchedSlot].area) {
                 count++;
             }
         }
@@ -275,7 +274,7 @@ void BattleStoreActorSlotSameAreaCount(BattleSlotArgs **ppArgs, u8 row) {
         if (BattleSlotFlagsC002ClearRecordIdle(i, 0) != 0) {
             u8 matchedSlot = BattleFindFirstMaskedSlot(pWordRegs[(*ppArgs)->operand2]);
 
-            if (g_BattleSlotRecords[i].area == g_BattleSlotRecords[matchedSlot].area) {
+            if (g_BattleStateWork.slots[i].area == g_BattleStateWork.slots[matchedSlot].area) {
                 count++;
             }
         }
@@ -342,7 +341,7 @@ void BattlePickActorSlotWithFlag80(BattleSlotArgs **ppArgs, u8 row) {
     for (; i < 0xB; i++, recordOffset += 0x1C) {
         u8 candidate = i;
 
-        if (BattleSlotFlagsC002Clear(candidate, (*ppArgs)->operand2) != 0 && (g_BattleSlotRecordFlags[recordOffset] & 0x80) != 0) {
+        if (BattleSlotFlagsC002Clear(candidate, (*ppArgs)->operand2) != 0 && (((BattleSlotPlace *)((u8 *)g_BattleStateWork.slots + recordOffset))->flags & 0x80) != 0) {
             *pCandidate++ = candidate;
             count++;
         }
@@ -395,7 +394,7 @@ void BattleStoreActorSlotFlagsC000ClearCount(BattleSlotArgs **ppArgs, u8 row) {
     s32 i;
 
     for (i = 3; i < 0xB; i++) {
-        if (g_BattleSlotEnabledFlags[i] != 0 && (g_BattleWorkBlock.slots[i].activeEffectFlags1 & 0xC000) == 0 && g_BattleSlotRecords[i].flags == 0) {
+        if (g_BattleSlotEnabledFlags[i] != 0 && (g_BattleWorkBlock.slots[i].activeEffectFlags1 & 0xC000) == 0 && g_BattleStateWork.slots[i].flags == 0) {
             count++;
         }
     }

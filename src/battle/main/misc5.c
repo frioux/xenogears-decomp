@@ -1,6 +1,7 @@
 #include "common.h"
 #include "psyq/libgpu.h"
 #include "battle/actor.h"
+#include "battle/state.h"
 #include "battle/menu.h"
 #include "battle/script.h"
 
@@ -27,17 +28,7 @@ typedef struct {
     /* 0x10 */ POLY_FT4 polys[2]; // the slot's text quads, both set from the pointer misc3.c's BattleInitTextSlotPrims walks
 } BattleScreenSlot; // Size: 0x60
 
-// The 0x1C-byte slot records seen from 0x18 before them (the address misc27 keeps
-// g_BattleTrailRadius at); only the byte at 0x1B, which is BattleSlotPlace.flags, is read here.
-typedef struct {
-    /* 0x00 */ u8 unk0[0x18]; // the previous record's tail: this base is 0x18 before the tag
-    /* 0x18 */ u8 tag; // the same record tag misc8.c and misc9.c read as BattleSlotRecord.tag
-    /* 0x19 */ u8 unk19[0x2];
-    /* 0x1B */ u8 flags;
-} BattleSlotRecord; // Size: 0x1C
-
 extern BattleScreenSlot g_BattleTextSlotRects[];
-extern BattleSlotRecord g_BattleSlotRecordsBefore[] __asm__("g_BattleTrailRadius");
 extern BattleSlotRegs g_BattleSlotRegs[];
 
 void BattleShowTextSlot(u8 slot) {
@@ -238,7 +229,7 @@ s32 BattleSlotWordVarGetSet(u8 slot, u8 reg, u16 value, u8 get) {
 u8 BattleSlotFlagsC002ClearRecordIdle(u8 slot, u8 ignoreFlag20) {
     u8 result = 0;
 
-    if (g_BattleSlotEnabledFlags[slot] != 0 && g_BattleSlotRecordsBefore[slot].flags == 0 &&
+    if (g_BattleSlotEnabledFlags[slot] != 0 && g_BattleStateWork.slots[slot].flags == 0 &&
         (g_BattleWorkBlock.slots[slot].activeEffectFlags1 & 0xC002) == 0) {
         if (ignoreFlag20 != 0) {
             result = 1;
@@ -268,7 +259,7 @@ u8 BattleSlotFlagsC002Clear(u8 slot, u8 ignoreFlag20) {
 u8 BattleSlotFlagsC000ClearRecordIdle(u8 slot) {
     u8 result = 0;
 
-    if (g_BattleSlotEnabledFlags[slot] != 0 && g_BattleSlotRecordsBefore[slot].flags == 0) {
+    if (g_BattleSlotEnabledFlags[slot] != 0 && g_BattleStateWork.slots[slot].flags == 0) {
         result = (g_BattleWorkBlock.slots[slot].activeEffectFlags1 & 0xC000) == 0;
     }
     return result;

@@ -3,6 +3,7 @@
 #include "psyq/libgpu.h"
 #include "psyq/inline_c.h"
 #include "battle/actor.h"
+#include "battle/state.h"
 #include "libgear/main.h"
 #include "system/memory.h"
 #include "battle/menu.h"
@@ -36,7 +37,6 @@ extern void *g_BattleColorTintWork;
 extern u8 g_BattleActorSwitchFlag;
 extern u8 g_FlagTimerWorkListAdds;
 extern s32 g_NumFlaggedTimerWorkListEntries;
-extern u8 g_BattleActorCommandIds[];
 
 // One colour tint: the four of them are applied to the stage image and the prim colours in order.
 typedef struct {
@@ -1125,7 +1125,6 @@ typedef struct {
 #define BATTLE_MODEL_SLOT_COUNT 20
 extern s32 g_BattleMeshSlotIndex;
 extern u8 *g_BattleModelFileBuffer;
-extern u8 g_BattleSlotRecordFlags[];
 extern void ResolveArchiveEntryPointers(u32 *);
 extern void ModelSetEnvMapUvTransform(s16, s16, s32, s32);
 extern int ModelLoadImageList(u32* pData, s16 mode, s16 x, s16 y, s16 clutMode, s16 clutX, s16 clutY);
@@ -1306,7 +1305,7 @@ void BattleCreateActor(s32 slot, u16 flags, BattleActorScriptFile *pPartBuffer, 
     }
     pActor->actorSlot = slot;
     pActor->isFromArchive = 0;
-    if (g_BattleSlotRecordFlags[slot * BATTLE_ACTOR_SLOT_STRIDE] != 0) {
+    if (g_BattleStateWork.slots[slot].flags != 0) {
         if (slot < BATTLE_ACTOR_SLOT_COUNT) {
             pActor->doUpdate = 0;
         } else {
@@ -1716,7 +1715,7 @@ void BattleQueueTrackedActorCommand(u16 actorSlot, u16 actorMask, void *command)
     g_FlagTimerWorkListAdds = 1;
     BattleSetCurrentSpriteAndTarget(actorSlot, BattleFindFirstActorInMask());
     g_BattleCommandRowIndex = 1;
-    g_BattleActorCommandIds[BattleFindFirstActorInMask()] = 0;
+    g_BattleStateWork.commands[0].kinds[BattleFindFirstActorInMask()] = 0;
     if (g_BattleActors[actorSlot] != NULL) {
         BattleStartOrQueueAnimation(g_BattleActors[actorSlot], g_BattleActors[actorSlot], g_BattleBlockPool, command);
     }

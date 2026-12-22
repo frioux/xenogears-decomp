@@ -51,31 +51,11 @@
 // starts its "the event changed" check from it so the first frame draws the indicators.
 #define BATTLE_MENU_EVENT_NONE 0xFE
 
-// One 0x1C-byte row of the per-slot position table at g_BattleSlotPositions: the slot's x and
-// y, which the target-selection code compares and feeds to ratan2 as (y, x).
-typedef struct {
-    /* 0x00 */ u16 x;
-    /* 0x02 */ u16 y;
-    /* 0x04 */ u8 unk4[0x18];
-} BattlePositionRow; // Size: 0x1C
-
-extern BattlePositionRow g_BattleSlotPositions[];
 extern u8 g_BattleTargetCandidates[];
 extern long ratan2(long y, long x);
 extern u8 g_BattleTargetCandidateCount;
 
-// One queued command row (BattleQueuedCommand in battle/state.h): per slot, the amount
-// and kind BattleRecordCommandAmounts copies into it, and the slot's running total with its kind.
-typedef struct {
-    /* 0x00 */ u16 amounts[BATTLE_SLOT_COUNT];
-    /* 0x18 */ u8 kinds[BATTLE_SLOT_COUNT];
-    /* 0x24 */ u16 totals[BATTLE_SLOT_COUNT];
-    /* 0x3C */ u8 totalKinds[BATTLE_SLOT_COUNT];
-} BattleCommandTotals; // Size: 0x48
 
-extern BattleCommandTotals g_BattleCommandRows[];
-
-extern u8 g_BattleSlotRecordFlags[][BATTLE_ACTOR_SLOT_STRIDE];
 extern u8 *g_BattleSlotParamTable;
 
 void BattleAdvanceSlotMenuStateCallGear(u8 actorSlot) {
@@ -767,10 +747,10 @@ u8 BattlePairTargetable(u8 actorSlot, u8 targetSlot) {
 
     targetable = 0;
     if (g_BattleSlotEnabledFlags[targetSlot] != 0) {
-        if (g_BattleSlotRecordFlags[targetSlot][0] == 0) {
+        if (g_BattleStateWork.slots[targetSlot].flags == 0) {
             if (g_BattleSlotMenuStatus[targetSlot].inGear == 0) {
-                if (*(g_BattleSlotParamTable + (g_BattleSlotRecords[actorSlot].area * 0x40 +
-                                               g_BattleSlotRecords[targetSlot].area * 8) + 0x140) == 0) {
+                if (*(g_BattleSlotParamTable + (g_BattleStateWork.slots[actorSlot].area * 0x40 +
+                                               g_BattleStateWork.slots[targetSlot].area * 8) + 0x140) == 0) {
                     targetable = (g_BattleWorkBlock.slots[targetSlot].activeEffectFlags1 & BATTLE_SLOT_FLAGS_UNTARGETABLE) == 0;
                 }
             } else if ((g_BattleWorkBlock.slots[targetSlot].state.activeEffectFlags1 & BATTLE_SLOT_FLAGS_UNTARGETABLE) == 0) {
@@ -785,7 +765,7 @@ u8 BattleActorTargetableWithOverride(u8 targetSlot, u8 ignoreFlags) {
 
     targetable = 0;
     if (g_BattleSlotEnabledFlags[targetSlot] != 0) {
-        if (g_BattleSlotRecordFlags[targetSlot][0] == 0) {
+        if (g_BattleStateWork.slots[targetSlot].flags == 0) {
             if (g_BattleSlotMenuStatus[targetSlot].inGear == 0) {
                 if (ignoreFlags == 0) {
                     targetable = (g_BattleWorkBlock.slots[targetSlot].activeEffectFlags1 & BATTLE_SLOT_FLAGS_UNTARGETABLE) == 0;
@@ -847,7 +827,7 @@ u8 BattleBuildTargetCandidateListByArea(u8 actorSlot) {
     }
     n = 0;
     for (i = 0; i < count; i++) {
-        if (g_BattleSlotRecords[actorSlot].area == g_BattleSlotRecords[list[i]].area) {
+        if (g_BattleStateWork.slots[actorSlot].area == g_BattleStateWork.slots[list[i]].area) {
             g_BattleTargetCandidates[n] = list[i];
             list[i] = BATTLE_SLOT_NONE;
             sameArea[n] = 1;
@@ -995,8 +975,8 @@ u8 BattleFindTargetSlotInDirection(u8 fromSlot, u8 direction) {
     do {
         if (g_BattleTargetCandidates[i] != BATTLE_SLOT_NONE && g_BattleTargetCandidates[i] != fromSlot) {
             inDirection = 0;
-            angle = ratan2(g_BattleSlotPositions[g_BattleTargetCandidates[i]].y - g_BattleSlotPositions[fromSlot].y,
-                           g_BattleSlotPositions[g_BattleTargetCandidates[i]].x - g_BattleSlotPositions[fromSlot].x);
+            angle = ratan2(g_BattleStateWork.slots[g_BattleTargetCandidates[i]].z - g_BattleStateWork.slots[fromSlot].z,
+                           g_BattleStateWork.slots[g_BattleTargetCandidates[i]].x - g_BattleStateWork.slots[fromSlot].x);
             switch (direction) {
             case BATTLE_TARGET_DIRECTION_RIGHT:
                 if ((u16)(angle + 0x200) < 0x400) {
@@ -1023,12 +1003,12 @@ u8 BattleFindTargetSlotInDirection(u8 fromSlot, u8 direction) {
                 break;
             }
             if (inDirection != 0) {
-                targetCoord = g_BattleSlotPositions[g_BattleTargetCandidates[i]].y;
-                fromCoord = g_BattleSlotPositions[fromSlot].y;
+                targetCoord = g_BattleStateWork.slots[g_BattleTargetCandidates[i]].z;
+                fromCoord = g_BattleStateWork.slots[fromSlot].z;
                 dy = targetCoord - fromCoord;
                 distance = dy < 0 ? (fromCoord - targetCoord) * (fromCoord - targetCoord) : dy * dy;
-                targetCoord = g_BattleSlotPositions[g_BattleTargetCandidates[i]].x;
-                fromCoord = g_BattleSlotPositions[fromSlot].x;
+                targetCoord = g_BattleStateWork.slots[g_BattleTargetCandidates[i]].x;
+                fromCoord = g_BattleStateWork.slots[fromSlot].x;
                 dx = targetCoord - fromCoord;
                 distance += dx < 0 ? (fromCoord - targetCoord) * (fromCoord - targetCoord) : dx * dx;
                 if (distance < bestDistance) {
@@ -1114,7 +1094,7 @@ u16 BattleGetSameAreaSlotMask(void) {
     mask = 0;
     for (i = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
         if (BattleMaskHasSlotBit(g_BattleTargetSlotMask, i) != 0) {
-            if (g_BattleSlotRecords[g_BattleTargetSlot].area == g_BattleSlotRecords[i].area) {
+            if (g_BattleStateWork.slots[g_BattleTargetSlot].area == g_BattleStateWork.slots[i].area) {
                 mask |= BattleSlotBitMask(i);
             }
         }
@@ -1290,7 +1270,7 @@ u8 BattleRunTargetSlotSelection(u16 targetFlags, u8 actorSlot, u8 otherSlotsOnly
     return state - 1;
 }
 u32 BattleActorPosXGreaterThan(u8 slotA, u8 slotB) {
-    return g_BattleSlotPositions[slotA].x > g_BattleSlotPositions[slotB].x;
+    return g_BattleStateWork.slots[slotA].x > g_BattleStateWork.slots[slotB].x;
 }
 void BattleClearSlotTotals(void) {
     s32 i;
@@ -1304,18 +1284,18 @@ void BattleClearQueuedCommandAmounts(void) {
     s32 i;
 
     for (i = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
-        g_BattleCommandRows[g_BattleCommandQueue->count].amounts[i] = 0;
-        g_BattleCommandRows[g_BattleCommandQueue->count].kinds[i] = BATTLE_SLOT_TOTAL_KIND_NONE;
-        g_BattleCommandRows[g_BattleCommandQueue->count].totals[i] = 0;
-        g_BattleCommandRows[g_BattleCommandQueue->count].totalKinds[i] = BATTLE_SLOT_TOTAL_KIND_NONE;
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].amounts[i] = 0;
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].kinds[i] = BATTLE_SLOT_TOTAL_KIND_NONE;
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].numberValues[i] = 0;
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].colorModes[i] = BATTLE_SLOT_TOTAL_KIND_NONE;
     }
 }
 void BattleRecordCommandAmounts(u8 commandRow) {
     s32 i;
 
     for (i = 0; i < BATTLE_ACTOR_SLOT_COUNT; i++) {
-        g_BattleCommandRows[commandRow].amounts[i] = (u16)g_BattleWorkBlock.slotAmounts[i];
-        g_BattleCommandRows[commandRow].kinds[i] = g_BattleSlotStates[i];
+        g_BattleStateWork.commands[commandRow].amounts[i] = (u16)g_BattleWorkBlock.slotAmounts[i];
+        g_BattleStateWork.commands[commandRow].kinds[i] = g_BattleSlotStates[i];
         switch (g_BattleSlotStates[i]) {
         case 0:
         case 5:
@@ -1349,7 +1329,7 @@ void BattleRecordCommandAmounts(u8 commandRow) {
             }
             break;
         }
-        g_BattleCommandRows[commandRow].totals[i] = g_BattleSlotTotals[i];
-        g_BattleCommandRows[commandRow].totalKinds[i] = g_BattleSlotTotalKinds[i];
+        g_BattleStateWork.commands[commandRow].numberValues[i] = g_BattleSlotTotals[i];
+        g_BattleStateWork.commands[commandRow].colorModes[i] = g_BattleSlotTotalKinds[i];
     }
 }

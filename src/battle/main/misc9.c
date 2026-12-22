@@ -145,7 +145,7 @@ void BattlePickPartySlotByWordVarBitsInGearIncludingEffect20(BattleCommand **ppC
 void BattleSetActorSlotFlagsAndArea(BattleCommand **ppCmd, s32 slot) {
     s32 actorSlot = (slot & 0xFF) + MAX_PARTY_MEMBERS;
 
-    g_BattleSlotRecords[actorSlot].flags = (*ppCmd)->operand1;
+    g_BattleStateWork.slots[actorSlot].flags = (*ppCmd)->operand1;
     if ((*ppCmd)->operand1 & 0x80) {
         BattleMoveSlotToTargetArea((u8)(slot + MAX_PARTY_MEMBERS), (u8)(slot + MAX_PARTY_MEMBERS));
     } else {
@@ -216,8 +216,8 @@ void BattleStorePartySlotSameAreaMask(BattleCommand **ppCmd, u8 slot) {
 
     for (i = MAX_PARTY_MEMBERS - 1; i >= 0; i--) {
         if (BattleSlotFlagsC000ClearRecordIdle(i)) {
-            if (g_BattleSlotRecords[BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCmd)->operand2])].area
-                == g_BattleSlotRecords[i].area) {
+            if (g_BattleStateWork.slots[BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCmd)->operand2])].area
+                == g_BattleStateWork.slots[i].area) {
                 mask |= 1;
             }
         }
@@ -232,8 +232,8 @@ void BattleStoreActorSlotSameAreaMask(BattleCommand **ppCmd, u8 slot) {
 
     for (i = BATTLE_ACTOR_SLOT_COUNT - 1; i >= MAX_PARTY_MEMBERS; i--) {
         if (BattleSlotFlagsC000ClearRecordIdle(i)) {
-            if (g_BattleSlotRecords[BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCmd)->operand2])].area
-                == g_BattleSlotRecords[i].area) {
+            if (g_BattleStateWork.slots[BattleFindFirstMaskedSlot(g_BattleSlotRegs[slot].wordRegs[(*ppCmd)->operand2])].area
+                == g_BattleStateWork.slots[i].area) {
                 mask |= 1;
             }
         }

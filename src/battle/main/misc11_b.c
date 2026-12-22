@@ -27,12 +27,6 @@ typedef struct {
 extern BattleSlotPanelWork *g_BattleGraphicsWork;
 extern u8 *g_BattlePulseTrianglePrims;
 extern u8 g_FieldGearToggleBlocked;
-// A u16 field of the 0x48-byte records of queued commands.
-typedef struct {
-    /* 0x0 */ u16 mask;
-    /* 0x2 */ u8 unk2[0x46];
-} BattleCommandMaskRecord; // Size: 0x48
-extern BattleCommandMaskRecord g_BattleCommandSlotMasks[];
 extern u16 g_BattleSlotCountdownTimers[];
 extern u8 g_BattleExitState;
 
@@ -287,10 +281,10 @@ void BattleAppendCommandRecord(u8 slot) {
     BattleHidePulseTriangles();
     BattleFocusCameraOnSlots((u16)(BattleSlotBitMask(slot) | BattleSlotBitMask(g_BattleCommandQueue->slots[slot].targetSlot)));
     if (g_BattleWorkBlock.characterIds[slot] != 4) {
-        g_BattleCommandCodes[g_BattleCommandQueue->count * 0x48] = slot;
-        g_BattleCommandSlotIds[g_BattleCommandQueue->count * 0x48] = 0xFD;
-        g_BattleCommandSlotMasks[g_BattleCommandQueue->count].mask = 0;
-        g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask =
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = slot;
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xFD;
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].param = 0;
+        g_BattleStateWork.commands[g_BattleCommandQueue->count].slotMask =
             BattleSlotBitMask(g_BattleCommandQueue->slots[slot].targetSlot);
         g_BattleCommandQueue->count++;
     }
@@ -626,7 +620,7 @@ void BattleCallInGear(u8 slot) {
     if (g_BattleWorkBlock.characterIds[slot] != 7) {
         g_BattleGraphicsWork->digitPanels[slot].status = 2;
     }
-    g_BattleSlotRecords[slot].isGear = 1;
+    g_BattleStateWork.slots[slot].isGear = 1;
     g_BattleCommandQueue->statRedrawFlags[slot] = 1;
     for (i = 0; i < MAX_PARTY_MEMBERS; i++) {
         if (g_GameState.partyMembers[i] == g_BattleWorkBlock.characterIds[slot] && g_FieldGearToggleBlocked == 0) {

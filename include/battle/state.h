@@ -65,19 +65,6 @@ typedef struct {
     /* 0x70 */ u_long ot[BATTLE_OT_TAG_COUNT];
 } BattleFrameBuffer; // Size: 0x4070
 
-// The same queued commands seen from their slot masks (g_BattleCommandRecords, +0x16 into
-// the first command).
-typedef struct {
-    /* 0x00 */ u16 slotMask;
-    /* 0x02 */ u8 unk2[0xB];
-    /* 0x0D */ u8 actorSlot;
-    /* 0x0E */ u8 unkE[0x16];
-    /* 0x24 */ u16 param;
-    /* 0x26 */ u8 unk26[0xB];
-    /* 0x31 */ u8 command;
-    /* 0x32 */ u8 unk32[0x16];
-} BattleCommandRecord; // Size: 0x48
-
 typedef struct {
     /* 0x0 */ void *pBuffer; // freed when the party member's slot is released
     /* 0x4 */ u8 unk4[8];
@@ -125,7 +112,5 @@ typedef struct {
 } BattleStateWork;
 
 extern BattleStateWork g_BattleStateWork;
-extern BattleSlotPlace g_BattleSlotRecords[];
-extern BattleCommandRecord g_BattleCommandRecords[];
 
 #endif

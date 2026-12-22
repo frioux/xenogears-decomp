@@ -31,12 +31,6 @@ extern u_int HeapFree(void* pMem);
 extern void* bzero(u_char* pDst, int size);
 extern u8 *g_BattlePulseTrianglePrims;
 extern u8 g_FieldGearToggleBlocked;
-// A u16 field of the 0x48-byte records of queued commands.
-typedef struct {
-    /* 0x0 */ u16 mask;
-    /* 0x2 */ u8 unk2[0x46];
-} BattleCommandMaskRecord; // Size: 0x48
-extern BattleCommandMaskRecord g_BattleCommandSlotMasks[];
 extern void BattleBuildSpritePrimLists(); // called without a prototype
 // These three differ from their definitions: BattleClearSlotGuard returns nothing, BattleRollAutoCommand's
 // pField is an s16 *, BattleHandleAttackInput takes a u8.
@@ -389,8 +383,8 @@ s32 BattleFindLowestCountdownOtherSlot(u8 slot) {
 }
 
 void BattleQueueCommandFE(u8 slot) {
-    g_BattleCommandSlotIds[g_BattleCommandQueue->count * 0x48] = 0xFE;
-    g_BattleCommandCodes[g_BattleCommandQueue->count * 0x48] = slot;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xFE;
+    g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = slot;
     g_BattleSoundEnabled = 0;
 }
 
@@ -449,10 +443,10 @@ void BattleRunAutoSlotCommand(u8 slot) {
     case 1:
         g_BattleAttackerMovedToArea = 0;
         if (g_BattleWorkBlock.characterIds[slot] != 4) {
-            g_BattleCommandCodes[g_BattleCommandQueue->count * 0x48] = slot;
-            g_BattleCommandSlotIds[g_BattleCommandQueue->count * 0x48] = 0xFD;
-            g_BattleCommandSlotMasks[g_BattleCommandQueue->count].mask = 0;
-            g_BattleCommandRecords[g_BattleCommandQueue->count].slotMask =
+            g_BattleStateWork.commands[g_BattleCommandQueue->count].actorSlot = slot;
+            g_BattleStateWork.commands[g_BattleCommandQueue->count].command = 0xFD;
+            g_BattleStateWork.commands[g_BattleCommandQueue->count].param = 0;
+            g_BattleStateWork.commands[g_BattleCommandQueue->count].slotMask =
                 BattleSlotBitMask(g_BattleCommandQueue->slots[slot].targetSlot);
             g_BattleCommandQueue->count++;
         }

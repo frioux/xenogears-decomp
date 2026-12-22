@@ -2,6 +2,7 @@
 #include "psyq/libgpu.h"
 #include "battle/battle_work.h"
 #include "battle/actor.h"
+#include "battle/state.h"
 #include "battle/draw.h"
 #include "battle/menu.h"
 
@@ -135,8 +136,6 @@ typedef struct {
 } BattleHudPrims;
 #define HUD_PRIMS ((BattleHudPrims *)g_BattleGraphicsWork)
 #define TILES ((BattleTilePageCoords *)g_BattleGraphicsWork->tiles)
-// g_BattleSlotActorIds viewed as its 0x1C-byte rows.
-extern u8 g_BattleSlotActorIdRows[][0x1C] __asm__("g_BattleSlotActorIds");
 
 extern s32 MenuResourceBuildScaledPolys(void *pDir, s32 index, void *pPrims, s32 context, s16 x, s16 y, s16 scale);
 // Some declarations here name an object by this unit's own view type, where the definition has another.
@@ -184,7 +183,7 @@ void BattleAddHudPrimLists(void) {
     }
 
     for (i = 0; i < 3; i++) {
-        if (g_BattleSlotActorIdRows[i][0] != BATTLE_SLOT_CHARACTER_NONE) {
+        if (g_BattleStateWork.slots[i].actorId != BATTLE_SLOT_CHARACTER_NONE) {
             BattleAddPrimListToOT(HUD_PRIMS->slotLists[i], 1, g_BattleDisplayState->slotListPrimStart);
             if (g_BattleDisplayState->panelPending[i] != 0) {
                 BattleAddPrimListToOT(HUD_PRIMS->slotPanelLists[i], g_BattleDisplayState->slotPanelPackageCounts[i],
@@ -277,7 +276,7 @@ void BattleRenderSlotStatDigits(void) {
             g_BattleDisplayState->statSpriteCount[i] = 0;
             g_BattleDisplayState->valueSpriteCount[i] = 0;
             flagOfs = i * BATTLE_SLOT_FLAGS_STRIDE; // also what keeps retail's sll in the 0x7F test's delay slot
-            if (g_BattleSlotActorIds[offset] != BATTLE_SLOT_CHARACTER_NONE) {
+            if (g_BattleStateWork.slots[i].actorId != BATTLE_SLOT_CHARACTER_NONE) {
                 BattleRenderSlotGaugeDigits(i);
                 shadeMode = BattleBuildSlotHpDigits(i, g_BattleSlotInGear[flagOfs]);
                 if (g_BattleSlotInGear[flagOfs] != 0) {
@@ -580,7 +579,7 @@ void BattleBuildPartyGaugePrims(void) {
     g_BattleDisplayState->panelActive[3] = 0;
     for (slot = 0; slot < 3; slot++) {
         flagsOff = slot * BATTLE_SLOT_FLAGS_STRIDE;
-        if (g_BattleSlotActorIdRows[slot][0] != BATTLE_SLOT_CHARACTER_NONE) {
+        if (g_BattleStateWork.slots[slot].actorId != BATTLE_SLOT_CHARACTER_NONE) {
             if (width[slot] < 0) {
                 width[slot] = 0;
             }

@@ -3,6 +3,7 @@
 #include "psyq/inline_c.h"
 #include "system/memory.h"
 #include "battle/actor.h"
+#include "battle/state.h"
 #include "libgear/main.h"
 #include "battle/menu.h"
 #include "battle/model.h"
@@ -20,18 +21,6 @@ extern void BattleRunActorStepScript(BattleActor *pActor, u8 *pPool, u8 *quadInd
 extern BattleBlock *BattleAllocJointObject(void *pPool);
 extern s32 BattleFreeJointObject(void *pPool, BattleBlock *pBlock);
 
-// One 0x48-byte row of the battle command queue at g_BattleActorCommandIds. A row whose
-// command byte still reads 0xF7 has not been dispatched yet; 0xFF ends the
-// queue. The same rows are reachable from the other battle units by other
-// field offsets, so only the fields read here are named.
-typedef struct {
-    /* 0x00 */ u8 slotResults[0x2F];
-    /* 0x2F */ u8 messageStringId; // 0xF7: queued but not dispatched yet, 0xFF: end of the queue
-    /* 0x30 */ u8 unk30[0x16];
-    /* 0x46 */ u16 slotMask; // the slots the row's command acts on (misc33 BattleActorRow.slotMask)
-} BattleCommandRow; // Size: 0x48
-
-extern BattleCommandRow g_BattleActorCommandIds[];
 
 // A queued move command: a step count at +0x2, a point count at +0x12 and the
 // point list at the offset in +0x14, which BattlePlayAnimationScript hands to
@@ -63,16 +52,6 @@ typedef struct {
     /* 0x0C */ u8 unk0C[0x64];
 } BattleTrail; // Size: 0x70
 
-// One 0x1C-byte row of the per-slot position table at g_BattleSlotPositions: x at +0, z at
-// +2 and the height y at +4.
-typedef struct {
-    /* 0x0 */ u16 x;
-    /* 0x2 */ u16 z;
-    /* 0x4 */ u16 y;
-    /* 0x6 */ u8 unk6[0x16];
-} BattleSlotPosition; // Size: 0x1C
-
-extern BattleSlotPosition g_BattleSlotPositions[];
 
 u8 BattleClampScaledByte(s16 factor, s16 value, s32 base) {
     s16 result;
@@ -164,7 +143,7 @@ u8 BattleGetQueuedCommandCode(s32 row) {
     u8 code;
 
     do {
-        code = g_BattleActorCommandIds[row].messageStringId;
+        code = g_BattleStateWork.commands[row].command;
         row++;
     } while (code == pending);
     if (code == 0xFF) {
@@ -352,7 +331,7 @@ typedef struct {
 // The streamed stage data behind g_BattleStageData; only the fields read here are typed.
 typedef struct {
     /* 0x000 */ u8 unk0[0x100];
-    /* 0x100 */ BattleStageArea areas[1]; // indexed with a slot's g_BattleSlotRecords byte
+    /* 0x100 */ BattleStageArea areas[1]; // indexed with a slot's area
     /* 0x108 */ u8 unk108[0x23C];
     /* 0x344 */ s16 distanceScale;
     /* 0x346 */ u8 unk346[0x19];
@@ -375,7 +354,6 @@ extern u16 g_BattleCameraTweenPitch;
 extern u16 g_BattleCameraTweenDistance;
 extern u16 g_BattleCameraTweenLookAtYaw;
 extern u16 g_BattleCameraTweenLookAtDistance;
-extern u8 g_BattleSlotRecords[][BATTLE_ACTOR_SLOT_STRIDE];
 extern SVECTOR g_BattleCameraEye;
 extern SVECTOR g_BattleCameraLookAt;
 extern u8 g_BattleStageLoadQueued;
@@ -1269,7 +1247,7 @@ resume:
             low = TRUE;
             for (i = 0; i < 13; i++) {
                 if ((g_BattleCommandActorMask >> i) & 1) {
-                    switch (g_BattleActorCommandIds[g_BattleCommandRowIndex - 1].slotResults[i]) {
+                    switch (g_BattleStateWork.commands[g_BattleCommandRowIndex - 1].kinds[i]) {
                     case 0:
                     case 1:
                         high = 0;
@@ -1381,8 +1359,8 @@ resume:
             } else {
                 u8 slot = BattleResolveTargetSlot(pActor, arg, &param);
 
-                pActor->pSprites->pos[0] = g_BattleSlotPositions[slot].x;
-                pActor->pSprites->pos[2] = g_BattleSlotPositions[slot].z;
+                pActor->pSprites->pos[0] = g_BattleStateWork.slots[slot].x;
+                pActor->pSprites->pos[2] = g_BattleStateWork.slots[slot].z;
             }
             break;
         case 0x4B:
@@ -1429,9 +1407,9 @@ resume:
         case 0x51:
             pActor->followTargetId = 0;
             opcode = BattleResolveTargetSlot(pActor, arg, &param);
-            pActor->targetX = g_BattleSlotPositions[opcode].x;
-            pActor->targetY = g_BattleSlotPositions[opcode].y;
-            pActor->targetZ = g_BattleSlotPositions[opcode].z;
+            pActor->targetX = g_BattleStateWork.slots[opcode].x;
+            pActor->targetY = g_BattleStateWork.slots[opcode].y;
+            pActor->targetZ = g_BattleStateWork.slots[opcode].z;
             break;
         case 0x52:
             pActor->followTargetId = arg;
@@ -1526,7 +1504,7 @@ resume:
             pActor->flags4A = param;
             break;
         case 0x60:
-            low = g_BattleSlotRecords[pActor->actorSlot][0];
+            low = g_BattleStateWork.slots[pActor->actorSlot].area;
             pActor->targetX = (g_BattleStageData->areas[low].x0 + g_BattleStageData->areas[low].x1) >> 1;
             pActor->targetY = 0;
             pActor->targetZ = (g_BattleStageData->areas[low].z0 + g_BattleStageData->areas[low].z1) >> 1;
@@ -2103,9 +2081,9 @@ void BattleRunActorStepScript(BattleActor *pActor, u8 *pPool, u8 *quadIndex) {
                     *pMatrix = pTarget->pSprites->localTransform;
                 }
                 if (slotNumber != 0) {
-                    pMatrix->t[0] = g_BattleSlotPositions[slotNumber - 1].x;
-                    pMatrix->t[1] = g_BattleSlotPositions[slotNumber - 1].y;
-                    pMatrix->t[2] = g_BattleSlotPositions[slotNumber - 1].z;
+                    pMatrix->t[0] = g_BattleStateWork.slots[slotNumber - 1].x;
+                    pMatrix->t[1] = g_BattleStateWork.slots[slotNumber - 1].y;
+                    pMatrix->t[2] = g_BattleStateWork.slots[slotNumber - 1].z;
                 }
                 SetRotMatrix(pMatrix);
                 SetTransMatrix(pMatrix);
@@ -2248,7 +2226,7 @@ void BattleRunActorStepScript(BattleActor *pActor, u8 *pPool, u8 *quadIndex) {
                     if (g_BattleActors[i] != NULL && (g_BattleActors[i]->flags4A & 2)) {
                         useActorTable = 0;
                     }
-                    switch (g_BattleActorCommandIds[g_BattleCommandRowIndex - 1].slotResults[i]) {
+                    switch (g_BattleStateWork.commands[g_BattleCommandRowIndex - 1].kinds[i]) {
                     case 0:
                     case 1:
                         if (g_BattleActors[i] != NULL && (g_BattleActors[i]->flags4A & 2)) {
@@ -2417,9 +2395,9 @@ void BattleUpdateActorFollowTarget(BattleActor *pActor) {
             }
         }
     } else {
-        pActor->targetX = g_BattleSlotPositions[slot].x;
-        pActor->targetY = g_BattleSlotPositions[slot].y;
-        pActor->targetZ = g_BattleSlotPositions[slot].z;
+        pActor->targetX = g_BattleStateWork.slots[slot].x;
+        pActor->targetY = g_BattleStateWork.slots[slot].y;
+        pActor->targetZ = g_BattleStateWork.slots[slot].z;
     }
 }
 void BattleTransferJointSubtree(void *pPool, s32 index, BattleSprite *pSprites, BattleSprite *pOther) {

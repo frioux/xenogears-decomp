@@ -54,7 +54,6 @@ extern u8 g_BattleTurnScan[];
 extern u8 g_BattleTurnOrder[];
 extern u16 g_BattleSlotCountdownStarts[];
 extern u16 g_BattleSlotCountdownTimers[];
-extern u8 g_BattleSlotRecordFlags[][BATTLE_ACTOR_SLOT_STRIDE];
 extern BattleStatusEntry g_BattleSlotScriptRemovedFlags[];
 extern u8 g_BattleCommandArgs;
 extern u8 g_BattleCommandArgValues;
@@ -67,7 +66,6 @@ extern void BattleRenderActionMessage(void);
 extern void BattleRestartRevivedSlotCountdowns(void);
 extern u8 g_BattleTextSlotWidths; // row 0's text width, +0xE of g_BattleTextSlotRects
 extern BattleStatusEntry g_BattleSlotScriptTargetedFlags[]; // one per actor slot 3..10
-extern u8 g_BattleSlotRecordSideFlags[];
 extern u16 g_BattleClock;
 extern u8 g_BattleLastMenuActorSlot;
 extern s32 g_BattlePrimStartIndex[];
@@ -552,7 +550,7 @@ void BattleRunSlotTurn(u8 commandsPrepared) {
         if (commandsPrepared == 0) {
             BattleScriptRunActorTurn(g_BattleCommandQueue->actorIndex,
                 g_BattleWorkBlock.slots[g_BattleCommandQueue->actorIndex].activeEffectFlags2 & 0x2000);
-            if ((g_BattleSlotRecordFlags[g_BattleCommandQueue->actorIndex][0] & 0x80) == 0 &&
+            if ((g_BattleStateWork.slots[g_BattleCommandQueue->actorIndex].flags & 0x80) == 0 &&
                 (g_BattleWorkBlock.slots[g_BattleCommandQueue->actorIndex].blockFlags & 0x400) == 0) {
                 g_BattleDisplayState->primFlags[5] = 1;
                 g_BattleTextSlotWidths = SystemRenderStringEntry(
@@ -609,7 +607,7 @@ void BattleRunSlotTurn(u8 commandsPrepared) {
     ((BattleDrawWorkBlock *)g_BattleGraphicsWork)->visible = 0;
     for (i = 0, offset = 0; i < 0xB; i++, offset += 0x1C) {
         g_BattleCommandQueue->slots[i].targetSlot = BattleBuildTargetCandidateListByArea(i);
-        g_BattleSlotRecordSideFlags[offset] =
+        g_BattleStateWork.slots[i].sideFlag =
             BattleActorPosXGreaterThan(i, g_BattleCommandQueue->slots[i].targetSlot);
     }
     BattleLoadActorSlotAnimation(BattleFindLowestCountdownOtherSlot(g_BattleCommandQueue->actorIndex));
@@ -656,7 +654,7 @@ void BattleRunPendingSlotTurns(void) {
                 *pByte++ = 0;
             } while (pByte < pEnd);
             for (j = 0; j < BATTLE_COMMAND_RECORD_COUNT; j++) {
-                g_BattleCommandRecords[j].command = 0xFF;
+                g_BattleStateWork.commands[j].command = 0xFF;
             }
             g_BattleCommandArgs = 4;
             g_BattleCommandArgValues = 0x17;
@@ -723,7 +721,7 @@ void BattleUpdateLivingSlotMask(void) {
                 g_BattleWorkBlock.slots[i].hp = 0;
             }
             g_BattleActorCountdownState[i] = 0xFF;
-        } else if (g_BattleSlotRecordFlags[i][0] == 0) {
+        } else if (g_BattleStateWork.slots[i].flags == 0) {
             g_BattleLivingSlotMask |= BattleSlotBitMask(i);
         }
     }
@@ -731,7 +729,7 @@ void BattleUpdateLivingSlotMask(void) {
         if (g_BattleSlotEnabledFlags[i] == 0) {
             continue;
         }
-        if (g_BattleSlotRecords[i].isGear == 0) {
+        if (g_BattleStateWork.slots[i].isGear == 0) {
             if ((g_BattleWorkBlock.slots[i].activeEffectFlags1 & 0xC000) != 0) {
                 if (BattleMaskHasSlotBit(g_BattleActorSlotDoneMask, i) != 0) {
                     g_BattleLivingSlotMask |= BattleSlotBitMask(i);
@@ -739,7 +737,7 @@ void BattleUpdateLivingSlotMask(void) {
                     g_BattleWorkBlock.slots[i].hp = 0;
                     g_BattleActorCountdownState[i] = 0xFF;
                 }
-            } else if (g_BattleSlotRecordFlags[i][0] == 0 && g_BattleSlotScriptRemovedFlags[i - 3].flag == 0) {
+            } else if (g_BattleStateWork.slots[i].flags == 0 && g_BattleSlotScriptRemovedFlags[i - 3].flag == 0) {
                 g_BattleLivingSlotMask |= BattleSlotBitMask(i);
             }
         } else {
@@ -750,7 +748,7 @@ void BattleUpdateLivingSlotMask(void) {
                     g_BattleWorkBlock.slots[i].state.hp = 0;
                     g_BattleActorCountdownState[i] = 0xFF;
                 }
-            } else if (g_BattleSlotRecordFlags[i][0] == 0 && g_BattleSlotScriptRemovedFlags[i - 3].flag == 0) {
+            } else if (g_BattleStateWork.slots[i].flags == 0 && g_BattleSlotScriptRemovedFlags[i - 3].flag == 0) {
                 g_BattleLivingSlotMask |= BattleSlotBitMask(i);
             }
         }
@@ -992,8 +990,6 @@ void BattleRenderSlotGaugeDigits(s32 slot) {
     g_BattleDisplayState->valueSpritePrimStart[slot] = g_BattlePrimStartIndex[0];
 }
 
-// g_BattleSlotActorIds viewed as its 0x1C-byte rows.
-extern u8 g_BattleSlotActorIdRows[][0x1C] __asm__("g_BattleSlotActorIds");
 
 // The panels' prims in g_BattleGraphicsWork: room for ten packages (a prim per frame buffer) for
 // each slot, and for the one panel drawn scaled.
@@ -1011,7 +1007,7 @@ void BattleUpdateSlotPanels(void) {
 
     g_BattleDisplayState->scaledPanelPackageCount = 0;
     for (i = 0; i < 3; i++) {
-        if (g_BattleSlotActorIdRows[i][0] != 0x7F) {
+        if (g_BattleStateWork.slots[i].actorId != 0x7F) {
             switch (g_BattleDisplayState->panelMode[i]) {
             case 0:
                 g_BattleDisplayState->panelPackageCounts[i] = 0;
