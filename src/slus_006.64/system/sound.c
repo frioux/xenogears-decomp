@@ -4962,61 +4962,9 @@ void SoundAbortVoiceOnChannel(SoundVoiceData* voiceData, u32 channelIndex) {
     }
 }
 
-/* Attempt (98.51%, retail's exact 604 bytes / 151 insns; the instruction multiset, the order of every
-instruction, the frame and the saved set all agree): ONE register pair is mirrored. Retail keeps the
-SPU voice base in t0 (so the post-loop pSpu pseudo reuses t0) and the loop counter in t1; gcc 2.6.0
-gives t0 to the counter and t1 to the base, which also costs the post-loop base its t0 (it lands in
-v1) and turns every adsr temp from a0 into v1 - so all 72 differing lines are this one cause.
-Tried: for(;;) vs do/while, both pointer increments in every position, local declaration order,
-initialisation statement order (fixed the prologue and the loop latch exactly), a modeFlags local,
-and a 4-minute permuter run (base=225 best=225, 1172 iterations). Measured this round: the explicit
-derived adsr pointer (`u16* pAdsr = (u16*)pVoice + 4; ... pAdsr += 8;`) makes the biv set gcc's own
-and scores 93.75% / 620 bytes (155 insns, worse); gcc-2.7.2 is 98.51 and gcc-2.7.2-cdk 98.31, so the
-preset is not the answer. This is a local-alloc qty tie: the counter has 5 refs against the base's
-4 over the same live range, and no spelling moves either count without changing an instruction.
-Re-measured (round 420): the live body still reads 98.51% at retail's 604 bytes / 151 insns, 72
-differing lines, that one mirror and nothing else. New spellings tried this round: a u_char counter
-(QI's allocno size of 1 cuts its priority 4x, the one term that WOULD flip the pair) - gcc pays an
-andi to widen it back for the shift and the compare, 96.36% / 608 bytes / 152 insns, rejected;
--G0 measures the same 98.51 and gcc-2.6.0 -O3 refuses the file. Note retail's t0=base / t1=counter
-contradicts the -dg priority formula (base 4 refs, counter 5) rather than just losing a tie, so the
-mirror came from a body this C cannot spell: do not re-enter without a new allocator axis.
-Round 433 read the dumps instead of guessing (cc1 -dl -dg on build/src/slus_006.64/system/sound.c.i):
-both values are GLOBAL allocnos, so global-alloc's refs/live quotient decides them, not -dl's insn
-counts - 'Register dispositions: 71 in 3 72 in 9 73 in 5 74 in 11 75 in 7 81 in 8 ...' gives pVoice
-= 72 -> t1 and the counter = 81 -> t0, and the allocation order is '73 80 203 75 71 81 72 79 74 78 77
-76'. Their numbers: pVoice 8 refs over 96 insns (0.083), counter 13 over 95 (0.137). Both counts are
-PINNED by the instruction stream, which is already retail's: pVoice appears only in the preheader
-def, the a2 giv, the single 'sh 0(t0)' and its own 'addiu' increment, the counter in the three
-sllv, its addiu and the slti. Flipping the pair needs pVoice at 14 refs or the counter at 8, i.e.
-two instructions retail does not have, so this is a proof and not a tie - do not re-enter it.
-*/
-// Round 446 re-measured the un-parked body: 98.51% at retail's exact 604 bytes / 151 insns, 72 differing lines, unchanged. Nothing new attempted: round 433's -dg/-dl dumps prove the t0/t1 mirror is not a local-alloc tie but a global-alloc refs/live quotient with both counts pinned by the instruction stream (pVoice 8 refs/96 insns, counter 13/95; flipping needs 14 or 8, i.e. two instructions retail does not have). Do not re-enter without a new allocator axis.
-// Round 459: re-measured 98.51% / retail's exact 604 bytes / 151 insns (72 differing lines, unchanged). Two NEW axes measured, both worse: (1) the counter declared u16 instead of s32 does NOT shrink its allocno mode size, because i is only ever used in promoted SI contexts, so the pseudo stays SI and pays an extra extension insn: 96.36% / 608 bytes / 152 insns, same t0/t1 mirror - this is the exception to a-qiparam-size-one-pins-the-saved-pair, a promoted local cannot be given a smaller allocno_size. (2) sharing one pSpu variable pre- and post-loop (pSpu = g_pSoundSpuRegisters; pVoice = pSpu->_rxx.voice; ... pSpu = g_pSoundSpuRegisters;) costs the coalesce: 97.85% / 608 bytes / 152 insns. So round 446's arithmetic stands: pVoice needs 14 refs (or the counter <= 7) with both pinned by the instruction stream.
-// Round 596: re-measured 98.51% / retail's exact 604 bytes / 151 insns, 72 differing lines, and read all 72 instead of trusting the earlier "single mirror" summary: they are TWO causes. (a) the documented t0/t1 base/counter mirror, about 40 of them. (b) about 30 that no note had named: the adsr read-modify-write temp in the 0x20, 0x40 and 0x100 arms. Retail emits lhu a0,off(a2) then andi v1,a0,mask then addu a0,v1,v0 then sh a0,off(a2), i.e. the loaded word keeps a0 and the AND result is a distinct register; the body emits lhu v1 then andi v1,v1,mask then addu v1,v1,v0 then sh v1, one register for the whole chain. The 0x10 and 0x80 arms already agree with retail because with three terms the sum needs a second temp and the load's register survives, so only the ONE-operand arms lose it. Consequence to record: closing the mirror alone would leave the body at roughly 99.2, so the mirror is not the only barrier and a later round must not read the 72 lines as one cause again. Measured and reverted this round: naming the masked word into a shared u16 adsrWord local across the three arms (adsrWord = pVoice->adsr[0] & mask; pVoice->adsr[0] = adsrWord + operand;) is 98.44% / 604 bytes / 151 insns with the same 72 lines - copy propagation folds the local back and the hand-out does not move. Read as allocator: 2.6.0's REG_ALLOC_ORDER hands the first free block-local temp a0 (which is why retail has a0 for the load and v1 for the AND result), and the body's one-register chain is the block_alloc qty order landing differently, not a source shape.
-// Round 552 re-measure: 98.51% at retail's exact 604 bytes / 151 insns, the same single t0/t1 mirror. One NEW axis measured and worse: writing every voice access off the loop-invariant global (pSpu->_rxx.voice[i], no pVoice local, no pointer increment) is 95.23% / 592 bytes / 148 insns, three instructions short - the indexed form loses the a2 giv and a mask arm. Park stands.
-// Round 636 re-measured the un-parked body: 98.51% / retail exactly 604 bytes / 151 insns / 72 differing lines,
-// unchanged. NEW diagnostic that refines round 596: the two causes are per-ARM temp orders, not one global hand-out.
-// The 0x10 arm already agrees with retail (accumulator in a0, temps v0/v1) because BOTH other loads are live when the
-// adsr word is loaded, so the pool [v0,v1,a0] forces the accumulator to a0. In the ONE-operand arms (0x20, 0x40, 0x100)
-// only one other temp is in flight, so the AND source/destination pair is an equal-quotient tie: this cc1 processes the
-// source first and coalesces the andi into it (lhu v1 / andi v1,v1,m), retail processed the destination first
-// (lhu a0 / andi v1,a0,m) because v1 was still free and a0 was next. Same for the base/counter t0/t1 mirror (round 433).
-// lever.py read this round: round 587s tail-pointer lever (name the tail a distinct local) does not apply - the pre-loop
-// base and the post-loop reload are already distinct pseudos, and sharing them was measured at 97.85 / 608 (round 459);
-// the refs-live levers (a-near-miss-allocno-quotient / a-three-way-rotation-is-closed) put the accumulator pair at EQUAL
-// refs, so the residual is the allocno processing order inside a block, which no source spelling here moves.
-// No new best, no permuter run (below 99%).
-// Round 658 re-measured: 98.51% / retail's exact 604 bytes / 151 insns / 72 differing lines, unchanged. Round 658 closed the PRESET question for this body with try_flags.sh: gcc-2.7.2 -O2 -G8 = 98.51, gcc-2.7.2 -O2 -G0 = 98.51, 2.6.0 -O2 -G0 compile-failed, 2.7.2-cdk compile-failed - so no preset gives retail's hand-out and the pair is not a compiler-version artefact. Round 658 also read all 72 differing lines off the FULL diff (DIFF_FULL=1) and they are THREE residuals, not two: (a) the documented t0/t1 voice-pointer/counter mirror (~66 lines: the loop's 'addiu t0,t0,0x10' / 'move t1,zero' / three 'sllv v1,v1,t1' / 'slti v0,t1,24'); (b) the adsr read-modify-write temps in the 0x20, 0x40 and 0x100 arms (~24 lines, retail keeps the loaded word in a0 and the AND result in a fresh v1, the body coalesces the sum into the AND's register); (c) a NEW one no earlier note named: the loop's a2 giv is t0+8 in retail and t1+8 in the body, and the post-loop reload of g_pSoundSpuRegisters lands in t0 in retail (the register the dying voice pointer frees) against v1 in the body (~10 lines) - a consequence of (a), so it closes with it. Fixing (b) alone lands about 99.2, so this function needs (a) to match and (a) is round 433's proof; do not re-enter on the arms alone.
-// Round 678: re-measured un-parked at 98.51% / retail's exact 604 bytes / 151 insns / 72 differing lines = round 658's reading, the three residuals (a) t0/t1 base-vs-counter mirror, (b) the one-operand adsr arm temp order, (c) the giv and post-loop reload that follow (a).
-// NEW axis measured this round, on the round 612/637 block-barrier lever (a do-while(0) around a group that CONTAINS A BRANCH; the earlier barrier attempts on this body were never logged): the whole if (flags != 0) arm group wrapped in one do-while(0) is WORSE - 97.68% / 604 / 151 with 102 differing lines against 72, i.e. the barrier does move the map but rotates the arms' a-registers further from retail. Reverted. Combined with round 433's -dg arithmetic (pVoice 8 refs/96 insns, counter 13/95; the flip needs 14 or 8 refs) the t0/t1 mirror stays closed.
-// Reading aid for the next lane: the neighbour SoundSpuMemoryAllocateBlock and SoundApplyPendingKeyOff in this unit are matched 2.6.0 bodies with the same loop shape, so the arm temp order is about the ONE-operand adsr arms only (rounds 596/636): fix (b) alone lands about 99.2 and (a) is the wall.
-// Round 747 re-measure: 98.51% / retail's exact 604 bytes / 151 insns / 72 differing lines, round 658's three residuals unchanged ((a) t0 voice-base vs t1 counter mirror, (b) the one-operand adsr arms keep one register for the load-AND-sum chain where retail keeps the word in a0 and the AND in a fresh v1, (c) the a2 giv and post-loop reload that follow (a)). No new axis attempted this round and none available: round 433's -dg arithmetic (pVoice 8 refs/96 insns, counter 13/95; the flip needs 14 or 8) is a proof, round 678's do-while(0) barrier on the whole arm group measured 97.68, and (b) alone lands about 99.2 so it cannot close the function. No permuter run (98.51 < 99, and one 4-minute run on this body was base=225 best=225).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E900);
-#else
+// Writes each channel's pending voice attributes to the SPU, then the FM, noise, reverb
+// and key-on masks. pVoice also holds the register block: the match needs one variable.
 void func_8003E900(void) {
-    SpuUnion* pSpu;
     SPU_VOICE_REG* pVoice;
     SoundVoiceData* pChannel;
     SoundVoiceData** pChannels;
@@ -5025,6 +4973,7 @@ void func_8003E900(void) {
     u32 noiseModeMask;
     u32 chanFmMask;
     u32 updateMask;
+    u16 adsr;
     u32 keyOnFlags;
     s32 i;
 
@@ -5057,18 +5006,24 @@ void func_8003E900(void) {
                         ((pChannel->attackMode >> 2) << 15);
                 }
                 if (flags & 0x20) {
-                    pVoice->adsr[0] = (pVoice->adsr[0] & 0xFF0F) + (pChannel->adsrDR << 4);
+                    adsr = pVoice->adsr[0];
+                    adsr = (adsr & 0xFF0F) + (pChannel->adsrDR << 4);
+                    pVoice->adsr[0] = adsr;
                 }
                 if (flags & 0x40) {
-                    pVoice->adsr[1] = (pVoice->adsr[1] & 0x3F) + (pChannel->sustainRate << 6) +
+                    adsr = pVoice->adsr[1];
+                    adsr = (adsr & 0x3F) + (pChannel->sustainRate << 6) +
                         ((pChannel->sustainMode >> 1) << 14);
+                    pVoice->adsr[1] = adsr;
                 }
                 if (flags & 0x80) {
                     pVoice->adsr[1] = (pVoice->adsr[1] & 0xFFC0) +
                         (pChannel->releaseRate + ((pChannel->releaseMode >> 2) << 5));
                 }
                 if (flags & 0x100) {
-                    pVoice->adsr[0] = (pVoice->adsr[0] & 0xFFF0) + pChannel->adsrSR;
+                    adsr = pVoice->adsr[0];
+                    adsr = (adsr & 0xFFF0) + pChannel->adsrSR;
+                    pVoice->adsr[0] = adsr;
                 }
                 updateMask |= flags & 0x7000;
                 pChannel->flags = 0;
@@ -5085,38 +5040,29 @@ void func_8003E900(void) {
         i++;
     } while (i < NUM_VOICES);
 
-    pSpu = g_pSoundSpuRegisters;
+    pVoice = (SPU_VOICE_REG*)g_pSoundSpuRegisters;
     if (updateMask & 0xFFFF) {
         if (updateMask & 0x1000) {
-            pSpu->_rxx.chan_fm[0] = chanFmMask;
-            pSpu->_rxx.chan_fm[1] = chanFmMask >> 16;
+            ((SpuUnion*)pVoice)->_rxx.chan_fm[0] = chanFmMask;
+            ((SpuUnion*)pVoice)->_rxx.chan_fm[1] = chanFmMask >> 16;
         }
         if (updateMask & 0x2000) {
-            pSpu->_rxx.noise_mode[0] = noiseModeMask;
-            pSpu->_rxx.noise_mode[1] = noiseModeMask >> 16;
+            ((SpuUnion*)pVoice)->_rxx.noise_mode[0] = noiseModeMask;
+            ((SpuUnion*)pVoice)->_rxx.noise_mode[1] = noiseModeMask >> 16;
         }
         if (updateMask & 0x4000) {
-            pSpu->_rxx.rev_mode[0] = revModeMask;
-            pSpu->_rxx.rev_mode[1] = revModeMask >> 16;
+            ((SpuUnion*)pVoice)->_rxx.rev_mode[0] = revModeMask;
+            ((SpuUnion*)pVoice)->_rxx.rev_mode[1] = revModeMask >> 16;
         }
     }
 
     keyOnFlags = g_SoundKeyOnFlags;
     if (keyOnFlags != 0) {
-        pSpu->_rxx.key_on[0] = keyOnFlags;
-        pSpu->_rxx.key_on[1] = keyOnFlags >> 16;
+        ((SpuUnion*)pVoice)->_rxx.key_on[0] = keyOnFlags;
+        ((SpuUnion*)pVoice)->_rxx.key_on[1] = keyOnFlags >> 16;
         g_SoundKeyOnFlags = 0;
     }
 }
-#endif
-
-
-
-
-
-
-
-
 
 void SoundApplyPendingKeyOff(void) {
     u32 flags = g_unk_VoicesNeedingProcessing;
