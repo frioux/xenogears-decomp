@@ -859,162 +859,22 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
     return pTarget;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-// (SUPERSEDED by the ROUND 639 note above the stub: 89.50%, 1108 bytes / 277 insns, instruction
-// multiset identical to retail's INCLUDING the s3 pair; only register naming and the 0xA8/0xAC
-// statement order still differ.)
-// Best attempt as of round 606 was 85.47% (1100 bytes / 275 instructions; retail 1108 / 277). The residual is
-// retail's EIGHTH callee-saved register and the two instructions its save/restore pair costs, plus
-// the register renaming that follows from it. Retail hands out pSpriteData=s2, pAnimEntry=s7,
-// pAnimPackage=s3, numDirections=s1, type=s5, pAnimTask=s4, pTarget=s0, savedWorkListAdds=s6. This
-// body hands out seven, because pAnimPackage (last use 0x1441C) and pTarget (born 0x14448) do not
-// interfere and gcc gives both s0. Retail's s3 is `lw $s3,0x24($s0)` - a provably DEAD read of
-// pTarget->pVramData (the only read of s3 in the function, and nothing stores +0x24 anywhere), so
-// the pair exists exactly because that dead load ended up in a call-crossing pseudo's register.
-// LOAD-BEARING SOURCE FACTS (each measured): the field_0x7C pair must be written with the NEGATED
-// test (`if (!(pSpriteData->flags_0xA8 & 1))` copy, else NULL) - the plain form is 84.31 and lays
-// the arms out the other way; inside the flagBit block field_0x3A is stored BEFORE field_0x40; and
-// the field_0x40/0x3C stores stay in the interleaved order below. The self-store
-// `pTarget->pVramData = pVramData;` is deleted by cse as redundant while the load survives - that is
-// the only way to get the load into the body at all.
-// MEASURED DEAD, all against the 85.47 / 1100 baseline unless noted: routing the parameter through
-// the local (`pVramData = pAnimPackage;` at the top, pVramData passed to AnimTaskCreate) 85.47 /
-// 1100 - gcc coalesces the copy and the allocno merge is unchanged; `pAnimPackage =
-// pTarget->pVramData;` alone 85.35 / 1096 / 274 (delete_trivially_dead_insns removes the load
-// outright); the parameter as scratch WITH the self-store back 85.35 / 1096 / 274 and gcc keeps the
-// STORE and drops the load; load kept and the store moved after func_80024730 85.96 / 1104 / 276 -
-// the best score any shape has reached, but WRONG CODE (gcc drops the load and emits `sw
-// $s2,0x24($s0)`, storing numDirections' register), so it is not a body to ship; loading through
-// pAnimTask->spriteData.pVramData before pTarget exists 84.61 / 1104 / 276; the pair at the tail
-// before func_80023538 84.40; -G0 84.35; gcc-2.6.0 compile-fails; and all nine declaration
-// permutations of the eight locals 85.47, so the hand-out is not allocno-number driven.
-// The masks an earlier note blamed are NOT the cause: this body materialises both field_0x40 masks
-// (0xFFFE1FFF, 0xFFFBFFFF) at the head of the post-call block exactly as retail does.
-// Verdict: GIV_TIE, not a spelling problem - lever a-dead-load-emitted-but's prescription ("find the
-// call that consumed it") has no candidate here, and a source use of the loaded value reintroduces
-// an instruction retail does not have. The three externs the body needs are already live above it.
-// ROUND 558 un-park re-screen: compiles clean alone, re-scores 85.47 / 1100 bytes / 275 insns (the
-// missing eighth callee-saved register). cdk -O2 -G0 84.35, gcc-2.7.2-psx 82.87, gcc-2.6.0 82.87;
-// no compiler allocates the extra s-register, so the tie is not a preset.
-
-
-// ROUND 6xx redo lane: the parked low body's residual (1) is CLOSED. Spelling the dead 0x24 read as
-// the PARAMETER's round-trip (pAnimFile = pSpriteData->pVramData, then pSpriteData->pVramData =
-// pAnimFile) is the same lever that closed func_80023B84 above, and it buys two things at once: the
-// prologue's s0/s1 hand-out becomes retail's exactly (pAnimFile=s1, jointTaskSize=s0) and the
-// pVramData value inherits the dead parameter's allocno, so the load is lw s1,0x24 - retail's
-// register. 704 bytes / 176 insns against retail's 700 / 175, 173 differing rows against the parked
-// body's 187. objdiff reads 85.59 where that body read 85.83: its percentage is NOT monotone for the
-// same delta, judge this park by the rows.
-// Residual is now ONE construct, and everything left in the diff derives from it: retail keeps
-// pSpriteData in t0 (addiu t0,s0,0x38) and gcc puts it in a3 here, which leaves a3 free for the
-// 0x7FF80 mask (lui a3,0x7 in the second beqz's delay slot, ori a3,a3,0xff80 in a load-delay slot)
-// and pushes the template to t1; with a3 taken by the pointer this body's four if-block constants
-// land a0/a1/a2/v1 instead and one delay slot becomes the extra (176th) nop. So the target for the
-// next lane is the t0 hand-out alone, not the mask materialisation.
-// MEASURED DEAD this round on the round-trip body: declaring pTemplate before pSpriteData is
-// byte-identical (declaration order does not reach a local-alloc hand-out), and the earlier park's
-// readings that this supersedes - a taskSize local, a u32 size copy, cdk -O2 -G0, -O3, gcc-2.6.0,
-// gcc-2.7.2-psx, all nine declaration permutations - are unchanged. NOTE the round-trip spelling is
-// not source a 1998 programmer would write; it is the only spelling that closes (1), and if a later
-// lane finds a realistic sink for that dead read it should replace this one.
-// ROUND 666 re-measure: 85.59% (704 bytes / 176 insns; retail .size is 700 / 175), 173
-// differing rows, and the whole diff is ONE allocator hand-out.
-// Retail: pSpriteData=t0 ($8), pTemplate=t1 ($9), and the if-block masks a1=0x3FFFFFFF,
-// a2=0xFFF8007F, a3=0x7FF80, a0 rotating the small constants.
-// This body: pSpriteData=a3 ($7), pTemplate=t0 ($8), masks a1/a2 and v1.
-// MECHANISM: pSpriteData (~50 refs) is the highest-priority call-clobbered allocno, so
-// global-alloc hands it the lowest-numbered call-clobbered register that no LOCAL allocno
-// holds anywhere inside its range. Retail's if-block has one more in-block pseudo in $7 (its
-// 0x7FF80 mask), which is what pushes the pointer to t0; ours does not, so the pointer takes
-// a3 and every constant and scratch below it shifts one register. The rest follows: our
-// 0x7FF80 lands in a1 where retail has a3, retail's lui a3,0x7 in the beqz delay slot becomes
-// our lui of 0xFFF80000, and one load-delay slot loses its fill (the 176th instruction, the
-// only size difference).
-// MEASURED this round: tail-block source order with 0x40 stored before 0x3C (retail's order;
-// the body below has 0x3C first) - byte-identical stream, 85.59 both ways; -O3 80.18.
-// Earlier lanes: cdk -G0 84.35, gcc-2.7.2-psx 82.87, gcc-2.6.0 82.87, and all nine declaration
-// permutations unchanged, so the tie is neither a preset nor a declaration-order question.
-// The pVramData round-trip (pAnimFile = pSpriteData->pVramData, restored at 0x24) is
-// load-bearing: it is what puts retail's s1 on that dead read and gives the prologue retail's
-// s0/s1 hand-out. It is not source a 1998 programmer would write - a realistic sink for that
-// read is still owed, and it must not consume the loaded value.
-// ROUND 686: re-measured after unpark: 85.59%, 704 bytes / 176 insns vs retail 700 / 175, 173
-// differing rows, ONE construct (the pSpriteData hand-out). The -dl/-dg dump now names it and
-// proves the mechanism exactly: "8 regs to allocate: 87 88 86 81 89 82 90 85" with dispositions
-// "87 in 7  88 in 8  86 in 16  81 in 17  89 in 18  82 in 19  90 in 20  85 in 21" and
-// "Register 87 used 40 times across 115 insns; ... pointer" (pSpriteData), 88 = pTemplate
-// (20 refs / 83 insns), both GR_REGS with no call crossing. 87 conflict list is
-// "2 3 4 5 6 29 ..." - i.e. $4/$5/$6 are taken by the if-block locals and $7 IS FREE, so the
-// highest-priority allocno takes $7=a3 and everything under it shifts one register.
-// Retail needs $7 occupied by one more if-block local (its 0x7FF80 mask is in a3), which is the
-// only missing piece: 87 then falls to $8=t0 and 88 to $9=t1 exactly as retail.
-// Ours has three simultaneous locals ($4,$5,$6) because 0x7FF80 and 0x3FFFFFFF share one
-// register - their live ranges do not overlap in our scheduled stream, and in retail they do
-// because dbr hoisted the 0xA8 load (lw a0,168(t0)) and the 0x3FFFFFFF lui into earlier load
-// slots. So the knob is the SCHEDULE, not a spelling: this cc1 runs with -fschedule-insns AND
-// -fschedule-insns2 enabled (build/.../temp1.c.s "options enabled"), so statement order is not
-// decisive and the four prior lanes declaration-order screens could not have moved it.
-// Next lane: give the if-block a fourth simultaneous local (a source-level u32 that lives from
-// an early read to a late store in that block) - do NOT re-run declaration permutations.
-// ROUND 707: 92.54% / 700 bytes / 175 insns, retail's EXACT .size and instruction count, 60 differing
-// rows (the earlier bodies' 704 bytes / 176 could never have linked - retail's .size is 700).
-// WHAT CLOSED IT: the field_0xAC 0xFFF8007F|0x7FF80 statement is NOT one expression. Written as an
-// in-place TWO-statement chain on a local
-//     a8Flags = pSpriteData->flags_0xA8 & 0x3FFFFFFF;
-//     a8Flags |= flags << 30;
-//     pSpriteData->flags_0xA8 = a8Flags;
-// cc1 emits retail's `and a0,a0,a1` on the target word, hoists the 0x3FFFFFFF lui to retail's early
-// slot and gives pSpriteData/template retail's EXACT $t0/$t1 (the hand-out the whole park was about).
-// The 3-statement form (`x = w; x &= M; x |= v;`) instead costs a register ($t1/$t2, 84.73 at the same
-// 700/175) and the single expression is 704/176.
-// Residual now: the two constant masks are MIRRORED - retail keeps 0x7FF80 in $a3 and 0xFFF8007F in
-// $a2, this body $a2/$a3 the other way round; every other register (pSpriteData $t0, template $t1,
-// a0 rotating, a1 0x3FFFFFFF) is retail's. MEASURED: writing the 0x7FF80 term FIRST in the or
-// ((tpl & 0x7FF80) | (target & 0xFFF8007F)) DOES flip the two masks into retail's registers ($a3/$a2)
-// and drops to 56 rows, but it moves the or's in-place tie to the template term (`or v1,v1,v0` vs
-// retail's `or v0,v0,v1`), 91.82% - so mask-register order follows which constant's pseudo is created
-// first, and the or ties on the first term: the two halves are one knob and one of them is always
-// wrong. Also measured this round: the a8Flags load written early in the block (byte-identical 85.59
-// on the old body), a do{}while(0) barrier before it (178 insns / 712 bytes, 82.67).
-// NEXT: a spelling whose or's FIRST term is the target word while the 0x7FF80 constant is created
-// first - i.e. build the template term in a statement of its own before the or.
-// ROUND 721: 91.93% / 700 bytes / 175 insns = retail .size exactly (linkable), 52 differing rows. The parked body read 92.54 / 700 / 175 at 60 rows, so judge this one by the rows: objdiff fuzzy is not monotone.
-// WHAT MOVED (the note above asked for it): the 0x7FF80 term of the flags_0xAC RMW broken into a statement of its own, u32 tplFlags = pTemplate->flags_0xAC.flags & 0x7FF80; before the or. That creates the 0x7FF80 pseudo first and the mask mirror is GONE - retail a3 = 0x7FF80 (lui in the second beqz delay slot) and a2 = 0xFFF8007F come out exactly, and the whole 0xAC chain including the 0xA8/0xAC 2-bit swap then matches retail instruction for instruction (60 -> 52 rows).
-// RESIDUALS left, in size order. (a) the flags join of the 0xA8 block is mirrored but instruction-identical: retail or v0,v0,v1 / sll v1,v0,0x1e / or a0,a0,v1, this body or v1,v1,v0 / sll v0,v1,0x1e / or a0,a0,v0. (b) the tail block emits the 0x3C read-modify-write chain before the 0x40 chain where retail emits 0x40 first, and retail hoists BOTH tail word loads and the g_GfxWorkListCapacity lhu to the block head (lw a0,64 / lw v1,60 / lui+lhu a1) while this body loads the 0x40 word and the lhu late. (c) one schedule slot: retail fills the load-delay after lw v0,116(t1) with lui a2,0xfff8; the body has li a0,-7937 there and the lui two instructions later.
-// MEASURED DEAD this round, all at 700 / 175 unless noted: the commuted join for (a), flags = ((tpl & 3) << 2) | (tplA8 >> 30), is 86.47% / 704 bytes / 176 insns / 177 rows - it rotates the whole function, so operand order is not the lever for (a); the two tail words named into u32 locals and stored afterwards (cc1 folds both back, 90.97, same 52 rows); the typed view g_SpriteFlags0x3C(pSpriteData).flags for the 0x3C RMW (90.97, same 52 rows, costs the a1/v0 mask hand-out - raw cast kept).
-// The body still carries the pAnimFile = pSpriteData->pVramData round-trip (load-bearing for retail s1) and the raw (*(u32*)((u8*)pSpriteData + 0x3C)) casts, so it is ROUGH.
-// ROUND 741 re-measure after un-park: 91.93% / 700 bytes / 175 insns (retail's exact .size and count: linkable), 52 differing rows - no drift from the R721 body. Measured this round, all at 700 / 175 and every one of them 52 rows: the two tail RMW statements swapped in source order (byte-identical, sched decides, as R721 predicted for the twin); both tail words named into u32 locals read before the four zero stores (cc1 folds them back, 90.97); the capacity read hoisted into a u16 local at the block head (90.97, the same fold); the 0xA8/0xAC flags join as an in-place two-statement chain in retail's commuted operand order ((ac&3)<<2 first, then |= a8>>30) - which IS retail's in-place or v0,v0,v1 - but it rotates the block and reads 86.47 / 704 / 176 / 177 rows, so (a) is a genuine tie: retail's in-place or and retail's ((a8>>30)|...) operand order are mutually exclusive from source, exactly as R721 concluded. REMAINING residual unchanged: (a) the flags join mirror (6 rows), (b) the tail block's load/register schema (44 rows: retail hoists BOTH tail words and the capacity lhu to the block head with 0xFFFE1FFF in v0 and -4 created late at its use, this body materialises -4 at the head which is one register too many for the 0x40 load to hoist), (c) one load-delay slot (lui a2,0xfff8 vs li a0,-7937). Below the 99% permuter gate; four earlier lanes plus this one have not moved it.
-// ROUND 741: 92.36% / 700 bytes / 175 insns (retail's exact .size and count, linkable), 36 differing rows - a NEW BEST over R721's 52 rows, and residual (a) is CLOSED. WHAT CLOSED IT is lever a-half-of-a-bitfield-index-hoisted-into-an-arm-local-orders-the-or: hoist the 0xA8 HALF into a block local READ FIRST (u32 highBits = (u32)pTemplate->flags_0xA8 >> 30;) and then write the or with the 0xAC half first (flags = ((pTemplate->flags_0xAC.flags & 3) << 2) | highBits;) - the or's destination then coalesces with the 0xAC half, which is retail's exact 'or v0,v0,v1 / sll v1,v0,0x1e / or a0,a0,v1', and the 0xAC 2-bit store's mirror goes with it. The plain commuted ONE-EXPRESSION spelling (86.47 / 704 / 176) fails because it creates the 0xAC term first and so rotates the whole function: the two-statement hoist is the only form that keeps retail's load order AND retail's or. REMAINING residual, ONE block, 34 of the 36 rows, all of it the tail: retail hoists BOTH tail words and the capacity lhu to the block head (lw a0,64 / lw v1,60 / lui+lhu a1) and creates its -4 mask LATE at that mask's own use, while this body materialises 0xFFFE1FFF and -4 at the head, and the -4 is the register that costs the second load its hoist (retail holds 4 values at the head: 0x40, 0x3C, capacity, mask; this body: 0x3C, mask1, -4, (type&3)). The 0x3C chain also stores before the 0x40 chain (retail's order is 0x40 then 0x3C; the two words are disjoint so sched may swap them freely). Plus (c), one load-delay slot: retail fills the slot after lw v0,116(t1) with lui a2,0xfff8, the body has li a0,-7937 there. MEASURED DEAD at 700 / 175 on the pre-R741 body (all 52 rows): tail RMW source order swapped (byte-identical), both tail words named into u32 locals (folded back, 90.97), capacity hoisted into a u16 local at the block head (folded back, 90.97). Below the 99% permuter gate; five earlier lanes plus this one have not moved the tail block.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023FD8);
-#else
 AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 jointTaskSize) {
     u8* pAnimationOffsets;
     void* pAnimEntry;
     AnimTask* pAnimTask;
     SpriteData* pSpriteData;
     SpriteData* pTemplate;
+    SpriteBitsView* pSrc;
     s32 numDirections;
     s32 type;
-    u32 flags;
 
     pAnimationOffsets = *(u8**)((u8*)pAnimFile + 0x10);
     pAnimEntry = (void*)(((u16*)pAnimationOffsets)[index + 1] + (mem_addr)pAnimationOffsets);
     numDirections = AnimEntryGetNumDirections((u16*)pAnimEntry);
     type = func_80023468(numDirections);
     pAnimTask = AnimTaskCreate(numDirections, type, pAnimFile, jointTaskSize, NULL);
-    *(u32*)((u8*)pAnimTask + 0x14) |= 0x20000000;
+    pAnimTask->task1.unk14_1 = 1;
     pSpriteData = &pAnimTask->spriteData;
     pAnimFile = pSpriteData->pVramData;
     pSpriteData->field_0x70 = NULL;
@@ -1022,32 +882,24 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
     if (g_IsBattle) {
         pTemplate = D_800C3E1C;
         if (pTemplate) {
-            u32 a8Flags;
-            u32 tplFlags;
-            u32 highBits;
-
+            pSrc = (SpriteBitsView*)pTemplate;
             pSpriteData->pCurAnimFile = pTemplate->pCurAnimFile;
             pSpriteData->pDefaultAnimFile = pTemplate->pDefaultAnimFile;
             pSpriteData->pTargetEntitySprite = pTemplate->pTargetEntitySprite;
             pSpriteData->moveSpeed = pTemplate->moveSpeed;
             pSpriteData->direction = pTemplate->direction;
-            pSpriteData->field_0x40 = (pSpriteData->field_0x40 & ~0x1F00) | (pTemplate->field_0x40 & 0x1F00);
-            (*(u32*)((u8*)pSpriteData + 0x3C)) = ((*(u32*)((u8*)pSpriteData + 0x3C)) & ~8) | ((*(u32*)((u8*)pTemplate + 0x3C)) & 8);
-            (*(u32*)((u8*)pSpriteData + 0x3C)) = ((*(u32*)((u8*)pSpriteData + 0x3C)) & ~0x10) | ((*(u32*)((u8*)pTemplate + 0x3C)) & 0x10);
-            *(u8*)((u8*)pSpriteData + 0x3D) = *(u8*)((u8*)pTemplate + 0x3D);
+            ((SpriteBitsView*)pSpriteData)->unk40_8 = pSrc->unk40_8;
+            ((SpriteBitsView*)pSpriteData)->flipX = pSrc->flipX;
+            ((SpriteBitsView*)pSpriteData)->flipY = pSrc->flipY;
+            ((SpriteBitsView*)pSpriteData)->unk3C_8 = pSrc->unk3C_8;
             pSpriteData->scale = pTemplate->scale;
-            (*(u32*)((u8*)pSpriteData + 0x3C)) = ((*(u32*)((u8*)pSpriteData + 0x3C)) | 0x4000000) & ~4;
-            pSpriteData->flags_0xAC.flags = (pSpriteData->flags_0xAC.flags & ~4) | (pTemplate->flags_0xAC.flags & 4);
-            tplFlags = pTemplate->flags_0xAC.flags & 0x7FF80;
-            pSpriteData->flags_0xAC.flags = (pSpriteData->flags_0xAC.flags & 0xFFF8007F) | tplFlags;
+            ((SpriteBitsView*)pSpriteData)->unk3C_26 = 1;
+            ((SpriteBitsView*)pSpriteData)->hidden = 0;
+            ((SpriteBitsView*)pSpriteData)->unkAC_2 = pSrc->unkAC_2;
+            ((SpriteBitsView*)pSpriteData)->unkAC_7 = pSrc->unkAC_7;
             pSpriteData->field_0x7C = pTemplate->field_0x7C;
             pSpriteData->field_0x7C = pTemplate->field_0x7C;
-            highBits = (u32)pTemplate->flags_0xA8 >> 30;
-            flags = ((pTemplate->flags_0xAC.flags & 3) << 2) | highBits;
-            a8Flags = pSpriteData->flags_0xA8 & 0x3FFFFFFF;
-            a8Flags |= flags << 30;
-            pSpriteData->flags_0xA8 = a8Flags;
-            pSpriteData->flags_0xAC.flags = (pSpriteData->flags_0xAC.flags & ~3) | (flags >> 2);
+            SetSpriteBlend((SpriteBitsView*)pSpriteData, GetSpriteBlend(pSrc));
             pSpriteData->field_0x50 = pTemplate->field_0x50;
             *(u8*)((u8*)pSpriteData + 0x8D) = *(u8*)((u8*)pTemplate + 0xAF);
         }
@@ -1056,8 +908,8 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
     pSpriteData->pDefaultAnimFile = NULL;
     pSpriteData->curSpriteFrame = 0;
     pSpriteData->pVramData = pAnimFile;
-    pSpriteData->field_0x40 = (pSpriteData->field_0x40 & 0xFFFE1FFF) | ((numDirections & 0xF) << 13);
-    (*(u32*)((u8*)pSpriteData + 0x3C)) = ((*(u32*)((u8*)pSpriteData + 0x3C)) & ~3) | (type & 3);
+    ((SpriteBitsView*)pSpriteData)->animType = numDirections;
+    ((SpriteBitsView*)pSpriteData)->type = type;
     pSpriteData->field_0x82 = *(u16*)&g_GfxWorkListCapacity;
     pSpriteData->position.x = pOffset->vx << 16;
     pSpriteData->position.y = pOffset->vy << 16;
@@ -1066,7 +918,6 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
     func_80024730(pAnimTask);
     return pAnimTask;
 }
-#endif
 
 
 
