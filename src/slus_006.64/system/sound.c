@@ -2251,8 +2251,8 @@ void SoundMuteElementsByFlags(AudioManager* pManager, u32 flags) {
     } while (--count != 0);
 }
 
-void SoundSetAudioManagerUnk1B(AudioManager* pManager, u8 value) {
-    pManager->unk_0x1b = value;
+void SoundSetAudioManagerScriptCondition(AudioManager* pManager, u8 value) {
+    pManager->scriptCondition = value;
 }
 
 // The play-time record SoundGetAudioManagerPlayTime fills.
@@ -2600,7 +2600,7 @@ void SoundInitializeAudioManager(AudioManager* manager) {
 
     manager->barCount = 1;
     manager->unk_0x1a = 0;
-    manager->unk_0x1b = 0;
+    manager->scriptCondition = 0;
     manager->lowestLoopCount = 0;
     manager->beatCount = 0;
     manager->beatsPerBar = SOUND_DEFAULT_BEATS_PER_BAR;
@@ -3556,7 +3556,7 @@ u8* SoundScriptNop3(u8* pScript, AudioManager* pAudioManager, AudioElement* pAud
 u8* SoundScriptConditionalSaveIP(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     u8 value = *pScript++;
 
-    if (value == pAudioManager->unk_0x1b) {
+    if (value == pAudioManager->scriptCondition) {
         pAudioElements->savedScriptIP = pScript;
         pAudioElements->savedOctave = pAudioElements->octave;
     }
