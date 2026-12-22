@@ -41,9 +41,9 @@ extern int g_MemberChangeMenuPointerCursorInitY[]; // Y positions for cursor?
 
 // First 3 indices = party members
 // Last 6 indices = benched members
-extern int g_MemberChangeMenuCurserPositionsX[];
+extern int g_MemberChangeMenuCursorPositionsX[];
 // = { 32, 32, 32, 144, 144, 144, 144, 144, 144 }
-extern int g_MemberChangeMenuCurserPositionsY[];
+extern int g_MemberChangeMenuCursorPositionsY[];
 // = { 38, 94, 150, 22,  54, 86, 118, 150, 182}
 
 // Cursor position indices
@@ -90,7 +90,7 @@ u_short MemberChangeMenuIsCharacterFlagSet(u_short flags, u_char characterId) {
     return g_MemberChangeMenuCharacterBitMasks[characterId] & flags;
 }
 
-void MemberChangeMenuUnk32CManager(u_char isInitialization) {
+void MemberChangeMenuSetCardData(u_char isInitialization) {
     if (isInitialization) {
         g_Menu->pCardData = HeapAlloc(sizeof(MenuCardData), 0);
         bzero(g_Menu->pCardData, sizeof(MenuCardData));
@@ -118,7 +118,7 @@ void MemberChangeMenuSetSelectionMenu(u_char bIsInitialization) {
     HeapFree(g_Menu->pSelectionMenu);
 }
 
-void MemberChangeMenuUnk354Manager(u_char isInitialization) {
+void MemberChangeMenuSetSubmenuPrims(u_char isInitialization) {
     if (isInitialization) {
         g_Menu->pSubmenuPrims = HeapAlloc(sizeof(MenuSubMenuPrims), 0);
         bzero(g_Menu->pSubmenuPrims, sizeof(MenuSubMenuPrims));
@@ -136,7 +136,7 @@ void MemberChangeMenuDressingRoomManager(u_char isInitialization) {
     HeapFree(g_Menu->pDressingRoom);
 }
 
-void MemberChangeMenuUnk348Manager(u_char isInitialization) {
+void MemberChangeMenuSetCursorPrims(u_char isInitialization) {
     if (isInitialization) {
         g_Menu->pCursorPrims = HeapAlloc(sizeof(MenuSelectionCursorPrims), 0);
         bzero(g_Menu->pCursorPrims, sizeof(MenuSelectionCursorPrims));
@@ -253,7 +253,7 @@ void MemberChangeMenuResetRenderContext(void) {
     g_Menu->renderContext = 0;
 }
 
-void MemberChangeMenuFillVramRectWhite(void) {
+void MemberChangeMenuLoadTextPalette(void) {
     RECT rect;
     u_short* pVramData;
     u8 _unused[0x8];
@@ -367,7 +367,7 @@ void MemberChangeMenuInitializeMenuStrings(void) {
     SystemTransferPaletteToVRAM(0, 0x1D1);
     g_Menu->titleStrings[0].pVramBuffer = HeapAlloc(0x38E, 0);
     MemberChangeMenuRenderMenuStringsToVram(&g_Menu->titleStrings[0], g_MemberChangeMenuStringIds, 0, 4);
-    MemberChangeMenuFillVramRectWhite();
+    MemberChangeMenuLoadTextPalette();
 }
 
 void MemberChangeMenuInitializeWindowBorders(void) {
@@ -954,7 +954,7 @@ void MemberChangeMenuDrawCursors(void) {
     }
 }
 
-void MemberChangeMenuRenderStrings4E0(void) {
+void MemberChangeMenuRenderTitleStrings(void) {
     int i;
 
     for (i = 0; i < 4; i++) {
@@ -964,7 +964,7 @@ void MemberChangeMenuRenderStrings4E0(void) {
     }
 }
 
-void MemberChangeMenuRenderStrings6E0(void) {
+void MemberChangeMenuRenderOptionStrings(void) {
     int i;
 
     for (i = 0; i < 8; i++) {
@@ -974,7 +974,7 @@ void MemberChangeMenuRenderStrings6E0(void) {
     }
 }
 
-void MemberChangeMenuRenderStringsAE0(void) {
+void MemberChangeMenuRenderSubMenuChoiceStrings(void) {
     long interpolated;
     long flag;
     int i;
@@ -1090,9 +1090,9 @@ void MemberChangeMenuRenderCharacters(void) {
 }
 
 void MemberChangeMenuRenderStringLayers(void) {
-    MemberChangeMenuRenderStrings4E0();
-    MemberChangeMenuRenderStrings6E0();
-    MemberChangeMenuRenderStringsAE0();
+    MemberChangeMenuRenderTitleStrings();
+    MemberChangeMenuRenderOptionStrings();
+    MemberChangeMenuRenderSubMenuChoiceStrings();
 }
 
 void MemberChangeMenuRenderTopWindowBorder(int index) {
@@ -1621,12 +1621,12 @@ void MemberChangeMenuFree(void) {
         MemberChangeMenuUpdateAndRender();
     } while (g_Menu->renderContext != 0);
 
-    MemberChangeMenuUnk32CManager(MENU_DATA_FREE);
+    MemberChangeMenuSetCardData(MENU_DATA_FREE);
     MemberChangeMenuSetManager(MENU_DATA_FREE);
     MemberChangeMenuSetSelectionMenu(MENU_DATA_FREE);
-    MemberChangeMenuUnk354Manager(MENU_DATA_FREE);
+    MemberChangeMenuSetSubmenuPrims(MENU_DATA_FREE);
     MemberChangeMenuDressingRoomManager(MENU_DATA_FREE);
-    MemberChangeMenuUnk348Manager(MENU_DATA_FREE);
+    MemberChangeMenuSetCursorPrims(MENU_DATA_FREE);
 
     HeapFree(g_Menu->resources);
     HeapFree(g_Menu->pStringBank);
@@ -1919,16 +1919,16 @@ void MemberChangeMenuSetCursorToCharacter(u_char isBenchedCharWindowActive, int 
         func_8002675C(
             g_Menu->resources, MENU_TEX_POINTER_CURSOR,
             &g_Menu->pCursors->polysCursor[0], g_Menu->renderContext,
-            g_MemberChangeMenuCurserPositionsX[offset + characterIndex],
-            g_MemberChangeMenuCurserPositionsY[offset + characterIndex],
+            g_MemberChangeMenuCursorPositionsX[offset + characterIndex],
+            g_MemberChangeMenuCursorPositionsY[offset + characterIndex],
             0x800
         );
     } else {
         func_8002675C(
             g_Menu->resources, MENU_TEX_POINTER_CURSOR,
             &g_Menu->pCursors->polysCursor[2], g_Menu->renderContext,
-            g_MemberChangeMenuCurserPositionsX[offset + characterIndex],
-            g_MemberChangeMenuCurserPositionsY[offset + characterIndex],
+            g_MemberChangeMenuCursorPositionsX[offset + characterIndex],
+            g_MemberChangeMenuCursorPositionsY[offset + characterIndex],
             0x800
         );
     }
@@ -2216,12 +2216,12 @@ void MemberChangeMenuMainLoop(void) {
 }
 
 void MemberChangeMenuMain(void) {
-    MemberChangeMenuUnk32CManager(MENU_DATA_INITIALIZE);
+    MemberChangeMenuSetCardData(MENU_DATA_INITIALIZE);
     MemberChangeMenuSetManager(MENU_DATA_INITIALIZE);
     MemberChangeMenuSetSelectionMenu(MENU_DATA_INITIALIZE);
-    MemberChangeMenuUnk354Manager(MENU_DATA_INITIALIZE);
+    MemberChangeMenuSetSubmenuPrims(MENU_DATA_INITIALIZE);
     MemberChangeMenuDressingRoomManager(MENU_DATA_INITIALIZE);
-    MemberChangeMenuUnk348Manager(MENU_DATA_INITIALIZE);
+    MemberChangeMenuSetCursorPrims(MENU_DATA_INITIALIZE);
     MemberChangeMenuSetCharacters(MENU_DATA_INITIALIZE);
     g_Menu->pSelectionMenu->vramRect.x = MENU_SCREEN_VRAM_X;
     g_Menu->pSelectionMenu->vramRect.y = MENU_SCREEN_VRAM_Y;
