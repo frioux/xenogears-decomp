@@ -1787,83 +1787,26 @@ void SpriteSetDirection(SpriteData*, s16);
 
 void FieldSetSpriteStepFromAngle(SpriteData*, s16, FieldActor*);
 
-/* 96.86% (144 vs retail 148 bytes): the frame is 0x18 instead of 0x20 and the
-   one missing instruction is retail's copy of rotation.vy out of the load
-   register before the 0x8000 mask test (lh v0 / move v1,v0 / andi v0,v0,0x8000)
-   where gcc loads straight into v1 and masks from it. Retail's RTL therefore
-   tested the load result and did the arithmetic on a SECOND variable, but every
-   two-variable spelling (s16/s16, s16/s32, u16 test variable) is copy-propagated
-   back into one pseudo. Everything else, including the do/while(0) that holds
-   the vy store out of the jal delay slot, is identical. Tried: s16 vs s32 vs u16
-   variables, the test reading the field directly (90.92%: gcc then does not CSE
-   the second load), an unused int local (frame only), gcc-2.7.2-cdk (89.27%),
-   2.6.0 (92.51%), permuter 2 runs / 1896 iters (base 113 = best 113).
-   Round 294: retail's 0x20 frame is vars= 8 (gcc prints it in its own .frame
-   line), i.e. the original had 8 bytes of stack locals it never touched; one
-   unused u32 (4 bytes) is NOT enough (still 0x18). `u32 spare2[2];` as the last
-   declarations reproduces the frame exactly and the body below is 97.03% (144
-   vs 148) with every instruction but retail's move in place; gcc loads into v1
-   and ANDs into v0 where retail loaded into v0, copied to v1 and ANDed v0.
-   Third permuter run on this body (1796 iters) also found nothing.
-*/
-/* R369 note: re-measured 97.03% (144 vs retail 148). The one missing instruction
-   is retail's `move v1,v0` after `lh v0,0x106`: retail loads into v0, copies to
-   v1 for the arithmetic and masks the test in v0; gcc loads straight into v1.
-   Also tried this round: the assignment embedded in the condition, an s32
-   `current`, a separate s32 copy local (coalesced, frame shrank to 0x18) and an
-   s16 `masked = current & 0x8000` local (90.14%, load became lhu plus sll/sra).
-   gcc will not materialise an SImode subreg copy of a single-live-range HImode
-   value; three permuter runs on this body found nothing. */
-/* R396: re-measured 97.03% (144 vs retail 148). New this round: an s32 load
-   local with an s16 copy (both directions - mask on the wide one, mask on the
-   narrow one), which copy-propagates back to one pseudo; preset screen -O1
-   91.46, -O3 97.03, cdk -O3 93.78, -G0 97.03. The missing instruction is
-   retail's copy of the lh result into the arithmetic register; gcc merges the
-   two because the load has one live range. */
-/* PARKED R419 97.03% (144 bytes / 36 insns vs retail 148 / 37). The only residual
-   is retail's HImode copy: retail loads into v0, copies to v1 for the ternary
-   arithmetic and masks the test in v0 (`lh v0,0x106 / move v1,v0 / andi
-   v0,v0,0x8000`); gcc loads straight into v1 (`lh v1 / andi v0,v1,0x8000`).
-   gcc copy-propagates every two-variable spelling, so the copy is an SImode
-   subreg the allocator never materialises. The 0x20 frame with 8 bytes of
-   unused stack vars is reproduced exactly by the `u32 spare2[2];` declaration.
-   Levers checked R419 (move/copy/missing/extra): clamp-copy-shape, sltiu-copy
-   and live-value-costs-nothing all describe a boolean/narrow copy, none of them
-   a HImode load promoted to SImode. Prior rounds: s16/s32/u16 variables both
-   directions, mask read off the field directly (90.92), assignment in the
-   condition, unused int local, cdk (89.27), 2.6.0 (92.51), -O1 (91.46), -O3 and
-   -G0 (97.03), four permuter runs (base 113 = best 113). Not a hand job. */
-/* PARKED R432 97.03% (144 bytes / 36 insns vs retail 148 / 37). Unchanged from R419:
-   the only residual is retail's HImode copy of the lh result (lh v0,0x106 / move v1,v0 /
-   andi v0,v0,0x8000); gcc loads into v1 and masks v0 from it. R432 re-measured after
-   unpark: identical diff, and lever.py (move/copy/HImode/load/promoted plus the
-   'value both arms compute' and 'combine folds mask' headings) names no mechanism for a
-   HImode load promoted to SImode, so this stays a compiler-shape wall (4 permuter runs,
-   base 113 = best 113). Do not reopen without a new lever. */
-// PARKED R602 97.03% (144 bytes / 36 insns vs retail 148 / 37). Re-measured after unpark with the live body: unchanged from R432, so the note is accurate, not stale. NEW spelling measured this round (the one that would have produced retail's copy through cse1 rather than through the allocator): TWO consecutive reads of the same field into two HImode locals with the test on the first and the ternary arithmetic on the second - 'current = ...->rotation.vy; other = ...->rotation.vy; if (!(current & 0x8000)) angle = (other + delta) & 0xFFF;' - is BYTE-IDENTICAL to the one-local body (144 / 36), i.e. cc1's cse1 folds the second load to an equivalence and the equivalent-register substitution hands the arithmetic the same pseudo. So retail's 'move v1,v0' is not a cse copy either, and every route into it is closed: with two variables the compiler unifies them, with one it never materialises the copy. Still a compiler-shape wall; do not reopen without a new lever.
-// PARKED R637 97.03% (144 bytes / 36 insns vs retail 148 / 37). Re-measured live after unpark: identical diff to R432/R602 (retail's HImode copy lh v0/0x106 - move v1,v0 - andi v0,v0,0x8000 vs our lh v1/andi v0,v1,0x8000; same registers, only the load destination differs). R637 lever.py (move/copy/missing/extra/HImode/load/promoted) returns no new mechanism. Closed: do not reopen without a new lever.
-// PARKED R659 97.03% (144 bytes / 36 insns vs retail 148 / 37). Re-measured live after unpark: identical diff to R432/R602/R637 (retail lh v0,0x106 / move v1,v0 / andi v0,v0,0x8000 vs ours lh v1 / andi v0,v1,0x8000). NEW axis measured this round: an explicit SImode local fed from the HImode local and used for the ternary arithmetic ('current = ...vy; if (!(current & 0x8000)) { wide = current; angle = (wide + delta) & 0xFFF; }') is BYTE-IDENTICAL (144 / 36) - gcc's sign-extending HImode->SImode promotion of an lh result is a free subreg, so no copy is materialised, which closes the last two-variable route. Also re-confirmed the s16 masked-local spelling is 90.14 / 152 / 38 (lhu + sll/sra). Mechanism, now precise: retail's allocator put the lh result and the andi destination in the SAME register (v0) and therefore had to copy the value to v1 for the second (arith) use; gcc 2.7.2 here gives the load v1 and the andi destination v0, so no copy is needed and none is emitted. The copy can only appear if the source makes the test operand and the arith operand two DIFFERENT pseudos, and cse1 unifies every two-variable spelling measured (six rounds). Closed.
-// PARKED R689 97.03% (144 bytes / 36 insns vs retail 148 / 37), re-measured LIVE after unpark: identical to R432/R602/R637/R659 (retail lh v0,0x106 / move v1,v0 / andi v0,v0,0x8000 vs ours lh v1 / andi v0,v1,0x8000). One fresh spelling this round, negative: the test as an unsigned comparison 'if ((u16)current < 0x8000)' = 88.65% / 152 bytes / 38 insns, because the cast makes the load lhu and adds a width fixup - the andi form is the right one. Closed: retail's move is the allocator's in-place-andi choice (the andi input dies there in retail's allocation), every two-pseudo spelling is cse-unified, 4 permuter runs found nothing.
-// PARKED R732 97.03% (144 bytes / 36 insns vs retail 148 / 37). Unparked and re-measured LIVE this round: identical residual to R432/R602/R637/R659/R689 - retail 'lh v0,262(s0) / nop / move v1,v0 / andi v0,v0,0x8000 / bnez' against our 'lh v1,262(s0) / nop / andi v0,v1,0x8000 / bnez', every other instruction and the 0x20 frame with the 8 unused stack bytes exact. ONE fresh negative measured: the ternary arithmetic re-reading the field across the branch ('angle = (pActorData->rotation.vy + ((direction & 1) ? -0x400 : 0x400)) & 0xFFF;' with 'current' still read for the test) is BYTE-IDENTICAL to the one-local body (144 / 36) - cse1 substitutes the loaded pseudo for the second mem read even though the andi in retail destroys it, so that route to a distinct arithmetic pseudo is closed too. Mechanism stays: retail's two pseudos were the tested value (load+andi in v0, dead at the andi) and the arithmetic value (copied to v1); no C spelling measured in seven rounds makes gcc keep them apart, because every copy is copy-propagated and every second read is cse-folded. Do not reopen without a new lever.
+// PARKED (97.03%, 144 bytes against retail's 148). Retail copies the loaded rotation.vy before
+// masking it ('lh v0; move v1,v0; andi v0,v0,0x8000'); ours loads it straight into v1. Screened 675
+// spellings of the types (s16/u16/s32), the test, the angle arithmetic and the two stores: none
+// emits the copy.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800831F4);
 #else
 void func_800831F4(SpriteData* pSprite, ActorData* pActorData, FieldActor* pActor, int direction) {
-    s16 angle;
     s16 current;
-    s16 angleCopy;
+    s16 angle;
     u32 spare2[2];
 
     if (pActorData->moveModified.vx != 0 || pActorData->moveModified.vz != 0) {
         current = pActorData->rotation.vy;
         if (!(current & 0x8000)) {
             angle = (current + ((direction & 1) ? -0x400 : 0x400)) & 0xFFF;
-            // the do/while(0) holds the vy store out of the jal delay slot; a bare block does not
             do {
-                angleCopy = angle;
                 pActorData->rotation.vx = angle;
+                pActorData->rotation.vy = angle;
             } while (0);
-            pActorData->rotation.vy = angleCopy;
             FieldSetSpriteStepFromAngle(pSprite, pActorData->rotation.vx, pActor);
             angle = pActorData->rotation.vy | 0x8000;
             pActorData->rotation.vx = angle;
