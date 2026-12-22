@@ -5,7 +5,7 @@
 #include "system/memory.h"
 
 // screen printf
-extern void func_80036718(char*, char*, ...);
+extern int func_80036718(char* pUnused, const char* pFormat, va_list ap);
 
 extern void* g_FontClutData;
 extern RECT g_FontClutDest;

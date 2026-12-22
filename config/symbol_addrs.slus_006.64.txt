@@ -1031,7 +1031,7 @@ func_800379C8 = 0x800379C8;
 ArchiveNoOp = 0x800379D0;
 ArchiveStartStreamedFilePair = 0x800379D8;
 
-// system/controller_b
+// system/controller
 ControllerUpdatePlayTime = 0x80035E44;
 ControllerDumpVramToTim = 0x80035F1C;
 ControllerDumpVramToRgb = 0x80035FF8;
@@ -1046,10 +1046,10 @@ ControllerSetDebugBreak = 0x800363E0;
 ControllerSetFrameCallback = 0x800363F0;
 ControllerSetFlag80050200 = 0x80036400;
 ControllerIsStateStackFull = 0x80036410;
-
-// system/controller_c
 ControllerMergeStates = 0x80036420;
 ControllerDebugPrintBuffer = 0x80036528;
+
+// system/printf
 ControllerSetPrintFunc = 0x800366E0;
 ControllerPrintChar = 0x800366F0;
 func_80036718 = 0x80036718;

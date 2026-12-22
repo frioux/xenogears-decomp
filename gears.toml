@@ -138,7 +138,8 @@ name = "XenoMain"
 build_variables = {
     gp_flag = "-G0"
 }
-paths = [ "{binary}/main/main_loop." ]
+# system/controller: its short format strings are in .rodata, which -G8 moves to .sdata.
+paths = [ "{binary}/main/main_loop.", "{binary}/system/controller." ]
 
 [[build_preset]]
 name = "XenoGraphicsLibrary"
