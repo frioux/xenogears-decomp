@@ -216,7 +216,7 @@ extern u8 g_GameSelectedSkinLoadPending;
 extern u8 g_GameDiscChangeRequest;
 extern u8 g_SoundEffectBankIndex;
 extern u8 g_BattleActorCharIds[];
-extern volatile u16 g_BattleStateFlags;
+extern u16 g_BattleStateFlags;
 extern u8 g_BattleLastMenuEvent;
 extern u8 g_BattleSoundEnabled;
 extern u8 g_BattleDisplayMode;
@@ -994,76 +994,11 @@ void func_800723E0(void) {
 }
 #endif
 
-
-
-
-
-
-
-
-
-// 93.02% under 2.6.0 (904 bytes against retail's 908, 226 vs 227 insns; round 534
-// re-measured this body and reproduced the round-425 number). Control flow, both loops
-// and every load/store shape are retail's. The declaration this body needs is the
-// `extern volatile u16 g_BattleStateFlags;` at line 208: retail RELOADS the global for
-// the 0x7F8 test, again for the 0x7 test and once more as the loop-3 `mask`, and the
-// non-volatile global is cse'd into one load (that body is 91.63% / 892 bytes). The
-// other user of the global in this unit is BattleRunScene (line ~377, one load); it was
-// re-diffed with the volatile declaration in place and stays 99.98% / 1944 bytes, the
-// same 6-line residual it has without it, so the change costs nothing there.
-// RESIDUAL 1, the whole 4-byte gap - ONE callee-saved register. Retail keeps SEVEN
-// (s0-s6, 0x30 frame, saves ra+s0..s6): s1 = i, s2 = i*0x170, s3 = (i-3)*0x1C, s4 = i-3,
-// s5 = a walking pointer to D_800C3D1B (+4 per iteration), s6 = 0xFF. We keep six, all
-// one register lower, and the prologue/epilogue are 2 instructions short. Retail's
-// extra register is the `j = i - 3` biv: it spells the loop-2 enabled test and the
-// countdown store through the SHIFTED bases (D_800D2DCF[j] and D_800D2DE7[j], i.e.
-// g_BattleSlotEnabledFlags[i] and g_BattleActorCountdownState[i] three bytes along) and
-// walks D_800C3D1B with a pointer. Our i-based bases fold the 3 into the address
-// (`3(at)`) and need no j biv - same linked bytes (folded by diff_func), one objdiff
-// point and one register. Measuring that respelling means writing
-// `g_BattleSlotEnabledFlags[j + 3]` with a `j = i - 3` local, which is not the natural
-// spelling of these arrays; not tried yet.
-// RESIDUAL 2, one instruction: `mask = g_BattleStateFlags` is a volatile read, so cc1
-// emits `lhu v0 / andi s2,v0,0xffff` where retail loads straight into the variable's
-// register (`lui s2,%hi / lhu s2,%lo`). Spelling it `mask = *(u16 *)&g_BattleStateFlags;`
-// to cast the volatile away gives retail's bare load - MEASURED 92.27% / 900 bytes / 225
-// insns, i.e. the register hand-out it buys back costs more than the instruction it
-// saves, so the volatile read is the better half.
-// Tried and worse: `u8 slot = i;` at the top of the loop body (slot lands in a1,
-// 90.13%), s32/u16 `mask` (s32/LONG reproduces retail's bare `bnez s2`), a u8 loop
-// counter (gcc emits sltu plus an andi per iteration - wrong), three if/else arm
-// orderings (retail's order is the best one and is what the body below uses). A 4 minute
-// permuter run from an earlier body (base 2434 -> best 1584) only found bodies that hoist
-// `BattleSlotBitMask(i)` out of the branches - a call retail does not make on the
-// continue paths, so wrong code.
-// ROUND 544: 93.84% at retail's EXACT size (908 bytes / 227 insns, s0-s6 + ra, 0x30 frame). Both previous residuals are CLOSED: (a) the 7th callee-saved register is the u8 `slot` local live across the BattleMaskHasSlotBit call - `slot = i;` after the enabled test + both arms and the merged |= call passing `slot`; (b) the volatile mask read is gone (`mask = *(u16 *)&g_BattleStateFlags;`). The only residual left is a TWO-WAY CALLEE-SAVED TIE between slot and i for s0/s1 (retail slot=s0, i=s1; ours the mirror) and its consequence: gcc keeps `slot` as an untruncated SI copy (`move s0,s1`) and re-derives `andi a1/a0,s0,0xff` at each use where retail truncates once (`andi s0,s1,0xff`) and reuses it with `move a0/a1,s0`. Range folding: cc1 knows i is 3..10 so `(u8)i` needs no truncation - that is why the QI pseudo cannot be reached by casting. PROBED: declaring `u8 slot` first/last makes no difference (byte-identical); a 3-minute permuter run (base 1655) returned only a DEAD `if (g_BattleSlotEntries) {A} else {A}` around the loop-3 `mask &= BattleSlotBitMaskInverted(i);`, which flips the tie (s0=slot, s1=i, 94.68% / 908 / 227, 66 differing lines against this body's 126) - an allocator nudge, not shippable source; a realistic spelling with the same effect was not found. Note D_800D2DCF/D_800D2DE7 are spelled through the typed array with a `3(at)` addend (same linked bytes). Residue: 126 differing lines, all register renames except the andi/move placement.
-// ROUND 630: re-measured on the live unit: 93.84% / 908 bytes / 227 insns = retail's exact size and count, 126 differing lines, all register names. The s0/s1 tie is between `i` (retail s1, ours s0) and the loop-1 i*0x170 biv (retail s0, ours s1); retail's loop 2 then reuses s0 for the u8 `slot` copy while ours has to use s1. Nothing new swept this round.
-// ROUND 652: 94.46% / 908 bytes / 227 insns (retail's exact size), 80 differing lines, from
-// a SOURCE change: the LAST loop's counter is its own variable (`j`), not the shared `i`.
-// Retail keeps the loop counter in s1 in ALL FOUR loops and the biv/narrow copy in s0; so
-// the residual is one global s0/s1 swap. Splitting the tail counter demotes that loop's
-// counter allocno and buys 46 differing lines (93.84 -> 94.46). The split is semantically
-// identical (the tail loop starts from 0 and runs to 0xB either way), so this is a spelling
-// the allocator likes rather than proof about the original text. Splitting the SECOND loop's
-// counter as well is WORSE - MEASURED 93.20% / 908 / 227, 168 differing lines - so only the
-// tail loop wants its own counter. The 80 remaining lines are register renames, the `3(at)`
-// addend spellings noted above, and the move/andi placement round 544 records; instruction
-// order, size and the saved set are retail's. Below the 99% permuter exception, and round
-// 544's run only produced a dead-code arm.
-// PARK LANE: re-measured live at 94.46% / 908 bytes / 227 insns (retail exact) / 80 differing lines. The residual is ONE mirrored callee-saved pair (retail: i/j counter in s1, the QI slot copy and each loop's j*0x170 biv in s0; ours the mirror) plus its consequence in the QI slot: retail truncates once (andi s0,s1,0xff) and moves the value into a0/a1 at each call, ours keeps slot as an untruncated SI copy (move s0,s1) and re-derives andi a1/a0,s0,0xff per use; loop 3's andi a0,s1,0xff therefore lands in the bnez delay slot in retail and in the jal slot here. NEW this lane and byte-identical to the parked body: the loop-3 test as a nested if instead of '&&' (blocks split, same 80 lines), confirming loop 3 is not a block-shape question.
-// PARK LANE 674: re-measured live: 94.46% / 908 bytes / 227 insns (retail's exact size and count), 80 differing lines. Remaining residual is ONE mirrored callee-saved pair in the TAIL loop only: retail's shared counter is s1 in all four loops (mask loop and tail included) with the tail biv in s0; our tail counter j is its own allocno and wins s0, pushing its biv to s1. NEW this lane: (a) tail loop back to the shared 'i' = 93.84 / 126 lines (confirms round 652's split is worth 46 lines, measured again); (b) 'slot = i;' moved to the top of the loop body, above the enabled test = byte-identical 94.46. The QI slot residual is separate: retail truncates once (andi s0,s1,0xff) and moves it into a0/a1 at each call, ours keeps an SI copy and re-derives andi at each use (cc1's loop range folding, 3..10, removes the QI pseudo).
-// PARK LANE 715: re-measured live at 94.46% / 908 bytes / 227 insns = retail's exact size and count, 80 differing lines, i.e. the round-652 split-tail-counter body is still the best. NEW this lane: the tail loop's biv spelled as a WALKING POINTER (`pRow = g_BattleSlotEntries; ... pRow++; ... pRow->unk04`) instead of `g_BattleSlotEntries[j]` = 90.72% / 892 bytes / 223 insns - gcc then shares the pointer with the index's biv and the loop loses four instructions (same class as the round-530 'a symbol base gets a per-MEM addu' measurement: a pointer local folds). So the register tie cannot be flipped by giving the biv more refs that way. Also counted this lane: of the 80 differing lines, 21 are the SECOND-EXCEPTION addend spellings (g_BattleSlotEnabledFlags+3 vs D_800D2DCF, g_BattleActorCountdownState+3 vs D_800D2DE7, g_BattleSlotEntries+4/+164/+136 vs D_800CCD68 / D_800CCE08 / D_800CCDEC) which diff_func folds and the linker resolves identically, so the real residual is the s0/s1 swap in the tail loop plus the mask loop's QI `slot` truncation (ours `move s0,s1` + per-use `andi a1,s0,0xff`, retail `andi s0,s1,0xff` once + `move a1,s0`). Both need the tail counter's allocno to lose s0 to its biv, which round 652 showed the shared `i` does but at the cost of 46 more lines elsewhere.
-// PARK LANE 726: re-measured live at 94.46% / 908 bytes / 227 insns (retail's exact size and count), 80 differing lines = the same body rounds 652/674/715 left. Folded addend spellings account for 21 of the 80 (g_BattleSlotEnabledFlags+3, g_BattleActorCountdownState+3, g_BattleSlotEntries+4/+136/+164), so the real residual is unchanged: (a) loop 2's QI slot, retail 'andi s0,s1,0xff' once per arm + 'move a0/a1,s0' at each call, ours 'move s0,s1' + per-use 'andi a1/a0,s0,0xff' with two delay-slot nops; (b) the tail loop's counter/biv mirror (retail j=s1 biv=s0, ours j=s0 biv=s1).
-// NEW THIS LANE, both closing an axis: (1) 'slot = i & 0xFF;' at the def is BYTE-IDENTICAL to 'slot = i;' (908/227, the same 80 lines) - cc1 folds the mask away from the loop's 3..10 range, so a hand-written truncation cannot produce retail's andi either (it is the same axis round 694 closed from the cast side: inline '(u8)i' = 92.27% / 900 / 225); (2) the loop-2 result call spelled 'BattleSlotBitMask(i)' instead of '(slot)' = 92.00% / 900 bytes / 225 insns / 232 lines - retail's own 'andi a0,s1,0xff' in that bnez delay slot does look like 'i', but the body it produces is two instructions short and the whole callee-saved map re-rotates, so keep 'slot'. Both reverted; the parked body below is the 94.46% one.
-// PARK LANE 746: re-measured live at 94.46% / 908 bytes / 227 insns (retail's exact size and count), 80 differing lines = the round-652 body, unchanged. Four tests this lane, all negative: (1) dropping the `slot` variable so every loop-2 site passes `i` to the u8 parameter DOES reproduce retail's per-arm `andi s0,s1,0xff` placement, but measures 92.27% / 900 bytes / 225 insns - TWO short, because without the QI pseudo the function needs only six callee-saved registers (s6 disappears), so the move-vs-andi residual cannot be paid for by deleting the variable; (2) round 694's inline cast is the same body, same 92.27; (3) try_flags says gcc 2.7.2 -O2 -G8 measures 92.70 on the parked body, so the QI truncation is not a compiler-version question - 2.6.0 is the better of the two; (4) gcc 2.7.2-cdk not applicable (unit is XenoBattle260 and the matched neighbours break). NEW READING of the tail loop: the shared-i body AND the split-j body BOTH put the tail counter in s0 and its 0x170 biv in s1, so the mirror is not decided by which counter variable the source uses - it is the tail loop's own two allocnos. cc1's refs/live key hands s0 to the counter (4 refs: init, slti, the andi arg, addiu) over the biv (init, two addu at, addiu) where retail's hand-out needs the opposite, and the only spelling that would cut the counter's refs (wrapping its argument in a slot variable) adds an instruction retail does not have.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_8007252C);
-#else
+// Rebuilds g_BattleStateFlags, the mask of slots still waiting to act, ends the
+// battle when a side has none left and clears one slot's 0x1000 bit otherwise.
 void func_8007252C(void) {
     s32 i;
-    s32 j;
     s32 mask;
-    u8 slot;
 
     g_BattleStateFlags = 0;
     for (i = 0; i < 3; i++) {
@@ -1083,53 +1018,54 @@ void func_8007252C(void) {
         if (g_BattleSlotEnabledFlags[i] == 0) {
             continue;
         }
-        slot = i;
         if (g_BattleSlotReleasedFlags[i][0] == 0) {
             if ((g_BattleSlotEntries[i].flags & 0xC000) != 0) {
-                if (BattleMaskHasSlotBit(g_BattleActorSlotDoneMask, slot) == 0) {
+                if (BattleMaskHasSlotBit(g_BattleActorSlotDoneMask, i) != 0) {
+                    g_BattleStateFlags |= BattleSlotBitMask(i);
+                } else {
                     g_BattleSlotEntriesBase[i].flags = 0;
                     g_BattleActorCountdownState[i] = 0xFF;
-                    continue;
                 }
-            } else if (D_800C3EB7[i][0] != 0 || D_800C3D1B[i - 3].unk0 != 0) {
-                continue;
+            } else if (D_800C3EB7[i][0] == 0 && D_800C3D1B[i - 3].unk0 == 0) {
+                g_BattleStateFlags |= BattleSlotBitMask(i);
             }
-        } else if ((g_BattleSlotEntries[i].stateFlags & 0xC000) != 0) {
-            if (BattleMaskHasSlotBit(g_BattleActorSlotDoneMask, slot) == 0) {
-                g_BattleSlotEntries[i].effectFlags4Pair = 0;
-                g_BattleActorCountdownState[i] = 0xFF;
-                continue;
+        } else {
+            if ((g_BattleSlotEntries[i].stateFlags & 0xC000) != 0) {
+                if (BattleMaskHasSlotBit(g_BattleActorSlotDoneMask, i) != 0) {
+                    g_BattleStateFlags |= BattleSlotBitMask(i);
+                } else {
+                    g_BattleSlotEntries[i].effectFlags4Pair = 0;
+                    g_BattleActorCountdownState[i] = 0xFF;
+                }
+            } else if (D_800C3EB7[i][0] == 0 && D_800C3D1B[i - 3].unk0 == 0) {
+                g_BattleStateFlags |= BattleSlotBitMask(i);
             }
-        } else if (D_800C3EB7[i][0] != 0 || D_800C3D1B[i - 3].unk0 != 0) {
-            continue;
         }
-        g_BattleStateFlags |= BattleSlotBitMask(slot);
     }
     if ((g_BattleStateFlags & 0x7F8) == 0) {
-        g_BattleExitState = 1;
+        g_BattleExitState_bytes[0] = 1;
     }
     if ((g_BattleStateFlags & 0x7) == 0) {
-        g_BattleExitState = 0x81;
+        g_BattleExitState_bytes[0] = 0x81;
     }
     if (g_BattleExitState != 0) {
         return;
     }
-    mask = *(u16 *)&g_BattleStateFlags;
+    mask = g_BattleStateFlags;
     for (i = 0; i < 0xB; i++) {
         if (BattleMaskHasSlotBit(mask, i) != 0 && (g_BattleSlotEntries[i].unk04 & 0x1000) != 0) {
             mask &= BattleSlotBitMaskInverted(i);
         }
     }
     if (mask == 0) {
-        for (j = 0; j < 0xB; j++) {
-            if (BattleMaskHasSlotBit(g_BattleStateFlags, j) != 0 && (g_BattleSlotEntries[j].unk04 & 0x1000) != 0) {
-                g_BattleSlotEntries[j].unk04 &= 0xEFFF;
+        for (i = 0; i < 0xB; i++) {
+            if (BattleMaskHasSlotBit(g_BattleStateFlags, i) != 0 && (g_BattleSlotEntries[i].unk04 & 0x1000) != 0) {
+                g_BattleSlotEntries[i].unk04 &= 0xEFFF;
                 break;
             }
         }
     }
 }
-#endif
 
 
 
