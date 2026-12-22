@@ -325,8 +325,9 @@ extern s32 g_MenuCardSlotOrder[];
 // as the declaration initialiser is BYTE-IDENTICAL to the body below (the sink pass moves it anyway).
 // permute.sh cannot score this body: the base fails to compile in the permuter (8x 'conversion to
 // non-scalar type requested', 'Unable to compile base.c'), so it has no permuter number.
-/*
-// PARK_LIVE: 99.70% 2084 bytes / 521 insns, retail 2084/521
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C93A8);
+#else
 u_char func_801C93A8(void) {
     char path[0x40];
     u8 savedCardStatus[MENU_CARD_COUNT];
@@ -463,8 +464,8 @@ u_char func_801C93A8(void) {
     g_Menu->soundEffectsEnabled = 1;
     g_MenuCardCheckInterval = 0x1E;
     return waited;
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C93A8);
+}
+#endif
 
 
 
@@ -666,8 +667,9 @@ s32 MenuFindFirstValidSlot(s32 a0) {
 // 'if (i < 0x1E) { if (i + 1 < 0x1E) { while ... } }' group - is BYTE-IDENTICAL at 97.47 / 736 / 184,
 // so the barrier does not re-rank these three caller-saved allocnos.
 // ROUND 733 re-measured 97.47% / 736 bytes / 184 insns = retail's EXACT size and count (XenoMenu260); residuals unchanged: (a) case 1 phase 2's caller-saved rotation - retail {value a0, pMenu a1, biv a2}, this build {value a2, pMenu a0, biv a1}; (b) case 0 phase 2's store block placed after case 2's head (same 2-insn placement residual as the sibling func_801CA1D4). NEW READING this round, from retail's own phase-2 preheader (0x50A8-0x50F4): it is monotone LOCAL-ALLOC 'lowest free register in program order' - 'addu a3,a0,zero' frees a0 for the value giv ('addiu a0,v1,4' at 0x50E4), the biv then takes a2 because a1 still holds i until the 'sll' at 0x50F0, and pMenu takes the just-dead a1 in the loop body. This build's value takes a2, which needs BOTH a0 and a1 live at the giv's birth, i.e. the same giv is a global allocno that keeps a2 from an earlier block rather than being placed here - the cross-block retention the sibling's -dg dump (round 641) names. So retail's hand-out is reachable only if the giv is born with a0 already dead, and no spelling moves the 'move a3,a0' copy (loop.c emits it at the preheader, after the giv) above the giv. MEASURED THIS ROUND, dead: the positive 'if (slotRecordIndexes[j] != 0xFF && slotHasGameSave[j] != 0) { store; break; } / i++;' form of the phase-2 loop = 91.74% / 728 bytes / 182 insns, 97 differing lines - it loses the two instructions of the inverted fail path (the store's own 'j end; sw v0,...' block disappears and the store is folded into the loop), so the fail-path shape is load-bearing and must stay. Previously dead: phase-2-only pointer (96.55), j load before the pMenu load (97.41), declaration order, per-case split, cdk (74.56), derived for-loop count (93.15), do-while barriers in both arms (byte-identical), 4-minute permuter (PERMUTER_NONE base=200 best=200; the 97.37 find reads an uninitialised local - UB).
-/*
-// PARK_LIVE: 97.47% 736 bytes / 184 insns, retail 736/184
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C9EF4);
+#else
 void func_801C9EF4(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
     s32 i;
@@ -745,8 +747,8 @@ void func_801C9EF4(s32 a0, s32 a1) {
         }
         break;
     }
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C9EF4);
+}
+#endif
 
 
 
@@ -825,8 +827,9 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801C9EF4);
 //  is cross-block retention, not priority. Residual (b), case 0 phase 2's hit block emitted after case 2
 //  instead of before its head, is 2 instructions of block placement and has survived every body shape.
 // ROUND 733 re-measured 96.84% / 684 bytes / 171 insns = retail's EXACT size and count (XenoMenu260). Both residuals unchanged: (a) case 1's {value,pMenu,biv} triple rotated (retail {value a0, pMenu a2, biv a3} phase 1 and {value a0, pMenu a1, biv a2} phase 2, this build {value a2, pMenu a0, biv a3} / {value a2, pMenu a0, biv a1}); (b) case 0 phase 2's hit block placed after case 2 instead of before its head. The rotation is a global-alloc quotient, not a qty-order tie: -da in round 641 prints the phase-2 preheader RTL already in retail's order (a3=a0 g_Menu, a2=v1+4 store value, a1=v0+v1 biv) with a0 free, so the value giv loses a0 to the in-loop pMenu reload because pMenu's live_length inside the loop body is the shorter one and its quotient (floor_log2(refs)*refs/live_length) is the higher - raising the giv or shortening pMenu both need an instruction retail does not have. Measured dead across rounds 631-693 and not retried: block-scoped value counter (95.79), hoisted pMenu load (93.15), no pointer local (95.97), per-case pointer locals (byte-identical), declaration order (byte-identical), derived-count for-loop (91.32), cdk / plain 2.7.2 / 2.6.0 screens, 4-minute permuter (PERMUTER_NONE base=200 best=200; its 97.37 find reads an uninitialised pMenu - UB, not shippable).
-/*
-// PARK_LIVE: 96.84% 684 bytes / 171 insns, retail 684/171
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA1D4);
+#else
 void func_801CA1D4(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
     s32 i;
@@ -901,8 +904,8 @@ void func_801CA1D4(s32 a0, s32 a1) {
         }
         break;
     }
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA1D4);
+}
+#endif
 
 
 
@@ -1114,8 +1117,9 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA1D4);
 // and leaves addiu a1,a1,1 after the mult, so the inline-index form is load-bearing. Nothing else in
 // the note above changed.
 // ROUND 627 (redo lane): un-parked, re-measured from source 99.13% / 368 bytes / 92 insns = retail's EXACT size and count, 26 differing lines - the allocno 73/74 pair described above, unchanged. lever.py a-global-allocno-priority-is settles it: 73 (pMenu, 3*9/21 = 1.29) needs 10 refs or live <= 19 insns and 74 (SR table biv, 3*15/32 = 1.41) needs 7 refs or live >= 36, and every one of those numbers is a function of the emitted code, which this body already matches instruction for instruction - so no spelling that keeps 368 bytes moves the pair. No fourth permuter run (three flat: 1249 / 1592 / 1338 iterations, all base=80 best=80).
-/*
-// PARK_LIVE: 99.13% 368 bytes / 92 insns, retail 368/92
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA480);
+#else
 void func_801CA480(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
     s32 i;
@@ -1154,8 +1158,8 @@ void func_801CA480(s32 a0, s32 a1) {
         }
         break;
     }
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA480);
+}
+#endif
 
 
 
@@ -1265,8 +1269,9 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA480);
 // NEXT LEVER: case 1 has a0 free, so its hand-out is no longer the shared-pseudo contest described above - push
 // case 1's pointer to 11 refs, or find the spelling that puts the counter back in a0, and case 1 should fall.
 // Two permuter runs (4 min each, NONE) are on record on the older bodies; no third was spent here.
-/*
-// PARK_LIVE: 99.01% 352 bytes / 88 insns, retail 352/88
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA5F0);
+#else
 void func_801CA5F0(s32 a0, s32 a1) {
     MenuUnk2* pMenu;
     MenuUnk2* pMenuFirst;
@@ -1307,8 +1312,8 @@ void func_801CA5F0(s32 a0, s32 a1) {
         }
         break;
     }
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CA5F0);
+}
+#endif
 
 
 
@@ -1678,8 +1683,9 @@ void MenuSetCellGridPanelState(u_char mode) {
 // Still true from the older notes: pIn/pInOdd must stay two pointer variables (one `pIn[j + 1]` drops
 // the inBuf+1 save and the size with it), the odd read is `((u8*)&g_GameState)[offset + j + 1]` (retail's
 // `addu v0,s1,a0` / `addu v1,v0,t0` pair), and the row loop wants the goto.
-/*
-// PARK_LIVE: 98.76% 264 bytes / 66 insns, retail 264/66
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB184);
+#else
 void func_801CB184(void) {
     u8 outBuf[0x14];
     u8 inBuf[0x14];
@@ -1713,8 +1719,7 @@ void func_801CB184(void) {
         }
     }
 }
-*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB184);
+#endif
 
 
 
@@ -1835,8 +1840,9 @@ void MenuApplySaveSlot(u32* pSrc) {
 // ROUND 663 re-measured 98.86 / 361 insns / 1444 bytes (retail 362 / 1448) from a clean unpark - number current. One new dead end on (a): the h-an-empty-do-while-is-a-load-hoist-barrier spellings do not bite here - an empty do{}while(0) between 'g_Menu->cardSlotState = 1;' and 'result = 0;' is BYTE-IDENTICAL (gcc drops it, same 1444 bytes / 98.86), so the load-delay slot cannot be pinned off with a block boundary either. The missing instruction remains sched2's fill of the 'lw v0,%lo(g_Menu)(v0)' slot with the constant frame store 'sb zero,0x58(sp)', and (b) the s0/s1 mirror is unchanged. Do not re-run the permuter.
 // ROUND 683 redo lane: re-measured this body from a clean unpark at 98.86 / 361 insns / 1444 bytes (retail 362 / 1448) - current. Two NEW measurements, both against the residual (a) store slot: (1) the unit preset is confirmed best on THIS body - 2.6.0 -O2 98.86, 2.7.2 -O2 98.01, cdk -O2 96.60 (the note's earlier preset numbers were measured on the old 90.42 body). (2) The early position of the result = 0 store is NEITHER sched2 NOR reorg/dbr: recompiling this exact body with -fno-schedule-insns2 still emits the store between 'lw $2,g_Menu' and 'lw $2,828($2)' (1448 bytes, 95.06 pct), and with -fno-delayed-branch it is still there in the same place, so the move happens before both passes and no compile knob or statement order reaches it. Combined with the fact that retail's three stores sit in exactly source order, the remaining hypothesis is that retail's block contained an insn reorg stops at (a code label) that no shaping of this arm produces. Do not re-run the permuter (two runs, wrong-code candidates only).
 // ROUND 724 redo lane: un-parked, re-measured 98.86% / 361 insns / 1444 bytes (retail 362 / 1448) from a clean body - number current. NEW MEASUREMENT that closes residual (a) as a pass question: the hoist is SCHED1, not sched2/reorg. Compiling build/src/menu/main/misc3.c.i with this unit's exact cc1 flags plus -fno-schedule-insns puts the store at 'after li $5,0xff, before lw 828' (not retail's position, which is after lw 828 and move $6,$0), and -fno-delayed-branch leaves it exactly where the normal compile puts it - so no statement order can place 'sb zero,88(sp)' at 0x6430: the pre-sched1 RTL order itself differs from retail's by that one insn. Also measured this round: moving 'result = 0;' BELOW the second 'characterWindowBuilt = 0;' (the last statement before the call) is BYTE-IDENTICAL to the park body (107 differing lines, 98.86%), one more dead end for the record. Residual (b) s0/s1 mirror unchanged. Do not re-run the permuter.
-/*
-// PARK_LIVE: 98.86% 1444 bytes / 361 insns, retail 1448/362
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB304);
+#else
 u_char func_801CB304(void) {
     char path[0x40];
     s32 ready;
@@ -1989,8 +1995,8 @@ u_char func_801CB304(void) {
     g_Menu->menuUnk2->cardPollMode = 1;
     g_Menu->unk334 = 1;
     return result;
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CB304);
+}
+#endif
 
 
 
@@ -2187,8 +2193,9 @@ extern void MenuSaveSlotWriteGameState(MenuSaveSlotHeader* pSlot);
 // the named mechanism: a symbol-address initialiser is emitted ahead of a loaded one in the preheader whatever the
 // source order, and the slot order inside that block is sched2's. Parked at 98.01 with this one 2-slot residual.
 
-/*
-// PARK_LIVE: 98.01% 836 bytes / 209 insns, retail 836/209
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBA4C);
+#else
 void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
     u8 inBuf[0x14];
     u8 outBuf[0x14];
@@ -2239,8 +2246,8 @@ void func_801CBA4C(MenuSaveSlotHeader* pSlot, s32 unused, u8 index) {
     g_GameState.fieldScriptMemory[0x52] = discNumber;
     MenuSaveSlotWriteGameState(pSlot);
     func_801CB184();
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBA4C);
+}
+#endif
 
 
 
@@ -2381,8 +2388,9 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBA4C);
 // func_801CBD90 and no callee-saved home, so cse substitutes the const into uses in blocks far beyond
 // its def and no movable reaches loop.c at all. That closes the last spelling of this residual for
 // 2.6.0; the honest body (five literals + one local read) is kept, not the 90.85 hack.
-/*
-// PARK_LIVE: 90.71% 2348 bytes / 587 insns, retail 2376/594
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBD90);
+#else
 u_char func_801CBD90(u_char a0) {
     char newPath[0x40];
     char path[0x40];
@@ -2653,8 +2661,8 @@ u_char func_801CBD90(u_char a0) {
     g_Menu->menuUnk2->cardPollMode = 1;
     g_Menu->unk334 = 1;
     return result;
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBD90);
+}
+#endif
 
 
 
@@ -2895,8 +2903,9 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CBD90);
 // THE 8-BYTE FRAME GAP IS NOW CLOSED AS A QUESTION: levers.md j-the-frame-and-the-slot-offsets (round 414) says that when the real spills already sit on retail's offsets and only the frame is short, the missing bytes are a pseudo that alter_reg gave a slot and reload then rematerialised - 'no declaration closes it'. This body is exactly that case: ready/result/chunkMissing sit at retail's 0x4E8/0x4F0/0x4F8 and the frame is 0x528 where retail has 0x530 with all ten saves 8 low. MEASURED this lane: a dead 'u8 unusedFrame[8];' declared straight after 'headerBlock' (levers j-an-unused-local-array-is / round 445's XenoMenu260 win) DOES buy retail's exact 0x530 frame, its ten save offsets at 0x508..0x52C and costs no instruction - 3012 bytes / 753 insns / 426 differing rows - but it lands BELOW the spills and pushes ready/result/chunkMissing to 0x4F0/0x4F8/0x500, i.e. it trades 20 prologue/epilogue rows for three wrong local slots and reads 89.82% against 89.80%. Reverted: retail's 8 bytes are a FIFTH spilled pseudo (a value live across calls whose reload rematerialised), so the missing value is the cause of both the frame gap and part of the instruction gap, not the frame itself. Do not re-try the dead array, and do not try it in a nested block - expand-time objects always take the lowest free slot, below every spill.
 // THE 4 MISSING INSTRUCTIONS are the same family as this unit's own func_801CB184 (levers.md round 723, XenoMenu260): an sp-relative address that retail re-forms per site ('addiu a0,sp,0x98' in three jal delay slots at 0x7E40/0x7EEC/0x7F94, and 'addiu a0,sp,0x58' at 0x7DA4/0x7DDC) is an allocno gcc 2.6.0 keeps in a callee-saved register here. Retail holds BOTH spellings' worth: $fp = sp+0x98 for the 'pTempName' uses (strcpy/strcat/erase/rename) AND the raw re-forms for the 'tempPath' uses (open/erase), so the source already has the two-spelling split this body has - the extra register is not a missing local, it is the allocator refusing the re-form. That is why every 'ok'-to-0x500 or ownCard-as-s32 attempt (items (3) and (5) above) moved the saved map instead of closing the gap.
 // Remaining untried directions for a later lane: (a) find the FIFTH live-across-calls value retail keeps (a rematerialisable one - an address); it would fix the frame, the ten save offsets and possibly the register map in one edit, and the place to look is the de-dup/record region where retail keeps g_Menu in a register across loop iterations (0x7B40/0x7BDC) while this body re-loads it (2 extra insns, the offsetting CSE miss); (b) the 'blez' vs 'beq v0,zero' guard at 0x7B60 says that u_char count was compared as '> 0', one instruction either way.
-/*
-// PARK_LIVE: 89.80% 3012 bytes / 753 insns, retail 3028/757
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CC6D8);
+#else
 u_char func_801CC6D8(void) {
     char otherPath[0x40];
     MenuCardPrefix otherPrefix;
@@ -3244,7 +3253,7 @@ u_char func_801CC6D8(void) {
     g_Menu->menuUnk2->cardPollMode = 1;
     g_Menu->unk334 = 1;
     return result;
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc3", func_801CC6D8);
+}
+#endif
 
 

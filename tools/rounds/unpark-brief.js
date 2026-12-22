@@ -9,10 +9,9 @@ THE JOB (this is NOT a normal matching round - do not write new C)
 Every stub in this unit that has a parked C body was parked under the unit's CURRENT compiler. Some of those bodies are probably byte-identical under a DIFFERENT compiler (gcc 2.7.2-cdk, or gcc 2.6.0), which is the single cheapest class of match left in this repo: the C is already written, only the compiler is wrong. Your job is to find out which ones, and to leave the tree in a state where the orchestrator can switch the unit's preset and harvest them.
 
 STEPS
-1. List the unit's parks: every \`/* ... */\` block that contains a C body, next to its \`INCLUDE_ASM\` line. ${w.notes || ""}
+1. List the unit's parks: every \`#ifndef NON_MATCHING\` block, holding the \`INCLUDE_ASM\` line in its first branch and the C body after \`#else\`. ${w.notes || ""}
 2. Un-park them ALL, one at a time, with
-     python3 tools/scripts/park.py unpark ${w.file} ${w.asm} <Func>
-   (it handles all four park shapes in this repo: block below the stub, block above it, \`//\` note lines in between, and a block closed on the body's own brace \`}*/\`). Some functions have the SAME body parked TWICE - un-park the one the tool finds, run the command again for that function if a second copy is still there, and keep exactly ONE definition.
+     python3 tools/scripts/park.py unpark ${w.file} <Func>
    Keep the file's functions in ADDRESS ORDER. If a definition lands in the wrong place, move it.
 3. The file must still compile under the unit's current preset. Check with
      tools/scripts/diff_func.sh ${w.unit} <Func> || true
@@ -28,7 +27,7 @@ STEPS
    - 100.00 under cdk with -G0 only     -> LEAVE IT UN-PARKED and report \`CDK0 <Func> 100.00\`.
    - 100.00 under \`gcc-2.6.0-psx\`     -> LEAVE IT UN-PARKED only if it is NOT 100 under cdk, and report \`V260 <Func> 100.00\`. (2.6.0 and cdk are different presets; if a function is 100 under both, cdk wins - the orchestrator decides, so just report both numbers.)
    - otherwise re-park it with
-       python3 tools/scripts/park.py repark ${w.file} ${w.asm} <Func> --note "<one or two // comment lines: best %, under which compiler, and the one thing that differs>"
+       python3 tools/scripts/park.py repark ${w.file} <Func> --note "<one or two // comment lines: the one thing that differs, and any compiler that changes it>"
      and restore its address position. Do not lose the existing note text: fold it into the new note.
 6. Verify the file is sane before you finish: every function you did not leave un-parked has its \`INCLUDE_ASM\` line AND its parked body, and \`python3 tools/scripts/lint_sources.py -q\` prints nothing (a function that is both INCLUDE_ASM'd and defined in C is the one error that hides from everything else).
 7. \`git add -A && git commit -m "unpark screen ${w.unit}"\` and report.
@@ -37,7 +36,7 @@ DO NOT run \`make\` (any target except that one \`make objdiff-config\`), do not
 
 RULES
 - No new C, no signature changes, no header edits (if a body needs a symbol declared, declare it in this file only).
-- Never write \`*/\` or \`/*\` inside a parked body's text and never nest two blocks.
+- A park is \`#ifndef NON_MATCHING\` / \`INCLUDE_ASM\` / \`#else\` / body / \`#endif\`; park.py writes it. Scores are recorded by \`make parks\` in reports/parks.tsv, which you do not edit.
 - Commit before you hit 25 minutes; the orchestrator merges commits only.
 
 REPORT (the only thing I can see): FIRST the scores of every function that was ALREADY matched before you started, under each of the three compilers (\`KEEP <Func> <cdk> <2.6.0> <cdk -G0>\`; the orchestrator can only switch the unit if these all stay 100.00). Then one line per function - \`CDK <Func> <pct>\`, \`CDK0 <Func> <pct>\`, \`V260 <Func> <pct>\`, \`CURRENT <Func> 100.00\`, or \`PARKED <Func> <best pct under current preset> - <one-line reason>\` - then a one-paragraph summary of what the unit looks like under each compiler, and the exact list of functions you left un-parked.`;

@@ -442,7 +442,9 @@ void WorldMapSetPrimColors(POLY_FT4 *pPrim, s32 count, s32 a, s32 b, s32 c) {
 // Lever 'move copy missing extra' re-read (round 570's a-global-allocno-priority-is entry: 'get the arg copy emitted above the
 // stores, no source copy of the pointer survives copy-propagation') - there is no source copy left to try, so the slot stays sched2's.
 // Round 747: re-measured live 94.87 / 156 bytes / 39 insns = retail's exact, the same 2 rows (the first call's arg copy only: retail schedules 'move a0,s0' between 'lui v1,0xfff8' and the pos.y store, gcc puts it after the Z load and the -0x800 li, 4 slots later). New shape this round: direct 'pSlot->pos.z = g_WorldMapPlayerPositionZ;' with the pos.z store last and no early z local = 93.33 / 4 rows (the Z load sinks to its store). Below 99%, so no permuter run (1887 iterations already NONE at round 664). Residual is the scheduler slot for the call-arg copy; no source shape reaches it.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_80080A28);
+#else
 s32 func_80080A28(s32 index) {
     WorldMapEntry *pGroup = g_WorldMapGroups;
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
@@ -460,8 +462,8 @@ s32 func_80080A28(s32 index) {
     pGroup = pGroup + 1;
     WorldMapSetupPrimTemplates(pGroup, pGroup->pPackets[0], pGroup->pModel->polyCount);
     return 3;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_80080A28);
+}
+#endif
 
 
 
@@ -1400,7 +1402,9 @@ s32 WorldMapSetSlotScriptTable(s32 index) {
 // QTY ORDER: to hand the constant $a1 the Z-angle pseudo must be processed FIRST in block 0, and the only handle on that is its live length/refs, i.e. the early read - which is round 458's
 // 89.90. The constant's own priority cannot be lowered (its refs are pinned by retail's two sw) and two named constants are CSE'd into one pseudo. Nine rounds + a 2056-iteration permuter
 // run + the preset screen stand: park at 96.42.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
+#else
 s32 func_800827EC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
     s32 cameraHeight = 0x500000;
@@ -1443,8 +1447,7 @@ s32 func_800827EC(s32 index) {
     *(s32 *)(p + 0x40) = angleZ << 12;
     return 1;
 }
-*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
+#endif
 
 
 
@@ -1632,7 +1635,9 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800827EC);
 // (barrier sets 1 / 1+5 / 1+9 / 1+5+9, volatile head stores, array-alias scroll pointer, presets
 // cdk 87.51 / 2.6.0 87.15 / -O3 identical, permuter NONE) stand - this function has been worked
 // for many rounds and is parked at 89.52 percent.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800828DC);
+#else
 s32 func_800828DC(s32 index) {
     WorldMapSlot *pSlot = &g_WorldMapSlots[index];
     u8 *pScratch = (u8 *)0x1F800000;
@@ -1836,8 +1841,8 @@ s32 func_800828DC(s32 index) {
     D_8009BD42[0] = D_8009BD42[0] + shake;
     D_8009BD4A = D_8009BD4A + *(volatile u16 *)(pScratch + 0xA2);
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc7", func_800828DC);
+}
+#endif
 
 
 

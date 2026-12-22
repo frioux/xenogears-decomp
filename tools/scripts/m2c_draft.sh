@@ -148,7 +148,7 @@ build_context() {
     elif [ -f "$src" ]; then
         # same include paths and defines as the cpp rule in build.ninja; SKIP_ASM
         # turns INCLUDE_ASM into nothing
-        ${CC:-cc} -E -x c -Iinclude -Ibuild -D_LANGUAGE_C -DUSE_INCLUDE_ASM -DNON_MATCHING \
+        ${CC:-cc} -E -x c -Iinclude -Ibuild -D_LANGUAGE_C -DUSE_INCLUDE_ASM \
             -DSKIP_ASM -DM2CTX -P -undef -nostdinc -w "$src" -o "$pre" 2>"$tmp/cpp.err" || return 1
     else
         return 1

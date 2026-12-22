@@ -285,7 +285,9 @@ void MenuComputeCharacterStats(MenuDressingRoom* pDressingRoom, u8 characterId);
 //   ;;                        81 in 18  82 in 3  83 in 20  84 in 21  85 in 2  87 in 17
 // i.e. pItemId(87) = 2*5/18 = 0.556 and refresh(81) = 4*17/144 = 0.472, processed 5th and 7th with 82 (3/6 = 0.500) between them. So the mirror is a 17.8% gap, NOT the "4.7x" the earlier notes quote (that figure dropped the log term), and the exact thresholds are pItemId live 18 -> 22 insns or refresh live 144 -> 122. Both are pinned by retail's own stream: pItemId's def is the case-4 preheader addu (retail 16BB4) and its use is the call's `lbu a2,0(s2)` (16BD8), and refresh is born in the flags test and dies at 16C3C. Every other slot of the hand-out is already retail's (76 -> $s0, result $s3, slot $s4, active $s5, fp $fp), so one pair is the whole residual, which is lever a-pair-flip-needs-two-more-refs-on-the-losing-side's "when the arithmetic says no, park" case.
 // Residuals (b) the itemIDs clear operand order and (c) the two sunk `move`s ride on (a) and stay closed (levers k-gcc-26-folds-symbol-plus and h-sched2-is-on-so-order-is-the-schedulers). No permuter run (below 99%). Do not re-brief.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DB920);
+#else
 u8 func_801DB920(s32 arg0, s32 arg1) {
     MenuShopItem* pItem;
     MenuPointerCursors* pCursors;
@@ -412,8 +414,8 @@ u8 func_801DB920(s32 arg0, s32 arg1) {
     g_MenuCharactersAllocated = 0;
     MenuFreeWindow(2);
     return result;
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DB920);
+}
+#endif
 
 
 
@@ -707,7 +709,9 @@ void MenuFitInventoryWindowToItems(void) {
 // init position is what sets the live length, so the pair cannot be bought without losing the match. Do not
 // re-brief this function on the register pair; it needs a body that emits these 224 instructions and ranks the
 // two QI allocnos the other way, and no such body has been found in five permuter runs over four rounds.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DBE54);
+#else
 s32 func_801DBE54(void) {
     u8 active;
     u8 needsOpen;
@@ -842,8 +846,8 @@ s32 func_801DBE54(void) {
     MenuFreeArrowCursor(1);
     MenuClearBytes(8, g_Menu->pManager->shouldRenderStrings10E0);
     return 1;
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DBE54);
+}
+#endif
 
 
 
@@ -1365,7 +1369,9 @@ void MenuSetUnk430PanelShading(u_char arg0) {
 // entry names this shape beyond the generic tie knobs rounds 478/581/652/672 already measured. No
 // permuter run (below the 99% threshold). Not worth another lane.
 // ROUND 727 (redo lane): un-parked and re-measured 95.96% / 1940 bytes / 485 insns = retail's EXACT size and insn count, 188 differing lines, every one a callee-saved register NAME (retail s1=refresh s2=found s3=group s4=mask s5=slot; ours s1=arg2+group s2=mask s3=refresh s4=slot s5=found). ONE new spelling measured: hoisting only 'group = arg2;' to just above 'while (mask)' (round 692 measured both slot and group) is a NO-OP - 95.96 / 1940 / 485 / the same 188 lines, so loop.c already places that copy where retail's 'andi s3,s2,0xff' sits and the residual is not its placement. The wall is round 478's coalescing tie: pseudo arg2 and group are one allocno in our RTL and two registers in retail's, so retail needs a SIXTH cross-call value; every spelling that makes arg2 live past the copy costs an instruction (s32 arg2 486/1956, u16 group 488/1952, arg2 in two 'group != 2' tests 489/1956, cross-mode subreg s32+switch cast 485 but 95.28), and all of them break the tie into a different permutation. Presets closed (round 451: -O3 95.96, -G0 95.96, cdk 84.55). Do not re-brief without a new idea for a reference to arg2 that emits no instruction.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DD790);
+#else
 void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
     MenuPointerCursors* pCursors;
     MenuEquipmentSlotRecord* pSlots;
@@ -1513,8 +1519,8 @@ void func_801DD790(u_char arg0, s32 arg1, u_char arg2) {
         g_MenuCharactersAllocated = 0;
     }
     MenuFreeWindow(2);
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DD790);
+}
+#endif
 
 
 
@@ -1824,7 +1830,9 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DD790);
 // ROUND 747: un-parked, re-measured 94.87% / 888 bytes / 222 insns (= retail's exact size) - the round-499 body below is still the best ever measured and the residual is the documented tie, so re-parked unchanged.
 // NOTHING NEW TO TRY: lever.py re-read on 'shared const argument outranks byte flag allocno tie' returns a-shared-const-argument-outranks-a-three-ref-byte-flag, whose entry is this exact function and says read the tie as closed and park (const-1's a6 pseudo is REG_EQUIV with 4 refs and loop.c hoists it out of the loop into $s7; needsOpen then spills to 0x38 instead of taking retail's $s5, kind*4 goes to $s5 where retail has $s7, and the frame is 112 against retail's 104 with 4 local slots against 3). No permuter run: 94.87 is below the 99% threshold and three documented runs on this body were clean misses.
 // LAYOUT BLOCKER RE-VERIFIED FROM THE OBJECT this round (not from the old notes): with this body converted, build/src/menu/main/misc9.c.o's .rodata holds exactly ONE object, the 11-word switch table (0000 40190000 8c190000 68190000 ... = jtbl_801C512C's .L targets in retail order), i.e. it lands at +0x00 of the splat-owned [0xFC, .rodata, main/misc9] range where retail has func_801DBE54's jtbl_801C50FC, so converting this stub alone moves the whole 0x90 range's content and check_bin.sh menu fails with every function at 100.00. The dependency runs func_801DBE54 -> func_801DDF24 and never back (round 631 proved DBE54 alone is layout-exact). func_801DBE54 is still an INCLUDE_ASM stub in this tree, parked 99.84 on five register-field bytes, so this function is worth nothing alone even at 100.00: do not brief func_801DDF24 again until func_801DBE54 has landed.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DDF24);
+#else
 void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     u8 active;
     u8 needsOpen;
@@ -1920,8 +1928,8 @@ void func_801DDF24(u_char arg0, u_char arg1, s32 arg2) {
     } while (active);
     MenuClearBytes(8, g_Menu->pManager->shouldRenderStrings10E0);
     MenuFreeArrowCursor(0);
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DDF24);
+}
+#endif
 
 
 
@@ -2156,7 +2164,9 @@ void MenuCreateListWindow(u_char arg0, u_char arg1) {
 // Everything else in the note above stands; do not re-brief residuals (a)/(b)/(c).
 // ROUND 727: un-parked and re-measured 95.01% / 2768 bytes / 692 vs retail 2824 / 706 insns - note below current. ONE new measurement this round, the loop.c-hoisting lever (a-...-no-loop-note) applied to the RENDER loop only (spelled i = 0; j = arg1; render: { ...; i++; j++; } if (i < 8) goto render;): it DOES close residual B - with no NOTE_INSN_LOOP_BEG gcc stops hoisting the loop-invariant 'page' load and emits retail's two 'lbu ...,0x50(sp)' reloads inside the arms, the shared 'li v0,5' lands in the arg4-test delay slot, and the object gains 5 of the 14 missing instructions (697 insns / 2788 bytes) - but it also demotes the loop's second index from retail's biv in $s4 to a MEMORY counter ('lw 8,72(sp) / addu / sw 8,72(sp)' every iteration, j), so the net is 92.04% over 455 differing lines and it was reverted. Whoever reopens residual B must keep j a biv while removing the loop note - that is the one shape not yet found. Residuals A/C/D and the 8-insn cross-jump extent are unchanged and stay closed (rounds 627/690).
 // ROUND 748: un-parked and re-measured unchanged at 95.01% / 2768 bytes / 692 vs retail 706 insns. One new measurement, a NEGATIVE result: 'volatile u8 page' - the direct attack on residual B (retail reloads page from 0x50(sp) twice inside the render loop where ours hoists it to s7) - is 89.62% / 2812 bytes / 703 insns, because retail keeps page in a REGISTER ($s2) across the whole inventory scan loop ('addu s2,v1,zero' at 0x19838, 'slti v0,s2,5' in the arms), so volatility reloads it at 6 sites retail reads once. That closes volatile as an explanation of residual B: retail's in-loop reload is pressure (a 15th spill), not a volatile object. Also re-read: the 8-insn cross-jump of the id-check tail in rounds 583/727 is 'lbu v0,0(s6) / nop / sltiu v0,v0,0x32' followed by 'beqz' in the page-0 arm and 'bnez' in the 1-4 arm, BOTH branching to .L801DEC60 - same three insns, same target, so jump.c merges them in every spelling; retail's non-merge is a pass extent, not source. Residuals A (frame +8, an untouched 8-byte slot above 0x98), B (page hoisted), the 8-insn cross-jump and D (sched2) all stay closed. Do not re-brief. Body stays parked.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DE5CC);
+#else
 s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     RECT rect;
     u8 digitCodes[8];
@@ -2380,8 +2390,8 @@ s32 func_801DE5CC(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
         count = 0;
     }
     return count;
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801DE5CC);
+}
+#endif
 
 
 
@@ -2798,7 +2808,9 @@ void MenuReturnWeaponToInventory(u_char arg0, u_char arg1) {
 // ROUND 678: un-parked and re-measured 98.88% / 2468 bytes / 617 insns against retail's 2472 / 618, i.e. the note above is current and nothing new was found.
 // The single missing instruction, read off the diff this round: retail keeps 'li s0,1' (closeList) right after the MenuCopyEquipmentToPanel delay slot and THEN the 'lui/lw g_Menu / nop / lw 0x33C' pair, while this compile puts the same 'li s0,1' INTO that load hole (verified in cc1's own output, pre-maspsx), so gas emits no nop and the body is 4 bytes short. Same residual as rounds 594/634, and the dead-spelling list above (both statement orders, cse-killed pairs, u32/volatile modes, four barrier placements, three orders in the arm) is complete: this is the sched2 rank tie on a constant whose only use is the loop test, not a source shape.
 // SHIP CONDITION, both halves still open and neither is a C question: the 2472-byte body above, AND a 4-byte anonymous rodata carve '[0x188, rodata]' before main/misc10's range, because this stub's C jump table is 0x2C with no trailing zero word and the unit's [0xFC,0x18C) range comes out 0x8C (precedent: main/misc10's [0x248, rodata]). Worth nothing alone even at 100.00 - do not re-brief without that carve. No permuter run (below the 99% threshold).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801E05D0);
+#else
 void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
     u8 active;
     u8 needsOpen;
@@ -3040,8 +3052,8 @@ void func_801E05D0(u_char arg0, u_char arg1, u_char arg2) {
     }
     MenuHidePointerCursors();
     MenuFreeArrowCursor(0);
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc9", func_801E05D0);
+}
+#endif
 
 
 /* Best: 98.88%, 2468 bytes (retail 2472), 617 vs 618 insns - 4 bytes short, so

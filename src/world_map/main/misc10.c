@@ -677,7 +677,9 @@ void WorldMapClearGroupEntryFlag(s32 groupIndex) {
 // screened at the 94% body (2.6.0 58.47, 2.7.2-cdk 79.69, -G0 / -O3 79.72).
 // WorldMapEmitSpriteTrailEntries ENDS WITH A CALL to this function, so converting it is a
 // caller-shortening hazard: prove any future match with check_bin.sh world_map.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_80089580);
+#else
 void func_80089580(void) {
     SVECTOR unusedVec; // unused: reproduces retail's 8-byte frame slot
     WorldMapTrailEntry* pEntry;
@@ -758,8 +760,8 @@ void func_80089580(void) {
         }
         pEntry++;
     }
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_80089580);
+}
+#endif
 
 // 99.05% (456 bytes / 114 insns = retail's exact size and count), up from 94.32 / 452 / 113.
 // ROUND 732 CLOSED THE MISSING `sra`: retail materialises the sign extension of the flags word's
@@ -1008,7 +1010,9 @@ extern void WorldMapWrapDeltaScaled(s32* pDelta);
 // D_8009AFF6 with lui+addiu, the last one through $at - the cdk -G0 signature, so run
 // try_flags with gcc-2.7.2-cdk-psx --gp -G0 before anything else. A u8* pVertTable local
 // holding D_8009B040 measured worse (90.89).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_80089C78);
+#else
 void func_80089C78(void) {
     WorldMapTrailScratch* pScratch;
     WorldMapTrailEntry* pEntry;
@@ -1094,8 +1098,8 @@ void func_80089C78(void) {
             }
         }
     }
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc10", func_80089C78);
+}
+#endif
 
 
 // 100.00% (612 bytes, retail 612). The head's register contest (retail's `sll a2` /

@@ -1051,7 +1051,9 @@ s32 BattleRunQueuedSlotCommands(u8 arg0) {
 // register (s8), shifting every block after the loop. objdiff rewards the pCond body's 4 extra bytes
 // for alignment; the inline body's stream is closer. Park stays at retail's exact size.
 // BEST 87.10% (1200 bytes = retail size, 278 differing lines)
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc15", func_8008C81C);
+#else
 u8 func_8008C81C(u8 arg0) {
     u8 cmdIdx[8];
     u8 cellQueued[8];
@@ -1187,8 +1189,8 @@ u8 func_8008C81C(u8 arg0) {
         }
     }
     return result - 1;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc15", func_8008C81C);
+}
+#endif
 
 
 

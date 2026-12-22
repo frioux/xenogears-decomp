@@ -559,7 +559,9 @@ typedef struct {
 // So retail's 'addu s1,s0,zero' sits after the HeapAlloc return yet must cross a call, and there is no call
 // after it: the position residual is now closed in BOTH directions rather than only one. Park 97.55 / 588 stands.
 // Round 672 redo: un-parked and re-measured 97.55% / 588 bytes / 147 insns (retail 592 / 148) - park unchanged, diff identical to rounds 651/671. Two shapes newly measured: (1) BOTH declaration-time locals taken off the parm ('u8 *pBase = pScript;' plus 'Misc14AnimCfg *pCfg = (Misc14AnimCfg *)pScript;', loop 2 summing off pBase) is 95.51 / 588 / 147: combine_regs merges the two copies into one pseudo, the parm then dies straight into 'move s0,a0', so retail's entry hop cannot come from two declaration-time copies of the parameter; (2) the declaration ORDER of pCfg and pNodes is a no-op - pNodes first re-measures the same 97.55 / 588 / 147. Park stands.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B13C);
+#else
 void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
     Misc14AnimCfg *pCfg = (Misc14AnimCfg *)pScript;
     Misc14ModelNode **pNodes = ((Misc14EntryList *)pNode->pData)->pNodes;
@@ -642,8 +644,8 @@ void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode) {
         pSpec++;
     }
     BattleResetPartAnim(pAnim);
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B13C);
+}
+#endif
 
 
 
@@ -780,7 +782,9 @@ extern void func_8008B13C(u8 *pScript, Misc14Anim *pAnim, Misc14ModelNode *pNode
 // lever.py on 'regalloc callee-saved swapped tie spill global_alloc' returns only the two transient-local_alloc-occupant
 // entries (rounds 553, 623, 680) whose conclusion is the one this park already states: the flip needs an allocno that
 // retail's own instruction stream does not contain. Park 93.14 stands; do not re-route without a different cc1.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B38C);
+#else
 Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
     u8 *pModelData = (u8 *)pBlock->pModelData;
     Misc14PartSet *pParts = (Misc14PartSet *)pBlock->pPartList;
@@ -839,8 +843,8 @@ Misc14ModelNode *func_8008B38C(Misc14Reloc *pBlock) {
         }
     }
     return pNode;
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B38C);
+}
+#endif
 
 
 
@@ -1040,7 +1044,9 @@ s16 BattleStepAngleToward(s32 arg0, s32 arg1, s32 arg2) {
 // length-then-position form is byte-identical to the park with s16 locals (99.90 / 764 / 191) and 99.34 / 768 / 192 with s32,
 // i.e. the s16 pair still allocates position's load first; under -fschedule-insns2, -fschedule-insns and both the swapped body is
 // 99.31 again, while -O3 through the same path reads 68.41, so the flag plumbing is live. Park stands; do not re-brief.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B730);
+#else
 s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
     Misc14AnimEntry *pEntry;
     Misc14AnimTrack *pTrack;
@@ -1131,8 +1137,8 @@ s32 func_8008B730(Misc14Anim *pAnim, s32 arg1, s32 arg2) {
         }
         return arg2 == 1;
     }
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008B730);
+}
+#endif
 
 
 
@@ -1196,12 +1202,14 @@ void BattleFreeWorkBuffer(void *pMem) {
 // Round 723: the un-parked body below measures 94.29% / 28 bytes / 7 insns (retail's exact size,
 // 12 differing lines) - the residual is only which temp takes each $v1/$t1 store.
 // Round 745: un-parked, first output read whole (no COMPILE FAILED), re-measured 94.29% / 28 bytes / 7 insns = retail 28 / 7; the only residual is the temp NAME at both loads and both stores (retail $t0/$t1, ours $v0/$v1), every instruction, symbol and displacement identical. Same body and number as rounds 557-723, and the region is the retail author's hand-written dump code (func_8008BB3C after it carries splat's Handwritten marker and dumps $sp/$a0 to these same two globals). Below 99%, so per the lane rules no permuter run (two earlier NONE) and no check_bin.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
+#else
 void func_8008BB00(Misc14Entry *pDst) {
     pDst->unk0 = g_BattleDebugSavedSp;
     pDst->color = g_BattleDebugSavedArg;
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
+}
+#endif
 
 
 
@@ -1256,7 +1264,9 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB00);
 // round that the notes do not record, both identical at 97.50: "register u32 value", and a source-side pointer body
 // (u32 *pSrc, pSrc[0]/pSrc[1], shared local) - so the parameter type is not the lever either.
 // 97.50 is below 99, so per the lane rules no check_bin.sh and no permuter run (two earlier runs NONE).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB1C);
+#else
 void func_8008BB1C(Misc14Entry *pSrc) {
     u32 value;
 
@@ -1264,8 +1274,8 @@ void func_8008BB1C(Misc14Entry *pSrc) {
     g_BattleDebugSavedSp = value;
     value = pSrc->color;
     g_BattleDebugSavedArg = value;
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc14", func_8008BB1C);
+}
+#endif
 
 
 

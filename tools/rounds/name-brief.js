@@ -4,7 +4,7 @@
 // args: { workers: [{ tree, file, funcs? }] }   funcs: optional subset, one name per line
 const HEADER = (w) => `You are naming functions and globals in a PS1 matching decompilation (Xenogears, US). The repo is ${w.tree}. THIS IS A READ-ONLY JOB: do not edit, build, diff, commit or run make/docker. Your report is the deliverable.
 
-FILE: ${w.file}. ${w.funcs ? "Name these functions:\n" + w.funcs : "Name every function that is DEFINED IN C in this file and is still called func_<addr>."} Skip anything that is still an INCLUDE_ASM stub, including a body parked in a /* ... */ block under one. Then name every global that the C of this file uses and that is still called D_<addr>.
+FILE: ${w.file}. ${w.funcs ? "Name these functions:\n" + w.funcs : "Name every function that is DEFINED IN C in this file and is still called func_<addr>."} Skip anything that is still an INCLUDE_ASM stub, including its parked body (the #else branch of #ifndef NON_MATCHING). Then name every global that the C of this file uses and that is still called D_<addr>.
 
 HOW
 1. Read the file once, top to bottom, and the 'Names' paragraph of AGENTS.md section 4.

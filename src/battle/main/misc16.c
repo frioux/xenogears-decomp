@@ -525,7 +525,9 @@ extern u8 *D_800C3000[];
 // always 1-3 insns short of retail's 423 and can never link. Not re-tried (all measured worse above): r*4
 // with the sll, r += 4 over a byte index, u16-view record indexing, the goto back edge, two source copies of
 // r++.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008D598);
+#else
 s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
     u16 listIndex[2];
     u8 codes[2];
@@ -622,8 +624,7 @@ s32 func_8008D598(u8 arg0, u8 arg1, u8 arg2) {
     }
     return g_BattlePrimStartIndex;
 }
-*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008D598);
+#endif
 
 
 
@@ -1057,7 +1058,6 @@ void BattleBuildTileRow3Prims(u8 arg0, s32 arg1, s32 arg2, s32 arg3, BattleRowSi
 //   plain statement - cc1 hoists the sum into the entry block either way, so statement
 //   position cannot move it. That closes the last spelling axis for residual (a).
 //   Verdict: unchanged; the two residuals are the ones the notes below name.
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008F6E4);
 /* ROUND 759 (redo lane): un-parked, re-measured 70.89% / 536 bytes / 134 insns against
 //   retail 528 / 132, and the STOP RULE fired with no new best. NEW DATUMS, all measured,
 //   do not retry:
@@ -1085,7 +1085,10 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008F6E4);
 //   Second residual (unchanged, an integration decision): the Row3 5th argument as
 //   `(BattleRowSize){arg4, 0}` is two `sh` (0x10/0x12) where retail stores one word
 //   `sw s4,0x10(sp)`; a plain u16/narrow 5th parameter on BattleBuildTileRow3Prims would
-//   give the single `sw`, but that declaration belongs to the matched callee in this file.
+//   give the single `sw`, but that declaration belongs to the matched callee in this file. */
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc16", func_8008F6E4);
+#else
 void func_8008F6E4(s32 arg0, u16 arg1, u16 arg2, u16 arg3, u16 arg4) {
     BattleSlotGraphics *p;
     u16 right;
@@ -1113,7 +1116,7 @@ void func_8008F6E4(s32 arg0, u16 arg1, u16 arg2, u16 arg3, u16 arg4) {
     p->packagePrimStart = *(u8 *)&g_BattlePrimStartIndex;
     g_BattleDisplayState->primFlags[index] = 1;
 }
-*/
+#endif
 
 
 

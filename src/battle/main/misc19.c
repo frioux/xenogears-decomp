@@ -118,7 +118,9 @@ u16 FieldScriptClearAnimationOverrideIfFlag16(u8 arg0) {
 // load-bearing. The two fields are (include/battle/actor.h): BattleRow.chanceBonus at the row's +0x14 (the
 // per-actor row table at +0x1058, 0x5F0 per actor, 0x28 per row) and BattleTableEntry.ether at +0x5B, summed
 // and clamped at 100 -> the acting row's chance percent.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc19", func_8009A258);
+#else
 u8 func_8009A258(u8 arg0, u8 arg1) {
     s32 off = arg0 * 0x5F0 + 0x1058;
     u8* p = (u8*)off + (u32)g_BattleCurWorkBlock;
@@ -140,8 +142,7 @@ u8 func_8009A258(u8 arg0, u8 arg1) {
     }
     return value;
 }
-*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc19", func_8009A258);
+#endif
 
 // The action work record the battle loop reads back at +0x5F24 of the battle work
 // block: what the acting slot's action costs, hits for and deals.
@@ -272,7 +273,9 @@ typedef struct {
 // encoding ceiling under 2.6.0 and unreachable under 2.7.2, so no further spellings are worth trying.
 // The four D_800CCE4A / D_800CCD1A lines in the original column are the typed-form RELOC case
 // (g_BattleWorkBlock+354 / +50: same linked bytes, see SECOND EXCEPTION).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc19", func_8009A2D4);
+#else
 void func_8009A2D4(u8 arg0) {
     BattleTableEntry* pEntry = &g_BattleWorkBlock[arg0];
     BattleSlotState* pState = (BattleSlotState*)((u8*)&g_BattleWorkBlock[arg0] + 0xA4);
@@ -394,8 +397,8 @@ void func_8009A2D4(u8 arg0) {
             }
         }
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc19", func_8009A2D4);
+}
+#endif
 
 
 

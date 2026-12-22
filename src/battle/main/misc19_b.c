@@ -253,7 +253,9 @@ void BattleInitItemInventoryAndConditionMasks(void) {
 // leaves open: the tail's three locals declared limit-first (the hand-out is quotient-monotone,
 // so the pseudo number does not matter), and `u32 offset` hoisted OUT of the loop and assigned
 // at its head (gcc forwards the single def, so the allocno is unchanged).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc19_b", func_8009B46C);
+#else
 void func_8009B46C(u16* arg0) {
     u8 count = 0;
     u8 i;
@@ -312,8 +314,8 @@ void func_8009B46C(u16* arg0) {
             *arg0 = (drop * *arg0) >> 1;
         }
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc19_b", func_8009B46C);
+}
+#endif
 
 
 

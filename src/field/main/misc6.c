@@ -440,7 +440,9 @@ extern u_int FieldActorGetWalkmeshTriMaterial(ActorData* pActor);
 // subscript in place of the three cast sums - 81.58% at the same 664 / 166, so the cast sum is not what
 // pins the tie; the array form only re-mirrors the base and index operands.
 // NEW READING OF THE MIRROR, from this round's dump: it is NOT confined to the tail block - the LOOP block has it too. Retail's loop tail is 'lui v1,%hi(CurActor); lw v1; sll a0,s0,1; addu a0,a0,v1; sh v0,8(a0)' (actor in $v1, index in $a0); this body emits 'sll $3,$16,1; lw $5,CurActor; addu $3,$3,$5' (index in $v1, actor in $a1). So the a0/a1 mirror the seven earlier rounds chased in the tail is the same per-block hand-out difference showing up one block earlier, and no tail-only spelling can move it. Lever a-mirrored-caller-saved-pair-inside-one-block-is-local-allocs-qty-order applies to both blocks; park on the tie.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009E574);
+#else
 void func_8009E574(s32 nX, s32 nY) {
     VECTOR normals[4];
     SVECTOR points[4];
@@ -502,8 +504,8 @@ void func_8009E574(s32 nX, s32 nY) {
     pActor->scriptYPos = 0;
     pActor->curYPos = pActor->position.vy >> 16;
     pActor->scriptFlags.flags = (pActor->scriptFlags.flags & ~0x40000) | 0x400000;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009E574);
+}
+#endif
 
 
 
@@ -1023,7 +1025,9 @@ int FieldCharacterIdToPartyId(int characterId) {
 // Round 765: un-parked, re-measured 90.86% (316 / 324 bytes, 79 / 81 insns), 4 scored runs, no new best.
 // NEW AND USEFUL: dropping the TRAILING 'return 0;' (leaving only the if-body's) is 93.27% / 316 bytes / 79 insns and its only diff at the top is the guard's delay slot going 'move v0,zero' -> 'nop' - i.e. that body is the park MINUS its one extra instruction, and it is UB (the guard path leaves $v0 untouched), so it cannot ship, but it isolates the residual exactly: retail's stream = that shape PLUS one 'set $v0,0' at the HEAD of the tail block (0x2FF60, BEFORE the 'lui/lw $a0,g_FieldScriptVMCurActor'), and the next round should look for a shape that puts a return-constant set at the head of a block that still falls through, not for the set itself.
 // Measured dead this round: 'if (...) { ...body...; return 0; } else { return 0; }' = 90.25% / 320 / 80, byte-identically the round-668 two-return body (explicit 'j' trampoline with the third 'sh' in its slot).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009FA54);
+#else
 s32 func_8009FA54(s32 nInstructionOffset) {
     s32 nOffset;
     s32 nX;
@@ -1061,8 +1065,8 @@ s32 func_8009FA54(s32 nInstructionOffset) {
         pActor->rotation.vz = nRotation;
     }
     return 0;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc6", func_8009FA54);
+}
+#endif
 
 
 

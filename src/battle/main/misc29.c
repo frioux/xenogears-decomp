@@ -213,7 +213,9 @@ extern s32 g_BattleEffectSparkOffset[3]; // the offset ApplyMatrixLV rotates, it
 // of '(radius / 32)' (96.78 / 1088 / 272 / 123 lines - the shift changes the div expansion's
 // promotion). Not re-run: the permuter (it asserts on R_MIPS_PC16 in this jtbl-owning unit),
 // pSprite's parens, the vy fresh-pseudo spellings, presets.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7424);
+#else
 BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
     VECTOR vec;
     SVECTOR angles;
@@ -336,8 +338,8 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
         pass++;
     }
     return pWork;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7424);
+}
+#endif
 
 
 
@@ -370,6 +372,20 @@ typedef struct {
     /* 0xC84 */ s32 bufferIndex;
 } BattleFrameState;
 
+/* One 0x1C-byte slot of the battle actor table at g_BattleStateWork. */
+typedef struct {
+    /* 0x00 */ u8 unk0[0x6];
+    /* 0x06 */ u8 unk6;
+    /* 0x07 */ u8 flags; // only masked and tested: bit 7 by BattleActorSlotHasFlag80, 0 means idle
+    /* 0x08 */ u8 inUse; // set to 1 when the slot is claimed; every reader tests it against 0
+    /* 0x09 */ u8 unk9[0x5];
+    /* 0x0E */ u16 x;
+    /* 0x10 */ u16 z;
+    /* 0x12 */ u8 unk12[0xA];
+} BattleActorSlot; // Size: 0x1C
+
+extern BattleActorSlot g_BattleStateWork[];
+
 // best 99.45%, 952 bytes, same size as retail. The scratchpad stack switch comes out as
 // retail's words through SetTempStack. Open: in the first buffer flip retail keeps
 // g_BattleStateWork in s0 and the +0x8000 state in s1 (this body swaps them) and copies
@@ -377,9 +393,11 @@ typedef struct {
 // Also blocking: the switch's jump table is jtbl_800709FC, carved out as plain rodata in
 // config/battle.yaml because with func_800B8098's table at +0x14 cc1's .align 3 cannot
 // place both from C (see the note there).
-// Unparking needs g_BattleStateWork's declaration (further down) above this body, and
-// system/temp_stack.h.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7870);
+#else
+#include "system/temp_stack.h"
+extern u_long *g_BattleSavedGfxOT;
 void func_800B7870(void) {
     RECT rect;
     u8 *pStateBase;
@@ -499,8 +517,8 @@ void func_800B7870(void) {
     SetDispMask(0);
     ArchiveCdDataSync(0);
     func_801E5840(3);
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7870);
+}
+#endif
 void BattleClearFlagD2FDC(void) {
     D_800D2FDC = 0;
 }
@@ -681,20 +699,6 @@ void BattleLoadStageActor(s32 stage) {
     BattleStartStageActorAnimation();
     g_BattleStageLoadQueued = 1;
 }
-/* One 0x1C-byte slot of the battle actor table at g_BattleStateWork. */
-typedef struct {
-    /* 0x00 */ u8 unk0[0x6];
-    /* 0x06 */ u8 unk6;
-    /* 0x07 */ u8 flags; // only masked and tested: bit 7 by BattleActorSlotHasFlag80, 0 means idle
-    /* 0x08 */ u8 inUse; // set to 1 when the slot is claimed; every reader tests it against 0
-    /* 0x09 */ u8 unk9[0x5];
-    /* 0x0E */ u16 x;
-    /* 0x10 */ u16 z;
-    /* 0x12 */ u8 unk12[0xA];
-} BattleActorSlot; // Size: 0x1C
-
-extern BattleActorSlot g_BattleStateWork[];
-
 /* The streamed stage data behind g_BattleStageData: the two origins BattleInitStageDisplay
    publishes as the anim group and slot vector state. */
 typedef struct {

@@ -62,7 +62,9 @@ typedef struct {
 // slots earlier (before the width load), a scheduler placement no statement order reached.
 // Permuter: a 4-minute run on the older 88.99 body found only an unshippable volatile edit;
 // none on this body (it is below the 99% bar).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_r1", func_8002709C);
+#else
 void* func_8002709C(s32 width, s32 height, s32 arg2, s32 arg3, s32 clutX,
                     s32 clutY, Temp2HalfArg arg7, s32 arg8, VECTOR* pVec, u8* pColors,
                     u16 arg11, u16 arg12, u16 arg13) {
@@ -151,8 +153,8 @@ void* func_8002709C(s32 width, s32 height, s32 arg2, s32 arg3, s32 clutX,
         pBlock->unk344 = 0;
     }
     return pBlock;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_r1", func_8002709C);
+}
+#endif
 
 
 
@@ -535,7 +537,9 @@ s32 GfxProjectQuadBanks(Temp2RenderBlock* pBlock, SVECTOR* pFrom, SVECTOR* pTo,
 //   `lh t1,820` row is NOT a missing-pseudo problem; it is downstream of the same allocation.
 // The count residual is unchanged: one missing `move a0,v0` in the clamp arm.
 // PARKED 95.87% / 1092 bytes / 273 insns against retail's 1096 / 274 (round 748 lane re-measure; rounding: the round 727 best body, nothing newer).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_r1", func_800278F8);
+#else
 void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
                    u_long* pOT, s32 bank) {
     POLY_FT4* pPrim;
@@ -623,8 +627,8 @@ void func_800278F8(Temp2RenderBlock* pBlock, s32 left, s32 top, s32 span,
         rowStart = rowEnd;
         pPrim++;
     }
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_r1", func_800278F8);
+}
+#endif
 
 
 

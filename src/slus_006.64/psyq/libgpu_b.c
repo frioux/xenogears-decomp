@@ -213,7 +213,9 @@ u_long DrawMode(int dfe, int dtd, u_short tpage) {
 // Attempts this round: folding each arm's fld pair into one expression 97.65 (38 differing lines - it rotates the whole join block); fifth permuter run PERMUTER_NONE base=25 best=25 over 1643 iterations.
 // Earlier measured dead, do not repeat: int params 79.12; u_short code 98.14; two arms without the filler 98.14; local declaration order byte-identical; or-with-the-constant inside BOTH arms 89.51; 0xE3000000 | code 99.51; code |= 0xE3000000 99.31; a cmd local assigned at the top 91.76; the single-expression putDispEnv spelling 88.82; 12-bit mask hoisted above the test 97.94; return code | 0xE3000000 | fld 99.41; ret = fld | 0xE3000000 then return code | ret 99.41; gcc-2.7.2-cdk 78.53; four earlier permuter runs base=25 best=25.
 // The sibling func_80045B00 is this body with 0xE4000000 and the same 8 differing lines, so a fix here fixes both.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045A34);
+#else
 u_long func_80045A34(s16 x, s16 y) {
     u_long ret;
     u_long code;
@@ -236,8 +238,8 @@ u_long func_80045A34(s16 x, s16 y) {
     }
     ret = code | 0xE3000000;
     return fld | ret;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045A34);
+}
+#endif
 
 
 
@@ -302,7 +304,9 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045A34);
 // 99.41, fourth permuter run base=25 best=25 - all apply here unchanged, so see the
 // func_80045A34 note above for the dump evidence (allocno 77 = masked x, "77
 // preferences: 4" for $a0).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045B00);
+#else
 u_long func_80045B00(s16 x, s16 y) {
     u_long ret;
     u_long code;
@@ -325,8 +329,8 @@ u_long func_80045B00(s16 x, s16 y) {
     }
     ret = code | 0xE4000000;
     return fld | ret;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045B00);
+}
+#endif
 
 
 
@@ -403,7 +407,9 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045B00);
 // round 659 re-parked at the same 98.53% (68 bytes / 17 insns = retail size, 8 differing lines): the masked-x andi is IN-PLACE on x's $a0 and the 0xE5000000 lui takes $v0, retail has them the other way round. Three new shapes, none a new best: (a) u_long code (same duplicated-tail body) -> 97.94, the join or goes in-place on code so the tail reads 'or a0,a0,v0'; (b) 'ret = 0xE5000000 | code;' (constant as the or's first operand) -> 98.53 with the BYTE-IDENTICAL instruction stream to the parked body's (gcc canonicalises the commutative or), so operand order in the C is not a knob here; (c) the return value written as 'return fld | (code | 0xE5000000);' with no ret local -> 98.24, the two ors land in the wrong order in the jr delay slot. Consistent with the round-560 -dg note (no OR-result allocno without a parameter-register preference) and the lever a-block-local-constant-beats-the-global-in-place-or-because-local-alloc-runs-first.
 // best 98.53% (68 bytes / 17 insns = retail's exact size, 8 differing lines): the masked-x andi is IN-PLACE on x's $a0 (retail writes $v0) and the 0xE5000000 lui takes $v0 (retail $a0), so the closing or reads or v0,a0,v0 against retail's or v0,v0,a0.
 // round 681 re-measured 98.53 with this body and added the datum that settles the mechanism: making x LIVE ACROSS BOTH ARMS (the dead tail test written 'if (g_GraphType || y || x)') keeps $a0 for x and moves the masked x to 'andi a2,a0,0x...' - yet the 0xE5000000 lui STILL takes $v0 - so the binding constraint is the block-local constant winning $v0 in local-alloc (lever a-block-local-constant-beats-the-global-in-place-or-because-local-alloc-runs-first), not a parameter-register preference, and whatever register is left below $v0 is what the masked x gets. Second new shape, also no new best: 'return (code | 0xE5000000) | fld;' inside both dead arms (retail's left-assoc or tree, no ret local) -> 98.24% / 68 bytes / 10 differing lines, the two ors land after jr ra.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045BCC);
+#else
 u_long func_80045BCC(int x, int y) {
     u_short code;
     u_long fld;
@@ -425,8 +431,8 @@ u_long func_80045BCC(int x, int y) {
         ret = code | 0xE5000000;
         return fld | ret;
     }
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045BCC);
+}
+#endif
 
 u_long GpuPackTexWindow(RECT *tw) {
     u_long t[4]; /* load-bearing: the four dead stack stores of retail's frame */
@@ -491,8 +497,9 @@ u_long GpuPackTexWindow(RECT *tw) {
    nested block, `v = v / 2;`/`v /= 2;`, per-arm return vs a result that crosses to the
    epilogue - produces that split. Third 4-minute permuter run (2258 iterations):
    PERMUTER_NONE base=10 best=10, matching the earlier one. */
+#ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_b", func_80045C94);
-/*
+#else
 u_long func_80045C94(RECT *p) {
     int v;
     int x;
@@ -524,7 +531,7 @@ u_long func_80045C94(RECT *p) {
     }
     return p->x;
 }
-*/
+#endif
 
 u_long GpuReadStatus(void) {
     return *g_GpuGp1Port;

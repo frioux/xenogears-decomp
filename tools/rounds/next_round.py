@@ -10,7 +10,7 @@ Output: the `clone.sh new` tag list and the args for
 subagent({workflow: "tools/rounds/brief.js", async: true, args: ...}). One lane per unit
 (.c file). `auto` fills lanes in this order, each lane's `extra` naming its class:
 
-  1 park100   parks whose note records 100.00% (probably free: un-park, verify)
+  1 park100   parks scoring 100.00% in reports/parks.tsv (probably free: un-park, verify)
   2 twin      stubs with a matched twin >= 0.98 (PORT) then 0.80-0.98 (TEMPLATE), see twin_for.py
   3 cluster   smallest member of a stub-stub family (>= 0.90 alike), so one match solves them all
   4 park      parks under 95% first (wrong-code band), then the 95-99% allocator walls
@@ -26,6 +26,7 @@ atfree stubs of non-cdk-G0 units (except park100 and twin lanes).
 Cooldown: a function emitted in the last 12 rounds is skipped; one emitted 3+ times in the same
 class is skipped unless its park % has risen since. History: ~/xw/lane-history.tsv
 (round, unix time, unit, funcs, class, park pcts), or $LANE_HISTORY / --history.
+Park percentages come from reports/parks.tsv: run `make parks` first when parks have changed.
 """
 import argparse
 import collections
@@ -283,12 +284,7 @@ def classify(stubs, twin_rows, clusters, items):
                 by[k]["family"] = [n for n in names if n != k]
     for s in stubs:
         p = s["pct"]
-        # A park note that MENTIONS 100.00% is not a 100.00% park: field/main/misc3
-        # FieldLoad's says the config store block uses ~30 distinct splat symbols, so
-        # objdiff can never reach 100 under typed C, and round 700 spent a 60-minute
-        # park100 lane on it (it is 82.96). Require the figure to be the note's headline.
-        if s["parked"] and p is not None and p >= 99.995 and \
-                re.search(r"(?:PARKED|BEST|Best|best|Attempt)[^0-9%]{0,15}100(?:\.0+)?%", s["note"]):
+        if s["parked"] and p is not None and p >= 99.995:
             s["cls"] = "park100"
         elif s["twin"]:
             s["cls"] = "twin"
@@ -374,7 +370,7 @@ def lane_for(unit, funcs, cls, stubs_by, parks_hint=None):
     names = ", ".join("%s (%d insns)" % (f["func"], f["insns"]) for f in funcs)
     if cls == "park100":
         minutes = 30 if total < BIG else 60
-        extra = "Notes say 100.00 percent (probably stale): " + " | ".join(
+        extra = "Scored 100.00 percent: " + " | ".join(
             "%s (%d insns): %s" % (f["func"], f["insns"], note_excerpt(f, 160)) for f in funcs)
     elif cls == "twin":
         minutes = 30 if total < BIG else 60

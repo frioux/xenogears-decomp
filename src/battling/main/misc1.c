@@ -512,7 +512,9 @@ extern s32 BattleRunBattleEndCommand(s32 mode);
 // arm's block-local load whichever source variable holds it, which is the -dl diagnosis above
 // (local-alloc hands the load $v0 before global-alloc can place the const) and matches the
 // a-source-variable-constant-can-never-take-the-block-local-load-s-register lever: park.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc1", func_8007107C);
+#else
 int func_8007107C(void) {
     BattleState* pActor;
     u8* pScript;
@@ -766,8 +768,8 @@ int func_8007107C(void) {
         }
         continue;
     }
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc1", func_8007107C);
+}
+#endif
 
 
 

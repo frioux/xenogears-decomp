@@ -475,7 +475,9 @@ extern u8 g_IsBattle;
 extern SpriteData* D_800C3E1C;
 
 // ROUND 751 re-measure: 99.89% / 716 bytes / 178 insns (retail's exact size and count), six differing lines = the one mirrored andi/li pair at the tail. Fifth permuter run on the identical body (4 min, -j 2, 929 iterations): PERMUTER_NONE base=20 best=20 - the same verdict as rounds 421/534/558. CLOSED BY LEVERS, do not re-brief: see tools/rounds/levers.md 'an andi + li + bne pair whose only residual is the mirrored v0/v1' (round 421: the flags word here is a GLOBAL allocno live across the preceding beqz, so it keeps $2 occupied at the AND and the freed $2 goes to the li; the unit's block 18 test is retail's way only because ITS input is a same-block load) and 'a single-bit test whose retail shape is andi vN,vN,0x1 / li vM,1 / bne is not expressible' (round 534: the cast sweep is done - result-cast 99.89, operand-cast and the 1U mask 98.99 / 712 bytes with the li folded to beqz, s32 cast back to 99.89). Reaching the in-place andi by source would need the AND's input defined in the tail block, i.e. an extra lw of flags_0xA8 after the beqz (720 bytes), so it is not reachable at retail's size.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023538);
+#else
 void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
     SpriteDataI1* pBase;
     SpriteDataI1* pSpriteBase;
@@ -562,8 +564,8 @@ void func_80023538(SpriteData* pSpriteData, u16* pAnimEntry) {
         pOpaque->field_0x0 = 0;
         ((SpriteDataI3*)pSpriteData->field_0x7C)->field_0xC = 0;
     }
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023538);
+}
+#endif
 
 
 // Parked AUDIT round: 99.10% (312 bytes / 78 insns = retail exact size), re-measured from this
@@ -592,7 +594,9 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023538);
 // rows = the one mirrored v0/v1 mask-word pair) and ran the 8-minute permuter this body had never
 // been given from a lane: 4750 iterations, base=70 best=70, PERMUTER_NONE. The mirrored pair is
 // confirmed unreachable from source, so the round-558 verdict (GIV_TIE) stands. No other change.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023804);
+#else
 void func_80023804(SpriteData* pSpriteData) {
     u32* pFlagsA8;
     s32 cycles;
@@ -632,8 +636,8 @@ void func_80023804(SpriteData* pSpriteData) {
     pSpriteData->groundY = 0;
     pSpriteData->field_0x6C = NULL;
     pSpriteData->field_0x50 = 0;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023804);
+}
+#endif
 
 
 
@@ -890,7 +894,9 @@ extern void func_80024730(AnimTask* pAnimTask);
 // still take $a0/$a1 and the word still takes $t0, so that route is dead too.
 // Below the 99 percent permuter gate; this is the sixth lane on this function. Verdict: GIV_TIE on the
 // block-local constant count, not a spelling problem.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023B84);
+#else
 SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimPackage) {
     AnimTask* pAnimTask;
     SpriteData* pTarget;
@@ -980,8 +986,8 @@ SpriteData* func_80023B84(SpriteData* pSpriteData, u16* pAnimEntry, void* pAnimP
     func_80024730(pAnimTask);
     g_FlagTimerWorkListAdds = savedWorkListAdds;
     return pTarget;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023B84);
+}
+#endif
 
 
 
@@ -1120,7 +1126,9 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023B84);
 // The body still carries the pAnimFile = pSpriteData->pVramData round-trip (load-bearing for retail s1) and the raw (*(u32*)((u8*)pSpriteData + 0x3C)) casts, so it is ROUGH.
 // ROUND 741 re-measure after un-park: 91.93% / 700 bytes / 175 insns (retail's exact .size and count: linkable), 52 differing rows - no drift from the R721 body. Measured this round, all at 700 / 175 and every one of them 52 rows: the two tail RMW statements swapped in source order (byte-identical, sched decides, as R721 predicted for the twin); both tail words named into u32 locals read before the four zero stores (cc1 folds them back, 90.97); the capacity read hoisted into a u16 local at the block head (90.97, the same fold); the 0xA8/0xAC flags join as an in-place two-statement chain in retail's commuted operand order ((ac&3)<<2 first, then |= a8>>30) - which IS retail's in-place or v0,v0,v1 - but it rotates the block and reads 86.47 / 704 / 176 / 177 rows, so (a) is a genuine tie: retail's in-place or and retail's ((a8>>30)|...) operand order are mutually exclusive from source, exactly as R721 concluded. REMAINING residual unchanged: (a) the flags join mirror (6 rows), (b) the tail block's load/register schema (44 rows: retail hoists BOTH tail words and the capacity lhu to the block head with 0xFFFE1FFF in v0 and -4 created late at its use, this body materialises -4 at the head which is one register too many for the 0x40 load to hoist), (c) one load-delay slot (lui a2,0xfff8 vs li a0,-7937). Below the 99% permuter gate; four earlier lanes plus this one have not moved it.
 // ROUND 741: 92.36% / 700 bytes / 175 insns (retail's exact .size and count, linkable), 36 differing rows - a NEW BEST over R721's 52 rows, and residual (a) is CLOSED. WHAT CLOSED IT is lever a-half-of-a-bitfield-index-hoisted-into-an-arm-local-orders-the-or: hoist the 0xA8 HALF into a block local READ FIRST (u32 highBits = (u32)pTemplate->flags_0xA8 >> 30;) and then write the or with the 0xAC half first (flags = ((pTemplate->flags_0xAC.flags & 3) << 2) | highBits;) - the or's destination then coalesces with the 0xAC half, which is retail's exact 'or v0,v0,v1 / sll v1,v0,0x1e / or a0,a0,v1', and the 0xAC 2-bit store's mirror goes with it. The plain commuted ONE-EXPRESSION spelling (86.47 / 704 / 176) fails because it creates the 0xAC term first and so rotates the whole function: the two-statement hoist is the only form that keeps retail's load order AND retail's or. REMAINING residual, ONE block, 34 of the 36 rows, all of it the tail: retail hoists BOTH tail words and the capacity lhu to the block head (lw a0,64 / lw v1,60 / lui+lhu a1) and creates its -4 mask LATE at that mask's own use, while this body materialises 0xFFFE1FFF and -4 at the head, and the -4 is the register that costs the second load its hoist (retail holds 4 values at the head: 0x40, 0x3C, capacity, mask; this body: 0x3C, mask1, -4, (type&3)). The 0x3C chain also stores before the 0x40 chain (retail's order is 0x40 then 0x3C; the two words are disjoint so sched may swap them freely). Plus (c), one load-delay slot: retail fills the slot after lw v0,116(t1) with lui a2,0xfff8, the body has li a0,-7937 there. MEASURED DEAD at 700 / 175 on the pre-R741 body (all 52 rows): tail RMW source order swapped (byte-identical), both tail words named into u32 locals (folded back, 90.97), capacity hoisted into a u16 local at the block head (folded back, 90.97). Below the 99% permuter gate; five earlier lanes plus this one have not moved the tail block.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023FD8);
+#else
 AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 jointTaskSize) {
     u8* pAnimationOffsets;
     void* pAnimEntry;
@@ -1187,8 +1195,8 @@ AnimTask* func_80023FD8(s32 index, void* pAnimFile, ActorRotation* pOffset, s32 
     func_80023538(pSpriteData, pAnimEntry);
     func_80024730(pAnimTask);
     return pAnimTask;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80023FD8);
+}
+#endif
 
 
 
@@ -1252,7 +1260,9 @@ void SpriteInitFromAnimFileWithClut(SpriteData* pSpriteData, void* pAnimFile, s1
 //    round 549's mutual exclusion ((c) closes, (a) reopens). So (b) the prologue s0/s6 save order
 //    and (c) the header temp landing in v1 are both allocator/sched1: rounds 548/549/558 verdict
 //    stands, do not re-brief as a hand job.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_8002435C);
+#else
 SpriteData* func_8002435C(SpriteData* pSpriteData, void* pAnimFile, s16 arg2, s16 arg3, s16 arg4,
                           s16 arg5, s16 arg6) {
     SpriteDataI1* pBase;
@@ -1302,8 +1312,8 @@ SpriteData* func_8002435C(SpriteData* pSpriteData, void* pAnimFile, s16 arg2, s1
     pSpriteData->field_0x60 = (u32)pAnimations + ((*(u16*)pAnimations & 0x3F) + 1) * 2;
     SpritePlayAnimation(pSpriteData, 0);
     return pSpriteData;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_8002435C);
+}
+#endif
 
 
 void SpriteAllocFromAnimFile(void* pAnimFile, s16 arg1, s16 arg2, s16 arg3, s16 arg4, s16 arg5) {
@@ -1420,7 +1430,9 @@ extern IVEC3 g_BattleAnimPositionGroupB;
 //   produces retail's in-place srl s1,v0,13 / andi s1,s1,0xF.
 // Presets on the previous body: -G0 82.67, gcc-2.7.2-psx 59.52, gcc-2.6.0 59.52; the unit is
 //   XenoGraphics = gcc-2.7.2-cdk -O2 -G8 and that stays.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80024730);
+#else
 void func_80024730(AnimTask* pAnimTask) {
     SpriteData* pSpriteData = &pAnimTask->spriteData;
     WorkListEntry* pTask = &pAnimTask->task2;
@@ -1485,6 +1497,6 @@ void func_80024730(AnimTask* pAnimTask) {
         break;
     }
     SpriteSetTaskHandler(pTask, animType);
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp1", func_80024730);
+}
+#endif
 

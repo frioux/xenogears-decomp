@@ -233,7 +233,9 @@ typedef struct {
    a second hoisted variable either. A fourth permuter run (3 min, base 40
    best 40, 1377 iterations) found nothing. */
 // PARKED 99.39% (264 bytes, 66 insns - retail's exact size): count/color swapped.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_8007FBE0);
+#else
 void func_8007FBE0(u8 arg0, u8 arg1) {
     u8 count;
     s32 new_var;
@@ -264,8 +266,8 @@ void func_8007FBE0(u8 arg0, u8 arg1) {
     }
     g_BattleDisplayState[0x97] = count;
     g_BattleDisplayState[0x98] = *(u8 *)&g_BattlePrimStartIndex;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_8007FBE0);
+}
+#endif
 
 void BattleFreeStringTableAE(void) {
     if (g_BattleDisplayState[0xAE] != 0) {
@@ -368,7 +370,9 @@ void BattleAllocDrawBuffer(void) {
 // Round 677: re-measured 91.24% / 468 bytes / 117 insns (retail's count) under the unit's Default preset; body unchanged and the round-657 note still exact. Fresh 2.6.0 unit screen (try_flags --all --gcc gcc-2.6.0-psx): func_8007FF14 99.49, BattleFindMinValueOtherSlot 99.69, BattleSetActorFlag34 97.00, all seven other C functions 100.00 - so the unit cannot switch, and a carve of 0x8007FF14..0x800800E8 would still need this body at 100.00. NEW: the 2.6.0 residual is exactly EIGHT lines, both tail address computations - retail 'addu v1,a2,a0 / lui v0 / lw v0 / addu v0,v0,s0' with ours mirrored into v0 (sum) and v1 (base); the closing 'addu v1,v1,v0' is identical, so it is one caller-saved local-alloc tie repeated in the two blocks. Measured dead on the 2.6.0 body this round: one named sum local feeding BOTH tail stores, 92.33 (its live range spans digits++, which rotates the whole caller-saved map), separate one-use sumA/sumB locals, byte-identical 99.49 (copy-propagated away), and the operand order digits + i * 4, byte-identical 99.49. lever.py lookups (mfhi mult div expansion spill regalloc; regalloc swapped v0 v1 tie mirror) name nothing new: the a-short-temp-merged and a-u8-local-staging entries only restate this park. Parks on the div-expansion wall under 2.7.2 and on a 2-register local-alloc tie under 2.6.0.
 // Round 700: re-measured 91.24% / 468 bytes / 117 insns (retail's count) under the unit's Default preset; body unchanged, the round 647/657/677 notes are still exact. Fresh datum this round: gcc-2.6.0 is still 99.49 (try_flags), so the whole mfhi residual is 2.7.2's div expansion - 2.6.0 keeps multu/mfhi far enough apart that sb t2,10(v0) is scheduled BEFORE the mfhi, which frees v0; a carve would not match either, because 2.6.0's own residual is the two tail addu mirrors. NEW spelling measured dead this round: the hundreds-digit branch with BOTH arms assigning digits (if (n != 0) { ...; digits = 1; } else { digits = 0; }) is 90.21% / 476 bytes / 119 insns - two extra instructions, do not retry. Mechanism now on one axis: global_alloc runs before sched2, and at alloc time the third 0xFF store still sits after the mfhi, so its address pseudo holds v0 across the divide and the mfhi qty spills to t3 (global_alloc 'Spilling reg 11'); sched2 then sinks that sb into the beqz delay slot, giving 'beqz / sb' where retail has 'sb / mfhi / beqz / move a0,zero', and the sum->v0 / base->v1 mirror in both tail blocks follows from it. Only sched1 placing an independent store across the divide fixes it and source order cannot reach it (rounds 505/647). 91.24 is below 99, so per the lane rules no permuter run.
 // Round 717: re-measured 91.24% / 468 bytes / 117 insns (retail's count) under the unit's Default preset; body unchanged, rounds 647/657/677/700 still exact. Residual is one axis only: mfhi lands in the t3 spill slot, so ours sinks the third 0xFF store into the beqz delay slot where retail has 'sb / mfhi v0 / beqz / move a0,zero' and every later register mirrors (sum<->base in both tail blocks). Still below 99, so no permuter run.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_8007FF14);
+#else
 void func_8007FF14(u8 arg0) {
     s32 i;
     u8 v;
@@ -405,8 +409,8 @@ void func_8007FF14(u8 arg0) {
         g_BattleDisplayState[0xAD] = 1;
         g_BattleDisplayState[0xC7] = 1;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_8007FF14);
+}
+#endif
 
 
 
@@ -723,7 +727,9 @@ void BattleResetActorDrawState(u8 arg0) {
 // numbers this time: gcc-2.6.0 scores 99.08 here but the same screen drops the unit's matched
 // BattleFindMinValueOtherSlot to 99.69 and BattleSetActorFlag34 to 97.00, so the file cannot switch
 // preset (PRESET_NONE); cdk was measured at 85.02 in an earlier round.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_80080160);
+#else
 void func_80080160(u8 arg0) {
     u8 gauge;
     u8 hasWeapon;
@@ -930,8 +936,8 @@ void func_80080160(u8 arg0) {
     g_BattleSlotCountdownTimers[arg0] = g_BattleSlotCountdownTimers[arg0 - 0xB];
     ((BattleWork *)g_BattleDisplayState)->slotMarks[arg0] = 1;
     D_800C4928 = 0;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_80080160);
+}
+#endif
 
 
 
@@ -1138,7 +1144,9 @@ void BattleSetActorFlag34(u8 index) {
 // BattleRollActorActionCondition's base/offset in $a2/$v0 (retail $v0/$a2), case 1's post-call mask base
 // in $a1 against retail's $a0, and case 2's row index in callee-saved $s0 where retail keeps it in $v0.
 // Left a stub: 96.06 with retail's exact 306 instructions, so every remaining row is a register name.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_80080C94);
+#else
 void func_80080C94(u8 arg0) {
     u8 info[8];
     u8 buf[0xB];
@@ -1241,8 +1249,8 @@ void func_80080C94(u8 arg0) {
         } while (g_BattleCommandQueue[0x2DE] == 0 && g_BattleExitState == 0 && g_BattleCommandQueue[0x2DB] == 0);
     }
     D_800C204C = 0;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc11", func_80080C94);
+}
+#endif
 
 
 

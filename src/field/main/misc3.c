@@ -234,7 +234,9 @@ extern s16 D_800AFB08;
 // So the barrier pins the copies and blocks the const, and only a whole block lets the const reach the head
 // and moves the copies: the two are still exclusive. Not the permuter (98.57 < 99, and round 479 was
 // PERMUTER_NONE), not a preset (round 471).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc3", func_8006FDEC);
+#else
 void func_8006FDEC(s16* pData) {
     FieldLight* pLights;
     FieldLight* pLight1;
@@ -308,8 +310,8 @@ void func_8006FDEC(s16* pData) {
     func_80030B14(&g_Scene.worldToScreenMatrix);
     SetRotMatrix(&g_Scene.worldToScreenMatrix);
     SetTransMatrix(&g_Scene.worldToScreenMatrix);
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc3", func_8006FDEC);
+}
+#endif
 
 
 
@@ -1516,7 +1518,9 @@ extern s32 D_800AFC4C;
 // The body is now 3 instructions SHORT of retail (868 vs 871) where the round-752 body was 2 LONG;
 // neither links, so this park keeps the better fuzzy score. Everything in the notes above (the
 // relocation-spelling ceiling, the s1..s5 hand-out shift, the missing s5 pair) still stands.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc3", FieldLoad);
+#else
 void FieldLoad(void) {
     FieldActor* pActor;
     FieldActorModelData* pModel;
@@ -1778,8 +1782,8 @@ void FieldLoad(void) {
             }
         }
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc3", FieldLoad);
+}
+#endif
 
 
 

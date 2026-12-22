@@ -743,8 +743,9 @@ typedef struct {
 // c-a-base-first-addu-off-a-pointer-global (round 664) both say park, and the typed, pointer-local
 // and addu-order spellings in the notes above are already measured dead. PARK.
 // ROUND 747 (redo lane) re-measured the round-687/727 body: 95.01% / 1744 B / 436 insns / 123 differing lines vs retail 1756 / 439, and measured the one untried spelling of the height constant - two u16 locals (yTop = 8, yBottom = 0x20) declared at the else block head and used by each pair of y stores: WORSE, 94.22% / 1752 B / 438 insns / 133 lines, because the two block-live locals steal a register from the origin index instead of taking $a1 - reverted. So every spelling of A/B/C is now measured dead exactly as round 655 read it: the residual is one local-alloc contest between the 8 constant (2 refs, $a1 in retail) and the actor lbu (2 refs, $v0 in retail), and this body's plot hands the load the lower register, which in turn leaves three load-delay nops unfilled (436 vs 439) and rotates every downstream register. D (the 0xB target loop's addu operand order) is the separate allocator tie rounds 664/687 closed. PARK.
-/*
-// PARK_LIVE: 95.01% 1744 bytes / 436 insns, retail 1756/439
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80071B94);
+#else
 void func_80071B94(u8 arg0) {
     u8 *pClear;
     u8 *pFlags;
@@ -869,8 +870,8 @@ void func_80071B94(u8 arg0) {
     func_800BFE48();
     BattleResetActorCountdown();
     g_BattleCountdownsEnabled = 1;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80071B94);
+}
+#endif
 
 
 
@@ -992,8 +993,9 @@ void BattleResetActorCommandSlots(void) {
 // PARK LANE 715: re-measured live at 84.57% / 340 bytes / 85 insns (the while body below is still the best). NEW shape tried this lane, from the lever's 'two evaluations cross-jumped onto one branch' reading: the goto-test form with the condition HOISTED into a `u8 state` local assigned at BOTH edges (`state = g_BattleActorCountdownState[targetSlot = D_800D2DD8[i]]; goto test; scan: i++; wrap; cursor check; state = ...; test: if (state != 1) goto scan;`) = 77.29% / 312 bytes / 78 insns, FIVE short: the local still does not produce a second evaluation at the shared test, so cc1 keeps one copy and the goto buys only the `j`. The wall stands.
 // PARK LANE 735: re-measured the while body live at 84.57% / 340 bytes / 85 insns (retail 332 / 83), unchanged. ONE new shape measured, the only one the notes' list left: the guarded do-while with the two condition SITES spelled differently so cse cannot fold it back to the while form - `if (g_BattleActorCountdownState[targetSlot = D_800D2DD8[i]] != 1) { do { i++; wrap; cursor check; targetSlot = D_800D2DD8[i]; } while (g_BattleActorCountdownState[targetSlot] != 1); }` = 84.57% / 340 / 85, BYTE-IDENTICAL to the while body: the entry test comes out as its own duplicated `li v0,1 / beq` again, so the difference from retail is not the fold (retail keeps both evaluations too) but that retail's entry compare is THREADED into the bottom one (`j .L800724CC` from the preheader, whose block holds only `nop; bne v0,t0`), i.e. jump.c's cross-jump of two identical compares with different targets. No source spelling reaches it: the goto forms emit the `j` but move the evaluation into the shared block, the two-site forms keep the evaluation split but duplicate the compare. The wall stands; the while body below stays the best.
 // ROUND 769 (park lane): re-measured live at 84.57% / 340 bytes / 85 insns against retail's 332 / 83; the residual is exactly what rounds 644/735 recorded (preheader duplicates the exit test as 'li v0,1 / beq v1,v0', the 1 and 0xB constants stay in v0/v1 where retail holds t0/a3, and the loop registers are rotated i -> a0 against retail's a1), and the 674 note's 'the found path re-enters the body' reading is the shared latch, not an outer loop: '*pCurrent = i + 1' is stored immediately before the re-entry, so the body's cursor check matches on the next block and exits. Shape list stays closed; the wall is jump.c cross-jump of the two exit tests.
-/*
-// PARK_LIVE: 84.57% 340 bytes / 85 insns, retail 332/83
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_800723E0);
+#else
 void func_800723E0(void) {
     u8 *pCurrent;
     s32 targetSlot;
@@ -1028,8 +1030,8 @@ void func_800723E0(void) {
     } else {
         BattleResetActorCommandSlots();
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_800723E0);
+}
+#endif
 
 
 
@@ -1093,8 +1095,9 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_800723E0);
 // PARK LANE 726: re-measured live at 94.46% / 908 bytes / 227 insns (retail's exact size and count), 80 differing lines = the same body rounds 652/674/715 left. Folded addend spellings account for 21 of the 80 (g_BattleSlotEnabledFlags+3, g_BattleActorCountdownState+3, g_BattleSlotEntries+4/+136/+164), so the real residual is unchanged: (a) loop 2's QI slot, retail 'andi s0,s1,0xff' once per arm + 'move a0/a1,s0' at each call, ours 'move s0,s1' + per-use 'andi a1/a0,s0,0xff' with two delay-slot nops; (b) the tail loop's counter/biv mirror (retail j=s1 biv=s0, ours j=s0 biv=s1).
 // NEW THIS LANE, both closing an axis: (1) 'slot = i & 0xFF;' at the def is BYTE-IDENTICAL to 'slot = i;' (908/227, the same 80 lines) - cc1 folds the mask away from the loop's 3..10 range, so a hand-written truncation cannot produce retail's andi either (it is the same axis round 694 closed from the cast side: inline '(u8)i' = 92.27% / 900 / 225); (2) the loop-2 result call spelled 'BattleSlotBitMask(i)' instead of '(slot)' = 92.00% / 900 bytes / 225 insns / 232 lines - retail's own 'andi a0,s1,0xff' in that bnez delay slot does look like 'i', but the body it produces is two instructions short and the whole callee-saved map re-rotates, so keep 'slot'. Both reverted; the parked body below is the 94.46% one.
 // PARK LANE 746: re-measured live at 94.46% / 908 bytes / 227 insns (retail's exact size and count), 80 differing lines = the round-652 body, unchanged. Four tests this lane, all negative: (1) dropping the `slot` variable so every loop-2 site passes `i` to the u8 parameter DOES reproduce retail's per-arm `andi s0,s1,0xff` placement, but measures 92.27% / 900 bytes / 225 insns - TWO short, because without the QI pseudo the function needs only six callee-saved registers (s6 disappears), so the move-vs-andi residual cannot be paid for by deleting the variable; (2) round 694's inline cast is the same body, same 92.27; (3) try_flags says gcc 2.7.2 -O2 -G8 measures 92.70 on the parked body, so the QI truncation is not a compiler-version question - 2.6.0 is the better of the two; (4) gcc 2.7.2-cdk not applicable (unit is XenoBattle260 and the matched neighbours break). NEW READING of the tail loop: the shared-i body AND the split-j body BOTH put the tail counter in s0 and its 0x170 biv in s1, so the mirror is not decided by which counter variable the source uses - it is the tail loop's own two allocnos. cc1's refs/live key hands s0 to the counter (4 refs: init, slti, the andi arg, addiu) over the biv (init, two addu at, addiu) where retail's hand-out needs the opposite, and the only spelling that would cut the counter's refs (wrapping its argument in a slot variable) adds an instruction retail does not have.
-/*
-// PARK_LIVE: 94.46% 908 bytes / 227 insns, retail 908/227
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_8007252C);
+#else
 void func_8007252C(void) {
     s32 i;
     s32 j;
@@ -1164,8 +1167,8 @@ void func_8007252C(void) {
             }
         }
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_8007252C);
+}
+#endif
 
 
 
@@ -1313,8 +1316,9 @@ void BattleAddPrimListToOT(POLY_FT4 *pPrim, s32 count, s32 primStart) {
 //    i*2+g 89.10, while-loop/do-while/pre-increment identical, volatile store 95.17 / 352, volatile load
 //    identical, 2.7.2 89.26, cdk 88.04, -O1 80.93, -O3 95.62, 3-min permuter's win was wrong code).
 //    The frame matches exactly: .frame $sp,48, vars=0, regs=7, args=16, so the prologue is not the delta.
-/*
-// PARK_LIVE: 95.62% 348 bytes / 87 insns, retail 356/89
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80072938);
+#else
 void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
     s32 i;
     s32 prim;
@@ -1331,8 +1335,8 @@ void func_80072938(POLY_FT4 *pPrim, s32 first, s32 last, s32 mode) {
         }
         pPrim[g_BattlePrimStartIndex + prim].b0 = 0;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80072938);
+}
+#endif
 
 
 
@@ -1476,8 +1480,9 @@ void BattleRenderActorStatDigits(s32 slot, u8 arg1) {
 // NEW MEASURED THIS ROUND (both worse, both useful): giving each s16 chain its OWN remainder variable ('s16 hpRem; hpRem = value - hpDigit0 * 100; *(volatile s16 *)&D_800D2D38 = hpRem; hpDigit1 = hpRem / 10; hpRem = hpRem - hpDigit1 * 10;') moves the shade mode out of s1 into RETAIL'S t9 and drops the frame from 0x10/3 saved to 0x8/2 saved, so the body comes out at retail's EXACT 274 insns / 1096 bytes - but 87.08% / 318 differing lines, because only two callee-saved registers are handed out and 0x51EB851F stays in t7. Doing it for the hp chain ONLY is 91.16% / 1104 / 276 (the copies survive and the mode stays in s1). So the two +1 copies and the s1/t9 role of the mode are ONE trade: every body that removes the copies loses a saved register, and vice versa.
 // THE MODE-VS-MAGIC TIE IS NOW NAMED EXACTLY: retail = {s0 0x51EB851F, s1 0x66666667, s2 0xFF, t9 mode}; the best body = {s0 0x66666667, s1 mode, s2 0xFF, t7 0x51EB851F}; the remainder-variable body = {s0 0x66666667, s1 0xFF, t7 0x51EB851F, t9 mode}. Both constants are li'd at the same two sites as retail's, so the def positions already agree and the difference is pure density ranking - read the -dl/-dg numbers (round 696's dump: mode = global allocno 89, 6 refs / 209 insns = 0.057, 21st of 22) before spelling at it again.
 // ROUND 769 (park lane): re-measured live at 91.62% / 1104 bytes / 276 insns (retail 1096 / 274); the volatile body below is still the best. NEW MEASURED, and it closes the store-spelling axis for good: the volatile casts are not the only way to keep all 8 mid-chain stores - routing every write through its own distinct C object at the same address ('extern u16 D_800D2D38A __asm__("D_800D2D38")', B and C likewise, reads left on the scalar) keeps all 8 stores with ZERO copies at retail's exact 274 insns / 1096 bytes, but the allocator re-rotates the whole body and it scores 69.94% / 346 differing lines. So the two volatile copies and retail's callee-saved map are one deal (the 749 note's trade), and no store spelling splits them; do not retry the alias.
-/*
-// PARK_LIVE: 91.62% 1104 bytes / 276 insns, retail 1096/274
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80072F38);
+#else
 s32 func_80072F38(s32 slot, u8 arg1) {
     s16 hp;
     s16 maxHp;
@@ -1588,8 +1593,8 @@ s32 func_80072F38(s32 slot, u8 arg1) {
     }
 
     return result;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80072F38);
+}
+#endif
 
 
 
@@ -1782,8 +1787,9 @@ void BattleRenderActorValueDigits(s32 slot) {
 //    (80.93), -O3 (95.62) and a 3-min permuter whose only win was wrong code. STOP RULE: parked,
 //    do not re-brief this stub - the remaining 4 bytes and the three ordering rows (prologue save
 //    pair order, case 1 arg-load order, case 3 arm layout) are all no-byte residuals.
-/*
-// PARK_LIVE: 96.74% 1316 bytes / 329 insns, retail 1312/328
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80073538);
+#else
 void func_80073538(void) {
     s32 actorOff;
     s32 first;
@@ -1855,8 +1861,8 @@ void func_80073538(void) {
         }
         pSlotFlags += 8;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc1", func_80073538);
+}
+#endif
 
 
 

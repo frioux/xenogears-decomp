@@ -211,7 +211,6 @@ extern BattleParticleQuad* g_BattleSpritePrimBuffers[];
 
 // Projects the live particles three at a time with RTPT and links one screen
 // prim per particle into the OT by its projected Z.
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007E020);
 // Best 99.78% (556 bytes = retail's exact size, 138 insns, 6 differing
 // instructions). Re-measured round 403 by un-parking; the number stands.
 // The ONLY residual is the OR that fills each prim's OT tag word, three times:
@@ -288,7 +287,9 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007E020);
 // table BattleClearSpriteTables clears (x/y/z = s16, life, vx/vz/vy), and y is
 // signed because the clamp compares it with lh/slti. The OT stores use the pTag
 // pointer form that the matched neighbour BattleDrawLineQuads uses.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007E020);
+#else
 void func_8007E020(u32* pOt) {
     BattleGteScratch* pScratch;
     BattleParticleQuad* pQuad;
@@ -360,7 +361,7 @@ void func_8007E020(u32* pOt) {
         pParticle->life--;
     }
 }
-*/
+#endif
 
 void BattleClearSpriteTables(void) {
     s32 i;
@@ -941,7 +942,9 @@ void func_8007EE68(s32 arg) {
 //    loop, pFilter++ at the tail) is 90.10 / 204 / 51 with the la still first and the same a0/a1 mirror - it only
 //    moves the two latch walks into the other slots. Rounds 736 and earlier tried filter-first inside the body, so both
 //    orders are dead and no source shape reaches this pair.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EEE8);
+#else
 void func_8007EEE8(s32 arg) {
     s32 i;
     s32 limit;
@@ -960,8 +963,8 @@ void func_8007EEE8(s32 arg) {
     if (arg != 0) {
         BattleAppendExtraQueueEntry();
     }
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007EEE8);
+}
+#endif
 
 
 
@@ -1290,7 +1293,9 @@ ROUND 682 PARK 87.52% / 1496 bytes / 374 insns (retail 1500 / 375) - ONE INSTRUC
 //    92.80 / 1476 / 369 (two instructions SHORT - the ternary folds the two `addiu`s into one arm).
 //    NEXT: the `$t0`/`$v0` hand-out is the remaining gap, and it is a local-alloc choice made
 //    separately in each of the six decay blocks (declaration order and the arm swap both leave it).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007F258);
+#else
 void func_8007F258(void) {
     POLY_FT4* pPkt;
     s32 tmp[8]; // unused: reproduces the original's 0x20 of stack locals
@@ -1436,8 +1441,8 @@ void func_8007F258(void) {
     }
     BattleByteRegTestReg((u8*)g_BattleEntries[g_BattleCursorIndex1][2]);
     BattleSetTextColor(0);
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc6", func_8007F258);
+}
+#endif
 
 
 

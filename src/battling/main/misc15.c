@@ -340,7 +340,9 @@ void BattleProjectShadowVerts(RenderRecord* pRecord, u8* pDst) {
 // dying-base `lhu a0,4(a0)` sits below the free-register walk from either qty order; the
 // walk goes $v0 (global sum) -> $v1 (lhu) -> $t0 (cursor) unless the lhu leaves $v1, and
 // nothing in C takes it out. Parked; report REGALLOC_TIE_VCURSOR.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008BD70);
+#else
 void func_8008BD70(WorkData* pData, void* pPacket, void* pUnk, void* pVertices) {
     s32 i;
     PacketNode* pNode;
@@ -368,8 +370,8 @@ body:
 test:
     if (i != -1)
         goto body;
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008BD70);
+}
+#endif
 
 
 void BattleInitWorkBlock(WorkBlock* pBlock, WorkData* pData) {
@@ -572,7 +574,9 @@ void BattleQueueNodePrims(ObjectNode* pNode) {
 // 82.18% / 264 bytes = retail's exact size / 65 insns (one retail instruction is a nop in it, so it links
 // short too - keep it as the byte-exact alternative if a later round wants to build on retail's size).
 // Proposed name: BattleProjectVertsToShadowPlane.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C3A8);
+#else
 void func_8008C3A8(SVECTOR* pSrc, SVECTOR* pDst, s32 n) {
     s32 tx;
     s32 ty;
@@ -603,8 +607,7 @@ void func_8008C3A8(SVECTOR* pSrc, SVECTOR* pDst, s32 n) {
         pDst++;
     } while (n != 0);
 }
-*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C3A8);
+#endif
 
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C4B0);
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc15", func_8008C620);

@@ -675,7 +675,6 @@ extern s32 WorldMapSetLevelSpriteSetParents();
 extern s32 WorldMapSetSceneLayerTPages();
 extern s32 WorldMapHideSpriteSetGroups();
 
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80072238);
 /* best: 99.81% (1892 bytes = retail exact size), 42 differing lines. Retail's store group is
    li v1,1 / li v0,2 / sw g_WorldMapTpageAbr / li v0,4 / sw g_WorldMapDrawMode / lui+addiu the
    callback address / five zero stores / sw v1 g_AnimScriptExtraTicks / sw v1
@@ -710,7 +709,9 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80072238);
    prints as an addend-4 access on the table base where retail names D_80099E90 (identical
    linked bytes), and the switch table operand prints .rodata where retail names jtbl_8006FAF4.
    This function owns jtbl_8006FAF4 (6 words), so an un-park must land check_bin.sh world_map. */
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80072238);
+#else
 void func_80072238(void) {
     RECT rect;
     void* pBankBuffer;
@@ -885,7 +886,7 @@ void func_80072238(void) {
     }
     SystemTransferPaletteToVRAM(0x130, 0x1E0);
 }
-*/
+#endif
 
 extern u16 g_NextMapFlags[];
 extern void* g_WorldMapTilePrimBuffer;
@@ -1162,7 +1163,9 @@ void WorldMapDrawFadeFrames(s32 count, s32 color, s32 colorStep, s32 abr) {
 //    BIGGER, so the arm list above is retail's as written. Also note why the round-570 rtx-difference lever (give one
 //    copy of a duplicated tail a pointer local) cannot reach this stub: a constant arm's entire body IS the
 //    CONST_INT, so only a different VALUE makes the two arms rtx-different, and that is wrong code.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80073300);
+#else
 void func_80073300(void) {
     s32 nMode;
 
@@ -1192,8 +1195,8 @@ void func_80073300(void) {
         }
     }
     g_WorldMapMode = nMode;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80073300);
+}
+#endif
 
 
 
@@ -1513,7 +1516,9 @@ extern u8 g_WorldMapQuadPrims[];
 // (still every store absolute). (2) same snippet under 2.7.2-cdk does keep the base (`la $2` then
 // `sb $4,35($2)`), re-confirming that the split-unit route is a compiler question: cdk 90.34 on this
 // body, fatal to four matched neighbours, and misc1.c does not compile under it (cc1 exit 33).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800736DC);
+#else
 void func_800736DC(void) {
     u8* p;
 
@@ -1566,8 +1571,8 @@ void func_800736DC(void) {
     p[0xDB] = 0x38;
     p[0xFB] = 8;
     p[0xFF] = 0x38;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800736DC);
+}
+#endif
 
 
 
@@ -1865,7 +1870,9 @@ extern volatile u16 g_WorldMapViewRotationYWords[] __asm__("g_WorldMapViewRotati
 // ('addiu v0,a3,80') into the prologue, retail emits 'addiu v1,t0,80' inline and computes pair 2's +0x58 from
 // the BARE base ('addiu t0,88') - that pinned v0 is what pushes the index load out of v1 into t1 and rotates
 // the whole six-register hand. So it is one fixpoint, not four defects.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80073B04);
+#else
 void func_80073B04(void) {
     WorldMapProjectionScratch* pScratch;
     SVECTOR* pVec;
@@ -1918,8 +1925,8 @@ void func_80073B04(void) {
         addPrim(pOt, (P_TAG*)&g_WorldMapTilePrims[g_WorldMapPrimPacketIndex + 2]);
         addPrim(pOt, (P_TAG*)&g_WorldMapTileDrawModes[0]);
     }
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_80073B04);
+}
+#endif
 
 
 
@@ -2143,7 +2150,9 @@ extern s32 g_WorldMapFadeLevel;
 // 99.91, WorldMapDrawFadeFrames 99.94, WorldMapMainLoop 99.96. The XenoWorldMap flags are right.
 // gcc-2.7.2-cdk-psx still COMPILE-FAILS on this body (cc1 exit 33), and gcc-2.6.0-psx scored
 // 90.5 in round 761, so neither is the preset.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800740B8);
+#else
 void func_800740B8(void) {
     WorldMapScratch* pScratch;
     WorldMapTriPrim* pTri;
@@ -2224,8 +2233,8 @@ void func_800740B8(void) {
         pPosX += 2;
     }
     addPrim(g_WorldMapRenderContext->pOt[0], &g_WorldMapOverlayQuads[g_WorldMapPrimPacketIndex]);
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc1", func_800740B8);
+}
+#endif
 
 
 

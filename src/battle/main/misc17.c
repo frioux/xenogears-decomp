@@ -535,7 +535,9 @@ extern u8 g_BattleGearRowValues[];
 //    568-694 all reasoned from the final .s, which cannot separate 'reorg skipped li' from 'addu emitted first'.
 //    Hunk (b), the third loop's move s2,zero before the loop.c-hoisted arg0*0x170 group, is the same pass-order
 //    class as round 568 documented and needs a bufOff whose init loop.c emits; no shape found.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80091064);
+#else
 void func_80091064(u8 arg0) {
     RECT nameRect;
     RECT tensRect;
@@ -667,8 +669,8 @@ void func_80091064(u8 arg0) {
     *(u16 *)(g_BattleGraphicsWork->pPacketPrims + 0x176) = g_SystemPalette1;
     g_BattleGraphicsWork->pPacketPrims[0x669] = 1;
     g_BattleDisplayState->unkB7 = 1;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80091064);
+}
+#endif
 
 
 
@@ -1115,7 +1117,9 @@ scanColumn:
 // pass the SAME two arguments (&tensRect, g_BattleTextWorkspace) yet retail keeps two separate
 // jals, so the tens blit really is duplicated per arm in the source (the ones blits, by
 // contrast, are merged into one jal with the a0 setup duplicated into every path).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092784);
+#else
 void func_80092784(u8 arg0, u8 *arg1, u8 *arg2) {
     RECT glyphRect;
     RECT tensRect;
@@ -1205,8 +1209,8 @@ nextTile:
     }
     HeapFree(g_BattleTextWorkspace);
     BattleDrawSlotStatusPanel();
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80092784);
+}
+#endif
 
 
 
@@ -1406,7 +1410,9 @@ cellsDone:
 //    0x68/0x70/0x78 param homes. Four scored runs this round, no new best: parked.
 // ROUND 727 (redo lane) re-measured this body live: 95.30% / 1224 bytes (retail 1228) / 306 insns (307) / 87 differing lines - unchanged. twin_for: no twin. THE BLOCK-BOUNDARY LEVER (empty do/while(0)) MEASURED HERE, four placements: between the alloc and bzero - BYTE-IDENTICAL (95.30/87); between bzero and the tileRect block - BYTE-IDENTICAL; between 'tileRect.y = i*16+0x100' and 'tileRect.w = 0x1B' - 95.06 / 1220 / 305 / 92 lines; between 'tileRect.h = 0x10' and the BattleLoadImageAndSync call - 90.69 / 1224 / 139 lines. So the barrier does bite in this function, but only at the rect-block/call boundary and only downward: the good interleave (a1 load, then all four field stores, then the address materialisation pulled into the lhu's slot) is exactly what retail has, and separating the stores from the call setup destroys it. A 'RECT *pTile = &tileRect' local inserted before the stores and used as the call's argument is BYTE-IDENTICAL to &tileRect (cc1 folds it), and so is writing all four fields THROUGH it ('pTile->x = 0x380; ...') with pTile passed to the call - i.e. cc1 re-forms every store sp-relative and leaves the address to the call setup, so the address's early position in retail cannot be bought from source either way. Residuals (1) mirrored s-reg set, (2) the 4-byte nop downstream of the lw-vs-lhu reload mode, (4) the pBufs+i address formed 3 insns early, (5) the final v0/v1 tie all stand as written above; (3) is closed in levers.md (a-word-store-read-as-a-halfword-needs-the-subreg-fold-not-a-word-local). Stopped on the STOP RULE: no new best after four scored runs.
 // ROUND 747 (redo lane) re-measured this body LIVE (un-parked, real compile): 95.30% / 1224 bytes / 306 insns against retail's 1228 / 307, 87 differing lines, frame 0xB0 - unchanged. twin_for: no twin. NEW, measured dead: the two param-to-local copies written in the OTHER order ('pValue = arg2; pId = arg1;') = 95.26 / 1224 / 306 / 91 lines, so the emission order a1-then-a2 is confirmed right. Diagonal on the mirrored s-reg set (residual 1): retail saves/copies in DESCENDING register order (sw s2,0x90/move s2,a1 then s1 then s0) and allocates arg0->s0, arg2->s1, arg1->s2, while this body copies in the SAME source order (a1,a2,a0) to ASCENDING s0,s1,s2 (arg1->s0). The two agree on arg2->s1, so only the arg0/arg1 pair is swapped, and since gcc hands the first-picked allocno the lowest free callee-saved register that difference is a ref-count bucket, not a spelling: arg0's truncated qty has ~2 refs here and cannot be raised (retail dereferences g_BattleSlotTextIndex only once per iteration) and arg1's cannot be lowered without changing instructions, so the assignment is not reachable from source. Residuals (2) 4-byte nop downstream of the lw-vs-lhu reload mode, (4) pBufs+i formed 3 insns early, (5) final v0/v1 tie all stand; (3) stays closed by a-word-store-read-as-a-halfword-needs-the-subreg-fold-not-a-word-local. Two scored runs this round, no new best: parked. Not a permuter candidate (95.30 < 99); four permuter runs in earlier rounds (5255 -> 4281 -> 3657 -> 1547 -> 1482, the last candidate wrong code).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_800930AC);
+#else
 void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     RECT glyphRect;
     RECT onesRect;
@@ -1507,8 +1513,8 @@ void func_800930AC(u8 arg0, u8 *arg1, u16 *arg2) {
     g_BattleGraphicsWork->pPacketPrims[0x668] = g_BattlePrimStartIndex[0];
     g_BattleGraphicsWork->pPacketPrims[0x669] = 1;
     g_BattleDisplayState->unkB7 = 4;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_800930AC);
+}
+#endif
 
 
 
@@ -1715,7 +1721,9 @@ void BattleDrawCharStatusIfMaskUnset(u8 arg0, u8 arg1) {
 //      spelling tried here, and the deficit is NOT reachable by reordering: it needs two extra genuinely live values.
 //    All axes from rounds 416/476/541/544/630/631/668 remain closed (see the history above); at 92.10 the permuter
 //    threshold is not met, so no run. Presets re-checked in earlier rounds: 2.7.2 89.42, cdk 73.36, -O3 == -O2.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80093B08);
+#else
 void func_80093B08(u8 arg0) {
     RECT tensRect;
     RECT nameRect;
@@ -1830,8 +1838,8 @@ void func_80093B08(u8 arg0) {
         g_BattleDisplayState->unkB7 = 5;
         ((u8 *)g_BattleDisplayState)[0x8E] = 1;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80093B08);
+}
+#endif
 
 
 

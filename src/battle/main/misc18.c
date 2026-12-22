@@ -468,7 +468,9 @@ void BattleSetSlotConditionActionValue(void) {
 // 3. the switch tail: retail 'bne a0,v0' for case 8 with its body inline at 26C10, ours 'beq' (downstream of 2).
 // STILL CLOSED: 9 earlier permuter runs, block barriers, source case order, widths, elem2 live-length axis (all
 // in the notes below). Region 1 is the single instruction that stands between this park and a linkable 95.5+.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc18", func_80096494);
+#else
 void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     u8 bitAtk;
     u8 bitDef;
@@ -590,8 +592,8 @@ void func_80096494(u16 *pA, u16 *pB, u8 *pFlag) {
     if (g_BattleTargetSlotEntry->accessoryEffectFlags5 & 0x10) {
         *pB += *pB / 5;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc18", func_80096494);
+}
+#endif
 
 
 
@@ -1211,7 +1213,9 @@ void BattleClearAllSlotStates(void) {
 // CLOSED: -dl dump (round 461) shows the (b)/(c) pair is a local-alloc hand-out order whose ref/live
 // counts retail's own eleven instructions pin, and 9 permuter runs agree (PERMUTER_NONE every time).
 // Do not spend another spelling here.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc18", func_80097D5C);
+#else
 void func_80097D5C(void) {
     BattleTableEntry *pSlot;
     u8 i;
@@ -1387,8 +1391,8 @@ void func_80097D5C(void) {
         g_BattleCurWorkBlock->characterAmounts[i] = 0;
         g_BattleCurWorkBlock->gearAmounts[i] = 0;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc18", func_80097D5C);
+}
+#endif
 
 
 void BattleResetSlotConditionCounters(void) {

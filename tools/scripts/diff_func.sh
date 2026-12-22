@@ -9,6 +9,8 @@
 # or `make clean`. It builds everything in "report" mode and leaves the original
 # objects in expected/asm/. This script then rebuilds just the one unit with ninja
 # and shows a side-by-side diff. Exit 0 and "MATCH" when the disassembly is identical.
+# A parked function is diffed as parked (the NON_MATCHING build of the unit, under
+# build/parks/); there is no need to un-park it first.
 #
 # If tools/objdiff/objdiff-cli (a native build of https://github.com/encounter/objdiff)
 # is present, its fuzzy match percentage for the function is printed as well.
@@ -16,13 +18,18 @@
 # Off linux/x86_64 the build and objdump steps run inside the build container.
 set -euo pipefail
 
-[ $# -eq 2 ] || { sed -n '2,13p' "$0" >&2; exit 2; }
+[ $# -eq 2 ] || { sed -n '2,16p' "$0" >&2; exit 2; }
 unit=$1
 func=$2
 cd "$(dirname "$0")/../.."
 
 target=expected/asm/$unit.s.o
 base=build/src/$unit.c.o
+# A parked function is only compiled under NON_MATCHING: diff that build of the unit.
+if python3 -c 'import sys; sys.path.insert(0, "tools/scripts"); import park
+sys.exit(park.find(open(sys.argv[1]).read(), sys.argv[2]) is None)' "src/$unit.c" "$func"; then
+    base=build/parks/src/$unit.c.o
+fi
 
 # Print one function's instructions, stripped of absolute offsets so that the two
 # objects compare even though the function sits at different addresses in each.
@@ -63,8 +70,13 @@ print("\n".join(out))
 if [ "$(uname -s)-$(uname -m)" = "Linux-x86_64" ]; then
     [ -f "$target" ] || { echo "missing $target: run 'make objdiff-config' first" >&2; exit 1; }
     grep -q -- '-DSKIP_ASM' build.ninja || { echo "build.ninja is not in report mode: run 'make objdiff-config' first" >&2; exit 1; }
+    ninja_file=build.ninja
+    if [ "$base" = "build/parks/src/$unit.c.o" ]; then
+        python3 -c 'import sys; sys.path.insert(0, "tools/scripts"); import parks_report; parks_report.write_ninja()'
+        ninja_file=build/parks/build.ninja
+    fi
     # ninja reports compile errors on stdout; show them instead of scoring a stale object.
-    if ! log=$(ninja "$base" 2>&1); then
+    if ! log=$(ninja -f "$ninja_file" "$base" 2>&1); then
         echo "COMPILE FAILED: $base was not rebuilt, nothing below this line is a score" >&2
         printf '%s\n' "$log" | grep -v '^ninja: \|^\[' | head -40 >&2
         rm -f "$base"

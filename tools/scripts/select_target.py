@@ -7,6 +7,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import park
+
 ROOT = Path(__file__).resolve().parents[2]
 BINARIES = ["slus_006.64", "field", "battling", "world_map", "battle", "menu", "movie",
             "member_change_menu", "shop_menu", "gear_shop_menu", "lib_gear"]
@@ -14,28 +16,6 @@ STUB_RE = re.compile(r'^\s*INCLUDE_ASM\(\s*"([^"]+)"\s*,\s*(\w+)\s*\)')
 INSN_RE = re.compile(r'^\s+/\*\s*[0-9A-Fa-f]+\s+[0-9A-Fa-f]{8}\s+[0-9A-Fa-f]{8}\s*\*/\s*(\S+)')
 HI_RE = re.compile(r'%hi\(([A-Za-z_]\w*)')
 JAL_RE = re.compile(r'\bjal\s+([A-Za-z_]\w*)')
-
-
-def has_attempt(lines, i):
-    """A commented-out C attempt parked directly under the stub at lines[i].
-
-    It is a comment block whose text contains a function body. Scanning a fixed
-    window instead made 112 of 569 stubs look like they had an attempt, because
-    the next real function's brace falls inside the window.
-    """
-    body = []
-    for ln in lines[i + 1:]:
-        s = ln.strip()
-        if not s:
-            continue
-        if s.startswith("INCLUDE_ASM"):
-            return False
-        if s.startswith(("/*", "*", "//", "#if 0")):
-            body.append(s)
-            continue
-        break
-    text = "\n".join(body)
-    return "#if 0" in text or "{" in text
 
 
 def analyze_asm(path):
@@ -64,8 +44,9 @@ def collect():
     rows = []
     for binary in BINARIES:
         for src in sorted((ROOT / "src" / binary).rglob("*.c")):
-            lines = src.read_text(errors="replace").splitlines()
-            for i, ln in enumerate(lines):
+            text = src.read_text(errors="replace")
+            parked = {p.name for p in park.parks(text)}
+            for ln in text.splitlines():
                 m = STUB_RE.match(ln)
                 if not m:
                     continue
@@ -81,7 +62,7 @@ def collect():
                     "unnamed_data": unnamed,
                     "named_refs": named,
                     "is_named": not name.startswith("func_"),
-                    "attempt": has_attempt(lines, i),
+                    "attempt": name in parked,
                 })
     return rows
 

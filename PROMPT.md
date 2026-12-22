@@ -46,15 +46,14 @@ commits as a round of their own (merge, lint, names, `make check`, commit, track
 then delete them all. If workers are still running in them, wait for those processes
 to end first.
 
-Count stubs with exactly that grep, not `grep -c '^INCLUDE_ASM'` (a re-parked body can
-put the stub mid-line).
+Count stubs with exactly that grep.
 
 ## Where the project is (measured at round 387, 2026-11-21)
 
 3,687 of 4,601 functions matched (80%) but only 52% of the code bytes: what is left is
 757 stubs, 661 KB, and it is the large and the stubborn.
 
-- **507 are parked** (an earlier body kept in a comment, 362 KB). 135 sit at 97%+, 48 at
+- **507 are parked** (an earlier body kept beside the stub, 362 KB). 135 sit at 97%+, 48 at
   99.5%+; nearly every one of those names a register-allocation residual.
 - **250 were never written** (299 KB): 71 tiny SDK/handwritten ones, 98 of 350+
   instructions (11 above 1,000).
@@ -143,6 +142,11 @@ One worker = one clone = **one `.c` file**. A round is one long rolling launch.
 - If `make check` fails: `tools/scripts/culprit.sh <bin>` names the functions,
   `tools/scripts/sizes.py` names a wrong size. Revert that function to its stub,
   re-check, and put the cause in `tools/rounds/levers.md`.
+- After the merge, when any park or a header a park uses changed: `make parks`, then
+  commit `reports/parks.tsv`. The planner and the tools read park percentages from it,
+  so a stale file plans the next round on old numbers. It fails if a body no longer
+  compiles: fix that body, or mark it `PARK_BROKEN` (AGENTS.md, Parks). `make parks`
+  cleans and rebuilds the tree like `report`, so never while a round is out.
 - `make progress-publish` every third round, but never while a round is out: it is a full
   clean build in this tree on top of every clone's build, and four clones plus it drove the
   VM to load 19.5 and turned every lane's 35-second `check_bin.sh` into a 240-second call
@@ -281,7 +285,7 @@ and you decide.
   and then emitted a run's typedefs twice (`conflicting types`). Gate every split with
   `make check`, and read `wc -l` on the new files before trusting them.
 - After any preset edit: two consecutive `make objdiff-config` runs must give the same
-  per-unit flags, and every park in the unit must be re-measured.
+  per-unit flags; then `make parks` re-measures every park.
 - A `mfhi`/`mflo` residual on a 2.7.2 unit means the unit wants 2.6.0, not another body.
 
 - **`tools/rounds/cc_sweep.py` re-measures every 99%+ park under every `tools/gcc-*`
@@ -306,30 +310,22 @@ and you decide.
     every 99%+ park, and 4.1 differs from the cdk rebuild only in calling `memcpy`
     where the rebuild calls `bcopy` for a struct copy. So the allocator residuals are
     not a compiler-version question at all; they need a source change or stay parked.
-  - Park notes are stale: 7 of 62 parks noted at 99%+ re-measure 0.5-19 points lower
-    and 7 no longer compile. Workers re-measure before trusting a note.
+  - Percentages written in park notes are history; `reports/parks.tsv` is current.
 
 ## What objdiff cannot see
 
-**A park can be wrong in ways objdiff cannot see.** Rounds 465-482 found thirteen parks whose stored
-body either did not compile (a prelude left inside the comment by `park.py unpark`, an extern whose
-type had drifted from the body, fields that no longer exist in the header) or compiled to the wrong
-code (a table passed at index 6 where retail passes 0xE, `equipmentPercents` read where retail reads
-`accessoryEffectFlags5`, half an array walked, case 24's constants in the state-16 arm). Every
-percentage on such a park is the score of a stale object, and objdiff happily reports it. So a park
-lane's first job is un-park, read the whole first diff, and confirm the body compiles and the number
-is live; a body that does not compile is a finding to report, not a lane failure. This is also the
-cheapest match source left: several of those parks closed within one round of being repaired.
+**A park can be wrong in ways objdiff cannot see.** `make parks` proves that every body
+compiles and scores it, not that it is right: rounds 465-482 found parks whose body compiled
+to the wrong code (a table passed at index 6 where retail passes 0xE, `equipmentPercents`
+read where retail reads `accessoryEffectFlags5`, half an array walked, case 24's constants in
+the state-16 arm). So a park lane's first job is to read the whole first diff.
 
 `objdiff 100.00%` + `MATCH` is not proof; only `make check` is. Ways a round has broken
 an overlay with every function at 100: a body a few bytes off in size or out of address
 order; a C `switch` in a unit that does not own its tables, or added to a unit that
 already has converted tables (alignment chain); converting a callee that let gcc shorten
-an already-matched caller; park surgery that swallowed the next function (`park.py
-unpark`/`repark` can do this - read `git diff --stat` after one), and `unpark` on the
-note-above-`/*` `}*/` shape prints `no unpark state found` and **exits 1 after it has already
-un-parked the file** (round 681), so the exit status is not a "nothing happened" signal: grep the
-unit for its `INCLUDE_ASM` line afterwards; a worker re-splitting
+an already-matched caller; park surgery that swallowed the next function (read
+`git diff --stat` after `park.py unpark`/`repark`); a worker re-splitting
 a field of a shared header. Expect to bisect by reverting one worker's file at a time.
 
 ## Harness facts
@@ -393,8 +389,7 @@ a field of a shared header. Expect to bisect by reverting one worker's file at a
   `check_bin.sh` prints OK. Its uncommitted body is recoverable: the child's
   `*_worker_transcript.jsonl` keeps every `tool_start` `argsPayload`, so a heredoc that wrote the
   body re-runs verbatim (round 713's controller_c no-go: re-ran it, measured 78.01, re-parked the
-  block with the typedef's `/* 0x0 */` offset comments turned into `//` - a park block cannot hold
-  `/*` - and `check_bin.sh` passed). Measure it before merging it, never merge it live.
+  block - and `check_bin.sh` passed). Measure it before merging it, never merge it live.
 - `make check` green on all eleven is the only definition of done. Never edit
   `config/checksum.sha`, `expected/` or the extracted binaries. Never commit `asm/`,
   `build/`, `expected/`, `linker/`, `objdiff.json`, `build.ninja`, `disc/` or notes.

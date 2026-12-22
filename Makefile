@@ -88,7 +88,7 @@ docker:
 	@docker image inspect ethos:latest >/dev/null 2>&1 || docker build --platform linux/amd64 . -t ethos:latest --quiet
 # These targets run inside the container; files get written to the host
 # filesystem (the repo is bind-mounted), not the container filesystem.
-build objdiff-config report: docker
+build objdiff-config report parks: docker
 	docker run --rm $(DOCKER_TTY) --platform=linux/amd64 -v$(PWD):/xenogears-decomp ethos:latest /bin/bash -c '. /.venv/bin/activate && make $@'
 # Open a shell in the build container with the repo mounted, for running ninja /
 # objdiff / objdump by hand.
@@ -104,6 +104,7 @@ build:
 objdiff-config:
 	$(MAKE) clean; \
 	$(GEARS) report; \
+	sed -i 's/ -DNON_MATCHING -DSKIP_ASM / -DSKIP_ASM /' build.ninja; \
 	ninja -t clean; \
 	ninja -j$(NUMPROC); \
 	mkdir -p $(EXPECTED_DIR); \
@@ -114,6 +115,10 @@ objdiff-config:
 report: check objdiff-config
 	@$(OBJDIFF) report generate > $(BUILD_DIR)/progress.json
 	$(PYTHON) tools/progress/verified.py $(BUILD_DIR)/progress.json
+
+# Compile every parked body (NON_MATCHING) and score it: reports/parks.tsv.
+parks: objdiff-config
+	$(PYTHON) tools/scripts/parks_report.py
 endif
 
 check: clean build
@@ -167,5 +172,5 @@ extract:
 
 ### Settings
 .SECONDARY:
-.PHONY: all clean default extract docker shell build check objdiff-config report snapshot progress progress-publish
+.PHONY: all clean default extract docker shell build check objdiff-config report parks snapshot progress progress-publish
 SHELL = /bin/bash -e -o pipefail

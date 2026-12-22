@@ -500,7 +500,9 @@ int WorldMapInitActorScrollScale(int idx) {
 // instructions either way; (d) the epilogue's jitter[1] store and the D_8009BD4A load trade slots.
 // All four are cse/local-alloc/sched choices given this stream, i.e. levers.md
 // h-sched2-is-on-so-order-is-the-schedulers-not-the-sources.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5", func_8007ADD4);
+#else
 int func_8007ADD4(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
     u16 *pScratchPos = (u16 *)PSX_SCRATCH;
@@ -629,8 +631,8 @@ int func_8007ADD4(s32 idx) {
     D_8009BD42 += pScratchPos[0x51];
     D_8009BD4A += pScratchPos[0x51];
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5", func_8007ADD4);
+}
+#endif
 
 
 

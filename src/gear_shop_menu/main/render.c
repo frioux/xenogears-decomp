@@ -1773,7 +1773,9 @@ void GearShopMenuBuildGearPartNameGraphics(u8 itemType) {
 // the shared pArmor/pFrame local is worth 8 rows (0.04), and the split does NOT reach retail's fresh
 // 'addu a0'. Residual unchanged: 5 'addu a0,v0,v1' destinations (ours coalesced with an operand) plus
 // the engine value site's operand order.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/gear_shop_menu/nonmatchings/main/render", func_801D2B74);
+#else
 s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
     RECT rect;
     u8 sp28[0xE];
@@ -1904,8 +1906,8 @@ s32 func_801D2B74(s32 scrollOffset, s32 funds, u8* pItemAffordable) {
 
     HeapFree(pWorkspace);
     return sellPrice;
-}*/
-INCLUDE_ASM("asm/gear_shop_menu/nonmatchings/main/render", func_801D2B74);
+}
+#endif
 
 
 void GearShopMenuComputeEquipStatDelta(s32* pDelta, s8* pIsImprovement, u8 itemId, u8 itemType, u8 characterId) {

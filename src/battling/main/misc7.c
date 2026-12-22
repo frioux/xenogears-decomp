@@ -166,7 +166,9 @@ extern int ControllerGetType(int controllerIndex);
    (2.7.2 -O2/-O3 x -G4/-G8).
    Permuter: five runs (4/4/3/3/3 min, the last two from this 99.17 body at
    2022 and 979 iterations, base=20 best=20) found nothing. */
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc7", func_8007F854);
+#else
 void func_8007F854(void) {
     s32* new_var;
     int new_var3;
@@ -187,8 +189,8 @@ void func_8007F854(void) {
     pB[0] |= 0xC;
     new_var2 = new_var3;
     pA[0] = new_var2;
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc7", func_8007F854);
+}
+#endif
 
 void BattleResetTextListState(void) {
     s32 tmp[2]; // reproduces the original's unused 8-byte stack slot

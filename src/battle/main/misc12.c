@@ -799,7 +799,9 @@ extern void BattleDrawSlotValueDigitColumns(u8);
 // lhu/sh 96(at) with %lo(g_BattleSlotEntries) against retail's lhu/sh 0(at) with
 // %lo(D_800CCDC4) is the typed-access relocation exception: g_BattleSlotEntries is
 // 0x800CCD64 = D_800CCDC4 - 0x60, so the linked bytes are identical.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc12", func_80083948);
+#else
 u32 func_80083948(u8 arg0) {
     u8 ok;
     u8 first;
@@ -962,8 +964,8 @@ u32 func_80083948(u8 arg0) {
     case 5:
         break;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc12", func_80083948);
+}
+#endif
 
 
 u8 BattlePairTargetable(u8 arg0, u8 arg1) {

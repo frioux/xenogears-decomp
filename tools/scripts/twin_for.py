@@ -13,8 +13,8 @@ lists, candidates come from 4-gram shingle overlap (not from length). Verdicts:
 PORT >= 0.98 (copy the twin, fix callees), TEMPLATE 0.80-0.98, LOOSE 0.60-0.80.
 
 Needs the tree in report mode (`make objdiff-config`): that is what writes
-asm/*/matchings. The token index and the park table are cached in
-build/twin_index.pkl and rebuilt when an asm or src directory changes.
+asm/*/matchings. The token index is cached in
+build/twin_index.pkl and rebuilt when an asm directory changes.
 """
 import argparse
 import collections
@@ -41,16 +41,6 @@ def _stamp():
         for kind in ("matchings", "nonmatchings"):
             for d, _, _ in os.walk(os.path.join(asm, b, kind)):
                 out.append((d, os.stat(d).st_mtime_ns))
-    return out
-
-
-def _src_stamp():
-    out = []
-    for d, _, fs in os.walk(os.path.join(ROOT, "src")):
-        for f in fs:
-            if f.endswith(".c"):
-                p = os.path.join(d, f)
-                out.append((p, os.stat(p).st_mtime_ns))
     return out
 
 
@@ -110,7 +100,7 @@ def _save(c):
 
 
 def _load():
-    """The cache dict: items, key, plus lazily 'all' (twins) and 'parks'."""
+    """The cache dict: items, key, plus lazily 'all' (twins)."""
     key = (_stamp(), 2)
     if os.path.isfile(CACHE) and "--rebuild" not in sys.argv:
         try:
@@ -186,6 +176,7 @@ def all_twins(c):
 
 def defs_in_src():
     """{name: [(src path relative to the tree, line)]} for depth-0 `Name(...) {` definitions."""
+    park = _load_module("tools/scripts/park.py")
     out = collections.defaultdict(list)
     pat = re.compile(r"^[A-Za-z_][^;{}()\n]*?\b(\w+)\s*\([^;{}]*?\)\s*\{", re.M)
     for d, _, fs in os.walk(os.path.join(ROOT, "src")):
@@ -193,7 +184,7 @@ def defs_in_src():
             if not f.endswith(".c"):
                 continue
             p = os.path.join(d, f)
-            text = open(p, errors="replace").read()
+            text = park.strip_parks(open(p, errors="replace").read())
             text = re.sub(r"/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S)
             text = re.sub(r"//[^\n]*", "", text)
             for m in pat.finditer(text):
@@ -230,14 +221,11 @@ def _load_module(rel):
 
 
 def park_table():
-    """{(unit, func): (pct or None, note text)} for every stub that owns a park, cached."""
-    c = _load()
-    key = (_src_stamp(), 2)
-    if c.get("parks_key") == key and "parks" in c:
-        return c["parks"]
+    """{(unit, func): (pct or None, note text)} for every park. The percentage is the measured
+    one in reports/parks.tsv (`make parks`), None when the body does not compile or is newer
+    than that file."""
     park = _load_module("tools/scripts/park.py")
-    ps = _load_module("tools/rounds/park_sweep.py")
-    trail = re.compile(r"(?:\s|//[^\n]*\n|/\*(?:[^*]|\*(?!/))*\*/)*\Z")
+    scores = _load_module("tools/scripts/parks_report.py").read()
     table = {}
     for d, _, fs in os.walk(os.path.join(ROOT, "src")):
         for f in fs:
@@ -245,39 +233,11 @@ def park_table():
                 continue
             sp = os.path.join(d, f)
             unit = os.path.relpath(sp, os.path.join(ROOT, "src"))[:-2]
-            parked = dict(ps.parked_funcs(sp))
-            if not parked:
-                continue
             text = open(sp, errors="replace").read()
-            for name, line in parked.items():
-                inc = text.find(line)
-                region = ""
-                for m in park.BLOCK.finditer(text):
-                    if not re.search(r"\b" + name + r"\s*\(", m.group(1)) or not park.body_in(m.group(1), name):
-                        continue
-                    if m.end() <= inc and park.filler_only(text[m.end():inc]):
-                        a, b = m.start(), inc + len(line)
-                    elif m.start() >= inc + len(line) and park.filler_only(text[inc + len(line):m.start()]):
-                        a, b = inc, m.end()
-                    else:
-                        continue
-                    mm = trail.search(text[:a], max(0, a - 3000))
-                    region = text[(mm.start() if mm else a):b]
-                    break
-                # The current figure. A note an audit lane has been through carries the truth as a
-                # machine-readable line (`PARK_LIVE: 76.28%`), because prose guesses fail: round 776
-                # audited 39 parks and six notes' first PARKED/BEST line is superseded by a later round
-                # (worst case 28 points low) while a "last percentage wins" rule is 4/10 wrong on the
-                # same set (notes end with rejected variants). Without the marker, fall back to the
-                # headline after PARKED/Best/Attempt, else the first percentage written (a max over all
-                # of them picks up "100.00% under another preset" asides).
-                pm = (re.search(r"PARK_LIVE:\s*(\d{1,3}(?:\.\d+)?)%", region)
-                      or re.search(r"(?:PARKED|BEST|Best|best|Attempt)[^0-9%]{0,15}(\d{1,3}(?:\.\d+)?)%", region)
-                      or re.search(r"(\d{1,3}\.\d+)%", region) or re.search(r"(\d{1,3})%", region))
-                pct = float(pm.group(1)) if pm and float(pm.group(1)) <= 100 else None
-                table[(unit, name)] = (pct, " ".join(region.split())[:2000])
-    c["parks"], c["parks_key"] = table, key
-    _save(c)
+            for p in park.parks(text):
+                row = scores.get((unit, p.name))
+                note = park.note(text, p.start)
+                table[(unit, p.name)] = (row["fuzzy"] if row else None, " ".join(note.split())[-2000:])
     return table
 
 

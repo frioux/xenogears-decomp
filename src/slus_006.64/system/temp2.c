@@ -816,7 +816,9 @@ gp loads; that reorder is what puts pPrim in s1 instead of s3.
 // fill is sensitive to the function's return type, which a later round may exploit with a legal
 // spelling (worth one probe: does a 'return 0;'-less int body ever fill retail's way, or an
 // extern-visible prototype of another type?).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025544);
+#else
 void func_80025544(WorkListEntry* pTask) {
     SpriteData* pSpriteData;
     MATRIX* pMatrix;
@@ -893,8 +895,8 @@ void func_80025544(WorkListEntry* pTask) {
     g_GfxCurWorkBuffer = pPrimTPage + 1;
     setDrawTPage(pPrimTPage, 0, 0, pSpriteData->field_0x3C_0 & 0x60);
     AddPrim(&g_GfxCurOT[nOTOffset], pPrimTPage);
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025544);
+}
+#endif
 
 
 
@@ -1112,8 +1114,9 @@ typedef struct {
 // objdiff can never score the two GTE buffer addresses either: splat renders
 // them addiu $v0,$t0,%lo(D_1F800004) / %lo(D_1F800014), so the expected object
 // carries an R_MIPS_LO16 reloc where a constant base emits addiu $v0,$t0,4.
+#ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025C04);
-/*
+#else
 void func_80025C04(s32 count, s32 intensity, u16 *pDst, u16 *pSrc) {
     GfxBlendWork *pWork = (GfxBlendWork *)PSX_SCRATCH;
     u16 value;
@@ -1142,10 +1145,9 @@ void func_80025C04(s32 count, s32 intensity, u16 *pDst, u16 *pSrc) {
         *pDst++ = value;
     }
 }
-*/
+#endif
 
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025D4C);
 /* Best parked version 87.89% (604 bytes, retail's exact size).
 Re-parked after a re-measure under this unit's preset (XenoGraphicsDiv, gcc
 2.7.2-cdk): the parked body below still scores 87.89% at retail's exact 604
@@ -1191,7 +1193,10 @@ redBias, s2 = average), hence 0x20. Swapping the two bias shift statements
 allocator freedom, not statement order. Retail also builds the output word as
 (red-part | 0x8000) then green then blue with an `ori 0x8000`, where gcc 2.6.0
 hoists `li v1,-32768` into the beqz frames slot and ORs it at the end; that is
-a reassociation tie, not a source shape.
+a reassociation tie, not a source shape. */
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025D4C);
+#else
 void func_80025D4C(s32 count, u16* pSrc, u16* pSrc2, u16* pDst,
                        s32 redBias, s32 greenBias, s32 blueBias, s32 mode,
                        s32 depth) {
@@ -1273,15 +1278,13 @@ void func_80025D4C(s32 count, u16* pSrc, u16* pSrc2, u16* pDst,
         pDst++;
     }
 }
-*/
+#endif
 
 // The identity scale MATRIX the rotated quad helper starts from and the four
 // corner SVECTORs it projects (their z stays at the 0x1000 (1.0) the table is
 // initialised with).
 extern MATRIX g_GfxIdentityMatrix;
 extern SVECTOR g_GfxQuadCorners[];
-
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025FA8);
 
 // Parked at 97.85% (912 bytes = the original's exact size) under this unit's
 // preset (XenoGraphicsDiv, gcc 2.7.2-cdk). Everything but the allocator matches:
@@ -1335,13 +1338,15 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025FA8);
 // (`addiu v0,zero,0xC00`) BEFORE the four corner lhu's while this body emits it
 // after the `andi`, and the corner-fill temps land in a1/a2 here against retail's
 // a2/a3 (local-alloc, downstream of the same rotation).
-/*
 // Draws each record of the dirent as a rotated, scaled textured quad: builds a
 // rotation/scale matrix, projects the record rectangle's corners through it with
 // the geometry offset swapped for (x, y) for the duration, then writes the uv
 // rectangle. A quad that ends up mirrored loses its first texel column (and row)
 // so the neighbouring texel is not sampled, and a quarter turn loses one column
 // unconditionally.
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_80025FA8);
+#else
 s32 func_80025FA8(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, s16 x, s16 y, s16 scaleX, s16 scaleY,
                   s16 angle) {
@@ -1463,7 +1468,7 @@ s32 func_80025FA8(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
     PopMatrix();
     return pDirent->count;
 }
-*/
+#endif
 
 void ResourceHelperGetTexCoords(MenuResourceDirectory *dir, u32 index,
                    s32* outDirentCount,
@@ -1530,7 +1535,9 @@ void ResourceHelperGetTexCoords(MenuResourceDirectory *dir, u32 index,
 // Round 751: 99.90% / 888 bytes / 222 insns = retail's exact size and count, 24 differing lines. Permuter, 15 min / 4460 iterations, from THIS body: PERMUTER_NONE base=10 best=10 (third run on it - two earlier 3-minute runs were base=30 and base=10), so the residual is closed for any spelling that keeps retail's instruction stream. A second, independent 20-minute run (-j 2, 7491 iterations) from the same body also read base=10 best=10, so the residual is closed for every spelling the permuter reaches.
 // Residual 1, named with the dump quoted: a 3-cycle of SPILL SLOTS among the three spilled pseudos {i, scale, nX}. Retail i=0x34, scale=0x38, nX=0x3C; ours nX=0x34, i=0x38, scale=0x3C. cc1 -da -dl -dg on the unit's own .i (gcc-2.7.2-cdk -O2 -G8) reads '30 regs to allocate: 166 154 160 100 148 99 108 109 110 107 105 104 103 111 106 112 ...' with dispositions 99 in 17, 100 in 16, 102 in 30, 103 in 22, 104 in 21, 105 in 20, 106 in 23, 107 in 19, 108 in 18 - the callee-saved map is retail's exactly, only the reload spill slots disagree. The order our body produces is the DECLARATION order of the declared values (nX is declared above i, hence nX=0x34, i=0x38) plus the u16 scale zero-extension last, because that pseudo is created by the first mult inside the loop body. Retail's order needs scale's value to be a DECLARED local ordered between i and nX. Measured dead: i declared first (i becomes an expand-time slot at 0x10 and the frame 0x78 against retail's 0x70). Still untested, the one route this reading names: a u16 scaleLocal declared between i and nX, used in the four mults - it should join the expand-time group at 0x10..0x28, so measure whether it shifts the four u16/u8 locals before believing it.
 // Residual 2: one sched1 swap in the entry block - retail loads y (lhu t1,132(sp)) before scale (lhu v1,136(sp)), ours the reverse; see the round 734 note below for why reorg then also puts localY's store in the beqz slot.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_800263E4);
+#else
 s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, u16 x, u16 y, u16 scale, u8 mirrorX, u8 mirrorY) {
     u16 localX = x;
@@ -1652,8 +1659,8 @@ s32 func_800263E4(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
         }
     }
     return pDirent->count;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_800263E4);
+}
+#endif
 
 
 
@@ -1733,7 +1740,9 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_800263E4);
 // source order moves a load within one basic block under -fschedule-insns, and the mflo hand-out and the x1 addu order are the
 // downstream register/combine choices of that same stream.
 // Park closed: the body is retail's byte for byte; only the scheduler's preheader order and two register hand-outs differ.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_8002675C);
+#else
 s32 func_8002675C(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
                   s32 context, u16 x, u16 y, u16 scale) {
     u16 localX = x;
@@ -1830,8 +1839,8 @@ s32 func_8002675C(MenuResourceDirectory* dir, u32 index, POLY_FT4* pPrims,
         }
     }
     return pDirent->count;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2", func_8002675C);
+}
+#endif
 
 
 

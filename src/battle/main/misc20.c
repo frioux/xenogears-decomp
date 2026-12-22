@@ -373,7 +373,6 @@ void BattleSkipCurrentSlotAction(void) {
         p->slotStates[i] = BATTLE_SLOT_STATE_SKIPPED;
     }
 }
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc20", func_8009D3A0);
 // best 99.61%: 362 insns / 1448 bytes, EXACTLY retail's size; 4 differing
 // instructions (8 diff lines) in 3 places. All three residuals were re-measured and
 // closed this round, none is a spelling away:
@@ -402,7 +401,9 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc20", func_8009D3A0);
 // later 4-minute 2-job run (1308 iterations) the same base=420 best=420. Three runs on
 // this body, no find: the residual is the srl/sra pair and one add operand order, both
 // of which the permuter cannot reach because no live local selects them.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc20", func_8009D3A0);
+#else
 s32 func_8009D3A0(void) {
     s32 penalty = 0;
     s16 limit = 0;
@@ -512,7 +513,8 @@ s32 func_8009D3A0(void) {
         return 2;
     }
     return 1;
-}*/
+}
+#endif
 
 u16 BattleScaleValueByMultiplierByte(void) {
     u16 ret = BattleComputeActionAttackValue();

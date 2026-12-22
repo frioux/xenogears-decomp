@@ -56,7 +56,9 @@ typedef s32 (*ArchiveCompareFn)(u8* pA, u8* pB);
 //   (collect a following label before appending the hazard nop in
 //   _handle_mflo_mfhi next_next-is-mult branch), proven isolated in 563: one
 //   occurrence in the retail tree, one among 261 cc1 outputs. Do not re-brief.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_80037878);
+#else
 void func_80037878(u8* pData, s32 nCount, s32 nSize, ArchiveCompareFn pCompare) {
     u8* pTemp;
     s32 k;
@@ -78,8 +80,8 @@ void func_80037878(u8* pData, s32 nCount, s32 nSize, ArchiveCompareFn pCompare) 
         memcpy(pData + nSize * k, pTemp, nSize);
     }
     HeapFree(pTemp);
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_80037878);
+}
+#endif
 
 
 
@@ -89,11 +91,13 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_80037878);
 extern volatile u32 D_80050618[3];
 
 // PARKED 96.00 (round 769 redo lane: un-parked, re-measured LIVE, whole first diff read): 20 bytes / 5 insns = retail's exact size and instruction stream; the ONE residual is the symbol-address base register - retail lui/addiu $t0 then sw $a0,0($t0), ours the same three instructions through $v0. Residual NAMED construct: the address pseudo of a lone volatile-array store, local-alloc's first free register ($2) vs retail's $8. twin_for: no twin. m2c_draft: same one-store body, so the C is not the question. Tried (this round and earlier): twelve cc1_probe spellings (*A, value through a local, struct-typed __asm__ alias, pointer local over the array, p[0], mem_addr cast, volatile scalar extern, struct/offset forms), a 45-cell compiler x -O1/-O2/-O3 x -G0/-G4/-G8 sweep (all PROBE high=$2 low=$2), and a register-pressure probe that moves the address down to $v1 and never to $8. lever.py a-call-free-single-block-temp-in-t0-is-a-compiler-trait carries the proof; the unit's NEXT glabel func_800379C8 is a bare 'j FontPrintf' thunk no gcc 2.x emits, so this module tail is not our cc1's output. Compiler/hand-written-asm ceiling - closed, do not re-brief.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_800379B4);
+#else
 void func_800379B4(u32 value) {
     *D_80050618 = value;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive_b", func_800379B4);
+}
+#endif
 
 
 

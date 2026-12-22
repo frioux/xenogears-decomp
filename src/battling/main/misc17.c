@@ -211,7 +211,9 @@ extern VECTOR g_BattleViewOrigin;
 // ROUND 730 (park lane): re-measured 91.38% / 400 bytes / 100 insns against retail's 408 / 102; the round-685/709 accounting is confirmed and is ONE residual, the missing SImode `off` allocno. Retail's loop-2 preheader hand-out runs s0, s1(off), s2, s4, t8, t9 while this body's runs s0, s1, s2, s4, t8, so retail carries one more caller-saved value through the inner loop, runs out at the mult and its mfhi lands in s5 with a 0x30 frame, where ours lands in t9 and the frame is 0x28 - exactly the 2 missing sw/lw s5. The u16 subreg below is the only spelling measured that keeps retail's ELEMENT-unit giv (a full s32 off lets loop.c fold the x2 into a byte giv, 91.07 / 392 / 98). No new axis measured this round: accumulator and pointer respellings of that giv are dead in the notes above (85.05, 87.98, 90.28, 82.09), the explicit byte-offset form is byte-identical (round 667a), and -fno-strength-reduce wrecks the function (round 492). Below 99%, so no permuter run.
 // ROUND 749 (park lane): re-measured 91.38% / 400 bytes / 100 insns against retail's 408 / 102, unchanged; the round-685/709/730 accounting is confirmed. ONE new axis measured and dead: the truncation made SIGNED (s16 off = y * 0x70 + 1 instead of u16) - a signed HImode subreg has to sign-extend, so the free andi v0,t4,0xffff becomes a real extension and the body drops to 86.37% / 404 bytes / 101 insns. The unsigned HImode subreg is therefore the only free way to make general_induction_var refuse the 2*idx giv, and the u16 off below stands as the only spelling that keeps retail's ELEMENT-unit giv. Residual unchanged: the missing SImode (off+1) allocno that would rotate the five tap bases one slot (t9,t8,s4,s2,s0) and push mfhi into s5 with retail's 0x30 frame. Below 99%, so no permuter run.
 // ROUND 772 NEW BEST 91.62% / 404 bytes / 101 insns against retail's 408 / 102 (was 91.38 / 400 / 100, round 676-749). The find is the u16 split: 'u16 rowIdx = y * 0x70; s32 off = rowIdx + 1;' instead of the single 'u16 off = y * 0x70 + 1;'. Both spellings keep retail's ELEMENT-unit giv (li t4,0x1490 + the latch's addiu t4,t4,-112, never the folded byte giv li 0x2922 / addiu -0xE0), because a HImode subreg makes loop.c's general_induction_var refuse the 2*idx derivative; the split form additionally reproduces retail's own preheader SEQUENCE: li t4,0x1490 / (extension) / addiu off,idx,1 / sll v0,off,0x1, where round 676's folding of the +1 into the constant gave li t4,0x1491 / andi / sll. The extension of the HImode subreg is emitted as 'andi v0,t4,0xffff' where retail has nothing (retail's off+1 is SImode and needs no extension), so the body is now ONE instruction over retail's at the preheader and TWO under at the frame: retail's 'off+1' gets its own callee-saved register (s1) and pushes the five tap bases one slot (t9,t8,s4,s2,s0), leaving t9 free so its mfhi lands in s5 with a 0x30 frame, while our off+1 is consumed in place in v0, our bases are t8,s4,s2,s1,s0 and our mfhi lands in t9 with a 0x28 frame. Measured this round and reverted: 'u32 off' is BYTE-IDENTICAL at 91.62/404/101 (signedness of off is not a knob), and 's16* pOut = pGridB + off - 0x70;' (round 632's spelling, giving off a second reference in the same block to try to make it a global allocno) is 87.71% / 396 bytes / 99 insns - it deletes the sll and merges pOut's own giv into off, so off stays block-local in v0. Below 99%, so no permuter run (STOP RULE). Parked on the split-body as the new best.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc17", func_8008E120);
+#else
 void func_8008E120(void) {
     s16* pGridA;
     s16* pGridB;
@@ -272,8 +274,8 @@ void func_8008E120(void) {
         }
     }
     BattleEffectCopyBuffers();
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc17", func_8008E120);
+}
+#endif
 
 
 
@@ -571,7 +573,9 @@ void BattleStopSoundSlotsByFlags(u8 kind) {
 // ROUND 730 (park lane): re-measured 90.34% / 176 bytes / 44 insns = retail's exact size and count, so this body is still the best of the recorded states. NOTE for the orchestrator: the lane brief quotes 85.84% for this function, but that is round 669's MIRROR-ARRANGEMENT variant (block 1 read through the base), not this body; the park is 90.34%. No new axis measured this round: the two residuals are unchanged (index in s1 / base in s2 against retail's base s1 / index s2, and block 2's andi in the beqz slot against retail's nop slot with andi in the lw delay slot) and rounds 506/587/632/649/669/689 measured every spelling of both - declaration and init order, u8 index, named byte locals, do/while barriers, the matched twin's shape, base-first operands, both-reads variants. The pair is quotient-closed on cc1 2.7.2 (base 2 refs/18 = 0.44 against index 3/11 = 1.09) and block 2's row order is sched2's, so both are unreachable from source.
 // ROUND 749 (park lane): re-measured 90.34% / 176 bytes / 44 insns = retail's size and count, unchanged. One axis measured dead that rounds 506/587/632/649/669/689 did not: the ENCLOSING-if shape (both blocks nested inside 'if (soundId != BATTLE_SOUND_ID_NONE) {' instead of the early return) is BYTE-IDENTICAL - 90.34 / 176 / 44, same 12 differing lines - so the basic-block split around the return does not reach block 2's reorg row either. Residuals stand and are the recorded ones: index in s1 / base in s2 against retail's base s1 / index s2 (quotient-closed: base 2 refs/18 = 0.44 vs index 3/11 = 1.09), and block 2's andi in the beqz slot against retail's lw a0 in that slot with andi in the load delay. Parked.
 // ROUND 772 (park lane): re-measured 90.34% / 176 bytes / 44 insns = retail's exact size and count; residual unchanged and unchanged in KIND from rounds 669/689/709/730/749. The instruction STREAM is identical to retail's (diff: only 12 rows, and 6 of them are the s1/s2 pair); what differs is (a) the index/base pair (ours index s1 / base s2, retail base s1 / index s2) and (b) block 2's slot fill (ours andi in the beqz slot + nop in the lw a0 load-delay, retail nop in the beqz slot + andi in the load-delay). lever.py on 'regalloc callee-saved swapped tie priority quotient' returns a-global-allocno-priority-is (2x-gap = park) and a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step: base 2 refs/18 = 0.44 against index 3/11 = 1.09 is a 2.4x gap, so the pair is quotient-closed. Fresh this round: nothing new measured - the two things I checked before parking were whether the tie could be broken on pseudo NUMBER (refs and live lengths are exactly retail's, so a tie-break on allocno order is the only remaining mechanism, and round 506 already measured both declaration orders and both init orders byte-identical) and whether block 2's schedule could be reached by an if/else split (round 749's enclosing-if is byte-identical, round 689's flags-first statement is byte-identical). Below 99%, so no permuter run (STOP RULE). Parked.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc17", func_8008ED6C);
+#else
 void func_8008ED6C(BattleActor* pActor, s32 idx) {
     s32 pad[2];
     u8* pSoundTable;
@@ -590,8 +594,8 @@ void func_8008ED6C(BattleActor* pActor, s32 idx) {
     if (pSoundTable[i + 1] != 0) {
         BattleStopSoundSlotsByFlags(((pActor->flags >> 20) & 0x80) | (pSoundTable[i + 1] & 0x7F));
     }
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc17", func_8008ED6C);
+}
+#endif
 
 
 

@@ -640,7 +640,9 @@ void MovieInitDarkPoly(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s3
 // g_MovieDarkFadeSteps[i] in the three divisions 92.72% / 908 / 225. Moving the insert
 // slot needs the durations giv created after a steps STATEMENT, which is exactly what
 // the 880-byte body cannot do. Below 99%, so no permuter run.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/movie/nonmatchings/main/misc1", func_80072F98);
+#else
 void func_80072F98(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h) {
     s32 i;
     s32 r;
@@ -718,8 +720,8 @@ void func_80072F98(POLY_G4* pPoly0, POLY_G4* pPoly1, s32 x, s32 y, s32 w, s32 h)
 
     pPoly1->tag = (pPoly1->tag & 0xFF000000) | (pPoly0->tag & 0xFFFFFF);
     pPoly0->tag = (pPoly0->tag & 0xFF000000) | ((u32)pPoly1 & 0xFFFFFF);
-}*/
-INCLUDE_ASM("asm/movie/nonmatchings/main/misc1", func_80072F98);
+}
+#endif
 
 
 

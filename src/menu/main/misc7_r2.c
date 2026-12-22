@@ -721,7 +721,9 @@ void MenuSetGearWindowWideNumber2Prims(u_char index, u_char characterId) {
 // join block's `li s1,0x2a00` before `move s0,zero` is sched2's pick); `i = 0;` hoisted above the
 // `if (row == 0)` (98.99% at 239 insns / 956 bytes: it loses loop.c's iteration-count `blez`); the
 // per-arm preset screen (2.6.0 -O3 93.14, -G0 93.14, 2.7.2 92.68, cdk 89.05).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc7_r2", func_801D7884);
+#else
 void func_801D7884(u_char index, u_char row) {
     u16 tensDigit;
     s32 characterOffset;
@@ -799,8 +801,8 @@ void func_801D7884(u_char index, u_char row) {
                             pPrim->y3 - *(volatile u16*)&pPrim->y0);
         vertOffset += 0x20;
     }
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc7_r2", func_801D7884);
+}
+#endif
 
 
 

@@ -510,7 +510,10 @@ extern s16 D_8009C818;
 // uses are the copy and the call, both in the block after the stores - a value used only there
 // cannot be live across the nine loads. levers.md
 // `a-constant-call-argument-cannot-be-given-an-early-live-range` names this function; park it.
-/*void func_80097244(Misc15Frame *p) {
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc15", func_80097244);
+#else
+void func_80097244(Misc15Frame *p) {
     MATRIX *pMtx;
     MATRIX *pScratch;
     VECTOR *pVec;
@@ -563,8 +566,8 @@ extern s16 D_8009C818;
     *pScratch = *pMtx;
     ApplyMatrix(pScratch, (SVECTOR *)m0, (VECTOR *)0x1F800000);
     TransMatrix(pMtx, (VECTOR *)0x1F800000);
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc15", func_80097244);
+}
+#endif
 
 
 

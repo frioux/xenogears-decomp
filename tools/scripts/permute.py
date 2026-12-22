@@ -13,8 +13,8 @@ or a delay slot off, which is what most parks at 90%+ are.
 
 What this does:
   1. Takes the function's C from src/<unit>.c: the live definition if there is one,
-     otherwise the parked /* ... */ body next to its INCLUDE_ASM (the source file is
-     not modified).
+     otherwise the parked body next to its INCLUDE_ASM (the source file is not
+     modified).
   2. Builds permuter/<Func>/: base.c (preprocessed, other bodies pruned), target.o
      (the original function alone, assembled from asm/), compile.sh (cc1 + maspsx with
      this unit's flags, read from build.ninja exactly as try_flags.sh does).
@@ -89,57 +89,13 @@ def function_source(unit, func):
     if not found:
         die("no asm/%s/*matchings/**/%s.s (wrong function name, or the tree was cleaned)" % (binary, func))
 
-    live = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    out = park.unpark(text, func)
+    if out is not None:
+        return out, found[0]
+    live = re.sub(r"/\*.*?\*/", "", park.strip_parks(text), flags=re.S)
     if re.search(park.DEF % re.escape(func), live, re.M):
         return text, found[0]
-    m = re.search(r'^INCLUDE_ASM\("asm/([^"]+)", %s\);' % re.escape(func), text, re.M)
-    if not m:
-        die("%s is neither defined nor INCLUDE_ASM'd in src/%s.c" % (func, unit))
-    out = park.unpark(text, func, m.group(0))
-    if out is None:
-        die("%s is a stub with no parked C body next to it: the permuter needs C to start from" % func)
-    # The declarations go directly above the body: they use types the includes define.
-    decls = park_declarations(text, func)
-    body = re.search(park.DEF % re.escape(func), out, re.M)
-    return out[:body.start()] + decls + out[body.start():], found[0]
-
-
-def park_declarations(text, func):
-    """Declarations a park carries inside its comment block, above the body.
-
-    Workers park the externs, typedefs and structs a body needs in the same block, and
-    park.unpark() takes only the function. Prose notes share the block, so keep just the
-    chunks that start like a declaration and run to a `;` at brace depth 0.
-    """
-    sys.path.insert(0, os.path.join(ROOT, "tools", "scripts"))
-    import park
-
-    for m in park.BLOCK.finditer(text):
-        body = re.search(park.DEF % re.escape(func), m.group(1), re.M)
-        if not body:
-            continue
-        head, keep, pos = m.group(1)[:body.start()], [], 0
-        start = re.compile(r"^(?:typedef|extern|struct|union|enum|static|#define)\b", re.M)
-        while True:
-            s = start.search(head, pos)
-            if not s:
-                break
-            if head.startswith("#define", s.start()):
-                end = head.find("\n", s.start())
-                end = len(head) if end < 0 else end
-            else:
-                depth, end = 0, s.start()
-                while end < len(head):
-                    c = head[end]
-                    depth += (c == "{") - (c == "}")
-                    if c == ";" and depth == 0:
-                        break
-                    end += 1
-                end += 1
-            keep.append(head[s.start():end])
-            pos = end
-        return "\n".join(keep) + "\n" if keep else ""
-    return ""
+    die("%s is neither defined nor parked in src/%s.c: the permuter needs C to start from" % (func, unit))
 
 
 def run(cmd, **kw):
@@ -156,7 +112,7 @@ def setup(unit, func):
     raw = os.path.join(d, "unit.c")
     open(raw, "w").write(source)
     cpp = ["mips-linux-gnu-cpp", "-P", "-Iinclude", "-I", "build", "-I", os.path.dirname(os.path.join("src", unit + ".c"))]
-    cpp += f["cpp"].split() + ["-DNON_MATCHING", "-DSKIP_ASM", "-DPERMUTER", raw]
+    cpp += f["cpp"].split() + ["-DSKIP_ASM", "-DPERMUTER", raw]
     pre = run(cpp, capture_output=True, text=True)
     if pre.returncode:
         die("preprocessing failed:\n" + pre.stderr[-2000:])

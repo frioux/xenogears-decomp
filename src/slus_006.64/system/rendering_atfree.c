@@ -303,7 +303,9 @@ typedef struct {
 // PARK round 741 (park lane): un-parked, whole first diff read, re-measured 92.62% / 1496 bytes / 374 insns (retail 1508 / 377), 288 differing lines - the round 664/673/693/721 number confirmed not stale a FOURTH time.
 // ONE new measured no-op, so no lane need retry it: the work-buffer advance spelled 'g_GfxCurWorkBuffer = (u8*)g_GfxCurWorkBuffer + sizeof(POLY_FT4);' instead of '= pPrim + 1;' (the untried $at re-form idea) is BYTE-IDENTICAL 92.62 / 1496 / 374 / 288 - cse2 keeps the store address on the register that loaded the pointer, so retail's 'lui at,%hi / sw v0,0(at)' is not reachable from the source.
 // lever.py run for the missing-copy residual: the copy/missing/extra-move/coalescing hits are all local-alloc coalescing ties, or need a source that stays live past the copy (d-repeated-base-i-stride), which the tile sources do not have - no new handle. Nothing else tried; the round-497/586/632/664/673/693/721 residual account is unchanged and closed by measurement.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E3D8);
+#else
 void func_8001E3D8(SpriteData* pSpriteData, void* pArg) {
     SpriteFrameData* pFrameData;
     SpriteDirectionTransform* pTransform;
@@ -487,8 +489,8 @@ void func_8001E3D8(SpriteData* pSpriteData, void* pArg) {
             addPrim((u_long*)pArg, pPrim);
         }
     } while (++i != ((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2);
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E3D8);
+}
+#endif
 
 
 
@@ -745,7 +747,9 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E3D
 // Re-measured presets this round: -O3 under cdk = 94.07 (unchanged), gcc-2.7.2-psx = 86.86, gcc-2.6.0 = compile-failed.
 // So the preset is right and the residual is the five missing instructions (four draw copies + the
 // g_GfxCurWorkBuffer 'lui at' store re-form).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E9BC);
+#else
 void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
     MATRIX mat;
     SVECTOR vec;
@@ -880,8 +884,8 @@ void func_8001E9BC(SpriteData* pSpriteData, u_long* pOt) {
 
         addPrim(pOt, pPrim);
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001E9BC);
+}
+#endif
 
 
 
@@ -1155,7 +1159,9 @@ s32 SpriteAnimPackageGetFrameCount(u16* pFlags) {
 // with the load's, which is exactly the one instruction this body is short; plain 2.7.2 -G0 emits the bare
 // form but breaks the rest of the function (92.42). No C spelling bridges that; do not spend another round on
 // the loop head.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE88);
+#else
 void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
     POLY_FT4* pPrim;
@@ -1300,8 +1306,8 @@ void func_8001EE88(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
 
         addPrim(pOt, pPrim);
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE88);
+}
+#endif
 
 
 
@@ -1441,7 +1447,9 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001EE8
 //   - the loop's shift count n is handed $v1 where retail has $v0, which is why the flip block's 'lw a0,60(s6)' is followed by a nop and tileY's sllv lands in the beqz slot (retail: sllv in the load slot, the second 'srl 0x4' in the beqz slot). Splitting the loop's n into its own local re-measured 214 insns / 856 bytes (one SHORT, unusable) - round 617's result, unchanged by the barriers.
 //   - the loop head's work-buffer store: retail re-forms lui at,%hi + sw through $at, cdk's cse reuses the load's base (1 instruction short there, paid for by the flip block's extra nop).
 // Preset screened AT THIS BODY (the note's numbers were from an older one): gcc-2.7.2 -G0 91.15, gcc-2.6.0 -G0 93.55, cdk -O3 93.97, cdk -O2 93.97 (this barrier body 92.42 by objdiff but 111 vs 185 lines, so do not read the preset row as better).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001F1D4);
+#else
 void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
     SpriteFrameData* pFrameData;
     POLY_FT4* pPrim;
@@ -1594,8 +1602,8 @@ void func_8001F1D4(SpriteData* pSpriteData, u_long* pOt, s32 depth) {
 
         addPrim(pOt, pPrim);
     } while (++i != (((SpriteRenderFlagWords*)pSpriteData)->flags_0x40.bytes[0] >> 2));
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_atfree", func_8001F1D4);
+}
+#endif
 
 
 

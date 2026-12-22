@@ -161,7 +161,9 @@ extern void* g_GfxCurWorkBufferEnd;
 // $s3, and texPageId is pushed off $s5 onto $s4, so the x group gains retail's in-place `addu s3,s3,t0`
 // and loses texPageId's register instead. So the in-place sum is a REGISTER TRADE, not a net gain, on
 // every spelling tried (683, 692, 765). The park is quotient-closed as round 732 read it.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_b", func_80026BA4);
+#else
 void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* ot) {
     MenuResourceDirentTextureMetadata* pDirent;
     MenuResourceTextureMetadata* pData;
@@ -238,8 +240,8 @@ void func_80026BA4(MenuResourceDirectory* dir, u32 index, s32 x, s32 y, u_long* 
 
         AddPrim(ot, pPrim);
     }
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_b", func_80026BA4);
+}
+#endif
 
 
 
@@ -307,9 +309,7 @@ s32 ResourceHelperGetSpriteList(MenuResourceDirectory* dir, u32 index, MenuResou
     return count;
 }
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_b", func_80026F44);
-/*
-NOT C-REPRODUCIBLE: this stub is handwritten PSY-Q Lite assembly, not gcc output.
+/* NOT C-REPRODUCIBLE: this stub is handwritten PSY-Q Lite assembly, not gcc output.
 Two tells, both absent from all 946 matched .s files of slus_006.64:
   `addi $a1,$zero,0x20`  - ADDI (opcode 8). gcc and maspsx only ever emit the
       ADDIU/ORI forms for `li`, so no C produces this opcode.
@@ -355,7 +355,10 @@ proved repo-wide rather than per-opcode: retail's `addi $a1,$zero,0x20` and
     PopMatrix, func_80048DD8).
 So no spelling reaches 100% and the four nops retail keeps in its branch delay
 slots are the author's, not reorg's. Parked for good; do not re-brief this
-function as a C target.
+function as a C target. */
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_b", func_80026F44);
+#else
 void func_80026F44(s32 count, s32 level, u16* pDst, u16* pSrc) {
     u16 color;
     s32 limit;
@@ -392,11 +395,9 @@ void func_80026F44(s32 count, s32 level, u16* pDst, u16* pSrc) {
         *pDst++ = (color & 0x8000) | rgb;
     }
 }
-*/
+#endif
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_b", func_80026FE8);
-/*
-Best 64.58% (184 bytes against 176). The content is right - the clamp, the
+/* Best 64.58% (184 bytes against 176). The content is right - the clamp, the
 gte_lddp(level << 7), the per-field diff into IR1-IR3, gte_gpf12, the masked
 re-add and the shared store. Two walls, both shared with func_80026F44 and
 func_80025C04 above/below (same four-stub GPF family, the only stubs of the
@@ -428,8 +429,10 @@ cc1_probe with this unit's real flags emits addu (never add) for the `+` in
 the re-add. Repo-wide: `addi` (non-addiu) appears in 15 nonmatchings, all
 marked Handwritten, and in 3 matched functions, all inline __asm__
 transcriptions in psyq/libgte. So the 64.58 residual is a floor, not a park.
-Do not re-brief this function as a C target.
-
+Do not re-brief this function as a C target. */
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp2_b", func_80026FE8);
+#else
 void func_80026FE8(s32 count, s32 level, u16* pDst, u16* pSrc, u16* pSrc2) {
     s32 i;
     u16 in;
@@ -469,4 +472,4 @@ void func_80026FE8(s32 count, s32 level, u16* pDst, u16* pSrc, u16* pSrc2) {
         pDst++;
     }
 }
-*/
+#endif

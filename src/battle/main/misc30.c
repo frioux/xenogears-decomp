@@ -333,7 +333,9 @@ extern u16 D_800D39E4;
 // the all-inline body (the compares stay on a2 and the arms reload either way).  The direction
 // that would help needs the arms to demand the full word, which a `sh` into an s16 target cannot
 // express, so the park stands.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B905C);
+#else
 void func_800B905C(void) {
     BattleActorSprite* pSprite;
     BattleActorSprite* pTarget;
@@ -389,8 +391,8 @@ void func_800B905C(void) {
     }
     BattleLoadArchiveEntryFile();
     func_800B9508(pSprite);
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B905C);
+}
+#endif
 
 
 
@@ -623,7 +625,9 @@ void BattleApplyCommandRowSetup(SpriteData* pSprite, s32 code) {
 // hoists the pTargetEntitySprite 0x74 load), the two-statement 'mask = 1 << ...; mask |= 1 << ...' form
 // (97.70), AC-first on the target's operand only (98.15).  Permuter 3 min on this body: PERMUTER_NONE
 // base=306 best=306 (the fourth run on this function, do not run again).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9508);
+#else
 void func_800B9508(BattleActorSprite* pSprite) {
     BattleActorSprite* pTarget;
     SpriteData* pSlotSprite;
@@ -788,8 +792,8 @@ void func_800B9508(BattleActorSprite* pSprite) {
             g_BattleCommandRowIndex += 1;
             return;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9508);
+}
+#endif
 
 
 
@@ -828,7 +832,6 @@ void BattleActorSnapToTargetAndFace(BattleActorSprite* pSprite, BattleActorSprit
     SpritePlayAnimation(pSprite, pSprite->animId);
     BattleFaceActorsTowardEachOther(pSprite, pTarget);
 }
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9C78);
 /* 99.51%, 768 bytes / 192 instructions -- retail's exact size, the frame and all
    thirteen dispatch arms instruction-identical.  One residual, unmoved this
    round: the default arm's three caller-saved pseudos.  Retail hands out
@@ -863,7 +866,9 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9C78);
    break under 2.7.2-psx -G0.  The switch's .rodata operand against retail's
    jtbl_80070A80 is expected in an owning unit.
 */
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc30", func_800B9C78);
+#else
 void func_800B9C78(void) {
     BattleActorSprite* pSprite;
     u8* pBase;
@@ -948,7 +953,7 @@ void func_800B9C78(void) {
             break;
     }
 }
-*/
+#endif
 
 extern s32 D_800C3660;
 extern s32 g_BattlePendingCommand;

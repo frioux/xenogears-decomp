@@ -555,7 +555,9 @@ s32 WorldMapSetActorParams(s32 arg0) {
 // 77's range that retail's own instruction stream does not contain, and round 723
 // priced that axis at 90.15 (rows wrong). The tie stands at 96.48.
 // measure: tools/scripts/diff_func.sh world_map/main/misc8 func_8008390C
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_8008390C);
+#else
 s32 func_8008390C(s32 arg0) {
     WorldMapActor *pActor = &g_WorldMapSlots[arg0];
     s32 cameraHeight;
@@ -599,8 +601,8 @@ s32 func_8008390C(s32 arg0) {
     *(s32 *)(p + 0x58) = v << 12;
     *(s32 *)(p + 0x40) = v << 12;
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_8008390C);
+}
+#endif
 
 
 
@@ -934,7 +936,9 @@ extern s32 g_WorldMapScrollZWords[] __asm__("g_WorldMapScrollZ");
 // 0x9A0 / 0x9B8. The misc8_c.c split recipe in the rounds 761/767 notes is still the unblock, and
 // diff_func can never print MATCH here.
 // measure: tools/scripts/diff_func.sh world_map/main/misc8 func_80083A00
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_80083A00);
+#else
 s32 func_80083A00(s32 arg0) {
     u8 *pScratch = (u8 *)PSX_SCRATCH;
     WorldMapActor *pActor = &g_WorldMapSlots[arg0];
@@ -1138,8 +1142,8 @@ s32 func_80083A00(s32 arg0) {
     D_8009BD42Words[0] += shake;
     D_8009BD4A += *(u16 *)(pScratch + 0xA2);
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8", func_80083A00);
+}
+#endif
 
 
 

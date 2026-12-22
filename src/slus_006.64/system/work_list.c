@@ -172,7 +172,9 @@ void WorkListDeleteTask(WorkListEntry* pTask) {
 // Round 715 re-measured live under the unit preset: 89.55% / 232 bytes / 58 insns against retail's 240 / 60, unchanged since rounds 485/498/587/632/646/667/687; the a-bitfield-merge-needs-adjacency lever (read in full this round) is the final word. Two probes new this round. (1) The clear arm as a NON-compound whole-word write (pEntry->unk14 = pEntry->unk14 & 0x7FFFFFFF) is NOT byte-identical to the round-498 compound-through-a-u32-cast form: 81.88% / 252 bytes / 63 insns, because gcc loads the flags word for the value and again for the store, so among whole-word spellings only the compound one folds and it ties the bitfield form at 89.55 / 232 / 58. (2) The clear arm can also be spelled through the head that was just stored (g_TimerWorkList->unk14_3 = 0, same object, honest but not what a programmer writes): BYTE-IDENTICAL to pEntry->unk14_3 = 0 at 232 / 58 / 89.55, i.e. gcc forwards the stored head straight back, so not even a different base NAME in the source produces retail's second pseudo. Residual unchanged and pinned by the same diff three rounds running: ours puts the then arm's 'or' in the j delay slot and reaches ONE shared 'sw v0,20(pEntry)' from both arms (232 bytes), retail has the 'or' before the j, its 'sw' in the delay slot, and the clear arm doing lw v0,20(v1) / sw v0,20(v1) through a v1 copy of t3 made in the beqz slot (240 bytes) - the 2 missing instructions are that second base pseudo plus the store the merge removes, and jump.c keeps both stores only when the two arm tails differ in base or in value register (retail's differ in base only). Park, do not re-spell.
 // Round 735 re-measured live under the unit preset: 89.55% / 232 bytes / 58 insns against retail's 240 / 60, unchanged since rounds 485/498/587/632/646/667/687/715. Two probes new this round, both closing routes the earlier notes left open on the cross-jump merge. (1) The clear arm as a VOLATILE whole-word store (*(volatile u32*)((u8*)pEntry + 0x14) &= 0x7FFFFFFF) emits BYTE-IDENTICALLY to the bitfield form at 89.55 / 232 / 58, so a volatile-qualified reference does NOT inhibit gcc 2.7.2's cross-jump merge - the merge is not a side-effect-purity question, no qualifier breaks it. (2) The set arm as a non-compound whole-word OR (pEntry->unk14 |= 0x80000000u, the mirror of round 715's clear-arm probe) is much worse: 69.80% / 252 bytes / 63 insns, because '|=' reloads the word and rotates the whole function's base register to t1. The 2 missing instructions remain retail's second arm-tail base pseudo (addu v1,t3 made in the beqz slot) plus the arm-tail store that jump.c's merge deletes; park, do not re-spell.
 // Round 772 re-measured live under the unit preset (un-parked, full first diff read): 89.55% / 232 bytes / 58 insns against retail's 240 / 60, unchanged since rounds 485/498/587/632/646/667/687/715/735. One probe new this round, on the arm-INTERNAL order rather than the test shape: writing the then arm as pEntry->unk14_3 = 1; then g_NumFlaggedTimerWorkListEntries++; (retail's order is count first) measures 81.78% / 236 bytes / 59 insns and STILL merges the two arm-tail stores into one sw v0,20(t3) reached from both arms (it only moves the then arm's store inside the arm and leaves a nop in the j slot), so the cross-jump is not sensitive to arm-internal statement order either. The a-bitfield-merge-needs-adjacency lever's conclusion stands unchanged: the 2 missing instructions are retail's second arm-tail base pseudo (addu v1,t3 made in the beqz delay slot) plus the arm-tail store jump.c deletes when both arms share base and value register, and no honest spelling splits that pseudo. Park, do not re-spell.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/work_list", TimerWorkListAddTask);
+#else
 void TimerWorkListAddTask(WorkListEntry* pData, WorkListEntry* pEntry) {
     pEntry->unk0 = pData;
     pEntry->unk14 = pData->unk10;
@@ -191,8 +193,8 @@ void TimerWorkListAddTask(WorkListEntry* pData, WorkListEntry* pEntry) {
         pEntry->unk14_3 = 0;
     }
     g_NumTimerWorkListEntries++;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/work_list", TimerWorkListAddTask);
+}
+#endif
 
 
 

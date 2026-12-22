@@ -230,7 +230,9 @@ void FieldDistortionSetTarget(int t1, int t2, int t3, int t4, int t5, int t6, in
 //    only edit measured to help (round 687), and it is already in this body.
 // PARK: best 85.65% / 2024 bytes / 506 insns (retail 2060 / 515); see the notes above and below.
 // ROUND r769 (park lane): unparked and re-measured the parked body: 85.65% / 2024 bytes / 506 insns / 475 differing lines (retail 2060 / 515, frame 168 / vars 112 both) - the note is accurate and the body compiles. NO new spelling was measured this round; one thing the notes did not carry was pinned against the objects, and it says the residual is ONE allocation ORDER, not one value: loop 1 ours is fp=mask + offsetY spilled (retail fp=phase1, s6=offsetY, mask at 0x74(sp)), loop 2 ours is fp=offsetY / s7=phase1 / s6=0x28A0 IV (retail fp=phase1 / s6=offsetY / s7=0x28A0) - i.e. ours is retail's map rotated by one slot in BOTH loops, and our loop-2 PRIM-array base IS spilled to 0x74(sp) and reloaded around every rsin exactly as retail does (confirms the round-728 lead), so the base spill is not the residual and the frames already agree. The goto-back-edge lever was considered and rejected on evidence, not tried: retail has strength-reduced givs in BOTH loops (loop-1 +1/col element index and +40/col 0x3200 IV; loop-2 +20/row and +800/row stack IVs plus the 0x30/0x38 per-row copies), and a goto body has no NOTE_INSN_LOOP_BEG, so it deletes exactly those - this function is the round-651 limit case, not the round-588 mask-hoist case. Mask split (retail has three distinct 0xFFFFFF pseudos, ours one function-wide fp) is therefore a cse/alloc consequence of the same rotation, not a loop-note artefact.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/effects/distortion", FieldDistortionDraw);
+#else
 void FieldDistortionDraw(void) {
     s32 angle1;
     s32 angle2;
@@ -397,8 +399,8 @@ advance:
     }
 
     addPrim(&g_FieldCurRenderContext->ot1[1], &g_FieldOtagPacket[g_FieldCurRenderContextIndex]);
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/effects/distortion", FieldDistortionDraw);
+}
+#endif
 
 
 

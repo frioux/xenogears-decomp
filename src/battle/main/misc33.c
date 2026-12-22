@@ -510,7 +510,9 @@ extern void BattlePollPadAndSkipWaitOnStart(void);
 // below) adds two insns there.
 // The debug block's trap is the word 0x0001000D ("break 1"): maspsx turns asm("break 1")
 // into "break 0,1", a different word, and no header macro in the tree emits retail's one.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc33", func_800BE790);
+#else
 void func_800BE790(void) {
     u8 *pStateBase;
     BattleFrameState *pWork;
@@ -599,8 +601,8 @@ void func_800BE790(void) {
         }
     }
     D_800C37D0--;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc33", func_800BE790);
+}
+#endif
 extern u8 g_BattleStageFileLoadDone;
 extern u8 g_BattleLoadedStageFileId;
 extern u8 g_BattleRequestedStageFileId;

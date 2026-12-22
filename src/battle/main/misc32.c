@@ -824,7 +824,9 @@ extern void BattleStepEffectColorFadeFromBase(Misc32Task *pTask);
 // RMW and only needs a `do { } while (0)` around its timer reset, i.e. what this body cannot get is
 // a copy slot at retail's position 2 (after `lui a1`) with a second byte store still in the jal's
 // block: one block, one combine decision, both already measured.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc32", func_800BDC14);
+#else
 void func_800BDC14(Misc32Task *pTask) {
     s32 nextTimer;
 
@@ -835,8 +837,8 @@ void func_800BDC14(Misc32Task *pTask) {
         pTask->color.channels.flags = (pTask->color.channels.flags | 2) & 0xFE;
         TimerWorkListSetTaskCallback(pTask, BattleStepEffectColorFadeFromBase);
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc32", func_800BDC14);
+}
+#endif
 
 
 

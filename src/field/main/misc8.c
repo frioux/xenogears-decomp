@@ -274,8 +274,9 @@ extern int rand(void);
 // sp+0x58 + i*8) cannot both fall out of two separate local arrays; only one aggregate local gives the
 // shared base, and that is measured dead twice (81.55 / 1256 / 314). Body (2) is the shape to restart
 // from if a lane wants differing-line count; this 87.10 body is the highest score.
-/*
-   // PARK_LIVE: 87.10% 1228 bytes / 307 insns, retail 1232/308
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80080A74);
+#else
 void func_80080A74(int actorIndex) {
     ActorData* pActor;
     FieldActor* pFieldActor;
@@ -419,8 +420,8 @@ void func_80080A74(int actorIndex) {
     do {
         pActor->curYPos = g_FieldActors[actorIndex].transformMatrix.t[1];
     } while (0);
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80080A74);
+}
+#endif
 
 
 
@@ -765,8 +766,9 @@ void SpritePlayAnimation(int, int);
 // re-confirming R562 on the cast-sum spelling. permute.sh re-tried and still cannot compile the body ('conversion to
 // non-scalar type requested', permuter/func_8008110C/log.txt), so no candidate exists for this park.
 // PARKED R677 99.09% (314 insns / 1256 bytes vs retail 313 / 1252; 71 differing lines). Re-measured live after unpark: unchanged from R668, so the note below is accurate. ONE measured addition this round, closing the last source-side handle on the arm-2 residual: the volatile table-pointer statement is NOT a pin. A named 'FieldActor* pActors = g_FieldActors;' statement followed by 'short animationId = pActor->animationOverride;' and the call written off the local ('((FieldActor*)(i * sizeof(FieldActor) + (u32)pActors))->pSpriteData') is still 99.09 / 1256 / 314 - cc1 deletes the statement's volatile load and re-emits a single 'lw $2,g_FieldActors' at the call, so the statement boundary between the base load and the addu does not exist. The lever c-a-call-second-argument-is-emitted-last names this residual as a closed wall (retail's assembler fills the slot; expand_call emits the a1 load last, cc1's own .s has the '#nop'). Permuter re-tried and still cannot run the body: 'Unable to compile .../base.c', 'conversion to non-scalar type requested' at two lines of the macro-randomised preprocess, so no candidate exists. Loop 3's move/nop and the tail's load order stay as R637 measured (equal size, unreachable).
-/*
-   // PARK_LIVE: 99.09% 1256 bytes / 314 insns, retail 1252/313
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008110C);
+#else
 void func_8008110C(void) {
     FieldActor* pFieldActor;
     FieldActor* pCurActor;
@@ -885,8 +887,8 @@ void func_8008110C(void) {
     if (g_FieldSystemMode == 0) {
         func_80281B00(D_8006FC3C);
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008110C);
+}
+#endif
 
 
 
@@ -1042,8 +1044,9 @@ extern s16 g_FieldPlayerActorPartySlot;
 //    R736 PRESET SCREEN, all at or below the current 94.74: gcc-2.7.2-cdk 86.19, gcc-2.6.0 94.72, -O3 94.74, -G0 94.74. try_flags with a --maspsx variant (--expand-li, --aspsx-version=2.56 or 2.67, --dont-force-G0) fails to assemble, so the macro expansion cannot be re-shaped from the assembler flags either.
 //    Also differing, no size: the three D_800B15xx ring relocations are spelled g_FieldSpriteUpdateRing+disp (diff_func folds them, objdiff cannot - R652 (C)), and the curAnimationId == 6 arm is a beq to a block retail placed after the other arm where this body is a bne over an inlined arm.
 //    The function CANNOT LINK at 1620 against retail's 1636: all four missing insns sit in reorg slots.
-/*
-   // PARK_LIVE: 94.74% 1620 bytes / 405 insns, retail 1636/409
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800815F0);
+#else
 void func_800815F0(void) {
     FieldActor* pFieldActor;
     FieldActor* pLoopActor;
@@ -1197,8 +1200,8 @@ void func_800815F0(void) {
             g_FieldSpriteUpdateIndex[partyId] = (g_FieldSpriteUpdateIndex[partyId] - 1) & 0x1F;
         }
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800815F0);
+}
+#endif
 
 
 
@@ -1335,8 +1338,9 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800815F0);
 //      the raw 'D_800B1510'-style spelling reproduces the expected relocations, and the function
 //      still cannot link until a body reaches retail's 776 bytes, so no conversion was attempted.
 
-/*
-   // PARK_LIVE: 93.17% 768 bytes / 192 insns, retail 776/194
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80081C54);
+#else
 void func_80081C54(int actorIndex) {
     FieldActor* pFieldActor = &g_FieldActors[actorIndex];
     ActorData* pActor = pFieldActor->pActorData;
@@ -1380,8 +1384,8 @@ void func_80081C54(int actorIndex) {
     g_FieldSpriteUpdateRing[g_FieldSpriteUpdateIndex[0]].walkmeshId = pActor->walkmeshId;
     D_800C3910 = 0;
     pIndexTail[0] = (pIndexTail[0] - 1) & 0x1F;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80081C54);
+}
+#endif
 
 
 /* R597 redo lane. Best measured body is BELOW at 93.17% (768 bytes / 192 insns
@@ -1855,8 +1859,9 @@ typedef struct {
 // stays the only home for the value, so no conversion is materialised early and no SImode value survives to be narrowed in the bnez delay
 // slot; (J) deleting the park's dead 'VECTOR unused;' local gives 97.10 / 1436 / 359 with 99 differing lines - that unused slot is
 // load-bearing for the stack/allocno layout, so it stays. Do not reopen without a new lever.
-/*
-   // PARK_LIVE: 97.16% 1436 bytes / 359 insns, retail 1432/358
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80082620);
+#else
 void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
     IVEC3 moveVec;
     VECTOR normal;
@@ -1986,8 +1991,8 @@ void func_80082620(int actorIndex, FieldActor* pFieldActor, ActorData* pActor) {
             pActor->moveSpeed << 8;
         g_FieldActorModelPointerIndex++;
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80082620);
+}
+#endif
 
 
 
@@ -2276,8 +2281,9 @@ void FieldSetSpriteStepFromAngle(SpriteData*, s16, FieldActor*);
 // PARKED R659 97.03% (144 bytes / 36 insns vs retail 148 / 37). Re-measured live after unpark: identical diff to R432/R602/R637 (retail lh v0,0x106 / move v1,v0 / andi v0,v0,0x8000 vs ours lh v1 / andi v0,v1,0x8000). NEW axis measured this round: an explicit SImode local fed from the HImode local and used for the ternary arithmetic ('current = ...vy; if (!(current & 0x8000)) { wide = current; angle = (wide + delta) & 0xFFF; }') is BYTE-IDENTICAL (144 / 36) - gcc's sign-extending HImode->SImode promotion of an lh result is a free subreg, so no copy is materialised, which closes the last two-variable route. Also re-confirmed the s16 masked-local spelling is 90.14 / 152 / 38 (lhu + sll/sra). Mechanism, now precise: retail's allocator put the lh result and the andi destination in the SAME register (v0) and therefore had to copy the value to v1 for the second (arith) use; gcc 2.7.2 here gives the load v1 and the andi destination v0, so no copy is needed and none is emitted. The copy can only appear if the source makes the test operand and the arith operand two DIFFERENT pseudos, and cse1 unifies every two-variable spelling measured (six rounds). Closed.
 // PARKED R689 97.03% (144 bytes / 36 insns vs retail 148 / 37), re-measured LIVE after unpark: identical to R432/R602/R637/R659 (retail lh v0,0x106 / move v1,v0 / andi v0,v0,0x8000 vs ours lh v1 / andi v0,v1,0x8000). One fresh spelling this round, negative: the test as an unsigned comparison 'if ((u16)current < 0x8000)' = 88.65% / 152 bytes / 38 insns, because the cast makes the load lhu and adds a width fixup - the andi form is the right one. Closed: retail's move is the allocator's in-place-andi choice (the andi input dies there in retail's allocation), every two-pseudo spelling is cse-unified, 4 permuter runs found nothing.
 // PARKED R732 97.03% (144 bytes / 36 insns vs retail 148 / 37). Unparked and re-measured LIVE this round: identical residual to R432/R602/R637/R659/R689 - retail 'lh v0,262(s0) / nop / move v1,v0 / andi v0,v0,0x8000 / bnez' against our 'lh v1,262(s0) / nop / andi v0,v1,0x8000 / bnez', every other instruction and the 0x20 frame with the 8 unused stack bytes exact. ONE fresh negative measured: the ternary arithmetic re-reading the field across the branch ('angle = (pActorData->rotation.vy + ((direction & 1) ? -0x400 : 0x400)) & 0xFFF;' with 'current' still read for the test) is BYTE-IDENTICAL to the one-local body (144 / 36) - cse1 substitutes the loaded pseudo for the second mem read even though the andi in retail destroys it, so that route to a distinct arithmetic pseudo is closed too. Mechanism stays: retail's two pseudos were the tested value (load+andi in v0, dead at the andi) and the arithmetic value (copied to v1); no C spelling measured in seven rounds makes gcc keep them apart, because every copy is copy-propagated and every second read is cse-folded. Do not reopen without a new lever.
-/*
-   // PARK_LIVE: 97.03% 144 bytes / 36 insns, retail 148/37
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800831F4);
+#else
 void func_800831F4(SpriteData* pSprite, ActorData* pActorData, FieldActor* pActor, int direction) {
     s16 angle;
     s16 current;
@@ -2300,8 +2306,8 @@ void func_800831F4(SpriteData* pSprite, ActorData* pActorData, FieldActor* pActo
             pActorData->rotation.vy = angle;
         }
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_800831F4);
+}
+#endif
 
 
 
@@ -2537,8 +2543,9 @@ extern MATRIX D_800AFC30;
 // statement position R664 found. R699's own numbers stand: minHeight FIRST under this head is
 // 95.79 / 1816 / 454. Head residual is then: the g_FieldActors base load sits 6 insns early and the
 // index sum's destination is $a1 where retail reuses the dying $v1.
-/*
-   // PARK_LIVE: 97.05% 1808 bytes / 452 insns, retail 1804/451
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80083288);
+#else
 s32 func_80083288(int actorIndex, FieldActorModelBounds* pBounds, int refX, int refZ, s32* pHeight, VECTOR* pNormal) {
     FieldPolyCheckScratch* pScratch;
     FieldModelCommandWord* pCmd;
@@ -2695,8 +2702,8 @@ setMatrices:
     *pHeight = pScratch->minHeight;
     FieldFreeScratchpad(sizeof(FieldPolyCheckScratch));
     return 0;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80083288);
+}
+#endif
 
 
 
@@ -3009,8 +3016,9 @@ extern s32 g_FieldActorUpdateComplete;
 // of line - one reorg block-placement swap with no size cost and no source handle.
 // PARKED R689 96.01% (276 bytes / 69 insns = retail's exact size and count), re-measured LIVE after unpark: unchanged since R462. New measurements this round, both negative: the flags&2 arm as one combined condition 'if ((new_var->flags & 2) && pActor->walkmeshId == 1) return -1;' is byte-identical (96.01/276/69) - so the nested if is not what pins the block order - and the tail as a single 'return (new_var->flags & 4) ? -(pActor->walkmeshId == 2) : 0;' is likewise byte-identical. Preset screen on this body (each a whole-unit compile, matched neighbours unaffected): cdk 91.88, 2.6.0 94.28, -O3 96.01, so Default stands. Residual restated from the live diff: both bodies are 69 insns and differ ONLY in which one-instruction return block is placed out of line - retail keeps the flags&2 arm's 'addiu v0,-1' at .L80084A34 after the j and folds the 'move v0,zero' of the flags&4 miss into that beqz's delay slot, while this body puts 'li v0,-1' in the beq slot and leaves 'move v0,zero' as the last block. One reorg block-placement swap, no size cost, no source handle found (lever.py 'delay slot nop block order out-of-line reorg return' returns only the cse/offset classes).
 // PARKED R732 96.01% (276 bytes / 69 insns = retail's exact size and count), re-measured LIVE after unpark: unchanged since R462. The live diff decoded exactly: our body's beqz-of-flags-and-2 delay slot holds the new_var copy ('move a1,a0', retail has 'nop' there) and the flags-and-2 arm's -1 block is delay-slot-filled into its own beq ('li v0,-1') leaving 'move v0,zero' as the last block, while retail leaves the -1 block out of line at .L80084A34 and puts the flags-and-4 miss's 'move v0,zero' in that beqz's slot. Everything else, including 'lh v1,16 / li v0,1 / beq' and the xori/sltiu/negu tail, is instruction-identical. THREE new negatives this round, all measured live: (a) nested tail 'if (flags&4) { if (walkmeshId != 2) return 0; return -1; } return 0;' is BYTE-IDENTICAL to the park (96.01/276/69) - jump2 merges the two return-0 sites the same way; (b) the same tail without the else is likewise byte-identical; (c) the early-return tail 'if (!(flags&4)) return 0; if (walkmeshId == 2) return -1; return 0;' is 94.93/268/67 (two insns short) and moving the new_var assignment one test earlier (before the flags-and-1 test) is 94.20/276/69 with 20 differing lines. So the residual is one reorg/slot-fill choice between two one-instruction return blocks at equal size, with no source handle found in seven rounds; do not reopen without a new lever.
-/*
-   // PARK_LIVE: 96.01% 276 bytes / 69 insns, retail 276/69
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008492C);
+#else
 int func_8008492C(ActorData* pActor) {
     ActorData* new_var;
 
@@ -3051,8 +3059,8 @@ int func_8008492C(ActorData* pActor) {
         return -(pActor->walkmeshId == 2);
     }
     return 0;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_8008492C);
+}
+#endif
 
 
 
@@ -3245,8 +3253,9 @@ extern const char D_8006FC74[]; // "ERROR ID0 ACT=%d\n"
 //  - the 8 nops are instruction PLACEMENT, not missing code: our reorg pulls the 'lui/lw g_FieldActors' pair ~14 instructions early into a load-delay slot where retail leaves 'nop' (retail forms it after the 92*index chain), and the prologue 'move s1,a3' lands at entry instead of in the first 'bne s6,a1' slot (residual d). reorg's choice did not follow any source spelling tried across R570-R759. STOP rule fired: 3 scored runs this round, no new best beyond the polarity fix.
 // PRESET re-screened with the corrected body and Default confirmed: gcc-2.6.0 86.99, gcc-2.7.2-cdk 89.80 for this function alone (the older notes' 93.29/93.99 were measured on the inverted body, so they are stale - do not switch this unit).
 // Older notes below stay valid for the mechanisms they record: (a) bubble-sort caller-saved rotation, (c) the posY/height register pair, the la-form at 0x80084D28/0x800851C4.
-/*
-   // PARK_LIVE: 93.46% 2688 bytes / 672 insns, retail 2704/676
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80084A40);
+#else
 s32 func_80084A40(int actorIndex, int y, FieldActor* pFieldActor, ActorData* pActor, s32 arg4) {
     SpriteData* pSprite;
     s32 setHeights[4];
@@ -3509,8 +3518,8 @@ finishWalk:
     g_FieldActors[actorIndex].transformMatrix.t[1] = ((s16*)&pActor->position)[3];
     func_80081C54(actorIndex);
     return 0;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc8", func_80084A40);
+}
+#endif
 
 
 

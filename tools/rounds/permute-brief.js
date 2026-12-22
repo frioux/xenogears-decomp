@@ -6,7 +6,7 @@ const HEADER = (w) => `You are a worker on a PS1 matching decompilation (Xenogea
 YOU OWN EXACTLY ONE FILE: ${w.file} (unit path for tooling: ${w.unit}). Do not edit any other .c file, gears.toml, config/ or tools/.
 
 THE JOB (not a normal matching round - do not start stubs that are not on your list)
-Each function below is an INCLUDE_ASM stub with a parked C body next to it (a /* ... */ block, with a note saying how close it got). A search tool, decomp-permuter, has already made thousands of small random edits to each of those bodies, compiling every one with this unit's real compiler, and kept the edit that came closest to the original assembly. Your job is to port that edit into the source and gate it.
+Each function below is an INCLUDE_ASM stub with a parked C body next to it (the #else branch of an #ifndef NON_MATCHING block, with a note above it saying what differs). A search tool, decomp-permuter, has already made thousands of small random edits to each of those bodies, compiling every one with this unit's real compiler, and kept the edit that came closest to the original assembly. Your job is to port that edit into the source and gate it.
 
 ${w.funcs}
 
@@ -15,7 +15,7 @@ Each line is: function, ZERO or BETTER, the permuter's score for the parked body
 - Port the SAME change to the parked body by hand. Do not paste preprocessed text into the source: keep the unit's macros, names and struct types.
 
 STEPS, per function
-1. Un-park it: python3 tools/scripts/park.py unpark ${w.file} <asm dir> <Func>   (the asm dir is the path inside that function's INCLUDE_ASM("asm/<...>", ...) line with the leading asm/ removed). Keep the file's functions in address order.
+1. Un-park it: python3 tools/scripts/park.py unpark ${w.file} <Func>. Keep the file's functions in address order.
 2. Apply the edit. Run: tools/scripts/diff_func.sh ${w.unit} <Func> || true   (one command per tool call; ~5 s; left = original, right = yours; the trailing || true matters).
 3. ZERO: you should now see a line starting MATCH: and 'objdiff: 100.00%'. That is a match. (If MATCH: is printed, the byte count equals the original's and objdiff reads 99.x% only because a D_ global is reached as base+offset, report it as MATCH <name> RELOC; check_bin.sh in the final gate is the proof.) If it does not match, you ported the edit inexactly: compare against the candidate .c again before trying anything else.
 4. Once it matches, COMMIT (git add -A && git commit -m "match <Func> via permuter"), then make it read like source: give 'new_var' a real name and type, and try removing each permuter edit that looks gratuitous ONE AT A TIME, re-running the diff after each; keep an edit only if the match needs it. Commit again. Never trade the match for looks.
@@ -24,7 +24,7 @@ STEPS, per function
    It prints 'RESULT PERMUTER_ZERO|PERMUTER_BETTER|PERMUTER_NONE ... base=N best=M' and the diff of its best candidate. Port, re-diff, repeat at most three times per function while the score keeps falling (gains compound: each run starts from the last improvement). Between runs, look at what the remaining diff IS and fix by hand whatever is plainly a wrong type, a missing local or a wrong operand order; the permuter is good at allocator ties and bad at structure.
 - **The permuter's score is not the judge: objdiff is.** A candidate that scored 20 (down from 25) once measured 13 points WORSE under objdiff, because the edit moved a lui/addiu pair above a load. After every port, run diff_func.sh before keeping it, and keep the change only if the percentage went up. A parked body that is one instruction short with a folded address (gcc ships an lw at a 16 displacement off the hi register where retail materialises the base) is a structural wall, not an allocator tie: stop permuting it and record the shape in the note.
 6. Not at 100.00% when you stop: re-park the best version -
-     python3 tools/scripts/park.py repark ${w.file} <asm dir> <Func> --note "<// comment lines: best %, the permuter score, the one thing that still differs, what was tried>"
+     python3 tools/scripts/park.py repark ${w.file} <Func> --note "<// comment lines: the permuter score, the one thing that still differs, what was tried>"
    keeping what the old note said. The INCLUDE_ASM line must be back and the block must end with a line that is exactly */ .
 
 RULES
@@ -32,7 +32,7 @@ RULES
 - Never run make (any target) except one 'make objdiff-config' if diff_func.sh says the tree is not in report mode. Never run bare ninja.
 - No inline assembly, no #pragma, no per-function flags. char is unsigned.
 - Do not change the signature of a function that is already matched, and do not re-split an opaque field in a shared header under include/ (index it in your .c instead).
-- Never write */ or /* inside a parked block, and never nest two blocks.
+- A park's score is recorded by make parks in reports/parks.tsv; do not write percentages in notes as its status, and do not edit that file.
 - A unit whose stubs reference a jtbl_ symbol (grep -l jtbl asm/${w.binary}/nonmatchings/<unit dir>/*.s): a C switch there can show 100% and still break the link. Only check_bin.sh decides; if it fails after you converted such a function, re-park it and say JTBL.
 - You are killed at 30 minutes. Commit after every match; plan to be in the final gate by minute 22.
 ${w.extra || ""}

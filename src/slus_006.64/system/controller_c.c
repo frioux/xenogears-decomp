@@ -105,8 +105,6 @@ void ControllerPrintChar(int c) {
     D_80050594(c);
 }
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/controller_c", func_80036718);
-
 // ControllerPrintf: retail's printf formatter, output through ControllerPrintChar.
 // The third parameter is the caller's va_list (font.c passes `args` straight from
 // FontPrintf), so every argument read is `va_arg(ap, s32)`; that is what emits
@@ -174,7 +172,9 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/controller_c", func_80036718);
 // hoist a `char*` load above a store to a fmt stack slot. The one spelling not tried is a
 // fmt home the compiler can see p cannot reach; note that `p = &work[0x100]` sits exactly
 // at &fmt, so the original source itself makes them alias.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/controller_c", func_80036718);
+#else
 #define CONTROLLER_PRINT_WORK_SIZE 0x100
 
 #define CONTROLLER_PRINT_FLAG_LEFT    0x01
@@ -205,10 +205,9 @@ typedef struct {
     u32 base;
 } ControllerPrintFormat; // Size: 0x10
 
-extern ControllerPrintFormat D_8005A1CC;
 extern const char D_80018B30[]; // "0123456789ABCDEF"
 extern const char D_80018B44[]; // "0123456789abcdef"
-
+extern ControllerPrintFormat D_8005A1CC;
 int func_80036718(char* pUnused, char* pFormat, va_list ap) {
     char work[CONTROLLER_PRINT_WORK_SIZE];
     ControllerPrintFormat fmt;
@@ -437,5 +436,4 @@ int func_80036718(char* pUnused, char* pFormat, va_list ap) {
 done:
     return count;
 }
-
-*/
+#endif

@@ -251,7 +251,9 @@ void BattleExpandSlotRects(void) {
 // only reachable route (a 4-byte BLKmode aggregate parameter) costs both matched callers their
 // 'ori v0,zero,0xE' + 'sw v0,0x10(sp)', so this is a SIGNATURE CONFLICT: park, keep the scalar.
 // ROUND 771 re-measure: 89.25% / retail's EXACT 452 bytes / 113 insns (retail 114), 21 differing lines = the entry block only, first run under the unit's gcc-2.6.0, body unchanged since round 446. Every note below stands; the residual is assign_parms' eager BB_HEAD load of the narrow 5th (stack) parameter (round 699 cc1_probe proved it for any source shape) and round 718 measured the only reachable route (a 4-byte BLKmode aggregate parameter) as a SIGNATURE CONFLICT: it would cost both matched callers in this unit their 'ori v0,zero,0xE' + 'sw v0,0x10(sp)'. Do not re-brief.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8008FC1C);
+#else
 void func_8008FC1C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u8 arg4) {
     s32 i;
     s32 offset;
@@ -272,8 +274,8 @@ void func_8008FC1C(s32 arg0, s32 arg1, s32 arg2, s32 arg3, u8 arg4) {
     g_BattleDisplayState->menuColumnPackageCount = size + g_BattleDisplayState->menuColumnPackageCount;
     g_BattleDisplayState->menuColumnPrimStart = ((u8 *)g_BattlePrimStartIndex)[0];
     g_BattleDisplayState->menuColumnPending = 1;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8008FC1C);
+}
+#endif
 
 
 
@@ -471,7 +473,9 @@ next:
 // NEW THIS ROUND, the reason no spelling can reach it: the two builds' RTL is IDENTICAL - same insn stream, same size, same frame, same saved set, and both arms/join emit the maspsx macro form (2 insns) rather than an la (3), so the only difference is WHICH of the equal-priority qtys local-alloc processes first, and our cc1 processes the PRODUCT before the prim load while retail's processes the prim first. That order is the qsort tie order over qty_compare_1 (all four block-1 qtys tie on floor_log2(refs)*2/3, quoted from round 432's -dl), i.e. an implementation detail of the sort, not a source shape: the product cannot be created before the value it multiplies, so the one knob the an-exact-refs-and-live-tie lever names is structurally unavailable here.
 // Measured dead across rounds (do not retry): u8*+0x14E spelling (=98.70, pre-446 body), typed [prim+8].clut (=98.70, this body), base-first index '[8 + prim]' (no change), u16 pal local per arm (85.09 / 94 insns, kills the arm merge), per-arm ofs local (91.35 / 104), function-scope prim pointer, POLY_FT4*+subscript, statement/declaration order, volatile store, -O3, -G0, 2.7.2, 2.7.2-cdk (9 callee-saved), 1618-iteration permuter base=130 best=130.
 // ROUND 678 re-measure: 98.70%, 400 bytes / 100 insns = retail's exact size, unit gcc-2.6.0 -O2 -G8, body unchanged, first run. Residual = the palette block's `{prim, product, work}` triple one register-step over (retail prim=$v0 product=$v1 work=$v0, ours prim=$v1 product=$v0 work=$v1), 30 register-name lines and nothing else. NEW THIS ROUND, the preset question closed with numbers: try_flags on this body scores 55.79 under gcc-2.7.2-cdk and 81.95 under gcc-2.7.2 against 98.70 under the unit's 2.6.0, so no compiler in the repo hands the pair out retail's way. Every spelling the earlier notes list stays dead (u8*+0x14E, typed [prim+8].clut, base-first [8+prim], u16 pal per arm, per-arm ofs local, function-scope prim pointer, POLY_FT4*+subscript, statement/declaration order, volatile, -O3, -G0, 1618-iteration permuter base=130 best=130).\n
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_80090310);
+#else
 void func_80090310(u8 arg0, u8 arg1) {
     s32 index;
     s32 vofs;
@@ -491,8 +495,8 @@ void func_80090310(u8 arg0, u8 arg1) {
     u = index % 2 * 0x78;
     BattleSetPolyFT4RectH13((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims + (g_BattlePrimStartIndex[0] + 8), 0x18, 0x33, u & 0xF8, v & 0xFF, 0x60);
     BattleSetPolyFT4RectH13((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims + (g_BattlePrimStartIndex[0] + 10), 0x84, 0x33, (index % 2 << 6 | vofs) & 0xD0, v & 0xFF, 0x10);
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_80090310);
+}
+#endif
 
 
 
@@ -772,7 +776,9 @@ void BattleDrawMenuCell(u8 arg0, u8 arg1, u8 arg2) {
 // ROUND 771 re-measure: 90.85% / 596 bytes / 149 insns = retail's EXACT size, first run under the unit's gcc-2.6.0, body unchanged (the typed POLY_FT4 spelling). Residual unchanged and still one cause: retail's arms materialise &g_BattlePrimStartIndex in a2 ('lui a2,%hi / addiu a2,%lo / lw v0,0(a2)' + the reload 'lw v1,0(a2)') where this body emits the maspsx macro pair 'lui v1 / lw v1' per read (same 4 insns per arm, so the size is exact); the arm register mirror (v0/v1 in the sll/addu/sh chain) and the arm's palette-before-GraphicsWork load order follow from it. Do not re-run the pointer family, the volatile cast, statement order or -G0 (all measured below, best 90.85).
 // NEW DEAD SPELLING THIS ROUND, the third volatile form: making the SHARED declaration
 // 'extern volatile s32 g_BattlePrimStartIndex[];' (levers.md an-incomplete-array-symbol-is-what-materialises-a-scalar-symbols-address / round 500, where volatile is the load-bearing half) is 90.45% / 596 bytes / 149 insns - it does NOT materialise the arm addresses (the arms still emit 'lui v1 / lw v1' twice) and it costs the tail its 'lbu v0,0(s1)' (retail's, from the u8* cast) in favour of 'lw'. So volatile is dead in all three reachable forms here (cast of the decay 87.81 or 90.76 first-read-only, __asm__ array alias byte-identical to 90.85 round 630, shared declaration 90.45), and the note above which calls the cast 'retail's address form' stands: the materialisation is reachable, but only the cast form reaches it and it mirrors the two arms.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8009093C);
+#else
 void func_8009093C(s32 arg0) {
     s32 index;
     s32 vofs;
@@ -796,8 +802,8 @@ void func_8009093C(s32 arg0) {
     BattleSetPolyFT4Rect(&((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0] + 4], 0x98, 0x60, vofs, index, 0x10, 0x68);
     BattleSetPolyFT4Rect(&((POLY_FT4 *)g_BattleGraphicsWork->pPacketPrims)[g_BattlePrimStartIndex[0] + 6], 0x11C, 0x60, vofs | 0x40, index, 0x10, 0x68);
     g_BattleGraphicsWork->pPacketPrims[0x668] = g_BattlePrimStartIndex[0];
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc16_r2", func_8009093C);
+}
+#endif
 
 
 

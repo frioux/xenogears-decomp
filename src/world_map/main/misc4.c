@@ -425,7 +425,9 @@ s32 WorldMapResetActorSlotWithSound(s32 index) {
 //   the volatility, decides the family. NEXT LANE: try to pin the sw after the sll without a barrier - e.g. give
 //   the store an operand that only becomes available after the address computation, or split the la onto its own
 //   statement so its allocno precedes the load temp.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80077E68);
+#else
 s32 func_80077E68(s32 index) {
     WorldMapActor *p;
     WorldMapPathPoint *pPoint;
@@ -541,8 +543,8 @@ s32 func_80077E68(s32 index) {
         SoundSetElementVolumeById((((u16 *)g_MenuSedsFile)[0xA] << 16) | 0xA4, 0x87 - dist);
     }
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80077E68);
+}
+#endif
 
 
 
@@ -1012,7 +1014,9 @@ s32 WorldMapInitActorSlotTimer40(s32 index) {
 //   One more dead shape this round: case 5's four read-modify-writes as TWO 2-statement blocks
 //   (the natural reading, splitting at the group boundary) is 96.74 / 1588 / 124 differing
 //   lines - keep the single 4-statement block. Parked below 99 percent, so no permuter run.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80078EA4);
+#else
 s32 func_80078EA4(s32 index) {
     WorldMapActor *p;
     u8 *pScratch;
@@ -1165,8 +1169,8 @@ s32 func_80078EA4(s32 index) {
         WorldMapBuildPathFrame(&g_WorldMapPathFrame, &g_WorldMapCameraTarget, g_WorldMapCameraHeight, &g_WorldMapCameraRot);
     }
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc4", func_80078EA4);
+}
+#endif
 
 
 

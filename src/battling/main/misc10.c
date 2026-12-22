@@ -750,7 +750,9 @@ void BattleActorCreateRotatedPart(Misc10Actor* pActor) {
 // order either - it is the same closed allocator fact rounds 624/645/666 already mapped, and the four residuals stand
 // unchanged (pActor $s0 / pNode $s1 mirror, action loop a0/a1, copy loop a1/a2, pVisiblePartIndices addu operand order).
 // No permuter run: 98.49 is below the 99% gate.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_80084C88);
+#else
 void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     RECT rect;
     Misc10SpriteHeader* pHeader;
@@ -859,8 +861,8 @@ void func_80084C88(Misc10Actor* pActor, Misc10Block* pData, s32 arg2) {
     rect.w = 0x10;
     rect.h = 8;
     LoadImage(&rect, (u_long*)(pData->pImage + 0x3E4));
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_80084C88);
+}
+#endif
 
 
 
@@ -1196,7 +1198,9 @@ s32 BattleCheckModeOver(void) {
 //    slot) and only otherwise zeroed by `addu $s4,zero,zero` at .L8008589C, so retail's own source left the
 //    counter uninitialised and this park is not exploiting a gcc degree of freedom retail lacked. Adding
 //    `idleCount = 0;` would emit a write retail does not have.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800852C4);
+#else
 s32 func_800852C4(void) {
     void* pScene;
     Misc10ArchiveHeader* pArchive;
@@ -1528,8 +1532,8 @@ newRound:
         func_8008BC04();
     }
 
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800852C4);
+}
+#endif
 
 
 
@@ -1760,7 +1764,9 @@ extern u16 D_800917F4[];
 // position (x2 moved up next to it) is byte-identical again, 96.78 / 72 lines. So the only remaining knob is the one the note
 // above names (which registers are live when local-alloc scans the nine merged meter constants) and no reordering of those
 // statements reaches it. Do not re-brief source order for this block.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_80085EC8);
+#else
 void func_80085EC8(Misc10GaugeEnv* pEnv) {
     s32 i;
 
@@ -1913,8 +1919,8 @@ void func_80085EC8(Misc10GaugeEnv* pEnv) {
     Misc10SetXY1(&pEnv->meter[3], 0x136, 0x36);
     Misc10SetXY2(&pEnv->meter[3], 0x13A, 0x4C);
     Misc10SetXY3(&pEnv->meter[3], 0x136, 0x48);
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_80085EC8);
+}
+#endif
 
 
 
@@ -2160,7 +2166,9 @@ extern u8 D_80092864;
 //   1. ROUND 742's correction was WRONG. Misc10SetXY0 is a WORD-store macro (x0 | y0 << 0x10 into the x0 word, line 1569), so "Misc10SetXY0(&D_80095698[6], 0x123, 0)" emits sw 0x123 = x0 0x123, y0 0, NOT retail's 'sh v0,%lo(D_80095790)' which leaves y0 at the 9 copied from D[5]. The round-700 body is therefore semantically wrong on one field and is only 1344 bytes / 336 insns, ONE SHORT of retail. Verified that the other three XY0/UV0 sites really are word stores in retail (D[8].x0 = sw 0xB001E at D_800957E0, D[10].x0 = sw 0x1500E3 at D_80095830, D[10].u0 = sh 0x880 at D_80095834), so the macro is right everywhere except D[6], where retail stores x0 alone.
 //   2. The faithful halfword spelling 'D_80095698[6].x0 = 0x123;' measures 86.82% / 1344 / 336: the &D[6] address is shared with copy 3's base derivation, so cse materialises 'la $16,D_80095698+248' and stores through it where retail keeps the absolute symbol form through $at, and retail's 'lui at / sh %lo(at)' half is unreachable from C (levers.md round 752: $at is not an allocatable cc1 register). Writing the same value as a word store WITH the copied y0, 'Misc10SetXY0(&D_80095698[6], 0x123, 9)', is what reaches retail's 1348/337: the extra instruction is a lui+ori for 0x90123 instead of retail's ori, so 337 from the other side. THAT IS THE PARKED BODY BELOW (86.86).
 //   Residual list unchanged from rounds 700/722: callee-saved hand-out (ours pArchive $s2 / &D[0] $s1 / &D[8] $s3; retail pArchive $s3 / &D[0] $s1 / &D[4] $s2), the three tail copy groups' base/source rotation, and the copy loops walking caller-saved where retail walks $s0/$s1/$s2. Retail gets &D[4] into $s2 in the second group-1 LoadImage delay slot (addiu s2,s1,0xA0), which needs a &D[4]-valued pseudo live across the FieldSoundResetActorEffects/BattleBuildFlippedTexturedQuad pair; every pointer-local spelling of that base is measured dead in rounds 653/701/722 above.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800868E0);
+#else
 void func_800868E0(Misc10TextureArchive* pArchive) {
     TIM_IMAGE tim;
     RECT rect;
@@ -2229,8 +2237,8 @@ void func_800868E0(Misc10TextureArchive* pArchive) {
 
     setRECT(&rect, 0x3A0, 0x110, 0x10, 1);
     LoadImage(&rect, (u_long*)D_80091814);
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc10", func_800868E0);
+}
+#endif
 
 
 

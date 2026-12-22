@@ -498,7 +498,9 @@ extern RECT g_FieldSpriteSlotRects[5];
 //    guard + do-while(++j) form of the same bound with the copies: 77.43 / 616 / 154. So indexing
 //    the bound does buy retail's instruction count but never its allocation; the two-pseudo bound
 //    is not reachable from here. No lever.py entry fits a 9-vs-10 register deficit. STOP RULE: parked.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AB808);
+#else
 void func_800AB808(void) {
     TIM_IMAGE tim;
     u_long* pFile;
@@ -552,8 +554,8 @@ void func_800AB808(void) {
 
     HeapFree(pFile);
     HeapFree(pImage);
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AB808);
+}
+#endif
 
 
 
@@ -641,7 +643,9 @@ extern void func_800AB808();
 //    .s for a next lane: retail's base s2 is CALLEE-SAVED and spans every call, ours is a1
 //    (call-clobbered) and is folded into one s1 = base+index*0x20 before the call; the six adds are
 //    cse1 merging five IDENTICAL base+ofs sums in one block, which this cc1 always does.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800ABA98);
+#else
 void func_800ABA98(void) {
     RECT rect;
     FieldMapSpriteEntry* pTable;
@@ -717,8 +721,8 @@ void func_800ABA98(void) {
         DrawSync(0);
         HeapFree(pImage);
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800ABA98);
+}
+#endif
 
 
 
@@ -1037,7 +1041,10 @@ extern s32 g_FieldTextRenderPrimBlocks;
    the door is closed by the measured fold of a s32 right assigned at the group
    head, not by the size argument. Nothing new attempted - this shape is the max
    this cc1 gives under Default.
-/*
+/* */
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC3AC);
+#else
 void func_800AC3AC(void) {
     FieldTextRowPrims* pRow;
     SPRT* pSprite;
@@ -1142,8 +1149,8 @@ void func_800AC3AC(void) {
             SetDrawMode(&((FieldTextRowPrims *)(g_FieldTextRenderPrimBlocks + i * 0x100))->drModes[1][j], 0, 0, GetTPage(1, 0, 0x300 + j * 0x40, 0), 0);
         }
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC3AC);
+}
+#endif
 
 // BEST-SHAPE 80.70% (512 bytes, retail 500 = 125 insns; this body is 128, 155 differing
 //    lines - the lowest line count of every body measured here, which is why it is the
@@ -1393,7 +1400,9 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC3AC);
 //    `move $6,$3` that starts the tag-store walker. Every walker spelling measured (686a 80.70, 686b 88.19,
 //    707b 88.39, 597 80.70) pays a frame or 8 inner-loop insns for it; every non-walker spelling (this park)
 //    is one short. Nothing in this round beat 91.90.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC99C);
+#else
 void func_800AC99C(void) {
     int ctx;
     int i;
@@ -1419,8 +1428,8 @@ void func_800AC99C(void) {
             addPrim(g_FieldCurRenderContext->ot3, &pBlock->drModes[ctx][j]);
         }
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc9", func_800AC99C);
+}
+#endif
 
 
 

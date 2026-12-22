@@ -263,7 +263,10 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_8007313C);
    single hand-placed nop), and its MVMVA carries no nops at all, so a macro
    call cannot put the commands back in retail's order. Best C form gives
    24.98%. */
-/* void func_800731F8(MATRIX *m, SVECTOR *v) {
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800731F8);
+#else
+void func_800731F8(MATRIX *m, SVECTOR *v) {
     s32 x;
     s32 y;
     s32 z;
@@ -287,8 +290,8 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_8007313C);
     m->m[0][2] = x;
     m->m[1][2] = y;
     m->m[2][2] = z;
-} */
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800731F8);
+}
+#endif
 
 /* 98.75%: only the load temp differs, the original uses $t0 where gcc picks
    $v0 (`lw t0,0(a1)` against `lw v0,0(a1)`). Tried byte and word pointer
@@ -357,7 +360,9 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800731F8);
 // pointer lands in $v1 and the addu operands swap, so pointer parameters stay the best
 // spelling. levers.md o-281-is-not-an plus round 595 cc1_probe census (ten spellings) close
 // this class; below 99 so no permuter run.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800732AC);
+#else
 void func_800732AC(u32 *p0, u32 *p1, s32 n) {
     n += (s32)p1;
     do {
@@ -365,8 +370,8 @@ void func_800732AC(u32 *p0, u32 *p1, s32 n) {
         p1++;
         p0++;
     } while ((s32)p1 != n);
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800732AC);
+}
+#endif
 
 
 
@@ -692,7 +697,9 @@ void BattleStoreSlotPositions(BattleQuad *p0, BattleQuad *p1, s32 arg2, u8 *p3, 
 // gives the sum the incoming $a1 is an in-place parameter update, and cc1 2.7.2 renames it
 // to a fresh pseudo. Measured dead rounds 288/333/394/410/425/438/550/599/637/654 plus a
 // five-spelling cc1 probe and two permuter runs. Below 99 so no permuter run.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80073DE4);
+#else
 s32 func_80073DE4(Actor *p0, s32 arg1) {
     s32 t;
 
@@ -702,8 +709,8 @@ s32 func_80073DE4(Actor *p0, s32 arg1) {
         return ((t - 0xFF1) / BATTLE_GAUGE_POINTS_PER_LEVEL) < p0->gaugeValue;
     }
     return 1;
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80073DE4);
+}
+#endif
 
 
 
@@ -826,7 +833,9 @@ s32 BattleAccumulateGaugePoints(Actor *p0, s32 arg1, s32 arg2) {
    test moves it. Park stands. */
 // Round 540: un-parked and re-measured 99.91% / 432 bytes / 108 insns (retail's exact size); the single differing line is still 'lbu a2,1(s1)' (retail) against 'lbu v1,1(s1)' (ours) with the same 'ori v0,0x10' and the same 'bne'. New shape this round: a two-case 'switch (p1[1]) { case 0x10: ... default: ... }' instead of the if/else - byte-identical, 99.91. 'try_flags --opt -O3' does not even produce a comparable object (0.0) and '--gp -G0' fails to compile the body in this unit, so the preset is out. A SIXTH permuter run from this exact body (2185 iterations, base=best=10) found nothing. Diagnosis unchanged and now backed by three levers: this is the local-alloc hand-out of a dying single-use temp (levers 'a-twin-port-cannot-fix-a-load-tie' and 'a-pluss-result-and-a-loads-dest-both-take-the-dying-base-register'), out of source reach. Park stands.
 // Round 563: un-parked and re-measured 99.91% / 432 bytes / 108 insns (retail's exact size and count); the only differing lines are still 'lbu a2,1(s1)' + 'bne a2,v0' (retail) against 'lbu v1,1(s1)' + 'bne v1,v0' (ours), same li v0,0x10, same delay slots. New shapes this round: a function-scope u32 local for the test (byte-identical, 99.91) on top of round 540's block-scope locals. A SEVENTH permuter run, 6 minutes at -j 2 from this exact body (2860 iterations, base=best=10) found nothing. Diagnosis unchanged and now re-confirmed against gcc 2.7.2's local-alloc 'regs_used_so_far' preference: a2 IS used earlier in retail's block (lh a2,6(s1)) yet our cc1 still hands this dying single-use 2-ref qty the first free register - out of source reach, not an unwritten body.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80073F34);
+#else
 void func_80073F34(Actor *p0, u8 *p1) {
     VECTOR vecA;
     VECTOR vecB;
@@ -855,8 +864,8 @@ void func_80073F34(Actor *p0, u8 *p1) {
     } else {
         BattleEffectAddSlotFromVector(&vecA, p1[1]);
     }
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_80073F34);
+}
+#endif
 
 
 
@@ -950,7 +959,9 @@ extern void BattleResetMessageQueue(Actor *);
 // 1420 bytes / 355 insns, because gcc then tests a different register. Fix that before shipping
 // this body, if it ever links.
 // Do not re-brief spellings for this one; it needs a reorg-level answer or a different assembler path.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800740E4);
+#else
 void func_800740E4(Actor *pActor, u8 *p1, s32 arg2) {
     VECTOR vecA;
     VECTOR vecB;
@@ -1063,8 +1074,8 @@ search:
             }
         }
     }
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2", func_800740E4);
+}
+#endif
 
 
 

@@ -682,7 +682,9 @@ void WorldMapBuildBasisMatrix(VECTOR* pVec, VECTOR* pWork, MATRIX* pMat) {
 // lui/addiu 7 instructions earlier than the stream puts them (they already sit at retail's own +0x1DC, right
 // beside the X base's at +0x1D4). All four terms are pinned, and convertibility is fine (convertible.py: no
 // dlabel, nothing after .size). Park kept, body unchanged.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_80087C6C);
+#else
 s32 func_80087C6C(s32 index) {
     WorldMapPlayer* pSlot;
     WorldMapSceneLayer* pLayer;
@@ -748,8 +750,8 @@ s32 func_80087C6C(s32 index) {
         pSlot->dirY = 0;
     }
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", func_80087C6C);
+}
+#endif
 
 
 
