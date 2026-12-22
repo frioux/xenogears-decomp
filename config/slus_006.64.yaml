@@ -1,3 +1,15 @@
+# Compiler configurations, in address order (counts of differing functions decide each one):
+#   main .. temp3              gcc 2.7.2, -G0
+#   battle_scene, temp3_b      gcc 2.6.3, -G8 (battle_scene compiles the same under 2.7.2)
+#   menu                       gcc 2.7.2 (-G0 and -G8 compile the same)
+#   work_list .. temp2_b       gcc 2.7.2-cdk, -G8, `li` left to the assembler
+#   line_scroll .. archive     gcc 2.6.3, -G0, division trap
+#   model                      gcc 2.7.2, -G0
+#   memory, heap_debug         gcc 2.7.2, -G8
+#   system .. archive_b        gcc 2.7.2, -G0
+#   sound                      gcc 2.6.3, -G8
+#   psyq/                      gcc 2.7.2, -O3 -G0, `li` left to the assembler, division trap
+# A 4-byte initialized global in .data, or a short string in .rodata, means its object is -G0.
 name: Xenogears (USA)
 sha1: 560bbdbeb9264c935294ecad5a3d4ab230a006a9
 options:
@@ -27,7 +39,7 @@ options:
   asm_jtbl_label_macro: jlabel
   asm_data_macro: dlabel
 
-  section_order: [".rodata", ".text", ".sdata", ".data", ".sbss", ".bss"]
+  section_order: [".rodata", ".text", ".data", ".sdata", ".sbss", ".bss"]
   # auto_link_sections: [".data", ".rodata", ".bss"]
 
   symbol_addrs_path: 
@@ -63,7 +75,9 @@ segments:
     align: 4
     subsegments:
       - [0x800, rodata]
-      - [0x8BA4, .rodata, system/menu]
+      - [0x88FC, .rodata, main/main_loop]
+      - [0x8A6C, .rodata, system/kernel_menu]
+      - [0x8B3C, .rodata, system/menu]
       - [0x8BD8, .rodata, system/animation_scripts]
       - [0x8E44, rodata]
       - [0x8E64, .rodata, system/temp1]
@@ -76,7 +90,7 @@ segments:
       - [0x9258, .rodata, system/memory]
       - [0x927C, .rodata, system/system]
       - [0x92BC, .rodata, system/controller]
-      - [0x9330, .rodata, system/printf]
+      - [0x9330, .rodata, system/font]
       - [0x93DC, .rodata, system/sound]
       - [0x93F0, rodata]
       - [0x9418, .rodata, psyq/libc_sprintf] # the 45-word jtbl is Sprintf's
@@ -97,9 +111,11 @@ segments:
       - [0xA16C, c, main/main_loop]
       - [0xA9E4, c, system/kernel_menu]
       - [0xADCC, c, system/temp3]
-      # A separate object, built with gcc 2.6.3 where temp3 is 2.7.2: it defines g_GameResumeScene
-      # and g_GameEncounterLoadPending (%gp_rel here), which temp3's GameSetUpDisplayAndChangeState
-      # reaches with %hi/%lo.
+      # A separate object at -G8: it reaches its g_DebugPageIndex through $gp, while temp3's own small
+      # globals are in .data and .bss and are reached with %hi/%lo (-G0).
+      - [0xBEC4, c, system/battle_scene]
+      # A separate object: it defines g_GameResumeScene and g_GameEncounterLoadPending (%gp_rel
+      # here), which battle_scene reaches with %hi/%lo.
       - [0xC170, c, system/temp3_b]
       - [0xC5DC, c, system/menu]
       - [0xD0DC, c, system/work_list]
@@ -121,8 +137,8 @@ segments:
       - [0x23688, hasm, util/lzss]
       - [0x23754, c, system/system]
       - [0x25E9C, c, system/controller]
-      - [0x26EE0, c, system/printf]
-      - [0x274D8, c, system/font]
+      # One object with its printf: .data has the font file, printf's output hook, then the font CLUT.
+      - [0x26EE0, c, system/font]
       - [0x28078, c, system/archive_b]
       - [0x28388, c, system/sound]
       - [0x2FF38, c, psyq/libgte_c]
@@ -256,12 +272,17 @@ segments:
       - [0x3EF74, c, psyq/libspu/SpuGetReverbModeType] # S_GRMT
       - [0x3EF84, c, psyq/libcard]
       - [0x3F080, c, psyq/libcard_b] # Likely part of libcard
-      - [0x3F290, sdata]
+      - [0x3F290, data]
+      - [0x3FABC, .data, main/main_loop]
+      - [0x3FAD8, .data, system/kernel_menu]
+      - [0x3FAF4, .data, system/temp3]
+      - [0x3FB88, data]
+      - [0x49970, sdata] # $gp points here
       #- [0x480A4, .sdata, psyq/libetc]
       #- [0x49140, sdata]
       - [0x49A48, .sdata, system/memory]
       - [0x49AB8, .sdata, system/heap_debug]
-      - [0x49ABC, data]
+      - [0x49ABC, sdata]
       - { vram: 0x800592C0, type: sbss }
       - { vram: 0x80059318, type: scommon, name: system/memory }
       - { vram: 0x80059348, type: scommon, name: system/heap_debug }

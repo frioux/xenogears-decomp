@@ -12,11 +12,6 @@ extern void FontPrintf(char* pFormat, ...);
 extern u8 g_ShopIndex;       // Sub-parameter: character, shop or CD number
 extern u8 g_MenuOverlayIndex;       // Index of the menu overlay the menu was entered with
 extern char* g_MenuOverlayNames[];  // Per-overlay name tables, one entry per overlay
-extern char g_StrDebugMenuFormat[];   // "\n\n     Menu=(%d)%s\n"
-extern char g_StrDebugCharacterFormat[];   // "\n\n     Chr =(%d)\n"
-extern char g_StrDebugRobotFormat[];   // "\n\n     Robo =(%d)\n"
-extern char g_StrDebugShopFormat[];   // "\n\n     ShopNo =(%d)\n"
-extern char g_StrDebugCdFormat[];   // "\n\n     CdNo =(%d)\n"
 extern void* g_MenuResourcesFile;    // Menu resources file
 extern void* g_MenuGearShopHeapAnchorBlock;
 extern void* g_MenuGearShopHeapReserve;
@@ -171,15 +166,15 @@ void MenuExecute(void) {
     if (g_MenuDebugEnabled) {
         // Debug screen: pick a menu overlay and a sub-parameter, then run it
         do {
-            FontPrintf(g_StrDebugMenuFormat, nMenuIndex, g_MenuOverlayNames[nMenuIndex]);
+            FontPrintf("\n\n     Menu=(%d)%s\n", nMenuIndex, g_MenuOverlayNames[nMenuIndex]);
             if (nMenuIndex < 4) {
                 if (nSubIndex < 0xB) {
-                    FontPrintf(g_StrDebugCharacterFormat, nSubIndex);
+                    FontPrintf("\n\n     Chr =(%d)\n", nSubIndex);
                 } else {
-                    FontPrintf(g_StrDebugRobotFormat, nSubIndex - 0xB);
+                    FontPrintf("\n\n     Robo =(%d)\n", nSubIndex - 0xB);
                 }
             } else {
-                FontPrintf(nMenuIndex != 6 ? g_StrDebugShopFormat : g_StrDebugCdFormat, nSubIndex);
+                FontPrintf(nMenuIndex != 6 ? "\n\n     ShopNo =(%d)\n" : "\n\n     CdNo =(%d)\n", nSubIndex);
             }
 
             switch (g_Menu->input) {
