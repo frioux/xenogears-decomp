@@ -923,71 +923,8 @@ void MenuReadPcFile(char* pName, char* pBuffer, int len) {
     PCread(fd, pBuffer, len);
     PCclose(fd);
 }
-// Best: 98.39% (760 bytes, 190 insns; retail 772 bytes / 193 insns). Two named residuals:
-// (1) the 0x15 query: retail re-materialises &g_MenuCdStatus into s0 there ("lui s0 / addiu s0 /
-// move a2,s0 in the jal slot / lbu v1,0(s0)"). This body reuses pStat (already s0 from the first
-// three status loops), so the lui/addiu pair is missing (-2 insns). A SECOND pointer variable
-// assigned at that site (pStatus = &g_MenuCdStatus) makes gcc materialise inline into a2 and
-// re-derive the lbu address into v1: 98.23% / 768 bytes / 192 insns - one insn short instead of
-// three, register split still different. Trying both spellings is where the next agent starts.
-// (2) the tail needs a DUPLICATE return copy: retail success ends "j epilogue; addu v0,s0" and the
-// merged failure return "addu v0,s0" follows it, so retail has both "move s0,zero" (result = 0)
-// and the copy. ONE "return result;" gives only the fallthrough copy (96.81% / 756). An explicit
-// "return result;" in the success block gives the j, but then gcc const-propagates the 0: it drops
-// "move s0,zero" and writes "move v0,zero" (this body, +8 bytes). A return per path (three
-// "return result;" statements) makes gcc const-propagate all three into li v0 (96.70% / 760).
-// Nothing tried keeps the s0 = 0 assignment AND the duplicate copy.
-// Round 450 (this tree): re-measured 98.39 / 760 / 190. (1) spelled as the literal
-// &g_MenuCdStatus at both 0x15 uses measures 98.23 / 768 / 192: gcc rematerialises the address
-// into a2 for the argument AND re-derives it into v1 for the following lbu instead of keeping one
-// pseudo in s0, so a fresh pointer variable cannot reach retail either. (2) moving
-// "result = 0;" to after the two ArchiveCdDataSync calls is byte-identical (760 / 190), so its
-// position is not the lever. Why retail keeps that copy while this build folds it: retail's other
-// two returns ("addu v0,s0") sit at merge labels, where cse's register-value table is reset,
-// while the success block is straight-line - the fold is decided inside the block, not by the
-// calls. Preset screen: gcc-2.7.2-psx measures the same 98.39; 2.6.0 -O3 is 75.57; -G0 and
-// 2.7.2-cdk fail to compile. MATCH needs BOTH residuals (193 insns), so fixing one cannot
-// close it.
-// Best: 98.39% (768 bytes, 192 insns; retail 772 / 193). RESIDUAL (1) IS SOLVED -
-// the only remaining real difference is the success block's missing "result = 0" store.
-// (1, solved round 463) The 0x15 query now reproduces retail exactly: lui s0 / addiu s0 /
-// move a2,s0 in the jal slot / lbu v1,0(s0). The lever is a-an-asm-label-array-extern:
-// "extern u_char g_MenuCdStatusTable[] __asm__("g_MenuCdStatus");" (declared by the
-// extern block at the top of this file) plus "pStat = g_MenuCdStatusTable;" at BOTH sites.
-// As a scalar the address is a rematerialisable constant, so every pointer spelling folds
-// back to the symbol (lui a2 for the arg, then a fresh lui v1 + lbu v1 for the status read);
-// as an unbounded array it is a real value and lands in s0 across the jal, retail's shape.
-// Kept: only the second assignment is needed, the first three loops match either way.
-// (2, open) The success block still folds "result = 0": retail has BOTH "move a3,zero"
-// (the 4th argument) and "move s0,zero" before the jal, this body only the a3 copy, which
-// also puts a3 after the a1 load where retail has it before. Measured this round, all dead:
-// cc1_probe replicas of the shape fold "r = 0; calls; return r" to move v0,0 in one EBB, so
-// the store can only survive if a LABEL splits the block - retail has no branch in it, so no
-// source spelling of these four calls produces one; assigning result=0 after the two
-// ArchiveCdDataSync calls is byte-identical (768/192), and the two-return shape of this body
-// already matches retail's duplicate "addu v0,s0" pair. Earlier rounds (318/373/437/450)
-// cover the register-plan dead ends; round 463 re-measured gcc-2.7.2-psx at 98.39 on the
-// OLD body, not this one.
-// Round 553 (this tree): re-measured 98.39 / 768 / 192 on this body; the residual is
-// unchanged (retail's success block keeps "move s0,zero" where this build folds the 0 to
-// "move v0,zero" at the jump). One more dead end measured: passing result as the 4th
-// argument of the 0x18 ArchiveReadFileFromCdSector call (so the value is needed in a
-// register) is BYTE-IDENTICAL to the plain literal 0 - cc1 const-propagates the zero
-// through argument use as well. Park stays closed.
-// Round 599 (this tree): re-measured 98.39 / 768 / 192 on this body, unchanged. Three residual clusters, not two: (a) the 0x15 query's pStat address load still comes BEFORE move a1,zero where retail has the argument first; (b) at the 0x18 read, retail has move a3,zero before the lui/lw of g_ArchiveTable, ours after; (c) the missing move s0,zero (the whole 4-byte gap). (a) one new spelling measured this round: the embedded assignment as the third argument, ret = CdControlB(0x15, 0, pStat = g_MenuCdStatusTable) - gcc still emits la s0 before move a1,zero, same 98.39 / 768 / 192, so the store's position is not source-order controlled. (c) also re-tested as an embedded assignment in the 5th argument of the read (... , 0, result = 0): byte-identical, cc1 const-propagates the zero and deletes the store. Park stays closed.
-// Round 601 (this tree): re-measured 98.39 / 768 / 192. The missing instruction is now PROVEN to be a cse fold that no source shape can avoid in this control flow: the store comes back whenever the success block's return sits at a merge label - deleting the success path's own 'return result' and keeping only the merged one after the ifs is 96.81 / 764 / 191 with retail's store present ('move s0,zero') - but that shape loses retail's OWN 'j epilogue plus duplicated move v0,s0' pair (2 instructions), so it can never be retail. Hoisting the four calls below the fail return behind a 'goto readDisc' label measures the same 96.81 / 764 / 191 (jump1 threads the goto away before cse, so no boundary survives), and an early-return chain ('if (tag != magic) return result; result = 3; if (...) return result; result = 0; calls; return result;') is 96.87 / 760 / 190 with 26 differing lines. So both halves of retail's tail - the 'li s0,0' and the 'j' with its duplicate copy - cannot coexist under cc1 2.6.0: the store survives only at a label, and the label costs the pair. try_flags --sweep on this body: 2.6.0 -O2 -G8 (unit preset) 98.39, 2.7.2 -O2 98.39, cdk -O2 94.55, every other row 88.02 or lower, so no preset wins either.
-// Round 618 (redo lane): re-measured 98.39 / 768 / 192 on this body (retail 772 / 193); residual unchanged, and now PROVED unreachable rather than hypothesised. cc1_probe.sh on this unit's own 2.6.0 shows that in a LABEL-FREE block the constant reaches the return however it is spelled - "int r = 0; g(p); g(p); return r;" emits only "move v2,0" with NO store - and so do the five constructs that could have left a basic-block boundary behind: "goto L; L: return r;", "do {...} while (0);", "switch (0) { default: ... }", "if (p) { }" between the statements, and "while (c) { break; }". jump1 deletes the goto and its label before cse runs, so no boundary survives. A stand-in with this function's exact three-level shape (return result inside the innermost if plus the tail return) reproduces retail's layout line for line - li 2 / li 3 in the two bne slots, "j epilogue" carrying a copy, and the merge block's copy - and is one instruction short exactly like this body. So the store can only survive where "result" is still live at a merge label, and that shape (96.81 / 764 / 191) has ONE return copy where retail has two: retail's two halves are mutually exclusive under this cc1. Park CLOSED - do not re-probe the label/boundary family. The two ordering residuals (pStat's lui before move a1,zero; a3 before the g_ArchiveTable load) are the same statement-placement class rounds 553 and 599 measured dead.
-// Round 619 (redo lane, this tree): re-measured 98.39 / 768 / 192 (retail 772 / 193); the park is
-// correct and closed. One new spelling measured for residual (a): dropping the pStat assignment at
-// the 0x15 site and passing the array itself (ret = CdControlB(0x15, 0, g_MenuCdStatusTable); ...
-// if ((g_MenuCdStatusTable[0] & 1) ...)) puts the argument in plain left-to-right order (a0, move
-// a1,zero, la s0) as hoped, but with no statement to pin it gcc HOISTS the la into the loop
-// preheader (before the Vsync), so it lands 3 insns early: 97.36 / 768 / 192, 29 differing lines.
-// The pinned pStat assignment is what puts the address at retail's site, so (a) is a source-order
-// tie between the assignment and the argument copy, not a spelling.
-// Round 659 (redo lane, this tree): un-parked and re-measured 98.39 / 768 / 192 (retail 772 / 193); the round 618 park is exact and still closed. NEW data point: the FIRST permuter run on this function (tools/scripts/permute.sh, 4 min, 1667 iterations, 243 s) returned base=172 best=172, i.e. no random edit of any kind reached the missing instruction, which confirms the residual is not a statement-order, integer-type or temporary knob. Three clusters, unchanged: (a) at the 0x15 site retail puts move a1,zero before the la s0 pair; (b) at the 0x18 read retail puts move a3,zero before the lui/lw of g_ArchiveTable and the slot this body fills with move a3,zero is where retail has the store it lacks; (c) the whole 4-byte gap: retail keeps a real result = 0 store in a LABEL-FREE block while 2.6.0 cse folds it into the return copy at the jump. Rounds 618/619 prove (c) survives only at a merge label and that shape loses retail's j plus one of its two return copies, so the two halves of retail's tail cannot coexist under this cc1. Do not re-probe the boundary family; do not re-run the permuter.
-// Round 679 (redo lane, this tree): un-parked and re-measured 98.39 / 768 / 192 on this body (retail 772 / 193); unchanged, so this body is still the best one and the park is
-// correct. One sharper datum for the next agent: in retail the missing store `addu s0,zero,zero` fills the LOAD-DELAY SLOT of `lw a1,%lo(g_ArchiveTable)`, and `move a3,zero` sits BEFORE the `lui a1` pair; this body has `move a3,zero` in that slot and no store at all (its `move v0,s0` return copy comes out as `move v0,zero`). So all three residuals are one fact - the store is absent, and the argument copies re-pack around the hole. The family is already proved closed here (lever a-dead-constant-store-retail-kept-is-a-basic-block-question, rounds 618/619/659: label-free constructs are threaded away before cse, the merge-label shape keeps the store but loses the j plus one of the two return copies at 96.81 / 764 / 191, and a 4-minute permuter run returned base=172 best=172). Under 99%, so no permuter licence. Park stays closed.
+
+// Parked: 98.39%, 768 bytes vs retail 772. Retail's success block keeps 'result = 0' (move s0,zero) although it returns in the same block; cse folds it here ('move v0,zero' at the jump). No change: narrow or unsigned result/return types, a dead if in the success block, goto to the common return (96.81). Also two argument-order swaps (move a1,zero before the CdStatus la; move a3,zero before the g_ArchiveTable load).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/menu/nonmatchings/main/misc12", func_801E93A0);
 #else
