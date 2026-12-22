@@ -2630,28 +2630,26 @@ void SoundInitializeAudioManager(AudioManager* manager) {
     manager->tickAccumulator = 0x00010000;
 }
 
-// PARKED 98.53 (544 bytes, retail's size). One instruction: retail has 'li v0,0x10' before the
-// soundId load, ours after. Fixed: the flags/status stores as one do { } while (0) group and
-// &pSeqData[scriptOffset] with a u32 scriptOffset. Ruled out: statement order of the init block,
-// soundId without its local.
+// PARKED: same size, one store out of place: retail keeps sh zero (rampFlags) up at the head of the
+// init block, here sched1 sinks it to the next zero stores. Ruled out: all 720 orders of the first
+// six statements, header fields through a struct or plain pointer, u8 i, loop forms, chained IP
+// stores. A do { } while (0) around the flag stores moves the difference to the li of 0x10 and is a
+// probe.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
 #else
 void func_8003B424(AudioManager* pManager) {
     s32 count = pManager->elementCount;
-    u8* pSeqData;
+    SoundSeqHeader* pSeq;
     AudioElement* pElement;
     u16* pScriptOffset;
     SoundWDSEntry* pWds;
-    u16 soundId;
-    u32 scriptOffset;
     u32 ip;
     u32 aliveBits;
     s32 bit;
     s32 i;
     s32 voice;
     s32 j;
-    u32 mute;
 
     if (count == 0) {
         return;
@@ -2661,8 +2659,8 @@ void func_8003B424(AudioManager* pManager) {
     i = 0;
     voice = -1;
     aliveBits = 0;
-    pSeqData = (u8*)pManager->pSeqHeader;
-    pScriptOffset = (u16*)(pSeqData + 0x22);
+    pSeq = (SoundSeqHeader*)pManager->pSeqHeader;
+    pScriptOffset = (u16*)((u8*)pSeq + 0x22);
     pWds = SoundFindWdsEntry(pManager->sndId);
     if (pWds == NULL) {
         pWds = g_SoundWdsLinkedList;
@@ -2670,28 +2668,25 @@ void func_8003B424(AudioManager* pManager) {
 
     do {
         if (*pScriptOffset != 0) {
-            mute = pManager->muteFlags;
             bit = 1 << i;
             aliveBits |= bit;
-            do {
-                pElement->active_flag = (bit & mute) ? 0x421 : 0x401;
-                if (pManager->flags & 4) {
-                    pElement->active_flag |= 4;
-                }
-
-                pElement->status_flags = 0x170;
-                pElement->rampFlags = 0;
-            } while (0);
-            soundId = *(u16*)(pSeqData + 0x10);
+            if (pManager->muteFlags & bit) {
+                pElement->active_flag = 0x421;
+            } else {
+                pElement->active_flag = 0x401;
+            }
+            if (pManager->flags & 4) {
+                pElement->active_flag |= 4;
+            }
+            pElement->status_flags = 0x170;
+            pElement->soundId = pSeq->unk10;
             pElement->requestFlags = 0x10;
             pElement->elementIndex = i;
-            pElement->soundId = soundId;
-            scriptOffset = *pScriptOffset;
+            ip = (u32)pSeq + *pScriptOffset;
+            pElement->rampFlags = 0;
             pElement->octave = 0x3C;
             pElement->gateRatio = 0xF;
             pElement->loopIndex = 0xFFFF;
-            pElement->volume = 0x6000;
-            pElement->elementVolume = 0x7F000000;
             pElement->savedScriptIP = NULL;
             pElement->unk_0x1C = 0;
             pElement->loopCount = 0;
@@ -2700,6 +2695,8 @@ void func_8003B424(AudioManager* pManager) {
             pElement->durationBias = 0;
             pElement->detune = 0;
             pElement->currentNote = 0;
+            pElement->volume = 0x6000;
+            pElement->elementVolume = 0x7F000000;
             pElement->pan = 0x4000;
             pElement->slideFrames = 0;
             pElement->noteOffset = 0;
@@ -2708,7 +2705,6 @@ void func_8003B424(AudioManager* pManager) {
             pElement->voice_data.unkC = 0;
             pElement->voice_data.unkE = 0;
             pElement->activeEnvelopeMask = 0;
-            ip = (u32)&pSeqData[scriptOffset];
             pElement->scriptStartIP = ip;
             pElement->pScriptIP = ip;
 
@@ -2716,7 +2712,7 @@ void func_8003B424(AudioManager* pManager) {
                 pElement->envelopes[j].flags = 0;
             }
 
-            pElement->sndId = (u8)pManager->sndId;
+            pElement->sndId = pManager->sndId;
             pElement->pWds = (u32)pWds;
             if (pWds != NULL) {
                 SoundApplyToneToElement(0, pElement);
