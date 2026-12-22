@@ -150,12 +150,16 @@ extern u8 g_BattleGaugeFill1;
 // The gauge state of one battle side: where the bar sits (10.6 fixed point), how
 // far it is filled and how faded it is.
 typedef struct {
-    /* 0x000 */ u8 pad000[0xB6];
+    /* 0x000 */ u8 unk000[0xB6];
     /* 0x0B6 */ u16 gaugePoints;
-    /* 0x0B8 */ u8 pad0B8[0x9];
+    /* 0x0B8 */ s16 prevGaugeValue;
+    /* 0x0BA */ s16 gaugeLevel;
+    /* 0x0BC */ s16 gaugeMax;
+    /* 0x0BE */ s16 breakThresholdOffset;
+    /* 0x0C0 */ u8 gaugeWidth;
     /* 0x0C1 */ u8 prevGaugeWidth;
     /* 0x0C2 */ u8 flashTimer;
-    /* 0x0C3 */ u8 pad0C3[0x2F];
+    /* 0x0C3 */ u8 unk0C3[0x2F];
     /* 0x0F2 */ s16 downCount;
 } BattlingGaugeState; // Size: 0xF4
 
@@ -362,9 +366,9 @@ void BattleInitSpanBuffers(void) {
    resource, each naming a TIM. Only the slots this unit loads are named. */
 typedef struct {
     /* 0x00 */ s32 pointerCount;
-    /* 0x04 */ u_long *pad04[0xD];
+    /* 0x04 */ u_long *unk04[0xD];
     /* 0x38 */ u_long *pQuadTim;
-    /* 0x3C */ u_long *pad3C[3];
+    /* 0x3C */ u_long *unk3C[3];
     /* 0x48 */ u_long *pSpanTim[4];
     /* 0x58 */ u_long *pHudTim[6];
     /* 0x70 */ u_long *pTim[9];
@@ -812,7 +816,8 @@ typedef struct {
     /* 0x0:5  */ u32 player2Vibration : 1;
     /* 0x0:6  */ u32 matchCount : 7;
     /* 0x0:13 */ u32 difficultyLevel : 3;
-    /* 0x0:16 */ u32 pad16 : 16;
+    /* 0x0:16 */ u32 appendExtraEntry : 1; // BATTLE_OPTION_EXTRA_ENTRY
+    /* 0x0:17 */ u32 unk17 : 15;
 } BattleOptionBits; // Size: 0x4
 
 extern u32 g_BattleOptionFlags;

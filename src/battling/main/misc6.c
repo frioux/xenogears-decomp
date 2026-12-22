@@ -72,9 +72,9 @@ extern u16 g_BattleTextClut;
 
 // The battle's TIM archive header, as far as the text loader reads it.
 typedef struct {
-    /* 0x00 */ u8 pad0[0x3C];
+    /* 0x00 */ u8 unk0[0x3C];
     /* 0x3C */ u_long* fontTim;
-    /* 0x40 */ u8 pad40[0x24];
+    /* 0x40 */ u8 unk40[0x24];
     /* 0x64 */ u_long* timedSpriteTim;
 } BattleTextArchive;
 
@@ -88,14 +88,15 @@ extern BattleDrawRecord g_BattleTextSpriteRecords[];
 
 // 0x20-byte entry of the g_BattleFighterActionRows table; BattleBuildFighterList reads only the s16 at 0x4.
 typedef struct {
-    /* 0x00 */ u8 pad0[4];
+    /* 0x00 */ s16 scale;
+    /* 0x02 */ u8 pad2[2];
     /* 0x04 */ s16 requiredProgress; // entry is queued once g_GameState.fieldScriptMemory[0] reaches it
-    /* 0x06 */ u8 pad6[0x1A];
+    /* 0x06 */ u8 unk6[0x1A];
 } BattleFilterEntry; // Size: 0x20
 
 // 0xC-byte record of one fighter; BattleBuildFighterList queues their addresses into g_BattleEntries.
 typedef struct {
-    /* 0x00 */ u8 pad0[0xC];
+    /* 0x00 */ u8 unk0[0xC];
 } BattleFighterRecord; // Size: 0xC
 
 extern BattleFilterEntry* g_BattleFighterActionRows;

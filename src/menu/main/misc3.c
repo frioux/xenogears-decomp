@@ -1096,7 +1096,7 @@ typedef struct {
     /* 0x19 */ u8 unk19[3];
     /* 0x1C */ u8 characterIds[3];
     /* 0x1F */ u8 unk1F;
-    /* 0x20 */ u8 pad20[3];
+    /* 0x20 */ u8 unk20[3];
     /* 0x23 */ u8 index; // The chunk index this save is stored at on the card, as in MenuCardSaveChunk.index
 } MenuSaveSlotHeader; // Size: 0x24
 

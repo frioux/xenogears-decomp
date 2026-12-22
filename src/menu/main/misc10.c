@@ -98,9 +98,14 @@ int MenuRunEquipMenu(u8 partySlot, u8 playOpenAnimation) {
 // One equipment slot record of pDressingRoom->pCharacterSlots[], as far as this
 // unit reaches (misc9 walks the same records at a 0x28 stride).
 typedef struct {
-    /* 0x00 */ u8 pad0[0x11];
+    /* 0x00 */ u16 flags;
+    /* 0x02 */ u8 unk2[0xF];
     /* 0x11 */ u8 hpPerEther; // multiplies the wearer's ether into the hp the slot restores
-    /* 0x12 */ u8 pad12[0x16];
+    /* 0x12 */ u8 unk12;
+    /* 0x13 */ u8 mpCost;
+    /* 0x14 */ u8 unk14[0x10];
+    /* 0x24 */ u16 fuelCost;
+    /* 0x26 */ u8 unk26[0x2];
 } MenuEquipmentSlot; // Size: 0x28
 
 void MenuInitializeCommandPanel(void) {

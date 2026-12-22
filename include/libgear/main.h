@@ -250,9 +250,9 @@ typedef struct {
 
 // Entry of a per-model pointer list (Model::unk14 / Model::unk18)
 typedef struct {
-    /* 0x0  */ u8 pad0[0x2];
+    /* 0x0  */ u8 unk0[0x2];
     /* 0x2  */ u16 frameCount; // frames the script runs before it restarts
-    /* 0x4  */ u8 pad4[0xC];
+    /* 0x4  */ u8 unk4[0xC];
     /* 0x10 */ s16 moveDistance; // distance the animation covers per frame at scale 4096; LibGearRunModelScript multiplies it into Model::moveDistance
     /* 0x12 */ u16 numCommands; // commands the script holds
     /* 0x14 */ u32 dataOffset; // offset from the start of this entry
@@ -354,18 +354,18 @@ typedef struct {
 // Keyframe block consumed by the joint update loops: a 0x18 byte header
 // followed by per-frame (rotation, translation) s16 triples.
 typedef struct {
-    /* 0x0  */ u16 pad0;
+    /* 0x0  */ u16 unk0;
     /* 0x2  */ u16 endFrame; // frame the keyframes run to
     /* 0x4  */ u16 flags; // bit 0 skips the rotation channel, bit 1 the translation channel
     /* 0x6  */ u16 type; // 0: the keyframes below are interpolated; otherwise they are applied as they are
-    /* 0x8  */ u16 pad8;
-    /* 0xA  */ u16 padA;
+    /* 0x8  */ u16 unk8;
+    /* 0xA  */ u16 unkA;
     /* 0xC  */ u16 numRotFrames; // rotation keyframes that follow the header
     /* 0xE  */ u16 numTransFrames; // translation keyframes that follow them
     /* 0x10 */ u16 moveDistance; // the same 16 bits as LibGearAnimation::moveDistance: the animation's per-frame distance
-    /* 0x12 */ u16 pad12;
-    /* 0x14 */ u16 pad14;
-    /* 0x16 */ u16 pad16;
+    /* 0x12 */ u16 unk12;
+    /* 0x14 */ u16 unk14;
+    /* 0x16 */ u16 unk16;
     /* 0x18 */ s16 keyframes[0];
 } KeyframeBlock; // Size: 0x18
 

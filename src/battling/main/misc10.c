@@ -215,7 +215,7 @@ STATIC_ASSERT_SIZEOF(BattleEffectSlot, 0x44);
 // the record's own +0x4 leads to the part data, and the part data's +0x30 is the
 // list of part nodes a created draw object joins.
 typedef struct {
-    /* 0x00 */ u8 pad00[0x30];
+    /* 0x00 */ u8 unk00[0x30];
     /* 0x30 */ void* pPartList;
 } Misc10PartData; // Size: 0x34
 
@@ -305,7 +305,7 @@ typedef struct {
     /* 0x0D0 */ u32 flags;
     /* 0x0D4 */ u32 stateFlags; // masked and tested by the movement code (src/battling/main/misc2.c)
     /* 0x0D8 */ u8* pTarget;
-    /* 0x0DC */ u8 pad0DC[0x1A8];
+    /* 0x0DC */ u8 unk0DC[0x1A8];
     /* 0x284 */ Misc10DisplayWork* pDisplayWork;
     /* 0x288 */ u8 pad288[0x3BC];
     /* 0x644 */ s32 gaugePercent;
@@ -328,7 +328,7 @@ typedef struct {
     // 0x914..0x15D0 hold the action timers, the four bound/mid points, the part
     // animation state, the message queue and the 0xC00 state record misc2's
     // BattleActor names; this unit's own code stops at 0x912.
-    /* 0x913 */ u8 pad913[0xCC1];
+    /* 0x913 */ u8 unk913[0xCC1];
     /* 0x15D4 */ u8 effectColorR;
     /* 0x15D5 */ u8 effectColorG;
     /* 0x15D6 */ u8 effectColorB;
@@ -350,7 +350,7 @@ typedef struct {
 STATIC_ASSERT_SIZEOF(Misc10Actor, 0x1604);
 
 typedef struct {
-    /* 0x00 */ u8 pad00[0x44];
+    /* 0x00 */ u8 unk00[0x44];
     /* 0x44 */ s16 rotX;
     /* 0x46 */ s16 rotY;
     /* 0x48 */ s16 rotZ;
@@ -363,7 +363,7 @@ typedef struct {
 } Misc10Resource; // Size: 0x8
 
 typedef struct {
-    /* 0x00 */ u8 pad00[0x310];
+    /* 0x00 */ u8 unk00[0x310];
 } Misc10Prim; // Size: 0x310
 
 typedef struct {
@@ -400,7 +400,10 @@ typedef struct {
 // two of the ones it leaves unnamed.
 typedef struct {
     /* 0x00 */ s32 pointerCount;
-    /* 0x04 */ u_long* pad04[0x15];
+    /* 0x04 */ u_long* unk04[0xD];
+    /* 0x38 */ u_long* pQuadTim;
+    /* 0x3C */ u_long* unk3C[3];
+    /* 0x48 */ u_long* pSpanTim[4];
     /* 0x58 */ u_long* pHudTim[6];
 } Misc10TextureArchive; // Size: 0x70, the head of misc11's 0x94-byte archive
 

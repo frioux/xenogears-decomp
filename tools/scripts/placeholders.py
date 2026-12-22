@@ -17,13 +17,26 @@ Kinds, per binary:
   locals        matched functions with a decompiler-default name among their parameters and
                 locals: temp_v0, var_s0, phi_x, new_var, sp10, arg0, a0-a3, v0, v1
 and per directory of declarations (include/<dir>, and src/<bin> for types private to a .c):
-  unk_fields    struct and union members called unk<offset> or field_<offset>
+  unk_fields    struct and union members called unk<offset> or field_<offset> that some code
+                accesses: a name is owed
+  unk_unused    such members that nothing accesses: unexplored bytes, not names that can be
+                given from the C as it stands
   unk_types     types with Unk and a number in their name
+
+Which declaration an access reaches is decided by clang (required, on PATH; only its syntax
+checker runs): every src/**/*.c is parsed with -DNON_MATCHING, so parked bodies count as
+access, and a member is accessed when its own declaration is marked referenced in clang's
+AST. Offsets are not compared, so a member counts as unaccessed although the same bytes are
+reached through another view of the object, pointer arithmetic, a whole-struct copy, an
+initialiser or asm still behind INCLUDE_ASM. A statement clang rejects can lose its accesses.
 """
 import argparse
 import collections
+import concurrent.futures
 import os
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -34,7 +47,7 @@ import probes  # noqa: E402
 from rename_sym import MAIN, Tree  # noqa: E402
 
 OUT = ROOT / "reports" / "placeholders.tsv"
-KINDS = ["func_matched", "func_stub", "data", "main_data", "locals", "unk_fields", "unk_types"]
+KINDS = ["func_matched", "func_stub", "data", "main_data", "locals", "unk_fields", "unk_unused", "unk_types"]
 
 FUNCTION = re.compile(r"(?m)^(?:[A-Za-z_][\w \t*]*?)?\b(func_[0-9A-F]{8})" + park.PARAMS)
 STUB = re.compile(r"INCLUDE_ASM\([^)]*,\s*(func_[0-9A-F]{8})\s*\)")
@@ -61,6 +74,52 @@ def fields(toks):
     return found
 
 
+# a location in clang's AST dump: a file or "line" only when it differs from the last one printed
+LOCATION = re.compile(r"(?<=[<, ])(line|col|[^\s<>,:]+\.[ch]):(\d+)")
+FIELD_DECL = re.compile(r"-FieldDecl 0x\w+ .*?> \S+ (?:implicit )?referenced (\w+) ")
+
+
+def referenced_fields(path):
+    """{(file, line, name)} of the members that the translation unit `path` accesses."""
+    dump = subprocess.run(
+        ["clang", "-target", "mipsel-linux-gnu", "-fsyntax-only", "-w", "-nostdinc", "-ferror-limit=0",
+         "-fno-color-diagnostics", "-Iinclude", "-Iinclude/psyq", "-D_LANGUAGE_C", "-DNON_MATCHING",
+         "-Xclang", "-ast-dump", os.path.relpath(path, ROOT)],
+        cwd=ROOT, capture_output=True, text=True, errors="replace").stdout
+    if "TranslationUnitDecl" not in dump:
+        sys.exit("placeholders: clang could not parse %s" % path)
+    found, where, line = set(), "", 0
+    for row in dump.splitlines():
+        for at, number in LOCATION.findall(row.split("'", 1)[0]):
+            if at == "line":
+                line = int(number)
+            elif at != "col":
+                where, line = os.path.normpath(at), int(number)
+        m = FIELD_DECL.search(row)
+        if m:
+            found.add((where, line, m.group(1)))
+    return found
+
+
+def accessed_fields(paths):
+    if not shutil.which("clang"):
+        sys.exit("placeholders: clang is needed to tell which struct members are accessed")
+    with concurrent.futures.ProcessPoolExecutor() as pool:
+        return set().union(*pool.map(referenced_fields, paths))
+
+
+def declared_fields(raw):
+    """[(line, name)] of the placeholder members declared in the live code of a file."""
+    # blank what probes.clean drops, keeping every newline so that lines still match clang's
+    blank = lambda m: re.sub(r"[^\n]", " ", m.group(0))
+    text = probes.LEXEME.sub(blank, raw)
+    text = re.sub(r"(?ms)^[ \t]*#[ \t]*ifndef NON_MATCHING\b.*?^[ \t]*#[ \t]*endif\b", blank, text)
+    text = re.sub(r"(?m)^[ \t]*#(?:.*\\\n)*.*$", blank, text)
+    matches = list(probes.TOKEN.finditer(text))
+    return [(text.count("\n", 0, matches[i].start()) + 1, name)
+            for i, name in fields([m.group(0) for m in matches])]
+
+
 def has_default_local(params, body):
     toks = params + [";"] + body
     return any(LOCAL.fullmatch(t) and toks[i - 1] not in (".", "->") for i, t in enumerate(toks))
@@ -70,7 +129,9 @@ def scan():
     """[(binary or directory, kind, count, detail)], sorted."""
     tree = Tree()
     counts, data, main_data = {}, collections.defaultdict(set), collections.defaultdict(set)
-    unk_fields, unk_types = collections.Counter(), collections.defaultdict(set)
+    unk_fields, unk_unused = collections.Counter(), collections.Counter()
+    unk_types = collections.defaultdict(set)
+    accessed = accessed_fields(sorted({p for b in tree.bins for p in tree.src[b] if p.suffix == ".c"}))
     for b in tree.bins:
         matched, stubs = set(), set()
         counts[b, "locals"] = 0
@@ -95,10 +156,11 @@ def scan():
     declarations = [(os.path.relpath(p.parent, ROOT), p) for p in tree.headers]
     declarations += [("src/" + b, p) for b in tree.bins for p in tree.src[b]]
     for where, path in declarations:
-        text = probes.clean(path.read_text(errors="replace"))
-        toks = probes.TOKEN.findall(probes.DIRECTIVE.sub("", text))
-        unk_fields[where] += len(fields(toks))
-        unk_types[where] |= set(UNK_TYPE.findall(text))
+        raw = path.read_text(errors="replace")
+        rel = os.path.relpath(path, ROOT)
+        for line, name in declared_fields(raw):
+            (unk_fields if (rel, line, name) in accessed else unk_unused)[where] += 1
+        unk_types[where] |= set(UNK_TYPE.findall(probes.clean(raw)))
 
     for b in tree.bins:
         counts[b, "data"] = len(data[b])
@@ -106,6 +168,7 @@ def scan():
     rows.append((MAIN, "main_data", len(set().union(*main_data.values())),
                  ", ".join("%s %d" % (b, len(main_data[b])) for b in sorted(main_data))))
     rows += [(where, "unk_fields", n, "") for where, n in unk_fields.items()]
+    rows += [(where, "unk_unused", n, "") for where, n in unk_unused.items()]
     rows += [(where, "unk_types", len(names), " ".join(sorted(names))) for where, names in unk_types.items()]
     return sorted((r for r in rows if r[2]), key=lambda r: (r[0], KINDS.index(r[1])))
 
@@ -114,10 +177,11 @@ def summary(rows):
     total = collections.Counter()
     for _, kind, n, _ in rows:
         total[kind] += int(n)
-    return ("names: func_ %d matched + %d stub, D_ %d overlay + %d main, %d unk fields, %d Unk types, "
+    return ("names: func_ %d matched + %d stub, D_ %d overlay + %d main, %d unk fields (+%d never accessed), "
+            "%d Unk types, "
             "%d functions with default locals" % (
                 total["func_matched"], total["func_stub"], total["data"], total["main_data"],
-                total["unk_fields"], total["unk_types"], total["locals"]))
+                total["unk_fields"], total["unk_unused"], total["unk_types"], total["locals"]))
 
 
 def load():

@@ -17,7 +17,7 @@ extern u_short g_FieldDistortionStripPositions[30];
 
 typedef struct {
     /* 0x0 */ u_long tag;
-    /* 0x4 */ u_char pad4[0xBC];
+    /* 0x4 */ u_char unk4[0xBC];
 } DistortionDrawMode; // Size: 0xC0
 
 // Each context's element is g_FieldDrawModes[context][3], declared with the array's stride.

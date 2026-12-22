@@ -93,7 +93,9 @@ typedef struct {
 
 // The record the actor's four action probabilities are copied from.
 typedef struct {
-    /* 0x0 */ u8 pad0[0x6];
+    /* 0x0 */ s16 scale;
+    /* 0x2 */ u8 pad2[0x2];
+    /* 0x4 */ s16 requiredProgress;
     /* 0x6 */ u8 actionChances[0x4];
     /* 0xA */ u8 actionEnabled[BATTLE_ACTION_SLOT_COUNT];
 } BattleActionData; // Size: 0x18
@@ -116,7 +118,7 @@ typedef struct {
 // keeps at +0x64C, whose nearest active one BattleActorUpdateEffectSlots records at +0x8F8. Only
 // the mode byte is read here; misc2/misc10 declare the same slot.
 typedef struct {
-    /* 0x00 */ u8 pad0[0x33];
+    /* 0x00 */ u8 unk0[0x33];
     /* 0x33 */ u8 mode;
 } BattleEffectSlot; // Size: 0x34
 
@@ -125,13 +127,13 @@ typedef struct {
 // 0x1668 is the last one, so 0x166A is a lower bound on the real size.
 typedef struct BattleActor {
     /* 0x000 */ Vec4 position;
-    /* 0x010 */ u8 pad10[0x38];
+    /* 0x010 */ u8 unk10[0x38];
     /* 0x048 */ u32 distance;
-    /* 0x04C */ u8 pad4C[0xC];
+    /* 0x04C */ u8 unk4C[0xC];
     /* 0x058 */ s32 angle;
-    /* 0x05C */ u8 pad5C[0x24];
+    /* 0x05C */ u8 unk5C[0x24];
     /* 0x080 */ BattleActionSlot* pActionSlots;
-    /* 0x084 */ u8 pad84[0x30];
+    /* 0x084 */ u8 unk84[0x30];
     /* 0x0B4 */ s16 gaugeValue;
     /* 0x0B6 */ s16 gaugePoints;
     // The gauge as it stood before this frame's update and the level its points
@@ -169,19 +171,19 @@ typedef struct BattleActor {
     // and 6 (misc2).
     /* 0x0D4 */ u32 stateFlags;
     /* 0x0D8 */ struct BattleActor* pTarget;
-    /* 0x0DC */ u8 padDC[0x818];
+    /* 0x0DC */ u8 unkDC[0x818];
     // The distance from the actor to the nearest active effect slot and that slot,
     // recorded every frame by BattleActorUpdateEffectSlots (0x10000 when none is active); the
     // state handlers here read the target's distance to tell whether it stands in
     // an effect.
     /* 0x8F4 */ u32 nearestEffectDistance;
     /* 0x8F8 */ BattleEffectSlot* pNearestEffect;
-    /* 0x8FC */ u8 pad8FC[0x15];
+    /* 0x8FC */ u8 unk8FC[0x15];
     /* 0x911 */ u8 actionCount;
-    /* 0x912 */ u8 pad912[0xCEA];
+    /* 0x912 */ u8 unk912[0xCEA];
     /* 0x15FC */ BattleWork* pWork;
     /* 0x1600 */ BattleActionData* pActionData;
-    /* 0x1604 */ u8 pad1604[0x50];
+    /* 0x1604 */ u8 unk1604[0x50];
     // The gauge levels this actor accumulated in each of the two categories; misc2's
     // BattleSetResultCode compares them with fractions of gaugeMax.
     /* 0x1654 */ s32 gaugeLevelsMode1;

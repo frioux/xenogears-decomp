@@ -237,7 +237,7 @@ typedef struct {
 // whole word (`(x & ~m) | (y & m)`) does not compile to the same code. A field here may
 // be several original fields: split it when a function needs the finer one.
 typedef struct {
-    u8 pad0[0x3C];
+    u8 unk0[0x3C];
     u32 type : 2;
     u32 hidden : 1;
     u32 flipX : 1;
@@ -257,7 +257,7 @@ typedef struct {
     u32 unk40_17 : 1;
     u32 unk40_18 : 1;
     u32 unk40_19 : 13;
-    u8 pad44[0x64];
+    u8 unk44[0x64];
     u32 unkA8_0 : 1;
     u32 unkA8_1 : 10;
     u32 unkA8_11 : 6;
@@ -457,12 +457,12 @@ typedef struct {
 // Model space bounding box the actor's model data keeps a pointer to; the same
 // block holds the model's render command list below offset 0x20
 typedef struct {
-    /* 0x00 */ undefined8 pad0[0x6];
+    /* 0x00 */ undefined8 unk0[0x6];
     /* 0x06 */ u16 numCommands;
     /* 0x08 */ SVECTOR* pVertices;
     /* 0x0C */ u32 pNormals;
     /* 0x10 */ u32* pCommands; // each word is (primitiveCount << 16 | opcode), then 2 words per primitive
-    /* 0x14 */ undefined8 pad14[0xC];
+    /* 0x14 */ undefined8 unk14[0xC];
     /* 0x20 */ SVECTOR min;
     /* 0x28 */ SVECTOR max;
 } FieldActorModelBounds; // Size: 0x30

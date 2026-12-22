@@ -26,15 +26,16 @@ typedef struct {
     // MenuApplyGearWeapons. Nothing names those bytes, so neither end can be named.
     /* 0x28 */ u32 unk28;
     /* 0x2C */ u32 hp;
-    // pad30, pad36 and pad3B are written by neither copy direction.
-    /* 0x30 */ u32 pad30;
+    // unk30, unk36 and unk3B are written by neither copy direction; GameGear keeps maxHp
+    // after hp and maxFuel after fuel, but nothing shows the save record does.
+    /* 0x30 */ u32 unk30;
     /* 0x34 */ u16 fuel;
-    /* 0x36 */ u16 pad36;
+    /* 0x36 */ u16 unk36;
     // GameGear.defensePenaltyPercent.
     /* 0x38 */ u8 defensePenaltyPercent;
     /* 0x39 */ u8 attackPower;
     /* 0x3A */ u8 baseWeightClass;
-    /* 0x3B */ u8 pad3B;
+    /* 0x3B */ u8 unk3B;
 } MenuSaveGear; // Size: 0x3C
 
 typedef struct {
@@ -74,9 +75,9 @@ typedef struct {
     // beside the level (MenuDrawSlotResourceSprites, MenuSetCharacterLevelDigits).
     /* 0x0019 */ u8 unk19[MAX_PARTY_MEMBERS];
     /* 0x001C */ u8 characterIds[MAX_PARTY_MEMBERS];
-    // The slot builder clears unk1F; pad20 is read and written by nothing.
+    // The slot builder clears unk1F; unk20 is read and written by nothing.
     /* 0x001F */ u8 unk1F;
-    /* 0x0020 */ u8 pad20[3];
+    /* 0x0020 */ u8 unk20[3];
     /* 0x0023 */ u8 index; // card chunk index, as in MenuCardSaveChunk.index
     /* 0x0024 */ MenuSaveNamesA namesA;
     /* 0x0100 */ MenuSaveNamesB namesB;

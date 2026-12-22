@@ -48,7 +48,7 @@ typedef struct {
 
 // ActorData's words at 0x130/0x134 as the bitfields the sprite setup reads
 typedef struct {
-    u8 pad0[0x130];
+    u8 unk0[0x130];
     u32 clutSource0 : 9;
     u32 clutRow1 : 10;
     u32 clutSource1 : 9;

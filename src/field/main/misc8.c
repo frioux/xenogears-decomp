@@ -630,7 +630,7 @@ void LibGearSetModelAnimation(u16, u16, s32);
 // This unit reads the 0x12C word whole; the ActorData bitfields there make gcc
 // narrow the load to a byte.
 typedef struct {
-    /* 0x0   */ u8 pad0[0x12C];
+    /* 0x0   */ u8 unk0[0x12C];
     /* 0x12C */ u_int flags12C;
 } ActorFlags12CView; // Size: 0x130
 
@@ -667,13 +667,13 @@ void FieldSetActorAnimation(int pSprite, int animationId, FieldActor* pFieldActo
 // Rectangular trigger zone given as a centre and per-axis half-extents, unlike
 // the quad-corner FieldTriggerZone.
 typedef struct {
-    /* 0x0  */ u8 pad0[0x18];
+    /* 0x0  */ u8 unk0[0x18];
     /* 0x18 */ u_short halfExtentX;
-    /* 0x1A */ u16 pad1A;
+    /* 0x1A */ u16 height;
     /* 0x1C */ u_short halfExtentZ;
-    /* 0x1E */ u8 pad1E[0x4];
+    /* 0x1E */ u8 unk1E[0x4];
     /* 0x22 */ s16 centerX;
-    /* 0x24 */ u8 pad24[0x6];
+    /* 0x24 */ u8 unk24[0x6];
     /* 0x2A */ s16 centerZ;
 } FieldExtentZone; // Size: 0x2C
 
@@ -765,9 +765,9 @@ extern s16 g_FieldMaterialSpeeds[];
 
 // SpriteData as far as its step.y and gravity.
 typedef struct {
-    /* 0x00 */ u8 pad0[0x10];
+    /* 0x00 */ u8 unk0[0x10];
     /* 0x10 */ s32 stepY;
-    /* 0x14 */ u8 pad14[0x8];
+    /* 0x14 */ u8 unk14[0x8];
     /* 0x1C */ s32 gravity;
 } SpritePhysicsView; // Size: 0x20
 
