@@ -2270,10 +2270,10 @@ extern s32 g_FieldSceneReloadFlags;
 extern s32 g_FieldP2RenderToggle;
 extern s32 g_GfxOTDepthShift;
 
-// This function alone still needs the actor array pointer volatile: the unit is built -G0, and
-// there cc1 keeps the plain member's address in a register across the loop, which retail does
-// not. Under -G8 (the other field units' setting) the plain g_FieldActors gives retail's code.
-extern FieldActor* volatile g_FieldActorsVolatile __asm__("g_FieldActors");
+// The actor array pointer viewed as a lone global rather than as the FieldActorTable member:
+// through the member cc1 keeps the table's address in a register across the loop, which
+// retail does not do here.
+extern FieldActor* g_FieldActorArray __asm__("g_FieldActors");
 
 // Draws every field actor's sprite, or places its gear model.
 void func_80075B44(u_long* pOt, s32 renderContextIndex) {
@@ -2316,7 +2316,7 @@ void func_80075B44(u_long* pOt, s32 renderContextIndex) {
 
     gearIndex = 0;
     for (i = 0; i < g_FieldActiveActorCount; i++) {
-        pActor = (FieldActor*)(i * sizeof(FieldActor) + (mem_addr)g_FieldActorsVolatile);
+        pActor = (FieldActor*)(i * sizeof(FieldActor) + (mem_addr)g_FieldActorArray);
         status = pActor->status;
         if (!(status & 0x40)) {
             continue;
@@ -2327,17 +2327,17 @@ void func_80075B44(u_long* pOt, s32 renderContextIndex) {
         pActor->childMatrix = pActor->transformMatrix;
         if (!(flags & 0x2000)) {
             gte_SetRotMatrixRows_gpr(&g_Scene.worldToScreenMatrix);
-            gte_ldclmv(&g_FieldActorsVolatile[i].transformMatrix.m[0][0]);
+            gte_ldclmv(&g_FieldActorArray[i].transformMatrix.m[0][0]);
             gte_mvmva(1, 0, 3, 3, 0);
             gte_stclmv(&screenMatrix.m[0][0]);
-            gte_ldclmv(&g_FieldActorsVolatile[i].transformMatrix.m[0][1]);
+            gte_ldclmv(&g_FieldActorArray[i].transformMatrix.m[0][1]);
             gte_mvmva(1, 0, 3, 3, 0);
             gte_stclmv(&screenMatrix.m[0][1]);
-            gte_ldclmv(&g_FieldActorsVolatile[i].transformMatrix.m[0][2]);
+            gte_ldclmv(&g_FieldActorArray[i].transformMatrix.m[0][2]);
             gte_mvmva(1, 0, 3, 3, 0);
             gte_stclmv(&screenMatrix.m[0][2]);
             gte_SetTransMatrix_gpr(&g_Scene.worldToScreenMatrix);
-            gte_ldlv0(&g_FieldActorsVolatile[i].transformMatrix.t[0]);
+            gte_ldlv0(&g_FieldActorArray[i].transformMatrix.t[0]);
             gte_mvmva(1, 0, 0, 0, 0);
             gte_stlvnl(&screenMatrix.t[0]);
             gte_SetRotMatrixRows_gpr(&screenMatrix);
@@ -2377,7 +2377,7 @@ void func_80075B44(u_long* pOt, s32 renderContextIndex) {
             }
             pSprite->pBase->transformMatrix = cameraMatrix;
             ScaleMatrix(&pSprite->pBase->transformMatrix, &scale);
-            material = g_FieldActorsVolatile[i].pActorData->curWalkmeshTriMaterial;
+            material = g_FieldActorArray[i].pActorData->curWalkmeshTriMaterial;
             if (material & 0x200000) {
                 dir = (cameraDirection - (((material >> 11) - 2) & 7)) & 7;
                 if (dir != 0) {
@@ -2400,7 +2400,7 @@ void func_80075B44(u_long* pOt, s32 renderContextIndex) {
                 gte_ldrgb(&g_NearColor);
                 gte_dpcs();
                 gte_strgb(&color);
-                SpriteSetColor(g_FieldActorsVolatile[i].pSpriteData, color.r, color.g, color.b);
+                SpriteSetColor(g_FieldActorArray[i].pSpriteData, color.r, color.g, color.b);
             }
             otz >>= g_GfxOTDepthShift;
             if (otz >= 2) {
@@ -2845,9 +2845,6 @@ void FieldLoadTIM(u_long* pTimData) {
 }
 
 
-// volatile: retail reads it twice back to back for the first call
-extern volatile s32 g_PlayerActorIndex;
-
 // The player index as a struct member: a sprite or actor store may then change it, so it is
 // read again after each one
 typedef struct {
@@ -2867,16 +2864,11 @@ void FieldSnapPartyToPlayer(void) {
     SpriteData* pSpriteData;
     FieldActor* pActor;
     int partyId;
-    int actorIndex;
-    int playerIndex;
-    FieldActor* pFieldActors;
-    ActorData* pPlayerData;
 
-    actorIndex = g_PlayerActorIndex;
-    playerIndex = g_PlayerActorIndex;
-    pFieldActors = g_FieldActors;
-    pPlayerData = g_FieldActors[playerIndex].pActorData;
-    func_80084A40(actorIndex, ((s16*)&pPlayerData->position.vy)[1], &pFieldActors[actorIndex], pPlayerData);
+    func_80084A40(g_PlayerActorIndexView.index,
+                  ((s16*)&g_FieldActors[g_PlayerActorIndexView.index].pActorData->position.vy)[1],
+                  &g_FieldActors[g_PlayerActorIndexView.index],
+                  g_FieldActors[g_PlayerActorIndexView.index].pActorData);
 
     for (i = 0; i < g_FieldActiveActorCount; i++) {
         pActor = &g_FieldActors[i];
@@ -2905,7 +2897,7 @@ void FieldSnapPartyToPlayer(void) {
     D_800B2364 = 0;
     g_FieldSpriteUpdateIndex = 0;
     for (i = 0; i < 32; i++) {
-        func_80081C54(g_PlayerActorIndex);
+        func_80081C54(g_PlayerActorIndexView.index);
     }
 }
 

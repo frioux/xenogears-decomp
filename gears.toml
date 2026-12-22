@@ -472,6 +472,9 @@ build_variables = {
 }
 paths = [ "battle/main/misc32.", "battle/main/misc28.", "battle/main/misc30.", "battle/main/misc33.", "battle/main/misc34.", "battle/main/misc26.", "battle/main/misc31.", "battle/main/misc29.", "battle/main/misc29_b.", "battle/main/misc35.", "battle/main/misc27_b.", "battle/main/misc27.", "battle/main/misc25_cdk0." ]
 
+# field/main/misc2 is one -G0 unit: FieldCameraInterpolateAndShake, FieldCameraUpdate and
+# FieldRenderGearFrame lose their match under -G8, and no function in it scores higher
+# under -G8 (screened with the parked bodies live).
 [[build_preset]]
 name = "XenoFieldNoGp"
 build_variables = {
