@@ -1443,12 +1443,12 @@ static inline s32 SlotRecordOffset(s32 slot) {
     return (u8)slot * BATTLE_ACTOR_SLOT_STRIDE;
 }
 
-// PARKED 99.62%, 732 bytes / 183 insns (retail 732 / 183). One ladder branch: retail is
-// `beqz v0,L; move a0,zero; move a0,v1; L:`, ours `bnez v0,L; move a0,v1; move a0,zero`.
-// Every `r = 0; if (target < 3) r = page;` spelling if-converts and comes out short.
-// What closed the rest: the SlotPageOffset inline for the ladder, SlotRecordOffset at the
-// entry compare (retail's 0x28 frame), and a do/while (0) probe on the tail's position
-// stores (retail's $s1 / $s2).
+// PARKED 98.88%, 732 bytes / 183 insns (retail 732 / 183), no probe. Two residuals: retail keeps
+// the record offset in s1 and i in s2 (ours swapped), and the sel ladder is 'beqz v0,L; move
+// a0,zero; move a0,v1' (ours bnez). Lead: a do/while (0) around the two position stores of the
+// party arm gives s1/s2 (99.62), so the offset needs more references / a deeper loop; maybe a store
+// macro. Typed struct fields lose retail's reload of spot before the tag store (cse sees constant
+// offsets as disjoint): the original indexes separate arrays.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80087EDC);
 #else
@@ -1485,10 +1485,8 @@ void func_80087EDC(u8 arg0, u8 arg1) {
     g_BattleSlotRecords[ofs] = rec;
     D_800D301D[(g_BattleSlotRecords[ofs] + sel) << 2] |= BattleSlotBitMask(D_800C3EB5[ofs]);
     if (arg0 < 3) {
-    do {
         *(u16 *)(g_BattleSlotPositions + ofs) = *(u16 *)(g_BattleSlotParamTable + (g_BattleSlotRecords[ofs] * 0x20 + D_800C3EB5[ofs] * 4) + 4);
         *(u16 *)(D_800C3EC0 + ofs) = *(u16 *)(g_BattleSlotParamTable + (g_BattleSlotRecords[ofs] * 0x20 + D_800C3EB5[ofs] * 4) + 6);
-    } while (0);
     } else {
         *(u16 *)(g_BattleSlotPositions + ofs) = *(u16 *)(g_BattleSlotParamTable + (g_BattleSlotRecords[ofs] * 0x20 + D_800C3EB5[ofs] * 4) + 0x10);
         *(u16 *)(D_800C3EC0 + ofs) = *(u16 *)(g_BattleSlotParamTable + (g_BattleSlotRecords[ofs] * 0x20 + D_800C3EB5[ofs] * 4) + 0x12);
