@@ -1057,7 +1057,9 @@ typedef struct {
     u8 unk2C0[0xC];
     u8 keys[10];
     u8 numKeys;
-    u8 unk2D7[5];
+    u8 unk2D7[3];
+    u8 numRecords; // rows of g_BattleCommandRecords filled so far
+    u8 unk2DB;
     u8 step;
     u8 unk2DD[7];
     u8 isRepeat;
@@ -1355,33 +1357,10 @@ void BattleSetupActorSlotDisplay(u8 arg0) {
     g_BattleSoundEnabled = 1;
     g_BattleSlotDisplayInitialized = 0;
 }
-/* 99.96%, 1004 bytes / 251 insns (= retail); `check_bin.sh battle` prints OK, so the
-   linked bytes are identical. The only objdiff row left is the spelling of the
-   g_BattleCommandRecords store: the typed `[idx].param` folds the +0x24 addend into the
-   instruction (`sh $v0,36($at)` off %hi(g_BattleCommandRecords)) where retail relocs
-   g_BattleCommandSlotMasks with displacement 0; both link to the same word, and the
-   `extern u8 g_BattleCommandSlotMasks[]` spelling costs a queue-pointer reload
-   (1016 bytes, 96.89), so the typed one stays.
-   Round 427 closed the three register mirrors with two levers:
-   - the negated offset (`g_BattleCommandQueue - -(slot * 0x40))[0x3C]`) at the two
-     first-block sites and at D_800CCD1C; it is what makes cc1 put the loaded queue in
-     $v0 and the scaled slot in $v1, base first (99.60 -> 99.68 -> 99.76 -> 99.80).
-   - `u16 step;` (not s32) for the `>= 8` arm's step byte; its own variable, so the arm
-     no longer shares a pseudo with the BattleScriptScanForOpcode62 result, and u16 is
-     what makes gcc keep it in $a1 and mask in place (99.80 -> 99.96). Found by the
-     permuter (base=130 best=10).
-   Load-bearing (each measured at 1004 bytes): the u8 parameters; `s32 commandNo;`
-   holding `arg1 & 0xFF`; the five later queue reads as an EMBEDDED ASSIGNMENT
-   `(pQueueRow = g_BattleCommandQueue + slot * 0x40)[0x3C]`; `(u16)BattleMaskHasStatusBit`;
-   `*(u8 *)&g_BattleActionParam`; `BattleSlotBitMask` returning s32;
-   `count = *(volatile u8 *)&g_BattleCommandQueue[0x2DA]`; the two record stores as
-   plain u8 arrays `g_BattleCommandSlotIds[... * 0x48]`.
-   Dead spellings: `*(g_BattleCommandQueue + i + K)`, `(s32)g_BattleCommandQueue[0x2DC] < 8`,
-   the non-volatile step read (1000 bytes), `*arg0`-style base locals, the embedded
-   assignment at D_800CCD1C (97.37), `charId`/`commandNo` locals at the arm (identical),
-   gcc-2.6.0 (99.96 identical) and gcc-2.7.2-cdk (compile-failed). */
+// One step of the actor's command pick: advances the queue's step and records the action.
+// The two volatile reads are probes: retail reloads the step byte for the >= 8 arm and reads
+// numRecords twice, where cc1 reuses one load (251 insns match, 36 lines differ without them).
 s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1) {
-    u8 *pQueueRow;
     u8 slot;
     u8 count;
     s32 commandNo;
@@ -1394,63 +1373,56 @@ s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1) {
     if (g_BattleSlotDisplayInitialized == 0) {
         if (g_BattleSlotFlags[(u8)arg0 * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
             if (g_BattleActorCharIds[(u8)arg0] != 4) {
-                // The negated offset is what makes retail's addu put the queue base first.
-                func_80087EDC((u8)arg0, (g_BattleCommandQueue - -((u8)arg0 * 0x40))[0x3C]);
+                            func_80087EDC((u8)arg0, ((BattleQueueView *)g_BattleCommandQueue)->rows[(u8)arg0].target);
             }
         } else {
-            func_800881B8((u8)arg0, (g_BattleCommandQueue - -((u8)arg0 * 0x40))[0x3C]);
+            func_800881B8((u8)arg0, ((BattleQueueView *)g_BattleCommandQueue)->rows[(u8)arg0].target);
         }
         g_BattleSlotDisplayInitialized = 1;
     }
     BattleClearSlotCurveEntry();
     if (g_BattleSlotFlags[(u8)arg0 * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
-        if (g_BattleCommandQueue[0x2DC] < BATTLE_COMMAND_STEP_MAX) {
+        if (((BattleQueueView *)g_BattleCommandQueue)->step < BATTLE_COMMAND_STEP_MAX) {
             commandNo = arg1 & 0xFF;
-            g_BattleCommandQueue[0x2DC] = g_BattleCommandStepTable[g_BattleCommandQueue[0x2DC]][commandNo];
+            ((BattleQueueView *)g_BattleCommandQueue)->step = g_BattleCommandStepTable[((BattleQueueView *)g_BattleCommandQueue)->step][commandNo];
         } else {
-            rawStep = *(volatile u8 *)&g_BattleCommandQueue[0x2DC];
+            rawStep = *(volatile u8 *)&((BattleQueueView *)g_BattleCommandQueue)->step;
             step = rawStep - BATTLE_COMMAND_STEP_MAX;
             if ((u16)BattleMaskHasStatusBit(
                            *(u16 *)((u8 *)&g_GameState + 0x16C0 + g_BattleActorCharIds[(u8)arg0] * 0x20),
                            step) != 0) {
                 done = 1;
             } else {
-                g_BattleCommandQueue[0x2DC] = BATTLE_COMMAND_STEP_MAX - 1;
+                ((BattleQueueView *)g_BattleCommandQueue)->step = BATTLE_COMMAND_STEP_MAX - 1;
             }
         }
     } else {
-        g_BattleCommandQueue[0x2DC] = g_BattleCommandQueue[0x2DC] + 1;
+        ((BattleQueueView *)g_BattleCommandQueue)->step = ((BattleQueueView *)g_BattleCommandQueue)->step + 1;
     }
     slot = (u8)arg0;
-    // Same negated offset: retail's addu is base-first at this site too.
-    if (D_800CCD1C[(g_BattleCommandQueue - -(slot * 0x40))[0x3C]].flags & BATTLE_COMMAND_ROW_FLAG_QUEUED) {
-        g_BattleCommandCodes[g_BattleCommandQueue[0x2DA] * sizeof(BattleCommandRecord)] = arg0;
-        g_BattleCommandSlotIds[g_BattleCommandQueue[0x2DA] * sizeof(BattleCommandRecord)] = BATTLE_COMMAND_ID_SLOT;
-        g_BattleCommandRecords[g_BattleCommandQueue[0x2DA]].param =
-            BattleSlotBitMask((pQueueRow = g_BattleCommandQueue + slot * 0x40)[0x3C]);
-        g_BattleCommandQueue[0x2DA] = g_BattleCommandQueue[0x2DA] + 1;
+    if (D_800CCD1C[((BattleQueueView *)g_BattleCommandQueue)->rows[slot].target].flags & BATTLE_COMMAND_ROW_FLAG_QUEUED) {
+        g_BattleCommandCodes[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = arg0;
+        g_BattleCommandSlotIds[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = BATTLE_COMMAND_ID_SLOT;
+        g_BattleCommandRecords[((BattleQueueView *)g_BattleCommandQueue)->numRecords].param =
+            BattleSlotBitMask(((BattleQueueView *)g_BattleCommandQueue)->rows[slot].target);
+        ((BattleQueueView *)g_BattleCommandQueue)->numRecords = ((BattleQueueView *)g_BattleCommandQueue)->numRecords + 1;
     }
-    BattleBeginActorAction(slot, (u16)BattleSlotBitMask((pQueueRow = g_BattleCommandQueue + slot * 0x40)[0x3C]),
-                           g_BattleCommandQueue[0x2DC] - 1);
-    count = *(volatile u8 *)&g_BattleCommandQueue[0x2DA];
-    g_BattleCommandCodes[g_BattleCommandQueue[0x2DA] * sizeof(BattleCommandRecord)] = arg0;
-    g_BattleCommandRecords[g_BattleCommandQueue[0x2DA]].slotMask = g_BattleActionSlotMask;
-    g_BattleCommandSlotIds[g_BattleCommandQueue[0x2DA] * sizeof(BattleCommandRecord)] = *(u8 *)&g_BattleActionParam;
-    g_BattleCommandQueue[0x2DA] = g_BattleCommandQueue[0x2DA] + 1;
-    BattleSetSlotRegistersFromActor(slot, (pQueueRow = g_BattleCommandQueue + slot * 0x40)[0x3C]);
-    if ((pQueueRow = g_BattleCommandQueue + slot * 0x40)[0x3C] >= BATTLE_CHAR_SLOT_COUNT) {
-        stepNo = (u8)BattleScriptScanForOpcode62((pQueueRow = g_BattleCommandQueue + slot * 0x40)[0x3C]);
+    BattleBeginActorAction(slot, (u16)BattleSlotBitMask(((BattleQueueView *)g_BattleCommandQueue)->rows[slot].target),
+                           ((BattleQueueView *)g_BattleCommandQueue)->step - 1);
+    count = *(volatile u8 *)&((BattleQueueView *)g_BattleCommandQueue)->numRecords;
+    g_BattleCommandCodes[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = arg0;
+    g_BattleCommandRecords[((BattleQueueView *)g_BattleCommandQueue)->numRecords].slotMask = g_BattleActionSlotMask;
+    g_BattleCommandSlotIds[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = *(u8 *)&g_BattleActionParam;
+    ((BattleQueueView *)g_BattleCommandQueue)->numRecords = ((BattleQueueView *)g_BattleCommandQueue)->numRecords + 1;
+    BattleSetSlotRegistersFromActor(slot, ((BattleQueueView *)g_BattleCommandQueue)->rows[slot].target);
+    if (((BattleQueueView *)g_BattleCommandQueue)->rows[slot].target >= BATTLE_CHAR_SLOT_COUNT) {
+        stepNo = (u8)BattleScriptScanForOpcode62(((BattleQueueView *)g_BattleCommandQueue)->rows[slot].target);
         if (stepNo != 0) {
             done = 1;
         }
     }
     BattleApplySlotCurveAndStep(count);
     return done;
-}
-// The record byte at the head of one character-slot record. The inlined copy is what
-// keeps each of the two compare loads a single use of the table address.
-static inline u8 BattleSlotRecordByte(u8 slot) {
-    return g_BattleSlotRecords[slot * BATTLE_ACTOR_SLOT_STRIDE];
 }
 // Byte offset of one character-slot record. The inlined copy keeps each site's
 // offset in its own RTL tree so the two never share a callee-saved register.
@@ -1555,21 +1527,14 @@ void func_800881B8(s32 arg0, s32 arg1) {
 
 
 void BattleReleaseCharSlot(u8 arg0) {
-    s32 ofs;
     u8 sel;
-    u8 invMask;
 
     sel = (arg0 >= BATTLE_CHAR_SLOT_COUNT) * 8;
     if (g_BattleSlotFlags[arg0 * BATTLE_SLOT_FLAGS_STRIDE] != 0) {
         sel |= 0x10;
     }
-    ofs = arg0 * BATTLE_ACTOR_SLOT_STRIDE;
-    g_BattleCharSlotUsage[(g_BattleSlotRecords[ofs] + sel) << 2]--;
-    /* The do/while keeps gcc from hoisting the mask argument above the store. */
-    do {
-        invMask = BattleSlotBitMaskInverted(D_800C3EB5[ofs]);
-    } while (0);
-    D_800D301D[(g_BattleSlotRecords[ofs] + sel) << 2] &= invMask;
+    g_BattleCharSlots[g_BattleSlotPlaces[arg0].tag + sel].users--;
+    g_BattleCharSlots[g_BattleSlotPlaces[arg0].tag + sel].spots &= BattleSlotBitMaskInverted(g_BattleSlotPlaces[arg0].spot);
 }
 
 /* The body below reproduces retail's TRAMPOLINE, which plain spellings miss: the
@@ -1585,33 +1550,24 @@ void BattleAllocCharSlot(u8 arg0) {
     u8 rec;
     u8 sel;
     s32 i;
-    s32 ofs;
-    s32 stride;
 
-    rec = g_BattleSlotRecords[(u8)arg0 * BATTLE_ACTOR_SLOT_STRIDE];
-    if (g_BattleCharSlotUsage[(rec + 0x10) << 2] == 0) {
+    rec = g_BattleSlotPlaces[arg0].tag;
+    if (g_BattleCharSlots[rec + 0x10].users == 0) {
         sel = rec;
     } else {
         for (i = 0; i < 8; i++) {
-            if (g_BattleCharSlotUsage[(i + 0x10) << 2] == 0) {
+            if (g_BattleCharSlots[i + 0x10].users == 0) {
                 sel = i;
                 break;
             }
         }
     }
-    ofs = (u8)arg0 * BATTLE_ACTOR_SLOT_STRIDE;
-    g_BattleSlotRecords[ofs] = sel;
-    D_800C3EB5[ofs] = 0;
-    D_800D301D[(g_BattleSlotRecords[ofs] + 0x10) << 2] = 1;
-    // retail runs the two usage chains one at a time; the empty loop notes keep
-    // gcc's scheduler from hoisting the next record reload above the previous store
-    do {
-    } while (0);
-    g_BattleCharSlotUsage[(g_BattleSlotRecords[ofs] + 0x10) << 2] = 1;
-    // the param table holds one 8-byte row per character slot
-    stride = 8;
-    *(u16 *)(g_BattleSlotPositions + ofs) = *(u16 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofs] * stride + 0x100);
-    *(u16 *)(D_800C3EC0 + ofs) = *(u16 *)(g_BattleSlotParamTable + g_BattleSlotRecords[ofs] * stride + 0x102);
+    g_BattleSlotPlaces[arg0].tag = sel;
+    g_BattleSlotPlaces[arg0].spot = 0;
+    g_BattleCharSlots[g_BattleSlotPlaces[arg0].tag + 0x10].spots = 1;
+    g_BattleCharSlots[g_BattleSlotPlaces[arg0].tag + 0x10].users = 1;
+    g_BattleSlotPlaces[arg0].x = ((BattleSlotLayout *)g_BattleSlotParamTable)->home[g_BattleSlotPlaces[arg0].tag].x;
+    g_BattleSlotPlaces[arg0].z = ((BattleSlotLayout *)g_BattleSlotParamTable)->home[g_BattleSlotPlaces[arg0].tag].z;
 }
 
 
