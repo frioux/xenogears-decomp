@@ -1,4 +1,5 @@
 #include "common.h"
+#include "psyq/libsn.h"
 #include "field/main.h"
 #include "field/actor.h"
 #include "field/camera.h"
