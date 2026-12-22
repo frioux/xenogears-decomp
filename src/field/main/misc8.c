@@ -149,9 +149,9 @@ void FieldResetActor(int actorIndex) {
     pActor->attachedGearJoint = 0xFFFF;
 
     pActor->flags12C_0x10 = 0;
-    ((ActorFlags130*)&pActor->flags130)->unk13 = 0;
-    ((ActorFlags130*)&pActor->flags130)->unk0 = 0;
-    ((ActorFlags130*)&pActor->flags130)->unk9 = 0;
+    ((ActorFlags130*)&pActor->flags130)->clutSource1 = 0;
+    ((ActorFlags130*)&pActor->flags130)->clutSource0 = 0;
+    ((ActorFlags130*)&pActor->flags130)->clutRow1 = 0;
     pActor->flags12C_0x12 = 0;
 
     for (i = 0; i < ACTOR_MAX_NUM_SCRIPTS; i++) {

@@ -316,11 +316,11 @@ typedef union {
 // Layouts of ActorData::flags130 and ActorData::flags134. The members themselves are plain words
 // because most of the overlay masks and shifts them whole.
 typedef struct {
-    u_int unk0: 9;
-    u_int unk9: 10;
-    u_int unk13: 9;
+    u_int clutSource0: 9;
+    u_int clutRow1: 10;
+    u_int clutSource1: 9;
     u_int modelKind: 2;
-    u_int unk1E: 2;
+    u_int pad1E: 2;
 } ActorFlags130;
 
 typedef struct {
