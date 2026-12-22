@@ -68,9 +68,9 @@ typedef struct WorkListEntry {
     /* 0x10 */ u32 unk10_2: 1;
     /* 0x10 */ u32 unk10_3: 1;
     /* 0x14 */ u32 ownerTaskId: 29; // the taskId of the entry this one was added under
-    /* 0x14 */ u32 unk14_1: 1;
-    /* 0x14 */ u32 unk14_2: 1;
-    /* 0x14 */ u32 unk14_3: 1;
+    /* 0x14 */ u32 clearsParentSprite: 1;
+    /* 0x14 */ u32 keptOnOwnerRemoval: 1;
+    /* 0x14 */ u32 isCounted: 1;
     /* 0x18 */ struct WorkListEntry *pNext;
 } WorkListEntry; // Size: 0x1C
 
@@ -355,7 +355,7 @@ void *BattleFindAnimationTask(SpriteData *pSprite, s32 animId, s32 mode) {
         if (pEntry->pOwner != pOwner) {
             continue;
         }
-        if (pEntry->ownerTaskId != pOwner->taskId || (pEntry->unk14_1 & 1) == 0) {
+        if (pEntry->ownerTaskId != pOwner->taskId || (pEntry->clearsParentSprite & 1) == 0) {
             continue;
         }
         pTaskSprite = (SpriteData *)pEntry->pData;
