@@ -3010,7 +3010,10 @@ void SoundNop4(void) {}
 // command at the read index, or 0 when the queue is idle.
 s32 SoundGetPendingSpuCommandType(u32 flags) {
     if (flags & SOUND_CTL_FLAG_TRANSFER_BUSY) {
-        while (*(volatile u16*)&g_SoundControlFlags & SOUND_CTL_FLAG_TRANSFER_BUSY) {
+        // the transfer callback clears the flag
+    wait:
+        if (g_SoundControlFlags & SOUND_CTL_FLAG_TRANSFER_BUSY) {
+            goto wait;
         }
     }
 
@@ -3233,8 +3236,6 @@ void SoundTickInterpolator(AudioInterpolator* interpolator) {
 }
 
 //----------------------------------------------------------------------------------------------------------------------
-// `pFlags` holds &status_flags (the loop's offset-2 giv, $a0 in retail) and the volatile cast on the
-// rampFlags store keeps reorg from sinking that store into the `bne` delay slot.
 void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElement, u32 elementCount) {
     u16 activeFlags;
     s16 count = elementCount;
@@ -3244,7 +3245,6 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
     s32 restTicks;
     u16 statusFlags;
     u16 elementFlags;
-    u16* pFlags;
 
     if (tickCounter != 0) {
         tickCounter--;
@@ -3258,13 +3258,12 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
     }
 
     do {
-        pFlags = &pElement->status_flags;
         activeFlags = pElement->active_flag;
         if (activeFlags != 0) {
             fermataTimer = *(u32*)&pElement->fermataDuration;
             fermataTicks = fermataTimer & 0xFFFF;
             restTicks = fermataTimer >> 16;
-            statusFlags = *pFlags;
+            statusFlags = pElement->status_flags;
 
             if (fermataTicks != 0) {
                 elementFlags = pElement->rampFlags;
@@ -3303,20 +3302,22 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
                     }
                     statusFlags |= SOUND_STATUS_VOLUME_CHANGE;
                 }
-                *(volatile u16*)(pFlags + 1) = elementFlags;
-                if (--fermataTicks == 1) {
+                pElement->rampFlags = elementFlags;
+                fermataTicks--;
+                restTicks--;
+                if (fermataTicks == 1) {
                     if (activeFlags & 0x1000) {
                         pElement->voice_data.releaseRate = 6;
                         pElement->voice_data.flags |= SOUND_VOICE_FLAG_RELEASE;
                     }
                 }
-                if (--restTicks == 0) {
+                if (restTicks == 0) {
                     pElement->active_flag |= SOUND_CHANNEL_REST_NOTE;
                     statusFlags |= SOUND_STATUS_REST_NOTE;
                 }
                 *(u32*)&pElement->fermataDuration = fermataTicks + (restTicks << 16);
             }
-            *pFlags = statusFlags;
+            pElement->status_flags = statusFlags;
         }
         pElement++;
     } while (--count != 0);
@@ -3686,15 +3687,14 @@ u8* SoundScriptLoopEnd(u8* pScript, AudioManager* pAudioManager, AudioElement* p
 
 u8* SoundScriptLoopExitIfDone(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     AudioLoop* pLoop = &pAudioElements->loops[pAudioElements->loopIndex];
-    u8* pResult = pScript;
 
     if (pLoop->count == 0) {
-        pResult = pLoop->end;
+        pScript = pLoop->end;
         pAudioElements->octave = pLoop->endOctave;
         pAudioElements->loopIndex--;
     }
 
-    return pResult;
+    return pScript;
 }
 
 u8* SoundScriptSendCommandByIdWithLevels(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
@@ -5052,7 +5052,6 @@ void SoundStopVoiceOnChannel(SoundVoiceData* voiceData, u32 channelIndex) {
 }
 
 void SoundStepElementEnvelopes(AudioManager* pAudioManager, AudioElement* pElements, s32 count) {
-    AudioElement* pElement = pElements;
     AudioEnvelope* pEnvelope;
     u16 statusFlags;
     s16 numElements = count;
@@ -5060,14 +5059,14 @@ void SoundStepElementEnvelopes(AudioManager* pAudioManager, AudioElement* pEleme
     s32 i;
 
     do {
-        if (pElement->active_flag != 0) {
-            pElement->panOffset = 0;
-            pElement->volumeOffset = 0;
-            pElement->noteOffset = 0;
-            if (pElement->activeEnvelopeMask != 0) {
+        if (pElements->active_flag != 0) {
+            pElements->panOffset = 0;
+            pElements->volumeOffset = 0;
+            pElements->noteOffset = 0;
+            if (pElements->activeEnvelopeMask != 0) {
                 i = NUM_VOICE_ENVELOPES;
-                pEnvelope = pElement->envelopes;
-                statusFlags = pElement->status_flags;
+                pEnvelope = pElements->envelopes;
+                statusFlags = pElements->status_flags;
                 for (; i != 0; i--) {
                     if ((pEnvelope->flags & SOUND_ENVELOPE_FLAG_ENABLED) != 0) {
                         if (pEnvelope->delayCount != 0) {
@@ -5081,15 +5080,15 @@ void SoundStepElementEnvelopes(AudioManager* pAudioManager, AudioElement* pEleme
                             value >>= 16;
                             switch (pEnvelope->target) {
                             case 0:
-                                pElement->noteOffset += value;
+                                pElements->noteOffset += value;
                                 statusFlags |= SOUND_STATUS_PLAYING_NTOE;
                                 break;
                             case 1:
-                                pElement->volumeOffset += value;
+                                pElements->volumeOffset += value;
                                 statusFlags |= SOUND_STATUS_VOLUME_CHANGE;
                                 break;
                             case 2:
-                                pElement->panOffset += value;
+                                pElements->panOffset += value;
                                 statusFlags |= SOUND_STATUS_VOLUME_CHANGE;
                                 break;
                             }
@@ -5097,10 +5096,10 @@ void SoundStepElementEnvelopes(AudioManager* pAudioManager, AudioElement* pEleme
                     }
                     pEnvelope++;
                 }
-                pElement->status_flags = statusFlags;
+                pElements->status_flags = statusFlags;
             }
         }
-        pElement++;
+        pElements++;
     } while (--numElements != 0);
 }
 
