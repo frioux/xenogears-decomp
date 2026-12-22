@@ -123,6 +123,16 @@ extern u8 g_BattleCurSlotIndex;
 extern BattleWorkBlock *g_BattleCurWorkBlock;
 extern BattleGraphicsWork *g_BattleGraphicsWork;
 extern u8 g_BattlePrimStartIndex[];
+// The word at g_BattlePrimStartIndex read as a struct member: the next free quad of the packet pool.
+typedef struct {
+    s32 index;
+} BattlePrimCursor;
+#define BATTLE_PRIM_CURSOR (((BattlePrimCursor *)g_BattlePrimStartIndex)->index)
+
+// The head of the packet pool as func_80093B08 indexes it.
+typedef struct {
+    POLY_FT4 quads[16];
+} BattleQuads;
 // The packet-pool cursor: the word at g_BattlePrimStartIndex is the index of the quad the
 // tail stores into the pool (the pool's quad stride times it), while the display state copies
 // only its low byte. It is a second declaration of the same word with an __asm__ label: the
@@ -1634,116 +1644,24 @@ void BattleDrawCharStatusIfMaskUnset(u8 arg0, u8 arg1) {
         g_BattleGraphicsWork->pPacketPrims[0x66B] = 0;
     }
 }
-// 92.10% (1560 bytes against retail's 1588, 390 insns against 397, frame 0xA8
-//    against retail's 0xB0, vars 0x60 against 0x68).
-//    ROUND 541 FIND: a dead `u_long pad[2];` declared immediately after stripRect and
-//    BEFORE bufs puts bufs at 0x50, places 0x58, weaponIds 0x60 and counts 0x68 - exactly
-//    retail's homes - and takes the differing-line count from 227 to 195 (92.06 -> 92.10).
-//    So retail's unused 0x48..0x4F slot is a real 8-byte local sitting between the rects
-//    and bufs; declared after counts it lands after counts and buys nothing. The same
-//    declaration with the pad absent is the old 92.06 body (frame 0xA0).
-//    REMAINING, named: retail keeps rowY in fp and homes THREE loop-carried values -
-//    digitY 0x70, ofs 0x78 (a copy of countOfs stored once per row, reloaded per j),
-//    countOfs 0x80 (its own home, += 2 at the tail) - while this body spills only TWO
-//    (rowY 0x70, digitY 0x78), so vars is 8 short and the allocator has a spare register.
-//    Retail also reloads bufs[i] (`lw $a1,0($s0)`) after GetWeaponName/SystemRenderStringEntry
-//    where this body keeps the value in a register - the local array escapes in retail's
-//    source, so a shape that takes the address of bufs is the next thing to try.
-//    MEASURED BEFORE (round 489/476): s32 ofs + s32 digitY copies read through ofs = 90.20,
-//    1600 bytes, frame 0xB8 (spills the right three slots in the wrong order plus two
-//    &counts slots); the same reading the tensRect digit through countOfs = 92.06, 1560
-//    bytes; retail's RECT declaration order = 87.56 at exactly 1588 bytes/397 insns/0xB0.
-//    Preset confirmed right: 2.7.2 89.42, cdk 73.36, -O3 == -O2.
-//    ROUND 544: the named next axis (a live copy of the counts base) WORKS for the frame but
-//    costs instructions. A `u8 *pCounts = (u8 *)counts;` local read only by the tensRect digit
-//    makes cc1 save fp and frame 0xB0 with all ten saved registers - the PROLOGUE and EPILOGUE
-//    become instruction-identical - at 90.53 (1600 bytes, 400 insns); reading both j-loop sites
-//    through it is 89.87 (1604/401, prologue also identical) and reading all three is 90.95
-//    (1568/392, frame 0xA8 again). So the extra register retail spends is one more live value in
-//    the source, but every spelling tried spills the WRONG value: ours puts rowY in memory and
-//    keeps digitY in a register where retail keeps digitY at 0x70, ofs at 0x78 and countOfs at
-//    0x80 and rowY in fp. Dropping `ofs` (reading countOfs in the j loop) is 90.95 too, and with
-//    the counts base spelled three ways cc1 spills the SAME derived pointer into two slots
-//    (0x78 and 0x80) plus an extra lw/sw pair. Untried: a source value that is live across the
-//    two calls in the preheader and is NOT an address of a local.
-//    ROUND 630: retail's own RECT order (nameRect declared first, so its slot is 0x20 and
-//    tensRect's 0x28) is 87.21%, 1596 bytes, 399 insns, frame 0xC0 - declaring nameRect first
-//    makes cc1 spill the ADDRESSES of three rects (addiu t1,sp,40 / sw; addiu t1,sp,32 / sw;
-//    addiu t1,sp,104 / sw), so the 0x20/0x28 slot swap is not reachable by declaration order and
-//    the 92.10 body keeps tensRect at 0x20 on purpose.
-//    The whole 28-byte / 7-insn deficit IS the countOfs spill traffic retail has (sw $zero,0x80
-//    in the preheader; lw 0x80 + sw 0x78 per row; lw/addiu/sw 0x80 at the tail; lw 0x80 in the
-//    tensRect block): this body strength-reduces counts+countOfs into a walking pointer
-//    ($s8 += 2), which is exactly the register retail spends on the spill. Spill choice is
-//    priority-driven, not declaration-order-driven: rowY gets 0x70 here although textY is
-//    declared first, so reordering the scalars is a no-op - the next round must change WHICH
-//    values are live (ref counts), not their order.
-//    ROUND 631: the two memory offsets are NOT a loop.c strength reduction. Spelling the row
-//    loop with a goto (no NOTE_INSN_LOOP_BEG, so loop.c does nothing) is 90.46, 1560/390 -
-//    cc1 then keeps countOfs in a register ($s8) and re-forms sp+0x68+countOfs per row, so the
-//    fold is copy propagation, not the loop optimiser. Swapping which variable the j loop reads
-//    (countOfs) and which the tensRect block reads (ofs) is 91.86, 1592/398. NOTE that retail's
-//    slot 0x48..0x50 is never accessed by any instruction yet is reserved, so retail's allocator
-//    spilled FOUR pseudos (the 0x48 hole, digitY 0x70, ofs 0x78, countOfs 0x80) against this
-//    body's two, and retail's $fp holds rowY where ours holds the derived counts pointer (two
-//    registers, $s8 and $s3, for one address). The whole 28-byte deficit is 0x78/0x80 traffic.
-//    Next axis: a source with ~2 more live values in the row loop than any spelling tried; no
-//    construct in the asm accounts for them, so read the tensRect/j-block operands again.
-// ROUND 668 re-measured this body LIVE (un-parked, real compile): 92.10%, 1560 bytes / 390 insns
-//    against retail's 1588 / 397, frame 0xA8 with vars 0x60 against retail's 0xB0 / 0x68, 195 differing
-//    lines. Nothing about the residual moved since rounds 416/476/541/630/631: retail spills digitY 0x70,
-//    ofs 0x78 and countOfs 0x80 as three separate row-loop pseudos and keeps rowY in the $fp register,
-//    while this body spills rowY 0x70 and digitY 0x78 and spends the ninth callee-saved register on the
-//    strength-reduced counts+ofs pointer, so the whole 28-byte / 7-insn deficit is spill priority on the
-//    same nine-register budget. lever.py axes on this function are all closed already (416 phantom slot
-//    and the ofs copy propagating away, 476 retail RECT order = exact 1588/397/0xB0 but 87.56, 541 the pad
-//    on the highest body, 544 pCounts fixes the prologue at 90.53, 630 goto defeats loop.c at 90.46 but
-//    keeps countOfs in $s8, 631 the j/tensRect variable swap at 91.86). Presets screened and correct:
-//    2.7.2 89.42, cdk 73.36, -O3 == -O2. At 92.10 the permuter threshold (99%) is not met, so no run.
-//    Re-read the tensRect/j-block operands for the two missing live values the old note asked for and
-//    found no fifth construct: retail's only extra source-visible values are the ofs copy and countOfs's
-//    own home, and every spelling of them has already been measured. Parking the measured best.
-// ROUND 688 (park lane): un-parked and re-measured LIVE on this exact body - 92.10 percent, 1560 bytes / 390 insns
-//    against retail's 1588 / 397, frame 0xA8 with vars 0x60 against retail's 0xB0 / 0x68, 195 differing lines. Unchanged.
-//    NEW, and the reason the existing diagnosis is now exact: retail's callee-saved map and stack layout, decoded from
-//    the stub, is the SAME nine registers ours uses with THREE spills where ours has one.
-//      retail registers: $fp=rowY (0x100, addiu 0x10 per row, only uses are tileRect.y 0x3A and stripRect.y 0x42),
-//      $s7=textY (0x102, nameRect.y 0x22 and tensRect.y 0x2A), $s6=drawn, $s5=i, $s4=digitX (0x3C0, addiu 2),
-//      $s3=j, $s2 = &counts-ofs address RE-FORMED inside the j loop (addiu v0,sp,0x20 / addu s2,t1,v0 with
-//      t1 = lw 0x78(sp), then lhu 0x48(s2) = counts at sp+0x68), $s1 = places address re-formed per iteration
-//      (sll v1,s3,1 / addu s1,v1,sp+0x20 / lhu 0x38(s1)), $s0 = bufs+i*4 (sp+0x50).
-//      retail stack: 5 rects 0x20/0x28/0x30/0x38/0x40, pad 0x48, bufs 0x50, places 0x58, weaponIds 0x60,
-//      counts 0x68, digitY 0x70, ofs 0x78, countOfs 0x80. The three spilled pseudos are digitY, ofs and countOfs, and
-//      digitY (lhu 0x70 at the top of every j iteration) and ofs (lw 0x78 in the j loop) are both RELOADED per
-//      iteration, i.e. retail's inner loop really did run out of registers.
-//      ours: $s8 = counts+countOfs strength-reduced pointer (addiu s8,s8,2 in the latch), rowY spilled and stepped in
-//      memory, digitY and ofs in registers. So retail carries roughly two more live pseudos across the j loop than any
-//      spelling tried here, and the deficit is NOT reachable by reordering: it needs two extra genuinely live values.
-//    All axes from rounds 416/476/541/544/630/631/668 remain closed (see the history above); at 92.10 the permuter
-//    threshold is not met, so no run. Presets re-checked in earlier rounds: 2.7.2 89.42, cdk 73.36, -O3 == -O2.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc17", func_80093B08);
-#else
+
 void func_80093B08(u8 arg0) {
-    RECT tensRect;
     RECT nameRect;
+    RECT tensRect;
     RECT digitRect;
     RECT tileRect;
     RECT stripRect;
-    u_long pad[2];
+    RECT unusedRect;
     void *bufs[2];
+    void **pBuf;
+    s32 bufOfs;
+    void *buf;
     u16 places[2];
     u8 weaponIds[2];
     u16 counts[2];
-    s32 textY;
-    s32 rowY;
-    s32 countOfs;
-    s32 ofs;
-    s32 digitY;
     s32 i;
     s32 j;
-    s32 digit;
-    s32 digitX;
+    u8 digit;
     u8 drawn;
 
     if (g_BattleActorCharIds[arg0] == 4 && g_BattleDisplayState->unkB7 == 0) {
@@ -1766,71 +1684,64 @@ void func_80093B08(u8 arg0) {
         BattleLoadActionRowGraphics();
         g_BattleTextWorkspace = BattleAllocTextBuffer(0x39);
         bzero(g_BattleTextWorkspace, MENU_ITEM_DESC_IMAGE_BUFFER_SIZE);
-        textY = 0x102;
-        rowY = 0x100;
-        countOfs = 0;
         for (i = 0; i < 2; i++) {
-            bufs[i] = BattleAllocTextBuffer(0x1B);
-            bzero(bufs[i], 0x30C);
+            buf = BattleAllocTextBuffer(0x1B);
+            bufOfs = i * sizeof(void *);
+            pBuf = (void **)((u8 *)bufs + bufOfs);
+            *pBuf = buf;
+            bzero(buf, 0x30C);
             tileRect.x = 0x380;
-            tileRect.y = rowY;
-            tileRect.w = 0x1B;
-            tileRect.h = 0x10;
+tileRect.y = 0x100 + i * 0x10;
+tileRect.w = 0x1B;
+tileRect.h = 0x10;
             BattleLoadImageAndSync(&tileRect, g_BattleTextWorkspace);
             drawn = 0;
             if (weaponIds[i] != 0) {
-                SystemRenderStringEntry(GetWeaponName(weaponIds[i]), bufs[i], 0x1B, 0);
+                SystemRenderStringEntry(GetWeaponName(weaponIds[i]), *pBuf, 0x1B, 0);
                 nameRect.x = 0x380;
-                nameRect.y = textY;
-                nameRect.w = 0x1E;
-                nameRect.h = 0xD;
-                BattleLoadImageAndSync(&nameRect, bufs[i]);
+nameRect.y = 0x102 + i * 0x10;
+nameRect.w = 0x1E;
+nameRect.h = 0xD;
+                BattleLoadImageAndSync(&nameRect, *pBuf);
             }
-            digitX = 0x3C0;
-            digitY = textY;
             stripRect.x = 0x3C0;
-            stripRect.y = rowY;
-            ofs = countOfs;
-            stripRect.w = 0x1B;
-            stripRect.h = 0x10;
+stripRect.y = 0x100 + i * 0x10;
+stripRect.w = 0x1B;
+stripRect.h = 0x10;
             BattleLoadImageAndSync(&stripRect, g_BattleTextWorkspace);
             for (j = 0; j < 2; j++) {
-                digitRect.x = digitX;
-                digitRect.y = digitY;
-                digitRect.w = 6;
-                digitRect.h = 0xD;
-                digit = *(u16 *)((u8 *)counts + ofs) / places[j];
-                if ((u8)digit != 0 || drawn != 0) {
-                    BattleLoadImageAndSync(&digitRect, g_BattleDigitImageBuffers[(u8)digit]);
-                    *(u16 *)((u8 *)counts + ofs) -= (u8)digit * places[j];
+                digitRect.x = 0x3C0 + j * 2;
+digitRect.y = 0x102 + i * 0x10;
+digitRect.w = 6;
+digitRect.h = 0xD;
+                digit = counts[i] / places[j];
+                if (digit != 0 || drawn != 0) {
+                    BattleLoadImageAndSync(&digitRect, g_BattleDigitImageBuffers[digit]);
+                    counts[i] -= digit * places[j];
                     drawn = 1;
                 } else {
                     BattleLoadImageAndSync(&digitRect, g_BattleTextWorkspace);
                 }
-                digitX += 2;
             }
             tensRect.x = 0x3C4;
-            tensRect.y = textY;
-            tensRect.w = 6;
-            tensRect.h = 0xD;
-            BattleLoadImageAndSync(&tensRect, weaponIds[i] != 0
-                                                    ? g_BattleDigitImageBuffers[*(u16 *)((u8 *)counts + countOfs) % 10]
-                                                    : g_BattleTextWorkspace);
-            textY += 0x10;
-            rowY += 0x10;
-            countOfs += 2;
+tensRect.y = 0x102 + i * 0x10;
+tensRect.w = 6;
+tensRect.h = 0xD;
+            if (weaponIds[i] != 0) {
+                BattleLoadImageAndSync(&tensRect, g_BattleDigitImageBuffers[counts[i] % 10]);
+            } else {
+                BattleLoadImageAndSync(&tensRect, g_BattleTextWorkspace);
+            }
         }
         for (i = 0; i < 2; i++) {
-            HeapFree(bufs[i]);
+            pBuf = &bufs[i];
+            HeapFree(*pBuf);
         }
         HeapFree(g_BattleTextWorkspace);
-        ((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims + (((s32 *)g_BattlePrimStartIndex)[0] * 0x28)))->clut =
-            g_SystemPalette1;
-        BattleSetPolyFT4Rect((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
-                                         ((s32 *)g_BattlePrimStartIndex)[0] * 0x28),
+        ((BattleQuads *)g_BattleGraphicsWork->pPacketPrims)->quads[BATTLE_PRIM_CURSOR].clut = g_SystemPalette1;
+        BattleSetPolyFT4Rect(&((BattleQuads *)g_BattleGraphicsWork->pPacketPrims)->quads[BATTLE_PRIM_CURSOR],
                              0xA0, 0xAC, 0, 0, 0x60, 0x20);
-        BattleSetPolyFT4Rect((POLY_FT4 *)(g_BattleGraphicsWork->pPacketPrims +
-                                         (((s32 *)g_BattlePrimStartIndex)[0] * 0x28 + 0xA0)),
+        BattleSetPolyFT4Rect(&((BattleQuads *)g_BattleGraphicsWork->pPacketPrims)->quads[BATTLE_PRIM_CURSOR + 4],
                              0x104, 0xAC, 0, 0, 0x18, 0x20);
         g_BattleGraphicsWork->pPacketPrims[0x668] = g_BattlePrimStartIndex[0];
         g_BattleGraphicsWork->pPacketPrims[0x669] = 1;
@@ -1839,7 +1750,6 @@ void func_80093B08(u8 arg0) {
         ((u8 *)g_BattleDisplayState)[0x8E] = 1;
     }
 }
-#endif
 
 
 
