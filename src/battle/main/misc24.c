@@ -189,116 +189,17 @@ s16 (*BattleGetAngleOffsetFunction(s32 arg0))(s16 angle, s16 divisor, s16 base) 
     }
     return BattleOffsetBySin;
 }
-// History for the OTHER spelling of this body (the 0x98 store in retail's source
-// slot), which re-measures 74.36: the -1 constant home lands at slot 5, between
-// `li v0,0x6B` and its `sb` - see the note below for why the body parked here
-// instead. The only difference is where the -1 constant
-// home lands: retail's `addiu v1,zero,-1` is insn 1, ahead of the 0x3C/0x5C/0x39
-// constant triplet, while gcc 2.6.0 puts it at slot 5 (between `li v0,0x6B` and its
-// `sb`). Every other instruction is in retail's order, so this is one displaced
-// load, not a structural distance. Measured and rejected: a duplicate early store
-// of -1 to 0x98/0x3A (97.44, li at slot 1 but a surplus store at slot 9 - gcc 2.6
-// keeps the redundant store), one store MOVED to the top (94.87 / 93.33), a
-// `do {} while (0)` around the group, volatile, `0xFFFF` spelling, `*(s32*)0x98`,
-// `arg1 = -1;`, a dead `if (n != -1)`, and locals `s16 n = -1;` / `s32 negOne = -1;`
-// used by all three -1 stores (cse rematerialises a constant home at its first use,
-// so a local cannot hoist it). Permuter from this body: 875 iterations, base 100
-// best 100. `try_flags.sh --sweep` on THIS body: -O1 94.87 and -O2/-O3 74.36 for
-// all of 2.6.0 / 2.7.2 / 2.7.2-cdk x -G4/-G8 x 3000/r8000, so no preset reaches 100.
-// The twin lib_gear/main/main func_801E3534 is this same function (identical 39
-// insns) and is parked at 94.87 after 370 rounds, so the wall is confirmed from both
-// binaries. The one clue: drop the 0x3C/0x5C/0x39 triplet and the same body hoists
-// both homes to slots 0 (-1) and 1 (1), so retail's -1 home was created ahead of
-// the triplet by something no source spelling has produced. 0x3C is unsigned
-// (ori 0xFFFF) while 0x98/0x3A/0x1E are signed -1 (addiu), so the two constants
-// must stay spelled differently. The typed body scores the same 74.36 as the raw
-// pointer one, so the realistic spelling costs nothing and is what is parked.
-// Round 454 re-measure of the honest typed body: still 74.36%, 39 insns and 156
-// bytes (retail's exact size), one displaced `li v1,-1` and nothing else. The
-// coupled alternative is re-confirmed in THIS binary as well: `s16 negOne = -1;
-// s16 one = 1;` with the 0x98 store moved to the front puts the li at retail's slot
-// 0 but the store at slot 8 instead of 15, and reads 94.87 - still exactly one
-// displaced insn, so that number is objdiff's fuzzy wobble, not a smaller distance.
-// Source order == store order here (gcc 2.6 keeps redundant stores, so no DCE'd
-// statement can explain retail's early home) and retail's own store order only fits
-// the honest body, so this is the body to keep parked. Not chased further: same
-// wall in two binaries, 2 permuter runs, 4 presets screened.
-// PARKED, best 94.87% / 156 bytes = retail's exact size, 39 vs 39 insns (round 467, re-measured from scratch: the round-441 body re-reads 74.36).
-// The only delta is the -1 constant's slot: retail loads li v1,-1 at insn 0 and its first user sh v1,0x98 (sh v1,152) sits at insn 14; every other instruction is identical.
-// This body (declaration initialisers, the 0x98 store written first) gets the load to insn 0 but the store sinks to 8, one displaced insn.
-// With the 0x98 store in retail's source slot the store lands at 14 and the load hoists only to 5 (74.36, the round-441 body). Retail's (load 0, store 14) needs a 13-insn hoist of the load across four sw's; 2.6.0 hoists 9.
-// Round 467 sweep of the 0x98 statement's source position 0..10 with the declarations kept: 94.87, 89.74, 79.49, 72.77, 69.18 x5, 74.36, 74.05 - the front is the maximum. s32 instead of s16 on both locals: byte-identical, 94.87.
-// Round 480 re-confirmations, no new best: (a) declarations kept and the 0x98 store
-// moved to retail's source slot (after commandCount) puts the store at insn 14 as
-// retail but the -1 home at 5 (74.36, 156 bytes, 39 insns) - the documented
-// nine-insn hoist cap; (b) `register s16 negOne = -1;` on that body is
-// byte-identical to (a); (c) lever.py a-single-li-at-the-wrong-distance /
-// h-no-way-to-home-a / h-constant-home-hoist-is-capped all describe this function
-// and say park, not permute. Body kept: this one (94.87, two differing lines).
-// twin_for: no twin. Sibling func_801E3534 (lib_gear/main/main) is this exact function, byte-for-byte the same 39 insns, and sits on the same wall at 94.87 with 2 permuter runs and 4 presets already screened there.
-// Round 583 re-measure (park.py unpark, full diff read): 94.87% / 156 bytes / 39 vs 39
-// insns, one displaced insn - `li v1,-1` at slot 0 as retail, its `sh v1,152` at slot
-// 8 where retail has 14. Unchanged; the honest store order still reads 74.36 with the
-// home at slot 5. No new spelling attempted: the address-taken/cse door was screened
-// this round (lever a-address-taken-pointer-can-never: an addressable local can never
-// reach a register, and the entry-block initialiser that does reach slot 0 is already
-// this body), and three levers name this exact function and say park.
-// Round 627 re-measure (park.py unpark, full diff read): 94.87% / 156 bytes / 39 vs 39
-// insns, unchanged - `li v1,-1` at slot 0, `sh v1,152` at slot 8 where retail has 14
-// (after the five `sw` and the `sb 0x2B`). The honest store order re-reads 74.36 with
-// the store right and the home at slot 5, i.e. the two bodies are the two halves of
-// retail's schedule and no single source order gets both; three levers
-// (c-displaced-li-inside, h-no-way-to-home-a, h-constant-home-hoist-is-capped-at-nine-insns)
-// name this function and say park, twin func_801E3534 is on the same wall, 2 permuter
-// runs and 4 presets already screened. Stopped per the STOP RULE / belt on the levers.
-// Round 661 re-measure (unpark, full diff read): 94.87% / 156 bytes / 39 vs 39 insns, unchanged.
-// Re-probed the store-order half only: the 0x98 store written at the commandCount slot emits retail's
-// own store positions (0x98 at 14) with sb 0x2B one slot late, 69.18 - i.e. the store side is fully
-// mapped by the 467 sweep and the sole residual stays the constant def's home (li v1,-1 at 5 against
-// retail's 0). A constant's home is hoisted only ~9 insns above its first user (lever
-// h-constant-home-hoist-is-capped-at-nine-insns), retail's gap here is 14, so this is the scheduler's
-// RTL input and not source-reachable: parked again without a permuter run (below 99%, and 2 already spent).
-// Round 688: TWO NEW MEASUREMENTS break the def's home loose but move the residual to another store, so
-// the wall is the SCHEDULER's placement of a first-written -1 store, not the constant's hoist cap.
-// (a) the 0x98 store written at retail's own source slot (after commandCount = 0) AND a -1 statement
-// first gives 74.36 / 156 / 39 with the 0x98 store at retail's 14 and ONLY the def late (li v1,-1 at 6).
-// (b) that same body with the first statement's -1 going to a field a later statement overwrites with a
-// different value (blockTag = negOne; then blockTag = 0xFFFF;) is DELETED by cc1 - 156 / 39 - and the def
-// sinks back to 6, so a dead store cannot home the constant.
-// (c) the only shape measured that homes -1 at retail's slot 0 is a first-written -1 store that SURVIVES:
-// groundTriangleIndex = negOne; first + the 0x98 store at retail's slot gives li v1,-1 at 0, sh v1,152 at
-// 14 and sh v1,58 at 19 - retail's exact three rows - at 93.33 / 156 / 39, sole residual the same store
-// sunk to slot 8 (retail has it in the jr delay slot at 38).
-// (d) writing groundTriangleIndex = negOne twice (first and last) keeps BOTH stores (cc1 does not merge two
-// identical -1 stores to one address) = 97.44 / 160 / 40 with every other row retail's, i.e. 4 bytes over
-// retail and unlinkable. So the sink of a first-written -1 store to slot 8 is the whole remaining obstacle:
-// every first-written -1 store lands at slot 8, and retail has no store there, so its home must come from
-// an RTL artifact no spelling reproduces. Best remains the 94.87 body below.
-// Round 727 re-measure (unpark, full diff read): 94.87% / 156 bytes / 39 vs 39 insns = retail's exact size,
-// ONE displaced store (sh v1,152 at slot 8 here, slot 14 in retail); the -1 home li v1,-1@0 and the other two
-// -1 stores (0x3A@19, 0x1E in the jr delay slot) are already retail's. NEW this round: the block-boundary lever
-// was measured on this body and does NOT reach it - one empty do{}while(0) between the isBusy store and the
-// savedActorMask store is byte-identical (94.87), and the same barrier before AND after it is byte-identical too;
-// cc1 2.6.0 deletes the boundary on a straight-line initialiser, so the store's slot is sched2's, not a block's.
-// The residual is the sink of a first-written -1 store, which parks closed under rounds 688/724 measurements
-// (retail's own source slot for the 0x98 store gives 74.36 with li@6; a surviving first store gives 93.33; a
-// duplicate gives 97.44 at 160 bytes / 40 insns = 4 over retail and unlinkable). Twin func_801E3534 (lib_gear) is
-// on the same 94.87 wall from the other binary. 4 scored runs this round, no new best -> STOP RULE.
-// Round 747 re-measure (unpark, full diff read): 94.87% / 156 bytes / 39 vs 39 insns = retail's exact size,
-// ONE displaced store - li v1,-1@0 and li v0,1@7 are already retail's slots, sh v1,0x3A@19 and sh v1,0x1E in the
-// jr delay slot match; only sh v1,0x98 sits at slot 8 where retail has 14 (retail's slot 8 is sw a2,8(a0)).
-// Lever lookup this round: h-constant-home-hoist-is-capped-at-nine-insns names this exact function and says park;
-// below 99% so no permuter run. Nothing new attempted - the shape space (11 source slots, three-literal and
-// three-single-use-local forms, probe duplicate store at 97.44/160/40 = 4 bytes over, volatile destination,
-// 4 presets, 2 permuter runs) was already closed in this binary and in twin func_801E3534.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc24", func_800AA898);
-#else
+// Resets an actor's script state and points it at its action tables.
+// The arg1 default is dead code, but it is needed: its branch puts `negOne = -1` in a basic block
+// of its own until after scheduling, otherwise sched1 pulls the constant down to its first use.
+// What the original assigned there is unknown (the pool is the caller's only argument).
 void func_800AA898(BattleActor *pActor, s32 arg1, s32 arg2, s32 arg3) {
     s16 negOne = -1;
-    s16 one = 1;
 
-    pActor->stepIndex = negOne;
+    if (arg1 == 0) {
+        arg1 = (s32)g_BattleBlockPool;
+    }
+
     pActor->blockTag = 0xFFFF;
     pActor->parentActorSlot = 0xFF;
     pActor->depthShade = 0x6B;
@@ -308,6 +209,7 @@ void func_800AA898(BattleActor *pActor, s32 arg1, s32 arg2, s32 arg3) {
     pActor->pActionTableLow = arg3;
     pActor->pActionTableHigh = 0;
     pActor->commandCount = 0;
+    pActor->stepIndex = negOne;
     pActor->followTargetId = 0;
     pActor->unk35 = 0;
     pActor->useScaledMatrices = 0;
@@ -328,17 +230,10 @@ void func_800AA898(BattleActor *pActor, s32 arg1, s32 arg2, s32 arg3) {
     pActor->posX = 0;
     pActor->posY = 0;
     pActor->posZ = 0;
-    pActor->moveDistance = one;
+    pActor->moveDistance = 1;
     pActor->skipGroundSnap = 0;
     pActor->groundTriangleIndex = negOne;
 }
-#endif
-
-
-
-
-
-
 
 // Appends one command byte to the actor's pending command queue, or, when the
 // queue is empty, seeds the actor's current command from the source actor's
@@ -561,21 +456,10 @@ s32 BattleGetActorSpriteDistance(BattleActor *pActor);
 void BattleFreeActorEntryAndChildren(void *pPool, s32 index, BattleSprite *pSprites, BattleSprite *pOther);
 void BattleSpriteUpdatePartVisibility(BattleSprite *pParts, BattleSprite *pOther);
 
-// 98.24%, 12700 bytes against retail's 12744 (gcc-2.6.0). The script interpreter: all
-// 0x76 opcodes are here, the frame (504) and every stack slot below the callee saves agree.
-// Ignoring register names, 66 lines differ, and nearly all of them follow from one global-alloc
-// ordering. Retail has low=s1 high=s2 pStart=s5 arg=s6 low2=s7 opcode=s8, and high2 in a3 with
-// a caller save at 456(sp); this body gets pStart=s1 arg=s2 high=s5 low=s6 high2=s7. arg and
-// pStart win on priority (9350 and 9215, against high 7789 and low 3468), so in retail they
-// rank lower, or low/high higher. That also moves the spill reload registers by one, which is
-// why the loop-entry test and the tail of case 0x58 cross-jump here and do not in retail.
-// Not register order: case 0x15 loads the -1 for stepIndex and textureOffsetX before the
-// 0xFFFF, and case 0x65 re-extends opcode (andi a1,s8,0xff) before subtracting 0x5E.
-// Ruled out: a shared goto for 'pScript = pStart; isRunning = FALSE' (176 lines), and
-// if + do-while for the main loop (74).
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc24", func_800AAD54);
-#else
+// The actor script interpreter: runs pActor's bytecode until an opcode waits or ends it.
+// low, high, low2, high2 and even opcode are shared by many cases on purpose: gcc's global
+// allocator ranks them by reference count, and a separate local in any of the cases that use
+// them (0x11, 0x12, 0x1B, 0x25, 0x29, 0x38, 0x39, 0x51, 0x60) changes every saved register.
 void func_800AAD54(BattleActor *pActor, void *pPool, s32 result, s32 frames, s32 steps) {
     VECTOR moved;
     SVECTOR offset;
@@ -850,7 +734,8 @@ resume:
             if (i == 0) {
                 u8 flags = param >> 8;
 
-                func_800A2434(pPool, pActor->pSprites, pEntry, flags, (u8)param);
+                low = (u8)param;
+                func_800A2434(pPool, pActor->pSprites, pEntry, flags, low);
                 result = -1;
                 pActor->moveDistance = abs(pEntry->distance * (pActor->scale * pActor->pSprites->scale.vz >> 12) >> 12);
                 BattleSetupActorMoveCommand(pActor, pEntry, flags);
@@ -860,7 +745,9 @@ resume:
             pEntry = BattleGetActorActionEntry(pActor, arg, &i);
             param = *pScript++;
             if (i == 0) {
-                BattleSetupSpriteKeyframeObjects(pPool, pActor->pSprites, pEntry, (u8)(param >> 8), (u8)param);
+                low = (u8)param;
+                high = param >> 8;
+                BattleSetupSpriteKeyframeObjects(pPool, pActor->pSprites, pEntry, high, low);
                 result = -1;
                 pActor->moveDistance = abs(pEntry->distance * (pActor->scale * pActor->pSprites->scale.vz >> 12) >> 12);
             }
@@ -916,11 +803,12 @@ resume:
             }
             *pNew = *pActor;
             g_BattleActors[i] = pNew;
+            pNew->stepIndex = -1;
             pNew->blockTag = 0xFFFF;
-            pNew->textureOffsetX = pNew->stepIndex = -1;
             pNew->frameTimer = 0;
             pNew->followTargetId = 0;
             pNew->parentActorSlot = 0xFF;
+            pNew->textureOffsetX = -1;
             pNew->hasSedsEntry1 = 0;
             pNew->pModelFile = 0;
             pNew->pModelSource = 0;
@@ -1009,19 +897,22 @@ resume:
                 s16 y;
 
                 param = *pScript++;
-                if ((u8)param != 0xFF && (u8)param < pActor->numTextures) {
-                    pSource = &pActor->pTextures[(u8)param];
+                low = (u8)param;
+                if (low != 0xFF && low < pActor->numTextures) {
+                    pSource = &pActor->pTextures[low];
                 } else {
                     pSource = NULL;
                 }
                 high = param >> 8;
-                pRows = NULL;
-                if ((high & 0x7F) >= 4) {
+                if ((high & 0x7F) < 4) {
+                    pRows = NULL;
+                } else {
                     pRows = g_BattleColorMatrix;
                 }
                 param = *pScript++;
                 low2 = (u8)param;
-                pInterpolate = BattleGetAngleOffsetFunction((u8)(param >> 8));
+                high2 = param >> 8;
+                pInterpolate = BattleGetAngleOffsetFunction(high2);
                 x0 = *pScript++;
                 y0 = *pScript++;
                 color0 = *pScript++;
@@ -1058,19 +949,16 @@ resume:
                 BattleFreeImageEntry(&pActor->pTextures[arg]);
             }
             break;
-        case 0x1D: {
-            u8 command;
-
+        case 0x1D:
             param = *pScript++;
             low = (u8)param;
-            command = param >> 8;
+            high = param >> 8;
             param = *pScript++;
-            BattleModelQueueTransformCommand(pActor, pPool, &pActor->pSprites[arg], low, command, (u8)param, param >> 8,
+            BattleModelQueueTransformCommand(pActor, pPool, &pActor->pSprites[arg], low, high, (u8)param, param >> 8,
                                              *pScript++, *pScript++, *pScript++, *pScript++, *pScript++, *pScript++,
                                              *pScript++);
             result = -1;
             break;
-        }
         case 0x1E:
             pActor->useScaledMatrices = arg;
             break;
@@ -1161,8 +1049,9 @@ resume:
             u16 z;
 
             param = *pScript++;
+            low = (u8)param;
             high = param >> 8;
-            BattleResolveTargetSlot(pActor, (u8)param, &param);
+            BattleResolveTargetSlot(pActor, low, &param);
             x = *pScript++;
             y = *pScript++;
             z = *pScript++;
@@ -1240,11 +1129,14 @@ resume:
             }
             distance /= pActor->moveDistance;
             param = *pScript++;
+            low = (u8)param;
             high = param >> 8;
             hasReached = FALSE;
-            pSprite = &pActor->pSprites[(u8)param];
+            pSprite = &pActor->pSprites[low];
             if (pSprite->p70 != NULL) {
-                hasReached = pSprite->p70->curFrame == high;
+                if (pSprite->p70->curFrame == high) {
+                    hasReached = TRUE;
+                }
             } else if (pSprite->p74 != NULL && pSprite->p74->curFrame == high) {
                 hasReached = TRUE;
             }
@@ -1368,12 +1260,16 @@ resume:
             break;
         case 0x38:
             param = *pScript++;
-            BattleQueueSpriteCommandToPoint(pPool, pActor->pSprites, 0, arg, (u8)param, (u8)(param >> 8), pActor->posX,
+            low = (u8)param;
+            high = param >> 8;
+            BattleQueueSpriteCommandToPoint(pPool, pActor->pSprites, 0, arg, low, high, pActor->posX,
                                             pActor->posY, pActor->posZ);
             break;
         case 0x39:
             param = *pScript++;
-            BattleQueueSpriteCommandToPoint(pPool, pActor->pSprites, 1, arg, (u8)param, (u8)(param >> 8), pActor->posX,
+            low = (u8)param;
+            high = param >> 8;
+            BattleQueueSpriteCommandToPoint(pPool, pActor->pSprites, 1, arg, low, high, pActor->posX,
                                             pActor->posY, pActor->posZ);
             break;
         case 0x3A:
@@ -1567,16 +1463,13 @@ resume:
             pActor->posY = *pScript++;
             pActor->posZ = *pScript++;
             break;
-        case 0x51: {
-            u8 slot;
-
+        case 0x51:
             pActor->followTargetId = 0;
-            slot = BattleResolveTargetSlot(pActor, arg, &param);
-            pActor->posX = g_BattleSlotPositions[slot].x;
-            pActor->posY = g_BattleSlotPositions[slot].y;
-            pActor->posZ = g_BattleSlotPositions[slot].z;
+            opcode = BattleResolveTargetSlot(pActor, arg, &param);
+            pActor->posX = g_BattleSlotPositions[opcode].x;
+            pActor->posY = g_BattleSlotPositions[opcode].y;
+            pActor->posZ = g_BattleSlotPositions[opcode].z;
             break;
-        }
         case 0x52:
             pActor->followTargetId = arg;
             pActor->followJointIndex = *pScript++;
@@ -1669,14 +1562,12 @@ resume:
             param = *pScript++;
             pActor->flags4A = param;
             break;
-        case 0x60: {
-            u8 area = g_BattleSlotRecords[pActor->actorSlot][0];
-
-            pActor->posX = (g_BattleStageData->areas[area].x0 + g_BattleStageData->areas[area].x1) >> 1;
+        case 0x60:
+            low = g_BattleSlotRecords[pActor->actorSlot][0];
+            pActor->posX = (g_BattleStageData->areas[low].x0 + g_BattleStageData->areas[low].x1) >> 1;
             pActor->posY = 0;
-            pActor->posZ = (g_BattleStageData->areas[area].z0 + g_BattleStageData->areas[area].z1) >> 1;
+            pActor->posZ = (g_BattleStageData->areas[low].z0 + g_BattleStageData->areas[low].z1) >> 1;
             break;
-        }
         case 0x61:
             param = *pScript++;
             if (BattleIsCharSlot18InUse(pActor->actorSlot) != 0) {
@@ -1724,8 +1615,8 @@ resume:
                 z = g_BattleSlotVectors.vz;
             }
             dx = (u8)BattleResolveTargetSlot(pActor, high, &pointY);
-            kind = 2;
             pointY = *pScript++;
+            kind = 2;
             if (high == 0xF6) {
                 dx = pActor->posX;
                 pointY += pActor->posY;
@@ -1941,7 +1832,6 @@ resume:
         BattleIncrementStateTimer();
     }
 }
-#endif
 void BattleQueueSpriteRotationTween(u8 *pPool, BattleSprite *pSprite, s32 arg2, s32 arg3, s32 arg4, s32 arg5) {
     BattleBlock *pNode;
 
