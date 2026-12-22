@@ -256,7 +256,9 @@ void MovieClearFrameBuffer(void) {
 // A 'volatile u16 magic = 0x160' local does not help either: cse's qty_const substitutes a
 // known constant into every use (levers.md, round 681), and a volatile one becomes a real
 // 'lhu' where retail has 'ori'. PARKED.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80074BA4);
+#else
 s32 func_80074BA4(s32 nFrame) {
     u8 buffer[0x1000];
     MovieFileHeader* pHeader;
@@ -419,8 +421,8 @@ s32 func_80074BA4(s32 nFrame) {
         }
         return nSize;
     }
-}*/
-INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80074BA4);
+}
+#endif
 
 
 
@@ -789,7 +791,9 @@ int WorldMapSyncGearRideActors(u32 entryIndex) {
 // away from the queue cannot help either: the 7th callee-saved value would land in s7, which
 // retail's 0x48 frame does not save. Permuter, 4th run on this exact body: PERMUTER_NONE
 // base=40 best=40 after 1395 iterations (three earlier runs on the two older bodies: NONE).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80075D8C);
+#else
 void func_80075D8C(void) {
     s32 alignedIndex;
     s32 remainder;
@@ -912,8 +916,8 @@ sectorLine:
         DrawOTag(&g_MovieDebugDrawBuffer->ot[0x1F]);
     } while (action != 2);
     ArchiveSetIndex(alignedIndex, remainder);
-}*/
-INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80075D8C);
+}
+#endif
 
 
 
@@ -1038,7 +1042,9 @@ typedef struct {
 // Residual left, and it is a wall: retail hoists `lui v0/lw v0 (g_MovieStreamArchiveSection)` ABOVE `addiu sp`, keeps it in v0, and that is why its clearRect copy uses a2/v1/a0 where ours uses a1/v0/v1 (the load is the only difference; everything from the bnez down matches). MEASURED this round: three source orders of the same four entry statements compile BYTE-IDENTICALLY - (state load first), (copy first), (load, two zero stores, copy) - all 276 / 1104 / 98.24%, so the entry-block order is sched2's placement and not reachable from statement order. MovieCheckStreamFileHeader's identical first statement does get the hoist only because its entry block has no memory copy for the scheduler to sink the load behind.
 // (A)/(B)/(C) of the round-726 note below: (A) fixed above; (B) the i/temp register swap disappeared with it; (C) is the residual line above.
 // func_80076488: PARKED at best 98.24% (276 insns / 1104 bytes = retail); the one residual is the entry-block load hoist, and every measured negative is in the lines above.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80076488);
+#else
 s32 func_80076488(void) {
     MovieRenderLocals locals;
     s32 state;
@@ -1150,8 +1156,8 @@ s32 func_80076488(void) {
         PutDispEnv(&g_MovieDebugDrawBuffers[1].dispEnv);
     }
     return 0;
-}*/
-INCLUDE_ASM("asm/movie/nonmatchings/main/misc2", func_80076488);
+}
+#endif
 
 
 

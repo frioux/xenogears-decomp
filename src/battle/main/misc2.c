@@ -273,7 +273,9 @@ Tried and measured, do not repeat: the old base-first `g_BattleGraphicsWork + of
 // STILL OPEN, one root, loop 3 only (20 of the 24 lines): retail's arm base is '(panelOfs + 0x835C) + gfx' ('addu a0,s1,s3' where s3 = the hoisted 0x835C, then '+a3' (gfx) in the j delay slot, gfx kept live to the last add); this body emits '(gfx + 0x835C) + panelOfs' with gfx in a0. Same integer reassociation as above, but the pointer form CANNOT be used here: 'gfx + (panelOfs + 0x835C)' lets loop.c recognise panelOfs+const as one induction variable ('li s1,0x835c' + 'addiu s1,s1,0x1E4' walking) and drops an instruction -> 200 insns / 800 bytes, which can never link (97.17). Remaining 4 lines are the loop-3 preheader init order: retail 'li s3,0x835C / move s0,zero / li s2,0x6008 / move s1,zero' (the hoisted constant FIRST, then i, spriteOfs, panelOfs), this body puts the li last. Probably one edit with the arm residual, since both are about where the 0x835C hoist lands.
 // Remeasured and dead this round: loop 3 switch base as 'p = g_BattleGraphicsWork + panelOfs;' with integer arms (byte-identical to the s32-cast form, so the p spelling is not load-bearing); loops 1/6 const-inner under the (u32) cast (44 lines / 93.45 - the cast's reassociation is what makes const-inner fail, not the grouping intent).
 // ROUND 675 (this lane): re-measured 98.60% / 804 bytes / 201 insns = retail's exact size, count and frame, 24 differing lines; best body unchanged, no new best, so re-parked. Measured dead this lane, do not repeat: (a) arm base as the double negation 'g_BattleGraphicsWork - -(panelOfs + 0x835C)' (and '... + 0xA0' for case 2): 96.98% / 800 bytes / 200 insns - loop.c absorbs the negation as a negative accumulator and the panelOfs addiu disappears, so it can never link; (b) a loop-3 'u8 *pGfx = g_BattleGraphicsWork;' local with 'p = pGfx + panelOfs' and arms '(u8 *)(panelOfs + 0x835C) + (s32)pGfx': 95.94% / 792 bytes / 198 insns, which reproduces the older p-local result exactly (gcc folds pGfx back and drops three instructions). What the 24 lines are, in one sentence: ONE caller-saved hand-out - retail keeps gfx in $a3 across the switch and both arms with the switch byte in $a0, this body has gfx in $a0 and the byte in $a1, and the arm-base addu order follows from it ((gfx + 0x835C) + panelOfs here vs (panelOfs + 0x835C) + gfx there). Every spelling of that arm sum measures instruction-identical (integer, pointer-last cast, base-first) because gcc reassociates the integer tree before the cast is applied, and the 4 preheader lines are the same 0x835C hoist landing after the three biv inits instead of before them.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80073B64);
+#else
 void func_80073B64(void) {
     s32 i;
     s32 listOfs;
@@ -355,8 +357,8 @@ void func_80073B64(void) {
         slotListOfs += 0x50;
         slotIdOfs += 0x1C;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80073B64);
+}
+#endif
 
 
 
@@ -891,44 +893,45 @@ void BattleAddPrimAndRenderObject(void) {
 // 88 by r699 because arm A's index-0 addressing then needs a shared `la t0` instead of retail's two bare `lbu %lo` macros.
 // A spelling that keeps arg1 as a real statement WITHOUT giving its value its own long-lived pseudo is the only route left;
 // every one measured here either folds (read2 early) or keeps the pseudo (allocator collapses).
+/* 88.28% / 348 bytes / 87 insns = retail's exact size and count, 22 differing lines (linkable). */
+#ifndef NON_MATCHING
 INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_8007500C);
+#else
+void func_8007500C(void) {
+    s32 i;
+    s32 off;
+    s32 x;
+    u8 v;
+    u8 dx;
+    u8 *pPrim;
+    u8 *pBuffer;
+    u8 **pOT;
 
-/* 88.28% / 348 bytes / 87 insns = retail's exact size and count, 22 differing lines (linkable).
-    void func_8007500C(void) {
-        s32 i;
-        s32 off;
-        s32 x;
-        u8 v;
-        u8 dx;
-        u8 *pPrim;
-        u8 *pBuffer;
-        u8 **pOT;
-
-        i = 0;
-        pBuffer = g_BattlePrimBuffer;
-        pOT = g_BattleCurOT;
-        off = 0;
-    again:
-        if (g_BattleTextSlotVisible[off] != 0) {
-            if (off == 0) {
-                x = 0x40 - (g_BattleTextSlotFlags[off] >> 1);
-                pPrim = (u8 *)(g_BattlePrimStartIndex * 40 + (s32)pBuffer);
-                dx = g_BattleTextSlotFlags[off];
-                BattleSetPolyFT4RectH13((POLY_FT4 *)pPrim, x, 0x2C, 0, 0, dx);
-            } else {
-                x = 0x9A - (g_BattleTextSlotFlags[off] >> 1);
-                pPrim = (u8 *)(off + (g_BattlePrimStartIndex * 40 + (s32)pBuffer));
-                dx = g_BattleTextSlotFlags[off];
-                BattleSetPolyFT4RectH13((POLY_FT4 *)pPrim, x, 0xCA, 0,
-                                        v = (13 * (i / 2)) & 0xFF, dx);
-            }
-            AddPrim(pOT[0] + 4, (u8 *)(off + (((s32 *)pOT)[12] * 40 + (s32)pBuffer)));
+    i = 0;
+    pBuffer = g_BattlePrimBuffer;
+    pOT = g_BattleCurOT;
+    off = 0;
+again:
+    if (g_BattleTextSlotVisible[off] != 0) {
+        if (off == 0) {
+            x = 0x40 - (g_BattleTextSlotFlags[off] >> 1);
+            pPrim = (u8 *)(g_BattlePrimStartIndex * 40 + (s32)pBuffer);
+            dx = g_BattleTextSlotFlags[off];
+            BattleSetPolyFT4RectH13((POLY_FT4 *)pPrim, x, 0x2C, 0, 0, dx);
+        } else {
+            x = 0x9A - (g_BattleTextSlotFlags[off] >> 1);
+            pPrim = (u8 *)(off + (g_BattlePrimStartIndex * 40 + (s32)pBuffer));
+            dx = g_BattleTextSlotFlags[off];
+            BattleSetPolyFT4RectH13((POLY_FT4 *)pPrim, x, 0xCA, 0,
+                                    v = (13 * (i / 2)) & 0xFF, dx);
         }
-        i++;
-        off += 0x60;
-        if (i < 8) goto again;
+        AddPrim(pOT[0] + 4, (u8 *)(off + (((s32 *)pOT)[12] * 40 + (s32)pBuffer)));
     }
-*/
+    i++;
+    off += 0x60;
+    if (i < 8) goto again;
+}
+#endif
 
 
 
@@ -1174,7 +1177,9 @@ void BattleBuildSlotGaugePrims(void) {
 // (b) DEAD: arm B's panel-quad index written 'g_BattlePrimStartIndexVolatile + 6' instead of '6 + ...' at all 17 sites is BYTE-IDENTICAL as well, so the +6-folded-into-the-displacement residual is not an operand-order question either.
 // (c) DEAD: hoisting arm A's 'pState = g_BattleDisplayState;' above the clut if/else chain (the obvious way to get retail's ds load in front of the index chain) makes gcc put the load in the beqz delay slot ABOVE the diamond and drops one instruction: 96.62 percent / 2780 bytes / 695 insns - cannot link. Do not retry it without a way to stop the hoist.
 // Residual unchanged and now three measured constructs: arm A fills the mult/mfhi hole with the prim-index load (retail stores width[slot] first), arm A's ds-load/clut register mirror, arm B's +6 fold.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80075938);
+#else
 void func_80075938(void) {
     s32 slot;
     s32 actorOff;
@@ -1306,8 +1311,8 @@ void func_80075938(void) {
             g_BattleDisplayState->panelActive[slot] = 0;
         }
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80075938);
+}
+#endif
 
 
 
@@ -1599,7 +1604,9 @@ call (identical 97.94 / 724). Two earlier sessions ran 4-minute permuter runs fr
 // Prior rounds, still dead: 'mem_addr + *(s32*)' primStart (95.90), off inlined into the call (97.94),
 // 'j = idx*2' before the call WITHOUT the permuter's two edits (95.63 - the same 182-byte shape, 4 wrong
 // registers), do/while(0) around the two package calls + the 0x104/0x106 updates (load-bearing, keep it).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80076710);
+#else
 void func_80076710(s32 slot) {
     u16 v[8];
     s32 i;
@@ -1658,8 +1665,8 @@ void func_80076710(s32 slot) {
     if (v[4] >= *(u32 *)((u8 *)g_BattleDisplayState + 0x4C)) {
         *(u8 *)((u8 *)g_BattleDisplayState + slot + 0x90) = 1;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc2", func_80076710);
+}
+#endif
 
 
 

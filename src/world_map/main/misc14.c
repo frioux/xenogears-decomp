@@ -295,7 +295,9 @@ s32 WorldMapProbeCellEdgeZFromPosition(SVec* pPos, SVec* pAim, WorldMapProbe* pP
 // 'xFrom = (pProbe->cell[0].vx = ...)' form (both byte-identical to this body), and a
 // fresh 3-minute permuter run (PERMUTER_NONE base=80 best=80, 987 iterations - the
 // second run after round 570's 1368).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80094A5C);
+#else
 s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     WorldMapProbe* pProbe = (WorldMapProbe*)0x1F800000;
     s32 xFrom;
@@ -457,8 +459,8 @@ s32 func_80094A5C(SVec* pPos, SVec* pDir, s32 scale, s16 kind) {
     }
     pProbe->v = pProbe->target;
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80094A5C);
+}
+#endif
 
 
 
@@ -912,7 +914,9 @@ extern s32 WorldMapResolveStepAgainstTerrain();
 // The walk's instruction COUNT from the preheader to the dir[0] tail is now 141
 // against retail's 141 (was 159); everything after it is still 60 short because
 // retail emits two copies of the kindMask tree and its own block order.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80095414);
+#else
 s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
     WorldMapStepMesh* pMesh;
     WorldMapStepTriangle* pTri;
@@ -1228,8 +1232,8 @@ s32 func_80095414(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
         break;
     }
     return ret;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80095414);
+}
+#endif
 
 
 
@@ -1243,7 +1247,6 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80095414);
 extern void WorldMapProjectTriangleNormal(SVec* pPos, SVec* pOut, SVec* pNormal, u16 setIndex,
                                           u16 triIndex);
 extern SVec g_WorldMapStepProbePos; // candidate world position in the 0x1F800000 scratchpad
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80095CD4);
 // best: 99.93% (676 bytes = retail's exact size, 169 instructions = retail's count),
 // re-measured this round from the unparked body with the K&R extern in place.
 // TWO residuals, both measured, neither reachable from source:
@@ -1289,7 +1292,9 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80095CD4);
 // turns it into a gp addiu, so the split had to come from cc1 and not from which
 // assembler ran. No fourth permuter run: levers.md o-untied-hi-lo-split-is says no source
 // shape exists for this residual, so a run can only repeat base=20 best=20.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc14", func_80095CD4);
+#else
 extern s32 WorldMapResolveStepAgainstTerrain();
 s32 func_80095CD4(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
     s32 height;
@@ -1342,7 +1347,8 @@ s32 func_80095CD4(SVec* pBase, SVec* pDelta, SVec* pOut, s32 scale, s32 kind) {
     ret = WorldMapResolveStepAgainstTerrain(pBase, pDelta, pOut, scale, kind);
 done:
     return ret;
-}*/
+}
+#endif
 
 extern void* D_8009D7C4;
 extern void* D_8009C660;

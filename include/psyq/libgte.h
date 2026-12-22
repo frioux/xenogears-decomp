@@ -429,7 +429,7 @@ extern long VectorNormalS(VECTOR *v0, SVECTOR *v1);
 extern long VectorNormalSS(SVECTOR *v0, SVECTOR *v1);
 extern long SquareRoot0(long a);
 extern long SquareRoot12(long a);
-extern void InvSquareRoot(long a, long *b, long *c);
+extern long InvSquareRoot(long a, long *b, long *c);
 extern void gteMIMefunc(SVECTOR *otp, SVECTOR *dfp, long n, long p);
 extern void SetFogFar(long a,long h);
 extern void SetFogNear(long a,long h);

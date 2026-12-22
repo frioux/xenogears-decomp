@@ -369,7 +369,9 @@ s32 WorldMapUpdateSlotTurnAndPressEntry(WorldMapPlayer *pPlayer) {
 // run from THIS body (1095 iterations, -j 2) found nothing (base=120 best=120), so the row
 // is parked at the last reachable shape. gcc-2.7.2-cdk drops three matched neighbours and
 // scores 93.66, so the preset is right.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_80090FB4);
+#else
 s32 func_80090FB4(WorldMapPlayer *pPlayer) {
     s16 *pRotY;
     s16 *pRotZ;
@@ -538,8 +540,8 @@ s32 func_80090FB4(WorldMapPlayer *pPlayer) {
         }
     }
     return 0;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_80090FB4);
+}
+#endif
 
 
 
@@ -662,7 +664,9 @@ extern void WorldMapStartSlot(s32, s32);
 // 0x1064/0x1094/0x10C4/0x10F4/0x111C with no pad).
 // PARKED 99.66%: 1668 bytes = retail's 0x684, 417 insns. Residual: one opcode per later
 // ramp block - `srl` where retail has `sra` on the view yaw (bit-identical value).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_800914D0);
+#else
 s32 func_800914D0(s32 idx) {
     WorldMapPlayer *pPlayer;
     WorldMapScrollDelta delta;
@@ -876,8 +880,8 @@ s32 func_800914D0(s32 idx) {
     WorldMapWrapPosition(&pPlayer->x);
     *(Quad *)&g_WorldMapCameraTarget = *(Quad *)&pPlayer->x;
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_800914D0);
+}
+#endif
 
 s32 WorldMapModeInitActorAngleSets(s32 idx) {
     WorldMapPlayer *pPlayer;
@@ -1074,8 +1078,9 @@ s32 WorldMapModeUpdateCameraPath(s32 idx) {
 // problem, not the numbers. The do-while barrier was measured worse in all three placements
 // (83.94 / 84.78 / 82.09) and try_flags gave cdk 81.45, -O3 compile-fails, -G0 92.80 on the old
 // body, so the preset is right.
+#ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_80091FF8);
-/*
+#else
 s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs) {
     s32 *pTrack;
     u8 *pScratch;
@@ -1140,7 +1145,7 @@ s32 func_80091FF8(s32 nLimit, u16 *pIn, s16 *pOfs) {
     }
     return i;
 }
-*/
+#endif
 
 
 
@@ -1475,7 +1480,9 @@ extern DR_TPAGE g_WorldMapFadeTpageArr[] __asm__("g_WorldMapFadeTpage");
 //   `pPrim = &g_WorldMapFadePrims[*(volatile s32 *)&g_WorldMapPrimPacketIndex];` in both arms and
 //   check whether it lands the prim pointer in $v1 and pCtx back in $a1 at 1604 / 401. If it does
 //   and it costs nothing, then find the shippable spelling; if it overshoots, that is the answer.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_800925A0);
+#else
 s32 func_800925A0(s32 idx) {
     // retail's frame is 0xE0 with only ra/s0/s1 saved: it reserves 0xC0 of stack that no
     // instruction touches, which only an unused local reproduces.
@@ -1560,8 +1567,8 @@ updateTimer:
     pPlayer->stateTimer++;
     do { } while (0);
     return nRet;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12_b", func_800925A0);
+}
+#endif
 
 
 

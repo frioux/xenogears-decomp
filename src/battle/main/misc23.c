@@ -634,7 +634,9 @@ extern void func_80026F44(s32, s32, void *, void *);
 // ROUND 691 (park lane, this tree): un-parked and re-measured LIVE at 96.68 percent / 1196 bytes / 299 insns against retail's 1200 / 300 - identical to the round 643 body, so the note above is current and the parked body is still the best measured. The lone residual is unchanged (the one load-delay nop in func_80025D4C's 9-argument gather) and lever.py's entry 'stack-arguments-are-expanded-before-the-register-argument-materialisation' already carries the proof: a cc1_probe of an isolated copy of the gather under this unit's own flags prints arg5's Red lb first, and with '-O2 -fno-schedule-insns' it still prints the stack args before the mult and before the lw of the pointer argument, so the ordering is expand_call's and not the source's. NEW dead end measured this round: declaring the callee without a prototype ('extern void func_80025D4C();', which takes expand_call's K&R path) is byte-identical - 96.68 / 1196 / 299, same 57 differing lines - so the declaration form is not the handle either. Already measured in earlier rounds and not retried: the -fno-schedule-insns probe and the count/image-locals spellings (round 631), the preset axis (round 643: 2.7.2 = 98.02 with retail's 300 insns but eight already-matched functions in the unit drop below 100, 2.7.2-cdk 73.08, 2.8.1 compile-failed), and two permuter runs that only won by wrong code. No permuter run (below the 99 percent gate).
 // ROUND 733 (park lane, this tree): un-parked and re-measured LIVE at 96.68% / 1196 bytes / 299 insns against retail's 1200 / 300 - identical to the round 643/659/691 body, so it is still the best measured and the notes above are current. The diff is unchanged and is exactly ONE row group: the first four instructions of the func_80025D4C gather. Retail is 'lw a1,D_800D3608 / lh a0,D_800D2D2C / lh v0,D_800C3EA8 / lb Red / mult / sw Red,16(sp) / lb Green / nop / sw / lb Blue / nop / sw' (register-argument loads first, then the stack arguments); this compile emits arg5's Red address+lb group FIRST (2.6.0's expand_call pushes stack arguments before it materialises the register ones) and sched1 then lifts a0/a1 into Red's load-delay slot, so Red's store sits before Green's lb, Green's delay slot is filled by mult, and the body is one hazard nop short. Every other row is retail's. Nothing new tried this round and nothing right to try: the gather is a single call statement, so the do-while barrier axis cannot reach it; the operand order of the multiply is pinned by retail (lh a0 gets D_800D2D2C, i.e. first operand); and hoisting the count into a local shared with the case-4 arm would move the mult out of the gather entirely, which is not retail's shape (retail recomputes it in each arm). Already measured and not retried: tint locals (95.78 / 1192 / 298), unprototyped callee (byte-identical), -fno-schedule-insns probe (stack args still first), two permuter runs (won only by wrong code), and the preset axis (2.7.2 -O2 -G0 = 98.02 with retail's 300 insns but a different load order, 2.7.2-cdk 73.08, 2.6.0 -O3 = this body, 2.8.1 compile-failed; the unit cannot switch to 2.7.2 because eight already-matched functions drop below 100 under it).
 // ROUND 763 (park lane, this tree): un-parked and re-measured LIVE at 96.68% / 1196 bytes / 299 insns against retail's 1200 / 300, identical to the round 643/659/691/733 body, so it is still the best measured. The whole diff is ONE row group, the first four instructions of the func_80025D4C gather (retail: lw a1,D_800D3608 / lh a0,D_800D2D2C / lh v0,D_800C3EA8 / lb Red / mult / sw Red,16(sp) / lb Green / nop / sw ...; ours: lb Red / lh a0 / lw a1 / sw Red / lh v0 / lb Green / mult / sw ...); every other row is retail's and every remaining differing line is a branch offset that follows from the missing instruction. Read this round and confirmed UNRELATED: the unit's two closed walls are a narrowing trade (func_800A7064, sll/sra vs move) and a loop.c biv trade (func_800A8BF0, derived slot) - this park has neither, its residual is a call gather. Not source-reachable: expand_call's ordering (lever 'stack-arguments-are-expanded-before-the-register-argument-materialisation' carries the cc1_probe proof and this park's name), the unprototyped callee, the count/image locals, the tint locals (95.78), two permuter runs (won only by wrong code), and the preset axis (2.7.2 = 98.02 with retail's 300 insns but a different load order, cdk 73.08, 2.8.1 fails; the unit cannot move to 2.7.2 because eight matched functions drop below 100). Only a nop could be added and it has to sit where retail's does. CLOSED as unlinkable; no permuter run (below the 99% gate).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A6AE8);
+#else
 void func_800A6AE8(void) {
     u8 *pFlag;
     u32 *pData;
@@ -704,8 +706,8 @@ void func_800A6AE8(void) {
         BattleApplyColorTint(g_BattleColorSourceB, i, (u8 *)pData);
     }
     LoadImage(&g_BattleImageRect, D_800D3608);
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A6AE8);
+}
+#endif
 
 
 
@@ -918,7 +920,9 @@ void BattleUploadAndFreeImageResources(void) {
 // (2) the tail's pSections store belongs OUTSIDE the second test: retail has 'blez v0,.L800A7914' with 'sw a0,0x18(t6)' in the DELAY SLOT, i.e. the source stores pEntry->pSections = pSection right after the NULL check and then tests the field again. Moving the store out of the second if (it was inside) plus a do-while clear loop (retail's clear loop is a bottom-tested do-while: its guard 'lh v0,0xA' appears once at the top and once at the bottom) removed a DUPLICATED top test the old body had (569 -> the old for-loop spelling of the same body measured 569 / 2276 but with two top tests and the frame at 0x138).
 // REMAINING RESIDUAL, all of it one item: the store's reload width (ours 'lw t7,152(sp); sh', retail 'lhu t5,24(sp); sh') plus the register assignment it then cascades into. That is the ONLY instruction the body is short. Everything else in the tail now agrees: the bnez/NULL path, 'sh zero,10', the do-while with addiu 0x10, both 'lh v0,10' guards, the .L800A7908 pSections = NULL arm and the whole epilogue.
 // The body's slot for the copy is still 0x98, not retail's 0x18 (retail's 0x18 is the assign_parms home of the parameter, first in arg order, so retail's compiler homed numSections while ours homes only the 12 narrow params). The entry block therefore differs by that one slot and by the still-unclosed register wall the older notes describe at length (texX/texY reloaded in the preheader instead of held in s0/s2, pCur spilled around HeapAlloc/GetTPage, and the four missing segment mults). None of those were re-attacked this round. Note 's32 sections' at the top costs 8 frame bytes ONLY in the for-loop spelling; with the do-while tail the frame is retail's 0x130.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A7064);
+#else
 void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
                    s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0,
                    u8 green0, u8 blue0, u8 red1, u8 green1, u8 blue1) {
@@ -1111,8 +1115,8 @@ void func_800A7064(Misc23Block *pEntry, u16 *pCur, s32 rowBase, s32 scale, s32 t
     } else {
         pEntry->pSections = NULL;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A7064);
+}
+#endif
 
 
 
@@ -1385,7 +1389,9 @@ extern void BattleSnapActorToGround(BattleActor *);
 // ('s32 i' + a separate 'u16 flatBits' + 'i = flatBits < (u16)i'): same, and its join is
 // 'sltu $5,$2,1' where retail has 'sltiu $s4,$2,1'. Parked at 93.96; the missing sext stays
 // the single blocker.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A8BF0);
+#else
 void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23ModelBuffer *pModelBuffer, s16 arg4,
                    s16 arg5, s16 arg6, s16 arg7, s16 *pSpawnPos) {
     BattleModelPartList *pPartList;
@@ -1584,8 +1590,8 @@ void func_800A8BF0(s32 slot, u16 flags, Misc23PartBuffer *pPartBuffer, Misc23Mod
     } else {
         pActor->pModelFile = 0;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A8BF0);
+}
+#endif
 
 
 
@@ -1691,7 +1697,9 @@ extern u8 D_800C3509[];
 // relaunching-a-dead-pointer-local-for-a-later-heapalloc-flips-a-mirrored-pair): pTail 9
 // refs / 25 insns = 4.32 against pEntry 7 / 32 = 1.75, and pEntry would need 16 refs.
 // Round 484 closed the remaining cheap axes on this body. gcc-2.7.2-cdk-psx -G0 scores 85.41 (BattleAllocateArchiveFilePair 85.52, BattleUpdateAndDrawActors 78.14), so the unit's 2.6.0 -G0 preset is right and the mirror is not a compiler-version question. Two 'do { } while (0);' barriers (between 'pTail = pEntry;' and 'nameLen = base + 1;', and after 'pEntry->pBuffer2 = pTable;' before the if) are byte-identical at 99.14 / 26 lines, so the block-structure lever does not reach this pair. A fourth 3-minute permuter run from this body: 1339 iterations, base=80 best=80. NEW residual detail: the mirror is not the only difference - the 'pTable + index' sum is base-first in retail ('addu v0,s0,s1') and index-first in ours ('addu v0,s1,s0') although the source reads 'pTable[index - 1]', and the 0x8 store takes the cursor's register here where retail takes the entry's. Both residuals are register-level, so the body stays parked at 99.14.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A9540);
+#else
 void func_800A9540(s32 arg0) {
     Misc23ArchiveEntry *pEntry;
     Misc23ArchiveEntry *pTail;
@@ -1737,8 +1745,8 @@ void func_800A9540(s32 arg0) {
     pTail->pBuffer1 = NULL;
     ArchiveStartStreamQueue(g_BattleArchiveEntry, zero, zero);
     ArchiveSetIndex(pos.alignedIndex, pos.remainder);
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A9540);
+}
+#endif
 
 
 
@@ -1894,7 +1902,9 @@ extern void func_800A8BF0(s32, u16, Misc23PartBuffer *, Misc23ModelBuffer *, s16
 // ROUND 702 (redo lane, this tree): un-parked and re-measured LIVE at 95.12 percent / 692 / 173 against retail's 692 / 173, so the round-675 note is current and the body below is still the best measured. The residual is exactly the two halves above and they are ONE trade: the derived biv (preheader `sll v0,s7,1` + `addiu s8,v0,13`, loop `addu s0,s8,s2`) where retail recomputes (`sll s0,s7,1` in the bne slot, `addiu v0,s2,13`, `addu`), and because ours spends $30 on the biv base raw arg4 spills to 0x38 (retail keeps it in $30) so the frame is 0x70 against 0x68; plus pData/count swapped in $s3/$s4. TWO NEW SHAPES measured this round, neither better: block-scoping the slot local at the top of the loop body (92.49 / 692 / 173, 118 differing lines - the flags statements have to follow it and the whole hand-out rotates), and a `BattleActor *pActorSlot = &g_BattleActors[slot];` pointer for the seven stores with `slot` left for the call argument (79.29 / 664 / 166: the pointer local replaces retail's per-store `lw v0,0(s0)` address CSE and drops 7 instructions). levers.md entry c-a-derived-giv-biv-that-decline-does-not-buy-the-match names this park, and its round-675 addendum is the goto-back-edge trade (92.19 / 712 / 178), so this is NOT one edit from matching. TWO PERMUTER RUNS on this body (4 min base=978 best=808, 3 min best=803) found only WRONG CODE: both 'improve' by merging the entry cursor pSrc with the pBuf scratch pointer, so the loop reads its offsets out of the copied block instead of the entry list (the second also adds a dead pData reload after the HeapFree block) - the score gain is the two pointers sharing one register, which is exactly the live-range half of the residual, so no candidate is portable.
 // ROUND 722 (redo lane, this tree): un-parked and re-measured LIVE at 95.12 percent / 692 bytes / 173 insns against retail's 692 / 173, i.e. retail's exact SIZE, 98 differing lines - the round-675 note is current and the body below is still the best measured. Everything in the diff follows from ONE loop.c decision: ours derives 'slot' as a biv (preheader 'sll v0,s7,1' in the blez delay slot + 'addu fp,v0,13', loop 'addu s0,fp,i'), so $fp is spent on the biv base and raw arg4 spills to 0x38 (frame 0x70); retail recomputes ('sll s0,s7,1' in the bne delay slot, 'addiu v0,i,0xD', 'addu s0,s0,v0') and keeps raw arg4 in $fp (frame 0x68), which also rotates pData/count into s4/s3 - the entire 98 lines are that one trade. Three new shapes measured this round, all from this body: a 'do { } while (0);' barrier BETWEEN the 'flags -= 2' block and the slot statement is BYTE-IDENTICAL (95.12 / 692 / 173, block-boundary lever: loop.c's biv is not a block-structure question); reversing the addu spelling to 'slot = (i + 0xD) + (arg0 << 1);' is BYTE-IDENTICAL (the giv machinery canonicalises the operand order, and it does NOT stop the biv); flat left-assoc 'slot = i + ((arg0 << 1) + 0xD);' is WORSE (92.29 / 688 / 172, diffs 125). Combined with rounds 507-702 (26 shapes, 5 permuter runs that only won by wrong code, the goto back edge at 92.19 / 712 / 178 that buys retail's recompute but spills (s16)arg1, presets screened: 2.7.2 87.73, 2.7.2-cdk 75.62, and 2.7.2 breaks eight matched functions in this unit), no source spelling measured reaches retail's recompute together with this body's register hand-out. levers.md entry c-a-derived-giv-biv-that-decline-does-not-buy-the-match names this park.
 // ROUND 743 (redo lane, this tree): un-parked and re-measured LIVE at 95.12 percent / 692 bytes / 173 insns against retail's 692 / 173 (the round-722 note is current, 98 differing lines). Two NEW shapes measured this round, neither better: 'u32 slot' is BYTE-IDENTICAL (95.12 / 692 / 173 - an unsigned index does not change loop.c's combine_givs decision), and inlining the index expression '(arg0 << 1) + (i + 0xD)' at all eight sites with the 'slot' local removed is WORSE (86.65 / 688 / 172: cse re-forms one pseudo anyway, the preheader hoist moves and the whole hand-out rotates). So rounds 507-743 = 28 shapes plus 5 permuter runs, and the derived biv and the pData/count hand-out stay ONE trade: PARK.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A979C);
+#else
 void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
     u8 *pSrc;
     s32 i;
@@ -1945,8 +1955,8 @@ void func_800A979C(s32 arg0, s16 arg1, s16 arg2, s16 arg3, s16 arg4) {
     HeapFree(g_BattleArchiveEntry);
     DrawSync(0);
     HeapFree(g_BattleArchiveEntry->pBuffer1);
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A979C);
+}
+#endif
 
 
 
@@ -2105,7 +2115,6 @@ void BattleFreeAllModelSlots(void) {
     BattleFreeSpritePool(g_BattleSpritePool);
 }
 
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A9FF0);
 /* 99.90% (816 bytes = retail's exact size, 204 of 204 instructions, unit preset
    gcc 2.6.0 --expand-div -G0): whole body recovered, retail's frame (0x48) and
    saved set ($s0-$s5) exact, every call/load/store and both loop rotations equal.
@@ -2175,7 +2184,9 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A9FF0);
    l-a-volatile-pointer-to-pointer-forces-a-reload-of-every-element-read classes this as
    park-after-one-run; 20 spellings and 3 permuter runs already agree. Re-parked.
 */
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc23", func_800A9FF0);
+#else
 void func_800A9FF0(s32 arg0) {
     BattleActor **ppActors;
     BattleActor **ppSlot;
@@ -2231,7 +2242,7 @@ void func_800A9FF0(s32 arg0) {
         func_800A9FF0(arg0 * 2 + 0xE);
     }
 }
-*/
+#endif
 
 void BattleQueueActorCommand(u16 arg0, u16 arg1, void *arg2) {
     g_BattleCurrentActorSlot = arg0;

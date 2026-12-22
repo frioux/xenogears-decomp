@@ -820,7 +820,9 @@ void ArchiveConsolidateStreamFileEntry(int sectionIndex) {
 // makes both lhu's precede both sh's - retail's exact order (lhu v1,6(s0) / lhu v0,8(s0) / sh v1,blockCount / sh v0,D_8005A4B8) - and buys 90.67 -> 91.29.
 // Dead this round, all measured on this body: a separate u8 *pBlock local for the debug block pointer with the sector store reading it 90.61 / 88 lines; nRemaining = pSection->size; then pSection->id = ...; then nRemaining -= nBlockCount (to put the id store in retail's lhu v0,4(s2) delay slot) 89.15 / 160 lines; a named s16 local for g_ArchiveDebugStreamSectionCount used by both queue-arm PCreads 86.80 / 329 insns (it removes retail's second lh, so retail did not share it).
 // Residual now (82 lines), unchanged from the notes above: the pScratch sum's addu v0/move s0 pair (retail keeps the sum in a temp and the store reads the pointer; every spelling of the temp coalesces), the pSection->id store slot (this build emits it before the blockCount lh, leaving a nop where retail fills the lhu 4(s2) slot), the arm-1 nextId load+increment position (retail does it before the payload store; statement order is byte-identical either way - sched1 decides), the two li a2,0x20 hoisted into the 'mode & 8' beqz delay slots (retail has nop there), and the queue arm's whole block (queue index in s1 instead of retail's v0, sectionCount/curFileSize load order).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/libarchive", func_80028F30);
+#else
 s32 func_80028F30(s32* pDataOut, s32* pSectionOut) {
     s32 i;
     ArchiveStreamFileSectionHeader* pSection;
@@ -966,8 +968,8 @@ search:
 
     g_ArchiveStreamReadSectionId += pFound->unk2;
     return 0;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/libarchive", func_80028F30);
+}
+#endif
 
 
 

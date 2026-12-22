@@ -679,7 +679,9 @@ extern s32 g_GfxOTDepthShift;
 //   of the shadeMode test (to stop local_alloc treating pDst as block-local) is
 //   byte-for-byte the single copy at the join, because cross-jumping merges the
 //   two back before local_alloc runs - 2940 bytes, 97.45, identical diff.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc26", func_800B1F6C);
+#else
 void func_800B1F6C(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s32 depthBias,
                    s32 shadeMode) {
     BattleModelMeshPrim *pRec;
@@ -1053,8 +1055,8 @@ void func_800B1F6C(BattleModelFrame *pFrame, u8 *pDst, u_long *pOT, s32 flags, s
         pPacket += (pRec->outLen + 1) * 4;
         pRec = (BattleModelMeshPrim *)((u8 *)pRec + (pRec->len + 1) * 4);
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc26", func_800B1F6C);
+}
+#endif
 
 // Applies the model's tint to the colour bytes of every packet a frame expands
 // to, one channel sum per vertex, and mirrors them into the packet copy the

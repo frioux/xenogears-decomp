@@ -536,7 +536,9 @@ void SpriteSetAnimFile(SpriteData* pSprite, SpriteAnimPackageFileHeader* pAnimPa
 // {a0,a2,a3} rotation of the long-lived arm index - retail $a3 (offset $a0, pAnimation $a2), ours $a0
 // (pAnimation $a3) - i.e. global_alloc's choice for one cross-block pseudo, not a source statement.
 // Park stands at 77.17%. Do not re-brief.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/animation_scripts", func_800223B0);
+#else
 void func_800223B0(SpriteData* pSpriteData, s32 animId) {
     s32 prevGroup;
     s32 parity;
@@ -634,8 +636,8 @@ void func_800223B0(SpriteData* pSpriteData, s32 animId) {
                   (((u32)pSpriteData->flags_0xAC.flags >> 2) & 1))
                  << 3);
     *(u32*)((u8*)pSpriteData + 0x3C) = field0x3C;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/animation_scripts", func_800223B0);
+}
+#endif
 
 
 

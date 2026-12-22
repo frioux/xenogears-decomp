@@ -712,7 +712,9 @@ extern long FieldGetVec2Magnitude(long, long);
 //    1896 / 474, 87 differing lines - a dead-value copy that only lets the divisor keep a register; it
 //    closes 6 lines of the case-1 allocation tie and leaves the missing a2 instruction, which is what
 //    blocks the link. Not worth carrying in the parked text; one edit reproduces it if anyone continues.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc7", func_80099214);
+#else
 void func_80099214(void) {
     VECTOR normals[4];
     SVECTOR points[4];
@@ -840,8 +842,8 @@ walk:
         break;
     }
     g_FieldScriptVMStopFlag = 1;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc7", func_80099214);
+}
+#endif
 
 
 

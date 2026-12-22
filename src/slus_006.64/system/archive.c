@@ -711,7 +711,9 @@ int ArchiveStartStreamQueue(StreamDataQueueEntry* pQueue, s32 channel) {
 //   '114 conflicts: 72 74 76 78 80 86 91 93 114 2 4 5 29' - const1 conflicts with pLoc(93) but NOT with i(88), so gcc's find_reg hands it $s0, the register i already holds and no conflicting allocno needs. That share is exactly the 9th value in a slot retail spends a dedicated register on, i.e. retail's 236 vs our 234 (no-copy) is ONE save/restore pair: retail's const1 does not share.
 //   The only C-side lever left is ORDER, not a barrier: if pLoc outranked const1 it would claim $s0 first (it also does not conflict with i) and const1 would be pushed into a free numbered register - retail's shape. pLoc is 3 refs against const1's 5, and the distance is one floor_log2 step (a 4th reference), because 2*4/22 insns would outrank 2*5/60; retail's own 236-instruction stream contains no fourth reference to that address (def + the CdIntToPos arg + the CdControlF arg), so it is unreachable from C. The 948-byte body is 1 insn OVER retail (the s32 nIndex copy) and the 936-byte one is 2 UNDER (that copy plus the pair), so no body in between exists either.
 // PARKED on that arithmetic. Preset re-screened on this 948 body: Default 96.22, gcc-2.7.2-cdk 87.91, gcc-2.6.0 95.06 (and the unit cannot switch: ArchiveReadFile 99.93, ArchiveCdDriveCommandHandler 99.94 under 2.6.0). No permuter run: below the 99% bar, and round 552's run on this body found only wrong code.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_80029EB0);
+#else
 int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4, u16 arg5, u16 arg6, u16 arg7, u16 arg8, u16 arg9) {
     s16 i;
     s16 nClose;
@@ -823,8 +825,8 @@ int func_80029EB0(int index, u32* pStreamFile, int channel, int unused, u16 arg4
     g_ArchiveCdReadStartCount += 1;
     CdControlF(CdlSetloc, (void*)pLoc);
     return 0;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/archive", func_80029EB0);
+}
+#endif
 
 
 

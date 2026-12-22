@@ -367,7 +367,9 @@ void WorldMapFreeAreaNameString(void) {
 // / sh 2C2 / sh 2CA / li 296 ...` where retail has `li 44 / li 152 / sb 2BF / li 112 / li 296 / sh 2C2 / sh 2CA`,
 // i.e. retail hoisted EVERY li above the previous group's stores, which is why its 112 and 296 overlap and take
 // v0/v1 while ours reuse v0 throughout. Park at 98.05.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80092DF8);
+#else
 s32 func_80092DF8(void) {
     extern u16 g_WorldMapMode4AreaNamePanelFlags[] __asm__("g_WorldMapAreaNamePanelFlags");
     u16 flags;
@@ -404,8 +406,8 @@ s32 func_80092DF8(void) {
     SetSemiTrans(g_WorldMapAreaNamePanelPrim, 1);
     g_WorldMapAreaNamePanelPrim[1] = g_WorldMapAreaNamePanelPrim[0];
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80092DF8);
+}
+#endif
 
 // Twin of WorldMapUpdateAreaNameString above, over the Mode 4 area-name string and
 // slot id, plus the addPrim that links the name panel into the ordering table.
@@ -537,7 +539,9 @@ void WorldMapFreeMode4AreaNameString(void) {
 // order is not what creates retail's entry `addu t5,a1,zero` - the copy is the allocator's, as the
 // round-657 quotient table says. Park stays.
 // Round 700 re-measured live: 92.71% / 380 bytes / 92 insns, 76 differing rows. The whole residual is the a1 hand-out: retail copies pDst into t5 at entry (move t5,a1) leaving a1 for the fr*t mflo result and a0 for the OR accumulator, while this body keeps pOut in a1 and puts the same products in t5/t4/t2/t0/v1 with the accumulator in v1. The round-657 -da quotient table says no body emitting retail's 92 insns ranks pOut above five of the six mult results, so the difference is which RTL retail's products came from, not a spelling; every statement order, local type, alias, preset and two permuter runs measured above stand.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_800931D8);
+#else
 void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
     s32 i;
     s32 j;
@@ -581,8 +585,8 @@ void func_800931D8(u8* pSrc, u8* pDst, s32 count, u8* pFactors) {
             if (j < 0x100) goto scan;
         }
     }
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_800931D8);
+}
+#endif
 
 
 
@@ -979,7 +983,9 @@ s32 WorldMapGetTilePlaneHeight(s32 x, s32 z) {
 // Permuter re-run from this body: base=155 best=155, 1221 iterations, 181 s, PERMUTER_NONE (the round-741 constant local is already in).
 // Preset screens: gcc-2.6.0-psx 92.39 (and it would drop the preset's --dont-expand-li), gcc-2.7.2-cdk-psx 63.10 - not a preset question.
 // NAMED RESIDUAL: sched2 placement only - retail 'sll s3,s1,0x9' (x0) sits immediately after its andi, ours after both z-pair folds; retail 'sw zero,40(s1)' (edges[2].z = 0) sits before the height sll/sra, ours after. Identical instruction multiset, identical registers, nothing spilled (frame 56, vars=0), so this is rank_for_schedule alone.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80093A5C);
+#else
 s32 func_80093A5C(s32 x, s32 z) {
     WorldMapTileZoneCell* pCell;
     WorldMapTileGridScratch* pScratch;
@@ -1081,8 +1087,8 @@ s32 func_80093A5C(s32 x, s32 z) {
     } while (0);
     WorldMapInterpolatePlaneHeight((WorldMapPos*)&pScratch->edges[1], (WorldMapPos*)&pScratch->edges[2], (WorldMapPos*)pScratch->edges);
     return ((WorldMapPos*)&pScratch->edges[1])->y << 12;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc13", func_80093A5C);
+}
+#endif
 
 
 

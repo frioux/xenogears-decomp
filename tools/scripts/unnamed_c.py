@@ -6,8 +6,8 @@
     tools/scripts/unnamed_c.py <unit>       # just that file
 
 A function is a definition only when a signature at brace depth 0 is followed by
-`{` before any `;`, so prototypes, call sites and parked bodies (comments are
-stripped first) do not count. A plain `grep func_` counts all three: the count it
+`{` before any `;`, so prototypes, call sites, comments and parked bodies (the
+NON_MATCHING branches, removed first) do not count. A plain `grep func_` counts all three: the count it
 gave in round 149 (277 -> 252 "unnamed definitions") was really prototypes and
 calls, and the round-153 naming workers reported that several of the files they
 were given define no `func_` function at all.
@@ -15,6 +15,8 @@ were given define no `func_` function at all.
 import glob
 import re
 import sys
+
+import park
 
 SIG = re.compile(r"^[A-Za-z_][\w \t\*]*?\b(\w+)\s*\(")
 
@@ -26,7 +28,7 @@ def strip_comments(s):
 
 def definitions(path):
     depth, pending = 0, None
-    for line in strip_comments(open(path, errors="replace").read()).splitlines():
+    for line in strip_comments(park.strip_parks(open(path, errors="replace").read())).splitlines():
         t = line.strip()
         if depth == 0 and pending is None and t and not t.startswith(("extern", "typedef", "#")):
             m = SIG.match(t)

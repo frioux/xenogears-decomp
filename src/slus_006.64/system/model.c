@@ -999,14 +999,16 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_8003101C);
 // The 21 functions from here to func_80031870 are the same handwritten packet
 // builder with a different command code: both constants are materialised with
 // `li $at`, and gcc never allocates $at for a value temp, so no C reproduces it.
+/* Best C match, 72.78%: differs only in $at/$t0 vs $v0/$v1. */
+#ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_800315A0);
-/* Best C match, 72.78%: differs only in $at/$t0 vs $v0/$v1.
+#else
 void func_800315A0(u32* pLink, u32 addr) {
     u32 link = *pLink;
     *pLink = addr & 0xFFFFFF;
     *(u32*)(addr & 0xFFFFFF) = link | 0x4000000;
 }
-*/
+#endif
 
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/model", func_800315C4);
 

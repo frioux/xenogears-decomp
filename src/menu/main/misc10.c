@@ -237,7 +237,9 @@ void MenuFreeUnk438Panel(void) {
 // moves the hand-out, and it trades one closed pair for another. gcc-2.7.2 and
 // 2.7.2-cdk both reject this unit's own .i (try_flags.sh: compile-failed on both), so the
 // 2.6.0 preset is pinned by compilability, not by a scoring contest.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E1418);
+#else
 u32 func_801E1418(u8 slot, u8 index) {
     int i;
     u32 total;
@@ -293,8 +295,8 @@ row:
         return 0;
     }
     return total / count;
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E1418);
+}
+#endif
 
 
 
@@ -775,7 +777,9 @@ void MenuFreeGearScreenBuffers(void) {
 // levers, none of which is a 3.4x gap. Ninth permuter run on this body (3 min, -j 2): PERMUTER_NONE
 // base=145 best=145, 1249 iterations, identical to the eight before it (rounds 431-721 all
 // base=145 best=145). Closed; re-brief only with a different compiler.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E23CC);
+#else
 u8 func_801E23CC(void) {
     u8 active;
     u8 lastSlot;
@@ -911,8 +915,8 @@ u8 func_801E23CC(void) {
     g_Menu->pManager->shouldRenderPointerCursor = 0;
     g_Menu->pManager->unk3 = 0;
     return 1;
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E23CC);
+}
+#endif
 
 
 
@@ -1082,7 +1086,6 @@ void MenuFreeSubMenuPanels(u8 arg0) {
         break;
     }
 }
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E31C0);
 /* PARKED 99.75% (1020 bytes = retail's exact size; four differing lines, the
    residual is ONE instruction: retail's `andi v1,s1,0xff; beqz v1` where this
    body has `nop; beqz s1`). Applies one inventory item's stat effects to
@@ -1171,7 +1174,9 @@ INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E31C0);
    Confirms lever i-qi-narrowing-causes-the-cross-jump from a third direction.
    Do not reopen without a different compiler version.
 */
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc10", func_801E31C0);
+#else
 u16 func_801E31C0(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 itemIndex) {
     MenuShopItem* pItem;
     s16 statFlags;
@@ -1287,7 +1292,7 @@ u16 func_801E31C0(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 itemIndex) {
     }
     return (pItem->effectFlags & 0x4000) ? mpFull : 0;
 }
-*/
+#endif
 void MenuApplyDressingRoomSlotHpBonus(MenuDressingRoom* pDressingRoom, u8 charIndex, u8 targetIndex, u8 slotIndex, u8 isGear) {
     GameCharacter* pChar;
     GameCharacter* pTarget;

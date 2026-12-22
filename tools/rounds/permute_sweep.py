@@ -44,37 +44,26 @@ FIELDS = ["func", "unit", "pct", "tag", "base", "best", "iterations", "seconds",
 
 sys.path.insert(0, os.path.join(ROOT, "tools", "scripts"))
 import park  # noqa: E402
-
-STUB = re.compile(r'^INCLUDE_ASM\("asm/([^"]+)", (\w+)\);', re.M)
-PCT = re.compile(r"(?<![\d.])(\d{2}(?:\.\d+)?)\s?%")
+import parks_report  # noqa: E402
 
 
 def parks(tree):
-    """Every stub with a parked C body: (pct, unit, func, body hash)."""
+    """Every parked body that compiles: (pct, unit, func, body hash)."""
     found = []
     src = os.path.join(tree, "src")
+    scores = parks_report.read(os.path.join(tree, parks_report.TSV))
     for dirpath, _, files in os.walk(src):
         for name in files:
             if not name.endswith(".c"):
                 continue
             path = os.path.join(dirpath, name)
-            text = open(path, errors="replace").read()
             unit = os.path.relpath(path, src)[:-2]
-            for m in STUB.finditer(text):
-                func = m.group(2)
-                out = park.unpark(text, func, m.group(0))
-                if out is None:
+            for p in park.parks(open(path, errors="replace").read()):
+                if p.broken:
                     continue
-                body = re.search(park.DEF % re.escape(func), out, re.M)
-                if not body:
-                    continue
-                # The note sits above the stub or above the block below it; 80 lines
-                # either side is enough to see it and only orders the queue.
-                lines_before = text[:m.start()].splitlines()[-80:]
-                lines_after = text[m.end():].splitlines()[:80]
-                pcts = [float(p) for p in PCT.findall("\n".join(lines_before + lines_after)) if float(p) < 100]
-                digest = hashlib.sha1(body.group(0).encode()).hexdigest()[:10]
-                found.append((max(pcts) if pcts else 0.0, unit, func, digest))
+                row = scores.get((unit, p.name))
+                pct = row["fuzzy"] if row and row["fuzzy"] is not None else 0.0
+                found.append((pct, unit, p.name, hashlib.sha1(p.body.encode()).hexdigest()[:10]))
     return sorted(found, reverse=True)
 
 
@@ -144,8 +133,8 @@ def sweep(a):
             queue = [p for p in queue if any(p[1].startswith(u) for u in a.unit)]
 
         # Pass 1: the permuter's own score for each body as parked (a few seconds each).
-        # A note's percentage is unreliable for ordering (it is often a neighbour's), and
-        # the score is what the search minimises: ~40 is one register off, 800 is far.
+        # The fuzzy percentage is a coarse order; the permuter's score is what the search
+        # minimises: ~40 is one register off, 800 is far.
         scored = {(r["func"], r["body"]): r["base"] for r in results() if r["base"].isdigit()}
         todo = [p for p in queue if (p[2], p[3]) not in scored]
         print("sweep: scoring %d parked bodies" % len(todo), flush=True)
@@ -204,7 +193,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--report", action="store_true", help="print results instead of running")
     ap.add_argument("--briefs", action="store_true", help="with --report: emit permute-brief.js worker args")
-    ap.add_argument("--min-pct", type=float, default=0, help="only parks whose note claims at least this percentage")
+    ap.add_argument("--min-pct", type=float, default=0, help="only parks at least this percentage in reports/parks.tsv")
     ap.add_argument("--max-base", type=int, default=300, help="only bodies whose permuter score as parked is at most this")
     ap.add_argument("--minutes", type=float, default=3)
     ap.add_argument("-j", type=int, default=4)

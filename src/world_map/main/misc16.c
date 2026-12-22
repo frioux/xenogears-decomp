@@ -439,7 +439,9 @@ extern s32 func_800987AC(WorldMapMisc16Point* p0, WorldMapMisc16Point* p1, World
 // accounting; rounds 350/383/469/495/632/663/664/691/715): 257 / 258 / 260 / 261 insns are reachable at 87.14 / 89.27 /
 // 89.71 / 85.90, and the three 259-insn / 1036-byte spellings score 81.45 / 78.47 / 74.88. Preset grid re-confirmed dead
 // earlier (cdk 70.06, 2.6.0 69.89). Below 99%, so no permuter per the lane brief. Two scored runs, no new best, STOP RULE.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_800983A0);
+#else
 void func_800983A0(WorldMapMisc16Struct* p) {
     u8* pScratch;
     WorldMapMisc16Point* pQuad;
@@ -543,8 +545,8 @@ void func_800983A0(WorldMapMisc16Struct* p) {
         pMaskEntry++;
         pTex++;
     }
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_800983A0);
+}
+#endif
 
 
 
@@ -657,7 +659,9 @@ extern s32 WorldMapSubmitFileLoads(void);
 // ROUND 706 (park lane) re-measured 97.75 / 1644 bytes = retail's exact .size / 411-411 insns / 130 differing lines, correct code, and CLOSED the shape grid: the 130 rows are exactly three groups and nothing else. (1) EIGHT rows, the nest walk index: retail keeps it in s0 at all four entries (li s0,1 / li s0,73 / li s0,9 / li s0,17 then sll v0,s0,1) and this body has the same single allocno in v0 (li v0,N / sll v0,v0,N); id and the cellPointers element address are in s0/s1 in BOTH bodies, so that hand-out is the whole nest residual. (2) The CD corner loop: retail walks cornerIndices with a pointer biv in s1 (lui/addiu in the preheader, lh v0,0(s1), addiu s1,s1,2 in the bnez slot) and re-forms the tileIds base through lui at/addu at,at,v0/lh %lo(at); this body (goto + index) has the index form there. (3) The file corner loop is the mirror: retail is the INDEX form (sll v0,s2,1 in the preheader AND duplicated in the bnez slot, lui at/addu at,at,v0/lh per iteration, no pointer) while this body's for loop is strength-reduced to a pointer biv (lui/addiu in the preheader, lh v0,0(s3), addiu s3,s3,2 in the slot). Everything else - prologue, save order, free pass, both nest pairs, both div expansions, the tail - is instruction for instruction retail's at retail's size. NEW THIS ROUND, the one shape the round-642/664 grids did not have: CD loop as a for (so loop.c reduces it, retail's shape) PLUS file loop as a goto+index = 97.70 / 1648 bytes / 412-412 insns / 139 rows - ONE INSTRUCTION OVER retail, and the extra is not the file loop's entry test but the tileIds base: with the CD loop under loop.c the reduction drags lui s6/addiu s6 into the preheader and the body reads addu v0,v0,s6 + lh s0,0(v0), where retail re-forms the base through at. So retail has the corner-array reduction WITHOUT the tileIds hoist in the CD loop, a split no for/goto/pointer spelling of this body reached (this also re-reads round 642's 98.11 CD-pCorner body: its 1640 comes from losing that same hoist plus a preheader insn). Not retried, per the notes above: the CD-pCorner 1640/98.11 body (unlinkable), both-goto 1648, CD pCorner + file goto 1644/188 rows, preset grid cdk 75.72 / 2.6.0 does not compile / -O3 = -O2. Below 99 percent so no permuter run per the lane brief.
 // ROUND 715 (redo lane): re-measured 97.75% / 1644 bytes = retail's exact .size / 411-411 insns / 130 differing lines, correct code, unchanged. ONE NEW AXIS MEASURED AND CLOSED - the nest walk index allocno: splitting the single `idx` into four per-loop variables (idxA..idxD, disjoint live ranges, one per nest loop) is BYTE-IDENTICAL to the park (97.75 / 1644 / 411 / 130 rows), so gcc unified the four allocnos and the round-607 read stands: the tie is not the variable's whole-function live range. Read the tie off the emitted code instead: retail's `sll v0,s0,0x1` is NOT in place while this body's is `sll v0,v0,0x1`, i.e. idx dies in that shift in BOTH bodies (retail reduces grid[idx] to `addiu s3,s3,2` exactly as this body does) and only the register hand-out differs - so the knob is combine_regs' tie on a dying block-local qty, not the source spelling of the index. Two scored runs this round (baseline + the split), no new best; the remaining 130 rows are the three groups round 706 names (8 idx rows, the CD corner loop, the file corner loop). Not retried, all measured in rounds 642/664/706: for/goto/pointer combos, both-for-index (138 rows), CD-pCorner+file-goto (188 rows), preset grid cdk 75.72 / 2.6.0 does not compile / -O3 = -O2. Park is honest.
 // ROUND 741 (park lane): re-measured 97.75% / 1644 bytes = retail's exact .size / 411-411 insns / 130 differing lines, correct code, unchanged. ONE NEW AXIS MEASURED AND CLOSED - the do-while BARRIER lever on the round-706 (CD-loop-as-for + file-loop-as-goto) body, whose only defect is the tileIds base hoist: wrapping the CD corner fetch (`id = g_WorldMapGridTileIds.grid[g_WorldMapGridCornerTileIndices[k]];`) in a one-iteration do-while measures 97.60 / 1648 / 412-412 / 153 rows - the block split does NOT stop loop.c hoisting `lui s6,%hi(g_WorldMapGridTileIds)` into the preheader (still 4 bytes over retail), so a 411-instruction body with retail's CD reduction AND retail's file index form is not reachable through the barrier either. Two scored runs this round (baseline + the barrier), no new best. Park is honest.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80098CC0);
+#else
 void func_80098CC0(void) {
     s32 cell;
     u8* pSector;
@@ -790,8 +794,8 @@ void func_80098CC0(void) {
         WorldMapAddFileLoadRequest(0, 0, 0, 0);
         WorldMapSubmitFileLoads();
     }
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80098CC0);
+}
+#endif
 
 
 
@@ -875,7 +879,9 @@ extern void func_8009980C(u32* pSrc, u8* p1, u8* p2);
 // MEASURED THIS ROUND (all scored, all correct code): x1 read before pImg + y1 read-and-sub in one barrier = 96.60/992 (nop between the y1 load and its addiu); y1 read in the first block with only the '- 0x400' in a barrier = 95.72 (goes back to three head loads); no barrier at all = 95.05/988 (three head loads, the old park); y1 read + first four stores in the barrier with the sub+2 stores inside it = 96.62/988 but the y1 addiu sits one slot early; the shipped body = 97.18/988. NEXT LEVER: the v0/v1 mirror is symmetric across four independent values, which is what local_alloc's first-free-register scan does when the block has one extra (or one fewer) live caller-saved qty at the head - find the qty that occupies v0 in retail but not in ours. The tail row (d) is the cheapest probe for it: a body that puts the two increments before the RMW has to be one block, i.e. a while-shaped loop with the increments written at the end of the body (the guard must be an if, not a continue, which round 614 measured byte-identical).
 // ROUND 695 (park lane): NEW BEST 97.70% (was 97.18), 988 bytes = retail's exact .size, 247-247 insns, 94 differing lines, correct code. WHAT CLOSED THE INNER-LOOP LATCH ROW (the round-665 "cheapest probe", until now only suggested, never measured): the inner cell loop is a rotated do-while with the guard as an if and the two increments WRITTEN AT THE END OF THE BODY, BEFORE the 0x328 volatile read-modify-write - i = 0; do { if (clipResult != -1) { body } i++; k++; *(volatile u16*)(pScratch + 0x328) += 0x800; } while (i < 5); - because retail's latch is [i++][k++][RMW][slti][bnez] while a for loop (continue or trailing if) emits [RMW][i++][k++]. The guard's branch target is the increments block in both bodies, which is why three rounds read this row as sched1's. Rows still differing in that latch: our k++ (addiu s7,s7,1) fills the volatile lhu's delay slot where retail has nop and moves it into the bnez slot, and our sll v0,s7,1 (the clipResult index) is hoisted into the bnez delay slot where retail recomputes it at the loop top - two sched1 rows riding the same allocator question as the cell body. MEASURED THIS ROUND, all full diffs: the round-642/664 park (for + continue) re-measured 97.18 / 988 / 247 / 92; the do-while latch above 97.70 (THE PARK); that body with the coord read order swapped to retail's (y0 at 0x32C first) 97.67 / 94 rows, so the source order of the two volatile reads still does not move the a0/a1 pair or the load order (confirms round 665); all four coords as s32 locals 95.88 / 996 bytes / 249 insns, two over retail's size and unlinkable (the HImode qty is what keeps the stream at 247). REMAINING RESIDUAL, unchanged in kind: the cell body's caller-saved hand-out is MIRRORED - retail puts rowOrigin + the 9x chain + tileId in v0 and x1/y1 in v1, ours the mirror; retail y0 in a1 and x0 in a0 (ours x0 a1, y0 a0); the -1 constant in t0 where ours has a2 - plus the seven reloc-only rows (D_1F800002 / D_1F800370 / D_1F800328/330/338/340). Both bodies emit the same 247 instructions, so the mirror is the barrier's global/local split: x1 (defined before the do-while, used inside) and y1 (defined inside, used after) are both global allocnos and ours are ranked the opposite way to retail's. Below 99 percent, so no permuter run per the lane brief.
 // ROUND 734 (park lane): re-measured unchanged at 97.70% / 988 bytes = retail's exact .size / 247-247 insns / 94 differing lines, correct code. NEW MEASUREMENTS THIS ROUND, both scored, both 988 bytes / 247 insns / 94 rows: (a) coord read order swapped to retail's literal stream (y0 at 0x32C read FIRST, x0 at 0x328 second) = 97.67 - the loads move to retail's addresses but the a0/a1 pair does NOT flip: the register mapping is attached to the VARIABLE (the 0x32C value lands in a0 and the 0x328 value in a1 in BOTH read orders, so retail's sh a1,820 / sh a0,824 needs something else than read order); (b) declaration order x0-before-y0 with retail's read order = byte-identical to (a), so declaration order is not the handle either (the round-695 note's claim holds, now measured on the round-695 body). Residual unchanged in kind: the cell body's caller-saved hand-out is MIRRORED (retail rowOrigin + 9x chain + tileId in v0/v1 alternating from v1, x1 in v1, y1 in v0; ours the exact mirror), retail keeps -1 in t0 where ours has a2, retail y0/x0 in a1/a0 vs ours a0/a1, plus the seven reloc-only rows (D_1F800002 x2 / D_1F800370 / D_1F800328/330/338/340 x7) and the latch rows (our k++ fills the volatile lhu delay slot where retail has nop + k++ in the bnez slot; our sll v0,s7,1 hoisted into the bnez delay slot where retail recomputes it at the loop top). Analysis this round: the mirror reduces to ONE global-alloc question - x1 (def in the pre-barrier block, use inside) and y1 (def inside, use after) are both global allocnos with equal floor_log2 buckets and near-equal live lengths, and ours ranks x1 first (x1 takes v0, y1 v1) while retail ranks y1 first (y1 v0, x1 v1); every spelling that changes either live length (moving a read or a store) breaks retail's load or store order first, so the ranking is not source-reachable from this schedule. Per the mirrored-caller-saved-pair lever (round 611/696), the next lane needs the -dl/-dg dispositions (qty order in the cell body's blocks) before trying more spellings. Below 99 percent, so no permuter run per the lane brief. NOT RETRIED (closed by earlier notes): preset grid (cdk 75.72 / 2.6.0 does not compile / -O3 = -O2), four permuter runs, barrier placements (six scored shapes in rounds 645/664/665), volatile pins, s32 coords (95.88 / 996 = unlinkable).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_8009932C);
+#else
 void func_8009932C(u8* p0, u8* p1, WorldMapMisc16Struct* p) {
     u8* pScratch;
     s32 i;
@@ -951,8 +957,8 @@ void func_8009932C(u8* p0, u8* p1, WorldMapMisc16Struct* p) {
         } while (i < 5);
         *(volatile u16*)(pScratch + 0x32C) -= 0x800;
     }
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_8009932C);
+}
+#endif
 
 
 
@@ -1095,7 +1101,9 @@ INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_8009932C);
 // in retail - pTbl, the shade phase and the -1 sentinel are all preheader-hoisted in both bodies, and loop.c's choice is not what
 // differs. Four permuter runs from this body already report NONE (last: 8 min / 4432 iters / base 70 best 70), preset grid closed
 // (cdk 97.58, 2.6.0 94.35, -O3 = -O2), so per the lane brief no fifth run was spent. Park is honest.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80099708);
+#else
 void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
     WorldMapMisc16Pkt* pPkt;
     WorldMapMisc16TblEntry* pTbl;
@@ -1144,8 +1152,8 @@ void func_80099708(u32* pSrc, u8* p1, u8* p2, WorldMapMisc16Rect* pRect) {
         col += 0x200;
     }
     func_8009980C(pSrc, p1, p2);
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc16", func_80099708);
+}
+#endif
 
 
 

@@ -417,7 +417,9 @@ extern s32 g_FieldPortraitSlotCursor; // which portrait slot the next allocation
 // its .x load lands a row early; (e) with the D_800AEAE4_x alias for that walker is byte-identical to this body
 // (gcc merges the two views at the same address anyway). `pEntriesSecond = &D_800AE1E0[1]; pEntriesSecond[faceId*2]`
 // changes nothing (the +1 stays a load displacement), so the pEntries re-form needs a genuinely separate symbol.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box", func_8009C154);
+#else
 extern FieldArchiveRequest D_800B00C8_queue[] __asm__("D_800B00C8");
 s32 func_8009C154(s32 faceId) {
     FieldPortraitTIMRect* pRects;
@@ -510,8 +512,8 @@ s32 func_8009C154(s32 faceId) {
     *(void**)((u8*)D_800B00C8 + requestOffset + 4) = NULL;
     ArchiveStartStreamQueue(D_800B00C8_queue, 0, 0);
     return -1;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box", func_8009C154);
+}
+#endif
 
 
 

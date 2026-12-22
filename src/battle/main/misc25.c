@@ -725,7 +725,9 @@ void BattleSetBlockSlotCommand(u8 *pPool, s32 index, u8 unk2, u8 unk3, s16 x, s1
 // expanded, so op0 is a fresh pseudo on that route too. Sixth permuter run on this body (3 min -j 2, 1102
 // iterations): PERMUTER_NONE base=260 best=260. Closure stands: the shape is not reachable from any source form
 // that keeps the mult result in a pseudo cc1 is willing to reuse as both operand and target.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc25", func_800B026C);
+#else
 void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     u16 vec[3];
     s32 i;
@@ -908,8 +910,8 @@ void func_800B026C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
         }
     }
     D_800C3B8C = 0;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc25", func_800B026C);
+}
+#endif
 
 
 
@@ -1002,7 +1004,9 @@ extern u16 D_800D3360;
 // BattleComputeScaledSine 88.95, BattleModelQueueTransformCommand 89.43, BattleGetActorActionEntry 96.08).
 // Verdict: PRESET_NONE - retail's tied `la` is the 2.6.0/maspsx macro form and the +2 fold is that compiler's
 // expand-time behaviour, so the residual stays the closed compiler axis the lever records. Body unchanged.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc25", func_800B0B14);
+#else
 s16 func_800B0B14(s32 index) {
     u8 work[0x10];
     s16 vec[3];
@@ -1045,8 +1049,8 @@ s16 func_800B0B14(s32 index) {
         vec[1] = D_800C3544;
     }
     return vec[1];
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc25", func_800B0B14);
+}
+#endif
 
 
 

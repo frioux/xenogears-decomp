@@ -555,7 +555,9 @@ int StoreImage(RECT *rect, u_long *p) {
 // h-do-while-is-the-store-barrier / round 627: retail hoists the call's arg copies (li a2,20;
 // move a3,zero; lui/lw v1) into the head block AND keeps arg0's load in the tail, and cc1 emits
 // the arg copies at the call site, so any boundary that buys the tail also moves them down.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu", MoveImage);
+#else
 int MoveImage(RECT *rect, int x, int y) {
     u_long *pPacket;
 
@@ -569,8 +571,8 @@ int MoveImage(RECT *rect, int x, int y) {
     D_80056984 = (y << 16) | (x & 0xFFFF);
     D_80056988 = *(u_long*)&rect->w;
     return g_GpuSysFuncs->unk08(g_GpuSysFuncs->unk18, pPacket - 2, 0x14, 0);
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu", MoveImage);
+}
+#endif
 
 
 

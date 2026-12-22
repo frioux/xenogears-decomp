@@ -591,7 +591,9 @@ void FieldSetGearModelAnimationForActor(int, int, FieldActor*);
 // -> floor_log2*refs/live 0.104 against arg1's 0.055; retail's 3 refs give 0.031, i.e. the arg copy that spares the
 // store's own reference IS the store-through-$a0 shape), so this needs the reference the store shape would remove.
 // Below the 99% gate, so no permuter run.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc11", func_80092894);
+#else
 s32 func_80092894(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
     FieldActor* pFieldActor;
     ActorData* pActorData;
@@ -687,8 +689,8 @@ walk:
         return -1;
     }
     goto arrived;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc11", func_80092894);
+}
+#endif
 
 
 

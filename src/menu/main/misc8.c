@@ -439,7 +439,9 @@ s32 MenuMaxStatValue(s32 unusedArg, volatile u16* p0, volatile u16* p1) {
 // 244 differing lines - the copy wins the ninth callee-saved register off deltaPrimOfs (which then reads
 // 0x48(sp) at the copy site) instead of off colorOfs, exactly as round 718 measured at 90.30.
 // 92.30 (was 92.26)
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc8", func_801D8644);
+#else
 void func_801D8644(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
     u16* pStat;
     u16* pSaved;
@@ -572,8 +574,8 @@ void func_801D8644(u_char arg0, s32 arg1, s32 arg2, u_char arg3, u_char arg4) {
             goto row;
         }
     }
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc8", func_801D8644);
+}
+#endif
 
 
 
@@ -757,7 +759,9 @@ void MenuDrawStatTable(s32 arg0, u_char arg1, s32 arg2, s32 arg3) {
 // real residual to attack: with a word local the value gets HOISTED into a register and truncated per iteration
 // (`lw 0x28(sp)` + `andi 0xffff`) where retail reloads it with `lhu`; the fix is to keep that value in memory, i.e. raise
 // loop register pressure elsewhere, not to go back to u16.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc8", func_801D8EA4);
+#else
 void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     s32 rowCount;
     u16 rowX;
@@ -877,8 +881,8 @@ void func_801D8EA4(u_char arg0, u_char arg1, u_char arg2, u_char arg3) {
     ((MenuEquipmentPanel*)g_Menu->pEquipmentPanel)->renderContext = g_Menu->renderContext;
     g_Menu->pManager->shouldRenderPanel[1] = 1;
     HeapFree(pHeap);
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc8", func_801D8EA4);
+}
+#endif
 
 
 

@@ -588,7 +588,9 @@ extern void func_800732AC(void* pDst, void* pSrc, s32 n);
 //    MECHANISM (new this round; read before a fifth lane): the whole residual is ONE copy in the preheader. Retail ends it 'lw v1,0(s0)' then 'addiu a1,v1,0x25' - two pseudos, so the loop giv's home is picked independently of the loaded pool pointer. Here gcc ties them ('addiu v1,v1,0x25') because the load dies AT the giv init, which is exactly the case where local-alloc hands a new qty the dying operand's register. So no spelling of the LOOP body can move it: the load pseudo needs a second reference that survives past the giv init, and retail has none - its tail calls func_800732AC with a RELOAD of g_BattleDrawPrimPools[0] ('lui a1,%hi; lw a1,%lo'), not with p - so the source that produced retail's stream leaves p dead after the preheader. Spelling the tail with p instead DOES keep it live, but then it needs a callee-saved register across the loop, which retail's prologue does not save (only ra and s0).
 // round 725 re-measured live: 94.35% / 536 bytes / 134 insns (retail 532 / 133) - the note above is still exact, no new shape; lever lookup on the preheader tie returns only the 'load dest coalesces onto the dying base' family, which is what the mechanism paragraph already describes as unreachable. Below the 99 percent bar, so no permuter run.
 // re-measured live before this re-park: 94.35% / 0x218 bytes / 134 insns (retail 0x214 / 133) - every note above is still exact. Two further checks this lane: the lever index entry a-masked-address-temp-breaks-a-giv-tie is a BLOCK-LOCAL hard-register hand-out (its proof is a -dl line reading 'in block N') and not a cross-loop giv init, so it does not reach this residual; and the do-while barrier lever already carries a ROUND 662 LIMIT entry for this very function. Kept the +1-instruction body over the +2 field-order variant - neither can link, and this is the smaller park. Do not brief this function again without an allocno-priority argument.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc9", func_80082C4C);
+#else
 void func_80082C4C(u8* pArg) {
     TIM_IMAGE tim;
     POLY_FT4* p;
@@ -643,8 +645,8 @@ void func_80082C4C(u8* pArg) {
         p++;
     }
     func_800732AC(D_8009278C, g_BattleDrawPrimPools[0], 0xA00);
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc9", func_80082C4C);
+}
+#endif
 
 /* What this body cost to recover, all load-bearing:
    - `cam.vx -= 0x3F80; cam.vz -= 0x3F80;` are separate statements: retail
@@ -800,7 +802,9 @@ extern s32 BattleGetFloorHeightAtPosition(VECTOR* pPos, s32 fixHeights);
 // frame), so retail's `la` 6 insns later and its s1 reuse stay unreachable from source under this preset.
 // ROUND 700 re-measured live (97.38% / 908 bytes / 225 insns, unchanged) and SPENT THE PERMUTER ROUND the earlier lanes never did: one 3-minute run, 1260 iterations, PERMUTER_BETTER base=745 best=690 - and its only find is NOT SHIPPABLE. The candidate wraps the middle scale statement in an if/else on pA->y with the two arms IDENTICAL, which is semantically neutral C that no programmer writes; it measures 97.63% / 908 / 225 with 102 differing lines (vs this body's 120), i.e. the whole 0.25 is an extra BASIC BLOCK inside that arm shifting the allocno order, not a real edit. Also measured this round and worse: the same else-if nested one level deeper (plausible source, byte-identical 97.38 / 908 / 120 - nesting alone buys nothing, only the extra block does) and the round-662 two-statement in-place split of the same arm (scale = c - 0xA0; scale *= 16;) at 96.04% / 912 / 226 / 128 lines, which makes the addiu write the variable's own register where retail writes scratch v0. So the arm must stay ONE statement, and the residual stays retail's saved-register hand-out (retail s2=pA, s1=pB reused as pTarget, s0=scale/floorY; ours s1=pA, s0=pB, s2=pTarget, a3=scale) at retail's exact byte count.
 // round 725 re-measured live before any edit: 97.38% (908 bytes / 225 insns) - NOT the 97.07 the note above claims, so that number is stale (same body, no edit made); the residual is unchanged and is the one the note describes: the target base sits in $s2 (retail $s1) and its `la` is emitted at the def site instead of six instructions later in the `lw v0,4(s2)` delay slot, which rotates 120 lines with the byte count and instruction count retail's. Both cheap axes are already measured dead above; below the 99 percent bar, so no permuter run.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc9", func_80083310);
+#else
 void func_80083310(s32 arg0) {
     VECTOR pos;
     VECTOR delta;
@@ -881,8 +885,8 @@ void func_80083310(s32 arg0) {
         pos.vy = scale;
     }
     g_BattleCameraPosY = pos.vy;
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc9", func_80083310);
+}
+#endif
 
 // best 97.07% (908 bytes / 225 insns = retail's exact size; the instruction
 // stream below is identical to retail's except where the target-address `la` sits).

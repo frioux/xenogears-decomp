@@ -387,7 +387,9 @@ int WorldMapSnapCameraToPlayer(int idx) {
 // Preset screens: gcc-2.7.2-cdk 81.46, -O3 byte-identical, 2.6.0 and -G0 reject the body.
 // permute.sh CANNOT run here: its objdump fold asserts on this function's R_MIPS_PC16 branch
 // relocations, so the base never parses.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5_b", func_8007C7D8);
+#else
 s32 func_8007C7D8(s32 idx) {
     WorldMapPlayer *pPlayer = g_WorldMapSlots + idx;
     WorldMapTrackPoint *pPoint;
@@ -540,8 +542,8 @@ skipPath:
     g_WorldMapPathFrame[0].vy += ((u16 *)pScratch)[0x51];
     g_WorldMapPathFrame[1].vy += ((u16 *)pScratch)[0x51];
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc5_b", func_8007C7D8);
+}
+#endif
 
 
 

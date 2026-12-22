@@ -27,6 +27,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import park
+
 ROOT = Path(__file__).resolve().parents[2]
 INCLUDE = re.compile(r'^INCLUDE_ASM\(\s*"([^"]+)"\s*,\s*(\w+)\s*\)', re.M)
 DEF_HEAD = re.compile(r'^[A-Za-z_][\w \t*]*?\b(\w+)\s*\([^;]*\)\s*\{', re.M)
@@ -129,25 +131,14 @@ def shared_decls(src):
     return "".join(dict.fromkeys(out))
 
 
-def chunks(src, names):
-    """Split the source into (function name, text) chunks in file order."""
-    marks = []
-    for m in INCLUDE.finditer(src):
-        marks.append((m.start(), m.group(2)))
-    for m in DEF_HEAD.finditer(src):
-        if m.group(1) in names:
-            marks.append((m.start(), m.group(1)))
-    marks.sort()
-    # a chunk runs from its first mark to the next mark that belongs to another function
-    out = []
-    for i, (pos, name) in enumerate(marks):
-        nxt = len(src)
-        for pos2, name2 in marks[i + 1:]:
-            if name2 != name:
-                nxt = pos2
-                break
-        out.append((pos, name))
-    return out
+def marks_of(src):
+    """(position, name) of every function: its stub, its definition, or its whole park."""
+    parks = park.parks(src)
+    for p in parks:      # blank the blocks so nothing inside one is a mark of its own
+        src = src[:p.start] + " " * (p.end - p.start) + src[p.end:]
+    return sorted([(m.start(), m.group(2)) for m in INCLUDE.finditer(src)]
+                  + [(m.start(), m.group(1)) for m in DEF_HEAD.finditer(src)]
+                  + [(p.start, p.name) for p in parks])
 
 
 def main():
@@ -169,15 +160,16 @@ def main():
     # alone put every C definition before the first stub into the header, so each run
     # got a copy of them and the head file failed with "redefinition of ..." (round 425,
     # battle/main/misc11_b, whose first INCLUDE_ASM sits after five C functions).
-    starts = [m.start() for m in INCLUDE.finditer(src)] + [m.start() for m in DEF_HEAD.finditer(src)]
-    header_end = min(starts) if starts else 0
+    every = marks_of(src)
+    header_end = every[0][0] if every else 0
     header = src[:header_end]
 
     addr = addresses(a.unit)
     start_off, _ = unit_range(binary, unit)
     off = lambda name: start_off + addr[name]
 
-    marks = chunks(src, set(addr))
+    stubs = {m.group(2) for m in INCLUDE.finditer(src)}
+    marks = [(pos, name) for pos, name in every if name in addr or name in stubs]
     order = []
     seen = set()
     for pos, name in marks:
@@ -229,7 +221,7 @@ def main():
             # identical repetition is legal C89 but these units redeclare a struct
             # with a different body, which is `conflicting types` (round 554,
             # battling/main/misc12_r1).
-            shared = shared_decls(src)
+            shared = shared_decls(park.strip_parks(src))
             for blk in decl_blocks(header):
                 shared = shared.replace(blk, "", 1)
             body = shared + "\n" + body

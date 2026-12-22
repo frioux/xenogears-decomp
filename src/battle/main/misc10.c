@@ -688,7 +688,9 @@ s32 BattleExecScriptOpcode(u8 **ppCommand, u8 slot, s32 row) {
    same point, which this allocator will not do. Permuter from this body: base 21 best 21, 1773 iterations,
    3 minutes, nothing (six rounds have now run on this function). All 28 cases, every call site, both return
    paths and the table in jtbl_8006FE0C match. */
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc10", func_8007F8C0);
+#else
 s32 func_8007F8C0(u8 **pCursor, u8 arg1) {
     char ret = 0;
     s32 cont = 0;
@@ -794,8 +796,8 @@ s32 func_8007F8C0(u8 **pCursor, u8 arg1) {
     ret = next;
 out:
     return ret & 0xFF;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc10", func_8007F8C0);
+}
+#endif
 
 
 

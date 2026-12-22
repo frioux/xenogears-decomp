@@ -1150,7 +1150,9 @@ int WorldMapInitGroup1Actor(int index) {
 // sched2's SI-mode vs QI-mode priority, not source order. Permuter (3 min, -j 2):
 // PERMUTER_NONE base 120 best 120. Preset ruled out earlier: 2.7.2-cdk gives 83.56.
 // ROUND 547 AUDIT: re-measured 99.36% / 2680 bytes (retail's exact size), 670 = retail's insn count; residual unchanged (the displaced g_WorldMapPlayerPosition load pair in the shared case 3/23 tail). NEW THIS ROUND - the displacement is NOT sched2 and NOT statement order: compiling this unit's own .i with the unit cc1 plus -fno-schedule-insns2, and separately -fno-schedule-insns, leaves the load in the SAME late slot (after the six dirX*13952 insns), so the late position is the RTL emission order of the subtraction: for A - B*C gcc emits the multiply's insn sequence before the leaf load. Retail keeps a separate source statement for the position read, which is why a 's32 nPosX' local read after the two stores fixes the ORDER (the load lands in retail's slot, the rest of the tail identical) - but it costs a two-way register rotation: pos takes v1 and dirX a0 where retail has pos a0 and dirX v1, each arm reloading dirX (v2 form). Measured this round, all 2680 bytes: pos local after the stores 99.10 (207 differing lines, the rotation only); pos local declared before nDirX 99.10 (byte-identical to it); s32 load cast 99.10 (identical); pos local plus inline pActor->dirX twice in the x expression 98.38 / 2676 (loses the per-arm dirX load); pos local read BEFORE the two stores 98.26 / 2688. So the two residuals are mutually exclusive as in the lever a-loads-source-position-switches-the-whole-allocation-family: order (99.10, rotation) vs registers (99.36, displaced load). No -da/-dl/-dg dump is available in tools/gcc-2.7.2-psx/cc1 (all dump flags produce no file and empty stderr), so the rotation cannot be checked with the floor_log2(refs)*refs/live arithmetic on this toolchain.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc6", func_8007EE34);
+#else
 int func_8007EE34(int index) {
     WorldMapActor *pActor = &g_WorldMapSlots[index];
     WorldMapGroup *pGroup = &g_WorldMapGroups->groups[1];
@@ -1423,8 +1425,8 @@ int func_8007EE34(int index) {
     }
     }
     return nResult;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc6", func_8007EE34);
+}
+#endif
 
 
 
@@ -1686,7 +1688,9 @@ int WorldMapUpdateSlotActor(int index) {
 // group from C, and the do-block is what holds retail's store order. PARKED unchanged at
 // h-a-return-constant-leads-the-store-group-only-in-retail.
 // best 93.41% (164 bytes = retail's 41 insns). Round 730 park lane re-measured this body live at 93.41 / 164 / 41 and read the tail against retail's: the emitted constant/store interleave is already retail's 1-for-1 (x, y, pStateIds, pStateFrames-const, state, z, stateIndex, pStateFrames-store), so the residual is ONE cause - retail's (set (reg 2) (const 3)) is live before the group, so its four constants rotate through $v1 and z through $a0 while ours take $v0/$v1 and the 3 is emitted last. levers.md h-a-return-constant-leads-the-store-group-only-in-retail owns it: every 'return const' set is emitted after the last register-needing store (measured 93.41), 'return 3' inside the do-block gives the 3 early but loses the store order (88.66), a named pStateFrames constant plus return-inside is 93.39 ($a0, not $v0), all 24 trailing-store source orders keep the 3 last, the EBB-fence do-block before the group is deleted by loop.c (88.66), and -O3 93.41 / cdk -G0 82.8 close the preset axis. No permuter run: 93.41 is below the 99% threshold and rounds 202/312 already ran 2111+ iterations from this exact body. Stub is convertible (no dlabel, nothing after .size); park stands at that lever.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc6", func_8007FC8C);
+#else
 int func_8007FC8C(int index) {
     WorldMapRoot *pRoot = g_WorldMapGroups;
     WorldMapActor *pActor = &g_WorldMapSlots[index];
@@ -1703,8 +1707,8 @@ int func_8007FC8C(int index) {
         pActor->pStateFrames = (void *)0x80;
     } while (0);
     return 3;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc6", func_8007FC8C);
+}
+#endif
 
 
 

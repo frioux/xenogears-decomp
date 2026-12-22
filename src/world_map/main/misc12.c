@@ -249,7 +249,9 @@ s32 WorldMapFindStepDirection(s32 *pPos, s32 *pDir, s32 nSpeed) {
 // later store deleted compiles BYTE-IDENTICALLY (99.79), so the embedded-assignment lever does
 // not reach a caller-saved one-ref tie here; and a 4-minute permuter run is PERMUTER_NONE
 // base=25 best=25 (1791 iterations), the third run on this body (round 516 4-min, round 529 3-min).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12", func_8008E190);
+#else
 s32 func_8008E190(s32 idx) {
     WorldMapPlayer *pPlayer;
     u16 *pScratchPos;
@@ -358,8 +360,8 @@ s32 func_8008E190(s32 idx) {
     }
     nY = nRet;
     return nY;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12", func_8008E190);
+}
+#endif
 
 
 
@@ -499,7 +501,9 @@ extern s32 g_WorldMapDrawMode;
 // MEASURED REDO13, closing the note's own 'next thing to try': the empty do{}while(0) barrier in the state-0x24 arm, right after its third pScratchHalf[0x50..0x52] store and before the RotMatrixYXZ pair, is WORSE - 81.07% / 8036 bytes / 2009 insns (+1 insn, +4 bytes). Reverted; do not retry it, the case-0x22/0x24 tail is not where a barrier helps.
 // REDO13 call census on the CURRENT body (corrects the stale 15 Init / 12 Rot line above): WorldMapInitSpriteGroupSprites 16 (retail 17), RotMatrixYXZ 14 = retail 14, WorldMapStartSlot 28=28, DeactivateSpriteGroup 18=18, GetTilePlaneHeight 10=10, GetTileHalfIndex 6=6. So the 0x29/0x31 barrier already split the ROT copies apart - all six Rot pairs are distinct now - and the ONE remaining missing callee is an InitSpriteGroupSprites; the 59-instruction gap is therefore NOT the merge count alone but that one Init copy plus the callee-saved set (ours spends an extra ) and the per-site address re-forming (retail re-forms lui/lhu per copy where ours reads a register that already holds the address).
 // REDO13: gcc-2.7.2-psx cc1 REJECTS -fno-cross-jumping ('cc1: Invalid option'), so the cross-jump merge cannot be turned off by a flag and try_flags.sh --opt '-O2 -fno-cross-jumping' compile-fails. The merge has to be defeated from the source, one copy at a time, with the barrier (lever d-crossjump-survivor-is-the-last: first arm only).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12", func_8008E76C);
+#else
 s32 func_8008E76C(s32 idx) {
     WorldMapPlayer *pPlayer;
     s32 *pScratch;
@@ -1419,8 +1423,8 @@ s32 func_8008E76C(s32 idx) {
         WorldMapAddSlotPosition(2, &pPlayer->x);
     }
     return nRet;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc12", func_8008E76C);
+}
+#endif
 
 
 

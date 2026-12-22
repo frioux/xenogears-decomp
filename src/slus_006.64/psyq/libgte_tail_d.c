@@ -11,13 +11,15 @@
 // See psyq/libgte_tail for how the pads are handled and why TransMatrix stays
 // asm.
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_tail_d", TransMatrix);
 /* best attempt 0.00%. The original keeps m in a0 (stores at 0x14/0x18/0x1c off
    a0), loads v->vx/vy/vz into t0-t2 before any store, and copies a0 into v0
    after the last store. Every C form tried (three separate temps, temps in
    declaration order, m copied to a local pointer, `return (MATRIX *)m`) makes
    gcc 2.7.2 coalesce the return value into v0 at entry and reuse $3-$5 as the
-   temps:
+   temps: */
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgte_tail_d", TransMatrix);
+#else
 MATRIX *TransMatrix(MATRIX *m, VECTOR *v) {
     long t0, t1, t2;
 
@@ -29,7 +31,7 @@ MATRIX *TransMatrix(MATRIX *m, VECTOR *v) {
     m->t[2] = t2;
     return m;
 }
-*/
+#endif
 
 
 /* Sony's vector.s. Each word of the matrix is a pair of shorts scaled by the

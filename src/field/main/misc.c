@@ -229,8 +229,9 @@ extern void func_80026F44(s32 count, s32 level, u16* pDst, u16* pSrc);
 // sinks the D_800C3A48 reload below the stores, so the barrier only perturbs the
 // block, it does not re-rank the pair), and a FOURTH permuter run is
 // PERMUTER_NONE base=25 best=25 over 1481 iterations. Parked for good.
-/*
-// PARK_LIVE: 99.59% 532 bytes / 133 insns, retail 532/133
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800871B0);
+#else
 void func_800871B0(void) {
     u8 command = SCRIPT_READ_U8_REL(1);
 
@@ -275,8 +276,8 @@ void func_800871B0(void) {
         g_FieldScriptVMStopFlag = 1;
         break;
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800871B0);
+}
+#endif
 
 extern u8 g_FieldActorModelSpriteRow[];
 
@@ -942,8 +943,9 @@ void FieldScriptInitializeParticleSystemByActorIndex(void) {
 // range a body emitting these 70 instructions can reach puts two constants above the 8-ref actor. The only
 // measured shape that moved it, the round-543 DImode mask, did so by making a constant cost a register
 // PAIR (v0/v1) and therefore +4 bytes. Parked as the same 'hand-out from an RTL that is not this stream'.
-/*
-// PARK_LIVE: 87.90% 280 bytes / 70 insns, retail 280/70
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800888A4);
+#else
 void func_800888A4(void) {
     SpriteData* pSpriteData;
     ActorData* pCurActor;
@@ -965,8 +967,8 @@ void func_800888A4(void) {
     pCurActor->flags130 = (flags & ~0x1FF) | (value & 0x1FF);
     pCurActor->flags12C_0x10 = 1;
     pCurActor->scriptInstructionPointer += 5;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800888A4);
+}
+#endif
 
 
 
@@ -1091,8 +1093,9 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800888A4);
 // come from an RTL with a pseudo set that does not survive to the final code - and the pair is park-on-
 // arithmetic, not one spelling short. No new shape measured this round beyond the re-measure; rounds
 // 645-745 list every construct tried on the tail and the head's single size miss is closed by the barrier.
-/*
-// PARK_LIVE: 86.58% 428 bytes / 107 insns, retail 428/107
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800889BC);
+#else
 void func_800889BC(void) {
     SpriteData* pSpriteData;
     int type;
@@ -1119,8 +1122,8 @@ void func_800889BC(void) {
     pCurActor->flags130 = (pCurActor->flags130 & ~0xFF80000) | ((value2 & 0x1FF) << 19);
     pCurActor->scriptInstructionPointer += 9;
     pCurActor->flags12C_0x10 = 2;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_800889BC);
+}
+#endif
 
 
 
@@ -2014,8 +2017,9 @@ void FieldScriptSetCameraRotation(void) {
 // Measured dead this round: the same do-while barrier on the post-if 'pData++;' (byte-identical
 // 98.30), on both loop 'pData += 2;' (87.83 / 744 bytes), and dropping the ctx local (indexing
 // pPrimitiveBuffers with g_FieldCurRenderContextIndex twice, cse folds it) (byte-identical 98.75).
-/*
-// PARK_LIVE: 98.75% 704 bytes / 176 insns, retail 704/176
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008B5D4);
+#else
 void func_8008B5D4(void) {
     FieldActorModelData* pModel;
     FieldActorModelBounds* pBounds;
@@ -2109,8 +2113,8 @@ void func_8008B5D4(void) {
         }
     }
     g_FieldScriptVMCurActor->scriptInstructionPointer += 5;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008B5D4);
+}
+#endif
 
 
 
@@ -2312,8 +2316,9 @@ extern void FieldSnapPartyToPlayer(void);
 // permute.sh re-confirmed broken on this unit ("conversion to non-scalar type requested"
 // at two lines of the randomized temp), so no permuter run.
 // 99.97%: 776 bytes / 194 insns = retail exact both; the residual is ONE thing, the frame.
-/*
-// PARK_LIVE: 99.97% 776 bytes / 194 insns, retail 776/194
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008B978);
+#else
 void func_8008B978(int characterId) {
     FieldActor* pPrevFieldActor;
     ActorData* pActor;
@@ -2385,8 +2390,8 @@ void func_8008B978(int characterId) {
         g_FieldScriptMaxInstructionCount = prevMaxInstructionCount;
         pPrevActor->scriptInstructionPointer = prevIP;
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008B978);
+}
+#endif
 
 
 
@@ -3687,8 +3692,9 @@ void FieldStreamStartImage(void) {
 // live, which is the wall this park has documented six ways.
 // Round 705 re-measured the u16 park 94.74 / 480 (retail 484, ONE instruction short). One new spelling, reverted: both stores routed through an escaping 'u16 *pType = &g_FieldStreamType' so cse cannot delete the raw one -> 90.16 / 476 / 119 insns. It DOES keep both sh's (raw from v0 early, masked from v1 at retail's site) but gcc still masks non-destructively and sinks the raw store below the flags sw, so it is two instructions short and worse. Confirms the recorded wall: retail's 'move v1,v0' pre-mask copy needs the call-result pseudo tied to the destructive andi while the raw value is live, which 2.7.2 never does.
 // Round 745: NEW BEST body, 95.24% / 480 bytes / 120 insns (retail 484 / 121) - up from 94.74. One edit: the switch reads the global back ('switch (g_FieldStreamType)' after 'g_FieldStreamType &= 0xF;', semantically identical) instead of the 'type' local. That makes cc1 emit retail's SECOND copy ('move v1,v0' for the switch operand, at exactly retail's site) and drops the park's 'andi v1,v0,0xffff' promotion, so the tail's beq/slt shape is retail's; 31 -> 29 differing lines. Still ONE instruction short: retail also copies the call result into v1 ('move v1,v0' in the jal delay slot) and masks v0 destructively ('andi v0,v0,0xf') before the raw 'sh v1', where this body stores the raw value from v0 and masks v0 in place. So the raw-store copy remains the wall (rounds 322-705 list every shape that fails to produce it).
-/*
-// PARK_LIVE: 95.24% 480 bytes / 120 insns, retail 484/121
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008EC30);
+#else
 void func_8008EC30(void) {
     u16 value;
     int type;
@@ -3740,8 +3746,8 @@ void func_8008EC30(void) {
         g_FieldScriptVMStopFlag = 1;
         g_FieldScriptVMCurActor->scriptInstructionPointer += 9;
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc", func_8008EC30);
+}
+#endif
 
 
 

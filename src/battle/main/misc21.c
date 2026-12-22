@@ -883,8 +883,6 @@ void BattleDrawActor(BattleActor* pActor, MATRIX* pLightMatrix, MATRIX* pViewMat
    words). Convert it as C with real switch statements and judge with
    check_bin.sh battle, not diff_func. */
 
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A0838);
-
 // Round 769 (family-leader lane): the body parked below is the R740 body with ONE change, and it
 // is the first source-shape finding in nine rounds: retail does NOT keep a separate `pJoint` local.
 // Its parameter home at 0x30(sp) is READ, INCREMENTED and STORED at the loop back edge
@@ -1233,7 +1231,9 @@ typedef struct {
 //   the s16 spelling stays because it is the closer size. Same trap as R697's `literal` temp: on a
 //   body 12 bytes SHORT, any change that shortens is wrong by construction, and PERMUTER_BETTER on
 //   this function is a falling mismatch count, not a find.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A0838);
+#else
 s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
     s32 result;
     JointObject* pObject;
@@ -1725,7 +1725,7 @@ s32 func_800A0838(BattleBlockPool* pPool, ModelJoint* pSkeleton, u32 objectType,
 
     return result;
 }
-*/
+#endif
 // Three load-bearing shapes: `i` carries the unk06 read (`i = (s16)pHeader->unk06;
 // skipFirst = i == 0;`) so one pseudo spans both uses and the loop counter reuses its
 // register; the (s16) cast is needed because unk06 is a u16 field; and the s32 return
@@ -1841,7 +1841,9 @@ typedef struct {
 //    entries and 288 / 1152 / 97.93.
 // levers.md: j-a-byte-store-of-a-spilled-parameter-reloads-wide (round-664 counter-case does not extend
 // to a slot retail itself accesses wide) and e-a-slot-written-word-and-read-halfword.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A1CF4);
+#else
 s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u32 frames,
                   u32 absolute, u32 blockFlags, BattleTagArg tagArg) {
     BattleBlock* pBlock;
@@ -1981,8 +1983,7 @@ s32 func_800A1CF4(BattleBlockPool* pPool, BattleSprite* pSprites, s16* pFrame, u
     }
     return numSprites;
 }
-*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A1CF4);
+#endif
 
 
 
@@ -2235,7 +2236,9 @@ s32 BattleFreeBlock(BattleBlockPool* pPool, BattleBlock* pBlock) {
 // Also dead this round, one run each, do not redo: the temp AFTER the flags store with the tag store between it and its use (712 / 178, 98.64 - sched2 emits lbu tag / lbu opcode / sb tag / sb opcode, i.e. it swaps the two independent loads and the tag delay slot is filled by the opcode load); the DIRECT spelling with no temp at all (`pBlock->opcode = pBytes[N]; pBlock->tag = tagArg.tag;`, the round-597 lever that gives the lib_gear twin retail's fill) which is byte-identical to that 712 body here - same swap; and an empty do { } while (0); placed BETWEEN the opcode load and the tag store to pin the load order, byte-identical 712 (this unit's do-while barrier does nothing in this fill block: the swap it would have to block is between two independent LOADS, and sched2 only needs a register conflict to leave them alone, which two simultaneously-live temps cannot have).
 // The mechanism, stated once: in the 720 body the opcode load is pinned BETWEEN sb inUse (WAR on its own $v0) and sb flags (a store sched2 cannot sink a load across), so it keeps RTL order one slot early; drop sb flags below it (the 712 bodies) and the two loads become adjacent and swappable, and sched2 always swaps them because that hides both load delays and costs retail its nop. Retail's own order needs the tag load to depend on the opcode load, which no C spelling of two independent reads can express.
 // Round 741 re-measure + preset screen, do not redo: live body 97.78% / 720 / 180, retail's EXACT size and insn count, 4 differing lines (the opcode lbu one slot early in both fills). gcc-2.7.2-cdk on this exact body 94.97, so the load slot is not a compiler-version question (round 635's 95.02 was the 712 body). Retailed order needs the opcode lbu AFTER sb flags; with the temp before the flags store the emitted stream IS the source stream and sched2 moves nothing, with it after the flags store the two loads go adjacent and sched2 swaps them (712/178, 8 bytes short, unlinkable) - and gcc 2.6.0 sched2 never hoists a load across a store, which is why the 720 body cannot have both. Twin lib_gear/main/main func_801DF7F4 is the same function and is proved dead the same way (its round-693 -fno-schedule-insns2 probe: retail's fill IS the pre-sched2 order, and -fno-schedule-insns2 drops 49 of this unit's 69 functions).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2434);
+#else
 s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u32 flags, BattleTagArg tagArg) {
     BattleBlock* pBlock;
     BattleBlock* pLoaded;
@@ -2345,8 +2348,8 @@ s32 func_800A2434(BattleBlockPool* pPool, BattleSprite* pSprites, u16* pFrame, u
         pSprites++;
     }
     return 0;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc21", func_800A2434);
+}
+#endif
 
 
 

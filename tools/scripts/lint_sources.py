@@ -4,16 +4,16 @@
     tools/scripts/lint_sources.py            # scan src/
     tools/scripts/lint_sources.py -q         # only failures
 
-Three checks, all of which have cost real time in this repo:
+Checks, all of which have cost real time in this repo:
 
 1. A function that is both `INCLUDE_ASM`'d and defined in C. maspsx then fails
    with "symbol `X' is already defined", but `build.ninja` sends maspsx's stderr
    to /dev/null, so the only visible symptom is `ld: cannot find
    build/src/<unit>.c.o`.
-2. A block comment that closes early, usually a parked attempt containing `*/`
-   (`Normal*/Color`) or two attempt blocks nested, leaving code (often a stray
+2. A block comment that closes early, usually a note containing `*/`
+   (`Normal*/Color`) or two comment blocks nested, leaving code (often a stray
    `}`) outside the comment.
-3. A stub swallowed by a comment that does close, just too late: a parked body
+3. A stub swallowed by a comment that does close, just too late: a comment
    above it missing its `*/` eats the next `INCLUDE_ASM` line, and the only
    symptom is `ld: undefined reference to func_X` from an asm data table.
 4. A function defined in C whose name has no `symbol_addrs` entry in its own
@@ -26,12 +26,16 @@ Three checks, all of which have cost real time in this repo:
    that binary with "Duplicate symbol detected", gears ignores the exit code,
    and the build dies with `ld: cannot open linker script file linker/<bin>.ld`
    - an error that names neither the symbol nor the file.
+6. A `NON_MATCHING` block that is not the shape park.py writes: the tools would
+   read its body as matched C.
 
 Exit status is 1 if anything is found, so it can gate a commit.
 """
 import re
 import sys
 from pathlib import Path
+
+import park
 
 ROOT = Path(__file__).resolve().parents[2]
 DEF_RE = re.compile(
@@ -98,22 +102,27 @@ def main():
            for p in (ROOT / "config").glob("symbol_addrs.*.txt")}
     for src in sorted((ROOT / "src").rglob("*.c")):
         text = src.read_text(errors="replace")
-        code, unterminated = strip_comments(text)
+        # 6. the park tools only see a park written exactly as park.py writes it
+        if len(park.parks(text)) != len(re.findall(r"^#if.*\bNON_MATCHING\b", text, re.M)):
+            problems += 1
+            print(f"{src.relative_to(ROOT)}: a NON_MATCHING block is not '#ifndef NON_MATCHING', "
+                  f"one INCLUDE_ASM line, '#else' (see tools/scripts/park.py)")
+        code, unterminated = strip_comments(park.strip_parks(text))
         rel = src.relative_to(ROOT)
         if unterminated:
             problems += 1
             print(f"{rel}: a /* block comment never closes")
         stubs = set(STUB_RE.findall(code))
-        for name in sorted(set(STUB_RE.findall(text)) - stubs):
+        for name in sorted(set(STUB_RE.findall(park.strip_parks(text))) - stubs):
             problems += 1
             print(f"{rel}: {name}'s INCLUDE_ASM is inside a comment "
-                  f"(a parked body above it never closed)")
+                  f"(a comment above it never closed)")
         for name in sorted(stubs & set(DEF_RE.findall(code))):
             problems += 1
             print(f"{rel}: {name} is both INCLUDE_ASM'd and defined in C "
                   f"(maspsx: 'symbol already defined'; the linker reports a missing .o)")
-        # A park is one function's attempt. A big /* */ block holding two or more
-        # definitions has swallowed the function that follows it: its callers then
+        # A commented-out attempt is one function. A big /* */ block holding two or
+        # more definitions has swallowed the function that follows it: its callers then
         # link with "undefined reference", and every other check above still passes
         # because strip_comments() blanks the swallowed definition (round 75:
         # menu/main/misc10's func_801E36D4 park ate MenuComputeCharacterStats).
@@ -122,7 +131,7 @@ def main():
             if len(set(defs)) > 1:   # the same body stored twice is a duplicate, not a swallow
                 problems += 1
                 print(f"{rel}: the /* */ block at line {start} holds {len(defs)} "
-                      f"function definitions ({', '.join(defs)}) - a park that "
+                      f"function definitions ({', '.join(defs)}) - a comment that "
                       f"swallowed the function after it; close it before "
                       f"line {start}")
         # a `*/` sitting where no comment was open shows up as an unbalanced count

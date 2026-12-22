@@ -279,7 +279,9 @@ s16 (*BattleGetAngleOffsetFunction(s32 arg0))(s16 angle, s16 divisor, s16 base) 
 // below 99% so no permuter run. Nothing new attempted - the shape space (11 source slots, three-literal and
 // three-single-use-local forms, probe duplicate store at 97.44/160/40 = 4 bytes over, volatile destination,
 // 4 presets, 2 permuter runs) was already closed in this binary and in twin func_801E3534.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc24", func_800AA898);
+#else
 void func_800AA898(BattleActor *pActor, s32 arg1, s32 arg2, s32 arg3) {
     s16 negOne = -1;
     s16 one = 1;
@@ -317,8 +319,8 @@ void func_800AA898(BattleActor *pActor, s32 arg1, s32 arg2, s32 arg3) {
     pActor->moveDistance = one;
     pActor->skipGroundSnap = 0;
     pActor->groundTriangleIndex = negOne;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc24", func_800AA898);
+}
+#endif
 
 
 

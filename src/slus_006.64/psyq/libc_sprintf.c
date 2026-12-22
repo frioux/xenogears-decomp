@@ -113,7 +113,9 @@ extern const char D_80018C04[]; // .rodata, "0123456789abcdef"
 // MEASURED DEAD round 500, each 99.78% / 2140 bytes with the same 193 differing lines and an
 // unchanged dump: `fetched = va_arg(...)` inside the barrier with `value = fetched;` AFTER it (one
 // arm), which is the width arms' shape; and the same edit at all four sites at once.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libc_sprintf", Sprintf);
+#else
 int Sprintf(char* pDst, char* pFormat, ...) {
     char work[SPRINTF_WORK_SIZE];
     SprintfFormat fmt;
@@ -390,8 +392,8 @@ int Sprintf(char* pDst, char* pFormat, ...) {
 done:
     pDst[count] = 0;
     return count;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libc_sprintf", Sprintf);
+}
+#endif
 
 
 

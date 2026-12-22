@@ -369,7 +369,9 @@ void BattleFreeActorSpriteTask(u8 *pEntry) {
 // `addu v0,v0,a0` where retail has `or` - the instruction itself changes, so the arithmetic spelling
 // is ruled out and '|' is retail's. Re-verified the note's own 88.44% for the swapped-statement body
 // (22 differing lines). Still below the 99% permuter gate; closed.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB350);
+#else
 void func_800BB350(u32 slot) {
     u8 *pBase;
     AnimTask *pTask;
@@ -420,8 +422,8 @@ void func_800BB350(u32 slot) {
     // of flags_0xA8, its high two in the low bits of flags_0xAC
     pSprite->flags_0xA8 = (pSprite->flags_0xA8 & 0x3FFFFFFF) | (slot << 30);
     pSprite->flags_0xAC.flags = (pSprite->flags_0xAC.flags & ~3) | ((slot >> 2) & 3);
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB350);
+}
+#endif
 
 
 
@@ -474,7 +476,9 @@ void BattleSpawnActorSlot(BattleAnimWorkTask *pTask) {
 // measured with the typed pTask prototype and an ArchiveDataSync declaration in scope (2026 re-measure,
 // same body, same 64.32%): the park could not compile before, the externs above were void f(u8 *) and
 // ArchiveDataSync was never declared in this unit.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB620);
+#else
 void func_800BB620(BattleAnimWorkTask *pTask) {
     u8 *pBlock;
 
@@ -483,8 +487,8 @@ void func_800BB620(BattleAnimWorkTask *pTask) {
         BattleSpawnActorSlot(pTask);
         HeapFree(pBlock);
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB620);
+}
+#endif
 
 void BattleAnimTaskAllocArchiveEntry(BattleAnimWorkTask *pTask) {
     func_800A9540(pTask->payload);
@@ -499,7 +503,9 @@ void BattleAnimTaskAllocArchiveEntry(BattleAnimWorkTask *pTask) {
 // measured with the typed pTask prototype and an ArchiveDataSync declaration in scope (2026 re-measure
 // of the same body, same 68.62%): the park could not compile before, the externs above were
 // void f(u8 *) and ArchiveDataSync was never declared in this unit.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB6E0);
+#else
 void func_800BB6E0(BattleAnimWorkTask *pTask) {
     u8 *pBlock;
 
@@ -508,8 +514,8 @@ void func_800BB6E0(BattleAnimWorkTask *pTask) {
         BattleAnimTaskAllocArchiveEntry(pTask);
         HeapFree(pBlock);
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BB6E0);
+}
+#endif
 
 void BattleQueueActorSlotTask(u8 *pEntry) {
     u8 saved;
@@ -922,7 +928,9 @@ void BattleSetAnimTaskShort(s16 value) {
 // PARK 91.40% - 1604 bytes / 401 insns, BOTH IDENTICAL TO RETAIL (R717 re-measured the R702 body: un-parked, whole diff read, no drift - 221 differing lines). R717 NEW MEASURED AND REJECTED: moving the tail's groupA assignment INTO each arm as a real compound assignment ('groupA.vx = (u16)total.vx; ... groupA.vx -= (u16)((VECTOR *)&vertex)->vx;' in both arms, sums read back from the groupA fields) is 88.85% / 1636 bytes / 409 insns - gcc's dead-store elimination DELETES retail's six dead groupA/groupB=total stores when the overwrite sits in the same arm block, the arm tails then stop cross-jumping and the body grows 8 insns. So retail's dead stores cannot be produced by putting the overwrite in the arm: they survive in the first (matched) groupA block only because there the overwrite follows a store to a DIFFERENT struct (groupB) in one block. That closes the R692 '6 dead stores cost 3 insns' lead from the other side - both spellings are over retail's instruction count. Residual unchanged from R702: (a) loop-1/loop-2 preheader register permutation (allocation only, lever a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step says park on the arithmetic); (c) radius mult shape; (d) loop 3's +8 row base; (e) the tail's shared block and reloads.
 // PARK 91.40% - 1604 bytes / 401 insns, BOTH IDENTICAL TO RETAIL (this lane re-measured the R702 body un-parked: no drift, 221 differing lines, whole diff read). PERMUTER run twice on this body, 4 min -j 2 each (1282 and 1162 iterations). Run 1 PERMUTER_BETTER base=3792 best=3255: swapping the radius sum to 'radius = dy*dy + dx*dx' in ONE arm gives 92.07% / 1596 bytes / 399 insns - gcc then loads vy first where retail loads vx, reuses the scaled mult register for the sxy stores and DROPS retail's two sll-2 store derivations, so the body is 2 insns SHORT and can never link; rejected on the byte-count rule. Arm-1-only and arm-2-only swaps are BYTE-IDENTICAL (92.07 / 399 both) because the two project blocks cross-jump into one path. Run 2 from that 399-insn body: PERMUTER_BETTER 3255 to 3050, but the edit (far-arm sumX split into two statements) compiles to the same 399 insns / 243 lines / 92.06% - permuter cost moved, objdiff did not. Also measured and rejected this lane: explicit casts on each square with compound stores is 88.27% / 1652 bytes / 413 insns, the extra sll/sra pair per component that lever div-an-s32-temp-for-the-scaled-value-before-the-squares warns about. NEW FACT for residual (c): the two insns the swap body loses are exactly retail's separate sll-2 raw-store derivations, so closing (c) and keeping 401 insns are one problem: retail needs the mult operand and the stored value to be DISTINCT RTL values (extended vs raw), and every spelling measured so far either merges them (399) or doubles them (413). Residual unchanged: (a) loop-1 and loop-2 preheader register permutation (allocation only), (c) radius mult shape, (d) loop 3 plus-8 row base, (e) tail shared block and reloads.
 // R746 RE-MEASURED (un-parked, whole diff read): 91.40% / 1604 bytes / 401 insns, 221 differing lines - no drift from the R717 note, and no permuter run (the brief allows one only at 99%+ and two have already been spent here). R746 NEW MEASURED DEAD: spelling loop 3's second row test as '((u8 *)pRowC)[8] != 0' instead of 'pRowC->unk8 != 0' is BYTE-IDENTICAL to this body (91.40 / 1604 / 401 / 221 lines), so residual (d)'s 'addiu s3,s4,8' + 'lbu -1(s3)' base choice is giv rewriting and not reachable from the field's spelling either - do not retry it as a cast. Reading the retail stream for residual (a): retail emits 'ori t0,zero,0x8C8C' / 'addiu a3,zero,0xB' in loop 1's preheader (line 23-24 of the .s) but REMATERIALISES both in loop 2 ('ori t6'/'addiu t5') and loop 3 ('ori v0' at 0x800BC7B8, 'addiu v0,0xB' at 0x800BC90C), so no spelling that shares the 0x8C8C or the 11 across the three loops is available: sharing either one would DELETE two hoists per constant and put the body under retail's 401. The loop-1 hand-out therefore cannot be moved on the live-range axis (all four values live exactly the loop), and the permutation is allocation-only - park on it.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BC460);
+#else
 void func_800BC460(u32 actorMask) {
     VECTOR total;
     SVECTOR groupA;
@@ -1130,8 +1138,8 @@ void func_800BC460(u32 actorMask) {
     pGroupStates[0] = groupB.vx;
     pGroupStates[1] = groupB.vy;
     pGroupStates[2] = groupB.vz;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc31", func_800BC460);
+}
+#endif
 
 
 

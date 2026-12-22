@@ -1462,8 +1462,9 @@ int SoundSpuMemoryAllocateBlockFit(int size) {
 // (2) the while body in one do-while(0) = 75.61% / 296 / 74 with 35 differing lines (the jal moves up into the nSpace arm's slot). Reverted to the plain body.
 // So the barrier axis is measured-dead on this body; round 433/604's refs-over-live arithmetic (8 refs both, live 44 against 43) still stands as the reason.
 // Worth reading before re-entering: the matched neighbour SoundSpuMemoryAllocateBlock (same unit, 0x29BB8) is the near-twin of this function and DID match with retail's hand-out, but its live value is a LOCAL (address, 5 refs, $s0) against a 6-ref pointer ($s1) - i.e. its two saved pseudos rank the opposite way to this function's param-vs-pointer pair, so its arrangement does not transfer.
-/*
-// PARK_LIVE: 98.82% 296 bytes / 74 insns, retail 296/74
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", SoundSpuMemoryAllocateBlockAtAddress);
+#else
 int SoundSpuMemoryAllocateBlockAtAddress(int size, int address, int unkArg) {
     SoundSpuMemoryBlock* pPrevBlock = g_SoundSpuMemoryBlocks;
     int nSpace = 0;
@@ -1504,8 +1505,8 @@ int SoundSpuMemoryAllocateBlockAtAddress(int size, int address, int unkArg) {
     pPrevBlock->nextBlockIndex = index;
 
     return address;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", SoundSpuMemoryAllocateBlockAtAddress);
+}
+#endif
 
 
 
@@ -2762,8 +2763,9 @@ void SoundInitializeAudioManager(AudioManager* manager) {
 // residuals unchanged (the addiu a0,s1,96 and li v0,0x10 dispositions and the addu operand tie), so the park is
 // live. Nothing new attempted: rounds 450/463/552/561/583/604/627/637/659/683/695 measured the cluster orders,
 // the barrier forms, the typed-struct spelling and the pEnvelopes local, and the two permuter runs are NONE.
-/*
-// PARK_LIVE: 98.01% 544 bytes / 136 insns, retail 544/136
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
+#else
 void func_8003B424(AudioManager* pManager) {
     s32 count = pManager->elementCount;
     u8* pSeqData;
@@ -2861,8 +2863,8 @@ void func_8003B424(AudioManager* pManager) {
     } while (--count != 0);
 
     pManager->activeElementMask = aliveBits;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
+}
+#endif
 
 // Round 463 re-measure: 96.74%, retail's exact 748 bytes / 187 insns, the same 4 clusters and the
 // same single cause (srl v0,s8,0xf against srl v0,v0,0x16). No new spelling attempted: lever
@@ -2925,8 +2927,9 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B424);
 // differing lines - exactly round 637's rotated hand-out (volume s6, pWds s8, count s7 against retail's
 // volume s8, pWds s7, count s6). So the 3-def trade is the parameter's too, not an artefact of the local:
 // item 1 stays a global-alloc hand-out trade under every spelling tried (561/637/689/734).
-/*
-// PARK_LIVE: 97.81% 748 bytes / 187 insns, retail 748/187
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B644);
+#else
 void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
     SoundFile* pSoundFile = g_SoundSedsLinkedList;
     AudioManager* pManager = g_SoundEffectAudioManager;
@@ -3027,8 +3030,8 @@ void func_8003B644(s16 element, s32 soundId, s32 level, s16 pan) {
 
     pManager->flags |= 0x8000;
     EnableEvent(g_unk_SoundEvent);
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003B644);
+}
+#endif
 
 void SoundFreeAudioManagerBackups(AudioManager* pManager) {
     AudioManager* pEntry = pManager->pBackup;
@@ -3735,8 +3738,9 @@ void SoundTickTempoAndElementRamps(AudioManager* pManager, AudioElement* pElemen
 // is the whole +2 instructions; (b) retail compares the SIGN-EXTENDED HImode (`beq v1,a3`), this
 // body the raw byte (`bne a2,s7`), so the chain's `li a3,0x80` / `li a1,0x81` still follow from the
 // HImode decision, as round 657 concluded. Body below unchanged.
-/*
-// PARK_LIVE: 76.28% 1444 bytes / 361 insns, retail 1436/359
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003C6E8);
+#else
 void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
     u8* pScript;
     AudioLoop* pLoop;
@@ -3927,8 +3931,8 @@ void func_8003C6E8(AudioManager* pManager, AudioElement* pElement, s32 count) {
         next = count - 1;
         count = next;
     } while ((s16)next != 0);
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003C6E8);
+}
+#endif
 
 
 
@@ -4640,8 +4644,9 @@ u8* SoundScriptSetTriangleEnvelope0(u8* pScript, AudioManager* pAudioManager, Au
 // Residual stays the family's ONE mirrored callee-saved pair (retail velocity $s2 / masked mode $s3, ours the mirror)
 // with element $s1, flags $s0 and pScript $s4 already retail's; quotient-closed, no permuter below 99%. PARKED 93.51%.
 // Round 745: re-measured 93.51% / 268 bytes (retail's exact size) / 67 insns / 28 differing lines, so round 716's park is not stale. ONE new axis measured and dead: the split-copy spelling ('maskedMode = mode & 0xF; mode = maskedMode;' with maskedMode as the call arg and mode at the two post-call sites) is BYTE-IDENTICAL (93.51 / 268 / 67 / 28) because cse copy-propagates the copy, so cc1 sees one in-place pseudo again. That measurement also pins WHY the pair mirrors: retail's mode HOME carries 5 refs (lbu def, andi read, copy def, sll read, sb read) with the masked value as a 2-ref block-local temp that local-alloc puts in a2 and copies home BEFORE the jal (andi a2,s3,0xf + addu s3,a2), so with 5 = 5 refs the tie goes to velocity's lower allocno number and velocity takes s2; our in-place andi makes mode one 7-ref pseudo and mode wins s2 instead. Any two-variable spelling that keeps the masked value a separate pseudo keeps it live across the call, so it needs a third saved register and rotates element (the round-648/725 split-index bodies) - so the 5-ref mode home is unreachable from C on this compiler. PARKED 93.51%.
-/*
-// PARK_LIVE: 93.51% 268 bytes / 67 insns, retail 268/67
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003D9A4);
+#else
 u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     s16 velocity = pScript[0];
     s32 note = (s8)pScript[1];
@@ -4676,8 +4681,8 @@ u8* func_8003D9A4(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     }
 
     return pScript + 3;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003D9A4);
+}
+#endif
 
 
 
@@ -4859,8 +4864,9 @@ u8* SoundScriptSetTriangleEnvelope1(u8* pScript, AudioManager* pAudioManager, Au
 // pseudo that survives in $s3 - not reachable from this stream. Keep the in-place body (fewer differing
 // lines + retail's prologue save order), quotient-closed per lever
 // a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step. PARKED 92.95%.
-/*
-// PARK_LIVE: 92.95% 244 bytes / 61 insns, retail 244/61
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003DD24);
+#else
 u8* func_8003DD24(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     short volume = pScript[0];
     s32 note = (s8)pScript[1];
@@ -4890,8 +4896,8 @@ u8* func_8003DD24(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     }
 
     return pScript + 3;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003DD24);
+}
+#endif
 
 
 
@@ -5136,8 +5142,9 @@ u8* SoundScriptSetTriangleEnvelope2(u8* pScript, AudioManager* pAudioManager, Au
 // no permuter run.
 // Round 722: 92.95% / 244 bytes = retail's exact size / 61 insns / 26 differing lines re-measured un-parked (rounds 497/506/585/627/629/650/663/683/716 again), so the note is not stale. Residual unchanged: the family's ONE mirrored callee-saved pair (retail volume $s2 / masked mode $s3, this body volume $s3 / masked mode $s2) plus its two symptoms (retail's jal slot holds sra a1,a1,0x10 after an pre-jal andi a2,s3,0xf + copy; ours masks in place and copies into a2 in the slot). Two new axes measured this round, both dead: writing the mask INLINE at the three sites ('mode & 0xF' at the call, the handler table and handlerIndex, with mode left unmasked) is 80.00% / 256 bytes / 64 insns / 75 lines - gcc 2.6.0's cse does NOT hold 'mode & 0xF' across the call even when mode is a local pseudo (not just the pScript[2] re-read of round 688), so three andi's appear; and the sibling func_8003D9A4's explicit-cast multiply ('((s16)volume * (s16)volume) / 64') is BYTE-IDENTICAL to the plain form at 92.95 / 61 / 26 lines (the casts are no-ops in RTL), so the round-716 D9A4 win does not transfer here. Quotient-closed per lever a-pair-flip-needs-two-more-refs-on-the-losing-side and a-three-way-rotation-is-closed-when-the-loser-needs-a-floor-log2-step: mode 7 refs / 30 insns = 0.467 outranks volume 5 / 26 = 0.385, and retail's own five volume mentions are lbu / move v0 / addu / move back / sh 0x12A. Below 99%, no permuter run. PARKED 92.95%.
 // Round 742 re-measured the in-place body un-parked: 92.95% / retail's exact 244 bytes / 61 insns / 26 differing lines (rounds 497/585/627/629/650/663/683/716/722 again), so the park is not stale. NEW spelling measured this round and dead: 's8 note = pScript[1];' instead of the s32 copy with a cast is BYTE-IDENTICAL (92.95 / 244 / 61 / 26 lines), so note's width does not move the pair. Residual unchanged and now explained from the other side: our map (element $s1, mode $s2, volume $s3, pScript $s4) is exactly global_alloc's DESCENDING quotient over the allocnos that span blocks (element 0.900, mode 0.467, volume 0.385, pScript 0.238), while retail's (element $s1, volume $s2, mode $s3) needs mode's quotient under volume's, i.e. 5 refs instead of the 7 retail's own stream shows (andi read+write, call arg, table sll, sb) or volume at 7 refs - both unreachable without instructions retail does not have. Retail's 'andi a2,s3,0xf' + 'move s3,a2' is a cse temp in the arg register copied home, and rounds 671/688/722 measured that cse will not hold 'mode & 0xF' across the call in 2.6.0 (three andi's, 80%). Quotient-closed; below 99%, no permuter run. PARKED 92.95%.
-/*
-// PARK_LIVE: 92.95% 244 bytes / 61 insns, retail 244/61
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E04C);
+#else
 u8* func_8003E04C(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     short volume = pScript[0];
     s32 note = (s8)pScript[1];
@@ -5167,8 +5174,8 @@ u8* func_8003E04C(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     }
 
     return pScript + 3;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E04C);
+}
+#endif
 
 
 
@@ -5302,8 +5309,9 @@ u8* SoundScriptNop5(u8* pScript, AudioManager* pAudioManager, AudioElement* pAud
 // Park-lane re-measure: 95.31% / 124 bytes / 31 insns vs retail 32 - residual unchanged (retail keeps the cursor add in place, 'addiu s1,s1,1' in the lhu load-delay slot, and copies it out; ours coalesces into 'addiu v0,s1,1' and pushes the flags/mask temps to v1/a0). Three new spellings this round, all <= 95.31: a copy local 'u8* pCursor = pScript' incremented at the end (93.84 / 31, rotates the s-block), '(u8*)((u32)pScript + 1)' (folds, 95.31 / 31), and the copy-out confirmed by the matched neighbour SoundScriptSetNoiseClock: that pair exists there only because its incremented cursor is live ACROSS the jal (so it must sit in a callee-saved reg), which retail's post-call add here is not. Do not re-permute (two runs, best 150).
 // Round 747 re-measure (fresh object, un-parked): 95.31% / 124 bytes / 31 insns vs retail's 32 - the round-450/644/746 residual exactly (retail keeps the cursor add in place, addiu s1,s1,1 in the lhu load-delay slot, then move v0,s1; every body coalesces to addiu v0,s1,1 and pushes the flags/mask temps to v1/a0). No new axis found this round; cause unchanged and named: lever 'a-parameter-home-register-is-abandoned-when-its-block-sets-it' - the copy-out pair needs the incremented pseudo live ACROSS a call and retail's post-call increment has no such use. Do not re-permute (two runs, best 150).
 // Round 747 new axis measured dead: the mask local declared u32 instead of u16 is 94.84% / 124 bytes / 31 insns (19 differing lines against 17) - widening it keeps the same addiu v0,s1,1 and costs two more mirrored rows, so the mask pseudo's type is not the knob either. Residual and cause unchanged: lever 'a-parameter-home-register-is-abandoned-when-its-block-sets-it' (the copy-out pair needs the incremented pseudo live ACROSS a call, which retail's post-call increment is not). Do not re-permute (two runs, best 150).
-/*
-// PARK_LIVE: 95.31% 124 bytes / 31 insns, retail 128/32
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E360);
+#else
 u8* func_8003E360(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
     u8 index = *pScript;
     AudioEnvelope* pEnvelope = &pAudioElements->envelopes[index];
@@ -5315,8 +5323,8 @@ u8* func_8003E360(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudio
     mask = 1 << index;
     pAudioElements->activeEnvelopeMask |= mask;
     return pScript;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E360);
+}
+#endif
 
 
 
@@ -5618,8 +5626,9 @@ two instructions retail does not have, so this is a proof and not a tie - do not
 // NEW axis measured this round, on the round 612/637 block-barrier lever (a do-while(0) around a group that CONTAINS A BRANCH; the earlier barrier attempts on this body were never logged): the whole if (flags != 0) arm group wrapped in one do-while(0) is WORSE - 97.68% / 604 / 151 with 102 differing lines against 72, i.e. the barrier does move the map but rotates the arms' a-registers further from retail. Reverted. Combined with round 433's -dg arithmetic (pVoice 8 refs/96 insns, counter 13/95; the flip needs 14 or 8 refs) the t0/t1 mirror stays closed.
 // Reading aid for the next lane: the neighbour SoundSpuMemoryAllocateBlock and SoundApplyPendingKeyOff in this unit are matched 2.6.0 bodies with the same loop shape, so the arm temp order is about the ONE-operand adsr arms only (rounds 596/636): fix (b) alone lands about 99.2 and (a) is the wall.
 // Round 747 re-measure: 98.51% / retail's exact 604 bytes / 151 insns / 72 differing lines, round 658's three residuals unchanged ((a) t0 voice-base vs t1 counter mirror, (b) the one-operand adsr arms keep one register for the load-AND-sum chain where retail keeps the word in a0 and the AND in a fresh v1, (c) the a2 giv and post-loop reload that follow (a)). No new axis attempted this round and none available: round 433's -dg arithmetic (pVoice 8 refs/96 insns, counter 13/95; the flip needs 14 or 8) is a proof, round 678's do-while(0) barrier on the whole arm group measured 97.68, and (b) alone lands about 99.2 so it cannot close the function. No permuter run (98.51 < 99, and one 4-minute run on this body was base=225 best=225).
-/*
-// PARK_LIVE: 98.51% 604 bytes / 151 insns, retail 604/151
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E900);
+#else
 void func_8003E900(void) {
     SpuUnion* pSpu;
     SPU_VOICE_REG* pVoice;
@@ -5712,8 +5721,8 @@ void func_8003E900(void) {
         pSpu->_rxx.key_on[1] = keyOnFlags >> 16;
         g_SoundKeyOnFlags = 0;
     }
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/sound", func_8003E900);
+}
+#endif
 
 
 

@@ -4,14 +4,16 @@
     tools/scripts/raw_lines.py                  # total, then the worst files
     tools/scripts/raw_lines.py <unit or file>   # per-function counts in one file
 
-Comments are stripped first, so a parked body (`/* ... */`) does not count and
-never gets attributed to a function. PROMPT.md's plain grep counts parks too,
+Comments and parked bodies (NON_MATCHING branches) are removed first, so a park
+does not count and never gets attributed to a function. A plain grep counts parks too,
 which is how round 151 briefed four workers on `INCLUDE_ASM` stubs: a park's raw
 lines were read as that function's, and the "matched functions" list was parks.
 """
 import glob
 import re
 import sys
+
+import park
 
 RAW = re.compile(
     r"D_[0-9A-F]{8} \+ \w+ \* |\*\((const )?[us](8|16|32) ?\*+\)\(|\(\*\w+\)\["
@@ -27,7 +29,7 @@ def strip_comments(s):
 def functions(path):
     """Yield (name, [raw lines]) per C definition, in file order."""
     cur, lines = None, []
-    for line in strip_comments(open(path, errors="replace").read()).splitlines():
+    for line in strip_comments(park.strip_parks(open(path, errors="replace").read())).splitlines():
         if line and line[0] not in " \t/}#":
             m = re.match(r"^\w[\w \*]*?\b(\w+)\s*\(", line)
             if m and not line.rstrip().endswith(";"):

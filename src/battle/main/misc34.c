@@ -636,7 +636,9 @@ void BattleCreateSlotAnimationTask(SpriteData *pActor, s32 arg1) {
 // Its evidence in retail is the same cse alias this file's func_800C0564 park already documented (round 683): pSlot/pSprites
 // are two source walkers from one value, so cse re-expresses one as a biased alias - here addiu s6,a3,7 with lbu 1(s6) and
 // lbu 0(s6), the +0x10 bias in phase 2 and the plain move in retail being the same family.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800BFE48);
+#else
 void func_800BFE48(void) {
     BattleActorSlot *pSlot;
     SpriteData *pSprite;
@@ -806,8 +808,8 @@ void func_800BFE48(void) {
         }
         pSlot++;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800BFE48);
+}
+#endif
 
 
 
@@ -932,7 +934,9 @@ extern void BattleWaitAndFreeActorBuffers(void);
 // occupied (s0 slots base, s1 i, s2 count, s3 flag, s4 bitmask hi, s5 g_BattleActors, s6 pWork), so a second
 // copy of count costs a save and the frame. The park closes on that argument, not on spellings. No permuter run:
 // three are already recorded on this exact body (base=90 best=90).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0314);
+#else
 s32 func_800C0314(void) {
     SpriteData *slots[BATTLE_SLOT_COUNT];
     BattleSlotWorkView *pWork;
@@ -1003,8 +1007,8 @@ s32 func_800C0314(void) {
         BattleWaitAndFreeActorBuffers();
     }
     return count;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0314);
+}
+#endif
 
 
 
@@ -1120,7 +1124,9 @@ INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0314);
 // `addiu s3,s4,7`, i.e. BOTH bodies are exactly 21 instructions before the loop body, and every exit branch here names
 // the same offset retail's .L800C0680 does (+0x11C). So there is no duplicated exit block on this body (round 659's
 // count belongs to a different one) and no size delta to recover: the whole residual is the s2/s3 + bias permutation.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0564);
+#else
 void func_800C0564(void) {
     u8 *pBase;
     BattleActorSlot *pSlot;
@@ -1177,8 +1183,8 @@ rescan:
         i = 0;
         goto rescan;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc34", func_800C0564);
+}
+#endif
 
 
 

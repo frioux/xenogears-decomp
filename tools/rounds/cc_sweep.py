@@ -8,9 +8,9 @@ with a compiler nobody has tried?".
     tools/rounds/cc_sweep.py --report              # summarize the TSV, no compiling
     tools/rounds/cc_sweep.py --check-unit slus_006.64/system/sound --gcc gcc-2.8.1-psx
 
-Per unit, the selected parked bodies are un-parked (park_sweep), the unit is compiled with
-try_flags.sh --all under its own preset (the "base" column, re-measured, not the note's
-number) and again with `--gcc <dir>` for each compiler, and the source is restored. Every
+Parks are selected by their percentage in reports/parks.tsv. Per unit, the selected bodies
+are un-parked (park_sweep), the unit is compiled with try_flags.sh --all under its own
+preset (the "base" column) and again with `--gcc <dir>` for each compiler, and the source is restored. Every
 other flag stays the unit's own. try_flags runs share build/.try_flags.*, so everything
 here is serial within one tree; run it in a private clone in report mode
 (`make objdiff-config`). Results go to ~/xw/cc-sweep.tsv (override with --out) and the run
@@ -23,7 +23,6 @@ test (a compiler counts only if everything already matched stays at 100.00).
 import argparse
 import importlib.util
 import os
-import re
 import sys
 import time
 
@@ -31,10 +30,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import park_sweep as ps  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "tools", "scripts"))
+import parks_report  # noqa: E402
 
-park = ps.load_park()
 FIXED = ["unit", "func", "preset", "note", "base"]
-TRAIL = re.compile(r"(?:\s|//[^\n]*\n|/\*(?:[^*]|\*(?!/))*\*/)*\Z")
 
 
 def preset_table():
@@ -54,28 +53,6 @@ def preset_of(table, unit):
         if any((unit + ".").startswith(p) or (stripped + ".").startswith(p) for p in paths):
             hit = name
     return hit
-
-
-def note_pct(text, name, line):
-    """The percentage a park's note records (the census heuristic), or None."""
-    inc = text.find(line)
-    for m in park.BLOCK.finditer(text):
-        if not re.search(r"\b" + name + r"\s*\(", m.group(1)) or not park.body_in(m.group(1), name):
-            continue
-        if m.end() <= inc and park.filler_only(text[m.end():inc]):
-            a, b = m.start(), inc + len(line)
-        elif m.start() >= inc + len(line) and park.filler_only(text[inc + len(line):m.start()]):
-            a, b = inc, m.end()
-        else:
-            continue
-        mm = TRAIL.search(text[:a], max(0, a - 3000))
-        region = text[(mm.start() if mm else a):b]
-        pm = re.search(r"(?:PARKED|Best:?|best)[^0-9%]{0,15}(\d{1,3}(?:\.\d+)?)%", region)
-        if pm:
-            return float(pm.group(1))
-        found = [float(x) for x in re.findall(r"(\d{1,3}(?:\.\d+)?)%", region) if float(x) <= 100]
-        return max(found) if found else None
-    return None
 
 
 def read_tsv(path):
@@ -118,13 +95,13 @@ def score_parks(src, original, unit, selected, flags):
     scores = {}
     while todo:
         group = todo.pop()
-        ps.unpark_all(src, [(n, l) for n, l, _ in group])
+        ps.unpark_all(src, [n for n, _ in group])
         try:
             sc = ps.score(unit, flags)
             runs += 1
         finally:
             open(src, "w").write(original)
-        scores.update({n: sc[n] for n, _, _ in group if n in sc})
+        scores.update({n: sc[n] for n, _ in group if n in sc})
         missing = [p for p in group if p[0] not in sc]
         if len(group) > 1:
             todo.extend([p] for p in missing)
@@ -141,26 +118,19 @@ def sweep(args):
     cols += [g for g in gccs if g not in cols]
 
     todo = {}
-    for d, _, fs in os.walk(os.path.join(ROOT, "src")):
-        for f in fs:
-            if not f.endswith(".c"):
-                continue
-            sp = os.path.join(d, f)
-            unit = os.path.relpath(sp, os.path.join(ROOT, "src"))[:-2]
-            if args.unit and unit not in args.unit:
-                continue
-            text = open(sp).read()
-            for name, line in ps.parked_funcs(sp):
-                pct = note_pct(text, name, line)
-                if pct is not None and pct >= args.min and pct != 100:
-                    todo.setdefault(unit, []).append((name, line, pct))
+    for (unit, name), row in sorted(parks_report.read().items()):
+        if args.unit and unit not in args.unit:
+            continue
+        pct = row["fuzzy"]
+        if pct is not None and pct >= args.min and pct != 100:
+            todo.setdefault(unit, []).append((name, pct))
     print("selected %d parks in %d units; compilers: %s"
           % (sum(len(v) for v in todo.values()), len(todo), ", ".join(gccs)), flush=True)
 
     for unit in sorted(todo):
         src = os.path.join(ROOT, "src", unit + ".c")
         funcs = todo[unit]
-        for name, _, pct in funcs:
+        for name, pct in funcs:
             rows.setdefault((unit, name), {}).update(
                 unit=unit, func=name, preset=preset_of(table, unit), note="%g" % pct)
         pending = {"base": [f for f in funcs if args.retry or not rows[(unit, f[0])].get("base")]}
@@ -175,7 +145,7 @@ def sweep(args):
                 if sel:
                     sc, n = score_parks(src, original, unit, sel, [] if col == "base" else ["--gcc", col])
                     runs += n
-                    for name, _, _ in sel:
+                    for name, _ in sel:
                         rows[(unit, name)][col] = fmt(sc, name)
         finally:
             open(src, "w").write(original)
@@ -238,7 +208,7 @@ def check_unit(args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--min", type=float, default=99.0, help="minimum recorded note percentage")
+    ap.add_argument("--min", type=float, default=99.0, help="minimum percentage in reports/parks.tsv")
     ap.add_argument("--gcc", help="comma-separated tools/ dirs (default: every tools/gcc-*)")
     ap.add_argument("--unit", action="append", help="restrict to this unit (repeatable)")
     ap.add_argument("--out", default=os.path.expanduser("~/xw/cc-sweep.tsv"))

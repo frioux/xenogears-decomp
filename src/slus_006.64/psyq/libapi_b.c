@@ -44,11 +44,13 @@ extern void _SendPAD();
    insns, the same two rows, nothing new; twin_for.py returns only three LOOSE
    direct-call thunks in psyq/libcd (0/10 same words), so no twin here. */
 
+#ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libapi_b", _SendPAD);
-/*
+#else
 void _SendPAD(void) {
     (*g_PadSendHook)();
-}*/
+}
+#endif
 
 
 

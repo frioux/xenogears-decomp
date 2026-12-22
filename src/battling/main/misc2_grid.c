@@ -52,8 +52,6 @@ extern u8 *D_80092854[];
 extern s32 g_BattleFramePolyCount;
 extern s32 g_BattleEmittedPacketCount;
 
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc2_grid", func_80072D18);
-
 /* Handwritten function: retail cannot be compiler output, so no C body can
    reproduce it. (1) The prologue stores $s0-$s7 at -0x4..-0x24($sp) with NO
    `addiu $sp,$sp,-N` at all - gcc always allocates the frame it saves into.
@@ -70,7 +68,10 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc2_grid", func_80072D18);
    span tables at 0x1F800000/0x1F800080, the four-vertex scratch quad at
    0x1F800100 and the shade block at 0x1F800120 that BattleRenderShadedSpans
    (misc11.c) fills. */
-/*void func_80072D18(s32 *pOt, s32 xOrigin, s32 yOrigin) {
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc2_grid", func_80072D18);
+#else
+void func_80072D18(s32 *pOt, s32 xOrigin, s32 yOrigin) {
     u8 *pSpanMax = (u8 *)0x1F800000;
     u8 *pSpanMin = (u8 *)0x1F800080;
     SVECTOR *pVerts = (SVECTOR *)0x1F800100;
@@ -199,4 +200,4 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc2_grid", func_80072D18);
     g_BattleEmittedPacketCount +=
         (((u32)pPacket & BATTLE_GRID_PACKET_LINK_MASK) - head) / BATTLE_GRID_PACKET_WORDS;
 }
-*/
+#endif

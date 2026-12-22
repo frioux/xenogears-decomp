@@ -4,11 +4,11 @@
     tools/rounds/park_sweep.py                      # every unit that has a park
     tools/rounds/park_sweep.py battle/main/misc18   # just these units
 
-A park is a C body inside a `/* ... */` block next to its INCLUDE_ASM line (see
-tools/scripts/park.py). `try_flags.sh --all` only scores functions that are live C,
-so a parked body - exactly where the free matches are - is invisible to it. This
-un-parks every body of a unit, compiles the unit once per candidate, prints one row
-per parked function, then `git checkout`s the file.
+A park is a C body in the #else branch next to its INCLUDE_ASM line (see
+tools/scripts/park.py). `make parks` scores every body under its unit's own preset;
+`try_flags.sh --all` only scores live functions. This makes every body of a unit live,
+compiles the unit once per candidate, prints one row per parked function, then
+`git checkout`s the file.
 
 Columns: own = the unit's own preset (a 100.00 there is a free match, the park is
 stale), then one column per candidate (a 100.00 there means the unit wants that
@@ -41,35 +41,15 @@ def load_park():
 
 
 def parked_funcs(src_path):
-    """[(name, include_asm_line)] for every stub that owns a park block."""
-    park = load_park()
-    text = open(src_path).read()
-    out = []
-    for asm_dir, name in re.findall(r'INCLUDE_ASM\(\s*"([^"]+)"\s*,\s*(\w+)\s*\)', text):
-        line = 'INCLUDE_ASM("%s", %s);' % (asm_dir, name)
-        found = False
-        inc = text.find(line)
-        for m in park.BLOCK.finditer(text):
-            if not re.search(r"\b" + name + r"\s*\(", m.group(1)):
-                continue
-            if not park.body_in(m.group(1), name):
-                continue
-            if m.end() <= inc and park.filler_only(text[m.end():inc]):
-                found = True
-            elif m.start() >= inc + len(line) and park.filler_only(text[inc + len(line):m.start()]):
-                found = True
-            if found:
-                break
-        if found:
-            out.append((name, line))
-    return out
+    """The names of the file's parks that are meant to compile."""
+    return [p.name for p in load_park().parks(open(src_path).read()) if not p.broken]
 
 
 def unpark_all(src_path, funcs):
     park = load_park()
-    for name, line in funcs:
+    for name in funcs:
         text = open(src_path).read()
-        out = park.unpark(text, name, line)
+        out = park.unpark(text, name)
         if out is not None:
             open(src_path, "w").write(out)
 
@@ -109,9 +89,9 @@ def main():
             continue
         if one:
             cols = {"own": {}}
-            for name, line in funcs:
+            for name in funcs:
                 park = load_park()
-                out = park.unpark(open(src).read(), name, line)
+                out = park.unpark(open(src).read(), name)
                 if out is None:
                     continue
                 open(src, "w").write(out)
@@ -129,7 +109,7 @@ def main():
                     cols[c] = score(unit, CANDIDATES[c])
             finally:
                 subprocess.run(["git", "checkout", "--", src], cwd=ROOT)
-        for name, _ in funcs:
+        for name in funcs:
             row = [unit, name] + ["%.2f" % cols[c][name] if name in cols[c] else "failed"
                                   for c in ["own"] + cands]
             print("\t".join(row), flush=True)

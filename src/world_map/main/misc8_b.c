@@ -810,8 +810,9 @@ s32 WorldMapFindSpriteSet(void *pArg, s16 *pOut) {
 //     `%lo(D_1F800020)` in retail vs the folded `addiu v0,s0,16` / `32` here) -
 //     splat named those two addresses, the linked bytes are identical, so
 //     diff_func can never print MATCH; judge this function with check_bin.sh.
+#ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc8_b", func_80084DB8);
-/*
+#else
 s32 func_80084DB8(WorldMapPos *pPos, s32 setIndex) {
     WorldMapEntry *pEntry = &g_WorldMapGroups[setIndex];
     MATRIX *pMat;
@@ -901,7 +902,7 @@ s32 func_80084DB8(WorldMapPos *pPos, s32 setIndex) {
         return n;
     }
 }
-*/
+#endif
 
 
 void WorldMapProjectTriangleNormal(WorldMapPos *pPos, WorldMapPos *pOut, WorldMapPos *pNormal, u16 setIndex,

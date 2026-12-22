@@ -418,7 +418,9 @@ void BattleActorFaceTarget(BattleSpriteState *pActor) {
 // -G0 carried from the preset): 98.0, i.e. the two negu source operands are not
 // a compiler-version question either. Parked again; the levers entry says do not
 // re-brief.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc28", func_800B65B0);
+#else
 void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
     SVECTOR rot;
     SVECTOR curRot;
@@ -495,8 +497,8 @@ void func_800B65B0(BattleSpriteState *pSprite, u8 *p) {
     pSprite->step.x = out.vx << 7;
     pSprite->step.y = out.vy << 7;
     pSprite->step.z = out.vz << 7;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc28", func_800B65B0);
+}
+#endif
 
 
 

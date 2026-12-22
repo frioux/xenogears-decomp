@@ -286,8 +286,9 @@ s32 BattleSetFlag10000IfAllSlotBitsSet(void) {
    the cluster is pure sched2 placement; and the chain values must be five distinct
    pseudos, so any raw-mask `u32*` spelling collapses to one register rather than moving
    the stores. Best remains the body below. */
+#ifndef NON_MATCHING
 INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088A40);
-/*
+#else
 void func_80088A40(void) {
     BattleOptionBits* pFlags;
     if (g_BattleTransitionFlag == 0) {
@@ -300,7 +301,7 @@ void func_80088A40(void) {
     pFlags->matchCount = g_BattleMatchCount & 0x7F;
     pFlags->difficultyLevel = g_BattleDifficultyLevel & 7;
 }
-*/
+#endif
 
 
 
@@ -595,7 +596,9 @@ extern int g_SpuChannelMaskReload __asm__("g_SpuChannelMask");
 //   `prevMask = g_SpuChannelMask;`) is 98.14% / 808 / 202 with the identical 52 rows - the alias' only job
 //   is to be a different gcc object, and either side can carry it.
 // best 98.14% / 808 bytes / 202 insns vs retail's 816 / 204: retail's dead preheader lw of g_SpuChannelMask + three allocator ties; see the note above.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088E90);
+#else
 void func_80088E90(void) {
     DISPENV disp;
     BattleEntry* pBuf;
@@ -658,8 +661,7 @@ void func_80088E90(void) {
         DrawOTagEnv(g_BattleRootOrderingTable, &g_BattleDrawSlot->drawEnv);
     }
 }
-*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc12", func_80088E90);
+#endif
 
 void* BattleLoadArchiveEntry(s32 entryIndex) {
     void* pBuffer;

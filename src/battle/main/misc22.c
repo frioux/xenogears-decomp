@@ -352,7 +352,9 @@ extern void HeapChangeCurrentUser(u_int userTag, char **pContentTypes);
 // its price (every narrow copy widens to lw home + move, where retail has one lhu home). Body is honest C -
 // every 'colour' arm and both pixel accumulators are initialised on their path - so no UB is holding the
 // number up. Parked by the STOP RULE, no untried spelling left with a mechanism.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3640);
+#else
 BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, s32 mode, s32 effects,
                                  BattleMisc22ImageRow *pRows, u16 areaX0, u16 areaY0, u16 red0,
                                  u16 areaX1, u16 areaY1, u16 red1, u16 rectX, u16 rectY,
@@ -534,8 +536,8 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, s32 mod
         break;
     }
     return pArg;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3640);
+}
+#endif
 
 
 
@@ -673,7 +675,9 @@ extern u32 func_80026FE8(s32 count, s32 level, u16 *pDst, u16 *pSrc, u16 *pSrc2)
 // the two row products first (`dstRow = (dstRect.y + y) * pSource->rect28.w * 2;`
 // before the base chains, address = `dstRow + dstAddr`) is BYTE-IDENTICAL to the
 // park - the row mults are tree temporaries, so their statement position is free.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3E98);
+#else
 s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
     BattleMisc22Image *pSource;
     BattleMisc22Rect srcRect;
@@ -780,8 +784,8 @@ s32 func_800A3E98(BattleMisc22Image *pArg, s32 arg1) {
         }
     }
     return frame;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3E98);
+}
+#endif
 
 
 
@@ -1142,7 +1146,9 @@ typedef struct {
 // ROUND 684 re-un-parked this body and re-scored it UNCHANGED: 90.76% / 2492 bytes / 617 insns, 394 differing lines against retail's 619, so the number above is live, not stale. The residual is still only the pArg/mask pair (and the 2-instruction knock-on), and re-reading the two streams confirms the allocno ORDER, not priority: the mask allocnos' priorities truncate to 0 exactly like pArg's 0.42, so the hand-out falls out of the allocno array and no spelling of the addPrim sites can move it. Parked again unmodified.
 // Parked: the pair is the whole remaining diff and three lanes found no source handle on it.
 // ROUND 716 (this lane) re-scored the body unchanged: 90.76% / 2492 bytes / 617 insns, 394 differing lines, so the note above is live. THEN MEASURED THE BARRIER LEVERS (rounds 637/660/666: a do/while(0) only moves the map when the wrapped group has a BRANCH, so the earlier straight-line GTE run was the wrong test) and they do not move the pArg/mask pair either: a do/while(0) inside the nclip if-arm is 90.85% / 380 lines (not bad code, but it leaves pArg in s2, so it is a different 14-line wobble and was not kept); inside the gradQuads[index] arm (cornerSxy.x < 0x1E0U) byte-identical to the park; around the faceSxy.y >= 0 group 87.83% / 2480 / 614; around the flatQuads[index+2] arm 89.44% / 458 lines; and computing vBase before uBase 89.38% / 2488 / 616. So the barrier axis is spent on this body too: the pair is the cluster split of the 0xFF000000 constant and four lanes have found no source handle on it.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A4DB8);
+#else
 void func_800A4DB8(BattleMisc22RenderData *pArg, SVECTOR *pFrom, SVECTOR *pTo, MATRIX *pMatrix,
                    u_long *pOt, s32 index) {
     u_long unusedFrame[2];
@@ -1302,8 +1308,8 @@ void func_800A4DB8(BattleMisc22RenderData *pArg, SVECTOR *pFrom, SVECTOR *pTo, M
         addPrim(pOt, &pArg->flatQuads[index]);
     }
     addPrim(pOt, &pArg->otPrims[index]);
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A4DB8);
+}
+#endif
 
 
 

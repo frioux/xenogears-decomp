@@ -55,25 +55,7 @@ def stub_info():
 
 
 def parked_funcs(text):
-    park = load_park()
-    out = set()
-    for asm, name in re.findall(r'INCLUDE_ASM\(\s*"([^"]+)"\s*,\s*(\w+)\s*\)', text):
-        line = 'INCLUDE_ASM("%s", %s);' % (asm, name)
-        inc = text.find(line)
-        for m in park.BLOCK.finditer(text):
-            if not re.search(r"\b" + name + r"\s*\(", m.group(1)):
-                continue
-            # same two guards as park_sweep.parked_funcs: the block must hold a
-            # real definition, and a /* */ note counts as filler too (round 306)
-            if not park.body_in(m.group(1), name):
-                continue
-            if m.end() <= inc and park.filler_only(text[m.end():inc]):
-                out.add(name)
-                break
-            if m.start() >= inc + len(line) and park.filler_only(text[inc + len(line):m.start()]):
-                out.add(name)
-                break
-    return out
+    return {p.name for p in load_park().parks(text)}
 
 
 def unit_stubs(info, max_insns):

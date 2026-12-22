@@ -406,7 +406,9 @@ extern VECTOR g_CameraEye;
 // (addiu a0,s0,-0x14C and addiu a1,s0,-0x13C) on top of its memory reads, while func_8007254C has exactly ONE value use
 // (addiu a0,s0,0x2C) and retail's bytes hold no second addiu off $s0 - so the extra value use that promotes a pseudo to a
 // callee-saved REG here cannot be source-visible. Frontend constant propagation, not a spelling; do not re-spend a lane.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_8007254C);
+#else
 void func_8007254C(void) {
     u_char* pCam = (u_char*)&g_CamInterpolation;
     u_char** pCamRef = &pCam;
@@ -472,8 +474,7 @@ void func_8007254C(void) {
     *(s16*)(pCam - 0x46) = 0;
     *(s16*)(pCam - 0x24) = 0;
 }
-*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_8007254C);
+#endif
 
 
 
@@ -1072,7 +1073,9 @@ extern const char D_8006FB04[];
 // - but retail also keeps g_CameraEye.vz and g_CameraAt2 ABSOLUTE in the same function, which
 // one struct cannot produce. Unreachable anyway: the three scratchpad $sp switches need
 // inline asm (STACK_SWITCH) and the function owns D_8006FB04, the unit .rodata head.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_800739C0);
+#else
 void func_800739C0(void) {
     VECTOR eye;
     VECTOR at;
@@ -1183,8 +1186,8 @@ void func_800739C0(void) {
     if (g_FieldSystemMode == SYSTEM_MODE_PC_HDD) {
         func_80281B00(D_8006FB04);
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_800739C0);
+}
+#endif
 
 void FieldUpdateActorRenderModes(void) {
     int i;
@@ -1523,7 +1526,9 @@ typedef struct {
 // NEW MEASUREMENTS THIS ROUND, do not redo: LOCAL DECLARATION ORDER IS NOT A HANDLE. Two permutations, both byte-identical to the 61-line body (97.49 / 1432 / 358): (1) 'u32 *pOverlayTag; RenderContext *pRenderContext;' moved to the TOP of the scalar block (ahead of pCamera/pActor/pQuad), which is the knob AGENTS.md 3.4 names for register allocation; (2) the whole scalar block moved ABOVE the MATRIX/SVECTOR/VECTOR block with every int/pointer declaration reversed and 'i','k' first. Retail's mask-register hand-out and loop-1's preheader order survive both, so neither is qty-number driven - they come from the RTL's own qty birth order, not from declaration order.
 // State of the three residuals (all previously measured, none moved): (a) loop-1 preheader - retail emits the hoisted 0x80D4 const before the biv base init, ours the reverse; (b) the mask pseudo in $a3 (retail) vs $t1 (ours) at three sites; (c) the loop-3 back-edge slot, retail 'lui a3,0xff' moved from the fall-through, ours a DUPLICATE of the loop head's 'move a1,s1' - the 358th instruction and the only thing keeping the body from linking. (a) sits at 0x80074398, before the mask's first def at 0x80074494, so (a) and (b)/(c) are independent: BOTH must close and only (a) has no handle in twelve rounds. 100% is therefore not reachable from any source spelling measured so far; see tools/rounds/levers.md g-movable-copy-hoist-is-context-not-spelling.
 // Still open for a future lane: cc1's post-loop dumps (dbr/reorg) on this body, i.e. what makes reorg prefer a target duplicate over the fall-through move. permute.sh cannot parse the body ('conversion to non-scalar type requested'), so the permuter has never run on it.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80074108);
+#else
 void func_80074108(void) {
     MATRIX matProj; // 0x10: projection matrix, t[2] holds the screen distance
     MATRIX matView; // 0x30
@@ -1652,8 +1657,8 @@ void func_80074108(void) {
 
     SetGeomOffset(0xA0, 0x70);
     SetGeomScreen(g_Scene.sceneScrZ);
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80074108);
+}
+#endif
 
 
 
@@ -1943,8 +1948,9 @@ extern s32 g_GfxOTDepthShift;
 // cdk 87.32 and 2.6.0 91.69 (so not a preset), `otz >>= ...` as one statement,
 // a do/while around the scale block, otz/scaleX/scaleY/scaleZ declared elsewhere,
 // `long` scale products, `int i` first, the two MATRIX declarations swapped (99.47).
+#ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_800764B4);
-/*
+#else
 void func_800764B4(u_long* pOtBase, s32 renderContextIndex) {
     VECTOR opVec;
     VECTOR crossX;
@@ -2064,7 +2070,7 @@ void func_800764B4(u_long* pOtBase, s32 renderContextIndex) {
         addPrim(&pOtBase[otz], &((Quad*)pActor->pShadow)->polys[renderContextIndex]);
     }
 }
-*/
+#endif
 
 u_int FieldSetActorFlag10000(SpriteData* pSpriteData) {
     ActorData* pActorData;
@@ -2189,7 +2195,9 @@ extern void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, 
 //   dispositions: 83 in 16  232 in 17  84 in 18  72 in 19  74 in 20  86 in 16  85 in 21  76 in 22  75 in 23
 // so texX (86) is allocated BEFORE texY (85).  They have the same ref count and 85's live range simply starts one insn earlier, which lowers its quotient floor_log2(live)*refs/live; texX therefore always takes the lower free register.  Residual (a) is NOT reachable by statement or declaration order: measured this round, swapping the two assignments (texX loaded first) is 99.39 / 1776 / 444 with 26 differing lines and the SAME hand-out - s0 is the base+0 field and s5 the base+2 field either way, so the register follows the VALUE, not the load order.  The 2 extra lines of the unswapped body are the D_800B1F7A-versus-g_FieldSpritePlacements+2 relocation naming, which links to identical bytes (misc3's round-634 note: retail names the +2 address as its own symbol, so the typed struct can never score it).
 // PRESET RE-SCREENED AND REJECTED, both candidates, whole unit: try_flags.sh field/main/misc2 --all --gcc gcc-2.6.0-psx gives func_80076AC0 83.34 and breaks already-matched FieldActorApplyRotationAndScale (99.12), FieldMathIntersectLines (98.11), FieldUpdateSceneDollyAngle (92.95), FieldCameraUpdateFromTarget (99.81); --gcc gcc-2.7.2-cdk-psx gives 86.07 and breaks FieldCameraUpdate (62.90) and FieldSnapPartyToPlayer (83.82).  XenoFieldNoGp is correct; the residual is allocator, not preset.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80076AC0);
+#else
 void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind, s32 clutIndex, s32 spriteVariant,
                    s32 skipAnimTick) {
     s32 clutY;
@@ -2354,8 +2362,8 @@ void func_80076AC0(s32 actorIndex, s32 spriteId, void* pAnimFile, s32 modelKind,
     pSpriteData->position.z = g_FieldActors[actorIndex].pActorData->position.vz;
 
     g_FieldScriptSpritesBuilt++;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/main/misc2", func_80076AC0);
+}
+#endif
 
 
 

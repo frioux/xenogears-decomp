@@ -944,7 +944,9 @@ void SystemStringSetCurrentData(SystemString* pString, void* pData) {
 // case 0xF now loads a1 straight from the lookup (retail's shape), so the hoist is purely the
 // three arms agreeing on the value. Not reachable by reordering count++.
 // Preset re-screen on THIS body: gcc-2.6.0 96.83, gcc-2.7.2-cdk 86.82 - Default stands.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80033DF0);
+#else
 void func_80033DF0(SystemString* pString) {
     u_long scratch[2];
     s32 count;
@@ -1211,8 +1213,8 @@ void func_80033DF0(SystemString* pString) {
             pString->pChars[pString->charIndex].rowWidth = pString->lineWidth;
         }
     }
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80033DF0);
+}
+#endif
 
 
 
@@ -1490,7 +1492,9 @@ extern void func_80031798(void* pOt, void* pPrim);
 //   Permuter from THIS body, 3 min / 1192 iterations: base=20 best=20, flat (the
 //   pTileWord body was flat too, over 1985 iterations).
 // PARKED 99.97% / 1572 bytes / 393 insns (retail's exact size, count and register map): the only residual is the tile word's addressing form, 0(a1) here against retail's 72(a3).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034888);
+#else
 void func_80034888(SystemString* pString, u_long* pOt, int context) {
     SystemStringNode* pNode;
     SystemStringTile* pTile;
@@ -1633,8 +1637,8 @@ void func_80034888(SystemString* pString, u_long* pOt, int context) {
 
     pString->flags &= ~SYSTEM_STRING_FLAG_PALETTE_DOUBLE;
     AddPrim(pOt, &pString->drawMode[0]);
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034888);
+}
+#endif
 
 
 
@@ -2086,7 +2090,9 @@ extern u16 g_SystemFontDummyGlyph[];
 // The 5-insn gap and the register set are downstream of retail having no zero-extension in the loop at
 // all (its source had no copy) while cse then needs the copy to recompute: a c-range-split preset is the
 // only remaining route and (b) shows even that stops ~17 points short.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034FFC);
+#else
 void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int plane) {
     u16* pGlyph;
     u16 word;
@@ -2111,8 +2117,8 @@ void func_80034FFC(u16 firstByte, u16 secondByte, u16* pDest, s16 rowStride, int
     } else {
         SYSTEM_FONT_DRAW_GLYPH_SET(2, SYSTEM_FONT_PLANE1_CLEAR)
     }
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/system", func_80034FFC);
+}
+#endif
 
 
 

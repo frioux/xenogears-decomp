@@ -213,7 +213,9 @@ extern s32 g_BattleEffectSparkOffset[3]; // the offset ApplyMatrixLV rotates, it
 // of '(radius / 32)' (96.78 / 1088 / 272 / 123 lines - the shift changes the div expansion's
 // promotion). Not re-run: the permuter (it asserts on R_MIPS_PC16 in this jtbl-owning unit),
 // pSprite's parens, the vy fresh-pseudo spellings, presets.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7424);
+#else
 BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
     VECTOR vec;
     SVECTOR angles;
@@ -336,8 +338,8 @@ BattleWorkBuffer *func_800B7424(BattleWorkBuffer *pWork) {
         pass++;
     }
     return pWork;
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc29", func_800B7424);
+}
+#endif
 
 
 

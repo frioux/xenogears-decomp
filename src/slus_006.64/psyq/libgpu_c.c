@@ -92,7 +92,9 @@ extern void SetDQB(long dqb);
 // best 99.10% (183 insns, 732 bytes against retail's 184 / 736): the ONLY residual is the data-copy loop back edge. Retail keeps 'sw a1,0(a0)' before the 'j' and puts a COPY of the loop-invariant 'move v0,s1' in the delay slot (its preheader holds the first copy), while gcc fills the slot with the store and points 'j' at a single top-of-loop move: same semantics, one instruction fewer, so it cannot link. Every other instruction, the tail order and the frame are retail's. The two 'do { } while (0);' barriers are scheduling boundaries, not shippable C (mark it ROUGH when it matches): without them gcc cse's the volatile g_GpuQueueTail load and the third 'lui/lw' pair is missing (92.01%); reading the increment through 'extern volatile u_long g_GpuQueueTailNext[] __asm__("g_GpuQueueTail")' instead measures 95.82 at 183 insns and pays an 'addiu' for the array base. Also tried: % 0x40 vs & 0x3F, raw D_8006BE38/3C/40 arrays, the increment in a local, -O2, -O1 (74.97), cdk (60.49). Delay-slot fill has no source lever (levers.md c-there-source-ordering-lever).
 // round 490: re-measured the note live, 99.10% / 183 insns / 732 bytes against retail's 184 / 736, and located the residual in cc1's OWN output rather than reorg: build/src/slus_006.64/psyq/libgpu_c.c.s already has 'move $2,$17' INSIDE the $L14 loop-head block and 'j $L14 / sw $5,0($4)' from cc1 (maspsx is not involved); retail's preheader holds that copy OUTSIDE its loop label and re-materialises it in the j delay slot, so retail is 184. The copy is gcc's signed-div-by-4 sequence (move / bgez / addiu 3 / sra 2) and the sole difference is where cc1 materialises the dividend copy, which no statement order reaches. Also measured byte-identical to the for form (99.10, 15 differing lines): 'i = 0; while (i < n / 4) { ...; i++; }' and 'n / 4 > i' (swapped slt operands). A sixth permuter run (1243 iterations, base=163 best=163, PERMUTER_NONE) found nothing.
 // round 503: re-measured live, still 99.10% / 183 insns / 732 bytes against retail's 184 / 736 - the residual is UNCHANGED (the data-copy loop's dividend copy). Retail holds 'addu v0,s1,zero' (v0 = n) BOTH in the preheader before the loop label AND duplicated into the back-edge 'j' delay slot, i.e. loop.c hoisted the copy as a movable plus its loop-end duplicate; cc1 puts the single copy at the head of the labelled test block and reorg fills the slot with the store instead, so the body is one instruction short and cannot link. New measurements this round: '++i' byte-identical (99.10), seventh permuter run 1247 iterations base=163 best=163 PERMUTER_NONE. Nothing else differs - every register, the frame, the tail store order and both 'do{}while(0)' barriers are retail's.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_c", func_8004668C);
+#else
 int func_8004668C(void (*pFunc)(u_long *p0, u_long *p1), u_long *p, int n, u_long *arg) {
     int i;
 
@@ -141,8 +143,8 @@ int func_8004668C(void (*pFunc)(u_long *p0, u_long *p1), u_long *p, int n, u_lon
     func_8004696C();
 
     return (g_GpuQueueTail - g_GpuQueueHead) & 0x3F;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_c", func_8004668C);
+}
+#endif
 
 
 
@@ -156,7 +158,9 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_c", func_8004668C);
 // round 688: fresh unpark, re-measured 95.27% / 187 insns / 748 bytes (retail 748) - the queued-call argument gather, unchanged since round 583 (see levers.md c-a-displaced-pointer-load-pair). Two more shapes measured and dead: (1) the two arguments read into 'u_long arg0/arg1' locals BEFORE the call with the callee expression last, 93.07% / 748 bytes / 26 differing lines (the arg reads take the callee's early-chain slot, so the tail gets worse); (2) the callee through a 'void (**ppFunc)(u_long *, u_long *)' pointing at the table slot, 95.27% / 748 bytes / 24 differing lines BYTE-IDENTICAL to the plain body - gcc folds the pointer-to-pointer back, as it does pFunc/pEntry/head. No permuter run by the lane rule (below 99%, history has 7 runs, last two base=best). Park stays CLOSED on the round-583 probe.
 // round 727: fresh unpark, re-measured 95.27% / 187 insns / 748 bytes (retail 748), unchanged. New this round, from a DIFF_FULL read-order mapping rather than a probe: the a1-vs-a2 register tie has a mechanical cause and it is liveness, not preference. Retail's reads land a1 (read1 = callee index), v1 (read2 = BE38), a1 (read3 = BE3C) because its PARTIAL callee chain ("sll v1,a1,1 / addu v1,v1,a1") sits in the slot between the arg0 chain and the arg0 load and therefore keeps v1 busy ACROSS read3, which pushes read3 onto the freed a1; cc1 (default sched) defers the whole callee chain past read3, so read3 simply reuses the v1 that read2 freed and read1 takes a2. That is the same wall round 583's sched1-off probe brackets from the other side (sched1-off folds the chain out of read1 but keeps it whole and lands the callee in v1), so both reachable states miss retail and no statement order reaches the three-instruction split. No shapes left untried that do not need a barrier inside one expression, which is why the two recorded barrier attempts (rounds 661, 688) fall to 94.97 / 93.07. No permuter run: below 99%, and the park history has 7 runs, the last two base=best.
 // round 747: fresh unpark, re-measured 95.27% / 187 insns / 748 bytes (retail 748), 24 differing lines, residual identical to round 583's (levers.md c-a-displaced-pointer-load-pair). One discovery this round closes the 'hoist it into a local' family for good: hoisting the CALLEE and BOTH arguments into single-use locals in one go ('pFunc = g_GpuQueueTable[g_GpuQueueHead][0]; arg0 = D_8006BE38[g_GpuQueueHead][0]; arg1 = D_8006BE3C[g_GpuQueueHead][0]; pFunc(arg0, arg1);' with the declarations at the top of the function) is BYTE-IDENTICAL to the plain nested-call body - 95.27% / 748 bytes / 187 insns / the same 24 lines - so gcc copy-propagates all three locals and the call block still owns the whole gather. With the single-local results of rounds 583/661/688 that makes every hoist permutation measured and dead, which is why the round-583 sched1-off probe remains the gate. No permuter run (below 99%; history has 7 runs, last two base=best). Park stays CLOSED.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_c", func_8004696C);
+#else
 int func_8004696C(void) {
     u_long *pQue;
     volatile u_long *pPending;
@@ -203,8 +207,8 @@ int func_8004696C(void) {
     }
 
     return (g_GpuQueueTail - g_GpuQueueHead) & 0x3F;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_c", func_8004696C);
+}
+#endif
 
 
 
@@ -289,8 +293,6 @@ void GpuStartTimeout(void) {
     g_GpuTimeoutCount = 0;
 }
 
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_c", func_80046F30);
-
 /* best 99.51% (364 bytes = retail's exact size, 91 insns, instruction order
    identical; only two caller-saved registers differ). The GPU timeout panic
    handler: Vsync(-1) against a deadline, then a queue dump and a queue reset.
@@ -333,7 +335,10 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_c", func_80046F30);
    separate "volatile u_long *statusPort" local for the dead read (gcc CSEs it
    back to the one pointer load), -O2 (99.51) and gcc-2.6.0 (99.51) on this body;
    a sixth permuter run scored base=45 best=45 (1420 iterations, PERMUTER_NONE).
-   The body below is the parked attempt.
+   The body below is the parked attempt. */
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/psyq/libgpu_c", func_80046F30);
+#else
 int func_80046F30(void) {
     u_long dma2ChcrWord;
     int queued;
@@ -359,7 +364,7 @@ int func_80046F30(void) {
 
     return 0;
 }
-*/
+#endif
 
 int GpuDetectGraphType(u_long mode) {
     *g_GpuGp1Port = 0x10000007;

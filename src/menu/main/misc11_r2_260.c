@@ -466,7 +466,9 @@ void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_c
 // 'for (j = 0, offset = 0; offset < 0x1974; j++, offset += MENU_SLOT_PRIM_STRIDE)' and
 // 'primOffset = j * MENU_SLOT_PRIM_STRIDE + sizeof(MenuSlotQuads)' at the top of the body. Both bodies are
 // closed; neither is one edit from 100%.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/menu/nonmatchings/main/misc11_r2_260", func_801E61B0);
+#else
 void func_801E61B0(void) {
     s32 i;
     s32 j;
@@ -504,8 +506,8 @@ void func_801E61B0(void) {
                                g_MenuSlotNameTextureY[j * 4], 0x48, 0xD);
         ((u8*)g_Menu->pPrimBuffer + j * MENU_SLOT_PRIM_STRIDE)[0x1311] = (u_char)g_Menu->renderContext;
     }
-}*/
-INCLUDE_ASM("asm/menu/nonmatchings/main/misc11_r2_260", func_801E61B0);
+}
+#endif
 
 void MenuAllocatePrimBuffer(void) {
     void* pMem;

@@ -646,7 +646,9 @@ extern void LibGearSetModelAnimation(u16 modelIndex, u16 bits, s32 arg2);
 // our cc1 emits the delta load after the field load in the four mid-block cases only (block 1 of each body is
 // already right) - so it is cc1's order in those four, not gas reorg, that has to change, and no spelling or
 // barrier placement measured here does. Cause stands as expand/scheduling region order. Tie stays closed.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A24C4);
+#else
 void func_800A24C4(void) {
     u_long unusedFrame[4];
     int i;
@@ -698,8 +700,8 @@ void func_800A24C4(void) {
             g_FieldActors[i].transformMatrix.t[2] += *(s32*)(pShake - 0xE);
         }
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A24C4);
+}
+#endif
 
 
 
@@ -964,7 +966,9 @@ extern FieldActorTable g_FieldActorTable __asm__("g_FieldActors");
 // So the arm residual is a choice between the right destination and the right operand order, not a spelling hunt;
 // the 4-instruction shortfall (2 preheader + reorg nop + 1) is untouched by it. Nothing else in this lane moved the
 // body, which is the 11th round to measure it unchanged: leave it parked.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A28D4);
+#else
 void func_800A28D4(void) {
     ActorData* pActor;
     FieldSpriteDataBlob* pSpriteDataBlob;
@@ -1091,8 +1095,8 @@ void func_800A28D4(void) {
             }
         }
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A28D4);
+}
+#endif
 
 
 
@@ -1439,7 +1443,9 @@ extern s32 g_FieldNumActorsWords[] __asm__("g_FieldNumActors");
 //  (2) spelling the three element addresses as &g_FieldActors[i] costs the addu OPERAND ORDER ('addu a1,v0,s1' base-first against retail's index-first 'addu a0,s1,v0'): 99.49% / same 704 bytes / same 24 lines. The cast form (i * sizeof(FieldActor) + (s32)g_FieldActors) is what produces retail's index-first addu.
 //  (3) block 3 with pCursor = g_WorldMapSaveCursor read BEFORE the element is byte-identical (sched2 restores retail's stream), so pseudo birth order is not the knob for the cursor swap.
 // The permuter is still unusable on this unit: permute.sh --minutes 0 reproduces 'conversion to non-scalar type requested' three times from the permuter's own re-print of the body (the source itself compiles), so no permuter run on func_800A3C8C is possible.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A3C8C);
+#else
 void func_800A3C8C(void) {
     int i;
     int nDiff;
@@ -1490,8 +1496,8 @@ void func_800A3C8C(void) {
             g_WorldMapSaveCursor += 0x10;
         }
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A3C8C);
+}
+#endif
 
 
 
@@ -1541,7 +1547,9 @@ INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A3C8C);
 // (3-12 min) empty, six of them from the 99.26 body.
 // ROUND 540 re-measure of this exact body: 99.94% / 2044 bytes / 511 insns both sides, 8 differing lines (the two residual tails below), unchanged since round 421. An eighth permuter run (--minutes 4 -j 2, 1482 iterations) on it is base=30 best=30, so the residual is not a register shuffle the permuter can find either. Two new measurements on the tail block: (1) the dead `nSaveSize = g_WorldMapSaveCursor - g_WorldMapSaveBlock;` assignment IS load-bearing and must stay - with it deleted sched2 sinks the cursor and block-base loads INTO the taken branch (bnez delay slot becomes nop) and the body is 513 insns / 2052 bytes / 98.17%, two instructions long; (2) the `nSystemMode` local is not needed - `if (g_FieldSystemMode == 0)` inline is byte-identical at 2044 / 511, so the parked body below drops that local. Residual 1 is the movstrsi alignment test at the tail: every other copy in this function prints (src, dst) as or v0,a2,a3 in BOTH objects, and only retail's tail copy prints the reverse (dst, src) with the same two registers in the same roles, so the operand order lives inside the builtin block-move expansion and no source spelling reaches it.
 // Round 558 screen (99.94 body): cdk 97.27, gcc-2.6.0 99.57, cdk -G0 82.89 - the movstrsi operand-order residual is preset-independent.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A3F4C);
+#else
 void func_800A3F4C(void) {
     ActorData* pActorData;
     void** pScriptMemory;
@@ -1609,8 +1617,7 @@ void func_800A3F4C(void) {
         func_800379C8(D_8006FD9C, g_WorldMapSaveCursor - g_WorldMapSaveBlock, g_WorldMapSaveCursor - g_WorldMapSaveBlock);
     }
 }
-*/
-INCLUDE_ASM("asm/field/nonmatchings/scripts/virtual_machine", func_800A3F4C);
+#endif
 
 void FieldCopyScreenToFadeTexture(void) {
     FieldCopyScreenToVram(0x2c0,0x100);

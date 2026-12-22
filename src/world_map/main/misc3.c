@@ -695,7 +695,9 @@ s32 WorldMapExitMode(void) {
 //    puts this in the round-727 displaced-store class (retail's store crossed the two others, ours
 //    did not: a sched2 dependence question, not a block split), so it parks: 97.57%, 93 insns /
 //    372 bytes = retail's exact size, ONE swapped store slot, 91 of 93 rows identical.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/world_map/nonmatchings/main/misc3", func_8007756C);
+#else
 s32 func_8007756C(s32 arg0) {
     u8 *pSlot = (u8 *)g_WorldMapSlots + (arg0 << 7);
     s16 *pRot = g_WorldMapCameraRotTable;
@@ -718,8 +720,8 @@ s32 func_8007756C(s32 arg0) {
     *(WorldMapName8 *)pName = *(WorldMapName8 *)&g_WorldMapPathFrameCopy;
     *(WorldMapName8 *)&g_WorldMapPathFrameCopy = *(WorldMapName8 *)0x1F8000A0;
     return 1;
-}*/
-INCLUDE_ASM("asm/world_map/nonmatchings/main/misc3", func_8007756C);
+}
+#endif
 
 
 

@@ -241,7 +241,9 @@ void SpriteEnsureDirTransforms(SpriteData* pSpriteData) {
 //   addressable expand-time slot. Combined with the two measured alternatives (volatile: frame exact but 82.53;
 //   one 6-field struct: offsets exact but 77.09) the 'addressable but not volatile' slot kind is not reachable from
 //   source in this compiler, so the 0x78-vs-0x68 frame and the whole s-register mirror stay.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001D53C);
+#else
 void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimPackage) {
     u32 i;
     SpriteFrameData* pFrameData;
@@ -401,8 +403,8 @@ void func_8001D53C(SpriteData* pSpriteData, s32 index, SpriteAnimPackage* pAnimP
         } while (i != count);
     }
     pSpriteData->field_0x40 = (pSpriteData->field_0x40 & ~0xFC) | ((i & 0x3F) << 2);
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001D53C);
+}
+#endif
 
 
 
@@ -522,7 +524,9 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001D53C);
 //   percentage, while the eight-addressable body is byte- and insn-EXACT (1632 / 408) and only
 //   differs in which register the reads use. If the object shape matters more than the objdiff
 //   number, that body is the one to build on (reproduce it from the eight (void)& lines above).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001DAE8);
+#else
 void func_8001DAE8(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage* pAnimPackage) {
     SpriteFrameData* pFrameData;
     u8* pFrames;
@@ -689,8 +693,8 @@ void func_8001DAE8(SpriteData* pSpriteData, s32 animFrame, SpriteAnimPackage* pA
         pSpriteData->field_0x40 = (pSpriteData->field_0x40 & ~0xFC) | ((i & 0x3F) << 2);
         GfxQueueImageTransfer(0, tex.x, tex.y, pBlock[4], pBlock[5]);
     }
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001DAE8);
+}
+#endif
 
 
 
@@ -1008,7 +1012,9 @@ extern u8 g_GfxSpritesUseBaseMatrix;
 //   (0x20/0x24/0x28(a1)) with its addiu dropped into the second load-delay slot - that dropped addiu IS retail's
 //   nop, i.e. the whole 4-byte deficit. Both are consequences of the birth point, and every late-birth spelling
 //   (including the array asm-label alias, round 170) rematerialises instead of keeping the register.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001E148);
+#else
 void func_8001E148(SpriteData* pSpriteData) {
     MATRIX* pMat = &g_GfxBaseMatrix;
     SVECTOR position;
@@ -1045,8 +1051,8 @@ void func_8001E148(SpriteData* pSpriteData) {
     pMatrix->t[2] = pMat->t[2] + vec.vz;
     SetRotMatrix(pMatrix);
     SetTransMatrix(pMatrix);
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering", func_8001E148);
+}
+#endif
 
 
 

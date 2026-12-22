@@ -284,7 +284,9 @@ void BattleSetPolyFT4Rect(POLY_FT4 *p, s16 x, s16 y, u8 u, u8 v, s16 dx, s16 dy)
 // proves the copy is NOT a source-level cast: with no giv, cse leaves 'sh v0,14(s0)' in both arms and a nop in the
 // beqz slot. The same body also loses the 'li s3,0x80' hoist (the byte stores become an in-loop 'li v0,0x80'), so
 // retail really does have a loop note and the giv/copy pair is loop.c's; 5 saves / 0x28 frame (retail 6 / 0x28).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc3", func_80076D58);
+#else
 void func_80076D58(u8 *pInfo, u8 flag, u8 mode) {
     POLY_FT4 *pPrim;
     u8 *p;
@@ -315,8 +317,8 @@ void func_80076D58(u8 *pInfo, u8 flag, u8 mode) {
         pPrim->clut = (flag != 0) ? g_SystemPalette2 : g_SystemPalette1;
         p += 0x28;
     } while ((s32)p < (s32)pInfo + 0x50);
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc3", func_80076D58);
+}
+#endif
 
 
 

@@ -262,7 +262,9 @@ extern void BattleClearRecordTable8(SpriteData* pSpriteData, u8* pArgs);
 // index; hoisting case 97's pSlot statement above its `value` (4044 / 1011).
 // SIX permuter runs over this body and its predecessors found only the round-676 pseudo merge (the
 // last: base 570, 3 min, -j 2, PERMUTER_NONE) - do not re-run one without a new idea.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B3F04);
+#else
 void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     u_long scratch[10];
     BattleScriptActorSlot* pSlot;
@@ -787,8 +789,8 @@ void func_800B3F04(SpriteData* pSpriteData, s32 mode, u8* pArgs) {
     case 57:
         break;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B3F04);
+}
+#endif
 
 
 
@@ -891,7 +893,9 @@ void BattleSetActorDirectionMatrix(SpriteData* pSpriteData, s32 index, MATRIX* p
 // surviving 'move t0,a1' cannot be spelled - the merge, not the schedule, is what
 // deletes it. Left a stub.
 // Round 670 addendum (re-measured live): the parked body is still 94.64 / 220 B / 55 insns with 14 differing lines. Two more spellings tried and dead, both byte-identical to the park: BOTH pointer inits before the three guards with pYz first (96.45 / 216 B - the +4 folds into a guard delay slot and $a1 is never copied, 4 bytes short so it cannot link), and the yz base derived FROM the x walker, 'pYz = (s16*)pX + 2' (94.64 / 220 B). The conclusion is now precise: a copy is only materialised when the +4 pseudo takes $a1 FIRST and pOut dies at that addiu, so the copy must precede the addiu in the RTL stream; every source order tried in rounds 627, 661 and 670 lets combine_regs merge the identity into $a1 instead. Below 99%, so no permuter run.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B50D4);
+#else
 void func_800B50D4(SpriteData* pSpriteData, SVECTOR* pOut) {
     s16* pX;
     s16* pYz;
@@ -929,8 +933,8 @@ void func_800B50D4(SpriteData* pSpriteData, SVECTOR* pOut) {
         pYz += 4;
         pX += 4;
     }
-}*/
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc27", func_800B50D4);
+}
+#endif
 
 
 

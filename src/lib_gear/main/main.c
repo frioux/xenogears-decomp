@@ -714,13 +714,6 @@ extern void func_801E22F8(Temp9* pEntry, SVECTOR* pVector, MATRIX* pLightMatrix,
 //    ColorSlot field changes nothing.
 //  - the 2D colour path's two `screenA[2*slot + 1]` / `screenB[2*slot + 1]` reads:
 //    retail `addu v0,v0,s2`, this body `addu v0,s2,v0` (2 rows).
-// Un-park by deleting the INCLUDE_ASM line and the enclosing comment.
-
-
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DCEC8);
-
-/*
-// PARK_LIVE: 99.23% 3376 bytes / 844 insns, retail 3376/844
 
 
 // PARKED at 99.23% / 3376 bytes / 832 insns = retail's exact size, 78 differing lines,
@@ -746,8 +739,9 @@ INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DCEC8);
 //   pModel 42 refs / 647 insns (5*42/647 = 0.3246) against the phase-5 pQuadB 10 / 92
 //   (3*10/92 = 0.3261), a 0.5% margin decided by a third allocno ($s5 was held by a
 //   10-ref/92-insn pseudo when pModel was processed). The barrier above is what moved it.
-// Un-park by deleting the INCLUDE_ASM line and the enclosing comment.
-
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DCEC8);
+#else
 void func_801DCEC8(Model* pModel, MATRIX* pLightMatrix, MATRIX* pViewMatrix, s32 renderMode, s32 frameStep, u_long* pOt, s32 packetIndex) {
     ModelJoint* pSkeleton;
     ModelMesh* pMesh;
@@ -1094,8 +1088,7 @@ void func_801DCEC8(Model* pModel, MATRIX* pLightMatrix, MATRIX* pViewMatrix, s32
         pEntry++;
     }
 }
-
-*/
+#endif
 
 
 
@@ -1476,8 +1469,9 @@ typedef struct {
 // Parked at 98.53 rather than R666's exact-size 98.25 (4888) because it scores higher AND its only
 // remaining size delta is the named one; a round that wants a linkable-size body instead can restore
 // that variant from git. Below 99%, so no permuter run per the brief.
-/*
-// PARK_LIVE: 98.53% 4876 bytes / 1219 insns, retail 4888/1222
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DDBF8);
+#else
 s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale) {
     s32 result;
     JointObject* pObject;
@@ -1968,8 +1962,8 @@ s32 func_801DDBF8(Temp4* pList, ModelJoint* pSkeleton, u32 objectType, s32 scale
     }
 
     return result;
-}*/
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DDBF8);
+}
+#endif
 
 
 
@@ -2250,7 +2244,9 @@ typedef struct {
 //   (b) lhu t0,0x10(sp) x2 for 'pObject->endFrame = numFrames' (slot written 'sw' twice).
 // Newly measured dead this round (on top of rounds 655/664/673/689): a union local 'union {s32 word; u16 half;} frame' whose .half is the endFrame source reads WIDE ('lw 64(sp)') and adds a slot, shifting every other stack slot by 8 (99.08 / 1144 / 286, 52 lines); '*(u16*)&numFrames' does emit the equivalent width but makes the parm addressable - frame 0x70, 1136 bytes / 284 insns, 96.14%. Two try_flags: 2.7.2 98.74, cdk 89.28. One 3-minute permuter run (1375 iterations, base 800) NONE.
 // Both sites need (subreg:QI/HI (mem:SI)) at byte 0 of a slot whose own stream is SImode - unreachable from source (the front end only ever asks for the lowpart, which reads offset 3/2, and retail reads offset 0, i.e. the MSB end). Do not re-spell.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF0B4);
+#else
 s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s32 numFrames,
                   s32 absolute, s32 unk6, JointObjectTypeArg typeArg) {
     Temp3* pObject;
@@ -2416,8 +2412,8 @@ s32 func_801DF0B4(Temp4* pList, ModelJoint* pSkeleton, KeyframeBlock* pBlock, s3
     }
 
     return count;
-}*/
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF0B4);
+}
+#endif
 
 
 
@@ -2657,8 +2653,9 @@ int LibGearFreeJointObject(Temp4* pList, Temp3* pObject) {
 // ROUND 645: re-measured, still 96.84% / 720 / 180 (best linkable). Fixed two stale numbers in the note above: 'both type-then-opcode' is 728 / 182 / 95.82 (NOT 720/180 - gcc emits both fills sequentially with two nops each), and the 'u8 opcode = pBytes[n]' local re-measures 712 / 178 / 97.92 (folds back, 8 bytes short). New evidence for the blocker: the two already-matched siblings in this repo that DO get retail's 5-insn fill (battle/main/misc21 BattleSetupSpriteKeyframeObjects and this unit's LibGearSetupKeyframeObjects) both have pBytes SPILLED to 0x18(sp), so their opcode load is anchored by 'lw t0,0x18(sp); nop; lbu v0,0(t0)' and the type/tag load then falls after it, giving retail's load order; retail's func_801DF7F4 keeps pBytes in $s5 (addiu s5,s1,4 in the beq delay slot, no reload), so the two free-standing loads come out type-first (4 insns) or sequential (6). The missing construct is therefore 'opcode load first with the opcode store last' on a body whose pBytes is in a register; every statement order and an opcode local were measured and none produces it. Both fills also differ in the object-pointer register ($a1 here, retail $v1), the same caller-saved tie as the rest of this unit.
 // ROUND 693: re-measured live, still 96.84% / 720 / 180, and the fill's load-pair order is now PROVED to be sched2's choice rather than the statement order. Read cc1's own output instead of the objdiff diff (build/src/lib_gear/main/main.c.s, confirmed by re-running cc1 by hand on the .i): with this unit's real flags fill 1 is emitted as 'lbu $8,88($sp) [type]; lbu $2,0($21) [opcode]; sb $8,3($5); sb $2,2($5)', i.e. sched2 hoists both loads and puts the STACK load first. Re-compiling the same body with -fno-schedule-insns2 (sched1 still on) makes cc1 emit retail's exact 5-insn fill 'lbu $2,0($21); lbu $8,88($sp); #nop; sb $8,3($5); sb $2,2($5)' - so retail's order is the pre-sched2 order and NO source spelling can reach it, which is why every statement order the earlier notes list measured the same two shapes. Why retail's own sched2 did not move it: in both matched siblings that do get retail's fill (this unit's LibGearSetupKeyframeObjects, battle/main/misc21 BattleSetupSpriteKeyframeObjects) the type load OVERWRITES pBytes' register ('lw $8,24($sp); nop; lbu $2,0($8); lbu $8,136($sp)'), so the opcode load is pinned above it by a dependency; retail's func_801DF7F4 keeps pBytes in $s5 with no reload, so that dependency does not exist here. Do NOT chase this as a preset: -fno-schedule-insns2 drops 49 of this unit's 69 functions (already-matched ones fall to 59.09-86.51), so sched2 is load-bearing for the unit and retail clearly ran with it. Residual unchanged: the load pair in both fills, plus pObject's caller-saved tie ($a1 here, retail $v1 - retail's else arm needs $a1 as FreeJointObject's 2nd argument, so its fill arm's $v1 is a second pseudo; both arms here take $a1).
 // ROUND 733: re-measured live, still 96.84% / 720 / 180 (best linkable, retail's exact size and count). Ran the two re-ranking knobs from the round-459 nosched lever that no earlier round had tried on this park, all on the parked body: (1) empty do { } while (0) barrier AFTER the inUse/loops sb pair in fill 1 - output BYTE-IDENTICAL, gcc 2.6.0 drops the block boundary here, so the barrier is not a knob in this unit's fill; (2) same barrier BETWEEN the opcode and type stores - BYTE-IDENTICAL again; (3) the unrelated-store knob, pObject->curFrame = 0 moved BETWEEN the opcode and type stores - WORSE, 96.53% / 724 / 181, the sh zero,16 hoists above the load pair and breaks the matched tail. So all three levers of the nosched-probe family are measured dead on this body and the round-693 conclusion stands: retail's 5-insn fill is the pre-sched2 order, our sched2 swaps the load pair (stack load first, no nop), and no source spelling reaches it. Residual unchanged: load-pair order in both fills plus pObject's caller-saved tie (a1 here, retail v1). Twin battle/main/misc21 func_800A2434 shares the blocker.
-/*
-// PARK_LIVE: 96.84% 720 bytes / 180 insns, retail 720/180
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF7F4);
+#else
 s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame, s32 flags, JointObjectTypeArg typeArg) {
     KeyframeBlock* pKeyframes;
     u16 count;
@@ -2770,8 +2767,8 @@ s32 func_801DF7F4(Temp4* pList, ModelJoint* pSkeleton, u16* pFrame, s32 flags, J
     }
 
     return 0;
-}*/
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801DF7F4);
+}
+#endif
 
 
 
@@ -3390,8 +3387,9 @@ s16 LibGearInterpolateFallClamped(s16 a, s16 b, s16 c) {
 // 1. a shared narrow loop bound ('s16 cols; cols = w;' consumed by BOTH the inner test and 'row * cols' in the two case-4/5 copy loops - the round-757 'one pseudo needed by two chains' lever from func_801E1258) is BYTE-IDENTICAL to the parked body (86.40 / 2136 / 534 / 310): cc1 folds '(s16)w' back into both chains, so the in-loop 'sll/sra' re-form is not a sharing problem. (Round 718 shape 2 measured the same fold on the pattern-fill arms, where it cost 2 insns.)
 // 2. splitting the flat-fill colour into its own 'u16 fillColour' local (retail keeps the packed value in $a0 in both FLAT-fill arms and in $s1 only in the case-4/5 PATTERN arms, which reads as two source variables) is WORSE: 86.36 / 2136 / 534 / 314 lines - the extra pseudo loses the a0 hand-out instead of winning it.
 // WHY THIS IS A WALL, stated precisely: retail's frame is 0x108 and holds FOUR word homes (width 0x78, height 0x80, pRows 0x30, pInterpolate 0x88). The frame size is emitted bytes ('addiu sp,sp,-264'), so a match REQUIRES the 0x108 frame, i.e. requires the SImode width/height pseudos that only appear when the clamps test the WIDE parameter ('if ((s16)argWidth == 0)', round 680 shape 1) - and that same shape widens the narrow copies to 'lw home' + 'move' (2168 / 542). Every shape that keeps retail's 'lhu' narrow copies reads them straight from the CALLER's arg slot and leaves the frame 16 bytes short (0xF8 against 0x108). So the frame and a 534-instruction body are mutually exclusive from source under cc1 2.6.0; this is below the permuter's 99% gate and was permuted once already (round 508, found only a semantics change). Re-parked under the STOP RULE.
-/*
-// PARK_LIVE: 86.40% 2136 bytes / 534 insns, retail 2136/534
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E0A00);
+#else
 Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* pRows, s16 x0, s16 y0,
                      s16 colour0, s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth, u32 argHeight,
                      s16 angleStep, s16 divisor, s16 offset, s16 (*pInterpolate)(u_short, s16, s16)) {
@@ -3572,8 +3570,8 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
     }
 
     return pTexture;
-}*/
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E0A00);
+}
+#endif
 
 
 
@@ -3684,8 +3682,9 @@ INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E0A00);
 // ROUND 724: un-parked and re-measured live at 93.34% / 1032 bytes / 258 insns (retail 1028 / 257, so this body is ONE instruction OVER and cannot link; the exact-size alternative is the 91.31 body). One new measurement, dead: hoisting the 'pSrcBase = (u16*)pTexture->pResultPixels;' load ABOVE the 'if (pSource->mode < 4)' (so both invariants sit in the entry block, retail's 'lw 4(t1)' / 'lw 12(s0)' order) is 91.55% / 1040 / 260 - the load becomes unconditional and the whole tail re-bases, so retail loaded it inside the branch. The residual remains the caller-saved hand-out (retail t1=pSource t2=pResultPixels t3=pPixels; here t2=pPixels and pResultPixels sinks to a1), which also costs the loop-2 bnez delay slot its 'sll a2,a3,0x1' (a 'nop' here). Same wall as the battle twin func_800A3E98 (92.69).
 // ROUND 744: NEW exact-size best. Writing loop 2's dst address as ONE store expression - '*(u16*)((dstRect.y + y) * pSource->rect.w * 2 + (x * 2 + dstRect.x * 2 + (u32)pDstBase))' - gives 93.17% / 1028 bytes / 257 insns = RETAIL'S EXACT SIZE with every branch offset matching (was 91.31 / 1028 / 257 for the pSrcRow-split form and 93.34 / 1032 / 258 for the two-statement form kept in the older notes). Named residual: cc1 FOLDS 'x * 2 + dstRect.x * 2' into ONE '(x + dstRect.x) * 2' ('lh a1,32(sp); addu a1,a3,a1; sll a1,a1,0x1'), which kills retail's live 2*x value, so retail's 'sll a1,a3,0x1' / 'sll a2,a3,0x1' rows become a load-delay nop after 'lh a0,32(sp)' in loop 1 and the nop in loop 2's bnez delay slot. Everything else - the caller-saved hand-out (retail t1=pSource t2=pResultPixels t3=pPixels; here t1=pSource t2=pPixels a2=pResultPixels) - is the same wall as before.
 // ROUND 757 (redo lane) NEW BEST: 94.57% / 1028 bytes / 257 insns = retail's EXACT size, 44 differing instruction lines (was 93.17 / 1028 / 257 with 78-114 lines, and 93.34 / 1032 / 258 before that). The edit that bought it: ONE shared loop-body local 's32 x2; x2 = x * 2;' used by BOTH the dst and the src address expressions in loop 1, with the additions written in retail's association order - '(dstRect.y + y) * pSource->rect.w * 2 + (dstRect.x * 2 + (u32)pDstBase + x2)' and the same for the src side off pSrcBase. That single pseudo is why retail materialises 'sll a1,a3,0x1' (2 refs) and fills the 'lh a0,0x20(sp)' load-delay slot with it: x*2 is needed by both chains, so gcc cannot reassociate it away. Loop 1 is now instruction-identical to retail with x2 and the row product MIRRORED in $a1/$a2 (retail x2=$a1, rowA=$a2; ours x2=$a2, rowA=$a1) plus the destination base add ordered x2-last ('addu a0,a2,a0' vs retail 'addu a0,a1,a0'). Loop 2 keeps the two-statement dst ('dstAddr = dstRect.x * 2 + (u32)pDstBase;' then '+ x * 2') because writing x2 there makes cc1 FOLD it into '(x + dstRect.x) * 2' (the round-744 residual) - loop 2's x*2 has a single use, so nothing stops the fold; with the two-statement form loop 2 reproduces retail's live 'sll a2,a3,0x1' in the loop preheader AND in the bnez delay slot. Measured dead this round, all at retail's exact 1028/257: x2 in loop 2 too (94.61 / 114 lines - the fold), 'do { } while (0);' between the x2 def and the store in loop 1 (byte-identical, 94.57 / 44 lines). WHAT IS LEFT is 44 rows in three groups: (1) the entry 'sll v0,v0,0x10' vs retail 'sll v0,s2,0x10' (copy-prop, no size cost); (2) the equal-path exit 'beq s1,v0' delay slot - retail nop, ours the truncating 'sll v0,v0,0x10'; (3) the loop-1 $a1/$a2 mirror + the loop-2 src-row term order ('lh a0,26(sp); addu a0,a0,t0' before 'mult' in retail, after it here).
-/*
-// PARK_LIVE: 94.57% 1028 bytes / 257 insns, retail 1028/257
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E1258);
+#else
 s16 func_801E1258(Temp8* pTexture, s32 frameStep) {
     Temp8* pSource;
     RECT srcRect;
@@ -3798,8 +3797,8 @@ s16 func_801E1258(Temp8* pTexture, s32 frameStep) {
     }
 
     return prevFrame;
-}*/
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E1258);
+}
+#endif
 
 
 
@@ -4077,8 +4076,9 @@ typedef struct {
 // Nothing else was tried this round: no spelling of the mults themselves is left (u16 j,
 // s16/s32 rowStep and a named product local all contradict retail's `slt` test, `sh` home and
 // `mult a1,s0` operand order), and the function is far below the 99% permuter exception.
-/*
-// PARK_LIVE: 71.13% 2260 bytes / 565 insns, retail 2276/569
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E1A14);
+#else
 void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s32 texY, s32 texZ,
     s32 numSections, s16 tileX, s16 tileY, s16 uSpan, s16 vSpan, s16 clutX, s16 clutY, u8 red0, u8 green0,
     u8 blue0, u8 red1, u8 green1, u8 blue1) {
@@ -4268,8 +4268,8 @@ void func_801E1A14(Temp9* pEntry, u16* pCur, s32 rowBase, s32 scale, s32 texX, s
     } else {
         pEntry->pSections = NULL;
     }
-}*/
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E1A14);
+}
+#endif
 
 
 
@@ -4355,8 +4355,9 @@ s16 (*LibGearGetInterpolationFunc(s32 type))(s16, s16, s16) {
 // Round 684: re-measured live, 94.87% / 156 bytes / 39 insns and the WHOLE diff is 2 lines (our li v1,-1 at slot 0 is retail's; only sh v1,0x98 sits at 8 and retail has 14). THREE new measurements, the first is new evidence about the retail source: (a) with 'pModel->frame = negOne;' written as statement 11 (retail's store order) AND a probe duplicate 'pModel->animationBitMask = negOne;' as statement 1, the compile emits li v1,-1 at slot 0, sh v1,0x98 at slot 14 and sh v1,0x3A at slot 19 - retail's exact three -1 store slots AND its exact constant home - at 97.44% / 160 bytes / 40 insns, where the ONE residual is the extra statement-1 store. So the retail source really did have the frame store as its 11th statement and its -1 home is a BLOCK-HEAD constant materialisation that emits no store, which is the reason no honest source form reaches it (an honest form either sinks the def to its first use or needs a store retail does not have). (b) the retail-store-order body without the duplicate ('frame = negOne' 11th) is 74.36% / 156 / 39 with li v1,-1 at slot 6, interleaved between the 3rd and 4th li v0 - and the PRESET SCREEN IS NOW DONE ON THAT BODY TOO: gcc-2.7.2-cdk 74.36 (identical), gcc-2.7.2 74.36 (identical), gcc-2.7.2-cdk -O3 does not compile the unit. Prior screens were only on the frame-first body. (c) 's16 negOne;' plus a separate 'negOne = -1;' statement first, on the retail-order body, is byte-identical to the declaration-initialiser form (74.36, li at 6) - the assignment sinks to the first use like the initialiser does.
 // ROUND 744: un-parked and re-measured live, 94.87% / 156 bytes / 39 insns, identical residual (sh v1,152 at slot 8 vs retail 14); the whole diff is that ONE row plus the line pairing it. Lever h-constant-home-hoist-is-capped-at-nine-insns names it and round 688 measured every surviving -1 store shape, so the park stands: retail's -1 home at slot 0 with a first use at slot 14 is an RTL block-head constant that no source position reaches (a first-written store homes it at 0 but lands itself at slot 8, where retail has 'sw a2,8(a0)').
 // ROUND 724: un-parked and re-measured live at 94.87% / 156 bytes / 39 insns = retail's EXACT size, ONE displaced instruction: sh v1,152 is slot 8 here, slot 14 in retail; the constant homes li v1,-1@0 and li v0,1@7 are already retail's slots and the other two -1 stores (0x3A@19, 0x1E in the jr delay slot) match. Lever h-constant-home-hoist-is-capped-at-nine-insns and c-displaced-li-inside name this exact function and both conclude park; round 688's shape (c) reached retail's three -1 rows only by keeping a first-written store at slot 8, and (d) the honest four-slot body at 97.44 / 160 / 40 is 4 bytes over retail. No new spelling attempted this round; the wall stands.
-/*
-// PARK_LIVE: 94.87% 156 bytes / 39 insns, retail 156/39
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E3534);
+#else
 void func_801E3534(Model* pModel, s32 arg1, u32 arg2, u32 arg3) {
     s16 negOne = -1;
     s16 one = 1;
@@ -4394,8 +4395,8 @@ void func_801E3534(Model* pModel, s32 arg1, u32 arg2, u32 arg3) {
     pModel->moveDistance = one;
     pModel->skipGroundSnap = 0;
     pModel->groundTriangleIndex = negOne;
-}*/
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E3534);
+}
+#endif
 
 
 
@@ -4761,8 +4762,9 @@ Temp8* func_801E0A00(Temp8* pTexture, Temp8* pSource, u16 mode, u32 flags, s16* 
 // byte-identical). Below 99%, so no permuter run.
 // Round 7xx park-lane re-measure: 97.66% / 1512 bytes / 378 insns, i.e. retail's exact size and an identical instruction multiset; residuals unchanged (a) case 2's move a1,s0 delay-slot placement, (b) the 2nd/3rd D_801E8644 store addu operand order, (c) the case-8 s4/s5 callee-saved mirror with its flag load+cast sinking to the end of the preheader. Four new measurements this round, all back at 97.66/1512/378 unless noted: (1) moving the case-2 pJointCommand copy INSIDE the 'index < 2' test is 96.64% / 1528 / 382, so keeping it before the test is the closer spelling; (2) moving the case-8 flag read to the end of the five preheader statements is BYTE-IDENTICAL, which is the proof that the flag load/cast position is sched2 priority and not statement order; (3) an empty do-while after that read is optimised away (byte-identical), as round 650 measured for 2.6.0; (4) preset screen: gcc-2.7.2-cdk -O2 -G8 scores 85.64, so this unit's 2.6.0 preset is right.
 // Round 741 park-lane re-measure: 97.66% / 1512 bytes / 378 insns (retail's exact size, identical instruction multiset) confirmed by unpark + full diff read. CORRECTION to the round-605 reading: case 2 does NOT lose the pJointCommand copy - both builds emit 'move a1,s0' and both read the arm's fields through a1; the only case-2 difference is WHICH branch delay slot that move fills (retail the unk5 test's, ours the index<2 test's) with a 'nop' in the other, i.e. a reorg slot steal on an identical stream, not a missing pseudo. So residual (a) is the delay-slot choice and nothing else. Two new measurements this round, both BYTE-IDENTICAL to 97.66/1512/378: (1) an empty do-while between 'pJointCommand = pCmd;' and 'if (pCmd->index < 2)' (2.6.0 deletes the barrier, as rounds 650/727 recorded, so the move's RTL position is not the handle); (2) declaring flag before savedIndex in the case-8 block (the s4/s5 mirror is not declaration order). Remaining residuals unchanged: (a) the case-2 delay-slot choice, (b) the 2nd/3rd D_801E8644 store addu operand order (round 676), (c) the case-8 s4/s5 mirror with retail's flag load first in the preheader (retail 'lhu t7,80(sp)' then 'lh g_LibGearCurrentModelIndex', ours the reverse) and its count test as 'blez' where ours range-folds to 'beqz' (s32 count from an lbu - gcc 2.6.0 knows it is non-negative here, so retail's count was not that shape; not pursued further, one instruction and three residuals remain). Below 99%, so no permuter run.
-/*
-// PARK_LIVE: 97.66% 1512 bytes / 378 insns, retail 1512/378
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E5D44);
+#else
 void func_801E5D44(Model* pModel, s32 arg1, s32 arg2) {
     ModelScriptCommand* pCmd;
     ModelScriptCommand* pCommand;
@@ -4919,8 +4921,8 @@ void func_801E5D44(Model* pModel, s32 arg1, s32 arg2) {
     pModel->frame = 0;
     pModel->commandIndex = 0;
     pModel->pScriptCursor = pModel->pScriptStart;
-}*/
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E5D44);
+}
+#endif
 
 
 
@@ -5022,8 +5024,9 @@ int LibGearGetModelDistance(Model* pModel) {
 // insns are the documented reg_eqv tie: retail bne v1,v0 x2 + addiu v0,a1,-1, ours
 // bne a1,v0 x2 + addiu v0,v1,-1. Copy slot, size and multiset are identical.
 // Round 540 (audit pick): un-parked and re-measured live at 99.87%/464 bytes (retail's size, 115 vs 115 insns, 6 differing lines). One hand attempt found nothing new (every untried axis of rounds 62-370 is already measured) and a sixth permuter run (2184 iterations, -j 2, 241 s) returned NONE, base=best=15. Residual unchanged and named: the caller-saved tie between the sourceModelSlot load pseudo and its cse copy - retail compares on v1 (the load dest, all three tests) and subtracts from a1 (the copy, one use), ours compares on a1 twice and one test plus the subtract on v1. Same instruction multiset, same 464 bytes. Not reachable from source: the copy's def sits in the 0xFE bne delay slot on both sides.
-/*
-// PARK_LIVE: 99.87% 464 bytes / 116 insns, retail 464/116
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E63A8);
+#else
 void func_801E63A8(Model* pModel) {
     Model* pModel2;
     Model* pSource;
@@ -5106,8 +5109,8 @@ void func_801E63A8(Model* pModel) {
             pObject->targetZ = value[4];
         }
     }
-}*/
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E63A8);
+}
+#endif
 
 
 
@@ -5672,8 +5675,9 @@ extern s32 g_LibGearMeshSlot;
 // is the closer half. (b) FIFTH permuter run, 20 min / 7643 iterations: base 230, best 230, NONE -
 // five runs from this body (364, 803, 969 x2, 7643 iterations) have now found no candidate, so
 // the width half of the residual is a wall, not a spelling hunt. Do not re-open with hand shapes.
-/*
-// PARK_LIVE: 99.86% 2280 bytes / 570 insns, retail 2280/570
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E742C);
+#else
 void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive* pArchive, u16 offsetX, u16 offsetY, u16 offsetZ, u16 offsetW, SVECTOR* pPosition) {
     Model* pModel;
     ModelResource* pResource;
@@ -5907,8 +5911,8 @@ void func_801E742C(s32 modelIndex, u16 flags, ModelSource* pSource, ModelArchive
     } else {
         pModel->pModelFile = NULL;
     }
-}*/
-INCLUDE_ASM("asm/lib_gear/nonmatchings/main/main", func_801E742C);
+}
+#endif
 
 
 

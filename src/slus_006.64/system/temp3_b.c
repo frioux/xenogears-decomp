@@ -242,7 +242,9 @@ u8 g_MenuSavedMainMenuChoice;
 //    2.7.2 - &outBuf is ONE cross-call allocno whose priority beats a real value, retail's double remat is reload's
 //    frame-address equivalence, and no spelling of the same expression (`outBuf`, `(u8*)outBuf`, `&outBuf[0]`, a pOut local)
 //    changes it. So this is a two-toolchain mechanism, not a unit quirk: do not spend another lane on the register shape.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp3_b", func_8001B970);
+#else
 void func_8001B970(void) {
     u8 inBuf[0x14];
     u8 outBuf[0x14];
@@ -294,8 +296,8 @@ void func_8001B970(void) {
     }
     g_MenuSavedMainMenuChoice = 6;
     g_GameResumeScene = 0;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp3_b", func_8001B970);
+}
+#endif
 
 
 

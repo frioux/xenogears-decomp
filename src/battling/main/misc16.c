@@ -293,7 +293,6 @@ void BattleEffectAllocEntries(Misc16Work* pWork, s32 count) {
    depthBase + rand()%depthRange) through gte_ldv0 / gte_mvmva(1,0,0,3,0) /
    gte_lddp / GPF into entry+8; pass 2 calls pWork->pUpdate(pWork, entry), sets
    entry->unk6 = pWork->entryLife and calls pWork->pUpdateEntry(entry). */
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc16", func_8008D680);
 /* 98.67% (764 bytes, retail 768).  Frame, save set, spills, the *pMat copy, the
    centerX/Y/Z adds, the RotMatrix/MulMatrix chain, both loops, the call order and
    every GTE command match.  Two residues, both a base register retail materialises
@@ -318,8 +317,10 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc16", func_8008D680);
    The one change that took this from 97.73% is the depth: it must reuse the rnd
    local - a separate depth variable goes to caller-saved $a0, while rnd's live
    range spans the rsin/rcos/rand calls, so the reuse puts it in retail's $s1 and
-   the load-delay nop after lh v0,72(s2) comes back with it.
-
+   the load-delay nop after lh v0,72(s2) comes back with it. */
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc16", func_8008D680);
+#else
 void func_8008D680(Misc16Work* pWork, MATRIX* pMat, s32 count) {
     SVECTOR vec;
     volatile u16 dir[3];
@@ -403,7 +404,7 @@ void func_8008D680(Misc16Work* pWork, MATRIX* pMat, s32 count) {
         pEntry += pWork->entrySize;
     }
 }
-*/
+#endif
 void BattleEffectHalveEntryCountIfBelow(Misc16Work* pWork) {
     s32 count;
 

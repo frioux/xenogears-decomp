@@ -627,7 +627,9 @@ void BattleActorResetUnk15D8(UnkStruct1* p) {
 //   (3) "stateFlags &= ~3; p->stateFlags = stateFlags; p->flags &= clearMask;" (store pair in retail order): the flags AND sinks AFTER the a1 store, 4 rows.
 //   (4) a named "u32 flagsCleared; flagsCleared = p->flags & clearMask; ... p->flags = flagsCleared;" spanning the stateFlags store: THE STORE PAIR AND THE AND/AND ADJACENCY BECOME EXACTLY RETAIL'S (and a1; and; sw a1,212; sw v0,208) and 98.64% is all that is left because the flags value then gets $v1 and the -4 mask $v0, the mirror of retail (retail: flags $v0 from the hoisted "lw v0,208", -4 in $v1).
 //   So the whole residual is ONE artifact: retail's "lw v0,208" (the flags reload) is the FIRST instruction of the block after the store in every variant measured here, ours always lands after "addiu/sh" (three slots later), and the $v0/$v1 assignment follows that. Getting that load hoisted is the remaining handle and it has resisted all four spellings above plus the round-638 permuter run; do not re-try (1)-(4).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_80078F00);
+#else
 void func_80078F00(Actor* p) {
     ActorPart* pPart;
     ActorPartRot* pRot;
@@ -728,8 +730,8 @@ void func_80078F00(Actor* p) {
     p->actionWaitTimer = 0;
     p->moveCount = 0;
     p->stateFlags &= ~0x40;
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_80078F00);
+}
+#endif
 
 
 
@@ -787,7 +789,9 @@ INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_80078F00);
 // ROUND 641: re-un-parked and re-measured: 98.96% / 1196 bytes / 299 insns = retail's EXACT size and insn count, 34 differing lines in the SAME three hunks as round 550 (this body is the best of the parks; the 96.90% / 1192 note in the brief is the 'clearMask above the switch' variant, one insn short).
 // ROUND 661: re-un-parked and re-measured from the live body: 98.96% / 1196 bytes / 299 insns = retail's EXACT size and insn count, 34 differing lines in the same three hunks (nothing new: the 'clearMask above the switch' variant in the brief is the 96.90 / 1192 one-insn-short body). Third permuter run already measured at base=175 best=175; the residual is two local-alloc register picks (the 0xFFFEFFFF mask lands in $a0 in retail, which then pushes the p->state byte load to $a1; and the stateFlags/flags pair in the actionPhase arm), so no new shape was attempted.
 // ROUND 683: re-un-parked and re-measured 98.96% / 1196 bytes / 299 insns = retail's EXACT size and insn count, the same 34 differing lines in the same three hunks (register names only). ONE new measured fact: the two constants written as bit clears - '(p->flags & ~0x10000)' and '(p->stateFlags & ~0xC)' - are BYTE-IDENTICAL to the 0xFFFEFFFF / 0xFFFFFFF3 hex literals (98.96 / 1196 / 34), so the realistic spelling is kept and the hex form is the same allocator decision, not a different one. Nothing else new: retail's mask lands in $a0 (ours $v1) because the lui is sunk into a switch case block (.L80079650 in the .s, the constant is materialised twice), and the stateFlags/flags pair in the state==1 arm is a block-local local-alloc priority tie - both documented closed by rounds 408/424/550/641/661, and the permuter has run NONE three times (base=175). Do not re-brief without a -dl lreg dump quantifying the two mirrored quartets.\n
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_8007920C);
+#else
 void func_8007920C(Actor* p) {
     ActorScript* pScript = p->pScript;
     s32 pos[3][4];
@@ -883,8 +887,8 @@ void func_8007920C(Actor* p) {
     p->flags = (p->flags & ~0x10000) | (((p->flags >> 15) & 1) << 16);
     p->prevState = p->state;
     p->stateFlags = (p->stateFlags & ~0xC) | ((p->stateFlags & 3) << 2);
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_8007920C);
+}
+#endif
 
 
 
@@ -1202,11 +1206,13 @@ extern void func_8007920C(Actor*);
 //    `value` is the only spelling that keeps sched1 from sinking the load, and it is
 //    also what hands the chain a2.  lever.py's reused-scratch-merge lever is already
 //    what this body does; nothing in the regalloc/tie family applies beyond that.
-/*
 // The battle's frame update for the combatant pair: frame skipping, the state-slot
 // pair, the gauge/animation refresh, the input pass (one controller-pop state per
 // loop, which is where the pad whose START prompt is up is chosen) and the ground,
 // edge and effect updates.
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_80079DF0);
+#else
 void func_80079DF0(Actor* p1, Actor* p2) {
     s32 value;
 
@@ -1323,8 +1329,8 @@ skipFacing:
     if (g_BattleOptionOn != 0) {
         BattleEffectQueueLineByType(&p1->midPosition, &p2->midPosition, 0x13);
     }
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_80079DF0);
+}
+#endif
 
 void BattleSaveActorVectors(s32 unk0) {
     if (unk0 < BATTLE_TRANSITION_COUNTDOWN_MAX) {
@@ -1564,7 +1570,9 @@ void BattleActorSetModelIndex9(Actor* p) {
 //      born from a different expression: BYTE-IDENTICAL 99.86 / 284 / 71, still $a0. The (s16*) spelling in
 //      the brief would emit lh where retail has lw, so it was not measured.
 // Park stays at 99.86% = retail's exact 284 bytes / 71 insns, the single $a0-vs-$a1 caller-saved pick.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_8007A768);
+#else
 void func_8007A768(Actor* p) {
     s32* new_var;
     ActorScript* pScript = p->pScript;
@@ -1585,8 +1593,8 @@ void func_8007A768(Actor* p) {
  do { g_BattleCameraPosY = y - g_BattleCameraRigYOffset; g_BattleCameraTargetZ = p->z; } while (0);
     g_BattleCameraPos = g_BattleCameraTarget + (((rcos(r) << 2) * g_BattleCameraRigRadius) >> 12);
     g_BattleCameraPosZ = g_BattleCameraTargetZ + (((rsin(r) << 2) * g_BattleCameraRigRadius) >> 12);
-}*/
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc4", func_8007A768);
+}
+#endif
 
 
 

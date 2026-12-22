@@ -173,7 +173,9 @@ void FieldTextBoxUpdateCursorInput(int index, u_long* pOt, int ctx) {
 // against retail 584 / 146, the same single surplus preheader `move s2,v0`. Every spelling on the
 // levers entry a-invariant-global-as-an-array-element-hoists-to-a-copy and on rounds 605/640/660/696/705/714
 // is measured dead; do not un-park this body again for a spelling.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitialize);
+#else
 void FieldTextBoxInitialize(void) {
     int i;
     RECT rect;
@@ -216,8 +218,8 @@ void FieldTextBoxInitialize(void) {
         SetDrawMode(&g_FieldTextBoxes[i].drawModes[0], NULL, 0, GetTPage(0, 0, 0x300, 0x100), &rect);
         SetDrawMode(&g_FieldTextBoxes[i].drawModes[1], NULL, 0, GetTPage(0, 0, 0x300, 0x100), &rect);
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitialize);
+}
+#endif
 
 
 
@@ -394,7 +396,9 @@ void FieldTextBoxSetPortraitQuad(POLY_FT4* pPoly, int x, int y, int width, int h
 // ROUND 731 CORRECTION OF THE NAMED RESIDUAL - the 13 missing instructions are NOT in the borders addPrim loop. A call-delimited census of both objects (jal boundaries, cumulative) splits the function into eight regions and compares them: prologue..SetDrawMode all exact in count; the borders stores + addPrim loop take 269 in retail and 271 here (this body is TWO LONG there, the loop already has retail's four givs worth of adds); the deficit is the CURSOR block, 144 against 131 (-13 split as -8 in the cursorSprite x0/y0 stores, -1 in the portrait addPrim pair, -4 in the shouldRenderPortrait/flags test chain that retail re-loads from the symbol).
 // The -8, exactly: retail computes the offset ctx*20 + index*0x498 for cursor.sprites[ctx].x0 AND AGAIN for .y0, and the second time it even recomputes index*0x498 into s0 (7 fresh instructions at 0x8007EB1C) although s0 already held it two instructions earlier. At 0x8007EB10 the x0 store is shared by both arms of the portrait-side test but the OFFSET is materialised inside each arm (the 0x5A arm reuses s4 = ctx*5 and s0 and needs only sll+addu; the 0x16 arm rebuilds the whole 0x498 chain), i.e. v0 is a two-way merge of two separately computed addresses. No single C lvalue can produce that: cc1 CSEs one g_FieldTextBoxes[index].cursor.sprites[ctx] address and emits one chain (this body), and writing the store in both arms puts the sh in both arms instead of at the join.
 // Dead this round, measured: nothing new was written (the four earlier rounds already measured the flattened index 81.03, the 2-D SPRT(*)[10] pointer 81.17, per-sub-struct pointers 56.13, walking pointers 61.54, dead u_long scratch[12] 68.34, s16 locals 61.04, DR_MODE* walker 86.99). Preset re-confirmed right: 2.6.0 79.79, cdk 60.7, -O3 63.2.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007E1C0);
+#else
 void func_8007E1C0(u_long* pOt, int ctx, int index, u_long primAddr) {
     s32 x;
     s32 y;
@@ -562,8 +566,8 @@ void func_8007E1C0(u_long* pOt, int ctx, int index, u_long primAddr) {
         addPrim(pOt, (u_long*)&g_FieldTextBoxes[index].background.tiles[ctx]);
         addPrim(pOt, (u_long*)&g_FieldTextBoxes[index].background.drawModes[ctx]);
     }
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007E1C0);
+}
+#endif
 
 
 
@@ -880,7 +884,9 @@ extern FieldTextBox g_FieldTextBoxPortrait[] __asm__("g_FieldTextBoxes");
 //  (2) retail's +0x1EC (0xAC+0x140, borders sprites[0] base) and +0x2B4 (0xAC+0x208, the sprite-copy destination) are the same anchor with the constant folded in, and its sb/sh sprite-field stores are the at-form (lui at, addu at,at,stride, store) - this body emits those too, in the same shape.
 //  (3) the count difference that explains WHY retail loses the anchor: retail's live set is ONE value bigger than this body's. Retail spills sprite2Offset to frame slot 0x28 (lw / addiu 0x14 / sw every iteration) where this body holds it in $s6, and retail keeps a second rect walker for the height (s7 = &borderRects[0].h, formed before the loop as 'addiu s7,s2,-0x62' off the live arrow-symbol register) which this body does not have at all - frame 0x70 against this body's 0x68 is exactly those two words. With one spare callee-saved register the anchor wins it and is never rematerialised; retail has none, so reload rematerialises it.
 // Settled and not to be redone: presets (2.6.0 66.33, -G0 63.05, 2.7.2-cdk and -O3 do not compile this unit), the permuter (PERMUTER_NONE, 839 iterations, round 640), every alias/member/walker spelling listed above. Next round's two options: (a) buy the anchor's register away by introducing exactly retail's missing live value - a height walker formed BEFORE the borders loop and used for both 'rect.h' and the sprite h store - which round 716 measured only as part of a three-way rect mixture (73.93), never alone; (b) read the allocno priorities for the anchor and the stride out of cc1 -dl instead of re-spelling addresses.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitializePrimitives);
+#else
 void FieldTextBoxInitializePrimitives(int index) {
     RECT rect;
     RECT* pRect;
@@ -987,8 +993,8 @@ void FieldTextBoxInitializePrimitives(int index) {
     g_FieldTextBoxPortrait[index].portrait.polys[0].clut = GetClut(0, 0xE0);
     g_FieldTextBoxPortrait[index].portrait.polys[0].tpage = GetTPage(1, 0, 0x2C0, 0x100);
     *(POLY_FT4*)((u_char*)&g_FieldTextBoxPortrait[index] + 0xAC + 0x3C0) = *(POLY_FT4*)((u_char*)&g_FieldTextBoxPortrait[index] + 0xAC + 0x398);
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", FieldTextBoxInitializePrimitives);
+}
+#endif
 
 
 
@@ -1361,7 +1367,9 @@ extern FieldTextBox g_FieldTextBoxWords[] __asm__("g_FieldTextBoxes");
 // (2) A THIRD alias of the same address (extern FieldTextBox g_FieldTextBoxTail[] asm label g_FieldTextBoxes) on the six post-GetStringEntry stores is BYTE-IDENTICAL at 83.36 / 1740 / 435: those stores were already at-triples (sh 0,g_FieldTextBoxes+1038(s16)), and the one shared base left, s18 = g_FieldTextBoxes+0x18+stride (TEXT_BOX_STRING's address, SystemStringInit's first argument), is reused for the 0xA8 string store (addu 3,18,144 / addu 3,16,3 / sw 2,0(3)) under ANY extern name, so an alias cannot kill it.
 // (3) 's32 boxIndex = textBoxIndex;' used for the two D_800ADF54[boxIndex] vram arguments (retail's s5 copy, addu s5,s1,zero after the allocation loop) = 83.12 / 1748 / 437, worse, and it does not stop the stride cse.
 // Still the whole gap: the stride textBoxIndex*0x498 is cse'd into one callee-saved s0 here and rematerialised at seven sites there, every one of them at a call boundary, which no C spelling of one index expression expresses (alias, index copy, pActorData local and all presets were measured in rounds 697-715).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007F8DC);
+#else
 s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s32 height,
                   s32 curActorIndex, s32 actorIndex, s32 mode, u32 flags, u32 faceFlags) {
     FieldTextBoxAnchor anchor;
@@ -1482,8 +1490,8 @@ s32 func_8007F8DC(s16 x, s16 y, s32 dialogIndex, s32 textBoxIndex, s32 width, s3
         return -1;
     }
     return 0;
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8007F8DC);
+}
+#endif
 
 
 
@@ -1648,7 +1656,9 @@ extern u_short g_FieldP1ButtonsReleased;
 // post-reload scheduler's doing and cannot be bought with a source statement. Residual unchanged and unmoved: one
 // $a2/$t0 hand-out per draw block (retail's address in $a2 so the i copy lands late, ours the i copy in $a2 so the
 // mask register is re-materialised once in the order loop) plus two schedule rows. Permuter twice, PERMUTER_NONE.
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8008004C);
+#else
 void func_8008004C(u_long* pOt, int ctx) {
     s32 order[4];
     s32 count;
@@ -1749,8 +1759,8 @@ void func_8008004C(u_long* pOt, int ctx) {
     }
 
     addPrim(pOt, (u_long*)&D_800B1DF4[g_FieldCurRenderContextIndex][0]);
-}*/
-INCLUDE_ASM("asm/field/nonmatchings/dialogue/text_box_render", func_8008004C);
+}
+#endif
 
 
 

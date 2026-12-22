@@ -130,7 +130,9 @@ SVEC2* SpriteNextVramSlot(SVEC2* pDest, s32 amount) {
 //    u16 offset's register, ours `addu v0,v0,v1` reuses the base) and the parameter copy (a1 vs t0) is a
 //    later row of the same rotation, not its cause - so the entry copy cannot be attacked first.
 // PARK 97.95% (244 bytes = retail's exact 61 insns; 38 differing lines; round 725).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F5BC);
+#else
 void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pOutY, s32* pOutZ) {
     u8* pFrame;
     s32 index;
@@ -160,8 +162,8 @@ void func_8001F5BC(SpriteData* pSpriteData, s32 unusedIndex, s32* pOutX, s32* pO
     value = pFrame[1] * pSpriteData->scale / 0x1000;
     **ppOutZ = value;
     *pOutX = pFrame[2] * pSpriteData->scale / 0x1000;
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F5BC);
+}
+#endif
 
 
 
@@ -295,7 +297,9 @@ INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F5BC);
 //    pBase register) instead of retail's a0 - it is the same load-dest coalesce, not a separate cost, so
 //    that shape cannot be rescued by statement order and stays a row below the one-statement body.
 // PARK 97.38% (160 bytes = retail's exact 40 insns; 38 differing lines; round 725).
-/*
+#ifndef NON_MATCHING
+INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F6B0);
+#else
 void func_8001F6B0(SpriteData* pSpriteData) {
     SpriteFrameData* pFrameData;
     u32 flags;
@@ -325,8 +329,8 @@ void func_8001F6B0(SpriteData* pSpriteData) {
         pFrameData[i].colorAndCode = color;
         pFrameData[i].texPage = (texPage & 0xFF9F) | (texPageBits << 5);
     }
-}*/
-INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/rendering_b", func_8001F6B0);
+}
+#endif
 
 
 
