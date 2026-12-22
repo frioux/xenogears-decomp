@@ -1,5 +1,6 @@
 #include "common.h"
 #include "battle/actor.h"
+#include "battle/state.h"
 #include "main/game.h"
 #include "psyq/libgpu.h"
 
@@ -51,7 +52,6 @@ extern u8 *g_BattleCommandQueue;
 extern u8 *g_BattleCommandSlotRows[];
 extern u8 *g_BattleCommandStatusBytes[];
 extern u8 *g_BattleDisplayState;
-extern u8 g_BattleSlotRecords[];
 extern u8 g_BattleCharSlotUsage[];
 extern u16 g_BattleStateFlags;
 extern u8 g_BattleSlotEnabledFlags[];
@@ -62,20 +62,6 @@ extern u16 g_BattleActionStateFlags;
 extern u16 g_BattleActionParam;
 extern u8 g_BattleActionActorSlot;
 extern u8 g_BattleActionSlotIndex;
-// One 0x48-byte row of the command record table at g_BattleCommandRecords: the
-// queueing actor's slot at +0xD, the row's slot mask at +0 and the command byte at
-// +0x31 (BATTLE_COMMAND_NONE while the row is empty).
-typedef struct {
-    /* 0x00 */ u16 slotMask;
-    /* 0x02 */ u8 unk2[0xB];
-    /* 0x0D */ u8 actorSlot;
-    /* 0x0E */ u8 unkE[0x16];
-    /* 0x24 */ u16 param; // the queued command's argument word, read per the command byte at +0x31
-    /* 0x26 */ u8 unk26[0xB];
-    /* 0x31 */ u8 command;
-    /* 0x32 */ u8 unk32[0x16];
-} BattleCommandRecord; // Size: 0x48
-
 // The word at +0 of one 0x170-byte command row (D_800CCD1C): bit 0x800 marks a row
 // whose action is already queued.
 typedef struct {
@@ -83,36 +69,6 @@ typedef struct {
     /* 0x002 */ u8 unk2[0x16E];
 } BattleCommandRow; // Size: 0x170
 
-// The active/accessory pair of effect flag words: one row of the five the slot
-// entry carries, each active word at +0 and the accessory-granted copy of the same
-// bits at +0x2 (include/battle/actor.h, BattleTableEntry's activeEffectFlags).
-typedef struct {
-    /* 0x0 */ u16 active;
-    /* 0x2 */ u16 accessory;
-} BattleSlotEffectFlags; // Size: 0x4
-
-// The 0x170-byte battle slot entry as the stat display reads it: the hp pair at +0
-// and the five active-effect words from +0x30. The rest of the entry is
-// BattleSlotEntry in src/battle/main/misc8.c.
-typedef struct {
-    /* 0x000 */ u16 hp;
-    /* 0x002 */ u16 maxHp;
-    /* 0x004 */ u16 unk4;
-    /* 0x006 */ u16 unk6;
-    /* 0x008 */ u8 unk8[0x28];
-    /* 0x030 */ BattleSlotEffectFlags activeEffects[5];
-    /* 0x044 */ u8 unk44[0x4C];
-    /* 0x090 */ u16 unk90;
-    /* 0x092 */ u16 unk92;
-    /* 0x094 */ u8 unk94[0x24];
-    /* 0x0B8 */ u32 gearHp;
-    /* 0x0BC */ u32 gearMaxHp;
-    /* 0x0C0 */ u8 unkC0[0x14];
-    /* 0x0D4 */ u16 unkD4;
-    /* 0x0D6 */ u8 unkD6[0x9A];
-} BattleSlotStatEntry; // Size: 0x170
-
-extern BattleCommandRecord g_BattleCommandRecords[];
 extern BattleSlotStatEntry g_BattleSlotEntriesBase[];
 extern u8 g_BattleSoundEnabled;
 extern u8 g_BattleSlotDisplayInitialized;
@@ -217,26 +173,6 @@ typedef struct {
     u8 statChanged[BATTLE_ACTIVE_SLOT_COUNT]; // set for a slot whose hp or gauge func_80085618 changed
 } BattleQueueView;
 
-// One point of the movement path in D_800C48EC.
-typedef struct {
-    /* 0x0 */ u16 x;
-    /* 0x2 */ u16 z;
-    /* 0x4 */ u8 isLast;
-    /* 0x5 */ u8 pad5;
-} BattlePathPoint; // Size: 0x6
-
-// One of the 0x1C-byte per-slot records at g_BattleSlotRecords.
-typedef struct {
-    /* 0x00 */ u8 tag;
-    /* 0x01 */ u8 spot;
-    /* 0x02 */ u8 unk2[2];
-    /* 0x04 */ u8 isGear; // the slot's hp is the gear's (BattleSlotStatEntry.gearHp)
-    /* 0x05 */ u8 unk5[5];
-    /* 0x0A */ u16 x;
-    /* 0x0C */ u16 z;
-    /* 0x0E */ u8 unkE[0xE];
-} BattleSlotPlace; // Size: 0x1C
-
 typedef struct {
     /* 0x0 */ u16 x;
     /* 0x2 */ u16 z;
@@ -277,29 +213,6 @@ typedef struct {
     /* 0x140 */ BattlePathSteps paths[8]; // indexed by the tag a path starts from
 } BattleSlotLayout;
 
-// What one queued command does to each slot: the amounts, and the kind of each amount.
-typedef struct {
-    /* 0x00 */ u16 amounts[12];
-    /* 0x18 */ u8 kinds[11];
-    /* 0x23 */ u8 unk23[0x25];
-} BattleCommandEffect; // Size: 0x48
-
-// The battle state block that starts at g_BattleStateWork. Its members have symbols of their own
-// (named on the right), but the original reaches them through the one object: stores to one member
-// force a reload of the others, and the effect rows are the base the slot entries are addressed from.
-typedef struct {
-    /* 0x0000 */ u8 *pStateWork;
-    /* 0x0004 */ BattleSlotPlace places[BATTLE_ACTIVE_SLOT_COUNT]; // g_BattleSlotRecords
-    /* 0x0138 */ BattleCommandEffect effects[BATTLE_COMMAND_RECORD_COUNT]; // g_BattleCommandRows
-    /* 0x0A38 */ u16 deadSlotMask; // g_BattleSlotFlag8000Mask
-    /* 0x0A3A */ u8 unkA3A[2];
-    /* 0x0A3C */ BattlePathPoint path[9]; // D_800C48EC
-    /* 0x0A72 */ u8 unkA72[0x8412];
-    /* 0x8E84 */ BattleSlotStatEntry entries[BATTLE_ACTIVE_SLOT_COUNT]; // g_BattleSlotEntriesBase
-} BattleStateBlock;
-
-extern BattleStateBlock g_BattleState __asm__("g_BattleStateWork");
-extern BattleSlotPlace g_BattleSlotPlaces[] __asm__("g_BattleSlotRecords");
 extern BattleSlotLayout *g_BattleSlotLayout __asm__("g_BattleSlotParamTable");
 
 // The three text buffers one command column renders its rows through: allocated per
@@ -322,36 +235,36 @@ void func_80085618(u8 row) {
         if (g_BattleSlotEnabledFlags[i] == 0) {
             continue;
         }
-        if (g_BattleState.entries[i].activeEffects[0].active & 0x8000) {
-            g_BattleState.deadSlotMask |= BattleSlotBitMask(i);
+        if (g_BattleStateWork.entries[i].activeEffectFlags1 & 0x8000) {
+            g_BattleStateWork.deadSlotMask |= BattleSlotBitMask(i);
             continue;
         }
-        switch (g_BattleState.effects[row].kinds[i]) {
+        switch (g_BattleStateWork.commands[row].kinds[i]) {
         case 0:
         case 5:
         case 7:
         case 8:
-            if (g_BattleState.places[i].isGear == 0) {
-                if ((s16)g_BattleState.entries[i].hp - (s16)g_BattleState.effects[row].amounts[i] > 0) {
-                    g_BattleState.entries[i].hp -= g_BattleState.effects[row].amounts[i];
+            if (g_BattleStateWork.slots[i].inUse == 0) {
+                if ((s16)g_BattleStateWork.entries[i].hp - (s16)g_BattleStateWork.commands[row].amounts[i] > 0) {
+                    g_BattleStateWork.entries[i].hp -= g_BattleStateWork.commands[row].amounts[i];
                 } else {
-                    g_BattleState.entries[i].hp = 0;
+                    g_BattleStateWork.entries[i].hp = 0;
                     slot = i;
-                    g_BattleState.deadSlotMask |= BattleSlotBitMask(slot);
-                    g_BattleState.entries[i].activeEffects[0].active |= 0x8000;
+                    g_BattleStateWork.deadSlotMask |= BattleSlotBitMask(slot);
+                    g_BattleStateWork.entries[i].activeEffectFlags1 |= 0x8000;
                     if (i >= BATTLE_CHAR_SLOT_COUNT) {
                         BattleReleaseCharSlot(slot);
                     }
                 }
             } else {
-                if ((s32)(g_BattleState.entries[i].gearHp - g_BattleState.effects[row].amounts[i]) > 0) {
-                    g_BattleState.entries[i].gearHp -= g_BattleState.effects[row].amounts[i];
+                if ((s32)(g_BattleStateWork.entries[i].state.hp - g_BattleStateWork.commands[row].amounts[i]) > 0) {
+                    g_BattleStateWork.entries[i].state.hp -= g_BattleStateWork.commands[row].amounts[i];
                 } else {
-                    g_BattleState.entries[i].gearHp = 0;
+                    g_BattleStateWork.entries[i].state.hp = 0;
                     slot = i;
-                    g_BattleState.deadSlotMask |= BattleSlotBitMask(slot);
-                    g_BattleState.entries[i].unkD4 |= 0x8000;
-                    g_BattleState.entries[i].activeEffects[0].active |= 0x8000;
+                    g_BattleStateWork.deadSlotMask |= BattleSlotBitMask(slot);
+                    g_BattleStateWork.entries[i].state.activeEffectFlags1 |= 0x8000;
+                    g_BattleStateWork.entries[i].activeEffectFlags1 |= 0x8000;
                     if (i >= BATTLE_CHAR_SLOT_COUNT) {
                         BattleReleaseCharSlot(slot);
                     }
@@ -360,43 +273,43 @@ void func_80085618(u8 row) {
             ((BattleQueueView *)g_BattleCommandQueue)->statChanged[i] = 1;
             break;
         case 2:
-            if (g_BattleState.places[i].isGear != 0 && g_BattleSlotCurveRunning == 0) {
-                if ((g_BattleState.entries[i].gearHp += g_BattleState.effects[row].amounts[i]) > g_BattleState.entries[i].gearMaxHp) {
-                    g_BattleState.entries[i].gearHp = g_BattleState.entries[i].gearMaxHp;
+            if (g_BattleStateWork.slots[i].inUse != 0 && g_BattleSlotCurveRunning == 0) {
+                if ((g_BattleStateWork.entries[i].state.hp += g_BattleStateWork.commands[row].amounts[i]) > g_BattleStateWork.entries[i].state.maxHp) {
+                    g_BattleStateWork.entries[i].state.hp = g_BattleStateWork.entries[i].state.maxHp;
                 }
             } else {
-                if ((g_BattleState.entries[i].hp += g_BattleState.effects[row].amounts[i]) > g_BattleState.entries[i].maxHp) {
-                    g_BattleState.entries[i].hp = g_BattleState.entries[i].maxHp;
+                if ((g_BattleStateWork.entries[i].hp += g_BattleStateWork.commands[row].amounts[i]) > g_BattleStateWork.entries[i].maxHp) {
+                    g_BattleStateWork.entries[i].hp = g_BattleStateWork.entries[i].maxHp;
                 }
             }
             ((BattleQueueView *)g_BattleCommandQueue)->statChanged[i] = 1;
             break;
         case 1:
         case 9:
-            if ((s16)g_BattleState.entries[i].unk4 - (s16)g_BattleState.effects[row].amounts[i] > 0) {
-                g_BattleState.entries[i].unk4 -= g_BattleState.effects[row].amounts[i];
+            if ((s16)g_BattleStateWork.entries[i].mp - (s16)g_BattleStateWork.commands[row].amounts[i] > 0) {
+                g_BattleStateWork.entries[i].mp -= g_BattleStateWork.commands[row].amounts[i];
             } else {
-                g_BattleState.entries[i].unk4 = 0;
+                g_BattleStateWork.entries[i].mp = 0;
             }
             break;
         case 3:
-            if (g_BattleState.places[i].isGear == 0 || g_BattleSlotCurveRunning != 0) {
-                if ((g_BattleState.entries[i].unk4 += g_BattleState.effects[row].amounts[i]) > g_BattleState.entries[i].unk6) {
-                    g_BattleState.entries[i].unk4 = g_BattleState.entries[i].unk6;
+            if (g_BattleStateWork.slots[i].inUse == 0 || g_BattleSlotCurveRunning != 0) {
+                if ((g_BattleStateWork.entries[i].mp += g_BattleStateWork.commands[row].amounts[i]) > g_BattleStateWork.entries[i].maxMp) {
+                    g_BattleStateWork.entries[i].mp = g_BattleStateWork.entries[i].maxMp;
                 }
             }
             break;
         case 10:
-            if (g_BattleState.entries[i].unk90 - g_BattleState.effects[row].amounts[i] > 0) {
-                g_BattleState.entries[i].unk90 -= g_BattleState.effects[row].amounts[i];
+            if (g_BattleStateWork.entries[i].state.fuel - g_BattleStateWork.commands[row].amounts[i] > 0) {
+                g_BattleStateWork.entries[i].state.fuel -= g_BattleStateWork.commands[row].amounts[i];
             } else {
-                g_BattleState.entries[i].unk90 = 0;
+                g_BattleStateWork.entries[i].state.fuel = 0;
             }
             ((BattleQueueView *)g_BattleCommandQueue)->statChanged[i] = 1;
             break;
         case 11:
-            if ((g_BattleState.entries[i].unk90 += g_BattleState.effects[row].amounts[i]) > g_BattleState.entries[i].unk92) {
-                g_BattleState.entries[i].unk90 = g_BattleState.entries[i].unk92;
+            if ((g_BattleStateWork.entries[i].state.fuel += g_BattleStateWork.commands[row].amounts[i]) > g_BattleStateWork.entries[i].state.maxFuel) {
+                g_BattleStateWork.entries[i].state.fuel = g_BattleStateWork.entries[i].state.maxFuel;
             }
             ((BattleQueueView *)g_BattleCommandQueue)->statChanged[i] = 1;
             break;
@@ -1063,19 +976,19 @@ s32 func_800877E0(u8 from, u8 to) {
 
     res = 0;
     for (i = 0; i < 9; i++) {
-        g_BattleState.path[i].x = 0xFFFF;
-        g_BattleState.path[i].z = 0xFFFF;
+        g_BattleStateWork.path[i].x = 0xFFFF;
+        g_BattleStateWork.path[i].z = 0xFFFF;
     }
-    g_BattleState.path[0].x = g_BattleState.places[from].x;
-    g_BattleState.path[0].z = g_BattleState.places[from].z;
-    g_BattleState.path[0].isLast = 0;
+    g_BattleStateWork.path[0].x = g_BattleStateWork.slots[from].x;
+    g_BattleStateWork.path[0].z = g_BattleStateWork.slots[from].z;
+    g_BattleStateWork.path[0].isLast = 0;
     for (i = 1; i < 8; i++) {
-        if (g_BattleSlotLayout->paths[g_BattleState.places[from].tag].steps[g_BattleState.places[to].tag][i] == 0xFF) {
+        if (g_BattleSlotLayout->paths[g_BattleStateWork.slots[from].tag].steps[g_BattleStateWork.slots[to].tag][i] == 0xFF) {
             break;
         }
-        g_BattleState.path[i].x = g_BattleSlotLayout->spots[g_BattleSlotLayout->paths[g_BattleState.places[from].tag].steps[g_BattleState.places[to].tag][i] & 7].center.x;
-        g_BattleState.path[i].z = g_BattleSlotLayout->spots[g_BattleSlotLayout->paths[g_BattleState.places[from].tag].steps[g_BattleState.places[to].tag][i] & 7].center.z;
-        g_BattleState.path[i].isLast = g_BattleSlotLayout->paths[g_BattleState.places[from].tag].steps[g_BattleState.places[to].tag][i] & 0x80;
+        g_BattleStateWork.path[i].x = g_BattleSlotLayout->spots[g_BattleSlotLayout->paths[g_BattleStateWork.slots[from].tag].steps[g_BattleStateWork.slots[to].tag][i] & 7].center.x;
+        g_BattleStateWork.path[i].z = g_BattleSlotLayout->spots[g_BattleSlotLayout->paths[g_BattleStateWork.slots[from].tag].steps[g_BattleStateWork.slots[to].tag][i] & 7].center.z;
+        g_BattleStateWork.path[i].isLast = g_BattleSlotLayout->paths[g_BattleStateWork.slots[from].tag].steps[g_BattleStateWork.slots[to].tag][i] & 0x80;
     }
     if (g_BattleActorCharIds[from] == 4) {
         res = 1;
@@ -1176,30 +1089,30 @@ void func_80087EDC(u8 slot, u8 target) {
     u8 side;
     s32 i;
 
-    if (g_BattleState.places[slot].tag == g_BattleState.places[target].tag) {
+    if (g_BattleStateWork.slots[slot].tag == g_BattleStateWork.slots[target].tag) {
         return;
     }
     side = (slot >= BATTLE_CHAR_SLOT_COUNT) * 8;
     sel = (target < BATTLE_CHAR_SLOT_COUNT) * side;
-    if (g_BattleCharSlots[g_BattleState.places[target].tag + sel].users >= 4) {
+    if (g_BattleCharSlots[g_BattleStateWork.slots[target].tag + sel].users >= 4) {
         return;
     }
     BattleReleaseCharSlot(slot);
-    g_BattleCharSlots[g_BattleState.places[target].tag + sel].users++;
+    g_BattleCharSlots[g_BattleStateWork.slots[target].tag + sel].users++;
     for (i = 0; i < 4; i++) {
-        if ((u16)BattleMaskHasSlotBit(g_BattleCharSlots[g_BattleState.places[target].tag + sel].spots, i) == 0) {
+        if ((u16)BattleMaskHasSlotBit(g_BattleCharSlots[g_BattleStateWork.slots[target].tag + sel].spots, i) == 0) {
             break;
         }
     }
-    g_BattleState.places[slot].tag = g_BattleState.places[target].tag;
-    g_BattleState.places[slot].spot = i;
-    g_BattleCharSlots[g_BattleState.places[slot].tag + sel].spots |= BattleSlotBitMask(g_BattleState.places[slot].spot);
+    g_BattleStateWork.slots[slot].tag = g_BattleStateWork.slots[target].tag;
+    g_BattleStateWork.slots[slot].spot = i;
+    g_BattleCharSlots[g_BattleStateWork.slots[slot].tag + sel].spots |= BattleSlotBitMask(g_BattleStateWork.slots[slot].spot);
     if (slot < BATTLE_CHAR_SLOT_COUNT) {
-        g_BattleState.places[slot].x = g_BattleSlotLayout->spots[g_BattleState.places[slot].tag].party[g_BattleState.places[slot].spot].x;
-        g_BattleState.places[slot].z = g_BattleSlotLayout->spots[g_BattleState.places[slot].tag].party[g_BattleState.places[slot].spot].z;
+        g_BattleStateWork.slots[slot].x = g_BattleSlotLayout->spots[g_BattleStateWork.slots[slot].tag].party[g_BattleStateWork.slots[slot].spot].x;
+        g_BattleStateWork.slots[slot].z = g_BattleSlotLayout->spots[g_BattleStateWork.slots[slot].tag].party[g_BattleStateWork.slots[slot].spot].z;
     } else {
-        g_BattleState.places[slot].x = g_BattleSlotLayout->spots[g_BattleState.places[slot].tag].enemy[g_BattleState.places[slot].spot].x;
-        g_BattleState.places[slot].z = g_BattleSlotLayout->spots[g_BattleState.places[slot].tag].enemy[g_BattleState.places[slot].spot].z;
+        g_BattleStateWork.slots[slot].x = g_BattleSlotLayout->spots[g_BattleStateWork.slots[slot].tag].enemy[g_BattleStateWork.slots[slot].spot].x;
+        g_BattleStateWork.slots[slot].z = g_BattleSlotLayout->spots[g_BattleStateWork.slots[slot].tag].enemy[g_BattleStateWork.slots[slot].spot].z;
     }
 }
 
@@ -1209,7 +1122,7 @@ void func_800881B8(u8 slot, u8 target) {
     u8 sel;
     s32 isParty;
 
-    if (g_BattleState.places[slot].tag == g_BattleState.places[target].tag) {
+    if (g_BattleStateWork.slots[slot].tag == g_BattleStateWork.slots[target].tag) {
         return;
     }
     isParty = slot < BATTLE_CHAR_SLOT_COUNT;
@@ -1218,20 +1131,20 @@ void func_800881B8(u8 slot, u8 target) {
     } else {
         sel = 0x10;
     }
-    if (g_BattleCharSlots[g_BattleState.places[target].tag + sel].users != 0) {
+    if (g_BattleCharSlots[g_BattleStateWork.slots[target].tag + sel].users != 0) {
         return;
     }
     BattleReleaseCharSlot(slot);
-    g_BattleState.places[slot].tag = g_BattleState.places[target].tag;
-    g_BattleState.places[slot].spot = 0;
-    g_BattleCharSlots[g_BattleState.places[slot].tag + sel].users = 1;
-    g_BattleCharSlots[g_BattleState.places[slot].tag + sel].spots = 1;
+    g_BattleStateWork.slots[slot].tag = g_BattleStateWork.slots[target].tag;
+    g_BattleStateWork.slots[slot].spot = 0;
+    g_BattleCharSlots[g_BattleStateWork.slots[slot].tag + sel].users = 1;
+    g_BattleCharSlots[g_BattleStateWork.slots[slot].tag + sel].spots = 1;
     if (slot < BATTLE_CHAR_SLOT_COUNT) {
-        g_BattleState.places[slot].x = g_BattleSlotLayout->home[g_BattleState.places[slot].tag].x;
-        g_BattleState.places[slot].z = g_BattleSlotLayout->home[g_BattleState.places[slot].tag].z;
+        g_BattleStateWork.slots[slot].x = g_BattleSlotLayout->home[g_BattleStateWork.slots[slot].tag].x;
+        g_BattleStateWork.slots[slot].z = g_BattleSlotLayout->home[g_BattleStateWork.slots[slot].tag].z;
     } else {
-        g_BattleState.places[slot].x = g_BattleSlotLayout->home[g_BattleState.places[slot].tag].enemyX;
-        g_BattleState.places[slot].z = g_BattleSlotLayout->home[g_BattleState.places[slot].tag].enemyZ;
+        g_BattleStateWork.slots[slot].x = g_BattleSlotLayout->home[g_BattleStateWork.slots[slot].tag].enemyX;
+        g_BattleStateWork.slots[slot].z = g_BattleSlotLayout->home[g_BattleStateWork.slots[slot].tag].enemyZ;
     }
 }
 
@@ -1242,8 +1155,8 @@ void BattleReleaseCharSlot(u8 arg0) {
     if (g_BattleSlotFlags[arg0 * BATTLE_SLOT_FLAGS_STRIDE] != 0) {
         sel |= 0x10;
     }
-    g_BattleCharSlots[g_BattleSlotPlaces[arg0].tag + sel].users--;
-    g_BattleCharSlots[g_BattleSlotPlaces[arg0].tag + sel].spots &= BattleSlotBitMaskInverted(g_BattleSlotPlaces[arg0].spot);
+    g_BattleCharSlots[g_BattleSlotRecords[arg0].tag + sel].users--;
+    g_BattleCharSlots[g_BattleSlotRecords[arg0].tag + sel].spots &= BattleSlotBitMaskInverted(g_BattleSlotRecords[arg0].spot);
 }
 
 /* The body below reproduces retail's TRAMPOLINE, which plain spellings miss: the
@@ -1260,7 +1173,7 @@ void BattleAllocCharSlot(u8 arg0) {
     u8 sel;
     s32 i;
 
-    rec = g_BattleSlotPlaces[arg0].tag;
+    rec = g_BattleSlotRecords[arg0].tag;
     if (g_BattleCharSlots[rec + 0x10].users == 0) {
         sel = rec;
     } else {
@@ -1271,17 +1184,17 @@ void BattleAllocCharSlot(u8 arg0) {
             }
         }
     }
-    g_BattleSlotPlaces[arg0].tag = sel;
-    g_BattleSlotPlaces[arg0].spot = 0;
-    g_BattleCharSlots[g_BattleSlotPlaces[arg0].tag + 0x10].spots = 1;
-    g_BattleCharSlots[g_BattleSlotPlaces[arg0].tag + 0x10].users = 1;
-    g_BattleSlotPlaces[arg0].x = g_BattleSlotLayout->home[g_BattleSlotPlaces[arg0].tag].x;
-    g_BattleSlotPlaces[arg0].z = g_BattleSlotLayout->home[g_BattleSlotPlaces[arg0].tag].z;
+    g_BattleSlotRecords[arg0].tag = sel;
+    g_BattleSlotRecords[arg0].spot = 0;
+    g_BattleCharSlots[g_BattleSlotRecords[arg0].tag + 0x10].spots = 1;
+    g_BattleCharSlots[g_BattleSlotRecords[arg0].tag + 0x10].users = 1;
+    g_BattleSlotRecords[arg0].x = g_BattleSlotLayout->home[g_BattleSlotRecords[arg0].tag].x;
+    g_BattleSlotRecords[arg0].z = g_BattleSlotLayout->home[g_BattleSlotRecords[arg0].tag].z;
 }
 
 
 u8 BattleIsCharSlot18InUse(u8 arg0) {
-    return g_BattleCharSlotUsage[(g_BattleSlotRecords[arg0 * BATTLE_ACTOR_SLOT_STRIDE] + 0x18) << 2];
+    return g_BattleCharSlotUsage[(((u8 *)g_BattleSlotRecords)[arg0 * BATTLE_ACTOR_SLOT_STRIDE] + 0x18) << 2];
 }
 // Draws the two sprite-column halves of the slot display: two package draws per half
 // followed by the blend pass over the prims each one appended. pPrimStart keeps the

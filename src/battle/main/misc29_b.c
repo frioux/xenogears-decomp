@@ -2,6 +2,7 @@
 #include "field/actor.h"
 #include "system/memory.h"
 #include "psyq/libgpu.h"
+#include "battle/state.h"
 #include "system/archive.h"
 #include "psyq/libsn.h"
 
@@ -20,17 +21,11 @@
 
 // The per-battle actor table is 11 slots; the first three are not part of the
 // group BattleInitFrameRenderState counts.
-#define BATTLE_ACTOR_SLOT_COUNT 11
 #define BATTLE_FIRST_ACTOR_SLOT 3
-
-// Offset of the render/pad state inside the work block g_BattleStateWork starts.
-#define BATTLE_RENDER_STATE_OFFSET 0x8000
 
 // The fade this function starts is 40 frames long, and it then waits that many.
 #define BATTLE_FADE_FRAME_COUNT 40
 
-// Ordering-table tags per frame buffer: the 0x1000-lentry tag list at frame + 0x70.
-#define BATTLE_OT_TAG_COUNT 0x1000
 
 extern int ArchiveDataSync(void);
 extern u8 D_800D2FDC;
@@ -67,39 +62,6 @@ typedef struct {
     /* 0x00038 */ s32 frameCount;              // zeroed by func_800B7424, raised once per update pass
     /* 0x0003C */ u8 effectRecords[0x10F40];   // misc28's BattleEffect records, 0x7C bytes each
 } BattleWorkBuffer; // Size: 0x10F7C
-
-// The double-buffered frame block: the two buffers at g_BattleStateWork + 0xB70 and the
-// state at + 0x8000 that flips between them.
-typedef struct {
-    /* 0x00 */ DRAWENV drawEnv;
-    /* 0x5C */ DISPENV dispEnv;
-    /* 0x70 */ u_long ot[BATTLE_OT_TAG_COUNT];
-} BattleFrameBuffer; // Size: 0x4070
-typedef struct {
-    /* 0x000 */ u8 unk0[0xB70];
-    /* 0xB70 */ BattleFrameBuffer buffers[2];
-} BattleFrameBuffers;
-typedef struct {
-    /* 0x000 */ u8 unk0[0xC50];
-    /* 0xC50 */ BattleFrameBuffer *pBuffer;
-    /* 0xC54 */ u_long *pOt;
-    /* 0xC58 */ u8 unkC58[0x2C];
-    /* 0xC84 */ s32 bufferIndex;
-} BattleFrameState;
-
-/* One 0x1C-byte slot of the battle actor table at g_BattleStateWork. */
-typedef struct {
-    /* 0x00 */ u8 unk0[0x6];
-    /* 0x06 */ u8 unk6;
-    /* 0x07 */ u8 flags; // only masked and tested: bit 7 by BattleActorSlotHasFlag80, 0 means idle
-    /* 0x08 */ u8 inUse; // set to 1 when the slot is claimed; every reader tests it against 0
-    /* 0x09 */ u8 unk9[0x5];
-    /* 0x0E */ u16 x;
-    /* 0x10 */ u16 z;
-    /* 0x12 */ u8 unk12[0xA];
-} BattleActorSlot; // Size: 0x1C
-
-extern BattleActorSlot g_BattleStateWork[];
 
 void BattleClearFlagD2FDC(void) {
     D_800D2FDC = 0;
@@ -344,9 +306,8 @@ void BattleLoadStage(s32 stage) {
     BattleInitializeStage();
     colorFlag = func_801E7210(&g_SystemStreamedFileData, D_80059520, g_SystemStreamedFileBuffer, D_800CCB94,
                               D_800CCB94 + 0x20, D_800C4A39);
-    pBase = (u8 *)g_BattleStateWork;
-    pBase[0xB88] = colorFlag;
-    BattleSetColorSources(D_800C4A39, pBase + 0x4BF9);
+    g_BattleStateWork.buffers[0].drawEnv.isbg = colorFlag;
+    BattleSetColorSources(D_800C4A39, &g_BattleStateWork.buffers[1].drawEnv.r0);
 }
 
 
@@ -386,18 +347,6 @@ void BattleInitStageDisplay(s32 arg0) {
 /* One of the battle's two frame environments: the DRAWENV a frame draws with,
    that frame's DISPENV 0x5C bytes later, then the frame's ordering table (the 0x1000
    tags BattleInitFrameRenderState clears with ClearOTagR at DRAWENV + 0x70). */
-typedef struct {
-    /* 0x0000 */ DRAWENV draw;
-    /* 0x005C */ DISPENV disp;
-    /* 0x0070 */ u8 otBuffer[0x4000];
-} BattleFrameEnv; // Size: 0x4070
-
-/* The battle work block at g_BattleStateWork seen from its frame environments on. The
-   0xB70 bytes before them are the actor table and the rest of the block. */
-typedef struct {
-    /* 0x0000 */ u8 unk0[0xB70];
-    /* 0x0B70 */ BattleFrameEnv frames[2];
-} BattleEnvBlock; // Size: 0x8C50
 
 // This unit is a cdk unit (XenoBattleTailCdk, per-file): retail rebases the tail
 // once (addiu $s0,$s0,-0xBCC off the DISPENV base = g_BattleStateWork) and then does eight
@@ -407,7 +356,7 @@ typedef struct {
 // the three prologue saves in retail's order.
 void BattleInitDispEnvAndDrawEnv(void) {
     u8 *pBase;
-    BattleEnvBlock *pEnv;
+    BattleStateWork *pEnv;
 
     SetGeomOffset(0xA0, 0xA4);
     pBase = (u8 *)&D_800C4A7C;
@@ -416,15 +365,15 @@ void BattleInitDispEnvAndDrawEnv(void) {
     SetDefDrawEnv((DRAWENV *)(pBase - 0x5C), 0, 0, BATTLE_DISP_WIDTH, BATTLE_DISP_HEIGHT);
     SetDefDrawEnv((DRAWENV *)(pBase + 0x4014), 0, BATTLE_DISP_HEIGHT, BATTLE_DISP_WIDTH, BATTLE_DISP_HEIGHT);
 
-    pEnv = (BattleEnvBlock *)(pBase - 0xBCC);
-    pEnv->frames[1].disp.screen.y = 10;
-    pEnv->frames[0].disp.screen.y = 10;
-    pEnv->frames[1].disp.screen.w = 256;
-    pEnv->frames[0].disp.screen.w = 256;
-    pEnv->frames[1].disp.screen.x = 0;
-    pEnv->frames[0].disp.screen.x = 0;
-    pEnv->frames[1].disp.screen.h = 216;
-    pEnv->frames[0].disp.screen.h = 216;
+    pEnv = (BattleStateWork *)(pBase - 0xBCC);
+    pEnv->buffers[1].dispEnv.screen.y = 10;
+    pEnv->buffers[0].dispEnv.screen.y = 10;
+    pEnv->buffers[1].dispEnv.screen.w = 256;
+    pEnv->buffers[0].dispEnv.screen.w = 256;
+    pEnv->buffers[1].dispEnv.screen.x = 0;
+    pEnv->buffers[0].dispEnv.screen.x = 0;
+    pEnv->buffers[1].dispEnv.screen.h = 216;
+    pEnv->buffers[0].dispEnv.screen.h = 216;
 }
 void BattleWaitArchiveSync(void) {
     while (ArchiveDataSync() != 0) {
@@ -517,28 +466,6 @@ void BattleLoadSoundEffectFilesAndPlay(s32 arg0, s32 arg1) {
     HeapFree(pBuffer1);
 }
 
-/* The battle work block that g_BattleStateWork + 0x8000 starts: the render and
-   pad state. Only the fields this unit touches are typed here. */
-typedef struct {
-    /* 0x000 */ u8 unk0[0xC50];
-    /* 0xC50 */ u8 *pRenderEnv; // one of the two double-buffered frame env blocks
-    /* 0xC54 */ u_long *pCurrentOT; // that block's ordering table at +0x70
-    /* 0xC58 */ u8 unkC58[0x2C];
-    /* 0xC84 */ s32 colorSetIndex; // selects the effect colour set; cleared at stage load, 1 after a change
-    /* 0xC88 */ u8 unkC88[0x120];
-    /* 0xDA8 */ u8 unkDA8;
-    /* 0xDA9 */ u8 unkDA9[0x3];
-    /* 0xDAC */ s32 waitFrameCountdown; // the frame wait func_800BE790 keeps in g_BattleWaitFrameCountdown
-    /* 0xDB0 */ u8 unkDB0[0x4D0];
-} BattleRenderState; // Size: 0x1280
-
-/* The work block at g_BattleStateWork seen from its sprite pointers: the eleven
-   sprites this function clears the 0x40 flag of on the way out. */
-typedef struct {
-    /* 0x0000 */ u8 unk0[0x8C8C];
-    /* 0x8C8C */ SpriteData *pOwnedSprites[BATTLE_ACTOR_SLOT_COUNT];
-} BattleOwnedSprites; // Size: 0x8CB8
-
 extern void BattleReleaseActorSlot(s32 index);
 extern void GfxFreeWorkBuffers(void);
 extern void WorkListsFreeAllEntries(void);
@@ -553,11 +480,9 @@ extern void BattleFindAnimationTask(SpriteData *pSprite, s32 arg1, s32 arg2);
 extern void *D_800D39C8;
 
 void BattleStopSpritesAndReleaseActors(s32 mode) {
-    BattleRenderState *pWork;
     SpriteData *pFadeSprite;
     SpriteData *pSprite;
     void *pBuffer;
-    u8 *pBase;
     s32 i;
     s32 j;
 
@@ -567,7 +492,7 @@ void BattleStopSpritesAndReleaseActors(s32 mode) {
     case 0:
         BattleBeginAnimTask(-1);
         for (j = 0; j != 3; j++) {
-            pSprite = ((BattleOwnedSprites *)g_BattleStateWork)->pOwnedSprites[j];
+            pSprite = g_BattleStateWork.slotSprites[j];
             if (pSprite != NULL && (s8)pSprite->flags_0xAC.bytes[3] != 0x15) {
                 BattleFindAnimationTask(pSprite, 0, 2);
                 SpritePlayAnimation(pSprite, 0x18);
@@ -578,7 +503,7 @@ void BattleStopSpritesAndReleaseActors(s32 mode) {
         BattleBeginAnimTask(0);
         BattleStartScreenFade(BATTLE_FADE_FRAME_COUNT, 2, 0xFF, 0xFF, 0xFF);
         for (i = 0; i != 3; i++) {
-            pFadeSprite = ((BattleOwnedSprites *)g_BattleStateWork)->pOwnedSprites[i];
+            pFadeSprite = g_BattleStateWork.slotSprites[i];
             if (pFadeSprite != NULL && (s8)pFadeSprite->flags_0xAC.bytes[3] != 0x15) {
                 SpritePlayAnimation(pFadeSprite, 5);
             }
@@ -604,20 +529,14 @@ void BattleStopSpritesAndReleaseActors(s32 mode) {
     }
     HeapFree(pBuffer);
     HeapFree(D_800D39C8);
-    pBase = (u8 *)g_BattleStateWork;
-    pWork = (BattleRenderState *)(pBase + BATTLE_RENDER_STATE_OFFSET);
-    pWork->unkDA8 = 0;
+    g_BattleStateWork.unk8DA8 = 0;
 }
 
 
 void BattleFreeBattleResources(void) {
-    u8 *pStateBase;
-    BattleRenderState *pState;
     s32 i;
 
-    pStateBase = (u8 *)g_BattleStateWork;
-    pState = (BattleRenderState *)(pStateBase + 0x8000);
-    if (pState->colorSetIndex == 0) {
+    if (g_BattleStateWork.bufferIndex == 0) {
         func_800BE790();
     }
     DrawSync(0);
@@ -689,19 +608,15 @@ extern s32 g_AnimScriptExtraTicks;
 extern s32 g_GfxOTDepthShift;
 
 void BattleInitFrameRenderState(void) {
-    BattleActorSlot *pSlot;
-    BattleEnvBlock *pEnv;
-    BattleRenderState *pWork;
-    u8 *pBase;
-    BattleFrameEnv *pFrame;
-    u8 *pOldOT;
+    BattleStateWork *pWork;
+    BattleFrameBuffer *pFrame;
+    BattleFrameBuffer *pOldOT;
     s32 extraTicks;
     s32 i = BATTLE_FIRST_ACTOR_SLOT;
 
     g_BattleLiveSlotCount = 0;
-    pSlot = (BattleActorSlot *)g_BattleStateWork;
     for (; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
-        if (pSlot[i].unk6 < 0x11 && pSlot[i].inUse != 0) {
+        if (g_BattleStateWork.slots[i].actorId < 0x11 && g_BattleStateWork.slots[i].inUse != 0) {
             g_BattleLiveSlotCount++;
         }
     }
@@ -709,28 +624,26 @@ void BattleInitFrameRenderState(void) {
     if (g_AnimScriptExtraTicks < 0) {
         g_AnimScriptExtraTicks = 0;
     }
-    pBase = (u8 *)g_BattleStateWork;
-    pEnv = (BattleEnvBlock *)pBase;
-    pWork = (BattleRenderState *)(pBase + BATTLE_RENDER_STATE_OFFSET);
+    pWork = &g_BattleStateWork;
     extraTicks = g_AnimScriptExtraTicks;
     g_AnimScriptExtraTicks = 0;
-    pFrame = &pEnv->frames[0];
-    pOldOT = pWork->pRenderEnv;
+    pFrame = &pWork->buffers[0];
+    pOldOT = pWork->pBuffer;
     g_GfxOTDepthShift = 2;
-    pWork->waitFrameCountdown = extraTicks;
-    if (pOldOT == (u8 *)pFrame) {
-        pFrame = &pEnv->frames[1];
+    pWork->waitFrames = extraTicks;
+    if (pOldOT == pFrame) {
+        pFrame = &pWork->buffers[1];
     }
-    pWork->pRenderEnv = (u8 *)pFrame;
-    pWork->pCurrentOT = (u_long *)pFrame->otBuffer;
-    ClearOTagR((u_long *)pWork->pCurrentOT, BATTLE_OT_TAG_COUNT);
-    pWork->colorSetIndex = 1;
-    pEnv->frames[1].draw.isbg = pEnv->frames[0].draw.isbg;
-    pEnv->frames[1].draw.r0 = pEnv->frames[0].draw.r0;
-    pEnv->frames[1].draw.g0 = pEnv->frames[0].draw.g0;
-    pEnv->frames[1].draw.b0 = pEnv->frames[0].draw.b0;
-    pWork->pRenderEnv = (u8 *)&pEnv->frames[1];
-    pWork->unkDA8 = 0;
+    pWork->pBuffer = pFrame;
+    pWork->pOt = pFrame->ot;
+    ClearOTagR(pWork->pOt, BATTLE_OT_TAG_COUNT);
+    pWork->bufferIndex = 1;
+    pWork->buffers[1].drawEnv.isbg = pWork->buffers[0].drawEnv.isbg;
+    pWork->buffers[1].drawEnv.r0 = pWork->buffers[0].drawEnv.r0;
+    pWork->buffers[1].drawEnv.g0 = pWork->buffers[0].drawEnv.g0;
+    pWork->buffers[1].drawEnv.b0 = pWork->buffers[0].drawEnv.b0;
+    pWork->pBuffer = &pWork->buffers[1];
+    pWork->unk8DA8 = 0;
 }
 
 void BattleEmptyHook(void) {
@@ -750,13 +663,6 @@ extern void BattleLoadActorArchiveFile(SpriteData *pSprite);
 extern void BattleCollectRowActorsAndLinkTarget(SpriteData *pSprite);
 extern BattleUnitState *BattleCreateState(void);
 extern SpriteData *BattleSetCurrentActorSprite(s32 actorIndex);
-
-/* The command row table g_BattleStateWork + 0x108 starts: 0x48-byte rows, this unit
-   only reading the row's u16 at 0x14E (misc32 declares the whole row). */
-typedef struct {
-    /* 0x000 */ u8 unk0[0x14E];
-    /* 0x14E */ u16 slotMask; // the actor mask the row's queued command gets (g_BattleCommandActorMask)
-} BattleCommandRow; // Size: 0x150
 
 void BattleInitActorSlotAnimation(s32 arg0, s32 slot, s32 arg2, s32 arg3) {
     BattleUnitState *pState;
@@ -783,7 +689,7 @@ void BattleInitActorSlotAnimation(s32 arg0, s32 slot, s32 arg2, s32 arg3) {
     BattleCollectRowActorsAndLinkTarget(BattleSetCurrentActorSprite(slot));
     g_BattleActorAnimationIndex = 0;
     pSprite = g_BattleState->pSprite;
-    if (((BattleActorSlot *)g_BattleStateWork)[slot].inUse == 0) {
+    if (g_BattleStateWork.slots[slot].inUse == 0) {
         BattleFreeWdsEntry();
         g_BattleSoundArchiveLoaded = 0;
         BattleSetAnimTaskShort(0xC0);
@@ -822,15 +728,15 @@ void BattleInitActorSlotAnimation(s32 arg0, s32 slot, s32 arg2, s32 arg3) {
     }
 done:
     if (arg0 == 0) {
-        if (((BattleActorSlot *)g_BattleStateWork)[slot].inUse != 0) {
-            func_800BEE2C(slot, ((BattleCommandRow *)((u8 *)g_BattleStateWork + g_BattleCommandRowIndex * 0x48))->slotMask, 2);
+        if (g_BattleStateWork.slots[slot].inUse != 0) {
+            func_800BEE2C(slot, g_BattleStateWork.commands[g_BattleCommandRowIndex].slotMask, 2);
         } else {
             SpriteSetCallback(pSprite, BattleApplyStateStep);
             BattleSetActorTargetFromPathPosition(pSprite);
         }
     } else {
         step = 4;
-        if (((BattleActorSlot *)g_BattleStateWork)[slot].inUse != 0) {
+        if (g_BattleStateWork.slots[slot].inUse != 0) {
             step = 9;
         }
         BattleSetStateStep(step);
@@ -858,7 +764,7 @@ extern void BattleDestroyState(void);
 extern void func_800BEE2C(u16 arg0, u16 arg1, s32 arg2);
 
 void BattleActorInitSpriteFromSlot(void) {
-    BattleActorSlot *pTable;
+    BattleStateWork *pWork;
     SpriteData *pSprite;
     u32 slotHigh;
     s32 index;
@@ -867,15 +773,15 @@ void BattleActorInitSpriteFromSlot(void) {
         return;
     }
     BattleSetCurrentActorSprite(g_BattleState->initialActorIndex);
-    pTable = g_BattleStateWork;
+    pWork = &g_BattleStateWork;
     pSprite = g_BattleState->pSprite;
     slotHigh = (u32)pSprite->flags_0xA8 >> 30;
     index = ((pSprite->flags_0xAC.flags & 3) << 2) | slotHigh;
-    if (pTable[index].inUse != 0) {
+    if (pWork->slots[index].inUse != 0) {
         func_800BEE2C(index, 0, 0x1F);
     } else {
-        pSprite->position.x = pTable[g_BattleState->actorIndex].x << 16;
-        pSprite->position.z = pTable[g_BattleState->actorIndex].z << 16;
+        pSprite->position.x = pWork->slots[g_BattleState->actorIndex].x << 16;
+        pSprite->position.z = pWork->slots[g_BattleState->actorIndex].z << 16;
         BattleActorUpdateGroundHeightAndTriangle(pSprite);
         pSprite->position.y = pSprite->groundY << 16;
         SpritePlayAnimation(pSprite, (s8)pSprite->flags_0xB0.bytes[0]);
@@ -898,7 +804,6 @@ extern void BattleLoadActorSlotAnimation(s32 index);
 void BattleTearDownState(void) {
     SpriteData *pSprite;
     SpriteData *pOwnedSprite;
-    BattleOwnedSprites *pSprites;
     s32 slot;
     s32 i;
 
@@ -933,9 +838,8 @@ void BattleTearDownState(void) {
         SoundSetAudioManagerVolumeWithFade(g_BattleAudioManager, 0x7F, 0x50);
     }
     g_BattleAudioFadeStarted = 0;
-    pSprites = (BattleOwnedSprites *)g_BattleStateWork;
     for (i = 0; i != BATTLE_ACTOR_SLOT_COUNT; i++) {
-        pOwnedSprite = pSprites->pOwnedSprites[i];
+        pOwnedSprite = g_BattleStateWork.slotSprites[i];
         if (pOwnedSprite != NULL) {
             pOwnedSprite->flags_0xAC.flags &= ~0x40;
         }
