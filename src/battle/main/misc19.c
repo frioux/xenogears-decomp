@@ -121,16 +121,11 @@ typedef struct {
     /* 0x2E */ u16 amount; // what the action deals
 } BattleActionWork; // Size: 0x30
 
-// PARKED on the unit preset only: this body MATCHES under gcc-2.6.0-psx (retail's 313 insns /
-// 1252 bytes; the only lines left are g_BattleWorkBlock+354 / +50 against D_800CCE4A /
-// D_800CCD1A, same linked bytes). Under the unit's 2.7.2 it is 96.19%. Every other function of
-// this file is 100 under 2.6.0 too (BattleFillPartySlotWeaponRecord once its copy loop is a
-// plain `for (i = 0; i < 3; i++)`), so the fix is "battle/main/misc19." in the XenoLibrary paths
-// of gears.toml; check_bin.sh battle is OK with that. The else arm's `amount++` reads `amount`
-// uninitialised, as retail does.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc19", func_8009A2D4);
-#else
+// Builds the acting slot's gear action record at BATTLE_ACTION_WORK_TABLE: row costs, the
+// state-scaled cost, the attack figure, the deal amount and the flag word, and may start
+// condition timer 7. The else arm's `amount++` reads `amount` uninitialised, as retail does.
+// The lines printing g_BattleWorkBlock+354 / +50 against D_800CCE4A / D_800CCD1A link to the
+// same bytes.
 void func_8009A2D4(u8 arg0) {
     BattleTableEntry* pEntry = &g_BattleWorkBlock[arg0];
     BattleSlotState* pState = (BattleSlotState*)((u8*)&g_BattleWorkBlock[arg0] + 0xA4);
@@ -240,7 +235,6 @@ void func_8009A2D4(u8 arg0) {
         }
     }
 }
-#endif
 
 
 
@@ -296,9 +290,7 @@ s32 BattleIsCharacterInParty(u8 arg0) {
 // %lo(sym+const)($at)`; a `((u8*)&g_GameState)[N]` spelling CSEs one base register and is
 // 76.74%. The p offset in `off` is its own statement or gcc moves the 0x54F8 addend onto the
 // block pointer (`addiu` on the wrong register), and `q` is spelled index-first or the `addu`
-// operands swap. `i = 0` sits before the fourth test and `i++` leads the loop body: gcc sinks
-// a loop-initialiser written anywhere else down to the loop, and these two positions are
-// retail's fourth-bne delay slot (`addu $a3,zero,zero`) and its loop body head.
+// operands swap.
 void BattleFillPartySlotWeaponRecord(u8 arg0, u8 arg1) {
     s32 off;
     u8* p;
@@ -320,7 +312,6 @@ void BattleFillPartySlotWeaponRecord(u8 arg0, u8 arg1) {
     if (g_GameState.characters[4].slots[2].characterId == id) {
         row = 2;
     }
-    i = 0;
     if (g_GameState.characters[4].slots[3].characterId == id) {
         row = 3;
     }
@@ -331,10 +322,9 @@ void BattleFillPartySlotWeaponRecord(u8 arg0, u8 arg1) {
     g_GameState.characters[4].extraWeaponIds[row] = arg0;
     g_GameState.gearPartsIds[0x6C + arg0] = p[3];
     g_GameState.characters[4].extraWeaponIds[row] = arg0;
-    for (; i < 3; ) {
+    for (i = 0; i < 3; i++) {
         BattleTableEntry* q = (BattleTableEntry*)(i * 0x170 + (u32)g_BattleCurWorkBlock);
 
-        i++;
         if (q->characterId == 4) {
             GameCharacterSlot* pSlot = (GameCharacterSlot*)((u8*)q + row * 8);
 

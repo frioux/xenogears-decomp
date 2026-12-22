@@ -25,8 +25,8 @@ build_variables = {
 }
 # Per-file keys may sit on Default as well: a unit whose middle run needs 2.7.2 while
 # the rest of the file wants 2.6.0 keeps only that run's key here (round 314, menu/misc7).
-# battle/main/misc19_b is the Default tail of misc19 (its head and the run before
-# main/misc19_c are Default too, and the two functions between them, func_8009ADA0 and
+# battle/main/misc19_b is the Default tail of misc19 (the run before
+# main/misc19_c is Default too; the head, main/misc19, is XenoLibrary, and the two functions between them, func_8009ADA0 and
 # func_8009A9D0, are carved out as main/misc19_r2 and main/misc19_r3 on XenoLibrary).
 paths = [ "menu/main/misc7_r1.", "battle/main/misc19_b.", "battle/main/misc19_c." ]
 
@@ -60,6 +60,7 @@ paths = [
     # battle/main/misc19 is mixed: func_8009BAC4 (and func_8009BD94, see its park) is
     # byte-identical only under 2.6.0 while eleven head functions drop as low as 95.71
     # under it, so config/battle.yaml splits that run out as main/misc19_r1.
+    "battle/main/misc19.",
     "battle/main/misc19_r1.",
     # func_8009ADA0 of the same unit is byte-identical only under 2.6.0 (88.68 under 2.7.2,
     # whose expand_divmod shapes all four `/20`,`/50` divisions wrong), so the one function
