@@ -71,8 +71,15 @@ extern u32 g_BattleDifficultyNames[];
 extern s32* g_BattleCurrentTextList;
 extern u8 g_BattleOptionOn;
 extern s32 g_BattleScreenCopyRequest;
-extern s32 D_80098800[];
-extern s32 D_800970E4[];
+/* The stateFlags word of each combatant (misc4's ActorStateBits); only the view this unit needs. */
+typedef struct {
+    u8 pad0[0xD4];
+    u32 mode : 2;
+    u32 prevMode : 2;
+} Misc7Actor;
+
+extern Misc7Actor g_BattleActor0;
+extern Misc7Actor g_BattleActor1;
 extern s32 g_BattleRoundNumber;
 extern u8* g_BattleAiBehaviorNames[];
 extern u8 g_BattleFrameRateTable[];
@@ -142,55 +149,18 @@ void BattleByteRegTestReg(u8* pText);
 void func_8007F258(void* pOt, s32 arg);
 extern int ControllerGetType(int controllerIndex);
 
-/* 99.17% (96 bytes, retail 96, 24 insns). Residual: the two `|= 0xC` chains
-   are emitted in the other order. Retail: la $a1 D_80098800 / lw $v1 / ori /
-   sw $v1, then `lw ra,24(sp)`, then la $a0 D_800970E4 / lw $v0 / ori / sw $v0.
-   The park below gets retail's registers ($a1 = 98800, $a0 = 970E4) and every
-   address, load and ori right, and emits the 970E4 store first.
-   Cause (named, measured four ways): the base pseudo that DIES first in RTL -
-   i.e. the chain stored first in source - takes $a0 and its value $v0. Retail
-   has the first-emitted chain in the SECOND register pair, so its two chains
-   were decoupled by the post-reload scheduler; no source order does that.
-   Measured, in source order: plain `D_80098800[0] |= 0xC; D_800970E4[0] |= 0xC;`
-   96.25 ($a0 = 98800); the same two reversed 95.42 (registers right, chain
-   emission mirrored); pointer local for the 970E4 chain built BEFORE the 98800
-   chain (`p = D_800970E4; D_80098800[0] |= 0xC; p[0] |= 0xC;`) 96.67 (store
-   order right, registers mirrored); both words loaded before either store
-   (`a = A[0]; b = B[0]; A[0] = a | 0xC; B[0] = b | 0xC;`) 96.25, byte-identical
-   to the plain form; one-sided pointer local on the 98800 chain 96.25 (same).
-   Older: 98800 store split 98.33, both chains via value temporaries 97.71, and
-   the s32 return form `D_80098800[0] |= 0xC; return (D_800970E4[0] |= 0xC);`
-   97.92 - it reproduces retail's ENTIRE instruction order with only the two
-   bases swapped, so prefer it over a permuter body on a candidates list. Preset
-   is not the question: 2.6.0 90.42/88.75, cdk 86.5, try_flags --sweep max 97.5
-   (2.7.2 -O2/-O3 x -G4/-G8).
-   Permuter: five runs (4/4/3/3/3 min, the last two from this 99.17 body at
-   2022 and 979 iterations, base=20 best=20) found nothing. */
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battling/nonmatchings/main/misc7", func_8007F854);
-#else
+// Sets both combatants' previous mode to 3, so the next frame restarts the current mode's
+// effects and sound.
 void func_8007F854(void) {
-    s32* new_var;
-    int new_var3;
     s32 tmp[2]; // reproduces the original's unused 8-byte stack slot
-    s32* pA;
-    int new_var2;
-    s32* pB;
 
     g_BattleScreenCopyRequest = 1;
     BattleSetScreenMode(1);
     g_BattleCurrentTextList = 0;
     BattleClearTextSpriteEntries();
-    pA = D_80098800;
-    new_var = D_800970E4;
-    pB = new_var;
-    new_var3 = pA[0];
-    new_var3 = new_var3 | 0xC;
-    pB[0] |= 0xC;
-    new_var2 = new_var3;
-    pA[0] = new_var2;
+    g_BattleActor1.prevMode = 3;
+    g_BattleActor0.prevMode = 3;
 }
-#endif
 
 void BattleResetTextListState(void) {
     s32 tmp[2]; // reproduces the original's unused 8-byte stack slot
