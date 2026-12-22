@@ -1428,20 +1428,18 @@ extern u16 g_WorldMapCloudUvs[];
         s->otz = s->sz[3];                                                                     \
     }
 
-// PARKED 98.44%, 3960 bytes = retail; register allocation only. From the global-alloc dump: here
-// xy0-xy3 have 48 refs over 164-187 insns (priority 12800-14600), above j (6970) and pPrim (4670),
-// so they take t1-t3 and t6. Retail gives them t6-t9 in declaration order, below pPrim but above
-// the &s->flag pointer (3650): that fits 48 refs over the whole ~520-insn tile loop, i.e. the four
-// values are live around the loop, not set afresh in each block. An in/out asm operand makes them
-// live from entry, across the calls, and is far worse. k also has to outrank the reduced prim
-// pointers (15200 here, about 21100 needed) to get a2. With xy pinned to t6-t9 (diagnostic only) k
-// and the near block's y0 shift order are all that is left; k and l stay one variable each (split
-// per block is worse). Writing the tile address as i * sizeof(T) + (s32)buf fixes one addu order.
-// Ruled out: nine spellings of the near block, cx/cz updated in
-// place, xy as two 8-byte pairs or an array of four (they go to the stack), as unions or as long.
-// The compiler configuration is not the cause: 184 differing lines at -G0 and at -G8, more under
-// 2.6.3. Under -G0 the best plain rewrites give 161-168: xy locals declared in each of the three
-// blocks (with the i * sizeof(T) address), or x1/z1 instead of k/l for the near quad's far corner.
+// PARKED 98.54%, 3960 bytes = retail; register allocation only. Retail keeps xy0-xy3 in t6-t9 in all
+// three draw loops, j in t1, pPrim in t3 and &s->flag in s0; here each loop's xy set takes the lowest
+// free temporaries and pushes j, pPrim and &s->flag up.
+// What the bytes say: xy0-xy3 are one set of variables shared by the loops (the first loop has a3, t0
+// and t2 free and still uses t6-t9), given registers after j, pPrim and the near loop's reduced
+// pointers. By reference counts that needs them live over some 514-658 insns; declared at function
+// level they are live over about 187. They are not live around the whole tile loop, as an earlier note
+// had it: the matrix macros at the top of that loop clobber t6. Pinning xy to t6-t9 (diagnostic only)
+// leaves just k and the near quad's y0 shift.
+// Ruled out: the configuration (-G0/-G8, 2.6.3), the scope of xy, separate variables for the tile
+// offset, the packed edge corner or the near quad's far corner, pairs, arrays and unions for xy, and a
+// single do-while(0) macro around the depth, link, xy, uv or counter statements in any combination.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/world_map/nonmatchings/main/misc9", WorldMapDrawClouds);
 #else
@@ -1449,10 +1447,6 @@ void WorldMapDrawClouds(void) {
     WorldMapGroundScratch* s;
     WorldMapCloudPosition* pTile;
     POLY_FT4* pPrim;
-    u32 xy0;
-    u32 xy1;
-    u32 xy2;
-    u32 xy3;
     s32 i;
     s32 j;
     s32 k;
@@ -1498,7 +1492,7 @@ void WorldMapDrawClouds(void) {
         if (s->primCount >= 0xF1) {
             break;
         }
-        pTile = (WorldMapCloudPosition*)g_WorldMapCloudPositions + i;
+        pTile = (WorldMapCloudPosition*)(i * sizeof(WorldMapCloudPosition) + (s32)g_WorldMapCloudPositions);
         k = (pTile->x - s->camera.vx) >> 12;
         l = (pTile->z - s->camera.vz) >> 12;
         if (k < -0x1000) {
@@ -1561,6 +1555,11 @@ void WorldMapDrawClouds(void) {
         if (s->sz[0] >= 0x581) {
             s->pVert = s->coarseQuads;
             for (j = 0; j < 3; j++) {
+                u32 xy0;
+                u32 xy1;
+                u32 xy2;
+                u32 xy3;
+
                 gte_ldv3c(s->pVert);
                 gte_rtpt();
                 uv = s->uv[s->step++];
@@ -1602,6 +1601,11 @@ void WorldMapDrawClouds(void) {
             s->pVert = s->midQuads;
             for (j = 0; j < 3; j++) {
                 for (k = 0; k < 4; k++) {
+                    u32 xy0;
+                    u32 xy1;
+                    u32 xy2;
+                    u32 xy3;
+
                     gte_ldv3c(s->pVert);
                     gte_rtpt();
                     uv = s->uv[j + s->step] + ((k & 2) << 12) + ((k & 1) << 5);
@@ -1663,6 +1667,10 @@ void WorldMapDrawClouds(void) {
                     for (l = 0; l < 4; l++) {
                         s16 cx = s->coarseQuads[0].vx + l * 0x60;
                         s16 cz = s->coarseQuads[0].vz - k * 0x60;
+                        u32 xy0;
+                        u32 xy1;
+                        u32 xy2;
+                        u32 xy3;
 
                         x1 = cx + 0x60;
                         z1 = cz - 0x60;

@@ -33,27 +33,21 @@ extern s32 g_FieldPartyActorSlots[];
 // FieldWalkPartyActorToPoint's direction argument that keeps the actor's current facing
 #define FIELD_WALK_DIRECTION_NONE 0xFF
 
-// PARKED 99.39%, 1076 bytes against retail's 1080. Only case 2 differs: retail keeps g_FieldActors
-// in a0 (v0 here) and the current actor in a1 (a2 here), and has a nop after 'lw s0,0x4C(v1)'.
-// LEAD: it matches exactly when the radius line is written in both arms of a test of a bit in one of
-// the current actor's flag words, with no other change:
-//     pTargetActor = g_FieldActors[FieldScriptVMGetActorIndex(1)].pActorData;
-//     if (g_FieldScriptVMCurActor->flags & 0x2000) {
-//         radius = FieldGetVec1Magnitude(pTargetActor->solidRange + g_FieldScriptVMCurActor->solidRange);
-//     } else {
-//         the same line
+// PARKED 99.39%, 1076 bytes against retail's 1080. Only case 2 differs: retail keeps g_FieldActors in a0
+// (v0 here) and the current actor in a1 (a2 here), and has a nop after 'lw s0,0x4C(v1)'.
+// Likely cause: before the radius line retail had an 'if' on a low-16 bit of the current actor's flags or
+// scriptFlags.flags, and what it did was dead. The test ends a basic block, so it steers scheduling
+// and allocation, and the last jump pass deletes it. It matches exactly with, for example,
+//     if (g_FieldScriptVMCurActor->scriptFlags.flags & 0x8000) {
+//         angle = g_FieldScriptVMCurActor->lockedRotationY;
 //     }
-// gcc merges the arms after register allocation and deletes the test, which leaves the nop and the
-// registers. So retail probably had such a test with arms that compile alike. What the arms said is
-// not in the bytes; the bit is one of the low 16 (a mask that needs lui does not match), and flags
-// and scriptFlags.flags fit equally well. Testing the target actor, arg0, either solidRange or the
-// sign of flags does not match. Identical arms are a probe, so it stays parked until two different
-// arms are found (FieldScriptMemoryWriteU16 was such a case: a signed and an unsigned store).
-// Arms that say different things and do not match: the sum commuted, a signed solidRange, width for
-// solidRange, one range alone, a zero radius, pActorData for the current actor. The 3D sibling
-// FieldScriptVMStepActorMove has the plain line and no test, and retail there has no nop.
-// A do-while(0) around the actor pair gives 99.81%, not a match. Ruled out: 3150 plain spellings of
-// the prologue, the locals and this case.
+// before the radius line, or with radius, x or pTailActor assigned there and then overwritten, or with
+// the radius line in both arms. All of these are probes. The bytes do not say which variable it was,
+// but it must be one the function also reads: an empty body, or a variable that is never read, is
+// removed too early and changes nothing (so an empty debug macro is not it). A test after the radius
+// line, or of the target actor, arg0 or either solidRange, does not match.
+// A do-while(0) around the actor and radius lines gives a better diff (10 lines), not a match.
+// The parked BattleDecodePartAnim (battling misc14.c) shows the same trace, twice.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc12", func_80099AC0);
 #else
