@@ -28,14 +28,9 @@ typedef struct {
 
 #define GAME_NAMES ((GameNameBytes*)&g_GameState)
 
-// PARKED: one instruction moved. Retail steps the even-byte pointer (a0 += 2) before the 0xF test,
-// in its delay slot, with the other pointers stepped after the test; one index steps them all after
-// it. A second index for the even byte (c = codes[k]; k += 2; then test c) gives retail's code
-// except that the pointer set-up reads a2, a1, a0 for retail's a0, a2, a1: loop.c emits the index
-// found last first, so the even byte's index would have to be found after j yet step before it.
-// Ruled out: every loop form, index type and init order, pointer walks (a pointer set per row is no
-// induction variable of the row loop: one saved register more), byte-pair and 2D views, inline
-// accessors, a do-while (0) macro, ten minutes of permuter.
+// PARKED: matches under gcc 2.6.3 (-G8), as do the unit's other four functions; the unit is built
+// with 2.7.2 until gears.toml moves it. The same routine in the menu, MenuDecodeGameStateStrings
+// (gcc 2.6.3), is spelled the same way.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/slus_006.64/nonmatchings/system/temp3_b", GameLoadDefaultState);
 #else
@@ -57,8 +52,8 @@ void GameLoadDefaultState(void) {
     for (i = 0; i < 31; i++) {
         for (j = 0; j < 20; j += 2) {
             inBuf[j] = GAME_NAMES[i].codes[j];
-            inBuf[j + 1] = ((u8*)&g_GameState)[i * 20 + j + 1];
-            if (GAME_NAMES[i].codes[j] == 0xF && ((u8*)&g_GameState)[i * 20 + j + 1] == 0) {
+            inBuf[j + 1] = ((u8*)&g_GameState.strings[i])[j + 1];
+            if (GAME_NAMES[i].codes[j] == 0xF && ((u8*)&g_GameState.strings[i])[j + 1] == 0) {
                 break;
             }
         }
