@@ -319,14 +319,6 @@ extern void HeapChangeCurrentUser(u_int userTag, char **pContentTypes);
 
 // Sets up an animated image: picks which of the three pixel buffers it needs from flags, fills them
 // from VRAM, from pRows or with a flat colour, and stores the interpolation parameters.
-// PARKED 93.57% (ours 2168 bytes / 542 insns, retail 2136 / 534). Same body and same residual as
-// lib_gear/main/main func_801E0A00: retail copies flags, argWidth and argHeight to their u16 locals
-// with `lhu` from the spill slot (`lhu s5,0x28(sp)`, `lhu s3,0x78(sp)`, `lhu s2,0x80(sp)`) and stores
-// mode with `lbu`; gcc 2.6.0 reloads each whole word (`lw`) and moves it (mode: `lhu`), and the extra
-// instructions reorder the prologue. Nothing else differs outside those spill slots and branch offsets.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc22", func_800A3640);
-#else
 BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, u16 mode, u32 flags,
                                  BattleMisc22ImageRow *pRows, s16 x0, s16 y0, s16 colour0,
                                  s16 x1, s16 y1, s16 colour1, s16 x, s16 y, u32 argWidth,
@@ -350,8 +342,8 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, u16 mod
     HeapChangeCurrentUser(4, 0);
 
     pArg->isLoaded = 1;
-    pArg->unk11 = 0;
     pArg->mode = modeSel;
+    pArg->unk11 = 0;
     pArg->pSource = pSource;
     pArg->angle = 0;
     pArg->prevFrame = 0xFFFF;
@@ -501,7 +493,6 @@ BattleMisc22Image *func_800A3640(BattleMisc22Image *pArg, void *pSource, u16 mod
 
     return pArg;
 }
-#endif
 
 
 
