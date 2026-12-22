@@ -100,9 +100,6 @@ extern void func_800BA8F4(SpriteData* pSpriteData);
 //    Read this as the local_alloc tie class (levers: a-two-use-sum-does-not-tie, b-swapping-a-compare-...) and
 //    park it: the remaining difference is which of two equally-dying inputs the compare result reuses.
 void SpriteApplyVerticalStep(SpriteData* pSpriteData) {
-    s32 gravity;
-    s32 bounce;
-
     if (((g_SpriteFlags0x3C(pSpriteData).flags >> 26) & 1) == 0) {
         func_800BA8F4(pSpriteData);
         if (pSpriteData->step.y > 0 && (s32)pSpriteData->gravity > 0) {
@@ -113,21 +110,10 @@ void SpriteApplyVerticalStep(SpriteData* pSpriteData) {
                     return;
                 }
                 pSpriteData->position.y = pSpriteData->groundY << 16;
-                bounce = pSpriteData->step.y;
-                bounce = -bounce * (s32)(((u32)pSpriteData->flags_0xA8 >> 1) & 0x3FF) / 256;
-                *(volatile s32*)&pSpriteData->step.y = bounce;
-                gravity = (s32)pSpriteData->gravity;
-                if (bounce < 0) {
-                    bounce = -bounce;
-                }
-                if (gravity < 0) {
-                    gravity = -gravity;
-                }
-                bounce = bounce < gravity;
-                if (bounce) {
+                pSpriteData->step.y = -pSpriteData->step.y * ((SpriteBitsView*)pSpriteData)->unkA8_1 / 256;
+                if (abs(pSpriteData->step.y) < abs(pSpriteData->gravity)) {
                     pSpriteData->step.y = 0;
                 }
-                return;
             }
             return;
         }

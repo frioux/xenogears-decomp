@@ -3923,19 +3923,9 @@ u8* SoundScriptSetReverb(u8* pScript, AudioManager* pAudioManager, AudioElement*
 }
 
 u8* SoundScriptSetVoiceFlags4000AndMode(u8* pScript, AudioManager* pAudioManager, AudioElement* pAudioElements) {
-    if (pAudioManager->flags & 0x6) {
-        if ((g_SoundControlFlags & 0x2000) == 0) {
-            return pScript;
-        }
-        if (pAudioElements->active_flag & 0x2) {
-            // redundant test: the two returns are what puts the return value in this branch's delay slot
-            if (pAudioManager != NULL) {
-                return pScript;
-            }
-            return pScript;
-        }
+    if ((pAudioManager->flags & 0x6) && (!(g_SoundControlFlags & 0x2000) || (pAudioElements->active_flag & 0x2))) {
+        return pScript;
     }
-
     pAudioElements->voice_data.flags |= 0x4000;
     pAudioElements->voice_data.modeFlags |= SOUND_VOICE_MODE_REVERB;
     return pScript;
