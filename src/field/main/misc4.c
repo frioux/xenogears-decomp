@@ -1684,9 +1684,9 @@ storeback:
 extern u_int* g_FieldWalkmeshMaterialFlags;
 extern u_char g_FieldPartyMoveInProgress;
 
-// 99.92%, 1916 bytes = retail. The movement mask is a bitfield of scriptFlags, and the early exit
-// is a plain 'return -1'. Only the frame differs: retail's is 0x90 and ours 0x88, one 8-byte slot
-// above the spills that nothing uses, as in func_8007C694 and func_8007D3D4.
+// 99.92%, 1916 bytes = retail. Only the frame differs: retail 0x90, ours 0x88, the same unused
+// 8-byte
+// reload slot as func_8007C694 (see its note).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007BEF4);
 #else
@@ -1892,11 +1892,17 @@ int FieldSetRangeByDelta(int* pCur, int* pNext, int n) {
     return value;
 }
 
-// 99.92%, 1704 bytes = retail. The layer / movement masks are bitfields of scriptFlags. Only the
-// frame differs: retail's is 0x80 and ours 0x78, one 8-byte slot above the spills that nothing
-// uses, as in func_8007BEF4 and func_8007D3D4 (a local array lands below the spills, so it is not
-// one). Tried without effect on the slot: nMask initialised, nFlagMask as if or ternary, a triangle
-// pointer local, walkmeshId in a local, narrower casts in the packed positions.
+// 99.92%, 1704 bytes = retail. Only the frame differs: retail 0x80, ours 0x78, one unused 8-byte
+// slot above
+// the reload spills (shared with func_8007BEF4 and func_8007D3D4). Declared locals land below the
+// spills,
+// so it is a pseudo given a slot by reload with no insn left. Tried ~700 variants (narrow/wide
+// local types,
+// temporaries and casts on every assignment, pointer and inline spellings of the vertex packing)
+// with
+// tools/scripts/variants.py: none makes the slot. Lead: a permuter run on func_8007D3D4 gets frame
+// 0x80
+// only by reading a never-assigned local (a probe, and it loads from the new slot).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007C694);
 #else
@@ -2278,10 +2284,10 @@ int func_8007CD80(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut) {
     return 0;
 }
 
-// 97.92%, 1092 bytes = retail. FieldSetRangeByDelta is called from each arm (gcc merges them).
-// Left: retail's frame is 0x80 and ours 0x78, with one 8-byte slot above the spills that nothing
-// uses (the same as func_8007C694), and the 0x7FFFFFFF store uses v0 where we use v1. Tried: single
-// return, flag as a ternary, statement order, a triangle pointer local.
+// 97.92%, 1092 bytes = retail. Frame 0x80 vs our 0x78 (the unused reload slot of func_8007C694, see
+// its note); beyond that retail stores 0x7FFFFFFF through v0 where we use v1, and two delay slots
+// differ.
+// Tried for the store: chained assignment, reusing a local for the constant, no early returns.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007D3D4);
 #else
