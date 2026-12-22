@@ -57,7 +57,6 @@ extern u16 g_BattleStateFlags;
 extern u8 g_BattleSlotEnabledFlags[];
 extern u8 g_BattleSlotCurveRunning;
 extern u16 g_BattleSlotFlag8000Mask;
-extern u16 g_BattleSlotFlag8000MaskWord[] __asm__("g_BattleSlotFlag8000Mask");
 extern u16 g_BattleActionSlotMask;
 extern u16 g_BattleActionStateFlags;
 extern u16 g_BattleActionParam;
@@ -96,9 +95,9 @@ typedef struct {
 // and the five active-effect words from +0x30. The rest of the entry is
 // BattleSlotEntry in src/battle/main/misc8.c.
 typedef struct {
-    /* 0x000 */ s16 hp;
+    /* 0x000 */ u16 hp;
     /* 0x002 */ u16 maxHp;
-    /* 0x004 */ s16 unk4;
+    /* 0x004 */ u16 unk4;
     /* 0x006 */ u16 unk6;
     /* 0x008 */ u8 unk8[0x28];
     /* 0x030 */ BattleSlotEffectFlags activeEffects[5];
@@ -106,8 +105,8 @@ typedef struct {
     /* 0x090 */ u16 unk90;
     /* 0x092 */ u16 unk92;
     /* 0x094 */ u8 unk94[0x24];
-    /* 0x0B8 */ s32 unkB8;
-    /* 0x0BC */ s32 unkBC;
+    /* 0x0B8 */ u32 gearHp;
+    /* 0x0BC */ u32 gearMaxHp;
     /* 0x0C0 */ u8 unkC0[0x14];
     /* 0x0D4 */ u16 unkD4;
     /* 0x0D6 */ u8 unkD6[0x9A];
@@ -118,11 +117,6 @@ extern BattleSlotStatEntry g_BattleSlotEntriesBase[];
 extern u8 g_BattleSoundEnabled;
 extern u8 g_BattleSlotDisplayInitialized;
 extern u8 g_BattleSlotFlags[];
-extern u8 D_800C3EB5[];
-extern u8 D_800D301D[];
-extern u8 g_BattleSlotPositions[];
-extern u8 D_800C3EC0[];
-extern u8 *g_BattleSlotParamTable;
 
 extern void BattleApplySlotCurve(u8);
 extern void func_80085618(u8);
@@ -130,7 +124,7 @@ extern void BattleInitActiveSlotActions(u16);
 extern u8 BattleRunCurrentActionRow(void);
 extern s32 BattleSlotBitMask(u8);
 extern void BattleDrawCommandRowSprites(void);
-extern s32 func_800877E0(s32, s32);
+extern s32 func_800877E0(u8, u8);
 extern s32 BattleFindMinValueOtherSlot(s32);
 extern void BattleInitActorSlotAnimation(s32, s32, s32, s32);
 extern u8 BattleSlotBitMaskInverted(u8);
@@ -166,7 +160,7 @@ extern s32 SystemRenderStringEntry(u8 *, void *, s32, s32);
 extern s32 BattleDrawSpritePackage(s32, s32, s16, s16);
 extern u8 g_BattleSlotTextIndex[];
 extern u8 g_BattleValueDigitSpriteIds[];
-extern u8 *g_BattleDigitImageBuffers[];
+extern u_long *g_BattleDigitImageBuffers[];
 extern void *GetStringEntryFromBank1C(s32, s32);
 extern void BattleParseNumberToDigits(s32);
 extern void BattleLoadImageAndSync(RECT *, u_long *);
@@ -194,9 +188,120 @@ extern u8 g_BattleCommandStepTable[][3];
 extern BattleCommandRow D_800CCD1C[];
 extern BattleTableEntry g_BattleWorkBlock[];
 extern void func_80087EDC(u8, u8);
-extern void func_800881B8(s32, s32);
+extern void func_800881B8(u8, u8);
 extern void BattleSetSlotRegistersFromActor(u8, u8);
 extern s32 BattleScriptScanForOpcode62(u8);
+// g_BattleCommandQueue as this unit reads it: a 0x40-byte row per slot, then the pick state.
+typedef struct {
+    u8 unk0[0x1C];
+    u16 costs[3];
+    u8 unk22[0x1A];
+    u8 target;
+    u8 unk3D[3];
+} BattleQueueRow; // Size: 0x40
+
+typedef struct {
+    BattleQueueRow rows[11];
+    u8 unk2C0[0xC];
+    u8 keys[10];
+    u8 numKeys;
+    u8 unk2D7[3];
+    u8 numRecords; // rows of g_BattleCommandRecords filled so far
+    u8 unk2DB;
+    u8 step;
+    u8 unk2DD[7];
+    u8 isRepeat;
+    u8 unk2E5[2];
+    u8 unk2E7;
+    u8 unk2E8[3];
+    u8 statChanged[BATTLE_ACTIVE_SLOT_COUNT]; // set for a slot whose hp or gauge func_80085618 changed
+} BattleQueueView;
+
+// One point of the movement path in D_800C48EC.
+typedef struct {
+    /* 0x0 */ u16 x;
+    /* 0x2 */ u16 z;
+    /* 0x4 */ u8 isLast;
+    /* 0x5 */ u8 pad5;
+} BattlePathPoint; // Size: 0x6
+
+// One of the 0x1C-byte per-slot records at g_BattleSlotRecords.
+typedef struct {
+    /* 0x00 */ u8 tag;
+    /* 0x01 */ u8 spot;
+    /* 0x02 */ u8 unk2[2];
+    /* 0x04 */ u8 isGear; // the slot's hp is the gear's (BattleSlotStatEntry.gearHp)
+    /* 0x05 */ u8 unk5[5];
+    /* 0x0A */ u16 x;
+    /* 0x0C */ u16 z;
+    /* 0x0E */ u8 unkE[0xE];
+} BattleSlotPlace; // Size: 0x1C
+
+typedef struct {
+    /* 0x0 */ u16 x;
+    /* 0x2 */ u16 z;
+} BattlePoint; // Size: 0x4
+
+// One tag's area: its path point, then the places its party and its enemy slots stand on.
+typedef struct {
+    /* 0x00 */ BattlePoint center;
+    /* 0x04 */ BattlePoint party[3];
+    /* 0x10 */ BattlePoint enemy[4];
+} BattleSpot; // Size: 0x20
+
+// Where a tag's slot stands, on the party side and on the enemy side.
+typedef struct {
+    /* 0x0 */ u16 x;
+    /* 0x2 */ u16 z;
+    /* 0x4 */ u16 enemyX;
+    /* 0x6 */ u16 enemyZ;
+} BattleSlotHome; // Size: 0x8
+
+// g_BattleCharSlotUsage, one record per (tag + side offset).
+typedef struct {
+    /* 0x0 */ u8 users;
+    /* 0x1 */ u8 spots; // mask of taken spots
+    /* 0x2 */ u8 unk2[2];
+} BattleCharSlot; // Size: 0x4
+
+extern BattleCharSlot g_BattleCharSlots[] __asm__("g_BattleCharSlotUsage");
+
+// The paths that start from one tag: the tags they pass through, 0xFF ends a path.
+typedef struct {
+    u8 steps[8][8]; // [to tag][step]
+} BattlePathSteps; // Size: 0x40
+
+typedef struct {
+    /* 0x000 */ BattleSpot spots[8];
+    /* 0x100 */ BattleSlotHome home[8]; // indexed by tag
+    /* 0x140 */ BattlePathSteps paths[8]; // indexed by the tag a path starts from
+} BattleSlotLayout;
+
+// What one queued command does to each slot: the amounts, and the kind of each amount.
+typedef struct {
+    /* 0x00 */ u16 amounts[12];
+    /* 0x18 */ u8 kinds[11];
+    /* 0x23 */ u8 unk23[0x25];
+} BattleCommandEffect; // Size: 0x48
+
+// The battle state block that starts at g_BattleStateWork. Its members have symbols of their own
+// (named on the right), but the original reaches them through the one object: stores to one member
+// force a reload of the others, and the effect rows are the base the slot entries are addressed from.
+typedef struct {
+    /* 0x0000 */ u8 *pStateWork;
+    /* 0x0004 */ BattleSlotPlace places[BATTLE_ACTIVE_SLOT_COUNT]; // g_BattleSlotRecords
+    /* 0x0138 */ BattleCommandEffect effects[BATTLE_COMMAND_RECORD_COUNT]; // g_BattleCommandRows
+    /* 0x0A38 */ u16 deadSlotMask; // g_BattleSlotFlag8000Mask
+    /* 0x0A3A */ u8 unkA3A[2];
+    /* 0x0A3C */ BattlePathPoint path[9]; // D_800C48EC
+    /* 0x0A72 */ u8 unkA72[0x8412];
+    /* 0x8E84 */ BattleSlotStatEntry entries[BATTLE_ACTIVE_SLOT_COUNT]; // g_BattleSlotEntriesBase
+} BattleStateBlock;
+
+extern BattleStateBlock g_BattleState __asm__("g_BattleStateWork");
+extern BattleSlotPlace g_BattleSlotPlaces[] __asm__("g_BattleSlotRecords");
+extern BattleSlotLayout *g_BattleSlotLayout __asm__("g_BattleSlotParamTable");
+
 // The three text buffers one command column renders its rows through: allocated per
 // draw, handed to func_80086028 in pairs, freed at the end.
 extern u_long *g_BattleSlotTextBuffers[BATTLE_COMMAND_TEXT_BUFFER_COUNT];
@@ -206,129 +311,98 @@ extern s32 func_80086C88(u8, s32, s32, u8, u_long **);
 extern void HeapFree(void *);
 extern s32 BattleUpdateFrame(void);
 
-// 98.09% by diff_func, 1184 bytes against retail's 1196 (that score counts symbol-name differences too:
-// the matching body reads 99.16). Two probes match:
-// (1) do {} while (0) around the three statements of the character-hp knock-out (hp = 0; slot = i;
-// mask |=): without it `i` and `pRow` get other registers. Lead: a KNOCK_OUT macro or inline function
-// shared by both arms.
-// (2) *(volatile u16 *)pRow in case 10's store: retail loads *pRow again after the compare, cc1 reuses
-// it (12 bytes). Lead: something that may alias pRow between the two reads.
-// Ruled out: (u16)/s16 reads of pRow, *pMeter or compound store, a do {} while (0) in the second arm too,
-// storing the mask before slot.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80085618);
-#else
-void func_80085618(u8 arg0) {
+// Applies the amounts of queued command `row` to every slot: damage and healing of hp (the gear's when
+// the slot is in one), of the entry's +4/+6 pair and of its +0x90/+0x92 pair. A slot whose hp runs out
+// gets flag 0x8000 and its bit in the dead mask; a slot that already has the flag only gets the bit.
+void func_80085618(u8 row) {
     s32 i;
-    s16 *pRow;
-    u16 v;
-    u32 u;
-    u16 *pRows;
-    u16 *pMeter;
-    u8 *pRec;
-    u8 *pSlot;
     u8 slot;
-    s32 ofs;
-    u8 *pIds;
 
-    i = 0;
-    ofs = arg0 * 0x48;
-    pRows = g_BattleCommandRows;
-    pRow = (s16 *)((u8 *)pRows + ofs);
-    pMeter = &g_BattleSlotEntriesBase[0].unk90;
-    pRec = (u8 *)pRows - 0x130;
-    pSlot = (u8 *)pRows - 0x138;
-    for (; i < BATTLE_ACTIVE_SLOT_COUNT; pRow++, pMeter += 0xB8, i++) {
+    for (i = 0; i < BATTLE_ACTIVE_SLOT_COUNT; i++) {
         if (g_BattleSlotEnabledFlags[i] == 0) {
             continue;
         }
-        if (g_BattleSlotEntriesBase[i].activeEffects[0].active & 0x8000) {
-            g_BattleSlotFlag8000MaskWord[0] |= BattleSlotBitMask(i);
+        if (g_BattleState.entries[i].activeEffects[0].active & 0x8000) {
+            g_BattleState.deadSlotMask |= BattleSlotBitMask(i);
             continue;
         }
-        pIds = g_BattleActorCommandIds + ofs;
-        switch (pIds[i]) {
+        switch (g_BattleState.effects[row].kinds[i]) {
         case 0:
         case 5:
         case 7:
         case 8:
-            if (pRec[i * 0x1C] == 0) {
-                if (g_BattleSlotEntriesBase[i].hp - *pRow > 0) {
-                    g_BattleSlotEntriesBase[i].hp = g_BattleSlotEntriesBase[i].hp - *pRow;
+            if (g_BattleState.places[i].isGear == 0) {
+                if ((s16)g_BattleState.entries[i].hp - (s16)g_BattleState.effects[row].amounts[i] > 0) {
+                    g_BattleState.entries[i].hp -= g_BattleState.effects[row].amounts[i];
                 } else {
-                    g_BattleSlotEntriesBase[i].hp = 0;
+                    g_BattleState.entries[i].hp = 0;
                     slot = i;
-                    *(u16 *)((u8 *)pRows + 0x900) |= BattleSlotBitMask(slot);
-                    g_BattleSlotEntriesBase[i].activeEffects[0].active |= 0x8000;
+                    g_BattleState.deadSlotMask |= BattleSlotBitMask(slot);
+                    g_BattleState.entries[i].activeEffects[0].active |= 0x8000;
                     if (i >= BATTLE_CHAR_SLOT_COUNT) {
                         BattleReleaseCharSlot(slot);
                     }
                 }
             } else {
-                if (g_BattleSlotEntriesBase[i].unkB8 - *(u16 *)pRow > 0) {
-                    g_BattleSlotEntriesBase[i].unkB8 = g_BattleSlotEntriesBase[i].unkB8 - *(u16 *)pRow;
+                if ((s32)(g_BattleState.entries[i].gearHp - g_BattleState.effects[row].amounts[i]) > 0) {
+                    g_BattleState.entries[i].gearHp -= g_BattleState.effects[row].amounts[i];
                 } else {
-                    g_BattleSlotEntriesBase[i].unkB8 = 0;
+                    g_BattleState.entries[i].gearHp = 0;
                     slot = i;
-                    *(u16 *)((u8 *)pRows + 0x900) |= BattleSlotBitMask(slot);
-                    g_BattleSlotEntriesBase[i].unkD4 |= 0x8000;
-                    g_BattleSlotEntriesBase[i].activeEffects[0].active |= 0x8000;
+                    g_BattleState.deadSlotMask |= BattleSlotBitMask(slot);
+                    g_BattleState.entries[i].unkD4 |= 0x8000;
+                    g_BattleState.entries[i].activeEffects[0].active |= 0x8000;
                     if (i >= BATTLE_CHAR_SLOT_COUNT) {
                         BattleReleaseCharSlot(slot);
                     }
                 }
             }
+            ((BattleQueueView *)g_BattleCommandQueue)->statChanged[i] = 1;
             break;
         case 2:
-            if ((pRec[i * 0x1C] != 0) && (g_BattleSlotCurveRunning == 0)) {
-                u = *(u16 *)pRow + g_BattleSlotEntriesBase[i].unkB8;
-                *(u32 *)(pSlot + i * 0x170 + 0x8F3C) = u;
-                if ((u32)g_BattleSlotEntriesBase[i].unkBC < u) {
-                    g_BattleSlotEntriesBase[i].unkB8 = g_BattleSlotEntriesBase[i].unkBC;
+            if (g_BattleState.places[i].isGear != 0 && g_BattleSlotCurveRunning == 0) {
+                if ((g_BattleState.entries[i].gearHp += g_BattleState.effects[row].amounts[i]) > g_BattleState.entries[i].gearMaxHp) {
+                    g_BattleState.entries[i].gearHp = g_BattleState.entries[i].gearMaxHp;
                 }
             } else {
-                v = *(u16 *)(pSlot + i * 0x170 + 0x8E84) = *(u16 *)&g_BattleSlotEntriesBase[i].hp + *(u16 *)pRow;
-                if (g_BattleSlotEntriesBase[i].maxHp < v) {
-                    g_BattleSlotEntriesBase[i].hp = g_BattleSlotEntriesBase[i].maxHp;
+                if ((g_BattleState.entries[i].hp += g_BattleState.effects[row].amounts[i]) > g_BattleState.entries[i].maxHp) {
+                    g_BattleState.entries[i].hp = g_BattleState.entries[i].maxHp;
                 }
             }
+            ((BattleQueueView *)g_BattleCommandQueue)->statChanged[i] = 1;
             break;
         case 1:
         case 9:
-            if (g_BattleSlotEntriesBase[i].unk4 - *pRow > 0) {
-                g_BattleSlotEntriesBase[i].unk4 = g_BattleSlotEntriesBase[i].unk4 - *pRow;
+            if ((s16)g_BattleState.entries[i].unk4 - (s16)g_BattleState.effects[row].amounts[i] > 0) {
+                g_BattleState.entries[i].unk4 -= g_BattleState.effects[row].amounts[i];
             } else {
-                g_BattleSlotEntriesBase[i].unk4 = 0;
+                g_BattleState.entries[i].unk4 = 0;
             }
-            continue;
+            break;
         case 3:
-            if ((pRec[i * 0x1C] == 0) || (g_BattleSlotCurveRunning != 0)) {
-                v = *(u16 *)(pSlot + i * 0x170 + 0x8E88) = *(u16 *)&g_BattleSlotEntriesBase[i].unk4 + *(u16 *)pRow;
-                if (g_BattleSlotEntriesBase[i].unk6 < v) {
-                    g_BattleSlotEntriesBase[i].unk4 = g_BattleSlotEntriesBase[i].unk6;
+            if (g_BattleState.places[i].isGear == 0 || g_BattleSlotCurveRunning != 0) {
+                if ((g_BattleState.entries[i].unk4 += g_BattleState.effects[row].amounts[i]) > g_BattleState.entries[i].unk6) {
+                    g_BattleState.entries[i].unk4 = g_BattleState.entries[i].unk6;
                 }
             }
-            continue;
+            break;
         case 10:
-            if (*pMeter - *(u16 *)pRow > 0) {
-                g_BattleSlotEntriesBase[i].unk90 = *pMeter - *(u16 *)pRow;
+            if (g_BattleState.entries[i].unk90 - g_BattleState.effects[row].amounts[i] > 0) {
+                g_BattleState.entries[i].unk90 -= g_BattleState.effects[row].amounts[i];
             } else {
-                g_BattleSlotEntriesBase[i].unk90 = 0;
+                g_BattleState.entries[i].unk90 = 0;
             }
+            ((BattleQueueView *)g_BattleCommandQueue)->statChanged[i] = 1;
             break;
         case 11:
-            v = *(u16 *)(pSlot + i * 0x170 + 0x8F14) = *pMeter + *(u16 *)pRow;
-            if (g_BattleSlotEntriesBase[i].unk92 < v) {
-                g_BattleSlotEntriesBase[i].unk90 = g_BattleSlotEntriesBase[i].unk92;
+            if ((g_BattleState.entries[i].unk90 += g_BattleState.effects[row].amounts[i]) > g_BattleState.entries[i].unk92) {
+                g_BattleState.entries[i].unk90 = g_BattleState.entries[i].unk92;
             }
+            ((BattleQueueView *)g_BattleCommandQueue)->statChanged[i] = 1;
             break;
-        default:
-            continue;
         }
-        (g_BattleCommandQueue + i)[0x2EB] = 1;
     }
 }
-#endif
 
 void BattleResetActorStatDisplay(s32 arg0) {
     s32 i = 2;
@@ -350,26 +424,22 @@ void BattleResetActorStatDisplay(s32 arg0) {
     }
 }
 
-void BattleBeginActorStatAnimation(s32 arg0) {
+void BattleBeginActorStatAnimation(u8 arg0) {
     s32 buf[BATTLE_EFFECT_AMOUNT_COUNT];
     s32 i;
-    u16 v;
-    u8 *p;
 
     buf[0] = buf[1] = buf[2] = 0;
-    if (BattleFillSlotEffectAmounts((u8)arg0, buf) != 0) {
+    if (BattleFillSlotEffectAmounts(arg0, buf) != 0) {
         for (i = 0; i < BATTLE_EFFECT_AMOUNT_COUNT; i++) {
             if (buf[i] != 0) {
                 g_BattleCommandQueue[0x2DA] = 0;
                 BattleClearSlotCurveEntry();
-                g_BattleActorCommandIds[(u8)arg0] = i + 8;
-                v = buf[i];
-                p = g_BattleCommandQueue;
-                g_BattleCommandRows[(u8)arg0] = v;
-                func_80085618(p[0x2DA]);
+                g_BattleActorCommandIds[arg0] = i + 8;
+                g_BattleCommandRows[arg0] = buf[i];
+                func_80085618(g_BattleCommandQueue[0x2DA]);
             }
         }
-        BattleAttachActorAnimScripts((u8)arg0, buf[0], buf[1], buf[2]);
+        BattleAttachActorAnimScripts(arg0, buf[0], buf[1], buf[2]);
     }
 }
 void BattleBeginAction(s32 arg0, u16 arg1, u16 arg2) {
@@ -409,7 +479,6 @@ void BattleDrawCommandRowSprites(void) {
     u8 *pWork;
     u8 *pWork2;
     u8 *pWork3;
-    volatile u8 *pState;
 
     g_BattleDisplayState[0x7B] = 0;
     v = BattleDrawSpritePackage(g_BattleCommandQueue[0x2D4] + 0xF, (s32)((g_BattleDisplayState[0x7B] * 0x50) + (0x9C8 + (s32)(pWork = g_BattleGraphicsWork))), 0x2A, 0xD0);
@@ -418,18 +487,15 @@ void BattleDrawCommandRowSprites(void) {
     g_BattleDisplayState[0x7B] += v;
     v = BattleDrawSpritePackage(g_BattleCommandQueue[0x2D5] + 0xF, (s32)((g_BattleDisplayState[0x7B] * 0x50) + (0x9C8 + (s32)(pWork3 = g_BattleGraphicsWork))), 0x3A, 0xD0);
     g_BattleDisplayState[0x7B] += v;
-    pState = g_BattleDisplayState;
-    pState[0xA4] = g_BattlePrimStartIndex[0];
+    g_BattleDisplayState[0xA4] = g_BattlePrimStartIndex[0];
 }
 void BattleClearCommandSlots(void) {
     s32 i;
 
     for (i = 0; i < BATTLE_COMMAND_KEY_LENGTH; i++) {
-        u8 *p = g_BattleCommandQueue + i;
-
-        p[0x2CC] = BATTLE_COMMAND_NONE;
+        ((BattleQueueView *)g_BattleCommandQueue)->keys[i] = BATTLE_COMMAND_NONE;
     }
-    g_BattleCommandQueue[0x2D6] = 0;
+    ((BattleQueueView *)g_BattleCommandQueue)->numKeys = 0;
 }
 /* PARKNOTE 99.30%, 372 bytes (= retail): the instruction stream is retail's except the
    register that holds the switch index. Retail copies the row counter into a
@@ -583,7 +649,6 @@ void BattleDrawCommandSlotRows(u8 arg0, u8 arg1) {
     s32 drawn;
     u8 spriteId;
     u8 *pRow;
-    u8 *pKey;
 
     row = 0;
     drawn = 0;
@@ -599,8 +664,7 @@ void BattleDrawCommandSlotRows(u8 arg0, u8 arg1) {
     for (i = 0; i < BATTLE_COMMAND_SLOT_COUNT; i++) {
         pRow = g_BattleCommandSlotRows[i];
         for (j = 0; j < BATTLE_COMMAND_KEY_LENGTH; j++) {
-            pKey = g_BattleCommandQueue + j;
-            if (pKey[0x2CC] != pRow[j]) {
+            if (((BattleQueueView *)g_BattleCommandQueue)->keys[j] != pRow[j]) {
                 matched = 0;
                 break;
             }
@@ -662,7 +726,7 @@ void BattleDrawCommandSlotRows(u8 arg0, u8 arg1) {
     case BATTLE_COMMAND_SLOT_COUNT - 1:
         if ((u16)BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].commandMask,
                                         g_BattleCommandStatusBytes[g_BattleWorkBlock[arg1].characterId][0xC - j]) != 0) {
-            if (*(u16 *)((g_BattleCommandQueue - -(arg1 * 0x40)) + 0x20) == 0) {
+            if (((BattleQueueView *)g_BattleCommandQueue)->rows[arg1].costs[2] == 0) {
                 if (g_BattleCommandQueue[0x2E4] == 0) {
                     g_BattleSpriteColumns->packageCount[0x11] += BattleDrawSpritePackage(7,
                                                 (s32)((g_BattleSpriteColumns->packageCount[0x11] * 0x50) +
@@ -707,8 +771,8 @@ void BattleDrawCommandSlotRows(u8 arg0, u8 arg1) {
     case 8:
         if ((u16)BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].commandMask,
                                         g_BattleCommandStatusBytes[g_BattleWorkBlock[arg1].characterId][0x13 - j]) != 0) {
-            if (*(u16 *)((g_BattleCommandQueue - -(arg1 * 0x40)) + 0x1C) == 0) {
-                if (*(u16 *)((g_BattleCommandQueue - -(arg1 * 0x40)) + 0x20) == 0) {
+            if (((BattleQueueView *)g_BattleCommandQueue)->rows[arg1].costs[0] == 0) {
+                if (((BattleQueueView *)g_BattleCommandQueue)->rows[arg1].costs[2] == 0) {
                     g_BattleSpriteColumns->packageCount[0x11] += BattleDrawSpritePackage(8,
                                                 (s32)((g_BattleSpriteColumns->packageCount[0x11] * 0x50) +
                                                       (s32)g_BattleSpriteColumns->commandRowArea),
@@ -734,8 +798,8 @@ void BattleDrawCommandSlotRows(u8 arg0, u8 arg1) {
     case 3:
         if ((u16)BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].commandMask,
                                         g_BattleCommandStatusBytes[g_BattleWorkBlock[arg1].characterId][0x16 - j]) != 0) {
-            if (*(u16 *)((g_BattleCommandQueue - -(arg1 * 0x40)) + 0x1E) == 0) {
-                if (*(u16 *)((g_BattleCommandQueue - -(arg1 * 0x40)) + 0x20) == 0) {
+            if (((BattleQueueView *)g_BattleCommandQueue)->rows[arg1].costs[1] == 0) {
+                if (((BattleQueueView *)g_BattleCommandQueue)->rows[arg1].costs[2] == 0) {
                     g_BattleSpriteColumns->packageCount[0x11] += BattleDrawSpritePackage(9,
                                                 (s32)((g_BattleSpriteColumns->packageCount[0x11] * 0x50) +
                                                       (s32)g_BattleSpriteColumns->commandRowArea),
@@ -781,202 +845,9 @@ u8 BattleCheckActorCommandAvailable(s32 arg0, u8 arg1) {
     }
     return ok;
 }
-/* 87.15%, 784 bytes (= retail). Structure and instruction multiset are retail's:
-   same call set and order, 0x78 frame, the same ten saved registers, `count`
-   spilled to 0x48 and the incoming stack parameter arg4 kept in s6.
-   Two measured levers, both worth several points and both real source: the first
-   two parameters are `u8` (declaring arg0 s32 is 80.99%, arg3 s32 84.69% - retail
-   masks each once, in place, and reuses the masked value, which only happens when
-   the parameter itself is narrow).
-   The header rect must be its own `RECT rect;` beside `RECT rects[4]`: with a single
-   `RECT rects[5]` and rects[count + 1] indexing gcc CSEs the array base with the
-   LoadImage argument, hoists it above the first call, spills it and rematerialises
-   arg4 (796 bytes, 81.88%); splitting the declaration frees the register that keeps
-   arg4 in s6. `arg3` needs the (u8) spelling at its second use
-   (g_BattlePrimStartIndex + arg3 * 2) or gcc masks twice and s4/s5 swap.
-   Residual, all measured:
-   1. Two register pairs are swapped: retail has arg1 in s7 and the
-      g_BattleValueDigitSpriteIds base in fp, this build the other way round.
-   2. The digit loop. Retail reloads `count` from 0x48 and re-forms both bases every
-      iteration (`addiu a0,sp,0x20`, `addiu v0,sp,0x18`, `sll`, two `addu`, stores at
-      8/0xA/0xC/0xE off the rect base); this build keeps a bumped pointer in s0 and
-      stores at 0/2/4/6. That pointer costs the register retail keeps
-      `g_BattleValueDigitSpriteIds + 4` in, so the loop bound here is re-formed with
-      lui/addiu each iteration, and x lands in s1 instead of s0.
-   3. `g_BattleDigitImageBuffers[id]` comes out la + addu + lw where retail has the
-      lui $at / addu $at / lw %lo form (the array-extern and cast spellings were
-      measured dead in round 311; misc16_r2's BattleBuildCommandGridText reports the same form).
-   Permuter from this body: 1548 iterations base=3486 best=2661 (found u8 arg0),
-   1251 iterations base=2466 best=1991 (found u8 arg3).
-   ROUND 313, the residual is now ONE register choice, and it is a swap of which
-   loop invariant gcc hoists: retail keeps the loop BOUND in $s1 (`addiu s1,fp,4`
-   in the BattleParseNumberToDigits delay slot, `slt v0,fp,s1`) and re-forms the
-   rect base inside the loop (`addiu v0,sp,0x18` + `addu`), while this build keeps
-   a bumped rect pointer in $s0 (`addiu s0,s0,8`, stores at 0/2/4/6, the callee's
-   argument passed from it) and rematerialises the bound with lui/addiu every
-   iteration. Same three loop registers (ids base, x, one more), chosen differently.
-   Measured this round, all worse than the 784-byte body above: one `RECT rects[5]`
-   with `rects[0]` as the header and `rects[count + 1]` for the digits (796, 81.88 -
-   gcc keeps `&rects[0]` live across the four calls and spills it into the 0x48 slot,
-   which then promotes count into $s6 and makes the index `(count + 1) * 8`); the same
-   array with the four stores written as `*(s16 *)((u8 *)rects + count * 8 + k)` (800,
-   80.14); a `RECT *pRect = &rects[count]` local for the stores with `&rects[count]` at
-   the call (788, 84.40 - gcc still strength-reduces, and pRect costs the register s1);
-   `volatile s32 count` (852, 70.82 - the reloads come back but so does a 68-byte body).
-   cc1_probe on a self-contained replica of the loop shows the same hoisting on a
-   nearly empty function, so this is loop.c's move_movables preferring the 2-use base
-   over the 1-use bound, not a register limit: no source spelling found that makes it
-   hoist the bound instead.
-   ROUND 328: the real residual is that loop.c creates a strength-reduced BIV for
-   `rects[count]` (5 uses in the taken path) and that BIV's base takes the register
-   retail spends on `g_BattleValueDigitSpriteIds + 4`; retail has no BIV at all, it
-   re-forms `&rects[0]` and `&rect` from $sp every iteration (one `addiu` each) and
-   keeps only the ids pointer, x and the bound. Measured this round, all at retail's
-   784 bytes and all still IV-ing: a source pointer walk (add `u8 *pDigit` /
-   `u8 *pDigitEnd` locals and `for (pDigit = ids; pDigit < pDigitEnd; pDigit++)`)
-   makes gcc duplicate the exit test (`sltu`+`beqz` guard on top of the rotated loop)
-   and keep the element pointer, 79.19%; `volatile RECT rects[4]` keeps the IV too and
-   loses retail's store order, 85.47%; writing the four stores in retail's own order
-   (w, x, y, h instead of x, y, w, h) changes nothing, 87.15 - gcc reorders them to
-   x, 6, 0, 0xD in both spellings where retail emits 6, x, 0, 0xD. Presets screened:
-   gcc-2.7.2-cdk 79.01, -G0 87.15, gcc-2.6.0 91.87 (PRESET_260 reported; the unit
-   cannot switch - 2.6.0 drops BattleResetActorStatDisplay to 99.19,
-   BattleCheckCommandKeyStatusBit to 99.78 and BattleInitSlotRowsForActor to 99.44).
-   ROUND 400: un-parked and re-measured unchanged (87.15%, 784 bytes, 196 insns =
-   retail's). m2c_draft decodes the digit loop to the same shape this body has (an
-   ids pointer walked to g_BattleValueDigitSpriteIds + 4, the four stores sharing one
-   count*8 off the rect base), so there is no structural port left: the residual is
-   the BIV/mirror, not a body.
-   ROUND 426: un-parked and re-measured unchanged, 87.15% / 784 bytes / 196 insns
-   (retail 784 / 196), so byte and instruction counts are already exact. Read whole,
-   the diff is ONE shift: retail has s7 = arg1 and s8 = the g_BattleValueDigitSpriteIds
-   cursor with its bound (ids + 4) in s1; this body has s8 = arg1 and s7 = the cursor
-   with the bound rematerialised (lui/addiu) every iteration and s1 holding the loop's
-   exit test. Everything else that differs follows from that: this body keeps the
-   strength-reduced rects[count] base in s0 and bumps it by 8, retail has no BIV and
-   re-forms sp+24+count*8 each iteration, so the saved-register order is a symptom of
-   the BIV rather than a second bug. Nothing new was tried this round.
-   ROUND 597 (redo lane, re-measured 87.15 / 784 / 196 = retail's size first, three
-   new bodies, all worse):
-   - `RECT rects[5]` with the header at rects[0] and the digits at rects[count + 1] -
-     the spelling retail's own store base implies (its stores sit at 8/0xA/0xC/0xE off
-     sp+0x18+count*8, i.e. &rects[1]) - still 81.88 / 796 / 199: `&rects[0]` spills to
-     0x48 (retail's count slot) and count promotes into s6.
-   - goto-latch digit loop (`if (i < 4) { digit: ...; i++; if (i < 4) goto digit; }`,
-     no NOTE_INSN_LOOP_BEG): 84.04 / 772 / 193. It does give retail's $at form at both
-     g_BattleDigitImageBuffers sites and at the ids load, but with nothing hoisted count
-     loses its 0x48 home (frame 0x70 against retail's 0x78) and the cursor/bound go too.
-   - named byte offset (`s32 rectOfs = count * 8;` then `*(s16 *)((u8 *)rects +
-     rectOfs + k)` at the four stores and `(RECT *)((u8 *)rects + rectOfs)` at the
-     call, the round-575 straight-line lever): 80.17 / 800 / 200 - four separate
-     `addiu v0,sp,0x1E; addu v0,v0,a1` per iteration instead of one shared base, so the
-     lever does NOT transfer to a stack array indexed by a live giv. */
-// ROUND 637 redo lane: un-parked and re-measured 87.15% / 784 bytes / 196 insns (retail 784 / 196,
-//    so size and count are already exact); no new body. m2c_draft's decode is the same structure as this
-//    body (ids pointer walked to +4, the four stores sharing count*8 off the rect base), so there is no
-//    fresh port to try, and the two spellings the note above did not have - the digit loop as an explicit
-//    pDigit/pDigitEnd walk (79.19) and the single RECT rects[5] / rects[count+1] array (81.88) - are
-//    already measured dead here. The residual is still (1) the strength-reduced rects[count] base, which
-//    costs the register retail keeps the ids bound (fp+4) in, and (2) the s7/fp swap that follows from it.
-// ROUND 662 redo lane: re-measured the body below at 87.15% / 784 bytes / 196 insns (retail
-//    784 / 196 - size and instruction count already exact). Three more spellings measured, all worse,
-//    and one compiler screen; no new best.
-//    THE RESIDUAL, named: retail hoists the digit loop's BOUND (s1 = g_BattleValueDigitSpriteIds + 4,
-//    `addiu s1,s8,4` computed once before the loop, compared every iteration with `slt v0,s8,s1`) into
-//    a callee-saved register, and does NOT strength-reduce the rect store base - it re-forms
-//    `lw t0,count / sll v1,t0,3 / addiu v0,sp,24 / addu v1,v1,v0` each iteration. This body is the
-//    mirror image: the rect base IS strength-reduced (s0 += 8) and the bound is REMATERIALISED per
-//    iteration (`lui t0,%hi / addiu t0,t0,4`). Both compile to exactly 9 callee-saved registers, so the
-//    allocator is choosing which of the two gets the 9th: retail gives it to the bound, this body to the
-//    rect base. Every spelling that removes the rect BIV makes gcc spend the freed register on
-//    something else instead (count promoted out of its 0x48 home, the g_BattleDigitImageBuffers base
-//    hoisted into s4) and drops the score by 6-8 points. The s7/fp swap (retail arg1=s7, ids cursor=fp;
-//    here arg1=s8/fp, ids cursor=s7) is downstream of that: the pre-loop code is instruction-identical
-//    modulo those two names.
-//    Measured dead this round (each was a full un-park + diff):
-//    - explicit pDigit/pDigitEnd pointer walk, rects[count] stores: 79.19% / 784 / 196, frame 112 vs
-//      retail 120. Reproduces round 597's number exactly and shows WHY it cannot work: a source-level
-//      pointer loop makes gcc emit `sltu` (unsigned pointer compare) where retail has the SIGNED
-//      `slt` of an int index, it promotes count into a register (retail keeps it at 0x48) and hoists
-//      the digit-buffer base into s4 (retail reaches it through $at). Retail s8 is gcc's OWN BIV for
-//      `g_BattleValueDigitSpriteIds[i]`, so retail's source is the indexed loop, not a pointer walk.
-//    - back to the indexed loop, the `rects[5]`/`rects[count + 1]` array: 81.88 (round 597, re-read,
-//      not retried), `s32 rectOfs = count * 8` byte offset: 80.17 (round 597, not retried).
-//    PRESET SCREEN, do not repeat: this function scores 91.87% under gcc-2.6.0-psx (vs 87.15 here), so
-//    the shape is an optimizer difference (2.6.0 does not strength-reduce the conditionally-incremented
-//    index). The unit CANNOT switch: under 2.6.0 the matched neighbours drop (BattleResetActorStatDisplay
-//    99.19, BattleClearCommandSlots 99.33) and under 2.7.2-cdk BattleResetActorStatDisplay drops to
-//    71.76. Report PRESET_260 only; no unit change is justified by a 91.87 non-match.
-// ROUND 671 lane: re-measured the body below at 87.15% / 784 bytes / 196 insns (retail 784 / 196 - size
-//    and instruction count exact). Three more spellings measured, all worse; no new best. What they prove:
-//    - the SINGLE-ARRAY spelling (RECT rects[BATTLE_VALUE_DIGIT_COUNT + 1], header at rects[0] passed to
-//      LoadImage by ARRAY DECAY, digits at rects[count + 1]) re-confirms round 597's 81.88% / 796 / 199:
-//      cc1 CSEs the array address across the LoadImage call and the loop and SPILLS it to 0x48 (retail's
-//      count slot), then promotes count into s6. The same number comes out with "&rects[0]" as the argument,
-//      so the spill is not the argument's spelling. Note the frame cannot settle this shape either way:
-//      rect at 0x18 + rects[4] at 0x20 and one rects[5] at 0x18 both end at 0x40 (the arg2 spill).
-//    - NEW, and the closest of the three: with the same 5-rect array but the digit rect taken as a POINTER
-//      LOCAL inside the if (RECT *pRect = &rects[count + 1]; pRect->x = x; ...) the store base comes out
-//      "addiu a0,sp,24" + "addu a0,a0,s1" - retail's sp+0x18 ANCHOR at last - with the four stores at disp
-//      0/2/4/6 instead of retail's 8/0xA/0xC/0xE. 86.68% / 788 bytes / 197 insns. The giv is (count + 1) * 8
-//      ("li s1,0x8" in the preheader, "addiu s1,s1,8" in the if), i.e. the +1 lands in the ACCUMULATOR
-//      instead of the displacement, and the loop BOUND is still rematerialised every iteration. So all three
-//      spellings of the rect access (subscript, named byte offset, pointer local) get the
-//      conditional-increment BIV and the free callee-saved register goes to it, never to the bound - that
-//      is the tie, now measured from three different constructs rather than assumed.
-//    - a named loop-bound local (s32 digitCount = BATTLE_VALUE_DIGIT_COUNT; for (i = 0; i < digitCount; i++))
-//      is BYTE-IDENTICAL to the literal (784 / 196 / 87.15): cc1 folds it, so the bound cannot be made a
-//      non-constant value from the source.
-//    Nothing else new: the s7/fp mirror and the "lui at / addu at,at,v0 / lw a1,lo(at)" form at
-//    g_BattleDigitImageBuffers are downstream of the missing bound register (with the rect BIV in a
-//    callee-saved register there is no spare register at the id load). Do not re-brief without a mechanism
-//    for making cc1 skip the rect biv; the preset screen is dead already (gcc-2.6.0 91.87 and the unit
-//    cannot switch).
-// ROUND 683 lane: 87.15 -> 91.41% / 784 bytes / 196 insns (= retail's exact .size; the old body was
-//    also 784/196, so the size was never the problem). THE RECT BIV IS GONE.
-//    What closed it: the digit scan written as a GOTO back edge (no NOTE_INSN_LOOP_BEG, so loop.c
-//    never strength-reduces rects[count] into a callee-saved accumulator) plus the ids walk and its
-//    bound as SOURCE pointer locals (pDigit/pDigitEnd), which buys back everything loop.c provided -
-//    `addiu s1,s8,4` in the preheader and the walked cursor s8 both come out exactly; the one thing
-//    it cannot buy is retail's signed `slt v0,s8,s1` (a source pointer compare is `sltu`).
-//    The loop now reproduces retail exactly at: the per-iteration `$at` form at
-//    g_BattleDigitImageBuffers, count reloaded from 0x48 every iteration, `addiu t0,t0,1` with
-//    `sw t0,72(sp)` in the jal delay slot, and - with the digit rects declared as members of the
-//    BattleValueDigitRects struct below (header RECT at 0x0, digits at 0x8, frame still 0x78) -
-//    retail's STORE addressing: anchor `addiu a1,sp,24` (= &header) + giv count*8, four stores at
-//    disp 8/0xA/0xC/0xE.
-//    Residual (26 differing lines), named:
-//    1. gcc folds the digit rect's +8 into the CALL's base (`addiu a0,a0,8; addu a0,a1,a0`) where
-//       retail folds it into the ARRAY base (`addiu a0,sp,32` in the beq delay slot, then
-//       `addu a0,a0,v1`).
-//    2. `sltu` where retail has `slt` - retail's loop IS loop.c-derived, so a goto spelling cannot
-//       produce it.
-//    3. the pre-loop block's scheduling (`andi s1,s1,0xff` / `lw t0,64(sp)` / `lui s0` order, and
-//       retail's `lw v1,0(s0)` last).
-//    The OTHER spelling measured this round: the same goto loop with the old declarations
-//    (`RECT rect; RECT rects[4]`) gets residual 1 RIGHT (`addiu a0,sp,32` in the delay slot, matching)
-//    but then gcc collapses both anchors onto sp+0x20, the store disp becomes 0..6 and the body is
-//    one instruction SHORT: 93.52% / 780 / 195. So both halves of retail's two-base split are
-//    reachable, just not in one compile - retail's source had two bases 8 apart.
-//    Dead, do not retry: the rects[5] / rects[count+1] single array with this goto loop
-//    (91.36% / 788 / 197 - the +1 goes into the GIV as (count+1)*8, two instructions over), and
-//    `rects.digits + count` as the call argument (byte-identical to the subscript).
-// The rects func_80086C88 hands to LoadImage and BattleLoadImageAndSync for the value
-// digits: the sprite header it copies at 0x0 and one rect per blitted digit at 0x8.
-typedef struct {
-    /* 0x0 */ RECT header;
-    /* 0x8 */ RECT digits[BATTLE_VALUE_DIGIT_COUNT];
-} BattleValueDigitRects; // Size: 0x28
-
-// PARKED 97.41%, 784 bytes / 196 insns (retail 784 / 196), no probe. Only the digit rect block
-// differs: retail keeps two anchors (stores at sp+0x18 + count*8 + 8, BattleLoadImageAndSync
-// argument at sp+0x20 + count*8). Lead: a single do/while (0) around four rects.digits[count]
-// member stores in place of setRECT gives 98.46. A for loop instead of the goto loop scores 81-88.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086C88);
-#else
 s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
-    BattleValueDigitRects rects;
+    RECT rect;
+    RECT digitRects[BATTLE_VALUE_DIGIT_COUNT];
     s32 count;
     s32 q;
     s32 r;
@@ -990,8 +861,8 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     s32 y2;
     u32 y2Masked;
     u16 xArg2;
-    u8 *pDigit;
-    u8 *pDigitEnd;
+    s32 i;
+    u_long **ppImage;
 
     count = 0;
     q = arg1 / 2;
@@ -1003,11 +874,11 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
         (u8 *)GetStringEntryFromBank1C(g_BattleSlotTextIndex[(u8)arg0 * 0x170],
                                        g_BattleCommandStatusMasks[(u8)arg3]),
         *arg4, 0x1B, r);
-    rects.header.x = q * 0x1E + 0x3C0;
-    rects.header.y = 0x1A;
-    rects.header.w = 0x1E;
-    rects.header.h = 0xD;
-    LoadImage(&rects.header, *arg4);
+    rect.x = q * 0x1E + 0x3C0;
+    rect.y = 0x1A;
+    rect.w = 0x1E;
+    rect.h = 0xD;
+    LoadImage(&rect, *arg4);
     y = quad + (arg2 + 1) * 0x10;
     y = y + 0x86;
     yMasked = y & 0xFFFE;
@@ -1018,17 +889,14 @@ s32 func_80086C88(u8 arg0, s32 arg1, s32 arg2, u8 arg3, u_long **arg4) {
     func_80076D58((u8 *)(s32)(ofs + (0x5C80 + (s32)g_BattleSpriteColumnWork)), 0, 3);
     BattleParseNumberToDigits(*(u16 *)((u8 *)g_BattlePrimStartIndex + (u8)arg3 * 2 + 0x60D8));
     x = arg1 * 8 + 0x3DE;
-    pDigit = g_BattleValueDigitSpriteIds;
-    pDigitEnd = g_BattleValueDigitSpriteIds + BATTLE_VALUE_DIGIT_COUNT;
-digit:
-    if (*pDigit != BATTLE_VALUE_DIGIT_NONE) {
-        setRECT(&rects.digits[count], x, 0, 6, 0xD);
-        x += 2;
-        BattleLoadImageAndSync(&rects.header + count + 1, g_BattleDigitImageBuffers[*pDigit]);
-        count++;
+    for (i = 0; i < BATTLE_VALUE_DIGIT_COUNT; i++) {
+        if (g_BattleValueDigitSpriteIds[i] != BATTLE_VALUE_DIGIT_NONE) {
+            setRECT(&digitRects[count], x + count * 2, 0, 6, 0xD);
+            ppImage = &g_BattleDigitImageBuffers[g_BattleValueDigitSpriteIds[i]];
+            BattleLoadImageAndSync(&digitRects[count], *ppImage);
+            count++;
+        }
     }
-    pDigit++;
-    if ((s32)pDigit < (s32)pDigitEnd) goto digit;
     y2 = arg1 * 4 + (arg2 + 1) * 0x10;
     y2 = y2 + 0xEA;
     y2Masked = y2 & 0xFFFE;
@@ -1041,41 +909,7 @@ digit:
     arg1++;
     return arg1;
 }
-#endif
 
-// g_BattleCommandQueue as func_80086F98 reads it: a 0x40-byte row per slot, then the pick state.
-typedef struct {
-    u8 unk0[0x1C];
-    u16 costs[3];
-    u8 unk22[0x1A];
-    u8 target;
-    u8 unk3D[3];
-} BattleQueueRow; // Size: 0x40
-
-typedef struct {
-    BattleQueueRow rows[11];
-    u8 unk2C0[0xC];
-    u8 keys[10];
-    u8 numKeys;
-    u8 unk2D7[3];
-    u8 numRecords; // rows of g_BattleCommandRecords filled so far
-    u8 unk2DB;
-    u8 step;
-    u8 unk2DD[7];
-    u8 isRepeat;
-    u8 unk2E5[2];
-    u8 unk2E7;
-} BattleQueueView;
-
-// PARKED 99.40%, 2128 bytes / 532 insns (retail 2120 / 530), no probe (the queue is a typed view,
-// which replaces the '- -' offsets). Two empty delay slots retail fills: 'i = 0' under the 'beqz'
-// on isRepeat (ours sinks it to the loop entry test), and 'result = 1' under the merged 'jal
-// func_80086C88' (ours schedules it at the head of the arm). Ruled out: i = 0 as its own statement
-// before the column resets, before the isRepeat test or before the text-buffer loop; result = 1
-// after the calls.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80086F98);
-#else
 s32 func_80086F98(u8 arg0, u8 arg1) {
     s32 i;
     u8 maskIdx;
@@ -1132,16 +966,16 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
             g_BattleSpriteColumnWork[0x5D81] += v;
         }
         if (g_BattleCommandCharIndex[0] == 4) {
-            idx = arg0 + 0xC;
-            if ((arg0 & 0xFF) == BATTLE_COMMAND_NONE) {
+            if (arg0 == BATTLE_COMMAND_NONE) {
                 idx = 0xC;
+            } else {
+                idx = arg0 + 0xC;
             }
         }
         maskIdx = idx;
         if ((u16)BattleMaskHasStatusBit(g_GameState.conditionRows[g_BattleActorCharIds[arg1]].gearCommandMask,
                                         g_BattleCommandStatusMasks[maskIdx]) != 0) {
             if (((BattleQueueView *)g_BattleCommandQueue)->isRepeat == 0) {
-                result = 1;
                 if (((BattleQueueView *)g_BattleCommandQueue)->rows[arg1].costs[0] == 0) {
                     v = BattleDrawSpritePackage(8,
                                                 (s32)((g_BattleSpriteColumnWork[0x5D81] * 0x50) +
@@ -1152,10 +986,10 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
                                         &g_BattleSlotTextBuffers[row / 2]);
                 }
             } else {
-                result = 1;
                 row = func_80086C88(arg1, row, i - 1, maskIdx,
                                     &g_BattleSlotTextBuffers[row / 2]);
             }
+            result = 1;
         }
         if (((BattleQueueView *)g_BattleCommandQueue)->isRepeat != 0 && result != 0) {
             result = 0;
@@ -1220,119 +1054,34 @@ s32 func_80086F98(u8 arg0, u8 arg1) {
     }
     return result;
 }
-#endif
 
-// One point of the movement path in D_800C48EC.
-typedef struct {
-    /* 0x0 */ u16 x;
-    /* 0x2 */ u16 z;
-    /* 0x4 */ u8 isLast;
-    /* 0x5 */ u8 pad5;
-} BattlePathPoint; // Size: 0x6
-
-// One of the 0x1C-byte per-slot records at g_BattleSlotRecords.
-typedef struct {
-    /* 0x00 */ u8 tag;
-    /* 0x01 */ u8 spot;
-    /* 0x02 */ u8 unk2[8];
-    /* 0x0A */ u16 x;
-    /* 0x0C */ u16 z;
-    /* 0x0E */ u8 unkE[0xE];
-} BattleSlotPlace; // Size: 0x1C
-
-typedef struct {
-    /* 0x00 */ u16 x;
-    /* 0x02 */ u16 z;
-    /* 0x04 */ u8 unk4[0x1C];
-} BattleSpot; // Size: 0x20
-
-// Where a tag's slot stands, on the party side and on the enemy side.
-typedef struct {
-    /* 0x0 */ u16 x;
-    /* 0x2 */ u16 z;
-    /* 0x4 */ u16 enemyX;
-    /* 0x6 */ u16 enemyZ;
-} BattleSlotHome; // Size: 0x8
-
-// g_BattleCharSlotUsage, one record per (tag + side offset).
-typedef struct {
-    /* 0x0 */ u8 users;
-    /* 0x1 */ u8 spots; // mask of taken spots
-    /* 0x2 */ u8 unk2[2];
-} BattleCharSlot; // Size: 0x4
-
-extern BattleCharSlot g_BattleCharSlots[] __asm__("g_BattleCharSlotUsage");
-
-typedef struct {
-    /* 0x000 */ BattleSpot spots[8];
-    /* 0x100 */ BattleSlotHome home[8]; // indexed by tag
-    /* 0x140 */ u8 paths[8][8][8]; // [from tag][to tag][step], 0xFF ends a path
-} BattleSlotLayout;
-
-extern BattlePathPoint D_800C48EC[];
-extern BattleSlotPlace g_BattleSlotPlaces[] __asm__("g_BattleSlotRecords");
-
-static inline u8 *BattleSlotPath(u8 a, u8 b) {
-    return g_BattleSlotParamTable + a * 0x40 + b * 8 + 0x140;
-}
-
-// PARKED 89.99%, 448 bytes / 112 insns (retail 456 / 114), no volatile. Typed per-slot records and
-// path points give retail's reloads of the two tags. Missing: retail loads the path byte twice
-// ('lbu v1,0(a0)' for the 0xFF test, 'lbu v0,0(a0); nop' for '& 7'), cc1 reuses the first load.
-// Ruled out: 3D array member, pointer sum spellings, bitfield step, do/while(0) around the three
-// stores.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800877E0);
-#else
-s32 func_800877E0(s32 arg0, s32 arg1) {
-    BattleSlotLayout *pLayout;
+// Fills the movement path with the points a slot passes through on its way to another slot's area.
+// Returns 1 for character 4.
+s32 func_800877E0(u8 from, u8 to) {
     s32 i;
-    u8 from;
-    u8 to;
-    u8 *pStep;
     s32 res;
 
     res = 0;
     for (i = 0; i < 9; i++) {
-        D_800C48EC[i].x = 0xFFFF;
-        D_800C48EC[i].z = 0xFFFF;
+        g_BattleState.path[i].x = 0xFFFF;
+        g_BattleState.path[i].z = 0xFFFF;
     }
-    from = arg0;
-    to = arg1;
-    D_800C48EC[0].x = g_BattleSlotPlaces[from].x;
-    D_800C48EC[0].z = g_BattleSlotPlaces[from].z;
-    D_800C48EC[0].isLast = 0;
+    g_BattleState.path[0].x = g_BattleState.places[from].x;
+    g_BattleState.path[0].z = g_BattleState.places[from].z;
+    g_BattleState.path[0].isLast = 0;
     for (i = 1; i < 8; i++) {
-        pLayout = (BattleSlotLayout *)g_BattleSlotParamTable;
-        pStep = &BattleSlotPath(g_BattleSlotPlaces[from].tag, g_BattleSlotPlaces[to].tag)[i];
-        if (*pStep == 0xFF) {
+        if (g_BattleSlotLayout->paths[g_BattleState.places[from].tag].steps[g_BattleState.places[to].tag][i] == 0xFF) {
             break;
         }
-        D_800C48EC[i].x = pLayout->spots[*pStep & 7].x;
-        D_800C48EC[i].z = pLayout->spots[BattleSlotPath(g_BattleSlotPlaces[from].tag, g_BattleSlotPlaces[to].tag)[i] & 7].z;
-        D_800C48EC[i].isLast = BattleSlotPath(g_BattleSlotPlaces[from].tag, g_BattleSlotPlaces[to].tag)[i] & 0x80;
+        g_BattleState.path[i].x = g_BattleSlotLayout->spots[g_BattleSlotLayout->paths[g_BattleState.places[from].tag].steps[g_BattleState.places[to].tag][i] & 7].center.x;
+        g_BattleState.path[i].z = g_BattleSlotLayout->spots[g_BattleSlotLayout->paths[g_BattleState.places[from].tag].steps[g_BattleState.places[to].tag][i] & 7].center.z;
+        g_BattleState.path[i].isLast = g_BattleSlotLayout->paths[g_BattleState.places[from].tag].steps[g_BattleState.places[to].tag][i] & 0x80;
     }
     if (g_BattleActorCharIds[from] == 4) {
         res = 1;
     }
     return res;
 }
-#endif
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void BattleInitSlotRowsForActor(s32 arg0, s32 arg1) {
     s32 i;
@@ -1358,38 +1107,34 @@ void BattleSetupActorSlotDisplay(u8 arg0) {
     g_BattleSlotDisplayInitialized = 0;
 }
 // One step of the actor's command pick: advances the queue's step and records the action.
-// The two volatile reads are probes: retail reloads the step byte for the >= 8 arm and reads
-// numRecords twice, where cc1 reuses one load (251 insns match, 36 lines differ without them).
 s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1) {
     u8 slot;
     u8 count;
     s32 commandNo;
     s32 stepNo;
     u16 step; // u16, not s32: keeps the step byte in $a1 and masks it in place
-    u8 rawStep;
     s32 done;
 
     done = 0;
     if (g_BattleSlotDisplayInitialized == 0) {
-        if (g_BattleSlotFlags[(u8)arg0 * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
-            if (g_BattleActorCharIds[(u8)arg0] != 4) {
-                            func_80087EDC((u8)arg0, ((BattleQueueView *)g_BattleCommandQueue)->rows[(u8)arg0].target);
+        if (g_BattleSlotFlags[arg0 * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
+            if (g_BattleActorCharIds[arg0] != 4) {
+                func_80087EDC(arg0, ((BattleQueueView *)g_BattleCommandQueue)->rows[arg0].target);
             }
         } else {
-            func_800881B8((u8)arg0, ((BattleQueueView *)g_BattleCommandQueue)->rows[(u8)arg0].target);
+            func_800881B8(arg0, ((BattleQueueView *)g_BattleCommandQueue)->rows[arg0].target);
         }
         g_BattleSlotDisplayInitialized = 1;
     }
     BattleClearSlotCurveEntry();
-    if (g_BattleSlotFlags[(u8)arg0 * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
+    if (g_BattleSlotFlags[arg0 * BATTLE_SLOT_FLAGS_STRIDE] == 0) {
         if (((BattleQueueView *)g_BattleCommandQueue)->step < BATTLE_COMMAND_STEP_MAX) {
-            commandNo = arg1 & 0xFF;
+            commandNo = arg1;
             ((BattleQueueView *)g_BattleCommandQueue)->step = g_BattleCommandStepTable[((BattleQueueView *)g_BattleCommandQueue)->step][commandNo];
         } else {
-            rawStep = *(volatile u8 *)&((BattleQueueView *)g_BattleCommandQueue)->step;
-            step = rawStep - BATTLE_COMMAND_STEP_MAX;
+            step = ((BattleQueueView *)g_BattleCommandQueue)->step - BATTLE_COMMAND_STEP_MAX;
             if ((u16)BattleMaskHasStatusBit(
-                           *(u16 *)((u8 *)&g_GameState + 0x16C0 + g_BattleActorCharIds[(u8)arg0] * 0x20),
+                           *(u16 *)((u8 *)&g_GameState + 0x16C0 + g_BattleActorCharIds[arg0] * 0x20),
                            step) != 0) {
                 done = 1;
             } else {
@@ -1399,7 +1144,7 @@ s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1) {
     } else {
         ((BattleQueueView *)g_BattleCommandQueue)->step = ((BattleQueueView *)g_BattleCommandQueue)->step + 1;
     }
-    slot = (u8)arg0;
+    slot = arg0;
     if (D_800CCD1C[((BattleQueueView *)g_BattleCommandQueue)->rows[slot].target].flags & BATTLE_COMMAND_ROW_FLAG_QUEUED) {
         g_BattleCommandCodes[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = arg0;
         g_BattleCommandSlotIds[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = BATTLE_COMMAND_ID_SLOT;
@@ -1409,7 +1154,7 @@ s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1) {
     }
     BattleBeginActorAction(slot, (u16)BattleSlotBitMask(((BattleQueueView *)g_BattleCommandQueue)->rows[slot].target),
                            ((BattleQueueView *)g_BattleCommandQueue)->step - 1);
-    count = *(volatile u8 *)&((BattleQueueView *)g_BattleCommandQueue)->numRecords;
+    count = ((BattleQueueView *)g_BattleCommandQueue)->numRecords;
     g_BattleCommandCodes[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = arg0;
     g_BattleCommandRecords[((BattleQueueView *)g_BattleCommandQueue)->numRecords].slotMask = g_BattleActionSlotMask;
     g_BattleCommandSlotIds[((BattleQueueView *)g_BattleCommandQueue)->numRecords * sizeof(BattleCommandRecord)] = *(u8 *)&g_BattleActionParam;
@@ -1424,107 +1169,71 @@ s32 BattleAdvanceCommandStep(u8 arg0, u8 arg1) {
     BattleApplySlotCurveAndStep(count);
     return done;
 }
-// Byte offset of one character-slot record. The inlined copy keeps each site's
-// offset in its own RTL tree so the two never share a callee-saved register.
-static inline s32 SlotRecordOffset(s32 slot) {
-    return (u8)slot * BATTLE_ACTOR_SLOT_STRIDE;
-}
-
-// PARKED 98.88%, 732 bytes / 183 insns (retail 732 / 183), no probe. Two residuals: retail keeps
-// the record offset in s1 and i in s2 (ours swapped), and the sel ladder is 'beqz v0,L; move
-// a0,zero; move a0,v1' (ours bnez). Lead: a do/while (0) around the two position stores of the
-// party arm gives s1/s2 (99.62), so the offset needs more references / a deeper loop; maybe a store
-// macro. Typed struct fields lose retail's reload of spot before the tag store (cse sees constant
-// offsets as disjoint): the original indexes separate arrays.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_80087EDC);
-#else
-static inline u8 SlotPageOffset(u8 target, u8 page) {
-    if (target < 3) {
-        return page;
-    }
-    return 0;
-}
-void func_80087EDC(u8 arg0, u8 arg1) {
-    s32 ofs;
+// Moves a slot into the target slot's area, onto the first of its four spots that is free. The +8 half of
+// g_BattleCharSlots is only used for an enemy in a party slot's area.
+void func_80087EDC(u8 slot, u8 target) {
     u8 sel;
+    u8 side;
     s32 i;
-    u8 rec;
 
-    if (g_BattleSlotRecords[SlotRecordOffset(arg0)] == g_BattleSlotRecords[SlotRecordOffset(arg1)]) {
+    if (g_BattleState.places[slot].tag == g_BattleState.places[target].tag) {
         return;
     }
-    sel = SlotPageOffset(arg1, (arg0 >= 3) * 8);
-    ofs = arg1 * 0x1C;
-    if (g_BattleCharSlotUsage[(g_BattleSlotRecords[ofs] + sel) << 2] >= 4) {
-        return;
-    }
-    BattleReleaseCharSlot(arg0);
-    g_BattleCharSlotUsage[(g_BattleSlotRecords[ofs] + sel) << 2]++;
-    for (i = 0; i < 4; i++) {
-        if ((u16)BattleMaskHasSlotBit(D_800D301D[(g_BattleSlotRecords[ofs] + sel) << 2], i) == 0) {
-            break;
-        }
-    }
-    rec = g_BattleSlotRecords[ofs];
-    ofs = arg0 * 0x1C;
-    D_800C3EB5[ofs] = i;
-    g_BattleSlotRecords[ofs] = rec;
-    D_800D301D[(g_BattleSlotRecords[ofs] + sel) << 2] |= BattleSlotBitMask(D_800C3EB5[ofs]);
-    if (arg0 < 3) {
-        *(u16 *)(g_BattleSlotPositions + ofs) = *(u16 *)(g_BattleSlotParamTable + (g_BattleSlotRecords[ofs] * 0x20 + D_800C3EB5[ofs] * 4) + 4);
-        *(u16 *)(D_800C3EC0 + ofs) = *(u16 *)(g_BattleSlotParamTable + (g_BattleSlotRecords[ofs] * 0x20 + D_800C3EB5[ofs] * 4) + 6);
-    } else {
-        *(u16 *)(g_BattleSlotPositions + ofs) = *(u16 *)(g_BattleSlotParamTable + (g_BattleSlotRecords[ofs] * 0x20 + D_800C3EB5[ofs] * 4) + 0x10);
-        *(u16 *)(D_800C3EC0 + ofs) = *(u16 *)(g_BattleSlotParamTable + (g_BattleSlotRecords[ofs] * 0x20 + D_800C3EB5[ofs] * 4) + 0x12);
-    }
-}
-#endif
-
-// PARKED 88.8%, 500 bytes / 125 insns (retail 500 / 125), no probe. Typed slot, character-slot and
-// layout views give retail's size. Residual: retail stores 'users' before it reloads the tag for
-// 'spots' (ours hoists the reload above the store), and the ladder's second test is in v1 (ours
-// v0). A do/while (0) between the two stores fixes the order.
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/battle/nonmatchings/main/misc13", func_800881B8);
-#else
-void func_800881B8(s32 arg0, s32 arg1) {
-    u8 sel;
-    u8 slot;
-    u8 other;
-    u8 to;
-
-    slot = arg0;
-    other = arg1;
-    if (g_BattleSlotPlaces[slot].tag == g_BattleSlotPlaces[other].tag) {
-        return;
-    }
-    if (other < 3) {
-        sel = 0x18;
-        if (slot < 3) {
-            sel = 0x10;
-        }
-    } else {
-        sel = 0x10;
-    }
-    if (g_BattleCharSlots[g_BattleSlotPlaces[other].tag + sel].users != 0) {
+    side = (slot >= BATTLE_CHAR_SLOT_COUNT) * 8;
+    sel = (target < BATTLE_CHAR_SLOT_COUNT) * side;
+    if (g_BattleCharSlots[g_BattleState.places[target].tag + sel].users >= 4) {
         return;
     }
     BattleReleaseCharSlot(slot);
-    g_BattleSlotPlaces[slot].tag = g_BattleSlotPlaces[other].tag;
-    g_BattleSlotPlaces[slot].spot = 0;
-    g_BattleCharSlots[g_BattleSlotPlaces[slot].tag + sel].users = 1;
-    g_BattleCharSlots[g_BattleSlotPlaces[slot].tag + sel].spots = 1;
-    if (slot < 3) {
-        g_BattleSlotPlaces[slot].x = ((BattleSlotLayout *)g_BattleSlotParamTable)->home[g_BattleSlotPlaces[slot].tag].x;
-        g_BattleSlotPlaces[slot].z = ((BattleSlotLayout *)g_BattleSlotParamTable)->home[g_BattleSlotPlaces[slot].tag].z;
+    g_BattleCharSlots[g_BattleState.places[target].tag + sel].users++;
+    for (i = 0; i < 4; i++) {
+        if ((u16)BattleMaskHasSlotBit(g_BattleCharSlots[g_BattleState.places[target].tag + sel].spots, i) == 0) {
+            break;
+        }
+    }
+    g_BattleState.places[slot].tag = g_BattleState.places[target].tag;
+    g_BattleState.places[slot].spot = i;
+    g_BattleCharSlots[g_BattleState.places[slot].tag + sel].spots |= BattleSlotBitMask(g_BattleState.places[slot].spot);
+    if (slot < BATTLE_CHAR_SLOT_COUNT) {
+        g_BattleState.places[slot].x = g_BattleSlotLayout->spots[g_BattleState.places[slot].tag].party[g_BattleState.places[slot].spot].x;
+        g_BattleState.places[slot].z = g_BattleSlotLayout->spots[g_BattleState.places[slot].tag].party[g_BattleState.places[slot].spot].z;
     } else {
-        g_BattleSlotPlaces[slot].x = ((BattleSlotLayout *)g_BattleSlotParamTable)->home[g_BattleSlotPlaces[slot].tag].enemyX;
-        g_BattleSlotPlaces[slot].z = ((BattleSlotLayout *)g_BattleSlotParamTable)->home[g_BattleSlotPlaces[slot].tag].enemyZ;
+        g_BattleState.places[slot].x = g_BattleSlotLayout->spots[g_BattleState.places[slot].tag].enemy[g_BattleState.places[slot].spot].x;
+        g_BattleState.places[slot].z = g_BattleSlotLayout->spots[g_BattleState.places[slot].tag].enemy[g_BattleState.places[slot].spot].z;
     }
 }
-#endif
 
+// The same move for a slot that needs a whole area (BattleAdvanceCommandStep calls it for the slots
+// whose g_BattleSlotFlags byte is set): only into an area nobody of its kind is in.
+void func_800881B8(u8 slot, u8 target) {
+    u8 sel;
+    s32 isParty;
+
+    if (g_BattleState.places[slot].tag == g_BattleState.places[target].tag) {
+        return;
+    }
+    isParty = slot < BATTLE_CHAR_SLOT_COUNT;
+    if (target < BATTLE_CHAR_SLOT_COUNT) {
+        sel = isParty ? 0x10 : 0x18;
+    } else {
+        sel = 0x10;
+    }
+    if (g_BattleCharSlots[g_BattleState.places[target].tag + sel].users != 0) {
+        return;
+    }
+    BattleReleaseCharSlot(slot);
+    g_BattleState.places[slot].tag = g_BattleState.places[target].tag;
+    g_BattleState.places[slot].spot = 0;
+    g_BattleCharSlots[g_BattleState.places[slot].tag + sel].users = 1;
+    g_BattleCharSlots[g_BattleState.places[slot].tag + sel].spots = 1;
+    if (slot < BATTLE_CHAR_SLOT_COUNT) {
+        g_BattleState.places[slot].x = g_BattleSlotLayout->home[g_BattleState.places[slot].tag].x;
+        g_BattleState.places[slot].z = g_BattleSlotLayout->home[g_BattleState.places[slot].tag].z;
+    } else {
+        g_BattleState.places[slot].x = g_BattleSlotLayout->home[g_BattleState.places[slot].tag].enemyX;
+        g_BattleState.places[slot].z = g_BattleSlotLayout->home[g_BattleState.places[slot].tag].enemyZ;
+    }
+}
 
 void BattleReleaseCharSlot(u8 arg0) {
     u8 sel;
@@ -1566,8 +1275,8 @@ void BattleAllocCharSlot(u8 arg0) {
     g_BattleSlotPlaces[arg0].spot = 0;
     g_BattleCharSlots[g_BattleSlotPlaces[arg0].tag + 0x10].spots = 1;
     g_BattleCharSlots[g_BattleSlotPlaces[arg0].tag + 0x10].users = 1;
-    g_BattleSlotPlaces[arg0].x = ((BattleSlotLayout *)g_BattleSlotParamTable)->home[g_BattleSlotPlaces[arg0].tag].x;
-    g_BattleSlotPlaces[arg0].z = ((BattleSlotLayout *)g_BattleSlotParamTable)->home[g_BattleSlotPlaces[arg0].tag].z;
+    g_BattleSlotPlaces[arg0].x = g_BattleSlotLayout->home[g_BattleSlotPlaces[arg0].tag].x;
+    g_BattleSlotPlaces[arg0].z = g_BattleSlotLayout->home[g_BattleSlotPlaces[arg0].tag].z;
 }
 
 
