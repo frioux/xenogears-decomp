@@ -92,11 +92,11 @@ u_short MemberChangeMenuIsCharacterFlagSet(u_short value, u_char maskIndex) {
 
 void MemberChangeMenuUnk32CManager(u_char isInitialization) {
     if (isInitialization) {
-        g_Menu->menuUnk2 = HeapAlloc(sizeof(MenuUnk2), 0);
-        bzero(g_Menu->menuUnk2, sizeof(MenuUnk2));
+        g_Menu->pCardData = HeapAlloc(sizeof(MenuCardData), 0);
+        bzero(g_Menu->pCardData, sizeof(MenuCardData));
         return;
     }
-    HeapFree(g_Menu->menuUnk2);
+    HeapFree(g_Menu->pCardData);
 }
 
 // Initialize or free the manager which handles the menu logic
@@ -120,8 +120,8 @@ void MemberChangeMenuSetSelectionMenu(u_char bIsInitialization) {
 
 void MemberChangeMenuUnk354Manager(u_char isInitialization) {
     if (isInitialization) {
-        g_Menu->pSubmenuPrims = HeapAlloc(sizeof(MenuUnk5), 0);
-        bzero(g_Menu->pSubmenuPrims, sizeof(MenuUnk5));
+        g_Menu->pSubmenuPrims = HeapAlloc(sizeof(MenuSubMenuPrims), 0);
+        bzero(g_Menu->pSubmenuPrims, sizeof(MenuSubMenuPrims));
         return;
     }
     HeapFree(g_Menu->pSubmenuPrims);
@@ -138,8 +138,8 @@ void MemberChangeMenuDressingRoomManager(u_char isInitialization) {
 
 void MemberChangeMenuUnk348Manager(u_char isInitialization) {
     if (isInitialization) {
-        g_Menu->pCursorPrims = HeapAlloc(sizeof(MenuUnk1), 0);
-        bzero(g_Menu->pCursorPrims, sizeof(MenuUnk1));
+        g_Menu->pCursorPrims = HeapAlloc(sizeof(MenuSelectionCursorPrims), 0);
+        bzero(g_Menu->pCursorPrims, sizeof(MenuSelectionCursorPrims));
         return;
     }
     HeapFree(g_Menu->pCursorPrims);
@@ -182,14 +182,14 @@ void MemberChangeMenuLoadResources(void) {
     // Xenogears Icon TIM
     pResourceEntry = LZSSHeapDecompress(pResources[MENU_RES_ICON_TIM], 1);
     OpenTIM(pResourceEntry);
-    ReadTIM(&g_Menu->menuUnk2->tim);
-    g_Menu->menuUnk2->saveFileMagic[0] = 0x53;
-    g_Menu->menuUnk2->saveFileMagic[1] = 0x43;
-    g_Menu->menuUnk2->saveIconDisplayFlag = 0x11;
-    g_Menu->menuUnk2->saveBlockCount = 1;
-    bzero(g_Menu->menuUnk2->saveTitle, sizeof(g_Menu->menuUnk2->saveTitle));
-    memmove(&g_Menu->menuUnk2->saveIconPalette, g_Menu->menuUnk2->tim.caddr, sizeof(g_Menu->menuUnk2->saveIconPalette));
-    memmove(&g_Menu->menuUnk2->saveIconImage, g_Menu->menuUnk2->tim.paddr, sizeof(g_Menu->menuUnk2->saveIconImage));
+    ReadTIM(&g_Menu->pCardData->tim);
+    g_Menu->pCardData->saveFileMagic[0] = 0x53;
+    g_Menu->pCardData->saveFileMagic[1] = 0x43;
+    g_Menu->pCardData->saveIconDisplayFlag = 0x11;
+    g_Menu->pCardData->saveBlockCount = 1;
+    bzero(g_Menu->pCardData->saveTitle, sizeof(g_Menu->pCardData->saveTitle));
+    memmove(&g_Menu->pCardData->saveIconPalette, g_Menu->pCardData->tim.caddr, sizeof(g_Menu->pCardData->saveIconPalette));
+    memmove(&g_Menu->pCardData->saveIconImage, g_Menu->pCardData->tim.paddr, sizeof(g_Menu->pCardData->saveIconImage));
     HeapFree(pResourceEntry);
 
     // Menu TIM Textures
@@ -934,14 +934,14 @@ void MemberChangeMenuDrawCursors(void) {
                 if (g_Menu->pCursors->shouldUpdatePosition[i]) {
                     setXY4(
                         &g_Menu->pCursors->polysCursor[i * MENU_RENDER_CONTEXT_COUNT + g_Menu->pCursors->renderContexts[i]],
-                        g_MemberChangeMenuPointerCursorBoxX[g_MemberChangeMenuPointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 8,
-                        g_MemberChangeMenuPointerCursorBoxY[g_MemberChangeMenuPointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] - 6,
-                        g_MemberChangeMenuPointerCursorBoxX[g_MemberChangeMenuPointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 24,
-                        g_MemberChangeMenuPointerCursorBoxY[g_MemberChangeMenuPointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] - 6,
-                        g_MemberChangeMenuPointerCursorBoxX[g_MemberChangeMenuPointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 8,
-                        g_MemberChangeMenuPointerCursorBoxY[g_MemberChangeMenuPointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 10,
-                        g_MemberChangeMenuPointerCursorBoxX[g_MemberChangeMenuPointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 24,
-                        g_MemberChangeMenuPointerCursorBoxY[g_MemberChangeMenuPointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 10
+                        g_MemberChangeMenuPointerCursorBoxX[g_MemberChangeMenuPointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] + 8,
+                        g_MemberChangeMenuPointerCursorBoxY[g_MemberChangeMenuPointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] - 6,
+                        g_MemberChangeMenuPointerCursorBoxX[g_MemberChangeMenuPointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] + 24,
+                        g_MemberChangeMenuPointerCursorBoxY[g_MemberChangeMenuPointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] - 6,
+                        g_MemberChangeMenuPointerCursorBoxX[g_MemberChangeMenuPointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] + 8,
+                        g_MemberChangeMenuPointerCursorBoxY[g_MemberChangeMenuPointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] + 10,
+                        g_MemberChangeMenuPointerCursorBoxX[g_MemberChangeMenuPointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] + 24,
+                        g_MemberChangeMenuPointerCursorBoxY[g_MemberChangeMenuPointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] + 10
                     );
                 }
 
@@ -958,7 +958,7 @@ void MemberChangeMenuRenderStrings4E0(void) {
     int i;
 
     for (i = 0; i < 4; i++) {
-        if (g_Menu->pManager->shouldRenderStrings4E0[i]) {
+        if (g_Menu->pManager->shouldRenderTitleStrings[i]) {
             AddPrim(&g_Menu->pGfxEnv->ot[4],  &g_Menu->titleStrings[i].polys[g_Menu->titleStrings[i].renderContext]);
         }
     }
@@ -1020,7 +1020,7 @@ void MemberChangeMenuRenderCharacter(MenuCharacter* pCharacter, u_char isBenched
 
     if (pCharacter->shouldRender) {
         AddPrim(&g_Menu->pGfxEnv->ot[4], &pCharacter->polysPortraitSmall[pCharacter->renderContext]);
-        AddPrim(&g_Menu->pGfxEnv->ot[4], &pCharacter->polys4B0[pCharacter->renderContext]);
+        AddPrim(&g_Menu->pGfxEnv->ot[4], &pCharacter->polysName[pCharacter->renderContext]);
 
         for (i = 0; i < pCharacter->descriptionStringsLength; i++) {
             AddPrim(
@@ -1703,15 +1703,15 @@ void MemberChangeMenuBuildCharacterLabelsAndPortrait(MenuCharacter* pCharacter, 
         0x1000
     );
 
-    SetPolyFT4(&pCharacter->polys4B0[g_Menu->renderContext]);
-    setRGB0(&pCharacter->polys4B0[g_Menu->renderContext], 128, 128, 128);
-    SetSemiTrans(&pCharacter->polys4B0[g_Menu->renderContext], 0);
-    pCharacter->polys4B0[g_Menu->renderContext].tpage = GetTPage(0, 0, 384, 0);
-    pCharacter->polys4B0[g_Menu->renderContext].clut = characterIndex % 2 ? g_SystemPalette2 : g_SystemPalette1;
+    SetPolyFT4(&pCharacter->polysName[g_Menu->renderContext]);
+    setRGB0(&pCharacter->polysName[g_Menu->renderContext], 128, 128, 128);
+    SetSemiTrans(&pCharacter->polysName[g_Menu->renderContext], 0);
+    pCharacter->polysName[g_Menu->renderContext].tpage = GetTPage(0, 0, 384, 0);
+    pCharacter->polysName[g_Menu->renderContext].clut = characterIndex % 2 ? g_SystemPalette2 : g_SystemPalette1;
 
     height = verticalSpacing * localIndex;
     setXY4(
-        &pCharacter->polys4B0[g_Menu->renderContext],
+        &pCharacter->polysName[g_Menu->renderContext],
         pPositionsX[16],        pPositionsY[16] + height,
         pPositionsX[16] + 72,   pPositionsY[16] + height,
         pPositionsX[16],        pPositionsY[16] + height + 13,
@@ -1720,7 +1720,7 @@ void MemberChangeMenuBuildCharacterLabelsAndPortrait(MenuCharacter* pCharacter, 
 
     uvIndex = characterIndex / 2;
     setUV4(
-        &pCharacter->polys4B0[g_Menu->renderContext],
+        &pCharacter->polysName[g_Menu->renderContext],
         g_MemberChangeMenuCharTexcoordsU[uvIndex] * 4,
         g_MemberChangeMenuCharTexcoordsV[uvIndex],
         (g_MemberChangeMenuCharTexcoordsU[uvIndex] * 4) + 72,

@@ -21,7 +21,7 @@ typedef struct {
     /* 0x17C0 */ POLY_FT4 maxHpPrims[5 * 2];
     /* 0x1950 */ POLY_FT4 mpPrims[5 * 2]; // mp, or a gear's fuel
     /* 0x1AE0 */ POLY_FT4 maxMpPrims[5 * 2];
-    /* 0x1C70 */ POLY_FT4 digitPrims[5 * 2]; // the number func_801D7884 draws
+    /* 0x1C70 */ POLY_FT4 digitPrims[5 * 2]; // the number MenuSetGearWindowWeightDigits draws
     /* 0x1E00 */ POLY_FT4 shoulderButtonPrims[2 * 2];
     /* 0x1EA0 */ SVECTOR portraitVerts[4];
     /* 0x1EC0 */ SVECTOR nameVerts[4];

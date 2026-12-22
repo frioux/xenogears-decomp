@@ -126,8 +126,8 @@ void MenuApplyGearWeapons(MenuDressingRoom* pDressingRoom, u8 gearId) {
     pWeapon += pGear->weaponId[0];
     pGear->weaponData[0].attack = pWeapon->attack;
     pGear->weaponData[0].flags = pWeapon->flags;
-    pGear->weaponData[0].chance = pWeapon->unk10;
-    pGear->weaponData[0].conditionKind = pWeapon->unk11;
+    pGear->weaponData[0].chance = pWeapon->chance;
+    pGear->weaponData[0].conditionKind = pWeapon->conditionKind;
 
     pGear->unk5C[0] = pWeapon->unk0[0];
     pGear->unk5C[1] = pWeapon->unk0[1];
@@ -144,24 +144,24 @@ void MenuApplyGearWeapons(MenuDressingRoom* pDressingRoom, u8 gearId) {
 
         pGear->weaponData[0].attack = pWeapon->attack;
         pGear->weaponData[0].flags = pWeapon->flags;
-        pGear->weaponData[0].chance = pWeapon->unk10;
-        pGear->weaponData[0].conditionKind = pWeapon->unk11;
+        pGear->weaponData[0].chance = pWeapon->chance;
+        pGear->weaponData[0].conditionKind = pWeapon->conditionKind;
         pGear->unk5C[1] = pWeapon->unk0[1];
 
         pWeapon = pDressingRoom->pGearWeapons;
         pWeapon += pGear->extraWeaponIds[1];
         pGear->weaponData[1].attack = pWeapon->attack;
         pGear->weaponData[1].flags = pWeapon->flags;
-        pGear->weaponData[1].chance = pWeapon->unk10;
-        pGear->weaponData[1].conditionKind = pWeapon->unk11;
+        pGear->weaponData[1].chance = pWeapon->chance;
+        pGear->weaponData[1].conditionKind = pWeapon->conditionKind;
         pGear->unk5C[2] = pWeapon->unk0[2];
 
         pWeapon = pDressingRoom->pGearWeapons;
         pWeapon += pGear->extraWeaponIds[3];
         pGear->weaponData[2].attack = pWeapon->attack;
         pGear->weaponData[2].flags = pWeapon->flags;
-        pGear->weaponData[2].chance = pWeapon->unk10;
-        pGear->weaponData[2].conditionKind = pWeapon->unk11;
+        pGear->weaponData[2].chance = pWeapon->chance;
+        pGear->weaponData[2].conditionKind = pWeapon->conditionKind;
         pGear->unk5C[3] = pWeapon->unk0[3];
     }
 }
@@ -468,7 +468,7 @@ void MenuInitializeWindowGraphics(u_char windowIndex) {
 // uploaded to the rect above.
 #define MENU_GLYPH_TEXTURE_SIZE 0x1000
 
-// Cells one row of the menu glyph atlas holds, the length of D_801E9994.
+// Cells one row of the menu glyph atlas holds, the length of g_MenuGlyphColumnXs.
 #define MENU_GLYPH_ATLAS_COLUMN_COUNT 21
 
 // Glyphs one row of the glyph texture MenuBuildGlyphTexture renders into holds: a
@@ -482,7 +482,7 @@ void MenuInitializeWindowGraphics(u_char windowIndex) {
 #define MENU_GLYPH_SJIS_DOUBLE_BYTE_MIN 0x80
 
 // Cell position in the menu glyph atlas: 21 cells per row, the row's y in
-// D_801E99E8.
+// g_MenuGlyphRowYs.
 typedef struct {
     /* 0x0 */ u16 coord;
     /* 0x2 */ u16 pad2;
@@ -566,8 +566,8 @@ void MenuFreeCellPrimBlocks(void) {
         HeapFree(g_Menu->pCellPrimBlocks[i]);
     }
 }
-extern MenuGlyphCellPos D_801E9994[0x15];
-extern MenuGlyphCellPos D_801E99E8[2];
+extern MenuGlyphCellPos g_MenuGlyphColumnXs[0x15];
+extern MenuGlyphCellPos g_MenuGlyphRowYs[2];
 
 void MenuInitializeGlyphQuadPrims(void) {
     MenuGlyphCellPos* pCellX;
@@ -577,7 +577,7 @@ void MenuInitializeGlyphQuadPrims(void) {
     s32 i;
     s32 j;
 
-    for (i = 0, pCellX = D_801E9994, pCellY = D_801E99E8; i < (s32)ARRAY_COUNT(g_Menu->pCellPrimBlocks); i++) {
+    for (i = 0, pCellX = g_MenuGlyphColumnXs, pCellY = g_MenuGlyphRowYs; i < (s32)ARRAY_COUNT(g_Menu->pCellPrimBlocks); i++) {
         for (j = 0; j < MENU_RENDER_CONTEXT_COUNT; j++) {
             MenuInitializePolyFt4(&g_Menu->pPrimBuffer->glyphQuads[i * 2 + j]);
             row = i / MENU_GLYPH_ATLAS_COLUMN_COUNT;
@@ -598,18 +598,18 @@ void MenuInitializeGlyphQuadPrims(void) {
     }
 }
 
-extern u16 D_801E99F0[];
-extern u16 D_801E99F8[];
+extern u16 g_MenuSlotHighlightX[];
+extern u16 g_MenuSlotHighlightY[];
 
 void MenuInitializeSlotHighlightPrims(void) {
     u16* pX;
     s32 i;
 
-    for (i = 0, pX = D_801E99F0; i < MENU_RENDER_CONTEXT_COUNT; i++) {
+    for (i = 0, pX = g_MenuSlotHighlightX; i < MENU_RENDER_CONTEXT_COUNT; i++) {
         MenuInitializePolyFt4(&g_Menu->pPrimBuffer->slotHighlightQuads[i]);
         setXY4(&g_Menu->pPrimBuffer->slotHighlightQuads[i],
-               pX[0], D_801E99F8[0], pX[0] + 0x20, D_801E99F8[0],
-               pX[0], D_801E99F8[0] + 0x20, pX[0] + 0x20, D_801E99F8[0] + 0x20);
+               pX[0], g_MenuSlotHighlightY[0], pX[0] + 0x20, g_MenuSlotHighlightY[0],
+               pX[0], g_MenuSlotHighlightY[0] + 0x20, pX[0] + 0x20, g_MenuSlotHighlightY[0] + 0x20);
         g_Menu->pPrimBuffer->slotHighlightQuads[i].tpage = GetTPage(0, 0, 0x140, 0x80);
         SetPolyG4(&g_Menu->pPrimBuffer->slotHighlightShades[i]);
         setRGB0(&g_Menu->pPrimBuffer->slotHighlightShades[i], 0x80, 0, 0x80);
@@ -634,7 +634,7 @@ void MenuSetFt4QuadVertices(POLY_FT4* pPoly, u_short x, u_short y, u_char u, u_c
 // The (u16)Xs[0] / Ys[0] reads (word arrays, truncated at the call) keep the
 // vertex arguments evaluated after the quad address, as retail does.
 #define SLOT (g_Menu->pPrimBuffer->slots[j])
-void func_801E61B0(void) {
+void MenuBuildSlotLabelPrims(void) {
     s32 i;
     s32 j;
     s32 textureX;
@@ -745,7 +745,7 @@ void MenuBuildGlyphTexture(s32 index) {
     pTexture = HeapAlloc(MENU_GLYPH_TEXTURE_SIZE, 1);
     bzero(pTexture, MENU_GLYPH_TEXTURE_SIZE);
     count = 0;
-    pSrc = &g_Menu->menuUnk2->chunks[index].pad0[4];
+    pSrc = &g_Menu->pCardData->chunks[index].pad0[4];
     for (i = 0; i < 0x20; i++) {
         if (*pSrc == 0) {
             break;
@@ -795,7 +795,7 @@ s32 func_8002675C(MenuResourceDirectory* pDir, u32 index, POLY_FT4* pPrims, s32 
 void MenuSetPlayTimeDigits(u32 value);
 
 extern s32 g_MenuPlayTimeQuadXs[];
-extern s32 D_801E9FE4[];
+extern s32 g_MenuPlayTimeSecondQuadX[];
 
 void MenuBuildPlayTimePrims(MenuSaveSlot* pSave) {
     s32 i;
@@ -803,19 +803,19 @@ void MenuBuildPlayTimePrims(MenuSaveSlot* pSave) {
     func_8002675C(g_Menu->resources, 0xEE, g_Menu->pPrimBuffer->playTimeGlyphs[0],
                   g_Menu->renderContext, g_MenuPlayTimeQuadXs[0], 0x7A, 0x1000);
     func_8002675C(g_Menu->resources, 0xEE, g_Menu->pPrimBuffer->playTimeGlyphs[2],
-                  g_Menu->renderContext, D_801E9FE4[0], 0x7A, 0x1000);
+                  g_Menu->renderContext, g_MenuPlayTimeSecondQuadX[0], 0x7A, 0x1000);
     MenuSetPlayTimeDigits(*(u32*)pSave);
     for (i = 0; i < (s32)ARRAY_COUNT(g_Menu->playTimeDigitIds); i++) {
         func_8002675C(g_Menu->resources, g_Menu->playTimeDigitIds[i], g_Menu->pPrimBuffer->playTimeGlyphs[i + 4],
                       g_Menu->renderContext, g_MenuPlayTimeQuadXs[i + 2], 0x7A, 0x1000);
     }
-    func_8002675C(g_Menu->resources, 0x17, g_Menu->pPrimBuffer->unk2C7C[0], g_Menu->renderContext, 0x8,
+    func_8002675C(g_Menu->resources, 0x17, g_Menu->pPrimBuffer->saveNumberPrims[0], g_Menu->renderContext, 0x8,
                   0x66, 0x1000);
-    func_8002675C(g_Menu->resources, 0x32, g_Menu->pPrimBuffer->unk2C7C[1], g_Menu->renderContext, 0x10,
+    func_8002675C(g_Menu->resources, 0x32, g_Menu->pPrimBuffer->saveNumberPrims[1], g_Menu->renderContext, 0x10,
                   0x66, 0x1000);
-    func_8002675C(g_Menu->resources, (pSave->index + 1) / 10, g_Menu->pPrimBuffer->unk2C7C[2],
+    func_8002675C(g_Menu->resources, (pSave->index + 1) / 10, g_Menu->pPrimBuffer->saveNumberPrims[2],
                   g_Menu->renderContext, 0x10, 0x6E, 0x1000);
-    func_8002675C(g_Menu->resources, (pSave->index + 1) % 10, g_Menu->pPrimBuffer->unk2C7C[3],
+    func_8002675C(g_Menu->resources, (pSave->index + 1) % 10, g_Menu->pPrimBuffer->saveNumberPrims[3],
                   g_Menu->renderContext, 0x18, 0x6E, 0x1000);
 }
 

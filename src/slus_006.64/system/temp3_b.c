@@ -238,7 +238,7 @@ u8 g_MenuSavedMainMenuChoice;
 // ROUND 717 (park lane): unparked and re-measured 91.57%, 404 bytes, 101 insns (retail 412 / 103) - unchanged, re-parked,
 //    and the notes are accurate (nothing here is a stale number). The residual now has a REPO-LEVEL lever, measured the hard
 //    way on another unit: tools/rounds/levers.md 'a-frame-address-in-both-a-call-argument-and-a-copy-base-wins-a-callee-saved-
-//    register-over-a-real-value' (round 709, menu/main/misc3 func_801CB184) proves on gcc 2.6.0 what this park proved on
+//    register-over-a-real-value' (round 709, menu/main/misc3 MenuDecodeGameStateStrings) proves on gcc 2.6.0 what this park proved on
 //    2.7.2 - &outBuf is ONE cross-call allocno whose priority beats a real value, retail's double remat is reload's
 //    frame-address equivalence, and no spelling of the same expression (`outBuf`, `(u8*)outBuf`, `&outBuf[0]`, a pOut local)
 //    changes it. So this is a two-toolchain mechanism, not a unit quirk: do not spend another lane on the register shape.

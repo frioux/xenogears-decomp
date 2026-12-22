@@ -43,7 +43,7 @@ extern void ArchiveReadFileToBuffer(s32 index, void* pBuffer, u32 arg2, u32 flag
 
 extern u8 g_MenuCardChangeDetectionEnabled;
 extern u8 g_MenuWindowTextBackPressed;
-extern u8 D_801E96A4;
+extern u8 g_MenuSaveOnce;
 extern u8 g_MenuSaveSlotForceDiscOne;
 
 extern u8 g_ShopIndex;
@@ -54,13 +54,13 @@ void MenuTweenCharacterWindows(s32 arg0, s32 arg1);
 void MenuStartCloseAnimation(void);
 void MenuFreeSubMenuPanels(u8 arg0);
 void MenuFreeShoulderButtonUi(void);
-s32 MenuRunUnk430Panel(u_char arg0, u_char arg1);
-int MenuInitializeUnk35CPanel(u8 arg0, u8 arg1);
+s32 MenuRunAbilityMenu(u_char arg0, u_char arg1);
+int MenuRunEquipMenu(u8 arg0, u8 arg1);
 u8 MenuRunCharacterDressingRoomLoop(void);
 s32 MenuRunSubMenuChoiceLoop(s32 arg0, s32 arg1);
 s32 MenuRunSoundModeMenu(void);
-u8 func_801E23CC(void);
-s32 func_801DBE54(void);
+u8 MenuRunGearScreen(void);
+s32 MenuRunItemMenu(void);
 void func_8001B970(void);
 
 u_char MenuRunSelectedChoice(u_char arg0) {
@@ -81,19 +81,19 @@ u_char MenuRunSelectedChoice(u_char arg0) {
             }
             break;
         case 1:
-            result = MenuRunSubMenuChoiceLoop(0, D_801E96A4);
+            result = MenuRunSubMenuChoiceLoop(0, g_MenuSaveOnce);
             break;
         case 2:
-            result = func_801E23CC();
+            result = MenuRunGearScreen();
             break;
         case 3:
-            result = MenuRunUnk430Panel(g_Menu->characterSlot, 1);
+            result = MenuRunAbilityMenu(g_Menu->characterSlot, 1);
             break;
         case 4:
-            result = func_801DBE54();
+            result = MenuRunItemMenu();
             break;
         case 5:
-            result = MenuInitializeUnk35CPanel(g_Menu->characterSlot, 1);
+            result = MenuRunEquipMenu(g_Menu->characterSlot, 1);
             break;
         case 6:
             result = MenuRunCharacterDressingRoomLoop();
@@ -106,7 +106,7 @@ u_char MenuRunSelectedChoice(u_char arg0) {
             shouldContinue = 0;
             break;
     }
-    g_Menu->menuUnk2->cardPollMode = 0;
+    g_Menu->pCardData->cardPollMode = 0;
     if (result != 0) {
         MenuStartCloseAnimation();
         if (g_MenuOverlayIndex == 0) {
@@ -193,9 +193,9 @@ void MenuCdChangeMain(void) {
     MenuHidePointerCursors();
     if (shouldReset) {
         g_MenuSaveSlotForceDiscOne = 1;
-        D_801E96A4 = 1;
+        g_MenuSaveOnce = 1;
         MenuRunSelectedChoice(0);
-        D_801E96A4 = 0;
+        g_MenuSaveOnce = 0;
         g_MenuSaveSlotForceDiscOne = 0;
     }
     g_Menu->pManager->shouldRenderPointerCursor = 0;
@@ -251,13 +251,13 @@ void MenuLoadGameMain(void) {
     MenuClearBytes(8, g_Menu->pManager->shouldRenderStrings);
 }
 
-void MenuMenuUnk2Manager(u_char isInitialization) {
+void MenuCardDataManager(u_char isInitialization) {
     if (isInitialization) {
-        g_Menu->menuUnk2 = HeapAlloc(sizeof(MenuUnk2), 0);
-        bzero(g_Menu->menuUnk2, sizeof(MenuUnk2));
+        g_Menu->pCardData = HeapAlloc(sizeof(MenuCardData), 0);
+        bzero(g_Menu->pCardData, sizeof(MenuCardData));
         return;
     }
-    HeapFree(g_Menu->menuUnk2);
+    HeapFree(g_Menu->pCardData);
 }
 
 void MenuMenuManagerManager(u_char isInitialization) {
@@ -278,10 +278,10 @@ void MenuSelectionMenuManager(u_char isInitialization) {
     HeapFree(g_Menu->pSelectionMenu);
 }
 
-void MenuMenuUnk5Manager(u_char isInitialization) {
+void MenuSubMenuPrimsManager(u_char isInitialization) {
     if (isInitialization) {
-        g_Menu->pSubmenuPrims = HeapAlloc(sizeof(MenuUnk5), 0);
-        bzero(g_Menu->pSubmenuPrims, sizeof(MenuUnk5));
+        g_Menu->pSubmenuPrims = HeapAlloc(sizeof(MenuSubMenuPrims), 0);
+        bzero(g_Menu->pSubmenuPrims, sizeof(MenuSubMenuPrims));
         return;
     }
     HeapFree(g_Menu->pSubmenuPrims);
@@ -296,7 +296,7 @@ void MenuDressingRoomManager(u_char isInitialization) {
     HeapFree(g_Menu->pDressingRoom);
 }
 
-void MenuUnk340Manager(u_char isInitialization) {
+void MenuGoldWindowManager(u_char isInitialization) {
     if (isInitialization) {
         g_Menu->pGoldWindow = HeapAlloc(0x328, 0);
         bzero(g_Menu->pGoldWindow, 0x328);
@@ -305,7 +305,7 @@ void MenuUnk340Manager(u_char isInitialization) {
     HeapFree(g_Menu->pGoldWindow);
 }
 
-void MenuUnk344Manager(u_char isInitialization) {
+void MenuPlayTimeDigitsManager(u_char isInitialization) {
     if (isInitialization) {
         g_Menu->pPlayTimeDigits = HeapAlloc(sizeof(MenuPlayTimeDigits), 0);
         bzero(g_Menu->pPlayTimeDigits, sizeof(MenuPlayTimeDigits));
@@ -314,16 +314,16 @@ void MenuUnk344Manager(u_char isInitialization) {
     HeapFree(g_Menu->pPlayTimeDigits);
 }
 
-void MenuMenuUnk1Manager(u_char isInitialization) {
+void MenuSelectionCursorPrimsManager(u_char isInitialization) {
     if (isInitialization) {
-        g_Menu->pCursorPrims = HeapAlloc(sizeof(MenuUnk1), 0);
-        bzero(g_Menu->pCursorPrims, sizeof(MenuUnk1));
+        g_Menu->pCursorPrims = HeapAlloc(sizeof(MenuSelectionCursorPrims), 0);
+        bzero(g_Menu->pCursorPrims, sizeof(MenuSelectionCursorPrims));
         return;
     }
     HeapFree(g_Menu->pCursorPrims);
 }
 
-void MenuUnk39CManager(u_char isInitialization) {
+void MenuCharacterWindowsManager(u_char isInitialization) {
     s32 i;
 
     if (isInitialization) {
@@ -341,21 +341,21 @@ void MenuUnk39CManager(u_char isInitialization) {
 void MenuInitializeMenuData(void) {
     MenuMenuManagerManager(1);
     MenuSelectionMenuManager(1);
-    MenuMenuUnk5Manager(1);
+    MenuSubMenuPrimsManager(1);
     MenuDressingRoomManager(1);
-    MenuMenuUnk1Manager(1);
+    MenuSelectionCursorPrimsManager(1);
     g_Menu->pCursors = HeapAlloc(sizeof(MenuPointerCursors), 0);
     bzero(g_Menu->pCursors, sizeof(MenuPointerCursors));
     switch (g_MenuOverlayIndex) {
         case 0:
-            MenuMenuUnk2Manager(1);
-            MenuUnk340Manager(1);
-            MenuUnk344Manager(1);
-            MenuUnk39CManager(1);
+            MenuCardDataManager(1);
+            MenuGoldWindowManager(1);
+            MenuPlayTimeDigitsManager(1);
+            MenuCharacterWindowsManager(1);
             break;
         case 2:
         case 6:
-            MenuMenuUnk2Manager(1);
+            MenuCardDataManager(1);
             break;
     }
 }
@@ -383,9 +383,9 @@ void MenuFinalizeMenuData(void) {
     } while (g_Menu->renderContext != 0);
     MenuMenuManagerManager(MENU_DATA_FREE);
     MenuSelectionMenuManager(MENU_DATA_FREE);
-    MenuMenuUnk5Manager(MENU_DATA_FREE);
+    MenuSubMenuPrimsManager(MENU_DATA_FREE);
     MenuDressingRoomManager(MENU_DATA_FREE);
-    MenuMenuUnk1Manager(MENU_DATA_FREE);
+    MenuSelectionCursorPrimsManager(MENU_DATA_FREE);
     HeapFree(g_Menu->pCursors);
     HeapFree(g_Menu->resources);
     HeapFree(g_Menu->pStringBank);
@@ -399,10 +399,10 @@ void MenuFinalizeMenuData(void) {
     }
     switch (g_MenuOverlayIndex) {
         case 0:
-            MenuMenuUnk2Manager(MENU_DATA_FREE);
-            MenuUnk340Manager(MENU_DATA_FREE);
-            MenuUnk344Manager(MENU_DATA_FREE);
-            MenuUnk39CManager(MENU_DATA_FREE);
+            MenuCardDataManager(MENU_DATA_FREE);
+            MenuGoldWindowManager(MENU_DATA_FREE);
+            MenuPlayTimeDigitsManager(MENU_DATA_FREE);
+            MenuCharacterWindowsManager(MENU_DATA_FREE);
             HeapFree(g_Menu->windows[0]);
             HeapFree(g_Menu->windowParameters[0]);
             HeapFree(g_Menu->windows[1]);
@@ -410,7 +410,7 @@ void MenuFinalizeMenuData(void) {
             break;
         case 2:
         case 6:
-            MenuMenuUnk2Manager(MENU_DATA_FREE);
+            MenuCardDataManager(MENU_DATA_FREE);
             break;
     }
     HeapFree(g_Menu);
@@ -449,23 +449,23 @@ void MenuOverlayMain(void) {
 
 // Resets the memory card slot state and copies line fieldScriptMemory[0] of the text file into
 // the save title suffix.
-void func_801C6400(void) {
+void MenuInitializeCardState(void) {
     u8* pFile;
     u8* pBuffer;
     s32 i;
     s32 j;
     u16 lineCount;
-    MenuUnk2* pInfo;
+    MenuCardData* pInfo;
 
     for (i = 0; i < 2; i++) {
-        g_Menu->menuUnk2->cardEnumerated[i] = 0;
-        g_Menu->menuUnk2->cardSlotCounts[i] = 0;
-        g_Menu->menuUnk2->previousCardSlotCounts[i] = 0xFF;
+        g_Menu->pCardData->cardEnumerated[i] = 0;
+        g_Menu->pCardData->cardSlotCounts[i] = 0;
+        g_Menu->pCardData->previousCardSlotCounts[i] = 0xFF;
     }
-    g_Menu->menuUnk2->cardPollMode = 0;
+    g_Menu->pCardData->cardPollMode = 0;
     for (i = 0; i < 0x20; i++) {
-        g_Menu->menuUnk2->records[i].unk58 = 0;
-        g_Menu->menuUnk2->slotRecordIndexes[i] = 0xFF;
+        g_Menu->pCardData->records[i].hasIcon = 0;
+        g_Menu->pCardData->slotRecordIndexes[i] = 0xFF;
     }
     lineCount = g_GameState.fieldScriptMemory[0];
     i = 0;
@@ -487,9 +487,9 @@ void func_801C6400(void) {
         }
     }
     for (j = 0; j < 0x1E; j++, i++) {
-        g_Menu->menuUnk2->saveTitleSuffix[j] = pBuffer[i];
+        g_Menu->pCardData->saveTitleSuffix[j] = pBuffer[i];
     }
-    pInfo = g_Menu->menuUnk2;
+    pInfo = g_Menu->pCardData;
     pInfo->saveTitleSuffix[0x1F] = 0;
     pInfo->saveTitleSuffix[0x1E] = 0;
     ArchiveSetIndex(0x10, 0);
@@ -525,19 +525,19 @@ void MenuLoadResourceFiles(void) {
     ResolveArchiveEntryPointers(pFileHandle);
     pData = LZSSHeapDecompress((void*)pFileHandle[1], 1);
     OpenTIM((u_long*)pData);
-    ReadTIM(&g_Menu->menuUnk2->tim);
+    ReadTIM(&g_Menu->pCardData->tim);
     // The game code the save file header is stamped with, for disc one and disc two.
-    memcpy(g_Menu->menuUnk2->gameSerialCode, "BASLUS-00664", sizeof(g_Menu->menuUnk2->gameSerialCode));
-    memcpy(g_Menu->menuUnk2->discTwoGameSerialCode, "BASLUS-01160", sizeof(g_Menu->menuUnk2->gameSerialCode));
-    g_Menu->menuUnk2->saveFileMagic[0] = 0x53;
-    g_Menu->menuUnk2->saveFileMagic[1] = 0x43;
-    g_Menu->menuUnk2->saveIconDisplayFlag = 0x11;
-    g_Menu->menuUnk2->saveBlockCount = 1;
-    bzero(g_Menu->menuUnk2->saveTitle, sizeof(g_Menu->menuUnk2->saveTitle));
-    memmove(g_Menu->menuUnk2->saveIconPalette, g_Menu->menuUnk2->tim.caddr,
-        sizeof(g_Menu->menuUnk2->saveIconPalette));
-    memmove(g_Menu->menuUnk2->saveIconImage, g_Menu->menuUnk2->tim.paddr,
-        sizeof(g_Menu->menuUnk2->saveIconImage));
+    memcpy(g_Menu->pCardData->gameSerialCode, "BASLUS-00664", sizeof(g_Menu->pCardData->gameSerialCode));
+    memcpy(g_Menu->pCardData->discTwoGameSerialCode, "BASLUS-01160", sizeof(g_Menu->pCardData->gameSerialCode));
+    g_Menu->pCardData->saveFileMagic[0] = 0x53;
+    g_Menu->pCardData->saveFileMagic[1] = 0x43;
+    g_Menu->pCardData->saveIconDisplayFlag = 0x11;
+    g_Menu->pCardData->saveBlockCount = 1;
+    bzero(g_Menu->pCardData->saveTitle, sizeof(g_Menu->pCardData->saveTitle));
+    memmove(g_Menu->pCardData->saveIconPalette, g_Menu->pCardData->tim.caddr,
+        sizeof(g_Menu->pCardData->saveIconPalette));
+    memmove(g_Menu->pCardData->saveIconImage, g_Menu->pCardData->tim.paddr,
+        sizeof(g_Menu->pCardData->saveIconImage));
     HeapFree(pData);
     pData = LZSSHeapDecompress((void*)pFileHandle[2], 1);
     ModelLoadTextureBlock(pData);
@@ -749,13 +749,13 @@ typedef struct {
     /* 0x0C */ void* pAccessoriesData; // → pDressingRoom->pAccessoriesData
     /* 0x10 */ void* pCharacterSlots[MAX_GAME_CHARACTERS]; // [character id] → pDressingRoom->pCharacterSlots[]
     /* 0x3C */ void* pItemRowsVramBuffer; // → pItemRows->pVramBuffer
-    /* 0x40 */ void* pColumnPanelStrings; // → the 0x430 panel's pStringData
+    /* 0x40 */ void* pColumnPanelStrings; // → the ability panel's pStringData
     /* 0x44 */ void* pGearFrames; // → pDressingRoom->pGearFrames
     /* 0x48 */ void* pGearArmor; // → pDressingRoom->pGearArmor
     /* 0x4C */ void* pGearEngines; // → pDressingRoom->pGearEngines
     /* 0x50 */ void* pGearAccessories; // → pDressingRoom->pGearAccessories
     // The two gear-side column string lists: resource set 5 and 6 do the same work
-    // and differ only in which of these two becomes the 0x430 panel's pStringData.
+    // and differ only in which of these two becomes the ability panel's pStringData.
     /* 0x54 */ void* pGearColumnStrings;
     /* 0x58 */ void* pGearColumnStrings2;
     /* 0x5C */ void* pGearBlocks[MAX_GAME_GEARS]; // [gear id] → pDressingRoom->pGearBlocks[]
@@ -812,7 +812,7 @@ void MenuLoadResourceSet(u8 index) {
                         LZSSHeapDecompress(pTable->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[i]], 0);
                 }
             }
-            g_Menu->unk430->pStringData =
+            g_Menu->pAbilityPanel->pStringData =
                 LZSSHeapDecompress(pTable->pColumnPanelStrings, 0);
             break;
         case 3:
@@ -828,7 +828,7 @@ void MenuLoadResourceSet(u8 index) {
                         LZSSHeapDecompress(pTable->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[i]], 0);
                 }
             }
-            g_Menu->unk438->pStatTable = LZSSHeapDecompress(pTable->pStatTable, 0);
+            g_Menu->pCommandPanel->pStatTable = LZSSHeapDecompress(pTable->pStatTable, 0);
             break;
         case 5:
         case 6:
@@ -842,10 +842,10 @@ void MenuLoadResourceSet(u8 index) {
                 }
             }
             if (index == 5) {
-                g_Menu->unk430->pStringData =
+                g_Menu->pAbilityPanel->pStringData =
                     LZSSHeapDecompress(pTable->pGearColumnStrings, 0);
             } else {
-                g_Menu->unk430->pStringData =
+                g_Menu->pAbilityPanel->pStringData =
                     LZSSHeapDecompress(pTable->pGearColumnStrings2, 0);
             }
             break;
@@ -875,7 +875,7 @@ void MenuLoadResourceSet(u8 index) {
                     HeapFree(g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[i]]);
                 }
             }
-            HeapFree(g_Menu->unk430->pStringData);
+            HeapFree(g_Menu->pAbilityPanel->pStringData);
             break;
         case 19:
             HeapFree(g_Menu->pDressingRoom->pWeaponsData);
@@ -889,7 +889,7 @@ void MenuLoadResourceSet(u8 index) {
                     HeapFree(g_Menu->pDressingRoom->pCharacterSlots[g_Menu->pManager->currentCharacterIDs[i]]);
                 }
             }
-            HeapFree(g_Menu->unk438->pStatTable);
+            HeapFree(g_Menu->pCommandPanel->pStatTable);
             break;
         case 21:
         case 22:
@@ -900,7 +900,7 @@ void MenuLoadResourceSet(u8 index) {
                     }
                 }
             }
-            HeapFree(g_Menu->unk430->pStringData);
+            HeapFree(g_Menu->pAbilityPanel->pStringData);
             break;
         case 23:
             HeapFree(g_Menu->pCharacterSpriteRecords->pStringLists[0]);

@@ -219,11 +219,11 @@ void ShopMenuParseNumberToString(u_int number) {
 
 void ShopMenuUnk32CManager(u_char isInitialization) {
     if (isInitialization) {
-        g_Menu->menuUnk2 = HeapAlloc(sizeof(MenuUnk2), 0);
-        bzero(g_Menu->menuUnk2, sizeof(MenuUnk2));
+        g_Menu->pCardData = HeapAlloc(sizeof(MenuCardData), 0);
+        bzero(g_Menu->pCardData, sizeof(MenuCardData));
         return;
     }
-    HeapFree(g_Menu->menuUnk2);
+    HeapFree(g_Menu->pCardData);
 }
 
 void ShopMenuSetManager(u_char isInitialization) {
@@ -246,8 +246,8 @@ void ShopMenuSelectionMenuManager(u_char isInitialization) {
 
 void ShopMenuUnk354Manager(u_char isInitialization) {
     if (isInitialization) {
-        g_Menu->pSubmenuPrims = HeapAlloc(sizeof(MenuUnk5), 0);
-        bzero(g_Menu->pSubmenuPrims, sizeof(MenuUnk5));
+        g_Menu->pSubmenuPrims = HeapAlloc(sizeof(MenuSubMenuPrims), 0);
+        bzero(g_Menu->pSubmenuPrims, sizeof(MenuSubMenuPrims));
         return;
     }
     HeapFree(g_Menu->pSubmenuPrims);
@@ -264,8 +264,8 @@ void ShopMenuDressingRoomManager(u_char isInitialization) {
 
 void ShopMenuUnk348Manager(u_char isInitialization) {
     if (isInitialization) {
-        g_Menu->pCursorPrims = HeapAlloc(sizeof(MenuUnk1), 0);
-        bzero(g_Menu->pCursorPrims, sizeof(MenuUnk1));
+        g_Menu->pCursorPrims = HeapAlloc(sizeof(MenuSelectionCursorPrims), 0);
+        bzero(g_Menu->pCursorPrims, sizeof(MenuSelectionCursorPrims));
         return;
     }
     HeapFree(g_Menu->pCursorPrims);
@@ -314,16 +314,16 @@ void ShopMenuLoadResources(void) {
     ResolveArchiveEntryPointers(pFileHandle);
     pData = LZSSHeapDecompress((void *)pFileHandle[1], 1);
     OpenTIM((void *)pData);
-    ReadTIM(&g_Menu->menuUnk2->tim);
-    memcpy(&g_Menu->menuUnk2->gameSerialCode, g_StrGameSerial, 0xD);
-    g_Menu->menuUnk2->saveFileMagic[0] = 0x53;
-    g_Menu->menuUnk2->saveFileMagic[1] = 0x43;
-    g_Menu->menuUnk2->saveIconDisplayFlag = 0x11;
-    g_Menu->menuUnk2->saveBlockCount = 1;
-    bzero(g_Menu->menuUnk2->saveTitle, 0x5C);
+    ReadTIM(&g_Menu->pCardData->tim);
+    memcpy(&g_Menu->pCardData->gameSerialCode, g_StrGameSerial, 0xD);
+    g_Menu->pCardData->saveFileMagic[0] = 0x53;
+    g_Menu->pCardData->saveFileMagic[1] = 0x43;
+    g_Menu->pCardData->saveIconDisplayFlag = 0x11;
+    g_Menu->pCardData->saveBlockCount = 1;
+    bzero(g_Menu->pCardData->saveTitle, 0x5C);
 
-    memmove(g_Menu->menuUnk2->saveIconPalette, (u8* ) g_Menu->menuUnk2->tim.caddr, 0x20);
-    memmove(g_Menu->menuUnk2->saveIconImage, (u8* ) g_Menu->menuUnk2->tim.paddr, 0x80);
+    memmove(g_Menu->pCardData->saveIconPalette, (u8* ) g_Menu->pCardData->tim.caddr, 0x20);
+    memmove(g_Menu->pCardData->saveIconImage, (u8* ) g_Menu->pCardData->tim.paddr, 0x80);
     HeapFree(pData);
     pData = LZSSHeapDecompress((void *)pFileHandle[2], 1);
     ModelLoadTextureBlock(pData);
@@ -1728,14 +1728,14 @@ void ShopMenuRenderPointerCursors(void) {
                 if (g_Menu->pCursors->shouldUpdatePosition[i]) {
                     setXY4(
                         &g_Menu->pCursors->polysCursor[i * 2 + g_Menu->pCursors->renderContexts[i]],
-                        g_PointerCursorBoxX[g_PointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 8,
-                        g_PointerCursorBoxY[g_PointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] - 6,
-                        g_PointerCursorBoxX[g_PointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 24,
-                        g_PointerCursorBoxY[g_PointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] - 6,
-                        g_PointerCursorBoxX[g_PointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 8,
-                        g_PointerCursorBoxY[g_PointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 10,
-                        g_PointerCursorBoxX[g_PointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 24,
-                        g_PointerCursorBoxY[g_PointerCursorBoxSlot[g_Menu->menuUnk2->selectedSlot]] + 10
+                        g_PointerCursorBoxX[g_PointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] + 8,
+                        g_PointerCursorBoxY[g_PointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] - 6,
+                        g_PointerCursorBoxX[g_PointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] + 24,
+                        g_PointerCursorBoxY[g_PointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] - 6,
+                        g_PointerCursorBoxX[g_PointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] + 8,
+                        g_PointerCursorBoxY[g_PointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] + 10,
+                        g_PointerCursorBoxX[g_PointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] + 24,
+                        g_PointerCursorBoxY[g_PointerCursorBoxSlot[g_Menu->pCardData->selectedSlot]] + 10
                     );
                 }
 
@@ -1752,7 +1752,7 @@ void ShopMenuAddUnk4E0Prims(void) {
     int i;
 
     for (i = 0; i < 4; i++) {
-        if (g_Menu->pManager->shouldRenderStrings4E0[i]) {
+        if (g_Menu->pManager->shouldRenderTitleStrings[i]) {
             AddPrim(
                 &g_Menu->pGfxEnv->ot[4],
                 &g_Menu->titleStrings[i].polys[g_Menu->titleStrings[i].renderContext]

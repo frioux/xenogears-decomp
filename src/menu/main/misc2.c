@@ -57,8 +57,8 @@ void MenuHidePointerCursors(void);
 s32 MenuCreateWindow2Strings(u8 arg0);
 s32 MenuFreeWindow2Strings(void);
 void MenuPauseCdDrive(void);
-s32 func_801E93A0(s32 arg0);
-void func_801C6400(void);
+s32 MenuLoadDiscArchive(s32 arg0);
+void MenuInitializeCardState(void);
 void MenuBuildAvailableCharacters(void);
 void MenuResetRenderContext(void);
 void MenuResetAnimationCounters(void);
@@ -83,7 +83,7 @@ void MenuSetupScreen(void) {
         /* fallthrough */
     case 0:
     case 6:
-        func_801C6400();
+        MenuInitializeCardState();
         MenuResetAnimationCounters();
         break;
     }
@@ -397,7 +397,7 @@ void MenuWaitForDiscChange(u8 index) {
         } else {
             MenuPauseCdDrive();
             MenuCreateWindow2Strings(index * 3 - 0x7D);
-            if (func_801E93A0(index + 1)) {
+            if (MenuLoadDiscArchive(index + 1)) {
                 MenuFreeWindow2Strings();
                 MenuCreateWindow2Strings(0x89);
                 for (counter = MENU_DISC_CHANGE_WAIT_FRAMES; counter != 0; counter--) {
@@ -421,19 +421,19 @@ void MenuClearCardEvents(void) {
 }
 s32 MenuWaitForCardEvent(void) {
     while (1) {
-        if (TestEvent(g_Menu->menuUnk2->cardEvents[3]) == 1) {
+        if (TestEvent(g_Menu->pCardData->cardEvents[3]) == 1) {
             MenuClearCardEvents();
             return 3;
         }
-        if (TestEvent(g_Menu->menuUnk2->cardEvents[1]) == 1) {
+        if (TestEvent(g_Menu->pCardData->cardEvents[1]) == 1) {
             MenuClearCardEvents();
             return 1;
         }
-        if (TestEvent(g_Menu->menuUnk2->cardEvents[0]) == 1) {
+        if (TestEvent(g_Menu->pCardData->cardEvents[0]) == 1) {
             MenuClearCardEvents();
             return 0;
         }
-        if (TestEvent(g_Menu->menuUnk2->cardEvents[2]) == 1) {
+        if (TestEvent(g_Menu->pCardData->cardEvents[2]) == 1) {
             MenuClearCardEvents();
             return 2;
         }
@@ -448,10 +448,10 @@ s32 MenuGetCardErrorCode(long chan) {
 void MenuCloseCardEvents(void) {
     MenuRenderFrame();
     EnterCriticalSection();
-    CloseEvent(g_Menu->menuUnk2->cardEvents[0]);
-    CloseEvent(g_Menu->menuUnk2->cardEvents[1]);
-    CloseEvent(g_Menu->menuUnk2->cardEvents[2]);
-    CloseEvent(g_Menu->menuUnk2->cardEvents[3]);
+    CloseEvent(g_Menu->pCardData->cardEvents[0]);
+    CloseEvent(g_Menu->pCardData->cardEvents[1]);
+    CloseEvent(g_Menu->pCardData->cardEvents[2]);
+    CloseEvent(g_Menu->pCardData->cardEvents[3]);
     ExitCriticalSection();
 }
 s32 MenuCheckCardSlot(u8 index) {
@@ -460,42 +460,42 @@ s32 MenuCheckCardSlot(u8 index) {
     s32 i;
 
     result = 1;
-    g_Menu->menuUnk2->cardStatus[index] = result;
+    g_Menu->pCardData->cardStatus[index] = result;
     cardResult = MenuGetCardErrorCode((index != 0) << 4);
-    if (cardResult == 0 && g_Menu->menuUnk2->cardErrorCodes[index] == -1) {
+    if (cardResult == 0 && g_Menu->pCardData->cardErrorCodes[index] == -1) {
         cardResult = 1;
-        g_Menu->menuUnk2->cardErrorCodes[index] = 0;
+        g_Menu->pCardData->cardErrorCodes[index] = 0;
     } else {
-        g_Menu->menuUnk2->cardErrorCodes[index] = cardResult;
+        g_Menu->pCardData->cardErrorCodes[index] = cardResult;
     }
     if (cardResult == -1) {
-        ((u8*)g_Menu->menuUnk2 + index)[0x4F8A] = 0;
-        g_Menu->menuUnk2->cardStatus[index] = 0;
+        ((u8*)g_Menu->pCardData + index)[0x4F8A] = 0;
+        g_Menu->pCardData->cardStatus[index] = 0;
         g_MenuCardSlotTotals[index] = 0;
         for (i = 0; i < MENU_CARD_RECORD_COUNT; i++) {
-            ((u8*)g_Menu->menuUnk2 + (index * MENU_CARD_RECORD_COUNT + i))[0x4FAE] = MENU_SLOT_NONE;
-            ((u8*)g_Menu->menuUnk2 + (index * MENU_CARD_RECORD_COUNT + i))[0x4F8E] = 0;
-            g_Menu->menuUnk2->records[index * MENU_CARD_RECORD_COUNT + i].unk58 = 0;
+            ((u8*)g_Menu->pCardData + (index * MENU_CARD_RECORD_COUNT + i))[0x4FAE] = MENU_SLOT_NONE;
+            ((u8*)g_Menu->pCardData + (index * MENU_CARD_RECORD_COUNT + i))[0x4F8E] = 0;
+            g_Menu->pCardData->records[index * MENU_CARD_RECORD_COUNT + i].hasIcon = 0;
         }
     }
     if (cardResult == -2) {
         result = 0;
     }
-    if (g_Menu->menuUnk2->previousCardStatus[index] != g_Menu->menuUnk2->cardStatus[index]) {
-        ((u8*)g_Menu->menuUnk2 + index)[0x4F88] = 0;
-        g_Menu->menuUnk2->previousCardStatus[index] = g_Menu->menuUnk2->cardStatus[index];
+    if (g_Menu->pCardData->previousCardStatus[index] != g_Menu->pCardData->cardStatus[index]) {
+        ((u8*)g_Menu->pCardData + index)[0x4F88] = 0;
+        g_Menu->pCardData->previousCardStatus[index] = g_Menu->pCardData->cardStatus[index];
     }
     return result;
 }
 void MenuUpdateCardStatus(void) {
     u_char count;
 
-    if (g_Menu->menuUnk2->cardPollMode) {
+    if (g_Menu->pCardData->cardPollMode) {
         count = ++g_Menu->cardCheckTimer;
         if (g_MenuCardCheckInterval < count) {
             MenuCheckCardSlot(0);
             MenuCheckCardSlot(1);
-            if (g_Menu->menuUnk2->cardErrorCodes[0] == -1 && g_Menu->menuUnk2->cardErrorCodes[1] == -1) {
+            if (g_Menu->pCardData->cardErrorCodes[0] == -1 && g_Menu->pCardData->cardErrorCodes[1] == -1) {
                 g_Menu->unk334 = 0;
             }
             g_Menu->cardCheckTimer = 0;
@@ -505,18 +505,18 @@ void MenuUpdateCardStatus(void) {
 void MenuWaitCardOperationFrames(u8 index) {
     s32 i;
 
-    if (g_Menu->menuUnk2->cardErrorCodes[index] != -2) {
-        g_Menu->menuUnk2->cardPollMode = 2;
+    if (g_Menu->pCardData->cardErrorCodes[index] != -2) {
+        g_Menu->pCardData->cardPollMode = 2;
         for (i = MENU_CARD_OPERATION_WAIT_FRAMES; i != 0; i--) {
             MenuRenderFrame();
         }
-        g_Menu->menuUnk2->cardPollMode = 0;
+        g_Menu->pCardData->cardPollMode = 0;
     }
 }
 void MenuWaitCardOperationVsyncs(u8 index) {
     s32 i;
 
-    if (g_Menu->menuUnk2->cardErrorCodes[index] != -2) {
+    if (g_Menu->pCardData->cardErrorCodes[index] != -2) {
         for (i = MENU_CARD_OPERATION_WAIT_FRAMES; i != 0; i--) {
             Vsync(0);
         }

@@ -6,7 +6,7 @@
 
 #define MENU_STAT_LABEL_ROW_COUNT 7 // stat rows in one stat group, and the ids each group of labels owns
 
-// The stat table's prims in g_Menu->unk35C (HeapAlloc(0x32F4) in misc10): the row labels,
+// The stat table's prims in g_Menu->pStatPrims (HeapAlloc(0x32F4) in misc10): the row labels,
 // then each row's value and delta digits and bars. Every quad array holds two per item,
 // one per render context, and is indexed [item * 2 + renderContext].
 typedef struct {
@@ -32,6 +32,6 @@ typedef struct {
     /* 0x32F3 */ u8 labelPrimCount;
 } MenuStatPrims; // Size: 0x32F4
 
-#define STAT_PRIMS (g_Menu->unk35C)
+#define STAT_PRIMS (g_Menu->pStatPrims)
 
 #endif
