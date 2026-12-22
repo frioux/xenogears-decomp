@@ -16,6 +16,10 @@ or a dead conditional assignment is not found:
   nested-do-while       a do-while(0) whose whole body is another one (one per chain)
   single-stmt-do-while  do { one statement; } while (0) with no break or continue, written
                         outside a macro
+  bare-do-while-block   do { two or more statements } while (0) written outside a macro: a
+                        scheduling barrier unless it is shown to be a macro of the original
+  param-copy            a local of a pointer parameter's own type, initialised from it (where
+                        declared, or by the first statement), the parameter not used otherwise
   identical-arms        if (c) S; else S; also without the else when S leaves and follows again
   volatile-cast         *(volatile T*)x or *(T *volatile *)x, except a hardware register address
   double-negate         -(-x), - -x, and subtraction of a negation such as p - (-(i * 4))
@@ -122,6 +126,70 @@ def only_do_while(body):
 def is_single_statement(body):
     words = {t.rstrip(FROM_MACRO) for t in body}
     return end_of_statement(body, 0) == len(body) and not words & {"break", "continue"}
+
+
+def statements(toks):
+    """A statement list cut into its statements."""
+    out, i = [], 0
+    while i < len(toks):
+        end = end_of_statement(toks, i)
+        out.append(toks[i:end])
+        i = end
+    return out
+
+
+def split_commas(toks):
+    """`toks` cut at the commas that no bracket encloses."""
+    out, depth = [[]], 0
+    for t in toks:
+        depth += (t in OPEN) - (t in CLOSE)
+        if t == "," and depth == 0:
+            out.append([])
+        else:
+            out[-1].append(t)
+    return out
+
+
+def declarators(statement):
+    """[(name, type, initialiser)] if `statement` declares plain variables or pointers,
+    `T *a = x, b;`, else []."""
+    parts = split_commas(statement[:-1])
+    base, out = None, []
+    for part in parts:
+        eq = part.index("=") if "=" in part else len(part)
+        left = part[:eq]
+        if not left or not all(t == "*" or re.match(r"[A-Za-z_]\w*$", t) for t in left):
+            return []
+        if base is None:
+            if len(left) < 2 or left[0] in ("return", "goto", "else"):
+                return []
+            stars = left.index("*") if "*" in left else len(left) - 1
+            base, left = left[:stars], left[stars:]
+        out.append((left[-1], base + left[:-1], part[eq + 1:]))
+    return out
+
+
+def param_copies(params, body):
+    """How many pointer parameters only serve to initialise a local of their own type."""
+    pointers = {}
+    for part in split_commas(params):
+        if "*" in part and re.match(r"[A-Za-z_]\w*$", part[-1]) and "(" not in part:
+            pointers[part[-1]] = part[:-1]
+    if not pointers:
+        return 0
+    used = collections.Counter(t for i, t in enumerate(body) if i == 0 or body[i - 1] not in (".", "->"))
+    declared, copies = {}, []
+    for statement in statements(body):
+        found = declarators(statement) if statement[-1:] == [";"] else []
+        if found:
+            for name, kind, value in found:
+                declared[name] = kind
+                copies.append((kind, value))
+            continue
+        if statement[1:2] == ["="] and statement[3:] == [";"] and statement[0] in declared:
+            copies.append((declared[statement[0]], statement[2:3]))
+        break
+    return sum(len(value) == 1 and pointers.get(value[0]) == kind and used[value[0]] == 1 for kind, value in copies)
 
 
 def leaves(arm):
@@ -240,8 +308,11 @@ def probes(toks):
                     j += 1
             elif all(x in (";", "{", "}") for x in body):
                 found.append("empty-do-while")
-            elif not t.endswith(FROM_MACRO) and is_single_statement(body):
-                found.append("single-stmt-do-while")
+            elif not t.endswith(FROM_MACRO):
+                if is_single_statement(body):
+                    found.append("single-stmt-do-while")
+                elif len([s for s in statements(body) if s != [";"]]) > 1:
+                    found.append("bare-do-while-block")
         elif t == "if" and toks[i + 1:i + 2] == ["("]:
             a = match(toks, i + 1) + 1
             b = end_of_statement(toks, a)
@@ -295,7 +366,7 @@ def expand(toks, macros, active=()):
 
 
 def functions(text):
-    """[(name, body tokens)] of the live function definitions in one file's text, and the
+    """[(name, parameter tokens, body tokens)] of the live function definitions in one file's text, and the
     tokens outside them."""
     text = clean(text)
     macros = {}
@@ -318,7 +389,7 @@ def functions(text):
                 if depth == 0:
                     break
                 j -= 1
-            out.append((toks[j - 1], expand(toks[i + 1:end], macros)))
+            out.append((toks[j - 1], toks[j + 1:i - 1], expand(toks[i + 1:end], macros)))
             top.append(";")
         else:  # an initialiser or a type's members
             top += toks[i:end + 1]
@@ -356,9 +427,10 @@ def scan():
         symbols = sum(symbol for _, symbol in file_decls)
         if symbols:
             rows.append((unit, "-", collections.Counter({"volatile-decl": symbols})))
-        for name, body in bodies:
+        for name, params, body in bodies:
             decls = volatile_decls(body, False)
             found = probes(body)
+            found += ["param-copy"] * param_copies(params, body)
             found += ["volatile-decl"] * sum(symbol for _, symbol in decls)
             found += ["volatile-decl-read"] * discarded_reads(body, names | {n for n, _ in decls})
             if found:
