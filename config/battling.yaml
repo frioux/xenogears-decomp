@@ -61,6 +61,8 @@ segments:
       - [0x0, rodata]
       - [0x4, .rodata, main/misc1]
       - [0xD8, rodata]
+      - [0x108, .rodata, main/misc2]
+      - [0x140, rodata]
       - [0x230, .rodata, main/misc3]
       - [0x25C, rodata]
       - [0x2F8, .rodata, main/misc5]

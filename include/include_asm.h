@@ -19,10 +19,17 @@
         #endif
 
         #ifndef INCLUDE_RODATA
+                /* For a rodata symbol no stub of the unit references, in address
+                   order between the stubs. It is wrapped in a function like
+                   INCLUDE_ASM because cc1 emits file-scope asm before all code. */
                 #define INCLUDE_RODATA(FOLDER, NAME)                                                 \
-                        __asm__(".section .rodata\n"                                                 \
-                                "\t.include \"" FOLDER "/" #NAME ".rodata.s\"\n"                            \
-                                ".section .text")
+                void __maspsx_include_asm_hack_##NAME() { \
+                        __asm__( \
+                            ".section .rodata # maspsx-keep\n" \
+                            "\t.include \""FOLDER"/"#NAME".s\" # maspsx-keep\n" \
+                            ".section .text # maspsx-keep\n" \
+                        ); \
+                    }
         #endif
 
         __asm__(".include \"macro.inc\"\n"
