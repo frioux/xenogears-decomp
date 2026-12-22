@@ -189,33 +189,26 @@ but it puts nResult in $v1 and copies v1->v0 at every exit. No body gets $v0
 live AND a $v1 test copy: gcc 2.7.2 folds the known-zero call result through the
 branch, so the guard exits always materialise a value. All earlier screens
 (2.6.0, cdk, -O1, -O3, -G0, permuter 84.49) still stand. */
+// Lane s3-f4: 90.68% / 144 bytes (retail 148), was 87.57. The tail after the stream test as a static inline helper returning -1
+// gives retail's exits and the -1 in the first delay slot. Residual: retail copies the sync result ('move v1,v0'), sets v0 = -1
+// once, and loads the three guards through v1; this body keeps them in v0 and rematerialises 'li v0,-1' in each delay slot.
+// The same body with the guards inline in the caller is 78.38, the old goto-done body inside the helper 87.57.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_80078BC8);
 #else
-s32 func_80078BC8(void) {
-    s32 nSyncStatus;
-    s32 nResult;
+static inline s32 FieldIsLoadBusy(void) {
+    if (ArchiveDataSync() != 0 || g_GameWdsBankLoadState != 0 || g_FieldSpecialAnimLoadPending != 0 ||
+        g_FieldScreenImageStored != 0) {
+        return -1;
+    }
+    return -(g_FieldPartyModelLoadState != 0xFF);
+}
 
+s32 func_80078BC8(void) {
     if (g_FieldArchiveStreamActive != 0) {
         return -1;
     }
-    nSyncStatus = ArchiveDataSync();
-    nResult = -1;
-    if (nSyncStatus != 0) {
-        goto done;
-    }
-    if (g_GameWdsBankLoadState != 0) {
-        goto done;
-    }
-    if (g_FieldSpecialAnimLoadPending != 0) {
-        goto done;
-    }
-    if (g_FieldScreenImageStored != 0) {
-        goto done;
-    }
-    nResult = -(g_FieldPartyModelLoadState != 0xFF);
-done:
-    return nResult;
+    return FieldIsLoadBusy();
 }
 #endif
 
@@ -1527,6 +1520,11 @@ extern Quad D_800B0FEC[];
 // largest add_val of the chain; the only shape that reaches it is one where loop.c records no dest givs for that biv
 // at all, which no struct-field spelling tried in rounds 426-774 produces.
 // (loop.c giv residual, see rounds 753-774)
+// New best 87.39% / 552 bytes (retail 560 / 140); was 81.94 / 596. pPoly is the only biv and pQuad is derived from it inside the loop,
+// so loop.c no longer builds the four quad-family registers. Residual: the block-copy limit (pPoly + 0x20) becomes a reduced giv and every store is a negative
+// displacement from it (s0), where retail stores vertices at 0..0x1C off s0 = pQuad and poly fields at 4..0x16 off s1 = pPoly and computes t0 = s1 + 0x20
+// inline. Measured: copy spelled via pPoly/pQuad/memcpy is byte-identical; a pNext local 86.46; D_800B0FEC[i] copy 81.5-84.6; 2D array spellings of
+// D_800ADE30/70 reach 140 insns but index through the symbol (59.8). The do/while(0) before setRGB0 is worth 1.7 points and is a probe, not source.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007A5C4);
 #else
@@ -1535,10 +1533,9 @@ void func_8007A5C4(void) {
     Quad* pQuad;
     POLY_FT4* pPoly;
 
-    for (i = 0, pQuad = D_800B0FEC, pPoly = pQuad->polys; i < 4;
-         i++, pQuad++, pPoly = (POLY_FT4*)((u8*)pPoly + sizeof(Quad))) {
+    for (i = 0, pPoly = D_800B0FEC[0].polys; i < 4; i++, pPoly = (POLY_FT4*)((u8*)pPoly + sizeof(Quad))) {
+        pQuad = (Quad*)((u8*)pPoly - sizeof(SVECTOR) * 4);
         SetPolyFT4(pPoly);
-
         pQuad->vertices[0].vx = D_800ADE30[i * 8 + 0];
         pQuad->vertices[0].vy = 0;
         pQuad->vertices[0].vz = D_800ADE30[i * 8 + 1];
@@ -1551,7 +1548,7 @@ void func_8007A5C4(void) {
         pQuad->vertices[3].vx = D_800ADE30[i * 8 + 6];
         pQuad->vertices[3].vy = 0;
         pQuad->vertices[3].vz = D_800ADE30[i * 8 + 7];
-
+        do { } while (0);
         setRGB0(pPoly, 0x80, 0x80, 0x80);
 
         FieldClampPolyFT4UVs(pPoly,
@@ -1863,34 +1860,28 @@ extern FieldWalkmeshTriangleRecord* g_FieldWalkmeshTriangles[];
 extern FieldWalkmeshVertexRecord* g_FieldWalkmeshVertices[];
 extern s32 D_800AFB44[];
 
-// (note below says "171 vs 170" - the object is 173 insns, one MORE than we emit)
-#ifndef NON_MATCHING
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007B1C4);
-#else
+// Returns the index of the walkmesh triangle containing (x, z), writing the point on it to pOut
 int func_8007B1C4(int x, int z, int nWalkmesh, SVECTOR* pOut, VECTOR* pNormal) {
+    VECTOR unusedWork[3]; // the original reserves 0x30 bytes here that nothing touches
     SVECTOR v[3];
     SVECTOR ref;
     FieldWalkmeshTriangleRecord* pTri;
     FieldWalkmeshVertexRecord* pVerts;
-    u_short* pComp;
     int nCount;
     int nRef;
     int n0;
     int n1;
     int n2;
-    long nTemp;
-    long nTemp2;
-    long nTemp3;
+    long nOpz[8]; // the original reserves eight words and uses three
     int i;
 
     ref.vx = x;
     ref.vy = 0;
     ref.vz = z;
-    nRef = (x << 16) + z;
     pTri = g_FieldWalkmeshTriangles[nWalkmesh];
     nCount = D_800AFB44[nWalkmesh];
     pVerts = g_FieldWalkmeshVertices[nWalkmesh];
-    pComp = (u_short*)pVerts;
+    nRef = (x << 16) + z;
 
     for (i = 0; i < nCount; i++) {
         n0 = (pVerts[pTri[i].v0].vx << 16) + pVerts[pTri[i].v0].vz;
@@ -1899,32 +1890,32 @@ int func_8007B1C4(int x, int z, int nWalkmesh, SVECTOR* pOut, VECTOR* pNormal) {
 
         gte_ldsxy3(n0, n1, nRef);
         gte_nclip();
-        gte_stopz(&nTemp);
-        if (nTemp < 0) {
+        gte_stopz(&nOpz[0]);
+        if (nOpz[0] < 0) {
             continue;
         }
         gte_ldsxy3(n1, n2, nRef);
         gte_nclip();
-        gte_stopz(&nTemp2);
-        if (nTemp2 < 0) {
+        gte_stopz(&nOpz[1]);
+        if (nOpz[1] < 0) {
             continue;
         }
         gte_ldsxy3(n2, n0, nRef);
         gte_nclip();
-        gte_stopz(&nTemp3);
-        if (nTemp3 < 0) {
+        gte_stopz(&nOpz[2]);
+        if (nOpz[2] < 0) {
             continue;
         }
 
-        v[0].vx = pComp[pTri[i].v0 * 4 + 0];
-        v[0].vy = pComp[pTri[i].v0 * 4 + 1];
-        v[0].vz = pComp[pTri[i].v0 * 4 + 2];
-        v[1].vx = pComp[pTri[i].v1 * 4 + 0];
-        v[1].vy = pComp[pTri[i].v1 * 4 + 1];
-        v[1].vz = pComp[pTri[i].v1 * 4 + 2];
-        v[2].vx = pComp[pTri[i].v2 * 4 + 0];
-        v[2].vy = pComp[pTri[i].v2 * 4 + 1];
-        v[2].vz = pComp[pTri[i].v2 * 4 + 2];
+        v[0].vx = pVerts[pTri[i].v0].vx;
+        v[0].vy = pVerts[pTri[i].v0].vy;
+        v[0].vz = pVerts[pTri[i].v0].vz;
+        v[1].vx = pVerts[pTri[i].v1].vx;
+        v[1].vy = pVerts[pTri[i].v1].vy;
+        v[1].vz = pVerts[pTri[i].v1].vz;
+        v[2].vx = pVerts[pTri[i].v2].vx;
+        v[2].vy = pVerts[pTri[i].v2].vy;
+        v[2].vz = pVerts[pTri[i].v2].vz;
 
         FieldGetTrianglePlaneHeight(&v[0], &v[1], &v[2], &ref, pNormal);
         pOut->vx = ref.vx;
@@ -1941,23 +1932,6 @@ int func_8007B1C4(int x, int z, int nWalkmesh, SVECTOR* pOut, VECTOR* pNormal) {
     pNormal->vz = 0;
     return 0;
 }
-#endif
-
-// Best attempt: 96.31% (696 bytes, the original is 692; 171 vs 170 insns). Everything from
-//   the loop head down is instruction-identical: the three n0/n1/n2 halfword pairs, the three
-//   gte_ldsxy3/gte_nclip/gte_stopz triplets (mtc2 $12/$14/$13, the double nop, swc2 $24), the
-//   three bltz rejections, all nine halfword copies into v[3], the FieldGetTrianglePlaneHeight
-//   call and its delay slot, both exits. The residual is the FRAME, which no source shape
-//   reaches: retail allocates 0xA0 with v[3] at 0x48, ref at 0x60 and the three OPZ temps at
-//   0x68/0x6C/0x70, while the same body compiles to 0x60 with v[3] at 0x18. The 0x40 retail
-//   keeps extra is never touched by any instruction in the .s (all sp-relative accesses are
-//   listed above), so it cannot be locals the code uses; the second delta is prologue
-//   scheduling (gcc emits the three table loads vertices/counts/triangles, retail
-//   triangles/counts/vertices, and gcc hoists nRef out of the blez delay slot).
-//   Tried, in order: the three table assignments reordered to retail's load order (96.28);
-//   gcc 2.6.0 (96.31, same frame); gcc 2.7.2-cdk (88.28). A 0x40-of-dead-frame body cannot be
-//   spelled from C, so this is a park, not a permuter job.
-//   The typedefs and the three externs this body needs now sit above the stub, not below.
 
 // 1 when the triangle pA/pB/pC winds consistently seen from pRef, -1 when it folds back
 int FieldGetTriangleWindingSign(SVECTOR* pA, SVECTOR* pB, SVECTOR* pC, SVECTOR* pRef) {
@@ -2285,6 +2259,10 @@ extern u_char g_FieldPartyMoveInProgress;
 // Round 746 park lane re-measured the parked body as-is: 94.08% / 1916 bytes (retail's exact size) / 211 differing lines, so the note above is current and nothing moved. NEW this round: the score is NOT the frame. The no-pad 0x88 body (round 693) keeps retail's slot map for every slot retail references and still reads 94.07% / 219 differing lines, and this round's full diff shows the residual spread over the whole 479 instruction body, not a shifted loop: the PROLOGUE keeps pVec in a call-clobbered t0 in retail (move t0,a0) while our body reads pVec->vx and pVec->vz straight off the parameter register and reloads pPos/pActor from their home slots in a different order; nPos's low half comes back as lh 10(pPos) against retail's lw 8(pPos) plus sra 16, because retail loads the vz word twice instead of narrowing it; and the nStop block stores zero and then one where retail stores one once per path. Those three plus the +8 spill shift are the 211 lines. Nothing new tried this round - the park's own measured-dead list already covers decl order, pad position, gcc 2.6.0 (94.04) and gcc 2.7.2-cdk (85.42), and a fifth spelling of a frame slot no source construct allocates is not worth another run.
 // Round 746 also measured one NEW spelling of the nStop residual and it is dead: writing the flag as one expression, `nStop = (nFlags & 0x400000) != 0 || nMode == 0x80;`, instead of the parked body's `nStop = 0; if ((nFlags & 0x400000) || nMode == 0x80) { nStop = 1; }` pair compiles BYTE-IDENTICALLY - same 1916 bytes, same 94.08%, same 211 differing lines, and build/src/field/main/misc4.c.s still holds `sw zero,96(sp)` before `sw t1,96(sp)` - so cc1 2.7.2 materialises the boolean only one way and retail's one-store-per-path shape is not a source choice. The nStop item stays closed.
 // (exact size; residual is retail's 8th stack slot)
+// Lane s3-f4: 97.37% / 1912 bytes (retail 1916; was 94.08 / 1916). Levers that moved it: the four-local position hoist, 'pOut->vz' written before
+// 'pOut->vy = 0', 'nStop' as if/else (not init-then-override), and case 6 as '< 0 {n1,2} else {n2,4}'. Residual: (1) retail reloads pPos from its spill
+// slot before reading pos->vx where this reads it through a1 (the one missing insn), (2) the two operands of the script-flag '&' load in the opposite
+// order, (3) retail has an unreferenced 8-byte slot above its reload spills; the dead array reproduces the 0x90 frame but below them (+8 offsets).
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007BEF4);
 #else
@@ -2304,6 +2282,10 @@ int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     s32 vA;
     s32 vB;
     s32 vC;
+    s32 posX;
+    s32 movX;
+    s32 posZ;
+    s32 movZ;
     u_long unusedFrame[2];
 
     nTri = pActor->walkmeshTriIds[pActor->walkmeshId];
@@ -2313,20 +2295,25 @@ int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
         goto returnMinusOne;
     }
 
-    nPos = ((pPos->vx >> 16) << 16) + (pPos->vz >> 16);
-    pOut->vx = (pPos->vx + pVec->vx) >> 16;
-    nRef = (pOut->vx << 16) + ((pPos->vz + pVec->vz) >> 16);
-    nFlagMask = 0;
-    pOut->vy = 0;
+    posX = pPos->vx;
+    movX = pVec->vx;
+    posZ = pPos->vz;
+    movZ = pVec->vz;
+    pOut->vx = (posX + movX) >> 16;
+    nRef = (pOut->vx << 16) + ((posZ + movZ) >> 16);
     pOut->vz = (pPos->vz + pVec->vz) >> 16;
+    pOut->vy = 0;
+    nPos = ((posX >> 16) << 16) + (posZ >> 16);
+    nFlagMask = 0;
     if (!((pActor->flags >> (pActor->walkmeshId + 3)) & 1)) {
         nFlagMask = -(g_FieldPartyMoveInProgress < 1);
     }
 
     nFlags = g_FieldWalkmeshMaterialFlags[pTri[nTri].material] & nFlagMask;
-    nStop = 0;
     if ((nFlags & 0x400000) || nMode == 0x80) {
         nStop = 1;
+    } else {
+        nStop = 0;
     }
 
     for (i = 0; i < 0x20; i++) {
@@ -2375,12 +2362,12 @@ int func_8007BEF4(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
             }
             break;
         case 6:
-            if (NormalClip(vC, nRef, nPos) >= 0) {
-                nTri = pTri[nTri].n2;
-                nClip = 4;
-            } else {
+            if (NormalClip(vC, nRef, nPos) < 0) {
                 nTri = pTri[nTri].n1;
                 nClip = 2;
+            } else {
+                nTri = pTri[nTri].n2;
+                nClip = 4;
             }
             break;
         case 7:
@@ -2636,6 +2623,10 @@ int FieldSetRangeByDelta(int* pCur, int* pNext, int n) {
 // 
 // Lane r-r742-f4 (park lane): un-parked and re-measured as-is - 97.54% / 1700 bytes / 425 insns / 209 differing lines (retail 1704 / 426), so the number above is current. No twin (twin_for.py). Three further spellings measured BYTE-IDENTICAL this lane, all rejected: the four prologue halves read through explicit pointer locals (pMove/pPosition - folded back by copy propagation), the reads in movX/posX/movZ/posZ order (load order moved, registers and bytes did not), and the four locals declared in reverse order. So the prologue tie is not reachable from declaration order or from naming the params, and the residual set is unchanged: retail's second entry copy (which additionally gives it the t2 loop scratch and frees a0/a1 as the four load targets), the +8 shift of the five spill slots with retail's 0x50 hole, and the andi 3 / andi 7 operand side.
 // - FOUR bytes SHORT, cannot link. NOTE: the round-653 text below says retail is 1692/423, that is wrong by 12 bytes / 3 insns; this body is 8 bytes longer than the 93.65 one it describes and is the better base.
+// Lane s3-f4: 98.87% / 1704 bytes = retail's exact size (was 97.54 / 1700). Writing 'pRef->vz = ...' BEFORE 'pRef->vy = 0' fixes the whole
+// prologue register assignment and the missing insn. Residual is only the frame: retail keeps an unreferenced 8-byte slot above the six reload
+// spills (0x50); the dead array here reproduces the 0x80 frame but sits below them, so every spill offset is +8 (0x30.. vs 0x28..). Without the array:
+// 98.86%, frame 0x78.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007C694);
 #else
@@ -2673,10 +2664,9 @@ int func_8007C694(VECTOR* pVec, VECTOR* pPos, ActorData* pActor, SVECTOR* pPoint
     movZ = pVec->vz;
     pRef->vx = (posX + movX) >> 16;
     nRef = (pRef->vx << 16) + ((posZ + movZ) >> 16);
-    pRef->vy = 0;
     pRef->vz = (pPos->vz + pVec->vz) >> 16;
+    pRef->vy = 0;
     nPos = ((posX >> 16) << 16) + (posZ >> 16);
-
     nFlagMask = 0;
     if (!((pActor->flags >> (pActor->walkmeshId + 3)) & 1)) {
         nFlagMask = -(g_FieldPartyMoveInProgress < 1);
@@ -2828,7 +2818,186 @@ void FieldFreeScratchpad(int size) {
     g_FieldScratchpadOffset -= size;
 }
 
-INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007CD80);
+// Declared as an array here: reading the count as element 0 keeps retail's address-register load
+extern s16 g_FieldWalkmeshTriCount[];
+
+// Walks the walkmesh from pPos clamped to the scroll limits towards pPos. Returns -1 when the walk
+// leaves the mesh, with the crossed edge in pPoints and the two positions in pOut
+int func_8007CD80(VECTOR* pPos, SVECTOR* pPoints, SVec4* pOut) {
+    SVECTOR ground;
+    VECTOR normal;
+    long nOpz;
+    FieldWalkmeshTriangleRecord* pTri;
+    FieldWalkmeshVertexRecord* pVerts;
+    s16* pCount;
+    FieldWalkmeshTriangleRecord** ppTri;
+    FieldWalkmeshVertexRecord** ppVerts;
+    int x;
+    int z;
+    int tx;
+    int tz;
+    int clampX;
+    int clampZ;
+    int nPos;
+    int nRef;
+    int nTri;
+    int nSavedTri;
+    int nMask;
+    int vA;
+    int vB;
+    int vC;
+    int i;
+
+    tx = ((s16*)&pPos->vx)[1];
+    tz = ((s16*)&pPos->vz)[1];
+    pCount = g_FieldWalkmeshTriCount;
+    ppTri = (FieldWalkmeshTriangleRecord**)((u8*)pCount - 0x34);
+    ppVerts = (FieldWalkmeshVertexRecord**)((u8*)pCount - 0x24);
+    pTri = ppTri[*pCount];
+    pVerts = ppVerts[*pCount];
+    nPos = (tx << 16) + tz;
+    x = tx;
+    z = tz;
+
+    if (x < g_Scene.scrollLimits[0]) {
+        clampX = g_Scene.scrollLimits[0];
+    } else if (g_Scene.scrollLimits[0] + g_Scene.scrollLimits[2] < x) {
+        clampX = g_Scene.scrollLimits[0] + g_Scene.scrollLimits[2];
+    } else {
+        clampX = x;
+    }
+    if (g_Scene.scrollLimits[1] < z) {
+        clampZ = g_Scene.scrollLimits[1];
+    } else if (z < g_Scene.scrollLimits[1] + g_Scene.scrollLimits[3]) {
+        clampZ = g_Scene.scrollLimits[1] + g_Scene.scrollLimits[3];
+    } else {
+        clampZ = z;
+    }
+    nRef = (clampX << 16) + clampZ;
+
+    nTri = func_8007B1C4(clampX, clampZ, g_FieldWalkmeshTriCount[0] - 1, &ground, &normal);
+
+    for (i = 0; i < 0xF0; i++) {
+        nSavedTri = nTri;
+        vA = (pVerts[pTri[nTri].v0].vx << 16) + pVerts[pTri[nTri].v0].vz;
+        vB = (pVerts[pTri[nTri].v1].vx << 16) + pVerts[pTri[nTri].v1].vz;
+        vC = (pVerts[pTri[nTri].v2].vx << 16) + pVerts[pTri[nTri].v2].vz;
+
+        gte_ldsxy3(vA, vB, nPos);
+        gte_nclip();
+        gte_stopz(&nOpz);
+        gte_ldsxy3(vB, vC, nPos);
+        gte_nclip();
+        nMask = (u_long)nOpz >> 31;
+        gte_stopz(&nOpz);
+        gte_ldsxy3(vC, vA, nPos);
+        gte_nclip();
+        if (nOpz < 0) {
+            nMask |= 2;
+        }
+        gte_stopz(&nOpz);
+        if (nOpz < 0) {
+            nMask |= 4;
+        }
+
+        switch (nMask) {
+        case 0:
+            i = 0xFF;
+            break;
+        case 1:
+            nTri = pTri[nTri].n0;
+            break;
+        case 2:
+            nTri = pTri[nTri].n1;
+            break;
+        case 3:
+            gte_ldsxy3(vB, nPos, nRef);
+            gte_nclip();
+            gte_stopz(&nOpz);
+            if (nOpz < 0) {
+                nTri = pTri[nTri].n0;
+                nMask = 1;
+            } else {
+                nTri = pTri[nTri].n1;
+                nMask = 2;
+            }
+            break;
+        case 4:
+            nTri = pTri[nTri].n2;
+            break;
+        case 5:
+            gte_ldsxy3(vA, nPos, nRef);
+            gte_nclip();
+            gte_stopz(&nOpz);
+            if (nOpz < 0) {
+                nTri = pTri[nTri].n2;
+                nMask = 4;
+            } else {
+                nTri = pTri[nTri].n0;
+                nMask = 1;
+            }
+            break;
+        case 6:
+            gte_ldsxy3(vC, nPos, nRef);
+            gte_nclip();
+            gte_stopz(&nOpz);
+            if (nOpz < 0) {
+                nTri = pTri[nTri].n1;
+                nMask = 2;
+            } else {
+                nTri = pTri[nTri].n2;
+                nMask = 4;
+            }
+            break;
+        case 7:
+            nTri = -1;
+            break;
+        }
+
+        if (!(g_FieldWalkmeshMaterialFlags[pTri[nTri].material] & 0x800000)) {
+            nTri = -1;
+            break;
+        }
+        if (nTri == -1) {
+            break;
+        }
+    }
+
+    if (nTri == -1 || i == 0xF0) {
+        switch (nMask) {
+        case 1:
+            pPoints[0].vx = pVerts[pTri[nSavedTri].v0].vx;
+            pPoints[0].vy = pVerts[pTri[nSavedTri].v0].vy;
+            pPoints[0].vz = pVerts[pTri[nSavedTri].v0].vz;
+            pPoints[1].vx = pVerts[pTri[nSavedTri].v1].vx;
+            pPoints[1].vy = pVerts[pTri[nSavedTri].v1].vy;
+            pPoints[1].vz = pVerts[pTri[nSavedTri].v1].vz;
+            break;
+        case 2:
+            pPoints[0].vx = pVerts[pTri[nSavedTri].v1].vx;
+            pPoints[0].vy = pVerts[pTri[nSavedTri].v1].vy;
+            pPoints[0].vz = pVerts[pTri[nSavedTri].v1].vz;
+            pPoints[1].vx = pVerts[pTri[nSavedTri].v2].vx;
+            pPoints[1].vy = pVerts[pTri[nSavedTri].v2].vy;
+            pPoints[1].vz = pVerts[pTri[nSavedTri].v2].vz;
+            break;
+        case 4:
+            pPoints[0].vx = pVerts[pTri[nSavedTri].v2].vx;
+            pPoints[0].vy = pVerts[pTri[nSavedTri].v2].vy;
+            pPoints[0].vz = pVerts[pTri[nSavedTri].v2].vz;
+            pPoints[1].vx = pVerts[pTri[nSavedTri].v0].vx;
+            pPoints[1].vy = pVerts[pTri[nSavedTri].v0].vy;
+            pPoints[1].vz = pVerts[pTri[nSavedTri].v0].vz;
+            break;
+        }
+        pOut->x = x;
+        pOut->y = z;
+        pOut->z = clampX;
+        pOut->w = clampZ;
+        return -1;
+    }
+    return 0;
+}
 
 // Round 587: unparked and re-measured exactly as the note above records - 86.66%, 1092 bytes (retail's own size), 178 differing lines, so nothing above is stale. Two residuals named straight off the head of the diff, both inside item 3 (the prologue interleave), and both LEFT UNTRIED so the next lane does not re-derive them:
 //    (a) the argument spills are ordered differently: retail issues sw a1,32(sp) AFTER the nine saves and ours BEFORE them, and retail then loads position.vx, moveModified.vx, position.vz, moveModified.vz as one contiguous group into a1, v1, a3, a0 and adds position-first (addu v1,a1,v1) where ours loads position.vx into v1, moveModified.vz into v0, i.e. ours already loses the 4-load group at the first reload. So the lever to try is a reload-order one, not a register one.
@@ -2898,6 +3067,9 @@ INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007CD80);
 // phantom slot is strictly above the last reload spill and below the saves, i.e. a 7th reload spill slot the C cannot ask for.
 // TWO MORE SPELLINGS MEASURED BYTE-IDENTICAL this lane (do not retry): a 's32* pYOut = pY;' alias used for both the final store and the FieldSetRangeByDelta argument, and the moveModified test as a ternary ('? out.vy : (s16)pActor->curYPos'). Both are 93.12% / 1092 / 146.
 // (exact size; note below says 92.07)
+// Lane s3-f4: 94.58% / 1092 bytes = retail's size (was 93.15). 'goto returnMinusOne' on the entry nTri check only, with the label on a final
+// 'return -1', shares retail's exit block. Residual: frame 0x78 vs 0x80 (the unreferenced 8-byte slot above the reload spills, as in this unit's other walkmesh
+// walkers), the a1 spill is before the saves, the 0x7FFFFFFF constant sits in v1 and v0 = 0 precedes the second store, and nY is in a0 where retail keeps nY in v0 and pY in a0.
 #ifndef NON_MATCHING
 INCLUDE_ASM("asm/field/nonmatchings/main/misc4", func_8007D3D4);
 #else
@@ -2926,7 +3098,7 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     pTri = g_FieldWalkmeshTriangles[nSetIndex];
     pVerts = g_FieldWalkmeshVertices[nSetIndex];
     if (nTri == -1) {
-        return -1;
+        goto returnMinusOne;
     }
 
     posX = pActor->position.vx;
@@ -3028,6 +3200,8 @@ s32 func_8007D3D4(ActorData* pActor, s32 nSetIndex, s32* pY, VECTOR* pNormal, s1
     *pY = nY;
     FieldSetRangeByDelta(pY, pYMax, nStep);
     return 0;
+returnMinusOne:
+    return -1;
 }
 #endif
 
