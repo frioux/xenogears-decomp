@@ -5,28 +5,6 @@
 #include "psyq/inline_c.h"
 #include "system/memory.h"
 
-// The SDK's gte_ldsv and gte_stsv: a short vector into and out of IR1-IR3 through $12-$14.
-// inline_c.h has no gte_ldsv, and its gte_stsv is a different sequence.
-#define gte_ldsv_t4( r0 ) __asm__ volatile (			\
-	"lhu	$12, 0( %0 );"					\
-	"lhu	$13, 2( %0 );"					\
-	"lhu	$14, 4( %0 );"					\
-	"mtc2	$12, $9;"					\
-	"mtc2	$13, $10;"					\
-	"mtc2	$14, $11"					\
-	:							\
-	: "r"( r0 )						\
-	: "$12", "$13", "$14" )
-#define gte_stsv_t4( r0 ) __asm__ volatile (			\
-	"mfc2	$12, $9;"					\
-	"mfc2	$13, $10;"					\
-	"mfc2	$14, $11;"					\
-	"sh	$12, 0( %0 );"					\
-	"sh	$13, 2( %0 );"					\
-	"sh	$14, 4( %0 )"					\
-	:							\
-	: "r"( r0 )						\
-	: "$12", "$13", "$14", "memory" )
 
 // Half of the 4096-step angle space; the effect work's view rotation is flipped with it.
 #define BATTLE_ANGLE_HALF_TURN 0x800 // same define as battle/misc3.c and battle/misc17.c; battle actor.h is not includable here

@@ -166,6 +166,29 @@
 	: "r"( r0 )						\
 	: "$2", "$3" )
 
+/* The 4.x revision moved a short vector into and out of IR1-IR3 through $12-$14. */
+#define gte_ldsv_t4( r0 ) __asm__ volatile (			\
+	"lhu	$12, 0( %0 );"					\
+	"lhu	$13, 2( %0 );"					\
+	"lhu	$14, 4( %0 );"					\
+	"mtc2	$12, $9;"					\
+	"mtc2	$13, $10;"					\
+	"mtc2	$14, $11"					\
+	:							\
+	: "r"( r0 )						\
+	: "$12", "$13", "$14" )
+
+#define gte_stsv_t4( r0 ) __asm__ volatile (			\
+	"mfc2	$12, $9;"					\
+	"mfc2	$13, $10;"					\
+	"mfc2	$14, $11;"					\
+	"sh	$12, 0( %0 );"					\
+	"sh	$13, 2( %0 );"					\
+	"sh	$14, 4( %0 )"					\
+	:							\
+	: "r"( r0 )						\
+	: "$12", "$13", "$14", "memory" )
+
 #define gte_ldbv( r0 ) __asm__ volatile (			\
 	"lbu	$12, 0( %0 );"					\
 	"lbu	$13, 1( %0 );"					\
