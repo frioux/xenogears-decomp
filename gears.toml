@@ -377,13 +377,16 @@ paths = [
     "movie/main/misc1."
 ]
 
-# The whole menu overlay is gcc 2.6.3.
+# The whole menu overlay is gcc 2.6.3 with no small data: at -G8 the compiler emits a
+# unit's string literals ahead of all its jump tables, and main/misc1's retail .rodata
+# has its two serial strings between two tables.
 [[build_preset]]
 name = "XenoMenu260"
 build_variables = {
-    gcc = "gcc-2.6.3-psx"
+    gcc = "gcc-2.6.3-psx",
+    gp_flag = "-G0"
 }
-paths = [ "menu/main/misc1.", "menu/main/misc1_a.", "menu/main/misc2.", "menu/main/misc3.", "menu/main/misc4.",
+paths = [ "menu/main/misc1.", "menu/main/misc2.", "menu/main/misc3.", "menu/main/misc4.",
     "menu/main/misc5.", "menu/main/misc6.", "menu/main/misc7.", "menu/main/misc8.", "menu/main/misc9.",
     "menu/main/misc10.", "menu/main/misc11.", "menu/main/misc12.",
 ]
